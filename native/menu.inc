@@ -2,7 +2,7 @@ namespace Live::Menu {
 using namespace Type;
 #include "shops.inc"
 enum Page {NONE,HOME,PAUSE,KIT,HELP,SETTINGS,MAP,SHOPS,CONFIRM,WHEEL};
-enum Action {GO=1,PREV,NEXT,TOGGLE,OPTIONS,GUIDE,EXIT,BACK,RESUME,SANDBOX,ATLAS,SAVE,LOAD,REPLAY,RESET,TITLE,DAY,SUNSET,NIGHT,FULL,HUD,INVERT,SENSE,WEATHER,SLOW,ACCEPT,VISIT,UP,DOWN,DEMO,BOARD1,BOARD2,PILOT1,PILOT2,SANTA,FLYBY,PLAYER1,PLAYER2,TRAFFIC,FORMATION,ORIGIN1,NEAR1,AIR1,ORIGIN2,NEAR2,AIR2,MERGE_T,LAYERS_T,GPUCULL_T,START=50,WEAPON=70,CAR=90,FLY=100,PLACE=110,SHOP=200};
+enum Action {GO=1,PREV,NEXT,TOGGLE,OPTIONS,GUIDE,EXIT,BACK,RESUME,SANDBOX,ATLAS,SAVE,LOAD,REPLAY,RESET,TITLE,DAY,SUNSET,NIGHT,FULL,HUD,INVERT,SENSE,WEATHER,SLOW,ACCEPT,VISIT,UP,DOWN,DEMO,BOARD1,BOARD2,PILOT1,PILOT2,SANTA,FLYBY,PLAYER1,PLAYER2,TRAFFIC,FORMATION,ORIGIN1,NEAR1,AIR1,ORIGIN2,NEAR2,AIR2,MERGE_T,LAYERS_T,GPUCULL_T,STREAM_T,LIFE_T,FIRE_T,CARS_T,SAVE_T,START=50,WEAPON=70,CAR=90,FLY=100,PLACE=110,SHOP=200};
 int page,stack[8],depth,choice=2,start=0,question,offset;
 bool titleMode,guestMap06;int launchFor;
 constexpr U paper=0xfff8e9,pale=0xc7dbeb,fire=0xff6a30,peach=0xff995e,ink=0x0b1925;
@@ -151,6 +151,11 @@ void act(int id){
  case MERGE_T:Merge06::enabled=!Merge06::enabled;notice(Merge06::enabled?"Greedy merge on":"Greedy merge off");break;
  case LAYERS_T:Layers06::enabled=!Layers06::enabled;notice(Layers06::enabled?"Building layers on":"Building layers off");break;
  case GPUCULL_T:GpuCull06::enabled=!GpuCull06::enabled;notice(GpuCull06::enabled?"GPU culling on":"GPU culling off");break;
+ case STREAM_T:Stream06::enabled=!Stream06::enabled;notice(Stream06::enabled?"Tile streaming on":"Tile streaming off");break;
+ case LIFE_T:NpcDensity06::enabled=!NpcDensity06::enabled;notice(NpcDensity06::enabled?"Life density on":"Life density off");break;
+ case FIRE_T:Fire06::enabled=!Fire06::enabled;notice(Fire06::enabled?"Fire spread on":"Fire spread off");break;
+ case CARS_T:Cars06::enabled=!Cars06::enabled;notice(Cars06::enabled?"Teardown cars on":"Teardown cars off");break;
+ case SAVE_T:Save06::enabled=!Save06::enabled;notice(Save06::enabled?"Save checks on":"Save checks off");break;
  case INVERT:invertLook=!invertLook;break;
  case SLOW:slow=!slow;break;
  }
@@ -357,6 +362,12 @@ void panel(){
   button(MERGE_T,x,y+572,third,46,Merge06::enabled?"Merge     /     On":"Merge     /     Off",Merge06::enabled,false,17);
   button(LAYERS_T,x+third+9,y+572,third,46,Layers06::enabled?"Layers     /     On":"Layers     /     Off",Layers06::enabled,false,17);
   button(GPUCULL_T,x+2*(third+9),y+572,w-2*(third+9),46,GpuCull06::enabled?"GPU cull     /     On":"GPU cull     /     Off",GpuCull06::enabled,false,17);
+  int fifth=w/5-7;
+  button(STREAM_T,x,y+626,fifth,40,Stream06::enabled?"Stream On":"Stream Off",Stream06::enabled,false,15);
+  button(LIFE_T,x+fifth+8,y+626,fifth,40,NpcDensity06::enabled?"Life On":"Life Off",NpcDensity06::enabled,false,15);
+  button(FIRE_T,x+2*(fifth+8),y+626,fifth,40,Fire06::enabled?"Fire On":"Fire Off",Fire06::enabled,false,15);
+  button(CARS_T,x+3*(fifth+8),y+626,fifth,40,Cars06::enabled?"Cars On":"Cars Off",Cars06::enabled,false,15);
+  button(SAVE_T,x+4*(fifth+8),y+626,w-4*(fifth+8),40,Save06::enabled?"Save On":"Save Off",Save06::enabled,false,15);
  }else if(page==HELP){
   const char* lines[]={
    "WASD    Move or drive      Shift    Faster","Right drag or arrows    Look around","F    Walk / fly      Q / E    Down / up","V    Enter or exit car      Space    Jump / brake","G    Bus, boat, train or lift      PgUp / Dn    Floor","1 - 9    Visit places      5    Live collapse","F5 / F6   Wheels     Z    Sandbox     M    Map","Click or X    Use tool      Wheel    Size","T    Collapse building      B    Slow motion","Ctrl F5   Save     F9   Load     Ctrl F6   Replay","P / Esc    Pause      F11    Fullscreen",

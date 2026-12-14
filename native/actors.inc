@@ -1,5 +1,11 @@
+#include "npc_density06.inc"
 // Native London street and rail population. Routes contain both travel and
 // dwell times. Stream pedestrian activity by the bounds of whole journeys.
+// Cars06: detached-panel release lives in Live (detached06.inc, included
+// later via game.inc); forward-declared so a traffic car that burns and
+// explodes inside Actors::update can shed its panels as physical debris
+// through the same recorded edit path as an impact.
+namespace Live { static void release06(V ground,V f,float speed,U mesh,U mask,U rgb); }
 namespace Actors {
 struct Route { U first,count;float duration,radius;V centre; };
 struct PointKey { V pos;float t; };
@@ -19,6 +25,13 @@ struct Damage {
  int count;
  float drop;
  bool disabled,check;float wear;U missing;
+ // Cars06 rework state, persisted with the rest of the record (traffic
+ // snapshot + player DriveState): progressive crumple per end/side
+ // (front, rear, left, right), fuel-leak severity, engine-fire intensity
+ // and the terminal exploded/burned-out flag. Zero on a pristine car.
+ float crumple[4];
+ float fuel,fire;
+ bool exploded;
  void add(V q,float r){
   dent[count%5]={q,r};++count;
   check=true;
@@ -667,7 +680,7 @@ void update(float dt,V player){
   if(i>=Passage::berth&&i<nCars)continue;
   auto& a=states[i];const Route& route=routes[seed.route];
   const bool walk=i>=nFleet;
-  if(walk&&sq(route.centre-player)>(route.radius+230.f)*(route.radius+230.f)&&(!secondView||sq(route.centre-guest)>(route.radius+230.f)*(route.radius+230.f)))continue;
+  if(walk&&sq(route.centre-player)>(route.radius+300.f)*(route.radius+300.f)&&(!secondView||sq(route.centre-guest)>(route.radius+300.f)*(route.radius+300.f)))continue;
   float elapsed=clockTime-a.stamp;
   bool cold=elapsed>.4f;
   if(!walk&&sq(a.p-player)>530.f*530.f&&(!secondView||sq(a.p-guest)>530.f*530.f)&&elapsed<.095f)continue;
@@ -687,6 +700,57 @@ void update(float dt,V player){
     }else{
      if(ground>a.p.y-.065f)a.p.y=ground;
      damage.drop=0;damage.check=false;
+    }
+   }
+   // Cars06: fuel leak / engine fire progression, including parked cars.
+   // Terminal events shed panels as physical debris through the recorded
+   // release path; a blast also damages and panics nearby traffic, which
+   // can chain-ignite a leaking neighbour.
+   if(seed.kind<12&&(damage.fire>0||damage.fuel>0)){
+    int event=stepCarFire06(damage,mn(elapsed,.25f));
+    bool near=sq(a.p-player)<110.f*110.f;
+    int tickPhase=int(clockTime*60.f);
+    if(near&&damage.fuel>.22f&&damage.fire<=0&&(tickPhase+i)%9==0)
+     puff({a.p-a.dir*half*.82f+V{0,.14f,0},.13f,0x191b12,PuffVisualOnly|4u,
+           a.dir*a.speed*.25f});
+    if(near&&damage.fire>0&&(tickPhase+i)%3==0){
+     V nose=a.p+a.dir*half*.72f+V{0,.72f,0};
+     puff({nose,.30f+.52f*damage.fire,0xf07818,PuffVisualOnly|4u,
+           V{0,2.6f+3.2f*damage.fire,0}+a.dir*a.speed*.3f});
+     puff({nose+V{0,.55f,0},.34f+.5f*damage.fire,0x2b2926,257,
+           V{0,3.4f,0}+a.dir*a.speed*.22f});
+    }
+    if(event==Cars06::FireExploded||event==Cars06::FireBurnedOut){
+     U mask=event==Cars06::FireExploded?explode06(damage,seed.kind)
+                                        :burnOut06(damage,seed.kind);
+     if(mask)shed06.add({a.p,a.dir,event==Cars06::FireExploded?17.f:3.f,
+                         seed.kind,mask,colour06(seed)});
+     flushShed06();
+     a.speed=0;a.brake=true;a.moving=false;
+     if(event==Cars06::FireExploded){
+      puff({a.p+V{0,.8f,0},1.f,0xff8a2a,4u,V{0,5.f,0}});
+      for(int k=0;k<22;k++){
+       float ang=k*2.39996f,rad=1.2f+.24f*(k%5);
+       puff({a.p+V{cosf(ang)*rad,.5f+.16f*(k%4),sinf(ang)*rad},
+             .55f+.4f*((k*37)%10)*.1f,k%3?0xf07818u:0x35302a,
+             PuffVisualOnly|4u,
+             V{cosf(ang)*7.f,4.5f+(k%5),sinf(ang)*7.f}});
+      }
+      for(int n=0;n<nNear;n++){
+       int j=neighbours[n];
+       if(j==i||seeds[j].kind>=12||states[j].hidden)continue;
+       float d2=sq(states[j].p-a.p);
+       if(d2>20.f*20.f)continue;
+       float dist=__builtin_sqrtf(d2);
+       V q=localHit(j,a.p);
+       float l=halfLength(seeds[j].kind),w=halfWidth(seeds[j].kind);
+       V panel={clamp(q.x,-l,l),clamp(q.y,.32f,shellHeight(seeds[j].kind)),
+                clamp(q.z,-w,w)};
+       trafficHit(j,panel,clamp(6.2f-dist*.24f,1.2f,6.2f));
+       states[j].panic=clockTime+3.5f;
+      }
+      flushShed06();
+     }
     }
    }
    if(damage.disabled){a.speed=0;a.brake=true;a.hidden=false;a.moving=false;continue;}
@@ -784,6 +848,25 @@ struct Model {
      tilt+=stress*(x>0?.195f:-.195f);
     }
     rgb=stress>.75f?0x3c3939:((rgb&0xfefefe)>>1);
+   }
+  }
+  if(damage&&(damage->wear>0||damage->fire>0)){
+   // Progressive crumple on the procedural shell, matching the coach
+   // shader: ends fold toward the cabin, sides cave, roof sags, paint
+   // chars with wear and burning.
+   const float* c=damage->crumple;
+   if(x>.85f){float f=clamp((x-.85f)/1.5f,0,1);x-=c[0]*.58f*f*f;z*=1-.24f*c[0]*f;
+              if(y>.3f)y-=c[0]*.20f*f;}
+   if(x<-.85f){float f=clamp((-x-.85f)/1.5f,0,1);x+=c[1]*.58f*f*f;z*=1-.24f*c[1]*f;
+               if(y>.3f)y-=c[1]*.18f*f;}
+   if(z<-.42f)z+=c[2]*.36f*clamp((-z-.42f)/.56f,0,1);
+   if(z>.42f)z-=c[3]*.36f*clamp((z-.42f)/.56f,0,1);
+   if(y>1.f)y-=damage->wear*.13f*clamp((y-1.f)/.62f,0,1);
+   float charAmt=clamp(damage->wear*.62f+damage->fire*.45f,0,1);
+   if(charAmt>.03f){
+    U r8=(rgb>>16)&255,g8=(rgb>>8)&255,b8=rgb&255;
+    auto mixc=[&](U v,U target){return U(float(v)+(float(target)-float(v))*charAmt);};
+    rgb=(mixc(r8,28)<<16)|(mixc(g8,24)<<8)|mixc(b8,22);
    }
   }
   if(pitch!=0){y+=x*pitch;tilt+=pitch;}
@@ -959,30 +1042,151 @@ bool sculpture(Model m,const Seed& src,const State& a,U body){
  if(d>124*124&&!(m.damage&&m.damage->missing))return false;
  int k=src.kind;
  int type=Coach::type06(k);
- Coach::Instance instance{m.p,m.f.x,m.f.z,float(body&0xffffff),m.steer,a.t,m.pitch,float(a.brake),float(a.parked)};
+ Coach::Instance instance{m.p,m.f.x,m.f.z,float(body&0xffffff),m.steer,
+  m.damage?Cars06::packCrumple(m.damage->crumple):0.f,
+  m.pitch,float(a.brake),float(a.parked)};
  instance.bank=m.r.y;
  instance.pad[0]=m.damage?float(m.damage->missing):0;
  instance.pad[1]=Coach::bay06(type);instance.pad[2]=Coach::belt06(type);
- if(m.damage&&m.damage->missing){
-  Model core=m;core.damage=nullptr;float l=halfLength(k);
-  core.part(0,.325f,0,l*1.67f,.143f,1.15f,0x292932,4);
+ // Visible interior / engine / chassis core. Drawn when panels are missing
+ // (revealed by destruction) and when close, so the cabin reads through
+ // shattered glass and in the driving view. It sits inside the shell, so
+ // an intact car hides it. Charred colours once the car has burned.
+ if(d<42*42||(m.damage&&(m.damage->missing||m.damage->fire>0))){
+  Model core=m;core.damage=nullptr;
+  float l=halfLength(k),belt=Coach::belt06(type),roof=shellHeight(k);
+  U missing=m.damage?m.damage->missing:0;
+  bool charred=m.damage&&(m.damage->exploded||m.damage->wear>.82f);
+  U seat=charred?0x1c1a18:k==7?0x722f31:k==9?0x232a33:k==2?0x3a3f45:0x324050;
+  U trim=charred?0x171615:0x22262c,metal=charred?0x2a2724:0x454450;
+  float cabX=k==1?l*.62f:k==3?l*.55f:.1f;      // cabin centre along car
+  float seatY=belt*.56f;
+  core.part(0,.325f,0,l*1.67f,.143f,1.15f,0x292932,4);          // floor pan
+  core.part(cabX-.1f,.42f,0,l*.9f,.16f,.30f,trim);              // tunnel
   for(float side=-1;side<=1;side+=2){
-   core.part(0,.38f,.58f*side,l*1.62f,.18f,.079f,0x46444a,4);
-   core.part(.09f,.58f,.34f*side,.59f,.19f,.51f,0x29242a,7);
-   core.part(-.18f,.86f,.34f*side,.12f,.58f,.51f,0x24212a,7,.12f);
+   core.part(0,.38f,.58f*side,l*1.62f,.18f,.079f,0x46444a,4);   // sills
+   // Front seats: cushion, back, headrest, bolsters.
+   core.part(cabX,seatY,.36f*side,.58f,.17f,.52f,seat,7);
+   core.part(cabX-.30f,seatY+.34f,.36f*side,.13f,.62f,.52f,seat,7,.13f);
+   core.part(cabX-.40f,seatY+.74f,.36f*side,.11f,.17f,.27f,seat,7,.13f);
+   core.part(cabX,seatY+.09f,.60f*side,.52f,.15f,.09f,seat,7);
+   core.part(cabX,seatY+.09f,.12f*side,.52f,.15f,.09f,seat,7);
+   // Door cards only while that side's doors are still on the car.
+   U doorBits=side<0?((1u<<4)|(1u<<6)):((1u<<5)|(1u<<7));
+   if((missing&doorBits)!=doorBits)
+    core.part(cabX-.05f,belt*.72f,.80f*side,1.55f,belt*.52f,.05f,trim,7);
   }
-  core.part(l*.59f,.55f,0,.61f,.39f,.78f,0x454450,4);
-  for(int rib=0;rib<5;rib++)core.part(l*.59f-.22f+rib*.11f,.76f,0,.052f,.09f,.65f,0x8e8a80,4);
+  if(k==1){ // bus: three bench rows behind the driver
+   for(int row=0;row<3;row++){
+    float x=cabX-1.5f-row*1.45f;
+    core.part(x,seatY,0,.55f,.16f,1.85f,seat,7);
+    core.part(x-.30f,seatY+.36f,0,.12f,.66f,1.85f,seat,7,.1f);
+   }
+  }else if(k!=3){ // rear bench (van load bay stays empty)
+   core.part(cabX-1.02f,seatY+.02f,0,.55f,.18f,1.28f,seat,7);
+   core.part(cabX-1.34f,seatY+.36f,0,.13f,.64f,1.28f,seat,7,.14f);
+  }
+  // Dash, centre stack, binnacle, console, gear stick, pedals.
+  float dashX=cabX+.78f;
+  core.part(dashX,belt*.86f,0,.34f,.30f,1.52f,trim,7);
+  core.part(dashX-.05f,belt*1.02f,0,.42f,.07f,1.52f,trim,7);
+  core.part(dashX-.20f,belt*.94f,0,.04f,.24f,.38f,charred?0x111111:0x2c4a5e,4);
+  core.part(dashX-.16f,belt*.98f,.36f,.10f,.16f,.42f,trim,7);
+  core.part(cabX+.34f,seatY+.02f,0,.72f,.24f,.30f,trim,7);
+  core.line(cabX+.42f,seatY+.12f,cabX+.36f,seatY+.34f,0,.035f,.035f,metal,4);
+  core.part(cabX+.35f,seatY+.37f,0,.07f,.07f,.07f,trim,7);
+  core.part(dashX-.12f,.34f,.30f,.05f,.20f,.11f,metal,4,.5f);
+  core.part(dashX-.12f,.34f,.47f,.05f,.20f,.11f,metal,4,.5f);
+  // Steering wheel (right-hand drive): square blocky ring, hub, column.
+  float wheelY=belt*.92f,wheelX=dashX-.30f;
+  core.line(dashX-.05f,belt*.84f,wheelX,wheelY,.36f,.05f,.05f,metal,4);
+  float wheelTurn=clamp(m.steer,-.6f,.6f)*.30f;   // wheel follows steering
+  core.part(wheelX,wheelY+.20f,.36f+wheelTurn,.045f,.055f,.44f,trim,7);
+  core.part(wheelX,wheelY-.20f,.36f-wheelTurn,.045f,.055f,.44f,trim,7);
+  core.part(wheelX,wheelY-wheelTurn,.36f-.20f,.045f,.44f,.055f,trim,7);
+  core.part(wheelX,wheelY+wheelTurn,.36f+.20f,.045f,.44f,.055f,trim,7);
+  core.part(wheelX,wheelY,.36f,.07f,.15f,.24f,trim,7);
+  // Engine bay under the bonnet, radiator at the nose, battery, airbox.
+  float engX=l*.59f;
+  core.part(engX,.55f,0,.61f,.39f,.78f,metal,4);
+  core.part(engX,.79f,0,.52f,.10f,.60f,k==7?0xa8232a:k==9?0x2c4a7a:0x33383f,4);
+  for(int rib=0;rib<5;rib++)core.part(engX-.22f+rib*.11f,.86f,0,.052f,.06f,.55f,0x8e8a80,4);
+  core.part(engX+.18f,.72f,-.52f,.34f,.22f,.30f,trim,7);        // airbox
+  core.part(engX+.30f,.62f,.55f,.24f,.26f,.20f,0x1e2126,7);     // battery
+  core.part(l-.22f,.58f,0,.09f,.52f,1.30f,charred?0x201d1a:0x3d444b,4);
+  core.line(engX+.25f,.78f,l-.26f,.72f,.28f,.055f,.055f,trim,7);
+  core.line(engX+.25f,.70f,l-.26f,.50f,-.28f,.055f,.055f,trim,7);
+  for(float side=-1;side<=1;side+=2)
+   core.part(engX+.05f,.72f,.62f*side,.30f,.34f,.24f,metal,4);  // strut towers
+  // Fuel tank and spare wheel under the boot floor.
+  core.part(-l*.72f,.42f,0,.62f,.24f,.95f,charred?0x241f1a:0x4a4d42,4);
+  core.part(-l*.70f,.62f,.28f,.52f,.13f,.52f,0x14181e,7);
+  core.part(-l*.70f,.70f,.28f,.26f,.05f,.26f,0x9aa4ab,4);
+  // Brake disc, hub and suspension arm where a wheel has been torn off.
+  float frontAxle=k==7||k==8?1.48f:k==1?l*.64f:k==3?l*.46f:1.44f;
+  float rearAxle=k==7?-1.417f:k==1?-l*.64f:k==3?-l*.46f:-1.475f;
+  float track=k==1?1.10f:k==3?.92f:.90f,radius=k==8?.427f:k==1?.435f:k==3?.358f:.365f;
+  for(int w=0;w<4;w++)if(missing&(1u<<(20+w))){
+   float x=w<2?frontAxle:rearAxle,side=(w&1)?1.f:-1.f;
+   core.part(x,radius,track*side,.34f,.34f,.05f,0x8a9299,4);
+   core.part(x,radius,track*side,.15f,.15f,.12f,0x3a3f45,4);
+   core.part(x,radius,track*side*.76f,.07f,.07f,track*.52f,metal,4);
+  }
+  // Glass shards clinging to the frame where a window zone has gone.
+  for(int zone=10;zone<20;zone++)if(missing&(1u<<zone)){
+   int bay=(zone%10)/2;float side=(zone&1)?1.f:-1.f;
+   float x=(bay-2)*Coach::bay06(type);
+   for(int s=0;s<4;s++)
+    core.part(x-.36f+s*.24f,belt+.05f+(s%2)*.07f,.80f*side,
+              .13f,.10f+(s%3)*.05f,.025f,0x9fc4d4,5,(s%2?.3f:-.25f));
+  }
+  (void)roof;
  }
  for(int w=0;w<4;w++){instance.paths[w]=m.travel?m.travel[w]:float(a.t);instance.offsets[w]=m.offset?m.offset[w]:0;}
  if(m.damage){
-  int n=m.damage->count;if(n>5)n=5;instance.count=float(n);
+  int n=m.damage->count;if(n>5)n=5;
+  instance.count=float(n+16*int(m.damage->wear*15.f+.5f)+
+                       256*int(m.damage->fire*15.f+.5f));
   for(int j=0;j<n;j++){
    auto& hit=m.damage->dent[j];auto v=hit.centre;
    instance.hits[j]={{v.z,v.y,-v.x},hit.radius};
   }
  }
  Coach::cars[type].batch[d<26*26?0:d<56*56?1:2].add(instance);++Coach::submittedCars;
+ // Per-model silhouette trim over the shared coachwork, blocky and proud of
+ // the shell so each model reads at a glance. Suppressed once the panel it
+ // sits on has been torn off.
+ {
+  U missing=m.damage?m.damage->missing:0;
+  float roof=shellHeight(k);
+  if(k==9&&!(missing&(1u<<15))){           // police light bar
+   m.part(.05f,roof+.10f,0,.34f,.13f,1.55f,0x1a2430,4);
+   m.part(.05f,roof+.11f,-.42f,.30f,.15f,.62f,0x1181ec,32772);
+   m.part(.05f,roof+.11f,.42f,.30f,.15f,.62f,0x1181ec,32772);
+   m.part(.05f,roof+.11f,0,.30f,.15f,.20f,0xe8f2f8,32772);
+  }
+  if(k==7){                                 // sport: wing, splitter, skirts
+   if(!(missing&((1u<<0)|(1u<<1)))){
+    m.part(-2.08f,1.02f,0,.30f,.055f,1.92f,0x151c24,4,-.10f);
+    for(float side=-1;side<=1;side+=2)
+     m.part(-2.06f,.90f,.58f*side,.12f,.20f,.06f,0x151c24,4);
+   }
+   if(!(missing&((1u<<8)|(1u<<9))))
+    m.part(2.30f,.16f,0,.34f,.07f,1.86f,0x151c24,4);
+   for(float side=-1;side<=1;side+=2)
+    m.part(0,.17f,.99f*side,2.55f,.13f,.07f,0x151c24,4);
+  }
+  if(k==8||k==10){                          // SUV / estate roof rails
+   for(float side=-1;side<=1;side+=2){
+    m.part(-.45f,roof+.055f,.62f*side,1.85f,.06f,.07f,0x23272d,4);
+    if(k==8)m.part(0,.30f,1.02f*side,2.30f,.09f,.12f,0x23272d,4); // side steps
+   }
+  }
+  if(k==11&&!(missing&((1u<<0)|(1u<<1))))   // coupe lip spoiler
+   m.part(-2.18f,.94f,0,.20f,.06f,1.70f,body,4,-.14f);
+  if(k==3&&!(missing&(1u<<15)))             // van roof beacon
+   m.part(.9f,roof+.07f,0,.18f,.13f,.18f,0xffa51e,32772);
+ }
  if(k==2&&!(m.damage&&(m.damage->missing&(1u<<15)))){
   m.part(.23f,2.018f,0,.26f,.114f,.62f,0xffbd3a,32772);
   if(d<33*33){
@@ -1440,7 +1644,7 @@ void venues(){
 void drawSignals(){
  for(U i=0;i<nSignals;i++){
   auto& sig=signals[i];V d=sig.p-camera.eye;
-  if(sq(d)>290*290||!inView(d,8,sq(d)))continue;
+  if(!NpcDensity06::keep(NpcDensity06::Signal,i*7u+3u,sq(d))||!inView(d,8,sq(d)))continue;
   V x={cosf(sig.yaw),0,-sinf(sig.yaw)},z={-x.z,0,x.x};
   Model lampBox{sig.p,x,z,sig.yaw};
   int c=phase(sig.id,sig.phase);
@@ -1452,6 +1656,7 @@ void drawSignals(){
  }
 }
 void draw(){
+ NpcDensity06::keptFar=NpcDensity06::culledFar=0;
  Coach::begin();drawSignals();
  vehicles=people=0;venues();departures();
  for(int i=0;i<nAgents;i++){
@@ -1459,8 +1664,12 @@ void draw(){
   if(a.hidden)continue;
   V v=a.p-camera.eye;float d=sq(v);
   bool pedestrian=i>=nFleet,rail=i>=nCars&&!pedestrian;
-  float range=pedestrian?167.f:rail?620.f:src.kind>=12?1950.f:438.f;
-  if(d>range*range||!inView(v,rail||src.kind>=12?27.f:pedestrian?2.f:7.f,d))continue;
+  // Rank-faded density: full population inside the old range, a stable
+  // hash-selected fraction beyond it (buses/signals reach furthest).
+  auto densityClass=pedestrian?NpcDensity06::Pedestrian:rail?NpcDensity06::Rail:
+    src.kind>=12?NpcDensity06::Ship:src.kind==1?NpcDensity06::Bus:NpcDensity06::Vehicle;
+  if(!NpcDensity06::keep(densityClass,U(i)*2654435761u^src.seed,d)||
+     !inView(v,rail||src.kind>=12?27.f:pedestrian?2.f:7.f,d))continue;
   V f=a.dir*float(a.sign);
   Model m{a.p,f,{-f.z,0,f.x},atan2f(-f.z,f.x)};
   // Suppress only displaced indoor routes once their original floor has gone.

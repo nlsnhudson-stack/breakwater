@@ -4,7 +4,7 @@
 #pragma once
 namespace Live {namespace Flight {V sound();}}
 namespace Audio {
-enum Kind { Burst,CarCrash,PlaneCrash,Tear,Scrape,Collapse,Flyby,Tinkle,Bend,Settle,KindCount };
+enum Kind { Burst,CarCrash,PlaneCrash,Tear,Scrape,Collapse,Flyby,Tinkle,Bend,Settle,Fire,KindCount };
 namespace Mixer {
 struct Signal {V p,v;float power;int material;};
 constexpr int RATE=48000, N=480, BUFFERS=4, VOICES=52, QUEUE=128;
@@ -559,7 +559,7 @@ static U measure(const char* label,int16_t* samples,int count){
   if(j&1){double d=x-samples[j-1];diff+=d*d;}
  }
  float rms=__builtin_sqrtf(float(sum/(count*2)));
- logline("AUDIO %s frames=%d rate=%d peak=%d RMS=%.1f stereoDelta=%.1f hash=%08x bursts=%d cars=%d aircraft=%d tears=%d scrapes=%d collapses=%d flybys=%d glass=%d bends=%d settle=%d",label,count,RATE,peak,rms,__builtin_sqrtf(float(diff/count)),hash,accepted[Burst],accepted[CarCrash],accepted[PlaneCrash],accepted[Tear],accepted[Scrape],accepted[Collapse],accepted[Flyby],accepted[Tinkle],accepted[Bend],accepted[Settle]);
+ logline("AUDIO %s frames=%d rate=%d peak=%d RMS=%.1f stereoDelta=%.1f hash=%08x bursts=%d cars=%d aircraft=%d tears=%d scrapes=%d collapses=%d flybys=%d glass=%d bends=%d settle=%d fire=%d",label,count,RATE,peak,rms,__builtin_sqrtf(float(diff/count)),hash,accepted[Burst],accepted[CarCrash],accepted[PlaneCrash],accepted[Tear],accepted[Scrape],accepted[Collapse],accepted[Flyby],accepted[Tinkle],accepted[Bend],accepted[Settle],accepted[Fire]);
  logline("RUBBLE contacts=%d largestGroup=%d peakEnergy=%.1f slabs=%d stone=%d brick=%d metal=%d pane=%d ground=%d wood=%d shock=%d strain=%d rip=%d grind=%d loose=%d dropped=%d heavyDrops=%d rolling=%d grit=%d",Rubble::dropCount,Rubble::largest,Rubble::peakEnergy,Rubble::slams,Rubble::started[Rubble::Stone],Rubble::started[Rubble::Brick],Rubble::started[Rubble::Metal],Rubble::started[Rubble::Pane],Rubble::started[Rubble::Earth],Rubble::started[Rubble::Wood],Rubble::started[Rubble::Shock],Rubble::started[Rubble::Strain],Rubble::started[Rubble::Rip],Rubble::started[Rubble::Grind],Rubble::started[Rubble::Flurry],Rubble::dropped,Rubble::heavyDrops,Rubble::started[Rubble::Roll],Rubble::started[Rubble::Shards]);
  return peak>0&&peak<30000&&rms>1&&diff>0?hash:0;
 }
@@ -658,6 +658,7 @@ bool capture(){
    if(j==237||j==257)send(Scrape,{-3,0,-2},.63f);
    if(j==311)send(Bend,{5,4,-6},.8f);
    if(j==686)send(Settle,{3,1,-6},.68f);
+   if(j==560)send(Fire,{-2,2,-7},.8f);
    if(j==336){send(PlaneCrash,{9,6,-12},1);contact({8,5,-10},4,.85f);}
    if(j==362||j==398)send(Tear,{6,5,-8},.81f);
    if(j==466)send(Collapse,{0,5,-23},1);

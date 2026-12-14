@@ -54,11 +54,39 @@ static void checkTyres(){
  logline("TYRES PASS bus rear corner and turn, witness=(%.2f %.2f %.2f), escape and smaller vehicle",witness.x,witness.y,witness.z);
  Render::weather=sky;Render::rain=rain;motorChoice=0;numEdits=0;replay=false;clearWorld();
 }
+// Cars06: semantic parts shed first, crumple folds, fuel leaks, engine
+// fire explodes. Uses the baked saloon shell and the production tear path.
+static void checkCars06(){
+ using namespace Actors;
+ Damage glass{};tear06(glass,0,{0,1.3f,.8f},12);
+ if(!(glass.missing&(1u<<15)))fail("Window zone shatters first");
+ Damage door{};tear06(door,0,{0,.6f,.9f},20);
+ if(!(door.missing&(1u<<5)))fail("Door zone tears off");
+ Damage bonnet{};tear06(bonnet,0,{2.2f,.7f,.3f},24);
+ if(!(bonnet.missing&((1u<<8)|(1u<<9)))||bonnet.crumple[0]<=0)
+  fail("Bonnet sheds and nose crumples");
+ Damage wheel{};wheel.wear=.5f;tear06(wheel,0,{1.44f,.36f,.9f},40);
+ if(!(wheel.missing&(1u<<21)))fail("Front wheel torn off when wrecked");
+ Damage rear{};tear06(rear,0,{-2.3f,.6f,0},60);
+ if(rear.fuel<=.22f||rear.crumple[1]<=0)fail("Hard rear hit leaks fuel");
+ Damage burning{};
+ for(int i=0;i<6&&burning.fire<=0;i++)tear06(burning,7,{2.2f,.7f,.3f},28);
+ if(burning.fire<=0)fail("Repeated frontal hits ignite engine");
+ burning.fuel=.6f;
+ int event=Cars06::FireNone;
+ for(int i=0;i<3600&&!event;i++)event=stepCarFire06(burning,1.f/60);
+ if(event!=Cars06::FireExploded||!burning.exploded||!burning.disabled)
+  fail("Fuel fire explodes");
+ U mask=explode06(burning,7);
+ if(mask&((1u<<22)|(1u<<23)))fail("Explosion keeps rear wheels on wreck");
+ logline("CARS06 PASS window/door/bonnet/wheel shed, crumple, leak, fire, explosion mask=%06x",mask);
+}
 // Production paths, real traffic seeds and current road geometry.
 void checkMotors(){
  numEdits=0;replay=false;clearWorld();
  if(!Actors::nCars)fail("No London traffic");
  checkTyres();
+ checkCars06();
  int target=-1;
  for(int i=0;i<Actors::nCars;i++)if(Actors::seeds[i].kind==7){target=i;break;}
  if(target<0)fail("No sports car seed");

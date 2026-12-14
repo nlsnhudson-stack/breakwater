@@ -175,11 +175,13 @@ void pointCamera(Camera cam,bool cursor,bool vehicles=false,const Flight::State*
  if(vehicles){int car=Actors::trafficRay(cam.eye,aimDir,aimDist,aimNormal);if(car>=0)aimRow=-100-car;}
  aimPoint=cam.eye+aimDir*aimDist;aimSource=aimRow==-2?Phys::raySource:aimRow;focusOwner=aimSource>=0?int(boxes[aimSource].group/100):0;
 }
+#include "save06.inc"
+#include "fire06.inc"
 void clearWorld(bool restoring=false){
  if(!restoring)Tape::reset();
  fallMotion06[0]=fallMotion06[1]={};walkEase06[0]=walkEase06[1]=0;
  carCab06=false;for(int i=0;i<2;i++){third06[i]=false;zoom06[i]=0;kitTick06[i]=-100;pace06[i]=stride06[i]=0;}
- Holiday::reset(restoring);Audio::reset();
+ Holiday::reset(restoring);Audio::reset();Fire06::reset();
  Flight::reset();motorReset();Toy::clear();passengerCar=false;
  memset(removed,0,nbox);Phys::reset();Phys::dirty=true;Terrain::reset();alight();Render::reset();Actors::reset();
  simTick=toolHits=eventCount=0;totalEvents=0;pause=slow=false;
@@ -241,34 +243,62 @@ void scenario(int n){
 U stateHash(){return Phys::digest()^Terrain::digest();}
 void save(){
  if(replay)return;
- Record data={0x42574337,cityHash,U(numEdits),U(simTick),user,stateHash(),guest,int(split),int(passengerCar)};
- H f=openf((isTest?"native-check.tmp":SAVE_SLOT06 ".tmp"),true);
- bool ok=valid(f)&&put(f,&data,sizeof data)&&put(f,edits,numEdits*sizeof(Command))&&Flight::writeState(f)&&motorWrite(f)&&Holiday::write(f)&&FlushFileBuffers(f);
- closef(f);if(ok)ok=MoveFileExA((isTest?"native-check.tmp":SAVE_SLOT06 ".tmp"),(isTest?"native-check.bin":SAVE_SLOT06 ".bin"),9);
+ // BWC8: BWC7 payload + fire section + CRC footer (Save06). Installed
+ // atomically with the previous save kept as .bak for recovery.
+ Record data={0x42574338,cityHash,U(numEdits),U(simTick),user,stateHash(),guest,int(split),int(passengerCar)};
+ const char* tmp=isTest?"native-check.tmp":SAVE_SLOT06 ".tmp";
+ const char* bin=isTest?"native-check.bin":SAVE_SLOT06 ".bin";
+ const char* bak=isTest?"native-check.bak":SAVE_SLOT06 ".bak";
+ H f=openf(tmp,true);
+ bool ok=valid(f)&&put(f,&data,sizeof data)&&put(f,edits,numEdits*sizeof(Command))&&Flight::writeState(f)&&motorWrite(f)&&Holiday::write(f)&&Fire06::write(f)&&FlushFileBuffers(f);
+ closef(f);
+ if(ok)ok=Save06::appendFooter(tmp);
+ if(ok)ok=Save06::install(tmp,bin,bak);
+ if(ok)logline("SAVE tag=BWC8 edits=%d tick=%d fire=%d crc=footer backup=kept",numEdits,simTick,Fire06::nCells);
  notice(ok?"Saved London damage and player":"Save unavailable");
 }
 void replayStart(bool load,bool fast){
  if(replay)return;
  Record data={0x42574337,cityHash,U(numEdits),U(simTick),user,stateHash(),guest,int(split),int(passengerCar)};
  if(load){
-  H f=openf((isTest?"native-check.bin":SAVE_SLOT06 ".bin"));Command *temp=make<Command>(8192);
-  bool ok=valid(f)&&get(f,&data,sizeof data)&&(data.tag==0x42574336||data.tag==0x42574337)&&data.hash==cityHash&&data.count<=8192&&data.ticks<6048000&&get(f,temp,data.count*sizeof(Command))&&Flight::readState(f,data.tag==0x42574336)&&motorRead(f)&&Holiday::read(f);
-  closef(f);
-  for(U i=0;ok&&i<data.count;i++){
-   auto& e=temp[i];ok=(e.id>=-1||e.id==-8||e.id==-7||e.id==-6||e.id==-3||e.id==-4||e.id==-5||(e.id<=-100&&e.id> -100-Actors::nCars))&&e.id<OWNER_MAX&&e.tick>=0&&U(e.tick)<=data.ticks&&(i==0||e.tick>=temp[i-1].tick)&&ab(e.p.x)<15000&&ab(e.p.y)<15000&&ab(e.p.z)<15000&&e.strength>=0&&e.strength<=((e.id==-5||e.id==-4)?1000:100)&&((e.mode>=0&&e.mode<=2)||(!e.id&&e.mode==4&&e.strength<=1.0f&&e.energy>0)||(!e.id&&e.mode==5&&e.strength<=4&&e.energy>0))&&e.energy>=0&&e.energy<1e6f&&(e.id==-4?(e.d.x>0&&e.d.x<6553600&&e.d.y>=0&&e.d.y<=700):len(e.d)<=(e.id<0?17000.f:1000.f));
-   if(e.id==-9)ok=e.tick>=0&&U(e.tick)<=data.ticks&&(!i||e.tick>=temp[i-1].tick)&&len(e.p)<18000&&
-    ab(e.d.x)<3.15f&&ab(e.d.y)<=100&&e.d.z>=0&&e.d.z<=8&&int(e.d.z)==e.d.z&&int(e.d.z)!=7&&
-    e.energy>=1&&e.energy<=16777215&&U(e.energy)==e.energy&&U(e.mode)<=0xffffff&&e.strength==0;
-   if(e.id==-8)ok=ok&&e.strength>0&&e.energy<9&&e.energy==int(e.energy)&&e.mode==0&&
-    ab(e.d.x)<=.161f&&ab(e.d.z)<=.161f;
-  }
-  if(ok)ok=len(data.user.eye)<17000&&data.user.mode>=0&&data.user.mode<=2&&ab(data.user.yaw)<1e6f&&ab(data.user.pitch)<6.32f&&ab(data.user.v)<1000&&ab(data.user.vy)<1000;
-  if(ok)ok=U(data.dual)<=1&&U(data.riding)<=1&&U(data.guest.mode)<=2&&len(data.guest.eye)<17500&&ab(data.guest.pitch)<6.32f&&ab(data.guest.yaw)<1.e6f;
-  if(ok){numEdits=data.count;memcpy(edits,temp,numEdits*sizeof(Command));}dealloc(temp);
+  // Try the current save, then the .bak rotated in by the last save.
+  // BWC8 must carry a valid CRC footer; BWC6/BWC7 load unverified.
+  auto attempt=[&](const char* path)->bool{
+   bool footerOk=Save06::verify(path,false);
+   if(!footerOk&&!Save06::verify(path,true))return false;
+   H f=openf(path);Command *temp=make<Command>(8192);
+   bool ok=valid(f)&&get(f,&data,sizeof data)&&
+    (data.tag==0x42574336||data.tag==0x42574337||data.tag==0x42574338)&&
+    (data.tag==0x42574338?footerOk:true)&&
+    data.hash==cityHash&&data.count<=8192&&data.ticks<6048000&&
+    get(f,temp,data.count*sizeof(Command))&&
+    Flight::readState(f,data.tag==0x42574336)&&motorRead(f)&&Holiday::read(f)&&
+    (data.tag!=0x42574338||(Fire06::readPending(f)&&Save06::atPayloadEnd(f,path)));
+   closef(f);
+   for(U i=0;ok&&i<data.count;i++){
+    auto& e=temp[i];ok=(e.id>=-1||e.id==-8||e.id==-7||e.id==-6||e.id==-3||e.id==-4||e.id==-5||(e.id<=-100&&e.id> -100-Actors::nCars))&&e.id<OWNER_MAX&&e.tick>=0&&U(e.tick)<=data.ticks&&(i==0||e.tick>=temp[i-1].tick)&&ab(e.p.x)<15000&&ab(e.p.y)<15000&&ab(e.p.z)<15000&&e.strength>=0&&e.strength<=((e.id==-5||e.id==-4)?1000:100)&&((e.mode>=0&&e.mode<=2)||(!e.id&&e.mode==4&&e.strength<=1.0f&&e.energy>0)||(!e.id&&e.mode==5&&e.strength<=4&&e.energy>0))&&e.energy>=0&&e.energy<1e6f&&(e.id==-4?(e.d.x>0&&e.d.x<6553600&&e.d.y>=0&&e.d.y<=700):len(e.d)<=(e.id<0?17000.f:1000.f));
+    if(e.id==-9)ok=e.tick>=0&&U(e.tick)<=data.ticks&&(!i||e.tick>=temp[i-1].tick)&&len(e.p)<18000&&
+     ab(e.d.x)<3.15f&&ab(e.d.y)<=100&&e.d.z>=0&&e.d.z<=8&&int(e.d.z)==e.d.z&&int(e.d.z)!=7&&
+     e.energy>=1&&e.energy<=16777215&&U(e.energy)==e.energy&&U(e.mode)<=0xffffff&&e.strength==0;
+    if(e.id==-8)ok=ok&&e.strength>0&&e.energy<9&&e.energy==int(e.energy)&&e.mode==0&&
+     ab(e.d.x)<=.161f&&ab(e.d.z)<=.161f;
+   }
+   if(ok)ok=len(data.user.eye)<17000&&data.user.mode>=0&&data.user.mode<=2&&ab(data.user.yaw)<1e6f&&ab(data.user.pitch)<6.32f&&ab(data.user.v)<1000&&ab(data.user.vy)<1000;
+   if(ok)ok=U(data.dual)<=1&&U(data.riding)<=1&&U(data.guest.mode)<=2&&len(data.guest.eye)<17500&&ab(data.guest.pitch)<6.32f&&ab(data.guest.yaw)<1.e6f;
+   if(ok){numEdits=data.count;memcpy(edits,temp,numEdits*sizeof(Command));}
+   dealloc(temp);
+   if(!ok)Fire06::clearPending();
+   return ok;
+  };
+  const char* bin=isTest?"native-check.bin":SAVE_SLOT06 ".bin";
+  const char* bak=isTest?"native-check.bak":SAVE_SLOT06 ".bak";
+  bool ok=attempt(bin);
+  if(!ok&&attempt(bak)){ok=true;logline("SAVE recovered from backup %s",bak);
+   notice("Recovered backup London save");}
   if(!ok){notice("No compatible native save");return;}
  }
  if(!numEdits&&!load&&!Tape::ready()){notice("Make a change first");return;}
- if(!load){Flight::remember();motorRemember();Holiday::remember();}else Holiday::reset(false);
+ if(!load){Flight::remember();motorRemember();Holiday::remember();Fire06::clearPending();}else Holiday::reset(false);
  guestDestination=data.guest;dualDestination=data.dual;rideDestination=data.riding;
  destination=data.user;expected=data.digest;stopTick=data.ticks;replayIndex=0;
  clearWorld(true);replay=true;score=fast?1:0;if(load)user=destination;
@@ -282,7 +312,7 @@ void replayCommands(){
  if(simTick>=stopTick){
   U digest=stateHash();logline("REPLAY tick=%d edits=%d hash=%08x expected=%08x match=%d",simTick,numEdits,digest,expected,digest==expected);
   notice(digest==expected?"Damage restored":"Replay differs from recording");
-  user=destination;replay=false;Flight::restore();motorRestore();Holiday::restore();
+  user=destination;replay=false;Flight::restore();motorRestore();Holiday::restore();Fire06::applyPending();
   guest=guestDestination;passengerCar=rideDestination;split=Actors::secondView=dualDestination;Actors::guest=guest.eye;
  }
 }
@@ -306,7 +336,7 @@ void tick(){
  Monitor06::frame.physics+=1000*(afterPhysics-beforePhysics);
  Monitor06::frame.contacts+=Phys::contacts;
  #endif
- Actors::update(1.f/60,user.eye);
+ Actors::update(1.f/60,user.eye);Fire06::step(1.f/60,simTick);
  #ifdef TEST_NATIVE06
  Monitor06::frame.traffic+=1000*(now()-afterPhysics);
  #endif

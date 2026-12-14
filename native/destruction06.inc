@@ -2,7 +2,7 @@
 // excited set of solids and noise bands. The live mixer does short interpolated
 // reads, with no synthesis, file IO or memory allocation on impact.
 namespace Rubble {
-enum Sound { Stone,Brick,Earth,Wood,Metal,Pane,Slab,Shock,Strain,Rip,Grind,Flurry,Pass,Shards,Roll,Count };
+enum Sound { Stone,Brick,Earth,Wood,Metal,Pane,Slab,Shock,Strain,Rip,Grind,Flurry,Pass,Shards,Roll,Crackle,Count };
 constexpr int versions=6;
 struct Sample {float* wave;int frames;};
 static Sample bank[Count][versions];
@@ -188,6 +188,17 @@ struct Build {
    case Pass:
     packet(0,.071f,.068f,187,1690,.83f,.2f);
     packet(.03f,.051f,.047f,94,547,1.25f,.22f);break;
+   case Crackle:
+    // Persistent fire: low roar bed under irregular wood pops. Pops are
+    // short resonant chips at random offsets, never a steady loop tone.
+    packet(0,.16f,.62f,42,420,1.15f,.62f);
+    packet(.05f,.22f,.55f,180,1500,.5f,.9f);
+    for(int i=0;i<46;i++){
+     float t=range(.01f,1.55f);
+     chip(Wood,t,range(1.5f,3.4f),range(.18f,.72f));
+     if(i%4==0)packet(t,.0004f,range(.004f,.012f),900,5200,range(.2f,.5f),.8f);
+    }
+    bits(Wood,12,.08f,1.2f,.3f,1.7f);break;
    default: break;
   }
   // Equalise by the loudest short interval. Leave dynamic range within a
@@ -207,7 +218,7 @@ struct Build {
 static void prepare(){
  if(bank[0][0].wave)return;
  state=0x16b86a79u;
- constexpr float lengths[Count]={.73f,.71f,.76f,.68f,.84f,.86f,1.63f,2.32f,1.55f,.94f,1.14f,1.26f,.46f,.75f,2.55f};
+ constexpr float lengths[Count]={.73f,.71f,.76f,.68f,.84f,.86f,1.63f,2.32f,1.55f,.94f,1.14f,1.26f,.46f,.75f,2.55f,1.9f};
  for(int i=0;i<Count;i++)for(auto& sample:bank[i]){
   sample.frames=int(lengths[i]*RATE);sample.wave=make<float>(sample.frames+1);
   Build{sample.wave,sample.frames}.create(Sound(i));
@@ -261,6 +272,24 @@ static Sound surface(int mat){
  constexpr Sound types[9]={Stone,Earth,Stone,Brick,Metal,Pane,Wood,Wood,Earth};
  return types[U(mat)<9?mat:0];
 }
+// Destruction audio material layers (item 5): a primary impact plus a
+// quieter, slightly delayed secondary that carries the material's tail —
+// brick sheds stone grit, wood splinters, glass showers shards, metal
+// grinds, earth thuds. Menu toggle: Rubble::layered (default on).
+static bool layered=true;
+struct Layer {Sound sound;float gain,delay,pitch;};
+static Layer layerFor(Sound primary){
+ switch(primary){
+  case Brick:return {Shards,.42f,.03f,1.15f};
+  case Stone:return {Flurry,.36f,.045f,.9f};
+  case Wood:return {Shards,.5f,.018f,.72f};
+  case Pane:return {Shards,.55f,.025f,1.35f};
+  case Metal:return {Grind,.34f,.05f,1.1f};
+  case Earth:return {Stone,.3f,.04f,.62f};
+  case Slab:return {Flurry,.44f,.06f,.85f};
+  default:return {primary,0.f,0.f,1.f};
+ }
+}
 static bool play(Sound id,V p,float gain,float delay=0,float pitch=1,bool heavy=false,V motion={}){
  float d=len(p-view.eye);if(d>490||gain<.006f)return false;
  float rank=gain/(1+d*.026f);
@@ -306,6 +335,12 @@ struct Arrival {
   if(energy<28.f&&kind!=Metal&&kind!=Pane)kind=Shards;
   float level=kind==Pane?.13f:kind==Metal?.31f:kind==Shards?.29f:.34f;
   play(kind,p,level*intensity,heavy?.018f:0,1.2f-.35f*intensity);
+  if(layered){
+   Layer layer=layerFor(kind);
+   if(layer.gain>0)play(layer.sound,p+view.right*((roll()-.5f)*5.f),
+     level*intensity*layer.gain,(heavy?.018f:0)+layer.delay,
+     (1.2f-.35f*intensity)*layer.pitch);
+  }
   hold=(heavy?14:6)+int(roll()*(heavy?25:12));
   loud={};score=0;
  }
@@ -336,7 +371,7 @@ static void run(float* l,float* r){
 static int cooldown[KindCount],accepted[KindCount];
 static void accent(Kind kind,const Signal& s){
  using namespace Rubble;
- static constexpr int spacing[KindCount]={9,23,27,13,18,24,12,35,21,27};
+ static constexpr int spacing[KindCount]={9,23,27,13,18,24,12,35,21,27,54};
  float d=len(view.eye-s.p);
  if(s.power<=0||cooldown[kind]>0||d>490)return;
  float strength=clamp(s.power,.055f,1.f),tune=1.12f-.17f*strength;
@@ -366,8 +401,21 @@ static void accent(Kind kind,const Signal& s){
    emit(Slab,.81f,.045f,.8f,0,true);break;
   case Flyby:emit(Pass,.26f,0,s.material==5?1.43f:.9f,0,false,s.v);break;
   case Bend:emit(Strain,.83f,0,.95f);emit(Grind,.21f,.071f,.91f);break;
-  case Settle:emit(surface(s.material),s.material==5?.081f:.18f,.04f,1.32f,1.44f);break;
-  case Tinkle:emit(Pane,.34f);break;
+  case Settle:{
+   Sound primary=surface(s.material);
+   emit(primary,s.material==5?.081f:.18f,.04f,1.32f,1.44f);
+   if(layered){Layer layer=layerFor(primary);
+    if(layer.gain>0)emit(layer.sound,.18f*layer.gain,.04f+layer.delay,
+      1.32f*layer.pitch,-1.44f);}
+   break;}
+  case Tinkle:
+   emit(Pane,.34f);
+   if(layered)emit(Shards,.16f,.03f,1.4f,1.2f);
+   break;
+  case Fire:
+   emit(Crackle,.62f,0,.92f,0,false);
+   if(layered)emit(Wood,.14f,.12f,.8f,2.2f);
+   break;
   default:break;
  }
  if(starts){++accepted[kind];cooldown[kind]=spacing[kind];}

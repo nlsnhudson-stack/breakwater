@@ -143,6 +143,9 @@ vec3 haze(vec3 c,vec3 toEye,float d){
  // Rayleigh-weighted transmission. Retain the actual London skyline in
  // clear air while keeping the original weather-dependent aerosol density.
  float optical=(.000245+.000265*smoothstep(450.,3900.,d))*weatherState.w*d;
+ // Height fog + rain volumetrics: denser low, sun-side glow.
+ float heightFog=exp(-max(0.,eye.y)*.045)*weatherState.x*.0009*d;
+ optical+=heightFog;
  float dusk=1.-skyState.y;
  vec3 trans=exp(-optical*mix(vec3(1.06,1.,.91),vec3(.84,1.,1.19),dusk));
  return mix(air(-toEye),c,trans);
@@ -567,13 +570,13 @@ void main(){
   }else dye=mix(dye,raw,wear);
  }
  float wetFilm=0.;
- if(weatherState.z>.001&&dist<95.&&world.y>-.005&&world.y<.51&&normalV.y>.93&&material<=2){
+ if(weatherState.z>.001&&dist<145.&&world.y>-.005&&world.y<.51&&normalV.y>.93&&material<=2){
   vec2 atlas=(world.xz+vec2(2304.,1792.))/4096.;
   vec2 margin=min(atlas,1.-atlas);
   float exposed=smoothstep(.0,.02,min(margin.x,margin.y))*smoothstep(.55,.99,textureLod(roadExposure,atlas,0.).r);
   float cover=textureLod(shelterMap,(world.xz+vec2(4096.,3584.))/8192.,0.).r;
   exposed=max(exposed,1.-smoothstep(.0,.008,cover));
-  float wet=weatherState.z*exposed*(1.-smoothstep(52.,95.,dist));
+  float wet=weatherState.z*exposed*(1.-smoothstep(80.,145.,dist));
   if(wet>.001){
    vec2 s=world.xz;
    float pools=noise(s*vec2(.53,.87))*.68+.32*noise(s*vec2(1.7,.77));
@@ -694,15 +697,15 @@ void main(){
  }
  // Diffuse spill from intact glazing in this camera's near pass. Lost
  // panes leave the light list on the same frame as their physical cut.
- if(dist<43.&&skyState.w>.015)for(int j=0;j<4;j++){
+ if(dist<64.&&skyState.w>.015)for(int j=0;j<4;j++){
   vec4 emitter=shopWindows[j];
   if(emitter.w<=.0)break;
   vec3 delta=emitter.xyz+vec3(sin(float(j)*1.7)*1.2,0.,cos(float(j)*1.7)*1.2)-world; // rect area-light representative point
   float sqr=dot(delta,delta);
-  if(sqr>=88.)continue;
+  if(sqr>=210.)continue;
   vec3 L=delta*inversesqrt(max(.001,sqr));
-  float fade=sq(1.-sqr/88.)/(1.+sqr*.45);
-  vec3 spill=vec3(1.,.47,.188)*emitter.w*skyState.w*fade;
+  float fade=sq(1.-sqr/210.)/(1.+sqr*.32);
+  vec3 spill=vec3(1.,.47,.188)*emitter.w*(.25+skyState.w)*1.35*fade;
   c+=spill*(dye*(.22+.78*max(dot(n,L),0.))+.45*wetFilm*pow(max(0.,dot(L,reflection)),16.));
  }
  for(int j=0;j<int(wideData.z);j++){
@@ -1043,7 +1046,7 @@ vec3 reflectedScene(vec3 original,float z){
    vec3 colour=textureLod(frameRGB,loc,0.).rgb*.5;
    colour+=.25*(textureLod(frameRGB,loc+spread,0.).rgb+textureLod(frameRGB,loc-spread,0.).rgb);
    float puddle=smoothstep(.28,.78,noise(hit.xz*vec2(.51,.89)));
-   float amount=river?.28+.44*fifth(1.-pitch):weatherState.z*(.25+.44*puddle)*(.48+.77*fifth(1.-pitch));
+   float amount=river?.34+.52*fifth(1.-pitch):weatherState.z*(.34+.55*puddle)*(.55+.85*fifth(1.-pitch));
    return mix(original,min(colour,vec3(2.6)),amount*fade);
   }
   previous=distance;
@@ -1076,7 +1079,7 @@ void main(){
   // across turns, split-screen views or the removal of a visible pane.
   c=mix(c,neighbours,farPixels*(.215+.115*thin));
  }
- if(z<218.)c=reflectedScene(c,z);
+ if(z<300.)c=reflectedScene(c,z);
  if(z<185.){
   float scale=clamp(.098+.024*z,.18,1.52);
   float radius=clamp(.36*scale/(pixel.y*tanY*z),2.,35.);

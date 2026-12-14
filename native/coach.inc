@@ -1,9 +1,12 @@
 // Mesh sets baked from the same coachwork and London trim as the reference.
 // Only changing instance records cross the graphics boundary each view.
+#include "cars06.inc"
 namespace Coach {
 #include "coach_blocks06.inc"
 struct Scar{V hit;float radius;};
-struct Instance{V p;float fx,fz,rgb,turn,path,tilt,brake,parked,count;Scar hits[5];float paths[4],offsets[4],bank,pad[3];};
+// count packs scar count + 16*wear15 + 256*fire15; crumple packs the four
+// Cars06 crumple zones (6 bits each). Both decoded in the vertex shader.
+struct Instance{V p;float fx,fz,rgb,turn,crumple,tilt,brake,parked,count;Scar hits[5];float paths[4],offsets[4],bank,pad[3];};
 static_assert(sizeof(Instance)==176);
 struct Model {U vao,vertex,index,count[3];Phys::Pool<Instance> batch[3];};
 Model cars[9];
@@ -29,6 +32,8 @@ out vec2 uv;
 flat out int coat;
 flat out float stopLight;
 out float damage;
+flat out float charring;
+flat out float burning;
 #endif
 mat2 rotate2(float a){float c=cos(a),s=sin(a);return mat2(c,s,-s,c);}
 void main(){
@@ -36,6 +41,10 @@ void main(){
  broken=int(bank.y);
  panelCoord=vec3(-pos.z/max(.1,bank.z)+2.5,pos.y-bank.w,pos.x);
  wheelZone=-1;
+ // Glass (coat 8) clips with its bay's window zone, matching the shell
+ // bake, even where a raked windscreen crosses below the belt line.
+ if((int(swatch.x)&15)==8)
+  wheelZone=10+2*int(clamp(floor(panelCoord.x),0.,4.))+int(pos.x>=0.);
  if(axle.w>0.){
   int w=(axle.z<0.?0:2)+(axle.x>0.?1:0);
   wheelZone=20+w;
@@ -43,8 +52,13 @@ void main(){
   p-=axle.xyz;p.yz=roll*p.yz;p.xz=turn*p.xz;p+=axle.xyz;p.y+=offsets[w];
   n.yz=roll*n.yz;n.xz=turn*n.xz;
  }
+ // ride.w packs scar count + 16*wear15 + 256*fire15 (see Actors::sculpture).
+ float packedState=ride.w;
+ int scarCount=int(mod(packedState,16.));
+ float wear=floor(mod(packedState,256.)/16.)/15.;
+ float fire=floor(packedState/256.)/15.;
  float stress=0.;
- for(int i=0;i<int(ride.w);i++){
+ for(int i=0;i<scarCount;i++){
   vec3 delta=(pos-scars[i].xyz)/max(.01,scars[i].w);
   stress=max(stress,1.-dot(delta,delta));
  }
@@ -52,6 +66,30 @@ void main(){
   p.xz*=vec2(1.)-vec2(.29,.195)*stress;
   p.y-=.22*stress*smoothstep(.18,.64,p.y);
   n=normalize(n+vec3(.5,-.4,.29)*stress);
+ }
+ // Progressive crumple zones, packed 6 bits each into style.w by
+ // Cars06::packCrumple (front, rear, left, right). Mesh space is
+ // (right, up, -forward), so the nose is at negative z. Each end folds
+ // toward the cabin, pinches in and drops; sides cave in and twist the
+ // roofline. Wheels (axle.w>0) keep their shape until they detach.
+ if(axle.w<=0.){
+  int crumple=int(style.w+.5);
+  float cF=float(crumple&63)/63.,cR=float((crumple>>6)&63)/63.;
+  float cL=float((crumple>>12)&63)/63.,cRt=float((crumple>>18)&63)/63.;
+  float fF=smoothstep(.85,2.35,-p.z);fF*=fF;
+  p.z+=cF*.58*fF;p.x*=1.-.24*cF*fF;
+  p.y-=cF*.20*fF*smoothstep(.30,1.05,p.y);
+  float fR=smoothstep(.85,2.35,p.z);fR*=fR;
+  p.z-=cR*.58*fR;p.x*=1.-.24*cR*fR;
+  p.y-=cR*.18*fR*smoothstep(.30,1.05,p.y);
+  float fL=smoothstep(.42,.98,-p.x);
+  p.x+=cL*.36*fL;p.y+=cL*.05*fL*clamp(-p.z,-1.,1.);
+  float fRt=smoothstep(.42,.98,p.x);
+  p.x-=cRt*.36*fRt;p.y-=cRt*.05*fRt*clamp(-p.z,-1.,1.);
+  // Whole-shell sag as wear accumulates: roof drops, pillars bow out.
+  float roof=smoothstep(1.0,1.62,p.y)*(1.-smoothstep(.4,2.3,abs(p.z)));
+  p.y-=wear*.13*roof;p.x*=1.+.05*wear*roof;
+  n=normalize(n+vec3(cRt-cL,-.35*(cF+cR),.3*(cR-cF)));
  }
  float x=origin.w,z=style.x;
  p.y+=p.x*bank.x-p.z*ride.x;
@@ -63,6 +101,7 @@ void main(){
  gl_Position=camera(loc);world=loc;axisN=basis*n;
  colour=rgb(uint(swatch.y==0.?style.y:swatch.y));uv=panel;
  coat=int(swatch.x)&15;stopLight=ride.y-ride.z;damage=stress;
+ charring=wear;burning=fire;
  #endif
 }
 )COACH";
@@ -75,6 +114,8 @@ in vec2 uv;
 flat in int coat;
 flat in float stopLight;
 in float damage;
+flat in float charring;
+flat in float burning;
 out vec4 outColour;
 void main(){
  clipPanel();
@@ -99,6 +140,14 @@ void main(){
  if(stopLight>=0.&&(coat==1||coat==2||coat==5||coat==9))
   light+=albedo*(coat==2?.24+stopLight*2.7:coat==1?1.1:coat==9?1.5:.4);
  light=mix(light,vec3(.036,.027,.021)*skyLight(),min(1.,damage*1.13));
+ // Progressive charring with wear, then engine-fire glow concentrated at
+ // the front bay (panelCoord.x is the longitudinal bay, 4 = nose).
+ light=mix(light,vec3(.028,.024,.022)*skyLight(),min(1.,charring*.62+burning*.45));
+ if(burning>0.){
+  float bayMask=.30+.70*smoothstep(2.9,4.3,panelCoord.x);
+  float flicker=.62+.38*sin(world.x*37.+world.y*53.+world.z*41.);
+  light+=vec3(1.,.30,.045)*burning*bayMask*flicker*1.35;
+ }
  outColour=vec4(haze(light,v,d),1.);
 }
 )COACH";

@@ -1,6 +1,11 @@
 // Build a lightweight breakable shell from the actual coach triangles.
 // Positions in the mesh are (right, up, -forward). Quantise only the
 // detached panels. A wheel is a separate assembly, even inside an arch.
+// Zones are semantic car parts (Cars06::partForZone): lower bays are
+// boot / rear quarter / doors / bonnet, upper bays are the windows, and
+// glass (coat 8) always belongs to its bay's window zone even where a
+// raked windscreen dips below the belt line, so windows shatter and shed
+// as one assembly instead of leaving a glass strip on the door.
 struct Block06 {V p,h;U ink;};
 struct Shell06 { Phys::Pool<Block06> zone[24];U available; };
 static Shell06 shells[9];
@@ -30,7 +35,9 @@ static void bake06(int type,B* data,int n,int count){
    if(U(x)>=48||U(y)>=21||U(z)>=16)continue;
    auto& cell=grid[x][y][z];
    if(cell.ink&&(cell.zone>=20||(zone<0&&!(cell.ink&0xffffff))))continue;
-   cell={ink,zone>=0?zone:section06(type,{-q.z,q.y,q.x})};
+   int cellZone=zone>=0?zone:coat==8?10+section06(type,{-q.z,0,q.x})
+                                      :section06(type,{-q.z,q.y,q.x});
+   cell={ink,cellZone};
   }
  }
  // Fuse adjacent identical blocks into boxes without filling cavities.

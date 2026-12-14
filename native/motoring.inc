@@ -340,6 +340,41 @@ V motorDrive(float dt,float throttle,float side,bool boost,bool parking){
  const auto& t=spec(motorChoice);
  const bool bus=t.mesh==1,sport=t.mesh==7,rearDrive=sport||t.mesh==11;
  V f=forward(user.yaw),right{-f.z,0,f.x},p=user.eye-V{0,1.132f,0};
+ // Cars06: engine fire / fuel leak progression for the driven car. Fire
+ // fades power (below), then explodes if fuel is leaking or burns out.
+ if(Cars06::enabled&&(state.panel.fire>0||state.panel.fuel>0)){
+  bool wasDisabled=state.panel.disabled;
+  int event=Actors::stepCarFire06(state.panel,dt);
+  if(state.panel.disabled&&!wasDisabled&&event==Cars06::FireNone)
+   notice("Engine fire   V to get out");
+  if(simTick%3==0&&state.panel.fire>0){
+   V nose=p+f*Actors::halfLength(t.mesh)*.72f+V{0,.85f,0};
+   puff({nose,.30f+.52f*state.panel.fire,0xf07818,PuffVisualOnly|4u,
+         V{0,2.6f+3.2f*state.panel.fire,0}+f*user.v*.3f});
+   puff({nose+V{0,.55f,0},.34f+.5f*state.panel.fire,0x2b2926,257,
+         V{0,3.4f,0}+f*user.v*.22f});
+  }
+  if(simTick%9==0&&state.panel.fuel>.22f&&state.panel.fire<=0)
+   puff({p-f*Actors::halfLength(t.mesh)*.82f+V{0,.16f,0},.13f,0x191b12,
+         PuffVisualOnly|4u,f*user.v*.25f});
+  if(event==Cars06::FireExploded||event==Cars06::FireBurnedOut){
+   U mask=event==Cars06::FireExploded?Actors::explode06(state.panel,t.mesh)
+                                      :Actors::burnOut06(state.panel,t.mesh);
+   release06(p,f,event==Cars06::FireExploded?17.f:3.f,t.mesh,mask,t.rgb);
+   if(event==Cars06::FireExploded){
+    puff({p+V{0,.9f,0},1.f,0xff8a2a,4u,V{0,5.f,0}});
+    for(int k=0;k<22;k++){
+     float ang=k*2.39996f,rad=1.2f+.24f*(k%5);
+     puff({p+V{cosf(ang)*rad,.6f+.16f*(k%4),sinf(ang)*rad},
+           .55f+.4f*((k*37)%10)*.1f,k%3?0xf07818u:0x35302a,
+           PuffVisualOnly|4u,V{cosf(ang)*7.f,4.5f+(k%5),sinf(ang)*7.f}});
+    }
+    Audio::cue(Audio::Burst,p+V{0,.8f,0},1.f);
+    user.v*=.35f;a.lateral*=.4f;
+    notice("Fuel tank exploded   V to leave the wreck");
+   }else notice("Burned out   V to leave the wreck");
+  }
+ }
  grip(a,t,p,f,right);
  float u=user.v,v=a.lateral,speed=ab(u),motion=__builtin_sqrtf(u*u+v*v);
  if(!boost&&throttle>0)throttle*=1-.23f*smooth(21,37,speed);
@@ -354,23 +389,43 @@ V motorDrive(float dt,float throttle,float side,bool boost,bool parking){
  a.hand=approach(a.hand,parking?1.f:0.f,dt*(parking?11.f:6.8f));
  a.pedal=approach(a.pedal,braking?ab(throttle):0,dt*(braking?7.4f:11.f));
  float command=braking||parking?0:throttle;
+ // Arcade throttle curve: strong initial punch, same full-throttle power.
+ if(Cars06::enabled&&command>0)command*=1.22f-.22f*command;
  float high=smooth(23,40,speed);
  float rate=t.response*((side*a.steering<0||ab(side)<ab(a.steering))?1.26f:1.f)*(1+.82f*high);
+ if(Cars06::enabled)rate*=1.18f;   // quicker rack, faster counter-steer
  a.steering=approach(a.steering,clamp(side,-1,1),rate*dt);
  float rack=t.lock/(1+.0118f*speed*speed*2.92f/base)+.108f*smooth(7,29,speed);
+ if(Cars06::enabled)rack*=1.07f;
  if(a.steering*v>0)rack+=.32f*smooth(.04f,.37f,ab(v)/mx(speed,4));
  state.steer=a.steering*rack;
+ // Damage pull: folded sides and a missing front wheel drag the steering.
+ if(Cars06::enabled){
+  float pull=(state.panel.crumple[3]-state.panel.crumple[2])*.045f;
+  if(state.panel.missing&(1u<<21))pull+=.035f;
+  if(state.panel.missing&(1u<<20))pull-=.035f;
+  state.steer+=pull*smooth(2.f,9.f,speed);
+ }
  // Weight transfer and per-wheel grip allow kerbs, wet surfaces and
  // one-sided grass to influence braking and the available lateral force.
  constexpr float gravity=9.81f;
  float balance=clamp(t.weight-a.accel*t.height/(base*gravity),.245f,.76f);
  a.transfer=clamp(a.sideAccel*t.height/(t.track*gravity),-.73f,.73f);
  float left=.5f+.5f*a.transfer,mu=t.mu*gravity*(1-.105f*a.transfer*a.transfer)*(1+.073f*high);
- for(int i=0;i<4;i++)if(state.panel.missing&(1u<<(20+i)))a.grip[i]*=.28f;
+ for(int i=0;i<4;i++){
+  if(state.panel.missing&(1u<<(20+i)))a.grip[i]*=.28f;
+  // Lateral weight transfer loads the outside tyres and unloads the inside.
+  if(Cars06::enabled)a.grip[i]*=.86f+.28f*((i&1)?1-left:left);
+ }
  float cf=mu*balance*(a.grip[0]*left+a.grip[1]*(1-left));
  float cr=mu*(1-balance)*(a.grip[2]*left+a.grip[3]*(1-left));
  float cap=cf+cr;
  float power=state.panel.disabled?0:t.power*(1-.72f*smooth(.25f,1,state.panel.wear)),minimum=bus?-7.f:-11.f;
+ if(Cars06::enabled){
+  power*=1-.55f*state.panel.fire;                    // fire chokes the engine
+  if(state.panel.fuel>.45f)                          // leaking fuel sputters
+   power*=.84f+.16f*sinf(simTick*.9f);
+ }
  float drive=clamp(command*power*(command>0?1.f:.49f),-.9f*cap,.9f*cap)*(1-a.pedal)*(1-a.hand);
  if(u<minimum&&drive<0)drive=0;
  float service=a.pedal*.98f,tail=v-base*t.weight*a.rate;
@@ -382,12 +437,23 @@ V motorDrive(float dt,float throttle,float side,bool boost,bool parking){
  float lf=base*(1-t.weight),lr=base*t.weight,norm=mx(4.2f,speed),lock=state.steer;
  float front=lock*clamp(u/4.2f,-1,1)-atan2f(v+lf*a.rate,norm),back=-atan2f(tail,norm);
  float fy=tyre(front,cf,(sport?11.2f:9.8f)*(1+.23f*high));
- float rear=tyre(back,cr*1.055f,12.2f)-drag*tail*(1-service);
+ // Arcade drift: rear-drive power oversteer and handbrake break the rear
+ // loose progressively instead of as an on/off grip cliff.
+ float driftGrip=1;
+ if(Cars06::enabled){
+  float steerLoad=ab(a.steering)*smooth(6,14,speed);
+  if(rearDrive&&command>.55f)driftGrip-=.40f*smooth(.55f,1,command)*steerLoad;
+  if(a.hand>.35f)driftGrip-=.28f*a.hand*smooth(5,12,speed);
+  driftGrip=mx(.40f,driftGrip);
+ }
+ float rear=tyre(back,cr*1.055f*driftGrip,12.2f)-drag*tail*(1-service);
  float across=fy*cosf(lock),lateral=across+rear;
  float turn=(lf*across-lr*rear)/(base*base*(rearDrive?.245f:.297f));
- float beta=atan2f(v,norm),assist=smooth(.024f,.28f,ab(beta))*(1-.84f*a.hand),sign=u>0?1.f:u<0?-1.f:0.f;
- turn+=(beta*7.6f*sign-a.rate*2.6f)*assist;
+ float beta=atan2f(v,norm),assist=smooth(.024f,.28f,ab(beta))*(1-(Cars06::enabled?.45f:.84f)*a.hand),sign=u>0?1.f:u<0?-1.f:0.f;
+ turn+=(beta*(Cars06::enabled?8.6f:7.6f)*sign-a.rate*2.6f)*assist;
  if(a.steering*v>0&&u>0)turn+=a.steering*6.2f*assist;
+ // Handbrake turn-in: rotate toward the steering while the rear is loose.
+ if(Cars06::enabled&&u>0)turn+=a.steering*a.hand*smooth(6,16,speed)*2.1f;
  turn+=a.pedal*(1-a.hand)*(beta*4.5f*sign-a.rate*.85f);
  turn-=a.rate*(.66f+.95f*a.pedal+.49f*smooth(17,37,speed));
  float prior=a.rate,previous=u;
@@ -398,6 +464,11 @@ V motorDrive(float dt,float throttle,float side,bool boost,bool parking){
   v+=lateral*dt;v+=(lr*target-v)*kinematic*mn(1,dt*15);
   float soil=a.grass?.35f+.65f*smooth(0,3.2f,motion):1;
   float rolling=(bus?1.12f:.68f)+.0026f*speed*speed+a.rough*1.25f*soil;
+  if(Cars06::enabled){
+   int goneWheels=0;
+   for(int i=0;i<4;i++)if(state.panel.missing&(1u<<(20+i)))goneWheels++;
+   rolling+=state.panel.crumple[0]*.35f+state.panel.crumple[1]*.2f+goneWheels*.24f;
+  }
   float decel=rolling+service*cap+handForce*(1-service);
   u+=dt*(drive-gravity*a.rise-fy*sinf(lock));u=approach(u,0,decel*dt);
   if(braking&&previous*u<0)u=0;
@@ -422,10 +493,10 @@ V motorDrive(float dt,float throttle,float side,bool boost,bool parking){
  a.skid[1]=mx(a.hand,smooth(.092f,.285f,ab(back)))*smooth(2.7f,7,motion);
  marks(a,bus);
  // Independent wheel travel and damped chassis response.
- float pitch=a.rise+clamp(a.accel*t.height/base*.019f,-.055f,.05f);
- float lean=a.bank+clamp(a.transfer*.134f,-.075f,.075f),spring=t.spring;
- a.pitchRate+=dt*((pitch-state.pitch)*spring*spring-1.48f*spring*a.pitchRate);
- a.leanRate+=dt*((lean-a.lean)*spring*spring-1.4f*spring*a.leanRate);
+ float pitch=a.rise+clamp(a.accel*t.height/base*(Cars06::enabled?.027f:.019f),-.07f,.064f);
+ float lean=a.bank+clamp(a.transfer*(Cars06::enabled?.172f:.134f),-.095f,.095f),spring=t.spring;
+ a.pitchRate+=dt*((pitch-state.pitch)*spring*spring-(Cars06::enabled?1.30f:1.48f)*spring*a.pitchRate);
+ a.leanRate+=dt*((lean-a.lean)*spring*spring-(Cars06::enabled?1.24f:1.4f)*spring*a.leanRate);
  state.pitch+=a.pitchRate*dt;a.lean+=a.leanRate*dt;
  if(user.grounded&&a.sampled){
   a.heave=clamp(a.heave+a.lastY-p.y,-.083f,.12f);
@@ -456,16 +527,20 @@ void motorImpact(V p,float speed){
  V at={along,clamp(q.y+1.12f,.37f,Actors::shellHeight(Road::spec(motorChoice).mesh)-.08f),side};
  auto& panel=wheelState.panel;
  bool disabled=panel.disabled;
+ float fireBefore=panel.fire,fuelBefore=panel.fuel;
  panel.add(at,clamp(.32f+.036f*ab(speed),.45f,1.68f));panel.disabled=disabled;
  auto& spec=Road::spec(motorChoice);
  float strain=ab(speed)*(.74f+ab(speed)*.013f);
  U loss=Actors::tear06(panel,spec.mesh,at,strain);
  release06(user.eye-V{0,1.12f,0},f,speed,spec.mesh,loss,spec.rgb);
- if(panel.disabled&&!disabled)notice("Engine out   V to leave");
+ if(panel.fire>fireBefore&&fireBefore<=0)notice("Engine fire   V to get out");
+ else if(panel.fuel>.22f&&fuelBefore<=.22f)notice("Fuel leak");
+ else if(panel.disabled&&!disabled)notice("Engine out   V to leave");
  V impact=user.eye+f*at.x+r*at.z+V{0,at.y-1.12f,0};
  Audio::cue(Audio::CarCrash,impact,clamp(ab(speed)/27.f,.13f,1));
  puff({impact,clamp(.028f*ab(speed),.32f,1),0xb1b8be,4});
  if(ab(speed)>16)puff({impact-f*(speed>0?.63f:-.63f)+V{0,.41f,0},.52f,0x85afc8,5});
+ if(loss&0xffc00u)puff({impact,.46f,0x9fc4d4,5});   // window glass went
 }
 void driveCrash(V p,float speed){
  float v=ab(speed);U barrier=Road::barrier06;
@@ -554,7 +629,7 @@ void motorRemember(){
  savedCount=0;
  for(int i=0;i<Actors::nCars;i++){
   auto& d=Actors::dents[i];
-  if(!d.count&&!d.disabled&&!d.drop)continue;
+  if(!d.count&&!d.disabled&&!d.drop&&!d.fire&&!d.fuel)continue;
   damagedState[savedCount++]={i,Actors::states[i],d};
  }
 }
@@ -563,7 +638,7 @@ void motorRestore(){
  wheelState=returnCar;motorChoice=wheelState.choice;Road::track=Road::archive;
  for(int i=0;i<Actors::nCars;i++){
   auto& d=Actors::dents[i];
-  if(d.count||d.disabled||d.drop)d={};
+  if(d.count||d.disabled||d.drop||d.fire||d.fuel)d={};
  }
  for(U j=0;j<savedCount;j++){
   auto& patch=damagedState[j];
@@ -580,6 +655,8 @@ bool motorWrite(H file){
 }
 bool motorValid(const Actors::Damage& d){
  if(!(d.wear>=0&&d.wear<=1)||d.missing>0xffffffu)return false;
+ if(!(d.fuel>=0&&d.fuel<=1)||!(d.fire>=0&&d.fire<=1))return false;
+ for(int i=0;i<4;i++)if(!(d.crumple[i]>=0&&d.crumple[i]<=1))return false;
  if(d.count<0||d.count>10000000||!(d.drop>=0&&d.drop<2000))return false;
  for(int j=0;j<d.count&&j<5;j++)if(!(Actors::sq(d.dent[j].centre)<700&&d.dent[j].radius>0&&d.dent[j].radius<3))return false;
  return true;

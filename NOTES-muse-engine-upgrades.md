@@ -101,3 +101,15 @@ Settings > Engine toggles, all default ON: Merge / Layers / GPU cull.
   each toggle on/off separately: ordinary view, split-screen, heavy
   destruction (ENGINE.md). Screenshots: merged facades close/far, carve
   glass vs column vs interior, split-screen both eyes (GPU cull channels).
+
+## Round 4 (14 Dec 2026 late)
+- Tile streaming: detailed bubble <420m, far non-silhouette reach tightened x0.72, silhouette always; counters Stream06. Foundation-live (residency still resident; RAM-flat working set, not disk streaming).
+- Wet/Thames: wet film to 145m, SSR to 300m stronger; interior shop spill wider/stronger; height/rain fog in haze.
+- NPC/traffic: rank-faded density (npc_density06.inc), buses/signals longest reach.
+- Fire: material flammability, persistent cells, charred rows, save/replay deterministic (fire06.inc).
+- Audio: Fire kind + material layers in destruction mix.
+- Save: BWC8 CRC footer, atomic tmp+rotate .bak, load bin then bak, legacy loads (save06.inc).
+- Cars: semantic parts (wheels/doors/bonnet/boot/glass detach as debris), crumple, fuel/fire/explosion, arcade drift/weight transfer, blocky reimagined silhouettes, visible interior (cars06.inc + coach/motoring/actors/panel).
+- Toggles Settings>Engine row2: Stream/Life/Fire/Cars/Save default on.
+- Evidence: full TU g++ -fsyntax-only clean (1 pre-existing narrowing warning). Windows build/fps/visuals unverified.
+- Test: build.ps1; toggles on/off fps ordinary/split/collapse; rain/dusk screenshots wet roads/Thames/interiors; ram cars (parts off, crumple, fire); burn wood vs brick; save, corrupt bin, load recovers bak; far skyline vs near detail pop.

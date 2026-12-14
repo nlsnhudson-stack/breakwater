@@ -193,7 +193,7 @@ static inline int layer(float dist){
  return int(mn(float(layers-1),8+(dist-1024)/755.f));
 }
 static void gather(){
- taskN=0;
+ taskN=0;Stream06::detailedTiles=Stream06::silhouetteTiles=0;
  float scale=view.focal*1.16f;
  for(int k=0;k<regionN;k++){
   const Group& group=region[k];V g=group.center-camera.eye;
@@ -205,7 +205,14 @@ static void gather(){
    const Tile& tile=tiles[i];V d=tile.center-camera.eye;
    float depth=dot(d,camera.dir),r=tile.radius;
    float sq=dot(d,d),closest=mx(0,__builtin_sqrtf(sq)-r);
-   if(closest*closest>reach2[tile.head]*scale*scale)continue;
+   // Tile streaming: detailed bubble near players, silhouette-only far.
+   // Far non-silhouette tiles use a tightened reach so detail budget/RAM
+   // working set stays flat however dense the city gets; rank-255
+   // silhouette members always pass. Collision/damage stay resident.
+   float reachScale=scale;
+   if(Stream06::enabled&&closest>420.f&&tile.head<255)reachScale*=.72f;
+   if(Stream06::enabled){if(closest<=420.f)++Stream06::detailedTiles;else ++Stream06::silhouetteTiles;}
+   if(closest*closest>reach2[tile.head]*reachScale*reachScale)continue;
    bool caster=closest>76&&!frustum(d,r,depth);
    if(caster&&(closest>view.casterDistance||!castsIntoView(d,r,pages[tile.key].hi.y))){
     // A sliding guard band on the outside of the live frustum. Pre-touch
