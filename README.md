@@ -1,6 +1,6 @@
 # Breakwater London
 
-Private downloads for Breakwater London, the standalone Windows x64 destruction sandbox.
+Downloads for Breakwater London, the standalone Windows x64 destruction sandbox.
 
 ## Download and play
 
@@ -13,7 +13,7 @@ The native engine is included; no separate Godot or development tools are needed
 
 Read `Native07.txt` in the download for controls, controllers, local split screen, saving and replay. Saves are written beside the executable. `SHA256SUMS.txt` accompanies the download for integrity checks.
 
-This repository is private. Downloaders must sign in to a GitHub account with access to it.
+This repository and its release downloads are public. No GitHub sign-in is required to download the game.
 
 ## Build
 
