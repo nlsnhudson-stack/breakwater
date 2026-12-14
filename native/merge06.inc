@@ -1,0 +1,57 @@
+// Greedy merge of static boxes (item 2). Analysis + row mapping only:
+// a merged Draw is emitted by submit() only when every constituent row was
+// selected and none is removed/hidden, otherwise rows fall back individually,
+// so carve/damage (removed[], owner/group) is never masked by a merged block.
+#pragma once
+namespace Merge06 {
+struct Run {int first,count;Box merged;};
+static Run* runs; static int runN,mergedRows; static int* rowRun; // row -> run+1
+static bool enabled=true;
+static bool mergeable(const Box&b){
+ return !(b.flags&(512|8192|1024|2048|16384)) && b.group>=100;
+}
+static bool adjacent(const Box&a,const Box&b,int axis){
+ if(a.rgb!=b.rgb||a.flags!=b.flags||a.group!=b.group)return false;
+ float d[3]={ab(a.p.x-b.p.x),ab(a.p.y-b.p.y),ab(a.p.z-b.p.z)};
+ float s[3]={a.s.x,a.s.y,a.s.z},t[3]={b.s.x,b.s.y,b.s.z};
+ for(int i=0;i<3;i++){
+  if(i==axis){ if(ab(d[i]-(s[i]+t[i])*.5f)>.01f)return false; }
+  else if(d[i]>.01f||ab(s[i]-t[i])>.01f)return false;
+ }
+ return true;
+}
+// Build runs from consecutive renderRows (same page/order). Constituent row
+// ids are the renderRows entries themselves; rowRun maps row->run.
+static void analyse(const U*rows,int n){
+ if(runs||!enabled)return;
+ runs=make<Run>(n/2+1); rowRun=make<int>(nbox);
+ int i=0;
+ while(i<n){
+  int r=int(rows[i]&0x00ffffffu); const Box&a=boxes[r];
+  if(!mergeable(a)){i++;continue;}
+  int axis=-1,count=1; Box m=a;
+  for(int j=i+1;j<n&&count<64;j++){
+   int r2=int(rows[j]&0x00ffffffu); const Box&b=boxes[r2];
+   if(!mergeable(b))break;
+   int ax=-1; for(int k=0;k<3;k++)if(adjacent(m,b,k))ax=k;
+   if(ax<0||(axis>=0&&ax!=axis))break;
+   axis=ax; count++;
+   float lo[3]={mn(m.p.x-m.s.x*.5f,b.p.x-b.s.x*.5f),mn(m.p.y-m.s.y*.5f,b.p.y-b.s.y*.5f),mn(m.p.z-m.s.z*.5f,b.p.z-b.s.z*.5f)};
+   float hi[3]={mx(m.p.x+m.s.x*.5f,b.p.x+b.s.x*.5f),mx(m.p.y+m.s.y*.5f,b.p.y+b.s.y*.5f),mx(m.p.z+m.s.z*.5f,b.p.z+b.s.z*.5f)};
+   m.p={(lo[0]+hi[0])*.5f,(lo[1]+hi[1])*.5f,(lo[2]+hi[2])*.5f};
+   m.s={hi[0]-lo[0],hi[1]-lo[1],hi[2]-lo[2]};
+  }
+  if(count>1){
+   runs[runN]={i,count,m};
+   for(int j=i;j<i+count;j++)rowRun[int(rows[j]&0x00ffffffu)]=runN+1;
+   runN++; mergedRows+=count-1; i+=count;
+  } else i++;
+ }
+ logline("MERGE06 runs=%d rowsSaved=%d",runN,mergedRows);
+}
+// True if run may be drawn merged this frame: all constituents alive.
+static bool runAlive(const Run&run,const U*rows){
+ for(int j=0;j<run.count;j++)if(removed[int(rows[run.first+j]&0x00ffffffu)])return false;
+ return true;
+}
+}

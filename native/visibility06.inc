@@ -122,6 +122,7 @@ void prepare(){
  }
  parallel(tileN,16,order);
  for(int i=0;i<renderCount;i++)skylineCount+=(renderRows[i]>>24)==255;
+ Merge06::analyse(renderRows,renderCount);
  logline("VIS06 prepare regions=%d pages=%d rows=%d permanent=%d ms=%.2f",
    regionN,tileN,renderCount,skylineCount,(now()-start)*1000);
 }

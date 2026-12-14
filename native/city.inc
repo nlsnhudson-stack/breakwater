@@ -50,6 +50,7 @@ int sourceCount;
 #if defined(LONDON_PLUS) && __has_include("streets.inc")
 #define STREET_KIT 1
 namespace Streets {int extra();void append();void draw();}
+namespace ClutterHouses {int extra();void append();}
 #endif
 void loadCity(){
  double t=now();H file=openf("london.bin");if(!valid(file))fail("london.bin missing");
@@ -59,10 +60,12 @@ void loadCity(){
  #ifdef STREET_KIT
  nbox+=Streets::extra();
  #endif
+ nbox+=ClutterHouses::extra();
  boxes=make<Box>(nbox);if(!get(file,boxes,bytes))fail("Read London");closef(file);
  #ifdef STREET_KIT
  Streets::append();
  #endif
+ ClutterHouses::append();
  removed=make<B>(nbox);
  ownerStart=make<int>(OWNER_MAX+1);gridStart=make<int>(GRID+1);pages=make<Page>(RP);
  int *temp=make<int>(GRID+1);
@@ -124,5 +127,7 @@ void emit(Draw d){
 template<class F>void nearStatics06(F fn);
 #include "detail.inc"
 #endif
+#include "merge06.inc"
+#include "gpu_cull06.inc"
 #include "visibility06.inc"
 

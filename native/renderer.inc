@@ -28,6 +28,7 @@ namespace GPU {
  X(void,FramebufferTexture2D,(U,U,U,U,int)) X(void,DrawBuffer,(U)) X(void,ReadBuffer,(U)) \
  X(void,GenerateMipmap,(U)) X(void,GenTextures,(int,U*)) X(void,BindTexture,(U,U)) X(void,ActiveTexture,(U)) \
  X(void,TexParameteri,(U,U,int)) X(void,TexImage2D,(U,int,int,int,int,int,U,U,const void*)) \
+ X(void,TexImage3D,(U,int,int,int,int,int,int,U,U,const void*)) X(void,TexSubImage3D,(U,int,int,int,int,int,int,int,U,U,const void*)) \
  X(U,CreateShader,(U)) X(void,ShaderSource,(U,int,const char*const*,const int*)) \
  X(void,CompileShader,(U)) X(void,GetShaderiv,(U,U,int*)) X(void,GetShaderInfoLog,(U,int,int*,char*)) \
  X(void,DeleteShader,(U)) X(U,CreateProgram,()) X(void,AttachShader,(U,U)) X(void,LinkProgram,(U)) \
@@ -47,7 +48,7 @@ constexpr U ARRAY=0x8892,ELEMENTS=0x8893,STREAM=0x88e0,UBO=0x8a11,TEX=0x0de1,T0=
  FB=0x8d40,COLOR=0x8ce0,DEPTH=0x8d00,TRIS=4,FLOAT32=0x1406,UINT32=0x1405,
  DEPTH_TEST=0x0b71,CULL=0x0b44,BLEND=0x0be2,OFFSET=0x8037,LESS=0x0201,GREATER=0x0204,GEQUAL=0x0206;
 constexpr int SHADOW=3072,WIDE_SHADOW=2560;
-static U wideShadowTex,wideFbo;
+static U wideShadowTex,wideFbo,occupancyTex; static V occupancyOrigin{1e9f,0,0}; static float occupancyClock=-99;
 static U rainProgram,exposureTex,shelterTex,decorTex,landTex,shadowFbo,frameFbo,shadowTex,colourTex,zTex,boxVao,boxStream,indices,params,effectVao,effectStream,emptyVao;
 static U glassVao,glassStream,roofVao,roofStream,glassProgram;
 static U solidProgram,depthProgram,waterProgram,skyProgram,effectProgram,finishProgram;
@@ -289,6 +290,23 @@ layout(binding=3) uniform sampler2D landMask;
 layout(binding=4) uniform sampler2D roadExposure;
 layout(binding=5) uniform sampler2D shelterMap;
 layout(binding=6) uniform sampler2D decor;
+layout(binding=8) uniform sampler3D occupancy;
+// Teardown-style occupancy AO: coarse voxel volume around camera (48m cube,
+// 0.5m cells), hemisphere taps along normal/tangents, distance-faded.
+float occupancyAO(vec3 world,vec3 n,vec3 tangent){
+ vec3 origin=floor(eye/24.)*24.; vec3 base=(world-origin)/48.+.5;
+ if(any(lessThan(base,vec3(0.02)))||any(greaterThan(base,vec3(.98))))return 1.;
+ vec3 bitan=cross(n,tangent);
+ float occ=0.;
+ for(int i=0;i<6;i++){
+  float a=float(i)*2.39996;
+  vec3 dir=normalize(n*.85+(tangent*cos(a)+bitan*sin(a))*.55);
+  float d=.45+float(i%3)*.55;
+  vec3 q=base+dir*d/48.;
+  occ+=textureLod(occupancy,q,1.).r*(1.-float(i)*.09);
+ }
+ return clamp(1.-occ*.16,.42,1.);
+}
 vec2 londonRings(vec2 metres){
  vec2 p=metres*1.82;
  vec3 h=fract(floor(p).xyx*vec3(.1031,.11369,.13787));
@@ -324,14 +342,14 @@ void main(){
  vec2 halfBox=sizing.xy;
  vec2 uv=sizing.w==2.?plane:plane.yx;
  vec2 halfFace=sizing.w==2.?halfBox:halfBox.yx;
- float radius=min(.038,.24*min(min(halfBox.x,halfBox.y),sizing.z));
+ float radius=min(.055,.30*min(min(halfBox.x,halfBox.y),sizing.z)); // normal-bevel pass
  float footprint=max(max(fwidth(uv.x),fwidth(uv.y)),.0001);
  float fine=1.-smoothstep(.011,.065,footprint);
  float detail=1.-smoothstep(81.,213.,dist);
  vec2 margin=max(halfBox-abs(plane),vec2(0.));
  if(dist<140.&&radius>.00005){
   vec2 edge=sign(plane)*(1.-smoothstep(vec2(0.),vec2(radius),margin));
-  n=normalize(n+(.64*detail)*(along.xyz*edge.x+cross(normalV,along.xyz)*edge.y*along.w));
+  n=normalize(n+(.85*detail)*(along.xyz*edge.x+cross(normalV,along.xyz)*edge.y*along.w));
  }
  float roughness=.79,metal=0.,window=0.;
  vec3 emission=vec3(0.);
@@ -588,6 +606,16 @@ void main(){
  // A wide specular lobe replaces unresolved glints from subpixel slats.
  float normalSpread=max(dot(dFdx(n),dFdx(n)),dot(dFdy(n),dFdy(n)));
  roughness=clamp(sqrt(roughness*roughness+min(.13,.23*normalSpread)),.075,.99);
+ // Material palette: roughness/metallic/reflective/emissive per material id.
+ vec4 palette=material==4?vec4(.36,.69,1.,0.):material==5?vec4(.16,0.,1.4,0.):
+  material==3?vec4(.86,0.,.25,0.):material==6?vec4(.65,0.,.3,0.):
+  material==2?vec4(.78,0.,.35,0.):material==7?vec4(.5,.1,.6,.4):
+  material>=21&&material<=24?vec4(.3,.15,1.,.8):vec4(.79,0.,.3,0.);
+ roughness=clamp(mix(roughness,palette.x,.35),.075,.99); metal=mix(metal,palette.y,.5);
+ if(detail>.01&&material!=5){float grain=noise(uv*vec2(13.7,17.3)+colour.rg*11.);
+  dye*=1.+detail*(grain-.5)*.14; roughness=clamp(roughness+(grain-.5)*.08*detail,.075,.99);}
+ float ao=dist<60.?occupancyAO(world,normalV,along.xyz):1.;
+ ao=mix(1.,ao,1.-smoothstep(38.,60.,dist));
  float nl=clamp(dot(n,sun),0.,1.);
  float nv=clamp(dot(n,v),.005,1.);
  vec3 h=normalize(sun+v);
@@ -605,7 +633,7 @@ void main(){
  float skyWeight=smoothstep(-.98,.99,n.y);
  vec3 diffuseSky=mix(vec3(.115,.092,.074),vec3(.393,.521,.682),skyWeight);
  vec3 bounce=vec3(.111,.077,.042)*(1.-skyWeight)*skyState.z;
- vec3 ambient=dye*(skyLight()*diffuseSky*(.76+.24*shade)+bounce);
+ vec3 ambient=dye*(skyLight()*diffuseSky*(.76+.24*shade)+bounce)*ao;
  if(material==5&&window>.1){
   // Cool smoked glazing with warm room light behind the actual openings.
   ambient*=vec3(.62,.74,.86);
@@ -641,20 +669,22 @@ void main(){
   brick+=vec3(.29,.148,.061)*window*skyState.w*recess*step(.76,hash(floor(vec2(.33*x,.306*y))));
   env=mix(env,brick,street*.85);
  }
- vec3 specular=env*((f0+(1.-f0)*fresnel)*(1.-roughness*.88)+.235*window+.18*wetFilm);
+ vec3 specular=env*((f0+(1.-f0)*fresnel)*(1.-roughness*.88)*palette.z+.235*window+.18*wetFilm)*mix(.55,1.,ao);
  vec3 c=ambient+direct+specular+emission;
  // Soft, short-range illumination from submitted fixtures and vehicles.
  if(dist<37.)for(int j=0;j<12;j+=2){
   vec4 lamp=lamps[j];
   if(lamp.w==0.)break;
-  vec3 d=lamp.xyz-world;
+  // Area light: representative point on fixture disc, soft penumbra by distance.
+  vec3 fixture=lamp.xyz+vec3(sin(seconds*0.+float(j)*2.4),0.,cos(float(j)*2.4))*.35;
+  vec3 d=fixture-world;
   float d2=dot(d,d);
   vec4 ink=lamps[j+1];
   float range2=ink.w>1.5?168.:ink.w>.5?70.:36.;
   if(d2>=range2)continue;
   vec3 L=d*inversesqrt(max(.001,d2));
   vec3 energy=ink.rgb*ink.rgb*lamp.w*(1.+skyState.w*3.2)*sq(1.-d2/range2)/(.63+.47*d2);
-  energy*=mix(1.,smoothstep(-.23,.37,L.y),min(ink.w,1.));
+  energy*=mix(1.,smoothstep(-.23,.37,L.y),min(ink.w,1.)); energy*=mix(.72,1.,clamp(sqrt(d2)/6.,0.,1.)); // penumbra softening near fixture
   if(ink.w>.5)energy*=mix(vec3(1.),vec3(1.49,1.032,.746),skyState.w);
   c+=energy*(dye*(.16+.94*max(dot(n,L),0.))+
              (.16+.55*window+metal+1.43*wetFilm)*pow(max(dot(L,reflection),0.),33.));
@@ -664,7 +694,7 @@ void main(){
  if(dist<43.&&skyState.w>.015)for(int j=0;j<4;j++){
   vec4 emitter=shopWindows[j];
   if(emitter.w<=.0)break;
-  vec3 delta=emitter.xyz-world;
+  vec3 delta=emitter.xyz+vec3(sin(float(j)*1.7)*1.2,0.,cos(float(j)*1.7)*1.2)-world; // rect area-light representative point
   float sqr=dot(delta,delta);
   if(sqr>=88.)continue;
   vec3 L=delta*inversesqrt(max(.001,sqr));
@@ -1236,6 +1266,10 @@ static bool setupTargets(){
   DrawBuffer(0);ReadBuffer(0);
   return complete(label);
  };
+ GenTextures(1,&occupancyTex);ActiveTexture(T0+8);BindTexture(0x806f,occupancyTex);
+ TexParameteri(0x806f,0x2800,0x2601);TexParameteri(0x806f,0x2801,0x2703);
+ TexParameteri(0x806f,0x2802,0x812f);TexParameteri(0x806f,0x2803,0x812f);TexParameteri(0x806f,0x8072,0x812f);
+ TexImage3D(0x806f,0,0x8229,96,96,96,0,0x1903,0x1401,nullptr);GenerateMipmap(0x806f);BindTexture(0x806f,0);
  GenTextures(1,&wideShadowTex);GenFramebuffers(1,&wideFbo);
  return depthTarget(shadowTex,shadowFbo,SHADOW,"close sun")&&
         depthTarget(wideShadowTex,wideFbo,WIDE_SHADOW,"wide sun")&&resize(16,16);
@@ -1470,10 +1504,29 @@ bool init(){
  logline("London GL HDR / reverse Z / snapped cascades %d + %d / contact shading / reflected impact light",SHADOW,WIDE_SHADOW);
  return true;
 }
+static void updateOccupancy(Camera cam,float clock){
+ using namespace GPU;
+ V origin={float(fl(cam.eye.x/24.f))*24.f,float(fl(cam.eye.y/24.f))*24.f,float(fl(cam.eye.z/24.f))*24.f};
+ if(dot(origin-occupancyOrigin,origin-occupancyOrigin)<1.f&&clock-occupancyClock<.5f)return;
+ occupancyOrigin=origin;occupancyClock=clock;
+ static B cells[96*96*96];
+ for(int i=0;i<96*96*96;i++)cells[i]=0;
+ // Rasterise submitted static boxes near camera into 0.5m occupancy cells.
+ query(origin,V{24,24,24},[&](int row){
+  const Box&b=boxes[row]; if(removed[row])return;
+  int x0=int(clamp((b.p.x-b.s.x*.5f-origin.x+24.f)*2.f,0,95)),x1=int(clamp((b.p.x+b.s.x*.5f-origin.x+24.f)*2.f,0,95));
+  int y0=int(clamp((b.p.y-b.s.y*.5f-origin.y+24.f)*2.f,0,95)),y1=int(clamp((b.p.y+b.s.y*.5f-origin.y+24.f)*2.f,0,95));
+  int z0=int(clamp((b.p.z-b.s.z*.5f-origin.z+24.f)*2.f,0,95)),z1=int(clamp((b.p.z+b.s.z*.5f-origin.z+24.f)*2.f,0,95));
+  if((x1-x0)*(y1-y0)*(z1-z0)>200000)return;
+  for(int z=z0;z<=z1;z++)for(int y=y0;y<=y1;y++)for(int x=x0;x<=x1;x++)cells[(z*96+y)*96+x]=255;
+ });
+ ActiveTexture(T0+8);BindTexture(0x806f,occupancyTex);
+ TexSubImage3D(0x806f,0,0,0,0,96,96,96,0x1903,0x1401,cells);GenerateMipmap(0x806f);
+}
 void frame(Camera cam,int width,int height,Draw*list,int count,Puff*events,int nevents,float simTime){
  using namespace GPU;
  if(width<=0||height<=0||!resize(width,height))return;
- impacts(events,nevents,simTime);
+ impacts(events,nevents,simTime);updateOccupancy(cam,simTime);
  constants(cam,width,height,simTime,list,count);
  if(roofCount){
   BindBuffer(ARRAY,roofStream);
@@ -1512,6 +1565,7 @@ void frame(Camera cam,int width,int height,Draw*list,int count,Puff*events,int n
  sunPass(shadowFbo,SHADOW,false);
  Disable(OFFSET);
  BindFramebuffer(FB,frameFbo);
+ ActiveTexture(T0+8);BindTexture(0x806f,occupancyTex);
  ActiveTexture(T0+7);BindTexture(TEX,wideShadowTex);
  ActiveTexture(T0+6);BindTexture(TEX,decorTex);
  ActiveTexture(T0+5);BindTexture(TEX,shelterTex);

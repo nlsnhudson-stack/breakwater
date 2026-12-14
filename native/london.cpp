@@ -10,6 +10,7 @@ namespace Terrain{bool hide(int,V);bool ignore(int);}
 #include "terrain.inc"
 #include "renderer.inc"
 #include "furniture.inc"
+#include "clutter_houses.inc"
 #include "coach.inc"
 #include "actors.inc"
 #if __has_include("audio.inc")
@@ -92,7 +93,7 @@ void scene(Camera cam){
  if(split){
   Camera other=guestView();
   int first=submitted,base=staticCount,car=Actors::vehicles,ped=Actors::people;
-  double startCull=now();collect(other,1);Terrain::draw();Details::draw();Furniture::draw();Actors::draw();carDraw();
+  double startCull=now();collect(other,1);Terrain::draw();Details::draw();Furniture::draw();ClutterHouses::draw();Actors::draw();carDraw();
   otherCull06=now()-startCull;
   if(isTest&&overflowCount)fail("second view submission limit");
   Render::viewLeft=W/2;
@@ -105,7 +106,7 @@ void render(Camera cam,bool showHud,float fps,float dt){
  #ifdef TEST_NATIVE06
  double startCollect=now();
  #endif
- collect(cam);Terrain::draw();Details::draw();Furniture::draw();Actors::draw();carDraw();
+ collect(cam);Terrain::draw();Details::draw();Furniture::draw();ClutterHouses::draw();Actors::draw();carDraw();
  #ifdef TEST_NATIVE06
  double afterCollect=now();Monitor06::frame.bursts=eventCount;
  #endif
@@ -263,7 +264,7 @@ void drawCase(int count,bool shortRun){
   }
   Phys::blend=oneStep?1.f:clamp(float(clock-simTick+1),0,1);
   double t1=now();Camera cam=impact&&impacted&&!duo?look({535,31,1365},{493,18,1333}):getCamera();pointCamera(cam,false);
-  collect(cam);Terrain::draw();Details::draw();Furniture::draw();Actors::draw();carDraw();double t2=now();
+  collect(cam);Terrain::draw();Details::draw();Furniture::draw();ClutterHouses::draw();Actors::draw();carDraw();double t2=now();
   if(overflowCount)fail("submission limit");
   int bursts=eventCount;
   startQ(0x88bf,timeQueries[frame%8]);
@@ -429,7 +430,7 @@ void play(){
 #endif
 extern "C" void mainCRTStartup(){
  initApp();double load=now();isTest=opt("--test")!=nullptr;
- Jobs::init();screen();loadCity();Details::setup();Visibility06::prepare();Terrain::init();Phys::init();Actors::init();if(!Render::init())fail("renderer");Type::init();Coach::init();if(!Flight::init())fail("Aircraft data");Audio::init();Flight::reset();Holiday::reset(false);
+ Jobs::init();screen();loadCity();Details::setup();ClutterHouses::prepare();Visibility06::prepare();Terrain::init();Phys::init();Actors::init();if(!Render::init())fail("renderer");Type::init();Coach::init();if(!Flight::init())fail("Aircraft data");Audio::init();Flight::reset();Holiday::reset(false);
  if(opt("--split"))toggleSplit();
  logline("READY load_ms %.2f",1000*(now()-load));
 #ifdef TEST_NATIVE06
