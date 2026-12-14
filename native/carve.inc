@@ -15,10 +15,13 @@ static float cutDensity(int code){
 static float reach(int row,float r){return biteReach(materialOf(row))*r;}
 // Work is measured in equivalent cubic metres of concrete. A second pass
 // through empty space, or through airborne chips, pays no additional work.
-static float hardness06(U flags){
+static float hardness06(int row){
+ U flags=boxes[row].flags;
  constexpr float table[]={1,1.5f,1.35f,.62f,1.12f,.12f,.3f,.19f,.07f};
  U m=flags&255u;
- return (m<9?table[m]:1.f)*((flags&256u)?3.25f:1.f);
+ // Building layers: structure resists, interior/opening give way.
+ return (m<9?table[m]:1.f)*((flags&256u)?3.25f:1.f)*
+        Layers06::policyForRow(boxes[row]).hardness;
 }
 struct CutResult {float lostVolume,lostMass;int rows,posts;float work;};
 static CutResult lastDamage;
@@ -31,13 +34,15 @@ static int ceilCut(float a){return -fl(-a);}
 static float longest(V v){return mx(v.x,mx(v.y,v.z));}
 static bool isPunch(V v,float r,int mode){return !mode&&dot(v,v)>108.f&&ab(v.y)<len(v)*.79f&&r>.59f;}
 static double affectedRadius(int row,float radius,int mode){
- if(mode!=2)return reach(row,radius);
+ // Building layers: glazing/interior bite wider, structure narrower.
+ float layerBite=Layers06::policyForRow(boxes[row]).bite;
+ if(mode!=2)return reach(row,radius)*layerBite;
  // Godot computes BREAK and the pressure response in double precision.
  // A rounded radius can flip a half-course tie in the staggered joints.
  constexpr double loss[]={.73,.88,.84,.81,.66,.98,.87,.91,.96};
  int code=materialOf(row);
  double r=U(code)<9?double(radius)*materialReach[code]*loss[code]:radius;
- return boxes[row].flags&256?r*.8:r;
+ return (boxes[row].flags&256?r*.8:r)*layerBite;
 }
 // Two-pass material partition. Worker callbacks only read immutable part
 // bounds. They write to disjoint offsets; scene references commit in hit order.
@@ -406,7 +411,7 @@ static bool commit(const Request& w,Leaf* src,int n,Impact& a){
  }
  if(!w.detached||w.mode==4){
   lastDamage.lostVolume+=gone;lastDamage.lostMass+=gone*cutDensity(m);lastDamage.rows++;
-  lastDamage.work+=gone*hardness06(boxes[row].flags);
+  lastDamage.work+=gone*hardness06(row);
   if(boxes[row].flags&256)lastDamage.posts++;
  }
  if(!w.detached&&a.punch&&(m==0||(m>=3&&m<=7))){
@@ -418,7 +423,8 @@ static bool commit(const Request& w,Leaf* src,int n,Impact& a){
  ++carvings;
  // The header solver measures each remaining masonry course separately.
  // Keep those joints while still packing the free material and fine dents.
- bool keepCourses=m==3&&!w.detached&&w.mode!=1&&w.mode!=4&&!(boxes[row].flags&(256|512|2048|16384))
+ bool keepCourses=(m==3||Layers06::policyForRow(boxes[row]).keepCourses)
+   &&!w.detached&&w.mode!=1&&w.mode!=4&&!(boxes[row].flags&(256|512|2048|16384))
    &&mn(w.s.x,w.s.z)<=1.35f;
  n=merge(src,n,w.mode,keepCourses);
  loose.n=0;bool remains=false;
@@ -492,6 +498,9 @@ static bool commit(const Request& w,Leaf* src,int n,Impact& a){
 
 static bool immune(int row){
  const auto& a=boxes[row];
+ // Permanent layer immune; ground keeps the existing slab/water rule below
+ // so small low props stay carvable as before.
+ if(Layers06::enabled&&Layers06::classifyLayer(a)==Layers06::LayerPermanent)return true;
  if(a.flags&(4096|16384))return true;
  #ifdef LONDON_PLUS
  if(Terrain::ignore(row))return true;

@@ -127,6 +127,7 @@ void emit(Draw d){
 template<class F>void nearStatics06(F fn);
 #include "detail.inc"
 #endif
+#include "layers06.inc"
 #include "merge06.inc"
 #include "gpu_cull06.inc"
 #include "visibility06.inc"

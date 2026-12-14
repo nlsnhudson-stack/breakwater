@@ -57,3 +57,47 @@ fps, submitted/overflow log, screenshots day/dusk, plane crash + building collap
   load ms, street fps; emit vs box-row double-draw check.
 - House interior room-row assumption: roomCandidates log; if ~0, re-anchor.
 - Merge/GPU-cull are foundations: no fps claim until submit/renderer integration.
+
+## Round 3 (foundations integrated live, menu toggles, cars untouched)
+Settings > Engine toggles, all default ON: Merge / Layers / GPU cull.
+- 47536a8 greedy-merge live in submit path: Visibility06::mergeTasks compacts
+  each task's selected rows after selectRows; a run becomes one marker
+  instance only when every constituent was selected consecutively, all alive
+  (runAlive), and none carries rotated pose/taper/joinery dressing. Otherwise
+  individual rows (fallback). submit() decodes marker to merged Box Draw.
+  Carve row IDs untouched; damage breaks runAlive so merged block never
+  masks a wound. Toggle Merge06::enabled.
+- 1fcbd2f building layers live in carve: new native/layers06.inc (shared by
+  carve + clutter_houses aliases). affectedRadius scales by policy.bite
+  (structure .82, opening 1.25, interior 1.3, street 1.2, vegetation 1.45),
+  hardness06(row) scales by policy.hardness (structure 1.9, opening .45,
+  interior .4), commit() ORs policy.keepCourses (brick skin), immune()
+  honours permanent layer only (ground keeps existing slab/water rule so
+  small low props stay carvable). Toggle Layers06::enabled restores old numbers.
+- ebcd65d GPU culling live in renderer colour pass: compute frustum cull of
+  submitted Draw stream per eye (channel by viewLeft), atomic append to
+  per-eye output buffers, DrawElementsIndirect. Draw records copied as raw
+  words (std430 vec3 layout != CPU Draw). Shadow passes keep CPU-ordered
+  buffer (atomic append would break shadowEnd/wideEnd caster ranges).
+  Compile failure auto-disables to CPU draw. Toggle GpuCull06::enabled.
+  Extra VRAM: 2 x 88MB cull output buffers on top of 88MB boxStream.
+
+## Round 3 evidence / risks / Windows test
+- Evidence (Linux): full TU `g++ -std=c++17 -fsyntax-only -ffreestanding
+  -fno-exceptions -fno-rtti -D__declspec(x)= london.cpp` clean (caught and
+  fixed Details::Joinery06 namespace). Standalone layers policy test passed
+  (classify skin/structure/opening/interior, toggle restores 1.0 scales).
+  Merge marker/runAlive standalone test passed. Compute shader brace/paren
+  balance only; no glslangValidator here, GLSL compile unverified.
+- Risks: merge pop when one constituent drops by rank (whole run unmerges);
+  merged instance count saving unknown until MERGE06 log + submitted counts
+  compared toggle on/off. Layers change destruction feel/work accounting;
+  structure much harder, interiors/glass much softer - judge collapse tests.
+  GPU cull: colour-pass order becomes atomic (front-to-back lost, possible
+  overdraw change), barrier/sync cost per eye, 176MB extra VRAM, indirect
+  draw driver quirks. If fps worse or artefacts, Settings > Engine toggles
+  isolate each system.
+- Windows test: ./native/build.ps1. Measure fps + submitted/overflow with
+  each toggle on/off separately: ordinary view, split-screen, heavy
+  destruction (ENGINE.md). Screenshots: merged facades close/far, carve
+  glass vs column vs interior, split-screen both eyes (GPU cull channels).

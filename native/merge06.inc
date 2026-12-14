@@ -1,7 +1,9 @@
-// Greedy merge of static boxes (item 2). Analysis + row mapping only:
-// a merged Draw is emitted by submit() only when every constituent row was
-// selected and none is removed/hidden, otherwise rows fall back individually,
-// so carve/damage (removed[], owner/group) is never masked by a merged block.
+// Greedy merge of static boxes (item 2), live in the submit path:
+// Visibility06 compacts each task's selected rows, replacing a run with one
+// marker only when every constituent row was selected consecutively and none
+// is removed, otherwise rows fall back individually, so carve/damage
+// (removed[], owner/group) is never masked by a merged block. Menu toggle:
+// Merge06::enabled (Settings > Engine), default on.
 #pragma once
 namespace Merge06 {
 struct Run {int first,count;Box merged;};
@@ -53,5 +55,14 @@ static void analyse(const U*rows,int n){
 static bool runAlive(const Run&run,const U*rows){
  for(int j=0;j<run.count;j++)if(removed[int(rows[run.first+j]&0x00ffffffu)])return false;
  return true;
+}
+// Scratch encoding for a merged run in Visibility06 task lists. Row ids are
+// < 2^24, so the top bit is free.
+constexpr U Marker=0x80000000u;
+static bool isMarker(U v){return (v&Marker)!=0;}
+static int markerRun(U v){return int(v&0x7fffffffu);}
+static U markRun(int run){return Marker|U(run);}
+static int constituent(const Run&run,const U*rows,int j){
+ return int(rows[run.first+j]&0x00ffffffu);
 }
 }

@@ -278,11 +278,56 @@ static void selectRows(int from,int end){
   old.count[channel]=at;old.frame[channel]=view.frame;t.count=n;
  }
 }
+// Greedy-merge compaction (live): replace a selected run with one marker
+// instance. A run merges only when every constituent was selected
+// consecutively in this task, all are alive (runAlive), and none carries
+// per-row dressing (rotated pose, taper, joinery role) a merged Draw would
+// lose. Anything else falls back to individual rows, so carve/damage is
+// never masked. Toggle: Merge06::enabled (Settings > Engine).
+static void mergeTasks(int from,int end){
+ if(!Merge06::enabled||!Merge06::runs)return;
+ for(int k=from;k<end;k++){
+  Task& t=tasks[k];int read=pages[t.key].start;
+  int write=0;
+  for(int i=0;i<t.count;){
+   int r=int(scratch[read+i]);
+   int runIdx=(r<nbox&&Merge06::rowRun)?Merge06::rowRun[r]-1:-1;
+   bool merged=false;
+   if(runIdx>=0&&runIdx<Merge06::runN){
+    const Merge06::Run& run=Merge06::runs[runIdx];
+    if(run.count>1&&i+run.count<=t.count&&
+       Merge06::constituent(run,renderRows,0)==r&&
+       Merge06::runAlive(run,renderRows)){
+     merged=true;
+     for(int j=0;j<run.count&&merged;j++){
+      int c=Merge06::constituent(run,renderRows,j);
+      if(int(scratch[read+i+j])!=c)merged=false;
+      #ifdef LONDON_PLUS
+      else if(Details::rotated(c)||(c<4143488&&Details::tapers[c]))merged=false;
+      else if(Details::Joinery06::roles&&c<Details::Joinery06::limit&&Details::Joinery06::roles[c])merged=false;
+      #endif
+     }
+     if(merged){
+      scratch[read+write++]=Merge06::markRun(runIdx);
+      i+=run.count;
+     }
+    }
+   }
+   if(!merged)scratch[read+write++]=scratch[read+i++];
+  }
+  t.count=write;
+ }
+}
 static void submit(int from,int end){
  for(int k=from;k<end;k++){
   Task& t=tasks[k];int read=pages[t.key].start;
   for(int i=0;i<t.count&&t.start+i<MAX_DRAW;i++){
-   int r=scratch[read+i];const Box& b=boxes[r];U flags=b.flags;
+   U entry=scratch[read+i];
+   if(Merge06::isMarker(entry)){
+    const Box& b=Merge06::runs[Merge06::markerRun(entry)].merged;
+    visible[t.start+i]={b.p,b.s*.5f,b.rgb,b.flags,0,0};continue;
+   }
+   int r=int(entry);const Box& b=boxes[r];U flags=b.flags;
    #ifdef LONDON_PLUS
    if(Details::rotated(r)){
     auto& q=Details::pose(r);visible[t.start+i]={b.p,q.h,b.rgb,flags,q.yaw,q.tilt};continue;
@@ -296,6 +341,7 @@ static void submit(int from,int end){
 static void resolve(int channel){
  predict(channel);gather();
  parallel(taskN,10,selectRows);
+ parallel(taskN,10,mergeTasks);
  int offset[layers+1]={};
  for(int k=0;k<taskN;k++)offset[tasks[k].band]+=tasks[k].count;
  submitted=prefix(offset,layers);
@@ -333,6 +379,14 @@ template<class F>void nearStatics06(F fn){
   const Task& t=tasks[k];
   if(t.band>=3)continue;
   int start=pages[t.key].start;
-  for(int i=0;i<t.count;i++)fn(int(scratch[start+i]),t.start+i);
+  for(int i=0;i<t.count;i++){
+   U entry=scratch[start+i];
+   if(Merge06::isMarker(entry)){
+    // Merged rows carry no joinery role (mergeTasks excludes dressed rows),
+    // so there is nothing to dress per constituent here.
+    continue;
+   }
+   fn(int(entry),t.start+i);
+  }
  }
 }

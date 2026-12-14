@@ -33,7 +33,9 @@ namespace GPU {
  X(void,CompileShader,(U)) X(void,GetShaderiv,(U,U,int*)) X(void,GetShaderInfoLog,(U,int,int*,char*)) \
  X(void,DeleteShader,(U)) X(U,CreateProgram,()) X(void,AttachShader,(U,U)) X(void,LinkProgram,(U)) \
  X(void,GetProgramiv,(U,U,int*)) X(void,GetProgramInfoLog,(U,int,int*,char*)) \
- X(void,UseProgram,(U))
+ X(void,UseProgram,(U)) X(void,DispatchCompute,(U,U,U)) X(void,MemoryBarrier,(U)) \
+ X(void,DrawElementsIndirect,(U,U,const void*)) X(int,GetUniformLocation,(U,const char*)) \
+ X(void,Uniform3f,(int,float,float,float)) X(void,Uniform1f,(int,float)) X(void,Uniform1ui,(int,U))
 #define LONDON_DECLARE(ret,name,params) static ret (*name)params;
 LONDON_GL(LONDON_DECLARE)
 #undef LONDON_DECLARE
@@ -51,7 +53,8 @@ constexpr int SHADOW=3072,WIDE_SHADOW=2560;
 static U wideShadowTex,wideFbo,occupancyTex; static V occupancyOrigin{1e9f,0,0}; static float occupancyClock=-99;
 static U rainProgram,exposureTex,shelterTex,decorTex,landTex,shadowFbo,frameFbo,shadowTex,colourTex,zTex,boxVao,boxStream,indices,params,effectVao,effectStream,emptyVao;
 static U glassVao,glassStream,roofVao,roofStream,glassProgram;
-static U solidProgram,depthProgram,waterProgram,skyProgram,effectProgram,finishProgram;
+static U solidProgram,depthProgram,waterProgram,skyProgram,effectProgram,finishProgram,cullProgram;
+static int cullEye,cullDir,cullRight,cullUp,cullTx,cullTy,cullReach,cullTotal;
 static int currentW,currentH;
 static U plantVao[6],plantStream[6],plantPrograms[4];
 struct Scaled {V xyz;float w;};
@@ -1180,7 +1183,24 @@ static void setupStreams(){
  attribute(1,2,sizeof(Burst),16,true);
  attribute(2,2,sizeof(Burst),24);
  attribute(3,3,sizeof(Burst),32);
- BindVertexArray(0);BindBuffer(ARRAY,0);
+ // GPU culling per-eye output + indirect args (gpu_cull06.inc).
+ for(int eye=0;eye<2;eye++){
+  GenBuffers(1,&GpuCull06::outBuffer[eye]);
+  BindBuffer(ARRAY,GpuCull06::outBuffer[eye]);
+  BufferData(ARRAY,size_t(MAX_DRAW)*sizeof(Draw),nullptr,STREAM);
+  GenVertexArrays(1,&GpuCull06::vao[eye]);BindVertexArray(GpuCull06::vao[eye]);
+  BindBuffer(ARRAY,GpuCull06::outBuffer[eye]);
+  attribute(0,3,sizeof(Draw),0);
+  attribute(1,3,sizeof(Draw),12);
+  attribute(2,2,sizeof(Draw),24,true);
+  attribute(3,2,sizeof(Draw),32);
+  BindBuffer(ELEMENTS,indices);
+  GenBuffers(1,&GpuCull06::argsBuffer[eye]);
+  BindBuffer(0x8f3f,GpuCull06::argsBuffer[eye]);
+  GpuCull06::IndirectArgs args{18,0,0,0,0};
+  BufferData(0x8f3f,sizeof(args),&args,STREAM);
+ }
+ BindVertexArray(0);BindBuffer(ARRAY,0);BindBuffer(0x8f3f,0);
  GenBuffers(1,&params);
 }
 static void vegetation(bool shadow,bool transfer=false){
@@ -1498,6 +1518,28 @@ bool init(){
   plantPrograms[i]=program("foliage",plantVS,plantFS,variants[i],variants[i],(i&1)?"":shadowing);
   if(!plantPrograms[i])return false;
  }
+ {
+  U shader=CreateShader(0x91b9); // GL_COMPUTE_SHADER
+  const char* src=GpuCull06::cullCS;
+  ShaderSource(shader,1,&src,nullptr);CompileShader(shader);
+  int ok=0;GetShaderiv(shader,0x8b81,&ok);
+  if(ok){
+   cullProgram=CreateProgram();AttachShader(cullProgram,shader);
+   LinkProgram(cullProgram);GetProgramiv(cullProgram,0x8b82,&ok);
+  }
+  if(!ok){
+   diagnostics[0]=0;GetShaderInfoLog(shader,sizeof diagnostics,nullptr,diagnostics);
+   logline("GLSL gpu cull: %s",diagnostics);
+   cullProgram=0;GpuCull06::enabled=false; // safety: CPU draw path remains
+  }else{
+   cullEye=GetUniformLocation(cullProgram,"eye");cullDir=GetUniformLocation(cullProgram,"dir");
+   cullRight=GetUniformLocation(cullProgram,"right");cullUp=GetUniformLocation(cullProgram,"up");
+   cullTx=GetUniformLocation(cullProgram,"tx");cullTy=GetUniformLocation(cullProgram,"ty");
+   cullReach=GetUniformLocation(cullProgram,"reach");cullTotal=GetUniformLocation(cullProgram,"total");
+   GpuCull06::ready=true;
+  }
+  DeleteShader(shader);
+ }
  setupStreams();
  if(!setupTargets())return false;
  reset();
@@ -1522,6 +1564,39 @@ static void updateOccupancy(Camera cam,float clock){
  });
  ActiveTexture(T0+8);BindTexture(0x806f,occupancyTex);
  TexSubImage3D(0x806f,0,0,0,0,96,96,96,0x1903,0x1401,cells);GenerateMipmap(0x806f);
+}
+// GPU frustum cull + indirect draw for the colour pass. Input is the
+// already-uploaded boxStream; output is per-eye (split-screen channel).
+// Returns false when disabled/unavailable so caller uses the CPU draw.
+static bool gpuCullDraw(Camera cam,int count){
+ using namespace GPU;
+ if(!GpuCull06::enabled||!GpuCull06::ready||!cullProgram||count<=0)return false;
+ int eye=viewLeft?1:0;
+ constexpr U SSBO=0x90d2,INDIRECT=0x8f3f;
+ GpuCull06::IndirectArgs args{18,0,0,0,0};
+ BindBuffer(INDIRECT,GpuCull06::argsBuffer[eye]);
+ BufferSubData(INDIRECT,0,sizeof(args),&args);
+ UseProgram(cullProgram);
+ Uniform3f(cullEye,cam.eye.x,cam.eye.y,cam.eye.z);
+ Uniform3f(cullDir,cam.dir.x,cam.dir.y,cam.dir.z);
+ Uniform3f(cullRight,cam.right.x,cam.right.y,cam.right.z);
+ Uniform3f(cullUp,cam.up.x,cam.up.y,cam.up.z);
+ Uniform1f(cullTx,cam.tanHalfY*cam.aspect);Uniform1f(cullTy,cam.tanHalfY);
+ Uniform1f(cullReach,1.e7f);Uniform1ui(cullTotal,U(count));
+ BindBufferBase(SSBO,0,boxStream);
+ BindBufferBase(SSBO,1,GpuCull06::outBuffer[eye]);
+ BindBufferBase(SSBO,2,GpuCull06::argsBuffer[eye]);
+ MemoryBarrier(0x2000|0x40); // shader-storage | command
+ DispatchCompute(U((count+255)/256),1,1);
+ MemoryBarrier(0x2000|0x40|0x1); // + vertex-attrib-array
+ UseProgram(solidProgram);
+ BindVertexArray(GpuCull06::vao[eye]);
+ BindBuffer(INDIRECT,GpuCull06::argsBuffer[eye]);
+ DrawElementsIndirect(TRIS,0x1401,nullptr);
+ BindBuffer(INDIRECT,0);
+ BindBufferBase(SSBO,0,0);BindBufferBase(SSBO,1,0);BindBufferBase(SSBO,2,0);
+ BindVertexArray(boxVao);
+ return true;
 }
 void frame(Camera cam,int width,int height,Draw*list,int count,Puff*events,int nevents,float simTime){
  using namespace GPU;
@@ -1575,7 +1650,7 @@ void frame(Camera cam,int width,int height,Draw*list,int count,Puff*events,int n
  Viewport(0,0,width,height);
  ClearDepth(0.);DepthFunc(GREATER);Clear(0x0100);
  UseProgram(solidProgram);
- if(count>0)DrawElementsInstanced(TRIS,18,0x1401,nullptr,count);
+ if(!gpuCullDraw(cam,count)&&count>0)DrawElementsInstanced(TRIS,18,0x1401,nullptr,count);
  if(roofCount){
   BindVertexArray(roofVao);
   DrawElementsInstanced(TRIS,12,0x1401,(const void*)18,roofCount);

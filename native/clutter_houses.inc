@@ -39,13 +39,10 @@
 //     only: not destructible until mode A is wired. draw() is a no-op for
 //     clutter once append() has run, so the two modes never double-draw.
 //
-// Carve integration foundation: classifyLayer()/carvePolicy() below give
-// skin/structure/interior/opening/street a bite-radius scale, hardness
-// scale and course-keeping rule per layer. Suggested one-line hook in
-// carve.inc (not applied; carve.inc is busy): in biteRadius()/hardness06()
-// multiply by ClutterHouses::policyForRow(row).bite/.hardness, and in
-// commit() OR policy.keepCourses into keepCourses. Until then the policy
-// is advisory data, exercised by the standalone harness.
+// Building layers are live in carve.inc via layers06.inc: affectedRadius()
+// and hardness06() scale by Layers06::policyForRow(row), commit() ORs
+// policy.keepCourses, immune() honours policy.immune. Menu toggle:
+// Layers06::enabled (Settings > Engine), default on.
 //
 // Placement invariants (checked by the harness):
 //  - seeded from site identity (shop coords/title, owner id), never from
@@ -104,39 +101,13 @@ static U shade(U rgb,float k){
 }
 
 // ---------- building layers + carve policy ----------
-enum Layer {LayerSkin,LayerStructure,LayerInterior,LayerOpening,
-            LayerStreet,LayerVegetation,LayerPermanent,LayerGround};
-static Layer classifyLayer(const Box&b){
- U f=b.flags,mat=f&255;
- if(f&4096)return LayerPermanent;
- if(f&16384)return LayerSkin;                 // visual-only dressing
- if(f&2048||mat==8)return LayerVegetation;
- if(f&1024)return LayerStreet;
- if(f&512||f&8192)return LayerInterior;       // room / lift contents
- if(f&256)return LayerStructure;              // post: load path
- if(mat==5)return LayerOpening;               // glazing / shopfront
- if(mat==6&&b.s.y>1.8f&&mx(b.s.x,b.s.z)<1.8f)return LayerOpening; // door
- if(!b.group&&(mat==1||mat==2||b.p.y-.5f*b.s.y<.4f))return LayerGround;
- return LayerSkin;                            // brick/stone/metal shell
-}
-struct CarvePolicy {float bite,hardness;bool keepCourses,immune;};
-static CarvePolicy carvePolicy(Layer layer,U flags){
- // Multipliers on carve.inc biteRadius()/hardness06(). Skin brick keeps
- // its courses (staggered joints read as masonry); structure resists;
- // interior contents and street clutter give way easily and never hold
- // a building up. Permanent/ground stay immune as today.
- switch(layer){
-  case LayerStructure:return {.82f,1.9f,false,false};
-  case LayerSkin:return {1.f,1.f,(flags&255)==3,false};
-  case LayerOpening:return {1.25f,.45f,false,false};
-  case LayerInterior:return {1.3f,.4f,false,false};
-  case LayerStreet:return {1.2f,.55f,false,false};
-  case LayerVegetation:return {1.45f,.2f,false,false};
-  case LayerPermanent:return {0,0,false,true};
-  default:return {0,0,false,true};            // ground / water
- }
-}
-static CarvePolicy policyForRow(const Box&b){return carvePolicy(classifyLayer(b),b.flags);}
+// Defined in layers06.inc (included from city.inc, before carve.inc) so the
+// carve hook and this file share one policy. Aliases keep local names.
+using Layers06::Layer;using Layers06::LayerSkin;using Layers06::LayerStructure;
+using Layers06::LayerInterior;using Layers06::LayerOpening;using Layers06::LayerStreet;
+using Layers06::LayerVegetation;using Layers06::LayerPermanent;using Layers06::LayerGround;
+using Layers06::classifyLayer;using Layers06::CarvePolicy;using Layers06::carvePolicy;
+using Layers06::policyForRow;
 
 // ---------- house styles (English archetypes) ----------
 enum Style {StyleGeorgianTerrace,StyleVictorianTerrace,StyleEdwardianSemi,

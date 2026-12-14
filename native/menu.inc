@@ -2,7 +2,7 @@ namespace Live::Menu {
 using namespace Type;
 #include "shops.inc"
 enum Page {NONE,HOME,PAUSE,KIT,HELP,SETTINGS,MAP,SHOPS,CONFIRM,WHEEL};
-enum Action {GO=1,PREV,NEXT,TOGGLE,OPTIONS,GUIDE,EXIT,BACK,RESUME,SANDBOX,ATLAS,SAVE,LOAD,REPLAY,RESET,TITLE,DAY,SUNSET,NIGHT,FULL,HUD,INVERT,SENSE,WEATHER,SLOW,ACCEPT,VISIT,UP,DOWN,DEMO,BOARD1,BOARD2,PILOT1,PILOT2,SANTA,FLYBY,PLAYER1,PLAYER2,TRAFFIC,FORMATION,ORIGIN1,NEAR1,AIR1,ORIGIN2,NEAR2,AIR2,START=50,WEAPON=70,CAR=90,FLY=100,PLACE=110,SHOP=200};
+enum Action {GO=1,PREV,NEXT,TOGGLE,OPTIONS,GUIDE,EXIT,BACK,RESUME,SANDBOX,ATLAS,SAVE,LOAD,REPLAY,RESET,TITLE,DAY,SUNSET,NIGHT,FULL,HUD,INVERT,SENSE,WEATHER,SLOW,ACCEPT,VISIT,UP,DOWN,DEMO,BOARD1,BOARD2,PILOT1,PILOT2,SANTA,FLYBY,PLAYER1,PLAYER2,TRAFFIC,FORMATION,ORIGIN1,NEAR1,AIR1,ORIGIN2,NEAR2,AIR2,MERGE_T,LAYERS_T,GPUCULL_T,START=50,WEAPON=70,CAR=90,FLY=100,PLACE=110,SHOP=200};
 int page,stack[8],depth,choice=2,start=0,question,offset;
 bool titleMode,guestMap06;int launchFor;
 constexpr U paper=0xfff8e9,pale=0xc7dbeb,fire=0xff6a30,peach=0xff995e,ink=0x0b1925;
@@ -148,6 +148,9 @@ void act(int id){
  case WEATHER:Render::weather=(Render::weather+1)%4;break;
  case SENSE:sensitivity=sensitivity>=2?.5f:sensitivity+.25f;break;
  case HUD:hud=!hud;break;
+ case MERGE_T:Merge06::enabled=!Merge06::enabled;notice(Merge06::enabled?"Greedy merge on":"Greedy merge off");break;
+ case LAYERS_T:Layers06::enabled=!Layers06::enabled;notice(Layers06::enabled?"Building layers on":"Building layers off");break;
+ case GPUCULL_T:GpuCull06::enabled=!GpuCull06::enabled;notice(GpuCull06::enabled?"GPU culling on":"GPU culling off");break;
  case INVERT:invertLook=!invertLook;break;
  case SLOW:slow=!slow;break;
  }
@@ -345,10 +348,15 @@ void panel(){
   text(x,y+151,"LIGHTING",16,peach,MONO);
   for(int i=0;i<3;i++)button(DAY+i,x+i*164,y+170,155,50,times[i],timeId()==i,false,17);
   const char* opts[]={fullScreen?"Display     /     Fullscreen":"Display     /     Windowed",hud?"HUD     /     Visible":"HUD     /     Hidden",invertLook?"Mouse Y     /     Inverted":"Mouse Y     /     Normal",split?"Leave split screen":"Start split screen"};
-  int ids[]={FULL,HUD,INVERT,TOGGLE};for(int i=0;i<4;++i)button(ids[i],x,y+239+i*64,w,54,opts[i]);
-  char s[90];sprintf(s,"Look sensitivity     /     %.2fx",sensitivity);button(SENSE,x,y+495,w,54,s);
+  int ids[]={FULL,HUD,INVERT,TOGGLE};for(int i=0;i<4;++i)button(ids[i],x,y+232+i*52,w,46,opts[i]);
+  char s[90];sprintf(s,"Look sensitivity     /     %.2fx",sensitivity);button(SENSE,x,y+440,w,46,s);
   const char*sky[]={"Weather     /     Bright spells","Weather     /     Low cloud","Weather     /     River drizzle","Weather     /     After rain"};
-  button(WEATHER,x,y+557,w,54,sky[Render::weather]);
+  button(WEATHER,x,y+492,w,46,sky[Render::weather]);
+  text(x,y+562,"ENGINE",16,peach,MONO);
+  int third=w/3-6;
+  button(MERGE_T,x,y+572,third,46,Merge06::enabled?"Merge     /     On":"Merge     /     Off",Merge06::enabled,false,17);
+  button(LAYERS_T,x+third+9,y+572,third,46,Layers06::enabled?"Layers     /     On":"Layers     /     Off",Layers06::enabled,false,17);
+  button(GPUCULL_T,x+2*(third+9),y+572,w-2*(third+9),46,GpuCull06::enabled?"GPU cull     /     On":"GPU cull     /     Off",GpuCull06::enabled,false,17);
  }else if(page==HELP){
   const char* lines[]={
    "WASD    Move or drive      Shift    Faster","Right drag or arrows    Look around","F    Walk / fly      Q / E    Down / up","V    Enter or exit car      Space    Jump / brake","G    Bus, boat, train or lift      PgUp / Dn    Floor","1 - 9    Visit places      5    Live collapse","F5 / F6   Wheels     Z    Sandbox     M    Map","Click or X    Use tool      Wheel    Size","T    Collapse building      B    Slow motion","Ctrl F5   Save     F9   Load     Ctrl F6   Replay","P / Esc    Pause      F11    Fullscreen",
