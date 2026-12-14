@@ -1,0 +1,151 @@
+// Mesh sets baked from the same coachwork and London trim as the reference.
+// Only changing instance records cross the graphics boundary each view.
+namespace Coach {
+#include "coach_blocks06.inc"
+struct Scar{V hit;float radius;};
+struct Instance{V p;float fx,fz,rgb,turn,path,tilt,brake,parked,count;Scar hits[5];float paths[4],offsets[4],bank,pad[3];};
+static_assert(sizeof(Instance)==176);
+struct Model {U vao,vertex,index,count[3];Phys::Pool<Instance> batch[3];};
+Model cars[9];
+U shade,depth,instances;
+int submittedCars;
+constexpr char vs[]=R"COACH(
+layout(location=0) in vec3 pos;
+layout(location=1) in vec3 normal;
+layout(location=2) in vec2 swatch;
+layout(location=3) in vec4 axle;
+layout(location=4) in vec2 panel;
+layout(location=5) in vec4 origin;
+layout(location=6) in vec4 style;
+layout(location=7) in vec4 ride;
+layout(location=8) in vec4 scars[5];
+layout(location=13) in vec4 travel;
+layout(location=14) in vec4 offsets;
+layout(location=15) in vec4 bank;
+out vec3 panelCoord;flat out int broken;flat out int wheelZone;
+#ifndef SUN_PASS
+out vec3 world,axisN,colour;
+out vec2 uv;
+flat out int coat;
+flat out float stopLight;
+out float damage;
+#endif
+mat2 rotate2(float a){float c=cos(a),s=sin(a);return mat2(c,s,-s,c);}
+void main(){
+ vec3 p=pos,n=normal;
+ broken=int(bank.y);
+ panelCoord=vec3(-pos.z/max(.1,bank.z)+2.5,pos.y-bank.w,pos.x);
+ wheelZone=-1;
+ if(axle.w>0.){
+  int w=(axle.z<0.?0:2)+(axle.x>0.?1:0);
+  wheelZone=20+w;
+  mat2 roll=rotate2(-travel[w]/axle.w),turn=rotate2(axle.z<0.?style.z:0.);
+  p-=axle.xyz;p.yz=roll*p.yz;p.xz=turn*p.xz;p+=axle.xyz;p.y+=offsets[w];
+  n.yz=roll*n.yz;n.xz=turn*n.xz;
+ }
+ float stress=0.;
+ for(int i=0;i<int(ride.w);i++){
+  vec3 delta=(pos-scars[i].xyz)/max(.01,scars[i].w);
+  stress=max(stress,1.-dot(delta,delta));
+ }
+ if(stress>0.){
+  p.xz*=vec2(1.)-vec2(.29,.195)*stress;
+  p.y-=.22*stress*smoothstep(.18,.64,p.y);
+  n=normalize(n+vec3(.5,-.4,.29)*stress);
+ }
+ float x=origin.w,z=style.x;
+ p.y+=p.x*bank.x-p.z*ride.x;
+ mat3 basis=mat3(-z,0.,x,0.,1.,0.,-x,0.,-z);
+ vec3 loc=origin.xyz+basis*p;
+ #ifdef SUN_PASS
+ gl_Position=vec4(lightSpace(loc),1.);
+ #else
+ gl_Position=camera(loc);world=loc;axisN=basis*n;
+ colour=rgb(uint(swatch.y==0.?style.y:swatch.y));uv=panel;
+ coat=int(swatch.x)&15;stopLight=ride.y-ride.z;damage=stress;
+ #endif
+}
+)COACH";
+#define PANEL_CLIP "in vec3 panelCoord;flat in int broken;flat in int wheelZone;\n" \
+ "void clipPanel(){if(broken==0)return;int zone=wheelZone>=0?wheelZone:2*int(clamp(floor(panelCoord.x),0.,4.))+int(panelCoord.z>=0.)+10*int(panelCoord.y>=0.);if((broken&(1<<zone))!=0)discard;}\n"
+constexpr char brokenDepth[]=PANEL_CLIP "void main(){clipPanel();}";
+constexpr char fs[]=PANEL_CLIP R"COACH(
+in vec3 world,axisN,colour;
+in vec2 uv;
+flat in int coat;
+flat in float stopLight;
+in float damage;
+out vec4 outColour;
+void main(){
+ clipPanel();
+ vec3 eyeVec=eye-world;
+ float d=max(.001,length(eyeVec));
+ vec3 v=eyeVec/d,n=normalize(axisN);
+ if(dot(n,v)<0.)n=-n;
+ vec3 r=reflect(-v,n);
+ float inc=max(dot(n,sun),0.),vis=lightAt(world,n,inc);
+ vec3 albedo=linearPaint(colour);
+ float fresnel=fifth(1.-max(0.,dot(n,v)));
+ float shine=pow(max(dot(sun,r),0.),135.);
+ vec3 indoors=mix(vec3(.15,.135,.118),vec3(.47,.55,.66),.5+.5*n.y)*skyLight();
+ vec3 light=albedo*(indoors+.42*sunlight()*inc*vis);
+ if(coat==0||coat==4||coat==8||coat==12){
+  float horizon=exp(-abs(r.y-.13)*12.);
+  float refl=coat==4?.25:coat==8?.39:coat==12?.15:.047;
+  light+=air(r)*(refl+.22*fresnel)*(.35+.65*smoothstep(-.05,.23,r.y));
+  light+=sunlight()*vis*(.42*shine+.027*horizon);
+ }
+ if(coat==6&&d<21.&&abs(uv.y)<.31&&abs(uv.x)<.4)light*=.32+.68*smoothstep(.34,.46,fract(uv.x*16.));
+ if(stopLight>=0.&&(coat==1||coat==2||coat==5||coat==9))
+  light+=albedo*(coat==2?.24+stopLight*2.7:coat==1?1.1:coat==9?1.5:.4);
+ light=mix(light,vec3(.036,.027,.021)*skyLight(),min(1.,damage*1.13));
+ outColour=vec4(haze(light,v,d),1.);
+}
+)COACH";
+void begin(){submittedCars=0;for(auto& c:cars)for(auto& b:c.batch)b.n=0;}
+void pass(bool shadow){
+ using namespace Render::GPU;
+ if(!submittedCars)return;
+ Disable(CULL);UseProgram(shadow?depth:shade);
+ BindBuffer(ARRAY,instances);
+ for(auto& c:cars){
+  int first=0;
+  for(int j=0;j<3;j++){
+   auto& batch=c.batch[j];
+   if(batch.n){
+    BindVertexArray(c.vao);
+    BufferData(ARRAY,sizeof(Instance)*batch.n,batch.v,STREAM);
+    DrawElementsInstanced(TRIS,c.count[j],UINT32,(const void*)(size_t(first)*4),batch.n);
+   }
+   first+=c.count[j];
+  }
+ }
+ BindVertexArray(boxVao);Enable(CULL);
+}
+void init(){
+ using namespace Render::GPU;
+ H file=openf("coach.bin");U magic;
+ if(!valid(file)||!get(file,&magic,4)||magic!=0x43415234)fail("coach header");
+ shade=program("coachwork",vs,fs,"",shadowing);depth=program("coach shadows",vs,brokenDepth,"#define SUN_PASS 1\n");
+ if(!shade||!depth)fail("coach shaders");
+ GenBuffers(1,&instances);
+ for(int i=0;i<8;i++){
+  U hdr[5];if(!get(file,hdr,20)||hdr[0]>=9||hdr[1]>100000||hdr[2]>300000||hdr[3]>hdr[2]||hdr[4]>hdr[3])fail("coach counts");
+  auto& m=cars[hdr[0]];U n=hdr[1];if(m.vao)fail("coach id");
+  U indices=0;for(int j=0;j<3;j++)indices+=m.count[j]=hdr[j+2];
+  B* data=make<B>(56*n+4*indices);
+  if(!get(file,data,56*n+4*indices))fail("coach mesh");
+  for(U j=0;j<indices;j++)if(((U*)(data+56*n))[j]>=n)fail("coach index");
+  bake06(hdr[0],data,n,m.count[0]);
+  GenVertexArrays(1,&m.vao);BindVertexArray(m.vao);
+  GenBuffers(1,&m.vertex);BindBuffer(ARRAY,m.vertex);BufferData(ARRAY,n*56,data,0x88e4);
+  attribute(0,3,12,0);attribute(1,3,12,12*n);attribute(2,2,8,24*n);attribute(3,4,16,32*n);attribute(4,2,8,48*n);
+  for(int a=0;a<5;a++)VertexAttribDivisor(a,0);
+  BindBuffer(ARRAY,instances);for(int a=0;a<11;a++)attribute(5+a,4,sizeof(Instance),16*a);
+  GenBuffers(1,&m.index);BindBuffer(ELEMENTS,m.index);BufferData(ELEMENTS,4*indices,data+n*56,0x88e4);
+  dealloc(data);
+ }
+ closef(file);BindVertexArray(0);BindBuffer(ARRAY,0);Render::coachHook=pass;
+ logline("COACH 8 reference models with instanced LODs");
+}
+}

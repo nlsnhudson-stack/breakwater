@@ -1,0 +1,337 @@
+// All collision and damaged geometry remains resident. This separate, read-only
+// projection of the London rows has no eviction and never substitutes a solid
+// block for an open facade. The renderer still receives exact source poses.
+#ifdef LONDON_PLUS
+namespace Live { extern int simTick; }
+namespace Render { extern float daylight; }
+#endif
+namespace Visibility06 {
+constexpr U RowMask=0x00ffffffu;
+constexpr int groupSide=8, groups=RC/groupSide, layers=12;
+struct Group { V center;float radius;int first,end; };
+struct Tile { V center;float radius;int key;U head; };
+struct Task { int key,count,start; int band; };
+struct History { V eye,dir,velocity,turn;int tick;U frame; };
+struct Demand { int count[2]; U frame[2]; };
+struct View {
+ V ahead,turn,travel,shadowDrop;
+ float casterDistance;
+ float focal,altitude,tx,ty,nx,ny;
+ U frame;
+ int channel,prepareCount;
+ bool jumped;
+};
+static View view;
+static History eyes[2];
+static Group region[groups*groups];
+static Tile* tiles;
+static Demand* visits;
+static Task* tasks;
+static U* scratch;
+static B* retained;
+static int tileN,regionN,taskN,shadowEnd,wideEnd,skylineCount;
+static float reach2[256];
+static inline U mixRow(U r){
+ r^=r>>16;r*=0x7feb352du;r^=r>>15;r*=0x846ca68bu;return r^(r>>16);
+}
+
+// Rank encodes projected area at a 2160 px reference height and 63 degree FOV.
+// The second axis matters: a drainpipe and a facade of equal length should
+// never turn on together. A stable per-row phase overlaps neighbouring scales.
+// 255 means a real silhouette member, independent of distance or altitude.
+static U rank(int r){
+ const Box& b=boxes[r];V s=b.s;
+ float w=mx(s.x,s.z),h=s.y,d=mn(s.x,s.z),a=mx(w,h),second=mx(d,mn(h,w));
+ int mat=b.flags&255;
+ bool building=b.group>=100,room=b.flags&(512|8192),street=b.flags&1024;
+ #ifdef LONDON_PLUS
+ if(r<4143488&&Details::tapers[r])return 255;
+ #endif
+ if(!room&&!street&&!(b.flags&2048)){
+  // Every original ground edge, including banks and small islands, cuts the
+  // existing dynamic Thames surface. Never replace it with a distant plane.
+  if(!building&&(mat==1||(mat==2&&d>=2.f)||(w>44&&d>1)))return 255;
+  if(building){
+   float top=b.p.y+.5f*h;
+   bool wall=mat==3||mat==5||mat==0||mat==4;
+   if((wall&&h>.42f&&w*h>18.f)||(h>8&&w>.45f)||
+      (top>4&&w*d>55&&h>.08f&&mat!=7)||(top>34&&wall&&w*h>4.6f))return 255;
+  }
+ }
+ float face=__builtin_sqrtf(a*second);
+ float size=face*.925f+a*.075f;
+ float range;
+ if(room){
+  // The pane shader reaches full opacity at 119m. Screen out small furniture
+  // sooner on steep views, retain full close interiors including lift portals.
+  range=110+mn(78,size*40);
+ }else if(b.flags&2048)range=166+size*238;
+ else if(street)range=121+mn(1380,205*size);
+ else if(building){
+  float priority=(mat==5?307.f:mat==3?274.f:mat==0?211.f:mat==4?184.f:160.f);
+  range=119+priority*size;
+ }else range=117+size*211;
+ // Staggering independent pieces avoids turning a whole city block on at
+ // once. The full-detail core and pane handoff are never staggered away.
+ float phase=(mixRow(U(r))&65535)*(1.f/65535.f);
+ range=mx(room?119.f:116.f,range*(.83f+.34f*phase));
+ return U(mn(254, __builtin_sqrtf(range*8.f)+.5f));
+}
+// Stable counting sort. No job ever writes to another page's rows. The same
+// workspace becomes the per-view compaction buffer after the launch barrier.
+static void order(int from,int end){
+ for(int i=from;i<end;i++){
+  Tile& tile=tiles[i];const Page& p=pages[tile.key];
+  int counts[256]={};
+  U* rows=renderRows+p.start;
+  for(int j=0;j<p.n;j++){
+   U row=rows[j],v=rank(row);++counts[v];rows[j]=row|(v<<24);
+  }
+  int offset=0;
+  for(int k=255;k>=0;k--){int n=counts[k];counts[k]=offset;offset+=n;}
+  for(int j=0;j<p.n;j++)scratch[p.start+counts[rows[j]>>24]++]=rows[j];
+  memcpy(rows,scratch+p.start,sizeof(U)*p.n);
+  tile.head=rows[0]>>24;
+ }
+}
+void prepare(){
+ if(tiles)return;
+ if(nbox>int(RowMask))fail("London rows exceed render key");
+ double start=now();
+ for(int i=0;i<255;i++){float d=i*i*.125f;reach2[i]=d*d;}
+ reach2[255]=1.e30f;
+ int active=0;
+ for(int k=0;k<RP;k++)active+=pages[k].n!=0;
+ tiles=make<Tile>(active);tasks=make<Task>(active);
+ visits=make<Demand>(RP);
+ scratch=make<U>(renderCount);retained=make<B>(renderCount);
+ visible=make<Draw>(MAX_DRAW);
+ for(int gz=0;gz<groups;gz++)for(int gx=0;gx<groups;gx++){
+  int first=tileN;
+  V low{1.e7f,1.e7f,1.e7f},high=-low;
+  for(int z=0;z<groupSide;z++)for(int x=0;x<groupSide;x++){
+   int key=(gz*groupSide+z)*RC+gx*groupSide+x;
+   const Page& p=pages[key];if(!p.n)continue;
+   tiles[tileN++]={p.center,p.radius,key,0};
+   for(int j=0;j<3;j++){
+    (&low.x)[j]=mn((&low.x)[j],(&p.lo.x)[j]);
+    (&high.x)[j]=mx((&high.x)[j],(&p.hi.x)[j]);
+   }
+  }
+  if(first!=tileN)region[regionN++]={(low+high)*.5f,.5f*len(high-low),first,tileN};
+ }
+ parallel(tileN,16,order);
+ for(int i=0;i<renderCount;i++)skylineCount+=(renderRows[i]>>24)==255;
+ logline("VIS06 prepare regions=%d pages=%d rows=%d permanent=%d ms=%.2f",
+   regionN,tileN,renderCount,skylineCount,(now()-start)*1000);
+}
+// The histories are independent. A cut/teleport never needs a preparatory
+// frame. Existing rows already cover turns through 180 degrees at both eyes.
+static void predict(int channel){
+ History& eye=eyes[channel];
+ #ifdef LONDON_PLUS
+ int tick=Live::simTick;float pixelScale=clamp(float(Ht)/2160.f,.94f,1.28f);
+ #else
+ int tick=eye.tick+1;float pixelScale=1;
+ #endif
+ V delta=camera.eye-eye.eye;
+ int step=tick-eye.tick;
+ view.jumped=!eye.frame||step<0||step>12||dot(delta,delta)>45*45||dot(eye.dir,camera.dir)<.62f;
+ if(view.jumped)eye.velocity=eye.turn={};
+ else if(step>0){
+  float rate=60.f/float(step);
+  V v=delta*rate,spin=(camera.dir-eye.dir)*rate;
+  eye.velocity=eye.velocity*.54f+v*.46f;
+  eye.turn=eye.turn*.62f+spin*.38f;
+ }
+ if(view.jumped||step>0){eye.eye=camera.eye;eye.dir=camera.dir;eye.tick=tick;}
+ view.frame=++eye.frame;view.channel=channel;
+ view.travel=eye.velocity*mn(.72f,125.f/mx(1,len(eye.velocity)));
+ view.ahead=camera.eye+view.travel;
+ view.turn=norm(camera.dir+eye.turn*mn(.26f,.74f/mx(.01f,len(eye.turn))));
+ view.ty=camera.tanHalfY;view.tx=view.ty*camera.aspect;
+ view.nx=__builtin_sqrtf(1+view.tx*view.tx);view.ny=__builtin_sqrtf(1+view.ty*view.ty);
+ view.altitude=clamp((camera.eye.y-14.f)/330.f,0.f,1.f);
+ view.focal=clamp(.615f*pixelScale/camera.tanHalfY,.94f,1.6f)*(1+.10f*view.altitude);
+ float day=1.f;
+ #ifdef LONDON_PLUS
+ day=Render::daylight;
+ #endif
+ float altitude=.162f+.58f*clamp((day-.32f)/.68f,0,1)+.46f*(1-clamp(day/.32f,0,1));
+ view.shadowDrop={.684f/altitude,-1.f,-.434f/altitude};
+ view.casterDistance=388.f+mn(760,view.altitude*760);
+ view.prepareCount=0;
+}
+static inline bool frustum(V delta,float radius,float z){
+ return z>=-radius&&ab(dot(delta,camera.right))<=z*view.tx+radius*view.nx&&
+        ab(dot(delta,camera.up))<=z*view.ty+radius*view.ny;
+}
+// A tower outside the camera cone may project into it. Test the swept
+// sphere against all five planes, in the same solar direction as the two
+// shadow maps, down to the original river bed. No dependence on prior frames.
+static inline bool castsIntoView(V d,float r,float top){
+ if(top<2.f)return false;
+ V e=d+view.shadowDrop*(top+4.3f);
+ float z=dot(d,camera.dir),w=dot(e,camera.dir);
+ if(mx(z,w)<-r)return false;
+ float a=dot(d,camera.right),b=dot(e,camera.right),x=z*view.tx,y=w*view.tx;
+ if(mx(a+x,b+y)<-r*view.nx||mx(x-a,y-b)<-r*view.nx)return false;
+ a=dot(d,camera.up);b=dot(e,camera.up);x=z*view.ty;y=w*view.ty;
+ return mx(a+x,b+y)>=-r*view.ny&&mx(x-a,y-b)>=-r*view.ny;
+}
+static inline bool fullTile(V delta,float radius,float z){
+ return z>=radius&&ab(dot(delta,camera.right))+radius*view.nx<=z*view.tx&&
+        ab(dot(delta,camera.up))+radius*view.ny<=z*view.ty;
+}
+constexpr int casterBand=4;
+static inline int layer(float dist){
+ // Coarse front-to-back order reduces fragments shaded through solid blocks.
+ // Unlike a draw limit, crossing these boundaries never retires geometry.
+ if(dist<240)return int(mx(0.f,dist)*(4.f/240.f));
+ if(dist<1024)return 4+int((dist-240)*(4.f/784.f));
+ return int(mn(float(layers-1),8+(dist-1024)/755.f));
+}
+static void gather(){
+ taskN=0;
+ float scale=view.focal*1.16f;
+ for(int k=0;k<regionN;k++){
+  const Group& group=region[k];V g=group.center-camera.eye;
+  float z=dot(g,camera.dir);
+  float lead=235.f+view.altitude*525.f;
+  float pad=group.radius+mx(lead,view.casterDistance);
+  if(!frustum(g,group.radius,z)&&dot(g,g)>pad*pad)continue;
+  for(int i=group.first;i<group.end;i++){
+   const Tile& tile=tiles[i];V d=tile.center-camera.eye;
+   float depth=dot(d,camera.dir),r=tile.radius;
+   float sq=dot(d,d),closest=mx(0,__builtin_sqrtf(sq)-r);
+   if(closest*closest>reach2[tile.head]*scale*scale)continue;
+   bool caster=closest>76&&!frustum(d,r,depth);
+   if(caster&&(closest>view.casterDistance||!castsIntoView(d,r,pages[tile.key].hi.y))){
+    // A sliding guard band on the outside of the live frustum. Pre-touch
+    // the sorted working sets for impending turns without submitting them.
+    V future=tile.center-view.ahead;
+    if(closest<lead&&dot(future,view.turn)>-r&&view.prepareCount<64){
+     const Page& p=pages[tile.key];
+     __builtin_prefetch(renderRows+p.start,0,2);
+     __builtin_prefetch(boxes+(renderRows[p.start]&RowMask),0,2);
+     ++view.prepareCount;
+    }
+    continue;
+   }
+   int band=layer(closest);
+   // Negative count tells the worker that the whole page is in view.
+   bool full=fullTile(d,r,depth)||sq<(76-r)*(76-r)&&r<=76;
+   tasks[taskN++]={tile.key,caster?-2:full?-1:0,0,band};
+  }
+ }
+}
+// Compact independent row ranges. Hysteresis applies only to rows actually
+// eligible at the preceding frame in this view. Stale page bits cannot keep
+// a removed row, a hidden glyph, tree or altered road alive.
+static void selectRows(int from,int end){
+ float focal2=view.focal*view.focal;
+ int channel=view.channel;B mask=B(1<<channel);
+ for(int k=from;k<end;k++){
+  Task& t=tasks[k];const Page& p=pages[t.key];Demand& old=visits[t.key];
+  int prior=!view.jumped&&old.frame[channel]+1==view.frame?old.count[channel]:0;
+  bool full=t.count==-1,shadowOnly=t.count==-2;
+  int n=0,at=0;
+  float centerDist=len(p.center-camera.eye);
+  float nearD=mx(0,centerDist-p.radius);
+  float lo=nearD*nearD/(focal2*1.16f*1.16f);
+  float hi=(centerDist+p.radius)*(centerDist+p.radius)/focal2;
+  for(;at<p.n;at++){
+   int source=p.start+at;U entry=renderRows[source];int r=int(entry&RowMask);
+   float threshold=reach2[entry>>24];if(threshold<lo)break;
+   if(removed[r])continue;
+   #ifdef LONDON_PLUS
+   if((r<4143488&&Details::hidden[r])||Terrain::hide(r,camera.eye))continue;
+   #endif
+   const Box& b=boxes[r];
+   if(threshold<hi||!full||(b.flags&(512|8192))){
+    V delta=b.p-camera.eye;
+    float sq=dot(delta,delta);
+    if((b.flags&(512|8192))&&ab(delta.y)>23.f&&sq>78.f*78.f)continue;
+    if(!full&&sq>76*76){
+     if(shadowOnly&&(b.flags&(512|8192)))continue;
+     float radius=len(ext(b));
+     if(shadowOnly||!frustum(delta,radius,dot(delta,camera.dir))){
+      if((b.flags&(512|8192))||(b.flags&255)==5||radius<.85f||
+         sq>view.casterDistance*view.casterDistance||!castsIntoView(delta,radius,b.p.y+b.s.y*.5f))continue;
+     }
+    }
+    if(threshold<hi){
+     float ahead=dot(delta,camera.dir);
+     // Approximate projected pixel area between radial and axial depth.
+     float projected=.86f*sq+.14f*ahead*ahead;
+     B& bits=retained[source];bool keep=at<prior&&(bits&mask);
+     if(projected>threshold*focal2*(keep?1.14f:1.f)){
+      bits&=B(~mask);continue;
+     }
+    }
+   }
+   // Only rows close to their projected cutoff need a history bit.
+   if(threshold<hi*1.35f)retained[source]|=mask;
+   scratch[p.start+n++]=r;
+  }
+  old.count[channel]=at;old.frame[channel]=view.frame;t.count=n;
+ }
+}
+static void submit(int from,int end){
+ for(int k=from;k<end;k++){
+  Task& t=tasks[k];int read=pages[t.key].start;
+  for(int i=0;i<t.count&&t.start+i<MAX_DRAW;i++){
+   int r=scratch[read+i];const Box& b=boxes[r];U flags=b.flags;
+   #ifdef LONDON_PLUS
+   if(Details::rotated(r)){
+    auto& q=Details::pose(r);visible[t.start+i]={b.p,q.h,b.rgb,flags,q.yaw,q.tilt};continue;
+   }
+   if(r<4143488)flags|=Details::tapers[r];
+   #endif
+   visible[t.start+i]={b.p,b.s*.5f,b.rgb,flags,0,0};
+  }
+ }
+}
+static void resolve(int channel){
+ predict(channel);gather();
+ parallel(taskN,10,selectRows);
+ int offset[layers+1]={};
+ for(int k=0;k<taskN;k++)offset[tasks[k].band]+=tasks[k].count;
+ submitted=prefix(offset,layers);
+ shadowEnd=offset[casterBand];
+ // Include the far receiver frustum and potential casters between it and
+ // the sun. Whole-page bounds can reach across the band at either edge.
+ float h=mx(0,camera.eye.y-16);
+ int wideBand=layer(670.f+mn(4*h,2200.f))+1;
+ wideEnd=offset[wideBand];
+ for(int k=0;k<taskN;k++){Task& t=tasks[k];t.start=offset[t.band];offset[t.band]+=t.count;}
+ if(submitted>MAX_DRAW){overflowCount=submitted-MAX_DRAW;submitted=MAX_DRAW;
+  if(wideEnd>submitted)wideEnd=submitted;
+  if(shadowEnd>submitted)shadowEnd=submitted;
+ }
+ staticCount=submitted;
+ parallel(taskN,10,submit);
+}
+}
+void collect(Camera cam,int eye=0){
+ Visibility06::prepare();
+ camera=cam;
+ #ifdef LONDON_PLUS
+ Details::letters(cam);
+ #endif
+ submitted=overflowCount=0;
+ Visibility06::resolve(eye);
+ Phys::draw();
+ #ifdef STREET_KIT
+ Streets::draw();
+ #endif
+}
+template<class F>void nearStatics06(F fn){
+ using namespace Visibility06;
+ for(int k=0;k<taskN;k++){
+  const Task& t=tasks[k];
+  if(t.band>=3)continue;
+  int start=pages[t.key].start;
+  for(int i=0;i<t.count;i++)fn(int(scratch[start+i]),t.start+i);
+ }
+}

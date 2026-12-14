@@ -1,0 +1,375 @@
+// The sounds are prepared locally once. Each recording is an independently
+// excited set of solids and noise bands. The live mixer does short interpolated
+// reads, with no synthesis, file IO or memory allocation on impact.
+namespace Rubble {
+enum Sound { Stone,Brick,Earth,Wood,Metal,Pane,Slab,Shock,Strain,Rip,Grind,Flurry,Pass,Shards,Roll,Count };
+constexpr int versions=6;
+struct Sample {float* wave;int frames;};
+static Sample bank[Count][versions];
+static U state;
+static float random01(){
+ state^=state<<13;state^=state>>17;state^=state<<5;
+ return float(state>>8)*(1.f/16777216.f);
+}
+static float range(float a,float b){return a+random01()*(b-a);}
+static float white(){return 2.f*random01()-1.f;}
+static float pole(float hz){return hz*TAU/(RATE+hz*TAU);}
+struct Build {
+ float* data;int size;
+ // Short, differently damped modes for each actual chunk, with a random
+ // excitation point. Higher modes die before the body of a broken block.
+ void resonances(float at,float hz,float volume,float tail,int count,float ratio=1.6f){
+  int offset=int(RATE*at);
+  for(int k=0;k<count;k++){
+   float f=hz*range(.83f,1.19f);
+   if(f>13000)break;
+   float loss=tail*range(.67f,1.21f);
+   float r=decay(loss),w=f*TAU/RATE,c=cosf(w)*r,s=sinf(w)*r;
+   float x=(random01()>.5f?volume:-volume)*range(.58f,1.1f),y=0;
+   int end=offset+int(RATE*loss*6.f);if(end>size)end=size;
+   for(int i=offset;i<end;i++){
+    float v=c*x-s*y;y=s*x+c*y;x=v;data[i]+=y;
+   }
+   volume*=.82f;tail*=.84f;hz*=range(1.18f,ratio);
+  }
+ }
+ // A pressure wave and its reflected/scattered returns have no fixed
+ // note. Parallel low passes give each packet a prescribed frequency range.
+ void packet(float at,float attack,float tail,float low,float high,float gain,float grit=.23f){
+  float a=pole(low),b=pole(high),amp=gain*__builtin_sqrtf(2.f/b);
+  float slow=0,fast=0,bottom=0,env=0,texture=0;
+  float up=1.f/mx(1,attack*RATE),fall=decay(tail),mod=pole(range(12,64));
+  int offset=int(RATE*at),end=offset+int(RATE*(attack+6.2f*tail));
+  if(end>size)end=size;
+  for(int i=offset;i<end;i++){
+   float n=white()+white();
+   fast+=(n-fast)*b;slow+=(fast-slow)*b;bottom+=(slow-bottom)*a;
+   texture+=(white()-texture)*mod;
+   float ripple=clamp(1.f+texture*grit*24.f,.13f,2.25f);
+   data[i]+=(slow-bottom)*amp*env*ripple;
+   if(env<1)env=mn(1,env+up);else amp*=fall;
+  }
+ }
+ // Irregular first fractures and smaller, rapidly muted rebounds. Use an
+ // independent time, surface, and set of partials for every constituent.
+ void chip(Sound type,float at,float scale,float gain){
+  float hz=type==Pane?1950:type==Metal?238:type==Wood?247:type==Brick?416:type==Earth?125:224;
+  hz*=scale*range(.7f,1.36f);
+  bool hard=type==Pane||type==Metal;
+  float loss=(type==Pane?.017f:type==Metal?.042f:type==Wood?.023f:.012f)/scale;
+  packet(at,.0003f,loss*.54f,hz*.52f,mn(11500,hz*range(3.1f,7.8f)),gain);
+  if(type!=Earth)resonances(at,hz,gain*(hard?.58f:.46f),loss,hard?8:5,hard?1.72f:1.56f);
+  if(type!=Pane)packet(at,.0006f,.019f/scale,70,590*scale,gain*.66f);
+ }
+ void bits(Sound type,int count,float after,float span,float amount,float scale=1.f){
+  for(int i=0;i<count;i++){
+   float u=(i+random01())/count,t=after+span*(.19f*u+.81f*u*u);
+   float tune=scale*range(.64f,1.85f),level=amount*(1.f-.68f*u)*range(.22f,1.26f);
+   chip(type,t,tune,level);
+   if(i%3==0){
+    float dt=range(.026f,.097f);
+    chip(type,t+dt,tune*1.06f,level*.54f);
+    chip(type,t+1.62f*dt,tune,level*.26f);
+   }
+  }
+ }
+ void body(float t,float size,float gain){
+  float hz=range(63,116)/size;
+  packet(t,.0014f,.031f*size,83,1170/size,gain*1.28f);
+  packet(t+.001f,.0021f,.087f*size,38,312/size,gain*1.54f);
+  packet(t+.006f,.007f,.19f*size,23,113/size,gain*2.15f);
+  resonances(t,hz,gain*.42f,.047f*size,7);
+ }
+ void bend(float length,float gain,float tune){
+  // Strain advances in little catches. Re-excite the same few modes of
+  // the buckling member with increasing intensity, then let it spring free.
+  float fundamental=range(58,81)*tune;
+  for(float at=0;at<length;){
+   float u=at/length,stress=mn(1,u*5+.1f)*(1-u*.65f);
+   float f=fundamental*(1-.22f*u+.055f*white());
+   float level=gain*stress*range(.46f,1.25f);
+   resonances(at,f,level,.056f,7,1.76f);
+   packet(at,.003f,.034f,120,1270,level*1.35f);
+   at+=range(.014f,.079f)*(1.3f-u);
+  }
+ }
+ // A vibrating sheet slips and catches on a buckled seam. Vary the
+ // intervals of the excitations instead of sweeping a clean pitched tone.
+ void buckle(float duration,float pitch,float gain){
+  float span=range(69,98)*pitch;
+  for(int k=0;k<4;k++){
+   float hz=span*range(.93f,1.08f),a=0,b=0,v=0,noise=0,slip=0;
+   float c=2.f*sinf(.5f*TAU*hz/RATE),wear=.028f+.006f*k;
+   int n=int(duration*RATE);if(n>size)n=size;
+   for(int i=0;i<n;i++){
+    float t=float(i)/n;noise+=(white()-noise)*.0028f;
+    v+=range(.78f,1.23f)*.00255f*(1.45f-t+noise*4);
+    slip*=.965f;
+    if(v>1){slip=range(.41f,1.31f);v-=1;}
+    float w=c*(1.05f-.185f*t+.4f*noise);
+    b+=w*(white()*slip-a-wear*b);a+=b*w;
+    data[i]+=a*gain*mn(1.f,t*16)*mn(1.f,(1-t)*4);
+   }
+   span*=range(1.43f,1.87f);gain*=.79f;
+  }
+ }
+ void create(Sound type){
+  switch(type){
+   case Stone:case Brick:case Earth:case Wood:case Metal:{
+    float pitch=type==Earth?.66f:type==Metal?.83f:type==Brick?1.39f:1.f;
+    body(0,range(.43f,.69f)/pitch,type==Brick?.39f:type==Metal?.37f:.77f);
+    chip(type,0,.66f,1.62f);
+    if(type==Wood||type==Metal)resonances(.002f,type==Wood?164:345,1.54f,type==Wood?.042f:.115f,9);
+    if(type==Earth)packet(.006f,.008f,.078f,44,804,1.5f);
+    if(type==Stone||type==Brick)packet(.013f,.006f,.074f,350,2830,.69f,.86f);
+    bits(type,type==Earth?10:19,.006f,range(.23f,.43f),.72f,pitch);
+    break;
+   }
+   case Pane:
+    body(0,.34f,.68f);packet(0,.001f,.059f,780,5400,1.06f,.84f);
+    bits(Pane,64,.002f,.64f,.52f);bits(Brick,8,.01f,.48f,.37f);break;
+   case Shock:
+    body(0,1.48f,1.48f);
+    packet(.001f,.0006f,.044f,136,3510,1.62f);
+    packet(.007f,.011f,.44f,22,74,2.86f);
+    packet(.027f,.045f,.32f,48,211,1.47f);
+    packet(.063f,.067f,.25f,134,902,.83f,.72f);
+    for(int i=0;i<6;i++)body(range(.027f,.42f),range(.72f,1.51f),range(.13f,.46f));
+    break;
+   case Slab:
+    body(0,range(.94f,1.47f),1.02f);
+    packet(.004f,.001f,.058f,190,2440,1.17f);
+    packet(.009f,.015f,.204f,90,646,.83f,.78f);
+    packet(.058f,.025f,.31f,26,122,1.65f,.52f);
+    for(int i=0;i<5;i++)body(range(.014f,.31f),range(.49f,.93f),range(.14f,.53f));
+    bits(Stone,44,.013f,.74f,.63f);bits(Brick,19,.005f,.42f,.42f);break;
+   case Strain:
+    buckle(.91f,1.68f,5.11f);bend(.84f,.65f,.96f);packet(.036f,.09f,.36f,48,233,1.83f,.56f);
+    packet(.076f,.086f,.19f,175,575,1.3f,.83f);
+    bits(Wood,15,.072f,.53f,.46f);break;
+   case Rip:
+    body(0,.58f,.55f);buckle(.46f,3.65f,6.73f);bend(.34f,.75f,1.66f);
+    resonances(.004f,423,1.45f,.091f,11,1.62f);
+    for(int i=0;i<8;i++){
+     float t=range(.005f,.29f);
+     packet(t,.0009f,range(.01f,.046f),274,range(1050,4210),range(.51f,1.19f),.78f);
+     chip(Metal,t,range(.56f,1.11f),.83f);
+    }
+    bits(Metal,15,.014f,.43f,.63f);break;
+   case Grind:
+    packet(0,.012f,.24f,73,511,1.4f,.74f);
+    packet(.008f,.04f,.16f,291,1951,.91f,1.08f);
+    bits(Metal,20,.005f,.36f,.44f);bits(Stone,33,.017f,.46f,.72f);break;
+   case Flurry:
+    packet(.003f,.038f,.22f,93,782,.92f,.88f);
+    bits(Stone,61,.005f,.92f,.86f);bits(Brick,38,.03f,.77f,.73f);
+    bits(Earth,16,.046f,.72f,.93f,.77f);break;
+   case Shards:
+    // A spray of grit and hard edges, without pitching the entire wall.
+    // Use separate fragments for light returns and for the last bounce.
+    for(int i=0;i<39;i++){
+     float t=random01(),when=.004f+.58f*t*t;
+     float amp=(1.f-.77f*t)*range(.42f,1.39f);
+     float hz=range(480,2880);
+     packet(when,.00025f,range(.002f,.009f),hz*.42f,hz*2.7f,amp,.41f);
+     resonances(when,hz*.49f,amp*.53f,range(.005f,.019f),6,1.9f);
+    }
+    break;
+   case Roll:
+    // Low, diffuse air displacement between floor strikes.
+    packet(0,.094f,.52f,22,96,2.5f,.51f);
+    packet(.045f,.076f,.45f,61,353,1.32f,.63f);
+    packet(.012f,.17f,.26f,272,1920,.48f,.97f);
+    for(int i=0;i<13;i++){
+     float t=range(.05f,.92f);
+     packet(t,.012f,.14f,46,range(176,515),.57f,.72f);
+    }
+    bits(Brick,59,.026f,.94f,.51f);break;
+   case Pass:
+    packet(0,.071f,.068f,187,1690,.83f,.2f);
+    packet(.03f,.051f,.047f,94,547,1.25f,.22f);break;
+   default: break;
+  }
+  // Equalise by the loudest short interval. Leave dynamic range within a
+  // sound, and ramp both ends to zero even on a truncated decay.
+  float energy=0,peak=0,hp=0;
+  for(int i=0;i<size;i++){
+   float y=data[i];hp+=(y-hp)*.00265f;y-=hp;
+   data[i]=y*mn(1.f,i/14.f)*mn(1.f,(size-1-i)/1800.f);
+   energy+=(y*y-energy)*.00122f;peak=mx(peak,energy);
+  }
+  float scale=.36f/__builtin_sqrtf(mx(.00001f,peak));
+  for(int i=0;i<size;i++){
+   float x=data[i]*scale;data[i]=x/__builtin_sqrtf(1.f+.25f*x*x);
+  }
+ }
+};
+static void prepare(){
+ if(bank[0][0].wave)return;
+ state=0x16b86a79u;
+ constexpr float lengths[Count]={.73f,.71f,.76f,.68f,.84f,.86f,1.63f,2.32f,1.55f,.94f,1.14f,1.26f,.46f,.75f,2.55f};
+ for(int i=0;i<Count;i++)for(auto& sample:bank[i]){
+  sample.frames=int(lengths[i]*RATE);sample.wave=make<float>(sample.frames+1);
+  Build{sample.wave,sample.frames}.create(Sound(i));
+ }
+}
+// Dedicated heavy slots mean a shower of small fragments can never hide
+// the first structural failure, a floor arriving or an aircraft impact.
+struct Channel {
+ const Sample* sample;
+ V pos,motion;
+ float index,ratio,gain,left,right,filter,priority,spliceL,spliceR;
+ int wait;
+ bool heavy;
+ void start(Sound type,V at,float amplitude,float after,float pitch,float score,bool large,V velocity){
+  if(sample){spliceL+=filter*left;spliceR+=filter*right;}
+  sample=&bank[type][int(roll()*versions)];pos=at;motion=velocity;
+  index=filter=left=right=0;
+  wait=int((mn(1.15f,len(view.eye-at)/343.f)+after)*RATE);
+  gain=amplitude;ratio=pitch*(.888f+.224f*roll());priority=score;heavy=large;
+ }
+ void render(float* l,float* r){
+  if(!sample)return;
+  if(spliceL||spliceR){
+   for(int j=0;j<96;j++){float x=1.f-j*(1.f/96.f);l[j]+=spliceL*x;r[j]+=spliceR*x;}
+   spliceL=spliceR=0;
+  }
+  if(wait>=N){wait-=N;return;}
+  V v=pos-view.eye;
+  float distance=mx(.5f,len(v)),pan=clamp(dot(v,view.right)/distance,-1,1);
+  float back=clamp(-dot(v,view.dir)/distance,0,1);
+  float amp=gain*(1-.21f*back)/(1+distance*(heavy?.014f:.031f)+distance*distance*.000025f);
+  float a=amp*__builtin_sqrtf(.5f-.424f*pan),b=amp*__builtin_sqrtf(.5f+.424f*pan);
+  if(index==0){left=a;right=b;}
+  float dl=(a-left)/(N-wait),dr=(b-right)/(N-wait);
+  float smooth=1.f/(1.06f+.024f*distance+1.22f*back);
+  float step=ratio*clamp(1-dot(motion,v)/(distance*343.f),.71f,1.29f);
+  for(int j=wait;j<N;j++){
+   int i=int(index);
+   if(i>=sample->frames){sample=nullptr;break;}
+   const float* x=sample->wave+i;
+   float y=approach(filter,x[0]+(index-i)*(x[1]-x[0]),smooth);
+   l[j]+=y*left;r[j]+=y*right;left+=dl;right+=dr;index+=step;
+  }
+  pos+=motion*((N-wait)*SEC);wait=0;priority*=.941f;
+ }
+};
+static Channel channels[VOICES];
+static int started[Count],dropped,blocking[9];
+static int dropCount,slams,largest,rolling,heavyDrops;static float peakEnergy;
+static Sound surface(int mat){
+ constexpr Sound types[9]={Stone,Earth,Stone,Brick,Metal,Pane,Wood,Wood,Earth};
+ return types[U(mat)<9?mat:0];
+}
+static bool play(Sound id,V p,float gain,float delay=0,float pitch=1,bool heavy=false,V motion={}){
+ float d=len(p-view.eye);if(d>490||gain<.006f)return false;
+ float rank=gain/(1+d*.026f);
+ Channel* slot=nullptr;
+ for(int j=heavy?0:18;j<(heavy?18:VOICES);j++){
+  auto& c=channels[j];
+  if(!c.sample){slot=&c;break;}
+  if((c.index>RATE*.083f||c.priority<.15f*rank)&&c.priority<rank*.82f&&(!slot||slot->priority>c.priority))slot=&c;
+ }
+ if(!slot){++dropped;if(heavy)++heavyDrops;return false;}
+ slot->start(id,p,gain,delay,pitch,rank,heavy,motion);
+ ++started[id];return true;
+}
+struct Arrival {
+ Phys::LandingSound loud;
+ float score;
+ int hold;
+ void offer(const Phys::LandingSound& s,float dist){
+  if(dist>440)return;
+  float weight=__builtin_sqrtf(s.energy)/(1+.026f*dist);
+  if(weight>score){loud=s;score=weight;}
+ }
+ void advance(){
+  if(hold>0){--hold;return;}
+  if(!loud.count)return;
+  V p=loud.at;
+  float energy=loud.energy;
+  bool heavy=energy>820.f||loud.peak>490.f;
+  float size=__builtin_sqrtf(energy/(energy+1550.f));
+  float tune=1.16f-.34f*size;
+  if(!rolling&&(energy>600.f&&loud.count>8)){
+   play(Roll,p,.49f+.61f*size,0,tune,true);
+   rolling=24+int(roll()*22);
+  }
+  if(heavy){
+   // The physical hit, then disintegrating material arriving from the sides.
+   if(play(Slab,p,(.15f+.74f*size)*(.49f+.8f*roll()),0,tune,true))++slams;
+   if(loud.count>3)play(roll()>.48f?Flurry:Shards,p+view.right*((roll()-.5f)*16),.18f+.39f*size,.023f+.071f*roll(),tune);
+  }
+  float intensity=__builtin_sqrtf(energy/(energy+68.f));
+  Sound kind=surface(loud.material);
+  if(kind==Pane&&loud.count>4)kind=Shards;
+  if(energy<28.f&&kind!=Metal&&kind!=Pane)kind=Shards;
+  float level=kind==Pane?.13f:kind==Metal?.31f:kind==Shards?.29f:.34f;
+  play(kind,p,level*intensity,heavy?.018f:0,1.2f-.35f*intensity);
+  hold=(heavy?14:6)+int(roll()*(heavy?25:12));
+  loud={};score=0;
+ }
+};
+static Arrival impacts[2];
+static void take(const Phys::LandingSound& s){
+ V v=s.at-view.eye;float d=len(v);
+ if(d>440)return;
+ dropCount+=s.count;if(s.count>largest)largest=s.count;
+ peakEnergy=mx(peakEnergy,s.energy);
+ impacts[dot(v,view.right)<0?0:1].offer(s,d);
+}
+static void silence(){
+ memset(channels,0,sizeof channels);rolling=0;
+ memset(blocking,0,sizeof blocking);memset(impacts,0,sizeof impacts);
+}
+static void reset(){
+ memset(started,0,sizeof started);
+ peakEnergy=0;dropCount=slams=largest=dropped=heavyDrops=0;
+}
+static void run(float* l,float* r){
+ if(rolling)--rolling;
+ for(int& n:blocking)if(n)--n;
+ for(auto& group:impacts)group.advance();
+ for(auto& c:channels)c.render(l,r);
+}
+}
+static int cooldown[KindCount],accepted[KindCount];
+static void accent(Kind kind,const Signal& s){
+ using namespace Rubble;
+ static constexpr int spacing[KindCount]={9,23,27,13,18,24,12,35,21,27};
+ float d=len(view.eye-s.p);
+ if(s.power<=0||cooldown[kind]>0||d>490)return;
+ float strength=clamp(s.power,.055f,1.f),tune=1.12f-.17f*strength;
+ float side=roll()<.5f?-1.f:1.f;
+ int starts=0;
+ auto emit=[&](Sound type,float gain,float after=0,float pitch=1.f,float spread=0.f,bool heavy=false,V motion=V{}){
+  V pos=s.p+view.right*(spread*side);
+  starts+=play(type,pos,gain*strength,after,pitch*tune,heavy,motion);
+ };
+ switch(kind){
+  case Burst:
+   emit(Shock,1.24f,0,1.14f,0,true);
+   emit(Shards,.53f,.026f,1.22f,-1.53f);emit(Flurry,.55f,.068f,1.07f,2.4f);break;
+  case CarCrash:
+   emit(Slab,.81f,0,1.33f,0,true);emit(Rip,.77f,.006f,1.26f);
+   emit(Pane,.32f,.021f,1,-2);emit(Grind,.34f,.11f,.95f,2);break;
+  case PlaneCrash:
+   emit(Shock,1.91f,0,.87f,0,true);emit(Slab,1.02f,.017f,1.17f,-2,true);
+   emit(Rip,1.29f,.012f,1.1f,3);emit(Strain,1.07f,.084f,1.03f,-4);
+   emit(Pane,.4f,.033f,.96f,4);emit(Grind,.77f,.18f,.84f,5);
+   emit(Shards,.76f,.176f,1.09f,5);emit(Flurry,.69f,.29f,.8f,-5);break;
+  case Tear:emit(Rip,.79f);emit(Metal,.31f,.026f,.75f,2);break;
+  case Scrape:emit(Grind,.61f,0,.88f);break;
+  case Collapse:
+   emit(Strain,1.38f,0,.95f,0,true);emit(Stone,.87f,.005f,.68f,-3);
+   emit(Shards,.69f,.046f,1.08f,-4);emit(Flurry,.59f,.094f,.83f,5);
+   emit(Slab,.81f,.045f,.8f,0,true);break;
+  case Flyby:emit(Pass,.26f,0,s.material==5?1.43f:.9f,0,false,s.v);break;
+  case Bend:emit(Strain,.83f,0,.95f);emit(Grind,.21f,.071f,.91f);break;
+  case Settle:emit(surface(s.material),s.material==5?.081f:.18f,.04f,1.32f,1.44f);break;
+  case Tinkle:emit(Pane,.34f);break;
+  default:break;
+ }
+ if(starts){++accepted[kind];cooldown[kind]=spacing[kind];}
+}
+

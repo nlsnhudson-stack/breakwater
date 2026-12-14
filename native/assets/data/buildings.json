@@ -1,0 +1,73 @@
+{
+  "version": 1,
+  "profiles": {
+    "stock_terrace": {
+      "family": "house", "min_width": 3.5,
+      "trim": "#e4d3ab", "frame": "#f2ecdc", "cap": "#827663",
+      "accent": ["#1b463e", "#822f37", "#293c56", "#486667"],
+      "brick": ["#b58a52", "#c4a973", "#ba9667", "#876a4c"],
+      "head": "soldier", "sash": 2, "course": 0.12
+    },
+    "redbrick_villa": {
+      "family": "house", "min_width": 4.5,
+      "trim": "#f0d6b0", "frame": "#fff2d7", "cap": "#8d4434",
+      "accent": ["#275344", "#5a2537", "#304260", "#8e4c2f"],
+      "brick": ["#ac553b", "#974730", "#8f503b", "#c36e49"],
+      "head": "keystone", "sash": 3, "course": 0.16
+    },
+    "georgian_square": {
+      "family": "house", "min_width": 4.0,
+      "trim": "#e7dfca", "frame": "#f9f4e6", "cap": "#b1a992",
+      "accent": ["#202628", "#112c42", "#124136", "#663037"],
+      "brick": ["#8e7356", "#93694e", "#996d4e", "#755741"],
+      "head": "flat", "sash": 3, "course": 0.19
+    },
+    "parade": {
+      "family": "shop", "min_width": 3.6,
+      "trim": "#e0d1b4", "frame": "#eee0c9", "cap": "#655a4e",
+      "accent": ["#18404a", "#692c33", "#214634", "#33445d"],
+      "brick": ["#ad6440", "#854c36", "#bf9059", "#b39d78"],
+      "head": "soldier", "sash": 2, "course": 0.13
+    },
+    "city_office": {
+      "family": "office", "min_width": 6.0,
+      "trim": "#c8c6b8", "frame": "#a8b3b4", "cap": "#445057",
+      "accent": ["#29434e", "#364250", "#385158", "#493f3b"],
+      "course": 0.23, "plant_interval": 8, "fin_depth": 0.27
+    },
+    "dock_tower": {
+      "family": "office", "min_width": 8.0,
+      "trim": "#b8c6cb", "frame": "#738c94", "cap": "#233743",
+      "accent": ["#1e3e4a", "#2d5663", "#204c5c", "#274455"],
+      "course": 0.30, "plant_interval": 12, "fin_depth": 0.41
+    },
+    "peckham_slab": {
+      "family": "gallery", "min_width": 6.0,
+      "trim": "#c6bdae", "frame": "#837e71", "cap": "#666962",
+      "accent": ["#346368", "#916337", "#627890", "#943f32"],
+      "course": 0.14,
+      "fabric": ["#6689a0", "#e1d8b8", "#b54b39", "#f1eddc", "#c39b51", "#617969"]
+    },
+    "police_front": {
+      "family": "station", "min_width": 4.0,
+      "trim": "#e0dac6", "frame": "#244069", "cap": "#414f5c",
+      "accent": ["#133c7c"], "marker": "ENQUIRIES", "course": 0.13
+    },
+    "fire_front": {
+      "family": "station", "min_width": 4.0,
+      "trim": "#ead9b4", "frame": "#ae3029", "cap": "#77534b",
+      "accent": ["#962320"], "marker": "WATCH OFFICE", "course": 0.14
+    },
+    "garage_front": {
+      "family": "garage", "min_width": 4.0,
+      "trim": "#dddccf", "frame": "#495660", "cap": "#32404b",
+      "accent": ["#246253", "#932f33", "#2f4e74"], "marker": "MOT", "course": 0.16
+    }
+  },
+  "shop_colours": {
+    "GREGGS": ["#085398", "#ffb522"],
+    "TESCO": ["#f8f4eb", "#c52739"],
+    "TESCO EXPRESS": ["#f8f4eb", "#c52739"],
+    "ASDA": ["#26452c", "#9bcd36"]
+  }
+}

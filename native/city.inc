@@ -1,0 +1,126 @@
+Box* boxes;int nbox;B*removed;int *ownerStart,*ownerRows;
+constexpr int AX=1152,OFF=576,GRID=AX*AX;
+inline int cell(float p){int v=fl(p*(1.f/12.f))+OFF;return v<0?0:v>=AX?AX-1:v;}
+int *gridStart,*gridRows;
+struct Page{int start,n;V lo,hi;float radius;V center;};
+constexpr int RC=432,RP=RC*RC;
+Page *pages;U *renderRows;int renderCount;
+inline int rc(float p){int v=fl(p/32.f)+RC/2;return v<0?0:v>=RC?RC-1:v;}
+inline int pageOf(V p){return rc(p.z)*RC+rc(p.x);}
+inline V ext(Box b){V h=b.s*.5f;float k=(int(b.flags)>>16)*(1.f/4096.f);if(k>=2)h.x+=ab(k-4)*h.z;else h.z+=ab(k)*h.x;return h;}
+template<class F> void query(V p,V h,F fn){
+ int x0=cell(p.x-h.x),z0=cell(p.z-h.z),x1=cell(p.x+h.x),z1=cell(p.z+h.z);
+ for(int z=z0;z<=z1;z++)for(int x=x0;x<=x1;x++){
+  int g=z*AX+x;
+  for(int i=gridStart[g],end=gridStart[g+1];i<end;i++){
+   int r=gridRows[i];if(removed[r])continue;
+   const Box&b=boxes[r];
+   if(ab(b.p.y-p.y)>b.s.y*.5f+h.y||ab(b.p.x-p.x)>h.x+.5f*b.s.x||ab(b.p.z-p.z)>h.z+.5f*b.s.z)continue;
+   if((x>x0&&cell(b.p.x-.5f*b.s.x)<x)||(z>z0&&cell(b.p.z-.5f*b.s.z)<z))continue;
+   fn(r);
+  }
+ }
+}
+float floorY(V p,float down){
+ float best=-1000;query({p.x,p.y-down*.5f,p.z},{.001f,.5f*down,.001f},[&](int i){
+  #ifdef LONDON_PLUS
+  if(Terrain::ignore(i))return;
+  #endif
+  const Box&b=boxes[i];float y=b.p.y+.5f*b.s.y;if(y<=p.y+.0001f&&y>=p.y-down&&y>best)best=y;
+ });return best;
+}
+bool rayBox(V o,V d,V p,V h,float &dist,V &normal){
+ float a=0,b=dist;V n={};V t=o-p;
+ for(int i=0;i<3;i++){
+  float r=(&t.x)[i],v=(&d.x)[i],half=(&h.x)[i];
+  if(ab(v)<.0000001f){if(ab(r)>half)return false;continue;}
+  float k=1/v,from=(-half-r)*k,to=(half-r)*k;
+  float near=mn(from,to);if(near>a){a=near;n={};(&n.x)[i]=v>0?-1.f:1.f;}
+  b=mn(b,mx(from,to));if(b<a)return false;
+ }
+ if(a>=dist)return false;
+ normal=a>0?n:-d;dist=a;return true;
+}
+static int prefix(int* a,int n){
+ int s=0;for(int i=0;i<n;i++){int k=a[i];a[i]=s;s+=k;}a[n]=s;return s;
+}
+int ownerCount;
+U cityHash;
+int sourceCount;
+#if defined(LONDON_PLUS) && __has_include("streets.inc")
+#define STREET_KIT 1
+namespace Streets {int extra();void append();void draw();}
+#endif
+void loadCity(){
+ double t=now();H file=openf("london.bin");if(!valid(file))fail("london.bin missing");
+ U bytes=GetFileSize(file,nullptr);
+ if(bytes<150000000||bytes%sizeof(Box)||bytes>380000000)fail("Invalid London data");
+ sourceCount=nbox=int(bytes/sizeof(Box));
+ #ifdef STREET_KIT
+ nbox+=Streets::extra();
+ #endif
+ boxes=make<Box>(nbox);if(!get(file,boxes,bytes))fail("Read London");closef(file);
+ #ifdef STREET_KIT
+ Streets::append();
+ #endif
+ removed=make<B>(nbox);
+ ownerStart=make<int>(OWNER_MAX+1);gridStart=make<int>(GRID+1);pages=make<Page>(RP);
+ int *temp=make<int>(GRID+1);
+
+ cityHash=2166136261u;
+ for(int r=0;r<nbox;r++){
+  const Box& b=boxes[r];
+  U id=b.group/100;
+  if(id&&id<OWNER_MAX){ownerStart[id]++;if(ownerStart[id]==1)++ownerCount;}
+  cityHash=(cityHash^b.group^b.flags^b.rgb^U(int(b.p.x*10))) * 16777619u;
+  // Grass is expanded from Terrain::patches. Its source IDs stay intact.
+  if(b.flags&16384)continue;
+  Page& page=pages[pageOf(b.p)];
+  V h=ext(b),low=b.p-h,high=b.p+h;
+  if(!page.n){page.lo=low;page.hi=high;}else{
+   for(int i=0;i<3;i++){float&u=(&page.lo.x)[i];float&v=(&page.hi.x)[i];u=mn(u,(&low.x)[i]);v=mx(v,(&high.x)[i]);}
+  }
+  page.n++;
+  int x1=cell(b.p.x+.5f*b.s.x),z1=cell(b.p.z+.5f*b.s.z);
+  for(int z=cell(b.p.z-.5f*b.s.z);z<=z1;z++)for(int x=cell(b.p.x-.5f*b.s.x);x<=x1;x++)gridStart[z*AX+x]++;
+ }
+ int members=prefix(ownerStart,OWNER_MAX),links=prefix(gridStart,GRID);
+ int *dest=make<int>(OWNER_MAX);
+ ownerRows=make<int>(members);gridRows=make<int>(links);
+ int ofs=0;for(int i=0;i<RP;i++){Page&q=pages[i];q.start=ofs;ofs+=q.n;q.n=0;q.radius=len(q.hi-q.lo)*.5f;q.center=(q.hi+q.lo)*.5f;}
+ renderCount=ofs;renderRows=make<U>(renderCount);
+ for(int r=0;r<nbox;r++){
+  const Box&b=boxes[r];U id=b.group/100;
+  if(id&&id<OWNER_MAX)ownerRows[ownerStart[id]+dest[id]++]=r;
+  if(b.flags&16384)continue;
+  auto &page=pages[pageOf(b.p)];renderRows[page.start+page.n++]=r;
+  int x1=cell(b.p.x+.5f*b.s.x),z1=cell(b.p.z+.5f*b.s.z);
+  for(int z=cell(b.p.z-.5f*b.s.z);z<=z1;z++)for(int x=cell(b.p.x-.5f*b.s.x);x<=x1;x++){
+   int key=z*AX+x;gridRows[gridStart[key]+temp[key]++]=r;
+  }
+ }
+ dealloc(temp);dealloc(dest);
+ logline("MAP rows=%d owners=%d grouped=%d memberships=%d ms=%.2f hash=%08x physical=%d",nbox,ownerCount,members,links,1000*(now()-t),cityHash,renderCount);
+}
+constexpr int MAX_DRAW=2200000;
+Draw *visible;int submitted,staticCount,overflowCount;
+Puff events[8192];int eventCount;U totalEvents;
+Camera camera;
+void puff(Puff p){if(eventCount<8192)events[eventCount++]=p;++totalEvents;}
+inline bool inView(V d,float r,float sq){
+ if(sq<75*75)return true;
+ float z=dot(d,camera.dir);
+ if(z< -r)return false;
+ float v=z*camera.tanHalfY;
+ return ab(dot(d,camera.right))<=v*camera.aspect+r*(1.05f+camera.tanHalfY*camera.aspect)&&ab(dot(d,camera.up))<=v+1.5f*r;
+}
+void emit(Draw d){
+ V to=d.p-camera.eye;
+ if(!inView(to,len(d.h),dot(to,to)))return;
+ if(submitted<MAX_DRAW)visible[submitted++]=d;else ++overflowCount;
+}
+#ifdef LONDON_PLUS
+template<class F>void nearStatics06(F fn);
+#include "detail.inc"
+#endif
+#include "visibility06.inc"

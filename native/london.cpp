@@ -1,0 +1,499 @@
+#include "win.h"
+#include "screen.inc"
+namespace Terrain{bool hide(int,V);bool ignore(int);}
+#define LONDON_PLUS 1
+#include "city.inc"
+#if __has_include("streets.inc")
+#include "streets.inc"
+#endif
+#include "physics.inc"
+#include "terrain.inc"
+#include "renderer.inc"
+#include "furniture.inc"
+#include "coach.inc"
+#include "actors.inc"
+#if __has_include("audio.inc")
+#include "audio.inc"
+#else
+namespace Audio {void init(){}void update(Camera,Puff*,int,int,float,float){}void shutdown(){}}
+#endif
+#include "typography.inc"
+#include "game.inc"
+#include "menu.inc"
+using namespace Live;
+#include "tests.inc"
+#include "flight_checks.inc"
+#include "structure_checks.inc"
+#include "cut_checks.inc"
+#include "motor_checks.inc"
+void targets(){
+ using namespace Render::GPU;
+ auto read=(void(*)(U,int,U,int*))glproc("glGetTexLevelParameteriv");
+ if(!read)fail("get render target");
+ int rect[4];glGetIntegerv(0xba2,rect);int xy[6];
+ U ids[]={colourTex,zTex,shadowTex};
+ for(int i=0;i<3;i++){
+  BindTexture(TEX,ids[i]);read(TEX,0,0x1000,xy+i*2);read(TEX,0,0x1001,xy+i*2+1);
+ }
+ #ifdef CASCADE06
+ int wide[2];BindTexture(TEX,wideShadowTex);read(TEX,0,0x1000,wide);read(TEX,0,0x1001,wide+1);
+ if(wide[0]!=WIDE_SHADOW||wide[1]!=WIDE_SHADOW)fail("wide shadow pixels");
+ logline("SUN wide=%dx%d",wide[0],wide[1]);
+ #endif
+ BindTexture(TEX,0);
+ logline("PIXELS viewport=%dx%d colour=%dx%d depth=%dx%d sun=%dx%d",rect[2],rect[3],xy[0],xy[1],xy[2],xy[3],xy[4],xy[5]);
+ // A HUD overlay restores the full output viewport after both half-width framebuffers.
+ if((rect[2]!=W&&!(split&&rect[2]==W/2))||rect[3]!=Ht||xy[0]!=((split&&!Menu::page)?W/2:W)||xy[1]!=Ht||xy[2]!=((split&&!Menu::page)?W/2:W)||xy[3]!=Ht||xy[4]!=SHADOW||xy[5]!=SHADOW||glGetError())fail("target size");
+}
+float drawTime(){return (simTick-1+Phys::blend)/60.f;}
+void ui(float fps,bool clean){if(!clean)Menu::hudPaint(fps);}
+struct Measure{const char*stage;double ms,cpu,gpu,physics,cull,draw,trigger,wall,wait;int tick,steps,air,rest,members,towers,contacts,submitted,base,threads,cars,people,fx,backlog,shards,light,panes,grass,furniture,blades,leaves,flakes,activeOwners,queued,headers,jobs,blocks;double joined;};
+Measure* trace;int numFrames;
+void profileWrite(){
+ H out=openf("frames.csv",true);if(!valid(out))fail("trace");
+ const char*title="stage,frame,interval_ms,cpu_ms,gpu_ms,simulation_ms,visibility_ms,submission_ms,trigger_ms,wall_s,tick,steps,moving,sleeping,members,owners,contacts,render_rows,static_rows,parallel_peak,vehicles,people,bursts,backlog_ticks,wait_ms,live_shards_upper,local_lights,panes,grass_roots,fitted_props,grass_blades,leaf_clusters,frustum_shards,moving_owners,structural_jobs,header_jobs,job_groups,chunks,join_ms\n";
+ put(out,title,U(strlen(title)));
+ char line[560];double sec=0;int peak=0;
+ for(int i=0;i<numFrames;i++){
+  auto&r=trace[i];sec+=r.ms*.001;if(r.air>peak)peak=r.air;
+  int n=sprintf(line,"%s,%d,%.4f,%.4f,%.4f,%.4f,%.4f,%.4f,%.4f,%.6f,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%.4f,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%.4f\n",r.stage,i,r.ms,r.cpu,r.gpu,r.physics,r.cull,r.draw,r.trigger,r.wall,r.tick,r.steps,r.air,r.rest,r.members,r.towers,r.contacts,r.submitted,r.base,r.threads,r.cars,r.people,r.fx,r.backlog,r.wait,r.shards,r.light,r.panes,r.grass,r.furniture,r.blades,r.leaves,r.flakes,r.activeOwners,r.queued,r.headers,r.jobs,r.blocks,r.joined);put(out,line,n);
+ }
+ closef(out);
+ logline("RESULT frames=%d seconds=%.4f sim=%.4f peak=%d moving=%d rest=%d rows=%d hits=%d hash=%08x overflow=%d",numFrames,sec,simTick/60.,peak,Phys::moving,Phys::sleeping,Phys::pieces,toolHits,Phys::digest(),overflowCount);
+}
+double otherCull06;
+// Both listeners may be on one airframe. Pick the strongest real leak
+// instead of doubling the level for two seats in the same cabin.
+float windMix06(){
+ float strength=0,pan=0,weight=0;
+ for(int who=0;who<=int(split);who++){
+  auto a=Flight::aboard(who);if(!a||!a->tears)continue;
+  float size=0,side=0;
+  for(int i=0;i<a->tears;i++){
+   auto& t=a->hole[i];float area=Flight::openArea06(*a,i);
+   // Faint rush for a chip. Saturate on multiple open panels.
+   float proximity=a->walkers[who].inside?1.f/(1.f+.063f*len(t.p-a->walkers[who].local)):.45f;
+   float influence=mn(5.f,area)*proximity;
+   size+=influence;side+=influence*clamp(t.p.x/mx(.15f,Flight::cabin[a->model].half),-1,1);
+  }
+  float velocity=clamp((len(a->v)-4.f)/111.f,0,1);
+  float power=velocity*(size/(size+1.f))*clamp(.94f+.00034f*a->p.y,.91f,1.05f);
+  float location=clamp(side/mx(.01f,size),-1,1);
+  pan+=power*(split?((who?.42f:-.42f)+.29f*location):.66f*location);
+  strength=mx(strength,power);weight+=power;
+ }
+ Audio::wind06(strength,pan/mx(.001f,weight));return strength;
+}
+void scene(Camera cam){
+ Render::crewHook=Models06::draw;Render::damageHook=Flight::Feed06::renderFeed;
+ otherCull06=0;Flight::windCount06=0;
+ Render::viewLeft=0;
+ Render::frame(cam,split?W/2:W,Ht,visible,submitted,events,eventCount,drawTime());
+ if(split){
+  Camera other=guestView();
+  int first=submitted,base=staticCount,car=Actors::vehicles,ped=Actors::people;
+  double startCull=now();collect(other,1);Terrain::draw();Details::draw();Furniture::draw();Actors::draw();carDraw();
+  otherCull06=now()-startCull;
+  if(isTest&&overflowCount)fail("second view submission limit");
+  Render::viewLeft=W/2;
+  Render::frame(other,W/2,Ht,visible,submitted,events,0,drawTime());
+  Render::viewLeft=0;
+  submitted+=first;staticCount+=base;Actors::vehicles+=car;Actors::people+=ped;
+ }
+}
+void render(Camera cam,bool showHud,float fps,float dt){
+ #ifdef TEST_NATIVE06
+ double startCollect=now();
+ #endif
+ collect(cam);Terrain::draw();Details::draw();Furniture::draw();Actors::draw();carDraw();
+ #ifdef TEST_NATIVE06
+ double afterCollect=now();Monitor06::frame.bursts=eventCount;
+ #endif
+ scene(cam);
+ #ifdef TEST_NATIVE06
+ Monitor06::frame.cull=(afterCollect-startCollect+otherCull06)*1000;
+ #endif
+ if(showHud)ui(fps,false);
+ #ifdef TEST_NATIVE06
+ double soundStart=now();Monitor06::frame.scene=(soundStart-afterCollect-otherCull06)*1000;
+ #endif
+ if(!isTest)windMix06();
+ if(!isTest)Audio::update(cam,events,eventCount,Phys::moving,Flight::active()?Flight::plane.rpm*39:user.mode==2?ab(user.v):0.f,dt);
+ #ifdef TEST_NATIVE06
+ Monitor06::frame.sound=(now()-soundStart)*1000;
+ #endif
+ eventCount=0;
+}
+void drainQuery(int index){Q elapsed=0;getQ(timeQueries[index%8],0x8866,&elapsed);trace[index].gpu=elapsed*.000001;}
+static void airApproach(){
+ if(!split)toggleSplit();
+ int mode=Flight::startMode;Flight::startMode=0;
+ Flight::launch(0,2);Flight::launch(1,2);Flight::startMode=mode;
+ auto& a=Flight::plane;auto& b=Flight::second;
+ a.p={0,230,1876};b.p={0,230,1604};a.yaw=0;b.yaw=3.14159265f;
+ a.v={0,0,-107};b.v={0,0,107};user.eye=a.p;guest.eye=b.p;user.yaw=0;guest.yaw=b.yaw;
+}
+static bool fleetMoving(){
+ for(int i=0;i<Flight::totalPlanes();i++){
+  auto& a=Flight::at(i);if(!a.exists)continue;
+  if(a.crashed&&(len(a.v)>.15f||len(a.omega)>.05f))return true;
+  for(int k=0;k<a.looseCount;k++){
+   auto& d=a.fittings[k].body;if(d.away==1&&(len(d.v)>.15f||len(d.omega)>.05f))return true;
+  }
+  for(auto& d:a.piece)if(d.away==1&&(len(d.v)>.15f||len(d.omega)>.05f))return true;
+ }
+ return false;
+}
+void drawCase(int count,bool shortRun){
+ const bool extreme=opt("--extreme")!=nullptr;
+ const bool diagnostics=opt("--diagnose")!=nullptr, oneStep=opt("--one-step")!=nullptr;
+ double start=now(),last=start;
+ const bool duo=opt("--duo-air")!=nullptr,tour=opt("--tour")!=nullptr,impact=duo||opt("--impact")!=nullptr;
+ int startDamage=shortRun?45:720,limit=tour?1500:startDamage+(shortRun?240:3600),quiet=0;
+ bool impacted=false,secondary=false,firstHit=false;
+ const bool sync=opt("--sync")!=nullptr,street=opt("--breach")!=nullptr;
+ logline("TEST owners=%d sync=%d street=%d fixed_hz=60 force_one_step_per_frame=%d",count,sync,street,oneStep);
+ trace=make<Measure>(30000);
+ while(numFrames<30000){
+  pump();if(quitFlag)break;
+  Jobs::peak=Jobs::batches=Jobs::blocks=0;Jobs::joinWall=0;triggerCost=0;
+  int frame=numFrames;double frameTime=now();
+  if(frame>=8)drainQuery(frame-8);
+  // Fixed 60 Hz simulation driven by real elapsed time. Preserve excess work.
+  double clock=(now()-start)*60;int due=(diagnostics||oneStep)?simTick+1:int(clock)+1;
+  int steps=0,contacts=0;double before=now();
+  const char *stage=simTick<240?"estate":simTick<480?"westminster":"aerial";
+  if(shortRun)stage="aerial";
+  if(impacted)stage=(Phys::moving||Phys::queuedStructure()||Phys::hasCutJobs()||quiet<4)?"damage":"settled";
+  while(simTick<due&&steps<12){
+   if(tour){
+    if(simTick<360){
+     if(!simTick){Flight::startMode=2;Flight::spawn(2);}
+    }else if(simTick<720){
+     if(simTick==360){Flight::leave();Render::weather=2;}
+     float t=(simTick-360)/360.f;
+     face({-543+19*t,1.95f,-415},{-514,4.14f,-416});
+    }else if(simTick<960){
+     Render::weather=0;
+     float t=(simTick-720)/240.f;
+     face({488.93f,5.53f,1339.619f},{483,4.9f,1336+t*4});
+    }else if(simTick<1200){
+     if(simTick==960)spot(9);travel(1.f/60,1,.07f,true,false);
+    }else{
+     if(simTick==1200)Flight::parkTest(1);
+    }
+    tick();++steps;contacts+=Phys::contacts;continue;
+   }
+   if(simTick==0){spot(shortRun?3:1);}
+   if(!shortRun){
+    if(simTick<240){user.yaw=.53f+.0012f*simTick;user.pitch=.143f;travel(1.f/60,1,.2f,false,false);}
+    if(simTick==240){spot(4);stage="westminster";}
+    if(simTick>=240&&simTick<480){float s=(simTick-240)/240.f;face({-158-37*s,49-16*s,316-45*s},{-266,24,175});}
+    if(simTick==480){
+     if(street){face({488,1.8f,1349},{488,1.8f,1341},true);groundUser(user.eye,1);}
+     else spot(3);stage="aerial";
+    }
+    if(street&&simTick>=480&&simTick<startDamage){
+     travel(1.f/60,simTick<544?1:0,0,false,false);
+    }
+   }
+   if(simTick==startDamage){
+    impacted=true;stage="damage";int priorHits=toolHits;
+    if(street){pointCamera(getCamera(),false);if(!strike(2.3f))fail("local break");}
+    else if(duo){airApproach();secondary=true;}
+    else if(impact){Flight::estateTest(2);secondary=true;}
+    else {
+     scenario(count);
+     if(extreme){bringDown(11573);bringDown(12124);bringDown(12148);}
+    }
+    logline("TRIGGER tick=%d owners=%d affected=%d moving=%d pieces=%d cost_ms=%.3f",simTick,Phys::towers,toolHits-priorHits,Phys::moving,Phys::pieces,triggerCost);
+    if(!impact&&!street&&Phys::towers<count)fail("structures not released");
+   }
+   if(street&&impacted&&simTick<startDamage+320){
+    travel(1.f/60,simTick<startDamage+60?-.55f:0,0,false,false);
+    if((simTick-startDamage)%60==30){user.yaw+=.13f;pointCamera(getCamera(),false);strike(3.4f);}
+   }
+   if(extreme&&simTick>startDamage&&simTick<=startDamage+900&&(simTick-startDamage)%45==0){
+    int j=(simTick-startDamage)/45;
+    constexpr V marks[]={{493,0,1333},{535,0,1331},{572,0,1320},{565,0,1388},{600,0,1385}};
+    V p=marks[j%5];pointCamera(look(p+V{4,88,3},p),false);
+    int n=strike(5.7f);quiet=0;
+    logline("SUSTAIN tick=%d index=%d hits=%d moving=%d",simTick,j,n,Phys::moving);
+   }
+   if(!impact&&!shortRun&&simTick==startDamage+320){
+    secondary=true;stage="damage";quiet=0;
+    Camera cam=street?getCamera():look({494,68,1336},{493,1,1336});pointCamera(cam,false);
+    // direct second hit against actual debris
+    int result=strike(6.f);logline("RUBBLE retarget %d row=%d h=%.2f affected=%d",simTick,aimRow,aimPoint.y,result);
+   }
+   tick();++steps;contacts+=Phys::contacts;
+   if(impact&&impacted&&!firstHit&&(Flight::plane.impacts||Flight::plane.crashed||Flight::contacts.incidents)){
+    firstHit=true;
+    logline("TOUCH tick=%d frame=%d impacts=%d incidents=%d moving=%d",simTick,frame,Flight::plane.impacts,Flight::contacts.incidents,Phys::moving);
+   }
+   if(duo&&simTick>startDamage&&simTick%300==0){
+    for(int i=0;i<2;i++){
+     auto& f=Flight::at(i);float speed=len(f.v),turn=len(f.omega);int last=0;
+     for(int j=1;j<Flight::fragmentCount;j++){auto& d=f.piece[j];if(d.away==1){speed=mx(speed,len(d.v));turn=mx(turn,len(d.omega));if(len(d.v)>.15f||len(d.omega)>.05f)last=j;}}
+     logline("FALL tick=%d air=%d y=%.2f hull_speed=%.3f hull_turn=%.3f fastest=%.3f angular=%.3f last=%d rubble=%d",simTick,i,f.p.y,len(f.v),len(f.omega),speed,turn,last,Phys::moving);
+    }
+   }
+   if(impacted&&(!extreme||simTick>startDamage+900)&&(!impact||!fleetMoving())&&(!impact||simTick>startDamage+(duo?700:300))&&Phys::moving==0&&!Phys::queuedStructure()&&!Phys::hasCutJobs())quiet++;else quiet=0;
+  }
+  if(impact&&impacted&&simTick<startDamage+300)stage="damage";
+  if(tour)stage=simTick<=360?"flyby":simTick<=720?"carnaby":simTick<=960?"interior":simTick<=1200?"grass":"skid";
+  if(diagnostics){
+   eventCount=0;
+   if(simTick>=limit||(!shortRun&&secondary&&quiet>=600)){
+    logline("DIAG ticks=%d quiet=%d active=%d sleeping=%d members=%d digest=%08x",simTick,quiet,Phys::moving,Phys::sleeping,Phys::pieces,Phys::digest());
+    for(int i=0;i<Phys::bodies.n;i++){
+     auto&b=Phys::bodies[i];if(b.asleep)continue;
+     auto&a=Phys::answers[i];
+     logline("body %d at %.2f %.2f %.2f vel %.3f %.3f %.3f angular %.2f %.2f force %.3f offset %.4f n %d floor %d quiet %d rest %d support %d",i,b.p.x,b.p.y,b.p.z,b.v.x,b.v.y,b.v.z,b.spin,b.roll,a.force,len(a.offset),a.count,int(a.floor),b.quiet,b.rest,a.support);
+    }
+    break;
+   }
+   continue;
+  }
+  if(street&&simTick>=480&&!impacted)stage="approach";
+  if(street&&impacted&&simTick>startDamage+412&&simTick<startDamage+655){
+   float t=clamp((simTick-startDamage-412)/242.f,0,1);
+   face({488+98*sinf(t*3.14159265f),8+38*sinf(t*3.14159265f),1362+148*sinf(t*3.14159265f)},{490,5,1336});
+   stage="return";
+  }
+  Phys::blend=oneStep?1.f:clamp(float(clock-simTick+1),0,1);
+  double t1=now();Camera cam=impact&&impacted&&!duo?look({535,31,1365},{493,18,1333}):getCamera();pointCamera(cam,false);
+  collect(cam);Terrain::draw();Details::draw();Furniture::draw();Actors::draw();carDraw();double t2=now();
+  if(overflowCount)fail("submission limit");
+  int bursts=eventCount;
+  startQ(0x88bf,timeQueries[frame%8]);
+  scene(cam);eventCount=0;
+  ui(frame?float(frame/(last-start)):0,false);
+  endQ(0x88bf);double t3=now();if(sync)glFinish();if(!frame)targets();
+  if(prevFrame){U status=waitSync(prevFrame,1,5000000000ULL);if(status!=0x911a&&status!=0x911c)fail("GPU fence");freeSync(prevFrame);}
+  prevFrame=fenceSync(0x9117,0);
+  if(!SwapBuffers(dc))fail("present");double end=now();
+  U err=glGetError();if(err){logline("OpenGL %x",err);fail("GL during benchmark");}
+  auto&r=trace[numFrames++];r={stage,(end-last)*1000,(t3-frameTime)*1000,0,(t1-before)*1000,(t2-t1+otherCull06)*1000,(t3-t2-otherCull06)*1000,triggerCost,end-start,(t3>t2?(end-t3)*1000:0),simTick,steps,Phys::moving,Phys::sleeping,Phys::pieces,Phys::towers,contacts,submitted,staticCount,Jobs::peak,Actors::vehicles,Actors::people,bursts,due-simTick};
+  r.joined=Jobs::joinWall*1000;r.jobs=Jobs::batches;r.blocks=Jobs::blocks;
+  r.activeOwners=Phys::activeOwners;r.queued=Phys::queuedStructure();r.headers=Phys::Header::pending.n;
+  r.light=Render::GPU::nearLamps;r.panes=Render::GPU::nearPanes;r.grass=Terrain::visibleGrasses;r.furniture=Furniture::fitted;r.blades=Terrain::bladeCount;r.leaves=Terrain::leafCount;r.flakes=Render::GPU::activeFlakes;
+  for(int k=0;k<Render::GPU::used;k++){auto&b=Render::GPU::history[k];float age=drawTime()-b.birth;r.shards+=b.mat==257?0:age<1.22f?48:((b.mat&255)==7&&age<2.26f?9:0);}
+  last=end;
+  if(simTick>=limit||(!shortRun&&secondary&&quiet>=600))break;
+ }
+ if(diagnostics)return;
+ glFinish();for(int j=numFrames>8?numFrames-8:0;j<numFrames;j++)drainQuery(j);
+ if(duo){
+  auto& a=Flight::plane;auto& b=Flight::second;
+  logline("AIR TEST split=%d incidents=%d damaged=%d/%d parts=%d/%d speed=%.3f/%.3f moving=%d",int(split),Flight::contacts.incidents,a.crashed,b.crashed,a.breaks,b.breaks,len(a.v),len(b.v),int(fleetMoving()));
+  if(!split||!a.crashed||!b.crashed||!Flight::contacts.incidents)fail("dual impact");
+ }
+ logline("END quiet_ticks=%d secondary=%d",quiet,secondary);profileWrite();
+}
+void pictures(){
+ auto shot=[&](const char*s,bool hud=false){
+  render(getCamera(),hud,0,0);targets();logline("SHOT %s rows=%d people=%d vehicles=%d furniture=%d kit=%d glass=%d lights=%d roof=%d trees=%d grass=%d",s,submitted,Actors::people,Actors::vehicles,Furniture::fitted,Furniture::parts,Render::GPU::nearPanes,Render::GPU::nearLamps,Render::GPU::roofCount,Terrain::nearbyTrees,Terrain::visibleGrasses);capture(s);if(glGetError())fail("capture pipeline");SwapBuffers(dc);
+ };
+ spot(1);tick();shot("street.tga");spot(2);tick();shot("square.tga");spot(4);tick();shot("thames.tga");face({-270,1.8f,157},{-261,1.28f,166});tick();shot("residents.tga");
+ spot(9);tick();shot("park.tga");
+ for(int k=0;k<190;k++){travel(1.f/60,1,0,true,false);tick();Render::GPU::impacts(events,eventCount,drawTime());eventCount=0;}
+ V dest=user.eye;face(dest+V{4,6,14},dest+V{0,0,6});shot("tracks.tga");clearWorld();numEdits=0;
+ face({488.93f,5.53f,1339.619f},{483,4.9f,1338});tick();shot("inside.tga");
+ spot(7);tick();shot("lift.tga");spot(8);tick();shot("bus.tga");spot(3);tick();help=true;shot("help.tga",true);help=false;
+ simTick=Phys::frame=720;shot("before.tga");toggleSplit();shot("split.tga");toggleSplit();
+ scenario(5);
+ for(int k=1;k<=450;k++){tick();Render::GPU::impacts(events,eventCount,drawTime());eventCount=0;if(k==28)shot("release.tga");if(k==86)shot("fall.tga");if(k==144)shot("debris.tga");if(k==200)shot("landing.tga");}
+ for(int k=450;k<2100&&Phys::moving;k++){tick();Render::GPU::impacts(events,eventCount,drawTime());eventCount=0;}
+ shot("after.tga");face({515,21,1371},{518,6,1340});tick();shot("close.tga");
+ logline("PICTURES OK owners=%d pieces=%d moving=%d",Phys::towers,Phys::pieces,Phys::moving);
+}
+void movie(){
+ if(W!=1920||Ht!=1080)fail("movie dimensions");
+ H out=openf("footage.bgr",true);if(!valid(out))fail("movie");
+ B* raw=make<B>(W*Ht*3);
+ spot(3);simTick=Phys::frame=660;
+ bool recordSound=opt("--mix06")!=nullptr;
+ if(recordSound&&!Audio::beginReel(480))fail("building audio setup");
+ for(int k=0;k<480;k++){
+  if(k==60)scenario(5);
+  if(k>=256){
+   float t=(k-256)/224.f;t=t*t*(3-2*t);
+   face({543-28*t,60-39*t,1489-118*t},{546-28*t,23-17*t,1340});
+  }
+  if(k==380){pointCamera(look({494,68,1336},{493,1,1336}),false);strike(6.f);}
+  tick();if(recordSound)Audio::reelTick(getCamera(),events,eventCount);
+  Render::GPU::impacts(events,eventCount,drawTime());eventCount=0;
+  if(k%2==0){
+   render(getCamera(),false,0,0);if(!k)targets();
+   glReadPixels(0,0,W,Ht,0x80e0,0x1401,raw);
+   if(glGetError()||!put(out,raw,W*Ht*3))fail("movie frame");
+   SwapBuffers(dc);
+  }
+ }
+ closef(out);dealloc(raw);logline("MOVIE frames=240 fps=30 members=%d",Phys::pieces);
+ if(recordSound&&!Audio::endReel())fail("building audio");
+}
+void reloadCheck(){
+ spot(3);replayStart(true,true);
+ if(!replay||!numEdits)fail("no native test save");
+ while(replay&&simTick<=stopTick){
+  replayCommands();if(!replay)break;
+  tick();eventCount=0;
+ }
+ if(stateHash()!=expected||replay)fail("new process replay mismatch");
+ render(getCamera(),false,0,0);targets();capture("reload.tga");
+ logline("FRESH RESTORE OK tick=%d edits=%d hash=%08x",simTick,numEdits,expected);
+}
+#include "showcase.inc"
+#include "proof04.inc"
+#include "tape_check05.inc"
+#define IMPACT05
+#include "impact_check05.inc"
+#include "airline_check05.inc"
+#include "pilot_check05.inc"
+#if __has_include("pair_check05.inc")
+#include "pair_check05.inc"
+#endif
+#include "holiday_check.inc"
+#include "elf_check.inc"
+#include "reel04.inc"
+#include "motion05.inc"
+#include "motion06.inc"
+#include "soundScene06.inc"
+#include "xmas_reel.inc"
+#include "matched06.inc"
+#include "scrape06.inc"
+namespace Live {
+#include "sony06_checks.inc"
+}
+#include "respawn06_checks.inc"
+#include "camera06_checks.inc"
+#include "cabinKit06_checks.inc"
+#include "crew06_checks.inc"
+#include "crewFlight06_checks.inc"
+#include "wingWalk06_checks.inc"
+#if __has_include("contact06_checks.inc")
+#include "contact06_checks.inc"
+#endif
+#if __has_include("fracture06_checks.inc")
+#include "fracture06_checks.inc"
+#endif
+#if __has_include("visibility06_checks.inc")
+#include "visibility06_checks.inc"
+#endif
+#include "window06_checks.inc"
+#include "mobility06_checks.inc"
+#include "cinereel06.inc"
+#include "cinema_checks06.inc"
+#include "settled06.inc"
+#include "paving_checks06.inc"
+#include "padTravel_checks06.inc"
+#include "deck_checks06.inc"
+#include "cabin07_checks.inc"
+#include "persistence07_checks.inc"
+// Keep catch-up bounded even if a frame stalls. Do not skip physics ticks.
+static void accumulate06(double& debt,double delta){
+ if(!pause){debt+=delta*(slow?.22:1.);if(debt>.05)debt=.05;}
+}
+static constexpr int catchUp06=2;
+#ifdef TEST_NATIVE06
+#include "monitor_play.inc"
+#else
+void play(){
+ spot(3);Menu::open(Menu::HOME);ShowWindow(win,5);double last=now(),debt=0,sum=0;float fps=0;int n=0;
+ while(!quitFlag){
+  pump();if(quitFlag)break;if(!W||!Ht){Sleep(50);last=now();continue;}
+  double t=now(),delta=t-last;last=t;input(mn(float(delta),.08f));
+  if(quitFlag)break;
+  if(Menu::page){debt=0;Menu::renderMenu();SwapBuffers(dc);Sleep(8);continue;}
+  accumulate06(debt,delta);
+  if(replay&&score){
+   double until=now()+.066;
+   do{
+    if(Phys::moving==0&&!Phys::queuedStructure()&&!Phys::hasCutJobs()){
+     int skip=Tape::limit(replayIndex<numEdits?edits[replayIndex].tick:stopTick)-simTick;
+     simTick+=skip;Phys::frame+=skip;
+    }
+    replayCommands();if(!replay||!score)break;tick();
+   }while(now()<until);
+   debt=0;
+  }else{
+   for(int i=0;!pause&&i<catchUp06&&debt>=1./60;i++){tick();debt-=1./60;}
+  }
+  Phys::blend=clamp(float(debt*60),0,1);
+  Camera cam=getCamera();pointCamera(cam,false);render(cam,true,fps,float(delta));SwapBuffers(dc);
+  n++;sum+=delta;if(sum>.36){fps=n/float(sum);sum=0;n=0;}
+ }
+}
+#endif
+extern "C" void mainCRTStartup(){
+ initApp();double load=now();isTest=opt("--test")!=nullptr;
+ Jobs::init();screen();loadCity();Details::setup();Visibility06::prepare();Terrain::init();Phys::init();Actors::init();if(!Render::init())fail("renderer");Type::init();Coach::init();if(!Flight::init())fail("Aircraft data");Audio::init();Flight::reset();Holiday::reset(false);
+ if(opt("--split"))toggleSplit();
+ logline("READY load_ms %.2f",1000*(now()-load));
+#ifdef TEST_NATIVE06
+ if(!isTest||opt("--tracecheck"))Monitor06::run(isTest);
+ #else
+ if(!isTest)play();
+ #endif
+ else if(opt("--persistence07"))persistence07Checks();
+ else if(opt("--cabin07"))cabin07Checks();
+ else if(opt("--deck06"))deckChecks06();
+ else if(opt("--paving06"))pavingChecks06();
+ else if(opt("--padtravel06"))padTravelChecks06();
+ else if(opt("--cinereel06"))cineReel06();
+ else if(opt("--cinematic06"))cinematic06();
+ else if(opt("--settled06"))settled06();
+ else if(opt("--dense06"))dense06();
+ else if(opt("--windowshots"))windowShots06();
+ else if(opt("--mobility06"))mobility06();
+ else if(opt("--soundscene06"))soundScene06();
+ else if(opt("--soundtools06"))soundTools06();
+ else if(opt("--soundroute06"))soundRoute06();
+ else if(opt("--matched06"))matched06();
+ else if(opt("--scrape06"))scrape06();
+ else if(opt("--wingwalk06"))wingWalkChecks06();
+ else if(opt("--flow06"))severityChecks06();
+ else if(opt("--crewfilm06"))crewFilm06();
+ else if(opt("--crew06"))crewChecks06();
+ else if(opt("--cabinkit06"))cabinKitChecks06();
+ else if(opt("--camera06"))cameraCheck06();
+ else if(opt("--respawn06")){if(!sonyCheck06())fail("Sony controller mapping");logline("SONY06 PASS DS4 and DualSense mapping and reconnect");respawnCheck06();}
+ #if __has_include("contact06_checks.inc")
+ else if(opt("--wing06")){if(checkWing06())fail("wing checks");}
+ #endif
+ #if __has_include("fracture06_checks.inc")
+ else if(opt("--fracture06")){if(fractureChecks06())fail("fracture checks");}
+ #endif
+ #if __has_include("visibility06_checks.inc")
+ else if(opt("--visibility06"))visibilityCheck06();
+ #endif
+ #if __has_include("pair_check05.inc")
+ else if(opt("--pairs"))pairCheck();
+#endif
+ else if(opt("--pilots"))pilotCheck();
+ else if(opt("--airline"))airlineCheck();
+ else if(opt("--tape"))tapeCheck();
+ else if(opt("--dives"))impactTrial();
+ else if(opt("--holiday"))holidayCheck();
+ else if(opt("--wind-audio06")){if(!Audio::windCheck06())fail("wind audio");}
+ else if(opt("--audio-demo")){if(!Audio::capture())fail("mixer verification");}
+ else if(opt("--proof"))proof04();
+ else if(opt("--showcase"))showcase();
+ else if(opt("--carve"))cutCheck(opt("--shots")!=nullptr);
+ else if(opt("--cuts")){if(checkCuts())fail("cut checks");}
+ else if(opt("--structure")){if(checkStructure())fail("structural checks");}
+ else if(opt("--verify"))verify();
+ else if(opt("--extra")){int bad=checkFlight();checkMotors();if(bad)fail("aircraft checks");}
+ else if(opt("--pictures"))pictures();
+ else if(opt("--reload"))reloadCheck();
+ else if(opt("--xmas"))xmasReel();
+ else if(opt("--motion06"))motion06();
+ else if(opt("--motion05"))motion05();
+ else if(opt("--motion04"))motion04();
+ else if(opt("--movie"))movie();
+ else drawCase((int)clamp(option("--owners=",5),1,5),opt("--short")!=nullptr);
+ closeScreen();Audio::shutdown();logline("EXIT complete");closef(logFile);ExitProcess(0);
+}
+

@@ -1,0 +1,138 @@
+// Aircraft sweeps are read-only. Resolve afterwards so building cuts can
+// compact or move the rigid arrays without invalidating any contact reference.
+struct Contact {
+ V point,sample,local,normal,size,relative;
+ float r,t,incoming,depth,resistance,thickness;
+ int row,group;U flags;
+ bool found;
+};
+struct Sweep {V pos,delta,c,h,local;float radius;};
+static float hardness(U flags){
+ constexpr float resist[]={1,1.5f,1.35f,.62f,1.12f,.12f,.3f,.19f,.07f};
+ U k=flags&255;return k<9?resist[k]:1.f;
+}
+static void testBox(Contact& best,const Sweep& s,int row,V centre,V half,
+                    const Phys::Basis& axes,V drift,U flags,int group){
+ V start=axes.back(s.pos-centre),path=axes.back(s.delta-drift);
+ float r=s.radius,enter=best.found?mn(1.00001f,best.t+.002f):1.00001f;
+ V n;
+ if(!rayBox(start,path,{},half+V{r,r,r},enter,n))return;
+ // Refine against the rounded edges of the swept sphere. A near pass
+ // through an expanded AABB corner must not sever a wing or scar a facade.
+ V local,nearest;float depth=0;
+ for(int i=0;;++i){
+  local=start+path*enter;
+  nearest=Phys::least(half,Phys::most(-half,local));
+  V delta=local-nearest;float distance=len(delta);depth=r-distance;
+  if(distance>1.e-5f)n=delta/distance;
+  else {
+   V d=half-Phys::mag(local);int axis=d.y<d.x?1:0;
+   if(d.z<Phys::axis(d,axis))axis=2;
+   float a=Phys::axis(local,axis),dir=Phys::axis(path,axis);
+   n={};(&n.x)[axis]=a>.0001f?1.f:a<-.0001f?-1.f:dir>0?-1.f:1.f;
+   nearest+=n*Phys::axis(d,axis);depth+=Phys::axis(d,axis);
+  }
+  if(depth>-.0004f)break;
+  float closing=-dot(n,path);
+  if(closing<=.00001f||i==6)return;
+  enter-=depth/closing;
+  if(enter>1.f||(best.found&&enter>best.t+.001f))return;
+ }
+ V rel=(s.delta-drift)*60.f,normal=axes.turn(n);
+ float incoming=mx(0,-dot(normal,rel));
+ if(incoming<.012f&&(depth<.004f||dot(normal,rel)>.25f))return;
+ if(best.found&&enter>=best.t-.001f&&incoming+mn(depth,.5f)<=best.incoming+mn(best.depth,.5f))return;
+ V size=half*2,mag=Phys::mag(n);int axis=mag.y>mag.x?1:0;if(mag.z>Phys::axis(mag,axis))axis=2;
+ best={centre+axes.turn(nearest)+drift*enter,s.pos+s.delta*enter,s.local,normal,size,rel,r,enter,
+       incoming,mx(0,depth),hardness(flags),Phys::axis(size,axis),row,group,flags,true};
+}
+// Retained pieces of a cut wall and falling storeys are real obstacles.
+// Skip fine ejecta travelling away from the incision. Build one envelope
+// per component, then use its candidates for all the probes in that group.
+static void scanPart(Contact& best,const Sweep* sweeps,int n,V low,V high){
+ V c=(low+high)*.5f,h=(high-low)*.5f;
+ auto visit=[&](int row,V p,V half,const Phys::Basis& axes,V drift){
+  auto& src=boxes[row];V ext=axes.extent(half)+Phys::mag(drift)*.5f;
+  V centre=p+drift*.5f;
+  for(int j=0;j<n;j++){
+   auto& s=sweeps[j];
+   if(!Phys::together(centre-s.c,ext+s.h))continue;
+   testBox(best,s,row,p,half,axes,drift,src.flags,int(src.group));
+  }
+ };
+ query(c,h,[&](int row){
+  const Box& box=boxes[row];
+  if(Terrain::ignore(row)||box.p.y+box.s.y*.5f<.28f)return;
+  visit(row,box.p,box.s*.5f,Phys::flat,{});
+ });
+ for(int i=0;i<Phys::bodies.n;i++){
+  if(i%Phys::spanSize==0&&i/Phys::spanSize<Phys::spans.n){
+   auto& group=Phys::spans[i/Phys::spanSize];
+   if(!Phys::together(group.p-c,group.h+h+V{2,2,2})){i+=Phys::spanSize-1;continue;}
+  }
+  auto& b=Phys::bodies[i];
+  // A moving chip already received its impulse in Phys::impact. It must
+  // not charge for a second patch as it flies alongside the aircraft.
+  if(!b.pinned&&!b.core&&((b.chip&&!b.asleep)||b.age<.145f||b.mass<.14f))continue;
+  V drift=b.v*(1.f/60.f);
+  if(!Phys::together(b.p-c,b.ext+h+Phys::mag(drift)))continue;
+  for(int k=b.first;k>=0;k=Phys::parts[k].next){
+   auto& item=Phys::parts[k];V p=Phys::world(b,item);
+   if(Phys::together(p-c,b.r.extent(item.h)+h+Phys::mag(drift)))visit(item.src,p,item.h,b.r,drift);
+  }
+ }
+
+}
+static void survey(Contact* hit,int owner,V before,Attitude previous,V after,Attitude next,V pivot,int only=-1){
+ auto& a=currentAir();auto& m=fleet[a.model];
+ // Single owner thread. Scratch storage avoids large stack frames inside
+ // the unconstrained 60 Hz gameplay loop.
+ static Sweep sweeps[768];int n=0,part=-1;
+ V low={1.e8f,1.e8f,1.e8f},high=-low;
+ auto flush=[&](){if(n)scanPart(hit[part],sweeps,n,low,high);n=0;low={1.e8f,1.e8f,1.e8f};high=-low;};
+ // The authored wreck uses the original contact set once a spar has
+ // yielded. Keep the fully interpolated leading edge for intact flight.
+ bool sparse=(a.crashed||owner)&&owner<6;
+ int count=sparse?int(m.spec.samples):m.n;
+ for(int i=0;i<count;i++){
+  Probe p=sparse?m.probe[i]:m.samples[i];
+  if(only!=-1&&p.part!=only)continue;
+  if(sparse)p.r=wing(p.part)?mn(wingRadius[a.model],p.r):p.r*.94f;
+  int f=fragment(a,p);
+  if((a.piece[f].away?f:0)!=owner||cutOut(a,p))continue;
+  int k=owner?0:p.part;
+  if(!owner&&a.carrying&&(a.spar[k].due||a.age<a.spar[k].next))continue;
+  if(part!=k){flush();part=k;}
+  V d=(owner?p.p:probeLocal(a,p))-pivot,old=d;
+  if(!owner&&wing(p.part))
+   old=p.p+flexOffset(wingGuide(a.model),a.wings[p.part-2].prior,p.p);
+  V x=before+previous.rotate(old),delta=after+next.rotate(d)-x;
+  float r=a.snapped&&p.part==1?p.r*.31f:p.r;
+  V c=x+delta*.5f,h=Phys::mag(delta)*.5f+V{r,r,r};
+  sweeps[n++]={x,delta,c,h,p.p,r};low=Phys::least(low,c-h);high=Phys::most(high,c+h);
+ }
+ // A tip sheared beyond the final authored station still has a solid
+ // contact at the centroid of its interpolated samples.
+ if(!n&&owner>=6){
+  float r=wingRadius[a.model];V c=(before+after)*.5f,h=Phys::mag(after-before)*.5f+V{r,r,r};
+  sweeps[n++]={before,after-before,c,h,pivot,r};low=c-h;high=c+h;part=0;
+ }
+ flush();
+}
+static V limit(V v,float speed){
+ float length=len(v);return length>speed?v*(speed/length):v;
+}
+// Integrate the current world-space angular velocity about the body's
+// centre. Rebuild a normalized frame so oblique impulses can tumble freely.
+static void tumble(float& yaw,float& pitch,float& bank,V w,float dt){
+ if(dot(w,w)<1.e-9f)return;
+ Attitude q=basis(yaw,pitch,bank);
+ V z=norm(q.z+cross(w,q.z)*dt),u=q.y+cross(w,q.y)*dt;
+ V x=norm(cross(u,z));
+ float next=atan2f(-z.x,z.z);
+ pitch=atan2f(-z.y,__builtin_sqrtf(z.x*z.x+z.z*z.z));
+ auto level=basis(next,pitch,0);bank=atan2f(-dot(x,level.y),dot(x,level.x));
+ yaw=next;
+}
+#include "flight_breakage.inc"
+#include "flight_response.inc"

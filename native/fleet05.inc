@@ -1,0 +1,241 @@
+#include "hangar06.inc"
+static bool scheduled07(const State& a){
+ for(auto& jet:Airline::live.jets)if(&jet==&a)return true;
+ return false;
+}
+struct Contacts{
+ int cooldown[planes][planes],pairs,incidents,blocked;
+} contacts,savedContacts;
+State savedSecond;
+static void unbind(int who,State* except=nullptr){
+ State* p=aboard(who);if(!p||p==except)return;
+ auto& a=*p;
+ if(a.pilot==who+1){a.pilot=0;a.pitchStick=a.bankStick=a.rudder=a.thrust=0;a.braking=0;}
+ a.walkers[who]={};
+}
+void releaseSeat(int who){unbind(who);}
+void reset(){
+ feed06[0]=feed06[1]={};book={};plane={};second={};pending=-1;contacts={};Airline::reset();
+}
+void remember(){savedBook=book;snapshot=plane;savedSecond=second;Airline::saved=Airline::live;contacts.blocked=Apron::blocked;savedContacts=contacts;}
+void restore(){book=savedBook;plane=snapshot;second=savedSecond;Airline::live=Airline::saved;contacts=savedContacts;Apron::blocked=contacts.blocked;}
+bool writeState(H f){
+ contacts.blocked=Apron::blocked;
+ return put(f,&plane,sizeof plane)&&put(f,&second,sizeof second)&&put(f,&Airline::live,sizeof Airline::live)&&put(f,&contacts,sizeof contacts)&&put(f,&book,sizeof book);
+}
+static bool validateAir(const State& a){
+ if(U(a.model)>=count||U(a.exists)>1||U(a.pilot)>2u*U(a.exists)||!(len(a.p)<17000&&len(a.v)<780&&ab(a.pitch)<2&&ab(a.yaw)<1e6f&&ab(a.bank)<8&&ab(a.gear)<=1&&ab(a.throttle)<=1))return false;
+ if(U(a.livery)>1)return false;
+ for(auto& w:a.wings)if(!(len(w.bend)<100&&len(w.rate)<1000&&len(w.set)<100&&len(w.scar)<200&&w.depth>=0&&w.depth<=1))return false;
+ for(auto& b:a.piece)if(U(b.away)>2||(b.away&&!(len(b.p)<18000&&len(b.v)<980&&len(b.omega)<100&&len(b.pivot)<100&&b.mass>0&&b.mass<500)))return false;
+ if(a.piece[0].away||(a.snapped&&!a.piece[1].away)||U(a.looseCount)>10)return false;
+ for(int i=0;i<a.looseCount;i++){
+  auto& f=a.fittings[i];if(f.item>=chairs[a.model].n||!(len(f.body.p)<18000&&len(f.body.v)<960)||(i&&f.item<=a.fittings[i-1].item))return false;
+ }
+ if(U(a.tears)>skinSlots07||U(a.braceCount)>24||!(len(a.omega)<100&&a.crush>=0&&a.crush<14&&len(a.impactV)<820&&len(a.impactSite)<18000))return false;
+ for(auto& s:a.walkers)if(U(s.inside)>1||!(len(s.local)<160&&len(s.v)<780&&ab(s.pitch)<2&&ab(s.yaw)<1.e6f))return false;
+ return !(a.pilot&&a.walkers[a.pilot-1].inside);
+}
+// Original 0.7 records used ten contiguous Tear entries. Read the
+// untouched prefix and suffix around that array for each original plane.
+static bool legacyPlane07(H f,State& a){
+ a={};
+ constexpr int head=__builtin_offsetof(State,hole)+10*sizeof(Tear);
+ constexpr int tail=__builtin_offsetof(State,walkers);
+ return get(f,&a,head)&&get(f,&a.walkers,sizeof(State)-tail)&&U(a.tears)<=10;
+}
+bool readState(H f,bool legacy){
+ if(legacy){
+  if(!legacyPlane07(f,snapshot)||!legacyPlane07(f,savedSecond))return false;
+  for(auto& a:Airline::saved.jets)if(!legacyPlane07(f,a))return false;
+  if(!get(f,&Airline::saved.route,sizeof(Airline::Fleet)-__builtin_offsetof(Airline::Fleet,route))||
+     !get(f,&savedContacts,sizeof savedContacts)||!get(f,&savedBook,__builtin_offsetof(FlightBook,retired)))return false;
+  for(auto& a:savedBook.retired)if(!legacyPlane07(f,a))return false;
+  if(!get(f,&savedBook.count,sizeof(FlightBook)-__builtin_offsetof(FlightBook,count)))return false;
+ }else if(!get(f,&snapshot,sizeof snapshot)||!get(f,&savedSecond,sizeof savedSecond)||!get(f,&Airline::saved,sizeof Airline::saved)||!get(f,&savedContacts,sizeof savedContacts)||!get(f,&savedBook,sizeof savedBook))return false;
+ if(U(savedBook.count)>retained||U(savedBook.parked)>1)return false;
+ if(savedBook.parked&&(!(len(savedBook.car.eye)<16000&&ab(savedBook.car.yaw)<1e6f)||U(savedBook.carState.choice)>=9||!motorValid(savedBook.carState.panel)))return false;
+ for(int i=0;i<2;i++)if(!originValid(savedBook.start[i])||!originValid(savedBook.approach[i])||(savedBook.approach[i].valid&&savedBook.approach[i].mode>=4))return false;
+ for(int i=0;i<savedBook.count;i++){
+  auto& a=savedBook.retired[i];if(!a.exists||!validateAir(a)||a.pilot||a.walkers[0].inside||a.walkers[1].inside)return false;
+ }
+ if(!validateAir(snapshot)||!validateAir(savedSecond)||!Airline::valid(Airline::saved))return false;
+ for(auto& a:Airline::saved.jets)if(!validateAir(a)||a.tears>serviceSlots07||a.pilot||a.walkers[0].inside||a.walkers[1].inside)return false;
+ for(int i=0;i<2;i++)if(has(snapshot,i)&&has(savedSecond,i))return false;
+ return true;
+}
+bool launch06(int who,int model,bool alongside,const Origin* target=nullptr){
+ auto* partner=aboard(1-who);
+ auto& slot=partner?opposite(*partner):(who?second:plane);
+ if(slot.exists&&book.count>=retained){notice("Aircraft limit reached    /    Previous flights kept");return false;}
+ State a={};
+ auto& other=opposite(slot);
+ Bind use(a);startBody(model);a.pilot=who+1;a.livery=(&slot==&second);
+ if(target){
+  a.p=target->player.eye;a.yaw=target->player.yaw;a.pitch=target->player.pitch;
+  a.bank=target->bank;a.v=target->velocity;
+ }else{
+ if(alongside&&other.exists&&!other.crashed&&!other.grounded&&other.p.y>32){
+  auto q=other.orient();float lane=mx(24,.5f*(span(a.model)+span(other.model))+12);
+  a.p=other.p+q.x*(lane*(who?1.f:-1.f))+q.z*(.57f*length(other.model))+V{0,4,0};
+  a.v=other.v;a.yaw=other.yaw;a.pitch=other.pitch;a.bank=other.bank;
+  a.gear=a.gearDown=a.assist=a.grounded=0;a.engine=1;
+  a.throttle=clamp((len(a.v)/speed(a.model)-.16f)*6/7,.16f,1);a.rpm=.18f+.82f*a.throttle;
+ }else if(other.exists&&len(other.p-a.p)<mx(72,span(a.model)+span(other.model))){
+  if(a.grounded)a.p.x+=98;
+  else if(a.assist){a.p.x-=280;a.p.y+=16;}
+  else a.p+=a.orient().x*(who?68.f:-68.f)+V{0,18,0};
+ }
+ for(int j=2;j<planes;j++)if(len(a.p-at(j).p)<.53f*(span(a.model)+span(at(j).model))+8){
+  if(a.grounded)a.p.x+=106;else a.p.y+=67;
+ }
+ }
+ V intended=a.p;
+ if((slot.exists||target||Phys::pieces||book.count)&&!findRoom06(a,who)){notice("Start obstructed   /   Try a nearby respawn");return false;}
+ unbind(who);
+ if(slot.exists){
+  int index=planes+book.count;
+  book.retired[book.count++]=slot;
+  for(int j=0;j<index;j++)book.hold[j][index]=0;
+ }
+ if(!who){alight();watching=false;}
+ if(!who)keepPassenger();else{passengerCar=false;book.parked=0;}
+ slot=a;
+ if(!target)storeAir(who,slot);
+ int id=(&slot==&plane?0:1);
+ for(int j=0;j<planes;j++)contacts.cooldown[id][j]=0;
+ for(int j=planes;j<totalPlanes();j++)book.hold[id][j]=0;
+ contacts.cooldown[0][1]=0;
+ auto& u=who?guest:user;u={a.p,a.yaw,a.pitch,0,0,0,bool(a.grounded)};
+ if(who){Actors::guest=u.eye;notice("P2   /   Flight deck    I K throttle    J L roll    Arrows pitch + yaw");}
+ if(len(a.p-intended)>.1f)notice("Start occupied   /   Nearest clear flight path");
+ return true;
+}
+void launch(int who,int model,bool alongside){launch06(who,model,alongside);}
+void spawn(int index){launch(0,index);}
+void followService(int who,int model,int service){
+ bool first=!book.start[who].valid||(who&&!book.approach[who].valid);int mode=startMode;startMode=2;bool ok=launch06(who,model,false);startMode=mode;if(!ok)return;
+ auto& a=forSeat(who);auto& jet=Airline::live.jets[service];
+ auto q=jet.orient();float lane=.5f*(span(jet.model)+span(model))+9;
+ a.p=jet.p+q.rotate({who?-lane:lane,9,68});a.yaw=jet.yaw;a.pitch=jet.pitch;
+ float pace=mx(speed(model)*.52f,len(jet.v)+14);
+ a.v=-q.z*pace;a.throttle=clamp((pace/speed(model)-.16f)*6/7,.2f,1);
+ storeAir(who,a);if(first)book.start[who]=book.approach[who];auto& u=who?guest:user;u.eye=a.p;u.yaw=a.yaw;u.pitch=a.pitch;
+ notice("Traffic in sight   /   C cockpit    Right drag to look");
+}
+int findTraffic(){
+ int best=-1;float score=1e9f;
+ for(int i=0;i<Airline::n;i++){
+  auto& a=Airline::live.jets[i];if(Airline::released(i)||a.p.y<80||len(a.v)<48)continue;
+  float d=len(a.p);if(d<score){score=d;best=i;}
+ }
+ return best;
+}
+// Collect once per view. The mesh pass uploads a separate skin palette
+// for each visible body. The camera's own instruments are always last.
+void renderAircraft(bool shadow){
+ using namespace Render::GPU;
+ if(!AirportMesh::submit){if(pending>=0)renderSingle(shadow);return;}
+ AirportMesh::pass(shadow);
+ constexpr U paint[]={0xffac2e,0x08c9da,0xea2822,0x55b6bd,0x8c49c6,0x62ad52};
+ int focus=-1;
+ for(int j=0;j<2;j++){auto& a=at(j);if(a.exists&&a.cockpit&&len(::camera.eye-a.p-a.orient().rotate(fleet[a.model].spec.eye))<.15f)focus=j;}
+ for(int j=totalPlanes()-1;j>=-1;j--){
+  if(j==focus||(j<0&&focus<0))continue;
+  int i=j==-1?focus:j;auto& a=at(i);
+  if(!a.exists||(!a.breaks&&len(a.p-::camera.eye)>(shadow?370:2450)))continue;
+  Bind use(a);pending=-1;queueBody();if(pending<0)continue;
+  int colour=i<planes?i:a.livery;if(colour){U c=paint[colour];matrices[22].x={float(c>>16)/255.f,float(c>>8&255)/255.f,float(c&255)/255.f};matrices[22].damage=-1;
+   for(int t=0;t<nslices;++t)slices[t].pose[22]=matrices[22];
+  }
+  renderSingle(shadow);
+ }
+ Enable(CULL);BindVertexArray(boxVao);BindBufferBase(UBO,2,0);pending=-1;
+}
+static bool closeTo(State& a,V p,float r){
+ if(!a.exists)return false;
+ if(len(a.p-p)<r+mx(length(a.model),span(a.model)))return true;
+ if(a.breaks)for(auto& d:a.piece)if(d.away&&len(d.p-p)<r+length(a.model))return true;
+ for(int j=0;j<a.looseCount;j++)if(len(a.fittings[j].body.p-p)<r+1)return true;
+ return false;
+}
+bool wreckOverlap(V p,V h){
+ for(int i=0;i<totalPlanes();i++){auto& a=at(i);if(!closeTo(a,p,len(h)))continue;Bind use(a);if(bodyOverlap(p,h))return true;}
+ return false;
+}
+float wreckFloor(V p,float down){
+ float top=-1000;
+ for(int i=0;i<totalPlanes();i++){auto& a=at(i);if(!closeTo(a,p,down))continue;Bind use(a);top=mx(top,bodyFloor(p,down));}
+ return top;
+}
+bool airportRay(V o,V d,float& reach,V& normal,const State* skip){
+ bool seen=false;
+ for(int j=0;j<totalPlanes();j++){
+  auto& a=at(j);if(&a==skip||!a.exists||(!a.breaks&&len(a.p-o-d*clamp(dot(d,a.p-o),0,reach))>length(a.model)))continue;
+  if(len(o-a.p)<2*fleet[a.model].spec.radius&&a.pilot)continue;
+  Bind use(a);auto& m=fleet[a.model];
+  for(int k=0;k<m.n;k++){
+   auto& p=m.samples[k];if(cutOut(a,p))continue;
+   V delta=probeWorld(p)-o;float mid=dot(delta,d);
+   float discr=p.r*p.r-dot(delta-d*mid,delta-d*mid);
+   if(discr<0||mid<=0)continue;
+   float t=mid-__builtin_sqrtf(discr);
+   if(t>0&&t<reach){reach=t;normal=norm(d*t-delta);seen=true;}
+  }
+ }
+ return seen;
+}
+int airportHit(V p,float r){
+ if(ab(p.x)<550&&ab(p.z-4005)<8+r&&ab(p.y)<r)Apron::blocked=1;
+ int n=0;
+ for(int i=0;i<totalPlanes();i++){
+  auto& a=at(i);if(!a.exists||len(a.p-p)>length(a.model)+r)continue;
+  Bind use(a);auto& m=fleet[a.model];float best=r;int id=-1;
+  for(int j=0;j<m.n;j++){
+   auto& b=m.samples[j];if(cutOut(a,b)||a.piece[fragment(a,b)].away)continue;
+   float d=len(probeWorld(b)-p)-b.r;if(d<=best){best=d;id=j;}
+  }
+  if(id<0)continue;
+  auto& b=m.samples[id];V local=a.orient().inverse(p-a.p);
+  if(i>=2)Airline::release(i-2);
+  if(!b.part||r>=2.4f)wound(local,V{r,r,r}*.82f);
+  if(r>1.75f)crash(p,a.grounded,false);
+  Contact h={};h.point=p;h.local=b.p;h.incoming=r*14;h.r=b.r;h.resistance=1;
+  tear(b.part,h,norm(a.p-p+V{0,.6f,0})*(r*16));
+  if(r>1.3f&&b.part&&!a.piece[b.part].away)detach(b.part);
+  ++a.impacts;++n;
+ }
+ return n;
+}
+void step(float dt){
+ V prior[capacity06];Attitude pose[capacity06];
+ for(int i=0;i<totalPlanes();i++){auto& a=at(i);prior[i]=a.p;pose[i]=a.orient();}
+ Airline::advance(dt,plane,second);
+ for(int i=0;i<totalPlanes();i++){
+  auto& a=at(i);if(!a.exists||(i>=2&&i<planes&&!Airline::released(i-2)))continue;
+  Bind use(a);bodyStep(dt);
+  if(a.impactTick)crashTrail(a);
+ }
+ for(int i=0;i<totalPlanes();i++)for(int j=i+1;j<totalPlanes();j++){
+  auto& a=at(i);auto& b=at(j);
+  if(j<planes){int& cool=contacts.cooldown[i][j];if(cool>0){--cool;continue;}}
+  else if(book.hold[i][j]){--book.hold[i][j];continue;}
+  if(!a.exists||!b.exists||(!a.breaks&&!b.breaks&&len(a.p-b.p)>length(a.model)+length(b.model)+20))continue;
+  bool wreckA=a.crashed,wreckB=b.crashed;V incomingA=a.v,incomingB=b.v;
+  if(!pairContact(a,b,prior[i],pose[i],prior[j],pose[j]))continue;
+  ++contacts.pairs;if(j<planes)contacts.cooldown[i][j]=7;else book.hold[i][j]=7;
+  if(lastPair.closing>3.5f){
+   if(i>=2)Airline::release(i-2);if(j>=2)Airline::release(j-2);
+   if(!wreckA&&a.crashed&&!lastPair.partA&&!lastPair.bodyA)airFracture(a,lastPair.point,incomingA);
+   if(!wreckB&&b.crashed&&!lastPair.partB&&!lastPair.bodyB)airFracture(b,lastPair.point,incomingB);
+   ++contacts.incidents;crashFlash(lastPair.point,incomingA-incomingB,clamp(lastPair.closing/130,.14f,1),4);
+  }
+ }
+ if(split)Actors::guest=guest.eye;
+}
+void details(){
+ for(int i=0;i<totalPlanes();i++){
+  auto& a=at(i);if(a.exists)cabinKitDraw06(a);if(!a.exists||(!a.crashed&&!a.tears&&!a.breaks&&!a.wings[0].tick&&!a.wings[1].tick))continue;
+  Bind use(a);wreckDetail(a);
+ }
+}

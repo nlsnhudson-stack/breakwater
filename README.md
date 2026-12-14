@@ -1,6 +1,6 @@
 # Breakwater London
 
-Downloads for Breakwater London, the standalone Windows x64 destruction sandbox.
+Source and downloads for Breakwater London, the standalone Windows x64 destruction sandbox.
 
 ## Download and play
 
@@ -15,9 +15,13 @@ Read `Native07.txt` in the download for controls, controllers, local split scree
 
 This repository and its release downloads are public. No GitHub sign-in is required to download the game.
 
-## Build
+## Source and build
 
-Native 0.7, packaged from the installed 14 December 2026 build. This repository distributes the playable build; engine and game code are compiled into its executable.
+The complete native engine/game source is in [`native/`](native/), including the renderer and embedded GLSL shaders, destruction physics, vehicles, aircraft, audio, controls, save/replay systems, test code and asset converters.
+
+All asset build inputs are included in the checkout. Large binary inputs are losslessly compressed in Git and expanded automatically by the build. There are no Git LFS downloads or dependencies on another project folder.
+
+Read **[BUILD.md](BUILD.md)** for tool installation, clean build commands, asset regeneration and verification. Start with **[ENGINE.md](ENGINE.md)** for a source map. The baseline matches the published Native 0.7 build from 14 December 2026; provenance and rebuild evidence are in [`provenance/`](provenance/).
 
 ## Credits
 

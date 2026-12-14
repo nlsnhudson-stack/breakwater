@@ -1,0 +1,386 @@
+[
+  {
+    "path": "assets/coach.bin",
+    "bytes": 20289672,
+    "sha256": "e4e5311a44921e175d84e6f45002a176460cd1a3d19d6781c44edf6b8d0f4e2f",
+    "stored": "assets/coach.bin.gz",
+    "storedBytes": 2969419,
+    "storedSHA256": "3cfe0ce39e3ff438b816ecccdddf3fa63226b05b6ac41d869036c103ed1ea20f"
+  },
+  {
+    "path": "assets/data/buildings.json",
+    "bytes": 2900,
+    "sha256": "aa4ca4688c4a5be289a508cb355a164bc8374f4ec2fd0e53df6962001b627bd2",
+    "stored": "assets/data/buildings.json",
+    "storedBytes": 2900,
+    "storedSHA256": "aa4ca4688c4a5be289a508cb355a164bc8374f4ec2fd0e53df6962001b627bd2"
+  },
+  {
+    "path": "assets/data/city-lettering.bin",
+    "bytes": 614424,
+    "sha256": "ceba7bd47bbd5dfc50faccd953c041b2baf9bbcdeed4f25349a1ee5bda764241",
+    "stored": "assets/data/city-lettering.bin.gz",
+    "storedBytes": 172938,
+    "storedSHA256": "878697dd578d4bcaae0bda04f554278f5b96a15dcdaf18daa974b064fe2983bd"
+  },
+  {
+    "path": "assets/data/city.bin",
+    "bytes": 149165568,
+    "sha256": "6ce4d52c485ac749a5afe8c3a14d9509767369b937dd45615481fb4913c38f70",
+    "stored": "assets/data/city.bin.gz",
+    "storedBytes": 35664089,
+    "storedSHA256": "956382c99080fd24eaf5261f2ed6b81313e7ec674719d4110c45d17179d9f270"
+  },
+  {
+    "path": "assets/data/decor.bin",
+    "bytes": 286219,
+    "sha256": "27b1717687c81a0112413f6646ab46e855ca241afa614df9abd32626ac92d990",
+    "stored": "assets/data/decor.bin.gz",
+    "storedBytes": 279956,
+    "storedSHA256": "c34d9cd42c86153a56174c5ac73d873d58ca0f86f21d98600830859b89bee881"
+  },
+  {
+    "path": "assets/data/estates.json",
+    "bytes": 4022,
+    "sha256": "a64d6ca02cfebc1f9970ea917fdaf5dd51faf67920520b929a7c651d052e286b",
+    "stored": "assets/data/estates.json",
+    "storedBytes": 4022,
+    "storedSHA256": "a64d6ca02cfebc1f9970ea917fdaf5dd51faf67920520b929a7c651d052e286b"
+  },
+  {
+    "path": "assets/data/grove.json",
+    "bytes": 83898,
+    "sha256": "0f071f952b5ef3e7b56205074d5e06132a5d60cf925491a020b14973ed8b3762",
+    "stored": "assets/data/grove.json",
+    "storedBytes": 83898,
+    "storedSHA256": "0f071f952b5ef3e7b56205074d5e06132a5d60cf925491a020b14973ed8b3762"
+  },
+  {
+    "path": "assets/data/highways.bin",
+    "bytes": 4285260,
+    "sha256": "e0f0c28abc775ec35208811a47328027581f62cac13e0bbe057aad563e135d50",
+    "stored": "assets/data/highways.bin.gz",
+    "storedBytes": 867307,
+    "storedSHA256": "24c976bfaf018c237bb058b39cbd3174dbf65c76daeb16086d4a9d8b7779def8"
+  },
+  {
+    "path": "assets/data/highways.json",
+    "bytes": 122425,
+    "sha256": "173cbfe00c126a06bcb2e439d777c46ae79503eb3b27eb6c33f1e7f72743bfa6",
+    "stored": "assets/data/highways.json",
+    "storedBytes": 122425,
+    "storedSHA256": "173cbfe00c126a06bcb2e439d777c46ae79503eb3b27eb6c33f1e7f72743bfa6"
+  },
+  {
+    "path": "assets/data/hosts.json",
+    "bytes": 31103,
+    "sha256": "26427cc44da684a506666af493de16914a0bbe76ea2cb94895556051adfbe47b",
+    "stored": "assets/data/hosts.json",
+    "storedBytes": 31103,
+    "storedSHA256": "26427cc44da684a506666af493de16914a0bbe76ea2cb94895556051adfbe47b"
+  },
+  {
+    "path": "assets/data/land.bin",
+    "bytes": 16777216,
+    "sha256": "ec211588c4afadbcda2e0a4a0772f879726b99c510eb73cc1871bd2e35e134d3",
+    "stored": "assets/data/land.bin.gz",
+    "storedBytes": 842401,
+    "storedSHA256": "cbbb9f32bea79aa30df4d405db6e622211b2b8c8c660ac0041227340944cd33e"
+  },
+  {
+    "path": "assets/data/landscape.bin",
+    "bytes": 15843704,
+    "sha256": "6c4623556e294f5cb9e5c59c93543effd33b71cd98693e78b2cdfbc87f0ebd9c",
+    "stored": "assets/data/landscape.bin.gz",
+    "storedBytes": 14140120,
+    "storedSHA256": "a2bb6335757e83bdf22de55746dedf4bf4c0a198aadde352f1537ea07e4c7982"
+  },
+  {
+    "path": "assets/data/lettering-atlas.bin",
+    "bytes": 48730,
+    "sha256": "0781bbe3d1e0becfc32e99819254496b8a7064a20803f401f734f674172a3b80",
+    "stored": "assets/data/lettering-atlas.bin.gz",
+    "storedBytes": 44456,
+    "storedSHA256": "c0943b5f9e952da53aa5be8a6829b4e138985987d16f30b93a37734768f7a4ca"
+  },
+  {
+    "path": "assets/data/lifts.bin",
+    "bytes": 3296124,
+    "sha256": "0c4f7919e5067a0c63ceb275ac0b1fb0628f4080de7945204628c9a87e61ae24",
+    "stored": "assets/data/lifts.bin.gz",
+    "storedBytes": 552786,
+    "storedSHA256": "3e504dbd904864e9f816580e3b347cd25bd7ee594c5fed4436fb46c29e02fb74"
+  },
+  {
+    "path": "assets/data/lifts.json",
+    "bytes": 219732,
+    "sha256": "70b404241eacf32c97f4f10141dff38e0cdc6035ef36c617cde183eaefa628ff",
+    "stored": "assets/data/lifts.json",
+    "storedBytes": 219732,
+    "storedSHA256": "70b404241eacf32c97f4f10141dff38e0cdc6035ef36c617cde183eaefa628ff"
+  },
+  {
+    "path": "assets/data/london-rain.bin",
+    "bytes": 4194304,
+    "sha256": "3bdf6331244852b8e963346a0ebc875c00114ce1dbba3ee7aae8096b4f17da9c",
+    "stored": "assets/data/london-rain.bin.gz",
+    "storedBytes": 17025,
+    "storedSHA256": "57c666652e606782d28fca451e27be4b58e9d3e3503e7c0da6d1709f1f5a513a"
+  },
+  {
+    "path": "assets/data/plane0.json",
+    "bytes": 1923515,
+    "sha256": "a3bee3ca8adb328e9b27a98775114be0f659006124d7068c54f7683fd7080ce8",
+    "stored": "assets/data/plane0.json",
+    "storedBytes": 1923515,
+    "storedSHA256": "a3bee3ca8adb328e9b27a98775114be0f659006124d7068c54f7683fd7080ce8"
+  },
+  {
+    "path": "assets/data/plane1.json",
+    "bytes": 4401264,
+    "sha256": "428d8e57c0a3f6dd9c5720d0b774baf3bb72f69b1ab636dc3d1fc7fd0d593342",
+    "stored": "assets/data/plane1.json",
+    "storedBytes": 4401264,
+    "storedSHA256": "428d8e57c0a3f6dd9c5720d0b774baf3bb72f69b1ab636dc3d1fc7fd0d593342"
+  },
+  {
+    "path": "assets/data/plane2.json",
+    "bytes": 12585803,
+    "sha256": "c323453bcd2ddfe3421476d98346c04931d35b896cc77593ed12e8c4227d8fd1",
+    "stored": "assets/data/plane2.json",
+    "storedBytes": 12585803,
+    "storedSHA256": "c323453bcd2ddfe3421476d98346c04931d35b896cc77593ed12e8c4227d8fd1"
+  },
+  {
+    "path": "assets/data/plane3.json",
+    "bytes": 23348019,
+    "sha256": "30a4f686b1884c71b4b21abfa309a70b7800af39778857c7f94a5f710b0a05d1",
+    "stored": "assets/data/plane3.json",
+    "storedBytes": 23348019,
+    "storedSHA256": "30a4f686b1884c71b4b21abfa309a70b7800af39778857c7f94a5f710b0a05d1"
+  },
+  {
+    "path": "assets/data/plane4.json",
+    "bytes": 4793883,
+    "sha256": "7b593788ec2e1f390d68702703ce8ae658feb1c31fd77fdf3fd8051c4c8b0e7b",
+    "stored": "assets/data/plane4.json",
+    "storedBytes": 4793883,
+    "storedSHA256": "7b593788ec2e1f390d68702703ce8ae658feb1c31fd77fdf3fd8051c4c8b0e7b"
+  },
+  {
+    "path": "assets/data/plane5.json",
+    "bytes": 3171319,
+    "sha256": "267dece7471c8bb3863dabf97a734524738aea19b2990df39b100acecd6c305a",
+    "stored": "assets/data/plane5.json",
+    "storedBytes": 3171319,
+    "storedSHA256": "267dece7471c8bb3863dabf97a734524738aea19b2990df39b100acecd6c305a"
+  },
+  {
+    "path": "assets/data/plane6.json",
+    "bytes": 14760661,
+    "sha256": "ee25d949ae6a6b970cb56e0d9d3ab3d2bf49ccb788bf93d4700d67429740ddf9",
+    "stored": "assets/data/plane6.json",
+    "storedBytes": 14760661,
+    "storedSHA256": "ee25d949ae6a6b970cb56e0d9d3ab3d2bf49ccb788bf93d4700d67429740ddf9"
+  },
+  {
+    "path": "assets/data/rail.json",
+    "bytes": 55627,
+    "sha256": "d0a27ee7932ed6f3691c8f4d4c3545a57e7101145fbd413ff14cde0847fb45cc",
+    "stored": "assets/data/rail.json",
+    "storedBytes": 55627,
+    "storedSHA256": "d0a27ee7932ed6f3691c8f4d4c3545a57e7101145fbd413ff14cde0847fb45cc"
+  },
+  {
+    "path": "assets/data/residents.json",
+    "bytes": 7673296,
+    "sha256": "34bca6a88dfbbec61fffcf4261611e99f5f0e4d19a38b55e2752e95d73b4196c",
+    "stored": "assets/data/residents.json",
+    "storedBytes": 7673296,
+    "storedSHA256": "34bca6a88dfbbec61fffcf4261611e99f5f0e4d19a38b55e2752e95d73b4196c"
+  },
+  {
+    "path": "assets/data/river-parts.json",
+    "bytes": 440489,
+    "sha256": "b33fa8a3e7274da3f33f6eee3c7e84c5b8367a8dabbe768dd88eee7169b5c66a",
+    "stored": "assets/data/river-parts.json",
+    "storedBytes": 440489,
+    "storedSHA256": "b33fa8a3e7274da3f33f6eee3c7e84c5b8367a8dabbe768dd88eee7169b5c66a"
+  },
+  {
+    "path": "assets/data/river.json",
+    "bytes": 94690,
+    "sha256": "f591700b8595ce86c0f45ea8af001b0115d4ab4ba9843f72df4d2e177a54d272",
+    "stored": "assets/data/river.json",
+    "storedBytes": 94690,
+    "storedSHA256": "f591700b8595ce86c0f45ea8af001b0115d4ab4ba9843f72df4d2e177a54d272"
+  },
+  {
+    "path": "assets/data/rooflines.bin",
+    "bytes": 261524,
+    "sha256": "03dedffaadce30052083421a5db59de8f00d404452fb7cb779c8e1e430f7c102",
+    "stored": "assets/data/rooflines.bin.gz",
+    "storedBytes": 157663,
+    "storedSHA256": "12aef8a9553eb463f54438a9317bebf0828a5be8323e62ee6a9a4a552052688c"
+  },
+  {
+    "path": "assets/data/rooms.bin",
+    "bytes": 51227296,
+    "sha256": "ca5708642b55f908659b837432005fe9ef1bde228d0dd9aeec8dadfeed277c07",
+    "stored": "assets/data/rooms.bin.gz",
+    "storedBytes": 12587724,
+    "storedSHA256": "30624f493b2181d8eccb711c5315117cc1b90ae248407b4b0a9fd14fdbe35b0a"
+  },
+  {
+    "path": "assets/data/rooms.json",
+    "bytes": 360578,
+    "sha256": "8ae1be28140adf18a171837a0dcd24ff210aa8640f35d8ef1f71757497add9b2",
+    "stored": "assets/data/rooms.json",
+    "storedBytes": 360578,
+    "storedSHA256": "8ae1be28140adf18a171837a0dcd24ff210aa8640f35d8ef1f71757497add9b2"
+  },
+  {
+    "path": "assets/data/services.json",
+    "bytes": 27714,
+    "sha256": "e2e71530cb68c10c88c2b04f0ca4c88e7b4a5938d1bb9b6ffc8a295fac1292ae",
+    "stored": "assets/data/services.json",
+    "storedBytes": 27714,
+    "storedSHA256": "e2e71530cb68c10c88c2b04f0ca4c88e7b4a5938d1bb9b6ffc8a295fac1292ae"
+  },
+  {
+    "path": "assets/data/shops.json",
+    "bytes": 78626,
+    "sha256": "56ba349e7621315835281fbf73d504806e9a060626140492923810304183c23e",
+    "stored": "assets/data/shops.json",
+    "storedBytes": 78626,
+    "storedSHA256": "56ba349e7621315835281fbf73d504806e9a060626140492923810304183c23e"
+  },
+  {
+    "path": "assets/data/street-links.bin",
+    "bytes": 1692652,
+    "sha256": "2230947001792ddf11c6df6a0e69db7ec31964279399729dbd34c74fbab5ad4b",
+    "stored": "assets/data/street-links.bin.gz",
+    "storedBytes": 328550,
+    "storedSHA256": "a5ab4271ef5fc046efac7fe0810eeef1f76c68704a5bca8db8d03085f1bba9f8"
+  },
+  {
+    "path": "assets/data/streets.bin",
+    "bytes": 47883296,
+    "sha256": "546d819d333296e96263ae90ed71c52e551f1769bdb8b33eb2d25c2e9c381996",
+    "stored": "assets/data/streets.bin.gz",
+    "storedBytes": 13566378,
+    "storedSHA256": "2af4acfa8d9cd0f6e741efbf5eea4f0475517cf3888aed13fd23ea494ca62566"
+  },
+  {
+    "path": "assets/data/streets.json",
+    "bytes": 800001,
+    "sha256": "26215e683784735f1518c26e7dfb064ca3c9346a53391afeafe3d7a9d32ccee4",
+    "stored": "assets/data/streets.json",
+    "storedBytes": 800001,
+    "storedSHA256": "26215e683784735f1518c26e7dfb064ca3c9346a53391afeafe3d7a9d32ccee4"
+  },
+  {
+    "path": "assets/data/traffic.json",
+    "bytes": 3573891,
+    "sha256": "abfa7054033a5b15cd9a5a8198cd9a253c57be5cd06537a50f3dccd627e95317",
+    "stored": "assets/data/traffic.json",
+    "storedBytes": 3573891,
+    "storedSHA256": "abfa7054033a5b15cd9a5a8198cd9a253c57be5cd06537a50f3dccd627e95317"
+  },
+  {
+    "path": "assets/data/trees1.json",
+    "bytes": 824600,
+    "sha256": "fe4f64597cecc897818c6ef80f2c571f2e5969bffbe37e50208b8b864985e771",
+    "stored": "assets/data/trees1.json",
+    "storedBytes": 824600,
+    "storedSHA256": "fe4f64597cecc897818c6ef80f2c571f2e5969bffbe37e50208b8b864985e771"
+  },
+  {
+    "path": "assets/data/venues.json",
+    "bytes": 411543,
+    "sha256": "4b7c1da3001002e1f297037a4ef5f96a1958d2870b560a784f96c30f9bb7b5cb",
+    "stored": "assets/data/venues.json",
+    "storedBytes": 411543,
+    "storedSHA256": "4b7c1da3001002e1f297037a4ef5f96a1958d2870b560a784f96c30f9bb7b5cb"
+  },
+  {
+    "path": "assets/data/venue_looks.json",
+    "bytes": 925,
+    "sha256": "a7ba6434854c5f64a230b22a953388585f206c4b295abfa429b197dd1aaa8abe",
+    "stored": "assets/data/venue_looks.json",
+    "storedBytes": 925,
+    "storedSHA256": "a7ba6434854c5f64a230b22a953388585f206c4b295abfa429b197dd1aaa8abe"
+  },
+  {
+    "path": "assets/fonts/Barlow-LICENSE.txt",
+    "bytes": 6014,
+    "sha256": "4877e0c1b66f0b16cc3ebc4801c4def24c06252f618b9229428b20c7387aa0c0",
+    "stored": "assets/fonts/Barlow-LICENSE.txt",
+    "storedBytes": 6014,
+    "storedSHA256": "4877e0c1b66f0b16cc3ebc4801c4def24c06252f618b9229428b20c7387aa0c0"
+  },
+  {
+    "path": "assets/fonts/Barlow-SemiBold.ttf",
+    "bytes": 108348,
+    "sha256": "86577cb32f8abe3673db53ca0f4221e6856751a4f6730c867e00f720f8bb1fc5",
+    "stored": "assets/fonts/Barlow-SemiBold.ttf",
+    "storedBytes": 108348,
+    "storedSHA256": "86577cb32f8abe3673db53ca0f4221e6856751a4f6730c867e00f720f8bb1fc5"
+  },
+  {
+    "path": "assets/fonts/BarlowCondensed-Bold.ttf",
+    "bytes": 109912,
+    "sha256": "e476562ec9c1e16cf16475895b511f08c804f438cc9a9f80a44ea50a0eeb5b65",
+    "stored": "assets/fonts/BarlowCondensed-Bold.ttf",
+    "storedBytes": 109912,
+    "storedSHA256": "e476562ec9c1e16cf16475895b511f08c804f438cc9a9f80a44ea50a0eeb5b65"
+  },
+  {
+    "path": "assets/fonts/BarlowCondensed-ExtraBoldItalic.ttf",
+    "bytes": 113004,
+    "sha256": "331783dae9ec0c398f4d32c9fd5a56d4c602caa0c1628c2b9cbfe93f48eb68c9",
+    "stored": "assets/fonts/BarlowCondensed-ExtraBoldItalic.ttf",
+    "storedBytes": 113004,
+    "storedSHA256": "331783dae9ec0c398f4d32c9fd5a56d4c602caa0c1628c2b9cbfe93f48eb68c9"
+  },
+  {
+    "path": "assets/fonts/IBMPlex-LICENSE.txt",
+    "bytes": 5299,
+    "sha256": "23b0a9d0c6d3f140a0b77e483c5cfa6bba574325ef5cb189ed9f2fec4884533f",
+    "stored": "assets/fonts/IBMPlex-LICENSE.txt",
+    "storedBytes": 5299,
+    "storedSHA256": "23b0a9d0c6d3f140a0b77e483c5cfa6bba574325ef5cb189ed9f2fec4884533f"
+  },
+  {
+    "path": "assets/fonts/IBMPlexMono-Medium.ttf",
+    "bytes": 136704,
+    "sha256": "a9b4c49bb299e05b5f6c481e7fb5e78943d2793249a0c8874ab574a2d1ea6755",
+    "stored": "assets/fonts/IBMPlexMono-Medium.ttf",
+    "storedBytes": 136704,
+    "storedSHA256": "a9b4c49bb299e05b5f6c481e7fb5e78943d2793249a0c8874ab574a2d1ea6755"
+  },
+  {
+    "path": "assets/roads/compile-roads.mjs",
+    "bytes": 2799,
+    "sha256": "864c60f46c7073a31508f261ee70c45f52068913673ce48ddf65dace5bf074d2",
+    "stored": "assets/roads/compile-roads.mjs",
+    "storedBytes": 2799,
+    "storedSHA256": "864c60f46c7073a31508f261ee70c45f52068913673ce48ddf65dace5bf074d2"
+  },
+  {
+    "path": "assets/roads/london-roads.json",
+    "bytes": 4444415,
+    "sha256": "1ea6b433627b4febf784748a7e436d6ea23eb2d78328e504001e2ec669822dfc",
+    "stored": "assets/roads/london-roads.json",
+    "storedBytes": 4444415,
+    "storedSHA256": "1ea6b433627b4febf784748a7e436d6ea23eb2d78328e504001e2ec669822dfc"
+  },
+  {
+    "path": "assets/roads/ROAD-SOURCES.md",
+    "bytes": 1507,
+    "sha256": "f09881cb4515599b1604163756d13e1856a678c9a23162aa47630f95b8871e5e",
+    "stored": "assets/roads/ROAD-SOURCES.md",
+    "storedBytes": 1507,
+    "storedSHA256": "f09881cb4515599b1604163756d13e1856a678c9a23162aa47630f95b8871e5e"
+  }
+]

@@ -1,0 +1,1578 @@
+// Native London. A single immutable instance stream feeds both depth and
+// material passes. No renderer state is needed for collision or persistence.
+#pragma once
+#define CASCADE06 1
+#include "common.h"
+namespace Render {
+int viewLeft;
+float daylight=1.f;
+float rain=0.f;
+int weather;
+void (*coachHook)(bool)=nullptr;
+void (*aircraftHook)(bool)=nullptr;
+void (*crewHook)(Camera,int,bool)=nullptr;
+void (*damageHook)(Camera,int,int,int)=nullptr;
+namespace GPU {
+#define LONDON_GL(X) \
+ X(void,Enable,(U)) X(void,Disable,(U)) X(void,Viewport,(int,int,int,int)) \
+ X(void,ClipControl,(U,U)) X(void,ClearDepth,(double)) X(void,Clear,(U)) \
+ X(void,DepthFunc,(U)) X(void,DepthMask,(B)) X(void,BlendFunc,(U,U)) X(void,PolygonOffset,(float,float)) \
+ X(void,GenVertexArrays,(int,U*)) X(void,BindVertexArray,(U)) X(void,GenBuffers,(int,U*)) \
+ X(void,BindBuffer,(U,U)) X(void,BindBufferBase,(U,U,U)) X(void,BufferData,(U,size_t,const void*,U)) \
+ X(void,EnableVertexAttribArray,(U)) X(void,VertexAttribDivisor,(U,U)) \
+ X(void,VertexAttribPointer,(U,int,U,B,int,const void*)) X(void,VertexAttribIPointer,(U,int,U,int,const void*)) \
+ X(void,DrawArrays,(U,int,int)) X(void,DrawArraysInstanced,(U,int,int,int)) \
+ X(void,DrawElementsInstanced,(U,int,U,const void*,int)) X(void,DrawElementsInstancedBaseInstance,(U,int,U,const void*,int,U)) \
+ X(void,GenFramebuffers,(int,U*)) X(void,BindFramebuffer,(U,U)) X(U,CheckFramebufferStatus,(U)) \
+ X(void,FramebufferTexture2D,(U,U,U,U,int)) X(void,DrawBuffer,(U)) X(void,ReadBuffer,(U)) \
+ X(void,GenerateMipmap,(U)) X(void,GenTextures,(int,U*)) X(void,BindTexture,(U,U)) X(void,ActiveTexture,(U)) \
+ X(void,TexParameteri,(U,U,int)) X(void,TexImage2D,(U,int,int,int,int,int,U,U,const void*)) \
+ X(U,CreateShader,(U)) X(void,ShaderSource,(U,int,const char*const*,const int*)) \
+ X(void,CompileShader,(U)) X(void,GetShaderiv,(U,U,int*)) X(void,GetShaderInfoLog,(U,int,int*,char*)) \
+ X(void,DeleteShader,(U)) X(U,CreateProgram,()) X(void,AttachShader,(U,U)) X(void,LinkProgram,(U)) \
+ X(void,GetProgramiv,(U,U,int*)) X(void,GetProgramInfoLog,(U,int,int*,char*)) \
+ X(void,UseProgram,(U))
+#define LONDON_DECLARE(ret,name,params) static ret (*name)params;
+LONDON_GL(LONDON_DECLARE)
+#undef LONDON_DECLARE
+static bool load(){
+#define LONDON_LOAD(ret,name,params) name=reinterpret_cast<decltype(name)>(glproc("gl" #name)); if(!name){logline("Missing OpenGL call gl" #name);return false;}
+ LONDON_GL(LONDON_LOAD)
+#undef LONDON_LOAD
+ return true;
+}
+#undef LONDON_GL
+constexpr U ARRAY=0x8892,ELEMENTS=0x8893,STREAM=0x88e0,UBO=0x8a11,TEX=0x0de1,T0=0x84c0,
+ FB=0x8d40,COLOR=0x8ce0,DEPTH=0x8d00,TRIS=4,FLOAT32=0x1406,UINT32=0x1405,
+ DEPTH_TEST=0x0b71,CULL=0x0b44,BLEND=0x0be2,OFFSET=0x8037,LESS=0x0201,GREATER=0x0204,GEQUAL=0x0206;
+constexpr int SHADOW=3072,WIDE_SHADOW=2560;
+static U wideShadowTex,wideFbo;
+static U rainProgram,exposureTex,shelterTex,decorTex,landTex,shadowFbo,frameFbo,shadowTex,colourTex,zTex,boxVao,boxStream,indices,params,effectVao,effectStream,emptyVao;
+static U glassVao,glassStream,roofVao,roofStream,glassProgram;
+static U solidProgram,depthProgram,waterProgram,skyProgram,effectProgram,finishProgram;
+static int currentW,currentH;
+static U plantVao[6],plantStream[6],plantPrograms[4];
+struct Scaled {V xyz;float w;};
+constexpr int LAMPS=6,FLASH=4;
+static int nearPanes,nearLamps,roofCount;
+struct Frame {
+ V eye;float clock;
+ V forward;float near;
+ V right;float tanX;
+ V up;float tanY;
+ V light;float radius;
+ V sunX;float centreX;
+ V sunY;float centreY;
+ float centreZ,invRange,pixX,pixY;
+ Scaled lamps[LAMPS*2];Scaled skyState,weatherState,windState;
+ Scaled wideGrid,wideData,flashes[FLASH],shopWindows[4];
+ // xyz position and w irradiance, sorted by camera-relative radiance.
+};
+static_assert(sizeof(Frame)==528&&sizeof(Draw)==40);
+struct Burst {V p;float strength;U rgb,mat;float birth,salt;V velocity;};
+static_assert(sizeof(Burst)==44);
+constexpr int CAP=8192;
+static Burst history[CAP],seen[CAP];
+static int visibleBursts,activeFlakes;
+static int used;
+static U seed;
+static float previous;
+
+constexpr char sharedCode[]=R"LONDON(
+layout(std140,binding=0) uniform Lens {
+ vec3 eye; float seconds;
+ vec3 aim; float nearZ;
+ vec3 camX; float tanX;
+ vec3 camY; float tanY;
+ vec3 sun; float halfWidth;
+ vec3 sunX; float sx;
+ vec3 sunY; float sy;
+ float sz; float invDepth;
+ vec2 pixel;
+ vec4 lamps[12];
+ vec4 skyState,weatherState,windState;
+ vec4 wideGrid,wideData,flashes[4],shopWindows[4];
+};
+vec3 sunlight(){
+ return windState.z*mix(vec3(.122,.165,.325),mix(vec3(4.28,1.84,.77),vec3(4.08,3.62,3.11),skyState.y),skyState.z);
+}
+vec3 skyLight(){
+ return windState.w*mix(vec3(.142,.190,.305),mix(vec3(.67,.515,.561),vec3(.914,.96,1.),skyState.y),skyState.z);
+}
+vec4 camera(vec3 p){
+ vec3 d=p-eye;
+ return vec4(dot(d,camX)/tanX,dot(d,camY)/tanY,nearZ,dot(d,aim));
+}
+vec3 fringe(vec3 p){
+ return vec3((dot(sunX,p)-wideGrid.x)/wideGrid.w,(dot(sunY,p)-wideGrid.y)/wideGrid.w,
+             .5-(dot(sun,p)-wideGrid.z)*wideData.x);
+}
+vec3 lightSpace(vec3 p){
+ if(wideData.y>.5)return fringe(p);
+ return vec3((dot(sunX,p)-sx)/halfWidth,(dot(sunY,p)-sy)/halfWidth,
+             .5-(dot(sun,p)-sz)*invDepth);
+}
+vec3 rgb(uint ink){
+ return vec3((uvec3(ink)>>uvec3(16,8,0))&255u)*(1./255.);
+}
+float hash(vec2 p){
+ vec3 q=fract(p.xyx*vec3(.1031,.11369,.13787));
+ q+=dot(q,q.yzx+19.19);return fract((q.x+q.y)*q.z);
+}
+float noise(vec2 p){
+ vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);
+ return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+vec2(1)),f.x),f.y);
+}
+float sq(float a){return a*a;}
+float fifth(float a){return sq(sq(a))*a;}
+vec3 linearPaint(vec3 c){return c*(c*(c*.3053+.68217)+.01253);}
+vec3 air(vec3 ray){
+ float cosL=max(0.,dot(ray,sun));
+ vec3 horizon=mix(vec3(.427,.541,.629),vec3(.812,.695,.589),cosL*cosL);
+ horizon=mix(vec3(.024,.043,.084),mix(mix(vec3(.535,.262,.207),vec3(1.43,.54,.18),cosL*cosL),horizon,skyState.y),skyState.z);
+ vec3 zenith=mix(vec3(.003,.009,.023),mix(vec3(.047,.081,.183),vec3(.038,.135,.308),skyState.y),skyState.z);
+ vec3 c=mix(horizon,zenith,1.-exp(-max(0.,ray.y)*4.1));
+ return mix(c,skyLight()*vec3(.32,.399,.475),weatherState.y*.57);
+}
+vec3 haze(vec3 c,vec3 toEye,float d){
+ // Rayleigh-weighted transmission. Retain the actual London skyline in
+ // clear air while keeping the original weather-dependent aerosol density.
+ float optical=(.000245+.000265*smoothstep(450.,3900.,d))*weatherState.w*d;
+ float dusk=1.-skyState.y;
+ vec3 trans=exp(-optical*mix(vec3(1.06,1.,.91),vec3(.84,1.,1.19),dusk));
+ return mix(air(-toEye),c,trans);
+}
+)LONDON";
+
+// Three potentially visible sides per box. Inverse shear is applied to
+// the eye vector before choosing faces. Tangents use the forward matrix.
+constexpr char boxesVS[]=R"LONDON(
+layout(location=0) in vec3 position;
+layout(location=1) in vec3 extent;
+layout(location=2) in uvec2 ink;
+layout(location=3) in vec2 angles;
+#ifndef SUN_PASS
+out vec3 world;
+out vec2 plane;
+flat out vec4 sizing;
+flat out vec3 normalV;
+flat out vec4 along;
+flat out vec3 colour;
+flat out vec3 anchor;
+flat out uint code;
+#endif
+void main(){
+ bool roof=(ink.y&49152u)==49152u;
+ #ifndef GLASS_PASS
+ if((ink.y&255u)==5u&&!roof
+ #ifndef SUN_PASS
+ &&dot(eye-position,eye-position)<18496.
+ #endif
+ ){gl_Position=vec4(2.,2.,2.,1.);return;}
+ #endif
+ mat3 rotation=mat3(1.);
+ if(any(notEqual(angles,vec2(0.)))){
+  vec2 c=cos(angles),s=sin(angles);
+  rotation=mat3(vec3(c.x*c.y,s.y,-s.x*c.y),vec3(-c.x*s.y,c.y,s.x*s.y),vec3(s.x,0.,c.x));
+ }
+ bool tumble=(ink.x&0x08000000u)!=0u;
+ if(tumble){
+  float p=float(int(ink.y)>>16)/8192.,c=cos(p),s=sin(p);
+  rotation*=mat3(1.,0.,0.,0.,c,s,0.,-s,c);
+ }
+ float skew=roof||tumble?0.:float(int(ink.y)>>16)*(1./4096.);
+ float xz=skew>=2.?skew-4.:0.,zx=skew<2.?skew:0.;
+ #ifdef SUN_PASS
+ vec3 sight=sun;
+ #else
+ vec3 sight=eye-position;
+ #endif
+ vec3 v=sight*rotation;
+ v.xz-=vec2(xz,zx)*v.zx;
+ int axis=(gl_VertexID%12)/4;
+ int i=axis==2?0:axis+1;
+ int j=axis==0?2:axis-1;
+ float signV=v[axis]>=0.?1.:-1.;
+ if(gl_VertexID>=12)signV=-signV;
+ vec3 q;
+ q[axis]=signV*extent[axis];
+ q[i]=(float(gl_VertexID&1)*2.-1.)*extent[i];
+ q[j]=(float((gl_VertexID>>1)&1)*2.-1.)*extent[j]*signV;
+ // Original roofline ratios affect both the silhouette and its sun caster.
+ vec2 slope=vec2(0.);
+ if(roof){
+  vec2 top=vec2((ink.y>>16)&255u,ink.y>>24)/255.;
+  if(q.y>0.)q.xz*=top;
+  slope=extent.xz*(1.-top)/max(.0001,2.*extent.y);
+ }
+ // Shape only the free fragments. Keep the wall aperture exact.
+ if((ink.x&0x04000000u)!=0u){
+  vec3 corner=sign(q);
+  uint m=ink.y&255u;
+  // Rotate the fracture with its own body. Never seed it from world
+  // position or time. Every retained vertex stays inside its collision box.
+  float u=hash(extent.xy*83.+extent.z*13.+rgb(ink.x).rg*7.);
+  vec3 edge=corner.yzx*corner.zxy;
+  vec3 chip=.815+.18*edge;
+  if(m==5u)chip=vec3(.68+.31*edge.x,.765+.23*edge.y,.81+.16*edge.z);
+  else if(m==6u)chip=vec3(.91+.087*edge.x,.76+.23*edge.y,.73+.24*edge.z);
+  else if(m==4u)chip=.955+.042*edge;
+  else if(m==3u)chip=.91+.083*edge;
+  else chip+=.083*(u-.5)*corner.zxy+.055*corner;
+  q*=clamp(chip,.31,1.);
+ }
+ vec3 local=q;
+ local.xz+=vec2(xz,zx)*q.zx;
+ vec3 p=position+rotation*local;
+ #ifdef SUN_PASS
+ gl_Position=vec4(lightSpace(p),1.);
+ #else
+ gl_Position=camera(p);
+ world=p;
+ plane=vec2(q[i],q[j]);
+ sizing=vec4(extent[i],extent[j],extent[axis],float(axis));
+ vec3 n=vec3(0.),t=vec3(0.);
+ n[axis]=signV;t[i]=1.;
+ if(roof&&axis!=1){
+  n.y=axis==0?slope.x:slope.y;
+  if(axis==0)t.x=-signV*slope.x;
+ }
+ n.xz-=vec2(zx,xz)*n.zx;
+ t.xz+=vec2(xz,zx)*t.zx;
+ normalV=rotation*normalize(n);
+ along=vec4(rotation*normalize(t),signV);
+ anchor=position;
+ colour=rgb(ink.x);
+ code=(ink.y&65535u)|(ink.x&0x03000000u);
+ #endif
+}
+)LONDON";
+constexpr char sunFS[]=R"LONDON(
+void main(){}
+)LONDON";
+constexpr char shadowing[]=R"LONDON(
+layout(binding=0) uniform sampler2DShadow occlusion;
+layout(binding=7) uniform sampler2DShadow wider;
+float pcf(sampler2DShadow shadowMap,vec3 q,float texel,float halfExtent,float invZ,float nl){
+ q.xy=q.xy*.5+.5;
+ q.z-=texel*halfExtent*invZ*(.21+.72*(1.-nl));
+ // Four PCF footprints offset by fractional texels. The pattern is fixed
+ // in light coordinates to avoid rotating noise on thin glazing bars.
+ vec2 a=texel*vec2(.71,.22),b=vec2(-a.y,a.x);
+ return .25*(texture(shadowMap,q+vec3(a,0))+texture(shadowMap,q-vec3(a,0))+
+             texture(shadowMap,q+vec3(b,0))+texture(shadowMap,q-vec3(b,0)));
+}
+float lightAt(vec3 p,vec3 n,float incidence){
+ float nearTexel=1./3072.,farTexel=1./2560.;
+ float nl=clamp(incidence,0.,1.);
+ vec3 q=lightSpace(p+n*(nearTexel*halfWidth*.86));
+ float rim=max(abs(q.x),abs(q.y));
+ float close=1.;
+ if(q.z<0.||q.z>1.)rim=1.;
+ if(rim<.98){
+  close=pcf(occlusion,q,nearTexel,halfWidth,invDepth,nl);
+  if(rim<.74)return close;
+ }
+ vec3 f=fringe(p+n*(farTexel*wideGrid.w*.71));
+ float edge=max(abs(f.x),abs(f.y));
+ float dist=1.;
+ if(edge<.993&&f.z>0.&&f.z<1.){
+  dist=pcf(wider,f,farTexel,wideGrid.w,wideData.x,nl);
+  dist=mix(dist,1.,smoothstep(.78,.993,edge));
+ }
+ return mix(close,dist,smoothstep(.74,.98,rim));
+}
+)LONDON";
+constexpr char boxesFS[]=R"LONDON(
+layout(binding=3) uniform sampler2D landMask;
+layout(binding=4) uniform sampler2D roadExposure;
+layout(binding=5) uniform sampler2D shelterMap;
+layout(binding=6) uniform sampler2D decor;
+vec2 londonRings(vec2 metres){
+ vec2 p=metres*1.82;
+ vec3 h=fract(floor(p).xyx*vec3(.1031,.11369,.13787));
+ h+=dot(h,h.yzx+19.19);
+ vec3 r=fract((h.xxy+h.yzz)*h.zyx);
+ vec2 offset=fract(p)-.5-(r.xy-.5)*.26;
+ float age=fract(seconds*1.62+r.z),radius=length(offset);
+ float edge=(radius-.032-.274*age)*28.;
+ float band=(1.-smoothstep(.16,1.33,abs(edge)))*edge;
+ float pulse=smoothstep(.0,.09,age)*(1.-smoothstep(.32,.96,age));
+ return offset/max(.009,radius)*band*pulse;
+}
+layout(early_fragment_tests) in;
+in vec3 world;
+in vec2 plane;
+flat in vec4 sizing;
+flat in vec3 normalV;
+flat in vec4 along;
+flat in vec3 colour;
+flat in vec3 anchor;
+flat in uint code;
+out vec4 outColour;
+void main(){
+ vec3 v=eye-world;
+ float dist=length(v);
+ v*=1./max(.0001,dist);
+ int material=int(code&255u);
+ bool streetLamp=(code&1024u)!=0u;
+ bool lit=(code&49152u)==32768u&&!(streetLamp&&(code&0x01000000u)!=0u);
+ float alpha=1.;
+ vec3 dye=linearPaint(colour);
+ vec3 n=normalV;
+ vec2 halfBox=sizing.xy;
+ vec2 uv=sizing.w==2.?plane:plane.yx;
+ vec2 halfFace=sizing.w==2.?halfBox:halfBox.yx;
+ float radius=min(.038,.24*min(min(halfBox.x,halfBox.y),sizing.z));
+ float footprint=max(max(fwidth(uv.x),fwidth(uv.y)),.0001);
+ float fine=1.-smoothstep(.011,.065,footprint);
+ float detail=1.-smoothstep(81.,213.,dist);
+ vec2 margin=max(halfBox-abs(plane),vec2(0.));
+ if(dist<140.&&radius>.00005){
+  vec2 edge=sign(plane)*(1.-smoothstep(vec2(0.),vec2(radius),margin));
+  n=normalize(n+(.64*detail)*(along.xyz*edge.x+cross(normalV,along.xyz)*edge.y*along.w));
+ }
+ float roughness=.79,metal=0.,window=0.;
+ vec3 emission=vec3(0.);
+ if(material==5){
+  // Glazing transitions to solid coverage well inside the 136 m pass
+  // boundary. At street level no proxy interior masks the real room.
+  float range=length(anchor-eye);
+  float closing=smoothstep(52.,119.,range);
+  window=1.;roughness=.164;
+  float rim=fifth(1.-clamp(dot(v,n),0.,1.));
+  alpha=mix(.195+.46*rim,1.,closing);
+  dye=dye*.278+vec3(.012,.025,.037);
+  if(halfFace.x>.32&&halfFace.y>.4&&sizing.z<.36&&sizing.w!=1.){
+   float panes=max(1.,round(halfFace.x*.94));
+   float width=2.*halfFace.x/panes;
+   float bay=(uv.x+halfFace.x)/width;
+   vec2 local=vec2((fract(bay)-.5)*width,uv.y);
+   float h=hash(floor(vec2(width*23.+floor(bay),halfFace.y*36.))+colour.rg*35.);
+   float home=hash(floor(vec2(anchor.x+anchor.z,anchor.y)*vec2(.23,.31))+vec2(floor(bay*.33),15.));
+   bool sash=width<1.62&&halfFace.y>.61&&halfFace.y<1.16;
+   vec2 gap=vec2(width*.5,halfFace.y)-abs(local);
+   vec2 rail=gap-(sash?vec2(.062,.074):vec2(.035,.054));
+   if(sash)rail.x=min(rail.x,abs(local.x)-.023);
+   if(sash||halfFace.y>.86)rail.y=min(rail.y,abs(local.y-halfFace.y*(sash?.026:.33))-(sash?.037:.022));
+   // Cull subpixel mullion highlights after their projected width has
+   // fallen below half a sample, including the neighbouring lit panes.
+   float line=min(rail.x,rail.y);
+   float edge=clamp(.5-line/footprint,0.,1.)*min(1.,.097/footprint);
+   float reveal=1.-smoothstep(.0,.096+footprint,line);
+   float lip=1.-smoothstep(.003,.014+footprint*.32,abs(line+.005));
+   vec3 horizontal=sizing.w==2.?along.xyz:cross(normalV,along.xyz)*along.w;
+   vec3 vertical=sizing.w==2.?cross(normalV,along.xyz)*along.w:along.xyz;
+   n=normalize(n+(h-.5)*.014*horizontal-.38*lip*fine*
+      (rail.x<rail.y?sign(local.x)*horizontal:sign(local.y)*vertical));
+   float slats=local.y-.145*dot(v,vertical)/max(.24,dot(v,n));
+   float blind=smoothstep(4.,17.,dist)*step(.34,h)*smoothstep(-.03,.03,slats/halfFace.y-.85*h+.38);
+   float slat=.63+.21*fine*sin(slats*78.);
+   dye+=vec3(.23,.207,.166)*blind*slat;
+   dye*=1.-.48*reveal;
+   dye=mix(dye,(sash?vec3(.497,.472,.414):vec3(.034,.048,.059))*(.89+.32*lip),edge);
+   if(h>.83)emission=vec3(.106,.069,.039)*(.34+.66*blind)*(1.-edge)*closing;
+   if(home>.426||anchor.y<3.25){
+    vec3 roomTint=mix(vec3(.92,.458,.193),vec3(.39,.55,.68),step(.91,home));
+    float roomLight=(.17+.47*home)*skyState.w*(1.-edge)*(.54+.46*slat);
+    float glow=mix(.185,.39,1.-smoothstep(2.5,4.5,anchor.y));
+    float light=glow+blind*.29+closing*(1.-.54*blind-glow);
+    emission+=roomTint*roomLight*light;
+   }
+   alpha=mix(alpha,1.,max(edge,.44*blind));
+   float unresolved=smoothstep(.32,1.54,footprint);
+   emission=mix(emission,vec3(.129,.074,.041)*skyState.w,unresolved);
+   window*=1.-.94*edge;roughness+=edge*(sash?.39:.25)+.24*unresolved;
+  }
+ }else if(material==4){
+  metal=.69;roughness=.36;
+  dye=max(dye,vec3(.034));
+  if(detail>.05){
+   float patina=noise(uv*vec2(2.6,.92)+colour.rg*7.);
+   float brushed=noise(uv*vec2(8.,134.));
+   float oxide=smoothstep(.64,.95,patina)*detail*(1.-smoothstep(.0,.13,min(margin.x,margin.y)));
+   dye=mix(dye,vec3(.261,.127,.062),oxide*.31);
+   roughness+=detail*((patina-.42)*.17+(brushed-.5)*.24*fine+oxide*.24);
+   n=normalize(n+cross(normalV,along.xyz)*along.w*((brushed-.5)*fine*.094));
+  }
+ }else if(material==8){
+  dye*=vec3(.92,1.1,.81);
+  if(detail>.01)dye*=.85+.28*noise(uv*4.8);
+ }else if(material==1){
+  // Same 4096 x 4096 land-use mask as wheel and ground-contact queries.
+  vec2 p=world.xz;
+  float broad=noise(p*.053);
+  float greens=step(colour.r*1.01,colour.g);
+  if(n.y>.64&&greens>.5){
+   float lawn=1.;
+   if(distance(colour,vec3(122.,148.,81.)/255.)<.002){
+    float land=textureLod(landMask,p/8192.+.5,clamp(log2(footprint*.5),0.,3.)).r;
+    lawn=smoothstep(.027,.044,land);
+    dye=mix(vec3(.313,.286,.255),dye,lawn);
+   }
+   float roots=noise(p*.54+vec2(broad,1.7*broad));
+   float swath=.5+.5*sin(p.x*1.08+p.y*.53+1.27*broad);
+   vec3 grass=mix(vec3(.098,.184,.053),vec3(.237,.324,.092),smoothstep(.19,.84,broad+.21*(roots-.5)));
+   grass*=.94+.091*swath+.19*(roots-.5);
+   dye=mix(dye,grass,lawn*.83);
+   if(fine>.01){
+    float blades=noise(p*vec2(35.,14.)+vec2(.31,.33)*roots);
+    float hay=noise(p*vec2(10.1,28.6)+vec2(.16,1.)*broad);
+    dye*=1.+fine*lawn*(.44*(blades-.5)+.39*(hay-.5));
+    n=normalize(n+vec3(hay-.5,0.,blades-.5)*.34*fine*lawn);
+   }
+  }else if(detail>.01){
+   // Exposed soil and rolled edges of wheel ruts.
+   p+=vec2(.24,.39)*world.y;
+   float wash=noise(p*vec2(2.1,3.4));
+   float crumbs=noise(p*24.+vec2(.26,.42)*wash);
+   float mottled=noise(p*8.7+wash);
+   dye*=1.+detail*(.36*(wash-.5)+.31*(mottled-.5)+.42*(crumbs-.5));
+   n=normalize(n+vec3(mottled-.5,crumbs-.5,wash-.5)*.32*detail);
+   roughness=.92-.3*wash;
+  }
+ }else if(material==3&&detail>.01){
+  // Standing and cut-but-supported masonry retains its original world
+  // courses. Detached pieces use local coordinates to prevent texture swim.
+  vec2 brickUV=uv;
+  if((code&0x03000000u)!=0x01000000u&&sizing.w!=1.)
+   brickUV+=sizing.w==0.?anchor.zy:anchor.xy;
+  vec2 b=brickUV*vec2(3.8,9.5);
+  b.x*=1.+.85*step(4.,mod(floor(b.y),5.));
+  b.x+=.5*mod(floor(b.y),2.);
+  vec2 mortar=(.5-abs(fract(b)-.5))*vec2(.263,.105);
+  float seam=(1.-smoothstep(.001,.007+footprint*.41,min(mortar.x,mortar.y)))*fine;
+  dye*=1.+(hash(floor(b))-.5)*detail*(.082+.29*fine)*(1.-smoothstep(.055,.18,footprint));
+  dye=mix(dye,vec3(.297,.259,.211),seam*.55);
+  if(fine>.12)dye*=1.+.21*fine*(noise(brickUV*vec2(7.2,43.))-.5);
+  vec2 recess=sign(fract(b)-.5)*(1.-smoothstep(vec2(.002),vec2(.012),mortar));
+  if(sizing.w!=2.)recess=recess.yx;
+  n=normalize(n+.33*fine*(along.xyz*recess.x+cross(normalV,along.xyz)*recess.y*along.w));
+  dye*=1.-.19*seam+.09*fine*smoothstep(.91,.97,fract(b.y));
+  roughness=.855+.086*seam;
+  if(fine>.06){
+   float chip=noise(brickUV*vec2(23.8,72.));
+   float grain=noise(brickUV*vec2(14.3,47.1));
+   n=normalize(n+fine*.115*(along.xyz*(chip-.5)+cross(normalV,along.xyz)*(grain-.5)));
+   roughness+=.073*(grain-.5);
+  }
+ }else if(material==6&&detail>.01){
+  float streak=noise(uv*vec2(1.8,39.)+vec2(0.,.46*sin(uv.x*6.)));
+  dye*=1.+(streak-.5)*fine*.35;
+  if((code&2048u)!=0u){
+   float ridge=noise(uv*vec2(3.,17.));
+   float bark=noise(uv*vec2(6.,57.)+.89*ridge);
+   dye*=1.+detail*(.48*(ridge-.5)+.59*(bark-.5));
+  }
+  roughness=.65;
+ }else if(material==2&&normalV.y>.82){
+  // Asphalt retains the original painted markings and junction geometry.
+  float wear=noise(world.xz*.113);
+  dye*=.88+.19*wear;
+  if(detail>.4)dye*=1.+(noise(world.xz*vec2(1.13,3.11))-.5)*detail*.12;
+  float damp=smoothstep(.58,.89,wear);
+  if(fine>.01&&world.y<.42){
+   float coarse=noise(world.xz*.42);
+   float tarmac=noise(world.xz*7.2+coarse);
+   vec2 grid=fract(world.xz*vec2(.155,.227)+.006*tarmac);
+   vec2 curb=min(grid,1.-grid);
+   float fill=smoothstep(.65,.81,coarse+.085*tarmac+.093*wear);
+   float fissure=1.-smoothstep(.001,.004+footprint*.1,min(curb.x,curb.y));
+   dye*=1.+fine*((tarmac-.5)*.22-.235*fill-.43*fissure*fill);
+  }
+  roughness=.78+.08*wear-(.22+.18*skyState.w)*damp;
+  dye*=1.-.19*damp;
+ }else if(material==0&&detail>.01){
+  dye*=1.+detail*(noise(uv*.88)-.5)*.095;
+  if(normalV.y>.87&&world.y<1.&&min(halfFace.x,halfFace.y)>.53){
+   vec2 cells=world.xz*vec2(1.15,1.76);cells.x+=.5*mod(floor(cells.y),2.);
+   vec2 slab=fract(cells);
+   float change=hash(floor(cells))-.5;
+   vec2 line=min(slab,1.-slab);
+   float score=1.-smoothstep(.001,.010+footprint*.44,min(line.x,line.y*.54));
+   dye*=1.+(.14*change-.41*score)*fine;
+   if(fine>.05){
+    float grit=noise(world.xz*11.4),grime=noise(world.xz*.74+1.6);
+    float age=smoothstep(.34,.79,.53*grime+.47*noise(world.xz*.19+.08*grit)+.13*change);
+    float moss=smoothstep(.42,.76,.62*grime+.38*grit);
+    float trace=abs(slab.x+change*.7-slab.y*(1.12+change)+.16*(grit-.5)-.075*grime);
+    float crack=(1.-smoothstep(.001,.012+footprint*.39,trace))*step(.31,change);
+    dye*=1.-fine*(.25*age+.48*crack+.11*(.5-grit));
+    dye=mix(dye,vec3(.114,.128,.061),fine*moss*(.61*score+.12*age));
+   }
+  }
+ }
+ // Dust and streaks below each real ledge, registered to each wall panel.
+ if((material==0||material==3)&&sizing.w!=1.&&detail>.001&&min(halfFace.x,halfFace.y)>.17){
+  float down=halfFace.y-uv.y;
+  float runoff=noise(uv*vec2(4.2,.47)+1.91);
+  float mineral=noise(uv*vec2(.68,.38));
+  float ledge=(.14+runoff*.26)*(1.-smoothstep(.0,.5,down));
+  float soot=runoff*runoff*runoff*(1.-smoothstep(.0,1.94,down));
+  dye*=1.+detail*(.177*(mineral-.5)-ledge-.165*soot);
+  dye*=mix(vec3(1.),vec3(.70,.68,.635),detail*(1.-smoothstep(.0,.66,world.y)));
+  roughness=clamp(roughness+(mineral-.5)*.135,.15,1.);
+ }
+ if((code&49152u)==49152u&&normalV.y>.1&&detail>.001){
+  vec2 slate=uv*vec2(3.65,4.7);
+  slate.x+=.5*mod(floor(slate.y),2.);
+  vec2 lip=abs(fract(slate)-.5);
+  float seam=max(smoothstep(.462,.499,lip.x),smoothstep(.429,.49,lip.y));
+  float steep=1.-smoothstep(.05,.22,footprint);
+  float tile=hash(floor(slate));
+  dye*=1.+detail*steep*((tile-.5)*.218-.39*seam*fine);
+  n=normalize(n+along.xyz*steep*(tile-.5)*.089);
+  roughness=.71+(tile-.5)*.17*steep;
+ }
+ if((code&0x01000000u)!=0u&&detail>.01){
+  // Subtle exposed edges follow local fragment dimensions. Avoid a repeated
+  // starburst in every small shard, and preserve the original fired colour.
+  float rim=min(margin.x,margin.y);
+  float grit=noise(uv*43.1);
+  float chalk=noise(uv*6.4+halfFace*7.);
+  float size=min(halfFace.x,halfFace.y);
+  float cut=1.-smoothstep(.0004,min(.24*size+.0006,.005+chalk*.024+grit*.014),rim);
+  float wear=detail*cut*(.11+.27*grit)*smoothstep(.013,.105,size);
+  vec3 raw=material==4?vec3(.416,.43,.502):material==6?vec3(.52,.32,.14):material==3?dye*1.24:vec3(.31,.26,.21);
+  if(material==5){
+   if(size>.16){
+    float trace=abs(uv.x+(.4+chalk)*uv.y+.16*chalk+.041*grit-.12);
+    float line=detail*fine*(1.-smoothstep(.0005,.004+footprint*.19,trace));
+    dye+=vec3(.048,.073,.08)*line;
+    alpha=max(alpha,line*.38);
+   }
+   dye+=vec3(.031,.045,.067)*wear;
+  }else dye=mix(dye,raw,wear);
+ }
+ float wetFilm=0.;
+ if(weatherState.z>.001&&dist<95.&&world.y>-.005&&world.y<.51&&normalV.y>.93&&material<=2){
+  vec2 atlas=(world.xz+vec2(2304.,1792.))/4096.;
+  vec2 margin=min(atlas,1.-atlas);
+  float exposed=smoothstep(.0,.02,min(margin.x,margin.y))*smoothstep(.55,.99,textureLod(roadExposure,atlas,0.).r);
+  float cover=textureLod(shelterMap,(world.xz+vec2(4096.,3584.))/8192.,0.).r;
+  exposed=max(exposed,1.-smoothstep(.0,.008,cover));
+  float wet=weatherState.z*exposed*(1.-smoothstep(52.,95.,dist));
+  if(wet>.001){
+   vec2 s=world.xz;
+   float pools=noise(s*vec2(.53,.87))*.68+.32*noise(s*vec2(1.7,.77));
+   wetFilm=wet*(.34+.66*smoothstep(.29,.72,pools));
+   if(material==1&&colour.g>colour.r*1.01)wetFilm*=.21;
+   dye*=1.-wetFilm*(material==2?.56:.36);
+   roughness=mix(roughness,.088+.071*pools,smoothstep(.0,.78,wetFilm));
+   if(weatherState.x>.01&&dist<25.&&wetFilm>.22){
+    vec2 rings=londonRings(s);
+    n=normalize(n+vec3(rings.x,0.,rings.y)*(.19*weatherState.x*wetFilm));
+   }
+  }
+ }
+ if(fine>.001&&material!=5)dye*=1.+(hash(floor(uv*74.))-.5)*.16*fine;
+ if(material>=21&&material<=24){
+  bool keys=material==24;
+  if((keys&&sizing.w==1.)||(!keys&&sizing.w==2.)){
+   vec2 tile=vec2((material-21)&1,(material-21)>>1);
+   vec2 st=vec2(.5)+uv/halfFace*vec2(.498,keys?.498:-.498);
+   vec3 tex=texture(decor,(tile+st)*.5).rgb;
+   float edge=sq(sq(1.-abs(dot(n,v))));
+   dye=keys?tex:mix(tex*.14,vec3(.08,.13,.19),edge);
+   emission=tex*(keys?.09:.81-.44*edge);
+   roughness=keys?.42:.16;
+   metal=keys?0.:.15;
+  }
+ }
+ if(lit)emission+=dye*(streetLamp?.04+skyState.w*4.28:2.35);
+ if(material==7&&anchor.y>2.&&colour.r>.88&&colour.g>.8&&colour.b>.57){
+  vec3 extent=sizing.w==0.?sizing.zxy:(sizing.w==1.?sizing.yzx:sizing.xyz);
+  if(extent.y<.225&&max(extent.x,extent.z)>.605)emission+=dye*vec3(1.86,1.58,1.24);
+ }
+ // A wide specular lobe replaces unresolved glints from subpixel slats.
+ float normalSpread=max(dot(dFdx(n),dFdx(n)),dot(dFdy(n),dFdy(n)));
+ roughness=clamp(sqrt(roughness*roughness+min(.13,.23*normalSpread)),.075,.99);
+ float nl=clamp(dot(n,sun),0.,1.);
+ float nv=clamp(dot(n,v),.005,1.);
+ vec3 h=normalize(sun+v);
+ float nh=clamp(dot(n,h),0.,1.),vh=clamp(dot(v,h),0.,1.);
+ float a=sq(roughness),a2=a*a;
+ float D=a2/(3.14159265*sq(nh*nh*(a2-1.)+1.));
+ float k=sq(roughness+1.)*.125;
+ float G=.25/((nl*(1.-k)+k)*(nv*(1.-k)+k));
+ vec3 f0=mix(vec3(.036),dye,metal);
+ vec3 F=f0+(1.-f0)*fifth(1.-vh);
+ float shade=nl>.0002?lightAt(world,normalV,nl):1.;
+ vec3 incoming=sunlight();
+ vec3 direct=((1.-F)*dye*(1.-metal)*.31831+min(D*G*F,vec3(1.8)))*incoming*(nl*shade);
+ // Lit ground returns warm diffuse light to downward-facing ledges.
+ float skyWeight=smoothstep(-.98,.99,n.y);
+ vec3 diffuseSky=mix(vec3(.115,.092,.074),vec3(.393,.521,.682),skyWeight);
+ vec3 bounce=vec3(.111,.077,.042)*(1.-skyWeight)*skyState.z;
+ vec3 ambient=dye*(skyLight()*diffuseSky*(.76+.24*shade)+bounce);
+ if(material==5&&window>.1){
+  // Cool smoked glazing with warm room light behind the actual openings.
+  ambient*=vec3(.62,.74,.86);
+  emission*=1.38;
+ }
+ vec3 reflection=reflect(-v,n);
+ vec3 env=mix(vec3(.078,.097,.112)*skyLight(),air(reflection),smoothstep(-.10,.11,reflection.y));
+ float fresnel=fifth(1.-nv);
+ if((window>.05&&dist<280.)||wetFilm>.17){
+  float rise=reflection.y/max(.26,length(reflection.xz));
+  float x=dot(world.xz,abs(reflection.zx))+34.*(reflection.x+reflection.z);
+  float y=world.y+34.*rise;
+  // A reflected ray follows actual local London roof profiles. No
+  // random tower silhouettes or world-space drift from rotating the camera.
+  vec2 dir=reflection.xz/max(.13,length(reflection.xz));
+  float roof=0.,span=34.;
+  for(int i=0;i<5;i++){
+   float target=7.+float(i)*(4.5+float(i)*2.);
+   vec2 bank=(world.xz+dir*target+vec2(4096.,3584.))/8192.;
+   float skyline=textureLod(shelterMap,bank,0.).r*255.;
+   if(skyline>world.y+target*rise+.2){roof=skyline;span=target;break;}
+  }
+  x=dot(world.xz+dir*span,abs(dir.yx));
+  y=world.y+span*rise;
+  float street=(1.-smoothstep(roof-.45,roof+.45,y))*smoothstep(.45,1.85,y);
+  vec2 bay=abs(fract(vec2(.33*x,.306*y))-.5);
+  float recess=(1.-smoothstep(.17,.28,bay.x))*(1.-smoothstep(.19,.33,bay.y));
+  if(reflection.y>.07){
+   vec2 cloud=(world.xz+reflection.xz*(1930.-world.y)/max(.063,reflection.y)+seconds*vec2(-8.1,2.8))*.0016;
+   env+=skyLight()*vec3(.32,.27,.22)*smoothstep(.42,.68,noise(cloud))*smoothstep(.07,.21,reflection.y);
+  }
+  vec3 brick=mix(vec3(.19,.152,.123),vec3(.032,.062,.092),recess)*skyLight();
+  brick+=vec3(.29,.148,.061)*window*skyState.w*recess*step(.76,hash(floor(vec2(.33*x,.306*y))));
+  env=mix(env,brick,street*.85);
+ }
+ vec3 specular=env*((f0+(1.-f0)*fresnel)*(1.-roughness*.88)+.235*window+.18*wetFilm);
+ vec3 c=ambient+direct+specular+emission;
+ // Soft, short-range illumination from submitted fixtures and vehicles.
+ if(dist<37.)for(int j=0;j<12;j+=2){
+  vec4 lamp=lamps[j];
+  if(lamp.w==0.)break;
+  vec3 d=lamp.xyz-world;
+  float d2=dot(d,d);
+  vec4 ink=lamps[j+1];
+  float range2=ink.w>1.5?168.:ink.w>.5?70.:36.;
+  if(d2>=range2)continue;
+  vec3 L=d*inversesqrt(max(.001,d2));
+  vec3 energy=ink.rgb*ink.rgb*lamp.w*(1.+skyState.w*3.2)*sq(1.-d2/range2)/(.63+.47*d2);
+  energy*=mix(1.,smoothstep(-.23,.37,L.y),min(ink.w,1.));
+  if(ink.w>.5)energy*=mix(vec3(1.),vec3(1.49,1.032,.746),skyState.w);
+  c+=energy*(dye*(.16+.94*max(dot(n,L),0.))+
+             (.16+.55*window+metal+1.43*wetFilm)*pow(max(dot(L,reflection),0.),33.));
+ }
+ // Diffuse spill from intact glazing in this camera's near pass. Lost
+ // panes leave the light list on the same frame as their physical cut.
+ if(dist<43.&&skyState.w>.015)for(int j=0;j<4;j++){
+  vec4 emitter=shopWindows[j];
+  if(emitter.w<=.0)break;
+  vec3 delta=emitter.xyz-world;
+  float sqr=dot(delta,delta);
+  if(sqr>=88.)continue;
+  vec3 L=delta*inversesqrt(max(.001,sqr));
+  float fade=sq(1.-sqr/88.)/(1.+sqr*.45);
+  vec3 spill=vec3(1.,.47,.188)*emitter.w*skyState.w*fade;
+  c+=spill*(dye*(.22+.78*max(dot(n,L),0.))+.45*wetFilm*pow(max(0.,dot(L,reflection)),16.));
+ }
+ for(int j=0;j<int(wideData.z);j++){
+  vec3 d=flashes[j].xyz-world;
+  float d2=dot(d,d);
+  if(d2<81.){
+   vec3 flux=vec3(1.,.48,.185)*flashes[j].w*sq(1.-d2/81.)/(1.+d2);
+   vec3 l=d*inversesqrt(max(d2,.005));
+   c+=flux*(dye*(.14+.87*max(0.,dot(n,l)))+(.31+metal+.5*window+wetFilm)*pow(max(0.,dot(reflection,l)),26.));
+  }
+ }
+ outColour=vec4(haze(c,v,dist),alpha);
+}
+)LONDON";
+
+// The same tessellation, wind phase and distance fades are evaluated in
+// the colour and sun passes. Source clumps remain the unit of visibility.
+constexpr char plantVS[]=R"LONDON(
+#ifdef CROWN
+layout(location=0) in vec3 place;
+layout(location=1) in vec3 halfSize;
+layout(location=2) in uvec2 ink;
+layout(location=3) in vec2 orientation;
+#else
+layout(location=0) in vec4 root;
+layout(location=1) in vec2 species;
+#endif
+out vec3 pigment;
+out vec3 point;
+out vec2 uv;
+void main(){
+ #ifdef CROWN
+ const int order[6]=int[6](0,1,2,2,1,3);
+ int k=order[gl_VertexID%6],i=gl_VertexID/6;
+ uv=vec2(k&1,k>>1)*2.-1.;
+ float seed=float(ink.y)*.0017;
+ float dist=distance(eye,place);
+ float fade=i<3?1.:i<6?1.-smoothstep(41.,57.,dist):1.-smoothstep(18.,25.,dist);
+ vec2 key=vec2(seed,i);
+ float a=hash(key),b=hash(key+26.21),c=hash(key+8.21);
+ float angle=2.39996*float(i)+seed;
+ vec2 radial=vec2(cos(angle),sin(angle));
+ float width=i==0?1.:i<3?.83:i<6?.60:.43;
+ float cant=(b-.5)*1.67;
+ vec3 offset=vec3(0.);
+ offset.xz=radial*((i==0?0.:i<3?.41:.79)+uv.x*width);
+ offset.xz+=vec2(radial.y,-radial.x)*(uv.y*width*cos(cant)*.71);
+ offset.y=(i<3?.32:1.12)*(a-.5)+uv.y*width*(1.15+1.7*sin(cant));
+ offset*=halfSize*fade;
+ vec2 co=cos(orientation),si=sin(orientation);
+ offset.xy=mat2(co.y,si.y,-si.y,co.y)*offset.xy;
+ offset.xz=mat2(co.x,-si.x,si.x,co.x)*offset.xz;
+ float wind=sin(seconds*1.31+dot(place.xz,vec2(.18,.27))+seed);
+ offset.xz+=vec2(.024,-.011)*wind*(uv.x+.85)*fade*(1.-smoothstep(21.,66.,dist));
+ point=place+offset;
+ pigment=linearPaint(rgb(ink.x))*(.74+.47*c+.12*uv.x+.085*uv.y+.10*offset.y);
+ #else
+ // Two body triangles and a tapered tip. Last three blades carry
+ // additional four-petal heads on the flowering landscape variants.
+ const int order[9]=int[9](0,1,2,2,1,3,2,3,4);
+ int k=order[gl_VertexID%9],i=gl_VertexID/9;
+ float dist=distance(eye,root.xyz);
+ float fade=1.-(i<8?smoothstep(48.,74.,dist):i<23?smoothstep(34.,51.,dist):smoothstep(15.,26.,dist));
+ bool flower=i>=49&&species.y>=2.5;
+ vec2 key=vec2(species.x*47.,float(flower?48:i));
+ float a=hash(key+7.),b=hash(key+12.),c=hash(key+39.);
+ float angle=species.x*6.2831853+key.y*2.39996;
+ vec2 radial=vec2(cos(angle),sin(angle));
+ float lengthScale=.63+.96*root.w;
+ float tip=flower?1.:k<2?0.:k==4?1.:.55;
+ float bend=tip*tip;
+ float side=k==4?0.:(k&1)==0?-1.:1.;
+ float gust=.76+.41*sin(1.94*seconds+.67*root.x+.42*root.z)+.24*cos(4.4*seconds+root.z+angle);
+ float stem=key.y==48.&&species.y>=2.5?1.1:.45+.56*b;
+ float width=(.007+.009*c)*(i<8?1.35:1.)*(1.-.42*tip)*side*lengthScale;
+ vec2 reach=radial*(lengthScale*(.025+.165*a)+root.w*(.05+.49*c)*bend*fade);
+ reach+=windState.xy*.42*bend*gust*.049*root.w*fade;
+ vec2 tangent=vec2(radial.y,-radial.x)*(width*fade);
+ point=root.xyz+vec3(reach.x+tangent.x,tip*root.w*fade*stem,reach.y+tangent.y);
+ vec3 base=mix(vec3(.077,.139,.028),vec3(.181,.238,.067),species.x);
+ vec3 light=mix(vec3(.198,.361,.062),vec3(.443,.462,.142),species.x);
+ pigment=mix(base,light,tip*.89)*(.62+.47*c);
+ if(flower){
+  float turn=angle+float(i)*2.0944;
+  vec2 axis=vec2(cos(turn),sin(turn));
+  float w=.039*fade*lengthScale;
+  float u=k<2?-.15:k==4?1.:.52;
+  point.xz+=w*(axis*u+vec2(axis.y,-axis.x)*side*.49);
+  point.y+=w*(.06+.43*u);
+  pigment=species.y<3.5?vec3(.94,.87,.61):species.y<4.5?vec3(.891,.532,.041):vec3(.391,.224,.487);
+ }
+ uv=vec2(side,tip);
+ #endif
+ #ifdef SUN_PASS
+ gl_Position=vec4(lightSpace(point),1.);
+ #else
+ gl_Position=camera(point);
+ #endif
+}
+)LONDON";
+constexpr char plantFS[]=R"LONDON(
+in vec3 point;
+in vec3 pigment;
+in vec2 uv;
+out vec4 outColour;
+void main(){
+ #ifdef CROWN
+ // Clusters with an irregular elliptical silhouette, a tapered midrib
+ // and small serrations. Shadow pass uses the identical contour.
+ float pair=abs(fract(uv.x*3.5+.06*sign(uv.y))-.5);
+ float outline=dot(uv,uv)+.39*pair-.09*uv.x;
+ if(outline>1.)discard;
+ #endif
+ #ifndef SUN_PASS
+ vec3 v=eye-point;
+ float d=max(.01,length(v));v/=d;
+ vec3 n=vec3(0,1,0);
+ float shade=lightAt(point,n,sun.y);
+ vec3 dye=pigment;
+ #ifdef CROWN
+ float detail=1.-smoothstep(16.,48.,d);
+ float vein=smoothstep(.0,.12,abs(uv.y));
+ dye*=1.-detail*(.29*(1.-vein)+.3*pair);
+ dye*=mix(.91,1.21,outline);
+ #else
+ dye*=1.-.21*abs(uv.x);
+ #endif
+ float through=sq(max(0.,dot(-v,sun)));
+ vec3 light=skyLight()*vec3(.32,.409,.55)+sunlight()*shade*(.14+.13*sun.y+.12*through);
+ outColour=vec4(haze(dye*light,v,d),1.);
+ #endif
+}
+)LONDON";
+
+constexpr char screenVS[]=R"LONDON(
+out vec2 coord;
+void main(){
+ coord=vec2((gl_VertexID<<1)&2,gl_VertexID&2);
+ gl_Position=vec4(coord*2.-1.,0.,1.);
+}
+)LONDON";
+constexpr char skyFS[]=R"LONDON(
+layout(early_fragment_tests) in;
+in vec2 coord;
+out vec4 outColour;
+float field(vec2 p){
+ mat2 m=mat2(1.57,1.25,-1.25,1.57);
+ float d=.50*noise(p);
+ p=m*p;d+=.25*noise(p);
+ p=m*p;d+=.138*noise(p);
+ p=m*p;d+=.076*noise(p);
+ p=m*p;d+=.036*noise(p);
+ return d;
+}
+void main(){
+ vec2 q=coord*2.-1.;
+ vec3 ray=normalize(aim+camX*q.x*tanX+camY*q.y*tanY);
+ float s=clamp(dot(ray,sun),0.,1.);
+ vec3 sky=air(ray)+.32*sunlight()*(.09*pow(s,6.)+.27*pow(s,47.)+.7*pow(s,260.));
+ sky+=mix(vec3(.91,1.04,1.42),vec3(4.3,3.8,2.7),skyState.z)*smoothstep(.99987,.99996,s);
+ if(ray.y>.001){
+  vec2 p=(eye.xz+ray.xz*(1930.-eye.y)/max(.063,ray.y)+seconds*vec2(-8.1,2.8))*.0016;
+  // Advect broken cumulus and higher streaks at separate rates. Sampling
+  // along the light vector grades thin edges and dense self-shadowed cores.
+  vec2 uv=p*.57+.11*field(p*.48);
+  float d=field(uv);
+  float high=noise(p*vec2(.29,1.64)+vec2(.034,-.01)*seconds);
+  float horizon=smoothstep(.066,.185,ray.y);
+  float cover=smoothstep(.451,.632,d+.292*weatherState.y)*horizon;
+  float nearSun=field(uv+sun.xz*.176);
+  float farSun=noise(uv+sun.xz*.41);
+  float density=smoothstep(.41,.74,.77*d+.23*nearSun);
+  float rim=max(0.,d-nearSun);
+  float edge=clamp(.63+2.6*rim-.48*density+.65*(d-farSun),0.,1.);
+  vec3 cloud=mix(vec3(.206,.296,.41),vec3(1.49,1.38,1.23),edge);
+  cloud+=vec3(.94,.74,.41)*pow(s,17.)*(.23+rim*3.);
+  cloud*=mix(vec3(.035,.059,.104),mix(vec3(1.,.587,.423),vec3(1.),skyState.y),skyState.z);
+  cloud=mix(cloud,skyLight()*vec3(.307,.37,.429),weatherState.y*.62);
+  sky+=vec3(.21,.227,.244)*skyLight()*horizon*smoothstep(.46,.88,high)*.42;
+  sky=mix(sky,cloud,cover*.945);
+ }
+ outColour=vec4(sky,1.);
+}
+)LONDON";
+constexpr char seaVS[]=R"LONDON(
+out vec3 world;
+void main(){
+ const int order[6]=int[6](0,2,1,1,2,3);
+ int id=gl_VertexID/6,k=order[gl_VertexID%6];
+ vec2 q=vec2(id%128+(k&1),id/128+(k>>1))/64.-1.;
+ vec2 offset=q*(65.+185.*q*q+16384.*pow(abs(q),vec2(16.)));
+ vec2 p=eye.xz+offset;
+ float swell=.093*sin(dot(p,vec2(.56,.24))+seconds*1.99)+.063*sin(dot(p,vec2(-.22,.59))+seconds*2.61);
+ world=vec3(p.x,-4.+swell*(1.-smoothstep(32.,105.,length(offset))),p.y);
+ gl_Position=camera(world);
+}
+)LONDON";
+constexpr char seaFS[]=R"LONDON(
+layout(early_fragment_tests) in;
+in vec3 world;
+out vec4 outColour;
+void main(){
+ vec3 view=eye-world;
+ float dist=length(view);
+ view/=max(dist,.00001);
+ vec2 p=world.xz;
+ float t=seconds;
+ vec2 wave=vec2(.057,.022)*cos(dot(p,vec2(.56,.24))+t*1.99)
+            +vec2(-.019,.042)*cos(dot(p,vec2(-.22,.59))+t*2.61);
+ vec2 q=p*vec2(.52,1.13)+t*vec2(.25,-.42);
+ wave+=(vec2(noise(q),noise(q*.8+12.))-.5)*.13*(1.-smoothstep(25.,250.,dist));
+ wave+=.037*(vec2(noise(q*4.7-t*.17),noise(q.yx*8.3+t*.2))-.5)*(1.-smoothstep(16.,74.,dist));
+ if(weatherState.x>.01&&dist<88.)wave+=weatherState.x*.067*(vec2(noise(p*18.+t*3.),noise(p*14.-t*4.))-.5);
+ wave*=1.-.77*smoothstep(85.,850.,dist);
+ vec3 n=normalize(vec3(-wave.x,1.,-wave.y));
+ vec3 r=reflect(-view,n);
+ float horizon=clamp(r.y,0.,1.);
+ float fresnel=.061+.79*fifth(1.-clamp(dot(n,view),0.,1.));
+ vec3 tidal=mix(vec3(.029,.064,.068),vec3(.078,.13,.119),noise(.055*p));
+ vec3 body=mix(tidal,vec3(.008,.079,.131),smoothstep(900.,2100.,abs(world.z)));
+ vec3 env=air(r);
+ if(horizon>.06){
+  vec2 sky=(world.xz+r.xz*1934./horizon+t*vec2(-8.1,2.8))*.0016;
+  env+=skyLight()*vec3(.52,.47,.38)*smoothstep(.41,.69,.73*noise(sky)+.27*noise(sky*2.13))*smoothstep(.06,.19,horizon);
+ }
+ float crest=smoothstep(.075,.159,world.y+4.);
+ float lace=smoothstep(.59,.82,.68*noise(q*1.86)+.32*noise(q*5.6));
+ body=mix(body,vec3(.45,.53,.49),.63*crest*lace);
+ float shade=lightAt(world,n,dot(n,sun));
+ vec3 c=mix(body*skyLight(),env,fresnel)*(.52+.48*shade);
+ c+=sunlight()*.68*pow(max(dot(r,sun),0.),560.)*shade;
+ outColour=vec4(haze(c,view,dist),1.);
+}
+)LONDON";
+constexpr char rainVS[]=R"LONDON(
+layout(binding=5) uniform sampler2D shelterMap;
+out vec2 uv;
+flat out float opacity;
+void main(){
+ const int corners[6]=int[6](0,1,2,2,1,3);
+ int k=corners[gl_VertexID];
+ uv=vec2(k&1,k>>1)*2.-1.;
+ float id=float(gl_InstanceID)+1.;
+ vec3 h=fract(id*vec3(.857412,.568192,.751327));
+ h+=dot(h,h.yzx+22.76);
+ vec3 r=fract((h.xxy+h.yzz)*h.zyx);
+ vec3 span=vec3(34.,21.,34.);
+ vec3 speed=vec3(windState.x*.55,-5.6-r.z*3.4,windState.y*.55);
+ vec3 delta=mod(r*span+speed*seconds-eye+.5*span,span)-.5*span;
+ vec3 centre=eye+delta;
+ float roof=textureLod(shelterMap,(centre.xz+vec2(4096.,3584.))/8192.,0.).r*255.;
+ float d=length(delta);
+ float limit=(1.-smoothstep(12.,16.5,d))*(1.-smoothstep(7.2,10.3,abs(delta.y)));
+ opacity=smoothstep(1.,2.8,d)*limit*(.32+.5*r.y)*weatherState.x;
+ if(centre.y<max(.39,roof+.1)||opacity<.0001){gl_Position=vec4(3.,3.,0.,1.);return;}
+ vec3 p=centre+camX*uv.x*(.003+d*.00038)+uv.y*speed*(.0075+.0065*r.x);
+ gl_Position=camera(p);
+}
+)LONDON";
+constexpr char rainFS[]=R"LONDON(
+in vec2 uv;
+flat in float opacity;
+out vec4 outColour;
+void main(){
+ vec3 dye=mix(vec3(.6,.73,.85),vec3(.38,.47,.64),skyState.w);
+ outColour=vec4(dye,opacity*(1.-abs(uv.x))*(1.-uv.y*uv.y)*.46);
+}
+)LONDON";
+#include "effects06.inc"
+constexpr char finishFS[]=R"LONDON(
+in vec2 coord;
+layout(binding=1) uniform sampler2D frameRGB;
+layout(binding=2) uniform sampler2D zBuffer;
+layout(binding=4) uniform sampler2D roadExposure;
+layout(binding=5) uniform sampler2D shelterMap;
+out vec4 outColour;
+vec3 readColour(vec2 d){return textureLod(frameRGB,coord+pixel*d,0.).rgb;}
+float luma(vec3 c){return dot(c,vec3(.265,.66,.075));}
+float surface(vec2 p){return nearZ/max(.000001,textureLod(zBuffer,p,0.).r);}
+float crease(float z,float scale,vec2 offset){
+ float a=z-surface(coord+offset),b=z-surface(coord-offset);
+ // Opposite taps cancel a slope. Reject the long silhouette of a distant
+ // object cast across the sky, keeping only short-range contact darkening.
+ float delta=max(0.,max(a,b));
+ float band=1.-smoothstep(.6*scale,2.25*scale,delta);
+ return band*smoothstep(.018*scale,.45*scale,a+b);
+}
+// Trace the reflection against this eye's current reverse-Z depth buffer.
+// Missing or off-screen rays retain the material's environment term. Colour
+// comes from the actual opaque and transparent passes, never a prior frame.
+vec2 screenAt(vec3 p){
+ return .5+.5*p.xy/(vec2(tanX,tanY)*max(.01,p.z));
+}
+vec3 reflectedScene(vec3 original,float z){
+ vec3 start=vec3((coord*2.-1.)*vec2(tanX,tanY),1.)*z;
+ vec3 hit=eye+camX*start.x+camY*start.y+aim*start.z;
+ bool river=abs(hit.y+4.)<.22&&eye.y>-3.95;
+ if(!river&&(weatherState.z<.16||hit.y<-.015||hit.y>.51||z>92.))return original;
+ if(!river){
+  vec2 atlas=(hit.xz+vec2(2304.,1792.))/4096.;
+  if(textureLod(roadExposure,atlas,0.).r<.33&&
+    textureLod(shelterMap,(hit.xz+vec2(4096.,3584.))/8192.,0.).r>.008)return original;
+ }
+ vec3 normal=vec3(camX.y,camY.y,aim.y);
+ vec3 incident=normalize(start);
+ float pitch=-dot(incident,normal);
+ if(pitch<.022||pitch>.945)return original;
+ vec2 ripple=vec2(noise(hit.xz*vec2(2.94,.56)+seconds*.32),noise(hit.xz*vec2(.42,3.71)-seconds*.4))-.5;
+ if(river){
+  normal=normalize(normal+vec3(ripple*.091,.0));
+ }else{
+  normal=normalize(normal+vec3(ripple*.006*weatherState.x,.0));
+ }
+ vec3 ray=reflect(incident,normal);
+ float previous=0.,scale=river?clamp(z*.016,.32,1.14):.234;
+ vec2 loc=coord;
+ for(int j=1;j<=13;j++){
+  float distance=scale*float(j*j)+.125;
+  vec3 p=start+ray*distance;
+  loc=screenAt(p);
+  if(p.z<nearZ||max(abs(loc.x-.5),abs(loc.y-.5))>.495)break;
+  float gap=p.z-surface(loc);
+  if(gap>.018){
+   float lo=previous,hi=distance;
+   for(int k=0;k<4;k++){
+    float m=(lo+hi)*.5;
+    vec3 at=start+ray*m;
+    if(at.z>surface(screenAt(at)))hi=m;else lo=m;
+   }
+   vec3 contact=start+ray*hi;
+   loc=screenAt(contact);
+   float delta=contact.z-surface(loc);
+   float fade=1.-smoothstep(.29*scale+.31,2.8*scale+1.,abs(delta));
+   fade*=1.-smoothstep(.403,.498,max(abs(loc.x-.5),abs(loc.y-.5)));
+   fade*=smoothstep(.14,.95,hi)*smoothstep(.021,.075,pitch);
+   if(fade<.04)return original;
+   vec2 spread=pixel*(.66+min(5.,hi*.12));
+   vec3 colour=textureLod(frameRGB,loc,0.).rgb*.5;
+   colour+=.25*(textureLod(frameRGB,loc+spread,0.).rgb+textureLod(frameRGB,loc-spread,0.).rgb);
+   float puddle=smoothstep(.28,.78,noise(hit.xz*vec2(.51,.89)));
+   float amount=river?.28+.44*fifth(1.-pitch):weatherState.z*(.25+.44*puddle)*(.48+.77*fifth(1.-pitch));
+   return mix(original,min(colour,vec3(2.6)),amount*fade);
+  }
+  previous=distance;
+ }
+ return original;
+}
+void main(){
+ vec3 center=readColour(vec2(0.));
+ vec3 w=readColour(vec2(-1,0)),e=readColour(vec2(1,0));
+ vec3 s=readColour(vec2(0,-1)),n=readColour(vec2(0,1));
+ float yc=luma(center),yw=luma(w),ye=luma(e),yn=luma(n),ys=luma(s);
+ float hi=max(yc,max(max(yw,ye),max(yn,ys))),lo=min(yc,min(min(yw,ye),min(yn,ys)));
+ float z=surface(coord);
+ float farPixels=smoothstep(132.,1080.,z);
+ vec3 c=center;
+ if(hi-lo>max(.024,hi*.157)*(1.-farPixels*.56)){
+  vec2 tangent=vec2(yn-ys,yw-ye);
+  float d=max(abs(tangent.x),abs(tangent.y));
+  tangent/=max(.0001,d);
+  vec3 filtered=.5*(readColour(tangent*.66)+readColour(-tangent*.66));
+  float middle=.25*(yw+ye+ys+yn);
+  float thin=smoothstep(.24,.85,abs(middle-yc)/max(.001,hi-lo));
+  vec3 longer=.5*(readColour(tangent*1.29)+readColour(-tangent*1.29));
+  float alongLuma=luma(longer);
+  float safe=step(lo,alongLuma)*step(alongLuma,hi);
+  c=mix(c,mix(filtered,longer,.27*safe),.59);
+  vec3 neighbours=(w+e+n+s)*.25;
+  c=mix(c,neighbours,.328*thin);
+  // Resolve high-contrast distant cutouts locally. No history carried
+  // across turns, split-screen views or the removal of a visible pane.
+  c=mix(c,neighbours,farPixels*(.215+.115*thin));
+ }
+ if(z<218.)c=reflectedScene(c,z);
+ if(z<185.){
+  float scale=clamp(.098+.024*z,.18,1.52);
+  float radius=clamp(.36*scale/(pixel.y*tanY*z),2.,35.);
+  vec2 a=pixel*radius;
+  float occ=crease(z,scale,a*vec2(.81,.35))+crease(z,scale,a*vec2(-.35,.81));
+  occ+=crease(z,scale,a*vec2(.41,-.16))+crease(z,scale,a*vec2(.16,.41));
+  occ+=.65*crease(z,scale*.46,a*vec2(.178,.107));
+  occ+=.65*crease(z,scale*.46,a*vec2(-.107,.178));
+  // A second, smaller contact radius anchors feet, kerbs and loose glass.
+  float ao=clamp(occ*.106*(1.-smoothstep(74.,185.,z)),0.,.46);
+  c*=1.-ao*vec3(1.04,1.,.93);
+ }
+ vec3 glow=max(vec3(0.),(w+e+n+s)*.25-.74);
+ if(skyState.w>.2||wideData.z>0.){
+  vec3 halo=readColour(vec2(3.,1.))+readColour(vec2(-3.,-1.))+
+            readColour(vec2(-1.,3.))+readColour(vec2(1.,-3.));
+  glow+=max(vec3(0.),halo*.25-.255)*.72;
+ }
+ c+=.068*glow;
+ c*=1.015+.129*skyState.w;
+ c=clamp(c*(2.51*c+.03)/(c*(2.43*c+.59)+.14),0.,1.);
+ c=pow(c,vec3(.454545));
+ vec2 zc=coord-.5;
+ c*=1.-.19*dot(zc,zc);
+ outColour=vec4(c+(hash(gl_FragCoord.xy)-.5)*.00385,1.);
+}
+)LONDON";
+
+static char diagnostics[8192];
+static U compile(const char*label,U stage,const char*text,const char*prefix,const char*lib=""){
+ U shader=CreateShader(stage);
+ if(!shader)return 0;
+ const char* source[]={"#version 430 core\n",sharedCode,prefix,lib,text};
+ ShaderSource(shader,5,source,nullptr);CompileShader(shader);
+ int ok=0;GetShaderiv(shader,0x8b81,&ok);
+ if(!ok){
+  diagnostics[0]=0;GetShaderInfoLog(shader,sizeof diagnostics,nullptr,diagnostics);
+  logline("GLSL %s %s: %s",label,stage==0x8b31?"vertex":"fragment",diagnostics);
+  DeleteShader(shader);return 0;
+ }
+ return shader;
+}
+static U program(const char*label,const char*vertex,const char*fragment,const char*vp="",const char*fp="",const char*lib=""){
+ auto v=compile(label,0x8b31,vertex,vp);
+ if(!v)return 0;
+ auto f=compile(label,0x8b30,fragment,fp,lib);
+ if(!f){DeleteShader(v);return 0;}
+ U p=CreateProgram();
+ AttachShader(p,v);AttachShader(p,f);
+ LinkProgram(p);DeleteShader(v);DeleteShader(f);
+ int ok=0;GetProgramiv(p,0x8b82,&ok);
+ if(!ok){
+  diagnostics[0]=0;GetProgramInfoLog(p,sizeof diagnostics,nullptr,diagnostics);
+  logline("GLSL %s link: %s",label,diagnostics);
+  return 0;
+ }
+ return p;
+}
+static void attribute(U idx,int n,int stride,size_t offset,bool integer=false){
+ EnableVertexAttribArray(idx);
+ if(integer)VertexAttribIPointer(idx,n,UINT32,stride,(const void*)offset);
+ else VertexAttribPointer(idx,n,FLOAT32,0,stride,(const void*)offset);
+ VertexAttribDivisor(idx,1);
+}
+static void setupStreams(){
+ GenVertexArrays(1,&emptyVao);
+ GenBuffers(1,&indices);
+ auto boxes=[](U&boxVao,U&boxStream){
+ GenVertexArrays(1,&boxVao);BindVertexArray(boxVao);
+ GenBuffers(1,&boxStream);BindBuffer(ARRAY,boxStream);
+ attribute(0,3,sizeof(Draw),0);
+ attribute(1,3,sizeof(Draw),12);
+ attribute(2,2,sizeof(Draw),24,true);
+ attribute(3,2,sizeof(Draw),32);
+ BindBuffer(ELEMENTS,indices);
+ };
+ boxes(boxVao,boxStream);boxes(glassVao,glassStream);boxes(roofVao,roofStream);
+ // The two extra sloped sides of tapered roofs may face the eye or sun together.
+ constexpr B order[]={0,1,2,2,1,3, 4,5,6,6,5,7, 8,9,10,10,9,11, 12,13,14,14,13,15,20,21,22,22,21,23};
+ BufferData(ELEMENTS,sizeof(order),order,0x88e4);
+ for(int i=0;i<6;i++){
+  GenVertexArrays(1,&plantVao[i]);BindVertexArray(plantVao[i]);
+  GenBuffers(1,&plantStream[i]);BindBuffer(ARRAY,plantStream[i]);
+  if(i>=3){
+   attribute(0,3,sizeof(Draw),0);
+   attribute(1,3,sizeof(Draw),12);
+   attribute(2,2,sizeof(Draw),24,true);
+   attribute(3,2,sizeof(Draw),32);
+  }else{
+   attribute(0,4,sizeof(Terrain::Plant),0);
+   attribute(1,2,sizeof(Terrain::Plant),16);
+  }
+ }
+ GenVertexArrays(1,&effectVao);BindVertexArray(effectVao);
+ GenBuffers(1,&effectStream);BindBuffer(ARRAY,effectStream);
+ attribute(0,4,sizeof(Burst),0);
+ attribute(1,2,sizeof(Burst),16,true);
+ attribute(2,2,sizeof(Burst),24);
+ attribute(3,3,sizeof(Burst),32);
+ BindVertexArray(0);BindBuffer(ARRAY,0);
+ GenBuffers(1,&params);
+}
+static void vegetation(bool shadow,bool transfer=false){
+ int active=-1;
+ Disable(CULL);
+ for(int i=0;i<6;i++){
+  bool tree=i>=3;int tier=i%3;
+  auto& leaf=Terrain::sprays[tier];auto& root=Terrain::roots[tier];
+  int n=tree?leaf.n:root.n;if(n==0)continue;
+  int index=(tree?2:0)+(shadow?1:0);
+  if(index!=active){UseProgram(plantPrograms[index]);active=index;}
+  BindVertexArray(plantVao[i]);
+  if(transfer){
+   // Upload once per eye for both shadow maps and the colour pass.
+   BindBuffer(ARRAY,plantStream[i]);
+   if(tree)BufferData(ARRAY,sizeof(Draw)*n,leaf.v,STREAM);
+   else BufferData(ARRAY,sizeof(Terrain::Plant)*n,root.v,STREAM);
+  }
+  DrawArraysInstanced(TRIS,0,tree?6*Terrain::leafCards[tier]:9*Terrain::grassBlades[tier],n);
+ }
+ Enable(CULL);BindVertexArray(boxVao);
+}
+static void texture(U textureID,U kind,int width,int height,int filter){
+ BindTexture(TEX,textureID);
+ TexParameteri(TEX,0x2800,filter);TexParameteri(TEX,0x2801,filter);
+ TexParameteri(TEX,0x2802,0x812f);TexParameteri(TEX,0x2803,0x812f);
+ bool color=kind==0x8c3a;
+ TexImage2D(TEX,0,kind,width,height,0,color?0x1907:0x1902,kind==0x81a6?UINT32:FLOAT32,nullptr);
+}
+static bool complete(const char* name){
+ U result=CheckFramebufferStatus(FB);
+ BindFramebuffer(FB,0);BindTexture(TEX,0);
+ if(result==0x8cd5)return true;
+ logline("Framebuffer %s incomplete 0x%x",name,result);return false;
+}
+static bool resize(int width,int height){
+ if(currentW==width&&currentH==height)return true;
+ ActiveTexture(T0);
+ texture(colourTex,0x8c3a,width,height,0x2601);
+ texture(zTex,0x8cac,width,height,0x2600);
+ BindFramebuffer(FB,frameFbo);
+ FramebufferTexture2D(FB,COLOR,TEX,colourTex,0);
+ FramebufferTexture2D(FB,DEPTH,TEX,zTex,0);
+ DrawBuffer(COLOR);
+ if(!complete("native HDR"))return false;
+ currentW=width;currentH=height;
+ return true;
+}
+static bool setupTargets(){
+ H file=openf("weather.bin");
+ constexpr U roads=2048*2048,roof=4096*4096,media=2048*1152*4,bytes=roads+roof+media;
+ if(!valid(file)||GetFileSize(file,nullptr)!=bytes)fail("weather.bin missing or wrong London atlas");
+ B *data=make<B>(bytes);
+ if(!get(file,data,bytes))fail("weather atlas read");
+ closef(file);
+ auto atlas=[&](int slot,U& tex,int w,int h,U filter,const B* p,bool colour){
+  GenTextures(1,&tex);ActiveTexture(T0+slot);BindTexture(TEX,tex);
+  TexParameteri(TEX,0x2800,filter);TexParameteri(TEX,0x2801,colour?0x2703:filter);
+  TexParameteri(TEX,0x2802,0x812f);TexParameteri(TEX,0x2803,0x812f);
+  TexImage2D(TEX,0,colour?0x8c43:0x8229,w,h,0,colour?0x1908:0x1903,0x1401,p);
+  if(colour)GenerateMipmap(TEX);
+  BindTexture(TEX,0);
+ };
+ atlas(4,exposureTex,2048,2048,0x2601,data,false);
+ atlas(5,shelterTex,4096,4096,0x2600,data+roads,false);
+ atlas(6,decorTex,2048,1152,0x2601,data+roads+roof,true);
+ dealloc(data);
+ GenTextures(1,&landTex);
+ ActiveTexture(T0+3);BindTexture(TEX,landTex);
+ TexParameteri(TEX,0x2800,0x2601);TexParameteri(TEX,0x2801,0x2703);
+ TexParameteri(TEX,0x2802,0x812f);TexParameteri(TEX,0x2803,0x812f);
+ TexImage2D(TEX,0,0x8229,4096,4096,0,0x1903,0x1401,Terrain::land);
+ GenerateMipmap(TEX);
+ BindTexture(TEX,0);
+ GenTextures(1,&shadowTex);GenTextures(1,&colourTex);GenTextures(1,&zTex);
+ GenFramebuffers(1,&shadowFbo);GenFramebuffers(1,&frameFbo);
+ ActiveTexture(T0);
+ auto depthTarget=[](U tex,U buffer,int edge,const char* label){
+  texture(tex,0x81a6,edge,edge,0x2601);
+  TexParameteri(TEX,0x884c,0x884e);TexParameteri(TEX,0x884d,0x0203);
+  BindFramebuffer(FB,buffer);
+  FramebufferTexture2D(FB,DEPTH,TEX,tex,0);
+  DrawBuffer(0);ReadBuffer(0);
+  return complete(label);
+ };
+ GenTextures(1,&wideShadowTex);GenFramebuffers(1,&wideFbo);
+ return depthTarget(shadowTex,shadowFbo,SHADOW,"close sun")&&
+        depthTarget(wideShadowTex,wideFbo,WIDE_SHADOW,"wide sun")&&resize(16,16);
+}
+// Gather only additional sides and panes from this camera's submitted rows.
+// Depth buckets (6 cm) retain original order for coplanar details and cost
+// O(N), independent of the number of overlapping office windows.
+struct Link {int row,prior;};
+static Draw *panes,*roofs;
+static Link *links;
+static int paneCapacity,linkCapacity,roofCapacity;
+static int bins[2177];
+template<class T> static void reserve(T*&p,int&cap,int want,int usedCount){
+ if(want<=cap)return;
+ cap=cap?cap*2:512;
+ if(cap<want)cap=want;
+ T* fresh=(T*)alloc(sizeof(T)*size_t(cap));
+ for(int i=0;i<usedCount;i++)fresh[i]=p[i];
+ if(p)dealloc(p);
+ p=fresh;
+}
+static void collect(Frame&data,const Draw*list,int count){
+ nearPanes=nearLamps=roofCount=0;
+ for(int& b:bins)b=0;
+ float score[LAMPS]={},frontage[4]={};
+ for(int i=count-1;i>=0;--i){
+  const Draw& d=list[i];
+  U kind=d.mat&255u;
+  if((d.mat&49152u)==49152u){
+   reserve(roofs,roofCapacity,roofCount+1,roofCount);
+   roofs[roofCount++]=d;
+   continue;
+  }
+  bool powered=(d.mat&32768u)!=0;
+  bool streetLamp=powered&&(d.mat&1024u);
+  if(streetLamp&&((d.rgb&0x01000000u)||daylight>.96f))continue;
+  if(kind!=5&&kind!=7&&!powered)continue;
+  V delta=d.p-data.eye;
+  float distance2=dot(delta,delta);
+  if(kind==5&&distance2<18497.f){
+   reserve(links,linkCapacity,nearPanes+1,nearPanes);
+   int bucket=int(clamp(dot(delta,data.forward)*16.f,0,2176));
+   links[nearPanes]={i,bins[bucket]};
+   bins[bucket]=++nearPanes;
+  }
+  if(distance2>=900.f)continue;
+  if(kind==5&&daylight<.98f&&d.h.y>.55f&&d.p.y>.66f&&d.p.y<6.2f&&mx(d.h.x,d.h.z)>.52f){
+   float level=mn(3.9f,d.h.y*mx(d.h.x,d.h.z));
+   float merit=level/(8.f+distance2);
+   if(merit>frontage[3]){
+    bool nearOther=false;
+    for(int i=0;i<4&&frontage[i]>0;i++){
+     V q=d.p-data.shopWindows[i].xyz;
+     if(dot(q,q)<7.8f){nearOther=true;break;}
+    }
+    if(!nearOther){
+     int j=3;
+     while(j>0&&merit>frontage[j-1]){
+      frontage[j]=frontage[j-1];data.shopWindows[j]=data.shopWindows[j-1];--j;
+     }
+     data.shopWindows[j]={d.p,.405f*level};frontage[j]=merit;
+    }
+   }
+  }
+  bool fixture=kind==7&&d.h.y<.225f&&mx(d.h.x,d.h.z)>.605f&&d.p.y>2.f
+   &&((d.rgb>>16)&255)>224&&((d.rgb>>8)&255)>204&&(d.rgb&255)>145;
+  if(!powered&&!fixture)continue;
+  float strength=fixture?1.f:clamp((d.h.x+d.h.z)*1.9f,.25f,1.45f);
+  if(streetLamp)strength*=4.6f*(1.f-daylight);
+  float merit=strength/(1.f+distance2);
+  if(merit<=score[LAMPS-1])continue;
+  int j=LAMPS-1;
+  while(j&&score[j-1]<merit){
+   score[j]=score[j-1];
+   data.lamps[j*2]=data.lamps[j*2-2];data.lamps[j*2+1]=data.lamps[j*2-1];
+   --j;
+  }
+  score[j]=merit;
+  V rgb={float((d.rgb>>16)&255),float((d.rgb>>8)&255),float(d.rgb&255)};
+  data.lamps[j*2]={d.p,strength*(1.f-distance2/900.f)};
+  data.lamps[j*2+1]={rgb/255.f,streetLamp?2.f:fixture?1.f:0.f};
+  if(nearLamps<LAMPS)++nearLamps;
+ }
+ reserve(panes,paneCapacity,nearPanes,0);
+ int w=0;
+ for(int j=2176;j>=0;--j)for(int i=bins[j];i;i=links[i-1].prior)
+  panes[w++]=list[links[i-1].row];
+}
+static Frame lighting;
+static void upload(bool wide){
+ lighting.wideData.xyz.y=wide?1.f:0.f;
+ BindBuffer(UBO,params);
+ BufferData(UBO,sizeof lighting,&lighting,STREAM);
+ BindBufferBase(UBO,0,params);
+}
+static void constants(Camera c,int w,int h,float clock,const Draw*list,int count){
+ float day=clamp(daylight,0.f,1.f),warm=clamp((day-.32f)/.68f,0.f,1.f),bright=clamp(day/.32f,0.f,1.f);
+ V sun=norm({-.684f,.162f+.58f*warm+.46f*(1.f-bright),.434f});
+ V x=norm(cross(V{0,1,0},sun));
+ V y=cross(sun,x);
+ // Near coverage stays at ~3 cm per texel along streets. Each cascade is
+ // centred independently and snapped to its own shadow lattice.
+ float above=mx(0,c.eye.y-16);
+ float radius=48.f+mn(above*.43f,124.f),wide=222.f+mn(above*1.14f,538.f);
+ V mid=c.eye+c.dir*(radius*.39f),farMid=c.eye+c.dir*(wide*.43f);
+ farMid.y-=clamp(farMid.y-14.f,0.f,wide*.55f);
+ float step=2*wide/WIDE_SHADOW;
+ float wideU=step*float(fl(dot(farMid,x)/step+.5f)),wideV=step*float(fl(dot(farMid,y)/step+.5f));
+ float texel=2*radius/SHADOW;
+ float u=texel*float(fl(dot(mid,x)/texel+.5f)),v=texel*float(fl(dot(mid,y)/texel+.5f));
+ // Original London weather phases and shared wind vector.
+ constexpr float cloud[]={0,.73f,.94f,.28f},wet[]={0,.04f,.87f,.64f},haze[]={1,1.74f,3.35f,1.48f};
+ constexpr float due[]={4.4f,6.2f,4.2f,7.8f},crosswind[]={1.3f,-1.4f,2.2f,1.4f};
+ constexpr float key[]={1,.32f,.15f,.85f},fill[]={1,1.08f,.90f,1.02f};
+ int state=(unsigned)weather<4?weather:0;
+ float drops=state==2?1.f:clamp(rain,0.f,1.f);
+ auto phase=[&](const float* a){return a[state]*(1-drops)+a[2]*drops;};
+ Frame data={c.eye,clock,c.dir,.095f,c.right,c.tanHalfY*c.aspect,c.up,c.tanHalfY,
+  sun,radius,x,u,y,v,dot(mid,sun),.5f/(radius*1.73f+177.f),1.f/w,1.f/h,{},{{day,warm,bright},1.f-day},
+  {{drops,phase(cloud),phase(wet)},phase(haze)},{{phase(due),phase(crosswind),phase(key)},phase(fill)}};
+ data.wideGrid={{wideU,wideV,dot(farMid,sun)},wide};
+ data.wideData={{.5f/(wide*1.73f+195.f),0.f,0.f},0.f};
+ collect(data,list,count);
+ // The same event history drives both cameras. Retain the four strongest
+ // high-energy impact glints, suppressing repeated bursts at a single point.
+ float merit[FLASH]={};
+ int keep=0;
+ for(int i=used-1;i>=0;--i){
+  const Burst& b=history[i];float age=clock-b.birth;
+  if(age>.34f)break;
+  if(b.strength<.61f||b.mat==257||age<0)continue;
+  U kind=b.mat&255;
+  if(kind==1||kind==8||kind==7)continue;
+  float d2=dot(c.eye-b.p,c.eye-b.p);
+  if(d2>116*116)continue;
+  float gain=(kind==4?4.8f:kind==5?1.9f:1.35f)*(b.strength-.56f)*2.1f;
+  gain*=clamp(1-age/.34f,0,1);gain*=gain;
+  float q=gain/(8+d2);
+  if(q<=merit[FLASH-1])continue;
+  bool repeat=false;
+  for(int j=0;j<keep;j++){
+   V a=data.flashes[j].xyz-b.p;
+   if(dot(a,a)<5.f){repeat=true;break;}
+  }
+  if(repeat)continue;
+  int j=FLASH-1;
+  while(j&&q>merit[j-1]){
+   merit[j]=merit[j-1];data.flashes[j]=data.flashes[j-1];--j;
+  }
+  data.flashes[j]={b.p,gain};merit[j]=q;
+  if(keep<FLASH)++keep;
+ }
+ data.wideData.xyz.z=float(keep);
+ lighting=data;upload(true);
+}
+static void impacts(Puff* next,int n,float clock){
+ if(clock<previous)used=0;
+ previous=clock;
+ int kept=0;
+ int accept=n<CAP?n:CAP;
+ for(int i=0;i<used;i++){
+  Burst& b=history[i];
+  if(clock-b.birth<2.98f){
+   if(i!=kept)history[kept]=b;
+   ++kept;
+  }
+ }
+ if(kept>CAP-accept){
+  int drop=kept+accept-CAP;
+  for(int i=drop;i<kept;++i)history[i-drop]=history[i];
+  kept-=drop;
+ }
+ used=kept;
+ for(int i=n-accept;i<n;i++){
+  const Puff& p=next[i];
+  history[used++]={p.p,clamp(p.strength,.1f,1.f),p.rgb,p.mat,clock,float((++seed)&8191),p.velocity};
+ }
+}
+// Coarse per-eye culling on the CPU. The view-independent event ring is
+// retained for the other camera. Expired chips cost only two dust quads.
+static void renderBursts(Camera cam,float t){
+ int live=0,smoke=0;activeFlakes=0;
+ float tx=cam.aspect*cam.tanHalfY,ty=cam.tanHalfY;
+ for(int i=0;i<used;i++){
+  const Burst& b=history[i];V delta=b.p-cam.eye;
+  float z=dot(cam.dir,delta),pad=15.f+11.f*b.strength;
+  if(z<-pad||ab(dot(delta,cam.right))>tx*z+pad*(1.f+tx)||ab(dot(delta,cam.up))>ty*z+pad*(1.f+ty))continue;
+  float age=t-b.birth;
+  if(!(b.mat&131072u)&&b.mat!=257u&&(age<=1.22f||((b.mat&255u)==7u&&age<2.26f))){
+   seen[live++]=b;
+   activeFlakes+=age<=1.22f?48:9;
+  }else if(age<1.22f+1.75f*b.strength)seen[CAP-1-smoke++]=b;
+ }
+ visibleBursts=live+smoke;
+ if(!visibleBursts)return;
+ Enable(BLEND);BlendFunc(0x0302,0x0303);BindVertexArray(effectVao);
+ BindBuffer(ARRAY,effectStream);UseProgram(effectProgram);
+ if(smoke){
+  BufferData(ARRAY,sizeof(Burst)*size_t(smoke),seen+CAP-smoke,STREAM);
+  DrawArraysInstanced(TRIS,0,12,smoke);
+ }
+ if(live){
+  BufferData(ARRAY,sizeof(Burst)*size_t(live),seen,STREAM);
+  DrawArraysInstanced(TRIS,0,300,live);
+ }
+ Disable(BLEND);
+}
+} // GPU
+
+void reset(){
+ GPU::previous=0;GPU::seed=0;GPU::used=0;
+}
+bool init(){
+ using namespace GPU;
+ if(!load())return false;
+ if(!(depthProgram=program("shadows",boxesVS,sunFS,"#define SUN_PASS 1\n")))return false;
+ if(!(solidProgram=program("city",boxesVS,boxesFS,"",shadowing)))return false;
+ if(!(glassProgram=program("panes",boxesVS,boxesFS,"#define GLASS_PASS 1\n",shadowing)))return false;
+ if(!(waterProgram=program("river",seaVS,seaFS,"",shadowing)))return false;
+ if(!(skyProgram=program("sky",screenVS,skyFS)))return false;
+ if(!(rainProgram=program("London drizzle",rainVS,rainFS)))return false;
+ if(!(effectProgram=program("impacts",burstVS,burstFS)))return false;
+ if(!(finishProgram=program("film",screenVS,finishFS)))return false;
+ const char *variants[]={"","#define SUN_PASS 1\n","#define CROWN 1\n","#define CROWN 1\n#define SUN_PASS 1\n"};
+ for(int i=0;i<4;++i){
+  plantPrograms[i]=program("foliage",plantVS,plantFS,variants[i],variants[i],(i&1)?"":shadowing);
+  if(!plantPrograms[i])return false;
+ }
+ setupStreams();
+ if(!setupTargets())return false;
+ reset();
+ logline("London GL HDR / reverse Z / snapped cascades %d + %d / contact shading / reflected impact light",SHADOW,WIDE_SHADOW);
+ return true;
+}
+void frame(Camera cam,int width,int height,Draw*list,int count,Puff*events,int nevents,float simTime){
+ using namespace GPU;
+ if(width<=0||height<=0||!resize(width,height))return;
+ impacts(events,nevents,simTime);
+ constants(cam,width,height,simTime,list,count);
+ if(roofCount){
+  BindBuffer(ARRAY,roofStream);
+  BufferData(ARRAY,size_t(roofCount)*sizeof(Draw),roofs,STREAM);
+ }
+ BindVertexArray(boxVao);
+ BindBuffer(ARRAY,boxStream);
+ if(count>0)BufferData(ARRAY,size_t(count)*sizeof(Draw),list,STREAM);
+ Disable(0x0c11);Disable(0x8db9);Disable(BLEND);
+ ClipControl(0x8ca1,0x935f);
+ Enable(CULL);Enable(DEPTH_TEST);DepthMask(1);
+ ClearDepth(1.);DepthFunc(LESS);Enable(OFFSET);PolygonOffset(1.27f,1.9f);
+ auto sunPass=[&](U target,int edge,bool wide){
+  BindFramebuffer(FB,target);Viewport(0,0,edge,edge);Clear(0x0100);
+  UseProgram(depthProgram);
+  // Ranges are front-to-back and include whole tile bounds. All dynamic
+  // geometry (wrecks, foliage, rubble, services and occupants) follows.
+  int keep=count,staticRows=count;
+  if(list==::visible&&::staticCount<=count){
+   keep=wide?Visibility06::wideEnd:Visibility06::shadowEnd;staticRows=::staticCount;
+  }
+  if(keep>0)DrawElementsInstanced(TRIS,18,0x1401,nullptr,keep);
+  if(count>staticRows)DrawElementsInstancedBaseInstance(TRIS,18,0x1401,nullptr,count-staticRows,U(staticRows));
+  if(roofCount){
+   BindVertexArray(roofVao);
+   DrawElementsInstanced(TRIS,12,0x1401,(const void*)18,roofCount);
+   BindVertexArray(boxVao);
+  }
+  vegetation(true,wide);
+  if(coachHook)coachHook(true);
+  if(aircraftHook)aircraftHook(true);
+  if(crewHook&&!wide)crewHook(cam,viewLeft?1:0,true);
+ };
+ sunPass(wideFbo,WIDE_SHADOW,true);
+ upload(false);
+ sunPass(shadowFbo,SHADOW,false);
+ Disable(OFFSET);
+ BindFramebuffer(FB,frameFbo);
+ ActiveTexture(T0+7);BindTexture(TEX,wideShadowTex);
+ ActiveTexture(T0+6);BindTexture(TEX,decorTex);
+ ActiveTexture(T0+5);BindTexture(TEX,shelterTex);
+ ActiveTexture(T0+4);BindTexture(TEX,exposureTex);
+ ActiveTexture(T0+3);BindTexture(TEX,landTex);
+ ActiveTexture(T0);BindTexture(TEX,shadowTex);
+ Viewport(0,0,width,height);
+ ClearDepth(0.);DepthFunc(GREATER);Clear(0x0100);
+ UseProgram(solidProgram);
+ if(count>0)DrawElementsInstanced(TRIS,18,0x1401,nullptr,count);
+ if(roofCount){
+  BindVertexArray(roofVao);
+  DrawElementsInstanced(TRIS,12,0x1401,(const void*)18,roofCount);
+  BindVertexArray(boxVao);
+ }
+ vegetation(false);
+ if(coachHook)coachHook(false);
+ if(aircraftHook)aircraftHook(false);
+ if(crewHook)crewHook(cam,viewLeft?1:0,false);
+ BindVertexArray(emptyVao);
+ if(cam.eye.y>-3.99f){
+  UseProgram(waterProgram);
+  DrawArrays(TRIS,0,6*128*128);
+ }
+ Disable(CULL);
+ DepthMask(0);DepthFunc(GEQUAL);
+ UseProgram(skyProgram);DrawArrays(TRIS,0,3);
+ if(nearPanes){
+  Enable(BLEND);BlendFunc(0x0302,0x0303);Enable(CULL);
+  BindVertexArray(glassVao);BindBuffer(ARRAY,glassStream);
+  BufferData(ARRAY,sizeof(Draw)*size_t(nearPanes),panes,STREAM);
+  UseProgram(glassProgram);DrawElementsInstanced(TRIS,18,0x1401,nullptr,nearPanes);
+  Disable(CULL);Disable(BLEND);
+ }
+ // Some drivers defer the first instanced effects compilation to the
+ // first collision. Exercise that path once during initial scene setup.
+ static bool primed=false;
+ if(!primed){
+  primed=true;
+  Burst warm{cam.eye-cam.dir*100,.1f,0,0,simTime,0,{}};
+  Enable(BLEND);BlendFunc(0x0302,0x0303);BindVertexArray(effectVao);
+  BindBuffer(ARRAY,effectStream);UseProgram(effectProgram);
+  BufferData(ARRAY,sizeof(Burst),&warm,STREAM);
+  DrawArraysInstanced(TRIS,0,300,1);Disable(BLEND);
+ }
+ renderBursts(cam,simTime);
+ if(weather==2||rain>.0001f){
+  Enable(BLEND);BlendFunc(0x0302,0x0303);
+  BindVertexArray(emptyVao);UseProgram(rainProgram);DrawArraysInstanced(TRIS,0,6,18600);
+  Disable(BLEND);
+ }
+ if(damageHook)damageHook(cam,viewLeft?1:0,width,height);
+ BindFramebuffer(FB,0);DrawBuffer(0x0405);Viewport(viewLeft,0,width,height);
+ Disable(DEPTH_TEST);DepthMask(1);
+ ActiveTexture(T0+1);BindTexture(TEX,colourTex);
+ ActiveTexture(T0+2);BindTexture(TEX,zTex);
+ BindVertexArray(emptyVao);UseProgram(finishProgram);DrawArrays(TRIS,0,3);
+ // Return to compatibility conventions for the owner's HUD and capture.
+ UseProgram(0);BindVertexArray(0);BindBuffer(ARRAY,0);BindBufferBase(UBO,0,0);
+ BindTexture(TEX,0);
+ ActiveTexture(T0+7);BindTexture(TEX,0);
+ ActiveTexture(T0+6);BindTexture(TEX,0);
+ ActiveTexture(T0+5);BindTexture(TEX,0);
+ ActiveTexture(T0+4);BindTexture(TEX,0);
+ ActiveTexture(T0+3);BindTexture(TEX,0);
+ ActiveTexture(T0+1);BindTexture(TEX,0);
+ ActiveTexture(T0);BindTexture(TEX,0);
+ DepthFunc(LESS);ClearDepth(1.);
+ ClipControl(0x8ca1,0x935e);
+}
+} // Render
+

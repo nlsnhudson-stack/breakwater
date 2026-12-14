@@ -1,0 +1,132 @@
+{
+  "sourceFilesIdenticalToInstalledWorkspace": 151,
+  "assetsByteIdentical": true,
+  "files": [
+    {
+      "path": "actors.bin",
+      "bytes": 9925064,
+      "sha256": "22a7efb3bdaa4d838b83b47afb554d203ea496b1da8c0a756dbf18caf37e1ce4",
+      "publishedSHA256": "22a7efb3bdaa4d838b83b47afb554d203ea496b1da8c0a756dbf18caf37e1ce4",
+      "byteIdentical": true
+    },
+    {
+      "path": "Breakwater-London.exe",
+      "bytes": 2088960,
+      "sha256": "10ed9d0962ca9cbbdb189f147ec559e954a3849321d5842d6b42b4f8bb7c9e1c",
+      "publishedSHA256": "7dabc02a1ab2b07e81c528092ec73de9ace100634667b486b648a3b1b621d45a",
+      "byteIdentical": false
+    },
+    {
+      "path": "Breakwater-TEST.exe",
+      "bytes": 2095616,
+      "sha256": "3d864b30ac03baeef358c18d36f3d116275ef9c1d6f480701ea20c13cf01f1c4",
+      "publishedSHA256": "6c05766ad75b7d89f1f450ebfc0928d6c5ef431631662620569f93d7f17c6be9",
+      "byteIdentical": false
+    },
+    {
+      "path": "coach.bin",
+      "bytes": 20289672,
+      "sha256": "e4e5311a44921e175d84e6f45002a176460cd1a3d19d6781c44edf6b8d0f4e2f",
+      "publishedSHA256": "e4e5311a44921e175d84e6f45002a176460cd1a3d19d6781c44edf6b8d0f4e2f",
+      "byteIdentical": true
+    },
+    {
+      "path": "detail.bin",
+      "bytes": 25054268,
+      "sha256": "07eaf9719acc3e2c767d4086eb4ef503aa93622f3a9bfc5e143f834065fad700",
+      "publishedSHA256": "07eaf9719acc3e2c767d4086eb4ef503aa93622f3a9bfc5e143f834065fad700",
+      "byteIdentical": true
+    },
+    {
+      "path": "life.bin",
+      "bytes": 774229,
+      "sha256": "be7f7337d8e89bc8187f41edd3be0cf3526827d31accdcb66b6a25225ab1fd19",
+      "publishedSHA256": "be7f7337d8e89bc8187f41edd3be0cf3526827d31accdcb66b6a25225ab1fd19",
+      "byteIdentical": true
+    },
+    {
+      "path": "london.bin",
+      "bytes": 348825132,
+      "sha256": "61bfed294dce8e8414f88fe055b0fbe045de2090352057bf08fdd57f80e5e987",
+      "publishedSHA256": "61bfed294dce8e8414f88fe055b0fbe045de2090352057bf08fdd57f80e5e987",
+      "byteIdentical": true
+    },
+    {
+      "path": "Native07.txt",
+      "bytes": 12820,
+      "sha256": "5a43328b3e4f03ce95970ca0f53f90d75cbec1dccfa7b154906d9cdc43808bed",
+      "publishedSHA256": "5a43328b3e4f03ce95970ca0f53f90d75cbec1dccfa7b154906d9cdc43808bed",
+      "byteIdentical": true
+    },
+    {
+      "path": "planes.bin",
+      "bytes": 45450824,
+      "sha256": "34cf4798d0c1e2a636b081c3130a14be9c6b119313e76d67db83c8c59a910237",
+      "publishedSHA256": "34cf4798d0c1e2a636b081c3130a14be9c6b119313e76d67db83c8c59a910237",
+      "byteIdentical": true
+    },
+    {
+      "path": "streets.bin",
+      "bytes": 1421156,
+      "sha256": "90a2ef14f891f7f5f560d4faef702671b23e3e76f9730d783516ec1bb2a34c74",
+      "publishedSHA256": "90a2ef14f891f7f5f560d4faef702671b23e3e76f9730d783516ec1bb2a34c74",
+      "byteIdentical": true
+    },
+    {
+      "path": "terrain.bin",
+      "bytes": 21424394,
+      "sha256": "43f7e2f01b6b6c5fcdffe31610ab27c6fde0e5e3e3d2b0eab5c0c675523f6b06",
+      "publishedSHA256": "43f7e2f01b6b6c5fcdffe31610ab27c6fde0e5e3e3d2b0eab5c0c675523f6b06",
+      "byteIdentical": true
+    },
+    {
+      "path": "weather.bin",
+      "bytes": 30408704,
+      "sha256": "4e75117fb1f6b16ebd3854a76a6b54c0bbf0974d404c4516b54f1aee837f706f",
+      "publishedSHA256": "4e75117fb1f6b16ebd3854a76a6b54c0bbf0974d404c4516b54f1aee837f706f",
+      "byteIdentical": true
+    },
+    {
+      "path": "fonts/Barlow-LICENSE.txt",
+      "bytes": 6014,
+      "sha256": "4877e0c1b66f0b16cc3ebc4801c4def24c06252f618b9229428b20c7387aa0c0",
+      "publishedSHA256": "4877e0c1b66f0b16cc3ebc4801c4def24c06252f618b9229428b20c7387aa0c0",
+      "byteIdentical": true
+    },
+    {
+      "path": "fonts/Barlow-SemiBold.ttf",
+      "bytes": 108348,
+      "sha256": "86577cb32f8abe3673db53ca0f4221e6856751a4f6730c867e00f720f8bb1fc5",
+      "publishedSHA256": "86577cb32f8abe3673db53ca0f4221e6856751a4f6730c867e00f720f8bb1fc5",
+      "byteIdentical": true
+    },
+    {
+      "path": "fonts/BarlowCondensed-Bold.ttf",
+      "bytes": 109912,
+      "sha256": "e476562ec9c1e16cf16475895b511f08c804f438cc9a9f80a44ea50a0eeb5b65",
+      "publishedSHA256": "e476562ec9c1e16cf16475895b511f08c804f438cc9a9f80a44ea50a0eeb5b65",
+      "byteIdentical": true
+    },
+    {
+      "path": "fonts/BarlowCondensed-ExtraBoldItalic.ttf",
+      "bytes": 113004,
+      "sha256": "331783dae9ec0c398f4d32c9fd5a56d4c602caa0c1628c2b9cbfe93f48eb68c9",
+      "publishedSHA256": "331783dae9ec0c398f4d32c9fd5a56d4c602caa0c1628c2b9cbfe93f48eb68c9",
+      "byteIdentical": true
+    },
+    {
+      "path": "fonts/IBMPlex-LICENSE.txt",
+      "bytes": 5299,
+      "sha256": "23b0a9d0c6d3f140a0b77e483c5cfa6bba574325ef5cb189ed9f2fec4884533f",
+      "publishedSHA256": "23b0a9d0c6d3f140a0b77e483c5cfa6bba574325ef5cb189ed9f2fec4884533f",
+      "byteIdentical": true
+    },
+    {
+      "path": "fonts/IBMPlexMono-Medium.ttf",
+      "bytes": 136704,
+      "sha256": "a9b4c49bb299e05b5f6c481e7fb5e78943d2793249a0c8874ab574a2d1ea6755",
+      "publishedSHA256": "a9b4c49bb299e05b5f6c481e7fb5e78943d2793249a0c8874ab574a2d1ea6755",
+      "byteIdentical": true
+    }
+  ]
+}

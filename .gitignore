@@ -1,0 +1,9 @@
+/native/obj/
+/native/run/
+/native/traces/
+/native/snapshots/
+/native/user-saves/
+/native/assets/**/*.bin
+/native/assets/coach.bin
+/outputs/
+*.partial

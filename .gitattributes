@@ -1,0 +1,4 @@
+# Preserve exact source and input bytes across Windows and Unix checkouts.
+* -text
+*.gz binary
+*.ttf binary

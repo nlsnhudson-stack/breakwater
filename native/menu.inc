@@ -1,0 +1,446 @@
+namespace Live::Menu {
+using namespace Type;
+#include "shops.inc"
+enum Page {NONE,HOME,PAUSE,KIT,HELP,SETTINGS,MAP,SHOPS,CONFIRM,WHEEL};
+enum Action {GO=1,PREV,NEXT,TOGGLE,OPTIONS,GUIDE,EXIT,BACK,RESUME,SANDBOX,ATLAS,SAVE,LOAD,REPLAY,RESET,TITLE,DAY,SUNSET,NIGHT,FULL,HUD,INVERT,SENSE,WEATHER,SLOW,ACCEPT,VISIT,UP,DOWN,DEMO,BOARD1,BOARD2,PILOT1,PILOT2,SANTA,FLYBY,PLAYER1,PLAYER2,TRAFFIC,FORMATION,ORIGIN1,NEAR1,AIR1,ORIGIN2,NEAR2,AIR2,START=50,WEAPON=70,CAR=90,FLY=100,PLACE=110,SHOP=200};
+int page,stack[8],depth,choice=2,start=0,question,offset;
+bool titleMode,guestMap06;int launchFor;
+constexpr U paper=0xfff8e9,pale=0xc7dbeb,fire=0xff6a30,peach=0xff995e,ink=0x0b1925;
+const char* cars[]={"Sports","Black cab","Estate","SUV","Saloon","Coupe","Van","Police","Bus"};
+const char* starts[]={"Approach","Runway","City flyby","Landing","On foot","Drive"};
+const char* times[]={"DAYLIGHT","SUNSET","NIGHT"};
+const char* scenes[]={"South London approach","Take off from Gatwick Airport","Fly above the eastern City","Assisted landing at Gatwick","Walk through Parliament Square","Drive across London"};
+const char* places[]={"Gatwick Airport","Estate walk","Parliament Square","Five towers","Westminster","Live collapse","Eastern City","Cedar House","London bus","Park drive","Waterloo","Borough High Street"};
+const char* kinds[]={"SINGLE PROP","TWIN JET","AIRLINER","WIDEBODY","CARGO","FAST JET","SUPERSONIC","DOUBLE DECKER"};
+static_assert(sizeof(kinds)/sizeof(*kinds)==Flight::count);
+int timeId(){return Render::daylight>.75f?0:Render::daylight>.1f?1:2;}
+struct Button {int id,x,y,w,h;};
+Button list[90];int count,focus,lastX,lastY;bool keyboard;
+float widthUI,heightUI;
+char filter[36];int result[sizeof(shops)/sizeof(Shop)],matches;
+bool match(const char*s,const char*part){
+ if(!*part)return true;
+ for(;*s;s++){
+  int i=0;while(part[i]&&s[i]){char a=s[i];if(a>='a'&&a<='z')a-=32;if(a!=part[i])break;i++;}
+  if(!part[i])return true;
+ }
+ return false;
+}
+void filterShops(){
+ matches=offset=0;
+ for(int i=0;i<int(sizeof(shops)/sizeof(Shop));i++)
+  if(match(shops[i].title,filter)||match(shops[i].area,filter))result[matches++]=i;
+}
+void open(int to,bool nested=false){
+ if(nested&&depth<8)stack[depth++]=page;else depth=0;
+ if(to==KIT)launchFor=0;
+ if(to==MAP||to==NONE||to==HOME)guestMap06=false;
+ if(to==HOME)titleMode=true;
+ if(to==NONE){
+  if(titleMode&&!replay&&!Flight::active()&&!Flight::book.start[0].valid)Flight::storeGround(0);
+  titleMode=false;
+ }
+ if(to==SHOPS){filter[0]=0;filterShops();}
+ page=to;count=focus=0;keyboard=true;
+}
+#include "arcade.inc"
+void back(){if(depth){page=stack[--depth];focus=count=0;keyboard=true;}else if(page!=HOME)open(NONE);}
+void goShop(int id){
+ auto&s=shops[id];V door={s.x,.33f,s.z},front={s.fx,0,s.fz};
+ if(Flight::active())Flight::leave();
+ face(door+front*2.15f,door,true);
+ if(!groundUser(user.eye,1)){user.mode=0;user.eye.y+=1.65f;}
+ char line[140];sprintf(line,"%.48s    /    %.48s",s.title,s.area);notice(line);
+}
+void place(int id){
+ if(id==0){if(Flight::active())Flight::leave();face({-66,2,4171},{-66,2,4150});groundUser(user.eye,1);notice("Gatwick Airport");}
+ else if(id==5){spot(3);scenario(5);notice("Five towers    /    Live collapse");}
+ else if(id==10||id==11){for(int i=0;i<int(sizeof(shops)/sizeof(Shop));i++)if(!strcmp(shops[i].area,id==10?"Waterloo":"Borough High Street")){goShop(i);break;}}
+ else spot(id);
+}
+void vehicle(int i){
+ watching=false;
+ if(Flight::active())Flight::leave();alight();motorChoice=i;motorReset();
+ if(!groundUser(user.eye,2)){spot(1);groundUser(user.eye,2);}
+ notice(user.mode==2?cars[i]:"Find an open road");
+}
+// London travel belongs to the controller that opened the map. A second
+// traveller must never run P1's vehicle/flight teardown or service controls.
+void guestTravel06(int id){
+ if(!split||Flight::aboard(1)||passengerCar)return;
+ int dest=id-PLACE,shop=id>=SHOP?id-SHOP:-1;
+ if(shop<0&&(dest==10||dest==11))for(int i=0;i<int(sizeof(shops)/sizeof(Shop));i++){
+  if(!strcmp(shops[i].area,dest==10?"Waterloo":"Borough High Street")){shop=i;break;}
+ }
+ V p={},aim={};bool fly=false;
+ if(shop>=0){auto& item=shops[shop];aim={item.x,.33f,item.z};p=aim+V{item.fx,0,item.fz}*2.15f;}
+ else switch(dest){
+  case 0:p={-66,2,4171};aim={-66,2,4150};break;
+  case 1:p={481,1.8f,1416};aim={454,7,1342};break;
+  case 2:p={-267,1.84f,155};aim={-260,32,191};break;
+  case 3:case 5:p={543,60,1489};aim={546,23,1340};fly=true;break;
+  case 4:p={-158,49,316};aim={-270,24,155};fly=true;break;
+  case 6:p={624,31,361};aim={578,6,132};fly=true;break;
+  case 7:p={494.61f,2.055f,1338.708f};aim={494.61f,2,1337.308f};break;
+  case 8:{int i=Actors::followNearest({-267,1.8f,155});if(i<0)return;aim=Actors::states[i].p;p=aim+V{4,2,4};break;}
+  case 9:p={-606,1.205f,-1395};aim={-606,1.205f,-1420};break;
+  default:return;
+ }
+ V d=aim-p;User saved=user;
+ user={p,atan2f(d.x,-d.z),atan2f(d.y,__builtin_sqrtf(d.x*d.x+d.z*d.z)),0,0,0,false};
+ bool safe=fly?!overlap(p,{.35f,.35f,.35f}):groundUser(p,1);
+ if(safe&&len(user.eye-saved.eye)<.75f){User alt;safe=alongside06(user,alt);if(safe)user=alt;}
+ if(safe){guest=user;Actors::guest=guest.eye;}
+ user=saved;
+ if(shop<0&&dest==5&&safe)scenario(5);
+ notice(safe?"P2    /    Arrived":"No clear space for P2");
+}
+void act(int id){
+ if(guestMap06&&id>=PLACE){guestTravel06(id);open(NONE);return;}
+ if(id>=SHOP){goShop(id-SHOP);open(NONE);return;}
+ if(id>=PLACE){place(id-PLACE);open(NONE);return;}
+ if(id>=FLY){choice=id-FLY;Flight::startMode=start<4?start:2;Flight::launch(launchFor,choice,launchFor&&Flight::active());open(NONE);return;}
+ if(id>=CAR){vehicle(id-CAR);open(NONE);return;}
+ if(id>=WEAPON){auto& picked=split&&launchFor?Toy::guestSelected:Toy::selected;picked=id-WEAPON;notice(Toy::names[picked]);open(NONE);return;}
+ if(id>=START){start=id-START;focus=0;keyboard=true;return;}
+ switch(id){
+ case PLAYER1:case PLAYER2:launchFor=id==PLAYER2;if(launchFor&&!split)toggleSplit();return;
+ case FORMATION:if(!split)toggleSplit();Flight::launch(1,choice,true);open(NONE);break;
+ case TRAFFIC:{int i=Flight::findTraffic();if(i<0)notice("No airborne services    /    R opens reset options");else Flight::followService(launchFor,choice,i);open(NONE);break;}
+ case SANTA:Holiday::find();open(NONE);break;
+ case FLYBY:Holiday::flyby();open(NONE);break;
+ case PREV:case NEXT:choice=(choice+(id==PREV?Flight::count-1:1))%Flight::count;break;
+ case ORIGIN1:case NEAR1:case AIR1:case ORIGIN2:case NEAR2:case AIR2:
+  if(!replay){recover06(id>=ORIGIN2,(id-ORIGIN1)%3);open(NONE);}break;
+ case GO:
+  third06[0]=third06[1]=carCab06=false;
+  if(start<4){Flight::startMode=start;if(Flight::launch06(0,choice,false))Flight::book.start[0]=Flight::book.approach[0];}
+  else {Flight::book.approach[0]={};if(start==4)spot(2);else{spot(1);vehicle(motorChoice);}Flight::storeGround(0);}
+  open(NONE);if(split&&!Flight::aboard(1))startCompanion06();break;
+ case BOARD1:case BOARD2:joinVehicle(id==BOARD2);open(NONE);break;
+ case PILOT1:case PILOT2:{
+  int who=id==PILOT2;auto* p=Flight::aboard(who);
+  if(!p)p=Flight::aboard(1-who);
+  if(!p)p=&Flight::forSeat(who);
+  if(p->exists&&!replay){Flight::Bind use(*p);if(Flight::pilot(who)){passengerCar=false;if(!who){watching=false;alight();}}}
+  open(NONE);break;
+ }
+ case RESUME:open(NONE);break;
+ case TITLE:open(HOME);break;
+ case EXIT:case RESET:question=id;open(CONFIRM,true);break;
+ case ACCEPT:
+  if(question==EXIT){requestQuit();break;}
+  numEdits=0;replay=false;clearWorld();spot(3);Flight::storeGround(0);if(split){guest={{-158,49,316},-.59f,-.17f,0,0,0,false};Actors::guest=guest.eye;Flight::storeGround(1);}open(NONE);notice("London restored");break;
+ case OPTIONS:open(SETTINGS,true);break;
+ case GUIDE:open(HELP,true);break;
+ case BACK:back();break;
+ case TOGGLE:joinSplit06();if(split&&!titleMode&&(Flight::active()||user.mode!=0))startCompanion06();break;
+ case SANDBOX:if(!replay)open(KIT,true);break;
+ case ATLAS:if(!replay)open(MAP,true);break;
+ case VISIT:open(SHOPS,true);break;
+ case UP:if(offset>=18)offset-=18;break;
+ case DOWN:if(offset+18<matches)offset+=18;break;
+ case SAVE:save();open(NONE);break;
+ case LOAD:replayStart(true,true);open(NONE);break;
+ case REPLAY:replayStart(false,false);open(NONE);break;
+ case DAY:case SUNSET:case NIGHT:Render::daylight=id==DAY?1.f:id==SUNSET?.32f:0.f;break;
+ case FULL:toggleFull();break;
+ case WEATHER:Render::weather=(Render::weather+1)%4;break;
+ case SENSE:sensitivity=sensitivity>=2?.5f:sensitivity+.25f;break;
+ case HUD:hud=!hud;break;
+ case INVERT:invertLook=!invertLook;break;
+ case SLOW:slow=!slow;break;
+ }
+}
+bool under(Button b){
+ float x=mouseX*widthUI/W,y=mouseY*heightUI/Ht;
+ return x>=b.x&&x<b.x+b.w&&y>=b.y&&y<b.y+b.h;
+}
+bool hostInput06(){
+ if(page==WHEEL)return wheelOwner==0;
+ return !!(host06.buttons&~hostPrior06.buttons)||(!pad.buttons&&(ab(axisPad(host06.lx))+ab(axisPad(host06.ly))>.48f));
+}
+void wheelFor06(int who){chooseWheel(who);}
+bool handle(){
+ if(joinBySpare06&&!split&&!replay&&page){act(TOGGLE);if(page==HOME)act(GO);else if(page==PAUSE)open(NONE);return true;}
+ if(page==WHEEL){dial();return true;}
+ if(!page&&pressed['R']){question=RESET;open(CONFIRM);return true;}
+ if(!page&&!replay&&!keys[17]){
+  int who=split&&!hostInput06();
+  if(pressed[116]||((!Flight::active()&&user.mode==1||Flight::forSeat(0).walkers[0].inside)&&pressed['Q'])){chooseWheel(0);return true;}
+  if(split&&pressed[117]){chooseWheel(1);return true;}
+  auto a=Flight::aboard(who);
+  bool free=!a&&(who?guest:user).mode==0;
+  if(canKit06(who)&&!(pad.buttons&32)&&(tap(4)||(!free&&tap(512)))){
+   chooseWheel(who);return true;
+  }
+  if((pad.buttons&32)&&tap(8)){open(PAUSE);return true;}
+  if(canKit06(who)&&!a&&(!(pad.buttons&32)&&(tap(1)||(!split&&tap(2)))||((pad.buttons&32)&&tap(512)))){open(MAP);guestMap06=who;return true;}
+ }
+ bool esc=pressed[27]||tap(8192);
+ if(!page){
+  if(pressed[27]&&liftBank>=0&&!liftTravel){alight();notice("Lift cancelled");return true;}
+  if(pressed[27]||pressed['P']||tap(16)||(split&&pressed[115]))open(PAUSE);
+  else if(pressed[9])open(HELP);
+  else if((pressed['Z']||pressed[114])&&!replay)open(KIT);
+  else if(pressed[77]&&!split&&!replay)open(MAP);
+  return page!=NONE;
+ }
+ if(esc||(page!=HOME&&tap(16))||(page==PAUSE&&pressed['P'])||(page==HELP&&pressed[9])||(page==KIT&&pressed['Z'])){back();return true;}
+ if(page==SHOPS){
+  int n=strlen(filter);if(pressed[8]&&n){filter[n-1]=0;filterShops();}
+  else if(n<32)for(int k=32;k<=90;k++)if((k==32||k>=65||(k>=48&&k<=57))&&pressed[k]){filter[n]=char(k);filter[n+1]=0;filterShops();break;}
+  if(wheelTicks||pressed[33]||pressed[34])act(wheelTicks>0||pressed[33]?UP:DOWN);
+ }else if(pressed[113])act(TOGGLE);
+ if(page==HOME){
+  if(tap(16)){act(GO);return true;}
+  if(tap(256)||pressed['Q'])act(PREV);if(tap(512)||pressed['E'])act(NEXT);
+  if(tap(16384)||pressed[9]){act(GUIDE);return true;}
+  if(tap(32768)){act(OPTIONS);return true;}
+ }
+ if(!count)return true;
+ if(focus>=count)focus=0;
+ if(mouseX!=lastX||mouseY!=lastY){keyboard=false;lastX=mouseX;lastY=mouseY;}
+ if(hitClick){for(int i=0;i<count;i++)if(under(list[i])){act(list[i].id);return true;}}
+ int dx=(pressed[39]||tap(8))-(pressed[37]||tap(4)),dy=(pressed[40]||tap(2))-(pressed[38]||tap(1));
+ static int nav;static double repeat;
+ float ax=axisPad(pad.lx),ay=axisPad(pad.ly),threshold=nav?.34f:.54f;
+ int next=ab(ax)>ab(ay)?(ab(ax)>threshold?(ax>0?1:-1):0):(ab(ay)>threshold?(ay>0?-2:2):0);
+ if(next&&(!nav||nav!=next||now()>=repeat)&&!dx&&!dy){
+  repeat=now()+(nav==next?.155:.38);
+  if(ab(float(next))==1)dx=next;else dy=next/2;
+ }
+ nav=next;
+ if(dx||dy){
+  keyboard=true;Button a=list[focus];float best=1e9;int next=-1;
+  for(int i=0;i<count;i++){auto b=list[i];float x=b.x-a.x+(b.w-a.w)*.5f,y=b.y-a.y+(b.h-a.h)*.5f;
+   float along=x*dx+y*dy,cross=ab(y*dx-x*dy);if(along<1)continue;
+   float cost=along+(page==PAUSE&&dy?.80f:2.f)*cross;if(cost<best){best=cost;next=i;}}
+  focus=next>=0?next:(focus+(dx+dy<0?count-1:1))%count;
+ }
+ if(pressed[13]||tap(4096))act(list[focus].id);
+ return true;
+}
+void project(){
+ paint2d();widthUI=mx(1600,900.f*W/Ht);heightUI=widthUI*Ht/W;
+ glMatrixMode(0x1701);glLoadIdentity();glOrtho(0,widthUI,heightUI,0,-1,1);glMatrixMode(0x1700);
+}
+void button(int id,int x,int y,int w,int h,const char*label,bool active=false,bool primary=false,float size=20){
+ Button b={id,x,y,w,h};list[count]=b;bool hi=keyboard?focus==count:under(b);++count;
+ U fg=primary?ink:active?peach:paper;
+ if(hi&&!primary){quad(x-2,y-2,w+4,h+4,peach);fg=paper;}
+ quad(x,y,w,h,primary?(hi?0xff874c:fire):hi?0x243f52:active?0x3b3436:0x192f40,primary||hi?1:.95f);
+ if(active&&!primary)quad(x,y+h-3,w,3,fire);
+ text(x+w*.5f,y+h*.5f+size*.33f,label,size,fg,primary?COND:BODY,1,w-16);
+}
+void mark(int x,int y){
+ quad(x,y,64,64,ink);
+ auto band=[&](U col,int l,int t,int r,int b,int pad){
+  color(col);glBegin(7);glVertex2f(x+l,y+t);glVertex2f(x+r,y+t);glVertex2f(x+r-pad,y+b);glVertex2f(x+l+pad,y+b);glEnd();};
+ band(fire,5,20,59,29,10);band(fire,18,32,46,40,9);band(fire,29,43,35,47,3);
+ color(paper);glBegin(4);for(int s=-1;s<=1;s+=2){glVertex2f(x+32,y+12);glVertex2f(x+32+8*s,y+37);glVertex2f(x+32,y+33);}glEnd();
+}
+void shade(int x,int w,float a,float b){
+ glBegin(7);color(0x04111c,a);glVertex2f(x,0);glVertex2f(x,heightUI);
+ color(0x04111c,b);glVertex2f(x+w,heightUI);glVertex2f(x+w,0);glEnd();
+}
+void home(){
+ int w=int(widthUI),y=int(heightUI-900)/2,x=94;char s[140];
+ shade(0,470,.97f,.83f);shade(470,620,.83f,0);
+ mark(66,y+28);
+#ifdef TEST_NATIVE06
+ text(147,y+67,"BW   /   0.7 TEST",19,paper,MONO);
+#else
+ text(147,y+67,"BW   /   0.7",19,paper,MONO);
+#endif
+ quad(x,y+151,50,3,fire);text(x+64,y+158,"F L I G H T    &    D E S T R U C T I O N",15,peach,MONO);
+ text(x-6,y+271,"BREAKWATER",139,paper,HEAD,0,665);
+ sprintf(s,"%02d / %02d    %s",choice+1,Flight::count,kinds[choice]);text(x+207,y+326,s,16,pale,MONO,1);
+ text(x+207,y+376,Flight::name(choice),48,paper,COND,1,284);
+ sprintf(s,"%d KM/H CRUISE    |    %.1f M SPAN",int(Flight::speed(choice)*3.6f+.5f),Flight::span(choice));
+ text(x+207,y+412,s,15,pale,MONO,1);
+ text(x,y+465,"START POSITION",16,pale,MONO);
+ button(GO,x,y+640,414,66,"PLAY LONDON",true,true,30);
+ button(PREV,x,y+328,50,58,"<",false,false,30);button(NEXT,x+364,y+328,50,58,">",false,false,30);
+ for(int i=0;i<6;i++)button(START+i,x+140*(i%3),y+485+57*(i/3),134,50,starts[i],i==start);
+ button(SANDBOX,x,y+718,202,47,"Sandbox");button(ATLAS,x+212,y+718,202,47,"Visit London");
+ button(LOAD,x,y+777,414,42,"Load saved London");
+ button(FULL,w-845,y+35,180,47,fullScreen?"Windowed":"Fullscreen");
+ button(TOGGLE,w-658,y+35,188,47,split?"Leave split screen":"Start split screen",split);
+ button(GUIDE,w-462,y+35,140,47,"Controls");button(OPTIONS,w-314,y+35,140,47,"Settings");button(EXIT,w-166,y+35,94,47,"Exit");
+ text(x,y+863,"Q / E    Aircraft       Enter    Play       Tab    Controls",17,pale);
+ quad(w-544,y+779,472,86,ink,.87f);
+ sprintf(s,"LONDON    /    %s",times[timeId()]);text(w-97,y+811,s,16,peach,MONO,2);
+ text(w-97,y+842,scenes[start],22,paper,BODY,2);
+}
+void panel(){
+ int w=page==HELP||page==SHOPS?1020:page==PAUSE?900:page==KIT||page==MAP?828:568;
+ int x=int(widthUI-w)/2,y=int(heightUI-760)/2;
+ quad(0,0,int(widthUI)+1,int(heightUI)+1,0x03101e,.61f);
+ quad(x,y,w,760,0x0b1c29,.987f);quad(x,y,66,5,fire);x+=42;y+=34;w-=84;
+ text(x,y+24,"BREAKWATER    /    LONDON",16,peach,MONO);
+ const char* title[]={"","","PAUSED","SANDBOX","CONTROLS","SETTINGS","VISIT LONDON","SHOP DIRECTORY","CONFIRM"};
+ text(x,y+99,title[page],69,paper,HEAD);
+ int half=w/2-5;
+ if(page==PAUSE){
+  button(RESUME,x,y+126,540,52,"RESUME",false,true,26);
+  button(FULL,x+550,y+126,w-550,52,fullScreen?"Windowed    F11":"Fullscreen    F11");
+  if(!replay){
+   text(x,y+211,"RESPAWN    /    KEEP LONDON AND ALL DAMAGE",16,peach,MONO);
+   text(x+w,y+211,"CIRCLE / B    RESTART APPROACH OR START",16,paper,MONO,2);
+   for(int i=0;i<(split?2:1);i++){
+    int cy=y+227+i*51;
+    text(x,cy+29,i?"P2":"P1",18,paper,MONO);
+    if(split){
+     button(ORIGIN1+3*i,x+47,cy,155,43,"Original start");
+     button(NEAR1+3*i,x+210,cy,161,43,"Nearby on foot");
+     button(AIR1+3*i,x+379,cy,191,43,"Aircraft approach");
+     bool cabin=Flight::aboard(1-i)!=nullptr;
+     const char* where=i?(cabin?"Teleport to P1 cabin":"Teleport to P1"):(cabin?"Teleport to P2 cabin":"Teleport to P2");
+     button(BOARD1+i,x+578,cy,w-578,43,where,true);
+    }else{
+     button(ORIGIN1,x+47,cy,211,43,"Original start");
+     button(NEAR1,x+266,cy,204,43,"Nearby on foot");
+     button(AIR1,x+478,cy,w-478,43,"Aircraft on original approach");
+    }
+   }
+  }else text(x,y+249,"Recovery available after replay",23,pale);
+  int a[]={SANDBOX,ATLAS,TOGGLE,SAVE,LOAD,REPLAY,SLOW,GUIDE,OPTIONS,TITLE,EXIT,RESET};
+  const char* b[]={"Sandbox    Z","Visit London",split?"Leave split screen":"Start split screen","Save    Ctrl+F5","Load    F9","Replay    Ctrl+F6","Slow motion    B","Controls    Tab","Settings","Main menu","Exit game","Reset city...    R"};
+  for(int i=0;i<12;i++)button(a[i],x+i%3*275,y+351+i/3*58,266,49,b[i],(i==6&&slow)||(i==2&&split)||i==11);
+  if(split&&!replay){
+   text(x,y+619,"Teleport puts you beside the other player or in their cabin as a passenger.",20,pale,BODY,0,w);
+   if(Flight::plane.exists||Flight::second.exists){button(PILOT1,x,y+646,half,43,"P1  /  Take controls");button(PILOT2,x+half+10,y+646,half,43,"P2  /  Take controls");}
+  }else{ text(x,y+658,"Esc    Resume",19,pale);text(x+w,y+658,"Native    /    0.7",16,peach,MONO,2);}
+ }else if(page==KIT){
+  text(x,y+147,split&&launchFor?"01   /   P2 ARCADE TOOLS     +     F6   QUICK WHEEL":"01   /   P1 ARCADE TOOLS     +     F5   QUICK WHEEL",16,peach,MONO);
+  for(int i=0;i<toolCount;i++)button(WEAPON+i,x+150*(i%5),y+162+47*(i/5),142,40,Toy::names[i],(split&&launchFor?Toy::guestSelected:Toy::selected)==i);
+  button(SANTA,x+450,y+256,142,40,watching?"Free view":"Find Santa");
+  button(FLYBY,x+600,y+256,142,40,Sleigh::live.crashed?"Sky patrol":"Santa fly-by");
+  text(x,y+330,"02   /   PLACE VEHICLE",16,peach,MONO);
+  for(int i=0;i<9;i++)button(CAR+i,x+i%5*150,y+346+i/5*48,142,41,cars[i],motorChoice==i);
+  text(x,y+474,"03   /   FLY    +    CHOOSE PLAYER FOR KIT OR AIRCRAFT",16,peach,MONO);
+  for(int i=0;i<Flight::count;i++)button(FLY+i,x+i%4*188,y+493+56*(i/4),179,48,Flight::name(i),choice==i);
+  button(ATLAS,x+560,y+613,179,43,"Visit London");
+  button(PLAYER1,x,y+613,125,43,"Pilot 1",launchFor==0);
+  button(PLAYER2,x+131,y+613,125,43,"Pilot 2",launchFor==1);
+  button(TRAFFIC,x+262,y+613,140,43,"Find traffic");
+  button(FORMATION,x+408,y+613,144,43,"P2 alongside");
+  text(x,y+688,"F7   Launch P2     /     Y   Board P1",15,pale,MONO);
+ }else if(page==MAP){
+  text(x,y+150,guestMap06?"01   /   P2 TRAVEL":"01   /   TRAVEL",16,peach,MONO);
+  for(int i=0;i<12;i++)button(PLACE+i,x+(i%3)*251,y+173+i/3*73,242,62,places[i]);
+  text(x,y+508,"02   /   SHOPFRONTS",16,peach,MONO);
+  button(VISIT,x,y+529,w,66,"BROWSE LONDON SHOPS",false,true,25);
+ }else if(page==SHOPS){
+  char s[140];sprintf(s,"Type a name or area    /    %s",filter);text(x,y+146,s,21,paper);
+  sprintf(s,"%d matches",matches);text(x+w,y+146,s,16,peach,MONO,2);
+  for(int j=0;j<18&&offset+j<matches;j++){
+   int i=result[offset+j];auto& a=shops[i];sprintf(s,"%.36s   /   %.32s",a.title,a.area);
+   button(SHOP+i,x+j%2*(half+10),y+167+j/2*51,half,44,s,false,false,18);
+  }
+  button(UP,x,y+643,176,48,"Previous");button(DOWN,x+186,y+643,176,48,"Next");
+  sprintf(s,"%d / %d",offset/18+1,(matches+17)/18);text(x+390,y+674,s,17,pale,MONO);
+ }else if(page==SETTINGS){
+  text(x,y+151,"LIGHTING",16,peach,MONO);
+  for(int i=0;i<3;i++)button(DAY+i,x+i*164,y+170,155,50,times[i],timeId()==i,false,17);
+  const char* opts[]={fullScreen?"Display     /     Fullscreen":"Display     /     Windowed",hud?"HUD     /     Visible":"HUD     /     Hidden",invertLook?"Mouse Y     /     Inverted":"Mouse Y     /     Normal",split?"Leave split screen":"Start split screen"};
+  int ids[]={FULL,HUD,INVERT,TOGGLE};for(int i=0;i<4;++i)button(ids[i],x,y+239+i*64,w,54,opts[i]);
+  char s[90];sprintf(s,"Look sensitivity     /     %.2fx",sensitivity);button(SENSE,x,y+495,w,54,s);
+  const char*sky[]={"Weather     /     Bright spells","Weather     /     Low cloud","Weather     /     River drizzle","Weather     /     After rain"};
+  button(WEATHER,x,y+557,w,54,sky[Render::weather]);
+ }else if(page==HELP){
+  const char* lines[]={
+   "WASD    Move or drive      Shift    Faster","Right drag or arrows    Look around","F    Walk / fly      Q / E    Down / up","V    Enter or exit car      Space    Jump / brake","G    Bus, boat, train or lift      PgUp / Dn    Floor","1 - 9    Visit places      5    Live collapse","F5 / F6   Wheels     Z    Sandbox     M    Map","Click or X    Use tool      Wheel    Size","T    Collapse building      B    Slow motion","Ctrl F5   Save     F9   Load     Ctrl F6   Replay","P / Esc    Pause      F11    Fullscreen",
+   "W / S    Throttle      B    Engine","PgUp / PgDn   Climb / dive    A / D   Bank","Q / E    Steer      Space    Brake","G    Gear      C    Cockpit      F    Leave","V   Cabin    Click   Use kit    Space   Jump","P2 Start   Split    D-pad Down   Teleport","IJKL    Move      Arrows    Look around","M    Walk / fly      U / O    Up / down","P2    M   Pilot / walk     N   Use kit     O   Exit","Pad    Triangle   Walk / pilot     R3   Gear","Square   Camera     Cross   Jump / brake"};
+  for(int i=0;i<22;i++){
+   int col=x+(i/11)*480;if(i%11==0)text(col,y+151,i?"02   /   FLIGHT & SPLIT SCREEN":"01   /   EXPLORE & PLAY",16,peach,MONO);
+   text(col,y+195+i%11*40,lines[i],20,paper,BODY,0,443);
+  }
+  text(x,y+638,"Circle   Restart approach / start      Select   Next landmark",20,peach,BODY,0,w-180);
+  text(x,y+673,"R1   Kit    RT   Place star    D-pad Right   Release    Down   Join",19,paper,BODY,0,w-180);
+ }else if(page==CONFIRM){
+  text(x,y+197,question==EXIT?"Exit Breakwater?":"Restore the original city?",32,paper,COND);
+  text(x,y+246,"Unsaved changes will be lost.",22,pale);
+  button(BACK,x,y+325,w,65,"Cancel");button(ACCEPT,x,y+404,w,65,question==EXIT?"EXIT GAME":"RESET CITY",false,true,26);
+ }
+ if(page!=PAUSE&&page!=CONFIRM)button(BACK,x+w-169,y+643,169,48,"Back    Esc");
+}
+void paint(){project();count=0;if(page==HOME)home();else if(page==WHEEL)wheelPaint();else panel();glDisable(0xbe2);}
+void hudPaint(float fps){
+ project();if(!hud){glDisable(0xbe2);return;}
+ int w=int(widthUI),h=int(heightUI);char line[200];
+ quad(26,26,334,74,ink,.85f);quad(26,26,4,74,fire);
+ text(45,59,"BREAKWATER",31,paper,HEAD);
+ text(343,57,"LONDON",16,peach,MONO,2);
+ const char* mode=replay?(score?"RESTORING":"REPLAY"):slow?"SLOW":Flight::active()?"AIR":user.mode==2?"DRIVE":user.mode==1?"WALK":"FLY";
+ sprintf(line,"%s    %d FPS    %d moving",mode,int(fps+.5f),Phys::moving);
+ text(45,85,line,16,pale,MONO,0,296);
+ int m=split?w/4:w/2,n=h/2;
+ if(split){quad(w/2-1,0,2,h,ink);quad(w/2+22,26,284,38,ink,.85f);text(w/2+38,51,Flight::forSeat(1).pilot==2?"P2   Triangle  Cabin    Square  View":Flight::forSeat(1).walkers[1].inside?"P2   R1  Kit   R2  Use   Cross  Jump":"P2   R1  Kit   Square  View   Down  Join",16,pale,MONO,0,256);}
+ if(split&&Flight::aboard(1)){
+  auto& b=Flight::forSeat(1);
+  sprintf(line,"%s    %d km/h    %d m    %d%%    %s",Flight::name(b.model),int(len(b.v)*3.6f),int(b.p.y),int(b.throttle*100),b.crashed?"DAMAGED":b.assist?"AUTO":b.gear>.5f?"GEAR DOWN":"GEAR UP");
+  quad(w/2+22,h-80,548,53,ink,.9f);quad(w/2+22,h-80,4,53,0x08c9da);
+  text(w/2+41,h-47,line,19,paper,BODY,0,511);
+ }
+ auto crosshair=[&](int who,int x,int y){
+  auto* a=Flight::aboard(who);
+  if(a&&!a->walkers[who].inside)return;
+  if(a&&third06[who]){
+   Camera c=Flight::view(who);V target;
+   if(Flight::cabinKitTarget06(*a,who,target)){
+    V d=target-c.eye;float z=dot(c.dir,d);
+    if(z>.05f){float scale=h*.5f/(z*c.tanHalfY);x+=int(scale*dot(c.right,d));y-=int(scale*dot(c.up,d));}
+   }
+  }
+  int left=who?w/2:0,right=split&&!who?w/2:w;
+  if(x<left+12||x>right-12||y<12||y>h-12)return;
+  for(int j=-1;j<=1;j+=2){
+   quad(x+j*8-4,y-2,9,4,ink,.6f);quad(x-2,y+j*8-4,4,9,ink,.6f);
+   quad(x+j*8-3,y-1,7,2,paper,.97f);quad(x-1,y+j*8-3,2,7,paper,.97f);
+  }
+  quad(x-1,y-1,3,3,who||a?paper:focusOwner?fire:paper);
+ };
+ crosshair(0,m,n);if(split)crosshair(1,w*3/4,n);
+ quad(26,h-80,548,53,ink,.9f);quad(26,h-80,4,53,Flight::active()?fire:Toy::palette[Toy::selected]);
+ if(Flight::active()){
+  auto& a=Flight::forSeat(0);
+  sprintf(line,"%s    %d km/h    %d m    %d%%    %s",Flight::name(a.model),int(len(a.v)*3.6f),int(a.p.y),int(a.throttle*100),a.crashed?"DAMAGED":a.assist?"AUTO":a.gear>.5f?"GEAR DOWN":"GEAR UP");
+  quad(26,h-117,548,35,ink,.84f);text(44,h-94,Flight::forSeat(0).walkers[0].inside?"R1 / F5   Kit    R2 / Click   Use    Triangle / V   Pilot":"Triangle / V   Cabin    Square / C   View    R3 / G   Gear",16,pale,MONO,0,506);
+ }else if(user.mode==2)sprintf(line,"%s   %d km/h    %d%% hull    %s    V   Exit",cars[motorChoice],int(len(V{user.v,wheelState.tyres.lateral,0})*3.6f),int(100.5f-100*wheelState.panel.wear),wheelState.panel.disabled?"ENGINE OUT":"S   Brake / reverse    Space   Handbrake");
+ else sprintf(line,"%s     %.1f m     Click   Use     F5   Wheel     Z   Sandbox",Toy::names[Toy::selected],radius);
+ text(45,h-47,line,19,paper,BODY,0,511);
+ for(int i=0;i<=int(split);i++)if(canKit06(i)&&(i||Flight::active())){
+  int k=i?Toy::guestSelected:Toy::selected,x=i?w/2+22:26;
+  int y=h-((i&&!Flight::aboard(i))?80:(i?117:153));
+  quad(x,y,220,34,ink,.85f);quad(x,y,4,34,Toy::palette[k]);
+  text(x+16,y+23,Toy::names[k],19,paper,BODY,0,194);
+ }
+ for(int i=0;i<=int(split);i++)if(auto hit=Flight::Feed06::current(i)){
+  auto area=Flight::Feed06::area(W/2,Ht);float sc=float(h)/Ht;
+  int x=i*w/2+int(area.x*sc),y=int(area.y*sc),rw=int(area.w*sc),rh=int(area.h*sc);
+  quad(x-2,y-27,rw+4,27,ink,.94f);quad(x-2,y,2,rh+2,peach);quad(x+rw,y,2,rh+2,peach);
+  quad(x,y+rh,rw,2,peach);quad(x+8,y-16,7,7,fire);
+  sprintf(line,"LIVE   /   %s",Flight::Feed06::label(*hit));
+  text(x+23,y-7,line,15,paper,MONO,0,rw-26);
+ }
+ if(feedbackUntil>now()){quad(w/2-265,h-160,530,40,ink,.89f);text(w/2,h-134,message,19,peach,BODY,1,498);}
+ glDisable(0xbe2);
+}
+void renderMenu(){
+ bool keep=split;split=false;
+ Camera cam=titleMode?look({-158,86,316},{-270,24,155}):getCamera();
+ if(titleMode)cam.tanHalfY=.48f;
+ collect(cam);Terrain::draw();Details::draw();Furniture::draw();Actors::draw();
+ if(titleMode){
+  float depth=mx(Flight::span(choice),Flight::length(choice))/(cam.tanHalfY*cam.aspect*.82f);
+  depth=mx(depth,Flight::length(choice)*1.04f);
+  V centre=cam.eye+cam.dir*depth+cam.right*(depth*cam.tanHalfY*cam.aspect*.36f);
+  Flight::preview(choice,centre,-2.52f+.048f*sinf(float(now()*.38)));
+ }else carDraw();
+ Render::viewLeft=0;Render::frame(cam,W,Ht,visible,submitted,events,0,simTick/60.f);
+ split=keep;paint();
+}
+}
+

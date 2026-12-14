@@ -1,0 +1,82 @@
+BREAKWATER | London native build | x64
+Logical processors 16. Worker cap 16
+ADAPTER ATI Technologies Inc. | AMD Radeon RX 9070 XT | 4.6.0 Compatibility Profile Context 26.11.1.261109 | 1280 x 720 | test 1
+STREETS physical=508 sites=19302 supports=308882 lit=3114 soffits=22
+MAP rows=9690095 owners=7807 grouped=5210534 memberships=12141596 ms=280.85 hash=5ccde250 physical=7950276
+JOINERY06 windows=164497 shops=8456 doors=13356 piers=22824 roofs=2336 foliage=50631 kerbs=1253
+DETAIL rotated=1004676 roofs=32685 lifts=134 signs=17067
+VIS06 prepare regions=1996 pages=43651 rows=7950276 permanent=298969 ms=9.55
+TERRAIN trees=24924 templates=8 details=6472 roots=1739819 pages=23703 bytes=21424394
+LIFE venues=9214 ships=66 panels=7834 piers=3 channels=11 routes=9
+ACTORS routes=37615 cars_and_buses=9992 buses=532 parked=1241 rail=23 residents=37429
+London GL HDR / reverse Z / snapped cascades 3072 + 2560 / contact shading / reflected impact light
+TYPE atlas 2048x613
+COACH 8 reference models with instanced LODs
+AIRFIT model=0 mesh=1472 cabin=20 edge=-1.26..0.21
+AIRFIT model=1 mesh=2016 cabin=308 edge=0.25..2.51
+AIRFIT model=2 mesh=2992 cabin=2772 edge=0.77..5.37
+AIRFIT model=3 mesh=3208 cabin=5456 edge=0.21..8.29
+AIRFIT model=4 mesh=3048 cabin=20 edge=-2.04..3.01
+AIRFIT model=5 mesh=2008 cabin=44 edge=-0.43..2.94
+AIRFIT model=6 mesh=2336 cabin=2992 edge=0.23..12.03
+AIRFIT model=7 mesh=3208 cabin=11088 edge=0.25..9.95
+FLEET models=8 triangles=889520
+READY load_ms 1994.98
+VERIFY PASS Cedar House entrance and lift panel
+VERIFY PASS lift arrived at original upper landing
+VERIFY PASS return lift to entrance
+VERIFY PASS board Westminster bus
+VERIFY BUS travel=63.60
+VERIFY PASS passenger follows active bus
+VERIFY PASS alight
+VERIFY PASS vehicle park spawn
+PARK spawn=-606.000 0.073 -1395.000
+VERIFY PASS ordinary travel near miss and paved surface controls
+PARK car=-606.000 1.187 -1409.654 cuts=12 distance=14.65
+VERIFY PASS sustained park driving displaces soil
+PARK bed=0.0730 height=-0.0070 ray=-0.0070 row=-3
+VERIFY PASS furrow geometry floor and aiming agree
+VERIFY PASS depression survives return
+REPLAY tick=156 edits=12 hash=2e71ea63 expected=2e71ea63 match=1
+VERIFY PASS vehicle terrain save and replay
+VERIFY PASS estate pavement spawn
+VERIFY PASS floor and eye clearance
+VERIFY wall=6846840 owner=10749 distance=8.120 ground=0.118
+VERIFY PASS estate facade ray
+VERIFY PASS facade blocks player volume
+VERIFY PASS walk jump
+VERIFY PASS walk landing
+VERIFY walk_m=7.819 wall_clearance=0.300
+VERIFY PASS walk stopped against facade
+VERIFY PASS close wall targeting
+VERIFY PASS local material break from player ray
+VERIFY PASS local debris contacts
+VERIFY PASS restore original blocks
+VERIFY PASS vehicle on pavement
+VERIFY PASS vehicle acceleration and road contact
+VERIFY car_m=5.702 rebound=-1.991 hit_rows=74
+VERIFY PASS vehicle collision damages facade and rebounds
+VERIFY PASS five simultaneous owner releases
+VERIFY settled tick=651 moving=0 rest=19129 members=81459 peak_contacts=58194 hash=ba3f7f1b
+VERIFY PASS pile retains all pieces at rest
+FULL FALL id=10749 original=40.56 settled=14.17 drop=26.39
+FULL FALL id=10750 original=28.26 settled=17.59 drop=10.68
+FULL FALL id=10751 original=33.35 settled=17.85 drop=15.51
+FULL FALL id=10754 original=26.26 settled=17.51 drop=8.74
+FULL FALL id=10755 original=29.62 settled=15.04 drop=14.58
+VERIFY PASS upper floors of each fully released tower lose substantial height
+VERIFY PASS nearest ray targets real rubble
+VERIFY PASS oriented rubble ground and overlap agree with ray
+VERIFY PASS secondary impact wakes settled pieces
+VERIFY saving tick=663 edits=6 wake=465 moving=523 members=81980 hash=1a4b0009
+VERIFY PASS isolated save committed
+VERIFY PASS clear before loading from disk
+VERIFY PASS read edit history and destination
+REPLAY tick=663 edits=6 hash=1a4b0009 expected=1a4b0009 match=1
+VERIFY PASS deterministic saved world replay
+VERIFY PASS restored edits and motion counts
+VERIFY PASS restored player view
+VERIFY PASS final reset
+VERIFY OK checks=39 saved_hash=1a4b0009
+EXIT window and graphics closed
+EXIT complete

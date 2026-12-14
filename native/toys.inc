@@ -1,0 +1,115 @@
+// Arcade effects all feed the same journal and exact material partitioner.
+namespace Toy {
+const char* names[]={"Hammer","Pulse","Comet","Time bubble","Jam Tea","Duck Parade","Disco Bin","Star stickers","Remote","Scatter","Skyburst","Radio","Plane run"};
+U palette[]={0xffb236,0x5aeaf4,0xff792e,0xcb80fd,0xff336f,0xffc833,0x51ead3,0xfdf278,0xf383e5,0xc2ff4c,0x76d4ff,0xcb98ff,0x7dd8cb};
+int selected=1,cursor,guestSelected=1;
+struct Show {V from,to,dir;float radius;int kind,start,end,id;bool wait;int owner;};
+Show shows[192];
+static bool release07(int who){
+ int n=0;
+ for(auto& s:shows)if(s.wait&&s.owner==who){s.wait=false;s.end=simTick+5+n*2;++n;}
+ if(n)notice("Star cascade");
+ return n>0;
+}
+void clear(){memset(shows,0,sizeof shows);cursor=0;}
+void burst(Show& s){
+ V p=s.to;float r=s.radius;int k=s.kind;
+ if(k!=0)Audio::cue(Audio::Burst,p,clamp(.28f+r*.12f,.3f,1));
+ if(s.id==-4||s.id==-6)execute({simTick,s.id==-4?-7:-6,p,s.dir,r},true);
+ else if(s.id<=-100)execute({simTick,s.id,Actors::localHit(-100-s.id,p),s.dir,r},true);
+ else execute({simTick,0,p,s.dir,r,k==0?.32f:.75f,k==0||k==9?1:2},true);
+ for(int i=0;i<(k==0?1:k==6?16:5);i++){
+  float a=i*2.4f;
+  puff({p+V{cosf(a),sinf(a),.1f}*(i*r*.037f),k==0?.22f:.72f,k==6?palette[i%12]:palette[k],PuffVisualOnly|(k==1?5u:7u)});
+ }
+}
+bool use(float r,User* who,const Camera* source){
+ if(replay)return false;
+ int k=selected;
+ if(k==8)k=7;
+ if(aimRow==-1)return false;
+ if(aimRow==-4&&k!=12&&k!=7)return execute({simTick,-7,aimPoint,aimDir,k==0?.25f:r},true)>0;
+ if(aimRow==-6&&k!=12&&k!=7)return execute({simTick,-6,aimPoint,aimDir,k==0?.25f:r},true)>0;
+ Camera cam=source?*source:who?look(who->eye,who->eye+forward(who->yaw,who->pitch)):getCamera();V p=aimPoint,d=aimDir;
+ if(k==0){int code=aimSource>=0?boxes[aimSource].flags&255:3;r=Phys::biteRadius(code);p+=d*(r*.31f);r/=Phys::biteReach(code);}
+ if(k==12){
+  if(Flight::active()||Flight::rider[1].inside||Flight::plane.pilot==2||Actors::riding>=0){notice("Leave the vehicle first");return false;}
+  // A real unoccupied airframe follows the same step, sweep and debris path.
+  // Uncrewed flyovers must not mutate a player's checkpoint or passenger.
+  auto& book=Flight::book;
+  if(Flight::plane.exists){
+   if(book.count==Flight::retained){notice("Aircraft limit reached");return false;}
+   book.retired[book.count++]=Flight::plane;
+  }
+  int mode=Flight::startMode;Flight::startMode=0;
+  {Flight::Bind use(Flight::plane);Flight::startBody(2);}
+  Flight::startMode=mode;
+  for(int j=0;j<Flight::planes;j++)Flight::contacts.cooldown[0][j]=0;
+  for(int j=Flight::planes;j<Flight::totalPlanes();j++)book.hold[0][j]=0;
+  auto& a=Flight::plane;a.pilot=0;a.throttle=1;a.rpm=1;
+  V horizontal=norm(V{d.x,0,d.z});if(len(horizontal)<.5f)horizontal=forward(user.yaw);
+  a.yaw=atan2f(horizontal.x,-horizontal.z);a.pitch=-.084f;
+  V run=forward(a.yaw,a.pitch);
+  a.p=p-run*238.f;a.v=run*(Flight::speed(2)*1.34f);
+  notice("Atlas 90    /    Plane run");return true;
+ }
+ if(k==2||k==3)r=mn(r*1.45f,16);
+ int count=k==5?5:k==9?7:k==11?4:1;
+ for(int i=0;i<count;i++){
+  float a=i*2.39996f;
+  V t=p;
+  if(k==9&&i)t+=cam.right*(r*.8f*cosf(a))+cam.up*(r*.8f*sinf(a));
+  if(k==5)t+=cam.right*(r*.52f*(i-2));
+  if(k==11)t+=cam.right*(r*.78f*(i-1));
+  V start=cam.eye+cam.dir*.85f+cam.right*.28f-cam.up*.17f;
+  if(k==10||k==11){start=t+V{0,46,0};d={0,-1,0};}
+  int delay=k==0?2:k==1?1:k==2?30:k==3?135:k==4?23:k==5?32+i*9:k==6?45:k==7?0:k==9?4:22+i*13;
+  // Later uses must not overwrite pending stars or an active countdown.
+  int tries=0;while(tries<192&&(shows[cursor].wait||(shows[cursor].radius>0&&shows[cursor].end>=simTick))){cursor=(cursor+1)%192;++tries;}
+  if(tries==192){notice("All markers placed    /    D-pad Right to release");return true;}
+  auto& s=shows[cursor];cursor=(cursor+1)%192;
+  s={start,t,d,count>1?r*(k==9?.42f:.66f):r,k,simTick,simTick+delay,aimRow,k==7,who?1:0};
+ }
+ if(k==7)notice("Star placed   /   D-pad Right to release");
+ return true;
+}
+void step(){
+ for(auto& s:shows)if(s.radius>0&&!s.wait&&s.end==simTick){burst(s);}
+}
+void draw(){
+ for(auto& s:shows){
+  if(s.radius<=0||(!s.wait&&simTick>s.end+18))continue;
+  int k=s.kind;U tint=palette[k];float age=simTick-s.start;
+  float t=s.wait?1:clamp(age/mx(1,s.end-s.start),0,1);
+  float scale=clamp(len(s.to-s.from)*.012f,.10f,.78f);
+  V p=s.from+(s.to-s.from)*t;
+  if(k==5||k==4)p.y+=5*t*(1-t);
+  if(!s.wait&&simTick>s.end){
+   float q=(simTick-s.end)/19.f;
+   V right=norm(cross(s.dir,ab(s.dir.y)<.98f?V{0,1,0}:V{0,0,1})),up=cross(right,s.dir);
+   for(int i=0;i<24;i++){
+    float a=6.28318f*i/24+q*.3f,v=.014f+s.radius*.016f*(1-q);
+    emit({s.to-s.dir*.16f+(right*cosf(a)+up*sinf(a))*(q*s.radius),{v,v,v},k==6?palette[i%12]:tint,32772,a,a});
+   }
+   continue;
+  }
+  if(k==7||k==3)p=s.to-s.dir*.13f;
+  auto part=[&](V d,V h,U c){emit({p+d*scale,h*scale,c,32772,age*.012f,0});};
+  if(k==5){
+   part({},{1,.66f,.66f},tint);part({.55f,.8f,0},{.53f,.54f,.53f},tint);
+   part({1.21f,.75f,0},{.29f,.12f,.4f},0xff6900);part({.75f,.93f,0},{.12f,.12f,.55f},0x101515);
+  }else if(k==6){
+   part({},{.8f,1,.7f},0x213444);
+   for(int i=0;i<6;i++)part({0,-.8f+i*.3f,0},{.83f,.079f,.73f},palette[(simTick/4+i)%12]);
+  }else if(k==7||k==3){
+   for(int i=0;i<4;i++)emit({p,{scale,.15f*scale,.14f*scale},tint,32772,age*.025f,i*.7854f});
+  }else{
+   part({},{.44f,.44f,.44f},tint);
+   for(int j=1;j<=18;j++){
+    float u=clamp(t-j*.015f,0,1),v=scale*(19-j)*.014f;
+    emit({s.from+(s.to-s.from)*u,{v,v,v},tint,32772,u,age*.09f});
+   }
+  }
+ }
+}
+}

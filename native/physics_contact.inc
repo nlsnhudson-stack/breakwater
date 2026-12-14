@@ -1,0 +1,722 @@
+namespace Broadphase {static bool cached;static void transform(int i);}
+static void advance(int start,int end){
+ for(int ix= start;ix<end;++ix){int i=live06[ix];
+  Rigid& b=bodies[i];if(b.asleep)continue;
+  b.prev=b.p;b.oldYaw=b.yaw;b.oldTilt=b.tilt;b.oldPitch=b.pitch;b.age+=delta;
+  if(b.core){
+   auto& w=fronts[b.group];
+   // All bonded floors use a single centre, acceleration and orientation.
+   // Delaying gravity, or twisting overlapping lanes independently before
+   // their joints fail, jams the upper floors against the lower ones.
+   // The floor-by-floor front changes the joint failure time (freeAt).
+   float tt=b.age*b.age,slope=2*b.age;
+   float rate=w.pitch,dt2=tt,rateTime=slope;
+   if(w.eccentric){
+    rate*=1.52f;dt2=tt+.5f*b.age;rateTime=slope+.5f;
+   }
+   float rotZ=-w.lean.x*rate,rotX=w.lean.z*rate;
+   if(rotZ==0&&rotX==0)rotZ=w.pitch;
+   b.tilt=rotZ*dt2;b.pitch=rotX*dt2;b.yaw=w.yaw*tt;
+   b.roll=rotZ*rateTime;b.spinPitch=rotX*rateTime;b.spin=w.yaw*slope;
+   b.r=rotation(b.yaw,b.tilt,b.pitch);b.p=w.pivot+b.r.turn(b.center-w.pivot);b.p.y-=6.5f*tt;
+   b.v=(b.p-b.prev)/delta;
+   if(b.age>=b.freeAt){
+    b.core=false;
+    U k=i*973u;
+    V out=norm(V{b.p.x-w.pivot.x,0,b.p.z-w.pivot.z});
+    // Redirect a fraction of the downward momentum as a storey sheds
+    // its outer panels. Heavy plates retain more of the original motion.
+    float speed=mx(0,-b.v.y),fragile=b.material==5?1.32f:1.f;
+    float share=fragile*(.12f+.53f*noise(k))/(1.f+.21f*__builtin_sqrtf(b.mass));
+    b.v+=out*(.37f+speed*share);b.v.y+=speed*(1.f-__builtin_sqrtf(1-share*share));
+    float tumble=clamp(1.2f/(1.f+b.mass*.25f),.085f,1);
+    b.spin+=(noise(k+3)-.5f)*4.4f*tumble;b.roll+=(noise(k+9)-.5f)*5.2f*tumble;
+    b.spinPitch+=(noise(k+8)-.5f)*4.3f*tumble;
+   }
+  }else{
+   b.v.y-=13*delta;b.p+=b.v*delta;
+   b.tilt+=b.roll*delta;b.yaw+=b.spin*delta;b.pitch+=b.spinPitch*delta;b.r=rotation(b.yaw,b.tilt,b.pitch);
+  }
+  b.ext=b.r.extent(b.half);
+  if(Broadphase::cached)Broadphase::transform(i);
+ }
+}
+struct Cell {int x,y,z;};
+struct Run {Cell lo,hi;};
+struct Entry {Cell c;int body,next,prev,sibling;};
+static Pool<Entry> entries;
+static Pool<Run> ranges;
+static int heads[65536];
+static U address(Cell c){return (U(c.x)*73856093u^U(c.y)*19349663u^U(c.z)*83492791u)&65535;}
+static Cell cell(V p){return {fl(p.x*.25f),fl(p.y*.25f),fl(p.z*.25f)};}
+template<class F>static void visit(Run r,F fn){
+ for(int z=r.lo.z;z<=r.hi.z;z++)for(int y=r.lo.y;y<=r.hi.y;y++)for(int x=r.lo.x;x<=r.hi.x;x++)fn(Cell{x,y,z});
+}
+// Cache static narrow-phase lists in 16 m tiles, each with 64 subcells.
+// A reset restores previously removed rows and invalidates the cache.
+// Removed rows between releases are checked against the live removal bit.
+struct Tile {Cell c;int row[64];int next;};
+struct Link {int row,next;};
+static Tile tiles[2048];
+static int tilesUsed,lookup[4096];
+static Pool<Link> refs;
+static void invalidate(){
+ for(auto& i:lookup)i=0;
+ tilesUsed=refs.n=0;
+}
+static Cell parent(Cell c){return {c.x>>2,c.y>>2,c.z>>2};}
+static int slot(Cell c){return (c.x&3)+((c.y&3)<<2)+((c.z&3)<<4);}
+static Tile* findTile(Cell c){
+ for(int i=lookup[address(c)&4095];i;i=tiles[i-1].next){
+  auto& t=tiles[i-1];if(t.c.x==c.x&&t.c.y==c.y&&t.c.z==c.z)return &t;
+ }
+ return nullptr;
+}
+static void cache(Cell c){
+ if(tilesUsed>=2048||refs.n>1048576||findTile(c))return;
+ int& key=lookup[address(c)&4095];
+ auto& item=tiles[tilesUsed++];item={};item.c=c;item.next=key;key=tilesUsed;
+ V from{c.x*16.f,c.y*16.f,c.z*16.f},to=from+V{16,16,16};
+ query(from+V{8,8,8},{8,8,8},[&](int row){
+  auto& s=boxes[row];V h=s.s*.5f;
+  auto lo=cell(most(from,s.p-h)),hi=cell(least(to-V{.001f,.001f,.001f},s.p+h));
+  visit({lo,hi},[&](Cell sub){
+   int& node=item.row[slot(sub)];node=refs.add({row,node})+1;
+  });
+ });
+}
+template<class F>static void localQuery(V p,V h,F fn){
+ Run r{cell(p-h),cell(p+h)};
+ Cell lo=parent(r.lo),hi=parent(r.hi);
+ bool good=true;visit({lo,hi},[&](Cell c){if(!findTile(c))good=false;});
+ if(!good){query(p,h,fn);return;}
+ visit(r,[&](Cell c){
+  auto& t=*findTile(parent(c));
+  for(int cur=t.row[slot(c)];cur;cur=refs[cur-1].next){
+   int row=refs[cur-1].row;if(removed[row])continue;
+   auto& s=boxes[row];V e=s.s*.5f;
+   if(!together(p-s.p,e+h))continue;
+   Cell base=cell(s.p-e);
+   if((r.lo.x<c.x&&base.x<c.x)||(r.lo.y<c.y&&base.y<c.y)||(r.lo.z<c.z&&base.z<c.z))continue;
+   fn(row);
+  }
+ });
+}
+namespace Broadphase {
+// During an active collapse the same part can be tested against dozens of
+// neighbours. Transform it once in the lane that owns its rigid body. Part
+// chains are disjoint and remain immutable until the solve barrier.
+struct Bound {V center,extent;};
+static Pool<Bound> transformed;
+static void transform(int i){
+ const Rigid& b=bodies[i];
+ for(int k=b.first;k>=0;k=parts[k].next){
+  const Part& p=parts[k];transformed[k]={world(b,p),b.r.extent(p.h)};
+ }
+}
+template<bool Cache>static Bound bounds(int index,const Rigid& b,const Part& p){
+ if constexpr(Cache)return transformed[index];
+ return {world(b,p),b.r.extent(p.h)};
+}
+}
+#include "grid06.inc"
+// Separating axis test including all nine pairs of box edges.
+static bool intersect(V d,const Basis& a,V h,const Basis& r,V k,V& n,float& depth){
+ depth=1.e8f;
+ auto test=[&](V v){
+  float length2=dot(v,v);if(length2<.000001f)return true;
+  float side=dot(d,v),dist=dot(mag(a.back(v)),h)+dot(mag(r.back(v)),k)-ab(side);
+  if(dist<=0)return false;
+  if(dist*dist<depth*depth*length2){
+   float inv=1.f/__builtin_sqrtf(length2);
+   depth=dist*inv;n=v*(side<0?-inv:inv);
+  }
+  return true;
+ };
+ for(int i=0;i<3;i++)if(!test(a.col(i))||!test(r.col(i)))return false;
+ for(int i=0;i<3;i++)for(int j=0;j<3;j++)if(!test(cross(a.col(i),r.col(j))))return false;
+ return true;
+}
+static void constrain(const Rigid& b,Answer& a,V n,float depth,int other,int row,V at,V extent){
+ // Tiny intersections are common at the fracture seam. A projecting
+ // trim edge on its own cannot arrest a whole storey pulling away.
+ if(b.core&&fronts[b.group].eccentric){
+  bool parent=other>=0?bodies[other].owner==b.owner:row>=0&&int(boxes[row].group/100)==b.owner;
+  if(parent&&b.age<.28f&&depth<.10f&&dot(n,b.v)>-1.4f)return;
+ }
+ bool fixed=other<0||bodies[other].asleep;
+ float share=fixed?1.f:bodies[other].mass/(b.mass+bodies[other].mass);
+ V v=fixed?V{}:bodies[other].v;
+ float speed=dot(v-b.v,n),approach=dot(v-a.velocity,n);
+ ++a.count;
+ // A wedge can rest across several steep faces. Require prolonged
+ // low drift and a real stationary contact with an upward component.
+ if(n.y>.55f||(fixed&&n.y>.045f&&b.quiet>=24&&dot(b.v,b.v)<1.4f)){
+  // When several faces touch, prefer a support that is already rooted.
+  if(!a.floor||other<0||(fixed&&a.support>=0&&!bodies[a.support].asleep))
+   a.support=other<0&&row>=0?-2-row:other;
+  a.floor=true;
+ }
+ if(speed>a.force){
+  a.force=speed;a.normal=n;a.struck=row;a.wake=other;
+  // Use the touching constituent. The centre of an assembly can be
+  // metres away, or over a hole in the adjacent roof.
+  a.impact=at-n*dot(mag(n),extent);
+  if(row>=0){
+   auto& src=boxes[row];V h=src.s*.5f;
+   a.impact=least(most(a.impact,src.p-h),src.p+h);
+  }else if(other>=0&&bodies[other].pinned){
+   auto& t=bodies[other];a.impact=least(most(a.impact,t.p-t.ext),t.p+t.ext);
+  }
+ }
+ if(approach>0){
+  float bounce=speed>3.f?mn(speed*(b.material==4?.26f:.15f),2.9f):0;
+  a.velocity+=n*((approach+bounce)*share);
+ }
+ if(speed>1.5f||depth>.08f)a.release=true;
+ a.offset+=n*(mn(depth,other>=0?.17f:.28f)*share);
+}
+#ifdef LONDON_PLUS
+// Defined after Terrain's storage in terrain.inc. The ordinary static
+// cache is immutable and continues to hold the original source row IDs.
+template<class F>static void soilQuery(V p,V h,F fn);
+#endif
+template<bool Cache>static void solveContacts(int start,int end){
+ for(int ix=start;ix<end;ix++){int i=live06[ix];
+  const auto& b=bodies[i];Answer& a=answers[i];a={};
+  if(b.asleep)continue;
+  a.wake=a.support=a.struck=-1;a.velocity=b.v;
+  V step=b.p-b.prev;
+  float minY=-1.e7f;int foundation=-1;
+  V scan=b.p-step*.5f,bounds=b.ext+mag(step)*.5f;
+  auto staticContact=[&](int row,const Box& s){
+   V h=s.s*.5f;
+   for(int k=b.first;k>=0;k=parts[k].next){
+    auto& m=parts[k];auto box=Broadphase::bounds<Cache>(k,b,m);
+    V d=box.center-s.p,e=box.extent+h,n;float depth;
+    if(ab(d.x)>=e.x||ab(d.z)>=e.z)continue;
+    if(!s.group&&(s.flags&255)==1&&e.y>d.y&&(d.y>=0||d.y-step.y>=e.y-.002f)){
+     bool bearing=ab(d.x)+e.x-h.x<h.x&&ab(d.z)+e.z-h.z<h.z;
+     if(!bearing&&s.s.y>.55f){
+      // A deep London soil row becomes adjacent narrow columns after a
+      // cut. A body wider than a column will never fit wholly inside one.
+      // Its lowest oriented point still has a unique supporting surface.
+      // Resolve vertically there before SAT can choose the buried side
+      // of a column and let a trapped body fall between neighbouring cells.
+      auto low=[](float y,float r){return y>0?-r:y<0?r:0.f;};
+      V sole=box.center+b.r.turn({low(b.r.x.y,m.h.x),low(b.r.y.y,m.h.y),low(b.r.z.y,m.h.z)});
+      bearing=ab(sole.x-s.p.x)<=h.x+.00013f&&ab(sole.z-s.p.z)<=h.z+.00013f;
+     }
+     if(bearing){
+      constrain(b,a,{0,1,0},e.y-d.y,-1,row,box.center,box.extent);
+      if(e.y-d.y>minY){minY=e.y-d.y;foundation=-2-row;}continue;
+     }
+    }
+    if(step.y<-.08f&&d.y<e.y&&d.y-step.y>=e.y-.002f){
+     // Include a fast sweep through thin floor plates.
+     V probe=d;probe.y=e.y-.003f;
+     if(intersect(probe,b.r,m.h,flat,h,n,depth)&&n.y>.55f){
+      constrain(b,a,{0,1,0},e.y-d.y,-1,row,box.center,box.extent);
+      if(e.y-d.y>minY){minY=e.y-d.y;foundation=-2-row;}continue;
+     }
+    }
+    if(ab(d.y)<e.y&&intersect(d,b.r,m.h,flat,h,n,depth)){
+     constrain(b,a,n,depth,-1,row,box.center,box.extent);
+     if(n.y>.99f&&depth>minY){minY=depth;foundation=-2-row;}
+    }
+   }
+  };
+  localQuery(scan,bounds,[&](int row){
+#ifdef LONDON_PLUS
+   if(Terrain::ignore(row))return;
+#endif
+   staticContact(row,boxes[row]);
+  });
+#ifdef LONDON_PLUS
+  // A raised lip or lowered thin turf can be outside the old box and
+  // even outside its original grid cells. Query it independently.
+  soilQuery(scan,bounds,staticContact);
+#endif
+  if(b.p.y-b.ext.y< -128.f){
+   minY=mx(minY,b.ext.y-b.p.y-128.f);constrain(b,a,{0,1,0},minY,-1,-1,b.p,b.ext);
+  }
+  auto r=ranges[i];
+  visit(r,[&](Cell c){
+   Dense06::each(c,b,[&](int e){
+    auto& link=entries[e-1];int j=link.body;
+    if(j==i||link.c.x!=c.x||link.c.y!=c.y||link.c.z!=c.z)return;
+    auto lo=ranges[j].lo;
+    // Resolve once per directed pair at the first shared cell.
+    if((r.lo.x<c.x&&lo.x<c.x)||(r.lo.y<c.y&&lo.y<c.y)||(r.lo.z<c.z&&lo.z<c.z))return;
+    auto& t=bodies[j];
+    if(!b.core&&b.age<b.freeAt&&removed[b.base]==2&&(b.base==t.base||(!t.pinned&&b.age==t.age&&t.freeAt==b.freeAt&&removed[t.base]==2)))return;
+    if((b.core&&t.core&&b.group==t.group)||!together(b.p-t.p,b.ext+t.ext))return;
+    float deepest=0;V direction{},surface{},size{};
+    for(int k=b.first;k>=0;k=parts[k].next){
+     auto& m=parts[k];auto box=Broadphase::bounds<Cache>(k,b,m);
+     V p=box.center,h=box.extent;
+     if(!together(p-t.p,h+t.ext))continue;
+     for(int q=t.first;q>=0;q=parts[q].next){
+      auto& u=parts[q];auto other=t.asleep?Broadphase::bounds<false>(q,t,u):Broadphase::bounds<Cache>(q,t,u);
+      V d=p-other.center,n;float depth;
+      if(together(d,h+other.extent)&&intersect(d,b.r,m.h,t.r,u.h,n,depth))
+       if(depth>deepest){deepest=depth;direction=n;surface=p;size=h;}
+     }
+    }
+    if(deepest>0)constrain(b,a,direction,deepest,j,-1,surface,size);
+   });
+  });
+  if(a.count>1)a.offset=a.offset*(.88f/a.count);
+  // Damp small contact corrections in compressed piles. Don't let a
+  // depenetration step throw a wedged body against the opposite wall.
+  if(b.friction>=10&&a.count&&a.force<4.5f){
+   float size=len(a.offset);if(size>.018f)a.offset=a.offset*(.018f/size);
+   a.velocity=a.velocity*.64f;
+  }
+  if(minY>0){
+   a.offset.y=mx(a.offset.y,minY);a.velocity.y=mx(0,a.velocity.y);a.support=foundation;
+  }
+ }
+}
+#ifdef PHYS_TIMINGS
+static double advanceMs,indexMs,solveMs;
+#endif
+static void solve(int start,int end){
+ if(Broadphase::cached)solveContacts<true>(start,end);
+ else solveContacts<false>(start,end);
+}
+#ifdef LONDON_PLUS
+// A cut slab can be lower than the original box, or higher at a raised
+// rim. Only the rebuilt pieces can actually carry a resting body.
+static int terrainSupport06(const Rigid& b,int only){
+ V skin{.016f,.016f,.016f};
+ for(int k=b.first;k>=0;k=parts[k].next){
+  const Part& a=parts[k];V p=world(b,a),half=a.h+skin;
+  int match=-1;
+  soilQuery(p,b.r.extent(half),[&](int row,const Box& s){
+   if(match>=0||(only>=0&&row!=only)||s.p.y>b.p.y)return;
+   V n;float depth;
+   if(intersect(p-s.p,b.r,half,flat,s.s*.5f,n,depth))match=row;
+  });
+  if(match>=0)return match;
+ }
+ return -1;
+}
+#endif
+// Do not let two falling pieces put each other to sleep. Verify the
+// final pose, including the last contact correction, and root the sleep
+// chain in an immobile support before committing to it.
+static bool restingContact(const Rigid& b){
+ if(b.anchor==-1)return b.p.y-b.ext.y<-127.96f;
+ V skin{.016f,.016f,.016f},n;float depth;
+ if(b.anchor<-1){
+  int row=-2-b.anchor;if(removed[row])return false;
+  #ifdef LONDON_PLUS
+  if(Terrain::ignore(row))return terrainSupport06(b,row)>=0;
+  #endif
+  auto& s=boxes[row];
+  for(int k=b.first;k>=0;k=parts[k].next){
+   auto& a=parts[k];
+   if(intersect(world(b,a)-s.p,b.r,a.h+skin,flat,s.s*.5f,n,depth))return true;
+  }
+  return false;
+ }
+ auto& t=bodies[b.anchor];if(!t.asleep)return false;
+ for(int k=b.first;k>=0;k=parts[k].next){
+  auto& a=parts[k];V p=world(b,a);
+  for(int q=t.first;q>=0;q=parts[q].next){
+   auto& other=parts[q];
+   if(intersect(p-world(t,other),b.r,a.h+skin,t.r,other.h,n,depth))return true;
+  }
+ }
+ return false;
+}
+static bool rooted(Rigid& b,int index){
+ if(restingContact(b))return true;
+ if(b.quiet<12||b.rest<10)return false;
+ // A pile often touches several supports. Recheck current contacts rather
+ // than requiring the last solver pair to be the one carrying its weight.
+ int saved=b.anchor;
+ bool anchored=false;
+ localQuery(b.p,b.ext+V{.02f,.02f,.02f},[&](int row){
+  if(anchored||boxes[row].p.y>b.p.y)return;
+  #ifdef LONDON_PLUS
+  if(Terrain::ignore(row))return;
+  #endif
+  b.anchor=-2-row;anchored=restingContact(b);
+ });
+ #ifdef LONDON_PLUS
+ if(!anchored&&b.p.y-b.ext.y<1.f){
+  int row=terrainSupport06(b,-1);
+  if(row>=0){b.anchor=-2-row;anchored=true;}
+ }
+ #endif
+ if(!anchored)visit(ranges[index],[&](Cell c){
+  for(int e=heads[address(c)];e&&!anchored;e=entries[e-1].next){
+   int j=entries[e-1].body;auto& t=bodies[j];
+   if(!t.asleep||t.p.y-t.ext.y>b.p.y||!together(b.p-t.p,b.ext+t.ext+V{.02f,.02f,.02f}))continue;
+   b.anchor=j;anchored=restingContact(b);
+  }
+ });
+ if(!anchored)b.anchor=saved;return anchored;
+}
+// Called after the contact workers join, independently of the visual dust
+// budget. force is the closing speed along the normal, so a sideways slam
+// counts but fast travel tangential to a wall contributes no energy.
+static void recordLanding(int i,const Rigid& b,const Answer& a){
+ if(a.wake<0&&a.struck<0)return; // out-of-world catch plane
+ if(b.friction>=10&&a.force<4.5f)return;
+ float mass=b.mass;
+ bool chip=b.chip;
+ if(a.wake>=0){
+  const Rigid& other=bodies[a.wake];
+  Answer empty{};
+  const Answer& peer=(pages[a.wake/32].awake&(1u<<(a.wake%32)))?answers[a.wake]:empty;
+  // The solver checks both directions. Only skip a duplicate when this
+  // pair was also the other body's strongest contact. A sleeping body has
+  // a zeroed answer, even when its index or ours is zero.
+  if(peer.count&&peer.wake==i&&(peer.force>a.force||(peer.force==a.force&&a.wake<i)))return;
+  if(!other.asleep||peer.count){
+   mass*=other.mass/(mass+other.mass);
+   chip|=other.chip;
+  }
+ }
+ // The rigid solver gives even a tiny chip a minimum mass for stability.
+ // Keep the aggregate of many chips below a comparable slab impact.
+ float energy=mass*a.force*a.force*(chip?.12f:1.f);
+ if(energy<.4f)return;
+ LandingSound* weakest=landings;
+ for(auto& s:landings){
+  if(!s.count){s={a.impact,energy,energy,b.material,1};return;}
+  V d=s.at-a.impact;
+  if(dot(d,d)<=16.f*16.f){
+   s.energy+=energy;++s.count;
+   if(energy>s.peak){s.at=a.impact;s.peak=energy;s.material=b.material;}
+   return;
+  }
+  if(s.energy<weakest->energy)weakest=&s;
+ }
+ // Preserve distinct source positions even at capacity.
+ if(energy>weakest->energy)*weakest={a.impact,energy,energy,b.material,1};
+}
+void tick(float dt){
+ ++frame;contacts=0;
+ #ifdef TEST_NATIVE06
+ double structureStart=now();
+ #endif
+ stepStructure();stepCuts();Structure::exhaust06();
+ #ifdef TEST_NATIVE06
+ Monitor06::frame.structure+=1000*(now()-structureStart);
+ #endif
+ if(moving==0||dt<=0)return;
+ #ifdef STREET_KIT
+ Terrain::reindex06();
+ #endif
+ delta=dt;int count=live06.n;
+ answers.need(bodies.n);answers.n=bodies.n;
+ Broadphase::cached=moving>=1800&&parts.n<=524288;
+ if(Broadphase::cached){Broadphase::transformed.need(parts.n);Broadphase::transformed.n=parts.n;}
+#ifdef PHYS_TIMINGS
+ double t=now();
+ parallel(count,64,advance);advanceMs=1000*(now()-t);t=now();
+ indexBodies();Dense06::prepare();indexMs=1000*(now()-t);t=now();
+ parallel(count,12,solve);solveMs=1000*(now()-t);
+ #ifdef TEST_NATIVE06
+ Monitor06::frame.advance+=advanceMs;Monitor06::frame.index+=indexMs;Monitor06::frame.solve+=solveMs;
+ #endif
+#else
+ parallel(count,64,advance);indexBodies();Dense06::prepare();parallel(count,12,solve);
+#endif
+ const int load=moving>12000?2:moving>3600?1:0;
+ int dust=0,plumes=0;
+ #ifdef STREET_KIT
+ int hardRow=-1;V hardPoint{};float hardEnergy=1200.f;
+ #endif
+ for(int ix=0;ix<count;ix++){int i=live06[ix];
+  auto& b=bodies[i];if(b.asleep)continue;
+  auto& a=answers[i];contacts+=a.count;
+  if(trackLandings&&a.force>2.f)recordLanding(i,b,a);
+  #ifdef STREET_KIT
+  // Use the strongest actual downward contact of this step. The normal
+  // speed excludes fast lateral scraping and the mass gate rejects chips.
+  if(a.struck>=0&&a.force>14.f&&a.normal.y>.8f&&!b.chip&&b.mass>=1.4f){
+   float energy=mn(b.mass,16.f)*a.force*a.force;
+   auto& src=boxes[a.struck];
+   if(energy>hardEnergy&&(Terrain::paved06(src)||(!src.group&&(src.flags&255)==1))){
+    hardEnergy=energy;hardRow=a.struck;hardPoint=a.impact;
+   }
+  }
+  #endif
+  if(a.count&&a.force<4.5f&&dot(a.velocity,a.velocity)<6.25f){
+   ++b.friction;
+   if(b.friction>=10){b.spinPitch*=.75f;b.roll*=.75f;b.spin*=.75f;}
+  }else b.friction=0;
+  bool peel=b.core&&(a.release||a.floor);
+  if(peel&&fronts[b.group].eccentric&&a.force<2.f&&b.age<.34f&&b.p.y>fronts[b.group].pivot.y+3.f&&len(a.offset)<.08f){
+   // Keep the first angular impulse on glancing contacts. Higher-energy
+   // contacts still release the actual subassembly immediately.
+   peel=false;b.rest=b.quiet=0;
+  }
+  if(peel)b.core=false;
+  b.p+=a.offset;b.v=a.velocity;
+  if(peel){
+   auto& w=fronts[b.group];V out=norm(V{b.p.x-w.pivot.x,0,b.p.z-w.pivot.z});
+   float e=mn(10.f,mx(-b.v.y,a.force)*.51f),fraction=noise(i*127u);
+   b.v+=out*(e*(.22f+.75f*fraction));b.v.y+=mx(-b.v.y,0)*.09f*fraction;
+   b.roll+=(noise(177u*i)-.5f)*3.6f;b.spin+=(noise(51u*i)-.5f)*3.5f;
+  }
+  // Contacts in a compressed pile may alternate sides every tick. Let
+  // these settle only while still supported and within a small envelope.
+  V drift=b.p-b.restPoint;
+  if(dot(drift,drift)>.0144f||dot(b.v,b.v)>3.2f||a.force>2.f||!a.count){
+   b.restPoint=b.p;b.quiet=0;
+  }else ++b.quiet;
+  if(a.floor){
+   if(a.support<0||b.v.y>-1.3f){
+    b.v.x*=.76f;b.v.z*=.76f;b.spinPitch*=.73f;b.roll*=.73f;b.spin*=.76f;
+   }
+   b.anchor=a.support;b.rest+=2;
+   if(((b.rest>=20&&dot(b.v,b.v)<.14f)||(b.rest>72&&dot(b.v,b.v)<1.f)||b.quiet>=25)&&rooted(b,i)){
+    b.asleep=true;b.v={};b.spinPitch=b.spin=b.roll=0;
+    if(b.anchor>=0)b.restPoint=bodies[b.anchor].p;
+   }
+  }else if(a.count&&b.rest>0&&dot(b.v,b.v)<1.f)b.rest--;
+  else b.rest=0;
+  if(a.floor&&a.force>9&&b.mass>1.2f&&plumes<3){
+   // Pressure rolls out along the ground, following the landing's tangent.
+   V sweep=b.v-a.normal*dot(a.normal,b.v);
+   if(len(sweep)<1)sweep={noise(i)*2-1,0,noise(i+5)*2-1};
+   float power=clamp(a.force*.033f+b.mass*.024f,.43f,1.f);
+   puff({a.impact,power,boxes[b.base].rgb,U(b.material)|PuffVisualOnly|131072u,norm(sweep)*(16*power)});
+   ++plumes;
+  }
+  if(a.force>5.f&&dust<16-3*load){
+   auto& src=boxes[b.base];
+   puff({a.impact,mn(1.f,a.force*.056f),src.rgb,(src.flags&255)|PuffVisualOnly,b.v*.41f+a.normal*mn(8.f,a.force*.24f)});
+   dust++;
+  }
+ }
+ // Wake only after every velocity has committed. Traversal order never
+ // depends on lane scheduling. Dynamic storage may grow in the last pass.
+ for(int ix=0;ix<count;ix++){int i=live06[ix];
+  auto& a=answers[i];auto& b=bodies[i];
+  if(a.count&&a.wake>=0&&a.force>6.f){
+   auto& t=bodies[a.wake];
+   if(t.asleep&&!t.pinned&&t.mass<b.mass*5.f){
+    changed06(a.wake);t.asleep=false;t.rest=t.quiet=0;t.v-=a.normal*mn(3.f,.25f*a.force*b.mass/(b.mass+t.mass));
+   }
+  }
+ }
+ int breaks=0;
+ for(int ix=0;ix<count&&breaks<6-2*load;ix++){int i=live06[ix];
+  auto& a=answers[i];if(a.force<7)continue;
+  auto& b=bodies[i];if(b.chip||b.mass<.24f||b.age<.15f)continue;
+  int pin=a.wake>=0&&bodies[a.wake].pinned?a.wake:-1;
+  int row=pin<0?a.struck:bodies[pin].base;
+  if(row<0)continue;
+  auto& target=boxes[row];int other=target.group/100,storey=target.group%100;
+  if(!other||target.flags&(512|2048|4096|16384))continue;
+  if(other==b.owner&&(storey>=b.story||a.normal.y<.48f))continue;
+  // Only the normal component can break the bearing. An intact slab can
+  // catch a panel that would drive straight through glass or a cut lintel.
+  float depth=dot(mag(a.normal),pin<0?target.s:bodies[pin].half*2);
+  float resistance=(.24f+mn(depth,1.6f))*hardness06(target.flags);
+  float energy=mn(b.mass,12.f)*a.force*a.force;
+  if(energy<resistance*175.f)continue;
+  float radius=clamp(.28f+.024f*__builtin_sqrtf(energy/mx(.14f,resistance)),.33f,1.46f);
+  if(breakRow(row,a.impact,-a.normal*mn(10.f,.34f*a.force),radius,pin)){
+   ++breaks;structureShock(other,storey,clamp(energy*.00067f,.12f,.92f));
+  }
+ }
+ // Recut after both contact passes. Never reallocate a body under a worker.
+ int chips=0;
+ for(int ix=0;ix<count;ix++){int i=live06[ix];
+  auto& a=answers[i];if(a.force<8)continue;
+  auto& b=bodies[i];
+  if(a.floor&&b.owner>0&&b.story>0&&b.freeAt>0&&!(b.lane&7)&&!b.chip&&b.mass>1.5f)
+   structureShock(b.owner,b.story-1,clamp(a.force*.018f,.12f,.84f));
+  if(chips<5-2*load&&a.force>14+load*3&&b.mass>.28f+.48f*load&&!b.core&&!b.pinned&&!b.chip&&b.age>.22f){
+   V pt=a.impact;
+   if(fractureBody(i,pt,-a.normal*a.force,clamp(a.force*.023f,.23f,.94f)))++chips;
+  }
+ }
+ #ifdef STREET_KIT
+ // Terrain can wake sleepers and reallocate body storage. Commit only
+ // after the last pass using live06 and answers, before refreshing links.
+ if(hardRow>=0)Terrain::landing06(hardRow,hardPoint,hardEnergy);
+ #endif
+ assess();updateCounts();
+}
+float blend=1.f;
+static Pool<Draw> models;
+static bool dirty=true;
+#ifdef LONDON_PLUS
+#include "batch06.inc"
+#endif
+static void transforms(int lo,int hi){
+ for(int ix=lo;ix<hi;ix++){int i=paint06[ix];
+  auto& b=bodies[i];float yaw=b.yaw,tilt=b.tilt,pitch=b.pitch;V p=b.p;Basis r=b.r;
+  if(!b.asleep&&blend<1){
+   p=b.prev+(b.p-b.prev)*blend;
+   yaw=b.oldYaw+(b.yaw-b.oldYaw)*blend;tilt=b.oldTilt+(b.tilt-b.oldTilt)*blend;
+   pitch=b.oldPitch+(b.pitch-b.oldPitch)*blend;r=rotation(yaw,tilt,pitch);
+  }
+  int previous=-1;
+  for(int k=b.first;k>=0;k=parts[k].next){
+   #ifdef LONDON_PLUS
+   if(previous!=k/256){previous=k/256;__atomic_store_n(&view06[previous].changed,1,__ATOMIC_RELAXED);}
+   #endif
+   auto& a=parts[k];auto& src=boxes[a.src];
+   U flags=a.paint?a.paint>>24:src.flags;
+   #ifdef LONDON_PLUS
+   if(!a.paint&&a.src<4143488)flags|=Details::tapers[a.src];
+   if(!a.paint&&Details::rotated(a.src)&&ab(a.h.x-.5f*src.s.x)<.001f&&ab(a.h.z-.5f*src.s.z)<.001f){
+    auto& q=Details::pose(a.src);
+    models[k]={p+r.turn(a.at-b.center),q.h,src.rgb|(b.pinned?0x03000000u:0x01000000u),flags,yaw+q.yaw,tilt+q.tilt};continue;
+   }
+   #endif
+   U tint=(a.paint?a.paint&0xffffffu:src.rgb)|(b.pinned?0x03000000u:0x01000000u)|(b.chip?0x04000000u:0);
+   if(pitch!=0&&!(flags>>16)&&(flags&49152u)!=49152u){
+    float angle=pitch-6.28318531f*fl((pitch+3.14159265f)/6.28318531f);
+    tint|=0x08000000u;flags|=U(int(angle*8192.f))<<16;
+   }
+   models[k]={p+r.turn(a.at-b.center),a.h,tint,flags,yaw,tilt};
+  }
+ }
+}
+static void drawEdges06(){
+ for(int k=0;k<Patch::seams.n;k++){
+  const auto& e=Patch::seams[k];const Draw& m=models[e.part];
+  if(!Patch::present(e))continue;
+  V local=e.from-parts[e.part].at;
+  float pitch=(m.rgb&0x08000000u)?(int(m.mat)>>16)/8192.f:0;
+  auto basis=rotation(m.yaw,m.tilt,pitch);
+  V p=m.p+basis.turn(local);
+  #ifdef LONDON_PLUS
+  V d=p-camera.eye;float sq=dot(d,d);
+  if(sq>(e.kind?105.f*105:64.f*64)||!inView(d,1,sq))continue;
+  #endif
+  V run=basis.turn(e.run),bend=basis.turn(e.bend);
+  float progress=clamp((frame-e.born+blend)*.13f,.08f,1);
+  auto line=[](V from,V to,float r,U colour,U material){
+   V span=to-from;float length=len(span);if(length<.005f)return;
+   float flatLength=__builtin_sqrtf(span.x*span.x+span.z*span.z);
+   emit({(from+to)*.5f,{length*.5f+.002f,r,r},colour,material,atan2f(-span.z,span.x),atan2f(span.y,flatLength)});
+  };
+  if(e.kind){
+   bool wood=e.kind==2;U colour=wood?0xbf9165:0x684837,material=wood?6:4;
+   V elbow=p+run*.53f;
+   line(p,elbow,wood?.015f:.011f,colour,material);
+   line(elbow,p+run+bend*progress,wood?.008f:.011f,wood?0xd2a779:0x7e5b43,material);
+  }else{
+   bool glass=(m.mat&255)==5;
+   U colour=glass?0xadc6cd:0x302925;
+   V edge=p;
+   for(int j=1;j<=5;j++){
+    float t=mn(progress,j*.2f);
+    V tip=p+run*t+bend*(noise(e.part*913u+j)*1.9f-.95f);
+    line(edge,tip,.011f-.00134f*j,colour,7);
+    if(j==2&&t>.37f)line(tip,p+run*.51f-bend*.93f,.0038f,colour,7);
+    edge=tip;if(t>=progress)break;
+   }
+  }
+ }
+}
+void draw(){
+ models.need(parts.n);models.n=parts.n;paint06.n=0;
+ for(int p=0;p<pages.n;p++){
+  auto& pg=pages[p];U mask=pg.paint|pg.awake;
+  for(;mask;mask&=mask-1)paint06.add(32*p+__builtin_ctz(mask));
+  pg.paint=0;
+ }
+ #ifdef LONDON_PLUS
+ int count=(parts.n+255)/256;
+ view06.need(count);view06.n=count;
+ if(paint06.n)parallel(paint06.n,128,transforms);
+ parallel(count,4,select06);
+ for(int j=0;j<count;j++){auto& b=view06[j];b.start=submitted;submitted+=b.n;}
+ if(submitted>MAX_DRAW){overflowCount+=submitted-MAX_DRAW;submitted=MAX_DRAW;}
+ parallel(count,4,submit06);
+ for(int j=0;j<count;j++)for(int i=0;i<view06[j].details;i++){
+  int k=256*j+view06[j].dress[i];Details::Joinery06::fragments(parts[k].src,parts[k].at,models[k]);
+ }
+ #else
+ parallel(paint06.n,128,transforms);
+ for(int k=0;k<models.n;k++)emit(models[k]);
+ #endif
+ dirty=false;
+ drawEdges06();
+}
+static int raySource=-1;
+bool ray(V o,V dir,float& distance,V& normal){
+ raySource=-1;
+ bool found=false;
+ for(int i=0;i<bodies.n;i++){
+  V n;
+  if(i%spanSize==0){auto& s=spans[i/spanSize];float end=distance;if(!rayBox(o,dir,s.p,s.h,end,n)){i+=spanSize-1;continue;}}
+  auto& b=bodies[i];float end=distance;
+  if(!rayBox(o,dir,b.p,b.ext+V{.002f,.002f,.002f},end,n))continue;
+  V p=b.center+b.r.back(o-b.p),d=b.r.back(dir);
+  for(int k=b.first;k>=0;k=parts[k].next){
+   auto& a=parts[k];
+   if(rayBox(p,d,a.at,a.h,distance,n)){raySource=a.paint?-1:a.src;normal=b.r.turn(n);found=true;}
+  }
+ }
+ return found;
+}
+// A boot or shin can displace loose light rubble. Character motion remains
+// blocked until the contact separates. Large or attached pieces do not move.
+int nudge(V p,V direction){
+ int n=0;V h={.29f,.85f,.29f};
+ for(int i=0;i<bodies.n;i++){
+  if(i%spanSize==0){auto& s=spans[i/spanSize];if(!together(s.p-p,s.h+h)){i+=spanSize-1;continue;}}
+  auto& b=bodies[i];if(!together(b.p-p,b.ext+h)||b.core||b.pinned||b.mass>.18f||len(b.half)>.53f||dot(b.v,b.v)>1.5f)continue;
+  V diff=b.p-p;float side=direction.x*diff.z-direction.z*diff.x>=0?1.f:-1.f;
+  V out=V{-direction.z*side,.36f,direction.x*side};
+  b.v+=direction*1.7f+out*(1.4f+.85f*noise(i));b.spin+=side*2.3f;
+  changed06(i);b.asleep=false;b.rest=b.friction=b.quiet=0;b.anchor=-1;++n;
+ }
+ if(n)updateCounts();return n;
+}
+bool overlap(V p,V half){
+ for(int i=0;i<bodies.n;i++){
+  if(i%spanSize==0){auto& s=spans[i/spanSize];if(!together(s.p-p,s.h+half)){i+=spanSize-1;continue;}}
+  auto& b=bodies[i];if(!together(b.p-p,b.ext+half))continue;
+  for(int k=b.first;k>=0;k=parts[k].next){
+   auto& a=parts[k];V n;float depth;
+   if(intersect(world(b,a)-p,b.r,a.h,flat,half,n,depth)&&depth>.001f)return true;
+  }
+ }
+ return false;
+}
+float floor(V p,float down){
+ float top=-1000;
+ for(int i=0;i<bodies.n;i++){
+  if(i%spanSize==0){auto& s=spans[i/spanSize];if(ab(p.x-s.p.x)>s.h.x||ab(p.z-s.p.z)>s.h.z||s.p.y+s.h.y<p.y-down||s.p.y-s.h.y>p.y){i+=spanSize-1;continue;}}
+  auto& b=bodies[i];
+  if(ab(p.x-b.p.x)>b.ext.x||ab(p.z-b.p.z)>b.ext.z||b.p.y+b.ext.y<p.y-down||b.p.y-b.ext.y>p.y)continue;
+  V q=b.center+b.r.back(p-b.p),d=b.r.back({0,1,0});
+  for(int k=b.first;k>=0;k=parts[k].next){
+   auto& a=parts[k];float lo=-1.e8f,hi=1.e8f;
+   for(int j=0;j<3;j++){
+    float x=axis(q-a.at,j),h=axis(a.h,j),u=axis(d,j);
+    if(ab(u)<.000001f){if(ab(x)>h){lo=1;hi=-1;break;}continue;}
+    float c=-x/u,w=h/ab(u);lo=mx(lo,c-w);hi=mn(hi,c+w);
+   }
+   if(hi>=lo&&hi<=.0001f&&hi>=-down)top=mx(top,p.y+hi);
+  }
+ }
+ return top;
+}
+U digest(){
+ U hash=2166136261u;
+ auto feed=[&](U u){hash=(hash^u)*16777619u;};
+ auto real=[&](float f){U u;__builtin_memcpy(&u,&f,sizeof(U));feed(u);};
+ feed(frame);feed(pieces);feed(towers);
+ for(int i=0;i<bodies.n;i++){
+  auto& b=bodies[i];feed(b.base);feed(b.rest);feed(b.anchor);feed(b.core+2*b.asleep+4*b.pinned);
+  real(b.p.x);real(b.p.y);real(b.p.z);real(b.v.x);real(b.v.y);real(b.v.z);
+  real(b.pitch);real(b.spinPitch);real(b.tilt);real(b.yaw);real(b.spin);real(b.roll);
+ }
+ return hash;
+}
