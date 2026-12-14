@@ -104,9 +104,10 @@ void loadCity(){
 }
 constexpr int MAX_DRAW=2200000;
 Draw *visible;int submitted,staticCount,overflowCount;
-Puff events[8192];int eventCount;U totalEvents;
+constexpr int MAX_EVENTS=32768;
+Puff events[MAX_EVENTS];int eventCount;U totalEvents;
 Camera camera;
-void puff(Puff p){if(eventCount<8192)events[eventCount++]=p;++totalEvents;}
+void puff(Puff p){if(eventCount<MAX_EVENTS)events[eventCount++]=p;++totalEvents;}
 inline bool inView(V d,float r,float sq){
  if(sq<75*75)return true;
  float z=dot(d,camera.dir);
@@ -124,3 +125,4 @@ template<class F>void nearStatics06(F fn);
 #include "detail.inc"
 #endif
 #include "visibility06.inc"
+

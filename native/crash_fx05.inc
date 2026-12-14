@@ -78,6 +78,14 @@ void crashFlash(V at,V velocity,float strength,int material){
  // turf outwards in an asymmetric bow aligned with the incoming motion.
  puff({at,.36f+.61f*s,0xd7e2ee,4,velocity});
  if(s>.23f)puff({at+up*.27f,.22f+.57f*s,0xaadcea,5,velocity});
+ // Dust-masking plume: thick haze ring at break/landing point hides
+ // cheap tumbling chunks and the rubble swap underneath.
+ for(int j=0;j<10+int(26*s);j++){
+  U key=seed+U(j*97+13);
+  float ang=noise(key)*6.28318f,rad=(.4f+2.6f*noise(key+1))*(.35f+s);
+  V p=at+across*(cosf(ang)*rad)+f*(sinf(ang)*rad*.7f)+up*(.15f+.9f*noise(key+2)*s);
+  puff({p,.55f+.75f*s,soil?0x9a7d5c:0x8e8378,CrashFX::haze,velocity*.25f});
+ }
  int n=3+int(12*s);
  for(int j=0;j<n;j++){
   U key=seed+U(j*41);

@@ -19,6 +19,7 @@ namespace GPU {
  X(void,DepthFunc,(U)) X(void,DepthMask,(B)) X(void,BlendFunc,(U,U)) X(void,PolygonOffset,(float,float)) \
  X(void,GenVertexArrays,(int,U*)) X(void,BindVertexArray,(U)) X(void,GenBuffers,(int,U*)) \
  X(void,BindBuffer,(U,U)) X(void,BindBufferBase,(U,U,U)) X(void,BufferData,(U,size_t,const void*,U)) \
+ X(void,BufferSubData,(U,ptrdiff_t,size_t,const void*)) \
  X(void,EnableVertexAttribArray,(U)) X(void,VertexAttribDivisor,(U,U)) \
  X(void,VertexAttribPointer,(U,int,U,B,int,const void*)) X(void,VertexAttribIPointer,(U,int,U,int,const void*)) \
  X(void,DrawArrays,(U,int,int)) X(void,DrawArraysInstanced,(U,int,int,int)) \
@@ -71,7 +72,7 @@ struct Frame {
 static_assert(sizeof(Frame)==528&&sizeof(Draw)==40);
 struct Burst {V p;float strength;U rgb,mat;float birth,salt;V velocity;};
 static_assert(sizeof(Burst)==44);
-constexpr int CAP=8192;
+constexpr int CAP=32768; // dust-masking: 4x burst history
 static Burst history[CAP],seen[CAP];
 static int visibleBursts,activeFlakes;
 static int used;
@@ -1055,13 +1056,16 @@ void main(){
   float ao=clamp(occ*.106*(1.-smoothstep(74.,185.,z)),0.,.46);
   c*=1.-ao*vec3(1.04,1.,.93);
  }
- vec3 glow=max(vec3(0.),(w+e+n+s)*.25-.74);
- if(skyState.w>.2||wideData.z>0.){
-  vec3 halo=readColour(vec2(3.,1.))+readColour(vec2(-3.,-1.))+
-            readColour(vec2(-1.,3.))+readColour(vec2(1.,-3.));
-  glow+=max(vec3(0.),halo*.25-.255)*.72;
- }
- c+=.068*glow;
+ // Emissive bloom: multi-radius bright-pass halo, always on so signs,
+ // windows and shop interiors glow in daylight too, stronger at dusk.
+ vec3 glow=max(vec3(0.),(w+e+n+s)*.25-.62);
+ vec3 halo=readColour(vec2(3.,1.))+readColour(vec2(-3.,-1.))+
+           readColour(vec2(-1.,3.))+readColour(vec2(1.,-3.));
+ glow+=max(vec3(0.),halo*.25-.24)*.85;
+ vec3 halo2=readColour(vec2(7.,2.))+readColour(vec2(-7.,-2.))+
+            readColour(vec2(-2.,7.))+readColour(vec2(2.,-7.));
+ glow+=max(vec3(0.),halo2*.25-.30)*.45;
+ c+=glow*(.055+.075*skyState.w);
  c*=1.015+.129*skyState.w;
  c=clamp(c*(2.51*c+.03)/(c*(2.43*c+.59)+.14),0.,1.);
  c=pow(c,vec3(.454545));
@@ -1120,6 +1124,10 @@ static void setupStreams(){
  BindBuffer(ELEMENTS,indices);
  };
  boxes(boxVao,boxStream);boxes(glassVao,glassStream);boxes(roofVao,roofStream);
+ // Persistent city instance buffer: allocate max once, update in place
+ // with BufferSubData each eye instead of reallocating/orphaning per frame.
+ BindBuffer(ARRAY,boxStream);
+ BufferData(ARRAY,size_t(MAX_DRAW)*sizeof(Draw),nullptr,STREAM);
  // The two extra sloped sides of tapered roofs may face the eye or sun together.
  constexpr B order[]={0,1,2,2,1,3, 4,5,6,6,5,7, 8,9,10,10,9,11, 12,13,14,14,13,15,20,21,22,22,21,23};
  BufferData(ELEMENTS,sizeof(order),order,0x88e4);
@@ -1419,7 +1427,7 @@ static void renderBursts(Camera cam,float t){
   if(!(b.mat&131072u)&&b.mat!=257u&&(age<=1.22f||((b.mat&255u)==7u&&age<2.26f))){
    seen[live++]=b;
    activeFlakes+=age<=1.22f?48:9;
-  }else if(age<1.22f+1.75f*b.strength)seen[CAP-1-smoke++]=b;
+  }else if(age<1.22f+3.4f*b.strength)seen[CAP-1-smoke++]=b; // dust lingers to mask falling chunks/rubble swap
  }
  visibleBursts=live+smoke;
  if(!visibleBursts)return;
@@ -1473,7 +1481,7 @@ void frame(Camera cam,int width,int height,Draw*list,int count,Puff*events,int n
  }
  BindVertexArray(boxVao);
  BindBuffer(ARRAY,boxStream);
- if(count>0)BufferData(ARRAY,size_t(count)*sizeof(Draw),list,STREAM);
+ if(count>0)BufferSubData(ARRAY,0,size_t(count)*sizeof(Draw),list); // persistent buffer, dirty range only
  Disable(0x0c11);Disable(0x8db9);Disable(BLEND);
  ClipControl(0x8ca1,0x935f);
  Enable(CULL);Enable(DEPTH_TEST);DepthMask(1);
