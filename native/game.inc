@@ -187,7 +187,9 @@ void pointCamera(Camera cam,bool cursor,bool vehicles=false,const Flight::State*
 #include "save06.inc"
 #include "fire06.inc"
 namespace CarCuts {static void reset();static void sever(int,V,V,float,U);}
+namespace HavenLife {static void reset();static void rideTick();}
 void clearWorld(bool restoring=false){
+ HavenLife::reset();
  CarCuts::reset();
  if(!restoring)Tape::reset();
  fallMotion06[0]=fallMotion06[1]={};walkEase06[0]=walkEase06[1]=0;
@@ -370,7 +372,7 @@ void tick(){
  #ifdef TEST_NATIVE06
  Monitor06::frame.traffic+=1000*(now()-afterPhysics);
  #endif
- serviceTick();++simTick;Tape::after(live);
+ serviceTick();++simTick;if(merseyMode&&live)HavenLife::rideTick();Tape::after(live);
 }
 struct Pad{U serial;unsigned short buttons;B lt,rt;short lx,ly,rx,ry;};
 #include "sony06.inc"
@@ -382,7 +384,7 @@ void travel(float dt,float fwd,float side,bool boost,bool jump,int who){
  V dir=forward(user.yaw),right={-dir.z,0,dir.x};
  if(user.mode==0){
   V d=forward(user.yaw,user.pitch)*fwd+right*side+V{0,float(keys['E']-keys['Q']+!!(pad.buttons&512)-!!(pad.buttons&256)),0};
-  user.eye+=d*(dt*(boost?77:15));user.eye.y=clamp(user.eye.y,-4,680);return;
+  user.eye+=d*(dt*(boost?77:15));user.eye.y=clamp(user.eye.y,merseyMode?-9.f:-4.f,680);return;
  }
  bool car=user.mode==2;
  bool follow=!car&&user.grounded&&len(user.eye-lastFallEye06[who])<.01f;
@@ -443,7 +445,7 @@ void travel(float dt,float fwd,float side,bool boost,bool jump,int who){
  user.vy=mx(-42,user.vy-15.5f*dt);float foot=user.eye.y-h;
  V q=user.eye;q.y=foot+.39f;
  float floor=footing(q,1.0f+ab(user.vy*dt));
- if(floor< -4)floor=-3.85f;
+ if(floor<(merseyMode?-9.f:-4.f))floor=-3.85f;
  float next=foot+dt*user.vy;
  // Follow short descending steps while walking. At a ledge or after
  // jumping, keep the normal gravity and landing trajectory.
@@ -472,7 +474,10 @@ void travel(float dt,float fwd,float side,bool boost,bool jump,int who){
 #include "models06.inc"
 #include "street_life.inc"
 #include "mersey_life.inc"
-void carDraw(){if(merseyMode)HavenLife::draw();else if(!skiptonMode)StreetLife::draw();motorRoad();if(Flight::book.parked){
+#include "skipton_life.inc"
+void carDraw(){if(merseyMode)HavenLife::draw();else if(!skiptonMode)StreetLife::draw();
+ else SkiptonLife::draw();
+ motorRoad();if(Flight::book.parked){
   auto& p=Flight::book;motorBody(p.carState.choice,p.car.eye-V{0,1.12f,0},p.car.yaw,&p.carState);
  }if(user.mode==2)motorDraw(motorChoice);Flight::draw();Flight::details();Toy::draw();Sleigh::draw();Elves::draw();}
 
@@ -541,6 +546,7 @@ static void havenTravel(int i=-1){
  }
  visitRegion(false,p,q,"Kingshaven   /   M   Travel and tests");
  if(i>=55&&i<83)merseySelectCar(i-55);
+ if(i==47||i==84||i==85)notice("G / Triangle on the platform to ride");
 }
 static void havenStress(){
  for(int i=0;i<3;i++)bringDown(70000+i);
@@ -668,6 +674,7 @@ void inputSample06(float dt){
  if(watching){Camera c=Sleigh::chase(true);user.eye=c.eye;if(keys['W']||keys['S']||keys['A']||keys['D']||pressed['F']||pressed['V']||dragX||dragY)Holiday::find();}
  if(pressed['1'])spot(1);if(pressed['2'])spot(2);if(pressed['3'])spot(3);if(pressed['4'])spot(4);if(pressed['6'])spot(6);if(pressed['7'])spot(7);if(pressed['8'])spot(8);if(pressed['9'])spot(9);
  if(Flight::active()){if(!replay)Flight::controls(dt);consume();return;}
+ if(merseyMode&&HavenLife::rideInput(dt)){consume();return;}
  if(tap(32768)&&(user.mode==1||serviceBusy())){
   bool busy=serviceBusy();useService();if(serviceBusy()||busy){consume();return;}
  }
