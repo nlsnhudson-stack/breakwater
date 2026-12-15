@@ -140,6 +140,9 @@ static void upload(int id,int lod,Mesh& m){
  BufferData(ARRAY,sizeof(Kit::Vertex)*Kit::stream.n,Kit::stream.v,0x88e4);
  attribute(0,3,56,0);attribute(1,3,56,12);attribute(2,2,56,24);
  attribute(3,4,56,32);attribute(4,2,56,48);
+ // GPU::attribute defaults every slot to instanced. Positions, normals,
+ // swatches, axles and panel UVs must advance with the indexed vertex.
+ for(int a=0;a<5;a++)VertexAttribDivisor(a,0);
  BindBuffer(ARRAY,Coach::instances);
  for(int a=0;a<11;a++){attribute(5+a,4,sizeof(Coach::Instance),16*a);VertexAttribDivisor(5+a,1);}
  GenBuffers(1,&m.index);BindBuffer(ELEMENTS,m.index);
@@ -148,12 +151,25 @@ static void upload(int id,int lod,Mesh& m){
 static void pass(bool shadow){
  using namespace Render::GPU;
  Coach::pass(shadow);
- if(streetMode||!Coach::submittedCars)return;
+ if(streetMode)return;
+ static int framesLogged=0;
+ const bool trace=isTest&&!shadow&&framesLogged<3;
+ int submitted=0,parked=0,meshes=0,triangles=0;
+ if(trace)logline("LONDON TRAFFIC frame=%d coach=%d",++framesLogged,Coach::submittedCars);
+ if(!Coach::submittedCars)return;
  Disable(CULL);UseProgram(shadow?Coach::depth:Coach::shade);
  for(int i=0;i<9;i++)for(int lod=0;lod<3;lod++){
   auto& m=bank[i][lod];auto& batch=m.batch;
   if(!batch.n)continue;
   if(!m.vao)upload(i+9,lod,m);
+  if(trace){
+   int still=0;
+   for(int j=0;j<batch.n;j++)still+=batch[j].parked>0;
+   parked+=still;submitted+=batch.n;meshes++;
+   triangles+=int((m.opaque+m.glass)/3)*batch.n;
+   logline("LONDON TRAFFIC mesh=%d lod=%d vao=%u vbo=%u ebo=%u opaqueIndices=%u glassIndices=%u instances=%d parked=%d",
+           i+9,lod,m.vao,m.vertex,m.index,m.opaque,m.glass,batch.n,still);
+  }
   BindVertexArray(m.vao);BindBuffer(ARRAY,Coach::instances);
   BufferData(ARRAY,sizeof(Coach::Instance)*batch.n,batch.v,STREAM);
   DrawElementsInstanced(TRIS,m.opaque,UINT32,nullptr,batch.n);
@@ -164,6 +180,7 @@ static void pass(bool shadow){
   }
  }
  BindVertexArray(boxVao);Enable(CULL);
+ if(trace)logline("LONDON TRAFFIC batches=%d road=%d parked=%d triangles=%d",meshes,submitted-parked,parked,triangles);
 }
 static void begin(){
  if(streetMode){

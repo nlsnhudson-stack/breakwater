@@ -90,8 +90,7 @@ static void network(){
    for(int j=-3;j<=3;j++)if((ground[k+j]&Side)||(ground[k+j*width]&Axis))across=true;
    if(!across)continue;
    if(!(ground[k-1]&ground[k+1]&ground[k-width]&ground[k+width]&Road))continue;
-   F tile={p,1,0,0,0};
-   tile.b(b,.137f,-a,1,.202f,1,0x454e57,2);ground[k]|=Fixed;repaired=true;
+   ground[k]|=Fixed;repaired=true;
   }
   repairs+=repaired;
   if(marked)protectedCrossings++;
@@ -142,6 +141,18 @@ struct Junction {
  void init(F g,bool motor,int lane){
   f=g;drive=motor;route=lane;nearEdge=-100;farEdge=0;
   for(float& z:edge)z=-100;
+ }
+ float lip()const{
+  float left=nearEdge;
+  for(int k=2;k<=22;k++)if(edge[k]>-9)left=mn(left,edge[k]);
+  return clamp(left-.13f,-9.f,-.12f);
+ }
+ bool drop(const Box& b)const{
+  V v=b.p-f.o;
+  float x=v.x*f.dx+v.z*f.dz,z=v.x*f.dz-v.z*f.dx;
+  float w=.5f*(f.dx?b.s.x:b.s.z),d=.5f*(f.dx?b.s.z:b.s.x);
+  if(!drive)return ab(x)<1.58f+w&&z-d<nearEdge+3.25f&&z+d>farEdge-3.25f;
+  return ab(x)<2.625f+w&&z-d<10.8f&&z+d>lip()-4.f;
  }
  void survey(const Box& b,V h){
   V v=b.p-f.o;
@@ -195,8 +206,9 @@ static void postLamp(F p,int id,int leg){
  p.b(0,1.057f,.125f,.15f,.212f,.031f,iron,metal);
  lights[lightCount++]={p.o,atan2f(float(p.dz),float(-p.dx)),U(id),U(leg)};
 }
-static void tactile(F a,U colour){
- a.b(0,0,0,.84f,.028f,2.62f,colour);
+static void tactile(F a,U colour,float half){
+ // Abut the running surface even where the approach narrows beside a lamp.
+ a.b(0,-.266f,0,2*(3.16f-half)+.002f,.294f,2.62f,colour);
  for(int j=-10;j<=10;j++)for(int k=-3;k<=3;k++)
   a.b(k*.114f,.027f,j*.122f,.038f,.009f,.038f,tint(colour,15));
 }
@@ -205,31 +217,52 @@ static void crossing(Junction& m,int index){
  bool busy=m.route>=0;
  int signal=busy?2100+index:0;
  if(m.drive){
-  // A raised asphalt table caps the old kerb without cutting the map's
-  // stored pavement rows. Follow the angled road in quarter-metre strips.
-  float radius=index<LondonVillages::count?2.1f:2.61f;
+  // A continuous asphalt throat. The old kerb and footway have been
+  // physically dropped here. The approach to the parent road stays at
+  // carriageway level rather than climbing over a raised pavement.
+  // Leave room for the original lamp base at Grove Green and fence at
+  // Mill Square. The latter keeps its full width at the shared turn.
+  float half=index==4?2.49f:2.625f;
+  constexpr U asphalt=0x454e57;
+  bool mill=index==6,yew=index==LondonVillages::count+15;
   float z=4.5f;
   for(int j=8;j<=16;j++){
    if(!m.blocked[0][j+3]&&!m.blocked[1][j+3]){z=.5f*j;break;}
   }
+  // Yew Close turns off Mill Square at a right angle. The square owns
+  // their common 5.25 m box. Keep both crossings outside the swept turn.
+  if(mill)z=9.25f;
+  if(yew)z=8.5f;
   float end=z+1.72f;
-  for(int j=-10;j<=10;j++){
-   float x=.25f*j,lip=clamp(m.edge[j+12],-12,3)-.38f;
-   float w=.25f;
-   f.b(x,.103f,(lip+end)*.5f,w,.239f,end-lip,0x474f56,2);
-   for(int k=0;k<3;k++)f.b(x,.084f,lip-.162f-.324f*k,w,.222f-.038f*k,.324f,0x55595a,2);
+  float lip=m.lip();
+  if(mill&&lip< -1.30f){
+   f.b(.125f,.095f,(lip-1.30f)*.5f,5.f,.134f,-1.30f-lip,asphalt,2);
+   lip=-1.30f;
   }
-  for(int k=0;k<6;k++){
-   float w=5.25f+(radius*2-5.25f)*(k+1)/6;
-   f.b(0,.082f,end+.255f+k*.51f,w,.236f-.027f*k,.51f,0x55595a,2);
+  if(index==LondonVillages::count+12&&lip< -2.34f){
+   // Kingsmere flares alongside the bus shelter. Its glass and canopy
+   // stay over the boarding platform, outside the running surface.
+   f.b(-.378f,.095f,(lip-2.34f)*.5f,4.494f,.134f,-2.34f-lip,asphalt,2);
+   f.b(3.33f,-.025f,-4.55f,2.84f,.322f,4.32f,0xbdb7a9);
+   lip=-2.34f;
   }
-  for(int j=-2;j<=2;j++)f.b(j*1.04f,.342f,z,.508f,.009f,2.62f,chalk,lit);
+  if(yew){
+   // Carry the road around the corner on both sides of the shared box.
+   float edge=2.f-half;
+   if(lip<edge)f.b(0,.095f,(lip+edge)*.5f,2*half,.134f,edge-lip,asphalt,2);
+   lip=2.f+half;
+  }
+  f.b(0,.095f,(lip+end)*.5f,2*half,.134f,end-lip,asphalt,2);
+  float radius=index<LondonVillages::count?2.1f:2.61f;
+  f.b(0,.074f,end+.43f,2*radius,.125f,.86f,asphalt,2);
+  f.b(0,.074f,end+1.29f,2*radius,.097f,.86f,asphalt,2);
+  for(int j=-2;j<=2;j++)f.b(j*1.04f,.229f,z,.508f,.012f,2.62f,chalk,lit);
   for(int s=-1;s<=1;s+=2){
-   F curb=f.sub(3.16f*s,.342f,z);
-   tactile(curb,busy?0xab5347:0xe0c184);
+   F curb=f.sub(3.16f*s,.229f,z);
+   tactile(curb,busy?0xab5347:0xe0c184,half);
    for(int k=0;k<3;k++)for(int a=-1;a<=1;a+=2)
-    curb.b(0,-.16f,a*(1.485f+.35f*k),1.064f,.196f-.011f*k,.35f,stone);
-   for(int k=0;k<5;k++)f.b(s*(.27f+k*.51f),.342f,z-1.56f,.287f,.008f,.103f,chalk,lit);
+    curb.b(0,-.26f,a*(1.485f+.35f*k),2*(3.16f-half)+.002f,.296f+.022f*k,.35f,stone);
+   for(int k=0;k<5;k++)f.b(s*(.27f+k*.51f),.229f,z-1.56f,.287f,.008f,.103f,chalk,lit);
    if(!m.blocked[s>0][int(2*z)+3]){
     F p=curb.sub(0,.025f,1.5f,s==1?0:2);
     postLamp(p,signal,1);
@@ -252,17 +285,20 @@ static void crossing(Junction& m,int index){
   float a=m.nearEdge,b=m.farEdge;
   if(a-b<5||a-b>31)return;
   int n=int((a-b-.82f)/1.08f);
+  // Level the crossing bed between dropped kerbs, including the
+  // unsheared collision path of the parent street.
+  f.b(0,.094f,(a+b)*.5f,2.76f,.132f,a-b+1.6f,0x454e57,2);
   float step=(a-b-.82f)/n;
   U shear=U(int((f.dx?-slopeZ:4.f-slopeZ)*4096.f))<<16;
-  for(int j=0;j<n;j++)f.b(0,.212f,a-.41f-(j+.5f)*step,2.74f,.023f,step*.49f,chalk,lit|shear);
+  for(int j=0;j<n;j++)f.b(0,.23f,a-.41f-(j+.5f)*step,2.74f,.028f,step*.49f,chalk,lit|shear);
   for(int s=-1;s<=1;s+=2){
    float z=s>0?a:b;
-   for(int j=-5;j<=5;j++){
+   f.b(0,-.028f,z+s*.54f,2.75f,.265f,1.08f,busy?0xb35b48:0xdac098,shear);
+   for(int j=-5;j<=5;j++)for(int k=0;k<5;k++){
     float x=.25f*j;
-    f.b(x,.153f,z+s*.54f+slopeZ*x,.25f,.183f,1.08f,busy?0xb35b48:0xdac098);
-    for(int k=0;k<5;k++)f.b(x,.336f,z+s*(.12f+.19f*k)+slopeZ*x,.054f,.009f,.054f,stone);
+    f.b(x,.237f,z+s*(.12f+.19f*k)+slopeZ*x,.054f,.009f,.054f,stone);
    }
-   F post=f.sub(1.83f*s,.305f,z+s*.92f+slopeZ*1.83f*s,s>0?1:3);
+   F post=f.sub(1.83f*s,.218f,z+s*.92f+slopeZ*1.83f*s,s>0?1:3);
    postLamp(post,signal,0);
   }
   walks++;
@@ -354,6 +390,49 @@ static void generate(int n){
   if(p.y+h.y<=.365f&&(b.group||(b.flags&255)!=2))continue;
   for(auto& m:mouths)if(ab(p.x-m.f.o.x)<h.x+34&&ab(p.z-m.f.o.z)<h.z+34)m.survey(b,h);
  }
+ // Lower only the short unowned pavement slabs and fittings at a road
+ // opening. Preserve indices, paint and horizontal extents. In particular
+ // no hidden kerb collider survives under the mouth or stripes.
+ // Yew Close used to pass directly through the eight-piece parking
+ // meter. Move it intact onto the opposite pavement by translation in
+ // Z only, retaining the original row identities and map digest.
+ if(sourceCount>5627463&&boxes[5627456].rgb==0x263e51&&boxes[5627463].rgb==0xf5f0dc&&
+    boxes[5627182].rgb==0xb4a48f&&Outskirts::fronts[15]){
+  const Box& slab=boxes[5627182];const Box& foot=boxes[5627456];
+  V shift={0,slab.p.y+.5f*slab.s.y-foot.p.y+.5f*foot.s.y,slab.p.z-foot.p.z-1.04f};
+  for(int r=5627456;r<=5627463;r++)boxes[r].p+=shift;
+ }
+ // Leave the whole entrance clear up to the first Forest Way planter.
+ // Slide the two bays, planters and both parked vehicles as a unit.
+ if(Outskirts::fronts[25]){
+  F street=Outskirts::entry(Outskirts::streets[25]);
+  float first=Outskirts::streets[25].throat+16.6f;
+  for(int r=nbox;r<n;r++){
+   Box& b=boxes[r];V v=b.p-street.o;
+   float x=v.x*street.dx+v.z*street.dz,z=v.x*street.dz-v.z*street.dx;
+   if(x>-.40f||x< -2.69f||ab(z-first)>6.89f||b.p.y<.099f)continue;
+   b.p+=V{float(street.dz),0,-float(street.dx)}*.62f;
+  }
+ }
+ int lowered=0;
+ for(int r=0;r<sourceCount;r++){
+  Box& b=boxes[r];
+  if(b.group||!(b.flags&1024)||b.flags&16384||(b.flags&255)==2)continue;
+  float top=b.p.y+.5f*b.s.y;
+  if(top<.222f||top>.356f||b.s.x>9||b.s.z>9)continue;
+  for(auto& m:mouths){
+   if(m.nearEdge< -7||ab(b.p.x-m.f.o.x)>38||ab(b.p.z-m.f.o.z)>38||!m.drop(b))continue;
+   // Retain the low utility covers, their coloured insets and the
+   // reflector on the new running surface as complete assemblies.
+   if(r==7400728||r==7400729)break;
+   if(r>=5593506&&r<=5593508){b.p.y-=.066f;break;}
+   if(r>=5509387&&r<=5509388){b.p.y-=.070f;break;}
+   // Keep the vertical ordering of drain grilles, joints and kerb
+   // tops where part of an angled slab extends past the opening.
+   b.p.y+=.143f+.54f*(top-.222f)-top;lowered++;break;
+  }
+ }
+ logline("LONDON KERBS lowered=%d",lowered);
  for(int i=0;i<junctionCount;i++){
   auto& m=mouths[i];int j=i-LondonVillages::count;
   if(j<0){
@@ -369,6 +448,16 @@ static void generate(int n){
   }
  }
  network();
+ // At existing intersections remove the physical lip at its source
+ // instead of adding separate metre-wide caps over the old carriageway.
+ for(int r=0;r<sourceCount;r++){
+  Box& b=boxes[r];
+  if(b.group||b.flags!=1024||b.s.x>9||b.s.z>9)continue;
+  if(b.rgb!=0xbdb7a9&&b.rgb!=0xd2cbbb&&b.rgb!=0xafa99a&&b.rgb!=0xbdb7aa)continue;
+  float top=b.p.y+b.s.y*.5f;
+  if(top<.25f||top>.35f)continue;
+  if((at(b.p)&Fixed)!=0)b.p.y-=.128f;
+ }
  int original=0;
  for(int r=0;r<sourceCount;r++){
   const Box& b=boxes[r];
