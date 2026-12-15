@@ -148,15 +148,16 @@ static void storeFace(F f,const Plot& a,float h){
  if(a.rich&&(t==Local||t==Greggs||t==Tesco||t==Chips)){
   shopfront(f,t==Local?Pub:t==Greggs?Bakery:t==Tesco?Market:Chippy,r,h,c);return;
  }
- bool civic=t>=Practice||t<Corner;
- U edge=t==Hotel||t==Bistro?brass:t==Shell?red:chalk;
+ bool civic=a.tower()||t==Pier||t==Terminal;
+ U edge=t==Bistro?brass:t==Shell?red:chalk;
+ float top=t==Terminal&&a.rich?3.61f:h;
  for(int j=-1;j<=1;j+=2){
   float w=r-1.821f,x=j*(1.286f+w*.5f);
   f.b(j*(r-.2675f),0,.16f,.535f,h,.32f,c,brick|post);
   f.b(j*1.131f,0,.16f,.31f,h,.32f,c,brick|post);
   f.b(x,0,.16f,w,.462f,.32f,band,wood);
   f.b(x,.462f,.155f,w,2.168f,.084f,glass,pane);
-  f.b(x,2.63f,.16f,w,h-2.63f,.32f,c,brick);
+  f.b(x,2.63f,.16f,w,top-2.63f,.32f,c,brick);
   f.b(x,.385f,-.05f,w,.104f,.237f,edge,metal);
   if(a.rich){
    for(int i=-1;i<=1;i++)f.b(x+i*w*.25f,.461f,.089f,.053f,2.172f,.147f,band,metal);
@@ -169,7 +170,7 @@ static void storeFace(F f,const Plot& a,float h){
    if(t==TeaRoom||t==Bistro||t==Corner)shade(f.sub(x,0,0),w,band);
   }
  }
- f.b(0,2.63f,.16f,1.952f,h-2.63f,.32f,c,brick);
+ f.b(0,2.63f,.16f,1.952f,top-2.63f,.32f,c,brick);
  f.b(0,2.232f,.138f,1.952f,.401f,.085f,glass,pane);
  f.b(0,2.193f,.077f,1.952f,.078f,.167f,band,metal);
  f.b(0,2.639f,-.049f,2*r,.841f,.479f,band,metal);
@@ -179,16 +180,23 @@ static void storeFace(F f,const Plot& a,float h){
   f.b(0,2.442f,-.81f,4.434f,.158f,1.616f,band,metal);
   f.b(0,2.393f,-1.591f,4.337f,.079f,.068f,edge,lamp);
  }
- if(t==Hospital||t==Police){
-  for(int j=-1;j<=1;j+=2)f.b(j*(r-.269f),0,-.099f,.475f,2.714f,.219f,band,metal);
-  if(t==Hospital){
-   f.b(-r+.27f,1.223f,-.236f,.41f,.144f,.052f,cream,lit);
-   f.b(-r+.27f,1.09f,-.236f,.144f,.41f,.052f,cream,lit);
+ if(a.tower()){
+  for(int j=-1;j<=1;j+=2){
+   f.b(j*(r-.241f),0,-.189f,.457f,h,.458f,t==Tower?0xa76a51:steel,metal);
+   f.b(j*1.199f,0,-.844f,.213f,2.447f,.262f,t==Sky?brass:steel,metal);
+   f.b(j*1.199f,0,-.844f,.336f,.517f,.384f,iron);
+  }
+  f.b(0,2.639f,-.265f,r*.814f,.083f,.12f,brass,metal);
+ }
+ if(t==Currys){
+  for(int k=-5;k<=5;k++){
+   f.b(k*1.081f,3.788f,-.083f,.884f,.946f,.192f,iron,metal);
+   f.b(k*1.081f,3.864f,-.174f,.742f,.787f,.106f,0x596c76,pane);
   }
  }
  if(a.rich&&t==Terminal){
   // Glazed gate hall above the entrance, canopy trusses and kerb markers.
-  f.b(0,3.609f,-.07f,2*r-.316f,1.302f,.162f,0x3b647d,pane);
+  f.b(0,3.609f,.097f,2*r-.316f,1.502f,.126f,0x3b647d,pane);
   for(int k=-5;k<=5;k++){
    f.b(k*(r-.226f)*.2f,3.531f,-.136f,.11f,1.448f,.202f,steel,metal);
    f.b(k*(r-.226f)*.2f,4.826f,-.716f,.123f,.147f,1.57f,steel,metal);
@@ -255,33 +263,37 @@ static void bayDoors(F f,const Plot& a,float h){
  }
  if(a.t==Barn)for(int j=-1;j<=1;j+=2){
   f.b(j*4.409f,0,-.237f,2.782f,open,.134f,walnut,wood);
+  for(int k=-4;k<=4;k++)f.b(j*4.409f+.294f*k,0,-.317f,.056f,open,.033f,tint(walnut,11),wood);
+  for(int k=0;k<3;k++)f.b(j*5.587f,.292f+k*1.419f,-.396f,.386f,.073f,.083f,iron,metal);
+  f.b(j*5.911f,0,-.111f,.239f,h,.248f,oak,wood);
   for(int k=0;k<3;k++)f.b(j*4.409f,.271f+k*1.481f,-.337f,2.738f,.149f,.091f,oak,wood);
  }
 }
 static void upperFace(F f,const Plot& a,int level,float h){
  int n=a.n+level*17,t=a.t;float r=a.half();
  U c=tint(a.p.clay,int(hash(n)%17)-8);
- bool ribbon=t==DelBoy||t==Council||t==Hospital||t==Apartments||a.tower();
- if(a.rich&&!ribbon)upstairs(f,r,h,c,a.trim,n);
- else thinElevation(f,r,h,c,a.rich?4:2,ribbon);
+ if(a.tower()){officeFace(f,a,r,h,level,true);return;}
+ if(t==Council||t==DelBoy||t==Apartments){residences(f,a,level,h,c);return;}
+ if(t==Hospital){
+  courses(f,r,h,c,4,2.387f,.752f,2.618f,chalk,true,true);
+  f.b(0,h-.111f,-.055f,2*r,.173f,.237f,stone);
+  for(int j=-1;j<=1;j+=2)f.b(j*r*.5f,-.18f,-.077f,.402f,h+.18f,.221f,stone);
+  return;
+ }
+ bool oriel=(t==Paired||t==Villa||t==Local||t==TeaRoom||t==Hotel||t==Bistro)&&a.n%4!=0;
+ if(a.rich&&oriel)orielStorey(f,a,h,c,n);
+ else if(a.rich)upstairs(f,r,h,c,t==Lofts?iron:a.trim,n);
+ else thinElevation(f,r,h,c,2);
  if(a.house()&&a.rich)dressHouse(f,t==TownHouse||t==Manor?Townhouse:t==Villa?Detached:t==Paired?Semi:Terrace,r,level,n,c,a.trim);
- if(t==Council||t==DelBoy||t==Apartments){
-  float x=t==DelBoy?0:level%2?-2.616f:2.616f,w=t==DelBoy?2*r-.63f:5.393f;
-  f.b(x,-.169f,-.51f,w,.183f,1.266f,stone);
-  f.b(x,.103f,-1.057f,w,.826f,.126f,t==Apartments?glass:a.p.band,t==Apartments?pane:metal);
-  f.b(x,.937f,-1.055f,w,.084f,.159f,iron,metal);
-  for(int j=-1;j<=1;j+=2)f.b(x+j*(w*.5f-.049f),0,-.556f,.108f,.988f,1.072f,steel,metal);
-  if(a.rich){
-   for(int j=-2;j<=2;j++)f.b(x+j*w*.176f,.002f,-1.043f,.049f,.973f,.073f,iron,metal);
-   if(n%3==0)pot(f.sub(x+.997f,.014f,-.494f),.417f,0xb0683b,n);
-   if(n%4==1)f.b(x-1.463f,.09f,-.463f,.802f,.937f,.49f,accent(n),wood);
-  }
- }
  if(t==Lofts)for(int j=-2;j<=2;j++){
-  f.b(j*2.409f,-.18f,-.183f,.195f,storey,.285f,iron,metal);
-  f.b(j*2.409f,h-.33f,-.203f,.391f,.264f,.323f,iron,metal);
+  float x=j*(r*.5f-.051f);
+  f.b(x,-.18f,-.123f,.183f,storey,.264f,iron,metal);
+  f.b(x,h-.33f,-.156f,.388f,.26f,.302f,iron,metal);
  }
- if(t==Hotel)f.b(0,h-.177f,-.141f,2*r,.211f,.316f,stone);
+ if(t==Hotel||t==Practice||t==Police||t==Fire||t==School){
+  for(int j=-1;j<=1;j+=2)f.b(j*(r-.184f),-.18f,-.017f,.366f,storey,.163f,t==School?0xb9784f:pointing(a));
+  f.b(0,h-.177f,-.124f,2*r,.193f,.272f,pointing(a));
+ }
 }
 static void envelope(F f,const Plot& a,int level,float h){
  int t=a.t;float r=a.half();U c=a.p.clay;
@@ -289,51 +301,73 @@ static void envelope(F f,const Plot& a,int level,float h){
  else if(a.house())houseFace(f,a,h);
  else if(a.shed())bayDoors(f,a,h);
  else if(t==Church)churchDoor(f,a,h);
- else storeFace(f,a,h);
- F back=f.sub(0,0,depth,2);
- if(t==Rail||t==Terminal){
-  for(int j=-1;j<=1;j+=2)back.b(j*(r+1.214f)*.5f,0,.16f,r-1.214f,h,.32f,c,brick|post);
-  back.b(0,2.799f,.16f,2.428f,h-2.799f,.32f,c,brick);
- }else if(a.rich&&(level||a.house())&&!a.tower()&&t!=DelBoy)upstairs(back,r,h,c,a.trim,a.n+level*31,true);
- else if(a.tower()||t==DelBoy)thinElevation(back,r,h,c,2,true);
- else back.b(0,0,.16f,r*2,h,.32f,c,brick|post);
+ else if(courtEntry(t))entrance(f,a,h);
+ else{
+  storeFace(f,a,h);
+  if(t>=Corner&&t<=Agent)finishShop(f,a);
+ }
+ yardFace(f.sub(0,0,depth,2),a,level,h);
  for(int j=-1;j<=1;j+=2){
   F side=f.sub(j*r,0,5.25f,j<0?1:3);
   if(t==Church)lancets(side,h,c,a.rich);
-  else if(a.tower()||(a.rich&&(t==Hospital||t==Terminal||t==Hotel||t==School||t==Lofts))){
-   thinElevation(side,4.93f,h,c,a.rich?3:2,a.tower()||t==Terminal);
-  }else{
-   side.b(0,0,.142f,9.86f,h,.284f,c,brick|post);
-   if(a.rich){
-    side.b(0,0,.296f,9.86f,h,.028f,t==Local?0xc8b08e:0xe7dfd0);
-    side.b(0,0,.324f,9.86f,.132f,.029f,oak,wood);
-   }
-  }
-  if(a.tower())side.b(0,-.18f,-.068f,t==Sky?.64f:1.42f,h+.18f,.263f,a.p.band,metal);
-  if(a.shed())for(int k=-1;k<=1;k++)side.b(k*3.949f,0,-.064f,.184f,h,.218f,a.p.band,metal);
+  else if(a.tower())officeFace(side,a,4.93f,h,level,false);
+  else if(t==Hospital||t==Terminal||t==Hotel||t==School||t==Lofts||t==Warehouse||t==Factory){
+   bool mill=t==Warehouse||t==Factory;
+   laneLights(side,4.93f,h,c,t==Lofts||mill?iron:a.trim,3,mill?2.062f:1.54f,a.n+level,mill||t==Terminal);
+  }else if(t==Apartments||t==Council||t==DelBoy){
+   laneLights(side,4.93f,h,c,iron,2,t==DelBoy?1.054f:1.439f,a.n+level);
+   side.b(-3.749f*j,-.18f,-.018f,.681f,h+.18f,.077f,t==DelBoy?0x914534:tint(c,-33),brick);
+  }else ginnel(side,a,j,level,h,c);
+  if(a.shed())for(int k=-1;k<=1;k++)side.b(k*3.949f,0,.019f,.217f,h,.159f,tint(c,-33),brick);
  }
 }
 static void skyline(F f,const Plot& a){
  float r=a.half();int t=a.t,n=a.n;
  if(a.pitched()){
-  if(a.rich)roof(f,r,a.p.clay,n,t==Villa||t==Paired||t==Local||t==Bungalow,a.works());
+  if(a.rich)periodRoof(f,a);
   else{
    slope(f,0,0,5.25f,r*2+.147f,2.265f,11.051f,2*r,.369f,n%3?slate:0x88523d);
    if(a.house())f.b(r-1.254f,1.987f,5.25f,.768f,1.296f,.617f,a.p.clay,brick);
   }
  }else{
-  if(a.rich)modernRoof(f,r,Office);
+  if(t==Garage||t==Warehouse||t==Factory||t==Terminal||t==Currys)ridgeHall(f,a);
+  else if(t==Shell||t==Tesco){
+   slope(f,0,0,5.25f,r*2,1.443f,10.91f,2*r-3.273f,.271f,slate);
+   f.b(0,1.441f,5.25f,2*r-3.215f,.146f,.335f,0x8c503d,brick);
+   if(t==Tesco){
+    steppedFront(f,4.89f,a.p.clay,stone,3);
+    for(int j=-1;j<=1;j+=2)f.b(j*(r-.245f),-.171f,-.143f,.461f,.956f,.422f,a.p.clay,brick);
+   }
+  }else if(a.rich)modernRoof(f,r,Office);
   else f.b(0,0,5.25f,r*2,.387f,10.499f,steel,metal);
-  if(t==DelBoy||a.tower()){
-   f.b(1.468f,0,4.863f,4.973f,2.684f,4.713f,a.p.band,metal);
-   f.b(1.468f,2.684f,4.863f,5.136f,.17f,4.832f,steel,metal);
-   f.b(1.689f,2.853f,4.533f,.171f,4.611f,.171f,steel,metal);
-   f.b(1.689f,7.464f,4.533f,.211f,.213f,.211f,red,lamp);
-   for(int i=0;i<4;i++)f.b(1.689f,3.122f+i*.725f,4.535f,1.428f,.098f,.079f,steel,metal);
+  if(a.tower())pinnacle(f,a);
+  if(t==DelBoy||t==Apartments||t==Hospital){
+   bool old=t==DelBoy;
+   F head=f.sub(old?-r+1.543f:1.686f,0,old?2.736f:5.386f);
+   float w=old?2.831f:4.804f,h=old?3.541f:2.282f;
+   head.b(0,0,0,w,h,4.773f,old?0x914534:a.p.band,old?brick:metal);
+   head.b(0,h,0,w+.216f,.207f,4.918f,stone);
+   for(int k=0;k<5;k++)head.b(0,h-.943f+.138f*k,-2.409f,w-.824f,.077f,.089f,steel,metal);
+   if(old){
+    head.b(0,h+.189f,0,.117f,3.822f,.117f,steel,metal);
+    head.b(0,h+4.011f,0,.167f,.187f,.167f,red,lamp);
+    for(int k=0;k<4;k++)head.b(0,h+.366f+.714f*k,0,1.18f,.087f,.072f,steel,metal);
+   }else if(t==Apartments){
+    f.b(0,.58f,.685f,2*r-.631f,.081f,.113f,iron,metal);
+    f.b(0,1.166f,.685f,2*r-.631f,.081f,.113f,iron,metal);
+    for(int k=-4;k<=4;k++)f.b(k*(r-.394f)*.25f,0,.685f,.073f,1.224f,.079f,iron,metal);
+   }else steppedFront(f,5.224f,a.p.clay,stone,3);
   }
-  if(t==Sky)for(int j=-1;j<=1;j+=2){
-   f.b(j*(r-.76f),0,5.25f,.92f,3.94f,9.837f,0x537486,metal);
-   f.b(j*(r-.76f),3.94f,5.25f,.936f,.126f,9.839f,0x8ccfee,lit);
+  if(t==Pier){
+   steppedFront(f,8.271f,a.p.clay,0xf2d291,3);
+   for(int j=-1;j<=1;j+=2){
+    F turret=f.sub(j*(r-.967f),0,.618f);
+    turret.b(0,0,0,1.66f,1.452f,1.801f,a.p.band,metal);
+    turret.b(0,1.455f,0,1.896f,.182f,1.902f,cream);
+    slope(turret,0,1.637f,0,1.976f,1.617f,2.17f,.265f,.31f,teal,metal);
+    turret.b(0,3.254f,0,.096f,.964f,.096f,brass,metal);
+    turret.b(j*.252f,3.869f,0,.503f,.328f,.046f,red,wood);
+   }
   }
   if(t==Factory)for(int i=0;i<2;i++){
    float h=8.432f+i*3.036f;
@@ -349,6 +383,10 @@ static void skyline(F f,const Plot& a){
   clock.b(0,0,0,2.581f,2.481f,1.887f,a.p.clay,brick);
   clock.b(0,.17f,-.993f,2.073f,2.072f,.161f,iron,metal);
   clock.b(0,.296f,-1.088f,1.826f,1.826f,.052f,cream,lit);
+  for(int k=0;k<12;k++){
+   float u=k*.523599f;
+   clock.b(.797f*sinf(u),1.153f+.798f*cosf(u),-1.136f,.068f,.091f,.053f,iron,metal);
+  }
   clock.b(0,1.192f,-1.137f,.064f,.736f,.049f,iron,metal);
   clock.b(.226f,1.192f,-1.137f,.476f,.066f,.049f,iron,metal);
   slope(clock,0,2.481f,0,2.896f,1.234f,2.26f,.196f,.199f,teal,metal);

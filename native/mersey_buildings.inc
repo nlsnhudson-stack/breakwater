@@ -60,7 +60,11 @@ struct Plot {
  bool house()const{return t<=Manor;}
  bool tower()const{return t==Tower||t==Sky;}
  bool shed()const{return t==Garage||t==Fire||t==Warehouse||t==Factory||t==Barn;}
- bool pitched()const{return house()||t==Local||t==TownHouse||t==School||t==Church||t==Barn||t==Rail;}
+ bool pitched()const{
+  return house()||t==Council||t==Lofts||t==Corner||t==Greggs||t==Local||
+         (t>=TeaRoom&&t<=Agent)||t==Practice||t==Hotel||t==School||t==Police||
+         t==Fire||t==Church||t==Barn||t==Rail;
+ }
  float half()const{return p.half;}
  float height()const{return p.ground+(p.floors-1)*storey;}
  float setback()const{return house()?2.64f:t==Shell?6.16f:t==Local?2.025f:1.82f;}
@@ -72,6 +76,12 @@ static Plot plot(int type,int seed,bool rich){
  // Use an independent seed stream for the skyline so width and height
  // vary separately, with identical envelopes in both levels of detail.
  if(type==Sky)p.floors=23+int(hash(U(seed)^2303u)%18);
+ if(type==Apartments)p.clay=n%4==0?0xac5941:n%4==1?0xc9aa7b:n%4==2?0xd4c2a5:0x9f674e;
+ if(type==Council)p.clay=n%3?0x994a37:0xb78657;
+ if(type==Practice)p.clay=n%3?0xbb935f:0x974631;
+ if(type==Hospital)p.clay=0x9d5135;
+ if(type==Currys)p.clay=0x885846;
+ if(type==DelBoy)p.clay=n%2?0xb7afa2:0xbc9c87;
  // Branches keep the same stock and lettering. Their bay widths, joinery,
  // end displays and the state of the surrounding masonry follow the site.
  p.half+=.018f*(int(hash(n+27)%21)-10);
@@ -83,6 +93,8 @@ static Plot plot(int type,int seed,bool rich){
 #include "mersey_buildings_homes.inc"
 #include "mersey_buildings_shops.inc"
 #include "mersey_buildings_civic.inc"
+#include "mersey_frontage.inc"
+#include "mersey_buildings_roofs.inc"
 #include "mersey_buildings_shell.inc"
 #include "mersey_buildings_details.inc"
 static void fit(F f,const Plot& a,int level,float h){

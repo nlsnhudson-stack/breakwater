@@ -155,16 +155,35 @@ static void works(F f,const Plot& a,int level){
 static void churchDoor(F f,const Plot& a,float h){
  float r=a.half();U c=a.p.clay;
  for(int i=-1;i<=1;i+=2){
-  f.b(i*(r+1.163f)*.5f,0,.16f,r-1.163f,h,.32f,c,brick|post);
+  f.b(i*1.877f,0,.16f,1.428f,h,.32f,c,brick|post);
+  f.b(i*(r+3.791f)*.5f,0,.16f,r-3.791f,h,.32f,c,brick|post);
+  f.b(i*3.191f,0,.16f,1.2f,2.218f,.32f,c,brick);
+  f.b(i*3.191f,4.538f,.16f,1.2f,h-4.538f,.32f,c,brick);
   f.b(i*1.298f,0,-.166f,.289f,3.746f,.596f,stone,brick);
   f.b(i*1.062f,0,.617f,.133f,3.511f,1.164f,walnut,wood);
   f.b(i*(r-.703f),0,-.204f,.677f,h,.687f,tint(c,-23),brick);
   f.b(i*(r-.703f),0,-.278f,.896f,1.271f,.934f,tint(c,-11),brick);
+  for(int j=0;j<3;j++)f.b(i*(r-.703f),1.208f+j*2.047f,-.338f,.828f,.174f,.832f,stone);
+  F w=f.sub(i*3.191f,2.118f,-.08f);
+  w.b(0,0,.06f,.098f,2.431f,.412f,stone);
+  slope(w,0,2.414f,0,1.448f,.917f,.228f,.061f,.228f,stone,brick);
+  for(int j=-1;j<=1;j+=2){
+   w.b(j*.649f,0,.061f,.154f,2.431f,.412f,stone);
+   for(int k=0;k<4;k++){
+    U shades[]={0x355b93,0xa03334,0xe0a74a,0x347261};
+    w.b(j*.311f,.1f+k*.58f,.151f,.524f,.58f,.091f,shades[(k+j+1)%4],pane);
+   }
+   slope(w,j*.311f,2.413f,-.148f,.519f,.493f,.119f,.055f,.119f,0x475376,metal);
+  }
+  for(int k=1;k<=3;k++)w.b(0,.077f+k*.58f,-.023f,1.192f,.046f,.297f,iron,metal);
+  w.b(0,-.082f,-.097f,1.664f,.188f,.439f,stone);
  }
  f.b(0,3.54f,.16f,2.326f,h-3.54f,.32f,c,brick);
  f.b(0,3.549f,-.128f,2.938f,.324f,.594f,stone);
- f.b(0,4.325f,-.113f,.187f,1.549f,.221f,walnut,wood);
- f.b(0,5.208f,-.113f,1.282f,.194f,.221f,walnut,wood);
+ slope(f,0,3.873f,-.387f,3.026f,.975f,.552f,.139f,.552f,stone);
+ slope(f,0,3.922f,-.697f,2.471f,.737f,.087f,.128f,.087f,tint(c,-12),brick);
+ f.b(0,4.325f,-.766f,.187f,1.549f,.221f,walnut,wood);
+ f.b(0,5.208f,-.766f,1.282f,.194f,.221f,walnut,wood);
  if(a.rich)board(f.sub(-3.247f,1.027f,-.064f),a.p.title,2.144f,navy,cream);
 }
 static void thinElevation(F,float,float,U,int,bool);
