@@ -31,6 +31,7 @@ constexpr int count=sizeof(streets)/sizeof(Close);
 static int roads,houses,perRegion[4],fronts[count];
 static F samples[4];
 struct Lot {F f;int type,id;float width;};
+static Lot issued[1000];static int backRow[1000],prior;
 static F entry(const Close& s){
  // The survey numbers headings clockwise from south. F's +Z runs
  // towards decreasing world Z before rotation.
@@ -115,12 +116,17 @@ static void build(int index){
   // frontage index. Plant the rear garden on its own turf.
   a.b(0,-.223f,6.57f,2*house.width,.223f,13.14f,0xb6aea3);
   a.b(0,-.223f,15.195f,2*house.width,.223f,4.11f,0x7b914f,1);
+  int token=houses+j,path=length;
+  issued[token]=house;issued[token].f=a;backRow[token]=-1;
   merseyBuilding(a,house.type,house.id,true);
+  V back=a.at(0,.44f,16.761f);
+  for(int k=path;k<length;k++)if(out[k].rgb==0x875f45&&len(out[k].p-back)<.01f)backRow[token]=k;
  }
  perRegion[q]+=used;houses+=used;roads++;fronts[index]=used;
  if(out)logline("LONDON CLOSE %s x=%d z=%d orientation=%d houses=%d",s.name,s.x,s.z,s.turn,used);
 }
 static void generate(int n){
+ prior=n;
  if(Infill::plots>1000)return;
  int begin=length;
  Yards::survey(n);
@@ -155,5 +161,147 @@ static void generate(int n){
  if(length-begin>1650000)fail("London close budget");
  logline("LONDON OUTSKIRTS closes=%d houses=%d NW=%d NE=%d SW=%d SE=%d rows=%d",
          roads,houses,perRegion[0],perRegion[1],perRegion[2],perRegion[3],length-begin);
+}
+// Installed after villages so the public building line always has priority.
+static int parked,bays,gardens,allotments,glasshouses;
+static void park(F a,int turn,int seed){
+ int start=length;
+ // Use the cuttable parked fleet, not an actor on a stopped route. Keep
+ // the two smaller silhouettes and scale the track for the residential bays.
+ while(hash(seed)%3==2)seed++;
+ Haven::Grounds::parked(a.sub(0,0,0,turn).item(),seed);
+ for(int r=start;r<length;r++){
+  auto& b=out[r];
+  if(a.dx){b.p.x=a.o.x+(b.p.x-a.o.x)*.91f;b.s.x*=.91f;}
+  else{b.p.z=a.o.z+(b.p.z-a.o.z)*.91f;b.s.z*=.91f;}
+ }
+ parked++;
+}
+static void parking(int k){
+ const auto& s=streets[k];F f=entry(s);
+ // Scalloped groups of two along alternating kerbs. Leave the first
+ // ten metres, turning head and a full changeover length unobstructed.
+ int side=(k&1)?-1:1;
+ for(float z=s.throat+16.6f;z+7.f<s.end-14.f;z+=26.f){
+  U key=hash(k*197+int(z));F g=f.sub(side*1.554f,.136f,z).item();
+  g.b(0,0,0,2.062f,.007f,11.72f,0x636364,2);
+  for(int i=-6;i<=6;i++)g.b(-side*1.011f,.007f,i*.92f,.078f,.007f,.52f,0xe6e3d3,lit);
+  for(int i=-1;i<=1;i++)g.b(0,.007f,i*5.806f,2.062f,.007f,.085f,0xe6e3d3,lit);
+  for(int j=-1;j<=1;j+=2){
+   F stop=g.sub(0,.007f,j*6.377f);
+   stop.b(0,0,0,1.93f,.125f,.95f,0xbdb8a9);
+   stop.b(0,.125f,0,1.61f,.034f,.687f,soil,1);
+   for(int i=-2;i<=2;i++)stop.b(i*.291f,.159f,0,.36f,.267f+.039f*((i+3+k)%4),.485f,
+        tint(0x486332,6*(i+1)),leaf);
+   stop.b(-side*.825f,.125f,0,.089f,.684f,.089f,iron,metal);
+   stop.b(-side*.825f,.727f,0,.097f,.075f,.097f,0xe7ca68,lit);
+   int seed=int(hash(key+j)&0x7ffffffu);
+   if(j<0||key%3)park(g.sub(0,.008f,j*2.89f+.024f*(seed%11-5)),(seed&16)?0:2,seed);
+   bays++;
+  }
+  side=-side;
+ }
+}
+static void beds(F a,U h){
+ // Runner-bean canes and two rows of brassicas on sleeper-edged beds.
+ for(int j=-1;j<=1;j+=2){
+  F b=a.sub(j*.696f,0,0);
+  b.b(0,0,0,1.01f,.164f,2.64f,walnut,wood);
+  b.b(0,.164f,0,.918f,.021f,2.534f,soil,1);
+  for(int i=-2;i<=2;i++)for(int s=-1;s<=1;s+=2){
+   U c=tint(s<0?0x608543:0x48683a,int(hash(h+i*j+s)%27)-13);
+   b.b(s*.206f,.185f,i*.476f,.323f,.183f+.039f*(i+2),.372f,c,leaf);
+   b.b(s*.206f,.361f+.039f*(i+2),i*.476f,.187f,.085f,.23f,tint(c,32),leaf);
+  }
+  if(j>0){
+   for(int i=-1;i<=1;i++)b.b(0,.178f,1.188f*i,.047f,1.366f,.048f,oak,wood);
+   for(int i=0;i<3;i++)b.b(0,.68f+i*.411f,0,.044f,.038f,2.42f,oak,wood);
+  }
+ }
+ allotments++;
+}
+static void greenhouse(F a){
+ a.b(0,0,0,2.047f,.242f,2.633f,0x96533e,brick);
+ for(int j=-1;j<=1;j+=2){
+  F side=a.sub(j*.993f,0,0);
+  side.b(0,.242f,0,.034f,1.492f,2.61f,0x98b5ac,pane);
+  side.b(0,1.727f,0,.086f,.065f,2.71f,0x49665b,metal);
+  for(int i=-2;i<=2;i++)side.b(0,.232f,i*.641f,.067f,1.511f,.049f,0x49665b,metal);
+  a.b(j*.73f,.242f,-1.289f,.464f,1.479f,.031f,glass,pane);
+  a.b(j*.497f,.242f,-1.289f,.051f,1.494f,.064f,iron,metal);
+  a.b(j*.714f,.639f,0,.475f,.055f,2.385f,oak,wood);
+  for(int i=-2;i<=2;i++)a.b(j*.714f,.694f,.431f*i,.247f,.19f,.223f,0xb86e40,brick);
+ }
+ a.b(0,.242f,1.289f,1.974f,1.48f,.033f,glass,pane);
+ slope(a,0,1.732f,0,2.146f,.433f,2.717f,.089f,2.717f,0x709495,metal);
+ a.b(0,2.155f,0,.133f,.079f,2.791f,iron,metal);
+ glasshouses++;
+}
+static void extend(int j){
+ auto& lot=issued[j];F a=lot.f;U h=hash(lot.id*991);
+ if(backRow[j]<0)return;
+ float width=lot.width-.67f;
+ for(float run=10.6f+(h%7)*.58f;run>=5.9f;run-=2.36f){
+  F centre=a.sub(0,0,17.25f+run*.5f);
+  if(!available(centre,width+.126f,run*.5f))continue;
+  // Earlier lots may end back-to-back, behind a different street.
+  bool overlap=false;
+  for(int k=0;k<houses;k++)if(k!=j){
+   auto& b=issued[k];V d=centre.o-b.f.at(0,0,8.7f);
+   if(ab(d.x)<(b.f.dx?b.width:8.7f)+(a.dx?width:run*.5f)&&
+      ab(d.z)<(b.f.dx?8.7f:b.width)+(a.dx?run*.5f:width)){overlap=true;break;}
+  }
+  if(overlap)continue;
+  reserve(centre,width+.126f,run*.5f);
+  // Open an actual gate in the existing low rear fence. Preserve its
+  // original row, group and finish, and return the opposite panel.
+  Box& old=out[backRow[j]];
+  float r=.5f*mx(old.s.x,old.s.z),span=r-.66f;
+  old.p=a.at(-(r+.66f)*.5f,.44f,16.761f);
+  if(a.dx)old.s.x=span;else old.s.z=span;
+  a.b((r+.66f)*.5f,0,16.761f,span,.88f,.124f,old.rgb,wood);
+  centre.b(0,-.22f,0,width*2,.22f,run,0x708e47,1);
+  for(int side=-1;side<=1;side+=2){
+   F edge=centre.sub(side*width,0,-.235f,1);
+   if(h%3==1){
+    edge.b(0,0,0,run+.47f,.91f,.234f,0x46613a,leaf);
+   }else Yards::wall(edge,run+.47f,h+side,true);
+  }
+  Yards::wall(centre.sub(0,0,run*.5f-.15f),width*2,h,true);
+  for(int k=0;k<run-1;k++)a.b(0,.001f,17.6f+.895f*k,.714f,.023f,.629f,tint(stone,k%3*4),0);
+  int sign=h&1?1:-1;
+  F shed=centre.sub(sign*(width-1.57f),0,run*.5f-1.914f);
+  if(h%5==2)greenhouse(shed);
+  else if(h%3==0)Yards::shed(shed,h);
+  else Courts::tree(shed,h);
+  F veg=centre.sub(-sign*(width-1.67f),0,run*.5f-2.137f);
+  if(h%4)beds(veg,h);
+  else{Courts::bench(veg,oak);Courts::bed(veg.sub(0,0,.832f),h);}
+  if(run>9.72f)Courts::bed(centre.sub(sign*(width-1.587f),0,-run*.5f+1.29f),h+124);
+  gardens++;return;
+ }
+}
+static void gardensAndCars(int n){
+ int first=length;
+ Yards::survey(prior);
+ for(int i=0;i<n;i++){
+  auto& b=boxes[i];V p=b.p,h=ext(b);
+  if(b.flags&16384||p.y+h.y<.001f||p.y-h.y>15.f){
+   if(!b.group&&b.flags==1&&b.rgb==0x7a9451&&ab(p.y+h.y)<.001f)mark(p.x,p.z,h.x,h.z,1);
+   continue;
+  }
+  int id=b.group/100;
+  if(id>=93000&&id<93000+houses)continue;
+  if(i>=prior||p.y-h.y>6.9f)mark(p.x,p.z,h.x+.33f,h.z+.33f,255);
+ }
+ for(int j=0;j<houses;j++)extend(j);
+ for(int k=0;k<count;k++)if(fronts[k]&&fixture<169950)parking(k);
+ for(int r=0;r<sourceCount;r++)if(boxes[r].flags&16384){
+  V p=boxes[r].p;
+  if(Infill::plan[scan(p.z)*Infill::width+scan(p.x)]==254)londonBuried[r/8]|=1<<(r%8);
+ }
+ dealloc(Infill::plan);Infill::plan=nullptr;
+ logline("LONDON CLOSE LIFE bays=%d parked=%d gardens=%d vegetables=%d glasshouses=%d rows=%d fixture=%d",
+         bays,parked,gardens,allotments,glasshouses,length-first,fixture);
 }
 }

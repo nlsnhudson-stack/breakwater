@@ -160,6 +160,15 @@ static void generate(int n){
 #include "london_outskirts.inc"
 #include "london_landmarks.inc"
 #include "london_retail.inc"
+#include "london_terminal.inc"
+#include "london_parades.inc"
+#include "london_destinations.inc"
+#include "london_westminster.inc"
+#include "london_churches.inc"
+#include "london_royal.inc"
+#include "london_tower.inc"
+#include "london_villages.inc"
+#include "london_fields.inc"
 // A seeded corner of a property's overall bounds can lie beyond the roof
 // (especially over a porch). Anchor each stack to an actual roof panel on
 // the house instead. Its crown and pots share the roof's destruction group.
@@ -218,9 +227,19 @@ void appendLondon(){
  londonOldEnd=nbox+length;
  Yards::generate(nbox+length);
  Outskirts::generate(nbox+length);
+ LondonVillages::generate(nbox+length);
+ LondonFields::generate(nbox+length);
  londonLandmarks(nbox);
  AirportRooms::gatwick();
  Retail::generate(nbox+length);
+ Churches::generate(nbox+length);
+ Royal::generate(nbox+length);
+ Tower::generate(nbox+length);
+ Westminster::generate(nbox+length);
+ Destinations::generate(nbox+length);
+ Terminal::generate(nbox+length);
+ Parades::generate(nbox+length);
+ Outskirts::gardensAndCars(nbox+length);
  if(length>londonCapacity||fixture>=170000)fail("London extension reservation");
  londonRows=length;nbox+=length;
  logline("LONDON EXTENSION rows=%d first=%d lots=%d",length,firstRow,londonLots);

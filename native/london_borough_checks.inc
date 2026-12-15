@@ -1,3 +1,4 @@
+#include "london_inventory.inc"
 namespace BoroughQA {
 using namespace HighStreet;
 static void run(){
@@ -32,6 +33,7 @@ static void run(){
    if(ray(eye,norm(at-eye),range,n)!=-1)eye=f.at(.24f*s,4.5f+.61f*s,-.49f*s);
    shot(eye,at,names[q]);
   }
+  LondonInventory::inspect();
   logline("LONDON PREVIOUS hash=%08x",previousLondonHash);
   BellQA::check(Outskirts::roads>=30&&Outskirts::houses>=400,"outer London residential streets");
   for(int q=0;q<4;q++){
@@ -46,7 +48,7 @@ static void run(){
    V eye=f.at(.8f,1.64f,id==314||id==315?-2.72f:-3.6f);
    if(id==233){eye=f.at(1.6f,1.65f,-4.23f);focus=f.at(0,1.53f,0);}
    if(id==263){eye=f.at(.9f,1.7f,-4.45f);focus=f.at(0,1.64f,0);}
-   if(id==316){eye=f.at(0,1.6f,-3.75f);focus=f.at(0,1.2f,0);}
+   if(id==316){eye=f.at(-2.2f,1.6f,-2.68f);focus=f.at(0,1.2f,0);}
    V normal;float range=len(eye-focus)-.32f;
    if(ray(eye,norm(focus-eye),range,normal)!=-1&&range<1.05f)eye=f.at(-.67f,1.62f,-2.68f);
    shot(eye,focus,name);
@@ -57,6 +59,17 @@ static void run(){
   for(auto& v:Retail::views){
    char name[48];sprintf(name,"trade-%s",v.name);shot(v.eye,v.aim,name);
   }
+  for(auto& v:Churches::views)if(v.name)shot(v.eye,v.aim,v.name);
+  for(auto& v:Royal::views)if(v.name)shot(v.eye,v.aim,v.name);
+  for(auto& v:Tower::views)if(v.name)shot(v.eye,v.aim,v.name);
+  for(int i=0;i<LondonVillages::centres;i++){
+   auto v=LondonVillages::views[i];char name[32];sprintf(name,"village-%02d",i);shot(v.eye,v.aim,name);
+  }
+  for(auto& v:Westminster::views)if(v.name)shot(v.eye,v.aim,v.name);
+  for(auto& v:Destinations::views)if(v.name)shot(v.eye,v.aim,v.name);
+  for(auto& v:Terminal::views)if(v.name)shot(v.eye,v.aim,v.name);
+  for(auto& v:LondonFields::views)if(v.name)shot(v.eye,v.aim,v.name);
+  for(auto& v:Parades::views)if(v.name)shot(v.eye,v.aim,v.name);
   using namespace Infill;
   for(int i=0;i<3;i++){
    auto f=Wharves::port[i];char name[32];sprintf(name,"quay-%d",i);
