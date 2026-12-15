@@ -45,6 +45,7 @@ struct Fleet {Seat seat;Boat boats[capacity];};
 static Fleet fleet,checkpoint;
 static int stamp=-1;
 static float throttle,rudder;
+static float entering[capacity];
 static bool brake;
 static int pilot(){return fleet.seat.driver-1;}
 static bool active(){return enabled()&&fleet.seat.driver;}
@@ -130,6 +131,7 @@ static bool cut(int j,V q,float radius){
  auto& b=fleet.boats[j];int v=vessel(j);
  if(!Hull::hit(b.damage,v,q,radius))return false;
  b.freeHull=1;Hull::shed(b.damage,v,model(b),b.m.speed);
+ Audio::marineHit(b.m.p+xyz(b,q),clamp(radius*.21f,.21f,1.f),Helm::mass(v));
  ++toolHits;
  return true;
 }
@@ -163,8 +165,8 @@ static void crash(int j,V local,float speed){
  V start={local.x*1.15f,.14f,local.z*1.15f};
  V dir=norm(V{-start.x,0,-start.z});float d=half+beam;V n;
  if(Hull::probe(b.damage,vessel(j),start,dir,d,n))local=start+dir*d;
- cut(j,local,clamp((speed-1)*.41f,.55f,7.f));
- Audio::cue(Audio::Burst,b.m.p+xyz(b,local),clamp(speed*.08f,.32f,1));
+ if(!cut(j,local,clamp((speed-1)*.41f,.55f,7.f)))
+  Audio::marineHit(b.m.p+xyz(b,local),clamp(speed*.08f,.32f,1),Helm::mass(vessel(j)));
 }
 static void pair(int i,int j){
  auto& a=fleet.boats[i];auto& b=fleet.boats[j];
@@ -219,7 +221,12 @@ static void advance(){
   if(b.delay)b.delay--;
   int v=vessel(j);
   bool driving=j==pilot()&&!fleet.seat.walk.deck;
+  bool whole=!Hull::parted(b.damage);
+  float water=Hull::flood(b.damage);
   Hull::step(b.damage,v,dt);
+  entering[j]=clamp((Hull::flood(b.damage)-water)*720.f,0,1);
+  if(whole&&Hull::parted(b.damage))
+   Audio::marineHit(b.m.p+xyz(b,{b.damage.seam,0,0}),1,Helm::mass(v),true);
   if(!Hull::sunk(b.damage)){
    auto hit=Helm::step(b.m,v,driving?throttle:0,driving?rudder:0,driving&&brake,Hull::power(b.damage),dt);
    if(hit.speed>0)crash(j,hit.local,hit.speed);
@@ -255,6 +262,21 @@ static void depart(bool freeView){
  float r=Kit::length[type(j)];
  V eye=b.m.p+Helm::right(b.m.dir)*(r*.68f+6)+V{0,Kit::height[type(j)]*.91f+2,0};
  face(eye,b.m.p);notice("Free camera    /    V   Board again");
+}
+static void sounds(Camera cam){
+ if(!enabled()||replay)return;
+ for(int j=0;j<total();j++){
+  auto& b=fleet.boats[j];if(Hull::sunk(b.damage))continue;
+  V delta=b.m.p-cam.eye;
+  float distance=len(delta);
+  bool aboard=active()&&pilot()==j;
+  if(!aboard&&distance>175)continue;
+  float gain=aboard?(fleet.seat.inside||fleet.seat.walk.deck?.72f:1.f):
+   .62f/(1+.033f*mx(0,distance-Kit::length[type(j)]));
+  int v=vessel(j);float drive=aboard?throttle:b.m.speed/Helm::top(v);
+  Audio::marine(b.m.speed,drive*Hull::power(b.damage),Helm::mass(v),Hull::flood(b.damage),
+    b.damage.count?entering[j]:0,gain,aboard?0:dot(cam.right,delta)/mx(1,distance),1+j);
+ }
 }
 static Camera view(){
  int j=pilot();auto& b=fleet.boats[j];auto& a=fleet.seat;

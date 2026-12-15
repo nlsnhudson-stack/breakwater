@@ -5,7 +5,7 @@
 namespace Live {namespace Flight {V sound();}}
 namespace Audio {
 enum Kind { Burst,CarCrash,PlaneCrash,Tear,Scrape,Collapse,Flyby,Tinkle,Bend,Settle,Fire,
- BearingCrack,BeamShear,FallRush,RubbleTail,StreetContact,KindCount };
+ BearingCrack,BeamShear,FallRush,RubbleTail,StreetContact,HullImpact,HullSplit,KindCount };
 namespace Mixer {
 struct Signal {V p,v;float power;int material;};
 constexpr int RATE=48000, N=480, BUFFERS=4, VOICES=52, QUEUE=128;
@@ -69,6 +69,14 @@ struct Drivetrain {
 };
 static Drivetrain requestedDrive;
 static Drivetrain road;
+struct BoatSound {
+ float speed,drive,tonnes,flood,ingress,gain,pan;
+ int identity;
+};
+// Only these two candidates cross the snapshot queue, even at a busy quay.
+struct MarinePair {BoatSound boat[2];};
+static MarinePair requestedBoats,boats;
+static int boatAge;
 static U sceneId,busId;
 struct Update {
  U scene;
@@ -80,6 +88,7 @@ struct Update {
  V flight;
  WindRequest opening;
  Drivetrain drive;
+ MarinePair marine;
  float strength[18];
  Puff hits[18];
 };
@@ -167,6 +176,7 @@ static void receive(){
   for(int j=0;j<KindCount;j++)if(msg.accents[j].power&&relevance(msg.accents[j],latest.view.eye)>relevance(cues[j],latest.view.eye))cues[j]=msg.accents[j];
   view=msg.view;enclosure=msg.enclosure;moving=msg.moving;speed=msg.speed;airframe=msg.flight;
   road=msg.drive;
+  boats=msg.marine;boatAge=0;
   if(road.life>0)speed=0;
   for(auto& s:msg.falls)if(s.count){Rubble::take(s);nearby=mx(nearby,mn(1.f,s.energy/2500.f)/(1+.031f*len(s.at-view.eye)));}
   cabinWind.goal=msg.opening;cabinWind.stale=0;
@@ -270,6 +280,14 @@ struct Bed {
  float tyre,engineSpeed,deep,body,low,airL,airR,hissL,hissR,bass,crossing,pass,interval,busNoise,roadLevel,startup;
  Osc engine,passing,order,chirp,compressor,fanA,fanB,propeller;
  float spool,rush,jet,prop,fanL,fanR;
+ // A turbine has independent low and high spools. A piston aircraft
+ // pulses on blade passage even before airspeed builds at take-off.
+ Osc spoolA,spoolB,propHarmonic;
+ float lp,corona,wander,turbulence,baseRev,motorCase,airbox;
+ float compressorLow,compressorBand,propLow,propBand;
+ static float resonator(float x,float& low,float& band,float k,float loss){
+  band+=k*(x-low-loss*band);low+=k*band;return band;
+ }
  void fill(float* l,float* r){
   // A quiet city floor, an occasional passing diesel and a short distant
   // pedestrian crossing cycle. Thin out the street layer at altitude.
@@ -315,18 +333,33 @@ struct Bed {
    float wind=approach(rush,clamp(airframe.y*.0084f,0,1)*ab(airframe.z),.00035f);
    if(wind+turbine+piston>.0001f){
     float left=approach(fanL,a,.092f),right=approach(fanR,b,.081f);
-    float whine=compressor.step(280+1370*rpm)*.011f;
-    float core=fanA.step(42+121*rpm),harmonic=fanB.step(87+233*rpm);
-    float blade=propeller.step(20+58*rpm);
-    float motor=rpm*(turbine*(whine+.022f*core+.014f*harmonic)+piston*(blade*.052f+.025f*core+.019f*harmonic));
-    float roar=.15f*wind+.3f*rpm*turbine+.13f*rpm*piston*(1+.63f*blade);
-    sl+=motor+left*roar+wind*(.027f*highL+.12f*a);
-    sr+=motor+right*roar+wind*(.026f*highR+.12f*b);
+    float drift=clamp(approach(wander,m,.00071f),-.024f,.024f);
+    float fuel=clamp(rpm,0,1.16f);
+    float rev=approach(lp,fuel,.000106f);
+    float fan=(1+drift*.21f)*(39+126*rev);
+    float core=fanA.step(fan),harmonic=fanB.step(fan*2.018f);
+    float whistle=(279+1365*fuel)*(1+drift*.14f);
+    float whine=compressor.step(whistle)*.0046f;
+    float hum=spoolA.step(.508f*fan),twin=spoolB.step(fan*1.026f);
+    float blade=propeller.step((19+51*rev)*(1+drift*.89f));
+    float beat=propHarmonic.step((19+51*rev)*2.012f);
+    float gust=clamp(1+approach(turbulence,x,.00055f)*11,.63f,1.42f);
+    float turbineNoise=resonator(m,compressorLow,compressorBand,.031f+rev*.067f,.48f);
+    float pressure=resonator(m*(1+.7f*blade),propLow,propBand,.019f+rev*.016f,.23f);
+    float intake=approach(corona,m,.29f)-approach(airbox,m,.074f);
+    float motor=fuel*(turbine*(whine+.013f*core+.008f*harmonic+.014f*hum+.097f*turbineNoise)
+      +piston*(blade*.028f+.011f*beat+.019f*core+.014f*harmonic+.169f*pressure));
+    float roar=.15f*wind+.34f*rev*turbine+.17f*rev*piston*(1+.67f*blade);
+    float hush=(.042f*turbine+.035f*piston)*fuel*intake;
+    sl+=motor+.009f*twin*turbine*rev+left*roar+hush+gust*wind*(.021f*highL+.117f*a);
+    sr+=motor+.009f*core*turbine*rev+right*roar+hush+gust*wind*(.021f*highR+.117f*b);
    }
    approach(engineSpeed,desired,.00035f);
    float drive=approach(tyre,clamp((desired-.3f)*.099f,0.f,1.f),.00021f);
    float wheel=drive*mn(1.f,engineSpeed*.029f);
-   float motor=(engine.step(hz)+.42f*order.step(hz*2.006f))*.021f*drive;
+   float rev=approach(baseRev,hz,.00045f)*(1+.069f*approach(motorCase,m,.0024f));
+   float firing=engine.step(rev),pair=order.step(rev*2.006f);
+   float motor=(.018f*firing+.0076f*pair+.035f*a*(.54f+.41f*firing))*drive;
    sl+=motor+wheel*(a*.089f+highL*.017f);
    sr+=motor+wheel*(b*.089f+highR*.017f);
    float power=approach(bass,rumble,rumble>bass?.00038f:.000048f);
@@ -338,6 +371,23 @@ struct Bed {
  }
 };
 #include "street_tyres.inc"
+#include "mersey_audio.inc"
+// Link the two ears. An overloaded crowd of events drops only its
+// excess level. The existing bounded transfer clips no individual sample.
+// There is no makeup gain, look-ahead latency or gain riding on quiet beds.
+struct Bus {
+ float energy,excess;
+ void shape(float& a,float& b){
+  float peak=mx(ab(a),ab(b));
+  float pressure=approach(energy,peak*peak,.0021f);
+  float above=mx(0,pressure-.135f);
+  if(above==0&&excess<.00001f){excess=0;return;}
+  float hot=approach(excess,above,above>excess?.0041f:.000159f);
+  float gain=1/__builtin_sqrtf(1+hot*2.26f);
+  a*=gain;b*=gain;
+ }
+};
+static Bus masterBus;
 static Echo room;
 static Bed ambience;
 static void resetBus(){
@@ -346,6 +396,7 @@ static void resetBus(){
  Rubble::silence();memset(cooldown,0,sizeof cooldown);
  StreetImpact::previous={};StreetImpact::friction={};
  road={};drivetrain={};
+ boats={};boatAge=0;harbour={};masterBus={};
  memset(&room,0,sizeof room);memset(&ambience,0,sizeof ambience);
  ambience.interval=3.f;ambience.pass=9.f;ambience.crossing=16.2f;
  nearby=activity=speed=enclosure=0;airframe={};cabinWind={};
@@ -362,7 +413,9 @@ static void mixBlock(int16_t* target){
  cabinWind.fill(l,r);
  ambience.fill(l,r);
  drivetrain.fill(l,r);
+ harbour.fill(l,r);
  for(int i=0;i<N;i++){
+  masterBus.shape(l[i],r[i]);
   target[2*i]=limit(l[i]);
   target[2*i+1]=limit(r[i]);
  }
@@ -467,6 +520,7 @@ static void clear(){
  memset(Phys::landings,0,sizeof Phys::landings);Phys::trackLandings=true;
  memset(headers,0,sizeof headers);memset(accepted,0,sizeof accepted);
  resetBus();memset(pending,0,sizeof pending);requestedWind={};requestedDrive={};view={};
+ requestedBoats={};
  StreetImpact::acceptedSlides=StreetImpact::acceptedGlass=StreetImpact::suppressed=tyreBlocks=0;
  frontsSeen=scanCursor=avoidTicks=0;lastBody=-1;
 }
@@ -476,6 +530,7 @@ void reset(){
  using namespace Mixer;
  frontsSeen=scanCursor=avoidTicks=0;lastBody=-1;
  requestedWind={};requestedDrive={};++sceneId;elapsed=.01f;
+ requestedBoats={};
  memset(Phys::landings,0,sizeof Phys::landings);
  for(auto& s:Phys::StreetBreak::sounds)s={};
  memset(pending,0,sizeof pending);
@@ -504,6 +559,22 @@ void streetTyres(float speedMS,float slipMS,float throttle,float brake,float mas
  Mixer::requestedDrive={clamp(ab(speedMS),0,95),clamp(ab(slipMS),0,55),
   clamp(ab(throttle),0,1),clamp(ab(brake),0,1),clamp(mass,.48f,8),.083f};
 }
+// Transients travel in the event queue, independently of the two
+// loudest motors. Payload x is the vessel displacement in tonnes.
+void marineHit(V world,float strength,float tonnes,bool split=false){
+ Mixer::send(split?HullSplit:HullImpact,world,strength,{clamp(tonnes,1,30000),0,0});
+}
+// One call per audible vessel before update. Gain includes distance and
+// camera attenuation. Positive pan is to the listener's right.
+void marine(float speedMS,float drive,float tonnes,float flooding,float ingress,float gain,float pan,int identity=0){
+ using namespace Mixer;
+ if((!worker&&!offline)||!(gain>0&&tonnes>0))return;
+ BoatSound next={clamp(speedMS,-45,45),clamp(drive,-1,1),clamp(tonnes,1,30000),
+  clamp(flooding,0,1),clamp(ingress,0,1),mn(gain,1),clamp(pan,-1,1),identity};
+ auto& q=requestedBoats.boat;
+ if(next.gain>q[0].gain){q[1]=q[0];q[0]=next;}
+ else if(next.gain>q[1].gain)q[1]=next;
+}
 void init(){
  using namespace Mixer;
  if(worker||offline||opt("--mute")||opt("--test")||opt("--physics")||opt("--audio-demo"))return;
@@ -528,20 +599,21 @@ static void submit(Camera camera,Puff* events,int count,int moving,float speed,f
  }
  if(state<0){Phys::trackLandings=false;return;}
  elapsed+=mx(0.f,dt);
- if(!count&&elapsed<.005f&&!pending[StreetContact][0].power)return;
+ if(!count&&elapsed<.005f&&!pending[StreetContact][0].power&&!pending[HullImpact][0].power&&!pending[HullSplit][0].power){requestedBoats={};return;}
  previousEar=camera.eye;
  if(game)listen(camera);
  auto drive=streetMode&&requestedDrive.life>0?requestedDrive:Drivetrain{};
  requestedDrive.life=mx(0.f,requestedDrive.life-elapsed);
  elapsed=0;
  U slot=__atomic_load_n(&writeAt,__ATOMIC_RELAXED);
- if(slot-__atomic_load_n(&readAt,__ATOMIC_ACQUIRE)>=QUEUE)return;
+ if(slot-__atomic_load_n(&readAt,__ATOMIC_ACQUIRE)>=QUEUE){requestedBoats={};return;}
  auto& msg=frames[slot&(QUEUE-1)];
  // Probe the present, edited ceiling only on the simulation thread.
  float ceiling=floorY(camera.eye+V{0,5,0},4.94f);
  msg.enclosure=game?(ab(aircraft.z)>.1f&&ab(aircraft.z)<.78f?1.f:ceiling>camera.eye.y?.77f:0.f):0.f;
  msg.view=camera;msg.flight=aircraft;msg.speed=msg.flight.z?0:ab(speed);msg.moving=moving;
  msg.opening=requestedWind;msg.drive=drive;
+ msg.marine=requestedBoats;requestedBoats={};
  memcpy(msg.falls,Phys::landings,sizeof msg.falls);memset(Phys::landings,0,sizeof Phys::landings);
  msg.scene=sceneId;
  for(int j=0;j<KindCount;++j){
@@ -617,6 +689,7 @@ static U measure(const char* label,int16_t* samples,int count){
  }
  float rms=__builtin_sqrtf(float(sum/(count*2)));
  logline("AUDIO %s frames=%d rate=%d peak=%d RMS=%.1f stereoDelta=%.1f hash=%08x bursts=%d cars=%d aircraft=%d tears=%d scrapes=%d collapses=%d flybys=%d glass=%d bends=%d settle=%d fire=%d",label,count,RATE,peak,rms,__builtin_sqrtf(float(diff/count)),hash,accepted[Burst],accepted[CarCrash],accepted[PlaneCrash],accepted[Tear],accepted[Scrape],accepted[Collapse],accepted[Flyby],accepted[Tinkle],accepted[Bend],accepted[Settle],accepted[Fire]);
+ if(accepted[HullImpact]||accepted[HullSplit])logline("MARINE AUDIO hits=%d splits=%d",accepted[HullImpact],accepted[HullSplit]);
  if(streetMode)logline("STREET AUDIO bearing=%d shear=%d air=%d gravel=%d",accepted[BearingCrack],accepted[BeamShear],accepted[FallRush],accepted[RubbleTail]);
  if(streetMode)logline("STREET MOTOR hits=%d scrapes=%d glass=%d duplicates=%d bumpers=%d hulls=%d folds=%d metal=%d masonry=%d tyreBlocks=%d",
  accepted[StreetContact],StreetImpact::acceptedSlides,StreetImpact::acceptedGlass,StreetImpact::suppressed,
@@ -703,7 +776,7 @@ bool windCheck06(const char* path="London-wind-check.wav"){
 bool capture(){
  using namespace Mixer;
  if(worker||offline)return false;
- constexpr int blocks=840,framesPerTake=blocks*N;
+ constexpr int blocks=1200,framesPerTake=blocks*N;
  int16_t* samples=make<int16_t>(framesPerTake*2);
  Camera cam{{0,2,0},{0,0,-1},{1,0,0},{0,1,0},1,1};
  U prior=0;bool ok=true;double t=now();
@@ -725,6 +798,9 @@ bool capture(){
    if(j==362||j==398)send(Tear,{6,5,-8},.81f);
    if(j==466)send(Collapse,{0,5,-23},1);
    if(streetMode){
+    if(j==716)streetCarImpact({-3,1,-5},17.f,3,65540u,1.37f);
+    if(j==817)marineHit({2,1,-6},.82f,82);
+    if(j==949)marineHit({-7,0,-12},1,14500,true);
     if(j==443)send(BearingCrack,{0,2,-15},.75f,{},3);
     if(j==466)send(BeamShear,{0,6,-15},.95f,{},6);
     if(j==523)send(FallRush,{-1,6,-12},.72f,{0,-8,1},3);

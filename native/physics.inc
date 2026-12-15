@@ -67,7 +67,16 @@ static Pool<Release> fronts;
 static Pool<Answer> answers;
 // Owner thread only. Accumulate across simulation ticks until the audio
 // snapshot is published. No body pointers or solver state escape the tick.
-struct LandingSound {V at;float energy,peak;int material,count;};
+struct LandingSound {
+ V at;float energy,peak;int material,count;
+ float secondPeak;int secondMaterial;
+ // One mapping for aggregation and playback. Codes 0/2, 1/8 and
+ // 6/7 each share a sample family in the destruction mixer.
+ static int family(int material){
+  constexpr int families[]={0,1,0,2,3,4,5,5,1};
+  return U(material)<9?families[material]:0;
+ }
+};
 static LandingSound landings[16];
 static bool trackLandings;
 static B lost[OWNER_MAX],touched[OWNER_MAX];

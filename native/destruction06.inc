@@ -3,7 +3,8 @@
 // reads, with no synthesis, file IO or memory allocation on impact.
 namespace Rubble {
 enum Sound { Stone,Brick,Earth,Wood,Metal,Pane,Slab,Shock,Strain,Rip,Grind,Flurry,Pass,Shards,Roll,Crackle,
- Mortar,Joists,AirRush,Gravel,Fender,Chassis,Pleat,Glazing,Bonnet,Rail,Kerb,Splinter,Count };
+ Mortar,Joists,AirRush,Gravel,Fender,Chassis,Pleat,Glazing,Bonnet,Rail,Kerb,Splinter,
+ Plating,BreakingSea,Keel,WakeAir,Thump,Deluge,Count };
 constexpr int versions=6;
 struct Sample {float* wave;int frames;};
 static Sample bank[Count][versions];
@@ -115,8 +116,11 @@ struct Build {
   }
  }
  #include "street_waves.inc"
+ #include "sound_layers.inc"
  void create(Sound type){
   switch(type){
+   case Plating:case BreakingSea:case Keel:case WakeAir:case Thump:case Deluge:
+    effects(type);break;
    case Fender:case Chassis:case Pleat:case Glazing:case Bonnet:case Rail:case Kerb:case Splinter:
     coach(type);break;
    case Stone:case Brick:case Earth:case Wood:case Metal:{
@@ -255,7 +259,8 @@ static void prepare(){
  if(bank[0][0].wave)return;
  state=0x16b86a79u;
  constexpr float lengths[Count]={.73f,.71f,.76f,.68f,.84f,.86f,1.63f,2.32f,1.55f,.94f,1.14f,1.26f,.46f,.75f,2.55f,1.9f,
-  .68f,.97f,1.05f,.93f,.39f,.72f,.82f,1.28f,.97f,1.04f,.49f,.82f};
+  .68f,.97f,1.05f,.93f,.39f,.72f,.82f,1.28f,.97f,1.04f,.49f,.82f,
+  1.34f,1.83f,2.42f,.54f,1.21f,2.23f};
  for(int i=0;i<Count;i++)for(auto& sample:bank[i]){
   sample.frames=int(lengths[i]*RATE);sample.wave=make<float>(sample.frames+1);
   Build{sample.wave,sample.frames}.create(Sound(i));
@@ -306,8 +311,8 @@ static Channel channels[VOICES];
 static int started[Count],dropped,blocking[9];
 static int dropCount,slams,largest,rolling,heavyDrops;static float peakEnergy;
 static Sound surface(int mat){
- constexpr Sound types[9]={Stone,Earth,Stone,Brick,Metal,Pane,Wood,Wood,Earth};
- return types[U(mat)<9?mat:0];
+ constexpr Sound types[]={Stone,Earth,Brick,Metal,Pane,Wood};
+ return types[Phys::LandingSound::family(mat)];
 }
 // Destruction audio material layers (item 5): a primary impact plus a
 // quieter, slightly delayed secondary that carries the material's tail —
@@ -369,10 +374,17 @@ struct Arrival {
   float intensity=__builtin_sqrtf(energy/(energy+68.f));
   Sound kind=surface(loud.material);
   if(kind==Pane&&loud.count>4)kind=Shards;
-  if(energy<28.f&&kind!=Metal&&kind!=Pane)kind=Shards;
+  // A small landing is quieter, but still sounds like its source.
   float level=kind==Pane?.13f:kind==Metal?.31f:kind==Shards?.29f:.34f;
   play(kind,p,level*intensity,heavy?.018f:0,1.2f-.35f*intensity);
   if(layered){
+   // Keep the strongest contrasting material audible under the main
+   // arrival. Never duplicate a surface shared by two material codes.
+   Sound other=surface(loud.secondMaterial);
+   if(loud.secondPeak>0&&other!=surface(loud.material)){
+    float amount=__builtin_sqrtf(loud.secondPeak/(loud.secondPeak+68.f));
+    play(other,p,(other==Pane?.10f:.18f)*amount,heavy?.032f:.014f,1.22f-.31f*amount);
+   }
    Layer layer=layerFor(kind);
    if(layer.gain>0)play(layer.sound,p+view.right*((roll()-.5f)*5.f),
      level*intensity*layer.gain,(heavy?.018f:0)+layer.delay,
@@ -409,7 +421,7 @@ static int cooldown[KindCount],accepted[KindCount];
 #include "street_impacts.inc"
 static void accent(Kind kind,const Signal& s){
  using namespace Rubble;
- static constexpr int spacing[KindCount]={9,23,27,13,18,24,12,35,21,27,54,11,26,18,15,0};
+ static constexpr int spacing[KindCount]={9,23,27,13,18,24,12,35,21,27,54,11,26,18,15,0,11,74};
  if(kind==StreetContact){if(s.power>0)StreetImpact::contact(s);return;}
  float d=len(view.eye-s.p);
  if(s.power<=0||cooldown[kind]>0||d>490)return;
@@ -421,24 +433,46 @@ static void accent(Kind kind,const Signal& s){
   starts+=play(type,pos,gain*strength,after,pitch*tune,heavy,motion);
  };
  switch(kind){
+  case HullImpact:case HullSplit:{
+   bool split=kind==HullSplit;
+   float root=__builtin_sqrtf(mx(1,s.v.x)),size=root/(root+13);
+   float pitch=1.22f-.47f*size,spread=1.46f+5.38f*size;
+   if(split){
+    // A long tear crosses the hull and ends in two different splashes.
+    emit(Keel,1.11f,0,pitch,0,true);
+    emit(Rip,.41f,.091f,pitch*.74f,-spread);
+    emit(Plating,.44f,.291f,pitch*.77f,spread,true);
+    emit(BreakingSea,.61f,.392f,pitch,-spread);
+    emit(BreakingSea,.46f,.68f,pitch*.91f,spread);
+   }else{
+    emit(Plating,.89f,0,pitch,0,true);
+    emit(BreakingSea,.46f,.049f,pitch,-spread*.42f);
+    if(strength>.43f)emit(Thump,.33f,.014f,pitch*.81f,spread*.31f);
+   }
+   break;}
   case Burst:
-   emit(Shock,1.24f,0,1.14f,0,true);
+   emit(Shock,1.02f,0,1.14f,0,true);
+   emit(Thump,.53f,.007f,.86f,0,true);
    emit(Shards,.53f,.026f,1.22f,-1.53f);emit(Flurry,.55f,.068f,1.07f,2.4f);break;
   case CarCrash:
-   emit(Slab,.81f,0,1.33f,0,true);emit(Rip,.77f,.006f,1.26f);
+   emit(Chassis,.91f,0,1.02f,0,true);emit(Pleat,.71f,.006f,1.14f);
    emit(Pane,.32f,.021f,1,-2);emit(Grind,.34f,.11f,.95f,2);break;
   case PlaneCrash:
-   emit(Shock,1.91f,0,.87f,0,true);emit(Slab,1.02f,.017f,1.17f,-2,true);
+   emit(Shock,1.63f,0,.87f,0,true);emit(Thump,.73f,.002f,.79f,0,true);emit(Slab,1.02f,.017f,1.17f,-2,true);
    emit(Rip,1.29f,.012f,1.1f,3);emit(Strain,1.07f,.084f,1.03f,-4);
    emit(Pane,.4f,.033f,.96f,4);emit(Grind,.77f,.18f,.84f,5);
    emit(Shards,.76f,.176f,1.09f,5);emit(Flurry,.69f,.29f,.8f,-5);break;
-  case Tear:emit(Rip,.79f);emit(Metal,.31f,.026f,.75f,2);break;
-  case Scrape:emit(Grind,.61f,0,.88f);break;
+  case Tear:emit(Rip,.74f);emit(Metal,.31f,.026f,.75f,2);emit(Pleat,.18f,.095f,.83f,-1.27f);break;
+  case Scrape:emit(Grind,.53f,0,.88f);emit(Rail,.19f,.053f,1.04f,.78f);break;
   case Collapse:
    emit(Strain,1.38f,0,.95f,0,true);emit(Stone,.87f,.005f,.68f,-3);
    emit(Shards,.69f,.046f,1.08f,-4);emit(Flurry,.59f,.094f,.83f,5);
-   emit(Slab,.81f,.045f,.8f,0,true);break;
-  case Flyby:emit(Pass,.26f,0,s.material==5?1.43f:.9f,0,false,s.v);break;
+   emit(Slab,.81f,.045f,.8f,0,true);
+   emit(Deluge,.67f,.162f,.88f,-3.67f);break;
+  case Flyby:
+   emit(Pass,.27f,0,s.material==5?1.43f:.9f,0,false,s.v);
+   if(s.material!=5)emit(WakeAir,.26f,.026f,.93f,.56f,false,s.v);
+   break;
   case Bend:emit(Strain,.83f,0,.95f);emit(Grind,.21f,.071f,.91f);break;
   case Settle:{
    Sound primary=surface(s.material);

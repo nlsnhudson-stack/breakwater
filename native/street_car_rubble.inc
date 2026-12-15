@@ -55,6 +55,10 @@ static float streetPlough(const Command& cmd,bool* pushed,float& damage,V& point
  static Phys::Pool<Hit> hits;hits.n=0;
  float load=0,momentum=0,blockedArea=0,strongest=0;
  float contactMassTotal=0,largest=0;
+ // Only journal a live sweep when something actually needs moving.
+ // Preserve the aggregate response of accepted sweeps, including mixed
+ // piles and all previously saved commands, for deterministic restores.
+ bool confirmed=replay||!wedge;
  int material=0;
  visitBodies(centre,basis.extent(half)+mag(delta),[&](int id,Rigid& b){
   // The engine can make several .16 m substeps per fixed tick. One
@@ -133,6 +137,27 @@ static float streetPlough(const Command& cmd,bool* pushed,float& damage,V& point
    if(!ride&&closing<.012f)continue;
    float rank=tyre?.00009f:depth+(ride?3.f:0.f);
    if(rank<=score)continue;
+   // At any height, confirm contact against a surviving cell. The
+   // nominal bonnet can extend well beyond the front wheel of a bike.
+   // Retain axle roll-off, and support fragments already lifted onto
+   // the bonnet while their vertical velocity is settling.
+   if(!confirmed){
+    confirmed=tyre||(ride&&rider);
+    if(!confirmed){
+     auto& shell=Coach::Street::live(type);
+     for(U mask=shell.available&~gone;mask&&!confirmed;mask&=mask-1){
+      auto& cells=shell.zone[__builtin_ctz(mask)];
+      for(int j=0;j<cells.n;j++){
+       auto& c=cells[j];V h=c.h+V{.012f,.012f,.012f};
+       if(!together(local-c.p,radius+h))continue;
+       V normal;float gap;
+       if(intersect(p-cmd.p-basis.turn(c.p),b.r,part.h,basis,h,normal,gap)){
+        confirmed=true;break;
+       }
+      }
+     }
+    }
+   }
    score=rank;
    float offset=dot(p-cmd.p,side);
    float cover=mn(width,offset+radius.z)-mx(-width,offset-radius.z);
@@ -146,8 +171,10 @@ static float streetPlough(const Command& cmd,bool* pushed,float& damage,V& point
    // already be clear. The old support still has to wake the load.
    if(!parked&&b.asleep&&b.hoodUntil==-1){
     V old=basis.back(b.p-(cmd.p-delta));
-    if(ab(old.x)<=car.l+b.ext.x+b.ext.z&&ab(old.z)<=width+b.ext.x+b.ext.z)
+    if(ab(old.x)<=car.l+b.ext.x+b.ext.z&&ab(old.z)<=width+b.ext.x+b.ext.z){
      hits.add({id,0,0,0,0,b.p,false,false,false});
+     confirmed=true;
+    }
    }
    return false;
   }
@@ -177,7 +204,7 @@ static float streetPlough(const Command& cmd,bool* pushed,float& damage,V& point
   }
   return false;
  });
- if(!hits.n)return 1;
+ if(!hits.n||!confirmed)return 1;
  // No new impulses can be saved at capacity. Only an actual load can
  // block the wheels. Never change a resting body without a journal entry.
  if(!replay&&numEdits>=8192)return load>0?0.f:1.f;

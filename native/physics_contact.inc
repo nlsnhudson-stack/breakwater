@@ -404,6 +404,12 @@ static void recordLanding(int i,const Rigid& b,const Answer& a){
   V d=s.at-a.impact;
   if(dot(d,d)<=16.f*16.f){
    s.energy+=energy;++s.count;
+   // Keep one contrasting material per cluster without allocating a
+   // separate landing for every chip. A new leader displaces the old one.
+   if(LandingSound::family(b.material)!=LandingSound::family(s.material)){
+    if(energy>s.peak){s.secondPeak=s.peak;s.secondMaterial=s.material;}
+    else if(energy>s.secondPeak){s.secondPeak=energy;s.secondMaterial=b.material;}
+   }
    if(energy>s.peak){s.at=a.impact;s.peak=energy;s.material=b.material;}
    return;
   }

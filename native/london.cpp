@@ -152,7 +152,7 @@ void render(Camera cam,bool showHud,float fps,float dt){
  #ifdef TEST_NATIVE06
  double soundStart=now();Monitor06::frame.scene=(soundStart-afterCollect-otherCull06)*1000;
  #endif
- if(!isTest)windMix06();
+ if(!isTest){windMix06();Marine::sounds(cam);}
  if(!isTest)Audio::update(cam,events,eventCount,Phys::moving,Flight::active()?Flight::plane.rpm*39:user.mode==2?ab(user.v):0.f,dt);
  #ifdef TEST_NATIVE06
  Monitor06::frame.sound=(now()-soundStart)*1000;
@@ -357,7 +357,7 @@ void movie(){
    face({543-28*t,60-39*t,1489-118*t},{546-28*t,23-17*t,1340});
   }
   if(k==380){pointCamera(look({494,68,1336},{493,1,1336}),false);strike(6.f);}
-  tick();if(recordSound)Audio::reelTick(getCamera(),events,eventCount);
+  tick();if(recordSound){Marine::sounds(getCamera());Audio::reelTick(getCamera(),events,eventCount);}
   Render::GPU::impacts(events,eventCount,drawTime());eventCount=0;
   if(k%2==0){
    render(getCamera(),false,0,0);if(!k)targets();
