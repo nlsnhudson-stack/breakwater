@@ -50,7 +50,10 @@ static void station(F f){
  roof.b(0,-.24f,-9.5f,54.326f,.448f,.681f,buff);
  slope(roof,0,.208f,-8.938f,24,6.171f,1.617f,.478f,1.615f,sandstone,brick);
  face(roof.sub(0,2.522f,-9.825f),2.019f);
- panel(f.sub(0,9.646f,2.874f),"KINGSHAVEN CENTRAL",26.63f,1.86f,teal);
+ // Place the sprung sign beyond the two projecting column capitals.
+ for(int j=-1;j<=1;j+=2)for(int k=0;k<2;k++)
+  f.b(j*5.248f,9.767f+k*1.464f,2.689f,.348f,.166f,1.027f,iron,metal);
+ panel(f.sub(0,9.646f,2.134f),"KINGSHAVEN CENTRAL",26.63f,1.86f,teal);
  F board=f.sub(0,4.376f,17);
  for(int j=-1;j<=1;j+=2)board.b(j*4.639f,0,0,.08f,7.624f,.099f,iron,metal);
  panel(board,"DEPARTURES",12.461f,1.357f,ink,gold);
@@ -120,7 +123,7 @@ static void ground(F f){
   }
  }
  field.b(0,4.18f,-35.196f,8,.858f,.67f,blue,metal);
- panel(field.sub(0,4.187f,-35.639f),"KINGSHAVEN ROVERS",29,1.936f,navy);
+ panel(field.sub(0,4.187f,-35.753f),"KINGSHAVEN ROVERS",29,1.936f,navy);
  field.b(0,4.278f,35.162f,11.471f,3.12f,.661f,iron,metal);
  panel(field.sub(0,4.873f,34.752f),"HOME 2  1 AWAY",10.5f,1.791f,ink,gold);
 }
@@ -287,13 +290,41 @@ static void museum(F f){
   till(h.sub(j*6.473f,0,-13.228f),3.947f,teal);
   for(int i=0;i<3;i++)bench(h.sub(j*6.791f,0,i*5.022f-5,j>0?1:3));
  }
- h.b(0,0,16.763f,45,.48f+10.52f,.474f,buff,brick|post);
+ h.b(0,0,16.763f,45,11,.474f,buff,brick|post);
+ for(int j=-1;j<=1;j+=2){
+  // Banded rustication and recessed fielded panels around an open portal.
+  for(int n=0;n<3;n++){
+   F bay=h.sub(j*(7.91f+n*5.248f),0,-17.023f);
+   bay.b(0,1.016f,0,3.46f,7.458f,.213f,stone);
+   bay.b(0,1.462f,-.126f,2.949f,6.611f,.08f,sandstone,brick);
+   bay.b(0,1.647f,-.174f,2.57f,6.21f,.098f,0x567780,pane);
+   for(int k=-1;k<=1;k++)bay.b(0,4.489f+k*1.459f,-.246f,2.588f,.114f,.096f,brass,metal);
+   bay.b(0,1.673f,-.242f,.151f,6.16f,.134f,brass,metal);
+  }
+  for(int k=0;k<6;k++)h.b(j*13,.824f+k*1.657f,-17.023f,20,.115f,.107f,stone);
+  colonnette(h.sub(j*3.089f,0,-17.344f),6.301f,.568f,stone,brick);
+  h.b(j*2.817f,0,-16.108f,.134f,4.109f,1.746f,walnut,wood);
+ }
+ h.b(0,4.12f,-17.318f,7,.321f,.726f,stone);
+ panel(h.sub(0,4.623f,-17.051f),"FREE ENTRY",4.728f,.759f,teal);
  h.b(0,4.12f,-16.76f,6,6.88f,.478f,buff,brick);
  for(int i=-4;i<=4;i++)if(i)colonnette(h.sub(i*5.266f,0,-22.77f),11,1.274f,stone);
  h.b(0,-.189f,-20.184f,46,.189f,6.442f,stone);
  F roof=level(h.sub(0,11.2f,-3.566f),1);deck(roof,47,41.994f,stone);
  panel(roof.sub(0,.006f,-20.129f),"MARITIME MUSEUM",46.77f,2.139f,buff,ink);
  slope(roof,0,2.145f,-20.069f,46.977f,5.992f,1.453f,.661f,1.449f,stone);
+ // Raised bronze anchor in the tympanum.
+ F emblem=roof.sub(0,2.409f,-20.886f);
+ emblem.b(0,.272f,0,.237f,3.282f,.237f,verdigris,metal);
+ emblem.b(0,2.769f,0,2.516f,.231f,.237f,verdigris,metal);
+ for(int i=0;i<20;i++){
+  float t=i*tau/20;
+  emblem.b(.46f*sinf(t),3.873f+.46f*cosf(t),0,.201f,.201f,.231f,verdigris,metal);
+ }
+ for(int j=-1;j<=1;j+=2){
+  bar(emblem,{0,.349f,0},{j*2.231f,1.056f,0},.225f,verdigris);
+  emblem.b(j*2.168f,.829f,0,.367f,.884f,.238f,verdigris,metal);
+ }
  // Preserved clinker-built boat, on two timber cradles.
  for(int j=-1;j<=1;j+=2){
   h.b(0,0,j*5.15f,5.892f,.852f,.854f,walnut,wood);
