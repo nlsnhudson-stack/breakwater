@@ -34,7 +34,7 @@ static int wetHull(V eye,V& local,bool diving){
  int best=0;float distance=1.e9f;
  for(int j=diving?0:Thames::first;j<M::total();j++){
   auto& b=M::fleet.boats[j];
-  if((!diving&&!b.damage.count)||(M::Hull::sunk(b.damage)&&!M::wreck(j)))continue;
+  if((!diving&&!b.damage.count&&j<Thames::first)||(M::Hull::sunk(b.damage)&&!M::wreck(j)))continue;
   V d=eye-b.m.p;
   if(ab(d.x)>120||ab(d.z)>120)continue;
   int k=M::type(j);
@@ -44,6 +44,53 @@ static int wetHull(V eye,V& local,bool diving){
   if(dot(d,d)<distance){best=j+1;distance=dot(d,d);local=p;}
  }
  return best;
+}
+// Land in the ship's own frame and retain the approach heading. A pilot
+// already aboard keeps control when the other player lands.
+static bool takeFooting(int seat,int j,V foot){
+ auto& b=M::fleet.boats[j];int v=M::vessel(j);
+ int deck=M::OnDeck::nearestDeck(v,foot);
+ M::Walker w={deck,foot,user.yaw-atan2f(b.m.dir.x,-b.m.dir.z),user.pitch};
+ bath[seat]={};walkEase06[seat]=0;fallMotion06[seat]={};third06[seat]=false;
+ if(seat){
+  // travel() has temporarily bound user to the guest.
+  ShipGuest::reboard(j,w);user=guest;
+ }else{
+  M::board(j);M::fleet.seat.walk=w;M::follow();
+ }
+ M::OnDeck::motion[seat].grounded=true;
+ lastFallEye06[seat]=user.eye;notice("On deck");return true;
+}
+// A step from the quay or the downward sweep of a jump. No search
+// sideways, no requirement to hit a named deck or use a vehicle key.
+static bool landOnHull(int seat,V feet,float drop,float ground){
+ if(streetMode||replay||user.vy>0)return false;
+ M::sync(simTick);
+ for(int j=Thames::first;j<M::total();j++){
+  auto& b=M::fleet.boats[j];V d=feet-b.m.p;
+  if(ab(d.x)>135||ab(d.z)>135||M::Hull::sunk(b.damage))continue;
+  int v=M::vessel(j),t=M::type(j);
+  V p=M::Hull::local(b.damage,M::relative(b,d));
+  if(ab(p.x)>M::Kit::length[t]+.1f||ab(p.z)>M::Kit::beam[t]+.1f||
+     p.y>M::Kit::height[t]+drop+1||p.y< -4)continue;
+  M::Hull::Frame f(b.damage,p.x);
+  if(f.c*f.a<.54f)continue;
+  float top=-500,step=user.grounded?.26f:.035f;
+  M::Hull::each(b.damage,v,[&](const M::Hull::Piece& q){
+   float y=q.p.y+q.h.y;
+   if(y<=top||y>p.y+step||y<p.y-drop-.025f||q.h.y<.008f||
+      ab(p.x-q.p.x)>q.h.x+.001f||ab(p.z-q.p.z)>q.h.z+.001f)return;
+   top=y;
+  });
+  if(top< -400)continue;
+  V foot={p.x,top,p.z};float y=M::at(b,foot).y;
+  if(y<ground-.025f||y<M::waterAt(j,foot)-.12f||
+     M::Hull::Cabin::blocked(b.cabins,v,foot)||
+     !M::OnDeck::standing(v,b.damage,foot,0,true,false))continue;
+  if(overlap(M::at(b,foot+V{0,.91f,0}),{.22f,.86f,.22f}))continue;
+  return takeFooting(seat,j,foot);
+ }
+ return false;
 }
 // A swimmer on the exposed side of a listing deck can stand again.
 // Project onto the real panel plane, in the moving half's local frame.
@@ -56,17 +103,6 @@ static bool regainDeck(int seat,int j,V wish,bool jump){
  if(f.a*f.c<.54f)return false;
  V step=f.undo(M::relative(b,len(wish)>.01f?norm(wish):forward(user.yaw)));
  step.y=0;step=norm(step);
- auto stand=[&](int deck,V foot){
-  M::Walker w={deck,foot,user.yaw-atan2f(b.m.dir.x,-b.m.dir.z),user.pitch};
-  bath[seat]={};walkEase06[seat]=0;fallMotion06[seat]={};third06[seat]=false;
-  if(seat){
-   // travel() has temporarily bound user to the guest.
-   ShipGuest::reboard(j,w);user=guest;
-  }else{
-   M::board(j);M::fleet.seat.walk=w;M::follow();
-  }
-  lastFallEye06[seat]=user.eye;notice("Back on deck");return true;
- };
  if(M::Hull::inBilge(b.damage,v,p)){
   // The stairs are real treads, not named landings. Find the highest
   // surviving step directly under the swimmer's shoulders.
@@ -78,31 +114,36 @@ static bool regainDeck(int seat,int j,V wish,bool jump){
   }
   if(foot.y> -400&&M::at(b,foot).y>=M::waterAt(j,foot)-.17f&&
      M::OnDeck::standing(v,b.damage,foot,0,true,false))
-   return stand(M::OnDeck::nearestDeck(v,foot),foot);
+   return takeFooting(seat,j,foot);
   return false;
  }
- const auto& stops=M::OnDeck::stops[v-M::Kit::first];
- for(int k=0;k<M::OnDeck::count;k++){
-  float y=stops[k].foot.y;
-  if(y>p.y+.002f||p.y-y>.81f)continue;
-  for(int i=0;i<=(jump?5:2);i++){
-   V foot=p+step*(.19f*i);foot.y=y;
-   if(M::Hull::parted(b.damage)&&(foot.x>=b.damage.seam)!=(p.x>=b.damage.seam))continue;
-   float freeboard=M::at(b,foot).y-M::waterAt(j,foot);
-   if(freeboard<-.075f||freeboard>(jump?1.13f:.52f))continue;
-   if(M::Hull::Cabin::blocked(b.cabins,v,foot)||!M::OnDeck::standing(v,b.damage,foot,0,true))continue;
-   bool blocked=false;
-   for(int n=0;n<nearPanels.n&&!blocked;n++){
-    auto& panel=nearPanels[n];
-    if(panel.p.y+panel.h.y<=y+.05f||panel.p.y-panel.h.y>=y+1.80f)continue;
-    for(int h=0;h<i;h++){
-     V d=p+step*(h*.19f)-panel.p;
-     if(ab(d.x)<panel.h.x+.24f&&ab(d.z)<panel.h.z+.24f){blocked=true;break;}
-    }
-   }
-   if(blocked)continue;
-   return stand(k+1,foot);
+ // Probe real, surviving tops in front of the player. A surface jump
+ // can catch a higher lip only after the eye clears its edge.
+ float water=M::waterAt(j,p);
+ for(int i=0;i<=(jump?5:2);i++){
+  V foot=p+step*(.16f*i);
+  if(M::Hull::parted(b.damage)&&(foot.x>=b.damage.seam)!=(p.x>=b.damage.seam))continue;
+  float top=-500;
+  for(int n=0;n<nearPanels.n;n++){
+   const auto& q=nearPanels[n];float y=q.p.y+q.h.y;
+   if(y<=top||y>p.y+.003f||y<p.y-1.53f||q.h.y<.008f||
+      ab(foot.x-q.p.x)>q.h.x+.001f||ab(foot.z-q.p.z)>q.h.z+.001f)continue;
+   top=y;
   }
+  if(top< -400)continue;
+  foot.y=top;float elevation=M::at(b,foot).y;
+  if(elevation<M::waterAt(j,foot)-.12f||elevation-water>(jump?1.12f:.4f))continue;
+  if(M::Hull::Cabin::blocked(b.cabins,v,foot)||!M::OnDeck::standing(v,b.damage,foot,0,true,false))continue;
+  bool blocked=false;
+  for(int n=0;n<nearPanels.n&&!blocked;n++){
+   auto& panel=nearPanels[n];
+   if(panel.p.y+panel.h.y<=top+.05f||panel.p.y-panel.h.y>=top+1.80f)continue;
+   for(int h=0;h<i;h++){
+    V d=p+step*(h*.16f)-panel.p;
+    if(ab(d.x)<panel.h.x+.24f&&ab(d.z)<panel.h.z+.24f){blocked=true;break;}
+   }
+  }
+  if(!blocked)return takeFooting(seat,j,foot);
  }
  return false;
 }
@@ -132,7 +173,7 @@ static bool escape(int seat,float dt,V wish,bool fast,bool jump,float kick){
   V q=M::relative(*boat,user.eye-boat->m.p);
   V p[]={frame[0].from(q),frame[1].from(q)};
   bool splitHull=M::Hull::parted(damage);
-  bool climbing=!s.jumping&&dive>=-.08f&&(dive>.08f||jump||len(wish)>.08f)&&user.eye.y>=M::waterAt(s.hull-1,s.anchor)-.14f;
+  bool climbing=dive>=-.08f&&(dive>.08f||jump||len(wish)>.08f)&&user.eye.y>=M::waterAt(s.hull-1,s.anchor)-.14f;
   float margin=swimRadius+mx(climbing?2.f:.64f,dt*11.f)+ab(verticalCarry);
   M::Hull::each(damage,M::vessel(s.hull-1),[&](const M::Hull::Piece& panel){
    int half=splitHull&&panel.p.x>=damage.seam;
@@ -149,7 +190,7 @@ static bool escape(int seat,float dt,V wish,bool fast,bool jump,float kick){
     if(len(p[half]-pos)<4)nearPanels.add({pos,h,half});
    });
   }
-  if(climbing&&regainDeck(seat,s.hull-1,wish,jump||dive>.08f))return true;
+  if(climbing&&regainDeck(seat,s.hull-1,wish,s.jumping||jump||dive>.08f))return true;
  }
  auto clear=[&](V q){
   if(boat&&nearPanels.n){
@@ -193,6 +234,19 @@ static bool escape(int seat,float dt,V wish,bool fast,bool jump,float kick){
   (axis==0?q.x:axis==1?q.z:q.y)+=moveAxis/steps;
   if(clear(q))user.eye=q;
   else{
+   // At a hull lip the swimmer's head can catch the projecting trim
+   // while pressing forward. Slide out by at most one handspan, checking
+   // every intermediate position. A solid overhead still stops the jump.
+   if(boat&&axis==2&&moveAxis>0&&s.jumping&&input>.05f){
+    V away=norm(wish)*-.025f;
+    bool passed=false;
+    for(int n=1;n<=7;n++){
+     V shift=away*n;
+     if(!clear(user.eye+shift))break;
+     if(clear(q+shift)){user.eye=q+shift;passed=true;break;}
+    }
+    if(passed)continue;
+   }
    speedAxis=0;
    if(axis==2){
     dy=verticalCarry;

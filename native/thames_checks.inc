@@ -48,7 +48,8 @@ static void harbour(){
   auto c=sight(j);face(c.eye,c.eye+c.dir);press('V');
   check(M::active()&&M::pilot()==j&&b.freeHull,"board at mooring");
   press('V');check(!M::active()&&user.mode==1,"step onto Thames bank");
-  press('V');check(M::active()&&M::pilot()==j,"retake helm from bank");
+  press('V');check(!M::active(),"no helm shortcut from bank");
+  face(c.eye,c.eye+c.dir);press('V');check(M::active()&&M::pilot()==j,"free camera vessel selection");
   int steer=k==7?'A':'D';
   keys['W']=keys[steer]=true;inputSample06(1.f/60);waitFrames(120);
   keys['W']=keys[steer]=false;inputSample06(1.f/60);

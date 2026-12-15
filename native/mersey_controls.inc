@@ -81,7 +81,7 @@ static void visit(int kind){
 }
 static bool wantsBoard(){
  if(active()||user.mode==2||Flight::active()||watching||(merseyMode&&HavenLife::rider.route))return false;
- if(!streetMode&&Swim::current(0,user)&&Swim::bath[0].submerged)return false;
+ if(!streetMode&&Swim::current(0,user))return false;
  if(!pressed['V']&&!tap(32768))return false;
  if(Thames::onDeck()){
   int j=Actors::riding-Actors::Passage::berth;sync(simTick);
@@ -110,6 +110,7 @@ static bool wantsBoard(){
   }
  }
  if(j<0||station(j).y<Helm::waterline()-.17f||(!merseyMode&&!Thames::canPilot(j)))return false;
+ if(!streetMode&&j>=Thames::first&&user.mode==1)return false;
  if(!streetMode&&j>=Thames::first&&(tap(32768)||ShipGuest::driving(j))){
   if(!startBridge(j))notice("Bridge unavailable");
   return true;

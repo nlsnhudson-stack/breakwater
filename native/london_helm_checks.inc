@@ -40,6 +40,33 @@ static void breaches(){
  move(72,true);move(88,false);
  logline("DECK SEA active=%d mode=%d eye=%.3f swim=%d",M::active(),user.mode,user.eye.y,Swim::current(0,user));
  check(!M::active()&&Swim::current(0,user),"walk out of hull into water");
+ // Lower the same opening until it is within jumping reach. Approach
+ // from sea, with no button other than movement and the jump itself.
+ b.m.p.y=Swim::datum();
+ auto approach=[&](float height){
+  M::release();Swim::reset();b.damage.depth=floor-height;
+  user.mode=1;user.grounded=false;user.vy=0;user.pitch=0;
+  user.eye=M::at(b,{2.22f,b.damage.depth+.31f,12.41f});
+  V dir=-M::Helm::right(b.m.dir);user.yaw=atan2f(dir.x,-dir.z);
+ };
+ approach(.88f);
+ for(int i=0;i<16;i++)travel(1.f/60,1,0,false,false);
+ check(!M::active(),"high lip needs jump");
+ for(int i=0;i<60&&!M::active();i++)travel(1.f/60,1,0,false,!i);
+ logline("LANDING jump active=%d foot=%.3f %.3f %.3f",M::active(),w.foot.x,w.foot.y,w.foot.z);
+ check(M::pilot()==j&&w.deck&&ab(w.foot.y-floor)<.05f&&w.foot.z>10.6f,"jump through side onto deck");
+ approach(.04f);
+ for(int i=0;i<40&&!M::active();i++)travel(1.f/60,1,0,false,false);
+ check(M::pilot()==j&&w.deck&&ab(w.foot.y-floor)<.05f&&w.foot.z>10.6f,"swim directly onto low deck");
+ M::release();Swim::reset();b.damage.depth=0;
+ for(int seat=0;seat<2;seat++){
+  user.mode=1;user.grounded=false;user.vy=-2;
+  user.eye=M::at(b,{2.22f,floor+1.708f,10.9f});
+  travel(1.f/60,0,0,false,false,seat);
+  check(seat?ShipGuest::rider.walk.deck>0:M::pilot()==j&&w.deck,"landing from above attaches at feet");
+  M::release();ShipGuest::reset();
+ }
+ logline("LANDING PASS low edge, jump and both falling seats");
 }
 static void run(){
  check(isTest&&!streetMode&&!merseyMode,"private London helm test");

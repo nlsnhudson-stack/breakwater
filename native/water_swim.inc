@@ -56,7 +56,7 @@ static void enter(int seat,V velocity,float speed){
  user.eye.y=datum()+clamp(user.eye.y-datum(),.29f,1.61f);
  user.v=0;user.vy=-clamp(speed*.55f,1.3f,7.5f);user.grounded=false;
  fallMotion06[seat]={};walkEase06[seat]=0;s.eye=lastFallEye06[seat]=user.eye;
- if(speed>1)notice(seat?"Swim    /    U   Climb out":"Swim    /    Shift   Fast     Space   Climb out     V   Board");
+ if(speed>1)notice(seat?"Swim    /    U   Climb out":"Swim    /    Shift   Fast     Space   Jump or climb out");
 }
 // The same separation and wash for scheduled traffic and piloted ships.
 // An oriented waterline envelope keeps the player outside passing hulls.

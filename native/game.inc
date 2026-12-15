@@ -496,6 +496,7 @@ void travel(float dt,float fwd,float side,bool boost,bool jump,int who){
  float rise=(v0>0?.5f*(v0+user.vy):user.vy)*dt;
  V q=user.eye;q.y=foot+(car?londonClimb-.012f:.39f);
  float floor=footing(q,1.0f+ab(user.vy*dt));
+ if(!car&&Swim::landOnHull(who,{user.eye.x,foot,user.eye.z},mx(0,-rise),floor))return;
  if(!car&&user.vy<=0&&foot+dt*user.vy<=Swim::datum()+.18f&&foot>Swim::datum()-1.68f&&
     floor<Swim::datum()-1.12f&&Swim::water(user.eye)){
   user.eye.y=foot+h+dt*user.vy;

@@ -173,16 +173,18 @@ static void swimCheck(){
   BellQA::frame(getCamera(),map?"swim-haven":"swim-thames");
   V d=norm(b.m.p-user.eye);user.yaw=atan2f(d.x,-d.z);user.pitch=.13f;
   third06[0]=false;
-  // A sustained sprint now carries the swimmer past boarding reach.
-  // Keep the full outward test and swim back alongside before boarding.
+  // Sprint away, then swim back towards the intact high side.
   check(len(user.eye-start)>3.6f,"faster surface sprint");
   keys['W']=true;
   for(int n=0;n<110&&len(user.eye-start)>2.9f;n++){inputSample06(1.f/60);tick();}
   keys['W']=false;
   check(Swim::current(0,user)&&len(user.eye-start)<=2.9f,"swim back alongside");
   BellQA::frame(getCamera(),map?"swim-haven-hull":"swim-thames-hull");
-  press('V');check(M::active()&&M::pilot()==j,"retake helm from water");
-  press('F');
+  if(!map){
+   press('V');check(!M::active()&&Swim::current(0,user),"no helm shortcut from water");
+   pad=prior={};pad.buttons=32768;inputSample06(1.f/60);pad=prior={};
+   check(!M::active()&&Swim::current(0,user),"Triangle cannot take control from water");
+  }
  }
  logline("SWIM PASS London and Kingshaven");
 }
