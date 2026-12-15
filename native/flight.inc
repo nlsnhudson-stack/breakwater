@@ -674,6 +674,12 @@ static V probeWorld(const Probe& probe){
  return !d.away?currentAir().p+currentAir().orient().rotate(probeLocal(currentAir(),probe)):
   d.p+basis(d.yaw,d.pitch,d.bank).rotate(probe.p-d.pivot);
 }
+// Use the same radius for traffic, detached physics and the surface
+// against which a walking player or passing vehicle is tested. On a
+// snapped tail the adjoining aft skin already has its own probes.
+static float wreckRadius(const Probe& v){
+ return currentAir().snapped&&v.part==1?v.r*.31f:v.r;
+}
 static bool bodyOverlap(V p,V h){
  if(!currentAir().exists)return false;
  for(int i=0;i<currentAir().looseCount;i++)if(Phys::dist2(currentAir().fittings[i].body.p,p,h)<.328f*.328f)return true;
@@ -681,7 +687,7 @@ static bool bodyOverlap(V p,V h){
  for(int k=0;k<m.n;k++){
   auto& v=m.samples[k];if(cutOut(currentAir(),v))continue;V delta=probeWorld(v)-p;
   V q={mx(0,ab(delta.x)-h.x),mx(0,ab(delta.y)-h.y),mx(0,ab(delta.z)-h.z)};
-  if(dot(q,q)<v.r*v.r)return true;
+  float r=wreckRadius(v);if(dot(q,q)<r*r)return true;
  }
  return false;
 }
@@ -695,7 +701,7 @@ static float bodyFloor(V p,float down){
  }
  auto&m=fleet[currentAir().model];
  for(int k=0;k<m.n;k++){
-  auto& v=m.samples[k];if(cutOut(currentAir(),v))continue;V d=probeWorld(v)-p;float q=v.r*v.r-d.x*d.x-d.z*d.z;
+  auto& v=m.samples[k];if(cutOut(currentAir(),v))continue;V d=probeWorld(v)-p;float r=wreckRadius(v),q=r*r-d.x*d.x-d.z*d.z;
   if(q<0)continue;
   float y=d.y+__builtin_sqrtf(q);
   if(y<=.0001f&&y>=-down)top=mx(top,p.y+y);

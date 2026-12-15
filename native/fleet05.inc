@@ -194,7 +194,7 @@ bool airportRay(V o,V d,float& reach,V& normal,const State* skip){
   for(int k=0;k<m.n;k++){
    auto& p=m.samples[k];if(cutOut(a,p))continue;
    V delta=probeWorld(p)-o;float mid=dot(delta,d);
-   float discr=p.r*p.r-dot(delta-d*mid,delta-d*mid);
+   float radius=wreckRadius(p),discr=radius*radius-dot(delta-d*mid,delta-d*mid);
    if(discr<0||mid<=0)continue;
    float t=mid-__builtin_sqrtf(discr);
    if(streetMode&&!p.part&&t>0&&t<reach&&emptySkin(a.orient().inverse(o+d*t-a.p)))continue;
