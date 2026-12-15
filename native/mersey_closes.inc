@@ -67,7 +67,31 @@ struct Road {
     f.b(0,-.126f,6.5f,2*half-.31f,.148f,16.1f,home?0x7d904b:0xb8ae9f,home?1:0);
     // The garden gate or shop door faces a run of flags to the verge.
     float entry=home?K::plot(type,70000+buildingN,true).half()-1.256f:0;
-    float run=mx(2,back-width*.5f/along);
+    // Project the actual offset gate back to the near road edge.
+    float run=mx(2,back+(entry*(f.dx*v.x+f.dz*v.z)-width*.5f)/along);
+    // Narrow lanes have no pavement. On a tight bend the verge at the
+    // garden gate can be further away than the tangent at the plot centre.
+    // Measure the remaining grassy gap against the same chords as lane().
+    if(home&&width<5){
+     V gate=f.at(entry,0,0)-merseyOrigin;
+     float edge=run+1.5f;
+     for(int k=0;k<n-1;k++){
+      V q=knot(p,n,k,0);
+      int pieces=1+fl(chord(knot(p,n,k,1)-q)/6);
+      for(int m=1;m<=pieces;m++){
+       V b=knot(p,n,k,float(m)/pieces),e=b-q,g=gate-q;
+       q=b;
+       float x=e.x*f.dx+e.z*f.dz;
+       if(ab(x)<.01f)continue;
+       float len=chord(e);
+       float r=(g.x*e.z-g.z*e.x)/x-.5f*width*len/ab(x);
+       V foot=g-V{float(f.dz),0,float(-f.dx)}*r;
+       float t=dot(foot,e);
+       if(t>=0&&t<=len*len&&r>0)edge=mn(r,edge);
+      }
+     }
+     if(edge>run+.8f&&edge<run+1.5f)run=edge;
+    }
     f.b(entry,-.095f,-run*.5f+.41f,home?1.53f:3.81f,.129f,run+.91f,0xb7a990);
     plot(f.sub(0,.022f,0),type);
     if(!home){
