@@ -7,7 +7,7 @@ const assert = require('node:assert/strict');
 process.chdir(path.join(__dirname, '..'));
 const read = file => fs.readFileSync(file, 'utf8');
 const json = key => JSON.parse(read('native/mersey_' + key + '.json'));
-const [placeRun='haven-catalogue2', carRun='haven-cars3', perfRun='haven-full4k', propRun='haven-clutter'] = process.argv.slice(2);
+const [placeRun='kh-places', carRun='kh-cars', perfRun='kh-4k', propRun='kh-clutter'] = process.argv.slice(2);
 const trace = name => {
   assert(/^[\w-]+$/.test(name));
   return 'native/traces/' + name + '.log';
@@ -29,6 +29,12 @@ function records(log, prefix, key) {
 }
 const trials = records(places,'HAVEN CASE','item');
 const drives = records(cars,'HAVEN CAR','slot');
+const movement = records(cars,'HAVEN TRAFFIC HIT','model');
+const timings = records(cars,'HAVEN ROAD','slot');
+assert.equal(timings.size,28);
+assert.equal(movement.size,28);
+assert.match(cars,/1280 x 720/);
+assert.match(props,/1280 x 720/);
 const samples = records(props,'HAVEN PROP','item');
 const stages = records(perf,'BELL PERF','stage');
 assert.match(places,/1280 x 720/);
@@ -74,10 +80,13 @@ vehicles.forEach((x,i)=>{
   const test = drives.get(i);
   assert.equal(test.model,x.name);
   assert(test.speed>0 && test.triangles>0);
+  test.fps = timings.get(i).fps;
+  test.traffic = movement.get(x.name);
+  assert(test.fps>0 && test.traffic.bodies>0 && test.traffic.pieces>0);
   const variation = [0,1,2,3,4,5,14,16,18].includes(i)
     ? 'Traffic copies use a slot-based palette of eight paints.' : 'Model-specific paint and bodywork.';
   entries.push({...x,id:'vehicle-'+x.id,type:'vehicle',directoryIndex:i+55,menu:x.name,variation,
-    status:'Driving smoke test passed',evidence:{run:carRun,test,images:{Vehicle:capture('car',i)}}});
+    status:'Driving and moving damage passed',evidence:{run:carRun,test,images:{Vehicle:capture('car',i)}}});
 });
 for (const key of samples.keys()) assert(clutter[key]);
 clutter.forEach((x,i)=>{
@@ -85,8 +94,8 @@ clutter.forEach((x,i)=>{
   const source = read(x.file);
   const found = (x.id!=='dropped-kerbs' || /ramp|dropped|lowered|slope\(/i.test(source)) && new RegExp('\\b'+x.symbol+'\\b').test(source);
   const status = !found ? 'Source pending' : !test ? 'Source only' : test.ok && test.hits>0 && test.changed>0 ? 'Hit test passed' : 'Hit test failed';
-  entries.push({...x,id:'clutter-'+x.id,type:'clutter',status,
-    evidence:{source:x.file,symbol:x.symbol,...(test ? {run:propRun,test} : {})}});
+  entries.push({...x,id:'clutter-'+x.id,type:'clutter',interior:null,exterior:x.recipe,status,
+    evidence:{source:x.file,symbol:x.symbol,images:{Object:capture('prop',i)},...(test ? {run:propRun,test} : {})}});
 });
 assert.equal(new Set(entries.map(x=>x.id)).size,entries.length);
 const benchmark = {run:perfRun,adapter:perf.match(/^ADAPTER (.+)$/m)[1].trim(),
@@ -95,12 +104,13 @@ const benchmark = {run:perfRun,adapter:perf.match(/^ADAPTER (.+)$/m)[1].trim(),
     for (const k of ['fps','seconds','cpu_submit_ms','gpu_ms','rssMiB','process_cores','peakMiB']) assert(row?.[k]>0,stage+' '+k);
     return row;
   })};
-const scenes = {Parade:'parade',Skyline:'skyline','Jubilee Bridge':'jubilee','Alexandra Pier':'pier'};
+const scenes = {'Exchange Quarter':'city','Shopping district':'shopping', 'Freight yard':'dockyard', 'River frontage':'exchange',Parade:'parade',Skyline:'skyline','Jubilee Bridge':'jubilee','Alexandra Pier':'pier','Residential street':'homes','Redcliff Castle':'castle','Promenade':'promenade','Airport':'airport','Crown Docks':'port'};
 const views = Object.entries(scenes).map(([name,file])=>({name,day:gallery+file+'-day.png',dusk:gallery+file+'-dusk.png'}));
+for(const [name,day] of [['Dunley','dunley'],['Langsett','langsett']])views.push({name,day:gallery+day+'.png',dusk:gallery+day+'-dusk.png'});
 const notes = {
   places:'Each trial starts intact. The FPS probe covers 18 frames at 1280 × 720 before damage. The 87-tick trial checks hits, moving debris, removed geometry and support failure without overflow. Damage images show tick 36. A pass can leave parts standing.',
-  vehicles:'Each model was boarded, driven for 14 steps, checked for cab direction and exited. Per-model crash tests and FPS were outside this check.',
-  clutter:'Source only means the recipe was located in code. A hit test checks for changed geometry in a sample. Grouped objects may share components.',
+  vehicles:'Each model was boarded, driven for 14 steps, checked for cab direction and exited. A separate hit on a moving example of every design released a wheel, tore bodywork and left a matching parked vehicle unchanged.',
+  clutter:'The scene probe runs before damage. Each impact targets a real example in the city and must change geometry within that object. A group can include several pieces.',
   performance:'Four stages of a separate 3840 × 2160 benchmark. CPU time measures submission. Cores show process usage. RAM is the resident working set. These averages describe the measured scenes on this machine.'
 };
 const runs = {};
@@ -109,6 +119,8 @@ for (const [run,log] of [[placeRun,places],[carRun,cars],[perfRun,perf],[propRun
   const rows = log.match(/^HAVEN rows=(\d+)/m);
   runs[run] = {trace:trace(run),worldRows:rows ? Number(rows[1]) : null};
 }
+assert.equal(samples.size,39);
+assert.equal(new Set(Object.values(runs).map(x=>x.worldRows)).size,1,'regenerate with a matching city build');
 const catalogue = {name:'Kingshaven',notes,runs,benchmark,views,entries};
 
 const esc = value=>String(value).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
@@ -122,7 +134,9 @@ function card(x) {
   const name = esc(x.name);
   const alias = x.menu && x.name!==x.menu ? ' · '+esc(x.menu) : '';
   let summary = x.status;
-  if (test?.fps) summary += ` · ${test.fps} FPS (18 frames, 720p) · ${test.changed} rows removed`;
+  if (test?.fps) summary += ` · ${test.fps} FPS (18 frames, 720p)`;
+  if (test?.changed && x.type!=='clutter') summary += ` · ${test.changed} rows changed`;
+  if (test?.traffic) summary += ` · ${test.traffic.bodies} detached bodies`;
   if (test?.triangles) summary += ` · ${test.triangles} triangles`;
   if (x.type==='clutter' && test) summary += ` · ${test.hits} hits · ${test.changed} rows changed`;
   const pics = images ? `<div class="photos">${Object.entries(images).map(([label,file])=>photo(file,label,name)).join('')}</div>` : '';
@@ -156,7 +170,7 @@ article{padding:1.25rem 0;border-top:1px solid #435966;margin-top:1rem}
 td,th{padding:.55rem;text-align:right;border-bottom:1px solid #435966}td:first-child,th:first-child{text-align:left}td:nth-child(2){color:#ffcd81}
 </style></head><body>
 <header><small>BREAKWATER &nbsp; / &nbsp; FIELD GUIDE</small><h1>Kingshaven</h1>
-<p>Find a place by its in-game name. Open a picture for the full capture or browse the <a href="../../catalogue.json">catalogue data</a>.</p></header>
+<p>Use M → Spawn and test in Kingshaven. See the <a href="centre.png">district plan</a>, <a href="layout.png">whole map</a> and <a href="report.html">detailed timing report</a>.</p><p>Find a place by its in-game name. Open a picture for the full capture or browse the <a href="../../catalogue.json">catalogue data</a>.</p></header>
 <nav><a href="#views">Day &amp; dusk</a><a href="#performance">4K results</a><a href="#building">Buildings</a><a href="#landmark">Landmarks</a><a href="#vehicle">Vehicles</a><a href="#clutter">Street objects</a></nav>
 <section id="views"><h2>Day &amp; dusk</h2>
 ${views.map(x=>`<div class="photos">${photo(x.day,x.name+' · Day','Kingshaven')}${photo(x.dusk,x.name+' · Dusk','Kingshaven')}</div>`).join('\n')}</section>
@@ -173,7 +187,7 @@ ${section('clutter','Street objects',notes.clutter,samples.size ? propRun : null
 const links = new Set([...html.matchAll(/(?:href|src)="([^"]+)"/g)].map(m=>m[1]));
 for (const link of links) {
   if (link.startsWith('#')) assert(html.includes('id="'+link.slice(1)+'"'),link);
-  else if (link !== '../../catalogue.json') {
+  else if (link !== '../../catalogue.json' && link !== 'report.html') {
     assert(/^[a-z0-9-]+\.png$/.test(link),link);
     const header = Buffer.alloc(24);
     const fd = fs.openSync(gallery+link,'r');
@@ -182,10 +196,10 @@ for (const link of links) {
     assert(header.readUInt32BE(16)>0 && header.readUInt32BE(20)>0,link);
   }
 }
-assert.equal([...links].filter(f=>f.endsWith('.png')).length,201);
+assert.equal([...links].filter(f=>f.endsWith('.png')).length,264);
 fs.writeFileSync('catalogue.json',JSON.stringify(catalogue,null,2)+'\n');
 fs.writeFileSync(gallery+'index.html',html);
-console.log(entries.length,'entries, 201 images validated');
+console.log(entries.length,'entries, 264 images validated');
 for (const status of new Set(entries.map(x=>x.status))) {
   console.log(status,entries.filter(x=>x.status===status).length);
 }

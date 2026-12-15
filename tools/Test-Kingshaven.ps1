@@ -1,6 +1,6 @@
 # Build an isolated test binary against the same import libraries as the release.
 # All test saves, preferences and captures stay out of the player's directory.
-param([string]$Options='--haven-tour',[string]$Label='haven-tour',[int]$Width=1920,[int]$Height=1080,[switch]$Build,[string]$Unit='london.cpp',[switch]$CompileOnly)
+param([string]$Options='--haven-review',[string]$Label='haven-review',[int]$Width=1920,[int]$Height=1080,[switch]$Build,[string]$Unit='london.cpp',[switch]$CompileOnly)
 $ErrorActionPreference='Stop'
 Push-Location "$PSScriptRoot/../native"
 try {
