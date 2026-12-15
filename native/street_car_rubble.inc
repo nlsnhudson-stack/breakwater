@@ -7,6 +7,9 @@ struct PloughStats {
  float mass,loss,peakHeight,maxKick,sideImpulse,peakSide;
 };
 static PloughStats ploughStats;
+// The surviving-cell filter changes which fragments share an impulse,
+// independently of the recorded throttle. Decode Bell -8 commands only.
+static int ploughMode(int mode){return mode>=6&&mode<=8?mode-4:mode;}
 static bool streetRubble(const Phys::Rigid& b){
  return !b.pinned&&!b.core&&b.first>=0;
 }
@@ -18,7 +21,7 @@ static bool streetNearRubble(V foot,float yaw){
   return streetRubble(b);
  });
 }
-static float streetPlough(const Command& cmd,bool* pushed,float& damage,V& point){
+static float streetPlough(const Command& cmd,bool* pushed,float& damage,V& point,bool* filtered=nullptr){
  using namespace Phys;
  damage=0;point=cmd.p;if(pushed)*pushed=false;
  auto& stats=ploughStats;++stats.calls;
@@ -36,8 +39,12 @@ static float streetPlough(const Command& cmd,bool* pushed,float& damage,V& point
  // the engine is pulling in the direction of travel in the command.
  // The command, rather than the current menu setting, selects the extra
  // tractive effort. It is never active on a stationary or coasting sweep.
- const bool powered=cmd.mode==4&&!parked;
- const bool wedge=cmd.mode>=2&&!parked,driven=(cmd.mode==3&&!parked)||powered;
+ // Only sweeps that excluded an otherwise charged candidate require the
+ // new journal variant. Old records retain their aggregate pile response.
+ const bool exact=filtered||cmd.mode>=6;
+ const int mode=ploughMode(cmd.mode);
+ const bool powered=mode==4&&!parked;
+ const bool wedge=mode>=2&&!parked,driven=(mode==3&&!parked)||powered;
  if(parked){dir=basis.x;speed=0;}
  V side={-dir.z,0,dir.x};
  float forward=dot(dir,basis.x),weight=mass(mesh);
@@ -58,7 +65,7 @@ static float streetPlough(const Command& cmd,bool* pushed,float& damage,V& point
  // Only journal a live sweep when something actually needs moving.
  // Preserve the aggregate response of accepted sweeps, including mixed
  // piles and all previously saved commands, for deterministic restores.
- bool confirmed=replay||!wedge;
+ bool confirmed=(!exact&&replay)||!wedge;
  int material=0;
  // An older command was recorded only if this first pass produced a
  // hit. Keep its full pile response. When that pass has no hits, a
@@ -155,22 +162,27 @@ static float streetPlough(const Command& cmd,bool* pushed,float& damage,V& point
    // nominal bonnet can extend well beyond the front wheel of a bike.
    // Retain axle roll-off, and support fragments already lifted onto
    // the bonnet while their vertical velocity is settling.
-   if(!confirmed){
-    confirmed=pass||tyre||(ride&&rider);
-    if(!confirmed){
+   if(exact||!confirmed){
+    bool contact=pass||tyre||(ride&&rider);
+    if(!contact){
      auto& shell=Coach::Street::live(type);
-     for(U mask=shell.available&~gone;mask&&!confirmed;mask&=mask-1){
+     for(U mask=shell.available&~gone;mask&&!contact;mask&=mask-1){
       auto& cells=shell.zone[__builtin_ctz(mask)];
       for(int j=0;j<cells.n;j++){
        auto& c=cells[j];V h=c.h+V{.012f,.012f,.012f};
        if(!together(local-c.p,radius+h))continue;
        V normal;float gap;
        if(intersect(p-cmd.p-basis.turn(c.p),b.r,part.h,basis,h,normal,gap)){
-        confirmed=true;break;
+        contact=true;break;
        }
       }
      }
     }
+    if(exact&&(!contact||(b.material==8&&!b.vehicle))){
+     if(filtered)*filtered=true;
+     continue;
+    }
+    confirmed|=contact;
    }
    score=rank;
    float offset=dot(p-cmd.p,side);

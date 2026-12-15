@@ -100,7 +100,14 @@ void mobility06(){
       rows,reverse,dist,first,hit,user.v,shift,stopped,bounce,numEdits);
   if(rows==1)check(!bounce&&hit<first&&hit>first*.55f&&dist>2.2f&&shift>.52f,
     reverse?"reverse pushes loose debris":"single piece moves while car retains momentum");
-  else check(!bounce&&dist>1.36f&&dist<4.7f&&stopped>30&&shift>.26f,"drive into a large pile and come to rest");
+  else{
+   // Measure reach at the actual front bumper. The first brick starts
+   // at 3.15 m and the first five-wide row starts 0.54 m further on.
+   float bumper=dist+Actors::halfLength(Road::spec(motorChoice).mesh);
+   check(!bounce&&bumper>3.15f+.54f&&dist<4.7f&&stopped>30&&shift>.26f&&
+         first>0&&hit>first*.55f&&hit<first&&ab(user.v)<.02f,
+         "displace lead brick, enter the packed row and come to rest");
+  }
   if(rows>1){
    U digest=stateHash();int frames=simTick;save();reset();replayStart(true,true);
    bool loaded=replay;course(rows,reverse);

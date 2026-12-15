@@ -47,7 +47,7 @@ static void funChecks(){
    out.brick+=mx(0,Phys::volume(boxes[r].s)-(removed[r]==2?Phys::anchored[r]:0.f));
   }
   int sweeps=0;
-  for(int j=0;j<numEdits;j++)sweeps+=edits[j].id==-8&&edits[j].mode==(fun?4:3);
+  for(int j=0;j<numEdits;j++)sweeps+=edits[j].id==-8&&Road::ploughMode(edits[j].mode)==(fun?4:3);
   bool contact=first>=0&&(pub?out.rows>0&&out.brick>0:out.shove>.5f&&Actors::dents[Actors::nRoad].count);
   logline("FUN IMPACT %s mode=%d %s entry=%.1f first=%d dist=%.3f shove=%.3f rows=%d brick_m3=%.4f health=%.4f hits=%d off=%x disabled=%d powered=%d",
    name,fun,contact?"PASS":"FAIL",entry,first,out.distance,out.shove,out.rows,out.brick,1-d.wear,
@@ -98,7 +98,8 @@ static void funChecks(){
    }
    int normal=0,boosted=0;
    for(int j=0;j<numEdits;j++)if(edits[j].id==-8){
-    normal+=edits[j].mode==3;boosted+=edits[j].mode==4;
+    int mode=Road::ploughMode(edits[j].mode);
+    normal+=mode==3;boosted+=mode==4;
    }
    bool ok=(fun?boosted>0&&!normal:normal>0&&!boosted)&&Road::ploughStats.hits>0&&
       back<.04f&&shift[fun]>.05f&&!wheelState.panel.disabled;

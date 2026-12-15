@@ -109,17 +109,17 @@ static void grip(Axles& a,const Type& t,V p,V f,V right){
  query(p+V{0,-.87f,0},h,[&](int j){
   auto& b=boxes[j];if(b.flags&16384)return;
   float y=b.p.y+b.s.y*.5f;
-  if(y>p.y+.28f&&!Terrain::ignore(j))return;
+  if(y>p.y+londonClimb&&!Terrain::ignore(j))return;
   for(int i=0;i<4;i++){
    V v=a.foot[i]-b.p;
    if(ab(v.x)>.5f*b.s.x||ab(v.z)>.5f*b.s.z)continue;
    float top=Terrain::topAt(j,a.foot[i]);
-   if(top>p.y+.28f||top<=a.height[i])continue;
+   if(top>p.y+londonClimb||top<=a.height[i])continue;
    a.height[i]=top;row[i]=j;
   }
  });
  for(int i=0;i<4;i++){
-  V q=a.foot[i]+V{0,.28f,0};
+  V q=a.foot[i]+V{0,londonClimb,0};
   if(Phys::pieces){
    float top=Phys::floor(q,2.3f,streetMode);
    if(top>a.height[i]){a.height[i]=top;row[i]=-2;}
@@ -206,7 +206,7 @@ static Phys::Basis axes(float yaw){
 // Legacy bumper loads use a size limit. Bell identifies fragments separately
 // so the solver can lift, shove or arrest a pile by its actual mass.
 static bool movable(const Phys::Rigid& b){
- return !b.core&&!b.pinned&&b.mass<4.5f&&len(b.half)<2.65f;
+ return !b.core&&!b.pinned&&b.mass<4.5f&&(len(b.half)<2.65f||LondonParked::car(b));
 }
 template<class F>static bool visitBodies(V center,V ext,F visit){
  for(int i=0;i<Phys::bodies.n;i++){
@@ -222,8 +222,8 @@ template<class F>static bool visitBodies(V center,V ext,F visit){
 #include "street_hull.inc"
 static bool blocked(V foot,float yaw,bool placement,bool* loose=nullptr){
  if(streetMode)return streetBlocked(foot,yaw,placement,loose);
- const bool commit=streetMode&&loose&&!placement;
- if(commit)sweep={};
+ const bool commit=loose&&!placement;
+ if(commit){sweep={};hasWitness=false;}
  const auto& t=spec(motorChoice);auto basis=axes(yaw),oldBasis=axes(user.yaw);
  float l=Actors::halfLength(t.mesh),w=mx(motorHalf().x,Actors::halfWidth(t.mesh));
  float low=.162f,high=Actors::shellHeight(t.mesh);
@@ -267,61 +267,70 @@ static bool blocked(V foot,float yaw,bool placement,bool* loose=nullptr){
   return true;
  };
  bool found=false;
- query(c,ext,[&](int row){
-  auto& b=boxes[row];if(found||(b.flags&16384)||Terrain::ignore(row))return;
+ auto fixed=[&](int row,const Box& b){
+  if(found||(b.flags&16384))return;
   // A low sill or floor extends under the tyres. Let the suspension
   // follow the surface instead of carving a trench through the room.
-  if(streetMode&&!placement&&b.p.y+b.s.y*.5f<=foot.y-.012f+climbHeight(t))return;
-  if(!placement&&(b.flags&511)==0&&b.p.y+b.s.y*.5f<=foot.y+.345f)return;
+  if((b.flags&255u)==8)return; // Leaf and grass proxies have no rigid trunk.
+  if(!placement&&!(b.flags&256)&&b.p.y+b.s.y*.5f<=foot.y-.012f+londonClimb)return;
   if(blockedBy(b.p,Phys::flat,b.s*.5f)){
    if(commit){sweep.flags=b.flags;sweep.row=row;}
    barrier06=b.flags;found=true;
   }
- });
+ };
+ query(c,ext,[&](int row){if(!Terrain::ignore(row))fixed(row,boxes[row]);});
+ // Ruts replace the original row with many columns. Use their real
+ // height, orientation and separating test, just like an intact kerb.
+ if(!found)Phys::soilQuery(c,ext,fixed);
  if(found)return true;
  if(visitBodies(c,ext,[&](int i,Phys::Rigid& body){
-  if(streetMode&&!placement&&streetRubble(body)){
-   if(loose)*loose=true;
-   return false;
-  }
+  if(body.material==8&&!body.vehicle)return false;
   for(int j=body.first;j>=0;j=Phys::parts[j].next){
    auto& part=Phys::parts[j];
-   if(streetMode&&!placement&&body.pinned&&Phys::world(body,part).y+body.r.extent(part.h).y<=foot.y-.012f+climbHeight(t))continue;
-   if(!placement&&body.pinned&&body.material==0&&!(boxes[body.base].flags&256)&&body.p.y+body.ext.y<=foot.y+.345f)continue;
+   if(!placement&&body.pinned&&!(boxes[body.base].flags&256)&&Phys::world(body,part).y+body.r.extent(part.h).y<=foot.y-.012f+londonClimb)continue;
    if(!blockedBy(Phys::world(body,part),body.r,part.h))continue;
-   if(streetMode||!loose||!movable(body)){
+   if(!movable(body)||placement){
     barrier06=body.pinned?boxes[body.base].flags:4096u;
     if(commit){sweep.flags=barrier06;sweep.row=body.pinned?body.base:-1;}
     return true;
    }
-   *loose=true;break;
+   if(loose)*loose=true;
+   break;
   }
   return false;
  }))return true;
- // The traffic contact routine handles the leading face and applies panel
- // damage. Include the rest of the vehicle when turning or pulling away.
+ // One oriented query covers the bumper and both flanks. A shed bay no
+ // longer occupies its original bounding box. Its fragments are above.
  for(int k=0;k<Actors::nNear;k++){
   int id=Actors::neighbours[k];
   auto& a=Actors::states[id];if(a.hidden||Actors::riding==id)continue;
   U type=Actors::seeds[id].kind;if(type>=12||type==4)continue;
-  if(streetMode&&Actors::dents[id].missing==Coach::shells[Coach::type06(type)].available)continue;
   float reach=l+Actors::halfLength(type)+3;
   if(Actors::sq(a.p-c)>reach*reach)continue;
   Phys::Basis other{a.dir,{0,1,0},{-a.dir.z,0,a.dir.x}};
   float height=Actors::shellHeight(type)*.5f;
-  if(blockedBy(a.p+V{0,height,0},other,{Actors::halfLength(type),height,Actors::halfWidth(type)})){
+  auto& shell=Coach::shells[Coach::type06(type)];
+  U lost=Actors::dents[id].missing;
+  bool hit=false;
+  if(lost==0xffffffu)continue;
+  if(lost&&shell.available){
+   for(U mask=shell.available&~lost;mask&&!hit;mask&=mask-1){
+    auto& cells=shell.zone[__builtin_ctz(mask)];
+    for(int j=0;j<cells.n&&!hit;j++)hit=blockedBy(a.p+other.turn(cells[j].p),other,cells[j].h);
+   }
+  }else hit=blockedBy(a.p+V{0,height,0},other,{Actors::halfLength(type),height,Actors::halfWidth(type)});
+  if(hit){
    if(commit){sweep.car=id;sweep.flags=65536u|4u;}
    return true;
   }
  }
- // Terrain and parked airframes have only an axis-aligned overlap API.
- // Refine their broad-phase hits with shorter stations along the chassis.
- if(Terrain::overlap(c,ext)||Flight::wreckOverlap(c,ext)){
+ // Parked airframes have only an axis-aligned overlap API.
+ if(Flight::wreckOverlap(c,ext)){
   int count=t.mesh==1?7:3;
   V half=basis.extent({h.x/count,h.y,h.z});
   for(int j=0;j<count;j++){
    V p=c+basis.x*(h.x*((2.f*j+1)/count-1));
-   if(Terrain::overlap(p,half)||Flight::wreckOverlap(p,half)){
+   if(Flight::wreckOverlap(p,half)){
     if(commit)sweep={{},p+basis.x*(user.v>=0?h.x/count:-h.x/count)};
     return true;
    }
@@ -335,11 +344,12 @@ static bool blocked(V foot,float yaw,bool placement,bool* loose=nullptr){
 // recorded pose and displacement so loading never depends on the live car.
 float motorPush(const Command& cmd,bool* pushed){
  using namespace Road;
- if(cmd.mode>=1&&cmd.mode<=4){
+ if((cmd.mode>=1&&cmd.mode<=4)||(cmd.mode>=6&&cmd.mode<=8)){
   float damage=0;V point{};
   return streetPlough(cmd,pushed,damage,point);
  }
  int choice=int(cmd.energy);
+ const bool london=cmd.mode==5; // Keep saved mode-zero impulses reproducible.
  auto& t=spec(choice);auto basis=axes(cmd.d.y);
  V dx={cmd.d.x,0,cmd.d.z},dir=norm(dx),side={-dir.z,0,dir.x};
  float low=.162f,speed=cmd.strength;
@@ -352,7 +362,7 @@ float motorPush(const Command& cmd,bool* pushed){
  static Phys::Pool<Hit> hits;hits.n=0;
  float load=0,momentum=0;
  visitBodies(c,basis.extent(h),[&](int i,Phys::Rigid& b){
-  if(!movable(b))return false;
+  if(!movable(b)||(london&&(b.sweptAt==Phys::frame+1||(b.material==8&&!b.vehicle))))return false;
   for(int j=b.first;j>=0;j=Phys::parts[j].next){
    auto& part=Phys::parts[j];V d=Phys::world(b,part)-c,n;
    float depth,before;
@@ -364,6 +374,11 @@ float motorPush(const Command& cmd,bool* pushed){
     // Material just torn free has already cost the car deformation
     // energy. Its glancing contact costs less than a settled pile.
     float mass=b.mass;
+    if(london&&!b.vehicle){
+     float volume=0;
+     for(int k=b.first;k>=0;k=Phys::parts[k].next)volume+=8.f*Phys::volume(Phys::parts[k].h);
+     mass=mn(mass,mx(.00005f,volume*Phys::cutDensity(b.material)));
+    }
     if(b.chip&&!b.asleep&&b.age<.52f)mass*=.12f+.88f*smooth(.13f,.52f,b.age);
     load+=mass;momentum+=mass*closing;
    }
@@ -372,11 +387,13 @@ float motorPush(const Command& cmd,bool* pushed){
   return false;
  });
  if(!hits.n)return 1;
+ if(london&&!replay&&numEdits>=8192)return 0;
  // Share momentum across the whole contacting row, independent of order.
  // Ground friction and wedging in a pile can absorb the remaining speed.
  float loss=(momentum+.54f*load)/(vehicle+load);
+ if(london&&load<vehicle*.36f)loss=mn(loss,speed*.56f*load/(load+.18f*vehicle));
  float remain=mx(0,speed-loss);
- if(remain<.045f)remain=0;
+ if(remain<(london&&load<vehicle*.36f?.002f:.045f))remain=0;
  if(speed<.35f&&remain==0)return 0;
  if(pushed)*pushed=true;
  bool woke=false;
@@ -388,6 +405,7 @@ float motorPush(const Command& cmd,bool* pushed){
   b.v+=dir*kick+side*(deflect*kick);
   b.v.y+=mn(2.25f,.135f*kick)/(1+b.mass);
   b.spin+=clamp(-deflect*kick,-4,4);
+  if(london)b.sweptAt=Phys::frame+1;
   Phys::changed06(hit.id);woke|=b.asleep;b.asleep=false;b.rest=b.quiet=b.friction=0;b.anchor=-1;
  }
  if(woke)Phys::updateCounts();
@@ -401,7 +419,7 @@ int motorAdvance(V foot,V& motion,float dt){
  // At the save limit, a nearby pile is not necessarily in our path.
  // Bell can still query a separating sweep without changing the world.
  bool bell=streetMode&&foot.z>4992.f;
- if(replay||(!bell&&numEdits>=8192)){user.v=wheelState.tyres.lateral=0;return 0;}
+ if(replay){user.v=wheelState.tyres.lateral=0;return 0;}
  float speed=mn(100,len(motion)/dt);
  Command cmd={simTick,-8,foot,{motion.x,user.yaw,motion.z},speed,float(motorChoice)};
  bool pushed=false;float damage=0;V point{};
@@ -411,14 +429,17 @@ int motorAdvance(V foot,V& motion,float dt){
   cmd.mode=pulling?(funCarMode&&user.grounded?4:3):2;
   cmd.d.y=atan2f(sinf(user.yaw),cosf(user.yaw));
  }
- float fraction=cmd.mode?Road::streetPlough(cmd,&pushed,damage,point):motorPush(cmd,&pushed);
+ if(!bell)cmd.mode=5;
+ bool filtered=false;
+ float fraction=bell?Road::streetPlough(cmd,&pushed,damage,point,&filtered):motorPush(cmd,&pushed);
+ if(filtered)cmd.mode+=4;
  if(pushed)edits[numEdits++]=cmd;
  // Record the physical shove before releasing any damaged panel. A row of
  // fragments swept in several substeps is one blow to the suspension.
  // Several small blows along a row of bricks can buckle the same seam.
  // Integrate their energy over a short contact, excluding gentle rolls,
  // carried loads, and the idle pushes that support a resting fragment.
- if(cmd.mode&&pushed&&damage>=.47f&&speed>2&&simTick>=Road::nextRubbleStrike){
+ if(bell&&pushed&&damage>=.47f&&speed>2&&simTick>=Road::nextRubbleStrike){
   int sign=user.v<0?-1:1;
   int elapsed=simTick-Road::workTick;
   if(sign!=Road::workDirection||elapsed>16||elapsed<0)Road::rubbleWork=0;
@@ -427,7 +448,7 @@ int motorAdvance(V foot,V& motion,float dt){
   Road::rubbleWork+=damage*damage;
   damage=mx(damage,mn(6.f,__builtin_sqrtf(Road::rubbleWork)));
  }
- if(cmd.mode&&pushed&&damage>=2.46f&&simTick>=Road::nextRubbleStrike&&numEdits<8192){
+ if(bell&&pushed&&damage>=2.46f&&simTick>=Road::nextRubbleStrike&&numEdits<8192){
   Road::rubbleWork=0;
   Road::nextRubbleStrike=simTick+8;
   float strike=mn(30.f,damage*1.65f)*(user.v<0?-1.f:1.f);
@@ -723,7 +744,7 @@ V motorDrive(float dt,float throttle,float side,bool boost,bool parking){
  }
  state.distance=.5f*(a.travel[0]+a.travel[1]);state.previous=user.v;
  drivePower=streetMode&&!state.panel.disabled&&!parking?command*(user.v<0?-1:1):0;
- if(streetMode&&design!=Cars06::Bicycle)Audio::streetTyres(motion,mx(ab(a.lateral),a.skid[1]*speed*.57f),
+ if(design!=Cars06::Bicycle)Audio::streetTyres(motion,mx(ab(a.lateral),a.skid[1]*speed*.57f),
       state.panel.disabled?0:ab(command),mx(a.pedal,a.hand),mass(t.mesh),
       {bool(state.panel.disabled),user.v<-.24f,sport,!user.grounded,carCab06&&!Cars06::bike(t.mesh)});
  f=forward(user.yaw);return f*user.v+V{-f.z,0,f.x}*a.lateral;
@@ -787,6 +808,159 @@ void driveCrash(V p,float speed){
  float resistance=Phys::hardnessForFlags(barrier);
  float spent=(2.2f+resistance*3.6f+loss.work*.36f+loss.posts*2.1f)/__builtin_sqrtf(carry);
  if(v>spent+2)user.v=(speed>0?1.f:-1.f)*mn(v*.89f,v-spent);
+}
+// London parking slots do not have a cruising route. Push a contacted
+// car only into verified room, never through a wall, another car or rubble.
+static bool londonShove(int id,V shift){
+ using namespace Actors;
+ auto& a=states[id];U k=seeds[id].kind;
+ if(!a.parked||!dents[id].count||len(shift)>.161f)return false;
+ Phys::Basis basis={a.dir,{0,1,0},Road::sideOf(a.dir)};
+ V h={halfLength(k),shellHeight(k)*.5f-.13f,halfWidth(k)};
+ V c=a.p+shift+V{0,h.y+.26f,0},extent=basis.extent(h);
+ bool blocked=Flight::wreckOverlap(c,extent);
+ auto solid=[&](V p,const Phys::Basis& r,V half){
+  V n;float depth;
+  return Phys::intersect(p-c,r,half,basis,h,n,depth)&&depth>.001f;
+ };
+ Phys::soilQuery(c,extent,[&](int,const Box& b){
+  if(b.p.y+b.s.y*.5f>a.p.y+londonClimb&&solid(b.p,Phys::flat,b.s*.5f))blocked=true;
+ });
+ query(c,extent,[&](int row){
+  auto& b=boxes[row];
+  if(!(b.flags&16384)&&(b.flags&255)!=8&&!Terrain::ignore(row)&&solid(b.p,Phys::flat,b.s*.5f))blocked=true;
+ });
+ if(blocked||Road::visitBodies(c,extent,[&](int,Phys::Rigid& b){
+  for(int i=b.first;i>=0;i=Phys::parts[i].next){
+   auto& part=Phys::parts[i];V p=Phys::world(b,part);
+   if(!solid(p,b.r,part.h))continue;
+   // Detached panels begin within their donor's envelope. Permit the
+   // car to move clear, but never deepen contact or cross another body.
+   if(b.vehicle&&b.chip&&!b.pinned){
+    V n;float oldDepth,depth;
+    if(Phys::intersect(p-c+shift,b.r,part.h,basis,h,n,oldDepth)&&
+       Phys::intersect(p-c,b.r,part.h,basis,h,n,depth)&&depth<=oldDepth+.0001f)continue;
+   }
+   return true;
+  }
+  return false;
+ }))return false;
+ for(int j=0;j<nNear;j++){
+  int other=neighbours[j];auto& b=states[other];U mesh=seeds[other].kind;
+  if(other==id||b.hidden||mesh>=12||mesh==4)continue;
+  float height=shellHeight(mesh)*.5f;
+  if(solid(b.p+V{0,height,0},{b.dir,{0,1,0},Road::sideOf(b.dir)},{halfLength(mesh),height,halfWidth(mesh)}))return false;
+ }
+ a.p+=shift;a.stride+=dot(shift,a.dir);dents[id].check=true;
+ return true;
+}
+// A London parking slot has no route. Carry the impulse in the same
+// velocity fields that the street-mode solver and the save already use.
+// The contact substeps have already moved the struck car on the hit tick.
+static void londonSlideCars(float dt){
+ using namespace Actors;
+ for(int k=0;k<nNear;k++){
+  int id=neighbours[k];if(id<nRoad||id>=Passage::berth)continue;
+  auto& a=states[id];
+  if(!a.parked||a.hidden||!a.moving||!dents[id].count)continue;
+  V v=Road::parkedVelocity(a);float speed=len(v);
+  if(speed>.05f&&a.dwell!=clockTime&&dents[id].drop<=0){
+   int n=1+int(speed*dt/.145f);V delta=v*(dt/n);
+   for(int j=0;j<n;j++){
+    if(user.mode==2&&dot(delta,a.p-user.eye)<0&&sq(a.p-user.eye)<64){speed=0;break;}
+    if(!londonShove(id,delta)){speed=0;break;}
+   }
+  }
+  float drag=dt*(5.8f+.15f*speed);
+  a.moving=speed>drag+.05f;
+  Road::giveVelocity(a,a.moving?v*(1.f-drag/speed):V{});
+ }
+}
+static bool londonDriveStep(V& dx,float dt){
+ using namespace Road;
+ for(int pass=0;pass<4&&len(dx)>.000001f;pass++){
+  V foot=user.eye-V{0,1.12f,0};
+  int result=motorAdvance(foot+dx,dx,dt);
+  if(result>=0){if(result)user.eye+=dx;return result!=0;}
+  Contact h=sweep;
+  V velocity=dx/dt,n=h.toward;
+  n.y=0;n=len(n)>.01f?norm(n):norm(dx);
+  float inward=mx(0,dot(velocity,n));
+  V slide=velocity-n*inward;
+  if(!pass&&h.row>=0&&LondonParked::release(h.row,h.point,inward)){
+   if(inward>4.5f&&numEdits<8189)motorImpact(h.point,(user.v>=0?1.f:-1.f)*mn(50,inward));
+   continue;
+  }
+  if(h.car>=0){
+   int id=h.car;auto& a=Actors::states[id];U type=Actors::seeds[id].kind;
+   V flank=sideOf(a.dir),offset=a.p-foot;
+   auto basis=axes(user.yaw);U mesh=spec(motorChoice).mesh;
+   float across=dot(offset,flank);
+   float overlap=Actors::halfWidth(type)+ab(dot(basis.x,flank))*Actors::halfLength(mesh)
+                +ab(dot(basis.z,flank))*mx(motorHalf().x,Actors::halfWidth(mesh))-ab(across);
+   // Ease a grazing corner outboard. Re-sweep both legs and shorten
+   // the tangent to keep the displacement within the current step.
+   if(overlap<.42f&&ab(dot(norm(dx),flank))<.32f){
+    V away=flank*(across<0?1.f:-1.f);
+    V aside=away*mn(mx(.004f,overlap+.003f),len(dx)*.26f);
+    if(motorAdvance(foot+aside,aside,dt)>0){
+     user.eye+=aside;
+     V tangent=dx-flank*dot(dx,flank);
+     float room=__builtin_sqrtf(mx(0,dot(dx,dx)-dot(aside,aside)));
+     V leg=norm(tangent)*mn(room,len(tangent));
+     V base=foot+aside;
+     float lo=0,hi=1;
+     if(!motorSideContact(base+leg,user.yaw))lo=1;
+     else for(int j=0;j<6;j++){
+      float k=.5f*(lo+hi);
+      if(motorSideContact(base+leg*k,user.yaw))hi=k;else lo=k;
+     }
+     dx=tangent*.98f;setMotion(dx/dt);
+     if(lo>0){
+      leg=leg*lo;
+      if(motorAdvance(base+leg,leg,dt)>0)user.eye+=leg;
+     }
+     return true;
+    }
+   }
+   V otherV=a.moving?(a.parked?parkedVelocity(a):a.dir*a.speed):V{};
+   float toward=dot(otherV,n);
+   float closing=mx(0,inward-toward);
+   float own=mass(mesh),other=mass(type);
+   float shared=clamp(inward-closing*other/(own+other),0,inward);
+   bool nudge=a.parked&&!Actors::dents[id].count&&closing>.12f;
+   if(!pass&&(closing>4.5f||nudge)&&!replay&&numEdits<8189){
+    V local=Actors::localHit(id,h.point);
+    execute({simTick,-100-id,local,n,clamp(.19f*closing,.1f,10)},true);
+    if(closing>4.5f)motorImpact(h.point,(user.v>=0?1.f:-1.f)*mn(50,closing));
+   }
+   if(a.parked&&!replay&&shared>.01f&&londonShove(id,n*(shared*dt))){
+    // Keep the momentum already transferred on earlier substeps.
+    // Applying the full stationary mass again here caused instant stops.
+    float carry=mx(toward,shared);
+    giveVelocity(a,otherV+n*(carry-toward));
+    a.moving=true;a.dwell=Actors::clockTime;
+    slide+=n*shared;
+   }
+   else if(!a.parked&&toward>0)slide+=n*mn(inward,toward);
+   if(isTest&&opt("--london-drive"))logline("DRIVE CONTACT pass=%d normal=%.2f toward=%.2f share=%.3f final=%.3f",pass,inward,toward,shared,len(slide));
+   setMotion(slide);dx=slide*dt;
+   // A route-controlled vehicle moves on its own tick. Never advance
+   // into its current hull even when the two speeds already match.
+   if(!a.parked&&toward>0)return false;
+  }else if(inward<.8f*len(velocity)&&len(slide)>.02f){
+   slide=slide*mx(0,1-.18f*inward/len(slide));
+   setMotion(slide);dx=slide*dt;
+  }else{
+   float before=user.v;
+   if(pass||ab(before)<.1f){setMotion({});return false;}
+   driveCrash(motorWitness(h.point),before);
+   wheelState.tyres.lateral=0;
+   if(user.v*before<=0)return false;
+   dx=forward(user.yaw)*(user.v*dt);
+  }
+ }
+ return false;
 }
 bool motorContact(V mid,V half,bool car){
  if(replay)return false;
@@ -910,6 +1084,11 @@ void motorRestore(){
  if(merseyMode&&streetMode&&Actors::streetInstalled){
   Actors::nNear=0;Actors::observer=user.eye;
   for(int j=0;j<Actors::streetCars;j++)Actors::neighbours[Actors::nNear++]=Actors::nRoad+j;
+ }else if(!streetMode&&Actors::states){
+  using namespace Actors;
+  nNear=0;observer=user.eye;
+  for(int i=firstCar();i<endCars();i++)if(sq(states[i].p-user.eye)<140.f*140.f||
+   (secondView&&sq(states[i].p-Actors::guest)<140.f*140.f))neighbours[nNear++]=i;
  }
 }
 bool motorWrite(H file){

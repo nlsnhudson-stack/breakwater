@@ -167,10 +167,14 @@ struct HullSweep {
  void fixed(float step,bool* loose){
   query(centre,extent,[&](int row){
    auto& b=boxes[row];
-   if((b.flags&16384)||Terrain::ignore(row)||b.p.y+b.s.y*.5f<=step)return;
+   if((b.flags&16384)||(b.flags&255u)==8||Terrain::ignore(row)||b.p.y+b.s.y*.5f<=step)return;
    object(b.p,Phys::flat,b.s*.5f,{{},{},-1,row,b.flags});
   });
+  Phys::soilQuery(centre,extent,[&](int row,const Box& b){
+   if(b.p.y+b.s.y*.5f>step)object(b.p,Phys::flat,b.s*.5f,{{},{},-1,row,b.flags});
+  });
   visitBodies(centre,extent,[&](int,Phys::Rigid& b){
+   if(b.material==8&&!b.vehicle)return false;
    if(streetRubble(b)&&!placement){
     if(loose)*loose=true;
     return false;
@@ -191,6 +195,16 @@ struct HullSweep {
   V h={t.l+.22f,t.roof*.5f+.44f,t.w+.23f};
   V c=pose.foot+V{0,t.roof*.5f,0};
   if(!Phys::together(c-centre,extent+pose.b.extent(h)))return;
+  // The two bumpers may already overlap after a shove. Interior seams
+  // of the opposite bumper must not catch the car on the way back out.
+  // Only release a shallow end overlap during straight separation.
+  V travel=to.foot-from.foot;
+  if(!placement&&dot(from.b.x,to.b.x)>.999999f&&len(travel)>.00001f){
+   V axis=from.b.x;
+   float along=dot(travel,axis),offset=dot(pose.foot-from.foot,axis);
+   float reach=Coach::Street::plan(kind).l+ab(dot(axis,pose.b.x))*t.l+ab(dot(axis,pose.b.z))*t.w;
+   if(along*offset<0&&ab(along)>.998f*len(travel)&&ab(offset)>reach-.19f)return;
+  }
   auto& body=Coach::Street::live(Coach::type06(mesh));
   Contact hit={{},{},id,-1,65536u|4u};
   for(U mask=body.available&~absent;mask;mask&=mask-1){
@@ -225,9 +239,9 @@ static bool streetBlocked(V foot,float yaw,bool placement,bool* loose){
   }
   return true;
  }
- // Terrain and parked aircraft expose point/box queries only. Refine the
+ // Parked aircraft expose point/box queries only. Refine the
  // broad query against the actual cells so a torn-off bay stays clear.
- auto overlaps=[](V p,V h){return Terrain::overlap(p,h)||Flight::wreckOverlap(p,h);};
+ auto overlaps=[](V p,V h){return Flight::wreckOverlap(p,h);};
  if(overlaps(scan.centre,scan.extent)){
   auto& body=Coach::Street::live(Coach::type06(t.mesh));
   for(U mask=body.available&~scan.missing;mask;mask&=mask-1){

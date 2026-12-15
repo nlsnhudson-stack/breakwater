@@ -164,12 +164,18 @@ static void generate(int n){
 }
 // Installed after villages so the public building line always has priority.
 static int parked,bays,gardens,allotments,glasshouses;
+// Only these dedicated street fixtures may become rolling car bodies.
+// Preserve both the source row indices and the global fixture sequence.
+struct ParkingRows {int first,end;};
+static ParkingRows parkingRows[10000];
 static void park(F a,int turn,int seed){
  int start=length;
  // Use the cuttable parked fleet, not an actor on a stopped route. Keep
  // the two smaller silhouettes and scale the track for the residential bays.
  while(hash(seed)%3==2)seed++;
  Haven::Grounds::parked(a.sub(0,0,0,turn).item(),seed);
+ if(fixture<=160000||fixture>=170000)fail("London parking owner");
+ parkingRows[fixture-160000]={firstRow+start,firstRow+length};
  for(int r=start;r<length;r++){
   auto& b=out[r];
   if(a.dx){b.p.x=a.o.x+(b.p.x-a.o.x)*.91f;b.s.x*=.91f;}

@@ -26,6 +26,17 @@ static void streetImpactChecks(){
   tick();eventCount=0;
   auto& parked=Actors::states[Actors::nRoad];V parkedAt=parked.p;
   auto& target=Actors::dents[Actors::nRoad];
+  float clearance=0,closure=0;
+  if(caseId==1){
+   // Measure the initial bumper gap from the surviving cells. Compare
+   // relative travel throughout the push, before the taxi can move away.
+   auto from=Road::drivePose(origin-V{0,1.12f,0},user.yaw),to=from;
+   to.foot+=run*1.04f;
+   U kind=Actors::seeds[Actors::nRoad].kind;
+   Road::HullSweep probe(from,to,Road::spec(motorChoice).mesh,wheelState.panel.missing);
+   probe.other(Road::parkedPose(parkedAt,parked.dir,kind,target.missing),kind,target.missing,Actors::nRoad);
+   if(probe.best.zone>=0)clearance=1.04f*probe.best.fraction;
+  }
   int first=-1,updates=0,pulses=0;
   float peak=0,back=0,recoil=0,carry=0,worst=0,lean=0,heave=0;
   for(int j=0;j<t.ticks;j++){
@@ -40,7 +51,9 @@ static void streetImpactChecks(){
     if(first<0){first=j;carry=forwardSpeed;}
    }
    if(ds<-.001f)++pulses;
+   if(caseId==1)closure=mx(closure,distance-dot(parked.p-parkedAt,run));
    tick();
+   if(caseId==1)closure=mx(closure,distance-dot(parked.p-parkedAt,run));
    if(opt("--shots"))Render::GPU::impacts(events,eventCount,(simTick-1+Phys::blend)/60.f);
    eventCount=0;
    if(ab(v-user.v)>1.5f||j==first||j+1==t.ticks){
@@ -66,7 +79,14 @@ static void streetImpactChecks(){
   bool ok=recoil<.16f&&back<.045f&&pulses<3;
   switch(caseId){
    case 0:ok&=target.count&&d.count&&d.crumple[0]>.01f&&dist-shove<3.72f&&shove>.5f&&!d.fire&&!target.fire;break;
-   case 1:ok&=!target.count&&!d.count&&dist<1.04f&&ab(user.v)<.16f;break;
+   case 1:{
+    float ahead=dot(parked.p-parkedAt,run);
+    logline("IMPACT NUDGE gap=%.4f closure=%.4f ahead=%.4f speed=%.3f",clearance,closure,ahead,user.v);
+    ok&=!target.count&&!d.count&&!pulses&&first>=0&&carry>.25f&&carry<t.speed&&
+        user.v>.25f&&user.v<4.f&&ahead>.5f&&shove<3.f&&dist>1.f&&
+        clearance>0&&closure<=clearance+.025f&&ab(dist-ahead-clearance)<.12f;
+    break;
+   }
    case 2:ok&=dist>8.2f&&user.v>9&&d.count&&target.count&&back<.01f;break;
    case 3:ok&=rows>0&&dist>6.08f;break;
    case 4:ok&=wood>0&&dist>6.45f;break;
@@ -74,7 +94,7 @@ static void streetImpactChecks(){
    case 6:ok&=dist<14.f&&dist>3&&d.count&&ab(user.v)<.25f;break;
    case 7:ok&=d.count&&target.count&&dist-shove<2.48f;break;
   }
-  if(caseId==0||caseId==5){
+  if(caseId==0||caseId==1||caseId==5){
    int frameNumber=simTick,changes=numEdits,bodies=Phys::bodies.n;
    U digest=stateHash(),mask=d.missing,otherMask=target.missing;V userAt=user.eye,carAt=parked.p;
    float coast=parked.speed;

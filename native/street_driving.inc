@@ -93,7 +93,7 @@ static bool streetDriveStep(V& dx,float dt){
  // Only the player's occupied vehicle gains inertia. A parked car still
  // has its own normal mass, even if the player drove it a moment ago.
  float weight=mass(specNow.mesh)*(funCarMode?funMass:1.f);
- bool pulling=funCarMode&&drivePower>.12f&&user.grounded&&!wheelState.panel.disabled;
+ bool pulling=drivePower>.12f&&user.grounded&&!wheelState.panel.disabled;
  for(int iteration=0;iteration<5;iteration++){
   V foot=user.eye+dx-V{0,1.12f,0};
   int result=motorAdvance(foot,dx,dt);
@@ -153,6 +153,8 @@ static bool streetDriveStep(V& dx,float dt){
    // A powered bumper keeps transferring force from rest. Subtract
    // rolling drag in streetSlideCars once, not again at every contact.
    float push=approachSpeed>3.6f?(approachSpeed-1.65f)*weight/(weight+other):0;
+   if(pulling&&a.parked&&!funCarMode)
+    push=mx(push,approachSpeed*weight/(weight+other));
    if(funCarMode&&(pulling||approachSpeed>3.6f))
     push=mx(0,approachSpeed-(pulling?0:.46f))*weight/(weight+other);
    // Sliding paint contact leaves a crease on both cars, without

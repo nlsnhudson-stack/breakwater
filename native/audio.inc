@@ -604,7 +604,6 @@ void streetCarImpact(V at,float normalMS,float slideMS,U flags,float effectiveMa
  Mixer::send(StreetContact,at,speed/(speed+11.f),{n,s,mass},int(flags));
 }
 void streetTyres(float speedMS,float slipMS,float throttle,float brake,float mass,CarState state={}){
- if(!streetMode)return;
  Mixer::requestedDrive={clamp(ab(speedMS),0,95),clamp(ab(slipMS),0,55),
   clamp(ab(throttle),0,1),clamp(ab(brake),0,1),clamp(mass,.48f,8),.083f,state};
 }
@@ -651,7 +650,7 @@ static void submit(Camera camera,Puff* events,int count,int moving,float speed,f
  if(!count&&elapsed<.005f&&!pending[StreetContact][0].power&&!pending[HullImpact][0].power&&!pending[HullSplit][0].power){requestedBoats={};return;}
  previousEar=camera.eye;
  if(game)listen(camera);
- auto drive=streetMode&&requestedDrive.life>0?requestedDrive:Drivetrain{};
+ auto drive=requestedDrive.life>0?requestedDrive:Drivetrain{};
  requestedDrive.life=mx(0.f,requestedDrive.life-elapsed);
  elapsed=0;
  U slot=__atomic_load_n(&writeAt,__ATOMIC_RELAXED);

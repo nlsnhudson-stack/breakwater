@@ -26,7 +26,7 @@ static void ploughChecks(){
   V origin=local({street?-8.53f:.42f,1.132f,3.27f});
   user.eye=origin;user.yaw=0;user.v=street?22.f:18.f;
   step();
-  int count=0;
+  int count=0;float farFace=0;
   if(street){
    check(bellFrontage(63000)>0,"public house frontage");
    for(int j=0;j<480;j++)step();
@@ -41,6 +41,7 @@ static void ploughChecks(){
     if(dense&&y>=rise)continue;
     V h={.161f,.113f,.128f};
     V p=local({.42f+float(x-width/2)*(dense?.33f:.50f),.114f+.228f*y,-.84f-.261f*z});
+    farFace=mx(farFace,origin.z-p.z+h.z);
     int i=Phys::Patch::insertSingle(row,p,h,false,-1);
     auto& body=Phys::bodies[i];body.chip=true;body.asleep=true;
     if(!dense&&x==1){body.asleep=false;body.v={.03f,.52f,.26f};}
@@ -80,18 +81,32 @@ static void ploughChecks(){
   distance[test]=origin.z-user.eye.z;
   bool pass=first>=0&&s.hits&&push&&minSpeed>=-.01f&&back<.025f;
   if(!test)pass&=s.sleepers&&s.moving&&s.lifts&&s.carried&&peakY>.72f&&shift>1.f&&user.v>10.f;
-  if(dense)pass&=s.sleepers&&s.buried&&shift>.15f&&user.v<.5f&&distance[test]<distance[0]*.7f;
+  if(dense){
+   // A deep pile can absorb the approach over many sweeps. 'buried'
+   // only counts a single packed or near-total hit. Require actual
+   // rubble resistance and keep even the nose inside the far face.
+   U mesh=Road::spec(motorChoice).mesh;
+   float nose=peak+Coach::Street::plan(mesh).l+.22f;
+   bool loaded=s.mass>2*Road::mass(mesh)&&s.loss>9.f;
+   pass&=s.sleepers&&s.moving&&loaded&&shift>.15f&&user.v<.5f&&
+         distance[test]<distance[0]*.7f&&nose<farFace;
+   logline("BELL PLOUGH LOAD loss=%.3f nose=%.3f far=%.3f",s.loss,nose,farFace);
+  }
   if(street)pass&=s.sleepers>0&&count>100;
   logline("BELL PLOUGH %s %s first=%d count=%d calls=%d hits=%d sleepers=%d moving=%d lifts=%d carried=%d buried=%d mass=%.3f peakY=%.3f shift=%.3f speed=%.3f min=%.3f dist=%.3f back=%.4f commands=%d",
    street?"pub":dense?"dense":"light",pass?"PASS":"FAIL",first,count,s.calls,s.hits,s.sleepers,s.moving,s.lifts,s.carried,s.buried,s.mass,peakY,shift,user.v,minSpeed,distance[test],back,push);
   ok&=pass;
   if(dense){
-   for(int j=0;j<480;j++){travel(1.f/60,0,0,false,false);step();}
-   int guard=numEdits;
-   for(int j=0;j<120;j++){travel(1.f/60,0,0,false,false);step();}
+   float stop=user.eye.z,drift=0;
+   int guard=0;
+   for(int j=0;j<600;j++){
+    if(j==480)guard=numEdits;
+    travel(1.f/60,0,0,false,false);step();
+    drift=mx(drift,ab(user.eye.z-stop));
+   }
    int extra=numEdits-guard;
-   logline("BELL PLOUGH IDLE commands=%d total=%d moving=%d",extra,numEdits,Phys::moving);
-   ok&=extra==0;
+   logline("BELL PLOUGH IDLE commands=%d total=%d moving=%d drift=%.4f",extra,numEdits,Phys::moving,drift);
+   ok&=extra==0&&drift<.025f&&ab(user.v)<.01f;
    float startZ=user.eye.z;
    for(int j=0;j<58;j++){travel(1.f/60,-1,0,false,false);step();}
    float reverse=user.eye.z-startZ;
@@ -103,11 +118,13 @@ static void ploughChecks(){
    // Back out of a real collapse and include the powered reverse sweeps in the replay.
    float z=user.eye.z;int before=numEdits;
    for(int j=0;j<90;j++){travel(1.f/60,-1,0,false,false);step();}
-   int reversing=0;
-   for(int i=before;i<numEdits;i++)reversing+=edits[i].id==-8&&edits[i].mode==3;
+   int reversing=0,filtered=0;
+   for(int i=before;i<numEdits;i++)if(edits[i].id==-8&&Road::ploughMode(edits[i].mode)==3&&edits[i].d.z>0){
+    ++reversing;filtered+=edits[i].mode==7;
+   }
    ok&=reversing>0&&user.eye.z-z>5.f&&!wheelState.panel.disabled;
-   logline("BELL PUB REVERSE dist=%.3f speed=%.3f health=%.3f disabled=%d sweeps=%d",
-    user.eye.z-z,user.v,1-wheelState.panel.wear,int(wheelState.panel.disabled),reversing);
+   logline("BELL PUB REVERSE dist=%.3f speed=%.3f health=%.3f disabled=%d sweeps=%d filtered=%d",
+    user.eye.z-z,user.v,1-wheelState.panel.wear,int(wheelState.panel.disabled),reversing,filtered);
    U digest=stateHash();int editsBefore=numEdits,frameCount=simTick,parts=Phys::parts.n;
    V eye=user.eye;save();
    check(Save06::verify("native-check.bin",false),"rubble drive save");

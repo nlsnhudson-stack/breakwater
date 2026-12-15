@@ -52,7 +52,9 @@ bool motorContact(V,V,bool);
 int motorAdvance(V foot,V& motion,float dt);
 static void streetRide(float dt,V prior);
 static bool streetDriveStep(V& dx,float dt);
+static bool londonDriveStep(V& dx,float dt);
 static void streetSlideCars(float dt);
+static void londonSlideCars(float dt);
 float motorPush(const Command& cmd,bool* pushed=nullptr);
 void streetVehicleReset();void streetVehicleToggle();void streetParkCar();Camera streetCarCamera(float);Camera streetChase(float);
 void leaveStreet();
@@ -92,8 +94,11 @@ bool overlap(V p,V h){
 }
 float level(V p,float depth,bool fixedOnly=false){return mx(mx(Sleigh::floor(p,depth),Flight::wreckFloor(p,depth)),Terrain::floor(p,depth,mx(floorY(p,depth),Phys::floor(p,depth,fixedOnly))));}
 constexpr float soleWidth=.255f,stepHeight=.52f,stepDown=.46f;
+constexpr float londonClimb=.28f;
 float footing(V p,float down){
- if(user.mode==2)return level(p,down,streetMode);
+ // The chassis centre follows solid ground. Loose fragments under one
+ // wheel belong to the contact patch, never a new floor for the whole car.
+ if(user.mode==2)return level(p,down,true);
  // The toe reaches a kerb before the eye is above it. Use the same
  // footprint for climbing, landing and leaving the trailing edge.
  V center=p-V{0,down*.5f,0},half={soleWidth-.001f,down*.5f,soleWidth-.001f};
@@ -217,10 +222,12 @@ void clearWorld(bool restoring=false){
 #include "detached06.inc"
 #include "street_chips.inc"
 #include "street_damage.inc"
+#include "london_parked.inc"
 int execute(Command cmd,bool remember){
  if(remember&&(numEdits>=8192||replay)){notice("Reset or exit replay to edit");return 0;}
  double at=now();
  int n=0;
+ if(cmd.id==-12)return LondonParked::apply(cmd,remember);
  if(cmd.id==-9){detached06(cmd);return 1;}
  if(cmd.id==-10||cmd.id==-11){CarCuts::apply(cmd);return 1;}
  if(cmd.id<=-100&&((remember&&streetMode)||cmd.mode==6||cmd.mode==7)){
@@ -332,7 +339,8 @@ void replayStart(bool load,bool fast){
     (data.tag!=0x42574338||(Fire06::readPending(f)&&Marine::read(f,path)));
    closef(f);
    for(U i=0;ok&&i<data.count;i++){
-    auto& e=temp[i];ok=(e.id>=-1||e.id==-8||e.id==-7||e.id==-6||e.id==-3||e.id==-4||e.id==-5||(e.id<=-100&&e.id> -100-Actors::nCars))&&e.id<OWNER_MAX&&e.tick>=0&&U(e.tick)<=data.ticks&&(i==0||e.tick>=temp[i-1].tick)&&ab(e.p.x)<15000&&ab(e.p.y)<15000&&ab(e.p.z)<(skiptonMode?21000:17000)&&e.strength>=0&&e.strength<=((e.id==-5||e.id==-4)?1000:100)&&((e.mode>=0&&e.mode<=2)||(e.id==-8&&(e.mode==3||e.mode==4)&&e.p.z>4992.f)||(!e.id&&e.mode==4&&e.strength<=1.0f&&e.energy>0)||(!e.id&&e.mode==5&&e.strength<=4&&e.energy>0))&&e.energy>=0&&e.energy<1e6f&&(e.id==-4?(e.d.x>0&&e.d.x<OWNER_MAX*100.f&&e.d.y>=0&&e.d.y<=700):len(e.d)<=(e.id<0?17000.f:1000.f));
+    auto& e=temp[i];ok=(e.id>=-1||e.id==-8||e.id==-7||e.id==-6||e.id==-3||e.id==-4||e.id==-5||(e.id<=-100&&e.id> -100-Actors::nCars))&&e.id<OWNER_MAX&&e.tick>=0&&U(e.tick)<=data.ticks&&(i==0||e.tick>=temp[i-1].tick)&&ab(e.p.x)<15000&&ab(e.p.y)<15000&&ab(e.p.z)<(skiptonMode?21000:17000)&&e.strength>=0&&e.strength<=((e.id==-5||e.id==-4)?1000:100)&&((e.mode>=0&&e.mode<=2)||(e.id==-8&&(e.mode==5||((e.mode==3||e.mode==4||e.mode>=6&&e.mode<=8)&&e.p.z>4992.f)))||(!e.id&&e.mode==4&&e.strength<=1.0f&&e.energy>0)||(!e.id&&e.mode==5&&e.strength<=4&&e.energy>0))&&e.energy>=0&&e.energy<1e6f&&(e.id==-4?(e.d.x>0&&e.d.x<OWNER_MAX*100.f&&e.d.y>=0&&e.d.y<=700):len(e.d)<=(e.id<0?17000.f:1000.f));
+    if(e.id==-12)ok=e.tick>=0&&U(e.tick)<=data.ticks&&(!i||e.tick>=temp[i-1].tick)&&LondonParked::valid(e);
     if(e.id==-10||e.id==-11)ok=e.tick>=0&&U(e.tick)<=data.ticks&&(!i||e.tick>=temp[i-1].tick)&&CarCuts::valid(e);
     if(e.id<=-100&&(e.mode==6||e.mode==7))ok=e.tick>=0&&U(e.tick)<=data.ticks&&(!i||e.tick>=temp[i-1].tick)&&
      e.id<=-100-Actors::nRoad&&e.id> -100-Actors::nRoad-Actors::streetCars&&len(e.p)<26&&len(e.d)<17000&&e.strength>0&&e.strength<=100;
@@ -340,8 +348,8 @@ void replayStart(bool load,bool fast){
      ab(e.d.x)<3.15f&&ab(e.d.y)<=100&&e.d.z>=0&&e.d.z<(merseyMode?Coach::modelCount:18)&&int(e.d.z)==e.d.z&&int(e.d.z)!=7&&int(e.d.z)!=16&&
      e.energy>=1&&e.energy<=16777215&&U(e.energy)==e.energy&&U(e.mode)<=0xffffff&&e.strength==0;
     if(e.id==-8)ok=ok&&e.energy<(merseyMode?9+Cars06::merseySlots:9)&&e.energy==int(e.energy)&&ab(e.d.x)<=.161f&&ab(e.d.z)<=.161f&&
-     ((e.mode==0&&e.strength>0)||(e.mode>=1&&e.mode<=4&&e.p.z>4992.f&&ab(e.d.y)<3.15f&&
-       (e.mode!=4||(e.strength>.012f&&(e.d.x!=0||e.d.z!=0)))&&
+     (((e.mode==0||e.mode==5)&&e.strength>0)||(e.mode>=1&&e.mode<=8&&e.mode!=5&&e.p.z>4992.f&&ab(e.d.y)<3.15f&&
+       ((e.mode!=4&&e.mode!=8)||(e.strength>.012f&&(e.d.x!=0||e.d.z!=0)))&&
        (e.strength>0||(e.d.x==0&&e.d.z==0))));
    }
    if(ok)ok=len(data.user.eye)<(skiptonMode?22000:18000)&&data.user.mode>=0&&data.user.mode<=2&&ab(data.user.yaw)<1e6f&&ab(data.user.pitch)<6.32f&&ab(data.user.v)<1000&&ab(data.user.vy)<1000;
@@ -384,7 +392,7 @@ void tick(){
  if(live){
   Tape::before();
   if(!isTest&&user.mode==2&&!Flight::active()&&!serviceBusy())travel(1.f/60,throttleInput,steeringInput,boostInput,brakeInput);
-  if(streetMode)streetSlideCars(1.f/60);
+  if(streetMode)streetSlideCars(1.f/60);else londonSlideCars(1.f/60);
   Flight::step(1.f/60);Toy::step();if(merseyMode)Marine::advance();
  }
  if(live||replay)Holiday::step();
@@ -433,41 +441,28 @@ void travel(float dt,float fwd,float side,bool boost,bool jump,int who){
  int n=1+int(range/.16f);motion=motion*(dt/n);
  V half=car?motorHalf():V{soleWidth,.843f,soleWidth};
  for(int step=0;step<n;step++){
-  // A street impact may shorten the current translation or redirect its
-  // tangent. The old bumper box must not receive that same event again.
-  if(car&&streetMode){
-   if(!streetDriveStep(motion,dt/n))break;
+  // Cars sweep the actual displacement once. The padded pedestrian
+  // probe would otherwise rebound before the oriented hull ever touches.
+  if(car){
+   if(!(streetMode?streetDriveStep(motion,dt/n):londonDriveStep(motion,dt/n)))break;
    continue;
   }
-  // Sweep the car along its actual velocity so a diagonal impact
-  // transfers momentum just once. Walkers can still slide along walls.
-  for(int a=0;a<(car?1:2);a++){
-   V dx=car?motion:a?V{0,0,motion.z}:V{motion.x,0,0};
+  for(int a=0;a<2;a++){
+   V dx=a?V{0,0,motion.z}:V{motion.x,0,0};
    if(!dx.x&&!dx.z)continue;
-   V p=user.eye+dx;
-   V foot=p-V{0,h,0};
-   V pos=foot+V{0,half.y+(car?.162f:.036f),0};
-   if(car)pos+=dir*((user.v>0?1.f:-1.f)*motorNose());
-   if(motorContact(pos,half,car)){if(car){motion={};step=n;break;}continue;}
-   auto blocked=[&](float rise){return car?motorSideContact(foot+V{0,rise,0},user.yaw):overlap(pos+V{0,rise,0},half);};
-   if(car){
-    int result=motorAdvance(foot,motion,dt/n);
-    if(!result){motion={};step=n;break;}
-    if(result>0){user.eye+=dx;continue;}
-   }else if(!blocked(0)){user.eye=p;continue;}
-   float rise=car?.21f:stepHeight;
+   V p=user.eye+dx,foot=p-V{0,h,0};
+   V pos=foot+V{0,half.y+.036f,0};
+   if(motorContact(pos,half,false))continue;
+   if(!overlap(pos,half)){user.eye=p;continue;}
    if(user.grounded){
-    float y=footing(foot+V{0,rise+.01f,0},rise+.45f);
-    // Only require headroom for this step, including the space above
-    // the old position. A low lintel shouldn't prevent a small rise.
+    float y=footing(foot+V{0,stepHeight+.01f,0},stepHeight+.45f);
     float lift=y-foot.y+.016f;
-    if(y>=foot.y-(car?.28f:.1f)&&!blocked(lift)&&
-       (car||lift<=0||!overlap(user.eye+V{0,half.y+.036f-h+lift,0},half))){
+    if(y>=foot.y-.1f&&!overlap(pos+V{0,lift,0},half)&&
+       (lift<=0||!overlap(user.eye+V{0,half.y+.036f-h+lift,0},half))){
      user.eye=p;user.eye.y=y+h+.016f;continue;
     }
    }
-   if(!car&&!replay&&len(dx)>.00001f&&Phys::pieces)execute({simTick,-3,pos,norm(dx),0},true);
-   if(car){driveCrash(motorWitness(pos),user.v);motion={};step=n;break;}
+   if(!replay&&len(dx)>.00001f&&Phys::pieces)execute({simTick,-3,pos,norm(dx),0},true);
   }
  }
  if(streetMode&&car){
@@ -475,7 +470,7 @@ void travel(float dt,float fwd,float side,bool boost,bool jump,int who){
   return;
  }
  user.vy=mx(-42,user.vy-15.5f*dt);float foot=user.eye.y-h;
- V q=user.eye;q.y=foot+.39f;
+ V q=user.eye;q.y=foot+(car?londonClimb-.012f:.39f);
  float floor=footing(q,1.0f+ab(user.vy*dt));
  if(!car&&user.vy<=0&&foot+dt*user.vy<=Swim::datum()+.18f&&foot>Swim::datum()-1.68f&&
     floor<Swim::datum()-1.12f&&Swim::water(user.eye)){
@@ -486,9 +481,11 @@ void travel(float dt,float fwd,float side,bool boost,bool jump,int who){
  float next=foot+dt*user.vy;
  // Follow short descending steps while walking. At a ledge or after
  // jumping, keep the normal gravity and landing trajectory.
- bool descend=!car&&user.grounded&&foot-floor<=stepDown+.012f;
+ // The London tyre contact patch follows small drops off paint and
+ // paver joints. Keep genuine kerbs and ledges on the gravity path.
+ bool descend=user.grounded&&foot-floor<=(car?.045f:stepDown+.012f);
  if((next<=floor+.018f||descend)&&user.vy<=0){
-  if(car&&!replay){float strength=mx(ab(user.v),-2*user.vy);if(strength>6){V surface={user.eye.x,floor,user.eye.z};if(execute({simTick,-1,surface,priorFoot,strength},true))floor=level(q,4.f,streetMode);}}
+  if(car&&!replay){float strength=mx(ab(user.v),-2*user.vy);if(strength>6){V surface={user.eye.x,floor,user.eye.z};if(execute({simTick,-1,surface,priorFoot,strength},true))floor=level(q,4.f,true);}}
   next=floor+.012f;user.vy=0;user.grounded=true;}else user.grounded=false;
  if(user.vy>0&&overlap({user.eye.x,next+half.y+.024f,user.eye.z},half)){next=foot;user.vy=0;}
  user.eye.y=next+h;
