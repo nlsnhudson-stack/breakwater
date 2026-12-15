@@ -88,13 +88,13 @@ static void yard(F f,const Plot& a){
  int n=a.n;float r=a.half(),w=2*r-2.444f;
  F rail=f.sub(-1.222f,0,-2.284f);
  bool hedge=n%4==0;
- rail.b(0,0,0,w,.413f,.219f,tint(a.p.clay,-14),brick);
+ {PropTag wall(15);rail.b(0,0,0,w,.413f,.219f,tint(a.p.clay,-14),brick);}
  rail.b(0,.413f,0,w,.089f,.285f,stone);
  for(int j=-1;j<=1;j+=2){
   rail.b(j*(w*.5f-.162f),0,0,.324f,.776f,.33f,a.p.clay,brick);
   rail.b(j*(w*.5f-.162f),.777f,0,.399f,.087f,.406f,stone);
  }
- if(hedge)rail.b(0,.502f,0,w-.347f,.61f+.039f*(n%8),.547f,0x426438,leaf);
+ if(hedge){PropTag greenery(13);rail.b(0,.502f,0,w-.347f,.61f+.039f*(n%8),.547f,0x426438,leaf);}
  else{
   rail.b(0,.872f,0,w-.141f,.068f,.082f,iron,metal);
   if(a.rich)for(float x=-w*.5f+.411f;x<w*.5f-.38f;x+=n%2?.188f:.244f)
@@ -104,6 +104,7 @@ static void yard(F f,const Plot& a){
  if(!a.rich)return;
  wear(f,a);
  if(a.works()){
+  PropTag stage(21);
   // Independent roofers' staging leaves the full entrance path free.
   F a1=f.sub(-1.338f,0,-1.242f);
   float span=2*r-2.985f,h=a.height();
@@ -128,7 +129,7 @@ static void yard(F f,const Plot& a){
  }
  F back=f.sub(0,0,12.35f);
  for(int side=-1;side<=1;side+=2){
-  F fence=back.sub(side*(r-.11f),0,0);
+  PropTag fencing(14);F fence=back.sub(side*(r-.11f),0,0);
   for(int j=-1;j<=1;j++)fence.b(0,0,j*1.743f,.139f,1.481f,.139f,walnut,wood);
   for(int j=0;j<4;j++)fence.b(0,.093f+.337f*j,0,.064f,.323f,3.529f,tint(oak,-18+j*4),wood);
  }

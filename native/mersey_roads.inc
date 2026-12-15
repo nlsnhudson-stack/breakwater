@@ -17,9 +17,9 @@ static void junction(F f,bool crossing,int s){
  f.b(0,.011f,0,18,.004f,10,0x565a60,2);
  f.b(0,.011f,0,10,.005f,18,0x565a60,2);
  if(!crossing)return;
- for(int i=-5;i<=5;i++)f.b(10,.013f,i*.862f,3.12f,.01f,.404f,chalk,2);
+ {PropTag crossing(31);F markings=f.item();for(int i=-5;i<=5;i++)markings.b(10,.013f,i*.862f,3.12f,.014f,.404f,chalk,2);}
  for(int j=0;j<4;j++){
-  F h=f.sub(0,0,0,j).sub(-6.12f,.136f,6.12f).item();
+  PropTag signals(8);F h=f.sub(0,0,0,j).sub(-6.12f,.136f,6.12f).item();
   h.b(0,0,0,.132f,3.47f,.132f,iron,metal);
   h.b(0,2.33f,0,.43f,1.15f,.3f,ink,metal);
   for(int q=0;q<3;q++){
@@ -32,12 +32,13 @@ static void junction(F f,bool crossing,int s){
   for(int i=0;i<5;i++)f.sub(0,0,0,j).b(6.6f,.02f,-.6f-i,.41f,.01f,.56f,chalk,2);
  }
  for(int j=-1;j<=1;j+=2){
-  beacon(f.sub(12,.14f,j*5.32f).item());
-  f.b(10,.005f,j*6.7f,3.51f,.046f,3.4f,0xd3ab85);
+  beacon(f.sub(12,.044f,j*5.32f).item());
+  F apron=f.sub(9.65f,0,0).item();
+  for(int k=0;k<6;k++)apron.b(0,-.07f,j*(5.15f+.26f*k),2.68f,.084f+k*.021f,.261f,k>2?0xbb745e:0xbab4a8);
  }
 }
 static void boards(F f,const char* words,U c){
- f=f.item();
+ PropTag roadsign(9);f=f.item();
  for(int j=-1;j<2;j+=2)f.b(j*1.15f,0,0,.094f,3.4f,.094f,steel,metal);
  f.b(0,2.3f,0,3.75f,1.1f,.13f,chalk,metal);f.b(0,2.34f,-.075f,3.675f,1.02f,.028f,c,metal);
  f.text(words,0,2.695f,-.098f,.271f,chalk);

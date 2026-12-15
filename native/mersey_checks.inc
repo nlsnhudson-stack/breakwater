@@ -3,6 +3,31 @@
 namespace HavenQA {
 using namespace HighStreet::Haven;
 using BellQA::check;
+static void clutter(){
+ Menu::act(Menu::HAVEN);Menu::act(Menu::DAY);int passed=0;
+ for(int i=0;i<39;i++){
+  clearWorld();numEdits=0;tick();eventCount=0;
+  auto interval=HighStreet::propRows[i];int target=-1,changed=0,count=0;
+  float size=0;
+  for(int k=interval.begin;k<interval.end;k++){
+   V d=boxes[k].s;float v=d.x*d.y*d.z;
+   if(v>size){target=k;size=v;}
+  }
+  if(target>=0){
+   V at=boxes[target].p;
+   if(i==35||i==36||i==32||i==27||i==23){
+    char file[48];sprintf(file,"prop-%02d",i);
+    BellQA::frame(look(at+V{1.45f,1.23f,i==36?2.58f:4.65f},at),file);
+   }
+   count=execute({simTick,0,at,{0,-1,-4},1.06f,.81f,0},true);
+   tick();eventCount=0;
+   for(int k=interval.begin;k<interval.end;k++)changed+=removed[k]!=0;
+  }
+  bool ok=changed>0&&count>0&&!overflowCount;passed+=ok;
+  logline("HAVEN PROP item=%d rows=%d hits=%d changed=%d ok=%d",i,interval.end-interval.begin,count,changed,ok);
+ }
+ logline("HAVEN PROPS passed=%d attempted=39",passed);check(passed==39,"clutter damage");
+}
 static void menuShot(const char* label){
  Menu::renderMenu();char path[96];sprintf(path,"bell-%s.tga",label);capture(path);
  check(!glGetError()&&SwapBuffers(dc),"catalogue graphics");
@@ -94,6 +119,7 @@ static void airService(){
  logline("HAVEN SCHEDULE seconds=402 takeoffs=%d landings=%d",departures,landings);
  check(departures>0&&landings>0,"airport traffic");
  for(int i=0;i<2;i++){
+  A::seek(1,110);A::seek(2,160);A::seek(3,310);
   A::seek(0,i?230:23);auto& jet=A::live.jets[0];V p=jet.p;
   auto c=look(p+V{38,10,56},p);c.tanHalfY=.34f;BellQA::frame(c,i?"landing":"takeoff");
  }

@@ -1,5 +1,15 @@
 // Kingshaven. All dimensions in metres. +Z is south in world space.
 // World-space civil coordinates here, frontage-space authoring in shop recipes.
+// Each interval names the first physical example of a catalogue object.
+// The count pass never records examples. Capture ranges in the real map,
+// including nested props like the crate and its pallet, before spatial indexing.
+struct PropRange {int begin,end;};
+static PropRange propRows[39];
+struct PropTag {
+ int id,first;
+ explicit PropTag(int kind):id(kind),first(length){}
+ ~PropTag(){if(out&&length>first&&!propRows[id].end)propRows[id]={firstRow+first,firstRow+length};}
+};
 #include "mersey_buildings.inc"
 #include "mersey_marks.inc"
 namespace Haven {
@@ -63,5 +73,5 @@ static void terrain(){
  }
 }
 }
-static void generateHaven(){fixture=95000;Haven::terrain();Haven::roads();Haven::transport();Haven::city();Haven::neighbourhoods();Haven::embankment();Haven::seaside();
+static void generateHaven(){fixture=95000;for(auto& pair:propRows)pair={};Haven::terrain();Haven::roads();Haven::transport();Haven::city();Haven::neighbourhoods();Haven::embankment();Haven::seaside();
  if(out)logline("HAVEN total plots=%d details=%d",Haven::buildingN,Haven::detailRows);}

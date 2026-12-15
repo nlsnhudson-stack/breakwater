@@ -15,26 +15,36 @@ static void plot(F f,int t,bool canonical=false){
 }
 static void footway(F f,int count,int style,U seed){
  // Local -Z is towards the kerb, with a continuous 1.5m walking strip.
- f.b(0,-.07f,0,2*count,.208f,5.96f,style==1?0xa19e99:0xbab4a8);
- for(int j=-count;j<count;j+=2){
-  if(ab(j)<4&&style==0)continue;
-  f.b(j+1,.03f,-2.956f,1.99f,.121f,.155f,tint(0xbcb8b0,int(hash(seed+j)%13)),0);
+ U paving=style==1?0xa19e99:0xbab4a8;
+ f.b(0,-.07f,.76f,2*count,.208f,4.44f,paving);
+ f.b(0,-.07f,-2.22f,2*count-8,.208f,1.52f,paving);
+ // Dropped kerbs align with both ends of a crossing. Six shallow
+ // courses fall to road level, with a band of red tactile pavers.
+ for(int k=-1;k<=1;k+=2){
+  PropTag ramp(32);F g=f.sub((count-2)*k,0,0).item();
+  for(int j=0;j<6;j++){
+   float h=.013f+j*.021f;
+   g.b(0,-.07f,-2.853f+.25333f*j,4,h+.07f,.254f,j>2?0xbb745e:paving);
+   if(j==4)for(int q=-10;q<=10;q++)g.b(q*.18f,h,-1.844f,.086f,.009f,.088f,0xd69878);
+  }
  }
+ for(int j=4-count;j<count-4;j+=2)
+  f.b(j+1,.03f,-2.956f,1.99f,.121f,.155f,tint(0xbcb8b0,int(hash(seed+j)%13)),0);
  for(int i=-3;i<=3;i++){
   float x=29*i+4;
-  lantern(f.sub(x,.138f,-2.46f).item());
+  {PropTag prop(7);lantern(f.sub(x,.138f,-2.46f).item());}
   if(i%2==0)tree(f.sub(x+11,.138f,-2.26f).item(),i+seed,.92f);
  }
  for(int j=-1;j<=1;j+=2){
-  bench(f.sub(54*j,.138f,-2.39f).item());
-  refuse(f.sub(54*j+1.7f,.138f,-2.28f).item(),style==1,teal);
-  if(!style)pot(f.sub(37*j,.138f,-2.4f).item(),.72f,walnut,seed+j);
+  {PropTag prop(2);bench(f.sub(54*j,.138f,-2.39f).item());}
+  {PropTag prop(style==1?1:0);refuse(f.sub(54*j+1.7f,.138f,-2.28f).item(),style==1,teal);}
+  if(!style){PropTag prop(12);pot(f.sub(37*j,.138f,-2.4f).item(),.72f,walnut,seed+j);}
  }
  if(!style){
-  shelter(f.sub(17,.138f,-2.38f).item());
-  phone(f.sub(-24,.138f,-2.21f).item());
-  postBox(f.sub(9,.138f,-2.31f).item());
-  cycles(f.sub(74,.138f,-2.24f));
+  {PropTag prop(4);shelter(f.sub(17,.138f,-2.38f).item());}
+  {PropTag prop(5);phone(f.sub(-24,.138f,-2.21f).item());}
+  {PropTag prop(6);postBox(f.sub(9,.138f,-2.31f).item());}
+  {PropTag prop(3);cycles(f.sub(74,.138f,-2.24f));}
  }
  Props::streetscape(f,seed,style);
  if(walkCount<1024)walks[walkCount++]=f.sub(0,.14f,-.68f);
@@ -61,7 +71,7 @@ static void strip(F f,int style,int key){
   if(t==18||t==19||t==20){
    for(int k=-1;k<=1;k+=2)table(a.sub(k*2.28f,0,.39f,1).item(),oak,t==18);
   }
-  if(t>=13&&t<24&&t!=17&&j%2==1)signboard(a.sub(-1.82f,0,-.55f).item(),t==14?"BAKE":t==21?"COD":"OPEN");
+  if(t>=13&&t<24&&t!=17&&j%2==1){PropTag prop(10);signboard(a.sub(-1.82f,0,-.55f).item(),t==14?"BAKE":t==21?"COD":"OPEN");}
 
   x+=half[j]+gap;
  }

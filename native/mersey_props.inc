@@ -10,6 +10,7 @@ static void wheel(F f,float r){
  f.b(0,r-.03f,0,.063f,.066f,.126f,iron,metal);
 }
 static void bicycle(F f,U c){
+ PropTag object(24);
  wheel(f.sub(-.53f,.02f,0),.291f);wheel(f.sub(.53f,.02f,0),.291f);
  for(int i=0;i<12;i++){
   float u=i/11.f;
@@ -25,6 +26,7 @@ static void bicycle(F f,U c){
  f.b(.459f,.857f,0,.082f,.086f,.066f,ember,lamp);
 }
 static void buggy(F f,bool cart){
+ PropTag object(cart?26:25);
  U c=cart?steel:navy;
  for(int i=-1;i<=1;i+=2)for(int s=-1;s<=1;s+=2){
   f.b(i*.33f,0,s*.225f,.145f,.135f,.06f,ink,metal);
@@ -49,8 +51,9 @@ static void buggy(F f,bool cart){
 }
 static void cargo(F f,int kind){
  if(kind==0){
-  for(int i=-1;i<2;i++)f.b(0,0,i*.417f,1.23f,.134f,.138f,walnut,wood);
-  for(int i=-3;i<=3;i++)f.b(i*.18f,.134f,0,.149f,.057f,1.018f,oak,wood);
+  {PropTag pallet(19);for(int i=-1;i<2;i++)f.b(0,0,i*.417f,1.23f,.134f,.138f,walnut,wood);
+  for(int i=-3;i<=3;i++)f.b(i*.18f,.134f,0,.149f,.057f,1.018f,oak,wood);}
+  PropTag crate(18);
   for(int j=-1;j<=1;j+=2){
    for(int i=-1;i<=1;i+=2)f.b(i*.269f,.19f,j*.316f,.078f,.627f,.067f,walnut,wood);
    for(int q=0;q<4;q++){
@@ -59,13 +62,14 @@ static void cargo(F f,int kind){
    }
   }
  }else if(kind==1){
+  PropTag barrel(20);
   for(int j=-1;j<=1;j++){
    f.b(0,0,j*.213f,.667f-.113f*ab(j),.92f,.216f,ox,metal);
    for(int i=0;i<3;i++)f.b(0,.067f+.376f*i,j*.213f,.689f-.107f*ab(j),.05f,.231f,iron,metal);
   }
   f.b(.177f,.92f,.089f,.078f,.03f,.094f,brass,metal);
  }else{
-  f.b(0,0,0,2.82f,.172f,1.67f,0xe0882e,metal);
+  PropTag skip(22);f.b(0,0,0,2.82f,.172f,1.67f,0xe0882e,metal);
   for(int j=-1;j<=1;j+=2){
    f.b(0,.16f,j*.824f,2.78f,1.07f,.12f,0xe49131,metal);
    f.b(0,1.22f,j*.805f,2.94f,.12f,.183f,iron,metal);
@@ -76,6 +80,7 @@ static void cargo(F f,int kind){
  }
 }
 static void parasol(F f,U c){
+ PropTag object(11);
  f.b(0,0,0,.59f,.129f,.59f,iron,metal);
  f.b(0,.124f,0,.072f,2.69f,.073f,oak,wood);
  for(int j=-4;j<=4;j++){
@@ -85,6 +90,7 @@ static void parasol(F f,U c){
  }
 }
 static void stall(F f,int seed){
+ PropTag object(27);
  U c=accent(seed);
  for(int i=-1;i<=1;i+=2)for(int j=-1;j<=1;j+=2)f.b(i*1.28f,0,j*.698f,.085f,2.34f,.084f,oak,wood);
  f.b(0,.821f,0,2.69f,.121f,1.49f,oak,wood);
@@ -97,6 +103,7 @@ static void stall(F f,int seed){
  f.text(seed%2?"FRESH FRUIT":"LOCAL VEG",0,.36f,-.723f,.213f,cream);
 }
 static void works(F f){
+ PropTag object(23);
  for(int k=-3;k<=3;k++){
   F a=f.sub(k,0,.31f*(k&1)).item();
   a.b(0,0,0,.419f,.062f,.419f,iron,wood);
@@ -113,6 +120,7 @@ static void works(F f){
  a.b(0,.16f,0,2.06f,.083f,.053f,red,metal);
 }
 static void cameraPost(F f,bool speed){
+ PropTag object(speed?30:29);
  f.b(0,0,0,.149f,4.2f,.147f,steel,metal);
  f.b(0,.08f,0,.241f,.53f,.24f,iron,metal);
  if(speed){
@@ -126,6 +134,7 @@ static void cameraPost(F f,bool speed){
  }
 }
 static void publicArt(F f,bool fountain){
+ PropTag object(fountain?38:37);
  for(int i=0;i<3;i++)f.b(0,.143f*i,0,2.84f-.36f*i,.144f,2.84f-.36f*i,stone,brick);
  if(fountain){
   f.b(0,.425f,0,1.73f,.079f,1.73f,0x76b3c0,pane);
@@ -146,6 +155,7 @@ static void publicArt(F f,bool fountain){
  }
 }
 static void flags(F f,int seed){
+ PropTag object(28);
  for(int s=-1;s<=1;s+=2)f.b(9*s,0,0,.089f,4.61f,.089f,iron,metal);
  for(int i=-15;i<=15;i++){
   float y=3.32f+.0054f*i*i;
@@ -154,22 +164,66 @@ static void flags(F f,int seed){
  }
 }
 static void railing(F f,int n){
+ PropTag object(16);
  for(int i=-1;i<=1;i+=2)f.b(0,.711f+i*.341f,0,n,.079f,.079f,teal,metal);
  for(int i=0;i<=n;i++)f.b(i-n*.5f,0,0,.076f,1.118f,.08f,iron,metal);
 }
+static void billboard(F f,U seed){
+ PropTag posters(36);
+ for(int s=-1;s<=1;s+=2)f.b(s*.53f,0,0,.079f,2.15f,.111f,iron,metal);
+ f.b(0,.46f,0,1.19f,1.74f,.086f,navy,metal);
+ for(int k=0;k<2;k++){
+  F p=f.sub(0,0,0,k*2);bool live=(seed+k)&1;
+  U bg=live?0x1c555d:0x8f363d;
+  p.b(0,.52f,-.055f,1.09f,1.61f,.026f,cream,wood);
+  p.b(0,.77f,-.075f,1.02f,1.32f,.021f,bg,wood);
+  p.text(live?"GIGS":"RIDES",0,1.775f,-.104f,.226f,cream,.92f,wood);
+  p.text(live?"FRI 7PM":"THE PIER",0,.589f,-.084f,.132f,navy,.93f,wood);
+  for(int i=-4;i<=4;i++){
+   float h=.74f-.025f*i*i;
+   p.b(i*.099f,1.251f-h*.5f,-.101f,.101f,h,.025f,brass,wood);
+   p.b(i*.099f,1.12f+.077f*sinf(i*1.43f),-.121f,.101f,.07f,.025f,cream,wood);
+  }
+ }
+}
+static void tag(F f,U seed){
+ // Local football colours and a sprayed wave on bonded brick.
+ f.b(0,0,0,5.3f,1.74f,.24f,0x965e49,brick);
+ f.b(0,1.74f,0,5.47f,.12f,.29f,stone);
+ for(int j=0;j<10;j++)f.b(0,.164f+.163f*j,-.123f,5.27f,.011f,.013f,0xc09878);
+ PropTag paint(35);
+ U c=(seed&1)?0x47c2b8:0xdf7730;
+ f.text("KHFC",.052f,.674f,-.156f,.84f,ink,1.17f,brick);
+ f.text("KHFC",0,.729f,-.184f,.84f,c,1.17f,brick);
+ for(int i=-22;i<=22;i++){
+  float y=.36f+.168f*sinf(i*.19f)+.019f*ab(i);
+  f.b(i*.101f,y,-.162f,.107f,.093f,.038f,cream,brick);
+  if(!(hash(seed+i)%6))f.b(i*.101f,y-.146f,-.161f,.021f,.157f,.04f,c,brick);
+ }
+}
+static void puddle(F f,U seed){
+ PropTag wet(34);
+ for(int k=-6;k<=6;k++){
+  float d=1.04f-.018f*k*k+.033f*(hash(k+seed)%6);
+  f.b(k*.233f,.002f,.122f*sinf(k),.234f,.007f,d,0x566475,pane);
+  if((k+1)%4==0)f.b(k*.229f,.009f,-d*.33f,.211f,.004f,.018f,0x93a4aa,pane);
+ }
+}
 static void streetscape(F f,U seed,int style){
  for(int i=-4;i<=4;i++){
-  F a=f.sub(i*24.5f,.002f,-6.05f).item();
+  PropTag manhole(33);F a=f.sub(i*24.5f,.002f,-6.05f).item();
   a.b(0,0,0,.449f,.012f,.533f,0x373a3d,metal);
   for(int q=-2;q<3;q++)a.b(q*.071f,.011f,0,.023f,.006f,.482f,0x53595b,metal);
  }
  F u=f.sub(0,.14f,0);
  for(int j=0;j<6;j++){
-  F a=u.sub(-32-j*1.8f,0,-2.6f).item();
+  PropTag bollard(17);F a=u.sub(-32-j*1.8f,0,-2.6f).item();
   a.b(0,0,0,.177f,.738f,.177f,ink,metal);
   a.b(0,.645f,0,.192f,.07f,.192f,brass,metal);
  }
+ if(seed%3)puddle(f.sub(-7,.001f,-4.11f).item(),seed);
  if(!style){
+  billboard(u.sub(-14,0,-2.45f).item(),seed);
   bicycle(u.sub(70,0,-2.33f).item(),accent(seed));
   buggy(u.sub(26,0,-2.38f).item(),false);
   buggy(u.sub(-47,0,-2.24f).item(),true);
@@ -177,6 +231,7 @@ static void streetscape(F f,U seed,int style){
   flags(u.sub(-68,0,-2.75f).item(),seed);
  }else if(style==3||style==2)cameraPost(u.sub(-19,0,-2.52f).item(),true);
  if(style==5||style==7){
+  tag(u.sub(88,0,-2.43f).item(),seed);
   for(int j=0;j<6;j++)cargo(u.sub(66+j*2,0,.44f).item(),j%2);
   cargo(u.sub(-33,0,1.32f).item(),2);works(u.sub(-38,0,-.3f));
  }

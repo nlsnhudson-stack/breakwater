@@ -430,6 +430,15 @@ namespace Live {
 #if __has_include("mersey_air_checks.inc")
 #include "mersey_air_checks.inc"
 #endif
+#if __has_include("mersey_transit_checks.inc")
+#include "mersey_transit_checks.inc"
+#endif
+#if __has_include("mersey_motor_save_checks.inc")
+#include "mersey_motor_save_checks.inc"
+#endif
+#if __has_include("mersey_bearing_checks.inc")
+#include "mersey_bearing_checks.inc"
+#endif
 static void havenReview(){
  using namespace HighStreet::Haven;
  havenTravel();
@@ -510,6 +519,16 @@ extern "C" void mainCRTStartup(){
  #if __has_include("mersey_air_checks.inc")
  else if(opt("--haven-air"))havenAirChecks();
 #endif
+#if __has_include("mersey_transit_checks.inc")
+ else if(opt("--haven-transit"))havenTransitChecks();
+#endif
+#if __has_include("mersey_motor_save_checks.inc")
+ else if(opt("--haven-motor-save"))havenMotorSaveChecks();
+#endif
+#if __has_include("mersey_bearing_checks.inc")
+ else if(opt("--haven-partial"))havenBearingChecks();
+#endif
+ else if(opt("--haven-clutter"))HavenQA::clutter();
  else if(opt("--haven-service"))HavenQA::airService();
  else if(opt("--haven-menu"))HavenQA::menu();
  else if(opt("--haven-save"))HavenQA::persistence();
