@@ -33,7 +33,13 @@ static void signal(Phase phase,V p,int m,float strength,V velocity={}){
  ++triggers[phase];auto& s=sounds[phase];
  if(strength>s.power)s={p,velocity,mn(1,strength),m};
 }
+#ifdef LONDON_PLUS
+static void clearFinish();
+#endif
 static void reset(){
+ #ifdef LONDON_PLUS
+ clearFinish();
+ #endif
  active=false;
  for(int j=firstDue;j<=lastDue;j++)owners[j]={};
  firstDue=ownerCount;lastDue=-1;
@@ -136,11 +142,25 @@ static void bearing(int row,Damage& a){
 // both the added cantilever and the surviving seats on opposite sides.
 static void resolve(int level,int top,Damage& a){
  auto& floor=plan[level];float required=.245f+.029f*mn(12,top-level);
+ int intact=0,available=0;
  for(int j=0;j<floor.count;j++){
   int i=floor.seats[j];auto& c=floor.cell[i];
   if(level&&plan[level-1].cell[i].failed)c.live=0;
   c.live/=c.reference;
-  if(c.live>=required)++a.standing;else ++a.broken;
+  if(c.live>=required){++a.standing;++available;}else ++a.broken;
+  if(c.live==1.f)++intact;
+ }
+ // All-intact bearings preserve every original span. No bearing means
+ // every span is lost, except on a non-bearing storey such as a roof.
+ // These two cases need no per-cell nearest-neighbour search and are
+ // common above a full ground-floor failure on the tall blocks.
+ if(intact==floor.count||!available){
+  bool missing=floor.count&&!available;
+  for(int i=0;i<nx*nz;i++){
+   auto& c=floor.cell[i];c.failed=missing;
+   if(!c.reference)c.cut=clamp(a.point.y,floor.base,floor.top);
+  }
+  return;
  }
  for(int i=0;i<nx*nz;i++){
   auto& c=floor.cell[i];
