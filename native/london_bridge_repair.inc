@@ -39,6 +39,56 @@ static void fieldRoad(int n){
  logline("LONDON FIELD ROAD bags=%.3f/%.3f fenceZ=%.3f",boxes[5670485].p.x,
          boxes[5670485].p.z,boxes[5670535].p.z);
 }
+// B3. The 3.8 m deck sections follow the curve in plan, but previously
+// made a 15 cm step across both lanes. Interpolate the road, margins and
+// paint together. Keep one slice at each source ID for saved edits.
+static void grade(){
+ if(sourceCount<=144744||length+7300>=londonCapacity)return;
+ int ids[90],count=0;
+ for(int r=143844;r<=144744;r++){
+  const Box& b=boxes[r];
+  if(b.rgb!=0x525d63||b.group||(b.flags&65535)!=2)continue;
+  if(count>=90||ab(b.s.x-13.8f)>.01f||ab(b.s.z-3.85f)>.04f)return;
+  if(count){
+   const Box& prev=boxes[ids[count-1]];
+   if(ab(b.p.z-prev.p.z-.5f*(b.s.z+prev.s.z))>.004f||ab(b.p.y-prev.p.y)>.16f)return;
+  }
+  ids[count++]=r;
+ }
+ if(count!=86||ids[0]!=143844||ids[count-1]!=144744)return;
+ constexpr int slices=14;
+ int start=length;
+ float previous=boxes[ids[0]].p.y,peak=0;
+ for(int i=1;i<count-1;i++){
+  int id=ids[i];
+  const Box mid=boxes[id];
+  float next=boxes[ids[i+1]].p.y,low=.5f*(previous+mid.p.y),high=.5f*(next+mid.p.y);
+  previous=mid.p.y;
+  peak=mx(peak,ab(high-low)/slices);
+  for(int r=id-13;r<id+4;r++){
+   const Box src=boxes[r];
+   if(src.group||ab(src.p.z-mid.p.z)>.001f||(src.flags>>16)!=(mid.flags>>16))continue;
+   bool asphalt=r==id,paint=src.rgb==0xfaeed5;
+   bool walk=src.rgb==0xa0a399&&ab(src.s.x-3.56f)<.001f;
+   if(!asphalt&&!paint&&!walk)continue;
+   float dx=float(int(src.flags)>>16)/4096.f-4;
+   bool saved=false;
+   for(int j=0;j<slices;j++){
+    float a=mx(-.5f*src.s.z,mid.s.z*(float(j)/slices-.5f));
+    float b=mn(.5f*src.s.z,mid.s.z*(float(j+1)/slices-.5f));
+    if(b-a<.0001f)continue;
+    Box q=src;float z=.5f*(a+b);
+    q.p.x+=dx*z;q.p.z+=z;
+    q.s.z=b-a+.00015f;
+    q.p.y+=low+(high-low)*(j+.5f)/slices-mid.p.y;
+    // Bed each strip into the existing girder to close the underside.
+    if(asphalt||walk){q.s.y+=.082f;q.p.y-=.041f;}
+    if(!saved){boxes[r]=q;saved=true;}else out[length++]=q;
+   }
+  }
+ }
+ logline("LONDON BRIDGE grade sections=%d rows=%d maxRise=%.5f",count-2,length-start,peak);
+}
 static void apply(int n){
  fieldRoad(n);
  if(sourceCount<=5668524||n<sourceCount)return;

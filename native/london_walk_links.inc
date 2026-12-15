@@ -16,13 +16,9 @@ static bool link(int first,int pavement,int owner,float centre,U field){
  auto lay=[&](float a,float b,float left,float right,float h,U colour){
   f.b(.5f*(a+b),-.015f,-.5f*(left+right),b-a,h+.015f,right-left,colour);
  };
- // Stay clear of the bakery's original tactile pad. Its older footway
- // changes width partway across the entrance, behind the first course.
- if(owner==7143){
-  const Box& inset=boxes[5508776];
-  if(inset.rgb!=0xb9b4a9)return false;
-  lay(inset.p.x+.5f*inset.s.x-.012f,x0,-1.08f,-.60f,.302f,field);
- }
+ // The graded pavement is later sheared to the direction of the street.
+ // Slip the full width beneath that edge, clear of the tactile pad.
+ lay(x0-(owner==7143?.92f:.66f),x0+.01f,-1.08f,1.08f,.291f,field);
  lay(x0,x1,-.94f,.94f,.302f,field);
  lay(x1,x2+.01f,-.94f,.94f,.308f,0xbdb7aa);
  for(int side=-1;side<=1;side+=2){
@@ -36,6 +32,26 @@ static bool link(int first,int pavement,int owner,float centre,U field){
   }
  }
  return true;
+}
+static bool terrace(){
+ // At Harrow Bakes the street dressing generator placed a table and
+ // chairs on the entrance axis. Use the open bay beyond the display
+ // cabinet on the same apron, retaining every part and its anchor.
+ namespace C=ClutterHouses;
+ int start=londonBase-C::nParts;
+ if(start<sourceCount||boxes[3099421].rgb!=0xbcb9ae)return false;
+ for(int j=0;j<C::nItems;j++){
+  auto& set=C::items[j];
+  if(set.kind!=C::KindCafeSet||ab(set.p.x+2931.793f)>1.4f||
+     ab(set.p.z+2054.833f)>1.25f||!set.n)continue;
+  if(len(boxes[start+set.first].p-C::parts[set.first].p)>.01f)return false;
+  V target={-2931.38f,.17f,-2049.f},move=target-set.p;
+  for(int i=set.first;i<set.first+set.n;i++){
+   boxes[start+i].p+=move;C::parts[i].p+=move;
+  }
+  set.p=target;return true;
+ }
+ return false;
 }
 static bool cabinet(){
  const Box& slab=boxes[4563289];
@@ -58,6 +74,7 @@ static void build(int n){
  bool holm=link(3112426,5508271,7179,-1991.5f,0xb4a48f);
  bool harrow=link(3099420,5508872,7143,-2054.833f,0xbdaa8b);
  bool moved=cabinet();
- logline("LONDON WALK LINKS holm=%d harrow=%d cabinet=%d",holm,harrow,moved);
+ bool seating=harrow&&terrace();
+ logline("LONDON WALK LINKS holm=%d harrow=%d cabinet=%d seating=%d",holm,harrow,moved,seating);
 }
 }

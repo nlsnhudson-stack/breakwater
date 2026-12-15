@@ -613,7 +613,12 @@ void main(){
  vec2 halfFace=sizing.w==2.?halfBox:halfBox.yx;
  float radius=min(.055,.30*min(min(halfBox.x,halfBox.y),sizing.z)); // normal-bevel pass
  // Adjacent asphalt strips are a continuous surface, including dropped kerbs.
- if(wideData.w<.5&&material==2&&normalV.y>.82&&world.y<.42)radius=0.;
+ // The same surface continues up bridge grades. Narrow strips here
+ // approximate a slope, so their top faces must keep an upward normal
+ // even when they are shorter than one screen pixel.
+ bool gradeStrip=wideData.w<.5&&material==2&&abs(sizing.z-.096)<.0006&&
+                  min(halfBox.x,halfBox.y)<.16&&max(halfBox.x,halfBox.y)>5.;
+ if(wideData.w<.5&&material==2&&normalV.y>.82&&(world.y<.42||gradeStrip))radius=0.;
  float footprint=max(max(fwidth(uv.x),fwidth(uv.y)),.0001);
  float fine=1.-smoothstep(.011,.065,footprint);
  float detail=1.-smoothstep(81.,213.,dist);
@@ -983,7 +988,7 @@ void main(){
  // At glancing angles a painted return can cover far less than one
  // pixel, yet reflect the entire sky. Let the wider adjacent face
  // determine its lighting as coverage falls. Keep glass and water intact.
- if(priorBevel==0u&&material!=5&&abs(dot(normalV,v))<.24){
+ if(priorBevel==0u&&material!=5&&!gradeStrip&&abs(dot(normalV,v))<.24){
   vec2 facePx=2.*halfBox/bevelPixel;
   float sliver=(1.-smoothstep(.72,2.25,min(facePx.x,facePx.y)))*
                (1.-smoothstep(.055,.24,abs(dot(normalV,v))));
@@ -994,7 +999,8 @@ void main(){
  // A wide specular lobe replaces unresolved glints from subpixel slats.
  float upExtent=sizing.w==0.?sizing.x:sizing.y;
  bool roadLip=wideData.w<.5&&material==2&&abs(normalV.y)<.02&&
-   world.y>.128&&world.y<.245&&upExtent<.09&&anchor.y+upExtent-world.y<.036&&colour.r<.55;
+   world.y>.128&&((world.y<.245&&upExtent<.09)||
+   (abs(upExtent-.096)<.0006&&world.y<4.25))&&anchor.y+upExtent-world.y<.036&&colour.r<.55;
  if(roadLip)n=vec3(0.,1.,0.);
  float normalSpread=max(dot(dFdx(n),dFdx(n)),dot(dFdy(n),dFdy(n)));
  roughness=clamp(sqrt(roughness*roughness+min(.13,.23*normalSpread)),.075,.99);

@@ -51,7 +51,7 @@ void londonAsphalt(inout vec3 dye,inout vec3 n,inout float roughness,int materia
  // slabs the short dimension spans it. Derive the lateral coordinate
  // before shear, so wear follows both carriageways through bends.
  bool strip=min(sizing.x,sizing.y)<2.13&&
-     (abs(sizing.z-.061)<.0006||abs(sizing.z-.055)<.0006);
+     (abs(sizing.z-.061)<.0006||abs(sizing.z-.055)<.0006||abs(sizing.z-.096)<.0006);
  strip=strip||abs(sizing.z-.07)<.0006||abs(sizing.z-.084)<.0006;
  bool alongX=strip?sizing.x>sizing.y:sizing.y>sizing.x;
  float breadth=alongX?sizing.x:sizing.y;

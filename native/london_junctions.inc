@@ -461,6 +461,8 @@ static void connect(Lane* lanes,U laneCount,Line*& lines,U& lineCount,Signal*& s
 #include "london_arcs.inc"
 #include "london_banks.inc"
 #include "london_ends.inc"
+#include "london_park_paths.inc"
+#include "london_roof_access.inc"
 static void generate(int n){
  priorRows=n;
  RepairsB2::apply(n);RepairsC2::apply(n);BridgeRepair::apply(n);WalkLinks::build(n);
@@ -561,8 +563,10 @@ static void generate(int n){
   }
  }
  network();
+ ParkPaths::build(n);RoofAccess::build(n);
  Ends::build(n);Banks::build(n);Bend::build(n);Arcs::build(n);
  Finish::apply(start);
+ BridgeRepair::grade();
  // At existing intersections remove the physical lip at its source
  // instead of adding separate metre-wide caps over the old carriageway.
  for(int r=0;r<sourceCount;r++){
