@@ -323,7 +323,8 @@ void replayStart(bool load,bool fast){
     (data.tag==0x42574338?footerOk:true)&&
     (data.hash==mapIdentity()
     #ifdef LONDON_BOROUGHS
-     ||(!streetMode&&londonBase&&data.hash==oldLondonHash)
+     ||(!streetMode&&londonBase&&(data.hash==oldLondonHash||
+        (londonOldEnd>londonBase&&data.hash==previousLondonHash)))
     #endif
     )&&data.count<=8192&&data.ticks<6048000&&
     get(f,temp,data.count*sizeof(Command))&&

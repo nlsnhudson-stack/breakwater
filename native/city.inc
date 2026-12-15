@@ -49,10 +49,11 @@ int ownerCount;
 U cityHash;
 int sourceCount,streetFirst;
 #ifdef LONDON_BOROUGHS
-constexpr int londonCapacity=6200000;
+constexpr int londonCapacity=8000000;
 int londonBase,londonRows,londonLots;
 B* londonBuried;
-U oldLondonHash;
+U oldLondonHash,previousLondonHash;
+int londonOldEnd;
 namespace HighStreet {void appendLondon();}
 #else
 constexpr int londonCapacity=0;
@@ -116,6 +117,9 @@ void loadCity(){
   if(id&&id<OWNER_MAX){ownerStart[id]++;if(ownerStart[id]==1)++ownerCount;}
   #ifdef LONDON_BOROUGHS
   if(r==londonBase)oldLondonHash=cityHash;
+  // The previous release ends immediately after the original chimneys.
+  // Only accept its damage journal when that full prefix still matches.
+  if(r==londonOldEnd)previousLondonHash=cityHash;
   #endif
   U& digest=r<streetFirst?cityHash:r<havenFirstRow?streetHash:r<skiptonFirst?merseyHash:skiptonHash;
   digest=(digest^b.group^b.flags^b.rgb^U(int(b.p.x*10))) * 16777619u;

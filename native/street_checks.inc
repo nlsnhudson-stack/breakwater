@@ -24,7 +24,7 @@ static void start(){
 #include "street_break_checks.inc"
 static void frame(Camera c,const char* name){
  User previous=user;
- if(!split&&user.mode==1)user.mode=0; // free camera for the gallery
+ if(!split&&user.mode==1&&!opt("--swim-check"))user.mode=0; // free camera for the gallery
  render(c,false,0,0);targets();user=previous;
  char path[96];sprintf(path,"bell-%s.tga",name);capture(path);
  logline("BELL SHOT %s count=%d static=%d lights=%d panes=%d cars=%d merge=%d debris=%d flakes=%d moving=%d",

@@ -1320,6 +1320,11 @@ void draw(){
  // Landmark interiors (dense, bespoke) when near.
  for(unsigned i=0;i<sizeof(landmarks)/sizeof(Landmark);i++){
   const Landmark&lm=landmarks[i];
+  #ifdef LONDON_BOROUGHS
+  // Original Greggs and Tesco booths now have physical, stocked counters.
+  // The old camera-only displays also placed furniture across the doors.
+  if(londonRows&&(lm.kind==LandmarkBakery||lm.kind==LandmarkSupermarket))continue;
+  #endif
   float dx=lm.x-camera.eye.x,dz=lm.z-camera.eye.z;
   float range=lm.radius+52.f;
   if(dx*dx+dz*dz>range*range)continue;

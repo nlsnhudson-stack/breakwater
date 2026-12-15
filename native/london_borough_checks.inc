@@ -32,6 +32,31 @@ static void run(){
    if(ray(eye,norm(at-eye),range,n)!=-1)eye=f.at(.24f*s,4.5f+.61f*s,-.49f*s);
    shot(eye,at,names[q]);
   }
+  logline("LONDON PREVIOUS hash=%08x",previousLondonHash);
+  BellQA::check(Outskirts::roads>=30&&Outskirts::houses>=400,"outer London residential streets");
+  for(int q=0;q<4;q++){
+   F f=Outskirts::samples[q];char name[32];sprintf(name,"close-%d",q);
+   shot(f.at(0,2.5f,26),f.at(0,3,72),name);
+   sprintf(name,"aerial-%d",q);shot(f.at(0,36,1),f.at(0,0,67),name);
+  }
+  for(int id=1;id<5400;id++)if(Landmarks::included(id)){
+   auto f=Landmarks::sample[id];char name[36];sprintf(name,"landmark-%d",id);
+   BellQA::check(f.group/100==U(id),"landmark interior sample");
+   V focus=f.at(0,id==213||id==231?1.91f:1.15f,0);
+   V eye=f.at(.8f,1.64f,id==314||id==315?-2.72f:-3.6f);
+   if(id==233){eye=f.at(1.6f,1.65f,-4.23f);focus=f.at(0,1.53f,0);}
+   if(id==263){eye=f.at(.9f,1.7f,-4.45f);focus=f.at(0,1.64f,0);}
+   if(id==316){eye=f.at(0,1.6f,-3.75f);focus=f.at(0,1.2f,0);}
+   V normal;float range=len(eye-focus)-.32f;
+   if(ray(eye,norm(focus-eye),range,normal)!=-1&&range<1.05f)eye=f.at(-.67f,1.62f,-2.68f);
+   shot(eye,focus,name);
+  }
+  shot({-15,2.08f,3815},{-20,2.66f,3806.37f},"gatwick-checkin");
+  shot({245,7.1f,3813},{245,7.3f,3820},"gatwick-gates");
+  shot({-28,12.19f,3804},{-32,11.95f,3796.8f},"gatwick-cafe");
+  for(auto& v:Retail::views){
+   char name[48];sprintf(name,"trade-%s",v.name);shot(v.eye,v.aim,name);
+  }
   using namespace Infill;
   for(int i=0;i<3;i++){
    auto f=Wharves::port[i];char name[32];sprintf(name,"quay-%d",i);
