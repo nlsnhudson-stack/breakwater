@@ -234,10 +234,13 @@ static ProcStats stats(){
  return {sys+app,m.resident};
 }
 static void benchmark(){
- start();trace=make<Measure>(100000);
+ bool haven=opt("--haven-bench")!=nullptr;
+ start();if(haven){havenTravel();tick();eventCount=0;logline("HAVEN BENCH high=1 actors=%d",Actors::streetCars);}
+ trace=make<Measure>(100000);
  const double duration=clamp(float(option("--seconds=",5)),2,12);
  const char* stages[]={"day","dusk","split","homes","indoor","car","jet","collapse","fire","plough","crash","reverse","fun"};
  for(int part=0;part<13;++part){
+  if(haven&&part>2&&part!=7)continue;
   bool backing=part==11;
   bool ram=part==10||part==12;
   if(opt("--reverse-only")&&!backing)continue;
@@ -247,7 +250,7 @@ static void benchmark(){
   if(split!=(part==2))toggleSplit();
   Menu::act(part==1?Menu::SUNSET:Menu::DAY);
   if(part>=5){
-   numEdits=0;replay=false;clearWorld();user.mode=0;visitStreet(part==6?2:0);
+   numEdits=0;replay=false;clearWorld();user.mode=0;if(haven)havenTravel();else visitStreet(part==6?2:0);
    if(ram){
     streetSelectCar(0);user.eye=local({-6.28f,1.132f,1.34f});user.yaw=0;user.v=38;
    }
@@ -276,6 +279,11 @@ static void benchmark(){
    tick();eventCount=0;
   }
   auto position=[&](float t){
+   if(haven){
+    if(split){guest={merseyOrigin+V{-343+12*t,1.8f,-241.7f},1.93f,.06f,0,0,1,true};Actors::guest=guest.eye;}
+    if(part==7)return look(merseyOrigin+V{-380,4,8},merseyOrigin+V{-372,3.8f,-12});
+    float x=-383+19*t;return look(merseyOrigin+V{x,1.76f,.51f},merseyOrigin+V{x+15,2.77f,-9.13f+2.3f*sinf(t*5.65f)});
+   }
    if(split)guestPose(t);
    if(part==3)return view({1.04f,1.85f,-10.4f-19*t},{-5.6f,3.1f,-28.8f-19*t});
    if(part==4)return view({-16.84f+3*t,1.72f,-9.84f},{-13,1.45f,-15.7f});
@@ -309,7 +317,7 @@ static void benchmark(){
    pump();check(!quitFlag,"isolated run interrupted");
    if(f-base>=8)drainQuery(f-8);
    double before=now(),clock=before-begin;
-   if(part==7&&f==base)stress();
+   if(part==7&&f==base){if(haven)havenStress();else stress();}
    int due=int(clock*60)+baseTick+1,steps=0,contacts=0;
    while(simTick<due&&steps<12){
     float age=(simTick-baseTick)/60.f;
@@ -387,7 +395,8 @@ static void benchmark(){
    logline("BELL TIMED CRASH cuts=%d engine=%.3f moving=%d",a.cuts,a.engine,moving);
    check(a.cuts>0&&moving>50,"timed car fracture");
   }
-  if(part==7)for(int i=0;i<3;++i)check(Phys::StreetBreak::report(63000+i),"benchmark partial collapse");
+  if(haven&&part==7){check(moving>100,"haven bearing collapse");frame(position(1),"settled");}
+  if(!haven&&part==7)for(int i=0;i<3;++i)check(Phys::StreetBreak::report(63000+i),"benchmark partial collapse");
   if(part==5||part==6)frame(position(1),part==5?"drive":"departure");
   if(part==5)logline("BELL RUN car_x=%.3f speed=%.3f",user.eye.x,user.v);
   if(part==6){

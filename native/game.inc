@@ -122,7 +122,7 @@ bool groundUser(V p,int kind){
  for(int j=0;j<161;j++){
   float a=j*2.4f,r=j?j*.16f:0;
   V foot=p+V{r*sinf(a),3,r*cosf(a)};foot.y=level(foot,400);
-  if(foot.y< -4||overlap(foot+V{0,h.y+.03f,0},h))continue;
+  if(foot.y<(merseyMode?-9:-4)||overlap(foot+V{0,h.y+.03f,0},h))continue;
   if(kind==2&&!motorFits(foot,user.yaw))continue;
   user.eye=foot+V{0,height+.012f,0};user.mode=kind;user.grounded=true;user.v=user.vy=0;user.pitch=0;
   return true;
@@ -305,9 +305,9 @@ void replayStart(bool load,bool fast){
     if(e.id<=-100&&(e.mode==6||e.mode==7))ok=e.tick>=0&&U(e.tick)<=data.ticks&&(!i||e.tick>=temp[i-1].tick)&&
      e.id<=-100-Actors::nRoad&&e.id> -100-Actors::nRoad-Actors::streetCars&&len(e.p)<26&&len(e.d)<17000&&e.strength>0&&e.strength<=100;
     if(e.id==-9)ok=e.tick>=0&&U(e.tick)<=data.ticks&&(!i||e.tick>=temp[i-1].tick)&&len(e.p)<18000&&
-     ab(e.d.x)<3.15f&&ab(e.d.y)<=100&&e.d.z>=0&&e.d.z<=17&&int(e.d.z)==e.d.z&&int(e.d.z)!=7&&int(e.d.z)!=16&&
+     ab(e.d.x)<3.15f&&ab(e.d.y)<=100&&e.d.z>=0&&e.d.z<(merseyMode?Coach::modelCount:18)&&int(e.d.z)==e.d.z&&int(e.d.z)!=7&&int(e.d.z)!=16&&
      e.energy>=1&&e.energy<=16777215&&U(e.energy)==e.energy&&U(e.mode)<=0xffffff&&e.strength==0;
-    if(e.id==-8)ok=ok&&e.energy<9&&e.energy==int(e.energy)&&ab(e.d.x)<=.161f&&ab(e.d.z)<=.161f&&
+    if(e.id==-8)ok=ok&&e.energy<(merseyMode?9+Cars06::merseySlots:9)&&e.energy==int(e.energy)&&ab(e.d.x)<=.161f&&ab(e.d.z)<=.161f&&
      ((e.mode==0&&e.strength>0)||(e.mode>=1&&e.mode<=4&&e.p.z>4992.f&&ab(e.d.y)<3.15f&&
        (e.mode!=4||(e.strength>.012f&&(e.d.x!=0||e.d.z!=0)))&&
        (e.strength>0||(e.d.x==0&&e.d.z==0))));
@@ -471,7 +471,8 @@ void travel(float dt,float fwd,float side,bool boost,bool jump,int who){
 #include "toys.inc"
 #include "models06.inc"
 #include "street_life.inc"
-void carDraw(){StreetLife::draw();motorRoad();if(Flight::book.parked){
+#include "mersey_life.inc"
+void carDraw(){if(merseyMode)HavenLife::draw();else if(!skiptonMode)StreetLife::draw();motorRoad();if(Flight::book.parked){
   auto& p=Flight::book;motorBody(p.carState.choice,p.car.eye-V{0,1.12f,0},p.car.yaw,&p.carState);
  }if(user.mode==2)motorDraw(motorChoice);Flight::draw();Flight::details();Toy::draw();Sleigh::draw();Elves::draw();}
 
@@ -512,7 +513,7 @@ void visitStreet(int spotId=0){
  notice(spotId==2?"Airfield   /   V near the aircraft":spotId==1?"Winterbourne Road   /   M for travel":"Bell Street    /    V vehicle    M travel    5 collapse");
 }
 static void visitRegion(bool yorkshire,V eye,V toward,const char* name){
- bool change=!streetMode||skiptonMode!=yorkshire;
+ bool change=yorkshire?!skiptonMode:!merseyMode;
  if(Flight::active())Flight::leave();
  if(change){
   leaveStreet();skiptonMode=yorkshire;merseyMode=!yorkshire;streetMode=true;
@@ -527,6 +528,22 @@ static void visitRegion(bool yorkshire,V eye,V toward,const char* name){
   Actors::guest=guest.eye;Flight::storeGround(1);
  }
  notice(name);
+}
+static void havenTravel(int i=-1){
+ using namespace HighStreet::Haven;
+ V p=merseyOrigin+V{-381,1.82f,1.3f},q=p+V{17,1.23f,-10.3f};
+ if(i>=0&&i<55){
+  auto f=sample[i].f;float d=i==41?12.f:i<40?3.1f:6.6f;
+  p=f.at(0,1.74f,-d);q=f.at(0,2.2f,3);
+ }else if(i>=83){
+  constexpr V places[]={{-3568,1.8f,-2993},{-306,-4.89f,44},{-313,1.7f,56},{-3890,1.74f,1918},{2650,1.7f,302},{904,1.78f,3458},{-340,1.73f,-243},{2085,1.74f,20}};
+  if(i<91){p=merseyOrigin+places[i-83];q=p+(i==83?V{8,1,-7}:i==84?V{6,-.29f,12}:i==88?V{-90,6,23}:V{8,.28f,-9});}
+ }
+ visitRegion(false,p,q,"Kingshaven   /   M   Travel and tests");
+ if(i>=55&&i<83)merseySelectCar(i-55);
+}
+static void havenStress(){
+ for(int i=0;i<3;i++)bringDown(70000+i);
 }
 static void skiptonTravel(int i=0){
  constexpr V stop[]={{84,2,-164},{-78.9f,2,-136.3f},{166,2,-371},{-523.1f,2,136},{116,2,-335},{-123.5f,2,-62}};
@@ -657,6 +674,8 @@ void inputSample06(float dt){
  if(!pause&&!help&&!replay)serviceControls();
  if(serviceBusy()){dragX=dragY=wheelTicks=0;hitClick=bigClick=false;memset(pressed,0,sizeof pressed);return;}
  if(pressed['5']&&!replay&&!pause&&!help){
+  if(merseyMode){havenTravel();havenStress();consume();return;}
+  if(skiptonMode){skiptonTravel(1);consume();return;}
   if(streetMode){
    if(numEdits>8192-64){notice("Reset to make room for more edits");consume();return;}
    if(user.mode==2)streetParkCar();

@@ -25,7 +25,7 @@ static V sample(float t){
  auto& a=keys[i-1];auto& b=keys[i];float dt=b.t-a.t,u=(t-a.t)/dt;
  return a.p+(b.p-a.p)*(u*u*(3-2*u))+(a.v*(1-u)-b.v*u)*(dt*u*(1-u));
 }
-static bool protects(V p){return p.y<110&&ab(p.z-3990)<72&&ab(p.x)<1750;}
+static bool protects(V p){if(merseyMode)return p.y<110&&ab(p.z-(merseyOrigin.z-3000))<49&&ab(p.x+2640)<850;return p.y<110&&ab(p.z-3990)<72&&ab(p.x)<1750;}
 static float wrap(float a,float n){return a-n*fl(a/n);}
 static void terminal(){
  V eye=camera.eye;

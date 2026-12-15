@@ -34,6 +34,13 @@ static float ease(float a,float b,float x){
 static float cruise(float t){return ease(49,84,t)*(1-ease(154,190,t));}
 static V path(int i,float t){
  V p=Apron::sample(t);
+ if(merseyMode){
+  // The same aircraft, independent reservations and actual damage model.
+  // Expand the airborne circuit over Kingshaven while retaining contact
+  // speeds, taxi turns and rotation positions on the new 2.4 km strip.
+  float w=cruise(t);
+  p=merseyOrigin+V{p.x-2640+2150*w,p.y,-3000+(4005-p.z)*(t>=260?-1.f:1.f)};
+ }
  // Different tracks over London. Blend them to a common centre line only
  // outside the terminal area. Derivatives remain continuous at both ends.
  constexpr V offset[n]={{0,0,0},{-110,118,383},{92,-119,-341},{-73,-49,186}};
@@ -60,7 +67,7 @@ static void waveOff(int i){
  auto& r=live.route[i];
  r.origin=path(i,float(r.phase));
  r.tangent=(position(i,r,.1f)-position(i,r,-.1f))*5;
- r.duration=(2480-r.origin.x)/92.f;r.elapsed=0;
+ r.duration=(path(i,47).x-r.origin.x)/92.f;r.elapsed=0;
  r.missed++;r.hold=0;r.rate=1;
 }
 static float deckHeight(V p,float yaw,const Spec& s){
@@ -118,6 +125,7 @@ static void place(int i,float dt,bool initialPose){
   datum=(ground+mx(0,sinf(a.pitch))*spec.axle)*(1-ease(.7f,4,p.y));
  }
  a.p=p+V{0,spec.height+datum,0};
+ if(merseyMode&&!initialPose){Bind binding(a);strain(dt);}
 }
 // Test/capture locator; normal traffic only calls it on creation.
 void seek(int i,float phase){
@@ -144,7 +152,7 @@ static bool claimed(const Plan& r){
 static bool incoming(const State& a){
  if(!a.exists)return false;
  if(Apron::protects(a.p))return true;
- if(a.p.y>235||a.v.y>1.5f||ab(a.p.z-3990)>120)return false;
+ if(a.p.y>235||a.v.y>1.5f||ab(a.p.z-(merseyMode?merseyOrigin.z-3000:3990))>120)return false;
  V q=a.p+a.v*11;
  return Apron::protects(q);
 }

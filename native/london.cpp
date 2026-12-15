@@ -39,16 +39,17 @@ namespace Audio {void init(){}void update(Camera,Puff*,int,int,float,float){}voi
 void Render::GPU::carLighting(Frame& data){
  using namespace Live;
  if(!Actors::streetInstalled)return;
- for(int j=0;j<Actors::streetCars;j++){
+ int packed=0;for(int j=0;j<Actors::streetCars;j++){
   int i=Actors::nRoad+j;
-  auto& a=Actors::states[i];const auto& car=Coach::Street::fleet[j];
+  auto& a=Actors::states[i];const auto& car=Coach::Street::plan(Actors::seeds[i].kind);
   bool driving=a.hidden&&user.mode==2;
   if(a.hidden&&!driving)continue;
   V foot=driving?user.eye-V{0,1.132f,0}:a.p;
   V dir=driving?forward(user.yaw):a.dir;
   if(len(data.eye-foot)>63.f)continue;
-  data.streetCar[2*j]={foot,car.l};
-  data.streetCar[2*j+1]={{dir.x,driving&&!wheelState.panel.disabled?1.f:0.f,dir.z},car.w};
+  if(packed>=8)break;
+  data.streetCar[2*packed]={foot,car.l};
+  data.streetCar[2*(packed++)+1]={{dir.x,driving&&!wheelState.panel.disabled?1.f:0.f,dir.z},car.w};
  }
 }
 #include "menu.inc"
@@ -425,6 +426,32 @@ namespace Live {
 #include "cabin07_checks.inc"
 #include "persistence07_checks.inc"
 #include "street_checks.inc"
+#include "mersey_checks.inc"
+#if __has_include("mersey_air_checks.inc")
+#include "mersey_air_checks.inc"
+#endif
+static void havenReview(){
+ using namespace HighStreet::Haven;
+ havenTravel();
+ if(!merseyMode||!streetMode||user.mode!=1||!user.grounded)fail("Kingshaven spawn");
+ tick();Phys::blend=1;
+ logline("HAVEN spawn %.2f,%.2f,%.2f owner=%d count=%d",user.eye.x,user.eye.y,user.eye.z,sample[18].owner,nbox);
+ Menu::act(Menu::DAY);BellQA::frame(getCamera(),"spawn");
+ auto shot=[](V p,V q,const char* file){BellQA::frame(look(merseyOrigin+p,merseyOrigin+q),file);};
+ shot({-381,1.81f,1.3f},{-364,3,-9},"parade-day");
+ shot({-484,128,530},{300,26,-150},"skyline-day");
+ shot({-64,8,58},{15,9,0},"jubilee-day");
+ shot({670,32,3510},{782,4,3488},"pier-day");
+ shot({-314,1.8f,64},{-309,2,43},"tube-day");
+ shot({-308,-4.9f,55},{-300,-5,36},"tube-platform");
+ shot({-2740,39,-2777},{-2640,4,-2855},"airport-day");
+ Menu::act(Menu::SUNSET);
+ shot({-381,1.81f,1.3f},{-364,3,-9},"parade-dusk");
+ shot({-484,128,530},{300,26,-150},"skyline-dusk");
+ shot({-64,8,58},{15,9,0},"jubilee-dusk");
+ shot({670,32,3510},{782,4,3488},"pier-dusk");
+ logline("HAVEN REVIEW PASS");
+}
 static void oldMapChecks(){
  Menu::open(Menu::HOME);Menu::act(Menu::YORK);
  if(!skiptonMode||merseyMode||!streetMode||user.mode!=1||!user.grounded)fail("Skipton spawn");
@@ -480,6 +507,19 @@ extern "C" void mainCRTStartup(){
  #else
  if(!isTest)play();
  #endif
+ #if __has_include("mersey_air_checks.inc")
+ else if(opt("--haven-air"))havenAirChecks();
+#endif
+ else if(opt("--haven-menu"))HavenQA::menu();
+ else if(opt("--haven-save"))HavenQA::persistence();
+ else if(opt("--haven-catalogue"))HavenQA::catalogue();
+ else if(opt("--haven-bench"))BellQA::benchmark();
+ else if(opt("--haven-cars")){
+  havenTravel();tick();Phys::blend=1;
+  for(int i=0;i<28;i++){char n[32];sprintf(n,"car-%02d",i);BellQA::frame(merseyVehicleView(i),n);}
+  if(!merseyVehicleChecks())fail("Kingshaven driving checks");
+ }
+ else if(opt("--haven-review"))havenReview();
  else if(opt("--original-maps"))oldMapChecks();
  else if(opt("--bell-rooms"))BellQA::rooms();
  else if(opt("--bell-motors"))BellQA::motors();

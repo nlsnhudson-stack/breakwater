@@ -1,5 +1,7 @@
 // Kingshaven. All dimensions in metres. +Z is south in world space.
 // World-space civil coordinates here, frontage-space authoring in shop recipes.
+#include "mersey_buildings.inc"
+#include "mersey_marks.inc"
 namespace Haven {
 constexpr float sea=3480,river=60;
 static F site(float x,float z,int turn=0,float y=0){
@@ -9,10 +11,14 @@ static void block(float x,float y,float z,float w,float h,float d,U c,U mat=1){
  site(x,z).b(0,y,0,w,h,d,c,mat);
 }
 static float hill(float x,float z){
- float q=mx(ab(x-1560)-60,ab(z+1380)-60);
- float p=mx(ab(x+1560)-60,ab(z-1500)-60);
+ float q=mx(ab(x-1740)-60,ab(z+1380)-60);
+ float p=mx(ab(x+1740)-60,ab(z-1500)-60);
  return mx(0,mx(32-.22f*mx(0,q),26-.2f*mx(0,p)));
 }
+#include "mersey_roads.inc"
+#include "mersey_rail.inc"
+#include "mersey_districts.inc"
+#include "mersey_country.inc"
 static void terrain(){
  for(int j=-80;j<58;j++)for(int i=-88;i<88;i++){
   if(i==-1||i==0)continue;
@@ -31,7 +37,7 @@ static void terrain(){
     bool stairs=(j%8==0);
     if(stairs){
      block(-295,-1,z,14,.95f,60,ground);
-     block(-307,-1,z-10,10,.95f,40,ground);
+     block(-307,-1,z-14,10,.95f,32,ground);
      block(-307,-1,z+26,10,.95f,8,ground);
     }else block(-300,-1,z,24,.95f,60,ground);
    }
@@ -46,7 +52,7 @@ static void terrain(){
  }
  // Stepped limestone outcrops with turf ledges and a broad ascending walk.
  for(int k=0;k<2;k++){
-  float x=k?-1560:1560,z=k?1500:-1380,height=k?26:32;
+  float x=k?-1740:1740,z=k?1500:-1380,height=k?26:32;
   for(int q=0;q<int(height);q++){
    float side=120+2*(height-q-1)*3.42f;
    block(x,q-.05f,z,side,1.f,side,tint(0x76854c,(q*17)%13));
@@ -55,4 +61,4 @@ static void terrain(){
  }
 }
 }
-static void generateHaven(){fixture=95000;Haven::terrain();}
+static void generateHaven(){fixture=95000;Haven::terrain();Haven::roads();Haven::transport();Haven::city();}
