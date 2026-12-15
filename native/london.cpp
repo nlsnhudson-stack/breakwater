@@ -427,6 +427,7 @@ namespace Live {
 #include "persistence07_checks.inc"
 #include "street_checks.inc"
 #include "mersey_checks.inc"
+#include "mersey_santa_checks.inc"
 #if __has_include("mersey_air_checks.inc")
 #include "mersey_air_checks.inc"
 #endif
@@ -476,6 +477,11 @@ static void havenReview(){
  shot({-857,20,3405},{-785,6,3461},"port-dusk");
  shot({1748,42,-1282},{1740,36,-1375},"castle-dusk");
  shot({-381,1.81f,1.3f},{-364,3,-9},"parade-dusk");
+ for(int n=0;n<=20;n+=2)if(n==0||n==14||n==18||n==20){
+  auto a=sample[n];float depth=HighStreet::MerseyKit::plot(n,a.owner,true).setback();
+  char name[36];sprintf(name,"dusk-inside-%02d",n);
+  BellQA::frame(look(a.f.at(0,1.64f,depth+.52f),a.f.at(.75f,1.33f,depth+6)),name);
+ }
  shot({-484,128,530},{300,26,-150},"skyline-dusk");
  shot({-64,8,58},{15,9,0},"jubilee-dusk");
  shot({670,32,3510},{782,4,3488},"pier-dusk");
@@ -549,6 +555,7 @@ extern "C" void mainCRTStartup(){
  else if(opt("--haven-partial"))havenBearingChecks();
 #endif
  else if(opt("--haven-clutter"))HavenQA::clutter();
+ else if(opt("--haven-santa"))havenSanta();
  else if(opt("--haven-service"))HavenQA::airService();
  else if(opt("--haven-menu"))HavenQA::menu();
  else if(opt("--haven-fire"))HavenQA::fireSave();
@@ -559,6 +566,7 @@ extern "C" void mainCRTStartup(){
  else if(opt("--haven-cars")){
   havenTravel();tick();Phys::blend=1;
   for(int i=0;i<28;i++){char n[32];sprintf(n,"car-%02d",i);BellQA::frame(merseyVehicleView(i),n);}
+  for(int i=0;i<28;i++)logline("HAVEN ROAD slot=%d fps=%.2f",i,HavenQA::probe(merseyVehicleView(i)));
   if(!merseyVehicleChecks())fail("Kingshaven driving checks");
  }
  else if(opt("--haven-review"))havenReview();

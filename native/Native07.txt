@@ -19,6 +19,11 @@ board. Press again to skip the wait. Once moving, press G to request the
 next stop. F leaves the ride in free flight. For the aircraft choose Runway
 jet, then press V to board and W to increase thrust. Settings has Sunset.
 
+SEASONAL ENCOUNTER
+In Kingshaven, open Z and choose Santa fly-by for a close pass. Hold the
+course to collide, or bank clear. Another way is to press 0 on foot, use
+Pulse on the sleigh, then choose Sky patrol in Z. Watch for the biplane.
+
 Choose Skipton or Play London on the title screen to visit the other cities.
 Ctrl+F5 and F9 save and load the selected city. Kingshaven.bin, Skipton-player.bin and Bell-Street.bin are separate from the original London slot.
 Keep skipton.bin with the game. It contains the town itself.

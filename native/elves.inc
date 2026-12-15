@@ -57,10 +57,12 @@ static void touch(Flight::State& a,V prior,Flight::Attitude oldQ){
  Flight::Bind use(a);Sleigh::clipWing(s.k,at,s.v);
  s.touched=1;Audio::cue(Audio::Tear,at,.94f);notice("Naughty elves   /   Wing contact");
 }
+#include "mersey_santa.inc"
 static void depart(){auto& s=live;s.escape=s.v;s.t=Pass;}
 void step(){
  auto& s=live;
  if(!Sleigh::live.crashed||s.done)return;
+ if(merseyMode){Noel::patrol();return;}
  if(s.t&&s.t<Salute){
   auto& prior=Flight::at(s.slot);if(prior.exists&&prior.age==1&&!prior.crashed)s={};
  }
@@ -115,6 +117,7 @@ void step(){
 }
 void draw(){
  auto& s=live;if(!s.t||s.done)return;
+ if(merseyMode)Noel::streak();
  V d=s.p-camera.eye;
  if(inView(d,10,dot(d,d)))model(s.p,s.frame(),s.t*.513f);
 }
@@ -146,7 +149,7 @@ void restore(){Sleigh::restore();Elves::live=Elves::saved;}
 bool write(H f){return Sleigh::write(f)&&put(f,&Elves::live,sizeof(Elves::State));}
 bool read(H f){
  Elves::State s;
- if(!Sleigh::read(f)||!get(f,&s,sizeof s)||U(s.t)>Elves::Away||U(s.modelId)>=Flight::count||s.slot>1||
+ if(!Sleigh::read(f)||!get(f,&s,sizeof s)||U(s.t)>U(merseyMode?Elves::Noel::leave:Elves::Away)||U(s.modelId)>=Flight::count||s.slot>1||
    (s.t&&s.k!=2&&s.k!=3)||U(s.done)>1||U(s.touched)>1||U(s.age)>6048010||
    !(len(s.p)<19000&&len(s.v)<1100&&len(s.entry)<19000&&len(s.aim)<19000&&len(s.escape)<1100&&
    ab(s.yaw)<10&&ab(s.bank)<10&&ab(s.pitch)<10))return false;
@@ -162,7 +165,11 @@ void flyby(){
  auto& s=Sleigh::live;
  // launch() reserves the other player's current body and removes P1
  // from a shared seat before allocating an independent aircraft.
- bool first=!Flight::book.start[0].valid;int old=Flight::startMode;Flight::startMode=0;bool placed=Flight::launch06(0,2,false);Flight::startMode=old;if(!placed)return;
+ bool first=!Flight::book.start[0].valid;int old=Flight::startMode;Flight::startMode=0;Flight::Origin local{};
+ if(merseyMode){
+  local.player.eye=merseyOrigin+V{-354,368,1895};local.velocity={0,0,-Flight::speed(2)};
+ }
+ bool placed=Flight::launch06(0,2,false,merseyMode?&local:nullptr);Flight::startMode=old;if(!placed)return;
  auto& a=Flight::forSeat(0);
  if(!s.crashed){
   // Arrange the two paths to graze near the outboard wing. The pilot
@@ -175,7 +182,10 @@ void flyby(){
   a.yaw=course;a.pitch=0;
   a.v=-q.z*Flight::speed(2);notice("Santa fly-by    /    Steer to pass clear");
  }else{
-  a.p={0,260,1740};notice("London    /    Keep an eye out");
+  if(merseyMode){
+   a.yaw=a.bank=a.pitch=0;a.v=local.velocity;
+   Elves::live={};notice("Kingshaven    /    Keep an eye out");
+  }else{a.p={0,260,1740};notice("London    /    Keep an eye out");}
  }
  Flight::storeAir(0,a);if(first)Flight::book.start[0]=Flight::book.approach[0];
  user.eye=a.p;user.yaw=a.yaw;

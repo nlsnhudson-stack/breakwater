@@ -505,7 +505,8 @@ Camera guestView(){
 void leaveStreet(){
  if(!streetMode)return;
  if(user.mode==2)streetParkCar();
- streetMode=false;streetVehicleReset();merseyMode=skiptonMode=false;Flight::reset();passengerCar=false;
+ bool holidayTown=merseyMode;streetMode=false;streetVehicleReset();merseyMode=skiptonMode=false;Flight::reset();passengerCar=false;
+ if(holidayTown)Holiday::reset(false);
  if(split){guest={{-158,49,316},-.59f,-.17f,0,0,0,false};Actors::guest=guest.eye;}
 }
 void visitStreet(int spotId=0){
@@ -530,6 +531,7 @@ static void visitRegion(bool yorkshire,V eye,V toward,const char* name){
  if(Flight::active())Flight::leave();
  if(change){
   leaveStreet();skiptonMode=yorkshire;merseyMode=!yorkshire;streetMode=true;
+  if(merseyMode)Holiday::reset(false);
   Flight::reset();streetVehicleReset();
  }else if(user.mode==2)streetParkCar();
  face(eye,toward);

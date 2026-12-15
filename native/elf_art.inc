@@ -21,6 +21,8 @@ static void passenger(const Workshop& w,bool aft){
  float z=aft?1.449f:-.082f,sign=aft?1.f:-1.f;
  float bob=.026f*sinf(w.t*3.71f+sign);
  U coat=aft?mint:cherry,trim=aft?cherry:mint,skin=aft?0xc98255:0xf7b987,hair=aft?0x44222a:0xae4922;
+ bool santa=merseyMode&&!aft;
+ if(santa){trim=cherry;hair=white;coat=scarlet;}
  V seat{0,.55f,z},head{.109f*sign,1.42f+bob+(aft?.078f:0.f),z-.06f};
  w.box(seat,{1.062f,.11f,1.2f},gold,metal);
  w.box(seat+V{0,.058f,0},{.976f,.053f,1.1f},ink);
@@ -40,6 +42,7 @@ static void passenger(const Workshop& w,bool aft){
  for(int i=-1;i<=1;i+=2){
   float s=float(i);
   V ear=head+V{.29f*s,-.008f,.041f};
+  if(!santa){
   w.rod(ear,ear+V{.153f*s,.046f,.042f},.148f,skin);
   w.rod(ear+V{.108f*s,.032f,.04f},ear+V{.239f*s,.155f,.107f},.085f,skin);
   w.rod(ear+V{.224f*s,.132f,.09f},ear+V{.301f*s,.237f,.122f},.047f,skin);
@@ -48,6 +51,12 @@ static void passenger(const Workshop& w,bool aft){
    w.box(ear+V{.085f*s,-.079f,.05f},{.048f,.065f,.056f},gold,metal);
    w.bun(head+V{.22f*s,-.065f,-.252f},{.095f,.075f,.054f},0xed7863);
    w.bun(head+V{.249f*s,.195f,-.18f},{.143f,.213f,.145f},hair);
+  }
+  }
+  if(santa){
+   w.bun(head+V{.138f*s,-.203f,-.25f},{.356f,.32f,.27f},cream);
+   w.bun(head+V{.122f*s,-.116f,-.368f},{.21f,.103f,.099f},white);
+   w.bun(head+V{0,-.33f,-.261f},{.362f,.322f,.313f},white);
   }
   bool wink=aft&&i==1;
   w.box(head+V{.128f*s,.051f,-.306f},{wink?.116f:.076f,wink?.033f:.101f,.042f},ink);
@@ -70,7 +79,7 @@ static void passenger(const Workshop& w,bool aft){
  w.bun(head+V{sign*.115f,.619f,.067f},{.415f,.144f,.38f},trim);
  w.rod(head+V{sign*.157f,.672f,.084f},head+V{sign*.371f,.847f,.126f},.169f,coat);
  w.rod(head+V{sign*.361f,.839f,.126f},head+V{sign*.479f,.893f,.144f},.073f,trim);
- w.bun(head+V{sign*.521f,.912f,.151f},{.169f,.169f,.169f},gold,lit);
+ w.bun(head+V{sign*.521f,.912f,.151f},{.169f,.169f,.169f},santa?white:gold,lit);
 }
 
 static void wings(const Workshop& w){
