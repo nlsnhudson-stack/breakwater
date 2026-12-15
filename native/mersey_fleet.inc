@@ -168,22 +168,91 @@ static void crash(int j,V local,float speed){
  if(!cut(j,local,clamp((speed-1)*.41f,.55f,7.f)))
   Audio::marineHit(b.m.p+xyz(b,local),clamp(speed*.08f,.32f,1),Helm::mass(vessel(j)));
 }
+// Body-frame bounds over surviving panels. The two halves may translate,
+// pitch and flood independently. Keep broad parents over consecutive yard
+// panels, so the contact pass needs neither heap storage nor sorting.
+namespace BerthContact {
+struct Block {V p,h;};
+constexpr int capacity=Kit::limit+4096;
+struct Tree {
+ Block cells[capacity*2];int n;
+ void build(const Boat& boat,int id){
+  n=0;auto& d=boat.damage;
+  Hull::Frame frame[]={Hull::Frame(d,-100),Hull::Frame(d,100)};
+  Hull::each(d,id,[&](const Hull::Piece& cell){
+   auto& pose=frame[Hull::parted(d)&&cell.p.x>=d.seam];
+   // Conservative half extents in the yaw frame for list and trim.
+   V k=cell.h;
+   float y=ab(pose.a)*k.y+ab(pose.b)*k.z;
+   V h={ab(pose.c)*k.x+ab(pose.s)*y,ab(pose.s)*k.x+ab(pose.c)*y,ab(pose.b)*k.y+ab(pose.a)*k.z};
+   if(n>=capacity)fail("Ship contact panel limit");
+   cells[capacity+n++]={pose.at(cell.p),h};
+  });
+  // Leaves use [n,2*n), parents [1,n). Moving down in memory is safe.
+  for(int i=0;i<n;i++)cells[n+i]=cells[capacity+i];
+  for(int i=n-1;i>0;i--){
+   auto a=cells[i*2],b=cells[i*2+1];
+   V lo=Hull::minimum(a.p-a.h,b.p-b.h),hi=Hull::maximum(a.p+a.h,b.p+b.h);
+   cells[i]={(lo+hi)*.5f,(hi-lo)*.5f};
+  }
+ }
+};
+static Tree one,two;
+struct Test {
+ V d,f,r,g,s;
+ float c,t,depth;
+ V n,first,second;
+ void visit(int u,int v){
+  auto& x=one.cells[u];auto& y=two.cells[v];
+  if(ab(d.y+y.p.y-x.p.y)>=x.h.y+y.h.y)return;
+  V delta=d+g*y.p.x+s*y.p.z-f*x.p.x-r*x.p.z;
+  float penetration=1.e6f;V axis={};
+  auto test=[&](V dir,float reach){
+   float side=dot(dir,delta),gap=reach-ab(side);
+   if(gap<=depth)return false;
+   if(gap<penetration){penetration=gap;axis=side<0?-dir:dir;}
+   return true;
+  };
+  if(!test(f,x.h.x+c*y.h.x+t*y.h.z)||!test(r,x.h.z+t*y.h.x+c*y.h.z)||
+     !test(g,y.h.x+c*x.h.x+t*x.h.z)||!test(s,y.h.z+t*x.h.x+c*x.h.z))return;
+  bool left=u<one.n,right=v<two.n;
+  if(left&&(!right||x.h.x+x.h.z>y.h.x+y.h.z)){
+   visit(u*2,v);visit(u*2+1,v);return;
+  }
+  if(right){visit(u,v*2);visit(u,v*2+1);return;}
+  depth=penetration;n=axis;
+  float contactY=clamp(0,mx(x.p.y-x.h.y,d.y+y.p.y-y.h.y),mn(x.p.y+x.h.y,d.y+y.p.y+y.h.y));
+  first={x.p.x+clamp(dot(f,delta),-x.h.x,x.h.x),contactY,x.p.z+clamp(dot(r,delta),-x.h.z,x.h.z)};
+  second={y.p.x-clamp(dot(g,delta),-y.h.x,y.h.x),contactY-d.y,y.p.z-clamp(dot(s,delta),-y.h.z,y.h.z)};
+ }
+};
+}
 static void pair(int i,int j){
  auto& a=fleet.boats[i];auto& b=fleet.boats[j];
  if((!a.freeHull&&!b.freeHull)||Hull::sunk(a.damage)||Hull::sunk(b.damage))return;
  V d=b.m.p-a.m.p;
  int ta=type(i),tb=type(j);
- float l=Kit::length[ta],w=Kit::beam[ta],L=Kit::length[tb],W=Kit::beam[tb];
- if(ab(d.x)>l+L+w+W||ab(d.z)>l+L+w+W||
-    Hull::drop(a.damage)>Kit::height[ta]||Hull::drop(b.damage)>Kit::height[tb])return;
- V f=a.m.dir,r=Helm::right(f),g=b.m.dir,s=Helm::right(g),n={};
- float depth=1.e6f;
- auto axis=[&](V u){
-  float k=dot(u,d),h=ab(dot(u,f))*l+ab(dot(u,r))*w+ab(dot(u,g))*L+ab(dot(u,s))*W-ab(k);
-  if(h<=0)return false;
-  if(h<depth){depth=h;n=k<0?-u:u;}return true;
+ auto radius=[](int type,const Hull::Damage& damage){
+  float reach=Kit::length[type]+Kit::beam[type];
+  if(damage.count)reach+=Kit::height[type]+4;
+  if(Hull::parted(damage))reach+=ab(damage.hinge)+ab(damage.seam)+11;
+  return reach;
  };
- if(!axis(f)||!axis(r)||!axis(g)||!axis(s))return;
+ float range=radius(ta,a.damage)+radius(tb,b.damage);
+ if(ab(d.x)>range||ab(d.z)>range)return;
+ V f=a.m.dir,r=Helm::right(f),g=b.m.dir,s=Helm::right(g);
+ float c=ab(dot(f,g)),t=ab(dot(r,g));
+ if(!a.damage.count&&!b.damage.count){
+  float l=Kit::length[ta],w=Kit::beam[ta],L=Kit::length[tb],W=Kit::beam[tb];
+  if(ab(dot(f,d))>=l+c*L+t*W||ab(dot(r,d))>=w+t*L+c*W||
+     ab(dot(g,d))>=L+c*l+t*w||ab(dot(s,d))>=W+t*l+c*w)return;
+ }
+ BerthContact::one.build(a,vessel(i));BerthContact::two.build(b,vessel(j));
+ if(!BerthContact::one.n||!BerthContact::two.n)return;
+ BerthContact::Test contact={d,f,r,g,s,c,t};
+ contact.visit(1,1);
+ if(contact.depth<=0)return;
+ V n=contact.n;float depth=contact.depth;
  float closing=dot(velocity(a)-velocity(b),n);
  float m=Helm::mass(vessel(i)),M=Helm::mass(vessel(j)),share=M/(m+M);
  auto slide=[&](Boat& q,V shift,int v){
@@ -193,12 +262,8 @@ static void pair(int i,int j){
  slide(a,-n*((depth+.006f)*share),vessel(i));slide(b,n*((depth+.006f)*(1-share)),vessel(j));
  if(closing<=0)return;
  impulse(a,-n*(1.12f*closing*share));impulse(b,n*(1.12f*closing*(1-share)));
- auto point=[](V to,V norm,float x,float z){
-  auto edge=[](float v,float n,float h){return ab(n)>.01f?(n>0?h:-h):clamp(v,-h,h);};
-  return V{edge(to.x,norm.x,x),.18f,edge(to.z,norm.z,z)};
- };
- crash(i,point(relative(a,d),relative(a,n),l,w),closing*(.34f+share));
- crash(j,point(relative(b,-d),relative(b,-n),L,W),closing*(1.34f-share));
+ crash(i,contact.first,closing*(.34f+share));
+ crash(j,contact.second,closing*(1.34f-share));
 }
 static V station(int j){
  auto& b=fleet.boats[j];auto& w=fleet.seat.walk;
