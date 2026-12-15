@@ -44,8 +44,8 @@ static float streetPlough(const Command& cmd,bool* pushed,float& damage,V& point
  const float pushingMass=powered?funMass*weight:weight;
  const float lowGear=powered?smooth(.44f,.90f,ab(forward))*(1-smooth(1.7f,6.f,speed)):0;
  float width=car.w+.02f,bottom=.047f;
- V half={car.l,.5f*(car.roof+.38f-bottom),width};
- V centre=cmd.p+V{0,half.y+bottom,0};
+ V nominal={car.l,.5f*(car.roof+.38f-bottom),width};
+ V centre=cmd.p+V{0,nominal.y+bottom,0};
  struct Hit {
   int id;
   float mass,closing,offset,top;
@@ -60,6 +60,12 @@ static float streetPlough(const Command& cmd,bool* pushed,float& damage,V& point
  // piles and all previously saved commands, for deterministic restores.
  bool confirmed=replay||!wedge;
  int material=0;
+ // An older command was recorded only if this first pass produced a
+ // hit. Keep its full pile response. When that pass has no hits, a
+ // second pass can safely recover a protruding fender or high rear
+ // corner, on both a live drive and a restore, without a format change.
+ for(int pass=0;pass<=(wedge?1:0)&&!hits.n;++pass){
+ V half=pass?nominal+V{.22f,0,.21f}:nominal;
  visitBodies(centre,basis.extent(half)+mag(delta),[&](int id,Rigid& b){
   // The engine can make several .16 m substeps per fixed tick. One
   // aggregate contact per fragment avoids repeatedly charging for it.
@@ -73,11 +79,15 @@ static float streetPlough(const Command& cmd,bool* pushed,float& damage,V& point
    V radius={dot(mag(b.r.back(basis.x)),part.h),dot(mag(b.r.back(basis.y)),part.h),
              dot(mag(b.r.back(basis.z)),part.h)};
    float floor=local.y-radius.y;
-   if(local.y+radius.y<=bottom||ab(local.x)>=car.l+radius.x||ab(local.z)>=width+radius.z)continue;
+   if(local.y+radius.y<=bottom||ab(local.x)>=half.x+radius.x||ab(local.z)>=half.z+radius.z)continue;
    bool front=!Cars06::bus(mesh)&&local.x>car.screen-.043f;
    float cabin=(1.f-smooth(car.peak,car.screen,local.x))*smooth(car.tail,car.back,local.x);
    float top=Cars06::bus(mesh)?car.roof:car.belt+.014f+(car.roof-car.belt-.014f)*cabin;
-   if(chipped){
+   // A second pass is only for pieces previously outside the nominal
+   // outline. Never retry a separating contact or an axle roll-off.
+   if(pass&&ab(local.x)<nominal.x+radius.x&&ab(local.z)<nominal.z+radius.z&&
+      (chipped||floor<=top+.19f+mn(.17f,mx(0,-b.v.y/60))))continue;
+   if(chipped||pass){
     // Find metal only where the damaged body still exists. An open bay
     // lets a brick fall into the cabin or through a torn-off corner.
     auto& shell=Coach::Street::live(type);
@@ -90,6 +100,10 @@ static float streetPlough(const Command& cmd,bool* pushed,float& damage,V& point
       if(ab(cell.p.x-local.x)>cell.h.x+radius.x||ab(cell.p.z-local.z)>cell.h.z+radius.z)continue;
       float y=cell.p.y+cell.h.y;
       if(cell.p.y-cell.h.y>local.y+radius.y+.015f)continue;
+      if(pass){
+       V normal;float depth;
+       if(y<floor||!intersect(p-cmd.p-basis.turn(cell.p),b.r,part.h,basis,cell.h,normal,depth))continue;
+      }
       top=mx(top,y);
       if(y>floor-.016f)touches=true;
      }
@@ -142,7 +156,7 @@ static float streetPlough(const Command& cmd,bool* pushed,float& damage,V& point
    // Retain axle roll-off, and support fragments already lifted onto
    // the bonnet while their vertical velocity is settling.
    if(!confirmed){
-    confirmed=tyre||(ride&&rider);
+    confirmed=pass||tyre||(ride&&rider);
     if(!confirmed){
      auto& shell=Coach::Street::live(type);
      for(U mask=shell.available&~gone;mask&&!confirmed;mask&=mask-1){
@@ -204,6 +218,7 @@ static float streetPlough(const Command& cmd,bool* pushed,float& damage,V& point
   }
   return false;
  });
+ }
  if(!hits.n||!confirmed)return 1;
  // No new impulses can be saved at capacity. Only an actual load can
  // block the wheels. Never change a resting body without a journal entry.
