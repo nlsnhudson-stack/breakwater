@@ -21,7 +21,10 @@ void setup(){
  tapers=make<U>(4143488);struct Roof{U i,bits;};Roof* roof=make<Roof>(header[2]);take(roof,header[2]*8);
  for(U j=0;j<header[2];j++){
   auto&r=roof[j];if(r.i>=4143488)fail("roof id");
-  tapers[r.i]=r.bits;
+  // Original London stores the fraction cut away on each axis. The
+  // renderer and the live borough/Bell generators use the fraction left.
+  // Convert only these two bytes, keeping the material and roof bits.
+  tapers[r.i]=r.bits^0xffff0000u;
  }
  dealloc(roof);
  nBanks=header[3];

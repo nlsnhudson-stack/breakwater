@@ -616,7 +616,7 @@ static void transforms(int lo,int hi){
    U flags=a.paint?a.paint>>24:src.flags;
    #ifdef LONDON_PLUS
    if(!a.paint&&a.src<4143488)flags|=Details::tapers[a.src];
-   if(!a.paint&&b.pinned&&StreetBreak::building(b.owner))flags|=HighStreet::taper(a.src);
+   if(!a.paint&&((londonBase&&a.src>=londonBase&&a.src<streetFirst)||(b.pinned&&StreetBreak::building(b.owner))))flags|=HighStreet::taper(a.src);
    if(!a.paint&&Details::rotated(a.src)&&ab(a.h.x-.5f*src.s.x)<.001f&&ab(a.h.z-.5f*src.s.z)<.001f){
     auto& q=Details::pose(a.src);
     models[k]={p+r.turn(a.at-b.center),q.h,src.rgb|(b.pinned?0x03000000u:0x01000000u),flags,yaw+q.yaw,tilt+q.tilt};continue;
