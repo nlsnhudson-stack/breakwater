@@ -1,6 +1,21 @@
 namespace Parish {
 struct Pavement {V p,d;};
-static Pavement pavements[6000];static int peopleWays;
+static Pavement* pavements;
+static int peopleWays,walkCapacity;
+// Reuse the survey allocation when rebuilding a map. Later streets used
+// to lose their walkers silently once the earlier ones had filled it.
+static void walkway(V p,V d){
+ if(peopleWays==walkCapacity){
+  walkCapacity=walkCapacity?2*walkCapacity:8192;
+  auto next=make<Pavement>(walkCapacity);
+  if(pavements){
+   memcpy(next,pavements,peopleWays*sizeof(Pavement));
+   dealloc(pavements);
+  }
+  pavements=next;
+ }
+ pavements[peopleWays++]={p,d};
+}
 static void reserve(float x,float z,float halfX,float halfZ){area(x,z,halfX,halfZ,2);}
 static void chapelRow(int x,int z,int style,int id,bool opposite=false){
  strip(site(x,z,opposite?2:0),style,id);
@@ -35,7 +50,7 @@ static int houseType(int recipe,int i,int side,float x,float z){
  switch(recipe){
   case 1:return h%31==4?13:h%37==2?18:h%27==1?9:h%19==10?11:1+h%4;
   case 2:return h%36==0?30:h%29==3?13:h%25==5?24:h%15==12?0:4+h%3;
-  case 3:return centre?(h%14==1?27:h%4==0?26:h%7==3?28:h%5==1?11:h%6==2?12:25):
+  case 3:return centre?(h%7==3?28:h%5==1?11:h%3==2?12:h%13==4?19:25):
       h%5==1?9:h%21==2?10:h%6==0?25:h%3==0?11:1+h%3;
   case 4:return parade[(i/2+side*3+14)%14];
   case 5:return h%5==2?12:h%4==2?24:h%6==1?34:33;
@@ -51,9 +66,14 @@ static void lotsAlongWays(){
   for(int k=-1;k<=1;k+=2){
    U h=hash(6391*i+751*k);
    V normal={k*d.z,0,-k*d.x};
-   if(e.phase%6==3&&peopleWays<6000&&i>=2&&i+3<n&&lots[i+3].phase==e.phase+3){
+   if(e.phase%6==3&&i>=2&&i+3<n&&lots[i+3].phase==e.phase+3){
     V p=m+normal*(.5f*e.w+1.35f)+V{0,.082f,0};
-    pavements[peopleWays++]={p+merseyOrigin,d};
+    // A level 24 m walk fits the bridge crown, but would pass through
+    // the new ramp at either end. Keep separate lanes for the two banks.
+    if(ab(ab(m.z)-960)<.01f&&ab(m.x-riverX(m.z))<82){
+     p={riverX(m.z),Marks::bridgeGrade(0)+.145f,m.z+normal.z*(d.x<0?5.56f:6.23f)};
+    }
+    walkway(p+merseyOrigin,d);
    }
    if(ab(m.x)>1100&&m.z> -2000&&mx(ab(d.z),ab(d.x))>.98f){
     if(h%2&&e.style==2)continue;

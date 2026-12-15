@@ -87,7 +87,11 @@ static void strip(F f,int style,int key){
   U choice=hash(seed+j*2753);
   int t=style==0?parade[(j+(key==1?0:seed%14))%14]:style==1?1+choice%4:
     style==2?civic[(j+seed%14)%14]:style==3?4+choice%3:
-    style==4?((j==3||j==7)?27:j%4==2?26:choice%3==0?11:25):
+    // Put the handful of tall buildings together at the Exchange.
+    // Step down through converted mills, brick chambers and hotels by the river.
+    style==4?(((key==197&&j==11)||(key==199&&j==12))?27:
+      ((key==197&&j==9)||(key==199&&j==14)||(key==195&&j==4))?26:
+      choice%8==0?28:choice%3==0?12:choice%5==0?11:25):
     style==5?(j%3==0?34:33):style==6?home[j%14]:style==7?(j%3==0?17:j%3==1?16:15):j==6?39:18+choice%5;
   types[j]=t;half[j]=MerseyKit::plot(t,70000+buildingN+j,true).half();w+=2*half[j];
  }

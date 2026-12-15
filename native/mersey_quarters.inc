@@ -51,6 +51,66 @@ static void embankment(){
   }
  }
 }
+// The last lots before Jubilee Bridge turn towards the water. The
+// opposite kerb stops short of the stairs. Append these plots after the
+// rest of the town so its owner numbers and frontage seeds stay fixed.
+static void bridgeheads(){
+ namespace Kit=MerseyKit;
+ constexpr float y=.082f;
+ int first=buildingN;
+ for(int s=-1;s<=1;s+=2){
+  // Close the two breaks between Quay Street and the approach junction.
+  float x=87.f*s;
+  surf({x,0,-40},{x,0,-28},7,0,0);
+  surf({x,0,27},{x,0,45},7,0,0);
+  for(int k=-1;k<=1;k+=2){
+   bool west=s<0,north=k<0;
+   // Leave the older side streets and their entrances open. The long
+   // frontages are on opposite corners of the crossing.
+   float end=west?(north?175.f:137.f):(north?125.f:164.f);
+   block(s*(91+end)*.5f,-.08f,k*15.55f,end-91,.16f,21,0xbcb3a4,0);
+   block(s*94,-.08f,k*31.5f,6,.16f,11,0xbcb3a4,0);
+   block(s*82.72f,-.08f,k*6.98f,1.42f,.158f,3.87f,stone,0);
+   for(int i=-3;i<=3;i++)block(x+i*.86f,.002f,k*7.48f,.42f,.011f,3.01f,chalk,2);
+   int corner=west?(north?Kit::Local:Kit::Lofts):(north?Kit::Practice:Kit::Hotel);
+   plot(site(95*s,18.6f*k,west?3:1,y),corner);
+   auto shop=[&](float along,int kind){
+    plot(site(s*along,11.5f*k,north?0:2,y),kind);
+   };
+   shop(116,west?(north?Kit::Corner:Kit::TeaRoom):(north?Kit::Lofts:Kit::Bistro));
+   if(west||!north)shop(129,west?(north?Kit::Chips:Kit::Charity):Kit::Agent);
+   if(west&&north){shop(154,Kit::Greggs);shop(167,Kit::Apartments);}
+   if(!west&&!north){shop(142,Kit::Practice);shop(155,Kit::Apartments);}
+   lantern(site(s*92,10*k,0,y).item());
+   bench(site(s*94,30*k,west?3:1,y).item());
+   Parish::walkway(site(107*s,7.45f*k,0,y).o,{float(s),0,0});
+   Parish::walkway(site(92.6f*s,24*k,0,y).o,{0,0,float(k)});
+   if(end>160)Parish::walkway(site(148*s,7.45f*k,0,y).o,{float(-s),0,0});
+  }
+ }
+ // The west market backs onto the ginnel, with a clear way between
+ // the stalls from High Street to the older row behind it.
+ F market=site(-142,-11,0,y);
+ Props::flags(market.item(),784);
+ for(int s=-1;s<=1;s+=2){
+  Props::stall(market.sub(4*s,0,5,s<0?3:1).item(),s<0?15:8);
+  Props::stall(market.sub(4*s,0,11,s<0?3:1).item(),s<0?2:11);
+ }
+ for(int i=-1;i<=1;i+=2){
+  F patio=site(116*i,10.33f,2,y);
+  for(int s=-1;s<=1;s+=2){
+   F b=patio.sub(3.24f*s,0,0);
+   table(b.item(),oak,0);Props::parasol(b.sub(1.28f*s,0,0).item(),i<0?ox:teal);
+  }
+ }
+ // Jubilee and the outer crossings have no residential street walking
+ // routes of their own. Use the level span between the approach slopes.
+ for(int j=-1;j<=1;j++)for(int s=-1;s<=1;s+=2){
+  float z=1920.f*j;
+  Parish::walkway(site(riverX(z),z+5.91f*s,0,Marks::bridgeGrade(0)+.145f).o,{float(s),0,0});
+ }
+ if(out)logline("HAVEN Jubilee plots=%d pavement_routes=%d",buildingN-first,Parish::peopleWays);
+}
 static void neighbourhoods(){
  // Add connected squares in the inner suburbs and at the station approach.
  for(int i=0;i<4;i++){

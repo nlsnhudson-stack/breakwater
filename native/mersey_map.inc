@@ -39,6 +39,7 @@ static float hill(float x,float z){
 #include "mersey_greens.inc"
 #include "mersey_pastures.inc"
 #include "mersey_freight.inc"
+#include "mersey_closes.inc"
 static void terrain(){
  banks();
  for(int j=-80;j<58;j++)for(int i=-88;i<88;i++){
@@ -109,5 +110,6 @@ static void terrain(){
 }
 static void generateHaven(){fixture=95000;for(auto& pair:propRows)pair={};Haven::terrain();Haven::roads();Haven::transport();Haven::city();Haven::neighbourhoods();Haven::embankment();Haven::seaside();Haven::grounds();Haven::greens();
  Haven::outfarms();Haven::fellWoods();Haven::marshalling();Haven::courtyard();Haven::freight();Haven::stationPlazas();
+ Haven::bridgeheads();Haven::Sites::generate();Haven::Closes::generate();
  if(out)logline("HAVEN elevations homes=%d duplicate=%d works=%d",Haven::houses,Haven::identical,Haven::repairs);
  if(out)logline("HAVEN total plots=%d details=%d",Haven::buildingN,Haven::detailRows);}

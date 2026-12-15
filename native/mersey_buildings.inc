@@ -75,7 +75,9 @@ static Plot plot(int type,int seed,bool rich){
  Spec p=plans[type];
  // Use an independent seed stream for the skyline so width and height
  // vary separately, with identical envelopes in both levels of detail.
- if(type==Sky)p.floors=23+int(hash(U(seed)^2303u)%18);
+ if(type==Sky)p.floors=20+int(hash(U(seed)^2303u)%9);
+ if(type==Tower)p.floors=10+int(hash(U(seed)^6601u)%5);
+ if(type==Practice)p.floors=3+int(hash(U(seed)^914u)%3);
  if(type==Apartments)p.clay=n%4==0?0xac5941:n%4==1?0xc9aa7b:n%4==2?0xd4c2a5:0x9f674e;
  if(type==Council)p.clay=n%3?0x994a37:0xb78657;
  if(type==Practice)p.clay=n%3?0xbb935f:0x974631;

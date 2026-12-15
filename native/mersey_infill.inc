@@ -5,7 +5,7 @@ static int houseRows,passages,shops,offices;
 static int useAt(float x,float z,int seed){
  int n=hash(seed)%100;
  if(x>0&&x<677&&z>-512&&z<186)
-  return n<5?26:n<16?11:n<27?12:n<31?19:25;
+  return n<5?28:n<16?11:n<32?12:n<39?19:25;
  if(x<0&&x> -630&&z> -285&&z<245)
   return n<38?parade[(n+7)%14]:n<56?25:n<63?11:n<72?12:3;
  if(x< -593&&x> -901&&z<517&&z> -180)
@@ -74,7 +74,8 @@ static void stitch(int x,int z,int radius,int depth,int turns,int salt){
   F g=origin.sub((l-1)*4.f,0,0);
   g.b(0,-.08f,0,8*l,.088f,6.2f,0x716e6b,2);
   for(int s=-1;s<=1;s+=2)g.b(0,-.09f,4.37f*s,8*l,.158f,2.54f,0xb0a79c);
-  if(peopleWays<6000)pavements[peopleWays++]={g.at(0,.073f,3.72f),V{float(g.dx),0,float(g.dz)}};
+  // Pass behind the lamps and bins along the inside of the footway.
+  walkway(g.at(0,.073f,-4.88f),V{float(g.dx),0,float(g.dz)});
   passages++;
  }
  if(out)logline("HAVEN infill x=%d z=%d plots=%d",x,z,buildingN-start);
