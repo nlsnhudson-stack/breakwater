@@ -132,7 +132,30 @@ static void observatory(F f){
  deck(core,25,25,0x86878b);
  for(int i=0;i<4;i++){
   F w=core.sub(0,0,0,i).sub(0,0,-12.327f);
-  for(int j=-1;j<=1;j+=2)w.b(j*7.267f,0,0,10.464f,7.27f,.354f,stone,brick|post);
+  // Narrow sash pairs flank the astronomy charts inside.
+  for(int j=-1;j<=1;j+=2){
+   w.b(j*2.44f,0,0,.81f,7.27f,.354f,stone,brick|post);
+   w.b(j*6.54f,0,0,4.39f,7.27f,.354f,stone,brick|post);
+   w.b(j*11.367f,0,0,2.264f,7.27f,.354f,stone,brick|post);
+   w.b(j*7.267f,0,-.15f,10.464f,.668f,.296f,ashlar,brick);
+   w.b(j*7.267f,.647f,-.199f,10.464f,.122f,.36f,buff);
+   w.b(j*2.259f,0,-.169f,.448f,4.056f,.48f,ashlar);
+   for(int k=0;k<2;k++){
+    F sash=w.sub(j*(k?9.485f:3.595f),0,0);
+    sash.b(0,0,0,1.5f,1.077f,.354f,stone,brick);
+    sash.b(0,3.829f,0,1.5f,3.441f,.354f,stone,brick);
+    sash.b(0,1.077f,0,1.5f,2.752f,.085f,0x526e88,pane);
+    for(int u=-1;u<=1;u++)sash.b(u*.733f,1.077f,-.092f,.077f,2.752f,.178f,navy,wood);
+    for(int b=1;b<=3;b++)sash.b(0,1.047f+b*.688f,-.092f,1.51f,.063f,.196f,navy,wood);
+    sash.b(0,.939f,-.156f,1.933f,.179f,.431f,ashlar);
+    sash.b(0,3.792f,-.171f,1.996f,.221f,.318f,ashlar);
+    sash.b(0,3.743f,-.281f,.321f,.383f,.184f,buff);
+   }
+   for(int k=0;k<8;k++)w.b(j*12.107f,.178f+k*.794f,-.148f,k%2?.786f:1.104f,.52f,.224f,buff,brick);
+  }
+  w.b(0,3.995f,-.187f,5.332f,.263f,.573f,buff);
+  w.b(0,6.31f,-.155f,25.461f,.329f,.529f,ashlar);
+  for(int k=-12;k<=12;k++)w.b(k,6.147f,-.279f,.29f,.178f,.294f,ashlar);
   w.b(0,3.62f,0,4.077f,3.65f,.354f,stone,brick);
   w.b(0,6.639f,0,25.922f,.632f,.951f,verdigris,metal);
   if(i==2)w.b(0,0,0,4.077f,3.62f,.124f,glass,pane);
@@ -176,12 +199,26 @@ static void market(F f){
   F end=hall.sub(0,0,j*20.811f,j>0?2:0);
   for(int i=-1;i<=1;i++){
    F w=end.sub(i*14,0,0);
-   for(int s=-1;s<=1;s+=2)w.b(s*5.837f,0,0,2.323f,7,.378f,tile,brick|post);
+   for(int s=-1;s<=1;s+=2){
+    F pier=w.sub(s*5.837f,0,0);
+    pier.b(0,0,0,2.323f,7,.378f,0x923e2b,brick|post);
+    pier.b(0,0,-.193f,2.31f,.53f,.433f,ashlar);
+    pier.b(0,.513f,-.213f,2.311f,.198f,.464f,buff);
+    pier.b(0,.702f,-.244f,1.569f,2.894f,.193f,sandstone,brick);
+    pier.b(0,.893f,-.338f,1.166f,2.451f,.071f,tile,brick);
+    pier.b(0,3.427f,-.221f,2.356f,.214f,.521f,buff);
+    pier.b(0,3.618f,-.237f,2.391f,.145f,.564f,stone);
+    pier.b(s*.627f,3.735f,-.188f,.817f,2.967f,.286f,sandstone,brick);
+    for(int k=0;k<4;k++)pier.b(s*.627f,4.041f+.611f*k,-.337f,.821f,.113f,.12f,buff);
+   }
    arch(w.sub(0,3.616f,0),9.364f,2.846f,.375f,tile,3.384f);
    w.b(0,3.526f,0,9.373f,2.981f,.089f,glass,pane);
    w.b(0,3.431f,0,9.377f,.211f,.317f,teal,metal);
   }
-  panel(end.sub(0,6.391f,-.294f),"BUTTERMARKET",16.773f,1.619f,teal);
+  end.b(0,6.699f,-.201f,42.156f,.287f,.527f,buff);
+  end.b(0,6.973f,-.182f,42.349f,.18f,.681f,verdigris,metal);
+  for(int k=-25;k<=25;k++)end.b(k*.81f,6.548f,-.217f,.221f,.159f,.271f,stone);
+  panel(end.sub(0,6.391f,-.581f),"BUTTERMARKET",16.773f,1.619f,teal);
   curtain(hall.sub(j*20.897f,0,0,j>0?3:1),42,7,6,4,teal);
   for(int i=-3;i<=3;i++){
    colonnette(hall.sub(j*7,0,i*6.62f),7,.336f,teal,metal);

@@ -76,16 +76,40 @@ static void merlons(F f,float w,int n){
   f.b(x,1.137f,0,.62f*w/n,.087f,.617f,stone);
  }
 }
-static void rampart(F f,float w){
+// Flush inserts among the dressed blocks, with weathering and small
+// repairs concentrated near ground level and at the heads of parapets.
+static void repairs(F f,float width,float height,int seed,U c){
+ int n=int(width*1.21f);
+ for(int k=0;k<n;k++){
+  U v=hash(seed+k*319U);
+  float span=mn(.376f+.061f*(v%13),width*.55f);
+  float x=(width-span)*(.001f*(hash(v)%1000)-.5f);
+  float y=(height-.384f)*(.001f*(hash(v+1)%1000));
+  f.b(x,y,0,span,.156f+.027f*(v%8),.071f,tint(c,int(v%39)-24),brick);
+ }
+}
+static void rampart(F f,float w,int seed){
  f.b(0,0,0,w,6,.94f,ashlar,brick|post);
  f.b(0,0,-.517f,w,.605f,.343f,buff,brick);
  f.b(0,5.933f,0,w,.287f,1.441f,buff);
  merlons(f.sub(0,6.22f,-.39f),w,int(w/1.54f));
+ repairs(f.sub(0,.645f,-.465f),w,5.264f,seed,ashlar);
  int n=int(w/3.75f);
  for(int j=0;j<n;j++){
   float x=(j+.5f)*w/n-w*.5f;
   f.b(x,0,-.54f,.632f,5.675f,.536f,tint(ashlar,-12),brick);
   f.b(x,5.655f,-.52f,.884f,.281f,.618f,stone);
+ }
+}
+static void keepTurret(F t){
+ // Corbelled corner lookouts open onto the keep's wall walk.
+ for(int i=0;i<3;i++)t.b(0,-1.078f+i*.361f,0,2.031f+.278f*i,.381f,2.031f+.278f*i,i==2?stone:ashlar,brick);
+ for(int s=0;s<2;s++){
+  F face=t.sub(0,0,0,s).sub(0,0,-1.08f);
+  for(int j=-1;j<=1;j+=2)face.b(j*.714f,0,0,1.072f,2.334f,.342f,ashlar,brick);
+  face.b(0,0,0,.356f,.731f,.342f,ashlar,brick);
+  face.b(0,1.998f,0,.356f,.336f,.342f,ashlar,brick);
+  merlons(face.sub(0,2.334f,0),2.541f,2);
  }
 }
 static void castle(F f){
@@ -96,24 +120,47 @@ static void castle(F f){
    tower(t,k?4:3,Watch);
    F a=level(t.sub(0,(k?4:3)*rise,0),k?4:3);
    for(int s=0;s<4;s++)merlons(a.sub(0,0,0,s).sub(0,0,-4.769f),9.6f,6);
+   for(int s=0;s<4;s++){
+    F face=t.sub(0,0,0,s).sub(0,0,-4.899f);
+    for(int u=-1;u<=1;u+=2){
+     repairs(face.sub(2.729f*u,.184f,0),2.624f,3.616f,173*k+j+u*47+s,ashlar);
+     face.b(3.267f*u,0,-.189f,2.717f,.542f,.482f,ashlar,brick);
+    }
+    F parapet=a.sub(0,0,0,s).sub(0,0,-4.932f);
+    for(int b=-2;b<=2;b++)parapet.b(1.744f*b,-.794f,0,.393f,.606f,.362f,ashlar,brick);
+   }
    if(!k)flag(a.sub(-2,0,0),5.03f,ox);
   }
-  rampart(f.sub(j*22,0,25.5f,j>0?3:1),29.2f);
-  rampart(f.sub(j*10.05f,0,6),14.1f);
+  rampart(f.sub(j*22,0,25.5f,j>0?3:1),29.2f,j*233);
+  rampart(f.sub(j*10.05f,0,6),14.1f,j*117);
   F a=f.sub(j*4.57f,0,6);
   a.b(0,0,0,2.97f,9,3.71f,0x807468,brick|post);
   a.b(0,.138f,-1.905f,1.377f,4.874f,.117f,ox,wood);
   a.b(0,1.88f,-1.99f,.192f,2.527f,.085f,brass,metal);
   a.b(0,3.47f,-1.99f,1,.204f,.085f,brass,metal);
+  for(int k=0;k<10;k++){
+   a.b(j*1.249f,.227f+k*.845f,-1.846f,k%2?.617f:.457f,.453f,.289f,tint(ashlar,k-6),brick);
+   a.b(-j*1.253f,.118f+k*.833f,-1.819f,.483f,.457f,.243f,buff,brick);
+  }
   // Folded-back oak gates with iron straps.
   f.b(j*2.956f,0,6.018f,.212f,4.029f,3.27f,walnut,wood);
   for(int b=0;b<4;b++)f.b(j*2.825f,.47f+b*1.064f,6,.078f,.141f,3.269f,iron,metal);
   lampPost(f.sub(j*4.08f,0,2.668f),2.172f,iron);
  }
- rampart(f.sub(0,0,45,2),34.2f);
+ rampart(f.sub(0,0,45,2),34.2f,892);
  arch(f.sub(0,4.2f,6),6.17f,2.51f,3.68f,ashlar,4.8f);
- merlons(f.sub(0,9,4.621f),12.12f,8);
- for(int i=-5;i<=5;i++)f.b(i*.478f,5.34f+1.277f*(1-i*i*.04f),6,.125f,1.25f,.113f,iron,metal);
+ f.b(0,8.661f,4.042f,12.766f,.367f,1.228f,buff,brick);
+ for(int i=-5;i<=5;i++){
+  f.b(i*1.086f,7.563f,4.087f,.513f,.747f,.589f,ashlar,brick);
+  f.b(i*1.086f,8.305f,3.981f,.666f,.368f,.84f,stone);
+ }
+ merlons(f.sub(0,9,3.703f),12.667f,8);
+ // Raised portcullis, leaving the whole pedestrian opening clear.
+ for(int i=-6;i<=6;i++){
+  f.b(i*.478f,4.762f,4.425f,.118f,2.106f,.121f,iron,metal);
+  f.b(i*.478f,4.648f,4.425f,.061f,.138f,.071f,iron,metal);
+ }
+ for(int i=0;i<3;i++)f.b(0,5.093f+i*.511f,4.408f,6.248f,.138f,.156f,iron,metal);
  // Great hall, chamber above and rooftop walk.
  for(int k=0;k<2;k++){
   F a=level(f.sub(0,k*5.4f,31),k);
@@ -135,6 +182,11 @@ static void castle(F f){
     }
     b.b(0,3.7f,0,2*r,1.5f,.61f,buff,brick);
     b.b(0,3.68f,-.318f,2*r+.426f,.274f,.226f,stone);
+    if(!gate){
+     b.b(0,1.177f,-.316f,2*r+.344f,.167f,.409f,ashlar);
+     for(int u=-1;u<=1;u+=2)b.b(u*r,1.24f,-.322f,.185f,2.544f,.172f,stone);
+    }
+    for(int u=-1;u<=1;u+=2)repairs(b.sub(u*(w*.25f+r*.5f),0,-.307f),w*.5f-r,5.03f,331*k+41*s+u*i,buff);
     b.b(0,5.064f,-.327f,w,.336f,.327f,ashlar);
    }
   }
@@ -149,6 +201,18 @@ static void castle(F f){
     table(a.sub(j*2.219f,0,-1.16f),oak);
    }
   }
+  // The two hearths share one projecting stone chimney on the west wall.
+  F hearth=a.sub(-9.822f,0,2.957f,3);
+  hearth.b(0,0,.976f,2.816f,5.4f,1.358f,ashlar,brick);
+  hearth.b(0,0,0,2.092f,2.192f,.185f,ink,metal);
+  hearth.b(0,0,-.36f,3.134f,.163f,1.1f,stone);
+  for(int i=-1;i<=1;i+=2){
+   hearth.b(i*1.235f,0,-.134f,.413f,2.194f,.581f,buff,brick);
+   hearth.b(i*.689f,.157f,-.404f,.106f,.503f,.233f,iron,metal);
+  }
+  for(int i=-3;i<=3;i++)hearth.b(i*.189f,.163f,-.287f,.162f,.126f+.077f*(hash(i+13)%3),.198f,i%2?amber:tile,lit);
+  hearth.b(0,2.168f,-.178f,3.018f,.421f,.994f,stone);
+  slope(hearth,0,2.589f,-.032f,2.877f,2.622f,.793f,1.413f,.362f,ashlar,brick);
   carpet(a.sub(0,0,-1.95f),4.27f,13.77f,ox);
   if(!k){
    a.b(0,0,7.397f,8,.182f,2.83f,walnut,wood);
@@ -160,6 +224,10 @@ static void castle(F f){
  F top=level(f.sub(0,10.8f,31),2);
  deck(top,21,19,slate,8.43f,2.047f,7.52f);
  for(int s=0;s<4;s++)merlons(top.sub(0,0,0,s).sub(0,0,s%2?-10.18f:-9.19f),s%2?18:21,12);
+ for(int k=0;k<4;k++)keepTurret(top.sub(0,0,0,k).sub(k%2?-8.594f:-9.639f,0,k%2?-9.639f:-8.594f));
+ top.b(-10.798f,0,2.957f,1.358f,3.964f,2.816f,ashlar,brick);
+ top.b(-10.798f,3.962f,2.957f,1.602f,.317f,3.103f,buff,brick);
+ for(int i=-1;i<=1;i++)top.b(-10.798f,4.275f,2.957f+.905f*i,.79f,.716f,.721f,ashlar,brick);
  flag(top,10.317f,red);
  F well=f.sub(-11.41f,0,15.44f);
  for(int j=-1;j<=1;j+=2){
@@ -171,9 +239,58 @@ static void castle(F f){
  well.b(0,.44f,0,.042f,2.106f,.046f,oak,wood);
  well.b(0,.407f,0,.415f,.417f,.403f,walnut,wood);
 }
+static void keeperHouse(F f){
+ // Keeper's chart room and service lodge, entered through its own porch.
+ deck(f,8,6,oak);
+ for(int j=-1;j<=1;j+=2){
+  F w=f.sub(j*2.41f,0,0);
+  w.b(0,0,-2.843f,3.18f,.862f,.314f,chalk,brick);
+  w.b(0,2.311f,-2.843f,3.18f,.82f,.314f,chalk,brick);
+  for(int k=-1;k<=1;k+=2)w.b(k*1.163f,0,-2.843f,.854f,3.131f,.314f,chalk,brick|post);
+  w.b(0,.862f,-2.843f,1.472f,1.449f,.076f,glass,pane);
+  for(int k=-1;k<=1;k++)w.b(k*.702f,.862f,-2.929f,.076f,1.449f,.136f,navy,wood);
+  w.b(0,1.519f,-2.961f,1.474f,.072f,.108f,navy,wood);
+  w.b(0,.782f,-3.019f,1.715f,.117f,.378f,ashlar);
+  w.b(0,2.284f,-3.019f,1.703f,.139f,.277f,stone);
+  f.b(j*3.85f,0,0,.3f,3.131f,5.373f,chalk,brick|post);
+  f.b(j*.827f,0,-3.056f,.137f,2.273f,.219f,navy,wood);
+ }
+ f.b(0,0,2.843f,8,3.131f,.314f,chalk,brick|post);
+ f.b(0,2.227f,-2.843f,1.64f,.904f,.314f,chalk,brick);
+ f.b(0,2.221f,-3.358f,2.104f,.146f,.989f,navy,wood);
+ slope(f,0,2.367f,-3.358f,2.124f,.698f,1.083f,.109f,1.083f,slate,metal);
+ f.b(.723f,0,-2.208f,.121f,2.229f,1.396f,red,wood);
+ f.b(0,3.129f,0,8.322f,.154f,6.402f,navy,wood);
+ slope(f,0,3.283f,0,8.384f,1.81f,6.446f,8.384f,.116f,slate,metal);
+ f.b(0,5.069f,0,8.472f,.147f,.235f,tile,brick);
+ f.b(-3.083f,4.397f,0,.851f,1.605f,.709f,chalk,brick);
+ f.b(-3.083f,6.002f,0,.968f,.149f,.897f,tile,brick);
+ f.b(-3.083f,6.15f,0,.376f,.521f,.393f,tile,brick);
+ desk(f.sub(-2.168f,0,1.473f),42);
+ cabinet(f.sub(.853f,0,2.278f),2.745f,oak,4);
+ radio(f.sub(.851f,.904f,2.234f));
+ print(f.sub(.882f,1.243f,2.621f),2.36f,1.292f,8);
+ bookcase(f.sub(3.375f,0,.71f,1),2.791f,navy,5);
+ mount(f,3.129f,brass,true);
+}
 static void lighthouse(F f){
  F t=f.sub(0,0,22);
  tower(t,6,Light);
+ keeperHouse(f.sub(-9.891f,0,24.424f));
+ for(int s=0;s<4;s++){
+  F face=t.sub(0,0,0,s);
+  for(int k=0;k<4;k++){
+   float r=5.694f-.213f*k;
+   for(int j=-1;j<=1;j+=2){
+    float gap=s?0:1.276f;
+    face.b(j*(r+gap)*.5f,k*.246f,-(r+4.867f)*.5f,r-gap,.247f,r-4.867f,k?chalk:ashlar);
+   }
+  }
+  F ledge=level(face.sub(0,rise*6,0),5);
+  for(int j=-3;j<=3;j++)for(int k=0;k<3;k++)
+   ledge.b(j*1.54f,-1.223f+.307f*k,-5.023f-.132f*k,.329f,.309f,.364f+.264f*k,red,metal);
+  ledge.b(0,-.504f,-5.349f,11.409f,.212f,1.057f,red,metal);
+ }
  F a=level(t.sub(0,rise*6,0),6);
  for(int s=0;s<4;s++){
   F w=a.sub(0,0,0,s);
@@ -233,6 +350,55 @@ static void exchange(F f){
 
 // A cruciform west front in pale stone, with a high clerestory and two
 // independently climbable bell towers flanking the nave.
+// Jointed pointed heads. The two halves of the tracery step in as
+// each course rises, leaving real coloured glass between the stonework.
+static void pointedLight(F w,float span,float h,float tip,U colour){
+ w.b(0,0,.063f,span,h+tip,.107f,colour,pane);
+ w.b(0,0,-.028f,.121f,h+tip,.171f,stone);
+ for(int k=1;k<=2;k++)w.b(0,k*h/3,-.057f,span,.073f,.162f,iron,metal);
+ w.b(0,-.097f,-.149f,span+.349f,.184f,.481f,stone);
+ for(int j=-1;j<=1;j+=2){
+  w.b(j*span*.5f,0,-.122f,.189f,h,.437f,stone);
+  for(int k=0;k<8;k++){
+   float run=span*.5f*(k+.5f)/8;
+   w.b(j*(span-run)*.5f,h+tip*k/8,-.128f,run+.119f,tip/8,.482f,buff,brick);
+   w.b(j*(.5f*span-run),h+tip*k/8,-.337f,.192f,tip/8,.142f,stone);
+  }
+ }
+}
+static void westFront(F f){
+ // Screen gable rises in seven steps, clearing the nave vault behind it.
+ F g=level(f.sub(0,16.979f,-.511f),1);
+ g.b(0,-.222f,0,15.267f,.592f,1.16f,stone);
+ for(int i=-3;i<=3;i++){
+  float h=7.014f-.884f*ab(i),spring=h-2.5f;
+  F bay=g.sub(i*2.16f,.37f,0);
+  for(int j=-1;j<=1;j+=2)bay.b(j*.891f,0,0,.378f,h-.37f,.646f,buff,brick);
+  pointedLight(bay,1.404f,spring,1.281f,i%2?0x345e99:0x824545);
+  bay.b(0,spring+1.281f,0,1.404f,.849f,.646f,buff,brick);
+  bay.b(0,h-.37f,0,2.183f,.198f,.973f,stone);
+ }
+ g.b(0,7.17f,0,.296f,2.731f,.346f,stone);
+ g.b(0,8.857f,0,1.974f,.26f,.326f,stone);
+ for(int j=-1;j<=1;j+=2){
+  F pier=f.sub(j*6.74f,0,-.436f);
+  pier.b(0,0,0,1.214f,17.102f,1.45f,buff,brick);
+  pier.b(0,0,-.286f,1.62f,2.68f,1.562f,ashlar,brick);
+  for(int k=0;k<5;k++)pier.b(0,2.63f+3.572f*k,0,1.507f,.319f,1.814f,stone);
+  F fin=level(pier.sub(0,17.213f,0),1);
+  fin.b(0,0,0,1.354f,3.45f,1.516f,stone);
+  for(int k=-1;k<=1;k+=2)fin.b(k*.496f,0,-.713f,.239f,3.62f,.387f,buff);
+  fin.b(0,3.441f,0,1.714f,.209f,1.695f,buff);
+  slope(fin,0,3.65f,0,1.578f,4.158f,1.591f,.136f,.136f,stone,brick);
+  for(int k=0;k<4;k++){
+   float h=6.175f-1.359f*k;
+   F step=f.sub(j*(7.927f+k*1.876f),9.4f,-.148f);
+   step.b(0,0,0,1.878f,h,.68f,buff,brick);
+   step.b(0,h,0,1.909f,.217f,.887f,stone);
+   step.b(0,0,-.317f,.389f,h,.296f,stone);
+  }
+ }
+}
 static void cathedral(F f){
  F nave=f.sub(0,0,26);
  deck(nave,29,44,0xa6937e);
@@ -297,14 +463,24 @@ static void cathedral(F f){
   }
   for(int i=0;i<5;i++)bench(f.sub(j*5.743f,0,34.46f+i*2.215f,j>0?1:3));
  }
- vault(level(f.sub(0,16.979f,26),1),15.12f,6.237f,44.67f,slate);
+ vault(level(f.sub(0,16.979f,26),1),15.12f,6.237f,44.67f,slate,false,true);
  for(int i=0;i<2;i++){
   F end=f.sub(0,0,i?47.74f:4.262f,i*2);
   for(int j=-1;j<=1;j+=2){
-   end.b(j*10.72f,0,0,7.556f,9.4f,.535f,buff,brick|post);
+   F aisle=end.sub(j*10.72f,0,0);
+   aisle.b(0,0,0,.606f,9.4f,.535f,buff,brick|post);
+   for(int k=-1;k<=1;k+=2){
+    aisle.b(k*3.067f,0,0,1.422f,9.4f,.535f,buff,brick|post);
+    F window=aisle.sub(k*1.3295f,0,0);
+    window.b(0,0,0,2.053f,1.657f,.535f,buff,brick);
+    pointedLight(window.sub(0,1.657f,0),2.053f,4.536f,2.052f,jewel[k+1]);
+    window.b(0,8.245f,0,2.053f,1.155f,.535f,buff,brick);
+   }
+   aisle.b(0,9.136f,-.234f,7.552f,.271f,.563f,stone);
    end.b(j*4.96f,0,0,4.057f,16.979f,.535f,stone,brick|post);
    colonnette(end.sub(j*3.661f,0,-.538f),16.979f,1.035f,buff,brick);
   }
+  if(!i)westFront(end);
   if(i)end.b(0,0,0,5.887f,7.182f,.53f,buff,brick);
   else arch(end.sub(0,4.2f,0),5.887f,2.181f,.533f,buff,2.982f);
   end.b(0,7.182f,0,5.889f,9.797f,.128f,0x1e3953,pane);

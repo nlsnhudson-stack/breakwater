@@ -26,12 +26,16 @@ static void bar(F f,V a,V b,float thick,U c,U mat=metal){
 static void flag(F f,float h,U c){
  f.b(0,0,0,.151f,h,.151f,iron,metal);
  f.b(0,h,0,.26f,.257f,.26f,gold,metal);
+ // St George's cross on the civic flags. Blue harbour pennants retain
+ // their own colours. Both stripes follow the same fold on either face.
+ bool civic=c==ox||c==red;
+ U cloth=civic?chalk:c,stripe=civic?red:cream;
  for(int i=0;i<7;i++){
   float z=sinf(i*.92f)*.11f,y=h-1.95f-i*.037f,x=.27f+i*.47f;
-  f.b(x,y,z,.476f,1.58f,.116f,c,wood);
-  f.b(x,y+.651f,z,.477f,.276f,.146f,cream,wood);
+  f.b(x,y,z,.476f,1.58f,.116f,cloth,wood);
+  f.b(x,y+.651f,z,.477f,.276f,.146f,stripe,wood);
+  if(i==(civic?3:2))f.b(x,y,z,.294f,1.58f,.166f,stripe,wood);
  }
- f.b(1.21f,h-2.025f,.09f,.294f,1.61f,.166f,cream,wood);
 }
 static void rail(F f,float w,U c,int n){
  for(int i=0;i<=n;i++)f.b((float(i)/n-.5f)*w,0,0,.084f,1.103f,.086f,c,metal);

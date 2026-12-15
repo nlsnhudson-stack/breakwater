@@ -29,8 +29,21 @@ static void jubilee(F f){
     if(i)deck(a,5.112f,7.442f,stone,j*1.029f,1.696f,4.246f);
     flight(a.sub(j*1.029f,0,-2.123f),1.628f,3.61f,4.246f,stone,19);
     for(int s=-1;s<=1;s+=2){
-     a.b(s*2.355f,0,0,.398f,3.41f,6.67f,buff,brick|post);
-     for(int u=-1;u<=1;u+=2)a.b(u*1.825f,0,s*3.532f,1.464f,3.41f,.387f,sandstone,brick|post);
+     // Stone returns and narrow stair lights above the river.
+     F side=a.sub(s*2.355f,0,0,s>0?3:1);
+     for(int u=-1;u<=1;u+=2){
+      side.b(u*1.9725f,0,0,2.725f,3.41f,.398f,0xc1b194,brick|post);
+      side.b(u*3.16f,0,-.215f,.564f,3.3f,.245f,stone);
+      side.b(u*.659f,.757f,-.201f,.133f,1.968f,.185f,buff);
+     }
+     side.b(0,0,0,1.22f,.817f,.398f,buff,brick);
+     side.b(0,2.641f,0,1.22f,.769f,.398f,buff,brick);
+     side.b(0,.817f,0,1.22f,1.824f,.104f,0x415767,pane);
+     side.b(0,.817f,-.102f,.124f,1.824f,.199f,sea,metal);
+     side.b(0,2.142f,-.112f,1.22f,.087f,.19f,sea,metal);
+     side.b(0,.716f,-.162f,1.722f,.139f,.462f,stone);
+     slope(side,0,2.641f,-.21f,1.786f,.511f,.363f,.249f,.36f,stone);
+     for(int u=-1;u<=1;u+=2)a.b(u*1.825f,0,s*3.532f,1.464f,3.41f,.387f,0xae9077,brick|post);
      if(i){
       a.b(0,0,s*3.532f,2.202f,.88f,.387f,buff,brick);
       a.b(0,.88f,s*3.532f,2.202f,1.937f,.092f,glass,pane);
