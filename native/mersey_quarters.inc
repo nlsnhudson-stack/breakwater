@@ -3,6 +3,15 @@
 // reach and the estuary give way to more open, tree-lined towpaths.
 static void embankment(){
  for(int side=-1;side<=1;side+=2){
+  // Connect the towpath to both raised pavements at each crossing.
+  for(int j=-2;j<=2;j++)for(int s=-1;s<=1;s+=2){
+   float z=j*960.f,edge=z+s*(j?7.f:9.f);
+   float h=Marks::bridgeGrade(riverX(edge)+side*66-riverX(z))+.145f;
+   for(int i=0;i<16;i++){
+    float u=edge+s*(i+.5f)*.42f;
+    block(riverX(u)+side*66,-.06f,u,3.2f,.12f+(h-.06f)*(16-i)/16,.423f,stone,0);
+   }
+  }
   for(int j=-450;j<678;j++){
    float z=5*j,r=riverX(z),q=riverX(z+5);
    bool city=z>=-1360&&z<1480;

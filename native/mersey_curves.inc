@@ -3,7 +3,7 @@
 struct Bend {float x,z;};
 static float soft(float t){t=clamp(t,0,1);return t*t*(3-2*t);}
 static float riverX(float z){
- // Keep the harbour turning basin and the masonry span at grade on their original sites.
+ // Keep the harbour turning basin and the masonry span on their original sites.
  float upstream=soft((-z-1190)/1700);
  return (1-soft((z-2240)/636))*soft((ab(z)-65)/427)*
    ((52+upstream*244)*sinf((z+215)*.00336f)+(19+upstream*91)*sinf(z*.00614f-.42f)+

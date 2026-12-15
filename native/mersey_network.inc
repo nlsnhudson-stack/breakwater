@@ -37,10 +37,12 @@ static void trace(V a,V b,float w,int style,int recipe,int serial){
  line(a,b,w,recipe,serial);
 }
 static void mainWay(float x,float z,float X,float Z,int recipe=0,int style=2,float width=10){
- V a=roadPoint({x,0,z});int n=1+fl(chord({X-x,0,Z-z})/6.f);
+ // Keep the original plot survey. The bridge emits the raised surface
+ // independently in finer courses than these six-metre sections.
+ V a=roadPoint({x,0,z},false);int n=1+fl(chord({X-x,0,Z-z})/6.f);
  for(int i=1;i<=n;i++){
   float t=float(i)/n;
-  V b=roadPoint({x+(X-x)*t,0,z+(Z-z)*t});
+  V b=roadPoint({x+(X-x)*t,0,z+(Z-z)*t},false);
   trace(a,b,width,style,recipe,i);a=b;
  }
 }

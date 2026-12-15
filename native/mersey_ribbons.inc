@@ -93,9 +93,15 @@ static float estuary(bool west,float x,float z){
 }
 // Local coordinates in, local coordinates out. Keep a flat-width strip
 // through either lane so the running line and shoulders stay together.
-static V roadPoint(V local){
+static V roadPoint(V local,bool followBridge=true){
  float x=ab(local.x),z=local.z;bool west=local.x<0;
- if(x<1450&&z<1750)return townPoint(local);
+ if(x<1450&&z<1750){
+  V p=townPoint(local);
+  // Both scheduled High Street loops traverse these graded decks.
+  if(followBridge&&x<83&&(ab(z)<7||ab(z+960)<7||ab(z-960)<7))
+   p.y+=Marks::bridgeGrade(p.x-riverX(960*fl(z/960+.5f)));
+  return p;
+ }
  float sign=west?-1.f:1.f;
  if(x<1380&&z>1945&&z<3040)local.x+=sign*Ribbons::estuary(west,x,z);
  if(x>1528&&x<3380&&z>-2760&&z<3060){

@@ -37,29 +37,80 @@ static void paths(){
  }
  logline("HAVEN rail checks routes=%d samples=%d platform_doors=%d continuity=620s",Lines::trains,points,landings);
 }
+// Test a padded box around the *entire* oriented hull, including the
+// full bob cycle. The world broad phase returns axis-aligned candidates.
+static void waterway(Lines::Sailing q,float l,float w,float h){
+ V f=q.dir,r={-f.z,0,f.x};
+ V p=merseyOrigin+q.p;
+ l+=.6f;w+=.6f;
+ V half={ab(f.x)*l+ab(f.z)*w,(h+1.48f)*.5f,ab(f.z)*l+ab(f.x)*w};
+ p.y=-2.55f+half.y;
+ bool clear=true;
+ for(int i=-1;i<=1;i+=2)for(int j=-1;j<=1;j+=2){
+  V c=q.p+f*(i*l)+r*(j*w);
+  clear&=Lines::navigable(c.x,c.z);
+ }
+ query(p,half,[&](int row){
+  auto& b=boxes[row];V d=b.p-p,k=b.s*.5f;
+  if(ab(dot(d,f))>l+ab(f.x)*k.x+ab(f.z)*k.z||
+     ab(dot(d,r))>w+ab(r.x)*k.x+ab(r.z)*k.z)return;
+  if(clear)logline("AVEN obstruction x=%.2f z=%.2f row=%d owner=%u centre=(%.2f %.2f %.2f) half=(%.2f %.2f %.2f)",q.p.x,q.p.z,row,b.group/100,b.p.x,b.p.y,b.p.z-merseyOrigin.z,k.x,k.y,k.z);
+  clear=false;
+ });
+ check(clear,"hull clearance on navigable water");
+}
 static void sailing(){
  using namespace Actors::Passage;
- V previous[Lines::boats]={};
- float extent[Lines::boats]={},minGap=1000;
+ Lines::Sailing prev[Lines::boats]={};
+ float l[Lines::boats]={},w[Lines::boats]={},minGap=1000;
+ U classes=0,riverClasses=0;
  for(int i=0;i<Lines::boats;i++){
   auto& b=boats[Lines::vessel(i)];
+  classes|=1u<<b.type;
+  if(i<Lines::riverBoats)riverClasses|=1u<<b.type;
+  l[i]=length[b.type];w[i]=beam[b.type];
   for(U j=0;j<b.count;j++){
-   auto& p=panels[b.first+j];V d={ab(p.p.x)+p.size.x*.5f,0,ab(p.p.z)+p.size.z*.5f};
-   extent[i]=mx(extent[i],len(d));
+   auto& p=panels[b.first+j];
+   check(ab(p.p.x)+p.size.x*.5f<=l[i]&&ab(p.p.z)+p.size.z*.5f<=w[i]&&p.p.y+p.size.y*.5f<=height[b.type]+.01f,"passage dimensions enclose the authored mesh");
   }
+  prev[i]=Lines::ship(i,0);
  }
- for(int t=0;t<=1800;t++){
+ check(classes==63&&riverClasses==31,"six hull types and five on the Aven");
+ // Independently sweep the largest footprints of each service every
+ // half metre and allow the full barge envelope along the centreline.
+ for(int i=0;i<2;i++){
+  auto& lane=Lines::aven[i];
+  for(float d=0;d<lane.total;d+=.5f)
+   waterway(lane.sample(d),i?length[2]:length[1],i?beam[2]:beam[1],i?height[4]:height[1]);
+ }
+ for(float z=-4740;z<=3560;z+=.5f){
+  using HighStreet::Haven::riverX;
+  waterway({{riverX(z),0,z},norm(V{riverX(z+2)-riverX(z-2),0,4})},length[5],beam[5],height[5]);
+ }
+ // One complete circuit even for the slowest service, including both
+ // turns. Use the separating axes of both hulls at every encounter.
+ constexpr int seconds=4000;
+ for(int tick=1;tick<=10*seconds;tick++){
   for(int i=0;i<Lines::boats;i++){
-   auto q=Lines::ship(i,float(t));V p=q.p;
-   check(!t||len(p-previous[i])<10.02f,"no ship jumps at turns or wrap");
+   auto q=Lines::ship(i,tick*.1f);
+   V v=q.p-prev[i].p;
+   check(ab(len(v)-.1f*Lines::shipSpeed(i))<.015f&&dot(v,q.dir)>len(v)*.995f,"no jumps at turns or wrap");
    check(ab(len(q.dir)-1)<.001f,"ship heading");
-   check((ab(p.x)+extent[i]<60&&p.z-extent[i]>2890&&p.z+extent[i]<3380)||p.z-extent[i]>3600,"hull entirely on navigable water");
-   for(int j=0;j<i;j++)minGap=mn(minGap,len(p-previous[j])-extent[i]-extent[j]);
-   previous[i]=p;
+   if((i==20||i==26)&&tick<=23000)waterway(q,length[5],beam[5],height[5]);
+   for(int j=0;j<i;j++){
+    V d=q.p-prev[j].p;
+    if(dot(d,d)>80*80)continue;
+    V f=q.dir,g=prev[j].dir,r={-f.z,0,f.x},s={-g.z,0,g.x};
+    float c=ab(dot(f,g)),a=ab(dot(r,g));
+    float x=mx(ab(dot(d,f))-l[i]-l[j]*c-w[j]*a,ab(dot(d,r))-w[i]-w[j]*c-l[j]*a);
+    float y=mx(ab(dot(d,g))-l[j]-l[i]*c-w[i]*a,ab(dot(d,s))-w[j]-w[i]*c-l[i]*a);
+    minGap=mn(minGap,mx(x,y));
+   }
+   prev[i]=q;
   }
  }
- check(minGap>22,"vessel separation including clearance between samples");
- logline("HAVEN ships=%d sampled_seconds=1800 minimum_hull_gap=%.2f",Lines::boats,minGap);
+ logline("HAVEN ships=%d river=%d classes=%u sampled_seconds=%d minimum_hull_gap=%.2f",Lines::boats,Lines::riverBoats,classes,seconds,minGap);
+ check(minGap>2.5f,"vessel separation between samples");
 }
 static void walk(){
  auto old=user;
@@ -129,7 +180,7 @@ static void havenTransitChecks(){
  simTick=int((HighStreet::Haven::Lines::across+52)*60/21);
  photo({1539,54,-1708},{1474,8,-1659},"ring-turn",.415f);
  simTick=71*60;
- auto ferry=HighStreet::Haven::Lines::ship(11,simTick/60.f);
+ auto ferry=HighStreet::Haven::Lines::ship(21,simTick/60.f);
  photo(ferry.p+V{23,12,38},ferry.p+V{0,2,0},"estuary",.344f);
  logline("HAVEN TRANSIT PASS");
 }

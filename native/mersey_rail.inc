@@ -30,7 +30,9 @@ static void rail(F line,int distance,bool underground=false){
    bool portal=ab(h.z)==1680&&ab(h.x)<1380;
    bool road=portal?ab(Lines::phase(h.x+180,240)-120)<10:
        !a.dx?ab(Lines::phase(h.z+120,240)-120)<10:ab(ab(h.x)-2100)<16;
-   if(x%36==0&&!road&&ab(h.x)>61)viaductPier(a,7.2f,portal);
+   // Place channel spans on the surveyed river, including the bend
+   // beneath the south viaduct. Keep the two shipping lanes clear.
+   if(x%36==0&&!road&&(!portal||ab(h.x-riverX(h.z))>40))viaductPier(a,7.2f,portal);
    for(int s=-1;s<=1;s+=2)a.b(0,-.38f,s*2.13f,w,.65f,.127f,0x435d59,metal);
   }
  }

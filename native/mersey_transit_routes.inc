@@ -67,28 +67,93 @@ static Run train(int route,float t){
  float door=clamp(mn(local,dwell-local)*1.6f,0,1);
  return {route,a,b,a+(b-a)*d/(travel-5),door,local};
 }
-// Closed lanes avoid teleporting across the shoreline. The inner launch
-// pool ends short of the low road bridges. Larger ferries turn offshore,
-// beyond the arcade, moored freighter and lighthouse.
+// Follow the actual bank courses and four-metre coastal tiles. Structures
+// such as piers and quay walls are tested separately against the live world.
+constexpr float westEast=5280,northLimit=4800,southLimit=5350;
+static bool navigable(float x,float z){
+ if(!(ab(x)<westEast&&z>-northLimit&&z<southLimit))return false;
+ if(z>=sea)return true;
+ if(ab(x)>=1440&&z>=shore(4*fl(x/4)+2.f))return true;
+ return ab(x-riverX(2.5f*fl(z/2.5f)+1.25f))<river-.055f;
+}
+constexpr int riverBoats=20;
 static int vessel(int slot){
- // Keep the launches in the inner pool and mix ferries, trawlers and
- // motorboats offshore. Each reference is a different authored vessel.
- constexpr int ships[]={0,1,2,3,4,5,6,7,22,35,29,23,40,43,24,34,37,38,47,49,42,45,50,51,52,53,54,55,56,57,58,59};
+ constexpr int ships[]={0,2,1,4,3,7,5,9,6,11,22,23,32,24,26,36,28,27,37,31,
+                        40,43,34,47,45,41,46,51,50,54,55,57};
+ static_assert(sizeof(ships)/sizeof(*ships)==boats);
  return ships[slot];
 }
 struct Sailing {V p,dir;};
+// Offset along the bank normal. Offsetting in X alone squeezes the
+// lanes together on the diagonal headwaters. Survey both directions
+// by distance, so craft neither accelerate in bends nor cut corners.
+struct Fairway {
+ static constexpr int north=-4740,south=3560,steps=(south-north)/2;
+ struct Mark {V p,dir;float d;};
+ Mark run[2][steps+1];
+ float turn,total,city;
+ void survey(bool fast){
+  turn=fast?33:15;
+  float d=0;
+  for(int side=0;side<2;side++){
+   auto m=run[side];
+   for(int i=0;i<=steps;i++){
+    float z=side?south-i*2:north+i*2;
+    float r=fast?23:11;
+    r+=(turn-r)*soft(1-mn(south-z,z-north)/140);
+    V f=norm(V{riverX(z+2)-riverX(z-2),0,4})*(side?-1.f:1.f);
+    m[i].p=V{riverX(z),0,z}+V{-f.z,0,f.x}*r;
+    if(i)d+=len(m[i].p-m[i-1].p);
+    m[i].d=d;
+    if(!side&&z==0)city=d;
+    if(i==0||i==steps)m[i].dir=f;
+    if(i>=2)m[i-1].dir=norm(m[i].p-m[i-2].p);
+   }
+   d+=pi*turn;
+  }
+  total=d;
+ }
+ Sailing sample(float s)const{
+  auto m=run[s>=run[1][0].d];
+  auto& end=m[steps];
+  if(s>=end.d){
+   float a=(s-end.d)/turn,c=cosf(a),w=sinf(a);
+   V f=end.dir,n={-f.z,0,f.x};
+   return {end.p+(n*(c-1)+f*w)*turn,f*c-n*w};
+  }
+  int lo=0,hi=steps;
+  while(hi-lo>1){int mid=(lo+hi)/2;if(m[mid].d<=s)lo=mid;else hi=mid;}
+  auto& a=m[lo];auto& b=m[hi];
+  float u=(s-a.d)/(b.d-a.d);
+  return {a.p+(b.p-a.p)*u,norm(a.dir+(b.dir-a.dir)*u)};
+ }
+};
+static Fairway aven[2];
+static float shipSpeed(int slot){return slot<10?9.5f:slot<riverBoats?5.3f:slot<26?6.5f:8.f;}
 static Sailing ship(int j,float t){
- bool riverBoat=j<8,near=j<20;
- float r=riverBoat?26:near?130:168,leg=riverBoat?326:near?5620:8240;
- float speed=riverBoat?4:near?8:10;
- int n=riverBoat?8:12,slot=riverBoat?j:near?j-8:j-20;
- float total=2*(leg+pi*r);
- float s=phase(speed*t+total*slot/n,total),sign=1;
- if(s>=total*.5f){s-=total*.5f;sign=-1;}
- float a=(s-leg)/r;
- V p=s<leg?V{s-leg*.5f,0,-r}:V{leg*.5f+r*sinf(a),0,-r*cosf(a)};
- V f=s<leg?V{1,0,0}:V{cosf(a),0,sinf(a)};
- if(riverBoat){p={-p.z,0,p.x};f={-f.z,0,f.x};}
- return {p*sign+V{0,-1.19f+.06f*sinf(t*1.3f+j),riverBoat?3134.f:near?3820.f:4340.f},f*sign};
+ Sailing q;
+ if(j<riverBoats){
+  auto& lane=aven[j/10];
+  if(!lane.total)lane.survey(j<10);
+  // Stagger the crossing of Jubilee Bridge. Opposite directions each
+  // have their own bank, and the two turning circles are concentric.
+  int i=j%10,k=i==1?4:i==4?1:i;
+  float out=lane.city+(j<10?-64.f:52.f);
+  float back=lane.run[1][Fairway::south/2].d+(j<10?-71.f:156.f);
+  float start=k<4?out+(back-out)*k/4:back+(out+lane.total-back)*(k-4)/6;
+  q=lane.sample(phase(start+t*shipSpeed(j),lane.total));
+ }else{
+  // Coastal traffic runs beyond Alexandra Pier and the river turns.
+  bool inner=j<26;
+  float r=inner?130:135,leg=inner?5620:8240,total=2*(leg+pi*r);
+  float s=phase(t*shipSpeed(j)+total*(j-(inner?20:26))/6,total),sign=1;
+  if(s>=total*.5f){s-=total*.5f;sign=-1;}
+  float a=(s-leg)/r;
+  V p=s<leg?V{s-leg*.5f,0,-r}:V{leg*.5f+r*sinf(a),0,-r*cosf(a)};
+  V f=s<leg?V{1,0,0}:V{cosf(a),0,sinf(a)};
+  q={p*sign+V{0,0,inner?3820.f:4190.f},f*sign};
+ }
+ q.p.y=-1.19f+.06f*sinf(t*1.3f+j);
+ return q;
 }
 }

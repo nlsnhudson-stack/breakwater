@@ -44,16 +44,13 @@ static void boards(F f,const char* words,U c){
  f.text(words,0,2.695f,-.098f,.271f,chalk);
 }
 static void smallBridge(int z){
- auto f=site(riverX(z),z);
- for(int i=-3;i<=3;i++){
-  auto g=f.sub(i*18.f,0,0).item();
-  g.b(0,-.64f,0,18,.64f,14,0x787373);
-  if(i%2==0)g.b(0,-8,0,2.13f,7.37f,11,0x8e887f,brick);
-  for(int side=-1;side<=1;side+=2){
-   g.b(0,.004f,side*6,18,.14f,2,stone);
-   g.b(0,1.04f,side*6.79f,18,.096f,.104f,teal,metal);
-   for(int k=-8;k<=8;k++)g.b(k,.144f,side*6.79f,.082f,.92f,.087f,teal,metal);
-  }
+ auto f=site(riverX(z)-60,z,1);
+ Marks::bridgeDeck(f,false);
+ for(int side=-1;side<=1;side+=2){
+  float y=Marks::bridgeGrade(42);
+  auto g=f.sub(0,0,60+side*42).item();
+  g.b(0,-8,0,11,y+7.22f,2.13f,0x8e887f,brick);
+  g.b(0,y-1.08f,0,13.9f,.609f,3.85f,stone);
  }
 }
 #include "mersey_network.inc"
@@ -68,7 +65,7 @@ static void roads(){
    if(!j){way(site(60*side,z,side<0?2:0),580,10,true);mainWay(side*640,z,side*1370,z,2);}
    else if(j==-2){
     float s=float(side);
-    branch({{r+59*s,z},{265*s,z-81*s},{510*s,z+53*s},{s*(s>0?720.f:740.f),z},{957*s,z-47},{1140*s,z},{1370*s,z}},0,9,4);
+    branch({{r+82*s,z},{265*s,z-81*s},{510*s,z+53*s},{s*(s>0?720.f:740.f),z},{957*s,z-47},{1140*s,z},{1370*s,z}},0,9,4);
    }else mainWay((ab(j)==1?0:r)+side*59,z,side*1370,z,j==-1?1:j==1?2:0);
    mainWay(1370*side,z,end*side,z,0,4,9);
    if(j&&side>0)smallBridge(int(z));

@@ -1,26 +1,50 @@
-// Jubilee Bridge. 120 m end to end. The clear carriageway is 10 m wide
-// between raised footways. The substructure extends below low water.
+// Shared with road traffic. Six-metre vertical curves ease the approach
+// onto a short level crown. The two abutments end before the quay roads.
+static float bridgeGrade(float x){
+ float d=clamp(82-ab(x),0,70);
+ float rise=d<6?d*d/12:d>64?64-(70-d)*(70-d)/12:d-3;
+ return rise*(7.35f/64);
+}
+// Half-metre courses keep each physical riser below 6 cm. Local z=60
+// is midstream. Only Jubilee belongs to a landmark owner.
+static void bridgeDeck(F f,bool jubilee){
+ float edge=jubilee?8.915f:6.79f;
+ F g=f;
+ for(int i=-164;i<164;i++){
+  if(!jubilee&&(i+164)%48==0)g=f.item();
+  float x=(i+.5f)*.5f,z=60+x,y=bridgeGrade(x);
+  float h=ab(x)>59?y+.21f:.62f;
+  g.b(0,y-h,z,2*edge+.42f,h,.502f,jubilee?0x50545b:0x787373,2);
+  if((i+164)%16<6)g.b(0,y,z,.144f,.012f,.501f,chalk,2);
+  for(int s=-1;s<=1;s+=2){
+   float w=jubilee?4:2;
+   g.b(s*(5+w*.5f),y,z,w,.145f,.502f,stone);
+   g.b(s*4.774f,y,z,.09f,.012f,.501f,cream,2);
+   if(ab(x)>60)continue;
+   g.b(s*edge,y-.62f,z,.349f,.841f,.502f,teal,metal);
+   if(i%2==0){
+    g.b(s*edge,y+.144f,z,.091f,1.101f,.092f,teal,metal);
+    g.b(s*edge,y+1.16f,z+.25f,.092f,.146f,1.003f,jubilee?brass:teal,metal);
+    if(jubilee)g.b(s*edge,y+.621f,z+.25f,.092f,.136f,1.003f,teal,metal);
+   }
+  }
+ }
+}
+// Jubilee Bridge. 120 m suspended span between the masonry quays.
 static void jubilee(F f){
  constexpr U sea=0x217075;
- for(int i=0;i<12;i++){
+ bridgeDeck(f,true);
+ for(int i=0;i<12;i++)if(i!=2&&i!=9){
   float z=i*10+5;
-  f.b(0,-.52f,z,18,.52f,10,0x50545b,2);
-  f.b(0,-.884f,z,18,.364f,.493f,iron,metal);
-  f.b(0,0,z,.144f,.012f,3.127f,chalk,2);
-  for(int j=-1;j<=1;j+=2){
-   f.b(j*7,.0f,z,4,.145f,10,stone);
-   f.b(j*4.774f,0,z,.081f,.012f,10,cream,2);
-   f.b(j*8.915f,-1.207f,z,.484f,1.467f,10,sea,metal);
-   rail(f.sub(j*8.747f,.145f,z,1),9.901f,sea,7);
-   if(i!=2&&i!=9)lampPost(f.sub(j*7.7f,.145f,z),3.575f,sea);
-  }
+  for(int j=-1;j<=1;j+=2)lampPost(f.sub(j*7.7f,bridgeGrade(z-60)+.145f,z),3.575f,sea);
  }
  for(int k=0;k<2;k++){
   float z=k?94:26;
-  F p=f.sub(0,0,z);
+  float y=bridgeGrade(z-60);
+  F p=f.sub(0,y,z);
   p.b(0,-1.738f,0,24.89f,1.218f,8,ashlar,brick);
   for(int j=-1;j<=1;j+=2){
-   p.b(j*8.023f,-10,0,8.851f,8.262f,7.35f,ashlar,brick|post);
+   p.b(j*8.023f,-10-y,0,8.851f,8.262f+y,7.35f,ashlar,brick|post);
    p.b(j*8.023f,-2.388f,0,9.273f,.65f,7.815f,stone);
    p.b(j*10,-.52f,0,5.42f,.665f,7.7f,stone);
    F base=p.sub(j*10,.145f,0);
@@ -73,13 +97,15 @@ static void jubilee(F f){
  for(int j=-1;j<=1;j+=2){
   auto chain=[](float z){
    float a=ab(z-60);
-   return a>34?1.125f+20.54f*(60-a)/26:4.49f+17.175f*(a/34)*(a/34);
+   float top=bridgeGrade(34)+21.665f,base=bridgeGrade(60)+1.125f,low=bridgeGrade(0)+4.49f;
+   return a>34?base+(top-base)*(60-a)/26:low+(top-low)*(a/34)*(a/34);
   };
   for(int i=0;i<300;i++){
    float z=i*.4f,a=chain(z),b=chain(z+.4f);
    f.b(j*8.622f,mn(a,b),z+.2f,.343f,ab(b-a)+.352f,.3999f,sea,metal);
    if(i%10==5){
-    f.b(j*8.622f,.141f,z,.119f,a,.122f,steel,metal);
+    float y=bridgeGrade(z-60);
+    f.b(j*8.622f,y+.141f,z,.119f,a-y,.122f,steel,metal);
     f.b(j*8.622f,a-.134f,z,.413f,.578f,.512f,brass,metal);
    }
   }
