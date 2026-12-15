@@ -104,11 +104,36 @@ static Camera vista(int n){
  }
  float d=mn(19.f,mx(12.f,height*1.06f)),up=height*.38f;
  if(n>=40){d=mx(36.f,height);up=height*.55f;}
- if(n==42||n==51||n==52||n==53||n==48){
-  auto view=look(f.at(8,n==42?10:5,-15),f.at(0,n==42?19:n==48?13:7,9));
-  view.tanHalfY=n==42?.93f:.74f;return view;
+ // Frame the actual structure, including its parapets. Stay inside the
+ // street. Backing up further can put the camera in the opposite terrace.
+ if(n==10||n==11||n==25||n==26||n==27||n==28||n==42||n==51||n==53){
+  V eye=f.at(n>=40?2.8f:1.55f,n>=40?8.f:4.6f,n>=40?-16.f:-13.f);
+  V forward=f.at(0,0,1)-f.o;
+  float lo=1.55f,hi=-1.55f;
+  for(int i=ownerStart[a.owner];i<ownerStart[a.owner+1];i++){
+   auto& b=boxes[ownerRows[i]];V q=b.p-eye,k=ext(b);
+   float z=dot(q,forward)-ab(forward.x)*k.x-ab(forward.z)*k.z;
+   if(z<.01f)continue;
+   lo=mn(lo,atan2f(q.y-k.y,z));hi=mx(hi,atan2f(q.y+k.y,z));
+  }
+  float pitch=(lo+hi)*.5f;
+  auto view=look(eye,eye+forward*(20*cosf(pitch))+V{0,20*sinf(pitch),0});
+  float fit=.37f;
+  for(int i=ownerStart[a.owner];i<ownerStart[a.owner+1];i++){
+   auto& b=boxes[ownerRows[i]];V q=b.p-eye,k=ext(b);
+   for(int c=0;c<8;c++){
+    V v=q+V{c&1?k.x:-k.x,c&2?k.y:-k.y,c&4?k.z:-k.z};
+    float z=dot(v,view.dir);if(z<.01f)continue;
+    fit=mx(fit,mx(ab(dot(v,view.up)),ab(dot(v,view.right))/view.aspect)/z);
+   }
+  }
+  view.tanHalfY=fit*1.10f;return view;
  }
- if(n==37||n==25||n==17||n==0)return look(f.at(-2.53f,3.61f,-10.1f),f.at(0,2.69f,3.5f));
+ if(n==52||n==48){
+  auto view=look(f.at(8,5,-15),f.at(0,n==48?13:7,9));
+  view.tanHalfY=.74f;return view;
+ }
+ if(n==37||n==17||n==0)return look(f.at(-2.53f,3.61f,-10.1f),f.at(0,2.69f,3.5f));
  if(n==41)return look(f.at(46,14,-19),f.at(0,7,54));
  if(n==43)return look(f.at(-68,28,-92),f.at(0,6,32));
  if(n==44||n==45)return look(f.at(69,27,-26),f.at(0,4,47));
