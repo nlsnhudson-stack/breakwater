@@ -29,6 +29,9 @@ static inline U facadeInk(const Box& b){
 #include "coach.inc"
 namespace Audio {void parkedFlash(V);}
 #include "actors.inc"
+void HighStreet::Courts::reserveParking(){
+ for(auto& p:Actors::parking)Infill::mark(p.x*.001f,p.z*.001f,3.7f,3.7f,255);
+}
 #if __has_include("audio.inc")
 #include "audio.inc"
 #else
@@ -620,7 +623,7 @@ extern "C" void mainCRTStartup(){
  else if(opt("--haven-slots"))HavenQA::slots();
  else if(opt("--haven-save"))HavenQA::persistence();
  else if(opt("--haven-catalogue"))HavenQA::catalogue();
- else if(opt("--haven-bench"))BellQA::benchmark();
+ else if(opt("--haven-bench")||opt("--borough-bench"))BellQA::benchmark();
  else if(opt("--haven-cars")){
   havenTravel();tick();Phys::blend=1;
   for(int i=0;i<28;i++){char n[32];sprintf(n,"car-%02d",i);BellQA::frame(merseyVehicleView(i),n);}

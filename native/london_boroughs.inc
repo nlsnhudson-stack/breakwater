@@ -4,6 +4,7 @@
 namespace HighStreet {
 #include "london_palace.inc"
 #include "london_greens.inc"
+namespace Courts {static void reserveParking();static void paths(bool checkGreens=false);}
 namespace Infill {
 namespace K=MerseyKit;
 constexpr int radius=3990,width=radius*2;
@@ -16,7 +17,7 @@ static void mark(float x,float z,float w,float d,B v){
  int l=scan(x-w),r=scan(x+w),t=scan(z-d),b=scan(z+d);
  for(int j=t;j<=b;j++){
   B* row=plan+j*width;
-  if(v==255)memset(row+l,255,1+r-l);
+  if(v==255||v==253)memset(row+l,v,1+r-l);
   else for(int i=l;i<=r;i++)if(row[i]<v)row[i]=v;
  }
 }
@@ -44,7 +45,7 @@ static bool level(V c,float w,float d,float& y){
  int l=scan(c.x-w),r=scan(c.x+w),t=scan(c.z-d),b=scan(c.z+d),hi=0,lo=255;
  for(int j=t;j<=b;j++)for(int i=l;i<=r;i++){
   int h=plan[j*width+i];
-  if(h>=254||h==0)return false;
+  if(h>=253||h==0)return false;
   if(h>hi)hi=h;
   if(h<lo)lo=h;
  }
@@ -62,8 +63,19 @@ static void grant(F kerb,int type){
   V c=f.at(0,0,d);
   float a=f.dx?w:d,b=f.dx?d:w,y;
   if(!level(c,a,b,y))continue;
+  if(type>=0&&type<=K::Manor){
+   // The rear garden extends 2.56 m beyond the paved footprint. Keep
+   // its fences clear of routes without requiring a paved rear garden.
+   V rear=f.at(0,0,15.62f);
+   float hw=f.dx?w:1.28f,hd=f.dx?1.28f:w;
+   int l=scan(rear.x-hw),r=scan(rear.x+hw),t=scan(rear.z-hd),b=scan(rear.z+hd);
+   bool busy=false;
+   for(int j=t;j<=b&&!busy;j++)for(int i=l;i<=r;i++)if(plan[j*width+i]==253){busy=true;break;}
+   if(busy)continue;
+  }
   // A clear path must reach the existing kerb across the entire setback.
-  V access=f.at(0,0,-1.21f-k*1.2f);float sy;
+  float gate=type>=0&&type<=K::Manor?w-.38f-1.256f:0;
+  V access=f.at(gate,0,-1.21f-k*1.2f);float sy;
   float g=1.09f+k*1.2f;
   if(!level(access,f.dx?1.04f:g,f.dx?g:1.04f,sy))continue;
   if(palace&&venues&&len(f.o-cinema.o)<970)continue;
@@ -71,7 +83,7 @@ static void grant(F kerb,int type){
   mark(c.x,c.z,a,b,254);
   mark(access.x,access.z,f.dx?1.04f:g,f.dx?g:1.04f,254);
   f.b(0,-y-.08f,d,2*w,y+.08f,d*2,0xafa797,0);
-  f.b(0,-y-.08f,-g,2.07f,y+.083f,g*2,0xbab4a6,0);
+  f.b(gate,-y-.08f,-g-.055f,2.07f,y+.083f,g*2+.12f,0xbab4a6,0);
   if(palace){
    if(!venues)cinema=f;
    picturePalace(f,id);venues++;
@@ -87,7 +99,8 @@ static void grant(F kerb,int type){
  }
 }
 static void generate(int n){
- survey(n);
+ survey(n);Courts::reserveParking();Courts::paths(true);
+ emitLondonGreens();londonLots=nbox+length;
  for(int pass=0;pass<2;pass++)for(int i=0;i<n&&plots<2000;i++){
   const Box& b=boxes[i];if(b.flags!=2||b.group||b.p.y>.27f||b.p.y<-.05f)continue;
   bool along=b.s.x>b.s.z;
@@ -141,6 +154,51 @@ static void generate(int n){
   plots,venues,homes,trades,regions[0],regions[1],regions[2],regions[3]);
 }
 }
+#include "london_courts.inc"
+#include "london_wharves.inc"
+// A seeded corner of a property's overall bounds can lie beyond the roof
+// (especially over a porch). Anchor each stack to an actual roof panel on
+// the house instead. Its crown and pots share the roof's destruction group.
+static void londonStacks(int count){
+ namespace C=ClutterHouses;
+ struct Anchor {V preferred,site;U group;float cost;int pots;};
+ auto a=make<Anchor>(OWNER_MAX);
+ int wanted=0,installed=0,relocated=0;
+ for(int i=1;i<OWNER_MAX;i++){
+  auto& o=C::ownerStats[i];
+  if(o.doorRow<0||boxes[o.doorRow].flags>>16||!C::isHouseStyle(C::styleOf(i)))continue;
+  auto p=C::houseParams(i,C::styleOf(i));if(!p.chimneyPots)continue;
+  auto& q=a[i];q.cost=1e10f;q.pots=p.chimneyPots;wanted++;
+  q.preferred={C::rand01(p.seed,40)<.5f?o.lo.x+1.1f:o.hi.x-1.1f,o.hi.y,
+               C::rand01(p.seed,41)<.5f?o.lo.z+1.1f:o.hi.z-1.1f};
+ }
+ for(int r=0;r<count;r++){
+  auto& b=boxes[r];U id=b.group/100;
+  if(!id||id>=OWNER_MAX||!a[id].pots||(b.flags&~511u)||b.s.x<1.2f||b.s.z<.92f||
+     b.s.y>1.45f||(b.flags&255)==5)continue;
+  auto& q=a[id];V d=q.preferred-b.p;
+  float drop=d.y-.5f*b.s.y;
+  if(drop>2.9f||q.preferred.y-drop<3.4f)continue;
+  float x=.5f*b.s.x-.594f,z=.5f*b.s.z-.451f;
+  V p=b.p+V{clamp(d.x,-x,x),.5f*b.s.y,clamp(d.z,-z,z)};
+  float cost=dot(p-q.preferred,p-q.preferred)+9*drop*drop;
+  if(cost<q.cost){q.cost=cost;q.site=p;q.group=b.group;}
+ }
+ for(int i=1;i<OWNER_MAX;i++)if(a[i].group){
+  auto& q=a[i];F f={q.site,1,0,q.group,0};
+  auto p=C::houseParams(i,C::styleOf(i));U colour=C::shade(p.facade,.92f);
+  f.b(0,-.012f,0,1.05f,1.3f,.72f,colour,brick);
+  f.b(0,1.156f,0,1.126f,.09f,.81f,C::shade(colour,.82f),brick);
+  f.b(0,1.288f,0,1.18f,.14f,.84f,p.trim);
+  for(int j=0;j<q.pots;j++){
+   float x=(j-(q.pots-1)*.5f)*.27f;
+   f.b(x,1.426f,0,.205f,.418f,.205f,0xb47455,brick);
+   f.b(x,1.801f,0,.241f,.072f,.241f,0x965334,brick);
+  }
+  installed++;relocated+=len(q.site-q.preferred)>.23f;
+ }
+ dealloc(a);logline("LONDON STACKS house=%d supported=%d shifted=%d",wanted,installed,relocated);
+}
 void appendLondon(){
  if(isTest&&opt("--legacy-boroughs"))return;
  int savedLength=length,savedFirst=firstRow,savedFixture=fixture;
@@ -148,9 +206,11 @@ void appendLondon(){
  londonBase=firstRow=nbox;length=0;fixture=160000;
  out=boxes+firstRow;londonTapers=tapers=make<U>(londonCapacity);
  londonKeys=furnitureKeys=make<int>(londonCapacity);
- londonDress(nbox);londonGreens(nbox);
- londonLots=nbox+length;
- Infill::generate(londonLots);
+ londonDress(nbox);planLondonGreens(nbox);
+ Infill::generate(nbox+length);
+ londonCourts(nbox+length);
+ londonWharves(nbox+length);
+ londonStacks(nbox);
  if(length>londonCapacity||fixture>=170000)fail("London extension reservation");
  londonRows=length;nbox+=length;
  logline("LONDON EXTENSION rows=%d first=%d lots=%d",length,firstRow,londonLots);

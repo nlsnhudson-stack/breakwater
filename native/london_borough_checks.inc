@@ -17,6 +17,22 @@ static void run(){
  shot({-181,76,351},{-211,20,120},"westminster");
  if(!old){
   using namespace Infill;
+  for(int i=0;i<3;i++){
+   auto f=Wharves::port[i];char name[32];sprintf(name,"quay-%d",i);
+   shot(i==1?f.at(38,45,-26):f.at(22,23,-12),i==1?f.at(0,5,30):f.at(0,3,18),name);
+  }
+  for(int q=0;q<Courts::Uses;q++)if(Courts::total[q]){
+   auto g=Courts::sample[q];char name[32];sprintf(name,"court-%d",q);
+   // Check the sight line from the court, since several of the
+   // courtyards sit between tall, occupied buildings.
+   V focus=g.at(0,1,0),eye=g.at(0,13,-2);
+   for(int k=0;k<8;k++){
+    V at=g.at(8*sinf(k*.785398f),7,8*cosf(k*.785398f)),normal;
+    float dist=len(at-focus)-1.4f;
+    if(ray(at,norm(focus-at),dist,normal)==-1){eye=at;break;}
+   }
+   shot(eye,focus,name);
+  }
   BellQA::check(venues&&homes&&trades,"London infill and picture palace");
   Menu::open(Menu::HOME);Menu::act(Menu::CHOOSE_LONDON);HavenQA::menuShot("choose-london");
   Menu::act(Menu::LONDON_LOT);tick();
@@ -35,6 +51,21 @@ static void run(){
   shot(f.at(1,5.65f,-18.75f),f.at(0,6.8f,2.8f),"cinema-dusk");
   shot(f.at(0,2.1f,10.75f),f.at(0,3.95f,25.4f),"screen-dusk");
   shot({-879,4,-1981},{-882,5,-1997.5f},"brick-dusk");
+  Menu::act(Menu::DAY);
+  int id=f.group/100;
+  Camera c=look(f.at(5,8,-18),f.at(0,5,6));
+  double start=now();glFinish();
+  for(int k=0;k<36;k++){tick();render(c,false,0,1.f/60);SwapBuffers(dc);}
+  glFinish();double fps=36/(now()-start);
+  int hits=bringDown(id),peak=0,changed=0;
+  for(int j=0;j<87;j++){
+   tick();if(Phys::moving>peak)peak=Phys::moving;
+   if(j==35)BellQA::frame(c,"london-cinema-break");
+   else {Render::GPU::impacts(events,eventCount,drawTime());eventCount=0;}
+  }
+  for(int r=ownerStart[id];r<ownerStart[id+1];r++)changed+=removed[ownerRows[r]]!=0;
+  logline("LONDON REGENT owner=%d hits=%d changed=%d peak=%d fps=%.2f",id,hits,changed,peak,fps);
+  BellQA::check(hits&&changed&&peak&&!overflowCount,"Regent collapse");
  }
  logline("LONDON SURVEY PASS old=%d",old);
 }

@@ -1015,7 +1015,11 @@ static int dressExterior(int owner,const OwnerStats&o,const HouseParams&p,
   put(-.78f,doorBase+.55f,d,.09f,1.1f,.09f,0x23282a,4);
   put(.78f,doorBase+.55f,d,.09f,1.1f,.09f,0x23282a,4);
  }
- if(p.chimneyPots>0){
+ if(p.chimneyPots>0
+ #ifdef LONDON_BOROUGHS
+    &&!londonBase
+ #endif
+ ){
   // Stack on the roof near a seeded corner of the owner bounds.
   float cx=(rand01(p.seed,40)<.5f?o.lo.x+1.1f:o.hi.x-1.1f);
   float cz=(rand01(p.seed,41)<.5f?o.lo.z+1.1f:o.hi.z-1.1f);

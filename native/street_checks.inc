@@ -235,7 +235,9 @@ static ProcStats stats(){
 }
 static void benchmark(){
  bool haven=opt("--haven-bench")!=nullptr;
- start();if(haven){havenTravel();tick();eventCount=0;logline("HAVEN BENCH high=1 actors=%d",Actors::streetCars);}
+ bool london=opt("--borough-bench")!=nullptr;
+ start();if(london){Menu::place(10);tick();eventCount=0;}
+ if(haven){havenTravel();tick();eventCount=0;logline("HAVEN BENCH high=1 actors=%d",Actors::streetCars);}
  trace=make<Measure>(100000);
  const double duration=clamp(float(option("--seconds=",5)),2,12);
  const char* stages[]={"day","dusk","split","homes","indoor","car","jet","collapse","fire","plough","crash","reverse","fun",
@@ -249,7 +251,7 @@ static void benchmark(){
  Visibility06::portalCull=!opt("--plain-tunnel");
  for(int part=districts?13:0;part<(districts?int(sizeof(stages)/sizeof(*stages)):13);++part){
   if(districts&&opt("--metro-only")&&part!=16)continue;
-  if(haven&&!districts&&part>2&&part!=7)continue;
+  if((haven||london)&&!districts&&part>2&&part!=7)continue;
   bool backing=part==11;
   bool ram=part==10||part==12;
   if(opt("--reverse-only")&&!backing)continue;
@@ -259,7 +261,7 @@ static void benchmark(){
   if(split!=(part==2))toggleSplit();
   Menu::act(part==1||(part>=30&&part<=32)?Menu::SUNSET:Menu::DAY);
   if(part>=5&&!districts){
-   numEdits=0;replay=false;clearWorld();user.mode=0;if(haven)havenTravel();else visitStreet(part==6?2:0);
+   numEdits=0;replay=false;clearWorld();user.mode=0;if(london)spot(3);else if(haven)havenTravel();else visitStreet(part==6?2:0);
    if(ram){
     streetSelectCar(0);user.eye=local({-6.28f,1.132f,1.34f});user.yaw=0;user.v=38;
    }
@@ -288,6 +290,10 @@ static void benchmark(){
    tick();eventCount=0;
   }
   auto position=[&](float t){
+   if(london){
+    if(part==7)return look({543+18*t,58,1470},{546,19,1340});
+    return look({175-14*t,1.96f,302},{166-5*t,2.28f,286});
+   }
    if(districts){
     using namespace HighStreet::Haven;
     auto path=[&](V a,V b,V delta){V u=merseyOrigin+delta*t;return look(u+a,u+b);};
@@ -348,6 +354,11 @@ static void benchmark(){
    float x=-21+16.7f*t;
    return view({x,1.73f+.024f*sinf(41*t),.12f},{x+13,2.78f,-5.7f+3.2f*sinf(t*5.65f)});
   };
+  if(london){
+   user.eye=position(0).eye;user.mode=0;
+   if(split){guest={{-158,49,316},-.59f,-.17f,0,0,0,false};Actors::guest=guest.eye;}
+   frame(position(0),part==0?"london-walk":part==1?"london-dusk":part==2?"london-split":"london-towers");
+  }
   if(districts){user.eye=position(0).eye;user.mode=0;
    for(int j=0;j<=10;j++){Camera pose=position(.1f*j);if(overlap(pose.eye,{.048f,.048f,.048f}))logline("HAVEN BLOCKED stage=%s step=%d",stages[part],j);}
    if(part==16&&opt("--metro-only"))simTick=180;
@@ -371,7 +382,7 @@ static void benchmark(){
      auto f=front;float r=radius;
      execute({simTick,0,f.at(-r+.728f,1.347f,.563f),f.at(.12f,.3f,8)-f.o,1.94f,.7f,0},true);
      execute({simTick,0,f.at(-r+.187f,1.421f,2.932f),f.at(7,.08f,0)-f.o,1.62f,.64f,0},true);
-    }else if(haven)havenStress();else stress();
+    }else if(london)scenario(5);else if(haven)havenStress();else stress();
    }
    int due=int(clock*60)+baseTick+1,steps=0,contacts=0;
    while(simTick<due&&steps<12){
@@ -452,7 +463,8 @@ static void benchmark(){
   }
   if(districts&&part==16&&opt("--metro-only")){int previous=simTick;simTick=180;frame(position(.5f),Visibility06::portalCull?"tube-culled":"tube-untrimmed");simTick=previous;}
   if(haven&&part==7){check(moving>100,"haven bearing collapse");frame(position(1),corner?"corner-settled":"settled");}
-  if(!haven&&part==7)for(int i=0;i<3;++i)check(Phys::StreetBreak::report(63000+i),"benchmark partial collapse");
+  if(london&&part==7){check(moving>100,"London tower collapse");frame(position(1),"london-collapse");}
+  if(!london&&!haven&&part==7)for(int i=0;i<3;++i)check(Phys::StreetBreak::report(63000+i),"benchmark partial collapse");
   if(part==5||part==6)frame(position(1),part==5?"drive":"departure");
   if(part==5)logline("BELL RUN car_x=%.3f speed=%.3f",user.eye.x,user.v);
   if(part==6){

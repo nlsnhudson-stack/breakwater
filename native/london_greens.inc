@@ -336,7 +336,7 @@ static void verify(const Box& b){
  });
 }
 }
-static void londonGreens(int originalCount){
+static void planLondonGreens(int originalCount){
  using namespace Greens;
  ClutterHouses::Probe probe;
  probe.build(boxes,originalCount);
@@ -349,6 +349,10 @@ static void londonGreens(int originalCount){
  }
  probe.release();
  for(int i=0;i<originalCount;i++)verify(boxes[i]);
+}
+// Infill's route pass rejects proposals crossed by pedestrians or vehicles.
+static void emitLondonGreens(){
+ using namespace Greens;
  int proposed=n,start=length;
  n=0;for(int& i:first)i=-1;
  for(int i=0;i<proposed&&length-start<199800;i++){
