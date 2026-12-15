@@ -114,6 +114,159 @@ static void bandstand(F f,U colour){
  f.b(0,6.05f,0,.114f,1.102f,.114f,brass,metal);
  f.b(0,7.106f,0,.266f,.277f,.266f,brass,metal);
 }
+// Each run is wholly within a surveyed square or the grass between two
+// existing door paths. It borrows that strip's fixture, preserving all
+// building and street owner numbers.
+static void boundary(F f,float span,U seed,bool leafy){
+ U c=(seed%3==0)?0x9c624b:(seed%3==1)?0x98523c:0xab8661;
+ f.b(0,0,0,span,.326f,.39f,c,brick);
+ f.b(0,.326f,0,span+.045f,.081f,.459f,stone);
+ for(int s=-1;s<=1;s+=2){
+  F pier=f.sub(s*(span*.5f-.222f),0,0);
+  pier.b(0,0,0,.45f,.851f,.47f,c,brick);
+  pier.b(0,.851f,0,.538f,.083f,.535f,cream);
+ }
+ if(leafy){
+  int n=int(span/.544f);
+  float w=(span-.881f)/n;
+  for(int i=0;i<n;i++){
+   U v=hash(seed+i*83);
+   float h=.477f+.038f*(v%6);
+   F a=f.sub((i+.5f-n*.5f)*w,.404f,0);
+   a.b(0,0,0,w+.004f,h,.593f,tint(0x416434,int(v%23)-10),leaf);
+   a.b(.037f,h-.02f,.048f,w*.811f,.121f,.388f,tint(0x598040,int(v%17)),leaf);
+   if(!(i%3))a.b(-.117f,h-.091f,-.31f,.128f,.145f,.096f,v%2?0xe9c08a:0xda7174,leaf);
+  }
+ }else{
+  f.b(0,.738f,0,span-.412f,.055f,.086f,iron,metal);
+  int n=int((span-.96f)/.21f);
+  for(int j=0;j<n;j++){
+   F bar=f.sub((j+.5f-n*.5f)*(span-.96f)/n,.401f,0);
+   bar.b(0,0,0,.037f,.444f,.037f,iron,metal);
+   bar.b(0,.417f,0,.061f,.078f,.061f,iron,metal);
+  }
+ }
+}
+static void lime(F f,U seed){
+ // High lifted crowns leave a long view beneath the trees.
+ U bark=seed%2?0x635144:0x726049;
+ U greens[]={0x66883d,0x527038,0x557f46,0x7f9036,0x496e38};
+ U c=greens[seed%5];
+ float top=3.74f+.164f*(seed%6);
+ f.b(0,0,0,1.33f,.067f,1.325f,iron,metal);
+ for(int j=-4;j<=4;j++)f.b(j*.132f,.061f,0,.042f,.015f,1.282f,steel,metal);
+ f.b(0,.07f,0,.431f,top,.401f,bark,wood);
+ for(int j=0;j<4;j++){
+  F arm=f.sub(0,top-1.57f+.132f*j,0,j);
+  arm.b(.612f,0,0,1.191f,.232f,.268f,bark,wood);
+  arm.b(1.11f,.17f,0,.227f,1.262f,.248f,bark,wood);
+  arm.b(1.212f,1.126f,0,1.411f,1.754f,2.041f,tint(c,4*j-16),leaf);
+  arm.b(1.431f,1.667f,.186f,1.435f,1.03f,2.104f,tint(c,4*j-12),leaf);
+  arm.b(.979f,2.744f,0,1.483f,.871f,1.758f,tint(c,3*j+3),leaf);
+  arm.b(1.134f,2.903f,.61f,.853f,.483f,1.668f,tint(c,6*j),leaf);
+ }
+ f.b(0,top,0,2.455f,2.697f,2.491f,tint(c,14),leaf);
+ f.b(-.143f,top+2.689f,.092f,1.489f,.529f,1.694f,tint(c,22),leaf);
+}
+static void sunshade(F f,U cloth){
+ // Timber parasol behind the two chairs; striped square canopy and valance.
+ f.b(0,0,0,.431f,.078f,.431f,slate,metal);
+ f.b(0,.077f,0,.074f,2.922f,.074f,oak,wood);
+ for(int i=0;i<6;i++){
+  float width=2.761f-i*.414f;
+  for(int j=-3;j<=3;j++)
+   f.b(width*j/7,2.24f+i*.104f,0,width/7+.003f,.109f,width,j%2?cream:cloth,wood);
+ }
+ for(int s=-1;s<=1;s+=2)for(int j=-3;j<=3;j++)
+  f.b(.395f*j,2.057f,s*1.349f,.394f,.184f,.065f,j%2?cream:cloth,wood);
+ f.b(0,2.858f,0,.135f,.133f,.135f,brass,metal);
+}
+static void waterGarden(F f){
+ // Chalk Court's stepped stone basin and copper cascade.
+ for(int j=0;j<3;j++){
+  float w=3.821f-.206f*j;
+  f.b(0,j*.117f,0,w,.119f,w,j==1?0xad9c81:stone);
+ }
+ f.b(0,.352f,0,3.234f,.134f,3.234f,0x418698,pane);
+ for(int j=0;j<4;j++){
+  F a=f.sub(0,0,0,j);
+  a.b(1.652f,.339f,.102f,.206f,.245f,3.305f,stone);
+  a.b(1.652f,.581f,.102f,.254f,.071f,3.324f,cream);
+  for(int k=0;k<3;k++){
+   float rise=1.039f+.525f*k,w=.93f-.279f*k;
+   a.b(w,.485f+.525f*k,.052f,.057f,rise-.482f-.525f*k,.143f,0x94c8ce,pane);
+  }
+ }
+ f.b(0,.479f,0,.529f,1.826f,.519f,0x487264,metal);
+ for(int k=0;k<3;k++){
+  float w=1.879f-.556f*k;
+  f.b(0,.931f+k*.525f,0,w,.094f,w,0x49796a,metal);
+  f.b(0,1.021f+k*.525f,0,w-.14f,.02f,w-.14f,0x6898a3,pane);
+ }
+ f.b(0,2.29f,0,.317f,.274f,.312f,brass,metal);
+}
+static void squareEdges(F f,const Place& p,int id,int hand){
+ // Leave the middle of the rear edge open towards the playing fields
+ // and breaks in the wall for the two cross paths.
+ int n=p.half>=30?3:2;
+ float step=(p.half-3.51f)/n;
+ for(int s=-1;s<=1;s+=2){
+  U seed=hash(412*id+s);
+  for(int i=0;i<n;i++){
+   float x=s*(2.523f+step*(i+.5f));
+   boundary(f.sub(x,0,6.413f),step-1.187f,seed+i,(id+i)%3!=0);
+  }
+  // Towers, stalls, arbour and playground all fit between these two
+  // rows of trees. The roadway is clear to x = +/-8.75 m.
+  lime(f.sub(s*9.77f,0,4.926f),seed);
+  Courts::bench(f.sub(s*9.771f,0,3.407f),id%2?teal:oak);
+  if(s==hand&&id%4==0){
+   for(int end=-1;end<=1;end+=2){
+    F border=f.sub(s*13,0,3.369f*end);
+    Courts::bench(border.sub(0,0,0,end<0?2:0),id==16?teal:oak);
+    for(int q=-1;q<=1;q+=2)Courts::bed(border.sub(q*1.962f,0,0),seed+q+end);
+   }
+  }
+  if(p.half>=30){
+   lime(f.sub(s*18.319f,0,-4.108f),seed+50);
+   boundary(f.sub(s*18.44f,0,.627f,1),3.79f,seed+1,id%3!=0);
+   Courts::bench(f.sub(s*17.411f,0,.625f,s>0?1:3),oak);
+   if(s==hand&&p.half>=36){
+    for(int end=-1;end<=1;end+=2){
+     lime(f.sub(30.26f*s,0,end*3.509f),seed+end*3);
+     Greens::planter(f.sub(21.67f*s,0,end*2.162f,1),seed+end,false);
+    }
+
+   }
+  }
+  if(p.half>=24){
+   F bed=f.sub(s*(p.half-3.f),0,-3.49f);
+   Greens::planter(bed,seed,false);
+   Courts::bench(bed.sub(0,0,-.93f,2),oak);
+  }
+  if(id%4!=1)lantern(f.sub(s*9.511f,0,-4.149f));
+  else Courts::bed(f.sub(s*9.921f,0,-4.131f),seed);
+ }
+}
+// Between two paths, place a short front boundary and a return of
+// clipped hedge. The path, not the plot centre, determines the opening.
+static void grassBorder(F lawn,float half,float door,bool house,float width,int id){
+ float clear=house?1.092f:1.816f;
+ for(int s=-1;s<=1;s+=2){
+  float begin=door+s*clear,end=s*(half-.229f),span=s*(end-begin);
+  if(span<1.7f)continue;
+  float c=(begin+end)*.5f;
+  boundary(lawn.sub(c,0,.765f-width*.5f),span,id+s,true);
+  if(width>10&&span>3.2f){
+   F garden=lawn.sub(c,0,2.463f-width*.5f);
+   if(id%3==0)Greens::planter(garden,id,false);
+   else if(id%3==1)Courts::bench(garden,teal);
+   else lime(garden,id);
+  }
+ }
+}
+
+
 static void square(F a,const Place& p,int index){
  // The entrance lane opens onto a paved turning square. Occupy its
  // flanks, never the centre of the turning head or the route to it.
@@ -122,8 +275,12 @@ static void square(F a,const Place& p,int index){
  f.b(0,-.217f,0,2*p.half-2.f,.214f,13.9f,0xb2a697);
  f.b(0,-.198f,0,17.5f,.199f,11.85f,p.drive?0x706964:0xbcae98,p.drive?2:0);
  int hand=index%2?1:-1;
+ squareEdges(f,p,index,hand);
  F focus=f.sub(hand*13,0,0).item();
- if(index%4==0)clockTower(focus,index%8?0x455478:teal);
+ if(index%4==0){
+  if(index==16)waterGarden(focus);
+  else clockTower(focus,index%8?0x455478:teal);
+ }
  if(index%4==1){
   Greens::arbour(focus.sub(0,0,2),index);
   Greens::chess(focus.sub(0,0,-1.37f),index);
@@ -157,7 +314,12 @@ static void square(F a,const Place& p,int index){
    Greens::fountain(common.sub(0,0,-2.3f));
    for(int s=-1;s<=1;s+=2)Greens::planter(common.sub(s*3.78f,0,-1.4f,1),index+s,false);
   }
-  for(int j=-1;j<=1;j++)table(f.sub(hand*(p.half-10.f),0,3.36f*j),oak);
+  for(int j=-1;j<=1;j++){
+   F cafe=f.sub(hand*(p.half-10.f),0,3.36f*j);
+   table(cafe,oak,index%2);
+   if(index==0||index==4||index==9||index==18)
+    sunshade(cafe.sub(-hand*.848f,0,0),index==0?ox:index==9?navy:teal);
+  }
  }
 }
 
@@ -230,6 +392,7 @@ static void street(F f,const Place& p,int index){
    }
    if(green){
     F lawn=a.sub(s*(4.4f+front)*.5f,.135f,z+s*2.07f,s>0?1:3).item();
+    grassBorder(lawn.sub(2.07f,0,0),half,gate,lot.house(),front-4.4f,index*31+j);
     if((index+j)%3==0)Courts::tree(lawn,index*31+j);
     else if((index+j)%3==1)Greens::planter(lawn,index+j,false);
     else Courts::bench(lawn,oak);
@@ -289,7 +452,13 @@ static void generate(int n){
   // views across the older houses so the new streets can be inspected.
   F squareEnd=f.sub(0,0,p.approach+p.depth-7.f);
   V eye=f.at(.45f,2.18f,p.approach+1.f),aim=f.at(3.75f,3.45f,p.approach+22.f);
-  if(i%4==0){
+  if(i==16){
+   eye=squareEnd.at(-4.12f,2.038f,-3.838f);aim=squareEnd.at(-13.74f,1.371f,.895f);
+  }else if(i==0){
+   eye=squareEnd.at(-5.13f,2.307f,-3.788f);aim=squareEnd.at(-14.611f,2.625f,.76f);
+  }else if(i==4||i==12){
+   eye=squareEnd.at(-18.74f,2.386f,3.989f);aim=squareEnd.at(-7.1f,3.038f,-1.322f);
+  }else if(i%4==0){
    eye=squareEnd.at(3.5f,2.35f,-2.2f);aim=squareEnd.at(-13,3.4f,0);
   }else if(i%4==2){
    eye=squareEnd.at(-2,3.25f,3.6f);aim=squareEnd.at(-11,1.78f,-3.61f);
@@ -304,6 +473,7 @@ static void generate(int n){
   if(Infill::plan[Infill::scan(p.z)*Infill::width+Infill::scan(p.x)]==254)londonBuried[r/8]|=1<<(r%8);
  }
  dealloc(Infill::plan);Infill::plan=nullptr;
+ logline("LONDON VILLAGE last fixture=%d",fixture);
  if(length-first>470000)fail("London village rows");
  logline("LONDON VILLAGES centres=%d plots=%d homes=%d shops=%d rows=%d",centres,plots,homes,shops,length-first);
 }
