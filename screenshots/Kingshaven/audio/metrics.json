@@ -1,0 +1,90 @@
+[
+  {
+    "file": "Aircraft.wav",
+    "seconds": 15.3,
+    "peakDbFS": -3.59,
+    "estPeak4xDbFS": -3.56,
+    "rmsDbFS": -26.05,
+    "loudest100msDbFS": -12.83,
+    "dcLSB": 3.8083,
+    "stereoDiffDbFS": -28.76,
+    "fullScale": 0
+  },
+  {
+    "file": "Bell-contacts.wav",
+    "seconds": 15.017,
+    "peakDbFS": -3.63,
+    "estPeak4xDbFS": -3.62,
+    "rmsDbFS": -26.43,
+    "loudest100msDbFS": -14.01,
+    "dcLSB": -1.022,
+    "stereoDiffDbFS": -34.29,
+    "fullScale": 0
+  },
+  {
+    "file": "Collapse.wav",
+    "seconds": 9.5,
+    "peakDbFS": -3.66,
+    "estPeak4xDbFS": -3.65,
+    "rmsDbFS": -20.56,
+    "loudest100msDbFS": -12.7,
+    "dcLSB": -2.2684,
+    "stereoDiffDbFS": -28.1,
+    "fullScale": 0
+  },
+  {
+    "file": "Drivetrain.wav",
+    "seconds": 16.3,
+    "peakDbFS": -14.07,
+    "estPeak4xDbFS": -13.91,
+    "rmsDbFS": -29.05,
+    "loudest100msDbFS": -25.35,
+    "dcLSB": -2.5547,
+    "stereoDiffDbFS": -36.39,
+    "fullScale": 0
+  },
+  {
+    "file": "Foundering.wav",
+    "seconds": 15,
+    "peakDbFS": -5.22,
+    "estPeak4xDbFS": -5.19,
+    "rmsDbFS": -24.31,
+    "loudest100msDbFS": -14.89,
+    "dcLSB": -10.8607,
+    "stereoDiffDbFS": -31.15,
+    "fullScale": 0
+  },
+  {
+    "file": "Harbour.wav",
+    "seconds": 20,
+    "peakDbFS": -10.74,
+    "estPeak4xDbFS": -10.74,
+    "rmsDbFS": -26.78,
+    "loudest100msDbFS": -20.79,
+    "dcLSB": -8.0774,
+    "stereoDiffDbFS": -29.88,
+    "fullScale": 0
+  },
+  {
+    "file": "London-sound-check.wav",
+    "seconds": 12,
+    "peakDbFS": -3.59,
+    "estPeak4xDbFS": -3.57,
+    "rmsDbFS": -20.99,
+    "loudest100msDbFS": -12.51,
+    "dcLSB": -0.1423,
+    "stereoDiffDbFS": -28.67,
+    "fullScale": 0
+  },
+  {
+    "file": "Stress.wav",
+    "seconds": 5.4,
+    "peakDbFS": -2.52,
+    "estPeak4xDbFS": -2.51,
+    "rmsDbFS": -12.56,
+    "loudest100msDbFS": -9.71,
+    "dcLSB": -1.1571,
+    "stereoDiffDbFS": -16.2,
+    "fullScale": 0
+  }
+]
