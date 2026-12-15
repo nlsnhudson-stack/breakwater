@@ -390,6 +390,127 @@ static void field(Plot& p,int side,int serial,float start,float stop){
  }
 }
 
+// The milk stand is just off the lane so the lorry can collect from
+// either gate. Stagger the stonework and cap it with two heavy flags.
+static void churnStand(F f,int seed){
+ for(int layer=0;layer<3;layer++){
+  float seam=layer%2?.31f:-.27f;
+  for(int s=-1;s<=1;s+=2){
+   float end=s*1.23f;
+   f.b((seam+end)*.5f,.217f*layer,0,ab(seam-end),.218f,.863f,
+       tint(0x928777,int(hash(seed+layer*17+s)%32)-14),brick);
+  }
+ }
+ for(int s=-1;s<=1;s+=2)f.b(s*.646f,.651f,0,1.289f,.105f,.998f,stone,brick);
+ int n=2+seed%2;
+ for(int i=0;i<n;i++){
+  F a=f.sub((i-(n-1)*.5f)*.694f,.756f,.045f*(i%2));
+  U alloy=i%2?0x9da8a8:0xb2baba;
+  // Two overlapping profiles approximate a round galvanised milk churn.
+  for(int j=0;j<2;j++){
+   F b=a.sub(0,0,0,j);
+   b.b(0,.016f,0,.283f,.469f,.389f,alloy,metal);
+   b.b(0,0,0,.298f,.044f,.403f,iron,metal);
+   b.b(0,.468f,0,.279f,.043f,.392f,steel,metal);
+   b.b(0,.509f,0,.242f,.056f,.321f,alloy,metal);
+   b.b(0,.561f,0,.19f,.111f,.232f,alloy,metal);
+   b.b(0,.668f,0,.218f,.034f,.262f,seed%3?steel:teal,metal);
+  }
+  for(int s=-1;s<=1;s+=2){
+   a.b(.207f*s,.373f,0,.086f,.037f,.144f,iron,metal);
+   a.b(.24f*s,.371f,0,.026f,.095f,.14f,steel,metal);
+  }
+  a.b(0,.699f,0,.109f,.034f,.041f,iron,metal);
+ }
+}
+// Slatted pallets leave fork pockets below the loads. Full sacks have
+// coloured end bands, stitched seams and a folded top.
+static void yardLoad(F f,int seed,bool feed){
+ for(int i=-1;i<=1;i++)f.b(i*.521f,0,0,.133f,.104f,1.004f,walnut,wood);
+ for(int i=-2;i<=2;i++)f.b(0,.104f,i*.218f,1.23f,.038f,.171f,oak,wood);
+ U stripe=seed%3==0?ox:seed%3==1?navy:teal;
+ if(feed){
+  int layers=3+seed%3;
+  for(int k=0;k<layers;k++)for(int j=-1;j<=1;j+=2){
+   F bag=f.sub(.024f*j*(k%2),.142f+.19f*k,.236f*j);
+   U cloth=k%2?0xe9dfbd:0xd6c497;
+   bag.b(0,0,0,1.031f,.19f,.381f,cloth,wood);
+   bag.b(0,.031f,0,1.131f,.123f,.437f,cloth,wood);
+   bag.b(.315f*j,.023f,0,.097f,.142f,.448f,stripe,wood);
+   bag.b(-.573f*j,.079f,0,.065f,.029f,.398f,cream,wood);
+   if(k==layers-1)bag.b(.036f,.189f,0,.327f,.006f,.17f,stripe,wood);
+  }
+ }else{
+  int layers=1+seed%3;
+  for(int k=0;k<layers;k++){
+   F crate=f.sub(.018f*(k%2),.142f+k*.414f,0);
+   U slat=tint(0xb88b54,(seed+k*7)%29-10);
+   crate.b(0,0,0,1.117f,.041f,.921f,walnut,wood);
+   for(int s=-1;s<=1;s+=2){
+    for(int e=-1;e<=1;e+=2)crate.b(s*.508f,.04f,e*.411f,.076f,.374f,.073f,walnut,wood);
+    for(int j=0;j<3;j++){
+     crate.b(0,.051f+j*.129f,s*.461f,1.115f,.104f,.04f,slat,wood);
+     crate.b(s*.555f,.051f+j*.129f,0,.04f,.104f,.878f,slat,wood);
+    }
+    crate.b(-.211f,.191f,s*.484f,.192f,.076f,.014f,cream,wood);
+   }
+   if(k==layers-1&&seed%2){
+    crate.b(0,.152f,0,1.042f,.167f,.846f,0x88603a,wood);
+    for(int i=-2;i<=2;i++)for(int j=-2;j<=2;j++)
+     crate.b(i*.187f,.309f,j*.149f,.167f,.126f+.013f*(hash(i+19*j)%5),.136f,
+       tint(0xb37e43,int(hash(i*39+j+seed)%43)-15),wood);
+   }
+  }
+ }
+}
+// Parked single-axle drop-side trailer, supported by tyres and a jockey
+// stand. Leave the drawbar facing the yard entrance for collection.
+static void hayCart(F f,int seed){
+ U paint=seed%3==0?0x8c3527:seed%3==1?0x315c45:0x416471;
+ f.b(0,.405f,.318f,2.145f,.139f,.155f,iron,metal);
+ for(int s=-1;s<=1;s+=2){
+  F hub=f.sub(1.034f*s,0,.318f);
+  hub.b(0,0,0,.307f,.869f,.462f,iron,metal);
+  hub.b(0,.089f,0,.335f,.694f,.719f,iron,metal);
+  hub.b(0,.202f,0,.316f,.473f,.881f,iron,metal);
+  hub.b(.171f*s,.21f,0,.042f,.451f,.445f,steel,metal);
+  hub.b(.199f*s,.331f,0,.093f,.205f,.203f,paint,metal);
+  hub.b(0,.917f,0,.397f,.068f,1.122f,paint,metal);
+  f.b(.577f*s,.522f,0,.106f,.154f,3.415f,iron,metal);
+ }
+ f.b(0,.629f,-2.224f,.149f,.124f,1.681f,iron,metal);
+ f.b(0,.601f,-3.021f,.224f,.159f,.283f,steel,metal);
+ f.b(0,0,-2.495f,.246f,.062f,.232f,iron,metal);
+ f.b(0,.061f,-2.495f,.082f,.609f,.087f,steel,metal);
+ f.b(0,.673f,0,1.842f,.134f,3.518f,paint,metal);
+ for(int s=-1;s<=1;s+=2){
+  for(int j=0;j<3;j++){
+   f.b(.879f*s,.805f+j*.182f,0,.071f,.173f,3.494f,tint(paint,4*j),wood);
+   f.b(0,.805f+j*.182f,1.718f*s,1.719f,.173f,.076f,tint(paint,4*j),wood);
+  }
+  for(int j=-2;j<=2;j++)f.b(.918f*s,.743f,j*.841f,.056f,.632f,.082f,steel,metal);
+  f.b(.71f*s,.693f,1.779f,.189f,.089f,.046f,red,metal);
+ }
+ if(seed%3!=1)for(int i=-1;i<=1;i+=2){
+  F bale=f.sub(0,.804f,i*.763f);
+  bale.b(0,0,0,1.58f,.835f,1.366f,0xc8a454,wood);
+  for(int j=-1;j<=1;j+=2)bale.b(.488f*j,0,0,.048f,.845f,1.393f,0x91703d,wood);
+ }
+}
+static void workingYard(Plot& p,float y,int s){
+ // Each group uses one vacant local owner within this holding's 32 slots.
+ // Across both mirrors, preserve |x| < 4.7 for through traffic, the full
+ // width crossing z=-4..0 and the straight approach to the barn doors.
+ auto at=[&](int part,float x,float z,int turn=0){
+  return p.owner(part).sub(s*x,y+.104f,p.run+z,turn);
+ };
+ churnStand(at(12,5.32f,-7.13f,s>0?1:3),p.id);
+ yardLoad(at(13,9.63f,-7.46f),p.id,true);
+ yardLoad(at(14,11.13f,-7.46f),p.id+3,false);
+ if(p.id%3!=0)yardLoad(at(15,11.13f,-6.19f),p.id+1,p.id%2!=0);
+ hayCart(at(16,-7.84f,-6.88f),p.id);
+}
+
 // The house and the threshing barn use the fully furnished native plans.
 // The shorter shippon turns across one side of the yard. Keep both the
 // rear gate track and the working space between their doors clear.
@@ -419,6 +540,7 @@ static void yard(Plot& p){
   trough.b(0,.185f,k*.567f,2.631f,.41f,.125f,stone,brick);
  }
  trough.b(-1.072f,.589f,0,.533f,.054f,1.274f,steel,metal);
+ workingYard(p,y,s);
  F wall=p.owner(11);
  for(int k=-1;k<=1;k+=2){
   dyke(p,wall,false,k*26,p.run-20,p.run+20,311+p.id,false);
