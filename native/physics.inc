@@ -148,13 +148,13 @@ namespace StreetBreak {
 static bool active;
 static bool source(int row){
  #ifdef LONDON_PLUS
- return streetFirst>0&&row>=streetFirst&&row<nbox;
+ return streetFirst>0&&row>=streetFirst&&row<skiptonFirst;
  #else
  return false;
  #endif
 }
-static bool building(int owner){return (streetMode||active)&&owner>=63000&&owner<63100;}
-static bool fixture(int owner){return (streetMode||active)&&owner>63100&&owner<OWNER_MAX;}
+static bool building(int owner){return (streetMode||active)&&((owner>=63000&&owner<63100)||(owner>=70000&&owner<95000));}
+static bool fixture(int owner){return (streetMode||active)&&((owner>63100&&owner<70000)||(owner>95000&&owner<170000));}
 static int takeDown(int owner);
 static void markFixture(int owner);
 static void reset();

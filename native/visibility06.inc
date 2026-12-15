@@ -6,7 +6,9 @@ namespace Live { extern int simTick; extern bool split; }
 namespace Render { extern float daylight; }
 #endif
 namespace Visibility06 {
-constexpr U RowMask=0x00ffffffu;
+// Keep all eight projection bits without limiting a shared world to 16M rows.
+constexpr U RowMask=0x7fffffffu;
+static B* rowRank;
 constexpr int groupSide=8, groups=RC/groupSide, layers=12;
 struct Group { V center;float radius;int first,end; };
 struct Tile { V center;float radius;int key;U head; };
@@ -23,7 +25,7 @@ struct View {
 };
 static View view;
 static History eyes[2];
-static Group region[groups*groups];
+static Group region[groups*(RZ/groupSide)];
 static Tile* tiles;
 static Demand* visits;
 static Task* tasks;
@@ -85,13 +87,13 @@ static void order(int from,int end){
   int counts[256]={};
   U* rows=renderRows+p.start;
   for(int j=0;j<p.n;j++){
-   U row=rows[j],v=rank(row);++counts[v];rows[j]=row|(v<<24);
+   U row=rows[j],v=rank(row);++counts[v];rowRank[row]=B(v);
   }
   int offset=0;
   for(int k=255;k>=0;k--){int n=counts[k];counts[k]=offset;offset+=n;}
-  for(int j=0;j<p.n;j++)scratch[p.start+counts[rows[j]>>24]++]=rows[j];
+  for(int j=0;j<p.n;j++)scratch[p.start+counts[rowRank[rows[j]]]++]=rows[j];
   memcpy(rows,scratch+p.start,sizeof(U)*p.n);
-  tile.head=rows[0]>>24;
+  tile.head=rowRank[rows[0]];
  }
 }
 #include "street_pages.inc"
@@ -105,9 +107,9 @@ void prepare(){
  for(int k=0;k<RP;k++)active+=pages[k].n!=0;
  tiles=make<Tile>(active);tasks=make<Task>(active);
  visits=make<Demand>(RP);
- scratch=make<U>(renderCount);retained=make<B>(renderCount);
+ rowRank=make<B>(nbox);scratch=make<U>(renderCount);retained=make<B>(renderCount);
  visible=make<Draw>(MAX_DRAW);
- for(int gz=0;gz<groups;gz++)for(int gx=0;gx<groups;gx++){
+ for(int gz=0;gz<RZ/groupSide;gz++)for(int gx=0;gx<groups;gx++){
   int first=tileN;
   V low{1.e7f,1.e7f,1.e7f},high=-low;
   for(int z=0;z<groupSide;z++)for(int x=0;x<groupSide;x++){
@@ -123,7 +125,7 @@ void prepare(){
  }
  parallel(tileN,16,order);
  StreetPages::prepare();
- for(int i=0;i<renderCount;i++)skylineCount+=(renderRows[i]>>24)==255;
+ for(int i=0;i<renderCount;i++)skylineCount+=rowRank[renderRows[i]]==255;
  Merge06::analyse(renderRows,renderCount);
  logline("VIS06 prepare regions=%d pages=%d rows=%d permanent=%d ms=%.2f",
    regionN,tileN,renderCount,skylineCount,(now()-start)*1000);
@@ -200,7 +202,7 @@ static void gather(){
  float scale=view.focal*1.16f;
  for(int k=0;k<regionN;k++){
   const Group& group=region[k];V g=group.center-camera.eye;
-  if((group.center.z>4900.f)!=bell)continue;
+  if(districtAt(group.center.z)!=activeDistrict())continue;
   float z=dot(g,camera.dir);
   float lead=235.f+view.altitude*525.f;
   float pad=group.radius+mx(lead,view.casterDistance);
@@ -257,7 +259,7 @@ static void selectRows(int from,int end){
   float hi=(centerDist+p.radius)*(centerDist+p.radius)/focal2;
   for(;at<p.n;at++){
    int source=p.start+at;U entry=renderRows[source];int r=int(entry&RowMask);
-   float threshold=reach2[entry>>24];if(threshold<lo)break;
+   float threshold=reach2[rowRank[entry]];if(threshold<lo)break;
    if(removed[r])continue;
    #ifdef LONDON_PLUS
    if((r<4143488&&Details::hidden[r])||Terrain::hide(r,camera.eye))continue;

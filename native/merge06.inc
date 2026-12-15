@@ -32,11 +32,11 @@ static void analyse(const U*rows,int n){
  runs=make<Run>(capacity);rowRun=make<int>(nbox);
  int i=0;
  while(i<n){
-  int r=int(rows[i]&0x00ffffffu); const Box&a=boxes[r];
+  int r=int(rows[i]&0x7fffffffu); const Box&a=boxes[r];
   if(!mergeable(a)){i++;continue;}
   int axis=-1,count=1; Box m=a;
   for(int j=i+1;j<n&&count<64;j++){
-   int r2=int(rows[j]&0x00ffffffu); const Box&b=boxes[r2];
+   int r2=int(rows[j]&0x7fffffffu); const Box&b=boxes[r2];
    if(!mergeable(b))break;
    int ax=-1; for(int k=0;k<3;k++)if(adjacent(m,b,k))ax=k;
    if(ax<0||(axis>=0&&ax!=axis))break;
@@ -52,7 +52,7 @@ static void analyse(const U*rows,int n){
     memcpy(next,runs,runN*sizeof(Run));dealloc(runs);runs=next;
    }
    runs[runN]={i,count,m};
-   for(int j=i;j<i+count;j++)rowRun[int(rows[j]&0x00ffffffu)]=runN+1;
+   for(int j=i;j<i+count;j++)rowRun[int(rows[j]&0x7fffffffu)]=runN+1;
    runN++; mergedRows+=count-1; i+=count;
   } else i++;
  }
@@ -60,7 +60,7 @@ static void analyse(const U*rows,int n){
 }
 // True if run may be drawn merged this frame: all constituents alive.
 static bool runAlive(const Run&run,const U*rows){
- for(int j=0;j<run.count;j++)if(removed[int(rows[run.first+j]&0x00ffffffu)])return false;
+ for(int j=0;j<run.count;j++)if(removed[int(rows[run.first+j]&0x7fffffffu)])return false;
  return true;
 }
 // Scratch encoding for a merged run in Visibility06 task lists. Row ids are
@@ -70,6 +70,6 @@ static bool isMarker(U v){return (v&Marker)!=0;}
 static int markerRun(U v){return int(v&0x7fffffffu);}
 static U markRun(int run){return Marker|U(run);}
 static int constituent(const Run&run,const U*rows,int j){
- return int(rows[run.first+j]&0x00ffffffu);
+ return int(rows[run.first+j]&0x7fffffffu);
 }
 }

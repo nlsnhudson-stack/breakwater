@@ -3,14 +3,17 @@
 namespace Terrain{bool hide(int,V);bool ignore(int);}
 #define LONDON_PLUS 1
 constexpr V streetOrigin={0,0,5376};
-bool streetMode;
+bool streetMode,merseyMode,skiptonMode;
+constexpr V merseyOrigin={0,0,11264},skiptonOrigin={0,0,-13312};
 #include "city.inc"
 #if __has_include("streets.inc")
 #include "streets.inc"
 #include "highstreet.inc"
 // Render-only finish tags. The low 24 bits and all saved paints keep their layout.
 static inline U facadeInk(const Box& b){
- U i=b.group/100-63000u;
+ U owner=b.group/100;
+ if(owner>=70000&&owner<95000&&(b.flags&255)==3)return b.rgb|(U(1+HighStreet::hash(owner)%6)<<28);
+ U i=owner-63000u;
  return (b.flags&255)==3 && i<sizeof(HighStreet::masonry)/sizeof(HighStreet::masonry[0])
    ? b.rgb|(U(1+HighStreet::masonry[i].finish)<<28):b.rgb;
 }
@@ -422,6 +425,16 @@ namespace Live {
 #include "cabin07_checks.inc"
 #include "persistence07_checks.inc"
 #include "street_checks.inc"
+static void oldMapChecks(){
+ Menu::open(Menu::HOME);Menu::act(Menu::YORK);
+ if(!skiptonMode||merseyMode||!streetMode||user.mode!=1||!user.grounded)fail("Skipton spawn");
+ tick();BellQA::frame(getCamera(),"yorks");
+ Menu::act(Menu::BELL);if(skiptonMode||!streetMode||user.mode!=1)fail("Bell return");
+ tick();BellQA::frame(getCamera(),"handoff");
+ Menu::place(2);if(streetMode||skiptonMode)fail("London return");
+ tick();BellQA::frame(getCamera(),"westminster");
+ logline("ORIGINAL MAPS PASS London=%08x Bell=%08x Skipton=%08x",cityHash,streetHash,skiptonHash);
+}
 // Keep catch-up bounded even if a frame stalls. Do not skip physics ticks.
 static void accumulate06(double& debt,double delta){
  if(!pause){debt+=delta*(slow?.22:1.);if(debt>.05)debt=.05;}
@@ -467,6 +480,7 @@ extern "C" void mainCRTStartup(){
  #else
  if(!isTest)play();
  #endif
+ else if(opt("--original-maps"))oldMapChecks();
  else if(opt("--bell-rooms"))BellQA::rooms();
  else if(opt("--bell-motors"))BellQA::motors();
  else if(opt("--bell-shots"))BellQA::gallery();

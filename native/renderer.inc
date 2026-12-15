@@ -1121,12 +1121,11 @@ void main(){
  vec2 offset=q*(65.+185.*q*q+16384.*pow(abs(q),vec2(16.)));
  vec2 p=eye.xz+offset;
  float swell=.093*sin(dot(p,vec2(.56,.24))+seconds*1.99)+.063*sin(dot(p,vec2(-.22,.59))+seconds*2.61);
- world=vec3(p.x,wideData.w>.5?-.275:-4.+swell*(1.-smoothstep(32.,105.,length(offset))),p.y);
+ world=vec3(p.x,wideData.w>.5&&eye.z>4928.&&eye.z<6020.?-.275:(eye.z>6020.?-1.2:-4.)+swell*(1.-smoothstep(32.,105.,length(offset))),p.y);
  gl_Position=camera(world);
 }
 )LONDON";
 constexpr char seaFS[]=R"LONDON(
-layout(early_fragment_tests) in;
 in vec3 world;
 out vec4 outColour;
 void main(){
@@ -1134,7 +1133,8 @@ void main(){
  float dist=length(view);
  view/=max(dist,.00001);
  vec2 p=world.xz;
- if(wideData.w>.5){
+ if(eye.z>6020.&&abs(p.x)>60.&&p.y<14744.)discard;
+ if(wideData.w>.5&&eye.z>4928.&&eye.z<6020.){
   // Continue the field past the test boundary and fade into the atmospheric horizon.
   vec2 field=p*.008+vec2(.38,.56);
   vec2 width=min(fract(field),1.-fract(field));
@@ -1236,7 +1236,7 @@ vec2 screenAt(vec3 p){
 vec3 reflectedScene(vec3 original,float z){
  vec3 start=vec3((coord*2.-1.)*vec2(tanX,tanY),1.)*z;
  vec3 hit=eye+camX*start.x+camY*start.y+aim*start.z;
- bool river=abs(hit.y+4.)<.22&&eye.y>-3.95;
+ bool river=abs(hit.y+(eye.z>6020.?1.2:4.))<.22&&eye.y>-3.95;
  if(!river&&(weatherState.z<.16||hit.y<-.015||hit.y>.51||z>92.))return original;
  if(!river&&wideData.w>.5&&hit.y>.065)return original;
  if(!river&&wideData.w<.5){

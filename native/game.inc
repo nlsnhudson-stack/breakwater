@@ -269,10 +269,10 @@ void save(){
  if(replay)return;
  // BWC8: BWC7 payload + fire section + CRC footer (Save06). Installed
  // atomically with the previous save kept as .bak for recovery.
- Record data={0x42574338,streetMode?streetHash:cityHash,U(numEdits),U(simTick),user,stateHash(),guest,int(split),int(passengerCar)};
- const char* tmp=isTest?"native-check.tmp":streetMode?"Bell-Street.tmp":SAVE_SLOT06 ".tmp";
- const char* bin=isTest?"native-check.bin":streetMode?"Bell-Street.bin":SAVE_SLOT06 ".bin";
- const char* bak=isTest?"native-check.bak":streetMode?"Bell-Street.bak":SAVE_SLOT06 ".bak";
+ Record data={0x42574338,mapIdentity(),U(numEdits),U(simTick),user,stateHash(),guest,int(split),int(passengerCar)};
+ const char* tmp=isTest?"native-check.tmp":merseyMode?"Kingshaven.tmp":skiptonMode?"Skipton.tmp":streetMode?"Bell-Street.tmp":SAVE_SLOT06 ".tmp";
+ const char* bin=isTest?"native-check.bin":merseyMode?"Kingshaven.bin":skiptonMode?"Skipton.bin":streetMode?"Bell-Street.bin":SAVE_SLOT06 ".bin";
+ const char* bak=isTest?"native-check.bak":merseyMode?"Kingshaven.bak":skiptonMode?"Skipton.bak":streetMode?"Bell-Street.bak":SAVE_SLOT06 ".bak";
  H f=openf(tmp,true);
  bool ok=valid(f)&&put(f,&data,sizeof data)&&put(f,edits,numEdits*sizeof(Command))&&Flight::writeState(f)&&motorWrite(f)&&Holiday::write(f)&&Fire06::write(f)&&FlushFileBuffers(f);
  closef(f);
@@ -294,13 +294,13 @@ void replayStart(bool load,bool fast){
    bool ok=valid(f)&&get(f,&data,sizeof data)&&
     (data.tag==0x42574336||data.tag==0x42574337||data.tag==0x42574338)&&
     (data.tag==0x42574338?footerOk:true)&&
-    data.hash==(streetMode?streetHash:cityHash)&&data.count<=8192&&data.ticks<6048000&&
+    data.hash==(mapIdentity())&&data.count<=8192&&data.ticks<6048000&&
     get(f,temp,data.count*sizeof(Command))&&
     Flight::readState(f,data.tag==0x42574336)&&motorRead(f)&&Holiday::read(f)&&
     (data.tag!=0x42574338||(Fire06::readPending(f)&&Save06::atPayloadEnd(f,path)));
    closef(f);
    for(U i=0;ok&&i<data.count;i++){
-    auto& e=temp[i];ok=(e.id>=-1||e.id==-8||e.id==-7||e.id==-6||e.id==-3||e.id==-4||e.id==-5||(e.id<=-100&&e.id> -100-Actors::nCars))&&e.id<OWNER_MAX&&e.tick>=0&&U(e.tick)<=data.ticks&&(i==0||e.tick>=temp[i-1].tick)&&ab(e.p.x)<15000&&ab(e.p.y)<15000&&ab(e.p.z)<15000&&e.strength>=0&&e.strength<=((e.id==-5||e.id==-4)?1000:100)&&((e.mode>=0&&e.mode<=2)||(e.id==-8&&(e.mode==3||e.mode==4)&&e.p.z>4992.f)||(!e.id&&e.mode==4&&e.strength<=1.0f&&e.energy>0)||(!e.id&&e.mode==5&&e.strength<=4&&e.energy>0))&&e.energy>=0&&e.energy<1e6f&&(e.id==-4?(e.d.x>0&&e.d.x<6553600&&e.d.y>=0&&e.d.y<=700):len(e.d)<=(e.id<0?17000.f:1000.f));
+    auto& e=temp[i];ok=(e.id>=-1||e.id==-8||e.id==-7||e.id==-6||e.id==-3||e.id==-4||e.id==-5||(e.id<=-100&&e.id> -100-Actors::nCars))&&e.id<OWNER_MAX&&e.tick>=0&&U(e.tick)<=data.ticks&&(i==0||e.tick>=temp[i-1].tick)&&ab(e.p.x)<15000&&ab(e.p.y)<15000&&ab(e.p.z)<(skiptonMode?21000:17000)&&e.strength>=0&&e.strength<=((e.id==-5||e.id==-4)?1000:100)&&((e.mode>=0&&e.mode<=2)||(e.id==-8&&(e.mode==3||e.mode==4)&&e.p.z>4992.f)||(!e.id&&e.mode==4&&e.strength<=1.0f&&e.energy>0)||(!e.id&&e.mode==5&&e.strength<=4&&e.energy>0))&&e.energy>=0&&e.energy<1e6f&&(e.id==-4?(e.d.x>0&&e.d.x<OWNER_MAX*100.f&&e.d.y>=0&&e.d.y<=700):len(e.d)<=(e.id<0?17000.f:1000.f));
     if(e.id==-10||e.id==-11)ok=e.tick>=0&&U(e.tick)<=data.ticks&&(!i||e.tick>=temp[i-1].tick)&&CarCuts::valid(e);
     if(e.id<=-100&&(e.mode==6||e.mode==7))ok=e.tick>=0&&U(e.tick)<=data.ticks&&(!i||e.tick>=temp[i-1].tick)&&
      e.id<=-100-Actors::nRoad&&e.id> -100-Actors::nRoad-Actors::streetCars&&len(e.p)<26&&len(e.d)<17000&&e.strength>0&&e.strength<=100;
@@ -312,15 +312,15 @@ void replayStart(bool load,bool fast){
        (e.mode!=4||(e.strength>.012f&&(e.d.x!=0||e.d.z!=0)))&&
        (e.strength>0||(e.d.x==0&&e.d.z==0))));
    }
-   if(ok)ok=len(data.user.eye)<17000&&data.user.mode>=0&&data.user.mode<=2&&ab(data.user.yaw)<1e6f&&ab(data.user.pitch)<6.32f&&ab(data.user.v)<1000&&ab(data.user.vy)<1000;
-   if(ok)ok=U(data.dual)<=1&&U(data.riding)<=1&&U(data.guest.mode)<=2&&len(data.guest.eye)<17500&&ab(data.guest.pitch)<6.32f&&ab(data.guest.yaw)<1.e6f;
+   if(ok)ok=len(data.user.eye)<(skiptonMode?22000:18000)&&data.user.mode>=0&&data.user.mode<=2&&ab(data.user.yaw)<1e6f&&ab(data.user.pitch)<6.32f&&ab(data.user.v)<1000&&ab(data.user.vy)<1000;
+   if(ok)ok=U(data.dual)<=1&&U(data.riding)<=1&&U(data.guest.mode)<=2&&len(data.guest.eye)<(skiptonMode?22000:18000)&&ab(data.guest.pitch)<6.32f&&ab(data.guest.yaw)<1.e6f;
    if(ok){numEdits=data.count;memcpy(edits,temp,numEdits*sizeof(Command));}
    dealloc(temp);
    if(!ok)Fire06::clearPending();
    return ok;
   };
-  const char* bin=isTest?"native-check.bin":streetMode?"Bell-Street.bin":SAVE_SLOT06 ".bin";
-  const char* bak=isTest?"native-check.bak":streetMode?"Bell-Street.bak":SAVE_SLOT06 ".bak";
+  const char* bin=isTest?"native-check.bin":merseyMode?"Kingshaven.bin":skiptonMode?"Skipton.bin":streetMode?"Bell-Street.bin":SAVE_SLOT06 ".bin";
+  const char* bak=isTest?"native-check.bak":merseyMode?"Kingshaven.bak":skiptonMode?"Skipton.bak":streetMode?"Bell-Street.bak":SAVE_SLOT06 ".bak";
   bool ok=attempt(bin);
   if(!ok&&attempt(bak)){ok=true;logline("SAVE recovered from backup %s",bak);
    notice("Recovered backup London save");}
@@ -491,10 +491,11 @@ Camera guestView(){
 void leaveStreet(){
  if(!streetMode)return;
  if(user.mode==2)streetParkCar();
- streetMode=false;streetVehicleReset();Flight::reset();passengerCar=false;
+ streetMode=false;streetVehicleReset();merseyMode=skiptonMode=false;Flight::reset();passengerCar=false;
  if(split){guest={{-158,49,316},-.59f,-.17f,0,0,0,false};Actors::guest=guest.eye;}
 }
 void visitStreet(int spotId=0){
+ if(merseyMode||skiptonMode)leaveStreet();
  if(streetMode&&user.mode==2)streetParkCar();
  if(!streetMode){streetMode=true;Flight::reset();streetVehicleReset();}
  if(Flight::active())Flight::leave();
@@ -509,6 +510,28 @@ void visitStreet(int spotId=0){
   Actors::guest=guest.eye;Flight::storeGround(1);
  }
  notice(spotId==2?"Airfield   /   V near the aircraft":spotId==1?"Winterbourne Road   /   M for travel":"Bell Street    /    V vehicle    M travel    5 collapse");
+}
+static void visitRegion(bool yorkshire,V eye,V toward,const char* name){
+ bool change=!streetMode||skiptonMode!=yorkshire;
+ if(Flight::active())Flight::leave();
+ if(change){
+  leaveStreet();skiptonMode=yorkshire;merseyMode=!yorkshire;streetMode=true;
+  Flight::reset();streetVehicleReset();
+ }else if(user.mode==2)streetParkCar();
+ face(eye,toward);
+ if(!groundUser(eye,1))face(eye,toward);
+ third06[0]=third06[1]=carCab06=passengerCar=false;Flight::storeGround(0);
+ if(split){
+  if(Flight::aboard(1))Flight::releaseSeat(1);
+  if(!alongside06(user,guest))guest=user;
+  Actors::guest=guest.eye;Flight::storeGround(1);
+ }
+ notice(name);
+}
+static void skiptonTravel(int i=0){
+ constexpr V stop[]={{84,2,-164},{-78.9f,2,-136.3f},{166,2,-371},{-523.1f,2,136},{116,2,-335},{-123.5f,2,-62}};
+ constexpr float yaw[]={-.176f,-.93f,.11f,2.93f,-.135f,1.31f};
+ V p=skiptonOrigin+stop[i];visitRegion(true,p,p+forward(yaw[i]),"Skipton   /   M travel");
 }
 void toggleSplit(){
  passengerCar=false;Flight::book.parked=0;

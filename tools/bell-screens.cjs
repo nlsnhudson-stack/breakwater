@@ -5,8 +5,9 @@ const path = require('node:path')
 const {deflateSync,crc32} = require('node:zlib')
 const {availableParallelism}=require('node:os')
 const {isMainThread,Worker,workerData}=require('node:worker_threads')
-const root=path.resolve(__dirname,'..'),input=path.join(root,'native','run')
-const out=path.join(root,'screenshots'),review=path.join(root,'native','traces','previews')
+const haven=process.argv.includes('--haven')||(!isMainThread&&workerData.haven)
+const root=path.resolve(__dirname,'..'),input=path.join(root,'native',haven?'obj/kingshavenQA':'run')
+const out=path.join(root,'screenshots',haven?'Kingshaven':''),review=path.join(root,'native','traces',haven?'kingshaven':'previews')
 function chunk(kind,bytes=Buffer.alloc(0)){
  const b=Buffer.alloc(bytes.length+12)
  b.writeUInt32BE(bytes.length);b.write(kind,4);bytes.copy(b,8)
@@ -34,7 +35,7 @@ function convert(file){
   fs.writeFileSync(path.join(scale===1?out:review,(scale===1?'':scale+'-')+name),png)
  }
 }
-if(!isMainThread){workerData.forEach(convert)}
+if(!isMainThread){workerData.files.forEach(convert)}
 else {
  fs.mkdirSync(out,{recursive:true});fs.mkdirSync(review,{recursive:true})
  const files=fs.readdirSync(input).filter(f=>/^bell-[-a-z0-9]+\.tga$/.test(f)).filter(f=>{
@@ -42,6 +43,6 @@ else {
   return !fs.existsSync(dst)||fs.statSync(dst).mtimeMs<fs.statSync(path.join(input,f)).mtimeMs
  })
  const count=Math.min(6,availableParallelism(),files.length)
- for(let i=0;i<count;i++)new Worker(__filename,{workerData:files.filter((_,k)=>k%count===i)})
- console.log(files.length,'new Bell Street captures')
+ for(let i=0;i<count;i++)new Worker(__filename,{workerData:{haven,files:files.filter((_,k)=>k%count===i)}})
+ console.log(files.length,haven?'new Kingshaven captures':'new Bell Street captures')
 }

@@ -19,6 +19,8 @@ if(!$tc){throw 'LLVM tools not found. Install Android NDK r27b, or set BREAKWATE
 & node "$PSScriptRoot\..\tools\prepare-assets.cjs"
 if($LASTEXITCODE){throw 'asset input preparation'}
 New-Item -ItemType Directory -Force obj,run,traces|Out-Null
+& node ../tools/skipton.cjs
+if($LASTEXITCODE){throw 'Skipton asset preparation'}
 # Rebuild from the native asset inputs. No previous release is required.
 $refresh=$RebuildAssets -or !(Test-Path 'run/london.bin')
 foreach($pair in @(@('london','map'),@('terrain','terrain'),@('detail','detail'),@('actors','actors'),@('planes','planes'),@('weather','weather'),@('streets','streets'),@('life','bake-life'))){

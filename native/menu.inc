@@ -2,7 +2,7 @@ namespace Live::Menu {
 using namespace Type;
 #include "shops.inc"
 enum Page {NONE,HOME,PAUSE,KIT,HELP,SETTINGS,MAP,SHOPS,CONFIRM,WHEEL};
-enum Action {GO=1,PREV,NEXT,TOGGLE,OPTIONS,GUIDE,EXIT,BACK,RESUME,SANDBOX,ATLAS,SAVE,LOAD,REPLAY,RESET,TITLE,DAY,SUNSET,NIGHT,FULL,HUD,INVERT,SENSE,WEATHER,SLOW,ACCEPT,VISIT,UP,DOWN,DEMO,BOARD1,BOARD2,PILOT1,PILOT2,SANTA,FLYBY,PLAYER1,PLAYER2,TRAFFIC,FORMATION,ORIGIN1,NEAR1,AIR1,ORIGIN2,NEAR2,AIR2,MERGE_T,LAYERS_T,GPUCULL_T,STREAM_T,LIFE_T,FIRE_T,CARS_T,SAVE_T,BELL,WINTERBOURNE,FIELD,FUN_CAR_T,START=60,WEAPON=70,CAR=90,FLY=100,PLACE=110,SHOP=200};
+enum Action {GO=1,PREV,NEXT,TOGGLE,OPTIONS,GUIDE,EXIT,BACK,RESUME,SANDBOX,ATLAS,SAVE,LOAD,REPLAY,RESET,TITLE,DAY,SUNSET,NIGHT,FULL,HUD,INVERT,SENSE,WEATHER,SLOW,ACCEPT,VISIT,UP,DOWN,DEMO,BOARD1,BOARD2,PILOT1,PILOT2,SANTA,FLYBY,PLAYER1,PLAYER2,TRAFFIC,FORMATION,ORIGIN1,NEAR1,AIR1,ORIGIN2,NEAR2,AIR2,MERGE_T,LAYERS_T,GPUCULL_T,STREAM_T,LIFE_T,FIRE_T,CARS_T,SAVE_T,BELL,WINTERBOURNE,FIELD,FUN_CAR_T,START=60,WEAPON=70,CAR=90,FLY=100,PLACE=110,SHOP=200,YORK=1000000};
 static_assert(FUN_CAR_T<START);
 int page,stack[8],depth,choice=2,start=0,question,offset;
 bool titleMode,guestMap06;int launchFor;
@@ -125,6 +125,7 @@ void guestTravel06(int id){
  notice(safe?"P2    /    Arrived":"No clear space for P2");
 }
 void act(int id){
+ if(id>=YORK&&id<YORK+6){skiptonTravel(id-YORK);open(NONE);return;}
  if(guestMap06&&id>=PLACE){guestTravel06(id);open(NONE);return;}
  if(id>=SHOP){goShop(id-SHOP);open(NONE);return;}
  if(id>=PLACE){place(id-PLACE);open(NONE);return;}
@@ -161,7 +162,7 @@ void act(int id){
  case EXIT:case RESET:question=id;open(CONFIRM,true);break;
  case ACCEPT:
   if(question==EXIT){requestQuit();break;}
-  numEdits=0;replay=false;clearWorld();if(streetMode){visitStreet();open(NONE);notice("Bell Street restored");break;}spot(3);Flight::storeGround(0);if(split){guest={{-158,49,316},-.59f,-.17f,0,0,0,false};Actors::guest=guest.eye;Flight::storeGround(1);}open(NONE);notice("London restored");break;
+  numEdits=0;replay=false;clearWorld();if(skiptonMode){skiptonTravel();open(NONE);return;}if(streetMode){visitStreet();open(NONE);notice("Bell Street restored");break;}spot(3);Flight::storeGround(0);if(split){guest={{-158,49,316},-.59f,-.17f,0,0,0,false};Actors::guest=guest.eye;Flight::storeGround(1);}open(NONE);notice("London restored");break;
  case OPTIONS:open(SETTINGS,true);break;
  case GUIDE:open(HELP,true);break;
  case BACK:back();break;
@@ -301,11 +302,11 @@ void home(){
  text(x+207,y+412,s,15,pale,MONO,1);
  text(x,y+465,"START POSITION",16,pale,MONO);
  button(GO,x,y+646,414,60,"PLAY LONDON",true,true,29);
- button(BELL,x,y+599,414,41,"Bell Street    /    London test street",true,false,22);
+ button(BELL,x,y+599,202,41,"Bell Street",true,false,21);button(YORK,x+212,y+599,202,41,"Skipton",false,false,21);
  button(PREV,x,y+328,50,58,"<",false,false,30);button(NEXT,x+364,y+328,50,58,">",false,false,30);
  for(int i=0;i<6;i++)button(START+i,x+140*(i%3),y+485+57*(i/3),134,50,starts[i],i==start);
  button(SANDBOX,x,y+718,202,47,"Sandbox");button(ATLAS,x+212,y+718,202,47,"Visit London");
- button(LOAD,x,y+777,414,42,streetMode?"Load saved Bell Street":"Load saved London");
+ button(LOAD,x,y+777,414,42,skiptonMode?"Load saved Skipton":merseyMode?"Load saved Kingshaven":streetMode?"Load saved Bell Street":"Load saved London");
  button(FULL,w-845,y+35,180,47,fullScreen?"Windowed":"Fullscreen");
  button(TOGGLE,w-658,y+35,188,47,split?"Leave split screen":"Start split screen",split);
  button(GUIDE,w-462,y+35,140,47,"Controls");button(OPTIONS,w-314,y+35,140,47,"Settings");button(EXIT,w-166,y+35,94,47,"Exit");
@@ -437,7 +438,7 @@ void hudPaint(float fps){
  int w=int(widthUI),h=int(heightUI);char line[200];
  quad(26,26,334,74,ink,.85f);quad(26,26,4,74,fire);
  text(45,59,"BREAKWATER",31,paper,HEAD);
- text(343,57,streetMode?"BELL ST":"LONDON",16,peach,MONO,2);
+ text(343,57,skiptonMode?"SKIPTON":merseyMode?"KINGSHAVEN":streetMode?"BELL ST":"LONDON",16,peach,MONO,2);
  const char* mode=replay?(score?"RESTORING":"REPLAY"):slow?"SLOW":Flight::active()?"AIR":user.mode==2?"DRIVE":user.mode==1?"WALK":"FLY";
  sprintf(line,"%s    %d FPS    %d moving",mode,int(fps+.5f),Phys::moving);
  text(45,85,line,16,pale,MONO,0,296);

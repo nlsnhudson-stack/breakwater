@@ -10,18 +10,21 @@ constexpr U brick=3,metal=4,pane=5,wood=6,lit=7,leaf=8,lamp=32775,post=256,stree
 constexpr float depth=10.5f, storey=3.1f, shopRise=3.75f;
 static Box* out;static V siteOrigin;
 static int length, fixture, firstRow, built;
+static int havenBase,havenRows;
+static U* havenTapers;static int* havenKeys;
 static U* tapers;
-U taper(int row){return tapers&&row>=firstRow&&row-firstRow<built?tapers[row-firstRow]:0u;}
+U taper(int row){if(row>=havenBase&&row-havenBase<havenRows)return havenTapers[row-havenBase];return tapers&&row>=firstRow&&row-firstRow<built?tapers[row-firstRow]:0u;}
 // Keep each freestanding item on its real storey for load transfer and
 // ordinary recuts. This additional key lets a severed leg release only its
 // own chair. Nested chairs use their own key, separate from the table.
 static int* furnitureKeys;
 static int furnitureKey(int row){
+ if(row>=havenBase&&row-havenBase<havenRows)return havenKeys[row-havenBase];
  return furnitureKeys&&row>=firstRow&&row-firstRow<built?furnitureKeys[row-firstRow]:0;
 }
 struct FurnitureTag {
  int start;
- explicit FurnitureTag(U group):start(out&&group>=6300000&&group<6310000?length:-1){}
+ explicit FurnitureTag(U group):start(out&&((group>=6300000&&group<6310000)||(group>=7000000&&group<9500000))?length:-1){}
  ~FurnitureTag(){
   if(start<0)return;
   for(int i=start;i<length;i++)if(!furnitureKeys[i])furnitureKeys[i]=firstRow+start;
@@ -186,6 +189,20 @@ static void till(F f,float w,U c){
 #include "highstreet_paving.inc"
 #include "highstreet_audit.inc"
 
+#include "mersey_map.inc"
+int countHaven(){
+ int bellLength=length;out=nullptr;length=0;generateHaven();havenRows=length;length=bellLength;return havenRows;
+}
+void addHaven(int start){
+ havenBase=start;havenTapers=make<U>(havenRows);havenKeys=make<int>(havenRows);
+ auto bellOut=out;auto bellTags=furnitureKeys;auto bellRoofs=tapers;
+ int bellFirst=firstRow,bellLength=length,bellFixture=fixture;
+ firstRow=start;out=boxes+start;tapers=havenTapers;furnitureKeys=havenKeys;
+ length=0;generateHaven();
+ if(length!=havenRows||fixture>=170000)fail("Kingshaven layout count");
+ logline("HAVEN rows=%d fixtures=%d",length,fixture-95000);
+ firstRow=bellFirst;length=bellLength;fixture=bellFixture;out=bellOut;tapers=bellRoofs;furnitureKeys=bellTags;
+}
 int extra(){out=nullptr;length=0;generate({});return length;}
 void append(int first,V origin){
  siteOrigin=origin;firstRow=first;built=length;

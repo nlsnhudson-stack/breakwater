@@ -696,7 +696,7 @@ void stepStructure(){
 int ownerHit(int id){
  using namespace Structure;
  if(id<1||id>=OWNER_MAX)return 0;
- if(id>=63000&&id<63100&&ownerStart[id]<ownerStart[id+1]&&StreetBreak::source(ownerRows[ownerStart[id]])){
+ if(StreetBreak::building(id)&&ownerStart[id]<ownerStart[id+1]&&StreetBreak::source(ownerRows[ownerStart[id]])){
   StreetBreak::active=true;
   return StreetBreak::takeDown(id);
  }

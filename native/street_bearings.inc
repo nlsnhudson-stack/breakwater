@@ -2,14 +2,14 @@
 // load time. After a bearing is hit, inspect only its building. The sampling
 // grid measures support, it is never used as a mesh or a list of bodies.
 namespace StreetBreak {
-constexpr int firstOwner=63000, ownerCount=100, side=32, area=side*side, levels=8;
+constexpr int firstOwner=63000, ownerCount=95000-firstOwner, side=32, area=side*side, levels=100;
 struct Damage {
  int due,first,checks,waves,releases,highest,standing,broken;
  float weight,volume,largest;
  V point;
 };
 static Damage owners[ownerCount];
-static int queued;
+static int queued,firstDue=ownerCount,lastDue=-1;
 enum Phase { Cracking,Shearing,Descending,Scattering,PhaseCount };
 struct Cue {V p,v;float power;int material;};
 static Cue sounds[PhaseCount];
@@ -35,7 +35,8 @@ static void signal(Phase phase,V p,int m,float strength,V velocity={}){
 }
 static void reset(){
  active=false;
- for(auto& a:owners)a={};
+ for(int j=firstDue;j<=lastDue;j++)owners[j]={};
+ firstDue=ownerCount;lastDue=-1;
  for(auto& a:sounds)a={};
  for(auto& n:triggers)n=0;
  for(auto& n:fixtureDue)n=0;
@@ -56,6 +57,7 @@ static void wound(int row,V hit,float amount){
  auto& a=owners[b.group/100-firstOwner];
  int level=int(b.group%100);
  if(!a.due){
+  int ix=int(&a-owners);if(ix<firstDue)firstDue=ix;if(ix>lastDue)lastDue=ix;
   a.due=frame+8;a.first=level;a.point=hit;a.weight=0;++queued;
  }
  if(level<a.first){a.first=level;a.point=hit;a.weight=0;}
@@ -133,7 +135,7 @@ static void bearing(int row,Damage& a){
 // opening is already carried by its lintel. Redistribution is bounded by
 // both the added cantilever and the surviving seats on opposite sides.
 static void resolve(int level,int top,Damage& a){
- auto& floor=plan[level];float required=.245f+.029f*(top-level);
+ auto& floor=plan[level];float required=.245f+.029f*mn(12,top-level);
  for(int j=0;j<floor.count;j++){
   int i=floor.seats[j];auto& c=floor.cell[i];
   if(level&&plan[level-1].cell[i].failed)c.live=0;
@@ -159,7 +161,7 @@ static void resolve(int level,int top,Damage& a){
   // A partly torn deck has lost continuity on one side. Do not stack
   // the full as-built cantilever on top of another failed cantilever.
   bool torn=level&&plan[level-1].cell[i].failed;
-  float allowance=torn?.45f:1.13f-.064f*(top-level);
+  float allowance=torn?.45f:1.13f-.064f*mn(12,top-level);
   c.failed=floor.count&&after>mx(torn?.76f:1.15f,before+allowance)&&!bridge;
   if(!c.reference)c.cut=clamp(a.point.y,floor.base,floor.top);
  }
@@ -456,7 +458,7 @@ static void step(){
   changed|=freeFixture(boxes[item.first].group/100,item.first);
  }
  furniture.n=keep;
- for(int i=0;i<ownerCount;i++){
+ for(int i=firstDue;queued&&i<=lastDue;i++){
   auto& a=owners[i];if(!a.due||a.due>frame)continue;
   a.due=0;--queued;changed|=inspect(firstOwner+i,a);
  }

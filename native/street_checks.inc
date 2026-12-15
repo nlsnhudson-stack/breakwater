@@ -17,7 +17,7 @@ static void start(){
  Render::GPU::dustLookup=!opt("--math-noise");
  Stream06::enabled=!opt("--uncached");Render::StreetStream::enabled=!opt("--reupload");
  logline("BELL READY first=%d rows=%d hash=%08x player=%.2f/%.2f/%.2f particles=HIGH events=%d history=%d merge=%d compute=%d stream=%d persistent=%d",
-  streetFirst,nbox-streetFirst,streetHash,user.eye.x,user.eye.y,user.eye.z,MAX_EVENTS,Render::GPU::CAP,
+  streetFirst,havenFirstRow-streetFirst,streetHash,user.eye.x,user.eye.y,user.eye.z,MAX_EVENTS,Render::GPU::CAP,
   Merge06::enabled,GpuCull06::enabled,Stream06::enabled,Render::StreetStream::enabled);
  tick();Phys::blend=1;
 }
