@@ -185,6 +185,25 @@ static void storeFace(F f,const Plot& a,float h){
    f.b(-r+.27f,1.09f,-.236f,.144f,.41f,.052f,cream,lit);
   }
  }
+ if(a.rich&&t==Terminal){
+  // Glazed gate hall above the entrance, canopy trusses and kerb markers.
+  f.b(0,3.609f,-.07f,2*r-.316f,1.302f,.162f,0x3b647d,pane);
+  for(int k=-5;k<=5;k++){
+   f.b(k*(r-.226f)*.2f,3.531f,-.136f,.11f,1.448f,.202f,steel,metal);
+   f.b(k*(r-.226f)*.2f,4.826f,-.716f,.123f,.147f,1.57f,steel,metal);
+  }
+  f.b(0,4.965f,-.712f,2*r,.156f,1.62f,steel,metal);
+  f.b(0,4.883f,-1.523f,2*r,.134f,.087f,cream,lamp);
+  for(int j=-1;j<=1;j+=2){
+   for(int i=0;i<3;i++){
+    float x=j*(2.41f+i*1.524f);
+    f.b(x,0,-1.163f,.192f,.841f,.185f,steel,metal);
+    f.b(x,.673f,-1.163f,.199f,.103f,.194f,0xf3c340,metal);
+   }
+   f.b(j*4.136f,1.348f,-.237f,2.702f,.533f,.083f,band,metal);
+   f.text(j>0?"GATES":"CHECK IN",j*4.136f,1.491f,-.303f,.23f,chalk,1.169f);
+  }
+ }
  if(t==Pier){
   for(int j=-1;j<=1;j+=2){
    F blade=f.sub(j*(r-.428f),0,-.217f);
@@ -213,6 +232,26 @@ static void bayDoors(F f,const Plot& a,float h){
  f.b((r+prev)*.5f,0,.16f,r-prev,h,.32f,c,brick|post);
  f.b(0,h-1.007f,-.056f,2*r,.931f,.333f,band,metal);
  if(a.rich&&a.t!=Barn)f.text(a.p.title,0,h-.754f,-.249f,.465f,chalk,1.478f);
+ if(a.rich&&(a.t==Factory||a.t==Warehouse)){
+  for(int j=-1;j<=1;j+=2){
+   F panel=f.sub(j*4.754f,0,-.062f);
+   panel.b(0,2.569f,0,2.626f,1.632f,.154f,iron,metal);
+   panel.b(0,2.669f,-.089f,2.46f,1.433f,.044f,0x7892a0,pane);
+   for(int k=-1;k<=1;k++)panel.b(k*.603f,2.633f,-.129f,.053f,1.513f,.051f,steel,metal);
+   panel.b(0,3.416f,-.131f,2.467f,.053f,.054f,steel,metal);
+   panel.b(0,2.514f,-.071f,2.817f,.086f,.287f,stone);
+   panel.b(0,4.454f,-.131f,.616f,.143f,.236f,cream,lamp);
+   panel.b(j*1.368f,0,-.052f,.158f,4.98f,.249f,iron,metal);
+   for(int i=0;i<6;i++)panel.b(-j*1.487f,.259f*i,-.145f,.263f,.259f,.294f,i%2?iron:0xffc53a,metal);
+   if(a.t==Factory){
+    panel.b(0,.366f,-.105f,1.846f,1.282f,.254f,slate,metal);
+    for(int i=0;i<7;i++)panel.b(0,.458f+.169f*i,-.24f,1.597f,.069f,.093f,steel,metal);
+   }else{
+    panel.b(0,.631f,-.029f,1.272f,1.266f,.117f,band,metal);
+    panel.text("09",0,.862f,-.123f,.713f,cream,1.023f);
+   }
+  }
+ }
  if(a.t==Barn)for(int j=-1;j<=1;j+=2){
   f.b(j*4.409f,0,-.237f,2.782f,open,.134f,walnut,wood);
   for(int k=0;k<3;k++)f.b(j*4.409f,.271f+k*1.481f,-.337f,2.738f,.149f,.091f,oak,wood);

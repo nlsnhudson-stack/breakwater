@@ -95,9 +95,9 @@ static void electrics(F f,const Plot& a){
 static void forecourt(F f,const Plot& a){
  U yellow=0xffca1a;
  f.b(0,-.161f,3.077f,13.561f,.16f,6.152f,0xaca89f);
- f.b(0,3.573f,2.75f,13.631f,.351f,5.429f,chalk,metal);
- f.b(0,3.749f,2.75f,13.631f,.247f,5.429f,yellow,metal);
- f.b(0,3.574f,.031f,13.633f,.119f,.048f,red,metal);
+ f.b(0,3.573f,2.869f,13.631f,.351f,5.429f,chalk,metal);
+ f.b(0,3.749f,2.869f,13.631f,.247f,5.429f,yellow,metal);
+ f.b(0,3.574f,.15f,13.633f,.119f,.048f,red,metal);
  for(int j=-1;j<=1;j+=2){
   F p=f.sub(j*2.764f,0,2.843f);
   p.b(0,0,0,1.439f,.127f,4.154f,stone);
@@ -121,6 +121,15 @@ static void forecourt(F f,const Plot& a){
   }
  }
  if(a.rich){
+  // Red-edged scallop on the yellow forecourt valance.
+  F logo=f.sub(0,3.465f,.11f);
+  logo.b(0,0,0,1.621f,1.159f,.094f,chalk,metal);
+  logo.b(0,.113f,-.046f,.756f,.247f,.037f,red,metal);
+  for(int i=-3;i<=3;i++){
+   float h=.779f-.041f*i*i;
+   logo.b(i*.159f,.273f,-.053f,.164f,h,.034f,red,metal);
+   logo.b(i*.159f,.355f,-.073f,.116f,h-.134f,.03f,yellow,lit);
+  }
   F sign=f.sub(-5.883f,0,.697f);
   sign.b(0,0,0,1.344f,2.811f,.267f,chalk,metal);
   sign.b(0,2.277f,-.137f,1.348f,.533f,.054f,yellow,metal);

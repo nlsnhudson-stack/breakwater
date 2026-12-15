@@ -69,6 +69,9 @@ struct Plot {
 static Plot plot(int type,int seed,bool rich){
  int n=int(hash(U(seed)^U(type*197))%1000000)+11;
  Spec p=plans[type];
+ // Use an independent seed stream for the skyline so width and height
+ // vary separately, with identical envelopes in both levels of detail.
+ if(type==Sky)p.floors=23+int(hash(U(seed)^2303u)%18);
  // Branches keep the same stock and lettering. Their bay widths, joinery,
  // end displays and the state of the surrounding masonry follow the site.
  p.half+=.018f*(int(hash(n+27)%21)-10);
@@ -81,9 +84,12 @@ static Plot plot(int type,int seed,bool rich){
 #include "mersey_buildings_shops.inc"
 #include "mersey_buildings_civic.inc"
 #include "mersey_buildings_shell.inc"
+#include "mersey_buildings_details.inc"
 static void fit(F f,const Plot& a,int level,float h){
  int t=a.t,n=a.n+level*37;float r=a.half();
  if(a.house())homeRooms(f,a,level);
+ else if(!level&&(t==Council||t==Apartments))residentialLobby(f,a);
+ else if(!level&&a.tower())towerLobby(f,a);
  else if(t<=Lofts)apartment(f,a,level);
  else if(t<=Agent){
   if(!level)trading(f,a);
@@ -91,6 +97,7 @@ static void fit(F f,const Plot& a,int level,float h){
   else apartment(f,a,level);
  }else if(a.shed())works(f,a,level);
  else publicRooms(f,a,level);
+ if(!level)groundDetails(f,a);
  bool pendant=t==Local||t==Bistro||t==Church||(a.house()&&n%3);
  for(int j=-1;j<=1;j+=2)for(int i=0;i<2;i++){
   if(t==Sky&&level%4&&i)continue;
