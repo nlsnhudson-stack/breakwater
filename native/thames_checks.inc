@@ -10,8 +10,65 @@ static Camera sight(int j){
  V eye=b.m.p+M::xyz(b,{.32f,.14f,M::Kit::beam[M::type(j)]+2.75f});
  return look(eye,eye-M::Helm::right(b.m.dir));
 }
+static void harbour(){
+ numEdits=0;clearWorld();tick();M::sync(simTick);
+ for(int j=P::nShips;j<M::total();j++){
+  auto& b=M::fleet.boats[j];int v=M::vessel(j),k=M::type(j);
+  check(k==8-(j-P::nShips)&&M::select(k)==j&&!b.freeHull&&M::Helm::clear(b.m,v),
+        "outer Thames mooring, vessel type and full hull clearance");
+  auto start=b.m;waitFrames(8);
+  check(ab(b.m.p.x-start.p.x)<.0001f&&ab(b.m.p.z-start.p.z)<.0001f,"no drift while moored");
+  char name[64];sprintf(name,"thames-harbour-%d",k);
+  BellQA::frame(FleetQA::broadside(j,k==7?-1.f:1.f),name);
+  auto c=sight(j);face(c.eye,c.eye+c.dir);press('V');
+  check(M::active()&&M::pilot()==j&&b.freeHull,"board at mooring");
+  press('V');check(!M::active()&&user.mode==1,"step onto Thames bank");
+  press('V');check(M::active()&&M::pilot()==j,"retake helm from bank");
+  int steer=k==7?'A':'D';
+  keys['W']=keys[steer]=true;inputSample06(1.f/60);waitFrames(120);
+  keys['W']=keys[steer]=false;inputSample06(1.f/60);
+  check(M::active()&&len(b.m.p-start.p)>.65f&&ab(b.m.yaw)>.0001f&&M::Helm::clear(b.m,v),
+        "mooring released, accelerating and steering");
+  for(int stop=1;stop<=M::OnDeck::count;stop++){
+   press('G');check(M::fleet.seat.walk.deck==stop&&Actors::riding<0,"Thames onboard room");
+   V before=M::fleet.seat.walk.foot;
+   keys['W']=true;
+   for(int i=0;i<7;i++){inputSample06(1.f/60);waitFrames(1);}
+   keys['W']=false;
+   check(M::fleet.seat.walk.deck==stop&&len(before-M::fleet.seat.walk.foot)>.045f,"walk inside Thames ship");
+  }
+  logline("THAMES HARBOUR slot=%d type=%d x=%.1f z=%.2f moved=%.3f yaw=%.4f rooms=%d",
+   j,k,start.p.x,start.p.z,len(start.p-b.m.p),b.m.yaw,M::fleet.seat.walk.deck);
+  if(j==M::total()-1){
+   auto snapshot=M::fleet;save();M::reset();replayStart(true,true);check(replay,"read Thames berths");
+   for(int i=0;i<750&&replay;i++)waitFrames(1);
+   check(!replay&&M::pilot()==j&&M::fleet.seat.walk.deck==M::OnDeck::count,
+         "Thames bridge seat restored");
+   for(int i=P::nShips;i<M::total();i++)
+    check(!memcmp(&snapshot.boats[i],&M::fleet.boats[i],sizeof b),"all three released hulls restored");
+  }
+  press('V');check(!M::fleet.seat.walk.deck&&M::active(),"leave room for helm");
+  press('F');check(!M::active(),"leave Thames ship");
+ }
+ // A breach belongs to the mapped marine template, never a rail actor.
+ for(int j=P::nShips;j<M::total();j++){
+  pointCamera(sight(j),false,true);check(aimRow==M::tag(j),"harbour panel hit");
+  Toy::selected=1;check(Toy::use(4),"harbour pulse");waitFrames(5);
+  check(M::fleet.boats[j].damage.count,"harbour hull damaged");
+ }
+ auto previous=M::fleet.boats[P::nShips+1];
+ Menu::act(Menu::HAVEN);tick();
+ check(merseyMode&&M::total()==36&&!M::active(),"independent river fleet");
+ Menu::place(4);tick();check(!merseyMode&&!M::active()&&M::fleet.boats[P::nShips+1].damage.count==previous.damage.count,"London wreck retained");
+ clearWorld();tick();
+ for(int t=0;t<9;t++){
+  Menu::act(Menu::THAMES_HELM+t);tick();
+  check(M::active()&&M::type(M::pilot())==t,"London helm menu");
+ }
+ logline("THAMES HARBOUR PASS moorings=3 rooms=18");
+}
 static void run(){
- check(!streetMode&&!merseyMode&&M::total()==P::nShips,"London district");
+ check(!streetMode&&!merseyMode&&M::total()==P::nShips+3,"London district");
  Menu::open(Menu::NONE);numEdits=0;replay=false;clearWorld();tick();M::sync(simTick);
  U mask=0;
  for(int j=0;j<P::nShips;j++){
@@ -33,7 +90,7 @@ static void run(){
  BellQA::frame(FleetQA::broadside(london),"thames-dusk");
  Menu::act(Menu::DAY);
  if(opt("--boat-perf")){FleetQA::benchmark("thames",london);return;}
- // Last vessel exercises the third word of the lazy replay mask.
+ // Last lane vessel exercises the third word of the lazy replay mask.
  int j=P::nShips-1,id=P::berth+j;
  auto& a=Actors::states[id];auto& b=M::fleet.boats[j];auto& other=Actors::states[P::berth];
  V neighbor=other.p;
@@ -66,5 +123,6 @@ static void run(){
  while(!M::Hull::sunk(b.damage)&&elapsed<5700){waitFrames(1);elapsed++;if(elapsed==420)BellQA::frame(FleetQA::broadside(j),"thames-flood");}
  check(M::Hull::sunk(b.damage)&&a.hidden&&!M::active()&&!serviceBusy(),"Thames sunk hull and evacuation");
  logline("THAMES PASS ships=%d classes=%u helm=%d sink_s=%.2f",P::nShips,mask,j,elapsed/60.f);
+ harbour();
 }
 }

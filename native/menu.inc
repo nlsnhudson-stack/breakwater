@@ -439,7 +439,7 @@ void panel(){
   const int stops[]={PLACE+2,PLACE+10,PLACE+11,PLACE+1,PLACE+7,LONDON_LOT};
   for(int i=0;i<6;i++)button(stops[i],x+i%3*251,y+289+i/3*63,241,53,i==5?"Regent Cinema":places[stops[i]-PLACE],i==5,false,20);
   text(x,y+456,"03    /    TAKE THE HELM",16,peach,MONO);
-  for(int i=0;i<6;i++)button(THAMES_HELM+i,x+i%3*251,y+474+i/3*58,241,49,Marine::names[i],false,false,19);
+  for(int i=0;i<9;i++)button(THAMES_HELM+i,x+i%3*251,y+469+i/3*54,241,46,Marine::names[i],false,false,19);
   button(VISIT,x,y+643,288,48,"London shop directory");
  }else if(page==ARRIVALS){
   text(x,y+150,"KINGSHAVEN    /    CITY, COAST AND COUNTRYSIDE",17,peach,MONO);

@@ -5,7 +5,16 @@ namespace Thames {
 namespace P=Actors::Passage;
 namespace M=Marine;
 static bool loose(int j){return !streetMode&&M::fleet.boats[j].freeHull;}
-static Actors::Helm::Motion scheduled(int j){
+static Actors::Helm::Motion scheduled(int j,int tick){
+ if(j>=first){
+  const auto& mooring=quay[j-first];
+  // Moored hulls heave at the same phase and rate as the released
+  // helm. The first powered step picks up that motion without a jump.
+  float lag=M::Helm::hulls[M::type(j)].lag;
+  float phase=Actors::wrap((tick/60.f)*(1.42f-.25f*lag),M::Helm::tau);
+  float y=M::Helm::waterline()+.06f*sinf(phase+mooring.vessel);
+  return {{mooring.x,y,mooring.z},{1,0,0},0,0,0,phase};
+ }
  const auto& a=Actors::states[P::berth+j];
  return {a.p,a.dir,a.speed};
 }
@@ -46,8 +55,22 @@ static void publish(){
  }
 }
 static bool canPilot(int j){
- return !Actors::dents[P::berth+j].disabled&&!Actors::states[P::berth+j].hidden&&
-        !M::Hull::sunk(M::fleet.boats[j].damage)&&M::station(j).y>=M::Helm::waterline()-.17f;
+ if(j<first&&(Actors::dents[P::berth+j].disabled||Actors::states[P::berth+j].hidden))return false;
+ const auto& b=M::fleet.boats[j];
+ return !M::Hull::sunk(b.damage)&&M::at(b,M::Hull::helm(M::vessel(j))).y>=M::Helm::waterline()-.17f;
+}
+static int alongside(V eye){
+ M::sync(simTick);
+ int nearest=-1;float best=4.65f*4.65f;
+ for(int j=first;j<count;j++){
+  const auto& b=M::fleet.boats[j];
+  V p=M::relative(b,eye-b.m.p);int t=M::type(j);
+  if(p.y<0||p.y>M::Kit::height[t]+2.f)continue;
+  float x=mx(0,ab(p.x)-M::Kit::length[t]),z=mx(0,ab(p.z)-M::Kit::beam[t]);
+  float d=x*x+z*z;
+  if(d<best&&canPilot(j)){best=d;nearest=j;}
+ }
+ return nearest;
 }
 static bool onDeck(){return !streetMode&&Deck::on(Actors::riding);}
 static void walk(int j){
@@ -57,7 +80,7 @@ static void walk(int j){
 // from vessels. Check a nearby deck or an unobstructed line of sight.
 static bool inRange(){
  if(streetMode||Flight::active()||watching)return false;
- if(Deck::nearest(user.eye,4.65f*4.65f)>=0)return true;
+ if(Deck::nearest(user.eye,4.65f*4.65f)>=0||alongside(user.eye)>=0)return true;
  Camera c=getCamera();float d=190;V n;
  ray(c.eye,c.dir,d,n);
  return M::trace(c.eye,c.dir,d,n)>=0;

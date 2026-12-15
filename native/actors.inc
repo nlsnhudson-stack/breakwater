@@ -7,6 +7,7 @@
 // through the same recorded edit path as an impact.
 namespace Live { static void release06(V ground,V f,float speed,U mesh,U mask,U rgb); }
 namespace Live::Thames {static bool loose(int j);static void draw(int j,float d2);}
+namespace Live::Marine {static void draw();}
 namespace Actors {
 struct Route { U first,count;float duration,radius;V centre; };
 struct PointKey { V pos;float t; };
@@ -1827,5 +1828,6 @@ void draw(){
    vehicles++;
   }
  }
+ if(!streetMode)Live::Marine::draw(); // outer Thames moorings only
 }
 }

@@ -1,6 +1,19 @@
 // One fleet owns ship traffic, the helm, moving interiors and flood damage.
 // Included in Live after ray and service controls, before the edit dispatcher.
-namespace Thames {static Actors::Helm::Motion scheduled(int j);static void publish();}
+namespace Thames {
+// Berths have no road-traffic IDs. Keep the original Passage array
+// untouched so every saved car, ship and rail actor retains its identity.
+constexpr int first=Actors::Passage::nShips;
+struct Berth {int vessel;float x,z;};
+constexpr Berth quay[]={
+ {first+2,4900,-76},     // trawler, north bank
+ {first+1,4700,70.75f}, // cargo, south bank
+ {first,4610,-65}       // liner, north bank
+};
+constexpr int count=first+int(sizeof(quay)/sizeof(quay[0]));
+static Actors::Helm::Motion scheduled(int j,int tick);
+static void publish();
+}
 namespace Marine {
 namespace Lines=HighStreet::Haven::Lines;
 namespace Kit=Actors::MarineKit;
@@ -8,12 +21,15 @@ namespace Helm=Actors::Helm;
 namespace Hull=Actors::Hull;
 #include "mersey_on_deck.inc"
 constexpr int count=Lines::boats+4;
-constexpr int capacity=count>Actors::Passage::nShips?count:Actors::Passage::nShips;
+constexpr int capacity=count>Thames::count?count:Thames::count;
 static_assert(capacity<=80,"marine hit IDs must precede car IDs");
 static bool enabled(){return merseyMode||!streetMode;}
-static int total(){return merseyMode?count:Actors::Passage::nShips;}
+static int total(){return merseyMode?count:Thames::count;}
 constexpr const char* names[]={"Open launch","Motor cruiser","River clipper","Tour boat","Harbour tug","Freight barge","Cruise liner","Cargo ship","Fishing trawler"};
-static int vessel(int j){return !merseyMode?j:(j==21||j==24)?Kit::first+2:j<Lines::boats?Lines::vessel(j):Kit::first+(j>=Lines::boats+2);}
+static int vessel(int j){
+ if(!merseyMode)return j<Thames::first?j:Thames::quay[j-Thames::first].vessel;
+ return (j==21||j==24)?Kit::first+2:j<Lines::boats?Lines::vessel(j):Kit::first+(j>=Lines::boats+2);
+}
 static int type(int j){return Kit::craft(vessel(j)).type;}
 struct Boat {
  Helm::Motion m;
@@ -49,7 +65,7 @@ static void region(bool haven){
 }
 static void reset(){release();fleet={};stamp=-1;Hull::clear();}
 static Helm::Motion scheduled(int j,int tick){
- if(!merseyMode)return Thames::scheduled(j);
+ if(!merseyMode)return Thames::scheduled(j,tick);
  float t=tick/60.f;
  if(j<Lines::boats){
   auto a=Lines::ship(j,t);
@@ -79,7 +95,8 @@ static Actors::Model model(const Boat& b){
 }
 static void draw(){
  sync(simTick);
- for(int j=0;j<count;j++){
+ // London route craft already use the actor density and draw loop.
+ for(int j=merseyMode?0:Thames::first;j<total();j++){
   auto& b=fleet.boats[j];if(Hull::sunk(b.damage))continue;
   V p=b.m.p;float d=dot(p-camera.eye,p-camera.eye);
   if(d>3100*3100||!inView(p-camera.eye,Kit::length[type(j)]+Kit::height[type(j)]+12,d))continue;
@@ -223,7 +240,7 @@ static void board(int j){
  sync(simTick);if(U(j)>=U(total())||Hull::sunk(fleet.boats[j].damage))return;
  alight();release();watching=false;third06[0]=false;
  fleet.seat.driver=j+1;fleet.seat.pitch=-.072f;fleet.boats[j].freeHull=1;
- follow();notice(!merseyMode?"Thames   /   WASD helm   G deck   C view   V leave":
+ follow();notice(!merseyMode&&j<Thames::first?"Thames   /   WASD helm   G deck   C view   V leave":
   type(j)>=6?"WASD   Helm     G   Explore decks     C   View     V   Leave":"WASD   Helm     Space   Brake     C   View     V   Leave");
 }
 static void depart(bool freeView){
@@ -274,12 +291,17 @@ static bool read(H f,const char* path){
  checkpoint={};
  if(Save06::atPayloadEnd(f,path))return true;
  U header[3];
- if(!enabled()||!get(f,header,sizeof header)||header[0]!=signature||header[1]!=bytes()||
-    header[2]!=U(total())||!get(f,&checkpoint,bytes())||!Save06::atPayloadEnd(f,path))return false;
+ if(!enabled()||!get(f,header,sizeof header)||header[0]!=signature)return false;
+ // A pre-harbour Thames snapshot ends after the last route actor.
+ // Its missing berths stay zeroed and are placed by sync() on restore.
+ U slots=header[2];
+ if((slots!=U(total())&&(merseyMode||slots!=Thames::first))||
+    header[1]!=sizeof(Seat)+slots*sizeof(Boat)||
+    !get(f,&checkpoint,header[1])||!Save06::atPayloadEnd(f,path))return false;
  auto& s=checkpoint.seat;
- if(U(s.driver)>U(total())||U(s.inside)>1||!(ab(s.offset)<12&&ab(s.pitch)<1.58f)||
+ if(U(s.driver)>slots||U(s.inside)>1||!(ab(s.offset)<12&&ab(s.pitch)<1.58f)||
     !validWalker(s.walk,s.driver?vessel(s.driver-1):0))return false;
- for(int j=0;j<total();j++){
+ for(int j=0;j<int(slots);j++){
   auto& b=checkpoint.boats[j];int v=vessel(j);
   if(U(b.freeHull)>1||U(b.delay)>20||!Hull::valid(b.damage,v))return false;
   if(!b.freeHull&&(s.driver==j+1||b.damage.count||Hull::sunk(b.damage)))return false;

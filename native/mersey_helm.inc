@@ -33,7 +33,7 @@ static bool valid(const Motion& m,int vessel){
  V at=m.p-merseyOrigin;
  namespace Lines=HighStreet::Haven::Lines;
  bool bounds=merseyMode?U(vessel)<MarineKit::first+3&&ab(at.x)<Lines::westEast&&
-   at.z> -Lines::northLimit&&at.z<Lines::southLimit:U(vessel)<MarineKit::first&&thames(m.p);
+   at.z> -Lines::northLimit&&at.z<Lines::southLimit:U(vessel)<MarineKit::first+3&&thames(m.p);
  return bounds&&ab(m.p.y-waterline())<.08f&&
    ab(m.dir.y)<.001f&&ab(dot(m.dir,m.dir)-1)<.002f&&ab(m.speed)<=45&&ab(m.sway)<=20&&
    ab(m.yaw)<=3&&m.phase>=0&&m.phase<tau;

@@ -1,8 +1,9 @@
 namespace Marine {
 static int select(int kind){
  sync(simTick);int best=-1;float range=1.e9f;
- for(int j=0;j<count;j++){
+ for(int j=0;j<total();j++){
   auto& b=fleet.boats[j];if(type(j)!=kind||Hull::sunk(b.damage))continue;
+  if(!merseyMode&&!Thames::canPilot(j))continue;
   float score=len(b.m.p-user.eye)+(b.damage.count?30000:0);
   if(score<range){best=j;range=score;}
  }
@@ -30,7 +31,7 @@ static bool wantsBoard(){
  int j=trace(c.eye,c.dir,d,n);
  if(!merseyMode&&j<0){
   int actor=Deck::nearest(user.eye,4.65f*4.65f);
-  if(actor>=0)j=actor-Actors::Passage::berth;
+  j=actor>=0?actor-Actors::Passage::berth:Thames::alongside(user.eye);
  }else if(j<0){
   float best=4.65f;
   for(int k=0;k<count;k++){
@@ -55,7 +56,7 @@ static bool controls(float dt){
   return true;
  }
  if(pressed['C']||tap(16384))seat.inside=!seat.inside;
- if(!merseyMode&&(pressed['G']||tap(128))){Thames::walk(j);return true;}
+ if(!merseyMode&&j<Thames::first&&(pressed['G']||tap(128))){Thames::walk(j);return true;}
  bool next=type(j)>=6&&(pressed['G']||tap(128));
  float dx=dragX*.0036f*sensitivity+dt*(2.f*(!split)*(keys[39]-keys[37])+2.68f*axisPad(pad.rx));
  float dy=(-dragY*.0036f*sensitivity+dt*2.68f*axisPad(pad.ry))*(invertLook?-1.f:1.f)+dt*1.67f*(!split)*(keys[38]-keys[40]);
