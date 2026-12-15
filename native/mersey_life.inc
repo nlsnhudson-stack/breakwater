@@ -42,6 +42,22 @@ static void transit(){
 // independent of visibility, including for opposing split-screen cameras.
 static void pedestrians(){
  using namespace Actors;
+ namespace Village=HighStreet::Haven::Villages;
+ for(int i=0;i<Village::footCount;i++){
+  if(len(Village::paths[i].p[0]-camera.eye)>290)continue;
+  for(int j=0;j<4;j++){
+   U seed=HighStreet::hash(13487*i+251*j);
+   V p,f;float s=simTick*(.016f+.007f*Phys::noise(seed))+j*24+seed%13;
+   if(!Village::pedestrian(i,s,(j%2-.5f)*.58f,p,f))continue;
+   V v=p-camera.eye;float d=dot(v,v);
+   if(d<.63f||d>129*129||!inView(v,2,d))continue;
+   float y=floorY(p+V{0,.232f,0},.49f);if(y<p.y-.16f)continue;
+   p.y=y;if(!StreetLife::clear(p))continue;
+   State a={};a.p=p;a.moving=true;a.dir=f;a.stride=s*5.71f;
+   Model m={p,f,{-f.z,0,f.x},atan2f(-f.z,f.x)};
+   walkModel(m,{0,4,0,seed,0},a,d<68*68,seed%13);++people;
+  }
+ }
  for(int i=0;i<HighStreet::Haven::walkCount;i++){
   auto& line=HighStreet::Haven::walks[i];
   if(len(line.o-camera.eye)>245)continue;

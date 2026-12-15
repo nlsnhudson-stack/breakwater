@@ -1,18 +1,7 @@
-// Village greens sit along the country through roads. Farm tracks meet
-// gates, with wide headlands left clear for vehicles.
+#include "mersey_villages.inc"
 static void countryside(){
+ Villages::places();
  for(int side=-1;side<=1;side+=2){
-  for(int v=0;v<3;v++){
-   float z=(v-1)*1920,x=side*3880;
-   F local=site(x,z);
-   local.b(0,-.094f,38,181,.102f,57,0x799351,1);
-   for(int j=-5;j<=5;j++){
-    plot(local.sub(15*j,0,12),j==-2?18:j==0?36:j==2?13:0);
-    plot(local.sub(15*j,0,-12,2),j==1?14:0);
-   }
-   for(int j=-3;j<=3;j++)tree(local.sub(19*j,0,-48).item(),j+v*13,1.67f);
-   boards(local.sub(-99,0,6,3),side>0?"ELMWICK":"ASHBURY",teal);
-  }
   for(int j=-3;j<=4;j++){
    if(!j)continue;
    float z=304*j,x=side*(2560+95*((j+4)%4));
