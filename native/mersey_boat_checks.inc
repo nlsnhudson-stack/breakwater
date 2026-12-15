@@ -61,6 +61,44 @@ static void bilges(int v){
  Hull::step(wet,v,.5f);Hull::clear();Hull::step(resumed,v,.5f);
  check(Hull::valid(wet,v)&&!memcmp(&resumed,&wet,sizeof wet),"rebuild inlets and resume identically");
 }
+// 40 seconds of the actual Thames simulation at 60 ticks per second.
+// The recorded camera moves around the mapped liner, without posing it.
+static void foundering(){
+ check(isTest&&!streetMode&&W==1280&&Ht==720,"Thames reel settings");
+ Menu::open(Menu::NONE);Menu::act(Menu::DAY);numEdits=0;clearWorld();tick();M::sync(simTick);
+ int j=M::select(6);check(j>=0&&M::type(j)==6,"Thames liner");
+ auto& b=M::fleet.boats[j];constexpr int ticks=2400,bytes=1280*720*3;
+ H file=openf("foundering.bgr",true);B* data=make<B>(bytes);
+ check(valid(file)&&Audio::beginReel(ticks),"Thames reel audio");
+ bool splitSeen=false;float peak=0;
+ for(int k=0;k<ticks;k++){
+  if(k==90)check(M::cut(j,{46.15f,0,11.3364f},4),"liner bow breach");
+  tick();Phys::blend=1;
+  float t=k/60.f;
+  float half=M::Kit::length[6];
+  V focus=b.m.p;float s=clamp((t-9.f)/12.f,0.f,1.f);
+  s=s*s*(3-2*s);
+  float x=half*(.72f-.031f*t),y=half*(.414f+.158f*sinf(t*.16f));
+  V eye=focus+M::xyz(b,{x,y,half*(1.47f-.39f*s)});
+  V aim=focus+M::xyz(b,{-half*.267f*s,6.1f+7.4f*sinf(clamp((t-7)*.135f,0,3.14f)),0});
+  auto c=look(eye,aim);c.tanHalfY=.468f;
+  M::sounds(c);Audio::reelTick(c,events,eventCount);
+  if(!(k&1)){
+   render(c,false,0,0);
+   glReadPixels(0,0,W,Ht,0x80e0,0x1401,data);
+   check(!overflowCount&&!glGetError()&&put(file,data,bytes)&&SwapBuffers(dc),"liner capture");
+  }
+  eventCount=0;
+  if(!splitSeen&&Hull::parted(b.damage)){
+   splitSeen=true;logline("LINER split=%.2f",t);
+  }
+  peak=mx(peak,Hull::place(b.damage,{-half*.94f,3,0}).y);
+ }
+ closef(file);dealloc(data);
+ check(Audio::endReel("foundering.wav"),"liner reel sound");
+ logline("LINER REEL stern=%.2f split=%d sunk=%d",peak,splitSeen,int(Hull::sunk(b.damage)));
+ check(peak>10&&splitSeen&&Hull::sunk(b.damage),"liner foundering");
+}
 static void swimCheck(){
  for(int map=0;map<2;map++){
   if(map)Menu::act(Menu::HAVEN);
@@ -90,6 +128,7 @@ static void swimCheck(){
  logline("SWIM PASS London and Kingshaven");
 }
 static void run(){
+ if(opt("--foundering")){foundering();return;}
  if(opt("--swim-check")){swimCheck();return;}
  Menu::act(Menu::HAVEN);Menu::act(Menu::DAY);tick();Phys::blend=1;
  Menu::open(Menu::MAP);Menu::act(Menu::CATALOGUE);Menu::act(Menu::TABGROUP+5);
