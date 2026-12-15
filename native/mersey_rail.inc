@@ -26,6 +26,10 @@ static void transport(){
  rail(site(-300,-1920,1,-7.43f),4320,true,false);
  for(int i=-4;i<=4;i++){
   float z=i*480.f;F p=site(-302,z,1,-6.57f);
+  p.b(16,5.424f,-5,32,.136f,10,0x776e63);p.b(74,5.424f,-5,44,.136f,10,0x776e63);
+  p.b(42,5.424f,-2.25f,20,.136f,4.5f,0x776e63);
+  block(-319,.001f,z+39,14,.053f,46,0xb1a799,0);
+  block(-313,.001f,z+56,22,.053f,6,0xb1a799,0);
   p.b(48,-1.39f,-5,96,1.39f,10,0xb1a897);
   p.b(48,.002f,-.35f,96,.027f,.19f,0xf7bc21);
   p.b(48,0,-9.88f,96,5.6f,.244f,0xd8ceb6,brick);
@@ -47,6 +51,7 @@ static void transport(){
    top.b(0,0,j*2.02f,.12f,3.3f,.12f,iron,metal);
   }
   F sign=top.sub(0,0,0,1);
+  sign.text("UNDERGROUND",0,2.89f,.108f,.355f,chalk);
   sign.b(0,2.7f,0,4.4f,.8f,.18f,navy,metal);
   sign.text("UNDERGROUND",0,2.89f,-.108f,.355f,chalk);
  }

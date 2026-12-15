@@ -36,6 +36,7 @@ static void footway(F f,int count,int style,U seed){
   postBox(f.sub(9,.138f,-2.31f).item());
   cycles(f.sub(74,.138f,-2.24f));
  }
+ Props::streetscape(f,seed,style);
  if(walkCount<1024)walks[walkCount++]=f.sub(0,.14f,-.68f);
 }
 static void strip(F f,int style,int key){
@@ -128,7 +129,7 @@ static void city(){
  mark(3,-2640,-2806);mark(4,-790,3424,2);mark(5,780,3476,2);
  mark(6,112,3463);mark(7,-780,468);mark(8,300,-12);
  mark(9,1020,948);mark(10,-1740,1536,0,26);mark(11,-540,228);
- mark(12,540,12,2);mark(13,-300,492,2);mark(14,965,3468);
+ mark(12,540,12,2);mark(13,-252,492,2);mark(14,965,3468);
  countryside();
  for(int t=0;t<40;t++)if(!sample[t].owner)fail("Missing Kingshaven type");
  if(out)logline("HAVEN developments=%d homes_and_shops_rows=%d landmarks=%d walks=%d",buildingN,detailRows,landmarkN,walkCount);

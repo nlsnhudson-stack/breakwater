@@ -17,7 +17,9 @@ static float hill(float x,float z){
 }
 #include "mersey_roads.inc"
 #include "mersey_rail.inc"
+#include "mersey_props.inc"
 #include "mersey_districts.inc"
+#include "mersey_quarters.inc"
 #include "mersey_country.inc"
 static void terrain(){
  for(int j=-80;j<58;j++)for(int i=-88;i<88;i++){
@@ -32,8 +34,8 @@ static void terrain(){
   bool tube=(i==-6||i==-5)&&j>=-32&&j<40;
   if(tube){
    block(i==-6?-336:-264,-7.4f,z,48,7.35f,60,ground);
-   block(-300,-8.55f,z,24,1.2f,60,0x5f574a);
    if(i==-6){
+    block(-300,-8.55f,z,24,1.2f,60,0x5f574a);
     bool stairs=(j%8==0);
     if(stairs){
      block(-295,-1,z,14,.95f,60,ground);
@@ -44,9 +46,9 @@ static void terrain(){
   }else block(x,-6,z,60,5.95f,60,tint(ground,int(s%7)-3));
   if(beach||tube)continue;
   // Outer hill belts leave the through roads and village terraces at grade.
-  if(ab(x)>3300&&ab(z)<3250&&ab(z)>270&&ab(ab(z)-1920)>210&&ab(ab(x)-4020)>190){
+  if(ab(x)>3300&&ab(z)<2650&&ab(z)>270&&ab(ab(z)-1920)>210&&ab(ab(x)-4020)>190){
    float edge=mn(mn(ab(x)-3300,ab(ab(x)-4020)-190),mn(ab(z)-270,ab(ab(z)-1920)-210));
-   float h=mn(.28f*edge,65+32*sinf(x*.0037f)+21*cosf(z*.0048f)+10*sinf((x+z)*.021f));
+   float h=mn(mn(.28f*edge,.25f*(2650-ab(z))),65+32*sinf(x*.0037f)+21*cosf(z*.0048f)+10*sinf((x+z)*.021f));
    if(h>.3f)block(x,-.06f,z,60,h,60,tint(0x7d924c,int(s%27)-14));
   }
  }
@@ -61,4 +63,5 @@ static void terrain(){
  }
 }
 }
-static void generateHaven(){fixture=95000;Haven::terrain();Haven::roads();Haven::transport();Haven::city();}
+static void generateHaven(){fixture=95000;Haven::terrain();Haven::roads();Haven::transport();Haven::city();Haven::neighbourhoods();Haven::embankment();Haven::seaside();
+ if(out)logline("HAVEN total plots=%d details=%d",Haven::buildingN,Haven::detailRows);}

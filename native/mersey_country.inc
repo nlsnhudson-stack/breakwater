@@ -35,12 +35,12 @@ static void countryside(){
  }
  // Break up the belts with clearings. The trunk and crown volumes are
  // individually cuttable and use Bell Street's close foliage expansion.
- for(int i=0;i<80;i++){
-  U h=hash(2548*i+7);float x=(i%2?-1:1)*(2250+h%957),z=int(hash(h)%4600)-1900;
+ for(int i=0;i<173;i++){
+  U h=hash(2548*i+7);float x=(i%2?-1.f:1.f)*(2250+h%957),z=int(hash(h)%4600)-1900;
   if(ab(z)<146||ab(z-1920)<142||ab(z+1920)<146||ab(z-840)<148||ab(z-2400)<90)continue;
   for(int j=0;j<256;j++){
    U r=hash(h+j*43);
-   float u=x+(int(r%16)-7.5f)*9.15f+((r>>12)%19)*.26f;
+   float u=x+(int(j%16)-7.5f)*9.15f+((r>>12)%19)*.26f;
    float v=z+(j/16-7.5f)*9.17f+((r>>23)%19)*.23f;
    if(ab(u)<2175||ab(u)>3260||ab(v-1920)<28||ab(v-840)<40)continue;
    if(ab(v)<1380&&ab(u)<3025)continue;
