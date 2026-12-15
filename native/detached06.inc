@@ -86,6 +86,6 @@ static void release06(V ground,V f,float speed,U mesh,U mask,U rgb){
   CarCuts::sever(Coach::streetType(mesh),ground,f,speed,mask);return;
  }
  if(streetMode)rgb=Coach::Street::plan(mesh).colour;
- Command cmd={simTick,-9,ground,{atan2f(-f.z,f.x),clamp(speed,-100,100),float(Coach::type06(mesh))},0,float(mask),int(rgb&0xffffffu)};
+ Command cmd={simTick,-9,ground,{atan2f(-f.z,f.x),clamp(speed,-100,100),float(!streetMode&&Actors::LondonTraffic::road(mesh)?Coach::streetType(mesh):Coach::type06(mesh))},0,float(mask),int(rgb&0xffffffu)};
  edits[numEdits++]=cmd;detached06(cmd);
 }

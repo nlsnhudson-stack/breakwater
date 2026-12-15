@@ -36,6 +36,7 @@ static bool read(H f){
  for(int i=0;i<nAgents;i++){
   auto& s=population[i];U route=seeds[i].route;
   if(!(sq(s.p)<1.e9f&&sq(s.dir)<2&&ab(s.t)<1.e6f&&ab(s.speed)<500&&ab(s.cruise)<500&&ab(s.dwell)<111000&&ab(s.stamp)<111000&&ab(s.check)<111000&&ab(s.hold)<111000&&ab(s.panic)<111000&&ab(s.stride)<1.e8f&&s.sign>=-1&&s.sign<=1))return false;
+  if(i>=nFleet&&!Casualties::valid(s))return false;
   if(i<nRoad){
    auto& l=lanes[route];if((s.light&&s.light>=l.nLights)||(s.bay&&s.bay>=l.nBays))return false;
   }

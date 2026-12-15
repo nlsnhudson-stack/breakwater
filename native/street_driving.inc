@@ -45,7 +45,7 @@ static void setMotion(V v){
 }
 static void transfer(V velocity,V after,V arm){
  auto basis=axes(user.yaw);auto& t=wheelState.tyres;
- V change=basis.back(after-velocity),r=basis.back(arm);float m=mass(spec(motorChoice).mesh)*(funCarMode?funMass:1.f);
+ V change=basis.back(after-velocity),r=basis.back(arm);float m=mass(spec(motorChoice).mesh)*(streetMode&&funCarMode?funMass:1.f);
  float lever=(r.x*change.z-r.z*change.x)/mx(1.6f,m*1.2f);
  t.rate=clamp(t.rate+clamp(.058f*lever,-.58f,.58f),-2.52f,2.52f);
  t.pitchRate=clamp(t.pitchRate+.125f*change.x,-2.1f,2.1f);

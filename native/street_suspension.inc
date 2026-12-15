@@ -2,6 +2,7 @@
 // end of each axle. Sample points on the radius are raised by the tyre arc.
 // A small object touching the leading arc compresses the spring progressively.
 static float climbHeight(const Type& t){
+ if(!streetMode)return londonClimb;
  return clamp(Coach::Street::plan(t.mesh).radius*.84f,.267f,.374f);
 }
 static void surface(Axles& a,const Type& t,V p,V f,V right,V h,int* row){
@@ -19,7 +20,7 @@ static void surface(Axles& a,const Type& t,V p,V f,V right,V h,int* row){
  h.x+=radius+.08f;h.z+=radius+.08f;h.y=.95f;
  V centre=p+V{0,reach-h.y,0};
  query(centre,h,[&](int j){
-  const Box& b=boxes[j];if(b.flags&16384)return;
+  const Box& b=boxes[j];if((b.flags&16384)||(!streetMode&&(b.flags&255)==8))return;
   float y=b.p.y+b.s.y*.5f;
   if(y>p.y+reach&&!Terrain::ignore(j))return;
   for(int i=0;i<4;i++){
@@ -43,6 +44,7 @@ static void surface(Axles& a,const Type& t,V p,V f,V right,V h,int* row){
   }
   auto& b=Phys::bodies[id];
   if(!Phys::together(b.p-centre,b.ext+h))continue;
+  if(!streetMode&&b.material==8&&!b.vehicle)continue;
   bool fixed=b.pinned||b.core;
   if(!fixed&&!b.asleep&&(b.v.y>1.15f||b.v.y< -1.8f||dot(b.v,b.v)>19.f))continue;
   V vertical=b.r.back({0,1,0});

@@ -52,6 +52,11 @@ namespace Audio {void init(){}void update(Camera,Puff*,int,int,float,float){}voi
 // ground footprints in the same per-eye constants as the local light sources.
 void Render::GPU::carLighting(Frame& data){
  using namespace Live;
+ if(!streetMode&&user.mode==2){
+  auto& t=Coach::Street::plan(Road::spec(motorChoice).mesh);V dir=forward(user.yaw);
+  data.streetCar[0]={user.eye-V{0,1.132f,0},t.l};
+  data.streetCar[1]={{dir.x,wheelState.panel.disabled?0.f:1.f,dir.z},t.w};return;
+ }
  if(!Actors::streetInstalled)return;
  int packed=0;for(int j=0;j<Actors::streetCars;j++){
   int i=Actors::nRoad+j;
@@ -444,8 +449,12 @@ namespace Live {
 #include "mersey_boat_checks.inc"
 #include "thames_checks.inc"
 #include "london_borough_checks.inc"
+#include "london_light_checks.inc"
+#include "london_road_checks.inc"
 #include "london_drive_checks.inc"
 #include "london_parked_checks.inc"
+#include "london_crowd_checks.inc"
+#include "london_flee_checks.inc"
 #include "showcase_checks.inc"
 #include "mersey_santa_checks.inc"
 #if __has_include("mersey_air_checks.inc")
@@ -602,7 +611,7 @@ void play(){
 #endif
 extern "C" void mainCRTStartup(){
  initApp();double load=now();isTest=opt("--test")!=nullptr;
- Jobs::init();screen();loadCity();Details::setup();ClutterHouses::prepare();Visibility06::prepare();Terrain::init();Phys::init();Actors::init();if(!Render::init())fail("renderer");Type::init();Coach::init();if(!Flight::init())fail("Aircraft data");Audio::init();Flight::reset();Holiday::reset(false);
+ Jobs::init();screen();loadCity();Details::setup();ClutterHouses::prepare();Visibility06::prepare();Terrain::init();Phys::init();Actors::init();if(!Render::init())fail("renderer");Type::init();Coach::init();Coach::Street::init();Live::Road::streetSetup();if(!Flight::init())fail("Aircraft data");Audio::init();Flight::reset();Holiday::reset(false);
  if(opt("--split"))toggleSplit();
  logline("READY load_ms %.2f",1000*(now()-load));
 #ifdef TEST_NATIVE06
@@ -613,8 +622,12 @@ extern "C" void mainCRTStartup(){
  #if __has_include("mersey_air_checks.inc")
  else if(opt("--showcase"))Showcase::run();
  else if(opt("--boroughs"))BoroughQA::run();
+ else if(opt("--london-light"))LondonLightQA::run();
+ else if(opt("--london-roads"))LondonRoadQA::run();
  else if(opt("--london-drive"))LondonDriveQA::run();
  else if(opt("--london-parked"))LondonParkedQA::run();
+ else if(opt("--london-crowd"))LondonCrowdQA::run();
+ else if(opt("--london-flee"))LondonFleeQA::run();
  else if(opt("--thames-boats"))ThamesQA::run();
  else if(opt("--haven-boats"))FleetQA::run();
  else if(opt("--haven-air"))havenAirChecks();

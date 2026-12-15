@@ -156,6 +156,7 @@ int ray(V o,V dir,float &dist,V &normal,const Flight::State* skip=nullptr){
 #include "services.inc"
 #include "save06.inc"
 #include "mersey_fleet.inc"
+#include "london_people.inc"
 #include "thames_fleet.inc"
 #include "water_swim.inc"
 Camera walkView06(Camera eye,int who,float range=3.05f){
@@ -189,10 +190,8 @@ Camera getCamera(){
  V aim=forward(user.yaw,user.pitch);
  if(user.mode!=2)return walkView06(look(user.eye,user.eye+aim),0);
  float heading=user.yaw+driveLookYaw;
- if(carCab06){if(streetMode)return streetCarCamera(heading);V eye=user.eye+V{0,.15f,0}+forward(user.yaw)*.35f;return look(eye,eye+forward(heading,driveLookPitch));}
- if(streetMode)return streetChase(heading);
- V p=user.eye+V{0,motorChoice==8?2.7f:.65f,0},dir=-forward(heading,driveLookPitch-.397628f);float range=motorChoice==8?16.f:7.6f;V n;
- ray(p,dir,range,n);return look(p+dir*mx(.5f,range-.28f),user.eye+forward(heading)*4.2f);
+ if(carCab06)return streetCarCamera(heading);
+ return streetChase(heading);
 }
 void pointCamera(Camera cam,bool cursor,bool vehicles=false,const Flight::State* skip=nullptr){
  aimDir=cam.dir;
@@ -200,6 +199,7 @@ void pointCamera(Camera cam,bool cursor,bool vehicles=false,const Flight::State*
  aimDist=385;aimRow=ray(cam.eye,aimDir,aimDist,aimNormal,skip);
  if(vehicles){int car=Actors::trafficRay(cam.eye,aimDir,aimDist,aimNormal);if(car>=0)aimRow=-100-car;
   int boat=Marine::trace(cam.eye,aimDir,aimDist,aimNormal);if(boat>=0)aimRow=Marine::tag(boat);
+  if(People::pick(cam.eye,aimDir,aimDist,aimNormal))aimRow=-13;
  }
  aimPoint=cam.eye+aimDir*aimDist;aimSource=aimRow==-2?Phys::raySource:aimRow;focusOwner=aimSource>=0?int(boxes[aimSource].group/100):0;
 }
@@ -216,6 +216,7 @@ void clearWorld(bool restoring=false){
  Holiday::reset(restoring);Audio::reset();Fire06::reset();
  Flight::reset();motorReset();Toy::clear();passengerCar=false;
  memset(removed,0,nbox);Phys::reset();Phys::dirty=true;Terrain::reset();alight();Render::reset();Actors::reset();
+ if(!streetMode)Actors::Staff06::reset();
  if(streetMode)streetVehicleReset();
  simTick=toolHits=eventCount=0;totalEvents=0;pause=slow=false;
 }
@@ -257,6 +258,7 @@ int execute(Command cmd,bool remember){
  else if(cmd.id>0&&cmd.id<OWNER_MAX)n=Phys::ownerHit(cmd.id);
  else if(!cmd.id)n=Phys::impact(cmd.p,cmd.strength,cmd.d,cmd.energy,cmd.mode)+(cmd.energy<=0?Flight::airportHit(cmd.p,cmd.strength):0);
  if(!cmd.id&&(cmd.mode==2||(cmd.mode==1&&cmd.energy>=.7f)))n+=Terrain::burst06(cmd.p,cmd.strength);
+ if(!cmd.id)n+=People::impact(cmd);
  if(n){
   if(remember)edits[numEdits++]=cmd;
   toolHits+=n;
@@ -307,7 +309,7 @@ void save(){
  Record data={0x42574338,mapIdentity(),U(numEdits),U(simTick),user,stateHash(),guest,int(split),int(passengerCar)};
  auto files=saveNames();const char *tmp=files.tmp,*bin=files.bin,*bak=files.bak;
  H f=openf(tmp,true);
- bool ok=valid(f)&&put(f,&data,sizeof data)&&put(f,edits,numEdits*sizeof(Command))&&Flight::writeState(f)&&motorWrite(f)&&Holiday::write(f)&&Fire06::write(f)&&Marine::write(f)&&FlushFileBuffers(f);
+ bool ok=valid(f)&&put(f,&data,sizeof data)&&put(f,edits,numEdits*sizeof(Command))&&Flight::writeState(f)&&motorWrite(f)&&Holiday::write(f)&&Fire06::write(f)&&People::write(f)&&Marine::write(f)&&FlushFileBuffers(f);
  closef(f);
  if(ok)ok=Save06::appendFooter(tmp);
  if(ok)ok=Save06::install(tmp,bin,bak);
@@ -316,7 +318,7 @@ void save(){
 }
 void replayStart(bool load,bool fast){
  if(replay)return;
- Marine::checkpoint={};
+ Marine::checkpoint={};People::recorded=false;
  Record data={0x42574337,cityHash,U(numEdits),U(simTick),user,stateHash(),guest,int(split),int(passengerCar)};
  if(load){
   // Try the current save, then the .bak rotated in by the last save.
@@ -336,7 +338,7 @@ void replayStart(bool load,bool fast){
     )&&data.count<=8192&&data.ticks<6048000&&
     get(f,temp,data.count*sizeof(Command))&&
     Flight::readState(f,data.tag==0x42574336)&&motorRead(f)&&Holiday::read(f)&&
-    (data.tag!=0x42574338||(Fire06::readPending(f)&&Marine::read(f,path)));
+    (data.tag!=0x42574338||(Fire06::readPending(f)&&People::read(f,path)&&Marine::read(f,path)));
    closef(f);
    for(U i=0;ok&&i<data.count;i++){
     auto& e=temp[i];ok=(e.id>=-1||e.id==-8||e.id==-7||e.id==-6||e.id==-3||e.id==-4||e.id==-5||(e.id<=-100&&e.id> -100-Actors::nCars))&&e.id<OWNER_MAX&&e.tick>=0&&U(e.tick)<=data.ticks&&(i==0||e.tick>=temp[i-1].tick)&&ab(e.p.x)<15000&&ab(e.p.y)<15000&&ab(e.p.z)<(skiptonMode?21000:17000)&&e.strength>=0&&e.strength<=((e.id==-5||e.id==-4)?1000:100)&&((e.mode>=0&&e.mode<=2)||(e.id==-8&&(e.mode==5||((e.mode==3||e.mode==4||e.mode>=6&&e.mode<=8)&&e.p.z>4992.f)))||(!e.id&&e.mode==4&&e.strength<=1.0f&&e.energy>0)||(!e.id&&e.mode==5&&e.strength<=4&&e.energy>0))&&e.energy>=0&&e.energy<1e6f&&(e.id==-4?(e.d.x>0&&e.d.x<OWNER_MAX*100.f&&e.d.y>=0&&e.d.y<=700):len(e.d)<=(e.id<0?17000.f:1000.f));
@@ -366,7 +368,7 @@ void replayStart(bool load,bool fast){
   if(!ok){notice("No compatible native save");return;}
  }
  if(!numEdits&&!load&&!Tape::ready()){notice("Make a change first");return;}
- if(!load){Marine::checkpoint=Marine::fleet;Flight::remember();motorRemember();Holiday::remember();Fire06::clearPending();}else Holiday::reset(false);
+ if(!load){Marine::checkpoint=Marine::fleet;People::remember();Flight::remember();motorRemember();Holiday::remember();Fire06::clearPending();}else Holiday::reset(false);
  guestDestination=data.guest;dualDestination=data.dual;rideDestination=data.riding;
  destination=data.user;expected=data.digest;stopTick=data.ticks;replayIndex=0;
  clearWorld(true);replay=true;score=fast?1:0;if(load)user=destination;
@@ -380,7 +382,7 @@ void replayCommands(){
  if(simTick>=stopTick){
   U digest=stateHash();logline("REPLAY tick=%d edits=%d hash=%08x expected=%08x match=%d",simTick,numEdits,digest,expected,digest==expected);
   notice(digest==expected?"Damage restored":"Replay differs from recording");
-  user=destination;replay=false;Flight::restore();motorRestore();Holiday::restore();Fire06::applyPending();Marine::restore();
+  user=destination;replay=false;Flight::restore();motorRestore();Holiday::restore();Fire06::applyPending();Marine::restore();People::restore();
   guest=guestDestination;passengerCar=rideDestination;split=Actors::secondView=dualDestination;Actors::guest=guest.eye;
  }
 }
@@ -406,6 +408,7 @@ void tick(){
  Monitor06::frame.contacts+=Phys::contacts;
  #endif
  Actors::update(1.f/60,user.eye);
+ if(!streetMode)Actors::Staff06::tick(1.f/60);
  if(live&&!streetMode)Marine::advance();
  Fire06::step(1.f/60,simTick);
  #ifdef TEST_NATIVE06
@@ -428,7 +431,7 @@ void travel(float dt,float fwd,float side,bool boost,bool jump,int who){
  bool car=user.mode==2;
  if(!car&&Swim::move(who,dt,dir*fwd+right*side,boost,jump))return;
  bool follow=!car&&user.grounded&&len(user.eye-lastFallEye06[who])<.01f;
- V priorFoot=user.eye-V{0,h,0};
+ V priorFoot=user.eye-V{0,h,0};float entrySpeed=ab(user.v);
  if(!car&&jump&&user.grounded){user.vy=5.35f;user.grounded=false;}
  V motion=car?motorDrive(dt,fwd,side,boost,keys[32]||jump):(dir*fwd+right*side)*(boost?8.8f:4.6f);
  // A departing rider inherits the moving deck's horizontal velocity.
@@ -465,7 +468,8 @@ void travel(float dt,float fwd,float side,bool boost,bool jump,int who){
    if(!replay&&len(dx)>.00001f&&Phys::pieces)execute({simTick,-3,pos,norm(dx),0},true);
   }
  }
- if(streetMode&&car){
+ if(car){
+  People::drive(priorFoot,dt,entrySpeed);
   streetRide(dt,priorFoot);
   return;
  }
@@ -497,6 +501,7 @@ void travel(float dt,float fwd,float side,bool boost,bool jump,int who){
  lastFallEye06[who]=user.eye;
 }
 #include "motoring.inc"
+#include "london_driver_contacts.inc"
 #include "flight.inc"
 #include "tape05.inc"
 #include "respawn06.inc"

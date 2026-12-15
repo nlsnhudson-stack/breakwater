@@ -144,7 +144,7 @@ struct HullSweep {
  void object(V p,const Phys::Basis& r,V k,Contact hit){
   V ext=r.extent(k);
   if(!Phys::together(p-centre,extent+ext))return;
-  auto& body=Coach::Street::live(Coach::type06(kind));
+  auto& body=Coach::Street::live(Coach::streetType(kind));
   V lower=p-ext,upper=p+ext;
   // Reject zones in local space before testing the individual cells.
   V local=to.b.back(p-to.foot),reach=Phys::mag(to.b.back(to.foot-from.foot));

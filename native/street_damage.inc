@@ -9,7 +9,35 @@ struct History {
  float engine,mount[4],seam[24];
 };
 static History past[Coach::modelCount];
-static void reset(){memset(past,0,sizeof(past));resetCuts();}
+// Bell has one destructible shell per model. London reuses its immutable
+// sources but owns separate cut pieces and stresses. Journal the owner,
+// since a replay can cross districts without visiting the original map.
+constexpr int LondonKit=1<<25;
+static History londonPast[18];
+static Cells::Car londonCells[18];
+static int activeLondon=-1;
+struct LondonShell {
+ int id=-1;
+ void exchange(){
+  auto tmp=Cells::bank[id];Cells::bank[id]=londonCells[id];londonCells[id]=tmp;
+  auto h=past[id];past[id]=londonPast[id];londonPast[id]=h;
+ }
+ LondonShell(int type,bool london){
+  if(!london||activeLondon>=0||type<9||type>=18)return;
+  id=type;auto& car=londonCells[id];
+  if(!car.source.n){
+   Cells::prepare(id);
+   car.source=Cells::bank[id].source;car.original=Cells::bank[id].original;
+   Cells::restore(car);
+  }
+  activeLondon=id;exchange();
+ }
+ ~LondonShell(){if(id>=0){exchange();activeLondon=-1;}}
+};
+static void reset(){
+ memset(past,0,sizeof(past));memset(londonPast,0,sizeof(londonPast));resetCuts();
+ for(auto& car:londonCells)if(car.changed)Cells::restore(car);
+}
 static const Plan& model(int type){
  if(type>=18)return plan(Cars06::merseyFirst+type-18);
  for(auto& t:fleet)if(Coach::streetType(t.kind)==type)return t;
@@ -17,7 +45,9 @@ static const Plan& model(int type){
 }
 static bool valid(const Command& e){
  if(!(e.d.z>=9&&e.d.z<(merseyMode?Coach::modelCount:18)&&int(e.d.z)==e.d.z&&int(e.d.z)!=16&&
-     ab(e.d.x)<3.15f&&ab(e.d.y)<=100&&len(e.p)<18000&&U(e.mode)<=0x1ffffff))return false;
+     ab(e.d.x)<3.15f&&ab(e.d.y)<=100&&len(e.p)<18000&&U(e.mode)<=0x3ffffff))return false;
+ if((e.mode&LondonKit)&&e.d.z>=18)return false;
+ if(e.id==-11&&e.mode==LondonKit&&e.energy==0)return e.strength==0&&e.d.y==0;
  if(e.id==-11)return e.energy>=1&&e.energy<=16777215&&U(e.energy)==e.energy&&e.strength==0;
  if(!(e.strength>=0&&e.strength<=16777215&&e.energy>=0&&e.energy<=16777215&&
       U(e.strength)==e.strength&&U(e.energy)==e.energy))return false;
@@ -73,8 +103,12 @@ static void stress(int type,V lo,V hi,float severity,U missing,bool lip){
 static void apply(const Command& e){
  int type=int(e.d.z);
  if(!Coach::shells[type].available)init();
+ LondonShell owner(type,(e.mode&LondonKit)!=0);
  auto& t=model(type);auto& a=past[type];
  if(e.id==-11){
+  if(e.mode==LondonKit&&e.energy==0){
+   a={};Cells::restore(Cells::bank[type]);return;
+  }
   U zones=U(e.energy)&~a.off; a.off|=zones;
   if(zones)streetSevered(type,e.p,e.d.x,e.d.y,t.colour,zones);
   a.hash=Phys::mix(a.hash+zones+419u);return;
@@ -88,18 +122,30 @@ static void apply(const Command& e){
 static U digest(){
  U h=0;
  for(int i=9;i<Coach::modelCount;i++)if(past[i].hash)h=Phys::mix(h^past[i].hash^U(i));
+ for(int i=9;i<18;i++)if(londonPast[i].hash)h=Phys::mix(h^londonPast[i].hash^U(i+LondonKit));
  return h;
+}
+// London V and menu spawns create a fresh player car. Replay this boundary
+// as well, so old debris remains in the world without re-cutting its replacement.
+static void replaceLondon(U mesh){
+ int type=Coach::streetType(mesh);
+ if(streetMode||replay||type>=18||numEdits>=8192)return;
+ if(!londonPast[type].cuts&&!londonPast[type].off)return;
+ auto& e=edits[numEdits++];
+ e={simTick,-11,{},{0,0,float(type)},0,0,LondonKit};apply(e);
 }
 static void sever(int type,V foot,V f,float speed,U release){
  if(!release||replay||numEdits>=8192)return;
  auto& e=edits[numEdits++];
  e={simTick,-11,foot,{atan2f(-f.z,f.x),clamp(speed,-100,100),float(type)},0,float(release),0};
+ if(activeLondon==type)e.mode|=LondonKit;
  apply(e);
 }
 static void slice(int type,V foot,V f,float speed,V lo,V hi,U missing){
  if(numEdits>=8192)return;
  auto& e=edits[numEdits];
  e={simTick,-10,foot,{atan2f(-f.z,f.x),clamp(speed,-100,100),float(type)},float(pack(lo)),float(pack(hi)),int(missing)};
+ if(activeLondon==type)e.mode|=LondonKit;
  if(!valid(e))return;
  ++numEdits;apply(e);
 }
