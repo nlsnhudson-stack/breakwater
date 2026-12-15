@@ -82,7 +82,7 @@ static void detached06(const Command& cmd){
 }
 static void release06(V ground,V f,float speed,U mesh,U mask,U rgb){
  if(!mask||replay||numEdits>=8192)return;
- if(streetMode&&Coach::Street::cutAway(Coach::streetType(mesh))){
+ if(streetMode&&(Cars06::mersey(mesh)||Coach::Street::cutAway(Coach::streetType(mesh)))){
   CarCuts::sever(Coach::streetType(mesh),ground,f,speed,mask);return;
  }
  if(streetMode)rgb=Coach::Street::plan(mesh).colour;

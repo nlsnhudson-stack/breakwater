@@ -214,7 +214,7 @@ static bool streetBlocked(V foot,float yaw,bool placement,bool* loose){
  for(int j=0;j<Actors::nNear;j++){
   int id=Actors::neighbours[j];auto& a=Actors::states[id];
   if(a.hidden||Actors::riding==id)continue;
-  U kind=Actors::seeds[id].kind;if(kind>=12||kind==4)continue;
+  U kind=Actors::seeds[id].kind;if(Cars06::ship(kind)||kind==4)continue;
   U gone=Actors::dents[id].missing;
   scan.other(parkedPose(a.p,a.dir,kind,gone),kind,gone,id);
  }

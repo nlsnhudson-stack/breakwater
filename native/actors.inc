@@ -308,9 +308,12 @@ inline int phase(U id,U leg){
  return t<11.1f?2:t<13.5f?1:t>31?3:0;
 }
 #include "waterways.inc"
-inline float halfLength(U k){return streetMode&&k<12?Coach::Street::plan(k).l:k>=12?Passage::length[k-12]:k==4?.25f:k==1?5.24f:k==5||k==6?24.1f:k==3?2.55f:2.37f;}
-inline float halfWidth(U k){return streetMode&&k<12?Coach::Street::plan(k).w:k>=12?Passage::beam[k-12]:k==4?.23f:k==1?1.22f:k==5||k==6?1.51f:.97f;}
-constexpr int streetCars=8;
+inline float halfLength(U k){return (Cars06::mersey(k)||(streetMode&&k<12))?Coach::Street::plan(k).l:Cars06::ship(k)?Passage::length[k-12]:k==4?.25f:k==1?5.24f:k==5||k==6?24.1f:k==3?2.55f:2.37f;}
+inline float halfWidth(U k){return (Cars06::mersey(k)||(streetMode&&k<12))?Coach::Street::plan(k).w:Cars06::ship(k)?Passage::beam[k-12]:k==4?.23f:k==1?1.22f:k==5||k==6?1.51f:.97f;}
+static_assert(Cars06::merseySlots<=parkCount);
+static int streetCars=8;
+static bool merseyStored;
+
 static bool streetStored,streetInstalled;
 static int firstCar(){return streetMode?nRoad:0;}
 static int endCars(){return streetMode?nRoad+streetCars:nCars;}
@@ -328,7 +331,7 @@ bool suspended[9];
 // at this position. Empty cells and distant render pages are not evidence.
 bool supportLost(V at,float reach){
  int firstX=cell(at.x-reach),lastX=cell(at.x+reach);
- int firstZ=cell(at.z-reach),lastZ=cell(at.z+reach);
+ int firstZ=cellZ(at.z-reach),lastZ=cellZ(at.z+reach);
  bool lost=false;
  for(int z=firstZ;z<=lastZ;z++)for(int x=firstX;x<=lastX;x++){
   int g=z*AX+x;
@@ -419,7 +422,10 @@ V carPoint(const Route& r,const TrainClock& tr,float t,float metres){
  return sample(r,wrap(target,r.duration),dir,moving);
 }
 void reset(){
- streetStored=false;streetInstalled=false;
+ if(streetInstalled&&states)for(int j=0;j<streetCars;j++)
+  seeds[nRoad+j]={0,parking[j].kind,parking[j].rgb,U(j)*2654435761u,0};
+ merseyStored=streetStored=streetInstalled=false;
+ streetCars=skiptonMode?0:merseyMode?Cars06::merseySlots:8;
  vehicles=people=nNear=incidentCursor=0;riding=-1;clockTime=0;
  memset(danger,0,sizeof(danger));memset(suspended,0,sizeof(suspended));
  if(!states)return;
@@ -502,7 +508,8 @@ struct ParkRide06 {
 };
 static ParkRide06 parkRide06(U kind,U missing){
  ParkRide06 a{};
- if(!streetMode||!(missing&0xf00000u)||kind>=12)return a;
+ if(!streetMode||!(missing&0xf00000u)||Cars06::ship(kind))return a;
+ missing=Cars06::wheelMask(kind,missing);
  auto& t=Coach::Street::plan(kind);
  float travel=clamp(t.radius*.65f,.202f,.285f);
  float corner=mn(.302f,travel*1.19f),h[4]={};
@@ -527,7 +534,7 @@ inline V localHit(int i,V p){
  return q;
 }
 inline float shellHeight(U k){
- if(streetMode&&k<12)return Coach::Street::plan(k).roof;
+ if(Cars06::mersey(k)||(streetMode&&k<12))return Coach::Street::plan(k).roof;
  if(k>=12)return Passage::height[k-12];
  return k==1?4.26f:k==3?2.84f:k==8?1.95f:k==10||k==2||k==9?1.83f:k==7?1.36f:k==11?1.48f:1.56f;
 }
@@ -568,7 +575,8 @@ int trafficHit(int i,V q,float strength,bool collision=false,bool legacyCollisio
  bool halted=d.disabled;
  d.add(q,clamp(.33f+strength*.169f,.38f,2.32f));
  U kind=seeds[i].kind;
- if(kind<12){
+ if(!Cars06::ship(kind)){
+  if(Cars06::mersey(kind))a.committed=false;
   d.disabled=halted;
   U mask=tear06(d,kind,q,7.8f*strength,collision,legacyCollision);
   if(mask)shed06.add({a.p,a.dir, mx(6.f,a.speed+strength*1.6f),kind,mask,colour06(seeds[i])});
@@ -724,7 +732,7 @@ bool secondView;V guest;
 // off momentum over time so smoke trails behind a passing vehicle.
 static void enginePlume(V ground,V f,V velocity,U kind,const Damage& damage,int tick){
  const auto& t=Coach::Street::plan(kind);
- bool bus=streetMode&&kind==1;
+ bool bus=streetMode&&Cars06::bus(kind);
  float forward=halfLength(kind)*(bus?-.973f:.74f);
  float height=streetMode?t.belt-.08f:.82f;
  float heat=damage.fire;
@@ -789,7 +797,7 @@ void update(float dt,V player){
    // Terminal events shed panels as physical debris through the recorded
    // release path; a blast also damages and panics nearby traffic, which
    // can chain-ignite a leaking neighbour.
-   if(seed.kind<12&&(damage.fire>0||damage.fuel>0)){
+   if(!Cars06::ship(seed.kind)&&(damage.fire>0||damage.fuel>0)){
     int event=stepCarFire06(damage,mn(elapsed,.25f));
     bool near=sq(a.p-player)<110.f*110.f||(secondView&&sq(a.p-guest)<110.f*110.f);
     int tickPhase=int(clockTime*60.f);
@@ -821,7 +829,7 @@ void update(float dt,V player){
       }
       for(int n=0;n<nNear;n++){
        int j=neighbours[n];
-       if(j==i||seeds[j].kind>=12||states[j].hidden)continue;
+       if(j==i||Cars06::ship(seeds[j].kind)||states[j].hidden)continue;
        float d2=sq(states[j].p-a.p);
        if(d2>20.f*20.f)continue;
        float dist=__builtin_sqrtf(d2);
@@ -1120,6 +1128,33 @@ void roadWheel(Model m,float x,float r,float track,int side,float distance,bool 
  }else for(int j=0;j<3;j++)m.part(0,r,side*.132f,r*1.18f,r*.68f,.018f,alloy,4,j*1.0472f);
 }
 unsigned displayRows(char c);
+// A compact seated pose uses the same block rig as pedestrians. The
+// rider disappears from the vehicle on dismount or driver evacuation.
+static void havenDriver(Model m,U k,float metres){
+ auto& plan=Coach::Street::plan(k);
+ bool bike=Cars06::bike(k),pedal=Cars06::design(k)==Cars06::Bicycle;
+ bool bus=Cars06::bus(k);
+ float seat=plan.seat,z=bike?0.f:bus?.535f:.407f;
+ float y=bike?plan.belt+.054f:bus?(Cars06::design(k)==Cars06::CoachBus?1.23f:.95f):plan.belt*.559f+.07f;
+ float shoulder=bike?.173f:.016f;
+ U coat=pedal?0xffbe3c:bike?0x273c55:bus?0x304362:0x414b55,skin=0xc78355;
+ m.damage=nullptr;
+ m.line(seat,y,seat+shoulder,y+.427f,z,.224f,.354f,coat);
+ m.part(seat+shoulder,y+.574f,z,.206f,.236f,.208f,skin);
+ m.part(seat+shoulder-.024f,y+.685f,z,.236f,.102f,.233f,bike?0xccccca:0x422b22);
+ if(bike&&!pedal)m.part(seat+shoulder+.063f,y+.603f,z,.182f,.096f,.246f,0x162033,4);
+ for(int side=-1;side<=1;side+=2){
+  float handZ=z+side*(bike?.254f:.15f);
+  m.line(seat+shoulder,y+.396f,seat+(bike?.542f:.348f),bike?1.067f:y+.292f,handZ,.1f,.099f,coat);
+  m.part(seat+(bike?.542f:.348f),bike?1.067f:y+.29f,handZ,.108f,.093f,.081f,bike?0x1c252f:skin);
+  if(!bike)continue;
+  float turn=pedal?side*.124f:0.f,legZ=.195f*side;
+  float footX=-.073f+turn*cosf(metres*1.88f),footY=.375f+turn*sinf(metres*1.88f);
+  m.line(seat,y,.138f,footY+.324f,legZ,.14f,.132f,0x293543);
+  m.line(.138f,footY+.324f,footX,footY,legZ,.113f,.11f,0x293543);
+  m.part(footX+.029f,footY,legZ,.235f,.087f,.106f,0x151b23);
+ }
+}
 bool sculpture(Model m,const Seed& src,const State& a,U body){
  float d=sq(m.p-camera.eye);
  if(!streetMode&&d>124*124&&!(m.damage&&m.damage->missing))return false;
@@ -1127,7 +1162,7 @@ bool sculpture(Model m,const Seed& src,const State& a,U body){
  int type=Coach::type06(k);
  Coach::Instance instance{m.p,m.f.x,m.f.z,float(body&0xffffff),m.steer,
   m.damage?Cars06::packCrumple(m.damage->crumple):0.f,
-  m.pitch,float(a.brake),float(a.parked)};
+  m.pitch,float(a.brake),float(a.parked&&!a.committed)};
  instance.bank=m.r.y;
  instance.pad[0]=m.damage?float(m.damage->missing):0;
  instance.pad[1]=Coach::bay06(type);instance.pad[2]=streetMode&&Coach::Street::cutAway(type)?-1.f:Coach::belt06(type);
@@ -1243,7 +1278,11 @@ bool sculpture(Model m,const Seed& src,const State& a,U body){
   }
   instance.pad[1]=halfLength(k)/2.35f;
   instance.rgb=float(Coach::Street::plan(k).colour);
-  Coach::cars[type].batch[0].add(instance);++Coach::submittedCars;
+  if(Cars06::mersey(k)&&a.committed){
+   instance.turn=a.check;
+   if(d<108*108)havenDriver(m,k,a.stride);
+  }
+  Coach::cars[Coach::Street::drawType(k)].batch[0].add(instance);++Coach::submittedCars;
   return true;
  }
  Coach::cars[type].batch[d<26*26?0:d<56*56?1:2].add(instance);++Coach::submittedCars;
@@ -1605,14 +1644,13 @@ void shipTitle(Model m,int j){
   if(clear)display(m.p+m.f*offset.x+m.r*(s*offset.z)+V{0,offset.y,0},m.f,text,.236f,0xfff3ce,s);
  }
 }
-void train(Model m,const Seed& src,const State&a,bool detail){
- const auto& tr=trains[&a-states-nCars];const auto& r=routes[src.route];
+template<class Point>void trainCars(Model m,const Seed& src,const State&a,bool detail,const TrainClock& tr,Point point){
  bool metro=src.kind==5;
  U body=0xf2efe2,ink=0x173044,glass=0x5486a0,stripe=src.rgb;
  for(int k=-1;k<=1;k++){
   float x=k*16.25f;
-  V centre=carPoint(r,tr,a.t,x);
-  V front=norm(carPoint(r,tr,a.t,x+4)-carPoint(r,tr,a.t,x-4));
+  V centre=point(x);
+  V front=norm(point(x+4)-point(x-4));
   if(sq(front)<.5f)front=a.dir;
   m={centre,front,{-front.z,0,front.x},atan2f(-front.z,front.x)};
   bool close=detail&&sq(m.p-camera.eye)<130*130;
@@ -1682,6 +1720,11 @@ void train(Model m,const Seed& src,const State&a,bool detail){
    if(k)m.part(k*7.98f,.92f,.89f*s,.138f,.232f,.24f,k==1?0xffedcb:0xdf321b,lamp);
   }
  }
+}
+
+void train(Model m,const Seed& src,const State&a,bool detail){
+ const auto& tr=trains[&a-states-nCars];const auto& r=routes[src.route];
+ trainCars(m,src,a,detail,tr,[&](float x){return carPoint(r,tr,a.t,x);});
 }
 
 // Venue positions use the same absolute shift clock as the original city.
@@ -1761,9 +1804,9 @@ void draw(){
   // Rank-faded density: full population inside the old range, a stable
   // hash-selected fraction beyond it (buses/signals reach furthest).
   auto densityClass=pedestrian?NpcDensity06::Pedestrian:rail?NpcDensity06::Rail:
-    src.kind>=12?NpcDensity06::Ship:src.kind==1?NpcDensity06::Bus:NpcDensity06::Vehicle;
+    Cars06::ship(src.kind)?NpcDensity06::Ship:Cars06::bus(src.kind)?NpcDensity06::Bus:NpcDensity06::Vehicle;
   if(!NpcDensity06::keep(densityClass,U(i)*2654435761u^src.seed,d)||
-     !inView(v,rail||src.kind>=12?27.f:pedestrian?2.f:7.f,d))continue;
+     !inView(v,rail||Cars06::ship(src.kind)?27.f:pedestrian?2.f:Cars06::bus(src.kind)?8.5f:7.f,d))continue;
   V f=a.dir*float(a.sign);
   Model m{a.p,f,{-f.z,0,f.x},atan2f(-f.z,f.x)};
   // Suppress only displaced indoor routes once their original floor has gone.
@@ -1775,7 +1818,7 @@ void draw(){
   if(pedestrian){walkModel(m,src,a,d<75*75,Passage::patterns[i-nFleet]);people++;}
   else{
    if(rail)train(m,src,a,d<260*260);
-   else{m.damage=dents+i;if(src.kind>=12){Passage::draw(m,a,i-Passage::berth,d);if(d<92*92)shipTitle(m,i-Passage::berth);}else vehicle(m,src,a,d<185*185);}
+   else{m.damage=dents+i;if(Cars06::ship(src.kind)){Passage::draw(m,a,i-Passage::berth,d);if(d<92*92)shipTitle(m,i-Passage::berth);}else vehicle(m,src,a,d<185*185);}
    vehicles++;
   }
  }

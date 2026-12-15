@@ -8,14 +8,15 @@ struct History {
  int cuts,engineHits;
  float engine,mount[4],seam[24];
 };
-static History past[18];
+static History past[Coach::modelCount];
 static void reset(){memset(past,0,sizeof(past));resetCuts();}
 static const Plan& model(int type){
+ if(type>=18)return plan(Cars06::merseyFirst+type-18);
  for(auto& t:fleet)if(Coach::streetType(t.kind)==type)return t;
  return fleet[0];
 }
 static bool valid(const Command& e){
- if(!(e.d.z>=9&&e.d.z<=17&&int(e.d.z)==e.d.z&&int(e.d.z)!=16&&
+ if(!(e.d.z>=9&&e.d.z<(merseyMode?Coach::modelCount:18)&&int(e.d.z)==e.d.z&&int(e.d.z)!=16&&
      ab(e.d.x)<3.15f&&ab(e.d.y)<=100&&len(e.p)<18000&&U(e.mode)<=0x1ffffff))return false;
  if(e.id==-11)return e.energy>=1&&e.energy<=16777215&&U(e.energy)==e.energy&&e.strength==0;
  if(!(e.strength>=0&&e.strength<=16777215&&e.energy>=0&&e.energy<=16777215&&
@@ -32,8 +33,8 @@ static V unpack(U bits){
  return V{float(int(bits&255)-128),float(int((bits>>8)&255)-32),float(int(bits>>16)-128)}*.05f;
 }
 static float volume(V h){return mx(0,h.x)*mx(0,h.y)*mx(0,h.z);}
-static float strength(U k){return k==1?1.72f:k==8?1.32f:k==3?1.23f:k==2?1.06f:k==11?.91f:1.f;}
-static V hub(const Plan& t,int i){return {i<2?t.front:-t.rear,t.radius,i&1?t.track:-t.track};}
+static float strength(U k){if(Cars06::mersey(k))return merseyTune(k).strength;return k==1?1.72f:k==8?1.32f:k==3?1.23f:k==2?1.06f:k==11?.91f:1.f;}
+static V hub(const Plan& t,int i){return {i<2?t.front:-t.rear,tyreRadius(t,i),Cars06::bike(t.kind)?0.f:i&1?t.track:-t.track};}
 // The physical motor core occupies the cast block behind the grille.
 // Wings, lamps and bumper strips keep their paint without feeding a fire.
 static void stress(int type,V lo,V hi,float severity,U missing,bool lip){
@@ -86,7 +87,7 @@ static void apply(const Command& e){
 }
 static U digest(){
  U h=0;
- for(int i=9;i<18;i++)if(past[i].hash)h=Phys::mix(h^past[i].hash^U(i));
+ for(int i=9;i<Coach::modelCount;i++)if(past[i].hash)h=Phys::mix(h^past[i].hash^U(i));
  return h;
 }
 static void sever(int type,V foot,V f,float speed,U release){
@@ -139,7 +140,7 @@ static U connections(int type,const Actors::Damage& d,V q,float effort,bool roof
   if(gone)loose|=1u<<zone;
  }
  for(int z=RearL;z<=DoorR;z++)if(loose&(1u<<z))loose|=1u<<(z+10);
- if(loose&(1u<<Roof))loose|=t.kind==1?0xffc00u:(1u<<Windshield)|(1u<<RearGlass);
+ if(loose&(1u<<Roof))loose|=Cars06::bus(t.kind)?0xffc00u:(1u<<Windshield)|(1u<<RearGlass);
  // Once the load-bearing floor itself goes there is no rigid chassis
  // to which the remaining pieces can stay attached.
  if(loose&(1u<<Floor))loose=avail;
@@ -175,7 +176,7 @@ static void hit(Actors::Damage& d,U mesh,V foot,V f,V q,float speed,bool direct=
  for(int i=0;i<4;i++)d.crumple[i]=mn(1,d.crumple[i]+frame*mn(.289f,hit.crumpleAdd[i]*(1.05f+.13f*d.crumple[i])));
  // Feed a leak at the tank. Steering into a post at the opposite corner
  // should not mysteriously set the car on fire.
- if(q.x<-.56f*t.l&&q.y<t.belt+.1f)d.fuel=mn(1,d.fuel+hit.fuelAdd*.62f);
+ if(Cars06::design(mesh)!=Cars06::Bicycle&&q.x<-.56f*t.l&&q.y<t.belt+.1f)d.fuel=mn(1,d.fuel+hit.fuelAdd*.62f);
  if(effort<6.f||roof&&effort<8.f){if(d.wear>=1)d.disabled=true;return;}
  float side=ab(q.z);
  bool frontal=!roof&&ab(q.x)>t.l-.51f&&q.y<=t.belt+.29f;
@@ -221,8 +222,13 @@ static void hit(Actors::Damage& d,U mesh,V foot,V f,V q,float speed,bool direct=
    Cars06::ignite(d.fire);
   if(a.engine>.94f)d.disabled=true;
  }
+ // A single deep cut can consume the entire cast block. Later blows
+ // against the crushed engine bay can still ignite the exposed fuel.
+ if(Cars06::mersey(mesh)&&a.engine>.61f&&d.count>=4&&!d.exploded&&effort>15&&
+    q.x>t.screen-.17f&&q.y<t.belt+.04f&&ab(q.z)<.54f&&d.wear>.29f)Cars06::ignite(d.fire);
  U lost=connections(type,d,q,effort,roof,direct);
  if(lost&(1u<<Floor|1u<<Engine))d.disabled=true;
+ if(Cars06::bike(mesh)&&((d.missing|lost)&0x500000u))d.disabled=true;
  if(d.wear>=1||__builtin_popcount((d.missing|lost)>>20)>=3)d.disabled=true;
  if(lost){sever(type,foot,f,speed,lost);d.missing|=lost;}
 }
@@ -239,7 +245,10 @@ static int parked(const Command& cmd,bool remember){
  }else{
   bool state=d.disabled;d.add(cmd.p,.36f);d.disabled=state;
  }
- a.speed=0;a.hold=Actors::clockTime+2.1f;a.brake=true;a.moving=false;
+ if(Cars06::mersey(mesh)){
+  a.committed=false;a.speed*=.71f;
+ }else a.speed=0;
+ a.hold=Actors::clockTime+2.1f;a.brake=true;a.moving=ab(a.speed)>.04f;
  puff({a.p+a.dir*cmd.p.x+V{-a.dir.z*cmd.p.z,cmd.p.y,a.dir.x*cmd.p.z},.42f,plan(mesh).colour,4u});
  return 1;
 }

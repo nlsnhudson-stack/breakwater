@@ -59,7 +59,7 @@ bool readState(H f,bool legacy){
   if(!get(f,&savedBook.count,sizeof(FlightBook)-__builtin_offsetof(FlightBook,count)))return false;
  }else if(!get(f,&snapshot,sizeof snapshot)||!get(f,&savedSecond,sizeof savedSecond)||!get(f,&Airline::saved,sizeof Airline::saved)||!get(f,&savedContacts,sizeof savedContacts)||!get(f,&savedBook,sizeof savedBook))return false;
  if(U(savedBook.count)>retained||U(savedBook.parked)>1)return false;
- if(savedBook.parked&&(!(len(savedBook.car.eye)<16000&&ab(savedBook.car.yaw)<1e6f)||U(savedBook.carState.choice)>=9||!motorValid(savedBook.carState.panel)))return false;
+ if(savedBook.parked&&(!(len(savedBook.car.eye)<16000&&ab(savedBook.car.yaw)<1e6f)||U(savedBook.carState.choice)>=Road::choiceCount()||!motorValid(savedBook.carState.panel)))return false;
  for(int i=0;i<2;i++)if(!originValid(savedBook.start[i])||!originValid(savedBook.approach[i])||(savedBook.approach[i].valid&&savedBook.approach[i].mode>=4))return false;
  for(int i=0;i<savedBook.count;i++){
   auto& a=savedBook.retired[i];if(!a.exists||!validateAir(a)||a.pilot||a.walkers[0].inside||a.walkers[1].inside)return false;

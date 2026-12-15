@@ -16,7 +16,7 @@ static void streetRide(float dt,V prior){
  float travel=clamp(Coach::Street::plan(t.mesh).radius*.65f,.202f,.285f);
  for(int i=0;i<4;i++){
   float y=a.height[i];
-  bool lost=state.panel.missing&(1u<<(20+i));
+  bool lost=Cars06::wheelMask(t.mesh,state.panel.missing)&(1u<<(20+i));
   if(lost)y-=mn(.302f,travel*1.19f);
   if(y>p.y-.33f){++contacts;top=mx(top,y);}
   support[i]=clamp(y-p.y,-travel*(lost?1.28f:1.f),climbHeight(t));
@@ -92,7 +92,7 @@ static void streetRide(float dt,V prior){
   float arm=i<2?t.front:-t.rear,side=i&1?t.track:-t.track;
   float offset=a.height[i]-ground-a.heave-arm*state.pitch-side*a.lean;
   a.offset[i]=clamp(offset,-travel,travel);
-  if(!(state.panel.missing&(1u<<(20+i)))||!user.grounded||offset<travel*.46f)continue;
+  if(!(Cars06::wheelMask(t.mesh,state.panel.missing)&(1u<<(20+i)))||!user.grounded||offset<travel*.46f)continue;
   // A snapped hub bears on its own contact patch. Spark direction follows
   // travel, so reversing off the obstruction sprays towards the grille.
   ++dragging;

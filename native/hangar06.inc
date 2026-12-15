@@ -24,7 +24,7 @@ bool extraRunway(){
 }
 static bool originValid(const Origin& o){
  if(!o.valid)return true;
- return o.valid==1&&U(o.mode)<=5&&U(o.vehicle)<(o.mode<4?count:9)&&U(o.player.mode)<=2&&
+ return o.valid==1&&U(o.mode)<=5&&U(o.vehicle)<(o.mode<4?count:Road::choiceCount())&&U(o.player.mode)<=2&&
   len(o.player.eye)<15000&&ab(o.player.yaw)<1e6f&&ab(o.player.pitch)<2&&ab(o.bank)<8&&len(o.velocity)<780;
 }
 void storeGround(int who){

@@ -26,7 +26,7 @@ struct Car {
  Vertex* original;
  bool changed,dirty;
 };
-static Car bank[18];
+static Car bank[modelCount];
 static void prepare(int type);
 static void index(Car& car){
  auto& shell=car.shell;
@@ -177,16 +177,16 @@ static void bake(int type){
 
 static Shell06& live(int type){
  static Shell06 empty;
- if(type<0||type>=18)return empty;
+ if(type<0||type>=modelCount)return empty;
  if(type<9)return shells[type];
  Cells::prepare(type);return Cells::bank[type].shell;
 }
-static bool cutAway(int type){return type>=9&&type<18&&Cells::bank[type].changed;}
+static bool cutAway(int type){return type>=9&&type<modelCount&&Cells::bank[type].changed;}
 static void resetCuts(){
  for(auto& car:Cells::bank)if(car.changed)Cells::restore(car);
 }
 static void visitRemoved(int type,V lo,V hi,void (*visit)(int zone,V p,V h,U colour)){
- if(!visit||type<9||type>=18||!Cells::volume(lo,hi))return;
+ if(!visit||type<9||type>=modelCount||!Cells::volume(lo,hi))return;
  Cells::prepare(type);auto& car=Cells::bank[type];
  for(int j=0;j<car.pieces.n;j++){
   auto& c=car.pieces[j];auto& s=car.source[c.src];Cells::Piece bite;
@@ -194,7 +194,7 @@ static void visitRemoved(int type,V lo,V hi,void (*visit)(int zone,V p,V h,U col
  }
 }
 static void cut(int type,V lo,V hi){
- if(type<9||type>=18||!Cells::volume(lo,hi))return;
+ if(type<9||type>=modelCount||!Cells::volume(lo,hi))return;
  Cells::prepare(type);auto& car=Cells::bank[type];
  static Phys::Pool<Cells::Piece> scratch;
  scratch.n=0;
@@ -215,7 +215,7 @@ static void cut(int type,V lo,V hi){
 static void flushCuts(){
  using namespace Render::GPU;
  bool uploaded=false;
- for(int type=9;type<18;type++){
+ for(int type=9;type<modelCount;type++){
   auto& m=cars[type];
   if(!Cells::bank[type].dirty||!m.vao)continue;
   Cells::bake(type);
@@ -228,7 +228,7 @@ static void flushCuts(){
 }
 
 static int nearest(int type,U missing,V p){
- if(type<9||type>=18)return -1;
+ if(type<9||type>=modelCount)return -1;
  Cells::prepare(type);auto& car=Cells::bank[type];
  int result=-1;float best=1.e9f;
  for(int j=0;j<car.pieces.n;j++){
@@ -254,7 +254,7 @@ static int nearest(int type,U missing,V p){
  return result;
 }
 static bool ray(int type,U missing,V p,V dir,float& best,V& n){
- if(type<9||type>=18)return false;
+ if(type<9||type>=modelCount)return false;
  Cells::prepare(type);auto& car=Cells::bank[type];
  bool hit=false;
  for(int j=0;j<car.pieces.n;j++){

@@ -25,6 +25,36 @@
 // explosion and no arcade drift assists.
 #pragma once
 namespace Cars06 {
+// A road actor owns one editable shell throughout its life. Kinds 12..19
+// stay reserved for London's waterways. The first 28 slots are the car
+// picker, then independent vehicles on the city routes.
+enum MerseyModel {
+ Hatch, Saloon, Estate, SUV, Pickup, Van, Minibus, Taxi, DoubleDeck, SingleDeck,
+ CoachBus, Police, Ambulance, FireEngine, Sports, Supercar, Classic, Convertible,
+ FourByFour, Lorry, Tractor, Caravan, Motorhome, IceCream, Delivery, Motorbike,
+ Scooter, Bicycle, merseyModels
+};
+constexpr int merseyFirst=20, routeCars=12, routeCount=8;
+constexpr int merseySlots=merseyModels+routeCount*routeCars;
+constexpr bool mersey(unsigned kind){return kind>=merseyFirst&&kind<merseyFirst+merseySlots;}
+constexpr bool ship(unsigned kind){return kind>=12&&kind<merseyFirst;}
+constexpr int design(unsigned kind){
+ if(!mersey(kind))return -1;
+ int slot=int(kind)-merseyFirst;
+ if(slot<merseyModels)return slot;
+ constexpr int traffic[]={
+   DoubleDeck,Saloon,Hatch,Taxi,Estate,Van,SingleDeck,SUV,Minibus,Delivery,Sports,Pickup,
+   Police,Hatch,Taxi,Saloon,FourByFour,Van,Estate,Classic,Hatch,Motorbike,Ambulance,Saloon,
+   CoachBus,Van,Hatch,SUV,Lorry,Taxi,SingleDeck,Hatch,FireEngine,Motorhome,Saloon,Scooter,
+   IceCream,Saloon,Bicycle,Van,Estate,Delivery,Hatch,Taxi,Supercar,Pickup,SUV,Convertible};
+ return traffic[(slot-merseyModels)%(sizeof(traffic)/sizeof(traffic[0]))];
+}
+constexpr bool bus(unsigned k){return k==1||(design(k)>=DoubleDeck&&design(k)<=CoachBus);}
+constexpr bool bike(unsigned k){return design(k)>=Motorbike;}
+constexpr unsigned wheelMask(unsigned kind,unsigned missing){
+ return bike(kind)?missing|((missing&0x500000u)<<1):missing;
+}
+
 
 inline float clampf(float v,float lo,float hi){return v<lo?lo:v>hi?hi:v;}
 inline float maxf(float a,float b){return a>b?a:b;}

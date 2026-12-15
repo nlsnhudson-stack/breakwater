@@ -10,7 +10,7 @@ struct Scar{V hit;float radius;};
 struct Instance{V p;float fx,fz,rgb,turn,crumple,tilt,brake,parked,count;Scar hits[5];float paths[4],offsets[4],bank,pad[3];};
 static_assert(sizeof(Instance)==176);
 struct Model {U vao,vertex,index,count[3];Phys::Pool<Instance> batch[3];};
-Model cars[18];
+Model cars[modelCount];
 U shade,depth,instances;
 int submittedCars;
 #include "coach_street.inc"

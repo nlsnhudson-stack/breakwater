@@ -3,6 +3,7 @@
 // clockwise, hence lateral velocity is the negative of the original slip.
 namespace Road {
 constexpr int choices=9;
+static int choiceCount(){return merseyMode?choices+Cars06::merseySlots:choices;}
 // Collision mass only. Engine output on a clear road, tyre forces and
 // gear limits stay the same. Replay captures powered sweeps in mode 4.
 constexpr float funMass=3.75f;
@@ -22,11 +23,11 @@ constexpr Type specs[choices]={
  {9,0xeef3f9,1.44f,1.48f,.895f,.59f,.57f,1.16f,13,.54f,4.45f,58,11.91f},
  {1,0xc71d2f,3.05f,3.33f,1.193f,.61f,1.41f,.875f,7.8f,.445f,2.58f,31,6.5f}
 };
-static Type streetSpecs[choices];
+static Type streetSpecs[choices+Cars06::merseySlots];
 static const Type& spec(int i){
- int index=U(i)<choices?i:0;
+ int index=U(i)<choiceCount()?i:0;
  if(streetMode&&streetSpecs[0].mesh)return streetSpecs[index];
- return specs[index];
+ return specs[index<choices?index:0];
 }
 static void streetSetup(){
  for(int i=0;i<choices;i++){
@@ -40,6 +41,19 @@ static void streetSetup(){
   constexpr float top[]={78,54,62,53,57,60,48,71,39};
   t.power=power[i];t.mu=grip[i];t.limit=top[i];
   t.response*=i==5?1.46f:i==8?1.18f:1.33f;t.lock*=i==8?1.09f:1.14f;
+ }
+}
+static void merseySetup(){
+ streetSetup();
+ for(int slot=0;slot<Cars06::merseySlots;slot++){
+  int mesh=Cars06::merseyFirst+slot;
+  auto& plan=Coach::Street::plan(mesh);
+  auto& tune=Coach::Street::merseyTune(mesh);
+  auto& t=streetSpecs[choices+slot];t=streetSpecs[tune.handling];
+  t.mesh=mesh;t.rgb=plan.colour;t.front=plan.front;t.rear=plan.rear;t.track=plan.track;
+  t.power=tune.power;t.limit=tune.limit;t.mu=tune.grip;
+  if(Cars06::bike(mesh)){t.height=.407f;t.response=4.9f;t.lock=.51f;t.spring=14;}
+  if(Cars06::design(mesh)==Cars06::Tractor){t.height=1.17f;t.lock=.734f;}
  }
 }
 static float smooth(float a,float b,float x){float t=clamp((x-a)/(b-a),0,1);return t*t*(3-2*t);}
@@ -174,11 +188,12 @@ void motorReset(){
 }
 static V vehicleHalf(int choice){
  U body=Road::spec(choice).mesh;
+ if(Cars06::mersey(body)){auto& t=Coach::Street::plan(body);return {t.w,t.roof*.5f,t.w};}
  return body==1?V{1.27f,2.08f,1.27f}:body==3?V{1.04f,1.27f,1.04f}:body==8?V{1.015f,.906f,1.015f}:V{.94f,.585f,.94f};
 }
 V motorHalf(){return vehicleHalf(motorChoice);}
 float motorNose(){
- U m=Road::spec(motorChoice).mesh;return m==1?3.97f:m==3?1.48f:1.f;
+ U m=Road::spec(motorChoice).mesh;if(Cars06::mersey(m))return mx(.1f,Coach::Street::plan(m).l-motorHalf().x);return m==1?3.97f:m==3?1.48f:1.f;
 }
 namespace Road {
 // One oriented hull for the body including the back corners. Test both the
@@ -459,7 +474,10 @@ V motorDrive(float dt,float throttle,float side,bool boost,bool parking){
  if(wheelState.choice!=motorChoice)motorReset();
  auto& state=wheelState;auto& a=state.tyres;
  const auto& t=spec(motorChoice);
- const bool bus=t.mesh==1,sport=t.mesh==7,rearDrive=sport||(streetMode?t.mesh==8:t.mesh==11);
+ int design=Cars06::design(t.mesh);
+ const bool bus=Cars06::bus(t.mesh)||design==Cars06::FireEngine||design==Cars06::Lorry;
+ const bool sport=t.mesh==7||design==Cars06::Sports||design==Cars06::Supercar||design==Cars06::Convertible;
+ const bool rearDrive=sport||(streetMode?t.mesh==8||design==Cars06::Pickup||Cars06::bike(t.mesh):t.mesh==11);
  V f=forward(user.yaw),right{-f.z,0,f.x},p=user.eye-V{0,1.132f,0};
  // Cars06: engine fire / fuel leak progression for the driven car. Fire
  // fades power (below), then explodes if fuel is leaking or burns out.
@@ -559,7 +577,7 @@ V motorDrive(float dt,float throttle,float side,bool boost,bool parking){
  a.transfer=clamp(a.sideAccel*t.height/(t.track*gravity),-.73f,.73f);
  float left=.5f+.5f*a.transfer,mu=t.mu*gravity*(1-.105f*a.transfer*a.transfer)*(1+.073f*high);
  for(int i=0;i<4;i++){
-  if(state.panel.missing&(1u<<(20+i)))a.grip[i]*=streetMode?.08f:.28f;
+  if(Cars06::wheelMask(t.mesh,state.panel.missing)&(1u<<(20+i)))a.grip[i]*=streetMode?.08f:.28f;
   // Lateral weight transfer loads the outside tyres and unloads the inside.
   if(Cars06::enabled)a.grip[i]*=.86f+.28f*((i&1)?1-left:left);
  }
@@ -646,7 +664,7 @@ V motorDrive(float dt,float throttle,float side,bool boost,bool parking){
     // against debris while the wheels are loaded, with no speed floor.
     float resisted=(command>0?state.previous:-state.previous)-speed;
     float load=smooth(.7f*dt,12.f*dt,resisted)*(1-smooth(5.f,19.f,speed));
-    bool haul=bus||t.mesh==8||t.mesh==3;
+    bool haul=bus||t.mesh==8||t.mesh==3||mass(t.mesh)>1.65f;
     if(drive<0)drive*=1+.25f*recovery;
     if(funCarMode)drive*=1+1.33f*load*smooth(.24f,.85f,ab(command));
     drive*=1+load*smooth(.34f,.8f,ab(command))*(haul?.84f:.61f)*(drive>0?1.f:.62f+.48f*recovery);
@@ -704,7 +722,7 @@ V motorDrive(float dt,float throttle,float side,bool boost,bool parking){
  }
  state.distance=.5f*(a.travel[0]+a.travel[1]);state.previous=user.v;
  drivePower=streetMode&&!state.panel.disabled&&!parking?command*(user.v<0?-1:1):0;
- if(streetMode)Audio::streetTyres(motion,mx(ab(a.lateral),a.skid[1]*speed*.57f),
+ if(streetMode&&design!=Cars06::Bicycle)Audio::streetTyres(motion,mx(ab(a.lateral),a.skid[1]*speed*.57f),
       state.panel.disabled?0:ab(command),mx(a.pedal,a.hand),mass(t.mesh));
  f=forward(user.yaw);return f*user.v+V{-f.z,0,f.x}*a.lateral;
 }
@@ -814,6 +832,7 @@ void motorBody(int choice,V ground,float yaw,DriveState* d){
   model.damage=&d->panel;model.pitch=d->pitch;model.steer=d->steer;
   model.r.y=a.lean;model.p.y+=a.heave;
   model.travel=a.travel;model.offset=a.offset;
+  if(Cars06::bike(t.mesh)&&!carCab06&&!d->panel.disabled)Actors::havenDriver(model,t.mesh,d->distance);
   state.t=d->distance;state.brake=a.pedal>.035f||a.hand>.13f;
  }
  Actors::coach(model,src,state,src.rgb,true,true);
@@ -828,6 +847,10 @@ Camera streetChase(float heading){
  float slip=atan2f(a.lateral,mx(7.f,ab(user.v)))*Road::smooth(3,12,user.v);
  float trail=heading+clamp(slip*.48f,-.26f,.26f);
  float bus=motorChoice==8?1.f:0.f;
+ if(merseyMode){
+  auto& car=Coach::Street::plan(Road::spec(motorChoice).mesh);
+  bus=clamp(mx((car.l-2.48f)*.31f,(car.roof-1.81f)*.41f),0,1.15f);
+ }
  V centre=user.eye+V{0,a.heave*.67f,0};
  V pivot=centre+V{0,.59f+2.11f*bus,0};
  V dir=-forward(trail,driveLookPitch-.374f+.035f*speed);
@@ -840,9 +863,10 @@ Camera streetChase(float heading){
 Camera streetCarCamera(float heading){
  auto& p=Coach::Street::plan(Road::spec(motorChoice).mesh);
  V f=forward(user.yaw),r={-f.z,0,f.x};
- float y=Coach::Street::eyeY(p)+wheelState.tyres.heave+p.seat*wheelState.pitch+.405f*wheelState.tyres.lean;
- V eye=user.eye+f*p.seat+r*.405f+V{0,y-1.12f,0};
- return look(eye,eye+forward(heading,driveLookPitch+wheelState.pitch*.68f-(p.kind==1?.136f:.057f)));
+ float seatZ=Cars06::bike(p.kind)||Cars06::design(p.kind)==Cars06::Tractor?0.f:.405f;
+ float y=Coach::Street::eyeY(p)+wheelState.tyres.heave+p.seat*wheelState.pitch+seatZ*wheelState.tyres.lean;
+ V eye=user.eye+f*p.seat+r*seatZ+V{0,y-1.12f,0};
+ return look(eye,eye+forward(heading,driveLookPitch+wheelState.pitch*.68f-(Cars06::bus(p.kind)?.136f:.057f)));
 }
 
 // Traffic reacting to a moving player cannot be reconstructed from building
@@ -897,7 +921,7 @@ bool motorValid(const Actors::Damage& d){
 }
 bool motorRead(H file){
  if(!Transit06::read(file)||!get(file,&returnCar,sizeof(returnCar))||!get(file,&savedCount,sizeof(savedCount))||savedCount>U(Actors::nCars))return false;
- if(!(returnCar.choice>=0&&returnCar.choice<Road::choices&&ab(returnCar.distance)<1.e7f&&ab(returnCar.steer)<1&&ab(returnCar.pitch)<1&&
+ if(!(returnCar.choice>=0&&returnCar.choice<Road::choiceCount()&&ab(returnCar.distance)<1.e7f&&ab(returnCar.steer)<1&&ab(returnCar.pitch)<1&&
       ab(returnCar.previous)<150&&motorValid(returnCar.panel)))return false;
  if(!damagedState)damagedState=make<CarPatch>(Actors::nCars);
  if(savedCount&&!get(file,damagedState,savedCount*sizeof(CarPatch)))return false;
@@ -907,7 +931,8 @@ bool motorRead(H file){
   U route=Actors::seeds[entry.id].route;
   auto& l=Actors::lanes[route];auto& a=entry.state;
   bool water=entry.id>=Actors::Passage::berth;
-  float limit=water?Actors::Passage::lanes[Actors::Passage::boats[entry.id-Actors::Passage::berth].lane].length:Actors::routes[route].duration;
+  bool traffic=merseyMode&&entry.id>=Actors::nRoad&&entry.id<Actors::nRoad+Actors::streetCars;
+  float limit=traffic?10000.f:water?Actors::Passage::lanes[Actors::Passage::boats[entry.id-Actors::Passage::berth].lane].length:Actors::routes[route].duration;
   if(!(a.light<=l.nLights&&a.bay<=(water?3u:l.nBays)&&a.t>=0&&a.t<=limit&&Actors::sq(a.p)<2.8e8f&&
        Actors::sq(a.dir)<1.01f&&a.sign==1&&ab(a.speed)<200&&ab(a.cruise)<200&&ab(a.stamp)<110000&&ab(a.hold)<110000&&
        ab(a.check)<110000&&ab(a.dwell)<110000&&ab(a.stride)<1.e7f))return false;

@@ -18,8 +18,15 @@ constexpr Plan fleet[]={
  {7,0xff6a21,2.32f,1.021f,1.31f,.802f,1.48f,1.417f,.927f,.341f,.04f,1.26f,.285f,-.61f,-1.73f},
  {8,0x516239,2.51f,1.024f,1.94f,1.17f,1.492f,1.462f,.923f,.432f,.36f,1.26f,.87f,-.57f,-.72f}
 };
-static const Plan& plan(U k){for(auto& p:fleet)if(p.kind==k)return p;return fleet[4];}
-static float eyeY(const Plan& p){return p.kind==1?1.73f:p.belt+(p.kind==3?.48f:.53f*(p.roof-p.belt));}
+#include "mersey_cars.inc"
+static const Plan& plan(U k){if(Cars06::mersey(k))return MerseyCars::city.cars[k-Cars06::merseyFirst];for(auto& p:fleet)if(p.kind==k)return p;return fleet[4];}
+static float eyeY(const Plan& p){
+ int d=Cars06::design(p.kind);
+ if(d==Cars06::Tractor)return 2.10f;
+ if(Cars06::bike(p.kind))return p.belt+.70f;
+ if(Cars06::bus(p.kind))return p.belt+.65f;
+ if(d>=0)return p.belt+mn(.57f,.55f*(p.roof-p.belt));
+ return p.kind==1?1.73f:p.belt+(p.kind==3?.48f:.53f*(p.roof-p.belt));}
 enum {Boot=0,Cabin=1,RearL=2,RearR=3,DoorL=4,DoorR=5,Floor=6,Roof=7,
       Bonnet=8,Engine=9,RearGlass=10,Windshield=11,BackL=12,BackR=13,PaneL=14,PaneR=15,Wheel=20};
 constexpr U trim=0x161d27,rubber=0x17181d,black=0x0b111b,alloy=0xc9d3d4,steel=0x56616b,
@@ -40,7 +47,7 @@ struct Builder {
   auto& shell=shells[id];
   shell.available|=1u<<zone;
   shell.zone[zone].add({at,h+V{ab(rake)*h.y,0,0},paint|(finish==8?5u:4u)<<24});
-  Cells::bank[id].source.add({at,h,zone>=Wheel?mesh(axle[zone-Wheel]):V{},zone>=Wheel?t.radius:0.f,
+  Cells::bank[id].source.add({at,h,zone>=Wheel?mesh(axle[zone-Wheel]):V{},zone>=Wheel?tyreRadius(t,zone-Wheel):0.f,
                               rake,zone,finish,paint|tag|(finish==8?5u:4u)<<24,0});
  }
  // Narrow destination blinds, cab lamps and lettering are part of the body.
@@ -55,13 +62,19 @@ struct Builder {
    }
   }
  }
+ void cityWindows();
+ void cityDetails();
+ void cycle();
+ void tractor();
+ void caravan();
  void wheels(){
+  auto k=styleKind(t.kind);bool field=Cars06::design(t.kind)==Cars06::Tractor;
   for(int i=0;i<4;i++){
    int zone=Wheel+i,s=i&1?1:-1;
-   float x=i<2?t.front:-t.rear,r=t.radius,z=s*t.track,broad=t.kind==1?.268f:t.kind==7?.254f:.222f;
+   float x=i<2?t.front:-t.rear,r=tyreRadius(t,i),z=s*t.track,broad=field?(i<2?.31f:.397f):Cars06::bus(t.kind)?.268f:k==7?.254f:.222f;
    axle[i]={x,r,z};
-   bool haul=t.kind==1||t.kind==3||t.kind==8,city=t.kind==11||t.kind==2,race=t.kind==7;
-   U wheel=city?(t.kind==11?0xdde9e0:alloy):haul?0x646e6f:race?0x333740:alloy;
+   bool haul=field||Cars06::bus(t.kind)||k==3||k==8||t.roof>2.15f,city=k==11||k==2,race=k==7;
+   U wheel=field?0xf8bc35:city?(k==11?0xdde9e0:alloy):haul?0x646e6f:race?0x333740:alloy;
    // Every layer belongs to its wheel, including the shoulder and lug nuts.
    for(int row=-4;row<=4;row++){
     float k=row/4.5f,w=__builtin_sqrtf(1-k*k);
@@ -77,13 +90,13 @@ struct Builder {
      box(zone,x+ring*r*cosf(phi),r+ring*r*sinf(phi),outer,.128f*r,.128f*r,.019f,trim,3);
     }
     box(zone,x,r,outer+.013f*s,(city?.509f:.387f)*r,(city?.509f:.387f)*r,.028f,city?0xe4e6db:steel,4);
-    box(zone,x,r,outer+.026f*s,.238f*r,.238f*r,.029f,t.kind==2?amber:t.kind==11?0x218591:alloy,4);
+    box(zone,x,r,outer+.026f*s,.238f*r,.238f*r,.029f,k==2?amber:k==11?0x218591:alloy,4);
    }else{
     float rim=r*(race?1.015f:.745f);
     box(zone,x,r,outer,rim,rim,.018f,trim,3);
     box(zone,x,r,outer+.011f*s,1.19f*rim,.15f*r,.024f,alloy,4);
     box(zone,x,r,outer+.011f*s,.15f*r,1.19f*rim,.024f,alloy,4);
-    if(race||t.kind==9)for(int a=-1;a<=1;a+=2)for(int b=-1;b<=1;b+=2)
+    if(race||k==9)for(int a=-1;a<=1;a+=2)for(int b=-1;b<=1;b+=2)
      box(zone,x+rim*.339f*a,r+rim*.339f*b,outer+.015f*s,.19f*r,.19f*r,.018f,race?alloy:steel,4);
     box(zone,x,r,outer+.023f*s,.30f*r,.30f*r,.029f,race?0xe74719:steel,4);
    }
@@ -91,13 +104,16 @@ struct Builder {
   }
  }
  void cabin(){
-  bool bus=t.kind==1,sport=t.kind==7,van=t.kind==3;
-  U cloth=bus?0x375b90:sport?0xb74028:t.kind==2?0xa38463:t.kind==8?0xa26039:0x485165;
-  float seatY=bus?.88f:t.belt*.559f;
+  auto k=styleKind(t.kind);int d=Cars06::design(t.kind);
+  bool bus=Cars06::bus(t.kind),sport=k==7||d==Cars06::Convertible,van=k==3||t.roof>=2.1f;
+  bool decker=k==1,bigCoach=d==Cars06::CoachBus,shuttle=d==Cars06::Minibus;
+  U cloth=bus?0x375b90:sport?0xb74028:k==2?0xa38463:k==8?0xa26039:0x485165;
+  float seatY=bus?(bigCoach?1.16f:.88f):t.belt*.559f;
+  int rows=bus?(bigCoach?12:10):shuttle?5:d==Cars06::FireEngine?2:sport||van||k==8?1:2;
   for(int s=-1;s<=1;s+=2){
-   for(int deck=0;deck<(bus?2:1);deck++)for(int row=0;row<(bus?10:(sport||van||t.kind==8?1:2));row++){
+   for(int deck=0;deck<(decker?2:1);deck++)for(int row=0;row<rows;row++){
     if(bus&&s<0&&deck==0&&(row==0||row==1||row==4||row==5))continue;
-    float x=t.seat-row*(bus?.952f:.99f),y=seatY+deck*1.79f,z=s*(bus?.627f:.41f);
+    float x=t.seat-row*(bus?(bigCoach?.89f:.952f):shuttle?.965f:.99f),y=seatY+deck*1.79f,z=s*(bus?.627f:.41f);
     float w=bus?.795f:.525f;
     box(Cabin,x,y,z,.53f,.14f,w,cloth,3);
     box(Cabin,x-.24f,y+.24f,z,.14f,.56f,w,cloth,3);
@@ -106,7 +122,7 @@ struct Builder {
     if(bus&&(deck||row))box(Cabin,x+.26f,y+.42f,z*.34f,.038f,1.28f,.038f,amber,4);
    }
   }
-  float x=t.seat+(bus?.702f:.53f),y=bus?1.467f:t.belt-.038f;
+  float x=t.seat+(bus?.702f:.53f),y=bus?t.belt+.387f:t.belt-.038f;
   if(bus){
    box(Cabin,x+.029f,.772f,0,.337f,.888f,1.715f,trim,3);
    box(Cabin,x-.061f,1.352f,-.034f,.162f,.242f,.297f,black,3);
@@ -128,8 +144,11 @@ struct Builder {
   box(Cabin,x-.134f,y,.405f,.174f,.094f,.136f,black,3);
  }
  void body(){
-  const auto k=t.kind;
-  const bool bus=k==1,cab=k==2,van=k==3,sport=k==7,pickup=k==8,police=k==9,estate=k==10;
+  const auto k=styleKind(t.kind);int design=Cars06::design(t.kind);
+  if(Cars06::bike(t.kind)){cycle();return;}
+  if(design==Cars06::Tractor){tractor();return;}
+  if(design==Cars06::Caravan){caravan();return;}
+  const bool bus=Cars06::bus(t.kind),cab=k==2,van=k==3,sport=k==7,pickup=k==8&&design!=Cars06::FourByFour,police=k==9,estate=k==10;
   const float l=t.l,w=t.w,h=t.roof,b=t.belt,r=t.radius;
   float floor=pickup?.39f:sport?.17f:.265f,arch=r+.069f;
   box(Floor,0,floor+.044f,0,2*l-.34f,.119f,w*1.44f,trim,3);
@@ -210,15 +229,17 @@ struct Builder {
    box(s>0?Engine:Boot,x,y,0,.037f,.114f,.486f,s>0?white:0xf4b525,3);
    for(int j=-3;j<=3;j++)box(s>0?Engine:Boot,x+.023f*s,y,.051f*j,.012f,.057f,j%2?.023f:.033f,black,3);
   }
-  windows();
+  if(design>=0&&((t.roof>2.1f&&! (k==1))||design==Cars06::Convertible))cityWindows();
+  else windows();
   wheels();cabin();
+  if(design>=0)cityDetails();
  }
  void face(float nose,float floor);
  void windows();
 };
 
 void Builder::face(float nose,float floor){
- const U k=t.kind;
+ const U k=styleKind(t.kind);
  float l=t.l,w=t.w;
  auto trimPiece=[&](float z,float y,float width,float height,U colour,int mat=3,float proud=.031f){
   box(Engine,l+proud,y,z,.036f,height,width,colour,mat);
@@ -300,20 +321,20 @@ void Builder::face(float nose,float floor){
 }
 
 void Builder::windows(){
- U k=t.kind;
- bool bus=k==1,van=k==3,cab=k==2,estate=k==10,sport=k==7,truck=k==8,police=k==9;
+ U k=styleKind(t.kind);
+ bool bus=k==1,van=k==3,cab=k==2,estate=k==10,sport=k==7,truck=k==8&&Cars06::design(t.kind)!=Cars06::FourByFour,police=k==9;
  float l=t.l,w=t.w,h=t.roof,b=t.belt;
  float side=w-(bus||van?.047f:sport?.14f:.088f),roof=h-.103f;
  float front=t.peak,back=t.back;
  float thick=bus?.134f:.077f;
- U roofPaint=k==11?0xe7dfcd:0u;
+ U roofPaint=k==11||Cars06::design(t.kind)==Cars06::Classic||Cars06::design(t.kind)==Cars06::FourByFour?0xe7dfcd:0u;
  box(Roof,(front+back)*.5f,h-.082f,0,front-back+.139f,.088f,2*side+.063f,roofPaint);
  box(Roof,(front+back)*.5f,h-.028f,0,front-back-.068f,.056f,2*side-.136f,roofPaint);
  if(bus){
   box(Roof,0,2.42f,0,2*l-.18f,.18f,2*w-.17f);
   box(Roof,0,h-.169f,0,2*l-.193f,.2f,2*w-.161f);
   box(Roof,l-.056f,h-.246f,0,.134f,.334f,2*w-.185f,black,3);
-  text(Roof,"27 CITY",l+.02f,h-.247f,0,.049f,amber);
+  text(Roof,Cars06::mersey(t.kind)?"38 DOCKS":"27 CITY",l+.02f,h-.247f,0,.049f,amber);
   box(Roof,l-.091f,2.389f,0,.154f,.549f,2*w-.097f);
   box(Roof,l-.007f,2.197f,0,.033f,.061f,2*w-.148f,trim,3);
   box(Roof,l-.106f,1.599f,0,.074f,1.07f,.064f,trim,3);
@@ -330,7 +351,7 @@ void Builder::windows(){
    box(Roof,0,2.393f,w*s,2*l-.34f,.557f,.087f);
    box(Roof,-.58f,2.396f,(w+.052f)*s,5.44f,.482f,.022f,0x183557,3);
    box(Roof,-.58f,2.622f,(w+.067f)*s,5.44f,.034f,.016f,white,3);
-   text(Roof,"CITY EXPRESS",-.58f,2.39f,(w+.071f)*s,.066f,white,s);
+   text(Roof,Cars06::mersey(t.kind)?"HAVEN CITY":"CITY EXPRESS",-.58f,2.39f,(w+.071f)*s,.066f,white,s);
    box(Roof,0,3.89f,s*side,l*2-.157f,.327f,.122f);
   }
  }
@@ -407,7 +428,7 @@ void Builder::windows(){
   box(Roof,front+.105f,2.25f,0,.042f,.407f,1.349f,0x183a56);
   text(Roof,"BELL",front+.14f,2.258f,0,.055f,white);
  }
- if(cab){
+ if(cab&&Cars06::design(t.kind)!=Cars06::Classic){
   box(Roof,.44f,h+.109f,0,.286f,.218f,.685f,trim,3);
   box(Roof,.465f,h+.108f,0,.26f,.189f,.647f,0xf9ad23,5);
   text(Roof,"TAXI",.607f,h+.11f,0,.031f,black);
@@ -440,16 +461,28 @@ void Builder::windows(){
   box(Roof,-1.063f,b+.22f,.777f*s,.43f,.106f,.117f,alloy,4);
  }
 }
+#include "mersey_cars_body.inc"
 void Cells::prepare(int type){
- if(type<9||type>=18||bank[type].source.n)return;
+ if(type<9||type>=modelCount||bank[type].source.n)return;
+ if(type>=18){
+  auto& t=plan(Cars06::merseyFirst+type-18);
+  int base=18+Cars06::design(t.kind);
+  if(base==type){Builder b={t,type};b.body();}
+  else{
+   // Identical cars share the immutable source only. Each gets its own
+   // list of remaining blocks and can diverge on the very first cut.
+   prepare(base);shells[type]=shells[base];
+   bank[type].source=bank[base].source;bank[type].original=bank[base].original;
+  }
+  restore(bank[type]);return;
+ }
  for(auto& t:fleet)if(streetType(t.kind)==type){
   Builder b={t,type};b.body();restore(bank[type]);return;
  }
 }
-static void init(){
- using namespace Render::GPU;
- for(auto& t:fleet){
-  int id=streetType(t.kind);auto& m=cars[id];if(m.vao)continue;
+static void uploadModel(int id){
+  using namespace Render::GPU;
+  auto& m=cars[id];if(m.vao)return;
   Cells::prepare(id);Cells::bake(id);
   GenVertexArrays(1,&m.vao);BindVertexArray(m.vao);
   GenBuffers(1,&m.vertex);BindBuffer(ARRAY,m.vertex);
@@ -459,7 +492,22 @@ static void init(){
   BindBuffer(ARRAY,instances);for(int a=0;a<11;a++)attribute(5+a,4,sizeof(Instance),16*a);
   GenBuffers(1,&m.index);BindBuffer(ELEMENTS,m.index);
   BufferData(ELEMENTS,4*solid.n,solid.v,0x88e4);
-  logline("STREET_COACH mesh=%u parts=%x triangles=%d",t.kind,shells[id].available,solid.n/3);
+  logline("STREET_COACH mesh=%u parts=%x triangles=%d",id,shells[id].available,solid.n/3);
+}
+static int drawType(U kind){
+ int id=streetType(kind);
+ if(!Cars06::mersey(kind))return id;
+ int base=18+Cars06::design(kind);
+ if(base!=id&&!cutAway(id)&&!cutAway(base))return base;
+ if(!cars[id].vao)uploadModel(id);
+ return id;
+}
+static void init(){
+ using namespace Render::GPU;
+ for(auto& t:fleet)uploadModel(streetType(t.kind));
+ if(merseyMode){
+  for(int i=0;i<Cars06::merseyModels;i++)uploadModel(18+i);
+  for(int i=Cars06::merseyModels;i<Cars06::merseySlots;i++)Cells::prepare(18+i);
  }
  BindVertexArray(0);BindBuffer(ARRAY,0);
 }

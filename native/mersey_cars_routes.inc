@@ -1,0 +1,150 @@
+// Live::HavenTraffic. Each driver owns an ordinary street actor and its
+// editable shell. State::committed is unused for parking slots in London.
+// It marks a driver following a lane until boarding or impact takes over.
+// Speed stays longitudinal, cruise lateral and dwell yaw rate, so collision
+// resolution, coasting and save snapshots need no traffic-specific format.
+namespace HavenTraffic {
+using namespace Cars06;
+struct Loop {
+ float west,east,north,south;
+ int clockwise;
+ float turn() const{return 7.17f+2.10f*clockwise;}
+ float width() const{return east-west-14.34f;}
+ float height() const{return south-north-14.34f;}
+ float length() const{return 2*(width()+height())+6.28318531f*turn();}
+};
+constexpr Loop routes[]={
+ {-420,420,-960,0,1},{-420,420,-960,0,-1},
+ {-420,-180,240,720,1},{-420,-180,240,720,-1},
+ {180,420,240,720,1},{180,420,240,720,-1},
+ {-900,-660,-720,0,1},{660,900,-720,0,1}
+};
+static_assert(sizeof(routes)/sizeof(routes[0])==routeCount);
+struct LanePoint {V p,f;float steering,toTurn;};
+// Tangent arcs on shared centres preserve left-hand running through each
+// corner. Distance along the path is in metres, including both arc lengths.
+static LanePoint sample(const Loop& road,float metres){
+ float r=road.turn(),arc=r*1.570796327f,t=Actors::wrap(metres*road.clockwise,road.length());
+ V p=merseyOrigin+V{road.west+7.17f,.009f,road.north-2.10f*road.clockwise};
+ V f={1,0,0};
+ for(int leg=0;leg<4;leg++){
+  float run=(leg&1)?road.height():road.width();
+  if(t<run){
+   V q=p+f*t;
+   // The high street alone has kerb parking. Ease in before the first
+   // bay, keeping long buses on the outside of opposing turns.
+   if(leg==2&&road.south==0&&road.west==-420){
+    float u=clamp((ab(q.x)-399.f)/13.83f,0,1);
+    q.z=merseyOrigin.z+road.clockwise*(1.36f+.74f*u*u*(3-2*u));
+    f.z=-road.clockwise*(q.x<0?-1:1)*.74f*6*u*(1-u)/13.83f;
+    f=norm(f);
+   }
+   return {q,f*float(road.clockwise),0,road.clockwise>0?run-t:t};
+  }
+  t-=run;p+=f*run;V side={-f.z,0,f.x};
+  if(t<arc||leg==3){
+   float angle=t/r,s=sinf(angle),c=cosf(angle);
+   return {p+f*(r*s)+side*(r*(1-c)),(f*c+side*s)*float(road.clockwise),road.clockwise/r,0};
+  }
+  t-=arc;p+=(f+side)*r;f=side;
+ }
+ return {};
+}
+static float cruise(U kind,int slot){
+ int d=design(kind);
+ return d==Bicycle?6.2f:bus(kind)?10.7f:11.52f+.57f*float((slot*7)%5);
+}
+static void place(int slot,Actors::State& a){
+ a={};a.parked=true;a.sign=1;
+ if(slot<merseyModels){
+  // Group cars along kerbs away from corners and crossings. The first
+  // hatch is within sight on the high street beside the initial spawn.
+  struct Bay {float x,z;int facing;};
+  constexpr Bay bay[]={
+   {-358,0,1},{-331,0,1},{-276,0,1},{-251,0,1},{-226,0,1},
+   {-396,0,-1},{-348,0,-1},{-313,0,-1},{-270,-240,-1},{-236,-240,-1},{-205,-240,-1},
+   {206,0,1},{247,-240,1},{274,-240,1},{264,0,1},{340,0,1},{371,0,1},{389,0,1},
+   {215,0,-1},{222,-240,-1},{302,-240,-1},{334,-240,-1},{365,-240,-1},
+   {-254,-240,1},{-225,-240,1},{-341,-240,1},{-320,-240,1},{-301,-240,1}
+  };
+  static_assert(sizeof(bay)/sizeof(*bay)==merseyModels);
+  auto& b=bay[slot];float kerb=b.z==0?3.805f:3.615f;
+  a.p=merseyOrigin+V{b.x,.009f,b.z-b.facing*kerb};
+  a.dir={float(b.facing),0,0};return;
+ }
+ int n=slot-merseyModels,line=n/routeCars;
+ auto& loop=routes[line];
+ a.t=(n%routeCars+.17f+.11f*(line%5))*loop.length()/routeCars;
+ auto sampleNow=sample(loop,a.t);
+ a.p=sampleNow.p;a.dir=sampleNow.f;
+ a.committed=a.moving=true;a.speed=cruise(merseyFirst+slot,slot);
+}
+// Check the next section of carriageway for an unsupported deck, fallen
+// masonry or wreckage. Time-slice the probes away from the two cameras.
+static bool blocked(V p,V f,float h,float w){
+ V ahead=p+f*1.15f;
+ if(floorY(ahead+V{0,.27f,0},.68f)<ahead.y-.19f)return true;
+ V half={ab(f.x)*1.12f+ab(f.z)*w,h*.5f-.154f,ab(f.z)*1.12f+ab(f.x)*w};
+ V c=ahead+V{0,.27f+half.y,0};
+ return overlap(c,half);
+}
+static void step(float dt){
+ using namespace Actors;
+ for(int slot=merseyModels;slot<streetCars;slot++){
+  int id=nRoad+slot;
+  auto& a=states[id];if(!a.committed||a.hidden)continue;
+  auto& d=dents[id];U k=seeds[id].kind;
+  if(d.disabled||d.drop>0||d.missing||d.fire>0){
+   a.committed=false;a.brake=true;a.check=0;continue;
+  }
+  auto& road=HavenTraffic::routes[(slot-merseyModels)/routeCars];
+  auto line=sample(road,a.t);
+  auto& car=Coach::Street::plan(k);
+  float target=mn(cruise(k,slot),__builtin_sqrtf(23.f+6.9f*line.toTurn));
+  float gap=100.f;
+  V side={-a.dir.z,0,a.dir.x};
+  auto obstacle=[&](V q,V f,float l,float w){
+   V rel=q-a.p;float ahead=dot(rel,a.dir);
+   if(ahead<=0||ahead>41||ab(rel.y)>car.roof+1.83f)return;
+   float across=ab(dot(rel,side)),parallel=ab(dot(a.dir,f)),cross=ab(dot(side,f));
+   if(across>=car.w+parallel*w+cross*l+.126f)return;
+   gap=mn(gap,ahead-car.l-parallel*l-cross*w);
+  };
+  for(int j=nRoad;j<nRoad+streetCars;j++){
+   if(j==id)continue;
+   auto& other=states[j];
+   if(other.hidden||sq(other.p-a.p)>42*42)continue;
+   auto& t=Coach::Street::plan(seeds[j].kind);
+   if((dents[j].missing&(1u<<Coach::Street::Floor)))continue;
+   if(other.committed){
+    // Following distance along the curve avoids braking for a vehicle
+    // safely turning in the opposite lane on a neighbouring arc.
+    if((j-nRoad-merseyModels)/routeCars==(slot-merseyModels)/routeCars)
+     gap=mn(gap,wrap(other.t-a.t,road.length())-car.l-t.l);
+    continue;
+   }
+   obstacle(other.p,other.dir,t.l,t.w);
+  }
+  if(user.mode==2){
+   auto& driver=Coach::Street::plan(Road::spec(motorChoice).mesh);
+   obstacle(user.eye-V{0,1.12f,0},forward(user.yaw),driver.l,driver.w);
+  }else if(user.mode==1)obstacle(user.eye-V{0,1.65f,0},a.dir,.39f,.38f);
+  if(secondView)obstacle(Actors::guest-V{0,1.65f,0},a.dir,.39f,.38f);
+  if((simTick+slot)%8==0){
+   float ahead=car.l+.22f+mn(2.1f,a.speed*.155f);
+   auto front=sample(road,a.t+ahead);
+   if(blocked(front.p,front.f,car.roof,car.w*.82f))a.hold=clockTime+.32f;
+  }
+  if(a.hold>clockTime)target=0;
+  if(gap<36)target=mn(target,__builtin_sqrtf(mx(0,9.1f*(gap-1.27f))));
+  float speed=Road::approach(a.speed,target,dt*(a.speed>target?5.16f:bus(k)?1.85f:3.15f));
+  if(a.hold>clockTime)speed=mn(speed,mx(0,a.speed-dt*25));
+  speed=mn(speed,mx(0,(gap-.33f)/dt));
+  a.brake=speed<a.speed-.002f||speed<.17f;a.moving=speed>.031f;
+  a.speed=speed;a.t=wrap(a.t+speed*dt,road.length());
+  auto dest=sample(road,a.t);
+  a.stride+=speed*dt;a.p=dest.p;a.dir=dest.f;
+  a.check=atan2f((car.front+car.rear)*dest.steering,1.f);
+ }
+}
+}

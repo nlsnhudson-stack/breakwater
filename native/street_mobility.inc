@@ -1,4 +1,4 @@
-// Keep both neighbourhoods' saved actor IDs stable. Eight parking spaces
+// Keep the saved actor IDs stable. Only the active map's parking spaces
 // are swapped in place, leaving the routes, ships and pedestrian IDs intact.
 namespace StreetMotor {
 struct Slot {float x,z;V f;int choice;};
@@ -8,10 +8,10 @@ constexpr Slot slots[]={
  {1.83f,-56,{0,0,-1},2},{42,2.86f,{1,0,0},6},
  {-25.5f,2.86f,{1,0,0},0},{29,-2.86f,{-1,0,0},3}
 };
-static_assert(sizeof(slots)/sizeof(slots[0])==Actors::streetCars);
+static_assert(sizeof(slots)/sizeof(slots[0])==8);
 struct Space {Actors::State state;Actors::Damage damage;};
-static Space london[8],bell[8];
-static Flight::State jet;
+static Space london[Cars06::merseySlots],bell[8],haven[Cars06::merseySlots];
+static Flight::State jet,havenJet;
 static void board(int slot){
  using namespace Actors;
  int i=nRoad+slot;auto& state=states[i];
@@ -20,7 +20,14 @@ static void board(int slot){
  if(user.mode==2)streetParkCar();
  if(state.hidden)return;
  alight();watching=passengerCar=carCab06=false;
- motorChoice=slots[slot].choice;motorReset();
+ motorChoice=merseyMode?Road::choices+slot:slots[slot].choice;motorReset();
+ if(merseyMode){
+  state.committed=false;
+  // A menu transfer can cover kilometres. Rebuild the local collision
+  // candidates before the first steering input at the destination.
+  nNear=0;
+  for(int j=nRoad;j<nRoad+streetCars;j++)if(sq(states[j].p-state.p)<140*140)neighbours[nNear++]=j;
+ }
  wheelState.panel=dents[i];
  user={state.p+V{0,1.132f,0},atan2f(state.dir.x,-state.dir.z),0,state.speed,0,2,true};
  auto ride=parkRide06(seeds[i].kind,dents[i].missing);
@@ -35,26 +42,36 @@ static void board(int slot){
 void streetVehicleReset(){
  using namespace Actors;using namespace StreetMotor;
  if(!states)return;
+ if(skiptonMode){streetCars=nNear=0;streetInstalled=false;motorChoice=0;motorReset();return;}
+ auto& stored=merseyMode?merseyStored:streetStored;
+ auto* cache=merseyMode?haven:bell;
+ auto& planeCache=merseyMode?havenJet:jet;
  if(!streetMode){
   if(!streetInstalled)return;
-  for(int j=0;j<8;j++){
+  for(int j=0;j<streetCars;j++){
    int i=nRoad+j;
-   bell[j]={states[i],dents[i]};
+   cache[j]={states[i],dents[i]};
    states[i]=london[j].state;dents[i]=london[j].damage;
    seeds[i]={0,parking[j].kind,parking[j].rgb,U(j)*2654435761u,0};
   }
-  jet=Flight::plane;jet.pilot=0;jet.walkers[0]=jet.walkers[1]={};
-  jet.pitchStick=jet.rudder=jet.bankStick=jet.thrust=0;
-  streetStored=true;streetInstalled=false;nNear=0;return;
+  planeCache=Flight::plane;planeCache.pilot=0;planeCache.walkers[0]=planeCache.walkers[1]={};
+  planeCache.pitchStick=planeCache.rudder=planeCache.bankStick=planeCache.thrust=0;
+  stored=true;streetInstalled=false;nNear=0;streetCars=8;
+  if(merseyMode){motorChoice=0;motorReset();}
+  return;
  }
- Road::streetSetup();Coach::Street::init();nNear=0;
- for(int j=0;j<8;j++){
-  auto& pose=slots[j];int i=nRoad+j;
-  auto& spec=Road::spec(pose.choice);
+ streetCars=merseyMode?Cars06::merseySlots:8;
+ if(merseyMode)Road::merseySetup();else Road::streetSetup();
+ Coach::Street::init();nNear=0;
+ for(int j=0;j<streetCars;j++){
+  int i=nRoad+j,choice=merseyMode?Road::choices+j:slots[j].choice;
+  auto& spec=Road::spec(choice);
   if(!streetInstalled)london[j]={states[i],dents[i]};
   seeds[i]={0,spec.mesh,spec.rgb,U(j)*2654435761u,0};
-  if(streetStored){states[i]=bell[j].state;dents[i]=bell[j].damage;}
+  if(stored){states[i]=cache[j].state;dents[i]=cache[j].damage;}
+  else if(merseyMode){dents[i]={};HavenTraffic::place(j,states[i]);}
   else{
+   auto& pose=slots[j];
    states[i]={};dents[i]={};states[i].parked=true;states[i].sign=1;
    states[i].p=streetOrigin+V{pose.x,0,pose.z};states[i].dir=pose.f;
   }
@@ -62,11 +79,12 @@ void streetVehicleReset(){
  }
  streetInstalled=true;
  auto& a=Flight::plane;
- if(streetStored)a=jet;
+ if(stored)a=planeCache;
  else{
   Flight::Bind use(a);int old=Flight::startMode;Flight::startMode=1;
   Flight::startBody(1);Flight::startMode=old;
-  a.p=streetOrigin+V{116,Flight::fleet[1].spec.height+.016f,0};a.yaw=1.570796327f;
+  float h=Flight::fleet[1].spec.height+.016f;
+  a.p=merseyMode?merseyOrigin+V{-3560,h,-3000}:streetOrigin+V{116,h,0};a.yaw=1.570796327f;
   a.pilot=a.engine=0;a.rpm=0;a.braking=1;
  }
 }
@@ -84,7 +102,16 @@ void streetParkCar(){
  dents[id]=wheelState.panel;dents[id].check=true;
  passengerCar=carCab06=false;
 }
+static const char* merseyCarName(int slot){
+ if(U(slot)>=Cars06::merseySlots)return "Vehicle";
+ return Coach::Street::merseyTune(Cars06::merseyFirst+slot).name;
+}
+static void merseySelectCar(int index){
+ if(merseyMode&&Actors::streetInstalled&&U(index)<Cars06::merseyModels)StreetMotor::board(index);
+}
 void streetSelectCar(int choice){
+ if(skiptonMode)return;
+ if(merseyMode){merseySelectCar(choice);return;}
  if(choice==4)choice=2;
  for(int j=0;j<8;j++)if(StreetMotor::slots[j].choice==choice){StreetMotor::board(j);return;}
 }
@@ -111,19 +138,21 @@ void streetVehicleToggle(){
   notice("W   Throttle    Down arrow   Lift off    A/D   Roll    F   Exit");return;
  }
  int choice=-1;float nearest=4.15f;
- for(int j=0;j<8;j++){
+ for(int j=0;j<streetCars;j++){
   int i=nRoad+j;auto& s=states[i];
-  if(s.hidden||dents[i].disabled)continue;
-  auto& p=Coach::Street::fleet[j];V q=localHit(i,user.eye);
+  if(s.hidden||dents[i].disabled||(merseyMode&&s.committed&&s.speed>2.5f))continue;
+  auto& p=Coach::Street::plan(seeds[i].kind);V q=localHit(i,user.eye);
   float range=__builtin_sqrtf(Phys::dist2(q,{0,p.roof*.5f,0},{p.l,p.roof*.5f,p.w}));
   V delta=s.p-user.eye;
   range+=.72f*(1-dot(norm(delta),forward(user.yaw,user.pitch)));
   if(range<nearest){nearest=range;choice=j;}
  }
  if(choice>=0){StreetMotor::board(choice);return;}
- notice("Move closer to a parked vehicle");
+ notice(merseyMode?"Move closer to a vehicle":"Move closer to a parked vehicle");
 }
 
+
+#include "mersey_cars_checks.inc"
 
 // The test gallery uses live parked objects and the normal damage functions.
 // Capture the eight intact cars before the destructive views.

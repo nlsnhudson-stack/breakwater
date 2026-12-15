@@ -11,6 +11,7 @@
 // an engine fire (hard frontal hits / sparks into leaking fuel), which
 // stepCarFire06 then advances to explosion or burnout.
 static float toughness06(U k){
+ if(Cars06::mersey(k))return Coach::Street::merseyTune(k).toughness;
  return k==1?850:k==3?420:k==8?350:k==9?260:k==2?230:k==10?200:k==7?180:k==11?135:150;
 }
 struct Shedding06 {V p,dir;float speed;U kind,mask,colour;};

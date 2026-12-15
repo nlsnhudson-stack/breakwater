@@ -3,6 +3,7 @@
 // of tangential speed. All geometry changes go through the edit journal.
 namespace Road {
 static float mass(U mesh){
+ if(Cars06::mersey(mesh))return Coach::Street::merseyTune(mesh).mass;
  return mesh==1?6.7f:mesh==3?2.1f:mesh==8?1.68f:mesh==2?1.16f:mesh==11?.72f:mesh==7?.88f:1.04f;
 }
 static V sideOf(V f){return {-f.z,0,f.x};}
@@ -34,6 +35,7 @@ static bool coastFits(int id,V p,V f){
  return scan.best.zone<0;
 }
 static void bump(Actors::State& a,V v,float yaw){
+ if(merseyMode)a.committed=false;
  giveVelocity(a,v);a.dwell=clamp(a.dwell+yaw,-1.48f,1.48f);
  a.moving=true;a.brake=true;
 }
@@ -51,11 +53,13 @@ static void transfer(V velocity,V after,V arm){
  t.heaveRate=clamp(t.heaveRate-.032f*len(change),-.78f,.78f);
 }
 }
+#include "mersey_cars_routes.inc"
 static void streetSlideCars(float dt){
+ if(merseyMode)HavenTraffic::step(dt);
  using namespace Road;
  for(int i=Actors::nRoad;i<Actors::nRoad+Actors::streetCars;i++){
   auto& a=Actors::states[i];
-  if(a.hidden||!a.parked||(!a.speed&&!a.cruise&&!a.dwell))continue;
+  if(a.hidden||!a.parked||(merseyMode&&a.committed)||(!a.speed&&!a.cruise&&!a.dwell))continue;
   V v=parkedVelocity(a);float speed=len(v),spin=a.dwell;
   int n=1+int((speed+ab(spin)*5.3f)*dt/.12f);
   for(int j=0;j<n;j++){

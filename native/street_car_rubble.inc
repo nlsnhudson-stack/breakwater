@@ -70,9 +70,9 @@ static float streetPlough(const Command& cmd,bool* pushed,float& damage,V& point
              dot(mag(b.r.back(basis.z)),part.h)};
    float floor=local.y-radius.y;
    if(local.y+radius.y<=bottom||ab(local.x)>=car.l+radius.x||ab(local.z)>=width+radius.z)continue;
-   bool front=mesh!=1&&local.x>car.screen-.043f;
+   bool front=!Cars06::bus(mesh)&&local.x>car.screen-.043f;
    float cabin=(1.f-smooth(car.peak,car.screen,local.x))*smooth(car.tail,car.back,local.x);
-   float top=mesh==1?car.roof:car.belt+.014f+(car.roof-car.belt-.014f)*cabin;
+   float top=Cars06::bus(mesh)?car.roof:car.belt+.014f+(car.roof-car.belt-.014f)*cabin;
    if(chipped){
     // Find metal only where the damaged body still exists. An open bay
     // lets a brick fall into the cabin or through a torn-off corner.

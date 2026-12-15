@@ -1,0 +1,198 @@
+[
+  {
+    "id": "hatchback",
+    "name": "Hatchback",
+    "interior": "Two rows of seats and a right-hand dashboard.",
+    "exterior": "Yellow body, short tail, cream roof and small wheels.",
+    "status": "implemented"
+  },
+  {
+    "id": "saloon",
+    "name": "Saloon",
+    "interior": "Four seats, head restraints and a lit instrument binnacle.",
+    "exterior": "Burgundy three-box body with chrome strips and wide tail lamps.",
+    "status": "implemented"
+  },
+  {
+    "id": "estate",
+    "name": "Estate",
+    "interior": "Two rows of seats and a long rear load space.",
+    "exterior": "Green wagon with a glazed tailgate and roof bars.",
+    "status": "implemented"
+  },
+  {
+    "id": "suv",
+    "name": "SUV",
+    "interior": "Raised seats and dashboard with a broad rear bench area.",
+    "exterior": "Tall blue body with roof rails, side steps and bumper lamps.",
+    "status": "implemented"
+  },
+  {
+    "id": "pickup",
+    "name": "Pickup",
+    "interior": "Single cab with brown trim and two seats.",
+    "exterior": "Orange truck with a ribbed open bed, intake scoop and guard rails.",
+    "status": "implemented"
+  },
+  {
+    "id": "van",
+    "name": "Van",
+    "interior": "Two seats and an enclosed load bay.",
+    "exterior": "Off-white panel van with pressed sides, a sliding-door rail and twin rear doors.",
+    "status": "implemented"
+  },
+  {
+    "id": "minibus",
+    "name": "Minibus",
+    "interior": "Five rows of seats beneath a high roof.",
+    "exterior": "Teal body with four passenger window bays and amber side stripes.",
+    "status": "implemented"
+  },
+  {
+    "id": "taxi",
+    "name": "London taxi",
+    "interior": "Tan seats and a high rear passenger compartment.",
+    "exterior": "Black cab with a bright taxi sign, chrome grille and checker strip.",
+    "status": "implemented"
+  },
+  {
+    "id": "double-decker",
+    "name": "Double decker bus",
+    "interior": "Two decks with blue seats, stanchions and a driver console.",
+    "exterior": "Red city bus with folding doors, route 38 destination blind and side lettering.",
+    "status": "implemented"
+  },
+  {
+    "id": "single-decker",
+    "name": "Single decker bus",
+    "interior": "Low passenger deck with blue seats, grab poles and ticket console.",
+    "exterior": "Teal city bus with divided windows and a route 51 destination blind.",
+    "status": "implemented"
+  },
+  {
+    "id": "coach",
+    "name": "Coach",
+    "interior": "Raised rows of seats, driver controls and handrails.",
+    "exterior": "Cream touring coach with a swept screen, luggage hatches and Coast Link lettering.",
+    "status": "implemented"
+  },
+  {
+    "id": "police",
+    "name": "Police car",
+    "interior": "A right-hand dashboard and two rows of seats.",
+    "exterior": "Reflective blue and yellow checks, police markings and flashing blue lights.",
+    "status": "implemented"
+  },
+  {
+    "id": "ambulance",
+    "name": "Ambulance",
+    "interior": "Driver cab, stretcher, pillow and medical cabinets.",
+    "exterior": "Yellow and green checks, medical crosses, rear chevrons and flashing lamps.",
+    "status": "implemented"
+  },
+  {
+    "id": "fire-engine",
+    "name": "Fire engine",
+    "interior": "Two-row crew cab with raised controls.",
+    "exterior": "Red appliance with roller shutters, side steps, roof ladder and flashing lamps.",
+    "status": "implemented"
+  },
+  {
+    "id": "sports",
+    "name": "Sports car",
+    "interior": "Low-backed cabin with red seats and a compact dashboard.",
+    "exterior": "Teal coupe with a raked windscreen, low sill and raised rear wing.",
+    "status": "implemented"
+  },
+  {
+    "id": "supercar",
+    "name": "Supercar",
+    "interior": "Two low red seats, sports steering wheel and gauges.",
+    "exterior": "Yellow wedge with twin stripes, black side intakes and wing endplates.",
+    "status": "implemented"
+  },
+  {
+    "id": "classic",
+    "name": "Classic car",
+    "interior": "Tan seats, low dashboard and steering wheel.",
+    "exterior": "Two-tone body, chrome grille, round lamps and whitewall tyres.",
+    "status": "implemented"
+  },
+  {
+    "id": "convertible",
+    "name": "Convertible",
+    "interior": "Open two-seat cabin with red upholstery and rollover hoops.",
+    "exterior": "Red roadster with a raked screen and folded hood.",
+    "status": "implemented"
+  },
+  {
+    "id": "4x4",
+    "name": "4x4",
+    "interior": "Two front seats in an upright cab with rear load space.",
+    "exterior": "Green off-roader with a cream roof, step rails and rear spare.",
+    "status": "implemented"
+  },
+  {
+    "id": "lorry",
+    "name": "Lorry / HGV",
+    "interior": "Forward control cab and boxed freight in the cargo body.",
+    "exterior": "Blue truck cab, access steps and a ribbed North Haul body.",
+    "status": "implemented"
+  },
+  {
+    "id": "tractor",
+    "name": "Tractor",
+    "interior": "Single central seat and high steering column in a glazed cab.",
+    "exterior": "Green bonnet, vertical exhaust, amber beacon and large lugged rear tyres.",
+    "status": "implemented"
+  },
+  {
+    "id": "caravan",
+    "name": "Caravan",
+    "interior": "Front dinette, wardrobe and rooflight. Uses motor-mover controls for independent driving.",
+    "exterior": "Cream tandem-axle tourer with a drawbar, hitch, side door and striping.",
+    "status": "implemented"
+  },
+  {
+    "id": "motorhome",
+    "name": "Motorhome",
+    "interior": "Driver cab, rear bed and fitted worktop.",
+    "exterior": "Coachbuilt camper with an overcab sleeping pod, entrance door and side stripes.",
+    "status": "implemented"
+  },
+  {
+    "id": "ice-cream",
+    "name": "Ice cream van",
+    "interior": "Serving counter, tubs and freezer cabinet behind the cab.",
+    "exterior": "Pink and turquoise body with a striped awning, service hatch and raised sign.",
+    "status": "implemented"
+  },
+  {
+    "id": "delivery",
+    "name": "Delivery van",
+    "interior": "Two-seat cab and three packed cartons.",
+    "exterior": "Orange high-roof van with Post Run side panels and twin rear doors.",
+    "status": "implemented"
+  },
+  {
+    "id": "motorbike",
+    "name": "Motorbike",
+    "interior": "Saddle, footrests and handlebar grips.",
+    "exterior": "Red tank, finned motor, twin exhausts and two independent wheels.",
+    "status": "implemented"
+  },
+  {
+    "id": "scooter",
+    "name": "Scooter",
+    "interior": "Bench saddle, footboard and handlebar grips.",
+    "exterior": "Pale blue step-through body and headlamp above small wheels.",
+    "status": "implemented"
+  },
+  {
+    "id": "bicycle",
+    "name": "Bicycle",
+    "interior": "Saddle, handlebars and pedals.",
+    "exterior": "Orange diamond frame with spoked wheels, luggage rack and lamps.",
+    "status": "implemented"
+  }
+]
