@@ -84,7 +84,7 @@ void crashFlash(V at,V velocity,float strength,int material){
   U key=seed+U(j*97+13);
   float ang=noise(key)*6.28318f,rad=(.4f+2.6f*noise(key+1))*(.35f+s);
   V p=at+across*(cosf(ang)*rad)+f*(sinf(ang)*rad*.7f)+up*(.15f+.9f*noise(key+2)*s);
-  puff({p,.55f+.75f*s,soil?0x9a7d5c:0x8e8378,CrashFX::haze,velocity*.25f});
+  puff({p,.55f+.75f*s,soil?0x9a7d5cu:0x8e8378u,CrashFX::haze,velocity*.25f});
  }
  int n=3+int(12*s);
  for(int j=0;j<n;j++){
@@ -404,7 +404,7 @@ void wreckDetail(const State& a){
   wingRib(a,k,inner,a.piece[j].lo,1);
  }
  if(a.snapped&&a.piece[1].away)CrashFX::ribs(a);
- if(a.tears)CrashFX::tornEdges(a);
+ if(a.tears&&!streetMode)CrashFX::tornEdges(a);
  if(!a.impactTick){CrashFX::airFragments(a);return;}
  int tick=a.age-a.impactTick;
  float power=CrashFX::severity(a);

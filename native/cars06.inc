@@ -49,6 +49,18 @@ inline Part partForZone(int zone){
  if(bay==1)return PartQuarter;             // rear door / rear quarter
  return PartDoor;                          // bays 2 and 3
 }
+// Street models own their complete panel geometry. In particular the
+// windscreen, seats, floor and pillars are independent of the four doors.
+inline Part component(int zone,bool street){
+ if(!street||zone>=10)return partForZone(zone);
+ switch(zone){
+  case 0:return PartBoot;
+  case 2:case 3:case 4:case 5:return PartDoor;
+  case 7:return PartRoof;
+  case 8:return PartBonnet;
+  default:return PartBody;
+ }
+}
 inline const char* partName(Part p){
  switch(p){
   case PartWheel:return "wheel"; case PartGlass:return "window";

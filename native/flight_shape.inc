@@ -9,6 +9,7 @@ static V deformed(const State& a,V p){
  return p;
 }
 static bool wing(int part){return part==2||part==3;}
+#include "flight_street.inc"
 static V flexOffset(V guide,V bend,V p){
  float x=ab(p.x),t=mn(1,x*guide.x);
  return V{0,bend.y+bend.x*(p.z-guide.y-guide.z*x),bend.z}*(t*t);
@@ -35,7 +36,7 @@ static bool cutOut(const State& a,const Probe& p){
  if(p.part)return false;
  for(int i=0;i<a.tears;i++){
   auto& t=a.hole[i];
-  if(Phys::together(p.p-t.p,t.h-V{.36f,.36f,.36f}*p.r))return true;
+  if(streetMode?roundedOpening(p.p,t,.36f*p.r):Phys::together(p.p-t.p,t.h-V{.36f,.36f,.36f}*p.r))return true;
  }
  return false;
 }

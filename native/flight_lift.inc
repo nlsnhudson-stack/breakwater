@@ -34,6 +34,10 @@ static void airborne(State& a,const Spec& s,float dt){
  float balance=.5f*(left+right),tail=a.spar[1].health;
  float engines=a.engine?(a.model?.5f*(a.spar[4].health+a.spar[5].health):a.spar[4].health):0;
  float asym=a.model?a.spar[5].health-a.spar[4].health:0;
+ if(streetMode){
+  engines=a.engine?Systems::thrust(a):0;
+  asym=a.model&&a.engine?(Systems::power(a,5)-Systems::power(a,4))*a.throttle:0;
+ }
  // Outboard turbines stay with their wing panel. A shed outer panel
  // retains the inboard engine until its own pylon fails.
  if(a.model==7){
@@ -61,6 +65,20 @@ static void airborne(State& a,const Spec& s,float dt){
  pitch=pitch*(1-loss*.39f)-loss*.11f;
  yaw+=bias*.135f*authority;
  float ailerons=.5f*(powf(left,1.42f)+powf(right,1.42f));
+ if(streetMode){
+  // The actual missing hinge controls this axis, independent of overall
+  // tail or wing health. Partial loss still allows a cross-controlled turn.
+  auto& m=fleet[a.model];
+  for(U i=0;i<m.spec.joints;i++)if(Systems::lost(a,i)){
+   auto& j=m.joint[i];
+   if(j.pitch!=0)pitch=pitch*.13f-.078f;
+   if(j.yaw!=0)yaw+=a.rudder*(.216f+.649f*a.held.y)*rate*authority*(.14f+.86f*tail)*.94f;
+   if(j.bank!=0){
+    ailerons=mx(0,ailerons-.49f*powf(j.parent==2?left:right,1.42f));
+    bias+=(j.parent==2?1.f:-1.f)*.087f;
+   }
+  }
+ }
  float trim=balance*(1-.67f*ab(bias))*(1-.36f*breach);
  float roll=-a.bankStick*(.925f+.935f*a.held.z)*authority*rate*ailerons+rollTrim*trim+
             bias*authority*(1.17f+.83f*ab(bias))*(.57f+.43f*rate);
@@ -77,6 +95,7 @@ static void airborne(State& a,const Spec& s,float dt){
   desired+=cruise*.299f*g*g*(3-2*g)*engines;
  }
  float acceleration=(desired-v)*.428f*response[a.model]-8.7f*f.y-(a.braking?21.f:0)-loss*5;
+ if(streetMode)acceleration-=breach*(1.5f+.078f*v);
  v=clamp(v+acceleration*dt,cruise*.082f,cruise*1.66f);
  float descent=3.1f*breach*breach+stall*17+loss*13+(1-tail)*4.3f+mx(0,-q.y.y)*6;
  descent+=(1-balance)*mx(0,1-q.y.y)*9.8f+loss*loss*2.1f;

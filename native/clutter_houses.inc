@@ -1294,6 +1294,7 @@ static float fadeRange(float base,U seed){
 void draw(){
  if(!generated)generateOver(nbox);
  emittedParts=0;dressedRooms=0;dressedHouses=0;
+ if(streetView(camera.eye))return; // All Bell Street fittings are physical.
  int budget=14000;
  auto sink=[&](V p,V s,U rgb,U mat){
   if(budget--<=0)return;

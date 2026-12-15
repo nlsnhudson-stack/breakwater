@@ -308,8 +308,17 @@ inline int phase(U id,U leg){
  return t<11.1f?2:t<13.5f?1:t>31?3:0;
 }
 #include "waterways.inc"
-inline float halfLength(U k){return k>=12?Passage::length[k-12]:k==4?.25f:k==1?5.24f:k==5||k==6?24.1f:k==3?2.55f:2.37f;}
-inline float halfWidth(U k){return k>=12?Passage::beam[k-12]:k==4?.23f:k==1?1.22f:k==5||k==6?1.51f:.97f;}
+inline float halfLength(U k){return streetMode&&k<12?Coach::Street::plan(k).l:k>=12?Passage::length[k-12]:k==4?.25f:k==1?5.24f:k==5||k==6?24.1f:k==3?2.55f:2.37f;}
+inline float halfWidth(U k){return streetMode&&k<12?Coach::Street::plan(k).w:k>=12?Passage::beam[k-12]:k==4?.23f:k==1?1.22f:k==5||k==6?1.51f:.97f;}
+constexpr int streetCars=8;
+static bool streetStored,streetInstalled;
+static int firstCar(){return streetMode?nRoad:0;}
+static int endCars(){return streetMode?nRoad+streetCars:nCars;}
+static int endAgents(){return streetMode?nRoad+streetCars:nAgents;}
+static int drivenStreetCar(){
+ if(streetMode)for(int i=nRoad;i<nRoad+streetCars;i++)if(states[i].hidden)return i;
+ return -1;
+}
 // On the route tape straight travel is encoded in seconds at cruise speed.
 // Add the source 9 s station dwell and analytic 3.5 s acceleration ramps
 // without resampling the path. Each vehicle keeps its own station clock.
@@ -410,6 +419,7 @@ V carPoint(const Route& r,const TrainClock& tr,float t,float metres){
  return sample(r,wrap(target,r.duration),dir,moving);
 }
 void reset(){
+ streetStored=false;streetInstalled=false;
  vehicles=people=nNear=incidentCursor=0;riding=-1;clockTime=0;
  memset(danger,0,sizeof(danger));memset(suspended,0,sizeof(suspended));
  if(!states)return;
@@ -483,12 +493,41 @@ void init(){
 bool blocks(V delta,V forward,float x,float z){
  return ab(dot(delta,forward))<x&&ab(delta.z*forward.x-delta.x*forward.z)<z;
 }
+// The parked position stays on the road. Solve the same four supports
+// as the suspension at rest, so dropping a corner cannot lower the next
+// boarding point a second time.
+struct ParkRide06 {
+ float drop,pitch,lean,offset[4];
+ float lift()const{return drop<0?drop+.012f:0;}
+};
+static ParkRide06 parkRide06(U kind,U missing){
+ ParkRide06 a{};
+ if(!streetMode||!(missing&0xf00000u)||kind>=12)return a;
+ auto& t=Coach::Street::plan(kind);
+ float travel=clamp(t.radius*.65f,.202f,.285f);
+ float corner=mn(.302f,travel*1.19f),h[4]={};
+ for(int i=0;i<4;i++)if(missing&(1u<<(20+i)))h[i]=-corner;
+ a.drop=(h[0]+h[1]+h[2]+h[3])*.25f;
+ a.pitch=(h[0]+h[1]-h[2]-h[3])*.5f/(t.front+t.rear);
+ a.lean=clamp((h[1]+h[3]-h[0]-h[2])*.25f/t.track,-.145f,.145f);
+ for(int i=0;i<4;i++){
+  float arm=i<2?t.front:-t.rear,side=i&1?t.track:-t.track;
+  a.offset[i]=clamp(-a.drop-arm*a.pitch-side*a.lean,-travel,travel);
+ }
+ return a;
+}
 inline V localHit(int i,V p){
  if(U(i)>=U(nCars))return {};
  auto& a=states[i];V d=p-a.p;
- return {dot(d,a.dir),d.y,d.z*a.dir.x-d.x*a.dir.z};
+ V q={dot(d,a.dir),d.y,d.z*a.dir.x-d.x*a.dir.z};
+ if(streetMode&&a.parked){
+  auto ride=parkRide06(seeds[i].kind,dents[i].missing);
+  q.y-=ride.lift()+q.x*ride.pitch+q.z*ride.lean;
+ }
+ return q;
 }
 inline float shellHeight(U k){
+ if(streetMode&&k<12)return Coach::Street::plan(k).roof;
  if(k>=12)return Passage::height[k-12];
  return k==1?4.26f:k==3?2.84f:k==8?1.95f:k==10||k==2||k==9?1.83f:k==7?1.36f:k==11?1.48f:1.56f;
 }
@@ -496,7 +535,7 @@ int trafficRay(V origin,V dir,float& limit,V& normal){
  // Only invoked for an edit. Reject by distance and distance to the ray
  // before testing separate cabin and body bounds in the moving frame.
  int found=-1;float best=mn(170,limit);V N={};
- for(int i=0;i<nCars;i++){
+ for(int i=firstCar();i<endCars();i++){
   if(i==riding)continue;
   const auto&a=states[i];V rel=a.p-origin;
   if(a.hidden||sq(rel)>(best+25)*(best+25))continue;
@@ -507,17 +546,23 @@ int trafficRay(V origin,V dir,float& limit,V& normal){
   if(d< -length||d>best+length+3||sq(rel)-d*d>length*length+w*w+height*height*.25f+3)continue;
   V f=a.dir,r={-f.z,0,f.x};
   V p=localHit(i,origin),v={dot(dir,f),dir.y,dot(dir,r)},n;
+  auto ride=streetMode&&a.parked?parkRide06(k,dents[i].missing):ParkRide06{};
+  if(ride.drop)v.y-=v.x*ride.pitch+v.z*ride.lean;
   float belt=k==1||k==3?height:k==7?.85f:k==8?1.18f:1.04f;
-  bool hit=k>=12?Passage::probe(i-Passage::berth,p,v,best,n):
+  bool hit=streetMode?Coach::Street::ray(Coach::type06(k),dents[i].missing,p,v,best,n):
+   k>=12?Passage::probe(i-Passage::berth,p,v,best,n):
    rayBox(p,v,{0,(belt+.12f)*.5f,0},{length,(belt-.12f)*.5f,w},best,n);
-  if(k<12&&height>belt&&rayBox(p,v,{-.27f,(height+belt)*.5f,0},{1.61f,(height-belt)*.5f,w*.91f},best,n))hit=true;
-  if(hit){found=i;N=f*n.x+r*n.z+V{0,n.y,0};}
+  if(!streetMode&&k<12&&height>belt&&rayBox(p,v,{-.27f,(height+belt)*.5f,0},{1.61f,(height-belt)*.5f,w*.91f},best,n))hit=true;
+  if(hit){
+   if(ride.drop)n=norm({n.x-ride.pitch*n.y,n.y,n.z-ride.lean*n.y});
+   found=i;N=f*n.x+r*n.z+V{0,n.y,0};
+  }
  }
  if(found>=0){limit=best;normal=N;}
  return found;
 }
 #include "panel06.inc"
-int trafficHit(int i,V q,float strength){
+int trafficHit(int i,V q,float strength,bool collision=false,bool legacyCollision=false){
  if(U(i)>=U(nCars)||!(strength>0)||!(sq(q)<700))return 0;
  auto&a=states[i];auto&d=dents[i];
  bool halted=d.disabled;
@@ -525,7 +570,7 @@ int trafficHit(int i,V q,float strength){
  U kind=seeds[i].kind;
  if(kind<12){
   d.disabled=halted;
-  U mask=tear06(d,kind,q,7.8f*strength);
+  U mask=tear06(d,kind,q,7.8f*strength,collision,legacyCollision);
   if(mask)shed06.add({a.p,a.dir, mx(6.f,a.speed+strength*1.6f),kind,mask,colour06(seeds[i])});
  }
  a.speed=0;a.hold=clockTime+2.1f;a.brake=true;a.moving=false;
@@ -537,8 +582,9 @@ void react(V p,float radius){
  float r=clamp(radius+3.5f,4.f,36.f);
  auto& e=danger[(incidentCursor++)%24];
  e={p,clockTime+9.f,r};
- for(int i=0;i<nAgents;i++){
+ for(int i=firstCar();i<endAgents();i++){
   auto& a=states[i];
+  if(streetMode&&a.hidden)continue;
   V d=a.p-p;
   if(sq(d)>(r+14)*(r+14))continue;
   a.check=0;
@@ -553,7 +599,9 @@ void react(V p,float radius){
     float l=halfLength(k),w=halfWidth(k);
     V panel={clamp(q.x,-l,l),clamp(q.y,.32f,shellHeight(k)),clamp(q.z,-w,w)};
     float reach=clamp(radius-9,1,14);
-    if(sq(q-panel)<reach*reach)trafficHit(i,panel,mn(8,reach));
+    // The reaction radius alerts passers-by. A small cut into a loose
+    // fragment must not also remove a whole panel from a nearby vehicle.
+    if((!streetMode||radius>=10.f)&&sq(q-panel)<reach*reach)trafficHit(i,panel,mn(8,reach));
     else if(sq(d)<900)dents[i].check=true;
    }
   }
@@ -671,11 +719,46 @@ int followNearest(V eye){
  return best;
 }
 bool secondView;V guest;
+// Use the same fire anchors for traffic, parked cars and the player's car.
+// A plume inherits the full chassis velocity at release. The shader bleeds
+// off momentum over time so smoke trails behind a passing vehicle.
+static void enginePlume(V ground,V f,V velocity,U kind,const Damage& damage,int tick){
+ const auto& t=Coach::Street::plan(kind);
+ bool bus=streetMode&&kind==1;
+ float forward=halfLength(kind)*(bus?-.973f:.74f);
+ float height=streetMode?t.belt-.08f:.82f;
+ float heat=damage.fire;
+ V side={-f.z,0,f.x};
+ V source=ground+V{0,height,0}+f*forward;
+ // A torn bonnet exposes the engine block, then vents creep round the
+ // sides of the bay as the temperature rises. Let a cold wreck smoke.
+ if(streetMode&&(damage.missing&(1u<<Coach::Street::Bonnet)))source.y-=.16f;
+ float pulse=sinf(tick*.131f)+.62f*sinf(tick*.31f);
+ float amount=clamp(.14f+.86f*heat+heat*.083f*pulse,.12f,1.f);
+ source+=side*((.12f+.22f*heat)*pulse);
+ if(bus)source-=f*.24f;
+ U mat=damage.exploded&&heat<.112f?257u:4u;
+ puff({source,amount,0xff841a,PuffVisualOnly|524288u|mat,velocity});
+ // A cooler, slower secondary plume rolls off the opposite side of
+ // the engine bay and leaves a sooty wake below the rising hot column.
+ V soot=source+V{0,.14f,0}-side*(pulse*.375f);
+ puff({soot,.24f+.52f*heat,0x2d2926,PuffVisualOnly|524288u|257u,velocity*.61f});
+}
+static void engineFlash(V ground){
+ // Detached panels and impact events are still authored by the vehicle.
+ // These parcels carry heat and soot only and cannot trigger another hit.
+ for(int j=0;j<6;++j){
+  float angle=j*2.399963f;
+  V dir={cosf(angle),.45f+.19f*(j%4),sinf(angle)};
+  puff({ground+V{0,.62f,0}+dir*.41f,1.f,0xff7622,PuffVisualOnly|524288u|3u,dir*7.8f});
+ }
+}
 void update(float dt,V player){
  if(!states)return;
- observer=player;clockTime+=dt;nNear=0;Passage::step(dt);
- for(int i=0;i<nCars;i++)if(sq(states[i].p-player)<140.f*140.f||(secondView&&sq(states[i].p-guest)<140.f*140.f))neighbours[nNear++]=i;
- for(int i=0;i<nAgents;i++){
+ observer=player;clockTime+=dt;nNear=0;if(!streetMode)Passage::step(dt);
+ for(int i=firstCar();i<endCars();i++)if(sq(states[i].p-player)<140.f*140.f||(secondView&&sq(states[i].p-guest)<140.f*140.f))neighbours[nNear++]=i;
+ for(int i=firstCar();i<endAgents();i++){
+  if(streetMode&&states[i].hidden)continue;
   const Seed& seed=seeds[i];
   if(i>=Passage::berth&&i<nCars)continue;
   auto& a=states[i];const Route& route=routes[seed.route];
@@ -692,7 +775,7 @@ void update(float dt,V player){
    auto& damage=dents[i];
    if(damage.check||damage.drop>0){
     V q=a.p+V{0,.22f,0};
-    float ground=Terrain::floor(q,48,mx(floorY(q,48),Phys::floor(q,48)));
+    float ground=Terrain::floor(q,48,mx(floorY(q,48),Phys::floor(q,48,streetMode)));
     if(ground<a.p.y-.065f){
      damage.disabled=true;damage.drop+=15.5f*elapsed;
      a.p.y=mx(mx(-5,ground),a.p.y-damage.drop*elapsed);
@@ -708,17 +791,15 @@ void update(float dt,V player){
    // can chain-ignite a leaking neighbour.
    if(seed.kind<12&&(damage.fire>0||damage.fuel>0)){
     int event=stepCarFire06(damage,mn(elapsed,.25f));
-    bool near=sq(a.p-player)<110.f*110.f;
+    bool near=sq(a.p-player)<110.f*110.f||(secondView&&sq(a.p-guest)<110.f*110.f);
     int tickPhase=int(clockTime*60.f);
     if(near&&damage.fuel>.22f&&damage.fire<=0&&(tickPhase+i)%9==0)
      puff({a.p-a.dir*half*.82f+V{0,.14f,0},.13f,0x191b12,PuffVisualOnly|4u,
            a.dir*a.speed*.25f});
     if(near&&damage.fire>0&&(tickPhase+i)%3==0){
-     V nose=a.p+a.dir*half*.72f+V{0,.72f,0};
-     puff({nose,.30f+.52f*damage.fire,0xf07818,PuffVisualOnly|4u,
-           V{0,2.6f+3.2f*damage.fire,0}+a.dir*a.speed*.3f});
-     puff({nose+V{0,.55f,0},.34f+.5f*damage.fire,0x2b2926,257,
-           V{0,3.4f,0}+a.dir*a.speed*.22f});
+     V velocity=a.dir*a.speed;
+     if(streetMode&&a.parked)velocity+=V{-a.dir.z,0,a.dir.x}*a.cruise;
+     enginePlume(a.p,a.dir,velocity,seed.kind,damage,tickPhase+i);
     }
     if(event==Cars06::FireExploded||event==Cars06::FireBurnedOut){
      U mask=event==Cars06::FireExploded?explode06(damage,seed.kind)
@@ -728,6 +809,8 @@ void update(float dt,V player){
      flushShed06();
      a.speed=0;a.brake=true;a.moving=false;
      if(event==Cars06::FireExploded){
+      engineFlash(a.p);
+      if(streetMode)Audio::parkedFlash(a.p+V{0,.8f,0});
       puff({a.p+V{0,.8f,0},1.f,0xff8a2a,4u,V{0,5.f,0}});
       for(int k=0;k<22;k++){
        float ang=k*2.39996f,rad=1.2f+.24f*(k%5);
@@ -753,7 +836,7 @@ void update(float dt,V player){
      }
     }
    }
-   if(damage.disabled){a.speed=0;a.brake=true;a.hidden=false;a.moving=false;continue;}
+   if(damage.disabled){if(!streetMode)a.speed=0;a.brake=true;a.hidden=false;a.moving=false;continue;}
    if(i>=nRoad)continue;
   }
   if(clockTime<a.hold){a.moving=false;a.brake=true;continue;}
@@ -1039,7 +1122,7 @@ void roadWheel(Model m,float x,float r,float track,int side,float distance,bool 
 unsigned displayRows(char c);
 bool sculpture(Model m,const Seed& src,const State& a,U body){
  float d=sq(m.p-camera.eye);
- if(d>124*124&&!(m.damage&&m.damage->missing))return false;
+ if(!streetMode&&d>124*124&&!(m.damage&&m.damage->missing))return false;
  int k=src.kind;
  int type=Coach::type06(k);
  Coach::Instance instance{m.p,m.f.x,m.f.z,float(body&0xffffff),m.steer,
@@ -1047,12 +1130,12 @@ bool sculpture(Model m,const Seed& src,const State& a,U body){
   m.pitch,float(a.brake),float(a.parked)};
  instance.bank=m.r.y;
  instance.pad[0]=m.damage?float(m.damage->missing):0;
- instance.pad[1]=Coach::bay06(type);instance.pad[2]=Coach::belt06(type);
+ instance.pad[1]=Coach::bay06(type);instance.pad[2]=streetMode&&Coach::Street::cutAway(type)?-1.f:Coach::belt06(type);
  // Visible interior / engine / chassis core. Drawn when panels are missing
  // (revealed by destruction) and when close, so the cabin reads through
  // shattered glass and in the driving view. It sits inside the shell, so
  // an intact car hides it. Charred colours once the car has burned.
- if(d<42*42||(m.damage&&(m.damage->missing||m.damage->fire>0))){
+ if(!streetMode&&(d<42*42||(m.damage&&(m.damage->missing||m.damage->fire>0)))){
   Model core=m;core.damage=nullptr;
   float l=halfLength(k),belt=Coach::belt06(type),roof=shellHeight(k);
   U missing=m.damage?m.damage->missing:0;
@@ -1142,7 +1225,7 @@ bool sculpture(Model m,const Seed& src,const State& a,U body){
   }
   (void)roof;
  }
- for(int w=0;w<4;w++){instance.paths[w]=m.travel?m.travel[w]:float(a.t);instance.offsets[w]=m.offset?m.offset[w]:0;}
+ for(int w=0;w<4;w++){instance.paths[w]=m.travel?m.travel[w]:streetMode&&a.parked?a.stride:float(a.t);instance.offsets[w]=m.offset?m.offset[w]:0;}
  if(m.damage){
   int n=m.damage->count;if(n>5)n=5;
   instance.count=float(n+16*int(m.damage->wear*15.f+.5f)+
@@ -1151,6 +1234,17 @@ bool sculpture(Model m,const Seed& src,const State& a,U body){
    auto& hit=m.damage->dent[j];auto v=hit.centre;
    instance.hits[j]={{v.z,v.y,-v.x},hit.radius};
   }
+ }
+ if(streetMode){
+  if(a.parked&&m.damage&&!m.offset){
+   auto ride=parkRide06(k,m.damage->missing);
+   instance.p.y+=ride.lift();instance.tilt+=ride.pitch;instance.bank+=ride.lean;
+   for(int w=0;w<4;w++)instance.offsets[w]=ride.offset[w];
+  }
+  instance.pad[1]=halfLength(k)/2.35f;
+  instance.rgb=float(Coach::Street::plan(k).colour);
+  Coach::cars[type].batch[0].add(instance);++Coach::submittedCars;
+  return true;
  }
  Coach::cars[type].batch[d<26*26?0:d<56*56?1:2].add(instance);++Coach::submittedCars;
  // Per-model silhouette trim over the shared coachwork, blocky and proud of
@@ -1657,9 +1751,9 @@ void drawSignals(){
 }
 void draw(){
  NpcDensity06::keptFar=NpcDensity06::culledFar=0;
- Coach::begin();drawSignals();
- vehicles=people=0;venues();departures();
- for(int i=0;i<nAgents;i++){
+ Coach::begin();
+ vehicles=people=0;if(!streetMode){drawSignals();venues();departures();}
+ for(int i=firstCar();i<endAgents();i++){
   auto& src=seeds[i];auto &a=states[i];
   if(a.hidden)continue;
   V v=a.p-camera.eye;float d=sq(v);

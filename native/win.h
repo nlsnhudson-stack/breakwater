@@ -64,6 +64,7 @@ double atof(const char*);
 size_t strlen(const char*);
 int strcmp(const char*,const char*);
 char*strstr(const char*,const char*);
+int memcmp(const void*,const void*,size_t);
 void*memcpy(void*,const void*,size_t),*memset(void*,int,size_t),*memmove(void*,const void*,size_t);
 void qsort(void*,size_t,size_t,int(*)(const void*,const void*));
 }

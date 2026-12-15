@@ -15,13 +15,19 @@ static float cutDensity(int code){
 static float reach(int row,float r){return biteReach(materialOf(row))*r;}
 // Work is measured in equivalent cubic metres of concrete. A second pass
 // through empty space, or through airborne chips, pays no additional work.
-static float hardness06(int row){
- U flags=boxes[row].flags;
+static float resistanceOf(const Box& box){
+ U flags=box.flags;
  constexpr float table[]={1,1.5f,1.35f,.62f,1.12f,.12f,.3f,.19f,.07f};
  U m=flags&255u;
  // Building layers: structure resists, interior/opening give way.
  return (m<9?table[m]:1.f)*((flags&256u)?3.25f:1.f)*
-        Layers06::policyForRow(boxes[row]).hardness;
+        Layers06::policyForRow(box).hardness;
+}
+static float hardness06(int row){return resistanceOf(boxes[row]);}
+// A motor contact may only retain a material flag word. Keep that
+// distinct from map row IDs, including for synthetic material tests.
+static float hardnessForFlags(U flags){
+ return resistanceOf({{},{},0,1,flags});
 }
 struct CutResult {float lostVolume,lostMass;int rows,posts;float work;};
 static CutResult lastDamage;
@@ -218,7 +224,7 @@ static Request request(int row,V p,V h,V hit,double rad,int mode,bool punch,int 
  bool fine=punch&&(m==3||m==5)&&boxes[row].group&&h.y>.225f;
  float unit=mode==2?clamp(rad*.167f,.145f,.52f):fine?clamp(rad*.174f,.135f,.59f):clamp(rad*.251f,.193f,1.65f);
  if(!mode&&rad>2.3)unit*=1.16f;
- if(mode!=1&&(moving>5000||parts.n>90000))unit*=1.35f;
+ if(!StreetBreak::source(row)&&mode!=1&&(moving>5000||parts.n>90000))unit*=1.35f;
  return {p-h,h*2,hit,unit,rad,row,rigid,part,mode,0,0,detached};
 }
 static void countLeaves(int first,int end){
@@ -272,7 +278,7 @@ static Pool<Leaf> loose;
 // The cut leaves are the exact hole, but are often giant internally.
 // Divide detached solids independently of the split tree to avoid the
 // square contour of the octant tests. Never discard a fractured volume.
-static void crumble(V p,V h,int m,int mode,float target,U seed,int depth=0){
+static void crumble(V p,V h,int m,int mode,float target,U seed,bool street,int depth=0){
  V limit{target,target*.89f,target};
  if(mode==1)limit={target,target,target};
  else if(m==3)limit={target,target*.49f,target};
@@ -280,6 +286,7 @@ static void crumble(V p,V h,int m,int mode,float target,U seed,int depth=0){
  else if(m==6){
   limit=limit*.55f;setAxis(limit,majorAxis(h),target*1.45f);
  }
+ if(street)limit=least(limit,{2.12f,2.12f,2.12f});
  V ratio={2*h.x/limit.x,2*h.y/limit.y,2*h.z/limit.z};int axis=majorAxis(ratio);
  if(depth>=16||longest(ratio)<=1.f||loose.n>4096){loose.add({p,h,true});return;}
  float f=mode==1?.5f:.35f+.30f*noise(seed+depth*163u);
@@ -287,8 +294,8 @@ static void crumble(V p,V h,int m,int mode,float target,U seed,int depth=0){
  V first=h,second=h;
  setAxis(first,axis,Phys::axis(h,axis)*f);
  setAxis(second,axis,Phys::axis(h,axis)*(1.f-f));
- crumble(p-(h-first),first,m,mode,target,seed*23u+35u,depth+1);
- crumble(p+(h-second),second,m,mode,target,seed*47u+27u,depth+1);
+ crumble(p-(h-first),first,m,mode,target,seed*23u+35u,street,depth+1);
+ crumble(p+(h-second),second,m,mode,target,seed*47u+27u,street,depth+1);
 }
 static float massOf(int row,V h){return 8.f*volume(h)*cutDensity(materialOf(row));}
 static void setSingle(int id,int row,V center,V h,bool pinned){
@@ -401,6 +408,10 @@ static void releaseChip(int id,const Impact& a,int row){
 static bool commit(const Request& w,Leaf* src,int n,Impact& a){
  float gone=lost(src,n);if(gone<=(w.mode==4?.00001f:.000001f))return false;
  int row=w.row,m=materialOf(row);
+ // Commands in a cross-destination save are replayed before the camera
+ // returns to the player. Use the source row for material behaviour.
+ bool street=StreetBreak::source(row);
+ if(street)StreetBreak::active=true;
  int reuse=w.rigid;Rigid parent{};
  if(w.detached)parent=bodies[w.rigid];
  else{
@@ -432,7 +443,7 @@ static bool commit(const Request& w,Leaf* src,int n,Impact& a){
  if(m==3)target=clamp(.23f+a.r*.047f,.262f,.78f);
  // Preserve the fine chisel. Broad hits release bonded sections, with
  // surface splinters on the GPU. Pressure depends only on simulation state.
- bool loaded=moving>4800||parts.n>100000||a.pieces>600;
+ bool loaded=!street&&(moving>4800||parts.n>100000||a.pieces>600);
  if(a.mode==1)target=.136f;
  else if(a.mode!=4){
   if(a.r>1.1f)target=mx(target,clamp(.38f+.22f*a.r,.56f,1.85f));
@@ -444,7 +455,7 @@ static bool commit(const Request& w,Leaf* src,int n,Impact& a){
   auto leaf=src[j];
   if(leaf.cut){
    if(w.mode==3)loose.add(leaf);
-   else crumble(leaf.p,leaf.h,m,a.mode,target,mix(U(row*179u+j*7u+frame*113u)));
+   else crumble(leaf.p,leaf.h,m,a.mode,target,mix(U(row*179u+j*7u+frame*113u)),street);
    continue;
   }
   if(w.detached){
@@ -473,7 +484,7 @@ static bool commit(const Request& w,Leaf* src,int n,Impact& a){
    for(;j<loose.n&&j<at+pack;j++){
     auto& d=loose[j];
     V l=least(lo,d.p-d.h),h=most(hi,d.p+d.h);
-    if(longest(h-l)>target*2.6f)break;
+    if(longest(h-l)>(street?mn(2.12f,target*2.6f):target*2.6f))break;
     lo=l;hi=h;auto& b=bodies[id];
     b.first=parts.add({d.p,d.h,row,b.first});b.mass+=massOf(row,d.h);
    }
@@ -521,17 +532,19 @@ static void gather(int row,const Impact& a){
   w.travel=travel;jobs.add(w);
  }
 }
+#include "street_chip_physics.inc"
 // Evaluate each member in its own rest space, not the bounds of an
 // entire assembly. Only already freed small fragments get a direct kick.
-static int gatherRigid(int i,const Impact& a,bool landing=false){
+static int gatherRigid(int i,Impact& a,bool landing=false){
  auto& b=bodies[i];float margin=a.r*1.34f;
- if(a.mode==4&&b.chip)return 0;
+ if(a.mode==4&&b.chip&&!CarBits::tagged(b))return 0;
  V path=a.mode==4?a.v*(1.f/120):V{};
  if(dist2(a.p,b.p,b.ext+mag(path))>=margin*margin)return 0;
  V local=b.center+b.r.back(a.p-b.p);
  V travel=a.mode==4?b.r.back(path):V{},swept=mag(travel);
  if(dist2(local,b.center,b.half+swept)>=margin*margin)return 0;
  if(b.vehicle){
+  if(CarBits::tagged(b))return CarBits::recut(i,local,swept,a);
   for(int k=b.first;k>=0;k=parts[k].next){
    auto& q=parts[k];if(dist2(local,q.at,q.h)>a.r*a.r)continue;
    impulse(i,a.p,a.v,a.r);return 1;
@@ -539,7 +552,7 @@ static int gatherRigid(int i,const Impact& a,bool landing=false){
   return 0;
  }
  if(b.chip&&(!b.asleep&&b.age<.085f))return 0;
- if(b.chip&&!landing&&a.mode!=1&&longest(b.half)<(moving>4800||parts.n>100000?.68f:.34f)){
+ if(b.chip&&!landing&&a.mode!=1&&longest(b.half)<(!StreetBreak::source(b.base)&&(moving>4800||parts.n>100000)?.68f:.34f)){
   for(int k=b.first;k>=0;k=parts[k].next){
    auto& q=parts[k];float rad=affectedRadius(q.src,a.r,a.mode);
    if(dist2(local,q.at,q.h)<rad*rad){impulse(i,a.p,a.v,a.r);return 1;}

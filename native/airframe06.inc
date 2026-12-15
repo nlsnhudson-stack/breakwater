@@ -27,6 +27,10 @@ static void classify(const Model& m,B* data){
   else if(c==0x50f9de||c==0xffb334||c==0x07131b)finish=11;
   a.tag|=finish<<16;
  }
+ // The exterior pass submits the interior only when the cabin is revealed.
+ // Tag the whole interior index span, including lights, rails and ceilings.
+ auto ix=(U*)(data+m.spec.vertices*32);
+ for(U j=m.spec.indices-m.spec.sections[3];j<m.spec.indices;j++)v[ix[j]].tag|=1u<<24;
 }
 // Measure the profile from baked wing triangles once. Both the anti-ice
 // strips and the live fracture ribs use this table, including the delta.

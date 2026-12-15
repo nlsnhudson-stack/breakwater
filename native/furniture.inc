@@ -135,6 +135,7 @@ static void fit(int r){
 }
 void draw(){
  fitted=parts=0;
+ if(streetView(camera.eye))return;
  query(camera.eye,{22,22,22},fit);
 }
 }

@@ -12,7 +12,7 @@ static bool pylons(int i){return i==2||i==3||i==4||i==6||i==7;}
 // the extra momentum of this section on the surviving body as well.
 static void releaseFlex(int k,Debris& b){
  auto& a=currentAir();auto& flex=a.wings[k-2];
- if(!flex.tick)return;
+ if(!flex.tick&&!streetMode)return;
  auto q=a.orient();V p=b.pivot,g=wingGuide(a.model);
  V x=bentWing(a,k,p),arm=q.rotate(x);
  float shift=p.x<0?-.04f:.04f;
@@ -109,6 +109,8 @@ static void wound(V centre,V half){
 static void tear(int k,const Contact& h,V incoming){
  auto& a=currentAir();auto& m=fleet[a.model];auto& s=a.spar[k];
  float v=len(incoming),cruise=speed(a.model);
+ if(streetMode&&k>=4&&v>9.5f)Systems::ignite(a,k);
+ if(streetMode&&k&&k<4&&v>6)Systems::breakSurface(a,k,h.local,v/cruise);
  ++s.strikes;
  if(!a.crashed&&wing(k)){
   float scale=clamp((.53f*h.incoming+.47f*v)/cruise,.04f,1.45f);
@@ -122,7 +124,7 @@ static void tear(int k,const Contact& h,V incoming){
   float force=clamp(v/cruise,.16f,1.36f);
   if(a.carrying&&k)force*=clamp(.24f+h.resistance*1.55f,.27f,1.03f);
   s.strain+=force*(.36f+.69f*h.resistance);
-  s.health=mx(.045f,s.health-force*(k?.47f:.12f));
+  s.health=mx(streetMode&&k>=4?mn(s.health,.045f):.045f,s.health-force*(k?.47f:.12f));
   if(!k&&a.age>=a.nextShear&&a.tears<4){
    float r=m.spec.radius;V q=a.orient().inverse(h.point-a.p);
    V size=V{1.23f,1.29f,1.67f}*(.32f+r*.94f);
@@ -142,16 +144,18 @@ static void strain(float dt){
  auto& a=currentAir();auto& m=fleet[a.model];
  for(int k=2;k<=3;k++){
   auto& flex=a.wings[k-2];auto& s=a.spar[k];
-  if(!flex.tick||a.piece[k].away)continue;
+  if((!flex.tick&&!streetMode)||a.piece[k].away)continue;
   flex.prior=flex.bend;
   if(!s.due&&a.age-flex.tick>2&& !a.crashed)s.strain*=1-4.5f*dt;
   float spring=s.due?68.f:245.f;
-  flex.rate+=(flex.set-flex.bend)*(spring*dt);
+  V target=flex.set;
+  if(streetMode)target+=Systems::turnBend(a,k);
+  flex.rate+=(target-flex.bend)*(spring*dt);
   flex.rate=flex.rate/(1+dt*(s.due?5.6f:13.f));
   flex.bend=limit(flex.bend+flex.rate*dt,span(a.model)*.111f);
   flex.bend.x=clamp(flex.bend.x,-.32f,.32f);
-  if(dot(flex.rate,flex.rate)+dot(flex.bend-flex.set,flex.bend-flex.set)<1.e-8f){
-   flex.bend=flex.set;flex.rate={};
+  if(dot(flex.rate,flex.rate)+dot(flex.bend-target,flex.bend-target)<1.e-8f){
+   flex.bend=target;flex.rate={};
   }
  }
  for(int k=1;k<=5;++k){

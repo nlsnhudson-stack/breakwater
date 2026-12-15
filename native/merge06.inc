@@ -10,7 +10,7 @@ struct Run {int first,count;Box merged;};
 static Run* runs; static int runN,mergedRows; static int* rowRun; // row -> run+1
 static bool enabled=true;
 static bool mergeable(const Box&b){
- return !(b.flags&(512|8192|1024|2048|16384)) && b.group>=100;
+ return b.p.z<4900.f&&!(b.flags&(512|8192|1024|2048|16384)) && b.group>=100;
 }
 static bool adjacent(const Box&a,const Box&b,int axis){
  if(a.rgb!=b.rgb||a.flags!=b.flags||a.group!=b.group)return false;
@@ -26,7 +26,10 @@ static bool adjacent(const Box&a,const Box&b,int axis){
 // ids are the renderRows entries themselves; rowRun maps row->run.
 static void analyse(const U*rows,int n){
  if(runs||!enabled)return;
- runs=make<Run>(n/2+1); rowRun=make<int>(nbox);
+ // The source map contains millions of rows but only thousands of
+ // compatible runs. Grow with the actual run count, never reserve n/2.
+ int capacity=8192;
+ runs=make<Run>(capacity);rowRun=make<int>(nbox);
  int i=0;
  while(i<n){
   int r=int(rows[i]&0x00ffffffu); const Box&a=boxes[r];
@@ -44,6 +47,10 @@ static void analyse(const U*rows,int n){
    m.s={hi[0]-lo[0],hi[1]-lo[1],hi[2]-lo[2]};
   }
   if(count>1){
+   if(runN==capacity){
+    capacity*=2;auto* next=make<Run>(capacity);
+    memcpy(next,runs,runN*sizeof(Run));dealloc(runs);runs=next;
+   }
    runs[runN]={i,count,m};
    for(int j=i;j<i+count;j++)rowRun[int(rows[j]&0x00ffffffu)]=runN+1;
    runN++; mergedRows+=count-1; i+=count;

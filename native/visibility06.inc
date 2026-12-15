@@ -2,7 +2,7 @@
 // projection of the London rows has no eviction and never substitutes a solid
 // block for an open facade. The renderer still receives exact source poses.
 #ifdef LONDON_PLUS
-namespace Live { extern int simTick; }
+namespace Live { extern int simTick; extern bool split; }
 namespace Render { extern float daylight; }
 #endif
 namespace Visibility06 {
@@ -10,7 +10,7 @@ constexpr U RowMask=0x00ffffffu;
 constexpr int groupSide=8, groups=RC/groupSide, layers=12;
 struct Group { V center;float radius;int first,end; };
 struct Tile { V center;float radius;int key;U head; };
-struct Task { int key,count,start; int band; };
+struct Task { int key,count,start; int band; bool cached; };
 struct History { V eye,dir,velocity,turn;int tick;U frame; };
 struct Demand { int count[2]; U frame[2]; };
 struct View {
@@ -94,6 +94,7 @@ static void order(int from,int end){
   tile.head=rows[0]>>24;
  }
 }
+#include "street_pages.inc"
 void prepare(){
  if(tiles)return;
  if(nbox>int(RowMask))fail("London rows exceed render key");
@@ -121,6 +122,7 @@ void prepare(){
   if(first!=tileN)region[regionN++]={(low+high)*.5f,.5f*len(high-low),first,tileN};
  }
  parallel(tileN,16,order);
+ StreetPages::prepare();
  for(int i=0;i<renderCount;i++)skylineCount+=(renderRows[i]>>24)==255;
  Merge06::analyse(renderRows,renderCount);
  logline("VIS06 prepare regions=%d pages=%d rows=%d permanent=%d ms=%.2f",
@@ -158,7 +160,7 @@ static void predict(int channel){
  #ifdef LONDON_PLUS
  day=Render::daylight;
  #endif
- float altitude=.162f+.58f*clamp((day-.32f)/.68f,0,1)+.46f*(1-clamp(day/.32f,0,1));
+ float altitude=.162f+(streetView(camera.eye)?.395f:.58f)*clamp((day-.32f)/.68f,0,1)+.46f*(1-clamp(day/.32f,0,1));
  view.shadowDrop={.684f/altitude,-1.f,-.434f/altitude};
  view.casterDistance=388.f+mn(760,view.altitude*760);
  view.prepareCount=0;
@@ -193,10 +195,12 @@ static inline int layer(float dist){
  return int(mn(float(layers-1),8+(dist-1024)/755.f));
 }
 static void gather(){
- taskN=0;Stream06::detailedTiles=Stream06::silhouetteTiles=0;
+ bool bell=streetView(camera.eye);
+ StreetPages::trim();taskN=0;Stream06::detailedTiles=Stream06::silhouetteTiles=0;
  float scale=view.focal*1.16f;
  for(int k=0;k<regionN;k++){
   const Group& group=region[k];V g=group.center-camera.eye;
+  if((group.center.z>4900.f)!=bell)continue;
   float z=dot(g,camera.dir);
   float lead=235.f+view.altitude*525.f;
   float pad=group.radius+mx(lead,view.casterDistance);
@@ -229,7 +233,10 @@ static void gather(){
    int band=layer(closest);
    // Negative count tells the worker that the whole page is in view.
    bool full=fullTile(d,r,depth)||sq<(76-r)*(76-r)&&r<=76;
-   tasks[taskN++]={tile.key,caster?-2:full?-1:0,0,band};
+   Task& task=tasks[taskN++];task={tile.key,caster?-2:full?-1:0,0,band,false};
+   // Always submit every near row. A fast vehicle can cross a page in
+   // either direction with no missing frame while residency catches up.
+   if(bell&&Stream06::enabled&&closest<=138.f)StreetPages::acquire(task);
   }
  }
 }
@@ -240,7 +247,7 @@ static void selectRows(int from,int end){
  float focal2=view.focal*view.focal;
  int channel=view.channel;B mask=B(1<<channel);
  for(int k=from;k<end;k++){
-  Task& t=tasks[k];const Page& p=pages[t.key];Demand& old=visits[t.key];
+  Task& t=tasks[k];if(t.cached)continue;const Page& p=pages[t.key];Demand& old=visits[t.key];
   int prior=!view.jumped&&old.frame[channel]+1==view.frame?old.count[channel]:0;
   bool full=t.count==-1,shadowOnly=t.count==-2;
   int n=0,at=0;
@@ -294,7 +301,7 @@ static void selectRows(int from,int end){
 static void mergeTasks(int from,int end){
  if(!Merge06::enabled||!Merge06::runs)return;
  for(int k=from;k<end;k++){
-  Task& t=tasks[k];int read=pages[t.key].start;
+  Task& t=tasks[k];if(t.cached)continue;int read=pages[t.key].start;
   int write=0;
   for(int i=0;i<t.count;){
    int r=int(scratch[read+i]);
@@ -328,6 +335,11 @@ static void mergeTasks(int from,int end){
 static void submit(int from,int end){
  for(int k=from;k<end;k++){
   Task& t=tasks[k];int read=pages[t.key].start;
+  if(t.cached){
+   int n=t.start+t.count>MAX_DRAW?MAX_DRAW-t.start:t.count;
+   if(n>0)memcpy(visible+t.start,StreetPages::table[t.key].stream,n*sizeof(Draw));
+   continue;
+  }
   for(int i=0;i<t.count&&t.start+i<MAX_DRAW;i++){
    U entry=scratch[read+i];
    if(Merge06::isMarker(entry)){
@@ -340,8 +352,9 @@ static void submit(int from,int end){
     auto& q=Details::pose(r);visible[t.start+i]={b.p,q.h,b.rgb,flags,q.yaw,q.tilt};continue;
    }
    if(r<4143488)flags|=Details::tapers[r];
+   else if(r>=streetFirst)flags|=HighStreet::taper(r);
    #endif
-   visible[t.start+i]={b.p,b.s*.5f,b.rgb,flags,0,0};
+   visible[t.start+i]={b.p,b.s*.5f,r>=streetFirst?facadeInk(b):b.rgb,flags,0,0};
   }
  }
 }
@@ -385,6 +398,11 @@ template<class F>void nearStatics06(F fn){
  for(int k=0;k<taskN;k++){
   const Task& t=tasks[k];
   if(t.band>=3)continue;
+  if(t.cached){
+   auto& cache=StreetPages::table[t.key];
+   for(int j=0;j<cache.foliage;++j)fn(cache.leaves[j].row,t.start+cache.leaves[j].offset);
+   continue;
+  }
   int start=pages[t.key].start;
   for(int i=0;i<t.count;i++){
    U entry=scratch[start+i];

@@ -46,7 +46,12 @@ static int prefix(int* a,int n){
 }
 int ownerCount;
 U cityHash;
-int sourceCount;
+int sourceCount,streetFirst;
+U streetHash;
+static inline U facadeInk(const Box&);
+namespace HighStreet {void repaint();U taper(int);int extra();void append(int,V);}
+namespace StreetField {int layout(Box*);}
+inline bool streetView(V eye){return streetMode&&eye.z>4928.f;}
 #if defined(LONDON_PLUS) && __has_include("streets.inc")
 #define STREET_KIT 1
 namespace Streets {int extra();void append();void draw();}
@@ -61,21 +66,30 @@ void loadCity(){
  nbox+=Streets::extra();
  #endif
  nbox+=ClutterHouses::extra();
- boxes=make<Box>(nbox);if(!get(file,boxes,bytes))fail("Read London");closef(file);
+ const int bellCount=HighStreet::extra(),apronCount=StreetField::layout(nullptr);
+ boxes=make<Box>(nbox+bellCount+apronCount);if(!get(file,boxes,bytes))fail("Read London");closef(file);
  #ifdef STREET_KIT
  Streets::append();
  #endif
  ClutterHouses::append();
+ streetFirst=nbox;nbox+=bellCount+apronCount;
+ HighStreet::append(streetFirst,streetOrigin);
+ if(StreetField::layout(boxes+streetFirst+bellCount)!=apronCount)fail("airfield row count");
  removed=make<B>(nbox);
  ownerStart=make<int>(OWNER_MAX+1);gridStart=make<int>(GRID+1);pages=make<Page>(RP);
  int *temp=make<int>(GRID+1);
 
- cityHash=2166136261u;
+ streetHash=cityHash=2166136261u;
  for(int r=0;r<nbox;r++){
   const Box& b=boxes[r];
   U id=b.group/100;
   if(id&&id<OWNER_MAX){ownerStart[id]++;if(ownerStart[id]==1)++ownerCount;}
-  cityHash=(cityHash^b.group^b.flags^b.rgb^U(int(b.p.x*10))) * 16777619u;
+  U& digest=r<streetFirst?cityHash:streetHash;
+  digest=(digest^b.group^b.flags^b.rgb^U(int(b.p.x*10))) * 16777619u;
+  if(r>=streetFirst){
+   if(!(b.s.x>0&&b.s.y>0&&b.s.z>0&&b.p.z>4992&&id<OWNER_MAX))fail("invalid street row");
+   digest=(digest^U(int(b.p.z*100))^U(int(b.s.y*1000))) * 16777619u;
+  }
   // Grass is expanded from Terrain::patches. Its source IDs stay intact.
   if(b.flags&16384)continue;
   Page& page=pages[pageOf(b.p)];
@@ -103,6 +117,8 @@ void loadCity(){
   }
  }
  dealloc(temp);dealloc(dest);
+ // Preserve the original identity for saved edits. Only the surface finishes change.
+ HighStreet::repaint();
  logline("MAP rows=%d owners=%d grouped=%d memberships=%d ms=%.2f hash=%08x physical=%d",nbox,ownerCount,members,links,1000*(now()-t),cityHash,renderCount);
 }
 constexpr int MAX_DRAW=2200000;

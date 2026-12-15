@@ -7,6 +7,40 @@ or pause menu, or press F11.
 The 4K test runs use --test on an isolated desktop with the frame cap off.
 For normal play the optional launch flags are --fullscreen, --uncapped, --mute.
 
+BELL STREET   /   LONDON TEST STREET
+Choose Bell Street on the main menu. In solo play, M opens travel for
+Bell Street, Winterbourne Road and the Airfield. Choose Sunset in Settings
+for wet roads. Press V next to a parked vehicle to enter, Space to drift,
+C for the cab or V to get out. At the Airfield press V to board the jet.
+Press 5 on foot to watch three shopfronts collapse. T targets a single
+building. Use the normal tools for smaller cuts. R opens Reset confirmation.
+Bell Street uses Bell-Street.bin. Enter Bell Street before loading that save.
+
+BELL STREET   /   DRIVING
+Use W to accelerate, A and D to steer, and S to brake or reverse.
+Hold Shift for extra acceleration. Tap Space as you turn, then let
+go of Space with W held and unwind the steering to pull out of a drift.
+Try the orange sports car for a quick launch or the pickup for a heavier
+impact. Keep W held through shallow rubble to push pieces to the sides.
+The four wheels climb low obstacles independently. A tall wall can still
+stop you and repeated heavy contacts break parts off the car.
+Loose rubble can roll over the bonnet, slide aside or stall the car.
+Release the handbrake and hold S or the left trigger to back out.
+Reverse has extra pulling power at low speed around loose debris.
+Under Settings, turn on Fun Car Mode to give the car you're driving
+more weight in collisions, stronger push in either gear and much more
+protection. The usual speed limits stay in place. This Bell Street
+option starts off, persists across sessions and leaves existing damage
+in place. Switch it on or off while paused.
+Crashes cut through individual blocks. The engine sits behind the grille.
+Deep strikes can cost power. Repeated engine damage can start a fire.
+A high-speed strike against brickwork can break both the car and wall.
+A pickup has more protection than the sports car. After a wheel tears
+off, expect the body to drop, scrape and pull towards that corner.
+Door, wheel and panel damage persists when you leave and reboard.
+A missing wheel pulls the steering to one side. Severe fuel damage
+can feed a prolonged fire. Local engine fires can burn out in place.
+
 START
 Pick a start position and press Enter or Play London. Q and E cycle through
 eight aircraft. Approach, Runway, City flyby and Landing start in a plane.

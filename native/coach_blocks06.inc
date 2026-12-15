@@ -8,8 +8,12 @@
 // as one assembly instead of leaving a glass strip on the door.
 struct Block06 {V p,h;U ink;};
 struct Shell06 { Phys::Pool<Block06> zone[24];U available; };
-static Shell06 shells[9];
-static int type06(int k){return k==7?5:k==1?3:k==3?4:k==2||k==10?1:k==9?8:k==8?6:k==11?2:0;}
+static Shell06 shells[18];
+static int streetType(int k){return 9+(k==7?5:k==1?3:k==3?4:k==2?1:k==9?8:k==8?6:k==11?2:0);}
+static int type06(int k){
+ if(streetMode)return streetType(k);
+ return k==7?5:k==1?3:k==3?4:k==2||k==10?1:k==9?8:k==8?6:k==11?2:0;
+}
 static float bay06(int type){return type==3?2.25f:1.f;}
 static float belt06(int type){return type==3?1.5f:type==4?1.25f:type==5?.75f:1.f;}
 static int section06(int type,V p){

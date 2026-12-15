@@ -4,7 +4,8 @@
 #pragma once
 namespace Live {namespace Flight {V sound();}}
 namespace Audio {
-enum Kind { Burst,CarCrash,PlaneCrash,Tear,Scrape,Collapse,Flyby,Tinkle,Bend,Settle,Fire,KindCount };
+enum Kind { Burst,CarCrash,PlaneCrash,Tear,Scrape,Collapse,Flyby,Tinkle,Bend,Settle,Fire,
+ BearingCrack,BeamShear,FallRush,RubbleTail,StreetContact,KindCount };
 namespace Mixer {
 struct Signal {V p,v;float power;int material;};
 constexpr int RATE=48000, N=480, BUFFERS=4, VOICES=52, QUEUE=128;
@@ -63,6 +64,11 @@ static float elapsed;
 struct WindRequest {float strength,pan;};
 // Producer only. The consumer takes a copy through the normal snapshot queue.
 static WindRequest requestedWind;
+struct Drivetrain {
+ float speed,slip,pedal,brake,mass,life;
+};
+static Drivetrain requestedDrive;
+static Drivetrain road;
 static U sceneId,busId;
 struct Update {
  U scene;
@@ -73,6 +79,7 @@ struct Update {
  float speed,enclosure;
  V flight;
  WindRequest opening;
+ Drivetrain drive;
  float strength[18];
  Puff hits[18];
 };
@@ -159,6 +166,8 @@ static void receive(){
   if(msg.scene!=busId){++index;continue;}
   for(int j=0;j<KindCount;j++)if(msg.accents[j].power&&relevance(msg.accents[j],latest.view.eye)>relevance(cues[j],latest.view.eye))cues[j]=msg.accents[j];
   view=msg.view;enclosure=msg.enclosure;moving=msg.moving;speed=msg.speed;airframe=msg.flight;
+  road=msg.drive;
+  if(road.life>0)speed=0;
   for(auto& s:msg.falls)if(s.count){Rubble::take(s);nearby=mx(nearby,mn(1.f,s.energy/2500.f)/(1+.031f*len(s.at-view.eye)));}
   cabinWind.goal=msg.opening;cabinWind.stale=0;
   for(int i=0;i<18;i++)if(msg.strength[i]>chosen[i].rank)chosen[i]={msg.hits[i],msg.strength[i]};
@@ -166,7 +175,21 @@ static void receive(){
  }
  __atomic_store_n(&readAt,index,__ATOMIC_RELEASE);
  activity=moving>0?float(moving)/(190.f+moving):0.f;
- for(int j=0;j<KindCount;j++)accent(Kind(j),cues[j]);
+ // A street car has a single primary contact. Keep independently broken
+ // panes, but do not repeat the same impact on each newly cut wall cell.
+ if(cues[StreetContact].power>0){
+  accent(StreetContact,cues[StreetContact]);cues[StreetContact]={};
+ }
+ for(int j=0;j<KindCount;j++){
+  if((j==Settle||j==CarCrash)&&StreetImpact::covered(cues[j].p))continue;
+  accent(Kind(j),cues[j]);
+ }
+ for(auto& hit:chosen)if(hit.rank>0&&StreetImpact::covered(hit.hit.p)){
+  if((hit.hit.mat&255)==5&&!StreetImpact::previous.pane){
+   StreetImpact::glass(hit.hit.p,hit.hit.strength*.67f);
+  }
+  hit.rank=0;
+ }
  // A pane is one brief shatter. Decorative particles never enter this
  // selection. Never double the attack with a second sustained glass voice.
  int glass=chosen[5].rank>chosen[14].rank?5:14;
@@ -314,12 +337,15 @@ struct Bed {
   }
  }
 };
+#include "street_tyres.inc"
 static Echo room;
 static Bed ambience;
 static void resetBus(){
  // Run only on the mixer side of the snapshot queue. A reset, unlike
  // respawning a player, ends the old city's delayed impacts and reflections.
  Rubble::silence();memset(cooldown,0,sizeof cooldown);
+ StreetImpact::previous={};StreetImpact::friction={};
+ road={};drivetrain={};
  memset(&room,0,sizeof room);memset(&ambience,0,sizeof ambience);
  ambience.interval=3.f;ambience.pass=9.f;ambience.crossing=16.2f;
  nearby=activity=speed=enclosure=0;airframe={};cabinWind={};
@@ -328,11 +354,14 @@ static int16_t limit(float x){return int16_t(27200.f*x/__builtin_sqrtf(1.f+x*x))
 static void mixBlock(int16_t* target){
  float l[N]={},r[N]={};
  for(int& c:cooldown)if(c>0)--c;
+ StreetImpact::step();
  receive();
  Rubble::run(l,r);
+ StreetImpact::friction.fill(l,r);
  for(int i=0;i<N;i++)room.add(l[i],r[i]);
  cabinWind.fill(l,r);
  ambience.fill(l,r);
+ drivetrain.fill(l,r);
  for(int i=0;i<N;i++){
   target[2*i]=limit(l[i]);
   target[2*i+1]=limit(r[i]);
@@ -396,6 +425,14 @@ static void send(Kind kind,V point,float strength,V v={},int material=0){
  if(relevance(next,previousEar)>low)*weakest=next;
 }
 static void listen(Camera cam){
+ if(streetMode||Phys::StreetBreak::active){
+  constexpr Kind stages[]={BearingCrack,BeamShear,FallRush,RubbleTail};
+  for(int k=0;k<Phys::StreetBreak::PhaseCount;k++){
+   auto& s=Phys::StreetBreak::sounds[k];
+   if(streetMode&&s.power)send(stages[k],s.p,s.power,s.v,s.material);
+   s={};
+  }
+ }
  if(frontsSeen>Phys::fronts.n)frontsSeen=0;
  for(;frontsSeen<Phys::fronts.n;frontsSeen++){
   const auto& wave=Phys::fronts[frontsSeen];
@@ -429,7 +466,8 @@ static void clear(){
  Rubble::prepare();Rubble::reset();sceneId=busId=0;previousEar={};
  memset(Phys::landings,0,sizeof Phys::landings);Phys::trackLandings=true;
  memset(headers,0,sizeof headers);memset(accepted,0,sizeof accepted);
- resetBus();memset(pending,0,sizeof pending);requestedWind={};view={};
+ resetBus();memset(pending,0,sizeof pending);requestedWind={};requestedDrive={};view={};
+ StreetImpact::acceptedSlides=StreetImpact::acceptedGlass=StreetImpact::suppressed=tyreBlocks=0;
  frontsSeen=scanCursor=avoidTicks=0;lastBody=-1;
 }
 } // Mixer
@@ -437,8 +475,9 @@ static void clear(){
 void reset(){
  using namespace Mixer;
  frontsSeen=scanCursor=avoidTicks=0;lastBody=-1;
- requestedWind={};++sceneId;elapsed=.01f;
+ requestedWind={};requestedDrive={};++sceneId;elapsed=.01f;
  memset(Phys::landings,0,sizeof Phys::landings);
+ for(auto& s:Phys::StreetBreak::sounds)s={};
  memset(pending,0,sizeof pending);
 }
 // Called on the game thread using the current breach area, listener and
@@ -448,6 +487,22 @@ void wind06(float strength,float pan){
 }
 void cue(Kind kind,V position,float intensity){
  Mixer::send(kind,position,intensity);
+}
+// Capture the resolved impact before speed loss and before any cell or
+// panel split. The snapshot queue coalesces simultaneous bumper contacts.
+void parkedFlash(V p){cue(Burst,p,1.f);}
+void streetCarImpact(V at,float normalMS,float slideMS,U flags,float effectiveMass){
+ if(!streetMode)return;
+ float n=clamp(ab(normalMS),0.f,95.f),s=clamp(ab(slideMS),0.f,95.f);
+ if(n<.58f&&s<2.3f)return;
+ float mass=clamp(effectiveMass,.48f,8.f);
+ float speed=n*__builtin_sqrtf(mass)+.19f*s;
+ Mixer::send(StreetContact,at,speed/(speed+11.f),{n,s,mass},int(flags));
+}
+void streetTyres(float speedMS,float slipMS,float throttle,float brake,float mass){
+ if(!streetMode)return;
+ Mixer::requestedDrive={clamp(ab(speedMS),0,95),clamp(ab(slipMS),0,55),
+  clamp(ab(throttle),0,1),clamp(ab(brake),0,1),clamp(mass,.48f,8),.083f};
 }
 void init(){
  using namespace Mixer;
@@ -473,9 +528,11 @@ static void submit(Camera camera,Puff* events,int count,int moving,float speed,f
  }
  if(state<0){Phys::trackLandings=false;return;}
  elapsed+=mx(0.f,dt);
- if(!count&&elapsed<.005f)return;
+ if(!count&&elapsed<.005f&&!pending[StreetContact][0].power)return;
  previousEar=camera.eye;
  if(game)listen(camera);
+ auto drive=streetMode&&requestedDrive.life>0?requestedDrive:Drivetrain{};
+ requestedDrive.life=mx(0.f,requestedDrive.life-elapsed);
  elapsed=0;
  U slot=__atomic_load_n(&writeAt,__ATOMIC_RELAXED);
  if(slot-__atomic_load_n(&readAt,__ATOMIC_ACQUIRE)>=QUEUE)return;
@@ -484,7 +541,7 @@ static void submit(Camera camera,Puff* events,int count,int moving,float speed,f
  float ceiling=floorY(camera.eye+V{0,5,0},4.94f);
  msg.enclosure=game?(ab(aircraft.z)>.1f&&ab(aircraft.z)<.78f?1.f:ceiling>camera.eye.y?.77f:0.f):0.f;
  msg.view=camera;msg.flight=aircraft;msg.speed=msg.flight.z?0:ab(speed);msg.moving=moving;
- msg.opening=requestedWind;
+ msg.opening=requestedWind;msg.drive=drive;
  memcpy(msg.falls,Phys::landings,sizeof msg.falls);memset(Phys::landings,0,sizeof Phys::landings);
  msg.scene=sceneId;
  for(int j=0;j<KindCount;++j){
@@ -560,6 +617,11 @@ static U measure(const char* label,int16_t* samples,int count){
  }
  float rms=__builtin_sqrtf(float(sum/(count*2)));
  logline("AUDIO %s frames=%d rate=%d peak=%d RMS=%.1f stereoDelta=%.1f hash=%08x bursts=%d cars=%d aircraft=%d tears=%d scrapes=%d collapses=%d flybys=%d glass=%d bends=%d settle=%d fire=%d",label,count,RATE,peak,rms,__builtin_sqrtf(float(diff/count)),hash,accepted[Burst],accepted[CarCrash],accepted[PlaneCrash],accepted[Tear],accepted[Scrape],accepted[Collapse],accepted[Flyby],accepted[Tinkle],accepted[Bend],accepted[Settle],accepted[Fire]);
+ if(streetMode)logline("STREET AUDIO bearing=%d shear=%d air=%d gravel=%d",accepted[BearingCrack],accepted[BeamShear],accepted[FallRush],accepted[RubbleTail]);
+ if(streetMode)logline("STREET MOTOR hits=%d scrapes=%d glass=%d duplicates=%d bumpers=%d hulls=%d folds=%d metal=%d masonry=%d tyreBlocks=%d",
+ accepted[StreetContact],StreetImpact::acceptedSlides,StreetImpact::acceptedGlass,StreetImpact::suppressed,
+ Rubble::started[Rubble::Fender],Rubble::started[Rubble::Chassis],Rubble::started[Rubble::Pleat],
+ Rubble::started[Rubble::Rail],Rubble::started[Rubble::Kerb],tyreBlocks);
  logline("RUBBLE contacts=%d largestGroup=%d peakEnergy=%.1f slabs=%d stone=%d brick=%d metal=%d pane=%d ground=%d wood=%d shock=%d strain=%d rip=%d grind=%d loose=%d dropped=%d heavyDrops=%d rolling=%d grit=%d",Rubble::dropCount,Rubble::largest,Rubble::peakEnergy,Rubble::slams,Rubble::started[Rubble::Stone],Rubble::started[Rubble::Brick],Rubble::started[Rubble::Metal],Rubble::started[Rubble::Pane],Rubble::started[Rubble::Earth],Rubble::started[Rubble::Wood],Rubble::started[Rubble::Shock],Rubble::started[Rubble::Strain],Rubble::started[Rubble::Rip],Rubble::started[Rubble::Grind],Rubble::started[Rubble::Flurry],Rubble::dropped,Rubble::heavyDrops,Rubble::started[Rubble::Roll],Rubble::started[Rubble::Shards]);
  return peak>0&&peak<30000&&rms>1&&diff>0?hash:0;
 }
@@ -577,12 +639,12 @@ void reelTick(Camera cam,Puff* events,int count){
  update(cam,events,count,Phys::moving,0,1.f/60);
  offlineBlock(RATE/60);
 }
-bool endReel(){
+bool endReel(const char* path="London-soundtrack.wav"){
  using namespace Mixer;
  if(!offline)return false;
  int fade=at>480?480:at;
  for(int i=0;i<fade;i++)for(int j=0;j<2;j++)reel[2*(at-i-1)+j]=int16_t(reel[2*(at-i-1)+j]*float(i)/fade);
- bool ok=at==total&&measure("reel",reel,at)&&writeWave("London-soundtrack.wav",reel,at);
+ bool ok=at==total&&measure("reel",reel,at)&&writeWave(path,reel,at);
  dealloc(reel);reel=nullptr;offline=false;Phys::trackLandings=false;return ok;
 }
 // Isolated demonstration. Compare against the same motor, street, tear and
@@ -662,6 +724,12 @@ bool capture(){
    if(j==336){send(PlaneCrash,{9,6,-12},1);contact({8,5,-10},4,.85f);}
    if(j==362||j==398)send(Tear,{6,5,-8},.81f);
    if(j==466)send(Collapse,{0,5,-23},1);
+   if(streetMode){
+    if(j==443)send(BearingCrack,{0,2,-15},.75f,{},3);
+    if(j==466)send(BeamShear,{0,6,-15},.95f,{},6);
+    if(j==523)send(FallRush,{-1,6,-12},.72f,{0,-8,1},3);
+    if(j==665)send(RubbleTail,{1,1,-14},.6f,{},3);
+   }
    if(j>=487&&j<685&&j%13==0){
     int k=(j/13)%5;
     contact({float(5*k-10),4,-16},U(k==2?5:k==1?3:0),.54f+.08f*k);
@@ -673,7 +741,7 @@ bool capture(){
   offline=false;
   U hash=measure(take?"repeat":"demo",samples,framesPerTake);
   if(!hash||(take&&hash!=prior))ok=false;
-  for(int active:accepted)if(!active)ok=false;
+  for(int i=0;i<(streetMode?KindCount:BearingCrack);i++)if(!accepted[i])ok=false;
   prior=hash;
  }
  if(ok)ok=writeWave("London-sound-check.wav",samples,framesPerTake);

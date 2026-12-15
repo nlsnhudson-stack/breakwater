@@ -24,6 +24,11 @@ bool writeState(H f){
  return put(f,&plane,sizeof plane)&&put(f,&second,sizeof second)&&put(f,&Airline::live,sizeof Airline::live)&&put(f,&contacts,sizeof contacts)&&put(f,&book,sizeof book);
 }
 static bool validateAir(const State& a){
+ if(streetMode){
+  float mask=a.spar[1].station;
+  if(!(mask>=0&&mask<=65535&&mask==float(U(mask))))return false;
+  for(int k=4;k<=5;k++)if(!(a.spar[k].station>=0&&a.spar[k].station<=14))return false;
+ }
  if(U(a.model)>=count||U(a.exists)>1||U(a.pilot)>2u*U(a.exists)||!(len(a.p)<17000&&len(a.v)<780&&ab(a.pitch)<2&&ab(a.yaw)<1e6f&&ab(a.bank)<8&&ab(a.gear)<=1&&ab(a.throttle)<=1))return false;
  if(U(a.livery)>1)return false;
  for(auto& w:a.wings)if(!(len(w.bend)<100&&len(w.rate)<1000&&len(w.set)<100&&len(w.scar)<200&&w.depth>=0&&w.depth<=1))return false;
@@ -174,16 +179,66 @@ bool airportRay(V o,V d,float& reach,V& normal,const State* skip){
   auto& a=at(j);if(&a==skip||!a.exists||(!a.breaks&&len(a.p-o-d*clamp(dot(d,a.p-o),0,reach))>length(a.model)))continue;
   if(len(o-a.p)<2*fleet[a.model].spec.radius&&a.pilot)continue;
   Bind use(a);auto& m=fleet[a.model];
+  if(streetMode){
+   auto basis=a.orient();
+   V eye=basis.inverse(o-a.p),dir=basis.inverse(d);
+   for(U k=0;k<m.spec.joints;k++){
+    auto& bone=m.joint[k];
+    if(bone.role!=3||a.piece[bone.parent].away||Systems::lost(a,k))continue;
+    auto& s=Systems::surfaces[a.model][k];
+    if(wing(bone.parent)&&ab(s.p.x)>a.spar[bone.parent].reach)continue;
+    V n,centre=wing(bone.parent)?bentWing(a,bone.parent,s.p):s.p;
+    if(rayBox(eye,dir,centre,s.h,reach,n)){seen=true;normal=basis.rotate(n);}
+   }
+  }
   for(int k=0;k<m.n;k++){
    auto& p=m.samples[k];if(cutOut(a,p))continue;
    V delta=probeWorld(p)-o;float mid=dot(delta,d);
    float discr=p.r*p.r-dot(delta-d*mid,delta-d*mid);
    if(discr<0||mid<=0)continue;
    float t=mid-__builtin_sqrtf(discr);
+   if(streetMode&&!p.part&&t>0&&t<reach&&emptySkin(a.orient().inverse(o+d*t-a.p)))continue;
    if(t>0&&t<reach){reach=t;normal=norm(d*t-delta);seen=true;}
   }
  }
  return seen;
+}
+static void streetAirHit(State& a,int part,V local,V point,float radius){
+ auto& m=fleet[a.model];auto q=a.orient();
+ auto& s=a.spar[part];float force=clamp(radius*.31f,.08f,2.4f);
+ bool surface=part>=1&&part<=3&&Systems::breakSurface(a,part,local,force);
+ if(surface)force*=.18f;
+ if(wing(part)){
+  // Score, deflect, then separate at the actual spanwise station.
+  Contact h={};h.point=point;h.local=local;h.relative=a.v;h.r=wingRadius[a.model];h.flags=4;
+  stressWing(a,part,h,q.rotate({0,-.76f,1}),force,0,0);
+  s.health=mx(.01f,s.health-.075f*force);
+  if(radius>6.1f&&!s.due){s.station=0;s.due=a.age+3;}
+ }else if(part==0){
+  // Limit penetration depth. A side hit may open the cabin without
+  // also deleting the intact opposite wall, seats or neighbouring wing.
+  float r=m.spec.radius,size=clamp(.185f+.273f*radius,.2f,2.08f*r);
+  V ext={size,size*.89f,size*1.16f};
+  if(ab(local.x)>r*.56f)ext.x=clamp(size,.36f,r*.91f);
+  else if(ab(local.y)>r*.56f)ext.y=clamp(size,.36f,r*.91f);
+  wound(local,ext);++s.strikes;s.health=mx(.04f,s.health-.139f*force);
+  if(force>.72f)loosenSeat(local,a.v+q.rotate(norm(local)*6.1f));
+  if(radius>8.5f||s.health<.12f)crash(point,a.grounded,false);
+ }else{
+  ++s.strikes;
+  if(part>=4){
+   if(radius>.61f||s.strikes>=3)Systems::ignite(a,part);
+   s.health=mx(mn(s.health,.015f),s.health-force*.34f);
+   s.strain+=force;
+   if(s.strain>2.17f&&!s.due)s.due=a.age+4;
+  }else{
+   s.health=mx(.01f,s.health-force*.28f);s.strain+=force*.79f;
+   if(s.strain>1.42f&&!s.due)s.due=a.age+6;
+  }
+ }
+ a.assist=0;++a.impacts;
+ Audio::cue(Audio::Bend,point,clamp(.2f+force*.4f,.18f,.95f));
+ puff({point,.16f+.21f*force,0xb3bac1,4,a.v});
 }
 int airportHit(V p,float r){
  if(ab(p.x)<550&&ab(p.z-4005)<8+r&&ab(p.y)<r)Apron::blocked=1;
@@ -195,8 +250,16 @@ int airportHit(V p,float r){
    auto& b=m.samples[j];if(cutOut(a,b)||a.piece[fragment(a,b)].away)continue;
    float d=len(probeWorld(b)-p)-b.r;if(d<=best){best=d;id=j;}
   }
+  V local=a.orient().inverse(p-a.p);
+  if(streetMode){
+   int control=Systems::closest(a,-1,local,.26f);
+   if(id<0&&control<0)continue;
+   int part=control>=0?m.joint[control].parent:m.samples[id].part;
+   if(i>=2&&i<planes)Airline::release(i-2);
+   streetAirHit(a,part,local,p,r);++n;continue;
+  }
   if(id<0)continue;
-  auto& b=m.samples[id];V local=a.orient().inverse(p-a.p);
+  auto& b=m.samples[id];
   if(i>=2)Airline::release(i-2);
   if(!b.part||r>=2.4f)wound(local,V{r,r,r}*.82f);
   if(r>1.75f)crash(p,a.grounded,false);

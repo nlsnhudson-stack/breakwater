@@ -3,6 +3,9 @@
 // clockwise, hence lateral velocity is the negative of the original slip.
 namespace Road {
 constexpr int choices=9;
+// Collision mass only. Engine output on a clear road, tyre forces and
+// gear limits stay the same. Replay captures powered sweeps in mode 4.
+constexpr float funMass=3.75f;
 struct Type {
  U mesh,rgb;
  float front,rear,track,lock,height,mu,spring,weight,response,limit,power;
@@ -19,7 +22,26 @@ constexpr Type specs[choices]={
  {9,0xeef3f9,1.44f,1.48f,.895f,.59f,.57f,1.16f,13,.54f,4.45f,58,11.91f},
  {1,0xc71d2f,3.05f,3.33f,1.193f,.61f,1.41f,.875f,7.8f,.445f,2.58f,31,6.5f}
 };
-static const Type& spec(int i){return specs[U(i)<choices?i:0];}
+static Type streetSpecs[choices];
+static const Type& spec(int i){
+ int index=U(i)<choices?i:0;
+ if(streetMode&&streetSpecs[0].mesh)return streetSpecs[index];
+ return specs[index];
+}
+static void streetSetup(){
+ for(int i=0;i<choices;i++){
+  auto& t=streetSpecs[i];t=specs[i];
+  auto& p=Coach::Street::plan(t.mesh);
+  t.rgb=p.colour;t.front=p.front;t.rear=p.rear;t.track=p.track;
+  // Short town launches. The compact has a quick rack, the coupe a
+  // long top gear, the utility vehicles trade lateral bite for inertia.
+  constexpr float power[]={31,18,21,22,20,21,16,27,12};
+  constexpr float grip[]={1.83f,1.38f,1.46f,1.43f,1.4f,1.61f,1.33f,1.73f,1.15f};
+  constexpr float top[]={78,54,62,53,57,60,48,71,39};
+  t.power=power[i];t.mu=grip[i];t.limit=top[i];
+  t.response*=i==5?1.46f:i==8?1.18f:1.33f;t.lock*=i==8?1.09f:1.14f;
+ }
+}
 static float smooth(float a,float b,float x){float t=clamp((x-a)/(b-a),0,1);return t*t*(3-2*t);}
 static float approach(float x,float y,float step){return x+clamp(y-x,-step,step);}
 static float tyre(float angle,float cap,float stiffness){
@@ -45,7 +67,16 @@ static Journal track,archive;
 static V witness;
 static bool hasWitness;
 static U barrier06;
-static void clear(){hasWitness=false;track.n=track.cursor=track.smokeAt=0;}
+static float mass(U mesh);
+static bool streetRubble(const Phys::Rigid& b);
+static bool streetNearRubble(V foot,float yaw);
+static int nextRubbleStrike;
+static float drivePower,rubbleWork;
+static int workTick,workDirection;
+struct Contact {V toward,point;int car=-1,row=-1;U flags=4096;};
+static Contact sweep;
+static void clear(){drivePower=rubbleWork=0;workTick=workDirection=0;hasWitness=false;track.n=track.cursor=track.smokeAt=nextRubbleStrike=0;}
+#include "street_suspension.inc"
 // Resolve all four tyre supports in one static query, then include moving
 // pieces and the tops of deformed soil spans. A wheel in air has no grip.
 static void grip(Axles& a,const Type& t,V p,V f,V right){
@@ -55,6 +86,10 @@ static void grip(Axles& a,const Type& t,V p,V f,V right){
   h=Phys::most(h,Phys::mag(off));a.foot[i]=p+off;
   a.height[i]=-1000;row[i]=-1;
  }
+ if(streetMode){
+  surface(a,t,p,f,right,h,row);
+  for(int i=0;i<4;i++)highest=mx(highest,a.height[i]);
+ }else{
  h.y=1.15f;h.x+=.003f;h.z+=.003f;
  query(p+V{0,-.87f,0},h,[&](int j){
   auto& b=boxes[j];if(b.flags&16384)return;
@@ -71,10 +106,11 @@ static void grip(Axles& a,const Type& t,V p,V f,V right){
  for(int i=0;i<4;i++){
   V q=a.foot[i]+V{0,.28f,0};
   if(Phys::pieces){
-   float top=Phys::floor(q,2.3f);
+   float top=Phys::floor(q,2.3f,streetMode);
    if(top>a.height[i]){a.height[i]=top;row[i]=-2;}
   }
   highest=mx(highest,a.height[i]);
+ }
  }
  constexpr float wetness[]={0,.04f,.87f,.64f};
  float wet=wetness[U(Render::weather)<4?Render::weather:0];
@@ -151,8 +187,8 @@ namespace Road {
 static Phys::Basis axes(float yaw){
  V f=forward(yaw);return {f,{0,1,0},{-f.z,0,f.x}};
 }
-// Only loose, detached rubble can yield. Placement, steering and clearance
-// probes still see every part and never modify a body.
+// Legacy bumper loads use a size limit. Bell identifies fragments separately
+// so the solver can lift, shove or arrest a pile by its actual mass.
 static bool movable(const Phys::Rigid& b){
  return !b.core&&!b.pinned&&b.mass<4.5f&&len(b.half)<2.65f;
 }
@@ -167,7 +203,11 @@ template<class F>static bool visitBodies(V center,V ext,F visit){
  }
  return false;
 }
+#include "street_hull.inc"
 static bool blocked(V foot,float yaw,bool placement,bool* loose=nullptr){
+ if(streetMode)return streetBlocked(foot,yaw,placement,loose);
+ const bool commit=streetMode&&loose&&!placement;
+ if(commit)sweep={};
  const auto& t=spec(motorChoice);auto basis=axes(yaw),oldBasis=axes(user.yaw);
  float l=Actors::halfLength(t.mesh),w=mx(motorHalf().x,Actors::halfWidth(t.mesh));
  float low=.162f,high=Actors::shellHeight(t.mesh);
@@ -176,6 +216,7 @@ static bool blocked(V foot,float yaw,bool placement,bool* loose=nullptr){
  auto blockedBy=[&](V p,const Phys::Basis& orient,V half){
   V n{};float depth;
   if(!Phys::intersect(p-c,orient,half,basis,h,n,depth)||depth<=.001f)return false;
+  V toward=n;
   if(!placement){
    float before;
    if(Phys::intersect(p-old,orient,half,oldBasis,h,n,before)&&before>0&&depth<=before+.0001f)return false;
@@ -184,6 +225,28 @@ static bool blocked(V foot,float yaw,bool placement,bool* loose=nullptr){
    V local=orient.back(c-p);
    witness=p+orient.turn(Phys::least(Phys::most(local,-half),half));
    hasWitness=true;
+   if(commit){
+    // Use the first face of the oriented hull. Preserve the normal of
+    // this sweep even if a subsequent step-up or steering query fails.
+    // The minimum overlap at the end can be a narrow cross-bar on the
+    // far side of a post. Use the axis that closed the gap last instead.
+    float latest=-1;
+    auto entry=[&](V axis){
+     float limit=dot(Phys::mag(basis.back(axis)),h)+dot(Phys::mag(orient.back(axis)),half);
+     float d=dot(p-old,axis),gap=ab(d)-limit;
+     V facing=axis*(d<0?-1.f:1.f);
+     float travel=dot(c-old,facing);
+     if(gap>=-.001f&&travel>.000001f&&gap/travel>latest){
+      latest=gap/travel;toward=facing;
+     }
+    };
+    entry(basis.x);entry(basis.z);entry(orient.x);entry(orient.z);
+    toward.y=0;
+    V nearPoint=orient.back(c+basis.turn(Phys::least(Phys::most(basis.back(p-c),-h),h))-p);
+    V at=p+orient.turn(Phys::least(Phys::most(nearPoint,-half),half));
+    at.y=witness.y;
+    sweep={len(toward)>.1f?norm(toward):V{},at};
+   }
   }
   return true;
  };
@@ -192,16 +255,29 @@ static bool blocked(V foot,float yaw,bool placement,bool* loose=nullptr){
   auto& b=boxes[row];if(found||(b.flags&16384)||Terrain::ignore(row))return;
   // A low sill or floor extends under the tyres. Let the suspension
   // follow the surface instead of carving a trench through the room.
+  if(streetMode&&!placement&&b.p.y+b.s.y*.5f<=foot.y-.012f+climbHeight(t))return;
   if(!placement&&(b.flags&511)==0&&b.p.y+b.s.y*.5f<=foot.y+.345f)return;
-  if(blockedBy(b.p,Phys::flat,b.s*.5f)){barrier06=b.flags;found=true;}
+  if(blockedBy(b.p,Phys::flat,b.s*.5f)){
+   if(commit){sweep.flags=b.flags;sweep.row=row;}
+   barrier06=b.flags;found=true;
+  }
  });
  if(found)return true;
  if(visitBodies(c,ext,[&](int i,Phys::Rigid& body){
+  if(streetMode&&!placement&&streetRubble(body)){
+   if(loose)*loose=true;
+   return false;
+  }
   for(int j=body.first;j>=0;j=Phys::parts[j].next){
    auto& part=Phys::parts[j];
+   if(streetMode&&!placement&&body.pinned&&Phys::world(body,part).y+body.r.extent(part.h).y<=foot.y-.012f+climbHeight(t))continue;
    if(!placement&&body.pinned&&body.material==0&&!(boxes[body.base].flags&256)&&body.p.y+body.ext.y<=foot.y+.345f)continue;
    if(!blockedBy(Phys::world(body,part),body.r,part.h))continue;
-   if(!loose||!movable(body)){barrier06=body.pinned?boxes[body.base].flags:4096u;return true;}
+   if(streetMode||!loose||!movable(body)){
+    barrier06=body.pinned?boxes[body.base].flags:4096u;
+    if(commit){sweep.flags=barrier06;sweep.row=body.pinned?body.base:-1;}
+    return true;
+   }
    *loose=true;break;
   }
   return false;
@@ -212,11 +288,15 @@ static bool blocked(V foot,float yaw,bool placement,bool* loose=nullptr){
   int id=Actors::neighbours[k];
   auto& a=Actors::states[id];if(a.hidden||Actors::riding==id)continue;
   U type=Actors::seeds[id].kind;if(type>=12||type==4)continue;
+  if(streetMode&&Actors::dents[id].missing==Coach::shells[Coach::type06(type)].available)continue;
   float reach=l+Actors::halfLength(type)+3;
   if(Actors::sq(a.p-c)>reach*reach)continue;
   Phys::Basis other{a.dir,{0,1,0},{-a.dir.z,0,a.dir.x}};
   float height=Actors::shellHeight(type)*.5f;
-  if(blockedBy(a.p+V{0,height,0},other,{Actors::halfLength(type),height,Actors::halfWidth(type)}))return true;
+  if(blockedBy(a.p+V{0,height,0},other,{Actors::halfLength(type),height,Actors::halfWidth(type)})){
+   if(commit){sweep.car=id;sweep.flags=65536u|4u;}
+   return true;
+  }
  }
  // Terrain and parked airframes have only an axis-aligned overlap API.
  // Refine their broad-phase hits with shorter stations along the chassis.
@@ -225,16 +305,24 @@ static bool blocked(V foot,float yaw,bool placement,bool* loose=nullptr){
   V half=basis.extent({h.x/count,h.y,h.z});
   for(int j=0;j<count;j++){
    V p=c+basis.x*(h.x*((2.f*j+1)/count-1));
-   if(Terrain::overlap(p,half)||Flight::wreckOverlap(p,half))return true;
+   if(Terrain::overlap(p,half)||Flight::wreckOverlap(p,half)){
+    if(commit)sweep={{},p+basis.x*(user.v>=0?h.x/count:-h.x/count)};
+    return true;
+   }
   }
  }
  return false;
 }
 }
+#include "street_car_rubble.inc"
 // A single replay command describes one committed bumper sweep. Use the
 // recorded pose and displacement so loading never depends on the live car.
 float motorPush(const Command& cmd,bool* pushed){
  using namespace Road;
+ if(cmd.mode>=1&&cmd.mode<=4){
+  float damage=0;V point{};
+  return streetPlough(cmd,pushed,damage,point);
+ }
  int choice=int(cmd.energy);
  auto& t=spec(choice);auto basis=axes(cmd.d.y);
  V dx={cmd.d.x,0,cmd.d.z},dir=norm(dx),side={-dir.z,0,dir.x};
@@ -293,12 +381,45 @@ float motorPush(const Command& cmd,bool* pushed){
 int motorAdvance(V foot,V& motion,float dt){
  bool loose=false;Road::barrier06=4096u;
  if(Road::blocked(foot,user.yaw,false,&loose))return -1;
- if(!loose)return 1;
- if(replay||numEdits>=8192){user.v=wheelState.tyres.lateral=0;return 0;}
+ if(!loose&&(!streetMode||!Road::streetNearRubble(foot,user.yaw)))return 1;
+ // At the save limit, a nearby pile is not necessarily in our path.
+ // Bell can still query a separating sweep without changing the world.
+ bool bell=streetMode&&foot.z>4992.f;
+ if(replay||(!bell&&numEdits>=8192)){user.v=wheelState.tyres.lateral=0;return 0;}
  float speed=mn(100,len(motion)/dt);
  Command cmd={simTick,-8,foot,{motion.x,user.yaw,motion.z},speed,float(motorChoice)};
- bool pushed=false;float fraction=motorPush(cmd,&pushed);
+ bool pushed=false;float damage=0;V point{};
+ if(bell){
+  // Record whether the wheels were pulling at contact. Replay never samples live controls.
+  bool pulling=Road::drivePower>.12f&&speed>.012f;
+  cmd.mode=pulling?(funCarMode&&user.grounded?4:3):2;
+  cmd.d.y=atan2f(sinf(user.yaw),cosf(user.yaw));
+ }
+ float fraction=cmd.mode?Road::streetPlough(cmd,&pushed,damage,point):motorPush(cmd,&pushed);
  if(pushed)edits[numEdits++]=cmd;
+ // Record the physical shove before releasing any damaged panel. A row of
+ // fragments swept in several substeps is one blow to the suspension.
+ // Several small blows along a row of bricks can buckle the same seam.
+ // Integrate their energy over a short contact, excluding gentle rolls,
+ // carried loads, and the idle pushes that support a resting fragment.
+ if(cmd.mode&&pushed&&damage>=.47f&&speed>2&&simTick>=Road::nextRubbleStrike){
+  int sign=user.v<0?-1:1;
+  int elapsed=simTick-Road::workTick;
+  if(sign!=Road::workDirection||elapsed>16||elapsed<0)Road::rubbleWork=0;
+  else for(int i=0;i<elapsed;i++)Road::rubbleWork*=.90f;
+  Road::workTick=simTick;Road::workDirection=sign;
+  Road::rubbleWork+=damage*damage;
+  damage=mx(damage,mn(6.f,__builtin_sqrtf(Road::rubbleWork)));
+ }
+ if(cmd.mode&&pushed&&damage>=2.46f&&simTick>=Road::nextRubbleStrike&&numEdits<8192){
+  Road::rubbleWork=0;
+  Road::nextRubbleStrike=simTick+8;
+  float strike=mn(30.f,damage*1.65f)*(user.v<0?-1.f:1.f);
+  auto& t=wheelState.tyres;
+  t.pitchRate=clamp(t.pitchRate-.039f*strike,-1.9f,1.9f);
+  t.heaveRate=clamp(t.heaveRate-.027f*damage,-.65f,.65f);
+  motorImpact(point,strike);
+ }
  if(fraction<1){
   user.v*=fraction;wheelState.tyres.lateral*=fraction;
   motion=motion*fraction;
@@ -338,7 +459,7 @@ V motorDrive(float dt,float throttle,float side,bool boost,bool parking){
  if(wheelState.choice!=motorChoice)motorReset();
  auto& state=wheelState;auto& a=state.tyres;
  const auto& t=spec(motorChoice);
- const bool bus=t.mesh==1,sport=t.mesh==7,rearDrive=sport||t.mesh==11;
+ const bool bus=t.mesh==1,sport=t.mesh==7,rearDrive=sport||(streetMode?t.mesh==8:t.mesh==11);
  V f=forward(user.yaw),right{-f.z,0,f.x},p=user.eye-V{0,1.132f,0};
  // Cars06: engine fire / fuel leak progression for the driven car. Fire
  // fades power (below), then explodes if fuel is leaking or burns out.
@@ -348,11 +469,7 @@ V motorDrive(float dt,float throttle,float side,bool boost,bool parking){
   if(state.panel.disabled&&!wasDisabled&&event==Cars06::FireNone)
    notice("Engine fire   V to get out");
   if(simTick%3==0&&state.panel.fire>0){
-   V nose=p+f*Actors::halfLength(t.mesh)*.72f+V{0,.85f,0};
-   puff({nose,.30f+.52f*state.panel.fire,0xf07818,PuffVisualOnly|4u,
-         V{0,2.6f+3.2f*state.panel.fire,0}+f*user.v*.3f});
-   puff({nose+V{0,.55f,0},.34f+.5f*state.panel.fire,0x2b2926,257,
-         V{0,3.4f,0}+f*user.v*.22f});
+   Actors::enginePlume(p,f,f*user.v+right*a.lateral,t.mesh,state.panel,simTick);
   }
   if(simTick%9==0&&state.panel.fuel>.22f&&state.panel.fire<=0)
    puff({p-f*Actors::halfLength(t.mesh)*.82f+V{0,.16f,0},.13f,0x191b12,
@@ -362,6 +479,7 @@ V motorDrive(float dt,float throttle,float side,bool boost,bool parking){
                                       :Actors::burnOut06(state.panel,t.mesh);
    release06(p,f,event==Cars06::FireExploded?17.f:3.f,t.mesh,mask,t.rgb);
    if(event==Cars06::FireExploded){
+    Actors::engineFlash(p);
     puff({p+V{0,.9f,0},1.f,0xff8a2a,4u,V{0,5.f,0}});
     for(int k=0;k<22;k++){
      float ang=k*2.39996f,rad=1.2f+.24f*(k%5);
@@ -377,23 +495,51 @@ V motorDrive(float dt,float throttle,float side,bool boost,bool parking){
  }
  grip(a,t,p,f,right);
  float u=user.v,v=a.lateral,speed=ab(u),motion=__builtin_sqrtf(u*u+v*v);
+ const bool arcade=streetMode&&Cars06::enabled;
+ // The signed shift clock can only be in one gear at a time. Positive
+ // seconds are the existing reverse latch. Negative seconds hold low gear
+ // for a short, throttle-controlled drive out of a real handbrake slide.
+ float hold=arcade?mx(0,-a.shift):0;
+ if(arcade){
+  if(!user.grounded||u<4.f||throttle<-.03f||state.panel.disabled)hold=0;
+  else if(parking){
+   float slip=smooth(.055f,.21f,ab(v)/mx(5.f,u));
+   hold=mn(.44f,hold+dt*1.86f*slip*smooth(.12f,.56f,ab(a.rate)));
+  }else hold=mx(0,hold-dt);
+  // Preserve full lock, with finer aim around the analogue stick centre.
+  side*=.84f+.16f*ab(side);
+  a.shift=mx(0,a.shift);
+ }
  if(!boost&&throttle>0)throttle*=1-.23f*smooth(21,37,speed);
  float base=t.front+t.rear;
+ // Use a short reverse gear when the car has debris under or beside it.
+ // Keep a deliberate stop between forward and reverse, even on a slope.
+ bool inRubble=arcade&&throttle<-.03f&&!parking&&user.grounded&&!state.panel.disabled&&
+               motion<6.f&&streetNearRubble(p,user.yaw);
+ float recovery=inRubble?(1-smooth(1.4f,6.f,motion))*smooth(.14f,.86f,-throttle):0;
  if(u>.12f)a.reverse=false;
  if(parking||throttle>=-.03f){
   a.shift=0;if(u>=-.02f)a.reverse=false;
  }else if(!a.reverse){
-  a.shift=motion<.12f?a.shift+dt:0;a.reverse=a.shift>=.19f;
+  bool stopped=motion<.12f||(inRubble&&speed<.12f&&ab(v)<.65f);
+  a.shift=stopped?a.shift+dt:0;a.reverse=a.shift>=.19f-.10f*recovery;
  }
+ if(hold>0)a.shift=-hold;
  bool braking=(throttle<0&&!a.reverse)||(throttle>0&&u<-.04f);
  a.hand=approach(a.hand,parking?1.f:0.f,dt*(parking?11.f:6.8f));
- a.pedal=approach(a.pedal,braking?ab(throttle):0,dt*(braking?7.4f:11.f));
+ a.pedal=approach(a.pedal,braking?ab(throttle):0,dt*(streetMode?16.f:braking?7.4f:11.f));
  float command=braking||parking?0:throttle;
  // Arcade throttle curve: strong initial punch, same full-throttle power.
  if(Cars06::enabled&&command>0)command*=1.22f-.22f*command;
  float high=smooth(23,40,speed);
  float rate=t.response*((side*a.steering<0||ab(side)<ab(a.steering))?1.26f:1.f)*(1+.82f*high);
  if(Cars06::enabled)rate*=1.18f;   // quicker rack, faster counter-steer
+ if(arcade){
+  // Fast taps should still be small corrections on the straight. Taking
+  // lock back off, or countersteering a slide, gets the quicker rack.
+  bool unwind=side*a.steering<0||ab(side)<ab(a.steering)||side*v>0;
+  rate*=unwind?1.30f-.18f*high:1.12f-.52f*high;
+ }
  a.steering=approach(a.steering,clamp(side,-1,1),rate*dt);
  float rack=t.lock/(1+.0118f*speed*speed*2.92f/base)+.108f*smooth(7,29,speed);
  if(Cars06::enabled)rack*=1.07f;
@@ -413,7 +559,7 @@ V motorDrive(float dt,float throttle,float side,bool boost,bool parking){
  a.transfer=clamp(a.sideAccel*t.height/(t.track*gravity),-.73f,.73f);
  float left=.5f+.5f*a.transfer,mu=t.mu*gravity*(1-.105f*a.transfer*a.transfer)*(1+.073f*high);
  for(int i=0;i<4;i++){
-  if(state.panel.missing&(1u<<(20+i)))a.grip[i]*=.28f;
+  if(state.panel.missing&(1u<<(20+i)))a.grip[i]*=streetMode?.08f:.28f;
   // Lateral weight transfer loads the outside tyres and unloads the inside.
   if(Cars06::enabled)a.grip[i]*=.86f+.28f*((i&1)?1-left:left);
  }
@@ -421,17 +567,24 @@ V motorDrive(float dt,float throttle,float side,bool boost,bool parking){
  float cr=mu*(1-balance)*(a.grip[2]*left+a.grip[3]*(1-left));
  float cap=cf+cr;
  float power=state.panel.disabled?0:t.power*(1-.72f*smooth(.25f,1,state.panel.wear)),minimum=bus?-7.f:-11.f;
+ if(streetMode)power*=1-.47f*CarCuts::past[Coach::streetType(t.mesh)].engine;
  if(Cars06::enabled){
   power*=1-.55f*state.panel.fire;                    // fire chokes the engine
   if(state.panel.fuel>.45f)                          // leaking fuel sputters
    power*=.84f+.16f*sinf(simTick*.9f);
  }
- float drive=clamp(command*power*(command>0?1.f:.49f),-.9f*cap,.9f*cap)*(1-a.pedal)*(1-a.hand);
+ float drive=clamp(command*power*(command>0?1.f:.49f+.33f*recovery),-.9f*cap,.9f*cap)*(1-a.pedal)*(1-a.hand);
  if(u<minimum&&drive<0)drive=0;
  float service=a.pedal*.98f,tail=v-base*t.weight*a.rate;
  float drag=a.hand*cr*.93f/mx(.02f,__builtin_sqrtf(u*u+tail*tail)),handForce=drag*speed;
  float use=ab(drive)/mx(.01f,cap);
  float frontUse=mx(service,use*(rearDrive?.79f:1.02f)),rearUse=mx(service,use*(rearDrive?1.04f:.87f));
+ if(arcade&&!braking){
+  // Keep some cornering grip at full throttle, especially on a tight
+  // street turn. Give a loaded front axle priority over wheelspin.
+  float reserve=(.28f-.13f*smooth(12.f,31.f,speed))*ab(a.steering);
+  frontUse=mx(service,frontUse*(1-reserve));
+ }
  cf*=__builtin_sqrtf(mx(.083f,1-frontUse*frontUse));
  cr*=__builtin_sqrtf(mx(.083f,1-rearUse*rearUse))*(1-.91f*a.hand);
  float lf=base*(1-t.weight),lr=base*t.weight,norm=mx(4.2f,speed),lock=state.steer;
@@ -454,6 +607,19 @@ V motorDrive(float dt,float throttle,float side,bool boost,bool parking){
  if(a.steering*v>0&&u>0)turn+=a.steering*6.2f*assist;
  // Handbrake turn-in: rotate toward the steering while the rear is loose.
  if(Cars06::enabled&&u>0)turn+=a.steering*a.hand*smooth(6,16,speed)*2.1f;
+ if(streetMode&&Cars06::enabled&&u>0){
+  // A short handbrake stab rotates into the bend. After release, steer
+  // into the skid to catch it, with gentle recovery at extreme slip.
+  float slide=smooth(.15f,.62f,ab(beta));
+  turn+=smooth(4,13,speed)*(a.steering*a.hand*(bus?.37f:1.38f)
+        +slide*(beta*5.9f-a.rate*1.46f)*(1-.76f*a.hand));
+  // A tap starts rotation. As soon as the driver unwinds the wheel,
+  // arrest excess yaw, with enough lateral slip left to link another turn.
+  float catchSlide=smooth(.075f,.26f,ab(beta))*(1-a.hand);
+  if(side*v>0||ab(side)<.09f)turn-=a.rate*1.93f*catchSlide;
+  float limit=(bus?.82f:1.65f)-.44f*high;
+  turn-=6.f*(a.rate-clamp(a.rate,-limit,limit));
+ }
  turn+=a.pedal*(1-a.hand)*(beta*4.5f*sign-a.rate*.85f);
  turn-=a.rate*(.66f+.95f*a.pedal+.49f*smooth(17,37,speed));
  float prior=a.rate,previous=u;
@@ -469,7 +635,30 @@ V motorDrive(float dt,float throttle,float side,bool boost,bool parking){
    for(int i=0;i<4;i++)if(state.panel.missing&(1u<<(20+i)))goneWheels++;
    rolling+=state.panel.crumple[0]*.35f+state.panel.crumple[1]*.2f+goneWheels*.24f;
   }
-  float decel=rolling+service*cap+handForce*(1-service);
+  if(streetMode){
+   // Keep punch reserve past the first bend. Limit simultaneous forward
+   // and lateral force when the driver asks for full steering lock.
+   if(drive>0)drive*=1+(boost?.49f:.22f)*(1-.78f*ab(a.steering));
+   if(arcade&&drive!=0){
+    // Previous is the speed before contact resolution. Short gearing
+    // supplies extra wheel torque only under load, with a smooth fade
+    // as the car clears an obstruction. A short reverse gear can pull
+    // against debris while the wheels are loaded, with no speed floor.
+    float resisted=(command>0?state.previous:-state.previous)-speed;
+    float load=smooth(.7f*dt,12.f*dt,resisted)*(1-smooth(5.f,19.f,speed));
+    bool haul=bus||t.mesh==8||t.mesh==3;
+    if(drive<0)drive*=1+.25f*recovery;
+    if(funCarMode)drive*=1+1.33f*load*smooth(.24f,.85f,ab(command));
+    drive*=1+load*smooth(.34f,.8f,ab(command))*(haul?.84f:.61f)*(drive>0?1.f:.62f+.48f*recovery);
+    if(hold>0&&drive>0){
+     float release=smooth(.015f,.18f,hold)*(1-a.hand);
+     float catchWheel=side*v>0?1.f:1-.78f*ab(a.steering);
+     drive*=1+release*catchWheel*(sport?.56f:haul?.31f:.47f);
+    }
+   }
+   rolling-=.00086f*speed*speed;
+  }
+  float decel=rolling+service*cap*(streetMode?1.25f:1.f)+handForce*(1-service);
   u+=dt*(drive-gravity*a.rise-fy*sinf(lock));u=approach(u,0,decel*dt);
   if(braking&&previous*u<0)u=0;
   if(motion<.12f&&(braking||parking))u=v=0;
@@ -492,7 +681,8 @@ V motorDrive(float dt,float throttle,float side,bool boost,bool parking){
  a.skid[0]=smooth(.13f,.33f,ab(front))*smooth(2.7f,7,motion);
  a.skid[1]=mx(a.hand,smooth(.092f,.285f,ab(back)))*smooth(2.7f,7,motion);
  marks(a,bus);
- // Independent wheel travel and damped chassis response.
+ // Bell Street updates all four mounts at the final swept pose below.
+ if(!streetMode){
  float pitch=a.rise+clamp(a.accel*t.height/base*(Cars06::enabled?.027f:.019f),-.07f,.064f);
  float lean=a.bank+clamp(a.transfer*(Cars06::enabled?.172f:.134f),-.095f,.095f),spring=t.spring;
  a.pitchRate+=dt*((pitch-state.pitch)*spring*spring-(Cars06::enabled?1.30f:1.48f)*spring*a.pitchRate);
@@ -503,45 +693,60 @@ V motorDrive(float dt,float throttle,float side,bool boost,bool parking){
   a.heaveRate-=dt*(a.heave*spring*spring+1.41f*spring*a.heaveRate);a.heave+=dt*a.heaveRate;
  }else a.heave=a.heaveRate=0;
  a.sampled=true;a.lastY=p.y;
+ }
  for(int i=0;i<4;i++){
   float side=(i&1)?t.track:-t.track,arm=i<2?t.front:-t.rear;
   float path=(user.v-a.rate*side)*dt;
   if(i<2)path=path*cosf(lock)+(a.lateral+a.rate*arm)*dt*sinf(lock);
   else path*=1-a.hand;
   if(user.grounded)a.travel[i]+=path*(1-.068f*a.pedal);
-  a.offset[i]=clamp(clamp(a.height[i]-p.y,-.19f,.19f)-a.heave-arm*state.pitch-side*a.lean,-.16f,.16f);
+  if(!streetMode)a.offset[i]=clamp(clamp(a.height[i]-p.y,-.19f,.19f)-a.heave-arm*state.pitch-side*a.lean,-.16f,.16f);
  }
  state.distance=.5f*(a.travel[0]+a.travel[1]);state.previous=user.v;
+ drivePower=streetMode&&!state.panel.disabled&&!parking?command*(user.v<0?-1:1):0;
+ if(streetMode)Audio::streetTyres(motion,mx(ab(a.lateral),a.skid[1]*speed*.57f),
+      state.panel.disabled?0:ab(command),mx(a.pedal,a.hand),mass(t.mesh));
  f=forward(user.yaw);return f*user.v+V{-f.z,0,f.x}*a.lateral;
 }
 
+#include "street_ride.inc"
 void motorImpact(V p,float speed){
  V f=forward(user.yaw),r={-f.z,0,f.x};
  V q=p-user.eye;
  float nose=Actors::halfLength(Road::spec(motorChoice).mesh)-.21f;
- wheelState.tyres.lateral*=.38f;wheelState.tyres.rate*=.66f;
+ if(!streetMode){wheelState.tyres.lateral*=.38f;wheelState.tyres.rate*=.66f;}
  float along=clamp(dot(q,f),-nose,nose);
  float width=Actors::halfWidth(Road::spec(motorChoice).mesh);
  float side=clamp(dot(q,r),-width,width);
- if(ab(along)<nose-.16f&&ab(side)<width*.73f)along=speed>0?nose:-nose;
+ if(!streetMode&&ab(along)<nose-.16f&&ab(side)<width*.73f)along=speed>0?nose:-nose;
  V at={along,clamp(q.y+1.12f,.37f,Actors::shellHeight(Road::spec(motorChoice).mesh)-.08f),side};
  auto& panel=wheelState.panel;
  bool disabled=panel.disabled;
  float fireBefore=panel.fire,fuelBefore=panel.fuel;
- panel.add(at,clamp(.32f+.036f*ab(speed),.45f,1.68f));panel.disabled=disabled;
  auto& spec=Road::spec(motorChoice);
- float strain=ab(speed)*(.74f+ab(speed)*.013f);
- U loss=Actors::tear06(panel,spec.mesh,at,strain);
- release06(user.eye-V{0,1.12f,0},f,speed,spec.mesh,loss,spec.rgb);
+ U loss=0;
+ if(streetMode){
+  U previous=panel.missing;
+  at=Road::hullZone>=0?Road::hullLocal:V{dot(q,f),q.y+1.132f,dot(q,r)};
+  CarCuts::hit(panel,spec.mesh,user.eye-V{0,1.132f,0},f,at,speed,false,
+               Road::hullOverhead,Road::hullLip,Road::hullSpan,funCarMode);
+  loss=panel.missing&~previous;
+ }else{
+  panel.add(at,clamp(.32f+.036f*ab(speed),.45f,1.68f));panel.disabled=disabled;
+  float strain=ab(speed)*(.74f+ab(speed)*.013f);
+  loss=Actors::tear06(panel,spec.mesh,at,strain,streetMode);
+  release06(user.eye-V{0,1.12f,0},f,speed,spec.mesh,loss,spec.rgb);
+ }
  if(panel.fire>fireBefore&&fireBefore<=0)notice("Engine fire   V to get out");
  else if(panel.fuel>.22f&&fuelBefore<=.22f)notice("Fuel leak");
  else if(panel.disabled&&!disabled)notice("Engine out   V to leave");
  V impact=user.eye+f*at.x+r*at.z+V{0,at.y-1.12f,0};
- Audio::cue(Audio::CarCrash,impact,clamp(ab(speed)/27.f,.13f,1));
+ if(!streetMode)Audio::cue(Audio::CarCrash,impact,clamp(ab(speed)/27.f,.13f,1));
  puff({impact,clamp(.028f*ab(speed),.32f,1),0xb1b8be,4});
  if(ab(speed)>16)puff({impact-f*(speed>0?.63f:-.63f)+V{0,.41f,0},.52f,0x85afc8,5});
  if(loss&0xffc00u)puff({impact,.46f,0x9fc4d4,5});   // window glass went
 }
+#include "street_driving.inc"
 void driveCrash(V p,float speed){
  float v=ab(speed);U barrier=Road::barrier06;
  bool rigid=barrier&(256u|4096u);
@@ -559,7 +764,7 @@ void driveCrash(V p,float speed){
  // The next hull sweep checks the actual opening, including any surviving
  // piers and the mass of rubble. Never teleport through the obstacle.
  float carry=clamp(armour/195.f,.68f,3.6f);
- float resistance=Phys::hardness06(barrier);
+ float resistance=Phys::hardnessForFlags(barrier);
  float spent=(2.2f+resistance*3.6f+loss.work*.36f+loss.posts*2.1f)/__builtin_sqrtf(carry);
  if(v>spent+2)user.v=(speed>0?1.f:-1.f)*mn(v*.89f,v-spent);
 }
@@ -576,6 +781,7 @@ bool motorContact(V mid,V half,bool car){
   V rel=mid-a.p;
   if(Actors::sq(rel)>92||a.hidden||Actors::riding==i)continue;
   U kind=Actors::seeds[i].kind;
+  if(streetMode&&Actors::dents[i].missing==Coach::shells[Coach::type06(kind)].available)continue;
   float h=Actors::shellHeight(kind),l=Actors::halfLength(kind),w=Actors::halfWidth(kind);
   if(rel.y-half.y>=h||rel.y+half.y<.14f)continue;
   V q=Actors::localHit(i,mid);
@@ -614,6 +820,30 @@ void motorBody(int choice,V ground,float yaw,DriveState* d){
 }
 void motorPreview(int choice,V ground,float yaw){motorBody(choice,ground,yaw,nullptr);}
 void motorDraw(int choice){motorBody(choice,user.eye-V{0,1.12f,0},user.yaw,&wheelState);}
+Camera streetChase(float heading){
+ const auto& a=wheelState.tyres;
+ float speed=Road::smooth(5,38,ab(user.v));
+ // Keep the road in view on power slides. A small change in focal length
+ // conveys speed without moving the camera through walls on acceleration.
+ float slip=atan2f(a.lateral,mx(7.f,ab(user.v)))*Road::smooth(3,12,user.v);
+ float trail=heading+clamp(slip*.48f,-.26f,.26f);
+ float bus=motorChoice==8?1.f:0.f;
+ V centre=user.eye+V{0,a.heave*.67f,0};
+ V pivot=centre+V{0,.59f+2.11f*bus,0};
+ V dir=-forward(trail,driveLookPitch-.374f+.035f*speed);
+ float range=7.07f+8.93f*bus+.42f*speed;V normal;
+ ray(pivot,dir,range,normal);
+ Camera c=look(pivot+dir*mx(.5f,range-.28f),centre+forward(heading+slip*.24f)*(3.8f+speed*2.2f));
+ c.tanHalfY=.566f+.105f*speed;
+ return c;
+}
+Camera streetCarCamera(float heading){
+ auto& p=Coach::Street::plan(Road::spec(motorChoice).mesh);
+ V f=forward(user.yaw),r={-f.z,0,f.x};
+ float y=Coach::Street::eyeY(p)+wheelState.tyres.heave+p.seat*wheelState.pitch+.405f*wheelState.tyres.lean;
+ V eye=user.eye+f*p.seat+r*.405f+V{0,y-1.12f,0};
+ return look(eye,eye+forward(heading,driveLookPitch+wheelState.pitch*.68f-(p.kind==1?.136f:.057f)));
+}
 
 // Traffic reacting to a moving player cannot be reconstructed from building
 // commands alone. Keep a sparse final snapshot of damaged traffic, so F9 and
@@ -629,7 +859,11 @@ void motorRemember(){
  savedCount=0;
  for(int i=0;i<Actors::nCars;i++){
   auto& d=Actors::dents[i];
-  if(!d.count&&!d.disabled&&!d.drop&&!d.fire&&!d.fuel)continue;
+  // A street slot stores the parked pose even after a damage-free drive.
+  // Preserve the hidden slot of the active driver as well, so a load
+  // cannot leave a duplicate car at its original parking space.
+  bool local=streetMode&&i>=Actors::nRoad&&i<Actors::nRoad+Actors::streetCars;
+  if(!local&&!d.count&&!d.disabled&&!d.drop&&!d.fire&&!d.fuel)continue;
   damagedState[savedCount++]={i,Actors::states[i],d};
  }
 }

@@ -2,7 +2,8 @@ namespace Live::Menu {
 using namespace Type;
 #include "shops.inc"
 enum Page {NONE,HOME,PAUSE,KIT,HELP,SETTINGS,MAP,SHOPS,CONFIRM,WHEEL};
-enum Action {GO=1,PREV,NEXT,TOGGLE,OPTIONS,GUIDE,EXIT,BACK,RESUME,SANDBOX,ATLAS,SAVE,LOAD,REPLAY,RESET,TITLE,DAY,SUNSET,NIGHT,FULL,HUD,INVERT,SENSE,WEATHER,SLOW,ACCEPT,VISIT,UP,DOWN,DEMO,BOARD1,BOARD2,PILOT1,PILOT2,SANTA,FLYBY,PLAYER1,PLAYER2,TRAFFIC,FORMATION,ORIGIN1,NEAR1,AIR1,ORIGIN2,NEAR2,AIR2,MERGE_T,LAYERS_T,GPUCULL_T,STREAM_T,LIFE_T,FIRE_T,CARS_T,SAVE_T,START=50,WEAPON=70,CAR=90,FLY=100,PLACE=110,SHOP=200};
+enum Action {GO=1,PREV,NEXT,TOGGLE,OPTIONS,GUIDE,EXIT,BACK,RESUME,SANDBOX,ATLAS,SAVE,LOAD,REPLAY,RESET,TITLE,DAY,SUNSET,NIGHT,FULL,HUD,INVERT,SENSE,WEATHER,SLOW,ACCEPT,VISIT,UP,DOWN,DEMO,BOARD1,BOARD2,PILOT1,PILOT2,SANTA,FLYBY,PLAYER1,PLAYER2,TRAFFIC,FORMATION,ORIGIN1,NEAR1,AIR1,ORIGIN2,NEAR2,AIR2,MERGE_T,LAYERS_T,GPUCULL_T,STREAM_T,LIFE_T,FIRE_T,CARS_T,SAVE_T,BELL,WINTERBOURNE,FIELD,FUN_CAR_T,START=60,WEAPON=70,CAR=90,FLY=100,PLACE=110,SHOP=200};
+static_assert(FUN_CAR_T<START);
 int page,stack[8],depth,choice=2,start=0,question,offset;
 bool titleMode,guestMap06;int launchFor;
 constexpr U paper=0xfff8e9,pale=0xc7dbeb,fire=0xff6a30,peach=0xff995e,ink=0x0b1925;
@@ -31,7 +32,32 @@ void filterShops(){
  for(int i=0;i<int(sizeof(shops)/sizeof(Shop));i++)
   if(match(shops[i].title,filter)||match(shops[i].area,filter))result[matches++]=i;
 }
+// Never read or replace a player's preference from an automated test.
+static const char* bellPrefs(bool temp=false){
+ if(isTest)return temp?"Bell-prefs-check.cfg.tmp":"Bell-prefs-check.cfg";
+ return temp?"Bell-Street.cfg.tmp":"Bell-Street.cfg";
+}
+static constexpr char funOn[]="funCarMode=1\r\n",funOff[]="funCarMode=0\r\n";
+static bool prefsFailed;
+static void readBellPrefs(bool force=false){
+ static bool read;
+ if((read&&!force)||(isTest&&!opt("--bell-car-settings")))return;
+ read=true;funCarMode=false;
+ H f=openf(bellPrefs());if(!valid(f))return;
+ char data[sizeof(funOn)-1];
+ funCarMode=GetFileSize(f,nullptr)==sizeof(data)&&get(f,data,sizeof(data))&&!memcmp(data,funOn,sizeof(data));
+ closef(f);
+}
+static bool writeBellPrefs(){
+ if(isTest&&!opt("--bell-car-settings"))return true;
+ const char* tmp=bellPrefs(true);
+ H f=openf(tmp,true);if(!valid(f))return false;
+ bool ok=put(f,funCarMode?funOn:funOff,sizeof(funOn)-1)&&FlushFileBuffers(f);
+ closef(f);
+ return ok&&MoveFileExA(tmp,bellPrefs(),1|8);
+}
 void open(int to,bool nested=false){
+ if(to==HOME||to==SETTINGS)readBellPrefs();
  if(nested&&depth<8)stack[depth++]=page;else depth=0;
  if(to==KIT)launchFor=0;
  if(to==MAP||to==NONE||to==HOME)guestMap06=false;
@@ -46,6 +72,7 @@ void open(int to,bool nested=false){
 #include "arcade.inc"
 void back(){if(depth){page=stack[--depth];focus=count=0;keyboard=true;}else if(page!=HOME)open(NONE);}
 void goShop(int id){
+ leaveStreet();
  auto&s=shops[id];V door={s.x,.33f,s.z},front={s.fx,0,s.fz};
  if(Flight::active())Flight::leave();
  face(door+front*2.15f,door,true);
@@ -53,12 +80,14 @@ void goShop(int id){
  char line[140];sprintf(line,"%.48s    /    %.48s",s.title,s.area);notice(line);
 }
 void place(int id){
+ leaveStreet();
  if(id==0){if(Flight::active())Flight::leave();face({-66,2,4171},{-66,2,4150});groundUser(user.eye,1);notice("Gatwick Airport");}
  else if(id==5){spot(3);scenario(5);notice("Five towers    /    Live collapse");}
  else if(id==10||id==11){for(int i=0;i<int(sizeof(shops)/sizeof(Shop));i++)if(!strcmp(shops[i].area,id==10?"Waterloo":"Borough High Street")){goShop(i);break;}}
  else spot(id);
 }
 void vehicle(int i){
+ if(streetMode){streetSelectCar(i);return;}
  watching=false;
  if(Flight::active())Flight::leave();alight();motorChoice=i;motorReset();
  if(!groundUser(user.eye,2)){spot(1);groundUser(user.eye,2);}
@@ -99,7 +128,7 @@ void act(int id){
  if(guestMap06&&id>=PLACE){guestTravel06(id);open(NONE);return;}
  if(id>=SHOP){goShop(id-SHOP);open(NONE);return;}
  if(id>=PLACE){place(id-PLACE);open(NONE);return;}
- if(id>=FLY){choice=id-FLY;Flight::startMode=start<4?start:2;Flight::launch(launchFor,choice,launchFor&&Flight::active());open(NONE);return;}
+ if(id>=FLY){leaveStreet();choice=id-FLY;Flight::startMode=start<4?start:2;Flight::launch(launchFor,choice,launchFor&&Flight::active());open(NONE);return;}
  if(id>=CAR){vehicle(id-CAR);open(NONE);return;}
  if(id>=WEAPON){auto& picked=split&&launchFor?Toy::guestSelected:Toy::selected;picked=id-WEAPON;notice(Toy::names[picked]);open(NONE);return;}
  if(id>=START){start=id-START;focus=0;keyboard=true;return;}
@@ -112,7 +141,9 @@ void act(int id){
  case PREV:case NEXT:choice=(choice+(id==PREV?Flight::count-1:1))%Flight::count;break;
  case ORIGIN1:case NEAR1:case AIR1:case ORIGIN2:case NEAR2:case AIR2:
   if(!replay){recover06(id>=ORIGIN2,(id-ORIGIN1)%3);open(NONE);}break;
+ case BELL:case WINTERBOURNE:case FIELD:visitStreet(id-BELL);open(NONE);break;
  case GO:
+  leaveStreet();
   third06[0]=third06[1]=carCab06=false;
   if(start<4){Flight::startMode=start;if(Flight::launch06(0,choice,false))Flight::book.start[0]=Flight::book.approach[0];}
   else {Flight::book.approach[0]={};if(start==4)spot(2);else{spot(1);vehicle(motorChoice);}Flight::storeGround(0);}
@@ -130,7 +161,7 @@ void act(int id){
  case EXIT:case RESET:question=id;open(CONFIRM,true);break;
  case ACCEPT:
   if(question==EXIT){requestQuit();break;}
-  numEdits=0;replay=false;clearWorld();spot(3);Flight::storeGround(0);if(split){guest={{-158,49,316},-.59f,-.17f,0,0,0,false};Actors::guest=guest.eye;Flight::storeGround(1);}open(NONE);notice("London restored");break;
+  numEdits=0;replay=false;clearWorld();if(streetMode){visitStreet();open(NONE);notice("Bell Street restored");break;}spot(3);Flight::storeGround(0);if(split){guest={{-158,49,316},-.59f,-.17f,0,0,0,false};Actors::guest=guest.eye;Flight::storeGround(1);}open(NONE);notice("London restored");break;
  case OPTIONS:open(SETTINGS,true);break;
  case GUIDE:open(HELP,true);break;
  case BACK:back();break;
@@ -148,6 +179,7 @@ void act(int id){
  case WEATHER:Render::weather=(Render::weather+1)%4;break;
  case SENSE:sensitivity=sensitivity>=2?.5f:sensitivity+.25f;break;
  case HUD:hud=!hud;break;
+ case FUN_CAR_T:funCarMode=!funCarMode;prefsFailed=!writeBellPrefs();break;
  case MERGE_T:Merge06::enabled=!Merge06::enabled;notice(Merge06::enabled?"Greedy merge on":"Greedy merge off");break;
  case LAYERS_T:Layers06::enabled=!Layers06::enabled;notice(Layers06::enabled?"Building layers on":"Building layers off");break;
  case GPUCULL_T:GpuCull06::enabled=!GpuCull06::enabled;notice(GpuCull06::enabled?"GPU culling on":"GPU culling off");break;
@@ -268,11 +300,12 @@ void home(){
  sprintf(s,"%d KM/H CRUISE    |    %.1f M SPAN",int(Flight::speed(choice)*3.6f+.5f),Flight::span(choice));
  text(x+207,y+412,s,15,pale,MONO,1);
  text(x,y+465,"START POSITION",16,pale,MONO);
- button(GO,x,y+640,414,66,"PLAY LONDON",true,true,30);
+ button(GO,x,y+646,414,60,"PLAY LONDON",true,true,29);
+ button(BELL,x,y+599,414,41,"Bell Street    /    London test street",true,false,22);
  button(PREV,x,y+328,50,58,"<",false,false,30);button(NEXT,x+364,y+328,50,58,">",false,false,30);
  for(int i=0;i<6;i++)button(START+i,x+140*(i%3),y+485+57*(i/3),134,50,starts[i],i==start);
  button(SANDBOX,x,y+718,202,47,"Sandbox");button(ATLAS,x+212,y+718,202,47,"Visit London");
- button(LOAD,x,y+777,414,42,"Load saved London");
+ button(LOAD,x,y+777,414,42,streetMode?"Load saved Bell Street":"Load saved London");
  button(FULL,w-845,y+35,180,47,fullScreen?"Windowed":"Fullscreen");
  button(TOGGLE,w-658,y+35,188,47,split?"Leave split screen":"Start split screen",split);
  button(GUIDE,w-462,y+35,140,47,"Controls");button(OPTIONS,w-314,y+35,140,47,"Settings");button(EXIT,w-166,y+35,94,47,"Exit");
@@ -282,10 +315,11 @@ void home(){
  text(w-97,y+842,scenes[start],22,paper,BODY,2);
 }
 void panel(){
- int w=page==HELP||page==SHOPS?1020:page==PAUSE?900:page==KIT||page==MAP?828:568;
- int x=int(widthUI-w)/2,y=int(heightUI-760)/2;
+ int w=page==HELP||page==SHOPS?1020:page==PAUSE?900:page==KIT||page==MAP?828:page==SETTINGS?648:568;
+ int h=page==SETTINGS?830:760;
+ int x=int(widthUI-w)/2,y=int(heightUI-h)/2;
  quad(0,0,int(widthUI)+1,int(heightUI)+1,0x03101e,.61f);
- quad(x,y,w,760,0x0b1c29,.987f);quad(x,y,66,5,fire);x+=42;y+=34;w-=84;
+ quad(x,y,w,h,0x0b1c29,.987f);quad(x,y,66,5,fire);x+=42;y+=34;w-=84;
  text(x,y+24,"BREAKWATER    /    LONDON",16,peach,MONO);
  const char* title[]={"","","PAUSED","SANDBOX","CONTROLS","SETTINGS","VISIT LONDON","SHOP DIRECTORY","CONFIRM"};
  text(x,y+99,title[page],69,paper,HEAD);
@@ -326,7 +360,11 @@ void panel(){
   button(SANTA,x+450,y+256,142,40,watching?"Free view":"Find Santa");
   button(FLYBY,x+600,y+256,142,40,Sleigh::live.crashed?"Sky patrol":"Santa fly-by");
   text(x,y+330,"02   /   PLACE VEHICLE",16,peach,MONO);
-  for(int i=0;i<9;i++)button(CAR+i,x+i%5*150,y+346+i/5*48,142,41,cars[i],motorChoice==i);
+  for(int i=0;i<9;i++){
+   if(streetMode&&i==4)continue;
+   int cell=i-(streetMode&&i>4),columns=streetMode?4:5,width=streetMode?186:150;
+   button(CAR+i,x+cell%columns*width,y+346+cell/columns*48,width-8,41,streetMode&&i==3?"Pickup":streetMode&&i==5?"Hatchback":cars[i],motorChoice==i);
+  }
   text(x,y+474,"03   /   FLY    +    CHOOSE PLAYER FOR KIT OR AIRCRAFT",16,peach,MONO);
   for(int i=0;i<Flight::count;i++)button(FLY+i,x+i%4*188,y+493+56*(i/4),179,48,Flight::name(i),choice==i);
   button(ATLAS,x+560,y+613,179,43,"Visit London");
@@ -338,8 +376,12 @@ void panel(){
  }else if(page==MAP){
   text(x,y+150,guestMap06?"01   /   P2 TRAVEL":"01   /   TRAVEL",16,peach,MONO);
   for(int i=0;i<12;i++)button(PLACE+i,x+(i%3)*251,y+173+i/3*73,242,62,places[i]);
-  text(x,y+508,"02   /   SHOPFRONTS",16,peach,MONO);
-  button(VISIT,x,y+529,w,66,"BROWSE LONDON SHOPS",false,true,25);
+  if(!guestMap06){
+   button(BELL,x,y+465,242,52,"Bell Street",true);
+   button(WINTERBOURNE,x+251,y+465,242,52,"Winterbourne Road");
+   button(FIELD,x+502,y+465,242,52,"Airfield");
+  }
+  button(VISIT,x,y+537,w,66,"BROWSE LONDON SHOPS",false,true,25);
  }else if(page==SHOPS){
   char s[140];sprintf(s,"Type a name or area    /    %s",filter);text(x,y+146,s,21,paper);
   sprintf(s,"%d matches",matches);text(x+w,y+146,s,16,peach,MONO,2);
@@ -350,24 +392,28 @@ void panel(){
   button(UP,x,y+643,176,48,"Previous");button(DOWN,x+186,y+643,176,48,"Next");
   sprintf(s,"%d / %d",offset/18+1,(matches+17)/18);text(x+390,y+674,s,17,pale,MONO);
  }else if(page==SETTINGS){
-  text(x,y+151,"LIGHTING",16,peach,MONO);
-  for(int i=0;i<3;i++)button(DAY+i,x+i*164,y+170,155,50,times[i],timeId()==i,false,17);
-  const char* opts[]={fullScreen?"Display     /     Fullscreen":"Display     /     Windowed",hud?"HUD     /     Visible":"HUD     /     Hidden",invertLook?"Mouse Y     /     Inverted":"Mouse Y     /     Normal",split?"Leave split screen":"Start split screen"};
-  int ids[]={FULL,HUD,INVERT,TOGGLE};for(int i=0;i<4;++i)button(ids[i],x,y+232+i*52,w,46,opts[i]);
-  char s[90];sprintf(s,"Look sensitivity     /     %.2fx",sensitivity);button(SENSE,x,y+440,w,46,s);
-  const char*sky[]={"Weather     /     Bright spells","Weather     /     Low cloud","Weather     /     River drizzle","Weather     /     After rain"};
-  button(WEATHER,x,y+492,w,46,sky[Render::weather]);
-  text(x,y+562,"ENGINE",16,peach,MONO);
+  text(x,y+135,"BELL STREET",16,peach,MONO);
+  if(prefsFailed)text(x+w,y+135,"COULD NOT SAVE PREFERENCE",15,peach,MONO,2);
+  button(FUN_CAR_T,x,y+147,w,44,funCarMode?"Fun Car Mode     /     On":"Fun Car Mode     /     Off",funCarMode);
+  text(x+w/2,y+215,"Hit harder in forward and reverse. Take less damage. Same top speed.",17,pale,BODY,1,w);
+  text(x,y+245,"LIGHTING",16,peach,MONO);
   int third=w/3-6;
-  button(MERGE_T,x,y+572,third,46,Merge06::enabled?"Merge     /     On":"Merge     /     Off",Merge06::enabled,false,17);
-  button(LAYERS_T,x+third+9,y+572,third,46,Layers06::enabled?"Layers     /     On":"Layers     /     Off",Layers06::enabled,false,17);
-  button(GPUCULL_T,x+2*(third+9),y+572,w-2*(third+9),46,GpuCull06::enabled?"GPU cull     /     On":"GPU cull     /     Off",GpuCull06::enabled,false,17);
+  for(int i=0;i<3;i++)button(DAY+i,x+i*(third+9),y+258,third,42,times[i],timeId()==i,false,17);
+  const char*sky[]={"Weather     /     Bright spells","Weather     /     Low cloud","Weather     /     River drizzle","Weather     /     After rain"};
+  button(WEATHER,x,y+309,w,40,sky[Render::weather]);
+  const char* opts[]={fullScreen?"Display     /     Fullscreen":"Display     /     Windowed",hud?"HUD     /     Visible":"HUD     /     Hidden",invertLook?"Mouse Y     /     Inverted":"Mouse Y     /     Normal",split?"Leave split screen":"Start split screen"};
+  int ids[]={FULL,HUD,INVERT,TOGGLE};for(int i=0;i<4;++i)button(ids[i],x,y+355+i*46,w,40,opts[i]);
+  char s[90];sprintf(s,"Look sensitivity     /     %.2fx",sensitivity);button(SENSE,x,y+539,w,40,s);
+  text(x,y+607,"ENGINE",16,peach,MONO);
+  button(MERGE_T,x,y+619,third,42,Merge06::enabled?"Merge     /     On":"Merge     /     Off",Merge06::enabled,false,17);
+  button(LAYERS_T,x+third+9,y+619,third,42,Layers06::enabled?"Layers     /     On":"Layers     /     Off",Layers06::enabled,false,17);
+  button(GPUCULL_T,x+2*(third+9),y+619,w-2*(third+9),42,GpuCull06::enabled?"GPU cull     /     On":"GPU cull     /     Off",GpuCull06::enabled,false,17);
   int fifth=w/5-7;
-  button(STREAM_T,x,y+626,fifth,40,Stream06::enabled?"Stream On":"Stream Off",Stream06::enabled,false,15);
-  button(LIFE_T,x+fifth+8,y+626,fifth,40,NpcDensity06::enabled?"Life On":"Life Off",NpcDensity06::enabled,false,15);
-  button(FIRE_T,x+2*(fifth+8),y+626,fifth,40,Fire06::enabled?"Fire On":"Fire Off",Fire06::enabled,false,15);
-  button(CARS_T,x+3*(fifth+8),y+626,fifth,40,Cars06::enabled?"Cars On":"Cars Off",Cars06::enabled,false,15);
-  button(SAVE_T,x+4*(fifth+8),y+626,w-4*(fifth+8),40,Save06::enabled?"Save On":"Save Off",Save06::enabled,false,15);
+  button(STREAM_T,x,y+668,fifth,40,Stream06::enabled?"Stream On":"Stream Off",Stream06::enabled,false,15);
+  button(LIFE_T,x+fifth+8,y+668,fifth,40,NpcDensity06::enabled?"Life On":"Life Off",NpcDensity06::enabled,false,15);
+  button(FIRE_T,x+2*(fifth+8),y+668,fifth,40,Fire06::enabled?"Fire On":"Fire Off",Fire06::enabled,false,15);
+  button(CARS_T,x+3*(fifth+8),y+668,fifth,40,Cars06::enabled?"Cars On":"Cars Off",Cars06::enabled,false,15);
+  button(SAVE_T,x+4*(fifth+8),y+668,w-4*(fifth+8),40,Save06::enabled?"Save On":"Save Off",Save06::enabled,false,15);
  }else if(page==HELP){
   const char* lines[]={
    "WASD    Move or drive      Shift    Faster","Right drag or arrows    Look around","F    Walk / fly      Q / E    Down / up","V    Enter or exit car      Space    Jump / brake","G    Bus, boat, train or lift      PgUp / Dn    Floor","1 - 9    Visit places      5    Live collapse","F5 / F6   Wheels     Z    Sandbox     M    Map","Click or X    Use tool      Wheel    Size","T    Collapse building      B    Slow motion","Ctrl F5   Save     F9   Load     Ctrl F6   Replay","P / Esc    Pause      F11    Fullscreen",
@@ -383,7 +429,7 @@ void panel(){
   text(x,y+246,"Unsaved changes will be lost.",22,pale);
   button(BACK,x,y+325,w,65,"Cancel");button(ACCEPT,x,y+404,w,65,question==EXIT?"EXIT GAME":"RESET CITY",false,true,26);
  }
- if(page!=PAUSE&&page!=CONFIRM)button(BACK,x+w-169,y+643,169,48,"Back    Esc");
+ if(page!=PAUSE&&page!=CONFIRM)button(BACK,x+w-169,y+(page==SETTINGS?722:643),169,48,"Back    Esc");
 }
 void paint(){project();count=0;if(page==HOME)home();else if(page==WHEEL)wheelPaint();else panel();glDisable(0xbe2);}
 void hudPaint(float fps){
@@ -391,7 +437,7 @@ void hudPaint(float fps){
  int w=int(widthUI),h=int(heightUI);char line[200];
  quad(26,26,334,74,ink,.85f);quad(26,26,4,74,fire);
  text(45,59,"BREAKWATER",31,paper,HEAD);
- text(343,57,"LONDON",16,peach,MONO,2);
+ text(343,57,streetMode?"BELL ST":"LONDON",16,peach,MONO,2);
  const char* mode=replay?(score?"RESTORING":"REPLAY"):slow?"SLOW":Flight::active()?"AIR":user.mode==2?"DRIVE":user.mode==1?"WALK":"FLY";
  sprintf(line,"%s    %d FPS    %d moving",mode,int(fps+.5f),Phys::moving);
  text(45,85,line,16,pale,MONO,0,296);
@@ -427,7 +473,7 @@ void hudPaint(float fps){
   auto& a=Flight::forSeat(0);
   sprintf(line,"%s    %d km/h    %d m    %d%%    %s",Flight::name(a.model),int(len(a.v)*3.6f),int(a.p.y),int(a.throttle*100),a.crashed?"DAMAGED":a.assist?"AUTO":a.gear>.5f?"GEAR DOWN":"GEAR UP");
   quad(26,h-117,548,35,ink,.84f);text(44,h-94,Flight::forSeat(0).walkers[0].inside?"R1 / F5   Kit    R2 / Click   Use    Triangle / V   Pilot":"Triangle / V   Cabin    Square / C   View    R3 / G   Gear",16,pale,MONO,0,506);
- }else if(user.mode==2)sprintf(line,"%s   %d km/h    %d%% hull    %s    V   Exit",cars[motorChoice],int(len(V{user.v,wheelState.tyres.lateral,0})*3.6f),int(100.5f-100*wheelState.panel.wear),wheelState.panel.disabled?"ENGINE OUT":"S   Brake / reverse    Space   Handbrake");
+ }else if(user.mode==2)sprintf(line,"%s   %d km/h    %d%% hull    %s    V   Exit",streetMode&&motorChoice==3?"Pickup":streetMode&&motorChoice==5?"Hatchback":cars[motorChoice],int(len(V{user.v,wheelState.tyres.lateral,0})*3.6f),int(100.5f-100*wheelState.panel.wear),wheelState.panel.disabled?"ENGINE OUT":"S   Brake / reverse    Space   Handbrake");
  else sprintf(line,"%s     %.1f m     Click   Use     F5   Wheel     Z   Sandbox",Toy::names[Toy::selected],radius);
  text(45,h-47,line,19,paper,BODY,0,511);
  for(int i=0;i<=int(split);i++)if(canKit06(i)&&(i||Flight::active())){

@@ -2,9 +2,19 @@
 #include "screen.inc"
 namespace Terrain{bool hide(int,V);bool ignore(int);}
 #define LONDON_PLUS 1
+constexpr V streetOrigin={0,0,5376};
+bool streetMode;
 #include "city.inc"
 #if __has_include("streets.inc")
 #include "streets.inc"
+#include "highstreet.inc"
+// Render-only finish tags. The low 24 bits and all saved paints keep their layout.
+static inline U facadeInk(const Box& b){
+ U i=b.group/100-63000u;
+ return (b.flags&255)==3 && i<sizeof(HighStreet::masonry)/sizeof(HighStreet::masonry[0])
+   ? b.rgb|(U(1+HighStreet::masonry[i].finish)<<28):b.rgb;
+}
+#include "street_airfield.inc"
 #endif
 #include "physics.inc"
 #include "terrain.inc"
@@ -12,6 +22,7 @@ namespace Terrain{bool hide(int,V);bool ignore(int);}
 #include "furniture.inc"
 #include "clutter_houses.inc"
 #include "coach.inc"
+namespace Audio {void parkedFlash(V);}
 #include "actors.inc"
 #if __has_include("audio.inc")
 #include "audio.inc"
@@ -20,6 +31,23 @@ namespace Audio {void init(){}void update(Camera,Puff*,int,int,float,float){}voi
 #endif
 #include "typography.inc"
 #include "game.inc"
+// Dynamic actors live outside the masonry density grid. Pass their oriented
+// ground footprints in the same per-eye constants as the local light sources.
+void Render::GPU::carLighting(Frame& data){
+ using namespace Live;
+ if(!Actors::streetInstalled)return;
+ for(int j=0;j<Actors::streetCars;j++){
+  int i=Actors::nRoad+j;
+  auto& a=Actors::states[i];const auto& car=Coach::Street::fleet[j];
+  bool driving=a.hidden&&user.mode==2;
+  if(a.hidden&&!driving)continue;
+  V foot=driving?user.eye-V{0,1.132f,0}:a.p;
+  V dir=driving?forward(user.yaw):a.dir;
+  if(len(data.eye-foot)>63.f)continue;
+  data.streetCar[2*j]={foot,car.l};
+  data.streetCar[2*j+1]={{dir.x,driving&&!wheelState.panel.disabled?1.f:0.f,dir.z},car.w};
+ }
+}
 #include "menu.inc"
 using namespace Live;
 #include "tests.inc"
@@ -393,6 +421,7 @@ namespace Live {
 #include "deck_checks06.inc"
 #include "cabin07_checks.inc"
 #include "persistence07_checks.inc"
+#include "street_checks.inc"
 // Keep catch-up bounded even if a frame stalls. Do not skip physics ticks.
 static void accumulate06(double& debt,double delta){
  if(!pause){debt+=delta*(slow?.22:1.);if(debt>.05)debt=.05;}
@@ -438,6 +467,28 @@ extern "C" void mainCRTStartup(){
  #else
  if(!isTest)play();
  #endif
+ else if(opt("--bell-rooms"))BellQA::rooms();
+ else if(opt("--bell-motors"))BellQA::motors();
+ else if(opt("--bell-shots"))BellQA::gallery();
+ else if(opt("--bell-prior-drive"))BellQA::previousDriveCheck();
+ else if(opt("--bell-crash-reel"))BellQA::crashReel();
+ else if(opt("--bell-crush"))BellQA::crushChecks();
+ else if(opt("--bell-car-settings"))BellQA::carSettingsChecks();
+ else if(opt("--bell-fun"))BellQA::funChecks();
+ else if(opt("--bell-torque"))BellQA::torqueChecks();
+ else if(opt("--bell-arcade"))BellQA::arcadeChecks();
+ else if(opt("--bell-plough"))BellQA::ploughChecks();
+ else if(opt("--bell-rubble-reel"))BellQA::rubbleReel();
+ else if(opt("--bell-drive-reel"))BellQA::driveReel();
+ else if(opt("--bell-reel"))BellQA::reel();
+ else if(opt("--bell-heavy"))BellQA::heavy();
+ else if(opt("--bell-collapse"))BellQA::collapse();
+ else if(opt("--bell-fire"))BellQA::fire();
+ else if(opt("--bell-sound"))BellQA::streetSoundChecks();
+ else if(opt("--bell-impacts"))BellQA::streetImpactChecks();
+ else if(opt("--bell-input"))BellQA::streetBreakChecks();
+ else if(opt("--bell-stream"))BellQA::residency();
+ else if(opt("--bell-bench"))BellQA::benchmark();
  else if(opt("--persistence07"))persistence07Checks();
  else if(opt("--cabin07"))cabin07Checks();
  else if(opt("--deck06"))deckChecks06();

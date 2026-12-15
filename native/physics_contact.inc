@@ -9,10 +9,13 @@ static void advance(int start,int end){
    // Delaying gravity, or twisting overlapping lanes independently before
    // their joints fail, jams the upper floors against the lower ones.
    // The floor-by-floor front changes the joint failure time (freeAt).
-   float tt=b.age*b.age,slope=2*b.age;
+   // A local bearing tear travels upwards. The lower bay leaves first,
+   // then the storey above tips into the exposed gap.
+   float age=StreetBreak::building(b.owner)?mx(0,b.age-b.delay):b.age;
+   float tt=age*age,slope=2*age;
    float rate=w.pitch,dt2=tt,rateTime=slope;
    if(w.eccentric){
-    rate*=1.52f;dt2=tt+.5f*b.age;rateTime=slope+.5f;
+    rate*=1.52f;dt2=tt+.5f*age;rateTime=slope+.5f;
    }
    float rotZ=-w.lean.x*rate,rotX=w.lean.z*rate;
    if(rotZ==0&&rotX==0)rotZ=w.pitch;
@@ -24,11 +27,17 @@ static void advance(int start,int end){
     b.core=false;
     U k=i*973u;
     V out=norm(V{b.p.x-w.pivot.x,0,b.p.z-w.pivot.z});
+    bool street=StreetBreak::building(b.owner);
+    if(street){
+     V side={w.lean.z,0,-w.lean.x};
+     out=norm(out*.74f+w.lean*1.06f+side*((noise(k+41)-.5f)*1.89f));
+    }
     // Redirect a fraction of the downward momentum as a storey sheds
     // its outer panels. Heavy plates retain more of the original motion.
     float speed=mx(0,-b.v.y),fragile=b.material==5?1.32f:1.f;
     float share=fragile*(.12f+.53f*noise(k))/(1.f+.21f*__builtin_sqrtf(b.mass));
-    b.v+=out*(.37f+speed*share);b.v.y+=speed*(1.f-__builtin_sqrtf(1-share*share));
+    if(street)share=mn(.79f,share+.16f);
+    b.v+=out*((street?1.05f:.37f)+speed*share);b.v.y+=speed*(1.f-__builtin_sqrtf(1-share*share));
     float tumble=clamp(1.2f/(1.f+b.mass*.25f),.085f,1);
     b.spin+=(noise(k+3)-.5f)*4.4f*tumble;b.roll+=(noise(k+9)-.5f)*5.2f*tumble;
     b.spinPitch+=(noise(k+8)-.5f)*4.3f*tumble;
@@ -186,6 +195,7 @@ template<bool Cache>static void solveContacts(int start,int end){
   const auto& b=bodies[i];Answer& a=answers[i];a={};
   if(b.asleep)continue;
   a.wake=a.support=a.struck=-1;a.velocity=b.v;
+  if(b.core&&StreetBreak::building(b.owner)&&b.age<=b.delay)continue;
   V step=b.p-b.prev;
   float minY=-1.e7f;int foundation=-1;
   V scan=b.p-step*.5f,bounds=b.ext+mag(step)*.5f;
@@ -269,7 +279,10 @@ template<bool Cache>static void solveContacts(int start,int end){
   if(a.count>1)a.offset=a.offset*(.88f/a.count);
   // Damp small contact corrections in compressed piles. Don't let a
   // depenetration step throw a wedged body against the opposite wall.
-  if(b.friction>=10&&a.count&&a.force<4.5f){
+  // A single vertical face is not a compressed pile. Damping free fall
+  // here gave loose masonry a 0.385 m/s terminal speed down the facade.
+  bool sliding=StreetBreak::building(b.owner)&&a.count==1&&!a.floor;
+  if(!sliding&&b.friction>=10&&a.count&&a.force<4.5f){
    float size=len(a.offset);if(size>.018f)a.offset=a.offset*(.018f/size);
    a.velocity=a.velocity*.64f;
   }
@@ -427,7 +440,7 @@ void tick(float dt){
 #else
  parallel(count,64,advance);indexBodies();Dense06::prepare();parallel(count,12,solve);
 #endif
- const int load=moving>12000?2:moving>3600?1:0;
+ const int load=StreetBreak::active?0:moving>12000?2:moving>3600?1:0;
  int dust=0,plumes=0;
  #ifdef STREET_KIT
  int hardRow=-1;V hardPoint{};float hardEnergy=1200.f;
@@ -435,6 +448,16 @@ void tick(float dt){
  for(int ix=0;ix<count;ix++){int i=live06[ix];
   auto& b=bodies[i];if(b.asleep)continue;
   auto& a=answers[i];contacts+=a.count;
+  bool local=StreetBreak::building(b.owner);
+  if(local&&b.freeAt>0&&!b.chip&&b.v.y<-3.f&&b.age<2.8f){
+   if(b.mass>.14f&&b.v.y<-4.2f){
+    StreetBreak::signal(StreetBreak::Descending,b.p,b.material,clamp(-b.v.y*.047f+b.mass*.28f,.11f,.97f),b.v);
+    if((frame+i*3)%11==0){
+     puff({b.p,.22f+.19f*noise(i),boxes[b.base].rgb,PuffVisualOnly|262144u|U(b.material),b.v*.59f});
+     ++StreetBreak::trail;
+    }
+   }
+  }
   if(trackLandings&&a.force>2.f)recordLanding(i,b,a);
   #ifdef STREET_KIT
   // Use the strongest actual downward contact of this step. The normal
@@ -461,6 +484,7 @@ void tick(float dt){
   b.p+=a.offset;b.v=a.velocity;
   if(peel){
    auto& w=fronts[b.group];V out=norm(V{b.p.x-w.pivot.x,0,b.p.z-w.pivot.z});
+   if(local)out=norm(out+w.lean*.79f);
    float e=mn(10.f,mx(-b.v.y,a.force)*.51f),fraction=noise(i*127u);
    b.v+=out*(e*(.22f+.75f*fraction));b.v.y+=mx(-b.v.y,0)*.09f*fraction;
    b.roll+=(noise(177u*i)-.5f)*3.6f;b.spin+=(noise(51u*i)-.5f)*3.5f;
@@ -476,23 +500,29 @@ void tick(float dt){
     b.v.x*=.76f;b.v.z*=.76f;b.spinPitch*=.73f;b.roll*=.73f;b.spin*=.76f;
    }
    b.anchor=a.support;b.rest+=2;
-   if(((b.rest>=20&&dot(b.v,b.v)<.14f)||(b.rest>72&&dot(b.v,b.v)<1.f)||b.quiet>=25)&&rooted(b,i)){
+   bool tipping=local&&StreetBreak::tip(b,a);
+   if(!tipping&&((b.rest>=20&&dot(b.v,b.v)<.14f)||(b.rest>72&&dot(b.v,b.v)<1.f)||b.quiet>=25)&&rooted(b,i)){
     b.asleep=true;b.v={};b.spinPitch=b.spin=b.roll=0;
     if(b.anchor>=0)b.restPoint=bodies[b.anchor].p;
+    if(local){
+     StreetBreak::signal(StreetBreak::Scattering,b.p,b.material,.19f+mn(.67f,b.mass*.89f));
+     ++StreetBreak::settles;
+    }
    }
   }else if(a.count&&b.rest>0&&dot(b.v,b.v)<1.f)b.rest--;
   else b.rest=0;
-  if(a.floor&&a.force>9&&b.mass>1.2f&&plumes<3){
+  if(a.floor&&a.force>9&&b.mass>(local?.42f:1.2f)&&(streetMode||plumes<3)){
    // Pressure rolls out along the ground, following the landing's tangent.
    V sweep=b.v-a.normal*dot(a.normal,b.v);
    if(len(sweep)<1)sweep={noise(i)*2-1,0,noise(i+5)*2-1};
    float power=clamp(a.force*.033f+b.mass*.024f,.43f,1.f);
-   puff({a.impact,power,boxes[b.base].rgb,U(b.material)|PuffVisualOnly|131072u,norm(sweep)*(16*power)});
+   puff({a.impact,power,boxes[b.base].rgb,U(b.material)|PuffVisualOnly|131072u|(local?262144u:0u),norm(sweep)*(16*power)});
    ++plumes;
   }
-  if(a.force>5.f&&dust<16-3*load){
+  if(a.force>5.f&&(streetMode||dust<16-3*load)){
    auto& src=boxes[b.base];
-   puff({a.impact,mn(1.f,a.force*.056f),src.rgb,(src.flags&255)|PuffVisualOnly,b.v*.41f+a.normal*mn(8.f,a.force*.24f)});
+   puff({a.impact,mn(1.f,a.force*.056f),src.rgb,(src.flags&255)|PuffVisualOnly|(local?262144u:0u),b.v*.41f+a.normal*mn(8.f,a.force*.24f)});
+   if(local)++StreetBreak::contacts;
    dust++;
   }
  }
@@ -520,7 +550,7 @@ void tick(float dt){
   // Only the normal component can break the bearing. An intact slab can
   // catch a panel that would drive straight through glass or a cut lintel.
   float depth=dot(mag(a.normal),pin<0?target.s:bodies[pin].half*2);
-  float resistance=(.24f+mn(depth,1.6f))*hardness06(target.flags);
+  float resistance=(.24f+mn(depth,1.6f))*hardness06(row);
   float energy=mn(b.mass,12.f)*a.force*a.force;
   if(energy<resistance*175.f)continue;
   float radius=clamp(.28f+.024f*__builtin_sqrtf(energy/mx(.14f,resistance)),.33f,1.46f);
@@ -531,7 +561,9 @@ void tick(float dt){
  // Recut after both contact passes. Never reallocate a body under a worker.
  int chips=0;
  for(int ix=0;ix<count;ix++){int i=live06[ix];
-  auto& a=answers[i];if(a.force<8)continue;
+  auto& a=answers[i];
+  if(a.force>3.8f&&StreetBreak::building(bodies[i].owner)&&StreetBreak::crush(i,a))continue;
+  if(a.force<8)continue;
   auto& b=bodies[i];
   if(a.floor&&b.owner>0&&b.story>0&&b.freeAt>0&&!(b.lane&7)&&!b.chip&&b.mass>1.5f)
    structureShock(b.owner,b.story-1,clamp(a.force*.018f,.12f,.84f));
@@ -552,6 +584,7 @@ static Pool<Draw> models;
 static bool dirty=true;
 #ifdef LONDON_PLUS
 #include "batch06.inc"
+#include "street_rubble.inc"
 #endif
 static void transforms(int lo,int hi){
  for(int ix=lo;ix<hi;ix++){int i=paint06[ix];
@@ -564,18 +597,21 @@ static void transforms(int lo,int hi){
   int previous=-1;
   for(int k=b.first;k>=0;k=parts[k].next){
    #ifdef LONDON_PLUS
+   if(streetMode||StreetBreak::active)StreetBreak::dress[k]=B(b.asleep&&!b.pinned&&!b.vehicle&&StreetBreak::building(b.owner));
    if(previous!=k/256){previous=k/256;__atomic_store_n(&view06[previous].changed,1,__ATOMIC_RELAXED);}
    #endif
    auto& a=parts[k];auto& src=boxes[a.src];
    U flags=a.paint?a.paint>>24:src.flags;
    #ifdef LONDON_PLUS
    if(!a.paint&&a.src<4143488)flags|=Details::tapers[a.src];
+   if(!a.paint&&b.pinned&&StreetBreak::building(b.owner))flags|=HighStreet::taper(a.src);
    if(!a.paint&&Details::rotated(a.src)&&ab(a.h.x-.5f*src.s.x)<.001f&&ab(a.h.z-.5f*src.s.z)<.001f){
     auto& q=Details::pose(a.src);
     models[k]={p+r.turn(a.at-b.center),q.h,src.rgb|(b.pinned?0x03000000u:0x01000000u),flags,yaw+q.yaw,tilt+q.tilt};continue;
    }
    #endif
-   U tint=(a.paint?a.paint&0xffffffu:src.rgb)|(b.pinned?0x03000000u:0x01000000u)|(b.chip?0x04000000u:0);
+   U tint=(a.paint?a.paint&0xffffffu:facadeInk(src))|(b.pinned?0x03000000u:0x01000000u)|(b.chip?0x04000000u:0);
+   if(!b.pinned&&StreetBreak::building(b.owner)&&((flags&255)==0||(flags&255)==3))tint|=0x04000000u;
    if(pitch!=0&&!(flags>>16)&&(flags&49152u)!=49152u){
     float angle=pitch-6.28318531f*fl((pitch+3.14159265f)/6.28318531f);
     tint|=0x08000000u;flags|=U(int(angle*8192.f))<<16;
@@ -632,11 +668,13 @@ void draw(){
  #ifdef LONDON_PLUS
  int count=(parts.n+255)/256;
  view06.need(count);view06.n=count;
+ if(streetMode||StreetBreak::active){StreetBreak::dress.need(parts.n);StreetBreak::dress.n=parts.n;}
  if(paint06.n)parallel(paint06.n,128,transforms);
  parallel(count,4,select06);
  for(int j=0;j<count;j++){auto& b=view06[j];b.start=submitted;submitted+=b.n;}
  if(submitted>MAX_DRAW){overflowCount+=submitted-MAX_DRAW;submitted=MAX_DRAW;}
  parallel(count,4,submit06);
+ if(streetMode)StreetBreak::drawResting(count);
  for(int j=0;j<count;j++)for(int i=0;i<view06[j].details;i++){
   int k=256*j+view06[j].dress[i];Details::Joinery06::fragments(parts[k].src,parts[k].at,models[k]);
  }
@@ -689,11 +727,12 @@ bool overlap(V p,V half){
  }
  return false;
 }
-float floor(V p,float down){
+float floor(V p,float down,bool fixedOnly){
  float top=-1000;
  for(int i=0;i<bodies.n;i++){
   if(i%spanSize==0){auto& s=spans[i/spanSize];if(ab(p.x-s.p.x)>s.h.x||ab(p.z-s.p.z)>s.h.z||s.p.y+s.h.y<p.y-down||s.p.y-s.h.y>p.y){i+=spanSize-1;continue;}}
   auto& b=bodies[i];
+  if(fixedOnly&&!b.pinned&&!b.core)continue;
   if(ab(p.x-b.p.x)>b.ext.x||ab(p.z-b.p.z)>b.ext.z||b.p.y+b.ext.y<p.y-down||b.p.y-b.ext.y>p.y)continue;
   V q=b.center+b.r.back(p-b.p),d=b.r.back({0,1,0});
   for(int k=b.first;k>=0;k=parts[k].next){
@@ -708,6 +747,7 @@ float floor(V p,float down){
  }
  return top;
 }
+float floor(V p,float down){return floor(p,down,false);}
 U digest(){
  U hash=2166136261u;
  auto feed=[&](U u){hash=(hash^u)*16777619u;};

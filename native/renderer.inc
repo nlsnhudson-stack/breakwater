@@ -17,6 +17,8 @@ namespace GPU {
  X(void,Enable,(U)) X(void,Disable,(U)) X(void,Viewport,(int,int,int,int)) \
  X(void,ClipControl,(U,U)) X(void,ClearDepth,(double)) X(void,Clear,(U)) \
  X(void,DepthFunc,(U)) X(void,DepthMask,(B)) X(void,BlendFunc,(U,U)) X(void,PolygonOffset,(float,float)) \
+ X(void,GenSamplers,(int,U*)) X(void,BindSampler,(U,U)) X(void,SamplerParameteri,(U,U,int)) \
+ X(void,GetBufferSubData,(U,ptrdiff_t,size_t,void*)) \
  X(void,GenVertexArrays,(int,U*)) X(void,BindVertexArray,(U)) X(void,GenBuffers,(int,U*)) \
  X(void,BindBuffer,(U,U)) X(void,BindBufferBase,(U,U,U)) X(void,BufferData,(U,size_t,const void*,U)) \
  X(void,BufferSubData,(U,ptrdiff_t,size_t,const void*)) \
@@ -51,10 +53,11 @@ constexpr U ARRAY=0x8892,ELEMENTS=0x8893,STREAM=0x88e0,UBO=0x8a11,TEX=0x0de1,T0=
  DEPTH_TEST=0x0b71,CULL=0x0b44,BLEND=0x0be2,OFFSET=0x8037,LESS=0x0201,GREATER=0x0204,GEQUAL=0x0206;
 constexpr int SHADOW=3072,WIDE_SHADOW=2560;
 static U wideShadowTex,wideFbo,occupancyTex; static V occupancyOrigin{1e9f,0,0}; static float occupancyClock=-99;
-static U rainProgram,exposureTex,shelterTex,decorTex,landTex,shadowFbo,frameFbo,shadowTex,colourTex,zTex,boxVao,boxStream,indices,params,effectVao,effectStream,emptyVao;
+static bool dustLookup=true;
+static U lattice,rawSun,rainProgram,exposureTex,shelterTex,decorTex,landTex,shadowFbo,frameFbo,shadowTex,colourTex,zTex,boxVao,boxStream,indices,params,effectVao,effectStream,emptyVao;
 static U glassVao,glassStream,roofVao,roofStream,glassProgram;
 static U solidProgram,depthProgram,waterProgram,skyProgram,effectProgram,finishProgram,cullProgram;
-static int cullEye,cullDir,cullRight,cullUp,cullTx,cullTy,cullReach,cullTotal;
+static int cullEye,cullDir,cullRight,cullUp,cullTx,cullTy,cullReach,cullTotal,cullStreet;
 static int currentW,currentH;
 static U plantVao[6],plantStream[6],plantPrograms[4];
 struct Scaled {V xyz;float w;};
@@ -70,10 +73,12 @@ struct Frame {
  V sunY;float centreY;
  float centreZ,invRange,pixX,pixY;
  Scaled lamps[LAMPS*2];Scaled skyState,weatherState,windState;
- Scaled wideGrid,wideData,flashes[FLASH],shopWindows[4];
+ Scaled wideGrid,wideData,flashes[FLASH],shopWindows[4],lampShape[LAMPS];
+ Scaled streetCar[16];
  // xyz position and w irradiance, sorted by camera-relative radiance.
 };
-static_assert(sizeof(Frame)==528&&sizeof(Draw)==40);
+static void carLighting(Frame&);
+static_assert(sizeof(Frame)==880&&sizeof(Draw)==40);
 struct Burst {V p;float strength;U rgb,mat;float birth,salt;V velocity;};
 static_assert(sizeof(Burst)==44);
 constexpr int CAP=32768; // dust-masking: 4x burst history
@@ -96,7 +101,8 @@ layout(std140,binding=0) uniform Lens {
  vec2 pixel;
  vec4 lamps[12];
  vec4 skyState,weatherState,windState;
- vec4 wideGrid,wideData,flashes[4],shopWindows[4];
+ vec4 wideGrid,wideData,flashes[4],shopWindows[4],lampShape[6];
+ vec4 streetCar[16];
 };
 vec3 sunlight(){
  return windState.z*mix(vec3(.122,.165,.325),mix(vec3(4.28,1.84,.77),vec3(4.08,3.62,3.11),skyState.y),skyState.z);
@@ -136,6 +142,11 @@ vec3 air(vec3 ray){
  vec3 horizon=mix(vec3(.427,.541,.629),vec3(.812,.695,.589),cosL*cosL);
  horizon=mix(vec3(.024,.043,.084),mix(mix(vec3(.535,.262,.207),vec3(1.43,.54,.18),cosL*cosL),horizon,skyState.y),skyState.z);
  vec3 zenith=mix(vec3(.003,.009,.023),mix(vec3(.047,.081,.183),vec3(.038,.135,.308),skyState.y),skyState.z);
+ if(wideData.w>.5){
+  float blueHour=(1.-skyState.y)*skyState.z;
+  horizon=mix(horizon,mix(vec3(.28,.23,.29),vec3(1.16,.38,.115),cosL*cosL),blueHour);
+  zenith=mix(zenith,vec3(.022,.052,.146),blueHour);
+ }
  vec3 c=mix(horizon,zenith,1.-exp(-max(0.,ray.y)*4.1));
  return mix(c,skyLight()*vec3(.32,.399,.475),weatherState.y*.57);
 }
@@ -146,6 +157,7 @@ vec3 haze(vec3 c,vec3 toEye,float d){
  // Height fog + rain volumetrics: denser low, sun-side glow.
  float heightFog=exp(-max(0.,eye.y)*.045)*weatherState.x*.0009*d;
  optical+=heightFog;
+ if(wideData.w>.5)optical+=smoothstep(5.,85.,d)*min(7.,d*.00272);
  float dusk=1.-skyState.y;
  vec3 trans=exp(-optical*mix(vec3(1.06,1.,.91),vec3(.84,1.,1.19),dusk));
  return mix(air(-toEye),c,trans);
@@ -251,7 +263,7 @@ void main(){
  along=vec4(rotation*normalize(t),signV);
  anchor=position;
  colour=rgb(ink.x);
- code=(ink.y&65535u)|(ink.x&0x03000000u);
+ code=(ink.y&65535u)|(ink.x&0x73000000u);
  #endif
 }
 )LONDON";
@@ -270,6 +282,32 @@ float pcf(sampler2DShadow shadowMap,vec3 q,float texel,float halfExtent,float in
  return .25*(texture(shadowMap,q+vec3(a,0))+texture(shadowMap,q-vec3(a,0))+
              texture(shadowMap,q+vec3(b,0))+texture(shadowMap,q-vec3(b,0)));
 }
+// Blocker search in linear sun-space metres followed by a variable
+// penumbra. A raw depth sampler shares the cascade with comparison PCF.
+layout(binding=9) uniform sampler2D closeDepth;
+float sunDisc(vec3 q,float texel,float nl){
+ q.xy=q.xy*.5+.5;
+ float unit=2.*halfWidth*texel*invDepth;
+ q.z-=unit*(.14+.54*(1.-nl));
+ const mat2 spin=mat2(-.73737,.67549,-.67549,-.73737);
+ vec2 d=vec2(.895,.446);
+ float separation=0.,number=0.;
+ for(int i=0;i<9;i++){
+  float r=1.+float(i)*.46;
+  float gap=q.z-textureLod(closeDepth,q.xy+texel*r*d,0.).x;
+  float obstacle=step(unit*(.4+(1.-nl)*r*1.8),gap);
+  number+=obstacle;separation+=gap*obstacle;
+  d=spin*d;
+ }
+ float radius=clamp(.84+.012*separation/(unit*max(number,1.)),.84,5.65);
+ float sum=0.;
+ for(int i=0;i<15;i++){
+  float r=sqrt((float(i)+.35)/15.)*radius;
+  sum+=texture(occlusion,q+vec3(texel*d*r,-unit*.57*(1.-nl)*max(0.,r-1.)));
+  d=spin*d;
+ }
+ return sum/15.;
+}
 float lightAt(vec3 p,vec3 n,float incidence){
  float nearTexel=1./3072.,farTexel=1./2560.;
  float nl=clamp(incidence,0.,1.);
@@ -278,7 +316,7 @@ float lightAt(vec3 p,vec3 n,float incidence){
  float close=1.;
  if(q.z<0.||q.z>1.)rim=1.;
  if(rim<.98){
-  close=pcf(occlusion,q,nearTexel,halfWidth,invDepth,nl);
+  close=wideData.w>.5?sunDisc(q,nearTexel,nl):pcf(occlusion,q,nearTexel,halfWidth,invDepth,nl);
   if(rim<.74)return close;
  }
  vec3 f=fringe(p+n*(farTexel*wideGrid.w*.71));
@@ -297,9 +335,72 @@ layout(binding=4) uniform sampler2D roadExposure;
 layout(binding=5) uniform sampler2D shelterMap;
 layout(binding=6) uniform sampler2D decor;
 layout(binding=8) uniform sampler3D occupancy;
-// Teardown-style occupancy AO: coarse voxel volume around camera (48m cube,
+// Walk each hemisphere ray from voxel boundary to voxel boundary. Stop at
+// its first opaque obstacle and attenuate partially covered thin features.
+const vec3 cells=vec3(160.,112.,160.);
+vec3 volumePos(vec3 p){return (p-floor(eye*.25+.5)*4.)*4.+cells*.5;}
+float gridRay(vec3 o,vec3 d){
+ vec3 inv=1./max(abs(d),vec3(.00001));
+ ivec3 cell=ivec3(floor(o)),stepCell=ivec3(sign(d));
+ vec3 hit=mix(fract(o),1.-fract(o),greaterThan(d,vec3(0.)))*inv;
+ float transmission=1.,loss=0.;
+ for(int i=0;i<13;++i){
+  float t=min(hit.x,min(hit.y,hit.z));
+  if(t>9.)break;
+  vec3 axis=vec3(lessThanEqual(hit,vec3(t)));
+  cell+=ivec3(axis)*stepCell;
+  hit+=inv*axis;
+  float density=texelFetch(occupancy,cell,0).r;
+  loss+=transmission*density*(1.-t*.1);
+  transmission*=1.-density;
+  if(transmission<.035)break;
+ }
+ return loss;
+}
+float streetAO(vec3 p,vec3 n,vec3 t){
+ vec3 o=volumePos(p)+n*1.04;
+ vec3 edge=min(o,cells-o);
+ float fade=smoothstep(10.,19.,min(edge.x,min(edge.y,edge.z)));
+ if(fade<=0.)return 1.;
+ vec3 b=cross(n,t);
+ float loss=gridRay(o,n);
+ for(int i=0;i<6;++i){
+  float angle=1.047198*float(i)+.28;
+  vec3 ray=normalize(n*(i%2==0?.48:.92)+t*cos(angle)+b*sin(angle));
+  loss+=gridRay(o,ray);
+ }
+ // Longer, broad sky samples pick up shade under projecting bays, canopies
+ // and inside rooms. Use the coverage chain so a cut admits light at once.
+ vec3 up=normalize(vec3(.01,1.,.015)+n*.54);
+ float roof=0.;
+ for(int i=0;i<5;i++){
+  float t=2.5+float(i)*(2.1+.49*float(i));
+  vec3 q=(o+up*t)/cells;
+  if(any(lessThan(q,vec3(.01)))||any(greaterThan(q,vec3(.99))))break;
+  roof=max(roof,textureLod(occupancy,q,.65+.45*float(i)).r);
+ }
+ return mix(1.,(1.-min(.79,loss*.153))*(1.-.39*min(1.,roof*2.4)),fade);
+}
+// An emitter subtends a narrowing cone towards the receiver. Integrate
+// optical depth over its projected footprint using the coverage mip chain.
+float areaVisibility(vec3 p,vec3 n,vec3 centre,float radius){
+ vec3 a=volumePos(p+n*.265),delta=volumePos(centre)-a;
+ float span=length(delta);
+ if(span<2.8)return 1.;
+ float optical=0.;
+ for(int k=0;k<13;k++){
+  float t=(float(k)+.6)/13.8;
+  vec3 q=(a+delta*t)/cells;
+  if(any(lessThan(q,vec3(.005)))||any(greaterThan(q,vec3(.995))))break;
+  float lod=log2(max(1.,t*8.*radius));
+  optical+=textureLod(occupancy,q,lod).r;
+ }
+ return .085+.915*exp(-optical*min(1.65,span*.125));
+}
+// London uses the existing coarse volume (48m cube,
 // 0.5m cells), hemisphere taps along normal/tangents, distance-faded.
 float occupancyAO(vec3 world,vec3 n,vec3 tangent){
+ if(wideData.w>.5)return streetAO(world,n,tangent);
  vec3 origin=floor(eye/24.)*24.; vec3 base=(world-origin)/48.+.5;
  if(any(lessThan(base,vec3(0.02)))||any(greaterThan(base,vec3(.98))))return 1.;
  vec3 bitan=cross(n,tangent);
@@ -325,6 +426,9 @@ vec2 londonRings(vec2 metres){
  float pulse=smoothstep(.0,.09,age)*(1.-smoothstep(.32,.96,age));
  return offset/max(.009,radius)*band*pulse;
 }
+)LONDON"
+#include "street_masonry.inc"
+R"LONDON(
 layout(early_fragment_tests) in;
 in vec3 world;
 in vec2 plane;
@@ -456,6 +560,13 @@ void main(){
    n=normalize(n+vec3(mottled-.5,crumbs-.5,wash-.5)*.32*detail);
    roughness=.92-.3*wash;
   }
+ }else if(material==3&&detail>.01&&wideData.w>.5&&(code>>28)!=0u){
+  bool loose=(code&0x03000000u)==0x01000000u;
+  vec2 wall=uv;
+  if(!loose&&sizing.w!=1.)wall+=sizing.w==0.?anchor.zy:anchor.xy;
+  vec3 across=cross(normalV,along.xyz)*along.w;
+  streetBrick(dye,n,roughness,wall,sizing.w==2.?along.xyz:across,sizing.w==2.?across:along.xyz,
+              int(code>>28),footprint,detail,loose?2.:world.y);
  }else if(material==3&&detail>.01){
   // Standing and cut-but-supported masonry retains its original world
   // courses. Detached pieces use local coordinates to prevent texture swim.
@@ -509,7 +620,18 @@ void main(){
   dye*=1.-.19*damp;
  }else if(material==0&&detail>.01){
   dye*=1.+detail*(noise(uv*.88)-.5)*.095;
-  if(normalV.y>.87&&world.y<1.&&min(halfFace.x,halfFace.y)>.53){
+  bool timberFloor=wideData.w>.5&&normalV.y>.87&&colour.r>colour.b*1.36&&min(halfFace.x,halfFace.y)>.52;
+  if(timberFloor){
+   float plank=floor(world.z*6.1);
+   vec2 boards=vec2(world.x*.545+hash(vec2(plank,1.)),world.z*6.1);
+   vec2 border=min(fract(boards),1.-fract(boards))*vec2(1.835,.164);
+   float seam=1.-smoothstep(.0006,.0045+footprint*.34,min(border.x,border.y));
+   float tint=hash(floor(boards))-.5;
+   float grain=noise(world.xz*vec2(2.,83.)+sin(world.x*3.2+tint)*.55+13.*tint);
+   dye*=vec3(1.03,.931,.82)*(1.+fine*(.28*tint-.55*seam+.24*(grain-.5)));
+   roughness=.49+.1*grain+.21*seam;
+   n=normalize(n+vec3(0.,0.,.063*(grain-.5)*fine));
+  }else if(normalV.y>.87&&world.y<1.&&min(halfFace.x,halfFace.y)>.53){
    vec2 cells=world.xz*vec2(1.15,1.76);cells.x+=.5*mod(floor(cells.y),2.);
    vec2 slab=fract(cells);
    float change=hash(floor(cells))-.5;
@@ -528,7 +650,7 @@ void main(){
   }
  }
  // Dust and streaks below each real ledge, registered to each wall panel.
- if((material==0||material==3)&&sizing.w!=1.&&detail>.001&&min(halfFace.x,halfFace.y)>.17){
+ if((material==0||(material==3&&(code>>28)==0u))&&sizing.w!=1.&&detail>.001&&min(halfFace.x,halfFace.y)>.17){
   float down=halfFace.y-uv.y;
   float runoff=noise(uv*vec2(4.2,.47)+1.91);
   float mineral=noise(uv*vec2(.68,.38));
@@ -576,6 +698,7 @@ void main(){
   float exposed=smoothstep(.0,.02,min(margin.x,margin.y))*smoothstep(.55,.99,textureLod(roadExposure,atlas,0.).r);
   float cover=textureLod(shelterMap,(world.xz+vec2(4096.,3584.))/8192.,0.).r;
   exposed=max(exposed,1.-smoothstep(.0,.008,cover));
+  if(wideData.w>.5)exposed=material==2?1.:smoothstep(.04,.12,world.y)*.18;
   float wet=weatherState.z*exposed*(1.-smoothstep(80.,145.,dist));
   if(wet>.001){
    vec2 s=world.xz;
@@ -604,6 +727,7 @@ void main(){
    metal=keys?0.:.15;
   }
  }
+ if(wideData.w>.5&&material==7&&!lit)emission+=dye*smoothstep(.62,.9,max(colour.r,max(colour.g,colour.b)))*(.13+1.24*skyState.w);
  if(lit)emission+=dye*(streetLamp?.04+skyState.w*4.28:2.35);
  if(material==7&&anchor.y>2.&&colour.r>.88&&colour.g>.8&&colour.b>.57){
   vec3 extent=sizing.w==0.?sizing.zxy:(sizing.w==1.?sizing.yzx:sizing.xyz);
@@ -640,15 +764,50 @@ void main(){
  vec3 diffuseSky=mix(vec3(.115,.092,.074),vec3(.393,.521,.682),skyWeight);
  vec3 bounce=vec3(.111,.077,.042)*(1.-skyWeight)*skyState.z;
  vec3 ambient=dye*(skyLight()*diffuseSky*(.76+.24*shade)+bounce)*ao;
+ if(wideData.w>.5){
+  vec3 fill=mix(vec3(.735,.813,.93),vec3(1.02,.98,.93),skyState.w);
+  ambient=ambient*fill+dye*vec3(.066,.042,.024)*ao*(1.-nl*shade);
+  direct*=mix(vec3(1.23,1.132,1.014),vec3(.65,.63,.61),skyState.w);
+ }
  if(material==5&&window>.1){
   // Cool smoked glazing with warm room light behind the actual openings.
   ambient*=vec3(.62,.74,.86);
-  emission*=1.38;
+  if(wideData.w>.5){
+   // Some rooms are occupied at dusk. Use a stable address so adjacent
+   // panes pick the same warm interior even as the camera moves.
+   float home=hash(floor(vec2(anchor.x+anchor.z,anchor.y)*vec2(.26,.31))+vec2(18.,9.));
+   float night=smoothstep(.23,.78,skyState.w);
+   float lived=anchor.y<3.14?.52:step(.43,home)*(.63+.47*home);
+   if(halfFace.y>.36&&halfFace.x>.21&&abs(normalV.y)<.12)
+    emission+=vec3(1.,.478,.179)*night*lived*window*(.37+.33*home);
+   emission*=2.15;
+  }else emission*=1.38;
  }
  vec3 reflection=reflect(-v,n);
  vec3 env=mix(vec3(.078,.097,.112)*skyLight(),air(reflection),smoothstep(-.10,.11,reflection.y));
  float fresnel=fifth(1.-nv);
- if((window>.05&&dist<280.)||wetFilm>.17){
+ if(wideData.w>.5&&((window>.05&&dist<280.)||wetFilm>.17)){
+  // Bell Street is beyond the London roof atlas. Trace into its live volume
+  // instead so openings and removed shop fronts also change reflected sky.
+  vec3 origin=volumePos(world)+normalV*1.38;
+  float cover=0.;
+  for(int i=0;i<19;i++){
+   float t=1.5+float(i)*(1.43+.154*float(i));
+   vec3 pos=origin+reflection*t;
+   vec3 edge=min(pos,cells-pos);
+   float weight=smoothstep(0.,7.,min(edge.x,min(edge.y,edge.z)));
+   if(weight<.001)break;
+   float block=textureLod(occupancy,pos/cells,.3+.132*float(i)).r;
+   cover+=(1.-cover)*weight*min(.89,block*1.85);
+   if(cover>.96)break;
+  }
+  vec3 reflectedWall=vec3(.073,.054,.043)*skyLight();
+  if(reflection.y>.07){
+   vec2 cloud=(world.xz+reflection.xz*(1930.-world.y)/reflection.y+seconds*vec2(-8.1,2.8))*.0016;
+   env+=skyLight()*vec3(.32,.27,.22)*smoothstep(.42,.68,noise(cloud))*smoothstep(.07,.21,reflection.y);
+  }
+  env=mix(env,reflectedWall,cover*.91);
+ }else if((window>.05&&dist<280.)||wetFilm>.17){
   float rise=reflection.y/max(.26,length(reflection.xz));
   float x=dot(world.xz,abs(reflection.zx))+34.*(reflection.x+reflection.z);
   float y=world.y+34.*rise;
@@ -676,13 +835,42 @@ void main(){
   env=mix(env,brick,street*.85);
  }
  vec3 specular=env*((f0+(1.-f0)*fresnel)*(1.-roughness*.88)*palette.z+.235*window+.18*wetFilm)*mix(.55,1.,ao);
+ if(wideData.w>.5&&world.y<3.8&&dist<65.){
+  float shadeCar=1.;
+  for(int i=0;i<16;i+=2){
+   vec4 base=streetCar[i],axis=streetCar[i+1];
+   if(base.w==0.)continue;
+   vec3 q=world-base.xyz;
+   float f=dot(q.xz,axis.xz),s=abs(dot(q.xz,vec2(axis.z,-axis.x)));
+   float gap=length(max(vec2(.0),vec2(abs(f)-base.w+.19,s-axis.w+.12)));
+   float contact=(1.-smoothstep(.0,.74,gap))*(1.-smoothstep(.04,.32,abs(q.y)));
+   shadeCar=min(shadeCar,1.-contact*.72);
+   float ahead=f-base.w;
+   if(axis.y>.5&&skyState.w>.1&&ahead>.0&&ahead<21.){
+    // Two dipped beams, each with a soft upper cutoff. Occlusion follows
+    // the same live geometry as the other street lights.
+    float lateral=abs(s-.69*axis.w);
+    float cone=1.-smoothstep(.08+.105*ahead,.32+.38*ahead,lateral);
+    cone*=1.-smoothstep(.08+.062*ahead,.31+.16*ahead,abs(q.y-.58+.055*ahead));
+    if(cone>.002){
+     vec3 source=base.xyz+vec3(axis.x,.0,axis.z)*(base.w+.19)+vec3(0.,.61,0.);
+     float beam=cone*(1.-smoothstep(12.,21.,ahead))*smoothstep(.1,.69,skyState.w);
+     float gain=.18+.82*max(0.,dot(normalV,normalize(source-world)));
+     direct+=dye*vec3(1.,.91,.72)*beam*gain*areaVisibility(world,normalV,source,.54)*7./(1.+.014*ahead*ahead);
+    }
+   }
+  }
+  ambient*=shadeCar;specular*=shadeCar;
+ }
  vec3 c=ambient+direct+specular+emission;
  // Soft, short-range illumination from submitted fixtures and vehicles.
  if(dist<37.)for(int j=0;j<12;j+=2){
   vec4 lamp=lamps[j];
   if(lamp.w==0.)break;
   // Area light: representative point on fixture disc, soft penumbra by distance.
-  vec3 fixture=lamp.xyz+vec3(sin(seconds*0.+float(j)*2.4),0.,cos(float(j)*2.4))*.35;
+  vec3 halfSize=lampShape[j/2].xyz;
+  vec3 fixture=wideData.w>.5?lamp.xyz+clamp(world-lamp.xyz,-halfSize,halfSize):
+    lamp.xyz+vec3(sin(float(j)*2.4),0.,cos(float(j)*2.4))*.35;
   vec3 d=fixture-world;
   float d2=dot(d,d);
   vec4 ink=lamps[j+1];
@@ -690,7 +878,8 @@ void main(){
   if(d2>=range2)continue;
   vec3 L=d*inversesqrt(max(.001,d2));
   vec3 energy=ink.rgb*ink.rgb*lamp.w*(1.+skyState.w*3.2)*sq(1.-d2/range2)/(.63+.47*d2);
-  energy*=mix(1.,smoothstep(-.23,.37,L.y),min(ink.w,1.)); energy*=mix(.72,1.,clamp(sqrt(d2)/6.,0.,1.)); // penumbra softening near fixture
+  energy*=mix(1.,smoothstep(-.23,.37,L.y),clamp(ink.w,0.,1.)); energy*=mix(.72,1.,clamp(sqrt(d2)/6.,0.,1.)); // penumbra softening near fixture
+  if(wideData.w>.5)energy*=areaVisibility(world,normalV,lamp.xyz,lampShape[j/2].w);
   if(ink.w>.5)energy*=mix(vec3(1.),vec3(1.49,1.032,.746),skyState.w);
   c+=energy*(dye*(.16+.94*max(dot(n,L),0.))+
              (.16+.55*window+metal+1.43*wetFilm)*pow(max(dot(L,reflection),0.),33.));
@@ -700,12 +889,13 @@ void main(){
  if(dist<64.&&skyState.w>.015)for(int j=0;j<4;j++){
   vec4 emitter=shopWindows[j];
   if(emitter.w<=.0)break;
-  vec3 delta=emitter.xyz+vec3(sin(float(j)*1.7)*1.2,0.,cos(float(j)*1.7)*1.2)-world; // rect area-light representative point
+  vec3 delta=emitter.xyz+(wideData.w>.5?vec3(0.):vec3(sin(float(j)*1.7)*1.2,0.,cos(float(j)*1.7)*1.2))-world; // rect area-light representative point
   float sqr=dot(delta,delta);
   if(sqr>=210.)continue;
   vec3 L=delta*inversesqrt(max(.001,sqr));
   float fade=sq(1.-sqr/210.)/(1.+sqr*.32);
   vec3 spill=vec3(1.,.47,.188)*emitter.w*(.25+skyState.w)*1.35*fade;
+  if(wideData.w>.5)spill*=areaVisibility(world,normalV,emitter.xyz,1.08);
   c+=spill*(dye*(.22+.78*max(dot(n,L),0.))+.45*wetFilm*pow(max(0.,dot(L,reflection)),16.));
  }
  for(int j=0;j<int(wideData.z);j++){
@@ -887,6 +1077,38 @@ void main(){
   sky+=vec3(.21,.227,.244)*skyLight()*horizon*smoothstep(.46,.88,high)*.42;
   sky=mix(sky,cloud,cover*.945);
  }
+ // A distant, atmospheric skyline beyond the playable field. Cylinders
+ // around the district give the two layers real parallax when driving.
+ if(wideData.w>.5&&ray.y<.31&&ray.y>-.004&&eye.y<126.){
+  vec2 at=eye.xz-vec2(0.,5376.);
+  vec2 dir=normalize(ray.xz);
+  float b=dot(at,dir);
+  for(int i=0;i<2;i++){
+   float ring=i==0?1720.:1060.;
+   float t=-b+sqrt(max(0.,b*b+ring*ring-dot(at,at)));
+   if(t<10.)continue;
+   vec2 place=at+dir*t;
+   float col=(atan(place.x,place.y)*.15915494+.5)*(i==0?336.:308.);
+   vec2 id=vec2(floor(col),float(i)*14.);
+   float seed=hash(id+4.91),u=fract(col);
+   float mass=noise(id*vec2(.151,1.)+12.14);
+   float h=round((i==0?23.+mass*53.+pow(seed,5.)*117.:9.+mass*16.+pow(seed,7.)*35.)/3.)*3.;
+   float y=eye.y+t*ray.y/max(.15,length(ray.xz));
+   if(y>h+16.)continue;
+   float ledge=h-2.*step(.34,abs(u-.5))+step(abs(u-.57),.115)*2.;
+   if(i==0&&seed>.914)ledge=h*(1.-.37*abs(2.*u-1.))+step(abs(u-.5),.025)*12.;
+   if(i==1&&seed<.719)ledge-=abs(2.*u-1.)*4.-5.*step(abs(u-.27),.047);
+   float edge=max(.38,.63*t*pixel.y*tanY);
+   float silhouette=(1.-smoothstep(ledge-edge,ledge+edge,y))*smoothstep(.0,4.,y);
+   float grid=floor(u*7.)+17.*floor(y*.33);
+   float glow=step(.82,hash(id+grid))*skyState.w;
+   float side=.39+.38*step(.26,u)+.2*seed;
+   vec3 tone=mix(vec3(.093,.103,.128),vec3(.14,.091,.058),float(i))*side*skyLight();
+   tone+=vec3(.53,.268,.097)*glow*min(.71,1.35/edge);
+   float strength=(i==0?.32:.56)*(1.-smoothstep(55.,126.,eye.y))*(1.-smoothstep(645.,845.,length(at)));
+   sky=mix(sky,tone,silhouette*strength);
+  }
+ }
  outColour=vec4(sky,1.);
 }
 )LONDON";
@@ -899,7 +1121,7 @@ void main(){
  vec2 offset=q*(65.+185.*q*q+16384.*pow(abs(q),vec2(16.)));
  vec2 p=eye.xz+offset;
  float swell=.093*sin(dot(p,vec2(.56,.24))+seconds*1.99)+.063*sin(dot(p,vec2(-.22,.59))+seconds*2.61);
- world=vec3(p.x,-4.+swell*(1.-smoothstep(32.,105.,length(offset))),p.y);
+ world=vec3(p.x,wideData.w>.5?-.275:-4.+swell*(1.-smoothstep(32.,105.,length(offset))),p.y);
  gl_Position=camera(world);
 }
 )LONDON";
@@ -912,6 +1134,18 @@ void main(){
  float dist=length(view);
  view/=max(dist,.00001);
  vec2 p=world.xz;
+ if(wideData.w>.5){
+  // Continue the field past the test boundary and fade into the atmospheric horizon.
+  vec2 field=p*.008+vec2(.38,.56);
+  vec2 width=min(fract(field),1.-fract(field));
+  float hedge=1.-smoothstep(.004,.026,min(width.x,width.y));
+  float lawn=noise(p*.053);
+  vec3 crop=mix(vec3(.11,.17,.054),vec3(.225,.277,.107),.5*lawn+.5*hash(floor(field)));
+  crop*=.9+.18*noise(p*.68)-hedge*.47;
+  vec3 key=sunlight()*max(sun.y,0.)*.302+skyLight()*vec3(.393,.521,.682);
+  outColour=vec4(haze(crop*key,view,dist),1.);
+  return;
+ }
  float t=seconds;
  vec2 wave=vec2(.057,.022)*cos(dot(p,vec2(.56,.24))+t*1.99)
             +vec2(-.019,.042)*cos(dot(p,vec2(-.22,.59))+t*2.61);
@@ -1004,7 +1238,8 @@ vec3 reflectedScene(vec3 original,float z){
  vec3 hit=eye+camX*start.x+camY*start.y+aim*start.z;
  bool river=abs(hit.y+4.)<.22&&eye.y>-3.95;
  if(!river&&(weatherState.z<.16||hit.y<-.015||hit.y>.51||z>92.))return original;
- if(!river){
+ if(!river&&wideData.w>.5&&hit.y>.065)return original;
+ if(!river&&wideData.w<.5){
   vec2 atlas=(hit.xz+vec2(2304.,1792.))/4096.;
   if(textureLod(roadExposure,atlas,0.).r<.33&&
     textureLod(shelterMap,(hit.xz+vec2(4096.,3584.))/8192.,0.).r>.008)return original;
@@ -1017,7 +1252,8 @@ vec3 reflectedScene(vec3 original,float z){
  if(river){
   normal=normalize(normal+vec3(ripple*.091,.0));
  }else{
-  normal=normalize(normal+vec3(ripple*.006*weatherState.x,.0));
+  vec2 grain=wideData.w>.5?(vec2(noise(hit.xz*vec2(2.3,.49)),noise(hit.xz*vec2(.55,3.26)))-.5)*.023:vec2(0.);
+  normal=normalize(normal+vec3(ripple*.006*weatherState.x+grain,.0));
  }
  vec3 ray=reflect(incident,normal);
  float previous=0.,scale=river?clamp(z*.016,.32,1.14):.234;
@@ -1047,6 +1283,7 @@ vec3 reflectedScene(vec3 original,float z){
    colour+=.25*(textureLod(frameRGB,loc+spread,0.).rgb+textureLod(frameRGB,loc-spread,0.).rgb);
    float puddle=smoothstep(.28,.78,noise(hit.xz*vec2(.51,.89)));
    float amount=river?.34+.52*fifth(1.-pitch):weatherState.z*(.34+.55*puddle)*(.55+.85*fifth(1.-pitch));
+   if(wideData.w>.5&&!river)amount*=.46+.38*smoothstep(.25,.73,noise(hit.xz*.96));
    return mix(original,min(colour,vec3(2.6)),amount*fade);
   }
   previous=distance;
@@ -1278,6 +1515,22 @@ static bool setupTargets(){
  TexImage2D(TEX,0,0x8229,4096,4096,0,0x1903,0x1401,Terrain::land);
  GenerateMipmap(TEX);
  BindTexture(TEX,0);
+ // Dust UVs cover [-2.65,2.65] plus [0,24] seed and lifetime drift.
+ // With 8.3x highest octave, the whole footprint fits [-64,319].
+ float* noiseMap=make<float>(384*384);
+ auto fract=[](float x){return x-fl(x);};
+ for(int j=0;j<384;j++)for(int i=0;i<384;i++){
+  float a=fract((i-64)*.1031f),b=fract((j-64)*.11369f),c=fract((i-64)*.13787f);
+  float v=a*(b+19.19f)+b*(c+19.19f)+c*(a+19.19f);
+  noiseMap[j*384+i]=fract(((a+v)+(b+v))*(c+v));
+ }
+ GenTextures(1,&lattice);ActiveTexture(T0+10);BindTexture(TEX,lattice);
+ TexParameteri(TEX,0x2800,0x2601);TexParameteri(TEX,0x2801,0x2601);
+ TexImage2D(TEX,0,0x822e,384,384,0,0x1903,FLOAT32,noiseMap);
+ dealloc(noiseMap);
+ GenSamplers(1,&rawSun);
+ SamplerParameteri(rawSun,0x2800,0x2600);SamplerParameteri(rawSun,0x2801,0x2600);
+ SamplerParameteri(rawSun,0x2802,0x812f);SamplerParameteri(rawSun,0x2803,0x812f);
  GenTextures(1,&shadowTex);GenTextures(1,&colourTex);GenTextures(1,&zTex);
  GenFramebuffers(1,&shadowFbo);GenFramebuffers(1,&frameFbo);
  ActiveTexture(T0);
@@ -1366,12 +1619,13 @@ static void collect(Frame&data,const Draw*list,int count){
   if(merit<=score[LAMPS-1])continue;
   int j=LAMPS-1;
   while(j&&score[j-1]<merit){
-   score[j]=score[j-1];
+   score[j]=score[j-1];data.lampShape[j]=data.lampShape[j-1];
    data.lamps[j*2]=data.lamps[j*2-2];data.lamps[j*2+1]=data.lamps[j*2-1];
    --j;
   }
   score[j]=merit;
   V rgb={float((d.rgb>>16)&255),float((d.rgb>>8)&255),float(d.rgb&255)};
+  data.lampShape[j]={d.h,clamp(len(d.h),.21f,1.55f)};
   data.lamps[j*2]={d.p,strength*(1.f-distance2/900.f)};
   data.lamps[j*2+1]={rgb/255.f,streetLamp?2.f:fixture?1.f:0.f};
   if(nearLamps<LAMPS)++nearLamps;
@@ -1382,6 +1636,45 @@ static void collect(Frame&data,const Draw*list,int count){
   panes[w++]=list[links[i-1].row];
 }
 static Frame lighting;
+// Group recent pulses into broad fire lights before drawing opaque surfaces.
+// A car's light travels with the engine. Older smoke no longer emits light.
+// These are ordinary area lights, including occlusion and wet reflections.
+static int fireLights;
+static void collectFire(Frame& data){
+ struct Hearth {V p;float power,score;};
+ Hearth source[2]={};
+ fireLights=0;
+ for(int i=used-1;i>=0;--i){
+  const auto& b=history[i];float age=data.clock-b.birth;
+  if(age>.34f)break;
+  if(!(b.mat&524288u)||(b.mat&255u)==1u||age<0)continue;
+  bool flare=(b.mat&255u)==3u;
+  V p=b.p+b.velocity*(age*(1-.86f*age))+V{0,.21f+.4f*b.strength,0};
+  V d=p-data.eye;
+  float d2=dot(d,d);
+  if(d2>34*34||dot(d,data.forward)<-6)continue;
+  float scale=clamp((.34f-age)*4.8f,0,1)*(1-d2/(34*34));
+  float power=(flare?22.f:7.4f)*b.strength*b.strength*scale;
+  float score=power/(4.f+d2);
+  int j=source[0].score<source[1].score?0:1;
+  for(int k=0;k<2;k++){
+   V delta=source[k].p-p;
+   if(source[k].score&&dot(delta,delta)<4.4f){j=k;break;}
+  }
+  if(score>source[j].score)source[j]={p,power,score};
+ }
+ int keep=nearLamps;
+ for(auto& s:source){
+  if(s.score<=.0001f)continue;
+  int j=keep<LAMPS?keep++:LAMPS-1-fireLights;
+  float flicker=.94f+.09f*sinf(data.clock*17.f+s.p.x)+.071f*sinf(data.clock*32.f+s.p.z);
+  data.lamps[j*2]={s.p,s.power*flicker/(1.f+data.skyState.w*1.8f)};
+  data.lamps[j*2+1]={{1.f,.49f,.142f},-1.f}; // fire, omnidirectional
+  data.lampShape[j]={{.232f,.335f,.232f},.47f};
+  ++fireLights;
+ }
+ nearLamps=keep;
+}
 static void upload(bool wide){
  lighting.wideData.xyz.y=wide?1.f:0.f;
  BindBuffer(UBO,params);
@@ -1390,7 +1683,7 @@ static void upload(bool wide){
 }
 static void constants(Camera c,int w,int h,float clock,const Draw*list,int count){
  float day=clamp(daylight,0.f,1.f),warm=clamp((day-.32f)/.68f,0.f,1.f),bright=clamp(day/.32f,0.f,1.f);
- V sun=norm({-.684f,.162f+.58f*warm+.46f*(1.f-bright),.434f});
+ V sun=norm({-.684f,.162f+(streetView(c.eye)?.395f:.58f)*warm+.46f*(1.f-bright),.434f});
  V x=norm(cross(V{0,1,0},sun));
  V y=cross(sun,x);
  // Near coverage stays at ~3 cm per texel along streets. Each cascade is
@@ -1415,7 +1708,14 @@ static void constants(Camera c,int w,int h,float clock,const Draw*list,int count
   {{drops,phase(cloud),phase(wet)},phase(haze)},{{phase(due),phase(crosswind),phase(key)},phase(fill)}};
  data.wideGrid={{wideU,wideV,dot(farMid,sun)},wide};
  data.wideData={{.5f/(wide*1.73f+195.f),0.f,0.f},0.f};
+ if(streetView(c.eye)){
+  data.wideData.w=dustLookup?1.f:2.f;
+  carLighting(data);
+  // After a shower the road retains a thin film through the evening.
+  data.weatherState.xyz.z=mx(data.weatherState.xyz.z,.87f*clamp((.92f-day)/.60f,0,1));
+ }
  collect(data,list,count);
+ collectFire(data);
  // The same event history drives both cameras. Retain the four strongest
  // high-energy impact glints, suppressing repeated bursts at a single point.
  float merit[FLASH]={};
@@ -1423,7 +1723,7 @@ static void constants(Camera c,int w,int h,float clock,const Draw*list,int count
  for(int i=used-1;i>=0;--i){
   const Burst& b=history[i];float age=clock-b.birth;
   if(age>.34f)break;
-  if(b.strength<.61f||b.mat==257||age<0)continue;
+  if(b.strength<.61f||b.mat==257||(b.mat&524288u)||age<0)continue;
   U kind=b.mat&255;
   if(kind==1||kind==8||kind==7)continue;
   float d2=dot(c.eye-b.p,c.eye-b.p);
@@ -1455,7 +1755,7 @@ static void impacts(Puff* next,int n,float clock){
  int accept=n<CAP?n:CAP;
  for(int i=0;i<used;i++){
   Burst& b=history[i];
-  if(clock-b.birth<2.98f){
+  if(clock-b.birth<(streetMode?4.62f:2.98f)){
    if(i!=kept)history[kept]=b;
    ++kept;
   }
@@ -1474,6 +1774,8 @@ static void impacts(Puff* next,int n,float clock){
 // Coarse per-eye culling on the CPU. The view-independent event ring is
 // retained for the other camera. Expired chips cost only two dust quads.
 static void renderBursts(Camera cam,float t){
+ static Burst plumes[CAP];
+ int fires=0;
  int live=0,smoke=0;activeFlakes=0;
  float tx=cam.aspect*cam.tanHalfY,ty=cam.tanHalfY;
  for(int i=0;i<used;i++){
@@ -1481,13 +1783,23 @@ static void renderBursts(Camera cam,float t){
   float z=dot(cam.dir,delta),pad=15.f+11.f*b.strength;
   if(z<-pad||ab(dot(delta,cam.right))>tx*z+pad*(1.f+tx)||ab(dot(delta,cam.up))>ty*z+pad*(1.f+ty))continue;
   float age=t-b.birth;
+  if(b.mat&524288u){
+   // 1 smoke billow + glow + 10 hot tongues + 10 independent sparks.
+   // Skip expired fire geometry, allowing the smoke to finish dissipating.
+   if(age<1.16f&&(b.mat&255u)!=1u){
+    plumes[fires++]=b;
+    activeFlakes+=age<.46f?20:10;
+   }else if(age<1.94f+.96f*b.strength)seen[CAP-1-smoke++]=b;
+   continue;
+  }
   if(!(b.mat&131072u)&&b.mat!=257u&&(age<=1.22f||((b.mat&255u)==7u&&age<2.26f))){
    seen[live++]=b;
    activeFlakes+=age<=1.22f?48:9;
   }else if(age<1.22f+3.4f*b.strength)seen[CAP-1-smoke++]=b; // dust lingers to mask falling chunks/rubble swap
  }
- visibleBursts=live+smoke;
+ visibleBursts=live+smoke+fires;
  if(!visibleBursts)return;
+ ActiveTexture(T0+10);BindTexture(TEX,lattice);ActiveTexture(T0);
  Enable(BLEND);BlendFunc(0x0302,0x0303);BindVertexArray(effectVao);
  BindBuffer(ARRAY,effectStream);UseProgram(effectProgram);
  if(smoke){
@@ -1498,11 +1810,17 @@ static void renderBursts(Camera cam,float t){
   BufferData(ARRAY,sizeof(Burst)*size_t(live),seen,STREAM);
   DrawArraysInstanced(TRIS,0,300,live);
  }
+ if(fires){
+  BufferData(ARRAY,sizeof(Burst)*size_t(fires),plumes,STREAM);
+  DrawArraysInstanced(TRIS,0,132,fires);
+ }
  Disable(BLEND);
 }
 } // GPU
+#include "street_light.inc"
 
 void reset(){
+ StreetLight::reset();
  GPU::previous=0;GPU::seed=0;GPU::used=0;
 }
 bool init(){
@@ -1539,6 +1857,7 @@ bool init(){
    cullRight=GetUniformLocation(cullProgram,"right");cullUp=GetUniformLocation(cullProgram,"up");
    cullTx=GetUniformLocation(cullProgram,"tx");cullTy=GetUniformLocation(cullProgram,"ty");
    cullReach=GetUniformLocation(cullProgram,"reach");cullTotal=GetUniformLocation(cullProgram,"total");
+   cullStreet=GetUniformLocation(cullProgram,"street");
    GpuCull06::ready=true;
   }
   DeleteShader(shader);
@@ -1571,7 +1890,7 @@ static void updateOccupancy(Camera cam,float clock){
 // GPU frustum cull + indirect draw for the colour pass. Input is the
 // already-uploaded boxStream; output is per-eye (split-screen channel).
 // Returns false when disabled/unavailable so caller uses the CPU draw.
-static bool gpuCullDraw(Camera cam,int count){
+static bool gpuCullDraw(Camera cam,int count,U inputStream,U inputVao){
  using namespace GPU;
  if(!GpuCull06::enabled||!GpuCull06::ready||!cullProgram||count<=0)return false;
  int eye=viewLeft?1:0;
@@ -1585,8 +1904,8 @@ static bool gpuCullDraw(Camera cam,int count){
  Uniform3f(cullRight,cam.right.x,cam.right.y,cam.right.z);
  Uniform3f(cullUp,cam.up.x,cam.up.y,cam.up.z);
  Uniform1f(cullTx,cam.tanHalfY*cam.aspect);Uniform1f(cullTy,cam.tanHalfY);
- Uniform1f(cullReach,1.e7f);Uniform1ui(cullTotal,U(count));
- BindBufferBase(SSBO,0,boxStream);
+ Uniform1ui(cullStreet,streetView(cam.eye)?1u:0u);Uniform1f(cullReach,1.e7f);Uniform1ui(cullTotal,U(count));
+ BindBufferBase(SSBO,0,inputStream);
  BindBufferBase(SSBO,1,GpuCull06::outBuffer[eye]);
  BindBufferBase(SSBO,2,GpuCull06::argsBuffer[eye]);
  MemoryBarrier(0x2000|0x40); // shader-storage | command
@@ -1598,28 +1917,31 @@ static bool gpuCullDraw(Camera cam,int count){
  DrawElementsIndirect(TRIS,0x1401,nullptr);
  BindBuffer(INDIRECT,0);
  BindBufferBase(SSBO,0,0);BindBufferBase(SSBO,1,0);BindBufferBase(SSBO,2,0);
- BindVertexArray(boxVao);
+ BindVertexArray(inputVao);
  return true;
 }
+#include "street_stream.inc"
 void frame(Camera cam,int width,int height,Draw*list,int count,Puff*events,int nevents,float simTime){
  using namespace GPU;
  if(width<=0||height<=0||!resize(width,height))return;
- impacts(events,nevents,simTime);updateOccupancy(cam,simTime);
+ impacts(events,nevents,simTime);
+ U occ=occupancyTex;
+ if(streetView(cam.eye))occ=StreetLight::update(cam,simTime);
+ else updateOccupancy(cam,simTime);
  constants(cam,width,height,simTime,list,count);
  if(roofCount){
   BindBuffer(ARRAY,roofStream);
   BufferData(ARRAY,size_t(roofCount)*sizeof(Draw),roofs,STREAM);
  }
- BindVertexArray(boxVao);
- BindBuffer(ARRAY,boxStream);
- if(count>0)BufferSubData(ARRAY,0,size_t(count)*sizeof(Draw),list); // persistent buffer, dirty range only
+ U activeVao=boxVao,activeStream=boxStream;
+ StreetStream::transfer(streetView(cam.eye),list,count,activeVao,activeStream);
  Disable(0x0c11);Disable(0x8db9);Disable(BLEND);
  ClipControl(0x8ca1,0x935f);
  Enable(CULL);Enable(DEPTH_TEST);DepthMask(1);
  ClearDepth(1.);DepthFunc(LESS);Enable(OFFSET);PolygonOffset(1.27f,1.9f);
  auto sunPass=[&](U target,int edge,bool wide){
   BindFramebuffer(FB,target);Viewport(0,0,edge,edge);Clear(0x0100);
-  UseProgram(depthProgram);
+  UseProgram(depthProgram);BindVertexArray(activeVao);
   // Ranges are front-to-back and include whole tile bounds. All dynamic
   // geometry (wrecks, foliage, rubble, services and occupants) follows.
   int keep=count,staticRows=count;
@@ -1631,7 +1953,7 @@ void frame(Camera cam,int width,int height,Draw*list,int count,Puff*events,int n
   if(roofCount){
    BindVertexArray(roofVao);
    DrawElementsInstanced(TRIS,12,0x1401,(const void*)18,roofCount);
-   BindVertexArray(boxVao);
+   BindVertexArray(activeVao);
   }
   vegetation(true,wide);
   if(coachHook)coachHook(true);
@@ -1643,7 +1965,8 @@ void frame(Camera cam,int width,int height,Draw*list,int count,Puff*events,int n
  sunPass(shadowFbo,SHADOW,false);
  Disable(OFFSET);
  BindFramebuffer(FB,frameFbo);
- ActiveTexture(T0+8);BindTexture(0x806f,occupancyTex);
+ ActiveTexture(T0+9);BindTexture(TEX,shadowTex);BindSampler(9,rawSun);
+ ActiveTexture(T0+8);BindTexture(0x806f,occ);
  ActiveTexture(T0+7);BindTexture(TEX,wideShadowTex);
  ActiveTexture(T0+6);BindTexture(TEX,decorTex);
  ActiveTexture(T0+5);BindTexture(TEX,shelterTex);
@@ -1653,11 +1976,12 @@ void frame(Camera cam,int width,int height,Draw*list,int count,Puff*events,int n
  Viewport(0,0,width,height);
  ClearDepth(0.);DepthFunc(GREATER);Clear(0x0100);
  UseProgram(solidProgram);
- if(!gpuCullDraw(cam,count)&&count>0)DrawElementsInstanced(TRIS,18,0x1401,nullptr,count);
+ BindVertexArray(activeVao);
+ if(!gpuCullDraw(cam,count,activeStream,activeVao)&&count>0)DrawElementsInstanced(TRIS,18,0x1401,nullptr,count);
  if(roofCount){
   BindVertexArray(roofVao);
   DrawElementsInstanced(TRIS,12,0x1401,(const void*)18,roofCount);
-  BindVertexArray(boxVao);
+  BindVertexArray(activeVao);
  }
  vegetation(false);
  if(coachHook)coachHook(false);

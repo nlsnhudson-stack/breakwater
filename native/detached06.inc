@@ -4,22 +4,38 @@
 // Cars06: debris behaviour is part-aware. Wheels come off heavy and roll
 // away along the car's heading, windows shatter into light fast-scattering
 // glass, doors and quarters tumble out sideways, and bonnet/boot lift and
-// flip. Every part is one rigid body built from its baked shell blocks, so
+// flip. Body panels are rigid bodies built from their shell blocks, so
 // it collides, settles and can be driven through like other rubble.
 static void detached06(const Command& cmd){
  int type=int(cmd.d.z);auto& shell=Coach::shells[type];
+ if(type>=9&&!shell.available)Coach::Street::init();
  float speed=cmd.d.y,yaw=cmd.d.x;auto r=Phys::rotation(yaw,0);
  for(U mask=U(cmd.energy)&shell.available;mask;mask&=mask-1){
   int j=__builtin_ctz(mask);auto& cells=shell.zone[j];
-  Cars06::Part part=Cars06::partForZone(j);
+  Cars06::Part part=Cars06::component(j,type>=9);
+  // Keep opaque panels together. Divide a street window into independently
+  // tumbling pieces along the rake, or pane by pane on a double decker.
+  bool split=type>=9&&part==Cars06::PartGlass;
+  bool screen=j<=11||j>=18;
+  int rows=split?(type==Coach::streetType(1)?cells.n:2):1;
+  int columns=split?(screen?4:2):1;
+  for(int row=0;row<rows;row++)for(int col=0;col<columns;col++){
   int id=Phys::body(0,false);float mass=0;
-  for(int k=0;k<cells.n;k++){
+  for(int k=row*cells.n/rows;k<(row+1)*cells.n/rows;k++){
    auto& c=cells[k];U pigment=c.ink;
    if(!(pigment&0xffffffu))pigment|=U(cmd.mode);
    if(part==Cars06::PartGlass)pigment=(pigment&0xff000000u)|0x9fc4d4u;
-   Phys::attach(id,c.p,c.h,0);
+   V p=c.p,h=c.h;
+   if(split){
+    int axis=screen?2:0;
+    float half=Phys::axis(h,axis)/columns;
+    (&p.x)[axis]+=(2*col+1-columns)*half;
+    (&h.x)[axis]=half*.936f;
+    if(screen)h.x=mn(h.x,.029f);
+   }
+   Phys::attach(id,p,h,0);
    Phys::parts[Phys::bodies[id].first].paint=pigment;
-   mass+=8*Phys::volume(c.h)*.145f;
+   mass+=8*Phys::volume(h)*.145f;
   }
   Phys::seal(id);auto& b=Phys::bodies[id];
   b.owner=b.story=0;b.vehicle=b.chip=true;b.material=j>=10&&j<20?5:4;
@@ -41,6 +57,7 @@ static void detached06(const Command& cmd){
     break;
    case Cars06::PartGlass:   // shatters outward, light and fast
     local={speed*(.42f+.3f*n0),2.1f+energy*(1.5f+2.5f*n1),side*(4.2f+5.5f*energy)};
+    if(split)local+=V{(n0-.5f)*4.f,1.7f*(n1-.5f),side*(n2-.7f)*3.5f};
     b.roll=(n2-.5f)*13;b.spin=side*(3+5*energy);b.spinPitch=side*(4+5*energy);
     break;
    case Cars06::PartBonnet:  // lifts, flips back over the cabin
@@ -57,13 +74,18 @@ static void detached06(const Command& cmd){
     break;
   }
   b.v=r.turn(local);
-  puff({b.p,.41f*energy,part==Cars06::PartGlass?0x9fc4d4u:U(cmd.mode),
+  puff({b.p,(split?.24f:.41f)*energy,part==Cars06::PartGlass?0x9fc4d4u:U(cmd.mode),
         U(b.material)|PuffVisualOnly,b.v});
+  }
  }
  Phys::updateCounts();
 }
 static void release06(V ground,V f,float speed,U mesh,U mask,U rgb){
  if(!mask||replay||numEdits>=8192)return;
+ if(streetMode&&Coach::Street::cutAway(Coach::streetType(mesh))){
+  CarCuts::sever(Coach::streetType(mesh),ground,f,speed,mask);return;
+ }
+ if(streetMode)rgb=Coach::Street::plan(mesh).colour;
  Command cmd={simTick,-9,ground,{atan2f(-f.z,f.x),clamp(speed,-100,100),float(Coach::type06(mesh))},0,float(mask),int(rgb&0xffffffu)};
  edits[numEdits++]=cmd;detached06(cmd);
 }

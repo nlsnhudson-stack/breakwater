@@ -2,7 +2,8 @@
 // excited set of solids and noise bands. The live mixer does short interpolated
 // reads, with no synthesis, file IO or memory allocation on impact.
 namespace Rubble {
-enum Sound { Stone,Brick,Earth,Wood,Metal,Pane,Slab,Shock,Strain,Rip,Grind,Flurry,Pass,Shards,Roll,Crackle,Count };
+enum Sound { Stone,Brick,Earth,Wood,Metal,Pane,Slab,Shock,Strain,Rip,Grind,Flurry,Pass,Shards,Roll,Crackle,
+ Mortar,Joists,AirRush,Gravel,Fender,Chassis,Pleat,Glazing,Bonnet,Rail,Kerb,Splinter,Count };
 constexpr int versions=6;
 struct Sample {float* wave;int frames;};
 static Sample bank[Count][versions];
@@ -113,8 +114,11 @@ struct Build {
    span*=range(1.43f,1.87f);gain*=.79f;
   }
  }
+ #include "street_waves.inc"
  void create(Sound type){
   switch(type){
+   case Fender:case Chassis:case Pleat:case Glazing:case Bonnet:case Rail:case Kerb:case Splinter:
+    coach(type);break;
    case Stone:case Brick:case Earth:case Wood:case Metal:{
     float pitch=type==Earth?.66f:type==Metal?.83f:type==Brick?1.39f:1.f;
     body(0,range(.43f,.69f)/pitch,type==Brick?.39f:type==Metal?.37f:.77f);
@@ -188,6 +192,38 @@ struct Build {
    case Pass:
     packet(0,.071f,.068f,187,1690,.83f,.2f);
     packet(.03f,.051f,.047f,94,547,1.25f,.22f);break;
+   case Mortar:
+    // A short advancing line of brittle cracks before a bearing parts.
+    for(int k=0;k<8;k++){
+     float u=k/8.f,t=.148f*u*u;
+     packet(t,.00035f,.008f,425,4850,.41f+.45f*u);
+     resonances(t,range(311,580),.79f,.018f,5);
+    }
+    packet(.026f,.004f,.077f,74,332,.92f,.74f);bits(Brick,13,.13f,.34f,.52f,1.16f);break;
+   case Joists:
+    bend(.39f,.55f,1.34f);
+    for(int j=0;j<4;j++){
+     float at=.039f+.082f*j+range(0,.035f);
+     chip(Wood,at,range(.5f,.95f),1.31f);
+     packet(at,.00037f,.041f,173,2370,.93f,.79f);
+     resonances(at,range(63,130),1.12f,.057f,8);
+    }
+    bits(Wood,23,.093f,.51f,.51f);break;
+   case AirRush:
+    // Displaced air and grit travelling down the elevation before impact.
+    packet(0,.139f,.21f,34,162,1.42f,.67f);
+    packet(.028f,.091f,.16f,173,813,.86f,.41f);
+    packet(.049f,.16f,.2f,879,4250,.28f,.73f);
+    bits(Brick,24,.035f,.36f,.22f,1.49f);break;
+   case Gravel:
+    for(int k=0;k<16;k++){
+     float t=range(.001f,.51f),pitch=range(1.28f,2.92f);
+     for(int j=0;j<3;j++){
+      chip(Brick,t,pitch,(.53f-.17f*j)*(1-t));
+      t+=range(.025f,.058f)/(j+1);
+     }
+    }
+    packet(.007f,.034f,.22f,422,3450,.18f,.93f);break;
    case Crackle:
     // Persistent fire: low roar bed under irregular wood pops. Pops are
     // short resonant chips at random offsets, never a steady loop tone.
@@ -218,7 +254,8 @@ struct Build {
 static void prepare(){
  if(bank[0][0].wave)return;
  state=0x16b86a79u;
- constexpr float lengths[Count]={.73f,.71f,.76f,.68f,.84f,.86f,1.63f,2.32f,1.55f,.94f,1.14f,1.26f,.46f,.75f,2.55f,1.9f};
+ constexpr float lengths[Count]={.73f,.71f,.76f,.68f,.84f,.86f,1.63f,2.32f,1.55f,.94f,1.14f,1.26f,.46f,.75f,2.55f,1.9f,
+  .68f,.97f,1.05f,.93f,.39f,.72f,.82f,1.28f,.97f,1.04f,.49f,.82f};
  for(int i=0;i<Count;i++)for(auto& sample:bank[i]){
   sample.frames=int(lengths[i]*RATE);sample.wave=make<float>(sample.frames+1);
   Build{sample.wave,sample.frames}.create(Sound(i));
@@ -369,9 +406,11 @@ static void run(float* l,float* r){
 }
 }
 static int cooldown[KindCount],accepted[KindCount];
+#include "street_impacts.inc"
 static void accent(Kind kind,const Signal& s){
  using namespace Rubble;
- static constexpr int spacing[KindCount]={9,23,27,13,18,24,12,35,21,27,54};
+ static constexpr int spacing[KindCount]={9,23,27,13,18,24,12,35,21,27,54,11,26,18,15,0};
+ if(kind==StreetContact){if(s.power>0)StreetImpact::contact(s);return;}
  float d=len(view.eye-s.p);
  if(s.power<=0||cooldown[kind]>0||d>490)return;
  float strength=clamp(s.power,.055f,1.f),tune=1.12f-.17f*strength;
@@ -415,6 +454,20 @@ static void accent(Kind kind,const Signal& s){
   case Fire:
    emit(Crackle,.62f,0,.92f,0,false);
    if(layered)emit(Wood,.14f,.12f,.8f,2.2f);
+   break;
+  case BearingCrack:
+   emit(Mortar,.84f,0,1.04f,0,true);
+   if(s.material==4)emit(Rip,.42f,.037f,.82f,1.5f);
+   break;
+  case BeamShear:
+   emit(Joists,.68f,.03f,.93f,1.02f,true);
+   emit(Mortar,.38f,.145f,.78f,-1.4f);break;
+  case FallRush:
+   emit(AirRush,.64f,0,.92f,0,false,s.v);
+   emit(surface(s.material),.17f,.063f,1.1f,-.54f,false,s.v*.53f);break;
+  case RubbleTail:
+   emit(Gravel,.39f,0,1.03f,.39f);
+   if(s.material==4||s.material==5||s.material==6)emit(surface(s.material),.17f,.046f,1.28f,-.72f);
    break;
   default:break;
  }

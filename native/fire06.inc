@@ -3,8 +3,8 @@
 // metal-spark impact puffs landing on flammable material, spreading to
 // neighbouring rows by flammability and distance, consuming fuel by
 // volume, then leaving the row charred (no re-ignition this session).
-// Smoke is the renderer's soot puff (mat 257); flame is a visual-only
-// orange puff, so neither feeds back into impact audio. Fire state is
+// One visual-only thermal parcel drives the smoke, flame, embers and
+// local radiance, with no feedback into impact audio. Fire state is
 // written into the save (see game.inc) and restored after replay, and
 // re-simulates deterministically during an in-memory replay because
 // ignition/spread decisions hash (row, tick bucket), never wall time.
@@ -82,6 +82,10 @@ static void scanImpacts(int tick){
  for(int i=start;i<eventCount&&queries<28;i++){
   const Puff& e=events[i];
   U mat=e.mat&255u;
+  if((e.mat&524288u)&&mat==4u&&cueCooldown<=0){
+   Audio::cue(Audio::Fire,e.p,.24f+.55f*e.strength);
+   cueCooldown=.55f;
+  }
   if(e.mat==257u||(e.mat&PuffVisualOnly))continue;   // smoke/flame/dust-only
   bool spark=mat==4&&e.strength>.34f;
   if(!spark&&e.strength<.62f)continue;
@@ -101,6 +105,35 @@ static void scanImpacts(int tick){
    if(reactCooldown<=0){Actors::react(e.p,20.f);reactCooldown=1.f;}
   }
  }
+}
+// Source volume, the heat curve and the amount of fuel left determine
+// the visible flame. Neither the row count nor its fuel timer is visual.
+static float fireSize(const Box& b){
+ float area=b.s.x*b.s.z+.17f*(b.s.x+b.s.z)*b.s.y;
+ return clamp(.33f+.69f*__builtin_sqrtf(area),.33f,1.12f);
+}
+static void plume(const Box& b,const Cell& c,int tick,float intensity){
+ float size=fireSize(b);
+ float decay=clamp(c.fuel/(.13f+.27f*size),0,1);
+ float heat=clamp(intensity,0,1);
+ float flicker=.96f+.16f*sinf(c.age*16.f+c.row%23);
+ float power=size*(.27f+.78f*heat)*flicker*(.49f+.51f*decay);
+ // On long fuel beds, grow outward from the first hot spot. On upright
+ // timber, start lower on the face and let the burning edge climb.
+ float width=.12f+.28f*clamp(c.age*1.5f,0,1);
+ V base=b.p;
+ float phase=hash01(U(c.row),91)*6.283185f+c.age*3.2f;
+ base.x+=width*b.s.x*(.87f*sinf(phase)+.22f*(hash01(c.row,tick)-.5f));
+ base.z+=width*b.s.z*(.87f*cosf(phase)+.22f*(hash01(c.row,tick+113)-.5f));
+ bool upright=b.s.y>mx(b.s.x,b.s.z);
+ base.y+=b.s.y*(upright?-.22f+.67f*clamp(c.age*1.43f,0,1):.28f);
+ if(upright){
+  float side=hash01(c.row,tick+37)<.5f?-1.f:1.f;
+  if(b.s.x<b.s.z)base.x=b.p.x+.52f*b.s.x*side;
+  else base.z=b.p.z+.52f*b.s.z*side;
+ }
+ U mode=decay<.13f||heat<.19f?257u:7u;
+ puff({base,clamp(power,.12f,1.f),0xff8318,PuffVisualOnly|524288u|mode,{}});
 }
 static void step(float dt,int tick){
  if(!enabled){nCells=0;scannedEvents=totalEvents;return;}
@@ -122,19 +155,12 @@ static void step(float dt,int tick){
    if(nCharred<MAX_CHARRED)charred[nCharred++]=c.row;
    ++burnouts;cells[i]=cells[--nCells];continue;
   }
-  // Smoke plume + flame licks, phase-staggered per cell so a street of
-  // fires does not emit in lockstep. Rate scales with intensity.
-  c.phase+=dt*(1.6f+3.2f*intensity);
-  if(c.phase>=1.f){
-   c.phase-=1.f;
-   V top=b.p+V{0,b.s.y*.5f,0};
-   float jitter=hash01(U(c.row),U(tick>>3))-.5f;
-   puff({top+V{jitter*.6f,.25f,jitter*.4f},clamp(.3f+.55f*intensity,0.f,1.f),
-         0x2a2724u,257u,{0,1.4f+intensity,0}});
-   if(intensity>.22f)
-    puff({b.p+V{jitter*b.s.x*.3f,b.s.y*.18f,-jitter*b.s.z*.3f},
-          clamp(.35f+.5f*intensity,0.f,1.f),0xff7a1eu,
-          7u|PuffVisualOnly,{0,2.2f,0}});
+  // Even a thin wooden slat sheds one real flame before it burns out.
+  // Later pulses are staggered per source, avoiding a whole row flashing.
+  c.phase+=dt*(5.f+10.f*intensity);
+  if(c.phase>=1.f||c.age<=dt){
+   if(c.phase>=1.f)c.phase-=1.f;
+   plume(b,c,tick,intensity);
    if(cueCooldown<=0&&intensity>.3f){
     Audio::cue(Audio::Fire,b.p,clamp(.25f+.6f*intensity,0.f,1.f));
     cueCooldown=.45f;
