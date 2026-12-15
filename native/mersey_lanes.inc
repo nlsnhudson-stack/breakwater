@@ -1,6 +1,14 @@
 // Lane ends follow the old mill boundaries. Each of the neighbourhoods has
 // several short cuts, small closes and garden streets, rather than identical blocks.
 static void streets(){
+ // Short links to the trunk network, including the forecourt at Rovers.
+ branch({{1020,952},{1033,986},{1020,1020},{972,1054}},0,9,2);
+ branch({{1052,-1342},{1092,-1386},{1103,-1433}},2);
+ branch({{847,-943},{822,-987},{764,-1040}},2);
+ branch({{-1102,-593},{-1145,-640},{-1187,-653}},5);
+ branch({{854,404},{864,389},{841,356},{810,316}},1);
+ branch({{1582,-3802},{1646,-3810},{1709,-3764}},0,5.5f,0);
+ branch({{-604,2974},{-634,2927},{-650,2871}},5);
  // Both rail termini, the old industrial sidings and Parliament Walk.
  branch({{-645,-245},{-695,-138},{-638,-36},{-602,0}},3);
  branch({{-528,-240},{-536,-158},{-575,-87},{-486,-49},{-420,-86}},3);

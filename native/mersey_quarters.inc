@@ -16,6 +16,16 @@ static void embankment(){
     if(j%8==0)lantern(site(r+side*64,z,0,.06f).item());
     if(j%13==0)bench(site(r+side*69,z,side>0?1:3,.06f).item());
    }
+   if(ab(z)<818&&ab(z)>15&&j%4==1){
+    F terrace=site(r+side*75,z,side>0?1:3);
+    terrace.b(0,-.079f,0,20,.147f,9,0xaaa399);
+    tree(terrace.sub(-6,.068f,1).item(),j,1.42f);
+    bench(terrace.sub(-3,.068f,.79f).item());
+    if(j%12==1){
+     table(terrace.sub(3,.068f,1).item(),oak,0);
+     Props::parasol(terrace.sub(4.44f,.068f,1).item(),side==1?ox:teal);
+    }
+   }
    if(z<-1330||z>1470||ab(z)<42)continue;
    a.x+=side*21;b.x+=side*21;
    surf(a,b,7,0,j);

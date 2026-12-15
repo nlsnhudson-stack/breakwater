@@ -37,7 +37,7 @@ static void banks(){
     float at=r+side*60, span=reach-side*at;
     if(span<1)fail("River bank");
     float x=(at+reach*side)*.5f;
-    U grass=z< -1860?pasture(x,z):0x808953;
+    U grass=z< -1860?pasture(x,z):ab(z)<816?0xa59f92:0x808953;
     block(x,-6,z,span,5.95f,2.506f,grass);
     bool quay=z>-1360&&z<1480;
     block(at+side*1.1f,-4.2f,z,2.31f,quay?4.25f:4.15f,2.507f,quay?0x928775:0x827556,quay?brick:1);

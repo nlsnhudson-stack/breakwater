@@ -1,4 +1,7 @@
 struct Address {F f;int owner,rows;};
+#ifdef HAVEN_CARTOGRAPHY
+static int cartographicTypes[24000];
+#endif
 static Address sample[55];
 static F walks[1024];
 static int walkCount,buildingN,landmarkN,detailRows,forestN;
@@ -31,6 +34,9 @@ static void auditFront(F f,int first,int id,int t){
 static void plot(F f,int t,bool canonical=false){
  int id=70000+buildingN++;
  if(id>=94000)fail("housing allocation");
+#ifdef HAVEN_CARTOGRAPHY
+ cartographicTypes[id-70000]=t;
+#endif
  f.group=id*100;int first=length;
  merseyBuilding(f,t,id,true);
  if(t<=MerseyKit::Manor&&out)auditFront(f,first,id,t);

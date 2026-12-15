@@ -450,6 +450,12 @@ static void havenReview(){
  auto shot=[](V p,V q,const char* file){BellQA::frame(look(merseyOrigin+p,merseyOrigin+q),file);};
  shot({-381,1.81f,1.3f},{-364,3,-9},"parade-day");
  shot({-484,128,530},{300,26,-150},"skyline-day");
+ shot({-143,69,134},{346,19,-164},"exchange-day");
+ shot({-546,45,413},{-541,7,174},"shopping-day");
+ shot({-504,134,3268},{-833,5,3420},"dockyard-day");
+ shot({-337,108,-623},{-108,22,32},"river-bend");
+ shot({-4572,74,-3723},{-4506,5,-3892},"crofts-day");
+ shot({-118,78,92},{310,28,-185},"city-day");
  shot({-64,8,58},{15,9,0},"jubilee-day");
  shot({670,32,3510},{782,4,3488},"pier-day");
  shot({-314,1.8f,64},{-309,2,43},"tube-day");
@@ -499,6 +505,10 @@ static void havenReview(){
   BellQA::frame(look(a.f.at(0,1.64f,depth+.52f),a.f.at(.75f,1.33f,depth+6)),name);
  }
  shot({-484,128,530},{300,26,-150},"skyline-dusk");
+ shot({-143,69,134},{346,19,-164},"exchange-dusk");
+ shot({-546,45,413},{-541,7,174},"shopping-dusk");
+ shot({-504,134,3268},{-833,5,3420},"dockyard-dusk");
+ shot({-118,78,92},{310,28,-185},"city-dusk");
  shot({1765,136,-3082},{1620,4,-3460},"dunley-dusk");
  shot({-3342,130,-3836},{-3144,3,-4095},"langsett-dusk");
  shot({-64,8,58},{15,9,0},"jubilee-dusk");

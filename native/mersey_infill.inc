@@ -26,6 +26,7 @@ static void stitch(int x,int z,int radius,int depth,int turns,int salt){
   U a=hash(18731*attempt+salt),u=hash(a);
   float left=x+int(a%(2*radius))-radius,top=z+int(u%(2*depth))-depth;
   if(!dry(left,top))continue;
+  if((z< -2500||z>2700)&&chord({(left-x)/radius,0,(top-z)/depth})>1.f+.011f*(int(hash(a)%22)-11))continue;
   int dir=(a>>19)&3;
   F origin=site(left,top,dir);
   int n=4+u%9;
@@ -36,7 +37,7 @@ static void stitch(int x,int z,int radius,int depth,int turns,int salt){
    if(!dry(p.x,p.z)||area(p.x,p.z,4,4))break;
   }
   if(l<4)continue;
-  int sides=0,written=0;
+  int written=0;
   for(int k=0;k<2;k++){
    F f=origin.sub(k?(l-1)*8.f:0,0,0,k*2);
    float here=-3.97f;
@@ -65,7 +66,7 @@ static void stitch(int x,int z,int radius,int depth,int turns,int salt){
    // Adjacent party walls were dimensioned above to the centimetre.
    // Reserve the row together so no second street can enter the gardens.
    V p=f.at((l-1)*4,0,12)-merseyOrigin;
-   reserve(p.x,p.z,dir&1?7.6f:4*l,dir&1?4*l:7.6f);sides++;
+   reserve(p.x,p.z,dir&1?7.6f:4*l,dir&1?4*l:7.6f);
   }
   if(!written)continue;
   V p=origin.at((l-1)*4,0,0)-merseyOrigin;
@@ -91,5 +92,9 @@ static void grain(){
  stitch(-3110,-4050,332,267,2096,3244);
  stitch(-690,2957,425,314,640,2810);
  stitch(710,3121,370,186,701,6125);
+ stitch(358,-614,239,295,670,1128);
+ stitch(-310,-564,176,223,523,721);
+ stitch(780,743,222,194,369,921);
+ stitch(713,2583,234,283,480,6145);
  if(out)logline("HAVEN passages=%d terraces=%d extraShops=%d extraOffices=%d",passages,houseRows,shops,offices);
 }
