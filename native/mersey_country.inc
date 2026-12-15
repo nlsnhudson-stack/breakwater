@@ -35,6 +35,7 @@ static constexpr Acre acres[]={
  {-2483,2310,148,110,-28,0},{-2846,2479,117,133,17,2},{-2517,2658,92,66,19,1},
  {4719,-153,81,63,-18,0},{4411,-169,47,63,14,1},{-4893,145,68,61,-16,3}
 };
+#include "mersey_husbandry.inc"
 static void straw(F f,int layers,int seed){
  for(int i=0;i<layers;i++){
   float h=i*.746f;
@@ -42,20 +43,31 @@ static void straw(F f,int layers,int seed){
   for(int j=-1;j<=1;j+=2)f.b(j*.51f,h,0,.051f,.761f,1.089f,0x886336,wood);
  }
 }
-static void fieldEdge(V a,V b,U seed,bool opening=false){
+static void fieldEdge(V a,V b,U seed,bool stonework,int opening=0){
  int n=1+int(len(b-a)/4.9f);V v=(b-a)/n;
  F f=site(a.x,a.z);
  for(int i=0;i<n;i++){
   if(i%8==0)f=f.item();
-  if(opening&&i==n/2)continue;
   V p=a+v*i;
+  if(opening&&i==n/2){
+   if(clearance.clear(p+v*.5f,10))fieldGate(f,p,p+v,opening,seed);
+   continue;
+  }
   U h=hash(seed+97*i);
-  chord(f,p,p+v,.86f,.473f,0x625b3a,1);
-  p.y+=.456f;
-  chord(f,p,p+v,1.235f,.629f+.034f*(h%15),tint(0x4b6834,int(h%29)-16),leaf);
+  bool gap=!clearance.clear(p+v*.5f,6.9f);
+  if(!gap){
+   if(stonework)drystone(f,p+V{0,.013f,0},p+v+V{0,.013f,0},h);
+   else{
+    chord(f,p,p+v,.86f,.473f,0x625b3a,1);
+    V crown=p+V{0,.456f,0};
+    chord(f,crown,crown+v,1.235f,.629f+.034f*(h%15),tint(0x4b6834,int(h%29)-16),leaf);
+   }
+  }
   if(h%23==5){
-   float y=.76f+.04f*(h%8);
+   // Suppressed trees still consume their original owner number.
    F t=site(p.x,p.z).item();
+   if(gap||!clearance.clear(p,6.7f)||(opening&&ab(float(i-n/2))<=1))continue;
+   float y=.76f+.04f*(h%8);
    t.b(0,-.08f,0,.461f,4.71f,.422f,walnut,wood);
    for(int k=-1;k<=1;k++)t.b(1.087f*k,3.15f+(!k?1.51f:0),.83f*k,3.26f*y,3.659f*y,3.91f*y,tint(0x4e7237,k*9),leaf);
   }
@@ -64,6 +76,7 @@ static void fieldEdge(V a,V b,U seed,bool opening=false){
 static void cultivate(Acre a,int id){
  // A cross section through each strip gives a jogged headland and a
  // nearly straight plough line. Keep the crown and bank on the cut path.
+ clearance.select(a);
  float lean=.135f*sinf(id*5.12f);
  auto end=[&](float u,int side){
   float z=a.z+a.rz*(.937f*side+lean*u-.106f*side*u*u+.034f*sinf(2.76f*u+id+side));
@@ -79,21 +92,27 @@ static void cultivate(Acre a,int id){
   V lo=end(u,-1),hi=end(u,1);
   U mix=hash(643*j+id);
   float across=w*(hi.z-lo.z)/len(hi-lo);
-  chord(site(a.x,a.z),lo,hi,across+.006f,.132f,tint(soilColour[a.crop],int(mix%7)-3),1);
-  if(a.crop==2)continue;
-  float h=a.crop==1?.021f:a.crop==3?.232f:.509f;
-  float cover=a.crop==1?.29f:a.crop==3?.63f:.84f;
-  V margin=(hi-lo)*.039f,lift={0,.13f,0};
-  chord(site(a.x,a.z),lo+margin+lift,hi-margin+lift,across*cover,h*(.93f+.017f*(mix%9)),tint(cropColour[a.crop],int(mix%15)-7),a.crop==1?1:leaf);
+  clearance.strips(lo,hi,[&](V start,V finish){
+   chord(site(a.x,a.z),start,finish,across+.006f,.132f,tint(soilColour[a.crop],int(mix%7)-3),1);
+   if(a.crop==2)return;
+   float h=a.crop==1?.021f:a.crop==3?.232f:.509f;
+   float cover=a.crop==1?.29f:a.crop==3?.63f:.84f;
+   V margin=(finish-start)*.039f,lift={0,.13f,0};
+   chord(site(a.x,a.z),start+margin+lift,finish-margin+lift,across*cover,h*(.93f+.017f*(mix%9)),tint(cropColour[a.crop],int(mix%15)-7),a.crop==1?1:leaf);
+  });
  }
  for(int side=-1;side<=1;side+=2){
-  for(int i=0;i<5;i++)fieldEdge(end(.4f*i-1,side),end(.4f*(i+1)-1,side),89*i+id);
-  fieldEdge(end(float(side),-1),end(float(side),1),137*id+side,side==(id%2?1:-1));
+  bool stoneEnd=id>=100?side==1:id%5==0;
+  for(int i=0;i<5;i++)fieldEdge(end(.4f*i-1,side),end(.4f*(i+1)-1,side),89*i+id,stoneEnd);
+  bool gateSide=side==(id%2?1:-1);
+  fieldEdge(end(float(side),-1),end(float(side),1),137*id+side,id>=100||a.crop==2||id%4==1,gateSide?-side:0);
  }
  if(a.crop==1)for(int i=0;i<7;i++){
   auto m=end(.69f*sinf(i*2.65f),-1);
   float d=a.rz*(1+.64f*cosf(i*3.63f));
-  straw(site(m.x+a.skew*d/a.rz,m.z+d,i%2,.08f).item(),1,i);
+  float x=m.x+a.skew*d/a.rz,z=m.z+d;
+  F bale=site(x,z,i%2,.068f).item();
+  if(clearance.clear({x,0,z},7.3f))straw(bale,1,i);
  }
 }
 // Wheelwright's cart, churn stand and a five-bar gate. Each body and
@@ -137,19 +156,14 @@ static void gate(F f){
  for(int i=0;i<5;i++)f.b(0,.167f+.259f*i,-.093f,4.235f,.121f,.081f,i==4?walnut:oak,wood);
  Marks::bar(f,{-2,.251f,.087f},{2,1.198f,.087f},.103f,0x976342,wood);
 }
+#include "mersey_farmstead.inc"
 static void approach(Holding h){
  float s=h.x>0?1.f:-1.f;
- if(ab(h.x)>4000){
-  Bend upper[]={{4517,38},{4549,6},{4512,-45},{4473,-116},{4488,-152},{4516,-152},{4562,-152}};
-  Bend lower[]={{-4760,22},{-4718,59},{-4645,105},{-4669,144},{-4701,144},{-4753,144}};
-  if(s>0)lane(upper,7,4.31f,1);else lane(lower,6,4.41f,1);
- }else{
-  V start=roadPoint({s*2100,0,h.turnoff});
-  float run=h.x-start.x;
-  Bend access[]={{start.x,start.z},{start.x+38*s,start.z},
-   {start.x+.29f*run,start.z+h.bow},{start.x+.54f*run,(h.z+start.z)*.5f-h.bow*.63f},
-   {start.x+.78f*run,h.z-h.bow*.18f},{h.x-46*s,h.z},{h.x,h.z}};
-  lane(access,7,4.45f,1);
+ Drive d=drive(h);
+ lane(d.p,d.n,h.x>4000?4.31f:h.x< -4000?4.41f:4.45f,1);
+ if(ab(h.x)<4000){
+  passingPlace(d,2,hash(int(h.x)));
+  Bend start=d.p[0];
   // The opening into each lane is set behind the motorway shoulder.
   F board=site(start.x+33*s,start.z+8,s>0?1:3).item();
   for(int i=-1;i<=1;i+=2)board.b(.98f*i,-.086f,0,.153f,1.923f,.147f,walnut,wood);
@@ -160,11 +174,15 @@ static void farm(Holding h,int id){
  Villages::Parish p={h.x,h.z};
  approach(h);
  int s=h.x<0?-1:1;
+ int house=70000+buildingN;
  float step=1.15f*(id%4);
  if(h.yard==0)p.homes({{0,-6,0,7},{20,-6-step,0,35},{-21,7+step,2,35}});
  if(h.yard==1)p.homes({{2,9+step,2,7},{-15,-12+step,0,35},{17,-11,0,35}});
  if(h.yard==2)p.homes({{-19,-9,0,7},{12,9,2,35},{19,-8-step,0,0}});
  if(h.yard==3)p.homes({{18,-9-step,0,7},{-17,11,2,35}});
+ F door=h.yard==0?p.at(0,-6):h.yard==1?p.at(2,9+step,2):h.yard==2?p.at(-19,-9):p.at(18,-9-step);
+ bootPorch(door.sub(0,.021f,0),house,id);
+ shippon(h.yard==1?p.at(0,-15):p.at(0,17,2),id);
  Villages::lawn(p.at(0,0),71,27,0x9e9077,18);
  // Two gravel spurs meet the working doors, leaving the centre open
  // for the arriving vehicle. A stile and water trough border the paddock.
@@ -244,6 +262,7 @@ static void countryside(){
  Villages::places();
  Villages::rise(site(2603,201),101,48,9.21f,157);
  int i=0;
+ Farmland::clearance.survey();
  for(auto& a:Farmland::acres)Farmland::cultivate(a,++i);
  i=0;
  for(auto& h:Farmland::farms)Farmland::farm(h,i++);

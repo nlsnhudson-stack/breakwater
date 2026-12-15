@@ -56,7 +56,7 @@ static constexpr Spec plans[]={
 };
 static_assert(sizeof(plans)/sizeof(*plans)==Count);
 struct Plot {
- int t,n; Spec p; U trim; bool rich;
+ int t,n; Spec p; U trim; bool rich; bool shortYard=false;
  bool house()const{return t<=Manor;}
  bool tower()const{return t==Tower||t==Sky;}
  bool shed()const{return t==Garage||t==Fire||t==Warehouse||t==Factory||t==Barn;}

@@ -86,6 +86,7 @@ static void terrain(){
     float h=mn(mn(.216f*edge,.24f*(2650-ab(v))),53+29*sinf(u*.0037f)+17*cosf(v*.0048f)+7*sinf((u+v)*.014f));
     if(h<.21f)continue;
     U seed=hash(119*int(u)+743*int(v));
+    if(Farmland::gradeBench(u,v,h)){if(seed%211==2)++fixture;continue;}
     block(u,-.053f,v,60.f/7,h,60.f/7,tint(0x798f47,int(s%15)-7));
     if(seed%211==2)tree(site(u,v,0,h-.053f).item(),seed%79,1.71f);
    }
@@ -108,8 +109,10 @@ static void terrain(){
  }
 }
 }
+#include "airport_interiors.inc"
 static void generateHaven(){fixture=95000;for(auto& pair:propRows)pair={};Haven::terrain();Haven::roads();Haven::transport();Haven::city();Haven::neighbourhoods();Haven::embankment();Haven::seaside();Haven::grounds();Haven::greens();
  Haven::outfarms();Haven::fellWoods();Haven::marshalling();Haven::courtyard();Haven::freight();Haven::stationPlazas();
  Haven::bridgeheads();Haven::Sites::generate();Haven::Closes::generate();
+ AirportRooms::kingshaven();
  if(out)logline("HAVEN elevations homes=%d duplicate=%d works=%d",Haven::houses,Haven::identical,Haven::repairs);
  if(out)logline("HAVEN total plots=%d details=%d",Haven::buildingN,Haven::detailRows);}

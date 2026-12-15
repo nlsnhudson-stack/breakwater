@@ -1,15 +1,19 @@
 // Outlying smallholdings are reached from the lane at the edge of the fells.
 // Each has an entrance through its hedge, a separate stockyard and cropland.
 static void outfarms(){
+ Farmland::intakes();
  int total=0;
- const Bend farms[]={{-4506,-3892},{4447,-4332},{4681,-3308},{-4489,-2849},{-4771,-2290},{4494,-2442}};
- for(auto farm:farms){
+ for(auto farm:Farmland::outlying){
   int i=total++;
-  float x=farm.x,z=farm.z,s=x<0?-1.f:1.f,drop=i==0||i==1?-3840:i==2?-3250:i==3?-2746:-2310;
-  float join=i==0||i==1?4020:i==2?4073:i==3?3961:4074;
-  Parish::branch({{join*s,drop},{s*4180,drop+34},{x-s*166,z-38},{x-s*75,z+11},{x,z}},0,4.65f,1);
+  float x=farm.x,z=farm.z,s=x<0?-1.f:1.f;
+  auto track=Farmland::fellDrive(i);
+  Parish::arcway(track.p,track.n,0,4.65f,1);
+  Farmland::passingPlace(track,1,i+1);
   Villages::Parish p={x,z};
+  int house=70000+buildingN;
   p.homes({{0,-7,0,7},{24,-7,0,35},{-18,-9,0,35},{14,12,2,0}});
+  Farmland::bootPorch(p.at(0,-7,0,.021f),house,17+i);
+  Farmland::shippon(p.at(12,-22),17+i);
   p.road({{-36,0},{0,0},{40,-1}},6,1);
   p.trees({{-26,-33},{-9,-28},{3,-37},{28,-34},{39,-21},{49,-41}},2);
   for(int j=-1;j<=1;j+=2){

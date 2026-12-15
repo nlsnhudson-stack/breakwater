@@ -58,7 +58,12 @@ static void stitch(int x,int z,int radius,int depth,int turns,int salt){
     if(t<9)houseRows++;
     q.b(0,-.15f,5,2*half,.15f,15.5f,t<=8?0x948e7d:0xb1aaa0);
     if(j%4==1)lantern(q.sub(-half+.39f,0,-1.49f).item());
-    if(j%4==2)refuse(q.sub(half-.68f,0,-1.1f).item(),t<9,teal);
+    // The gate is on the right. Keep bins by the wall opposite it on
+    // the northern terraces, leaving the whole path to the kerb open.
+    if(j%4==2){
+     float bin=t<9&&z< -2500?.68f-half:half-.68f;
+     refuse(q.sub(bin,0,-1.1f).item(),t<9,teal);
+    }
     if(t>=13&&t<23&&j%3==1)signboard(q.sub(1.63f,0,-.94f).item(),"OPEN");
     here+=2*half+.064f;j++;written++;
    }

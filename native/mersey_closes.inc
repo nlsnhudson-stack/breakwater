@@ -229,9 +229,11 @@ static void parishes(){
  }
 }
 #include "mersey_strand.inc"
+#include "mersey_rows.inc"
 static void generate(){
  int start=length,plots=buildingN,walks=Villages::footCount;
  parishes();strand();
+ rows();
  if(out)logline("HAVEN parish and strand rows=%d plots=%d walks=%d",length-start,buildingN-plots,Villages::footCount-walks);
 }
 }

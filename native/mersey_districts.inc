@@ -31,14 +31,65 @@ static void auditFront(F f,int first,int id,int t){
  if(frontages[key].id){identical++;logline("HAVEN repeated elevation owners=%d,%d",id,frontages[key].id);}
  frontages[key]={h,id};houses++;repairs+=MerseyKit::plot(t,id,true).works();
 }
+// The metre-grid reservation rounds in by 25 cm along the two market
+// towns' curved frontages. Fit the wall to the remaining width, keeping
+// the original street, owner order and the opposite side of the road.
+struct TownWall {V centre;float x,z;int type;};
+static TownWall townWalls[4096];
+static int townCount;
+static MerseyKit::Plot marketPlot(F& f,int type,int id){
+ namespace K=MerseyKit;
+ auto lot=K::plot(type,id,true);
+ V p=f.o-merseyOrigin;
+ // Surveyed rights of way at Barford, Dunley and Langsett. Test the
+ // rear garden envelope in local axes so a change of plot order is safe.
+ if(lot.house()){
+  constexpr Bend passage[]={{3944,-1980},{1806,-3654},{1478,-3158},{-2966,-3830}};
+  for(auto q:passage){
+   float x=q.x-p.x,z=q.z-p.z;
+   if(ab(x*f.dx+z*f.dz)<lot.half()+.39f&&ab(x*f.dz-z*f.dx-15.01f)<2.23f)
+    lot.shortYard=true;
+  }
+ }
+ if(!(ab(p.x-1660)<710&&ab(p.z+3450)<480)&&
+    !(ab(p.x+3110)<540&&ab(p.z+4060)<390))return lot;
+ // A pair of back-to-back petrol stations needs more depth than two
+ // standard shop lots. Retain the first forecourt and a corner shop.
+ if(type==K::Shell)for(int i=0;i<townCount;i++){
+  auto& b=townWalls[i];
+  if(b.type==K::Shell&&chord(b.centre-p)<26){
+   lot=K::plot(K::Corner,id,true);break;
+  }
+ }
+ V c=f.at(0,0,lot.setback()+5.25f)-merseyOrigin;
+ for(int i=0;i<townCount;i++){
+  auto& b=townWalls[i];
+  float x=ab(c.x-b.centre.x)-b.x,z=ab(c.z-b.centre.z)-b.z;
+  float across=f.dx?x:z,along=f.dx?z:x;
+  if(along<5.25f&&across<lot.half()&&across>lot.half()-.55f){
+   // A narrow terrace needs its full stair landing and door reveal.
+   float shift=lot.house()?mx(0,3.59f-(across-.04f)):0;
+   if(shift>0){
+    V direction={float(f.dx),0,float(f.dz)};
+    V move=direction*(dot(c-b.centre,direction)>0?shift:-shift);
+    f.o+=move;c+=move;
+   }
+   lot.p.half=across-.04f+shift;
+  }
+ }
+ if(townCount>=int(sizeof(townWalls)/sizeof(*townWalls)))fail("market town capacity");
+ townWalls[townCount++]={c,f.dx?lot.half():5.25f,f.dx?5.25f:lot.half(),lot.t};
+ return lot;
+}
 static void plot(F f,int t,bool canonical=false){
  int id=70000+buildingN++;
  if(id>=92000)fail("housing allocation");
+ auto lot=marketPlot(f,t,id);t=lot.t;
 #ifdef HAVEN_CARTOGRAPHY
  cartographicTypes[id-70000]=t;
 #endif
  f.group=id*100;int first=length;
- merseyBuilding(f,t,id,true);
+ MerseyKit::construct(f,lot);
  if(t<=MerseyKit::Manor&&out)auditFront(f,first,id,t);
  if(canonical||!sample[t].owner)sample[t]={f,id,length-first};
  detailRows+=length-first;
@@ -120,6 +171,7 @@ static void mark(int index,float x,float z,int direction=0,float y=0){
 #include "mersey_parcels.inc"
 static void countryside();
 static void city(){
+ townCount=0;
  buildingN=walkCount=landmarkN=forestN=detailRows=0;
  houses=repairs=identical=0;for(auto& key:frontages)key={};
  for(auto& p:sample)p={};

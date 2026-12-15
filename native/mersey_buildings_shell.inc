@@ -138,6 +138,16 @@ static void yard(F f,const Plot& a){
   refuse(f.sub(-r+.724f,0,-1.457f),true,n%2?0x345342:slate);
   if(n%3)pot(f.sub(r-2.576f,0,-1.331f),.407f,0xb76146,n|1);
  }
+ if(a.shortYard){
+  // Short paved return against a public passage. Plant the two ends
+  // of the low wall rather than fencing across a neighbour's doorway.
+  F court=f.sub(0,0,11.09f);
+  court.b(0,-.09f,0,2*r,.092f,1.18f,0xac9e89);
+  court.b(0,0,.58f,2*r-.14f,.694f,.174f,a.p.clay,brick);
+  court.b(0,.694f,.58f,2*r-.07f,.083f,.227f,stone);
+  for(int s=-1;s<=1;s+=2)pot(court.sub(s*(r-.53f),0,0),.54f,0x995134,n+s);
+  return;
+ }
  F back=f.sub(0,0,12.35f);
  for(int side=-1;side<=1;side+=2){
   PropTag fencing(14);F fence=back.sub(side*(r-.11f),0,0);

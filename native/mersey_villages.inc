@@ -94,15 +94,27 @@ struct Parish {
    }
   }
  }
- template<int N>void walk(const Bend (&path)[N],float w=2.38f)const{
+ // Flagged streets register walkers on the actual pavement. Only paths
+ // across grass need the separate gravel ribbon.
+ template<int N>void walkers(const Bend (&path)[N])const{
   static_assert(N>1&&N<=16);
-  road(path,w,3);
-  if(footCount>=32)fail("village walks");
+  if(footCount>=int(sizeof(paths)/sizeof(*paths)))fail("village walks");
   auto& a=paths[footCount++];a.count=N;
   for(int i=0;i<N;i++){
    a.p[i]=at(path[i].x,path[i].z,0,.059f).o;
    a.end[i]=i?a.end[i-1]+len(a.p[i]-a.p[i-1]):0;
   }
+ }
+ template<int N>void walk(const Bend (&path)[N],float w=2.38f)const{
+  road(path,w,3);walkers(path);
+ }
+ // Leave a hammerhead clear for turning, with a hedge behind the trees.
+ void close(float run,float shift,int side)const{
+  float end=run*side;
+  road({{0,0},{0,end*.45f},{0,end*.81f},{shift,end}},5.5f);
+  road({{shift-11,end},{shift,end},{shift+11,end}},6.2f);
+  trees({{shift-12,end+6*side},{shift+10,end+7*side}},1.16f);
+  boundary({{shift-17,end+9*side},{shift-4,end+11*side},{shift+15,end+10*side}});
  }
  template<int N>void homes(const Lot (&lots)[N])const{
   for(const Lot& l:lots){
@@ -319,8 +331,8 @@ static void market(Parish a,float x,float z,int seed){
   bench(f.sub(s*7.82f,.022f,-6.23f).item());
  }
 }
-static void welcome(Parish p,const char* name,int sign){
- F f=p.at(sign*116,8.95f,sign>0?1:3).item();
+static void welcome(Parish p,const char* name,int sign,float distance=116){
+ F f=p.at(sign*distance,8.95f,sign>0?1:3).item();
  for(int i=-1;i<=1;i+=2){
   f.b(i*1.371f,-.08f,0,.143f,2.356f,.147f,cream,wood);
   f.b(i*1.371f,2.269f,0,.204f,.183f,.201f,Marks::gold,metal);
@@ -390,7 +402,7 @@ static void elmwick(){
 // and an orchard sit above an unequal fork in the old drovers' road.
 static void ashbury(){
  Parish p={-3880,1920};
- welcome(p,"ASHBURY",1);p.common(155,141);
+ welcome(p,"ASHBURY",1,101);p.common(155,141);
  p.road({{-115,0},{-117,-25},{-101,-55},{-75,-80},{-51,-83},{-33,-68},{-47,-42},{-47,-14},{-52,0}},4.3f);
  p.road({{-40,-52},{-12,-51},{17,-60},{43,-51},{53,-31},{43,0}},4.72f);
  p.road({{44,-49},{66,-53},{81,-65},{75,-89},{51,-99},{38,-92}},3.95f,1);
