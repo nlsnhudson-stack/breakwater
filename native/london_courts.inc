@@ -7,7 +7,7 @@ enum Use {Play,Hoops,Bays,Orchard,Garden,Cycles,Seat,Uses};
 struct Size {float w,d;};
 constexpr Size size[Uses]={{5.1f,3.65f},{6.4f,3.95f},{4.3f,3.2f},
  {4.42f,2.12f},{3.1f,1.52f},{2.61f,1.34f},{2.1f,.72f}};
-static F sample[Uses];
+static F sample[Uses],aprons[12000];
 static int total[Uses];
 static void reserveParking(); // defined after actors.inc
 
@@ -233,6 +233,8 @@ static bool propose(F f,Use use,U h){
   V q=f.at(0,0,-5.56f);float a=f.dx?4.1f:2.33f,c=f.dx?2.33f:4.1f;
   for(int j=scan(q.z-c);j<=scan(q.z+c);j++)for(int i=scan(q.x-a);i<=scan(q.x+a);i++)
    if(Infill::plan[j*Infill::width+i]!=y)return false;
+  if(total[Bays]>=12000)fail("London parking ledger");
+  aprons[total[Bays]]=f;
   mark(q.x,q.z,a,c,255);
  }
  f.o.y=(y-1)*.001f;

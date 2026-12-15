@@ -20,6 +20,18 @@ static void run(){
   shot({-1366,4,-3224},{-1410,5,-3203},"northern-sashes");
   shot({-906,6,-1986},{-865,5,-1997},"stocks");
   shot({3100,3,-410},{3079,4,-423},"east-infill");
+  BellQA::check(Yards::tried>7000&&Yards::addresses>5400&&Yards::served>100,"London parcel coverage");
+  const char* names[]={"back-garden","garden-wall","driveway","scaffold","parking","bin-store","delivery","terrace"};
+  static_assert(sizeof(names)/sizeof(*names)==Yards::Uses);
+  for(int q=0;q<Yards::Uses;q++){
+   BellQA::check(Yards::totals[q]>0,"London property type");
+   F f=Yards::sample[q];float s=Yards::size[q].w;
+   V at=f.at(0,q==Yards::Works?2.2f:.78f,0);
+   V eye=f.at(.27f*s,2.3f+.42f*s,-s-1.74f),n;
+   float range=len(at-eye)-.5f;
+   if(ray(eye,norm(at-eye),range,n)!=-1)eye=f.at(.24f*s,4.5f+.61f*s,-.49f*s);
+   shot(eye,at,names[q]);
+  }
   using namespace Infill;
   for(int i=0;i<3;i++){
    auto f=Wharves::port[i];char name[32];sprintf(name,"quay-%d",i);
