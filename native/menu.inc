@@ -360,45 +360,69 @@ void home(){
  text(w-97,y+842,scenes[start],22,paper,BODY,2);
 }
 void panel(){
- int w=page==HELP||page==SHOPS?1020:page==PAUSE?900:page==KIT||page==MAP||page==DIRECTORY||page==ARRIVALS||page==LONDON_STARTS?828:page==SETTINGS?648:568;
- int h=page==SETTINGS?830:760;
+ int w=page==HELP||page==SHOPS?1020:page==PAUSE||page==SETTINGS?972:page==KIT||page==MAP||page==DIRECTORY||page==ARRIVALS||page==LONDON_STARTS?828:568;
+ bool pair=split&&!replay,pilots=pair&&(Flight::plane.exists||Flight::second.exists);
+ int h=page==SETTINGS?812:page==PAUSE?(pilots?806:pair?746:676):760;
  int x=int(widthUI-w)/2,y=int(heightUI-h)/2;
  quad(0,0,int(widthUI)+1,int(heightUI)+1,0x03101e,.61f);
  quad(x,y,w,h,0x0b1c29,.987f);quad(x,y,66,5,fire);x+=42;y+=34;w-=84;
- text(x,y+24,page==LONDON_STARTS?"BREAKWATER    /    LONDON":(merseyMode||page==ARRIVALS)?"BREAKWATER    /    KINGSHAVEN":skiptonMode?"BREAKWATER    /    SKIPTON":"BREAKWATER    /    LONDON",16,peach,MONO);
+ bool session=page==PAUSE||page==SETTINGS;
+ const char* heading=page==LONDON_STARTS?"BREAKWATER    /    LONDON":(merseyMode||page==ARRIVALS)?"BREAKWATER    /    KINGSHAVEN":
+   skiptonMode?"BREAKWATER    /    SKIPTON":streetMode?"BREAKWATER    /    BELL STREET":"BREAKWATER    /    LONDON";
+ text(x,y+(session?16:24),heading,16,peach,MONO);
  const char* title[]={"","","PAUSED","SANDBOX","CONTROLS","SETTINGS","TRAVEL","SHOP DIRECTORY","CONFIRM","","SPAWN & TEST","CHOOSE A START","PLAY LONDON"};
- text(x,y+99,title[page],69,paper,HEAD);
+ text(x,y+(session?85:99),title[page],session?63:69,paper,HEAD);
  int half=w/2-5;
  if(page==PAUSE){
-  button(RESUME,x,y+126,540,52,"RESUME",false,true,26);
-  button(FULL,x+550,y+126,w-550,52,fullScreen?"Windowed    F11":"Fullscreen    F11");
+  // The full-width resume button keeps Down, Right on P1's teleport.
+  button(RESUME,x,y+113,w,56,"RESUME",false,true,27);
+  text(x+w-19,y+147,"Esc",17,ink,MONO,2);
+  button(FULL,x+w-226,y+35,226,49,"");
+  text(x+w-208,y+66,fullScreen?"Windowed":"Fullscreen",21,paper);
+  text(x+w-17,y+66,"F11",17,pale,MONO,2);
+  text(x,y+208,replay?"REPLAY":"RESPAWN",18,peach,MONO);
   if(!replay){
-   text(x,y+211,"RESPAWN    /    KEEP LONDON AND ALL DAMAGE",16,peach,MONO);
-   text(x+w,y+211,"CIRCLE / B    RESTART APPROACH OR START",16,paper,MONO,2);
-   for(int i=0;i<(split?2:1);i++){
-    int cy=y+227+i*51;
-    text(x,cy+29,i?"P2":"P1",18,paper,MONO);
-    if(split){
-     button(ORIGIN1+3*i,x+47,cy,155,43,"Original start");
-     button(NEAR1+3*i,x+210,cy,161,43,"Nearby on foot");
-     button(AIR1+3*i,x+379,cy,191,43,"Aircraft approach");
+   text(x+w,y+208,"Respawning keeps all map damage.",19,pale,BODY,2);
+   for(int i=0;i<(pair?2:1);i++){
+    int cy=y+224+i*56;
+    text(x,cy+31,i?"P2":"P1",20,paper,MONO);
+    if(pair){
+     button(ORIGIN1+3*i,x+48,cy,176,48,"Original start");
+     button(NEAR1+3*i,x+234,cy,186,48,"Nearby on foot");
+     button(AIR1+3*i,x+430,cy,207,48,"Aircraft approach");
      bool cabin=Flight::aboard(1-i)!=nullptr;
-     const char* where=i?(cabin?"Teleport to P1 cabin":"Teleport to P1"):(cabin?"Teleport to P2 cabin":"Teleport to P2");
-     button(BOARD1+i,x+578,cy,w-578,43,where,true);
+     const char* where=i?(cabin?"Join P1 in cabin":"Join P1"):(cabin?"Join P2 in cabin":"Join P2");
+     button(BOARD1+i,x+647,cy,w-647,48,where);
     }else{
-     button(ORIGIN1,x+47,cy,211,43,"Original start");
-     button(NEAR1,x+266,cy,204,43,"Nearby on foot");
-     button(AIR1,x+478,cy,w-478,43,"Aircraft on original approach");
+     button(ORIGIN1,x+48,cy,270,48,"Original start");
+     button(NEAR1,x+328,cy,270,48,"Nearby on foot");
+     button(AIR1,x+608,cy,w-608,48,"Aircraft approach");
     }
    }
-  }else text(x,y+249,"Recovery available after replay",23,pale);
-  int a[]={SANDBOX,ATLAS,TOGGLE,SAVE,LOAD,REPLAY,SLOW,GUIDE,OPTIONS,TITLE,EXIT,RESET};
-  const char* b[]={"Sandbox    Z","Visit London",split?"Leave split screen":"Start split screen","Save    Ctrl+F5","Load    F9","Replay    Ctrl+F6","Slow motion    B","Controls    Tab","Settings","Main menu","Exit game","Reset city...    R"};
-  for(int i=0;i<12;i++)button(a[i],x+i%3*275,y+351+i/3*58,266,49,b[i],(i==6&&slow)||(i==2&&split)||i==11);
-  if(split&&!replay){
-   text(x,y+619,"Teleport puts you beside the other player or in their cabin as a passenger.",20,pale,BODY,0,w);
-   if(Flight::plane.exists||Flight::second.exists){button(PILOT1,x,y+646,half,43,"P1  /  Take controls");button(PILOT2,x+half+10,y+646,half,43,"P2  /  Take controls");}
-  }else{ text(x,y+658,"Esc    Resume",19,pale);text(x+w,y+658,"Native    /    0.7",16,peach,MONO,2);}
+  }else text(x,y+253,"Respawn, sandbox and travel are available after the replay.",21,pale);
+  int top=y+(pair?382:326),pitch=60,col=(w+12)/3;
+  text(x,top-16,"SESSION",18,peach,MONO);
+  text(x+w,top-16,"Keyboard shortcuts",18,pale,BODY,2);
+  const int ids[]={SANDBOX,ATLAS,TOGGLE,SAVE,LOAD,REPLAY,SLOW,GUIDE,OPTIONS,TITLE,EXIT,RESET};
+  const char* names[]={"Sandbox","Travel",split?"Leave split screen":"Start split screen",
+   "Save game","Load game","Replay",slow?"Slow motion on":"Slow motion","Controls","Settings",
+   "Main menu","Exit game","Reset map..."};
+  const char* keys[]={"Z",split?"":"M","F2","Ctrl+F5","F9","Ctrl+F6","B","Tab","","","","R"};
+  for(int i=0;i<12;i++){
+   int left=x+i%3*col,cy=top+i/3*pitch;
+   button(ids[i],left,cy,col-12,50,"",i==6&&slow);
+   U fg=i==11?peach:replay&&i<2?pale:paper;
+   text(left+17,cy+32,names[i],21,fg,BODY,0,col-47-width(keys[i],17,MONO));
+   text(left+col-29,cy+31,keys[i],17,pale,MONO,2);
+  }
+  quad(x,top+252,w,1,0x314858);
+  if(pair){
+   text(x,top+285,"Join the other player on foot or as a passenger in their cabin.",20,pale);
+   if(pilots){
+    button(PILOT1,x,top+304,half,46,"P1   /   Take controls");
+    button(PILOT2,x+half+10,top+304,half,46,"P2   /   Take controls");
+   }
+  }else text(x,top+285,replay?"Esc resumes the replay.":"On a controller, press Circle or B during play to return to your start or approach.",20,pale,BODY,0,w);
  }else if(page==KIT){
   text(x,y+147,split&&launchFor?"01   /   P2 ARCADE TOOLS     +     F6   QUICK WHEEL":"01   /   P1 ARCADE TOOLS     +     F5   QUICK WHEEL",16,peach,MONO);
   for(int i=0;i<toolCount;i++)button(WEAPON+i,x+150*(i%5),y+162+47*(i/5),142,40,Toy::names[i],(split&&launchFor?Toy::guestSelected:Toy::selected)==i);
@@ -459,28 +483,44 @@ void panel(){
   button(UP,x,y+643,176,48,"Previous");button(DOWN,x+186,y+643,176,48,"Next");
   sprintf(s,"%d / %d",offset/18+1,(matches+17)/18);text(x+390,y+674,s,17,pale,MONO);
  }else if(page==SETTINGS){
-  text(x,y+135,"BELL STREET",16,peach,MONO);
-  if(prefsFailed)text(x+w,y+135,"COULD NOT SAVE PREFERENCE",15,peach,MONO,2);
-  button(FUN_CAR_T,x,y+147,w,44,funCarMode?"Fun Car Mode     /     On":"Fun Car Mode     /     Off",funCarMode);
-  text(x+w/2,y+215,"Hit harder in forward and reverse. Take less damage. Same top speed.",17,pale,BODY,1,w);
-  text(x,y+245,"LIGHTING",16,peach,MONO);
-  int third=w/3-6;
-  for(int i=0;i<3;i++)button(DAY+i,x+i*(third+9),y+258,third,42,times[i],timeId()==i,false,17);
-  const char*sky[]={"Weather     /     Bright spells","Weather     /     Low cloud","Weather     /     River drizzle","Weather     /     After rain"};
-  button(WEATHER,x,y+309,w,40,sky[Render::weather]);
-  const char* opts[]={fullScreen?"Display     /     Fullscreen":"Display     /     Windowed",hud?"HUD     /     Visible":"HUD     /     Hidden",invertLook?"Mouse Y     /     Inverted":"Mouse Y     /     Normal",split?"Leave split screen":"Start split screen"};
-  int ids[]={FULL,HUD,INVERT,TOGGLE};for(int i=0;i<4;++i)button(ids[i],x,y+355+i*46,w,40,opts[i]);
-  char s[90];sprintf(s,"Look sensitivity     /     %.2fx",sensitivity);button(SENSE,x,y+539,w,40,s);
-  text(x,y+607,"ENGINE",16,peach,MONO);
-  button(MERGE_T,x,y+619,third,42,Merge06::enabled?"Merge     /     On":"Merge     /     Off",Merge06::enabled,false,17);
-  button(LAYERS_T,x+third+9,y+619,third,42,Layers06::enabled?"Layers     /     On":"Layers     /     Off",Layers06::enabled,false,17);
-  button(GPUCULL_T,x+2*(third+9),y+619,w-2*(third+9),42,GpuCull06::enabled?"GPU cull     /     On":"GPU cull     /     Off",GpuCull06::enabled,false,17);
-  int fifth=w/5-7;
-  button(STREAM_T,x,y+668,fifth,40,Stream06::enabled?"Stream On":"Stream Off",Stream06::enabled,false,15);
-  button(LIFE_T,x+fifth+8,y+668,fifth,40,NpcDensity06::enabled?"Life On":"Life Off",NpcDensity06::enabled,false,15);
-  button(FIRE_T,x+2*(fifth+8),y+668,fifth,40,Fire06::enabled?"Fire On":"Fire Off",Fire06::enabled,false,15);
-  button(CARS_T,x+3*(fifth+8),y+668,fifth,40,Cars06::enabled?"Cars On":"Cars Off",Cars06::enabled,false,15);
-  button(SAVE_T,x+4*(fifth+8),y+668,w-4*(fifth+8),40,Save06::enabled?"Save On":"Save Off",Save06::enabled,false,15);
+  if(prefsFailed)text(x+w,y+80,"Could not save Fun Car Mode.",20,peach,BODY,2);
+  const int column=(w-28)/2,engine=x+w-column;
+  auto state=[](int right,int mid,bool on){
+   text(right-47,mid+6,on?"ON":"OFF",17,on?peach:pale,MONO,2);
+   quad(right-36,mid-8,36,16,on?fire:0x496272);
+   quad(right-(on?15:33),mid-5,12,10,on?ink:paper);
+  };
+  auto row=[&](int id,int left,int top,const char* label,const char* value,bool on=false){
+   button(id,left,top,column,46,"");
+   text(left+17,top+30,label,21,paper);
+   if(value)text(left+column-17,top+30,value,20,pale,BODY,2);
+   else state(left+column-17,top+23,on);
+  };
+  button(FUN_CAR_T,x,y+113,w,76,"");
+  text(x+18,y+144,"Fun Car Mode",24,paper);
+  text(x+18,y+171,"Harder hits in forward and reverse, less damage to your car and the same top speed.",19,pale,BODY,0,w-152);
+  state(x+w-18,y+151,funCarMode);
+  text(x,y+228,"TIME & WEATHER",18,peach,MONO);
+  int third=(column-16)/3;
+  for(int i=0;i<3;i++)button(DAY+i,x+i*(third+8),y+244,third,46,times[i],timeId()==i,false,18);
+  const char* sky[]={"Bright spells","Low cloud","River drizzle","After rain"};
+  row(WEATHER,x,y+298,"Weather",sky[Render::weather]);
+  text(x,y+383,"DISPLAY & CONTROLS",18,peach,MONO);
+  row(FULL,x,y+398,"Display",fullScreen?"Fullscreen":"Windowed");
+  row(HUD,x,y+452,"HUD",nullptr,hud);
+  row(INVERT,x,y+506,"Invert mouse Y",nullptr,invertLook);
+  row(TOGGLE,x,y+560,"Split screen",nullptr,split);
+  char s[32];sprintf(s,"%.2fx",sensitivity);
+  row(SENSE,x,y+614,"Look sensitivity",s);
+  text(engine,y+228,"ENGINE",18,peach,MONO);
+  const int ids[]={MERGE_T,LAYERS_T,GPUCULL_T,STREAM_T,LIFE_T,FIRE_T,CARS_T,SAVE_T};
+  const char* labels[]={"Merge adjacent surfaces","Building layers","GPU culling","Tile streaming",
+                        "Traffic and crowd density","Fire spread","Vehicle damage and handling","Save checks"};
+  const bool on[]={Merge06::enabled,Layers06::enabled,GpuCull06::enabled,Stream06::enabled,
+                   NpcDensity06::enabled,Fire06::enabled,Cars06::enabled,Save06::enabled};
+  for(int i=0;i<8;i++)row(ids[i],engine,y+244+i*53,labels[i],nullptr,on[i]);
+  quad(x,y+686,w,1,0x314858);
+  text(x,y+733,"Arrow keys to move     /     Enter to select",19,pale);
  }else if(page==HELP){
   const char* lines[]={
    "WASD    Move or drive      Shift    Faster","Right drag or arrows    Look around","F    Walk / fly      Q / E    Down / up","V    Enter or exit car      Space    Jump / brake","G    Bus, boat, train or lift      PgUp / Dn    Floor","1 - 9    Visit places      5    Live collapse","F5 / F6   Wheels     Z    Sandbox     M    Map","Click or X    Use tool      Wheel    Size","T    Collapse building      B    Slow motion","Ctrl F5   Save     F9   Load     Ctrl F6   Replay","P / Esc    Pause      F11    Fullscreen",
@@ -496,7 +536,7 @@ void panel(){
   text(x,y+246,"Unsaved changes will be lost.",22,pale);
   button(BACK,x,y+325,w,65,"Cancel");button(ACCEPT,x,y+404,w,65,question==EXIT?"EXIT GAME":"RESET CITY",false,true,26);
  }
- if(page!=PAUSE&&page!=CONFIRM)button(BACK,x+w-169,y+(page==SETTINGS?722:643),169,48,"Back    Esc");
+ if(page!=PAUSE&&page!=CONFIRM)button(BACK,x+w-169,y+(page==SETTINGS?702:643),169,48,"Back    Esc");
 }
 void paint(){project();count=0;if(page==HOME)home();else if(page==WHEEL)wheelPaint();else panel();glDisable(0xbe2);}
 void hudPaint(float fps){
