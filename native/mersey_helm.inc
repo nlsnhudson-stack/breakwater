@@ -40,7 +40,9 @@ static bool valid(const Motion& m,int vessel){
 }
 static V right(V f){return {-f.z,0,f.x};}
 struct Contact {V normal,local;float depth;};
-static bool blocked(V p,V f,U type,Contact& hit){
+static bool blocked(V p,V f,int vessel,Contact& hit,V travel={}){
+ const auto& craft=MarineKit::craft(vessel);
+ U type=craft.type;
  V r=right(f),at=p-merseyOrigin;
  float l=MarineKit::length[type],w=MarineKit::beam[type];
  // Use the full range of bob in the clearance test so a stationary boat
@@ -49,29 +51,56 @@ static bool blocked(V p,V f,U type,Contact& hit){
  V extent={ab(f.x)*l+ab(r.x)*w,(hi-lo)*.5f,ab(f.z)*l+ab(r.z)*w};
  V centre={p.x,waterline()+(hi+lo)*.5f,p.z};
  hit={};
- query(centre,extent,[&](int row){
+ // The cuboid is for the query only. The bow tapers, and most of the
+ // air under a bridge has nothing to hit. Sweep each actual panel over
+ // the substep, including a mast or a railing thinner than the travel.
+ V motion={travel.x,0,travel.z};
+ V extra={ab(motion.x)*.5f,0,ab(motion.z)*.5f};
+ query(centre-motion*.5f,extent+extra,[&](int row){
   const Box& b=boxes[row];
   V h=b.s*.5f,d=p-b.p;
-  // Separating axes of the static box and the rotated hull. The bounds
-  // query alone would snag a diagonal vessel metres away from a pier.
-  float depth=1.e6f;V normal={};
-  auto axis=[&](V n,float reach){
-   float side=dot(d,n),overlap=reach-ab(side);
-   if(overlap<=0)return false;
-   if(overlap<depth){depth=overlap;normal=side<0?-n:n;}
-   return true;
-  };
-  if(!axis({1,0,0},extent.x+h.x)||!axis({0,0,1},extent.z+h.z)||
-     !axis(f,l+ab(f.x)*h.x+ab(f.z)*h.z)||!axis(r,w+ab(r.x)*h.x+ab(r.z)*h.z)||
-     depth<=hit.depth)return;
-  // On parallel faces use the nearest point on the pier. On an oblique
-  // approach the support corner is the first part to touch.
-  V nearPoint={clamp(d.x,-h.x,h.x)-d.x,0,clamp(d.z,-h.z,h.z)-d.z};
-  auto station=[&](V axis,float half){
-   float n=dot(normal,axis);
-   return ab(n)<.001f?clamp(dot(nearPoint,axis),-half,half):(n>0?-half:half);
-  };
-  hit={normal,{station(f,l),clamp(.16f,-h.y-d.y,h.y-d.y),station(r,w)},depth};
+  float along=dot(d,f),across=dot(d,r);
+  float alongH=ab(f.x)*h.x+ab(f.z)*h.z,acrossH=ab(r.x)*h.x+ab(r.z)*h.z;
+  float dx=dot(motion,f),dz=dot(motion,r);
+  if(ab(along-.5f*dx)>=l+alongH+.5f*ab(dx)||ab(across-.5f*dz)>=w+acrossH+.5f*ab(dz))return;
+  float y=waterline()-b.p.y;
+  for(U j=0;j<craft.count;j++){
+   auto& panel=MarineKit::panel(vessel,j);
+   V q=panel.p,k=panel.size*.5f;
+   if(ab(y+q.y)>=h.y+k.y+.06f||
+      ab(along+q.x-.5f*dx)>=k.x+alongH+.5f*ab(dx)||
+      ab(across+q.z-.5f*dz)>=k.z+acrossH+.5f*ab(dz))continue;
+   V delta=d+f*q.x+r*q.z;
+   float enter=-1.f,leave=1.f,inside=1.e6f;
+   V normal={},embedded={};
+   auto axis=[&](V n,float end,float shift,float reach){
+    float start=end-shift;
+    float overlap=reach-ab(end);
+    if(overlap<inside){inside=overlap;embedded=end<0?-n:n;}
+    if(ab(start)>=reach){
+     float sign=start<0?-1.f:1.f;
+     if(sign*end>=reach)return false;
+     float at=(sign*reach-start)/shift;
+     if(at>enter){enter=at;normal=n*sign;}
+    }
+    if(ab(end)>=reach)leave=mn(leave,((end<0?-reach:reach)-start)/shift);
+    return enter<leave;
+   };
+   if(!axis(f,along+q.x,dx,k.x+alongH)||!axis(r,across+q.z,dz,k.z+acrossH)||
+      !axis({1,0,0},delta.x,motion.x,h.x+ab(f.x)*k.x+ab(r.x)*k.z)||
+      !axis({0,0,1},delta.z,motion.z,h.z+ab(f.z)*k.x+ab(r.z)*k.z))continue;
+   // For a previously embedded face, allow an unobstructed retreat.
+   if(enter<0)normal=embedded;
+   float depth=enter<0?inside:-(1-enter)*dot(normal,motion);
+   if(depth<=hit.depth)continue;
+   V at=delta-motion*(enter<0?0.f:1.f-enter);
+   V nearPoint={clamp(at.x,-h.x,h.x)-at.x,0,clamp(at.z,-h.z,h.z)-at.z};
+   auto station=[&](V axis,float half){
+    float n=dot(normal,axis);
+    return ab(n)<.001f?clamp(dot(nearPoint,axis),-half,half):(n>0?-half:half);
+   };
+   hit={normal,{q.x+station(f,k.x),clamp(-d.y,q.y-k.y,q.y+k.y),q.z+station(r,k.z)},depth};
+  }
  });
  if(hit.depth>0)return true;
  if(!merseyMode){
@@ -112,7 +141,7 @@ static bool blocked(V p,V f,U type,Contact& hit){
 }
 static bool clear(const Motion& m,int vessel){
  Contact hit;
- return valid(m,vessel)&&!blocked(m.p,m.dir,MarineKit::craft(vessel).type,hit);
+ return valid(m,vessel)&&!blocked(m.p,m.dir,vessel,hit);
 }
 static Impact step(Motion& m,int vessel,float throttle,float rudder,bool brake,float power,float dt){
  U type=MarineKit::craft(vessel).type;
@@ -144,7 +173,7 @@ static Impact step(Motion& m,int vessel,float throttle,float rudder,bool brake,f
   velocity-=r*(dot(velocity,r)*h/(s.lag*.52f+h));
   V next=m.p+velocity*h;
   Contact hit;
-  if(blocked(next,f,type,hit)){
+  if(blocked(next,f,vessel,hit,next-m.p)){
    V n=hit.normal;
    float spin=m.yaw*dot(n,r*hit.local.x-f*hit.local.z);
    float inward=mn(0,dot(velocity,n)),closing=-dot(velocity,n)-spin;
@@ -156,7 +185,7 @@ static Impact step(Motion& m,int vessel,float throttle,float rudder,bool brake,f
    if(spin<0)m.yaw*=.16f;
    float push=hit.depth>0?hit.depth:mx(0,closing)*h;
    next+=n*(mn(.85f,push)+.006f);
-   if(blocked(next,f,type,hit)){
+   if(blocked(next,f,vessel,hit)){
     // Two simultaneous faces at a corner. Retain the last safe pose.
     next=m.p;f=m.dir;r=right(f);velocity={};m.yaw=0;
    }
