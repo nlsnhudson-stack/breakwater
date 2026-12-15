@@ -1,4 +1,4 @@
-// Kingshaven manual boats. Coordinates follow Actors::Model, +X forward,
+// Kingshaven and Thames boats. Coordinates follow Actors::Model, +X forward,
 // +Z starboard. Keep all momentum here so a tape restore resumes the turn.
 namespace Helm {
 struct Motion {V p,dir;float speed,sway,yaw,phase;};
@@ -16,17 +16,25 @@ constexpr Spec hulls[]={
  { 88.f,  9.f,6.8f,236.f, .57f,.46f,1.11f}, // tug
  {410.f,  8.f,3.8f,365.f, .18f,1.2f,1.17f}, // barge
  {14500, 12.f,5.f, 7685, .067f,2.3f,3.5f},  // cruise liner
- {11000,  9.f,4.f, 4620, .052f,2.9f,3.5f}   // cargo ship
+ {11000,  9.f,4.f, 4620, .052f,2.9f,3.5f},  // cargo ship
+ { 82.f, 11.f,5.f,170.f, .36f,.71f,1.50f}   // trawler
 };
 constexpr float waterY=-1.19f,tau=6.283185307f;
+static float waterline(){return merseyMode?merseyOrigin.y+waterY:-4.f;}
+// London uses the cut banks in london.bin. The final bank tiles end
+// at different east and west coordinates. Limit navigation at the ends
+// of the modelled river, even though the water shader extends further.
+constexpr float west=-5960,east=6280,north=-320,south=800;
+static bool thames(V p){return p.x>west&&p.x<east&&p.z>north&&p.z<south;}
 static float mass(int vessel){return hulls[MarineKit::craft(vessel).type].tonnes;}
 static float top(int vessel){return hulls[MarineKit::craft(vessel).type].ahead;}
 static bool valid(const Motion& m,int vessel){
  // Disk records can precede restoration of their own world edits.
  V at=m.p-merseyOrigin;
  namespace Lines=HighStreet::Haven::Lines;
- return U(vessel)<MarineKit::first+2&&ab(at.x)<Lines::westEast&&at.z> -Lines::northLimit&&
-   at.z<Lines::southLimit&&ab(at.y-waterY)<.08f&&
+ bool bounds=merseyMode?U(vessel)<MarineKit::first+3&&ab(at.x)<Lines::westEast&&
+   at.z> -Lines::northLimit&&at.z<Lines::southLimit:U(vessel)<MarineKit::first&&thames(m.p);
+ return bounds&&ab(m.p.y-waterline())<.08f&&
    ab(m.dir.y)<.001f&&ab(dot(m.dir,m.dir)-1)<.002f&&ab(m.speed)<=45&&ab(m.sway)<=20&&
    ab(m.yaw)<=3&&m.phase>=0&&m.phase<tau;
 }
@@ -39,7 +47,7 @@ static bool blocked(V p,V f,U type,Contact& hit){
  // cannot become trapped under a deck as the rendered waterline changes.
  float hi=MarineKit::height[type]+.06f,lo=-hulls[type].draft-.06f;
  V extent={ab(f.x)*l+ab(r.x)*w,(hi-lo)*.5f,ab(f.z)*l+ab(r.z)*w};
- V centre={p.x,merseyOrigin.y+waterY+(hi+lo)*.5f,p.z};
+ V centre={p.x,waterline()+(hi+lo)*.5f,p.z};
  hit={};
  query(centre,extent,[&](int row){
   const Box& b=boxes[row];
@@ -66,6 +74,18 @@ static bool blocked(V p,V f,U type,Contact& hit){
   hit={normal,{station(f,l),clamp(.16f,-h.y-d.y,h.y-d.y),station(r,w)},depth};
  });
  if(hit.depth>0)return true;
+ if(!merseyMode){
+  // The query above covers both banks, pilings and the underside of
+  // each bridge. At the open map edges test the entire rotated hull.
+  auto edge=[&](V n,float depth){
+   if(depth<0)return false;
+   auto arm=[](float d,float size){return d>0?-size:d<0?size:0.f;};
+   hit={n,{arm(dot(n,f),l),.16f,arm(dot(n,r),w)},depth};
+   return true;
+  };
+  return edge({1,0,0},west+extent.x-p.x)||edge({-1,0,0},p.x+extent.x-east)||
+         edge({0,0,1},north+extent.z-p.z)||edge({0,0,-1},p.z+extent.z-south);
+ }
  // Water is a map-local mask. Sample the perimeter, including both ends
  // of the longest hull, even where a destructible quay has been removed.
  using HighStreet::Haven::Lines::navigable;
@@ -104,7 +124,7 @@ static Impact step(Motion& m,int vessel,float throttle,float rudder,bool brake,f
   float h=mn(dt,1.f/60);dt-=h;
   m.phase+=h*(1.42f-.25f*s.lag);
   if(m.phase>=tau)m.phase-=tau;
-  m.p.y=merseyOrigin.y+waterY+.06f*sinf(m.phase+vessel);
+  m.p.y=waterline()+.06f*sinf(m.phase+vessel);
   // Linear drag near rest and wave drag at speed. Reverse gear provides
   // less thrust. Braking counters present motion without selecting reverse.
   float ratio=ab(m.speed)/(m.speed<0?s.astern:s.ahead);

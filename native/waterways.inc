@@ -107,8 +107,12 @@ bool pierOpen(const Pier& p){
 }
 void step(float dt){
  for(int j=0;j<nShips;j++){
+  if(Live::Thames::loose(j))continue;
   auto& c=boats[j];auto& l=lanes[c.lane];auto& a=states[berth+j];auto& damage=dents[berth+j];
-  int ahead=j+1==int(l.start+l.crafts)?int(l.start):j+1;
+  // A boat that has left its lane no longer holds a place in the queue.
+  int ahead=j;
+  do{ahead=ahead+1==int(l.start+l.crafts)?int(l.start):ahead+1;}
+  while(ahead!=j&&Live::Thames::loose(ahead));
   float gap=ahead==j?l.length:wrap(states[berth+ahead].t-a.t,l.length)-length[c.type]-length[boats[ahead].type];
   float m=mass[c.type],target=l.speed*pace[c.type],landing=1.e8f;
   if(damage.disabled)target=0;

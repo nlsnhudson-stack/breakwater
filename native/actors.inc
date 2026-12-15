@@ -6,6 +6,7 @@
 // explodes inside Actors::update can shed its panels as physical debris
 // through the same recorded edit path as an impact.
 namespace Live { static void release06(V ground,V f,float speed,U mesh,U mask,U rgb); }
+namespace Live::Thames {static bool loose(int j);static void draw(int j,float d2);}
 namespace Actors {
 struct Route { U first,count;float duration,radius;V centre; };
 struct PointKey { V pos;float t; };
@@ -543,7 +544,8 @@ int trafficRay(V origin,V dir,float& limit,V& normal){
  // before testing separate cabin and body bounds in the moving frame.
  int found=-1;float best=mn(170,limit);V N={};
  for(int i=firstCar();i<endCars();i++){
-  if(i==riding)continue;
+  // Ship panels are picked by Marine::trace, including any live cuts.
+  if(i==riding||(!streetMode&&i>=Passage::berth))continue;
   const auto&a=states[i];V rel=a.p-origin;
   if(a.hidden||sq(rel)>(best+25)*(best+25))continue;
   U k=seeds[i].kind;
@@ -557,7 +559,6 @@ int trafficRay(V origin,V dir,float& limit,V& normal){
   if(ride.drop)v.y-=v.x*ride.pitch+v.z*ride.lean;
   float belt=k==1||k==3?height:k==7?.85f:k==8?1.18f:1.04f;
   bool hit=streetMode?Coach::Street::ray(Coach::type06(k),dents[i].missing,p,v,best,n):
-   k>=12?Passage::probe(i-Passage::berth,p,v,best,n):
    rayBox(p,v,{0,(belt+.12f)*.5f,0},{length,(belt-.12f)*.5f,w},best,n);
   if(!streetMode&&k<12&&height>belt&&rayBox(p,v,{-.27f,(height+belt)*.5f,0},{1.61f,(height-belt)*.5f,w*.91f},best,n))hit=true;
   if(hit){
@@ -1821,7 +1822,8 @@ void draw(){
   if(pedestrian){walkModel(m,src,a,d<75*75,Passage::patterns[i-nFleet]);people++;}
   else{
    if(rail)train(m,src,a,d<260*260);
-   else{m.damage=dents+i;if(Cars06::ship(src.kind)){Passage::draw(m,a,i-Passage::berth,d);if(d<92*92)shipTitle(m,i-Passage::berth);}else vehicle(m,src,a,d<185*185);}
+   else if(Cars06::ship(src.kind))Live::Thames::draw(i-Passage::berth,d);
+   else{m.damage=dents+i;vehicle(m,src,a,d<185*185);}
    vehicles++;
   }
  }

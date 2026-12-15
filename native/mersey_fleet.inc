@@ -1,5 +1,6 @@
 // One fleet owns ship traffic, the helm, moving interiors and flood damage.
 // Included in Live after ray and service controls, before the edit dispatcher.
+namespace Thames {static Actors::Helm::Motion scheduled(int j);static void publish();}
 namespace Marine {
 namespace Lines=HighStreet::Haven::Lines;
 namespace Kit=Actors::MarineKit;
@@ -7,8 +8,12 @@ namespace Helm=Actors::Helm;
 namespace Hull=Actors::Hull;
 #include "mersey_on_deck.inc"
 constexpr int count=Lines::boats+4;
-constexpr const char* names[]={"Open launch","Motor cruiser","River clipper","Tour boat","Harbour tug","Freight barge","Cruise liner","Cargo ship"};
-static int vessel(int j){return j<Lines::boats?Lines::vessel(j):Kit::first+(j>=Lines::boats+2);}
+constexpr int capacity=count>Actors::Passage::nShips?count:Actors::Passage::nShips;
+static_assert(capacity<=80,"marine hit IDs must precede car IDs");
+static bool enabled(){return merseyMode||!streetMode;}
+static int total(){return merseyMode?count:Actors::Passage::nShips;}
+constexpr const char* names[]={"Open launch","Motor cruiser","River clipper","Tour boat","Harbour tug","Freight barge","Cruise liner","Cargo ship","Fishing trawler"};
+static int vessel(int j){return !merseyMode?j:(j==21||j==24)?Kit::first+2:j<Lines::boats?Lines::vessel(j):Kit::first+(j>=Lines::boats+2);}
 static int type(int j){return Kit::craft(vessel(j)).type;}
 struct Boat {
  Helm::Motion m;
@@ -20,21 +25,22 @@ struct Seat {
  Walker walk;
  float offset,pitch;
 };
-struct Fleet {Seat seat;Boat boats[count];};
+struct Fleet {Seat seat;Boat boats[capacity];};
 static Fleet fleet,checkpoint;
 static int stamp=-1;
 static float throttle,rudder;
 static bool brake;
 static int pilot(){return fleet.seat.driver-1;}
-static bool active(){return merseyMode&&fleet.seat.driver;}
+static bool active(){return enabled()&&fleet.seat.driver;}
 static bool relevant(){
- if(!merseyMode)return false;
+ if(!enabled())return false;
  for(auto& b:fleet.boats)if(b.freeHull||b.damage.count)return true;
  return false;
 }
 static void release(){fleet.seat={};throttle=rudder=0;brake=false;}
 static void reset(){release();fleet={};stamp=-1;Hull::clear();}
 static Helm::Motion scheduled(int j,int tick){
+ if(!merseyMode)return Thames::scheduled(j);
  float t=tick/60.f;
  if(j<Lines::boats){
   auto a=Lines::ship(j,t);
@@ -53,7 +59,7 @@ static Helm::Motion scheduled(int j,int tick){
 }
 static void sync(int tick){
  if(stamp==tick)return;
- for(int j=0;j<count;j++)if(!fleet.boats[j].freeHull)fleet.boats[j].m=scheduled(j,tick);
+ for(int j=0;j<total();j++)if(!fleet.boats[j].freeHull)fleet.boats[j].m=scheduled(j,tick);
  stamp=tick;
 }
 static V xyz(const Boat& b,V p){return b.m.dir*p.x+V{0,p.y,0}+Helm::right(b.m.dir)*p.z;}
@@ -73,13 +79,13 @@ static void draw(){
 }
 // Small negative hit IDs never overlap cars, structure owners or terrain.
 static int tag(int j){return -20-j;}
-static bool tagged(int row){return row<=-20&&row> -20-count;}
+static bool tagged(int row){return row<=-20&&row> -20-total();}
 static int slot(int row){return -20-row;}
 static int trace(V o,V d,float& limit,V& normal,bool ignoreDriver=false){
- if(!merseyMode)return -1;
+ if(!enabled())return -1;
  sync(simTick);
  int nearest=-1;
- for(int j=0;j<count;j++){
+ for(int j=0;j<total();j++){
   if(ignoreDriver&&j==pilot())continue;
   auto& b=fleet.boats[j];if(Hull::sunk(b.damage))continue;
   V delta=o-b.m.p;
@@ -94,7 +100,7 @@ static int trace(V o,V d,float& limit,V& normal,bool ignoreDriver=false){
  return nearest;
 }
 static bool cut(int j,V q,float radius){
- if(!merseyMode||replay||U(j)>=count)return false;
+ if(!enabled()||replay||U(j)>=U(total()))return false;
  auto& b=fleet.boats[j];int v=vessel(j);
  if(!Hull::hit(b.damage,v,q,radius))return false;
  b.freeHull=1;Hull::shed(b.damage,v,model(b),b.m.speed);
@@ -102,14 +108,14 @@ static bool cut(int j,V q,float radius){
  return true;
 }
 static bool hit(int row,V p,float radius){
- if(!tagged(row)||!merseyMode)return false;
+ if(!tagged(row)||!enabled())return false;
  int j=slot(row);auto& b=fleet.boats[j];
  return cut(j,relative(b,p-b.m.p),radius);
 }
 static void blast(V p,float radius){
- if(!merseyMode||replay||radius<.5f)return;
+ if(!enabled()||replay||radius<.5f)return;
  sync(simTick);
- for(int j=0;j<count;j++){
+ for(int j=0;j<total();j++){
   auto& b=fleet.boats[j];V d=p-b.m.p;
   if(len(d)<Kit::length[type(j)]+Kit::height[type(j)]+radius)
    cut(j,relative(b,d),radius);
@@ -177,12 +183,12 @@ static void follow(){
  user.pitch=seat.walk.deck?seat.walk.pitch:seat.pitch;user.mode=0;user.grounded=false;user.v=user.vy=0;
 }
 static void advance(){
- if(!merseyMode)return;
+ if(!enabled())return;
  constexpr float dt=1.f/60;
  sync(simTick);
  if(active()&&(user.mode!=0||Flight::active()||watching||len(user.eye-station(pilot()))>1.25f))release();
  sync(simTick+1);
- for(int j=0;j<count;j++){
+ for(int j=0;j<total();j++){
   auto& b=fleet.boats[j];if(!b.freeHull||Hull::sunk(b.damage))continue;
   if(b.delay)b.delay--;
   int v=vessel(j);
@@ -193,21 +199,23 @@ static void advance(){
    if(hit.speed>0)crash(j,hit.local,hit.speed);
   }
  }
- for(int i=0;i<count;i++)if(fleet.boats[i].freeHull)
-  for(int j=0;j<count;j++)if(i!=j&&(j>i||!fleet.boats[j].freeHull))pair(i,j);
+ for(int i=0;i<total();i++)if(fleet.boats[i].freeHull)
+  for(int j=0;j<total();j++)if(i!=j&&(j>i||!fleet.boats[j].freeHull))pair(i,j);
+ if(!merseyMode)Thames::publish();
  if(active()){
   int j=pilot();auto& b=fleet.boats[j];
-  if(Hull::sunk(b.damage)||station(j).y<-1.54f){
+  if(Hull::sunk(b.damage)||station(j).y<Helm::waterline()-.35f){
    V p=b.m.p;release();face(p+V{0,8,0}-b.m.dir*(Kit::length[type(j)]+9),p);
-   notice("Vessel lost    /    M   Boats");
+   notice(merseyMode?"Vessel lost    /    M   Boats":"Vessel lost    /    Free camera");
   }else follow();
  }
 }
 static void board(int j){
- sync(simTick);if(U(j)>=count||Hull::sunk(fleet.boats[j].damage))return;
+ sync(simTick);if(U(j)>=U(total())||Hull::sunk(fleet.boats[j].damage))return;
  alight();release();watching=false;third06[0]=false;
  fleet.seat.driver=j+1;fleet.seat.pitch=-.072f;fleet.boats[j].freeHull=1;
- follow();notice(type(j)>=6?"WASD   Helm     G   Explore decks     C   View     V   Leave":"WASD   Helm     Space   Brake     C   View     V   Leave");
+ follow();notice(!merseyMode?"Thames   /   WASD helm   G deck   C view   V leave":
+  type(j)>=6?"WASD   Helm     G   Explore decks     C   View     V   Leave":"WASD   Helm     Space   Brake     C   View     V   Leave");
 }
 static void depart(bool freeView){
  int j=pilot();auto& b=fleet.boats[j];
@@ -215,7 +223,7 @@ static void depart(bool freeView){
  if(!freeView)for(int k=0;k<9;k++)for(int side=-1;side<=1;side+=2){
   V p=b.m.p+Helm::right(b.m.dir)*(side*(Kit::beam[type(j)]+1.f+k*.56f));
   float y=level(p+V{0,4.3f,0},4);
-  if(y<-.76f||overlap({p.x,y+.97f,p.z},{.32f,.93f,.32f}))continue;
+  if(y<Helm::waterline()+.43f||overlap({p.x,y+.97f,p.z},{.32f,.93f,.32f}))continue;
   user.eye={p.x,y+1.69f,p.z};user.mode=1;user.grounded=true;notice("Ashore");return;
  }
  float r=Kit::length[type(j)];
@@ -244,56 +252,65 @@ static Camera view(){
 namespace Marine {
 // Optional BWC8 extension. Static ship models are never serialised.
 constexpr U signature=0x314e5641;
+// Only the active district's slots go on disk. Kingshaven's original
+// records retain their size even when Thames needs a larger live array.
+static U bytes(){return U(sizeof(Seat)+sizeof(Boat)*total());}
 static bool write(H f){
- if(!merseyMode)return true;
+ if(!enabled()||(!merseyMode&&!relevant()))return true;
  sync(simTick);
- U header[]={signature,sizeof(Fleet),count};
- return put(f,header,sizeof header)&&put(f,&fleet,sizeof fleet);
+ U header[]={signature,bytes(),U(total())};
+ return put(f,header,sizeof header)&&put(f,&fleet,bytes());
 }
 static bool read(H f,const char* path){
  checkpoint={};
  if(Save06::atPayloadEnd(f,path))return true;
  U header[3];
- if(!merseyMode||!get(f,header,sizeof header)||header[0]!=signature||header[1]!=sizeof(Fleet)||
-    header[2]!=count||!get(f,&checkpoint,sizeof checkpoint)||!Save06::atPayloadEnd(f,path))return false;
+ if(!enabled()||!get(f,header,sizeof header)||header[0]!=signature||header[1]!=bytes()||
+    header[2]!=U(total())||!get(f,&checkpoint,bytes())||!Save06::atPayloadEnd(f,path))return false;
  auto& s=checkpoint.seat;
- if(U(s.driver)>count||U(s.inside)>1||!(ab(s.offset)<12&&ab(s.pitch)<1.58f)||
+ if(U(s.driver)>U(total())||U(s.inside)>1||!(ab(s.offset)<12&&ab(s.pitch)<1.58f)||
     !validWalker(s.walk,s.driver?vessel(s.driver-1):0))return false;
- for(int j=0;j<count;j++){
+ for(int j=0;j<total();j++){
   auto& b=checkpoint.boats[j];int v=vessel(j);
-  if(U(b.freeHull)>1||U(b.delay)>20||!Hull::valid(b.damage,v)||!Helm::valid(b.m,v))return false;
-  if(!b.freeHull&&(s.driver==j+1||b.damage.count))return false;
+  if(U(b.freeHull)>1||U(b.delay)>20||!Hull::valid(b.damage,v))return false;
+  if(!b.freeHull&&(s.driver==j+1||b.damage.count||Hull::sunk(b.damage)))return false;
+  // Original London saves can contain already disabled traffic below
+  // the waterline. Scheduled actors come from Transit06 during restore.
+  if((b.freeHull||merseyMode)&&!Helm::valid(b.m,v))return false;
   if(s.driver==j+1&&Hull::sunk(b.damage))return false;
  }
  return true;
 }
 static void restore(){
- if(!merseyMode)return;
- Hull::clear();fleet=checkpoint;stamp=-1;sync(simTick);follow();
+ if(!enabled())return;
+ Hull::clear();fleet=checkpoint;stamp=-1;sync(simTick);
+ if(!merseyMode)Thames::publish();
+ follow();
 }
 // Lazy tracks, one only for each vessel that has left its scheduled route.
 // Unchanged ships are recovered exactly from the fixed clock.
 template<int N>struct TapeTrack {
- struct Frame{int stamp;U mask[2];Seat seat;};
- Frame frames[N];Boat* history[count];
+ struct Frame{int stamp;U mask[(capacity+31)/32];Seat seat;};
+ Frame frames[N];Boat* history[capacity];
  void record(){
   int i=simTick%N;auto& f=frames[i];f={};f.stamp=simTick;
-  if(!merseyMode)return;
+  if(!enabled())return;
   f.seat=fleet.seat;
-  for(int j=0;j<count;j++)if(fleet.boats[j].freeHull){
+  for(int j=0;j<total();j++)if(fleet.boats[j].freeHull){
    if(!history[j])history[j]=make<Boat>(N);
    history[j][i]=fleet.boats[j];f.mask[j/32]|=1u<<(j%32);
   }
  }
  void show(){
-  if(!merseyMode)return;
+  if(!enabled())return;
   int i=simTick%N;auto& f=frames[i];if(f.stamp!=simTick)return;
   fleet.seat=f.seat;
-  for(int j=0;j<count;j++){
+  for(int j=0;j<total();j++){
    if(f.mask[j/32]&(1u<<(j%32)))fleet.boats[j]=history[j][i];
    else if(fleet.boats[j].freeHull)fleet.boats[j]={};
   }
   stamp=-1;sync(simTick);
+  if(!merseyMode)Thames::publish();
  }
 };
 }

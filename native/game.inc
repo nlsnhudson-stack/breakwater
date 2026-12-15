@@ -149,6 +149,7 @@ int ray(V o,V dir,float &dist,V &normal,const Flight::State* skip=nullptr){
 #include "services.inc"
 #include "save06.inc"
 #include "mersey_fleet.inc"
+#include "thames_fleet.inc"
 Camera walkView06(Camera eye,int who,float range=3.05f){
  // Feet follow the surface immediately. Ease the eye independently,
  // and shorten upward offsets underneath a low ceiling.
@@ -371,7 +372,7 @@ void tick(){
   Tape::before();
   if(!isTest&&user.mode==2&&!Flight::active()&&!serviceBusy())travel(1.f/60,throttleInput,steeringInput,boostInput,brakeInput);
   if(streetMode)streetSlideCars(1.f/60);
-  Flight::step(1.f/60);Toy::step();Marine::advance();
+  Flight::step(1.f/60);Toy::step();if(merseyMode)Marine::advance();
  }
  if(live||replay)Holiday::step();
  #ifdef TEST_NATIVE06
@@ -383,7 +384,9 @@ void tick(){
  Monitor06::frame.physics+=1000*(afterPhysics-beforePhysics);
  Monitor06::frame.contacts+=Phys::contacts;
  #endif
- Actors::update(1.f/60,user.eye);Fire06::step(1.f/60,simTick);
+ Actors::update(1.f/60,user.eye);
+ if(live&&!streetMode)Marine::advance();
+ Fire06::step(1.f/60,simTick);
  #ifdef TEST_NATIVE06
  Monitor06::frame.traffic+=1000*(now()-afterPhysics);
  #endif
@@ -698,7 +701,7 @@ void inputSample06(float dt){
  if(watching){Camera c=Sleigh::chase(true);user.eye=c.eye;if(keys['W']||keys['S']||keys['A']||keys['D']||pressed['F']||pressed['V']||dragX||dragY)Holiday::find();}
  if(pressed['1'])spot(1);if(pressed['2'])spot(2);if(pressed['3'])spot(3);if(pressed['4'])spot(4);if(pressed['6'])spot(6);if(pressed['7'])spot(7);if(pressed['8'])spot(8);if(pressed['9'])spot(9);
  if(Flight::active()){if(!replay)Flight::controls(dt);consume();return;}
- if(merseyMode&&!pause&&!help&&Marine::controls(dt)){consume();return;}
+ if(Marine::enabled()&&!pause&&!help&&Marine::controls(dt)){consume();return;}
  if(merseyMode&&HavenLife::rideInput(dt)){consume();return;}
  if(tap(32768)&&(user.mode==1||serviceBusy())){
   bool busy=serviceBusy();useService();if(serviceBusy()||busy){consume();return;}

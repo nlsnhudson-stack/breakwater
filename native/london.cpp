@@ -428,6 +428,7 @@ namespace Live {
 #include "street_checks.inc"
 #include "mersey_checks.inc"
 #include "mersey_boat_checks.inc"
+#include "thames_checks.inc"
 #include "mersey_santa_checks.inc"
 #if __has_include("mersey_air_checks.inc")
 #include "mersey_air_checks.inc"
@@ -592,6 +593,7 @@ extern "C" void mainCRTStartup(){
  if(!isTest)play();
  #endif
  #if __has_include("mersey_air_checks.inc")
+ else if(opt("--thames-boats"))ThamesQA::run();
  else if(opt("--haven-boats"))FleetQA::run();
  else if(opt("--haven-air"))havenAirChecks();
 #endif

@@ -5,13 +5,13 @@ namespace MarineKit {
 using Passage::Craft;
 using Passage::Part;
 constexpr int first=Passage::nShips;
-constexpr float length[]={4.8f,5,16.7f,14.65f,9.5f,22,71,60};
-constexpr float beam[]={1.46f,1.47f,4.35f,3.75f,3.53f,5.3f,12.06f,10.03f};
-constexpr float height[]={1.72f,2.03f,5.77f,6.44f,6.71f,7.13f,29,20};
-constexpr float mass[]={.68f,.76f,1.52f,1.91f,2.1f,3.1f,9,8};
+constexpr float length[]={4.8f,5,16.7f,14.65f,9.5f,22,71,60,14};
+constexpr float beam[]={1.46f,1.47f,4.35f,3.75f,3.53f,5.3f,12.06f,10.03f,3.75f};
+constexpr float height[]={1.72f,2.03f,5.77f,6.44f,6.71f,7.13f,29,20,8.5f};
+constexpr float mass[]={.68f,.76f,1.52f,1.91f,2.1f,3.1f,9,8,1.78f};
 constexpr int limit=22000;
-static Part parts[2][limit];
-static Craft ocean[2];
+static Part parts[3][limit];
+static Craft ocean[3];
 static void build(int type);
 static const Craft& craft(int v){
  if(v<first)return Passage::boats[v];
@@ -21,7 +21,7 @@ static const Craft& craft(int v){
 static const Part& panel(int v,int j){
  return v<first?Passage::panels[Passage::boats[v].first+j]:parts[v-first][j];
 }
-static V bridge(int type){return type==6?V{37,20.12f,0}:V{-30,15.92f,0};}
+static V bridge(int type){return type==8?V{5.2f,3.11f,0}:type==6?V{37,20.12f,0}:V{-30,15.92f,0};}
 constexpr U white=0xf6f2df,cream=0xe7debf,blue=0x123552,red=0xad4131,ochre=0xe2a645,
  grey=0x56606a,slate=0x263545,iron=0x34414b,teak=0xac7647,walnut=0x673f2b,brass=0xd9ae5f,
  aqua=0x178889,sea=0x336075,ink=0x132434,glass=0x7da7b6,lampGlass=0xffdb92;
@@ -128,6 +128,7 @@ struct Yard {
  }
  void liner();
  void merchant();
+ void trawler();
 };
 void Yard::liner(){
  shell(71,11.93f,4.8f,blue);
@@ -324,9 +325,157 @@ void Yard::merchant(){
   box(31,12.49f,s*5.2f,.64f,.27f,.61f,grey);
  }
 }
+void Yard::trawler(){
+ // Stern trawler. Tight buttocks, fuller working waist and high flared
+ // bow. The blue topsides and red bottom meet on a continuous band of
+ // steel plating crossing the waterline, not a solid hull interior.
+ constexpr U hull=0x17466a,green=0x307569,orange=0xf07a28,net=0x487a62;
+ for(int i=0;i<56;i++){
+  float x=.5f*i-13.75f;
+  float bow=clamp((x-8.25f)/5.75f,0,1),aft=clamp((-x-10.25f)/3.75f,0,1);
+  float w=3.735f-3.59f*bow*bow-.87f*aft*aft;
+  float rail=.71f+.68f*bow;
+  box(x,1.245f,0,.5f,.205f,2*w,green);
+  box(x,-1.5f,0,.5f,.19f,1.38f*w,red);
+  for(int s=-1;s<=1;s+=2){
+   box(x,-1.36f,s*w*.74f,.5f,.53f,w*.29f,red);
+   box(x,-.841f,s*w*.876f,.5f,.99f,w*.216f,red);
+   box(x,.14f,s*(w-.121f),.5f,1.12f,.241f,hull);
+   box(x,1.083f,s*(w-.059f),.5f,.136f,.124f,ochre);
+   box(x,1.45f,s*(w-.106f),.5f,rail,.204f,hull);
+   box(x,1.45f+rail,s*(w-.12f),.5f,.084f,.25f,white);
+   if(i%3==1&&bow<.81f)box(x,1.45f,s*(w-.271f),.112f,rail,.174f,cream);
+  }
+  if(i==0||i==55){
+   box(x,-1.34f,0,.23f,2.71f,1.78f*w,hull);
+   box(x,1.45f,0,.21f,rail,2*w,hull);
+  }
+ }
+ // Joined links carry actual tension lines between the gallows,
+ // the hauling drums and the mast. A cut can separate either end.
+ auto line=[&](V a,V b,float width,U hue){
+  V delta=b-a;
+  int n=1+int(len(delta)/(.105f+width));
+  V d=delta/float(n);
+  for(int i=0;i<n;i++){
+   V q=a+d*(i+.5f);
+   box(q.x,q.y-.5f*(ab(d.y)+width),q.z,ab(d.x)+width,ab(d.y)+width,ab(d.z)+width,hue,6);
+  }
+ };
+ for(int s=-1;s<=1;s+=2){
+  box(-12.38f,1.45f,s*2.62f,.38f,5.42f,.35f,ochre);
+  line({-12.38f,5.08f,s*2.62f},{-10.05f,1.51f,s*2.78f},.16f,ochre);
+  line({-12.38f,6.72f,s*2.62f},{2.94f,7.62f,s*1.31f},.048f,iron);
+  box(-12.38f,6.22f,s*1.746f,.36f,.574f,.55f,iron);
+  line({-12.38f,6.32f,s*1.746f},{-8.71f,2.62f,s*1.746f},.06f,cream);
+  // Two net drums share the width of the deck with a clear central run.
+  for(int end=-1;end<=1;end+=2){
+   float z=s*1.77f+end*.908f;
+   box(-8.71f,1.45f,z,.367f,1.201f,.235f,slate);
+   box(-8.71f,2.47f,z,.498f,.294f,.348f,ochre);
+   for(int k=-6;k<=6;k++){
+    float w=2.01f*__builtin_sqrtf(1-.023f*k*k);
+    box(-8.71f,2.51f+k*.151f,z,w,.153f,.116f,ochre);
+   }
+  }
+  for(int i=0;i<22;i++){
+   float t=i*.2855993f;
+   box(-8.71f+.788f*cosf(t),2.441f+.788f*sinf(t),s*1.77f,.225f,.224f,1.724f,i%3?net:green,6);
+   for(int j=-2;j<=2;j++)box(-8.71f+.891f*cosf(t),2.494f+.891f*sinf(t),s*1.77f+j*.326f,.123f,.148f,.057f,j&1?cream:teak,6);
+  }
+  // Lobster pots, orange marker buoys and open iced crates of fish.
+  for(int j=0;j<5;j++){
+   float x=-5.91f+j*.937f;
+   box(x,1.45f,s*2.116f,.861f,.38f,1.27f,j%2?blue:aqua,6);
+   box(x,1.827f,s*2.116f,.781f,.048f,1.139f,cream,6);
+   for(int i=-2;i<=2;i++){
+    box(x+i*.147f,1.874f,s*2.116f,.123f,.111f,.728f,i%2?sea:grey,6);
+    box(x+i*.147f,1.911f,s*(2.521f+.019f*i),.155f,.069f,.128f,grey,6);
+   }
+   box(x,1.977f,s*3.41f,.069f,.303f,.082f,walnut,6);
+   line({x,2.27f,s*3.41f},{x,2.03f,s*3.05f},.051f,cream);
+   box(x,1.481f,s*3.093f,.402f,.538f,.419f,orange,6);
+   box(x,1.734f,s*3.093f,.438f,.121f,.463f,white,6);
+  }
+  for(int i=0;i<3;i++){
+   float x=8.62f+i*1.186f;
+   box(x,1.45f,s*1.753f,1.091f,.71f,1.093f,walnut,6);
+   for(int j=-3;j<=3;j++)box(x+.135f*j,1.46f,s*1.753f,.051f,.763f,1.11f,ochre,6);
+  }
+ }
+ box(-12.38f,6.79f,0,.31f,.318f,6.24f,ochre);
+ box(-12.38f,7.107f,0,.243f,.187f,.245f,lampGlass,lamp);
+ // Open doors down the centre of the aft mess and wheelhouse. Galley
+ // lockers and the dinette are built tight against the cabin sides.
+ box(3.28f,4.123f,0,9.46f,.2f,4.826f,white);
+ box(3.28f,4.322f,0,9.18f,.076f,4.52f,hull);
+ for(int s=-1;s<=1;s+=2){
+  float z=2.208f*s;
+  box(3.28f,1.45f,z,8.86f,1.065f,.156f,white);
+  box(3.28f,3.786f,z,8.86f,.338f,.171f,white);
+  for(int i=0;i<8;i++){
+   float x=-.606f+i*1.109f;
+   box(x,2.51f,z,1.111f,1.28f,.071f,glass,5);
+   box(x-.502f,2.503f,z,.108f,1.302f,.162f,blue);
+  }
+  box(6.487f,4.397f,s*2.048f,.447f,.19f,.227f,s<0?0xe62924:0x41d86d,lamp);
+  for(int j=0;j<2;j++){
+   float x=j?2.916f:-1.114f;
+   box(x,1.45f,1.426f*s,.16f,2.684f,1.451f,cream);
+   if(s==1)box(x,3.59f,0,.162f,.53f,1.41f,white);
+  }
+  box(5.836f,4.011f,s*1.163f,1.477f,.111f,.24f,lampGlass,lamp);
+  seat(1.05f+s*.841f,1.45f,-1.392f,-s,blue,.796f);
+ }
+ box(1.05f,1.45f,-1.392f,.216f,.688f,.199f,iron);
+ box(1.05f,2.13f,-1.392f,1.053f,.089f,1.141f,teak,6);
+ box(1.17f,2.22f,-1.52f,.122f,.137f,.122f,cream,6);
+ box(.925f,1.45f,1.793f,3.276f,.92f,.673f,sea);
+ box(.925f,2.37f,1.793f,3.391f,.09f,.72f,teak,6);
+ box(.65f,2.46f,1.79f,.677f,.043f,.54f,grey);
+ for(int i=0;i<5;i++)box(1.38f+i*.215f,2.46f,1.904f,.17f,.315f,.179f,i%2?ochre:blue,6);
+ // Five glazed wheelhouse panes. Keep the central bearing and eye clear.
+ box(7.642f,1.45f,0,.188f,1.037f,4.38f,white);
+ box(7.642f,3.788f,0,.188f,.342f,4.38f,white);
+ for(int j=-2;j<=2;j++){
+  box(7.642f,2.476f,j*.876f,.074f,1.321f,.88f,glass,5);
+  box(7.642f,2.476f,(j+.5f)*.876f,.147f,1.321f,.078f,blue);
+ }
+ box(6.894f,1.45f,0,.935f,.831f,3.873f,ink);
+ box(6.812f,2.281f,0,1.106f,.106f,3.948f,teak,6);
+ for(int s=-1;s<=1;s+=2){
+  float z=s*1.12f;
+  box(6.809f,2.387f,z,.24f,.568f,.89f,slate);
+  box(6.677f,2.441f,z,.028f,.464f,.796f,s<0?0x205049:sea,7);
+  for(int j=0;j<21;j++){
+   float a=j*.299199f;
+   box(6.652f,2.651f+.169f*sinf(a),z+.168f*cosf(a),.026f,.033f,.032f,s<0?0x8cef71:cream,lamp);
+  }
+  for(int j=-2;j<=2;j++)box(6.449f,2.391f,z+.164f*j,.107f,.065f,.101f,j?iron:orange);
+  seat(4.51f,1.45f,s*1.334f,1,blue,.72f);
+ }
+ box(6.431f,2.387f,0,.167f,.204f,.18f,brass);
+ for(int j=0;j<18;j++){
+  float a=j*.349066f;
+  box(6.319f,2.452f+.249f*sinf(a),.249f*cosf(a),.078f,.088f,.091f,walnut,6);
+ }
+ for(int j=-1;j<=1;j++)box(6.33f,2.469f,j*.147f,.196f,.051f,.178f,brass);
+ // Exhaust stacks, radar scanner, aerials and masthead.
+ for(int s=-1;s<=1;s+=2){
+  box(.18f,4.396f,s*1.462f,.683f,1.573f,.671f,orange);
+  box(.18f,5.969f,s*1.462f,.688f,.364f,.681f,ink);
+  box(5.23f,4.396f,s*1.293f,.084f,2.638f,.084f,grey);
+ }
+ box(2.94f,4.389f,0,.242f,3.881f,.229f,cream);
+ box(2.94f,7.512f,0,.168f,.175f,3.075f,grey);
+ box(2.94f,8.27f,0,.196f,.195f,.197f,lampGlass,lamp);
+ box(2.94f,6.17f,0,.421f,.212f,3.022f,white);
+ box(2.94f,6.371f,0,.223f,.337f,.225f,iron);
+ box(2.94f,6.707f,0,.275f,.167f,2.785f,white);
+}
 static void build(int type){
  int k=type-6;auto& a=ocean[k];a={0,U(type),0,0};
- if(k)Yard{k}.merchant();else Yard{k}.liner();
+ if(k==2)Yard{k}.trawler();else if(k==1)Yard{k}.merchant();else Yard{k}.liner();
  logline("HAVEN OCEAN type=%d panels=%d",type,int(a.count));
 }
 }

@@ -149,7 +149,7 @@ void act(int id){
   int pages=category==0?3:category==2?2:1;
   firstItem=18*((firstItem/18+pages+(id==LESSPAGE?-1:1))%pages);focus=6;return;
  }
- if(id>=DEST&&id<DEST+115){
+ if(id>=DEST&&id<DEST+116){
   int n=id-DEST;if(n>=107)Marine::visit(n-107);else if(n>=101)skiptonTravel(n-101);else havenTravel(n);
   open(NONE);return;
  }

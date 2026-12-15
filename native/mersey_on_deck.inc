@@ -3,7 +3,7 @@
 struct Walker {int deck;V foot;float yaw,pitch;};
 namespace OnDeck {
 struct Landing {const char* name;V foot;float yaw,pitch;};
-constexpr Landing stops[2][6]={
+constexpr Landing stops[3][6]={
  {
   {"Dining room",     {-16.5f,4.8f, 1.05f},  .53f,-.16f},
   {"Saloon bar",      {-28.f, 8.2f, 3.1f },  .58f,-.12f},
@@ -18,10 +18,17 @@ constexpr Landing stops[2][6]={
   {"Container deck",  {-23.6f,4.f,  0.f  },  0.f,  .04f},
   {"Foredeck",        { 52.f, 4.f,  0.f  },  3.14159265f,.18f},
   {"Bridge",          {-34.f,14.2f,-1.8f },  .31f,-.13f}
+ },{
+  {"Stern gantry",   {-11.6f,1.45f,0},   .06f, .11f},
+  {"Net drums",      { -6.4f,1.45f,0},  2.76f,-.22f},
+  {"Fish boxes",     { -3.5f,1.45f,0},  1.57f,-.47f},
+  {"Crew mess",      {   .4f,1.45f,0},  -.91f,-.29f},
+  {"Foredeck",       { 10.8f,1.45f,0},  3.14f, .08f},
+  {"Wheelhouse",     {    4.f,1.45f,0}, 0.f,-.22f}
  }
 };
 constexpr int count=int(sizeof(stops[0])/sizeof(Landing));
-static bool ocean(int vessel){return vessel==Kit::first||vessel==Kit::first+1;}
+static bool ocean(int vessel){return vessel>=Kit::first && vessel<Kit::first+int(sizeof(stops)/sizeof(stops[0]));}
 
 // A standing cylinder against the surviving railings, door jambs, seats,
 // glazing and other panels. Require five points of support across the feet,

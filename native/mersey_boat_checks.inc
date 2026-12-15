@@ -63,7 +63,7 @@ static void run(){
   Menu::act(Menu::DEST+108);benchmark("river",M::pilot(),true);
   logline("BOAT PERFORMANCE PASS");return;
  }
- for(int k=0;k<8;k++){
+ for(int k=0;k<9;k++){
   M::reset();Menu::act(Menu::DEST+107+k);int j=M::pilot();
   check(j>=0&&M::type(j)==k&&M::active(),"menu to live vessel");
   auto& b=M::fleet.boats[j];int v=M::vessel(j);char f[64];
@@ -128,6 +128,6 @@ static void run(){
  logline("BOAT SAVE deck=%d water=%.5f speed=%.4f",M::fleet.seat.walk.deck,Hull::flood(b.damage),b.m.speed);
  waitFrames(40);check(Hull::flood(b.damage)>Hull::flood(saved.boats[j].damage),"resumed ingress");
  Menu::act(Menu::DEST+91);tick();check(!M::active()&&user.mode==1,"Kingshaven travel releases helm");
- logline("BOAT PASS 8 classes 12 deck stops");
+ logline("BOAT PASS 9 classes 18 deck stops");
 }
 }

@@ -9,7 +9,7 @@ static int select(int kind){
  return best;
 }
 static void visit(int kind){
- if(replay||U(kind)>=8)return;
+ if(replay||U(kind)>=9)return;
  if(!merseyMode||Flight::active()||user.mode==2)havenTravel();
  HavenLife::reset();
  int j=select(kind);
@@ -17,12 +17,21 @@ static void visit(int kind){
  board(j);
 }
 static bool wantsBoard(){
- if(active()||user.mode==2||serviceBusy()||Flight::active()||watching||HavenLife::rider.route)return false;
+ if(active()||user.mode==2||Flight::active()||watching||(merseyMode&&HavenLife::rider.route))return false;
  if(!pressed['V']&&!tap(32768))return false;
+ if(Thames::onDeck()){
+  int j=Actors::riding-Actors::Passage::berth;sync(simTick);
+  if(Thames::canPilot(j))board(j);else notice("Helm unavailable");
+  return true;
+ }
+ if(serviceBusy())return false;
  Camera c=getCamera();float d=190;V n;
  ray(c.eye,c.dir,d,n);
  int j=trace(c.eye,c.dir,d,n);
- if(j<0){
+ if(!merseyMode&&j<0){
+  int actor=Deck::nearest(user.eye,4.65f*4.65f);
+  if(actor>=0)j=actor-Actors::Passage::berth;
+ }else if(j<0){
   float best=4.65f;
   for(int k=0;k<count;k++){
    auto& b=fleet.boats[k];if(Hull::sunk(b.damage))continue;
@@ -32,7 +41,7 @@ static bool wantsBoard(){
    if(len(delta)<best){best=len(delta);j=k;}
   }
  }
- if(j<0||station(j).y< -1.36f)return false;
+ if(j<0||station(j).y<Helm::waterline()-.17f||(!merseyMode&&!Thames::canPilot(j)))return false;
  board(j);return true;
 }
 static bool controls(float dt){
@@ -46,6 +55,7 @@ static bool controls(float dt){
   return true;
  }
  if(pressed['C']||tap(16384))seat.inside=!seat.inside;
+ if(!merseyMode&&(pressed['G']||tap(128))){Thames::walk(j);return true;}
  bool next=type(j)>=6&&(pressed['G']||tap(128));
  float dx=dragX*.0036f*sensitivity+dt*(2.f*(!split)*(keys[39]-keys[37])+2.68f*axisPad(pad.rx));
  float dy=(-dragY*.0036f*sensitivity+dt*2.68f*axisPad(pad.ry))*(invertLook?-1.f:1.f)+dt*1.67f*(!split)*(keys[38]-keys[40]);
