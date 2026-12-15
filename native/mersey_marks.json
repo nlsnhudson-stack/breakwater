@@ -1,0 +1,107 @@
+[
+  {
+    "id": "castle",
+    "name": "Redcliff Castle",
+    "interior": "Oak gates lead into a courtyard with a well. The hall has dining tables, a dais, a chamber and stairs to the roof. Four stair towers have furnished landings.",
+    "exterior": "Stone curtain walls, battlements, arched gatehouse and flagged corner towers.",
+    "status": "implemented"
+  },
+  {
+    "id": "bridge",
+    "name": "Jubilee Bridge",
+    "interior": "The four masonry towers have stair flights leading to open belvederes. Raised footways flank the ten-metre carriageway.",
+    "exterior": "A 120-metre river crossing with twin suspension chains, cross arches, lamps and copper-coloured roofs.",
+    "status": "implemented"
+  },
+  {
+    "id": "cathedral",
+    "name": "St Cuthbert's Cathedral",
+    "interior": "Pews flank a carpeted nave. The choir has stalls, a candlelit altar and organ pipes. Stairs in both towers reach the bells.",
+    "exterior": "Two hollow spires, buttresses, rose windows and glazed clerestory above side aisles.",
+    "status": "implemented"
+  },
+  {
+    "id": "airport",
+    "name": "Kingshaven Airport",
+    "interior": "A through terminal with eight check-in desks, baggage conveyors, seats and gate signs. The control tower has furnished landings and a glazed observation room.",
+    "exterior": "Three vaulted roofs, a drop-off canopy, two open hangars, taxi lines, car park bays and a radar mast.",
+    "status": "implemented"
+  },
+  {
+    "id": "port",
+    "name": "Crown Docks",
+    "interior": "Warehouse racks hold pallet loads behind three loading bays. A quay gangway leads onto the Tern, with a mess and stairs to the wheelhouse.",
+    "exterior": "Two gantries, stacked containers, bollards, dock wall and a moored cargo vessel.",
+    "status": "implemented"
+  },
+  {
+    "id": "pier",
+    "name": "Alexandra Pier",
+    "interior": "A glazed amusement arcade houses game cabinets and four pool tables. A promenade with seats and tables continues to a covered pavilion.",
+    "exterior": "A 110-metre deck with iron piles, lamps, railings, a signed entrance and a flagged pavilion.",
+    "status": "implemented"
+  },
+  {
+    "id": "lighthouse",
+    "name": "West Point Lighthouse",
+    "interior": "The stairs pass a kitchen, bedroom, sitting room and work desks, then open onto a gallery around the lantern.",
+    "exterior": "Striped tower with a glazed lantern, stacked light rings, balcony and red cap.",
+    "status": "implemented"
+  },
+  {
+    "id": "station",
+    "name": "Kingshaven Central",
+    "interior": "A ticket hall with waiting seats, counters and departure boards leads to numbered platforms, buffers and two tracks.",
+    "exterior": "A five-arch facade, clock pediment, iron columns and a barrel-vaulted train shed.",
+    "status": "implemented"
+  },
+  {
+    "id": "clock",
+    "name": "Exchange Clock Tower",
+    "interior": "Six flights lead past hanging weights to a shaft, cogwheels, a winding bench and transverse drive in the clock room.",
+    "exterior": "Red brick shaft, four clock faces, gold trim, louvres and a copper spire.",
+    "status": "implemented"
+  },
+  {
+    "id": "stadium",
+    "name": "Rovers Ground",
+    "interior": "A striped pitch, goals and corner flags sit between two covered stands. Aisles and stairs lead to seating, tables and refreshment counters.",
+    "exterior": "Blue and white terraces, floodlight banks, a scoreboard and a signed brick entrance.",
+    "status": "implemented"
+  },
+  {
+    "id": "observatory",
+    "name": "Beacon Hill Observatory",
+    "interior": "The central telescope sits in a fork mount, surrounded by observing desks, bookcases and star charts.",
+    "exterior": "A segmented metal dome with an open observing slot above a stone drum.",
+    "status": "implemented"
+  },
+  {
+    "id": "market",
+    "name": "Buttermarket Hall",
+    "interior": "Striped stalls sell produce, books and bottled goods along the aisles between iron columns.",
+    "exterior": "Three vaulted roofs, red brick arches, glazed sides and enamel signs.",
+    "status": "implemented"
+  },
+  {
+    "id": "theatre",
+    "name": "Empire Theatre",
+    "interior": "A foyer with a bar and box office leads to upholstered seating, a raised stage, lights, curtains and a star backdrop.",
+    "exterior": "Art Deco fins, brass bands, lettering and a projecting show marquee.",
+    "status": "implemented"
+  },
+  {
+    "id": "museum",
+    "name": "Maritime Museum",
+    "interior": "A timber sailing boat is held on cradles between benches and galleries of glass cases with ship models and brass exhibits.",
+    "exterior": "Stone colonnade, signed entablature and triangular pediment.",
+    "status": "implemented"
+  },
+  {
+    "id": "wheel",
+    "name": "Kingshaven Wheel",
+    "interior": "A glazed ticket kiosk and railed boarding platform lead to the open lowest cabin. The wheel is stationary.",
+    "exterior": "Twin illuminated rims, an axle, steel supports and sixteen glazed gondolas.",
+    "status": "implemented"
+  }
+]
