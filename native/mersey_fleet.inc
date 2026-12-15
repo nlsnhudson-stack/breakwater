@@ -64,7 +64,12 @@ static void region(bool haven){
  release();Fleet previous=fleet;fleet=inactive;inactive=previous;
  inHaven=haven;stamp=-1;Hull::clear();
 }
-static void reset(){release();fleet={};stamp=-1;Hull::clear();}
+static void reset(){
+ release();
+ // The non-marine maps borrow London's storage without owning it.
+ if(enabled())fleet={};
+ stamp=-1;Hull::clear();
+}
 static Helm::Motion scheduled(int j,int tick){
  if(!merseyMode)return Thames::scheduled(j,tick);
  float t=tick/60.f;

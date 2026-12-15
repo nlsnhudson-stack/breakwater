@@ -60,6 +60,10 @@ static void harbour(){
  Menu::act(Menu::HAVEN);tick();
  check(merseyMode&&M::total()==36&&!M::active(),"independent river fleet");
  Menu::place(4);tick();check(!merseyMode&&!M::active()&&M::fleet.boats[P::nShips+1].damage.count==previous.damage.count,"London wreck retained");
+ waitFrames(4);check(Tape::ready(),"Thames has a replay");
+ visitStreet();check(!Tape::ready()&&!M::active(),"Bell Street has no Thames tape or helm");
+ clearWorld();tick();skiptonTravel();clearWorld();tick();Menu::place(4);tick();
+ check(M::fleet.boats[P::nShips+1].damage.count==previous.damage.count,"inland resets preserve Thames damage");
  clearWorld();tick();
  for(int t=0;t<9;t++){
   Menu::act(Menu::THAMES_HELM+t);tick();
@@ -89,7 +93,7 @@ static void run(){
  Menu::act(Menu::SUNSET);
  BellQA::frame(FleetQA::broadside(london),"thames-dusk");
  Menu::act(Menu::DAY);
- if(opt("--boat-perf")){FleetQA::benchmark("thames",london);return;}
+ if(opt("--boat-perf")){FleetQA::benchmark("thames",london);FleetQA::benchmark("thames-liner",P::nShips+2);return;}
  // Last lane vessel exercises the third word of the lazy replay mask.
  int j=P::nShips-1,id=P::berth+j;
  auto& a=Actors::states[id];auto& b=M::fleet.boats[j];auto& other=Actors::states[P::berth];

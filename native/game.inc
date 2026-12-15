@@ -518,6 +518,7 @@ Camera guestView(){
 // damage. The explicit reset command is the only way to clear it.
 void leaveStreet(){
  if(!streetMode)return;
+ Tape::reset(); // Live recording belongs to the departing district.
  if(user.mode==2)streetParkCar();
  Marine::release();
  bool holidayTown=merseyMode;Marine::region(false);streetMode=false;streetVehicleReset();merseyMode=skiptonMode=false;Flight::reset();passengerCar=false;
@@ -527,7 +528,7 @@ void leaveStreet(){
 void visitStreet(int spotId=0){
  if(merseyMode||skiptonMode)leaveStreet();
  if(streetMode&&user.mode==2)streetParkCar();
- if(!streetMode){streetMode=true;Flight::reset();streetVehicleReset();}
+ if(!streetMode){Tape::reset();Marine::release();streetMode=true;Flight::reset();streetVehicleReset();}
  if(Flight::active())Flight::leave();
  V eye=streetOrigin+(spotId==2?V{105,1.8f,7}:spotId==1?V{1,1.8f,-9}:V{-20,1.8f,2.9f});
  V dir=spotId==2?V{11,1,-7}:spotId==1?V{-.29f,.12f,-1}:V{.84f,.075f,-.55f};
@@ -545,7 +546,7 @@ static void visitRegion(bool yorkshire,V eye,V toward,const char* name){
  bool change=yorkshire?!skiptonMode:!merseyMode;
  if(Flight::active())Flight::leave();
  if(change){
-  leaveStreet();Marine::region(!yorkshire);skiptonMode=yorkshire;merseyMode=!yorkshire;streetMode=true;
+  leaveStreet();Tape::reset();Marine::region(!yorkshire);skiptonMode=yorkshire;merseyMode=!yorkshire;streetMode=true;
   if(merseyMode)Holiday::reset(false);
   Flight::reset();streetVehicleReset();
  }else if(user.mode==2)streetParkCar();
