@@ -85,4 +85,5 @@ static void terrain(){
 }
 }
 static void generateHaven(){fixture=95000;for(auto& pair:propRows)pair={};Haven::terrain();Haven::roads();Haven::transport();Haven::city();Haven::neighbourhoods();Haven::embankment();Haven::seaside();Haven::grounds();Haven::greens();
+ if(out)logline("HAVEN elevations homes=%d duplicate=%d works=%d",Haven::houses,Haven::identical,Haven::repairs);
  if(out)logline("HAVEN total plots=%d details=%d",Haven::buildingN,Haven::detailRows);}

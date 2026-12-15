@@ -241,6 +241,11 @@ static void benchmark(){
  const char* stages[]={"day","dusk","split","homes","indoor","car","jet","collapse","fire","plough","crash","reverse","fun",
   "homes-outside","home-inside","retail","metro","airport","docks","seafront","bridge","forest","aerial","central","office","castle","mews","market","farm","cathedral","seaside-dusk","port-dusk","airport-dusk"};
  bool districts=haven&&opt("--districts");
+ bool corner=haven&&opt("--corner");
+ auto localShop=HighStreet::Haven::sample[18];
+ auto localPlan=HighStreet::MerseyKit::plot(18,localShop.owner,true);
+ auto front=localShop.f.sub(0,0,localPlan.setback());float radius=localPlan.half();
+ if(corner)stages[7]="corner";
  Visibility06::portalCull=!opt("--plain-tunnel");
  for(int part=districts?13:0;part<(districts?int(sizeof(stages)/sizeof(*stages)):13);++part){
   if(districts&&opt("--metro-only")&&part!=16)continue;
@@ -310,6 +315,10 @@ static void benchmark(){
    }
    if(haven){
     if(split){guest={merseyOrigin+V{-343+12*t,1.8f,-241.7f},1.93f,.06f,0,0,1,true};Actors::guest=guest.eye;}
+    if(part==7&&corner){
+     auto view=look(front.at(-radius-4.18f,3.718f,-11.424f),front.at(-.846f,3.52f,1.321f));
+     view.tanHalfY=.548f;return view;
+    }
     if(part==7)return look(merseyOrigin+V{-380,4,8},merseyOrigin+V{-372,3.8f,-12});
     float x=-383+19*t;return look(merseyOrigin+V{x,1.76f,.51f},merseyOrigin+V{x+15,2.77f,-9.13f+2.3f*sinf(t*5.65f)});
    }
@@ -350,7 +359,13 @@ static void benchmark(){
    pump();check(!quitFlag,"isolated run interrupted");
    if(f-base>=8)drainQuery(f-8);
    double before=now(),clock=before-begin;
-   if(part==7&&f==base){if(haven)havenStress();else stress();}
+   if(part==7&&f==base){
+    if(corner){
+     auto f=front;float r=radius;
+     execute({simTick,0,f.at(-r+.728f,1.347f,.563f),f.at(.12f,.3f,8)-f.o,1.94f,.7f,0},true);
+     execute({simTick,0,f.at(-r+.187f,1.421f,2.932f),f.at(7,.08f,0)-f.o,1.62f,.64f,0},true);
+    }else if(haven)havenStress();else stress();
+   }
    int due=int(clock*60)+baseTick+1,steps=0,contacts=0;
    while(simTick<due&&steps<12){
     float age=(simTick-baseTick)/60.f;
@@ -429,7 +444,7 @@ static void benchmark(){
    check(a.cuts>0&&moving>50,"timed car fracture");
   }
   if(districts&&part==16&&opt("--metro-only")){int previous=simTick;simTick=180;frame(position(.5f),Visibility06::portalCull?"tube-culled":"tube-untrimmed");simTick=previous;}
-  if(haven&&part==7){check(moving>100,"haven bearing collapse");frame(position(1),"settled");}
+  if(haven&&part==7){check(moving>100,"haven bearing collapse");frame(position(1),corner?"corner-settled":"settled");}
   if(!haven&&part==7)for(int i=0;i<3;++i)check(Phys::StreetBreak::report(63000+i),"benchmark partial collapse");
   if(part==5||part==6)frame(position(1),part==5?"drive":"departure");
   if(part==5)logline("BELL RUN car_x=%.3f speed=%.3f",user.eye.x,user.v);

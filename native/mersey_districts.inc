@@ -5,11 +5,35 @@ static int walkCount,buildingN,landmarkN,detailRows,forestN;
 static constexpr int parade[]={18,14,22,19,23,20,13,21,15,24,16,17,25,28};
 static constexpr int civic[]={29,30,31,32,25,26,28,9,10,11,12,37,36,33};
 static constexpr int home[]={0,1,2,3,4,5,6,7,8,1,2,3,4,5};
+struct Elevation {
+ Q key;int id;
+};
+static Elevation frontages[8192];
+static int houses,identical,repairs;
+static void auditFront(F f,int first,int id,int t){
+ Q h=1469598103934665603ULL;
+ auto mix=[&](U value){h^=value;h*=1099511628211ULL;};
+ // Compare finishes and dimensions in local coordinates, excluding the
+ // plot owner, world position and the contents of the rooms behind it.
+ for(int j=first;j<length;j++){
+  const Box& b=out[j];V p=b.p-f.o;
+  float x=p.x*f.dx+p.z*f.dz,z=p.x*f.dz-p.z*f.dx;
+  float w=f.dx?b.s.x:b.s.z,d=f.dx?b.s.z:b.s.x;
+  if(z-.5f*d>3.01f)continue;
+  auto cm=[](float u){return U(fl(u*100+.5f));};
+  mix(b.rgb);mix(b.flags);mix(cm(w));mix(cm(d));mix(cm(b.s.y));mix(cm(x));mix(cm(p.y));mix(cm(z));
+ }
+ int key=h%8192;
+ while(frontages[key].id&&frontages[key].key!=h)key=(key+1)%8192;
+ if(frontages[key].id){identical++;logline("HAVEN repeated elevation owners=%d,%d",id,frontages[key].id);}
+ frontages[key]={h,id};houses++;repairs+=MerseyKit::plot(t,id,true).works();
+}
 static void plot(F f,int t,bool canonical=false){
  int id=70000+buildingN++;
  if(id>=94000)fail("housing allocation");
  f.group=id*100;int first=length;
  merseyBuilding(f,t,id,true);
+ if(t<=MerseyKit::Manor&&out)auditFront(f,first,id,t);
  if(canonical||!sample[t].owner)sample[t]={f,id,length-first};
  detailRows+=length-first;
 }
@@ -36,15 +60,15 @@ static void footway(F f,int count,int style,U seed){
   if(i%2==0)tree(f.sub(x+11,.138f,-2.26f).item(),i+seed,.92f);
  }
  for(int j=-1;j<=1;j+=2){
-  {PropTag prop(2);bench(f.sub(54*j,.138f,-2.39f).item());}
-  {PropTag prop(style==1?1:0);refuse(f.sub(54*j+1.7f,.138f,-2.28f).item(),style==1,teal);}
-  if(!style){PropTag prop(12);pot(f.sub(37*j,.138f,-2.4f).item(),.72f,walnut,seed+j);}
+  {PropTag prop(2);bench(f.sub(51*j,.138f,-2.39f).item());}
+  {PropTag prop(style==1?1:0);refuse(f.sub(51*j+1.7f,.138f,-2.28f).item(),style==1,teal);}
+  if(!style){PropTag prop(12);pot(f.sub(44*j,.138f,-2.4f).item(),.72f,walnut,seed+j);}
  }
  if(!style){
-  {PropTag prop(4);shelter(f.sub(17,.138f,-2.38f).item());}
-  {PropTag prop(5);phone(f.sub(-24,.138f,-2.21f).item());}
+  {PropTag prop(4);shelter(f.sub(19,.138f,-2.38f).item());}
+  {PropTag prop(5);phone(f.sub(-22,.138f,-2.21f).item());}
   {PropTag prop(6);postBox(f.sub(9,.138f,-2.31f).item());}
-  {PropTag prop(3);cycles(f.sub(74,.138f,-2.24f));}
+  {PropTag prop(3);cycles(f.sub(78,.138f,-2.24f));}
  }
  Props::streetscape(f,seed,style);
  if(walkCount<1024)walks[walkCount++]=f.sub(0,.14f,-.68f);
@@ -86,6 +110,7 @@ static void mark(int index,float x,float z,int direction=0,float y=0){
 static void countryside();
 static void city(){
  buildingN=walkCount=landmarkN=forestN=detailRows=0;
+ houses=repairs=identical=0;for(auto& key:frontages)key={};
  for(auto& p:sample)p={};
  strip(site(-300,0),0,1);strip(site(-300,0,2),0,11);
  strip(site(-1020,720),6,2);strip(site(-1020,720,2),1,12);

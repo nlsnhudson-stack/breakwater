@@ -205,13 +205,13 @@ static void puddle(F f,U seed){
  PropTag wet(34);
  for(int k=-6;k<=6;k++){
   float d=1.04f-.018f*k*k+.033f*(hash(k+seed)%6);
-  f.b(k*.233f,.002f,.122f*sinf(k),.234f,.007f,d,0x566475,pane);
-  if((k+1)%4==0)f.b(k*.229f,.009f,-d*.33f,.211f,.004f,.018f,0x93a4aa,pane);
+  f.b(k*.233f,.002f,.122f*sinf(k),.234f,.012f,d,0x34414e,metal);
+  if((k+1)%4==0)f.b(k*.229f,.014f,-d*.33f,.211f,.004f,.018f,0x93a4aa,metal);
  }
 }
 static void streetscape(F f,U seed,int style){
  for(int i=-4;i<=4;i++){
-  PropTag manhole(33);F a=f.sub(i*24.5f,.002f,-6.05f).item();
+  PropTag manhole(33);F a=f.sub(i*22.75f,.002f,-6.05f).item();
   a.b(0,0,0,.449f,.012f,.533f,0x373a3d,metal);
   for(int q=-2;q<3;q++)a.b(q*.071f,.011f,0,.023f,.006f,.482f,0x53595b,metal);
  }
@@ -228,7 +228,7 @@ static void streetscape(F f,U seed,int style){
   buggy(u.sub(26,0,-2.38f).item(),false);
   buggy(u.sub(-47,0,-2.24f).item(),true);
   cameraPost(u.sub(34,0,-2.52f).item(),false);
-  flags(u.sub(-68,0,-2.75f).item(),seed);
+  flags(u.sub(-67,0,-2.75f).item(),seed);
  }else if(style==3||style==2)cameraPost(u.sub(-19,0,-2.52f).item(),true);
  if(style==5||style==7){
   tag(u.sub(88,0,-2.43f).item(),seed);

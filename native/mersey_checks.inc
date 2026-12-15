@@ -3,28 +3,62 @@
 namespace HavenQA {
 using namespace HighStreet::Haven;
 using BellQA::check;
+static double probe(Camera c){
+ glFinish();double start=now();
+ for(int j=0;j<18;j++){tick();render(c,false,0,1.f/60);SwapBuffers(dc);}
+ glFinish();check(!overflowCount&&!glGetError(),"scene probe");return 18/(now()-start);
+}
 static void clutter(){
  Menu::act(Menu::HAVEN);Menu::act(Menu::DAY);int passed=0;
  for(int i=0;i<39;i++){
   clearWorld();numEdits=0;tick();eventCount=0;
   auto interval=HighStreet::propRows[i];int target=-1,changed=0,count=0;
-  float size=0;
+  float size=0;double fps=0;
   for(int k=interval.begin;k<interval.end;k++){
    V d=boxes[k].s;float v=d.x*d.y*d.z;
    if(v>size){target=k;size=v;}
   }
   if(target>=0){
    V at=boxes[target].p;
-   if(i==35||i==36||i==32||i==27||i==23){
-    char file[48];sprintf(file,"prop-%02d",i);
-    BellQA::frame(look(at+V{1.45f,1.23f,i==36?2.58f:4.65f},at),file);
+   char file[48];sprintf(file,"prop-%02d",i);
+   V low=at,high=at;
+   for(int k=interval.begin;k<interval.end;k++){
+    auto& part=boxes[k];
+    V lo=part.p-part.s*.5f,hi=part.p+part.s*.5f;
+    low={mn(low.x,lo.x),mn(low.y,lo.y),mn(low.z,lo.z)};
+    high={mx(high.x,hi.x),mx(high.y,hi.y),mx(high.z,hi.z)};
    }
+   V centre=(low+high)*.5f;
+   float h=high.y-low.y,span=mx(high.x-low.x,high.z-low.z);
+   float distance=mx(1.54f,mx(h*1.32f,span*.895f));
+   V from=centre+V{distance*.35f,.66f+distance*.14f,distance};
+   if(i==1)from=centre+V{1.27f,1.27f,-2.19f};
+   if(i==3)from=centre+V{2.72f,1.43f,-1.52f};
+   if(i==4)from=centre+V{-2.54f,1.29f,4.26f};
+   if(i==8)from=centre+V{1.6f,.87f,5.5f};
+   if(i==9)from=centre+V{-5.31f,1.52f,1.46f};
+   if(i==11){centre.x-=.87f;from=centre+V{3.63f,1.67f,4.41f};}
+   if(i==14)from=centre+V{2.66f,2.15f,-2.64f};
+   if(i==16){centre=at;from=centre+V{2.5f,1.16f,3.7f};}
+   if(i==17)from=centre+V{1.15f,.64f,-.67f};
+   if(i==22)from=centre+V{1.99f,1.65f,3.02f};
+   if(i==25)from=centre+V{1.21f,.73f,-.84f};
+   if(i==20)from=centre+V{.6f,.75f,1.7f};
+   if(i==21)from=centre+V{4.5f,1.3f,11.1f};
+   if(i==28){centre.y+=1.3f;from=centre+V{2,1.1f,11.76f};}
+   if(i==31||i==32)from=centre+V{1.66f,distance*.82f,distance*.65f};
+   if(i==33)from=centre+V{.38f,1.52f,.75f};
+   if(i==34)from=centre+V{.36f,2.76f,1.51f};
+   if(i==37||i==38)from=centre+V{-2,1.85f,5.2f};
+   auto cam=look(from,centre);cam.tanHalfY=.505f;
+   if(i==33||i==34)for(int j=0;j<22;j++){tick();eventCount=0;}
+   BellQA::frame(cam,file);fps=probe(cam);
    count=execute({simTick,0,at,{0,-1,-4},1.06f,.81f,0},true);
    tick();eventCount=0;
    for(int k=interval.begin;k<interval.end;k++)changed+=removed[k]!=0;
   }
   bool ok=changed>0&&count>0&&!overflowCount;passed+=ok;
-  logline("HAVEN PROP item=%d rows=%d hits=%d changed=%d ok=%d",i,interval.end-interval.begin,count,changed,ok);
+  logline("HAVEN PROP item=%d rows=%d hits=%d changed=%d fps=%.2f ok=%d",i,interval.end-interval.begin,count,changed,fps,ok);
  }
  logline("HAVEN PROPS passed=%d attempted=39",passed);check(passed==39,"clutter damage");
 }
@@ -47,7 +81,7 @@ static void menu(){
   bool car=i>=55&&i<83;
   logline("HAVEN DEST index=%d mode=%d grounded=%d place=%d x=%.2f y=%.2f z=%.2f",i,user.mode,user.grounded,activeDistrict(),user.eye.x,user.eye.y,user.eye.z);
   check((i>=91?skiptonMode:merseyMode)&&(car?user.mode==2:user.mode==1)&&user.grounded,"travel mode and footing");
-  if(!car&&overlap(user.eye-V{0,.77f,0},{.213f,.723f,.213f}))logline("HAVEN ARRIVAL blocked=%d",i);
+  check(car||!overlap(user.eye-V{0,.77f,0},{.213f,.723f,.213f}),"clear walking arrival");
   if(i==84||i==47||i==40||i==88||i==26||i==14||i==0){char f[32];sprintf(f,"arrival-%02d",i);BellQA::frame(getCamera(),f);}
  }
  Menu::act(Menu::HAVEN);tick();check(merseyMode,"return from Skipton");

@@ -19,7 +19,7 @@ static void junction(F f,bool crossing,int s){
  if(!crossing)return;
  {PropTag crossing(31);F markings=f.item();for(int i=-5;i<=5;i++)markings.b(10,.013f,i*.862f,3.12f,.014f,.404f,chalk,2);}
  for(int j=0;j<4;j++){
-  PropTag signals(8);F h=f.sub(0,0,0,j).sub(-6.12f,.136f,6.12f).item();
+  {PropTag signals(8);F h=f.sub(0,0,0,j).sub(-6.12f,.136f,6.12f).item();
   h.b(0,0,0,.132f,3.47f,.132f,iron,metal);
   h.b(0,2.33f,0,.43f,1.15f,.3f,ink,metal);
   for(int q=0;q<3;q++){
@@ -28,7 +28,7 @@ static void junction(F f,bool crossing,int s){
    h.b(0,2.661f+q*.34f,-.22f,.27f,.024f,.18f,ink,metal);
   }
   h.b(0,1.13f,.12f,.23f,.3f,.13f,0xffcb59,metal);
-  h.b(0,1.195f,.2f,.1f,.103f,.05f,ink,metal);
+  h.b(0,1.195f,.2f,.1f,.103f,.05f,ink,metal);}
   for(int i=0;i<5;i++)f.sub(0,0,0,j).b(6.6f,.02f,-.6f-i,.41f,.01f,.56f,chalk,2);
  }
  for(int j=-1;j<=1;j+=2){
