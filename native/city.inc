@@ -55,6 +55,7 @@ B* londonBuried;
 U oldLondonHash,previousLondonHash;
 int londonOldEnd;
 namespace HighStreet {void appendLondon();}
+#include "london_trees.inc"
 #else
 constexpr int londonCapacity=0;
 #endif
@@ -90,6 +91,7 @@ void loadCity(){
  ClutterHouses::append();
  #ifdef LONDON_BOROUGHS
  HighStreet::appendLondon();
+ LondonTrees::prepare();
  #endif
  streetFirst=nbox;nbox+=bellCount+apronCount;
  HighStreet::append(streetFirst,streetOrigin);
@@ -115,18 +117,15 @@ void loadCity(){
   const Box& b=boxes[r];
   U id=b.group/100;
   if(id&&id<OWNER_MAX){ownerStart[id]++;if(ownerStart[id]==1)++ownerCount;}
-  #ifdef LONDON_BOROUGHS
-  if(r==londonBase)oldLondonHash=cityHash;
-  // The previous release ends immediately after the original chimneys.
-  // Only accept its damage journal when that full prefix still matches.
-  if(r==londonOldEnd)previousLondonHash=cityHash;
-  #endif
   U& digest=r<streetFirst?cityHash:r<havenFirstRow?streetHash:r<skiptonFirst?merseyHash:skiptonHash;
   digest=(digest^b.group^b.flags^b.rgb^U(int(b.p.x*10))) * 16777619u;
   if(r>=streetFirst){
    if(!(b.s.x>0&&b.s.y>0&&b.s.z>0&&(r>=skiptonFirst?b.p.z< -6000:b.p.z>4992)&&id<OWNER_MAX))fail("invalid street row");
    digest=(digest^U(int(b.p.z*100))^U(int(b.s.y*1000))) * 16777619u;
   }
+  #ifdef LONDON_BOROUGHS
+  if(r==LondonTrees::next)LondonTrees::publish(r);
+  #endif
   // Grass is expanded from Terrain::patches. Its source IDs stay intact.
   if(b.flags&16384)continue;
   Page& page=pages[pageOf(b.p)];

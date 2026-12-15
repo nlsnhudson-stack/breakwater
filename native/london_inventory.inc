@@ -22,7 +22,12 @@ static void inspect(){
  for(int r=0;r<streetFirst;r++){
   const auto& b=boxes[r];U id=b.group/100;
   if(r>=londonOldEnd){
-   if(!(b.s.x>0&&b.s.y>0&&b.s.z>0&&ab(b.p.x)<7100&&ab(b.p.z)<4900&&ab(b.p.y)<900&&id<170000)){
+   // London extends north to -5400 in the field survey. Only solid turf
+   // banks may use that fringe. Check their entire footprint, and keep
+   // the separate Bell Street map south of 4900 off limits.
+   bool bank=!b.group&&b.rgb==0x7a9451&&b.flags==1&&b.p.z<=-4900&&
+             b.p.z-.5f*b.s.z>=-5400&&ab(b.p.x)+.5f*b.s.x<=5400;
+   if(!(b.s.x>0&&b.s.y>0&&b.s.z>0&&ab(b.p.x)<7100&&(ab(b.p.z)<4900||bank)&&districtAt(b.p.z)==0&&ab(b.p.y)<900&&id<170000)){
     if(invalid++<6)logline("LONDON INVALID row=%d id=%d size=%.4f %.4f %.4f",r,id,b.s.x,b.s.y,b.s.z);
    }
    if(b.p.y>.31f)zone(b.p).features++;

@@ -231,6 +231,31 @@ static void run(){
  BellQA::frame(look(f.at(.71f,1.18f,-5.7f),f.at(.04f,.34f,4.8f)),"london-kerb-low");
  BellQA::frame(look(f.at(-.82f,1.01f,13.55f),f.at(.26f,.28f,5.3f)),"london-kerb-reverse");
  if(opt("--all-crossings")){
+  BellQA::frame(look({-1399.40f,1.80f,-597.30f},{-1399.00f,1.50f,-568.00f}),"london-fix-00");
+  BellQA::frame(look({-1396.70f,2.20f,-564.30f},{-1390.60f,1.40f,-571.00f}),"london-fix-01");
+  BellQA::frame(look({-1413.00f,2.20f,-693.00f},{-1413.20f,3.60f,-715.00f}),"london-fix-02");
+  BellQA::frame(look({357.00f,3.40f,3651.00f},{345.00f,4.00f,3661.00f}),"london-fix-03");
+  BellQA::frame(look({367.00f,4.10f,3688.00f},{353.00f,2.00f,3702.00f}),"london-fix-04");
+  BellQA::frame(look({371.00f,4.30f,3706.00f},{365.00f,2.00f,3730.00f}),"london-fix-05");
+  BellQA::frame(look({370.00f,3.80f,3748.00f},{364.00f,2.00f,3721.00f}),"london-fix-06");
+  BellQA::frame(look({713.00f,4.70f,2244.00f},{707.00f,5.00f,2264.00f}),"london-fix-07");
+  BellQA::frame(look({-60.00f,3.00f,3638.00f},{-63.00f,1.00f,3625.00f}),"london-fix-08");
+  BellQA::frame(look({58.00f,3.30f,3640.00f},{67.00f,1.00f,3628.00f}),"london-fix-09");
+  BellQA::frame(look({3266.00f,4.00f,-375.00f},{3278.00f,0.45f,-380.00f}),"london-fix-10");
+  BellQA::frame(look({3254.00f,4.00f,-376.00f},{3262.00f,0.50f,-371.00f}),"london-fix-11");
+  BellQA::frame(look({-2679.00f,5.00f,2062.00f},{-2670.50f,0.20f,2072.00f}),"london-fix-12");
+  BellQA::frame(look({222.5f,4.f,-1850.f},{227.f,.55f,-1855.9f}),"london-fix-13");
+  BellQA::frame(look({-2929.f,4.f,-1986.f},{-2922.f,.65f,-1991.5f}),"london-fix-14");
+  BellQA::frame(look({-2940.f,4.f,-2050.5f},{-2934.f,.65f,-2054.8f}),"london-fix-15");
+  BellQA::frame(look({2605,2.7f,3148},{2615,.9f,3156}),"london-fix-16");
+  BellQA::frame(look({3903,3,-1891},{3912,1,-1878}),"london-fix-17");
+  BellQA::frame(look({-1901,3,-5266},{-1882,.8f,-5253}),"london-fix-18");
+  BellQA::frame(look({-399,12,3629},{-410,.26f,3642}),"london-fix-19");
+  BellQA::frame(look({-455,10,4528},{-468,.26f,4516}),"london-fix-20");
+  BellQA::frame(look({-453,2.5f,4512},{-469,.5f,4516}),"london-fix-21");
+  BellQA::frame(look({-2315,3,2772},{-2344,2,2783}),"london-fix-22");
+  BellQA::frame(look({2983,5,-3610},{2993,3,-3598}),"london-fix-23");
+  BellQA::frame(look({-1060,4,-3386},{-1068.5f,.4f,-3396}),"london-fix-24");
   BellQA::frame(look({694,15,1788},{674,.24f,1794}),"london-sweep-west");
   BellQA::frame(look({680,16,3669},{661,.24f,3651}),"london-sweep-south");
   BellQA::frame(look({-2239.50f,5.10f,-3128.00f},{-2230.80f,1.00f,-3121.80f}),"london-survey-A1");
@@ -314,7 +339,7 @@ static void run(){
   travelMetres,up,down,patch,slowed,airborne,unloaded);
  check(drives+walks==58&&checks>50000&&paint>0,"London 58 approaches and paint survey");
  check(travelMetres>14&&slowed<1&&up<.147f&&down<.147f,"Mill Square drive over crossing");
- check(!severe,"London approach obstruction");
+ check(!severe&&!missing&&!blocked&&!steps&&!buried,"London approach road, paint and kerb continuity");
  check(!connectivity(),"London crossings need a continuous footway on each side");
  logline("LONDON ROAD PASS");
 }

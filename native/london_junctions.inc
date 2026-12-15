@@ -453,12 +453,17 @@ static void connect(Lane* lanes,U laneCount,Line*& lines,U& lineCount,Signal*& s
  logline("LONDON SIGNALS heads=%d stops=%u",lightCount,added);
 }
 #include "london_junction_finish.inc"
+#include "london_walk_links.inc"
 #include "london_bridge_repair.inc"
+#include "london_repairs_b2.inc"
+#include "london_repairs_c2.inc"
 #include "london_bend.inc"
 #include "london_arcs.inc"
+#include "london_banks.inc"
+#include "london_ends.inc"
 static void generate(int n){
  priorRows=n;
- BridgeRepair::apply(n);
+ RepairsB2::apply(n);RepairsC2::apply(n);BridgeRepair::apply(n);WalkLinks::build(n);
  int start=length;
  viewCount=lightCount=junctions=walks=nodes=protectedCrossings=repairs=minor=stops=0;
  if(length+245000>=londonCapacity||fixture+junctionCount>=169999)return;
@@ -556,7 +561,7 @@ static void generate(int n){
   }
  }
  network();
- Bend::build(n);Arcs::build(n);
+ Ends::build(n);Banks::build(n);Bend::build(n);Arcs::build(n);
  Finish::apply(start);
  // At existing intersections remove the physical lip at its source
  // instead of adding separate metre-wide caps over the old carriageway.

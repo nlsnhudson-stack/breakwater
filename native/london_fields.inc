@@ -634,6 +634,17 @@ static void lane(Plot& p,const Apron& mouth){
  for(int i=first+1;i<n;i++)road[i]=mx(road[i],road[i-1]-.064f);
  if(mouth.fitted){
   first=mouth.join;
+  // On a high terrace the six percent envelope can reach back across
+  // the footway. Keep the drop shallow and spread the remaining climb
+  // over the straight drive. Each collision tread is at most 64 mm.
+  if(road[first]>.35f&&first<26){
+   float grade=0;
+   for(int i=first+1;i<=26;i++)grade=mx(grade,(floor[i]+.178f-.35f)/(i-first));
+   grade=mx(grade,(road[26]-.35f)/(26-first));
+   if(grade<=.19f){
+    for(int i=first;i<26;i++)road[i]=mn(road[i],.35f+grade*(i-first));
+   }
+  }
   mouth.emit(road[first]);
   logline("LONDON ACCESS %s edges=%.3f/%.3f join=%d level=%.3f",farms[p.id].name,
           mouth.edge[0],mouth.edge[Apron::bands-1],first,road[first]);
@@ -642,6 +653,14 @@ static void lane(Plot& p,const Apron& mouth){
   float x=p.line(i+.5f),d=p.line(i+1)-p.line(i);
   // The native shear flags encode world X/Z skew even on rotated sites.
   U skew=U(int(4096*(p.f.dx?4-d:d)))<<16;
+  if(i<26&&road[i+1]-road[i]>.0641f){
+   for(int k=0;k<3;k++){
+    float z=i+(k+.5f)/3.f,h=road[i]+(road[i+1]-road[i])*k/3.f;
+    p.f.b(x,floor[i],z,4.235f,h-floor[i],.336f,0xa18d70,1|skew);
+    for(int j=-1;j<=1;j+=2)p.f.b(x+.864f*j,h-.017f,z,.397f,.027f,.335f,0xb4a182,1|skew);
+   }
+   continue;
+  }
   p.f.b(x,floor[i],i+.5f,4.235f,road[i]-floor[i],1.019f,0xa18d70,1|skew);
   for(int j=-1;j<=1;j+=2)p.f.b(x+.864f*j,road[i]-.017f,i+.5f,.397f,.027f,1.016f,0xb4a182,1|skew);
   if(i>50&&i<p.run-26&&hash(i+p.id)%15)

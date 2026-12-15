@@ -227,6 +227,16 @@ void appendLondon(){
  londonWharves(nbox+length);
  londonStacks(nbox);
  londonOldEnd=nbox+length;
+ // The legacy journals address stable row IDs. Fingerprint the actual
+ // legacy prefixes before any road repair translates a source fixture.
+ // The current save fingerprint still includes the final geometry.
+ U legacy=2166136261u;
+ for(int i=0;i<londonOldEnd;i++){
+  if(i==londonBase)oldLondonHash=legacy;
+  auto& b=boxes[i];
+  legacy=(legacy^b.group^b.flags^b.rgb^U(int(b.p.x*10)))*16777619u;
+ }
+ previousLondonHash=legacy;
  Yards::generate(nbox+length);
  Outskirts::generate(nbox+length);
  LondonVillages::generate(nbox+length);

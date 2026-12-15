@@ -63,6 +63,14 @@ void init(){
  }
  for(U i=0;i<h.parts;i++)if(shapes[i].proxy>=20)fail("branch proxy");
  for(U i=0;i<h.pages;i++)if(patches[i].first+Q(patches[i].count)>h.roots)fail("root page");
+ #ifdef LONDON_BOROUGHS
+ if(LondonTrees::current){
+  if(firstTree!=LondonTrees::first||LondonTrees::current!=LondonTrees::count||
+     h.trees<=U(LondonTrees::moves[LondonTrees::count-1].tree))fail("London tree mapping");
+  for(auto& m:LondonTrees::moves)trees[m.tree].p+=m.shift;
+  if(isTest)LondonTrees::audit(h.trees);
+ }
+ #endif
  cut=make<B>((nbox+7)/8);reset();
  logline("TERRAIN trees=%u templates=%u details=%u roots=%u pages=%u bytes=%u",h.trees,h.kits,h.parts,h.roots,h.pages,bytes);
 }
