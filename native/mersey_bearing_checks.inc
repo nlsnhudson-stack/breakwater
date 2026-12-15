@@ -42,13 +42,27 @@ static int changed(int id,U required=0,U mask=0){
  }
  return n;
 }
-static void advance(int n){
- for(int i=0;i<n;i++){
-  tick();
-  Render::GPU::impacts(events,eventCount,drawTime());
-  eventCount=0;
+// Log the actual offline mixer's acceptance times, including its cooldowns.
+struct Mix {
+ int tickCount,peak,counts[4],first[4],last[4];
+ void advance(Camera view,int n){
+  for(int i=0;i<n;i++){
+   tick();
+   if(eventCount>peak)peak=eventCount;
+   Audio::reelTick(view,events,eventCount);
+   for(int k=0;k<4;k++){
+    int count=Audio::Mixer::accepted[Audio::BearingCrack+k];
+    if(count==counts[k])continue;
+    last[k]=tickCount*1000/60;
+    if(!counts[k])first[k]=last[k];
+    counts[k]=count;
+   }
+   ++tickCount;
+   Render::GPU::impacts(events,eventCount,drawTime());
+   eventCount=0;
+  }
  }
-}
+};
 static void verify(){
  check(isTest&&opt("--test"),"Kingshaven partial test only");
  if(split)toggleSplit();
@@ -65,6 +79,8 @@ static void verify(){
  auto view=look(f.at(-r-4.18f,3.718f,-11.424f),f.at(-.846f,3.52f,1.321f));
  view.tanHalfY=.548f;
  BellQA::frame(view,"partial-before");
+ Mix mix{};
+ check(Audio::beginReel(22+42+438),"offline bearing cue reel");
  const auto initial=upper(id,f);
  auto& damage=Phys::StreetBreak::owners[id-Phys::StreetBreak::firstOwner];
  check(initial.posts&&initial.farPosts&&initial.intact&&!initial.loose&&!damage.waves,
@@ -73,7 +89,7 @@ static void verify(){
  // piers. Hold longer than the eight-tick bearing delay before checking.
  float glassX=-(1.335f+(r-1.895f)*.5f);
  int pane=execute({simTick,0,f.at(glassX,1.43f,.126f),f.at(0,.1f,5.8f)-f.o,.495f,.5f,0},true);
- advance(22);
+ mix.advance(view,22);
  auto stable=upper(id,f);
  int touched=changed(id),posts=changed(id,HighStreet::post),glass=changed(id,HighStreet::pane,255);
  logline("HAVEN CONTROL owner=%d hits=%d panes_changed=%d changed=%d lost_posts=%d upper_intact=%d upper_loose=%d checks=%d waves=%d",
@@ -89,7 +105,7 @@ static void verify(){
  auto pending=upper(id,f);
  check(face&&side&&cutPosts&&damage.due&&!damage.waves&&pending.intact==initial.intact&&!pending.loose,
        "bearing damage precedes upper release");
- advance(42);
+ mix.advance(view,42);
  auto falling=upper(id,f);
  BellQA::frame(view,"partial-during");
  logline("HAVEN LOCAL owner=%d face_hits=%d side_hits=%d cut_posts=%d checks=%d waves=%d standing=%d failed=%d upper_intact=%d upper_moving=%d upper_resting=%d max_m=%.4f",
@@ -97,7 +113,16 @@ static void verify(){
          falling.intact,falling.moving,falling.resting,falling.largest);
  check(damage.checks&&damage.waves&&damage.standing&&damage.broken&&falling.moving&&falling.intact,
        "local upper failure and surviving spans");
- advance(438);
+ mix.advance(view,438);
+ using namespace Phys::StreetBreak;
+ const char* file=plainTransition?"Bell-partial-plain.wav":"Bell-partial.wav";
+ check(Audio::endReel(file),"bearing audio recording and levels");
+ logline("HAVEN TRANSITION file=%s plain=%d extra_dust=%d extra_shear=%d peak_events=%d capacity=%d crack_ms=%d shear_ms=%d last_shear_ms=%d rush_ms=%d last_settle_ms=%d mixed_shear=%d mixed_gravel=%d",
+         file,int(plainTransition),seamDust,seamSounds,mix.peak,MAX_EVENTS,mix.first[0],mix.first[1],mix.last[1],
+         mix.first[2],mix.last[3],mix.counts[1],mix.counts[3]);
+ check(mix.peak<MAX_EVENTS&&mix.counts[0]&&mix.first[0]<mix.first[1]&&mix.first[1]<mix.first[2]&&
+       mix.last[3]>mix.last[1]&&mix.counts[1]>seamSounds,"ordered support, fall and settlement cues");
+ check(plainTransition?(!seamDust&&!seamSounds):(seamDust==3&&seamSounds==1),"localised pressure and joint release");
  auto result=upper(id,f);
  BellQA::frame(view,"partial-after");
  auto rubble=look(f.at(-r-2.917f,1.631f,-4.627f),f.at(-r+.934f,1.326f,1.204f));

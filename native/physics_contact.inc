@@ -451,6 +451,9 @@ void tick(float dt){
   bool local=StreetBreak::building(b.owner);
   if(local&&b.freeAt>0&&!b.chip&&b.v.y<-3.f&&b.age<2.8f){
    if(b.mass>.14f&&b.v.y<-4.2f){
+    #ifdef LONDON_PLUS
+    if(b.owner>=70000)StreetBreak::partSeam(b);
+    #endif
     StreetBreak::signal(StreetBreak::Descending,b.p,b.material,clamp(-b.v.y*.047f+b.mass*.28f,.11f,.97f),b.v);
     if((frame+i*3)%11==0){
      puff({b.p,.22f+.19f*noise(i),boxes[b.base].rgb,PuffVisualOnly|262144u|U(b.material),b.v*.59f});

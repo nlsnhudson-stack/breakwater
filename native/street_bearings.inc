@@ -4,7 +4,7 @@
 namespace StreetBreak {
 constexpr int firstOwner=63000, ownerCount=95000-firstOwner, side=32, area=side*side, levels=100;
 struct Damage {
- int due,first,checks,waves,releases,highest,standing,broken;
+ int due,first,checks,waves,releases,highest,standing,broken,seam;
  float weight,volume,largest;
  V point;
 };
@@ -35,7 +35,8 @@ static void signal(Phase phase,V p,int m,float strength,V velocity={}){
 }
 #ifdef LONDON_PLUS
 static void clearFinish();
-static bool rawRubble;
+static bool rawRubble,plainTransition;
+static int seamDust,seamSounds;
 #else
 static constexpr bool rawRubble=false;
 #endif
@@ -45,6 +46,8 @@ static void reset(){
  // Pair the same executable, map and input journal with and without
  // the two settling optimisations. Ignore the switch outside --test.
  rawRubble=isTest&&opt("--raw-rubble");
+ plainTransition=isTest&&opt("--plain-transition");
+ seamDust=seamSounds=0;
  if(rawRubble)logline("RUBBLE TEST raw=1 cached_surfaces=0 trivial_support_skip=0");
  #endif
  active=false;
@@ -365,6 +368,43 @@ static void split(int row,V p,V h,int slot){
  removed[row]=anchored[row]>.000001f?2:1;
 }
 
+#ifdef LONDON_PLUS
+// A small, low discharge at the exposed bearing itself. The existing jets
+// follow the falling pieces higher up. Leave room for physical impacts.
+static void discharge(V p,V dir,float power){
+ if(eventCount>=MAX_EVENTS/2)return;
+ puff({p,power,0xb59b80,PuffVisualOnly|131072u|262144u|3u,dir});
+ ++seamDust;
+}
+static void openSeam(Damage& a){
+ a.seam=0;
+ if(plainTransition||!a.standing||a.highest<=a.first)return;
+ auto& floor=plan[a.first];float best=4.f;
+ V vent{},out{};
+ for(int k=0;k<floor.count;k++){
+  int i=floor.seats[k],x=i%nx,z=i/nx;
+  if(!floor.cell[i].failed)continue;
+  V normal{float((x==nx-1)-(x==0)),0,float((z==nz-1)-(z==0))};
+  if(!dot(normal,normal))continue;
+  V p=at(i);p.y=floor.cell[i].cut;
+  V d=p-a.point;float r=dot(d,d);if(r>=best)continue;
+  best=r;out=norm(normal+fronts[wave].lean*.47f);vent=p+out*.29f;
+ }
+ if(!dot(out,out))return;
+ a.seam=wave+1;
+ discharge(vent,out*18.f,.48f);
+ discharge(vent+V{0,.38f,0},out*11.f,.29f);
+}
+// The first heavy piece descending from above the cut tears the joint
+// once. Keep the initial shear and the existing landing gravel separate.
+static void partSeam(const Rigid& b){
+ auto& a=owners[b.owner-firstOwner];
+ if(!a.seam||a.seam-1!=b.group||b.story<=a.first||b.age<.30f)return;
+ a.seam=0;
+ signal(Shearing,b.p,b.material,.56f);++seamSounds;
+ discharge(b.p,fronts[b.group].lean*16.f,.39f);
+}
+#endif
 static bool inspect(int owner,Damage& a){
  ++a.checks;a.standing=a.broken=0;
  int start=ownerStart[owner],end=ownerStart[owner+1],top=0;
@@ -404,6 +444,9 @@ static bool inspect(int owner,Damage& a){
   if(!removed[row]&&!(b.flags&Structure::fixedFlags))split(row,b.p,b.s*.5f,-1);
  }
  if(wave<0)return false;
+ #ifdef LONDON_PLUS
+ if(owner>=70000)openSeam(a);
+ #endif
  invalidate();return true;
 }
 // A lamp, bench or litter bin is supported through its feet, not by its
