@@ -962,14 +962,14 @@ static void accommodation(const Damage& d,int v,Model model,float d2,const Cabin
  });
  for(int i=0;i<layout.count;i++){
   float fill=water.fill[i];
-  if(fill<=.000001f||fill>=1)continue;
+  if(fill<=.000001f)continue;
   pieces(layout.rooms[i],[&](Room r,const Frame& f){
    poolSurface(model,f,r,r.level(f,fill),d2,v,true,true);
   });
  }
  if(d2>145*145)return;
  Cabin::Levels level(layout,water,d);
- int budget=12;
+ int budget=d2<60*60?28:12;
  Cabin::drains(layout,d,water,level,[&](int,int b,V lip,float width,float rate){
   if(!budget)return;
   runoff(model,Frame(d,lip.x),lip,width,rate,Cabin::section(d,layout.rooms[b],lip.x),level.at(b,lip.x));

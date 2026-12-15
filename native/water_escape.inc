@@ -6,8 +6,15 @@ static bool floodPlayer(int seat,int j,const M::Walker& w,V eye){
  if(!b.damage.count&&!w.deck)return false;
  bool lost=M::Hull::sunk(b.damage);
  float surface=M::waterAt(j,w.deck?w.foot:M::Hull::helm(M::vessel(j)));
- if((!lost||(M::wreck(j)&&w.deck))&&eye.y>surface+.22f&&(!w.deck||M::at(b,w.foot).y>surface-.24f))return false;
- if(lost&&eye.y>datum()+1.8f)return false;
+ // Hand over while the player can still see the water rising around
+ // them: waist-deep in a cabin, or eye near the surface on deck.
+ // A dry air pocket carried below the sea stays local to the hull;
+ // it must never be resolved by teleporting the player outside.
+ float footY=w.deck?M::at(b,w.foot).y:eye.y-1.61f;
+ bool wading=surface>-300&&footY<surface-.55f;
+ bool airPocket=lost&&w.deck&&surface<=-300&&eye.y<datum()-.2f;
+ if((!lost||(M::wreck(j)&&w.deck))&&!wading&&!airPocket&&eye.y>surface+.22f&&(!w.deck||footY>surface-.24f))return false;
+ if(lost&&!w.deck&&eye.y>datum()+1.8f)return false;
  auto& s=bath[seat];s={};s.wet=s.submerged=true;
  s.eye=eye;s.entry={eye.x,surface,eye.z};
  if(!lost||M::wreck(j)){

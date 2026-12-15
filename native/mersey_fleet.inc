@@ -514,7 +514,7 @@ static void advance(){
  if(active()){
   int j=pilot();auto& b=fleet.boats[j];
   if(Swim::floodDeck())return;
-  if((Hull::sunk(b.damage)&&!(wreck(j)&&fleet.seat.walk.deck))||station(j).y<waterAt(j,fleet.seat.walk.deck?fleet.seat.walk.foot:Hull::helm(vessel(j)))-.35f){
+  if(!fleet.seat.walk.deck&&((Hull::sunk(b.damage)&&!wreck(j))||station(j).y<waterAt(j,Hull::helm(vessel(j)))-.35f)){
    V p=b.m.p;release();face(p+V{0,8,0}-b.m.dir*(Kit::length[type(j)]+9),p);
    notice(merseyMode?"Vessel lost    /    M   Boats":"Vessel lost    /    Free camera");
   }else follow();

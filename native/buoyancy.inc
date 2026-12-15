@@ -181,7 +181,10 @@ static void settle(Damage& d,U type,float h,float inertia,float half,float beam,
   float excess=(load-area*deck[type])*density;
   float gravity=9.81f*excess/(Helm::hulls[type].tonnes+load*density);
   d.down+=h*(gravity-.175f*d.down*ab(d.down));
-  d.down=clamp(d.down,-4.8f,4.8f);
+  // Cinematic foundering: a liner settles over minutes, it does not
+  // drop out from under a player standing in a cabin.
+  float sinkCap=large(type)?.85f:2.2f;
+  d.down=clamp(d.down,-sinkCap,sinkCap);
   d.depth+=d.down*h;
  }
  d.depth=mx(0,d.depth);

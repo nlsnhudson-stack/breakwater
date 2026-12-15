@@ -2851,7 +2851,7 @@ void frame(Camera cam,int width,int height,Draw*list,int count,Puff*events,int n
  if(aircraftHook)aircraftHook(false);
  if(crewHook)crewHook(cam,viewLeft?1:0,false);
  BindVertexArray(emptyVao);
- if(cam.eye.y>-3.99f||flooded){
+ if(cam.eye.y>-3.99f||flooded||rooms||flowCount){
   UseProgram(waterProgram);
 #ifdef LONDON_PLUS
   Live::Swim::waterUniforms(cam.eye);
@@ -2872,7 +2872,7 @@ void frame(Camera cam,int width,int height,Draw*list,int count,Puff*events,int n
  Disable(CULL);
  DepthMask(0);DepthFunc(GEQUAL);
  UseProgram(skyProgram);DrawArrays(TRIS,0,3);
- if(flooded){
+ if(flooded||rooms||flowCount){
    UseProgram(waterProgram);DepthMask(1);DepthFunc(GREATER);
    Enable(BLEND);BlendFunc(0x0302,0x0303);
    int sites=flowCount<12?flowCount:12;
