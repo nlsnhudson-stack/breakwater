@@ -3,9 +3,9 @@
 static bool floodPlayer(int seat,int j,const M::Walker& w,V eye){
  if(streetMode||j<Thames::first||replay)return false;
  auto& b=M::fleet.boats[j];
- if(!b.damage.count)return false;
+ if(!b.damage.count&&!w.deck)return false;
  bool lost=M::Hull::sunk(b.damage);
- float surface=M::waterAt(j,w.deck?w.foot:M::Hull::helm(M::vessel(j)));
+ float surface=M::walkWater(j,w.deck?w.foot:M::Hull::helm(M::vessel(j)));
  if(!lost&&eye.y>surface+.22f&&(!w.deck||M::at(b,w.foot).y>surface-.24f))return false;
  if(lost&&eye.y>datum()+1.8f)return false;
  auto& s=bath[seat];s={};s.wet=s.submerged=true;
@@ -149,14 +149,14 @@ static bool escape(int seat,float dt,V wish,bool fast,bool jump,float kick){
  // Horizontal strokes and depth controls are independent of the view.
  // Steering holds depth so the player can inspect a ceiling or a deck
  // without moving into it. Neutral input lets buoyancy lift them.
- float localWater=boat?M::waterAt(s.hull-1,s.anchor):datum();
+ float localWater=boat?M::walkWater(s.hull-1,s.anchor):datum();
  float waterEye=localWater+.31f+(localWater==datum()?.72f:.06f)*swell(user.eye,simTick/60.f);
  if(localWater< -300)waterEye=user.eye.y;
- float speed=(fast?3.65f:2.37f)*kick,input=len(wish);
+ float speed=(fast?3.65f*sprintSwim:2.37f)*kick,input=len(wish);
  V target=wish*(speed/mx(1,input));
  float rise=clamp((waterEye-user.eye.y)*4,-1.55f,1.47f);
- if(dive<-.08f)target.y=dive*(fast?5.7f:3.65f);
- else if(dive>.08f)target.y=mn((waterEye-user.eye.y)*5.f,dive*(fast?6.2f:4.3f));
+ if(dive<-.08f)target.y=dive*(fast?5.7f*sprintSwim:3.65f);
+ else if(dive>.08f)target.y=mn((waterEye-user.eye.y)*5.f,dive*(fast?6.2f*sprintSwim:4.3f));
  else if(input>.035f&&user.eye.y<localWater)s.velocity.y=0;
  else target.y=rise;
  s.velocity+=(target-s.velocity)*(1-expf(-6.1f*dt));

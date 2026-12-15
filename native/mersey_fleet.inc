@@ -81,7 +81,7 @@ static bool relevant(){
  for(auto& b:fleet.boats)if(b.freeHull||b.damage.count)return true;
  return false;
 }
-static void release(){OnDeck::jumps[0]={};fleet.seat={};throttle=rudder=0;brake=false;}
+static void release(){OnDeck::motion[0]={};fleet.seat={};throttle=rudder=0;brake=false;}
 // London and Kingshaven use different lane IDs. Store the inactive
 // fleet while travelling so no wreck or driver crosses a map boundary.
 static Fleet inactive;
@@ -125,6 +125,20 @@ static V relative(const Boat& b,V d){return {dot(b.m.dir,d),d.y,dot(Helm::right(
 static float waterAt(int j,V panel){
  auto& b=fleet.boats[j];
  return b.m.p.y+Hull::Cabin::level(b.cabins,b.damage,vessel(j),panel,Helm::waterline()-b.m.p.y);
+}
+// A fall through the lowest deck can end on dry keel plating. Only
+// enter swimming when the actual pool reaches the player.
+static float walkWater(int j,V p){
+ auto& b=fleet.boats[j];auto& d=b.damage;int t=type(j);
+ if(!Hull::sunk(d)&&t>=6&&p.y<Hull::deck[t]-.02f){
+  int i=(p.x>=(Hull::parted(d)?d.seam:0)?1:0)+(p.z>0?2:0);
+  auto r=Hull::visibleRoom(d,vessel(j),i);
+  if(p.x>=r.lo.x&&p.x<=r.hi.x&&p.z>=r.lo.z&&p.z<=r.hi.z&&p.y>=r.lo.y-.06f){
+   if(d.water[i]<=0)return -500;
+   return b.m.p.y+Hull::room(d,t,i).level(Hull::Frame(d,p.x),d.water[i]);
+  }
+ }
+ return waterAt(j,p);
 }
 static V at(const Boat& b,V panel){return b.m.p+xyz(b,Hull::place(b.damage,panel));}
 static Actors::Model model(const Boat& b){
@@ -450,7 +464,7 @@ static void pair(int i,int j,Helm::Motion* before=nullptr){
 }
 static V station(int j){
  auto& b=fleet.boats[j];auto& w=fleet.seat.walk;
- return at(b,w.deck?w.foot+V{0,1.61f+OnDeck::jumps[0].height,0}:Hull::helm(vessel(j)));
+ return at(b,w.deck?w.foot+V{0,1.61f,0}:Hull::helm(vessel(j)));
 }
 static void follow(){
  int j=pilot();if(j<0)return;
@@ -515,7 +529,7 @@ static void advance(){
  if(active()){
   int j=pilot();auto& b=fleet.boats[j];
   if(Swim::floodDeck())return;
-  if(Hull::sunk(b.damage)||station(j).y<waterAt(j,fleet.seat.walk.deck?fleet.seat.walk.foot:Hull::helm(vessel(j)))-.35f){
+  if(Hull::sunk(b.damage)||station(j).y<walkWater(j,fleet.seat.walk.deck?fleet.seat.walk.foot:Hull::helm(vessel(j)))-.35f){
    V p=b.m.p;release();face(p+V{0,8,0}-b.m.dir*(Kit::length[type(j)]+9),p);
    notice(merseyMode?"Vessel lost    /    M   Boats":"Vessel lost    /    Free camera");
   }else follow();
@@ -605,7 +619,7 @@ static bool read(H f,const char* path){
  if(!Save06::atPayloadEnd(f,path))return false;
  auto& s=checkpoint.seat;
  // Existing BWC saves may still use the taller original plating.
- if(s.driver>0&&U(s.driver)<=slots&&s.walk.deck>0&&s.walk.deck<=OnDeck::count){
+ if(header[1]==sizeof(Seat)+slots*oldSize&&s.driver>0&&U(s.driver)<=slots&&s.walk.deck>0&&s.walk.deck<=OnDeck::count){
   int v=vessel(s.driver-1);
   if(OnDeck::ocean(v)&&ab(s.walk.foot.y-OnDeck::authored[v-Kit::first][s.walk.deck-1].foot.y)<.005f)
    s.walk.foot.y=OnDeck::stops[v-Kit::first][s.walk.deck-1].foot.y;
@@ -626,7 +640,7 @@ static bool read(H f,const char* path){
 }
 static void restore(){
  if(!enabled())return;
- OnDeck::jumps[0]={};Hull::clear();fleet=checkpoint;stamp=-1;sync(simTick);
+ OnDeck::motion[0]={};Hull::clear();fleet=checkpoint;stamp=-1;sync(simTick);
  if(!merseyMode)Thames::publish();
  follow();
 }

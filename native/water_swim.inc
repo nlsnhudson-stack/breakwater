@@ -115,6 +115,7 @@ static bool climb(int seat,V dir,bool jump){
  bath[seat]={};walkEase06[seat]=0;fallMotion06[seat]={};
  return true;
 }
+constexpr float sprintSwim=1.4f;
 #include "water_escape.inc"
 static bool move(int seat,float dt,V wish,bool fast,bool jump){
  auto& s=bath[seat];
@@ -135,7 +136,7 @@ static bool move(int seat,float dt,V wish,bool fast,bool jump){
  if(s.phase>M::Helm::tau)s.phase-=M::Helm::tau;
  float kick=1+.095f*sinf(s.phase*2);
  if(!streetMode&&escape(seat,dt,wish,fast,jump,kick))return true;
- V target=dir*(input*(fast?3.4f:1.94f)*kick);
+ V target=dir*(input*(fast?3.4f*sprintSwim:1.94f)*kick);
  target+=contact(user.eye,s.velocity);
  s.velocity+=(target-s.velocity)*(1-expf(-3.9f*dt));
  if(jump&&climb(seat,input>.01f?dir:forward(user.yaw),true))return true;

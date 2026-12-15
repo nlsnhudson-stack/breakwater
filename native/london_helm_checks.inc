@@ -7,6 +7,39 @@ using BellQA::check;
 static void button(int bit){
  pad=prior={};pad.buttons=bit;inputSample06(1.f/60);pad=prior={};
 }
+static void breaches(){
+ int j=T::sailing;M::board(j);auto& b=M::fleet.boats[j];auto& w=M::fleet.seat.walk;
+ b.damage={};b.cabins={};b.m.speed=b.m.sway=b.m.yaw=0;
+ auto move=[](int n,bool forward){
+  keys['W']=forward;for(int i=0;i<n;i++)button(0);keys['W']=false;
+ };
+ auto start=[&](int deck,V foot,float yaw){
+  w={deck,foot,yaw,0};M::OnDeck::motion[0]={};M::follow();
+ };
+ // A real partition away from the opening door. Same inputs before and
+ // after the cut, then walk back through the opening from the other side.
+ float floor=M::Hull::deck[6];
+ start(2,{1.55f,floor,0},1.57079633f);move(44,true);
+ check(w.foot.z<1.6f,"intact partition stops walker");
+ check(M::cut(j,{1.55f,floor+1.f,1.72f},1.36f),"remove cabin partition");
+ move(36,true);logline("DECK THROUGH z=%.3f y=%.3f",w.foot.z,w.foot.y);
+ check(w.foot.z>3.f&&w.foot.y>=floor-.01f,"pass through human sized hole");
+ w.yaw=-1.57079633f;move(50,true);
+ check(w.foot.z<1,"pass back through opened wall");
+
+ start(1,{-16.8f,floor+3.4f,.48f},0);
+ check(M::cut(j,{-15,floor+3.33f,.48f},1.45f),"cut through saloon deck");
+ move(29,true);move(70,false);
+ logline("DECK LOWER floor=%.3f landed=%.3f x=%.3f",floor,w.foot.y,w.foot.x);
+ check(ab(w.foot.y-floor)<.06f&&M::OnDeck::motion[0].grounded&&ab(w.foot.x+15)<.4f,"walk into hole and land below");
+ move(12,true);check(w.foot.x> -14.5f,"walk on lower floor after fall");
+
+ start(2,{2.22f,floor,8.7f},1.57079633f);
+ check(M::cut(j,{2.22f,floor+1.f,11.8f},1.35f),"open outer plating");
+ move(72,true);move(88,false);
+ logline("DECK SEA active=%d mode=%d eye=%.3f swim=%d",M::active(),user.mode,user.eye.y,Swim::current(0,user));
+ check(!M::active()&&Swim::current(0,user),"walk out of hull into water");
+}
 static void run(){
  check(isTest&&!streetMode&&!merseyMode,"private London helm test");
  if(split)toggleSplit();
@@ -26,7 +59,8 @@ static void run(){
   auto& w=M::fleet.seat.walk;
   check(w.deck==M::OnDeck::count&&!M::byWheel(),"walkable landing outside wheel reach");
   button(32768);check(w.deck==M::OnDeck::count,"no remote helm at landing");
-  button(128);check(w.deck==1,"bridge cycles to first room");
+  button(128);check(w.deck==M::OnDeck::count,"R3 stays on bridge");
+  FleetQA::press('G');check(w.deck==1,"keyboard room shortcut");
   button(32768);check(w.deck==1&&!M::byWheel(),"no helm from another room");
   button(16384);check(w.deck==M::OnDeck::count,"pad bridge shortcut");
   V start=w.foot;
@@ -50,25 +84,28 @@ static void run(){
   check(ab(b.m.yaw-yaw)>.00001f&&b.m.speed>.01f,"accepted throttle and steering");
   button(32768);
   check(M::pilot()==j&&w.deck==M::OnDeck::count,"pad releases wheel onto deck");
-  button(4096);
+  float startY=w.foot.y;button(4096);
   for(int i=0;i<16;i++)button(0);
-  check(M::OnDeck::jumps[0].height>.3f&&len(user.eye-M::at(b,w.foot))>1.91f,"jump off deck");
+  check(w.foot.y>startY+.3f&&!M::OnDeck::motion[0].grounded,"jump off deck");
   for(int i=0;i<35;i++)button(0);
-  check(!M::OnDeck::jumps[0].height&&w.deck,"land on deck");
+  check(M::OnDeck::motion[0].grounded&&w.deck,"land on deck");
   // Break the usual bridge landing, then hold RT on the next frame.
   // Losing support must never turn the next tool input into throttle.
   V foot=w.foot;
   check(M::cut(j,M::Hull::place(b.damage,foot-V{0,.06f,0}),.96f),"remove bridge footing");
   pad={};pad.rt=255;inputSample06(1.f/60);pad=prior={};
   check(M::pilot()==j&&w.deck&&M::throttle==0,"RT after floor loss stays on foot");
-  check(M::OnDeck::standing(v,b.damage,w.foot),"regain real support");
-  button(128);
-  check(M::pilot()==j&&w.deck,"still able to leave bridge");
+  for(int i=0;i<16;i++)button(0);
+  logline("DECK DROP j=%d start=%.3f now=%.3f xz=%.3f/%.3f",j,foot.y,w.foot.y,w.foot.x-foot.x,w.foot.z-foot.z);
+  check(w.foot.y<foot.y-.3f&&ab(w.foot.x-foot.x)<.02f&&ab(w.foot.z-foot.z)<.02f,"fall in place through cut");
+  float y=w.foot.y;button(128);
+  check(M::pilot()==j&&w.deck&&w.foot.y<y,"R3 cannot teleport out of fall");
   pad.rt=255;inputSample06(1.f/60);pad=prior={};
   check(w.deck&&M::throttle==0,"repeat RT cannot engage helm");
   FleetQA::press('F');check(!M::active(),"leave wheel");
  }
  check(models==15,"both liners, cargo and trawler");
+ breaches();
  logline("LONDON HELM PASS ships=%d models=%u",T::count-T::first,models);
 }
 }

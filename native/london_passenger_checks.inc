@@ -1,5 +1,5 @@
 // --test --london-passengers. Use real moving and moored vessels, the
-// normal G / R3 room controls, a shell breach and a second, local deck cut.
+// keyboard room controls, a shell breach and a second, local deck cut.
 namespace PassengerQA {
 namespace L=Live::LondonPassengers;
 namespace M=Live::Marine;

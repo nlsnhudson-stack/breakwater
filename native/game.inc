@@ -661,7 +661,7 @@ void inputGuest(float dt){
  auto done=[](){Actors::guest=guest.eye;pad=prior={};};
  if(replay){done();return;}
  if(pressed['Y']){joinVehicle(1);done();return;}
- if(!ShipGuest::driving(-1)&&control06(1)){done();return;}
+ if((!ShipGuest::driving(-1)||tap(2))&&control06(1)){done();return;}
  if(ShipGuest::controls(dt)){done();return;}
  Flight::Bind use(Flight::forSeat(1));
  if(Flight::currentAir().pilot==2){Flight::guestControls(dt);done();return;}
@@ -711,7 +711,7 @@ void inputSample06(float dt){
    if(start)joinSplit06();
    else if(cabin){
     int who=chord(pad,prior,32768)?1:0;
-    if((who&&Marine::active())||(!who&&ShipGuest::active()))joinVehicle(who);
+    if((who&&Marine::active())||(!who&&ShipGuest::active())||Swim::current(1-who,who?user:guest))joinVehicle(who);
     else if(!Flight::aboard(1-who))notice("The other player needs a ship or aircraft");
     else if(Flight::aboard(1-who)!=Flight::aboard(who))joinVehicle(who);
    }

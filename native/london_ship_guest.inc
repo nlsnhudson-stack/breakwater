@@ -11,7 +11,7 @@ struct Rider {
 };
 static Rider rider;
 static int slot(){return rider.vessel-1;}
-static void reset(){M::OnDeck::jumps[1]={};rider={};}
+static void reset(){M::OnDeck::motion[1]={};rider={};}
 static bool active(){
  return rider.vessel&&split&&!streetMode&&!replay&&!passengerCar&&!Flight::aboard(1)&&
         len(guest.eye-rider.eye)<.05f;
@@ -26,7 +26,7 @@ static void command(int j,float& drive,float& turn,bool& stop){
 }
 static V localEye(){
  const auto& w=rider.walk;
- return w.deck?w.foot+V{0,1.61f+M::OnDeck::jumps[1].height,0}:M::Hull::helm(M::vessel(slot()));
+ return w.deck?w.foot+V{0,1.61f,0}:M::Hull::helm(M::vessel(slot()));
 }
 static void follow(){
  auto& b=M::fleet.boats[slot()];auto& w=rider.walk;
@@ -37,7 +37,7 @@ static void follow(){
 static void reboard(int j,const M::Walker& walk){
  reset();rider.vessel=j+1;rider.walk=walk;follow();
 }
-// BWC stores the split guest eye. Recover a jump onto its supported deck.
+// Keep the saved eye height even when the floor below it is missing.
 static void recover(){
  reset();
  if(!split||streetMode||passengerCar||Flight::aboard(1)||guest.grounded||guest.mode>1)return;
@@ -50,15 +50,10 @@ static void recover(){
    if(len(p-M::Hull::helm(v))>.025f||(M::pilot()==j&&!M::fleet.seat.walk.deck))continue;
   }else{
    w.foot=p-V{0,1.61f,0};
-   float best=1e9f;
-   const auto& stops=M::OnDeck::stops[v-M::Kit::first];
-   for(int k=0;k<M::OnDeck::count;k++){
-    V d=stops[k].foot-w.foot;
-    if(d.y>=-.76f&&d.y<.0049f&&dot(d,d)<best){best=dot(d,d);w.deck=k+1;}
-   }
-   if(!w.deck)continue;
-   w.foot.y=stops[w.deck-1].foot.y;
-   if(!M::OnDeck::standing(v,b.damage,w.foot))continue;
+   w.deck=M::OnDeck::nearestDeck(v,w.foot);
+   if(!M::validWalker(w,v))continue;
+   // A saved swimmer can also be inside a broken ship.
+   if(M::at(b,w.foot).y<=M::walkWater(j,w.foot)-.24f)continue;
   }
   w.yaw=guest.yaw-atan2f(b.m.dir.x,-b.m.dir.z);w.pitch=guest.pitch;
   rider.vessel=j+1;rider.walk=w;follow();return;
@@ -82,26 +77,54 @@ static void advance(){
  follow();
 }
 static bool beside(int j,const M::Walker& source,M::Walker& out){
- if(!source.deck)return M::bridgeLanding(j,out);
- int v=M::vessel(j);
+ int v=M::vessel(j);auto& b=M::fleet.boats[j];
+ M::Walker origin=source;
+ if(!origin.deck){
+  origin.deck=M::OnDeck::count;
+  origin.foot=M::Hull::helm(v);
+  origin.foot.y=M::OnDeck::stops[v-M::Kit::first][origin.deck-1].foot.y;
+ }
  for(int i=0;i<12;i++){
   float a=source.yaw+(i+3)*M::Helm::tau/12;
-  out=source;out.foot+=V{cosf(a),0,sinf(a)}*.91f;
-  if(M::walkDeck(out,v,M::fleet.boats[j].damage,0,0,0,false))return true;
+  out=origin;out.foot+=V{cosf(a),0,sinf(a)}*.91f;
+  if(!M::Hull::Cabin::blocked(b.cabins,v,out.foot)&&
+     M::OnDeck::standing(v,b.damage,out.foot,0,false,false))return true;
  }
  return false;
 }
 static bool join(int who){
  if(!split||streetMode||replay)return false;
+ auto& from=who?user:guest;
+ if(Swim::current(1-who,from)){
+  auto s=Swim::bath[1-who];
+  for(int k=0;k<12;k++){
+   V eye=from.eye+forward(from.yaw+(k+3)*M::Helm::tau/12)*.91f;
+   if(!Swim::water(eye)||overlap(eye,{.24f,.24f,.24f}))continue;
+   if(s.hull){
+    auto& b=M::fleet.boats[s.hull-1];int v=M::vessel(s.hull-1);
+    V p=M::Hull::local(b.damage,M::relative(b,eye-b.m.p));
+    bool clear=true;
+    M::Hull::each(b.damage,v,[&](const M::Hull::Piece& q){
+     V d=p-q.p;
+     if(ab(d.x)<q.h.x+.24f&&ab(d.y)<q.h.y+.24f&&ab(d.z)<q.h.z+.24f)clear=false;
+    });
+    if(!clear||M::Hull::Cabin::blocked(b.cabins,v,p-V{0,.87f,0}))continue;
+    s.anchor=p;
+   }
+   Flight::releaseSeat(who);endRide06(who);if(!who)M::release();
+   auto& to=who?guest:user;to=from;to.eye=s.eye=lastFallEye06[who]=eye;
+   Swim::bath[who]=s;third06[who]=false;fallMotion06[who]={};walkEase06[who]=0;
+   if(who)Actors::guest=eye;
+   return true;
+  }
+  notice("No space beside swimmer");return true;
+ }
  int j=who?M::pilot():slot();
  if(j<Thames::first||(!who&&!active())||(who&&!M::active()))return false;
- if(!who&&M::pilot()==j&&!M::fleet.seat.walk.deck){
-  notice("P1    /    Leave helm before joining P2");return true;
- }
  M::sync(simTick);
  M::Walker w={};
  if(!beside(j,who?M::fleet.seat.walk:rider.walk,w)){
-  notice("No safe deck beside player");return true;
+  notice("No space beside player");return true;
  }
  Flight::releaseSeat(who);endRide06(who);third06[who]=false;
  Swim::bath[who]={};fallMotion06[who]={};walkEase06[who]=0;
@@ -135,7 +158,7 @@ static bool controls(float dt){
  int j=slot(),v=M::vessel(j);auto& w=rider.walk;auto& b=M::fleet.boats[j];
  if(exitPad06()||pressed['O']){leave(false);return true;}
  if(tap(32768)&&(pad.buttons&64)){leave(true);return true;}
- bool cycle=tap(128)||pressed['U'];
+ bool cycle=pressed['U'];
  bool bridge=tap(16384)&&w.deck;
  float f=keys['I']-keys['K']+axisPad(pad.ly),s=keys['L']-keys['J']+axisPad(pad.lx);
  if(tap(32768)||pressed['M']){
@@ -145,7 +168,7 @@ static bool controls(float dt){
   }else if(!M::nearWheel(j,w)){
    notice("P2    /    Walk to the wheel");return true;
   }else{
-   M::OnDeck::jumps[1]={};w={};w.pitch=-.072f;follow();notice("P2    /    At the helm");return true;
+   M::OnDeck::motion[1]={};w={};w.pitch=-.072f;follow();notice("P2    /    At the helm");return true;
   }
  }
  if(cycle||bridge){
@@ -159,7 +182,7 @@ static bool controls(float dt){
   }else if(!M::walkDeck(next,v,b.damage,0,0,0,true,-1,&b.cabins)){
    notice("Deck unavailable");return true;
   }
-  M::OnDeck::jumps[1]={};w=next;rider.throttle=rider.rudder=0;rider.brake=false;
+  M::OnDeck::motion[1]={};w=next;rider.throttle=rider.rudder=0;rider.brake=false;
   third06[1]=false;follow();notice(M::deckName(v,w.deck));return true;
  }
  w.yaw+=dt*(2.f*(keys[39]-keys[37])+2.68f*axisPad(pad.rx));
@@ -170,12 +193,12 @@ static bool controls(float dt){
   follow();return true;
  }
  M::Walker next=w;
- if(!M::walkDeck(next,v,b.damage,f,s,dt,false,1,&b.cabins)){
-  advance();if(!active())return true;
-  next=w;M::OnDeck::jumps[1]={};
-  if(!M::recoverFooting(j,next)){leave(true);if(active())leave(false);return true;}
+ if(!M::walkDeck(next,v,b.damage,f,s,dt,false,1,&b.cabins,tap(4096))){
+  advance();if(active()){M::fallAway(1,j,w,w);reset();}
+  return true;
  }
- w=next;M::OnDeck::jump(1,w,v,b.damage,dt,tap(4096));follow();
+ if(M::outside(j,w,next)){M::fallAway(1,j,w,next);reset();return true;}
+ w=next;follow();
  if(pressed['N']||kitPress06(1)){
   Camera c=view();pointCamera(c,false,true);
   int saved=Toy::selected;Toy::selected=Toy::guestSelected;

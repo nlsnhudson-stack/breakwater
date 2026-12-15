@@ -96,14 +96,15 @@ static void run(){
        "float to surface after opening");
  V start=user.eye;user.pitch=0;
  for(int i=0;i<180;i++)travel(1.f/60,0,1,true,false);
- check(len(start-user.eye)>7&&user.eye.y>S::datum()+.1f,"swim clear of upper works");
+ logline("LONDON SWIM sprint distance=%.3f",len(start-user.eye));
+ check(len(start-user.eye)>12&&user.eye.y>S::datum()+.1f,"swim clear of upper works");
  // A separate side exit through an intact starboard pane. Swim against
  // it before opening the panel, then continue out with identical input.
  b.damage.depth=24;
  user.eye=M::at(b,{36.68f,19.94f-M::Hull::drop(M::type(j)),6.65f});S::reset();
  V side=M::Helm::right(b.m.dir);
  user.yaw=atan2f(side.x,-side.z);user.pitch=-.67f;
- auto swimOut=[](int n){for(int i=0;i<n;i++)travel(1.f/60,1,0,false,false);};
+ auto swimOut=[](int n){for(int i=0;i<n;i++)travel(1.f/60,1,0,true,false);};
  swimOut(90);
  float stopped=S::bath[0].anchor.z;
  check(stopped>7.74f&&stopped<7.85f,"sealed side blocks swimmer");
@@ -127,16 +128,17 @@ static void run(){
  user.eye=M::at(b,{36.2f,30.81f,-1.2f});
  user.yaw=atan2f(b.m.dir.x,-b.m.dir.z);user.pitch=-1.529f;
  user.vy=0;S::reset();wait(1);
- auto stroke=[](int n,int vertical,int front=0,int side=0){
+ auto stroke=[](int n,int vertical,int front=0,int side=0,bool sprint=false){
   pad=prior={};
   for(int i=0;i<n;i++){
    pad={};pad.lt=vertical<0?255:0;pad.buttons=vertical>0?4096:0;
+   if(sprint)pad.buttons|=64;
    pad.ly=short(front*32767);pad.lx=short(side*32767);
    inputSample06(1.f/60);prior=pad;
   }
   pad=prior={};
  };
- stroke(220,-1);
+ stroke(220,-1,0,0,true);
  V roof=S::bath[0].anchor;
  logline("LONDON DIVE roof=%.3f tool=%d",roof.y,Toy::selected);
  check(S::bath[0].hull==j+1&&roof.y>21.77f-M::Hull::drop(6)&&roof.y<21.88f-M::Hull::drop(6)&&Toy::selected==1,
@@ -179,10 +181,10 @@ static void run(){
  pad=prior=host06=hostPrior06={};inputSample06(1.f/60);
  check(S::current(1,guest),"guest at surface");
  int guestTool=Toy::guestSelected;
- stroke(83,-1);
+ stroke(83,-1,0,0,true);
  float guestDepth=S::datum()-guest.eye.y;
- check(guestDepth>3.5f&&user.eye.y>S::datum()&&guestTool==Toy::guestSelected,"P2 independent descent");
- stroke(116,1);
+ check(guestDepth>8.5f&&user.eye.y>S::datum()&&guestTool==Toy::guestSelected,"P2 independent descent");
+ stroke(87,1,0,0,true);
  check(guest.eye.y>S::datum()&&user.eye.y>S::datum(),"P2 independent ascent");
  logline("LONDON DIVE split guest=%.3f",guestDepth);
  toggleSplit();
