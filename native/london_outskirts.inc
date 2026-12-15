@@ -29,7 +29,7 @@ constexpr Close streets[]={
 };
 constexpr int count=sizeof(streets)/sizeof(Close);
 static int roads,houses,perRegion[4],fronts[count];
-static F samples[4];
+static F samples[4],heads[count];
 struct Lot {F f;int type,id;float width;};
 static Lot issued[1000];static int backRow[1000],prior;
 static F entry(const Close& s){
@@ -48,6 +48,36 @@ static void nameplate(F f,const char* name){
  f.b(0,.42f,0,2.058f,.431f,.088f,iron,metal);
  f.b(0,.45f,-.046f,2,.371f,.022f,chalk,metal);
  f.text(name,0,.554f,-.06f,.151f,ink,1.f,metal);
+}
+// Fit the boundaries after every close has reserved its road and plots.
+// Work inwards from the far corner, stopping short of the first frontage.
+// The last 2.5 m at either side and the centre beyond the seat stay open.
+static void boundary(F a,float run,U h){
+ reserve(a,.5f*run+.18f,.35f);
+ if(h%3==0){Yards::wall(a,run,h&7,false);return;}
+ a.b(0,-.032f,0,run,.163f,.544f,soil,1);
+ int n=1+int(run/.57f);float w=run/n;
+ for(int k=0;k<n;k++){
+  float x=(k+.5f)*w-run*.5f;
+  U key=hash(h+97*k);
+  U green=tint(h&1?0x436333:0x38563b,int(key%21)-10);
+  float height=.47f+.028f*((key>>6)%6);
+  a.b(x,.131f,0,w+.002f,height,.523f,green,leaf);
+  a.b(x,.131f+height,0,w*.91f,.09f+.021f*(key%4),.401f,tint(green,10),leaf);
+ }
+}
+static void returns(int i){
+ F f=heads[i];
+ for(int side=-1;side<=1;side+=2){
+  U seed=hash(7361+i*31+side);
+  F end=f.sub(side*2.61f,0,10.98f);
+  if(available(end,1.62f,.39f))boundary(end,2.82f,seed);
+  for(float run=6.5f;run>1.4f;run-=.5f){
+   F edge=f.sub(side*5.06f,0,7.26f-run*.5f,1);
+   if(!available(edge,.5f*run+.29f,.43f))continue;
+   boundary(edge,run,hash(seed));break;
+  }
+ }
 }
 static void roadway(F f,const Close& s,int n){
  // A flush apron meets the old footway. No kerbs, posts or lights enter
@@ -75,12 +105,23 @@ static void roadway(F f,const Close& s,int n){
    }
   }
  }
- // Turning head and small green at the end of the close.
- f.b(0,-.032f,last+4.1f,8.84f,.168f,8.2f,0x55595a,2);
- f.b(0,-.027f,last+9.1f,8.84f,.212f,1.8f,0xb9b1a6);
- nameplate(f.sub(-3.405f,.185f,start+1.55f,3),s.name);
- Courts::bench(f.sub(-1.95f,.185f,last+9.24f),n%2?0x846040:0x386155);
- Courts::bed(f.sub(1.7f,.185f,last+9.168f),hash(n));
+ // A shared turning apron. Keep the entire original 8.84 x 8.20 m
+ // unobstructed, with a shallow overrun edge on each side. The paving
+ // stays inside the boundary even where a foundation abuts it directly.
+ F t=heads[n]=f.sub(0,0,last);
+ t.b(0,-.032f,4.1f,5.92f,.168f,8.2f,0x55595a,2);
+ for(int side=-1;side<=1;side+=2){
+  t.b(side*3.04f,-.032f,4.1f,.16f,.183f,8.2f,0xd0c8bb);
+  t.b(side*3.77f,-.032f,4.1f,1.30f,.199f,8.2f,0xb9b1a6);
+ }
+ t.b(0,-.032f,8.28f,5.92f,.192f,.16f,0xd0c8bb);
+ for(int side=-1;side<=1;side+=2)
+  t.b(side*3.69f,-.032f,8.28f,1.46f,.207f,.16f,0xb9b1a6);
+ t.b(0,-.027f,9.18f,8.84f,.212f,1.64f,0xb9b1a6);
+ // Keep the whole sign beyond the beacons and flush with the back of the footway.
+ nameplate(f.sub(-4.24f,.185f,mx(12.8f,start+1.55f),3),s.name);
+ Courts::bench(t.sub(-1.95f,.185f,9.643f),n%2?0x846040:0x386155);
+ Courts::bed(t.sub(1.95f,.185f,9.504f),hash(n));
 }
 static void build(int index){
  const Close& s=streets[index];F f=entry(s);
@@ -153,6 +194,7 @@ static void generate(int n){
   if(blocked[i]||length-begin>1580000||fixture>=169995)continue;
   build(i);
  }
+ for(int i=0;i<count;i++)if(fronts[i])returns(i);
  for(int r=0;r<sourceCount;r++)if(boxes[r].flags&16384){
   V p=boxes[r].p;
   if(Infill::plan[scan(p.z)*Infill::width+scan(p.x)]==254)londonBuried[r/8]|=1<<(r%8);

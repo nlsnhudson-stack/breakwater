@@ -138,20 +138,41 @@ struct Junction {
  F f;bool drive;int route;
  float edge[25],farEdge,nearEdge;
  B blocked[2][25];
+ float rim[41]; // kerbline of the parent road at quarter-metre spacing
+ float curbAt(float x)const{
+  float t=clamp(x*4+20,0,39.999f);int k=int(t);
+  float a=rim[k],b=rim[k+1];
+  if(a< -9||b< -9)return clamp(nearEdge,-5.f,4.f);
+  return a+(b-a)*(t-k);
+ }
  void init(F g,bool motor,int lane){
   f=g;drive=motor;route=lane;nearEdge=-100;farEdge=0;
   for(float& z:edge)z=-100;
+  for(float& z:rim)z=-100;
  }
  float lip()const{
   float left=nearEdge;
   for(int k=2;k<=22;k++)if(edge[k]>-9)left=mn(left,edge[k]);
   return clamp(left-.13f,-9.f,-.12f);
  }
+ // The crossing is normal to the carriageway, not to the approach.
+ // Use one shared orthogonal frame for the paint, landings and probes.
+ float cant()const{return clamp((edge[22]-edge[2])*.2f,-1.4f,1.4f);}
+ float cosine()const{float k=cant();return 1.f/__builtin_sqrtf(1+k*k);}
+ float span()const{return (nearEdge-farEdge)*cosine();}
+ V crossAt(float along,float across,float up=0)const{
+  float c=cosine(),s=c*cant();
+  return f.at(c*along+s*across,up,nearEdge+s*along-c*across);
+ }
  bool drop(const Box& b)const{
   V v=b.p-f.o;
   float x=v.x*f.dx+v.z*f.dz,z=v.x*f.dz-v.z*f.dx;
   float w=.5f*(f.dx?b.s.x:b.s.z),d=.5f*(f.dx?b.s.z:b.s.x);
-  if(!drive)return ab(x)<1.58f+w&&z-d<nearEdge+3.25f&&z+d>farEdge-3.25f;
+  if(!drive){
+   float c=cosine(),s=c*cant();
+   float l=c*x+s*(z-nearEdge),t=s*x-c*(z-nearEdge);
+   return ab(l)<1.61f+c*w+ab(s)*d&&t+c*d+ab(s)*w> -2.87f&&t-c*d-ab(s)*w<span()+2.87f;
+  }
   return ab(x)<2.625f+w&&z-d<10.8f&&z+d>lip()-4.f;
  }
  void survey(const Box& b,V h){
@@ -161,6 +182,22 @@ struct Junction {
   if(ab(x)>w+6||z-d>13||z+d< -34)return;
   if(!b.group&&(b.flags&255)==2&&b.s.y>.03f&&b.p.y+h.y>.12f&&b.p.y+h.y<.29f){
    float shear=(int(b.flags)>>16)/4096.f;
+   // Intersect each station with the true sheared road, independent
+   // of its larger unsheared collision rectangle.
+   if(b.rgb==0x454e57)for(int j=-20;j<=20;j++){
+    if(ab(x-.25f*j)>w+.01f)continue;
+    V q=f.at(.25f*j,0,0)-b.p;
+    float u=float(f.dz),t=-float(f.dx),lo=-12,hi=8;
+    if(shear>=2){q.x-=(shear-4)*q.z;u-=(shear-4)*t;}
+    else{q.z-=shear*q.x;t-=shear*u;}
+    auto clip=[&](float p,float dir,float half){
+     if(ab(dir)<.00001f){if(ab(p)>half+.001f)lo=15;return;}
+     float a=(-half-p)/dir,c=(half-p)/dir;
+     lo=mx(lo,mn(a,c));hi=mn(hi,mx(a,c));
+    };
+    clip(q.x,u,.5f*b.s.x);clip(q.z,t,.5f*b.s.z);
+    if(hi>=lo&&hi<7.9f)rim[j+20]=mx(rim[j+20],hi);
+   }
    for(int j=-12;j<=12;j++){
     if(ab(x-.25f*j)>w)continue;
     for(float k=mn(5,z+d);k>=mx(-32,z-d);k-=.079f){
@@ -179,6 +216,12 @@ struct Junction {
 };
 constexpr int junctionCount=LondonVillages::count+Outskirts::count;
 static Junction mouths[junctionCount];
+static V landing[junctionCount][2];
+static int priorRows;
+static bool thornYard(){
+ return sourceCount>5482888&&boxes[5482682].rgb==0x3b424a&&
+        boxes[5482704].rgb==0xd6a366&&boxes[5482888].rgb==0xd6a366;
+}
 struct Light {V base;float yaw;U id,leg;};
 static Light lights[24];
 static int lightCount,junctions,walks;
@@ -212,6 +255,8 @@ static void tactile(F a,U colour,float half){
  for(int j=-10;j<=10;j++)for(int k=-3;k<=3;k++)
   a.b(k*.114f,.027f,j*.122f,.038f,.009f,.038f,tint(colour,15));
 }
+#include "london_footways.inc"
+#include "london_pad_repairs.inc"
 static void crossing(Junction& m,int index){
  F f=m.f.item();
  bool busy=m.route>=0;
@@ -231,6 +276,12 @@ static void crossing(Junction& m,int index){
   }
   // Yew Close turns off Mill Square at a right angle. The square owns
   // their common 5.25 m box. Keep both crossings outside the swept turn.
+  // No wing of the dropped kerb may protrude onto a diagonal parent road.
+  if(!mill&&!yew){
+   float ahead=mx(mx(m.curbAt(2.68f),m.curbAt(-2.68f)),mx(m.curbAt(4.4f),m.curbAt(-4.4f)));
+   z=mx(z,mn(9.f,ahead+3.57f));
+   if(index==3)z=5.75f;
+  }
   if(mill)z=9.25f;
   if(yew)z=8.5f;
   float end=z+1.72f;
@@ -253,13 +304,16 @@ static void crossing(Junction& m,int index){
    lip=2.f+half;
   }
   f.b(0,.095f,(lip+end)*.5f,2*half,.134f,end-lip,asphalt,2);
-  float radius=index<LondonVillages::count?2.1f:2.61f;
+  float radius=half; // carry the full width through the dropped kerb returns
   f.b(0,.074f,end+.43f,2*radius,.125f,.86f,asphalt,2);
   f.b(0,.074f,end+1.29f,2*radius,.097f,.86f,asphalt,2);
   for(int j=-2;j<=2;j++)f.b(j*1.04f,.229f,z,.508f,.012f,2.62f,chalk,lit);
   for(int s=-1;s<=1;s+=2){
    F curb=f.sub(3.16f*s,.229f,z);
+   landing[index][s>0]=curb.o;
+   PadRepairs::lower(index,s,curb);
    tactile(curb,busy?0xab5347:0xe0c184,half);
+   Footways::link(f,m,index,s,half,z);
    for(int k=0;k<3;k++)for(int a=-1;a<=1;a+=2)
     curb.b(0,-.26f,a*(1.485f+.35f*k),2*(3.16f-half)+.002f,.296f+.022f*k,.35f,stone);
    for(int k=0;k<5;k++)f.b(s*(.27f+k*.51f),.229f,z-1.56f,.287f,.008f,.103f,chalk,lit);
@@ -281,24 +335,59 @@ static void crossing(Junction& m,int index){
  }else{
   // The pedestrian courts meet the opposite footway. Carry each stripe
   // along the principal road's actual local shear, even at skew crossings.
-  float slopeZ=clamp((m.edge[16]-m.edge[8])*.5f,-1.45f,1.45f);
+  float slopeZ=m.cant();
   float a=m.nearEdge,b=m.farEdge;
   if(a-b<5||a-b>31)return;
-  int n=int((a-b-.82f)/1.08f);
-  // Level the crossing bed between dropped kerbs, including the
-  // unsheared collision path of the parent street.
-  f.b(0,.094f,(a+b)*.5f,2.76f,.132f,a-b+1.6f,0x454e57,2);
-  float step=(a-b-.82f)/n;
-  U shear=U(int((f.dx?-slopeZ:4.f-slopeZ)*4096.f))<<16;
-  for(int j=0;j<n;j++)f.b(0,.23f,a-.41f-(j+.5f)*step,2.74f,.028f,step*.49f,chalk,lit|shear);
-  for(int s=-1;s<=1;s+=2){
-   float z=s>0?a:b;
-   f.b(0,-.028f,z+s*.54f,2.75f,.265f,1.08f,busy?0xb35b48:0xdac098,shear);
-   for(int j=-5;j<=5;j++)for(int k=0;k<5;k++){
-    float x=.25f*j;
-    f.b(x,.237f,z+s*(.12f+.19f*k)+slopeZ*x,.054f,.009f,.054f,stone);
+  if(index==20&&thornYard()){
+   // The estate path opens onto a pavement with a crossing just 7m
+   // to its left. Both ends already have dropped kerbs and beacons.
+   // Route pedestrians along it, without painting a second zebra.
+   landing[index][0]=boxes[5482704].p;landing[index][1]=boxes[5482888].p;
+   f.b(0,-.036f,1.83f,2.4f,.276f,3.66f,0xbdb7a9);
+   walks++;return;
+  }
+  float c=m.cosine(),span=m.span();
+  int n=int((span-.82f)/1.08f);
+  float step=(span-.82f)/n;
+  U shear=U(int((f.dx?-slopeZ:4.f+slopeZ)*4096.f))<<16;
+  // The native mesh can shear in one axis. Subdivide the short edge
+  // so that the other two sides also follow the true crossing normal.
+  // This keeps the collision footprint on the same walking corridor.
+  auto slab=[&](float u,float v,float w,float d,float height,float depth,U colour,U material,int slices){
+   float gap=d/slices;
+   for(int k=0;k<slices;k++){
+    F q=f;q.o=m.crossAt(u,v+gap*(k+.5f-.5f*slices));
+    q.b(0,height,0,w*c,depth,gap/c+.0003f,colour,material|shear);
    }
-   F post=f.sub(1.83f*s,.218f,z+s*.92f+slopeZ*1.83f*s,s>0?1:3);
+  };
+  // Pave along the normal in narrow strips. As well as the visible
+  // shear, give the physical lane a continuous walking surface.
+  for(int k=0;k<28;k++){
+   float along=(k-13.5f)*.099f;
+   for(int j=0;j<1+int(span*ab(slopeZ)*8);j++){
+    int count=1+int(span*ab(slopeZ)*8);
+    float pitch=(span+2.12f)/count;
+    F bed=f;bed.o=m.crossAt(along,(j+.5f)*pitch-1.06f);
+    bed.b(0,.084f,0,c*(.099f+ab(slopeZ)*pitch)+.001f,.143f,
+          c*(pitch+.099f*ab(slopeZ))+.001f,0x454e57,2);
+   }
+  }
+  for(int j=0;j<n;j++)
+   slab(0,.41f+(j+.5f)*step,2.74f,step*.49f,.226f,.026f,chalk,lit,1+int(ab(slopeZ)*37));
+  for(int s=-1;s<=1;s+=2){
+   float t=s>0?0.f:span;
+   landing[index][s>0]=m.crossAt(0,t-s*.54f,.237f);
+   slab(0,t-s*.54f,2.75f,1.08f,-.028f,.265f,busy?0xb35b48:0xdac098,0,12);
+   for(int k=0;k<3;k++){
+    float top=index==18&&s<0?.207f-.036f*k:s>0?.246f-.023f*k:.262f+.022f*k;
+    slab(0,t-s*(1.08f+.45f*(k+.5f)),2.5f,.45f,-.034f,top+.034f,0xbdb7a9,0,4);
+   }
+   for(int j=-5;j<=5;j++)for(int k=0;k<5;k++){
+    F dot=f;dot.o=m.crossAt(.25f*j,t-s*(.12f+.19f*k));
+    dot.b(0,.237f,0,.054f,.009f,.054f,stone);
+   }
+   F post=f.sub(0,0,0,s>0?1:3);
+   post.o=m.crossAt(1.83f*s,t-s*.92f,.218f);
    postLamp(post,signal,0);
   }
   walks++;
@@ -363,7 +452,13 @@ static void connect(Lane* lanes,U laneCount,Line*& lines,U& lineCount,Signal*& s
  dealloc(lines);lines=next;lineCount=cur;
  logline("LONDON SIGNALS heads=%d stops=%u",lightCount,added);
 }
+#include "london_junction_finish.inc"
+#include "london_bridge_repair.inc"
+#include "london_bend.inc"
+#include "london_arcs.inc"
 static void generate(int n){
+ priorRows=n;
+ BridgeRepair::apply(n);
  int start=length;
  viewCount=lightCount=junctions=walks=nodes=protectedCrossings=repairs=minor=stops=0;
  if(length+245000>=londonCapacity||fixture+junctionCount>=169999)return;
@@ -414,6 +509,18 @@ static void generate(int n){
    b.p+=V{float(street.dz),0,-float(street.dx)}*.62f;
   }
  }
+ // Slide the entire Furze Hill fence one panel along its existing
+ // boundary. Its end post otherwise splits the crossing from the path.
+ if(sourceCount>5649571&&boxes[5649566].rgb==0x665040&&boxes[5649571].rgb==0x8c6543&&Outskirts::fronts[7]){
+  V shift=boxes[5649574].p-boxes[5649572].p;
+  for(int i=5649566;i<=5649571;i++)boxes[i].p+=shift;
+ }
+ // Keep Oxley Fold's bollard on the verge and park the West Mews
+ // bicycle parallel to the pavement, clear of both tactile landings.
+ if(sourceCount>5559415&&boxes[5559412].rgb==0x2e4540&&boxes[5559415].rgb==0x2e4540)
+  for(int i=5559412;i<=5559415;i++)boxes[i].p+=V{-2.82f,0,-.343f};
+ if(sourceCount>4863672&&boxes[4863649].rgb==0x161e22&&boxes[4863672].rgb==0x232d32)
+  for(int i=4863649;i<=4863672;i++)boxes[i].p+=V{-.88f,0,3.782f};
  int lowered=0;
  for(int r=0;r<sourceCount;r++){
   Box& b=boxes[r];
@@ -421,6 +528,7 @@ static void generate(int n){
   float top=b.p.y+.5f*b.s.y;
   if(top<.222f||top>.356f||b.s.x>9||b.s.z>9)continue;
   for(auto& m:mouths){
+   if(&m==mouths+20&&thornYard())continue;
    if(m.nearEdge< -7||ab(b.p.x-m.f.o.x)>38||ab(b.p.z-m.f.o.z)>38||!m.drop(b))continue;
    // Retain the low utility covers, their coloured insets and the
    // reflector on the new running surface as complete assemblies.
@@ -448,6 +556,8 @@ static void generate(int n){
   }
  }
  network();
+ Bend::build(n);Arcs::build(n);
+ Finish::apply(start);
  // At existing intersections remove the physical lip at its source
  // instead of adding separate metre-wide caps over the old carriageway.
  for(int r=0;r<sourceCount;r++){
