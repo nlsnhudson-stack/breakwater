@@ -30,6 +30,7 @@ struct Frame {
 constexpr int capacity=2123; // 35.37 seconds at the fixed simulation rate
 constexpr int bytes=capacity*sizeof(Frame);
 static_assert(capacity>=2101&&bytes<45*1024*1024,"flight tape budget");
+#include "mersey_motor_tape.inc"
 static Frame* ring;
 // Separate lazy tracks keep the original replay duration even after multiple
 // replacements. Only airframes which really exist consume a track.
@@ -50,6 +51,7 @@ static bool flying(){
  return false;
 }
 static void record(Frame& frame){
+ HavenRoad::record();
  frame.parked=Flight::book.parked;frame.car=Flight::book.car;frame.parkedCar=Flight::book.carState;
  frame.drive=wheelState;frame.drive.choice=motorChoice;
  frame.retired=Flight::book.count;
@@ -88,7 +90,7 @@ void flash(V at,V velocity,float strength,int material){
 static void show(){
  if(!playing||shown==simTick||simTick<first||simTick>last)return;
  const auto& frame=ring[simTick%capacity];if(frame.tick!=simTick)return;
- shown=simTick;
+ shown=simTick;HavenRoad::show();
  Flight::book.parked=frame.parked;Flight::book.car=frame.car;Flight::book.carState=frame.parkedCar;
  wheelState=frame.drive;motorChoice=wheelState.choice;
  Flight::book.count=frame.retired;

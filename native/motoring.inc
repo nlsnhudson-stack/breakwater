@@ -903,6 +903,12 @@ void motorRestore(){
   Actors::states[patch.id]=patch.state;
   Actors::dents[patch.id]=patch.damage;
  }
+ // Input drives before the first post-load Actors::update. Prime the
+ // collision list now, including the second seat's potential location.
+ if(merseyMode&&streetMode&&Actors::streetInstalled){
+  Actors::nNear=0;Actors::observer=user.eye;
+  for(int j=0;j<Actors::streetCars;j++)Actors::neighbours[Actors::nNear++]=Actors::nRoad+j;
+ }
 }
 bool motorWrite(H file){
  motorRemember();
