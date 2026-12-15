@@ -16,6 +16,10 @@ static void run(){
  shot({-837,2,-1165},{-835,1,-1171},"chess");
  shot({-181,76,351},{-211,20,120},"westminster");
  if(!old){
+  shot({-1452,5,-3225},{-1390,6,-3244},"northern-row");
+  shot({-1366,4,-3224},{-1410,5,-3203},"northern-sashes");
+  shot({-906,6,-1986},{-865,5,-1997},"stocks");
+  shot({3100,3,-410},{3079,4,-423},"east-infill");
   using namespace Infill;
   for(int i=0;i<3;i++){
    auto f=Wharves::port[i];char name[32];sprintf(name,"quay-%d",i);

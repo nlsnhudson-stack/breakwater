@@ -1,7 +1,7 @@
 // Decorations are anchored to the original London rows. The same recipe
 // also runs on retained cut spans and released parts in rest coordinates.
 namespace Joinery06 {
-enum Role { Plain, Window, Shop, Door, Stack, Pier, Pipe, Deck, Coping, Rail, Hedge, Curb };
+enum Role { Plain, Window, Shop, Door, Stack, Pier, Pipe, Deck, Coping, Rail, Hedge, Curb, Ridge };
 constexpr int limit=5731400;
 static B* roles;
 struct Block {V lo,hi;int deck;U frame,stone;};
@@ -9,6 +9,7 @@ static Block blocks[OWNER_MAX];
 static U noise(U key){
  key^=key>>16;key*=0x7feb352d;key^=key>>15;key*=0x846ca68b;return key^(key>>16);
 }
+#include "london_frontages.inc"
 static void index(){
  roles=make<B>(limit);
  constexpr U trim[]={0xefe6d4,0x2e4342,0xd8d2ba,0x46535d,0xf0ece1,0x39474e,0xe2d8c7,0x473b33};
@@ -17,7 +18,7 @@ static void index(){
   auto& b=blocks[id];b.lo={1.e8f,1.e8f,1.e8f};b.hi=-b.lo;b.deck=-1;
   U seed=noise(id);b.frame=trim[seed%8];b.stone=stone[(seed>>9)%5];
  }
- int counts[12]={};
+ int counts[Ridge+1]={};
  for(int i=0;i<limit;i++){
   const Box& src=boxes[i];U flags=src.flags,m=flags&255,id=src.group/100;
   V p=src.p,s=src.s;
@@ -56,6 +57,7 @@ static void index(){
   if(b.deck<0||boxes[b.deck].p.y<b.hi.y-3.7f||tapers[b.deck])continue;
   roles[b.deck]=Deck;counts[Deck]++;
  }
+ if(londonBase)London::fit();
  logline("JOINERY06 windows=%d shops=%d doors=%d piers=%d roofs=%d foliage=%d kerbs=%d",
   counts[Window],counts[Shop],counts[Door],counts[Pier],counts[Deck],counts[Hedge],counts[Curb]);
 }
@@ -92,7 +94,7 @@ static void dress(int row,const Draw& m,V rest,int role){
   if(role!=Window&&role!=Shop&&role!=Door)return;
   if((across?m.h.z+shift.z*side:m.h.x+shift.x*side)<f-.0015f)return;
  }
- float range=role==Deck?149.f:role==Coping?108.f:role==Window||role==Shop?89.f:64.f;
+ float range=role==Deck||role==Ridge?149.f:role==Coping?108.f:role==Window||role==Shop?89.f:64.f;
  range*=.8f+.2f*(noise(row)&255)/255.f;
  if(sq>=range*range)return;
  bool near=sq<42*42,close=sq<22*22;
@@ -107,6 +109,7 @@ static void dress(int row,const Draw& m,V rest,int role){
  }
  float outside=across?mn(ab(p.z-b.hi.z),ab(p.z-b.lo.z)):mn(ab(p.x-b.hi.x),ab(p.x-b.lo.x));
  U rail=0x363e40,trim=b.frame,stone=b.stone;
+ const auto& plot=London::plots[London::slot(src.group/100)];
  if(role==Window||role==Shop){
   bool shop=role==Shop,steel=b.hi.y-b.lo.y>20.f||w>3.7f;
   if(steel)trim=(noise(src.group/100)&1)?0x43535c:0xc3c2b5;
@@ -122,11 +125,22 @@ static void dress(int row,const Draw& m,V rest,int role){
   int panes=int(mx(1.f,fl(.47f*w+.5f)));
   bool sash=w/panes<1.62f&&h>1.22f&&h<2.32f;
   for(int j=1;j<panes;j++)a.mount(w*j/panes-x,0,f+.044f,.046f,h,.104f,trim);
-  if(sash||h>1.72f)a.mount(0,y*(sash?.026f:.33f),f+.041f,w,sash?.059f:.042f,.092f,trim);
-  if(!steel&&!shop&&h>1.21f&&close){
+  U style=m.rgb>>28;
+  if(style){
+   // Heavy meeting rails project beyond the glazing. Fine glazing bars
+   // remain in the pane shader so long elevations do not create thousands
+   // of subpixel boxes. The same layout is kept when the pane is broken.
+   if(style==1||style==5)a.mount(0,0,f+.047f,w,.066f,.097f,trim);
+   if(style==2||style==6)a.mount(0,y*.46f,f+.042f,w,.065f,.093f,trim);
+   if(style==3)for(int j=-1;j<=1;j+=2)a.mount(0,j*y*.73f,f+.028f,w,.047f,.068f,trim);
+   if(panes<=3&&(style==5||style==6||style==7))for(int j=0;j<panes;j++)
+    a.mount(w*(j+(style==7?.32f:.5f))/panes-x,0,f+.038f,.067f,h,.083f,trim);
+  }else if(sash||h>1.72f)a.mount(0,y*(sash?.026f:.33f),f+.041f,w,sash?.059f:.042f,.092f,trim);
+  if(!steel&&!shop&&h>1.21f&&close&&(!style||style==2||style==5)){
    int n=int(clamp(w/.179f,5,19));
    for(int k=0;k<n;k++){
     U brick=(k==n/2)?stone:(k&1)?0x94593d:0xa26849;
+    if(style&&k!=n/2)brick=London::tint(plot.clay,(k&1)?-21:-12);
     a.mount(-x+(k+.5f)*w/n,y+.085f,lip-.006f,w/n-.009f,k==n/2?.204f:.158f,.122f,brick,0);
    }
   }
@@ -139,6 +153,23 @@ static void dress(int row,const Draw& m,V rest,int role){
    }
    if(close&&!clipped)for(int j=0;j<8;j++)a.mount(0,y-.33f-j*.052f,-f-.036f,w-.16f,.023f,.06f,0xb9b4a3);
   }
+ }else if(role==Ridge){
+  // The cap is attached to the real, tapered last row. No span is
+  // emitted across a cut. Steel, lead and clay caps follow roof choice.
+  U bits=tapers[row];
+  float span=w*((bits>>(across?16:24))&255)/255.f;
+  if(span<2.35f)return;
+  U cap=plot.seed%3?London::tint(plot.roof,19):0x924f36;
+  float crown=.104f+.027f*(plot.seed%5);
+  a.mount(0,y+crown*.5f-.01f,0,span,crown,.32f,cap,0);
+  a.mount(0,y+crown+.02f,0,span,.069f,.184f,London::tint(cap,9),0);
+  if(plot.seed%4==1)for(int j=-1;j<=1;j+=2){
+   float u=(span*.5f-.16f)*j;
+   a.mount(u,y+crown+.12f,0,.214f,.218f,.21f,cap,0);
+   a.mount(u,y+crown+.30f,0,.112f,.165f,.12f,cap,0);
+  }
+  if(near)for(float u=-span*.5f+.39f;u<span*.5f-.06f;u+=.455f)
+   a.mount(u,y+crown+.023f,0,.029f,.089f,.203f,London::tint(cap,-17),0);
  }else if(role==Deck){
   // Folded metal flashing and low ventilators on the topmost flat slab.
   for(int j=-1;j<=1;j+=2){
@@ -146,6 +177,15 @@ static void dress(int row,const Draw& m,V rest,int role){
    a.mount(0,y+.075f,j*(f-.078f),w,.15f,.156f,rail);
   }
   if(w<5||d<3.5f)return;
+  if(plot.finish&&plot.ridge<0){
+   float lift=.18f+.104f*((plot.seed>>18)%6);
+   for(int j=-1;j<=1;j+=2){
+    a.mount(j*(x-.127f),y+lift*.5f,0,.223f,lift,d-.046f,plot.clay,3);
+    a.mount(j*(x-.127f),y+lift+.042f,0,.268f,.084f,d,stone,0);
+    a.mount(0,y+lift*.5f,j*(f-.127f),w-.478f,lift,.223f,plot.clay,3);
+    a.mount(0,y+lift+.042f,j*(f-.127f),w-.53f,.084f,.268f,stone,0);
+   }
+  }
   int units=w>13?3:1;
   for(int i=0;i<units;i++){
    float u=-x+1.54f+i*1.55f,n=f-1.15f;

@@ -342,7 +342,8 @@ static void mergeTasks(int from,int end){
       int c=Merge06::constituent(run,renderRows,j);
       if(int(scratch[read+i+j])!=c)merged=false;
       #ifdef LONDON_PLUS
-      else if(Details::rotated(c)||(c<4143488&&Details::tapers[c]))merged=false;
+      else if(Details::rotated(c)||(c<4143488&&Details::tapers[c])||
+              (c>=londonBase&&c<streetFirst&&londonBase&&HighStreet::taper(c)))merged=false;
       else if(Details::Joinery06::roles&&c<Details::Joinery06::limit&&Details::Joinery06::roles[c])merged=false;
       #endif
      }
@@ -369,7 +370,7 @@ static void submit(int from,int end){
    U entry=scratch[read+i];
    if(Merge06::isMarker(entry)){
     const Box& b=Merge06::runs[Merge06::markerRun(entry)].merged;
-    visible[t.start+i]={b.p,b.s*.5f,b.rgb,b.flags,0,0};continue;
+    visible[t.start+i]={b.p,b.s*.5f,facadeInk(b),b.flags,0,0};continue;
    }
    int r=int(entry);const Box& b=boxes[r];U flags=b.flags;
    #ifdef LONDON_PLUS
@@ -377,9 +378,9 @@ static void submit(int from,int end){
     auto& q=Details::pose(r);visible[t.start+i]={b.p,q.h,b.rgb,flags,q.yaw,q.tilt};continue;
    }
    if(r<4143488)flags|=Details::tapers[r];
-   else if(r>=streetFirst)flags|=HighStreet::taper(r);
+   else if(r>=streetFirst||(londonBase&&r>=londonBase))flags|=HighStreet::taper(r);
    #endif
-   visible[t.start+i]={b.p,b.s*.5f,r>=streetFirst?facadeInk(b):b.rgb,flags,0,0};
+   visible[t.start+i]={b.p,b.s*.5f,r>=streetFirst||r<4143488||r>=londonLots?facadeInk(b):b.rgb,flags,0,0};
   }
  }
 }

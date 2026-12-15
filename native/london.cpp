@@ -13,6 +13,15 @@ constexpr V merseyOrigin={0,0,11264},skiptonOrigin={0,0,-13312};
 // Render-only finish tags. The low 24 bits and all saved paints keep their layout.
 static inline U facadeInk(const Box& b){
  U owner=b.group/100;
+ if(londonBase&&owner&&owner<94000&&!(b.flags&~511u)&&((b.flags&255)==3||(b.flags&255)==5)){
+  namespace L=Details::Joinery06::London;
+  const auto& p=L::plots[L::slot(owner)];
+  if(p.finish){
+   if((b.flags&255)==3)return b.rgb|(U(p.finish)<<28);
+   if(b.s.y>1.12f&&b.s.y<2.30f&&mx(b.s.x,b.s.z)>.74f&&mn(b.s.x,b.s.z)<.32f)
+    return b.rgb|(U(1+p.pattern)<<28);
+  }
+ }
  if(owner>=70000&&owner<95000&&(b.flags&255)==3)return b.rgb|(U(1+HighStreet::hash(owner)%6)<<28);
  U i=owner-63000u;
  return (b.flags&255)==3 && i<sizeof(HighStreet::masonry)/sizeof(HighStreet::masonry[0])

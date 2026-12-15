@@ -496,8 +496,28 @@ void main(){
    bool sash=width<1.62&&halfFace.y>.61&&halfFace.y<1.16;
    vec2 gap=vec2(width*.5,halfFace.y)-abs(local);
    vec2 rail=gap-(sash?vec2(.062,.074):vec2(.035,.054));
-   if(sash)rail.x=min(rail.x,abs(local.x)-.023);
-   if(sash||halfFace.y>.86)rail.y=min(rail.y,abs(local.y-halfFace.y*(sash?.026:.33))-(sash?.037:.022));
+   uint style=code>>28;
+   if(style>0u){
+    // Same pattern in the transparent, distant and damaged pane passes.
+    // 1 Georgian six-light, 2 leaded fanlight, 3 margin lights, 4 steel,
+    // 5 paired sash, 6 top-hung, 7 post-war asymmetric casement.
+    sash=style<=3u||style==5u;
+    rail=gap-(sash?vec2(.054,.065):vec2(.037,.043));
+    float u=local.x,t=local.y/halfFace.y;
+    if(style==1u||style==4u||style==5u)rail.x=min(rail.x,abs(u)-(style==5u?.031:.018));
+    if(style==1u||style==4u)rail.y=min(rail.y,abs(abs(t)-.333)*halfFace.y-.016);
+    if(style==1u||style==5u)rail.y=min(rail.y,abs(local.y)-.032);
+    if(style==2u||style==6u)rail.y=min(rail.y,abs(t-.46)*halfFace.y-.032);
+    if(style==2u&&t>.46)rail.x=min(rail.x,abs(abs(u)-width/6.)-.018);
+    if(style==3u){
+     rail.x=min(rail.x,abs(abs(u)-.325*width)-.02);
+     rail.y=min(rail.y,abs(abs(t)-.73)*halfFace.y-.021);
+    }
+    if(style==6u||style==7u)rail.x=min(rail.x,abs(u+(style==7u?.18*width:0.))-.031);
+    if(style==7u&&u<-.18*width)rail.y=min(rail.y,abs(t-.28)*halfFace.y-.029);
+   }
+   else if(sash)rail.x=min(rail.x,abs(local.x)-.023);
+   if(style==0u&&(sash||halfFace.y>.86))rail.y=min(rail.y,abs(local.y-halfFace.y*(sash?.026:.33))-(sash?.037:.022));
    // Cull subpixel mullion highlights after their projected width has
    // fallen below half a sample, including the neighbouring lit panes.
    float line=min(rail.x,rail.y);
@@ -527,6 +547,16 @@ void main(){
    emission=mix(emission,vec3(.129,.074,.041)*skyState.w,unresolved);
    window*=1.-.94*edge;roughness+=edge*(sash?.39:.25)+.24*unresolved;
   }
+ }else if((code&49152u)==49152u&&wideData.w<.5&&normalV.y>.12&&sizing.w!=1.){
+  // Align slate courses in world metres across adjacent roof slices.
+  vec2 st=sizing.w==2.?world.xy:world.zy;
+  st*=vec2(3.12,8.6);
+  st.x+=.5*mod(floor(st.y),2.);
+  vec2 joint=.5-abs(fract(st)-.5);
+  float resolve=1.-smoothstep(.022,.13,footprint);
+  float seam=1.-smoothstep(.008,.054+footprint,min(joint.x,joint.y));
+  dye*=1.+resolve*(.26*(hash(floor(st))-.5)-.32*seam+.09*smoothstep(.87,.97,fract(st.y)));
+  roughness=.77;
  }else if(material==4){
   metal=.69;roughness=.36;
   dye=max(dye,vec3(.034));
@@ -574,7 +604,7 @@ void main(){
    n=normalize(n+vec3(mottled-.5,crumbs-.5,wash-.5)*.32*detail);
    roughness=.92-.3*wash;
   }
- }else if(material==3&&detail>.01&&wideData.w>.5&&(code>>28)!=0u){
+ }else if(material==3&&detail>.01&&(code>>28)!=0u){
   bool loose=(code&0x03000000u)==0x01000000u;
   vec2 wall=uv;
   if(!loose&&sizing.w!=1.)wall+=sizing.w==0.?anchor.zy:anchor.xy;

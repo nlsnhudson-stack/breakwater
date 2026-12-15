@@ -47,6 +47,7 @@ static void steppedFront(F f,float width,U c,U cap,int steps){
  }
 }
 static void periodRoof(F f,const Plot& a){
+ int firstPart=length;
  float r=a.half();int t=a.t,n=a.n;
  bool hip=t==Villa||t==Paired||t==Local||t==Bungalow||t==Manor||
           t==Police||t==Hotel||t==Bistro||t==Agent||t==Council||(t==Practice&&n%3==2);
@@ -105,6 +106,16 @@ static void periodRoof(F f,const Plot& a){
   for(int j=-1;j<=1;j+=2)for(int i=0;i<3;i++)
    f.b(j*(r-.296f),-.061f+.371f*i,-.069f,.535f,.362f,.395f,i==2?cap:c,brick);
  }
+ // All parts share the eaves datum. Stretch the assembly together before
+ // indexing, preserving contacts between the slopes, dormers and pots.
+ #ifdef LONDON_BOROUGHS
+ if(out&&londonBase&&out==boxes+londonBase&&a.house()){
+  float pitch=.855f+.01f*(hash(f.group/100^1667u)%31);
+  for(int i=firstPart;i<length;i++){
+   Box& b=out[i];b.p.y=f.o.y+(b.p.y-f.o.y)*pitch;b.s.y*=pitch;
+  }
+ }
+ #endif
 }
 // A cast-iron ridge with a working roof volume below. Break up large sheds
 // into narrower halls, with clerestory vents in the gable heads.
