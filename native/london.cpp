@@ -513,6 +513,20 @@ static void havenReview(){
  shot({-3342,130,-3836},{-3144,3,-4095},"langsett-dusk");
  shot({-64,8,58},{15,9,0},"jubilee-dusk");
  shot({670,32,3510},{782,4,3488},"pier-dusk");
+ // Capture the same real split and high-particle stress scenarios separately
+ // from timing so disk reads and GPU readback never lengthen measured frames.
+ Menu::act(Menu::DAY);toggleSplit();
+ guest={merseyOrigin+V{-337,1.8f,-241.7f},1.93f,.06f,0,0,1,true};Actors::guest=guest.eye;
+ shot({-373,1.76f,.51f},{-358,2.77f,-7.3f},"two-player");
+ toggleSplit();havenTravel();
+ Camera failure=look(merseyOrigin+V{-380,4,8},merseyOrigin+V{-372,3.8f,-12});
+ BellQA::frame(failure,"heavy-intact");
+ havenStress();
+ for(int j=1;j<=122;j++){
+  tick();Phys::blend=1;
+  if(j==5||j==19||j==47||j==122)BellQA::frame(failure,j==5?"heavy-cut":j==19?"heavy-fall":j==47?"heavy-impact":"heavy-rest");
+  else {render(failure,false,0,1.f/60);SwapBuffers(dc);}
+ }
  logline("HAVEN REVIEW PASS");
 }
 static void oldMapChecks(){
