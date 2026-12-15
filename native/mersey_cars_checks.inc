@@ -25,7 +25,7 @@ static bool merseyVehicleChecks(){
  U oldTotal=totalEvents;
  State before[merseySlots];Damage damage[merseySlots];
  for(int j=0;j<streetCars;j++){before[j]=states[nRoad+j];damage[j]=dents[nRoad+j];}
- int models=0,wheels=0,moving=0,buses=0;float minimum=100;
+ int models=0,wheels=0,moving=0,buses=0;U movingTypes=0;float minimum=100;
  for(int j=0;j<merseyModels;j++){
   int i=nRoad+j;auto& a=states[i];auto& t=Coach::Street::plan(seeds[i].kind);
   int type=Coach::type06(t.kind);auto& shell=Coach::Street::live(type);
@@ -52,10 +52,14 @@ static bool merseyVehicleChecks(){
  for(int j=0;j<60;j++){HavenTraffic::step(1.f/60);clockTime+=1.f/60;}
  for(int j=merseyModels;j<merseySlots;j++){
   int i=nRoad+j;auto& a=states[i];U k=seeds[i].kind;
-  if(a.committed&&len(a.p-before[j].p)>1){++moving;if(bus(k))++buses;}
+  if(a.committed&&len(a.p-before[j].p)>1){
+   ++moving;if(bus(k))++buses;
+   if(mersey(k))movingTypes|=1u<<design(k);
+  }
   test(a.t>=0&&a.t<=HavenTraffic::routes[(j-merseyModels)/routeCars].length()&&ab(len(a.dir)-1)<.002f,"lane",j);
  }
  test(moving>=routeCars*(routeCount-1)&&buses>=routeCount-1,"moving buses and cars",moving);
+ test(movingTypes==(1u<<merseyModels)-1,"moving model coverage",__builtin_popcount(movingTypes));
  int slot=merseyModels,i=nRoad+slot,type=18+slot;
  auto& a=states[i];auto& t=Coach::Street::plan(seeds[i].kind);auto& panel=dents[i];
  auto& cells=Coach::Street::Cells::bank[type];int intact=cells.pieces.n;

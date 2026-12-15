@@ -3,6 +3,7 @@
 // clockwise, hence lateral velocity is the negative of the original slip.
 namespace Road {
 constexpr int choices=9;
+static_assert(choices+Cars06::merseySlots<=256&&Coach::modelCount<=256);
 static int choiceCount(){return merseyMode?choices+Cars06::merseySlots:choices;}
 // Collision mass only. Engine output on a clear road, tyre forces and
 // gear limits stay the same. Replay captures powered sweeps in mode 4.
@@ -938,10 +939,24 @@ bool motorRead(H file){
   auto& l=Actors::lanes[route];auto& a=entry.state;
   bool water=entry.id>=Actors::Passage::berth;
   bool traffic=merseyMode&&entry.id>=Actors::nRoad&&entry.id<Actors::nRoad+Actors::streetCars;
-  float limit=traffic?10000.f:water?Actors::Passage::lanes[Actors::Passage::boats[entry.id-Actors::Passage::berth].lane].length:Actors::routes[route].duration;
+  float limit=traffic?HavenTraffic::travelLimit(entry.id-Actors::nRoad):water?Actors::Passage::lanes[Actors::Passage::boats[entry.id-Actors::Passage::berth].lane].length:Actors::routes[route].duration;
   if(!(a.light<=l.nLights&&a.bay<=(water?3u:l.nBays)&&a.t>=0&&a.t<=limit&&Actors::sq(a.p)<2.8e8f&&
        Actors::sq(a.dir)<1.01f&&a.sign==1&&ab(a.speed)<200&&ab(a.cruise)<200&&ab(a.stamp)<110000&&ab(a.hold)<110000&&
        ab(a.check)<110000&&ab(a.dwell)<110000&&ab(a.stride)<1.e7f))return false;
+ }
+ // The first city release patched only the original 124 street slots.
+ // Its remaining population entries contain inactive London parking poses.
+ // Fill only the new slots a compatible older record did not supply.
+ if(merseyMode){
+  U next=0;
+  for(int slot=Cars06::originalSlots;slot<Actors::streetCars;slot++){
+   int id=Actors::nRoad+slot;
+   while(next<savedCount&&damagedState[next].id<id)++next;
+   auto* patch=next<savedCount&&damagedState[next].id==id?damagedState+next:nullptr;
+   if(patch&&patch->state.p.z>4992.f)continue;
+   auto& a=Transit06::population[id];HavenTraffic::place(slot,a);a.stamp=Transit06::saved.time;
+   if(patch)*patch={id,a,{}};
+  }
  }
  // Reject non-finite tyre state or invalid contact data before updating
  // the active car. Tracks are cosmetic, with a bounded replay snapshot.

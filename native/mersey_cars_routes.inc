@@ -8,8 +8,9 @@ using namespace Cars06;
 struct Loop {
  float west,east,north,south;
  int clockwise;
- float turn() const{return 7.17f+2.10f*clockwise;}
- float width() const{return east-west-14.34f;}
+ bool express() const{return west==east;}
+ float turn() const{return express()?4.52f:7.17f+2.10f*clockwise;}
+ float width() const{return express()?0:east-west-14.34f;}
  float height() const{return south-north-14.34f;}
  float length() const{return 2*(width()+height())+6.28318531f*turn();}
 };
@@ -17,20 +18,40 @@ constexpr Loop routes[]={
  {-420,420,-960,0,1},{-420,420,-960,0,-1},
  {-420,-180,240,720,1},{-420,-180,240,720,-1},
  {180,420,240,720,1},{180,420,240,720,-1},
- {-900,-660,-720,0,1},{660,900,-720,0,1}
+ {-900,-660,-720,0,1},{660,900,-720,0,1},
+ // Retail parade, eastern suburbs and seafront, west docks.
+ {-1140,-900,240,720,-1},{420,1140,960,3390,-1},{-1140,-180,1440,3360,-1},
+ // Left-turn loops use the nearside lane of the dual carriageway, the
+ // middle of a narrow country lane, and the original access roads.
+ {-2640,-2105.4f,-2800,-1920,-1},
+ {-4020.75f,-2105.4f,0,1920,-1},{2105.4f,4020.75f,0,1920,-1},
+ // Express lanes, with turning circles on the paved ends of the road.
+ {-2100,-2100,-2700,2820,1},{2100,2100,-2700,2820,1}
 };
 static_assert(sizeof(routes)/sizeof(routes[0])==routeCount);
+static float travelLimit(int slot){
+ if(slot<merseyModels)return 10000.f;
+ return mx(10000.f,routes[(slot-merseyModels)/routeCars].length()+.01f);
+}
 struct LanePoint {V p,f;float steering,toTurn;};
 // Tangent arcs on shared centres preserve left-hand running through each
 // corner. Distance along the path is in metres, including both arc lengths.
 static LanePoint sample(const Loop& road,float metres){
  float r=road.turn(),arc=r*1.570796327f,t=Actors::wrap(metres*road.clockwise,road.length());
- V p=merseyOrigin+V{road.west+7.17f,.009f,road.north-2.10f*road.clockwise};
+ V p=merseyOrigin+V{road.west+(road.express()?0:7.17f),.009f,road.north+(road.express()?7.17f-r:-2.10f*road.clockwise)};
  V f={1,0,0};
  for(int leg=0;leg<4;leg++){
   float run=(leg&1)?road.height():road.width();
   if(t<run){
    V q=p+f*t;
+   if(road.express()){
+    // Use the inner lane except where a wider arc is needed to turn.
+    float side=leg==1?1.f:-1.f;
+    float u=clamp(mn(t,run-t)/24.f,0,1);
+    q.x=road.west+side*(r-(r-2.5f)*u*u*(3-2*u));
+    f.x=side*(t<run*.5f?-1.f:1.f)*(r-2.5f)*6*u*(1-u)/24.f;
+    f=norm(f);
+   }
    // The high street alone has kerb parking. Ease in before the first
    // bay, keeping long buses on the outside of opposing turns.
    if(leg==2&&road.south==0&&road.west==-420){
@@ -52,6 +73,9 @@ static LanePoint sample(const Loop& road,float metres){
 }
 static float cruise(U kind,int slot){
  int d=design(kind);
+ int line=(slot-merseyModels)/routeCars;
+ if(routes[line].express())return 24.5f+.71f*((slot*7)%5);
+ if(line==12||line==13)return d==Caravan?7.4f:d==Tractor?8.3f:12.f+slot%4;
  return d==Bicycle?6.2f:bus(kind)?10.7f:11.52f+.57f*float((slot*7)%5);
 }
 static void place(int slot,Actors::State& a){
@@ -90,6 +114,14 @@ static bool blocked(V p,V f,float h,float w){
 }
 static void step(float dt){
  using namespace Actors;
+ // Keep the collision set independent of the number of live routes. Lane
+ // followers cannot pass one another. Parked or struck vehicles have no
+ // lane guarantee and remain obstacles to every approaching driver.
+ int parked[merseySlots],count=0;
+ for(int i=nRoad;i<nRoad+streetCars;i++){
+  auto& a=states[i];
+  if(!a.hidden&&!a.committed&&!(dents[i].missing&(1u<<Coach::Street::Floor)))parked[count++]=i;
+ }
  for(int slot=merseyModels;slot<streetCars;slot++){
   int id=nRoad+slot;
   auto& a=states[id];if(!a.committed||a.hidden)continue;
@@ -110,19 +142,18 @@ static void step(float dt){
    if(across>=car.w+parallel*w+cross*l+.126f)return;
    gap=mn(gap,ahead-car.l-parallel*l-cross*w);
   };
-  for(int j=nRoad;j<nRoad+streetCars;j++){
-   if(j==id)continue;
-   auto& other=states[j];
-   if(other.hidden||sq(other.p-a.p)>42*42)continue;
+  int index=(slot-merseyModels)%routeCars;
+  for(int ahead=1;ahead<routeCars;ahead++){
+   int j=id-index+(index+ahead)%routeCars;
+   auto& next=states[j];if(!next.committed||next.hidden)continue;
    auto& t=Coach::Street::plan(seeds[j].kind);
-   if((dents[j].missing&(1u<<Coach::Street::Floor)))continue;
-   if(other.committed){
-    // Following distance along the curve avoids braking for a vehicle
-    // safely turning in the opposite lane on a neighbouring arc.
-    if((j-nRoad-merseyModels)/routeCars==(slot-merseyModels)/routeCars)
-     gap=mn(gap,wrap(other.t-a.t,road.length())-car.l-t.l);
-    continue;
-   }
+   gap=mn(gap,wrap(next.t-a.t,road.length())-car.l-t.l);
+   break;
+  }
+  for(int n=0;n<count;n++){
+   int j=parked[n];auto& other=states[j];
+   if(sq(other.p-a.p)>42*42)continue;
+   auto& t=Coach::Street::plan(seeds[j].kind);
    obstacle(other.p,other.dir,t.l,t.w);
   }
   if(user.mode==2){

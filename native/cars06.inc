@@ -34,8 +34,10 @@ enum MerseyModel {
  FourByFour, Lorry, Tractor, Caravan, Motorhome, IceCream, Delivery, Motorbike,
  Scooter, Bicycle, merseyModels
 };
-constexpr int merseyFirst=20, routeCars=12, routeCount=8;
+constexpr int merseyFirst=20, routeCars=12, routeCount=16;
 constexpr int merseySlots=merseyModels+routeCount*routeCars;
+constexpr int originalSlots=merseyModels+8*routeCars;
+static_assert(merseySlots<=220&&merseyFirst+merseySlots<=256);
 constexpr bool mersey(unsigned kind){return kind>=merseyFirst&&kind<merseyFirst+merseySlots;}
 constexpr bool ship(unsigned kind){return kind>=12&&kind<merseyFirst;}
 constexpr int design(unsigned kind){
@@ -47,7 +49,21 @@ constexpr int design(unsigned kind){
    Police,Hatch,Taxi,Saloon,FourByFour,Van,Estate,Classic,Hatch,Motorbike,Ambulance,Saloon,
    CoachBus,Van,Hatch,SUV,Lorry,Taxi,SingleDeck,Hatch,FireEngine,Motorhome,Saloon,Scooter,
    IceCream,Saloon,Bicycle,Van,Estate,Delivery,Hatch,Taxi,Supercar,Pickup,SUV,Convertible};
- return traffic[(slot-merseyModels)%(sizeof(traffic)/sizeof(traffic[0]))];
+ if(slot<originalSlots)return traffic[(slot-merseyModels)%(sizeof(traffic)/sizeof(traffic[0]))];
+ constexpr int outer[]={
+  // Shopping street, eastern suburbs, west docks, airport drop-off.
+  SingleDeck,Delivery,Hatch,Saloon,Van,Minibus,DoubleDeck,Estate,Taxi,Bicycle,Classic,Motorbike,
+  DoubleDeck,IceCream,Convertible,Classic,Taxi,Scooter,SingleDeck,Sports,Saloon,Motorhome,Hatch,Van,
+  SingleDeck,Lorry,Van,Pickup,FourByFour,Estate,Delivery,Ambulance,Hatch,FireEngine,Lorry,Police,
+  CoachBus,Taxi,Van,Minibus,Saloon,Taxi,SingleDeck,FourByFour,Hatch,Delivery,Estate,Taxi,
+  // The smaller villages see farm traffic and touring caravans. Keep
+  // slow vehicles away from the express lanes of the dual carriageways.
+  Tractor,Pickup,FourByFour,Saloon,Estate,Motorhome,Caravan,Van,Classic,Pickup,Van,Hatch,
+  Motorhome,Tractor,Van,FourByFour,Hatch,Classic,Pickup,Caravan,Estate,Saloon,FourByFour,SUV,
+  Saloon,Van,SUV,Police,Sports,Supercar,Hatch,Delivery,Saloon,FourByFour,Estate,Ambulance,
+  Estate,SUV,Saloon,Van,Pickup,Hatch,Supercar,Police,Saloon,Van,Sports,Convertible};
+ static_assert(sizeof(outer)/sizeof(*outer)==merseySlots-originalSlots);
+ return outer[slot-originalSlots];
 }
 constexpr bool bus(unsigned k){return k==1||(design(k)>=DoubleDeck&&design(k)<=CoachBus);}
 constexpr bool bike(unsigned k){return design(k)>=Motorbike;}
