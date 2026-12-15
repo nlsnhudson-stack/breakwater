@@ -11,13 +11,13 @@ constexpr const char* districts[]={
  "Kingshaven Central","Exchange clock","Rovers Ground","Observatory","Buttermarket","Empire Theatre","Maritime Museum","Kingshaven Wheel"
 };
 static_assert(sizeof(districts)/sizeof(*districts)==55);
-constexpr const char* extras[]={"Runway jet","Tube platform","Tube entrance","Elmwick village","Dirt track","Promenade","Inner suburbs","Motorway"};
+constexpr const char* extras[]={"Runway jet","Tube platform","Tube entrance","Elmwick village","Dirt track","Promenade","Inner suburbs","Motorway","High Street","Exchange Quarter","Station Quarter","Buttermarket","Crown Dockyard","Dunley","Langsett","Barford Market","Marlbridge","Ashbury"};
 constexpr const char* yorkStops[]={"High Street","Canal Street","Skipton Castle","Railway station","Holy Trinity","Canal Basin"};
 
-constexpr int firstOf[]={0,40,55,83,91},sizeOf[]={40,15,28,8,6};
+constexpr int firstOf[]={0,40,55,83,101},sizeOf[]={40,15,28,18,6};
 constexpr const char* groups[]={"Buildings","Landmarks","Vehicles","Districts","Skipton"};
 static const char* entryLabel(int k){
- return k<55?districts[k]:k<83?merseyCarName(k-55):k<91?extras[k-83]:yorkStops[k-91];
+ return k<55?districts[k]:k<83?merseyCarName(k-55):k<101?extras[k-83]:yorkStops[k-101];
 }
 static void directory(int x,int y,int w){
  int width=w/5;

@@ -134,8 +134,8 @@ void act(int id){
   int pages=category==0?3:category==2?2:1;
   firstItem=18*((firstItem/18+pages+(id==LESSPAGE?-1:1))%pages);focus=5;return;
  }
- if(id>=DEST&&id<DEST+97){
-  int n=id-DEST;if(n>=91)skiptonTravel(n-91);else havenTravel(n);
+ if(id>=DEST&&id<DEST+107){
+  int n=id-DEST;if(n>=101)skiptonTravel(n-101);else havenTravel(n);
   open(NONE);return;
  }
  if(id>=YORK&&id<YORK+6){skiptonTravel(id-YORK);open(NONE);return;}

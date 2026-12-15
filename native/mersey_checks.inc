@@ -51,7 +51,7 @@ static void clutter(){
    if(i==34)from=centre+V{.36f,2.76f,1.51f};
    if(i==37||i==38)from=centre+V{-2,1.85f,5.2f};
    auto cam=look(from,centre);cam.tanHalfY=.505f;
-   if(i==33||i==34)for(int j=0;j<22;j++){tick();eventCount=0;}
+   if(i==33||i==34)for(int j=0;j<(i==33?193:22);j++){tick();eventCount=0;}
    BellQA::frame(cam,file);fps=probe(cam);
    count=execute({simTick,0,at,{0,-1,-4},1.06f,.81f,0},true);
    tick();eventCount=0;
@@ -72,17 +72,17 @@ static void menu(){
  Menu::open(Menu::MAP);menuShot("travel");Menu::act(Menu::CATALOGUE);
  menuShot("directory");Menu::act(Menu::MOREPAGE);Menu::act(Menu::MOREPAGE);
  menuShot("directory-three");Menu::act(Menu::TABGROUP+1);menuShot("landmarks");
- Menu::act(Menu::TABGROUP+2);menuShot("vehicles");Menu::act(Menu::DEST+55);
+ Menu::act(Menu::TABGROUP+2);menuShot("vehicles");Menu::act(Menu::TABGROUP+3);menuShot("districts");Menu::act(Menu::DEST+55);
  check(user.mode==2&&motorChoice==9,"vehicle catalogue entry");
  Menu::act(Menu::BELL);check(!merseyMode&&streetMode,"leave Kingshaven");
  Menu::act(Menu::HAVEN);check(merseyMode&&Actors::streetCars>28,"return from Bell");
- for(int i=0;i<97;i++){
+ for(int i=0;i<107;i++){
   Menu::act(Menu::DEST+i);tick();eventCount=0;
   bool car=i>=55&&i<83;
   logline("HAVEN DEST index=%d mode=%d grounded=%d place=%d x=%.2f y=%.2f z=%.2f",i,user.mode,user.grounded,activeDistrict(),user.eye.x,user.eye.y,user.eye.z);
-  check((i>=91?skiptonMode:merseyMode)&&(car?user.mode==2:user.mode==1)&&user.grounded,"travel mode and footing");
+  check((i>=101?skiptonMode:merseyMode)&&(car?user.mode==2:user.mode==1)&&user.grounded,"travel mode and footing");
   check(car||!overlap(user.eye-V{0,.77f,0},{.213f,.723f,.213f}),"clear walking arrival");
-  if(i==84||i==47||i==40||i==88||i==26||i==14||i==0){char f[32];sprintf(f,"arrival-%02d",i);BellQA::frame(getCamera(),f);}
+  if(i==84||i==47||i==40||i==88||i==26||i==14||i==0||(i>=91&&i<101)){char f[32];sprintf(f,"arrival-%02d",i);BellQA::frame(getCamera(),f);}
  }
  Menu::act(Menu::HAVEN);tick();check(merseyMode,"return from Skipton");
  logline("HAVEN MENU PASS");
@@ -99,6 +99,7 @@ static Camera vista(int n){
   auto view=look(f.at(8,n==42?10:5,-15),f.at(0,n==42?19:n==48?13:7,9));
   view.tanHalfY=n==42?.93f:.74f;return view;
  }
+ if(n==37||n==25||n==17||n==0)return look(f.at(-2.53f,3.61f,-10.1f),f.at(0,2.69f,3.5f));
  if(n==41)return look(f.at(46,14,-19),f.at(0,7,54));
  if(n==43)return look(f.at(-68,28,-92),f.at(0,6,32));
  if(n==44||n==45)return look(f.at(69,27,-26),f.at(0,4,47));
