@@ -550,7 +550,73 @@ static void yard(Plot& p){
 // Grade a single track over the stepped surface. Sweep in both directions
 // so the track rises *before* a terrace lip and comes down after a drop.
 // The gravel bed bears below the lowest corner on every course.
-static void lane(Plot& p){
+// The metre samples used to choose a holding are too coarse for a dropped
+// kerb. Clip the sheared asphalt perimeter against narrow bands across the
+// track. The farthest point of each clipped polygon lies at a vertex or at
+// the intersection of an edge with a band boundary.
+struct Apron {
+ static constexpr int bands=72;
+ static constexpr float half=2.1175f,step=2*half/bands;
+ Plot* site;float edge[bands];int join;bool fitted;
+ void survey(const Box& b){
+  const Plot& p=*site;
+  float shear=(int(b.flags)>>16)/4096.f;
+  float x[4],z[4],lo=10000,hi=-10000;
+  for(int i=0;i<4;i++){
+   float u=(i==0||i==3?-.5f:.5f)*b.s.x,v=(i<2?-.5f:.5f)*b.s.z;
+   if(shear>=2)u+=v*(shear-4);else v+=u*shear;
+   V a=b.p-p.f.o+V{u,0,v};
+   x[i]=a.x*p.f.dx+a.z*p.f.dz-p.turnoff;
+   z[i]=a.x*p.f.dz-a.z*p.f.dx;
+   lo=mn(lo,x[i]);hi=mx(hi,x[i]);
+  }
+  if(lo>half||hi< -half)return;
+  for(int k=0;k<bands;k++){
+   float l=-half+k*step,r=l+step;
+   if(lo>r||hi<l)continue;
+   for(int j=0;j<4;j++){
+    int a=j,c=(j+1)&3;
+    if(x[a]>x[c]){a=c;c=j;}
+    if(x[c]<l||x[a]>r)continue;
+    float dz=z[c]-z[a],dx=x[c]-x[a];
+    float t=dx<.00001f?(dz>0?1.f:0.f):clamp(((dz>0?r:l)-x[a])/dx,0,1);
+    edge[k]=mx(edge[k],z[a]+dz*t);
+   }
+  }
+ }
+ bool ready(){
+  float back=-100;
+  for(float z:edge){
+   if(ab(z-site->entry)>7)return false;
+   back=mx(back,z);
+  }
+  join=fl(back+3.5f);
+  return join<=26;
+ }
+ bool onDrive(const Box& b)const{
+  const Plot& p=*site;V d=b.p-p.f.o;
+  float x=d.x*p.f.dx+d.z*p.f.dz-p.turnoff,z=d.x*p.f.dz-d.z*p.f.dx;
+  float w=.5f*(p.f.dx?b.s.x:b.s.z),h=.5f*(p.f.dx?b.s.z:b.s.x);
+  if(ab(x)>half+w||z-h>join||z+h<p.entry-8)return false;
+  for(int i=0;i<bands;i++)if(ab(x+half-(i+.5f)*step)<=w+step*.5f&&z+h>=edge[i]-.18f)return true;
+  return false;
+ }
+ void emit(float target)const{
+  const Plot& p=*site;
+  for(int i=0;i<bands;i++){
+   float x=p.turnoff-half+(i+.5f)*step;
+   float front=edge[i]+.002f;
+   // The footway remains continuous across the entrance. Four shallow
+   // courses carry the gravel from road height to the original lane.
+   for(int k=0;k<4;k++){
+    float a=front+k*.49f,b=k==3?float(join):a+.49f;
+    float y=.222f+(target-.222f)*k/3.f;
+    p.f.b(x,-.105f,(a+b)*.5f,step,y+.105f,b-a,k<2?0xb4a48f:0xa18d70,1);
+   }
+  }
+ }
+};
+static void lane(Plot& p,const Apron& mouth){
  float bed[770],top[770];float* floor=bed+32;float* road=top+32;
  int n=p.run+145,first=fl(p.entry-.55f);
  for(int i=first;i<n;i++){
@@ -566,6 +632,12 @@ static void lane(Plot& p){
  }
  for(int i=n-2;i>=first;i--)road[i]=mx(road[i],road[i+1]-.064f);
  for(int i=first+1;i<n;i++)road[i]=mx(road[i],road[i-1]-.064f);
+ if(mouth.fitted){
+  first=mouth.join;
+  mouth.emit(road[first]);
+  logline("LONDON ACCESS %s edges=%.3f/%.3f join=%d level=%.3f",farms[p.id].name,
+          mouth.edge[0],mouth.edge[Apron::bands-1],first,road[first]);
+ }
  for(int i=first;i<n;i++){
   float x=p.line(i+.5f),d=p.line(i+1)-p.line(i);
   // The native shear flags encode world X/Z skew even on rotated sites.
@@ -576,8 +648,8 @@ static void lane(Plot& p){
    p.f.b(x,road[i]-.021f,i+.5f,.466f,.029f,1.01f,0x80814c,1|skew);
  }
 }
-static void holding(Plot& p){
- lane(p);yard(p);
+static void holding(Plot& p,const Apron& mouth){
+ lane(p,mouth);yard(p);
  for(int side=-1;side<=1;side+=2){
   float mid=p.run*.52f+14*side;
   field(p,side,0,79+side*9,mid-3);
@@ -608,10 +680,29 @@ static void generate(int end){
    a.at(x,z)=1;
  }
  dealloc(Infill::plan);Infill::plan=nullptr;
+ // Only candidate sites need an exact cut. Keep the original selection,
+ // plot frames and asphalt geometry intact. Recess unowned short footway
+ // pieces vertically only under the drive, retaining their relative order.
+ Apron mouths[count]={};
+ for(auto& a:plots)if(a.available()){
+  auto& m=mouths[a.id];m.site=&a;
+  for(auto& e:m.edge)e=-100;
+ }
+ for(int r=0;r<sourceCount;r++){
+  auto& b=boxes[r];
+  if(b.group||(b.flags&16384)||(b.flags&255)!=2||b.s.y<.04f)continue;
+  float y=b.p.y+b.s.y*.5f;if(y<.12f||y>.31f)continue;
+  V h=ext(b);
+  for(auto& m:mouths)if(m.site){
+   const Plot& p=*m.site;V d=b.p-p.f.at(p.turnoff,0,p.entry);
+   if(ab(d.x)<=h.x+9&&ab(d.z)<=h.z+9)m.survey(b);
+  }
+ }
  int start=length,issued=0;
  for(auto& a:plots){
-  if(a.available()&&length-start<278000&&length+22000<londonCapacity){
-   int before=length;holding(a);++issued;
+  if(mouths[a.id].site&&length-start<278000&&length+22000<londonCapacity){
+   mouths[a.id].fitted=mouths[a.id].ready();
+   int before=length;holding(a,mouths[a.id]);++issued;
    logline("LONDON FARM %s rows=%d x=%.1f z=%.1f level=%.2f offset=%.1f road=%.1f",farms[a.id].name,
            length-before,a.f.at(0,0,a.run).x,a.f.at(0,0,a.run).z,a.height(0,a.run),a.turnoff,a.entry);
    // Hide only grass directly beneath new paving, crop strips or floors.
@@ -624,6 +715,16 @@ static void generate(int end){
    }
   }
  }
+ int dropped=0;
+ for(int r=0;r<sourceCount;r++){
+  auto& b=boxes[r];
+  if(b.group||!(b.flags&1024)||(b.flags&16384)||(b.flags&255)==2||b.s.x>9||b.s.z>9)continue;
+  float y=b.p.y+.5f*b.s.y;if(y<.222f||y>.356f)continue;
+  for(auto& m:mouths)if(m.fitted&&m.onDrive(b)){
+   b.p.y+=.193f+.19f*(y-.222f)-y;dropped++;break;
+  }
+ }
+ logline("LONDON FARM dropped kerb pieces=%d",dropped);
  for(int i=0;i<sourceCount;i++)if(boxes[i].flags&16384){
   V p=boxes[i].p;if(ab(p.x)<2000&&p.z> -2600)continue;
   for(auto& a:plots){

@@ -38,7 +38,7 @@ function convert(file){
 if(!isMainThread){workerData.files.forEach(convert)}
 else {
  fs.mkdirSync(out,{recursive:true});fs.mkdirSync(review,{recursive:true})
- const files=fs.readdirSync(input).filter(f=>/^bell-[-a-z0-9]+\.tga$/.test(f)).filter(f=>{
+ const files=fs.readdirSync(input).filter(f=>/^bell-[-a-zA-Z0-9]+\.tga$/.test(f)).filter(f=>{
   const dst=path.join(out,f.slice(5,-4)+'.png')
   return !fs.existsSync(dst)||fs.statSync(dst).mtimeMs<fs.statSync(path.join(input,f)).mtimeMs
  })

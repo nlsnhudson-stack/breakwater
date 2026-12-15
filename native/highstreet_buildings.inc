@@ -290,6 +290,19 @@ static void roof(F f,float r,U c,int seed,bool hip,bool work){
   // A stack of new slates under a folded waterproof sheet.
   for(int j=0;j<4;j++){
    float z=.256f+.535f*j;
+#ifdef LONDON_BOROUGHS
+   if(londonBase&&out==boxes+londonBase){
+    // Follow the same four tapered front courses as the tiles above.
+    // These existing centres are 43-45 mm downslope of the slate faces.
+    // Match the taper exactly, including its packed precision, and lift
+    // only the two timber battens clear of the waterproof covering.
+    float y=h*j*.1f,rise=h*.1f;
+    slope(f,0,y,z,2.761f,rise,1.224f,2.761f,.155f,0x22689b,wood);
+    for(int k=-1;k<=1;k+=2)
+     slope(f,k*1.16f,y+.022f,z,.081f,rise,1.224f,.081f,.155f,oak,wood);
+    continue;
+   }
+#endif
    f.b(0,.1f*h*(j+1),z,2.761f,.077f,.57f,0x22689b,wood);
    for(int k=-1;k<=1;k+=2)f.b(k*1.16f,.1f*h*(j+1)+.074f,z,.081f,.041f,.558f,oak,wood);
   }
