@@ -126,8 +126,8 @@ static V relative(const Boat& b,V d){return {dot(b.m.dir,d),d.y,dot(Helm::right(
 // floaters and swimmers. An empty hold below sea level still contains air.
 static float waterAt(int j,V p){
  auto& b=fleet.boats[j];auto& d=b.damage;
- if(Hull::inBilge(d,vessel(j),p))return b.m.p.y+Hull::bilgeLevel(d,vessel(j),p);
- return b.m.p.y+Hull::Cabin::level(b.cabins,d,vessel(j),p,Helm::waterline()-b.m.p.y);
+ float surface;Hull::interiorWater(d,vessel(j),&b.cabins,p,b.m.p.y,surface);
+ return surface;
 }
 static V at(const Boat& b,V panel){return b.m.p+xyz(b,Hull::place(b.damage,panel));}
 static Actors::Model model(const Boat& b){
@@ -142,7 +142,7 @@ static void draw(){
   auto& b=fleet.boats[j];
   if(Hull::sunk(b.damage)){
    if(!wreck(j)||camera.eye.y>Helm::waterline()+.5f||dot(b.m.p-camera.eye,b.m.p-camera.eye)>280*280)continue;
-   Hull::draw(b.damage,vessel(j),model(b),0,0,true);
+   Hull::draw(b.damage,vessel(j),model(b),dot(b.m.p-camera.eye,b.m.p-camera.eye),0,true,&b.cabins);
    continue;
   }
   if(!merseyMode&&j<Thames::first)continue;
@@ -169,7 +169,7 @@ static int trace(V o,V d,float& limit,V& normal,bool ignoreDriver=false){
   V near=delta+d*clamp(-dot(delta,d),0,limit);
   if(dot(near,near)>extent*extent)continue;
   V n;
-  if(!settled)Hull::Cabin::panels(b.cabins,vessel(j),[&](int,V p,V h,bool,int){
+  Hull::Cabin::panels(b.cabins,vessel(j),[&](int,V p,V h,bool,int){
    Hull::Frame f(b.damage,p.x);
    if(rayBox(f.from(relative(b,delta)),f.undo(relative(b,d)),p,h,limit,n)){
     normal=xyz(b,f.turn(n));nearest=j;
@@ -189,7 +189,7 @@ static bool cut(int j,V q,float radius){
   if(door){b.freeHull=1;++toolHits;Audio::marineHit(b.m.p+xyz(b,q),.32f,Helm::mass(v));}
   return door;
  }
- b.freeHull=1;Hull::shed(b.damage,v,model(b),b.m.speed);
+ b.freeHull=1;Hull::shed(b.damage,v,model(b),b.m.speed,&b.cabins);
  Audio::marineHit(b.m.p+xyz(b,q),clamp(radius*.21f,.21f,1.f),Helm::mass(v));
  ++toolHits;
  return true;
@@ -471,7 +471,9 @@ static void advance(){
  for(int j=0;j<total();j++)before[j]=fleet.boats[j].m;
  sync(simTick+1);
  for(int j=0;j<total();j++){
-  auto& b=fleet.boats[j];if(!b.freeHull||Hull::sunk(b.damage))continue;
+  auto& b=fleet.boats[j];if(!b.freeHull)continue;
+  bool resting=Hull::sunk(b.damage);
+  if(resting&&(!wreck(j)||!OnDeck::ocean(vessel(j))))continue;
   if(b.delay)b.delay--;
   int v=vessel(j);
   bool driving=j==pilot()&&!fleet.seat.walk.deck;
@@ -479,7 +481,8 @@ static void advance(){
   float water=Hull::flood(b.damage,type(j));
   auto load=Hull::Cabin::advance(b.cabins,b.damage,v,Helm::waterline()-b.m.p.y,dt);
   Hull::stairFlow(b.damage,v,b.cabins,Helm::waterline()-b.m.p.y,dt,load);
-  Hull::step(b.damage,v,dt,load);
+  Hull::step(b.damage,v,dt,load,resting);
+  if(resting)continue;
   if(Hull::sunk(b.damage)||(whole&&Hull::parted(b.damage)))Hull::Flotsam::release(b.damage,v,model(b),b.m.speed);
   entering[j]=clamp((Hull::flood(b.damage,type(j))-water)*720.f,0,1);
   if(whole&&Hull::parted(b.damage))
@@ -503,7 +506,7 @@ static void advance(){
   for(int j=0;j<total();j++)if(i!=j&&(j>i||!fleet.boats[j].freeHull))pair(i,j,before);
  for(int j=0;j<total();++j){
   auto& b=fleet.boats[j];
-  if(b.damage.count)Hull::Flotsam::hull(b.damage,vessel(j),model(b),b.m.speed,dt);
+  if(b.damage.count)Hull::Flotsam::hull(b.damage,vessel(j),model(b),b.m.speed,dt,&b.cabins);
   if(Hull::Flotsam::count&&!Hull::sunk(b.damage))Hull::Flotsam::wake(model(b),vessel(j),b.m.speed,dt);
  }
  if(!merseyMode)Thames::publish();
@@ -511,7 +514,7 @@ static void advance(){
  if(active()){
   int j=pilot();auto& b=fleet.boats[j];
   if(Swim::floodDeck())return;
-  if(Hull::sunk(b.damage)||station(j).y<waterAt(j,fleet.seat.walk.deck?fleet.seat.walk.foot:Hull::helm(vessel(j)))-.35f){
+  if((Hull::sunk(b.damage)&&!(wreck(j)&&fleet.seat.walk.deck))||station(j).y<waterAt(j,fleet.seat.walk.deck?fleet.seat.walk.foot:Hull::helm(vessel(j)))-.35f){
    V p=b.m.p;release();face(p+V{0,8,0}-b.m.dir*(Kit::length[type(j)]+9),p);
    notice(merseyMode?"Vessel lost    /    M   Boats":"Vessel lost    /    Free camera");
   }else follow();
@@ -626,7 +629,7 @@ static bool read(H f,const char* path){
   // Original London saves can contain already disabled traffic below
   // the waterline. Scheduled actors come from Transit06 during restore.
   if((b.freeHull||merseyMode)&&!Helm::valid(b.m,v))return false;
-  if(s.driver==j+1&&Hull::sunk(b.damage))return false;
+  if(s.driver==j+1&&Hull::sunk(b.damage)&&(!s.walk.deck||!b.damage.count||merseyMode))return false;
  }
  return true;
 }

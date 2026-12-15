@@ -6,7 +6,7 @@ static bool floodPlayer(int seat,int j,const M::Walker& w,V eye){
  if(!b.damage.count&&!w.deck)return false;
  bool lost=M::Hull::sunk(b.damage);
  float surface=M::waterAt(j,w.deck?w.foot:M::Hull::helm(M::vessel(j)));
- if(!lost&&eye.y>surface+.22f&&(!w.deck||M::at(b,w.foot).y>surface-.24f))return false;
+ if((!lost||(M::wreck(j)&&w.deck))&&eye.y>surface+.22f&&(!w.deck||M::at(b,w.foot).y>surface-.24f))return false;
  if(lost&&eye.y>datum()+1.8f)return false;
  auto& s=bath[seat];s={};s.wet=s.submerged=true;
  s.eye=eye;s.entry={eye.x,surface,eye.z};
@@ -14,6 +14,13 @@ static bool floodPlayer(int seat,int j,const M::Walker& w,V eye){
   s.hull=j+1;s.anchor=M::Hull::local(b.damage,M::relative(b,eye-b.m.p));
  }
  auto& u=seat?guest:user;third06[seat]=false;
+ // Keep the actual view direction when the sloping cabin stops being
+ // the player's reference frame.
+ if(w.deck){
+  V look=M::xyz(b,M::Hull::Frame(b.damage,w.foot.x).turn({cosf(w.yaw)*cosf(w.pitch),sinf(w.pitch),sinf(w.yaw)*cosf(w.pitch)}));
+  u.yaw=atan2f(look.x,-look.z);
+  u.pitch=atan2f(look.y,__builtin_sqrtf(look.x*look.x+look.z*look.z));
+ }
  u.eye=lastFallEye06[seat]=eye;u.mode=1;u.v=u.vy=0;u.grounded=false;
  fallMotion06[seat]={};walkEase06[seat]=0;
  notice("Flooded deck    /    Look and swim through an opening");
@@ -39,6 +46,7 @@ static int wetHull(V eye,V& local,bool diving){
   if(ab(d.x)>120||ab(d.z)>120)continue;
   int k=M::type(j);
   V p=M::Hull::local(b.damage,M::relative(b,d));
+  if(M::Hull::parted(b.damage)&&len(M::at(b,p)-eye)>.025f)continue;
   if(ab(p.x)>M::Kit::length[k]+.55f||ab(p.z)>M::Kit::beam[k]+.55f||
      p.y< -9||p.y>M::Kit::height[k]+.55f)continue;
   if(dot(d,d)<distance){best=j+1;distance=dot(d,d);local=p;}
@@ -50,13 +58,16 @@ static int wetHull(V eye,V& local,bool diving){
 static bool takeFooting(int seat,int j,V foot){
  auto& b=M::fleet.boats[j];int v=M::vessel(j);
  int deck=M::OnDeck::nearestDeck(v,foot);
- M::Walker w={deck,foot,user.yaw-atan2f(b.m.dir.x,-b.m.dir.z),user.pitch};
+ V aim=M::Hull::Frame(b.damage,foot.x).undo(M::relative(b,forward(user.yaw,user.pitch)));
+ M::Walker w={deck,foot,atan2f(aim.z,aim.x),atan2f(aim.y,__builtin_sqrtf(aim.x*aim.x+aim.z*aim.z))};
  bath[seat]={};walkEase06[seat]=0;fallMotion06[seat]={};third06[seat]=false;
  if(seat){
   // travel() has temporarily bound user to the guest.
   ShipGuest::reboard(j,w);user=guest;
  }else{
-  M::board(j);M::fleet.seat.walk=w;M::follow();
+  if(M::wreck(j)){M::release();M::fleet.seat.driver=j+1;}
+  else M::board(j);
+  M::fleet.seat.walk=w;M::follow();
  }
  M::OnDeck::motion[seat].grounded=true;
  lastFallEye06[seat]=user.eye;notice("On deck");return true;
@@ -97,10 +108,28 @@ static bool landOnHull(int seat,V feet,float drop,float ground){
 // Check the whole rise and approach so a ceiling cannot become a ladder.
 static bool regainDeck(int seat,int j,V wish,bool jump){
  auto& b=M::fleet.boats[j];int v=M::vessel(j);
- if(!M::OnDeck::ocean(v)||M::Hull::sunk(b.damage)||user.eye.y<M::waterAt(j,bath[seat].anchor)-.14f)return false;
+ if(!M::OnDeck::ocean(v)||user.eye.y<M::waterAt(j,bath[seat].anchor)-.14f)return false;
  V p=M::Hull::local(b.damage,M::relative(b,user.eye-b.m.p));
  M::Hull::Frame f(b.damage,p.x);
  if(f.a*f.c<.54f)return false;
+ // A door may lead from a flooded cabin to a dry passage below sea
+ // level. Stand on a surviving floor, or resume falling over a cut.
+ int id=M::Hull::Cabin::plan(v).find(p);
+ if(id>=0&&!bath[seat].jumping){
+  V foot=p;foot.y=-500;
+  for(int n=0;n<nearPanels.n;n++){
+   auto& q=nearPanels[n];float top=q.p.y+q.h.y;
+   if(M::Hull::parted(b.damage)&&q.half!=(p.x>=b.damage.seam))continue;
+   if(top>p.y||top<=foot.y||p.y-top>1.68f||q.h.y<.008f)continue;
+   if(M::OnDeck::under(p,{q.p,q.h}))foot.y=top;
+  }
+  bool air=M::waterAt(j,p)<-300;
+  if(air&&foot.y< -400)foot.y=p.y-1.61f;
+  if(foot.y> -400&&(air||M::at(b,foot).y>=M::waterAt(j,p)-.17f)&&
+     !M::Hull::Cabin::blocked(b.cabins,v,foot)&&M::OnDeck::standing(v,b.damage,foot,0,true,false))
+   return takeFooting(seat,j,foot);
+ }
+ if(M::Hull::sunk(b.damage))return false;
  V step=f.undo(M::relative(b,len(wish)>.01f?norm(wish):forward(user.yaw)));
  step.y=0;step=norm(step);
  if(M::Hull::inBilge(b.damage,v,p)){
@@ -173,7 +202,9 @@ static bool escape(int seat,float dt,V wish,bool fast,bool jump,float kick){
   V q=M::relative(*boat,user.eye-boat->m.p);
   V p[]={frame[0].from(q),frame[1].from(q)};
   bool splitHull=M::Hull::parted(damage);
-  bool climbing=dive>=-.08f&&(dive>.08f||jump||len(wish)>.08f)&&user.eye.y>=M::waterAt(s.hull-1,s.anchor)-.14f;
+  int ship=M::vessel(s.hull-1);
+  bool dry=ship>=M::Kit::first&&M::Hull::Cabin::plan(ship).find(s.anchor)>=0&&M::waterAt(s.hull-1,s.anchor)<-300;
+  bool climbing=dry||dive>=-.08f&&(dive>.08f||jump||len(wish)>.08f)&&user.eye.y>=M::waterAt(s.hull-1,s.anchor)-.14f;
   float margin=swimRadius+mx(climbing?2.f:.64f,dt*11.f)+ab(verticalCarry);
   M::Hull::each(damage,M::vessel(s.hull-1),[&](const M::Hull::Piece& panel){
    int half=splitHull&&panel.p.x>=damage.seam;
@@ -181,7 +212,7 @@ static bool escape(int seat,float dt,V wish,bool fast,bool jump,float kick){
    if(ab(d.x)<panel.h.x+margin&&ab(d.y)<panel.h.y+margin&&ab(d.z)<panel.h.z+margin)
     nearPanels.add({panel.p,panel.h,half});
   });
-  if(!M::Hull::sunk(damage)){
+  if(!M::Hull::sunk(damage)||M::wreck(s.hull-1)){
    auto& water=M::fleet.boats[s.hull-1].cabins;
    int v=M::vessel(s.hull-1);
    M::Hull::Cabin::approach(water,v,s.anchor,M::Hull::Frame(damage,s.anchor.x).undo(M::relative(*boat,wish)));
@@ -258,7 +289,8 @@ static bool escape(int seat,float dt,V wish,bool fast,bool jump,float kick){
  if(boat){
   int k=M::type(s.hull-1);
   V q=M::Hull::local(damage,M::relative(*boat,user.eye-boat->m.p));s.anchor=q;
-  if(ab(q.x)>M::Kit::length[k]+.69f||ab(q.z)>M::Kit::beam[k]+.69f||
+  if((M::Hull::parted(damage)&&len(M::at(*boat,q)-user.eye)>.025f)||
+     ab(q.x)>M::Kit::length[k]+.69f||ab(q.z)>M::Kit::beam[k]+.69f||
      q.y>M::Kit::height[k]+.69f||q.y< -9.2f)s.hull=0;
  }
  if(!s.jumping&&!s.hull&&dive>=-.08f&&user.eye.y>=datum()+.15f){

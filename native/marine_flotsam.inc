@@ -153,7 +153,17 @@ static void index(const Skin& m){
   heads[k]=1+links.add({i,heads[k]});
  });
 }
-static bool blocked(const Skin& m,const Item& a,V target){
+struct Doors {
+ struct Leaf {V p,h;} leaf[256];
+ int count;
+};
+static bool blocked(const Skin& m,const Item& a,V target,const Doors* doors){
+ if(doors)for(int i=0;i<doors->count;i++){
+  auto& q=doors->leaf[i];
+  if(m.prior&&((a.section>=m.seam)!=(q.p.x>=m.seam)))continue;
+  V h=a.h+q.h,d=Phys::mag(target-q.p);
+  if(d.x<h.x&&d.y<h.y&&d.z<h.z)return true;
+ }
  bool stop=false;
  Piece shape={target,a.h};
  bins(shape,.005f,[&](int k){
@@ -173,7 +183,7 @@ static bool blocked(const Skin& m,const Item& a,V target){
  });
  return stop;
 }
-static void move(Item& a,const Skin& m,V change){
+static void move(Item& a,const Skin& m,V change,const Doors* doors=nullptr){
  float stride=mn(.053f,mn(a.h.x,mn(a.h.y,a.h.z))+.013f);
  int steps=1+int(mx(ab(change.x),mx(ab(change.y),ab(change.z)))/stride);
  V delta=change*(1.f/steps);
@@ -182,13 +192,13 @@ static void move(Item& a,const Skin& m,V change){
   float& amount=(&delta.x)[axis];
   if(ab(amount)<.000001f)continue;
   V to=a.local;(&to.x)[axis]+=amount;
-  if(blocked(m,a,to)){amount=0;continue;}
+  if(blocked(m,a,to,doors)){amount=0;continue;}
   a.local=to;
  }
 }
 // A chair is released as a unit, including its plinth and backrest. Keep
 // the upright bounds of all members when testing a hatch or ceiling.
-static void collect(Skin& m,const Damage& d,Model model,float speed){
+static void collect(Skin& m,const Damage& d,Model model,float speed,const Cabin::Water* cabins){
  if(m.released>=perHull||m.n==0||count>=capacity)return;
  float sea=seaLevel();
  U type=MarineKit::craft(m.vessel).type;
@@ -207,6 +217,7 @@ static void collect(Skin& m,const Damage& d,Model model,float speed){
   if(!chair&&(span<.19f||span>1.3f||p.h.y<.039f))continue;
   // Keep a plinth and back for their matching cushion on this pass.
   if(!chair&&(ab(p.h.x-.225f)<.002f||ab(p.h.x-.065f)<.002f))continue;
+  bool enclosed=interiorWater(d,m.vessel,cabins,p.p,model.p.y,sea);
   if(world(model,place(d,p.p)).y>sea-.075f)continue;
   int group[3]={i};int n=1;
   V lo=p.p-p.h,hi=p.p+p.h;
@@ -223,6 +234,7 @@ static void collect(Skin& m,const Damage& d,Model model,float speed){
   auto* a=spawn(pos,(hi-lo)*.5f,model.f*(speed*.49f),model.yaw,p.rgb,p.mat,hash(i+73*m.vessel));
   if(!a)break;
   a->parent=&d;a->section=p.p.x;a->local=centre;
+  a->enclosed=enclosed;a->pool=sea;
   a->pieces=n;a->held=true;a->wet=true;a->life=212.f;
   for(int j=0;j<n;j++){
    auto& q=m.part[group[j]];
@@ -239,15 +251,19 @@ static void collect(Skin& m,const Damage& d,Model model,float speed){
  }
  m.n=keep;
 }
-static void hull(const Damage& d,int vessel,Model model,float speed,float dt){
+static void hull(const Damage& d,int vessel,Model model,float speed,float dt,const Cabin::Water* cabins=nullptr){
  bool submerged=d.depth>.21f||ab(d.list)>.16f||parted(d)||sunk(d);
  if(!submerged&&!count)return;
  auto& m=skin(d,vessel);
  if(submerged&&m.checkAt<=clockTime){
-  collect(m,d,model,speed);
-  m.checkAt=sunk(d)&&count<capacity?1.e9f:clockTime+.24f;
+  collect(m,d,model,speed,cabins);
+  m.checkAt=clockTime+(sunk(d)?.85f:.24f);
  }
  U type=MarineKit::craft(vessel).type;
+ Doors doors;doors.count=0;
+ if(cabins&&count)Cabin::panels(*cabins,vessel,[&](int,V p,V h,bool,int){
+  doors.leaf[doors.count++]={p,h};
+ });
  for(int i=0;i<count;i++){
   auto& a=items[i];if(a.parent!=&d)continue;
   index(m);
@@ -257,10 +273,9 @@ static void hull(const Damage& d,int vessel,Model model,float speed,float dt){
   if(!a.held){a.local=old;a.held=true;}
   V v=frame.undo({dot(model.f,a.v),a.v.y,dot(model.r,a.v)});
   V change=old-a.local+v*dt;
-  move(a,m,change);
+  move(a,m,change,&doors);
   a.p=world(model,frame.at(a.local));
-  a.enclosed=inBilge(d,vessel,a.local);
-  if(a.enclosed)a.pool=model.p.y+bilgeLevel(d,vessel,a.local);
+  a.enclosed=interiorWater(d,vessel,cabins,a.local,model.p.y,a.pool);
   a.bank=frame.roll;a.pitch=frame.trim;a.yaw=model.yaw;
   V edge=Phys::mag(a.local)-a.h;
   if(edge.x>MarineKit::length[type]+.12f||edge.z>MarineKit::beam[type]+.12f||

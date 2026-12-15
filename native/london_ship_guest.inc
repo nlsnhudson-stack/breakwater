@@ -43,7 +43,7 @@ static void recover(){
  if(!split||streetMode||passengerCar||Flight::aboard(1)||guest.grounded||guest.mode>1)return;
  for(int j=Thames::first;j<M::total();j++){
   auto& b=M::fleet.boats[j];int v=M::vessel(j);
-  if(!b.freeHull||M::Hull::sunk(b.damage)||!M::OnDeck::ocean(v))continue;
+  if(!b.freeHull||(M::Hull::sunk(b.damage)&&(!guest.mode||!M::wreck(j)))||!M::OnDeck::ocean(v))continue;
   V p=M::Hull::local(b.damage,M::relative(b,guest.eye-b.m.p));
   M::Walker w={};
   if(!guest.mode){
@@ -73,7 +73,7 @@ static void advance(){
  if(Swim::floodPlayer(1,j,rider.walk,M::at(b,localEye()))){
   Actors::guest=guest.eye;reset();return;
  }
- if(M::Hull::sunk(b.damage)){guest.mode=0;reset();return;}
+ if(M::Hull::sunk(b.damage)&&!(rider.walk.deck&&M::wreck(j))){guest.mode=0;reset();return;}
  follow();
 }
 static bool beside(int j,const M::Walker& source,M::Walker& out){

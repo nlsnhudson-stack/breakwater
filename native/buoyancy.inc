@@ -112,10 +112,13 @@ static void pressure(Damage& d,int vessel,const Frame& f,const Skin& m,U type,fl
 // below sea level without feeding water down its stairs.
 static void stairFlow(Damage& d,int v,Cabin::Water& w,float sea,float dt,Cabin::Load& load){
  U type=MarineKit::craft(v).type;
- if(!large(type)||!d.count||parted(d)||sunk(d))return;
+ if(!large(type)||!d.count||parted(d))return;
  auto& layout=Cabin::plan(v);Frame f(d);
- for(int i=0;i<6;i++){
-  V hatch=stairHatch(v,i);
+ auto& panels=skin(d,v);
+ for(int n=0;n<6+panels.hatches;n++){
+  const Breach* hole=n>=6?&panels.hatch[n-6]:nullptr;
+  int i=hole?hole->cell:n;
+  V hatch=hole?hole->sill:stairHatch(v,i);
   int j=layout.find(hatch);
   if(j>=0&&!w.fill[j]&&d.water[i]<.5f)continue;
   float sill=f.at(hatch).y;
@@ -126,7 +129,8 @@ static void stairFlow(Damage& d,int v,Cabin::Water& w,float sea,float dt,Cabin::
   above=mx(sill,above);
   if(ab(above-below)<.001f)continue;
   float head=ab(above-below);
-  float flow=.60f*stairWidth(v,i)*mn(1.6f,head)*__builtin_sqrtf(19.62f*head)*dt;
+  float area=hole?hole->width*mn(hole->height,head):stairWidth(v,i)*mn(1.6f,head);
+  float flow=.60f*area*__builtin_sqrtf(19.62f*head)*dt;
   float vol=above>below?mn(flow,cap*mx(0,gauge.fraction(above)-d.water[i])):
                          -mn(flow,cap*mx(0,d.water[i]-gauge.fraction(above)));
   if(j>=0){
@@ -182,14 +186,20 @@ static void settle(Damage& d,U type,float h,float inertia,float half,float beam,
  }
  d.depth=mx(0,d.depth);
 }
-static void step(Damage& d,int vessel,float dt,Cabin::Load cabins={}){
- if(!d.count||sunk(d)||dt<=0)return;
+static void step(Damage& d,int vessel,float dt,Cabin::Load cabins={},bool wreck=false){
+ if(!d.count||(sunk(d)&&!wreck)||dt<=0)return;
+ if(wreck&&parted(d)){
+  // The fractured ends remain open after they stop moving.
+  for(float& q:d.water)q=mn(1,q+dt*.08f);
+  return;
+ }
  auto& m=skin(d,vessel);
  U type=MarineKit::craft(vessel).type;
  if(!cabins.volume&&!m.leaks&&m.n&&!parted(d)&&!contents(d,type))return;
  float beam=MarineKit::beam[type],half=MarineKit::length[type];
  float inertia=__builtin_sqrtf(MarineKit::mass[type]);
  if(!m.n){
+  if(wreck)return;
   // No surviving hull is available to displace water.
   d.engine=1;d.depth+=dt;
   for(float& q:d.water)q=1;
@@ -230,6 +240,7 @@ static void step(Damage& d,int vessel,float dt,Cabin::Load cabins={}){
   }
   transfer(d,type,m,frame,h);
   pressure(d,vessel,frame,m,type,h);
+  if(wreck)continue;
   settle(d,type,h,inertia,half,beam,cabins);
   if(large(type))bend(d,m,h,half,beam,flood(d,type));
   float high=MarineKit::height[type]+beam*ab(sinf(d.list))+half*ab(sinf(d.trim));

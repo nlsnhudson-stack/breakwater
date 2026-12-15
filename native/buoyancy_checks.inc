@@ -234,6 +234,120 @@ static void cabins(){
  w={};d={};M::release();
  logline("CABINS PASS");
 }
+static void sinkingCabin(){
+ int j=Live::Thames::sailing,v=M::vessel(j);
+ auto& b=M::fleet.boats[j];auto& d=b.damage;auto& w=b.cabins;
+ M::board(j);b.m.speed=0;b.m.p.y=Swim::datum();d={};w={};
+ FleetQA::bowFailure(j);
+ V p={-21,5.66f,2.75f};int id=H::Cabin::plan(v).find(p);
+ check(id>0,"lower cabin above aft hold");
+ M::fleet.seat.walk={2,p-V{0,1.61f,0},0,0};M::follow();
+ V last=user.eye,fore=M::at(b,{58,4,0}),aft=M::at(b,{-58,4,0});
+ bool splitSeen=false,rest=false;float jump=0,ends=0,waterJump=0;int frames=0;
+ for(;frames<14400;frames++){
+  float before=M::waterAt(j,p);
+  auto load=H::Cabin::advance(w,d,v,0,1.f/60);
+  H::stairFlow(d,v,w,0,1.f/60,load);
+  H::step(d,v,1.f/60,load);
+  if(M::active()){if(!Swim::floodDeck())M::follow();}
+  else travel(1.f/60,0,0,false,false);
+  V a=M::at(b,{-58,4,0}),f=M::at(b,{58,4,0});
+  float change=len(user.eye-last);
+  jump=mx(jump,change);ends=mx(ends,mx(len(a-aft),len(f-fore)));
+  float after=M::waterAt(j,p);
+  if(H::sunk(d)&&!rest)waterJump=ab(after-before);
+  if(change>.4f||H::parted(d)!=splitSeen||H::sunk(d)!=rest)
+   logline("CABIN motion tick=%d eyeDelta=%.4f split=%d settled=%d fill=%.5f pre=%.4f post=%.4f",frames,change,int(H::parted(d)),int(H::sunk(d)),w.fill[id],before,after);
+  last=user.eye;fore=f;aft=a;splitSeen=H::parted(d);rest=H::sunk(d);
+  if(rest)break;
+ }
+ logline("CABIN descent frames=%d split=%d rest=%d eye=%.4f hull=%.4f waterJump=%.3f",frames,int(splitSeen),int(rest),jump,ends,waterJump);
+ check(splitSeen&&rest&&jump<.3f&&ends<.3f&&waterJump<.3f,"continuous hull and cabin descent");
+ M::release();Swim::reset();d={};w={};
+}
+static void cabinContacts(){
+ namespace C=H::Cabin;namespace F=H::Flotsam;
+ int j=Live::Thames::sailing,v=M::vessel(j);
+ M::board(j);auto& b=M::fleet.boats[j];auto& d=b.damage;auto& w=b.cabins;
+ d={};w={};b.m.p.y=Swim::datum();
+ check(H::hit(d,v,{-27,2.3f,0},.26f),"seed isolated aft damage");
+ V p={3,5.38f,2.59f},hall={3,5.38f,.65f};
+ int id=C::plan(v).find(p);check(id>0,"cabin for passage");
+ d.depth=7.5f;w.fill[id]=.70f;
+ auto& s=Swim::bath[0];s={};s.wet=s.submerged=true;s.hull=j+1;s.anchor=p;s.eye=M::at(b,p);
+ check(Swim::depthForView(0,s.eye)>.6f&&!Swim::depthForView(0,M::at(b,hall)),"camera samples its own room");
+ float pool=M::waterAt(j,p);
+ d.gone=1;d.engine=1;
+ check(ab(M::waterAt(j,p)-pool)<.001f&&M::waterAt(j,hall)<-300,"settling keeps air pockets and partial water");
+ check(C::blocked(w,v,{3,4.05f,1.72f}),"settled wreck retains closed doors");
+ C::advance(w,d,v,0,1.f/60);
+ check(w.fill[0]>0&&w.fill[0]<.005f,"settled water advances through loaded doors");
+ w={};w.fill[id]=.32f;
+ for(auto& latch:w.latch)latch=127;
+ M::release();user.mode=1;user.grounded=false;user.eye=s.eye;user.pitch=0;
+ V dir=-M::Helm::right(b.m.dir);user.yaw=atan2f(dir.x,-dir.z);
+ for(int i=0;i<52&&!M::active();i++)travel(1.f/60,1,0,false,false);
+ check(M::pilot()==j&&M::fleet.seat.walk.deck&&M::fleet.seat.walk.foot.z<1.72f&&!Swim::current(0,user),"swim to dry passage on settled ship");
+ M::release();Swim::reset();w={};d={};
+ for(j=Live::Thames::first;j<M::total()&&M::vessel(j)!=M::Kit::first;j++){}
+ check(j<M::total(),"modern liner");
+ M::board(j);auto& liner=M::fleet.boats[j];auto& damage=liner.damage;
+ damage={};liner.cabins={};v=M::vessel(j);
+ check(H::hit(damage,v,{-27,2.3f,0},.26f),"modern liner damage");
+ damage.depth=9;F::reset();
+ auto furniture=[&](bool wet){
+  H::skin(damage,v).checkAt=0;
+  F::hull(damage,v,M::model(liner),0,1.f/60,&liner.cabins);
+  int inside=0;
+  for(int i=0;i<F::count;i++){
+   auto& a=F::items[i];if(C::plan(v).find(a.local)!=0)continue;
+   check(a.enclosed&&ab(a.pool-M::waterAt(j,a.local))<.003f,"furniture tracks local flood");
+   inside++;
+  }
+  logline("CABIN seats released=%d wet=%d",inside,int(wet));
+  check((inside>0)==wet,"furniture waits for room water");
+ };
+ furniture(false);liner.cabins.fill[0]=.49f;furniture(true);
+ F::reset();M::release();damage={};liner.cabins={};
+ logline("CABIN CONTACT PASS");
+}
+static void floorCuts(){
+ namespace C=H::Cabin;
+ int j=Live::Thames::sailing,v=M::vessel(j);
+ auto& b=M::fleet.boats[j];auto& d=b.damage;auto& w=b.cabins;
+ M::board(j);d={};w={};b.m.p.y=Swim::datum();
+ auto& layout=C::plan(v);V floor={3,4.05f,5};int id=layout.find(floor);
+ check(id>0&&H::hit(d,v,floor-V{0,.14f,0},1.01f),"cut stateroom floor");
+ auto& skin=H::skin(d,v);
+ check(!skin.leaks&&skin.hatches==1,"cabin floor is not an ocean inlet");
+ d.depth=5;C::Load load={};
+ H::stairFlow(d,v,w,0,1.f/60,load);
+ check(!H::contents(d,6),"no water through dry cabin floor");
+ w.fill[id]=.48f;
+ float start=w.fill[id]*C::size(layout.rooms[id]);
+ for(int n=0;n<90;n++)H::stairFlow(d,v,w,0,1.f/60,load);
+ float amount=H::contents(d,6);
+ check(amount>0&&wetOnly(d,6,1u<<5)&&ab(amount+w.fill[id]*C::size(layout.rooms[id])-start)<.008f,"floor cut transfers only available cabin water to the hold");
+ BellQA::frame(look(M::at(b,{1.5f,1.8f,2.6f}),M::at(b,{3,2.1f,5})),"cabin-drain");
+ d={};w={};V ceiling={3,7.36f,5};int upper=layout.find(ceiling+V{0,.25f,0});
+ check(upper>0&&upper!=id&&H::hit(d,v,ceiling,1.05f),"cut shared saloon floor");
+ w.fill[upper]=.12f;float initial=w.fill[upper]*C::size(layout.rooms[upper]);
+ for(int i=0;i<90;i++)C::advance(w,d,v,0,1.f/60);
+ check(w.fill[id]>0&&ab(w.fill[id]*C::size(layout.rooms[id])+w.fill[upper]*C::size(layout.rooms[upper])-initial)<.04f,"saloon floor conserves water");
+ BellQA::frame(look(M::at(b,{3.12f,5.8f,2.21f}),M::at(b,{3,5.53f,5})),"cabin-floor");
+ // At the fracture the gap belongs to neither piece of moving geometry.
+ d.age=6;d.prior=d.count;d.seam=d.hinge=0;d.end[0].draft=d.end[1].draft=7;
+ d.end[0].tilt=.35f;d.end[1].tilt=-.29f;d.water[4]=.53f;
+ V point=b.m.p+V{0,-2,0},local;
+ check(Swim::wetHull(point,local,true)!=j+1,"open sea between halves cannot tow a swimmer");
+ float points[]={-6,6};for(float x:points){
+  V panel={x,1,-2};auto section=C::section(d,H::room(d,6,4),x);
+  float level=section.level(H::Frame(d,x),d.water[4]);
+  check(ab(M::waterAt(j,panel)-b.m.p.y-level)<.002f,"water follows corresponding broken section");
+ }
+ logline("CABIN FLOORS PASS hold=%.3f upper=%.5f",amount,w.fill[id]);
+ d={};w={};M::release();
+}
 static void pressureView(){
  int j=Live::Thames::sailing,v=M::vessel(j);U type=M::type(j);M::board(j);
  auto& b=M::fleet.boats[j];auto& d=b.damage;d={};b.cabins={};
@@ -302,7 +416,7 @@ static void run(){
  for(int i=0;i<4;i++)if(i!=2){middle(M::Kit::first+i);partitions(M::Kit::first+i);}
  matrix();
  pressureView();trial();
- numEdits=0;clearWorld();tick();M::sync(simTick);cabins();
+ numEdits=0;clearWorld();tick();M::sync(simTick);cabins();sinkingCabin();cabinContacts();floorCuts();
  logline("BUOYANCY PASS");
 }
 }

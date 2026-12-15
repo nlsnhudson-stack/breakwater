@@ -201,7 +201,7 @@ static bool validWalker(const Walker& w,int vessel){
 static bool walkDeck(Walker& w,int vessel,const Hull::Damage& damage,
                      float forwardInput,float side,float dt,bool next,int seat=-1,Hull::Cabin::Water* water=nullptr,bool jump=false){
  auto unsafe=[&](){w={};return false;};
- if(!validWalker(w,vessel)||Hull::sunk(damage))return unsafe();
+ if(!validWalker(w,vessel)||(Hull::sunk(damage)&&(!w.deck||next||seat<0)))return unsafe();
  if(next){
   if(!OnDeck::ocean(vessel))return unsafe();
   if(w.deck==OnDeck::count){w={};return true;}

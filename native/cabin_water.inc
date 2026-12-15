@@ -127,13 +127,20 @@ static float size(Room r){
  V h=r.hi-r.lo;
  return .82f*h.x*h.y*h.z; // furniture and fittings displace part of the water
 }
+// Only the portion still attached to this half contributes to its water plane.
+static Room section(const Damage& d,Room r,float x){
+ if(parted(d)&&d.seam>r.lo.x&&d.seam<r.hi.x){
+  if(x>=d.seam)r.lo.x=d.seam;else r.hi.x=d.seam;
+ }
+ return r;
+}
 static float level(const Water& water,const Damage& d,int v,V p,float sea){
- if(v<MarineKit::first||sunk(d))return sea;
+ if(v<MarineKit::first)return sea;
  auto& layout=plan(v);int i=layout.find(p);
  if(i<0)return sea;
  if(water.fill[i]<=0)return -500;
- if(water.fill[i]>=.99999f)return sea;
- return layout.rooms[i].level(Frame(d,p.x),water.fill[i]);
+ float y=section(d,layout.rooms[i],p.x).level(Frame(d,p.x),water.fill[i]);
+ return water.fill[i]>=1?mx(y,sea):y;
 }
 // A cut through the side can reach the sea. A cut through a shared
 // partition communicates with the adjacent room instead. Sample both
@@ -147,7 +154,8 @@ template<class F>static void openings(const Plan& layout,const Damage& d,int v,c
  for(int i=0;i<layout.count;i++){
   auto& r=layout.rooms[i];
   if(parted(d)&&r.lo.x<d.seam&&r.hi.x>d.seam)
-   visit(Port{i,-1,{{d.seam,r.lo.y,(r.lo.z+r.hi.z)*.5f},r.hi.y-r.lo.y,r.hi.z-r.lo.z}});
+   for(int side=-1;side<=1;side+=2)
+    visit(Port{i,-1,{{d.seam+side*.001f,r.lo.y,(r.lo.z+r.hi.z)*.5f},r.hi.y-r.lo.y,r.hi.z-r.lo.z}});
   for(U j=0;j<d.count;j++){
    V p=d.cuts[j].point();float radius=d.cuts[j].radius();
    float bottom=mx(r.lo.y,p.y-radius),top=mn(r.hi.y,p.y+radius);
@@ -174,16 +182,38 @@ template<class F>static void openings(const Plan& layout,const Damage& d,int v,c
 }
 struct Levels {
  float surface[limit];
- Levels(const Plan& plan,const Water& water,const Damage& damage){
+ const Plan& layout;const Water& w;const Damage& d;
+ float at(int i,float x)const{
+  if(!parted(d))return surface[i];
+  return section(d,layout.rooms[i],x).level(Frame(d,x),w.fill[i]);
+ }
+ Levels(const Plan& plan,const Water& water,const Damage& damage):layout(plan),w(water),d(damage){
   for(int i=0;i<plan.count;i++){
    auto& r=plan.rooms[i];
    surface[i]=r.level(Frame(damage,(r.lo.x+r.hi.x)*.5f),water.fill[i]);
   }
  }
 };
+// Sample both faces of a floor cut. A cut that stops in the floor,
+ // or a missing fitting above it, cannot connect two rooms.
+template<class F>static void drains(const Plan& layout,const Damage& d,const Water& water,const Levels& levels,F visit){
+ for(U n=0;n<d.count;n++){
+  auto& cut=d.cuts[n];V p=cut.point();float r=cut.radius();
+  for(int k=1;k<layout.levels;k++){
+   float y=layout.storeys[k].lo.y;
+   if(p.y+r<=y||p.y-r>=y-.16f)continue;
+   V lip={p.x,y,p.z};int a=layout.find(lip),b=layout.find(lip-V{0,.39f,0});
+   if(a<0||b<0||a==b||!water.fill[a]||water.fill[b]>=1||p.y-r>layout.rooms[b].hi.y)continue;
+   float head=levels.at(a,p.x)-mx(Frame(d,p.x).at(lip).y,levels.at(b,p.x));
+   if(head<=.001f)continue;
+   float width=mn(1.38f*r,3.f);
+   visit(a,b,lip,width,.61f*width*mn(2*r,head)*__builtin_sqrtf(19.62f*head));
+  }
+ }
+}
 static Load advance(Water& water,const Damage& d,int v,float sea,float dt){
  Load load={};
- if(v<MarineKit::first||sunk(d))return load;
+ if(v<MarineKit::first)return load;
  auto& layout=plan(v);
  for(int i=0;i<layout.doors;i++){
   auto& latch=water.latch[i];
@@ -199,17 +229,17 @@ static Load advance(Water& water,const Damage& d,int v,float sea,float dt){
  }
  Levels levels(layout,water,d);
  float delta[limit]={};
- auto give=[&](int i,float y){
+ auto give=[&](int i,float y,float x){
   auto& r=layout.rooms[i];
-  auto gauge=r.sounding(Frame(d,(r.lo.x+r.hi.x)*.5f));
+  auto gauge=section(d,r,x).sounding(Frame(d,x));
   return (gauge.fraction(y)-water.fill[i])*size(r)-delta[i];
  };
  if(v!=MarineKit::first+2)for(int i=0;i<layout.doors;i++){
   if(water.latch[i])continue;
   auto& door=layout.ports[i];V lip=door.aperture.sill;
   float sill=Frame(d,lip.x).at(lip).y;
-  float inside=mx(0,levels.surface[door.room]-sill);
-  float outside=mx(0,(door.other<0?sea:levels.surface[door.other])-sill);
+  float inside=mx(0,levels.at(door.room,lip.x)-sill);
+  float outside=mx(0,(door.other<0?sea:levels.at(door.other,lip.x))-sill);
   // Compare both heads. Two equally flooded rooms do not break a door.
   float head=door.other<0?1.15f:.72f;
   if(ab(inside-outside)>head)water.latch[i]=129;
@@ -218,15 +248,21 @@ static Load advance(Water& water,const Damage& d,int v,float sea,float dt){
   int i=port.room,j=port.other;
   auto& hole=port.aperture;
   Frame f(d,hole.sill.x);
-  float a=levels.surface[i],b=j<0?sea:levels.surface[j];
+  float x=hole.sill.x;
+  float a=levels.at(i,x),b=j<0?sea:levels.at(j,x);
   if(b<a){float t=b;b=a;a=t;int k=i;i=j;j=k;}
   if((j>=0&&!water.fill[j])||b<=f.at(hole.sill).y||b-a<.0001f)return;
   float flow=dt*discharge(hole,f,b,a);
-  if(i>=0)flow=mn(flow,give(i,b));
-  if(j>=0)flow=mn(flow,-give(j,mx(a,f.at(hole.sill).y)));
+  if(i>=0)flow=mn(flow,give(i,b,x));
+  if(j>=0)flow=mn(flow,-give(j,mx(a,f.at(hole.sill).y),x));
   if(flow<=0)return;
   if(i>=0)delta[i]+=flow;
   if(j>=0)delta[j]-=flow;
+ });
+ drains(layout,d,water,levels,[&](int a,int b,V lip,float,float rate){
+  float y=Frame(d,lip.x).at(lip).y;
+  float flow=mn(rate*dt,mn(-give(a,mx(y,levels.at(b,lip.x)),lip.x),give(b,levels.at(a,lip.x),lip.x)));
+  if(flow>0){delta[a]-=flow;delta[b]+=flow;}
  });
  for(int i=0;i<layout.count;i++){
   auto& r=layout.rooms[i];

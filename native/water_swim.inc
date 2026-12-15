@@ -22,7 +22,12 @@ static float datum(){return M::Helm::waterline();}
 static float depthForView(int seat,V eye){
  auto& s=bath[seat];
  if(streetMode||!s.wet||len(eye-s.eye)>=5.f)return 0;
- float surface=s.hull?M::waterAt(s.hull-1,s.anchor):datum();
+ float surface=datum();
+ if(s.hull&&U(s.hull-1)<U(M::total())){
+  auto& b=M::fleet.boats[s.hull-1];
+  V p=M::Hull::local(b.damage,M::relative(b,eye-b.m.p));
+  if(len(M::at(b,p)-eye)<.025f)surface=M::waterAt(s.hull-1,p);
+ }
  return clamp(surface-eye.y,0,40);
 }
 static float swell(V p,float t){
