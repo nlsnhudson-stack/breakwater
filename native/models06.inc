@@ -81,6 +81,12 @@ static void draw(Camera cam,int viewer,bool shadow){
   V r=norm(cross(f,up));bool first=!shadow&&self&&len(cam.eye-eye)<.22f;
   if(!self&&(len(cam.eye-eye)>85||dot(eye-cam.eye,cam.dir)<-2.f||len(cam.eye-eye)<.23f))continue;
   if(!shadow&&self&&!first&&len(cam.eye-eye)<.65f)first=true;
+  if(!a&&Swim::current(i,u)){
+   int start=count;
+   AvatarMesh::swimPose(i,eye,r,f,first,shadow);
+   bodyCount[i]=(count-start)/3;
+   continue;
+  }
   if(self&&first&&!seated)kit=true;
   // No local geometry above the first-person eyeline.
   if(first&&dot(cam.dir,up)>.58f)continue;

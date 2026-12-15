@@ -61,7 +61,36 @@ static void bilges(int v){
  Hull::step(wet,v,.5f);Hull::clear();Hull::step(resumed,v,.5f);
  check(Hull::valid(wet,v)&&!memcmp(&resumed,&wet,sizeof wet),"rebuild inlets and resume identically");
 }
+static void swimCheck(){
+ for(int map=0;map<2;map++){
+  if(map)Menu::act(Menu::HAVEN);
+  Menu::act(Menu::DAY);Menu::open(Menu::NONE);numEdits=0;clearWorld();tick();M::sync(simTick);
+  int j=M::select(6);check(j>=0,"swim test vessel");
+  M::board(j);check(M::active(),"swim test helm");
+  keys[16]=true;press('V');keys[16]=false;
+  check(!M::active()&&user.mode==1,"go overboard");
+  third06[0]=true;
+  for(int i=0;i<64;i++){inputSample06(1.f/60);tick();}
+  check(Swim::current(0,user),"afloat after entry");
+  V start=user.eye;auto& b=M::fleet.boats[j];
+  V away=norm(start-b.m.p);
+  user.yaw=atan2f(away.x,-away.z);user.pitch=-.12f;
+  keys['W']=keys[16]=true;
+  for(int i=0;i<55;i++){inputSample06(1.f/60);tick();}
+  keys['W']=keys[16]=false;
+  logline("SWIM map=%d travel=%.3f height=%.3f",map,len(user.eye-start),user.eye.y-Swim::datum());
+  check(Swim::current(0,user)&&len(user.eye-start)>1.1f,"swim away from the hull");
+  BellQA::frame(getCamera(),map?"swim-haven":"swim-thames");
+  V d=norm(b.m.p-user.eye);user.yaw=atan2f(d.x,-d.z);user.pitch=.13f;
+  third06[0]=false;
+  BellQA::frame(getCamera(),map?"swim-haven-hull":"swim-thames-hull");
+  press('V');check(M::active()&&M::pilot()==j,"retake helm from water");
+  press('F');
+ }
+ logline("SWIM PASS London and Kingshaven");
+}
 static void run(){
+ if(opt("--swim-check")){swimCheck();return;}
  Menu::act(Menu::HAVEN);Menu::act(Menu::DAY);tick();Phys::blend=1;
  Menu::open(Menu::MAP);Menu::act(Menu::CATALOGUE);Menu::act(Menu::TABGROUP+5);
  HavenQA::menuShot("boats-menu");

@@ -7,6 +7,16 @@ or pause menu, or press F11.
 The 4K test runs use --test on an isolated desktop with the frame cap off.
 For normal play the optional launch flags are --fullscreen, --uncapped, --mute.
 
+SWIMMING AND SHIPS
+Walk or jump into clear water in London or Kingshaven. Use the movement
+keys or left stick to swim. Hold Shift or L3 to swim faster. Stop to tread
+water. Face a clear bank and press Space or Cross / A to climb out.
+From the helm or deck, hold Shift and tap V, or hold L3 and press
+Triangle / Y, to go overboard. Aim at a nearby ship and press V to board.
+C changes the view. G explores accessible ship decks.
+Hull breaches below the surface flood the affected compartment first.
+Watch the list and trim. Severe uneven flooding can break a long hull.
+
 KINGSHAVEN
 Pick On foot and Play Kingshaven to walk along the High Street.
 Open M then Spawn and test to visit 40 building types, 15 landmarks,

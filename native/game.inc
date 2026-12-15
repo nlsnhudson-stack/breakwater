@@ -117,7 +117,9 @@ float footing(V p,float down){
  }
  return top;
 }
+namespace Swim {static bool drop(V);}
 bool groundUser(V p,int kind){
+ if(kind==1&&Swim::drop(p))return true;
  float height=kind==1?1.68f:1.12f;
  V h=kind==1?V{.26f,.863f,.26f}:V{.9f,.64f,.9f};
  for(int j=0;j<161;j++){
@@ -150,6 +152,7 @@ int ray(V o,V dir,float &dist,V &normal,const Flight::State* skip=nullptr){
 #include "save06.inc"
 #include "mersey_fleet.inc"
 #include "thames_fleet.inc"
+#include "water_swim.inc"
 Camera walkView06(Camera eye,int who,float range=3.05f){
  // Feet follow the surface immediately. Ease the eye independently,
  // and shorten upward offsets underneath a low ceiling.
@@ -166,6 +169,10 @@ Camera walkView06(Camera eye,int who,float range=3.05f){
  V d=-eye.dir+eye.right*.255f+eye.up*.093f,n;
  d=norm(d);
  ray(eye.eye,d,range,n);
+ if(Swim::current(who,walker)){
+  Marine::trace(eye.eye,d,range,n);
+  if(d.y<0)range=mn(range,mx(0,(eye.eye.y-Swim::datum()-.24f)/-d.y));
+ }
  if(range>.77f)eye.eye+=d*(range-.14f);
  return eye;
 }
@@ -196,6 +203,7 @@ namespace CarCuts {static void reset();static void sever(int,V,V,float,U);}
 namespace HavenLife {static void reset();static void rideTick();}
 void clearWorld(bool restoring=false){
  HavenLife::reset();Marine::reset();
+ Swim::reset();
  CarCuts::reset();
  if(!restoring)Tape::reset();
  fallMotion06[0]=fallMotion06[1]={};walkEase06[0]=walkEase06[1]=0;
@@ -409,6 +417,7 @@ void travel(float dt,float fwd,float side,bool boost,bool jump,int who){
   user.eye+=d*(dt*(boost?77:15));user.eye.y=clamp(user.eye.y,merseyMode?-9.f:-4.f,680);return;
  }
  bool car=user.mode==2;
+ if(!car&&Swim::move(who,dt,dir*fwd+right*side,boost,jump))return;
  bool follow=!car&&user.grounded&&len(user.eye-lastFallEye06[who])<.01f;
  V priorFoot=user.eye-V{0,h,0};
  if(!car&&jump&&user.grounded){user.vy=5.35f;user.grounded=false;}
@@ -467,6 +476,11 @@ void travel(float dt,float fwd,float side,bool boost,bool jump,int who){
  user.vy=mx(-42,user.vy-15.5f*dt);float foot=user.eye.y-h;
  V q=user.eye;q.y=foot+.39f;
  float floor=footing(q,1.0f+ab(user.vy*dt));
+ if(!car&&user.vy<=0&&foot+dt*user.vy<=Swim::datum()+.18f&&foot>Swim::datum()-1.68f&&
+    floor<Swim::datum()-1.12f&&Swim::water(user.eye)){
+  user.eye.y=foot+h+dt*user.vy;
+  Swim::enter(who,motion*(n/dt),-user.vy);return;
+ }
  if(floor<(merseyMode?-9.f:-4.f))floor=-3.85f;
  float next=foot+dt*user.vy;
  // Follow short descending steps while walking. At a ledge or after
@@ -706,6 +720,11 @@ void inputSample06(float dt){
  if(watching){Camera c=Sleigh::chase(true);user.eye=c.eye;if(keys['W']||keys['S']||keys['A']||keys['D']||pressed['F']||pressed['V']||dragX||dragY)Holiday::find();}
  if(pressed['1'])spot(1);if(pressed['2'])spot(2);if(pressed['3'])spot(3);if(pressed['4'])spot(4);if(pressed['6'])spot(6);if(pressed['7'])spot(7);if(pressed['8'])spot(8);if(pressed['9'])spot(9);
  if(Flight::active()){if(!replay)Flight::controls(dt);consume();return;}
+ if(!pause&&!help&&((keys[16]&&pressed['V'])||((pad.buttons&64)&&tap(32768)))&&
+    (Marine::active()||Thames::onDeck())){
+  Swim::overboard(Marine::active()?Marine::pilot():Actors::riding-Actors::Passage::berth);
+  consume();return;
+ }
  if(Marine::enabled()&&!pause&&!help&&Marine::controls(dt)){consume();return;}
  if(merseyMode&&HavenLife::rideInput(dt)){consume();return;}
  if(tap(32768)&&(user.mode==1||serviceBusy())){

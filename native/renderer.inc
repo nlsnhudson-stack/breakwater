@@ -3,6 +3,9 @@
 #pragma once
 #define CASCADE06 1
 #include "common.h"
+#ifdef LONDON_PLUS
+namespace Live::Swim {static void waterUniforms(V);}
+#endif
 namespace Render {
 int viewLeft;
 float daylight=1.f;
@@ -1165,6 +1168,8 @@ void main(){
 )LONDON";
 constexpr char seaVS[]=R"LONDON(
 out vec3 world;
+layout(location=49) uniform uint wakeCount;
+layout(location=50) uniform vec3 wakeData[18];
 void main(){
  const int order[6]=int[6](0,2,1,1,2,3);
  int id=gl_VertexID/6,k=order[gl_VertexID%6];
@@ -1172,7 +1177,25 @@ void main(){
  vec2 offset=q*(65.+185.*q*q+16384.*pow(abs(q),vec2(16.)));
  vec2 p=eye.xz+offset;
  float swell=.093*sin(dot(p,vec2(.56,.24))+seconds*1.99)+.063*sin(dot(p,vec2(-.22,.59))+seconds*2.61);
- world=vec3(p.x,wideData.w>.5&&eye.z>4928.&&eye.z<6020.?-.275:(eye.z>6020.?-1.2:-4.)+swell*(1.-smoothstep(32.,105.,length(offset))),p.y);
+ // Long waves carry actual displacement. Leave the fine broken water
+ // to the fragment pass and taper before the mesh becomes too coarse.
+ float dist=length(offset),lift=0.;
+ if(dist<88.)for(int i=0;i<int(wakeCount)*3;i+=3){
+  vec3 hull=wakeData[i],run=wakeData[i+1],water=wakeData[i+2];
+  vec2 d=p-hull.xy;
+  if(dot(d,d)>water.z*water.z)continue;
+  float x=dot(d,run.xy),halfL=hull.z,w=run.z;
+  float travel=max(0.,-x-halfL),span=water.z-halfL;
+  float lateral=abs(dot(d,vec2(-run.y,run.x))-water.y*travel*travel/span);
+  float bow=halfL-x;
+  float edge=lateral-w*(.54+.49*smoothstep(0.,halfL*.36,bow))-.32*travel;
+  float ridge=edge/(1.2+w*.16+.04*travel);
+  if(abs(ridge)>2.)continue;
+  float fade=smoothstep(-1.,halfL*.26,bow)*(1.-smoothstep(.2*span,span,travel));
+  lift+=water.x*fade*cos(2.7*ridge)*(1.-smoothstep(0.,2.,abs(ridge)));
+ }
+ swell+=.102*clamp(lift,-1.,1.)*smoothstep(.8,3.2,dist)*(1.-smoothstep(32.,88.,dist));
+ world=vec3(p.x,wideData.w>.5&&eye.z>4928.&&eye.z<6020.?-.275:(eye.z>6020.?-1.19:-4.)+swell*(1.-smoothstep(32.,105.,dist)),p.y);
  gl_Position=camera(world);
 }
 )LONDON";
@@ -1181,6 +1204,65 @@ in vec3 world;
 out vec4 outColour;
 layout(location=32) uniform uint bilgeCount;
 layout(location=33) uniform vec3 bilgeAxes[16];
+// Per-eye nearest six wakes and both swimmers. Coordinates are in metres
+// so water effects stay attached to the scene during camera movement.
+layout(location=49) uniform uint wakeCount;
+layout(location=50) uniform vec3 wakeData[18];
+layout(location=68) uniform uint swimmerCount;
+layout(location=69) uniform vec3 swimmerData[6];
+float band(float offset,float width){
+ return 1.-smoothstep(.16*width,width,abs(offset));
+}
+float disturbances(vec2 p,float t,inout vec2 slope){
+ float aeration=0.;
+ for(int i=0;i<int(wakeCount)*3;i+=3){
+  vec3 hull=wakeData[i],run=wakeData[i+1],water=wakeData[i+2];
+  vec2 d=p-hull.xy;
+  if(dot(d,d)>water.z*water.z)continue;
+  vec2 f=run.xy,r=vec2(-f.y,f.x);
+  float x=dot(d,f),halfL=hull.z,w=run.z,drive=water.x;
+  float aft=-x-halfL,travel=max(aft,0.);
+  float span=water.z-halfL;
+  float y=dot(d,r)-water.y*travel*travel/span;
+  float lateral=abs(y),side=sign(y);
+  if(x>halfL+2.||lateral>w*1.55+travel*.55+3.)continue;
+  // Bow shoulder rolls off the hull, two divergent ridges continue
+  // down either side of a narrower, turbulent propeller race.
+  float bow=halfL-x;
+  float shoulder=w*(.54+.49*smoothstep(0.,halfL*.36,bow));
+  float edge=lateral-shoulder-.32*travel;
+  float envelope=smoothstep(-1.,halfL*.26,bow)*(1.-smoothstep(.2*span,span,travel));
+  float breadth=.29+w*.145+.042*travel;
+  float ridge=band(edge,breadth)+.39*band(edge-breadth*2.,breadth);
+  float jet=smoothstep(-.9,.8,aft)*band(y,.53*w+.168*travel+.32);
+  float strength=envelope*drive;
+  if((ridge+jet)*strength<.004)continue;
+  vec2 flow=vec2(lateral*1.6,(x+t*(1.35+2.3*drive))*.74);
+  float churn=noise(flow)*.58+noise(flow*3.6)*.42;
+  float cut=sin(edge*4./breadth+churn*2.);
+  slope+=strength*(r*side*ridge*.23*cut+f*(jet*.39*(churn-.5)+ridge*.068*cut));
+  aeration=max(aeration,strength*(.79*ridge+.76*jet)*smoothstep(.24,.68,churn));
+ }
+ for(int i=0;i<int(swimmerCount)*3;i+=3){
+  vec3 swimmer=swimmerData[i],entry=swimmerData[i+1],swim=swimmerData[i+2];
+  vec2 d=p-swimmer.xy;
+  float q=length(d);
+  if(q>9.)continue;
+  vec2 delta=p-entry.xy;
+  float radial=length(delta),age=entry.z;
+  float ring=radial-.24-age*1.77;
+  float impact=swimmer.z*(1.-smoothstep(.16,1.86,age));
+  float crest=band(ring,.22)+.56*band(ring+.44,.16);
+  slope+=delta/max(radial,.03)*impact*crest*.32*sin(ring*14.);
+  float trail=-dot(d,swim.xy);
+  float line=abs(dot(d,vec2(-swim.y,swim.x)))-.27-.36*trail;
+  float arms=band(line,.16+.11*max(0.,trail))*smoothstep(-.64,.16,trail)*(1.-smoothstep(.1,3.2,trail));
+  float stroke=sin(q*13.-t*6.);
+  slope+=d/max(.04,q)*stroke*(.047*band(q,1.7)+.17*arms*swim.z);
+  aeration=max(aeration,(impact*crest+.58*swim.z*arms)*(.38+.62*noise(p*7.+t)));
+ }
+ return min(1.,aeration);
+}
 void main(){
  for(int j=0;j<int(bilgeCount)*4;j+=4){
   vec3 v=world-bilgeAxes[j];
@@ -1213,6 +1295,8 @@ void main(){
  if(dist<74.)wave+=.037*(vec2(noise(q*4.7-t*.17),noise(q.yx*8.3+t*.2))-.5)*(1.-smoothstep(16.,74.,dist));
  if(weatherState.x>.01&&dist<88.)wave+=weatherState.x*.067*(vec2(noise(p*18.+t*3.),noise(p*14.-t*4.))-.5);
  wave*=1.-.77*smoothstep(85.,850.,dist);
+ float wash=0.;
+ if(dist<580.)wash=disturbances(p,t,wave)*(1.-smoothstep(350.,580.,dist));
  vec3 n=normalize(vec3(-wave.x,1.,-wave.y));
  vec3 r=reflect(-view,n);
  float horizon=clamp(r.y,0.,1.);
@@ -1229,7 +1313,7 @@ void main(){
  }
  // Only the physically displaced crests can break. Use the vertex
  // shader's local datum so the open sea never turns into distant foam.
- float lift=world.y+(eye.z>6020.?1.2:4.);
+ float lift=world.y+(eye.z>6020.?1.19:4.);
  if(lift>.075){
   float crest=smoothstep(.075,.159,lift);
   float lace=smoothstep(.59,.82,.68*noise(q*1.86)+.32*noise(q*5.6));
@@ -1237,6 +1321,7 @@ void main(){
  }
  float shade=lightAt(world,n,dot(n,sun));
  vec3 c=mix(body*skyLight(),env,fresnel)*(.52+.48*shade);
+ c=mix(c,vec3(.64,.82,.77)*skyLight()*(.44+.56*shade),wash);
  c+=sunlight()*.68*pow(max(dot(r,sun),0.),560.)*shade;
  outColour=vec4(haze(c,view,dist),1.);
 }
@@ -1303,7 +1388,7 @@ vec2 screenAt(vec3 p){
 vec3 reflectedScene(vec3 original,float z){
  vec3 start=vec3((coord*2.-1.)*vec2(tanX,tanY),1.)*z;
  vec3 hit=eye+camX*start.x+camY*start.y+aim*start.z;
- bool river=abs(hit.y+(eye.z>6020.?1.2:4.))<.22&&eye.y>-3.95;
+ bool river=abs(hit.y+(eye.z>6020.?1.19:4.))<.27&&eye.y>-3.95;
  if(!river&&(weatherState.z<.16||hit.y<-.015||hit.y>.51||z>92.))return original;
  if(!river&&wideData.w>.5&&hit.y>.065)return original;
  if(!river&&wideData.w<.5){
@@ -2095,6 +2180,9 @@ void frame(Camera cam,int width,int height,Draw*list,int count,Puff*events,int n
  BindVertexArray(emptyVao);
  if(cam.eye.y>-3.99f){
   UseProgram(waterProgram);
+#ifdef LONDON_PLUS
+  Live::Swim::waterUniforms(cam.eye);
+#endif
   Uniform1ui(32,U(flooded));
   for(int i=0;i<flooded;i++)for(int j=0;j<4;j++){
    V v=bilge[i].axes[j];Uniform3f(33+4*i+j,v.x,v.y,v.z);
