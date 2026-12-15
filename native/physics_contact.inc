@@ -594,6 +594,39 @@ static bool dirty=true;
 #ifdef LONDON_PLUS
 #include "batch06.inc"
 #include "street_rubble.inc"
+#ifdef LONDON_BOROUGHS
+// Taper is measured on the original roof panel. A surviving strip in
+// the middle of that panel must not acquire another pair of sloped edges.
+// Refit at the bottom and top of the retained interval, in rest space.
+// Return a direction code for the shader only on asymmetric cuts.
+static U cutSlope(float radius,float& centre,float& half,float bottom,float top,U& ratio){
+ if(ratio==255u)return 0;
+ float loss=radius*(1.f-ratio/255.f);
+ float base=radius-loss*bottom,cap=radius-loss*top;
+ float left=mx(centre-half,-base),right=mn(centre+half,base);
+ if(right-left<.002f){ratio=255u;return 0;}
+ float low=mx(left,-cap),high=mn(right,cap);
+ centre=(left+right)*.5f;half=(right-left)*.5f;
+ ratio=U(clamp(.5f+255.f*(high-low)/(2*half),0,255));
+ if(ratio==255u)return 0;
+ if(left>=-cap)return 2; // right edge retreats
+ if(right<=cap)return 1; // left edge retreats
+ return 0;
+}
+static void cutRoof(Draw& draw,const Box& source,const Part& part,const Basis& axes){
+ V original=source.s*.5f;
+ if(part.h.x>=original.x-.001f&&part.h.z>=original.z-.001f&&part.h.y>=original.y-.001f)return;
+ V offset=part.at-source.p,fitted=offset;
+ float bottom=clamp((offset.y-part.h.y+original.y)/source.s.y,0,1);
+ float top=clamp((offset.y+part.h.y+original.y)/source.s.y,0,1);
+ U x=draw.mat>>16&255,z=draw.mat>>24;
+ U side=cutSlope(original.x,fitted.x,draw.h.x,bottom,top,x);
+ side+=3*cutSlope(original.z,fitted.z,draw.h.z,bottom,top,z);
+ draw.p+=axes.turn(fitted-offset);
+ draw.mat=(draw.mat&65535u)|(x<<16)|(z<<24);
+ if(side)draw.rgb=(draw.rgb&0x0fffffffu)|((side+7u)<<28);
+}
+#endif
 #endif
 static void transforms(int lo,int hi){
  for(int ix=lo;ix<hi;ix++){int i=paint06[ix];
@@ -629,6 +662,9 @@ static void transforms(int lo,int hi){
     tint|=0x08000000u;flags|=U(int(angle*8192.f))<<16;
    }
    models[k]={p+r.turn(a.at-b.center),a.h,tint,flags,yaw,tilt};
+   #ifdef LONDON_BOROUGHS
+   if((flags&49152u)==49152u&&!a.paint&&a.src<streetFirst&&!b.chip)cutRoof(models[k],src,a,r);
+   #endif
   }
  }
 }

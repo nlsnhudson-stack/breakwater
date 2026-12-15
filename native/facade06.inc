@@ -186,9 +186,21 @@ static void dress(int row,const Draw& m,V rest,int role){
     a.mount(0,y+lift+.042f,j*(f-.127f),w-.53f,.084f,.268f,stone,0);
    }
   }
-  int units=w>13?3:1;
+  int units=plot.finish?plot.units:(w>13?3:1);
   for(int i=0;i<units;i++){
    float u=-x+1.54f+i*1.55f,n=f-1.15f;
+   if(plot.finish){
+    u=(plot.corner&1?-1:1)*(x-1.58f-i*1.55f);
+    n=(plot.corner&2?-1:1)*(f-1.55f);
+    if(plot.seed%3==2){
+     // Individual raised, lead-framed rooflights on a low upstand.
+     a.mount(u,y+.108f,n,1.355f,.216f,1.18f,rail);
+     a.mount(u,y+.245f,n,1.44f,.079f,1.252f,0xacb0ab);
+     a.mount(u,y+.3f,n,1.27f,.051f,1.098f,0x405f70);
+     for(int j=-1;j<=1;j++)a.mount(u+.324f*j,y+.337f,n,.032f,.029f,1.163f,rail);
+     continue;
+    }
+   }
    a.mount(u,y+.07f,n,1.35f,.14f,1.03f,0x434f54);
    a.mount(u,y+.255f,n,1.26f,.304f,.93f,0xa8acab);
    a.mount(u,y+.425f,n,1.33f,.053f,.97f,0xccccc2);

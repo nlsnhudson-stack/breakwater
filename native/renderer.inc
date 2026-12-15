@@ -238,8 +238,17 @@ void main(){
  vec2 slope=vec2(0.);
  if(roof){
   vec2 top=vec2((ink.y>>16)&255u,ink.y>>24)/255.;
-  if(q.y>0.)q.xz*=top;
-  slope=extent.xz*(1.-top)/max(.0001,2.*extent.y);
+  // A retained edge can slope on one side only. The other side is
+  // the new, vertical cut. Apply exactly the same transform to shadows.
+  vec2 shift=vec2(0.);
+  if((ink.x&0x80000000u)!=0u){
+   uint pair=1u+((ink.x>>28)&7u);
+   uvec2 axisSide=uvec2(pair%3u,pair/3u);
+   shift=vec2(axisSide.x==1u?1.:axisSide.x==2u?-1.:0.,
+              axisSide.y==1u?1.:axisSide.y==2u?-1.:0.);
+  }
+  if(q.y>0.)q.xz=q.xz*top+shift*extent.xz*(1.-top);
+  slope=extent.xz*(1.-top)*(1.-signV*shift)/max(.0001,2.*extent.y);
  }
  // Shape only the free fragments. Keep the wall aperture exact.
  if((ink.x&0x04000000u)!=0u){
@@ -279,7 +288,7 @@ void main(){
  along=vec4(rotation*normalize(t),signV);
  anchor=position;
  colour=rgb(ink.x);
- code=(ink.y&65535u)|(ink.x&0x73000000u);
+ code=(ink.y&65535u)|(ink.x&((ink.x&0x80000000u)!=0u&&roof?0x03000000u:0x73000000u));
  #endif
 }
 )LONDON";
@@ -474,7 +483,8 @@ void main(){
  float fine=1.-smoothstep(.011,.065,footprint);
  float detail=1.-smoothstep(81.,213.,dist);
  vec2 margin=max(halfBox-abs(plane),vec2(0.));
- if(dist<140.&&radius>.00005){
+ // A row boundary inside a pitched roof is not an exposed bevel.
+ if(dist<140.&&radius>.00005&&((code&49152u)!=49152u||wideData.w>.5)){
   vec2 edge=sign(plane)*(1.-smoothstep(vec2(0.),vec2(radius),margin));
   n=normalize(n+(.85*detail)*(along.xyz*edge.x+cross(normalV,along.xyz)*edge.y*along.w));
  }
@@ -552,7 +562,7 @@ void main(){
   }
  }else if((code&49152u)==49152u&&wideData.w<.5&&normalV.y>.12&&sizing.w!=1.){
   // Align slate courses in world metres across adjacent roof slices.
-  vec2 st=sizing.w==2.?world.xy:world.zy;
+  vec2 st=(code&0x03000000u)==0x01000000u?uv:(sizing.w==2.?world.xy:world.zy);
   st*=vec2(3.12,8.6);
   st.x+=.5*mod(floor(st.y),2.);
   vec2 joint=.5-abs(fract(st)-.5);

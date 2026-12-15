@@ -8,7 +8,7 @@ struct Plot {
  V centre,half;
  U clay,roof,frame,stone,seed;
  int link,ridge;
- B finish,pattern;
+ B finish,pattern,corner,units;
 };
 static Plot plots[sites];
 static int bins[128*128];
@@ -26,6 +26,40 @@ constexpr Fabric brick[]={
  {0xb5a589,5},{0xd1c2a4,5},{0x948e81,5},{0xa49b90,5}
 };
 static int cell(float n){return int(clamp(fl(n/128.f)+64,1,126));}
+// Work from the broad weathering surface, not the lid of a lift room.
+// Reserve each prospective bank of vents against existing glazing, stacks,
+// access hatches and other rooftop equipment on this actual owner.
+static void surveyDeck(int id,Plot& q,int row){
+ auto& block=blocks[id];
+ if(block.deck>=0&&roles[block.deck]==Deck)roles[block.deck]=Plain;
+ block.deck=-1;
+ if(q.ridge>=0||row<0)return;
+ const auto& panel=boxes[row];
+ if(q.centre.y+q.half.y-panel.p.y>6.5f)return;
+ block.deck=row;roles[row]=Deck;
+ bool along=panel.s.x>=panel.s.z;
+ float x=mx(panel.s.x,panel.s.z)*.5f,z=mn(panel.s.x,panel.s.z)*.5f;
+ float side=(along?panel.p.z>=q.centre.z:panel.p.x>=q.centre.x)?1.f:-1.f;
+ float top=panel.p.y+.5f*panel.s.y;
+ if(x<2.5f||z<1.75f)return;
+ for(int k=0;k<8;k++){
+  U corner=((q.seed>>10)+k)%4;
+  int units=x>6.5f&&k<4?2+int(q.seed%2):1;
+  float u=(corner&1?-1:1)*(x-1.58f-.775f*(units-1));
+  float n=(corner&2?-1:1)*(z-1.55f)*side;
+  V p=panel.p+(along?V{u,0,n}:V{n,0,u});
+  float w=.775f*units+.14f;
+  bool clear=true;
+  for(int j=ownerStart[id];j<ownerStart[id+1];j++){
+   const auto& b=boxes[ownerRows[j]];
+   if(b.p.y+.5f*b.s.y<=top+.014f||b.p.y-.5f*b.s.y>=top+1.1f)continue;
+   if(ab(b.p.x-p.x)<.5f*b.s.x+(along?w:.85f)&&ab(b.p.z-p.z)<.5f*b.s.z+(along?.85f:w)){
+    clear=false;break;
+   }
+  }
+  if(clear){q.corner=B(corner);q.units=B(units);return;}
+ }
+}
 static void fit(){
  int count=0,painted=0,glazed=0,pitched=0,adjacent=0,matches=0,kit=0;
  for(int& head:bins)head=0;
@@ -47,7 +81,7 @@ static void fit(){
    lo=foot.p-foot.s*.5f;hi=foot.p+foot.s*.5f;
   }
   if(hi.x-lo.x<3||hi.z-lo.z<3)continue;
-  int windows=0,brickWalls=0;
+  int windows=0,brickWalls=0,deck=-1;
   for(int k=start;k<end;k++){
    int r=ownerRows[k];const Box& b=boxes[r];
    if(!added&&r>=4143488)break;
@@ -55,10 +89,15 @@ static void fit(){
    if((b.flags&255)==5&&b.s.y>.7f)windows++;
    if((b.flags&255)==3&&b.s.y>.6f)brickWalls++;
    if(added)hi.y=mx(hi.y,b.p.y+b.s.y*.5f);
-   else if(tapers[r]&&(q.ridge<0||boxes[q.ridge].p.y<b.p.y))q.ridge=r;
+   else if(tapers[r]){
+    if(q.ridge<0||boxes[q.ridge].p.y<b.p.y)q.ridge=r;
+   }else if((b.flags==0||b.flags==4)&&b.s.y>.08f&&b.s.y<.8f&&b.p.y>3.4f&&
+            mn(b.s.x,b.s.z)>2.95f&&b.s.x*b.s.z>.35f*(hi.x-lo.x)*(hi.z-lo.z)&&
+            (deck<0||boxes[deck].p.y<b.p.y))deck=r;
   }
   if(!windows)continue;
   q.centre=(hi+lo)*.5f;q.half=(hi-lo)*.5f;q.seed=noise(id*0x96db79u+471);
+  if(!added)surveyDeck(id,q,deck);
   const V p=q.centre;
   bool modern=hi.y>29||brickWalls*5<windows;
   // West End stucco and stone, eastern stocks and warehouse browns,
