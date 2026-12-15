@@ -139,7 +139,7 @@ static void run(){
  V from={1,-.23f,14},normal;float range=14;
  check(H::probe(b.damage,v,from,{0,0,-1},range,normal)&&M::cut(j,from-V{0,0,range},2.8f),"open liner shell");
  for(int t=0;t<60;t++){tick();if(t%8==0)inspect(j);}
- check(H::flood(b.damage)>0&&g.alarm,"flood response");
+ check(H::flood(b.damage,M::type(j))>0&&g.alarm,"flood response");
  BellQA::frame(M::view(),"london-passenger-alarm");
  int runners=0;float fastest=0;
  for(int k=0;k<g.count;k++)for(int i=0;i<g.floors[k].count;i++){
@@ -147,7 +147,7 @@ static void run(){
   if(moved>1.8f)++runners;
   fastest=mx(fastest,moved);
  }
- logline("PASSENGERS flood=%.7f walking=%d running=%d fastest=%.2f",H::flood(b.damage),walkers,runners,fastest);
+ logline("PASSENGERS flood=%.7f walking=%d running=%d fastest=%.2f",H::flood(b.damage,M::type(j)),walkers,runners,fastest);
  check(runners>=3&&fastest>2.3f&&fastest<=3.5f,"real evacuation speed");
  auto& feet=g.floors[0].people[0];V target=H::place(b.damage,feet.foot);
  check(feet.alive&&M::cut(j,target,.86f),"damage occupied deck");

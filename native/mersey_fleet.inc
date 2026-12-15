@@ -458,10 +458,18 @@ static void advance(){
   int v=vessel(j);
   bool driving=j==pilot()&&!fleet.seat.walk.deck;
   bool whole=!Hull::parted(b.damage);
-  float water=Hull::flood(b.damage);
+  float water=Hull::flood(b.damage,type(j));
+  U cuts=b.damage.count;
   Hull::step(b.damage,v,dt);
+  if(b.damage.count>cuts){
+   // Pressure ruptures are recorded cuts. Give them the same material
+   // debris and local sound as a direct strike at the failed wall.
+   V tear=Hull::place(b.damage,b.damage.cuts[b.damage.count-1].point());
+   Hull::shed(b.damage,v,model(b),b.m.speed);
+   Audio::marineHit(b.m.p+xyz(b,tear),.58f,Helm::mass(v));
+  }
   if(Hull::sunk(b.damage)||(whole&&Hull::parted(b.damage)))Hull::Flotsam::release(b.damage,v,model(b),b.m.speed);
-  entering[j]=clamp((Hull::flood(b.damage)-water)*720.f,0,1);
+  entering[j]=clamp((Hull::flood(b.damage,type(j))-water)*720.f,0,1);
   if(whole&&Hull::parted(b.damage))
    Audio::marineHit(b.m.p+xyz(b,{b.damage.seam,0,0}),1,Helm::mass(v),true);
   if(!Hull::sunk(b.damage)){
@@ -471,11 +479,11 @@ static void advance(){
     if(!BerthContact::one.n)continue; // Only detached debris remains.
     plates=BerthContact::one.plates();
    }
-   float wet=Hull::parted(b.damage)?1.f:Hull::flood(b.damage);
+   float wet=Hull::parted(b.damage)?1.f:Hull::flood(b.damage,type(j));
    float drive=driving?throttle:0,turn=driving?rudder:0;bool stop=driving&&brake;
    ShipGuest::command(j,drive,turn,stop);
    auto hit=Helm::step(b.m,v,drive,turn,stop,
-                       Hull::power(b.damage),dt,wet,plates);
+                       Hull::power(b.damage,type(j)),dt,wet,plates);
    if(hit.speed>0){before[j].dir={};crash(j,hit.local,hit.speed);}
   }
  }
@@ -528,7 +536,7 @@ static void sounds(Camera cam){
   float gain=aboard?(fleet.seat.inside||fleet.seat.walk.deck?.72f:1.f):
    .62f/(1+.033f*mx(0,distance-Kit::length[type(j)]));
   int v=vessel(j);float drive=aboard?throttle:b.m.speed/Helm::top(v);
-  Audio::marine(b.m.speed,drive*Hull::power(b.damage),Helm::mass(v),Hull::flood(b.damage),
+  Audio::marine(b.m.speed,drive*Hull::power(b.damage,type(j)),Helm::mass(v),Hull::flood(b.damage,type(j)),
     b.damage.count?entering[j]:0,gain,aboard?0:dot(cam.right,delta)/mx(1,distance),1+j);
  }
 }

@@ -66,7 +66,7 @@ static V contact(V& p,V& velocity,bool* occupied=nullptr){
   float l=M::Kit::length[t],w=M::Kit::beam[t];
   V f=b.m.dir,r=M::Helm::right(f);
   float x=dot(d,f),z=dot(d,r),speed=ab(b.m.speed);
-  float weight=clamp(1-M::Hull::flood(b.damage),0,1);
+  float weight=clamp(1-M::Hull::flood(b.damage,t),0,1);
   if(weight<.08f)continue;
   float dx=l+.34f-ab(x),dz=w+.34f-ab(z);
   if(dx>0&&dz>0){
@@ -193,7 +193,7 @@ static int wakes(V eye,Wake (&out)[6]){
   if(dot(d,d)>780*780)continue;
   int t=M::type(j);
   float l=M::Kit::length[t],w=M::Kit::beam[t],sign=m.speed<0?-1.f:1.f;
-  float drive=clamp((ab(m.speed)-.58f)/(4.8f+.17f*w),0,1)*(1-M::Hull::flood(b.damage));
+  float drive=clamp((ab(m.speed)-.58f)/(4.8f+.17f*w),0,1)*(1-M::Hull::flood(b.damage,t));
   if(drive<.01f)continue;
   float reach=l+6+w*1.8f+mn(94,ab(m.speed)*4.2f);
   float score=len(d)-l;

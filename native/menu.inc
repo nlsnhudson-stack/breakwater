@@ -630,6 +630,40 @@ void paint(){
  if(page==HOME)home();else if(page==WHEEL)wheelPaint();else panel();
  paintingMenu=false;glDisable(0xbe2);glDisable(0xc11);glViewport(0,0,W,Ht);
 }
+// Keep both lines in the existing 53-unit strip. Each seat reads its
+// own ship, including when the other player has already disembarked.
+static bool vesselReadout(int j,int deck,int x,int y,char* title){
+ namespace Hull=Actors::Hull;
+ const auto& b=Marine::fleet.boats[j];const auto& d=b.damage;
+ int v=Marine::vessel(j),t=Marine::type(j);
+ const char* name=v==Marine::Kit::first+3?"SS Meridian":Marine::names[t];
+ const char* state=Hull::power(d,t)<.04f?"Engine out":Marine::deckName(v,deck);
+ if(streetMode){
+  sprintf(title,"%s    %.1f kn    %d%% flooded    %s",name,b.m.speed*1.94384f,int(.5f+100*Hull::flood(d,t)),state);
+  return false;
+ }
+ float percent=100.f*Hull::flood(d,U(t));
+ char amount[24];
+ if(percent>0&&percent<.1f)sprintf(amount,"<0.1");
+ else if(percent>0&&percent<10)sprintf(amount,"%.1f",percent);
+ else sprintf(amount,"%d",int(percent+.5f));
+ sprintf(title,"%s    %.1f kn    %s%% flooded    %s",name,b.m.speed*1.94384f,amount,state);
+ if(!d.count)return false;
+ int wet=0;
+ for(float water:d.water)if(water>0)++wet;
+ float mass=Hull::tonnes(d,U(t)),angle=ab(d.list)*57.29578f;
+ char weight[24],heel[36],detail[128];
+ if(mass>0&&mass<.1f)sprintf(weight,"<0.1 t");
+ else if(mass<10)sprintf(weight,"%.1f t",mass);
+ else sprintf(weight,"%d t",int(mass+.5f));
+ if(Hull::parted(d))sprintf(heel,"Hull split");
+ else if(angle<.05f)sprintf(heel,"Level");
+ else sprintf(heel,"%s %.1f deg",d.list>0?"Starboard":"Port",angle);
+ int reserve=int(.5f+100*Hull::reserve(d,U(t)));
+ sprintf(detail,"%d/4 holds wet   %s   %s   Reserve %d%%",wet,weight,heel,reserve);
+ text(x,y,detail,16,reserve<25?peach:pale,MONO,0,511);
+ return true;
+}
 void hudPaint(float fps){
  project();if(!hud){glDisable(0xbe2);return;}
  if(localPanel()){glEnable(0xc11);glScissor((1-owner)*(W/2),0,W/2,Ht);}
@@ -648,6 +682,13 @@ void hudPaint(float fps){
   sprintf(line,"%s    %d km/h    %d m    %d%%    %s",Flight::name(b.model),int(len(b.v)*3.6f),int(b.p.y),int(b.throttle*100),b.crashed?"DAMAGED":b.assist?"AUTO":b.gear>.5f?"GEAR DOWN":"GEAR UP");
   quad(w/2+22,h-80,548,53,ink,.9f);quad(w/2+22,h-80,4,53,0x08c9da);
   text(w/2+41,h-47,line,19,paper,BODY,0,511);
+ }
+ bool guestShip=split&&ShipGuest::active();
+ if(guestShip){
+  int x=w/2+22;
+  quad(x,h-80,548,53,ink,.9f);quad(x,h-80,4,53,0x08c9da);
+  bool details=vesselReadout(ShipGuest::slot(),ShipGuest::rider.walk.deck,x+19,h-36,line);
+  text(x+19,h-(details?58:47),line,19,paper,BODY,0,511);
  }
  auto crosshair=[&](int who,int x,int y){
   auto* a=Flight::aboard(who);
@@ -668,26 +709,26 @@ void hudPaint(float fps){
   quad(x-1,y-1,3,3,who||a?paper:focusOwner?fire:paper);
  };
  crosshair(0,m,n);if(split)crosshair(1,w*3/4,n);
+ bool vesselDetails=false;
  quad(26,h-80,548,53,ink,.9f);quad(26,h-80,4,53,Flight::active()?fire:Toy::palette[Toy::selected]);
  if(Flight::active()){
   auto& a=Flight::forSeat(0);
   sprintf(line,"%s    %d km/h    %d m    %d%%    %s",Flight::name(a.model),int(len(a.v)*3.6f),int(a.p.y),int(a.throttle*100),a.crashed?"DAMAGED":a.assist?"AUTO":a.gear>.5f?"GEAR DOWN":"GEAR UP");
   quad(26,h-117,548,35,ink,.84f);text(44,h-94,Flight::forSeat(0).walkers[0].inside?"R1 / F5   Kit    R2 / Click   Use    Triangle / V   Pilot":"Triangle / V   Cabin    Square / C   View    R3 / G   Gear",16,pale,MONO,0,506);
  }else if(Marine::active()){
-  int j=Marine::pilot();auto& b=Marine::fleet.boats[j];
+  int j=Marine::pilot();
   auto& w=Marine::fleet.seat.walk;int t=Marine::type(j);
-  sprintf(line,"%s    %.1f kn    %d%% flooded    %s",Marine::vessel(j)==Marine::Kit::first+3?"SS Meridian":Marine::names[t],b.m.speed*1.94384f,
-    int(.5f+100*Actors::Hull::flood(b.damage)),Actors::Hull::power(b.damage)<.04f?"Engine out":Marine::deckName(Marine::vessel(j),w.deck));
+  vesselDetails=vesselReadout(j,w.deck,45,h-36,line);
   quad(26,h-117,548,35,ink,.84f);
   text(44,h-94,w.deck&&!streetMode?(Marine::byWheel()?"Triangle / Y   Take helm      R3   Decks      F   Leave":"Walk to wheel    Square / X   Bridge    R3   Decks    RT   Use"):w.deck?"WASD  Walk    G  Next deck    V  Helm    F  Leave":
     t>=6?"RT / LT  Drive    Square / X  View    R3  Decks    Y  Exit":"WASD  Drive    Space  Brake    C  View    V  Exit",16,pale,MONO,0,510);
  }else if(user.mode==2)sprintf(line,"%s   %d km/h    %d%% hull    %s    V   Exit",merseyMode&&motorChoice>=9?merseyCarName(motorChoice-9):streetMode&&motorChoice==3?"Pickup":streetMode&&motorChoice==5?"Hatchback":cars[motorChoice],int(len(V{user.v,wheelState.tyres.lateral,0})*3.6f),int(100.5f-100*wheelState.panel.wear),wheelState.panel.disabled?"ENGINE OUT":"S   Brake / reverse    Space   Handbrake");
  else if(Swim::current(0,user))sprintf(line,"%s    LT / L2   Dive    Cross / A   Rise    RT   Use    RB   Wheel",Toy::names[Toy::selected]);
  else sprintf(line,"%s    %d%%    R2 / RT   Use    R1 / RB   Wheel    Triangle / Y   Enter",Toy::names[Toy::selected],Toy::power(0,Toy::selected));
- text(45,h-47,line,19,paper,BODY,0,511);
+ text(45,h-(vesselDetails?58:47),line,19,paper,BODY,0,511);
  for(int i=0;i<=int(split);i++)if(canKit06(i)&&(i||Flight::active())){
   int k=i?Toy::guestSelected:Toy::selected,x=i?w/2+22:26;
-  int y=h-((i&&!Flight::aboard(i))?80:(i?117:153));
+  int y=h-((i&&!Flight::aboard(i)&&!guestShip)?80:(i?117:153));
   quad(x,y,220,34,ink,.85f);quad(x,y,4,34,Toy::palette[k]);
   text(x+16,y+23,Toy::names[k],19,paper,BODY,0,194);
  }

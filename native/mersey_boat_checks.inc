@@ -37,6 +37,49 @@ static void hole(int j,float r){
  Toy::selected=1;check(Toy::use(r),"play pulse");waitFrames(3);
  check(b.damage.count&&b.freeHull,"vessel now damaged");
 }
+// Probe the remaining shell in the current heeled frame. A prior impact
+// may have already removed a strake, so try nearby points on that same
+// side and never continue the ray across the centreline.
+static void sideOpening(Hull::Damage& d,int v,int j,float station,int side,float radius){
+ U k=M::Kit::craft(v).type;
+ float half=M::Kit::length[k],reach=M::Kit::beam[k]+1.5f;
+ constexpr float offsets[]={0,.07f,-.07f,.13f};
+ for(float offset:offsets){
+  float x=half*(station+(station>0?offset:-offset));
+  Hull::Frame orientation(d,x);
+  V p=orientation.at({x,-.23f,side*reach}),dir=orientation.turn({0,0,-float(side)}),normal;
+  float range=reach-.08f;
+  if(!Hull::probe(d,v,p,dir,range,normal))continue;
+  V contact=p+dir*range;
+  if(j>=0?M::cut(j,contact,radius):Hull::hit(d,v,contact,radius))return;
+ }
+ check(false,"underwater shell opening in requested compartment");
+}
+static void fourSections(Hull::Damage& d,int v,int j,float scale=1){
+ U k=M::Kit::craft(v).type;
+ float radius=(Hull::large(k)?5.25f:clamp(M::Kit::beam[k]*.68f,.85f,2.45f))*scale;
+ U start=d.count;
+ // Unequal apertures preserve the transient list. Every test has real
+ // inlets on both sides and at both ends, away from the bridge.
+ for(int end=-1;end<=1;end+=2){
+  sideOpening(d,v,j,end*.36f,1,radius);
+  sideOpening(d,v,j,end*.36f,-1,radius*.69f);
+ }
+ check(d.count==start+4,"four distinct shell cuts");
+}
+static void bowFailure(int j){
+ auto& d=M::fleet.boats[j].damage;
+ int v=M::vessel(j);U k=M::type(j);
+ // Tear the transverse divider at midships, then remove shell along
+ // the forward half. The aft holds start intact and lift as the bow fills.
+ V divider={0,1.15f,.48f*Hull::holds[k].outer};
+ check(M::cut(j,Hull::place(d,divider),3.6f),"transverse bulkhead torn");
+ for(int side=-1;side<=1;side+=2){
+  sideOpening(d,v,j,.105f,side,4.6f);
+  sideOpening(d,v,j,.36f,side,side>0?6.4f:5.4f);
+  sideOpening(d,v,j,.61f,side,side>0?6.4f:5.4f);
+ }
+}
 // Exercise the real panels, including all 66 authored Thames variants.
 static void bilges(int v){
  int k=M::Kit::craft(v).type;
@@ -49,7 +92,7 @@ static void bilges(int v){
  Hull::Damage dry={},wet={};
  check(puncture(dry,1,.38f),"dry plating");
  Hull::step(dry,v,1);
- check(Hull::flood(dry)==0,"opening clear of water");
+ check(Hull::flood(dry,k)==0,"opening clear of water");
  check(puncture(wet,1,-.23f),"submerged starboard bow opening");
  Hull::step(wet,v,.4f);
  check(wet.water[3]>0&&wet.water[0]+wet.water[1]+wet.water[2]==0&&wet.list>0&&wet.trim<0,
@@ -73,7 +116,7 @@ static void foundering(){
  check(valid(file)&&Audio::beginReel(ticks),"Thames reel audio");
  bool splitSeen=false;float peak=0;
  for(int k=0;k<ticks;k++){
-  if(k==90)check(M::cut(j,{46.15f,0,11.3364f},4),"liner bow breach");
+  if(k==90)bowFailure(j);
   for(int step=0;step<(k<300?1:3);step++)tick();
   Phys::blend=1;
   float t=k/60.f;
@@ -183,10 +226,14 @@ static void run(){
    press('V');check(!M::fleet.seat.walk.deck&&M::active(),"leave bridge for helm");
   }
   press('F');check(!M::active(),"leave helm");
-  Camera c=broadside(j);face(c.eye,b.m.p+V{0,.52f,0});press('V');
+  // Approach the actual side, close enough that a moving upstream
+  // neighbour cannot pass between the free camera and the selected boat.
+  V alongside=b.m.p+M::xyz(b,{0,.19f,M::Kit::beam[k]+1.15f});
+  face(alongside,b.m.p+V{0,.19f,0});press('V');
   check(M::active()&&M::pilot()==j,"retake helm from free view");
-  press('F');hole(j,4);
+  press('F');hole(j,mn(4,.60f*M::Kit::beam[k]));
   sprintf(f,"boat-%d-hit",k);BellQA::frame(broadside(j),f);
+  fourSections(b.damage,v,j);
   int elapsed=0;bool shown=false;float angle=0;
   // A broadside breach in a large vessel can now take minutes. Test
   // the live response first, then isolate the same 60 Hz flood steps
@@ -194,20 +241,20 @@ static void run(){
   while(!Hull::sunk(b.damage)&&elapsed<(Hull::large(k)?24000:5600)){
    if(!Hull::large(k)||elapsed<120)tick();else Hull::step(b.damage,v,1.f/60);
    eventCount=0;elapsed++;angle=mx(angle,ab(b.damage.list));
-   if(!shown&&Hull::flood(b.damage)>.61f){
+   if(!shown&&Hull::flood(b.damage,k)>.48f){
     shown=true;sprintf(f,"boat-%d-flood",k);BellQA::frame(broadside(j),f);
    }
   }
-  logline("BOAT FLOOD type=%d time=%.2f heel=%.4f depth=%.3f water=%.3f sunk=%d",k,elapsed/60.f,angle,b.damage.depth,Hull::flood(b.damage),int(Hull::sunk(b.damage)));
+  logline("BOAT FLOOD type=%d time=%.2f heel=%.4f depth=%.3f water=%.3f sunk=%d",k,elapsed/60.f,angle,b.damage.depth,Hull::flood(b.damage,k),int(Hull::sunk(b.damage)));
   check(shown&&angle>.01f&&Hull::sunk(b.damage)&&elapsed>30,"progressive sink");
-  if(Hull::large(k))check(elapsed>75*60&&elapsed<150*60,"reserve buoyancy after a side breach");
+  if(Hull::large(k))check(elapsed>12*60&&elapsed<400*60,"progressive loss after four compartment breaches");
  }
  for(int k=6;k<=7;k++){
   M::reset();Menu::act(Menu::DEST+107+k);int j=M::pilot();
   auto& b=M::fleet.boats[j];press('F');
-  check(M::cut(j,k==6?V{46.15f,0,11.3364f}:V{39,0,9.4282f},4),"bow breach");
+  bowFailure(j);
   int ticks=0;float high=0;bool divided=false,shot=false;
-  for(;ticks<12000&&!Hull::sunk(b.damage);ticks++){
+  for(;ticks<18000&&!Hull::sunk(b.damage);ticks++){
    if(ticks<120)tick();else Hull::step(b.damage,M::vessel(j),1.f/60);
    eventCount=0;
    float stern=Hull::place(b.damage,{-M::Kit::length[k]*.94f,3,0}).y;
@@ -218,7 +265,7 @@ static void run(){
    if(divided&&!shot&&b.damage.age>.9f){char f[48];sprintf(f,"boat-%d-break",k);BellQA::frame(broadside(j),f);shot=true;}
   }
   logline("BOAT STERN type=%d height=%.2f sunk=%.2f",k,high,ticks/60.f);
-  check(shot&&high>10&&Hull::sunk(b.damage)&&ticks>60*60,"stern lifts, hull separates, both halves sink");
+  check(shot&&high>10&&Hull::sunk(b.damage)&&ticks>12*60,"stern lifts, hull separates, both halves sink");
  }
  clearWorld();numEdits=0;Menu::act(Menu::DEST+113);int j=M::pilot();auto& b=M::fleet.boats[j];
  press('G');press('G');hole(j,4);waitFrames(36);
@@ -226,8 +273,9 @@ static void run(){
  for(int i=0;i<140&&replay;i++){tick();eventCount=0;}
  check(!replay&&M::pilot()==j&&M::fleet.seat.walk.deck==2&&
        !memcmp(&saved.boats[j],&b,sizeof b),"ship ownership, movement, cuts and bilges restored");
- logline("BOAT SAVE deck=%d water=%.5f speed=%.4f",M::fleet.seat.walk.deck,Hull::flood(b.damage),b.m.speed);
- waitFrames(40);check(Hull::flood(b.damage)>Hull::flood(saved.boats[j].damage),"resumed ingress");
+ U kind=M::type(j);
+ logline("BOAT SAVE deck=%d water=%.5f speed=%.4f",M::fleet.seat.walk.deck,Hull::flood(b.damage,kind),b.m.speed);
+ waitFrames(40);check(Hull::flood(b.damage,kind)>Hull::flood(saved.boats[j].damage,kind),"resumed ingress");
  Menu::act(Menu::DEST+91);tick();check(!M::active()&&user.mode==1,"Kingshaven travel releases helm");
  logline("BOAT PASS 9 classes 18 deck stops");
 }

@@ -24,8 +24,12 @@ water. Face a clear bank and press Space or Cross / A to climb out.
 From the helm or deck, hold Shift and tap V, or hold L3 and press
 Triangle / Y, to go overboard. Aim at a nearby ship and press V to board.
 C changes the view. G explores accessible ship decks.
-Hull breaches below the surface flood the affected compartment first.
-Watch the list and trim. Severe uneven flooding can break a long hull.
+On a damaged London ship, the display shows wet holds, water weight,
+lean and the share of reserve buoyancy still available. A hole above
+water can stay dry until that side dips. A small leak can settle with
+a steady list. Larger submerged openings let water in faster.
+Water only crosses a bulkhead through an opening. Enough pressure on
+one side can tear a new hole. Flooding at one end can break a long hull.
 In London, hold L2 / LT to dive and Cross / A to rise, or Q / E for P1
 and O / U for P2. Steer at depth or let go to float up. R2 / RT still
 uses your tool under water. Swim through a large opening in a wreck.

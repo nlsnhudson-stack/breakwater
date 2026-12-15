@@ -27,14 +27,14 @@ struct Damage {
 };
 static_assert(sizeof(Damage)<=1024);
 static bool parted(const Damage& d){return d.age>0;}
-static float flood(const Damage& d){return .25f*(d.water[0]+d.water[1]+d.water[2]+d.water[3]);}
 static float drop(const Damage& d){return d.depth;}
 static bool sunk(const Damage& d){return d.gone!=0;}
-static float power(const Damage& d){
+static float flood(const Damage&,U type);
+static float power(const Damage& d,U type){
  // Water in the aft machinery spaces can disable propulsion before
  // the bow loses buoyancy. A broken hull can never take power.
  float aft=.5f*(d.water[0]+d.water[2]);
- float wet=mx(flood(d),aft*.84f);
+ float wet=mx(flood(d,type),aft*.84f);
  return sunk(d)||parted(d)?0:(1-d.engine)*clamp(1.25f-2.18f*wet,0,1);
 }
 static bool valid(const Damage& d,int vessel){
@@ -96,7 +96,9 @@ struct Piece {
  V p,h;
  U rgb,mat;
  Divider divider;
+ bool shell;
 };
+#include "hull_skin_tags.inc"
 // Bounds of the four internal spaces, inset from the actual shell.
 // Clipper floats are separate. Never fill the air between the pontoons.
 struct Hold {
@@ -175,9 +177,9 @@ template<class F>static void original(int vessel,F visit){
    // River templates used a single solid block for the entire bilge.
    // Preserve its outer dimensions while exposing a real void on cuts.
    for(int sign=-1;sign<=1;sign+=2){
-    visit(Piece{p+V{0,sign*(h.y-.05f),0},{h.x,.05f,h.z},q.rgb,q.mat});
-    visit(Piece{p+V{0,0,sign*(h.z-.05f)},{h.x,h.y-.1f,.05f},q.rgb,q.mat});
-    visit(Piece{p+V{sign*(h.x-.05f),0,0},{.05f,h.y-.1f,h.z-.1f},q.rgb,q.mat});
+    visit(Piece{p+V{0,sign*(h.y-.05f),0},{h.x,.05f,h.z},q.rgb,q.mat,none,true});
+    visit(Piece{p+V{0,0,sign*(h.z-.05f)},{h.x,h.y-.1f,.05f},q.rgb,q.mat,none,true});
+    visit(Piece{p+V{sign*(h.x-.05f),0,0},{.05f,h.y-.1f,h.z-.1f},q.rgb,q.mat,none,true});
    }
   }else if(q.mat==5&&h.x>1&&h.z>1&&h.y>.21f){
    // Retain the glazing around an open wheelhouse interior.
@@ -185,7 +187,7 @@ template<class F>static void original(int vessel,F visit){
     visit(Piece{p+V{side*(h.x-.054f),0,0},{.054f,h.y,h.z},q.rgb,q.mat});
     visit(Piece{p+V{0,0,side*(h.z-.054f)},{h.x-.108f,h.y,.054f},q.rgb,q.mat});
    }
-  }else visit(Piece{p,h,q.rgb,q.mat});
+  }else visit(Piece{p,h,q.rgb,q.mat,none,exteriorPanel(vessel,j)});
  }
  // Internal dividers use a non-shell material. Damaging a partition
  // alone must not create a connection to the sea.
@@ -224,8 +226,11 @@ struct Skin {
  Piece* part;int n,capacity;
  Cut record[maxCuts];
  U edits,prior;float seam;
- Breach leak[maxCuts];int leaks;
- float across[2],along[2]; // height of the lowest passage through each divider
+ // One cut can open either end of either side. Each actual passage
+ // through a divider also has a separate sill, width and height.
+ Breach leak[4*maxCuts];int leaks;
+ struct Passageway {B wall;Breach hole;} path[4*maxCuts];
+ int paths;float missing[4];
  Piece debris[36];U fragments;
  // Runtime cache only. A split samples timber from the actual missing
  // strip, separately from the preceding cut's debris reservoir.
@@ -331,7 +336,7 @@ static void split(Skin& m,Piece q,V lo,V hi,V a,V b){
   if(thickness<.036f)return;
   U tint=q.rgb;
   if(thickness<.16f&&q.mat!=5&&tint!=0xffefc9)tint=((tint&0xfefefe)>>1)+0x221d1a;
-  append(m,{(p+r)*.5f,(r-p)*.5f,tint,q.mat,q.divider});
+  append(m,{(p+r)*.5f,(r-p)*.5f,tint,q.mat,q.divider,q.shell});
  };
  keep(lo,{a.x,hi.y,hi.z},a.x-lo.x);
  keep({b.x,lo.y,lo.z},hi,hi.x-b.x);
@@ -347,9 +352,18 @@ static bool carve(Skin& m,Cut cut){
  // entire 40 metre strip when a single spot on the barge is struck.
  V axes[]={{1,.67f,.79f},{.69f,1,1}};
  m.fragments=0;
- float freeboard=deck[MarineKit::craft(m.vessel).type];
- V low={128,128,128},high={-128,-128,-128};
- float lost=0,bow=0,starboard=0;
+ struct Opening {
+  V low,high;bool any;
+  void add(V a,V b){
+   if(b.x<=a.x||b.y<=a.y||b.z<=a.z)return;
+   low=any?minimum(low,a):a;high=any?maximum(high,b):b;any=true;
+  }
+  Breach mouth(int cell)const{
+   V s=(low+high)*.5f,span=high-low;s.y=low.y;
+   return {s,span.y,mx(span.x,span.z),float(cell&1),float(cell>>1)};
+  }
+ } rim[4]={},gate[4]={};
+ auto& hold=holds[MarineKit::craft(m.vessel).type];
  for(V e:axes){
   V half=e*r;
   for(int i=m.n-1;i>=0;i--){
@@ -358,23 +372,25 @@ static bool carve(Skin& m,Cut cut){
    if(m.prior&&((q.p.x>=m.seam)!=(p.x>=m.seam)))continue;
    V a=maximum(lo,p-half),b=minimum(hi,p+half),size=b-a;
    if(size.x<.0001f||size.y<.0001f||size.z<.0001f)continue;
-   // A tear in the keel or waterline plating admits water. A dry
-   // aperture can open later as a second breach lists the vessel.
-   if(lo.y<freeboard&&(q.mat&255)==4){
-    low=minimum(low,a);high=maximum(high,b);
-    // Weight by stripped plating. A through-cut may punch a much
-    // smaller opening in the opposite side of a narrow launch.
-    float volume=size.x*size.y*size.z;
-    lost+=volume;
-    bow+=volume*clamp(b.x/size.x,0,1);
-    starboard+=volume*clamp(b.z/size.z,0,1);
+   // Only structural plating communicates with the sea. Intersect
+   // each removed portion separately so a diagonal pair of cuts cannot
+   // feed an untouched corner. A damaged deck drains into the hold below.
+   if(q.shell)for(int k=0;k<4;k++){
+    V l=a,h=b;
+    if(k&1)l.x=mx(0,l.x);else h.x=mn(0,h.x);
+    if(k&2)l.z=mx(hold.inner,l.z);else h.z=mn(-hold.inner,h.z);
+    rim[k].add(l,h);
    }
-   if(q.divider!=none){
-    auto& hold=holds[MarineKit::craft(m.vessel).type];
-    float sill=clamp((a.y-hold.floor)/(hold.roof-hold.floor),0,1);
-    for(int j=0;j<2;j++){
-     if(q.divider==centreline&&(j?b.x>0:a.x<0))m.across[j]=mn(m.across[j],sill);
-     if(q.divider==transverse&&(j?b.z>0:a.z<0))m.along[j]=mn(m.along[j],sill);
+   if(q.divider!=none)for(int k=0;k<2;k++){
+    V l=a,h=b;
+    if(q.divider==centreline){
+     if(a.z-lo.z>=.036f||hi.z-b.z>=.036f)continue;
+     if(k)l.x=mx(0,l.x);else h.x=mn(0,h.x);
+     gate[k].add(l,h);
+    }else{
+     if(a.x-lo.x>=.036f||hi.x-b.x>=.036f)continue;
+     if(k)l.z=mx(0,l.z);else h.z=mn(0,h.z);
+     gate[k+2].add(l,h);
     }
    }
    m.part[i]=m.part[--m.n];
@@ -382,12 +398,13 @@ static bool carve(Skin& m,Cut cut){
   }
  }
  if(!m.fragments)return false;
- if(low.y<high.y&&m.leaks<maxCuts){
-  // Several adjacent strakes can open in one impact. Count their
-  // combined span once instead of limiting the hole to one panel.
-  V sill={clamp(p.x,low.x,high.x),low.y,clamp(p.z,low.z,high.z)};
-  m.leak[m.leaks++]={sill,high.y-low.y,mx(high.x-low.x,high.z-low.z),
-                     bow/lost,starboard/lost};
+ for(int k=0;k<4;k++){
+  if(rim[k].any&&m.leaks<4*maxCuts)m.leak[m.leaks++]=rim[k].mouth(k);
+  if(gate[k].any&&m.paths<4*maxCuts){
+   auto port=gate[k].mouth(0);
+   m.path[m.paths++]={B(k),port};
+   m.missing[k]+=port.width*port.height;
+  }
  }
  supports(m);
  return true;
@@ -418,7 +435,7 @@ static void fracture(Skin& m,float seam){
     float left=side?mx(seam+lip,lo.x):lo.x;
     float right=side?hi.x:mn(seam-lip,hi.x);
     if(right-left<.055f)continue;
-    append(m,{{(left+right)*.5f,q.p.y,z},{(right-left)*.5f,q.h.y,w*.5f},q.rgb,q.mat,q.divider});
+    append(m,{{(left+right)*.5f,q.p.y,z},{(right-left)*.5f,q.h.y,w*.5f},q.rgb,q.mat,q.divider,q.shell});
    }
   }
  }
@@ -442,11 +459,7 @@ static Skin& skin(const Damage& d,int vessel){
  if(!match){
   m->prior=m->edits=m->n=m->leaks=0;
   m->released=m->cabin=m->loose=m->tornCount=0;m->checkAt=0;
-  for(int i=0;i<2;i++){
-   U type=MarineKit::craft(vessel).type;
-   m->across[i]=large(type)?.82f:type==2?.67f:.36f;
-   m->along[i]=large(type)?.85f:.42f;
-  }
+  m->paths=0;for(auto& x:m->missing)x=0;
   original(vessel,[&](Piece p){append(*m,p);});
  }
  for(;;){
@@ -533,11 +546,18 @@ static void bend(Damage& d,const Skin& m,float h,float half,float beam,float fil
  }
  // A ship capsizing on a midships leak has little longitudinal load.
  // Long unsupported ends or a torn cross section can still fail.
- float stress=2.6f*ab(d.trim)*clamp(lever*1.8f,0,1)+.67f*mn(1,weakness)-.31f;
+ float fore=.5f*(d.water[1]+d.water[3]),aft=.5f*(d.water[0]+d.water[2]);
+ float shared=mx(mn(d.water[0],d.water[2]),mn(d.water[1],d.water[3]));
+ // Local flooding alone cannot fatigue an intact keel indefinitely.
+ // The unsupported end must be heavy on both sides, or the girder
+ // itself must be substantially severed at midships.
+ float span=clamp(lever*1.9f,0,1)*ab(fore-aft);
+ float stress=span*clamp((shared-.22f)*2.4f,0,1)+.32f*mn(1,weakness)-.47f;
+ if(weakness>1.3f&&fill>.28f)stress=mx(stress,.12f*(weakness-1.3f));
  d.strain=mx(0,d.strain+h*stress);
  if(d.strain<1)return;
  d.engine=1;d.seam=seam;d.hinge=seam*cosf(d.trim);d.age=.0001f;d.prior=d.count;
- d.bias=clamp(-5*d.trim,-1,1);
+ d.bias=clamp((fore-aft)*1.48f-3*d.trim,-1,1);
  for(auto& e:d.end)e={d.depth-seam*sinf(d.trim),d.down,d.trim,d.trimRate,d.list,d.rollRate};
 }
 // Both torn ends take water freely. The lighter fragment initially
@@ -575,139 +595,7 @@ static void plunge(Damage& d,U type,float h,float half,float beam){
  d.depth=clamp(mn(d.end[0].draft,d.end[1].draft),0,95);
  if(!above)d.gone=1;
 }
-// Effective floodable cubic metres, divided between four bilges. Keep
-// water fractions on disk, deriving added tonnes on demand.
-// The two deep-sea classes have ~13,300 and ~8,200 cubic metres
-// inside their hold envelopes. Allow for taper, decks and machinery.
-constexpr float volume[]={5.7f,7.6f,38,55,49,104,10800,6750,42};
-static float tonnes(const Damage& d,U type){return flood(d)*volume[type]*1.025f;}
-// Four bilges exchange water over their internal sills. Submerged area
-// and hydrostatic head are measured in the current attitude, so a hole in
-// the dry side can become a second inlet when the opposite end settles.
-static void step(Damage& d,int vessel,float dt){
- if(!d.count||sunk(d)||dt<=0)return;
- auto& m=skin(d,vessel);
- if(!m.leaks&&m.n&&!parted(d))return;
- U type=MarineKit::craft(vessel).type;
- float beam=MarineKit::beam[type],half=MarineKit::length[type];
- float inertia=__builtin_sqrtf(MarineKit::mass[type]);
- if(!m.n){
-  // Keep the splash and airborne fragments until the last pieces land.
-  d.engine=1;d.depth+=dt;
-  for(float& q:d.water)q=1;
-  if(d.depth>2.3f)d.gone=1;
-  return;
- }
- while(dt>0){
-  float h=mn(dt,1.f/30);dt-=h;
-  if(parted(d)){
-   // A separated ocean hull has substantial residual displacement.
-   plunge(d,type,h*.46f,half,beam);
-   if(sunk(d))return;
-   continue;
-  }
-  float total=0,wetSpan=0,opening=0,flow[4]={},level[4],balance[4];Frame frame(d);
-  for(int i=0;i<4;i++){
-   auto gauge=room(d,type,i).sounding(frame);
-   level[i]=gauge.level(d.water[i]);balance[i]=gauge.fraction(0);
-  }
-  // Split each opening by its actual overlap with the partitions.
-  // Averaging the locations of two unrelated leaks would also flood
-  // the two dry corners and lose the direction of the initial list.
-  for(int j=0;j<m.leaks;j++){
-   auto& hole=m.leak[j];
-   float sill=frame.at(hole.sill).y;
-   float wet=mn(hole.height,mx(0,-sill)/mx(.01f,frame.c*frame.a));
-   wetSpan+=hole.width*mn(1,wet/.35f);
-   if(wet>0)opening+=hole.width*hole.height;
-   for(int i=0;i<4;i++){
-    if(hole.share(i)<=0)continue;
-    flow[i]+=hole.share(i)*discharge(hole,frame,0,level[i]);
-   }
-  }
-  // Water pours directly into the low side when it loses freeboard.
-  for(int i=0;i<4;i++){
-   V rim={half*(i&1?.74f:-.74f),deck[type],beam*(i&2?.89f:-.89f)};
-   float head=-frame.at(rim).y;
-   if(head>0&&level[i]<0&&d.water[i]<1)
-    flow[i]+=half*head*__builtin_sqrtf(9.81f*mn(head,-level[i]));
-   total+=ab(flow[i]);
-  }
-  float fill=flood(d);
-  if(total<=0&&fill==0)return;
-  float limitRate=mn(.42f,.126f+.0146f*wetSpan)/(.54f+.86f*inertia);
-  // Narrow punctures remain pressure limited. A torn side admits
-  // water much faster, then air vents and internal obstructions bound
-  // the rate at which it can spread through a long machinery space.
-  if(large(type))limitRate=mn(.017f,.00085f+.00128f*wetSpan);
-  float scale=4*mn(1/volume[type],limitRate/mx(.001f,total));
-  for(int i=0;i<4;i++){
-   // A large hole in a small boat can equalise within a single step.
-   // Prevent overshoot, including when the boat rolls back and drains.
-   float change=h*flow[i]*scale,diff=balance[i]-d.water[i];
-   d.water[i]+=clamp(change,mn(0,diff),mx(0,diff));
-  }
-  // Spill over a bulkhead or through a damaged divider. Each transfer
-  // is bounded by the donor and receiver and conserves the stored water.
-  auto spill=[&](int a,int b,float sill,float rate){
-   if(d.water[a]<d.water[b]){int swap=a;a=b;b=swap;}
-   float over=d.water[a]-mx(sill,d.water[b]);
-   if(over<=0)return;
-   float amount=over*mn(.5f,h*rate/inertia);
-   d.water[a]-=amount;d.water[b]+=amount;
-  };
-  // Deep-sea hulls hold an isolated leak behind higher watertight
-  // doors. Extensive shell loss opens lower service passages. A cut
-  // through the divider itself always takes priority over these sills.
-  float reserve=large(type)?clamp((4-opening)/3.4f,0,1):0;
-  for(int i=0;i<2;i++){
-   // Residual openings are above the engine beds. A catamaran's
-   // transfer path across the two floats is higher and narrower.
-   spill(i,i+2,large(type)?mn(m.across[i],.36f+.46f*reserve):m.across[i],type==2?.38f:.79f);
-   spill(2*i,2*i+1,mn(m.along[i],.42f+.43f*reserve),.61f);
-  }
-  fill=flood(d);
-  float heel=.5f*(d.water[2]+d.water[3]-d.water[0]-d.water[1]);
-  float trim=.5f*(d.water[0]+d.water[2]-d.water[1]-d.water[3]);
-  float stability=1+1.8f*fill;
-  // A broad low cargo deck or twin pontoon resists heeling longer.
-  constexpr float heelLimit[]={1.23f,1.17f,.68f,1.04f,.95f,.64f,1.11f,.81f,.89f};
-  float limit=heelLimit[type],targetRoll=clamp(heel*stability,-.84f,.84f)*limit;
-  if(large(type))targetRoll*=1-.52f*ab(trim);
-  float targetTrim=clamp(trim*stability*beam/half*(large(type)?1.92f:1.f),-.46f,.46f);
-  // Intact outboard spaces resist roll and trim. A single pinhole
-  // can reach hydrostatic balance below the next compartment sill.
-  targetRoll*=1-.78f*reserve;
-  targetTrim*=1-.84f*reserve;
-  // After the freeboard is gone, the vessel keeps the low side and
-  // plunges instead of abruptly levelling as the last spaces flood.
-  if(fill>.70f){
-   float f=clamp((fill-.70f)*9,0,1);
-   targetRoll+=(clamp(1.12f*d.list,-limit,limit)-targetRoll)*f;
-   targetTrim+=(clamp(1.15f*d.trim,-.52f,.52f)-targetTrim)*f;
-  }
-  auto damp=[&](float& value,float& speed,float goal,float frequency){
-   float w=frequency/inertia;
-   speed+=h*(w*w*(goal-value)-1.44f*w*speed);
-   value+=speed*h;
-  };
-  damp(d.list,d.rollRate,targetRoll,2.35f);
-  damp(d.trim,d.trimRate,targetTrim,1.93f);
-  if(fill<.77f){
-   damp(d.depth,d.down,deck[type]*fill*1.16f,2.48f);
-  }else{
-   float terminal=mn(4.1f,.74f+.17f*inertia+beam*.18f);
-   d.down+=h*(terminal-d.down)*1.3f/inertia;
-   d.depth+=d.down*h;
-  }
-  d.depth=mx(0,d.depth);
-  if(large(type))bend(d,m,h,half,beam,fill);
-  float high=MarineKit::height[type]+beam*ab(sinf(d.list))+half*ab(sinf(d.trim));
-  if(d.depth>high+.65f){
-   d.gone=1;d.engine=1;return;
-  }
- }
-}
+#include "buoyancy.inc"
 // Ejected parts are a bounded visual effect. They inherit ship velocity
 // at the instant of detachment and no longer turn with the parent ship.
 // Neither generating them nor advancing their splashes mutates Phys.
@@ -828,7 +716,7 @@ static void poolSurface(Model model,const Frame& f,V low,V high,float y,float d2
 // A submerged opening projects water inward under the difference in head
 // between sea and bilge. The jet falls under gravity and stops at the pool.
 static void inlet(Model model,const Frame& f,const Breach& hole,float sea,float y,
-                  const Room& bay,float rate,int seed){
+                  const Room& bay,float rate,int seed,int wall=-1){
  // A puncture feeds a narrow jet, a torn strake a wider curtain.
  V sill=f.at(hole.sill);
  float wet=mn(hole.height,(sea-sill.y)/mx(.001f,f.c*f.a));
@@ -840,10 +728,12 @@ static void inlet(Model model,const Frame& f,const Breach& hole,float sea,float 
  float width=clamp(breadth/jets,.022f,.73f);
  for(int k=0;k<jets;k++){
   float jitter=random01(seed+k);
-  V lip=side+V{breadth*((k+.5f)/jets-.5f),wet*(.48f+.36f*jitter),0};
+  float offset=breadth*((k+.5f)/jets-.5f);
+  V lip=side+V{wall<2?offset:0,wet*(.48f+.36f*jitter),wall>=2?offset:0};
   lip=maximum(bay.lo,minimum(lip,bay.hi));
   V origin=f.at(lip);
-  V inward=f.turn(norm({-lip.x*.048f,.07f,-lip.z}));
+  V inward=wall<0?f.turn(norm({-lip.x*.048f,.07f,-lip.z})):
+     f.turn(wall<2?V{0,.045f,mid.z>0?1.f:-1.f}:V{mid.x>0?1.f:-1.f,.045f,0});
   float head=mn(sea-y,sea-sill.y-wet*f.c*f.a*.54f);
   if(head<=.0001f)continue;
   V velocity=inward*(__builtin_sqrtf(19.62f*head)*(.78f+.19f*jitter));
@@ -889,7 +779,7 @@ static void draw(const Damage& d,int vessel,Model model,float d2,float speed,boo
  bool broken=parted(d);
  float sea=seaLevel()-model.p.y;
  float detail=d2>1600*1600?1.25f:d2>800*800?.78f:d2>450*450?.31f:0;
- bool lit=power(d)>.05f;
+ bool lit=power(d,type)>.05f;
  U roll[]={U(int(frame[0].roll*8192))<<16,U(int(frame[1].roll*8192))<<16};
  each(d,vessel,[&](const Piece& p){
   if(detail&&mx(p.h.x,mx(p.h.y,p.h.z))<detail)return;
@@ -914,7 +804,18 @@ static void draw(const Damage& d,int vessel,Model model,float d2,float speed,boo
    if(y[i]<sea-.06f||d.water[i]>.0001f)poolSurface(model,f,r.lo,r.hi,y[i],d2);
   }
   if(d2<165*165){
-   int budget=6;
+   int budget=8;
+   // Show the same head-driven jets at a breached internal wall, directed
+   // into the lower pool. No flow through an intact or dry partition.
+   if(!broken)for(int i=s.paths-1;i>=0&&budget>4;i--){
+    auto& port=s.path[i];
+    int a=firstBay(port.wall),b=nextBay(port.wall);
+    if(y[b]>y[a]){int tmp=a;a=b;b=tmp;}
+    if(!d.water[a]||d.water[b]>=1)continue;
+    float rate=discharge(port.hole,frame[0],y[a],y[b]);
+    if(rate<=.0001f)continue;
+    inlet(model,frame[0],port.hole,y[a],y[b],room(d,type,b),rate,i*71+31,port.wall);--budget;
+   }
    for(int i=s.leaks-1;i>=0&&budget;i--){
     auto& hole=s.leak[i];
     for(int cell=0;cell<4&&budget;cell++){
@@ -939,7 +840,7 @@ static void draw(const Damage& d,int vessel,Model model,float d2,float speed,boo
   }
  }
  model.p.y=seaLevel()+.055f;
- float run=broken?0:clamp(ab(speed)*.135f,0,1)*(1-flood(d));
+ float run=broken?0:clamp(ab(speed)*.135f,0,1)*(1-flood(d,type));
  if(run>.055f){
   float stern=speed>=0?-1.f:1.f;
   for(int side=-1;side<=1;side+=2)for(int i=0;i<17;i++){
@@ -971,6 +872,9 @@ static void draw(const Damage& d,int vessel,Model model,float d2,float speed,boo
   V q=f.at(hole.sill);
   float head=sea-q.y;
   if(head<=0||head>hole.height*f.a*f.c+1.45f)continue;
+  int cell=int(hole.bow)+2*int(hole.starboard);
+  float level=room(d,type,cell).level(f,d.water[cell]);
+  if(d.water[cell]>=1||discharge(hole,f,sea,level)<=.0001f)continue;
   q+=f.turn({0,1,0})*mn(hole.height,head/mx(.015f,f.a*f.c));
   foam(q,mn(2.8f,.44f+hole.width*.68f),i*19+vessel,d2<180*180?12:5);--budget;
  }

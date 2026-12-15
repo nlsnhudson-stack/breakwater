@@ -355,7 +355,7 @@ static void step(){
   if(M::pilot()!=j&&sqr(user.eye-b.m.p)>range*range&&(!split||sqr(guest.eye-b.m.p)>range*range))continue;
   Group& g=groups[j];
   bool fresh=!g.count,changed=fresh||d.count!=g.cuts||g.splitHull!=H::parted(d);
-  bool alarm=H::flood(d)>.000001f||H::parted(d)||d.count!=0;
+  bool alarm=H::flood(d,t)>.000001f||H::parted(d)||d.count!=0;
   bool redirect=changed||alarm!=g.alarm;
   g.count=M::OnDeck::ocean(v)?M::OnDeck::count:1;
   g.cuts=d.count;g.splitHull=H::parted(d);g.alarm=alarm;

@@ -63,12 +63,14 @@ static U solidProgram,depthProgram,waterProgram,skyProgram,effectProgram,finishP
 // The opaque sea otherwise draws through the bilges and hides the actual
 // rising water. Inverse box axes describe only nearby flooded interiors.
 struct Bilge { V axes[4];float d2; };
-static Bilge bilge[4];
+// Keep independent dry-space masks for up to three neighbouring hulls.
+constexpr int bilgeSlots=12;
+static Bilge bilge[bilgeSlots];
 static int bilges;
 static void hullWater(V centre,V along,V up,V across,float d2){
  int j=bilges;
- if(j==4){
-  j=0;for(int i=1;i<4;i++)if(bilge[i].d2>bilge[j].d2)j=i;
+ if(j==bilgeSlots){
+  j=0;for(int i=1;i<bilgeSlots;i++)if(bilge[i].d2>bilge[j].d2)j=i;
   if(d2>=bilge[j].d2)return;
  }else ++bilges;
  bilge[j]={{centre,along,up,across},d2};
@@ -1491,7 +1493,7 @@ constexpr char seaFS[]=R"LONDON(
 in vec3 world;
 out vec4 outColour;
 layout(location=32) uniform uint bilgeCount;
-layout(location=33) uniform vec3 bilgeAxes[16];
+layout(location=75) uniform vec3 bilgeAxes[48];
 // Per-eye nearest six wakes and both swimmers. Coordinates are in metres
 // so water effects stay attached to the scene during camera movement.
 layout(location=49) uniform uint wakeCount;
@@ -2724,7 +2726,7 @@ void frame(Camera cam,int width,int height,Draw*list,int count,Puff*events,int n
 #endif
   Uniform1ui(32,U(flooded));
   for(int i=0;i<flooded;i++)for(int j=0;j<4;j++){
-   V v=bilge[i].axes[j];Uniform3f(33+4*i+j,v.x,v.y,v.z);
+   V v=bilge[i].axes[j];Uniform3f(75+4*i+j,v.x,v.y,v.z);
   }
   DrawArrays(TRIS,0,6*128*128);
  }
