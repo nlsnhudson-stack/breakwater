@@ -1,0 +1,191 @@
+// Run with Node after converting captures to PNG. Arguments are trace basenames
+// for places, vehicles, 4K performance and (optionally) street furniture.
+'use strict';
+const fs = require('node:fs');
+const path = require('node:path');
+const assert = require('node:assert/strict');
+process.chdir(path.join(__dirname, '..'));
+const read = file => fs.readFileSync(file, 'utf8');
+const json = key => JSON.parse(read('native/mersey_' + key + '.json'));
+const [placeRun='haven-catalogue2', carRun='haven-cars3', perfRun='haven-full4k', propRun='haven-clutter'] = process.argv.slice(2);
+const trace = name => {
+  assert(/^[\w-]+$/.test(name));
+  return 'native/traces/' + name + '.log';
+};
+const places = read(trace(placeRun)), cars = read(trace(carRun)), perf = read(trace(perfRun));
+if (process.argv[5]) assert(fs.existsSync(trace(propRun)),trace(propRun));
+const props = fs.existsSync(trace(propRun)) ? read(trace(propRun)) : '';
+function records(log, prefix, key) {
+  const result = new Map();
+  for (const line of log.split(/\r?\n/).filter(s=>s.startsWith(prefix + ' '))) {
+    const values = {};
+    for (const [,field,value] of line.matchAll(/(\w+)=(.*?)(?= \w+=|$)/g)) {
+      values[field] = field !== 'zones' && /^-?\d+(\.\d+)?$/.test(value) ? Number(value) : value;
+    }
+    assert(values[key] != null && !result.has(values[key]), line);
+    result.set(values[key],values);
+  }
+  return result;
+}
+const trials = records(places,'HAVEN CASE','item');
+const drives = records(cars,'HAVEN CAR','slot');
+const samples = records(props,'HAVEN PROP','item');
+const stages = records(perf,'BELL PERF','stage');
+assert.match(places,/1280 x 720/);
+assert.match(cars,/HAVEN VEHICLES PASS models=28\b/);
+assert.match(perf,/3840 x 2160/);
+assert.match(perf,/HAVEN BENCH high=1/);
+assert.equal(trials.size,55);
+assert.equal(drives.size,28);
+const buildings = json('buildings'), landmarks = json('marks'), vehicles = json('cars'), clutter = json('clutter');
+assert.deepEqual([buildings.length,landmarks.length,vehicles.length,clutter.length],[40,15,28,39]);
+
+// Check the menu aliases against stable keys before joining any index-based captures.
+const aliases = {
+  'terrace-two-bed':'2-bed terrace','terrace-three-bed':'3-bed terrace','semi-detached':'Semi-detached',
+  detached:'Detached','council-flats':'Council flats','del-boy-tower':'Del Boy tower',
+  apartments:'Modern flats','warehouse-flats':'Warehouse flats',bakery:'Greggs',supermarket:'Tesco',
+  'retail-store':'Currys','petrol-station':'Shell',pub:'The Fox',cafe:'Costa',restaurant:'The Net Loft',
+  takeaway:'Fish and chips','charity-shop':'Oxfam','estate-agent':'Peel Estates','mot-garage':'Quayside MOT',
+  cathedral:"St Cuthbert's",airport:'Airport',lighthouse:'West Point light',clock:'Exchange clock',
+  observatory:'Observatory',market:'Buttermarket'
+};
+const directory = read('native/mersey_directory.inc');
+const labels = [...directory.match(/districts\[\]\s*=\s*\{([^}]*)\}/)[1].matchAll(/"([^"]+)"/g)].map(m=>m[1]);
+assert.match(directory,/merseyCarName\(k-55\)/);
+assert.deepEqual(labels,[...buildings,...landmarks].map(x=>aliases[x.id] || x.name));
+const models = [...read('native/mersey_cars.inc').matchAll(/\{\s*"([^"]+)"\s*,\s*\{/g)].map(m=>m[1]);
+assert.deepEqual(models,vehicles.map(x=>x.name));
+const gallery = 'screenshots/Kingshaven/';
+const capture = (view,n)=>gallery + view + '-' + String(n).padStart(2,'0') + '.png';
+const entries = [...buildings,...landmarks].map((x,i)=>{
+  const type = i<40 ? 'building' : 'landmark';
+  const test = trials.get(i);
+  assert(test?.fps>0 && test.rows>0 && Number.isInteger(test.ok));
+  let variation = 'One authored site with a fixed silhouette.';
+  if (i<40) variation = 'The plot seed sets façade tint and can widen or narrow the front by up to 36 cm.';
+  if (i<9) variation += ' Garden boundaries alternate between hedges and rails. Selected homes have scaffolding.';
+  if (x.id==='skyscraper') variation += ' Height varies from 23 to 40 storeys.';
+  return {...x,id:type+'-'+x.id,type,directoryIndex:i,menu:labels[i],variation,
+    status:test.ok?'Destruction trial passed':'Destruction trial failed',
+    evidence:{run:placeRun,test,images:{Exterior:capture('place',i),[i<40?'Interior':'On site']:capture('inside',i),Damage:capture('break',i)}}};
+});
+vehicles.forEach((x,i)=>{
+  const test = drives.get(i);
+  assert.equal(test.model,x.name);
+  assert(test.speed>0 && test.triangles>0);
+  const variation = [0,1,2,3,4,5,14,16,18].includes(i)
+    ? 'Traffic copies use a slot-based palette of eight paints.' : 'Model-specific paint and bodywork.';
+  entries.push({...x,id:'vehicle-'+x.id,type:'vehicle',directoryIndex:i+55,menu:x.name,variation,
+    status:'Driving smoke test passed',evidence:{run:carRun,test,images:{Vehicle:capture('car',i)}}});
+});
+for (const key of samples.keys()) assert(clutter[key]);
+clutter.forEach((x,i)=>{
+  const test = samples.get(i);
+  const source = read(x.file);
+  const found = (x.id!=='dropped-kerbs' || /ramp|dropped|lowered|slope\(/i.test(source)) && new RegExp('\\b'+x.symbol+'\\b').test(source);
+  const status = !found ? 'Source pending' : !test ? 'Source only' : test.ok && test.hits>0 && test.changed>0 ? 'Hit test passed' : 'Hit test failed';
+  entries.push({...x,id:'clutter-'+x.id,type:'clutter',status,
+    evidence:{source:x.file,symbol:x.symbol,...(test ? {run:propRun,test} : {})}});
+});
+assert.equal(new Set(entries.map(x=>x.id)).size,entries.length);
+const benchmark = {run:perfRun,adapter:perf.match(/^ADAPTER (.+)$/m)[1].trim(),
+  stages:['day','dusk','split','collapse'].map(stage=>{
+    const row = stages.get(stage);
+    for (const k of ['fps','seconds','cpu_submit_ms','gpu_ms','rssMiB','process_cores','peakMiB']) assert(row?.[k]>0,stage+' '+k);
+    return row;
+  })};
+const scenes = {Parade:'parade',Skyline:'skyline','Jubilee Bridge':'jubilee','Alexandra Pier':'pier'};
+const views = Object.entries(scenes).map(([name,file])=>({name,day:gallery+file+'-day.png',dusk:gallery+file+'-dusk.png'}));
+const notes = {
+  places:'Each trial starts intact. The FPS probe covers 18 frames at 1280 × 720 before damage. The 87-tick trial checks hits, moving debris, removed geometry and support failure without overflow. Damage images show tick 36. A pass can leave parts standing.',
+  vehicles:'Each model was boarded, driven for 14 steps, checked for cab direction and exited. Per-model crash tests and FPS were outside this check.',
+  clutter:'Source only means the recipe was located in code. A hit test checks for changed geometry in a sample. Grouped objects may share components.',
+  performance:'Four stages of a separate 3840 × 2160 benchmark. CPU time measures submission. Cores show process usage. RAM is the resident working set. These averages describe the measured scenes on this machine.'
+};
+const runs = {};
+for (const [run,log] of [[placeRun,places],[carRun,cars],[perfRun,perf],[propRun,props]]) {
+  if (!log) continue;
+  const rows = log.match(/^HAVEN rows=(\d+)/m);
+  runs[run] = {trace:trace(run),worldRows:rows ? Number(rows[1]) : null};
+}
+const catalogue = {name:'Kingshaven',notes,runs,benchmark,views,entries};
+
+const esc = value=>String(value).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
+function photo(file,label,name) {
+  assert(file.startsWith(gallery));
+  const src = file.slice(gallery.length);
+  return `<a href="${src}"><img loading="lazy" width="1280" height="720" src="${src}" alt="${esc(name)} · ${label}">${label}</a>`;
+}
+function card(x) {
+  const {test,images} = x.evidence;
+  const name = esc(x.name);
+  const alias = x.menu && x.name!==x.menu ? ' · '+esc(x.menu) : '';
+  let summary = x.status;
+  if (test?.fps) summary += ` · ${test.fps} FPS (18 frames, 720p) · ${test.changed} rows removed`;
+  if (test?.triangles) summary += ` · ${test.triangles} triangles`;
+  if (x.type==='clutter' && test) summary += ` · ${test.hits} hits · ${test.changed} rows changed`;
+  const pics = images ? `<div class="photos">${Object.entries(images).map(([label,file])=>photo(file,label,name)).join('')}</div>` : '';
+  const description = x.recipe || x.exterior+' '+x.interior;
+  return `<article id="${x.id}"><h3>${name}${alias}</h3><strong>${summary}</strong>
+${pics}<p>${esc(description)} ${esc(x.variation)}</p></article>`;
+}
+function section(type,title,note,run) {
+  const items = entries.filter(x=>x.type===type);
+  return `<section id="${type}"><h2>${title} <small>${items.length}</small></h2><p>${note}</p>
+<small>${runLabel(run)}</small><div class="${type}">${items.map(card).join('\n')}</div></section>`;
+}
+function runLabel(run) {
+  if (!run) return 'Source review';
+  const rows = runs[run].worldRows;
+  return esc(run) + (rows ? ' · '+rows.toLocaleString('en-GB')+' world rows' : '');
+}
+const html = `<!doctype html>
+<html lang="en-GB"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Kingshaven · Breakwater</title>
+<style>
+*{box-sizing:border-box}html{background:#0f1f28;color:#f9f6eb;font:16px/1.5 system-ui;scroll-padding-top:4rem}
+body{max-width:1220px;padding:0 4vw 5rem;margin:auto}h1,h2,h3{line-height:1.15;margin:0 0 .55rem}h1{font-size:clamp(3rem,9vw,7rem);letter-spacing:-.06em}
+header,section{padding-top:2.25rem}h2{font-size:2rem}h3{font-size:1.3rem}a{color:#a0e4e1;text-underline-offset:.23em}
+a:hover,a:focus-visible{color:white}nav{display:flex;gap:1.5rem;overflow:auto;white-space:nowrap;padding:1rem 0;position:sticky;top:0;background:#0f1f28;border-bottom:1px solid #577481}
+small,strong{color:#ffcd81;font-size:.9rem;font-weight:600}p{max-width:85ch;color:#c5d6db;margin:.55rem 0}
+article{padding:1.25rem 0;border-top:1px solid #435966;margin-top:1rem}
+.photos,.clutter,.vehicle{display:grid;gap:1rem;grid-template-columns:repeat(auto-fit,minmax(min(100%,290px),1fr))}
+.photos{margin:.9rem 0}img{max-width:100%;height:auto;background:#193442;display:block;margin-bottom:.35rem}
+.scroll{overflow-x:auto}table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums;white-space:nowrap}
+td,th{padding:.55rem;text-align:right;border-bottom:1px solid #435966}td:first-child,th:first-child{text-align:left}td:nth-child(2){color:#ffcd81}
+</style></head><body>
+<header><small>BREAKWATER &nbsp; / &nbsp; FIELD GUIDE</small><h1>Kingshaven</h1>
+<p>Find a place by its in-game name. Open a picture for the full capture or browse the <a href="../../catalogue.json">catalogue data</a>.</p></header>
+<nav><a href="#views">Day &amp; dusk</a><a href="#performance">4K results</a><a href="#building">Buildings</a><a href="#landmark">Landmarks</a><a href="#vehicle">Vehicles</a><a href="#clutter">Street objects</a></nav>
+<section id="views"><h2>Day &amp; dusk</h2>
+${views.map(x=>`<div class="photos">${photo(x.day,x.name+' · Day','Kingshaven')}${photo(x.dusk,x.name+' · Dusk','Kingshaven')}</div>`).join('\n')}</section>
+<section id="performance"><h2>4K performance</h2><p>${notes.performance}</p><small>${runLabel(perfRun)} · ${esc(benchmark.adapter)}</small>
+<div class="scroll"><table><thead><tr><th>Scene</th><th>FPS</th><th>Seconds</th><th>CPU ms</th><th>GPU ms</th><th>Cores</th><th>RAM MiB</th><th>Peak MiB</th><th>Peak moving</th></tr></thead><tbody>
+${benchmark.stages.map((r,i)=>`<tr><td>${['Day','Dusk','Split screen','Heavy collapse'][i]}</td>${[r.fps,r.seconds,r.cpu_submit_ms,r.gpu_ms,r.process_cores,r.rssMiB,r.peakMiB,r.peakMoving].map(n=>`<td>${n}</td>`).join('')}</tr>`).join('\n')}
+</tbody></table></div></section>
+${section('building','Buildings',notes.places,placeRun)}
+${section('landmark','Landmarks',notes.places,placeRun)}
+${section('vehicle','Vehicles',notes.vehicles,carRun)}
+${section('clutter','Street objects',notes.clutter,samples.size ? propRun : null)}
+<a href="#views">Back to day &amp; dusk ↑</a></body></html>
+`;
+const links = new Set([...html.matchAll(/(?:href|src)="([^"]+)"/g)].map(m=>m[1]));
+for (const link of links) {
+  if (link.startsWith('#')) assert(html.includes('id="'+link.slice(1)+'"'),link);
+  else if (link !== '../../catalogue.json') {
+    assert(/^[a-z0-9-]+\.png$/.test(link),link);
+    const header = Buffer.alloc(24);
+    const fd = fs.openSync(gallery+link,'r');
+    try { fs.readSync(fd,header); } finally { fs.closeSync(fd); }
+    assert.equal(header.toString('hex',0,8),'89504e470d0a1a0a',link);
+    assert(header.readUInt32BE(16)>0 && header.readUInt32BE(20)>0,link);
+  }
+}
+assert.equal([...links].filter(f=>f.endsWith('.png')).length,201);
+fs.writeFileSync('catalogue.json',JSON.stringify(catalogue,null,2)+'\n');
+fs.writeFileSync(gallery+'index.html',html);
+console.log(entries.length,'entries, 201 images validated');
+for (const status of new Set(entries.map(x=>x.status))) {
+  console.log(status,entries.filter(x=>x.status===status).length);
+}
