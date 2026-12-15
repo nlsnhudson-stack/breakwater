@@ -90,12 +90,21 @@ vehicles.forEach((x,i)=>{
     status:'Driving and moving damage passed',evidence:{run:carRun,test,images:{Vehicle:capture('car',i)}}});
 });
 for (const key of samples.keys()) assert(clutter[key]);
+const fittings = {
+  'bus-stops-shelters':'Seat and timetable within the glazed shelter.',
+  'phone-boxes':'Handset inside the glazed kiosk.',
+  'cafe-tables-chairs-umbrellas':'Two seats and crockery under a striped parasol.',
+  skips:'Timber and masonry waste inside the skip.',
+  prams:'Liner beneath the hood.',
+  'market-stalls':'Produce counter under the canopy.'
+};
 clutter.forEach((x,i)=>{
   const test = samples.get(i);
   const source = read(x.file);
   const found = (x.id!=='dropped-kerbs' || /ramp|dropped|lowered|slope\(/i.test(source)) && new RegExp('\\b'+x.symbol+'\\b').test(source);
   const status = !found ? 'Source pending' : !test ? 'Source only' : test.ok && test.hits>0 && test.changed>0 ? 'Hit test passed' : 'Hit test failed';
-  entries.push({...x,id:'clutter-'+x.id,type:'clutter',interior:null,exterior:x.recipe,status,
+  entries.push({...x,id:'clutter-'+x.id,type:'clutter',
+    interior:fittings[x.id]||'No separate interior. '+x.recipe,exterior:x.recipe,status,
     evidence:{source:x.file,symbol:x.symbol,images:{Object:capture('prop',i)},...(test ? {run:propRun,test} : {})}});
 });
 assert.equal(new Set(entries.map(x=>x.id)).size,entries.length);
@@ -171,6 +180,11 @@ function extraSites(){
 }
 const catalogue = {name:'Kingshaven',notes,runs,benchmark,views,entries,supplement:extraSites()};
 
+const registry=[...catalogue.entries,...catalogue.supplement];
+assert.equal(new Set(registry.map(r=>r.id)).size,registry.length);
+for(const r of registry)for(const key of ['id','name','interior','exterior','variation','status']){
+  assert(typeof r[key]==='string' && r[key].trim(),r.id+' missing '+key);
+}
 const esc = value=>String(value).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
 function photo(file,label,name) {
   assert(file.startsWith(gallery));

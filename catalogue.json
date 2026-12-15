@@ -2970,7 +2970,7 @@
       "file": "native/highstreet_paving.inc",
       "symbol": "refuse",
       "type": "clutter",
-      "interior": null,
+      "interior": "No separate interior. Iron casing, brass bands and a raised lid.",
       "exterior": "Iron casing, brass bands and a raised lid.",
       "status": "Hit test passed",
       "evidence": {
@@ -2998,7 +2998,7 @@
       "file": "native/highstreet_paving.inc",
       "symbol": "refuse",
       "type": "clutter",
-      "interior": null,
+      "interior": "No separate interior. Hinged lid, handle and two wheels.",
       "exterior": "Hinged lid, handle and two wheels.",
       "status": "Hit test passed",
       "evidence": {
@@ -3026,7 +3026,7 @@
       "file": "native/highstreet_paving.inc",
       "symbol": "bench",
       "type": "clutter",
-      "interior": null,
+      "interior": "No separate interior. Oak slats on iron feet and arms.",
       "exterior": "Oak slats on iron feet and arms.",
       "status": "Hit test passed",
       "evidence": {
@@ -3054,7 +3054,7 @@
       "file": "native/highstreet_paving.inc",
       "symbol": "cycles",
       "type": "clutter",
-      "interior": null,
+      "interior": "No separate interior. A row of four steel loops.",
       "exterior": "A row of four steel loops.",
       "status": "Hit test passed",
       "evidence": {
@@ -3082,7 +3082,7 @@
       "file": "native/highstreet_paving.inc",
       "symbol": "shelter",
       "type": "clutter",
-      "interior": null,
+      "interior": "Seat and timetable within the glazed shelter.",
       "exterior": "Glazed shelter, seat, timetable and stop flag.",
       "status": "Hit test passed",
       "evidence": {
@@ -3110,7 +3110,7 @@
       "file": "native/highstreet_paving.inc",
       "symbol": "phone",
       "type": "clutter",
-      "interior": null,
+      "interior": "Handset inside the glazed kiosk.",
       "exterior": "Glazed kiosk with a handset.",
       "status": "Hit test passed",
       "evidence": {
@@ -3138,7 +3138,7 @@
       "file": "native/highstreet_district.inc",
       "symbol": "postBox",
       "type": "clutter",
-      "interior": null,
+      "interior": "No separate interior. Pillar box with a posting slot.",
       "exterior": "Pillar box with a posting slot.",
       "status": "Hit test passed",
       "evidence": {
@@ -3166,7 +3166,7 @@
       "file": "native/highstreet_paving.inc",
       "symbol": "lantern",
       "type": "clutter",
-      "interior": null,
+      "interior": "No separate interior. Twin lamps on a banded iron post.",
       "exterior": "Twin lamps on a banded iron post.",
       "status": "Hit test passed",
       "evidence": {
@@ -3194,7 +3194,7 @@
       "file": "native/mersey_roads.inc",
       "symbol": "junction",
       "type": "clutter",
-      "interior": null,
+      "interior": "No separate interior. Three hooded lenses and a push button.",
       "exterior": "Three hooded lenses and a push button.",
       "status": "Hit test passed",
       "evidence": {
@@ -3222,7 +3222,7 @@
       "file": "native/mersey_roads.inc",
       "symbol": "boards",
       "type": "clutter",
-      "interior": null,
+      "interior": "No separate interior. Two posts and a lettered panel.",
       "exterior": "Two posts and a lettered panel.",
       "status": "Hit test passed",
       "evidence": {
@@ -3250,7 +3250,7 @@
       "file": "native/highstreet_paving.inc",
       "symbol": "signboard",
       "type": "clutter",
-      "interior": null,
+      "interior": "No separate interior. Timber pavement sign with lettering.",
       "exterior": "Timber pavement sign with lettering.",
       "status": "Hit test passed",
       "evidence": {
@@ -3278,7 +3278,7 @@
       "file": "native/mersey_quarters.inc",
       "symbol": "parasol",
       "type": "clutter",
-      "interior": null,
+      "interior": "Two seats and crockery under a striped parasol.",
       "exterior": "Table for two with crockery and striped parasol.",
       "status": "Hit test passed",
       "evidence": {
@@ -3306,7 +3306,7 @@
       "file": "native/mersey_districts.inc",
       "symbol": "pot",
       "type": "clutter",
-      "interior": null,
+      "interior": "No separate interior. Potted plants beside the pavement.",
       "exterior": "Potted plants beside the pavement.",
       "status": "Hit test passed",
       "evidence": {
@@ -3334,7 +3334,7 @@
       "file": "native/mersey_buildings_shell.inc",
       "symbol": "hedge",
       "type": "clutter",
-      "interior": null,
+      "interior": "No separate interior. Leaf blocks on a capped garden wall.",
       "exterior": "Leaf blocks on a capped garden wall.",
       "status": "Hit test passed",
       "evidence": {
@@ -3362,7 +3362,7 @@
       "file": "native/mersey_buildings_shell.inc",
       "symbol": "fence",
       "type": "clutter",
-      "interior": null,
+      "interior": "No separate interior. Timber posts with four horizontal boards.",
       "exterior": "Timber posts with four horizontal boards.",
       "status": "Hit test passed",
       "evidence": {
@@ -3390,7 +3390,7 @@
       "file": "native/mersey_buildings_shell.inc",
       "symbol": "rail",
       "type": "clutter",
-      "interior": null,
+      "interior": "No separate interior. Brick base and piers with stone caps.",
       "exterior": "Brick base and piers with stone caps.",
       "status": "Hit test passed",
       "evidence": {
@@ -3418,7 +3418,7 @@
       "file": "native/mersey_props.inc",
       "symbol": "railing",
       "type": "clutter",
-      "interior": null,
+      "interior": "No separate interior. Twin metal rails and uprights.",
       "exterior": "Twin metal rails and uprights.",
       "status": "Hit test passed",
       "evidence": {
@@ -3446,7 +3446,7 @@
       "file": "native/mersey_props.inc",
       "symbol": "streetscape",
       "type": "clutter",
-      "interior": null,
+      "interior": "No separate interior. Short dark posts with brass bands.",
       "exterior": "Short dark posts with brass bands.",
       "status": "Hit test passed",
       "evidence": {
@@ -3474,7 +3474,7 @@
       "file": "native/mersey_props.inc",
       "symbol": "cargo",
       "type": "clutter",
-      "interior": null,
+      "interior": "No separate interior. Slatted timber box on a pallet.",
       "exterior": "Slatted timber box on a pallet.",
       "status": "Hit test passed",
       "evidence": {
@@ -3502,7 +3502,7 @@
       "file": "native/mersey_props.inc",
       "symbol": "cargo",
       "type": "clutter",
-      "interior": null,
+      "interior": "No separate interior. Three runners beneath seven deck boards.",
       "exterior": "Three runners beneath seven deck boards.",
       "status": "Hit test passed",
       "evidence": {
@@ -3530,7 +3530,7 @@
       "file": "native/mersey_props.inc",
       "symbol": "cargo",
       "type": "clutter",
-      "interior": null,
+      "interior": "No separate interior. Metal drum with hoops and a bung.",
       "exterior": "Metal drum with hoops and a bung.",
       "status": "Hit test passed",
       "evidence": {
@@ -3558,7 +3558,7 @@
       "file": "native/mersey_buildings_shell.inc",
       "symbol": "works",
       "type": "clutter",
-      "interior": null,
+      "interior": "No separate interior. Steel uprights, wooden decks, ladder and guard rails.",
       "exterior": "Steel uprights, wooden decks, ladder and guard rails.",
       "status": "Hit test passed",
       "evidence": {
@@ -3586,7 +3586,7 @@
       "file": "native/mersey_props.inc",
       "symbol": "cargo",
       "type": "clutter",
-      "interior": null,
+      "interior": "Timber and masonry waste inside the skip.",
       "exterior": "Ribbed orange skip with timber and masonry waste.",
       "status": "Hit test passed",
       "evidence": {
@@ -3614,7 +3614,7 @@
       "file": "native/mersey_props.inc",
       "symbol": "works",
       "type": "clutter",
-      "interior": null,
+      "interior": "No separate interior. Seven striped cones and a freestanding barrier.",
       "exterior": "Seven striped cones and a freestanding barrier.",
       "status": "Hit test passed",
       "evidence": {
@@ -3642,7 +3642,7 @@
       "file": "native/mersey_props.inc",
       "symbol": "bicycle",
       "type": "clutter",
-      "interior": null,
+      "interior": "No separate interior. Spoked wheels, frame, saddle and handlebars.",
       "exterior": "Spoked wheels, frame, saddle and handlebars.",
       "status": "Hit test passed",
       "evidence": {
@@ -3670,7 +3670,7 @@
       "file": "native/mersey_props.inc",
       "symbol": "buggy",
       "type": "clutter",
-      "interior": null,
+      "interior": "Liner beneath the hood.",
       "exterior": "Four wheels, hood, liner and push bar.",
       "status": "Hit test passed",
       "evidence": {
@@ -3698,7 +3698,7 @@
       "file": "native/mersey_props.inc",
       "symbol": "buggy",
       "type": "clutter",
-      "interior": null,
+      "interior": "No separate interior. Wire basket with a handle and four wheels.",
       "exterior": "Wire basket with a handle and four wheels.",
       "status": "Hit test passed",
       "evidence": {
@@ -3726,7 +3726,7 @@
       "file": "native/mersey_props.inc",
       "symbol": "stall",
       "type": "clutter",
-      "interior": null,
+      "interior": "Produce counter under the canopy.",
       "exterior": "Canopy over a produce counter.",
       "status": "Hit test passed",
       "evidence": {
@@ -3754,7 +3754,7 @@
       "file": "native/mersey_props.inc",
       "symbol": "flags",
       "type": "clutter",
-      "interior": null,
+      "interior": "No separate interior. Triangular pennants on a sagging line.",
       "exterior": "Triangular pennants on a sagging line.",
       "status": "Hit test passed",
       "evidence": {
@@ -3782,7 +3782,7 @@
       "file": "native/mersey_props.inc",
       "symbol": "cameraPost",
       "type": "clutter",
-      "interior": null,
+      "interior": "No separate interior. Two hooded camera heads on a pole.",
       "exterior": "Two hooded camera heads on a pole.",
       "status": "Hit test passed",
       "evidence": {
@@ -3810,7 +3810,7 @@
       "file": "native/mersey_props.inc",
       "symbol": "cameraPost",
       "type": "clutter",
-      "interior": null,
+      "interior": "No separate interior. Yellow cabinet with two apertures.",
       "exterior": "Yellow cabinet with two apertures.",
       "status": "Hit test passed",
       "evidence": {
@@ -3838,7 +3838,7 @@
       "file": "native/mersey_roads.inc",
       "symbol": "junction",
       "type": "clutter",
-      "interior": null,
+      "interior": "No separate interior. Striped road surface and paired beacons.",
       "exterior": "Striped road surface and paired beacons.",
       "status": "Hit test passed",
       "evidence": {
@@ -3866,7 +3866,7 @@
       "file": "native/mersey_districts.inc",
       "symbol": "footway",
       "type": "clutter",
-      "interior": null,
+      "interior": "No separate interior. Sloping pavement edge at street level.",
       "exterior": "Sloping pavement edge at street level.",
       "status": "Hit test passed",
       "evidence": {
@@ -3894,7 +3894,7 @@
       "file": "native/mersey_props.inc",
       "symbol": "streetscape",
       "type": "clutter",
-      "interior": null,
+      "interior": "No separate interior. Rectangular metal cover with five ribs.",
       "exterior": "Rectangular metal cover with five ribs.",
       "status": "Hit test passed",
       "evidence": {
@@ -3922,7 +3922,7 @@
       "file": "native/mersey_props.inc",
       "symbol": "puddle",
       "type": "clutter",
-      "interior": null,
+      "interior": "No separate interior. Removable wet patches along the road edge.",
       "exterior": "Removable wet patches along the road edge.",
       "status": "Hit test passed",
       "evidence": {
@@ -3950,7 +3950,7 @@
       "file": "native/mersey_props.inc",
       "symbol": "tag",
       "type": "clutter",
-      "interior": null,
+      "interior": "No separate interior. Painted brickwork.",
       "exterior": "Painted brickwork.",
       "status": "Hit test passed",
       "evidence": {
@@ -3978,7 +3978,7 @@
       "file": "native/mersey_props.inc",
       "symbol": "billboard",
       "type": "clutter",
-      "interior": null,
+      "interior": "No separate interior. Printed placards.",
       "exterior": "Printed placards.",
       "status": "Hit test passed",
       "evidence": {
@@ -4006,7 +4006,7 @@
       "file": "native/mersey_props.inc",
       "symbol": "publicArt",
       "type": "clutter",
-      "interior": null,
+      "interior": "No separate interior. Bronze figure and plaque on a stone plinth.",
       "exterior": "Bronze figure and plaque on a stone plinth.",
       "status": "Hit test passed",
       "evidence": {
@@ -4034,7 +4034,7 @@
       "file": "native/mersey_props.inc",
       "symbol": "publicArt",
       "type": "clutter",
-      "interior": null,
+      "interior": "No separate interior. Raised bowl and glass-like arcs of water.",
       "exterior": "Raised bowl and glass-like arcs of water.",
       "status": "Hit test passed",
       "evidence": {
