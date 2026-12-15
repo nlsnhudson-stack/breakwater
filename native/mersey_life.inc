@@ -1,47 +1,41 @@
 namespace HavenLife {
 static float cycle(float age,float period){return age-period*fl(age/period);}
-static V track(int route,float t,float x){
- if(route<8){
-  float s=cycle(t*24+route*1590+x,12720);
-  if(s<3000)return {-1500+s,7.42f,-1680};
-  if(s<6360)return {1500,7.42f,s-4680};
-  if(s<9360)return {7860-s,7.42f,1680};
-  return {-1500,7.42f,11040-s};
- }
- if(route==8){
-  float q=cycle(t*.048f,16),step=fl(q),u=clamp((q-step-.18f)*1.22f,0,1);
-  float f=step+u*u*(3-2*u);
-  return {-300,-7.21f,48+480*(4-ab(f-8))+x*(q<8?1.f:-1.f)};
- }
- if(route==9){
-  float s=cycle(t*21,4060),d=2030-ab(s-2030)+x*(s<2030?1.f:-1.f);
-  return {-776,.30f+7.12f*clamp((d+24)/144,0,1),392-d};
- }
- float q=cycle(t*26,3000),d=1500-ab(q-1500)+x*(q<1500?1.f:-1.f);
- return {(route==10?-1.f:1.f)*(1525+d),7.42f,840};
-}
+#include "mersey_transit_ride.inc"
 static void transit(){
- using namespace Actors;float t=simTick/60.f;
- for(int i=0;i<12;i++){
-  auto point=[i,t](float x){return merseyOrigin+track(i,t,x);};
+ using namespace Actors;
+ for(int i=0;i<Routes::trains;i++){
+  auto run=service(i);
+  auto point=[&](float x){return merseyOrigin+run.at(x);};
   V p=point(0),v=p-camera.eye;float d=dot(v,v);
   if(d>1900*1900||!inView(v,29,d))continue;
-  TrainClock clock={};clock.side=-1;
-  if(i==8)clock.opening=clamp(1.f-ab(cycle(t*.048f,1)-.09f)*13,0,1);
+  TrainClock clock={};clock.side=Routes::side(i);
+  clock.opening=run.open;clock.closed=doors(run);
   State a={};a.p=p;a.dir=norm(point(1)-p);
-  trainCars({},{0,i==8?5u:6u,i==8?0x1a4386u:0x28524eu,U(53+i),0},a,d<260*260,clock,point);
+  U stripe=i==8?0x1a4386u:Routes::central(i)?0x8d2530u:0x28524eu;
+  trainCars({},{0,i==8?5u:6u,stripe,U(53+i),0},a,d<260*260,clock,point);
   ++vehicles;
  }
- for(int j=0;j<32;j++){
-  bool inland=j<8;float s=cycle(t*(inland?4:8)+j*(inland?486:769),inland?1944.f:9600.f);
-  float dir=j&1?-1.f:1.f;
-  V p=merseyOrigin+V{inland?dir*23:dir*(s-4800),-1.19f+.06f*sinf(t*1.3f+j),inland?2995+dir*(s*.5f-486):3570.f+(j%5)*121};
+ float t=simTick/60.f;
+ for(int j=0;j<Routes::boats;j++){
+  auto route=Routes::ship(j,t);
+  V p=merseyOrigin+route.p,f=route.dir;
   float d=dot(p-camera.eye,p-camera.eye);
   if(d>3100*3100||!inView(p-camera.eye,56,d))continue;
-  V f=inland?V{0,0,dir}:V{dir,0,0};
-  State a={};a.p=p;a.dir=f;a.speed=inland?4:8;
+  State a={};a.p=p;a.dir=f;
   Model model={p,f,{-f.z,0,f.x},atan2f(-f.z,f.x)};
-  Passage::draw(model,a,j,d);++vehicles;
+  // Passage's default foam is at the Thames datum. Track the estuary
+  // water level instead, with a shorter wake inside the launch pool.
+  int vessel=Routes::vessel(j);
+  Passage::draw(model,a,vessel,d);++vehicles;
+  if(d>730*730)continue;
+  auto id=Passage::boats[vessel].type;
+  float half=Passage::length[id],beam=Passage::beam[id];
+  model.p.y=-1.135f;
+  for(int s=-1;s<=1;s+=2)for(int i=0;i<14;i++){
+   float u=cycle(i/14.f+t*.55f,1),wave=sinf(u*29+s*1.53f+j)*.116f;
+   model.part(-half*(.67f+u*(j<8?1.f:2.64f)),wave*.27f,beam*s*(.85f+u*1.5f)+wave,
+       .134f*half,.018f,.12f+beam*.207f*(1-u),u>.6f?0x638f90:0xb6d5ce);
+  }
  }
 }
 // Pedestrian paths follow the inland half of the pavement. Their phase is
