@@ -5,18 +5,21 @@ struct Pattern {float size;int delay,n,stride;};
 constexpr Pattern kits[]={
  {.21f,0,1,0}, {1.14f,0,1,0}, {1.56f,30,1,0}, {1.47f,135,1,0},
  {.79f,23,1,0}, {.34f,32,5,9}, {1.23f,45,1,0}, {1.29f,-1,1,0},
- {0,0,0,0}, {.29f,4,7,0}, {1.41f,22,1,0}, {.49f,22,4,13}
+ {0,0,0,0}, {.29f,4,7,0}, {1.41f,22,1,0}, {.49f,22,4,13},
+ {0,0,0,0}, {.32f,12,3,14}, {.24f,9,6,3}, {.105f,0,1,0},
+ {.24f,12,3,10}, {.20f,7,7,5}
 };
+constexpr int kitCount=sizeof(kits)/sizeof(kits[0]);
 // Use the uncommitted tail of the existing tear array as reservations.
 // Only [0,tears) are ever holes. A real collision can pre-empt any
 // reservation. No live pointer, slot ID or absolute world clock is saved.
 // A negative extent tags (kit, surface), y counts down, z is the scale.
 struct Mark {V p;int kind,face;float size;};
 static bool read(const Tear& t,Mark& m){
- if(!(t.h.x<=-1&&t.h.x>=-132&&t.h.y>=-2&&t.h.y<=256&&t.h.z>=.1f&&t.h.z<=2.5f&&len(t.p)<80))return false;
+ if(!(t.h.x<=-1&&t.h.x>=-11*kitCount&&t.h.y>=-2&&t.h.y<=256&&t.h.z>=.04f&&t.h.z<=5.f&&len(t.p)<80))return false;
  int id=int(-t.h.x)-1;
  m={t.p,id/11,id%11,t.h.z};
- return -t.h.x==float(id+1)&&t.h.y==int(t.h.y)&&m.kind!=8&&(t.h.y>=0||m.kind==7);
+ return -t.h.x==float(id+1)&&t.h.y==int(t.h.y)&&kits[m.kind].n>0&&(t.h.y>=0||m.kind==7);
 }
 static int room(const State& a){
  Mark m;
@@ -160,10 +163,10 @@ static bool target(const State& a,const Seat& s,Mark& m,int& seat,V& point){
  if(seat>=0||m.face<6)point=deformed(a,point);
  return true;
 }
-static bool tapSeat(State& a,int item,V dir){
+static bool tapSeat(State& a,int item,V dir,float gain){
  V p=centreOfSeat[a.model][item];auto q=a.orient();
  int before=a.looseCount;
- loosenSeat(p,a.v+q.rotate(dir)*11.f);
+ loosenSeat(p,a.v+q.rotate(dir)*(11.f*gain));
  if(a.looseCount==before){notice("No more loose fittings available");return false;}
  // The fitting list is kept in index order. Use the inserted body's
  // actual velocity, including movement of its mount, for the reaction.
@@ -248,7 +251,7 @@ static void apply(State& a,const Mark& m){
 static bool cabinKitTarget06(const State& a,int who,V& world){
  if(!a.exists||U(who)>1||!a.walkers[who].inside)return false;
  int k=who?Toy::guestSelected:Toy::selected;
- if(U(k)>=12)return false;
+ if(U(k)>=CabinKit06::kitCount||k==12)return false;
  CabinKit06::Mark m={{},k,-1,0};int seat;V p;
  if(!CabinKit06::target(a,a.walkers[who],m,seat,p))return false;
  world=a.p+a.orient().rotate(p);
@@ -331,12 +334,17 @@ static bool cutFromSeat(Seat& s){
  using namespace CabinKit06;
  auto& a=currentAir();
  if(!s.inside||replay||pause||help)return false;
- int k=&s==&a.walkers[1]?Toy::guestSelected:Toy::selected;
- if(U(k)>=12){notice(k==12?"Leave the aircraft to use Plane run":"Use this toy outside the aircraft");return false;}
- if(k==8)k=7;
+ int who=&s==&a.walkers[1];
+ int equipped=who?Toy::guestSelected:Toy::selected;
+ if(U(equipped)>=kitCount)return false;
+ if(equipped==12){notice("Leave the aircraft to use Plane run");return false;}
+ int k=equipped==8?7:equipped;
+ float gain=Toy::power(who,equipped)/100.f;
  auto head=basis(s.yaw,s.pitch,0);
  auto& pattern=kits[k];
- float size=pattern.size*(k==0?1.f:clamp(.78f+.055f*radius,.81f,1.54f));
+ // Store the effective panel size in the reservation itself. It survives
+ // loading a save or changing the slider while a pattern is in flight.
+ float size=pattern.size*(k==0||k==15?1.f:clamp(.78f+.055f*radius,.81f,1.54f))*gain;
  Mark centre={{},k,-1,size};
  int item;V point;
  bool hit=target(a,s,centre,item,point);
@@ -353,19 +361,35 @@ static bool cutFromSeat(Seat& s){
   }
  }
  if(!hit){
-  if(beyondCabin07(s,k))return true;
+  if(beyondCabin07(s,equipped))return true;
   if(k!=1&&k!=2)notice("Aim at an intact panel or fitting");
   return k==1||k==2;
  }
- if(item>=0)return tapSeat(a,item,-head.z);
+ if(item>=0)return tapSeat(a,item,-head.z,gain);
  int accepted=0;
  for(int i=0;i<pattern.n;i++){
   Mark m=centre;
+  if(k==17&&i==6)m.size*=1.5f;
   if(pattern.n>1&&centre.face<6){
    V n=normal(m.face),right=head.x;
-   if(k==9&&i)right=right*cosf(i*2.4f)+head.y*sinf(i*2.4f);
-   float offset=k==9?(i?size*2.6f:0):(i-.5f*(pattern.n-1))*size*2.14f;
-   m.p+=norm(right-n*dot(right,n))*offset;
+   if(k>=13){
+    // Work in the panel plane so looking down still draws a round flower.
+    V axis=right-n*dot(right,n);
+    if(len(axis)<.01f)axis=cross(head.y,n);
+    axis=norm(axis);
+    V up=norm(cross(n,axis));
+    if(dot(up,head.y)<0)up=-up;
+    if(k==13)m.p+=axis*((i-1)*2.14f*size);
+    if(k==16)m.p+=(up*1.75f+axis*.94f)*(size*i);
+    if((k==14&&i)||(k==17&&i<6)){
+     float angle=k==14?(i-1)*1.25663706f:i*1.04719755f;
+     m.p+=(axis*sinf(angle)+up*cosf(angle))*(size*2.25f);
+    }
+   }else{
+    if(k==9&&i)right=right*cosf(i*2.4f)+head.y*sinf(i*2.4f);
+    float offset=k==9?(i?size*2.6f:0):(i-.5f*(pattern.n-1))*size*2.14f;
+    m.p+=norm(right-n*dot(right,n))*offset;
+   }
    auto c=cabinAt07(a.model,s.local);
    if(ab(m.p.x)>c.half+.01f||m.p.y<c.floor-.01f||m.p.y>c.floor+c.ceiling+.01f||
       m.p.z<c.z0-.01f||m.p.z>cabinEnd[a.model]+.01f||emptySkin(m.p))continue;
@@ -378,11 +402,11 @@ static bool cutFromSeat(Seat& s){
   if(pattern.delay==0){
    apply(a,m);
   }else{
-   a.hole[slot]={m.p,{-float(1+k*11+m.face),k==7 && &s==&a.walkers[1]?-2.f:float(pattern.delay+i*pattern.stride),size}};
+   a.hole[slot]={m.p,{-float(1+k*11+m.face),k==7&&who?-2.f:float(pattern.delay+i*pattern.stride),m.size}};
   }
   ++accepted;
  }
  if(!accepted){notice("No space for another opening");return false;}
- notice(k==7?"Star placed    /    D-pad Right to release":Toy::names[k]);
+ if(k!=15)notice(k==7?"Star placed    /    D-pad Right to release":Toy::names[k]);
  return true;
 }

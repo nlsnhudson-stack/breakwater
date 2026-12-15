@@ -39,7 +39,7 @@ static int impact(const Command& cmd){
  float force=blast?clamp(10+radius*6,13,65):clamp(mx(2*len(cmd.d),10+radius*4),4,55);
  int hits=0;float nearest=.55f;int direct=-1;
  for(int i=Actors::nFleet;i<Actors::nAgents;i++){
-  auto& a=Actors::states[i];if(a.hidden||C::dead(a))continue;
+  auto& a=Actors::states[i];if(a.hidden||(C::dead(a)&&(!blast||C::missing(a))))continue;
   V p=a.p+V{0,clamp(cmd.p.y-a.p.y,.15f,C::down(a)?.35f:1.65f),0};
   V d=p-cmd.p;float r2=dot(d,d);
   if(blast){
@@ -48,7 +48,7 @@ static int impact(const Command& cmd){
    hits+=C::hit(i,cmd.p,norm(d+V{0,.32f,0})*s,s,C::Blast);
   }else if(r2<nearest*nearest){nearest=__builtin_sqrtf(r2);direct=i;}
  }
- if(blast)hits+=S::blast(cmd.p,radius,force);
+ if(blast)hits+=S::blast(cmd.p,radius,force,visible);
  else{
   V v=len(cmd.d)>.01f?norm(cmd.d)*force:V{0,force,0};
   if(direct>=0)hits+=C::hit(direct,cmd.p,v,force,C::Direct);
@@ -61,31 +61,54 @@ static void drive(V prior,float dt,float entry);
 // Optional section before the variable-length marine data. A file without
 // the marker leaves venue staff at their original positions.
 static Actors::State pending[Actors::Passage::nStaff];
+static Phys::Pool<C::Loose> loose;
+static void copyParts(Phys::Pool<C::Loose>& dst,Phys::Pool<C::Loose>& src){
+ dst.need(src.n);dst.n=src.n;
+ if(src.n)memcpy(dst.v,src.v,src.n*sizeof(C::Loose));
+}
 static bool recorded;
 constexpr U magic=0x3146504e;
 static void remember(){
  recorded=active()&&S::ready;
- if(recorded)memcpy(pending,S::states,sizeof pending);
+ if(recorded){memcpy(pending,S::states,sizeof pending);copyParts(loose,C::extra);}
 }
 static bool write(H file){
  if(!active())return true;
  if(!S::ready)S::reset();
- U header[2]={magic,sizeof pending};
- return put(file,header,sizeof header)&&put(file,S::states,sizeof pending);
+ U bytes=U(C::extra.n*sizeof(C::Loose));
+ U header[2]={magic,U(sizeof pending)+bytes};
+ return put(file,header,sizeof header)&&put(file,S::states,sizeof pending)&&
+        (!bytes||put(file,C::extra.v,bytes));
 }
 static bool read(H file,const char* path){
  recorded=false;
- if(!active()||Save06::atPayloadEnd(file,path))return true;
+ if(!active())return true;
+ if(Save06::atPayloadEnd(file,path))return !C::expected;
  U pos=SetFilePointer(file,0,nullptr,1),header[2];
  if(pos==0xffffffffu||!get(file,header,sizeof header))return false;
- if(header[0]!=magic)return SetFilePointer(file,long(pos),nullptr,0)==pos;
- if(header[1]!=sizeof pending||!get(file,pending,sizeof pending))return false;
- for(auto& a:pending)if(!S::valid(a))return false;
+ if(header[0]!=magic)return !C::expected&&SetFilePointer(file,long(pos),nullptr,0)==pos;
+ if(header[1]<sizeof pending||!get(file,pending,sizeof pending))return false;
+ for(auto& a:pending)if(!S::valid(a)||!C::claim(a))return false;
+ // Old payloads end exactly at the last venue state. Never consume
+ // following marine data unless the byte count and references agree.
+ U bytes=header[1]-sizeof pending;
+ if(bytes!=C::expected*sizeof(C::Loose))return false;
+ for(int i=0;i<C::expected;i++)if(!C::slots[i])return false;
+ loose.need(C::expected);loose.n=C::expected;
+ if(bytes&&!get(file,loose.v,bytes))return false;
+ for(int i=0;i<loose.n;i++)
+  if(!(Actors::sq(loose[i].p)<1.e9f)||loose[i].speed>=(1u<<30))return false;
  recorded=true;return true;
 }
 static void restore(){
  if(recorded&&active()){
-  memcpy(S::states,pending,sizeof pending);S::restored();
+  memcpy(S::states,pending,sizeof pending);copyParts(C::extra,loose);S::restored();
+ }else if(active()&&C::extra.n){
+  // Pre-venue saves replace replayed walkers with their original transit
+  // poses. Only staff still own parts created while replaying those edits.
+  loose.n=0;
+  for(auto& a:S::states)if(auto p=C::second(a))a.stride=float(1+loose.add(*p));
+  copyParts(C::extra,loose);
  }
  recorded=false;
 }

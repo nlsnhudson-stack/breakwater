@@ -6,6 +6,9 @@ enum Action {GO=1,PREV,NEXT,TOGGLE,OPTIONS,GUIDE,EXIT,BACK,RESUME,SANDBOX,ATLAS,
 static_assert(FUN_CAR_T<START);
 int page,stack[8],depth,choice=2,start=0,question,offset;
 bool titleMode,guestMap06;int launchFor;
+static int owner;
+bool localPanel(){return split&&page&&!titleMode&&!replay;}
+bool blocks(int seat){return page&&(!localPanel()||seat==owner);}
 constexpr U paper=0xfff8e9,pale=0xc7dbeb,fire=0xff6a30,peach=0xff995e,ink=0x0b1925;
 const char* cars[]={"Sports","Black cab","Estate","SUV","Saloon","Coupe","Van","Police","Bus"};
 const char* starts[]={"Approach","Runway","City flyby","Landing","On foot","Drive"};
@@ -60,8 +63,9 @@ static bool writeBellPrefs(){
 void open(int to,bool nested=false){
  if(to==HOME||to==SETTINGS)readBellPrefs();
  if(nested&&depth<8)stack[depth++]=page;else depth=0;
- if(to==KIT)launchFor=0;
- if(to==MAP||to==NONE||to==HOME)guestMap06=false;
+ if(!page&&!nested&&to!=WHEEL)owner=split&&!hostInput06()&&!pressed[27]&&!pressed['P']&&!pressed['Z']&&!pressed[9]&&!pressed[114]&&!pressed[115]&&!pressed['R'];
+ if(to==KIT)launchFor=split?owner:0;
+ if(to==MAP||to==NONE||to==HOME)guestMap06=to==MAP&&split&&!titleMode&&owner;
  if(to==HOME)titleMode=true;
  if(to==NONE){
   if(titleMode&&!replay&&!Flight::active()&&!Flight::book.start[0].valid)Flight::storeGround(0);
@@ -91,7 +95,7 @@ void vehicle(int i){
  if(merseyMode){constexpr int types[]={14,7,2,4,1,0,5,11,8};merseySelectCar(types[i]);return;}
  if(streetMode){streetSelectCar(i);return;}
  watching=false;
- if(Flight::active())Flight::leave();alight();motorChoice=i;motorReset();
+ if(Flight::active())Flight::leave();if(user.mode==2)londonParkCar();alight();motorChoice=i;motorReset();
  if(!groundUser(user.eye,2)){spot(1);groundUser(user.eye,2);}
  notice(user.mode==2?cars[i]:"Find an open road");
 }
@@ -264,10 +268,11 @@ void act(int id){
  }
 }
 bool under(Button b){
- float x=mouseX*widthUI/W,y=mouseY*heightUI/Ht;
+ float x=wheelX(),y=wheelY();
  return x>=b.x&&x<b.x+b.w&&y>=b.y&&y<b.y+b.h;
 }
 bool hostInput06(){
+ if(localPanel())return owner==0;
  if(page==WHEEL)return wheelOwner==0;
  return !!(host06.buttons&~hostPrior06.buttons)||(!pad.buttons&&(ab(axisPad(host06.lx))+ab(axisPad(host06.ly))>.48f));
 }
@@ -332,8 +337,15 @@ bool handle(){
  if(pressed[13]||tap(4096))act(list[focus].id);
  return true;
 }
+static bool paintingMenu;
 void project(){
- paint2d();widthUI=mx(1600,900.f*W/Ht);heightUI=widthUI*Ht/W;
+ paint2d();int viewport=W;float minimum=1600;
+ if(localPanel()&&paintingMenu){
+  viewport=W/2;
+  minimum=page==WHEEL?778:page==HELP||page==SHOPS?1044:page==PAUSE||page==SETTINGS?1008:862;
+  glViewport(owner*viewport,0,viewport,Ht);glEnable(0xc11);glScissor(owner*viewport,0,viewport,Ht);
+ }
+ widthUI=mx(minimum,900.f*viewport/Ht);heightUI=widthUI*Ht/viewport;
  glMatrixMode(0x1701);glLoadIdentity();glOrtho(0,widthUI,heightUI,0,-1,1);glMatrixMode(0x1700);
 }
 void button(int id,int x,int y,int w,int h,const char*label,bool active=false,bool primary=false,float size=20){
@@ -382,7 +394,7 @@ void home(){
  button(FULL,w-845,y+35,180,47,fullScreen?"Windowed":"Fullscreen");
  button(TOGGLE,w-658,y+35,188,47,split?"Leave split screen":"Start split screen",split);
  button(GUIDE,w-462,y+35,140,47,"Controls");button(OPTIONS,w-314,y+35,140,47,"Settings");button(EXIT,w-166,y+35,94,47,"Exit");
- text(x,y+863,"Q / E    Aircraft       Enter    Play       Tab    Controls",17,pale);
+ text(x,y+863,"LB / RB    Aircraft      Cross / A    Select      Square / X    Controls",17,pale);
  quad(w-544,y+779,472,86,ink,.87f);
  bool haven=keyboard?homeAction()==START_HAVEN:under(list[1])||(!under(list[0])&&merseyMode);
  sprintf(s,"%s    /    %s",haven?"KINGSHAVEN":"LONDON",times[timeId()]);text(w-97,y+811,s,16,peach,MONO,2);
@@ -400,7 +412,8 @@ void panel(){
  const char* heading=page==LONDON_STARTS?"BREAKWATER    /    LONDON":(merseyMode||page==ARRIVALS)?"BREAKWATER    /    KINGSHAVEN":
    skiptonMode?"BREAKWATER    /    SKIPTON":streetMode?"BREAKWATER    /    BELL STREET":"BREAKWATER    /    LONDON";
  text(x,y+(session?16:24),heading,16,peach,MONO);
- const char* title[]={"","","PAUSED","SANDBOX","CONTROLS","SETTINGS","TRAVEL","SHOP DIRECTORY","CONFIRM","","SPAWN & TEST","CHOOSE A START","PLAY LONDON"};
+  text(x+w,y+(session?16:24),localPanel()?(owner?"P2    Stick / D-pad   Move    Cross / A   Select    Circle / B   Back":"P1    Stick / D-pad   Move    Cross / A   Select    Circle / B   Back"):"Stick / D-pad   Move    Cross / A   Select    Circle / B   Back",16,paper,BODY,2,w-240);
+ const char* title[]={"","",localPanel()?"MENU":"PAUSED","SANDBOX","CONTROLS","SETTINGS","TRAVEL","SHOP DIRECTORY","CONFIRM","","SPAWN & TEST","CHOOSE A START","PLAY LONDON"};
  text(x,y+(session?85:99),title[page],session?63:69,paper,HEAD);
  int half=w/2-5;
  if(page==PAUSE){
@@ -455,7 +468,7 @@ void panel(){
   }else text(x,top+285,replay?"Esc resumes the replay.":"On a controller, press Circle or B during play to return to your start or approach.",20,pale,BODY,0,w);
  }else if(page==KIT){
   text(x,y+147,split&&launchFor?"01   /   P2 ARCADE TOOLS     +     F6   QUICK WHEEL":"01   /   P1 ARCADE TOOLS     +     F5   QUICK WHEEL",16,peach,MONO);
-  for(int i=0;i<toolCount;i++)button(WEAPON+i,x+150*(i%5),y+162+47*(i/5),142,40,Toy::names[i],(split&&launchFor?Toy::guestSelected:Toy::selected)==i);
+  for(int i=0;i<toolCount;i++)button(WEAPON+i,x+125*(i%6),y+162+47*(i/6),117,40,Toy::names[i],(split&&launchFor?Toy::guestSelected:Toy::selected)==i);
   button(SANTA,x+450,y+54,142,40,watching?"Free view":"Find Santa");
   button(FLYBY,x+600,y+54,142,40,Sleigh::live.crashed?"Sky patrol":"Santa fly-by");
   text(x,y+330,"02   /   PLACE VEHICLE",16,peach,MONO);
@@ -471,7 +484,7 @@ void panel(){
   button(PLAYER2,x+131,y+591,125,43,"Pilot 2",launchFor==1);
   button(TRAFFIC,x+262,y+591,140,43,"Find traffic");
   button(FORMATION,x+408,y+591,144,43,"P2 alongside");
-  text(x,y+688,"F7   Launch P2     /     Y   Board P1",15,pale,MONO);
+  text(x,y+688,"R1 / RB   Wheel      Triangle / Y   Damage",15,pale,MONO);
  }else if(page==MAP){
   text(x,y+150,guestMap06?"01   /   P2 TRAVEL":"01   /   LONDON STOPS",16,peach,MONO);
   for(int i=0;i<12;i++)button(PLACE+i,x+(i%3)*251,y+173+i/3*73,242,62,places[i]);
@@ -551,7 +564,7 @@ void panel(){
                    NpcDensity06::enabled,Fire06::enabled,Cars06::enabled,Save06::enabled};
   for(int i=0;i<8;i++)row(ids[i],engine,y+244+i*53,labels[i],nullptr,on[i]);
   quad(x,y+686,w,1,0x314858);
-  text(x,y+733,"Arrow keys to move     /     Enter to select",19,pale);
+  text(x,y+733,"D-pad or stick    Move    /    Cross or A    Select",19,pale);
  }else if(page==HELP){
   const char* lines[]={
    "WASD    Move or drive      Shift    Faster","Right drag or arrows    Look around","F    Walk / fly      Q / E    Down / up","V    Enter or exit car      Space    Jump / brake","G    Bus, boat, train or lift      PgUp / Dn    Floor","1 - 9    Visit places      5    Live collapse","F5 / F6   Wheels     Z    Sandbox     M    Map","Click or X    Use tool      Wheel    Size","T    Collapse building      B    Slow motion","Ctrl F5   Save     F9   Load     Ctrl F6   Replay","P / Esc    Pause      F11    Fullscreen",
@@ -561,15 +574,19 @@ void panel(){
    text(col,y+195+i%11*40,lines[i],20,paper,BODY,0,443);
   }
   text(x,y+638,"Circle   Restart approach / start      Select   Next landmark",20,peach,BODY,0,w-180);
-  text(x,y+673,"R1   Kit    RT   Place star    D-pad Right   Release    Down   Join",19,paper,BODY,0,w-180);
+  text(x,y+673,"R1 / RB   Wheel     Triangle / Y   Damage     R2 / RT   Use",19,paper,BODY,0,w-180);
  }else if(page==CONFIRM){
   text(x,y+197,question==EXIT?"Exit Breakwater?":"Restore the original city?",32,paper,COND);
   text(x,y+246,"Unsaved changes will be lost.",22,pale);
   button(BACK,x,y+325,w,65,"Cancel");button(ACCEPT,x,y+404,w,65,question==EXIT?"EXIT GAME":"RESET CITY",false,true,26);
  }
- if(page!=PAUSE&&page!=CONFIRM)button(BACK,x+w-169,y+(page==SETTINGS?702:643),169,48,"Back    Esc");
+ if(page!=PAUSE&&page!=CONFIRM)button(BACK,x+w-169,y+(page==SETTINGS?702:643),169,48,"Circle / B   Back");
 }
-void paint(){project();count=0;if(page==HOME)home();else if(page==WHEEL)wheelPaint();else panel();glDisable(0xbe2);}
+void paint(){
+ paintingMenu=true;project();count=0;
+ if(page==HOME)home();else if(page==WHEEL)wheelPaint();else panel();
+ paintingMenu=false;glDisable(0xbe2);glDisable(0xc11);glViewport(0,0,W,Ht);
+}
 void hudPaint(float fps){
  project();if(!hud){glDisable(0xbe2);return;}
  int w=int(widthUI),h=int(heightUI);char line[200];

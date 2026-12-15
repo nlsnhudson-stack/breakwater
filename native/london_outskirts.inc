@@ -210,13 +210,21 @@ static int parked,bays,gardens,allotments,glasshouses;
 // Preserve both the source row indices and the global fixture sequence.
 struct ParkingRows {int first,end;};
 static ParkingRows parkingRows[10000];
+// Stable dense indexes for dormant actor slots. The ordinary fixture
+// sequence also contains planters, bay markings and garden furniture.
+struct ParkingBay {int owner,kind;V foot,dir;};
+static ParkingBay parkingBays[256];
 static void park(F a,int turn,int seed){
  int start=length;
  // Use the cuttable parked fleet, not an actor on a stopped route. Keep
  // the two smaller silhouettes and scale the track for the residential bays.
  while(hash(seed)%3==2)seed++;
- Haven::Grounds::parked(a.sub(0,0,0,turn).item(),seed);
+ F car=a.sub(0,0,0,turn).item();
+ Haven::Grounds::parked(car,seed);
  if(fixture<=160000||fixture>=170000)fail("London parking owner");
+ if(parked>=int(sizeof parkingBays/sizeof *parkingBays))fail("London parking capacity");
+ // Grounds uses positive local z for the headlamps and white plate.
+ parkingBays[parked]={fixture,hash(seed)%3==0?11:0,car.o,{float(car.dz),0,-float(car.dx)}};
  parkingRows[fixture-160000]={firstRow+start,firstRow+length};
  for(int r=start;r<length;r++){
   auto& b=out[r];

@@ -81,7 +81,8 @@ static bool dangerAt(int id){
    float across=dot(side,d),along=dot(car.dir,d),edge=halfWidth(type),front=halfLength(type);
    if(ab(across)>edge+.24f||along<-front)return false;
    if(along<front+.16f&&ab(across)<edge+.14f&&car.speed>=4.f){
-    return Casualties::hit(id,a.p+V{0,.76f,0},car.dir*car.speed,car.speed,Casualties::Vehicle);
+    return Casualties::hit(id,a.p+V{0,.76f,0}-side*clamp(across,-.18f,.18f),
+                           car.dir*car.speed,car.speed,Casualties::Vehicle);
    }
    if(along>0&&along-front<mn(9.f,car.speed*.57f)){
     // A sideways escape clears the lane faster than running ahead.
@@ -102,7 +103,7 @@ static bool dangerAt(int id){
    if(force>=4&&Phys::together(q-torso,h+V{.19f,.84f,.19f})){
     V normal;float depth;
     if(Phys::intersect(q-torso,b.r,part.h,Phys::flat,{.19f,.84f,.19f},normal,depth))
-     return Casualties::hit(id,{a.p.x,clamp(q.y,a.p.y+.08f,a.p.y+1.66f),a.p.z},b.v,force,Casualties::Debris);
+     return Casualties::hit(id,Casualties::debrisContact(a,q),b.v,force,Casualties::Debris);
    }
    if(t>0&&Phys::together(torso-q-b.v*t,h+V{.83f,1.52f,.83f}))alert(id,q+b.v*t,2.87f);
   }

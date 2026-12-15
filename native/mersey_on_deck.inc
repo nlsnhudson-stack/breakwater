@@ -3,7 +3,7 @@
 struct Walker {int deck;V foot;float yaw,pitch;};
 namespace OnDeck {
 struct Landing {const char* name;V foot;float yaw,pitch;};
-constexpr Landing stops[3][6]={
+constexpr Landing stops[Kit::oceanCount][6]={
  {
   {"Dining room",     {-16.5f,4.8f, 1.05f},  .53f,-.16f},
   {"Saloon bar",      {-28.f, 8.2f, 3.1f },  .58f,-.12f},
@@ -25,6 +25,13 @@ constexpr Landing stops[3][6]={
   {"Crew mess",      {   .4f,1.45f,0},  -.91f,-.29f},
   {"Foredeck",       { 10.8f,1.45f,0},  3.14f, .08f},
   {"Wheelhouse",     {    4.f,1.45f,0}, 0.f,-.22f}
+ },{
+  {"Grand saloon",   {-15.f,  8.2f,  .48f},  .22f,-.12f},
+  {"Staterooms",     {  3.f,  4.8f,  .64f}, 1.57f,-.18f},
+  {"Reading room",   {-20.f, 11.6f, 1.15f},  .52f,-.18f},
+  {"Promenade",      { -9.f, 11.6f,-9.36f},  .04f,-.11f},
+  {"Boat deck",      { 31.f, 15.f,  -5.9f}, 2.98f, .14f},
+  {"Wheelhouse",     { 34.f, 18.4f,  1.6f}, -.29f,-.13f}
  }
 };
 constexpr int count=int(sizeof(stops[0])/sizeof(Landing));
@@ -71,7 +78,7 @@ static bool validWalker(const Walker& w,int vessel){
  if(!w.deck)return w.foot.x==0&&w.foot.y==0&&w.foot.z==0&&w.yaw==0&&w.pitch==0;
  if(!OnDeck::ocean(vessel)||w.deck<1||w.deck>OnDeck::count)return false;
  int k=vessel-Kit::first;
- return ab(w.foot.x)<Kit::length[k+6]&&ab(w.foot.z)<Kit::beam[k+6]&&
+ return ab(w.foot.x)<Kit::length[Kit::craft(vessel).type]&&ab(w.foot.z)<Kit::beam[Kit::craft(vessel).type]&&
   ab(w.foot.y-OnDeck::stops[k][w.deck-1].foot.y)<.005f&&
   ab(w.yaw)<16384&&ab(w.pitch)<=1.571f;
 }

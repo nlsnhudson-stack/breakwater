@@ -38,10 +38,10 @@ static float power(const Damage& d){
  return sunk(d)||parted(d)?0:(1-d.engine)*clamp(1.25f-2.18f*wet,0,1);
 }
 static bool valid(const Damage& d,int vessel){
- if(U(vessel)>=Passage::nShips+3||d.count>maxCuts||d.gone>1)return false;
+ if(U(vessel)>=Passage::nShips+MarineKit::oceanCount||d.count>maxCuts||d.gone>1)return false;
  if(!(d.age>=0&&d.age<120&&d.strain>=0&&d.strain<2&&ab(d.seam)<=24&&
       ab(d.hinge)<=24&&ab(d.bias)<=1&&d.prior<=d.count))return false;
- if(parted(d)&&(!d.prior||vessel<Passage::nShips||vessel>=Passage::nShips+2))return false;
+ if(parted(d)&&(!d.prior||vessel<Passage::nShips||vessel==Passage::nShips+2))return false;
  for(auto& e:d.end)if(!(e.draft>=-14&&e.draft<155&&ab(e.down)<8&&ab(e.tilt)<1.56f&&
                          ab(e.spin)<4&&ab(e.roll)<1.56f&&ab(e.rock)<4))return false;
  for(U i=0;i<d.count;i++){
@@ -113,15 +113,52 @@ constexpr Hold holds[]={
  {-49.f,38.f,-3.06f,3.70f,0,7.0f},
  {-10.27f,8.27f,-1.30f,1.24f,0,2.17f}
 };
+// Volume below a horizontal plane in a heeled rectangular compartment.
+// Height is a sum of three uniform distances along the projected axes.
+// Integrate over the two short axes and use symmetry above half full.
+struct Sounding {
+ float mid,a,b,c;
+ Sounding(V centre,V size,const Frame& f):mid(f.at(centre).y),
+  a(ab(f.s)*size.x),b(ab(f.c*f.a)*size.y),c(ab(f.c*f.b)*size.z){
+  auto order=[](float& x,float& y){if(x<y){float t=x;x=y;y=t;}};
+  order(a,b);order(b,c);order(a,b);
+ }
+ float span()const{return .5f*(a+b+c);}
+ float fraction(float y)const{
+  float t=span()-ab(y-mid);
+  if(t<=0)return y>mid?1:0;
+  float value;
+  if(t>=b+c)value=(t-.5f*(b+c))/a;
+  else{
+   // Average the quadratic ramp over the shortest axis. A zero
+   // projection is the upright limit, without division by zero.
+   auto curve=[&](float x){
+    if(x<=0)return 0.f;
+    if(x<c)return x*x*x/(3*c);
+    return x*(x-c)+c*c/3;
+   };
+   value=(curve(t)-curve(t-b)-curve(t-a))/(2*a*b);
+  }
+  value=clamp(value,0,.5f);
+  return y>mid?1-value:value;
+ }
+ float level(float fill)const{
+  if(fill<=0)return mid-span();
+  if(fill>=1)return mid+span();
+  float linear=mid+a*(fill-.5f);
+  if(ab(linear-mid)<=a-span())return linear;
+  float lo=mid-span(),hi=mid+span();
+  for(int i=0;i<16;i++){
+   float y=(lo+hi)*.5f;
+   if(fraction(y)<fill)lo=y;else hi=y;
+  }
+  return (lo+hi)*.5f;
+ }
+};
 struct Room {
  V lo,hi;
- // A horizontal surface through the projected volume. The lowest
- // corner wets first, the highest corner is the last to go under.
- float level(const Frame& f,float amount)const{
-  V centre=f.at((lo+hi)*.5f),r=(hi-lo)*.5f;
-  float span=ab(f.s)*r.x+f.c*(f.a*r.y+ab(f.b)*r.z);
-  return centre.y+(2*amount-1)*span;
- }
+ Sounding sounding(const Frame& f)const{return Sounding((lo+hi)*.5f,hi-lo,f);}
+ float level(const Frame& f,float amount)const{return sounding(f).level(amount);}
 };
 static Room room(const Damage& d,U type,int i){
  auto& h=holds[type];
@@ -165,6 +202,23 @@ struct Breach {
  float bow,starboard;
  float share(int i)const{return (i&1?bow:1-bow)*(i&2?starboard:1-starboard);}
 };
+// Integrate discharge over the height of a rectangular opening. Below
+// both surfaces the head is constant. Above the lower surface it falls
+// to zero at the higher one. Positive discharge enters the vessel.
+static float discharge(const Breach& hole,const Frame& frame,float sea,float pool){
+ float source=mx(sea,pool),sink=mn(sea,pool);
+ float sill=frame.at(hole.sill).y;
+ if(source<=sill||source-sink<.0001f)return 0;
+ float vertical=mx(.001f,frame.a*frame.c);
+ float top=mn(source,sill+hole.height*vertical);
+ float shared=mx(0,mn(top,sink)-sill);
+ float integral=shared*__builtin_sqrtf(source-sink);
+ if(top>sink){
+  float a=source-mx(sill,sink),b=mx(0,source-top);
+  integral+=(2.f/3)*(a*__builtin_sqrtf(a)-b*__builtin_sqrtf(b));
+ }
+ return (sea>pool?1.f:-1.f)*.63f*hole.width*__builtin_sqrtf(19.62f)*integral/vertical;
+}
 struct Skin {
  const Damage* key;int vessel;
  Piece* part;int n,capacity;
@@ -507,6 +561,12 @@ static void plunge(Damage& d,U type,float h,float half,float beam){
  d.depth=clamp(mn(d.end[0].draft,d.end[1].draft),0,95);
  if(!above)d.gone=1;
 }
+// Effective floodable cubic metres, divided between four bilges. Keep
+// water fractions on disk, deriving added tonnes on demand.
+// The two deep-sea classes have ~13,300 and ~8,200 cubic metres
+// inside their hold envelopes. Allow for taper, decks and machinery.
+constexpr float volume[]={5.7f,7.6f,38,55,49,104,10800,6750,42};
+static float tonnes(const Damage& d,U type){return flood(d)*volume[type]*1.025f;}
 // Four bilges exchange water over their internal sills. Submerged area
 // and hydrostatic head are measured in the current attitude, so a hole in
 // the dry side can become a second inlet when the opposite end settles.
@@ -517,8 +577,6 @@ static void step(Damage& d,int vessel,float dt){
  U type=MarineKit::craft(vessel).type;
  float beam=MarineKit::beam[type],half=MarineKit::length[type];
  float inertia=__builtin_sqrtf(MarineKit::mass[type]);
- // Effective flooded volume before reserve buoyancy is lost.
- constexpr float volume[]={5.7f,7.6f,38,55,49,104,510,384,42};
  if(!m.n){
   // Keep the splash and airborne fragments until the last pieces land.
   d.engine=1;d.depth+=dt;
@@ -529,43 +587,50 @@ static void step(Damage& d,int vessel,float dt){
  while(dt>0){
   float h=mn(dt,1.f/30);dt-=h;
   if(parted(d)){
-   plunge(d,type,h,half,beam);
+   // A separated ocean hull has substantial residual displacement.
+   plunge(d,type,h*.46f,half,beam);
    if(sunk(d)){discard(m);return;}
    continue;
   }
-  float total=0,wetSpan=0,flow[4]={},level[4];Frame frame(d);
-  for(int i=0;i<4;i++)level[i]=room(d,type,i).level(frame,d.water[i]);
+  float total=0,wetSpan=0,flow[4]={},level[4],balance[4];Frame frame(d);
+  for(int i=0;i<4;i++){
+   auto gauge=room(d,type,i).sounding(frame);
+   level[i]=gauge.level(d.water[i]);balance[i]=gauge.fraction(0);
+  }
   // Split each opening by its actual overlap with the partitions.
   // Averaging the locations of two unrelated leaks would also flood
   // the two dry corners and lose the direction of the initial list.
   for(int j=0;j<m.leaks;j++){
    auto& hole=m.leak[j];
-   float head=-frame.at(hole.sill).y;
-   if(head<=0)continue;
-   float wet=mn(hole.height,head/mx(.01f,frame.c*frame.a));
+   float sill=frame.at(hole.sill).y;
+   float wet=mn(hole.height,mx(0,-sill)/mx(.01f,frame.c*frame.a));
    wetSpan+=hole.width*mn(1,wet/.35f);
    for(int i=0;i<4;i++){
-    if(level[i]>=0||hole.share(i)<=0||d.water[i]>=1)continue;
-    float pressure=mn(-level[i],head-.5f*wet*frame.c*frame.a);
-    flow[i]+=.63f*hole.share(i)*hole.width*wet*__builtin_sqrtf(19.62f*pressure);
+    if(hole.share(i)<=0)continue;
+    flow[i]+=hole.share(i)*discharge(hole,frame,0,level[i]);
    }
   }
   // Water pours directly into the low side when it loses freeboard.
   for(int i=0;i<4;i++){
    V rim={half*(i&1?.74f:-.74f),deck[type],beam*(i&2?.89f:-.89f)};
    float head=-frame.at(rim).y;
-   if(head>0&&d.water[i]<1)
-    flow[i]+=half*head*__builtin_sqrtf(9.81f*head);
-   total+=flow[i];
+   if(head>0&&level[i]<0&&d.water[i]<1)
+    flow[i]+=half*head*__builtin_sqrtf(9.81f*mn(head,-level[i]));
+   total+=ab(flow[i]);
   }
   float fill=flood(d);
   if(total<=0&&fill==0)return;
   float limitRate=mn(.42f,.126f+.0146f*wetSpan)/(.54f+.86f*inertia);
+  // Narrow punctures remain pressure limited. A torn side admits
+  // water much faster, then air vents and internal obstructions bound
+  // the rate at which it can spread through a long machinery space.
+  if(large(type))limitRate=mn(.017f,.00085f+.00118f*wetSpan);
   float scale=4*mn(1/volume[type],limitRate/mx(.001f,total));
   for(int i=0;i<4;i++){
-   float rate=flow[i]*scale;
-   if(fill>.76f)rate=mx(rate,.12f/inertia);
-   d.water[i]=mn(1,d.water[i]+h*rate);
+   // A large hole in a small boat can equalise within a single step.
+   // Prevent overshoot, including when the boat rolls back and drains.
+   float change=h*flow[i]*scale,diff=balance[i]-d.water[i];
+   d.water[i]+=clamp(change,mn(0,diff),mx(0,diff));
   }
   // Spill over a bulkhead or through a damaged divider. Each transfer
   // is bounded by the donor and receiver and conserves the stored water.
@@ -636,6 +701,7 @@ static void clear(){
  cursor=victim=0;
 }
 static V world(Model m,V p){return m.p+m.f*p.x+m.r*p.z+V{0,p.y,0};}
+#include "meridian_flakes.inc"
 static void shed(const Damage& d,int vessel,Model model,float speed){
  if(!d.count||sunk(d))return;
  auto& s=skin(d,vessel);
@@ -645,6 +711,7 @@ static void shed(const Damage& d,int vessel,Model model,float speed){
  float sea=seaLevel();
  U num=s.fragments>36?36:s.fragments;
  if(!num)return;
+ splinters(d,vessel,model,speed,s,num,centre,sea,r);
  Piece source=s.debris[0];
  puff({centre,clamp(r*.76f,.24f,1),source.rgb,source.mat&255,model.f*(speed*.55f)});
  for(U i=0;i<num;i++){
@@ -724,37 +791,59 @@ static void poolSurface(Model model,const Frame& f,V low,V high,float y,float d2
 }
 // A submerged opening projects water inward under the difference in head
 // between sea and bilge. The jet falls under gravity and stops at the pool.
-static void inlet(Model model,const Frame& f,const Breach& hole,float sea,float y,float inside,int seed){
- V q=f.at(hole.sill);
- float wet=mn(sea-q.y,hole.height*f.c*f.a);
- if(wet<.02f||sea-y<.10f)return;
- q+=f.turn({0,1,0})*(wet*.76f/mx(.04f,f.c*f.a));
- // Water emerges at the inner face, clear of the solid strake and the
- // exterior sea surface. Its lip follows the heel of the torn plating.
- V lip=f.from(q);
- lip.z=clamp(lip.z,-inside,inside);
- q=f.at(lip);
- float head=mn(sea-q.y,sea-y);
- if(head<.012f||q.y<=y)return;
- V inward=f.turn(norm({-hole.sill.x*.055f,.18f,-hole.sill.z}));
- float flow=__builtin_sqrtf(19.62f*head);
- float width=clamp(hole.width*.13f,.055f,.46f);
- for(int k=0;k<3;k++){
-  V origin=q+f.turn({width*(k-1),0,0});
-  V velocity=inward*(flow*(.76f+.1f*k));
-  velocity.y=clamp(velocity.y,-flow*.61f,flow*.46f);
-  float time=(velocity.y+__builtin_sqrtf(mx(0,velocity.y*velocity.y+19.62f*(origin.y-y))))/9.81f;
-  for(int j=0;j<10;j++){
-   float u=wrap((j+random01(seed+k))*.1f+clockTime/mx(.05f,time),1);
-   float t=u*time;
-   V r=origin+velocity*t-V{0,4.905f*t*t,0};
-   float w=width*(.73f-.32f*u);
-   float h=mx(.035f,time*.14f*ab(velocity.y-9.81f*t));
-   model.part(r.x,r.y,r.z,w,h,w*1.27f,k==1?0x6cacb6:j%3?0x99cacc:0xd2efea,7);
+static void inlet(Model model,const Frame& f,const Breach& hole,float sea,float y,
+                  const Room& bay,float rate,int seed){
+ // A puncture feeds a narrow jet, a torn strake a wider curtain.
+ V sill=f.at(hole.sill);
+ float wet=mn(hole.height,(sea-sill.y)/mx(.001f,f.c*f.a));
+ if(wet<=.002f||rate<=.0001f)return;
+ V mid=(bay.lo+bay.hi)*.5f;
+ V side=hole.sill;side.z=mid.z<0?-ab(side.z):ab(side.z);
+ float breadth=mn(hole.width,mx(.04f,__builtin_sqrtf(rate)*1.35f));
+ int jets=1+int(mn(6,breadth*1.7f));
+ float width=clamp(breadth/jets,.022f,.73f);
+ for(int k=0;k<jets;k++){
+  float jitter=random01(seed+k);
+  V lip=side+V{breadth*((k+.5f)/jets-.5f),wet*(.48f+.36f*jitter),0};
+  lip=maximum(bay.lo,minimum(lip,bay.hi));
+  V origin=f.at(lip);
+  V inward=f.turn(norm({-lip.x*.048f,.07f,-lip.z}));
+  float head=mn(sea-y,sea-sill.y-wet*f.c*f.a*.54f);
+  if(head<=.0001f)continue;
+  V velocity=inward*(__builtin_sqrtf(19.62f*head)*(.78f+.19f*jitter));
+  auto inside=[&](V p){
+   V q=f.from(p);
+   return q.x>=bay.lo.x&&q.x<=bay.hi.x&&q.y>=bay.lo.y&&q.y<=bay.hi.y&&q.z>=bay.lo.z&&q.z<=bay.hi.z;
+  };
+  V impact=origin;
+  if(origin.y>y){
+   float time=(velocity.y+__builtin_sqrtf(velocity.y*velocity.y+19.62f*(origin.y-y)))/9.81f;
+   // Align connected strips to the ballistic arc. Highlights travel
+   // from the opening towards the impact point on the rising pool.
+   int n=5+int(mn(8,time*9));
+   for(int j=1;j<=n;j++){
+    float t=time*j/n;
+    V p=origin+velocity*t-V{0,4.905f*t*t,0};
+    V delta=p-impact,centre=(p+impact)*.5f;
+    if(!inside(centre))break;
+    float u=wrap(jitter+(clockTime-t)*3.6f,1);
+    float h=width*(.16f+.085f*u);
+    float yaw=model.yaw+atan2f(-delta.z,delta.x);
+    float pitch=atan2f(delta.y,__builtin_sqrtf(delta.x*delta.x+delta.z*delta.z));
+    emit({world(model,centre),{len(delta)*.54f,h,width*.49f},
+          u<.16f?0xc5e7dfu:u<.51f?0x609da5u:0x88bbc0u,7,yaw,pitch});
+    impact=p;
+   }
   }
-  V spout=origin+velocity*time;
-  float r=width*(1.25f+.44f*sinf(clockTime*8+k));
-  model.part(spout.x,y+.022f,spout.z,r,.044f,r*.75f,0xc5dfd9,7);
+  // Once covered, a submerged jet only stirs a patch of bubbles.
+  float reach=mn(.88f,width*.76f)*clamp(1+(origin.y-y)*.51f,.12f,1);
+  for(int j=0;j<6;j++){
+   float a=2.4f*j+jitter*6,u=wrap(clockTime*(1.4f+jitter)+j*.167f,1);
+   V p={impact.x+reach*u*cosf(a),y+.012f,impact.z+reach*u*sinf(a)};
+   if(!inside(p))continue;
+   float size=reach*(.52f-.39f*u);
+   model.part(p.x,p.y,p.z,size*1.6f,mn(.081f,size),size,j%2?0xd6eae4:0x8bbcb9,7);
+  }
  }
 }
 static void draw(const Damage& d,int vessel,Model model,float d2,float speed){
@@ -785,16 +874,19 @@ static void draw(const Damage& d,int vessel,Model model,float d2,float speed){
    Room r=room(d,type,i);
    auto& f=frame[i&1];
    y[i]=r.level(f,d.water[i]);
-   if(y[i]<sea-.06f)poolSurface(model,f,r.lo,r.hi,y[i],d2);
+   if(y[i]<sea-.06f||d.water[i]>.0001f)poolSurface(model,f,r.lo,r.hi,y[i],d2);
   }
   if(d2<165*165){
    int budget=6;
    for(int i=s.leaks-1;i>=0&&budget;i--){
     auto& hole=s.leak[i];
-    int j=int(hole.sill.x>=(broken?d.seam:0));
-    int cell=j+(hole.sill.z>=0?2:0);
-    if(frame[j].at(hole.sill).y>=sea||y[cell]>=sea-.10f)continue;
-    inlet(model,frame[j],hole,sea,y[cell],holds[type].outer*.96f,i*71);--budget;
+    for(int cell=0;cell<4&&budget;cell++){
+     if(hole.share(cell)<=0||d.water[cell]>=1)continue;
+     auto& f=frame[cell&1];
+     float rate=hole.share(cell)*discharge(hole,f,sea,y[cell]);
+     if(rate<=.0001f)continue;
+     inlet(model,f,hole,sea,y[cell],room(d,type,cell),rate,i*71+cell*17);--budget;
+    }
    }
   }
  }

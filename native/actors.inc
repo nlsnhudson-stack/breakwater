@@ -271,6 +271,13 @@ static const Parking parking[]={
 {-3049730,1815388,190,3,7,0xded9d0},{2958530,1557954,190,3,3,0x393d55},{-3296730,-2094090,190,3,0,0x33695d},{-2059730,3079898,190,3,10,0x9aabae},{-1503168,-2860967,139,1,8,0xedead9},
 };
 constexpr int parkCount=sizeof(parking)/sizeof(parking[0]);
+// One reusable actor per London bay fixture and one per sandbox car type.
+// The original traffic, parked vehicle and pedestrian route IDs are stable.
+constexpr int fixtureCount=194,reserveCars=fixtureCount+9;
+static int londonDriver=-1;
+static bool oldPopulation;
+static int reserveStart(){return nRoad+parkCount;}
+static State dormantCar(){State a={};a.sign=1;a.hidden=a.parked=true;return a;}
 int *neighbours,nNear;
 Incident danger[24];
 int incidentCursor,riding=-1;
@@ -437,7 +444,7 @@ void reset(){
   seeds[nRoad+j]={0,parking[j].kind,parking[j].rgb,U(j)*2654435761u,0};
  merseyStored=streetStored=streetInstalled=false;
  streetCars=skiptonMode?0:merseyMode?Cars06::merseySlots:8;
- vehicles=people=nNear=incidentCursor=0;riding=-1;clockTime=0;
+ vehicles=people=nNear=incidentCursor=0;riding=londonDriver=-1;clockTime=0;
  memset(danger,0,sizeof(danger));memset(suspended,0,sizeof(suspended));
  if(!states)return;
  memset(states,0,sizeof(State)*nAgents);
@@ -446,6 +453,7 @@ void reset(){
   auto &s=states[i];auto &src=seeds[i];auto &r=routes[src.route];
   if(i>=nRoad&&i<nCars){
    if(i>=Passage::berth){Passage::launch(i-Passage::berth);continue;}
+   if(i>=reserveStart()){s=dormantCar();continue;}
    const Parking& slot=parking[i-nRoad];
    static const V dirs[]={{0,0,-1},{-1,0,0},{0,0,1},{1,0,0}};
    s.p={slot.x*.001f,slot.y*.001f,slot.z*.001f};s.dir=dirs[slot.heading];s.sign=1;s.parked=true;
@@ -474,7 +482,7 @@ void init(){
   head[3]>2000000||head[4]>150000||head[5]>head[6]||head[6]>head[4])fail("Actor header");
  nRoutes=head[2];nFrames=head[3];nAgents=head[4];nCars=head[5];nFleet=head[6];
  routes=make<Route>(nRoutes);frames=make<PointKey>(nFrames);
- constexpr int extra=parkCount+Passage::nShips;
+ constexpr int extra=parkCount+reserveCars+Passage::nShips;
  seeds=make<Seed>(nAgents+extra);states=make<State>(nAgents+extra);dents=make<Damage>(nCars+extra);neighbours=make<int>(nFleet+extra);
  if(!get(file,routes,U(sizeof(Route)*nRoutes))||!get(file,frames,U(sizeof(PointKey)*nFrames))||
     !get(file,seeds,U(sizeof(Seed)*nAgents)))fail("Actor read");
@@ -505,6 +513,7 @@ void init(){
   const auto& slot=parking[i];
   seeds[nRoad+i]={0,slot.kind,slot.rgb,U(i)*2654435761u,0};
  }
+ for(int j=0;j<reserveCars;j++)seeds[reserveStart()+j]={0,0,0,U(j)*2654435761u,0};
  for(int j=0;j<Passage::nShips;j++)seeds[Passage::berth+j]={0,12+Passage::boats[j].type,0x1787a3,U(j),0};
  nCars+=extra;nFleet+=extra;nAgents+=extra;
  reset();
@@ -632,7 +641,7 @@ void react(V p,float radius){
  e={p,clockTime+9.f,r};
  for(int i=firstCar();i<endAgents();i++){
   auto& a=states[i];
-  if(streetMode&&a.hidden)continue;
+  if(a.hidden&&(streetMode||(i<Passage::berth&&a.parked)))continue;
   V d=a.p-p;
   if(sq(d)>(r+14)*(r+14))continue;
   if(i>=nFleet&&!streetMode){
@@ -680,10 +689,20 @@ bool obstructed(int i,V target,V forward,float half,float width){
  if(i<nCars){
   for(int j=0;j<nNear;j++){
    int k=neighbours[j];
-   if(i==k||states[k].hidden||(k<nRoad&&seeds[k].route==seeds[i].route))continue;
+   if(i==k||states[k].hidden)continue;
+   bool offRoute=!streetMode&&k<nRoad&&states[k].parked;
+   if(k<nRoad&&!offRoute&&seeds[k].route==seeds[i].route)continue;
    V d=states[k].p-target;
    if(ab(d.y)>2.f||sq(d)>289.f||dot(d,forward)<.25f)continue;
    float angle=dot(states[k].dir,forward);
+   // Displaced route slots are ordinary obstacles only at their current
+   // pose. A stationary or sideways wreck cannot yield right of way.
+   if(offRoute){
+    float l=halfLength(seeds[k].kind),w=halfWidth(seeds[k].kind);
+    float cross=ab(states[k].dir.x*forward.z-states[k].dir.z*forward.x);
+    if(blocks(d,forward,half+ab(angle)*l+cross*w+2.4f,width+cross*l+ab(angle)*w))return true;
+    continue;
+   }
    if(angle<-.52f)continue;
    if(angle<.7f&&i<k)continue;
    if(blocks(d,forward,half+halfLength(seeds[k].kind)+2.4f,width*1.55f))return true;
@@ -717,10 +736,19 @@ bool bayOpen(const Seed& src,int index){
  query(p.point-V{0,.06f,0},{.14f,.14f,.14f},[&](int){solid=true;});
  return solid;
 }
+// Follow cyclic seed order, skipping the old slot of a driven or parked
+// car. If no other driver remains, a full lap is the available headway.
+static U roadLeader(int i){
+ const auto& l=lanes[seeds[i].route];
+ U j=i;
+ do{if(++j==l.first+l.count)j=l.first;}
+ while(j!=U(i)&&!streetMode&&states[j].parked);
+ return j;
+}
 float roadStep(int i,float dt){
  auto& a=states[i];const auto& src=seeds[i];auto& l=lanes[src.route];
  const auto&r=routes[src.route];
- U j=U(i)+1;if(j==l.first+l.count)j=l.first;
+ U j=roadLeader(i);
  auto& lead=states[j];
  float half=halfLength(src.kind),length=r.duration;
  float gap=lead.t-a.t;if(gap<=0)gap+=length;
@@ -814,7 +842,7 @@ void update(float dt,V player){
    if(i==nFleet)LondonFlee::prepare();
    if(Casualties::down(i)){Casualties::step(i,dt);continue;}
   }
-  if(streetMode&&states[i].hidden)continue;
+  if(states[i].hidden&&(streetMode||(i<Passage::berth&&states[i].parked)))continue;
   const Seed& seed=seeds[i];
   if(i>=Passage::berth&&i<nCars)continue;
   auto& a=states[i];const Route& route=routes[seed.route];
@@ -899,6 +927,9 @@ void update(float dt,V player){
      }
     }
    }
+   // London's collision solver carries momentum even after engine failure.
+   // Never snap a displaced wreck back to its old route on the next tick.
+   if(!streetMode&&a.parked)continue;
    if(damage.disabled){if(!streetMode)a.speed=0;a.brake=true;a.hidden=false;a.moving=false;continue;}
    if(i>=nRoad)continue;
   }
@@ -1816,9 +1847,10 @@ void venues(){
  for(int i=0;i<Passage::nStaff;i++){
   auto& row=Passage::staff[i];
   const State& a=Staff06::states[i];V p=a.p,v=p-camera.eye;
-  if(ab(v.y)>11.f)continue;
-  float d=sq(v);if(d>72.f*72.f||(ab(v.y)>6&&d>29.f*29.f)||dot(v,camera.dir)<-2.f)continue;
-  if(!inView(v,2,6000))continue;
+  float radius=Casualties::reach(a);
+  if(ab(v.y)>9.f+radius)continue;
+  float d=sq(v);if(d>72.f*72.f||(ab(v.y)>4+radius&&d>29.f*29.f)||dot(v,camera.dir)<-radius)continue;
+  if(!inView(v,radius,6000))continue;
   bool away=a.committed||Casualties::down(a);
   int key=row.role&255;if(key>16)continue;
   int kind=role[key];
@@ -1868,7 +1900,7 @@ void draw(){
   auto densityClass=pedestrian?NpcDensity06::Pedestrian:rail?NpcDensity06::Rail:
     Cars06::ship(src.kind)?NpcDensity06::Ship:Cars06::bus(src.kind)?NpcDensity06::Bus:NpcDensity06::Vehicle;
   float reach=rail||Cars06::ship(src.kind)?27.f:pedestrian?2.f:Cars06::bus(src.kind)?8.5f:7.f;
-  if(pedestrian&&Casualties::missing(a))reach=mx(reach,len(Casualties::limb(a)-a.p)+.6f);
+  if(pedestrian&&Casualties::missing(a))reach=Casualties::reach(a);
   if(!NpcDensity06::keep(densityClass,U(i)*2654435761u^src.seed,d)||!inView(v,reach,d))continue;
   V f=a.dir*float(a.sign);
   Model m{a.p,f,{-f.z,0,f.x},atan2f(-f.z,f.x)};

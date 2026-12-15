@@ -19,9 +19,12 @@ void reset(){
 }
 void remember(){savedBook=book;snapshot=plane;savedSecond=second;Airline::saved=Airline::live;contacts.blocked=Apron::blocked;savedContacts=contacts;}
 void restore(){book=savedBook;plane=snapshot;second=savedSecond;Airline::live=Airline::saved;contacts=savedContacts;Apron::blocked=contacts.blocked;}
+// Start of an aircraft payload was previously the finite float plane.p.x.
+// A quiet NaN tag cannot be the start of a valid old payload.
+static constexpr U aircraftPayload=0x7fc24111u;
 bool writeState(H f){
  contacts.blocked=Apron::blocked;
- return put(f,&plane,sizeof plane)&&put(f,&second,sizeof second)&&put(f,&Airline::live,sizeof Airline::live)&&put(f,&contacts,sizeof contacts)&&put(f,&book,sizeof book);
+ return put(f,&aircraftPayload,sizeof aircraftPayload)&&put(f,&plane,sizeof plane)&&put(f,&second,sizeof second)&&put(f,&Airline::live,sizeof Airline::live)&&put(f,&contacts,sizeof contacts)&&put(f,&book,sizeof book);
 }
 static bool validateAir(const State& a){
  if(streetMode){
@@ -34,6 +37,12 @@ static bool validateAir(const State& a){
  for(auto& w:a.wings)if(!(len(w.bend)<100&&len(w.rate)<1000&&len(w.set)<100&&len(w.scar)<200&&w.depth>=0&&w.depth<=1))return false;
  for(auto& b:a.piece)if(U(b.away)>2||(b.away&&!(len(b.p)<18000&&len(b.v)<980&&len(b.omega)<100&&len(b.pivot)<100&&b.mass>0&&b.mass<500)))return false;
  if(a.piece[0].away||(a.snapped&&!a.piece[1].away)||U(a.looseCount)>10)return false;
+ for(int i=6;i<wingEnd;i++)if(a.piece[i].away){
+  auto& p=a.piece[i];
+  if(!(p.lo>0&&p.lo<p.hi&&p.hi<=.561f*span(a.model))||(i>=8&&!a.piece[i-2].away))return false;
+ }
+ auto& bay=a.piece[aftBay];
+ if(bay.away&&!(a.snapped&&bay.lo==a.seam&&bay.lo>0&&bay.hi>bay.lo&&bay.hi<length(a.model)*.5f))return false;
  for(int i=0;i<a.looseCount;i++){
   auto& f=a.fittings[i];if(f.item>=chairs[a.model].n||!(len(f.body.p)<18000&&len(f.body.v)<960)||(i&&f.item<=a.fittings[i-1].item))return false;
  }
@@ -41,21 +50,27 @@ static bool validateAir(const State& a){
  for(auto& s:a.walkers)if(U(s.inside)>1||!(len(s.local)<160&&len(s.v)<780&&ab(s.pitch)<2&&ab(s.yaw)<1.e6f))return false;
  return !(a.pilot&&a.walkers[a.pilot-1].inside);
 }
-// Original 0.7 records used ten contiguous Tear entries. Read the
-// untouched prefix and suffix around that array for each original plane.
-static bool legacyPlane07(H f,State& a){
+// Before the extra fracture slots, every airframe stored ten Debris
+// entries. The oldest records also had only ten cabin tears.
+static bool legacyPlane07(H f,State& a,bool legacy,const U* first=nullptr){
  a={};
- constexpr int head=__builtin_offsetof(State,hole)+10*sizeof(Tear);
+ constexpr int head=__builtin_offsetof(State,piece)+oldPieces*sizeof(Debris);
+ constexpr int spar=__builtin_offsetof(State,spar);
  constexpr int tail=__builtin_offsetof(State,walkers);
- return get(f,&a,head)&&get(f,&a.walkers,sizeof(State)-tail)&&U(a.tears)<=10;
+ int end=legacy?__builtin_offsetof(State,hole)+10*sizeof(Tear):tail;
+ if(first)memcpy(&a,first,sizeof(U));
+ int used=first?sizeof(U):0;
+ return get(f,(B*)&a+used,head-used)&&get(f,&a.spar,end-spar)&&get(f,&a.walkers,sizeof(State)-tail)&&
+        U(a.tears)<=U(legacy?10:skinSlots07);
 }
 bool readState(H f,bool legacy){
- if(legacy){
-  if(!legacyPlane07(f,snapshot)||!legacyPlane07(f,savedSecond))return false;
-  for(auto& a:Airline::saved.jets)if(!legacyPlane07(f,a))return false;
+ U first;if(!get(f,&first,sizeof first))return false;
+ if(legacy||first!=aircraftPayload){
+  if(!legacyPlane07(f,snapshot,legacy,&first)||!legacyPlane07(f,savedSecond,legacy))return false;
+  for(auto& a:Airline::saved.jets)if(!legacyPlane07(f,a,legacy))return false;
   if(!get(f,&Airline::saved.route,sizeof(Airline::Fleet)-__builtin_offsetof(Airline::Fleet,route))||
      !get(f,&savedContacts,sizeof savedContacts)||!get(f,&savedBook,__builtin_offsetof(FlightBook,retired)))return false;
-  for(auto& a:savedBook.retired)if(!legacyPlane07(f,a))return false;
+  for(auto& a:savedBook.retired)if(!legacyPlane07(f,a,legacy))return false;
   if(!get(f,&savedBook.count,sizeof(FlightBook)-__builtin_offsetof(FlightBook,count)))return false;
  }else if(!get(f,&snapshot,sizeof snapshot)||!get(f,&savedSecond,sizeof savedSecond)||!get(f,&Airline::saved,sizeof Airline::saved)||!get(f,&savedContacts,sizeof savedContacts)||!get(f,&savedBook,sizeof savedBook))return false;
  if(U(savedBook.count)>retained||U(savedBook.parked)>1)return false;
@@ -270,6 +285,7 @@ int airportHit(V p,float r){
  }
  return n;
 }
+#include "flight_traffic_impacts.inc"
 void step(float dt){
  V prior[capacity06];Attitude pose[capacity06];
  for(int i=0;i<totalPlanes();i++){auto& a=at(i);prior[i]=a.p;pose[i]=a.orient();}
@@ -279,6 +295,7 @@ void step(float dt){
   Bind use(a);bodyStep(dt);
   if(a.impactTick)crashTrail(a);
  }
+ TrafficImpact::step(prior,pose);
  for(int i=0;i<totalPlanes();i++)for(int j=i+1;j<totalPlanes();j++){
   auto& a=at(i);auto& b=at(j);
   if(j<planes){int& cool=contacts.cooldown[i][j];if(cool>0){--cool;continue;}}

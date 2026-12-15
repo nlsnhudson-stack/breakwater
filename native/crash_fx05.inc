@@ -155,11 +155,11 @@ void crashTrail(const State& a){
 namespace CrashFX {
 // Exposed hoops, stringers and short lengths of torn trim on both sides of
 // the cut. Work in each half's own detached local frame, just like the skin.
-static void ribs(const State& a){
- V profile=section(fleet[a.model],a.seam);
- V centre={profile.x,profile.y,a.seam};float r=profile.z;
+static void ribs(const State& a,float seam,int fore,int aft){
+ V profile=section(fleet[a.model],seam);
+ V centre={profile.x,profile.y,seam};float r=profile.z;
  for(int k=0;k<2;k++){
-  Frame f(a,k);
+  Frame f(a,k?aft:fore);
   if(!nearby(f(centre),154))continue;
   float sign=k?-1.f:1.f;
   auto rim=[&](int i){
@@ -189,7 +189,7 @@ static void tornEdges(const State& a){
   for(int side=-1;side<=1;side+=2){
    float z=h.p.z+side*h.h.z;
    if(ab(z)>.49f*length(a.model))continue;
-   Frame f(a,a.snapped&&z>=a.seam?1:0);
+   Frame f(a,shellOwner(a,z));
    V c=section(m,z);float r=c.z;
    // The opening is clipped against the original model coordinates.
    // Deform only the surviving endpoints, as in the aircraft vertex pass.
@@ -215,7 +215,7 @@ static void tornEdges(const State& a){
    U key=U(73*j+31*i+a.model);
    float z=h.p.z+h.h.z*((i+.17f+.66f*Phys::noise(key))*.3333333f-1);
    if(ab(z)>.48f*length(a.model))continue;
-   Frame f(a,a.snapped&&z>=a.seam?1:0);
+   Frame f(a,shellOwner(a,z));
    V c=section(m,z);float r=c.z;c.z=z;
    if(!nearby(f(deformed(a,c)),95))continue;
    for(int n=0;n<8;n++){
@@ -397,13 +397,18 @@ static void wingRib(const State& a,int part,int owner,float station,float spanDi
  }
 }
 void wreckDetail(const State& a){
- for(int j=6;j<fragmentCount;j++)if(a.piece[j].away){
+ for(int j=6;j<wingEnd;j++)if(a.piece[j].away){
   int k=2+(j&1);
-  int inner=j+2<fragmentCount&&a.piece[j+2].away?j+2:k;
+  int inner=k;
+  for(int i=k+4;i<wingEnd;i+=2)if(a.piece[i].away&&ab(a.piece[i].hi-a.piece[j].lo)<.001f)inner=i;
   wingRib(a,k,j,a.piece[j].lo,-1);
   wingRib(a,k,inner,a.piece[j].lo,1);
  }
- if(a.snapped&&a.piece[1].away)CrashFX::ribs(a);
+ if(a.snapped&&a.piece[1].away){
+  auto& bay=a.piece[aftBay];
+  CrashFX::ribs(a,a.seam,0,bay.away?aftBay:1);
+  if(bay.away)CrashFX::ribs(a,bay.hi,aftBay,1);
+ }
  if(a.tears&&!streetMode)CrashFX::tornEdges(a);
  if(!a.impactTick){CrashFX::airFragments(a);return;}
  int tick=a.age-a.impactTick;

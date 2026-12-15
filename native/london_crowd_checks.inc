@@ -56,25 +56,56 @@ static void run(){
  };
  auto shot=[&](const char* name,V offset){
   V focus=subject.p+V{0,.37f,0};
+  if(Body::missing(subject)){
+   V lo=Phys::least(subject.p,Body::limb(subject));
+   V hi=Phys::most(subject.p,Body::limb(subject));
+   if(auto part=Body::second(subject)){lo=Phys::least(lo,part->p);hi=Phys::most(hi,part->p);}
+   focus=(lo+hi)*.5f+V{0,.17f,0};
+   offset=norm(offset)*mx(len(offset),1.2f*len(hi-lo)+3.1f);
+  }
   auto cam=look(focus+offset,focus);cam.tanHalfY=.394f;
   Phys::blend=1;BellQA::frame(cam,name);
  };
  // First move comes from a real motor tick. Start outside the nose,
  // including the pedestrian radius. Keep a second person clear to one side.
  float nose=Actors::halfLength(Road::spec(motorChoice).mesh);
+ // Check the accepted vehicle displacement, not a call to the body code.
+ // Low force knocks the walker down intact. Opposing shoulder contacts
+ // on the same road should separate opposite trouser legs.
+ for(int test=0;test<3;test++){
+  reset();V contact=crossing(nose+.225f,5.62f);
+  subject.p.z+=test==1?.33f:-.33f;
+  user.v=test?16.5f:7.5f;travel(dt,0,0,false,false);
+  report(test?"side contact":"low force",contact);
+  U expected=test==1?4u:8u;
+  if(test)verify(Body::cause(subject)==Body::Vehicle&&Body::missing(subject)==expected&&
+                  Body::dead(subject)&&!Body::second(subject),"local side-specific vehicle contact");
+  else verify(Body::down(subject)&&!Body::dead(subject)&&!Body::missing(subject),
+              "low speed contact leaves clothing and limbs intact");
+ }
+ reset();
  V from=crossing(nose+.395f,5.62f),driver=user.eye;
  user.v=33.f;
  travel(dt,0,0,false,false);step();
  report("car",from);
  bool struck=Body::down(who)&&Body::cause(subject)==Body::Vehicle;
  verify(struck&&Body::dead(who)&&user.eye.x-driver.x>.25f,"driven vehicle contact");
+ verify(Body::second(subject)&&Body::valid(subject)&&(Body::missing(who)&3)&&
+        (Body::missing(who)&12),"severe vehicle contact releases two independent parts");
  verify(!Body::down(other),"adjacent pedestrian clear of moving vehicle");
  if(struck){
+  V firstStart=Body::limb(subject);
+  V otherStart=Body::second(subject)?Body::second(subject)->p:V{};
   // Carry the car out of frame. Continue ordinary simulation to rest.
   for(int i=0;i<225;i++){
    if(i<31)travel(dt,0,0,false,false);
    else if(i==31){user.mode=0;user.v=0;}
    step();
+   if(i==10){
+    auto q=Body::second(subject);
+    verify(q&&len(Body::limb(subject)-firstStart)>.35f&&len(q->p-otherStart)>.35f&&
+           len(q->p-Body::limb(subject))>.85f&&q->speed!=subject.bay,"distinct ballistic paths");
+   }
   }
   report("rest",from);
   float support=level(subject.p+V{0,.43f,0},1.4f,true);
@@ -84,9 +115,12 @@ static void run(){
   // The simulation digest omits walker poses. Check the actual transit
   // snapshot, including any detached part, after clearing the live world.
   auto prior=subject;
+  Body::Loose loose=Body::second(subject)?*Body::second(subject):Body::Loose{};
+  verify(Body::second(subject)&&!loose.speed&&!subject.bay&&
+         len(loose.p-Body::limb(subject))>1.f,"both loose parts settle separately");
   int stop=simTick;
   save();numEdits=0;clearWorld();
-  verify(!Body::down(who),"world reset releases pedestrian");
+  verify(!Body::down(who)&&!Body::extra.n,"world reset releases pedestrian and parts");
   replayStart(true,true);bool loaded=replay;
   for(int i=0;i<stop&&replay;i++)step();
   replayCommands();
@@ -94,6 +128,8 @@ static void run(){
     prior.light==subject.light&&prior.bay==subject.bay&&prior.parked==subject.parked&&
     ab(prior.t-subject.t)<.0001f&&len(prior.p-subject.p)<.0001f&&len(prior.dir-subject.dir)<.0001f;
   if(same&&Body::missing(who))same=len(Body::limb(prior)-Body::limb(subject))<.0001f;
+  auto restoredPart=Body::second(subject);
+  same=same&&restoredPart&&len(restoredPart->p-loose.p)<.0001f&&restoredPart->speed==loose.speed;
   verify(same,"disk restore of pose and damage");
   if(same){
    for(int i=0;i<15;i++)step();
@@ -119,6 +155,7 @@ static void run(){
  report("masonry",from);
  verify(Body::down(who)&&Body::cause(subject)==Body::Debris&&height<2.45f&&speed>8.f,
         "falling masonry contact under gravity");
+ verify((Body::missing(who)&3)&&Body::valid(subject),"heavy overhead slab releases a sleeve");
  verify(!Body::down(other),"masonry misses adjacent pedestrian");
  // Route both tools through the production edit dispatcher. The bystander
  // stands on the same road, beyond the physical blast radius.
@@ -128,12 +165,22 @@ static void run(){
  report("direct",from);
  verify(touched>0&&Body::dead(who)&&Body::cause(subject)==Body::Direct&&!Body::down(other),
         "local tool contact and clearance");
+ verify(!Body::missing(who),"moderate direct contact does not split");
  reset();user.mode=0;
- from=crossing(6.2f,5.62f);place(other,from+V{12,0,0});
+ from=crossing(6.2f,5.62f);
+ int local=execute({simTick,0,from+V{-.64f,.90f,0},{},2.1f,.82f,2},true);
+ report("small blast",from);
+ verify(local>0&&Body::cause(subject)==Body::Blast&&(Body::missing(subject)&3)&&
+        !Body::second(subject)&&!Body::down(other),"small local burst separates one sleeve only");
+ reset();user.mode=0;
+ from=crossing(6.2f,5.62f);
+ place(other,from+V{2.65f,0,0});
  int burst=execute({simTick,0,from+V{-.53f,.74f,0},{},4.f,.82f,2},true);
  report("blast",from);
  verify(burst>0&&Body::down(who)&&Body::cause(subject)==Body::Blast,"blast command contact");
- verify(!Body::down(other),"blast falloff protects distant pedestrian");
+ verify(Body::second(subject)&&Body::valid(subject),"blast separates multiple parts at close range");
+ verify(Body::down(other)&&!Body::dead(other)&&!Body::missing(other),
+        "outer blast falloff leaves limbs attached");
  if(Body::down(who)){
   for(int i=0;i<126;i++)step();
   shot("london-crowd-aftermath",{-3.69f,2.65f,4.54f});
@@ -167,6 +214,7 @@ static void run(){
     len(worker.p-savedWorker.p)<.0001f&&ab(worker.t-savedWorker.t)<.0001f&&
     len(neighbour.p-savedNeighbour.p)<.0001f&&ab(neighbour.panic-savedNeighbour.panic)<.0001f;
   verify(restored,"disk restore of venue impact and witness");
+  verify(restored&&!Body::extra.n,"legacy-size NPC record loads without optional parts");
   if(restored){
    bool found=false;
    Staff::nearby(worker.p,.32f,[&](Actors::State&,int i){if(i==staffIndex)found=true;});
@@ -175,6 +223,34 @@ static void run(){
   logline("LONDON CROWD venue id=%d role=%u displacement=%.3f witness=%.3f",staffIndex,
    Actors::Passage::staff[staffIndex].role,len(savedWorker.p-origin),
    len(savedNeighbour.p-Actors::Passage::staff[witness].from));
+ }
+ // Use the real venue pair and a small local burst. Save during flight,
+ // then compare the restored positions and subsequent trajectory.
+ reset();user.mode=0;
+ face(origin+V{2.8f,1.65f,2.5f},origin+V{0,1,0});
+ int count=execute({simTick,0,worker.p+V{.03f,1.03f,0},{},2.1f,.82f,2},true);
+ bool pair=count&&Body::cause(worker)==Body::Blast&&Body::second(worker)&&Body::valid(worker);
+ verify(pair&&!Body::missing(neighbour),"venue burst releases parts only at the local contact");
+ if(pair){
+  for(int j=0;j<6;j++)step();
+  int end=simTick;auto pose=worker;auto loose=*Body::second(worker);
+  save();
+  for(int j=0;j<7;j++)step();
+  auto later=worker;auto next=*Body::second(worker);
+  numEdits=0;clearWorld();replayStart(true,true);bool loaded=replay;
+  for(int j=0;j<end&&replay;j++)step();
+  replayCommands();
+  auto p=Body::second(worker);
+  bool exact=loaded&&!replay&&simTick==end&&p&&worker.light==pose.light&&
+             worker.bay==pose.bay&&len(Body::limb(worker)-Body::limb(pose))<.0001f&&
+             p->speed==loose.speed&&len(p->p-loose.p)<.0001f;
+  verify(exact&&loose.speed,"save restores both moving venue parts");
+  if(exact){
+   for(int j=0;j<7;j++)step();
+   p=Body::second(worker);
+   verify(p&&len(worker.p-later.p)<.025f&&len(Body::limb(worker)-Body::limb(later))<.025f&&
+          len(p->p-next.p)<.025f,"venue parts continue on restored trajectories");
+  }
  }
  logline("LONDON CROWD failures=%d",failures);
  check(!failures,"London pedestrian impacts");

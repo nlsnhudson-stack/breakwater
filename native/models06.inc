@@ -59,7 +59,7 @@ static bool prepare(){
 }
 static void draw(Camera cam,int viewer,bool shadow){
  count=heldCount=bodyCount[0]=bodyCount[1]=0;foreground=false;
- if(Menu::page)return;
+ if(Menu::blocks(viewer))return;
  bool kit=false;
  for(int i=0;i<1+int(split);i++){
   bool self=i==viewer;
@@ -97,8 +97,9 @@ static void draw(Camera cam,int viewer,bool shadow){
  }
  if(kit){
   foreground=true;int start=count;
-  float use=clamp(1-(simTick-kitTick06[viewer])/16.f,0,1);
-  held(viewer,viewer?Toy::guestSelected:Toy::selected,cam.eye,cam.right,cam.up,cam.dir,cam.aspect,cam.tanHalfY,use,stride06[viewer],pace06[viewer]);
+  int tool=viewer?Toy::guestSelected:Toy::selected;
+  float use=clamp(1-(simTick-kitTick06[viewer])/(tool==15?5.f:16.f),0,1);
+  held(viewer,tool,cam.eye,cam.right,cam.up,cam.dir,cam.aspect,cam.tanHalfY,use,stride06[viewer],pace06[viewer]);
   heldCount=(count-start)/3;foreground=false;
  }
  if(!count||!prepare())return;

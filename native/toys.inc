@@ -1,10 +1,16 @@
 // Arcade effects all feed the same journal and exact material partitioner.
 namespace Toy {
-const char* names[]={"Hammer","Pulse","Comet","Time bubble","Jam Tea","Duck Parade","Disco Bin","Star stickers","Remote","Scatter","Skyburst","Radio","Plane run","Tide Bell","Prism"};
-U palette[]={0xffb236,0x5aeaf4,0xff792e,0xcb80fd,0xff336f,0xffc833,0x51ead3,0xfdf278,0xf383e5,0xc2ff4c,0x76d4ff,0xcb98ff,0x7dd8cb,0x68f9ba,0xfb7ac2};
+const char* names[]={"Hammer","Pulse","Comet","Time bubble","Jam Tea","Duck Parade","Disco Bin","Star stickers","Remote","Scatter","Skyburst","Radio","Plane run","Tide Bell","Prism","Machine Gun","Bubble Choir","Daisy Chain"};
+U palette[]={0xffb236,0x5aeaf4,0xff792e,0xcb80fd,0xff336f,0xffc833,0x51ead3,0xfdf278,0xf383e5,0xc2ff4c,0x76d4ff,0xcb98ff,0x7dd8cb,0x68f9ba,0xfb7ac2,0x72f5ff,0xb4a1ff,0xffac61};
 constexpr int size=sizeof(names)/sizeof(names[0]);
 static_assert(size==sizeof(palette)/sizeof(palette[0]));
 int selected=1,cursor,guestSelected=1;
+int damage[2][size];
+int power(int who,int tool){
+ if(U(who)>1||U(tool)>=size)return 100;
+ int v=damage[who][tool];
+ return !v?100:v<25?25:v>200?200:v;
+}
 struct Show {V from,to,dir;float radius;int kind,start,end,id;bool wait;int owner;V boatPoint;};
 Show shows[192];
 static bool release07(int who){
@@ -17,11 +23,17 @@ void clear(){memset(shows,0,sizeof shows);cursor=0;}
 void burst(Show& s){
  V p=s.to;float r=s.radius;int k=s.kind;
  if(Marine::tagged(s.id))p=s.to=Marine::at(Marine::fleet.boats[Marine::slot(s.id)],s.boatPoint);
- if(k!=0)Audio::cue(Audio::Burst,p,clamp(.28f+r*.12f,.3f,1));
+ if(k==15)Audio::cue(Audio::Settle,p,.19f);
+ else if(k==16||k==17)Audio::cue(Audio::Tinkle,p,k==16?.24f+.009f*(s.end-s.start):.27f);
+ else if(k!=0)Audio::cue(Audio::Burst,p,clamp(.28f+r*.12f,.3f,1));
  if(Marine::tagged(s.id))Marine::hit(s.id,p,r);
  else if(s.id==-4||s.id==-6)execute({simTick,s.id==-4?-7:-6,p,s.dir,r},true);
  else if(s.id<=-100)execute({simTick,s.id,Actors::localHit(-100-s.id,p),s.dir,r},true);
- else {Marine::blast(p,r);execute({simTick,0,p,s.dir,r,k==0?.32f:.75f,k==0||k==9?1:2},true);}
+ else {
+  if(k!=15)Marine::blast(p,r);
+  execute({simTick,0,p,s.dir,r,k==15?.14f:k==0?.32f:.75f,k==0||k==9||k==15?1:2},true);
+ }
+ if(k==15){puff({p,.095f,palette[k],PuffVisualOnly|7u});return;}
  for(int i=0;i<(k==0?1:k==6?16:5);i++){
   float a=i*2.4f;
   puff({p+V{cosf(a),sinf(a),.1f}*(i*r*.037f),k==0?.22f:.72f,k==6?palette[i%12]:palette[k],PuffVisualOnly|(k==1?5u:7u)});
@@ -29,13 +41,25 @@ void burst(Show& s){
 }
 bool use(float r,User* who,const Camera* source){
  if(replay)return false;
- int k=selected;
- if(k==8)k=7;
- if(aimRow==-1)return false;
- if(aimRow==-4&&k!=12&&k!=7)return execute({simTick,-7,aimPoint,aimDir,k==0?.25f:r},true)>0;
- if(aimRow==-6&&k!=12&&k!=7)return execute({simTick,-6,aimPoint,aimDir,k==0?.25f:r},true)>0;
+ if(U(selected)>=size||aimRow==-1)return false;
+ // Snapshot the equipped slot before Remote borrows the sticker pattern.
+ // Shows and replay commands carry their final radii, independent of the UI.
+ const float gain=power(who?1:0,selected)/100.f;
+ int k=selected==8?7:selected;
+ if((aimRow==-4||aimRow==-6)&&k!=12&&k!=7&&k<15)
+  return execute({simTick,aimRow==-4?-7:-6,aimPoint,aimDir,(k==0?.25f:r)*gain},true)>0;
  Camera cam=source?*source:who?look(who->eye,who->eye+forward(who->yaw,who->pitch)):getCamera();V p=aimPoint,d=aimDir;
- if(k==0){int code=aimSource>=0?boxes[aimSource].flags&255:3;r=Phys::biteRadius(code);p+=d*(r*.31f);r/=Phys::biteReach(code);}
+ if(k==0||k==15){
+  int code=aimSource>=0?boxes[aimSource].flags&255:3;
+  // The partition samples 10 cm cells. Very small radii can fall
+  // between all the samples. Leave a core for both precision tools.
+  r=k==15?.085f+.045f*gain:mx(.094f+.016f*gain,Phys::biteRadius(code)*gain);
+  p+=d*(r*.31f);
+  if(k==0||aimSource>=0)r/=Phys::biteReach(code);
+ }else{
+  if(k==2||k==3)r=mn(r*1.45f,16);
+  r*=gain;
+ }
  if(k==12){
   if(Flight::active()||Flight::rider[1].inside||Flight::plane.pilot==2||Actors::riding>=0){notice("Leave the vehicle first");return false;}
   // A real unoccupied airframe follows the same step, sweep and debris path.
@@ -54,15 +78,22 @@ bool use(float r,User* who,const Camera* source){
   V horizontal=norm(V{d.x,0,d.z});if(len(horizontal)<.5f)horizontal=forward(user.yaw);
   a.yaw=atan2f(horizontal.x,-horizontal.z);a.pitch=-.084f;
   V run=forward(a.yaw,a.pitch);
-  a.p=p-run*238.f;a.v=run*(Flight::speed(2)*1.34f);
+  // This tool creates a live vehicle. Scale its initial kinetic energy
+  // once, keeping equal time to the mark and no global flight changes.
+  float speedScale=__builtin_sqrtf(gain);
+  a.p=p-run*(238.f*speedScale);a.v=run*(Flight::speed(2)*1.34f*speedScale);
   notice("Atlas 90    /    Plane run");return true;
  }
- if(k==2||k==3)r=mn(r*1.45f,16);
- int count=k==5?5:k==9?7:k==11?4:k==13?3:k==14?6:1;
+ int count=k==5?5:k==9||k==17?7:k==11?4:k==13||k==16?3:k==14?6:1;
  for(int i=0;i<count;i++){
   float a=i*2.39996f;
   V t=p;
   if(k==13)t+=d*(r*i*.62f);
+  if(k==16)t+=(cam.up*.58f+cam.right*.31f)*(i*r);
+  if(k==17&&i<6){
+   float angle=i*1.04719755f;
+   t+=(cam.right*sinf(angle)+cam.up*cosf(angle))*(r*.72f);
+  }
   if(k==14&&i){
    float spin=(i-1)*1.25663706f;
    t+=(cam.right*cosf(spin)+cam.up*sinf(spin))*(r*.91f);
@@ -72,12 +103,13 @@ bool use(float r,User* who,const Camera* source){
   if(k==11)t+=cam.right*(r*.78f*(i-1));
   V start=cam.eye+cam.dir*.85f+cam.right*.28f-cam.up*.17f;
   if(k==10||k==11){start=t+V{0,46,0};d={0,-1,0};}
-  int delay=k==13?12+14*i:k==14?9+3*i:k==0?2:k==1?1:k==2?30:k==3?135:k==4?23:k==5?32+i*9:k==6?45:k==7?0:k==9?4:22+i*13;
+  int delay=k==15?1:k==16?12+i*10:k==17?7+i*5:k==13?12+14*i:k==14?9+3*i:k==0?2:k==1?1:k==2?30:k==3?135:k==4?23:k==5?32+i*9:k==6?45:k==7?0:k==9?4:22+i*13;
   // Later uses must not overwrite pending stars or an active countdown.
   int tries=0;while(tries<192&&(shows[cursor].wait||(shows[cursor].radius>0&&shows[cursor].end>=simTick))){cursor=(cursor+1)%192;++tries;}
   if(tries==192){notice("All markers placed    /    D-pad Right to release");return true;}
   auto& s=shows[cursor];cursor=(cursor+1)%192;
-  s={start,t,d,count>1?r*(k==9?.42f:k==14?.38f:.66f):r,k,simTick,simTick+delay,aimRow,k==7,who?1:0};
+  float part=k==17?(i==6?.48f:.32f):k==16?.46f:k==9?.42f:k==14?.38f:count>1?.66f:1.f;
+  s={start,t,d,r*part,k,simTick,simTick+delay,aimRow,k==7,who?1:0};
   if(Marine::tagged(aimRow)){
    auto& b=Marine::fleet.boats[Marine::slot(aimRow)];
    s.boatPoint=Marine::Hull::local(b.damage,Marine::relative(b,t-b.m.p));
@@ -98,6 +130,19 @@ void draw(){
   V p=s.from+(s.to-s.from)*t;
   if(k==14)tint=palette[(s.end-s.start-9)/3+1];
   if(k==5||k==4)p.y+=5*t*(1-t);
+  if(k==16)p.y+=t*(1-t)*mn(3.f,len(s.to-s.from)*.38f);
+  if(k==17)tint=s.end-s.start==37?0xffdd39u:(s.end-s.start-7)%10?0xff87bau:0xfff4c6u;
+  if(k==15){
+   // Tiny squares of light blink down the line and disintegrate at contact.
+   int elapsed=simTick-s.end;
+   if(elapsed>4)continue;
+   float w=clamp(scale*.084f,.013f,.05f)*(5-mx(0,elapsed))*.2f;
+   for(int j=0;j<6;j++){
+    float f=clamp(.15f+.14f*j+.16f*elapsed,0,1);
+    emit({s.from+(s.to-s.from)*f,{w,w,w},j%2?tint:0xfff6b4u,32772,age*.3f,0});
+   }
+   continue;
+  }
   if(!s.wait&&simTick>s.end){
    float q=(simTick-s.end)/19.f;
    V right=norm(cross(s.dir,ab(s.dir.y)<.98f?V{0,1,0}:V{0,0,1})),up=cross(right,s.dir);
@@ -105,6 +150,18 @@ void draw(){
     float a=6.28318f*i/24+q*.3f,v=.014f+s.radius*.016f*(1-q);
     emit({s.to-s.dir*.16f+(right*cosf(a)+up*sinf(a))*(q*s.radius),{v,v,v},k==6?palette[i%12]:tint,32772,a,a});
    }
+   continue;
+  }
+  if(k==16||k==17){
+   V right=norm(cross(s.dir,ab(s.dir.y)<.99f?V{0,1,0}:V{0,0,1})),up=cross(right,s.dir);
+   int n=k==16?18:6;
+   for(int j=0;j<n;j++){
+    float a=j*6.28318531f/n+age*.085f;
+    float w=scale*(k==16?.13f:.37f);
+    emit({p+(right*cosf(a)+up*sinf(a))*scale*(k==16?.89f:.54f),{w,w,w},
+          k==16&&j<4?0xfffaffu:tint,32772,a,a});
+   }
+   if(k==17)emit({p,{scale*.32f,scale*.32f,scale*.32f},0xffd33au,32772,age*.21f,0});
    continue;
   }
   if(k==13||k==14){

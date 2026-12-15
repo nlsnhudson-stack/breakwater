@@ -21,11 +21,13 @@ constexpr Spec hulls[]={
 };
 constexpr float waterY=-1.19f,tau=6.283185307f;
 static float waterline(){return merseyMode?merseyOrigin.y+waterY:-4.f;}
-// London uses the cut banks in london.bin. The final bank tiles end
-// at different east and west coordinates. Limit navigation at the ends
-// of the modelled river, even though the water shader extends further.
-constexpr float west=-5960,east=6280,north=-320,south=800;
-static bool thames(V p){return p.x>west&&p.x<east&&p.z>north&&p.z<south;}
+// The last eastern bank tile in london.bin ends at x=6280. Beyond
+// it the same sea plane continues, well clear of neighbouring maps.
+constexpr float west=-5960,mouth=6280,north=-320,south=800;
+constexpr float east=10800,offshore=2400;
+static bool thames(V p){
+ return p.x>west&&p.x<east&&((p.z>north&&p.z<south)||(p.x>mouth&&ab(p.z)<offshore));
+}
 static float mass(int vessel){return hulls[MarineKit::craft(vessel).type].tonnes;}
 static float top(int vessel){return hulls[MarineKit::craft(vessel).type].ahead;}
 static bool valid(const Motion& m,int vessel){
@@ -33,7 +35,7 @@ static bool valid(const Motion& m,int vessel){
  V at=m.p-merseyOrigin;
  namespace Lines=HighStreet::Haven::Lines;
  bool bounds=merseyMode?U(vessel)<MarineKit::first+3&&ab(at.x)<Lines::westEast&&
-   at.z> -Lines::northLimit&&at.z<Lines::southLimit:U(vessel)<MarineKit::first+3&&thames(m.p);
+   at.z> -Lines::northLimit&&at.z<Lines::southLimit:U(vessel)<MarineKit::first+MarineKit::oceanCount&&thames(m.p);
  return bounds&&ab(m.p.y-waterline())<.08f&&
    ab(m.dir.y)<.001f&&ab(dot(m.dir,m.dir)-1)<.002f&&ab(m.speed)<=45&&ab(m.sway)<=20&&
    ab(m.yaw)<=3&&m.phase>=0&&m.phase<tau;
@@ -126,8 +128,15 @@ static bool blocked(V p,V f,int vessel,Contact& hit,V travel={},Plates plates={}
    hit={n,{arm(dot(n,f),l),.16f,arm(dot(n,r),w)},depth};
    return true;
   };
-  return edge({1,0,0},west+extent.x-p.x)||edge({-1,0,0},p.x+extent.x-east)||
-         edge({0,0,1},north+extent.z-p.z)||edge({0,0,-1},p.z+extent.z-south);
+  if(edge({1,0,0},west+extent.x-p.x)||edge({-1,0,0},p.x+extent.x-east)||
+     edge({0,0,1},extent.z-p.z-offshore)||edge({0,0,-1},p.z+extent.z-offshore))return true;
+  // At a corner of the channel, resolve along the shallower face.
+  // Keep the entire envelope in bounds even when approaching from sea.
+  float x=mouth+extent.x-p.x;
+  float a=north+extent.z-p.z,b=p.z+extent.z-south;
+  if(x<0||mx(a,b)<0)return false;
+  if(x<mx(a,b))return edge({1,0,0},x);
+  return a>b?edge({0,0,1},a):edge({0,0,-1},b);
  }
  // Water is a map-local mask. Sample the perimeter, including both ends
  // of the longest hull, even where a destructible quay has been removed.

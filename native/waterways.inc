@@ -76,7 +76,7 @@ void init(){
   Channel& l=lanes[c.lane];
   if(U(j)<l.start||U(j)>=l.start+l.crafts)fail("Invalid vessel sequence");
  }
- berth=nCars+parkCount;
+ berth=nCars+parkCount+reserveCars;
  logline("LIFE venues=%u ships=%u panels=%u piers=%u channels=%u routes=%u",h[1],h[4],h[5],h[6],h[2],h[7]);
 }
 V point(const Channel& r,float s){

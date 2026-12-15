@@ -29,15 +29,20 @@ static V probeLocal(const State& a,const Probe& p){
  if(!p.part)return deformed(a,p.p);
  return wing(p.part)?bentWing(a,p.part,p.p):p.p+podOffset(a,p.part);
 }
+static int shellOwner(const State& a,float z){
+ if(!a.snapped||z<a.seam)return 0;
+ const auto& b=a.piece[aftBay];
+ return b.away&&z<b.hi?aftBay:1;
+}
 static int fragment(const State& a,const Probe& p){
- if(wing(p.part)){
+ if(wing(p.part)&&a.piece[p.part+4].away){
   float x=ab(p.p.x);
-  for(int j=p.part+4;j<fragmentCount;j+=2){
+  for(int j=p.part+4;j<wingEnd;j+=2){
    auto& panel=a.piece[j];
-   if(panel.away&&x>=panel.lo&&x<=panel.hi+.001f)return j;
+   if(panel.away&&x>=panel.lo&&x<panel.hi)return j;
   }
  }
- if(!p.part&&a.snapped&&p.p.z>=a.seam)return 1;
+ if(!p.part&&a.snapped)return shellOwner(a,p.p.z);
  return p.part;
 }
 static bool cutOut(const State& a,const Probe& p){

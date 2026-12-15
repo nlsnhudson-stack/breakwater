@@ -14,12 +14,12 @@ static void run(){
   failed+=!ok;
  };
  constexpr float dt=1.f/60;
- int target=-1;
+ int target=-1,second=-1;
  V start={},heading={};
  auto begin=[&](V at,V f,int choice,float speed){
   replay=false;numEdits=0;motorChoice=choice;clearWorld();
   Menu::act(Menu::DAY);memset(keys,0,sizeof keys);Render::weather=0;Render::rain=0;
-  target=-1;heading=f;
+  target=second=-1;heading=f;
   face(at,at+f);
   check(!streetMode&&groundUser(at,2)&&ab(user.eye.x-at.x)<.01f&&ab(user.eye.z-at.z)<.01f,
         "London driving road fixture");
@@ -32,7 +32,7 @@ static void run(){
  auto isolate=[&](){
   for(int i=0;i<Actors::nNear;i++){
    int id=Actors::neighbours[i];
-   if(id==target||id>=Actors::Passage::berth||Actors::states[id].hidden)continue;
+   if(id==target||id==second||id>=Actors::Passage::berth||Actors::states[id].hidden)continue;
    V delta=Actors::states[id].p-user.eye;
    if(ab(dot(delta,heading))<19&&ab(dot(delta,Road::sideOf(heading)))<5){
     temporarilyHidden[hidden++]=id;
@@ -126,6 +126,39 @@ static void run(){
  float shift=len(Phys::bodies[middle].p-before);
  logline("LONDON DRIVE displaced brick=%.3f",shift);
  verify(shift>.12f&&debris.distance>11.6f&&debris.low>2&&debris.worst<12,"drive through loose masonry");
+ // Drive into the timber and metal bench on the north footway. The
+ // original rows, their surviving parts and all ejected chips stay live.
+ begin({-331.48f,1.8f,149},{0,0,-1},4,19);
+ check(boxes[5694823].flags==1030,"London bench source");
+ auto bench=drive("timber-bench",37,0);
+ int torn=0;
+ for(int r=5694817;r<=5694832;r++)torn+=removed[r]!=0;
+ logline("LONDON DRIVE bench affected=%d/16 wear=%.4f dents=%d",torn,wheelState.panel.wear,wheelState.panel.count);
+ verify(torn>=4&&bench.distance>8.75f&&bench.low>3&&bench.low<18.9f&&wheelState.panel.wear>0,
+        "bench fractures and slows the vehicle without stopping it");
+ {
+  int end=simTick,sweeps=0;
+  for(int r=0;r<numEdits;r++)sweeps+=edits[r].id==-8&&edits[r].mode==9;
+  U before=stateHash();float wear=wheelState.panel.wear,speed=user.v;
+  save();numEdits=0;clearWorld();replayStart(true,true);
+  bool restored=replay;
+  for(int i=0;i<end&&replay;i++){tick();eventCount=0;}
+  replayCommands();
+  logline("LONDON DRIVE replay sweeps=%d hash=%08x restored=%08x",sweeps,before,stateHash());
+  verify(restored&&sweeps>0&&!replay&&simTick==end&&stateHash()==before&&wheelState.panel.wear==wear&&user.v==speed,
+         "replay restores material, debris and car damage");
+ }
+ // An intact load-bearing pier resists a head-on collision. Follow for
+ // half a second after contact to detect rebound or renewed penetration.
+ begin({-471.8f,1.8f,148},{0,0,-1},4,17);
+ check(boxes[783945].flags&256,"London gate pier source");
+ auto pier=drive("gate-pier",56,0);
+ float clearance=user.eye.z-Actors::halfLength(Road::spec(motorChoice).mesh)-139.115f;
+ logline("LONDON DRIVE pier clearance=%.3f cut=%d/%d wear=%.4f dents=%d",clearance,
+         int(removed[783944]),int(removed[783945]),wheelState.panel.wear,wheelState.panel.count);
+ verify(pier.distance>5.1f&&clearance>-.45f&&pier.low>-.1f&&ab(user.v)<.18f&&
+        (removed[783944]||removed[783945])&&wheelState.panel.wear>0,
+        "pier damaged but arrests vehicle without rebound");
  // Stage a real parked saloon on the same road and retain its normal damage
  // and motion code. Compare a glancing outer corner with a square rear hit.
  for(int pass=0;pass<2;pass++){
@@ -151,6 +184,45 @@ static void run(){
    verify(dot(car.p-at,heading)>.01f&&r.worst<8.8f,"rear bumper transfers motion without abrupt arrest");
   }
   else verify(r.distance>10&&r.low>8&&r.worst<6,"parked flank retains forward motion");
+ }
+ // Give a real route slot a known initial speed directly before contact.
+ // The same update, body damage, post-impact slide and save state used by
+ // gameplay must take over. A second car catches the first in the last run.
+ for(int pass=0;pass<3;pass++){
+  begin({-332,1.8f,152.625f},{1,0,0},4,16);
+  tick();eventCount=0;
+  for(int i=0;i<Actors::nRoad;i++)if(Actors::seeds[i].kind==0){
+   if(target<0)target=i;else {if(pass==2)second=i;break;}
+  }
+  check(target>=0&&(pass!=2||second>=0),"London moving saloon slots");
+  float span=2*Actors::halfLength(0);
+  auto stage=[&](int id,float x,float speed,V dir){
+   auto& a=Actors::states[id];a.p=start+V{x,-1.132f,0};a.dir=dir;
+   a.speed=speed;a.moving=speed>0;a.hidden=false;a.parked=id==second;
+   for(int j=0;j<Actors::nNear;j++)if(Actors::neighbours[j]==id)return;
+   Actors::neighbours[Actors::nNear++]=id;
+  };
+  stage(target,span+.022f,pass==0?4.f:pass==1?16.f:0.f,pass==1?-heading:heading);
+  if(second>=0)stage(second,2*span+.27f,0,heading);
+  auto& car=Actors::states[target];
+  V original=car.p;
+  V next=second>=0?Actors::states[second].p:V{};
+  isolate();travel(dt,0,0,false,false);restoreTraffic();
+  float outgoing=user.v,recipient=dot(londonVelocity(car),heading);
+  int damage=Actors::dents[target].count;
+  for(int j=0;j<11;j++){isolate();tick();restoreTraffic();eventCount=0;}
+  float shifted=dot(car.p-original,heading);
+  float forwarded=second>=0?dot(Actors::states[second].p-next,heading):0;
+  logline("LONDON DRIVE pair=%d incoming=16 driver=%.3f other=%.3f shift=%.3f next=%.3f wear=%.4f/%.4f dents=%d/%d",
+   pass,outgoing,recipient,shifted,forwarded,wheelState.panel.wear,Actors::dents[target].wear,wheelState.panel.count,damage);
+  verify(damage>0&&wheelState.panel.count>0&&wheelState.panel.wear>0&&Actors::dents[target].wear>0,
+         "both Bell shells absorb collision damage");
+  if(pass==0)verify(outgoing>6&&outgoing<12&&recipient>6&&recipient<12&&shifted>.45f&&shifted<2.5f,
+                    "moving rear collision shares momentum and stays off route");
+  if(pass==1)verify(outgoing>=-.02f&&outgoing<.35f&&ab(recipient)<.35f&&ab(shifted)<.1f,
+                    "opposed equal cars stop without reverse kick");
+  if(pass==2)verify(Actors::dents[second].count>0&&forwarded>.05f&&shifted>0&&shifted<span,
+                    "secondary car receives impact and moves");
  }
  // Original London parking slot, in place. Save on the first shove, before
  // another tick can hide a missing patch by re-sampling the parking data.

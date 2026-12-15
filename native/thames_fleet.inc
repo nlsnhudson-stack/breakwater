@@ -5,7 +5,42 @@ namespace Thames {
 namespace P=Actors::Passage;
 namespace M=Marine;
 static bool loose(int j){return !streetMode&&M::fleet.boats[j].freeHull;}
+// The last east bank tiles end at x=6280. The inner circuit takes the
+// broad final reach, turning before the shoal at x=5800. The outer one
+// stays entirely at sea. Each circuit is shared by three ships, a third
+// of a lap apart. Wrap integer ticks first so a long replay can't lose
+// the displacement of a single step to a large floating point phase.
+struct Channel {float start,leg,radius,z;int period,offset;};
+constexpr Channel channels[]={
+ {7440,1680,320,118,39000,720},
+ {6090,720,84,-10,34800,28620}
+};
+static Actors::Helm::Motion crossing(int j,int tick){
+ const auto& ship=crossings[j-sailing];
+ const auto& c=channels[ship.route];
+ int frame=(tick%c.period+c.offset+ship.position*(c.period/3))%c.period;
+ float half=c.leg+.5f*M::Helm::tau*c.radius;
+ float speed=120.f*half/c.period;
+ bool inbound=frame>=c.period/2;
+ float s=half*((frame%(c.period/2))*2.f/c.period);
+ float sign=inbound?-1.f:1.f;
+ V p={s-.5f*c.leg,0,-c.radius},dir={1,0,0};
+ float yaw=0;
+ if(s>=c.leg){
+  float a=(s-c.leg)/c.radius;
+  dir={cosf(a),0,sinf(a)};
+  p={.5f*c.leg+c.radius*dir.z,0,-c.radius*dir.x};
+  yaw=speed/c.radius;
+ }
+ // Match the free helm's heave phase, forward speed and angular
+ // velocity so taking the helm or piercing a hull does not reset it.
+ float lag=M::Helm::hulls[M::type(j)].lag;
+ float phase=Actors::wrap((tick/60.f)*(1.42f-.25f*lag),M::Helm::tau);
+ float y=M::Helm::waterline()+.06f*sinf(phase+ship.vessel);
+ return {V{c.start+.5f*c.leg,y,c.z}+p*sign,dir*sign,speed,0,yaw,phase};
+}
 static Actors::Helm::Motion scheduled(int j,int tick){
+ if(j>=sailing)return crossing(j,tick);
  if(j>=first){
   const auto& mooring=quay[j-first];
   // Moored hulls heave at the same phase and rate as the released

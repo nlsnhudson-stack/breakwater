@@ -34,7 +34,8 @@ constexpr float taper[]={.23f,.756f,.756f,.802f,.533f,.819f,.945f,.802f};
 constexpr float cabinEnd[]={1.47f,3.8f,9.15f,15.53f,11.06f,2.61f,17.42f,18.64f};
 constexpr float entryZ[]={1.17f,3.39f,8.25f,14.43f,10.07f,1.92f,16.51f,17.32f};
 constexpr float wingRadius[]={.23f,.295f,.36f,.51f,.43f,.28f,.356f,.63f};
-constexpr int fragmentCount=10;
+// Six primary bodies, five severable panels per wing, one aft skin bay.
+constexpr int oldPieces=10,wingEnd=16,aftBay=wingEnd,fragmentCount=aftBay+1;
 #include "contact06_state.inc"
 struct Debris {
  V p,v,omega,pivot;
@@ -154,7 +155,7 @@ void main(){
  wounds=hi<0.?int(pose[21][0].w):0;
  gl_ClipDistance[0]=hi>0.?abs(pos.x)-lo:hi<0.&&lo!=0.?abs(lo)-pos.z*sign(lo):1.;
  if(hi<0.&&lo<0.)gl_ClipDistance[0]=pos.z+lo;
- gl_ClipDistance[1]=hi>0.?hi-abs(pos.x):1.;
+ gl_ClipDistance[1]=hi>0.?hi-abs(pos.x):hi< -1.5?-hi-pos.z:1.;
  #ifdef SUN_PASS
  gl_Position=vec4(lightSpace(p),1.);
  #else
@@ -465,7 +466,7 @@ static U shade,depth,palette,instruments;
 #include "airport_mesh.inc"
 static int pending=-1;static bool panelView,cabinView;
 struct Slice {Transform pose[40];int side;};
-static Slice slices[5];static int nslices;
+static Slice slices[fragmentCount-5];static int nslices;
 static Fitting onScreen[10];static int nFittings;
 static void renderSingle(bool shadow){
  using namespace Render::GPU;
@@ -617,8 +618,12 @@ void schedule(const State& a){
   for(U k=0;k<m.spec.joints;k++)if(m.joint[k].parent==part)
    t.pose[k]={q.x,.81f,q.y,lo,q.z,hi,anchor,matrices[k].show};
  };
- if(a.snapped)slice(a.piece[1],0,-a.seam,-1);
- for(int i=6;i<fragmentCount;i++)if(a.piece[i].away)
+ if(a.snapped){
+  const auto& bay=a.piece[aftBay];
+  slice(a.piece[1],0,bay.away?-bay.hi:-a.seam,-1);
+  if(bay.away)slice(bay,0,-bay.lo,-bay.hi);
+ }
+ for(int i=6;i<wingEnd;i++)if(a.piece[i].away)
   slice(a.piece[i],2+(i&1),a.piece[i].lo,a.piece[i].hi);
 
 }
@@ -1000,8 +1005,8 @@ static void bodyStep(float dt){
  a.p=next;
  // Bounds follow the selected world, including the runway at z=8264.
  const float centreZ=merseyMode?merseyOrigin.z:0,limitZ=merseyMode?4880.f:5900.f;
- if(ab(a.p.x)>5910||ab(a.p.z-centreZ)>limitZ+10||a.p.y>1250){
-  a.p.x=clamp(a.p.x,-5900,5900);a.p.z=clamp(a.p.z,centreZ-limitZ,centreZ+limitZ);a.p.y=mn(a.p.y,1245);
+ if(a.p.x< -5910||a.p.x>(streetMode?5910:10810)||ab(a.p.z-centreZ)>limitZ+10||a.p.y>1250){
+  a.p.x=clamp(a.p.x,-5900,streetMode?5900.f:10800.f);a.p.z=clamp(a.p.z,centreZ-limitZ,centreZ+limitZ);a.p.y=mn(a.p.y,1245);
   a.yaw=atan2f(-a.p.x,a.p.z-centreZ);a.pitch=mn(0,a.pitch);a.v=forward(a.yaw,a.pitch)*len(a.v);
   if(a.pilot)notice(merseyMode?"Kingshaven boundary    /    Turning back":"London boundary    /    Turning back");
  }

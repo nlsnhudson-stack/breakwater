@@ -185,6 +185,13 @@ static Phys::Basis axes(float yaw){
 static bool movable(const Phys::Rigid& b){
  return !b.core&&!b.pinned&&b.mass<4.5f&&(len(b.half)<2.65f||LondonParked::car(b));
 }
+// A long, light section of railing is loose material just like a brick.
+// Leave foundations, structural assemblies and massive slabs in the hard sweep.
+static bool londonLoose(const Phys::Rigid& b){
+ return movable(b)||(!b.core&&!b.pinned&&b.mass<1.8f&&len(b.half)<4.75f);
+}
+static V londonStrike;
+static float londonLoad;
 template<class F>static bool visitBodies(V center,V ext,F visit){
  for(int i=0;i<Phys::bodies.n;i++){
   if(i%Phys::spanSize==0&&i/Phys::spanSize<Phys::spans.n){
@@ -267,7 +274,7 @@ static bool blocked(V foot,float yaw,bool placement,bool* loose=nullptr){
    auto& part=Phys::parts[j];
    if(!placement&&body.pinned&&!(boxes[body.base].flags&256)&&Phys::world(body,part).y+body.r.extent(part.h).y<=foot.y-.012f+londonClimb)continue;
    if(!blockedBy(Phys::world(body,part),body.r,part.h))continue;
-   if(!movable(body)||placement){
+   if(!londonLoose(body)||placement){
     barrier06=body.pinned?boxes[body.base].flags:4096u;
     if(commit){sweep.flags=barrier06;sweep.row=body.pinned?body.base:-1;}
     return true;
@@ -327,7 +334,8 @@ float motorPush(const Command& cmd,bool* pushed){
   return streetPlough(cmd,pushed,damage,point);
  }
  int choice=int(cmd.energy);
- const bool london=cmd.mode==5; // Keep saved mode-zero impulses reproducible.
+ const bool loaded=cmd.mode==9,london=cmd.mode==5||loaded;
+ // Modes zero and five retain their original dimensions, mass and impulses.
  auto& t=spec(choice);auto basis=axes(cmd.d.y);
  V dx={cmd.d.x,0,cmd.d.z},dir=norm(dx),side={-dir.z,0,dir.x};
  float low=.162f,speed=cmd.strength;
@@ -343,11 +351,12 @@ float motorPush(const Command& cmd,bool* pushed){
  V c=cmd.p+V{0,h.y+low,0};
  // Mass is in the solver's equivalent volume of concrete.
  float vehicle=t.mesh==1?6.7f:t.mesh==3?2.1f:t.mesh==8?1.68f:.72f;
+ if(loaded){vehicle=mass(t.mesh);londonLoad=0;}
  struct Hit {int id;float closing,offset;};
  static Phys::Pool<Hit> hits;hits.n=0;
  float load=0,momentum=0;
  visitBodies(c,basis.extent(h),[&](int i,Phys::Rigid& b){
-  if(!movable(b)||(london&&(b.sweptAt==Phys::frame+1||(b.material==8&&!b.vehicle))))return false;
+  if(!(loaded?londonLoose(b):movable(b))||(london&&(b.sweptAt==Phys::frame+1||(b.material==8&&!b.vehicle))))return false;
   for(int j=b.first;j>=0;j=Phys::parts[j].next){
    auto& part=Phys::parts[j];V d=Phys::world(b,part)-c,n;
    float depth,before;
@@ -365,6 +374,17 @@ float motorPush(const Command& cmd,bool* pushed){
      mass=mn(mass,mx(.00005f,volume*Phys::cutDensity(b.material)));
     }
     if(b.chip&&!b.asleep&&b.age<.52f)mass*=.12f+.88f*smooth(.13f,.52f,b.age);
+    if(loaded){
+     // The tyre rolls a low fragment out from under the chassis. A
+     // full-height barrier or parked car couples its full mass instead.
+     float top=d.y+h.y+low+b.r.extent(part.h).y;
+     if(!b.vehicle&&!LondonParked::car(b)&&b.mass<.32f)
+      mass*=.22f+.78f*smooth(.18f,.50f,top);
+     if(!LondonParked::car(b)&&mass*closing>londonLoad){
+      londonLoad=mass*closing;
+      londonStrike=c+basis.turn(Phys::least(Phys::most(basis.back(d),-h),h));
+     }
+    }
     load+=mass;momentum+=mass*closing;
    }
    break;
@@ -375,7 +395,7 @@ float motorPush(const Command& cmd,bool* pushed){
  if(london&&!replay&&numEdits>=8192)return 0;
  // Share momentum across the whole contacting row, independent of order.
  // Ground friction and wedging in a pile can absorb the remaining speed.
- float loss=(momentum+.54f*load)/(vehicle+load);
+ float loss=(momentum+(loaded?mn(.34f,speed*.085f):.54f)*load)/(vehicle+load);
  if(london&&load<vehicle*.36f)loss=mn(loss,speed*.56f*load/(load+.18f*vehicle));
  float remain=mx(0,speed-loss);
  if(remain<(london&&load<vehicle*.36f?.002f:.045f))remain=0;
@@ -387,8 +407,13 @@ float motorPush(const Command& cmd,bool* pushed){
   float sign=hit.offset<0?-1.f:1.f;
   float kick=mn(32,hit.closing*vehicle/(vehicle+load));
   float deflect=clamp(ab(hit.offset)*.55f,.12f,.66f)*sign;
+  if(loaded){
+   if(LondonParked::car(b))deflect*=.24f;
+   else if(b.mass<.24f)deflect*=1.25f;
+   kick/=__builtin_sqrtf(1.f+deflect*deflect);
+  }
   b.v+=dir*kick+side*(deflect*kick);
-  b.v.y+=mn(2.25f,.135f*kick)/(1+b.mass);
+  if(!loaded||!LondonParked::car(b))b.v.y+=mn(2.25f,.135f*kick)/(1+b.mass);
   b.spin+=clamp(-deflect*kick,-4,4);
   if(london)b.sweptAt=Phys::frame+1;
   Phys::changed06(hit.id);woke|=b.asleep;b.asleep=false;b.rest=b.quiet=b.friction=0;b.anchor=-1;
@@ -414,17 +439,23 @@ int motorAdvance(V foot,V& motion,float dt){
   cmd.mode=pulling?(funCarMode&&user.grounded?4:3):2;
   cmd.d.y=atan2f(sinf(user.yaw),cosf(user.yaw));
  }
- if(!bell)cmd.mode=5;
+ if(!bell)cmd.mode=streetMode?5:9;
  bool filtered=false;
  float fraction=bell?Road::streetPlough(cmd,&pushed,damage,point,&filtered):motorPush(cmd,&pushed);
  if(filtered)cmd.mode+=4;
  if(pushed)edits[numEdits++]=cmd;
+ if(!streetMode&&pushed&&Road::londonLoad>0){
+  // Reuse Bell's short contact-energy window. A carried brick which
+  // already matches the vehicle speed adds no further damage.
+  damage=mn(speed*.68f,(1-fraction)*speed);
+  point=Road::londonStrike;
+ }
  // Record the physical shove before releasing any damaged panel. A row of
  // fragments swept in several substeps is one blow to the suspension.
  // Several small blows along a row of bricks can buckle the same seam.
  // Integrate their energy over a short contact, excluding gentle rolls,
  // carried loads, and the idle pushes that support a resting fragment.
- if(bell&&pushed&&damage>=.47f&&speed>2&&simTick>=Road::nextRubbleStrike){
+ if((bell||!streetMode)&&pushed&&damage>=.47f&&speed>2&&simTick>=Road::nextRubbleStrike){
   int sign=user.v<0?-1:1;
   int elapsed=simTick-Road::workTick;
   if(sign!=Road::workDirection||elapsed>16||elapsed<0)Road::rubbleWork=0;
@@ -433,7 +464,7 @@ int motorAdvance(V foot,V& motion,float dt){
   Road::rubbleWork+=damage*damage;
   damage=mx(damage,mn(6.f,__builtin_sqrtf(Road::rubbleWork)));
  }
- if(bell&&pushed&&damage>=2.46f&&simTick>=Road::nextRubbleStrike&&numEdits<8192){
+ if((bell||!streetMode)&&pushed&&damage>=2.46f&&simTick>=Road::nextRubbleStrike&&numEdits<8192){
   Road::rubbleWork=0;
   Road::nextRubbleStrike=simTick+8;
   float strike=mn(30.f,damage*1.65f)*(user.v<0?-1.f:1.f);
@@ -764,33 +795,52 @@ void motorImpact(V p,float speed){
  if(loss&0xffc00u)puff({impact,.46f,0x9fc4d4,5});   // window glass went
 }
 #include "street_driving.inc"
-void driveCrash(V p,float speed){
- float v=ab(speed);U barrier=Road::barrier06;
- bool rigid=barrier&(256u|4096u);
- float armour=Actors::toughness06(Road::spec(motorChoice).mesh);
- V d=forward(user.yaw)*(speed>=0?1.f:-1.f);
- user.v=v>1?-speed*.19f:0;
- if(v<=6||replay||numEdits>=8192)return;
- float radius=clamp(v*.19f,.78f,1.91f+mn(1.35f,.015f*v+(armour-135)*.0013f));
- if(rigid)radius=mn(radius,.57f);
- int hit=execute({simTick,0,p,d*v,radius,.66f,v>=12?5:0},true);
- auto loss=Phys::lastDamage;
- if(isTest&&opt("--cinematic06"))logline("RAM tick=%d speed=%.2f hard=%d flags=%x at=%.3f %.3f %.3f radius=%.2f hits=%d rows=%d posts=%d work=%.2f",simTick,speed,rigid,barrier,p.x,p.y,p.z,radius,hit,loss.rows,loss.posts,loss.work);
- motorImpact(p,speed*(rigid?1.32f:1.f));
- if(v<12||rigid||!hit||!loss.rows||wheelState.panel.disabled)return;
- // The next hull sweep checks the actual opening, including any surviving
- // piers and the mass of rubble. Never teleport through the obstacle.
- float carry=clamp(armour/195.f,.68f,3.6f);
- float resistance=Phys::hardnessForFlags(barrier);
- float spent=(2.2f+resistance*3.6f+loss.work*.36f+loss.posts*2.1f)/__builtin_sqrtf(carry);
- if(v>spent+2)user.v=(speed>0?1.f:-1.f)*mn(v*.89f,v-spent);
+// Spend the normal component on material actually removed. A surviving
+// bearing arrests that component even if nearby cladding was torn away.
+// Subsequent sweeps must still clear all remaining piers and loose bodies.
+static V londonCrash(const Road::Contact& h,V velocity,V n,float inward,int pass){
+ using namespace Road;
+ V tangent=velocity-n*inward;
+ float along=len(tangent);
+ if(along>.001f)tangent=tangent*mx(0,1.f-.16f*inward/along);
+ float weight=mass(spec(motorChoice).mesh);
+ float root=__builtin_sqrtf(weight);
+ bool post=(h.flags&256u)!=0;
+ U m=h.flags&255u;
+ bool light=(h.flags&1024u)||m==5||m==6||m==7;
+ bool fixed=h.row<0||h.row>=nbox||Phys::Patch::immune(h.row);
+ float threshold=(post?8.2f:m==5?2.8f:light?3.7f:6.4f)/__builtin_sqrtf(root);
+ float left=0,stress=inward;
+ if(!fixed&&inward>threshold&&!replay&&numEdits<8185){
+  // Smaller cuts after breakthrough pay only for additional material.
+  float cap=post?.61f:pass?1.24f:light?1.94f:2.26f;
+  float radius=mn(cap,.53f+.079f*inward*mn(1.6f,root));
+  int hit=execute({simTick,0,h.point,velocity,radius,.66f,5},true);
+  auto loss=Phys::lastDamage;
+  if(hit&&loss.rows&&!post&&!(loss.posts&&loss.work>3.f*weight)){
+   float resistance=Phys::hardnessForFlags(h.flags);
+   float spent=(.45f+1.12f*resistance+.74f*loss.work+1.54f*loss.posts)/root;
+   spent=mn(inward,mx(spent,inward*(light?.045f:.095f)));
+   left=inward-spent;
+   stress=mn(inward,spent*1.17f+inward*(light?.20f:.43f));
+  }
+  if(isTest&&opt("--london-drive"))
+   logline("LONDON RAM row=%d inward=%.3f rows=%d work=%.3f posts=%d carry=%.3f",h.row,inward,loss.rows,loss.work,loss.posts,left);
+ }
+ if((!pass||!left)&&inward>2.5f&&!replay&&numEdits<8188){
+  barrier06=h.flags;
+  motorImpact(h.point,(user.v<0?-1.f:1.f)*mn(60.f,stress));
+ }
+ V after=tangent+n*left;
+ if(inward>1.95f)transfer(velocity,after,h.point-user.eye);
+ return after;
 }
 // London parking slots do not have a cruising route. Push a contacted
 // car only into verified room, never through a wall, another car or rubble.
-static bool londonShove(int id,V shift){
+static bool londonShove(int id,V shift,int* otherCar=nullptr){
  using namespace Actors;
  auto& a=states[id];U k=seeds[id].kind;
- if(!a.parked||!dents[id].count||len(shift)>.161f)return false;
+ if(a.hidden||!a.parked||!dents[id].count||len(shift)>.161f)return false;
  Phys::Basis basis={a.dir,{0,1,0},Road::sideOf(a.dir)};
  V h={halfLength(k),shellHeight(k)*.5f-.13f,halfWidth(k)};
  V c=a.p+shift+V{0,h.y+.26f,0},extent=basis.extent(h);
@@ -804,7 +854,8 @@ static bool londonShove(int id,V shift){
  });
  query(c,extent,[&](int row){
   auto& b=boxes[row];
-  if(!(b.flags&16384)&&(b.flags&255)!=8&&!Terrain::ignore(row)&&solid(b.p,Phys::flat,b.s*.5f))blocked=true;
+  if(!(b.flags&16384)&&(b.flags&255)!=8&&!Terrain::ignore(row)&&
+     ((b.flags&256)||b.p.y+b.s.y*.5f>a.p.y+londonClimb)&&solid(b.p,Phys::flat,b.s*.5f))blocked=true;
  });
  if(blocked||Road::visitBodies(c,extent,[&](int,Phys::Rigid& b){
   for(int i=b.first;i>=0;i=Phys::parts[i].next){
@@ -817,6 +868,7 @@ static bool londonShove(int id,V shift){
     if(Phys::intersect(p-c+shift,b.r,part.h,basis,h,n,oldDepth)&&
        Phys::intersect(p-c,b.r,part.h,basis,h,n,depth)&&depth<=oldDepth+.0001f)continue;
    }
+   if(isTest&&opt("--london-drive"))logline("LONDON SHOVE blocked actor=%d rigid=%d/%d mass=%.4f p=%.3f/%.3f/%.3f shift=%.3f/%.3f",id,int(b.vehicle),int(b.chip),b.mass,p.x-a.p.x,p.y-a.p.y,p.z-a.p.z,shift.x,shift.z);
    return true;
   }
   return false;
@@ -825,18 +877,55 @@ static bool londonShove(int id,V shift){
   int other=neighbours[j];auto& b=states[other];U mesh=seeds[other].kind;
   if(other==id||b.hidden||mesh>=12||mesh==4)continue;
   float height=shellHeight(mesh)*.5f;
-  if(solid(b.p+V{0,height,0},{b.dir,{0,1,0},Road::sideOf(b.dir)},{halfLength(mesh),height,halfWidth(mesh)}))return false;
+  if(solid(b.p+V{0,height,0},{b.dir,{0,1,0},Road::sideOf(b.dir)},{halfLength(mesh),height,halfWidth(mesh)})){
+   if(otherCar)*otherCar=other;
+   return false;
+  }
  }
  a.p+=shift;a.stride+=dot(shift,a.dir);dents[id].check=true;
  return true;
 }
-// A London parking slot has no route. Carry the impulse in the same
+static V londonVelocity(const Actors::State& a){
+ return a.moving?(a.parked?Road::parkedVelocity(a):a.dir*a.speed):V{};
+}
+static void londonCoast(Actors::State& a,V v){
+ a.parked=true;a.moving=len(v)>.015f;a.dwell=Actors::clockTime;
+ Road::giveVelocity(a,a.moving?v:V{});
+}
+// A shunted car can strike the next vehicle in the queue. Apply one
+// inelastic normal impulse to both bodies. Recheck the clearance next
+// tick, never recursively translate an entire queue through a barrier.
+static V londonChain(int first,int second,V v){
+ using namespace Actors;
+ auto& a=states[first];auto& b=states[second];
+ V rel=b.p-a.p;rel.y=0;
+ if(a.hidden||b.hidden||len(rel)<.1f||replay||numEdits>8184)return {};
+ V n=norm(rel),other=londonVelocity(b);
+ float closing=dot(v-other,n);
+ if(closing<.13f)return {};
+ float ma=Road::mass(seeds[first].kind),mb=Road::mass(seeds[second].kind);
+ float impulse=closing*ma/(ma+mb);
+ auto hit=[&](int id,V direction,float amount){
+  U k=seeds[id].kind;
+  V side=Road::sideOf(states[id].dir);
+  float along=dot(direction,states[id].dir),across=dot(direction,side);
+  float reach=mn(halfLength(k)/mx(.01f,ab(along)),halfWidth(k)/mx(.01f,ab(across)));
+  V q={reach*along,.56f,reach*across};
+  execute({simTick,-100-id,q,direction,clamp(amount*.31f,.1f,10)},true);
+ };
+ if(closing>2.6f)hit(first,n,closing-impulse);
+ if(closing>2.6f||!dents[second].count)hit(second,-n,impulse);
+ londonCoast(b,other+n*impulse);
+ V next=v-n*(closing-impulse);
+ return dot(next,v)>0?next:V{};
+}
+// A disabled engine cannot absorb body momentum. Carry the impulse in the same
 // velocity fields that the street-mode solver and the save already use.
 // The contact substeps have already moved the struck car on the hit tick.
 static void londonSlideCars(float dt){
  using namespace Actors;
  for(int k=0;k<nNear;k++){
-  int id=neighbours[k];if(id<nRoad||id>=Passage::berth)continue;
+  int id=neighbours[k];if(id>=Passage::berth)continue;
   auto& a=states[id];
   if(!a.parked||a.hidden||!a.moving||!dents[id].count)continue;
   V v=Road::parkedVelocity(a);float speed=len(v);
@@ -844,7 +933,11 @@ static void londonSlideCars(float dt){
    int n=1+int(speed*dt/.145f);V delta=v*(dt/n);
    for(int j=0;j<n;j++){
     if(user.mode==2&&dot(delta,a.p-user.eye)<0&&sq(a.p-user.eye)<64){speed=0;break;}
-    if(!londonShove(id,delta)){speed=0;break;}
+    int other=-1;
+    if(!londonShove(id,delta,&other)){
+     v=other>=0?londonChain(id,other,v):V{};
+     speed=len(v);break;
+    }
    }
   }
   float drag=dt*(5.8f+.15f*speed);
@@ -864,7 +957,7 @@ static bool londonDriveStep(V& dx,float dt){
   n.y=0;n=len(n)>.01f?norm(n):norm(dx);
   float inward=mx(0,dot(velocity,n));
   V slide=velocity-n*inward;
-  if(!pass&&h.row>=0&&LondonParked::release(h.row,h.point,inward)){
+  if(h.row>=0&&LondonParked::release(h.row,h.point,inward)){
    if(inward>4.5f&&numEdits<8189)motorImpact(h.point,(user.v>=0?1.f:-1.f)*mn(50,inward));
    continue;
   }
@@ -912,25 +1005,39 @@ static bool londonDriveStep(V& dx,float dt){
      return true;
     }
    }
-   V otherV=a.moving?(a.parked?parkedVelocity(a):a.dir*a.speed):V{};
+   V otherV=londonVelocity(a);
    float toward=dot(otherV,n);
    float closing=mx(0,inward-toward);
    float own=mass(mesh),other=mass(type);
    float shared=clamp(inward-closing*other/(own+other),0,inward);
-   bool nudge=a.parked&&!Actors::dents[id].count&&closing>.12f;
-   if(!pass&&(closing>4.5f||nudge)&&!replay&&numEdits<8189){
+   bool nudge=!Actors::dents[id].count&&closing>.12f;
+   bool strike=closing>3.25f;
+   if((strike||nudge)&&!replay&&numEdits<8185){
     V local=Actors::localHit(id,h.point);
-    execute({simTick,-100-id,local,n,clamp(.19f*closing,.1f,10)},true);
-    if(closing>4.5f)motorImpact(h.point,(user.v>=0?1.f:-1.f)*mn(50,closing));
+    float delta=closing*own/(own+other);
+    execute({simTick,-100-id,local,n,clamp(.32f*delta,.1f,10)},true);
+    if(strike)motorImpact(h.point,(user.v>=0?1.f:-1.f)*mn(50,1.63f*(closing-delta)));
+    if(Actors::dents[id].count){
+     V pushed=otherV+n*delta;
+     // Do not send an oncoming vehicle through the driver's bumper.
+     if(dot(pushed,n)<0)pushed-=n*dot(pushed,n);
+     londonCoast(a,pushed);
+    }
    }
-   if(a.parked&&!replay&&shared>.01f&&londonShove(id,n*(shared*dt))){
+   int otherCar=-1;
+   if(a.parked&&!replay&&shared>.01f&&londonShove(id,n*(shared*dt),&otherCar)){
     // Keep the momentum already transferred on earlier substeps.
     // Applying the full stationary mass again here caused instant stops.
     shoved[shovedCount++]=id;
     float carry=mx(toward,shared);
-    giveVelocity(a,otherV+n*(carry-toward));
-    a.moving=true;a.dwell=Actors::clockTime;
+    londonCoast(a,otherV+n*(carry-toward));
     slide+=n*shared;
+   }
+   else if(otherCar>=0){
+    V next=londonChain(id,otherCar,otherV+n*(shared-toward));
+    londonCoast(a,next);
+    slide+=n*clamp(dot(next,n),0,shared);
+    shoved[shovedCount++]=id;
    }
    else if(!a.parked&&toward>0)slide+=n*mn(inward,toward);
    if(isTest&&opt("--london-drive"))logline("DRIVE CONTACT pass=%d normal=%.2f toward=%.2f share=%.3f final=%.3f",pass,inward,toward,shared,len(slide));
@@ -939,18 +1046,11 @@ static bool londonDriveStep(V& dx,float dt){
    // A route-controlled vehicle moves on its own tick. Never advance
    // into its current hull even when the two speeds already match.
    if(!a.parked&&toward>0)return false;
-  }else if(inward<.8f*len(velocity)&&len(slide)>.02f){
-   slide=slide*mx(0,1-.18f*inward/len(slide));
-   setMotion(slide);dx=slide*dt;
   }else{
-   float before=user.v;
-   if(pass||ab(before)<.1f){setMotion({});return false;}
-   V point=motorWitness(h.point);
-   driveCrash(point,before);
-   if(ab(before)>1.95f)transfer(velocity,forward(user.yaw)*user.v,point-user.eye);
-   wheelState.tyres.lateral=0;
-   if(user.v*before<=0)return false;
-   dx=forward(user.yaw)*(user.v*dt);
+   if(inward<.0001f){setMotion({});return false;}
+   V after=londonCrash(h,velocity,n,inward,pass);
+   if(len(after)<.075f){setMotion({});return false;}
+   setMotion(after);dx=after*dt;
   }
  }
  return false;
@@ -984,7 +1084,7 @@ bool motorContact(V mid,V half,bool car){
     execute({simTick,-100-i,panel,motion,clamp(.211f*ab(speed),1.f,10.f)},true);
     motorImpact(mid,speed);
    }
-   user.v=ab(speed)>1?-speed*.19f:0;
+   user.v=streetMode&&ab(speed)>1?-speed*.19f:0;
   }
   return true;
  }
@@ -1008,7 +1108,8 @@ void motorBody(int choice,V ground,float yaw,DriveState* d){
    Coach::Street::flushCuts();
    bell.dirty=true;
   }
-  Coach::Instance inst{ground,f.x,f.z,float(plan.colour)};
+  U paint=d&&Actors::londonDriver>=0?Actors::colour06(Actors::seeds[Actors::londonDriver]):plan.colour;
+  Coach::Instance inst{ground,f.x,f.z,float(paint)};
   inst.pad[1]=plan.l/2.35f;inst.pad[2]=active.changed?-1.f:Coach::belt06(type);
   if(d){
    auto& a=d->tyres;auto& panel=d->panel;
@@ -1105,6 +1206,11 @@ void motorRestore(){
   Actors::states[patch.id]=patch.state;
   Actors::dents[patch.id]=patch.damage;
  }
+ Actors::londonDriver=-1;
+ if(!streetMode&&user.mode==2)for(int i=0;i<Actors::Passage::berth;i++){
+  auto& a=Actors::states[i];
+  if(a.parked&&a.hidden&&a.stride==-1.f&&Actors::seeds[i].kind==Road::spec(motorChoice).mesh){Actors::londonDriver=i;break;}
+ }
  // Input drives before the first post-load Actors::update. Prime the
  // collision list now, including the second seat's potential location.
  if(merseyMode&&streetMode&&Actors::streetInstalled){
@@ -1140,6 +1246,10 @@ bool motorRead(H file){
  if(savedCount&&!get(file,damagedState,savedCount*sizeof(CarPatch)))return false;
  for(U j=0;j<savedCount;j++){
   auto& entry=damagedState[j];
+  if(Actors::oldPopulation&&entry.id>=Actors::reserveStart()){
+   if(entry.id>=Actors::nCars-Actors::reserveCars)return false;
+   entry.id+=Actors::reserveCars;
+  }
   if(U(entry.id)>=U(Actors::nCars)||(j&&entry.id<=damagedState[j-1].id)||!motorValid(entry.damage))return false;
   U route=Actors::seeds[entry.id].route;
   auto& l=Actors::lanes[route];auto& a=entry.state;

@@ -68,7 +68,7 @@ static void run(bool check){
   if(quitFlag)break;
   double afterInput=now(),afterTick=afterInput,aim=0,present=0;
   Camera view={};int page=Menu::page;
-  if(page){
+  if(page&&!Menu::localPanel()){
    debt=0;Menu::renderMenu();
    double swap=now();SwapBuffers(dc);present=now()-swap;Sleep(8);
   }else{

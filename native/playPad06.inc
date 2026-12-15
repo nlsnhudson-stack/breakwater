@@ -10,12 +10,12 @@ static void stopTrigger06(int who){
  static bool left[2],right[2],confirm[2];
  // Holding A / Cross to pick a start must not immediately apply the
  // aircraft brake and cancel landing assist. A fresh press still brakes.
- if(Menu::page)confirm[who]=!!(pad.buttons&4096);
+ if(Menu::blocks(who))confirm[who]=!!(pad.buttons&4096);
  else if(!(pad.buttons&4096))confirm[who]=false;
  else if(confirm[who])pad.buttons&=~4096;
  static int previous[2];
  auto a=Flight::aboard(who);
- int state=Menu::page||replay||pause?1:a?(a->pilot==who+1?2:3):who?(passengerCar?4:5):(user.mode==2?4:5);
+ int state=Menu::blocks(who)||replay||pause?1:a?(a->pilot==who+1?2:3):who?(passengerCar?4:5):(user.mode==2?4:5);
  if(state!=previous[who]){
   left[who]=prior.lt>15;right[who]=prior.rt>15;previous[who]=state;
  }
@@ -44,7 +44,7 @@ bool control06(int who){
   else if(a)notice("Triangle   Cabin     Create + Down   Exit");
   return true;
  }
- if(!a&&free&&!(!who&&(Marine::active()||(tap(32768)&&(merseyMode||Thames::inRange()))))&&(tap(16384)||tap(32768))){
+ if(!a&&free&&!(!who&&(Marine::active()||(tap(32768)&&(merseyMode||Thames::inRange()||(!streetMode&&londonCarInRange())))))&&(tap(16384)||tap(32768))){
   pad.buttons&=~(16384|32768);
   pad.buttons|=34; // Square and Triangle leave free camera.
  }
@@ -57,7 +57,7 @@ bool control06(int who){
  if(a&&a->pilot==who+1&&tap(64)&&!a->cockpit)zoom06[who]=(zoom06[who]+1)%3;
  if(walking&&!free&&(tap(256)||(pad.lt>=128&&prior.lt<128))){
   auto& tool=who?Toy::guestSelected:Toy::selected;
-  tool=(tool+(tap(256)?12:1))%13;pad.rt=0;kitTick06[who]=simTick;notice(Toy::names[tool]);
+  tool=(tool+(tap(256)?Toy::size-1:1))%Toy::size;pad.rt=0;kitTick06[who]=simTick;notice(Toy::names[tool]);
  }
  // Keyboard-only seats emulate D-pad Right without borrowing a partner's pad.
  bool keyboardRight=!hasController07[who]&&pressed[119]&&int(split&&keys[16])==who;
@@ -66,6 +66,7 @@ bool control06(int who){
   for(int i=0;i<Flight::totalPlanes();i++)ready|=Flight::cabinKitRemote06(Flight::at(i),who);
   if(ready)return true;
   if(keyboardRight)return false;
+  if(Menu::page)return false;
   if(walking)Menu::wheelFor06(who);
   else if(!replay&&Tape::ready())replayStart(false,false);
   return Menu::page||replay;

@@ -75,6 +75,7 @@ void Render::GPU::carLighting(Frame& data){
 using namespace Live;
 #include "tests.inc"
 #include "flight_checks.inc"
+#include "aircraft_traffic_checks.inc"
 #include "structure_checks.inc"
 #include "cut_checks.inc"
 #include "motor_checks.inc"
@@ -95,7 +96,7 @@ void targets(){
  BindTexture(TEX,0);
  logline("PIXELS viewport=%dx%d colour=%dx%d depth=%dx%d sun=%dx%d",rect[2],rect[3],xy[0],xy[1],xy[2],xy[3],xy[4],xy[5]);
  // A HUD overlay restores the full output viewport after both half-width framebuffers.
- if((rect[2]!=W&&!(split&&rect[2]==W/2))||rect[3]!=Ht||xy[0]!=((split&&!Menu::page)?W/2:W)||xy[1]!=Ht||xy[2]!=((split&&!Menu::page)?W/2:W)||xy[3]!=Ht||xy[4]!=SHADOW||xy[5]!=SHADOW||glGetError())fail("target size");
+ if((rect[2]!=W&&!(split&&rect[2]==W/2))||rect[3]!=Ht||xy[0]!=((split&&(!Menu::page||Menu::localPanel()))?W/2:W)||xy[1]!=Ht||xy[2]!=((split&&(!Menu::page||Menu::localPanel()))?W/2:W)||xy[3]!=Ht||xy[4]!=SHADOW||xy[5]!=SHADOW||glGetError())fail("target size");
 }
 float drawTime(){return (simTick-1+Phys::blend)/60.f;}
 void ui(float fps,bool clean){if(!clean)Menu::hudPaint(fps);}
@@ -166,6 +167,7 @@ void render(Camera cam,bool showHud,float fps,float dt){
  Monitor06::frame.cull=(afterCollect-startCollect+otherCull06)*1000;
  #endif
  if(showHud)ui(fps,false);
+ if(Menu::localPanel())Menu::paint();
  #ifdef TEST_NATIVE06
  double soundStart=now();Monitor06::frame.scene=(soundStart-afterCollect-otherCull06)*1000;
  #endif
@@ -448,6 +450,8 @@ namespace Live {
 #include "mersey_checks.inc"
 #include "mersey_boat_checks.inc"
 #include "thames_checks.inc"
+#include "london_helm_checks.inc"
+#include "london_entry_checks.inc"
 #include "london_borough_checks.inc"
 #include "london_edge_checks.inc"
 #include "london_light_checks.inc"
@@ -589,7 +593,7 @@ void play(){
   pump();if(quitFlag)break;if(!W||!Ht){Sleep(50);last=now();continue;}
   double t=now(),delta=t-last;last=t;input(mn(float(delta),.08f));
   if(quitFlag)break;
-  if(Menu::page){debt=0;Menu::renderMenu();SwapBuffers(dc);Sleep(8);continue;}
+  if(Menu::page&&!Menu::localPanel()){debt=0;Menu::renderMenu();SwapBuffers(dc);Sleep(8);continue;}
   accumulate06(debt,delta);
   if(replay&&score){
    double until=now()+.066;
@@ -612,7 +616,7 @@ void play(){
 #endif
 extern "C" void mainCRTStartup(){
  initApp();double load=now();isTest=opt("--test")!=nullptr;
- Jobs::init();screen();loadCity();Details::setup();ClutterHouses::prepare();Visibility06::prepare();Terrain::init();Phys::init();Actors::init();if(!Render::init())fail("renderer");Type::init();Coach::init();Coach::Street::init();Live::Road::streetSetup();if(!Flight::init())fail("Aircraft data");Audio::init();Flight::reset();Holiday::reset(false);
+ Jobs::init();screen();loadCity();Details::setup();ClutterHouses::prepare();Visibility06::prepare();Terrain::init();Phys::init();Actors::init();if(!Render::init())fail("renderer");Type::init();Coach::init();Coach::Street::init();Live::Road::streetSetup();Live::londonCarSeeds();if(!Flight::init())fail("Aircraft data");Audio::init();Flight::reset();Holiday::reset(false);
  if(opt("--split"))toggleSplit();
  logline("READY load_ms %.2f",1000*(now()-load));
 #ifdef TEST_NATIVE06
@@ -626,6 +630,9 @@ extern "C" void mainCRTStartup(){
  else if(opt("--london-edge"))LondonEdgeQA::run();
  else if(opt("--london-light"))LondonLightQA::run();
  else if(opt("--london-roads"))LondonRoadQA::run();
+ else if(opt("--air-traffic")){if(AircraftTrafficChecks::run())fail("aircraft traffic checks");}
+ else if(opt("--london-entry"))LondonEntryQA::run();
+ else if(opt("--london-helm"))LondonHelmQA::run();
  else if(opt("--london-drive"))LondonDriveQA::run();
  else if(opt("--london-parked"))LondonParkedQA::run();
  else if(opt("--london-crowd"))LondonCrowdQA::run();

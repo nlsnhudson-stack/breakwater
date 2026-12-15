@@ -10,12 +10,16 @@ constexpr float beam[]={1.46f,1.47f,4.35f,3.75f,3.53f,5.3f,12.06f,10.03f,3.75f};
 constexpr float height[]={1.72f,2.03f,5.77f,6.44f,6.71f,7.13f,29,20,8.5f};
 constexpr float mass[]={.68f,.76f,1.52f,1.91f,2.1f,3.1f,9,8,1.78f};
 constexpr int limit=22000;
-static Part parts[3][limit];
-static Craft ocean[3];
-static void build(int type);
+// Model slots are independent from hydrodynamic classes. Both liners
+// use the same hold, helm, draft and steering specifications.
+constexpr int oceanCount=4;
+static Part parts[oceanCount][limit];
+static Craft ocean[oceanCount];
+static void build(int slot);
 static const Craft& craft(int v){
  if(v<first)return Passage::boats[v];
- if(!ocean[v-first].count)build(v-first+6);
+ if(U(v-first)>=oceanCount)fail("Ocean model index");
+ if(!ocean[v-first].count)build(v-first);
  return ocean[v-first];
 }
 static const Part& panel(int v,int j){
@@ -67,6 +71,23 @@ struct Yard {
    box(x+j*1.24f,y+.93f,z-s*.83f,.32f,.25f,.32f,lampGlass,lamp);
   }
  }
+ // A separate rim and boss in front of the console. Leave the centre
+ // approach clear on all three vessels, even at full wheel diameter.
+ void handwheel(float x,float y,float r,U colour){
+  box(x+.29f,y-.085f,0,.59f,.17f,.16f,iron);
+  box(x,y-.111f,0,.135f,.222f,.222f,brass);
+  box(x-.075f,y-.071f,0,.043f,.142f,.142f,ink);
+  for(int j=0;j<48;j++){
+   float a=j*.130899694f,u=sinf(a),v=cosf(a);
+   box(x,y+r*u-.036f,r*v,.071f,.072f,.072f,j==12?ochre:colour,6);
+   if(j%8==0)for(int i=1;i<=8;i++){
+    float d=i*r/8.f;
+    box(x+.006f,y+d*u-.031f,d*v,.047f,.062f,.062f,0xb4bfbd);
+   }
+  }
+  box(x-.049f,y+.223f*r,r*.948f,.142f,.092f,.092f,iron);
+  box(x-.127f,y+.184f*r,r*.948f,.087f,.11f,.104f,brass);
+ }
  void wheelhouse(float x,float y,float w,float depth){
   box(x,y-.21f,0,depth,.21f,w*2,grey);
   box(x,y+3.01f,0,depth+.63f,.22f,w*2+.55f,white);
@@ -99,7 +120,8 @@ struct Yard {
    }
    box(a+.061f,y+1.24f,z-.24f,.011f,.023f,.13f,ochre,lamp);
    for(int b=-3;b<=3;b++)box(a-.29f,y+1,z+.173f*b,.13f,.06f,.083f,b%2?ochre:grey);
-   if(i%2==0)seat(a-2.3f,y,z,1,blue);
+   if(i&&i%2==0)seat(a-2.3f,y,z,1,blue);
+   if(!i)handwheel(k?-28.9f:39.6f,y+1.04f,.41f,0x272120);
   }
  }
  void shell(int count,float width,float y,U paint){
@@ -454,12 +476,7 @@ void Yard::trawler(){
   for(int j=-2;j<=2;j++)box(6.449f,2.391f,z+.164f*j,.107f,.065f,.101f,j?iron:orange);
   seat(4.51f,1.45f,s*1.334f,1,blue,.72f);
  }
- box(6.431f,2.387f,0,.167f,.204f,.18f,brass);
- for(int j=0;j<18;j++){
-  float a=j*.349066f;
-  box(6.319f,2.452f+.249f*sinf(a),.249f*cosf(a),.078f,.088f,.091f,walnut,6);
- }
- for(int j=-1;j<=1;j++)box(6.33f,2.469f,j*.147f,.196f,.051f,.178f,brass);
+ handwheel(6.319f,2.56f,.322f,walnut);
  // Exhaust stacks, radar scanner, aerials and masthead.
  for(int s=-1;s<=1;s+=2){
   box(.18f,4.396f,s*1.462f,.683f,1.573f,.671f,orange);
@@ -473,9 +490,11 @@ void Yard::trawler(){
  box(2.94f,6.371f,0,.223f,.337f,.225f,iron);
  box(2.94f,6.707f,0,.275f,.167f,2.785f,white);
 }
-static void build(int type){
- int k=type-6;auto& a=ocean[k];a={0,U(type),0,0};
- if(k==2)Yard{k}.trawler();else if(k==1)Yard{k}.merchant();else Yard{k}.liner();
+#include "meridian.inc"
+static void build(int k){
+ int type=k==3?6:k+6;auto& a=ocean[k];a={0,U(type),0,0};
+ if(k==3)Meridian{k}.fit();
+ else if(k==2)Yard{k}.trawler();else if(k==1)Yard{k}.merchant();else Yard{k}.liner();
  logline("HAVEN OCEAN type=%d panels=%d",type,int(a.count));
 }
 }

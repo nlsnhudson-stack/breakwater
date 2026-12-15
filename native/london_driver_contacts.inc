@@ -14,12 +14,12 @@ void People::drive(V prior,float dt,float entry){
  V v=d*(speed/reach);
  int struck=S::vehicle(centre,f,v,l,w);
  for(int i=nFleet;i<nAgents;i++){
-  auto& a=states[i];if(a.hidden||C::down(a))continue;
+  auto& a=states[i];if(a.hidden||C::missing(a)||(C::down(a)&&a.t<.55f))continue;
   V rel=a.p-centre;
   if(ab(rel.x)>l+10||ab(rel.z)>l+10||rel.y>1.28f||rel.y< -1.22f)continue;
   float across=dot(rel,side),front=dot(rel,f);
   if(ab(across)<w+.18f&&ab(front)<l+.17f&&speed>=4){
-   V at=a.p+V{0,.62f,0}-norm(v)*.17f;
+   V at=a.p+V{0,.62f,0}-norm(v)*.17f-side*clamp(across,-.18f,.18f);
    struck+=C::hit(i,at,v,speed,C::Vehicle);
   }else if(speed>3&&dot(rel,v)>0&&ab(front)<l+mn(9.f,speed*.55f)&&ab(across)<w+.69f)
    F::alert(i,a.p-side*(across<0?-1.2f:1.2f),1.2f);

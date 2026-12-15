@@ -41,12 +41,13 @@ static void checkTyres(){
  // A narrow surviving member just beyond the rear corner of a bus.
  // The vehicle must stop on the side and when turning into it, but may
  // move away. Isolate it vertically from the existing map and traffic.
- V foot{0,650,0},post=foot+V{1.40f,2.f,4.8f};
+ float flank=Coach::Street::plan(1).w+.04f;
+ V foot{0,650,0},post=foot+V{flank+.10f,2.f,4.8f};
  user.eye=foot+V{0,1.12f,0};user.yaw=0;motorChoice=8;motorReset();
  Phys::Patch::insertSingle(0,post,{.10f,.8f,.10f},true,-1);Phys::updateCounts();
  if(motorSideContact(foot,0)||!motorSideContact(foot+V{.06f,0,0},0))fail("Bus rear corner");
  V witness=motorWitness({});
- if(ab(witness.x-1.30f)>.002f||witness.z<4.69f||!motorSideContact(foot,-.08f))fail("Bus rear witness and turn");
+ if(ab(witness.x-flank)>.002f||witness.z<4.69f||!motorSideContact(foot,-.08f))fail("Bus rear witness and turn");
  user.eye.x=.06f;
  if(motorSideContact(foot+V{.04f,0,0},0))fail("Bus can separate from a side contact");
  motorChoice=0;
@@ -121,9 +122,19 @@ void checkMotors(){
  motorDrive(1.f/60,0,.5f,false,false);
  if(!(wheelState.distance>0&&wheelState.steer>0))fail("Wheel spin and steer");
  if(motorContact(mid+V{0,10,0},{.94f,.585f,.94f},true))fail("Above car contact");
- if(!motorContact(mid,{.94f,.585f,.94f},true)||user.v>=0||wheelState.panel.count!=1||numEdits!=4||edits[2].id!=-9||edits[3].id!=-9||
-    Actors::dents[car].count!=2||!Actors::dents[car].missing||!wheelState.panel.missing||Actors::dents[car].disabled)fail("Motor contact and rebound");
- logline("MOTORS PASS relative collision brake=1 rebound=%.3f hits=%d",user.v,numEdits);
+ // London now slices the driver's live Bell mesh. This records -10 cuts
+ // instead of forcing a whole panel off for every traffic collision.
+ U clean=CarCuts::digest();
+ if(!motorContact(mid,{.94f,.585f,.94f},true))fail("Motor contact missing");
+ int releases=0,cuts=0;
+ for(int i=0;i<numEdits;i++){releases+=edits[i].id==-9;cuts+=edits[i].id==-10;}
+ U damaged=CarCuts::digest(),missing=wheelState.panel.missing;
+ logline("MOTORS impact releases=%d cuts=%d actor=%x live=%x shell=%08x/%08x",releases,cuts,Actors::dents[car].missing,missing,clean,damaged);
+ U shed=Actors::dents[car].missing;
+ bool engineLost=(shed&(1u<<Coach::Street::Engine))!=0;
+ if(user.v!=0||wheelState.panel.count!=1||!cuts||!releases||clean==damaged||
+    Actors::dents[car].count!=2||!shed||Actors::dents[car].disabled!=engineLost)fail("Motor contact without rebound");
+ logline("MOTORS PASS relative collision brake=1 stopped=%.3f hits=%d",user.v,numEdits);
  for(int i=0;i<9;i++)tick();
  const V end=a.p;
  save();
@@ -134,7 +145,8 @@ void checkMotors(){
   for(int i=0;i<100&&simTick<stopTick;i++)tick();
   replayCommands();
   if(replay||motorChoice!=3||wheelState.panel.count!=1||Actors::dents[car].count!=2||
-     !Actors::dents[car].missing||!wheelState.panel.missing||Actors::dents[car].disabled||len(a.p-end)>.001f||user.mode!=2)fail("Car replay persistence");
+     Actors::dents[car].missing!=shed||wheelState.panel.missing!=missing||CarCuts::digest()!=damaged||
+     Actors::dents[car].disabled!=engineLost||len(a.p-end)>.001f||user.mode!=2)fail("Car replay persistence");
   logline("MOTORS PASS %s car=%d dents=%d driven=%d",load?"disk":"replay",car,Actors::dents[car].count,wheelState.panel.count);
  }
  numEdits=0;replay=false;clearWorld();motorChoice=0;
@@ -150,8 +162,8 @@ void checkMotors(){
   if(!temp.moving||len(at-(seat.from+V{seat.x,seat.from.y,seat.z})*.5f)>.005f)fail("Staff route midpoint");
   ++movingStaff;
  }
- if(movingStaff!=2757||looks!=7||Actors::nCars-Actors::nRoad!=1307)fail("London venue and fleet totals");
- logline("LIFE PASS venues=9214 walking=%d local_looks=%d parking=1241",movingStaff,looks);
+ if(movingStaff!=2757||looks!=7||Actors::nCars-Actors::nRoad!=1307+Actors::reserveCars)fail("London venue and fleet totals");
+ logline("LIFE PASS venues=9214 walking=%d local_looks=%d parking=1241 reserve=%d",movingStaff,looks,Actors::reserveCars);
  int ship=Actors::Passage::berth,train=Actors::nCars;
  V launch=Actors::states[ship].p,station=Actors::states[train].p;
  if(!Actors::trains[0].opening||Actors::trains[0].visits!=16)fail("Rail at first station");

@@ -265,7 +265,7 @@ static void simulate(Debris& b,int body,int seat,float dt){
   }
  }
  if(h.found){
-  int part=body<6?body:2+(body&1);
+  int part=body==aftBay?1:body<6?body:2+(body&1);
   if(!chair&&breach(h,body,part,before,b.mass,b.v,b.omega)){
    // The part has paid for this opening. Continue at its reduced speed
    // for the rest of the tick instead of bouncing off the removed face.
@@ -370,6 +370,16 @@ static void simulate(Debris& b,int body,int seat,float dt){
    if(stable(manifold,b.p,b.quiet)){b.v=b.omega={};b.away=2;}
   }
  }else b.quiet=0;
+ // Use the actual contact point and relative approach speed. A sliding
+ // or resting panel cannot simply disintegrate from its forward speed.
+ if(!streetMode&&body&&b.away==1&&mx(h.incoming,hardest)>16){
+  float shock=mx(h.incoming,hardest);
+  if(body==1)Sections::tail(shock);
+  else{
+   V point=h.incoming>=hardest?h.local:b.pivot+q.inverse(strike-b.p);
+   Sections::panel(body,ab(point.x),shock);
+  }
+ }
  if(isTest&&body&&b.away==1&&((a.impactTick&&(a.age-a.impactTick==410||a.age-a.impactTick==580)&&opt("--dives"))||
    (motor&&simTick>1500&&(simTick+1)%300==0&&opt("--diagnose")))){
   manifold.gather(shape,q,b.p,-1,motor||body>=6);
@@ -387,7 +397,11 @@ static void simulate(Debris& b,int body,int seat,float dt){
 } // namespace LooseAir
 static void loose(float dt){
  auto& a=currentAir();
- for(int j=1;j<fragmentCount;j++)if(a.piece[j].away)
+ // A child born at the end of this step has already travelled with
+ // its parent. Do not integrate it twice on the frame of separation.
+ U active=0;
+ for(int j=1;j<fragmentCount;j++)if(a.piece[j].away)active|=1u<<j;
+ for(int j=1;j<fragmentCount;j++)if(active&(1u<<j))
   LooseAir::simulate(a.piece[j],j,0,dt);
 }
 static void tumbleChair(Debris& b,float dt){

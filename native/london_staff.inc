@@ -20,6 +20,7 @@ static void indexRows(){
 static void restored(){ready=true;seen=incidentCursor;indexRows();}
 static void reset(){
  ready=false;
+ Casualties::extra.n=0;
  if(!Passage::staff)return;
  memset(states,0,sizeof states);
  for(int i=0;i<Passage::nStaff;i++){
@@ -104,13 +105,13 @@ static int debris(V p,V velocity,float radius){
  if(hits)alarm(p,9);
  return hits;
 }
-static int blast(V p,float radius,float strength){
+template<class Visible>static int blast(V p,float radius,float strength,Visible visible){
  if(!(radius>0&&strength>0))return 0;
  int hits=0;
  alarm(p,clamp(radius+6,9,45));
  nearby(p,radius+2,[&](State& a,int){
   V q=bodyPoint(a,p),d=q-p;float r=len(d);
-  if(r>radius)return;
+  if(r>radius||!visible(p,q))return;
   float s=strength*(1-r/radius);
   hits+=Casualties::hit(a,p,norm(d+V{0,.34f,0})*s,s,Casualties::Blast);
  });
@@ -130,7 +131,8 @@ static int vehicle(V p,V f,V velocity,float halfLength,float halfWidth){
    return;
   }
   if(speed<4)flee(a,i,p);
-  hits+=Casualties::hit(a,a.p+V{0,.62f,0}-f*clamp(x,-.21f,.21f),velocity,speed,Casualties::Vehicle);
+  V contact=a.p+V{0,.62f,0}-f*clamp(x,-.21f,.21f)-V{-f.z,0,f.x}*clamp(z,-.18f,.18f);
+  hits+=Casualties::hit(a,contact,velocity,speed,Casualties::Vehicle);
  });
  if(hits)alarm(p,12);
  return hits;
@@ -206,7 +208,7 @@ static bool fallingParts(State& a,int i){
    auto& part=Phys::parts[n];V q=Phys::world(b,part),normal;float depth;
    if(!Phys::together(q-torso,b.r.extent(part.h)+V{.36f,1,.36f}))continue;
    if(strength>=4&&Phys::intersect(q-torso,b.r,part.h,Phys::flat,{.19f,.84f,.19f},normal,depth))
-    return Casualties::hit(a,bodyPoint(a,q),b.v,strength,Casualties::Debris);
+    return Casualties::hit(a,Casualties::debrisContact(a,q),b.v,strength,Casualties::Debris);
    flee(a,i,q);
   }
   return false;

@@ -3,7 +3,7 @@ int W=1600,Ht=900;
 bool quitFlag,isTest,fullScreen;
 bool keys[256],pressed[256];
 int wheelTicks,mouseX,mouseY,dragX,dragY;
-bool dragging,hitClick,bigClick;
+bool dragging,hitClick,bigClick,mouseFiring;
 void requestQuit(){
  quitFlag=true;
  // Remove the last presented frame immediately, before any driver cleanup.
@@ -13,12 +13,13 @@ L windowProc(H h,U msg,Q wp,L lp){
  switch(msg){
  case 16:requestQuit();return 0;
  case 2:quitFlag=true;return 0;
- case 8:memset(keys,0,sizeof keys);memset(pressed,0,sizeof pressed);dragX=dragY=wheelTicks=0;hitClick=bigClick=dragging=false;break;
+ case 8:memset(keys,0,sizeof keys);memset(pressed,0,sizeof pressed);dragX=dragY=wheelTicks=0;mouseFiring=hitClick=bigClick=dragging=false;break;
  case 20:return 1;
  case 256: if(wp<256){if(!keys[wp])pressed[wp]=true;keys[wp]=true;}return 0;
  case 257: if(wp<256)keys[wp]=false;return 0;
  case 512:{int x=(short)lp,y=(short)(lp>>16);if(dragging&&(wp&2)){dragX+=x-mouseX;dragY+=y-mouseY;}mouseX=x;mouseY=y;return 0;}
- case 513:mouseX=(short)lp;mouseY=(short)(lp>>16);hitClick=true;return 0;
+ case 513:mouseX=(short)lp;mouseY=(short)(lp>>16);hitClick=mouseFiring=true;return 0;
+ case 514:mouseFiring=false;return 0;
  case 516:dragging=true;return 0;
  case 517:dragging=false;return 0;
  case 519:mouseX=(short)lp;mouseY=(short)(lp>>16);bigClick=true;return 0;

@@ -1,4 +1,42 @@
 namespace Marine {
+// Local wheel centres differ from the seated camera. In particular the
+// two class-6 liners use different wheelhouses and approach clearances.
+static V bridgeWheel(int v){
+ constexpr V wheel[]={{39.6f,19.44f,0},{-28.9f,15.24f,0},
+                      {6.319f,2.56f,0},{38.23f,19.38f,0}};
+ static_assert(sizeof wheel/sizeof wheel[0]==Kit::oceanCount);
+ return wheel[v-Kit::first];
+}
+static bool byWheel(){
+ if(streetMode||!active()||!fleet.seat.walk.deck)return false;
+ int j=pilot(),v=vessel(j);
+ if(!OnDeck::ocean(v)||!Thames::canPilot(j))return false;
+ auto& w=fleet.seat.walk;
+ V centre=bridgeWheel(v),d=centre-w.foot;
+ // A stop name alone is not a proximity test. The trawler mess and
+ // wheelhouse share a continuous deck, and either approach should work.
+ if(d.y<.65f||d.y>1.45f||d.x<-.18f||d.x*d.x+d.z*d.z>1.68f*1.68f)return false;
+ auto& damage=fleet.boats[j].damage;
+ return !damage.count||Hull::solid(damage,v,centre);
+}
+static bool bridgeLanding(int j,Walker& w){
+ int v=vessel(j);
+ if(!OnDeck::ocean(v)||!Thames::canPilot(j))return false;
+ const auto& stop=OnDeck::stops[v-Kit::first][OnDeck::count-1];
+ V d=bridgeWheel(v)-stop.foot-V{0,1.61f,0};
+ w={OnDeck::count,stop.foot,atan2f(d.z,d.x),atan2f(d.y,__builtin_sqrtf(d.x*d.x+d.z*d.z))};
+ return walkDeck(w,v,fleet.boats[j].damage,0,0,0,false);
+}
+static bool startBridge(int j){
+ if(streetMode||replay||Flight::active()||j<Thames::first||j>=total())return false;
+ sync(simTick);
+ Walker landing={};
+ if(!bridgeLanding(j,landing))return false;
+ board(j);
+ fleet.seat.walk=landing;follow();
+ notice("Bridge    /    Walk to the wheel    /    Triangle or Y to steer");
+ return true;
+}
 static int select(int kind){
  sync(simTick);int best=-1;float range=1.e9f;
  for(int j=0;j<total();j++){
@@ -26,7 +64,11 @@ static bool wantsBoard(){
   return true;
  }
  if(serviceBusy())return false;
- Camera c=getCamera();float d=190;V n;
+ // On foot a controller press belongs to the nearby car before a
+ // distant ship. Keep the V shortcut for free-camera sightseeing.
+ bool nearbyOnly=!streetMode&&(tap(32768)||user.mode==1);
+ if(nearbyOnly&&londonCarInRange())return false;
+ Camera c=getCamera();float d=nearbyOnly?4.65f:190.f;V n;
  ray(c.eye,c.dir,d,n);
  int j=trace(c.eye,c.dir,d,n);
  if(!merseyMode&&j<0){
@@ -43,6 +85,10 @@ static bool wantsBoard(){
   }
  }
  if(j<0||station(j).y<Helm::waterline()-.17f||(!merseyMode&&!Thames::canPilot(j)))return false;
+ if(!streetMode&&j>=Thames::first&&tap(32768)){
+  if(!startBridge(j))notice("Bridge unavailable");
+  return true;
+ }
  board(j);return true;
 }
 static bool controls(float dt){
@@ -51,11 +97,28 @@ static bool controls(float dt){
  auto& seat=fleet.seat;int j=pilot();auto& b=fleet.boats[j];
  if(pressed['F']||exitPad06()){depart(true);return true;}
  if(pressed['V']||tap(32768)){
-  if(seat.walk.deck){seat.walk={};follow();notice("Back at the helm");}
+  if(seat.walk.deck){
+   if(!streetMode&&tap(32768)&&!byWheel()){
+    notice("Walk to the wheel    /    C or Square or X for bridge");
+    return true;
+   }
+   seat.walk={};seat.offset=0;seat.pitch=-.072f;
+   if(!streetMode&&tap(32768))seat.inside=1;
+   follow();notice("At the helm");
+  }
   else depart(false);
   return true;
  }
- if(pressed['C']||tap(16384))seat.inside=!seat.inside;
+ if(pressed['C']||tap(16384)){
+  if(!streetMode&&seat.walk.deck){
+   Walker landing={};
+   if(bridgeLanding(j,landing)){
+    seat.walk=landing;follow();notice("Bridge    /    Walk to the wheel");
+   }else notice("Bridge unavailable");
+   return true;
+  }
+  seat.inside=!seat.inside;
+ }
  if(!merseyMode&&j<Thames::first&&(pressed['G']||tap(128))){Thames::walk(j);return true;}
  bool next=type(j)>=6&&(pressed['G']||tap(128));
  float dx=dragX*.0036f*sensitivity+dt*(2.f*(!split)*(keys[39]-keys[37])+2.68f*axisPad(pad.rx));
@@ -63,6 +126,14 @@ static bool controls(float dt){
  float drive=keys['W']-keys['S']+axisPad(pad.ly),turn=keys['D']-keys['A']+axisPad(pad.lx);
  if(next||seat.walk.deck){
   throttle=rudder=0;brake=false;
+  if(!streetMode&&next&&seat.walk.deck==OnDeck::count-1){
+   Walker landing={};
+   if(bridgeLanding(j,landing)){
+    seat.walk=landing;follow();notice("Bridge    /    Walk to the wheel");
+   }else notice("Bridge unavailable");
+   return true;
+  }
+  if(!streetMode&&next&&seat.walk.deck==OnDeck::count)seat.walk={};
   if(!next){seat.walk.yaw+=dx;seat.walk.pitch=clamp(seat.walk.pitch+dy,-1.45f,1.45f);}
   if(!walkDeck(seat.walk,vessel(j),b.damage,drive,turn,dt,next))notice("Deck unsafe    /    Back at the helm");
   else if(next)notice(deckName(vessel(j),seat.walk.deck));

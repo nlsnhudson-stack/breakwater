@@ -89,6 +89,7 @@ void streetVehicleReset(){
  }
 }
 void streetParkCar(){
+ if(!streetMode){londonParkCar();return;}
  using namespace Actors;
  int id=drivenStreetCar();
  if(id<0||user.mode!=2)return;

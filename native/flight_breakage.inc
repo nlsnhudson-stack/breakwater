@@ -49,6 +49,7 @@ static void freed(int k,V pivot,float mass){
  ++a.breaks;
  puff({b.p,.46f,0xa0acb5,4});
 }
+#include "flight_sections.inc"
 static void detach(int k){
  auto& a=currentAir();auto& m=fleet[a.model];
  if(k<1||k>5||a.piece[k].away||(k==5&&!a.model))return;
@@ -73,18 +74,19 @@ static void detach(int k){
   s.area=s.moment=0;a.gearLost=1;a.gear=a.gearDown=0;
   if(pylons(a.model)&&!a.piece[k+2].away&&!a.spar[k+2].due)a.spar[k+2].due=a.age+2;
  }
+ Sections::release(k);
  bool outboard=a.model==7&&((!a.piece[2].away&&a.spar[2].reach>23.9f)||(!a.piece[3].away&&a.spar[3].reach>23.9f));
  if((!a.model&&k==4)||(a.piece[4].away&&a.piece[5].away&&!outboard)||(streetMode&&Systems::thrust(a)<=0))a.engine=0;
 }
 static void divideWing(int k){
  auto& a=currentAir();auto& m=fleet[a.model];auto& s=a.spar[k];
- int index=k+4;if(a.piece[index].away)index+=2;
+ int index=k+4;while(index<wingEnd&&a.piece[index].away)index+=2;
  float x=s.station,half=.5f*span(a.model);
- if(index>=fragmentCount||x<=m.spec.radius+.18f||s.reach-x<.1f){detach(k);return;}
+ if(index>=wingEnd||x<=m.spec.radius+.18f||s.reach-x<.1f){detach(k);return;}
  V sum={};int n=0;
  for(int i=0;i<m.n;i++){
   auto& p=m.samples[i];float q=ab(p.p.x);
-  if(p.part==k&&q>=x&&q<=s.reach){sum+=p.p;++n;}
+  if(p.part==k&&q>=x&&q<=s.reach&&fragment(a,p)==k){sum+=p.p;++n;}
  }
  if(!n){detach(k);return;}
  float t=x/half,taperRatio=taper[a.model];
@@ -189,6 +191,7 @@ static void strain(float dt){
   auto& d=a.piece[1];float side=float(a.opened);
   d.v=a.v*.89f+cross(a.omega,d.p-a.p)+a.orient().rotate({side*2.25f,-1.6f,2.2f})*a.load;
   d.omega=a.orient().rotate({.45f,.21f*side,.37f*side})*a.load;
+  Sections::release(1);
  }
 }
 static void crash(V point,bool ground,bool severe){

@@ -10,7 +10,16 @@ constexpr Berth quay[]={
  {first+1,4700,70.75f}, // cargo, south bank
  {first,4610,-65}       // liner, north bank
 };
-constexpr int count=first+int(sizeof(quay)/sizeof(quay[0]));
+// Slots below sailing are the two original save layouts (66 and 69).
+// The new slots are marine-only, never indices into the actor tape.
+constexpr int sailing=first+int(sizeof(quay)/sizeof(quay[0]));
+struct Crossing {int vessel,route,position;};
+constexpr Crossing crossings[]={
+ {first+3,0,0},{first+3,1,0}, // SS Meridian, offshore and inward bound
+ {first,0,1},{first+1,0,2},   // cruise and cargo offshore
+ {first+1,1,1},{first,1,2}    // cargo and cruise at the river mouth
+};
+constexpr int count=sailing+int(sizeof(crossings)/sizeof(crossings[0]));
 static Actors::Helm::Motion scheduled(int j,int tick);
 static void publish();
 }
@@ -27,7 +36,12 @@ static bool enabled(){return merseyMode||!streetMode;}
 static int total(){return merseyMode?count:Thames::count;}
 constexpr const char* names[]={"Open launch","Motor cruiser","River clipper","Tour boat","Harbour tug","Freight barge","Cruise liner","Cargo ship","Fishing trawler"};
 static int vessel(int j){
- if(!merseyMode)return j<Thames::first?j:Thames::quay[j-Thames::first].vessel;
+ if(!merseyMode){
+  if(j<Thames::first)return j;
+  if(j<Thames::sailing)return Thames::quay[j-Thames::first].vessel;
+  static_assert(Kit::oceanCount>=4,"London crossings require the classic liner");
+  return Thames::crossings[j-Thames::sailing].vessel;
+ }
  return (j==21||j==24)?Kit::first+2:j<Lines::boats?Lines::vessel(j):Kit::first+(j>=Lines::boats+2);
 }
 static int type(int j){return Kit::craft(vessel(j)).type;}
@@ -101,11 +115,13 @@ static Actors::Model model(const Boat& b){
 }
 static void draw(){
  sync(simTick);
- // London route craft already use the actor density and draw loop.
+ // Passage craft use the actor density loop. Keep the big ships visible
+ // across the full offshore run, including the approach from the quays.
  for(int j=merseyMode?0:Thames::first;j<total();j++){
   auto& b=fleet.boats[j];if(Hull::sunk(b.damage))continue;
   V p=b.m.p;float d=dot(p-camera.eye,p-camera.eye);
-  if(d>3100*3100||!inView(p-camera.eye,Kit::length[type(j)]+Kit::height[type(j)]+12,d))continue;
+  float range=!merseyMode&&j>=Thames::sailing?4400.f:3100.f;
+  if(d>range*range||!inView(p-camera.eye,Kit::length[type(j)]+Kit::height[type(j)]+12,d))continue;
   Hull::draw(b.damage,vessel(j),model(b),d,b.m.speed);++Actors::vehicles;
  }
 }
@@ -384,7 +400,8 @@ static void pair(int i,int j,Helm::Motion* before=nullptr){
  if(before)before[i].dir=before[j].dir={}; // A correction ends the original path.
  V n=contact.n;float depth=contact.depth;
  float closing=dot(velocity(a)-velocity(b),n);
- float m=Helm::mass(vessel(i)),M=Helm::mass(vessel(j)),share=M/(m+M);
+ float m=Helm::mass(vessel(i))+Hull::tonnes(a.damage,ta);
+ float M=Helm::mass(vessel(j))+Hull::tonnes(b.damage,tb),share=M/(m+M);
  auto slide=[&](Boat& q,V shift,int v,const BerthContact::Tree& tree){
   auto test=q.m;test.p+=shift;
   if(Helm::clear(test,v,q.damage.count?tree.plates():Helm::Plates{}))q.m.p=test.p;
@@ -520,10 +537,11 @@ static bool read(H f,const char* path){
  if(Save06::atPayloadEnd(f,path))return true;
  U header[3];
  if(!enabled()||!get(f,header,sizeof header)||header[0]!=signature)return false;
- // A pre-harbour Thames snapshot ends after the last route actor.
- // Its missing berths stay zeroed and are placed by sync() on restore.
+ // Older Thames snapshots end at the last route actor or the last quay.
+ // The remaining slots start clean and follow the restored clock.
  U slots=header[2];
- if((slots!=U(total())&&(merseyMode||slots!=Thames::first))||
+ bool legacy=!merseyMode&&(slots==Thames::first||slots==Thames::sailing);
+ if((slots!=U(total())&&!legacy)||
     header[1]!=sizeof(Seat)+slots*sizeof(Boat)||
     !get(f,&checkpoint,header[1])||!Save06::atPayloadEnd(f,path))return false;
  auto& s=checkpoint.seat;

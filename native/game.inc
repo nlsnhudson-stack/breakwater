@@ -44,8 +44,8 @@ namespace Flight {struct State;bool airportRay(V,V,float&,V&,const State* skip=n
 bool watching;
 namespace Sleigh {bool overlap(V,V);float floor(V,float);bool ray(V,V,float&,V&);int hit(V,V,float);Camera chase(bool);}
 namespace Holiday {void reset(bool);void step();void find();bool write(H);bool read(H);void remember();void restore();}
-namespace Menu {void wheelFor06(int);bool hostInput06();bool handle();extern int page;}
-namespace Toy {extern int selected,guestSelected;extern U palette[];extern const char* names[];void clear();bool use(float,User* who=nullptr,const Camera* source=nullptr);void step();void draw();}
+namespace Menu {bool blocks(int);bool localPanel();void wheelFor06(int);bool hostInput06();bool handle();extern int page;}
+namespace Toy {int power(int who,int tool);extern int selected,guestSelected;extern U palette[];extern const char* names[];void clear();bool use(float,User* who=nullptr,const Camera* source=nullptr);void step();void draw();}
 int motorChoice=0;
 float driveLookYaw,driveLookPitch;
 bool motorContact(V,V,bool);
@@ -56,7 +56,7 @@ static bool londonDriveStep(V& dx,float dt);
 static void streetSlideCars(float dt);
 static void londonSlideCars(float dt);
 float motorPush(const Command& cmd,bool* pushed=nullptr);
-void streetVehicleReset();void streetVehicleToggle();void streetParkCar();Camera streetCarCamera(float);Camera streetChase(float);
+void londonParkCar();void streetVehicleReset();void streetVehicleToggle();void streetParkCar();Camera streetCarCamera(float);Camera streetChase(float);
 void leaveStreet();
 V motorDrive(float,float,float,bool,bool);void motorRoad();V motorHalf();float motorNose();V motorWitness(V);bool motorFits(V,float);bool motorSideContact(V,float);void motorReset();void motorImpact(V,float);
 bool motorWrite(H);bool motorRead(H);void motorRemember();void motorRestore();
@@ -64,6 +64,7 @@ float sensitivity=1;bool invertLook;
 void alight();
 namespace Marine {static void release();}
 void face(V from,V to,bool feet=false){
+ if(!streetMode&&user.mode==2)londonParkCar();
  watching=false;alight();Marine::release();
  V d=to-from;user={from,atan2f(d.x,-d.z),atan2f(d.y,__builtin_sqrtf(d.x*d.x+d.z*d.z)),0,0,feet?1:0,false};
 }
@@ -228,7 +229,7 @@ int execute(Command cmd,bool remember){
  if(remember&&(numEdits>=8192||replay)){notice("Reset or exit replay to edit");return 0;}
  double at=now();
  int n=0;
- if(cmd.id==-12)return LondonParked::apply(cmd,remember);
+ if(cmd.id==-12||cmd.id==-13)return LondonParked::apply(cmd,remember);
  if(cmd.id==-9){detached06(cmd);return 1;}
  if(cmd.id==-10||cmd.id==-11){CarCuts::apply(cmd);return 1;}
  if(cmd.id<=-100&&((remember&&streetMode)||cmd.mode==6||cmd.mode==7)){
@@ -341,8 +342,10 @@ void replayStart(bool load,bool fast){
     (data.tag!=0x42574338||(Fire06::readPending(f)&&People::read(f,path)&&Marine::read(f,path)));
    closef(f);
    for(U i=0;ok&&i<data.count;i++){
-    auto& e=temp[i];ok=(e.id>=-1||e.id==-8||e.id==-7||e.id==-6||e.id==-3||e.id==-4||e.id==-5||(e.id<=-100&&e.id> -100-Actors::nCars))&&e.id<OWNER_MAX&&e.tick>=0&&U(e.tick)<=data.ticks&&(i==0||e.tick>=temp[i-1].tick)&&ab(e.p.x)<15000&&ab(e.p.y)<15000&&ab(e.p.z)<(skiptonMode?21000:17000)&&e.strength>=0&&e.strength<=((e.id==-5||e.id==-4)?1000:100)&&((e.mode>=0&&e.mode<=2)||(e.id==-8&&(e.mode==5||((e.mode==3||e.mode==4||e.mode>=6&&e.mode<=8)&&e.p.z>4992.f)))||(!e.id&&e.mode==4&&e.strength<=1.0f&&e.energy>0)||(!e.id&&e.mode==5&&e.strength<=4&&e.energy>0))&&e.energy>=0&&e.energy<1e6f&&(e.id==-4?(e.d.x>0&&e.d.x<OWNER_MAX*100.f&&e.d.y>=0&&e.d.y<=700):len(e.d)<=(e.id<0?17000.f:1000.f));
-    if(e.id==-12)ok=e.tick>=0&&U(e.tick)<=data.ticks&&(!i||e.tick>=temp[i-1].tick)&&LondonParked::valid(e);
+    auto& e=temp[i];
+    if(Actors::oldPopulation&&e.id<=-100-Actors::reserveStart()&&e.id> -100-(Actors::nCars-Actors::reserveCars))e.id-=Actors::reserveCars;
+    ok=(e.id>=-1||e.id==-8||e.id==-7||e.id==-6||e.id==-3||e.id==-4||e.id==-5||(e.id<=-100&&e.id> -100-Actors::nCars))&&e.id<OWNER_MAX&&e.tick>=0&&U(e.tick)<=data.ticks&&(i==0||e.tick>=temp[i-1].tick)&&ab(e.p.x)<15000&&ab(e.p.y)<15000&&ab(e.p.z)<(skiptonMode?21000:17000)&&e.strength>=0&&e.strength<=((e.id==-5||e.id==-4)?1000:100)&&((e.mode>=0&&e.mode<=2)||(e.id==-8&&(e.mode==5||e.mode==9||((e.mode==3||e.mode==4||e.mode>=6&&e.mode<=8)&&e.p.z>4992.f)))||(!e.id&&e.mode==4&&e.strength<=1.0f&&e.energy>0)||(!e.id&&e.mode==5&&e.strength<=4&&e.energy>0))&&e.energy>=0&&e.energy<1e6f&&(e.id==-4?(e.d.x>0&&e.d.x<OWNER_MAX*100.f&&e.d.y>=0&&e.d.y<=700):len(e.d)<=(e.id<0?17000.f:1000.f));
+    if(e.id==-12||e.id==-13)ok=e.tick>=0&&U(e.tick)<=data.ticks&&(!i||e.tick>=temp[i-1].tick)&&LondonParked::valid(e);
     if(e.id==-10||e.id==-11)ok=e.tick>=0&&U(e.tick)<=data.ticks&&(!i||e.tick>=temp[i-1].tick)&&CarCuts::valid(e);
     if(e.id<=-100&&(e.mode==6||e.mode==7))ok=e.tick>=0&&U(e.tick)<=data.ticks&&(!i||e.tick>=temp[i-1].tick)&&
      e.id<=-100-Actors::nRoad&&e.id> -100-Actors::nRoad-Actors::streetCars&&len(e.p)<26&&len(e.d)<17000&&e.strength>0&&e.strength<=100;
@@ -350,7 +353,7 @@ void replayStart(bool load,bool fast){
      ab(e.d.x)<3.15f&&ab(e.d.y)<=100&&e.d.z>=0&&e.d.z<(merseyMode?Coach::modelCount:18)&&int(e.d.z)==e.d.z&&int(e.d.z)!=7&&int(e.d.z)!=16&&
      e.energy>=1&&e.energy<=16777215&&U(e.energy)==e.energy&&U(e.mode)<=0xffffff&&e.strength==0;
     if(e.id==-8)ok=ok&&e.energy<(merseyMode?9+Cars06::merseySlots:9)&&e.energy==int(e.energy)&&ab(e.d.x)<=.161f&&ab(e.d.z)<=.161f&&
-     (((e.mode==0||e.mode==5)&&e.strength>0)||(e.mode>=1&&e.mode<=8&&e.mode!=5&&e.p.z>4992.f&&ab(e.d.y)<3.15f&&
+     (((e.mode==0||e.mode==5||e.mode==9)&&e.strength>0)||(e.mode>=1&&e.mode<=8&&e.mode!=5&&e.p.z>4992.f&&ab(e.d.y)<3.15f&&
        ((e.mode!=4&&e.mode!=8)||(e.strength>.012f&&(e.d.x!=0||e.d.z!=0)))&&
        (e.strength>0||(e.d.x==0&&e.d.z==0))));
    }
@@ -544,7 +547,7 @@ void leaveStreet(){
 }
 void visitStreet(int spotId=0){
  if(merseyMode||skiptonMode)leaveStreet();
- if(streetMode&&user.mode==2)streetParkCar();
+ if(user.mode==2)streetParkCar();
  if(!streetMode){Tape::reset();Marine::release();streetMode=true;Flight::reset();streetVehicleReset();}
  if(Flight::active())Flight::leave();
  V eye=streetOrigin+(spotId==2?V{105,1.8f,7}:spotId==1?V{1,1.8f,-9}:V{-20,1.8f,2.9f});
@@ -631,6 +634,7 @@ void joinSplit06(){
  toggleSplit();
  if(split&&!Menu::page&&(Flight::active()||user.mode!=0))startCompanion06();
 }
+#include "london_vehicle.inc"
 #include "playPad06.inc"
 #include "mersey_controls.inc"
 void inputGuest(float dt){
@@ -697,7 +701,21 @@ void inputSample06(float dt){
  }
  stopTrigger06(split?1:0);
  if(split){Pad g=pad,old=prior;pad=host06;prior=hostPrior06;stopTrigger06(0);host06=pad;pad=g;prior=old;}
- if(routeMenu06()){viewTap06[0]=viewTap06[1]=false;consume();return;}
+ if(routeMenu06()){
+  mouseFiring=false;
+  if(!Menu::localPanel()||pause){viewTap06[0]=viewTap06[1]=false;consume();return;}
+  // The menu owns only its seat. Consume its clicks, keyboard edges and
+  // stick events, then let the other pad keep driving, aiming or walking.
+  consume();
+  if(Menu::blocks(0)){
+   viewTap06[0]=false;throttleInput=steeringInput=0;boostInput=brakeInput=false;
+   Marine::throttle=Marine::rudder=0;Marine::brake=false;
+   if(tap(8192))circleRespawn06(1);else inputGuest(dt);
+   consume();return;
+  }
+  viewTap06[1]=false;pad=prior={};
+ }
+ if(!Menu::page&&mouseFiring&&Toy::selected==15&&simTick-kitTick06[0]>=5&&!pause&&!replay)hitClick=true;
  if(pause&&!replay){if(tap(4096)||tap(128)||((host06.buttons&~hostPrior06.buttons)&(4096|128)))pause=false;consume();return;}
  bool recovered=!replay&&tap(8192);
  if(recovered){viewTap06[split?1:0]=false;circleRespawn06(split?1:0);}
@@ -707,9 +725,9 @@ void inputSample06(float dt){
   auto* lead=Flight::aboard(0);
   Flight::launch(1,lead?lead->model:2,true);consume();return;
  }
- if(split&&!replay&&!recovered)inputGuest(dt);
+ if(split&&!replay&&!recovered&&!Menu::blocks(1))inputGuest(dt);
  if(split){pad=host06;prior=hostPrior06;}
- if(Menu::page){consume();return;}
+ if(Menu::blocks(0)){consume();return;}
  if(split&&!replay&&tap(8192)){viewTap06[0]=false;circleRespawn06(0);consume();return;}
  if(!replay&&control06(0)){consume();return;}
  if(pressed['C']&&Flight::forSeat(0).walkers[0].inside)third06[0]=!third06[0];
@@ -730,6 +748,9 @@ void inputSample06(float dt){
  }
  if(Marine::enabled()&&!pause&&!help&&Marine::controls(dt)){consume();return;}
  if(merseyMode&&HavenLife::rideInput(dt)){consume();return;}
+ if(!streetMode&&user.mode==1&&!serviceBusy()&&tap(32768)&&londonVehicleToggle(false)){
+  throttleInput=steeringInput=0;boostInput=brakeInput=false;consume();return;
+ }
  if(tap(32768)&&(user.mode==1||serviceBusy())){
   bool busy=serviceBusy();useService();if(serviceBusy()||busy){consume();return;}
  }
@@ -749,14 +770,13 @@ void inputSample06(float dt){
   spot(3);scenario(5);notice("Five towers   /   Live collapse");
  }
  if(pressed['F']||exitPad06()){
-  if(streetMode&&user.mode==2)streetParkCar();
+  if(user.mode==2)streetParkCar();
   if(user.mode==0){if(!groundUser(user.eye,1))notice("No safe footing");}
   else{user.mode=0;user.eye.y+=1.7f;notice("Free flight");}
  }
  if(pressed['V']||tap(32768)){
   if(streetMode)streetVehicleToggle();
-  else if(user.mode==2){if(!groundUser(user.eye,1))user.mode=0;}
-  else if(!groundUser(user.eye,2))notice("No room for car");else motorReset();
+  else londonVehicleToggle();
   throttleInput=steeringInput=0;boostInput=brakeInput=false;consume();return;
  }
  float step=(pause||help)&&user.mode!=0?0:dt;
