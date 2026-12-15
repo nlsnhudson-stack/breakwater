@@ -62,18 +62,24 @@ static U glassVao,glassStream,roofVao,roofStream,glassProgram;
 static U solidProgram,depthProgram,waterProgram,skyProgram,effectProgram,finishProgram,cullProgram;
 // The opaque sea otherwise draws through the bilges and hides the actual
 // rising water. Inverse box axes describe only nearby flooded interiors.
-struct Bilge { V axes[4];float d2; };
+struct Bilge { V axes[4];float d2,level,radius;V shape; };
 // Keep independent dry-space masks for up to three neighbouring hulls.
 constexpr int bilgeSlots=12;
 static Bilge bilge[bilgeSlots];
 static int bilges;
-static void hullWater(V centre,V along,V up,V across,float d2){
+struct Inflow {V lip,velocity;float duration,width;};
+static Inflow inflows[64];
+static int streams;
+static void stream(V lip,V velocity,float duration,float width){
+ if(streams<64)inflows[streams++]={lip,velocity,duration,width};
+}
+static void hullWater(V centre,V along,V up,V across,float d2,float level,float radius,V shape){
  int j=bilges;
  if(j==bilgeSlots){
   j=0;for(int i=1;i<bilgeSlots;i++)if(bilge[i].d2>bilge[j].d2)j=i;
   if(d2>=bilge[j].d2)return;
  }else ++bilges;
- bilge[j]={{centre,along,up,across},d2};
+ bilge[j]={{centre,along,up,across},d2,level,radius,shape};
 }
 static int cullEye,cullDir,cullRight,cullUp,cullTx,cullTy,cullReach,cullTotal,cullStreet;
 static int currentW,currentH;
@@ -1458,11 +1464,41 @@ void main(){
 )LONDON";
 constexpr char seaVS[]=R"LONDON(
 out vec3 world;
+layout(location=75) uniform vec3 bilgeAxes[48];
+layout(location=123) uniform vec3 poolData;
+layout(location=136) uniform vec3 lip;
+layout(location=137) uniform vec3 jetVelocity;
+out vec2 jetUV;
 layout(location=49) uniform uint wakeCount;
 layout(location=50) uniform vec3 wakeData[18];
 void main(){
  const int order[6]=int[6](0,2,1,1,2,3);
  int id=gl_VertexID/6,k=order[gl_VertexID%6];
+ jetUV=vec2(0.);
+ if(poolData.x<0.){
+  // Three sheets follow the same pressure-driven arc as the spray.
+  float u=float(id%16+(k>>1))/16.,t=poolData.y*u;
+  float s=float(k&1)*2.-1.;
+  vec3 v=normalize(jetVelocity-vec3(0.,9.81*t,0.));
+  vec3 side=normalize(vec3(-v.z,0.,v.x)+vec3(.0001,0.,0.));
+  vec3 up=cross(side,v);
+  float layer=float(id/16)-1.;
+  float phase=t*13.-seconds*13.+lip.x;
+  vec3 centre=lip+t*jetVelocity-vec3(0.,4.905*t*t,0.);
+  float width=poolData.z*(.54+.16*u+.06*sin(phase));
+  world=centre+width*(side*(s+.085*sin(phase*1.71))+
+        up*(layer*.28+.11*cos(phase)+.15*layer*s));
+  jetUV=vec2(s,t+layer*.018);
+  gl_Position=camera(world);
+  return;
+ }
+ if(poolData.x>0.){
+  vec2 centre=bilgeAxes[(int(poolData.x)-1)*4].xz;
+  vec2 p=centre+(vec2(k&1,k>>1)*2.-1.)*poolData.z;
+  world=vec3(p.x,poolData.y,p.y);
+  gl_Position=camera(world);
+  return;
+ }
  vec2 q=vec2(id%128+(k&1),id/128+(k>>1))/64.-1.;
  vec2 offset=q*(65.+185.*q*q+16384.*pow(abs(q),vec2(16.)));
  vec2 p=eye.xz+offset;
@@ -1493,6 +1529,11 @@ constexpr char seaFS[]=R"LONDON(
 in vec3 world;
 out vec4 outColour;
 layout(location=32) uniform uint bilgeCount;
+layout(location=123) uniform vec3 poolData;
+layout(location=124) uniform vec3 hullForm[12];
+in vec2 jetUV;
+layout(location=138) uniform uint impactCount;
+layout(location=139) uniform vec3 splashSite[12];
 layout(location=75) uniform vec3 bilgeAxes[48];
 // Per-eye nearest six wakes and both swimmers. Coordinates are in metres
 // so water effects stay attached to the scene during camera movement.
@@ -1553,12 +1594,81 @@ float disturbances(vec2 p,float t,inout vec2 slope){
  }
  return min(1.,aeration);
 }
-void main(){
- for(int j=0;j<int(bilgeCount)*4;j+=4){
-  vec3 v=world-bilgeAxes[j];
-  vec3 p=vec3(dot(v,bilgeAxes[j+1]),dot(v,bilgeAxes[j+2]),dot(v,bilgeAxes[j+3]));
-  if(all(lessThan(abs(p),vec3(1.))))discard;
+// One horizontal free surface per hold. Clip with the same heeled
+// planes as the sea exclusion, including the curved bow and counter.
+bool inHold(int j,out vec3 gap,out vec2 local){
+ vec3 v=world-bilgeAxes[j];
+ vec3 x=bilgeAxes[j+1],y=bilgeAxes[j+2],z=bilgeAxes[j+3];
+ vec3 p=vec3(dot(v,x),dot(v,y),dot(v,z));
+ if(any(greaterThan(abs(p),vec3(1.))))return false;
+ vec3 halfSize=inversesqrt(vec3(dot(x,x),dot(y,y),dot(z,z)));
+ gap=(1.-abs(p))*halfSize;
+ vec3 form=hullForm[j/4];
+ local=form.xy+p.xz*halfSize.xz;
+ if(form.z>0.){
+  float w;
+  if(form.z==3.){
+   float f=max(0.,(local.x-41.)/30.),a=max(0.,(-local.x-51.)/20.);
+   w=11.88-11.39*f*f-9.69*a*a*a;
+  }else{
+   bool cargo=form.z==2.;
+   float u=local.x/(cargo?60.:71.);
+   float f=max(0.,cargo?(u-.627)/.373:(u-.602)/.398);
+   float a=max(0.,(-u-.795)/.205);
+   w=(cargo?9.91:11.90)*(1.-.969*f*f-(cargo?.27:.57)*a*a*a);
+  }
+  gap.z=min(gap.z,w-abs(local.y));
+  if(gap.z<0.)return false;
  }
+ return true;
+}
+void main(){
+ if(poolData.x<0.){
+  float u=jetUV.y/max(.01,poolData.y);
+  vec2 uv=vec2(jetUV.x*4.,(jetUV.y-seconds)*7.);
+  float eddy=noise(uv+noise(uv.yx*2.));
+  float fizz=noise(uv*vec2(6.,3.7)+eddy);
+  float fringe=abs(jetUV.x)+.4*(eddy-.5);
+  float opacity=(1.-smoothstep(.48,1.,fringe))*(.48+.44*fizz);
+  opacity*=1.-smoothstep(.77,1.1,u+.15*(fizz-.5));
+  if(opacity<.025)discard;
+  float foam=smoothstep(.43,.97,eddy*.51+fizz*.45+u*.16);
+  vec3 c=mix(vec3(.033,.136,.155),vec3(.72,.89,.88),foam);
+  outColour=vec4(c,opacity);
+  return;
+ }
+ vec3 gap;vec2 local;
+ if(poolData.x>0.){
+  if(!inHold(4*(int(poolData.x)-1),gap,local))discard;
+  vec3 view=normalize(eye-world);
+  float t=seconds;
+  vec2 p=local*vec2(1.5,2.2);
+  vec2 drift=vec2(t*.57,-t*.41);
+  vec2 wave=vec2(noise(p+drift),noise(p.yx-drift))-.5;
+  wave+=.44*(vec2(noise(4.3*p-drift),noise(3.8*p.yx+drift))-.5);
+  float rim=min(gap.x,gap.z);
+  wave+=.13*sin(p.yx*7.5+wave*6.+t*3.2);
+  vec3 n=normalize(vec3(.36*wave.x,1.,.36*wave.y));
+  vec3 refl=reflect(-view,n);
+  float glint=smoothstep(.90,1.,abs(dot(refl,normalize(vec3(.38,.73,.52)))));
+  float grazing=pow(1.-abs(dot(view,n)),3.);
+  float lace=smoothstep(.36,.74,noise(p*11.+drift)+.23*wave.y);
+  float foam=(1.-smoothstep(.01,.18+.07*wave.x,rim))*lace;
+  // Breaking water roils where the stream meets the rising pool.
+  for(int i=0;i<int(impactCount);i++){
+   vec3 delta=world-splashSite[i];
+   if(abs(delta.y)>.11||dot(delta,delta)>2.)continue;
+   float r=length(delta.xz)+.12*wave.x;
+   float rings=.5+.5*sin(r*19.-seconds*10.);
+   foam=max(foam,(1.-smoothstep(.09,1.12,r))*(.24+.46*lace+.27*rings));
+  }
+  vec3 c=mix(vec3(.009,.041,.045),vec3(.044,.146,.142),.52+wave.x*.51);
+  c+=vec3(.20,.28,.31)*grazing+vec3(.34,.38,.35)*glint*glint;
+  c+=vec3(.27,.49,.49)*pow(max(0.,dot(refl,sun)),90.)*lightAt(world,n,dot(n,sun));
+  outColour=vec4(mix(c,vec3(.6,.78,.73),foam),.82+.15*grazing);
+  return;
+ }
+ for(int j=0;j<int(bilgeCount)*4;j+=4)if(inHold(j,gap,local))discard;
  vec3 view=eye-world;
  float dist=length(view);
  view/=max(dist,.00001);
@@ -2651,7 +2761,7 @@ static void wideCasters(int keep){
 }
 void frame(Camera cam,int width,int height,Draw*list,int count,Puff*events,int nevents,float simTime){
  using namespace GPU;
- int flooded=bilges;bilges=0;
+ int flooded=bilges,flowCount=streams;bilges=streams=0;
  if(width<=0||height<=0||!resize(width,height))return;
  impacts(events,nevents,simTime);
  U occ=occupancyTex;
@@ -2719,7 +2829,7 @@ void frame(Camera cam,int width,int height,Draw*list,int count,Puff*events,int n
  if(aircraftHook)aircraftHook(false);
  if(crewHook)crewHook(cam,viewLeft?1:0,false);
  BindVertexArray(emptyVao);
- if(cam.eye.y>-3.99f){
+ if(cam.eye.y>-3.99f||flooded){
   UseProgram(waterProgram);
 #ifdef LONDON_PLUS
   Live::Swim::waterUniforms(cam.eye);
@@ -2728,11 +2838,41 @@ void frame(Camera cam,int width,int height,Draw*list,int count,Puff*events,int n
   for(int i=0;i<flooded;i++)for(int j=0;j<4;j++){
    V v=bilge[i].axes[j];Uniform3f(75+4*i+j,v.x,v.y,v.z);
   }
-  DrawArrays(TRIS,0,6*128*128);
+  for(int i=0;i<flooded;i++){
+   V v=bilge[i].shape;Uniform3f(124+i,v.x,v.y,v.z);
+  }
+  Uniform3f(123,0,0,0);
+  if(cam.eye.y>-3.99f)DrawArrays(TRIS,0,6*128*128);
  }
+ // Populate the background before blending transparent water. A hole
+ // through the hull can see sky, where the colour buffer otherwise
+ // still contains the last frame (or the other player's view).
  Disable(CULL);
  DepthMask(0);DepthFunc(GEQUAL);
  UseProgram(skyProgram);DrawArrays(TRIS,0,3);
+ if(flooded){
+   UseProgram(waterProgram);DepthMask(1);DepthFunc(GREATER);
+   Enable(BLEND);BlendFunc(0x0302,0x0303);
+   int sites=flowCount<12?flowCount:12;
+   Uniform1ui(138,U(sites));
+   for(int i=0;i<sites;i++){
+    auto& a=inflows[i];
+    V p=a.lip+a.velocity*a.duration;
+    Uniform3f(139+i,p.x,p.y-4.905f*a.duration*a.duration,p.z);
+   }
+   for(int i=0;i<flooded;i++)if(bilge[i].radius>0){
+    Uniform3f(123,float(i+1),bilge[i].level,bilge[i].radius);
+    DrawArrays(TRIS,0,6);
+   }
+   for(int i=0;i<flowCount;i++){
+    auto& a=inflows[i];
+    Uniform3f(123,-1,a.duration,a.width);
+    Uniform3f(136,a.lip.x,a.lip.y,a.lip.z);
+    Uniform3f(137,a.velocity.x,a.velocity.y,a.velocity.z);
+    DrawArrays(TRIS,0,6*16*3);
+   }
+   Disable(BLEND);DepthMask(0);DepthFunc(GEQUAL);
+ }
  if(nearPanes){
   Enable(BLEND);BlendFunc(0x0302,0x0303);Enable(CULL);
   BindVertexArray(glassVao);BindBuffer(ARRAY,glassStream);

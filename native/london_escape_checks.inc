@@ -36,6 +36,26 @@ static void run(){
  check(pulse(),"right trigger on dry bridge");
  M::fleet.seat.walk=arrival;M::follow();
  b.m.speed=b.m.sway=b.m.yaw=0;b.m.p.y=S::datum();
+ // A rolling and pitching ship intersects the surface at the bridge.
+ // Re-enter via travel, walk uphill, then let the deck submerge again.
+ b.damage.list=.31f;b.damage.trim=.13f;
+ b.damage.depth=M::Hull::place(b.damage,arrival.foot).y-.035f;
+ M::release();S::reset();user.mode=1;user.grounded=false;
+ user.eye=M::at(b,arrival.foot+V{0,.31f,0});
+ V uphill=-M::Helm::right(b.m.dir);
+ user.yaw=atan2f(uphill.x,-uphill.z);
+ travel(1.f/60,1,0,false,true,0);
+ check(M::pilot()==j&&M::fleet.seat.walk.deck==arrival.deck,"swimmer climbs onto heeled deck");
+ V landed=M::fleet.seat.walk.foot;
+ check(len(user.eye-M::at(b,landed+V{0,1.61f,0}))<.003f&&len(landed-arrival.foot)<1.1f,"local slope footing");
+ auto& walking=M::fleet.seat.walk;
+ for(int i=0;i<12;i++)check(M::walkDeck(walking,M::vessel(j),b.damage,1,0,1.f/60,false,0),"move up slope");
+ check(walking.foot.z<landed.z-.40f,"gain height walking uphill");
+ landed=walking.foot;
+ b.damage.list+=.012f;M::follow();
+ check(!S::floodDeck()&&M::OnDeck::standing(M::vessel(j),b.damage,landed,0,true),"stay attached through roll");
+ b.damage.trim=b.damage.list=0;
+ M::fleet.seat.walk=arrival;
  b.damage.depth=24.f;
  V eye=M::station(j);
  check(S::floodDeck()&&!M::active()&&S::current(0,user)&&len(user.eye-eye)<.01f,
@@ -44,7 +64,7 @@ static void run(){
  shot("bell-london-escape-cabin.tga");
  auto wait=[](int n){for(int i=0;i<n;i++)travel(1.f/60,0,0,false,false);};
  wait(150);
- float ceiling=S::datum()-b.damage.depth+21.34f;
+ float ceiling=S::datum()-b.damage.depth+21.34f-M::Hull::drop(M::type(j));
  logline("LONDON ESCAPE sealed eye=%.3f ceiling=%.3f",user.eye.y,ceiling);
  check(user.eye.y>eye.y+.45f&&user.eye.y<ceiling-.21f&&user.eye.y>ceiling-.3f,
        "submerged swimmer stays below intact ceiling");
@@ -73,7 +93,7 @@ static void run(){
  // A separate side exit through an intact starboard pane. Swim against
  // it before opening the panel, then continue out with identical input.
  b.damage.depth=24;
- user.eye=M::at(b,{36.68f,19.94f,6.65f});S::reset();
+ user.eye=M::at(b,{36.68f,19.94f-M::Hull::drop(M::type(j)),6.65f});S::reset();
  V side=M::Helm::right(b.m.dir);
  user.yaw=atan2f(side.x,-side.z);user.pitch=-.67f;
  auto swimOut=[](int n){for(int i=0;i<n;i++)travel(1.f/60,1,0,false,false);};
@@ -112,14 +132,14 @@ static void run(){
  stroke(220,-1);
  V roof=S::bath[0].anchor;
  logline("LONDON DIVE roof=%.3f tool=%d",roof.y,Toy::selected);
- check(S::bath[0].hull==j+1&&roof.y>21.77f&&roof.y<21.88f&&Toy::selected==1,
+ check(S::bath[0].hull==j+1&&roof.y>21.77f-M::Hull::drop(6)&&roof.y<21.88f-M::Hull::drop(6)&&Toy::selected==1,
        "LT reaches solid roof without changing tool");
  pointCamera(getCamera(),false,true);
  check(aimRow==M::tag(j)&&aimDist<.35f&&pulse()&&M::wreck(j),
        "underwater trigger opens roof of sunken ship");
  stroke(40,-1);
  V cabin=S::bath[0].anchor;
- check(cabin.y>19.45f&&cabin.y<20.4f,"descend through new opening");
+ check(cabin.y>19.45f-M::Hull::drop(6)&&cabin.y<20.4f-M::Hull::drop(6),"descend through new opening");
  user.pitch=-.13f;
  shot("bell-london-escape-wreck.tga");
  V before=user.eye;U cuts=b.damage.count,digest=stateHash();

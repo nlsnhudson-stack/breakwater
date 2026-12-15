@@ -164,6 +164,7 @@ namespace Swim {static bool floodDeck();}
 #include "mersey_fleet.inc"
 #include "london_people.inc"
 #include "thames_fleet.inc"
+namespace ShipGuest {static void reboard(int,const Marine::Walker&);}
 static float diveAxis(int seat);
 #include "water_swim.inc"
 Camera walkView06(Camera eye,int who,float range=3.05f){

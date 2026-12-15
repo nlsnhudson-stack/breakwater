@@ -51,8 +51,6 @@ struct Meridian : Yard {
      box(x,7.89f,s*w,.5f,.105f,.09f,brass);
      if(s>0)box(x,7.99f,0,.5f,.21f,w*2,bone,6);
     }
-    if(i%4==0&&x> -57&&x<47)
-     port(x,2.71f,s*(w+.019f),s,i%20?sky:pearl);
    }
    if(i==-142||i==141)box(x,-3.11f,0,.32f,8.68f,1.84f*w,soot);
   }

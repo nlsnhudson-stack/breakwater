@@ -87,7 +87,13 @@ static void trial(){
  auto& d=b.damage;
  M::board(j);
  sideOpening(d,v,j,.36f,1,4);
- simulate(d,v,240);M::follow();
+ simulate(d,v,4);M::follow();
+ auto bilge=[&](const char* label){
+  BellQA::frame(look(M::at(b,{19.f,2.88f,4.f}),M::at(b,{25.6f,-.76f,9.6f})),label);
+ };
+ bilge("bilge-inlet");
+ simulate(d,v,236);M::follow();
+ bilge("bilge-settled");
  check(M::active()&&!H::sunk(d)&&H::power(d,6)>.5f,"still at the helm after a single breach");
  auto shot=[](const char* file,Camera c){
   feedbackUntil=0;render(c,true,0,0);capture(file);SwapBuffers(dc);

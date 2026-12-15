@@ -141,6 +141,10 @@ static void run(){
  check(power>.9f,"independent P2 drive input");
  G::reset();G::recover();check(G::driving(j),"restore P2 driving and P1 walking");
  sample(128);check(w.deck==1&&!G::driving(j),"P2 leaves helm");
+ sample(4096);for(int n=0;n<16;n++)sample();
+ check(M::OnDeck::jumps[1].height>.3f&&!M::OnDeck::jumps[0].height,"independent guest jump");
+ for(int n=0;n<35;n++)sample();
+ check(!M::OnDeck::jumps[1].height&&w.deck,"guest lands");
  sample(34);check(!G::active()&&M::pilot()==j,"P2 leaves without ejecting P1");
  sample(2);check(G::active()&&w.deck==M::fleet.seat.walk.deck&&len(guest.eye-user.eye)>.5f,
                  "join P1 elsewhere aboard");

@@ -5,7 +5,7 @@ static V bridgeWheel(int v){
  constexpr V wheel[]={{39.6f,19.44f,0},{-28.9f,15.24f,0},
                       {6.319f,2.56f,0},{38.23f,19.38f,0}};
  static_assert(sizeof wheel/sizeof wheel[0]==Kit::oceanCount);
- return wheel[v-Kit::first];
+ return wheel[v-Kit::first]-V{0,Hull::drop(Kit::craft(v).type),0};
 }
 static bool nearWheel(int j,const Walker& w){
  if(streetMode||!w.deck)return false;
@@ -106,18 +106,24 @@ static bool controls(float dt){
     notice("Walk to the wheel    /    C or Square or X for bridge");
     return true;
    }
-   seat.walk={};seat.offset=0;seat.pitch=-.072f;
+   OnDeck::jumps[0]={};seat.walk={};seat.offset=0;seat.pitch=-.072f;
    if(!streetMode&&tap(32768))seat.inside=1;
    follow();notice("At the helm");
   }
-  else depart(false);
+  else if(!streetMode&&tap(32768)&&OnDeck::ocean(vessel(j))){
+   Walker landing={};
+   if(bridgeLanding(j,landing)){
+    seat.walk=landing;throttle=rudder=0;brake=false;
+    follow();notice("On foot    /    Bridge");
+   }else notice("Bridge unavailable");
+  }else depart(false);
   return true;
  }
  if(pressed['C']||tap(16384)){
   if(!streetMode&&seat.walk.deck){
    Walker landing={};
    if(bridgeLanding(j,landing)){
-    seat.walk=landing;follow();notice("Bridge    /    Walk to the wheel");
+    OnDeck::jumps[0]={};seat.walk=landing;follow();notice("Bridge    /    Walk to the wheel");
    }else notice("Bridge unavailable");
    return true;
   }
@@ -134,7 +140,7 @@ static bool controls(float dt){
   if(!streetMode&&next&&seat.walk.deck==OnDeck::count-1){
    Walker landing={};
    if(bridgeLanding(j,landing)){
-    seat.walk=landing;follow();notice("Bridge    /    Walk to the wheel");
+    OnDeck::jumps[0]={};seat.walk=landing;follow();notice("Bridge    /    Walk to the wheel");
    }else notice("Bridge unavailable");
    return true;
   }
@@ -143,10 +149,13 @@ static bool controls(float dt){
   Walker candidate=seat.walk;
   if(!streetMode&&next&&candidate.deck==OnDeck::count)candidate={};
   if(!next){candidate.yaw+=dx;candidate.pitch=clamp(candidate.pitch+dy,-1.45f,1.45f);}
-  if(walkDeck(candidate,vessel(j),b.damage,drive,turn,dt,next)){
+  if(walkDeck(candidate,vessel(j),b.damage,drive,turn,dt,next,0)){
    seat.walk=candidate;
+   if(next)OnDeck::jumps[0]={};
+   else OnDeck::jump(0,candidate,vessel(j),b.damage,dt,pressed[32]||tap(4096));
    if(next)notice(deckName(vessel(j),candidate.deck));
   }else{
+   OnDeck::jumps[0]={};
    Walker current=seat.walk;
    if(next&&walkDeck(current,vessel(j),b.damage,0,0,0,false)){
     notice("Deck unavailable");return true;

@@ -32,7 +32,7 @@ static void buoyancy(int j){
  L::step();check(p.body.wet&&!p.alive&&!p.moving,"first water contact ends walking");
  for(int t=0;t<148;t++)L::drift(p,j);
  auto& w=p.body;
- float ceiling=Swim::datum()-b.damage.depth+21.34f;
+ float ceiling=Swim::datum()-b.damage.depth+21.34f-H::drop(M::type(j));
  logline("PASSENGERS ceiling=%.3f body=%.3f tilt=%.3f",ceiling,w.centre.y,w.tilt);
  check(w.centre.y<ceiling-.18f&&w.centre.y>ceiling-.38f&&!w.free,"solid overhead traps floating body");
  BellQA::frame(look(w.centre+M::xyz(b,{.6f,-.89f,-2.6f}),w.centre),"london-passenger-ceiling");
@@ -40,7 +40,7 @@ static void buoyancy(int j){
  check(M::wreck(j),"retained wreck");
  b.damage.depth+=.18f;
  L::drift(p,j);check(w.centre.y<ceiling-.35f,"sinking ceiling carries trapped body");
- V opening=w.anchor;opening.y=21.4f;
+ V opening=w.anchor;opening.y=21.4f-H::drop(M::type(j));
  check(M::cut(j,H::place(b.damage,opening),2.6f),"open ceiling on settled wreck");
  for(int t=0;t<315;t++){
   if(t<60)b.damage.depth+=.040f;
@@ -50,7 +50,7 @@ static void buoyancy(int j){
  check(ab(w.centre.y-Swim::datum())<.17f&&w.tilt>1.5f,"body floats out and settles at surface");
  L::step();BellQA::frame(look(w.centre+M::xyz(b,{1.2f,1.85f,2.36f}),w.centre),"london-passenger-surface");
  // Compare identical wash against the intact side and a window opening.
- L::Person swept={};swept.dir={1,0,0};swept.foot={36.68f,18.95f,6.65f};
+ L::Person swept={};swept.dir={1,0,0};swept.foot={36.68f,18.95f-H::drop(M::type(j)),6.65f};
  L::beginBody(swept,b,true);
  auto& side=swept.body;side.tilt=1.57079633f;
  V wash=M::xyz(b,{0,0,2.5f});side.flow=wash;
@@ -125,13 +125,14 @@ static void run(){
   int population=inspect(j);
   logline("PASSENGERS slot=%d rooms=%d people=%d byRoom=%d,%d,%d,%d,%d,%d",j,rooms,population,
     g.floors[0].count,g.floors[1].count,g.floors[2].count,g.floors[3].count,g.floors[4].count,g.floors[5].count);
+  if(M::type(j)==6)check(population>=95,"liner passenger complement");
   check(rooms==M::OnDeck::count&&population>=6&&!g.alarm,"crew on all accessible decks");
  }
  int j=T::sailing,v=M::vessel(j);auto& b=M::fleet.boats[j];auto& g=L::groups[j];
  M::board(j);FleetQA::press('G');
  V start=b.m.p;waitFrames(60);
  check(len(b.m.p-start)>1&&g.floors[0].count&&inspect(j)>6,"passengers travelling in liner");
- float before[6][4]={};int walkers=0;
+ float before[6][L::peopleLimit]={};int walkers=0;
  for(int k=0;k<g.count;k++)for(int i=0;i<g.floors[k].count;i++){
   auto& p=g.floors[k].people[i];before[k][i]=p.travel;if(p.travel>.5f)++walkers;
  }

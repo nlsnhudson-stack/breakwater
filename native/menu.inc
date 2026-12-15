@@ -676,7 +676,7 @@ void hudPaint(float fps){
  else sprintf(line,"%s    %d moving",mode,Phys::moving);
  text(45,85,line,16,pale,MONO,0,296);
  int m=split?w/4:w/2,n=h/2;
- if(split){quad(w/2-1,0,2,h,ink);quad(w/2+22,26,284,38,ink,.85f);text(w/2+38,51,ShipGuest::active()?(ShipGuest::driving(-1)?"P2   RT / LT   Drive    Y   Walk":"P2   R3   Decks    Y   Helm    RB   Kit"):Flight::forSeat(1).pilot==2?"P2   Triangle  Cabin    Square  View":Flight::forSeat(1).walkers[1].inside?"P2   R1  Kit   R2  Use   Cross  Jump":"P2   R1  Kit   Square  View   Down  Join",16,pale,MONO,0,256);}
+ if(split){quad(w/2-1,0,2,h,ink);quad(w/2+22,26,284,38,ink,.85f);text(w/2+38,51,ShipGuest::active()?(ShipGuest::driving(-1)?"P2   RT / LT   Drive    Y   Walk":"P2   R3 Decks   Y Helm   A Jump   RB Kit"):Flight::forSeat(1).pilot==2?"P2   Triangle  Cabin    Square  View":Flight::forSeat(1).walkers[1].inside?"P2   R1  Kit   R2  Use   Cross  Jump":"P2   R1  Kit   Square  View   Down  Join",16,pale,MONO,0,256);}
  if(split&&Flight::aboard(1)){
   auto& b=Flight::forSeat(1);
   sprintf(line,"%s    %d km/h    %d m    %d%%    %s",Flight::name(b.model),int(len(b.v)*3.6f),int(b.p.y),int(b.throttle*100),b.crashed?"DAMAGED":b.assist?"AUTO":b.gear>.5f?"GEAR DOWN":"GEAR UP");
@@ -720,8 +720,8 @@ void hudPaint(float fps){
   auto& w=Marine::fleet.seat.walk;int t=Marine::type(j);
   vesselDetails=vesselReadout(j,w.deck,45,h-36,line);
   quad(26,h-117,548,35,ink,.84f);
-  text(44,h-94,w.deck&&!streetMode?(Marine::byWheel()?"Triangle / Y   Take helm      R3   Decks      F   Leave":"Walk to wheel    Square / X   Bridge    R3   Decks    RT   Use"):w.deck?"WASD  Walk    G  Next deck    V  Helm    F  Leave":
-    t>=6?"RT / LT  Drive    Square / X  View    R3  Decks    Y  Exit":"WASD  Drive    Space  Brake    C  View    V  Exit",16,pale,MONO,0,510);
+  text(44,h-94,w.deck&&!streetMode?(Marine::byWheel()?"Triangle / Y   Take helm      R3   Decks      F   Leave":"Cross / A  Jump    Square / X  Bridge    R3  Decks    RT  Use"):w.deck?"WASD  Walk    G  Next deck    V  Helm    F  Leave":
+    t>=6&&!streetMode?"RT / LT  Drive    Square / X  View    R3  Decks    Triangle / Y  Walk":t>=6?"RT / LT  Drive    Square / X  View    R3  Decks    Y  Exit":"WASD  Drive    Space  Brake    C  View    V  Exit",16,pale,MONO,0,510);
  }else if(user.mode==2)sprintf(line,"%s   %d km/h    %d%% hull    %s    V   Exit",merseyMode&&motorChoice>=9?merseyCarName(motorChoice-9):streetMode&&motorChoice==3?"Pickup":streetMode&&motorChoice==5?"Hatchback":cars[motorChoice],int(len(V{user.v,wheelState.tyres.lateral,0})*3.6f),int(100.5f-100*wheelState.panel.wear),wheelState.panel.disabled?"ENGINE OUT":"S   Brake / reverse    Space   Handbrake");
  else if(Swim::current(0,user))sprintf(line,"%s    LT / L2   Dive    Cross / A   Rise    RT   Use    RB   Wheel",Toy::names[Toy::selected]);
  else sprintf(line,"%s    %d%%    R2 / RT   Use    R1 / RB   Wheel    Triangle / Y   Enter",Toy::names[Toy::selected],Toy::power(0,Toy::selected));

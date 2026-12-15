@@ -5,7 +5,7 @@ namespace LondonPassengers {
 namespace M=Marine;
 namespace H=Actors::Hull;
 namespace K=Actors::MarineKit;
-constexpr int side=57,area=side*side,mid=side/2,limit=96;
+constexpr int peopleLimit=30,side=81,area=side*side,mid=side/2,limit=96;
 constexpr float pitch=.32f;
 struct Person {
  struct Body {V centre,anchor,dir,flow;float tilt,fallSpeed;bool active,wet,free;} body;
@@ -19,7 +19,7 @@ struct Person {
 struct Deck {
  V centre;
  B cells[area];
- Person people[4];
+ Person people[peopleLimit];
  int count;
  V point(int i)const{return centre+V{(i%side-mid)*pitch,0,(i/side-mid)*pitch};}
  int index(V p)const{return mid+fl((p.x-centre.x)/pitch+.5f)+side*(mid+fl((p.z-centre.z)/pitch+.5f));}
@@ -136,15 +136,20 @@ static void spawn(Deck& a,int j,int k,const H::Damage& d,float yaw){
   if(dist<best){best=dist;start=i;if(!dist)break;}
  }
  if(best>=1.6f)return;
- int n=search(a,start,d,nullptr,32,j);
+ int n=search(a,start,d,nullptr,60,j);
  Visitors visitors(j);
  V f={cosf(yaw),0,sinf(yaw)},r={-f.z,0,f.x};
- int target=t==8?1:t==6?(k==5?2:4):t==7?2:t<4?3:1;
+ constexpr int passengerCount[][6]={{28,24,14,10,20,4},{28,16,17,16,19,4}};
+ int target=t==8?1:t==6?passengerCount[M::vessel(j)==K::first+3][k]:t==7?(k==5?3:4):t<4?3:1;
  for(int l=0;l<target;l++){
   U seed=U(j*257+k*11+l+1)*2654435761u;
   float forward=2.45f+.96f*l+float((seed>>12)%14)*.097f;
   float across=(l&1?1.f:-1.f)*(.54f+.078f*((seed>>3)%17));
   V want=a.centre+f*forward+r*across;
+  if(l>=4){
+   float angle=2.39996f*l+k,radius=3.f+.098f*((seed>>14)%94);
+   want=a.centre+(f*cosf(angle)+r*sinf(angle))*radius;
+  }
   int pick=-1;float score=1e8f;
   for(int h=0;h<n;h++){
    int i=queue[h];V p=a.point(i);
@@ -163,7 +168,7 @@ static void spawn(Deck& a,int j,int k,const H::Damage& d,float yaw){
  }
 }
 static void route(Deck& a,Person& p,const H::Damage& d,bool alarm,int j){
- int start=a.index(p.foot),n=search(a,start,d,&p,alarm?limit-1:17,j);
+ int start=a.index(p.foot),n=search(a,start,d,&p,alarm?36:17,j);
  p.random=p.random*1664525u+1013904223u;
  float best=-1e8f;int goal=start;
  H::Frame frame(d,p.foot.x);

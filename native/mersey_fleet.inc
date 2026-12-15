@@ -80,7 +80,7 @@ static bool relevant(){
  for(auto& b:fleet.boats)if(b.freeHull||b.damage.count)return true;
  return false;
 }
-static void release(){fleet.seat={};throttle=rudder=0;brake=false;}
+static void release(){OnDeck::jumps[0]={};fleet.seat={};throttle=rudder=0;brake=false;}
 // London and Kingshaven use different lane IDs. Store the inactive
 // fleet while travelling so no wreck or driver crosses a map boundary.
 static Fleet inactive;
@@ -435,7 +435,7 @@ static void pair(int i,int j,Helm::Motion* before=nullptr){
 }
 static V station(int j){
  auto& b=fleet.boats[j];auto& w=fleet.seat.walk;
- return at(b,w.deck?w.foot+V{0,1.61f,0}:Hull::helm(vessel(j)));
+ return at(b,w.deck?w.foot+V{0,1.61f+OnDeck::jumps[0].height,0}:Hull::helm(vessel(j)));
 }
 static void follow(){
  int j=pilot();if(j<0)return;
@@ -584,6 +584,12 @@ static bool read(H f,const char* path){
     header[1]!=sizeof(Seat)+slots*sizeof(Boat)||
     !get(f,&checkpoint,header[1])||!Save06::atPayloadEnd(f,path))return false;
  auto& s=checkpoint.seat;
+ // Existing BWC saves may still use the taller original plating.
+ if(s.driver>0&&U(s.driver)<=slots&&s.walk.deck>0&&s.walk.deck<=OnDeck::count){
+  int v=vessel(s.driver-1);
+  if(OnDeck::ocean(v)&&ab(s.walk.foot.y-OnDeck::authored[v-Kit::first][s.walk.deck-1].foot.y)<.005f)
+   s.walk.foot.y=OnDeck::stops[v-Kit::first][s.walk.deck-1].foot.y;
+ }
  if(U(s.driver)>slots||U(s.inside)>1||!(ab(s.offset)<12&&ab(s.pitch)<1.58f)||
     !validWalker(s.walk,s.driver?vessel(s.driver-1):0))return false;
  for(int j=0;j<int(slots);j++){
@@ -599,7 +605,7 @@ static bool read(H f,const char* path){
 }
 static void restore(){
  if(!enabled())return;
- Hull::clear();fleet=checkpoint;stamp=-1;sync(simTick);
+ OnDeck::jumps[0]={};Hull::clear();fleet=checkpoint;stamp=-1;sync(simTick);
  if(!merseyMode)Thames::publish();
  follow();
 }

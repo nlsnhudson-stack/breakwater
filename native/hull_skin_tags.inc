@@ -5,7 +5,7 @@ static bool exteriorPanel(int vessel,U j){
  U type=MarineKit::craft(vessel).type;
  const auto& q=MarineKit::panel(vessel,j);
  const float bottom=q.p.y-.5f*q.size.y;
- if(bottom>=deck[type])return false;
+ if(bottom>=authoredDeck[type])return false;
  auto course=[&](float y,float height){
   return ab(bottom-y)<.001f&&ab(q.size.y-height)<.001f;
  };
@@ -41,7 +41,7 @@ static bool exteriorPanel(int vessel,U j){
   return course(-3.09f,1.19f)||course(-1.90f,2.08f)||course(.18f,4.32f);
  }
  // Yard::fairHull, including the liner's timber deck.
- float top=deck[type];
+ float top=authoredDeck[type];
  if(centre)return course(-3.34f,.281f)||course(top-.29f,.29f)||
                    (end&&(course(-3.08f,3.28f)||course(.20f,top+.84f)));
  return course(-3.09f,1.35f)||course(-1.74f,1.94f)||course(.20f,top-.49f);

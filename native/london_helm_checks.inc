@@ -48,6 +48,13 @@ static void run(){
   keys['W']=keys['D']=true;inputSample06(1.f/60);FleetQA::waitFrames(36);
   keys['W']=keys['D']=false;inputSample06(1.f/60);
   check(ab(b.m.yaw-yaw)>.00001f&&b.m.speed>.01f,"accepted throttle and steering");
+  button(32768);
+  check(M::pilot()==j&&w.deck==M::OnDeck::count,"pad releases wheel onto deck");
+  button(4096);
+  for(int i=0;i<16;i++)button(0);
+  check(M::OnDeck::jumps[0].height>.3f&&len(user.eye-M::at(b,w.foot))>1.91f,"jump off deck");
+  for(int i=0;i<35;i++)button(0);
+  check(!M::OnDeck::jumps[0].height&&w.deck,"land on deck");
   FleetQA::press('F');check(!M::active(),"leave wheel");
  }
  check(models==15,"both liners, cargo and trawler");

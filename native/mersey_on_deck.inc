@@ -3,7 +3,7 @@
 struct Walker {int deck;V foot;float yaw,pitch;};
 namespace OnDeck {
 struct Landing {const char* name;V foot;float yaw,pitch;};
-constexpr Landing stops[Kit::oceanCount][6]={
+constexpr Landing authored[Kit::oceanCount][6]={
  {
   {"Dining room",     {-16.5f,4.8f, 1.05f},  .53f,-.16f},
   {"Saloon bar",      {-28.f, 8.2f, 3.1f },  .58f,-.12f},
@@ -34,14 +34,48 @@ constexpr Landing stops[Kit::oceanCount][6]={
   {"Wheelhouse",     { 34.f, 18.4f,  1.6f}, -.29f,-.13f}
  }
 };
+struct Landings {
+ Landing rows[Kit::oceanCount][6]{};
+ constexpr Landings(){
+  for(int k=0;k<Kit::oceanCount;k++)for(int i=0;i<6;i++){
+   rows[k][i]=authored[k][i];
+   rows[k][i].foot.y-=Hull::drop(k==3?6:k+6);
+  }
+ }
+};
+constexpr Landings landings{};
+constexpr auto& stops=landings.rows;
 constexpr int count=int(sizeof(stops[0])/sizeof(Landing));
 static bool ocean(int vessel){return vessel>=Kit::first && vessel<Kit::first+int(sizeof(stops)/sizeof(stops[0]));}
 
+// Transient jump displacement along the deck normal. Keep the supported
+// foot and the save format independent of the phase of the jump.
+struct Jump {float height,speed;};
+static Jump jumps[2];
+static void jump(int seat,const Walker& w,int v,const Hull::Damage& damage,float dt,bool press){
+ auto& a=jumps[seat];
+ if(!w.deck){a={};return;}
+ if(press&&!a.height)a.speed=4.2f;
+ if(!a.speed&&!a.height)return;
+ float prior=a.height;
+ a.height+=dt*(a.speed-5.9f*dt);a.speed-=11.8f*dt;
+ float floor=0,ceiling=1.e6f;
+ Hull::each(damage,v,[&](const Hull::Piece& q){
+  V d=w.foot-q.p;
+  float x=mx(0,ab(d.x)-q.h.x),z=mx(0,ab(d.z)-q.h.z);
+  if(x*x+z*z>=.245f*.245f)return;
+  float top=q.h.y-d.y,gap=-d.y-q.h.y-1.79f;
+  if(top>.05f&&top<=prior+.002f)floor=mx(floor,top);
+  if(gap>=prior-.002f)ceiling=mn(ceiling,mx(0,gap));
+ });
+ if(a.height>ceiling){a.height=ceiling;a.speed=0;}
+ if(a.height<=floor){a.height=floor;a.speed=0;}
+}
 // A standing cylinder against the surviving railings, door jambs, seats,
 // glazing and other panels. Require five points of support across the feet,
 // allowing neighbouring floor panels to carry them across a seam.
-static bool standing(int vessel,const Hull::Damage& damage,V p){
- if(Hull::place(damage,p).y<.08f)return false;
+static bool standing(int vessel,const Hull::Damage& damage,V p,float lift=0,bool wading=false){
+ if(Hull::place(damage,p).y<(wading?-.32f:.08f))return false;
  constexpr float radius=.245f,stance=.13f;
  U floor=0;bool blocked=false;
  Hull::each(damage,vessel,[&](const Hull::Piece& q){
@@ -61,9 +95,8 @@ static bool standing(int vessel,const Hull::Damage& damage,V p){
     if(ab(d.z+stance)<=q.h.z+.001f)floor|=16;
    }
   }
-  // Clear the thin rugs on the cabin floor. Even low pool surrounds
-  // and container door bars are actual obstacles.
-  if(top<=.05f||-q.h.y-d.y>=1.79f)return;
+  // A jump can clear a low coaming but must still fit beneath a lintel.
+  if(top<=mx(.05f,lift+.002f)||-q.h.y-d.y>=1.79f+lift)return;
   x=mx(0,x);z=mx(0,z);
   if(x*x+z*z<radius*radius)blocked=true;
  });
@@ -83,7 +116,7 @@ static bool validWalker(const Walker& w,int vessel){
   ab(w.yaw)<16384&&ab(w.pitch)<=1.571f;
 }
 static bool walkDeck(Walker& w,int vessel,const Hull::Damage& damage,
-                     float forwardInput,float side,float dt,bool next){
+                     float forwardInput,float side,float dt,bool next,int seat=-1){
  auto unsafe=[&](){w={};return false;};
  if(!validWalker(w,vessel)||Hull::sunk(damage))return unsafe();
  if(next){
@@ -95,7 +128,8 @@ static bool walkDeck(Walker& w,int vessel,const Hull::Damage& damage,
  if(!w.deck)return true;
  // Recheck after a cut, including while standing still. A newly flooded
  // deck or a missing floor returns control to the helm.
- auto safe=[&](V p){return OnDeck::standing(vessel,damage,p);};
+ float lift=seat>=0&&!next?OnDeck::jumps[seat].height:0;
+ auto safe=[&](V p){return OnDeck::standing(vessel,damage,p,lift,seat>=0&&!next);};
  if((damage.count&&!Hull::solid(damage,vessel,w.foot-V{0,.045f,0}))||!safe(w.foot))return unsafe();
  if(next||dt<=0||(!forwardInput&&!side))return true;
  if(ab(w.yaw)>6.28318531f)w.yaw-=6.28318531f*fl(w.yaw/6.28318531f);

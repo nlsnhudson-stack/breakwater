@@ -82,13 +82,6 @@ void fairHull(int count,float width,float y,U paint){
   }
  }
  for(int s=-1;s<=1;s+=2){
-  for(int i=0;i<(k?12:56);i++){
-   float x=k?-45.f+i*1.56f:-55.f+i*1.84f;
-   float z=s*breadth(x),h=k?2.79f:2.62f;
-   box(x,h,z,.78f,.59f,.135f,k?cream:0xc2d0d1);
-   box(x,h+.067f,z+s*.067f,.63f,.452f,.078f,i%7?ink:0xffefc9,7);
-   box(x,h+.13f,z+s*.066f,.72f,.327f,.074f,i%7?ink:0xffefc9,7);
-  }
   for(int i=0;i<6;i++){
    float x=(k?41.f:49.f)+1.71f*i;
    box(x,y+.334f,s*breadth(x),.71f,.216f,.176f,ink);

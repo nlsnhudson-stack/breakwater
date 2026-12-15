@@ -3,7 +3,11 @@
 // data. Rendering, subsequent hits and ray casts use the same surviving boxes.
 namespace Hull {
 constexpr int maxCuts=112;
-constexpr float deck[]={.68f,.68f,1.50f,1.16f,1.57f,1.62f,4.8f,4.f,1.45f};
+// Shorten only the exposed plating. Keep the submerged strakes,
+// full cabin heights and deck thickness unchanged.
+constexpr float drop(U type){return type==6?.75f:type==7?.60f:0;}
+constexpr float authoredDeck[]={.68f,.68f,1.50f,1.16f,1.57f,1.62f,4.8f,4.f,1.45f};
+constexpr float deck[]={.68f,.68f,1.50f,1.16f,1.57f,1.62f,4.8f-drop(6),4.f-drop(7),1.45f};
 static bool large(U type){return type==6||type==7;}
 static float seaLevel(){return merseyMode?merseyOrigin.y-1.19f:-4.f;}
 struct Cut {
@@ -89,7 +93,7 @@ static V helm(int vessel){
  constexpr V eyes[]={{.22f,1.57f,.41f},{1.59f,1.27f,.62f},{8.43f,4.84f,.51f},
                     {8.39f,4.91f,.63f},{4.38f,5.02f,.48f},{-13.81f,5.62f,0}};
  U k=MarineKit::craft(vessel).type;
- return k<6?eyes[k]:MarineKit::bridge(k);
+ return k<6?eyes[k]:MarineKit::bridge(k)-V{0,drop(k),0};
 }
 enum Divider:U {none,centreline,transverse};
 struct Piece {
@@ -111,8 +115,8 @@ constexpr Hold holds[]={
  {-13.92f,9.81f,-.87f,.49f,0,3.355f},
  {-8.29f,5.83f,-1.01f,1.23f,0,2.925f},
  {-21.59f,17.91f,-1.07f,1.21f,0,4.835f},
- {-58.f,45.f,-3.06f,4.50f,0,8.52f},
- {-49.f,38.f,-3.06f,3.70f,0,7.0f},
+ {-58.f,45.f,-3.06f,4.50f-drop(6),0,8.52f},
+ {-49.f,38.f,-3.06f,3.70f-drop(7),0,7.0f},
  {-10.27f,8.27f,-1.30f,1.24f,0,2.17f}
 };
 // Volume below a horizontal plane in a heeled rectangular compartment.
@@ -173,6 +177,14 @@ template<class F>static void original(int vessel,F visit){
  for(U j=0;j<boat.count;j++){
   const auto& q=MarineKit::panel(vessel,j);
   V p=q.p,h=q.size*.5f;
+  if(large(boat.type)){
+   auto lower=[&](float y){return y-drop(boat.type)*clamp((y-.2f)/(authoredDeck[boat.type]-.50f),0,1);};
+   if(p.y-h.y>=authoredDeck[boat.type]-.301f)p.y-=drop(boat.type);
+   else if(p.y+h.y>.20f){
+    float a=lower(p.y-h.y),b=lower(p.y+h.y);
+    p.y=(a+b)*.5f;h.y=(b-a)*.5f;
+   }
+  }
   if(boat.type<6&&q.mat==4&&h.x>2&&p.y-h.y<-.3f){
    // River templates used a single solid block for the entire bilge.
    // Preserve its outer dimensions while exposing a real void on cuts.
@@ -677,41 +689,32 @@ static void flotsam(const Damage& d){
  }
 }
 // A free surface stays level in world space as the surrounding ship heels.
-// Clip horizontal strips against the rotated bilge, in heading coordinates.
-static void poolSurface(Model model,const Frame& f,V low,V high,float y,float d2){
- V mid=(low+high)*.5f,h=(high-low)*.5f,p=f.at(mid);
- if(h.x<.1f||h.y<.1f||h.z<.1f)return;
- V axisX=f.turn({1,0,0}),axisY=f.turn({0,1,0}),axisZ=f.turn({0,0,1});
- float dx=ab(axisX.x)*h.x+ab(axisY.x)*h.y+ab(axisZ.x)*h.z;
- float dy=ab(axisX.y)*h.x+ab(axisY.y)*h.y+ab(axisZ.y)*h.z;
-
- auto axis=[&](V v){return model.f*v.x+model.r*v.z+V{0,v.y,0};};
- if(y<seaLevel()-model.p.y-.06f)
-  Render::GPU::hullWater(world(model,p),axis(axisX/h.x),axis(axisY/h.y),axis(axisZ/h.z),d2);
- if(y<=p.y-dy+.001f||y>p.y+dy)return;
- V across=f.undo({0,0,1});
- int n=d2<120*120?24:10;
- float w=2*dx/n;
- for(int i=0;i<n;i++){
-  float x=p.x-dx+(i+.5f)*w,z0=-80,z1=80;
-  auto clip=[&](float q,float v,float a,float b){
-   if(ab(v)<.0001f){if(q<a||q>b)z1=-81;return;}
-   float l=(a-q)/v,r=(b-q)/v;
-   z0=mx(z0,mn(l,r));z1=mn(z1,mx(l,r));
-  };
-  for(int j=-1;j<=1;j+=2){
-   V q=f.from({x+j*w*.4999f,y,0});
-   clip(q.x,across.x,low.x,high.x);
-   clip(q.y,across.y,low.y,high.y);
-   clip(q.z,across.z,low.z,high.z);
-  }
-  float span=z1-z0;
-  if(span<.035f)continue;
-  model.part(x,y-.055f,(z0+z1)*.5f,w,.11f,span,i%3?0x327579:0x386e72,7);
-  float u=wrap(clockTime*.16f+random01(i*87),1);
-  model.part(x,y+.004f,z0+(.13f+.74f*u)*span,w*.74f,.008f,span*.061f,
-   u>.2f&&u<.8f?0x76a6a3:0x4a8587,7);
+// The volume calculation uses effective storage dimensions. Render
+// out to the actual plating, sharing the water height with the solver.
+static Room visibleRoom(const Damage& d,int vessel,int i){
+ U type=MarineKit::craft(vessel).type;
+ Room r=room(d,type,i);
+ if(large(type)){
+  float beam=type==7?9.91f:vessel==MarineKit::first+3?11.88f:11.9f;
+  if(i&1)r.hi.x=MarineKit::length[type];else r.lo.x=-MarineKit::length[type];
+  if(i&2)r.hi.z=beam;else r.lo.z=-beam;
  }
+ // Overlap the divider itself slightly to seal seams after a cut.
+ if(!parted(d)){if(i&1)r.lo.x=-.006f;else r.hi.x=.006f;}
+ if(!holds[type].inner){if(i&2)r.lo.z=-.006f;else r.hi.z=.006f;}
+ return r;
+}
+static void poolSurface(Model model,const Frame& f,Room r,float y,float d2,int vessel,bool wet){
+ V mid=(r.lo+r.hi)*.5f,h=(r.hi-r.lo)*.5f;
+ if(h.x<.1f||h.y<.1f||h.z<.1f)return;
+ auto axis=[&](V q){
+  V v=f.turn(q);
+  return model.f*v.x+model.r*v.z+V{0,v.y,0};
+ };
+ U type=MarineKit::craft(vessel).type;
+ float form=type==7?2.f:type!=6?0.f:vessel==MarineKit::first+3?3.f:1.f;
+ Render::GPU::hullWater(world(model,f.at(mid)),axis({1/h.x,0,0}),axis({0,1/h.y,0}),
+   axis({0,0,1/h.z}),d2,model.p.y+y,wet?len(h):0,V{mid.x,mid.z,form});
 }
 // A submerged opening projects water inward under the difference in head
 // between sea and bilge. The jet falls under gravity and stops at the pool.
@@ -729,7 +732,7 @@ static void inlet(Model model,const Frame& f,const Breach& hole,float sea,float 
  for(int k=0;k<jets;k++){
   float jitter=random01(seed+k);
   float offset=breadth*((k+.5f)/jets-.5f);
-  V lip=side+V{wall<2?offset:0,wet*(.48f+.36f*jitter),wall>=2?offset:0};
+  V lip=side+V{wall<2?offset:0,wet*(.72f+.22f*jitter),wall>=2?offset:0};
   lip=maximum(bay.lo,minimum(lip,bay.hi));
   V origin=f.at(lip);
   V inward=wall<0?f.turn(norm({-lip.x*.048f,.07f,-lip.z})):
@@ -744,30 +747,41 @@ static void inlet(Model model,const Frame& f,const Breach& hole,float sea,float 
   V impact=origin;
   if(origin.y>y){
    float time=(velocity.y+__builtin_sqrtf(velocity.y*velocity.y+19.62f*(origin.y-y)))/9.81f;
-   // Align connected strips to the ballistic arc. Highlights travel
-   // from the opening towards the impact point on the rising pool.
-   int n=5+int(mn(8,time*9));
-   for(int j=1;j<=n;j++){
-    float t=time*j/n;
-    V p=origin+velocity*t-V{0,4.905f*t*t,0};
-    V delta=p-impact,centre=(p+impact)*.5f;
-    if(!inside(centre))break;
-    float u=wrap(jitter+(clockTime-t)*3.6f,1);
-    float h=width*(.16f+.085f*u);
+   // Stop the sheet when it reaches plating or a neighbouring compartment.
+   for(int j=1;j<=16;j++){
+    float t=time*j/16;
+    if(!inside(origin+velocity*t-V{0,4.905f*t*t,0})){time=t;break;}
+   }
+   V flow=model.f*velocity.x+model.r*velocity.z+V{0,velocity.y,0};
+   Render::GPU::stream(world(model,origin),flow,time,width);
+   // Advect droplets along separate arcs. Their velocity sets the
+   // streak length, and the outer mist fans out as it falls.
+   int n=12+int(mn(26,time*22+width*12));
+   impact=origin+velocity*time-V{0,4.905f*time*time,0};
+   V crossFlow=norm(V{-inward.z,0,inward.x});
+   for(int j=0;j<n;j++){
+    int id=seed*47+k*103+j*7;
+    float u=wrap((clockTime/mx(.08f,time))*(.83f+.28f*random01(id))+(j+.5f)/n,1);
+    float t=u*time,fan=(random01(id+1)-.5f)*width;
+    V v=velocity*(.88f+.23f*random01(id+2));
+    V centre=origin+v*t-V{0,4.905f*t*t,0}+crossFlow*(fan*(1+u*.79f));
+    if(!inside(centre)||centre.y<y)continue;
+    V delta=v-V{0,9.81f*t,0};
     float yaw=model.yaw+atan2f(-delta.z,delta.x);
     float pitch=atan2f(delta.y,__builtin_sqrtf(delta.x*delta.x+delta.z*delta.z));
-    emit({world(model,centre),{len(delta)*.54f,h,width*.49f},
-          u<.16f?0xc5e7dfu:u<.51f?0x609da5u:0x88bbc0u,7,yaw,pitch});
-    impact=p;
+    float size=clamp(width*(.009f+.027f*random01(id+4))*(1-.32f*u),.005f,.023f);
+    U tint=j%5==0?0xe3f5efu:j%3==0?0xc5e3e4u:0x96c4c9u;
+    emit({world(model,centre),{size+mn(.052f,.008f*len(delta)),size,size*1.28f},tint,7,yaw,pitch});
    }
   }
   // Once covered, a submerged jet only stirs a patch of bubbles.
   float reach=mn(.88f,width*.76f)*clamp(1+(origin.y-y)*.51f,.12f,1);
-  for(int j=0;j<6;j++){
-   float a=2.4f*j+jitter*6,u=wrap(clockTime*(1.4f+jitter)+j*.167f,1);
+  for(int j=0;j<16;j++){
+   float a=2.4f*j+jitter*6,u=wrap(clockTime*(1.4f+jitter)+j*.0625f,1);
    V p={impact.x+reach*u*cosf(a),y+.012f,impact.z+reach*u*sinf(a)};
    if(!inside(p))continue;
-   float size=reach*(.52f-.39f*u);
+   float size=reach*(.19f-.15f*u);
+   if(j%3==0)p.y+=reach*1.65f*u*(1-u);
    model.part(p.x,p.y,p.z,size*1.6f,mn(.081f,size),size,j%2?0xd6eae4:0x8bbcb9,7);
   }
  }
@@ -792,8 +806,7 @@ static void draw(const Damage& d,int vessel,Model model,float d2,float speed,boo
  });
  if(wreck||d2>790*790)return;
  model.pitch=0;model.damage=nullptr;
- if(d.count&&d2<230*230){
-  auto& s=skin(d,vessel);
+ if((d.count||large(type))&&d2<230*230){
   // Keep the sea out of the three dry spaces while the first fills.
   // The physical pressure and visible inlet use the same local level.
   float y[4];
@@ -801,9 +814,10 @@ static void draw(const Damage& d,int vessel,Model model,float d2,float speed,boo
    Room r=room(d,type,i);
    auto& f=frame[i&1];
    y[i]=r.level(f,d.water[i]);
-   if(y[i]<sea-.06f||d.water[i]>.0001f)poolSurface(model,f,r.lo,r.hi,y[i],d2);
+   poolSurface(model,f,visibleRoom(d,vessel,i),y[i],d2,vessel,d.water[i]>.00001f);
   }
-  if(d2<165*165){
+  if(d.count&&d2<165*165){
+   auto& s=skin(d,vessel);
    int budget=8;
    // Show the same head-driven jets at a breached internal wall, directed
    // into the lower pool. No flow through an intact or dry partition.
@@ -814,7 +828,7 @@ static void draw(const Damage& d,int vessel,Model model,float d2,float speed,boo
     if(!d.water[a]||d.water[b]>=1)continue;
     float rate=discharge(port.hole,frame[0],y[a],y[b]);
     if(rate<=.0001f)continue;
-    inlet(model,frame[0],port.hole,y[a],y[b],room(d,type,b),rate,i*71+31,port.wall);--budget;
+    inlet(model,frame[0],port.hole,y[a],y[b],visibleRoom(d,vessel,b),rate,i*71+31,port.wall);--budget;
    }
    for(int i=s.leaks-1;i>=0&&budget;i--){
     auto& hole=s.leak[i];
@@ -823,7 +837,7 @@ static void draw(const Damage& d,int vessel,Model model,float d2,float speed,boo
      auto& f=frame[cell&1];
      float rate=hole.share(cell)*discharge(hole,f,sea,y[cell]);
      if(rate<=.0001f)continue;
-     inlet(model,f,hole,sea,y[cell],room(d,type,cell),rate,i*71+cell*17);--budget;
+     inlet(model,f,hole,sea,y[cell],visibleRoom(d,vessel,cell),rate,i*71+cell*17);--budget;
     }
    }
   }
