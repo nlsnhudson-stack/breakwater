@@ -560,7 +560,7 @@ void main(){
    emission=mix(emission,vec3(.129,.074,.041)*skyState.w,unresolved);
    window*=1.-.94*edge;roughness+=edge*(sash?.39:.25)+.24*unresolved;
   }
- }else if((code&49152u)==49152u&&wideData.w<.5&&normalV.y>.12&&sizing.w!=1.){
+ }else if(!streetLamp&&(code&49152u)==49152u&&wideData.w<.5&&normalV.y>.12&&sizing.w!=1.){
   // Align slate courses in world metres across adjacent roof slices.
   vec2 st=(code&0x03000000u)==0x01000000u?uv:(sizing.w==2.?world.xy:world.zy);
   st*=vec2(3.12,8.6);
@@ -717,7 +717,7 @@ void main(){
   dye*=mix(vec3(1.),vec3(.70,.68,.635),detail*(1.-smoothstep(.0,.66,world.y)));
   roughness=clamp(roughness+(mineral-.5)*.135,.15,1.);
  }
- if((code&49152u)==49152u&&normalV.y>.1&&detail>.001){
+ if(!streetLamp&&(code&49152u)==49152u&&normalV.y>.1&&detail>.001){
   vec2 slate=uv*vec2(3.65,4.7);
   slate.x+=.5*mod(floor(slate.y),2.);
   vec2 lip=abs(fract(slate)-.5);
