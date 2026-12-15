@@ -35,10 +35,17 @@ static void signal(Phase phase,V p,int m,float strength,V velocity={}){
 }
 #ifdef LONDON_PLUS
 static void clearFinish();
+static bool rawRubble;
+#else
+static constexpr bool rawRubble=false;
 #endif
 static void reset(){
  #ifdef LONDON_PLUS
  clearFinish();
+ // Pair the same executable, map and input journal with and without
+ // the two settling optimisations. Ignore the switch outside --test.
+ rawRubble=isTest&&opt("--raw-rubble");
+ if(rawRubble)logline("RUBBLE TEST raw=1 cached_surfaces=0 trivial_support_skip=0");
  #endif
  active=false;
  for(int j=firstDue;j<=lastDue;j++)owners[j]={};
@@ -154,7 +161,7 @@ static void resolve(int level,int top,Damage& a){
  // every span is lost, except on a non-bearing storey such as a roof.
  // These two cases need no per-cell nearest-neighbour search and are
  // common above a full ground-floor failure on the tall blocks.
- if(intact==floor.count||!available){
+ if(!rawRubble&&(intact==floor.count||!available)){
   bool missing=floor.count&&!available;
   for(int i=0;i<nx*nz;i++){
    auto& c=floor.cell[i];c.failed=missing;

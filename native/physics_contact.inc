@@ -599,7 +599,7 @@ static void transforms(int lo,int hi){
    #ifdef LONDON_PLUS
    if(streetMode||StreetBreak::active){
     StreetBreak::dress[k]=B(b.asleep&&!b.pinned&&!b.vehicle&&StreetBreak::building(b.owner));
-    StreetBreak::finish[k]={};
+    if(!StreetBreak::rawRubble)StreetBreak::finish[k]={};
    }
    if(previous!=k/256){previous=k/256;__atomic_store_n(&view06[previous].changed,1,__ATOMIC_RELAXED);}
    #endif
@@ -673,7 +673,7 @@ void draw(){
  view06.need(count);view06.n=count;
  if(streetMode||StreetBreak::active){
   StreetBreak::dress.need(parts.n);StreetBreak::dress.n=parts.n;
-  StreetBreak::finish.need(parts.n);StreetBreak::finish.n=parts.n;
+  if(!StreetBreak::rawRubble){StreetBreak::finish.need(parts.n);StreetBreak::finish.n=parts.n;}
  }
  if(paint06.n)parallel(paint06.n,128,transforms);
  parallel(count,4,select06);

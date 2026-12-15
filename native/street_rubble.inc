@@ -19,7 +19,7 @@ static U tone(U ink,float gain){
  for(int j=0;j<24;j+=8)value|=U(clamp(((ink>>j)&255)*gain,0,255))<<j;
  return value;
 }
-static int restingSurface(int k,Draw* pieces){
+template<bool Raw=false>static int restingSurface(int k,Draw* pieces){
  const auto m=models[k];
  int mat=m.mat&255;
  bool wood=mat==6,brick=mat==3,glass=mat==5;
@@ -32,6 +32,12 @@ static int restingSurface(int k,Draw* pieces){
  int rows=int(clamp(width/(wood?.088f:brick?.127f:.21f),1,5));
  int cols=int(clamp(length/(wood?.66f:brick?.235f:.31f)+.84f,1,6));
  int count=0;
+ auto submit=[&](const Draw& piece){
+  if constexpr(Raw){
+   if(!count)pieces[0]=piece;else emit(piece);
+  }else pieces[count]=piece;
+  ++count;
+ };
  for(int j=0;j<rows;j++){
   float x0=0;
   for(int i=0;i<cols;i++){
@@ -44,7 +50,7 @@ static int restingSurface(int k,Draw* pieces){
    V ext=flat.col(u)*((x1-x0)*.487f)+flat.col(v)*(y*.485f)+flat.col(w)*h;
    Draw piece=m;piece.p=m.p+basis.turn(local);piece.h=ext;
    piece.rgb=tone(m.rgb,.81f+.31f*noise(seed+2));
-   pieces[count++]=piece;
+   submit(piece);
    // One sharp arris per exposed split. It is rooted just inside the
    // parent. Nothing is placed on a guessed ground plane or left behind.
    if(!glass&&depth>.043f&&noise(seed+3)>.53f){
@@ -53,7 +59,7 @@ static int restingSurface(int k,Draw* pieces){
     piece.p+=basis.turn(tip);
     piece.h=flat.col(u)*mn(wood?.139f:.063f,(x1-x0)*.24f)+flat.col(v)*mn(.042f,y*.13f)+flat.col(w)*mn(.029f,depth*.21f);
     piece.rgb=tone(m.rgb,1.11f+.23f*noise(seed+5));
-    pieces[count++]=piece;
+    submit(piece);
    }
    x0=x1;
   }
@@ -66,6 +72,10 @@ static void drawResting(int batches){
   auto& b=view06[j];
   for(int i=0;i<b.n&&b.start+i<MAX_DRAW;i++){
    int k=j*256+b.slots[i];if(!dress[k]||parts[k].paint||!building(boxes[parts[k].src].group/100))continue;
+   if(rawRubble){
+    detailed+=restingSurface<true>(k,visible+b.start+i);
+    continue;
+   }
    auto& run=finish[k];
    Draw scratch[finishMax];
    if(run.count<0)continue;
