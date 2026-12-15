@@ -78,7 +78,18 @@ bool routeMenu06(){
  // Keep the wheel attached to its opener. Use the host pad for a host
  // command or the host wheel, never mix analog sticks across players.
  bool host=Menu::hostInput06();
- if(!host)return Menu::handle();
+ if(!host){
+  // Keep keyboard/mouse gameplay on P1 when the guest is using a pad.
+  if(Menu::localPanel()&&hasController07[1]){
+   bool oldKeys[256];memcpy(oldKeys,pressed,sizeof pressed);memset(pressed,0,sizeof pressed);
+   int wheel=wheelTicks;bool hit=hitClick,big=bigClick;
+   wheelTicks=0;hitClick=bigClick=false;
+   bool handled=Menu::handle();
+   memcpy(pressed,oldKeys,sizeof pressed);wheelTicks=wheel;hitClick=hit;bigClick=big;
+   return handled;
+  }
+  return Menu::handle();
+ }
  Pad g=pad,old=prior;pad=host06;prior=hostPrior06;
  bool handled=Menu::handle();pad=g;prior=old;return handled;
 }

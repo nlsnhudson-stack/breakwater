@@ -119,7 +119,10 @@ bool launch06(int who,int model,bool alongside,const Origin* target=nullptr){
   for(int j=0;j<index;j++)book.hold[j][index]=0;
  }
  if(!who){alight();watching=false;}
- if(!who)keepPassenger();else{passengerCar=false;book.parked=0;}
+ if(!who){
+  keepPassenger();
+  if(!streetMode&&!book.parked&&user.mode==2)londonParkCar();
+ }else{passengerCar=false;book.parked=0;}
  slot=a;
  if(!target)storeAir(who,slot);
  int id=(&slot==&plane?0:1);

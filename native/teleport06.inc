@@ -26,6 +26,7 @@ static bool alongside06(const User& from,User& result){
 static void endRide06(int who){
  if(who){passengerCar=false;Flight::book.parked=0;}
  else{
+  if(!streetMode&&user.mode==2&&!Flight::book.parked)londonParkCar();
   alight();watching=false;
   throttleInput=steeringInput=0;brakeInput=boostInput=false;
  }

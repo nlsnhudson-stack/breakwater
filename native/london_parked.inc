@@ -63,7 +63,11 @@ static bool driverData(int row,V& foot,V& dir,int& kind,U& colour){
  auto& bay=O::parkingBays[row];
  auto r=rows(bay.owner);
  if(!r.first||r.end<=r.first+1)return false;
- foot=bay.foot;dir=bay.dir;kind=bay.kind;
+ // Read back the installed chassis centre so any final street levelling
+ // or whole-fixture adjustment also moves the actor's spawn.
+ auto& base=boxes[r.first];
+ foot=base.p-V{0,.3165f,0};dir=bay.dir;
+ kind=mx(base.s.x,base.s.z)<4?11:0;
  colour=boxes[r.first+1].rgb;
  return true;
 }
@@ -72,12 +76,12 @@ static int findDriver(V eye,float& best){
  int result=-1;
  for(int row=0;row<O::parked;row++){
   auto& bay=O::parkingBays[row];
-  V delta=eye-bay.foot;
-  if(dot(delta,delta)>25.f)continue;
   auto r=rows(bay.owner);
+  V delta=eye-boxes[r.first].p;
+  if(dot(delta,delta)>25.f)continue;
   // The bays face cardinal directions. Unioning their actual world rows
   // includes the mirrors and bumpers and respects the narrower bay track.
-  V lo=bay.foot,hi=lo;
+  V lo=boxes[r.first].p,hi=lo;
   bool intact=true;
   for(int i=r.first;i<r.end;i++){
    if(removed[i]){intact=false;break;}

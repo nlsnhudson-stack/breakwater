@@ -18,6 +18,7 @@ struct Shedding06 {V p,dir;float speed;U kind,mask,colour;};
 static Phys::Pool<Shedding06> shed06;
 static U colour06(const Seed& src){
  if(streetMode)return Coach::Street::plan(src.kind).colour;
+ if(src.seed==~0u)return src.rgb&0xffffff; // explicit sandbox paint
  static const U vans[]={0xdce0df,0x36647e,0xeee6da,0xbfd1e0,0xddd9d1};
  static const U sports[]={0xbb1e37,0xff863a,0x21558b,0x214839,0xd8a540,0x277ca4};
  return src.kind==3?vans[(src.seed>>9)%5]:src.kind==7?sports[(src.seed>>9)%6]:src.rgb&0xffffff;

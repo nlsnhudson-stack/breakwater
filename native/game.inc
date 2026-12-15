@@ -56,7 +56,7 @@ static bool londonDriveStep(V& dx,float dt);
 static void streetSlideCars(float dt);
 static void londonSlideCars(float dt);
 float motorPush(const Command& cmd,bool* pushed=nullptr);
-void londonParkCar();void streetVehicleReset();void streetVehicleToggle();void streetParkCar();Camera streetCarCamera(float);Camera streetChase(float);
+void londonParkCar();void londonClaimSandbox();void streetVehicleReset();void streetVehicleToggle();void streetParkCar();Camera streetCarCamera(float);Camera streetChase(float);
 void leaveStreet();
 V motorDrive(float,float,float,bool,bool);void motorRoad();V motorHalf();float motorNose();V motorWitness(V);bool motorFits(V,float);bool motorSideContact(V,float);void motorReset();void motorImpact(V,float);
 bool motorWrite(H);bool motorRead(H);void motorRemember();void motorRestore();
@@ -74,7 +74,7 @@ void spot(int id){
  if(streetMode)leaveStreet();
  if(Flight::active())Flight::leave();
  if(id==1||id==2||id==7||id==9)chooseGround06(0);
- if(id==9){face({-606,1.205f,-1395},{-606,1.205f,-1420});groundUser(user.eye,2);motorReset();notice("Park   /   Shift + W    Accelerate");}
+ if(id==9){face({-606,1.205f,-1395},{-606,1.205f,-1420});groundUser(user.eye,2);motorReset();londonClaimSandbox();notice("Park   /   Shift + W    Accelerate");}
  if(id==7){face({494.61f,2.055f,1338.708f},{494.61f,2,1337.308f},true);notice("Cedar House    /    G to call lift");}
  if(id==8){int id=Actors::followNearest({-267,1.8f,155});if(id>=0){auto&a=Actors::states[id];face(a.p+V{4,2,4},a.p);Actors::riding=id;notice("On board    /    G to leave");}}
  if(id==1){face({481,1.8f,1416},{454,7,1342},true);notice("London   /   Estate walk");}
@@ -156,6 +156,7 @@ int ray(V o,V dir,float &dist,V &normal,const Flight::State* skip=nullptr){
 }
 #include "services.inc"
 #include "save06.inc"
+namespace Swim {static bool floodDeck();}
 #include "mersey_fleet.inc"
 #include "london_people.inc"
 #include "thames_fleet.inc"
@@ -702,20 +703,23 @@ void inputSample06(float dt){
  stopTrigger06(split?1:0);
  if(split){Pad g=pad,old=prior;pad=host06;prior=hostPrior06;stopTrigger06(0);host06=pad;pad=g;prior=old;}
  if(routeMenu06()){
-  mouseFiring=false;
-  if(!Menu::localPanel()||pause){viewTap06[0]=viewTap06[1]=false;consume();return;}
-  // The menu owns only its seat. Consume its clicks, keyboard edges and
-  // stick events, then let the other pad keep driving, aiming or walking.
-  consume();
+  if(!Menu::localPanel()||pause){mouseFiring=false;viewTap06[0]=viewTap06[1]=false;consume();return;}
+  int blocked=Menu::blocks(0)?0:1;
+  if(!blocked||!hasController07[1]){mouseFiring=false;consume();}
+  if(auto* a=Flight::aboard(blocked);a&&a->pilot==blocked+1){
+   a->pitchStick=a->bankStick=a->rudder=a->thrust=0;a->braking=0;
+  }
   if(Menu::blocks(0)){
    viewTap06[0]=false;throttleInput=steeringInput=0;boostInput=brakeInput=false;
    Marine::throttle=Marine::rudder=0;Marine::brake=false;
+   bool held[256];memcpy(held,keys,sizeof keys);memset(keys,0,sizeof keys);
    if(tap(8192))circleRespawn06(1);else inputGuest(dt);
+   memcpy(keys,held,sizeof keys);
    consume();return;
   }
   viewTap06[1]=false;pad=prior={};
  }
- if(!Menu::page&&mouseFiring&&Toy::selected==15&&simTick-kitTick06[0]>=5&&!pause&&!replay)hitClick=true;
+ if(!Menu::blocks(0)&&mouseFiring&&Toy::selected==15&&simTick-kitTick06[0]>=5&&!pause&&!replay)hitClick=true;
  if(pause&&!replay){if(tap(4096)||tap(128)||((host06.buttons&~hostPrior06.buttons)&(4096|128)))pause=false;consume();return;}
  bool recovered=!replay&&tap(8192);
  if(recovered){viewTap06[split?1:0]=false;circleRespawn06(split?1:0);}

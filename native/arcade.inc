@@ -37,7 +37,7 @@ void dial(){
   }
   return;
  }
- if(tap(32768)||pressed['D']){
+ if(sector!=12&&(tap(32768)||pressed['D'])){
   draft=Toy::power(wheelOwner,sector);heldDamage=0;adjusting=waitForCentre=true;return;
  }
  if(cancel){open(NONE);return;}
@@ -85,8 +85,8 @@ void wheelPaint(){
  static_assert(sizeof(info)/sizeof(*info)==toolCount);
  text(x,y+42,info[sector],19,pale,BODY,1,278);
  char line[100];sprintf(line,"DAMAGE   %d%%",Toy::power(wheelOwner,sector));
- text(x,y+84,line,20,Toy::palette[sector],MONO,1);
- text(x,y+397,"Triangle / Y   Adjust damage     |     D   Keyboard",22,peach,BODY,1,714);
+ text(x,y+84,sector==12?"FIXED DAMAGE":line,20,Toy::palette[sector],MONO,1);
+ text(x,y+397,sector==12?"Plane run uses fixed aircraft damage":"Triangle / Y   Adjust damage     |     D   Keyboard",22,peach,BODY,1,714);
  text(x,y+430,"Stick / D-pad   Choose      Cross / A   Equip      Circle / B   Cancel",19,paper,BODY,1,735);
  if(adjusting){
   quad(0,0,int(widthUI+1),int(heightUI+1),0x020b14,.69f);

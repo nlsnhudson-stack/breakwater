@@ -7,7 +7,7 @@ static_assert(size==sizeof(palette)/sizeof(palette[0]));
 int selected=1,cursor,guestSelected=1;
 int damage[2][size];
 int power(int who,int tool){
- if(U(who)>1||U(tool)>=size)return 100;
+ if(U(who)>1||U(tool)>=size||tool==12)return 100;
  int v=damage[who][tool];
  return !v?100:v<25?25:v>200?200:v;
 }
@@ -78,10 +78,8 @@ bool use(float r,User* who,const Camera* source){
   V horizontal=norm(V{d.x,0,d.z});if(len(horizontal)<.5f)horizontal=forward(user.yaw);
   a.yaw=atan2f(horizontal.x,-horizontal.z);a.pitch=-.084f;
   V run=forward(a.yaw,a.pitch);
-  // This tool creates a live vehicle. Scale its initial kinetic energy
-  // once, keeping equal time to the mark and no global flight changes.
-  float speedScale=__builtin_sqrtf(gain);
-  a.p=p-run*(238.f*speedScale);a.v=run*(Flight::speed(2)*1.34f*speedScale);
+  // Plane run always launches the same physical aircraft.
+  a.p=p-run*238.f;a.v=run*(Flight::speed(2)*1.34f);
   notice("Atlas 90    /    Plane run");return true;
  }
  int count=k==5?5:k==9||k==17?7:k==11?4:k==13||k==16?3:k==14?6:1;

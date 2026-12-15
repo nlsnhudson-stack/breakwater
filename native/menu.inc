@@ -1,8 +1,8 @@
 namespace Live::Menu {
 using namespace Type;
 #include "shops.inc"
-enum Page {NONE,HOME,PAUSE,KIT,HELP,SETTINGS,MAP,SHOPS,CONFIRM,WHEEL,DIRECTORY,ARRIVALS,LONDON_STARTS};
-enum Action {GO=1,PREV,NEXT,TOGGLE,OPTIONS,GUIDE,EXIT,BACK,RESUME,SANDBOX,ATLAS,SAVE,LOAD,REPLAY,RESET,TITLE,DAY,SUNSET,NIGHT,FULL,HUD,INVERT,SENSE,WEATHER,SLOW,ACCEPT,VISIT,UP,DOWN,DEMO,BOARD1,BOARD2,PILOT1,PILOT2,SANTA,FLYBY,PLAYER1,PLAYER2,TRAFFIC,FORMATION,ORIGIN1,NEAR1,AIR1,ORIGIN2,NEAR2,AIR2,MERGE_T,LAYERS_T,GPUCULL_T,STREAM_T,LIFE_T,FIRE_T,CARS_T,SAVE_T,BELL,WINTERBOURNE,FIELD,FUN_CAR_T,START=60,WEAPON=70,CAR=90,FLY=100,PLACE=110,SHOP=200,YORK=1000000,HAVEN=1000010,CATALOGUE,TABGROUP=1000020,LESSPAGE=1000030,MOREPAGE,DEST=1000100,START_HAVEN=1000250,CHOOSE_HAVEN,ARRIVE=1000260,CHOOSE_LONDON=1000300,LONDON_LOT,THAMES_HELM=1000310};
+enum Page {NONE,HOME,PAUSE,KIT,HELP,SETTINGS,MAP,SHOPS,CONFIRM,WHEEL,DIRECTORY,ARRIVALS,LONDON_STARTS,SHIPS};
+enum Action {GO=1,PREV,NEXT,TOGGLE,OPTIONS,GUIDE,EXIT,BACK,RESUME,SANDBOX,ATLAS,SAVE,LOAD,REPLAY,RESET,TITLE,DAY,SUNSET,NIGHT,FULL,HUD,INVERT,SENSE,WEATHER,SLOW,ACCEPT,VISIT,UP,DOWN,DEMO,BOARD1,BOARD2,PILOT1,PILOT2,SANTA,FLYBY,PLAYER1,PLAYER2,TRAFFIC,FORMATION,ORIGIN1,NEAR1,AIR1,ORIGIN2,NEAR2,AIR2,MERGE_T,LAYERS_T,GPUCULL_T,STREAM_T,LIFE_T,FIRE_T,CARS_T,SAVE_T,BELL,WINTERBOURNE,FIELD,FUN_CAR_T,START=60,WEAPON=70,CAR=90,FLY=100,PLACE=110,SHOP=200,YORK=1000000,HAVEN=1000010,CATALOGUE,TABGROUP=1000020,LESSPAGE=1000030,MOREPAGE,DEST=1000100,START_HAVEN=1000250,CHOOSE_HAVEN,ARRIVE=1000260,CHOOSE_LONDON=1000300,LONDON_LOT,THAMES_HELM=1000310,SHIP_LIST=1000330,SHIP_START=1000340};
 static_assert(FUN_CAR_T<START);
 int page,stack[8],depth,choice=2,start=0,question,offset;
 bool titleMode,guestMap06;int launchFor;
@@ -97,7 +97,7 @@ void vehicle(int i){
  watching=false;
  if(Flight::active())Flight::leave();if(user.mode==2)londonParkCar();alight();motorChoice=i;motorReset();
  if(!groundUser(user.eye,2)){spot(1);groundUser(user.eye,2);}
- notice(user.mode==2?cars[i]:"Find an open road");
+ londonClaimSandbox();notice(user.mode==2?cars[i]:"Find an open road");
 }
 // London travel belongs to the controller that opened the map. A second
 // traveller must never run P1's vehicle/flight teardown or service controls.
@@ -167,6 +167,17 @@ static int homeAction(){
  return merseyMode?START_HAVEN:GO;
 }
 void act(int id){
+ if(id==SHIP_LIST){open(SHIPS,true);return;}
+ if(id>=SHIP_START&&id<SHIP_START+6){
+  if(replay)return;
+  leaveStreet();if(Flight::active())Flight::leave();
+  if(user.mode==2)londonParkCar();
+  int j=Thames::sailing+(id-SHIP_START);
+  if(!Marine::startBridge(j)){notice("Bridge unavailable    /    Choose another ship");return;}
+  Flight::book.approach[0]={};Flight::storeGround(0);
+  open(NONE);if(split&&!Flight::aboard(1))startCompanion06();
+  return;
+ }
  if(id==CHOOSE_LONDON){open(LONDON_STARTS,true);return;}
  if(id==LONDON_LOT){
   leaveStreet();if(Flight::active())Flight::leave();
@@ -200,7 +211,11 @@ void act(int id){
   open(NONE);return;
  }
  if(id>=YORK&&id<YORK+6){skiptonTravel(id-YORK);open(NONE);return;}
- if(guestMap06&&id>=PLACE){guestTravel06(id);open(NONE);return;}
+ if(guestMap06&&id>=PLACE){
+  if(Flight::aboard(1)||passengerCar)notice("P2   /   Leave your seat before travelling");
+  else guestTravel06(id);
+  open(NONE);return;
+ }
  if(id>=SHOP){goShop(id-SHOP);open(NONE);return;}
  if(id>=PLACE){place(id-PLACE);open(NONE);return;}
  if(id>=FLY){
@@ -209,7 +224,7 @@ void act(int id){
   choice=id-FLY;Flight::startMode=start<4?start:2;
   Flight::launch(launchFor,choice,launchFor&&Flight::active());open(NONE);return;
  }
- if(id>=CAR){vehicle(id-CAR);open(NONE);return;}
+ if(id>=CAR){if(localPanel()&&owner)return;vehicle(id-CAR);open(NONE);return;}
  if(id>=WEAPON){auto& picked=split&&launchFor?Toy::guestSelected:Toy::selected;picked=id-WEAPON;notice(Toy::names[picked]);open(NONE);return;}
  if(id>=START){start=id-START;focus=merseyMode?1:0;keyboard=true;return;}
  switch(id){
@@ -274,6 +289,16 @@ bool under(Button b){
 bool hostInput06(){
  if(localPanel())return owner==0;
  if(page==WHEEL)return wheelOwner==0;
+ if(!page){
+  // A partner jumping, changing view or using a tool cannot swallow an
+  // explicit request to open the other seat's menu.
+  auto wants=[](Pad p,Pad old){
+   int edge=p.buttons&~old.buttons;
+   return (edge&16)||((p.buttons&32)?(edge&(8|512)):(edge&(1|4|512)));
+  };
+  if(wants(host06,hostPrior06))return true;
+  if(wants(pad,prior))return false;
+ }
  return !!(host06.buttons&~hostPrior06.buttons)||(!pad.buttons&&(ab(axisPad(host06.lx))+ab(axisPad(host06.ly))>.48f));
 }
 void wheelFor06(int who){chooseWheel(who);}
@@ -316,7 +341,7 @@ bool handle(){
  }
  if(!count)return true;
  if(focus>=count)focus=0;
- if(mouseX!=lastX||mouseY!=lastY){keyboard=false;lastX=mouseX;lastY=mouseY;}
+ if((mouseX!=lastX||mouseY!=lastY)&&(!localPanel()||owner==int(mouseX>=W/2))){keyboard=false;lastX=mouseX;lastY=mouseY;}
  if(hitClick){for(int i=0;i<count;i++)if(under(list[i])){act(list[i].id);return true;}}
  int dx=(pressed[39]||tap(8))-(pressed[37]||tap(4)),dy=(pressed[40]||tap(2))-(pressed[38]||tap(1));
  static int nav;static double repeat;
@@ -390,7 +415,8 @@ void home(){
  button(PREV,x,y+328,50,58,"<",false,false,30);button(NEXT,x+364,y+328,50,58,">",false,false,30);
  for(int i=0;i<6;i++)button(START+i,x+140*(i%3),y+485+57*(i/3),134,50,starts[i],i==start);
  button(SANDBOX,x,y+718,202,47,"Sandbox");button(ATLAS,x+212,y+718,202,47,"Travel and tests");
- button(LOAD,x,y+777,414,42,skiptonMode?"Load saved Skipton":merseyMode?"Load saved Kingshaven":streetMode?"Load saved Bell Street":"Load saved London");
+ button(SHIP_LIST,x,y+777,202,42,"Start aboard",false,true,22);
+ button(LOAD,x+212,y+777,202,42,skiptonMode?"Load saved Skipton":merseyMode?"Load saved Kingshaven":streetMode?"Load saved Bell Street":"Load saved London");
  button(FULL,w-845,y+35,180,47,fullScreen?"Windowed":"Fullscreen");
  button(TOGGLE,w-658,y+35,188,47,split?"Leave split screen":"Start split screen",split);
  button(GUIDE,w-462,y+35,140,47,"Controls");button(OPTIONS,w-314,y+35,140,47,"Settings");button(EXIT,w-166,y+35,94,47,"Exit");
@@ -402,18 +428,18 @@ void home(){
  for(int i=0;i<2;i++)if(keyboard?focus==i:under(list[i]))quad(list[i].x,list[i].y+56,202,4,paper);
 }
 void panel(){
- int w=page==HELP||page==SHOPS?1020:page==PAUSE||page==SETTINGS?972:page==KIT||page==MAP||page==DIRECTORY||page==ARRIVALS||page==LONDON_STARTS?828:568;
+ int w=page==HELP||page==SHOPS?1020:page==PAUSE||page==SETTINGS?972:page==KIT||page==MAP||page==DIRECTORY||page==ARRIVALS||page==LONDON_STARTS||page==SHIPS?828:568;
  bool pair=split&&!replay,pilots=pair&&(Flight::plane.exists||Flight::second.exists);
  int h=page==SETTINGS?812:page==PAUSE?(pilots?806:pair?746:676):760;
  int x=int(widthUI-w)/2,y=int(heightUI-h)/2;
  quad(0,0,int(widthUI)+1,int(heightUI)+1,0x03101e,.61f);
  quad(x,y,w,h,0x0b1c29,.987f);quad(x,y,66,5,fire);x+=42;y+=34;w-=84;
  bool session=page==PAUSE||page==SETTINGS;
- const char* heading=page==LONDON_STARTS?"BREAKWATER    /    LONDON":(merseyMode||page==ARRIVALS)?"BREAKWATER    /    KINGSHAVEN":
+ const char* heading=page==LONDON_STARTS||page==SHIPS?"BREAKWATER    /    LONDON":(merseyMode||page==ARRIVALS)?"BREAKWATER    /    KINGSHAVEN":
    skiptonMode?"BREAKWATER    /    SKIPTON":streetMode?"BREAKWATER    /    BELL STREET":"BREAKWATER    /    LONDON";
  text(x,y+(session?16:24),heading,16,peach,MONO);
   text(x+w,y+(session?16:24),localPanel()?(owner?"P2    Stick / D-pad   Move    Cross / A   Select    Circle / B   Back":"P1    Stick / D-pad   Move    Cross / A   Select    Circle / B   Back"):"Stick / D-pad   Move    Cross / A   Select    Circle / B   Back",16,paper,BODY,2,w-240);
- const char* title[]={"","",localPanel()?"MENU":"PAUSED","SANDBOX","CONTROLS","SETTINGS","TRAVEL","SHOP DIRECTORY","CONFIRM","","SPAWN & TEST","CHOOSE A START","PLAY LONDON"};
+ const char* title[]={"","",localPanel()?"MENU":"PAUSED","SANDBOX","CONTROLS","SETTINGS","TRAVEL","SHOP DIRECTORY","CONFIRM","","SPAWN & TEST","CHOOSE A START","PLAY LONDON","START ABOARD"};
  text(x,y+(session?85:99),title[page],session?63:69,paper,HEAD);
  int half=w/2-5;
  if(page==PAUSE){
@@ -471,8 +497,9 @@ void panel(){
   for(int i=0;i<toolCount;i++)button(WEAPON+i,x+125*(i%6),y+162+47*(i/6),117,40,Toy::names[i],(split&&launchFor?Toy::guestSelected:Toy::selected)==i);
   button(SANTA,x+450,y+54,142,40,watching?"Free view":"Find Santa");
   button(FLYBY,x+600,y+54,142,40,Sleigh::live.crashed?"Sky patrol":"Santa fly-by");
-  text(x,y+330,"02   /   PLACE VEHICLE",16,peach,MONO);
-  for(int i=0;i<9;i++){
+  text(x,y+330,localPanel()&&owner?"02   /   ROAD VEHICLES":"02   /   PLACE VEHICLE",16,peach,MONO);
+  if(localPanel()&&owner)text(x,y+389,"P1 drives. Press D-pad Down to join as passenger.",22,paper);
+  else for(int i=0;i<9;i++){
    if(streetMode&&i==4)continue;
    int cell=i-(streetMode&&i>4),columns=streetMode?4:5,width=streetMode?186:150;
    button(CAR+i,x+cell%columns*width,y+346+cell/columns*48,width-8,41,streetMode&&i==3?"Pickup":streetMode&&i==5?"Hatchback":cars[i],motorChoice==i);
@@ -499,7 +526,8 @@ void panel(){
    button(YORK,x+502,y+526,242,48,"Skipton");
    button(CATALOGUE,x+502,y+584,242,46,"Spawn and test",false,true,20);
   }
-  button(VISIT,x,y+584,guestMap06?w:493,46,"Browse London shops",false,false,19);
+  button(VISIT,x,y+584,guestMap06?w:242,46,"Browse London shops",false,false,19);
+  if(!guestMap06)button(SHIP_LIST,x+251,y+584,242,46,"Start aboard",false,true,20);
  }else if(page==LONDON_STARTS){
   text(x,y+150,"01    /    SELECTED START",16,peach,MONO);
   button(GO,x,y+168,w,60,scenes[start],false,true,24);
@@ -509,6 +537,21 @@ void panel(){
   text(x,y+456,"03    /    TAKE THE HELM",16,peach,MONO);
   for(int i=0;i<9;i++)button(THAMES_HELM+i,x+i%3*251,y+469+i/3*54,241,46,Marine::names[i],false,false,19);
   button(VISIT,x,y+643,288,48,"London shop directory");
+  button(SHIP_LIST,x+300,y+643,253,48,"Start aboard",false,true,20);
+ }else if(page==SHIPS){
+  const char* vessels[]={"SS Meridian","Cruise liner","Cargo ship"};
+  constexpr int index[]={0,2,3,1,5,4};
+  text(x,y+148,"01    /    OPEN SEA",17,peach,MONO);
+  text(x,y+316,"02    /    THAMES ESTUARY",17,peach,MONO);
+  for(int k=0;k<6;k++){
+   int left=x+(k%3)*251,top=y+172+(k/3)*168;
+   button(SHIP_START+index[k],left,top,241,68,vessels[k%3],false,k==0,25);
+   text(left+120,top+99,k%3==0?"Four funnels":k%3==1?"Passenger decks":"Container holds",17,pale,BODY,1);
+  }
+  quad(x,y+487,w,1,0x314858);
+  text(x,y+535,"Walk up to the wheel on the bridge",30,paper,COND);
+  text(x,y+575,"Triangle / Y    Take the helm       R2 / RT    Ahead       L2 / LT    Reverse",20,pale,BODY,0,w);
+  text(x,y+611,"R3    Visit decks       Square / X    Return to bridge       V    Keyboard helm",19,pale,BODY,0,w);
  }else if(page==ARRIVALS){
   text(x,y+150,"KINGSHAVEN    /    CITY, COAST AND COUNTRYSIDE",17,peach,MONO);
   for(int i=0;i<nArrivals;++i)
@@ -589,11 +632,12 @@ void paint(){
 }
 void hudPaint(float fps){
  project();if(!hud){glDisable(0xbe2);return;}
+ if(localPanel()){glEnable(0xc11);glScissor((1-owner)*(W/2),0,W/2,Ht);}
  int w=int(widthUI),h=int(heightUI);char line[200];
  quad(26,26,334,74,ink,.85f);quad(26,26,4,74,fire);
  text(45,59,"BREAKWATER",31,paper,HEAD);
  text(343,57,skiptonMode?"SKIPTON":merseyMode?"KINGSHAVEN":streetMode?"BELL ST":"LONDON",16,peach,MONO,2);
- const char* mode=replay?(score?"RESTORING":"REPLAY"):slow?"SLOW":Flight::active()?"AIR":Marine::active()?"HELM":user.mode==2?"DRIVE":user.mode==1?"WALK":"FLY";
+ const char* mode=replay?(score?"RESTORING":"REPLAY"):slow?"SLOW":Flight::active()?"AIR":Marine::active()?(Marine::fleet.seat.walk.deck?"DECK":"HELM"):Swim::current(0,user)?"SWIM":user.mode==2?"DRIVE":user.mode==1?"WALK":"FLY";
  if(fps>0)sprintf(line,"%s    %d FPS    %d moving",mode,int(fps+.5f),Phys::moving);
  else sprintf(line,"%s    %d moving",mode,Phys::moving);
  text(45,85,line,16,pale,MONO,0,296);
@@ -632,13 +676,14 @@ void hudPaint(float fps){
  }else if(Marine::active()){
   int j=Marine::pilot();auto& b=Marine::fleet.boats[j];
   auto& w=Marine::fleet.seat.walk;int t=Marine::type(j);
-  sprintf(line,"%s    %.1f kn    %d%% flooded    %s",Marine::names[t],b.m.speed*1.94384f,
+  sprintf(line,"%s    %.1f kn    %d%% flooded    %s",Marine::vessel(j)==Marine::Kit::first+3?"SS Meridian":Marine::names[t],b.m.speed*1.94384f,
     int(.5f+100*Actors::Hull::flood(b.damage)),Actors::Hull::power(b.damage)<.04f?"Engine out":Marine::deckName(Marine::vessel(j),w.deck));
   quad(26,h-117,548,35,ink,.84f);
-  text(44,h-94,w.deck?"WASD  Walk    G  Next deck    V  Helm    F  Leave":
-    t>=6?"WASD  Drive    C  View    G  Walk decks    V  Exit":"WASD  Drive    Space  Brake    C  View    V  Exit",16,pale,MONO,0,510);
+  text(44,h-94,w.deck&&!streetMode?(Marine::byWheel()?"Triangle / Y   Take helm      R3   Decks      F   Leave":"Walk to wheel    Square / X   Bridge    R3   Decks    RT   Use"):w.deck?"WASD  Walk    G  Next deck    V  Helm    F  Leave":
+    t>=6?"RT / LT  Drive    Square / X  View    R3  Decks    Y  Exit":"WASD  Drive    Space  Brake    C  View    V  Exit",16,pale,MONO,0,510);
  }else if(user.mode==2)sprintf(line,"%s   %d km/h    %d%% hull    %s    V   Exit",merseyMode&&motorChoice>=9?merseyCarName(motorChoice-9):streetMode&&motorChoice==3?"Pickup":streetMode&&motorChoice==5?"Hatchback":cars[motorChoice],int(len(V{user.v,wheelState.tyres.lateral,0})*3.6f),int(100.5f-100*wheelState.panel.wear),wheelState.panel.disabled?"ENGINE OUT":"S   Brake / reverse    Space   Handbrake");
- else sprintf(line,"%s     %.1f m     Click   Use     F5   Wheel     Z   Sandbox",Toy::names[Toy::selected],radius);
+ else if(Swim::current(0,user))sprintf(line,"%s    R2 / RT   Use    R1 / RB   Wheel    Cross / A   Swim up",Toy::names[Toy::selected]);
+ else sprintf(line,"%s    %d%%    R2 / RT   Use    R1 / RB   Wheel    Triangle / Y   Enter",Toy::names[Toy::selected],Toy::power(0,Toy::selected));
  text(45,h-47,line,19,paper,BODY,0,511);
  for(int i=0;i<=int(split);i++)if(canKit06(i)&&(i||Flight::active())){
   int k=i?Toy::guestSelected:Toy::selected,x=i?w/2+22:26;
@@ -655,9 +700,10 @@ void hudPaint(float fps){
   text(x+23,y-7,line,15,paper,MONO,0,rw-26);
  }
  if(feedbackUntil>now()){quad(w/2-265,h-160,530,40,ink,.89f);text(w/2,h-134,message,19,peach,BODY,1,498);}
- glDisable(0xbe2);
+ glDisable(0xc11);glDisable(0xbe2);
 }
 void renderMenu(){
+ if(localPanel()){render(getCamera(),true,0,0);return;}
  bool keep=split;split=false;
  Camera cam=titleMode?look({-158,86,316},{-270,24,155}):getCamera();
  if(titleMode)cam.tanHalfY=.48f;

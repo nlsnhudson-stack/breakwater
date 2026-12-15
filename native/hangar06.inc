@@ -41,9 +41,9 @@ static void storeAir(int who,State& a){
 }
 // Recovery can land outside the current traffic broad phase. Check actual
 // moving bodies at the destination as well as the loaded collision map.
-static bool trafficSpace(V p,V h){
+static bool trafficSpace(V p,V h,int ignore=-1){
  for(int i=0;i<Actors::nCars;i++){
-  auto& t=Actors::states[i];if(t.hidden)continue;
+  auto& t=Actors::states[i];if(i==ignore||t.hidden)continue;
   V d=p-t.p;
   if(ab(d.x)>h.x+60||ab(d.z)>h.z+60)continue;
   U type=Actors::seeds[i].kind;

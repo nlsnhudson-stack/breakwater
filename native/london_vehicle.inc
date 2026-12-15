@@ -9,7 +9,7 @@ static void londonCarSeeds(){
  static_assert(Road::choices==reserveCars-fixtureCount);
  for(int j=0;j<Road::choices;j++){
   auto& spec=Road::spec(j);
-  seeds[reserveStart()+fixtureCount+j]={0,spec.mesh,spec.rgb,U(j),0};
+  seeds[reserveStart()+fixtureCount+j]={0,spec.mesh,spec.rgb,~0u,0};
  }
 }
 static int londonChoice(U mesh){
@@ -37,6 +37,11 @@ static int londonNearCar(){
  return row>=0?reserveStart()+row:picked;
 }
 static bool londonCarInRange(){return londonNearCar()>=0;}
+void londonClaimSandbox(){
+ if(streetMode||user.mode!=2||U(motorChoice)>=Road::choices)return;
+ int slot=Actors::reserveStart()+Actors::fixtureCount+motorChoice;
+ Actors::states[slot]=Actors::dormantCar();Actors::dents[slot]={};
+}
 void londonParkCar(){
  using namespace Actors;
  if(streetMode||user.mode!=2)return;

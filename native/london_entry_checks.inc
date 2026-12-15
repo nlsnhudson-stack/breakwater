@@ -120,6 +120,16 @@ static void run(){
  check(user.mode==1&&A::londonDriver<0&&numEdits==0&&len(eye-user.eye)<.02f,
        "London vehicle spawned from empty space");
  logline("LONDON ENTRY PASS no nearby vehicle for V and Triangle");
+ // The sports and van traffic palettes are selected by seed; a sandbox
+ // car must keep the same paint when its parking actor takes over.
+ for(int j=0;j<Road::choices;j++){
+  int slot=A::reserveStart()+A::fixtureCount+j;
+  auto& seed=A::seeds[slot];auto& spec=Road::spec(j);
+  logline("LONDON ENTRY sandbox=%d type=%u expected=%06x parked=%06x",j,seed.kind,spec.rgb,A::colour06(seed));
+  check(seed.kind==spec.mesh&&A::colour06(seed)==spec.rgb&&A::states[slot].hidden,
+        "London sandbox parking changes the vehicle paint or type");
+ }
+ logline("LONDON ENTRY PASS sandbox paints=%d",Road::choices);
  reset();
  int id=A::nRoad;
  auto& car=A::states[id];
