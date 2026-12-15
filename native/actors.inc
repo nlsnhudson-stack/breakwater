@@ -476,6 +476,9 @@ void init(){
  if(!get(file,lanes,sizeof(Lane)*nLanes)||!get(file,lines,sizeof(Line)*nLines)||
   !get(file,signals,sizeof(Signal)*nSignals))fail("Street data");
  closef(file);
+ #ifdef LONDON_BOROUGHS
+ HighStreet::Junctions::connect(lanes,nLanes,lines,nLines,signals,nSignals,routes,frames,nFrames);
+ #endif
  for(U i=0;i<nLanes;++i){
   const auto& l=lanes[i];
   if(!l.count||Q(l.first)+l.count>U(nCars)||Q(l.lines)+l.nLights+l.nBays>nLines)fail("Street index");

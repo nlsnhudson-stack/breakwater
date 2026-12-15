@@ -70,6 +70,10 @@ static void run(){
   for(auto& v:Terminal::views)if(v.name)shot(v.eye,v.aim,v.name);
   for(auto& v:LondonFields::views)if(v.name)shot(v.eye,v.aim,v.name);
   for(auto& v:Parades::views)if(v.name)shot(v.eye,v.aim,v.name);
+  for(int i=0;i<Junctions::viewCount;i++){
+   auto v=Junctions::views[i];char name[32];sprintf(name,"junction-%02d",i);shot(v.eye,v.aim,name);
+  }
+  for(auto& v:Markings::views)if(v.name)shot(v.eye,v.aim,v.name);
   using namespace Infill;
   for(int i=0;i<3;i++){
    auto f=Wharves::port[i];char name[32];sprintf(name,"quay-%d",i);

@@ -169,6 +169,8 @@ static void generate(int n){
 #include "london_tower.inc"
 #include "london_villages.inc"
 #include "london_fields.inc"
+#include "london_junctions.inc"
+#include "london_markings.inc"
 // A seeded corner of a property's overall bounds can lie beyond the roof
 // (especially over a porch). Anchor each stack to an actual roof panel on
 // the house instead. Its crown and pots share the roof's destruction group.
@@ -240,6 +242,9 @@ void appendLondon(){
  Terminal::generate(nbox+length);
  Parades::generate(nbox+length);
  Outskirts::gardensAndCars(nbox+length);
+ Junctions::generate(nbox+length);
+ Markings::generate(nbox+length);
+ if(Junctions::keep){dealloc(Junctions::keep);Junctions::keep=nullptr;}
  if(length>londonCapacity||fixture>=170000)fail("London extension reservation");
  londonRows=length;nbox+=length;
  logline("LONDON EXTENSION rows=%d first=%d lots=%d",length,firstRow,londonLots);
