@@ -5,14 +5,64 @@
 // resolution, coasting and save snapshots need no traffic-specific format.
 namespace HavenTraffic {
 using namespace Cars06;
+// The short central circuits already run in pairs. Split off four
+// drivers from each for Dunley and Langsett without changing vehicle IDs,
+// model ownership, or the format of saved street slots.
+constexpr int circuits=routeCount+2;
+struct Schedule {
+ int line[merseySlots],position[merseySlots],size[circuits],slots[circuits][routeCars];
+ constexpr Schedule():line{},position{},size{},slots{}{
+  for(int slot=merseyModels;slot<merseySlots;slot++){
+   int n=slot-merseyModels,i=n/routeCars;
+   if(i>=2&&i<=5&&n%routeCars<4)i=routeCount+(i-2)/2;
+   line[slot]=i;position[slot]=size[i];slots[i][size[i]++]=slot;
+  }
+ }
+};
+constexpr Schedule roster;
+struct LanePoint {V p,f;float steering,toTurn,stretch;};
+// Parameter spacing on a Catmull-Rom spline is uneven. Tabulate distance
+// around each lane once, then sample the cubic itself for smooth headings.
+struct MarketLane {
+ static constexpr int density=64,steps=density*HighStreet::Haven::Ribbons::marketStops;
+ float distance[steps+1];
+ LanePoint at(int town,float t) const{
+  V v,b;
+  float sign=town?-1.f:1.f;
+  V p=HighStreet::Haven::Ribbons::market(town,sign*t,&v,&b);
+  V f=norm(v)*sign,left={f.z,0,-f.x};
+  float curvature=-dot(b,left)/dot(v,v);
+  return {merseyOrigin+p+left*2.1f+V{0,.009f,0},f,curvature/(1+2.1f*curvature),100,1};
+ }
+ float length(int town){
+  if(!distance[steps]){
+   V last=at(town,0).p;
+   for(int i=1;i<=steps;i++){
+    V p=at(town,float(i)/density).p;
+    distance[i]=distance[i-1]+len(p-last);last=p;
+   }
+  }
+  return distance[steps];
+ }
+ LanePoint sample(int town,float metres){
+  float d=Actors::wrap(metres,length(town));
+  int lo=0,hi=steps;
+  while(hi-lo>1){
+   int mid=(lo+hi)/2;
+   if(d<distance[mid])hi=mid;else lo=mid;
+  }
+  return at(town,(lo+(d-distance[lo])/(distance[hi]-distance[lo]))/density);
+ }
+};
+static MarketLane markets[2];
 struct Loop {
  float west,east,north,south;
- int clockwise;
- bool express() const{return west==east;}
+ int clockwise,town=-1;
+ bool express() const{return town<0&&west==east;}
  float turn() const{return express()?4.52f:7.17f+2.10f*clockwise;}
  float width() const{return express()?0:east-west-14.34f;}
  float height() const{return south-north-14.34f;}
- float length() const{return 2*(width()+height())+6.28318531f*turn();}
+ float length() const{return town>=0?markets[town].length(town):2*(width()+height())+6.28318531f*turn();}
 };
 constexpr Loop routes[]={
  {-420,420,-960,0,1},{-420,420,-960,0,-1},
@@ -26,19 +76,50 @@ constexpr Loop routes[]={
  {-2640,-2105.4f,-2800,-1920,-1},
  {-4020.75f,-2105.4f,0,1920,-1},{2105.4f,4020.75f,0,1920,-1},
  // Express lanes, with turning circles on the paved ends of the road.
- {-2100,-2100,-2700,2820,1},{2100,2100,-2700,2820,1}
+ {-2100,-2100,-2700,2820,1},{2100,2100,-2700,2820,1},
+ {0,0,0,0,1,0},{0,0,0,0,-1,1}
 };
-static_assert(sizeof(routes)/sizeof(routes[0])==routeCount);
+static_assert(sizeof(routes)/sizeof(routes[0])==circuits);
 static float travelLimit(int slot){
  if(slot<merseyModels)return 10000.f;
- return mx(10000.f,routes[(slot-merseyModels)/routeCars].length()+.01f);
+ return mx(10000.f,routes[roster.line[slot]].length()+.01f);
 }
-struct LanePoint {V p,f;float steering,toTurn;};
+// t stays in the original route coordinates in saves. Measure distance
+// along the bent lane for speed, following gaps and obstacle probes.
+// A chord either side of the axle also keeps the wheels tangent to the
+// road through the transition between straight and curved sections.
+static LanePoint align(V p,V f,float turn,float toTurn,float lane=2.1f){
+ using HighStreet::Haven::roadPoint;
+ // Offset from the transformed centre line in metres. Mapping the
+ // actor position directly would squeeze opposing lanes together where
+ // the urban streets converge or the ground plan is sheared.
+ V spine=p+V{-f.z,0,f.x}*lane;
+ V centre=roadPoint(spine),rear=roadPoint(spine-f*2),front=roadPoint(spine+f*2);
+ V tangent=(front-rear)*.25f;
+ float stretch=len(tangent);
+ if(stretch<.01f){stretch=1;tangent=f;}
+ V dir=tangent/stretch,left={dir.z,0,-dir.x};
+ V bend=(front-centre)+(rear-centre);
+ float curvature=-dot(bend,left)/(4*stretch*stretch);
+ // A turn in the original path contributes its projected curvature in
+ // addition to the bend of the street. The parallel inside lane travels
+ // a shorter arc than the outside lane at the same junction.
+ if(turn){
+  float radius=1/turn-lane;
+  float width=dot(roadPoint(p)-centre,left)/lane;
+  curvature+=width/(radius*stretch*stretch);
+  stretch*=1-turn*lane;
+ }
+ float arc=mx(.25f,1+lane*curvature);
+ stretch*=arc;
+ return {merseyOrigin+centre+left*lane,dir,curvature/arc,toTurn*stretch,stretch};
+}
 // Tangent arcs on shared centres preserve left-hand running through each
 // corner. Distance along the path is in metres, including both arc lengths.
 static LanePoint sample(const Loop& road,float metres){
+ if(road.town>=0)return markets[road.town].sample(road.town,metres);
  float r=road.turn(),arc=r*1.570796327f,t=Actors::wrap(metres*road.clockwise,road.length());
- V p=merseyOrigin+V{road.west+(road.express()?0:7.17f),.009f,road.north+(road.express()?7.17f-r:-2.10f*road.clockwise)};
+ V p={road.west+(road.express()?0:7.17f),.009f,road.north+(road.express()?7.17f-r:-2.10f*road.clockwise)};
  V f={1,0,0};
  for(int leg=0;leg<4;leg++){
   float run=(leg&1)?road.height():road.width();
@@ -56,16 +137,16 @@ static LanePoint sample(const Loop& road,float metres){
    // bay, keeping long buses on the outside of opposing turns.
    if(leg==2&&road.south==0&&road.west==-420){
     float u=clamp((ab(q.x)-399.f)/13.83f,0,1);
-    q.z=merseyOrigin.z+road.clockwise*(1.36f+.74f*u*u*(3-2*u));
+    q.z=road.clockwise*(1.36f+.74f*u*u*(3-2*u));
     f.z=-road.clockwise*(q.x<0?-1:1)*.74f*6*u*(1-u)/13.83f;
     f=norm(f);
    }
-   return {q,f*float(road.clockwise),0,road.clockwise>0?run-t:t};
+   return align(q,f*float(road.clockwise),0,road.clockwise>0?run-t:t);
   }
   t-=run;p+=f*run;V side={-f.z,0,f.x};
   if(t<arc||leg==3){
    float angle=t/r,s=sinf(angle),c=cosf(angle);
-   return {p+f*(r*s)+side*(r*(1-c)),(f*c+side*s)*float(road.clockwise),road.clockwise/r,0};
+   return align(p+f*(r*s)+side*(r*(1-c)),(f*c+side*s)*float(road.clockwise),road.clockwise/r,0);
   }
   t-=arc;p+=(f+side)*r;f=side;
  }
@@ -73,7 +154,8 @@ static LanePoint sample(const Loop& road,float metres){
 }
 static float cruise(U kind,int slot){
  int d=design(kind);
- int line=(slot-merseyModels)/routeCars;
+ int line=roster.line[slot];
+ if(line>=routeCount)return d==Bicycle?5.95f:8.1f+.56f*((slot*7)%5);
  if(routes[line].express())return 24.5f+.71f*((slot*7)%5);
  if(line==12||line==13)return d==Caravan?7.4f:d==Tractor?8.3f:12.f+slot%4;
  return d==Bicycle?6.2f:bus(kind)?10.7f:11.52f+.57f*float((slot*7)%5);
@@ -93,12 +175,12 @@ static void place(int slot,Actors::State& a){
   };
   static_assert(sizeof(bay)/sizeof(*bay)==merseyModels);
   auto& b=bay[slot];float kerb=b.z==0?3.805f:3.615f;
-  a.p=merseyOrigin+V{b.x,.009f,b.z-b.facing*kerb};
-  a.dir={float(b.facing),0,0};return;
+  auto parked=align({b.x,.009f,b.z-b.facing*kerb},{float(b.facing),0,0},0,0,kerb);
+  a.p=parked.p;a.dir=parked.f;return;
  }
- int n=slot-merseyModels,line=n/routeCars;
+ int line=roster.line[slot];
  auto& loop=routes[line];
- a.t=(n%routeCars+.17f+.11f*(line%5))*loop.length()/routeCars;
+ a.t=(roster.position[slot]+.17f+.11f*(line%5))*loop.length()/roster.size[line];
  auto sampleNow=sample(loop,a.t);
  a.p=sampleNow.p;a.dir=sampleNow.f;
  a.committed=a.moving=true;a.speed=cruise(merseyFirst+slot,slot);
@@ -129,7 +211,8 @@ static void step(float dt){
   if(d.disabled||d.drop>0||d.missing||d.fire>0){
    a.committed=false;a.brake=true;a.check=0;continue;
   }
-  auto& road=HavenTraffic::routes[(slot-merseyModels)/routeCars];
+  int route=roster.line[slot],drivers=roster.size[route];
+  auto& road=HavenTraffic::routes[route];
   auto line=sample(road,a.t);
   auto& car=Coach::Street::plan(k);
   float target=mn(cruise(k,slot),__builtin_sqrtf(23.f+6.9f*line.toTurn));
@@ -142,12 +225,22 @@ static void step(float dt){
    if(across>=car.w+parallel*w+cross*l+.126f)return;
    gap=mn(gap,ahead-car.l-parallel*l-cross*w);
   };
-  int index=(slot-merseyModels)%routeCars;
-  for(int ahead=1;ahead<routeCars;ahead++){
-   int j=id-index+(index+ahead)%routeCars;
+  int index=roster.position[slot];
+  for(int ahead=1;ahead<drivers;ahead++){
+   int j=nRoad+roster.slots[route][(index+ahead)%drivers];
    auto& next=states[j];if(!next.committed||next.hidden)continue;
    auto& t=Coach::Street::plan(seeds[j].kind);
-   gap=mn(gap,wrap(next.t-a.t,road.length())-car.l-t.l);
+   // Measure the gap between the facing hulls, not in the undeformed
+   // survey coordinates. The other half of a motorway turning circle
+   // can be physically close even while receding in the opposite lane.
+   if(wrap(next.t-a.t,road.length())<96&&dot(next.dir,a.dir)>-.5f){
+    V delta=next.p-a.p;float distance=len(delta);
+    V axis=distance>.001f?delta/distance:a.dir;
+    auto extent=[&](V f,float l,float w){
+     return ab(dot(f,axis))*l+ab(f.z*axis.x-f.x*axis.z)*w;
+    };
+    gap=mn(gap,distance-extent(a.dir,car.l,car.w)-extent(next.dir,t.l,t.w));
+   }
    break;
   }
   for(int n=0;n<count;n++){
@@ -163,7 +256,7 @@ static void step(float dt){
   if(secondView)obstacle(Actors::guest-V{0,1.65f,0},a.dir,.39f,.38f);
   if((simTick+slot)%8==0){
    float ahead=car.l+.22f+mn(2.1f,a.speed*.155f);
-   auto front=sample(road,a.t+ahead);
+   auto front=sample(road,a.t+ahead/line.stretch);
    if(blocked(front.p,front.f,car.roof,car.w*.82f))a.hold=clockTime+.32f;
   }
   if(a.hold>clockTime)target=0;
@@ -172,7 +265,7 @@ static void step(float dt){
   if(a.hold>clockTime)speed=mn(speed,mx(0,a.speed-dt*25));
   speed=mn(speed,mx(0,(gap-.33f)/dt));
   a.brake=speed<a.speed-.002f||speed<.17f;a.moving=speed>.031f;
-  a.speed=speed;a.t=wrap(a.t+speed*dt,road.length());
+  a.speed=speed;a.t=wrap(a.t+speed*dt/line.stretch,road.length());
   auto dest=sample(road,a.t);
   a.stride+=speed*dt;a.p=dest.p;a.dir=dest.f;
   a.check=atan2f((car.front+car.rear)*dest.steering,1.f);
