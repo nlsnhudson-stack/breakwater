@@ -120,6 +120,63 @@ static void trial(){
  logline("BUOY live overload firstFailure=%d crossflow=%d",breach,first);
  check(breach>1&&first>=breach&&first<breach+4,"pressure opens the next hold after a delay");
 }
+static void cabins(){
+ namespace C=H::Cabin;
+ int j=Live::Thames::sailing,v=M::vessel(j);auto& b=M::fleet.boats[j];
+ M::board(j);
+ auto& d=b.damage;auto& w=b.cabins;
+ sideOpening(d,v,j,.36f,1,1.5f);
+ b.m.p.y=M::Helm::waterline();d.list=.32f;d.depth=3.3f;
+ auto shot=[&](const char* label){
+  BellQA::frame(look(M::at(b,{3.1f,5.82f,2.1f}),M::at(b,{3.8f,4.77f,10.3f})),label);
+ };
+ auto& layout=C::plan(v);int cabin=layout.find({3,4.1f,7}),adjacent=layout.find({9,4.1f,7});
+ auto wait=[&](int frames){for(int n=0;n<frames;n++)C::advance(w,d,v,0,1.f/60);};
+ check(cabin>0&&adjacent!=cabin&&adjacent>0,"separate cabins");
+ wait(180);check(!w.fill[cabin]&&!w.fill[0],"sealed cabins stay dry below sea");
+ shot("cabin-dry");
+ check(M::cut(j,H::place(d,{4.35f,5.63f,11.84f}),1.04f),"portlight cut");
+ wait(90);float start=w.fill[cabin];
+ shot("cabin-stream");
+ wait(300);logline("CABINS ingress first=%.5f later=%.5f adjacent=%.5f",start,w.fill[cabin],w.fill[adjacent]);
+ check(start>0&&w.fill[cabin]>start&&!w.fill[adjacent]&&!w.fill[0],"progressive local flooding");
+ shot("cabin-pool");
+ // A single flooded room must break its own latch first. Isolate it
+ // from exterior flow and test passage volume conservation.
+ w={};d.depth=0;d.list=0;
+ H::Damage intact={};intact.count=1;intact.cuts[0]={0,-256,0,8};
+ int latch=-1;
+ for(int i=0;i<layout.doors;i++)if(layout.ports[i].room==cabin)latch=i;
+ check(latch>=0,"door to passage");
+ w.fill[cabin]=.16f;C::advance(w,intact,v,0,.016f);
+ check(!w.latch[latch]&&!w.fill[0],"door holds shallow water");
+ w.fill[cabin]=.72f;
+ float volume=w.fill[cabin]*C::size(layout.rooms[cabin]);
+ for(int n=0;n<80;n++)C::advance(w,intact,v,0,1.f/60);
+ check(w.latch[latch]==255&&w.fill[0]>0&&!w.fill[adjacent],"pressure releases only loaded door");
+ check(ab(w.fill[cabin]*C::size(layout.rooms[cabin])+w.fill[0]*C::size(layout.rooms[0])-volume)<.01f,"conserved cabin transfer");
+ auto view=[&](const char* label){
+  BellQA::frame(look(M::at(b,{1.3f,5.7f,-1.2f}),M::at(b,{3.3f,5.1f,1.74f})),label);
+ };
+ view("cabin-burst");
+ w={};view("cabin-shut");
+ M::Walker walker={2,{3,4.05f,.64f},1.57079633f,0};
+ for(int n=0;n<35;n++){
+  check(M::walkDeck(walker,v,d,1,0,1.f/60,false,0,&w),"approach cabin without losing footing");
+  wait(1);
+ }
+ check(walker.foot.z>2.3f,"walk through automatic cabin door");
+ check(w.latch[latch]==127&&!C::blocked(w,v,{3,4.05f,1.72f}),"door clears on approach");
+ view("cabin-open");
+ // Sustain a list until the entrance to the corridor fails. Once the
+ // corridor has sufficient head, water can reach the next closed room.
+ w={};intact.depth=6.6f;
+ for(int n=0;n<1800&&!w.fill[adjacent];n++)C::advance(w,intact,v,0,1.f/60);
+ check(w.fill[0]>0&&w.fill[adjacent]>0,"corridor pressure breaks next cabin door");
+ logline("CABINS cascade corridor=%.5f next=%.5f",w.fill[0],w.fill[adjacent]);
+ w={};d={};M::release();
+ logline("CABINS PASS");
+}
 static void run(){
  check(isTest&&!merseyMode&&!streetMode,"buoyancy on the London fleet");
  Menu::open(Menu::NONE);numEdits=0;replay=false;clearWorld();tick();M::sync(simTick);
@@ -127,6 +184,7 @@ static void run(){
  partitions(M::Kit::first+3);
  matrix();
  trial();
+ numEdits=0;clearWorld();tick();M::sync(simTick);cabins();
  logline("BUOYANCY PASS");
 }
 }

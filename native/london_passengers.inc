@@ -121,7 +121,7 @@ static int search(const Deck& a,int start,const H::Damage& d,const Person* self,
   for(int j:next){
    if(!a.open(j)||parent[j]>=0||ab(float(j%side-i%side))>1)continue;
    V p=a.point(j);
-   if(self&&(frame.at(p).y<.10f||crowd(a,self,p,.56f)))continue;
+   if(self&&(frame.at(p).y+M::fleet.boats[jShip].m.p.y<M::waterAt(jShip,p)+.10f||crowd(a,self,p,.56f)))continue;
    if(self&&visitors.blocks(p,.72f,self))continue;
    parent[j]=i;depth[j]=depth[i]+1;queue[n++]=j;
   }
@@ -207,7 +207,7 @@ static void walk(Deck& a,Person& p,const H::Damage& d,bool alarm,int j){
  float move=mn(distance,speed/60.f);
  V dir=distance>.00001f?delta/distance:p.dir;
  V q=p.foot+dir*move;
- if(H::place(d,next).y<.09f||crowd(a,&p,q,.53f)||Visitors(j).blocks(q,.55f,&p)){
+ if(M::at(M::fleet.boats[j],next).y<M::waterAt(j,next)+.09f||H::Cabin::blocked(M::fleet.boats[j].cabins,M::vessel(j),q)||crowd(a,&p,q,.53f)||Visitors(j).blocks(q,.55f,&p)){
   p.n=0;p.wait=8+int(p.seed%9);return;
  }
  V turn=p.dir*.7f+dir*.3f;p.dir=dot(p.dir,dir)<-.95f?dir:turn/len(turn);
@@ -275,7 +275,7 @@ static void drift(Person& p,int j){
  float tilt=w.tilt+clamp(flat-w.tilt,-.024f,.024f);
  if(clear(w.centre,w.dir,tilt))w.tilt=tilt;
  else if(w.tilt<.04f&&clear(w.centre,-w.dir,tilt)){w.dir=-w.dir;w.tilt=tilt;}
- float water=Swim::datum()-.016f+.38f*Swim::swell(w.centre,simTick/60.f);
+ float water=(w.free?Swim::datum():M::waterAt(j,w.anchor))-.016f+.38f*Swim::swell(w.centre,simTick/60.f);
  // Losing a floor on a dry deck also leaves a physical body. Let it
  // fall until the next surviving surface or the first contact with water.
  if(!w.wet&&w.centre.y-.684f*cosf(w.tilt)-.18f<=water)w.wet=true;
@@ -381,7 +381,7 @@ static void step(){
    for(int i=0;i<a.count;i++){
     Person& p=a.people[i];
     if(p.alive){
-     bool wet=M::at(b,p.foot).y<=Swim::datum()+.08f;
+     bool wet=M::at(b,p.foot).y<=M::waterAt(j,p.foot)+.08f;
      if(wet||(changed&&!fresh&&(!a.open(a.index(p.foot))||!M::OnDeck::standing(v,d,p.foot))))
       beginBody(p,b,wet);
     }

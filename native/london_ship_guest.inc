@@ -152,8 +152,11 @@ static bool controls(float dt){
   M::Walker next=w;
   if(!next.deck||next.deck==M::OnDeck::count)next={};
   if(bridge||next.deck==M::OnDeck::count-1){
-   if(!M::bridgeLanding(j,next)){notice("Bridge unavailable");return true;}
-  }else if(!M::walkDeck(next,v,b.damage,0,0,0,true)){
+   if(!M::bridgeLanding(j,next)){
+    if(w.deck){notice("Bridge unavailable");return true;}
+    if(!M::recoverFooting(j,next)){leave(true);if(active())leave(false);return true;}
+   }
+  }else if(!M::walkDeck(next,v,b.damage,0,0,0,true,-1,&b.cabins)){
    notice("Deck unavailable");return true;
   }
   M::OnDeck::jumps[1]={};w=next;rider.throttle=rider.rudder=0;rider.brake=false;
@@ -167,8 +170,10 @@ static bool controls(float dt){
   follow();return true;
  }
  M::Walker next=w;
- if(!M::walkDeck(next,v,b.damage,f,s,dt,false,1)&&!M::bridgeLanding(j,next)){
-  advance();if(active())leave(false);return true;
+ if(!M::walkDeck(next,v,b.damage,f,s,dt,false,1,&b.cabins)){
+  advance();if(!active())return true;
+  next=w;M::OnDeck::jumps[1]={};
+  if(!M::recoverFooting(j,next)){leave(true);if(active())leave(false);return true;}
  }
  w=next;M::OnDeck::jump(1,w,v,b.damage,dt,tap(4096));follow();
  if(pressed['N']||kitPress06(1)){

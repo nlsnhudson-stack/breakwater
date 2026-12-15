@@ -74,8 +74,9 @@ static void jump(int seat,const Walker& w,int v,const Hull::Damage& damage,float
 // A standing cylinder against the surviving railings, door jambs, seats,
 // glazing and other panels. Require five points of support across the feet,
 // allowing neighbouring floor panels to carry them across a seam.
-static bool standing(int vessel,const Hull::Damage& damage,V p,float lift=0,bool wading=false){
- if(Hull::place(damage,p).y<(wading?-.32f:.08f))return false;
+static bool standing(int vessel,const Hull::Damage& damage,V p,float lift=0,bool wading=false,bool* gap=nullptr){
+ if(Hull::place(damage,p).y<(wading?-.32f:.08f)&&
+    (!ocean(vessel)||Hull::Cabin::plan(vessel).find(p)<0))return false;
  constexpr float radius=.245f,stance=.13f;
  U floor=0;bool blocked=false;
  Hull::each(damage,vessel,[&](const Hull::Piece& q){
@@ -100,7 +101,8 @@ static bool standing(int vessel,const Hull::Damage& damage,V p,float lift=0,bool
   x=mx(0,x);z=mx(0,z);
   if(x*x+z*z<radius*radius)blocked=true;
  });
- return !blocked&&floor==31;
+ if(gap)*gap=!blocked&&floor!=31;
+ return !blocked&&(floor==31||(wading&&lift>0&&gap));
 }
 }
 static const char* deckName(int vessel,int deck){
@@ -116,7 +118,7 @@ static bool validWalker(const Walker& w,int vessel){
   ab(w.yaw)<16384&&ab(w.pitch)<=1.571f;
 }
 static bool walkDeck(Walker& w,int vessel,const Hull::Damage& damage,
-                     float forwardInput,float side,float dt,bool next,int seat=-1){
+                     float forwardInput,float side,float dt,bool next,int seat=-1,Hull::Cabin::Water* water=nullptr){
  auto unsafe=[&](){w={};return false;};
  if(!validWalker(w,vessel)||Hull::sunk(damage))return unsafe();
  if(next){
@@ -126,15 +128,21 @@ static bool walkDeck(Walker& w,int vessel,const Hull::Damage& damage,
   w={w.deck+1,stop.foot,stop.yaw,stop.pitch};
  }
  if(!w.deck)return true;
- // Recheck after a cut, including while standing still. A newly flooded
- // deck or a missing floor returns control to the helm.
- float lift=seat>=0&&!next?OnDeck::jumps[seat].height:0;
- auto safe=[&](V p){return OnDeck::standing(vessel,damage,p,lift,seat>=0&&!next);};
- if((damage.count&&!Hull::solid(damage,vessel,w.foot-V{0,.045f,0}))||!safe(w.foot))return unsafe();
- if(next||dt<=0||(!forwardInput&&!side))return true;
- if(ab(w.yaw)>6.28318531f)w.yaw-=6.28318531f*fl(w.yaw/6.28318531f);
+ // Open a door only on an approach, never just for passing it in the hall.
  V f={cosf(w.yaw),0,sinf(w.yaw)};
  V move=f*forwardInput+V{-f.z,0,f.x}*side;
+ if(water&&!next)Hull::Cabin::approach(*water,vessel,w.foot,move);
+ float lift=seat>=0&&!next?OnDeck::jumps[seat].height:0;
+ bool gap=false;
+ auto safe=[&](V p){
+  gap=false;
+  return (!water||(!Hull::Cabin::blocked(*water,vessel,p,lift)&&
+   Hull::place(damage,p).y>Hull::Cabin::level(*water,damage,vessel,p,0)-(next?-.08f:.31f)))&&
+   OnDeck::standing(vessel,damage,p,lift,seat>=0&&!next,seat>=0&&!next?&gap:nullptr);
+ };
+ if(!safe(w.foot))return unsafe();
+ if(next||dt<=0||(!forwardInput&&!side))return true;
+ if(ab(w.yaw)>6.28318531f)w.yaw-=6.28318531f*fl(w.yaw/6.28318531f);
  move=move*(3.6f*dt/mx(1,len(move)));
  // Substeps stay shorter than a foot so even very thin partitions block
  // a slow frame. Slide along walls without losing diagonal speed in open space.
@@ -143,6 +151,18 @@ static bool walkDeck(Walker& w,int vessel,const Hull::Damage& damage,
  for(int i=0;i<n;i++){
   V p=w.foot+step;
   if(safe(p)){w.foot=p;continue;}
+  // A cut can take out a strip under a doorway while leaving both
+  // sides walkable. Step over a narrow seam only if the whole body
+  // clears the surviving pieces. Longer gaps require a jump.
+  if(gap&&damage.count){
+   V stride=norm(step)*.075f;bool crossed=false;
+   for(int k=1;k<=7;k++){
+    V ahead=p+stride*k;
+    if(safe(ahead)){w.foot=ahead;crossed=true;break;}
+    if(!gap)break;
+   }
+   if(crossed)continue;
+  }
   if(!step.x||!step.z)break;
   V along={p.x,p.y,w.foot.z},across={w.foot.x,p.y,p.z};
   if(ab(step.z)>ab(step.x)){V temp=along;along=across;across=temp;}

@@ -18,7 +18,10 @@ static bool current(int seat,const User& u){
 }
 static float datum(){return M::Helm::waterline();}
 static float depthForView(int seat,V eye){
- return !streetMode&&bath[seat].wet&&len(eye-bath[seat].eye)<5.f?clamp(datum()-eye.y,0,40):0;
+ auto& s=bath[seat];
+ if(streetMode||!s.wet||len(eye-s.eye)>=5.f)return 0;
+ float surface=s.hull?M::waterAt(s.hull-1,s.anchor):datum();
+ return clamp(surface-eye.y,0,40);
 }
 static float swell(V p,float t){
  return .093f*sinf(.56f*p.x+.24f*p.z+t*1.99f)+.063f*sinf(-.22f*p.x+.59f*p.z+t*2.61f);

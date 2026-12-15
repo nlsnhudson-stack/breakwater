@@ -5,10 +5,11 @@ static bool floodPlayer(int seat,int j,const M::Walker& w,V eye){
  auto& b=M::fleet.boats[j];
  if(!b.damage.count)return false;
  bool lost=M::Hull::sunk(b.damage);
- if(!lost&&eye.y>datum()+.22f&&(!w.deck||M::at(b,w.foot).y>datum()-.24f))return false;
+ float surface=M::waterAt(j,w.deck?w.foot:M::Hull::helm(M::vessel(j)));
+ if(!lost&&eye.y>surface+.22f&&(!w.deck||M::at(b,w.foot).y>surface-.24f))return false;
  if(lost&&eye.y>datum()+1.8f)return false;
  auto& s=bath[seat];s={};s.wet=s.submerged=true;
- s.eye=eye;s.entry={eye.x,datum(),eye.z};
+ s.eye=eye;s.entry={eye.x,surface,eye.z};
  if(!lost||M::wreck(j)){
   s.hull=j+1;s.anchor=M::Hull::local(b.damage,M::relative(b,eye-b.m.p));
  }
@@ -49,7 +50,7 @@ static int wetHull(V eye,V& local,bool diving){
 // Check the whole rise and approach so a ceiling cannot become a ladder.
 static bool regainDeck(int seat,int j,V wish,bool jump){
  auto& b=M::fleet.boats[j];int v=M::vessel(j);
- if(!M::OnDeck::ocean(v)||M::Hull::sunk(b.damage)||user.eye.y<datum()-.14f)return false;
+ if(!M::OnDeck::ocean(v)||M::Hull::sunk(b.damage)||user.eye.y<M::waterAt(j,bath[seat].anchor)-.14f)return false;
  V p=M::Hull::local(b.damage,M::relative(b,user.eye-b.m.p));
  M::Hull::Frame f(b.damage,p.x);
  if(f.a*f.c<.54f)return false;
@@ -62,9 +63,9 @@ static bool regainDeck(int seat,int j,V wish,bool jump){
   for(int i=0;i<=(jump?5:2);i++){
    V foot=p+step*(.19f*i);foot.y=y;
    if(M::Hull::parted(b.damage)&&(foot.x>=b.damage.seam)!=(p.x>=b.damage.seam))continue;
-   float freeboard=M::at(b,foot).y-datum();
+   float freeboard=M::at(b,foot).y-M::waterAt(j,foot);
    if(freeboard<-.075f||freeboard>(jump?1.13f:.52f))continue;
-   if(!M::OnDeck::standing(v,b.damage,foot,0,true))continue;
+   if(M::Hull::Cabin::blocked(b.cabins,v,foot)||!M::OnDeck::standing(v,b.damage,foot,0,true))continue;
    bool blocked=false;
    for(int n=0;n<nearPanels.n&&!blocked;n++){
     auto& panel=nearPanels[n];
@@ -114,7 +115,7 @@ static bool escape(int seat,float dt,V wish,bool fast,bool jump,float kick){
   V q=M::relative(*boat,user.eye-boat->m.p);
   V p[]={frame[0].from(q),frame[1].from(q)};
   bool splitHull=M::Hull::parted(damage);
-  bool climbing=dive>=-.08f&&(dive>.08f||jump||len(wish)>.08f)&&user.eye.y>=datum()-.14f;
+  bool climbing=dive>=-.08f&&(dive>.08f||jump||len(wish)>.08f)&&user.eye.y>=M::waterAt(s.hull-1,s.anchor)-.14f;
   float margin=swimRadius+mx(climbing?2.f:.64f,dt*5.f)+ab(verticalCarry);
   M::Hull::each(damage,M::vessel(s.hull-1),[&](const M::Hull::Piece& panel){
    int half=splitHull&&panel.p.x>=damage.seam;
@@ -122,6 +123,15 @@ static bool escape(int seat,float dt,V wish,bool fast,bool jump,float kick){
    if(ab(d.x)<panel.h.x+margin&&ab(d.y)<panel.h.y+margin&&ab(d.z)<panel.h.z+margin)
     nearPanels.add({panel.p,panel.h,half});
   });
+  if(!M::Hull::sunk(damage)){
+   auto& water=M::fleet.boats[s.hull-1].cabins;
+   int v=M::vessel(s.hull-1);
+   M::Hull::Cabin::approach(water,v,s.anchor,M::Hull::Frame(damage,s.anchor.x).undo(M::relative(*boat,wish)));
+   M::Hull::Cabin::panels(water,v,[&](int,V pos,V h,bool,int){
+    int half=splitHull&&pos.x>=damage.seam;
+    if(len(p[half]-pos)<4)nearPanels.add({pos,h,half});
+   });
+  }
   if(climbing&&regainDeck(seat,s.hull-1,wish,jump||dive>.08f))return true;
  }
  auto clear=[&](V q){
@@ -139,13 +149,15 @@ static bool escape(int seat,float dt,V wish,bool fast,bool jump,float kick){
  // Horizontal strokes and depth controls are independent of the view.
  // Steering holds depth so the player can inspect a ceiling or a deck
  // without moving into it. Neutral input lets buoyancy lift them.
- float waterEye=datum()+.31f+.72f*swell(user.eye,simTick/60.f);
+ float localWater=boat?M::waterAt(s.hull-1,s.anchor):datum();
+ float waterEye=localWater+.31f+(localWater==datum()?.72f:.06f)*swell(user.eye,simTick/60.f);
+ if(localWater< -300)waterEye=user.eye.y;
  float speed=(fast?3.65f:2.37f)*kick,input=len(wish);
  V target=wish*(speed/mx(1,input));
  float rise=clamp((waterEye-user.eye.y)*4,-1.55f,1.47f);
  if(dive<-.08f)target.y=dive*(fast?5.7f:3.65f);
  else if(dive>.08f)target.y=mn((waterEye-user.eye.y)*5.f,dive*(fast?6.2f:4.3f));
- else if(input>.035f&&user.eye.y<datum())s.velocity.y=0;
+ else if(input>.035f&&user.eye.y<localWater)s.velocity.y=0;
  else target.y=rise;
  s.velocity+=(target-s.velocity)*(1-expf(-6.1f*dt));
  // A descending ceiling can take the player down, but open water

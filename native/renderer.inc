@@ -63,17 +63,24 @@ static U solidProgram,depthProgram,waterProgram,skyProgram,effectProgram,finishP
 // The opaque sea otherwise draws through the bilges and hides the actual
 // rising water. Inverse box axes describe only nearby flooded interiors.
 struct Bilge { V axes[4];float d2,level,radius;V shape; };
-// Keep independent dry-space masks for up to three neighbouring hulls.
-constexpr int bilgeSlots=12;
+// A dry mask covers an entire storey. Wet rooms have individual
+// surfaces, with no per-room loop in the outside sea fragment shader.
+constexpr int bilgeSlots=30;
+static Bilge cabinPool[192];
+static int pools;
 static Bilge bilge[bilgeSlots];
 static int bilges;
-struct Inflow {V lip,velocity;float duration,width;};
+struct Inflow {V lip,velocity;float duration,width,top,base;};
 static Inflow inflows[64];
 static int streams;
-static void stream(V lip,V velocity,float duration,float width){
- if(streams<64)inflows[streams++]={lip,velocity,duration,width};
+static void stream(V lip,V velocity,float duration,float width,float top,float base){
+ if(streams<64)inflows[streams++]={lip,velocity,duration,width,top,base};
 }
-static void hullWater(V centre,V along,V up,V across,float d2,float level,float radius,V shape){
+static void hullWater(V centre,V along,V up,V across,float d2,float level,float radius,V shape,bool cabin=false){
+ if(cabin){
+  if(pools<192)cabinPool[pools++]={{centre,along,up,across},d2,level,radius,shape};
+  return;
+ }
  int j=bilges;
  if(j==bilgeSlots){
   j=0;for(int i=1;i<bilgeSlots;i++)if(bilge[i].d2>bilge[j].d2)j=i;
@@ -1464,10 +1471,11 @@ void main(){
 )LONDON";
 constexpr char seaVS[]=R"LONDON(
 out vec3 world;
-layout(location=75) uniform vec3 bilgeAxes[48];
-layout(location=123) uniform vec3 poolData;
-layout(location=136) uniform vec3 lip;
-layout(location=137) uniform vec3 jetVelocity;
+layout(location=75) uniform vec3 bilgeAxes[120];
+layout(location=195) uniform vec3 poolData;
+layout(location=226) uniform vec3 lip;
+layout(location=227) uniform vec3 jetVelocity;
+layout(location=241) uniform vec3 jetHead;
 out vec2 jetUV;
 layout(location=49) uniform uint wakeCount;
 layout(location=50) uniform vec3 wakeData[18];
@@ -1482,6 +1490,14 @@ void main(){
   vec3 v=normalize(jetVelocity-vec3(0.,9.81*t,0.));
   vec3 side=normalize(vec3(-v.z,0.,v.x)+vec3(.0001,0.,0.));
   vec3 up=cross(side,v);
+  if(id==48){
+   // Wet face at the sill between the upstream surface and the jet.
+   world=lip+side*s*poolData.z*.505;
+   world.y=mix(jetHead.x,jetHead.y,float(k>>1));
+   jetUV=vec2(s,float(k>>1)*.14);
+   gl_Position=camera(world);
+   return;
+  }
   float layer=float(id/16)-1.;
   float phase=t*13.-seconds*13.+lip.x;
   vec3 centre=lip+t*jetVelocity-vec3(0.,4.905*t*t,0.);
@@ -1529,12 +1545,12 @@ constexpr char seaFS[]=R"LONDON(
 in vec3 world;
 out vec4 outColour;
 layout(location=32) uniform uint bilgeCount;
-layout(location=123) uniform vec3 poolData;
-layout(location=124) uniform vec3 hullForm[12];
+layout(location=195) uniform vec3 poolData;
+layout(location=196) uniform vec3 hullForm[30];
 in vec2 jetUV;
-layout(location=138) uniform uint impactCount;
-layout(location=139) uniform vec3 splashSite[12];
-layout(location=75) uniform vec3 bilgeAxes[48];
+layout(location=228) uniform uint impactCount;
+layout(location=229) uniform vec3 splashSite[12];
+layout(location=75) uniform vec3 bilgeAxes[120];
 // Per-eye nearest six wakes and both swimmers. Coordinates are in metres
 // so water effects stay attached to the scene during camera movement.
 layout(location=49) uniform uint wakeCount;
@@ -2761,7 +2777,7 @@ static void wideCasters(int keep){
 }
 void frame(Camera cam,int width,int height,Draw*list,int count,Puff*events,int nevents,float simTime){
  using namespace GPU;
- int flooded=bilges,flowCount=streams;bilges=streams=0;
+ int flooded=bilges,flowCount=streams,rooms=pools;bilges=streams=pools=0;
  if(width<=0||height<=0||!resize(width,height))return;
  impacts(events,nevents,simTime);
  U occ=occupancyTex;
@@ -2839,9 +2855,9 @@ void frame(Camera cam,int width,int height,Draw*list,int count,Puff*events,int n
    V v=bilge[i].axes[j];Uniform3f(75+4*i+j,v.x,v.y,v.z);
   }
   for(int i=0;i<flooded;i++){
-   V v=bilge[i].shape;Uniform3f(124+i,v.x,v.y,v.z);
+   V v=bilge[i].shape;Uniform3f(196+i,v.x,v.y,v.z);
   }
-  Uniform3f(123,0,0,0);
+  Uniform3f(195,0,0,0);
   if(cam.eye.y>-3.99f)DrawArrays(TRIS,0,6*128*128);
  }
  // Populate the background before blending transparent water. A hole
@@ -2854,22 +2870,34 @@ void frame(Camera cam,int width,int height,Draw*list,int count,Puff*events,int n
    UseProgram(waterProgram);DepthMask(1);DepthFunc(GREATER);
    Enable(BLEND);BlendFunc(0x0302,0x0303);
    int sites=flowCount<12?flowCount:12;
-   Uniform1ui(138,U(sites));
+   Uniform1ui(228,U(sites));
    for(int i=0;i<sites;i++){
     auto& a=inflows[i];
     V p=a.lip+a.velocity*a.duration;
-    Uniform3f(139+i,p.x,p.y-4.905f*a.duration*a.duration,p.z);
+    Uniform3f(229+i,p.x,p.y-4.905f*a.duration*a.duration,p.z);
    }
    for(int i=0;i<flooded;i++)if(bilge[i].radius>0){
-    Uniform3f(123,float(i+1),bilge[i].level,bilge[i].radius);
+    Uniform3f(195,float(i+1),bilge[i].level,bilge[i].radius);
+    DrawArrays(TRIS,0,6);
+   }
+   // The sea pass has consumed the masks. Reuse its first clip box
+   // for each horizontal cabin surface.
+   for(int i=0;i<rooms;i++){
+    auto& q=cabinPool[i];
+    for(int a=0;a<4;a++){
+     V v=q.axes[a];Uniform3f(75+a,v.x,v.y,v.z);
+    }
+    Uniform3f(196,q.shape.x,q.shape.y,0);
+    Uniform3f(195,1,q.level,q.radius);
     DrawArrays(TRIS,0,6);
    }
    for(int i=0;i<flowCount;i++){
     auto& a=inflows[i];
-    Uniform3f(123,-1,a.duration,a.width);
-    Uniform3f(136,a.lip.x,a.lip.y,a.lip.z);
-    Uniform3f(137,a.velocity.x,a.velocity.y,a.velocity.z);
-    DrawArrays(TRIS,0,6*16*3);
+    Uniform3f(195,-1,a.duration,a.width);
+    Uniform3f(226,a.lip.x,a.lip.y,a.lip.z);
+    Uniform3f(227,a.velocity.x,a.velocity.y,a.velocity.z);
+    Uniform3f(241,a.top,a.base,0);
+    DrawArrays(TRIS,0,6*49);
    }
    Disable(BLEND);DepthMask(0);DepthFunc(GEQUAL);
  }

@@ -40,7 +40,7 @@ static void occupiedHelm(int j){
  check(host.deck==1&&len(host.foot-before)<.001f&&stillDriving(),
        "unsafe next landing preserves P1 room and P2 throttle");
  cutFloor(before);sample(0,0,0,0,255);
- check(host.deck==M::OnDeck::count&&stillDriving(),"cut under P1 returns to bridge without taking P2 helm");
+ check(host.deck==1&&len(host.foot-before)>.4f&&stillDriving(),"P1 regains footing without taking P2 helm");
  pressed['F']=true;sample(0,0,0,0,255);
  check(!M::active()&&stillDriving(),"P2 keeps steering when P1 leaves");
  Camera c=ThamesQA::sight(j);face(c.eye,c.eye+c.dir);
@@ -50,7 +50,7 @@ static void occupiedHelm(int j){
  sample(0,128,0,0,255);
  check(host.deck==M::OnDeck::count&&stillDriving(),"damaged first landing keeps P1 on bridge");
  cutFloor(host.foot);sample(0,0,0,0,255);
- check(!M::active()&&stillDriving(),"no bridge support releases only P1");
+ check(M::active()&&host.deck&&stillDriving(),"damaged bridge keeps P1 on foot and P2 steering");
  logline("LONDON GUEST occupied helm PASS");
 }
 static void matrix(){
@@ -150,7 +150,7 @@ static void run(){
                  "join P1 elsewhere aboard");
  sample(16384);
  check(w.deck==M::OnDeck::count,"P2 on separate upper deck");
- b.damage.depth=24;G::advance();
+ b.damage.depth=24;for(float& q:b.cabins.fill)q=1;G::advance();
  check(!G::active()&&Swim::current(1,guest)&&Swim::bath[1].submerged&&M::pilot()==j,
        "P2 flood handoff independent of P1");
  matrix();logline("LONDON GUEST PASS");

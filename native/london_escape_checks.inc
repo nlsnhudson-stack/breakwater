@@ -40,6 +40,11 @@ static void run(){
  // Re-enter via travel, walk uphill, then let the deck submerge again.
  b.damage.list=.31f;b.damage.trim=.13f;
  b.damage.depth=M::Hull::place(b.damage,arrival.foot).y-.035f;
+ // This bridge has already taken water up to the sea surface.
+ auto& plan=M::Hull::Cabin::plan(M::vessel(j));
+ int room=plan.find(arrival.foot);
+ check(room>=0,"bridge water volume");
+ b.cabins.fill[room]=plan.rooms[room].sounding(M::Hull::Frame(b.damage)).fraction(0);
  M::release();S::reset();user.mode=1;user.grounded=false;
  user.eye=M::at(b,arrival.foot+V{0,.31f,0});
  V uphill=-M::Helm::right(b.m.dir);
@@ -57,6 +62,8 @@ static void run(){
  b.damage.trim=b.damage.list=0;
  M::fleet.seat.walk=arrival;
  b.damage.depth=24.f;
+ // This fixture starts after flooding is complete.
+ for(float& q:b.cabins.fill)q=1;
  V eye=M::station(j);
  check(S::floodDeck()&&!M::active()&&S::current(0,user)&&len(user.eye-eye)<.01f,
        "flood transfers player in place");

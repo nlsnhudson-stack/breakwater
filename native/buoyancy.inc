@@ -102,10 +102,10 @@ static void pressure(Damage& d,int vessel,const Frame& f,const Skin& m,U type){
 // Balance added weight and its two moments against the buoyancy of the
 // waterplane. Its second moments provide the restoring arms for list and
 // trim. A broad beam resists rolling while a long hull resists pitching.
-static void settle(Damage& d,U type,float h,float inertia,float half,float beam){
+static void settle(Damage& d,U type,float h,float inertia,float half,float beam,Cabin::Load cabins){
  const auto& box=holds[type];
- float area=planeArea(type),load=contents(d,type),rise=load/area;
- float roll=0,pitch=0,loose=0;
+ float area=planeArea(type),load=contents(d,type)+cabins.volume,rise=load/area;
+ float roll=cabins.roll,pitch=cabins.pitch,loose=0;
  float cx=.5f*(box.bow+box.aft);
  for(int i=0;i<4;i++){
   float q=d.water[i],v=capacity(type,i)*q;
@@ -141,11 +141,11 @@ static void settle(Damage& d,U type,float h,float inertia,float half,float beam)
  }
  d.depth=mx(0,d.depth);
 }
-static void step(Damage& d,int vessel,float dt){
+static void step(Damage& d,int vessel,float dt,Cabin::Load cabins={}){
  if(!d.count||sunk(d)||dt<=0)return;
  auto& m=skin(d,vessel);
  U type=MarineKit::craft(vessel).type;
- if(!m.leaks&&m.n&&!parted(d)&&!contents(d,type))return;
+ if(!cabins.volume&&!m.leaks&&m.n&&!parted(d)&&!contents(d,type))return;
  float beam=MarineKit::beam[type],half=MarineKit::length[type];
  float inertia=__builtin_sqrtf(MarineKit::mass[type]);
  if(!m.n){
@@ -177,7 +177,7 @@ static void step(Damage& d,int vessel,float dt){
    flow[cell]+=discharge(hole,frame,0,level[cell]);
   }
   for(float x:flow)total+=ab(x);
-  if(total==0&&!contents(d,type))return;
+  if(total==0&&!contents(d,type)&&!cabins.volume)return;
   // Restrict peak discharge through vents and obstructions. The pressure
   // integral still determines the flow of a small or shallow opening.
   float rate=large(type)?mn(.021f,.00085f+.00128f*wetSpan):
@@ -189,7 +189,7 @@ static void step(Damage& d,int vessel,float dt){
   }
   transfer(d,type,m,frame,h);
   pressure(d,vessel,frame,m,type);
-  settle(d,type,h,inertia,half,beam);
+  settle(d,type,h,inertia,half,beam,cabins);
   if(large(type))bend(d,m,h,half,beam,flood(d,type));
   float high=MarineKit::height[type]+beam*ab(sinf(d.list))+half*ab(sinf(d.trim));
   if(d.depth>high+.65f){d.gone=1;d.engine=1;return;}

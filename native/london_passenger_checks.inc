@@ -25,7 +25,7 @@ static int inspect(int j){
 static void buoyancy(int j){
  auto& b=M::fleet.boats[j];auto& g=L::groups[j];
  b.m.speed=b.m.sway=b.m.yaw=0;b.m.p.y=Swim::datum();
- b.damage.depth=24;b.damage.list=b.damage.trim=0;
+ b.damage.depth=24;for(float& q:b.cabins.fill)q=1;b.damage.list=b.damage.trim=0;
  auto& p=g.floors[5].people[0];p.foot=M::OnDeck::stops[3][5].foot;
  p.dir={1,0,0};p.alive=true;
  check(b.damage.count&&!H::sunk(b.damage),"flooded bridge test hull");
@@ -158,10 +158,10 @@ static void run(){
  float drop=y0-feet.body.anchor.y;
  check(drop>.1f&&drop<.6f&&!feet.body.wet,"unsupported body falls into deck opening");
  float depth=b.damage.depth;
- b.damage.depth=12;
+ b.damage.depth=12;for(float& q:b.cabins.fill)q=1;
  L::drift(feet,j);check(feet.body.wet&&!feet.alive,"fallen passenger floats when water arrives");
  logline("PASSENGERS dry deck fall=%.3f wet=%d",drop,feet.body.wet);
- b.damage.depth=depth;
+ b.damage.depth=depth;b.cabins={};
  L::reset();check(!g.count,"clear volatile walkers");
  tick();check(g.alarm&&inspect(j)>0,"repopulate surviving panels while flooded");
  buoyancy(j);

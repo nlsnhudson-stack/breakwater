@@ -1,0 +1,242 @@
+// Inside Hull. Deck plans share the model's station coordinates. Separate
+// room volumes communicate only at door sills and through removed plating.
+namespace Cabin {
+constexpr int limit=64;
+struct Water {float fill[limit];B latch[128];};
+struct Load {float volume,roll,pitch;};
+struct Port {int room,other;Breach aperture;};
+struct Plan {
+ Room rooms[limit],storeys[6];
+ Port ports[128];
+ int count,levels,doors;
+ int add(float a,float b,float y,float z0,float z1,float height){
+  rooms[count]={{a,y,z0},{b,y+height,z1}};
+  return count++;
+ }
+ int storey(float a,float b,float y,float width,float h){
+  int i=add(a,b,y,-width,width,h);
+  storeys[levels++]=rooms[i];return i;
+ }
+ void door(int i,float x,float z,float width,int other=-1){
+  ports[doors++]={i,other,{{x,rooms[i].lo.y,z},2.32f,width}};
+ }
+ void ends(int i,float width){
+  door(i,rooms[i].lo.x,0,width);door(i,rooms[i].hi.x,0,width);
+ }
+ void suites(bool classic,float y){
+  float a=classic?-54.f:-45.f,b=classic?42.f:39.f;
+  float w=classic?11.88f:9.99f,c=classic?1.72f:1.56f;
+  int hall=storey(a,b,y,w,3.19f);
+  rooms[hall].lo.z=-c;rooms[hall].hi.z=c;ends(hall,2.24f);
+  for(int s=-1;s<=1;s+=2)for(float x=a+3;x<b;x+=6){
+   int i=add(x-3,x+3,y,s<0?-w:c,s<0?-c:w,3.19f);
+   door(i,x,s*c,classic?1.48f:1.2f,hall);
+   if(!classic)door(i,x+1.95f,s*w,1.8f);
+  }
+ }
+ void build(int k){
+  float y=deck[k==3?6:6+k];
+  if(k==3){
+   suites(true,y);
+   for(int d=0;d<2;d++){
+    float w=d?7.52f:9.95f;
+    int n=d?7:8,i=storey(-6*n,6*n-6,y+3.4f*(d+1),w,3.19f);
+    for(int s=-1;s<=1;s+=2){
+     door(i,9-6*n,s*w,1.84f);door(i,6*n-15,s*w,1.84f);door(i,3,s*w,1.84f);
+    }
+   }
+   int i=storey(30.68f,41.31f,y+13.6f,8.11f,2.94f);
+   door(i,30.68f,0,2.34f);
+  }else if(k==0){
+   for(int d=0;d<2;d++)ends(storey(-54,48,y+d*3.4f,d?9.3f:9.99f,3.22f),2.44f);
+   suites(false,y+6.8f);suites(false,y+10.2f);
+   int i=storey(30,42,y+13.6f,9.33f,3.01f);door(i,30,0,2.04f);
+  }else if(k==1){
+   for(int d=0;d<3;d++)ends(storey(-46,-26,y+3.4f*d,7,3.18f),2.4f);
+   int i=storey(-35.5f,-26.5f,y+10.2f,8.15f,3.01f);door(i,-35.5f,0,1.76f);
+  }else{
+   int mess=storey(-1.114f,2.916f,y,2.208f,2.673f);
+   int helm=storey(2.916f,7.642f,y,2.208f,2.673f);
+   door(mess,-1.114f,0,1.4f);door(helm,2.916f,0,1.4f,mess);
+  }
+ }
+ int find(V p)const{
+  for(int i=0;i<count;i++){
+   auto& r=rooms[i];
+   if(p.y>=r.lo.y-.01f&&p.y<=r.hi.y+.01f&&p.x>=r.lo.x&&p.x<=r.hi.x&&p.z>=r.lo.z&&p.z<=r.hi.z)return i;
+  }
+  return -1;
+ }
+};
+static const Plan& plan(int v){
+ static Plan plans[MarineKit::oceanCount];
+ int k=v-MarineKit::first;auto& p=plans[k];
+ if(!p.count)p.build(k);
+ return p;
+}
+// Door leaves slide into the jambs. 1..127 is the travel of a manual
+// opening, 128..255 is a failed latch. Both stay open after release.
+static bool endDoor(const Room& r,V p){return ab(p.x-r.lo.x)<.01f||ab(p.x-r.hi.x)<.01f;}
+static float travel(B b){return float(b&127)/127.f;}
+static void approach(Water& w,int v,V foot,V motion){
+ if(v<MarineKit::first||v==MarineKit::first+2||dot(motion,motion)<.001f)return;
+ auto& layout=plan(v);
+ for(int i=0;i<layout.doors;i++){
+  auto& port=layout.ports[i];auto& a=port.aperture;
+  V d=a.sill-foot;
+  if(w.latch[i]||d.y>.15f||d.y< -2.32f)continue;
+  bool end=endDoor(layout.rooms[port.room],a.sill);
+  float along=end?d.x:d.z,across=end?d.z:d.x,vel=end?motion.x:motion.z;
+  if(ab(along)<1.16f&&ab(across)<a.width*.5f+.12f&&vel*along>.001f)w.latch[i]=1;
+ }
+}
+template<class F>static void panels(const Water& w,int v,F visit){
+ if(v<MarineKit::first||v==MarineKit::first+2)return;
+ auto& layout=plan(v);
+ for(int i=0;i<layout.doors;i++){
+  auto& port=layout.ports[i];auto& a=port.aperture;
+  float t=travel(w.latch[i]);if(t>=1)continue;
+  bool end=endDoor(layout.rooms[port.room],a.sill);
+  for(int sign=-1;sign<=1;sign+=2){
+   float half=a.width*.25f*(1-t),off=sign*(a.width*.5f-half);
+   V p=a.sill+V{end?0:off,1.155f,end?off:0};
+   V h=end?V{.047f,1.155f,half}:V{half,1.155f,.047f};
+   visit(i,p,h,end,sign);
+  }
+ }
+}
+static bool blocked(const Water& w,int v,V foot,float lift=0){
+ bool hit=false;
+ panels(w,v,[&](int,V p,V h,bool,int){
+  V d=foot-p;
+  if(d.y+lift<h.y&&d.y+lift+1.79f>-h.y&&ab(d.x)<h.x+.24f&&ab(d.z)<h.z+.24f)hit=true;
+ });
+ return hit;
+}
+static bool breakDoor(Water& w,int v,V q,float radius){
+ bool hit=false;
+ panels(w,v,[&](int i,V p,V h,bool,int){
+  V d=q-p;
+  if(ab(d.x)<h.x+radius&&ab(d.y)<h.y+radius&&ab(d.z)<h.z+radius){
+   w.latch[i]=255;hit=true;
+  }
+ });
+ return hit;
+}
+static float size(Room r){
+ V h=r.hi-r.lo;
+ return .82f*h.x*h.y*h.z; // furniture and fittings displace part of the water
+}
+static float level(const Water& water,const Damage& d,int v,V p,float sea){
+ if(v<MarineKit::first||sunk(d))return sea;
+ auto& layout=plan(v);int i=layout.find(p);
+ if(i<0)return sea;
+ if(water.fill[i]<=0)return -500;
+ if(water.fill[i]>=.99999f)return sea;
+ return layout.rooms[i].level(Frame(d,p.x),water.fill[i]);
+}
+// A cut through the side can reach the sea. A cut through a shared
+// partition communicates with the adjacent room instead. Sample both
+// faces of the actual cut so a broken table never becomes an inlet.
+template<class F>static void openings(const Plan& layout,const Damage& d,int v,const Water& w,F visit){
+ for(int i=0;i<layout.doors;i++){
+  Port p=layout.ports[i];
+  if(v!=MarineKit::first+2)p.aperture.width*=travel(w.latch[i]);
+  if(p.aperture.width>0)visit(p);
+ }
+ for(int i=0;i<layout.count;i++){
+  auto& r=layout.rooms[i];
+  if(parted(d)&&r.lo.x<d.seam&&r.hi.x>d.seam)
+   visit(Port{i,-1,{{d.seam,r.lo.y,(r.lo.z+r.hi.z)*.5f},r.hi.y-r.lo.y,r.hi.z-r.lo.z}});
+  for(U j=0;j<d.count;j++){
+   V p=d.cuts[j].point();float radius=d.cuts[j].radius();
+   float bottom=mx(r.lo.y,p.y-radius),top=mn(r.hi.y,p.y+radius);
+   if(top<=bottom||p.x<r.lo.x-radius||p.x>r.hi.x+radius||
+      p.z<r.lo.z-radius||p.z>r.hi.z+radius)continue;
+   auto face=[&](bool side,int sign){
+    V edge=sign>0?r.hi:r.lo;
+    float dist=ab(side?edge.z-p.z:edge.x-p.x)+.07f;
+    if(dist>=radius)return;
+    float span=dist>radius*.79f?radius*.69f:radius;
+    float low=side?mx(r.lo.x,p.x-span):mx(r.lo.z,p.z-span);
+    float high=side?mn(r.hi.x,p.x+span):mn(r.hi.z,p.z+span);
+    if(high<=low)return;
+    float a=(low+high)*.5f;
+    V sill=side?V{a,bottom,edge.z}:V{edge.x,bottom,a};
+    V beyond=sill+(side?V{0,0,sign*.16f}:V{sign*.16f,0,0});
+    int other=layout.find(beyond);
+    if(other>=0&&other<=i)return;
+    visit(Port{i,other,{sill,top-bottom,high-low}});
+   };
+   for(int s=-1;s<=1;s+=2){face(true,s);face(false,s);}
+  }
+ }
+}
+struct Levels {
+ float surface[limit];
+ Levels(const Plan& plan,const Water& water,const Damage& damage){
+  for(int i=0;i<plan.count;i++){
+   auto& r=plan.rooms[i];
+   surface[i]=r.level(Frame(damage,(r.lo.x+r.hi.x)*.5f),water.fill[i]);
+  }
+ }
+};
+static Load advance(Water& water,const Damage& d,int v,float sea,float dt){
+ Load load={};
+ if(v<MarineKit::first||sunk(d))return load;
+ auto& layout=plan(v);
+ for(int i=0;i<layout.doors;i++){
+  auto& latch=water.latch[i];
+  if(!latch||(latch&127)==127)continue;
+  int n=(latch&127)+int(mx(1,dt*(latch>=128?1260:395)+.5f));
+  latch=B((latch&128)|(n>=127?127:n));
+ }
+ if(!d.count)return load;
+ if(d.depth+MarineKit::beam[MarineKit::craft(v).type]*ab(d.list)+
+    MarineKit::length[MarineKit::craft(v).type]*ab(d.trim)+sea<layout.rooms[0].lo.y*.6f&&!parted(d)){
+  bool dry=true;for(float q:water.fill)if(q>0)dry=false;
+  if(dry)return load;
+ }
+ Levels levels(layout,water,d);
+ float delta[limit]={};
+ auto give=[&](int i,float y){
+  auto& r=layout.rooms[i];
+  auto gauge=r.sounding(Frame(d,(r.lo.x+r.hi.x)*.5f));
+  return (gauge.fraction(y)-water.fill[i])*size(r)-delta[i];
+ };
+ if(v!=MarineKit::first+2)for(int i=0;i<layout.doors;i++){
+  if(water.latch[i])continue;
+  auto& door=layout.ports[i];V lip=door.aperture.sill;
+  float sill=Frame(d,lip.x).at(lip).y;
+  float inside=mx(0,levels.surface[door.room]-sill);
+  float outside=mx(0,(door.other<0?sea:levels.surface[door.other])-sill);
+  // Compare both heads. Two equally flooded rooms do not break a door.
+  float head=door.other<0?1.15f:.72f;
+  if(ab(inside-outside)>head)water.latch[i]=129;
+ }
+ openings(layout,d,v,water,[&](const Port& port){
+  int i=port.room,j=port.other;
+  auto& hole=port.aperture;
+  Frame f(d,hole.sill.x);
+  float a=levels.surface[i],b=j<0?sea:levels.surface[j];
+  if(b<a){float t=b;b=a;a=t;int k=i;i=j;j=k;}
+  if((j>=0&&!water.fill[j])||b<=f.at(hole.sill).y||b-a<.0001f)return;
+  float flow=dt*discharge(hole,f,b,a);
+  if(i>=0)flow=mn(flow,give(i,b));
+  if(j>=0)flow=mn(flow,-give(j,mx(a,f.at(hole.sill).y)));
+  if(flow<=0)return;
+  if(i>=0)delta[i]+=flow;
+  if(j>=0)delta[j]-=flow;
+ });
+ for(int i=0;i<layout.count;i++){
+  auto& r=layout.rooms[i];
+  float capacity=size(r);
+  float q=water.fill[i]=clamp(water.fill[i]+delta[i]/capacity,0,1);
+  if(!q)continue;
+  V mid=(r.lo+r.hi)*.5f;
+  float volume=q*capacity;
+  load.volume+=volume;load.roll+=volume*mid.z;load.pitch-=volume*mid.x;
+ }
+ return load;
+}
+}

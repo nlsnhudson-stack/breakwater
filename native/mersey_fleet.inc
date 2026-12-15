@@ -49,6 +49,7 @@ struct Boat {
  Helm::Motion m;
  Hull::Damage damage;
  int freeHull,delay;
+ Hull::Cabin::Water cabins;
 };
 struct Seat {
  int driver,inside;
@@ -121,6 +122,10 @@ static void sync(int tick){
 }
 static V xyz(const Boat& b,V p){return b.m.dir*p.x+V{0,p.y,0}+Helm::right(b.m.dir)*p.z;}
 static V relative(const Boat& b,V d){return {dot(b.m.dir,d),d.y,dot(Helm::right(b.m.dir),d)};}
+static float waterAt(int j,V panel){
+ auto& b=fleet.boats[j];
+ return b.m.p.y+Hull::Cabin::level(b.cabins,b.damage,vessel(j),panel,Helm::waterline()-b.m.p.y);
+}
 static V at(const Boat& b,V panel){return b.m.p+xyz(b,Hull::place(b.damage,panel));}
 static Actors::Model model(const Boat& b){
  V f=b.m.dir;return {b.m.p,f,Helm::right(f),atan2f(-f.z,f.x)};
@@ -141,7 +146,7 @@ static void draw(){
   V p=b.m.p;float d=dot(p-camera.eye,p-camera.eye);
   float range=!merseyMode&&j>=Thames::sailing?4400.f:3100.f;
   if(d>range*range||!inView(p-camera.eye,reach(j)+6,d))continue;
-  Hull::draw(b.damage,vessel(j),model(b),d,b.m.speed);++Actors::vehicles;
+  Hull::draw(b.damage,vessel(j),model(b),d,b.m.speed,false,&b.cabins);++Actors::vehicles;
  }
 }
 // Small negative hit IDs never overlap cars, structure owners or terrain.
@@ -161,6 +166,12 @@ static int trace(V o,V d,float& limit,V& normal,bool ignoreDriver=false){
   V near=delta+d*clamp(-dot(delta,d),0,limit);
   if(dot(near,near)>extent*extent)continue;
   V n;
+  if(!settled)Hull::Cabin::panels(b.cabins,vessel(j),[&](int,V p,V h,bool,int){
+   Hull::Frame f(b.damage,p.x);
+   if(rayBox(f.from(relative(b,delta)),f.undo(relative(b,d)),p,h,limit,n)){
+    normal=xyz(b,f.turn(n));nearest=j;
+   }
+  });
   if(Hull::probe(b.damage,vessel(j),relative(b,delta),relative(b,d),limit,n,settled)){
    normal=xyz(b,n);nearest=j;
   }
@@ -170,7 +181,11 @@ static int trace(V o,V d,float& limit,V& normal,bool ignoreDriver=false){
 static bool cut(int j,V q,float radius){
  if(!enabled()||replay||U(j)>=U(total()))return false;
  auto& b=fleet.boats[j];int v=vessel(j);
- if(!Hull::hit(b.damage,v,q,radius,wreck(j)))return false;
+ bool door=Hull::Cabin::breakDoor(b.cabins,v,Hull::local(b.damage,q),radius);
+ if(!Hull::hit(b.damage,v,q,radius,wreck(j))){
+  if(door){b.freeHull=1;++toolHits;Audio::marineHit(b.m.p+xyz(b,q),.32f,Helm::mass(v));}
+  return door;
+ }
  b.freeHull=1;Hull::shed(b.damage,v,model(b),b.m.speed);
  Audio::marineHit(b.m.p+xyz(b,q),clamp(radius*.21f,.21f,1.f),Helm::mass(v));
  ++toolHits;
@@ -460,7 +475,8 @@ static void advance(){
   bool whole=!Hull::parted(b.damage);
   float water=Hull::flood(b.damage,type(j));
   U cuts=b.damage.count;
-  Hull::step(b.damage,v,dt);
+  auto load=Hull::Cabin::advance(b.cabins,b.damage,v,Helm::waterline()-b.m.p.y,dt);
+  Hull::step(b.damage,v,dt,load);
   if(b.damage.count>cuts){
    // Pressure ruptures are recorded cuts. Give them the same material
    // debris and local sound as a direct strike at the failed wall.
@@ -499,7 +515,7 @@ static void advance(){
  if(active()){
   int j=pilot();auto& b=fleet.boats[j];
   if(Swim::floodDeck())return;
-  if(Hull::sunk(b.damage)||station(j).y<Helm::waterline()-.35f){
+  if(Hull::sunk(b.damage)||station(j).y<waterAt(j,fleet.seat.walk.deck?fleet.seat.walk.foot:Hull::helm(vessel(j)))-.35f){
    V p=b.m.p;release();face(p+V{0,8,0}-b.m.dir*(Kit::length[type(j)]+9),p);
    notice(merseyMode?"Vessel lost    /    M   Boats":"Vessel lost    /    Free camera");
   }else follow();
@@ -580,9 +596,13 @@ static bool read(H f,const char* path){
  // The remaining slots start clean and follow the restored clock.
  U slots=header[2];
  bool legacy=!merseyMode&&(slots==Thames::first||slots==Thames::sailing);
- if((slots!=U(total())&&!legacy)||
-    header[1]!=sizeof(Seat)+slots*sizeof(Boat)||
-    !get(f,&checkpoint,header[1])||!Save06::atPayloadEnd(f,path))return false;
+ if(slots!=U(total())&&!legacy)return false;
+ constexpr U oldSize=sizeof(Boat)-sizeof(Hull::Cabin::Water);
+ if(header[1]==sizeof(Seat)+slots*oldSize){
+  if(!get(f,&checkpoint.seat,sizeof(Seat)))return false;
+  for(U j=0;j<slots;j++)if(!get(f,&checkpoint.boats[j],oldSize))return false;
+ }else if(header[1]!=sizeof(Seat)+slots*sizeof(Boat)||!get(f,&checkpoint,header[1]))return false;
+ if(!Save06::atPayloadEnd(f,path))return false;
  auto& s=checkpoint.seat;
  // Existing BWC saves may still use the taller original plating.
  if(s.driver>0&&U(s.driver)<=slots&&s.walk.deck>0&&s.walk.deck<=OnDeck::count){
@@ -594,6 +614,7 @@ static bool read(H f,const char* path){
     !validWalker(s.walk,s.driver?vessel(s.driver-1):0))return false;
  for(int j=0;j<int(slots);j++){
   auto& b=checkpoint.boats[j];int v=vessel(j);
+  for(float q:b.cabins.fill)if(!(q>=0&&q<=1))return false;
   if(U(b.freeHull)>1||U(b.delay)>20||!Hull::valid(b.damage,v))return false;
   if(!b.freeHull&&(s.driver==j+1||b.damage.count||Hull::sunk(b.damage)))return false;
   // Original London saves can contain already disabled traffic below

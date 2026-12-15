@@ -55,6 +55,17 @@ static void run(){
   check(M::OnDeck::jumps[0].height>.3f&&len(user.eye-M::at(b,w.foot))>1.91f,"jump off deck");
   for(int i=0;i<35;i++)button(0);
   check(!M::OnDeck::jumps[0].height&&w.deck,"land on deck");
+  // Break the usual bridge landing, then hold RT on the next frame.
+  // Losing support must never turn the next tool input into throttle.
+  V foot=w.foot;
+  check(M::cut(j,M::Hull::place(b.damage,foot-V{0,.06f,0}),.96f),"remove bridge footing");
+  pad={};pad.rt=255;inputSample06(1.f/60);pad=prior={};
+  check(M::pilot()==j&&w.deck&&M::throttle==0,"RT after floor loss stays on foot");
+  check(M::OnDeck::standing(v,b.damage,w.foot),"regain real support");
+  button(128);
+  check(M::pilot()==j&&w.deck,"still able to leave bridge");
+  pad.rt=255;inputSample06(1.f/60);pad=prior={};
+  check(w.deck&&M::throttle==0,"repeat RT cannot engage helm");
   FleetQA::press('F');check(!M::active(),"leave wheel");
  }
  check(models==15,"both liners, cargo and trawler");

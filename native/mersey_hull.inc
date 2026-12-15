@@ -607,6 +607,7 @@ static void plunge(Damage& d,U type,float h,float half,float beam){
  d.depth=clamp(mn(d.end[0].draft,d.end[1].draft),0,95);
  if(!above)d.gone=1;
 }
+#include "cabin_water.inc"
 #include "buoyancy.inc"
 // Ejected parts are a bounded visual effect. They inherit ship velocity
 // at the instant of detachment and no longer turn with the parent ship.
@@ -704,7 +705,7 @@ static Room visibleRoom(const Damage& d,int vessel,int i){
  if(!holds[type].inner){if(i&2)r.lo.z=-.006f;else r.hi.z=.006f;}
  return r;
 }
-static void poolSurface(Model model,const Frame& f,Room r,float y,float d2,int vessel,bool wet){
+static void poolSurface(Model model,const Frame& f,Room r,float y,float d2,int vessel,bool wet,bool cabin=false){
  V mid=(r.lo+r.hi)*.5f,h=(r.hi-r.lo)*.5f;
  if(h.x<.1f||h.y<.1f||h.z<.1f)return;
  auto axis=[&](V q){
@@ -712,9 +713,9 @@ static void poolSurface(Model model,const Frame& f,Room r,float y,float d2,int v
   return model.f*v.x+model.r*v.z+V{0,v.y,0};
  };
  U type=MarineKit::craft(vessel).type;
- float form=type==7?2.f:type!=6?0.f:vessel==MarineKit::first+3?3.f:1.f;
+ float form=cabin?0.f:type==7?2.f:type!=6?0.f:vessel==MarineKit::first+3?3.f:1.f;
  Render::GPU::hullWater(world(model,f.at(mid)),axis({1/h.x,0,0}),axis({0,1/h.y,0}),
-   axis({0,0,1/h.z}),d2,model.p.y+y,wet?len(h):0,V{mid.x,mid.z,form});
+   axis({0,0,1/h.z}),d2,model.p.y+y,wet?len(h):0,V{mid.x,mid.z,form},cabin&&wet);
 }
 // A submerged opening projects water inward under the difference in head
 // between sea and bilge. The jet falls under gravity and stops at the pool.
@@ -725,18 +726,20 @@ static void inlet(Model model,const Frame& f,const Breach& hole,float sea,float 
  float wet=mn(hole.height,(sea-sill.y)/mx(.001f,f.c*f.a));
  if(wet<=.002f||rate<=.0001f)return;
  V mid=(bay.lo+bay.hi)*.5f;
- V side=hole.sill;side.z=mid.z<0?-ab(side.z):ab(side.z);
+ V side=hole.sill;if(wall!=4)side.z=mid.z<0?-ab(side.z):ab(side.z);
  float breadth=mn(hole.width,mx(.04f,__builtin_sqrtf(rate)*1.35f));
  int jets=1+int(mn(6,breadth*1.7f));
  float width=clamp(breadth/jets,.022f,.73f);
  for(int k=0;k<jets;k++){
   float jitter=random01(seed+k);
   float offset=breadth*((k+.5f)/jets-.5f);
-  V lip=side+V{wall<2?offset:0,wet*(.72f+.22f*jitter),wall>=2?offset:0};
+  bool end=wall==4?mn(ab(side.x-bay.lo.x),ab(side.x-bay.hi.x))<mn(ab(side.z-bay.lo.z),ab(side.z-bay.hi.z)):wall>=2;
+  V lip=side+V{end?0:offset,wet*(.87f+.08f*jitter),end?offset:0};
   lip=maximum(bay.lo,minimum(lip,bay.hi));
   V origin=f.at(lip);
   V inward=wall<0?f.turn(norm({-lip.x*.048f,.07f,-lip.z})):
      f.turn(wall<2?V{0,.045f,mid.z>0?1.f:-1.f}:V{mid.x>0?1.f:-1.f,.045f,0});
+  if(wall==4)inward=f.turn(end?V{side.x<mid.x?1.f:-1.f,.03f,0}:V{0,.03f,side.z<mid.z?1.f:-1.f});
   float head=mn(sea-y,sea-sill.y-wet*f.c*f.a*.54f);
   if(head<=.0001f)continue;
   V velocity=inward*(__builtin_sqrtf(19.62f*head)*(.78f+.19f*jitter));
@@ -753,7 +756,8 @@ static void inlet(Model model,const Frame& f,const Breach& hole,float sea,float 
     if(!inside(origin+velocity*t-V{0,4.905f*t*t,0})){time=t;break;}
    }
    V flow=model.f*velocity.x+model.r*velocity.z+V{0,velocity.y,0};
-   Render::GPU::stream(world(model,origin),flow,time,width);
+   Render::GPU::stream(world(model,origin),flow,time,width,
+     model.p.y+mn(sea,sill.y+wet*f.a*f.c),model.p.y+mx(y,sill.y));
    // Advect droplets along separate arcs. Their velocity sets the
    // streak length, and the outer mist fans out as it falls.
    int n=12+int(mn(26,time*22+width*12));
@@ -786,7 +790,44 @@ static void inlet(Model model,const Frame& f,const Breach& hole,float sea,float 
   }
  }
 }
-static void draw(const Damage& d,int vessel,Model model,float d2,float speed,bool wreck=false){
+static void accommodation(const Damage& d,int v,Model model,float d2,const Cabin::Water& water,float sea){
+ auto& layout=Cabin::plan(v);
+ auto pieces=[&](Room room,auto emitRoom){
+  for(int half=0;half<=(parted(d)?1:0);half++){
+   Room r=room;
+   if(parted(d)){
+    if(half)r.lo.x=mx(r.lo.x,d.seam+.95f);else r.hi.x=mn(r.hi.x,d.seam-.95f);
+   }
+   if(r.hi.x-r.lo.x>.1f)emitRoom(r,Frame(d,(r.lo.x+r.hi.x)*.5f));
+  }
+ };
+ for(int i=0;i<layout.levels;i++)pieces(layout.storeys[i],[&](Room r,const Frame& f){
+  auto g=r.sounding(f);
+  if(ab(g.mid-sea)<=g.span()+.4f)poolSurface(model,f,r,sea,d2,v,false,true);
+ });
+ for(int i=0;i<layout.count;i++){
+  float fill=water.fill[i];
+  if(fill<=.000001f||fill>=.99999f)continue;
+  pieces(layout.rooms[i],[&](Room r,const Frame& f){
+   poolSurface(model,f,r,r.level(f,fill),d2,v,true,true);
+  });
+ }
+ if(d2>145*145)return;
+ Cabin::Levels level(layout,water,d);
+ int budget=9;
+ Cabin::openings(layout,d,v,water,[&](const Cabin::Port& p){
+  if(!budget)return;
+  int i=p.room,j=p.other;
+  float a=level.surface[i],b=j<0?sea:level.surface[j];
+  if(b<a&&j>=0){int k=i;i=j;j=k;float h=a;a=b;b=h;}
+  if(b<=a||water.fill[i]>.9999f||(j>=0&&!water.fill[j]))return;
+  Frame f(d,p.aperture.sill.x);
+  float rate=discharge(p.aperture,f,b,a);
+  if(rate<.004f)return;
+  inlet(model,f,p.aperture,b,a,layout.rooms[i],rate,119+i*73,4);--budget;
+ });
+}
+static void draw(const Damage& d,int vessel,Model model,float d2,float speed,bool wreck=false,const Cabin::Water* cabins=nullptr){
  if(sunk(d)&&!wreck)return;
  Frame frame[]={Frame(d,-100),Frame(d,100)};U type=MarineKit::craft(vessel).type;
  float half=MarineKit::length[type],beam=MarineKit::beam[type],t=clockTime;
@@ -804,8 +845,22 @@ static void draw(const Damage& d,int vessel,Model model,float d2,float speed,boo
   if(p.mat>>28){Passage::Rivercraft::shaped(p,world(model,centre),model.yaw,frame[j]);return;}
   emit({world(model,centre),p.h,p.rgb|0x08000000u,mat|roll[j],model.yaw,frame[j].trim});
  });
+ if(cabins&&d2<200*200&&!wreck)Cabin::panels(*cabins,vessel,[&](int,V p,V h,bool end,int sign){
+  int j=broken&&p.x>=d.seam;
+  auto leaf=[&](V q,V half,U colour,U mat){
+   emit({world(model,frame[j].at(q)),half,colour|0x08000000u,mat|roll[j],model.yaw,frame[j].trim});
+  };
+  leaf(p,h,type==7?0x456068:0x673923,6);
+  float w=(end?h.z:h.x);
+  if(w<.08f)return;
+  leaf(p+V{0,.39f,0},end?V{.054f,.42f,w-.048f}:V{w-.048f,.42f,.054f},0xab7748,6);
+  float a=-sign*(w-.06f);
+  leaf(p+V{end?0:a,-.1f,end?a:0},end?V{.079f,.108f,.024f}:V{.024f,.108f,.079f},0xd4ad62,4);
+ });
  if(wreck||d2>790*790)return;
  model.pitch=0;model.damage=nullptr;
+ if(cabins&&d.count&&vessel>=MarineKit::first&&d2<230*230)
+  accommodation(d,vessel,model,d2,*cabins,sea);
  if((d.count||large(type))&&d2<230*230){
   // Keep the sea out of the three dry spaces while the first fills.
   // The physical pressure and visible inlet use the same local level.

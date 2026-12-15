@@ -27,7 +27,30 @@ static bool bridgeLanding(int j,Walker& w){
  const auto& stop=OnDeck::stops[v-Kit::first][OnDeck::count-1];
  V d=bridgeWheel(v)-stop.foot-V{0,1.61f,0};
  w={OnDeck::count,stop.foot,atan2f(d.z,d.x),atan2f(d.y,__builtin_sqrtf(d.x*d.x+d.z*d.z))};
- return walkDeck(w,v,fleet.boats[j].damage,0,0,0,false);
+ return walkDeck(w,v,fleet.boats[j].damage,0,0,0,false,-1,&fleet.boats[j].cabins);
+}
+// Losing support never grants steering. Prefer the same room and
+// heading, then a surviving deck when the original landing is gone.
+static bool recoverFooting(int j,Walker& w){
+ int v=vessel(j);auto& b=fleet.boats[j];
+ if(!OnDeck::ocean(v)||Hull::sunk(b.damage))return false;
+ auto& stops=OnDeck::stops[v-Kit::first];
+ if(!w.deck)w={OnDeck::count,stops[OnDeck::count-1].foot,0,-.1f};
+ auto find=[&](Walker start,int rings){
+  for(int n=0;n<=rings;n++)for(int k=0;k<(n?8:1);k++){
+   float a=start.yaw+k*.78539816f;
+   Walker test=start;
+   test.foot+=V{cosf(a),0,sinf(a)}*(.35f*n);
+   if(walkDeck(test,v,b.damage,0,0,0,false,-1,&b.cabins)){w=test;return true;}
+  }
+  return false;
+ };
+ if(find(w,6))return true;
+ for(int i=OnDeck::count-1;i>=0;i--){
+  const auto& s=stops[i];
+  if(find({i+1,s.foot,s.yaw,s.pitch},1))return true;
+ }
+ return false;
 }
 static bool startBridge(int j){
  if(streetMode||replay||Flight::active()||j<Thames::first||j>=total())return false;
@@ -112,10 +135,10 @@ static bool controls(float dt){
   }
   else if(!streetMode&&tap(32768)&&OnDeck::ocean(vessel(j))){
    Walker landing={};
-   if(bridgeLanding(j,landing)){
+   if(bridgeLanding(j,landing)||recoverFooting(j,landing)){
     seat.walk=landing;throttle=rudder=0;brake=false;
-    follow();notice("On foot    /    Bridge");
-   }else notice("Bridge unavailable");
+    follow();notice(deckName(vessel(j),landing.deck));
+   }else if(!Swim::overboard(j))depart(true);
   }else depart(false);
   return true;
  }
@@ -141,6 +164,8 @@ static bool controls(float dt){
    Walker landing={};
    if(bridgeLanding(j,landing)){
     OnDeck::jumps[0]={};seat.walk=landing;follow();notice("Bridge    /    Walk to the wheel");
+   }else if(recoverFooting(j,landing)){
+    OnDeck::jumps[0]={};seat.walk=landing;follow();notice(deckName(vessel(j),landing.deck));
    }else notice("Bridge unavailable");
    return true;
   }
@@ -149,7 +174,7 @@ static bool controls(float dt){
   Walker candidate=seat.walk;
   if(!streetMode&&next&&candidate.deck==OnDeck::count)candidate={};
   if(!next){candidate.yaw+=dx;candidate.pitch=clamp(candidate.pitch+dy,-1.45f,1.45f);}
-  if(walkDeck(candidate,vessel(j),b.damage,drive,turn,dt,next,0)){
+  if(walkDeck(candidate,vessel(j),b.damage,drive,turn,dt,next,0,&b.cabins)){
    seat.walk=candidate;
    if(next)OnDeck::jumps[0]={};
    else OnDeck::jump(0,candidate,vessel(j),b.damage,dt,pressed[32]||tap(4096));
@@ -160,14 +185,12 @@ static bool controls(float dt){
    if(next&&walkDeck(current,vessel(j),b.damage,0,0,0,false)){
     notice("Deck unavailable");return true;
    }
-   if(!streetMode&&ShipGuest::driving(j)){
-    if(Swim::floodDeck())return true;
-    if(!bridgeLanding(j,candidate)){depart(true);return true;}
-    seat.walk=candidate;notice("Deck unsafe    /    On the bridge");
-   }else{
-    seat.walk={};notice("Deck unsafe    /    Back at the helm");
+   if(Swim::floodDeck())return true;
+   if(!recoverFooting(j,seat.walk)){
+    if(!Swim::overboard(j))depart(true);
+    return true;
    }
-   follow();return true;
+   follow();notice("Deck damaged    /    On foot");return true;
   }
  }else{
   seat.offset+=dx;seat.offset-=Helm::tau*fl((seat.offset+3.14159265f)/Helm::tau);
