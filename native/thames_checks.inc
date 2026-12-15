@@ -10,6 +10,26 @@ static Camera sight(int j){
  V eye=b.m.p+M::xyz(b,{.32f,.14f,M::Kit::beam[M::type(j)]+2.75f});
  return look(eye,eye-M::Helm::right(b.m.dir));
 }
+static void crossing(){
+ // One recorded step on lane zero. Both endpoints clear, but the
+ // motor cruiser goes through the other hull between the two poses.
+ M::reset();
+ M::Helm::Motion before[2]={
+  {{-253.103149414f,-4.027521610f,550.344970703f},{.182836503f,0,-.983143330f},15.197578430f,-.000000715f,0,5.806657791f},
+  {{-247.941696167f,-3.947784662f,543.662597656f},{.988176823f,0,-.153318346f},8.520000458f}};
+ auto& a=M::fleet.boats[0];auto& b=M::fleet.boats[1];
+ a.freeHull=1;a.m=before[0];b.m=before[1];M::pair(0,1);
+ check(!b.freeHull,"crossing starts clear");
+ a.m={{-253.056732178f,-4.026324272f,550.095336914f},{.182836503f,0,-.983143330f},15.233203888f,-.000000715f,0,5.828990936f};
+ b.m={{-247.801376343f,-3.948174953f,543.640808105f},{.988111019f,0,-.153741851f},8.520000458f};
+ V p=a.m.p,q=b.m.p;
+ M::pair(0,1);check(!b.freeHull,"crossing finishes clear");
+ M::pair(0,1,before);
+ float shift=len(p-a.m.p)+len(q-b.m.p);
+ logline("THAMES SWEEP shift=%.5f driver=%.3f traffic=%.3f",shift,a.m.speed,b.m.speed);
+ check(shift>.19f&&shift<.23f&&b.freeHull&&a.m.speed<9&&b.m.speed>10&&
+       M::Helm::clear(a.m,0)&&M::Helm::clear(b.m,1),"glancing hit within one fixed step");
+}
 static void harbour(){
  numEdits=0;clearWorld();tick();M::sync(simTick);
  for(int j=P::nShips;j<M::total();j++){
@@ -127,6 +147,6 @@ static void run(){
  while(!M::Hull::sunk(b.damage)&&elapsed<5700){waitFrames(1);elapsed++;if(elapsed==420)BellQA::frame(FleetQA::broadside(j),"thames-flood");}
  check(M::Hull::sunk(b.damage)&&a.hidden&&!M::active()&&!serviceBusy(),"Thames sunk hull and evacuation");
  logline("THAMES PASS ships=%d classes=%u helm=%d sink_s=%.2f",P::nShips,mask,j,elapsed/60.f);
- harbour();
+ harbour();crossing();
 }
 }

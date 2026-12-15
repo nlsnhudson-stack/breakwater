@@ -277,8 +277,58 @@ struct Test {
   second={y.p.x-clamp(dot(g,delta),-y.h.x,y.h.x),contactY-d.y,y.p.z-clamp(dot(s,delta),-y.h.z,y.h.z)};
  }
 };
+ // Time interval where a pair of upright boxes can overlap during this tick.
+ // Interpolate signed face distances to find a candidate only. Rotating
+ // panels must still overlap at an actual common pose before any response.
+struct Sweep {
+ Test from,to,hit;
+ float earliest=1;
+ void visit(int u,int v){
+  auto& x=one.cells[u];auto& y=two.cells[v];
+  float enter=0,leave=1;
+  V normal={};
+  auto clip=[&](float a,float b,V axis){
+   if(a<=0){
+    if(b<=0)return false;
+    float time=a/(a-b);
+    if(time>=leave||time>=earliest)return false;
+    if(time>=enter){enter=time;normal=axis;}
+   }else if(b<=0){
+    leave=mn(leave,a/(a-b));
+    if(leave<=enter)return false;
+   }
+   return true;
+  };
+  auto slab=[&](float p,float q,float a,float b,V axis){
+   return clip(a-p,b-q,axis)&&clip(a+p,b+q,-axis);
+  };
+  float h=x.h.y+y.h.y,z=y.p.y-x.p.y;
+  if(!slab(from.d.y+z,to.d.y+z,h,h,{}))return;
+  auto delta=[&](const Test& p){return p.d+p.g*y.p.x+p.s*y.p.z-p.f*x.p.x-p.r*x.p.z;};
+  V a=delta(from),b=delta(to);
+  auto face=[&](V f,V g,float base,float l,float w){
+   return slab(dot(f,a),dot(g,b),base+from.c*l+from.t*w,base+to.c*l+to.t*w,f);
+  };
+  if(!face(from.f,to.f,x.h.x,y.h.x,y.h.z)||!face(from.r,to.r,x.h.z,y.h.z,y.h.x)||
+     !face(from.g,to.g,y.h.x,x.h.x,x.h.z)||!face(from.s,to.s,y.h.z,x.h.z,x.h.x))return;
+  bool left=u<one.n,right=v<two.n;
+  if(left&&(!right||x.h.x+x.h.z>y.h.x+y.h.z)){
+   visit(u*2,v);visit(u*2+1,v);return;
+  }
+  if(right){visit(u,v*2);visit(u,v*2+1);return;}
+  float approach=dot(from.d-to.d,normal);
+  if(approach<=0)return;
+  float time=(enter+leave)*.5f;
+  auto mix=[&](V a,V b){return a+(b-a)*time;};
+  V f=norm(mix(from.f,to.f)),g=norm(mix(from.g,to.g)),r=Helm::right(f);
+  Test sample={mix(from.d,to.d),f,r,g,Helm::right(g),ab(dot(f,g)),ab(dot(r,g))};
+  sample.visit(u,v);
+  if(sample.depth<=0)return;
+  earliest=enter;hit=sample;hit.n=normal;hit.depth=approach*(1-enter);
+ }
+};
 }
-static void pair(int i,int j){
+static void pair(int i,int j,Helm::Motion* before=nullptr){
  auto& a=fleet.boats[i];auto& b=fleet.boats[j];
  if((!a.freeHull&&!b.freeHull)||Hull::sunk(a.damage)||Hull::sunk(b.damage))return;
  V d=b.m.p-a.m.p;
@@ -290,19 +340,41 @@ static void pair(int i,int j){
   return reach;
  };
  float range=radius(ta,a.damage)+radius(tb,b.damage);
+ if(before&&!a.damage.count&&!b.damage.count)range+=2;
  if(ab(d.x)>range||ab(d.z)>range)return;
+ bool swept=false;
  V f=a.m.dir,r=Helm::right(f),g=b.m.dir,s=Helm::right(g);
  float c=ab(dot(f,g)),t=ab(dot(r,g));
  if(!a.damage.count&&!b.damage.count){
   float l=Kit::length[ta],w=Kit::beam[ta],L=Kit::length[tb],W=Kit::beam[tb];
-  if(ab(dot(f,d))>=l+c*L+t*W||ab(dot(r,d))>=w+t*L+c*W||
-     ab(dot(g,d))>=L+c*l+t*w||ab(dot(s,d))>=W+t*l+c*w)return;
+  float extra=0;
+  if(before){
+   auto& p=before[i];auto& q=before[j];
+   V da=a.m.p-p.p,db=b.m.p-q.p,shift=da-db;
+   if(dot(shift,shift)>.0001f&&dot(da,da)<.64f&&dot(db,db)<.64f&&
+      dot(f,p.dir)>.999f&&dot(g,q.dir)>.999f){
+    extra=len(shift)+(l+w)*len(f-p.dir)+(L+W)*len(g-q.dir);
+    swept=true;
+   }
+  }
+  if(ab(dot(f,d))>=l+c*L+t*W+extra||ab(dot(r,d))>=w+t*L+c*W+extra||
+     ab(dot(g,d))>=L+c*l+t*w+extra||ab(dot(s,d))>=W+t*l+c*w+extra)return;
  }
  BerthContact::one.build(a,vessel(i));BerthContact::two.build(b,vessel(j));
  if(!BerthContact::one.n||!BerthContact::two.n)return;
  BerthContact::Test contact={d,f,r,g,s,c,t};
  contact.visit(1,1);
+ if(contact.depth<=0&&swept){
+  auto& start=before[i];auto& other=before[j];
+  V u=start.dir,v=other.dir,w=Helm::right(u);
+  BerthContact::Test from={other.p-start.p,u,w,v,Helm::right(v),ab(dot(u,v)),ab(dot(w,v))};
+  from.visit(1,1);
+  if(from.depth>0)return; // Do not catch hulls already separating.
+  BerthContact::Sweep pass={from,contact};
+  pass.visit(1,1);contact=pass.hit;
+ }
  if(contact.depth<=0)return;
+ if(before)before[i].dir=before[j].dir={}; // A correction ends the original path.
  V n=contact.n;float depth=contact.depth;
  float closing=dot(velocity(a)-velocity(b),n);
  float m=Helm::mass(vessel(i)),M=Helm::mass(vessel(j)),share=M/(m+M);
@@ -331,6 +403,8 @@ static void advance(){
  constexpr float dt=1.f/60;
  sync(simTick);
  if(active()&&(user.mode!=0||Flight::active()||watching||len(user.eye-station(pilot()))>1.25f))release();
+ Helm::Motion before[capacity];
+ for(int j=0;j<total();j++)before[j]=fleet.boats[j].m;
  sync(simTick+1);
  for(int j=0;j<total();j++){
   auto& b=fleet.boats[j];if(!b.freeHull||Hull::sunk(b.damage))continue;
@@ -345,11 +419,11 @@ static void advance(){
    Audio::marineHit(b.m.p+xyz(b,{b.damage.seam,0,0}),1,Helm::mass(v),true);
   if(!Hull::sunk(b.damage)){
    auto hit=Helm::step(b.m,v,driving?throttle:0,driving?rudder:0,driving&&brake,Hull::power(b.damage),dt);
-   if(hit.speed>0)crash(j,hit.local,hit.speed);
+   if(hit.speed>0){before[j].dir={};crash(j,hit.local,hit.speed);}
   }
  }
  for(int i=0;i<total();i++)if(fleet.boats[i].freeHull)
-  for(int j=0;j<total();j++)if(i!=j&&(j>i||!fleet.boats[j].freeHull))pair(i,j);
+  for(int j=0;j<total();j++)if(i!=j&&(j>i||!fleet.boats[j].freeHull))pair(i,j,before);
  if(!merseyMode)Thames::publish();
  if(active()){
   int j=pilot();auto& b=fleet.boats[j];
