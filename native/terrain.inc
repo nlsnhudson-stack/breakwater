@@ -316,33 +316,34 @@ float touch(V previous,V current,float speed,float falling,bool aircraft=false){
 }
 #include "paving06.inc"
 float airTouch(V previous,V current,float energy){return touch(previous,current,energy,0,true);}
-static void treesDraw(float t){
- for(U i=0;i<header->trees;i++){
-  const auto& tr=trees[i];float r=range(tr),sq=treeDist(camera.eye,tr);
-  if(sq>=r*r||!inView(tr.p+V{0,4*tr.scale,0}-camera.eye,7*tr.scale,sq))continue;
-  ++nearbyTrees;
-  auto& k=kits[tr.kit];float dist=__builtin_sqrtf(sq);
-  float mid=1.f-ease((dist-68.f)/35.f),close=1.f-ease((dist-24.f)/26.f);
-  U n=close>0?k.full:mid>0?k.mid:k.far;
-  constexpr float cs[]={1,0,-1,0},sn[]={0,1,0,-1};
-  float c=cs[tr.turn],s=sn[tr.turn],gust=sinf(t*1.49f+.47f*tr.p.x+.37f*tr.p.z);
-  for(U j=0;j<n;j++){
-   auto& part=shapes[k.first+j];if(removed[firstTree+20*i+part.proxy])continue;
-   Draw d=part.d;float weight=j<k.far?1.f:j<k.mid?mid:close;
-   d.p=tr.p+V{c*d.p.x+s*d.p.z,d.p.y,c*d.p.z-s*d.p.x}*tr.scale;
-   d.yaw+=1.570796327f*tr.turn;d.h=d.h*(weight*tr.scale);
-   if((d.mat&255)==8){
-    float sway=gust*(d.p.y-tr.p.y)*.006f;
-    d.p+=V{sway,0,-.46f*sway};d.tilt+=gust*(j>=k.mid?.105f:.027f);
-    int tier=dist<26?2:dist<58?1:0;
-    // Stable phase follows the template, independent of visibility ordering.
-    d.mat=Phys::mix(i*65537u+j)&65535u;
-    sprays[tier].add(d);leafCount+=leafCards[tier];
-    continue;
-   }
-   emit(d);
+static void drawTree(const Tree& tr,float t,U i,int proxy){
+ float r=range(tr),sq=treeDist(camera.eye,tr);
+ if(sq>=r*r||!inView(tr.p+V{0,4*tr.scale,0}-camera.eye,7*tr.scale,sq))return;
+ ++nearbyTrees;
+ auto& k=kits[tr.kit];float dist=__builtin_sqrtf(sq);
+ float mid=1.f-ease((dist-68.f)/35.f),close=1.f-ease((dist-24.f)/26.f);
+ U n=close>0?k.full:mid>0?k.mid:k.far;
+ constexpr float cs[]={1,0,-1,0},sn[]={0,1,0,-1};
+ float c=cs[tr.turn],s=sn[tr.turn],gust=sinf(t*1.49f+.47f*tr.p.x+.37f*tr.p.z);
+ for(U j=0;j<n;j++){
+  auto& part=shapes[k.first+j];if(proxy>=0&&removed[proxy+part.proxy])continue;
+  Draw d=part.d;float weight=j<k.far?1.f:j<k.mid?mid:close;
+  d.p=tr.p+V{c*d.p.x+s*d.p.z,d.p.y,c*d.p.z-s*d.p.x}*tr.scale;
+  d.yaw+=1.570796327f*tr.turn;d.h=d.h*(weight*tr.scale);
+  if((d.mat&255)==8){
+   float sway=gust*(d.p.y-tr.p.y)*.006f;
+   d.p+=V{sway,0,-.46f*sway};d.tilt+=gust*(j>=k.mid?.105f:.027f);
+   int tier=dist<26?2:dist<58?1:0;
+   // Stable phase follows the template, independent of visibility ordering.
+   d.mat=Phys::mix(i*65537u+j)&65535u;
+   sprays[tier].add(d);leafCount+=leafCards[tier];
+   continue;
   }
+  emit(d);
  }
+}
+static void treesDraw(float t){
+ for(U i=0;i<header->trees;i++)drawTree(trees[i],t,i,firstTree+20*i);
 }
 // Street planting sits in the furniture kit, outside the park-tree table.
 // Keep each original collision proxy. Feather the coloured core into the
