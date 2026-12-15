@@ -25,7 +25,7 @@ bool extraRunway(){
 static bool originValid(const Origin& o){
  if(!o.valid)return true;
  return o.valid==1&&U(o.mode)<=5&&U(o.vehicle)<(o.mode<4?count:Road::choiceCount())&&U(o.player.mode)<=2&&
-  len(o.player.eye)<15000&&ab(o.player.yaw)<1e6f&&ab(o.player.pitch)<2&&ab(o.bank)<8&&len(o.velocity)<780;
+  len(o.player.eye)<(skiptonMode?22000:merseyMode?18000:15000)&&ab(o.player.yaw)<1e6f&&ab(o.player.pitch)<2&&ab(o.bank)<8&&len(o.velocity)<780;
 }
 void storeGround(int who){
  User u=who?guest:user;
@@ -58,7 +58,7 @@ static bool trafficSpace(V p,V h){
 static bool room06(const State& a,int who){
  float l=length(a.model),s=span(a.model),r=fleet[a.model].spec.radius;
  V p=a.p;auto q=a.orient();
- if(ab(p.x)>5800||ab(p.z)>5800||p.y>1190)return false;
+ if(ab(p.x)>5800||ab(p.z-(merseyMode?merseyOrigin.z:0))>(merseyMode?4790:5800)||p.y>1190)return false;
  if(a.grounded){
   if(ab(p.z-3990)>.5f||ab(p.x)>515)return false;
   if(ab(runway(p,12)-(p.y-fleet[a.model].spec.height-.07f))>.16f)return false;

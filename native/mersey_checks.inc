@@ -21,7 +21,7 @@ static void menu(){
   Menu::act(Menu::DEST+i);tick();eventCount=0;
   bool car=i>=55&&i<83;
   logline("HAVEN DEST index=%d mode=%d grounded=%d place=%d x=%.2f y=%.2f z=%.2f",i,user.mode,user.grounded,activeDistrict(),user.eye.x,user.eye.y,user.eye.z);
-  check((i>=91?skiptonMode:merseyMode)&&(!car||user.mode==2),"travel mode");
+  check((i>=91?skiptonMode:merseyMode)&&(car?user.mode==2:user.mode==1),"travel mode");
  }
  Menu::act(Menu::HAVEN);tick();check(merseyMode,"return from Skipton");
  logline("HAVEN MENU PASS");
@@ -34,6 +34,10 @@ static Camera vista(int n){
  }
  float d=mn(19.f,mx(12.f,height*1.06f)),up=height*.38f;
  if(n>=40){d=mx(36.f,height);up=height*.55f;}
+ if(n==42||n==51||n==52||n==53||n==48){
+  auto view=look(f.at(8,n==42?10:5,-15),f.at(0,n==42?19:n==48?13:7,9));
+  view.tanHalfY=n==42?.93f:.74f;return view;
+ }
  if(n==41)return look(f.at(46,14,-19),f.at(0,7,54));
  if(n==43)return look(f.at(-68,28,-92),f.at(0,6,32));
  if(n==44||n==45)return look(f.at(69,27,-26),f.at(0,4,47));
@@ -59,6 +63,11 @@ static void catalogue(){
   if(n<40){
    auto f=a.f;float setback=HighStreet::MerseyKit::plot(n,id,true).setback();
    sprintf(label,"inside-%02d",n);BellQA::frame(look(f.at(0,1.64f,setback+.5f),f.at(.75f,1.33f,setback+6)),label);
+  }else {
+   static constexpr V eye[]={{0,1.73f,23},{6.32f,1.79f,6},{0,1.77f,6},{0,1.73f,24},{-42,1.77f,8},{0,1.71f,52},{0,1.76f,18.08f},{0,1.78f,5},{.25f,1.78f,18.65f},{1,1.78f,7},{-3,1.77f,16},{0,1.75f,7},{0,1.77f,14},{0,1.77f,13},{0,1.83f,23}};
+   static constexpr V goal[]={{-4,1.4f,31},{6,5,35},{0,5.79f,22},{-9,2.3f,35},{-47,2,17},{6,1.2f,57},{-2,1.3f,25},{9,2.3f,16},{-2,1.5f,24},{21,3,23},{0,5,27},{-4,1.2f,12},{0,3,35},{1,3,24},{0,1.58f,28}};
+   auto p=eye[n-40],q=goal[n-40];auto room=look(a.f.at(p.x,p.y,p.z),a.f.at(q.x,q.y,q.z));
+   room.tanHalfY=.667f;sprintf(label,"inside-%02d",n);BellQA::frame(room,label);
   }
   int hits=bringDown(id),peak=0,changes=0;
   for(int j=0;j<87;j++){
@@ -73,6 +82,33 @@ static void catalogue(){
   logline("HAVEN CASE item=%d owner=%d rows=%d hits=%d peak=%d changed=%d checks=%d waves=%d releases=%d standing=%d largest=%.2f fps=%.2f ok=%d",n,id,a.rows,hits,peak,changes,result.checks,result.waves,result.releases,result.standing,result.largest,fps,ok);
  }
  logline("HAVEN COVERAGE passed=%d attempted=%d",passed,end-begin);
+}
+static void airService(){
+ Menu::act(Menu::HAVEN);tick();
+ namespace A=Flight::Airline;
+ // Sweep the complete service clock including touchdown and taxi, using the
+ // live queue, then set up one landing and one departure for the gallery.
+ int departures=0,landings=0;
+ for(int j=0;j<402*60;j++)A::advance(1.f/60,Flight::plane,Flight::second);
+ for(auto& r:A::live.route){departures+=r.departures;landings+=r.landings;}
+ logline("HAVEN SCHEDULE seconds=402 takeoffs=%d landings=%d",departures,landings);
+ check(departures>0&&landings>0,"airport traffic");
+ for(int i=0;i<2;i++){
+  A::seek(0,i?230:23);auto& jet=A::live.jets[0];V p=jet.p;
+  auto c=look(p+V{38,10,56},p);c.tanHalfY=.34f;BellQA::frame(c,i?"landing":"takeoff");
+ }
+ A::reset();Menu::act(Menu::DEST+83);tick();
+ logline("HAVEN VECTOR range=%.2f grounded=%d",len(user.eye-Flight::plane.p),user.grounded);
+ streetVehicleToggle();check(Flight::active(),"board on runway");
+ for(int i=0;i<480;i++){
+  auto& a=Flight::plane;a.thrust=1;
+  a.pitchStick=a.grounded?1.f:clamp(2.7f*(.314f-a.pitch)-.49f*a.pitchRate,.046f,.52f);
+  tick();eventCount=0;
+ }
+ auto& jet=Flight::plane;
+ logline("HAVEN FLIGHT speed=%.2f y=%.2f x=%.2f z=%.2f crashed=%d grounded=%d",len(jet.v),jet.p.y,jet.p.x,jet.p.z,jet.crashed,jet.grounded);
+ check(!jet.crashed&&!jet.grounded&&jet.p.y>5&&jet.p.z>7500,"actual Kingshaven flight");
+ BellQA::frame(look(jet.p+V{21,9,26},jet.p),"vector-flight");
 }
 static void persistence(){
  Menu::act(Menu::HAVEN);tick();

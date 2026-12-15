@@ -92,6 +92,8 @@ static void havenAirChecks(){
  for(int k=0;k<=8;k++){
   V probe=a.p+q.rotate({k*2.f,90,0});
   float top=floorY(probe,100);
+  logline("HAVEN runway %d probe x=%.3f y=%.3f z=%.3f top=%.3f",k,probe.x,probe.y,probe.z,top);
+  if(!(top>-.21f&&top<.35f))query({probe.x,top,probe.z},{.01f,.05f,.01f},[&](int i){auto& b=boxes[i];logline("RUNWAY obstruction row=%d owner=%u at=%.3f,%.3f,%.3f size=%.3f,%.3f,%.3f",i,b.group,b.p.x,b.p.y,b.p.z,b.s.x,b.s.y,b.s.z);});
   BellQA::check(top>-.21f&&top<.35f,"clear runway and approach to parked Vector");
  }
  auto hit=[&](V p,float r){return F::airportHit(a.p+q.rotate(p),r);};

@@ -510,6 +510,7 @@ extern "C" void mainCRTStartup(){
  #if __has_include("mersey_air_checks.inc")
  else if(opt("--haven-air"))havenAirChecks();
 #endif
+ else if(opt("--haven-service"))HavenQA::airService();
  else if(opt("--haven-menu"))HavenQA::menu();
  else if(opt("--haven-save"))HavenQA::persistence();
  else if(opt("--haven-catalogue"))HavenQA::catalogue();

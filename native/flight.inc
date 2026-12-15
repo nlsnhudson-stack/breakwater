@@ -988,10 +988,12 @@ static void bodyStep(float dt){
  }else a.grounded=0;
  }
  a.p=next;
- if(ab(a.p.x)>5910||ab(a.p.z)>5910||a.p.y>1250){
-  a.p.x=clamp(a.p.x,-5900,5900);a.p.z=clamp(a.p.z,-5900,5900);a.p.y=mn(a.p.y,1245);
-  a.yaw=atan2f(-a.p.x,a.p.z);a.pitch=mn(0,a.pitch);a.v=forward(a.yaw,a.pitch)*len(a.v);
-  if(a.pilot)notice("London boundary    /    Turning back");
+ // Bounds follow the selected world, including the runway at z=8264.
+ const float centreZ=merseyMode?merseyOrigin.z:0,limitZ=merseyMode?4880.f:5900.f;
+ if(ab(a.p.x)>5910||ab(a.p.z-centreZ)>limitZ+10||a.p.y>1250){
+  a.p.x=clamp(a.p.x,-5900,5900);a.p.z=clamp(a.p.z,centreZ-limitZ,centreZ+limitZ);a.p.y=mn(a.p.y,1245);
+  a.yaw=atan2f(-a.p.x,a.p.z-centreZ);a.pitch=mn(0,a.pitch);a.v=forward(a.yaw,a.pitch)*len(a.v);
+  if(a.pilot)notice(merseyMode?"Kingshaven boundary    /    Turning back":"London boundary    /    Turning back");
  }
  if(a.pilot&&a.crashed&&!a.cockpit){
   a.viewYaw=heading-a.yaw;a.viewPitch=elevation-(a.pitch*.68f-.24f);
