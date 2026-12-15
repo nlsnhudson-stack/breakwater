@@ -13,12 +13,22 @@ static int length, fixture, firstRow, built;
 static int havenBase,havenRows;
 static U* havenTapers;static int* havenKeys;
 static U* tapers;
-U taper(int row){if(row>=havenBase&&row-havenBase<havenRows)return havenTapers[row-havenBase];return tapers&&row>=firstRow&&row-firstRow<built?tapers[row-firstRow]:0u;}
+#ifdef LONDON_BOROUGHS
+static U* londonTapers;static int* londonKeys;
+#endif
+U taper(int row){
+#ifdef LONDON_BOROUGHS
+ if(row>=londonBase&&row-londonBase<londonRows)return londonTapers[row-londonBase];
+#endif
+ if(row>=havenBase&&row-havenBase<havenRows)return havenTapers[row-havenBase];return tapers&&row>=firstRow&&row-firstRow<built?tapers[row-firstRow]:0u;}
 // Keep each freestanding item on its real storey for load transfer and
 // ordinary recuts. This additional key lets a severed leg release only its
 // own chair. Nested chairs use their own key, separate from the table.
 static int* furnitureKeys;
 static int furnitureKey(int row){
+#ifdef LONDON_BOROUGHS
+ if(row>=londonBase&&row-londonBase<londonRows)return londonKeys[row-londonBase];
+#endif
  if(row>=havenBase&&row-havenBase<havenRows)return havenKeys[row-havenBase];
  return furnitureKeys&&row>=firstRow&&row-firstRow<built?furnitureKeys[row-firstRow]:0;
 }
@@ -50,6 +60,9 @@ struct F {
  F item()const{F a=*this;a.group=U(++fixture*100);a.kind=street;return a;}
  F owner(int id,int level=0)const{F a=*this;a.group=U(id*100+level);return a;}
  void b(float x,float y,float z,float w,float h,float d,U rgb,U mat=0)const{
+  #ifdef LONDON_BOROUGHS
+  if(out&&out==boxes+londonBase&&londonBase&&length>=londonCapacity)fail("London extension capacity");
+  #endif
   if(out)out[length]={at(x,y+.5f*h,z),dx?V{w,h,d}:V{d,h,w},rgb,group,kind|mat};
   ++length;
  }
@@ -199,7 +212,7 @@ void addHaven(int start){
  int bellFirst=firstRow,bellLength=length,bellFixture=fixture;
  firstRow=start;out=boxes+start;tapers=havenTapers;furnitureKeys=havenKeys;
  length=0;generateHaven();
- if(length!=havenRows||fixture>=170000)fail("Kingshaven layout count");
+ if(length!=havenRows||fixture>=160000)fail("Kingshaven layout count");
  logline("HAVEN rows=%d fixtures=%d",length,fixture-95000);
  firstRow=bellFirst;length=bellLength;fixture=bellFixture;out=bellOut;tapers=bellRoofs;furnitureKeys=bellTags;
 }

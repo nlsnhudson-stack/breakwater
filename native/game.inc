@@ -313,7 +313,11 @@ void replayStart(bool load,bool fast){
    bool ok=valid(f)&&get(f,&data,sizeof data)&&
     (data.tag==0x42574336||data.tag==0x42574337||data.tag==0x42574338)&&
     (data.tag==0x42574338?footerOk:true)&&
-    data.hash==(mapIdentity())&&data.count<=8192&&data.ticks<6048000&&
+    (data.hash==mapIdentity()
+    #ifdef LONDON_BOROUGHS
+     ||(!streetMode&&londonBase&&data.hash==oldLondonHash)
+    #endif
+    )&&data.count<=8192&&data.ticks<6048000&&
     get(f,temp,data.count*sizeof(Command))&&
     Flight::readState(f,data.tag==0x42574336)&&motorRead(f)&&Holiday::read(f)&&
     (data.tag!=0x42574338||(Fire06::readPending(f)&&Marine::read(f,path)));
@@ -516,7 +520,7 @@ void leaveStreet(){
  if(!streetMode)return;
  if(user.mode==2)streetParkCar();
  Marine::release();
- bool holidayTown=merseyMode;streetMode=false;streetVehicleReset();merseyMode=skiptonMode=false;Flight::reset();passengerCar=false;
+ bool holidayTown=merseyMode;Marine::region(false);streetMode=false;streetVehicleReset();merseyMode=skiptonMode=false;Flight::reset();passengerCar=false;
  if(holidayTown)Holiday::reset(false);
  if(split){guest={{-158,49,316},-.59f,-.17f,0,0,0,false};Actors::guest=guest.eye;}
 }
@@ -541,7 +545,7 @@ static void visitRegion(bool yorkshire,V eye,V toward,const char* name){
  bool change=yorkshire?!skiptonMode:!merseyMode;
  if(Flight::active())Flight::leave();
  if(change){
-  leaveStreet();skiptonMode=yorkshire;merseyMode=!yorkshire;streetMode=true;
+  leaveStreet();Marine::region(!yorkshire);skiptonMode=yorkshire;merseyMode=!yorkshire;streetMode=true;
   if(merseyMode)Holiday::reset(false);
   Flight::reset();streetVehicleReset();
  }else if(user.mode==2)streetParkCar();

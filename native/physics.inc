@@ -148,6 +148,9 @@ namespace StreetBreak {
 static bool active;
 static bool source(int row){
  #ifdef LONDON_PLUS
+ #ifdef LONDON_BOROUGHS
+ if(londonLots&&row>=londonLots&&row<streetFirst)return true;
+ #endif
  return streetFirst>0&&row>=streetFirst&&row<skiptonFirst;
  #else
  return false;

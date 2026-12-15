@@ -48,6 +48,15 @@ static int prefix(int* a,int n){
 int ownerCount;
 U cityHash;
 int sourceCount,streetFirst;
+#ifdef LONDON_BOROUGHS
+constexpr int londonCapacity=6200000;
+int londonBase,londonRows,londonLots;
+B* londonBuried;
+U oldLondonHash;
+namespace HighStreet {void appendLondon();}
+#else
+constexpr int londonCapacity=0;
+#endif
 U streetHash,merseyHash,skiptonHash;
 int havenFirstRow,skiptonFirst;
 static U mapIdentity(){return merseyMode?merseyHash:skiptonMode?skiptonHash:streetMode?streetHash:cityHash;}
@@ -73,11 +82,14 @@ void loadCity(){
  nbox+=ClutterHouses::extra();
  const int bellCount=HighStreet::extra(),apronCount=StreetField::layout(nullptr);
  const int havenCount=HighStreet::countHaven(),skipCount=117950148/sizeof(Box);
- boxes=make<Box>(nbox+bellCount+apronCount+havenCount+skipCount);if(!get(file,boxes,bytes))fail("Read London");closef(file);
+ boxes=make<Box>(nbox+bellCount+apronCount+havenCount+skipCount+londonCapacity);if(!get(file,boxes,bytes))fail("Read London");closef(file);
  #ifdef STREET_KIT
  Streets::append();
  #endif
  ClutterHouses::append();
+ #ifdef LONDON_BOROUGHS
+ HighStreet::appendLondon();
+ #endif
  streetFirst=nbox;nbox+=bellCount+apronCount;
  HighStreet::append(streetFirst,streetOrigin);
  if(StreetField::layout(boxes+streetFirst+bellCount)!=apronCount)fail("airfield row count");
@@ -102,6 +114,9 @@ void loadCity(){
   const Box& b=boxes[r];
   U id=b.group/100;
   if(id&&id<OWNER_MAX){ownerStart[id]++;if(ownerStart[id]==1)++ownerCount;}
+  #ifdef LONDON_BOROUGHS
+  if(r==londonBase)oldLondonHash=cityHash;
+  #endif
   U& digest=r<streetFirst?cityHash:r<havenFirstRow?streetHash:r<skiptonFirst?merseyHash:skiptonHash;
   digest=(digest^b.group^b.flags^b.rgb^U(int(b.p.x*10))) * 16777619u;
   if(r>=streetFirst){

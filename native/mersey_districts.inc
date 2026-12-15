@@ -33,7 +33,7 @@ static void auditFront(F f,int first,int id,int t){
 }
 static void plot(F f,int t,bool canonical=false){
  int id=70000+buildingN++;
- if(id>=94000)fail("housing allocation");
+ if(id>=92000)fail("housing allocation");
 #ifdef HAVEN_CARTOGRAPHY
  cartographicTypes[id-70000]=t;
 #endif

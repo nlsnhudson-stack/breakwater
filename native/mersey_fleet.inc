@@ -38,6 +38,15 @@ static bool relevant(){
  return false;
 }
 static void release(){fleet.seat={};throttle=rudder=0;brake=false;}
+// London and Kingshaven use different lane IDs. Store the inactive
+// fleet while travelling so no wreck or driver crosses a map boundary.
+static Fleet inactive;
+static bool inHaven;
+static void region(bool haven){
+ if(inHaven==haven)return;
+ release();Fleet previous=fleet;fleet=inactive;inactive=previous;
+ inHaven=haven;stamp=-1;Hull::clear();
+}
 static void reset(){release();fleet={};stamp=-1;Hull::clear();}
 static Helm::Motion scheduled(int j,int tick){
  if(!merseyMode)return Thames::scheduled(j);

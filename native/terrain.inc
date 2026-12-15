@@ -390,6 +390,10 @@ static void cover(float t){
   V d=at-camera.eye;float sq=dot(d,d);
   if(sq>94*94||!inView(d,18,sq))continue;
   for(U q=page.first;q<page.first+page.count;q++){
+   #ifdef LONDON_BOROUGHS
+   int original=firstRoot+q;
+   if(londonBuried&&(londonBuried[original/8]&(1<<(original%8))))continue;
+   #endif
    auto& b=boxes[firstRoot+q];V v=b.p-camera.eye;float dist=len(v);
    if(dist>=74||!inView(v,.8f,dist*dist))continue;
    float h=b.s.y;V p=b.p-V{0,h*.5f,0};

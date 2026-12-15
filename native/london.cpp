@@ -2,6 +2,7 @@
 #include "screen.inc"
 namespace Terrain{bool hide(int,V);bool ignore(int);}
 #define LONDON_PLUS 1
+#define LONDON_BOROUGHS 1
 constexpr V streetOrigin={0,0,5376};
 bool streetMode,merseyMode,skiptonMode;
 constexpr V merseyOrigin={0,0,11264},skiptonOrigin={0,0,-13312};
@@ -24,6 +25,7 @@ static inline U facadeInk(const Box& b){
 #include "renderer.inc"
 #include "furniture.inc"
 #include "clutter_houses.inc"
+#include "london_boroughs.inc"
 #include "coach.inc"
 namespace Audio {void parkedFlash(V);}
 #include "actors.inc"
@@ -429,6 +431,7 @@ namespace Live {
 #include "mersey_checks.inc"
 #include "mersey_boat_checks.inc"
 #include "thames_checks.inc"
+#include "london_borough_checks.inc"
 #include "mersey_santa_checks.inc"
 #if __has_include("mersey_air_checks.inc")
 #include "mersey_air_checks.inc"
@@ -593,6 +596,7 @@ extern "C" void mainCRTStartup(){
  if(!isTest)play();
  #endif
  #if __has_include("mersey_air_checks.inc")
+ else if(opt("--boroughs"))BoroughQA::run();
  else if(opt("--thames-boats"))ThamesQA::run();
  else if(opt("--haven-boats"))FleetQA::run();
  else if(opt("--haven-air"))havenAirChecks();
