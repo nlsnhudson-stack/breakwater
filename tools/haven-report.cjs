@@ -154,7 +154,8 @@ for (const name of [
   'clutter','cars','review','menu','transit','motor-save','slots','save','fire','air','service',
   'original-maps','places','santa','bell-fire','bell-stream','bell-sound','bell-input','bell-impacts',
   'bell-car-settings','bell-fun','bell-plough','visibility06','persistence07','dense06','cinematic06',
-  'fracture06','holiday','bell-motors'
+  'fracture06','holiday','bell-motors',
+  'boroughs-old','boroughs','thames','boats','showcase','respawn','cabin','london-old','london','boating','sailing'
 ]) expected.set(name, null);
 
 const traceNames = fs.existsSync(traceDir) ? fs.readdirSync(traceDir)

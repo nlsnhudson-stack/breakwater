@@ -67,11 +67,12 @@ const capture = (view,n)=>gallery + view + '-' + String(n).padStart(2,'0') + '.p
 const entries = [...buildings,...landmarks].map((x,i)=>{
   const type = i<40 ? 'building' : 'landmark';
   const test = trials.get(i);
-  assert(test?.fps>0 && test.rows>0 && Number.isInteger(test.ok));
+  assert(test?.fps>0 && test.rows>0 && test.ok===1,'Failed structural check for '+x.name);
   let variation = 'One authored site with a fixed silhouette.';
   if (i<40) variation = 'The plot seed sets façade tint and can widen or narrow the front by up to 36 cm.';
   if (i<9) variation += ' Garden boundaries alternate between hedges and rails. Selected homes have scaffolding.';
-  if (x.id==='skyscraper') variation += ' Height varies from 23 to 40 storeys.';
+  const height={'low-office':'3 to 5','office-tower':'10 to 14',skyscraper:'20 to 28'}[x.id];
+  if (height) variation += ' Height varies from '+height+' storeys.';
   return {...x,id:type+'-'+x.id,type,directoryIndex:i,menu:labels[i],variation,
     status:test.ok?'Destruction trial passed':'Destruction trial failed',
     evidence:{run:placeRun,test,images:{Exterior:capture('place',i),[i<40?'Interior':'On site']:capture('inside',i),Damage:capture('break',i)}}};
@@ -121,7 +122,54 @@ for (const [run,log] of [[placeRun,places],[carRun,cars],[perfRun,perf],[propRun
 }
 assert.equal(samples.size,39);
 assert.equal(new Set(Object.values(runs).map(x=>x.worldRows)).size,1,'regenerate with a matching city build');
-const catalogue = {name:'Kingshaven',notes,runs,benchmark,views,entries};
+// Keep the established 122 addresses stable. Watercraft and new London
+// destinations are an additional register, with their own tests and menus.
+function extraSites(){
+ const london=read(trace('kh-boroughs')), boats=read(trace('kh-boats')), thames=read(trace('kh-thames'));
+ const helm=records(boats,'BOAT HELM','type'), flood=records(boats,'BOAT FLOOD','type');
+ const breaks=records(boats,'BOAT BREAK','type'), rises=records(boats,'BOAT STERN','type');
+ const hulls=records(boats,'HAVEN OCEAN','type');
+ const locations=records(london,'LONDON REGENT','owner');
+ const cinema=locations.get(92000);
+ assert(cinema?.hits>0&&cinema.changed>0&&cinema.peak>0&&cinema.fps>0);
+ assert.match(boats,/BOAT PASS 9 classes 18 deck stops/);
+ assert.match(thames,/THAMES HARBOUR PASS moorings=3 rooms=18/);
+ const image=name=>{let file=gallery+name+'.png';assert(fs.existsSync(file),file);return file};
+ const sites=[{id:'london-regent',type:'cinema',name:'Regent Cinema',menu:'Play London / Regent Cinema',
+  interior:'Ticket desks, sweet bar, projection room and nine raked rows of 19 seats. The screen shows Tide at Seven.',
+  exterior:'1930s tiled picture palace, vertical illuminated sign, posters and canopy.',
+  variation:'Single authored frontage in London.',status:'Entry and destruction passed',
+  evidence:{run:'kh-boroughs',test:cinema,images:{Day:image('london-cinema'),Dusk:image('london-cinema-dusk'),Auditorium:image('london-screen'),Damage:image('london-cinema-break')}}}];
+ const names=JSON.parse('['+read('native/mersey_fleet.inc').match(/names\[\]=\{([^}]+)\}/)[1]+']');
+ const rooms=[...read('native/mersey_on_deck.inc').split('constexpr int count')[0].matchAll(/\{"([^"]+)",/g)].map(m=>m[1]);
+ assert.equal(rooms.length,18);assert.equal(names.length,9);
+ const shapes=['Low open hull','Fast motor hull','Commuter boat','Sightseeing boat','Short working hull','Flat freight deck','Multi-deck passenger ship','Container stacks and stern accommodation','Stern gantry and fishing gear'];
+ for(const [i,name] of names.entries()){
+  const motion=helm.get(i),water=flood.get(i);
+  assert(motion?.distance>1&&water?.sunk===1&&water.heel>0);
+  const images={Hull:image('boat-'+i),Helm:image('boat-'+i+'-helm'),Flood:image('boat-'+i+'-flood')};
+  const stops=i<6?[]:rooms.slice(6*(i-6),6*(i-5));
+  for(let k=0;k<stops.length;k++)images[stops[k]]=image('boat-'+i+'-room-'+(k+1));
+  if(i===6||i===7){assert(breaks.has(i)&&rises.get(i).height>0);images.Break=image('boat-'+i+'-break')}
+  if(i>=6)images.Thames=image('thames-harbour-'+i);
+  sites.push({id:'boat-'+name.toLowerCase().replaceAll(' ','-'),type:'vessel',name,directoryIndex:107+i,
+   interior:stops.join(', ')||'Helm view. No separate walkable room stops.',exterior:shapes[i],
+   variation:i<6?'Scheduled river hull on both maps.':'Kingshaven seagoing vessel and London berth.',
+   status:'Helm, collision, damage and sinking passed',
+   evidence:{run:'kh-boats',motion,water,panels:hulls.get(i)?.panels,fracture:breaks.get(i),stern:rises.get(i),images}});
+ }
+ const berths=records(thames.replaceAll('THAMES HARBOUR PASS','HARBOUR PASS'),'THAMES HARBOUR','type');
+ for(const [i,name] of ['Fish market','Thames Freight','Thames Terminal'].entries()){
+  const k=8-i,arrival=berths.get(k);assert.equal(arrival?.rooms,6);
+  sites.push({id:'thames-'+['market','cargo','terminal'][i],type:'quay',name,
+   interior:['Fish stalls and crate stacks','Loading bays and freight handling','Check-in desks, baggage counters and waiting areas'][i],
+   exterior:['Striped canopies and lifting gear','Gantry cranes and container stacks','Glazed terminal, clock and taxi bays'][i],
+   variation:'Single site on the original river wall.',status:'Boarding, disembarking and helm checks passed. No individual building destruction trial.',
+   evidence:{run:'kh-thames',arrival,images:{Overview:image('london-quay-'+i)}}});
+ }
+ return sites;
+}
+const catalogue = {name:'Kingshaven',notes,runs,benchmark,views,entries,supplement:extraSites()};
 
 const esc = value=>String(value).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
 function photo(file,label,name) {
@@ -170,7 +218,7 @@ article{padding:1.25rem 0;border-top:1px solid #435966;margin-top:1rem}
 td,th{padding:.55rem;text-align:right;border-bottom:1px solid #435966}td:first-child,th:first-child{text-align:left}td:nth-child(2){color:#ffcd81}
 </style></head><body>
 <header><small>BREAKWATER &nbsp; / &nbsp; FIELD GUIDE</small><h1>Kingshaven</h1>
-<p>Use M → Spawn and test in Kingshaven. See the <a href="centre.png">district plan</a>, <a href="layout.png">whole map</a> and <a href="report.html">detailed timing report</a>.</p><p>Find a place by its in-game name. Open a picture for the full capture or browse the <a href="../../catalogue.json">catalogue data</a>.</p></header>
+<p><a href="review.html">London, Kingshaven and the waterfront review</a></p><p>Use M → Spawn and test in Kingshaven. See the <a href="centre.png">district plan</a>, <a href="layout.png">whole map</a> and <a href="report.html">detailed timing report</a>.</p><p>Find a place by its in-game name. Open a picture for the full capture or browse the <a href="../../catalogue.json">catalogue data</a>.</p></header>
 <nav><a href="#views">Day &amp; dusk</a><a href="#performance">4K results</a><a href="#building">Buildings</a><a href="#landmark">Landmarks</a><a href="#vehicle">Vehicles</a><a href="#clutter">Street objects</a></nav>
 <section id="views"><h2>Day &amp; dusk</h2>
 ${views.map(x=>`<div class="photos">${photo(x.day,x.name+' · Day','Kingshaven')}${photo(x.dusk,x.name+' · Dusk','Kingshaven')}</div>`).join('\n')}</section>
@@ -187,7 +235,7 @@ ${section('clutter','Street objects',notes.clutter,samples.size ? propRun : null
 const links = new Set([...html.matchAll(/(?:href|src)="([^"]+)"/g)].map(m=>m[1]));
 for (const link of links) {
   if (link.startsWith('#')) assert(html.includes('id="'+link.slice(1)+'"'),link);
-  else if (link !== '../../catalogue.json' && link !== 'report.html') {
+  else if (link !== '../../catalogue.json' && link !== 'report.html' && link !== 'review.html') {
     assert(/^[a-z0-9-]+\.png$/.test(link),link);
     const header = Buffer.alloc(24);
     const fd = fs.openSync(gallery+link,'r');

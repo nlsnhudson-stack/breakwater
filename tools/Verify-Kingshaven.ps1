@@ -1,18 +1,23 @@
 # Verify the installed build on a private desktop. Never run tests in run/.
-param([ValidateSet('All','Scenes','Benchmarks','Regression','Report')][string]$Part='All')
+param([ValidateSet('All','Scenes','Benchmarks','Regression','Waterfront','Report')][string]$Part='All',[switch]$Candidate)
 $ErrorActionPreference='Stop'
 Push-Location "$PSScriptRoot/.."
 try {
  $qa=New-Item -Force -ItemType Directory native/obj/kingshavenQA
  $exe='native/run/Breakwater-London.exe'
- $hash=(Get-FileHash -LiteralPath $exe).Hash
  $copy=Join-Path $qa 'Breakwater-London.exe'
- Copy-Item -LiteralPath $exe -Destination $copy -Force
+ if($Candidate){
+  if($Part -eq 'Report'){throw 'Report verification requires the installed executable'}
+  $exe=$copy
+ }else{Copy-Item -LiteralPath $exe -Destination $copy -Force}
+ $hash=(Get-FileHash -LiteralPath $exe).Hash
  if((Get-FileHash -LiteralPath $copy).Hash -ne $hash){throw 'QA binary mismatch'}
  $dir=New-Item -ItemType Directory -Force screenshots/Kingshaven
  $before=New-Item -ItemType Directory -Force "$dir/before"
  function Invoke-HavenTrial([string]$TestName,[string]$Flags,[int]$Pixels=1920) {
   $tag="kh-$TestName"
+  # A failed attempt must never retain the stamp of an earlier success.
+  Set-Content -LiteralPath "native/traces/$tag.sha" -Value 'pending' -Encoding ascii
   $tail=& "$PSScriptRoot/Test-Kingshaven.ps1" -Label $tag -Options $Flags -Width $Pixels -Height ($Pixels*9/16)
   if($tail[-1] -ne 'Exit 0'){throw "Check $tag failed"}
   $result=Get-Content "native/traces/$tag.log" -Raw
@@ -20,8 +25,26 @@ try {
   if($testDiagnostics -match 'ERROR |HAVEN BLOCKED|failed=[1-9]|overflow=[1-9]'){throw "Check the $tag log"}
   & node tools/bell-screens.cjs --haven
   if($LASTEXITCODE){throw "Capture conversion failed for $tag"}
+  if((Get-FileHash -LiteralPath $copy).Hash -ne $hash){throw "QA executable changed during $tag"}
   Set-Content -Path "native/traces/$tag.sha" -Value $hash -Encoding ascii
   Write-Output "$tag passed"
+ }
+ if($Part -in 'All','Waterfront'){
+  New-Item -ItemType Directory -Force "$dir/before-rework" | Out-Null
+  Invoke-HavenTrial boroughs-old '--boroughs --legacy-boroughs'
+  Invoke-HavenTrial boroughs '--boroughs'
+  Invoke-HavenTrial thames '--thames-boats'
+  Invoke-HavenTrial boats '--haven-boats'
+  Invoke-HavenTrial showcase '--showcase'
+  Invoke-HavenTrial respawn '--respawn06' 1280
+  Invoke-HavenTrial cabin '--cabinkit06' 1280
+  Invoke-HavenTrial london-old '--borough-bench --seconds=4 --legacy-boroughs' 3840
+  foreach($name in 'walk','dusk','split','towers','collapse'){
+   Copy-Item -LiteralPath "$dir/london-$name.png" -Destination "$dir/before-rework" -Force
+  }
+  Invoke-HavenTrial london '--borough-bench --seconds=4' 3840
+  Invoke-HavenTrial boating '--haven-boats --boat-perf' 3840
+  Invoke-HavenTrial sailing '--thames-boats --boat-perf' 3840
  }
  if($Part -in 'All','Scenes'){
   Invoke-HavenTrial clutter '--haven-clutter' 1280
@@ -61,10 +84,12 @@ try {
    Invoke-HavenTrial $name "--$name" 1280
   }
  }
- if($Part -in 'All','Report'){
+ if(!$Candidate -and $Part -in 'All','Report'){
   & node tools/haven-catalogue.cjs
   if($LASTEXITCODE){throw 'Catalogue'}
   & node tools/haven-report.cjs
   if($LASTEXITCODE){throw 'Report'}
+  & node tools/estuary-report.cjs
+  if($LASTEXITCODE){throw 'London and Kingshaven review'}
  }
 } finally {Pop-Location}

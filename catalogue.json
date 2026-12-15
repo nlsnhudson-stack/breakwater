@@ -9,19 +9,19 @@
   "runs": {
     "kh-places": {
       "trace": "native/traces/kh-places.log",
-      "worldRows": 21943093
+      "worldRows": 22576413
     },
     "kh-cars": {
       "trace": "native/traces/kh-cars.log",
-      "worldRows": 21943093
+      "worldRows": 22576413
     },
     "kh-4k": {
       "trace": "native/traces/kh-4k.log",
-      "worldRows": 21943093
+      "worldRows": 22576413
     },
     "kh-clutter": {
       "trace": "native/traces/kh-clutter.log",
-      "worldRows": 21943093
+      "worldRows": 22576413
     }
   },
   "benchmark": {
@@ -30,63 +30,63 @@
     "stages": [
       {
         "stage": "day",
-        "frames": 845,
+        "frames": 849,
         "ticks": 360,
-        "seconds": 6.0048,
-        "fps": 140.72,
-        "cpu_submit_ms": 7.024,
-        "gpu_ms": 6.013,
-        "process_cores": 6.24,
-        "rssMiB": 2592.84,
-        "peakMiB": 2592.84,
+        "seconds": 6.0037,
+        "fps": 141.41,
+        "cpu_submit_ms": 6.985,
+        "gpu_ms": 6.018,
+        "process_cores": 6.16,
+        "rssMiB": 2768.59,
+        "peakMiB": 2768.59,
         "peakMoving": 0,
         "peakFlakes": 0,
         "events": 0
       },
       {
         "stage": "dusk",
-        "frames": 741,
+        "frames": 729,
         "ticks": 360,
-        "seconds": 6.0034,
-        "fps": 123.43,
-        "cpu_submit_ms": 7.506,
-        "gpu_ms": 7.38,
-        "process_cores": 5.93,
-        "rssMiB": 2611.6,
-        "peakMiB": 2611.6,
+        "seconds": 6.0014,
+        "fps": 121.47,
+        "cpu_submit_ms": 7.614,
+        "gpu_ms": 7.592,
+        "process_cores": 5.19,
+        "rssMiB": 2788.42,
+        "peakMiB": 2788.42,
         "peakMoving": 0,
         "peakFlakes": 0,
         "events": 0
       },
       {
         "stage": "split",
-        "frames": 619,
+        "frames": 618,
         "ticks": 360,
         "seconds": 6.0038,
-        "fps": 103.1,
-        "cpu_submit_ms": 9.633,
-        "gpu_ms": 6.45,
-        "process_cores": 5.78,
-        "rssMiB": 2628.62,
-        "peakMiB": 2651.31,
+        "fps": 102.94,
+        "cpu_submit_ms": 9.652,
+        "gpu_ms": 6.498,
+        "process_cores": 5.7,
+        "rssMiB": 2804.82,
+        "peakMiB": 2828.71,
         "peakMoving": 0,
         "peakFlakes": 0,
         "events": 0
       },
       {
         "stage": "collapse",
-        "frames": 834,
+        "frames": 816,
         "ticks": 360,
-        "seconds": 6.002,
-        "fps": 138.95,
-        "cpu_submit_ms": 7.111,
-        "gpu_ms": 5.298,
-        "process_cores": 6.06,
-        "rssMiB": 2674.34,
-        "peakMiB": 2674.34,
-        "peakMoving": 12671,
-        "peakFlakes": 1572036,
-        "events": 50877
+        "seconds": 6.0064,
+        "fps": 135.86,
+        "cpu_submit_ms": 7.269,
+        "gpu_ms": 5.535,
+        "process_cores": 6.5,
+        "rssMiB": 2853.03,
+        "peakMiB": 2853.03,
+        "peakMoving": 13140,
+        "peakFlakes": 1571892,
+        "events": 50891
       }
     ]
   },
@@ -185,14 +185,14 @@
           "owner": 70030,
           "rows": 555,
           "hits": 10,
-          "peak": 1595,
+          "peak": 1587,
           "changed": 382,
           "checks": 1,
           "waves": 1,
-          "releases": 1555,
+          "releases": 1547,
           "standing": 0,
           "largest": 2.09,
-          "fps": 160.96,
+          "fps": 172.59,
           "ok": 1
         },
         "images": {
@@ -219,14 +219,14 @@
           "owner": 70031,
           "rows": 990,
           "hits": 9,
-          "peak": 2578,
+          "peak": 2606,
           "changed": 807,
           "checks": 1,
           "waves": 1,
-          "releases": 2538,
+          "releases": 2564,
           "standing": 0,
-          "largest": 2.09,
-          "fps": 228.06,
+          "largest": 2.1,
+          "fps": 247.8,
           "ok": 1
         },
         "images": {
@@ -253,14 +253,14 @@
           "owner": 70032,
           "rows": 1204,
           "hits": 10,
-          "peak": 2859,
+          "peak": 2831,
           "changed": 959,
           "checks": 1,
           "waves": 1,
-          "releases": 2820,
+          "releases": 2791,
           "standing": 0,
-          "largest": 2.09,
-          "fps": 226.33,
+          "largest": 2.11,
+          "fps": 238.92,
           "ok": 1
         },
         "images": {
@@ -287,14 +287,14 @@
           "owner": 70033,
           "rows": 1854,
           "hits": 11,
-          "peak": 4397,
+          "peak": 4524,
           "changed": 1589,
           "checks": 1,
           "waves": 1,
-          "releases": 4162,
+          "releases": 4195,
           "standing": 0,
-          "largest": 2.09,
-          "fps": 196.98,
+          "largest": 2.12,
+          "fps": 223.81,
           "ok": 1
         },
         "images": {
@@ -321,14 +321,14 @@
           "owner": 70034,
           "rows": 1284,
           "hits": 12,
-          "peak": 3342,
+          "peak": 3331,
           "changed": 1028,
           "checks": 1,
           "waves": 1,
-          "releases": 3055,
+          "releases": 3047,
           "standing": 0,
           "largest": 2.09,
-          "fps": 207.79,
+          "fps": 220.78,
           "ok": 1
         },
         "images": {
@@ -355,14 +355,14 @@
           "owner": 70035,
           "rows": 1233,
           "hits": 12,
-          "peak": 3410,
+          "peak": 3313,
           "changed": 1057,
           "checks": 1,
           "waves": 1,
-          "releases": 3154,
+          "releases": 3144,
           "standing": 0,
-          "largest": 2.1,
-          "fps": 202.93,
+          "largest": 2.12,
+          "fps": 219.1,
           "ok": 1
         },
         "images": {
@@ -389,14 +389,14 @@
           "owner": 70036,
           "rows": 695,
           "hits": 12,
-          "peak": 1941,
+          "peak": 1947,
           "changed": 484,
           "checks": 1,
           "waves": 1,
-          "releases": 1896,
+          "releases": 1905,
           "standing": 0,
           "largest": 2.09,
-          "fps": 204.7,
+          "fps": 219.16,
           "ok": 1
         },
         "images": {
@@ -423,14 +423,14 @@
           "owner": 70037,
           "rows": 1397,
           "hits": 12,
-          "peak": 3578,
+          "peak": 3574,
           "changed": 1207,
           "checks": 1,
           "waves": 1,
-          "releases": 3536,
+          "releases": 3529,
           "standing": 0,
           "largest": 2.12,
-          "fps": 210.49,
+          "fps": 216.1,
           "ok": 1
         },
         "images": {
@@ -457,14 +457,14 @@
           "owner": 70038,
           "rows": 2429,
           "hits": 13,
-          "peak": 6511,
+          "peak": 6341,
           "changed": 2211,
           "checks": 1,
           "waves": 1,
-          "releases": 5603,
+          "releases": 5583,
           "standing": 0,
           "largest": 2.12,
-          "fps": 201.7,
+          "fps": 214.21,
           "ok": 1
         },
         "images": {
@@ -491,14 +491,14 @@
           "owner": 70068,
           "rows": 1492,
           "hits": 16,
-          "peak": 6614,
+          "peak": 6829,
           "changed": 1456,
           "checks": 1,
           "waves": 1,
-          "releases": 4869,
+          "releases": 4832,
           "standing": 0,
-          "largest": 2.1,
-          "fps": 181.62,
+          "largest": 2.07,
+          "fps": 186.4,
           "ok": 1
         },
         "images": {
@@ -525,14 +525,14 @@
           "owner": 70069,
           "rows": 5857,
           "hits": 14,
-          "peak": 20341,
+          "peak": 20271,
           "changed": 5745,
           "checks": 1,
           "waves": 1,
-          "releases": 17987,
+          "releases": 17893,
           "standing": 0,
           "largest": 2.12,
-          "fps": 194.37,
+          "fps": 162.46,
           "ok": 1
         },
         "images": {
@@ -559,14 +559,14 @@
           "owner": 70070,
           "rows": 2104,
           "hits": 14,
-          "peak": 9292,
+          "peak": 9320,
           "changed": 2053,
           "checks": 1,
           "waves": 1,
-          "releases": 6525,
+          "releases": 6512,
           "standing": 0,
           "largest": 2.11,
-          "fps": 181.07,
+          "fps": 171.14,
           "ok": 1
         },
         "images": {
@@ -593,14 +593,14 @@
           "owner": 70071,
           "rows": 1688,
           "hits": 18,
-          "peak": 7506,
+          "peak": 7528,
           "changed": 1580,
           "checks": 1,
           "waves": 1,
-          "releases": 5318,
+          "releases": 5320,
           "standing": 0,
           "largest": 2.09,
-          "fps": 174.56,
+          "fps": 183.52,
           "ok": 1
         },
         "images": {
@@ -627,14 +627,14 @@
           "owner": 70006,
           "rows": 1948,
           "hits": 11,
-          "peak": 3694,
+          "peak": 3685,
           "changed": 1471,
           "checks": 1,
           "waves": 1,
-          "releases": 3655,
+          "releases": 3644,
           "standing": 0,
           "largest": 2.11,
-          "fps": 170.08,
+          "fps": 176.85,
           "ok": 1
         },
         "images": {
@@ -661,14 +661,14 @@
           "owner": 70001,
           "rows": 1482,
           "hits": 11,
-          "peak": 3961,
+          "peak": 3903,
           "changed": 1252,
           "checks": 1,
           "waves": 1,
-          "releases": 3451,
+          "releases": 3479,
           "standing": 0,
           "largest": 2.07,
-          "fps": 172.88,
+          "fps": 178.17,
           "ok": 1
         },
         "images": {
@@ -695,14 +695,14 @@
           "owner": 70008,
           "rows": 2351,
           "hits": 12,
-          "peak": 2871,
+          "peak": 2858,
           "changed": 1565,
           "checks": 1,
           "waves": 1,
-          "releases": 2829,
+          "releases": 2816,
           "standing": 0,
-          "largest": 2.11,
-          "fps": 166.71,
+          "largest": 2.12,
+          "fps": 174.99,
           "ok": 1
         },
         "images": {
@@ -729,14 +729,14 @@
           "owner": 70010,
           "rows": 480,
           "hits": 13,
-          "peak": 2325,
-          "changed": 402,
+          "peak": 2265,
+          "changed": 403,
           "checks": 1,
           "waves": 1,
-          "releases": 1688,
+          "releases": 1686,
           "standing": 0,
-          "largest": 2.09,
-          "fps": 169.94,
+          "largest": 2.12,
+          "fps": 178.18,
           "ok": 1
         },
         "images": {
@@ -763,14 +763,14 @@
           "owner": 70011,
           "rows": 1495,
           "hits": 14,
-          "peak": 2423,
+          "peak": 2333,
           "changed": 1005,
           "checks": 1,
           "waves": 1,
-          "releases": 2256,
+          "releases": 2257,
           "standing": 0,
-          "largest": 2.1,
-          "fps": 174.08,
+          "largest": 2.11,
+          "fps": 169.66,
           "ok": 1
         },
         "images": {
@@ -797,14 +797,14 @@
           "owner": 70000,
           "rows": 1439,
           "hits": 10,
-          "peak": 4618,
-          "changed": 1279,
+          "peak": 4718,
+          "changed": 1280,
           "checks": 1,
           "waves": 1,
-          "releases": 3665,
+          "releases": 3673,
           "standing": 0,
-          "largest": 2.1,
-          "fps": 169.27,
+          "largest": 2.11,
+          "fps": 183.02,
           "ok": 1
         },
         "images": {
@@ -831,14 +831,14 @@
           "owner": 70003,
           "rows": 1198,
           "hits": 11,
-          "peak": 4117,
+          "peak": 4079,
           "changed": 997,
           "checks": 1,
           "waves": 1,
-          "releases": 3185,
+          "releases": 3195,
           "standing": 0,
-          "largest": 2.12,
-          "fps": 173.88,
+          "largest": 2.09,
+          "fps": 179.75,
           "ok": 1
         },
         "images": {
@@ -865,14 +865,14 @@
           "owner": 70005,
           "rows": 1060,
           "hits": 11,
-          "peak": 4216,
+          "peak": 4444,
           "changed": 899,
           "checks": 1,
           "waves": 1,
-          "releases": 3147,
+          "releases": 3148,
           "standing": 0,
-          "largest": 2.1,
-          "fps": 175.05,
+          "largest": 2.11,
+          "fps": 179.32,
           "ok": 1
         },
         "images": {
@@ -899,14 +899,14 @@
           "owner": 70007,
           "rows": 796,
           "hits": 12,
-          "peak": 2263,
+          "peak": 2274,
           "changed": 675,
           "checks": 1,
           "waves": 1,
-          "releases": 2224,
+          "releases": 2237,
           "standing": 0,
-          "largest": 2.12,
-          "fps": 184.34,
+          "largest": 2.1,
+          "fps": 183.15,
           "ok": 1
         },
         "images": {
@@ -933,14 +933,14 @@
           "owner": 70002,
           "rows": 1262,
           "hits": 11,
-          "peak": 4001,
+          "peak": 4109,
           "changed": 1097,
           "checks": 1,
           "waves": 1,
-          "releases": 3303,
+          "releases": 3287,
           "standing": 0,
-          "largest": 2.1,
-          "fps": 187.22,
+          "largest": 2.12,
+          "fps": 182.21,
           "ok": 1
         },
         "images": {
@@ -967,14 +967,14 @@
           "owner": 70004,
           "rows": 968,
           "hits": 11,
-          "peak": 3888,
+          "peak": 4017,
           "changed": 842,
           "checks": 1,
           "waves": 1,
-          "releases": 2852,
+          "releases": 2883,
           "standing": 0,
-          "largest": 2.09,
-          "fps": 173.73,
+          "largest": 2.1,
+          "fps": 175.4,
           "ok": 1
         },
         "images": {
@@ -1001,14 +1001,14 @@
           "owner": 70009,
           "rows": 317,
           "hits": 12,
-          "peak": 2398,
-          "changed": 269,
+          "peak": 2321,
+          "changed": 275,
           "checks": 1,
           "waves": 1,
-          "releases": 1472,
+          "releases": 1461,
           "standing": 0,
-          "largest": 2.12,
-          "fps": 176.73,
+          "largest": 2.11,
+          "fps": 179.34,
           "ok": 1
         },
         "images": {
@@ -1021,28 +1021,28 @@
     {
       "id": "building-low-office",
       "name": "Low office",
-      "interior": "Three levels of workstations, filing cabinets, reception furniture and water coolers.",
+      "interior": "Three to five levels of workstations, filing cabinets, reception furniture and water coolers.",
       "exterior": "Hart and Co occupies a converted brick townhouse with sash windows, a pilastered entrance, twin dormers and a slate roof.",
       "status": "Destruction trial passed",
       "type": "building",
       "directoryIndex": 25,
       "menu": "Low office",
-      "variation": "The plot seed sets façade tint and can widen or narrow the front by up to 36 cm.",
+      "variation": "The plot seed sets façade tint and can widen or narrow the front by up to 36 cm. Height varies from 3 to 5 storeys.",
       "evidence": {
         "run": "kh-places",
         "test": {
           "item": 25,
           "owner": 70065,
-          "rows": 1339,
+          "rows": 2065,
           "hits": 13,
-          "peak": 5461,
-          "changed": 1215,
+          "peak": 8068,
+          "changed": 1941,
           "checks": 1,
           "waves": 1,
-          "releases": 4013,
+          "releases": 6100,
           "standing": 0,
           "largest": 2.07,
-          "fps": 180.97,
+          "fps": 182.97,
           "ok": 1
         },
         "images": {
@@ -1055,28 +1055,28 @@
     {
       "id": "building-office-tower",
       "name": "Office tower",
-      "interior": "A shipping exchange with a model steamer and radio desks below twelve floors of offices and meeting rooms.",
+      "interior": "A shipping exchange with a model steamer and radio desks below the offices and meeting rooms.",
       "exterior": "Shipping exchange with three-storey bands, projecting metal fins, glazed returns and a cluster of tapered roof blades.",
       "status": "Destruction trial passed",
       "type": "building",
       "directoryIndex": 26,
       "menu": "Office tower",
-      "variation": "The plot seed sets façade tint and can widen or narrow the front by up to 36 cm.",
+      "variation": "The plot seed sets façade tint and can widen or narrow the front by up to 36 cm. Height varies from 10 to 14 storeys.",
       "evidence": {
         "run": "kh-places",
         "test": {
           "item": 26,
           "owner": 70066,
-          "rows": 3016,
+          "rows": 3191,
           "hits": 16,
-          "peak": 16143,
-          "changed": 2961,
+          "peak": 17500,
+          "changed": 3136,
           "checks": 1,
           "waves": 1,
-          "releases": 11916,
+          "releases": 12763,
           "standing": 0,
-          "largest": 2.12,
-          "fps": 191.65,
+          "largest": 2.11,
+          "fps": 164.84,
           "ok": 1
         },
         "images": {
@@ -1089,28 +1089,28 @@
     {
       "id": "building-skyscraper",
       "name": "Skyscraper",
-      "interior": "A brass skyline relief, steel gates and island desk lead to workbenches, meeting suites and kitchens across 23 to 40 storeys.",
+      "interior": "A brass skyline relief, steel gates and island desk lead to workbenches, meeting suites and kitchens across 20 to 28 storeys.",
       "exterior": "Blue glass, continuous vertical fins and unequal faceted roof blades with a warning lamp above the tallest.",
       "status": "Destruction trial passed",
       "type": "building",
       "directoryIndex": 27,
       "menu": "Skyscraper",
-      "variation": "The plot seed sets façade tint and can widen or narrow the front by up to 36 cm. Height varies from 23 to 40 storeys.",
+      "variation": "The plot seed sets façade tint and can widen or narrow the front by up to 36 cm. Height varies from 20 to 28 storeys.",
       "evidence": {
         "run": "kh-places",
         "test": {
           "item": 27,
-          "owner": 70174,
-          "rows": 5642,
+          "owner": 70212,
+          "rows": 5619,
           "hits": 16,
-          "peak": 31164,
-          "changed": 5621,
+          "peak": 31024,
+          "changed": 5596,
           "checks": 1,
           "waves": 1,
-          "releases": 25967,
+          "releases": 25761,
           "standing": 0,
           "largest": 2.12,
-          "fps": 145.92,
+          "fps": 139.05,
           "ok": 1
         },
         "images": {
@@ -1137,14 +1137,14 @@
           "owner": 70067,
           "rows": 2497,
           "hits": 18,
-          "peak": 10528,
+          "peak": 10681,
           "changed": 2451,
           "checks": 1,
           "waves": 1,
-          "releases": 7635,
+          "releases": 7626,
           "standing": 0,
-          "largest": 2.09,
-          "fps": 192.08,
+          "largest": 2.11,
+          "fps": 178.67,
           "ok": 1
         },
         "images": {
@@ -1171,14 +1171,14 @@
           "owner": 70075,
           "rows": 1535,
           "hits": 16,
-          "peak": 6761,
+          "peak": 6813,
           "changed": 1422,
           "checks": 1,
           "waves": 1,
-          "releases": 4301,
+          "releases": 4281,
           "standing": 0,
-          "largest": 2.12,
-          "fps": 182.29,
+          "largest": 2.1,
+          "fps": 178.95,
           "ok": 1
         },
         "images": {
@@ -1205,14 +1205,14 @@
           "owner": 70076,
           "rows": 1317,
           "hits": 18,
-          "peak": 4973,
+          "peak": 4936,
           "changed": 1146,
           "checks": 1,
           "waves": 1,
-          "releases": 3420,
+          "releases": 3399,
           "standing": 0,
-          "largest": 2.08,
-          "fps": 180.13,
+          "largest": 2.12,
+          "fps": 178.95,
           "ok": 1
         },
         "images": {
@@ -1239,14 +1239,14 @@
           "owner": 70077,
           "rows": 884,
           "hits": 13,
-          "peak": 4199,
+          "peak": 4301,
           "changed": 833,
           "checks": 1,
           "waves": 1,
-          "releases": 3053,
+          "releases": 3009,
           "standing": 0,
-          "largest": 2.12,
-          "fps": 174.61,
+          "largest": 2.1,
+          "fps": 178.83,
           "ok": 1
         },
         "images": {
@@ -1273,14 +1273,14 @@
           "owner": 70064,
           "rows": 922,
           "hits": 11,
-          "peak": 6845,
+          "peak": 6760,
           "changed": 896,
           "checks": 1,
           "waves": 1,
-          "releases": 3701,
+          "releases": 3723,
           "standing": 0,
-          "largest": 2.12,
-          "fps": 182.16,
+          "largest": 2.09,
+          "fps": 188.64,
           "ok": 1
         },
         "images": {
@@ -1307,14 +1307,14 @@
           "owner": 70074,
           "rows": 775,
           "hits": 15,
-          "peak": 2775,
-          "changed": 675,
+          "peak": 2625,
+          "changed": 676,
           "checks": 1,
           "waves": 1,
-          "releases": 2269,
+          "releases": 2279,
           "standing": 0,
-          "largest": 2.12,
-          "fps": 177.97,
+          "largest": 2.1,
+          "fps": 182.12,
           "ok": 1
         },
         "images": {
@@ -1341,14 +1341,14 @@
           "owner": 70457,
           "rows": 441,
           "hits": 15,
-          "peak": 3207,
+          "peak": 3241,
           "changed": 409,
           "checks": 1,
           "waves": 1,
-          "releases": 1817,
+          "releases": 1831,
           "standing": 0,
-          "largest": 2.1,
-          "fps": 874.79,
+          "largest": 2.11,
+          "fps": 768.35,
           "ok": 1
         },
         "images": {
@@ -1375,14 +1375,14 @@
           "owner": 70545,
           "rows": 343,
           "hits": 11,
-          "peak": 3043,
+          "peak": 2932,
           "changed": 255,
           "checks": 1,
           "waves": 1,
-          "releases": 2065,
+          "releases": 2059,
           "standing": 0,
           "largest": 2.11,
-          "fps": 905.2,
+          "fps": 938.24,
           "ok": 1
         },
         "images": {
@@ -1409,14 +1409,14 @@
           "owner": 70073,
           "rows": 674,
           "hits": 24,
-          "peak": 4111,
+          "peak": 4025,
           "changed": 587,
           "checks": 1,
           "waves": 1,
-          "releases": 2508,
+          "releases": 2520,
           "standing": 0,
-          "largest": 2.09,
-          "fps": 178.89,
+          "largest": 2.12,
+          "fps": 184.47,
           "ok": 1
         },
         "images": {
@@ -1443,14 +1443,14 @@
           "owner": 70072,
           "rows": 824,
           "hits": 20,
-          "peak": 3201,
-          "changed": 734,
+          "peak": 3277,
+          "changed": 733,
           "checks": 1,
           "waves": 1,
-          "releases": 2721,
+          "releases": 2723,
           "standing": 0,
           "largest": 2.09,
-          "fps": 184.55,
+          "fps": 181.68,
           "ok": 1
         },
         "images": {
@@ -1477,14 +1477,14 @@
           "owner": 70454,
           "rows": 605,
           "hits": 14,
-          "peak": 2944,
-          "changed": 537,
+          "peak": 2872,
+          "changed": 538,
           "checks": 1,
           "waves": 1,
-          "releases": 1724,
+          "releases": 1718,
           "standing": 0,
           "largest": 2.12,
-          "fps": 898.44,
+          "fps": 925.56,
           "ok": 1
         },
         "images": {
@@ -1511,14 +1511,14 @@
           "owner": 70286,
           "rows": 959,
           "hits": 12,
-          "peak": 2044,
+          "peak": 2037,
           "changed": 920,
           "checks": 1,
           "waves": 1,
-          "releases": 1987,
+          "releases": 1994,
           "standing": 0,
-          "largest": 2.1,
-          "fps": 167.52,
+          "largest": 2.09,
+          "fps": 172.52,
           "ok": 1
         },
         "images": {
@@ -1545,14 +1545,14 @@
           "owner": 94000,
           "rows": 4833,
           "hits": 65,
-          "peak": 27103,
+          "peak": 26903,
           "changed": 4419,
           "checks": 1,
           "waves": 1,
           "releases": 18071,
           "standing": 0,
-          "largest": 2.12,
-          "fps": 282.08,
+          "largest": 2.11,
+          "fps": 279.87,
           "ok": 1
         },
         "images": {
@@ -1577,16 +1577,16 @@
         "test": {
           "item": 41,
           "owner": 94001,
-          "rows": 3796,
+          "rows": 6390,
           "hits": 56,
-          "peak": 33159,
-          "changed": 3776,
+          "peak": 41806,
+          "changed": 6370,
           "checks": 1,
           "waves": 1,
-          "releases": 25453,
+          "releases": 35854,
           "standing": 0,
           "largest": 2.12,
-          "fps": 179.55,
+          "fps": 181.76,
           "ok": 1
         },
         "images": {
@@ -1613,14 +1613,14 @@
           "owner": 94002,
           "rows": 6418,
           "hits": 100,
-          "peak": 42465,
+          "peak": 42579,
           "changed": 5860,
           "checks": 1,
           "waves": 1,
-          "releases": 24183,
+          "releases": 24063,
           "standing": 0,
           "largest": 2.12,
-          "fps": 174.92,
+          "fps": 137.94,
           "ok": 1
         },
         "images": {
@@ -1647,14 +1647,14 @@
           "owner": 94003,
           "rows": 3520,
           "hits": 108,
-          "peak": 49040,
-          "changed": 2763,
+          "peak": 48051,
+          "changed": 2765,
           "checks": 1,
           "waves": 1,
-          "releases": 22933,
+          "releases": 22961,
           "standing": 0,
           "largest": 2.12,
-          "fps": 702.81,
+          "fps": 603.06,
           "ok": 1
         },
         "images": {
@@ -1681,14 +1681,14 @@
           "owner": 94004,
           "rows": 3383,
           "hits": 161,
-          "peak": 25629,
+          "peak": 25743,
           "changed": 3343,
           "checks": 1,
           "waves": 1,
-          "releases": 24686,
+          "releases": 24809,
           "standing": 0,
           "largest": 2.12,
-          "fps": 1210.65,
+          "fps": 1000.43,
           "ok": 1
         },
         "images": {
@@ -1715,14 +1715,14 @@
           "owner": 94005,
           "rows": 2343,
           "hits": 68,
-          "peak": 8564,
+          "peak": 8632,
           "changed": 2339,
           "checks": 1,
           "waves": 1,
-          "releases": 8076,
+          "releases": 8119,
           "standing": 0,
           "largest": 2.12,
-          "fps": 1279.93,
+          "fps": 1140.02,
           "ok": 1
         },
         "images": {
@@ -1749,14 +1749,14 @@
           "owner": 94006,
           "rows": 1456,
           "hits": 17,
-          "peak": 6392,
-          "changed": 1260,
+          "peak": 6605,
+          "changed": 1259,
           "checks": 1,
           "waves": 1,
-          "releases": 5253,
+          "releases": 5293,
           "standing": 0,
           "largest": 2.12,
-          "fps": 193.5,
+          "fps": 194.15,
           "ok": 1
         },
         "images": {
@@ -1783,14 +1783,14 @@
           "owner": 94007,
           "rows": 1316,
           "hits": 26,
-          "peak": 18688,
-          "changed": 1007,
+          "peak": 18354,
+          "changed": 1006,
           "checks": 1,
           "waves": 1,
-          "releases": 8556,
+          "releases": 8630,
           "standing": 0,
           "largest": 2.12,
-          "fps": 198.77,
+          "fps": 188.41,
           "ok": 1
         },
         "images": {
@@ -1817,14 +1817,14 @@
           "owner": 94008,
           "rows": 1468,
           "hits": 12,
-          "peak": 9694,
+          "peak": 9733,
           "changed": 1414,
           "checks": 1,
           "waves": 1,
-          "releases": 7612,
+          "releases": 7633,
           "standing": 0,
-          "largest": 2.12,
-          "fps": 166.77,
+          "largest": 2.11,
+          "fps": 167.46,
           "ok": 1
         },
         "images": {
@@ -1851,14 +1851,14 @@
           "owner": 94009,
           "rows": 3342,
           "hits": 70,
-          "peak": 17640,
-          "changed": 3025,
+          "peak": 18141,
+          "changed": 3027,
           "checks": 1,
           "waves": 1,
-          "releases": 11411,
+          "releases": 11473,
           "standing": 0,
           "largest": 2.12,
-          "fps": 180.54,
+          "fps": 188.52,
           "ok": 1
         },
         "images": {
@@ -1885,14 +1885,14 @@
           "owner": 94010,
           "rows": 2477,
           "hits": 24,
-          "peak": 7867,
-          "changed": 2271,
+          "peak": 7701,
+          "changed": 2274,
           "checks": 1,
           "waves": 1,
-          "releases": 4912,
+          "releases": 4934,
           "standing": 0,
           "largest": 2.11,
-          "fps": 417.55,
+          "fps": 458.23,
           "ok": 1
         },
         "images": {
@@ -1919,14 +1919,14 @@
           "owner": 94011,
           "rows": 2781,
           "hits": 54,
-          "peak": 20789,
-          "changed": 2739,
+          "peak": 22257,
+          "changed": 2738,
           "checks": 1,
           "waves": 1,
-          "releases": 10739,
+          "releases": 10759,
           "standing": 0,
           "largest": 2.12,
-          "fps": 181.93,
+          "fps": 125.61,
           "ok": 1
         },
         "images": {
@@ -1953,14 +1953,14 @@
           "owner": 94012,
           "rows": 1745,
           "hits": 33,
-          "peak": 15728,
+          "peak": 15518,
           "changed": 927,
           "checks": 1,
           "waves": 1,
-          "releases": 9811,
+          "releases": 9939,
           "standing": 0,
-          "largest": 2.12,
-          "fps": 191.6,
+          "largest": 2.11,
+          "fps": 209.45,
           "ok": 1
         },
         "images": {
@@ -1987,14 +1987,14 @@
           "owner": 94013,
           "rows": 749,
           "hits": 25,
-          "peak": 23065,
+          "peak": 22792,
           "changed": 628,
           "checks": 1,
           "waves": 1,
-          "releases": 10559,
+          "releases": 10467,
           "standing": 0,
-          "largest": 2.12,
-          "fps": 317.61,
+          "largest": 2.06,
+          "fps": 214.82,
           "ok": 1
         },
         "images": {
@@ -2021,14 +2021,14 @@
           "owner": 94014,
           "rows": 2092,
           "hits": 111,
-          "peak": 3357,
+          "peak": 3329,
           "changed": 1752,
           "checks": 1,
           "waves": 1,
-          "releases": 3019,
+          "releases": 3023,
           "standing": 0,
           "largest": 2.11,
-          "fps": 156.91,
+          "fps": 160.27,
           "ok": 1
         },
         "images": {
@@ -2057,7 +2057,7 @@
           "triangles": 3132,
           "zones": "f0ffff",
           "speed": 3.89,
-          "fps": 141.06,
+          "fps": 137.87,
           "traffic": {
             "slot": 30,
             "model": "Hatchback",
@@ -2090,13 +2090,13 @@
           "triangles": 2976,
           "zones": "f0ffff",
           "speed": 3.66,
-          "fps": 156.36,
+          "fps": 155.84,
           "traffic": {
             "slot": 29,
             "model": "Saloon",
             "missing": 105910,
-            "pieces": 402,
-            "bodies": 222
+            "pieces": 474,
+            "bodies": 303
           }
         },
         "images": {
@@ -2123,7 +2123,7 @@
           "triangles": 3072,
           "zones": "f0ffff",
           "speed": 3.58,
-          "fps": 152.61,
+          "fps": 146.93,
           "traffic": {
             "slot": 32,
             "model": "Estate",
@@ -2156,13 +2156,13 @@
           "triangles": 3096,
           "zones": "f0ffff",
           "speed": 3.41,
-          "fps": 160.18,
+          "fps": 150.94,
           "traffic": {
             "slot": 35,
             "model": "SUV",
-            "missing": 104110,
-            "pieces": 311,
-            "bodies": 194
+            "missing": 104010,
+            "pieces": 255,
+            "bodies": 158
           }
         },
         "images": {
@@ -2189,7 +2189,7 @@
           "triangles": 3660,
           "zones": "f0cfff",
           "speed": 3.36,
-          "fps": 157.24,
+          "fps": 155.19,
           "traffic": {
             "slot": 39,
             "model": "Pickup",
@@ -2222,7 +2222,7 @@
           "triangles": 3552,
           "zones": "f0cbff",
           "speed": 3.23,
-          "fps": 178.81,
+          "fps": 178.18,
           "traffic": {
             "slot": 33,
             "model": "Van",
@@ -2255,7 +2255,7 @@
           "triangles": 3936,
           "zones": "f0ffff",
           "speed": 3.18,
-          "fps": 188.08,
+          "fps": 189.76,
           "traffic": {
             "slot": 36,
             "model": "Minibus",
@@ -2288,7 +2288,7 @@
           "triangles": 4164,
           "zones": "f0ffff",
           "speed": 3.46,
-          "fps": 191.07,
+          "fps": 196.08,
           "traffic": {
             "slot": 31,
             "model": "London taxi",
@@ -2321,7 +2321,7 @@
           "triangles": 9120,
           "zones": "ffffff",
           "speed": 2.62,
-          "fps": 148.23,
+          "fps": 145.49,
           "traffic": {
             "slot": 28,
             "model": "Double decker bus",
@@ -2354,7 +2354,7 @@
           "triangles": 8268,
           "zones": "f3ffff",
           "speed": 2.74,
-          "fps": 165.34,
+          "fps": 166.49,
           "traffic": {
             "slot": 34,
             "model": "Single decker bus",
@@ -2387,7 +2387,7 @@
           "triangles": 8520,
           "zones": "f3ffff",
           "speed": 2.77,
-          "fps": 168.19,
+          "fps": 164.32,
           "traffic": {
             "slot": 52,
             "model": "Coach",
@@ -2420,7 +2420,7 @@
           "triangles": 5016,
           "zones": "f0ffff",
           "speed": 4.19,
-          "fps": 149.09,
+          "fps": 145.51,
           "traffic": {
             "slot": 40,
             "model": "Police car",
@@ -2453,7 +2453,7 @@
           "triangles": 7632,
           "zones": "f0cbff",
           "speed": 3.27,
-          "fps": 153.36,
+          "fps": 149.77,
           "traffic": {
             "slot": 50,
             "model": "Ambulance",
@@ -2486,7 +2486,7 @@
           "triangles": 7188,
           "zones": "f0cbff",
           "speed": 2.77,
-          "fps": 164.54,
+          "fps": 165.18,
           "traffic": {
             "slot": 60,
             "model": "Fire engine",
@@ -2519,7 +2519,7 @@
           "triangles": 3156,
           "zones": "f0cfff",
           "speed": 4.44,
-          "fps": 148.66,
+          "fps": 144.98,
           "traffic": {
             "slot": 38,
             "model": "Sports car",
@@ -2552,7 +2552,7 @@
           "triangles": 3300,
           "zones": "f0cfff",
           "speed": 4.69,
-          "fps": 145.33,
+          "fps": 149.15,
           "traffic": {
             "slot": 72,
             "model": "Supercar",
@@ -2585,7 +2585,7 @@
           "triangles": 4320,
           "zones": "f0ffff",
           "speed": 3.18,
-          "fps": 145.1,
+          "fps": 142.52,
           "traffic": {
             "slot": 47,
             "model": "Classic car",
@@ -2618,7 +2618,7 @@
           "triangles": 2736,
           "zones": "f00bff",
           "speed": 4.01,
-          "fps": 134.74,
+          "fps": 145.99,
           "traffic": {
             "slot": 75,
             "model": "Convertible",
@@ -2651,13 +2651,13 @@
           "triangles": 3684,
           "zones": "f0ffff",
           "speed": 3.31,
-          "fps": 152.03,
+          "fps": 150.63,
           "traffic": {
             "slot": 44,
             "model": "4x4",
             "missing": 104010,
-            "pieces": 239,
-            "bodies": 126
+            "pieces": 222,
+            "bodies": 110
           }
         },
         "images": {
@@ -2684,7 +2684,7 @@
           "triangles": 6288,
           "zones": "f0cbff",
           "speed": 2.69,
-          "fps": 130,
+          "fps": 137.14,
           "traffic": {
             "slot": 56,
             "model": "Lorry / HGV",
@@ -2717,7 +2717,7 @@
           "triangles": 2940,
           "zones": "f0cfff",
           "speed": 2.97,
-          "fps": 140.88,
+          "fps": 145.15,
           "traffic": {
             "slot": 172,
             "model": "Tractor",
@@ -2750,7 +2750,7 @@
           "triangles": 2736,
           "zones": "f00bff",
           "speed": 2.04,
-          "fps": 147.72,
+          "fps": 155.13,
           "traffic": {
             "slot": 178,
             "model": "Caravan",
@@ -2783,7 +2783,7 @@
           "triangles": 3672,
           "zones": "f0ffff",
           "speed": 3.07,
-          "fps": 142.58,
+          "fps": 156.41,
           "traffic": {
             "slot": 61,
             "model": "Motorhome",
@@ -2816,7 +2816,7 @@
           "triangles": 8160,
           "zones": "f0cbff",
           "speed": 3.2,
-          "fps": 133.31,
+          "fps": 131,
           "traffic": {
             "slot": 64,
             "model": "Ice cream van",
@@ -2849,7 +2849,7 @@
           "triangles": 5064,
           "zones": "f0cbff",
           "speed": 3.15,
-          "fps": 158.34,
+          "fps": 155.31,
           "traffic": {
             "slot": 37,
             "model": "Delivery van",
@@ -2882,7 +2882,7 @@
           "triangles": 3468,
           "zones": "500bff",
           "speed": 4.34,
-          "fps": 144.89,
+          "fps": 141.13,
           "traffic": {
             "slot": 49,
             "model": "Motorbike",
@@ -2915,7 +2915,7 @@
           "triangles": 3264,
           "zones": "5003ff",
           "speed": 3.48,
-          "fps": 155.13,
+          "fps": 151.4,
           "traffic": {
             "slot": 63,
             "model": "Scooter",
@@ -2948,7 +2948,7 @@
           "triangles": 3144,
           "zones": "5003ff",
           "speed": 1.11,
-          "fps": 147.84,
+          "fps": 150.35,
           "traffic": {
             "slot": 66,
             "model": "Bicycle",
@@ -2985,7 +2985,7 @@
           "rows": 23,
           "hits": 34,
           "changed": 23,
-          "fps": 288.84,
+          "fps": 294.06,
           "ok": 1
         }
       }
@@ -3013,7 +3013,7 @@
           "rows": 10,
           "hits": 20,
           "changed": 10,
-          "fps": 510.16,
+          "fps": 486.1,
           "ok": 1
         }
       }
@@ -3041,7 +3041,7 @@
           "rows": 15,
           "hits": 11,
           "changed": 11,
-          "fps": 176.33,
+          "fps": 184.11,
           "ok": 1
         }
       }
@@ -3069,7 +3069,7 @@
           "rows": 20,
           "hits": 8,
           "changed": 8,
-          "fps": 212.37,
+          "fps": 210.65,
           "ok": 1
         }
       }
@@ -3097,7 +3097,7 @@
           "rows": 160,
           "hits": 43,
           "changed": 43,
-          "fps": 159.9,
+          "fps": 170.74,
           "ok": 1
         }
       }
@@ -3125,7 +3125,7 @@
           "rows": 202,
           "hits": 168,
           "changed": 168,
-          "fps": 179.53,
+          "fps": 182.81,
           "ok": 1
         }
       }
@@ -3153,7 +3153,7 @@
           "rows": 22,
           "hits": 22,
           "changed": 22,
-          "fps": 173.18,
+          "fps": 173.81,
           "ok": 1
         }
       }
@@ -3181,7 +3181,7 @@
           "rows": 15,
           "hits": 2,
           "changed": 2,
-          "fps": 183.43,
+          "fps": 182.58,
           "ok": 1
         }
       }
@@ -3209,7 +3209,7 @@
           "rows": 10,
           "hits": 8,
           "changed": 8,
-          "fps": 188.75,
+          "fps": 189.59,
           "ok": 1
         }
       }
@@ -3237,7 +3237,7 @@
           "rows": 53,
           "hits": 51,
           "changed": 51,
-          "fps": 811.89,
+          "fps": 846.5,
           "ok": 1
         }
       }
@@ -3265,7 +3265,7 @@
           "rows": 59,
           "hits": 59,
           "changed": 59,
-          "fps": 307.19,
+          "fps": 333.48,
           "ok": 1
         }
       }
@@ -3293,7 +3293,7 @@
           "rows": 29,
           "hits": 28,
           "changed": 28,
-          "fps": 199.58,
+          "fps": 193.79,
           "ok": 1
         }
       }
@@ -3321,7 +3321,7 @@
           "rows": 13,
           "hits": 28,
           "changed": 13,
-          "fps": 183.69,
+          "fps": 180.75,
           "ok": 1
         }
       }
@@ -3349,7 +3349,7 @@
           "rows": 1,
           "hits": 3,
           "changed": 1,
-          "fps": 258.48,
+          "fps": 264.82,
           "ok": 1
         }
       }
@@ -3377,7 +3377,7 @@
           "rows": 7,
           "hits": 5,
           "changed": 5,
-          "fps": 773.46,
+          "fps": 779.34,
           "ok": 1
         }
       }
@@ -3405,7 +3405,7 @@
           "rows": 1,
           "hits": 11,
           "changed": 1,
-          "fps": 277.93,
+          "fps": 276.18,
           "ok": 1
         }
       }
@@ -3433,7 +3433,7 @@
           "rows": 31,
           "hits": 5,
           "changed": 5,
-          "fps": 234.55,
+          "fps": 260.18,
           "ok": 1
         }
       }
@@ -3461,7 +3461,7 @@
           "rows": 2,
           "hits": 2,
           "changed": 2,
-          "fps": 221.07,
+          "fps": 223.6,
           "ok": 1
         }
       }
@@ -3489,7 +3489,7 @@
           "rows": 20,
           "hits": 30,
           "changed": 20,
-          "fps": 583.42,
+          "fps": 502.94,
           "ok": 1
         }
       }
@@ -3517,7 +3517,7 @@
           "rows": 10,
           "hits": 30,
           "changed": 10,
-          "fps": 666.77,
+          "fps": 520.98,
           "ok": 1
         }
       }
@@ -3545,7 +3545,7 @@
           "rows": 13,
           "hits": 15,
           "changed": 13,
-          "fps": 207.58,
+          "fps": 209.5,
           "ok": 1
         }
       }
@@ -3573,7 +3573,7 @@
           "rows": 69,
           "hits": 10,
           "changed": 8,
-          "fps": 233.38,
+          "fps": 243.61,
           "ok": 1
         }
       }
@@ -3601,7 +3601,7 @@
           "rows": 39,
           "hits": 26,
           "changed": 26,
-          "fps": 253.44,
+          "fps": 248.32,
           "ok": 1
         }
       }
@@ -3629,7 +3629,7 @@
           "rows": 42,
           "hits": 8,
           "changed": 8,
-          "fps": 205.07,
+          "fps": 203.53,
           "ok": 1
         }
       }
@@ -3657,7 +3657,7 @@
           "rows": 206,
           "hits": 196,
           "changed": 196,
-          "fps": 330.26,
+          "fps": 301.24,
           "ok": 1
         }
       }
@@ -3685,7 +3685,7 @@
           "rows": 19,
           "hits": 17,
           "changed": 17,
-          "fps": 243.18,
+          "fps": 236.74,
           "ok": 1
         }
       }
@@ -3713,7 +3713,7 @@
           "rows": 52,
           "hits": 52,
           "changed": 52,
-          "fps": 329.65,
+          "fps": 339.11,
           "ok": 1
         }
       }
@@ -3741,7 +3741,7 @@
           "rows": 112,
           "hits": 90,
           "changed": 90,
-          "fps": 549.9,
+          "fps": 558.76,
           "ok": 1
         }
       }
@@ -3769,7 +3769,7 @@
           "rows": 48,
           "hits": 1,
           "changed": 1,
-          "fps": 182.85,
+          "fps": 179.67,
           "ok": 1
         }
       }
@@ -3797,7 +3797,7 @@
           "rows": 10,
           "hits": 2,
           "changed": 1,
-          "fps": 180.61,
+          "fps": 182.77,
           "ok": 1
         }
       }
@@ -3825,7 +3825,7 @@
           "rows": 5,
           "hits": 4,
           "changed": 4,
-          "fps": 191.93,
+          "fps": 194.9,
           "ok": 1
         }
       }
@@ -3853,7 +3853,7 @@
           "rows": 11,
           "hits": 4,
           "changed": 2,
-          "fps": 642.46,
+          "fps": 570.22,
           "ok": 1
         }
       }
@@ -3881,7 +3881,7 @@
           "rows": 27,
           "hits": 18,
           "changed": 18,
-          "fps": 653.56,
+          "fps": 631.22,
           "ok": 1
         }
       }
@@ -3909,7 +3909,7 @@
           "rows": 6,
           "hits": 6,
           "changed": 6,
-          "fps": 802.14,
+          "fps": 785.39,
           "ok": 1
         }
       }
@@ -3937,7 +3937,7 @@
           "rows": 16,
           "hits": 11,
           "changed": 11,
-          "fps": 726,
+          "fps": 757.59,
           "ok": 1
         }
       }
@@ -3965,7 +3965,7 @@
           "rows": 86,
           "hits": 57,
           "changed": 45,
-          "fps": 205.91,
+          "fps": 209.24,
           "ok": 1
         }
       }
@@ -3993,7 +3993,7 @@
           "rows": 142,
           "hits": 142,
           "changed": 142,
-          "fps": 180.41,
+          "fps": 174.24,
           "ok": 1
         }
       }
@@ -4021,7 +4021,7 @@
           "rows": 13,
           "hits": 7,
           "changed": 7,
-          "fps": 161.94,
+          "fps": 160.87,
           "ok": 1
         }
       }
@@ -4049,8 +4049,476 @@
           "rows": 118,
           "hits": 53,
           "changed": 53,
-          "fps": 168.61,
+          "fps": 166.06,
           "ok": 1
+        }
+      }
+    }
+  ],
+  "supplement": [
+    {
+      "id": "london-regent",
+      "type": "cinema",
+      "name": "Regent Cinema",
+      "menu": "Play London / Regent Cinema",
+      "interior": "Ticket desks, sweet bar, projection room and nine raked rows of 19 seats. The screen shows Tide at Seven.",
+      "exterior": "1930s tiled picture palace, vertical illuminated sign, posters and canopy.",
+      "variation": "Single authored frontage in London.",
+      "status": "Entry and destruction passed",
+      "evidence": {
+        "run": "kh-boroughs",
+        "test": {
+          "owner": 92000,
+          "hits": 6,
+          "changed": 3698,
+          "peak": 544,
+          "fps": 419.57
+        },
+        "images": {
+          "Day": "screenshots/Kingshaven/london-cinema.png",
+          "Dusk": "screenshots/Kingshaven/london-cinema-dusk.png",
+          "Auditorium": "screenshots/Kingshaven/london-screen.png",
+          "Damage": "screenshots/Kingshaven/london-cinema-break.png"
+        }
+      }
+    },
+    {
+      "id": "boat-open-launch",
+      "type": "vessel",
+      "name": "Open launch",
+      "directoryIndex": 107,
+      "interior": "Helm view. No separate walkable room stops.",
+      "exterior": "Low open hull",
+      "variation": "Scheduled river hull on both maps.",
+      "status": "Helm, collision, damage and sinking passed",
+      "evidence": {
+        "run": "kh-boats",
+        "motion": {
+          "type": 0,
+          "id": 1,
+          "mass": 3.2,
+          "max": 18,
+          "speed": 11.293,
+          "start": 9.5,
+          "distance": 6.814,
+          "yaw": 0.850554
+        },
+        "water": {
+          "type": 0,
+          "time": 9.85,
+          "heel": 1.2319,
+          "depth": 3.834,
+          "water": 0.917,
+          "sunk": 1
+        },
+        "images": {
+          "Hull": "screenshots/Kingshaven/boat-0.png",
+          "Helm": "screenshots/Kingshaven/boat-0-helm.png",
+          "Flood": "screenshots/Kingshaven/boat-0-flood.png"
+        }
+      }
+    },
+    {
+      "id": "boat-motor-cruiser",
+      "type": "vessel",
+      "name": "Motor cruiser",
+      "directoryIndex": 108,
+      "interior": "Helm view. No separate walkable room stops.",
+      "exterior": "Fast motor hull",
+      "variation": "Scheduled river hull on both maps.",
+      "status": "Helm, collision, damage and sinking passed",
+      "evidence": {
+        "run": "kh-boats",
+        "motion": {
+          "type": 1,
+          "id": 0,
+          "mass": 5.4,
+          "max": 22,
+          "speed": 11.425,
+          "start": 9.5,
+          "distance": 6.858,
+          "yaw": 0.65508
+        },
+        "water": {
+          "type": 1,
+          "time": 10.38,
+          "heel": 1.1718,
+          "depth": 4.127,
+          "water": 0.927,
+          "sunk": 1
+        },
+        "images": {
+          "Hull": "screenshots/Kingshaven/boat-1.png",
+          "Helm": "screenshots/Kingshaven/boat-1-helm.png",
+          "Flood": "screenshots/Kingshaven/boat-1-flood.png"
+        }
+      }
+    },
+    {
+      "id": "boat-river-clipper",
+      "type": "vessel",
+      "name": "River clipper",
+      "directoryIndex": 109,
+      "interior": "Helm view. No separate walkable room stops.",
+      "exterior": "Commuter boat",
+      "variation": "Scheduled river hull on both maps.",
+      "status": "Helm, collision, damage and sinking passed",
+      "evidence": {
+        "run": "kh-boats",
+        "motion": {
+          "type": 2,
+          "id": 10,
+          "mass": 96,
+          "max": 16,
+          "speed": 6.493,
+          "start": 5.3,
+          "distance": 3.851,
+          "yaw": 0.196448
+        },
+        "water": {
+          "type": 2,
+          "time": 17.42,
+          "heel": 0.6807,
+          "depth": 9.297,
+          "water": 0.923,
+          "sunk": 1
+        },
+        "images": {
+          "Hull": "screenshots/Kingshaven/boat-2.png",
+          "Helm": "screenshots/Kingshaven/boat-2-helm.png",
+          "Flood": "screenshots/Kingshaven/boat-2-flood.png"
+        }
+      }
+    },
+    {
+      "id": "boat-tour-boat",
+      "type": "vessel",
+      "name": "Tour boat",
+      "directoryIndex": 110,
+      "interior": "Helm view. No separate walkable room stops.",
+      "exterior": "Sightseeing boat",
+      "variation": "Scheduled river hull on both maps.",
+      "status": "Helm, collision, damage and sinking passed",
+      "evidence": {
+        "run": "kh-boats",
+        "motion": {
+          "type": 3,
+          "id": 11,
+          "mass": 135,
+          "max": 11,
+          "speed": 5.977,
+          "start": 5.3,
+          "distance": 3.677,
+          "yaw": 0.152253
+        },
+        "water": {
+          "type": 3,
+          "time": 16.65,
+          "heel": 1.0418,
+          "depth": 10.405,
+          "water": 0.967,
+          "sunk": 1
+        },
+        "images": {
+          "Hull": "screenshots/Kingshaven/boat-3.png",
+          "Helm": "screenshots/Kingshaven/boat-3-helm.png",
+          "Flood": "screenshots/Kingshaven/boat-3-flood.png"
+        }
+      }
+    },
+    {
+      "id": "boat-harbour-tug",
+      "type": "vessel",
+      "name": "Harbour tug",
+      "directoryIndex": 111,
+      "interior": "Helm view. No separate walkable room stops.",
+      "exterior": "Short working hull",
+      "variation": "Scheduled river hull on both maps.",
+      "status": "Helm, collision, damage and sinking passed",
+      "evidence": {
+        "run": "kh-boats",
+        "motion": {
+          "type": 4,
+          "id": 15,
+          "mass": 88,
+          "max": 9,
+          "speed": 6.156,
+          "start": 5.3,
+          "distance": 3.753,
+          "yaw": 0.42775
+        },
+        "water": {
+          "type": 4,
+          "time": 16.68,
+          "heel": 0.9517,
+          "depth": 10.37,
+          "water": 0.965,
+          "sunk": 1
+        },
+        "images": {
+          "Hull": "screenshots/Kingshaven/boat-4.png",
+          "Helm": "screenshots/Kingshaven/boat-4-helm.png",
+          "Flood": "screenshots/Kingshaven/boat-4-flood.png"
+        }
+      }
+    },
+    {
+      "id": "boat-freight-barge",
+      "type": "vessel",
+      "name": "Freight barge",
+      "directoryIndex": 112,
+      "interior": "Helm view. No separate walkable room stops.",
+      "exterior": "Flat freight deck",
+      "variation": "Scheduled river hull on both maps.",
+      "status": "Helm, collision, damage and sinking passed",
+      "evidence": {
+        "run": "kh-boats",
+        "motion": {
+          "type": 5,
+          "id": 20,
+          "mass": 410,
+          "max": 8,
+          "speed": 6.658,
+          "start": 6.5,
+          "distance": 4.279,
+          "yaw": 0.074889
+        },
+        "water": {
+          "type": 5,
+          "time": 18.52,
+          "heel": 0.6411,
+          "depth": 11.048,
+          "water": 0.922,
+          "sunk": 1
+        },
+        "images": {
+          "Hull": "screenshots/Kingshaven/boat-5.png",
+          "Helm": "screenshots/Kingshaven/boat-5-helm.png",
+          "Flood": "screenshots/Kingshaven/boat-5-flood.png"
+        }
+      }
+    },
+    {
+      "id": "boat-cruise-liner",
+      "type": "vessel",
+      "name": "Cruise liner",
+      "directoryIndex": 113,
+      "interior": "Dining room, Saloon bar, Port suites, Starboard suite, Pool deck, Bridge",
+      "exterior": "Multi-deck passenger ship",
+      "variation": "Kingshaven seagoing vessel and London berth.",
+      "status": "Helm, collision, damage and sinking passed",
+      "evidence": {
+        "run": "kh-boats",
+        "motion": {
+          "type": 6,
+          "id": 33,
+          "mass": 14500,
+          "max": 12,
+          "speed": 9.8,
+          "start": 9.7,
+          "distance": 6.335,
+          "yaw": 0.016443
+        },
+        "water": {
+          "type": 6,
+          "time": 33.07,
+          "heel": 1.1122,
+          "depth": 40.709,
+          "water": 0.984,
+          "sunk": 1
+        },
+        "panels": 9082,
+        "fracture": {
+          "type": 6,
+          "time": 11.43
+        },
+        "stern": {
+          "type": 6,
+          "height": 33.92,
+          "sunk": 39.02
+        },
+        "images": {
+          "Hull": "screenshots/Kingshaven/boat-6.png",
+          "Helm": "screenshots/Kingshaven/boat-6-helm.png",
+          "Flood": "screenshots/Kingshaven/boat-6-flood.png",
+          "Dining room": "screenshots/Kingshaven/boat-6-room-1.png",
+          "Saloon bar": "screenshots/Kingshaven/boat-6-room-2.png",
+          "Port suites": "screenshots/Kingshaven/boat-6-room-3.png",
+          "Starboard suite": "screenshots/Kingshaven/boat-6-room-4.png",
+          "Pool deck": "screenshots/Kingshaven/boat-6-room-5.png",
+          "Bridge": "screenshots/Kingshaven/boat-6-room-6.png",
+          "Break": "screenshots/Kingshaven/boat-6-break.png",
+          "Thames": "screenshots/Kingshaven/thames-harbour-6.png"
+        }
+      }
+    },
+    {
+      "id": "boat-cargo-ship",
+      "type": "vessel",
+      "name": "Cargo ship",
+      "directoryIndex": 114,
+      "interior": "Engine room, Crew mess, Crew quarters, Container deck, Foredeck, Bridge",
+      "exterior": "Container stacks and stern accommodation",
+      "variation": "Kingshaven seagoing vessel and London berth.",
+      "status": "Helm, collision, damage and sinking passed",
+      "evidence": {
+        "run": "kh-boats",
+        "motion": {
+          "type": 7,
+          "id": 34,
+          "mass": 11000,
+          "max": 9,
+          "speed": 6.659,
+          "start": 6.55,
+          "distance": 4.295,
+          "yaw": 0.010415
+        },
+        "water": {
+          "type": 7,
+          "time": 29.52,
+          "heel": 0.8116,
+          "depth": 28.302,
+          "water": 0.95,
+          "sunk": 1
+        },
+        "panels": 3827,
+        "fracture": {
+          "type": 7,
+          "time": 11.22
+        },
+        "stern": {
+          "type": 7,
+          "height": 27.47,
+          "sunk": 34.9
+        },
+        "images": {
+          "Hull": "screenshots/Kingshaven/boat-7.png",
+          "Helm": "screenshots/Kingshaven/boat-7-helm.png",
+          "Flood": "screenshots/Kingshaven/boat-7-flood.png",
+          "Engine room": "screenshots/Kingshaven/boat-7-room-1.png",
+          "Crew mess": "screenshots/Kingshaven/boat-7-room-2.png",
+          "Crew quarters": "screenshots/Kingshaven/boat-7-room-3.png",
+          "Container deck": "screenshots/Kingshaven/boat-7-room-4.png",
+          "Foredeck": "screenshots/Kingshaven/boat-7-room-5.png",
+          "Bridge": "screenshots/Kingshaven/boat-7-room-6.png",
+          "Break": "screenshots/Kingshaven/boat-7-break.png",
+          "Thames": "screenshots/Kingshaven/thames-harbour-7.png"
+        }
+      }
+    },
+    {
+      "id": "boat-fishing-trawler",
+      "type": "vessel",
+      "name": "Fishing trawler",
+      "directoryIndex": 115,
+      "interior": "Stern gantry, Net drums, Fish boxes, Crew mess, Foredeck, Wheelhouse",
+      "exterior": "Stern gantry and fishing gear",
+      "variation": "Kingshaven seagoing vessel and London berth.",
+      "status": "Helm, collision, damage and sinking passed",
+      "evidence": {
+        "run": "kh-boats",
+        "motion": {
+          "type": 8,
+          "id": 21,
+          "mass": 82,
+          "max": 11,
+          "speed": 7.207,
+          "start": 6.5,
+          "distance": 4.471,
+          "yaw": 0.214352
+        },
+        "water": {
+          "type": 8,
+          "time": 17.57,
+          "heel": 0.8915,
+          "depth": 12.129,
+          "water": 1,
+          "sunk": 1
+        },
+        "panels": 1857,
+        "images": {
+          "Hull": "screenshots/Kingshaven/boat-8.png",
+          "Helm": "screenshots/Kingshaven/boat-8-helm.png",
+          "Flood": "screenshots/Kingshaven/boat-8-flood.png",
+          "Stern gantry": "screenshots/Kingshaven/boat-8-room-1.png",
+          "Net drums": "screenshots/Kingshaven/boat-8-room-2.png",
+          "Fish boxes": "screenshots/Kingshaven/boat-8-room-3.png",
+          "Crew mess": "screenshots/Kingshaven/boat-8-room-4.png",
+          "Foredeck": "screenshots/Kingshaven/boat-8-room-5.png",
+          "Wheelhouse": "screenshots/Kingshaven/boat-8-room-6.png",
+          "Thames": "screenshots/Kingshaven/thames-harbour-8.png"
+        }
+      }
+    },
+    {
+      "id": "thames-market",
+      "type": "quay",
+      "name": "Fish market",
+      "interior": "Fish stalls and crate stacks",
+      "exterior": "Striped canopies and lifting gear",
+      "variation": "Single site on the original river wall.",
+      "status": "Boarding, disembarking and helm checks passed. No individual building destruction trial.",
+      "evidence": {
+        "run": "kh-thames",
+        "arrival": {
+          "slot": 66,
+          "type": 8,
+          "x": 4900,
+          "z": -76,
+          "moved": 6.469,
+          "yaw": 0.076,
+          "rooms": 6
+        },
+        "images": {
+          "Overview": "screenshots/Kingshaven/london-quay-0.png"
+        }
+      }
+    },
+    {
+      "id": "thames-cargo",
+      "type": "quay",
+      "name": "Thames Freight",
+      "interior": "Loading bays and freight handling",
+      "exterior": "Gantry cranes and container stacks",
+      "variation": "Single site on the original river wall.",
+      "status": "Boarding, disembarking and helm checks passed. No individual building destruction trial.",
+      "evidence": {
+        "run": "kh-thames",
+        "arrival": {
+          "slot": 67,
+          "type": 7,
+          "x": 4700,
+          "z": 70.75,
+          "moved": 1.392,
+          "yaw": -0.0025,
+          "rooms": 6
+        },
+        "images": {
+          "Overview": "screenshots/Kingshaven/london-quay-1.png"
+        }
+      }
+    },
+    {
+      "id": "thames-terminal",
+      "type": "quay",
+      "name": "Thames Terminal",
+      "interior": "Check-in desks, baggage counters and waiting areas",
+      "exterior": "Glazed terminal, clock and taxi bays",
+      "variation": "Single site on the original river wall.",
+      "status": "Boarding, disembarking and helm checks passed. No individual building destruction trial.",
+      "evidence": {
+        "run": "kh-thames",
+        "arrival": {
+          "slot": 68,
+          "type": 6,
+          "x": 4610,
+          "z": -65,
+          "moved": 1.765,
+          "yaw": 0.0034,
+          "rooms": 6
+        },
+        "images": {
+          "Overview": "screenshots/Kingshaven/london-quay-2.png"
         }
       }
     }
