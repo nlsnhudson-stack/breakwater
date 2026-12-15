@@ -8,7 +8,7 @@ static constexpr int home[]={0,1,2,3,4,5,6,7,8,1,2,3,4,5};
 struct Elevation {
  Q key;int id;
 };
-static Elevation frontages[8192];
+static Elevation frontages[32768];
 static int houses,identical,repairs;
 static void auditFront(F f,int first,int id,int t){
  Q h=1469598103934665603ULL;
@@ -23,8 +23,8 @@ static void auditFront(F f,int first,int id,int t){
   auto cm=[](float u){return U(fl(u*100+.5f));};
   mix(b.rgb);mix(b.flags);mix(cm(w));mix(cm(d));mix(cm(b.s.y));mix(cm(x));mix(cm(p.y));mix(cm(z));
  }
- int key=h%8192;
- while(frontages[key].id&&frontages[key].key!=h)key=(key+1)%8192;
+ int key=h%32768;
+ while(frontages[key].id&&frontages[key].key!=h)key=(key+1)%32768;
  if(frontages[key].id){identical++;logline("HAVEN repeated elevation owners=%d,%d",id,frontages[key].id);}
  frontages[key]={h,id};houses++;repairs+=MerseyKit::plot(t,id,true).works();
 }
@@ -107,6 +107,7 @@ static void mark(int index,float x,float z,int direction=0,float y=0){
  merseyMark(f,index);
  sample[40+index]={f,94000+index,length-first};landmarkN++;
 }
+#include "mersey_parcels.inc"
 static void countryside();
 static void city(){
  buildingN=walkCount=landmarkN=forestN=detailRows=0;
@@ -115,39 +116,19 @@ static void city(){
  strip(site(-300,0),0,1);strip(site(-300,0,2),0,11);
  strip(site(-1020,720),6,2);strip(site(-1020,720,2),1,12);
  strip(site(540,-480),2,3);strip(site(540,-480,2),3,13);
- // The two retail parades and residential quarters branch off both banks.
- for(int a=-5;a<=5;a++){
-  if(!a)continue;
-  int side=a<0?-1:1,idx=a*side;
-  float x=side*(60+idx*240);
-  for(int j=-6;j<=6;j++){
-   if((a==-1&&!j)||(a==-4&&j==3)||(a==2&&j==-2))continue;
-   if(a==-3&&j<3)continue; // Central station approach
-   if((idx>3||ab(j)>3)&&((a*3+j+14)%3))continue;
-   int z=240*j;
-   int style=idx<=2&&ab(j)<2?4:idx<=3&&ab(j)<4?1:3;
-   if(a==3&&j==3)style=7;
-   if(j==2&&a==1)style=0;
-   if(a==-4&&j==0)style=2;
-   if(a==-5&&j==-3)style=5;
-   if(a==5&&j==0)style=7;
-   for(int k=0;k<2;k++){
-    if((a==1&&j==0&&k==0)||(a==1&&j==-1&&k==1)||(a==2&&j==0&&k==1)||
-       (a==-2&&j==1&&k==0)||(a==-1&&j==2&&k==1)||(a==4&&j==4&&k==0)||(a==2&&j==1&&k==0))continue;
-    strip(site(x,z,k*2),style==4&&k&&idx==1?0:style,1000+a*71+j*2+k);
-   }
-  }
- }
- // Town centres have side streets; offset plots stop before the corner shops.
- for(int i=-2;i<=2;i++)for(int j=-2;j<=1;j++){
-  if(i==-1||i==0||(!j&&i==1)||(i==1&&j==-1))continue;
-  float x=i<0?-420:i==1?420:660;
-  for(int k=0;k<2;k++){
-   F f=site(x,j*240+120,1+2*k);
-   f.b(0,-.069f,8,177,.207f,6,0xa8a7a4);
-   for(int n=-5;n<=5;n++)plot(f.sub(n*14.3f,.138f,9.6f),n==1?26:n==3?10:(n+j)%2?11:25);
-  }
- }
+
+ Parish::protect();
+ // Keep the crowded shopping spine facing onto the old coaching road.
+ Parish::chapelRow(-300,-240,0,192);
+ Parish::chapelRow(-540,-240,1,191);
+ Parish::chapelRow(-540,-240,2,190,true);
+ Parish::chapelRow(-300,-240,0,193,true);
+ Parish::chapelRow(300,0,0,194,true);
+ Parish::chapelRow(540,0,4,195);
+ Parish::chapelRow(-540,0,0,196);
+ Parish::chapelRow(300,-240,4,197);
+ Parish::chapelRow(540,-240,1,198);
+ Parish::chapelRow(540,-240,4,199,true);
  // Docks on the west bank, leisure and hotels on the east.
  for(int j=0;j<4;j++)for(int side=-1;side<=1;side+=2){
   float x=side*(300+240*j);
@@ -160,12 +141,13 @@ static void city(){
   strip(site(2700*side,1920),7,1500+side);
   strip(site(1260*side,-1920,2),3,1510+side);
  }
- mark(0,1740,-1344,0,32);mark(1,-60,0,1);mark(2,300,-228,2);
+ mark(0,3520,-3244,0,86);mark(1,-60,0,1);mark(2,300,-228,2);
  mark(3,-2640,-2806);mark(4,-790,3424,2);mark(5,780,3476,2);
  mark(6,112,3463);mark(7,-780,468);mark(8,300,-12);
  mark(9,1020,948);mark(10,-1740,1536,0,26);mark(11,-540,228);
  mark(12,540,12,2);mark(13,-252,492,2);mark(14,965,3468);
  countryside();
+ Parish::lotsAlongWays();
  for(int t=0;t<40;t++)if(!sample[t].owner)fail("Missing Kingshaven type");
  if(out)logline("HAVEN developments=%d homes_and_shops_rows=%d landmarks=%d walks=%d",buildingN,detailRows,landmarkN,walkCount);
 }

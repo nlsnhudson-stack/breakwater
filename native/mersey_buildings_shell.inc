@@ -100,7 +100,18 @@ static void yard(F f,const Plot& a){
   if(a.rich)for(float x=-w*.5f+.411f;x<w*.5f-.38f;x+=n%2?.188f:.244f)
    rail.b(x,.501f,0,n%2?.033f:.147f,.442f,n%2?.037f:.059f,n%2?iron:a.trim,n%2?metal:wood);
  }
- f.b(r-1.256f,-.058f,-1.312f,1.463f,.067f,2.625f,0xaea696);
+ // Vary the gate paint, enamel number and flags independently of the
+ // roof and brick recipe. Use the actual street sequence for numbering.
+ int address=int(f.group/100);
+ U finish=hash(address*971);
+ f.b(r-1.256f,-.058f,-1.312f,1.463f,.067f,2.625f,tint(0xaea696,int(finish%27)-14));
+ if(a.rich){
+  float edge=w*.5f-.162f;
+  char number[8];sprintf(number,"%d",1+(address-70000)%147);
+  rail.b(edge,.421f,-.174f,.29f,.173f,.035f,finish%4==0?ox:finish%3?navy:teal,metal);
+  rail.text(number,edge,.466f,-.194f,.084f,chalk,.82f,metal);
+  for(int i=0;i<4;i++)f.b(r-1.256f,.009f,-.33f-i*.65f,1.44f,.01f,.636f,tint(0xada495,int(hash(finish+i)%27)-13));
+ }
  if(!a.rich)return;
  wear(f,a);
  if(a.works()){

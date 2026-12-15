@@ -58,6 +58,22 @@ static void pedestrians(){
    walkModel(m,{0,4,0,seed,0},a,d<68*68,seed%13);++people;
   }
  }
+ namespace Borough=HighStreet::Haven::Parish;
+ for(int i=0;i<Borough::peopleWays;i++){
+  const auto& path=Borough::pavements[i];
+  if(len(path.p-camera.eye)>146)continue;
+  U s=HighStreet::hash(1331*i+821);
+  float pos=cycle(simTick*(.015f+.009f*Phys::noise(s))+s%48,48);
+  V p=path.p+path.d*(12-ab(pos-24)),v=p-camera.eye;
+  float d=dot(v,v);if(d<.63f||d>129*129||!inView(v,2,d))continue;
+  float surface=floorY(p+V{0,.24f,0},.43f);
+  if(surface<p.y-.1f||!StreetLife::clear(p))continue;
+  p.y=surface;
+  V f=path.d*(pos<24?1.f:-1.f);
+  State a={};a.p=p;a.dir=f;a.stride=pos*5.71f;a.moving=true;
+  Model m={p,f,{-f.z,0,f.x},atan2f(-f.z,f.x)};
+  walkModel(m,{0,4,0,s,0},a,d<68*68,s%13);++people;
+ }
  for(int i=0;i<HighStreet::Haven::walkCount;i++){
   auto& line=HighStreet::Haven::walks[i];
   if(len(line.o-camera.eye)>245)continue;

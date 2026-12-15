@@ -44,7 +44,7 @@ static void boards(F f,const char* words,U c){
  f.text(words,0,2.695f,-.098f,.271f,chalk);
 }
 static void smallBridge(int z){
- auto f=site(0,z);
+ auto f=site(riverX(z),z);
  for(int i=-3;i<=3;i++){
   auto g=f.sub(i*18.f,0,0).item();
   g.b(0,-.64f,0,18,.64f,14,0x787373);
@@ -56,44 +56,100 @@ static void smallBridge(int z){
   }
  }
 }
+#include "mersey_network.inc"
 static void roads(){
- for(int j=-8;j<=14;j++){
-  int z=j*240;bool primary=(j%4==0);
-  int reach=primary&&j<=8?5100:j<=8?1380:1140;
-  if(j==12)reach=2100;
-  for(int side=-1;side<=1;side+=2)way(site(side*60,z,side<0?2:0),reach-60,10,true);
-  if(primary&&j)smallBridge(z);
- }
- for(int i=-6;i<6;i++){
-  float x=(i<0?-60:60)+i*240+120;
-  // Centre lines at +/-180, +/-420, ... . East and west quays reserve
-  // a continuous footpath, carriageway and building lots on each bank.
-  way(site(x,-1920,1),i==-6||i==5?3840:5310,10,true);
-  for(int j=-8;j<=14;j++){
-   if((i==-6||i==5)&&j>8)continue;
-   junction(site(x,j*240),ab(x)<920&&ab(j)<5&&((j+i)&1)==0,j+i);
-  }
- }
+ using namespace Parish;
+ clear();
  for(int side=-1;side<=1;side+=2){
-  way(site(side*4020,-3840,1),6720,5.4f,false);
-  way(site(side*2100,side<0?-2800.f:-2780.f,1),side<0?5680:5660,20,false,true);
-  way(site(side*4020,-3840,side<0?0:2),3300,5.4f,false);
-  for(int j=-3;j<=3;j++){
-   boards(site(side*2113,j?600*j:24,1),j<0?"M6 NORTH":"M6 SOUTH",0x214c93);
-   boards(site(side*1120,480*j+7),side>0?"A62 DOCKS":"A62 AIRPORT",0x205c43);
+  // Routes are clipped to the bank instead of paved across the river.
+  for(int j=-2;j<=2;j++){
+   float z=j*960.f,r=riverX(z);
+   float end=3400.f;
+   if(!j){way(site(60*side,z,side<0?2:0),580,10,true);mainWay(side*640,z,side*1370,z,2);}
+   else if(j==-2){
+    float s=float(side);
+    branch({{r+59*s,z},{265*s,z-81*s},{510*s,z+53*s},{s*(s>0?720.f:740.f),z},{957*s,z-47},{1140*s,z},{1370*s,z}},0,9,4);
+   }else mainWay((ab(j)==1?0:r)+side*59,z,side*1370,z,j==-1?1:j==1?2:0);
+   mainWay(1370*side,z,end*side,z,0,4,9);
+   if(j&&side>0)smallBridge(int(z));
+   V sign=roadPoint({side*1397.f,0,z+8});
+   boards(site(sign.x,sign.z,side==1?1:3),side>0?"A62 DOCKS":"A62 AIRPORT",0x205c43);
   }
+  area(3730*side,0,342,12,1);area(3730*side,1920,342,12,1);
+  mainWay(side*4020,0,side*4020,1920,0,0,5.4f);
+  mainWay(side*2100,side<0?-2800.f:-2780.f,side*2100,2880,0,5,20);
+  for(int j=-3;j<=3;j++){
+   V p=roadPoint({side*2113.f,0,j?600.f*j:24.f});
+   boards(site(p.x,p.z,side<0?1:3),j<0?"M6 NORTH":"M6 SOUTH",0x214c93);
+  }
+  mainWay(side*180,240,side*180,720,1);
+  mainWay(side*420,-960,side*420,720,3);
+  mainWay(side*660,-720,side*660,0,3);
+  mainWay(side*900,-720,side*900,0,1);
+  mainWay(side*660,-720,side*900,-720,1);
+  mainWay(side*180,240,side*420,240,4);
+  mainWay(side*180,720,side*420,720,1);
+  mainWay(side*1140,side==1?960:1440,side*1140,3390,0,4,10);
+  mainWay(side*180,3360,side*1140,3360,0,0,10);
+  mainWay(side*180,3120,side*1140,3120,0,0,10);
+  mainWay(side*180,2880,side*2100,2880,0,4,8);
+  branch({{side*2100.f,2880},{side*2690.f,3004},{side*3106.f,2862},{side*3704.f,2722},{side*4020.f,2880}},0,6,0);
+  for(int j=-1;j<=1;j+=2)junction(site(side*(300.f+120*j),0),true,j);
  }
- way(site(-2100,-2780),1360,10,false);
- way(site(-740,-3840,1),1920,8,false);
- way(site(720,-3840,1),1920,8,false);
- way(site(-4020,2880),1920,6,false);way(site(2100,2880),1920,6,false);
- // Roads to the airport drop-off, two hill walks, quay, port and lido.
- way(site(-2640,-2800),540,8,false);
- way(site(-2640,-2800,1),880,9,false);
- way(site(1380,-1176),360,6,false);way(site(-1740,1660),360,6,false);
- way(site(-1140,3390),2500,9,true);
- way(site(-790,3390,1),34,8,true);
- way(site(780,3390,1),88,6,true);
+ // Historic axes. Corners terminate at greens, on the quay or at the station.
+ way(site(-640,-240),550,8,true);way(site(88,-240),579,8,true);
+ way(site(392,-480),290,10,true);
+ way(site(-1140,720),240,10,true);
+ mainWay(-1140,240,-900,240,2);
+ mainWay(-1140,240,-1140,720,2);
+ mainWay(-900,240,-900,720,1);
+ mainWay(-1140,720,-900,720,0,0,10);
+ mainWay(420,960,420,3390,0,4,10);
+ mainWay(-180,1440,-180,3360,0,4,10);
+ mainWay(-1140,1440,-180,1440,2);
+ // Feeders follow the shape of each district. The old station throat divides the west.
+ branch({{-420,0},{-491,32},{-536,102},{-543,239},{-587,360},{-630,492},{-767,499},{-868,421},{-921,365}},3);
+ branch({{-544,239},{-474,253},{-396,255}},1);
+ branch({{420,0},{466,91},{515,176},{630,263},{739,293},{859,382},{1031,356},{1193,199},{1331,68}},3);
+ branch({{766,312},{716,425},{552,516},{408,581}},1);
+ branch({{552,516},{596,662},{645,788},{569,920},{427,971}},1);
+ branch({{1031,356},{941,511},{882,672},{806,772},{848,968}},2);
+ branch({{416,721},{416,873},{429,988}},2);
+ branch({{-418,722},{-465,822},{-640,930},{-723,977}},1);
+ branch({{-179,718},{-206,831},{-188,963}},1);
+ branch({{-235,945},{-419,1022},{-506,1147},{-446,1375},{-349,1468}},1);
+ branch({{-1120,708},{-1033,897},{-1082,1104},{-975,1220},{-831,1288},{-761,1453}},2);
+ branch({{-1306,951},{-1391,732},{-1253,481},{-1290,313},{-1101,243}},2);
+ branch({{-990,-19},{-1050,163},{-1075,260}},2);
+ branch({{-1124,-45},{-1311,-250},{-1298,-418},{-1095,-621},{-916,-691}},1);
+ branch({{-1307,-414},{-1436,-577},{-1426,-850},{-1216,-961}},2);
+ branch({{-660,-244},{-571,-395},{-489,-611},{-431,-726}},1);
+ branch({{-574,-395},{-665,-547},{-707,-714},{-651,-907}},1);
+ branch({{917,-631},{1020,-508},{1096,-297},{1048,-59}},1);
+ branch({{1030,-483},{1230,-553},{1371,-438},{1355,-250},{1082,-216}},2);
+ branch({{1218,-541},{1170,-771},{1039,-995}},2);
+ branch({{242,-241},{166,-393},{227,-568},{438,-711}},3);
+ branch({{435,-703},{566,-735},{770,-694}},1);
+ branch({{242,-507},{314,-461},{418,-480}},3);
+ branch({{240,-945},{328,-1162},{569,-1235},{756,-1398},{989,-1421},{1179,-1302},{1260,-978}},2);
+ branch({{-1087,-962},{-1183,-1144},{-1108,-1369},{-934,-1500},{-1024,-1733},{-1289,-1920}},2);
+ branch({{768,-1396},{715,-1535},{908,-1723},{1295,-1920}},2);
+ branch({{-507,-935},{-456,-1284},{-294,-1507},{-383,-1741},{-747,-1920}},2);
+ branch({{426,1308},{608,1236},{746,1084},{1116,1006}},2);
+ branch({{777,1060},{899,1249},{945,1387},{1136,1521}},2);
+ branch({{-1150,2283},{-935,2336},{-821,2545},{-670,2654},{-444,2555},{-245,2636}},5);
+ branch({{462,2318},{729,2230},{931,2407},{1122,2534}},2);
+ branch({{728,2229},{644,2077},{719,1920}},2);
+ branch({{-1145,3120},{-1427,3080},{-1817,2746},{-2110,2728}},5);
+ branch({{1140,3120},{1314,3025},{1499,2920},{1590,2860}},2);
+ branch({{1330,-1154},{1483,-1176},{1622,-1161},{1740,-1176}},0);
+ branch({{-1740,1660},{-1554,1655},{-1392,1511},{-1137,1450}},0);
+ branch({{-2100,-2780},{-1724,-2693},{-1478,-2530},{-1134,-2683},{-740,-2780}},0,8,4);
+ streets();markets();
+ // Keep direct access to the apron and the promenade. There is no road across the estuary.
+ way(site(-2640,-2800),540,8,false);way(site(-2640,-2800,1),880,9,false);
+ way(site(-1140,3390),1030,9,true);way(site(111,3390),1249,9,true);
+ way(site(-790,3390,1),34,8,true);way(site(780,3390,1),88,6,true);
  for(int i=-43;i<57;i++){
   if(i==-3||i==-2||i==-1||i==0||i==1||i==2)continue;
   float x=(i+.5f)*24;

@@ -461,8 +461,24 @@ static void havenReview(){
  shot({-2740,48,-2754},{-2640,3,-2830},"forecourt");
  shot({-2504,14,-2908},{-2524,2,-2874},"apron");
  shot({-383,26,106},{-310,7,21},"mews-day");
- shot({1748,42,-1282},{1740,36,-1375},"castle-day");
+ shot({3528,96,-3182},{3520,90,-3275},"castle-day");
+ shot({3870,2,1918},{3878,3,1909},"elmwick");
+ shot({3947,49,2005},{3873,3,1933},"pond");
+ shot({3952,39,21},{3860,2,-38},"cricket");
+ shot({-3847,12,-1843},{-3864,18,-1792},"mill");
+ shot({-3908,39,-1969},{-3926,1,-1963},"fell");
+ shot({3881,7,-1939},{3877,4,-1968},"barford");
+ shot({3974,59,-1793},{3864,0,-1939},"market-town");
+ shot({-3991,62,120},{-3886,0,-18},"marlbridge");
+ shot({1765,136,-3082},{1620,4,-3460},"dunley");
+ shot({-3342,130,-3836},{-3144,3,-4095},"langsett");
+ shot({3720,153,-3000},{3520,70,-3280},"castle-fell");
+ shot({1860,139,-2509},{3010,21,-3580},"uplands");
+ shot({-641,236,-3041},{222,5,-4057},"headwaters");
+ shot({268,315,1703},{-94,4,365},"river-town");
+ shot({325,237,-268},{-268,10,201},"old-town");
  shot({-3895,2,1919},{-3878,3,1903},"village-day");
+ shot({2780,92,499},{2575,0,272},"alder-farm");
  shot({2672,4,317},{2651,5,297},"farm-day");
  shot({3266,42,970},{3443,31,1317},"hills-day");
  BellQA::frame(look(forestSpot+V{5,3.4f,5},forestSpot+V{-4,5,-6}),"forest-day");
@@ -475,7 +491,7 @@ static void havenReview(){
  shot({719,2,3443},{655,2.38f,3436},"promenade-dusk");
  shot({-2740,39,-2777},{-2640,4,-2855},"airport-dusk");
  shot({-857,20,3405},{-785,6,3461},"port-dusk");
- shot({1748,42,-1282},{1740,36,-1375},"castle-dusk");
+ shot({3528,96,-3182},{3520,90,-3275},"castle-dusk");
  shot({-381,1.81f,1.3f},{-364,3,-9},"parade-dusk");
  for(int n=0;n<=20;n+=2)if(n==0||n==14||n==18||n==20){
   auto a=sample[n];float depth=HighStreet::MerseyKit::plot(n,a.owner,true).setback();
@@ -483,6 +499,8 @@ static void havenReview(){
   BellQA::frame(look(a.f.at(0,1.64f,depth+.52f),a.f.at(.75f,1.33f,depth+6)),name);
  }
  shot({-484,128,530},{300,26,-150},"skyline-dusk");
+ shot({1765,136,-3082},{1620,4,-3460},"dunley-dusk");
+ shot({-3342,130,-3836},{-3144,3,-4095},"langsett-dusk");
  shot({-64,8,58},{15,9,0},"jubilee-dusk");
  shot({670,32,3510},{782,4,3488},"pier-dusk");
  logline("HAVEN REVIEW PASS");

@@ -1,63 +1,38 @@
-// The upper quays are old bonded warehouses and red brick workshops. The
-// lower river opens out into terraced parks, flood walls and the esplanade.
+// Public right of way follows the river and meets the foot of each bridge.
+// Put the masonry quays on the inside of the old wharves. The upper
+// reach and the estuary give way to more open, tree-lined towpaths.
 static void embankment(){
- for(int side=-1;side<=1;side+=2)for(int i=-8;i<14;i++){
-  float z=240*i+120;
-  for(int j=0;j<10;j++){
-   float u=z-108+24*j;
-   block(62.2f*side,-4.3f,u,4.4f,4.36f,24,0x8e8573,brick);
-   block(69*side,-.16f,u,11,.218f,24,0xb2ab9d,0);
-   if((j==0||j==9)&&((i+(j==9))%4==0))continue;
-   F h=site(side*61.3f,u,1,.06f);
-   Props::railing(h.item(),24);
-   if(j%3==1)lantern(h.sub(0,0,1.81f*side).item());
-   if(j%3==2)bench(site(side*67,u,side==1?1:3,.06f).item());
-  }
-  if(i>=9&&!(i%2))continue;
-  if(i<8){
-   way(site(side*90,z-120,1),240,7,false);
-   way(site(90*side,z,side<0?2:0),90,7,false);
-  }
-  for(int j=-6;j<=6;j++){
-   float offset=j*15;
-   if(!j||i==13)continue;
-   int type=i>8?5:i< -5?33:ab(i)>3?2:j%3==0?12:j%3==1?28:25;
-   if(i>=8||i< -5){tree(site(side*81,z+offset).item(),i*19+j,1.54f);continue;}
-   F a=site(side*98,z+offset,side==1?1:3);
-   plot(a,type);
-   if(j%2)tree(site(side*78,z+offset).item(),i*273+j,1.27f);
-  }
- }
-}
-static void court(float x,float z,int seed){
- // The gaps between the long streets get their own service access. Avoid
- // the underground line and the station throat, and protect landmark sites.
- F f=site(x,z);
- f.b(0,-.13f,0,240,.127f,6.4f,0x676566,2);
- for(int k=-1;k<=1;k+=2){
-  f.b(0,-.09f,k*6,214,.161f,5.64f,0xb4ae9f);
-  F g=f.sub(0,.071f,0,k<0?2:0);
-  for(int i=-7;i<=7;i++){
-   if(x==-300&&ab(i)<2)continue;
-   U h=hash(seed+i+315*k);float u=i*13.74f;
-   int t=ab(x)<700&&ab(z)<480?(h%11==0?26:h%8==1?10:h%5==0?11:h%4==0?12:25):
-       h%9==0?9:h%11==0?13:1+h%5;
-   plot(g.sub(u,0,8),t);
-   if(i%3==1)lantern(g.sub(u,0,4).item());
-   if(!(i%3))tree(g.sub(u,0,5).item(),seed+i,1.19f);
+ for(int side=-1;side<=1;side+=2){
+  for(int j=-450;j<678;j++){
+   float z=5*j,r=riverX(z),q=riverX(z+5);
+   bool city=z>=-1360&&z<1480;
+   V a={r+side*66,0,z},b={q+side*66,0,z+5};
+   ribbon(a,b,city?10.f:4.57f,.134f,0,city?0xb9b1a0:0xb0a080,0,.06f);
+   if(ab(z-960*fl(z/960+.5f))<14)continue;
+   if(city){
+    F rail=site(r+side*62,z,1,.06f).item();
+    rail.b(0,0,0,.12f,1.11f,.105f,teal,metal);
+    for(int h=0;h<2;h++)ribbon(a,b,.097f,.088f,-3.95f*side,teal,metal,.69f+h*.48f);
+    if(j%8==0)lantern(site(r+side*64,z,0,.06f).item());
+    if(j%13==0)bench(site(r+side*69,z,side>0?1:3,.06f).item());
+   }
+   if(z<-1330||z>1470||ab(z)<42)continue;
+   a.x+=side*21;b.x+=side*21;
+   surf(a,b,7,0,j);
+   if(j%26==0){
+    V u=roadPoint({180.f*side,0,z});
+    ribbon(a,u,5,.123f,0,0x746e69,2,.007f);
+   }else if(j%3==0&&ab(j%26)>2&&ab(j%26)<24){
+    F h=site(r+side*99,z,side>0?1:3);
+    V v=h.at(0,0,8)-merseyOrigin;
+    if(Parish::area(v.x,v.z,8,6))continue;
+    plot(h,ab(z)>811?2:j%5==0?28:j%3==1?25:12);
+    tree(site(r+side*78,z).item(),j*31,1.25f);
+   }
   }
  }
 }
 static void neighbourhoods(){
- for(int side=-1;side<=1;side+=2){
-  for(int i=1;i<=5;i++)for(int j=-5;j<5;j++){
-   if(side<0&&i==3&&j<2)continue;
-   if(side>0&&((i==4&&j==3)||(i==1&&j==-1)||(i==2&&j==0)))continue;
-   if((i>=4||ab(j)>2)&&(i+j+side)%3)continue;
-   float x=side*(60+240*i),z=240*j+120;
-   court(x,z,7643*i+29*j+side);
-  }
- }
  // Add connected squares in the inner suburbs and at the station approach.
  for(int i=0;i<4;i++){
   float x=i==0?-540:i==1?540:i==2?300:-780;

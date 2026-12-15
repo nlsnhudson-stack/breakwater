@@ -157,7 +157,7 @@ vec3 haze(vec3 c,vec3 toEye,float d){
  // Height fog + rain volumetrics: denser low, sun-side glow.
  float heightFog=exp(-max(0.,eye.y)*.045)*weatherState.x*.0009*d;
  optical+=heightFog;
- if(wideData.w>.5)optical+=smoothstep(5.,85.,d)*min(7.,d*(eye.z>6020.?.00056:.00272));
+ if(wideData.w>.5)optical+=smoothstep(5.,85.,d)*min(7.,d*(eye.z>6020.?mix(.00056,.00014,smoothstep(24.,135.,eye.y)):.00272));
  float dusk=1.-skyState.y;
  vec3 trans=exp(-optical*mix(vec3(1.06,1.,.91),vec3(.84,1.,1.19),dusk));
  return mix(air(-toEye),c,trans);
@@ -1133,7 +1133,8 @@ void main(){
  float dist=length(view);
  view/=max(dist,.00001);
  vec2 p=world.xz;
- if(eye.z>6020.&&abs(p.x)>60.&&p.y<14744.)discard;
+ // The river is defined by the cut banks. Keep subsurface stations dry.
+ if(eye.z>6020.&&abs(p.x)>(p.y<9290.?540.:240.)&&p.y<14355.)discard;
  if(wideData.w>.5&&eye.z>4928.&&eye.z<6020.){
   // Continue the field past the test boundary and fade into the atmospheric horizon.
   vec2 field=p*.008+vec2(.38,.56);
