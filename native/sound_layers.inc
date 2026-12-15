@@ -15,6 +15,43 @@
  }
  void effects(Sound type){
   switch(type){
+   case AirframeFold:{
+    // Stiffeners fold in sequence. Each rivet line opens faster until
+    // the skin pulls free, leaving a few high, hollow panel rebounds.
+    float span=range(.16f,.34f),base=range(146,216);
+    packet(0,.00032f,.024f,290,3600,1.24f);
+    panel(.001f,base,.036f,.164f,5.1f,.29f);
+    for(int k=0;k<17;k++){
+     float u=(k+random01())/17.f,t=span*(1.6f*u-.6f*u*u);
+     float level=range(.62f,1.18f)*(.57f+.51f*u);
+     packet(t,.00019f,.006f,720,range(3300,9100),level,.37f);
+     resonances(t,base*range(2.6f,4.7f),.68f*level,.018f,5);
+     if(k%4==0)panel(t,base*(2.5f-u),.019f,.079f,2.4f,.32f);
+    }
+    impulse(span,base*.49f,.29f,1.25f);
+    packet(span,.002f,.095f,95,1370,1.46f,.63f);
+    panel(span,base*1.87f,.052f,.235f,3.3f,.39f);
+    for(int i=0;i<5;i++){
+     float t=span+range(.07f,.79f);
+     panel(t,range(378,1260),.014f,.087f,1.15f,.17f);
+     chip(Metal,t,range(1.3f,3.8f),.36f);
+    }
+    break;}
+   case Afterfall:{
+    // A ragged, decelerating rain of fines after the pressure front.
+    // Give each small fall a second, lower-energy series of bounces.
+    packet(0,.16f,.61f,39,243,1.2f,.62f);
+    packet(.09f,.23f,.48f,261,2340,.51f,.79f);
+    for(int j=0;j<13;j++){
+     float u=(j+random01())/13.f,t=.023f+2.58f*u*u;
+     float size=range(.54f,1.06f),energy=range(.68f,1.19f)*(1-.71f*u);
+     body(t,size,energy*.54f);
+     bits(j%3==0?Stone:Brick,6,t,.27f,.77f*energy,1.4f/size);
+     for(float hop=range(.09f,.18f);hop>.027f;hop*=.61f){
+      t+=hop;energy*=.62f;chip(Stone,t,1.3f/size,energy);
+     }
+    }
+    break;}
    case Plating:
     // The brief slap, a broad, damped shell response and finally the
     // clatter of fittings. Heavy hulls also play this at a lower rate.

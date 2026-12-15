@@ -197,7 +197,7 @@ static void crash(V point,bool ground,bool severe){
  a.pitchStick=a.bankStick=a.rudder=a.thrust=0;
  a.omega=a.orient().rotate({a.pitchRate,-a.yawRate,-a.rollRate});
  a.startSpeed=len(a.v);float ratio=a.startSpeed/speed(a.model);
- Audio::cue(Audio::PlaneCrash,point,clamp((severe?.64f:.33f)+ratio*.52f,.34f,1));
+ Audio::airImpact(point,clamp((severe?.64f:.33f)+ratio*.52f,.34f,1),a.v,ground?a.impactMat:0);
  a.carrying=!ground&&ratio>.62f;a.lastContact=a.age;
  a.budget=patchBudget[a.model]+int(.5f+mx(0,ratio-1)*32);
  puff({point,.98f,0x794e30,1});puff({point,.89f,0xff8132,4});

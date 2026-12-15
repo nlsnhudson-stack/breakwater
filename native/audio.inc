@@ -4,6 +4,8 @@
 #pragma once
 namespace Live {namespace Flight {V sound();}}
 namespace Audio {
+// Copy only the audible controls. The worker never reads live vehicle data.
+struct CarState {bool disabled,reverse,sport,airborne,inside;};
 enum Kind { Burst,CarCrash,PlaneCrash,Tear,Scrape,Collapse,Flyby,Tinkle,Bend,Settle,Fire,
  BearingCrack,BeamShear,FallRush,RubbleTail,StreetContact,HullImpact,HullSplit,KindCount };
 namespace Mixer {
@@ -66,6 +68,7 @@ struct WindRequest {float strength,pan;};
 static WindRequest requestedWind;
 struct Drivetrain {
  float speed,slip,pedal,brake,mass,life;
+ CarState state;
 };
 static Drivetrain requestedDrive;
 static Drivetrain road;
@@ -107,8 +110,10 @@ static float approach(float& old,float target,float coeff){
  return old;
 }
 static float decay(float time){return 1.f-SEC/time;}
+static bool inAircraftCabin(V flight){return ab(flight.z)>.1f&&ab(flight.z)<.78f;}
 static Camera view;
 static float speed,activity,nearby,enclosure;static V airframe;
+static int vehicleAge;
 #include "destruction06.inc"
 struct Candidate {Puff hit;float rank;};
 // The moving cabin's rush has its own random stream. Opening a window never
@@ -167,7 +172,13 @@ static void receive(){
  U end=__atomic_load_n(&writeAt,__ATOMIC_ACQUIRE);
  Candidate chosen[18]={};Signal cues[KindCount]={};
  int moving=0;
- if(index==end)return;
+ if(index==end){
+  // Pausing publication must not leave the last aircraft or road motor
+  // at full power. Their normal envelopes take care of the release.
+  if(vehicleAge<28&&++vehicleAge==28){airframe={};speed=0;}
+  return;
+ }
+ vehicleAge=0;
  const Update& latest=frames[(end-1)&(QUEUE-1)];
  if(latest.scene!=busId){resetBus();busId=latest.scene;}
  while(index!=end){
@@ -282,9 +293,11 @@ struct Bed {
  float spool,rush,jet,prop,fanL,fanR;
  // A turbine has independent low and high spools. A piston aircraft
  // pulses on blade passage even before airspeed builds at take-off.
- Osc spoolA,spoolB,propHarmonic;
+ Osc spoolA,spoolB,propHarmonic,shaft;
  float lp,corona,wander,turbulence,baseRev,motorCase,airbox;
  float compressorLow,compressorBand,propLow,propBand;
+ float exhaustLow,exhaustBand,skinLow,skinBand,ventLow,ventBand;
+ float glass,glassL,glassR,flutter;
  static float resonator(float x,float& low,float& band,float k,float loss){
   band+=k*(x-low-loss*band);low+=k*band;return band;
  }
@@ -296,6 +309,9 @@ struct Bed {
   float rumble=activity*nearby;
   nearby=nearby>1.e-6f?nearby*.987f:0.f;
   float desired=clamp(speed,0.f,82.f);
+  // Flight::sound sends signed gain (0.52 inside, 1 outside). Keep the
+  // broken-window rush on its own path, on the listener's side of the glass.
+  float seated=inAircraftCabin(airframe)?1.f:0.f;
   float gear=mn(5.f,float(int(engineSpeed/10.f)));
   float hz=42.f+3.3f*engineSpeed/(1.f+.36f*gear);
   for(int i=0;i<N;i++){
@@ -335,25 +351,44 @@ struct Bed {
     float left=approach(fanL,a,.092f),right=approach(fanR,b,.081f);
     float drift=clamp(approach(wander,m,.00071f),-.024f,.024f);
     float fuel=clamp(rpm,0,1.16f);
-    float rev=approach(lp,fuel,.000106f);
+    float rev=approach(lp,fuel,fuel>lp?.000095f:.000065f);
     float fan=(1+drift*.21f)*(39+126*rev);
     float core=fanA.step(fan),harmonic=fanB.step(fan*2.018f);
     float whistle=(279+1365*fuel)*(1+drift*.14f);
     float whine=compressor.step(whistle)*.0046f;
     float hum=spoolA.step(.508f*fan),twin=spoolB.step(fan*1.026f);
-    float blade=propeller.step((19+51*rev)*(1+drift*.89f));
-    float beat=propHarmonic.step((19+51*rev)*2.012f);
+    float bladeRate=(16+58*fuel)*(1+drift*.58f);
+    float blade=propeller.step(bladeRate),beat=propHarmonic.step(2*bladeRate);
+    float cycle=shaft.step(.5f*bladeRate);
     float gust=clamp(1+approach(turbulence,x,.00055f)*11,.63f,1.42f);
     float turbineNoise=resonator(m,compressorLow,compressorBand,.031f+rev*.067f,.48f);
-    float pressure=resonator(m*(1+.7f*blade),propLow,propBand,.019f+rev*.016f,.23f);
+    // Blade passages pulse the air. A narrow firing pulse excites the
+    // engine case at a fixed frequency, alternating on the two banks.
+    float stroke=mx(0,blade);stroke*=stroke;
+    float propWash=(.38f+1.47f*stroke)*(1+.16f*cycle);
+    float pressure=resonator(m*propWash,propLow,propBand,.019f+fuel*.016f,.23f);
+    float firing=resonator(stroke*stroke*(1+.25f*cycle)+m*stroke,exhaustLow,exhaustBand,.049f,.41f);
+    float pistonMotor=piston*fuel*(.031f*blade+.014f*beat+.013f*cycle+.17f*pressure+.043f*firing);
+    // A loaded fan develops a sharper harmonic edge. Turbulent exhaust
+    // builds later than the compressor and spools down on its own.
+    float edge=mx(0,core);edge*=edge;
+    float buzz=edge*edge-.1875f;
+    float efflux=resonator(m*(1+.38f*core),ventLow,ventBand,.008f+.006f*rev,.48f);
+    float jetMotor=turbine*(fuel*(whine+.093f*turbineNoise)
+       +rev*(.011f*core+.006f*harmonic+.014f*hum+rev*(.018f*buzz+.41f*efflux)));
     float intake=approach(corona,m,.29f)-approach(airbox,m,.074f);
-    float motor=fuel*(turbine*(whine+.013f*core+.008f*harmonic+.014f*hum+.097f*turbineNoise)
-      +piston*(blade*.028f+.011f*beat+.019f*core+.014f*harmonic+.169f*pressure));
-    float roar=.15f*wind+.34f*rev*turbine+.17f*rev*piston*(1+.67f*blade);
-    float hush=(.042f*turbine+.035f*piston)*fuel*intake;
-    sl+=motor+.009f*twin*turbine*rev+left*roar+hush+gust*wind*(.021f*highL+.117f*a);
-    sr+=motor+.009f*core*turbine*rev+right*roar+hush+gust*wind*(.021f*highR+.117f*b);
-   }
+    float roar=.13f*wind+.31f*rev*turbine+.22f*fuel*piston*propWash;
+    float hiss=(.069f*turbine+.062f*piston*propWash)*fuel*intake;
+    float motor=jetMotor+pistonMotor+hiss;
+    float outL=motor+.009f*twin*turbine*rev+left*roar+gust*wind*(.021f*highL+.117f*a);
+    float outR=motor+.009f*core*turbine*rev+right*roar+gust*wind*(.021f*highR+.117f*b);
+    float cabin=approach(glass,seated,.00037f);
+    float flex=clamp(approach(flutter,y,.00029f)*22,-.38f,.49f);
+    float skin=resonator(m,skinLow,skinBand,.0123f+.0037f*flex,.19f);
+    float frame=wind*(1+flex)*skin*.27f;
+    sl+=outL+cabin*(.97f*approach(glassL,outL,.084f)-.85f*outL+frame);
+    sr+=outR+cabin*(.97f*approach(glassR,outR,.084f)-.85f*outR+frame);
+   }else lp=glass=0;
    approach(engineSpeed,desired,.00035f);
    float drive=approach(tyre,clamp((desired-.3f)*.099f,0.f,1.f),.00021f);
    float wheel=drive*mn(1.f,engineSpeed*.029f);
@@ -399,7 +434,7 @@ static void resetBus(){
  boats={};boatAge=0;harbour={};masterBus={};
  memset(&room,0,sizeof room);memset(&ambience,0,sizeof ambience);
  ambience.interval=3.f;ambience.pass=9.f;ambience.crossing=16.2f;
- nearby=activity=speed=enclosure=0;airframe={};cabinWind={};
+ nearby=activity=speed=enclosure=0;airframe={};vehicleAge=0;cabinWind={};
 }
 static int16_t limit(float x){return int16_t(27200.f*x/__builtin_sqrtf(1.f+x*x));}
 static void mixBlock(int16_t* target){
@@ -543,6 +578,20 @@ void wind06(float strength,float pan){
 void cue(Kind kind,V position,float intensity){
  Mixer::send(kind,position,intensity);
 }
+void airImpact(V point,float strength,V velocity,int surface=0){
+ using namespace Mixer;
+ if((!offline&&!worker)||strength<=0)return;
+ // The initial failure and the recorded contact flash can describe the
+ // same hit. Keep the stronger attack and the flash's surface and velocity.
+ for(auto& s:pending[PlaneCrash]){
+  if(!s.power)break;
+  V d=point-s.p;
+  if(dot(d,d)>1.f)continue;
+  if(surface||!s.material){s.material=surface;s.v=velocity;}
+  s.power=mx(s.power,mn(1,strength));return;
+ }
+ send(PlaneCrash,point,strength,velocity,surface);
+}
 // Capture the resolved impact before speed loss and before any cell or
 // panel split. The snapshot queue coalesces simultaneous bumper contacts.
 void parkedFlash(V p){cue(Burst,p,1.f);}
@@ -554,10 +603,10 @@ void streetCarImpact(V at,float normalMS,float slideMS,U flags,float effectiveMa
  float speed=n*__builtin_sqrtf(mass)+.19f*s;
  Mixer::send(StreetContact,at,speed/(speed+11.f),{n,s,mass},int(flags));
 }
-void streetTyres(float speedMS,float slipMS,float throttle,float brake,float mass){
+void streetTyres(float speedMS,float slipMS,float throttle,float brake,float mass,CarState state={}){
  if(!streetMode)return;
  Mixer::requestedDrive={clamp(ab(speedMS),0,95),clamp(ab(slipMS),0,55),
-  clamp(ab(throttle),0,1),clamp(ab(brake),0,1),clamp(mass,.48f,8),.083f};
+  clamp(ab(throttle),0,1),clamp(ab(brake),0,1),clamp(mass,.48f,8),.083f,state};
 }
 // Transients travel in the event queue, independently of the two
 // loudest motors. Payload x is the vessel displacement in tonnes.
@@ -610,7 +659,8 @@ static void submit(Camera camera,Puff* events,int count,int moving,float speed,f
  auto& msg=frames[slot&(QUEUE-1)];
  // Probe the present, edited ceiling only on the simulation thread.
  float ceiling=floorY(camera.eye+V{0,5,0},4.94f);
- msg.enclosure=game?(ab(aircraft.z)>.1f&&ab(aircraft.z)<.78f?1.f:ceiling>camera.eye.y?.77f:0.f):0.f;
+ bool cabin=inAircraftCabin(aircraft)||drive.state.inside;
+ msg.enclosure=game?(cabin?1.f:ceiling>camera.eye.y?.77f:0.f):0.f;
  msg.view=camera;msg.flight=aircraft;msg.speed=msg.flight.z?0:ab(speed);msg.moving=moving;
  msg.opening=requestedWind;msg.drive=drive;
  msg.marine=requestedBoats;requestedBoats={};
@@ -695,7 +745,7 @@ static U measure(const char* label,int16_t* samples,int count){
  accepted[StreetContact],StreetImpact::acceptedSlides,StreetImpact::acceptedGlass,StreetImpact::suppressed,
  Rubble::started[Rubble::Fender],Rubble::started[Rubble::Chassis],Rubble::started[Rubble::Pleat],
  Rubble::started[Rubble::Rail],Rubble::started[Rubble::Kerb],tyreBlocks);
- logline("RUBBLE contacts=%d largestGroup=%d peakEnergy=%.1f slabs=%d stone=%d brick=%d metal=%d pane=%d ground=%d wood=%d shock=%d strain=%d rip=%d grind=%d loose=%d dropped=%d heavyDrops=%d rolling=%d grit=%d",Rubble::dropCount,Rubble::largest,Rubble::peakEnergy,Rubble::slams,Rubble::started[Rubble::Stone],Rubble::started[Rubble::Brick],Rubble::started[Rubble::Metal],Rubble::started[Rubble::Pane],Rubble::started[Rubble::Earth],Rubble::started[Rubble::Wood],Rubble::started[Rubble::Shock],Rubble::started[Rubble::Strain],Rubble::started[Rubble::Rip],Rubble::started[Rubble::Grind],Rubble::started[Rubble::Flurry],Rubble::dropped,Rubble::heavyDrops,Rubble::started[Rubble::Roll],Rubble::started[Rubble::Shards]);
+ logline("RUBBLE contacts=%d largestGroup=%d peakEnergy=%.1f slabs=%d slams=%d folds=%d afterfalls=%d stone=%d brick=%d metal=%d pane=%d ground=%d wood=%d shock=%d strain=%d rip=%d grind=%d loose=%d dropped=%d heavyDrops=%d rolling=%d grit=%d",Rubble::dropCount,Rubble::largest,Rubble::peakEnergy,Rubble::started[Rubble::Slab],Rubble::slams,Rubble::started[Rubble::AirframeFold],Rubble::started[Rubble::Afterfall],Rubble::started[Rubble::Stone],Rubble::started[Rubble::Brick],Rubble::started[Rubble::Metal],Rubble::started[Rubble::Pane],Rubble::started[Rubble::Earth],Rubble::started[Rubble::Wood],Rubble::started[Rubble::Shock],Rubble::started[Rubble::Strain],Rubble::started[Rubble::Rip],Rubble::started[Rubble::Grind],Rubble::started[Rubble::Flurry],Rubble::dropped,Rubble::heavyDrops,Rubble::started[Rubble::Roll],Rubble::started[Rubble::Shards]);
  return peak>0&&peak<30000&&rms>1&&diff>0?hash:0;
 }
 }

@@ -66,7 +66,7 @@ void crashFlash(V at,V velocity,float strength,int material){
  Tape::flash(at,velocity,strength,material);
  // A previously damaged aircraft can still strike the street hard. The
  // same impulse also accompanies recorded flashes on replay.
- if(strength>.18f)Audio::cue(Audio::PlaneCrash,at,strength);
+ if(strength>.18f)Audio::airImpact(at,strength,velocity,material);
  using Phys::noise;
  float s=clamp(strength,.1f,1);
  bool soil=material==1,air=material==4;

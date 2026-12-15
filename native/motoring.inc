@@ -724,7 +724,8 @@ V motorDrive(float dt,float throttle,float side,bool boost,bool parking){
  state.distance=.5f*(a.travel[0]+a.travel[1]);state.previous=user.v;
  drivePower=streetMode&&!state.panel.disabled&&!parking?command*(user.v<0?-1:1):0;
  if(streetMode&&design!=Cars06::Bicycle)Audio::streetTyres(motion,mx(ab(a.lateral),a.skid[1]*speed*.57f),
-      state.panel.disabled?0:ab(command),mx(a.pedal,a.hand),mass(t.mesh));
+      state.panel.disabled?0:ab(command),mx(a.pedal,a.hand),mass(t.mesh),
+      {bool(state.panel.disabled),user.v<-.24f,sport,!user.grounded,carCab06&&!Cars06::bike(t.mesh)});
  f=forward(user.yaw);return f*user.v+V{-f.z,0,f.x}*a.lateral;
 }
 
