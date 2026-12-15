@@ -91,5 +91,6 @@ try {
   if($LASTEXITCODE){throw 'Report'}
   & node tools/estuary-report.cjs
   if($LASTEXITCODE){throw 'London and Kingshaven review'}
+  & "$PSScriptRoot/Pack-HavenReview.ps1"
  }
 } finally {Pop-Location}
