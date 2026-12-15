@@ -32,13 +32,17 @@ static void freed(int k,V pivot,float mass){
  auto& a=currentAir();auto& b=a.piece[k];
  b={};b.yaw=a.yaw;b.pitch=a.pitch;b.bank=a.bank;
  b.pivot=pivot;b.mass=mass;b.away=1;
- V arm=a.orient().rotate(pivot);
+ V arm=a.orient().rotate(pivot+podOffset(a,k));
  b.p=a.p+arm;
  b.v=a.v*((k==4||k==5)?.94f:.89f)+norm(arm)*mn(len(a.v)*.073f,3.8f)+cross(a.omega,arm);
  if(a.impactTick&&a.age-a.impactTick<17){
   float elapsed=float(a.age-a.impactTick),retain=clamp(.73f-.046f*elapsed,.11f,.73f);
   V escape=norm(b.p-a.impactSite+arm*.3f);
   b.v=a.v+(a.impactV-a.v)*retain+limit(cross(a.omega,arm),12)+escape*mn(4.2f,a.impactSpeed*.065f);
+ }
+ if(streetMode&&k>=4&&k<=5&&pylons(a.model)){
+  auto q=a.orient();
+  b.v+=q.rotate(flexOffset(wingGuide(a.model),a.wings[k-4].rate,pivot));
  }
  b.omega=limit(a.omega-cross(arm,a.v)*.007f,3.3f);
  if(wing(k))b.omega+=a.orient().z*((pivot.x<0?-1.f:1.f)*mn(2.8f,len(a.v)*.049f));
@@ -70,7 +74,7 @@ static void detach(int k){
   if(pylons(a.model)&&!a.piece[k+2].away&&!a.spar[k+2].due)a.spar[k+2].due=a.age+2;
  }
  bool outboard=a.model==7&&((!a.piece[2].away&&a.spar[2].reach>23.9f)||(!a.piece[3].away&&a.spar[3].reach>23.9f));
- if((!a.model&&k==4)||(a.piece[4].away&&a.piece[5].away&&!outboard))a.engine=0;
+ if((!a.model&&k==4)||(a.piece[4].away&&a.piece[5].away&&!outboard)||(streetMode&&Systems::thrust(a)<=0))a.engine=0;
 }
 static void divideWing(int k){
  auto& a=currentAir();auto& m=fleet[a.model];auto& s=a.spar[k];
@@ -100,6 +104,7 @@ static void divideWing(int k){
  s.area=area;s.moment=moment;s.reach=x;s.due=0;s.strain=0;s.station=0;s.next=a.age+7;s.health=mn(s.health,area);
  if(x<m.spec.track){a.gearLost=1;a.gear=a.gearDown=0;}
  if(pylons(a.model)&&x<=ab(m.joint[k+2].pivot.x))detach(k+2);
+ if(streetMode&&Systems::thrust(a)<=0)a.engine=0;
  if(a.pilot)notice(k==2?"Port wing sheared":"Starboard wing sheared");
 }
 static void wound(V centre,V half){

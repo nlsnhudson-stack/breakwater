@@ -321,10 +321,18 @@ void main(){
   metal=surface==5u?.72:.29;
   if(surface==5u)ao=.5;
   if(pose[20][0].x>0.){
-   float heat=p.x<0.?pose[20][0].y:pose[20][0].z;
-   float flicker=noise(p.xy*4.+p.z*1.2+seconds*5.);
-   fire=heat*(.23+3.2*smoothstep(.22,.83,flicker));
-   base*=1.-.75*heat;
+   // Materials 5/6 belong to the two independent outboard turbines.
+   // A burning inboard pod must not ignite a second one on the same side.
+   if(material!=5u&&material!=6u){
+    bool port=p.x<0.||pose[20][1].z>.5;
+    float heat=port?pose[20][0].y:pose[20][0].z;
+    float soot=port?pose[20][1].x:pose[20][1].y;
+    float flicker=noise(p.xy*4.+p.z*1.2+seconds*5.);
+    float charred=soot*smoothstep(.1,.73,noise(p.zy*3.6+p.x*1.3));
+    fire=heat*(.23+3.2*smoothstep(.22,.83,flicker));
+    base*=1.-max(.75*heat,.87*charred);
+    rough+=.31*charred;
+   }
   }else fire=scuff*smoothstep(.3,.95,noise(p.xy*2.5+p.z*1.56));
  }else if(surface==6u||surface==13u){
   metal=.72;rough=.26;clearcoat=.21;
@@ -558,6 +566,9 @@ void schedule(const State& a){
  matrices[20]={};
  if(streetMode){
   matrices[20].x={1,Systems::intensity(a,4),Systems::intensity(a,5)};
+  // Burn duration is already part of the engine state on the save tape.
+  // Keep soot on a burnt-out engine after the active glow has subsided.
+  matrices[20].y={clamp(a.spar[4].station*.27f,0,1),clamp(a.spar[5].station*.27f,0,1),float(a.model==0)};
   for(int j=0;j<4;j++){
    auto* p=Systems::profile[a.model]+4*j;
    matrices[16+j]={p[0],0,p[1],0,p[2],0,p[3],0};
@@ -580,6 +591,7 @@ void schedule(const State& a){
   auto& j=m.joint[k];auto& bit=a.piece[j.parent];
   Attitude q=bit.away?basis(bit.yaw,bit.pitch,bit.bank):a.orient();
   V anchor=bit.away?bit.p-q.rotate(bit.pivot):a.p;
+  if(!bit.away&&j.parent>=4)anchor+=q.rotate(podOffset(a,j.parent));
   float show=Systems::lost(a,k)?0.f:1.f;
   if(j.role){
    if(j.role==1&&a.gear<.015f)show=0;

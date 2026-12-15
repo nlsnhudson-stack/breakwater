@@ -9,7 +9,6 @@ static V deformed(const State& a,V p){
  return p;
 }
 static bool wing(int part){return part==2||part==3;}
-#include "flight_street.inc"
 static V flexOffset(V guide,V bend,V p){
  float x=ab(p.x),t=mn(1,x*guide.x);
  return V{0,bend.y+bend.x*(p.z-guide.y-guide.z*x),bend.z}*(t*t);
@@ -17,9 +16,18 @@ static V flexOffset(V guide,V bend,V p){
 static V bentWing(const State& a,int k,V p){
  return p+flexOffset(wingGuide(a.model),a.wings[k-2].bend,p);
 }
+static bool pylons(int);
+// Translate each rigid nacelle by the displacement of its attachment.
+// The wing skin, hit samples, fire plume and release all use this transform.
+// The fuselage-mounted engines on the smaller jets stay on the body.
+static V podOffset(const State& a,int part){
+ if(!streetMode||part<4||part>5||!pylons(a.model))return {};
+ return flexOffset(wingGuide(a.model),a.wings[part-4].bend,fleet[a.model].joint[part].pivot);
+}
+#include "flight_street.inc"
 static V probeLocal(const State& a,const Probe& p){
  if(!p.part)return deformed(a,p.p);
- return wing(p.part)?bentWing(a,p.part,p.p):p.p;
+ return wing(p.part)?bentWing(a,p.part,p.p):p.p+podOffset(a,p.part);
 }
 static int fragment(const State& a,const Probe& p){
  if(wing(p.part)){

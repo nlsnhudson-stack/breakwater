@@ -11,8 +11,16 @@ static float power(const State& a,int k){
  if(a.piece[k].away)return 0;
  return a.spar[k].health*(1-.62f*clamp(a.spar[k].station*.22f,0,1));
 }
+// The Sovereign has two additional turbines attached to its outer panels.
+// The remaining covered fraction of a nacelle follows the spar cut.
+static float outerPower(const State& a,int wingPart){
+ return a.piece[wingPart].away?0:clamp((a.spar[wingPart].reach-23.9f)/4.4f,0,1);
+}
 static float thrust(const State& a){
- return a.model?.5f*(power(a,4)+power(a,5)):power(a,4);
+ float left=power(a,4);
+ if(!a.model)return left;
+ float inner=left+power(a,5);
+ return a.model==7?.25f*(inner+outerPower(a,2)+outerPower(a,3)):.5f*inner;
 }
 struct Surface {V p,h;};
 static Surface surfaces[count][16];
@@ -47,16 +55,28 @@ static void measure(const Model& m,int id,const B* data){
   if(hi.x>=lo.x)surfaces[id][j]={(hi+lo)*.5f,(hi-lo)*.5f+V{.045f,.056f,.05f}};
  }
 }
+static V controlSite(const State& a,U j){
+ int part=fleet[a.model].joint[j].parent;
+ V p=surfaces[a.model][j].p;
+ return wing(part)?bentWing(a,part,p):p;
+}
 static int closest(const State& a,int parent,V local,float margin){
  auto& m=fleet[a.model];int hit=-1;
- float best=margin*margin;
+ float best=margin*margin,centre=1.e9f;
  for(U j=0;j<m.spec.joints;j++){
   auto& bone=m.joint[j];
   if(bone.role!=3||(parent>=0&&bone.parent!=parent)||a.piece[bone.parent].away||lost(a,j))continue;
   auto& s=surfaces[a.model][j];if(s.h.x<=0)continue;
   if(wing(bone.parent)&&ab(s.p.x)>a.spar[bone.parent].reach)continue;
-  float d=Phys::dist2(local,s.p,s.h);
-  if(d<best){best=d;hit=j;}
+  // Exterior hits are in deformed space, just like the ray test. The
+  // internal structural sweep can also supply the original probe station.
+  V p=controlSite(a,j),offset=local-p;
+  float d=Phys::dist2(local,p,s.h);
+  if(parent>=0&&wing(parent))d=mn(d,Phys::dist2(local,s.p,s.h));
+  // Several tails share an intersection between rudder and elevator.
+  // Resolve points inside both volumes by proximity, not import order.
+  float middle=dot(offset,offset);
+  if(d<best||(hit>=0&&d==best&&middle<centre)){best=d;centre=middle;hit=j;}
  }
  return hit;
 }
@@ -66,9 +86,9 @@ static bool breakSurface(State& a,int parent,V local,float force){
  if(j<0)return false;
  a.spar[1].station=float(controls(a)|(1u<<j));
  auto& b=fleet[a.model].joint[j];
- V p=a.p+a.orient().rotate(surfaces[a.model][j].p);
+ V p=a.p+a.orient().rotate(controlSite(a,j));
  puff({p,.38f,0xb7bcc5,4,a.v});Audio::cue(Audio::Tear,p,.48f);
- if(a.pilot)notice(b.yaw!=0?"Rudder lost":b.bank!=0?"Aileron lost":"Elevator lost");
+ if(a.pilot)notice(b.yaw!=0?"Rudder lost":b.bank!=0?(b.pitch!=0?"Elevon lost":"Aileron lost"):"Elevator lost");
  return true;
 }
 static void ignite(State& a,int k){
@@ -97,7 +117,7 @@ static void advance(State& a,float dt){
   if((a.age+k)%3)continue;
   float amount=intensity(a,k);auto q=bit.away?bit.orient():a.orient();
   V velocity=bit.away?bit.v:a.v;
-  V pos=bit.away?bit.p:a.p+q.rotate(fleet[a.model].joint[k].pivot);
+  V pos=bit.away?bit.p:a.p+q.rotate(fleet[a.model].joint[k].pivot+podOffset(a,k));
   float r=fleet[a.model].spec.radius;
   pos+=q.z*(r*.99f)+q.y*(.15f*r);
   V flow=velocity*.86f+q.z*(1.4f+amount*3)+V{0,1.1f,0};
