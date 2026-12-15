@@ -15,31 +15,8 @@ static void transit(){
   trainCars({},{0,i==8?5u:6u,stripe,U(53+i),0},a,d<260*260,clock,point);
   ++vehicles;
  }
- float t=simTick/60.f;
- for(int j=0;j<Routes::boats;j++){
-  auto route=Routes::ship(j,t);
-  V p=merseyOrigin+route.p,f=route.dir;
-  float d=dot(p-camera.eye,p-camera.eye);
-  if(d>3100*3100||!inView(p-camera.eye,56,d))continue;
-  State a={};a.p=p;a.dir=f;
-  Model model={p,f,{-f.z,0,f.x},atan2f(-f.z,f.x)};
-  // Passage's default foam is at the Thames datum. Track the estuary
-  // water level instead, with a shorter wake inside the launch pool.
-  int vessel=Routes::vessel(j);
-  Passage::draw(model,a,vessel,d);++vehicles;
-  if(d>730*730)continue;
-  auto id=Passage::boats[vessel].type;
-  float half=Passage::length[id],beam=Passage::beam[id];
-  model.p.y=-1.135f;
-  for(int s=-1;s<=1;s+=2)for(int i=0;i<14;i++){
-   float u=cycle(i/14.f+t*.55f,1),wave=sinf(u*29+s*1.53f+j)*.116f;
-   model.part(-half*(.67f+u*(j<8?1.f:2.64f)),wave*.27f,beam*s*(.85f+u*1.5f)+wave,
-       .134f*half,.018f,.12f+beam*.207f*(1-u),u>.6f?0x638f90:0xb6d5ce);
-  }
- }
+ Marine::draw();
 }
-// Pedestrian paths follow the inland half of the pavement. Their phase is
-// independent of visibility, including for opposing split-screen cameras.
 static void pedestrians(){
  using namespace Actors;
  namespace Village=HighStreet::Haven::Villages;

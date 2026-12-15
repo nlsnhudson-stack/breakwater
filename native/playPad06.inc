@@ -39,11 +39,11 @@ bool control06(int who){
   else if(a)notice("Triangle   Cabin     Create + Down   Exit");
   return true;
  }
- if(!a&&free&&(tap(16384)||tap(32768))){
+ if(!a&&free&&!(merseyMode&&!who&&(Marine::active()||tap(32768)))&&(tap(16384)||tap(32768))){
   pad.buttons&=~(16384|32768);
   pad.buttons|=34; // Square and Triangle leave free camera.
  }
- if(tap(16384)){
+ if(tap(16384)&&(who||!Marine::active())){
   if(walking)third06[who]=!third06[who];
   else if(!a&&!who&&user.mode==2)carCab06=!carCab06;
  }

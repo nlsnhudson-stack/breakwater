@@ -3,7 +3,7 @@ namespace Toy {
 const char* names[]={"Hammer","Pulse","Comet","Time bubble","Jam Tea","Duck Parade","Disco Bin","Star stickers","Remote","Scatter","Skyburst","Radio","Plane run"};
 U palette[]={0xffb236,0x5aeaf4,0xff792e,0xcb80fd,0xff336f,0xffc833,0x51ead3,0xfdf278,0xf383e5,0xc2ff4c,0x76d4ff,0xcb98ff,0x7dd8cb};
 int selected=1,cursor,guestSelected=1;
-struct Show {V from,to,dir;float radius;int kind,start,end,id;bool wait;int owner;};
+struct Show {V from,to,dir;float radius;int kind,start,end,id;bool wait;int owner;V boatPoint;};
 Show shows[192];
 static bool release07(int who){
  int n=0;
@@ -14,10 +14,12 @@ static bool release07(int who){
 void clear(){memset(shows,0,sizeof shows);cursor=0;}
 void burst(Show& s){
  V p=s.to;float r=s.radius;int k=s.kind;
+ if(Marine::tagged(s.id))p=s.to=Marine::at(Marine::fleet.boats[Marine::slot(s.id)],s.boatPoint);
  if(k!=0)Audio::cue(Audio::Burst,p,clamp(.28f+r*.12f,.3f,1));
- if(s.id==-4||s.id==-6)execute({simTick,s.id==-4?-7:-6,p,s.dir,r},true);
+ if(Marine::tagged(s.id))Marine::hit(s.id,p,r);
+ else if(s.id==-4||s.id==-6)execute({simTick,s.id==-4?-7:-6,p,s.dir,r},true);
  else if(s.id<=-100)execute({simTick,s.id,Actors::localHit(-100-s.id,p),s.dir,r},true);
- else execute({simTick,0,p,s.dir,r,k==0?.32f:.75f,k==0||k==9?1:2},true);
+ else {Marine::blast(p,r);execute({simTick,0,p,s.dir,r,k==0?.32f:.75f,k==0||k==9?1:2},true);}
  for(int i=0;i<(k==0?1:k==6?16:5);i++){
   float a=i*2.4f;
   puff({p+V{cosf(a),sinf(a),.1f}*(i*r*.037f),k==0?.22f:.72f,k==6?palette[i%12]:palette[k],PuffVisualOnly|(k==1?5u:7u)});
@@ -69,6 +71,10 @@ bool use(float r,User* who,const Camera* source){
   if(tries==192){notice("All markers placed    /    D-pad Right to release");return true;}
   auto& s=shows[cursor];cursor=(cursor+1)%192;
   s={start,t,d,count>1?r*(k==9?.42f:.66f):r,k,simTick,simTick+delay,aimRow,k==7,who?1:0};
+  if(Marine::tagged(aimRow)){
+   auto& b=Marine::fleet.boats[Marine::slot(aimRow)];
+   s.boatPoint=Marine::Hull::local(b.damage,Marine::relative(b,t-b.m.p));
+  }
  }
  if(k==7)notice("Star placed   /   D-pad Right to release");
  return true;

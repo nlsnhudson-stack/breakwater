@@ -968,6 +968,9 @@ struct Model {
   part((x0+x1)*.5f,(y0+y1)*.5f,z,__builtin_sqrtf(dx*dx+dy*dy),thickness,width,rgb,mat,atan2f(dy,dx));
  }
 };
+#include "mersey_shipyard.inc"
+#include "mersey_helm.inc"
+#include "mersey_hull.inc"
 void walkModel(Model m,const Seed& src,const State& a,bool detail,int kind=0,int look=0){
  static const U skin[]={0xf3c39c,0x935738,0xe2a47f,0x684235,0xd09062,0xdbae89,0xf1c5ab,0xb6754d,0xefb48d,0x804b35,0xf5cda9};
  static const U hair[]={0x342620,0x221e22,0x281e21,0x663e2d,0x47352a,0xbc864e,0x995337,0x352523,0xe2c496,0xb3b1aa,0x1f1b1a};
@@ -1279,7 +1282,7 @@ bool sculpture(Model m,const Seed& src,const State& a,U body){
   instance.pad[1]=halfLength(k)/2.35f;
   instance.rgb=float(Coach::Street::plan(k).colour);
   if(Cars06::mersey(k)&&a.committed){
-   instance.turn=a.check;
+   instance.turn=a.check;instance.tilt+=m.f.y;
    if(d<108*108)havenDriver(m,k,a.stride);
   }
   Coach::cars[Coach::Street::drawType(k)].batch[0].add(instance);++Coach::submittedCars;

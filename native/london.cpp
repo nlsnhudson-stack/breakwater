@@ -427,6 +427,7 @@ namespace Live {
 #include "persistence07_checks.inc"
 #include "street_checks.inc"
 #include "mersey_checks.inc"
+#include "mersey_boat_checks.inc"
 #include "mersey_santa_checks.inc"
 #if __has_include("mersey_air_checks.inc")
 #include "mersey_air_checks.inc"
@@ -465,6 +466,11 @@ static void havenReview(){
  shot({-857,20,3405},{-785,6,3461},"port-day");
  shot({-969,47,3536},{-833,6,3462},"docks");
  shot({-689,11,3524},{-685,3,3483},"quay");
+ shot({-2650,94,-2817},{-2640,4,-2600},"airport-landside");
+ shot({-442,65,3526},{-470,4,3412},"fish-quay");
+ shot({3492,40,-1817},{3540,2,-1866},"dairy-court");
+ shot({-3487,38,-10},{-3540,2,-54},"wool-court");
+ shot({1427,23,3521},{1490,2,3475},"strand");
  shot({-2740,48,-2754},{-2640,3,-2830},"forecourt");
  shot({-2504,14,-2908},{-2524,2,-2874},"apron");
  shot({-383,26,106},{-310,7,21},"mews-day");
@@ -586,6 +592,7 @@ extern "C" void mainCRTStartup(){
  if(!isTest)play();
  #endif
  #if __has_include("mersey_air_checks.inc")
+ else if(opt("--haven-boats"))FleetQA::run();
  else if(opt("--haven-air"))havenAirChecks();
 #endif
 #if __has_include("mersey_transit_checks.inc")

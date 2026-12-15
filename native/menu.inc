@@ -144,13 +144,13 @@ void act(int id){
  }
  if(id==HAVEN){havenTravel();open(NONE);return;}
  if(id==CATALOGUE){category=skiptonMode?4:0;firstItem=0;open(DIRECTORY,true);return;}
- if(id>=TABGROUP&&id<TABGROUP+5){category=id-TABGROUP;firstItem=0;focus=category;return;}
+ if(id>=TABGROUP&&id<TABGROUP+6){category=id-TABGROUP;firstItem=0;focus=category;return;}
  if(id==LESSPAGE||id==MOREPAGE){
   int pages=category==0?3:category==2?2:1;
-  firstItem=18*((firstItem/18+pages+(id==LESSPAGE?-1:1))%pages);focus=5;return;
+  firstItem=18*((firstItem/18+pages+(id==LESSPAGE?-1:1))%pages);focus=6;return;
  }
- if(id>=DEST&&id<DEST+107){
-  int n=id-DEST;if(n>=101)skiptonTravel(n-101);else havenTravel(n);
+ if(id>=DEST&&id<DEST+115){
+  int n=id-DEST;if(n>=107)Marine::visit(n-107);else if(n>=101)skiptonTravel(n-101);else havenTravel(n);
   open(NONE);return;
  }
  if(id>=YORK&&id<YORK+6){skiptonTravel(id-YORK);open(NONE);return;}
@@ -482,7 +482,7 @@ void hudPaint(float fps){
  quad(26,26,334,74,ink,.85f);quad(26,26,4,74,fire);
  text(45,59,"BREAKWATER",31,paper,HEAD);
  text(343,57,skiptonMode?"SKIPTON":merseyMode?"KINGSHAVEN":streetMode?"BELL ST":"LONDON",16,peach,MONO,2);
- const char* mode=replay?(score?"RESTORING":"REPLAY"):slow?"SLOW":Flight::active()?"AIR":user.mode==2?"DRIVE":user.mode==1?"WALK":"FLY";
+ const char* mode=replay?(score?"RESTORING":"REPLAY"):slow?"SLOW":Flight::active()?"AIR":Marine::active()?"HELM":user.mode==2?"DRIVE":user.mode==1?"WALK":"FLY";
  sprintf(line,"%s    %d FPS    %d moving",mode,int(fps+.5f),Phys::moving);
  text(45,85,line,16,pale,MONO,0,296);
  int m=split?w/4:w/2,n=h/2;
@@ -517,6 +517,14 @@ void hudPaint(float fps){
   auto& a=Flight::forSeat(0);
   sprintf(line,"%s    %d km/h    %d m    %d%%    %s",Flight::name(a.model),int(len(a.v)*3.6f),int(a.p.y),int(a.throttle*100),a.crashed?"DAMAGED":a.assist?"AUTO":a.gear>.5f?"GEAR DOWN":"GEAR UP");
   quad(26,h-117,548,35,ink,.84f);text(44,h-94,Flight::forSeat(0).walkers[0].inside?"R1 / F5   Kit    R2 / Click   Use    Triangle / V   Pilot":"Triangle / V   Cabin    Square / C   View    R3 / G   Gear",16,pale,MONO,0,506);
+ }else if(Marine::active()){
+  int j=Marine::pilot();auto& b=Marine::fleet.boats[j];
+  auto& w=Marine::fleet.seat.walk;int t=Marine::type(j);
+  sprintf(line,"%s    %.1f kn    %d%% flooded    %s",Marine::names[t],b.m.speed*1.94384f,
+    int(.5f+100*Actors::Hull::flood(b.damage)),Actors::Hull::power(b.damage)<.04f?"Engine out":Marine::deckName(Marine::vessel(j),w.deck));
+  quad(26,h-117,548,35,ink,.84f);
+  text(44,h-94,w.deck?"WASD  Walk    G  Next deck    V  Helm    F  Leave":
+    t>=6?"WASD  Drive    C  View    G  Walk decks    V  Exit":"WASD  Drive    Space  Brake    C  View    V  Exit",16,pale,MONO,0,510);
  }else if(user.mode==2)sprintf(line,"%s   %d km/h    %d%% hull    %s    V   Exit",merseyMode&&motorChoice>=9?merseyCarName(motorChoice-9):streetMode&&motorChoice==3?"Pickup":streetMode&&motorChoice==5?"Hatchback":cars[motorChoice],int(len(V{user.v,wheelState.tyres.lateral,0})*3.6f),int(100.5f-100*wheelState.panel.wear),wheelState.panel.disabled?"ENGINE OUT":"S   Brake / reverse    Space   Handbrake");
  else sprintf(line,"%s     %.1f m     Click   Use     F5   Wheel     Z   Sandbox",Toy::names[Toy::selected],radius);
  text(45,h-47,line,19,paper,BODY,0,511);

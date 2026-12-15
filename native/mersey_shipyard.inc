@@ -92,6 +92,12 @@ struct Yard {
    box(a,y+.88f,z,1.21f,.11f,1.86f,teak,6);
    box(a+.18f,y+.99f,z,.17f,.51f,1.24f,slate);
    box(a+.082f,y+1.06f,z,.035f,.36f,1.07f,i%2?0x429787:0x527599,7);
+   for(int k=-2;k<=2;k++){
+    box(a+.061f,y+1.23f+.043f*k,z+.22f+.035f*k,.009f,.014f,.26f-.031f*k,0x9adccd,lamp);
+    for(int h=-2;h<=2;h++)if(k*k+h*h<=5&&k*k+h*h>=3)
+     box(a+.061f,y+1.24f+.058f*k,z-.24f+h*.058f,.009f,.035f,.041f,0x95d4aa,lamp);
+   }
+   box(a+.061f,y+1.24f,z-.24f,.011f,.023f,.13f,ochre,lamp);
    for(int b=-3;b<=3;b++)box(a-.29f,y+1,z+.173f*b,.13f,.06f,.083f,b%2?ochre:grey);
    if(i%2==0)seat(a-2.3f,y,z,1,blue);
   }
@@ -174,7 +180,13 @@ void Yard::liner(){
       }
       for(int k=0;k<3;k++){
        box(x,y+1+k*.61f,s*8.84f,6,.13f,.44f,teak,6);
-       for(int i=0;i<17;i++)box(x+i*.324f-2.65f,y+1.13f+k*.61f,s*8.84f,.16f,.28f+(i%3)*.065f,.16f,i%3?aqua:ochre,5);
+       for(int i=0;i<17;i++){
+        float a=x+i*.324f-2.65f,h=1.13f+k*.61f,b=s*8.84f;
+        U c=i%4==0?0x905124:i%3?0x155342:0x984441;
+        box(a,y+h,b,.16f,.28f+(i%3)*.065f,.16f,c,7);
+        box(a,y+h+.28f+(i%3)*.065f,b,.064f,.11f,.064f,c,7);
+        box(a,y+h+.092f,b-s*.083f,.12f,.09f,.009f,cream,7);
+       }
       }
      }else{
       mess(x,y,s*4.13f,d?blue:red);
@@ -205,7 +217,32 @@ void Yard::liner(){
  }
  // Lido with tiled surround, loungers and a pair of raked exhaust stacks.
  box(-2,18.19f,0,99,.21f,21.2f,white);
- box(-28,18.41f,0,14,.085f,6,0x379ab0,5);
+ box(-28,18.41f,0,14,.085f,6,0x2089ac,7);
+ for(int i=-7;i<=7;i++)box(-28+i*.88f,18.498f,.24f*sinf(i*4),.037f,.009f,5,0x85cbd0,5);
+ for(int i=-1;i<=1;i+=2){
+  box(-28+7.1f*i,18.4f,0,.29f,.24f,6.6f,sea);
+  for(int side=-1;side<=1;side+=2){
+   box(-34+.32f*i,18.4f,3.23f*side,.068f,.87f,.068f,white);
+   box(-34+.32f*i,19.24f,3.23f*side,.068f,.068f,.91f,white);
+  }
+ }
+ // Forecastle mooring winches, bollards, vent casings and trimming at the stern.
+ for(int side=-1;side<=1;side+=2){
+  box(52,4.8f,side*4.2f,3.2f,.49f,2.8f,slate);
+  for(int k=-2;k<=2;k++)box(52+k*.43f,5.29f,side*4.2f,.41f,1.2f-.075f*ab(k),1.61f,grey);
+  for(int j=0;j<4;j++){
+   float x=53+j*2.2f;
+   box(x,4.81f,side*6.68f,.63f,.68f,.64f,iron);
+   box(x,5.47f,side*6.68f,.87f,.12f,.89f,slate);
+   seat(-55-j*2.48f,4.8f,side*4.7f,1,white,2.4f);
+  }
+  for(int j=-5;j<=5;j++)for(int k=2;k<=3;k++){
+   float x=j*6.f,z=side*10.78f,y=4.8f+3.4f*k;
+   box(x,y,z,.093f,.68f,.093f,white);
+   box(x,y+.68f,z,.59f,.048f,.59f,teak,6);
+   for(int i=-1;i<=1;i+=2)seat(x+.72f*i,y,z,-i,j%2?blue:aqua);
+  }
+ }
  for(int s=-1;s<=1;s+=2){
   rail(-2,18.4f,10.34f*s,98);
   box(-28,18.4f,s*3.14f,14,.24f,.32f,sea);

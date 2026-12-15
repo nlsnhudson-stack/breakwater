@@ -57,6 +57,19 @@ static bool dustLookup=true;
 static U lattice,rawSun,rainProgram,exposureTex,shelterTex,decorTex,landTex,shadowFbo,frameFbo,shadowTex,colourTex,zTex,boxVao,boxStream,indices,params,effectVao,effectStream,emptyVao;
 static U glassVao,glassStream,roofVao,roofStream,glassProgram;
 static U solidProgram,depthProgram,waterProgram,skyProgram,effectProgram,finishProgram,cullProgram;
+// The opaque sea otherwise draws through the bilges and hides the actual
+// rising water. Inverse box axes describe only nearby flooded interiors.
+struct Bilge { V axes[4];float d2; };
+static Bilge bilge[4];
+static int bilges;
+static void hullWater(V centre,V along,V up,V across,float d2){
+ int j=bilges;
+ if(j==4){
+  j=0;for(int i=1;i<4;i++)if(bilge[i].d2>bilge[j].d2)j=i;
+  if(d2>=bilge[j].d2)return;
+ }else ++bilges;
+ bilge[j]={{centre,along,up,across},d2};
+}
 static int cullEye,cullDir,cullRight,cullUp,cullTx,cullTy,cullReach,cullTotal,cullStreet;
 static int currentW,currentH;
 static U plantVao[6],plantStream[6],plantPrograms[4];
@@ -1128,7 +1141,14 @@ void main(){
 constexpr char seaFS[]=R"LONDON(
 in vec3 world;
 out vec4 outColour;
+layout(location=32) uniform uint bilgeCount;
+layout(location=33) uniform vec3 bilgeAxes[16];
 void main(){
+ for(int j=0;j<int(bilgeCount)*4;j+=4){
+  vec3 v=world-bilgeAxes[j];
+  vec3 p=vec3(dot(v,bilgeAxes[j+1]),dot(v,bilgeAxes[j+2]),dot(v,bilgeAxes[j+3]));
+  if(all(lessThan(abs(p),vec3(1.))))discard;
+ }
  vec3 view=eye-world;
  float dist=length(view);
  view/=max(dist,.00001);
@@ -1924,6 +1944,7 @@ static bool gpuCullDraw(Camera cam,int count,U inputStream,U inputVao){
 #include "street_stream.inc"
 void frame(Camera cam,int width,int height,Draw*list,int count,Puff*events,int nevents,float simTime){
  using namespace GPU;
+ int flooded=bilges;bilges=0;
  if(width<=0||height<=0||!resize(width,height))return;
  impacts(events,nevents,simTime);
  U occ=occupancyTex;
@@ -1991,6 +2012,10 @@ void frame(Camera cam,int width,int height,Draw*list,int count,Puff*events,int n
  BindVertexArray(emptyVao);
  if(cam.eye.y>-3.99f){
   UseProgram(waterProgram);
+  Uniform1ui(32,U(flooded));
+  for(int i=0;i<flooded;i++)for(int j=0;j<4;j++){
+   V v=bilge[i].axes[j];Uniform3f(33+4*i+j,v.x,v.y,v.z);
+  }
   DrawArrays(TRIS,0,6*128*128);
  }
  Disable(CULL);
