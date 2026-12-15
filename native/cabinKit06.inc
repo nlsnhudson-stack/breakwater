@@ -332,7 +332,7 @@ static bool cutFromSeat(Seat& s){
  auto& a=currentAir();
  if(!s.inside||replay||pause||help)return false;
  int k=&s==&a.walkers[1]?Toy::guestSelected:Toy::selected;
- if(U(k)>=12){notice("Leave the aircraft to use Plane run");return false;}
+ if(U(k)>=12){notice(k==12?"Leave the aircraft to use Plane run":"Use this toy outside the aircraft");return false;}
  if(k==8)k=7;
  auto head=basis(s.yaw,s.pitch,0);
  auto& pattern=kits[k];

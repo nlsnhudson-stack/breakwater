@@ -1,6 +1,6 @@
 // Keyboard, pointer and stick share the same sector-to-tool mapping.
 int wheelOwner,sector;
-constexpr int toolCount=13;
+constexpr int toolCount=Toy::size;
 constexpr float arc=6.28318531f/toolCount;
 void chooseWheel(int who){
  wheelOwner=who;sector=who?Toy::guestSelected:Toy::selected;
@@ -42,11 +42,11 @@ void wheelPaint(){
   U c=Toy::palette[i];ring(l,r,174,outer,hi?c:0x102638,.965f);ring(l,r,outer-6,outer,c,1);
   char num[12];sprintf(num,"%02d",i+1);
   text(x+217*sinf(a),y-217*cosf(a)+5,num,17,hi?ink:c,MONO,1);
-  text(x+295*sinf(a),y-295*cosf(a)+7,Toy::names[i],23,hi?ink:paper,COND,1,108);
+  text(x+295*sinf(a),y-295*cosf(a)+7,Toy::names[i],21,hi?ink:paper,COND,1,108);
  }
  text(x,y-59,wheelOwner?"PLAYER 02    /    KIT":"PLAYER 01    /    KIT",15,pale,MONO,1);
  text(x,y+5,Toy::names[sector],43,Toy::palette[sector],COND,1,280);
- const char* info[]={"Fine material cut","Open a hole","Delayed burst","Timed burst","Bouncing tea","Five ducks","Colour burst","RT place / Right release","RT place / Right release","Fan of chips","Overhead burst","Four beats","Uncrewed Atlas 90"};
+ const char* info[]={"Fine material cut","Open a hole","Delayed burst","Timed burst","Bouncing tea","Five ducks","Colour burst","RT place / Right release","RT place / Right release","Fan of chips","Overhead burst","Four beats","Uncrewed Atlas 90","Three rolling waves","Five petals and a core"};
  text(x,y+45,info[sector],21,pale,BODY,1);
  text(x,y+406,"Stick or arrows    Choose      /      Cross, R1 or Enter    Equip      /      Circle or Esc    Cancel",18,paper,BODY,1);
 }

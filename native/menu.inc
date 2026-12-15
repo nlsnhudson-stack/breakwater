@@ -426,8 +426,8 @@ void panel(){
  }else if(page==KIT){
   text(x,y+147,split&&launchFor?"01   /   P2 ARCADE TOOLS     +     F6   QUICK WHEEL":"01   /   P1 ARCADE TOOLS     +     F5   QUICK WHEEL",16,peach,MONO);
   for(int i=0;i<toolCount;i++)button(WEAPON+i,x+150*(i%5),y+162+47*(i/5),142,40,Toy::names[i],(split&&launchFor?Toy::guestSelected:Toy::selected)==i);
-  button(SANTA,x+450,y+256,142,40,watching?"Free view":"Find Santa");
-  button(FLYBY,x+600,y+256,142,40,Sleigh::live.crashed?"Sky patrol":"Santa fly-by");
+  button(SANTA,x+450,y+54,142,40,watching?"Free view":"Find Santa");
+  button(FLYBY,x+600,y+54,142,40,Sleigh::live.crashed?"Sky patrol":"Santa fly-by");
   text(x,y+330,"02   /   PLACE VEHICLE",16,peach,MONO);
   for(int i=0;i<9;i++){
    if(streetMode&&i==4)continue;
@@ -435,12 +435,12 @@ void panel(){
    button(CAR+i,x+cell%columns*width,y+346+cell/columns*48,width-8,41,streetMode&&i==3?"Pickup":streetMode&&i==5?"Hatchback":cars[i],motorChoice==i);
   }
   text(x,y+474,"03   /   FLY    +    CHOOSE PLAYER FOR KIT OR AIRCRAFT",16,peach,MONO);
-  for(int i=0;i<Flight::count;i++)button(FLY+i,x+i%4*188,y+493+56*(i/4),179,48,Flight::name(i),choice==i);
-  button(ATLAS,x+560,y+613,179,43,"Travel");
-  button(PLAYER1,x,y+613,125,43,"Pilot 1",launchFor==0);
-  button(PLAYER2,x+131,y+613,125,43,"Pilot 2",launchFor==1);
-  button(TRAFFIC,x+262,y+613,140,43,"Find traffic");
-  button(FORMATION,x+408,y+613,144,43,"P2 alongside");
+  for(int i=0;i<Flight::count;i++)button(FLY+i,x+i%4*188,y+489+50*(i/4),179,43,Flight::name(i),choice==i);
+  button(ATLAS,x+560,y+591,179,43,"Travel");
+  button(PLAYER1,x,y+591,125,43,"Pilot 1",launchFor==0);
+  button(PLAYER2,x+131,y+591,125,43,"Pilot 2",launchFor==1);
+  button(TRAFFIC,x+262,y+591,140,43,"Find traffic");
+  button(FORMATION,x+408,y+591,144,43,"P2 alongside");
   text(x,y+688,"F7   Launch P2     /     Y   Board P1",15,pale,MONO);
  }else if(page==MAP){
   text(x,y+150,guestMap06?"01   /   P2 TRAVEL":"01   /   TRAVEL",16,peach,MONO);
@@ -546,7 +546,8 @@ void hudPaint(float fps){
  text(45,59,"BREAKWATER",31,paper,HEAD);
  text(343,57,skiptonMode?"SKIPTON":merseyMode?"KINGSHAVEN":streetMode?"BELL ST":"LONDON",16,peach,MONO,2);
  const char* mode=replay?(score?"RESTORING":"REPLAY"):slow?"SLOW":Flight::active()?"AIR":Marine::active()?"HELM":user.mode==2?"DRIVE":user.mode==1?"WALK":"FLY";
- sprintf(line,"%s    %d FPS    %d moving",mode,int(fps+.5f),Phys::moving);
+ if(fps>0)sprintf(line,"%s    %d FPS    %d moving",mode,int(fps+.5f),Phys::moving);
+ else sprintf(line,"%s    %d moving",mode,Phys::moving);
  text(45,85,line,16,pale,MONO,0,296);
  int m=split?w/4:w/2,n=h/2;
  if(split){quad(w/2-1,0,2,h,ink);quad(w/2+22,26,284,38,ink,.85f);text(w/2+38,51,Flight::forSeat(1).pilot==2?"P2   Triangle  Cabin    Square  View":Flight::forSeat(1).walkers[1].inside?"P2   R1  Kit   R2  Use   Cross  Jump":"P2   R1  Kit   Square  View   Down  Join",16,pale,MONO,0,256);}

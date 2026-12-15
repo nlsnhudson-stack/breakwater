@@ -754,7 +754,9 @@ void inputSample06(float dt){
  if(user.mode==1)walkMotion06(0,throttleInput,steeringInput,boost,step);
  if(user.mode!=2)travel(step,throttleInput,steeringInput,boost,pressed[32]||tap(4096));
  if(!pause&&!help&&(!split||mouseX<W/2||(!hitClick&&!bigClick))&&(hitClick||bigClick||pressed['T']||pressed['X']||(kitPress06(0)&&user.mode!=2))){
-  pointCamera(getCamera(),hitClick||bigClick,true);
+  // Handheld toys follow the HUD reticle for both seats. Retain
+  // free cursor targeting in the overhead driving view.
+  pointCamera(getCamera(),user.mode==2&&(hitClick||bigClick),true);
   if(!pressed['T'])kitMotion06(0);
   if(pressed['T']){if(!bringDown(focusOwner))notice("Aim at a supported building");}
   else if(!Toy::use(bigClick?mx(radius,13.f):radius))notice("Aim at a destructible surface");

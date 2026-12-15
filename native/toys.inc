@@ -1,7 +1,9 @@
 // Arcade effects all feed the same journal and exact material partitioner.
 namespace Toy {
-const char* names[]={"Hammer","Pulse","Comet","Time bubble","Jam Tea","Duck Parade","Disco Bin","Star stickers","Remote","Scatter","Skyburst","Radio","Plane run"};
-U palette[]={0xffb236,0x5aeaf4,0xff792e,0xcb80fd,0xff336f,0xffc833,0x51ead3,0xfdf278,0xf383e5,0xc2ff4c,0x76d4ff,0xcb98ff,0x7dd8cb};
+const char* names[]={"Hammer","Pulse","Comet","Time bubble","Jam Tea","Duck Parade","Disco Bin","Star stickers","Remote","Scatter","Skyburst","Radio","Plane run","Tide Bell","Prism"};
+U palette[]={0xffb236,0x5aeaf4,0xff792e,0xcb80fd,0xff336f,0xffc833,0x51ead3,0xfdf278,0xf383e5,0xc2ff4c,0x76d4ff,0xcb98ff,0x7dd8cb,0x68f9ba,0xfb7ac2};
+constexpr int size=sizeof(names)/sizeof(names[0]);
+static_assert(size==sizeof(palette)/sizeof(palette[0]));
 int selected=1,cursor,guestSelected=1;
 struct Show {V from,to,dir;float radius;int kind,start,end,id;bool wait;int owner;V boatPoint;};
 Show shows[192];
@@ -56,21 +58,26 @@ bool use(float r,User* who,const Camera* source){
   notice("Atlas 90    /    Plane run");return true;
  }
  if(k==2||k==3)r=mn(r*1.45f,16);
- int count=k==5?5:k==9?7:k==11?4:1;
+ int count=k==5?5:k==9?7:k==11?4:k==13?3:k==14?6:1;
  for(int i=0;i<count;i++){
   float a=i*2.39996f;
   V t=p;
+  if(k==13)t+=d*(r*i*.62f);
+  if(k==14&&i){
+   float spin=(i-1)*1.25663706f;
+   t+=(cam.right*cosf(spin)+cam.up*sinf(spin))*(r*.91f);
+  }
   if(k==9&&i)t+=cam.right*(r*.8f*cosf(a))+cam.up*(r*.8f*sinf(a));
   if(k==5)t+=cam.right*(r*.52f*(i-2));
   if(k==11)t+=cam.right*(r*.78f*(i-1));
   V start=cam.eye+cam.dir*.85f+cam.right*.28f-cam.up*.17f;
   if(k==10||k==11){start=t+V{0,46,0};d={0,-1,0};}
-  int delay=k==0?2:k==1?1:k==2?30:k==3?135:k==4?23:k==5?32+i*9:k==6?45:k==7?0:k==9?4:22+i*13;
+  int delay=k==13?12+14*i:k==14?9+3*i:k==0?2:k==1?1:k==2?30:k==3?135:k==4?23:k==5?32+i*9:k==6?45:k==7?0:k==9?4:22+i*13;
   // Later uses must not overwrite pending stars or an active countdown.
   int tries=0;while(tries<192&&(shows[cursor].wait||(shows[cursor].radius>0&&shows[cursor].end>=simTick))){cursor=(cursor+1)%192;++tries;}
   if(tries==192){notice("All markers placed    /    D-pad Right to release");return true;}
   auto& s=shows[cursor];cursor=(cursor+1)%192;
-  s={start,t,d,count>1?r*(k==9?.42f:.66f):r,k,simTick,simTick+delay,aimRow,k==7,who?1:0};
+  s={start,t,d,count>1?r*(k==9?.42f:k==14?.38f:.66f):r,k,simTick,simTick+delay,aimRow,k==7,who?1:0};
   if(Marine::tagged(aimRow)){
    auto& b=Marine::fleet.boats[Marine::slot(aimRow)];
    s.boatPoint=Marine::Hull::local(b.damage,Marine::relative(b,t-b.m.p));
@@ -89,6 +96,7 @@ void draw(){
   float t=s.wait?1:clamp(age/mx(1,s.end-s.start),0,1);
   float scale=clamp(len(s.to-s.from)*.012f,.10f,.78f);
   V p=s.from+(s.to-s.from)*t;
+  if(k==14)tint=palette[(s.end-s.start-9)/3+1];
   if(k==5||k==4)p.y+=5*t*(1-t);
   if(!s.wait&&simTick>s.end){
    float q=(simTick-s.end)/19.f;
@@ -96,6 +104,18 @@ void draw(){
    for(int i=0;i<24;i++){
     float a=6.28318f*i/24+q*.3f,v=.014f+s.radius*.016f*(1-q);
     emit({s.to-s.dir*.16f+(right*cosf(a)+up*sinf(a))*(q*s.radius),{v,v,v},k==6?palette[i%12]:tint,32772,a,a});
+   }
+   continue;
+  }
+  if(k==13||k==14){
+   V r=norm(cross(s.dir,ab(s.dir.y)<.99f?V{0,1,0}:V{0,0,1})),u=cross(r,s.dir);
+   int n=k==13?18:6;
+   float rad=k==13?(.04f+.73f*t)*s.radius:scale;
+   for(int j=0;j<n;j++){
+    float a=j*(6.2831853f/n)+age*(k==13?.08f:.28f);
+    V q=r*cosf(a)+u*sinf(a);
+    float m=k==13?.027f+.027f*t:scale*.27f;
+    emit({p+q*rad,{m,m,m},j%3?tint:0xfff4b8u,32772,a,a});
    }
    continue;
   }
