@@ -5,7 +5,8 @@ constexpr int capacity=512,smallLimit=112,perHull=72;
 struct Item {
  const Damage* parent;
  V p,v,h,local;
- float yaw,bank,pitch,spin,age,phase,life,section;
+ float yaw,bank,pitch,spin,age,phase,life,section,pool;
+ bool enclosed;
  int pieces;Piece parts[3];
  bool small,held,wet;
 };
@@ -110,7 +111,8 @@ static void step(float dt){
   }
   float t=a.phase+a.age;
   float chop=.044f*sinf(2.1f*t+.13f*a.p.x)+.024f*cosf(3.3f*t+.25f*a.p.z);
-  float depth=level+chop-a.p.y;
+  float depth=(a.enclosed?a.pool:level+chop)-a.p.y;
+  if(a.enclosed&&depth< -a.h.y)a.wet=false;
   if(!a.wet&&depth>-a.h.y*.44f){
    a.wet=true;
    if(a.v.y<0)a.v.y*=.33f;
@@ -257,12 +259,14 @@ static void hull(const Damage& d,int vessel,Model model,float speed,float dt){
   V change=old-a.local+v*dt;
   move(a,m,change);
   a.p=world(model,frame.at(a.local));
+  a.enclosed=inBilge(d,vessel,a.local);
+  if(a.enclosed)a.pool=model.p.y+bilgeLevel(d,vessel,a.local);
   a.bank=frame.roll;a.pitch=frame.trim;a.yaw=model.yaw;
   V edge=Phys::mag(a.local)-a.h;
   if(edge.x>MarineKit::length[type]+.12f||edge.z>MarineKit::beam[type]+.12f||
      a.local.y-a.h.y>MarineKit::height[type]+.1f||
      (m.prior&&ab(a.local.x-m.seam)<.15f&&ab(d.end[0].draft-d.end[1].draft)>2)){
-   a.parent=nullptr;a.spin+=2.4f*sinf(a.phase);
+   a.parent=nullptr;a.enclosed=false;a.spin+=2.4f*sinf(a.phase);
   }
  }
 }

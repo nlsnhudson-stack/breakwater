@@ -102,18 +102,18 @@ static void moveFeet(Walker& w,int v,const Hull::Damage& damage,Hull::Cabin::Wat
   return true;
  };
  float floor=floorAt(foot,foot.y+.05f);
+ Hull::Frame frame(damage,foot.x);
  state.grounded=speed.y<=0&&floor>=foot.y-.005f;
  if(state.grounded){
   foot.y=floor;speed={};
-  if(jump){speed.y=4.2f;state.grounded=false;}
+  if(jump){speed=frame.undo({0,jumpSpeed06,0});state.grounded=false;}
  }
  V walk=wish*(3.6f/mx(1,len(wish)));
- Hull::Frame frame(damage,foot.x);
- V gravity=frame.undo({0,-15.5f,0});
+ V gravity=frame.undo({0,-gravity06,0});
  int n=1+int(dt*(len(walk)+len(speed)+2.5f)/.085f);
  float h=dt/n;
  for(int k=0;k<n;k++){
-  V step=(walk+speed)*h;
+  V step=(walk+speed+gravity*(state.grounded?0.f:.5f*h))*h;
   // Slide tangentially against intact edges. Step over shallow lips
   // only with head clearance and actual support on the far side.
   for(int axis=0;axis<2;axis++){

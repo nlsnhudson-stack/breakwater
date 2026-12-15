@@ -55,24 +55,31 @@ static void sideOpening(Hull::Damage& d,int v,int j,float station,int side,float
  }
  check(false,"underwater shell opening in requested compartment");
 }
-static void fourSections(Hull::Damage& d,int v,int j,float scale=1){
+static bool wetOnly(const Hull::Damage& d,U k,U expected){
+ U wet=0;
+ for(int i=0;i<Hull::bays(k);i++)if(d.water[i]>0)wet|=1u<<i;
+ return wet==expected;
+}
+static void allSections(Hull::Damage& d,int v,int j,float scale=1){
  U k=M::Kit::craft(v).type;
  float radius=(Hull::large(k)?5.25f:clamp(M::Kit::beam[k]*.68f,.85f,2.45f))*scale;
  U start=d.count;
  // Unequal apertures preserve the transient list. Every test has real
- // inlets on both sides and at both ends, away from the bridge.
- for(int end=-1;end<=1;end+=2){
-  sideOpening(d,v,j,end*.36f,1,radius);
-  sideOpening(d,v,j,end*.36f,-1,radius*.69f);
- }
- check(d.count==start+4,"four distinct shell cuts");
+ // inlets in each bay. Offset the middle pair from the earlier hit at x=1.
+ auto pair=[&](float station){
+  sideOpening(d,v,j,station,1,radius);
+  sideOpening(d,v,j,station,-1,radius*.69f);
+ };
+ if(Hull::large(k)){pair(-.46f);pair(-.115f);pair(.43f);}
+ else{pair(-.36f);pair(.36f);}
+ check(d.count==start+Hull::bays(k),"one distinct shell cut per hold");
 }
 static void bowFailure(int j){
  auto& d=M::fleet.boats[j].damage;
  int v=M::vessel(j);U k=M::type(j);
- // Tear the transverse divider at midships, then remove shell along
+ // Tear the forward transverse divider, then remove shell along
  // the forward half. The aft holds start intact and lift as the bow fills.
- V divider={0,1.15f,.48f*Hull::holds[k].outer};
+ V divider={Hull::foreWall,1.15f,.48f*Hull::holds[k].outer};
  check(M::cut(j,Hull::place(d,divider),3.6f),"transverse bulkhead torn");
  for(int side=-1;side<=1;side+=2){
   sideOpening(d,v,j,.105f,side,4.6f);
@@ -95,11 +102,11 @@ static void bilges(int v){
  check(Hull::flood(dry,k)==0,"opening clear of water");
  check(puncture(wet,1,-.23f),"submerged starboard bow opening");
  Hull::step(wet,v,.4f);
- check(wet.water[3]>0&&wet.water[0]+wet.water[1]+wet.water[2]==0&&wet.list>0&&wet.trim<0,
+ check(wetOnly(wet,k,1u<<3)&&wet.list>0&&wet.trim<0,
        "only the breached compartment fills and drops");
  check(puncture(wet,-1,-.23f),"opposite quarter opening");
  Hull::step(wet,v,.2f);
- check(wet.water[0]>0&&wet.water[1]+wet.water[2]==0,"two independent breaches");
+ check(wetOnly(wet,k,1u|(1u<<3)),"two independent breaches");
  auto resumed=wet;
  Hull::step(wet,v,.5f);Hull::clear();Hull::step(resumed,v,.5f);
  check(Hull::valid(wet,v)&&!memcmp(&resumed,&wet,sizeof wet),"rebuild inlets and resume identically");
@@ -166,6 +173,13 @@ static void swimCheck(){
   BellQA::frame(getCamera(),map?"swim-haven":"swim-thames");
   V d=norm(b.m.p-user.eye);user.yaw=atan2f(d.x,-d.z);user.pitch=.13f;
   third06[0]=false;
+  // A sustained sprint now carries the swimmer past boarding reach.
+  // Keep the full outward test and swim back alongside before boarding.
+  check(len(user.eye-start)>3.6f,"faster surface sprint");
+  keys['W']=true;
+  for(int n=0;n<110&&len(user.eye-start)>2.9f;n++){inputSample06(1.f/60);tick();}
+  keys['W']=false;
+  check(Swim::current(0,user)&&len(user.eye-start)<=2.9f,"swim back alongside");
   BellQA::frame(getCamera(),map?"swim-haven-hull":"swim-thames-hull");
   press('V');check(M::active()&&M::pilot()==j,"retake helm from water");
   press('F');
@@ -233,7 +247,7 @@ static void run(){
   check(M::active()&&M::pilot()==j,"retake helm from free view");
   press('F');hole(j,mn(4,.60f*M::Kit::beam[k]));
   sprintf(f,"boat-%d-hit",k);BellQA::frame(broadside(j),f);
-  fourSections(b.damage,v,j);
+  allSections(b.damage,v,j);
   int elapsed=0;bool shown=false;float angle=0;
   // A broadside breach in a large vessel can now take minutes. Test
   // the live response first, then isolate the same 60 Hz flood steps
@@ -247,7 +261,7 @@ static void run(){
   }
   logline("BOAT FLOOD type=%d time=%.2f heel=%.4f depth=%.3f water=%.3f sunk=%d",k,elapsed/60.f,angle,b.damage.depth,Hull::flood(b.damage,k),int(Hull::sunk(b.damage)));
   check(shown&&angle>.01f&&Hull::sunk(b.damage)&&elapsed>30,"progressive sink");
-  if(Hull::large(k))check(elapsed>12*60&&elapsed<400*60,"progressive loss after four compartment breaches");
+  if(Hull::large(k))check(elapsed>12*60&&elapsed<400*60,"progressive loss after six compartment breaches");
  }
  for(int k=6;k<=7;k++){
   M::reset();Menu::act(Menu::DEST+107+k);int j=M::pilot();
@@ -269,6 +283,7 @@ static void run(){
  }
  clearWorld();numEdits=0;Menu::act(Menu::DEST+113);int j=M::pilot();auto& b=M::fleet.boats[j];
  press('G');press('G');hole(j,4);waitFrames(36);
+ check(wetOnly(b.damage,M::type(j),1u<<5),"ship save includes active starboard middle ingress");
  auto saved=M::fleet;save();M::reset();replayStart(true,true);check(replay,"read fleet");
  for(int i=0;i<140&&replay;i++){tick();eventCount=0;}
  check(!replay&&M::pilot()==j&&M::fleet.seat.walk.deck==2&&

@@ -99,15 +99,17 @@ static void harbour(){
 static void flooding(){
  namespace H=Actors::Hull;
  H::Damage d={};H::Frame f(d);
- H::Breach hole={{1,-.45f,1},.6f,.4f,1,1};
+ H::Breach hole={};hole.sill={1,-.45f,1};hole.height=.6f;hole.width=.4f;
  float dry=H::discharge(hole,f,-.5f,-1),low=H::discharge(hole,f,0,-1);
  float risen=H::discharge(hole,f,0,-.1f);
  check(!dry&&low>risen&&risen>0&&!H::discharge(hole,f,0,0)&&
        H::discharge(hole,f,0,.18f)<0,"sill, partial head, equilibrium and drainage");
  d.list=.35f;d.trim=-.13f;
- auto gauge=H::room(d,6,3).sounding(H::Frame(d));
- for(int n=0;n<=20;n++)
-  check(ab(gauge.fraction(gauge.level(n*.05f))-n*.05f)<.0001f,"tilted compartment retains volume");
+ for(U k=6;k<=7;k++)for(int i=0;i<H::bays(k);i++){
+  auto gauge=H::room(d,k,i).sounding(H::Frame(d));
+  for(int n=0;n<=20;n++)
+   check(ab(gauge.fraction(gauge.level(n*.05f))-n*.05f)<.0001f,"tilted compartment retains volume");
+ }
  for(int i=0;i<2;i++){
   int v=P::nShips+3*i;
   auto ingress=[&](float radius,int ticks){
@@ -117,34 +119,34 @@ static void flooding(){
   };
   float small=ingress(.18f,600*60),tonnes=H::tonnes(d,6);
   check(small>0&&small<.04f&&!H::parted(d)&&!H::sunk(d)&&d.list>0&&d.depth>0&&
-        d.water[3]>0&&d.water[0]+d.water[1]+d.water[2]==0,"isolated puncture still afloat after ten minutes");
+        FleetQA::wetOnly(d,6,1u<<3),"isolated puncture still afloat after ten minutes");
   // Continue with the same 30 Hz flood substeps, independent of world traffic.
   for(int s=600;s<7200;s++)H::step(d,v,1);
   float stable=H::flood(d,6);
   for(int s=0;s<300;s++)H::step(d,v,1);
   check(!H::sunk(d)&&!H::parted(d)&&stable>small&&stable<.25f&&ab(stable-H::flood(d,6))<.0001f&&
-        d.water[0]+d.water[1]+d.water[2]==0,"trapped water reaches equilibrium below the intact sill");
+        FleetQA::wetOnly(d,6,1u<<3),"trapped water reaches equilibrium below the intact sill");
   float large=ingress(4,60*60);
   check(!H::sunk(d)&&!H::parted(d)&&large>small&&H::tonnes(d,6)>tonnes,"severe ingress with reserve buoyancy");
   logline("THAMES HEAD vessel=%d small600=%.5f tonnes=%.2f stable=%.5f large60=%.5f",v,small,tonnes,stable,large);
   auto lifetime=[&](float scale,float& early){
-   d={};FleetQA::fourSections(d,v,-1,scale);
+   d={};FleetQA::allSections(d,v,-1,scale);
    int ticks=0;early=0;
    while(!H::sunk(d)&&ticks<400*60){
     H::step(d,v,1.f/60);++ticks;
     if(ticks==5*60){
      early=H::flood(d,6);
-     for(float q:d.water)check(q>0,"each breached compartment admits water");
+     check(FleetQA::wetOnly(d,6,0x3fu),"all six breached compartments admit water");
     }
    }
-   check(early>0&&H::sunk(d)&&ticks>12*60,"progressive flooding after four shell openings");
+   check(early>0&&H::sunk(d)&&ticks>12*60,"progressive flooding after six shell openings");
    return ticks/60.f;
   };
   float early,earlyWide;
-  float four=lifetime(.72f,early),wide=lifetime(1.25f,earlyWide);
-  // Internal passages can limit both rates once all four holds are wet.
-  check(earlyWide>=early*.98f&&wide<=four*1.08f,"wider openings sustain faster or rate-limited flooding");
-  logline("THAMES BUOYANCY vessel=%d four=%.2f wide=%.2f early=%.5f earlyWide=%.5f",v,four,wide,early,earlyWide);
+  float narrow=lifetime(.72f,early),wide=lifetime(1.25f,earlyWide);
+  // Internal passages can limit both rates once all six holds are wet.
+  check(earlyWide>=early*.98f&&wide<=narrow*1.08f,"wider openings sustain faster or rate-limited flooding");
+  logline("THAMES BUOYANCY vessel=%d six=%.2f wide=%.2f early=%.5f earlyWide=%.5f",v,narrow,wide,early,earlyWide);
  }
  H::clear();
 }
@@ -246,7 +248,7 @@ static void run(){
  check(!replay&&M::pilot()==j&&!memcmp(&saved,&b,sizeof b)&&len(a.p-b.m.p)<.001f,
        "Thames restored actor, pilot, panel damage and bilges");
  BellQA::frame(FleetQA::broadside(j),"thames-damage");
- FleetQA::fourSections(b.damage,M::vessel(j),j);
+ FleetQA::allSections(b.damage,M::vessel(j),j);
  int elapsed=0;
  while(!M::Hull::sunk(b.damage)&&elapsed<5700){waitFrames(1);elapsed++;if(elapsed==420)BellQA::frame(FleetQA::broadside(j),"thames-flood");}
  check(M::Hull::sunk(b.damage)&&a.hidden&&!M::active()&&!serviceBusy(),"Thames sunk hull and evacuation");

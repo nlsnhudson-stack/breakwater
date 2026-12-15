@@ -5,27 +5,32 @@ namespace H=Actors::Hull;
 namespace M=Live::Marine;
 using BellQA::check;
 using FleetQA::sideOpening;
+using FleetQA::wetOnly;
 static void simulate(H::Damage& d,int v,int seconds){
  for(int i=0;i<seconds&&!H::sunk(d);i++)H::step(d,v,1);
  check(H::valid(d,v),"finite, saveable hydrostatic state");
 }
 static void report(const char* tag,const H::Damage& d,int v){
  U type=M::Kit::craft(v).type;
- logline("BUOY %s v=%d cuts=%u wet=%.5f,%.5f,%.5f,%.5f tonnes=%.3f fill=%.5f reserve=%.4f heel=%.3f trim=%.3f depth=%.4f sunk=%d",
-  tag,v,d.count,d.water[0],d.water[1],d.water[2],d.water[3],H::tonnes(d,type),H::flood(d,type),H::reserve(d,type),
+ logline("BUOY %s v=%d cuts=%u bays=%d wet=%.5f,%.5f,%.5f,%.5f,%.5f,%.5f tonnes=%.3f fill=%.5f reserve=%.4f heel=%.3f trim=%.3f depth=%.4f sunk=%d",
+  tag,v,d.count,H::bays(type),d.water[0],d.water[1],d.water[2],d.water[3],d.water[4],d.water[5],H::tonnes(d,type),H::flood(d,type),H::reserve(d,type),
   57.29578f*d.list,57.29578f*d.trim,d.depth,int(H::sunk(d)));
 }
 static void matrix(){
  U tested=0,models=0;
  for(int v=0;v<M::Kit::first+M::Kit::oceanCount;v++){
   U k=M::Kit::craft(v).type;
+  bool six=k==6||k==7;
+  check(H::bays(k)==(six?6:4)&&H::walls(k)==(six?7:4),"hold and divider count by class");
+  if(!six)check(H::firstBay(2,k)==0&&H::nextBay(2,k)==1&&H::firstBay(3,k)==2&&H::nextBay(3,k)==3,
+                "small boats retain direct aft-to-bow passages");
   H::Damage d={};
   sideOpening(d,v,-1,.36f,1,.18f);
   simulate(d,v,600);
   if(!(models&(1u<<k))||v>=M::Kit::first||d.count!=1)report("pin600",d,v);
   check(!H::sunk(d)&&!H::parted(d)&&d.water[3]>0&&d.list>0&&d.trim<0&&
         H::reserve(d,k)>0,"a local small hole retains buoyancy");
-  check(!d.water[0]&&!d.water[1]&&!d.water[2],"intact adjacent holds stay dry");
+  check(wetOnly(d,k,1u<<3)&&!d.water[4]&&!d.water[5],"intact adjacent holds stay dry");
   models|=1u<<k;tested++;
  }
  check(models==511,"all nine classes exercised");
@@ -45,39 +50,89 @@ static void stable(int v){
  report("forward",hole,v);report("mirrored",mirror,v);report("aft",aft,v);
  auto before=hole;simulate(hole,v,1800);
  check(hole.count==1&&!H::parted(hole)&&!H::sunk(hole)&&hole.water[3]>.25f&&
-       hole.water[0]+hole.water[1]+hole.water[2]==0&&H::reserve(hole,k)>.4f,
+       wetOnly(hole,k,1u<<3)&&H::reserve(hole,k)>.4f,
        "large local breach can stabilise in one bay");
  check(ab(before.depth-hole.depth)<.002f&&ab(before.list-hole.list)<.0001f&&
        ab(H::flood(before,k)-H::flood(hole,k))<.0001f,"no creep after equalisation");
- check(hole.list>.01f&&mirror.list<-.01f&&ab(mirror.list+hole.list)<.005f&&
+ check(wetOnly(mirror,k,1u<<1)&&wetOnly(aft,k,1u<<2)&&
+       hole.list>.01f&&mirror.list<-.01f&&ab(mirror.list+hole.list)<.005f&&
        hole.trim<0&&aft.trim>0&&H::capacity(k,0)>H::capacity(k,1)&&
        H::tonnes(aft,k)>H::tonnes(hole,k),"signed moments and unequal room volume");
  H::clear();
 }
-static void partitions(int v){
- H::Damage d={};
+static void middle(int v){
  U k=M::Kit::craft(v).type;
- // No shell cuts. Water can move only through an internal opening.
- V high={0,2.3f,4.2f},low={0,-1.8f,4.2f};
- check(H::hit(d,v,high,.45f)&&!H::skin(d,v).leaks,"high doorway is not a sea leak");
- d.water[3]=.32f;
- float water=H::contents(d,k);simulate(d,v,50);
- check(d.water[3]==.32f&&d.water[2]==0,"no flow uphill to a dry opening");
- check(H::hit(d,v,H::place(d,low),.96f),"low passage");
- simulate(d,v,50);report("through",d,v);
- check(d.water[2]>0&&d.water[3]<.32f&&d.water[0]+d.water[1]==0&&
-       ab(water-H::contents(d,k))<.08f,"only connected spaces exchange conserved volume");
+ float total=0;
+ for(int i=0;i<6;i++)total+=H::capacity(k,i);
+ check(ab(total-H::volume[k])<.01f,"six capacities partition the original volume");
+ for(int side=-1;side<=1;side+=2){
+  int bay=side>0?5:4;
+  H::Damage d={};
+  sideOpening(d,v,-1,.035f,side,1.5f);
+  check(H::skin(d,v).leaks>0,"middle shell puncture opens an inlet");
+  simulate(d,v,1);
+  float start=H::contents(d,k);
+  check(start>0&&wetOnly(d,k,1u<<bay),"middle shell feeds just the struck bay");
+  simulate(d,v,59);report("middle60",d,v);
+  check(wetOnly(d,k,1u<<bay)&&H::contents(d,k)>start&&d.list*side>0&&
+        ab(H::contents(d,k)-H::capacity(k,bay)*d.water[bay])<.01f&&H::reserve(d,k)>0,
+        "isolated midship water contributes volume and signed heel");
+ }
  H::clear();
+}
+static void partitions(int v){
+ U k=M::Kit::craft(v).type;
+ // These test locations are independent of the geometry lookup. Neither
+ // opening reaches the sea, so every cubic metre must stay on board.
+ struct Link{int a,b;float x,z;};
+ constexpr Link links[]={
+  {0,2,-27,0},{1,3,27,0},{0,4,-18,-4.2f},{2,5,-18,4.2f},
+  {4,5,-1,0},{4,1,16,-4.2f},{5,3,16,4.2f}
+ };
+ for(int wall=0;wall<7;wall++){
+  auto p=links[wall];int a=p.a,b=p.b;
+  check(H::firstBay(wall,k)==a&&H::nextBay(wall,k)==b,"correct adjacent holds");
+  H::Damage d={};
+  check(H::hit(d,v,{p.x,2.3f,p.z},.45f),"upper divider cut");
+  auto& skin=H::skin(d,v);
+  check(!skin.leaks&&skin.paths==1&&skin.path[0].wall==wall,"high doorway through the intended divider");
+  d.water[a]=.32f;
+  float water=H::contents(d,k);simulate(d,v,50);
+  check(d.water[a]==.32f&&wetOnly(d,k,1u<<a),"no flow uphill to a dry opening");
+  check(H::hit(d,v,H::place(d,{p.x,-1.8f,p.z}),.96f)&&!H::skin(d,v).leaks,"low internal passage");
+  simulate(d,v,50);report("through",d,v);
+  check(wetOnly(d,k,(1u<<a)|(1u<<b))&&d.water[a]<.32f&&
+        ab(water-H::contents(d,k))<.08f,"only connected spaces exchange conserved volume");
+  H::clear();
+ }
  // Same pressure on each face gives no load. Then isolate the head.
- H::Damage full={};full.water[0]=full.water[1]=full.water[2]=full.water[3]=1;
- check(H::hit(full,v,high,.26f),"internal upper cut");
- auto& s=H::skin(full,v);H::pressure(full,v,H::Frame(full),s,k);
+ H::Damage full={};for(int i=0;i<6;i++)full.water[i]=1;
+ // Keep the seed cut in the dry aft pair so it cannot drain the
+ // middle donor. Isolate pressure from transfer until the wall fails.
+ check(H::hit(full,v,{-27,2.3f,0},.26f),"internal upper cut");
+ auto& s=H::skin(full,v);
+ for(int n=0;n<300;n++)H::pressure(full,v,H::Frame(full),s,k,1.f/30);
  check(full.count==1,"balanced pressure keeps the remaining walls");
- full.water[0]=full.water[1]=full.water[2]=0;
- H::pressure(full,v,H::Frame(full),s,k);
- check(full.count==2&&s.paths>=2&&!s.leaks,"overload tears a real divider without puncturing the shell");
+ for(float q:full.crack)check(q==0,"balanced walls stay uncracked");
+ for(int i=0;i<5;i++)full.water[i]=0;
+ float volume=H::contents(full,k);
+ int crack=0,n=0;
+ while(n<300&&full.count==1){
+  ++n;H::pressure(full,v,H::Frame(full),s,k,1.f/30);
+  if(full.count==1){
+   for(float q:full.crack)if(q>0&&q<1&&!crack)crack=n;
+   check(s.paths==1&&!s.leaks,"cracking precedes any new opening");
+  }
+ }
+ logline("BUOY overload v=%d crackFrame=%d leakFrame=%d",v,crack,n);
+ check(crack>0&&crack<n&&full.count==2&&s.paths==2&&!s.leaks,
+       "progressive cracking opens a local divider leak without puncturing the shell");
+ int failed=s.path[1].wall;
+ check(failed==3||failed==4||failed==6,"pressure failure borders the flooded middle hold");
+ check(full.crack[failed]>=1&&full.cuts[1].radius()<=.30f,"loaded wall develops a small perforation");
  auto saved=full;simulate(full,v,16);report("overload",full,v);
- check(full.water[1]+full.water[2]>0&&full.water[3]<1,"water flows through a failed wall");
+ check(full.water[4]+full.water[2]+full.water[3]>0&&full.water[5]<1&&
+       ab(volume-H::contents(full,k))<.08f,"middle hold overload conserves water through failed walls");
  H::clear();simulate(saved,v,16);
  check(!memcmp(&saved,&full,sizeof full),"pressure cut and flows survive reconstruction");
  H::clear();
@@ -103,20 +158,22 @@ static void trial(){
  toggleSplit();check(ShipGuest::join(1),"second player on a listing ship");
  shot("bell-stable-split.tga",getCamera());
  toggleSplit();
- // Two separated openings on the same side can eventually overload
+ // Three separated openings on the same side can eventually overload
  // real centreline plating, admitting water into the formerly dry side.
  sideOpening(d,v,j,-.36f,1,4);
+ sideOpening(d,v,j,.035f,1,4);
+ U openings=d.count;
  int breach=0,first=0;
  for(int i=1;i<=720&&!H::sunk(d);i++){
   H::step(d,v,1);
-  if(!breach&&d.count>2){
+  if(!breach&&d.count>openings){
    breach=i;report("first-failure",d,v);
    check(!H::sunk(d)&&!H::parted(d)&&H::skin(d,v).paths>0,"internal tear precedes hull loss");
    M::follow();shot("bell-wall-failure.tga",FleetQA::broadside(j));
   }
-  if(!first&&d.water[0]+d.water[1]>0)first=i;
+  if(!first&&d.water[0]+d.water[1]+d.water[4]>0)first=i;
  }
- report("two-sites",d,v);
+ report("three-sites",d,v);
  logline("BUOY live overload firstFailure=%d crossflow=%d",breach,first);
  check(breach>1&&first>=breach&&first<breach+4,"pressure opens the next hold after a delay");
 }
@@ -177,13 +234,74 @@ static void cabins(){
  w={};d={};M::release();
  logline("CABINS PASS");
 }
+static void pressureView(){
+ int j=Live::Thames::sailing,v=M::vessel(j);U type=M::type(j);M::board(j);
+ auto& b=M::fleet.boats[j];auto& d=b.damage;d={};b.cabins={};
+ b.m.p.y=Swim::datum();
+ check(H::hit(d,v,{-27,2.3f,0},.26f),"seed isolated aft damage");
+ auto& skin=H::skin(d,v);
+ H::Frame frame(d);
+ // Both eyes are below sea level but the first is still in air.
+ d.water[4]=.19f;
+ V eye={-4.4f,-.68f,-5.4f};
+ auto& s=Swim::bath[0];s={};s.wet=true;s.hull=j+1;s.anchor=eye;s.eye=M::at(b,eye);
+ check(s.eye.y<Swim::datum()&&!Swim::depthForView(0,s.eye),"dry camera below outside sea");
+ float pool=H::room(d,type,4).level(frame,d.water[4]);
+ s.anchor.y=pool-.31f;s.eye=M::at(b,s.anchor);
+ check(ab(Swim::depthForView(0,s.eye)-.31f)<.005f,"local hold depth matches rendered water");
+ Swim::reset();
+ auto shot=[&](const char* name){
+  BellQA::frame(look(M::at(b,eye),M::at(b,{-1,-.77f,0})),name);
+ };
+ for(int i=0;i<300;i++)H::pressure(d,v,frame,skin,type);
+ check(d.count==1&&d.crack[4]==0,"shallow water leaves intact plating");
+ d.water[5]=1;
+ for(int i=0;i<120&&d.crack[4]<.84f;i++)H::pressure(d,v,frame,skin,type);
+ check(d.crack[4]>.8f&&d.crack[4]<1&&d.count==1,"crack is visible before the first hole");
+ shot("hold-cracking");
+ for(int i=0;i<480&&d.crack[4]<7;i++)H::pressure(d,v,frame,skin,type);
+ int leaks=0;for(int i=0;i<skin.paths;i++)if(skin.path[i].wall==4)leaks++;
+ check(leaks==7&&!skin.leaks,"seven distinct perforations without a sea inlet");
+ shot("hold-leaks");
+ BellQA::frame(look(M::at(b,{-11,1.55f,-3.45f}),M::at(b,{-7,1.65f,-.95f})),"hold-stairs");
+ auto rate=[&](float high){
+  auto q=d;q.water[5]=high;
+  H::transfer(q,type,skin,frame,.1f);
+  return (q.water[4]-d.water[4])*H::capacity(type,4)*10;
+ };
+ float low=rate(.52f),high=rate(1);
+ check(rate(.19f)==0&&low>0&&high>low&&high<30,"head controls discharge through pressure holes");
+ logline("HOLD PASS holes=%d low=%.3f high=%.3f camera=local",leaks,low,high);
+ // A wet stairway is a valid way out of the hold. Approach the
+ // half-submerged tread at the middle of this flight.
+ d={};check(H::hit(d,v,{-27,2.3f,0},.26f),"isolate stairs");
+ V hatch=H::stairHatch(v,4),base=H::stairBase(v,4);
+ int hall=H::Cabin::plan(v).find(hatch);
+ check(hall>=0,"stairs meet the actual corridor");
+ H::Cabin::Load load={};
+ H::stairFlow(d,v,b.cabins,9,1.f/60,load);
+ check(!H::contents(d,type),"dry corridor excludes exterior sea");
+ b.cabins.fill[hall]=.35f;
+ H::stairFlow(d,v,b.cabins,0,1.f/60,load);
+ check(d.water[4]>0&&ab(H::contents(d,type)+load.volume)<.002f,"stair transfer conserves volume");
+ b.cabins={};d.water[4]=.44f;
+ V foot=base+V{.85f+15.5f*H::stairGoing,0,0};
+ foot.y=H::room(d,type,4).level(frame,d.water[4])+.31f;
+ M::release();user.mode=1;user.grounded=false;user.eye=M::at(b,foot);user.pitch=0;
+ user.yaw=atan2f(b.m.dir.x,-b.m.dir.z);
+ s={};s.wet=s.submerged=true;s.eye=user.eye;s.anchor=foot;s.hull=j+1;
+ for(int n=0;n<60&&!M::active();n++)travel(1.f/60,1,0,false,false);
+ check(M::pilot()==j&&M::fleet.seat.walk.deck,"swim onto a surviving stair tread");
+ logline("HOLD STAIR PASS from water y=%.3f",M::fleet.seat.walk.foot.y);
+ d={};M::release();
+}
 static void run(){
  check(isTest&&!merseyMode&&!streetMode,"buoyancy on the London fleet");
  Menu::open(Menu::NONE);numEdits=0;replay=false;clearWorld();tick();M::sync(simTick);
  stable(M::Kit::first+3);stable(M::Kit::first);stable(M::Kit::first+1);
- partitions(M::Kit::first+3);
+ for(int i=0;i<4;i++)if(i!=2){middle(M::Kit::first+i);partitions(M::Kit::first+i);}
  matrix();
- trial();
+ pressureView();trial();
  numEdits=0;clearWorld();tick();M::sync(simTick);cabins();
  logline("BUOYANCY PASS");
 }

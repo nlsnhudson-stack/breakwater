@@ -7,6 +7,7 @@ using BellQA::check;
 static void button(int bit){
  pad=prior={};pad.buttons=bit;inputSample06(1.f/60);pad=prior={};
 }
+#include "hold_stair_checks.inc"
 static void breaches(){
  int j=T::sailing;M::board(j);auto& b=M::fleet.boats[j];auto& w=M::fleet.seat.walk;
  b.damage={};b.cabins={};b.m.speed=b.m.sway=b.m.yaw=0;
@@ -105,7 +106,7 @@ static void run(){
   FleetQA::press('F');check(!M::active(),"leave wheel");
  }
  check(models==15,"both liners, cargo and trawler");
- breaches();
+ stairs();breaches();
  logline("LONDON HELM PASS ships=%d models=%u",T::count-T::first,models);
 }
 }

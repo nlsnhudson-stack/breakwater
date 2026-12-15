@@ -53,7 +53,7 @@ static void recover(){
    w.deck=M::OnDeck::nearestDeck(v,w.foot);
    if(!M::validWalker(w,v))continue;
    // A saved swimmer can also be inside a broken ship.
-   if(M::at(b,w.foot).y<=M::walkWater(j,w.foot)-.24f)continue;
+   if(M::at(b,w.foot).y<=M::waterAt(j,w.foot)-.24f)continue;
   }
   w.yaw=guest.yaw-atan2f(b.m.dir.x,-b.m.dir.z);w.pitch=guest.pitch;
   rider.vessel=j+1;rider.walk=w;follow();return;

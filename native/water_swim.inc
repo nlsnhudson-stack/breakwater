@@ -9,6 +9,8 @@ struct Swimmer {
  int hull;
  V anchor;
  bool submerged;
+ bool jumping;
+ float launch;
 };
 static Swimmer bath[2];
 static void reset(){bath[0]=bath[1]={};}
@@ -116,6 +118,24 @@ static bool climb(int seat,V dir,bool jump){
  return true;
 }
 constexpr float sprintSwim=1.4f;
+constexpr float swimGain=1.25f;
+// Jump is an input edge. Held ascent or surfacing from below cannot
+// relaunch the swimmer. Keep the swimmer attached to their existing
+// contact solver for the entire arc, including over a moving deck.
+static void launch(Swimmer& s,float surface){
+ float head=user.eye.y-surface;
+ if(s.jumping||head<0||head>.63f)return;
+ s.jumping=true;s.launch=jumpSpeed06;s.velocity.y=0;user.vy=0;
+}
+static float airborne(Swimmer& s,float dt){
+ float dy=dt*(s.launch-.5f*gravity06*dt);
+ s.launch-=gravity06*dt;return dy;
+}
+static void splash(Swimmer& s,float waterEye){
+ if(s.launch>=0||user.eye.y>waterEye)return;
+ s.jumping=false;s.launch=0;s.impact=mx(.42f,s.impact);
+ s.entry=user.eye;s.age=0;s.velocity.y=0;user.vy=0;
+}
 #include "water_escape.inc"
 static bool move(int seat,float dt,V wish,bool fast,bool jump){
  auto& s=bath[seat];
@@ -136,10 +156,13 @@ static bool move(int seat,float dt,V wish,bool fast,bool jump){
  if(s.phase>M::Helm::tau)s.phase-=M::Helm::tau;
  float kick=1+.095f*sinf(s.phase*2);
  if(!streetMode&&escape(seat,dt,wish,fast,jump,kick))return true;
- V target=dir*(input*(fast?3.4f*sprintSwim:1.94f)*kick);
+ V target=dir*(input*(fast?3.4f*sprintSwim:1.94f)*swimGain*kick);
  target+=contact(user.eye,s.velocity);
  s.velocity+=(target-s.velocity)*(1-expf(-3.9f*dt));
- if(jump&&climb(seat,input>.01f?dir:forward(user.yaw),true))return true;
+ if(jump&&!s.jumping){
+  if(climb(seat,input>.01f?dir:forward(user.yaw),true))return true;
+  launch(s,datum());
+ }
  int steps=1+int(len(s.velocity)*dt/.1f);
  V delta=s.velocity*(dt/steps);
  for(int i=0;i<steps;i++)for(int a=0;a<2;a++){
@@ -148,7 +171,7 @@ static bool move(int seat,float dt,V wish,bool fast,bool jump){
   V q=user.eye+dx;
   if(water(q))user.eye=q;
   else{
-   if(dot(dx,dir)>0&&climb(seat,norm(dx),false))return true;
+   if(!s.jumping&&dot(dx,dir)>0&&climb(seat,norm(dx),false))return true;
    if(a)s.velocity.z=0;else s.velocity.x=0;
   }
  }
@@ -156,6 +179,20 @@ static bool move(int seat,float dt,V wish,bool fast,bool jump){
  // Damped heave with a camera safety margin above displaced crests.
  float crest=swell(user.eye,simTick/60.f);
  float aim=datum()+.31f+.72f*crest+.032f*sinf(s.phase*2);
+ if(s.jumping){
+  float dy=airborne(s,dt);
+  int n=1+int(ab(dy)/.07f);
+  for(int i=0;i<n;i++){
+   V q=user.eye+V{0,dy/n,0};
+   if(overlap(q,{swimRadius,swimRadius,swimRadius})){
+    if(dy>0)s.launch=0;else s.jumping=false;
+    break;
+   }
+   user.eye=q;
+  }
+  splash(s,aim);s.eye=lastFallEye06[seat]=user.eye;
+  return true;
+ }
  int sub=1+int(dt*90);float h=dt/sub;
  for(int i=0;i<sub;i++){
   user.vy+=((aim-user.eye.y)*85-15*user.vy)*h;

@@ -161,6 +161,9 @@ namespace ShipGuest {
  static void recover();static bool driving(int);static void command(int,float&,float&,bool&);
 }
 namespace Swim {static bool floodDeck();}
+// 1.10 m unconstrained rise. Integrate acceleration over the step so
+// launch height is shared across shore, moving decks and the surface.
+constexpr float jumpSpeed06=5.84f,gravity06=15.5f;
 #include "mersey_fleet.inc"
 #include "london_people.inc"
 #include "thames_fleet.inc"
@@ -447,7 +450,7 @@ void travel(float dt,float fwd,float side,bool boost,bool jump,int who){
  if(!car&&Swim::move(who,dt,dir*fwd+right*side,boost,jump))return;
  bool follow=!car&&user.grounded&&len(user.eye-lastFallEye06[who])<.01f;
  V priorFoot=user.eye-V{0,h,0};float entrySpeed=ab(user.v);
- if(!car&&jump&&user.grounded){user.vy=5.35f;user.grounded=false;}
+ if(!car&&jump&&user.grounded){user.vy=jumpSpeed06;user.grounded=false;}
  V motion=car?motorDrive(dt,fwd,side,boost,keys[32]||jump):(dir*fwd+right*side)*(boost?8.8f:4.6f);
  // A departing rider inherits the moving deck's horizontal velocity.
  // A teleport cannot carry that momentum to a different spawn.
@@ -488,7 +491,9 @@ void travel(float dt,float fwd,float side,bool boost,bool jump,int who){
   streetRide(dt,priorFoot);
   return;
  }
- user.vy=mx(-42,user.vy-15.5f*dt);float foot=user.eye.y-h;
+ float v0=user.vy;
+ user.vy=mx(-42,v0-gravity06*dt);float foot=user.eye.y-h;
+ float rise=(v0>0?.5f*(v0+user.vy):user.vy)*dt;
  V q=user.eye;q.y=foot+(car?londonClimb-.012f:.39f);
  float floor=footing(q,1.0f+ab(user.vy*dt));
  if(!car&&user.vy<=0&&foot+dt*user.vy<=Swim::datum()+.18f&&foot>Swim::datum()-1.68f&&
@@ -497,7 +502,7 @@ void travel(float dt,float fwd,float side,bool boost,bool jump,int who){
   Swim::enter(who,motion*(n/dt),-user.vy);return;
  }
  if(floor<(merseyMode?-9.f:-4.f))floor=-3.85f;
- float next=foot+dt*user.vy;
+ float next=foot+rise;
  // Follow short descending steps while walking. At a ledge or after
  // jumping, keep the normal gravity and landing trajectory.
  // The London tyre contact patch follows small drops off paint and
@@ -506,7 +511,9 @@ void travel(float dt,float fwd,float side,bool boost,bool jump,int who){
  if((next<=floor+.018f||descend)&&user.vy<=0){
   if(car&&!replay){float strength=mx(ab(user.v),-2*user.vy);if(strength>6){V surface={user.eye.x,floor,user.eye.z};if(execute({simTick,-1,surface,priorFoot,strength},true))floor=level(q,4.f,true);}}
   next=floor+.012f;user.vy=0;user.grounded=true;}else user.grounded=false;
- if(user.vy>0&&overlap({user.eye.x,next+half.y+.024f,user.eye.z},half)){next=foot;user.vy=0;}
+ if(rise>0&&overlap({user.eye.x,foot+half.y+.024f+rise*.5f,user.eye.z},half+V{0,rise*.5f,0})){
+  next=foot;user.vy=0;
+ }
  user.eye.y=next+h;
  if(user.grounded)drift={};else drift=drift*mx(0,1-1.32f*dt);
  float change=priorFoot.y-next;

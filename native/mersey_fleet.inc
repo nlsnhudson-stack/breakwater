@@ -122,23 +122,12 @@ static void sync(int tick){
 }
 static V xyz(const Boat& b,V p){return b.m.dir*p.x+V{0,p.y,0}+Helm::right(b.m.dir)*p.z;}
 static V relative(const Boat& b,V d){return {dot(b.m.dir,d),d.y,dot(Helm::right(b.m.dir),d)};}
-static float waterAt(int j,V panel){
- auto& b=fleet.boats[j];
- return b.m.p.y+Hull::Cabin::level(b.cabins,b.damage,vessel(j),panel,Helm::waterline()-b.m.p.y);
-}
-// A fall through the lowest deck can end on dry keel plating. Only
-// enter swimming when the actual pool reaches the player.
-static float walkWater(int j,V p){
- auto& b=fleet.boats[j];auto& d=b.damage;int t=type(j);
- if(!Hull::sunk(d)&&t>=6&&p.y<Hull::deck[t]-.02f){
-  int i=(p.x>=(Hull::parted(d)?d.seam:0)?1:0)+(p.z>0?2:0);
-  auto r=Hull::visibleRoom(d,vessel(j),i);
-  if(p.x>=r.lo.x&&p.x<=r.hi.x&&p.z>=r.lo.z&&p.z<=r.hi.z&&p.y>=r.lo.y-.06f){
-   if(d.water[i]<=0)return -500;
-   return b.m.p.y+Hull::room(d,t,i).level(Hull::Frame(d,p.x),d.water[i]);
-  }
- }
- return waterAt(j,p);
+// Use the same tilted plane as the rendered hold for the eye, feet,
+// floaters and swimmers. An empty hold below sea level still contains air.
+static float waterAt(int j,V p){
+ auto& b=fleet.boats[j];auto& d=b.damage;
+ if(Hull::inBilge(d,vessel(j),p))return b.m.p.y+Hull::bilgeLevel(d,vessel(j),p);
+ return b.m.p.y+Hull::Cabin::level(b.cabins,d,vessel(j),p,Helm::waterline()-b.m.p.y);
 }
 static V at(const Boat& b,V panel){return b.m.p+xyz(b,Hull::place(b.damage,panel));}
 static Actors::Model model(const Boat& b){
@@ -488,16 +477,9 @@ static void advance(){
   bool driving=j==pilot()&&!fleet.seat.walk.deck;
   bool whole=!Hull::parted(b.damage);
   float water=Hull::flood(b.damage,type(j));
-  U cuts=b.damage.count;
   auto load=Hull::Cabin::advance(b.cabins,b.damage,v,Helm::waterline()-b.m.p.y,dt);
+  Hull::stairFlow(b.damage,v,b.cabins,Helm::waterline()-b.m.p.y,dt,load);
   Hull::step(b.damage,v,dt,load);
-  if(b.damage.count>cuts){
-   // Pressure ruptures are recorded cuts. Give them the same material
-   // debris and local sound as a direct strike at the failed wall.
-   V tear=Hull::place(b.damage,b.damage.cuts[b.damage.count-1].point());
-   Hull::shed(b.damage,v,model(b),b.m.speed);
-   Audio::marineHit(b.m.p+xyz(b,tear),.58f,Helm::mass(v));
-  }
   if(Hull::sunk(b.damage)||(whole&&Hull::parted(b.damage)))Hull::Flotsam::release(b.damage,v,model(b),b.m.speed);
   entering[j]=clamp((Hull::flood(b.damage,type(j))-water)*720.f,0,1);
   if(whole&&Hull::parted(b.damage))
@@ -529,7 +511,7 @@ static void advance(){
  if(active()){
   int j=pilot();auto& b=fleet.boats[j];
   if(Swim::floodDeck())return;
-  if(Hull::sunk(b.damage)||station(j).y<walkWater(j,fleet.seat.walk.deck?fleet.seat.walk.foot:Hull::helm(vessel(j)))-.35f){
+  if(Hull::sunk(b.damage)||station(j).y<waterAt(j,fleet.seat.walk.deck?fleet.seat.walk.foot:Hull::helm(vessel(j)))-.35f){
    V p=b.m.p;release();face(p+V{0,8,0}-b.m.dir*(Kit::length[type(j)]+9),p);
    notice(merseyMode?"Vessel lost    /    M   Boats":"Vessel lost    /    Free camera");
   }else follow();
@@ -611,10 +593,20 @@ static bool read(H f,const char* path){
  U slots=header[2];
  bool legacy=!merseyMode&&(slots==Thames::first||slots==Thames::sailing);
  if(slots!=U(total())&&!legacy)return false;
- constexpr U oldSize=sizeof(Boat)-sizeof(Hull::Cabin::Water);
- if(header[1]==sizeof(Seat)+slots*oldSize){
+ // Four-hold snapshots predate both the crack history and middle pair.
+ constexpr U extra=9*sizeof(float);
+ constexpr U priorSize=sizeof(Boat)-extra,oldSize=priorSize-sizeof(Hull::Cabin::Water);
+ bool oldest=header[1]==sizeof(Seat)+slots*oldSize;
+ if(oldest||header[1]==sizeof(Seat)+slots*priorSize){
   if(!get(f,&checkpoint.seat,sizeof(Seat)))return false;
-  for(U j=0;j<slots;j++)if(!get(f,&checkpoint.boats[j],oldSize))return false;
+  constexpr U prefix=__builtin_offsetof(Boat,damage)+__builtin_offsetof(Hull::Damage,crack);
+  for(U j=0;j<slots;j++){
+   auto& b=checkpoint.boats[j];auto& d=b.damage;
+   if(!get(f,&b,prefix)||!get(f,d.water,4*sizeof(float))||
+      !get(f,&d.list,(oldest?oldSize:priorSize)-prefix-4*sizeof(float)))return false;
+   if(Hull::large(type(j)))for(int s=0;s<2;s++)
+    d.water[4+s]=(-Hull::aftWall*d.water[2*s]+Hull::foreWall*d.water[2*s+1])/(Hull::foreWall-Hull::aftWall);
+  }
  }else if(header[1]!=sizeof(Seat)+slots*sizeof(Boat)||!get(f,&checkpoint,header[1]))return false;
  if(!Save06::atPayloadEnd(f,path))return false;
  auto& s=checkpoint.seat;

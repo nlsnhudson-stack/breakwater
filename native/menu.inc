@@ -660,7 +660,7 @@ static bool vesselReadout(int j,int deck,int x,int y,char* title){
  else if(angle<.05f)sprintf(heel,"Level");
  else sprintf(heel,"%s %.1f deg",d.list>0?"Starboard":"Port",angle);
  int reserve=int(.5f+100*Hull::reserve(d,U(t)));
- sprintf(detail,"%d/4 holds wet   %s   %s   Reserve %d%%",wet,weight,heel,reserve);
+ sprintf(detail,"%d/%d holds wet   %s   %s   Reserve %d%%",wet,Hull::bays(t),weight,heel,reserve);
  text(x,y,detail,16,reserve<25?peach:pale,MONO,0,511);
  return true;
 }

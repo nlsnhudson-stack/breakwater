@@ -70,11 +70,11 @@ static Bilge cabinPool[192];
 static int pools;
 static Bilge bilge[bilgeSlots];
 static int bilges;
-struct Inflow {V lip,velocity;float duration,width,top,base;};
+struct Inflow {V lip,velocity;float duration,width,top,base,mouth;};
 static Inflow inflows[64];
 static int streams;
-static void stream(V lip,V velocity,float duration,float width,float top,float base){
- if(streams<64)inflows[streams++]={lip,velocity,duration,width,top,base};
+static void stream(V lip,V velocity,float duration,float width,float top,float base,float mouth){
+ if(streams<64)inflows[streams++]={lip,velocity,duration,width,top,base,mouth};
 }
 static void hullWater(V centre,V along,V up,V across,float d2,float level,float radius,V shape,bool cabin=false){
  if(cabin){
@@ -1492,9 +1492,9 @@ void main(){
   vec3 up=cross(side,v);
   if(id==48){
    // Wet face at the sill between the upstream surface and the jet.
-   world=lip+side*s*poolData.z*.505;
+   world=lip+side*s*max(poolData.z,jetHead.z)*.52;
    world.y=mix(jetHead.x,jetHead.y,float(k>>1));
-   jetUV=vec2(s,float(k>>1)*.14);
+   jetUV=vec2(s,float(k>>1)*.14-(jetHead.z>0.?1.:0.));
    gl_Position=camera(world);
    return;
   }
@@ -1644,6 +1644,12 @@ void main(){
   vec2 uv=vec2(jetUV.x*4.,(jetUV.y-seconds)*7.);
   float eddy=noise(uv+noise(uv.yx*2.));
   float fizz=noise(uv*vec2(6.,3.7)+eddy);
+  if(jetUV.y<-.5){
+   // A pressure jet contracts after leaving the wider flooded aperture.
+   vec3 mouth=mix(vec3(.026,.091,.118),vec3(.38,.68,.69),eddy*fizz);
+   outColour=vec4(mouth,.99);
+   return;
+  }
   float fringe=abs(jetUV.x)+.4*(eddy-.5);
   float opacity=(1.-smoothstep(.48,1.,fringe))*(.48+.44*fizz);
   opacity*=1.-smoothstep(.77,1.1,u+.15*(fizz-.5));
@@ -2896,7 +2902,7 @@ void frame(Camera cam,int width,int height,Draw*list,int count,Puff*events,int n
     Uniform3f(195,-1,a.duration,a.width);
     Uniform3f(226,a.lip.x,a.lip.y,a.lip.z);
     Uniform3f(227,a.velocity.x,a.velocity.y,a.velocity.z);
-    Uniform3f(241,a.top,a.base,0);
+    Uniform3f(241,a.top,a.base,a.mouth);
     DrawArrays(TRIS,0,6*49);
    }
    Disable(BLEND);DepthMask(0);DepthFunc(GEQUAL);
