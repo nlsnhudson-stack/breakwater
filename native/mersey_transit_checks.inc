@@ -11,7 +11,7 @@ static void paths(){
   for(int j=0;j<=n;j++){
    V p=merseyOrigin+(route==7?Lines::ring(float(j)):Lines::point(route,j*float(Lines::stops(route)-1)/n));
    bool clear=true;
-   query(p+V{0,1.75f,0},{1.49f,1.51f,1.49f},[&](int){clear=false;});
+   query(p+V{0,1.75f,0},{1.49f,1.51f,1.49f},[&](int row){logline("RAIL clearance route=%d sample=%d row=%d owner=%d x=%.2f z=%.2f",route,j,row,boxes[row].group/100,p.x,p.z-merseyOrigin.z);clear=false;});
    check(clear,"rail corridor clearance");++points;
   }
   if(route==7)continue;

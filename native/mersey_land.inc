@@ -42,7 +42,10 @@ static void banks(){
     bool quay=z>-1360&&z<1480;
     block(at+side*1.1f,-4.2f,z,2.31f,quay?4.25f:4.15f,2.507f,quay?0x928775:0x827556,quay?brick:1);
     if(!quay&&hash(556*j+37*k+side)%11==1&&ab(z-960*fl(z/960+.5f))>15&&z<3320){
-     F h=site(at+3*side,z).item();
+     // The two viaducts carry carriages above the towpaths. Move the
+     // entire planting along the bank to leave their swept envelopes clear.
+     float bankZ=ab(ab(z)-1680)<9?z+(z<0?-19:19):z;
+     F h=site(riverX(bankZ)+63*side,bankZ).item();
      h.b(0,-.08f,0,3,.73f,2.1f,0x61773d,leaf);
      if(k%2)tree(h.sub(1.8f*side,0,0).item(),k+j,1.67f);
     }
