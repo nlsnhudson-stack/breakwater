@@ -2,7 +2,7 @@ namespace Live::Menu {
 using namespace Type;
 #include "shops.inc"
 enum Page {NONE,HOME,PAUSE,KIT,HELP,SETTINGS,MAP,SHOPS,CONFIRM,WHEEL,DIRECTORY,ARRIVALS,LONDON_STARTS};
-enum Action {GO=1,PREV,NEXT,TOGGLE,OPTIONS,GUIDE,EXIT,BACK,RESUME,SANDBOX,ATLAS,SAVE,LOAD,REPLAY,RESET,TITLE,DAY,SUNSET,NIGHT,FULL,HUD,INVERT,SENSE,WEATHER,SLOW,ACCEPT,VISIT,UP,DOWN,DEMO,BOARD1,BOARD2,PILOT1,PILOT2,SANTA,FLYBY,PLAYER1,PLAYER2,TRAFFIC,FORMATION,ORIGIN1,NEAR1,AIR1,ORIGIN2,NEAR2,AIR2,MERGE_T,LAYERS_T,GPUCULL_T,STREAM_T,LIFE_T,FIRE_T,CARS_T,SAVE_T,BELL,WINTERBOURNE,FIELD,FUN_CAR_T,START=60,WEAPON=70,CAR=90,FLY=100,PLACE=110,SHOP=200,YORK=1000000,HAVEN=1000010,CATALOGUE,TABGROUP=1000020,LESSPAGE=1000030,MOREPAGE,DEST=1000100,START_HAVEN=1000250,ARRIVE=1000260,CHOOSE_LONDON=1000300,LONDON_LOT,THAMES_HELM=1000310};
+enum Action {GO=1,PREV,NEXT,TOGGLE,OPTIONS,GUIDE,EXIT,BACK,RESUME,SANDBOX,ATLAS,SAVE,LOAD,REPLAY,RESET,TITLE,DAY,SUNSET,NIGHT,FULL,HUD,INVERT,SENSE,WEATHER,SLOW,ACCEPT,VISIT,UP,DOWN,DEMO,BOARD1,BOARD2,PILOT1,PILOT2,SANTA,FLYBY,PLAYER1,PLAYER2,TRAFFIC,FORMATION,ORIGIN1,NEAR1,AIR1,ORIGIN2,NEAR2,AIR2,MERGE_T,LAYERS_T,GPUCULL_T,STREAM_T,LIFE_T,FIRE_T,CARS_T,SAVE_T,BELL,WINTERBOURNE,FIELD,FUN_CAR_T,START=60,WEAPON=70,CAR=90,FLY=100,PLACE=110,SHOP=200,YORK=1000000,HAVEN=1000010,CATALOGUE,TABGROUP=1000020,LESSPAGE=1000030,MOREPAGE,DEST=1000100,START_HAVEN=1000250,CHOOSE_HAVEN,ARRIVE=1000260,CHOOSE_LONDON=1000300,LONDON_LOT,THAMES_HELM=1000310};
 static_assert(FUN_CAR_T<START);
 int page,stack[8],depth,choice=2,start=0,question,offset;
 bool titleMode,guestMap06;int launchFor;
@@ -11,6 +11,7 @@ const char* cars[]={"Sports","Black cab","Estate","SUV","Saloon","Coupe","Van","
 const char* starts[]={"Approach","Runway","City flyby","Landing","On foot","Drive"};
 const char* times[]={"DAYLIGHT","SUNSET","NIGHT"};
 const char* scenes[]={"South London approach","Take off from Gatwick Airport","Fly above the eastern City","Assisted landing at Gatwick","Walk through Parliament Square","Drive across London"};
+const char* havenScenes[]={"Follow the estuary into Kingshaven","Take off from Kingshaven Airport","Fly over the Exchange Quarter","Assisted landing at Kingshaven","Walk along the High Street","Drive through Kingshaven"};
 const char* places[]={"Gatwick Airport","Estate walk","Parliament Square","Five towers","Westminster","Live collapse","Eastern City","Cedar House","London bus","Park drive","Waterloo","Borough High Street"};
 const char* kinds[]={"SINGLE PROP","TWIN JET","AIRLINER","WIDEBODY","CARGO","FAST JET","SUPERSONIC","DOUBLE DECKER"};
 static_assert(sizeof(kinds)/sizeof(*kinds)==Flight::count);
@@ -67,7 +68,7 @@ void open(int to,bool nested=false){
   titleMode=false;
  }
  if(to==SHOPS){filter[0]=0;filterShops();}
- page=to;count=focus=0;keyboard=true;
+ page=to;count=0;focus=to==HOME&&merseyMode?1:0;keyboard=true;
 }
 #include "arcade.inc"
 void back(){if(depth){page=stack[--depth];focus=count=0;keyboard=true;}else if(page!=HOME)open(NONE);}
@@ -135,6 +136,32 @@ static constexpr StartPoint arrivals[]={
  {96,"Dunley"},{97,"Langsett"},{99,"Marlbridge"}
 };
 constexpr int nArrivals=sizeof(arrivals)/sizeof(arrivals[0]);
+// Both play buttons consume the same title controls. Travel destinations
+// are independent of those controls and never interpose a launch screen.
+static void play(bool haven,int mode){
+ if(haven)havenTravel(91);else leaveStreet();
+ third06[0]=third06[1]=carCab06=false;
+ if(mode<4){
+  Flight::startMode=mode;
+  if(Flight::launch06(0,choice,false))Flight::book.start[0]=Flight::book.approach[0];
+  else if(haven)Flight::book.approach[0]={};
+ }else{
+  Flight::book.approach[0]={};
+  if(haven){
+   if(mode==5){
+    // Use the High Street hatchback first, then another intact parked car.
+    for(int i=0;i<Cars06::merseyModels&&user.mode!=2;++i)merseySelectCar(i);
+   }
+  }else if(mode==4)spot(2);
+  else{spot(1);vehicle(motorChoice);}
+  Flight::storeGround(0);
+ }
+ open(NONE);if(split&&!Flight::aboard(1))startCompanion06();
+}
+static int homeAction(){
+ if(focus<count&&(list[focus].id==GO||list[focus].id==START_HAVEN))return list[focus].id;
+ return merseyMode?START_HAVEN:GO;
+}
 void act(int id){
  if(id==CHOOSE_LONDON){open(LONDON_STARTS,true);return;}
  if(id==LONDON_LOT){
@@ -150,11 +177,12 @@ void act(int id){
   if(j>=0)Marine::board(j);else notice("No available vessels");
   open(NONE);return;
  }
- if(id==START_HAVEN){open(ARRIVALS,true);return;}
+ if(id==START_HAVEN){play(true,start);return;}
+ if(id==CHOOSE_HAVEN){open(ARRIVALS,true);return;}
  if(id>=ARRIVE&&id<ARRIVE+nArrivals){
-  int dest=arrivals[id-ARRIVE].id;havenTravel(dest);
-  if(dest==83){streetVehicleToggle();if(!Flight::active())notice("Runway jet unavailable    /    Restore the map for a fresh aircraft");}
-  open(NONE);return;
+  int dest=arrivals[id-ARRIVE].id;
+  if(dest==83){play(true,1);return;}
+  havenTravel(dest);open(NONE);return;
  }
  if(id==HAVEN){havenTravel();open(NONE);return;}
  if(id==CATALOGUE){category=skiptonMode?4:0;firstItem=0;open(DIRECTORY,true);return;}
@@ -171,10 +199,15 @@ void act(int id){
  if(guestMap06&&id>=PLACE){guestTravel06(id);open(NONE);return;}
  if(id>=SHOP){goShop(id-SHOP);open(NONE);return;}
  if(id>=PLACE){place(id-PLACE);open(NONE);return;}
- if(id>=FLY){leaveStreet();choice=id-FLY;Flight::startMode=start<4?start:2;Flight::launch(launchFor,choice,launchFor&&Flight::active());open(NONE);return;}
+ if(id>=FLY){
+  if(!merseyMode)leaveStreet();
+  else if(!launchFor&&user.mode==2)streetParkCar();
+  choice=id-FLY;Flight::startMode=start<4?start:2;
+  Flight::launch(launchFor,choice,launchFor&&Flight::active());open(NONE);return;
+ }
  if(id>=CAR){vehicle(id-CAR);open(NONE);return;}
  if(id>=WEAPON){auto& picked=split&&launchFor?Toy::guestSelected:Toy::selected;picked=id-WEAPON;notice(Toy::names[picked]);open(NONE);return;}
- if(id>=START){start=id-START;focus=0;keyboard=true;return;}
+ if(id>=START){start=id-START;focus=merseyMode?1:0;keyboard=true;return;}
  switch(id){
  case PLAYER1:case PLAYER2:launchFor=id==PLAYER2;if(launchFor&&!split)toggleSplit();return;
  case FORMATION:if(!split)toggleSplit();Flight::launch(1,choice,true);open(NONE);break;
@@ -185,12 +218,7 @@ void act(int id){
  case ORIGIN1:case NEAR1:case AIR1:case ORIGIN2:case NEAR2:case AIR2:
   if(!replay){recover06(id>=ORIGIN2,(id-ORIGIN1)%3);open(NONE);}break;
  case BELL:case WINTERBOURNE:case FIELD:visitStreet(id-BELL);open(NONE);break;
- case GO:
-  leaveStreet();
-  third06[0]=third06[1]=carCab06=false;
-  if(start<4){Flight::startMode=start;if(Flight::launch06(0,choice,false))Flight::book.start[0]=Flight::book.approach[0];}
-  else {Flight::book.approach[0]={};if(start==4)spot(2);else{spot(1);vehicle(motorChoice);}Flight::storeGround(0);}
-  open(NONE);if(split&&!Flight::aboard(1))startCompanion06();break;
+ case GO:play(false,start);break;
  case BOARD1:case BOARD2:joinVehicle(id==BOARD2);open(NONE);break;
  case PILOT1:case PILOT2:{
   int who=id==PILOT2;auto* p=Flight::aboard(who);
@@ -245,7 +273,7 @@ bool hostInput06(){
 }
 void wheelFor06(int who){chooseWheel(who);}
 bool handle(){
- if(joinBySpare06&&!split&&!replay&&page){act(TOGGLE);if(page==HOME)act(GO);else if(page==PAUSE)open(NONE);return true;}
+ if(joinBySpare06&&!split&&!replay&&page){act(TOGGLE);if(page==HOME)act(homeAction());else if(page==PAUSE)open(NONE);return true;}
  if(page==WHEEL){dial();return true;}
  if(!page&&pressed['R']){question=RESET;open(CONFIRM);return true;}
  if(!page&&!replay&&!keys[17]){
@@ -276,7 +304,7 @@ bool handle(){
   if(wheelTicks||pressed[33]||pressed[34])act(wheelTicks>0||pressed[33]?UP:DOWN);
  }else if(pressed[113])act(TOGGLE);
  if(page==HOME){
-  if(tap(16)){act(GO);return true;}
+  if(tap(16)){act(homeAction());return true;}
   if(tap(256)||pressed['Q'])act(PREV);if(tap(512)||pressed['E'])act(NEXT);
   if(tap(16384)||pressed[9]){act(GUIDE);return true;}
   if(tap(32768)){act(OPTIONS);return true;}
@@ -343,10 +371,10 @@ void home(){
  text(x+207,y+376,Flight::name(choice),48,paper,COND,1,284);
  sprintf(s,"%d KM/H CRUISE    |    %.1f M SPAN",int(Flight::speed(choice)*3.6f+.5f),Flight::span(choice));
  text(x+207,y+412,s,15,pale,MONO,1);
- text(x,y+465,"START POSITION",16,pale,MONO);
- button(CHOOSE_LONDON,x,y+646,202,60,"Play London",false,false,24);
- button(START_HAVEN,x+212,y+646,202,60,"KINGSHAVEN",true,true,25);
- button(BELL,x,y+599,202,41,"Bell Street",true,false,21);button(YORK,x+212,y+599,202,41,"Skipton",false,false,21);
+ text(x,y+465,"START POSITION    /    BOTH CITIES",16,pale,MONO);
+ button(GO,x,y+605,202,60,"Play London",false,true,25);
+ button(START_HAVEN,x+212,y+605,202,60,"Play Kingshaven",false,true,25);
+ button(BELL,x,y+673,202,39,"Bell Street",false,false,20);button(YORK,x+212,y+673,202,39,"Skipton",false,false,20);
  button(PREV,x,y+328,50,58,"<",false,false,30);button(NEXT,x+364,y+328,50,58,">",false,false,30);
  for(int i=0;i<6;i++)button(START+i,x+140*(i%3),y+485+57*(i/3),134,50,starts[i],i==start);
  button(SANDBOX,x,y+718,202,47,"Sandbox");button(ATLAS,x+212,y+718,202,47,"Travel and tests");
@@ -356,8 +384,10 @@ void home(){
  button(GUIDE,w-462,y+35,140,47,"Controls");button(OPTIONS,w-314,y+35,140,47,"Settings");button(EXIT,w-166,y+35,94,47,"Exit");
  text(x,y+863,"Q / E    Aircraft       Enter    Play       Tab    Controls",17,pale);
  quad(w-544,y+779,472,86,ink,.87f);
- sprintf(s,"LONDON    /    %s",times[timeId()]);text(w-97,y+811,s,16,peach,MONO,2);
- text(w-97,y+842,scenes[start],22,paper,BODY,2);
+ bool haven=keyboard?homeAction()==START_HAVEN:under(list[1])||(!under(list[0])&&merseyMode);
+ sprintf(s,"%s    /    %s",haven?"KINGSHAVEN":"LONDON",times[timeId()]);text(w-97,y+811,s,16,peach,MONO,2);
+ text(w-97,y+842,haven?havenScenes[start]:scenes[start],22,paper,BODY,2);
+ for(int i=0;i<2;i++)if(keyboard?focus==i:under(list[i]))quad(list[i].x,list[i].y+56,202,4,paper);
 }
 void panel(){
  int w=page==HELP||page==SHOPS?1020:page==PAUSE||page==SETTINGS?972:page==KIT||page==MAP||page==DIRECTORY||page==ARRIVALS||page==LONDON_STARTS?828:568;
@@ -443,7 +473,7 @@ void panel(){
   button(FORMATION,x+408,y+591,144,43,"P2 alongside");
   text(x,y+688,"F7   Launch P2     /     Y   Board P1",15,pale,MONO);
  }else if(page==MAP){
-  text(x,y+150,guestMap06?"01   /   P2 TRAVEL":"01   /   TRAVEL",16,peach,MONO);
+  text(x,y+150,guestMap06?"01   /   P2 TRAVEL":"01   /   LONDON STOPS",16,peach,MONO);
   for(int i=0;i<12;i++)button(PLACE+i,x+(i%3)*251,y+173+i/3*73,242,62,places[i]);
   if(!guestMap06){
    button(BELL,x,y+465,242,52,"Bell Street",true);
@@ -451,11 +481,12 @@ void panel(){
    button(FIELD,x+502,y+465,242,52,"Airfield");
   }
   if(!guestMap06){
-   button(START_HAVEN,x,y+526,242,48,"Kingshaven",true);
-   button(YORK,x+251,y+526,242,48,"Skipton");
-   button(CATALOGUE,x+502,y+526,242,48,"Spawn and test",false,true,20);
+   button(CHOOSE_LONDON,x,y+526,242,48,"London destinations",true);
+   button(CHOOSE_HAVEN,x+251,y+526,242,48,"Kingshaven destinations",true);
+   button(YORK,x+502,y+526,242,48,"Skipton");
+   button(CATALOGUE,x+502,y+584,242,46,"Spawn and test",false,true,20);
   }
-  button(VISIT,x,y+586,w,41,"BROWSE LONDON SHOPS",false,false,18);
+  button(VISIT,x,y+584,guestMap06?w:493,46,"Browse London shops",false,false,19);
  }else if(page==LONDON_STARTS){
   text(x,y+150,"01    /    SELECTED START",16,peach,MONO);
   button(GO,x,y+168,w,60,scenes[start],false,true,24);

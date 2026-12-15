@@ -152,7 +152,7 @@ static bool claimed(const Plan& r){
 static bool incoming(const State& a){
  if(!a.exists)return false;
  if(Apron::protects(a.p))return true;
- if(a.p.y>235||a.v.y>1.5f||ab(a.p.z-(merseyMode?merseyOrigin.z-3000:3990))>120)return false;
+ if(a.p.y>235||a.v.y>1.5f||ab(a.p.z-Apron::centreZ())>120)return false;
  V q=a.p+a.v*11;
  return Apron::protects(q);
 }

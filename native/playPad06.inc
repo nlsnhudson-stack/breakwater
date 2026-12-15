@@ -7,7 +7,12 @@ static bool viewTap06[2];
 static void stopTrigger06(int who){
  // Mode boundaries can occur with either trigger down. A throttle input
  // must never become a cut, or vice versa, until the trigger comes back.
- static bool left[2],right[2];
+ static bool left[2],right[2],confirm[2];
+ // Holding A / Cross to pick a start must not immediately apply the
+ // aircraft brake and cancel landing assist. A fresh press still brakes.
+ if(Menu::page)confirm[who]=!!(pad.buttons&4096);
+ else if(!(pad.buttons&4096))confirm[who]=false;
+ else if(confirm[who])pad.buttons&=~4096;
  static int previous[2];
  auto a=Flight::aboard(who);
  int state=Menu::page||replay||pause?1:a?(a->pilot==who+1?2:3):who?(passengerCar?4:5):(user.mode==2?4:5);

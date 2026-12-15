@@ -144,7 +144,7 @@ function extraSites(){
  assert.match(boats,/BOAT PASS 9 classes 18 deck stops/);
  assert.match(thames,/THAMES HARBOUR PASS moorings=3 rooms=18/);
  const image=name=>{let file=gallery+name+'.png';assert(fs.existsSync(file),file);return file};
- const sites=[{id:'london-regent',type:'cinema',name:'Regent Cinema',menu:'Play London / Regent Cinema',
+ const sites=[{id:'london-regent',type:'cinema',name:'Regent Cinema',menu:'Travel and tests / London destinations / Regent Cinema',
   interior:'Ticket desks, sweet bar, projection room and nine raked rows of 19 seats. The screen shows Tide at Seven.',
   exterior:'1930s tiled picture palace, vertical illuminated sign, posters and canopy.',
   variation:'Single authored frontage in London.',status:'Entry and destruction passed',

@@ -66,12 +66,116 @@ static void menuShot(const char* label){
  Menu::renderMenu();char path[96];sprintf(path,"bell-%s.tga",label);capture(path);
  check(!glGetError()&&SwapBuffers(dc),"catalogue graphics");
 }
+// Click the rendered centre of the actual button through the game's menu
+// handler. These are local input fields in --test, never OS mouse events.
+static void clickMenu(int id){
+ Menu::paint();
+ for(int i=0;i<Menu::count;i++){
+  auto b=Menu::list[i];if(b.id!=id)continue;
+  mouseX=int((b.x+.5f*b.w)*W/Menu::widthUI);mouseY=int((b.y+.5f*b.h)*Ht/Menu::heightUI);
+  hitClick=true;Menu::handle();consume();return;
+ }
+ fail("missing menu button");
+}
+static void homeStarts(){
+ auto advance=[](int n){for(int t=0;t<n;t++){tick();eventCount=0;}};
+ auto fresh=[](){
+  if(split)toggleSplit();
+  numEdits=0;replay=false;clearWorld();spot(3);Menu::open(Menu::HOME);
+ };
+ constexpr const char* views[]={"approach","takeoff","flyby","landing","foot","drive"};
+ for(int mode=0;mode<6;++mode){
+  for(int haven=1;haven>=0;--haven){
+   if(haven)fresh();else Menu::open(Menu::HOME);
+   clickMenu(Menu::START+mode);check(Menu::start==mode&&Menu::page==Menu::HOME,"select shared position");
+   if(haven&&mode==0){
+    Menu::paint();auto b=Menu::list[1];
+    mouseX=int((b.x+.5f*b.w)*W/Menu::widthUI);mouseY=int((b.y+.5f*b.h)*Ht/Menu::heightUI);
+    Menu::handle();menuShot("home-kingshaven");
+   }
+   clickMenu(haven?Menu::START_HAVEN:Menu::GO);
+   auto& b=Flight::book;
+   check(!Menu::page&&!Menu::depth&&!Menu::titleMode&&merseyMode==haven&&streetMode==haven,"one press enters selected region");
+   advance(5);
+   logline("START map=%d mode=%d at=%.1f,%.1f,%.1f origin=%d aircraft=%d user=%d",haven,mode,user.eye.x,user.eye.y,user.eye.z,b.start[0].mode,Flight::active(),user.mode);
+   check(b.start[0].valid&&b.start[0].mode==mode,"matching home origin");
+   if(mode<4){
+    auto& a=Flight::plane;
+    check(Flight::active()&&a.model==Menu::choice&&a.pilot==1&&!a.crashed&&a.grounded==(mode==1)&&a.assist==(mode==3),"home aircraft and flight phase");
+    if(haven){
+     V p=a.p-merseyOrigin;
+     check(mode==0?p.z>1600&&a.v.z<0:mode==2?p.x>800&&a.v.x<0:Flight::Apron::inLane(a.p),"regional heading and strip");
+    }
+   }else check(!Flight::active()&&!b.approach[0].valid&&user.grounded&&user.mode==mode-3,"ground mode and recovery");
+   if(haven){
+    char label[48];sprintf(label,"direct-%s",views[mode]);BellQA::frame(getCamera(),label);
+    if(mode==5){
+     V here=user.eye;
+     for(int j=0;j<35;++j)travel(1.f/60,1,0,false,false);
+     check(user.v>1&&len(user.eye-here)>.2f,"drive off from High Street");
+    }
+    if(mode<4)check(recover06(0,2)&&Flight::active()&&Flight::plane.model==Menu::choice&&(mode!=3||Flight::Apron::inLane(Flight::plane.p)),"repeat regional flight");
+   }
+  }
+ }
+ // A focused Play Kingshaven also owns controller Start and spare-pad join.
+ for(int method=0;method<3;method++){
+  fresh();clickMenu(Menu::START+2);Menu::paint();pad.buttons=8;Menu::handle();pad={};
+  check(Menu::list[Menu::focus].id==Menu::START_HAVEN,"right selects Kingshaven");
+  if(method==0)pressed[13]=true;else if(method==1)pad.buttons=16;else joinBySpare06=true;
+  Menu::handle();pad={};joinBySpare06=false;consume();
+  check(!Menu::page&&merseyMode&&Flight::active()&&split==(method==2),"keyboard and controller quick play");
+  if(split){
+   check(Flight::aboard(1)==&Flight::plane&&Flight::book.start[1].mode==2,"split flight and recovery");
+   Menu::open(Menu::HOME);clickMenu(Menu::START+5);clickMenu(Menu::START_HAVEN);
+   check(passengerCar&&user.mode==2&&!Flight::aboard(1)&&Flight::book.start[0].mode==5,"split drive after flight");
+   Menu::open(Menu::HOME);clickMenu(Menu::START+4);clickMenu(Menu::START_HAVEN);
+   check(!passengerCar&&user.mode==1&&guest.mode==1&&!Flight::book.approach[1].valid,"split walk after drive");
+  }
+ }
+ fresh();clickMenu(Menu::START+3);Menu::paint();pad.buttons=8;inputSample06(1.f/60);
+ pad.buttons=4096;inputSample06(1.f/60);prior=pad;inputSample06(1.f/60);
+ bool held=merseyMode&&Flight::active()&&Flight::plane.assist;
+ logline("HAVEN HOLD assisted=%d",held);pad=prior={};inputSample06(1.f/60);
+ pad.buttons=4096;inputSample06(1.f/60);check(!Flight::plane.assist,"new brake press overrides assist");
+ pad=prior={};inputSample06(1.f/60);
+ for(int model=0;model<Flight::count;model++){
+  for(int mode=1;mode<=3;mode+=2){
+   fresh();
+   for(int j=0;j<Flight::count&&Menu::choice!=model;j++)clickMenu(Menu::NEXT);
+   clickMenu(Menu::START+mode);clickMenu(Menu::START_HAVEN);advance(4);
+   auto& a=Flight::plane;
+   check(Flight::active()&&a.model==model&&Flight::Apron::inLane(a.p),"selected aircraft on centreline");
+   if(mode==1){
+    check(a.grounded,"wheels on strip");a.thrust=1;a.pitchStick=1;
+    for(int j=0;j<790&&a.grounded&&!a.crashed;j++)advance(1);
+    a.thrust=a.pitchStick=0;advance(24);
+   }else advance(1400);
+   logline("HAVEN FLIGHT model=%d mode=%d p=%.1f,%.1f,%.1f speed=%.2f ground=%d crash=%d",model,mode,a.p.x,a.p.y,a.p.z,len(a.v),a.grounded,a.crashed);
+   check(!a.crashed&&Flight::active()&&(mode==1?!a.grounded&&a.p.y>Flight::fleet[model].spec.height+.3f:
+     a.grounded&&!a.assist&&len(a.v)<.05f&&Flight::Apron::inLane(a.p)),"regional takeoff or full assisted stop");
+   if(mode==3&&model==2){
+    // Landing assist follows the glide path. A stopped aircraft remains
+    // a physical obstruction on the next pass, even after a respawn.
+    int previous=Flight::book.count;
+    check(!Flight::contacts.incidents&&recover06(0,2)&&Flight::book.count==previous+1,"retain stopped aircraft");
+    advance(1400);
+    logline("HAVEN OCCUPIED model=%d incidents=%d",model,Flight::contacts.incidents);
+    check(Flight::contacts.incidents>0&&Flight::book.retired[previous].impacts>0&&a.impacts>0,"occupied runway collision");
+   }
+  }
+ }
+ check(held,"holding menu confirm keeps assisted landing");
+ logline("DIRECT STARTS PASS maps=2 modes=6 keyboard=1 controller=1 join=1");
+ logline("HAVEN STARTS PASS departures=%d landings=%d occupied=1",Flight::count,Flight::count);
+}
 static void menu(){
- Menu::open(Menu::HOME);menuShot("home");Menu::act(Menu::START_HAVEN);
+ Menu::open(Menu::HOME);menuShot("home");clickMenu(Menu::ATLAS);clickMenu(Menu::CHOOSE_HAVEN);
  check(Menu::page==Menu::ARRIVALS,"Kingshaven selector");menuShot("choose-kingshaven");
- Menu::back();check(Menu::page==Menu::HOME,"selector back");
+ Menu::back();check(Menu::page==Menu::MAP,"selector back");
+ clickMenu(Menu::CHOOSE_LONDON);check(Menu::page==Menu::LONDON_STARTS,"London selector");Menu::back();
  for(int k=0;k<Menu::nArrivals;k++){
-  Menu::act(Menu::START_HAVEN);Menu::act(Menu::ARRIVE+k);tick();
+  Menu::open(Menu::MAP);clickMenu(Menu::CHOOSE_HAVEN);clickMenu(Menu::ARRIVE+k);tick();
   bool jet=Menu::arrivals[k].id==83;
   check(merseyMode&&!Menu::page&&(jet?Flight::active()&&Flight::plane.grounded:user.grounded&&user.mode==1),"start selection");
   if(jet)BellQA::frame(getCamera(),"start-runway");

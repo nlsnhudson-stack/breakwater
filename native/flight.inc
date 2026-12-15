@@ -731,15 +731,19 @@ static void startBody(int index){
 
   a.yaw=1.57079633f;a.gear=a.gearDown=1;
   if(startMode==1){
-   a.p={-495,s.height+.07f,3990};a.throttle=0;a.rpm=.19f;a.grounded=1;
-   notice("Gatwick    /    W throttle     Down to lift off");
+   a.p={merseyMode?-3400.f:-495.f,s.height+.07f,Apron::centreZ()};a.throttle=0;a.rpm=.19f;a.grounded=1;
+   notice(merseyMode?"Kingshaven    /    W throttle     Down to lift off":"Gatwick    /    W throttle     Down to lift off");
   }else{
-   a.p={-800,24,3990};a.assist=1;a.throttle=.35f;
+   a.p={merseyMode?-3370.f:-800.f,24,Apron::centreZ()};a.assist=1;a.throttle=.35f;
    a.v={clamp(.61f*speed(a.model),40,84),-2.3f,0};
-   notice("Gatwick    /    Landing assist     Steer for manual");
+   notice(merseyMode?"Kingshaven    /    Landing assist     Steer for manual":"Gatwick    /    Landing assist     Steer for manual");
   }
  }else{
-  a.p=startMode==2?V{1392,112,-233}:V{0,55,1510};
+  if(merseyMode){
+   // Follow the estuary inland, or cross the Exchange from the east.
+   a.p=merseyOrigin+(startMode==2?V{970,136,-135}:V{0,115,1770});
+   if(startMode==2)a.yaw=-1.57079633f;
+  }else a.p=startMode==2?V{1392,112,-233}:V{0,55,1510};
   a.v=forward(a.yaw)*speed(a.model);
   notice("Flight    /    Pull back to climb    Triangle to walk");
  }
@@ -883,12 +887,12 @@ static void dynamics(State& a,const Spec& s,float dt){
   if(a.grounded){
    a.throttle=0;a.braking=1;a.pitch=approach(a.pitch,0,dt*7.f);
    v=mx(0,v-7.15f*dt);
-   if(v<.01f){a.assist=0;a.braking=0;notice("Gatwick    /    Landed");}
+   if(v<.01f){a.assist=0;a.braking=0;notice(merseyMode?"Kingshaven    /    Landed":"Gatwick    /    Landed");}
    a.v={v,0,0};
   }else{
    float h=a.p.y-s.height-.064f;
    a.pitch=approach(a.pitch,h<3?.058f:.01f,dt*4);
-   float sink=clamp(v*h/mx(32,-325-a.p.x),.7f,4.1f);
+   float sink=clamp(v*h/mx(32,Apron::touchdown()-a.p.x),.7f,4.1f);
    a.v={a.v.x,-sink,0};
   }
   return;

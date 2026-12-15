@@ -60,7 +60,7 @@ static bool room06(const State& a,int who){
  V p=a.p;auto q=a.orient();
  if(ab(p.x)>5800||ab(p.z-(merseyMode?merseyOrigin.z:0))>(merseyMode?4790:5800)||p.y>1190)return false;
  if(a.grounded){
-  if(ab(p.z-3990)>.5f||ab(p.x)>515)return false;
+  if(!Apron::inLane(p))return false;
   if(ab(runway(p,12)-(p.y-fleet[a.model].spec.height-.07f))>.16f)return false;
  }
  for(int j=0;j<totalPlanes();j++){
@@ -83,7 +83,11 @@ static bool findRoom06(State& a,int who){
  for(int i=0;i<28;i++){
   a.p=desired;
   if(a.grounded)a.p.x+=i*(mx(span(a.model),length(a.model))+8);
-  else if(i){
+  else if(merseyMode&&a.assist){
+   // A parallel offset would line the landing up with the grass.
+   float back=i*(mx(span(a.model),length(a.model))+8);
+   a.p.x-=back;a.p.y+=back*.04f;
+  }else if(i){
    // Alternate lateral lanes at each altitude, starting directly above.
    int col=i%3;
    a.p+=a.orient().x*((col==0?0.f:col==1?1.f:-1.f)*(span(a.model)+14.f))+V{0,(i/3)*mx(28,length(a.model)+6.f),0};

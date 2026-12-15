@@ -2,12 +2,22 @@
 
 Open `C:\Users\Camp\Documents\Codex\2026-12-14\you-are-the-manager-for-breakwater\native\run\Breakwater-London.exe`, or use the existing **Breakwater - Bell Street** shortcut. The game, lighting and maps use one native executable. The changes are on `muse/engine-upgrades`.
 
-- **Kingshaven** opens 15 starting points. Choose **Pilot runway jet** for a seated start, or select a street, town, station, village, beach, castle, docks or terminal. **M → Spawn and test** opens the full catalogue. Choose **Boats** for the nine helms.
-- **Play London** offers a selected start, six ground destinations including **Regent Cinema**, nine helms and the shop directory. Bell Street and Skipton remain selectable.
+- Choose **Approach**, **Runway**, **City flyby**, **Landing**, **On foot** or **Drive**. Pick **Play Kingshaven** or **Play London** to start immediately. **Q / E** cycle through eight aircraft. **Enter** or controller **A / Cross** activates the focused button. Bell Street and Skipton remain selectable.
+- Open **Travel and tests** from the title or **M** during solo play for extra stops. **Kingshaven destinations** offers 15 places including the docks, beach, villages, station and airport. **London destinations** includes the Regent Cinema, nine Thames helms and the shop directory. Choose **Spawn and test → Boats** for the Kingshaven helms.
 - **V** boards or leaves a vehicle. **C** toggles the helm view. On the three large vessels **G** cycles the six onboard destinations. **Z** opens Sandbox. **Esc → Settings → Sunset** selects dusk. **Ctrl+F5** saves the current map and **F9** loads it.
 - [London and Kingshaven review](screenshots/Kingshaven/review.html) · [Whole map](screenshots/Kingshaven/layout.png) · [Central land use](screenshots/Kingshaven/centre.png) · [Catalogue](screenshots/Kingshaven/index.html) · [Performance report](screenshots/Kingshaven/report.html) · [Manifest](catalogue.json)
 
-## Matched build and performance
+## Shared starts
+
+[Main menu](screenshots/Kingshaven/home-kingshaven.png) · [Approach](screenshots/Kingshaven/direct-approach.png) · [Runway](screenshots/Kingshaven/direct-takeoff.png) · [City flyby](screenshots/Kingshaven/direct-flyby.png) · [Landing](screenshots/Kingshaven/direct-landing.png) · [On foot](screenshots/Kingshaven/direct-foot.png) · [Drive](screenshots/Kingshaven/direct-drive.png) · [Travel](screenshots/Kingshaven/travel.png)
+
+Kingshaven's assisted landing follows the runway centreline. Aircraft left on the strip can still be hit. Holding the controller's confirm button through launch keeps landing assist engaged. Release it and press again to brake manually.
+
+The shortcut build passed all 12 city and start combinations, all eight Kingshaven takeoffs and all eight assisted landings on a clear strip. The occupied-strip test also recorded a collision. The executable SHA-256 is `CABF149E4AF6CF5CA8704257007A89B719CC463D8E28441CA3CBCDE73B74DBCF`.
+
+Run `tools/Test-Kingshaven.ps1 -Build -Options '--haven-starts' -Label unified-starts` for the direct launch and runway checks. Run `tools/Test-Kingshaven.ps1 -Options '--haven-menu' -Label unified-menu` for the optional destinations.
+
+## Earlier map release and performance
 
 The 55 standard trials used a private desktop and an isolated save directory. The SHA-256 of the tested executable is `41659FCC0F6DD48A00A7A35524708C870273B4002AD0FD0476B49B6841BBFE1D`. Full performance runs were at 3840 × 2160 on a Radeon RX 9070 XT with high particles. Each Kingshaven stage ran for six seconds and each London stage for four. CPU submission and GPU work overlap.
 

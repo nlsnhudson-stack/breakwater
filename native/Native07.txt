@@ -8,16 +8,16 @@ The 4K test runs use --test on an isolated desktop with the frame cap off.
 For normal play the optional launch flags are --fullscreen, --uncapped, --mute.
 
 KINGSHAVEN
-Choose KINGSHAVEN on the title screen. Start at The Fox and walk along the
-parade. Open M then Spawn and test to visit 40 building types, 15 landmarks,
+Pick On foot and Play Kingshaven to walk along the High Street.
+Open M then Spawn and test to visit 40 building types, 15 landmarks,
 28 vehicles, the runway, stations, villages and promenade. Use Next to see
 the remaining entries. A vehicle entry puts you straight in the driving seat.
 V gets you out or back in. Try 5 on foot for a three-shop collapse.
 
 Choose Tube platform in Districts. Press G or Triangle on the platform to
 board. Press again to skip the wait. Once moving, press G to request the
-next stop. F leaves the ride in free flight. For the aircraft choose Runway
-jet, then press V to board and W to increase thrust. Settings has Sunset.
+next stop. F leaves the ride in free flight. Choose Runway and Play
+Kingshaven to start in the pilot seat. Press W to increase thrust.
 
 SEASONAL ENCOUNTER
 In Kingshaven, open Z and choose Santa fly-by for a close pass. Hold the
@@ -63,10 +63,13 @@ A missing wheel pulls the steering to one side. Severe fuel damage
 can feed a prolonged fire. Local engine fires can burn out in place.
 
 START
-Pick a start position and press Enter or Play London. Q and E cycle through
-eight aircraft. Approach, Runway, City flyby and Landing start in a plane.
-Choose On foot to explore and use the tool wheel immediately. Drive starts
-you near the estate. Esc or P pauses and opens the main options.
+Pick a start position, then Play London or Play Kingshaven. Enter or A
+activates the focused button. Q and E cycle through eight aircraft for
+Approach, Runway, City flyby and Landing. Landing uses the local runway.
+On foot starts on the High Street or in Parliament Square. Drive starts
+in a car in the chosen city. Esc or P pauses the game.
+For a specific destination, open Travel and tests on the title screen
+or M in solo play. Select Kingshaven destinations or London destinations.
 
 RECOVER WITHOUT RESETTING LONDON
 In play, Circle (Xbox B) restarts your selected flight or ground start.

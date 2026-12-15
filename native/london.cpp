@@ -618,6 +618,7 @@ extern "C" void mainCRTStartup(){
  else if(opt("--haven-clutter"))HavenQA::clutter();
  else if(opt("--haven-santa"))havenSanta();
  else if(opt("--haven-service"))HavenQA::airService();
+ else if(opt("--haven-starts"))HavenQA::homeStarts();
  else if(opt("--haven-menu"))HavenQA::menu();
  else if(opt("--haven-fire"))HavenQA::fireSave();
  else if(opt("--haven-slots"))HavenQA::slots();
