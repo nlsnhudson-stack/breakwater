@@ -2,7 +2,7 @@
 // projection of the London rows has no eviction and never substitutes a solid
 // block for an open facade. The renderer still receives exact source poses.
 #ifdef LONDON_PLUS
-namespace Live { extern int simTick; extern bool split; }
+namespace Live { extern int simTick,numEdits; extern bool split; }
 namespace Render { extern float daylight; }
 #endif
 namespace Visibility06 {
@@ -196,8 +196,29 @@ static inline int layer(float dist){
  if(dist<1024)return 4+int((dist-240)*(4.f/784.f));
  return int(mn(float(layers-1),8+(dist-1024)/755.f));
 }
+// The undamaged deep line is enclosed except at the nine stairheads.
+// Bound every possible sightline to an above-ground page at the ceiling
+// plane. A shadow caster inside the existing shadow range stays live.
+// Once there is any edit the ordinary path handles arbitrary openings.
+static bool portalCull=true;
+static bool hiddenByRoof(const Page& p){
+ V eye=camera.eye;
+ if(p.lo.y<-.92f)return false;
+ float a=(-.96f-eye.y)/(p.hi.y-eye.y);
+ float b=(-.96f-eye.y)/(p.lo.y-eye.y);
+ V l=p.lo-eye,h=p.hi-eye;
+ auto low=[&](float v){return mn(v*a,v*b);};
+ auto high=[&](float v){return mx(v*a,v*b);};
+ float z0=eye.z-merseyOrigin.z+low(l.z),z1=eye.z-merseyOrigin.z+high(h.z);
+ if(z0< -1918||z1>2398)return false;
+ if(eye.x+low(l.x)>-301||eye.x+high(h.x)<-313)return true;
+ int stop=fl((z0-54)/480)+1;
+ return z1<stop*480+30;
+}
 static void gather(){
  bool bell=streetView(camera.eye);
+ bool underground=portalCull&&merseyMode&&!Live::numEdits&&camera.eye.y< -2.8f&&camera.eye.y> -7.4f&&
+  ab(camera.eye.x+302.f)<9.8f&&ab(camera.eye.z-merseyOrigin.z-240)<2150;
  StreetPages::trim();taskN=0;Stream06::detailedTiles=Stream06::silhouetteTiles=0;
  float scale=view.focal*1.16f;
  for(int k=0;k<regionN;k++){
@@ -232,6 +253,8 @@ static void gather(){
     }
     continue;
    }
+   if(underground&&closest>98&&hiddenByRoof(pages[tile.key])&&
+      (closest>view.casterDistance||!castsIntoView(d,r,pages[tile.key].hi.y)))continue;
    int band=layer(closest);
    // Negative count tells the worker that the whole page is in view.
    bool full=fullTile(d,r,depth)||sq<(76-r)*(76-r)&&r<=76;

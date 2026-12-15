@@ -238,9 +238,13 @@ static void benchmark(){
  start();if(haven){havenTravel();tick();eventCount=0;logline("HAVEN BENCH high=1 actors=%d",Actors::streetCars);}
  trace=make<Measure>(100000);
  const double duration=clamp(float(option("--seconds=",5)),2,12);
- const char* stages[]={"day","dusk","split","homes","indoor","car","jet","collapse","fire","plough","crash","reverse","fun"};
- for(int part=0;part<13;++part){
-  if(haven&&part>2&&part!=7)continue;
+ const char* stages[]={"day","dusk","split","homes","indoor","car","jet","collapse","fire","plough","crash","reverse","fun",
+  "homes-outside","home-inside","retail","metro","airport","docks","seafront","bridge","forest","aerial","central","office","castle","mews","market","farm","cathedral","seaside-dusk","port-dusk","airport-dusk"};
+ bool districts=haven&&opt("--districts");
+ Visibility06::portalCull=!opt("--plain-tunnel");
+ for(int part=districts?13:0;part<(districts?int(sizeof(stages)/sizeof(*stages)):13);++part){
+  if(districts&&opt("--metro-only")&&part!=16)continue;
+  if(haven&&!districts&&part>2&&part!=7)continue;
   bool backing=part==11;
   bool ram=part==10||part==12;
   if(opt("--reverse-only")&&!backing)continue;
@@ -248,8 +252,8 @@ static void benchmark(){
   funCarMode=part==12;
   if((opt("--load-only")&&part!=7)||(opt("--walk-only")&&part))continue;
   if(split!=(part==2))toggleSplit();
-  Menu::act(part==1?Menu::SUNSET:Menu::DAY);
-  if(part>=5){
+  Menu::act(part==1||part>=30?Menu::SUNSET:Menu::DAY);
+  if(part>=5&&!districts){
    numEdits=0;replay=false;clearWorld();user.mode=0;if(haven)havenTravel();else visitStreet(part==6?2:0);
    if(ram){
     streetSelectCar(0);user.eye=local({-6.28f,1.132f,1.34f});user.yaw=0;user.v=38;
@@ -279,6 +283,31 @@ static void benchmark(){
    tick();eventCount=0;
   }
   auto position=[&](float t){
+   if(districts){
+    using namespace HighStreet::Haven;
+    auto path=[&](V a,V b,V delta){V u=merseyOrigin+delta*t;return look(u+a,u+b);};
+    if(part==14||part==15||part==24){
+     int n=part==14?3:part==15?14:26;
+     auto a=sample[n];float z=HighStreet::MerseyKit::plot(n,a.owner,true).setback();
+     return look(a.f.at(.3f*t,1.71f,z+.81f+2*t),a.f.at(.38f,1.39f,z+7));
+    }
+    switch(part){
+    case 13:return path({-1004,2.1f,723},{-1020,3.2f,710},{-15,0,0});
+    case 16:return path({-305.55f,-4.88f,42},{-300,-5,54},{0,0,5});
+    case 17:case 32:return path({-2740,39,-2777},{-2640,4,-2855},{65,-23,0});
+    case 18:case 31:return path({-857,20,3405},{-785,6,3461},{30,0,0});
+    case 19:case 30:return path({715,2,3447},{655,2.38f,3436},{-14,0,0});
+    case 20:return path({-65,5,23},{15,9,0},{21,1,1});
+    case 21:return look(forestSpot+V{5-3*t,3.4f,5},forestSpot+V{-4,5,-6});
+    case 22:return path({-484,128,530},{300,26,-150},{104,-13,-100});
+    case 23:return path({-786,2.1f,414},{-780,4,366},{0,0,-8});
+    case 25:return path({1748,42,-1282},{1740,36,-1375},{-9,-3,-28});
+    case 26:return path({-383,26,106},{-310,7,21},{63,-12,0});
+    case 27:return path({-492,2.1f,173},{-494,1.78f,217},{0,0,18});
+    case 28:return path({2672,4,317},{2651,5,297},{-14,0,0});
+    default:return path({292,3,-231},{300,17,-198},{12,0,-6});
+    }
+   }
    if(haven){
     if(split){guest={merseyOrigin+V{-343+12*t,1.8f,-241.7f},1.93f,.06f,0,0,1,true};Actors::guest=guest.eye;}
     if(part==7)return look(merseyOrigin+V{-380,4,8},merseyOrigin+V{-372,3.8f,-12});
@@ -303,6 +332,10 @@ static void benchmark(){
    float x=-21+16.7f*t;
    return view({x,1.73f+.024f*sinf(41*t),.12f},{x+13,2.78f,-5.7f+3.2f*sinf(t*5.65f)});
   };
+  if(districts){user.eye=position(0).eye;user.mode=0;
+   for(int j=0;j<=10;j++){Camera pose=position(.1f*j);if(overlap(pose.eye,{.048f,.048f,.048f}))logline("HAVEN BLOCKED stage=%s step=%d",stages[part],j);}
+   if(part==16&&opt("--metro-only"))simTick=180;
+  }
   float startZ=user.eye.z;
   // Allocate targets, prime shader variants, then start the timed walk.
   for(int j=0;j<24;j++){render(position(0),true,0,0);SwapBuffers(dc);}
@@ -395,6 +428,7 @@ static void benchmark(){
    logline("BELL TIMED CRASH cuts=%d engine=%.3f moving=%d",a.cuts,a.engine,moving);
    check(a.cuts>0&&moving>50,"timed car fracture");
   }
+  if(districts&&part==16&&opt("--metro-only")){int previous=simTick;simTick=180;frame(position(.5f),Visibility06::portalCull?"tube-culled":"tube-untrimmed");simTick=previous;}
   if(haven&&part==7){check(moving>100,"haven bearing collapse");frame(position(1),"settled");}
   if(!haven&&part==7)for(int i=0;i<3;++i)check(Phys::StreetBreak::report(63000+i),"benchmark partial collapse");
   if(part==5||part==6)frame(position(1),part==5?"drive":"departure");
