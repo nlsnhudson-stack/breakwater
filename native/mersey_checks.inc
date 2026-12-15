@@ -46,7 +46,9 @@ static void menu(){
   Menu::act(Menu::DEST+i);tick();eventCount=0;
   bool car=i>=55&&i<83;
   logline("HAVEN DEST index=%d mode=%d grounded=%d place=%d x=%.2f y=%.2f z=%.2f",i,user.mode,user.grounded,activeDistrict(),user.eye.x,user.eye.y,user.eye.z);
-  check((i>=91?skiptonMode:merseyMode)&&(car?user.mode==2:user.mode==1),"travel mode");
+  check((i>=91?skiptonMode:merseyMode)&&(car?user.mode==2:user.mode==1)&&user.grounded,"travel mode and footing");
+  if(!car&&overlap(user.eye-V{0,.77f,0},{.213f,.723f,.213f}))logline("HAVEN ARRIVAL blocked=%d",i);
+  if(i==84||i==47||i==40||i==88||i==26||i==14||i==0){char f[32];sprintf(f,"arrival-%02d",i);BellQA::frame(getCamera(),f);}
  }
  Menu::act(Menu::HAVEN);tick();check(merseyMode,"return from Skipton");
  logline("HAVEN MENU PASS");
@@ -135,6 +137,40 @@ static void airService(){
  logline("HAVEN FLIGHT speed=%.2f y=%.2f x=%.2f z=%.2f crashed=%d grounded=%d",len(jet.v),jet.p.y,jet.p.x,jet.p.z,jet.crashed,jet.grounded);
  check(!jet.crashed&&!jet.grounded&&jet.p.y>5&&jet.p.z>7500,"actual Kingshaven flight");
  BellQA::frame(look(jet.p+V{21,9,26},jet.p),"vector-flight");
+}
+static void fireSave(){
+ Menu::act(Menu::HAVEN);Menu::act(Menu::SUNSET);tick();
+ using namespace Fire06;
+ auto range=HighStreet::propRows[13];check(range.end>range.begin,"hedge example");
+ int row=range.begin;V p=boxes[row].p;
+ check(ignite(row,.86f,false),"combustible hedge");
+ for(int k=0;k<28;k++){tick();Render::GPU::impacts(events,eventCount,drawTime());eventCount=0;}
+ check(nCells>0,"live thermal cell");
+ int count=nCells;auto first=cells[0];auto c=look(p+V{1.21f,1.08f,4.36f},p);
+ BellQA::frame(c,"fire-haven");save();replayStart(true,true);
+ check(replay,"read burning scene");
+ for(int j=0;j<90&&replay;j++){tick();eventCount=0;}
+ check(!replay&&nCells==count&&first.row==cells[0].row&&first.fuel==cells[0].fuel&&
+       first.age==cells[0].age&&first.heat==cells[0].heat,"exact burning material");
+ for(int j=0;j<8;j++){tick();Render::GPU::impacts(events,eventCount,drawTime());eventCount=0;}
+ BellQA::frame(c,"fire-reload");logline("HAVEN FIRE SAVE PASS row=%d cells=%d heat=%.4f fuel=%.4f",first.row,count,first.heat,first.fuel);
+}
+static void slots(){
+ const char* names[]={"skipton.bin","london.bin","weather.bin","planes.bin","life.bin","actors.bin","coach.bin","terrain.bin","detail.bin","streets.bin",""};
+ auto distinct=[](const char* a,const char* b){
+  while(*a&&*b&&(*a|32)==(*b|32)){++a;++b;}
+  return *a!=*b;
+ };
+ for(int j=0;j<4;j++){
+  for(auto path:names)check(distinct(path,districtSaves[j].bin),"save vs asset alias");
+  for(int k=0;k<j;k++)check(distinct(districtSaves[j].bin,districtSaves[k].bin),"cross-map alias");
+  logline("HAVEN SLOT district=%d player=%s",j,districtSaves[j].bin);
+ }
+ Menu::act(Menu::YORK);tick();eventCount=0;U digest=stateHash();save();replayStart(true,true);
+ check(replay,"Skipton player read");
+ for(int j=0;j<80&&replay;j++){tick();eventCount=0;}
+ check(skiptonMode&&!replay&&digest==stateHash(),"Skipton player round trip");
+ logline("HAVEN SLOTS PASS assets=10 maps=4 Skipton=%08x",digest);
 }
 static void persistence(){
  Menu::act(Menu::HAVEN);tick();

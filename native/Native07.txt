@@ -1,11 +1,27 @@
-BREAKWATER   /   LONDON   /   NATIVE 0.7
+BREAKWATER   /   KINGSHAVEN   /   NATIVE 0.7
 Standalone Windows x64 preview
 
-Open Breakwater-London.exe. Keep the nine .bin files and fonts folder with it.
+Open Breakwater-London.exe. Keep the ten map and model .bin files and fonts folder with it.
 The game follows your screen refresh rate. Pick Fullscreen on the title
 or pause menu, or press F11.
 The 4K test runs use --test on an isolated desktop with the frame cap off.
 For normal play the optional launch flags are --fullscreen, --uncapped, --mute.
+
+KINGSHAVEN
+Choose KINGSHAVEN on the title screen. Start at The Fox and walk along the
+parade. Open M then Spawn and test to visit 40 building types, 15 landmarks,
+28 vehicles, the runway, stations, villages and promenade. Use Next to see
+the remaining entries. A vehicle entry puts you straight in the driving seat.
+V gets you out or back in. Try 5 on foot for a three-shop collapse.
+
+Choose Tube platform in Districts. Press G or Triangle on the platform to
+board. Press again to skip the wait. Once moving, press G to request the
+next stop. F leaves the ride in free flight. For the aircraft choose Runway
+jet, then press V to board and W to increase thrust. Settings has Sunset.
+
+Choose Skipton or Play London on the title screen to visit the other cities.
+Ctrl+F5 and F9 save and load the selected city. Kingshaven.bin, Skipton-player.bin and Bell-Street.bin are separate from the original London slot.
+Keep skipton.bin with the game. It contains the town itself.
 
 BELL STREET   /   LONDON TEST STREET
 Choose Bell Street on the main menu. In solo play, M opens travel for

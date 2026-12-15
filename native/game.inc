@@ -267,21 +267,30 @@ void scenario(int n){
  for(int i=0;i<n;i++)bringDown(towerIDs[i]);
 }
 U stateHash(){return Phys::digest()^Terrain::digest()^CarCuts::digest();}
+// The Skipton map is named skipton.bin. Windows folds filename case.
+// Save, recovery and the temporary transaction always use a distinct stem.
+struct SlotNames { const char *bin,*bak,*tmp; };
+static constexpr SlotNames districtSaves[]={
+ {SAVE_SLOT06 ".bin",SAVE_SLOT06 ".bak",SAVE_SLOT06 ".tmp"},
+ {"Bell-Street.bin","Bell-Street.bak","Bell-Street.tmp"},
+ {"Kingshaven.bin","Kingshaven.bak","Kingshaven.tmp"},
+ {"Skipton-player.bin","Skipton-player.bak","Skipton-player.tmp"},
+ {"native-check.bin","native-check.bak","native-check.tmp"}
+};
+static SlotNames saveNames(){return districtSaves[isTest?4:activeDistrict()];}
 void save(){
  if(replay)return;
  // BWC8: BWC7 payload + fire section + CRC footer (Save06). Installed
  // atomically with the previous save kept as .bak for recovery.
  Record data={0x42574338,mapIdentity(),U(numEdits),U(simTick),user,stateHash(),guest,int(split),int(passengerCar)};
- const char* tmp=isTest?"native-check.tmp":merseyMode?"Kingshaven.tmp":skiptonMode?"Skipton.tmp":streetMode?"Bell-Street.tmp":SAVE_SLOT06 ".tmp";
- const char* bin=isTest?"native-check.bin":merseyMode?"Kingshaven.bin":skiptonMode?"Skipton.bin":streetMode?"Bell-Street.bin":SAVE_SLOT06 ".bin";
- const char* bak=isTest?"native-check.bak":merseyMode?"Kingshaven.bak":skiptonMode?"Skipton.bak":streetMode?"Bell-Street.bak":SAVE_SLOT06 ".bak";
+ auto files=saveNames();const char *tmp=files.tmp,*bin=files.bin,*bak=files.bak;
  H f=openf(tmp,true);
  bool ok=valid(f)&&put(f,&data,sizeof data)&&put(f,edits,numEdits*sizeof(Command))&&Flight::writeState(f)&&motorWrite(f)&&Holiday::write(f)&&Fire06::write(f)&&FlushFileBuffers(f);
  closef(f);
  if(ok)ok=Save06::appendFooter(tmp);
  if(ok)ok=Save06::install(tmp,bin,bak);
  if(ok)logline("SAVE tag=BWC8 edits=%d tick=%d fire=%d crc=footer backup=kept",numEdits,simTick,Fire06::nCells);
- notice(ok?"Saved London damage and player":"Save unavailable");
+ notice(!ok?"Save unavailable":merseyMode?"Saved Kingshaven":skiptonMode?"Saved Skipton":streetMode?"Saved Bell Street":"Saved London damage and player");
 }
 void replayStart(bool load,bool fast){
  if(replay)return;
@@ -321,11 +330,10 @@ void replayStart(bool load,bool fast){
    if(!ok)Fire06::clearPending();
    return ok;
   };
-  const char* bin=isTest?"native-check.bin":merseyMode?"Kingshaven.bin":skiptonMode?"Skipton.bin":streetMode?"Bell-Street.bin":SAVE_SLOT06 ".bin";
-  const char* bak=isTest?"native-check.bak":merseyMode?"Kingshaven.bak":skiptonMode?"Skipton.bak":streetMode?"Bell-Street.bak":SAVE_SLOT06 ".bak";
+  auto files=saveNames();const char *bin=files.bin,*bak=files.bak;
   bool ok=attempt(bin);
   if(!ok&&attempt(bak)){ok=true;logline("SAVE recovered from backup %s",bak);
-   notice("Recovered backup London save");}
+   notice("Recovered backup save");}
   if(!ok){notice("No compatible native save");return;}
  }
  if(!numEdits&&!load&&!Tape::ready()){notice("Make a change first");return;}
@@ -541,7 +549,7 @@ static void havenTravel(int i=-1){
   auto f=sample[i].f;float d=i==41?12.f:i<40?3.1f:6.6f;
   p=f.at(0,1.74f,-d);q=f.at(0,2.2f,3);
  }else if(i>=83){
-  constexpr V places[]={{-3568,1.8f,-2993},{-306,-4.89f,44},{-313,1.7f,56},{-3890,1.74f,1918},{2650,1.7f,302},{904,1.78f,3458},{-340,1.73f,-243},{2085,1.74f,20}};
+  constexpr V places[]={{-3568,1.8f,-2993},{-305.55f,-4.89f,44},{-313,1.7f,56},{3870,1.74f,1918},{2650,1.7f,302},{904,1.78f,3458},{-340,1.73f,-243},{2085,1.74f,20}};
   if(i<91){p=merseyOrigin+places[i-83];q=p+(i==83?V{8,1,-7}:i==84?V{6,-.29f,12}:i==88?V{-90,6,23}:V{8,.28f,-9});}
  }
  visitRegion(false,p,q,"Kingshaven   /   M   Travel and tests");
