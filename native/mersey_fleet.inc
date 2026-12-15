@@ -165,11 +165,15 @@ static void crash(int j,V local,float speed){
  if(speed<2.4f||b.delay>0)return;
  b.delay=20;
  float half=Kit::length[type(j)],beam=Kit::beam[type(j)];
- // At a tapered bow the bounding rectangle's corner is clear of metal.
- // Find the real plating along the line from outside towards the keel.
- V start={local.x*1.15f,.14f,local.z*1.15f};
- V dir=norm(V{-start.x,0,-start.z});float d=half+beam;V n;
- if(Hull::probe(b.damage,vessel(j),start,dir,d,n))local=start+dir*d;
+ // Keep the actual height and location of a panel strike. A mast
+ // hitting a bridge should not punch a new hole at the waterline.
+ // Only map-edge and tapered-corner contacts need projection to metal.
+ if(!Hull::solid(b.damage,vessel(j),Hull::local(b.damage,local))){
+  V start={local.x*1.15f,local.y,local.z*1.15f};
+  V dir={-start.x,0,-start.z};float d=half+beam;V n;
+  if(dot(dir,dir)>.001f&&Hull::probe(b.damage,vessel(j),start,norm(dir),d,n))
+   local=start+norm(dir)*d;
+ }
  if(!cut(j,local,clamp((speed-1)*.41f,.55f,7.f)))
   Audio::marineHit(b.m.p+xyz(b,local),clamp(speed*.08f,.32f,1),Helm::mass(vessel(j)));
 }
@@ -177,7 +181,7 @@ static void crash(int j,V local,float speed){
 // pitch and flood independently. Keep broad parents over consecutive yard
 // panels, so the contact pass needs neither heap storage nor sorting.
 namespace BerthContact {
-struct Block {V p,h;};
+using Block=Helm::Block;
 constexpr int capacity=Kit::limit+4096;
 struct Axes {
  V dir[3];
@@ -189,6 +193,9 @@ struct Panel {V h;int end;};
 struct Tree {
  Block cells[capacity*2];int n;
  Axes axes[2];Panel panel[capacity];bool tilted;
+ Helm::Plates plates()const{
+  return n?Helm::Plates{cells+n,U(n),cells[1]}:Helm::Plates{};
+ }
  void build(const Boat& boat,int id){
   n=0;auto& d=boat.damage;
   Hull::Frame frame[]={Hull::Frame(d,-100),Hull::Frame(d,100)};
@@ -378,11 +385,12 @@ static void pair(int i,int j,Helm::Motion* before=nullptr){
  V n=contact.n;float depth=contact.depth;
  float closing=dot(velocity(a)-velocity(b),n);
  float m=Helm::mass(vessel(i)),M=Helm::mass(vessel(j)),share=M/(m+M);
- auto slide=[&](Boat& q,V shift,int v){
+ auto slide=[&](Boat& q,V shift,int v,const BerthContact::Tree& tree){
   auto test=q.m;test.p+=shift;
-  if(Helm::clear(test,v))q.m.p=test.p;
+  if(Helm::clear(test,v,q.damage.count?tree.plates():Helm::Plates{}))q.m.p=test.p;
  };
- slide(a,-n*((depth+.006f)*share),vessel(i));slide(b,n*((depth+.006f)*(1-share)),vessel(j));
+ slide(a,-n*((depth+.006f)*share),vessel(i),BerthContact::one);
+ slide(b,n*((depth+.006f)*(1-share)),vessel(j),BerthContact::two);
  if(closing<=0)return;
  impulse(a,-n*(1.12f*closing*share));impulse(b,n*(1.12f*closing*(1-share)));
  crash(i,contact.first,closing*(.34f+share));
@@ -418,7 +426,15 @@ static void advance(){
   if(whole&&Hull::parted(b.damage))
    Audio::marineHit(b.m.p+xyz(b,{b.damage.seam,0,0}),1,Helm::mass(v),true);
   if(!Hull::sunk(b.damage)){
-   auto hit=Helm::step(b.m,v,driving?throttle:0,driving?rudder:0,driving&&brake,Hull::power(b.damage),dt);
+   Helm::Plates plates={};
+   if(b.damage.count){
+    BerthContact::one.build(b,v);
+    if(!BerthContact::one.n)continue; // Only detached debris remains.
+    plates=BerthContact::one.plates();
+   }
+   float wet=Hull::parted(b.damage)?1.f:Hull::flood(b.damage);
+   auto hit=Helm::step(b.m,v,driving?throttle:0,driving?rudder:0,driving&&brake,
+                       Hull::power(b.damage),dt,wet,plates);
    if(hit.speed>0){before[j].dir={};crash(j,hit.local,hit.speed);}
   }
  }
@@ -533,11 +549,12 @@ static void restore(){
 // Lazy tracks, one only for each vessel that has left its scheduled route.
 // Unchanged ships are recovered exactly from the fixed clock.
 template<int N>struct TapeTrack {
- struct Frame{int stamp;U mask[(capacity+31)/32];Seat seat;};
+ struct Frame{int stamp,region;U mask[(capacity+31)/32];Seat seat;};
  Frame frames[N];Boat* history[capacity];
  void record(){
   int i=simTick%N;auto& f=frames[i];f={};f.stamp=simTick;
   if(!enabled())return;
+  f.region=merseyMode?2:1;
   f.seat=fleet.seat;
   for(int j=0;j<total();j++)if(fleet.boats[j].freeHull){
    if(!history[j])history[j]=make<Boat>(N);
@@ -546,7 +563,7 @@ template<int N>struct TapeTrack {
  }
  void show(){
   if(!enabled())return;
-  int i=simTick%N;auto& f=frames[i];if(f.stamp!=simTick)return;
+  int i=simTick%N;auto& f=frames[i];if(f.stamp!=simTick||f.region!=(merseyMode?2:1))return;
   fleet.seat=f.seat;
   for(int j=0;j<total();j++){
    if(f.mask[j/32]&(1u<<(j%32)))fleet.boats[j]=history[j][i];

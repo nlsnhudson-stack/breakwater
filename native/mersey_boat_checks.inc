@@ -37,12 +37,37 @@ static void hole(int j,float r){
  Toy::selected=1;check(Toy::use(r),"play pulse");waitFrames(3);
  check(b.damage.count&&b.freeHull,"vessel now damaged");
 }
+// Exercise the real panels, including all 66 authored Thames variants.
+static void bilges(int v){
+ int k=M::Kit::craft(v).type;
+ float x=M::Kit::length[k]*.36f,z=M::Kit::beam[k]+1;
+ auto puncture=[&](Hull::Damage& d,int sign,float height){
+  V p={sign*x,height,sign*z},dir={0,0,-float(sign)},normal;
+  float range=z;
+  return Hull::probe(d,v,p,dir,range,normal)&&Hull::hit(d,v,p+dir*range,.18f);
+ };
+ Hull::Damage dry={},wet={};
+ check(puncture(dry,1,.38f),"dry plating");
+ Hull::step(dry,v,1);
+ check(Hull::flood(dry)==0,"opening clear of water");
+ check(puncture(wet,1,-.23f),"submerged starboard bow opening");
+ Hull::step(wet,v,.4f);
+ check(wet.water[3]>0&&wet.water[0]+wet.water[1]+wet.water[2]==0&&wet.list>0&&wet.trim<0,
+       "only the breached compartment fills and drops");
+ check(puncture(wet,-1,-.23f),"opposite quarter opening");
+ Hull::step(wet,v,.2f);
+ check(wet.water[0]>0&&wet.water[1]+wet.water[2]==0,"two independent breaches");
+ auto resumed=wet;
+ Hull::step(wet,v,.5f);Hull::clear();Hull::step(resumed,v,.5f);
+ check(Hull::valid(wet,v)&&!memcmp(&resumed,&wet,sizeof wet),"rebuild inlets and resume identically");
+}
 static void run(){
  Menu::act(Menu::HAVEN);Menu::act(Menu::DAY);tick();Phys::blend=1;
  Menu::open(Menu::MAP);Menu::act(Menu::CATALOGUE);Menu::act(Menu::TABGROUP+5);
  HavenQA::menuShot("boats-menu");
  Menu::open(Menu::NONE);
  BellQA::frame(look(merseyOrigin+V{51,20,124},merseyOrigin+V{1,2,16}),"boats-aven");
+ for(int v=0;v<M::Kit::first+3;v++)bilges(v);
  int sampled=0;
  for(int j=0;j<M::count;j++){
   int v=M::vessel(j);auto& m=M::fleet.boats[j].m;

@@ -40,7 +40,11 @@ static bool valid(const Motion& m,int vessel){
 }
 static V right(V f){return {-f.z,0,f.x};}
 struct Contact {V normal,local;float depth;};
-static bool blocked(V p,V f,int vessel,Contact& hit,V travel={}){
+// Damaged craft share the surviving, transformed contact panels used
+// for ship-to-ship impacts. Intact craft use the static yard geometry.
+struct Block {V p,h;};
+struct Plates {const Block* leaves;U count;Block bounds;};
+static bool blocked(V p,V f,int vessel,Contact& hit,V travel={},Plates plates={}){
  const auto& craft=MarineKit::craft(vessel);
  U type=craft.type;
  V r=right(f),at=p-merseyOrigin;
@@ -48,6 +52,11 @@ static bool blocked(V p,V f,int vessel,Contact& hit,V travel={}){
  // Use the full range of bob in the clearance test so a stationary boat
  // cannot become trapped under a deck as the rendered waterline changes.
  float hi=MarineKit::height[type]+.06f,lo=-hulls[type].draft-.06f;
+ if(plates.leaves){
+  V centre=plates.bounds.p,radius=plates.bounds.h;
+  hi=centre.y+radius.y+.06f;lo=centre.y-radius.y-.06f;
+  l=ab(centre.x)+radius.x;w=ab(centre.z)+radius.z;
+ }
  V extent={ab(f.x)*l+ab(r.x)*w,(hi-lo)*.5f,ab(f.z)*l+ab(r.z)*w};
  V centre={p.x,waterline()+(hi+lo)*.5f,p.z};
  hit={};
@@ -64,9 +73,14 @@ static bool blocked(V p,V f,int vessel,Contact& hit,V travel={}){
   float dx=dot(motion,f),dz=dot(motion,r);
   if(ab(along-.5f*dx)>=l+alongH+.5f*ab(dx)||ab(across-.5f*dz)>=w+acrossH+.5f*ab(dz))return;
   float y=waterline()-b.p.y;
-  for(U j=0;j<craft.count;j++){
-   auto& panel=MarineKit::panel(vessel,j);
-   V q=panel.p,k=panel.size*.5f;
+  U count=plates.leaves?plates.count:craft.count;
+  for(U j=0;j<count;j++){
+   V q,k;
+   if(plates.leaves){q=plates.leaves[j].p;k=plates.leaves[j].h;}
+   else{
+    auto& panel=MarineKit::panel(vessel,j);
+    q=panel.p;k=panel.size*.5f;
+   }
    if(ab(y+q.y)>=h.y+k.y+.06f||
       ab(along+q.x-.5f*dx)>=k.x+alongH+.5f*ab(dx)||
       ab(across+q.z-.5f*dz)>=k.z+acrossH+.5f*ab(dz))continue;
@@ -139,15 +153,19 @@ static bool blocked(V p,V f,int vessel,Contact& hit,V travel={}){
  }
  return dry(0,0);
 }
-static bool clear(const Motion& m,int vessel){
+static bool clear(const Motion& m,int vessel,Plates plates={}){
  Contact hit;
- return valid(m,vessel)&&!blocked(m.p,m.dir,vessel,hit);
+ return valid(m,vessel)&&!blocked(m.p,m.dir,vessel,hit,{},plates);
 }
-static Impact step(Motion& m,int vessel,float throttle,float rudder,bool brake,float power,float dt){
+static Impact step(Motion& m,int vessel,float throttle,float rudder,bool brake,float power,float dt,float flooding=0,Plates plates={}){
  U type=MarineKit::craft(vessel).type;
  const Spec& s=hulls[type];
  Impact impact={};
- float accel=s.thrust/s.tonnes,drive=brake?0:clamp(throttle,-1,1)*clamp(power,0,1);
+ // Added water increases displacement and drag. The propeller can
+ // brake only while the engine is running. Residual flow still steers.
+ float wet=clamp(flooding,0,1);
+ power=clamp(power,0,1);
+ float accel=s.thrust/(s.tonnes*(1+.74f*wet)),drive=brake?0:clamp(throttle,-1,1)*power;
  // Subdivide slow frames so even thin piles cannot pass through the hull.
  while(dt>0){
   float h=mn(dt,1.f/60);dt-=h;
@@ -158,13 +176,13 @@ static Impact step(Motion& m,int vessel,float throttle,float rudder,bool brake,f
   // less thrust. Braking counters present motion without selecting reverse.
   float ratio=ab(m.speed)/(m.speed<0?s.astern:s.ahead);
   float drag=accel*(m.speed<0?.64f:1.f)*ratio*(.32f+.68f*ratio);
-  float stop=h*(drag+(brake?accel*1.23f:drive==0?.09f:0));
+  float stop=h*(drag*(1+2.7f*wet)+(brake?accel*1.23f*power:0)+(drive==0?.09f:0)+wet*.34f);
   m.speed-=clamp(m.speed,-stop,stop);
   m.speed+=h*accel*drive*(drive<0?.64f:1.f);
   // Rudder authority follows water flow, including when coasting astern.
   float flow=clamp(m.speed/(s.ahead*.42f),-1,1);
-  float target=s.turn*clamp(rudder,-1,1)*flow;
-  m.yaw+=(target-m.yaw)*h/(s.lag+h);
+  float target=s.turn*clamp(rudder,-1,1)*flow*mx(0,1-1.25f*wet);
+  m.yaw+=(target-m.yaw)*h/(s.lag*(1+wet)+h);
   float angle=h*m.yaw;
   V f=norm(m.dir*cosf(angle)+right(m.dir)*sinf(angle)),r=right(f);
   // Rotate the hull underneath its momentum. Cross-flow decays faster
@@ -173,7 +191,7 @@ static Impact step(Motion& m,int vessel,float throttle,float rudder,bool brake,f
   velocity-=r*(dot(velocity,r)*h/(s.lag*.52f+h));
   V next=m.p+velocity*h;
   Contact hit;
-  if(blocked(next,f,vessel,hit,next-m.p)){
+  if(blocked(next,f,vessel,hit,next-m.p,plates)){
    V n=hit.normal;
    float spin=m.yaw*dot(n,r*hit.local.x-f*hit.local.z);
    float inward=mn(0,dot(velocity,n)),closing=-dot(velocity,n)-spin;
@@ -185,7 +203,7 @@ static Impact step(Motion& m,int vessel,float throttle,float rudder,bool brake,f
    if(spin<0)m.yaw*=.16f;
    float push=hit.depth>0?hit.depth:mx(0,closing)*h;
    next+=n*(mn(.85f,push)+.006f);
-   if(blocked(next,f,vessel,hit)){
+   if(blocked(next,f,vessel,hit,{},plates)){
     // Two simultaneous faces at a corner. Retain the last safe pose.
     next=m.p;f=m.dir;r=right(f);velocity={};m.yaw=0;
    }
