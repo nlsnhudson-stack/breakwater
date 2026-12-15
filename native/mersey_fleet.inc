@@ -179,18 +179,34 @@ static void crash(int j,V local,float speed){
 namespace BerthContact {
 struct Block {V p,h;};
 constexpr int capacity=Kit::limit+4096;
+struct Axes {
+ V dir[3];
+ float reach(V normal,V h)const{
+  return ab(dot(dir[0],normal))*h.x+ab(dot(dir[1],normal))*h.y+ab(dot(dir[2],normal))*h.z;
+ }
+};
+struct Panel {V h;int end;};
 struct Tree {
  Block cells[capacity*2];int n;
+ Axes axes[2];Panel panel[capacity];bool tilted;
  void build(const Boat& boat,int id){
   n=0;auto& d=boat.damage;
   Hull::Frame frame[]={Hull::Frame(d,-100),Hull::Frame(d,100)};
+  tilted=false;
+  for(int i=0;i<2;i++){
+   auto& pose=frame[i];
+   tilted|=pose.s!=0||pose.b!=0;
+   axes[i]={{xyz(boat,pose.turn({1,0,0})),xyz(boat,pose.turn({0,1,0})),xyz(boat,pose.turn({0,0,1}))}};
+  }
   Hull::each(d,id,[&](const Hull::Piece& cell){
-   auto& pose=frame[Hull::parted(d)&&cell.p.x>=d.seam];
+   int end=Hull::parted(d)&&cell.p.x>=d.seam;
+   auto& pose=frame[end];
    // Conservative half extents in the yaw frame for list and trim.
    V k=cell.h;
    float y=ab(pose.a)*k.y+ab(pose.b)*k.z;
    V h={ab(pose.c)*k.x+ab(pose.s)*y,ab(pose.s)*k.x+ab(pose.c)*y,ab(pose.b)*k.y+ab(pose.a)*k.z};
    if(n>=capacity)fail("Ship contact panel limit");
+   if(tilted)panel[n]={k,end};
    cells[capacity+n++]={pose.at(cell.p),h};
   });
   // Leaves use [n,2*n), parents [1,n). Moving down in memory is safe.
@@ -207,6 +223,32 @@ struct Test {
  V d,f,r,g,s;
  float c,t,depth;
  V n,first,second;
+ // A tilted rail's enclosing box can extend metres into empty air.
+ // Only surviving leaf pairs need the six face and nine edge axes.
+ bool plates(int u,int v,V delta,float& penetration,V& axis)const{
+  auto a=one.tilted?one.panel[u-one.n]:Panel{one.cells[u].h,0};
+  auto b=two.tilted?two.panel[v-two.n]:Panel{two.cells[v].h,0};
+  auto& x=one.axes[a.end];auto& y=two.axes[b.end];
+  auto check=[&](V dir){
+   if(dot(dir,dir)<1.e-9f)return true;
+   float side=dot(dir,delta),gap=x.reach(dir,a.h)+y.reach(dir,b.h)-ab(side);
+   if(gap<=0)return false;
+   // Pair response only translates on the water. A vertical axis can
+   // reject a contact, but it must never generate a horizontal shove.
+   float horizontal=dir.x*dir.x+dir.z*dir.z;
+   if(horizontal>1.e-9f&&gap*gap<penetration*penetration*horizontal){
+    float scale=1.f/__builtin_sqrtf(horizontal);
+    penetration=gap*scale;
+    if(penetration<=depth)return false;
+    axis=V{dir.x,0,dir.z}*(side<0?-scale:scale);
+   }
+   return true;
+  };
+  for(V i:x.dir)if(!check(i))return false;
+  for(V j:y.dir)if(!check(j))return false;
+  for(V i:x.dir)for(V j:y.dir)if(!check(cross(i,j)))return false;
+  return true;
+ }
  void visit(int u,int v){
   auto& x=one.cells[u];auto& y=two.cells[v];
   if(ab(d.y+y.p.y-x.p.y)>=x.h.y+y.h.y)return;
@@ -225,6 +267,10 @@ struct Test {
    visit(u*2,v);visit(u*2+1,v);return;
   }
   if(right){visit(u,v*2);visit(u,v*2+1);return;}
+  if(one.tilted||two.tilted){
+   delta.y+=y.p.y-x.p.y;
+   if(!plates(u,v,delta,penetration,axis))return;
+  }
   depth=penetration;n=axis;
   float contactY=clamp(0,mx(x.p.y-x.h.y,d.y+y.p.y-y.h.y),mn(x.p.y+x.h.y,d.y+y.p.y+y.h.y));
   first={x.p.x+clamp(dot(f,delta),-x.h.x,x.h.x),contactY,x.p.z+clamp(dot(r,delta),-x.h.z,x.h.z)};
