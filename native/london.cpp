@@ -449,6 +449,7 @@ namespace Live {
 #include "mersey_boat_checks.inc"
 #include "thames_checks.inc"
 #include "london_borough_checks.inc"
+#include "london_edge_checks.inc"
 #include "london_light_checks.inc"
 #include "london_road_checks.inc"
 #include "london_drive_checks.inc"
@@ -622,6 +623,7 @@ extern "C" void mainCRTStartup(){
  #if __has_include("mersey_air_checks.inc")
  else if(opt("--showcase"))Showcase::run();
  else if(opt("--boroughs"))BoroughQA::run();
+ else if(opt("--london-edge"))LondonEdgeQA::run();
  else if(opt("--london-light"))LondonLightQA::run();
  else if(opt("--london-roads"))LondonRoadQA::run();
  else if(opt("--london-drive"))LondonDriveQA::run();

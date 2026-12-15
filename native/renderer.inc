@@ -543,26 +543,28 @@ float fixtureVisibility(vec3 p,vec3 geometric,vec3 source,float radius){
  vec3 a=p+geometric*.41;
  vec3 ray=source-a;
  float span=length(ray);
- if(span<1.24)return 1.;
+ if(span<=1.14)return 1.;
  vec3 start=(a-fixtureGrid.xyz)/48.+.5;
  vec3 edge=min(start,1.-start);
- if(min(edge.x,min(edge.y,edge.z))<.005)return 1.;
- int samples=min(7,int(span*1.58));
- float stride=(span-.87)/float(samples);
+ float coverage=smoothstep(.004,.063,min(edge.x,min(edge.y,edge.z)));
+ if(coverage<=0.)return 1.;
+ // Fixed quadrature avoids concentric bands as the ray length crosses
+ // an integer number of cells. Taper both ends out of their own voxels.
  vec3 stepUV=ray/(48.*span);
  float depth=0.;
- for(int k=0;k<7;k++){
-  if(k>=samples)break;
-  float t=.27+stride*(float(k)+.5);
-  vec3 q=start+stepUV*t;
+ for(int k=0;k<6;k++){
+  float u=(float(k)+.5)/6.;
+  vec3 q=start+stepUV*(.29+u*(span-1.02));
   vec3 border=min(q,1.-q);
-  float inside=smoothstep(.007,.039,min(border.x,min(border.y,border.z)));
+  float inside=smoothstep(.007,.044,min(border.x,min(border.y,border.z)));
   if(inside<=0.)break;
-  float density=textureLod(occupancy,q,min(1.18,(t/span)*radius*1.27)).r;
-  depth+=inside*smoothstep(.11,.87,density);
-  if(depth>1.89)break;
+  float lod=min(1.34,.065+.068*span+u*radius*.55);
+  float density=textureLod(occupancy,q,lod).r;
+  depth+=inside*smoothstep(.15,.89,density);
+  if(depth>2.4)break;
  }
- return .042+.958*exp2(-3.48*depth);
+ depth*=smoothstep(1.14,2.36,span)*min(1.13,(span-.86)*.264);
+ return mix(1.,.059+.941*exp2(-3.12*depth),coverage);
 }
 vec2 londonRings(vec2 metres){
  vec2 p=metres*1.82;
@@ -589,7 +591,13 @@ flat in vec4 along;
 flat in vec3 colour;
 flat in vec3 anchor;
 flat in uint code;
+layout(location=29) uniform uint priorBevel;
 out vec4 outColour;
+)LONDON"
+#include "london_asphalt.inc"
+#include "london_paving.inc"
+#include "london_earth.inc"
+R"LONDON(
 void main(){
  vec3 v=eye-world;
  float dist=length(v);
@@ -610,9 +618,17 @@ void main(){
  float fine=1.-smoothstep(.011,.065,footprint);
  float detail=1.-smoothstep(81.,213.,dist);
  vec2 margin=max(halfBox-abs(plane),vec2(0.));
+ vec2 bevelPixel=max(fwidth(plane),vec2(.0001));
  // A row boundary inside a pitched roof is not an exposed bevel.
  if(dist<140.&&radius>.00005&&((code&49152u)!=49152u||wideData.w>.5)){
   vec2 edge=sign(plane)*(1.-smoothstep(vec2(0.),vec2(radius),margin));
+  if(priorBevel==0u){
+   // Subpixel bevels must not flash as the edge crosses a pixel centre.
+   // Filter each axis independently to preserve the other side at grazing angles.
+   vec2 R=vec2(radius),aa=.5*bevelPixel;
+   edge=sign(plane)*(1.-smoothstep(max(vec2(0.),.1*R-aa),R+aa,margin))
+         *smoothstep(vec2(.30),vec2(1.95),R/bevelPixel);
+  }
   n=normalize(n+(.85*detail)*(along.xyz*edge.x+cross(normalV,along.xyz)*edge.y*along.w));
  }
  float roughness=.79,metal=0.,window=0.;
@@ -786,7 +802,8 @@ void main(){
   }
   roughness=.65;
  }else if(material==2&&normalV.y>.82){
-  // Asphalt retains the original painted markings and junction geometry.
+  if(wideData.w<.5)londonAsphalt(dye,n,roughness,material,footprint,dist);
+  else{
   float wear=noise(world.xz*.113);
   dye*=.88+.19*wear;
   if(detail>.4)dye*=1.+(noise(world.xz*vec2(1.13,3.11))-.5)*detail*.12;
@@ -802,6 +819,7 @@ void main(){
   }
   roughness=.78+.08*wear-(.22+.18*skyState.w)*damp;
   dye*=1.-.19*damp;
+  }
  }else if(material==0&&detail>.01){
   dye*=1.+detail*(noise(uv*.88)-.5)*.095;
   bool timberFloor=wideData.w>.5&&normalV.y>.87&&colour.r>colour.b*1.36&&min(halfFace.x,halfFace.y)>.52;
@@ -815,7 +833,7 @@ void main(){
    dye*=vec3(1.03,.931,.82)*(1.+fine*(.28*tint-.55*seam+.24*(grain-.5)));
    roughness=.49+.1*grain+.21*seam;
    n=normalize(n+vec3(0.,0.,.063*(grain-.5)*fine));
-  }else if(normalV.y>.87&&world.y<1.&&min(halfFace.x,halfFace.y)>.53){
+  }else if(wideData.w>.5&&normalV.y>.87&&world.y<1.&&min(halfFace.x,halfFace.y)>.53){
    vec2 cells=world.xz*vec2(1.15,1.76);cells.x+=.5*mod(floor(cells.y),2.);
    vec2 slab=fract(cells);
    float change=hash(floor(cells))-.5;
@@ -875,6 +893,10 @@ void main(){
    dye+=vec3(.031,.045,.067)*wear;
   }else dye=mix(dye,raw,wear);
  }
+ if(wideData.w<.5){
+  londonPaving(dye,n,roughness,material,footprint,dist);
+  londonEarth(dye,n,roughness,material,footprint,dist);
+ }
  float wetFilm=0.;
  if(weatherState.z>.001&&dist<145.&&world.y>-.005&&world.y<.51&&normalV.y>.93&&material<=2){
   vec2 atlas=(world.xz+vec2(2304.,1792.))/4096.;
@@ -926,7 +948,7 @@ void main(){
    }
   }
  }
- if(material==7&&anchor.y>2.&&colour.r>.88&&colour.g>.8&&colour.b>.57){
+ if(material==7&&(anchor.y>2.||cityFixtures)&&colour.r>.88&&colour.g>.8&&colour.b>.57){
   vec3 extent=sizing.w==0.?sizing.zxy:(sizing.w==1.?sizing.yzx:sizing.xyz);
   if(extent.y<.225&&max(extent.x,extent.z)>.605){
    uvec3 srgb=uvec3(colour*255.+.5);
@@ -935,9 +957,22 @@ void main(){
     abs(max(extent.x,extent.z)-.77)<.008&&abs(min(extent.x,extent.z)-.27)<.008;
    if(standard){
     if(!lit&&(code&0x01000000u)==0u)emission+=dye*skyState.w*4.28;
-   }else if(!cityFixtures||(!lit&&paint!=0xf6eee0u&&paint!=0xf7efd8u))
+   }else if(cityFixtures&&!lit&&paint==0xfff4ceu&&max(extent.x,extent.z)>3.)
+    emission+=dye*vec3(1.68,1.66,1.57);
+   else if(anchor.y>2.&&(!cityFixtures||(!lit&&paint!=0xf6eee0u&&paint!=0xf7efd8u)))
     emission+=dye*vec3(1.86,1.58,1.24);
   }
+ }
+ // At glancing angles a painted return can cover far less than one
+ // pixel, yet reflect the entire sky. Let the wider adjacent face
+ // determine its lighting as coverage falls. Keep glass and water intact.
+ if(priorBevel==0u&&material!=5&&abs(dot(normalV,v))<.24){
+  vec2 facePx=2.*halfBox/bevelPixel;
+  float sliver=(1.-smoothstep(.72,2.25,min(facePx.x,facePx.y)))*
+               (1.-smoothstep(.055,.24,abs(dot(normalV,v))));
+  vec3 broad=facePx.x<facePx.y?along.xyz:cross(normalV,along.xyz);
+  if(dot(broad,v)<0.)broad=-broad;
+  n=normalize(mix(n,broad,sliver));
  }
  // A wide specular lobe replaces unresolved glints from subpixel slats.
  float normalSpread=max(dot(dFdx(n),dFdx(n)),dot(dFdy(n),dFdy(n)));
@@ -1062,7 +1097,7 @@ void main(){
    specular+=daySky.fill*lobe*(1.-.82*roughness)*skyLight()*(f0+.061)*palette.z*ao;
   }
  }
- if(wideData.w>.5&&world.y<3.8&&dist<65.){
+ if((wideData.w>.5||streetCar[0].w>0.)&&world.y<3.8&&dist<65.){
   float shadeCar=1.;
   for(int i=0;i<16;i+=2){
    vec4 base=streetCar[i],axis=streetCar[i+1];
@@ -1104,16 +1139,19 @@ void main(){
   if(cityFixtures&&ink.w>=0.){
    // Project to the actual luminous rectangle. No list-index offset:
    // switching priority between two lamps must not move either pool.
-   bool street=ink.w>1.5;
-   bool down=street||ink.w>.5;
-   float range2=street?182.:down?81.:46.;
+   bool multi=ink.w>2.5;
+   bool street=ink.w>1.5&&!multi;
+   bool down=ink.w>.5&&!multi;
+   float spread=multi?lampShape[j/2].w:0.;
+   float range2=multi?sq(8.+6.6*spread):street?182.:down?92.:55.;
    if(d2>=range2||d2<.0005)continue;
    vec3 L=d*inversesqrt(d2);
-   float cone=down?mix(.036,1.,smoothstep(-.09,.53,L.y)):mix(.59,1.,smoothstep(-.7,.35,L.y));
-   float gain=lamp.w*cone*sq(1.-d2/range2)/(1.15+.46*d2);
-   gain*=street?3.31:1.46+skyState.w*.98;
+   float cone=down?mix(.049,1.,smoothstep(-.16,.55,L.y)):mix(.59,1.,smoothstep(-.7,.35,L.y));
+   float gain=lamp.w*cone*sq(1.-d2/range2)/(1.15+.46*d2+1.1*spread*spread);
+   gain*=street?3.31:multi?1.69+skyState.w*1.41:1.43+skyState.w*.78;
    float cosine=max(0.,dot(n,L));
-   if(gain<.003||dot(normalV,L)<-.18)continue;
+   gain*=smoothstep(-.29,.035,dot(normalV,L));
+   if(gain<.002)continue;
    float radius=lampShape[j/2].w;
    float vis=fixtureVisibility(world,normalV,fixture,radius);
    float focus=d2/(d2+1.42*radius*radius);
@@ -1122,7 +1160,7 @@ void main(){
    // Warm diffuse light, plus the visible source reflected in panes,
    // wet paving and polished fittings. Both lobes share the same blocker.
    vec3 flux=ink.rgb*ink.rgb*gain*vis;
-   vec3 pool=dye*(.053*ao+.78*cosine)*(1.-.47*metal);
+   vec3 pool=dye*((multi?.138:.066)*ao+.78*cosine)*(1.-.47*metal);
    float gloss=(.047+.46*metal+.72*window+.81*wetFilm)*glint;
    c+=flux*(pool+gloss)*(1.-smoothstep(30.,37.,dist));
    continue;
@@ -1615,17 +1653,22 @@ void main(){
  outColour=vec4(result,1.);
 }
 )LONDON";
+static bool compareOldEdges=false;
 constexpr char finishFS[]=R"LONDON(
 in vec2 coord;
 layout(binding=1) uniform sampler2D frameRGB;
 layout(binding=2) uniform sampler2D zBuffer;
 layout(binding=3) uniform sampler2D londonScatter;
 layout(location=31) uniform uint londonFilm;
+layout(location=30) uniform uint priorEdges;
 layout(binding=4) uniform sampler2D roadExposure;
 layout(binding=5) uniform sampler2D shelterMap;
 out vec4 outColour;
 vec3 readColour(vec2 d){return textureLod(frameRGB,coord+pixel*d,0.).rgb;}
 float luma(vec3 c){return dot(c,vec3(.265,.66,.075));}
+)LONDON"
+#include "edge_resolve.inc"
+R"LONDON(
 float surface(vec2 p){return nearZ/max(.000001,textureLod(zBuffer,p,0.).r);}
 float crease(float z,float scale,vec2 offset){
  float a=z-surface(coord+offset),b=z-surface(coord-offset);
@@ -1707,6 +1750,7 @@ void main(){
  float z=surface(coord);
  float farPixels=smoothstep(132.,1080.,z);
  vec3 c=center;
+ if(priorEdges==0u)c=resolveSceneEdge(center,w,e,n,s);
  if(hi-lo>max(.024,hi*.157)*(1.-farPixels*.56)){
   vec2 tangent=vec2(yn-ys,yw-ye);
   float d=max(abs(tangent.x),abs(tangent.y));
@@ -1717,12 +1761,16 @@ void main(){
   vec3 longer=.5*(readColour(tangent*1.29)+readColour(-tangent*1.29));
   float alongLuma=luma(longer);
   float safe=step(lo,alongLuma)*step(alongLuma,hi);
-  c=mix(c,mix(filtered,longer,.27*safe),.59);
+  vec3 directional=mix(center,mix(filtered,longer,.27*safe),.59);
   vec3 neighbours=(w+e+n+s)*.25;
-  c=mix(c,neighbours,.328*thin);
+  directional=mix(directional,neighbours,.328*thin);
   // Resolve high-contrast distant cutouts locally. No history carried
   // across turns, split-screen views or the removal of a visible pane.
-  c=mix(c,neighbours,farPixels*(.215+.115*thin));
+  directional=mix(directional,neighbours,farPixels*(.215+.115*thin));
+  // Preserve tangent filtering across diagonal markings and fine foliage.
+  float diagonal=min(abs(tangent.x),abs(tangent.y));
+  float share=.15+.53*smoothstep(.05,.55,diagonal)+.21*farPixels;
+  c=priorEdges!=0u?directional:mix(c,directional,share);
  }
  if(z<300.)c=reflectedScene(c,z);
  if(z<185.){
@@ -2057,6 +2105,40 @@ static bool opalShade(const Draw& d){
   d.h.y>.105f&&d.h.y<.49f&&mn(d.h.x,d.h.z)>.063f&&mx(d.h.x,d.h.z)<.47f&&
   (c==0xffe6a9u||c==0xffedbdu||c==0xffdfa0u||c==0xffe9b0u||c==0xffedb7u||c==0xffefd5u);
 }
+// Accumulate upright bulbs at a common elevation as a single area
+// source. Bounds come exclusively from intact submitted lamp geometry.
+struct LampBank {
+ V lo,hi;
+ U rgb;
+ int count;
+};
+static void addLampBank(Frame& data,float* score,const LampBank& b){
+ V centre=(b.lo+b.hi)*.5f,half=(b.hi-b.lo)*.5f;
+ V delta=centre-data.eye;
+ float d2=dot(delta,delta);
+ if(d2>=900.f)return;
+ float span=mx(half.x,half.z);
+ bool multiple=b.count>=3;
+ float radius=clamp(span,.21f,2.47f);
+ // Large suspended rings throw a broad pool from many small lamps.
+ // Compact sets saturate sooner so nearby walls retain detail.
+ float power=multiple?mn(1.31f+.805f*b.count,2.3f+2.32f*span*span):1.39f*b.count;
+ float forward=mx(0.f,dot(delta,data.forward));
+ float side=mx(0.f,d2-forward*forward);
+ float merit=power/(6.f+.47f*d2+.84f*side);
+ int j=LAMPS-1;
+ if(merit<=score[j])return;
+ while(j&&score[j-1]<merit){
+  score[j]=score[j-1];data.lampShape[j]=data.lampShape[j-1];
+  data.lamps[2*j]=data.lamps[2*j-2];data.lamps[2*j+1]=data.lamps[2*j-1];--j;
+ }
+ score[j]=merit;
+ V rgb={float((b.rgb>>16)&255),float((b.rgb>>8)&255),float(b.rgb&255)};
+ data.lamps[j*2]={centre,power*mn(1.f,(1.f-d2/900.f)*1.63f)};
+ data.lamps[j*2+1]={rgb/255.f,multiple?3.f:0.f};
+ data.lampShape[j]={half,radius};
+ if(nearLamps<LAMPS)++nearLamps;
+}
 static void collect(Frame&data,const Draw*list,int count){
  const bool londonWindows=activeDistrict()==0&&data.wideData.w<.5f;
  if(londonWindows)data.shopWindows[0].w=-1.f;
@@ -2064,6 +2146,8 @@ static void collect(Frame&data,const Draw*list,int count){
  bool london=activeDistrict()==0&&data.wideData.w<.5f;
  data.fixtureGrid={occupancyOrigin,london?1.f:0.f};
  int limit=london?LAMPS:6;
+ LampBank banks[48];
+ int bankCount=0;
  for(int& b:bins)b=0;
  float score[LAMPS]={},frontage[4]={};
  for(int i=count-1;i>=0;--i){
@@ -2090,6 +2174,15 @@ static void collect(Frame&data,const Draw*list,int count){
    links[nearPanes]={i,bins[bucket]};
    bins[bucket]=++nearPanes;
   }
+  // Recessed linear diffusers can be tens of metres long, including
+  // below ground. Measure to the luminous segment rather than its centre.
+  bool strip=london&&kind==7&&(d.rgb&0xffffffu)==0xfff4ceu&&
+   mx(d.h.x,d.h.z)>3.f&&d.h.y<.11f&&mn(d.h.x,d.h.z)<.221f;
+  if(strip){
+   delta.x-=clamp(delta.x,-d.h.x,d.h.x);
+   delta.z-=clamp(delta.z,-d.h.z,d.h.z);
+   distance2=dot(delta,delta);
+  }
   if(distance2>=900.f)continue;
   if(kind==5&&londonWindows)londonPane(data,d,delta,frontage);
   else if(kind==5&&daylight<.98f&&d.h.y>.55f&&d.p.y>.66f&&d.p.y<6.2f&&mx(d.h.x,d.h.z)>.52f){
@@ -2111,6 +2204,22 @@ static void collect(Frame&data,const Draw*list,int count){
   }
   bool fixture=kind==7&&d.h.y<.225f&&mx(d.h.x,d.h.z)>.605f&&d.p.y>2.f
    &&((d.rgb>>16)&255)>224&&((d.rgb>>8)&255)>204&&(d.rgb&255)>145;
+  if(strip)fixture=true;
+  if(london&&powered&&!streetLamp&&kind==7&&d.h.y>.075f&&d.h.y<.392f&&
+     mn(d.h.x,d.h.z)>.043f&&mx(d.h.x,d.h.z)<.151f&&d.h.y>mx(d.h.x,d.h.z)){
+   int k=0;
+   for(;k<bankCount;k++){
+    auto& b=banks[k];
+    if(b.rgb!=d.rgb||ab(d.p.y-b.lo.y-d.h.y)>.095f)continue;
+    V lo=d.p-d.h,hi=d.p+d.h;
+    V low={mn(b.lo.x,lo.x),mn(b.lo.y,lo.y),mn(b.lo.z,lo.z)};
+    V high={mx(b.hi.x,hi.x),mx(b.hi.y,hi.y),mx(b.hi.z,hi.z)};
+    if(mx(high.x-low.x,high.z-low.z)>5.02f)continue;
+    b.lo=low;b.hi=high;++b.count;break;
+   }
+   if(k<bankCount)continue;
+   if(bankCount<48){banks[bankCount++]={d.p-d.h,d.p+d.h,d.rgb,1};continue;}
+  }
   // Pale quilt and paper rows otherwise pass the legacy strip-light test.
   if(london&&!powered&&fixture&&((d.rgb&0xffffffu)==0xf6eee0u||(d.rgb&0xffffffu)==0xf7efd8u))fixture=false;
   if(!powered&&!fixture&&!standard&&!(london&&opalShade(d)))continue;
@@ -2123,6 +2232,7 @@ static void collect(Frame&data,const Draw*list,int count){
    bool stroke=narrow<.022f&&span<.23f&&d.h.y<.22f;
    bool lantern=d.h.y>.085f&&narrow>.044f;
    if(streetLamp)strength=(stroke?.28f:3.72f+2.35f*mn(1.f,span))*(1.f-daylight);
+   else if(strip)strength=.82f;
    else if(fixture)strength=1.54f+mn(.92f,span*.52f);
    else if(lantern)strength=1.12f+mn(.93f,(span+d.h.y)*1.33f);
    else strength=stroke?.076f:clamp(.21f+span*1.11f,.24f,1.14f);
@@ -2160,6 +2270,7 @@ static void collect(Frame&data,const Draw*list,int count){
   data.lamps[j*2+1]={rgb/255.f,role};
   if(!replace&&nearLamps<limit)++nearLamps;
  }
+ for(int k=0;k<bankCount;k++)addLampBank(data,score,banks[k]);
  if(londonWindows)londonOpenings(data,frontage);
  reserve(panes,paneCapacity,nearPanes,0);
  int w=0;
@@ -2242,10 +2353,10 @@ static void constants(Camera c,int w,int h,float clock,const Draw*list,int count
  data.wideData={{.5f/(wide*1.73f+195.f),0.f,0.f},0.f};
  if(streetView(c.eye)){
   data.wideData.w=dustLookup?1.f:2.f;
-  carLighting(data);
   // After a shower the road retains a thin film through the evening.
   data.weatherState.xyz.z=mx(data.weatherState.xyz.z,.87f*clamp((.92f-day)/.60f,0,1));
  }
+ carLighting(data);
  collect(data,list,count);
  collectFire(data);
  // The same event history drives both cameras. Retain the four strongest
@@ -2538,7 +2649,7 @@ void frame(Camera cam,int width,int height,Draw*list,int count,Puff*events,int n
  ActiveTexture(T0);BindTexture(TEX,shadowTex);
  Viewport(0,0,width,height);
  ClearDepth(0.);DepthFunc(GREATER);Clear(0x0100);
- UseProgram(solidProgram);
+ UseProgram(solidProgram);Uniform1ui(29,compareOldEdges?1u:0u);
  BindVertexArray(activeVao);
  if(!gpuCullDraw(cam,count,activeStream,activeVao)&&count>0)DrawElementsInstanced(TRIS,18,0x1401,nullptr,count);
  if(roofCount){
@@ -2569,7 +2680,7 @@ void frame(Camera cam,int width,int height,Draw*list,int count,Puff*events,int n
   Enable(BLEND);BlendFunc(0x0302,0x0303);Enable(CULL);
   BindVertexArray(glassVao);BindBuffer(ARRAY,glassStream);
   BufferData(ARRAY,sizeof(Draw)*size_t(nearPanes),panes,STREAM);
-  UseProgram(glassProgram);DrawElementsInstanced(TRIS,18,0x1401,nullptr,nearPanes);
+  UseProgram(glassProgram);Uniform1ui(29,compareOldEdges?1u:0u);DrawElementsInstanced(TRIS,18,0x1401,nullptr,nearPanes);
   Disable(CULL);Disable(BLEND);
  }
  // Some drivers defer the first instanced effects compilation to the
@@ -2596,6 +2707,7 @@ void frame(Camera cam,int width,int height,Draw*list,int count,Puff*events,int n
  ActiveTexture(T0+1);BindTexture(TEX,colourTex);
  ActiveTexture(T0+2);BindTexture(TEX,zTex);
  BindVertexArray(emptyVao);UseProgram(finishProgram);
+ Uniform1ui(30,compareOldEdges?1u:0u);
  Uniform1ui(31,film?1u:0u);DrawArrays(TRIS,0,3);
  // Return to compatibility conventions for the owner's HUD and capture.
  UseProgram(0);BindVertexArray(0);BindBuffer(ARRAY,0);BindBufferBase(UBO,0,0);
