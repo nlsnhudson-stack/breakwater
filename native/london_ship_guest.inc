@@ -17,6 +17,9 @@ static bool active(){
         len(guest.eye-rider.eye)<.05f;
 }
 static bool driving(int j){return active()&&!rider.walk.deck&&(j<0||slot()==j);}
+static const M::Walker* deckWalker(int j){
+ return slot()==j&&rider.walk.deck&&active()?&rider.walk:nullptr;
+}
 static void command(int j,float& drive,float& turn,bool& stop){
  if(!driving(j)||Menu::blocks(1)||(M::pilot()==j&&!M::fleet.seat.walk.deck))return;
  drive=rider.throttle;turn=rider.rudder;stop=rider.brake;

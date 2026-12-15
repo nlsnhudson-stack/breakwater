@@ -20,6 +20,39 @@ static void roundTrip(int j,bool secondHelm){
        G::driving(j)==secondHelm&&G::rider.walk.deck==deck&&M::fleet.seat.walk.deck==room&&
        len(host-user.eye)<.005f&&len(other-guest.eye)<.005f,"split helm and deck restored");
 }
+static void occupiedHelm(int j){
+ auto& b=M::fleet.boats[j];int v=M::vessel(j);
+ auto& host=M::fleet.seat.walk;
+ auto cutFloor=[&](V foot){
+  V floor=foot-V{0,.045f,0};
+  check(M::Hull::hit(b.damage,v,M::Hull::place(b.damage,floor),.82f)&&
+        !M::Hull::solid(b.damage,v,floor),"guest regression removes real supporting floor");
+ };
+ auto stillDriving=[&](){
+  float power=0,turn=0;bool brake=false;
+  G::command(j,power,turn,brake);
+  return G::driving(j)&&power>.9f&&(M::pilot()!=j||host.deck);
+ };
+ check(host.deck==1&&G::driving(j),"P2 driving before damaged landing");
+ V before=host.foot;
+ cutFloor(M::OnDeck::stops[v-M::Kit::first][1].foot);
+ sample(0,128,0,0,255);
+ check(host.deck==1&&len(host.foot-before)<.001f&&stillDriving(),
+       "unsafe next landing preserves P1 room and P2 throttle");
+ cutFloor(before);sample(0,0,0,0,255);
+ check(host.deck==M::OnDeck::count&&stillDriving(),"cut under P1 returns to bridge without taking P2 helm");
+ pressed['F']=true;sample(0,0,0,0,255);
+ check(!M::active()&&stillDriving(),"P2 keeps steering when P1 leaves");
+ Camera c=ThamesQA::sight(j);face(c.eye,c.eye+c.dir);
+ pressed['V']=true;sample(0,0,0,0,255);
+ check(M::pilot()==j&&host.deck==M::OnDeck::count&&stillDriving(),
+       "keyboard boarding cannot displace P2");
+ sample(0,128,0,0,255);
+ check(host.deck==M::OnDeck::count&&stillDriving(),"damaged first landing keeps P1 on bridge");
+ cutFloor(host.foot);sample(0,0,0,0,255);
+ check(!M::active()&&stillDriving(),"no bridge support releases only P1");
+ logline("LONDON GUEST occupied helm PASS");
+}
 static void matrix(){
  U models=0;int rooms=0;
  for(int j=Thames::first;j<=Thames::sailing;j++){
@@ -52,6 +85,10 @@ static void matrix(){
   Menu::act(Menu::BOARD1);
   check(G::driving(j)&&M::fleet.seat.walk.deck==M::OnDeck::count,
         "P1 joins P2 bridge without displacing pilot");
+  if(j==Thames::sailing){
+   sample(0,128);
+   occupiedHelm(j);
+  }
  }
  check(models==15&&rooms==24,"all large vessels covered");
  logline("LONDON GUEST split saves=8 models=%u rooms=%d",models,rooms);
@@ -94,7 +131,10 @@ static void run(){
  check(M::nearWheel(j,w),"P2 reaches wheel");
  sample(32768);
  check(!G::driving(j)&&!M::fleet.seat.walk.deck,"P2 cannot displace P1");
- sample(0,128);check(M::fleet.seat.walk.deck==1,"P1 steps away");
+ int kitBefore=kitTick06[0];
+ sample(0,128,0,255);
+ check(M::fleet.seat.walk.deck==1&&kitTick06[0]==kitBefore,
+       "P1 steps away without using throttle as tool trigger");
  sample(32768);check(G::driving(j)&&M::fleet.seat.walk.deck==1,"P2 takes vacant wheel");
  sample(0,0,0,0,255);
  float power=0,turn=0;bool stop=false;G::command(j,power,turn,stop);

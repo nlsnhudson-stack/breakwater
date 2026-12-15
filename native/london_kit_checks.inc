@@ -96,6 +96,10 @@ static void run(){
   check(Toy::use(3)&&low>0&&Toy::shows[next].radius>low&&Toy::shows[0].radius==low,"adjustment affects only new uses");
   scales++;
  }
+ Toy::clear();spot(2);pad=prior={};jumpPair06[0]={};
+ press(4096);check(user.mode==1,"single jump stays on foot");
+ press(4096);check(user.mode==0,"double jump starts flight");
+ press(4096);press(4096);check(user.mode==1,"double jump lands");
  logline("LONDON KIT PASS tools=%d adjustable=%d starts=6 chip=%.3f pulse=%.3f",Toy::size,scales,chip,pulse);
 }
 }

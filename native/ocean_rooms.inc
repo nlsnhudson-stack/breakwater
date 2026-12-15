@@ -104,15 +104,21 @@ void cabinTrim(float x,float y,int s,bool period,int id){
  }
  if(!period){
   // Fluted bed surround and full-length cabin curtains.
-  box(x-1.21f,y+.97f,s*3.115f,2.65f,1.16f,.096f,walnut,6);
-  for(int i=-4;i<=4;i++)box(x-1.21f+i*.254f,y+1.24f,s*3.184f,.226f,.713f,.067f,id%2?mossGreen:0xa8755b,6);
-  box(x-1.21f,y+2.13f,s*3.12f,2.72f,.063f,.117f,warm,7);
+  box(x-1.39f,y+.97f,s*3.115f,2.14f,1.16f,.096f,walnut,6);
+  for(int i=-4;i<=4;i++)box(x-1.39f+i*.229f,y+1.24f,s*3.184f,.196f,.713f,.067f,id%2?mossGreen:0xa8755b,6);
+  box(x-1.39f,y+2.13f,s*3.12f,2.197f,.063f,.117f,warm,7);
   for(int j=0;j<4;j++)box(x-2.67f+j*.173f,y+.14f,s*(9.716f+.082f*(j%2)),.182f,3.04f,.155f,id%2?0x6b8a9c:tan,6);
   journal(x+2.46f,y+.82f,s*6.66f,navy);
   cup(x+2.4f,y+.82f,s*5.31f,porcelain);
  }else{
   box(x-1.12f,y+1.23f,s*4.995f,2.04f,.82f,.12f,walnut,6);
   box(x-1.12f,y+1.34f,s*5.064f,1.92f,.61f,.063f,0x792e36,6);
+  for(int j=-2;j<=2;j++){
+   float a=x-1.12f+.371f*j;
+   box(a,y+.129f,s*4.897f,.32f,1.76f,.11f,walnut,6);
+   box(a,y+.291f,s*4.832f,.235f,1.49f,.042f,teak,6);
+  }
+  box(x-1.12f,y+1.911f,s*4.912f,2.066f,.078f,.177f,brass);
   cup(x+2.13f,y+1.044f,s*7.448f,cream);
  }
 }
@@ -302,6 +308,13 @@ void trawlerRooms(){
   }
   lampStrip(-12.38f,6.792f,s*1.12f,.582f,iron);
   box(6.48f,2.373f,s*1.12f,.222f,.026f,.917f,slate);
+  // Keypads and paired access panels under the wheel.
+  box(6.399f,1.561f,s*.891f,.073f,.607f,1.591f,slate);
+  box(6.352f,1.616f,s*.891f,.036f,.505f,1.453f,sea);
+  for(int j=-3;j<=3;j++){
+   box(6.311f,1.872f,s*(.891f+j*.185f),.061f,.142f,.111f,j==1?ruby:ink);
+   box(6.319f,1.769f,s*(.891f+j*.185f),.057f,.07f,.139f,chrome);
+  }
   // Compass repeater and radio handset, windscreen wipers.
   box(6.94f,3.674f,s*1.219f,.758f,.453f,1.199f,navy);
   roundDial(6.53f,3.896f,s*1.433f,.176f,-1,cream,ink);
@@ -331,6 +344,21 @@ void periodRooms(){
     journal(x-.502f,12.412f,z+.568f,j%2?ruby:mossGreen);
     cup(x+.496f,12.412f,z-.496f,porcelain);
     for(int i=-3;i<=3;i++)box(x+.166f,12.448f,z+.178f+i*.045f,.192f,.006f,.011f,ink,7);
+   }
+   if(j%3==0){
+    // Bookshelves also face the aft approach through the gallery.
+    float b=s*5.09f;
+    picture(x-2.465f,12.619f,b,-1,brass,j);
+    for(int row=0;row<2;row++){
+     float h=11.749f+.428f*row;
+     box(x-2.57f,h,b,.314f,.062f,3.64f,teak,6);
+     for(int i=0;i<14;i++){
+      U colours[]={ruby,navy,mossGreen,walnut,teak};
+      float z=b+(i-6.5f)*.253f;
+      box(x-2.592f,h+.061f,z,.29f,.337f-.024f*((i+row)%4),.221f,colours[(i*3+row)%5],6);
+      box(x-2.737f,h+.23f,z,.017f,.041f,.198f,tan,6);
+     }
+    }
    }
    // Outside promenade, hooded lamps and turned rails between the bays.
    float z=s*7.748f;

@@ -227,6 +227,10 @@ struct Skin {
  Breach leak[maxCuts];int leaks;
  float across[2],along[2]; // height of the lowest passage through each divider
  Piece debris[36];U fragments;
+ // Runtime cache only. A split samples timber from the actual missing
+ // strip, separately from the preceding cut's debris reservoir.
+ Piece torn[26];U tornCount,released,cabin,loose;
+ float checkAt;
 };
 // Multiple large ships can share a MarineKit template. Cache by instance,
 // and verify the actual cut list on access (a load can reuse an address).
@@ -392,6 +396,7 @@ static bool carve(Skin& m,Cut cut){
 // here, once, so the exposed ribs, deck edges and collision surfaces agree.
 static void fracture(Skin& m,float seam){
  m.prior=m.edits;m.seam=seam;
+ m.tornCount=0;
  for(int i=m.n-1;i>=0;i--){
   Piece q=m.part[i];V lo=q.p-q.h,hi=q.p+q.h;
   if(lo.x>seam+1||hi.x<seam-1)continue;
@@ -401,6 +406,13 @@ static void fracture(Skin& m,float seam){
   for(int j=0;j<strips;j++){
    float z=lo.z+(j+.5f)*w;
    U seed=U(int(z*31))*73u+U(int(q.p.y*13))*911u;
+   float lip0=.1f+.85f*random01(seed),lip1=.1f+.85f*random01(seed+1);
+   float a=mx(lo.x,seam-lip0),b=mn(hi.x,seam+lip1);
+   if(q.divider==none&&(q.mat&255)==6&&b-a>.045f){
+    U j=m.tornCount++;
+    if(j>=26)j=hash(seed)%(j+1);
+    if(j<26)m.torn[j]={{(a+b)*.5f,q.p.y,z},{(b-a)*.5f,q.h.y,w*.5f},q.rgb,6};
+   }
    for(int side=0;side<2;side++){
     float lip=.1f+.85f*random01(seed+side);
     float left=side?mx(seam+lip,lo.x):lo.x;
@@ -429,6 +441,7 @@ static Skin& skin(const Damage& d,int vessel){
  }
  if(!match){
   m->prior=m->edits=m->n=m->leaks=0;
+  m->released=m->cabin=m->loose=m->tornCount=0;m->checkAt=0;
   for(int i=0;i<2;i++){
    U type=MarineKit::craft(vessel).type;
    m->across[i]=large(type)?.82f:type==2?.67f:.36f;
@@ -582,7 +595,7 @@ static void step(Damage& d,int vessel,float dt){
   // Keep the splash and airborne fragments until the last pieces land.
   d.engine=1;d.depth+=dt;
   for(float& q:d.water)q=1;
-  if(d.depth>2.3f){d.gone=1;discard(m);}
+  if(d.depth>2.3f)d.gone=1;
   return;
  }
  while(dt>0){
@@ -590,7 +603,7 @@ static void step(Damage& d,int vessel,float dt){
   if(parted(d)){
    // A separated ocean hull has substantial residual displacement.
    plunge(d,type,h*.46f,half,beam);
-   if(sunk(d)){discard(m);return;}
+   if(sunk(d))return;
    continue;
   }
   float total=0,wetSpan=0,opening=0,flow[4]={},level[4],balance[4];Frame frame(d);
@@ -691,7 +704,7 @@ static void step(Damage& d,int vessel,float dt){
   if(large(type))bend(d,m,h,half,beam,fill);
   float high=MarineKit::height[type]+beam*ab(sinf(d.list))+half*ab(sinf(d.trim));
   if(d.depth>high+.65f){
-   d.gone=1;d.engine=1;discard(m);return;
+   d.gone=1;d.engine=1;return;
   }
  }
 }
@@ -705,15 +718,17 @@ struct Flake {
  U rgb,mat;
 };
 static Flake flakes[768];static U cursor;
+static V world(Model m,V p){return m.p+m.f*p.x+m.r*p.z+V{0,p.y,0};}
+#include "marine_flotsam.inc"
 static void clear(){
+ Flotsam::reset();
  for(auto& s:cache)discard(s);
  for(auto& f:flakes)f.key=nullptr;
  cursor=victim=0;
 }
-static V world(Model m,V p){return m.p+m.f*p.x+m.r*p.z+V{0,p.y,0};}
 #include "meridian_flakes.inc"
 static void shed(const Damage& d,int vessel,Model model,float speed){
- if(!d.count||sunk(d))return;
+ if(!d.count)return;
  auto& s=skin(d,vessel);
  auto cut=d.cuts[d.count-1];
  float r=cut.radius();
@@ -721,7 +736,9 @@ static void shed(const Damage& d,int vessel,Model model,float speed){
  float sea=seaLevel();
  U num=s.fragments>36?36:s.fragments;
  if(!num)return;
+ U previous=cursor;
  splinters(d,vessel,model,speed,s,num,centre,sea,r);
+ Flotsam::chips(previous,cursor);
  Piece source=s.debris[0];
  puff({centre,clamp(r*.76f,.24f,1),source.rgb,source.mat&255,model.f*(speed*.55f)});
  for(U i=0;i<num;i++){
@@ -734,7 +751,10 @@ static void shed(const Damage& d,int vessel,Model model,float speed){
   V vel=model.f*(speed*.78f)+direction*(2.6f+2.1f*v+mn(r,4))+V{0,1.5f+v,0};
   float t=(vel.y+__builtin_sqrtf(mx(0,vel.y*vel.y+19.62f*(at.y-sea))))/9.81f;
   if(at.y<sea-.13f)t=0;
-  flakes[(cursor++)%768]={&d,at,h,vel,model.yaw,(u-.47f)*12,clockTime,sea,mx(t,0),q.rgb,q.mat&255};
+  // An underwater offcut that does not float starts sinking right here.
+  // Do not send it through a deck to the surface splash animation.
+  if(!Flotsam::fragment(d,q,at,h,vel,model.yaw,seed))
+   flakes[(cursor++)%768]={&d,at,h,vel,model.yaw,(u-.47f)*12,clockTime,sea,mx(t,0),q.rgb,q.mat&255};
   if(i<5)puff({at,.25f,q.rgb,PuffVisualOnly|(q.mat&255),vel});
  }
 }
@@ -744,6 +764,12 @@ static void flotsam(const Damage& d){
   float life=clockTime-f.at,wet=life-f.splash;
   bool wood=f.mat==6;
   if(life<0||wet>(wood?8.f:2.1f))continue;
+  if(f.p.y<f.sea-.13f){
+   if(wood)continue; // The buoyant pool is full.
+   V p=f.p+f.v*(life/(1+life*4))-V{0,1.35f*life,0};
+   emit({p,f.h,f.rgb,f.mat,f.yaw+life*f.spin,life*3.2f});
+   continue;
+  }
   float t=mn(life,f.splash);
   V p=f.p+f.v*t-V{0,4.905f*t*t,0};
   if(wet>=0){

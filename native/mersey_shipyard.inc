@@ -89,7 +89,9 @@ struct Yard {
   box(x-.127f,y+.184f*r,r*.948f,.087f,.11f,.104f,brass);
  }
  void wheelhouse(float x,float y,float w,float depth){
-  box(x,y-.21f,0,depth,.21f,w*2,grey);
+  // The modern bridge already stands on the continuous Lido deck.
+  if(k)box(x,y-.21f,0,depth,.21f,w*2,grey);
+  else box(x,y,0,depth-.26f,.016f,w*2-.2f,slate,6);
   box(x,y+3.01f,0,depth+.63f,.22f,w*2+.55f,white);
   for(int side=-1;side<=1;side+=2){
    float a=x+side*.494f*depth;

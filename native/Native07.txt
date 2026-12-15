@@ -7,6 +7,16 @@ or pause menu, or press F11.
 The 4K test runs use --test on an isolated desktop with the frame cap off.
 For normal play the optional launch flags are --fullscreen, --uncapped, --mute.
 
+START ABOARD   /   LONDON
+Choose Start aboard, then SS Meridian, Cruise liner or Cargo ship.
+Each offers two starts, in the open sea and the Thames estuary.
+Walk to the bridge wheel and press Triangle / Y or V to steer.
+Use the left stick to turn, RT to go ahead and LT to reverse.
+R3 or G visits the decks. While walking, Square / X or C returns you to
+the bridge. A second player can join with D-pad Down or Create + Triangle.
+One player can explore while the other steers. Leave the helm with R3
+before handing it over. Both players can use the deck controls.
+
 SWIMMING AND SHIPS
 Walk or jump into clear water in London or Kingshaven. Use the movement
 keys or left stick to swim. Hold Shift or L3 to swim faster. Stop to tread
@@ -16,6 +26,10 @@ Triangle / Y, to go overboard. Aim at a nearby ship and press V to board.
 C changes the view. G explores accessible ship decks.
 Hull breaches below the surface flood the affected compartment first.
 Watch the list and trim. Severe uneven flooding can break a long hull.
+In London, hold L2 / LT to dive and Cross / A to rise, or Q / E for P1
+and O / U for P2. Steer at depth or let go to float up. R2 / RT still
+uses your tool under water. Swim through a large opening in a wreck.
+Timber and loose furniture can get trapped beneath an intact deck.
 
 KINGSHAVEN
 Pick On foot and Play Kingshaven to walk along the High Street.
@@ -102,9 +116,10 @@ ON FOOT & IN FREE FLIGHT
 W A S D          Move. Hold Shift to move faster
 Right drag       Look around. Arrow keys also work in single player
 F                Switch between walking and free flight
-Space            Jump
+Space            Jump. Double tap to fly and double tap again to land
+                 Cross / A works too. Hold L3 or Shift for fast flight
 Q / E            Descend or rise in free flight
-V                Get in or out of a car
+V                Enter a nearby slow or parked vehicle or get out
 G                Use a bus, boat, train or lift
 Page Up / Down   Select lift floor. G or Enter confirms
 M                Visit London in single player. Search 1,296 shop entrances
@@ -114,7 +129,13 @@ M                Visit London in single player. Search 1,296 shop entrances
 ARCADE KIT
 F5 or Q on foot  Open the wheel. Use mouse, arrows or scroll to choose.
                  Click or press Enter to equip. Esc cancels. On controller
-                 use right bumper, right stick and A.
+                 use R1 / RB, either stick and Cross / A.
+Triangle / Y     Adjust the selected tool. Keyboard D also opens the slider.
+                 Use left or right for 25% to 200% in steps of 5%.
+                 Square / X resets to 100%. Circle / B cancels.
+                 Cross / A or Enter accepts. Press again to equip.
+                 Each player sets each tool separately. Plane run stays fixed.
+                 The wheel and pause menu stay on the opening player's side.
 Z or F3          Choose a tool, road vehicle or aircraft
 Click / X        Use selected tool at pointer or crosshair
 Scroll or [ ]    Change size. Middle click gives a larger effect
@@ -185,7 +206,7 @@ The pilot keeps control. Without a safe cabin floor, you stay where you are.
 On foot, you arrive beside them. P2 can also ride in P1's car.
 
 CONTROLLER
-The main controls follow the Godot layout. Xbox button names follow the
+Xbox button names follow the
 PlayStation names. A single pad controls P1 alone, or P2 alongside a
 keyboard in split screen. With two pads the first is P1 and second P2.
 A surviving controller keeps its player when the other disconnects.
@@ -202,7 +223,7 @@ Circle / B         Restart selected approach or ground start, back in menus
 Options / Start    Pause, resume, start from the home menu
 Create / View      Tap Select / Back / Share to cycle nine London sights
 Create + Options   Join or leave split. A spare pad can join with Options
-Create + Triangle  Join the other player's aircraft as a passenger
+Create + Triangle  Join the other player aboard a plane or ship
 Create + Down      Leave the plane or change between walking and free camera
 Create + R3        Freeze or resume. Cross also resumes
 D-pad Down         Teleport to the other player or into their cabin in split
@@ -212,7 +233,7 @@ D-pad Right        Release stars, open kit on foot or replay a recorded flight
 L1 / LB, R1 / RB   Yaw left or right in flight. Down or up in free camera
 L2 / LT, R2 / RT   Reduce or increase throttle. Reverse or accelerate in car
 L3                 Hold to run, tap to cycle exterior zoom while flying
-R3                 Landing gear
+R3                 Landing gear in a plane, visit decks aboard a ship
 
 ON FOOT OR WALKING AROUND A PLANE
 R1 opens the kit wheel. Either stick chooses. Cross or R1 equips.

@@ -88,7 +88,7 @@ static bool wantsBoard(){
   }
  }
  if(j<0||station(j).y<Helm::waterline()-.17f||(!merseyMode&&!Thames::canPilot(j)))return false;
- if(!streetMode&&j>=Thames::first&&tap(32768)){
+ if(!streetMode&&j>=Thames::first&&(tap(32768)||ShipGuest::driving(j))){
   if(!startBridge(j))notice("Bridge unavailable");
   return true;
  }
@@ -124,6 +124,7 @@ static bool controls(float dt){
   seat.inside=!seat.inside;
  }
  if(!merseyMode&&j<Thames::first&&(pressed['G']||tap(128))){Thames::walk(j);return true;}
+ bool walkingBefore=seat.walk.deck!=0;
  bool next=type(j)>=6&&(pressed['G']||tap(128));
  float dx=dragX*.0036f*sensitivity+dt*(2.f*(!split)*(keys[39]-keys[37])+2.68f*axisPad(pad.rx));
  float dy=(-dragY*.0036f*sensitivity+dt*2.68f*axisPad(pad.ry))*(invertLook?-1.f:1.f)+dt*1.67f*(!split)*(keys[38]-keys[40]);
@@ -137,10 +138,28 @@ static bool controls(float dt){
    }else notice("Bridge unavailable");
    return true;
   }
-  if(!streetMode&&next&&seat.walk.deck==OnDeck::count)seat.walk={};
-  if(!next){seat.walk.yaw+=dx;seat.walk.pitch=clamp(seat.walk.pitch+dy,-1.45f,1.45f);}
-  if(!walkDeck(seat.walk,vessel(j),b.damage,drive,turn,dt,next))notice("Deck unsafe    /    Back at the helm");
-  else if(next)notice(deckName(vessel(j),seat.walk.deck));
+  // walkDeck clears its argument on failure. Validate a copy so a cut
+  // through a landing cannot silently move the host into P2's seat.
+  Walker candidate=seat.walk;
+  if(!streetMode&&next&&candidate.deck==OnDeck::count)candidate={};
+  if(!next){candidate.yaw+=dx;candidate.pitch=clamp(candidate.pitch+dy,-1.45f,1.45f);}
+  if(walkDeck(candidate,vessel(j),b.damage,drive,turn,dt,next)){
+   seat.walk=candidate;
+   if(next)notice(deckName(vessel(j),candidate.deck));
+  }else{
+   Walker current=seat.walk;
+   if(next&&walkDeck(current,vessel(j),b.damage,0,0,0,false)){
+    notice("Deck unavailable");return true;
+   }
+   if(!streetMode&&ShipGuest::driving(j)){
+    if(Swim::floodDeck())return true;
+    if(!bridgeLanding(j,candidate)){depart(true);return true;}
+    seat.walk=candidate;notice("Deck unsafe    /    On the bridge");
+   }else{
+    seat.walk={};notice("Deck unsafe    /    Back at the helm");
+   }
+   follow();return true;
+  }
  }else{
   seat.offset+=dx;seat.offset-=Helm::tau*fl((seat.offset+3.14159265f)/Helm::tau);
   seat.pitch=clamp(seat.pitch+dy,-1.29f,1.23f);
@@ -150,7 +169,7 @@ static bool controls(float dt){
  follow();
  radius=clamp(radius+wheelTicks+float(pressed[221])-float(pressed[219]),.75f,18.f);
  if((!split||mouseX<W/2||(!hitClick&&!bigClick))&&
-    (hitClick||bigClick||pressed['X']||(!streetMode&&seat.walk.deck&&kitPress06(0)))){
+    (hitClick||bigClick||pressed['X']||(!streetMode&&walkingBefore&&seat.walk.deck&&kitPress06(0)))){
   pointCamera(view(),!seat.walk.deck&&(hitClick||bigClick),true);
   if(!streetMode&&seat.walk.deck)kitMotion06(0);
   if(!Toy::use(bigClick?mx(radius,13.f):radius))notice("Aim at a surface");

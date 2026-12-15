@@ -710,7 +710,8 @@ void inputSample06(float dt){
    if(start)joinSplit06();
    else if(cabin){
     int who=chord(pad,prior,32768)?1:0;
-    if(!Flight::aboard(1-who))notice("The other player needs an aircraft");
+    if((who&&Marine::active())||(!who&&ShipGuest::active()))joinVehicle(who);
+    else if(!Flight::aboard(1-who))notice("The other player needs a ship or aircraft");
     else if(Flight::aboard(1-who)!=Flight::aboard(who))joinVehicle(who);
    }
    else{pause=!pause;notice(pause?"Frozen    /    Create + R3 to resume":"Resumed");}

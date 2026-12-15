@@ -127,6 +127,7 @@ static Actors::Model model(const Boat& b){
 }
 static void draw(){
  sync(simTick);
+ Hull::Flotsam::draw();
  // Passage craft use the actor density loop. Keep the big ships visible
  // across the full offshore run, including the approach from the quays.
  for(int j=merseyMode||camera.eye.y<Helm::waterline()?0:Thames::first;j<total();j++){
@@ -445,6 +446,7 @@ static void follow(){
 static void advance(){
  if(!enabled())return;
  constexpr float dt=1.f/60;
+ Hull::Flotsam::step(dt);
  sync(simTick);
  if(active()&&(user.mode!=0||Flight::active()||watching||len(user.eye-station(pilot()))>1.25f))release();
  Helm::Motion before[capacity];
@@ -458,6 +460,7 @@ static void advance(){
   bool whole=!Hull::parted(b.damage);
   float water=Hull::flood(b.damage);
   Hull::step(b.damage,v,dt);
+  if(Hull::sunk(b.damage)||(whole&&Hull::parted(b.damage)))Hull::Flotsam::release(b.damage,v,model(b),b.m.speed);
   entering[j]=clamp((Hull::flood(b.damage)-water)*720.f,0,1);
   if(whole&&Hull::parted(b.damage))
    Audio::marineHit(b.m.p+xyz(b,{b.damage.seam,0,0}),1,Helm::mass(v),true);
@@ -478,6 +481,11 @@ static void advance(){
  }
  for(int i=0;i<total();i++)if(fleet.boats[i].freeHull)
   for(int j=0;j<total();j++)if(i!=j&&(j>i||!fleet.boats[j].freeHull))pair(i,j,before);
+ for(int j=0;j<total();++j){
+  auto& b=fleet.boats[j];
+  if(b.damage.count)Hull::Flotsam::hull(b.damage,vessel(j),model(b),b.m.speed,dt);
+  if(Hull::Flotsam::count&&!Hull::sunk(b.damage))Hull::Flotsam::wake(model(b),vessel(j),b.m.speed,dt);
+ }
  if(!merseyMode)Thames::publish();
  ShipGuest::advance();
  if(active()){

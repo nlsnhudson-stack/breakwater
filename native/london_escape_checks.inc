@@ -13,17 +13,21 @@ static void run(){
  auto& b=M::fleet.boats[j];
  check(M::startBridge(j),"board ocean liner at bridge");
  Toy::selected=1;radius=1.8f;
+ // Keep the fixed ship pose while the queued tool, contact flash and
+ // physical clock advance. Physics frame counts are part of BWC replay.
+ auto frame=[](){Phys::tick(1.f/60);++simTick;Toy::step();eventCount=0;};
  auto pulse=[&](){
   U cuts=b.damage.count;
   pad=prior=host06=hostPrior06={};pad.rt=255;
   inputSample06(1.f/60);
   pad=prior={};
-  ++simTick;Toy::step();
+  frame();
   return b.damage.count>cuts;
  };
- auto shot=[](const char* name){
+ auto shot=[&](const char* name){
   // Let the short contact flash fade before documenting the opening.
-  simTick+=23;eventCount=0;hud=true;feedbackUntil=0;
+  for(int i=0;i<23;i++)frame();
+  hud=true;feedbackUntil=0;
   render(getCamera(),true,0,0);capture(name);SwapBuffers(dc);
   check(!glGetError(),"underwater HUD capture");
  };
@@ -118,6 +122,17 @@ static void run(){
  check(cabin.y>19.45f&&cabin.y<20.4f,"descend through new opening");
  user.pitch=-.13f;
  shot("bell-london-escape-wreck.tga");
+ V before=user.eye;U cuts=b.damage.count,digest=stateHash();
+ save();numEdits=0;clearWorld();replayStart(true,true);
+ check(replay,"load diver and wreck");
+ for(int i=0;i<250&&replay;i++)FleetQA::waitFrames(1);
+ check(!replay&&stateHash()==digest&&M::wreck(j)&&b.damage.count==cuts&&len(user.eye-before)<.002f,
+       "submerged disk restore preserves eye and settled ship");
+ wait(1);
+ range=3;
+ check(S::current(0,user)&&S::bath[0].hull==j+1&&M::trace(user.eye,{0,1,0},range,normal)<0,
+       "reacquire restored room and cut passage");
+ logline("LONDON DIVE restore cuts=%u depth=%.3f",cuts,S::datum()-user.eye.y);
  stroke(23,0,1,0);
  V ahead=S::bath[0].anchor;
  stroke(36,0,0,1);
@@ -133,6 +148,17 @@ static void run(){
  check(user.eye.y>S::datum()-5.f&&user.eye.y<S::datum()-1.f,"held A ascends through opening");
  wait(320);
  check(user.eye.y>S::datum()+.12f&&M::wreck(j),"neutral buoyancy resurfaces above persistent wreck");
+ toggleSplit();guest=user;guest.eye.z-=1.1f;Actors::guest=guest.eye;
+ pad=prior=host06=hostPrior06={};inputSample06(1.f/60);
+ check(S::current(1,guest),"guest at surface");
+ int guestTool=Toy::guestSelected;
+ stroke(83,-1);
+ float guestDepth=S::datum()-guest.eye.y;
+ check(guestDepth>3.5f&&user.eye.y>S::datum()&&guestTool==Toy::guestSelected,"P2 independent descent");
+ stroke(116,1);
+ check(guest.eye.y>S::datum()&&user.eye.y>S::datum(),"P2 independent ascent");
+ logline("LONDON DIVE split guest=%.3f",guestDepth);
+ toggleSplit();
  logline("LONDON ESCAPE PASS");
 }
 }

@@ -454,6 +454,7 @@ namespace Live {
 #include "london_helm_checks.inc"
 #include "london_guest_checks.inc"
 #include "london_passenger_checks.inc"
+#include "flotsam_checks.inc"
 #include "london_escape_checks.inc"
 #include "london_entry_checks.inc"
 #include "london_kit_checks.inc"
@@ -641,6 +642,7 @@ extern "C" void mainCRTStartup(){
  else if(opt("--london-helm"))LondonHelmQA::run();
  else if(opt("--london-guest"))LondonGuestQA::run();
  else if(opt("--london-passengers"))PassengerQA::run();
+ else if(opt("--flotsam"))FlotsamQA::run();
  else if(opt("--london-escape"))LondonEscapeQA::run();
  else if(opt("--london-drive"))LondonDriveQA::run();
  else if(opt("--london-parked"))LondonParkedQA::run();

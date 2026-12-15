@@ -5,6 +5,7 @@ bool canKit06(int who){
  if(a)return a->walkers[who].inside;
  return who?!passengerCar:!watching&&user.mode!=2&&Actors::riding<0;
 }
+#include "jump_flight.inc"
 static bool viewTap06[2];
 static void stopTrigger06(int who){
  // Mode boundaries can occur with either trigger down. A throttle input
@@ -18,7 +19,9 @@ static void stopTrigger06(int who){
  static int previous[2];
  auto a=Flight::aboard(who);
  int state=Menu::blocks(who)||replay||pause?1:a?(a->pilot==who+1?2:3):who?(passengerCar?4:5):(user.mode==2?4:5);
+ if(state==5&&(who?ShipGuest::driving(-1):Marine::active()&&!Marine::fleet.seat.walk.deck))state=6;
  if(state!=previous[who]){
+  jumpPair06[who]={};
   left[who]=prior.lt>15;right[who]=prior.rt>15;previous[who]=state;
  }
  if(pad.lt<15)left[who]=false;if(pad.rt<15)right[who]=false;
@@ -31,6 +34,7 @@ void walkMotion06(int who,float forward,float side,bool fast,float dt){
  if(stride06[who]>6.283185f)stride06[who]-=6.283185f;
 }
 bool control06(int who){
+ if(jumpFlight06(who))return true;
  auto a=Flight::aboard(who);
  auto& u=who?guest:user;
  bool walking=canKit06(who),free=!a&&walking&&u.mode==0&&(who||!Marine::active());
