@@ -400,15 +400,16 @@ float areaVisibility(vec3 p,vec3 n,vec3 centre,float radius){
  vec3 a=volumePos(p+n*.265),delta=volumePos(centre)-a;
  float span=length(delta);
  if(span<2.8)return 1.;
- float optical=0.;
+ float optical=0.,density=min(1.65,span*.125);
  for(int k=0;k<13;k++){
   float t=(float(k)+.6)/13.8;
   vec3 q=(a+delta*t)/cells;
   if(any(lessThan(q,vec3(.005)))||any(greaterThan(q,vec3(.995))))break;
   float lod=log2(max(1.,t*8.*radius));
   optical+=textureLod(occupancy,q,lod).r;
+  if(optical*density>7.)break; // less than 0.1% direct light remains
  }
- return .085+.915*exp(-optical*min(1.65,span*.125));
+ return .085+.915*exp(-optical*density);
 }
 // London uses the existing coarse volume (48m cube,
 // 0.5m cells), hemisphere taps along normal/tangents, distance-faded.
@@ -892,10 +893,17 @@ void main(){
   vec3 L=d*inversesqrt(max(.001,d2));
   vec3 energy=ink.rgb*ink.rgb*lamp.w*(1.+skyState.w*3.2)*sq(1.-d2/range2)/(.63+.47*d2);
   energy*=mix(1.,smoothstep(-.23,.37,L.y),clamp(ink.w,0.,1.)); energy*=mix(.72,1.,clamp(sqrt(d2)/6.,0.,1.)); // penumbra softening near fixture
-  if(wideData.w>.5)energy*=areaVisibility(world,normalV,lamp.xyz,lampShape[j/2].w);
+  // A broad fitting softens its own highlight and casts from the same
+  // point as its diffuse light, including at a newly exposed doorway.
+  float focus=1.;
+  if(wideData.w>.5){
+   float radius=lampShape[j/2].w;
+   energy*=areaVisibility(world,normalV,fixture,radius);
+   focus=clamp(d2/(d2+1.8*radius*radius),.36,1.);
+  }
   if(ink.w>.5)energy*=mix(vec3(1.),vec3(1.49,1.032,.746),skyState.w);
   c+=energy*(dye*(.16+.94*max(dot(n,L),0.))+
-             (.16+.55*window+metal+1.43*wetFilm)*pow(max(dot(L,reflection),0.),33.));
+             (.16+.55*window+metal+1.43*wetFilm)*focus*pow(max(dot(L,reflection),0.),33.*focus));
  }
  // Diffuse spill from intact glazing in this camera's near pass. Lost
  // panes leave the light list on the same frame as their physical cut.
@@ -1069,7 +1077,7 @@ void main(){
  float s=clamp(dot(ray,sun),0.,1.);
  vec3 sky=air(ray)+.32*sunlight()*(.09*pow(s,6.)+.27*pow(s,47.)+.7*pow(s,260.));
  sky+=mix(vec3(.91,1.04,1.42),vec3(4.3,3.8,2.7),skyState.z)*smoothstep(.99987,.99996,s);
- if(ray.y>.001){
+ if(ray.y>.066){
   vec2 p=(eye.xz+ray.xz*(1930.-eye.y)/max(.063,ray.y)+seconds*vec2(-8.1,2.8))*.0016;
   // Advect broken cumulus and higher streaks at separate rates. Sampling
   // along the light vector grades thin edges and dense self-shadowed cores.
@@ -1171,24 +1179,32 @@ void main(){
  vec2 wave=vec2(.057,.022)*cos(dot(p,vec2(.56,.24))+t*1.99)
             +vec2(-.019,.042)*cos(dot(p,vec2(-.22,.59))+t*2.61);
  vec2 q=p*vec2(.52,1.13)+t*vec2(.25,-.42);
- wave+=(vec2(noise(q),noise(q*.8+12.))-.5)*.13*(1.-smoothstep(25.,250.,dist));
- wave+=.037*(vec2(noise(q*4.7-t*.17),noise(q.yx*8.3+t*.2))-.5)*(1.-smoothstep(16.,74.,dist));
+ if(dist<250.)wave+=(vec2(noise(q),noise(q*.8+12.))-.5)*.13*(1.-smoothstep(25.,250.,dist));
+ if(dist<74.)wave+=.037*(vec2(noise(q*4.7-t*.17),noise(q.yx*8.3+t*.2))-.5)*(1.-smoothstep(16.,74.,dist));
  if(weatherState.x>.01&&dist<88.)wave+=weatherState.x*.067*(vec2(noise(p*18.+t*3.),noise(p*14.-t*4.))-.5);
  wave*=1.-.77*smoothstep(85.,850.,dist);
  vec3 n=normalize(vec3(-wave.x,1.,-wave.y));
  vec3 r=reflect(-view,n);
  float horizon=clamp(r.y,0.,1.);
  float fresnel=.061+.79*fifth(1.-clamp(dot(n,view),0.,1.));
- vec3 tidal=mix(vec3(.029,.064,.068),vec3(.078,.13,.119),noise(.055*p));
- vec3 body=mix(tidal,vec3(.008,.079,.131),smoothstep(900.,2100.,abs(world.z)));
+ vec3 body=vec3(.008,.079,.131);
+ if(abs(world.z)<2100.){
+  vec3 tidal=mix(vec3(.029,.064,.068),vec3(.078,.13,.119),noise(.055*p));
+  body=mix(tidal,body,smoothstep(900.,2100.,abs(world.z)));
+ }
  vec3 env=air(r);
  if(horizon>.06){
   vec2 sky=(world.xz+r.xz*1934./horizon+t*vec2(-8.1,2.8))*.0016;
   env+=skyLight()*vec3(.52,.47,.38)*smoothstep(.41,.69,.73*noise(sky)+.27*noise(sky*2.13))*smoothstep(.06,.19,horizon);
  }
- float crest=smoothstep(.075,.159,world.y+4.);
- float lace=smoothstep(.59,.82,.68*noise(q*1.86)+.32*noise(q*5.6));
- body=mix(body,vec3(.45,.53,.49),.63*crest*lace);
+ // Only the physically displaced crests can break. Use the vertex
+ // shader's local datum so the open sea never turns into distant foam.
+ float lift=world.y+(eye.z>6020.?1.2:4.);
+ if(lift>.075){
+  float crest=smoothstep(.075,.159,lift);
+  float lace=smoothstep(.59,.82,.68*noise(q*1.86)+.32*noise(q*5.6));
+  body=mix(body,vec3(.45,.53,.49),.63*crest*lace);
+ }
  float shade=lightAt(world,n,dot(n,sun));
  vec3 c=mix(body*skyLight(),env,fresnel)*(.52+.48*shade);
  c+=sunlight()*.68*pow(max(dot(r,sun),0.),560.)*shade;
@@ -1617,13 +1633,12 @@ static void collect(Frame&data,const Draw*list,int count){
    float level=mn(3.9f,d.h.y*mx(d.h.x,d.h.z));
    float merit=level/(8.f+distance2);
    if(merit>frontage[3]){
-    bool nearOther=false;
+    int j=3;
     for(int i=0;i<4&&frontage[i]>0;i++){
      V q=d.p-data.shopWindows[i].xyz;
-     if(dot(q,q)<7.8f){nearOther=true;break;}
+     if(dot(q,q)<7.8f){j=data.wideData.w>.5f&&merit>frontage[i]?i:-1;break;}
     }
-    if(!nearOther){
-     int j=3;
+    if(j>=0){
      while(j>0&&merit>frontage[j-1]){
       frontage[j]=frontage[j-1];data.shopWindows[j]=data.shopWindows[j-1];--j;
      }
@@ -1639,6 +1654,16 @@ static void collect(Frame&data,const Draw*list,int count){
   float merit=strength/(1.f+distance2);
   if(merit<=score[LAMPS-1])continue;
   int j=LAMPS-1;
+  // Keep the strongest bulb per nearby fitting. A single multi-bulb
+  // shop fascia should not use every light slot along Bell Street.
+  float role=streetLamp?2.f:fixture?1.f:0.f;
+  bool replace=false;
+  if(data.wideData.w>.5f)for(int k=0;k<nearLamps;k++){
+   V q=d.p-data.lamps[k*2].xyz;
+   if(data.lamps[k*2+1].w!=role||dot(q,q)>1.21f)continue;
+   replace=true;j=k;break;
+  }
+  if(merit<=score[j])continue;
   while(j&&score[j-1]<merit){
    score[j]=score[j-1];data.lampShape[j]=data.lampShape[j-1];
    data.lamps[j*2]=data.lamps[j*2-2];data.lamps[j*2+1]=data.lamps[j*2-1];
@@ -1648,8 +1673,8 @@ static void collect(Frame&data,const Draw*list,int count){
   V rgb={float((d.rgb>>16)&255),float((d.rgb>>8)&255),float(d.rgb&255)};
   data.lampShape[j]={d.h,clamp(len(d.h),.21f,1.55f)};
   data.lamps[j*2]={d.p,strength*(1.f-distance2/900.f)};
-  data.lamps[j*2+1]={rgb/255.f,streetLamp?2.f:fixture?1.f:0.f};
-  if(nearLamps<LAMPS)++nearLamps;
+  data.lamps[j*2+1]={rgb/255.f,role};
+  if(!replace&&nearLamps<LAMPS)++nearLamps;
  }
  reserve(panes,paneCapacity,nearPanes,0);
  int w=0;
@@ -1942,6 +1967,32 @@ static bool gpuCullDraw(Camera cam,int count,U inputStream,U inputVao){
  return true;
 }
 #include "street_stream.inc"
+// High views widen the static caster band to several kilometres. Omit
+// only pages wholly outside the actual orthographic shadow target. Task
+// offsets advance within each distance band. Bridge small gaps to keep
+// submissions bounded, without touching dynamic or vehicle instances.
+static void wideCasters(int keep){
+ namespace C=Visibility06;
+ struct Run {int first,end;};
+ Run bands[C::layers]={};int cuts=0;
+ auto draw=[](Run& r){
+  if(r.end)GPU::DrawElementsInstancedBaseInstance(GPU::TRIS,18,0x1401,nullptr,r.end-r.first,U(r.first));
+  r={};
+ };
+ const auto& f=GPU::lighting;
+ for(int i=0;i<C::taskN;i++){
+  auto& t=C::tasks[i];if(t.count<=0||t.start>=keep)continue;
+  auto& p=pages[t.key];
+  float edge=f.wideGrid.w+p.radius+1;
+  if(ab(dot(p.center,f.sunX)-f.wideGrid.xyz.x)>edge||
+     ab(dot(p.center,f.sunY)-f.wideGrid.xyz.y)>edge)continue;
+  Run& r=bands[t.band];
+  if(r.end&&t.start-r.end>2048&&cuts<20){draw(r);++cuts;}
+  if(!r.end)r.first=t.start;
+  r.end=t.start+t.count<keep?t.start+t.count:keep;
+ }
+ for(auto& r:bands)draw(r);
+}
 void frame(Camera cam,int width,int height,Draw*list,int count,Puff*events,int nevents,float simTime){
  using namespace GPU;
  int flooded=bilges;bilges=0;
@@ -1970,7 +2021,9 @@ void frame(Camera cam,int width,int height,Draw*list,int count,Puff*events,int n
   if(list==::visible&&::staticCount<=count){
    keep=wide?Visibility06::wideEnd:Visibility06::shadowEnd;staticRows=::staticCount;
   }
-  if(keep>0)DrawElementsInstanced(TRIS,18,0x1401,nullptr,keep);
+  if(wide&&cam.eye.y>48&&list==::visible&&::staticCount<=count&&keep>8192&&Visibility06::taskN)
+   wideCasters(keep);
+  else if(keep>0)DrawElementsInstanced(TRIS,18,0x1401,nullptr,keep);
   if(count>staticRows)DrawElementsInstancedBaseInstance(TRIS,18,0x1401,nullptr,count-staticRows,U(staticRows));
   if(roofCount){
    BindVertexArray(roofVao);
