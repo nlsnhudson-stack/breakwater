@@ -260,6 +260,8 @@ static void run(){
   BellQA::frame(look({-775,7,-1270},{-786,.15f,-1282}),"london-fix-26");
   BellQA::frame(look({-3445,18,-416},{-3452.8f,11.7f,-427}),"london-fix-27");
   BellQA::frame(look({-3450.15f,12.22f,-422.5f},{-3453,11.9f,-424.2f}),"london-fix-28");
+  BellQA::frame(look({2756,6.1f,1849},{2747.5f,5.05f,1838.5f}),"london-fix-29");
+  BellQA::frame(look({2653,5,-2642},{2646.7f,.4f,-2647.7f}),"london-fix-30");
   BellQA::frame(look({694,15,1788},{674,.24f,1794}),"london-sweep-west");
   BellQA::frame(look({680,16,3669},{661,.24f,3651}),"london-sweep-south");
   BellQA::frame(look({-2239.50f,5.10f,-3128.00f},{-2230.80f,1.00f,-3121.80f}),"london-survey-A1");
