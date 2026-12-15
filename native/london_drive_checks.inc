@@ -138,6 +138,12 @@ static void run(){
   car.p=start+V{9,-1.132f,pass?0.f:span-.086f};
   car.dir=heading;car.hidden=false;V at=car.p;
   auto r=drive(pass?"parked-rear":"parked-graze",54,0);
+  if(pass){
+   Phys::blend=1;
+   auto camera=look(user.eye+V{3.95f,1.39f,5.85f},user.eye+V{1.94f,-.26f,0});
+   camera.tanHalfY=.435f;
+   BellQA::frame(camera,"london-drive-damage");
+  }
   float moved=len(car.p-at);
   logline("LONDON DRIVE parked=%d shift=%.3f dents=%d",target,moved,Actors::dents[target].count);
   if(pass){

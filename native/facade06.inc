@@ -77,7 +77,12 @@ struct Fit {
    if(across?!clip(p.x,half.x,model.h.x):!clip(p.z,half.z,model.h.z))return;
   }
   V pos=model.p+x*p.x+y*p.y+z*p.z;
-  emit({pos,half,colour|(model.rgb&0x0b000000u),material|(model.mat&0xffff0000u),model.yaw,model.tilt});
+  // Roofs pack the two taper ratios in the same word used by ordinary
+  // boxes for shear. The cap already has the tapered span. Giving its
+  // rectangular mesh those bits again would stretch it across the street.
+  bool tapered=(model.mat&49152u)==49152u;
+  U transform=tapered&&!(model.rgb&0x08000000u)?0u:model.mat&0xffff0000u;
+  emit({pos,half,colour|(model.rgb&0x0b000000u),material|transform,model.yaw,model.tilt});
  }
 };
 static void dress(int row,const Draw& m,V rest,int role){

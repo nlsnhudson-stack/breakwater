@@ -896,6 +896,23 @@ void main(){
  if(wideData.w<.5){
   londonPaving(dye,n,roughness,material,footprint,dist);
   londonEarth(dye,n,roughness,material,footprint,dist);
+  // Paint wears with the aggregate underneath it. Restrict this to
+  // thin road markings and zebra bars, never doors, floors or vehicles.
+  if((material==2||(material==7&&streetLamp))&&normalV.y>.96&&world.y>.09&&world.y<.38&&
+     sizing.z<.016&&max(sizing.x,sizing.y)>.12&&colour.r>.74&&dist<108.){
+   vec2 road=world.xz;
+   float abrasion=noise(road*.91+.32*noise(road*.31));
+   float relief=1.-smoothstep(.012,.10,footprint);
+   float fleck=noise(road*13.6+abrasion);
+   float grit=mix(.5,noise(road*61.3),relief);
+   float kerf=min(margin.x,margin.y);
+   float eroded=(1.-smoothstep(.001,.018+.5*footprint,kerf))*relief;
+   float chip=smoothstep(.617,.84,.31*abrasion+.39*fleck+.30*grit+.12*eroded);
+   float wear=.049+.175*abrasion+.29*relief*(fleck-.5)+chip*(.39+.42*relief);
+   dye=mix(dye,vec3(.064,.077,.093),clamp(wear,0.,.95)*(1.-smoothstep(46.,108.,dist)));
+   roughness=.62+.17*grit;
+   n=normalize(mix(normalV,n,.31)+vec3(fleck-.5,0.,grit-.5)*.155*relief);
+  }
  }
  float wetFilm=0.;
  if(weatherState.z>.001&&dist<145.&&world.y>-.005&&world.y<.51&&normalV.y>.93&&material<=2){
@@ -975,6 +992,10 @@ void main(){
   n=normalize(mix(n,broad,sliver));
  }
  // A wide specular lobe replaces unresolved glints from subpixel slats.
+ float upExtent=sizing.w==0.?sizing.x:sizing.y;
+ bool roadLip=wideData.w<.5&&material==2&&abs(normalV.y)<.02&&
+   world.y>.128&&world.y<.245&&upExtent<.09&&anchor.y+upExtent-world.y<.036&&colour.r<.55;
+ if(roadLip)n=vec3(0.,1.,0.);
  float normalSpread=max(dot(dFdx(n),dFdx(n)),dot(dFdy(n),dFdy(n)));
  roughness=clamp(sqrt(roughness*roughness+min(.13,.23*normalSpread)),.075,.99);
  // Material palette: roughness/metallic/reflective/emissive per material id.
@@ -985,7 +1006,8 @@ void main(){
  roughness=clamp(mix(roughness,palette.x,.35),.075,.99); metal=mix(metal,palette.y,.5);
  if(detail>.01&&material!=5){float grain=noise(uv*vec2(13.7,17.3)+colour.rg*11.);
   dye*=1.+detail*(grain-.5)*.14; roughness=clamp(roughness+(grain-.5)*.08*detail,.075,.99);}
- float ao=dist<60.?occupancyAO(world,normalV,along.xyz):1.;
+ vec3 baseNormal=roadLip?vec3(0.,1.,0.):normalV;
+ float ao=dist<60.?occupancyAO(world,baseNormal,roadLip?vec3(1.,0.,0.):along.xyz):1.;
  ao=mix(1.,ao,1.-smoothstep(38.,60.,dist));
  float nl=clamp(dot(n,sun),0.,1.);
  float nv=clamp(dot(n,v),.005,1.);
@@ -997,7 +1019,7 @@ void main(){
  float G=.25/((nl*(1.-k)+k)*(nv*(1.-k)+k));
  vec3 f0=mix(vec3(.036),dye,metal);
  vec3 F=f0+(1.-f0)*fifth(1.-vh);
- float shade=nl>.0002?lightAt(world,normalV,nl):1.;
+ float shade=nl>.0002?lightAt(world,baseNormal,nl):1.;
  vec3 incoming=sunlight();
  LondonSky daySky=LondonSky(0.,1.,0.,vec3(0.,1.,0.));
  if(shopWindows[0].w<0.&&dist<25.&&material!=5){
@@ -1769,7 +1791,7 @@ void main(){
   directional=mix(directional,neighbours,farPixels*(.215+.115*thin));
   // Preserve tangent filtering across diagonal markings and fine foliage.
   float diagonal=min(abs(tangent.x),abs(tangent.y));
-  float share=.15+.53*smoothstep(.05,.55,diagonal)+.21*farPixels;
+  float share=mix(.15+.21*farPixels,.96,smoothstep(.02,.41,diagonal));
   c=priorEdges!=0u?directional:mix(c,directional,share);
  }
  if(z<300.)c=reflectedScene(c,z);
