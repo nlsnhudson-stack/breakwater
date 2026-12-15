@@ -453,6 +453,7 @@ static void havenReview(){
  shot({-143,69,134},{346,19,-164},"exchange-day");
  shot({-546,45,413},{-541,7,174},"shopping-day");
  shot({-504,134,3268},{-833,5,3420},"dockyard-day");
+ shot({-647,28,3353},{-742,4,3304},"bonded-yard");
  shot({-337,108,-623},{-108,22,32},"river-bend");
  shot({-4572,74,-3723},{-4506,5,-3892},"crofts-day");
  shot({-118,78,92},{310,28,-185},"city-day");

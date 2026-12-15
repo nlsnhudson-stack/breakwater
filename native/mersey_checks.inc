@@ -36,7 +36,7 @@ static void clutter(){
    if(i==3)from=centre+V{2.72f,1.43f,-1.52f};
    if(i==4)from=centre+V{-2.54f,1.29f,4.26f};
    if(i==8)from=centre+V{1.6f,.87f,5.5f};
-   if(i==9)from=centre+V{-5.31f,1.52f,1.46f};
+   if(i==9)from=centre+V{5.31f,.67f,1.46f};
    if(i==11){centre.x-=.87f;from=centre+V{3.63f,1.67f,4.41f};}
    if(i==14)from=centre+V{2.66f,2.15f,-2.64f};
    if(i==16){centre=at;from=centre+V{2.5f,1.16f,3.7f};}

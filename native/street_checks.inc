@@ -239,7 +239,7 @@ static void benchmark(){
  trace=make<Measure>(100000);
  const double duration=clamp(float(option("--seconds=",5)),2,12);
  const char* stages[]={"day","dusk","split","homes","indoor","car","jet","collapse","fire","plough","crash","reverse","fun",
-  "homes-outside","home-inside","retail","metro","airport","docks","seafront","bridge","forest","aerial","central","office","castle","mews","market","farm","cathedral","seaside-dusk","port-dusk","airport-dusk"};
+  "homes-outside","home-inside","retail","metro","airport","docks","seafront","bridge","forest","aerial","central","office","castle","mews","market","farm","cathedral","seaside-dusk","port-dusk","airport-dusk","dunley","langsett","crofts","village","exchange","freight","shopping"};
  bool districts=haven&&opt("--districts");
  bool corner=haven&&opt("--corner");
  auto localShop=HighStreet::Haven::sample[18];
@@ -257,7 +257,7 @@ static void benchmark(){
   funCarMode=part==12;
   if((opt("--load-only")&&part!=7)||(opt("--walk-only")&&part))continue;
   if(split!=(part==2))toggleSplit();
-  Menu::act(part==1||part>=30?Menu::SUNSET:Menu::DAY);
+  Menu::act(part==1||(part>=30&&part<=32)?Menu::SUNSET:Menu::DAY);
   if(part>=5&&!districts){
    numEdits=0;replay=false;clearWorld();user.mode=0;if(haven)havenTravel();else visitStreet(part==6?2:0);
    if(ram){
@@ -310,6 +310,13 @@ static void benchmark(){
     case 26:return path({-383,26,106},{-310,7,21},{63,-12,0});
     case 27:return path({-492,2.1f,173},{-494,1.78f,217},{0,0,18});
     case 28:return path({2672,4,317},{2651,5,297},{-14,0,0});
+    case 33:return path({1765,136,-3082},{1620,4,-3460},{-83,-34,-119});
+    case 34:return path({-3342,130,-3836},{-3144,3,-4095},{112,-33,-72});
+    case 35:return path({-4572,74,-3723},{-4506,5,-3892},{92,-18,-63});
+    case 36:return path({3947,49,2005},{3873,3,1933},{-25,-21,-30});
+    case 37:return path({-143,69,134},{346,19,-164},{23,-13,-41});
+    case 38:return path({-504,134,3268},{-833,5,3420},{-292,-65,-26});
+    case 39:return path({-546,45,413},{-541,7,174},{22,-13,-70});
     default:return path({292,3,-231},{300,17,-198},{12,0,-6});
     }
    }
