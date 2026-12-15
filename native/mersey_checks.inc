@@ -67,7 +67,16 @@ static void menuShot(const char* label){
  check(!glGetError()&&SwapBuffers(dc),"catalogue graphics");
 }
 static void menu(){
- Menu::open(Menu::HOME);menuShot("home");Menu::act(Menu::HAVEN);
+ Menu::open(Menu::HOME);menuShot("home");Menu::act(Menu::START_HAVEN);
+ check(Menu::page==Menu::ARRIVALS,"Kingshaven selector");menuShot("choose-kingshaven");
+ Menu::back();check(Menu::page==Menu::HOME,"selector back");
+ for(int k=0;k<Menu::nArrivals;k++){
+  Menu::act(Menu::START_HAVEN);Menu::act(Menu::ARRIVE+k);tick();
+  bool jet=Menu::arrivals[k].id==83;
+  check(merseyMode&&!Menu::page&&(jet?Flight::active()&&Flight::plane.grounded:user.grounded&&user.mode==1),"start selection");
+  if(jet)BellQA::frame(getCamera(),"start-runway");
+ }
+ Menu::act(Menu::HAVEN);
  check(merseyMode&&user.mode==1&&user.grounded,"Kingshaven menu spawn");tick();
  Menu::open(Menu::MAP);menuShot("travel");Menu::act(Menu::CATALOGUE);
  menuShot("directory");Menu::act(Menu::MOREPAGE);Menu::act(Menu::MOREPAGE);
