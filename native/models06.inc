@@ -77,13 +77,20 @@ static void draw(Camera cam,int viewer,bool shadow){
     f=-q.z;eye=a->p+q.rotate(Flight::fleet[a->model].spec.eye);
     foot=eye-up*1.68f;seated=true;
    }
+  }else if(i?ShipGuest::active():Marine::active()){
+   seated=i?ShipGuest::driving(-1):!Marine::fleet.seat.walk.deck;
+   if(self&&seated)continue;
+   foot=eye-up*1.61f;
   }else if(u.mode!=1||(i?passengerCar:watching||Actors::riding>=0))continue;
   V r=norm(cross(f,up));bool first=!shadow&&self&&len(cam.eye-eye)<.22f;
   if(!self&&(len(cam.eye-eye)>85||dot(eye-cam.eye,cam.dir)<-2.f||len(cam.eye-eye)<.23f))continue;
   if(!shadow&&self&&!first&&len(cam.eye-eye)<.65f)first=true;
   if(!a&&Swim::current(i,u)){
    int start=count;
-   AvatarMesh::swimPose(i,eye,r,f,first,shadow);
+   // In first person keep the equipped tool visible when submerged or
+   // in use. Surface strokes resume when the player stops using it.
+   if(first&&(Swim::bath[i].submerged||simTick-kitTick06[i]<28))kit=true;
+   else AvatarMesh::swimPose(i,eye,r,f,first,shadow);
    bodyCount[i]=(count-start)/3;
    continue;
   }

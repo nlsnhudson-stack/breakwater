@@ -156,10 +156,15 @@ int ray(V o,V dir,float &dist,V &normal,const Flight::State* skip=nullptr){
 }
 #include "services.inc"
 #include "save06.inc"
+namespace ShipGuest {
+ static bool active();static bool join(int);static void reset();static void advance();static Camera view();
+ static void recover();static bool driving(int);static void command(int,float&,float&,bool&);
+}
 namespace Swim {static bool floodDeck();}
 #include "mersey_fleet.inc"
 #include "london_people.inc"
 #include "thames_fleet.inc"
+static float diveAxis(int seat);
 #include "water_swim.inc"
 Camera walkView06(Camera eye,int who,float range=3.05f){
  // Feet follow the surface immediately. Ease the eye independently,
@@ -208,8 +213,10 @@ void pointCamera(Camera cam,bool cursor,bool vehicles=false,const Flight::State*
 #include "fire06.inc"
 namespace CarCuts {static void reset();static void sever(int,V,V,float,U);}
 namespace HavenLife {static void reset();static void rideTick();}
+namespace LondonPassengers {static void step();static void draw();static void reset();}
 void clearWorld(bool restoring=false){
- HavenLife::reset();Marine::reset();
+ LondonPassengers::reset();
+ HavenLife::reset();Marine::reset();ShipGuest::reset();
  Swim::reset();
  CarCuts::reset();
  if(!restoring)Tape::reset();
@@ -387,7 +394,7 @@ void replayCommands(){
   U digest=stateHash();logline("REPLAY tick=%d edits=%d hash=%08x expected=%08x match=%d",simTick,numEdits,digest,expected,digest==expected);
   notice(digest==expected?"Damage restored":"Replay differs from recording");
   user=destination;replay=false;Flight::restore();motorRestore();Holiday::restore();Fire06::applyPending();Marine::restore();People::restore();
-  guest=guestDestination;passengerCar=rideDestination;split=Actors::secondView=dualDestination;Actors::guest=guest.eye;
+  guest=guestDestination;passengerCar=rideDestination;split=Actors::secondView=dualDestination;Actors::guest=guest.eye;ShipGuest::recover();
  }
 }
 void travel(float,float,float,bool,bool,int who=0);
@@ -413,7 +420,7 @@ void tick(){
  #endif
  Actors::update(1.f/60,user.eye);
  if(!streetMode)Actors::Staff06::tick(1.f/60);
- if(live&&!streetMode)Marine::advance();
+ if(live&&!streetMode){Marine::advance();LondonPassengers::step();}
  Fire06::step(1.f/60,simTick);
  #ifdef TEST_NATIVE06
  Monitor06::frame.traffic+=1000*(now()-afterPhysics);
@@ -423,6 +430,9 @@ void tick(){
 struct Pad{U serial;unsigned short buttons;B lt,rt;short lx,ly,rx,ry;};
 #include "sony06.inc"
 #include "pads06.inc"
+static float diveAxis(int seat){
+ return float(!!(pad.buttons&4096)||keys[seat?'U':'E'])-mx(float(keys[seat?'O':'Q']),pad.lt/255.f);
+}
 void driveCrash(V p,float speed);
 void travel(float dt,float fwd,float side,bool boost,bool jump,int who){
  if(dt<=0)return;
@@ -514,18 +524,21 @@ void travel(float dt,float fwd,float side,bool boost,bool jump,int who){
 #include "elf_art.inc"
 #include "elves.inc"
 #include "toys.inc"
+#include "london_passengers.inc"
 #include "models06.inc"
 #include "street_life.inc"
 #include "mersey_life.inc"
 #include "skipton_life.inc"
 void carDraw(){if(merseyMode)HavenLife::draw();else if(!skiptonMode)StreetLife::draw();
  else SkiptonLife::draw();
+ if(!streetMode)LondonPassengers::draw();
  motorRoad();if(Flight::book.parked){
   auto& p=Flight::book;motorBody(p.carState.choice,p.car.eye-V{0,1.12f,0},p.car.yaw,&p.carState);
  }if(user.mode==2)motorDraw(motorChoice);Flight::draw();Flight::details();Toy::draw();Sleigh::draw();Elves::draw();}
 
 Camera guestView(){
  if(Flight::aboard(1))return Flight::view(1);
+ if(ShipGuest::active())return ShipGuest::view();
  if(passengerCar&&(user.mode==2||Flight::book.parked)){
   auto& driver=Flight::book.parked?Flight::book.car:user;
   V from=driver.eye+forward(driver.yaw+1.57079633f)*.38f+V{0,.17f,0};
@@ -609,6 +622,7 @@ static void skiptonTravel(int i=0){
  V p=skiptonOrigin+stop[i];visitRegion(true,p,p+forward(yaw[i]),"Skipton   /   M travel");
 }
 void toggleSplit(){
+ ShipGuest::reset();
  passengerCar=false;Flight::book.parked=0;
  if(split){
   auto* other=Flight::aboard(1);auto* first=Flight::aboard(0);
@@ -625,6 +639,7 @@ void toggleSplit(){
 void startCompanion06(){
  if(!split||Flight::aboard(1))return;
  joinVehicle(1);
+ if(ShipGuest::active())return;
  if(Flight::aboard(1)){
   auto& book=Flight::book;
   if(book.approach[0].valid)book.start[1]=book.approach[1]=book.approach[0];
@@ -633,18 +648,20 @@ void startCompanion06(){
 }
 void joinSplit06(){
  toggleSplit();
- if(split&&!Menu::page&&(Flight::active()||user.mode!=0))startCompanion06();
+ if(split&&!Menu::page&&(Flight::active()||Marine::active()||user.mode!=0))startCompanion06();
 }
 #include "london_vehicle.inc"
 #include "playPad06.inc"
 #include "mersey_controls.inc"
+#include "london_ship_guest.inc"
 void inputGuest(float dt){
  if(!split)return;
  auto&g=guest;
  auto done=[](){Actors::guest=guest.eye;pad=prior={};};
  if(replay){done();return;}
  if(pressed['Y']){joinVehicle(1);done();return;}
- if(control06(1)){done();return;}
+ if(!ShipGuest::driving(-1)&&control06(1)){done();return;}
+ if(ShipGuest::controls(dt)){done();return;}
  Flight::Bind use(Flight::forSeat(1));
  if(Flight::currentAir().pilot==2){Flight::guestControls(dt);done();return;}
  if(Flight::currentAir().walkers[1].inside){

@@ -63,7 +63,16 @@ void padTravelChecks06(){
  report(0,256);report(0,256,18000);report();
  test(sightIndex06[1]==1&&!Flight::aboard(1),"Create plus Down keeps the exit shortcut");
  U seen=0;int visits=0;bool unchanged=true;V partner=guest.eye;
+ // Westminster is above the Thames. Create + Down drops P2 into the
+ // river and the camera heaves each frame even at rest. Compare with
+ // those same two neutral inputs, including the damped water motion.
  for(int i=0;i<sightCount06;i++){
+  if(Swim::current(1,guest)){
+   User keep=user,actual=guest;auto wet=Swim::bath[1];V fall=lastFallEye06[1];
+   user=guest;
+   for(int f=0;f<2;f++)travel(1.f/60,0,0,false,false,1);
+   partner=user.eye;user=keep;guest=actual;Swim::bath[1]=wet;lastFallEye06[1]=fall;
+  }
   V from=user.eye;report(32);report();
   U bit=1u<<sightIndex06[0];
   if(!(seen&bit)){seen|=bit;visits++;}

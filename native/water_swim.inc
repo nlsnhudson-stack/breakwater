@@ -6,6 +6,9 @@ struct Swimmer {
  V eye,velocity,entry;
  float phase,pace,age,impact;
  bool wet;
+ int hull;
+ V anchor;
+ bool submerged;
 };
 static Swimmer bath[2];
 static void reset(){bath[0]=bath[1]={};}
@@ -14,6 +17,9 @@ static bool current(int seat,const User& u){
  return u.mode==1&&!u.grounded&&s.wet&&len(u.eye-s.eye)<.012f;
 }
 static float datum(){return M::Helm::waterline();}
+static float depthForView(int seat,V eye){
+ return !streetMode&&bath[seat].wet&&len(eye-bath[seat].eye)<5.f?clamp(datum()-eye.y,0,40):0;
+}
 static float swell(V p,float t){
  return .093f*sinf(.56f*p.x+.24f*p.z+t*1.99f)+.063f*sinf(-.22f*p.x+.59f*p.z+t*2.61f);
 }
@@ -106,12 +112,16 @@ static bool climb(int seat,V dir,bool jump){
  bath[seat]={};walkEase06[seat]=0;fallMotion06[seat]={};
  return true;
 }
+#include "water_escape.inc"
 static bool move(int seat,float dt,V wish,bool fast,bool jump){
  auto& s=bath[seat];
  if(!current(seat,user)){
   s={};
-  if(user.grounded||user.eye.y>datum()+1.53f||user.eye.y<datum()-.1f||!water(user.eye))return false;
-  enter(seat,{},0);
+  if(user.grounded||user.eye.y>datum()+1.53f||!water(user.eye))return false;
+  if(!streetMode&&user.eye.y<datum()-.1f){
+   s.eye=user.eye;s.wet=s.submerged=true;s.entry={user.eye.x,datum(),user.eye.z};
+  }else if(user.eye.y>=datum()-.1f)enter(seat,{},0);
+  else return false;
  }
  M::sync(simTick);
  V dir=norm(wish);
@@ -121,6 +131,7 @@ static bool move(int seat,float dt,V wish,bool fast,bool jump){
  s.phase+=(2.15f+s.pace*(fast?4.2f:2.65f))*dt;
  if(s.phase>M::Helm::tau)s.phase-=M::Helm::tau;
  float kick=1+.095f*sinf(s.phase*2);
+ if(!streetMode&&escape(seat,dt,wish,fast,jump,kick))return true;
  V target=dir*(input*(fast?3.4f:1.94f)*kick);
  target+=contact(user.eye,s.velocity);
  s.velocity+=(target-s.velocity)*(1-expf(-3.9f*dt));

@@ -107,6 +107,7 @@ struct Yard {
    box(x,y+2.78f,side*2.16f,2.2f,.11f,.33f,lampGlass,lamp);
    box(x+1,y+3.24f,side*(w-.24f),.36f,.21f,.22f,side<0?0xff3834:0x47efa1,lamp);
   }
+  bridgeDetails(x,y,w,depth);
   for(int i=-3;i<=3;i++){
    float z=i*1.9f,a=x+depth*.5f-1.61f;
    box(a,y,z,1,.89f,1.82f,ink);
@@ -124,73 +125,51 @@ struct Yard {
    if(!i)handwheel(k?-28.9f:39.6f,y+1.04f,.41f,0x272120);
   }
  }
- void shell(int count,float width,float y,U paint){
-  // Longitudinal strakes narrow towards the keel. The deck edge follows
-  // stations along an asymmetric bow and a nearly square transom.
-  for(int i=0;i<count;i++){
-   float x=2*i-count+1;
-   float q=clamp((x/count-.63f)/.37f,0,1),aft=clamp((-x/count-.83f)/.17f,0,1);
-   float w=width*(1-.944f*q*q-.18f*aft*aft);
-   box(x,y-.29f,0,2,.29f,2*w,k?grey:teak,k?4:6);
-   box(x,-3.32f,0,2,.25f,1.29f*w,red);
-   for(int s=-1;s<=1;s+=2){
-    float e=s*(w-.23f);
-    box(x,-3.17f,e*.74f,2,1.31f,.40f*w,red);
-    box(x,-1.86f,e*.90f,2,2.29f,.19f*w+.34f,red);
-    box(x,.43f,e,2,y-.72f,.51f,paint);
-    box(x,y-.73f,e+s*.27f,2,.19f,.12f,k?ochre:brass);
-    if(!k&&i%2&&q<.88f){
-     box(x,y-2.17f,e+s*.27f,.68f,.56f,.08f,white);
-     box(x,y-2.12f,e+s*.32f,.55f,.46f,.06f,i%5?ink:lampGlass,i%5?7:lamp);
-    }
-    if(q>.01f||aft>.01f)box(x,y,e,2,.97f,.19f,k?red:white);
-   }
-   if(!i||i==count-1)box(x,-3.13f,0,.26f,y+3.82f,w*1.85f,paint);
-  }
- }
+ #include "ocean_fittings.inc"
+ #include "ocean_rooms.inc"
  void liner();
  void merchant();
  void trawler();
 };
 void Yard::liner(){
- shell(71,11.93f,4.8f,blue);
- for(int s=-1;s<=1;s+=2){
-  rail(-7,4.8f,s*11.74f,102);
-  // Suspended orange lifeboats in pairs of white davits.
-  for(int j=-4;j<=3;j++){
-   float x=j*10.f;
-   box(x,8.68f,s*10.79f,6.76f,.51f,1.23f,white);
-   box(x,9.19f,s*10.79f,7.58f,.79f,1.85f,0xf86619);
-   box(x,9.98f,s*10.79f,5.58f,.41f,1.45f,cream);
-   for(int b=-1;b<=1;b+=2){
-    box(x+b*3.5f,8.19f,s*9.52f,.19f,2.96f,.29f,white);
-    box(x+b*3.5f,10.94f,s*10.29f,.2f,.23f,1.76f,white);
-   }
-  }
- }
+ fairHull(71,11.90f,4.8f,0xf7f5eb);
+ tenders();
+ for(int s=-1;s<=1;s+=2)rail(-6,4.8f,s*11.74f,98);
  for(int d=0;d<4;d++){
   float y=4.8f+d*3.4f,w=d==1?9.3f:9.99f;
   int n=8-d/2;
   box(-3,y-.18f,0,12*n+6,.18f,2*w,d<2?0x93624a:0x98543f,6);
   for(int s=-1;s<=1;s+=2){
    float end=-3+s*(n*6+3);
+   gallery(d,s,end,y,w);
    for(int b=-1;b<=1;b+=2)box(end,y,b*(w*.5f+.61f),.14f,3.25f,w-1.22f,white);
    box(end,y+2.4f,0,.16f,.85f,2.47f,teak,6);
    for(int j=-n;j<n;j++){
     float x=j*6.f,z=s*w;
-    box(x,y,z,6,.93f,.15f,white);
-    box(x,y+2.59f,z,6,.74f,.15f,white);
+    if(d<2)box(x,y,z,6,.93f,.15f,white);
+    else{
+     box(x-.975f,y,z,4.05f,.93f,.15f,white);
+     box(x+2.925f,y,z,.15f,.93f,.15f,white);
+    }
+    box(x,y+2.59f,z,6,.6f,.15f,white);
+    box(x,y+2.56f,z,6,.13f,.22f,blue);
+    if(d<2)box(x,y+.81f,z,6,.122f,.222f,sea);
+    else box(x-.975f,y+.81f,z,4.05f,.122f,.222f,sea);
     box(x-2.8f,y+.93f,z,.41f,1.66f,.19f,white);
     for(int i=-1;i<=1;i++){
-     box(x+i*1.81f+.14f,y+.93f,z,1.76f,1.66f,.075f,glass,5);
+     bool door=d>1&&i==1;
+     if(door)continue;
+     box(x+i*1.81f+.14f,y+.93f,z,1.76f,1.66f,.075f,d<2?0x436679:0x6e9da9,5);
      box(x+i*1.81f-.765f,y+.93f,z,.064f,1.66f,.1f,ink);
     }
     if(d>1){
      box(x,y-.18f,s*10.87f,6,.18f,1.86f,cream);
      rail(x,y,s*11.7f,6);
+     box(x,y+.093f,s*11.68f,5.98f,.84f,.051f,0x82b2bf,5);
+     box(x,y-.217f,s*11.7f,6,.227f,.19f,white);
      box(x-2.99f,y,s*10.81f,.08f,1.96f,1.66f,white);
     }
-    box(x,y+3.11f,s*5.57f,1.41f,.09f,.47f,lampGlass,lamp);
+    box(x,y+3.11f,s*5.57f,1.41f,.117f,.47f,lampGlass,lamp);
     if(d<2){
      if(d==1&&j>=-5&&j<=-2){
       // Saloon bar, brass foot rail, backlit shelves, stools and bottles.
@@ -236,10 +215,10 @@ void Yard::liner(){
     }
    }
   }
-  for(int j=-n;j<n;j++)box(6*j,y+3.096f,0,.54f,.08f,.52f,lampGlass,lamp);
+  for(int j=-n;j<n;j++)box(6*j,y+3.096f,0,.54f,.134f,.52f,lampGlass,lamp);
  }
  // Lido with tiled surround, loungers and a pair of raked exhaust stacks.
- box(-2,18.19f,0,99,.21f,21.2f,white);
+ terrace();
  box(-28,18.41f,0,14,.085f,6,0x2089ac,7);
  for(int i=-7;i<=7;i++)box(-28+i*.88f,18.498f,.24f*sinf(i*4),.037f,.009f,5,0x85cbd0,5);
  for(int i=-1;i<=1;i+=2){
@@ -267,7 +246,7 @@ void Yard::liner(){
   }
  }
  for(int s=-1;s<=1;s+=2){
-  rail(-2,18.4f,10.34f*s,98);
+  rail(-3,18.4f,10.34f*s,93);
   box(-28,18.4f,s*3.14f,14,.24f,.32f,sea);
   for(int j=-11;j<7;j++){
    float x=j*3.65f;
@@ -276,19 +255,13 @@ void Yard::liner(){
    box(x,18.84f,s*8.24f,.97f,.39f,.37f,white,6);
   }
  }
- for(int j=0;j<2;j++){
-  float x=j*17-11;
-  box(x,18.4f,0,9,2.4f,6.8f,white);
-  for(int i=0;i<8;i++)box(x-.16f*i,20.8f+.84f*i,0,5.9f,.84f,4.71f,i>5?ink:i==4?cream:red);
-  for(int s=-1;s<=1;s+=2)for(int i=-4;i<=4;i++)box(x+i*.63f,19.3f,s*3.42f,.49f,.73f,.06f,blue);
- }
  wheelhouse(36,18.4f,9.33f,12);
  box(32,21.63f,0,.24f,7.1f,.28f,white);
  for(int j=0;j<3;j++)box(32,23+1.74f*j,0,.32f,.23f,7-1.3f*j,grey);
  box(32,28.73f,0,.25f,.25f,.28f,lampGlass,lamp);
 }
 void Yard::merchant(){
- shell(60,9.92f,4,0x255653);
+ fairHull(60,9.91f,4,0x20554e);
  constexpr U paint[]={0x216777,0x923e27,0xc9b680,0x486b44,0xaf4839,0x356384,0x96753d,0x612e30};
  for(int s=-1;s<=1;s+=2)rail(-5.5f,4,s*9.76f,83);
  // Keep a walkable centreline and two narrow outboard catwalks.
@@ -335,6 +308,7 @@ void Yard::merchant(){
    box(-43,y+3.4f,s*4.81f,3,2.88f,2.29f,red);
   }
  }
+ freighter();
  wheelhouse(-31,14.2f,8.15f,9);
  box(-41,14.2f,0,5,3.89f,4,blue);
  box(-41,18,0,5,.87f,4,ink);
@@ -352,25 +326,31 @@ void Yard::trawler(){
  // bow. The blue topsides and red bottom meet on a continuous band of
  // steel plating crossing the waterline, not a solid hull interior.
  constexpr U hull=0x17466a,green=0x307569,orange=0xf07a28,net=0x487a62;
- for(int i=0;i<56;i++){
-  float x=.5f*i-13.75f;
-  float bow=clamp((x-8.25f)/5.75f,0,1),aft=clamp((-x-10.25f)/3.75f,0,1);
-  float w=3.735f-3.59f*bow*bow-.87f*aft*aft;
-  float rail=.71f+.68f*bow;
-  box(x,1.245f,0,.5f,.205f,2*w,green);
-  box(x,-1.5f,0,.5f,.19f,1.38f*w,red);
+ fishing();
+ auto widthAt=[](float x){
+  float q=clamp((x-8.25f)/5.75f,0,1),a=clamp((-x-10.25f)/3.75f,0,1);
+  return 3.73f-3.55f*q*q-.87f*a*a;
+ };
+ for(int i=0;i<140;i++){
+  float x=.2f*i-13.9f;
+  float bow=clamp((x-8.25f)/5.75f,0,1);
+  float w=widthAt(x),a=widthAt(x-.1f),b=widthAt(x+.1f);
+  float rail=.69f+.77f*bow*bow;
+  box(x,1.245f,0,.2f,.205f,2*mx(a,b),green,Passage::Rivercraft::taper(4,a,b));
+  box(x,-1.5f,0,.2f,.19f,1.38f*mx(a,b),red,Passage::Rivercraft::taper(4,a,b));
   for(int s=-1;s<=1;s+=2){
-   box(x,-1.36f,s*w*.74f,.5f,.53f,w*.29f,red);
-   box(x,-.841f,s*w*.876f,.5f,.99f,w*.216f,red);
-   box(x,.14f,s*(w-.121f),.5f,1.12f,.241f,hull);
-   box(x,1.083f,s*(w-.059f),.5f,.136f,.124f,ochre);
-   box(x,1.45f,s*(w-.106f),.5f,rail,.204f,hull);
-   box(x,1.45f+rail,s*(w-.12f),.5f,.084f,.25f,white);
-   if(i%3==1&&bow<.81f)box(x,1.45f,s*(w-.271f),.112f,rail,.174f,cream);
+   float dz=s*(b-a);
+   box(x,-1.36f,s*w*.74f,.2f,.53f,w*.29f,red);
+   box(x,-.841f,s*w*.876f,.2f,.99f,w*.216f,red);
+   edge(x,.14f,s*(w-.121f),.2f,1.12f,.241f,dz,hull);
+   edge(x,1.083f,s*(w-.059f),.2f,.136f,.124f,dz,ochre);
+   edge(x,1.45f,s*(w-.106f),.2f,rail,.204f,dz,hull);
+   edge(x,1.45f+rail,s*(w-.12f),.2f,.084f,.25f,dz,white);
+   if(i%7==1&&bow<.81f)box(x,1.45f,s*(w-.271f),.112f,rail,.174f,cream);
   }
-  if(i==0||i==55){
-   box(x,-1.34f,0,.23f,2.71f,1.78f*w,hull);
-   box(x,1.45f,0,.21f,rail,2*w,hull);
+  if(i==0||i==139){
+   box(x,-1.34f,0,.19f,2.71f,1.78f*w,hull);
+   box(x,1.45f,0,.19f,rail,2*w,hull);
   }
  }
  // Joined links carry actual tension lines between the gallows,
@@ -464,7 +444,7 @@ void Yard::trawler(){
   box(7.642f,2.476f,(j+.5f)*.876f,.147f,1.321f,.078f,blue);
  }
  box(6.894f,1.45f,0,.935f,.831f,3.873f,ink);
- box(6.812f,2.281f,0,1.106f,.106f,3.948f,teak,6);
+ box(6.963f,2.281f,0,.887f,.106f,3.948f,teak,6);
  for(int s=-1;s<=1;s+=2){
   float z=s*1.12f;
   box(6.809f,2.387f,z,.24f,.568f,.89f,slate);
@@ -495,6 +475,7 @@ static void build(int k){
  int type=k==3?6:k+6;auto& a=ocean[k];a={0,U(type),0,0};
  if(k==3)Meridian{k}.fit();
  else if(k==2)Yard{k}.trawler();else if(k==1)Yard{k}.merchant();else Yard{k}.liner();
+ Yard{k}.furnish();
  logline("HAVEN OCEAN type=%d panels=%d",type,int(a.count));
 }
 }

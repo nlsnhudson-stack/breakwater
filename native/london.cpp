@@ -71,6 +71,7 @@ void Render::GPU::carLighting(Frame& data){
   data.streetCar[2*(packed++)+1]={{dir.x,driving&&!wheelState.panel.disabled?1.f:0.f,dir.z},car.w};
  }
 }
+void render(Camera,bool,float,float);
 #include "menu.inc"
 using namespace Live;
 #include "tests.inc"
@@ -451,7 +452,11 @@ namespace Live {
 #include "mersey_boat_checks.inc"
 #include "thames_checks.inc"
 #include "london_helm_checks.inc"
+#include "london_guest_checks.inc"
+#include "london_passenger_checks.inc"
+#include "london_escape_checks.inc"
 #include "london_entry_checks.inc"
+#include "london_kit_checks.inc"
 #include "london_borough_checks.inc"
 #include "london_edge_checks.inc"
 #include "london_light_checks.inc"
@@ -632,7 +637,11 @@ extern "C" void mainCRTStartup(){
  else if(opt("--london-roads"))LondonRoadQA::run();
  else if(opt("--air-traffic")){if(AircraftTrafficChecks::run())fail("aircraft traffic checks");}
  else if(opt("--london-entry"))LondonEntryQA::run();
+ else if(opt("--london-kit"))LondonKitQA::run();
  else if(opt("--london-helm"))LondonHelmQA::run();
+ else if(opt("--london-guest"))LondonGuestQA::run();
+ else if(opt("--london-passengers"))PassengerQA::run();
+ else if(opt("--london-escape"))LondonEscapeQA::run();
  else if(opt("--london-drive"))LondonDriveQA::run();
  else if(opt("--london-parked"))LondonParkedQA::run();
  else if(opt("--london-crowd"))LondonCrowdQA::run();

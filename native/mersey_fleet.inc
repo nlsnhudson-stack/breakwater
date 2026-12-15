@@ -57,6 +57,18 @@ struct Seat {
 };
 struct Fleet {Seat seat;Boat boats[capacity];};
 static Fleet fleet,checkpoint;
+// The gone flag retires steering, shipping traffic and wakes. Keep the
+// cut geometry in its final pose for a diver without creating a new hull.
+static bool wreck(int j){
+ if(streetMode||U(j)>=U(Thames::count))return false;
+ auto& b=fleet.boats[j];
+ return b.freeHull&&Hull::sunk(b.damage)&&b.damage.count;
+}
+static float reach(int j){
+ auto& d=fleet.boats[j].damage;
+ float extra=Hull::parted(d)?mx(d.end[0].draft,d.end[1].draft)+ab(d.seam)+ab(d.hinge)+12.f:d.depth;
+ return Kit::length[type(j)]+Kit::height[type(j)]+extra+6.f;
+}
 static int stamp=-1;
 static float throttle,rudder;
 static float entering[capacity];
@@ -117,11 +129,17 @@ static void draw(){
  sync(simTick);
  // Passage craft use the actor density loop. Keep the big ships visible
  // across the full offshore run, including the approach from the quays.
- for(int j=merseyMode?0:Thames::first;j<total();j++){
-  auto& b=fleet.boats[j];if(Hull::sunk(b.damage))continue;
+ for(int j=merseyMode||camera.eye.y<Helm::waterline()?0:Thames::first;j<total();j++){
+  auto& b=fleet.boats[j];
+  if(Hull::sunk(b.damage)){
+   if(!wreck(j)||camera.eye.y>Helm::waterline()+.5f||dot(b.m.p-camera.eye,b.m.p-camera.eye)>280*280)continue;
+   Hull::draw(b.damage,vessel(j),model(b),0,0,true);
+   continue;
+  }
+  if(!merseyMode&&j<Thames::first)continue;
   V p=b.m.p;float d=dot(p-camera.eye,p-camera.eye);
   float range=!merseyMode&&j>=Thames::sailing?4400.f:3100.f;
-  if(d>range*range||!inView(p-camera.eye,Kit::length[type(j)]+Kit::height[type(j)]+12,d))continue;
+  if(d>range*range||!inView(p-camera.eye,reach(j)+6,d))continue;
   Hull::draw(b.damage,vessel(j),model(b),d,b.m.speed);++Actors::vehicles;
  }
 }
@@ -135,13 +153,14 @@ static int trace(V o,V d,float& limit,V& normal,bool ignoreDriver=false){
  int nearest=-1;
  for(int j=0;j<total();j++){
   if(ignoreDriver&&j==pilot())continue;
-  auto& b=fleet.boats[j];if(Hull::sunk(b.damage))continue;
+  auto& b=fleet.boats[j];bool settled=Hull::sunk(b.damage);
+  if(settled&&(!wreck(j)||o.y>Helm::waterline()+.65f))continue;
   V delta=o-b.m.p;
-  float extent=Kit::length[type(j)]+Kit::height[type(j)]+6;
+  float extent=reach(j);
   V near=delta+d*clamp(-dot(delta,d),0,limit);
   if(dot(near,near)>extent*extent)continue;
   V n;
-  if(Hull::probe(b.damage,vessel(j),relative(b,delta),relative(b,d),limit,n)){
+  if(Hull::probe(b.damage,vessel(j),relative(b,delta),relative(b,d),limit,n,settled)){
    normal=xyz(b,n);nearest=j;
   }
  }
@@ -150,7 +169,7 @@ static int trace(V o,V d,float& limit,V& normal,bool ignoreDriver=false){
 static bool cut(int j,V q,float radius){
  if(!enabled()||replay||U(j)>=U(total()))return false;
  auto& b=fleet.boats[j];int v=vessel(j);
- if(!Hull::hit(b.damage,v,q,radius))return false;
+ if(!Hull::hit(b.damage,v,q,radius,wreck(j)))return false;
  b.freeHull=1;Hull::shed(b.damage,v,model(b),b.m.speed);
  Audio::marineHit(b.m.p+xyz(b,q),clamp(radius*.21f,.21f,1.f),Helm::mass(v));
  ++toolHits;
@@ -166,7 +185,7 @@ static void blast(V p,float radius){
  sync(simTick);
  for(int j=0;j<total();j++){
   auto& b=fleet.boats[j];V d=p-b.m.p;
-  if(len(d)<Kit::length[type(j)]+Kit::height[type(j)]+radius)
+  if(len(d)<reach(j)+radius)
    cut(j,relative(b,d),radius);
  }
 }
@@ -450,7 +469,9 @@ static void advance(){
     plates=BerthContact::one.plates();
    }
    float wet=Hull::parted(b.damage)?1.f:Hull::flood(b.damage);
-   auto hit=Helm::step(b.m,v,driving?throttle:0,driving?rudder:0,driving&&brake,
+   float drive=driving?throttle:0,turn=driving?rudder:0;bool stop=driving&&brake;
+   ShipGuest::command(j,drive,turn,stop);
+   auto hit=Helm::step(b.m,v,drive,turn,stop,
                        Hull::power(b.damage),dt,wet,plates);
    if(hit.speed>0){before[j].dir={};crash(j,hit.local,hit.speed);}
   }
@@ -458,8 +479,10 @@ static void advance(){
  for(int i=0;i<total();i++)if(fleet.boats[i].freeHull)
   for(int j=0;j<total();j++)if(i!=j&&(j>i||!fleet.boats[j].freeHull))pair(i,j,before);
  if(!merseyMode)Thames::publish();
+ ShipGuest::advance();
  if(active()){
   int j=pilot();auto& b=fleet.boats[j];
+  if(Swim::floodDeck())return;
   if(Hull::sunk(b.damage)||station(j).y<Helm::waterline()-.35f){
    V p=b.m.p;release();face(p+V{0,8,0}-b.m.dir*(Kit::length[type(j)]+9),p);
    notice(merseyMode?"Vessel lost    /    M   Boats":"Vessel lost    /    Free camera");

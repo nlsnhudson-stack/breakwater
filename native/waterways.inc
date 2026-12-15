@@ -33,6 +33,7 @@ const float length[]={4.8f,5.f,16.7f,14.65f,9.5f,22.f};
 const float height[]={1.72f,2.03f,5.77f,6.44f,6.71f,7.13f};
 const float mass[]={.68f,.76f,1.52f,1.91f,2.1f,3.1f};
 const float pace[]={1.13f,1.2f,1.14f,.92f,.86f,.72f};
+#include "london_rivercraft.inc"
 template<class T>T* section(H file,U n){
  T* p=make<T>(n);
  if(!get(file,p,sizeof(T)*n))fail("London life section");
@@ -76,6 +77,7 @@ void init(){
   Channel& l=lanes[c.lane];
   if(U(j)<l.start||U(j)>=l.start+l.crafts)fail("Invalid vessel sequence");
  }
+ Rivercraft::refit();
  berth=nCars+parkCount+reserveCars;
  logline("LIFE venues=%u ships=%u panels=%u piers=%u channels=%u routes=%u",h[1],h[4],h[5],h[6],h[2],h[7]);
 }

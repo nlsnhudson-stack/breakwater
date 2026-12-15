@@ -356,7 +356,7 @@ static bool carve(Skin& m,Cut cut){
    if(size.x<.0001f||size.y<.0001f||size.z<.0001f)continue;
    // A tear in the keel or waterline plating admits water. A dry
    // aperture can open later as a second breach lists the vessel.
-   if(lo.y<freeboard&&q.mat==4){
+   if(lo.y<freeboard&&(q.mat&255)==4){
     low=minimum(low,a);high=maximum(high,b);
     // Weight by stripped plating. A through-cut may punch a much
     // smaller opening in the opposite side of a narrow launch.
@@ -430,8 +430,9 @@ static Skin& skin(const Damage& d,int vessel){
  if(!match){
   m->prior=m->edits=m->n=m->leaks=0;
   for(int i=0;i<2;i++){
-   m->across[i]=MarineKit::craft(vessel).type==2?.67f:.36f;
-   m->along[i]=.42f;
+   U type=MarineKit::craft(vessel).type;
+   m->across[i]=large(type)?.82f:type==2?.67f:.36f;
+   m->along[i]=large(type)?.85f:.42f;
   }
   original(vessel,[&](Piece p){append(*m,p);});
  }
@@ -448,8 +449,8 @@ template<class F>static void each(const Damage& d,int vessel,F f){
  auto& m=skin(d,vessel);
  for(int i=0;i<m.n;i++)f(m.part[i]);
 }
-static bool probe(const Damage& d,int vessel,V o,V dir,float& range,V& normal){
- if(sunk(d))return false;
+static bool probe(const Damage& d,int vessel,V o,V dir,float& range,V& normal,bool wreck=false){
+ if(sunk(d)&&!wreck)return false;
  Frame frame[]={Frame(d,-100),Frame(d,100)};
  V origin[]={frame[0].from(o),frame[1].from(o)};
  V ray[]={frame[0].undo(dir),frame[1].undo(dir)};
@@ -469,8 +470,8 @@ static bool solid(const Damage& d,int vessel,V q){
  });
  return here;
 }
-static bool hit(Damage& d,int vessel,V point,float radius){
- if(sunk(d)||!(radius>0))return false;
+static bool hit(Damage& d,int vessel,V point,float radius,bool wreck=false){
+ if((sunk(d)&&!wreck)||!(radius>0))return false;
  V p=local(d,point);
  // A pulse is its effective range. Only the high-pressure core cuts
  // completely through metal. Direct contact tools retain their full cut.
@@ -592,7 +593,7 @@ static void step(Damage& d,int vessel,float dt){
    if(sunk(d)){discard(m);return;}
    continue;
   }
-  float total=0,wetSpan=0,flow[4]={},level[4],balance[4];Frame frame(d);
+  float total=0,wetSpan=0,opening=0,flow[4]={},level[4],balance[4];Frame frame(d);
   for(int i=0;i<4;i++){
    auto gauge=room(d,type,i).sounding(frame);
    level[i]=gauge.level(d.water[i]);balance[i]=gauge.fraction(0);
@@ -605,6 +606,7 @@ static void step(Damage& d,int vessel,float dt){
    float sill=frame.at(hole.sill).y;
    float wet=mn(hole.height,mx(0,-sill)/mx(.01f,frame.c*frame.a));
    wetSpan+=hole.width*mn(1,wet/.35f);
+   if(wet>0)opening+=hole.width*hole.height;
    for(int i=0;i<4;i++){
     if(hole.share(i)<=0)continue;
     flow[i]+=hole.share(i)*discharge(hole,frame,0,level[i]);
@@ -624,7 +626,7 @@ static void step(Damage& d,int vessel,float dt){
   // Narrow punctures remain pressure limited. A torn side admits
   // water much faster, then air vents and internal obstructions bound
   // the rate at which it can spread through a long machinery space.
-  if(large(type))limitRate=mn(.017f,.00085f+.00118f*wetSpan);
+  if(large(type))limitRate=mn(.017f,.00085f+.00128f*wetSpan);
   float scale=4*mn(1/volume[type],limitRate/mx(.001f,total));
   for(int i=0;i<4;i++){
    // A large hole in a small boat can equalise within a single step.
@@ -641,11 +643,15 @@ static void step(Damage& d,int vessel,float dt){
    float amount=over*mn(.5f,h*rate/inertia);
    d.water[a]-=amount;d.water[b]+=amount;
   };
+  // Deep-sea hulls hold an isolated leak behind higher watertight
+  // doors. Extensive shell loss opens lower service passages. A cut
+  // through the divider itself always takes priority over these sills.
+  float reserve=large(type)?clamp((4-opening)/3.4f,0,1):0;
   for(int i=0;i<2;i++){
    // Residual openings are above the engine beds. A catamaran's
    // transfer path across the two floats is higher and narrower.
-   spill(i,i+2,m.across[i],type==2?.38f:.79f);
-   spill(2*i,2*i+1,m.along[i],.61f);
+   spill(i,i+2,large(type)?mn(m.across[i],.36f+.46f*reserve):m.across[i],type==2?.38f:.79f);
+   spill(2*i,2*i+1,mn(m.along[i],.42f+.43f*reserve),.61f);
   }
   fill=flood(d);
   float heel=.5f*(d.water[2]+d.water[3]-d.water[0]-d.water[1]);
@@ -656,6 +662,10 @@ static void step(Damage& d,int vessel,float dt){
   float limit=heelLimit[type],targetRoll=clamp(heel*stability,-.84f,.84f)*limit;
   if(large(type))targetRoll*=1-.52f*ab(trim);
   float targetTrim=clamp(trim*stability*beam/half*(large(type)?1.92f:1.f),-.46f,.46f);
+  // Intact outboard spaces resist roll and trim. A single pinhole
+  // can reach hydrostatic balance below the next compartment sill.
+  targetRoll*=1-.78f*reserve;
+  targetTrim*=1-.84f*reserve;
   // After the freeboard is gone, the vessel keeps the low side and
   // plunges instead of abruptly levelling as the last spaces flood.
   if(fill>.70f){
@@ -846,8 +856,8 @@ static void inlet(Model model,const Frame& f,const Breach& hole,float sea,float 
   }
  }
 }
-static void draw(const Damage& d,int vessel,Model model,float d2,float speed){
- if(sunk(d))return;
+static void draw(const Damage& d,int vessel,Model model,float d2,float speed,bool wreck=false){
+ if(sunk(d)&&!wreck)return;
  Frame frame[]={Frame(d,-100),Frame(d,100)};U type=MarineKit::craft(vessel).type;
  float half=MarineKit::length[type],beam=MarineKit::beam[type],t=clockTime;
  bool broken=parted(d);
@@ -861,9 +871,10 @@ static void draw(const Damage& d,int vessel,Model model,float d2,float speed){
   V centre=frame[j].at(p.p);
   if(d2>170*170&&centre.y+p.h.x+p.h.y+p.h.z<sea-1)return;
   U mat=p.rgb==0xffefc9&&lit?lamp:p.mat;
+  if(p.mat>>28){Passage::Rivercraft::shaped(p,world(model,centre),model.yaw,frame[j]);return;}
   emit({world(model,centre),p.h,p.rgb|0x08000000u,mat|roll[j],model.yaw,frame[j].trim});
  });
- if(d2>790*790)return;
+ if(wreck||d2>790*790)return;
  model.pitch=0;model.damage=nullptr;
  if(d.count&&d2<230*230){
   auto& s=skin(d,vessel);

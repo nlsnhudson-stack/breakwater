@@ -1,0 +1,138 @@
+// --test --london-escape. Skip the minutes of flooding by lowering a
+// stationary hull. Keep the actual moving-frame panels and control path.
+namespace LondonEscapeQA {
+namespace M=Live::Marine;
+namespace S=Live::Swim;
+using BellQA::check;
+static void run(){
+ check(isTest&&!streetMode&&!merseyMode,"private London swim test");
+ if(split)toggleSplit();
+ Menu::open(Menu::NONE);numEdits=0;replay=false;clearWorld();
+ memset(keys,0,sizeof keys);pad=prior={};tick();M::sync(simTick);
+ int j=Live::Thames::sailing;
+ auto& b=M::fleet.boats[j];
+ check(M::startBridge(j),"board ocean liner at bridge");
+ Toy::selected=1;radius=1.8f;
+ auto pulse=[&](){
+  U cuts=b.damage.count;
+  pad=prior=host06=hostPrior06={};pad.rt=255;
+  inputSample06(1.f/60);
+  pad=prior={};
+  ++simTick;Toy::step();
+  return b.damage.count>cuts;
+ };
+ auto shot=[](const char* name){
+  // Let the short contact flash fade before documenting the opening.
+  simTick+=23;eventCount=0;hud=true;feedbackUntil=0;
+  render(getCamera(),true,0,0);capture(name);SwapBuffers(dc);
+  check(!glGetError(),"underwater HUD capture");
+ };
+ auto arrival=M::fleet.seat.walk;
+ M::fleet.seat.walk.yaw=3.14159265f;M::fleet.seat.walk.pitch=0;M::follow();
+ check(pulse(),"right trigger on dry bridge");
+ M::fleet.seat.walk=arrival;M::follow();
+ b.m.speed=b.m.sway=b.m.yaw=0;b.m.p.y=S::datum();
+ b.damage.depth=24.f;
+ V eye=M::station(j);
+ check(S::floodDeck()&&!M::active()&&S::current(0,user)&&len(user.eye-eye)<.01f,
+       "flood transfers player in place");
+ check(S::depthForView(0,user.eye)>3,"submerged camera");
+ shot("bell-london-escape-cabin.tga");
+ auto wait=[](int n){for(int i=0;i<n;i++)travel(1.f/60,0,0,false,false);};
+ wait(150);
+ float ceiling=S::datum()-b.damage.depth+21.34f;
+ logline("LONDON ESCAPE sealed eye=%.3f ceiling=%.3f",user.eye.y,ceiling);
+ check(user.eye.y>eye.y+.45f&&user.eye.y<ceiling-.21f&&user.eye.y>ceiling-.3f,
+       "submerged swimmer stays below intact ceiling");
+ // Restore the wet state from the saved world-space eye.
+ S::reset();wait(1);
+ check(S::current(0,user)&&S::bath[0].hull==j+1,"reacquire flooded room");
+ user.pitch=1.529f;
+ pointCamera(getCamera(),false,true);
+ check(aimRow==M::tag(j)&&aimDist>.2f&&aimDist<.35f,"inside eye targets nearest surviving ceiling");
+ check(pulse(),"trigger opens exit above swimmer");
+ float range=1.f;V normal;
+ check(M::trace(user.eye,{0,1,0},range,normal)<0,"exit open in hull trace");
+ // The hull descends faster than the swimmer's natural rise. The open
+ // roof must release the player even while the liner is still sinking.
+ for(int i=0;i<300;i++){
+  b.m.p+=b.m.dir*.004f;
+  if(i<110)b.damage.depth+=.049f;
+  wait(1);
+ }
+ logline("LONDON ESCAPE open eye=%.3f water=%.3f",user.eye.y,S::datum());
+ check(S::current(0,user)&&user.eye.y>S::datum()+.12f&&user.eye.y<S::datum()+.62f,
+       "float to surface after opening");
+ V start=user.eye;user.pitch=0;
+ for(int i=0;i<180;i++)travel(1.f/60,0,1,true,false);
+ check(len(start-user.eye)>7&&user.eye.y>S::datum()+.1f,"swim clear of upper works");
+ // A separate side exit through an intact starboard pane. Swim against
+ // it before opening the panel, then continue out with identical input.
+ b.damage.depth=24;
+ user.eye=M::at(b,{36.68f,19.94f,6.65f});S::reset();
+ V side=M::Helm::right(b.m.dir);
+ user.yaw=atan2f(side.x,-side.z);user.pitch=-.67f;
+ auto swimOut=[](int n){for(int i=0;i<n;i++)travel(1.f/60,1,0,false,false);};
+ swimOut(90);
+ float stopped=S::bath[0].anchor.z;
+ check(stopped>7.74f&&stopped<7.85f,"sealed side blocks swimmer");
+ user.pitch=.67f;
+ for(int i=0;i<42;i++)travel(1.f/60,-1,0,false,false);
+ user.pitch=0;
+ pointCamera(getCamera(),false,true);
+ check(aimRow==M::tag(j)&&aimDist>1.f&&aimDist<2.f&&pulse(),"trigger opens side exit");
+ shot("bell-london-escape-exit.tga");
+ user.pitch=-.67f;swimOut(280);
+ float escaped=M::relative(b,user.eye-b.m.p).z;
+ wait(330);
+ logline("LONDON ESCAPE side contact=%.3f exit=%.3f eye=%.3f",stopped,escaped,user.eye.y);
+ check(escaped>12.85f&&user.eye.y>S::datum()+.12f&&!S::bath[0].hull,
+       "swim through a breached side and float back to open water");
+ // Revisit the same ship after it has settled. Start in open water
+ // above another, uncut part of the wheelhouse roof. Drive LT, sticks,
+ // RT and A through the live input path without relocating underwater.
+ b.damage.depth=30.5f;b.damage.gone=1;b.damage.engine=1;
+ check(M::wreck(j),"settled vessel remains accessible");
+ user.eye=M::at(b,{36.2f,30.81f,-1.2f});
+ user.yaw=atan2f(b.m.dir.x,-b.m.dir.z);user.pitch=-1.529f;
+ user.vy=0;S::reset();wait(1);
+ auto stroke=[](int n,int vertical,int front=0,int side=0){
+  pad=prior={};
+  for(int i=0;i<n;i++){
+   pad={};pad.lt=vertical<0?255:0;pad.buttons=vertical>0?4096:0;
+   pad.ly=short(front*32767);pad.lx=short(side*32767);
+   inputSample06(1.f/60);prior=pad;
+  }
+  pad=prior={};
+ };
+ stroke(220,-1);
+ V roof=S::bath[0].anchor;
+ logline("LONDON DIVE roof=%.3f tool=%d",roof.y,Toy::selected);
+ check(S::bath[0].hull==j+1&&roof.y>21.77f&&roof.y<21.88f&&Toy::selected==1,
+       "LT reaches solid roof without changing tool");
+ pointCamera(getCamera(),false,true);
+ check(aimRow==M::tag(j)&&aimDist<.35f&&pulse()&&M::wreck(j),
+       "underwater trigger opens roof of sunken ship");
+ stroke(40,-1);
+ V cabin=S::bath[0].anchor;
+ check(cabin.y>19.45f&&cabin.y<20.4f,"descend through new opening");
+ user.pitch=-.13f;
+ shot("bell-london-escape-wreck.tga");
+ stroke(23,0,1,0);
+ V ahead=S::bath[0].anchor;
+ stroke(36,0,0,1);
+ V right=S::bath[0].anchor;
+ stroke(23,0,-1,0);
+ stroke(36,0,0,-1);
+ V back=S::bath[0].anchor;
+ logline("LONDON DIVE depth=%.3f forward=%.3f side=%.3f return=%.3f drift=%.3f",
+          S::datum()-user.eye.y,ahead.x-cabin.x,right.z-ahead.z,len(back-cabin),back.y-cabin.y);
+ check(ahead.x>cabin.x+.39f&&right.z>ahead.z+.7f&&len(back-cabin)<.75f&&ab(back.y-cabin.y)<.025f,
+       "three dimensional swimming and level lateral turns");
+ stroke(110,1);
+ check(user.eye.y>S::datum()-5.f&&user.eye.y<S::datum()-1.f,"held A ascends through opening");
+ wait(320);
+ check(user.eye.y>S::datum()+.12f&&M::wreck(j),"neutral buoyancy resurfaces above persistent wreck");
+ logline("LONDON ESCAPE PASS");
+}
+}

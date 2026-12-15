@@ -4,7 +4,7 @@
 #define CASCADE06 1
 #include "common.h"
 #ifdef LONDON_PLUS
-namespace Live::Swim {static void waterUniforms(V);}
+namespace Live::Swim {static void waterUniforms(V);static float depthForView(int,V);}
 #endif
 namespace Render {
 int viewLeft;
@@ -198,7 +198,10 @@ flat out vec3 anchor;
 flat out uint code;
 #endif
 void main(){
- bool roof=(ink.y&49152u)==49152u;
+ // Marine stations use the same second-face pass as pitched roofs.
+ // Their narrowing is along local X, before the full heel and trim.
+ bool station=(ink.x&0x88000000u)==0x88000000u&&(ink.y&49152u)==49152u;
+ bool roof=!station&&(ink.y&49152u)==49152u;
  #ifndef GLASS_PASS
  if((ink.y&255u)==5u&&!roof
  #ifndef SUN_PASS
@@ -236,6 +239,12 @@ void main(){
  q[j]=(float((gl_VertexID>>1)&1)*2.-1.)*extent[j]*signV;
  // Original roofline ratios affect both the silhouette and its sun caster.
  vec2 slope=vec2(0.);
+ if(station){
+  float endSign=(ink.x&0x10000000u)!=0u?-1.:1.;
+  float taper=float(((ink.y>>8)&63u)*4u+((ink.x>>24)&3u))/255.;
+  if(q.x*endSign>0.)q.z*=1.-taper;
+  slope.y=endSign*taper*extent.z/max(.0001,2.*extent.x);
+ }
  if(roof){
   vec2 top=vec2((ink.y>>16)&255u,ink.y>>24)/255.;
   // A retained edge can slope on one side only. The other side is
@@ -278,6 +287,7 @@ void main(){
  sizing=vec4(extent[i],extent[j],extent[axis],float(axis));
  vec3 n=vec3(0.),t=vec3(0.);
  n[axis]=signV;t[i]=1.;
+ if(station&&axis==2){n.x=slope.y;t.z=-signV*slope.y;}
  if(roof&&axis!=1){
   n.y=axis==0?slope.x:slope.y;
   if(axis==0)t.x=-signV*slope.x;
@@ -288,7 +298,7 @@ void main(){
  along=vec4(rotation*normalize(t),signV);
  anchor=position;
  colour=rgb(ink.x);
- code=(ink.y&65535u)|(ink.x&((ink.x&0x80000000u)!=0u&&roof?0x03000000u:0x73000000u));
+ code=station?(ink.y&255u)|0x80000000u:(ink.y&65535u)|(ink.x&((ink.x&0x80000000u)!=0u&&roof?0x03000000u:0x73000000u));
  #endif
 }
 )LONDON";
@@ -633,6 +643,12 @@ void main(){
    vec2 R=vec2(radius),aa=.5*bevelPixel;
    edge=sign(plane)*(1.-smoothstep(max(vec2(0.),.1*R-aa),R+aa,margin))
          *smoothstep(vec2(.30),vec2(1.95),R/bevelPixel);
+  }
+  // A join between consecutive bow stations is internal. Retain the
+  // bevel on the gunwale and along the exposed edges of each deck.
+  if((code&0x80000000u)!=0u){
+   if(sizing.w==2.)edge.x=0.;
+   if(sizing.w==1.)edge.y=0.;
   }
   n=normalize(n+(.85*detail)*(along.xyz*edge.x+cross(normalV,along.xyz)*edge.y*along.w));
  }
@@ -1688,6 +1704,7 @@ layout(binding=1) uniform sampler2D frameRGB;
 layout(binding=2) uniform sampler2D zBuffer;
 layout(binding=3) uniform sampler2D londonScatter;
 layout(location=31) uniform uint londonFilm;
+layout(location=32) uniform float swimmerDepth;
 layout(location=30) uniform uint priorEdges;
 layout(binding=4) uniform sampler2D roadExposure;
 layout(binding=5) uniform sampler2D shelterMap;
@@ -1837,6 +1854,16 @@ void main(){
   c=pow(c,vec3(.454545));
   vec2 edge=coord-.5;
   c*=1.-.145*dot(edge,edge);
+  // Readable close surfaces inside a dark compartment and a short blue
+  // sight line outside. Only the submerged swimmer's camera is affected.
+  if(swimmerDepth>0.){
+   float wet=smoothstep(0.,.25,swimmerDepth);
+   float path=min(z,80.)*length(vec3(1.,(coord-.5)*2.*tanY));
+   vec3 transmission=exp(-path*vec3(.18,.083,.068));
+   vec3 veil=vec3(.063,.26,.29)*(.62+.38*coord.y)*exp(-.045*swimmerDepth);
+   vec3 nearby=(c+vec3(.045,.081,.089)) * vec3(.74,.98,1.01);
+   c=mix(c,nearby*transmission+veil*(1.-transmission),wet);
+  }
   outColour=vec4(c+(hash(gl_FragCoord.xy)-.5)*.00385,1.);
   return;
  }
@@ -2736,6 +2763,9 @@ void frame(Camera cam,int width,int height,Draw*list,int count,Puff*events,int n
  ActiveTexture(T0+2);BindTexture(TEX,zTex);
  BindVertexArray(emptyVao);UseProgram(finishProgram);
  Uniform1ui(30,compareOldEdges?1u:0u);
+#ifdef LONDON_PLUS
+ Uniform1f(32,Live::Swim::depthForView(viewLeft?1:0,cam.eye));
+#endif
  Uniform1ui(31,film?1u:0u);DrawArrays(TRIS,0,3);
  // Return to compatibility conventions for the owner's HUD and capture.
  UseProgram(0);BindVertexArray(0);BindBuffer(ARRAY,0);BindBufferBase(UBO,0,0);

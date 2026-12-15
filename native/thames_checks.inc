@@ -12,19 +12,23 @@ static Camera sight(int j){
  return look(eye,eye-M::Helm::right(b.m.dir));
 }
 static void crossing(){
- // One recorded step on lane zero. Both endpoints clear, but the
- // motor cruiser goes through the other hull between the two poses.
+ // Preserve the recorded lane-zero velocities and rotations. Move the
+ // entire cruiser track 11 cm west to graze the new curved stem between
+ // two clear poses, rather than starting in contact with its rubbing band.
+ constexpr V track={-.11f,0,0};
  M::reset();
  M::Helm::Motion before[2]={
   {{-253.103149414f,-4.027521610f,550.344970703f},{.182836503f,0,-.983143330f},15.197578430f,-.000000715f,0,5.806657791f},
   {{-247.941696167f,-3.947784662f,543.662597656f},{.988176823f,0,-.153318346f},8.520000458f}};
+ before[0].p+=track;
  auto& a=M::fleet.boats[0];auto& b=M::fleet.boats[1];
  a.freeHull=1;a.m=before[0];b.m=before[1];M::pair(0,1);
- check(!b.freeHull,"crossing starts clear");
+ check(!b.freeHull&&len(before[0].p-a.m.p)+len(before[1].p-b.m.p)==0,"crossing starts clear");
  a.m={{-253.056732178f,-4.026324272f,550.095336914f},{.182836503f,0,-.983143330f},15.233203888f,-.000000715f,0,5.828990936f};
  b.m={{-247.801376343f,-3.948174953f,543.640808105f},{.988111019f,0,-.153741851f},8.520000458f};
+ a.m.p+=track;
  V p=a.m.p,q=b.m.p;
- M::pair(0,1);check(!b.freeHull,"crossing finishes clear");
+ M::pair(0,1);check(!b.freeHull&&len(p-a.m.p)+len(q-b.m.p)==0,"crossing finishes clear");
  M::pair(0,1,before);
  float shift=len(p-a.m.p)+len(q-b.m.p);
  logline("THAMES SWEEP shift=%.5f driver=%.3f traffic=%.3f",shift,a.m.speed,b.m.speed);
@@ -115,9 +119,30 @@ static void flooding(){
   float small=ingress(.18f,600*60),tonnes=H::tonnes(d,6);
   check(small>0&&small<.04f&&!H::parted(d)&&!H::sunk(d)&&d.list>0&&d.depth>0&&
         d.water[3]>0&&d.water[0]+d.water[1]+d.water[2]==0,"isolated puncture still afloat after ten minutes");
+  // Continue with the same 30 Hz flood substeps, independent of world traffic.
+  for(int s=600;s<7200;s++)H::step(d,v,1);
+  float stable=H::flood(d);
+  for(int s=0;s<300;s++)H::step(d,v,1);
+  check(!H::sunk(d)&&!H::parted(d)&&stable>small&&stable<.25f&&ab(stable-H::flood(d))<.0001f&&
+        d.water[0]+d.water[1]+d.water[2]==0,"trapped water reaches equilibrium below the intact sill");
   float large=ingress(4,60*60);
   check(!H::sunk(d)&&large>small*5&&H::tonnes(d,6)>tonnes,"severe ingress with reserve buoyancy");
-  logline("THAMES HEAD vessel=%d small600=%.5f tonnes=%.2f large60=%.5f",v,small,tonnes,large);
+  logline("THAMES HEAD vessel=%d small600=%.5f tonnes=%.2f stable=%.5f large60=%.5f",v,small,tonnes,stable,large);
+  auto lifetime=[&](int sites,float radius){
+   d={};constexpr float x[]={1,12,-12};
+   for(int k=0;k<sites;k++){
+    V p={x[k],.132f,14},n;float range=14;
+    check(H::probe(d,v,p,{0,0,-1},range,n)&&H::hit(d,v,p-V{0,0,range},radius),"separate side openings");
+   }
+   int ticks=0;
+   while(!H::sunk(d)&&ticks<150*60){H::step(d,v,1.f/60);++ticks;}
+   check(H::sunk(d),"severe side damage eventually loses buoyancy");
+   return ticks/60.f;
+  };
+  float one=lifetime(1,4),two=lifetime(2,4),three=lifetime(3,4),wide=lifetime(1,9);
+  check(one>75&&one<130&&two<one&&three<two&&three>29&&wide>29&&wide<60,
+        "retained buoyancy, then faster loss with larger or multiple openings");
+  logline("THAMES BUOYANCY vessel=%d one=%.2f two=%.2f three=%.2f wide=%.2f",v,one,two,three,wide);
  }
  H::clear();
 }

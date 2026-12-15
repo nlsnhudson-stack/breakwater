@@ -61,7 +61,8 @@ static void bilges(int v){
  Hull::step(wet,v,.5f);Hull::clear();Hull::step(resumed,v,.5f);
  check(Hull::valid(wet,v)&&!memcmp(&resumed,&wet,sizeof wet),"rebuild inlets and resume identically");
 }
-// 40 seconds of the actual Thames simulation at 60 ticks per second.
+// Compress the slower loss of buoyancy into the existing 40 second reel.
+// Keep the first five seconds at normal speed for the strike and spray.
 // The recorded camera moves around the mapped liner, without posing it.
 static void foundering(){
  check(isTest&&!streetMode&&W==1280&&Ht==720,"Thames reel settings");
@@ -73,7 +74,8 @@ static void foundering(){
  bool splitSeen=false;float peak=0;
  for(int k=0;k<ticks;k++){
   if(k==90)check(M::cut(j,{46.15f,0,11.3364f},4),"liner bow breach");
-  tick();Phys::blend=1;
+  for(int step=0;step<(k<300?1:3);step++)tick();
+  Phys::blend=1;
   float t=k/60.f;
   float half=M::Kit::length[6];
   V focus=b.m.p;float s=clamp((t-9.f)/12.f,0.f,1.f);
@@ -90,7 +92,7 @@ static void foundering(){
   }
   eventCount=0;
   if(!splitSeen&&Hull::parted(b.damage)){
-   splitSeen=true;logline("LINER split=%.2f",t);
+   splitSeen=true;logline("LINER split=%.2f reel=%.2f",(simTick-91)/60.f,t);
   }
   peak=mx(peak,Hull::place(b.damage,{-half*.94f,3,0}).y);
  }
@@ -135,7 +137,7 @@ static void run(){
  HavenQA::menuShot("boats-menu");
  Menu::open(Menu::NONE);
  BellQA::frame(look(merseyOrigin+V{51,20,124},merseyOrigin+V{1,2,16}),"boats-aven");
- for(int v=0;v<M::Kit::first+3;v++)bilges(v);
+ for(int v=0;v<M::Kit::first+M::Kit::oceanCount;v++)bilges(v);
  int sampled=0;
  for(int j=0;j<M::count;j++){
   int v=M::vessel(j);auto& m=M::fleet.boats[j].m;
@@ -186,22 +188,28 @@ static void run(){
   press('F');hole(j,4);
   sprintf(f,"boat-%d-hit",k);BellQA::frame(broadside(j),f);
   int elapsed=0;bool shown=false;float angle=0;
-  while(!Hull::sunk(b.damage)&&elapsed<5600){
-   tick();eventCount=0;elapsed++;angle=mx(angle,ab(b.damage.list));
+  // A broadside breach in a large vessel can now take minutes. Test
+  // the live response first, then isolate the same 60 Hz flood steps
+  // from unrelated collisions with the next vessel on this route.
+  while(!Hull::sunk(b.damage)&&elapsed<(Hull::large(k)?24000:5600)){
+   if(!Hull::large(k)||elapsed<120)tick();else Hull::step(b.damage,v,1.f/60);
+   eventCount=0;elapsed++;angle=mx(angle,ab(b.damage.list));
    if(!shown&&Hull::flood(b.damage)>.61f){
     shown=true;sprintf(f,"boat-%d-flood",k);BellQA::frame(broadside(j),f);
    }
   }
   logline("BOAT FLOOD type=%d time=%.2f heel=%.4f depth=%.3f water=%.3f sunk=%d",k,elapsed/60.f,angle,b.damage.depth,Hull::flood(b.damage),int(Hull::sunk(b.damage)));
   check(shown&&angle>.01f&&Hull::sunk(b.damage)&&elapsed>30,"progressive sink");
+  if(Hull::large(k))check(elapsed>75*60&&elapsed<150*60,"reserve buoyancy after a side breach");
  }
  for(int k=6;k<=7;k++){
   M::reset();Menu::act(Menu::DEST+107+k);int j=M::pilot();
   auto& b=M::fleet.boats[j];press('F');
   check(M::cut(j,k==6?V{46.15f,0,11.3364f}:V{39,0,9.4282f},4),"bow breach");
   int ticks=0;float high=0;bool divided=false,shot=false;
-  for(;ticks<3600&&!Hull::sunk(b.damage);ticks++){
-   tick();eventCount=0;
+  for(;ticks<12000&&!Hull::sunk(b.damage);ticks++){
+   if(ticks<120)tick();else Hull::step(b.damage,M::vessel(j),1.f/60);
+   eventCount=0;
    float stern=Hull::place(b.damage,{-M::Kit::length[k]*.94f,3,0}).y;
    high=mx(high,stern);
    if(!divided&&Hull::parted(b.damage)){
@@ -210,7 +218,7 @@ static void run(){
    if(divided&&!shot&&b.damage.age>.9f){char f[48];sprintf(f,"boat-%d-break",k);BellQA::frame(broadside(j),f);shot=true;}
   }
   logline("BOAT STERN type=%d height=%.2f sunk=%.2f",k,high,ticks/60.f);
-  check(shot&&high>10&&Hull::sunk(b.damage),"stern lifts, hull separates, both halves sink");
+  check(shot&&high>10&&Hull::sunk(b.damage)&&ticks>60*60,"stern lifts, hull separates, both halves sink");
  }
  clearWorld();numEdits=0;Menu::act(Menu::DEST+113);int j=M::pilot();auto& b=M::fleet.boats[j];
  press('G');press('G');hole(j,4);waitFrames(36);

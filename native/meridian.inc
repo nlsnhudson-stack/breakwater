@@ -31,19 +31,20 @@ struct Meridian : Yard {
   for(int i=-142;i<142;i++){
    float x=.5f*i+.25f,w=breadth(x);
    float join=mx(ab(w-breadth(x-.5f)),ab(w-breadth(x+.5f)));
-   box(x,-3.36f,0,.50f,.30f,w*1.53f,boot);
-   box(x,4.50f,0,.50f,.30f,2*w,teak,6);
+   float aft=breadth(x-.25f),fore=breadth(x+.25f),outer=mx(aft,fore);
+   box(x,-3.36f,0,.50f,.30f,outer*1.53f,boot,Passage::Rivercraft::taper(4,aft,fore));
+   box(x,4.50f,0,.50f,.30f,2*outer,teak,Passage::Rivercraft::taper(6,aft,fore));
    for(int s=-1;s<=1;s+=2){
     float skin=.29f+join;
     box(x,-3.09f,s*.795f*w,.50f,1.19f,.30f*w,boot);
     box(x,-1.90f,s*.916f*w,.50f,2.08f,.168f*w,boot);
-    box(x,.18f,s*(w-skin*.50f),.50f,4.32f,skin,soot);
-    box(x,.17f,s*w,.50f,.20f,.042f,boot);
+    edge(x,.18f,s*(w-skin*.50f),.50f,4.32f,skin,s*(fore-aft),soot);
+    edge(x,.17f,s*w,.50f,.20f,.042f,s*(fore-aft),boot);
     if(x< -54||x>45){
      float sheer=.77f+clamp((x-47)*.038f,0,.86f);
-     box(x,4.8f,s*(w-skin*.5f),.5f,sheer,skin,soot);
-     box(x,4.8f+sheer,s*(w-.1f),.5f,.117f,.26f,oak,6);
-     box(x,4.55f,s*w,.5f,.104f,.075f,brass);
+     edge(x,4.8f,s*(w-skin*.5f),.5f,sheer,skin,s*(fore-aft),soot);
+     edge(x,4.8f+sheer,s*(w-.1f),.5f,.117f,.26f,s*(fore-aft),oak,6);
+     edge(x,4.55f,s*w,.5f,.104f,.075f,s*(fore-aft),brass);
     }else{
      box(x,4.52f,s*w,.5f,.106f,.09f,brass);
      box(x,4.8f,s*(w-.12f),.5f,3.19f,.24f,soot);

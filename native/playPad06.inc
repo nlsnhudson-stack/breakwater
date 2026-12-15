@@ -1,4 +1,6 @@
 bool canKit06(int who){
+ if(who&&ShipGuest::active())return !ShipGuest::driving(-1);
+ if(!who&&Marine::active())return Marine::fleet.seat.walk.deck!=0;
  auto* a=Flight::aboard(who);
  if(a)return a->walkers[who].inside;
  return who?!passengerCar:!watching&&user.mode!=2&&Actors::riding<0;
@@ -31,7 +33,7 @@ void walkMotion06(int who,float forward,float side,bool fast,float dt){
 bool control06(int who){
  auto a=Flight::aboard(who);
  auto& u=who?guest:user;
- bool walking=canKit06(who),free=!a&&walking&&u.mode==0;
+ bool walking=canKit06(who),free=!a&&walking&&u.mode==0&&(who||!Marine::active());
  if(tap(32))viewTap06[who]=true;
  if(pad.buttons&~32)viewTap06[who]=false;
  // Select is also the modifier for the exit, pause, map and join chords.
@@ -55,7 +57,7 @@ bool control06(int who){
  if((pad.buttons&32)&&tap(4))slow=!slow;
  else if(tap(4)&&!walking)slow=!slow;
  if(a&&a->pilot==who+1&&tap(64)&&!a->cockpit)zoom06[who]=(zoom06[who]+1)%3;
- if(walking&&!free&&(tap(256)||(pad.lt>=128&&prior.lt<128))){
+ if(walking&&!free&&(tap(256)||(pad.lt>=128&&prior.lt<128&&!Swim::current(who,u)))){
   auto& tool=who?Toy::guestSelected:Toy::selected;
   tool=(tool+(tap(256)?Toy::size-1:1))%Toy::size;pad.rt=0;kitTick06[who]=simTick;notice(Toy::names[tool]);
  }

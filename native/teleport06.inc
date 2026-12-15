@@ -24,7 +24,7 @@ static bool alongside06(const User& from,User& result){
  return false;
 }
 static void endRide06(int who){
- if(who){passengerCar=false;Flight::book.parked=0;}
+ if(who){ShipGuest::reset();passengerCar=false;Flight::book.parked=0;}
  else{
   if(!streetMode&&user.mode==2&&!Flight::book.parked)londonParkCar();
   alight();watching=false;
@@ -82,6 +82,7 @@ static void nextLondon06(int who){
 }
 void joinVehicle(int who){
  if(!split||replay||U(who)>1)return;
+ if(ShipGuest::join(who))return;
  auto& book=Flight::book;
  auto& to=who?guest:user;
  if(auto* target=Flight::aboard(1-who)){

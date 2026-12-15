@@ -7,17 +7,19 @@ static V bridgeWheel(int v){
  static_assert(sizeof wheel/sizeof wheel[0]==Kit::oceanCount);
  return wheel[v-Kit::first];
 }
-static bool byWheel(){
- if(streetMode||!active()||!fleet.seat.walk.deck)return false;
- int j=pilot(),v=vessel(j);
+static bool nearWheel(int j,const Walker& w){
+ if(streetMode||!w.deck)return false;
+ int v=vessel(j);
  if(!OnDeck::ocean(v)||!Thames::canPilot(j))return false;
- auto& w=fleet.seat.walk;
  V centre=bridgeWheel(v),d=centre-w.foot;
  // A stop name alone is not a proximity test. The trawler mess and
  // wheelhouse share a continuous deck, and either approach should work.
  if(d.y<.65f||d.y>1.45f||d.x<-.18f||d.x*d.x+d.z*d.z>1.68f*1.68f)return false;
  auto& damage=fleet.boats[j].damage;
  return !damage.count||Hull::solid(damage,v,centre);
+}
+static bool byWheel(){
+ return active()&&!ShipGuest::driving(pilot())&&nearWheel(pilot(),fleet.seat.walk);
 }
 static bool bridgeLanding(int j,Walker& w){
  int v=vessel(j);
@@ -57,6 +59,7 @@ static void visit(int kind){
 }
 static bool wantsBoard(){
  if(active()||user.mode==2||Flight::active()||watching||(merseyMode&&HavenLife::rider.route))return false;
+ if(!streetMode&&Swim::current(0,user)&&Swim::bath[0].submerged)return false;
  if(!pressed['V']&&!tap(32768))return false;
  if(Thames::onDeck()){
   int j=Actors::riding-Actors::Passage::berth;sync(simTick);
@@ -98,6 +101,7 @@ static bool controls(float dt){
  if(pressed['F']||exitPad06()){depart(true);return true;}
  if(pressed['V']||tap(32768)){
   if(seat.walk.deck){
+   if(!streetMode&&ShipGuest::driving(j)){notice("P2 at the helm");return true;}
    if(!streetMode&&tap(32768)&&!byWheel()){
     notice("Walk to the wheel    /    C or Square or X for bridge");
     return true;
@@ -145,8 +149,10 @@ static bool controls(float dt){
  }
  follow();
  radius=clamp(radius+wheelTicks+float(pressed[221])-float(pressed[219]),.75f,18.f);
- if((!split||mouseX<W/2||(!hitClick&&!bigClick))&&(hitClick||bigClick||pressed['X'])){
-  pointCamera(view(),hitClick||bigClick,true);
+ if((!split||mouseX<W/2||(!hitClick&&!bigClick))&&
+    (hitClick||bigClick||pressed['X']||(!streetMode&&seat.walk.deck&&kitPress06(0)))){
+  pointCamera(view(),!seat.walk.deck&&(hitClick||bigClick),true);
+  if(!streetMode&&seat.walk.deck)kitMotion06(0);
   if(!Toy::use(bigClick?mx(radius,13.f):radius))notice("Aim at a surface");
  }
  return true;

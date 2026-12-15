@@ -122,7 +122,7 @@ bool launch06(int who,int model,bool alongside,const Origin* target=nullptr){
  if(!who){
   keepPassenger();
   if(!streetMode&&!book.parked&&user.mode==2)londonParkCar();
- }else{passengerCar=false;book.parked=0;}
+ }else{ShipGuest::reset();passengerCar=false;book.parked=0;}
  slot=a;
  if(!target)storeAir(who,slot);
  int id=(&slot==&plane?0:1);

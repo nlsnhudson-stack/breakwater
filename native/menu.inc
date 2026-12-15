@@ -125,7 +125,7 @@ void guestTravel06(int id){
  user={p,atan2f(d.x,-d.z),atan2f(d.y,__builtin_sqrtf(d.x*d.x+d.z*d.z)),0,0,0,false};
  bool safe=fly?!overlap(p,{.35f,.35f,.35f}):groundUser(p,1);
  if(safe&&len(user.eye-saved.eye)<.75f){User alt;safe=alongside06(user,alt);if(safe)user=alt;}
- if(safe){guest=user;Actors::guest=guest.eye;}
+ if(safe){ShipGuest::reset();guest=user;Actors::guest=guest.eye;}
  user=saved;
  if(shop<0&&dest==5&&safe)scenario(5);
  notice(safe?"P2    /    Arrived":"No clear space for P2");
@@ -255,7 +255,7 @@ void act(int id){
  case OPTIONS:open(SETTINGS,true);break;
  case GUIDE:open(HELP,true);break;
  case BACK:back();break;
- case TOGGLE:joinSplit06();if(split&&!titleMode&&(Flight::active()||user.mode!=0))startCompanion06();break;
+ case TOGGLE:joinSplit06();if(split&&!titleMode&&(Flight::active()||Marine::active()||user.mode!=0))startCompanion06();break;
  case SANDBOX:if(!replay)open(KIT,true);break;
  case ATLAS:if(!replay)open(MAP,true);break;
  case VISIT:open(SHOPS,true);break;
@@ -308,10 +308,10 @@ bool handle(){
  if(!page&&pressed['R']){question=RESET;open(CONFIRM);return true;}
  if(!page&&!replay&&!keys[17]){
   int who=split&&!hostInput06();
-  if(pressed[116]||((!Flight::active()&&user.mode==1||Flight::forSeat(0).walkers[0].inside)&&pressed['Q'])){chooseWheel(0);return true;}
+  if(pressed[116]||((!Flight::active()&&(user.mode==1||Marine::active()&&Marine::fleet.seat.walk.deck)||Flight::forSeat(0).walkers[0].inside)&&pressed['Q']&&!Swim::current(0,user))){chooseWheel(0);return true;}
   if(split&&pressed[117]){chooseWheel(1);return true;}
   auto a=Flight::aboard(who);
-  bool free=!a&&(who?guest:user).mode==0;
+  bool free=!a&&(who?guest:user).mode==0&&!(!who&&Marine::active()&&Marine::fleet.seat.walk.deck);
   if(canKit06(who)&&!(pad.buttons&32)&&(tap(4)||(!free&&tap(512)))){
    chooseWheel(who);return true;
   }
@@ -460,7 +460,7 @@ void panel(){
      button(NEAR1+3*i,x+234,cy,186,48,"Nearby on foot");
      button(AIR1+3*i,x+430,cy,207,48,"Aircraft approach");
      bool cabin=Flight::aboard(1-i)!=nullptr;
-     const char* where=i?(cabin?"Join P1 in cabin":"Join P1"):(cabin?"Join P2 in cabin":"Join P2");
+     const char* where=i&&Marine::active()?"Join P1 on ship":!i&&ShipGuest::active()?"Join P2 on ship":i?(cabin?"Join P1 in cabin":"Join P1"):(cabin?"Join P2 in cabin":"Join P2");
      button(BOARD1+i,x+647,cy,w-647,48,where);
     }else{
      button(ORIGIN1,x+48,cy,270,48,"Original start");
@@ -486,7 +486,7 @@ void panel(){
   }
   quad(x,top+252,w,1,0x314858);
   if(pair){
-   text(x,top+285,"Join the other player on foot or as a passenger in their cabin.",20,pale);
+   text(x,top+285,"D-pad Down    Join the other player on foot, aboard a ship or in a cabin.",20,pale);
    if(pilots){
     button(PILOT1,x,top+304,half,46,"P1   /   Take controls");
     button(PILOT2,x+half+10,top+304,half,46,"P2   /   Take controls");
@@ -610,7 +610,7 @@ void panel(){
   text(x,y+733,"D-pad or stick    Move    /    Cross or A    Select",19,pale);
  }else if(page==HELP){
   const char* lines[]={
-   "WASD    Move or drive      Shift    Faster","Right drag or arrows    Look around","F    Walk / fly      Q / E    Down / up","V    Enter or exit car      Space    Jump / brake","G    Bus, boat, train or lift      PgUp / Dn    Floor","1 - 9    Visit places      5    Live collapse","F5 / F6   Wheels     Z    Sandbox     M    Map","Click or X    Use tool      Wheel    Size","T    Collapse building      B    Slow motion","Ctrl F5   Save     F9   Load     Ctrl F6   Replay","P / Esc    Pause      F11    Fullscreen",
+   "WASD    Move or drive      Shift    Faster","Right drag or arrows    Look around","F    Walk / fly      Q / E    Down / up","V    Enter or exit car      Space    Jump / brake","G    Bus, boat, train or lift      PgUp / Dn    Floor","Swim    L2 / LT / Q   Dive    Cross / A / E   Rise","F5 / F6   Wheels     Z    Sandbox     M    Map","Click or X    Use tool      Wheel    Size","T    Collapse building      B    Slow motion","Ctrl F5   Save     F9   Load     Ctrl F6   Replay","P / Esc    Pause      F11    Fullscreen",
    "W / S    Throttle      B    Engine","PgUp / PgDn   Climb / dive    A / D   Bank","Q / E    Steer      Space    Brake","G    Gear      C    Cockpit      F    Leave","V   Cabin    Click   Use kit    Space   Jump","P2 Start   Split    D-pad Down   Teleport","IJKL    Move      Arrows    Look around","M    Walk / fly      U / O    Up / down","P2    M   Pilot / walk     N   Use kit     O   Exit","Pad    Triangle   Walk / pilot     R3   Gear","Square   Camera     Cross   Jump / brake"};
   for(int i=0;i<22;i++){
    int col=x+(i/11)*480;if(i%11==0)text(col,y+151,i?"02   /   FLIGHT & SPLIT SCREEN":"01   /   EXPLORE & PLAY",16,peach,MONO);
@@ -642,7 +642,7 @@ void hudPaint(float fps){
  else sprintf(line,"%s    %d moving",mode,Phys::moving);
  text(45,85,line,16,pale,MONO,0,296);
  int m=split?w/4:w/2,n=h/2;
- if(split){quad(w/2-1,0,2,h,ink);quad(w/2+22,26,284,38,ink,.85f);text(w/2+38,51,Flight::forSeat(1).pilot==2?"P2   Triangle  Cabin    Square  View":Flight::forSeat(1).walkers[1].inside?"P2   R1  Kit   R2  Use   Cross  Jump":"P2   R1  Kit   Square  View   Down  Join",16,pale,MONO,0,256);}
+ if(split){quad(w/2-1,0,2,h,ink);quad(w/2+22,26,284,38,ink,.85f);text(w/2+38,51,ShipGuest::active()?(ShipGuest::driving(-1)?"P2   RT / LT   Drive    Y   Walk":"P2   R3   Decks    Y   Helm    RB   Kit"):Flight::forSeat(1).pilot==2?"P2   Triangle  Cabin    Square  View":Flight::forSeat(1).walkers[1].inside?"P2   R1  Kit   R2  Use   Cross  Jump":"P2   R1  Kit   Square  View   Down  Join",16,pale,MONO,0,256);}
  if(split&&Flight::aboard(1)){
   auto& b=Flight::forSeat(1);
   sprintf(line,"%s    %d km/h    %d m    %d%%    %s",Flight::name(b.model),int(len(b.v)*3.6f),int(b.p.y),int(b.throttle*100),b.crashed?"DAMAGED":b.assist?"AUTO":b.gear>.5f?"GEAR DOWN":"GEAR UP");
@@ -682,7 +682,7 @@ void hudPaint(float fps){
   text(44,h-94,w.deck&&!streetMode?(Marine::byWheel()?"Triangle / Y   Take helm      R3   Decks      F   Leave":"Walk to wheel    Square / X   Bridge    R3   Decks    RT   Use"):w.deck?"WASD  Walk    G  Next deck    V  Helm    F  Leave":
     t>=6?"RT / LT  Drive    Square / X  View    R3  Decks    Y  Exit":"WASD  Drive    Space  Brake    C  View    V  Exit",16,pale,MONO,0,510);
  }else if(user.mode==2)sprintf(line,"%s   %d km/h    %d%% hull    %s    V   Exit",merseyMode&&motorChoice>=9?merseyCarName(motorChoice-9):streetMode&&motorChoice==3?"Pickup":streetMode&&motorChoice==5?"Hatchback":cars[motorChoice],int(len(V{user.v,wheelState.tyres.lateral,0})*3.6f),int(100.5f-100*wheelState.panel.wear),wheelState.panel.disabled?"ENGINE OUT":"S   Brake / reverse    Space   Handbrake");
- else if(Swim::current(0,user))sprintf(line,"%s    R2 / RT   Use    R1 / RB   Wheel    Cross / A   Swim up",Toy::names[Toy::selected]);
+ else if(Swim::current(0,user))sprintf(line,"%s    LT / L2   Dive    Cross / A   Rise    RT   Use    RB   Wheel",Toy::names[Toy::selected]);
  else sprintf(line,"%s    %d%%    R2 / RT   Use    R1 / RB   Wheel    Triangle / Y   Enter",Toy::names[Toy::selected],Toy::power(0,Toy::selected));
  text(45,h-47,line,19,paper,BODY,0,511);
  for(int i=0;i<=int(split);i++)if(canKit06(i)&&(i||Flight::active())){
