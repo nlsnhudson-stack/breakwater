@@ -14,6 +14,7 @@ struct PropTag {
 #include "mersey_marks.inc"
 namespace Haven {
 constexpr float sea=3480,river=60;
+static V forestSpot;
 static F site(float x,float z,int turn=0,float y=0){
  return F{merseyOrigin+V{x,y,z},1,0,0,0}.sub(0,0,0,turn);
 }
@@ -31,6 +32,8 @@ static float hill(float x,float z){
 #include "mersey_districts.inc"
 #include "mersey_quarters.inc"
 #include "mersey_country.inc"
+#include "mersey_grounds.inc"
+#include "mersey_greens.inc"
 static void terrain(){
  for(int j=-80;j<58;j++)for(int i=-88;i<88;i++){
   if(i==-1||i==0)continue;
@@ -57,9 +60,17 @@ static void terrain(){
   if(beach||tube)continue;
   // Outer hill belts leave the through roads and village terraces at grade.
   if(ab(x)>3300&&ab(z)<2650&&ab(z)>270&&ab(ab(z)-1920)>210&&ab(ab(x)-4020)>190){
-   float edge=mn(mn(ab(x)-3300,ab(ab(x)-4020)-190),mn(ab(z)-270,ab(ab(z)-1920)-210));
-   float h=mn(mn(.28f*edge,.25f*(2650-ab(z))),65+32*sinf(x*.0037f)+21*cosf(z*.0048f)+10*sinf((x+z)*.021f));
-   if(h>.3f)block(x,-.06f,z,60,h,60,tint(0x7d924c,int(s%27)-14));
+   // Eight-metre turf benches follow long, crossing ridgelines. Shade
+   // changes by pasture, not by individual column. Keep roads at grade.
+   for(int a=-3;a<=3;a++)for(int b=-3;b<=3;b++){
+    float u=x+a*(60.f/7),v=z+b*(60.f/7);
+    float edge=mn(mn(ab(u)-3300,ab(ab(u)-4020)-190),mn(ab(v)-270,ab(ab(v)-1920)-210));
+    float h=mn(mn(.216f*edge,.24f*(2650-ab(v))),53+29*sinf(u*.0037f)+17*cosf(v*.0048f)+7*sinf((u+v)*.014f));
+    if(h<.21f)continue;
+    U seed=hash(119*int(u)+743*int(v));
+    block(u,-.053f,v,60.f/7,h,60.f/7,tint(0x798f47,int(s%15)-7));
+    if(seed%211==2)tree(site(u,v,0,h-.053f).item(),seed%79,1.71f);
+   }
   }
  }
  // Stepped limestone outcrops with turf ledges and a broad ascending walk.
@@ -73,5 +84,5 @@ static void terrain(){
  }
 }
 }
-static void generateHaven(){fixture=95000;for(auto& pair:propRows)pair={};Haven::terrain();Haven::roads();Haven::transport();Haven::city();Haven::neighbourhoods();Haven::embankment();Haven::seaside();
+static void generateHaven(){fixture=95000;for(auto& pair:propRows)pair={};Haven::terrain();Haven::roads();Haven::transport();Haven::city();Haven::neighbourhoods();Haven::embankment();Haven::seaside();Haven::grounds();Haven::greens();
  if(out)logline("HAVEN total plots=%d details=%d",Haven::buildingN,Haven::detailRows);}

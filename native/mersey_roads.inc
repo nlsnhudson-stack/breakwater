@@ -76,10 +76,10 @@ static void roads(){
  }
  for(int side=-1;side<=1;side+=2){
   way(site(side*4020,-3840,1),6720,5.4f,false);
-  way(site(side*2100,-2780,1),5660,20,false,true);
+  way(site(side*2100,side<0?-2800.f:-2780.f,1),side<0?5680:5660,20,false,true);
   way(site(side*4020,-3840,side<0?0:2),3300,5.4f,false);
   for(int j=-3;j<=3;j++){
-   boards(site(side*2113,600*j,1),j<0?"M6 NORTH":"M6 SOUTH",0x214c93);
+   boards(site(side*2113,j?600*j:24,1),j<0?"M6 NORTH":"M6 SOUTH",0x214c93);
    boards(site(side*1120,480*j+7),side>0?"A62 DOCKS":"A62 AIRPORT",0x205c43);
   }
  }

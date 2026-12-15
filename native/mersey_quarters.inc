@@ -57,22 +57,6 @@ static void neighbourhoods(){
    float x=side*(60+240*i),z=240*j+120;
    court(x,z,7643*i+29*j+side);
   }
-  for(int i=0;i<5;i++)for(int j=-5;j<=6;j++){
-   float x=side*(300+240*i),z=240*j+120;
-   if(i>3&&j==3)continue;
-   for(int k=-1;k<=1;k+=2){
-    float u=z+60*k;
-    if(side==1&&i==3&&j==3)continue;
-    if(side==-1&&i==2&&j<2)continue;
-    if(side==-1&&i==0)continue;
-    for(int n=0;n<7;n++)tree(site(x-45+n*15,u).item(),i*431+n,1.45f);
-    for(int s=-1;s<=1;s+=2){
-     F hedge=site(x+s*67,u).item();
-     hedge.b(0,-.04f,0,25,.52f,.58f,0x536332,leaf);
-     for(int r=-4;r<=4;r++)hedge.b(r*2.8f,.48f,0,2.83f,.54f,.77f,tint(0x53713a,(r+4)%3*5),leaf);
-    }
-   }
-  }
  }
  // Add connected squares in the inner suburbs and at the station approach.
  for(int i=0;i<4;i++){
@@ -118,6 +102,20 @@ static void seaside(){
    b.b(0,.14f,-1.518f,.84f,2.33f,.12f,cream,wood);
    b.b(.269f,1.11f,-1.63f,.105f,.125f,.112f,brass,metal);
    slope(b,0,2.45f,0,3.49f,.875f,3.49f,.163f,3.48f,0x4c5861,wood);
+  }
+ }
+ for(int j=0;j<6;j++){
+  F walk=site(202+180*j,3448,0,.061f);
+  walks[walkCount++]=walk;
+  for(int k=-5;k<=5;k++){
+   float x=202+180*j+k*16;
+   if(ab(x-780)<37||ab(x-965)<38)continue;
+   F q=site(x,3452,0,.061f);
+   if(!(k%2)){bench(q.item());pot(q.sub(2,0,0).item(),.85f,teal,j+k);}
+   else {lantern(q.item());refuse(q.sub(-1,0,0).item(),false,teal);}
+   F h=site(x,3443,0,.061f);
+   if(!(k%3))Props::stall(h.item(),k+j);
+   else tree(h.item(),j*25+k,1.05f);
   }
  }
  // Close the blank verge between the promenade and hotel row.
