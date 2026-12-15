@@ -60,28 +60,62 @@ static bool merseyVehicleChecks(){
  }
  test(moving>=routeCars*(routeCount-1)&&buses>=routeCount-1,"moving buses and cars",moving);
  test(movingTypes==(1u<<merseyModels)-1,"moving model coverage",__builtin_popcount(movingTypes));
- int slot=merseyModels,i=nRoad+slot,type=18+slot;
- auto& a=states[i];auto& t=Coach::Street::plan(seeds[i].kind);auto& panel=dents[i];
- auto& cells=Coach::Street::Cells::bank[type];int intact=cells.pieces.n;
- auto& twin=Coach::Street::Cells::bank[18+DoubleDeck];int twinSize=twin.pieces.n;
- if(!cells.changed&&numEdits<8130){
+ // Cut one moving actor of every design through the ordinary hit path.
+ // Rewind each cut before testing the next design so no previous release
+ // can satisfy its rigid-body or journal checks.
+ U struck=0;
+ for(int slot=merseyModels;slot<merseySlots;slot++){
+  int i=nRoad+slot;auto& a=states[i];U kind=seeds[i].kind;
+  if(!mersey(kind)||!a.committed||!a.moving||a.hidden||len(a.p-before[slot].p)<=1)continue;
+  int model=design(kind),type=Coach::type06(kind),parked=18+model;
+  if(struck&(1u<<model))continue;
+  if(type!=18+slot||numEdits>8182){test(false,"moving actor or journal capacity",slot);continue;}
+  auto& t=Coach::Street::plan(kind);auto& panel=dents[i];
+  auto& shell=Coach::Street::live(type);auto& cells=Coach::Street::Cells::bank[type];
+  auto& twin=Coach::Street::Cells::bank[parked];
+  if(cells.changed||twin.changed||panel.missing||!(shell.available&(1u<<20))){
+   test(false,"intact traffic and parked pair",slot);continue;
+  }
+  int intact=cells.pieces.n,twinSize=twin.pieces.n;
+  U zones=shell.available,twinZones=twin.shell.available;
+  auto history=CarCuts::past[type],other=CarCuts::past[parked];
+  bool dirty=cells.dirty;State driving=a;
   V side={-a.dir.z,0,a.dir.x},hub=CarCuts::hub(t,0),normal;
   V origin=a.p+a.dir*hub.x+V{0,hub.y,0}-side*(t.w+.77f);float range=2.3f;
-  test(trafficRay(origin,side,range,normal)==i,"moving wheel ray",slot);
-  test(execute({simTick,-100-i,hub,side,6.81f},true)>0,"moving wheel cut",slot);
-  test(!a.committed&&(panel.missing&(1u<<20))&&Phys::bodies.n>rigids,"physical wheel release",slot);
-  execute({simTick,-100-i,{1.f,t.belt+.49f,-t.w},side,5.2f},true);
-  test(cells.changed&&twin.pieces.n==twinSize&&!twin.changed,"sibling isolation",slot);
-  test(panel.crumple[2]>.001f,"side crumple",slot);
-  for(int n=count;n<numEdits;n++)if(edits[n].id==-10||edits[n].id==-11)test(CarCuts::valid(edits[n]),"journal bounds",slot);
+  if(trafficRay(origin,side,range,normal)!=i){test(false,"moving wheel ray",slot);continue;}
+  V contact=localHit(i,origin+side*range);
+  test(len(contact-hub)<t.radius+.11f,"wheel contact",slot);
+  test(execute({simTick,-100-i,contact,side,6.81f},true)>0,"moving wheel cut",slot);
+  test(!a.committed&&(panel.missing&(1u<<20))&&Phys::bodies.n>rigids&&Phys::parts.n>pieces,"physical wheel release",slot);
+  // Narrow two-wheelers lose pieces of the frame. Their width falls
+  // below the side-crumple threshold used for cars.
+  V body=bike(kind)?V{0,.62f,0}:V{.24f,t.belt*.82f,-t.w};
+  test(execute({simTick,-100-i,body,side,5.2f},true)>0&&cells.changed,"body tear",slot);
+  if(!bike(kind))test(panel.crumple[2]>.001f,"side crumple",slot);
+  auto& parkedDamage=dents[nRoad+model];
+  test(twin.pieces.n==twinSize&&!twin.changed&&twin.shell.available==twinZones&&
+       !memcmp(&parkedDamage,&damage[model],sizeof parkedDamage)&&
+       !memcmp(&CarCuts::past[parked],&other,sizeof other),"parked sibling isolation",slot);
+  U released=0;
+  for(int n=count;n<numEdits;n++){
+   auto& e=edits[n];if(e.id!=-10&&e.id!=-11)continue;
+   test(CarCuts::valid(e)&&e.d.z==type,"journal bounds and owner",slot);
+   if(e.id==-11)released|=U(e.energy);
+  }
+  test((released&(1u<<20))&&released==panel.missing,"wheel release record",slot);
+  logline("HAVEN TRAFFIC HIT slot=%d model=%s missing=%x pieces=%d bodies=%d",slot,merseyCarName(model),
+          panel.missing,Phys::parts.n-pieces,Phys::bodies.n-rigids);
   Phys::bodies.n=rigids;Phys::parts.n=pieces;Phys::updateCounts();numEdits=count;
-  Coach::Street::Cells::restore(cells);CarCuts::past[type]={};
-  test(cells.pieces.n==intact,"restore",slot);
+  Coach::Street::Cells::restore(cells);cells.dirty=dirty;CarCuts::past[type]=history;
+  a=driving;panel=damage[slot];eventCount=oldEvents;totalEvents=oldTotal;
+  test(cells.pieces.n==intact&&shell.available==zones,"restore",slot);
+  struck|=1u<<model;
  }
+ test(struck==(1u<<merseyModels)-1,"traffic damage coverage",__builtin_popcount(struck));
  Damage fire={};fire.fire=.12f;fire.wear=.82f;fire.fuel=.58f;fire.count=6;fire.crumple[1]=.71f;
  int result=FireNone;
  for(int j=0;j<1200&&!result;j++)result=stepCarFire06(fire,1.f/60);
- test(result==FireExploded&&fire.disabled&&fire.exploded,"fire progression",slot);
+ test(result==FireExploded&&fire.disabled&&fire.exploded,"fire progression",result);
  for(int j=0;j<streetCars;j++){states[nRoad+j]=before[j];dents[nRoad+j]=damage[j];}
  clockTime=originalTime;user=saved;wheelState=driven;motorChoice=choice;Road::clear();Road::track=journal;
  eventCount=oldEvents;totalEvents=oldTotal;nNear=0;
