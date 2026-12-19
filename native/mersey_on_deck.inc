@@ -51,6 +51,7 @@ static bool ocean(int vessel){return vessel>=Kit::first && vessel<Kit::first+int
 // Walking is continuous in panel space. A deck number is a travel
 // bookmark, not a floor. Collect only nearby surviving panels, including
 // loose ends of split floors, for both lateral and vertical sweeps.
+static bool walkable(const Hull::Frame& f){return f.a*f.c>=.705f;}
 struct Motion {V drift;bool grounded;};
 static Motion motion[2];
 struct Obstacle {V p,h;};
@@ -105,10 +106,10 @@ static void moveFeet(Walker& w,int v,const Hull::Damage& damage,Hull::Cabin::Wat
  Hull::Frame frame(damage,foot.x);
  state.grounded=speed.y<=0&&floor>=foot.y-.005f;
  if(state.grounded){
-  foot.y=floor;speed={};
-  if(jump){speed=frame.undo({0,jumpSpeed06,0});state.grounded=false;}
+  foot.y=floor;if(walkable(frame))speed={};else{speed.y=0;speed=speed*mx(0,1-1.8f*dt);state.grounded=false;}
+  if(jump&&state.grounded){speed=frame.undo({0,jumpSpeed06,0});state.grounded=false;}
  }
- V walk=wish*(3.6f/mx(1,len(wish)));
+ V walk=walkable(frame)?wish*(3.6f/mx(1,len(wish))):V{};
  V gravity=frame.undo({0,-gravity06,0});
  int n=1+int(dt*(len(walk)+len(speed)+2.5f)/.085f);
  float h=dt/n;
@@ -146,7 +147,7 @@ static void moveFeet(Walker& w,int v,const Hull::Damage& damage,Hull::Cabin::Wat
    if(landed){
     if(!state.grounded&&ab(landing-stops[v-Kit::first][w.deck-1].foot.y)>.5f)
      w.deck=nearestDeck(v,{foot.x,landing,foot.z});
-    y=landing;speed={};
+    y=landing;if(walkable(frame))speed={};else speed.y=0;
    }
    state.grounded=landed;
   }

@@ -651,7 +651,7 @@ static bool vesselReadout(int j,int deck,int x,int y,char* title){
  if(!d.count)return false;
  int wet=0;
  for(float water:d.water)if(water>0)++wet;
- float mass=Hull::tonnes(d,U(t)),angle=ab(d.list)*57.29578f;
+ float mass=Hull::aboard(d,v,b.cabins),angle=ab(d.list)*57.29578f;
  char weight[24],heel[36],detail[128];
  if(mass>0&&mass<.1f)sprintf(weight,"<0.1 t");
  else if(mass<10)sprintf(weight,"%.1f t",mass);

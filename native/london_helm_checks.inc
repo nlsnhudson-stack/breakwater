@@ -52,11 +52,18 @@ static void breaches(){
  approach(.88f);
  for(int i=0;i<16;i++)travel(1.f/60,1,0,false,false);
  check(!M::active(),"high lip needs jump");
- for(int i=0;i<60&&!M::active();i++)travel(1.f/60,1,0,false,!i);
+ for(int i=0;i<120&&!M::active();i++){
+  V prev=user.eye;travel(1.f/60,i<36?1:0,0,false,!i);
+  check(len(user.eye-prev)<.13f,"continuous stroke and landing through the cut");
+ }
  logline("LANDING jump active=%d foot=%.3f %.3f %.3f",M::active(),w.foot.x,w.foot.y,w.foot.z);
  check(M::pilot()==j&&w.deck&&ab(w.foot.y-floor)<.05f&&w.foot.z>10.6f,"jump through side onto deck");
  approach(.04f);
- for(int i=0;i<40&&!M::active();i++)travel(1.f/60,1,0,false,false);
+ for(int i=0;i<100&&!M::active();i++){
+  travel(1.f/60,i<32?1:0,0,false,false);
+  if(i%15==0){auto& s=Swim::bath[0];logline("WADE %d y=%.3f z=%.3f stance=%.3f",i,s.anchor.y,s.anchor.z,s.stance);}
+ }
+ logline("LANDING low active=%d foot=%.3f %.3f %.3f",M::active(),w.foot.x,w.foot.y,w.foot.z);
  check(M::pilot()==j&&w.deck&&ab(w.foot.y-floor)<.05f&&w.foot.z>10.6f,"swim directly onto low deck");
  M::release();Swim::reset();b.damage.depth=0;
  for(int seat=0;seat<2;seat++){

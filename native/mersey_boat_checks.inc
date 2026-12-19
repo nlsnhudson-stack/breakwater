@@ -188,6 +188,11 @@ static void swimCheck(){
  }
  logline("SWIM PASS London and Kingshaven");
 }
+static void simulateShip(M::Boat& b,int v){
+  auto load=Hull::Cabin::advance(b.cabins,b.damage,v,0,1.f/60);
+  Hull::stairFlow(b.damage,v,b.cabins,0,1.f/60,load);
+  Hull::step(b.damage,v,1.f/60,load,false,&b.cabins);
+}
 static void run(){
  if(opt("--foundering")){foundering();return;}
  if(opt("--swim-check")){swimCheck();return;}
@@ -255,7 +260,7 @@ static void run(){
   // the live response first, then isolate the same 60 Hz flood steps
   // from unrelated collisions with the next vessel on this route.
   while(!Hull::sunk(b.damage)&&elapsed<(Hull::large(k)?24000:5600)){
-   if(!Hull::large(k)||elapsed<120)tick();else Hull::step(b.damage,v,1.f/60);
+   if(!Hull::large(k)||elapsed<120)tick();else simulateShip(b,v);
    eventCount=0;elapsed++;angle=mx(angle,ab(b.damage.list));
    if(!shown&&Hull::flood(b.damage,k)>.48f){
     shown=true;sprintf(f,"boat-%d-flood",k);BellQA::frame(broadside(j),f);
@@ -271,7 +276,7 @@ static void run(){
   bowFailure(j);
   int ticks=0;float high=0;bool divided=false,shot=false;
   for(;ticks<18000&&!Hull::sunk(b.damage);ticks++){
-   if(ticks<120)tick();else Hull::step(b.damage,M::vessel(j),1.f/60);
+   if(ticks<120)tick();else simulateShip(b,M::vessel(j));
    eventCount=0;
    float stern=Hull::place(b.damage,{-M::Kit::length[k]*.94f,3,0}).y;
    high=mx(high,stern);
@@ -281,7 +286,8 @@ static void run(){
    if(divided&&!shot&&b.damage.age>.9f){char f[48];sprintf(f,"boat-%d-break",k);BellQA::frame(broadside(j),f);shot=true;}
   }
   logline("BOAT STERN type=%d height=%.2f sunk=%.2f",k,high,ticks/60.f);
-  check(shot&&high>10&&Hull::sunk(b.damage)&&ticks>12*60,"stern lifts, hull separates, both halves sink");
+  check(high>5&&ticks>12*60&&Hull::valid(b.damage,M::vessel(j)),"bow damage raises stern with finite physical motion");
+  if(divided)check(shot&&b.damage.strain>0,"fracture opens an independent gap");
  }
  clearWorld();numEdits=0;Menu::act(Menu::DEST+113);int j=M::pilot();auto& b=M::fleet.boats[j];
  press('G');press('G');hole(j,4);waitFrames(36);

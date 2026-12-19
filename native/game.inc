@@ -157,7 +157,7 @@ int ray(V o,V dir,float &dist,V &normal,const Flight::State* skip=nullptr){
 #include "services.inc"
 #include "save06.inc"
 namespace ShipGuest {
- static bool active();static bool join(int);static void reset();static void advance();static Camera view();
+ static bool active();static int slot();static bool join(int);static void reset();static void advance();static Camera view();
  static void recover();static bool driving(int);static void command(int,float&,float&,bool&);
 }
 namespace Swim {static bool floodDeck();}
@@ -498,7 +498,7 @@ void travel(float dt,float fwd,float side,bool boost,bool jump,int who){
  float floor=footing(q,1.0f+ab(user.vy*dt));
  if(!car&&Swim::landOnHull(who,{user.eye.x,foot,user.eye.z},mx(0,-rise),floor))return;
  if(!car&&user.vy<=0&&foot+dt*user.vy<=Swim::datum()+.18f&&foot>Swim::datum()-1.68f&&
-    floor<Swim::datum()-1.12f&&Swim::water(user.eye)){
+    floor<Swim::datum()-.83f&&Swim::region(user.eye)){
   user.eye.y=foot+h+dt*user.vy;
   Swim::enter(who,motion*(n/dt),-user.vy);return;
  }

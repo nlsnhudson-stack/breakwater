@@ -2,13 +2,18 @@
 // room volumes communicate only at door sills and through removed plating.
 namespace Cabin {
 constexpr int limit=64;
-struct Water {float fill[limit];B latch[128];};
+struct Water {float fill[limit];B latch[128];float bow[limit];U separated;};
 struct Load {float volume,roll,pitch;};
 struct Port {int room,other;Breach aperture;};
 struct Plan {
  Room rooms[limit],storeys[6];
  Port ports[128];
  int count,levels,doors;
+ struct Well {V lip;float width,length;};
+ Well wells[24];int nWells;
+ void well(V lip,float width,float length){
+  if(nWells<24)wells[nWells++]={lip,width,length};
+ }
  int add(float a,float b,float y,float z0,float z1,float height){
   rooms[count]={{a,y,z0},{b,y+height,z1}};
   return count++;
@@ -67,11 +72,33 @@ struct Plan {
   }
   return -1;
  }
+ bool importModel(int v){
+  using namespace MarineGeometry;
+  auto* panels=make<Panel>(MarineKit::limit);int n=0;
+  auto& craft=MarineKit::craft(v);
+  for(U j=0;j<craft.count;j++){
+   auto& q=MarineKit::panel(v,j);
+   if(q.mat&(pressureMaterial|closureMaterial))panels[n++]={q.p,q.size*.5f,q.mat};
+  }
+  bool ok=detect(*this,panels,n);dealloc(panels);return ok;
+ }
 };
+static bool bowRoom(const Damage& d,const Plan& layout,int i,float x){
+ const Room& r=layout.rooms[i];
+ return parted(d)&&x>=d.seam&&r.lo.x<d.seam&&r.hi.x>d.seam;
+}
+static float fraction(const Water& w,const Damage& d,const Plan& layout,int i,float x){
+ return w.separated&&bowRoom(d,layout,i,x)?w.bow[i]:w.fill[i];
+}
 static const Plan& plan(int v){
  static Plan plans[MarineKit::oceanCount];
  int k=v-MarineKit::first;auto& p=plans[k];
- if(!p.count)p.build(k);
+ if(!p.count){
+  if(k<4){
+   p.build(k);
+   upperFlights(v,[&](V lip,float width,float length){p.well(lip,width,length);});
+  }else if(!p.importModel(v))fail("Marine room topology");
+ }
  return p;
 }
 // Door leaves slide into the jambs. 1..127 is the travel of a manual
@@ -138,9 +165,9 @@ static float level(const Water& water,const Damage& d,int v,V p,float sea){
  if(v<MarineKit::first)return sea;
  auto& layout=plan(v);int i=layout.find(p);
  if(i<0)return sea;
- if(water.fill[i]<=0)return -500;
- float y=section(d,layout.rooms[i],p.x).level(Frame(d,p.x),water.fill[i]);
- return water.fill[i]>=1?mx(y,sea):y;
+ float q=fraction(water,d,layout,i,p.x);if(q<=0)return -500;
+ float y=section(d,layout.rooms[i],p.x).level(Frame(d,p.x),q);
+ return q>=1?mx(y,sea):y;
 }
 // A cut through the side can reach the sea. A cut through a shared
 // partition communicates with the adjacent room instead. Sample both
@@ -148,7 +175,11 @@ static float level(const Water& water,const Damage& d,int v,V p,float sea){
 template<class F>static void openings(const Plan& layout,const Damage& d,int v,const Water& w,F visit){
  for(int i=0;i<layout.doors;i++){
   Port p=layout.ports[i];
-  if(v!=MarineKit::first+2)p.aperture.width*=travel(w.latch[i]);
+  if(v!=MarineKit::first+2){
+   if(w.latch[i])p.aperture.width*=travel(w.latch[i]);
+   else if(p.other>=0)p.aperture.height=.012f; // ordinary door undercut
+   else continue; // weather-tight exterior closure
+  }
   if(p.aperture.width>0)visit(p);
  }
  for(int i=0;i<layout.count;i++){
@@ -185,7 +216,7 @@ struct Levels {
  const Plan& layout;const Water& w;const Damage& d;
  float at(int i,float x)const{
   if(!parted(d))return surface[i];
-  return section(d,layout.rooms[i],x).level(Frame(d,x),w.fill[i]);
+  return section(d,layout.rooms[i],x).level(Frame(d,x),fraction(w,d,layout,i,x));
  }
  Levels(const Plan& plan,const Water& water,const Damage& damage):layout(plan),w(water),d(damage){
   for(int i=0;i<plan.count;i++){
@@ -197,17 +228,25 @@ struct Levels {
 // Sample both faces of a floor cut. A cut that stops in the floor,
  // or a missing fitting above it, cannot connect two rooms.
 template<class F>static void drains(const Plan& layout,const Damage& d,const Water& water,const Levels& levels,F visit){
+ auto passage=[&](V lip,float width,float length,float reach){
+  int a=layout.find(lip),b=layout.find(lip-V{0,.39f,0});
+  if(a<0||b<0||a==b||lip.y-reach>layout.rooms[b].hi.y)return;
+  if(levels.at(a,lip.x)<levels.at(b,lip.x)){int t=a;a=b;b=t;}
+  if(!fraction(water,d,layout,a,lip.x)||fraction(water,d,layout,b,lip.x)>=1)return;
+  float head=levels.at(a,lip.x)-mx(Frame(d,lip.x).at(lip).y,levels.at(b,lip.x));
+  if(head<=.0001f)return;
+  visit(a,b,lip,width,.61f*width*mn(length,head)*__builtin_sqrtf(19.62f*head));
+ };
+ for(int n=0;n<layout.nWells;n++){
+  auto& w=layout.wells[n];
+  for(int j=0;j<4;j++)passage(w.lip+V{w.length*((j+.5f)*.25f-.5f),0,0},w.width,w.length*.25f,.4f);
+ }
  for(U n=0;n<d.count;n++){
   auto& cut=d.cuts[n];V p=cut.point();float r=cut.radius();
   for(int k=1;k<layout.levels;k++){
    float y=layout.storeys[k].lo.y;
    if(p.y+r<=y||p.y-r>=y-.16f)continue;
-   V lip={p.x,y,p.z};int a=layout.find(lip),b=layout.find(lip-V{0,.39f,0});
-   if(a<0||b<0||a==b||!water.fill[a]||water.fill[b]>=1||p.y-r>layout.rooms[b].hi.y)continue;
-   float head=levels.at(a,p.x)-mx(Frame(d,p.x).at(lip).y,levels.at(b,p.x));
-   if(head<=.001f)continue;
-   float width=mn(1.38f*r,3.f);
-   visit(a,b,lip,width,.61f*width*mn(2*r,head)*__builtin_sqrtf(19.62f*head));
+   passage({p.x,y,p.z},mn(1.38f*r,3.f),2*r,y-p.y+r);
   }
  }
 }
@@ -222,22 +261,35 @@ static Load advance(Water& water,const Damage& d,int v,float sea,float dt){
   latch=B((latch&128)|(n>=127?127:n));
  }
  if(!d.count)return load;
+ if(parted(d)&&!water.separated){
+  for(int i=0;i<layout.count;i++){
+   Room r=layout.rooms[i];
+   if(r.lo.x>=d.seam||r.hi.x<=d.seam)continue;
+   // On rupture intersect the pre-break free surface with both parts.
+   Damage prior={};prior.depth=d.depth;prior.trim=d.trim;prior.list=d.list;
+   Frame old(prior);float y=r.level(old,water.fill[i]);
+   water.bow[i]=section(d,r,r.hi.x).sounding(old).fraction(y);
+   water.fill[i]=section(d,r,r.lo.x).sounding(old).fraction(y);
+  }
+  water.separated=1;
+ }
  if(d.depth+MarineKit::beam[MarineKit::craft(v).type]*ab(d.list)+
     MarineKit::length[MarineKit::craft(v).type]*ab(d.trim)+sea<layout.rooms[0].lo.y*.6f&&!parted(d)){
   bool dry=true;for(float q:water.fill)if(q>0)dry=false;
   if(dry)return load;
  }
  Levels levels(layout,water,d);
- float delta[limit]={};
+ float delta[2*limit]={};
+ auto index=[&](int i,float x){return i+(bowRoom(d,layout,i,x)?limit:0);};
  auto give=[&](int i,float y,float x){
   auto& r=layout.rooms[i];
   auto gauge=section(d,r,x).sounding(Frame(d,x));
-  return (gauge.fraction(y)-water.fill[i])*size(r)-delta[i];
+  return (gauge.fraction(y)-fraction(water,d,layout,i,x))*size(section(d,r,x))-delta[index(i,x)];
  };
  if(v!=MarineKit::first+2)for(int i=0;i<layout.doors;i++){
   if(water.latch[i])continue;
   auto& door=layout.ports[i];V lip=door.aperture.sill;
-  float sill=Frame(d,lip.x).at(lip).y;
+  float sill=lowerLip(door.aperture,Frame(d,lip.x));
   float inside=mx(0,levels.at(door.room,lip.x)-sill);
   float outside=mx(0,(door.other<0?sea:levels.at(door.other,lip.x))-sill);
   // Compare both heads. Two equally flooded rooms do not break a door.
@@ -251,27 +303,31 @@ static Load advance(Water& water,const Damage& d,int v,float sea,float dt){
   float x=hole.sill.x;
   float a=levels.at(i,x),b=j<0?sea:levels.at(j,x);
   if(b<a){float t=b;b=a;a=t;int k=i;i=j;j=k;}
-  if((j>=0&&!water.fill[j])||b<=f.at(hole.sill).y||b-a<.0001f)return;
+  if((j>=0&&!fraction(water,d,layout,j,x))||b<=lowerLip(hole,f)||b-a<.0001f)return;
   float flow=dt*discharge(hole,f,b,a);
   if(i>=0)flow=mn(flow,give(i,b,x));
-  if(j>=0)flow=mn(flow,-give(j,mx(a,f.at(hole.sill).y),x));
+  if(j>=0)flow=mn(flow,-give(j,mx(a,lowerLip(hole,f)),x));
   if(flow<=0)return;
-  if(i>=0)delta[i]+=flow;
-  if(j>=0)delta[j]-=flow;
+  if(i>=0)delta[index(i,x)]+=flow;
+  if(j>=0)delta[index(j,x)]-=flow;
  });
  drains(layout,d,water,levels,[&](int a,int b,V lip,float,float rate){
   float y=Frame(d,lip.x).at(lip).y;
   float flow=mn(rate*dt,mn(-give(a,mx(y,levels.at(b,lip.x)),lip.x),give(b,levels.at(a,lip.x),lip.x)));
-  if(flow>0){delta[a]-=flow;delta[b]+=flow;}
+  if(flow>0){delta[index(a,lip.x)]-=flow;delta[index(b,lip.x)]+=flow;}
  });
  for(int i=0;i<layout.count;i++){
-  auto& r=layout.rooms[i];
-  float capacity=size(r);
-  float q=water.fill[i]=clamp(water.fill[i]+delta[i]/capacity,0,1);
-  if(!q)continue;
-  V mid=(r.lo+r.hi)*.5f;
-  float volume=q*capacity;
-  load.volume+=volume;load.roll+=volume*mid.z;load.pitch-=volume*mid.x;
+  auto& whole=layout.rooms[i];bool split=bowRoom(d,layout,i,whole.hi.x);
+  for(int side=0;side<=(split?1:0);side++){
+   Room r=section(d,whole,side?whole.hi.x:whole.lo.x);
+   float capacity=size(r);if(capacity<=0)continue;
+   float& q=side?water.bow[i]:water.fill[i];
+   q=clamp(q+delta[i+side*limit]/capacity,0,1);
+   if(!q)continue;
+   V mid=(r.lo+r.hi)*.5f;
+   float volume=q*capacity;
+   load.volume+=volume;load.roll+=volume*mid.z;load.pitch-=volume*mid.x;
+  }
  }
  return load;
 }

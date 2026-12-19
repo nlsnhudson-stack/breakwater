@@ -108,7 +108,10 @@ static void run(){
  user.eye=M::at(b,arrival.foot+V{0,.31f,0});
  V uphill=-M::Helm::right(b.m.dir);
  user.yaw=atan2f(uphill.x,-uphill.z);
- travel(1.f/60,1,0,false,true,0);
+ for(int n=0;n<90&&!M::active();n++){
+  V prior=user.eye;travel(1.f/60,0,0,false,false,0);
+  check(len(user.eye-prior)<.08f,"gradual support without a boarding snap");
+ }
  check(M::pilot()==j&&M::fleet.seat.walk.deck==arrival.deck,"swimmer climbs onto heeled deck");
  V landed=M::fleet.seat.walk.foot;
  check(len(user.eye-M::at(b,landed+V{0,1.61f,0}))<.003f&&len(landed-arrival.foot)<1.1f,"local slope footing");

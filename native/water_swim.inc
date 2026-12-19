@@ -9,8 +9,8 @@ struct Swimmer {
  int hull;
  V anchor;
  bool submerged;
- bool jumping;
- float launch;
+ bool jumping,riding;
+ float launch,kick,stance;
 };
 static Swimmer bath[2];
 static void reset(){bath[0]=bath[1]={};}
@@ -35,13 +35,16 @@ static float swell(V p,float t){
 }
 // Same footprint as a walker. Use the cut Thames banks and living quay
 // geometry, never a sea plane under the whole city or under other maps.
-static bool water(V p){
+static bool region(V p){
  if(!M::enabled())return false;
  if(merseyMode){
   V q=p-merseyOrigin;
   if(!M::Lines::navigable(q.x,q.z))return false;
  }else if(!M::Helm::thames(p))return false;
- return !overlap({p.x,datum()-.25f,p.z},{soleWidth,.87f,soleWidth});
+ return true;
+}
+static bool water(V p){
+ return region(p)&&!overlap({p.x,datum()-.25f,p.z},{soleWidth,.87f,soleWidth});
 }
 static bool drop(V p){
  if(!water(p)||p.y<datum()-.2f)return false;
@@ -58,10 +61,9 @@ static void enter(int seat,V velocity,float speed){
  s={};s.wet=true;s.entry=p;s.impact=clamp(speed*.077f,.18f,1);
  s.velocity=velocity*(mn(1,3.3f/mx(.01f,len(velocity))));
  // Let the first part of the fall carry through the surface.
- user.eye.y=datum()+clamp(user.eye.y-datum(),.29f,1.61f);
  user.v=0;user.vy=-clamp(speed*.55f,1.3f,7.5f);user.grounded=false;
  fallMotion06[seat]={};walkEase06[seat]=0;s.eye=lastFallEye06[seat]=user.eye;
- if(speed>1)notice(seat?"Swim    /    U   Climb out":"Swim    /    Shift   Fast     Space   Jump or climb out");
+ if(speed>1)notice(seat?"Swim    /    U   Rise or jump":"Swim    /    Shift   Fast     Space   Rise or jump");
 }
 // The same separation and wash for scheduled traffic and piloted ships.
 // An oriented waterline envelope keeps the player outside passing hulls.
@@ -102,26 +104,6 @@ static V contact(V& p,V& velocity,bool* occupied=nullptr){
  }
  return wash/mx(1,len(wash));
 }
-// Climb only a nearby lip with a clear rise and landing. A bridge deck
-// overhead or a railing in the path cannot serve as a remote exit.
-static bool climb(int seat,V dir,bool jump){
- float sea=datum(),reach=jump?1.18f:.84f;
- V start=user.eye;start.y=sea;
- V end=start+dir*reach;
- float high=jump?(merseyMode?2.15f:4.44f):1.36f;
- float y=level(end+V{0,high,0},high+.95f);
- if(y<sea-.94f||y>sea+high)return false;
- V h={soleWidth,.85f,soleWidth};
- if(!overlap(start+dir*.53f,{.18f,.53f,.18f})&&y>sea+1.5f)return false;
- if(y>sea&&overlap(start+V{0,(y-sea)*.5f+.91f,0},{.24f,(y-sea)*.5f+.83f,.24f}))return false;
- for(int i=1;i<=6;i++){
-  V p=start+dir*(reach*i/6);p.y=y+.89f;
-  if(overlap(p,h))return false;
- }
- end.y=y+1.692f;user.eye=lastFallEye06[seat]=end;user.vy=0;user.grounded=true;
- bath[seat]={};walkEase06[seat]=0;fallMotion06[seat]={};
- return true;
-}
 constexpr float sprintSwim=1.4f;
 constexpr float swimGain=1.25f;
 // Jump is an input edge. Held ascent or surfacing from below cannot
@@ -129,7 +111,9 @@ constexpr float swimGain=1.25f;
 // contact solver for the entire arc, including over a moving deck.
 static void launch(Swimmer& s,float surface){
  float head=user.eye.y-surface;
- if(s.jumping||head<0||head>.63f)return;
+ if(s.jumping||s.stance>0)return;
+ if(head<0){s.kick=mx(s.kick,3.8f);return;}
+ if(head>1.52f)return;
  s.jumping=true;s.launch=jumpSpeed06;s.velocity.y=0;user.vy=0;
 }
 static float airborne(Swimmer& s,float dt){
@@ -146,67 +130,20 @@ static bool move(int seat,float dt,V wish,bool fast,bool jump){
  auto& s=bath[seat];
  if(!current(seat,user)){
   s={};
-  if(user.grounded||user.eye.y>datum()+1.53f||!water(user.eye))return false;
-  if(!streetMode&&user.eye.y<datum()-.1f){
+  if(user.grounded||!region(user.eye)||user.eye.y>datum()+1.53f||
+     (!water(user.eye)&&user.eye.y>=datum()-.1f&&level(user.eye,3)>datum()-.83f))return false;
+  if(user.eye.y<datum()-.1f){
    s.eye=user.eye;s.wet=s.submerged=true;s.entry={user.eye.x,datum(),user.eye.z};
-  }else if(user.eye.y>=datum()-.1f)enter(seat,{},0);
-  else return false;
+  }else enter(seat,{},0);
  }
  M::sync(simTick);
- V dir=norm(wish);
  float input=mn(1,len(wish));
  s.age+=dt;
  s.pace+=(input-s.pace)*(1-expf(-5*dt));
  s.phase+=(2.15f+s.pace*(fast?4.2f:2.65f))*dt;
  if(s.phase>M::Helm::tau)s.phase-=M::Helm::tau;
  float kick=1+.095f*sinf(s.phase*2);
- if(!streetMode&&escape(seat,dt,wish,fast,jump,kick))return true;
- V target=dir*(input*(fast?3.4f*sprintSwim:1.94f)*swimGain*kick);
- target+=contact(user.eye,s.velocity);
- s.velocity+=(target-s.velocity)*(1-expf(-3.9f*dt));
- if(jump&&!s.jumping){
-  if(climb(seat,input>.01f?dir:forward(user.yaw),true))return true;
-  launch(s,datum());
- }
- int steps=1+int(len(s.velocity)*dt/.1f);
- V delta=s.velocity*(dt/steps);
- for(int i=0;i<steps;i++)for(int a=0;a<2;a++){
-  V dx=a?V{0,0,delta.z}:V{delta.x,0,0};
-  if(dot(dx,dx)<1.e-12f)continue;
-  V q=user.eye+dx;
-  if(water(q))user.eye=q;
-  else{
-   if(!s.jumping&&dot(dx,dir)>0&&climb(seat,norm(dx),false))return true;
-   if(a)s.velocity.z=0;else s.velocity.x=0;
-  }
- }
- contact(user.eye,s.velocity);
- // Damped heave with a camera safety margin above displaced crests.
- float crest=swell(user.eye,simTick/60.f);
- float aim=datum()+.31f+.72f*crest+.032f*sinf(s.phase*2);
- if(s.jumping){
-  float dy=airborne(s,dt);
-  int n=1+int(ab(dy)/.07f);
-  for(int i=0;i<n;i++){
-   V q=user.eye+V{0,dy/n,0};
-   if(overlap(q,{swimRadius,swimRadius,swimRadius})){
-    if(dy>0)s.launch=0;else s.jumping=false;
-    break;
-   }
-   user.eye=q;
-  }
-  splash(s,aim);s.eye=lastFallEye06[seat]=user.eye;
-  return true;
- }
- int sub=1+int(dt*90);float h=dt/sub;
- for(int i=0;i<sub;i++){
-  user.vy+=((aim-user.eye.y)*85-15*user.vy)*h;
-  user.eye.y+=user.vy*h;
-  float low=datum()+mx(.162f,.164f+crest);
-  if(user.eye.y<low){user.eye.y=low;user.vy=mx(0,user.vy);}
- }
- s.eye=lastFallEye06[seat]=user.eye;
- return true;
+ return stroke(seat,dt,wish,fast,jump,kick);
 }
 static bool overboard(int j){
  if(!M::enabled()||U(j)>=U(M::total()))return false;

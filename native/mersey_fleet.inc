@@ -58,6 +58,8 @@ struct Seat {
 };
 struct Fleet {Seat seat;Boat boats[capacity];};
 static Fleet fleet,checkpoint;
+struct SleepState {int ticks,quiet;bool sleeping;float bed;U cuts;};
+static SleepState sleepState[capacity];
 // The gone flag retires steering, shipping traffic and wakes. Keep the
 // cut geometry in its final pose for a diver without creating a new hull.
 static bool wreck(int j){
@@ -67,7 +69,7 @@ static bool wreck(int j){
 }
 static float reach(int j){
  auto& d=fleet.boats[j].damage;
- float extra=Hull::parted(d)?mx(d.end[0].draft,d.end[1].draft)+ab(d.seam)+ab(d.hinge)+12.f:d.depth;
+ float extra=Hull::parted(d)?mx(ab(d.end[0].draft),ab(d.end[1].draft))+ab(d.seam)+ab(d.hinge)+d.strain:ab(d.depth);
  return Kit::length[type(j)]+Kit::height[type(j)]+extra+6.f;
 }
 static int stamp=-1;
@@ -89,13 +91,13 @@ static bool inHaven;
 static void region(bool haven){
  if(inHaven==haven)return;
  release();Fleet previous=fleet;fleet=inactive;inactive=previous;
- inHaven=haven;stamp=-1;Hull::clear();
+ inHaven=haven;stamp=-1;Hull::clear();memset(sleepState,0,sizeof sleepState);
 }
 static void reset(){
  release();
  // The non-marine maps borrow London's storage without owning it.
  if(enabled())fleet={};
- stamp=-1;Hull::clear();
+ stamp=-1;Hull::clear();memset(sleepState,0,sizeof sleepState);
 }
 static Helm::Motion scheduled(int j,int tick){
  if(!merseyMode)return Thames::scheduled(j,tick);
@@ -184,6 +186,7 @@ static int trace(V o,V d,float& limit,V& normal,bool ignoreDriver=false){
 static bool cut(int j,V q,float radius){
  if(!enabled()||replay||U(j)>=U(total()))return false;
  auto& b=fleet.boats[j];int v=vessel(j);
+ sleepState[j]={};
  bool door=Hull::Cabin::breakDoor(b.cabins,v,Hull::local(b.damage,q),radius);
  if(!Hull::hit(b.damage,v,q,radius,wreck(j))){
   if(door){b.freeHull=1;++toolHits;Audio::marineHit(b.m.p+xyz(b,q),.32f,Helm::mass(v));}
@@ -397,7 +400,7 @@ static void pair(int i,int j,Helm::Motion* before=nullptr){
  auto radius=[](int type,const Hull::Damage& damage){
   float reach=Kit::length[type]+Kit::beam[type];
   if(damage.count)reach+=Kit::height[type]+4;
-  if(Hull::parted(damage))reach+=ab(damage.hinge)+ab(damage.seam)+11;
+  if(Hull::parted(damage))reach+=ab(damage.hinge)+ab(damage.seam)+damage.strain;
   return reach;
  };
  float range=radius(ta,a.damage)+radius(tb,b.damage);
@@ -438,8 +441,8 @@ static void pair(int i,int j,Helm::Motion* before=nullptr){
  if(before)before[i].dir=before[j].dir={}; // A correction ends the original path.
  V n=contact.n;float depth=contact.depth;
  float closing=dot(velocity(a)-velocity(b),n);
- float m=Helm::mass(vessel(i))+Hull::tonnes(a.damage,ta);
- float M=Helm::mass(vessel(j))+Hull::tonnes(b.damage,tb),share=M/(m+M);
+ float m=Helm::mass(vessel(i))+Hull::aboard(a.damage,vessel(i),a.cabins);
+ float M=Helm::mass(vessel(j))+Hull::aboard(b.damage,vessel(j),b.cabins),share=M/(m+M);
  auto slide=[&](Boat& q,V shift,int v,const BerthContact::Tree& tree){
   auto test=q.m;test.p+=shift;
   if(Helm::clear(test,v,q.damage.count?tree.plates():Helm::Plates{}))q.m.p=test.p;
@@ -461,6 +464,7 @@ static void follow(){
  user.eye=station(j);user.yaw=atan2f(b.m.dir.x,-b.m.dir.z)+(seat.walk.deck?seat.walk.yaw:seat.offset);
  user.pitch=seat.walk.deck?seat.walk.pitch:seat.pitch;user.mode=0;user.grounded=false;user.v=user.vy=0;
 }
+#include "marine_scheduler.inc"
 static void advance(){
  if(!enabled())return;
  constexpr float dt=1.f/60;
@@ -470,24 +474,22 @@ static void advance(){
  Helm::Motion before[capacity];
  for(int j=0;j<total();j++)before[j]=fleet.boats[j].m;
  sync(simTick+1);
+ MarineJobs::schedule();
  for(int j=0;j<total();j++){
   auto& b=fleet.boats[j];if(!b.freeHull)continue;
-  bool resting=Hull::sunk(b.damage);
+  bool resting=MarineJobs::resting[j];
   if(resting&&(!wreck(j)||!OnDeck::ocean(vessel(j))))continue;
   if(b.delay)b.delay--;
   int v=vessel(j);
   bool driving=j==pilot()&&!fleet.seat.walk.deck;
-  bool whole=!Hull::parted(b.damage);
-  float water=Hull::flood(b.damage,type(j));
-  auto load=Hull::Cabin::advance(b.cabins,b.damage,v,Helm::waterline()-b.m.p.y,dt);
-  Hull::stairFlow(b.damage,v,b.cabins,Helm::waterline()-b.m.p.y,dt,load);
-  Hull::step(b.damage,v,dt,load,resting);
+  bool whole=MarineJobs::whole[j];
   if(resting)continue;
   if(Hull::sunk(b.damage)||(whole&&Hull::parted(b.damage)))Hull::Flotsam::release(b.damage,v,model(b),b.m.speed);
-  entering[j]=clamp((Hull::flood(b.damage,type(j))-water)*720.f,0,1);
+
   if(whole&&Hull::parted(b.damage))
    Audio::marineHit(b.m.p+xyz(b,{b.damage.seam,0,0}),1,Helm::mass(v),true);
   if(!Hull::sunk(b.damage)){
+   if(sleepState[j].sleeping&&!driving&&!ShipGuest::driving(j)&&ab(b.m.speed)+ab(b.m.yaw)+ab(b.m.sway)<.0001f)continue;
    Helm::Plates plates={};
    if(b.damage.count){
     BerthContact::one.build(b,v);
@@ -499,6 +501,7 @@ static void advance(){
    ShipGuest::command(j,drive,turn,stop);
    auto hit=Helm::step(b.m,v,drive,turn,stop,
                        Hull::power(b.damage,type(j)),dt,wet,plates);
+   if(b.damage.count&&Hull::large(type(j)))b.m.p.y=Helm::waterline();
    if(hit.speed>0){before[j].dir={};crash(j,hit.local,hit.speed);}
   }
  }
@@ -506,7 +509,7 @@ static void advance(){
   for(int j=0;j<total();j++)if(i!=j&&(j>i||!fleet.boats[j].freeHull))pair(i,j,before);
  for(int j=0;j<total();++j){
   auto& b=fleet.boats[j];
-  if(b.damage.count)Hull::Flotsam::hull(b.damage,vessel(j),model(b),b.m.speed,dt,&b.cabins);
+  if(b.damage.count&&!sleepState[j].sleeping)Hull::Flotsam::hull(b.damage,vessel(j),model(b),b.m.speed,dt,&b.cabins);
   if(Hull::Flotsam::count&&!Hull::sunk(b.damage))Hull::Flotsam::wake(model(b),vessel(j),b.m.speed,dt);
  }
  if(!merseyMode)Thames::publish();
@@ -598,7 +601,8 @@ static bool read(H f,const char* path){
  if(slots!=U(total())&&!legacy)return false;
  // Four-hold snapshots predate both the crack history and middle pair.
  constexpr U extra=9*sizeof(float);
- constexpr U priorSize=sizeof(Boat)-extra,oldSize=priorSize-sizeof(Hull::Cabin::Water);
+ constexpr U legacySize=__builtin_offsetof(Boat,cabins)+__builtin_offsetof(Hull::Cabin::Water,bow);
+ constexpr U priorSize=legacySize-extra,oldSize=priorSize-__builtin_offsetof(Hull::Cabin::Water,bow);
  bool oldest=header[1]==sizeof(Seat)+slots*oldSize;
  if(oldest||header[1]==sizeof(Seat)+slots*priorSize){
   if(!get(f,&checkpoint.seat,sizeof(Seat)))return false;
@@ -610,6 +614,9 @@ static bool read(H f,const char* path){
    if(Hull::large(type(j)))for(int s=0;s<2;s++)
     d.water[4+s]=(-Hull::aftWall*d.water[2*s]+Hull::foreWall*d.water[2*s+1])/(Hull::foreWall-Hull::aftWall);
   }
+ }else if(header[1]==sizeof(Seat)+slots*legacySize){
+  if(!get(f,&checkpoint.seat,sizeof(Seat)))return false;
+  for(U j=0;j<slots;j++)if(!get(f,&checkpoint.boats[j],legacySize))return false;
  }else if(header[1]!=sizeof(Seat)+slots*sizeof(Boat)||!get(f,&checkpoint,header[1]))return false;
  if(!Save06::atPayloadEnd(f,path))return false;
  auto& s=checkpoint.seat;
@@ -623,6 +630,12 @@ static bool read(H f,const char* path){
     !validWalker(s.walk,s.driver?vessel(s.driver-1):0))return false;
  for(int j=0;j<int(slots);j++){
   auto& b=checkpoint.boats[j];int v=vessel(j);
+  if(header[1]!=sizeof(Seat)+slots*sizeof(Boat)&&Hull::parted(b.damage)){
+   b.damage.strain=mn(11.f,1.22f*b.damage.age);b.damage.bias=0;
+   b.cabins.separated=1;memcpy(b.cabins.bow,b.cabins.fill,sizeof b.cabins.fill);
+  }
+  if(b.cabins.separated>1)return false;
+  for(float q:b.cabins.bow)if(!(q>=0&&q<=1))return false;
   for(float q:b.cabins.fill)if(!(q>=0&&q<=1))return false;
   if(U(b.freeHull)>1||U(b.delay)>20||!Hull::valid(b.damage,v))return false;
   if(!b.freeHull&&(s.driver==j+1||b.damage.count||Hull::sunk(b.damage)))return false;

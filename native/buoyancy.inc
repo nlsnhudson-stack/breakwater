@@ -13,6 +13,18 @@ static float contents(const Damage& d,U type){
 }
 static float flood(const Damage& d,U type){return clamp(contents(d,type)/volume[type],0,1);}
 static float tonnes(const Damage& d,U type){return contents(d,type)*density;}
+static float aboard(const Damage& d,int vessel,const Cabin::Water& w){
+ U t=MarineKit::craft(vessel).type;if(!large(t))return tonnes(d,t);
+ if(!d.count)return 0;
+ auto& profile=MarineGeometry::profile(vessel);auto& plan=Cabin::plan(vessel);
+ float result=0;
+ for(int i=0;i<6;i++)result+=d.water[i]*profile.hold[i].capacity;
+ for(int i=0;i<plan.count;i++){
+  auto r=plan.rooms[i];result+=Cabin::size(Cabin::section(d,r,r.lo.x))*w.fill[i];
+  if(Cabin::bowRoom(d,plan,i,r.hi.x))result+=Cabin::size(Cabin::section(d,r,r.hi.x))*Cabin::fraction(w,d,plan,i,r.hi.x);
+ }
+ return result*density;
+}
 // Effective waterplane area per class, from the floodable plan and its
 // sealed shoulders. Open launches carry less reserve than twin pontoons.
 // These are game tuning factors, not real vessel stability specifications.
@@ -35,7 +47,7 @@ static void transfer(Damage& d,U type,const Skin& m,const Frame& f,float dt){
   auto ga=room(d,type,a).sounding(f),gb=room(d,type,b).sounding(f);
   float ya=ga.level(d.water[a]),yb=gb.level(d.water[b]);
   if(ya<yb){int i=a;a=b;b=i;auto g=ga;ga=gb;gb=g;float y=ya;ya=yb;yb=y;}
-  float sill=f.at(hole.sill).y;
+  float sill=lowerLip(hole,f);
   if(ya<=sill||ya-yb<.0001f||d.water[b]>=1)continue;
   float ca=capacity(type,a),cb=capacity(type,b);
   float available=ca*(d.water[a]-ga.fraction(sill));
@@ -64,11 +76,11 @@ static V fault(U type,int wall,float t){
  float y=h.floor+(h.roof-h.floor)*(.27f+.034f*t+meander*.12f);
  return {centre?middle+along:endX(type,i),y,centre?0:side+along};
 }
-static void pressure(Damage& d,int vessel,const Frame& f,const Skin& m,U type,float dt=1.f/30){
+static void pressure(Damage& d,int vessel,const Frame& f,const Skin& m,U type,float dt=1.f/30,const float* measured=nullptr){
  if(d.count>=maxCuts)return;
  auto& h=holds[type];float height=h.roof-h.floor;
  float y[6];
- for(int i=0;i<bays(type);i++)y[i]=room(d,type,i).level(f,d.water[i]);
+ for(int i=0;i<bays(type);i++)y[i]=measured?measured[i]:room(d,type,i).level(f,d.water[i]);
  for(int wall=0;wall<walls(type);wall++){
   bool centre=longitudinal(wall);
   if(centre&&h.inner>0)continue;
@@ -81,11 +93,11 @@ static void pressure(Damage& d,int vessel,const Frame& f,const Skin& m,U type,fl
   for(int n=-1;n<=1;n++){
    V strip=base;
    (centre?strip.x:strip.z)+=n*breadth/3;
-   float floor=f.at(strip).y;
+   float floor=f.at(strip).y+mn(0,height*f.c*f.a);
    auto load=[&](int k){
     if(d.water[k]<=0)return 0.f;
-    float head=mx(0,y[k]-floor),wet=mn(height,head/mx(.02f,f.c*f.a));
-    return wet*(head-.5f*wet*f.c*f.a);
+    float head=mx(0,y[k]-floor),wet=mn(height,head/mx(.02f,ab(f.c*f.a)));
+    return wet*(head-.5f*wet*ab(f.c*f.a));
    };
    net+=ab(load(a)-load(b));
   }
@@ -108,145 +120,139 @@ static void pressure(Damage& d,int vessel,const Frame& f,const Skin& m,U type,fl
   if(solid(d,vessel,p)&&hit(d,vessel,f.at(p),r))return;
  }
 }
-// Exchange only at the stair lip. A sealed room above the hold can be
-// below sea level without feeding water down its stairs.
-static void stairFlow(Damage& d,int v,Cabin::Water& w,float sea,float dt,Cabin::Load& load){
- U type=MarineKit::craft(v).type;
- if(!large(type)||!d.count||parted(d))return;
- auto& layout=Cabin::plan(v);Frame f(d);
- auto& panels=skin(d,v);
- for(int n=0;n<6+panels.hatches;n++){
-  const Breach* hole=n>=6?&panels.hatch[n-6]:nullptr;
-  int i=hole?hole->cell:n;
-  V hatch=hole?hole->sill:stairHatch(v,i);
-  int j=layout.find(hatch);
-  if(j>=0&&!w.fill[j]&&d.water[i]<.5f)continue;
-  float sill=f.at(hatch).y;
-  auto gauge=room(d,type,i).sounding(f);
-  float below=mx(sill,gauge.level(d.water[i])),above=sea;
-  float cap=capacity(type,i);
-  if(j>=0)above=layout.rooms[j].level(f,w.fill[j]);
-  above=mx(sill,above);
-  if(ab(above-below)<.001f)continue;
-  float head=ab(above-below);
-  float area=hole?hole->width*mn(hole->height,head):stairWidth(v,i)*mn(1.6f,head);
-  float flow=.60f*area*__builtin_sqrtf(19.62f*head)*dt;
-  float vol=above>below?mn(flow,cap*mx(0,gauge.fraction(above)-d.water[i])):
-                         -mn(flow,cap*mx(0,d.water[i]-gauge.fraction(above)));
-  if(j>=0){
-   auto& r=layout.rooms[j];float size=Cabin::size(r);
-   float limit=(w.fill[j]-r.sounding(f).fraction(below))*size;
-   vol=clamp(vol,mn(0,limit),mx(0,limit));
-   w.fill[j]=clamp(w.fill[j]-vol/size,0,1);
-   V mid=(r.lo+r.hi)*.5f;
-   load.volume-=vol;load.roll-=vol*mid.z;load.pitch+=vol*mid.x;
+namespace G=MarineGeometry;
+static float holdLevel(const Damage& d,int v,int i){
+ auto& s=G::profile(v).hold[i];return G::level(s,Frame(d,s.centroid.x),d.water[i]);
+}
+static float ingress(const Damage& d,const Skin& m,int i,float sea,float y){
+ float rate=0;
+ for(int k=0;k<m.leaks;k++){
+  auto& q=m.leak[k];if(q.cell==i)rate+=discharge(q,Frame(d,q.sill.x),sea,y);
+ }
+ if(parted(d)){
+  auto& s=G::profile(m.vessel).hold[i];Room r=s.bounds;
+  if(ab(r.lo.x-d.seam)<.1f||ab(r.hi.x-d.seam)<.1f){
+   Breach mouth={{d.seam,r.lo.y,(r.lo.z+r.hi.z)*.5f},r.hi.y-r.lo.y,r.hi.z-r.lo.z};
+   rate+=discharge(mouth,Frame(d,s.centroid.x),sea,y);
   }
-  d.water[i]=clamp(d.water[i]+vol/cap,0,1);
+ }
+ return rate;
+}
+// Route spill through real openings. A completely waterlogged hold can
+// transmit sea pressure through a submerged inlet. Budget this source once
+// per hold so multiple stairways cannot each receive the full inlet flow.
+static void stairFlow(Damage& d,int v,Cabin::Water& w,float sea,float dt,Cabin::Load& load){
+ U t=MarineKit::craft(v).type;
+ if(!large(t)||!d.count)return;
+ auto& layout=Cabin::plan(v);auto& m=skin(d,v);auto& model=G::profile(v);
+ float forced[6]={};
+ for(int n=0;n<6+m.hatches;n++){
+  const Breach* hole=n>=6?&m.hatch[n-6]:nullptr;
+  int i=hole?hole->cell:n;V lip=hole?hole->sill:stairHatch(v,i);
+  int j=layout.find(lip);auto& s=model.hold[i];
+  if(parted(d)&&(lip.x>=d.seam)!=(s.centroid.x>=d.seam))continue;
+  float& q=d.water[i];float exterior=0;
+  float& fill=j<0?exterior:Cabin::bowRoom(d,layout,j,lip.x)?w.bow[j]:w.fill[j];
+  if(!q&&j>=0&&!fill)continue;
+  Frame f(d,lip.x);
+  float sill=f.at(lip).y;
+  if(hole)sill-=.5f*(ab(f.s)*hole->width+ab(f.b*f.c)*hole->height);
+  else sill-=2*ab(f.s);
+  Room r=j>=0?Cabin::section(d,layout.rooms[j],lip.x):Room{{0,0,0},{1,1,1}};
+  float cap=Cabin::size(r);
+  float above=mx(sill,j<0?sea:r.level(f,fill));
+  float below=mx(sill,holdLevel(d,v,i));
+  float area=hole?hole->width:stairWidth(v,i),length=hole?hole->height:1.6f;
+  auto flow=[&](float head){return dt*.61f*area*mn(length,head)*__builtin_sqrtf(19.62f*head);};
+  float vol=0;
+  if(above>below&&q<1){
+   vol=mn(flow(above-below),s.capacity*mx(0,G::fraction(s,f,above)-q));
+   if(j>=0)vol=mn(vol,cap*mx(0,fill-r.sounding(f).fraction(below)));
+  }else if(j>=0&&fill<1){
+   if(below>above){
+    vol=-mn(flow(below-above),mn(s.capacity*mx(0,q-G::fraction(s,f,above)),
+                                 cap*mx(0,r.sounding(f).fraction(below)-fill)));
+   }else if(q>=.999999f&&sea>above){
+    float source=mx(0,dt*ingress(d,m,i,sea,above)-forced[i]),out=flow(sea-above);
+    float supply=source*out/mx(.000001f,__builtin_sqrtf(source*source+out*out));
+    vol=-mn(supply,cap*mx(0,r.sounding(f).fraction(sea)-fill));
+    forced[i]-=vol;
+    if(vol<0){fill=mn(1,fill-vol/cap);load.volume-=vol;continue;}
+   }
+  }
+  if(vol==0)continue;
+  q=clamp(q+vol/s.capacity,0,1);
+  if(j>=0){
+   fill=clamp(fill-vol/cap,0,1);
+   load.volume-=vol;load.roll-=vol*lip.z;load.pitch+=vol*lip.x;
+  }
  }
 }
-// Balance added weight and its two moments against the buoyancy of the
-// waterplane. Its second moments provide the restoring arms for list and
-// trim. A broad beam resists rolling while a long hull resists pitching.
-static void settle(Damage& d,U type,float h,float inertia,float half,float beam,Cabin::Load cabins){
- const auto& box=holds[type];
- float area=planeArea(type),load=contents(d,type)+cabins.volume,rise=load/area;
- float roll=cabins.roll,pitch=cabins.pitch,loose=0;
- float cx=.5f*(box.bow+box.aft);
- for(int i=0;i<bays(type);i++){
-  float q=d.water[i],v=capacity(type,i)*q;
-  float x=.5f*(startX(type,i)+endX(type,i))-cx;
-  float z=(starboard(i)?1.f:-1.f)*.5f*(box.outer+box.inner);
-  roll+=v*z;pitch-=v*x;
-  loose+=capacity(type,i)*(4*q*(1-q));
+static void floodHolds(Damage& d,int vessel,const Skin& m,float dt,float sea){
+ auto& model=G::profile(vessel);U type=MarineKit::craft(vessel).type;
+ float y[6];
+ for(int i=0;i<6;i++){
+  const auto& s=model.hold[i];Frame f(d,s.centroid.x);
+  y[i]=G::level(s,f,d.water[i]);
+  float rate=ingress(d,m,i,sea,y[i]);
+  if(rate==0)continue;
+  float diff=G::fraction(s,f,sea)-d.water[i];
+  d.water[i]=clamp(d.water[i]+clamp(rate*dt/s.capacity,mn(0,diff),mx(0,diff)),0,1);
  }
- // Free surfaces in partly filled spaces reduce transverse stability.
- float stability=1-.21f*loose/volume[type];
- // The separated floats of a clipper support the load farther
- // outboard. Integrate z² over [inner,beam] instead of across the gap.
- float rollArm=beam*beam+beam*box.inner+box.inner*box.inner;
- float wantList=clamp(roll*3/(area*rollArm*stability),-.98f,.98f);
- float wantTrim=clamp(pitch*3/(area*half*half),-.45f,.45f);
- auto damp=[&](float& value,float& speed,float goal,float frequency){
-  float w=frequency/inertia;
-  speed+=h*(w*w*(goal-value)-1.65f*w*speed);value+=speed*h;
- };
- damp(d.list,d.rollRate,wantList,2.35f);
- damp(d.trim,d.trimRate,wantTrim,1.93f);
- // Added displacement grows with draft until all sealed freeboard is
- // under water. Once exhausted, excess tonnes accelerate the hull down
- // against drag. A balanced hull has no residual downward acceleration.
- if(rise<=deck[type]||d.depth<deck[type]){
-  damp(d.depth,d.down,rise,2.48f);
- }else{
-  float excess=(load-area*deck[type])*density;
-  float gravity=9.81f*excess/(Helm::hulls[type].tonnes+load*density);
-  d.down+=h*(gravity-.175f*d.down*ab(d.down));
-  // Cinematic foundering: a liner settles over minutes, it does not
-  // drop out from under a player standing in a cabin.
-  float sinkCap=large(type)?.85f:2.2f;
-  d.down=clamp(d.down,-sinkCap,sinkCap);
-  d.depth+=d.down*h;
+ for(int k=0;k<m.paths;k++){
+  auto& path=m.path[k];int a=firstBay(path.wall,type),b=nextBay(path.wall,type);
+  if(y[a]<y[b]){int j=a;a=b;b=j;}
+  if(!d.water[a]||d.water[b]>=1)continue;
+  auto& from=model.hold[a];auto& to=model.hold[b];
+  if(parted(d)&&(from.centroid.x>=d.seam)!=(to.centroid.x>=d.seam))continue;
+  Frame f(d,path.hole.sill.x);
+  float flux=discharge(path.hole,f,y[a],y[b])*dt;
+  if(flux<=0)continue;
+  float donor=from.capacity*(d.water[a]-G::fraction(from,f,mx(y[b],lowerLip(path.hole,f))));
+  float roomLeft=to.capacity*(G::fraction(to,f,y[a])-d.water[b]);
+  float change=mn(flux,.5f*mn(donor,roomLeft));if(change<=0)continue;
+  d.water[a]=mx(0,d.water[a]-change/from.capacity);
+  d.water[b]=mn(1,d.water[b]+change/to.capacity);
  }
- d.depth=mx(0,d.depth);
+ if(!parted(d))pressure(d,vessel,Frame(d),m,type,dt,y);
 }
-static void step(Damage& d,int vessel,float dt,Cabin::Load cabins={},bool wreck=false){
+static void step(Damage& d,int vessel,float dt,Cabin::Load cabins={},bool wreck=false,
+                 Cabin::Water* w=nullptr,float sea=0,float bed=-82.f){
  if(!d.count||(sunk(d)&&!wreck)||dt<=0)return;
- if(wreck&&parted(d)){
-  // The fractured ends remain open after they stop moving.
-  for(float& q:d.water)q=mn(1,q+dt*.08f);
-  return;
- }
- auto& m=skin(d,vessel);
- U type=MarineKit::craft(vessel).type;
- if(!cabins.volume&&!m.leaks&&m.n&&!parted(d)&&!contents(d,type))return;
- float beam=MarineKit::beam[type],half=MarineKit::length[type];
- float inertia=__builtin_sqrtf(MarineKit::mass[type]);
- if(!m.n){
-  if(wreck)return;
-  // No surviving hull is available to displace water.
-  d.engine=1;d.depth+=dt;
-  for(float& q:d.water)q=1;
-  if(d.depth>2.3f)d.gone=1;
-  return;
- }
- while(dt>0){
+ auto& m=skin(d,vessel);U type=MarineKit::craft(vessel).type;
+ if(!m.n){d.gone=1;d.engine=1;return;}
+ if(!cabins.volume&&!m.leaks&&!parted(d)&&!contents(d,type)&&!d.depth&&!d.list&&!d.trim)return;
+ while(dt>.000001f){
   float h=mn(dt,1.f/30);dt-=h;
-  if(parted(d)){
-   plunge(d,type,h*.46f,half,beam);
-   if(sunk(d))return;
+  if(large(type)){
+   floodHolds(d,vessel,m,h,sea);
+   if(!wreck)Hydro::advance(d,vessel,h,w,sea,bed);
+   if(sunk(d)&&!wreck)return;
    continue;
   }
-  float total=0,wetSpan=0,flow[6]={},level[6],balance[6];Frame frame(d);
-  for(int i=0;i<bays(type);i++){
+  Frame frame(d);
+  for(int i=0;i<4;i++){
    auto gauge=room(d,type,i).sounding(frame);
-   level[i]=gauge.level(d.water[i]);balance[i]=gauge.fraction(0);
+   float diff=gauge.fraction(sea)-d.water[i];
+   float flow=ingress(d,m,i,sea,gauge.level(d.water[i]))*h/capacity(type,i);
+   d.water[i]+=clamp(flow,mn(0,diff),mx(0,diff));
   }
-  // Only the submerged part of an actual shell aperture admits water.
-  // A high hole stays dry until the local waterline reaches its sill.
-  for(int j=0;j<m.leaks;j++){
-   const auto& hole=m.leak[j];
-   int cell=hole.cell;
-   float wet=clamp(-frame.at(hole.sill).y/mx(.01f,frame.c*frame.a),0,hole.height);
-   wetSpan+=hole.width*mn(1,wet/.35f);
-   flow[cell]+=discharge(hole,frame,0,level[cell]);
-  }
-  for(float x:flow)total+=ab(x);
-  if(total==0&&!contents(d,type)&&!cabins.volume)return;
-  // Restrict peak discharge through vents and obstructions. The pressure
-  // integral still determines the flow of a small or shallow opening.
-  float rate=large(type)?mn(.021f,.00085f+.00128f*wetSpan):
-    mn(.42f,.126f+.0146f*wetSpan)/(.54f+.86f*inertia);
-  float scale=mn(1,volume[type]*rate/mx(.0001f,total));
-  for(int i=0;i<bays(type);i++){
-   float change=h*flow[i]*scale/capacity(type,i),diff=balance[i]-d.water[i];
-   d.water[i]+=clamp(change,mn(0,diff),mx(0,diff));
-  }
-  transfer(d,type,m,frame,h);
-  pressure(d,vessel,frame,m,type,h);
+  transfer(d,type,m,frame,h);pressure(d,vessel,frame,m,type,h);
   if(wreck)continue;
-  settle(d,type,h,inertia,half,beam,cabins);
-  if(large(type))bend(d,m,h,half,beam,flood(d,type));
-  float high=MarineKit::height[type]+beam*ab(sinf(d.list))+half*ab(sinf(d.trim));
-  if(d.depth>high+.65f){d.gone=1;d.engine=1;return;}
+  float half=MarineKit::length[type],beam=MarineKit::beam[type];
+  float roll=cabins.roll,pitch=cabins.pitch,area=planeArea(type);
+  for(int i=0;i<4;i++){
+   auto r=room(d,type,i);V p=(r.lo+r.hi)*.5f;float amount=d.water[i]*capacity(type,i);
+   pitch-=amount*(p.x-(holds[type].aft+holds[type].bow)*.5f);roll+=amount*p.z;
+  }
+  auto damp=[&](float& q,float& speed,float goal){
+   speed+=h*(4*(goal-q)-3.3f*speed);q+=speed*h;
+  };
+  damp(d.list,d.rollRate,roll*3/(area*beam*beam));
+  damp(d.trim,d.trimRate,pitch*3/(area*half*half));
+  float rise=(contents(d,type)+cabins.volume)/area;
+  if(rise<=deck[type]||d.depth<deck[type])damp(d.depth,d.down,rise);
+  else{d.down+=h*(9.81f*(rise-deck[type])/rise-.175f*d.down*ab(d.down));d.depth+=d.down*h;}
+  if(d.depth>MarineKit::height[type]+beam*ab(sinf(d.list))+half*ab(sinf(d.trim))+.65f){d.gone=1;d.engine=1;return;}
  }
 }

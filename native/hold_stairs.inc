@@ -24,12 +24,45 @@ static V stairBase(int vessel,int cell){
  p.y=vessel==MarineKit::first+3?-3.06f:-3.059f;
  return p;
 }
+// Upper companionways are actual holes and treads. Feed the same spans
+// to the fluid solver, the collision mesh, and the visible stair builder.
+template<class F>static void upperFlights(int vessel,F visit){
+ int slot=vessel-MarineKit::first;
+ if(slot<0||slot>3||slot==2)return;
+ bool cargo=slot==1;
+ int flights=slot==0?3:2;
+ for(int k=0;k<flights;k++){
+  float x=cargo?-39.f:-25.f;
+  V lip={x+(k%2)*7.f,deck[cargo?7:6]+3.4f*(k+1),cargo?2.8f:0.f};
+  visit(lip,1.06f,3.64f);
+ }
+}
+template<class F>static void fitUpper(int vessel,Piece q,F visit){
+ bool trimmed=false;
+ upperFlights(vessel,[&](V c,float width,float length){
+  V a=q.p-q.h,b=q.p+q.h;
+  if(b.y<c.y-.34f||a.y>c.y+.07f||q.h.y>.23f||trimmed)return;
+  float x0=mx(a.x,c.x-.5f*length),x1=mn(b.x,c.x+.5f*length);
+  float z0=mx(a.z,c.z-.5f*width),z1=mn(b.z,c.z+.5f*width);
+  if(x1<=x0||z1<=z0)return;
+  trimmed=true;
+  auto strip=[&](float l,float r,float p,float t){
+   if(r-l<.001f||t-p<.001f)return;
+   Piece cut=q;cut.p.x=(l+r)*.5f;cut.h.x=(r-l)*.5f;
+   cut.p.z=(p+t)*.5f;cut.h.z=(t-p)*.5f;visit(cut);
+  };
+  strip(a.x,x0,a.z,b.z);strip(x1,b.x,a.z,b.z);
+  strip(x0,x1,a.z,z0);strip(x0,x1,z1,b.z);
+ });
+ if(!trimmed)visit(q);
+}
 // Cut the deck plate, any second floor above it, and the dining room
 // carpet and its thin border together. Keep all the original metadata
 // on surviving strips so later damage still sees the pressure boundary.
 template<class F>static void fitStairs(int vessel,Piece q,F visit){
  float y=deck[vessel==MarineKit::first+1?7:6];
  float top=q.p.y+q.h.y;
+ if(top>y+.04f){fitUpper(vessel,q,visit);return;}
  if(top<y-.001f||top>y+.037f||q.h.y>.151f||ab(q.p.z)>q.h.z+2.34f){
   visit(q);return;
  }
@@ -65,6 +98,14 @@ template<class F>static void addStairs(int vessel,F visit){
  auto box=[&](float x,float y,float z,float l,float h,float w,U rgb,U mat=4){
   visit(Piece{{x,y,z},{.5f*l,.5f*h,.5f*w},rgb,mat,none,false});
  };
+ upperFlights(vessel,[&](V lip,float w,float span){
+  constexpr int n=18;
+  float rise=3.4f/(n+1);
+  for(int j=0;j<n;j++){
+   float x=lip.x+.5f*span-(n-j-.5f)*stairGoing;
+   box(x,lip.y-(n-j+.5f)*rise,lip.z,stairGoing,rise,w,j%2?steel:0x475b62);
+  }
+ });
  for(int i=0;i<6;i++){
   V c=stairHatch(vessel,i),base=stairBase(vessel,i);
   int n=stairTreads(vessel);
