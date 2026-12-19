@@ -29,6 +29,7 @@ constexpr Hull hull[]={
 static V route(int age){
  constexpr int period=16120;
  float t=float(age%period)*(6.28318530718f/period);
+ if(merseyMode)return merseyOrigin+V{820*sinf(t),211+31*sinf(3*t),715+1750*cosf(t)};
  // Climb over the tall riverside district on the western leg.
  float west=mx(0,-sinf(t));
  return {493+515*(1-cosf(t)),70+209*west*west*west*west+64*(1-cosf(t))+15*(1-cosf(3*t))-6*sinf(2*t),1420+1240*sinf(t)};
@@ -84,7 +85,7 @@ static void damage(V point,V impulse,float force){
  s.health=mx(0,s.health-force);
  s.v=Flight::limit(s.v+impulse,143.f);
  s.omega=Flight::limit(s.omega+cross(point-s.p,impulse)*.037f,3.8f);
- if(s.health<.32f&&!s.crashed){
+ if((s.health<.32f||merseyMode)&&!s.crashed){
   s.crashed=1;s.omega+=s.orient().rotate({-.62f,.21f,.43f});
   if(!replay)Audio::cue(Audio::Tear,point,.88f);
   if(!replay)puff({point,.54f,0xd8a853,4});

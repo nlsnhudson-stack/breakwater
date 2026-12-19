@@ -34,7 +34,7 @@ static void exhaust06(){
  for(int i=0;i<jets06.n;i++){
   auto j=jets06[i];
   if(j.tick>frame){jets06[keep++]=j;continue;}
-  puff({j.p,j.power,0xab9c89,131072u|PuffVisualOnly,j.velocity});
+  puff({j.p,j.power,0xab9c89,131072u|PuffVisualOnly|(streetMode?262144u:0u),j.velocity});
  }
  jets06.n=keep;
 }
@@ -567,12 +567,13 @@ static void release(Floor& origin,int mask,V lean,bool roof){
 
 static void resetStructure(){
  using namespace Structure;
+ StreetBreak::reset();
  for(int& t:known)t=0;
  for(auto& b:batches)b.wave=0;
  buildings.n=floors.n=posts.n=queue.n=tests.n=work.n=panels.n=piecesOut.n=0;
  jets06.n=0;inspections=waves=plates=teeth=lanes=shards=0;
 }
-int queuedStructure(){return Structure::queue.n;}
+int queuedStructure(){return Structure::queue.n+StreetBreak::pendingCount();}
 // Diagnostic path used by the paired post/airframe traces only. The damage
 // volume here excludes detail props, moving parts and ungrouped streets.
 void structureTrace(const char* label){
@@ -598,6 +599,8 @@ static void recordLoss(int row,V hit,float removedVolume,V direction){
  using namespace Structure;
  const Box& b=boxes[row];int id=b.group/100;
  if(removedVolume<=0||!id||id>=OWNER_MAX||(b.flags&(fixedFlags|512)))return;
+ if(StreetBreak::building(id)){StreetBreak::wound(row,hit,removedVolume);return;}
+ if(StreetBreak::fixture(id)&&(b.flags&1024)){StreetBreak::markFixture(id);return;}
  Tower& t=indexTower(id);
  int link=t.floor[b.group%100];if(!link)return;
  Floor& f=floors[link-1];if(f.shed==f.all)return;
@@ -652,6 +655,7 @@ static void assess(){
 }
 void stepStructure(){
  using namespace Structure;
+ if(StreetBreak::pendingCount())StreetBreak::step();
  if(!queue.n)return;
  int keep=0,n=queue.n;
  work.n=0;
@@ -692,6 +696,10 @@ void stepStructure(){
 int ownerHit(int id){
  using namespace Structure;
  if(id<1||id>=OWNER_MAX)return 0;
+ if(StreetBreak::building(id)&&ownerStart[id]<ownerStart[id+1]&&StreetBreak::source(ownerRows[ownerStart[id]])){
+  StreetBreak::active=true;
+  return StreetBreak::takeDown(id);
+ }
  Tower& t=indexTower(id);
  int count=0;
  for(int level=0;level<=t.top&&!count;level++){

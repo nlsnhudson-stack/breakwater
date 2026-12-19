@@ -26,15 +26,25 @@ void visibilityCheck06(){
   for(int k=0;k<taskN;k++){
    Task& task=tasks[k];int from=pages[task.key].start;
    for(int i=0;i<task.count;i++){
-    int r=scratch[from+i];
-    if(removed[r]||seen[r]==visitsMade)fail("stale or duplicate static source");
-    seen[r]=visitsMade;
-    auto& b=boxes[r];V v=b.p-c.eye;
-    if(dot(v,v)>1760.f*1760.f)++result.far;
-    if(b.flags&512)++result.rooms;
-    if(b.group/100==10749){++result.owner;result.fixedRows^=mixRow(U(r));}
-    V e=visible[task.start+i].p-b.p;
-    if(dot(e,e)>.000001f)fail("submitted pose and source differ");
+    U row=scratch[from+i];
+    auto* run=Merge06::isMarker(row)?Merge06::runs+Merge06::markerRun(row):nullptr;
+    const Draw& d=visible[task.start+i];
+    for(int j=0;j<(run?run->count:1);j++){
+     int r=run?Merge06::constituent(*run,renderRows,j):int(row);
+     if(U(r)>=U(nbox)||removed[r]||seen[r]==visitsMade)fail("stale or duplicate static source");
+     seen[r]=visitsMade;
+     auto& b=boxes[r];V v=b.p-c.eye;
+     if(dot(v,v)>1760.f*1760.f)++result.far;
+     if(b.flags&512)++result.rooms;
+     if(b.group/100==10749){++result.owner;result.fixedRows^=mixRow(U(r));}
+     if(run){
+      for(int axis=0;axis<3;axis++)if(ab((&d.p.x)[axis]-(&b.p.x)[axis])+.5f*(&b.s.x)[axis]>(&d.h.x)[axis]+.011f)
+        fail("merged bounds omit source");
+      if(d.rgb!=facadeInk(b)||d.mat!=b.flags)fail("merged material mismatch");
+     }
+     V e=d.p-(run?run->merged.p:b.p);
+     if(dot(e,e)>.000001f)fail("submitted pose and source differ");
+    }
    }
    total+=task.count;
   }

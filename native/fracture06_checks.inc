@@ -66,7 +66,7 @@ int fractureChecks06(){
    m,amount[m],work,resistance[m],repeat,opened,back,ejected,parts.n);
  }
  check(amount[5]>amount[3]&&amount[3]>amount[4]&&resistance[5]<resistance[3]&&resistance[3]<resistance[4]&&
-       hardness06(256|4)>3*resistance[4],"glass opens wider while steel and carrying members resist");
+       hardnessForFlags(256|4)>3*resistance[4],"glass opens wider while steel and carrying members resist");
  fresh();
  // A rotated assembly can be torn again in its own rest coordinates.
  int row=sample[0],id=Patch::insertSingle(row,{},{2,2,.19f},false,-1);

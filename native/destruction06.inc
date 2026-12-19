@@ -2,7 +2,9 @@
 // excited set of solids and noise bands. The live mixer does short interpolated
 // reads, with no synthesis, file IO or memory allocation on impact.
 namespace Rubble {
-enum Sound { Stone,Brick,Earth,Wood,Metal,Pane,Slab,Shock,Strain,Rip,Grind,Flurry,Pass,Shards,Roll,Count };
+enum Sound { Stone,Brick,Earth,Wood,Metal,Pane,Slab,Shock,Strain,Rip,Grind,Flurry,Pass,Shards,Roll,Crackle,
+ Mortar,Joists,AirRush,Gravel,Fender,Chassis,Pleat,Glazing,Bonnet,Rail,Kerb,Splinter,
+ Plating,BreakingSea,Keel,WakeAir,Thump,Deluge,AirframeFold,Afterfall,Count };
 constexpr int versions=6;
 struct Sample {float* wave;int frames;};
 static Sample bank[Count][versions];
@@ -113,8 +115,15 @@ struct Build {
    span*=range(1.43f,1.87f);gain*=.79f;
   }
  }
+ #include "street_waves.inc"
+ #include "sound_layers.inc"
  void create(Sound type){
   switch(type){
+   case AirframeFold:case Afterfall:
+   case Plating:case BreakingSea:case Keel:case WakeAir:case Thump:case Deluge:
+    effects(type);break;
+   case Fender:case Chassis:case Pleat:case Glazing:case Bonnet:case Rail:case Kerb:case Splinter:
+    coach(type);break;
    case Stone:case Brick:case Earth:case Wood:case Metal:{
     float pitch=type==Earth?.66f:type==Metal?.83f:type==Brick?1.39f:1.f;
     body(0,range(.43f,.69f)/pitch,type==Brick?.39f:type==Metal?.37f:.77f);
@@ -188,6 +197,49 @@ struct Build {
    case Pass:
     packet(0,.071f,.068f,187,1690,.83f,.2f);
     packet(.03f,.051f,.047f,94,547,1.25f,.22f);break;
+   case Mortar:
+    // A short advancing line of brittle cracks before a bearing parts.
+    for(int k=0;k<8;k++){
+     float u=k/8.f,t=.148f*u*u;
+     packet(t,.00035f,.008f,425,4850,.41f+.45f*u);
+     resonances(t,range(311,580),.79f,.018f,5);
+    }
+    packet(.026f,.004f,.077f,74,332,.92f,.74f);bits(Brick,13,.13f,.34f,.52f,1.16f);break;
+   case Joists:
+    bend(.39f,.55f,1.34f);
+    for(int j=0;j<4;j++){
+     float at=.039f+.082f*j+range(0,.035f);
+     chip(Wood,at,range(.5f,.95f),1.31f);
+     packet(at,.00037f,.041f,173,2370,.93f,.79f);
+     resonances(at,range(63,130),1.12f,.057f,8);
+    }
+    bits(Wood,23,.093f,.51f,.51f);break;
+   case AirRush:
+    // Displaced air and grit travelling down the elevation before impact.
+    packet(0,.139f,.21f,34,162,1.42f,.67f);
+    packet(.028f,.091f,.16f,173,813,.86f,.41f);
+    packet(.049f,.16f,.2f,879,4250,.28f,.73f);
+    bits(Brick,24,.035f,.36f,.22f,1.49f);break;
+   case Gravel:
+    for(int k=0;k<16;k++){
+     float t=range(.001f,.51f),pitch=range(1.28f,2.92f);
+     for(int j=0;j<3;j++){
+      chip(Brick,t,pitch,(.53f-.17f*j)*(1-t));
+      t+=range(.025f,.058f)/(j+1);
+     }
+    }
+    packet(.007f,.034f,.22f,422,3450,.18f,.93f);break;
+   case Crackle:
+    // Persistent fire: low roar bed under irregular wood pops. Pops are
+    // short resonant chips at random offsets, never a steady loop tone.
+    packet(0,.16f,.62f,42,420,1.15f,.62f);
+    packet(.05f,.22f,.55f,180,1500,.5f,.9f);
+    for(int i=0;i<46;i++){
+     float t=range(.01f,1.55f);
+     chip(Wood,t,range(1.5f,3.4f),range(.18f,.72f));
+     if(i%4==0)packet(t,.0004f,range(.004f,.012f),900,5200,range(.2f,.5f),.8f);
+    }
+    bits(Wood,12,.08f,1.2f,.3f,1.7f);break;
    default: break;
   }
   // Equalise by the loudest short interval. Leave dynamic range within a
@@ -207,7 +259,9 @@ struct Build {
 static void prepare(){
  if(bank[0][0].wave)return;
  state=0x16b86a79u;
- constexpr float lengths[Count]={.73f,.71f,.76f,.68f,.84f,.86f,1.63f,2.32f,1.55f,.94f,1.14f,1.26f,.46f,.75f,2.55f};
+ constexpr float lengths[Count]={.73f,.71f,.76f,.68f,.84f,.86f,1.63f,2.32f,1.55f,.94f,1.14f,1.26f,.46f,.75f,2.55f,1.9f,
+  .68f,.97f,1.05f,.93f,.39f,.72f,.82f,1.28f,.97f,1.04f,.49f,.82f,
+  1.34f,1.83f,2.42f,.54f,1.21f,2.23f,1.42f,3.27f};
  for(int i=0;i<Count;i++)for(auto& sample:bank[i]){
   sample.frames=int(lengths[i]*RATE);sample.wave=make<float>(sample.frames+1);
   Build{sample.wave,sample.frames}.create(Sound(i));
@@ -258,8 +312,26 @@ static Channel channels[VOICES];
 static int started[Count],dropped,blocking[9];
 static int dropCount,slams,largest,rolling,heavyDrops;static float peakEnergy;
 static Sound surface(int mat){
- constexpr Sound types[9]={Stone,Earth,Stone,Brick,Metal,Pane,Wood,Wood,Earth};
- return types[U(mat)<9?mat:0];
+ constexpr Sound types[]={Stone,Earth,Brick,Metal,Pane,Wood};
+ return types[Phys::LandingSound::family(mat)];
+}
+// Destruction audio material layers (item 5): a primary impact plus a
+// quieter, slightly delayed secondary that carries the material's tail —
+// brick sheds stone grit, wood splinters, glass showers shards, metal
+// grinds, earth thuds. Menu toggle: Rubble::layered (default on).
+static bool layered=true;
+struct Layer {Sound sound;float gain,delay,pitch;};
+static Layer layerFor(Sound primary){
+ switch(primary){
+  case Brick:return {Shards,.42f,.03f,1.15f};
+  case Stone:return {Flurry,.36f,.045f,.9f};
+  case Wood:return {Shards,.5f,.018f,.72f};
+  case Pane:return {Shards,.55f,.025f,1.35f};
+  case Metal:return {Grind,.34f,.05f,1.1f};
+  case Earth:return {Stone,.3f,.04f,.62f};
+  case Slab:return {Flurry,.44f,.06f,.85f};
+  default:return {primary,0.f,0.f,1.f};
+ }
 }
 static bool play(Sound id,V p,float gain,float delay=0,float pitch=1,bool heavy=false,V motion={}){
  float d=len(p-view.eye);if(d>490||gain<.006f)return false;
@@ -291,21 +363,42 @@ struct Arrival {
   bool heavy=energy>820.f||loud.peak>490.f;
   float size=__builtin_sqrtf(energy/(energy+1550.f));
   float tune=1.16f-.34f*size;
-  if(!rolling&&(energy>600.f&&loud.count>8)){
+  Sound kind=surface(loud.material);
+  bool masonry=kind==Brick||kind==Stone;
+  if(!rolling&&masonry&&energy>600.f&&loud.count>8){
    play(Roll,p,.49f+.61f*size,0,tune,true);
    rolling=24+int(roll()*22);
   }
   if(heavy){
-   // The physical hit, then disintegrating material arriving from the sides.
-   if(play(Slab,p,(.15f+.74f*size)*(.49f+.8f*roll()),0,tune,true))++slams;
-   if(loud.count>3)play(roll()>.48f?Flurry:Shards,p+view.right*((roll()-.5f)*16),.18f+.39f*size,.023f+.071f*roll(),tune);
+   // Reserve concrete slab impacts for actual masonry. Heavy objects
+   // retain the material that contributed the most energy to the fall.
+   Sound strike=masonry?Slab:kind==Wood?Joists:kind==Metal?Strain:kind==Pane?Glazing:Thump;
+   float gain=(.15f+.74f*size)*(.49f+.8f*roll());
+   if(play(strike,p,gain*(kind==Pane?.54f:1.f),0,tune,true))++slams;
+   if(loud.count>3){
+    Sound pieces=masonry?(roll()>.48f?Flurry:Shards):kind==Wood?Splinter:
+                  kind==Metal?Grind:kind==Pane?Shards:Gravel;
+    play(pieces,p+view.right*((roll()-.5f)*16),(.18f+.39f*size)*(masonry?1.f:.58f),.023f+.071f*roll(),tune);
+   }
   }
   float intensity=__builtin_sqrtf(energy/(energy+68.f));
-  Sound kind=surface(loud.material);
-  if(kind==Pane&&loud.count>4)kind=Shards;
-  if(energy<28.f&&kind!=Metal&&kind!=Pane)kind=Shards;
+  if(kind==Pane&&loud.count>4&&!heavy)kind=Shards;
+  // A small landing is quieter, but still sounds like its source.
   float level=kind==Pane?.13f:kind==Metal?.31f:kind==Shards?.29f:.34f;
   play(kind,p,level*intensity,heavy?.018f:0,1.2f-.35f*intensity);
+  if(layered){
+   // Keep the strongest contrasting material audible under the main
+   // arrival. Never duplicate a surface shared by two material codes.
+   Sound other=surface(loud.secondMaterial);
+   if(loud.secondPeak>0&&other!=surface(loud.material)){
+    float amount=__builtin_sqrtf(loud.secondPeak/(loud.secondPeak+68.f));
+    play(other,p,(other==Pane?.10f:.18f)*amount,heavy?.032f:.014f,1.22f-.31f*amount);
+   }
+   Layer layer=layerFor(kind);
+   if(layer.gain>0)play(layer.sound,p+view.right*((roll()-.5f)*5.f),
+     level*intensity*layer.gain,(heavy?.018f:0)+layer.delay,
+     (1.2f-.35f*intensity)*layer.pitch);
+  }
   hold=(heavy?14:6)+int(roll()*(heavy?25:12));
   loud={};score=0;
  }
@@ -334,9 +427,11 @@ static void run(float* l,float* r){
 }
 }
 static int cooldown[KindCount],accepted[KindCount];
+#include "street_impacts.inc"
 static void accent(Kind kind,const Signal& s){
  using namespace Rubble;
- static constexpr int spacing[KindCount]={9,23,27,13,18,24,12,35,21,27};
+ static constexpr int spacing[KindCount]={9,23,27,13,18,24,12,35,21,27,54,11,26,18,15,0,11,74};
+ if(kind==StreetContact){if(s.power>0)StreetImpact::contact(s);return;}
  float d=len(view.eye-s.p);
  if(s.power<=0||cooldown[kind]>0||d>490)return;
  float strength=clamp(s.power,.055f,1.f),tune=1.12f-.17f*strength;
@@ -347,27 +442,96 @@ static void accent(Kind kind,const Signal& s){
   starts+=play(type,pos,gain*strength,after,pitch*tune,heavy,motion);
  };
  switch(kind){
+  case HullImpact:case HullSplit:{
+   bool split=kind==HullSplit;
+   float root=__builtin_sqrtf(mx(1,s.v.x)),size=root/(root+13);
+   float pitch=1.22f-.47f*size,spread=1.46f+5.38f*size;
+   if(split){
+    // A long tear crosses the hull and ends in two different splashes.
+    emit(Keel,1.11f,0,pitch,0,true);
+    emit(Rip,.41f,.091f,pitch*.74f,-spread);
+    emit(Plating,.44f,.291f,pitch*.77f,spread,true);
+    emit(BreakingSea,.61f,.392f,pitch,-spread);
+    emit(BreakingSea,.46f,.68f,pitch*.91f,spread);
+   }else{
+    emit(Plating,.89f,0,pitch,0,true);
+    emit(BreakingSea,.46f,.049f,pitch,-spread*.42f);
+    if(strength>.43f)emit(Thump,.33f,.014f,pitch*.81f,spread*.31f);
+   }
+   break;}
   case Burst:
-   emit(Shock,1.24f,0,1.14f,0,true);
+   emit(Shock,1.02f,0,1.14f,0,true);
+   emit(Thump,.53f,.007f,.86f,0,true);
    emit(Shards,.53f,.026f,1.22f,-1.53f);emit(Flurry,.55f,.068f,1.07f,2.4f);break;
   case CarCrash:
-   emit(Slab,.81f,0,1.33f,0,true);emit(Rip,.77f,.006f,1.26f);
+   emit(Chassis,.91f,0,1.02f,0,true);emit(Pleat,.71f,.006f,1.14f);
    emit(Pane,.32f,.021f,1,-2);emit(Grind,.34f,.11f,.95f,2);break;
-  case PlaneCrash:
-   emit(Shock,1.91f,0,.87f,0,true);emit(Slab,1.02f,.017f,1.17f,-2,true);
-   emit(Rip,1.29f,.012f,1.1f,3);emit(Strain,1.07f,.084f,1.03f,-4);
-   emit(Pane,.4f,.033f,.96f,4);emit(Grind,.77f,.18f,.84f,5);
-   emit(Shards,.76f,.176f,1.09f,5);emit(Flurry,.69f,.29f,.8f,-5);break;
-  case Tear:emit(Rip,.79f);emit(Metal,.31f,.026f,.75f,2);break;
-  case Scrape:emit(Grind,.61f,0,.88f);break;
-  case Collapse:
-   emit(Strain,1.38f,0,.95f,0,true);emit(Stone,.87f,.005f,.68f,-3);
-   emit(Shards,.69f,.046f,1.08f,-4);emit(Flurry,.59f,.094f,.83f,5);
-   emit(Slab,.81f,.045f,.8f,0,true);break;
-  case Flyby:emit(Pass,.26f,0,s.material==5?1.43f:.9f,0,false,s.v);break;
+  case PlaneCrash:{
+   // Ground contact stays at the impact. Panels and the grinding fuselage
+   // carry on downrange, with the usual Doppler and distance loss.
+   bool soil=s.material==1,air=s.material==4;
+   V track=s.v;if(!air)track.y=0;
+   V trail=track*mn(.29f,34.f/mx(1,len(track)));
+   float severe=clamp((strength-.32f)*1.8f,0,1);
+   emit(Shock,.91f+.61f*severe,0,.87f,0,true);
+   emit(AirframeFold,1.19f,.009f,1.06f,1.2f,true,trail*.31f);
+   if(!air)emit(soil?Earth:Slab,soil?.96f:.88f,.017f,soil?.73f:1.12f,-2);
+   emit(Rip,.76f,.039f,1.17f,2.3f,false,trail);
+   emit(Strain,.46f+.42f*severe,.098f,.94f,-3,false,trail*.51f);
+   if(severe>0)emit(Pane,.39f*severe,.037f,.96f,3.4f);
+   if(!air)emit(soil?Gravel:Grind,soil?.57f:.71f,.13f,.81f,2,false,trail*.72f);
+   emit(Shards,.61f,.196f,1.09f,4,false,trail*.93f);
+   if(severe>0)emit(air?Metal:soil?Earth:Flurry,.62f*severe,.33f,.79f,-4,false,trail*.26f);
+   break;}
+  case Tear:emit(Rip,.74f);emit(Metal,.31f,.026f,.75f,2);emit(Pleat,.18f,.095f,.83f,-1.27f);break;
+  case Scrape:emit(Grind,.53f,0,.88f);emit(Rail,.19f,.053f,1.04f,.78f);break;
+  case Collapse:{
+   // The support lets go first. Separate the floor strike from the
+   // strain, then let lighter material settle across the site.
+   float spread=1.8f+4.3f*strength,drop=.093f+.126f*strength;
+   emit(Strain,1.14f,0,.97f,0,true);emit(Stone,.69f,.011f,.74f,-2);
+   emit(Shards,.52f,.057f,1.08f,-spread*.65f);
+   emit(AirRush,.53f,.036f,.86f,spread*.52f);
+   emit(Slab,1.f,drop,.81f,0,true);
+   emit(Deluge,.73f,drop+.089f,.88f,-spread*.79f);
+   if(layered&&strength>.48f)emit(Afterfall,.48f,drop+.29f,.94f,spread);
+   break;}
+  case Flyby:
+   emit(Pass,.27f,0,s.material==5?1.43f:.9f,0,false,s.v);
+   if(s.material!=5)emit(WakeAir,.26f,.026f,.93f,.56f,false,s.v);
+   break;
   case Bend:emit(Strain,.83f,0,.95f);emit(Grind,.21f,.071f,.91f);break;
-  case Settle:emit(surface(s.material),s.material==5?.081f:.18f,.04f,1.32f,1.44f);break;
-  case Tinkle:emit(Pane,.34f);break;
+  case Settle:{
+   Sound primary=surface(s.material);
+   emit(primary,s.material==5?.081f:.18f,.04f,1.32f,1.44f);
+   if(layered){Layer layer=layerFor(primary);
+    if(layer.gain>0)emit(layer.sound,.18f*layer.gain,.04f+layer.delay,
+      1.32f*layer.pitch,-1.44f);}
+   break;}
+  case Tinkle:
+   emit(Pane,.34f);
+   if(layered)emit(Shards,.16f,.03f,1.4f,1.2f);
+   break;
+  case Fire:
+   emit(Crackle,.62f,0,.92f,0,false);
+   if(layered)emit(Wood,.14f,.12f,.8f,2.2f);
+   break;
+  case BearingCrack:case BeamShear:{
+   Sound base=surface(s.material);
+   bool shear=kind==BeamShear;
+   Sound snap=base==Metal?(shear?Rip:Strain):base==Wood?(shear?Joists:Splinter):
+              base==Pane?Pane:base==Earth?Earth:Mortar;
+   emit(snap,shear?.78f:.84f,shear?.016f:0,shear?.91f:1.04f,0,true);
+   if(shear)emit(base==Pane?Shards:base,.38f,.105f,.84f,-1.4f);
+   else if(base==Metal)emit(Metal,.42f,.037f,.82f,1.5f);
+   break;}
+  case FallRush:
+   emit(AirRush,.64f,0,.92f,0,false,s.v);
+   emit(surface(s.material),.17f,.063f,1.1f,-.54f,false,s.v*.53f);break;
+  case RubbleTail:
+   emit(Gravel,.39f,0,1.03f,.39f);
+   if(s.material==4||s.material==5||s.material==6)emit(surface(s.material),.17f,.046f,1.28f,-.72f);
+   break;
   default:break;
  }
  if(starts){++accepted[kind];cooldown[kind]=spacing[kind];}

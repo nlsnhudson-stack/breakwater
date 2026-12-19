@@ -19,16 +19,30 @@ void reset(){
 }
 void remember(){savedBook=book;snapshot=plane;savedSecond=second;Airline::saved=Airline::live;contacts.blocked=Apron::blocked;savedContacts=contacts;}
 void restore(){book=savedBook;plane=snapshot;second=savedSecond;Airline::live=Airline::saved;contacts=savedContacts;Apron::blocked=contacts.blocked;}
+// Start of an aircraft payload was previously the finite float plane.p.x.
+// A quiet NaN tag cannot be the start of a valid old payload.
+static constexpr U aircraftPayload=0x7fc24111u;
 bool writeState(H f){
  contacts.blocked=Apron::blocked;
- return put(f,&plane,sizeof plane)&&put(f,&second,sizeof second)&&put(f,&Airline::live,sizeof Airline::live)&&put(f,&contacts,sizeof contacts)&&put(f,&book,sizeof book);
+ return put(f,&aircraftPayload,sizeof aircraftPayload)&&put(f,&plane,sizeof plane)&&put(f,&second,sizeof second)&&put(f,&Airline::live,sizeof Airline::live)&&put(f,&contacts,sizeof contacts)&&put(f,&book,sizeof book);
 }
 static bool validateAir(const State& a){
+ if(streetMode){
+  float mask=a.spar[1].station;
+  if(!(mask>=0&&mask<=65535&&mask==float(U(mask))))return false;
+  for(int k=4;k<=5;k++)if(!(a.spar[k].station>=0&&a.spar[k].station<=14))return false;
+ }
  if(U(a.model)>=count||U(a.exists)>1||U(a.pilot)>2u*U(a.exists)||!(len(a.p)<17000&&len(a.v)<780&&ab(a.pitch)<2&&ab(a.yaw)<1e6f&&ab(a.bank)<8&&ab(a.gear)<=1&&ab(a.throttle)<=1))return false;
  if(U(a.livery)>1)return false;
  for(auto& w:a.wings)if(!(len(w.bend)<100&&len(w.rate)<1000&&len(w.set)<100&&len(w.scar)<200&&w.depth>=0&&w.depth<=1))return false;
  for(auto& b:a.piece)if(U(b.away)>2||(b.away&&!(len(b.p)<18000&&len(b.v)<980&&len(b.omega)<100&&len(b.pivot)<100&&b.mass>0&&b.mass<500)))return false;
  if(a.piece[0].away||(a.snapped&&!a.piece[1].away)||U(a.looseCount)>10)return false;
+ for(int i=6;i<wingEnd;i++)if(a.piece[i].away){
+  auto& p=a.piece[i];
+  if(!(p.lo>0&&p.lo<p.hi&&p.hi<=.561f*span(a.model))||(i>=8&&!a.piece[i-2].away))return false;
+ }
+ auto& bay=a.piece[aftBay];
+ if(bay.away&&!(a.snapped&&bay.lo==a.seam&&bay.lo>0&&bay.hi>bay.lo&&bay.hi<length(a.model)*.5f))return false;
  for(int i=0;i<a.looseCount;i++){
   auto& f=a.fittings[i];if(f.item>=chairs[a.model].n||!(len(f.body.p)<18000&&len(f.body.v)<960)||(i&&f.item<=a.fittings[i-1].item))return false;
  }
@@ -36,25 +50,31 @@ static bool validateAir(const State& a){
  for(auto& s:a.walkers)if(U(s.inside)>1||!(len(s.local)<160&&len(s.v)<780&&ab(s.pitch)<2&&ab(s.yaw)<1.e6f))return false;
  return !(a.pilot&&a.walkers[a.pilot-1].inside);
 }
-// Original 0.7 records used ten contiguous Tear entries. Read the
-// untouched prefix and suffix around that array for each original plane.
-static bool legacyPlane07(H f,State& a){
+// Before the extra fracture slots, every airframe stored ten Debris
+// entries. The oldest records also had only ten cabin tears.
+static bool legacyPlane07(H f,State& a,bool legacy,const U* first=nullptr){
  a={};
- constexpr int head=__builtin_offsetof(State,hole)+10*sizeof(Tear);
+ constexpr int head=__builtin_offsetof(State,piece)+oldPieces*sizeof(Debris);
+ constexpr int spar=__builtin_offsetof(State,spar);
  constexpr int tail=__builtin_offsetof(State,walkers);
- return get(f,&a,head)&&get(f,&a.walkers,sizeof(State)-tail)&&U(a.tears)<=10;
+ int end=legacy?__builtin_offsetof(State,hole)+10*sizeof(Tear):tail;
+ if(first)memcpy(&a,first,sizeof(U));
+ int used=first?sizeof(U):0;
+ return get(f,(B*)&a+used,head-used)&&get(f,&a.spar,end-spar)&&get(f,&a.walkers,sizeof(State)-tail)&&
+        U(a.tears)<=U(legacy?10:skinSlots07);
 }
 bool readState(H f,bool legacy){
- if(legacy){
-  if(!legacyPlane07(f,snapshot)||!legacyPlane07(f,savedSecond))return false;
-  for(auto& a:Airline::saved.jets)if(!legacyPlane07(f,a))return false;
+ U first;if(!get(f,&first,sizeof first))return false;
+ if(legacy||first!=aircraftPayload){
+  if(!legacyPlane07(f,snapshot,legacy,&first)||!legacyPlane07(f,savedSecond,legacy))return false;
+  for(auto& a:Airline::saved.jets)if(!legacyPlane07(f,a,legacy))return false;
   if(!get(f,&Airline::saved.route,sizeof(Airline::Fleet)-__builtin_offsetof(Airline::Fleet,route))||
      !get(f,&savedContacts,sizeof savedContacts)||!get(f,&savedBook,__builtin_offsetof(FlightBook,retired)))return false;
-  for(auto& a:savedBook.retired)if(!legacyPlane07(f,a))return false;
+  for(auto& a:savedBook.retired)if(!legacyPlane07(f,a,legacy))return false;
   if(!get(f,&savedBook.count,sizeof(FlightBook)-__builtin_offsetof(FlightBook,count)))return false;
  }else if(!get(f,&snapshot,sizeof snapshot)||!get(f,&savedSecond,sizeof savedSecond)||!get(f,&Airline::saved,sizeof Airline::saved)||!get(f,&savedContacts,sizeof savedContacts)||!get(f,&savedBook,sizeof savedBook))return false;
  if(U(savedBook.count)>retained||U(savedBook.parked)>1)return false;
- if(savedBook.parked&&(!(len(savedBook.car.eye)<16000&&ab(savedBook.car.yaw)<1e6f)||U(savedBook.carState.choice)>=9||!motorValid(savedBook.carState.panel)))return false;
+ if(savedBook.parked&&(!(len(savedBook.car.eye)<16000&&ab(savedBook.car.yaw)<1e6f)||U(savedBook.carState.choice)>=Road::choiceCount()||!motorValid(savedBook.carState.panel)))return false;
  for(int i=0;i<2;i++)if(!originValid(savedBook.start[i])||!originValid(savedBook.approach[i])||(savedBook.approach[i].valid&&savedBook.approach[i].mode>=4))return false;
  for(int i=0;i<savedBook.count;i++){
   auto& a=savedBook.retired[i];if(!a.exists||!validateAir(a)||a.pilot||a.walkers[0].inside||a.walkers[1].inside)return false;
@@ -99,7 +119,10 @@ bool launch06(int who,int model,bool alongside,const Origin* target=nullptr){
   for(int j=0;j<index;j++)book.hold[j][index]=0;
  }
  if(!who){alight();watching=false;}
- if(!who)keepPassenger();else{passengerCar=false;book.parked=0;}
+ if(!who){
+  keepPassenger();
+  if(!streetMode&&!book.parked&&user.mode==2)londonParkCar();
+ }else{ShipGuest::reset();passengerCar=false;book.parked=0;}
  slot=a;
  if(!target)storeAir(who,slot);
  int id=(&slot==&plane?0:1);
@@ -174,16 +197,66 @@ bool airportRay(V o,V d,float& reach,V& normal,const State* skip){
   auto& a=at(j);if(&a==skip||!a.exists||(!a.breaks&&len(a.p-o-d*clamp(dot(d,a.p-o),0,reach))>length(a.model)))continue;
   if(len(o-a.p)<2*fleet[a.model].spec.radius&&a.pilot)continue;
   Bind use(a);auto& m=fleet[a.model];
+  if(streetMode){
+   auto basis=a.orient();
+   V eye=basis.inverse(o-a.p),dir=basis.inverse(d);
+   for(U k=0;k<m.spec.joints;k++){
+    auto& bone=m.joint[k];
+    if(bone.role!=3||a.piece[bone.parent].away||Systems::lost(a,k))continue;
+    auto& s=Systems::surfaces[a.model][k];
+    if(wing(bone.parent)&&ab(s.p.x)>a.spar[bone.parent].reach)continue;
+    V n,centre=wing(bone.parent)?bentWing(a,bone.parent,s.p):s.p;
+    if(rayBox(eye,dir,centre,s.h,reach,n)){seen=true;normal=basis.rotate(n);}
+   }
+  }
   for(int k=0;k<m.n;k++){
    auto& p=m.samples[k];if(cutOut(a,p))continue;
    V delta=probeWorld(p)-o;float mid=dot(delta,d);
-   float discr=p.r*p.r-dot(delta-d*mid,delta-d*mid);
+   float radius=wreckRadius(p),discr=radius*radius-dot(delta-d*mid,delta-d*mid);
    if(discr<0||mid<=0)continue;
    float t=mid-__builtin_sqrtf(discr);
+   if(streetMode&&!p.part&&t>0&&t<reach&&emptySkin(a.orient().inverse(o+d*t-a.p)))continue;
    if(t>0&&t<reach){reach=t;normal=norm(d*t-delta);seen=true;}
   }
  }
  return seen;
+}
+static void streetAirHit(State& a,int part,V local,V point,float radius){
+ auto& m=fleet[a.model];auto q=a.orient();
+ auto& s=a.spar[part];float force=clamp(radius*.31f,.08f,2.4f);
+ bool surface=part>=1&&part<=3&&Systems::breakSurface(a,part,local,force);
+ if(surface)force*=.18f;
+ if(wing(part)){
+  // Score, deflect, then separate at the actual spanwise station.
+  Contact h={};h.point=point;h.local=local;h.relative=a.v;h.r=wingRadius[a.model];h.flags=4;
+  stressWing(a,part,h,q.rotate({0,-.76f,1}),force,0,0);
+  s.health=mx(.01f,s.health-.075f*force);
+  if(radius>6.1f&&!s.due){s.station=0;s.due=a.age+3;}
+ }else if(part==0){
+  // Limit penetration depth. A side hit may open the cabin without
+  // also deleting the intact opposite wall, seats or neighbouring wing.
+  float r=m.spec.radius,size=clamp(.185f+.273f*radius,.2f,2.08f*r);
+  V ext={size,size*.89f,size*1.16f};
+  if(ab(local.x)>r*.56f)ext.x=clamp(size,.36f,r*.91f);
+  else if(ab(local.y)>r*.56f)ext.y=clamp(size,.36f,r*.91f);
+  wound(local,ext);++s.strikes;s.health=mx(.04f,s.health-.139f*force);
+  if(force>.72f)loosenSeat(local,a.v+q.rotate(norm(local)*6.1f));
+  if(radius>8.5f||s.health<.12f)crash(point,a.grounded,false);
+ }else{
+  ++s.strikes;
+  if(part>=4){
+   if(radius>.61f||s.strikes>=3)Systems::ignite(a,part);
+   s.health=mx(mn(s.health,.015f),s.health-force*.34f);
+   s.strain+=force;
+   if(s.strain>2.17f&&!s.due)s.due=a.age+4;
+  }else{
+   s.health=mx(.01f,s.health-force*.28f);s.strain+=force*.79f;
+   if(s.strain>1.42f&&!s.due)s.due=a.age+6;
+  }
+ }
+ a.assist=0;++a.impacts;
+ Audio::cue(Audio::Bend,point,clamp(.2f+force*.4f,.18f,.95f));
+ puff({point,.16f+.21f*force,0xb3bac1,4,a.v});
 }
 int airportHit(V p,float r){
  if(ab(p.x)<550&&ab(p.z-4005)<8+r&&ab(p.y)<r)Apron::blocked=1;
@@ -195,8 +268,16 @@ int airportHit(V p,float r){
    auto& b=m.samples[j];if(cutOut(a,b)||a.piece[fragment(a,b)].away)continue;
    float d=len(probeWorld(b)-p)-b.r;if(d<=best){best=d;id=j;}
   }
+  V local=a.orient().inverse(p-a.p);
+  if(streetMode){
+   int control=Systems::closest(a,-1,local,.26f);
+   if(id<0&&control<0)continue;
+   int part=control>=0?m.joint[control].parent:m.samples[id].part;
+   if(i>=2&&i<planes)Airline::release(i-2);
+   streetAirHit(a,part,local,p,r);++n;continue;
+  }
   if(id<0)continue;
-  auto& b=m.samples[id];V local=a.orient().inverse(p-a.p);
+  auto& b=m.samples[id];
   if(i>=2)Airline::release(i-2);
   if(!b.part||r>=2.4f)wound(local,V{r,r,r}*.82f);
   if(r>1.75f)crash(p,a.grounded,false);
@@ -207,6 +288,7 @@ int airportHit(V p,float r){
  }
  return n;
 }
+#include "flight_traffic_impacts.inc"
 void step(float dt){
  V prior[capacity06];Attitude pose[capacity06];
  for(int i=0;i<totalPlanes();i++){auto& a=at(i);prior[i]=a.p;pose[i]=a.orient();}
@@ -216,6 +298,7 @@ void step(float dt){
   Bind use(a);bodyStep(dt);
   if(a.impactTick)crashTrail(a);
  }
+ TrafficImpact::step(prior,pose);
  for(int i=0;i<totalPlanes();i++)for(int j=i+1;j<totalPlanes();j++){
   auto& a=at(i);auto& b=at(j);
   if(j<planes){int& cool=contacts.cooldown[i][j];if(cool>0){--cool;continue;}}

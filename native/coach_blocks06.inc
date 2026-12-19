@@ -1,10 +1,20 @@
 // Build a lightweight breakable shell from the actual coach triangles.
 // Positions in the mesh are (right, up, -forward). Quantise only the
 // detached panels. A wheel is a separate assembly, even inside an arch.
+// Zones are semantic car parts (Cars06::partForZone): lower bays are
+// boot / rear quarter / doors / bonnet, upper bays are the windows, and
+// glass (coat 8) always belongs to its bay's window zone even where a
+// raked windscreen dips below the belt line, so windows shatter and shed
+// as one assembly instead of leaving a glass strip on the door.
 struct Block06 {V p,h;U ink;};
 struct Shell06 { Phys::Pool<Block06> zone[24];U available; };
-static Shell06 shells[9];
-static int type06(int k){return k==7?5:k==1?3:k==3?4:k==2||k==10?1:k==9?8:k==8?6:k==11?2:0;}
+constexpr int modelCount=18+Cars06::merseySlots;
+static Shell06 shells[modelCount];
+static int streetType(int k){return Cars06::mersey(k)?18+(k-Cars06::merseyFirst):9+(k==7?5:k==1?3:k==3?4:k==2?1:k==9?8:k==8?6:k==11?2:0);}
+static int type06(int k){
+ if(streetMode)return streetType(k);
+ return k==7?5:k==1?3:k==3?4:k==2||k==10?1:k==9?8:k==8?6:k==11?2:0;
+}
 static float bay06(int type){return type==3?2.25f:1.f;}
 static float belt06(int type){return type==3?1.5f:type==4?1.25f:type==5?.75f:1.f;}
 static int section06(int type,V p){
@@ -30,7 +40,9 @@ static void bake06(int type,B* data,int n,int count){
    if(U(x)>=48||U(y)>=21||U(z)>=16)continue;
    auto& cell=grid[x][y][z];
    if(cell.ink&&(cell.zone>=20||(zone<0&&!(cell.ink&0xffffff))))continue;
-   cell={ink,zone>=0?zone:section06(type,{-q.z,q.y,q.x})};
+   int cellZone=zone>=0?zone:coat==8?10+section06(type,{-q.z,0,q.x})
+                                      :section06(type,{-q.z,q.y,q.x});
+   cell={ink,cellZone};
   }
  }
  // Fuse adjacent identical blocks into boxes without filling cavities.

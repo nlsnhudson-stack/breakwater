@@ -273,7 +273,7 @@ void draw(){
  auto tr=live.orient();
  Art::Workshop w{live.p,tr,Art::angles(tr.x,tr.y,tr.z),sq<41*41,sq<96*96,sq<215*215,!live.grounded&&!live.crashed,simTick/60.f,live.phase};
  w.tub();
- if(w.full){w.gifts();w.santa();}
+ if(w.full){w.gifts();if(!merseyMode||!live.crashed)w.santa();}
  else{
   w.box({0,.81f,-.62f},{1.16f,1.21f,.91f},Art::scarlet);
   w.box({0,1.56f,-.89f},{.867f,.711f,.745f},Art::cream);

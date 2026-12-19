@@ -19,6 +19,8 @@ if(!$tc){throw 'LLVM tools not found. Install Android NDK r27b, or set BREAKWATE
 & node "$PSScriptRoot\..\tools\prepare-assets.cjs"
 if($LASTEXITCODE){throw 'asset input preparation'}
 New-Item -ItemType Directory -Force obj,run,traces|Out-Null
+& node ../tools/skipton.cjs
+if($LASTEXITCODE){throw 'Skipton asset preparation'}
 # Rebuild from the native asset inputs. No previous release is required.
 $refresh=$RebuildAssets -or !(Test-Path 'run/london.bin')
 foreach($pair in @(@('london','map'),@('terrain','terrain'),@('detail','detail'),@('actors','actors'),@('planes','planes'),@('weather','weather'),@('streets','streets'),@('life','bake-life'))){
@@ -32,7 +34,7 @@ if($refresh -or !(Test-Path shops.inc)){& node directory.cjs;if($LASTEXITCODE){t
 New-Item -ItemType Directory -Force run/fonts|Out-Null
 Copy-Item assets/fonts/*.ttf,assets/fonts/*.txt -Destination run/fonts -Force
 $lib=@{
- kernel32='ExitProcess VirtualAlloc VirtualFree GetCommandLineA CreateFileA GetFileSize ReadFile WriteFile CloseHandle GetModuleHandleA GetModuleFileNameA SetCurrentDirectoryA LoadLibraryA GetProcAddress QueryPerformanceCounter QueryPerformanceFrequency GetLastError CreateThread WaitForSingleObject SetEvent CreateEventA SwitchToThread Sleep GetCurrentThreadId GetCurrentProcessId GetSystemInfo FlushFileBuffers MoveFileExA'
+ kernel32='ExitProcess VirtualAlloc VirtualFree GetCommandLineA CreateFileA SetFilePointer GetFileSize ReadFile WriteFile CloseHandle GetModuleHandleA GetModuleFileNameA SetCurrentDirectoryA LoadLibraryA GetProcAddress QueryPerformanceCounter QueryPerformanceFrequency GetLastError CreateThread WaitForSingleObject SetEvent CreateEventA SwitchToThread Sleep GetCurrentThreadId GetCurrentProcessId GetSystemInfo FlushFileBuffers MoveFileExA'
  user32='RegisterClassA CreateWindowExA DefWindowProcA ShowWindow DestroyWindow GetDC ReleaseDC LoadCursorA PeekMessageA TranslateMessage DispatchMessageA GetClientRect GetSystemMetrics GetAsyncKeyState GetCursorPos ScreenToClient GetForegroundWindow SetProcessDPIAware SetWindowTextA SetWindowLongPtrA SetWindowPos AdjustWindowRect ClientToScreen GetKeyState'
  gdi32='ChoosePixelFormat SetPixelFormat SwapBuffers CreateFontA SelectObject DeleteObject'
  opengl32='wglCreateContext wglDeleteContext wglMakeCurrent wglGetProcAddress wglUseFontBitmapsA glFinish glFlush glReadPixels glGetString glGetError glViewport glDisable glEnable glBindTexture glColor4f glBegin glEnd glVertex2f glMatrixMode glLoadIdentity glOrtho glRasterPos2f glListBase glCallLists glGenLists glBlendFunc glScissor glClear glClearColor glGetIntegerv'

@@ -1,6 +1,9 @@
 // All persistent references are row offsets. Arrays can grow on the owner thread
 // between barriers; jobs only access the immutable index and their own rows.
 namespace Phys {
+#ifndef LONDON_PLUS
+static constexpr bool streetMode=false;
+#endif
 int moving,sleeping,towers,pieces,contacts;
 template<class T> struct Pool {
  T* v;int n,cap;
@@ -49,6 +52,7 @@ struct Rigid {
  int first,base,owner,story,material,rest,anchor,group,quiet,friction;
  bool core,pinned,asleep,vehicle;
  int lane;float delay;bool chip;float pitch,oldPitch,spinPitch;
+ int sweptAt,hoodUntil;
 };
 struct Release {V pivot;float pitch,yaw;V lean;bool eccentric;};
 struct Answer {
@@ -63,7 +67,16 @@ static Pool<Release> fronts;
 static Pool<Answer> answers;
 // Owner thread only. Accumulate across simulation ticks until the audio
 // snapshot is published. No body pointers or solver state escape the tick.
-struct LandingSound {V at;float energy,peak;int material,count;};
+struct LandingSound {
+ V at;float energy,peak;int material,count;
+ float secondPeak;int secondMaterial;
+ // One mapping for aggregation and playback. Codes 0/2, 1/8 and
+ // 6/7 each share a sample family in the destruction mixer.
+ static int family(int material){
+  constexpr int families[]={0,1,0,2,3,4,5,5,1};
+  return U(material)<9?families[material]:0;
+ }
+};
 static LandingSound landings[16];
 static bool trackLandings;
 static B lost[OWNER_MAX],touched[OWNER_MAX];
@@ -137,6 +150,29 @@ static void impulse(int id,V point,V dir,float radius){
 }
 static void damage(int owner){
  if(owner>0&&owner<OWNER_MAX&&!touched[owner]){pending[npending++]=owner;touched[owner]=1;}
+}
+namespace StreetBreak {
+// Travel can change the camera destination during a fall. Keep processing
+// already activated street rows until world reset, never London owners.
+static bool active;
+static bool source(int row){
+ #ifdef LONDON_PLUS
+ #ifdef LONDON_BOROUGHS
+ if(londonLots&&row>=londonLots&&row<streetFirst)return true;
+ #endif
+ return streetFirst>0&&row>=streetFirst&&row<skiptonFirst;
+ #else
+ return false;
+ #endif
+}
+static bool building(int owner){return (streetMode||active)&&((owner>=63000&&owner<63100)||(owner>=70000&&owner<95000));}
+static bool fixture(int owner){return (streetMode||active)&&((owner>63100&&owner<70000)||(owner>95000&&owner<170000));}
+static int takeDown(int owner);
+static void markFixture(int owner);
+static void reset();
+static int pendingCount();
+static void wound(int row,V hit,float amount);
+static void step();
 }
 #include "carve.inc"
 #include "supports.inc"
@@ -224,5 +260,6 @@ int impact(V point,float radius,V velocity,float energy,int mode){
  return changes;
 }
 int hit(V point,float radius,V direction){return impact(point,radius,direction,.5f,0);}
+#include "street_bearings.inc"
 #include "physics_contact.inc"
 }

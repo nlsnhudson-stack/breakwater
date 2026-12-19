@@ -66,7 +66,7 @@ void crashFlash(V at,V velocity,float strength,int material){
  Tape::flash(at,velocity,strength,material);
  // A previously damaged aircraft can still strike the street hard. The
  // same impulse also accompanies recorded flashes on replay.
- if(strength>.18f)Audio::cue(Audio::PlaneCrash,at,strength);
+ if(strength>.18f)Audio::airImpact(at,strength,velocity,material);
  using Phys::noise;
  float s=clamp(strength,.1f,1);
  bool soil=material==1,air=material==4;
@@ -78,6 +78,14 @@ void crashFlash(V at,V velocity,float strength,int material){
  // turf outwards in an asymmetric bow aligned with the incoming motion.
  puff({at,.36f+.61f*s,0xd7e2ee,4,velocity});
  if(s>.23f)puff({at+up*.27f,.22f+.57f*s,0xaadcea,5,velocity});
+ // Dust-masking plume: thick haze ring at break/landing point hides
+ // cheap tumbling chunks and the rubble swap underneath.
+ for(int j=0;j<10+int(26*s);j++){
+  U key=seed+U(j*97+13);
+  float ang=noise(key)*6.28318f,rad=(.4f+2.6f*noise(key+1))*(.35f+s);
+  V p=at+across*(cosf(ang)*rad)+f*(sinf(ang)*rad*.7f)+up*(.15f+.9f*noise(key+2)*s);
+  puff({p,.55f+.75f*s,soil?0x9a7d5cu:0x8e8378u,CrashFX::haze,velocity*.25f});
+ }
  int n=3+int(12*s);
  for(int j=0;j<n;j++){
   U key=seed+U(j*41);
@@ -147,11 +155,11 @@ void crashTrail(const State& a){
 namespace CrashFX {
 // Exposed hoops, stringers and short lengths of torn trim on both sides of
 // the cut. Work in each half's own detached local frame, just like the skin.
-static void ribs(const State& a){
- V profile=section(fleet[a.model],a.seam);
- V centre={profile.x,profile.y,a.seam};float r=profile.z;
+static void ribs(const State& a,float seam,int fore,int aft){
+ V profile=section(fleet[a.model],seam);
+ V centre={profile.x,profile.y,seam};float r=profile.z;
  for(int k=0;k<2;k++){
-  Frame f(a,k);
+  Frame f(a,k?aft:fore);
   if(!nearby(f(centre),154))continue;
   float sign=k?-1.f:1.f;
   auto rim=[&](int i){
@@ -181,7 +189,7 @@ static void tornEdges(const State& a){
   for(int side=-1;side<=1;side+=2){
    float z=h.p.z+side*h.h.z;
    if(ab(z)>.49f*length(a.model))continue;
-   Frame f(a,a.snapped&&z>=a.seam?1:0);
+   Frame f(a,shellOwner(a,z));
    V c=section(m,z);float r=c.z;
    // The opening is clipped against the original model coordinates.
    // Deform only the surviving endpoints, as in the aircraft vertex pass.
@@ -207,7 +215,7 @@ static void tornEdges(const State& a){
    U key=U(73*j+31*i+a.model);
    float z=h.p.z+h.h.z*((i+.17f+.66f*Phys::noise(key))*.3333333f-1);
    if(ab(z)>.48f*length(a.model))continue;
-   Frame f(a,a.snapped&&z>=a.seam?1:0);
+   Frame f(a,shellOwner(a,z));
    V c=section(m,z);float r=c.z;c.z=z;
    if(!nearby(f(deformed(a,c)),95))continue;
    for(int n=0;n<8;n++){
@@ -389,14 +397,19 @@ static void wingRib(const State& a,int part,int owner,float station,float spanDi
  }
 }
 void wreckDetail(const State& a){
- for(int j=6;j<fragmentCount;j++)if(a.piece[j].away){
+ for(int j=6;j<wingEnd;j++)if(a.piece[j].away){
   int k=2+(j&1);
-  int inner=j+2<fragmentCount&&a.piece[j+2].away?j+2:k;
+  int inner=k;
+  for(int i=k+4;i<wingEnd;i+=2)if(a.piece[i].away&&ab(a.piece[i].hi-a.piece[j].lo)<.001f)inner=i;
   wingRib(a,k,j,a.piece[j].lo,-1);
   wingRib(a,k,inner,a.piece[j].lo,1);
  }
- if(a.snapped&&a.piece[1].away)CrashFX::ribs(a);
- if(a.tears)CrashFX::tornEdges(a);
+ if(a.snapped&&a.piece[1].away){
+  auto& bay=a.piece[aftBay];
+  CrashFX::ribs(a,a.seam,0,bay.away?aftBay:1);
+  if(bay.away)CrashFX::ribs(a,bay.hi,aftBay,1);
+ }
+ if(a.tears&&!streetMode)CrashFX::tornEdges(a);
  if(!a.impactTick){CrashFX::airFragments(a);return;}
  int tick=a.age-a.impactTick;
  float power=CrashFX::severity(a);

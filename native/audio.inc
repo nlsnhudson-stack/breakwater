@@ -4,7 +4,10 @@
 #pragma once
 namespace Live {namespace Flight {V sound();}}
 namespace Audio {
-enum Kind { Burst,CarCrash,PlaneCrash,Tear,Scrape,Collapse,Flyby,Tinkle,Bend,Settle,KindCount };
+// Copy only the audible controls. The worker never reads live vehicle data.
+struct CarState {bool disabled,reverse,sport,airborne,inside;};
+enum Kind { Burst,CarCrash,PlaneCrash,Tear,Scrape,Collapse,Flyby,Tinkle,Bend,Settle,Fire,
+ BearingCrack,BeamShear,FallRush,RubbleTail,StreetContact,HullImpact,HullSplit,KindCount };
 namespace Mixer {
 struct Signal {V p,v;float power;int material;};
 constexpr int RATE=48000, N=480, BUFFERS=4, VOICES=52, QUEUE=128;
@@ -63,6 +66,20 @@ static float elapsed;
 struct WindRequest {float strength,pan;};
 // Producer only. The consumer takes a copy through the normal snapshot queue.
 static WindRequest requestedWind;
+struct Drivetrain {
+ float speed,slip,pedal,brake,mass,life;
+ CarState state;
+};
+static Drivetrain requestedDrive;
+static Drivetrain road;
+struct BoatSound {
+ float speed,drive,tonnes,flood,ingress,gain,pan;
+ int identity;
+};
+// Only these two candidates cross the snapshot queue, even at a busy quay.
+struct MarinePair {BoatSound boat[2];};
+static MarinePair requestedBoats,boats;
+static int boatAge;
 static U sceneId,busId;
 struct Update {
  U scene;
@@ -73,6 +90,8 @@ struct Update {
  float speed,enclosure;
  V flight;
  WindRequest opening;
+ Drivetrain drive;
+ MarinePair marine;
  float strength[18];
  Puff hits[18];
 };
@@ -91,8 +110,10 @@ static float approach(float& old,float target,float coeff){
  return old;
 }
 static float decay(float time){return 1.f-SEC/time;}
+static bool inAircraftCabin(V flight){return ab(flight.z)>.1f&&ab(flight.z)<.78f;}
 static Camera view;
 static float speed,activity,nearby,enclosure;static V airframe;
+static int vehicleAge;
 #include "destruction06.inc"
 struct Candidate {Puff hit;float rank;};
 // The moving cabin's rush has its own random stream. Opening a window never
@@ -151,7 +172,13 @@ static void receive(){
  U end=__atomic_load_n(&writeAt,__ATOMIC_ACQUIRE);
  Candidate chosen[18]={};Signal cues[KindCount]={};
  int moving=0;
- if(index==end)return;
+ if(index==end){
+  // Pausing publication must not leave the last aircraft or road motor
+  // at full power. Their normal envelopes take care of the release.
+  if(vehicleAge<28&&++vehicleAge==28){airframe={};speed=0;}
+  return;
+ }
+ vehicleAge=0;
  const Update& latest=frames[(end-1)&(QUEUE-1)];
  if(latest.scene!=busId){resetBus();busId=latest.scene;}
  while(index!=end){
@@ -159,6 +186,9 @@ static void receive(){
   if(msg.scene!=busId){++index;continue;}
   for(int j=0;j<KindCount;j++)if(msg.accents[j].power&&relevance(msg.accents[j],latest.view.eye)>relevance(cues[j],latest.view.eye))cues[j]=msg.accents[j];
   view=msg.view;enclosure=msg.enclosure;moving=msg.moving;speed=msg.speed;airframe=msg.flight;
+  road=msg.drive;
+  boats=msg.marine;boatAge=0;
+  if(road.life>0)speed=0;
   for(auto& s:msg.falls)if(s.count){Rubble::take(s);nearby=mx(nearby,mn(1.f,s.energy/2500.f)/(1+.031f*len(s.at-view.eye)));}
   cabinWind.goal=msg.opening;cabinWind.stale=0;
   for(int i=0;i<18;i++)if(msg.strength[i]>chosen[i].rank)chosen[i]={msg.hits[i],msg.strength[i]};
@@ -166,7 +196,21 @@ static void receive(){
  }
  __atomic_store_n(&readAt,index,__ATOMIC_RELEASE);
  activity=moving>0?float(moving)/(190.f+moving):0.f;
- for(int j=0;j<KindCount;j++)accent(Kind(j),cues[j]);
+ // A street car has a single primary contact. Keep independently broken
+ // panes, but do not repeat the same impact on each newly cut wall cell.
+ if(cues[StreetContact].power>0){
+  accent(StreetContact,cues[StreetContact]);cues[StreetContact]={};
+ }
+ for(int j=0;j<KindCount;j++){
+  if((j==Settle||j==CarCrash)&&StreetImpact::covered(cues[j].p))continue;
+  accent(Kind(j),cues[j]);
+ }
+ for(auto& hit:chosen)if(hit.rank>0&&StreetImpact::covered(hit.hit.p)){
+  if((hit.hit.mat&255)==5&&!StreetImpact::previous.pane){
+   StreetImpact::glass(hit.hit.p,hit.hit.strength*.67f);
+  }
+  hit.rank=0;
+ }
  // A pane is one brief shatter. Decorative particles never enter this
  // selection. Never double the attack with a second sustained glass voice.
  int glass=chosen[5].rank>chosen[14].rank?5:14;
@@ -247,6 +291,16 @@ struct Bed {
  float tyre,engineSpeed,deep,body,low,airL,airR,hissL,hissR,bass,crossing,pass,interval,busNoise,roadLevel,startup;
  Osc engine,passing,order,chirp,compressor,fanA,fanB,propeller;
  float spool,rush,jet,prop,fanL,fanR;
+ // A turbine has independent low and high spools. A piston aircraft
+ // pulses on blade passage even before airspeed builds at take-off.
+ Osc spoolA,spoolB,propHarmonic,shaft;
+ float lp,corona,wander,turbulence,baseRev,motorCase,airbox;
+ float compressorLow,compressorBand,propLow,propBand;
+ float exhaustLow,exhaustBand,skinLow,skinBand,ventLow,ventBand;
+ float glass,glassL,glassR,flutter;
+ static float resonator(float x,float& low,float& band,float k,float loss){
+  band+=k*(x-low-loss*band);low+=k*band;return band;
+ }
  void fill(float* l,float* r){
   // A quiet city floor, an occasional passing diesel and a short distant
   // pedestrian crossing cycle. Thin out the street layer at altitude.
@@ -255,6 +309,9 @@ struct Bed {
   float rumble=activity*nearby;
   nearby=nearby>1.e-6f?nearby*.987f:0.f;
   float desired=clamp(speed,0.f,82.f);
+  // Flight::sound sends signed gain (0.52 inside, 1 outside). Keep the
+  // broken-window rush on its own path, on the listener's side of the glass.
+  float seated=inAircraftCabin(airframe)?1.f:0.f;
   float gear=mn(5.f,float(int(engineSpeed/10.f)));
   float hz=42.f+3.3f*engineSpeed/(1.f+.36f*gear);
   for(int i=0;i<N;i++){
@@ -292,18 +349,52 @@ struct Bed {
    float wind=approach(rush,clamp(airframe.y*.0084f,0,1)*ab(airframe.z),.00035f);
    if(wind+turbine+piston>.0001f){
     float left=approach(fanL,a,.092f),right=approach(fanR,b,.081f);
-    float whine=compressor.step(280+1370*rpm)*.011f;
-    float core=fanA.step(42+121*rpm),harmonic=fanB.step(87+233*rpm);
-    float blade=propeller.step(20+58*rpm);
-    float motor=rpm*(turbine*(whine+.022f*core+.014f*harmonic)+piston*(blade*.052f+.025f*core+.019f*harmonic));
-    float roar=.15f*wind+.3f*rpm*turbine+.13f*rpm*piston*(1+.63f*blade);
-    sl+=motor+left*roar+wind*(.027f*highL+.12f*a);
-    sr+=motor+right*roar+wind*(.026f*highR+.12f*b);
-   }
+    float drift=clamp(approach(wander,m,.00071f),-.024f,.024f);
+    float fuel=clamp(rpm,0,1.16f);
+    float rev=approach(lp,fuel,fuel>lp?.000095f:.000065f);
+    float fan=(1+drift*.21f)*(39+126*rev);
+    float core=fanA.step(fan),harmonic=fanB.step(fan*2.018f);
+    float whistle=(279+1365*fuel)*(1+drift*.14f);
+    float whine=compressor.step(whistle)*.0046f;
+    float hum=spoolA.step(.508f*fan),twin=spoolB.step(fan*1.026f);
+    float bladeRate=(16+58*fuel)*(1+drift*.58f);
+    float blade=propeller.step(bladeRate),beat=propHarmonic.step(2*bladeRate);
+    float cycle=shaft.step(.5f*bladeRate);
+    float gust=clamp(1+approach(turbulence,x,.00055f)*11,.63f,1.42f);
+    float turbineNoise=resonator(m,compressorLow,compressorBand,.031f+rev*.067f,.48f);
+    // Blade passages pulse the air. A narrow firing pulse excites the
+    // engine case at a fixed frequency, alternating on the two banks.
+    float stroke=mx(0,blade);stroke*=stroke;
+    float propWash=(.38f+1.47f*stroke)*(1+.16f*cycle);
+    float pressure=resonator(m*propWash,propLow,propBand,.019f+fuel*.016f,.23f);
+    float firing=resonator(stroke*stroke*(1+.25f*cycle)+m*stroke,exhaustLow,exhaustBand,.049f,.41f);
+    float pistonMotor=piston*fuel*(.031f*blade+.014f*beat+.013f*cycle+.17f*pressure+.043f*firing);
+    // A loaded fan develops a sharper harmonic edge. Turbulent exhaust
+    // builds later than the compressor and spools down on its own.
+    float edge=mx(0,core);edge*=edge;
+    float buzz=edge*edge-.1875f;
+    float efflux=resonator(m*(1+.38f*core),ventLow,ventBand,.008f+.006f*rev,.48f);
+    float jetMotor=turbine*(fuel*(whine+.093f*turbineNoise)
+       +rev*(.011f*core+.006f*harmonic+.014f*hum+rev*(.018f*buzz+.41f*efflux)));
+    float intake=approach(corona,m,.29f)-approach(airbox,m,.074f);
+    float roar=.13f*wind+.31f*rev*turbine+.22f*fuel*piston*propWash;
+    float hiss=(.069f*turbine+.062f*piston*propWash)*fuel*intake;
+    float motor=jetMotor+pistonMotor+hiss;
+    float outL=motor+.009f*twin*turbine*rev+left*roar+gust*wind*(.021f*highL+.117f*a);
+    float outR=motor+.009f*core*turbine*rev+right*roar+gust*wind*(.021f*highR+.117f*b);
+    float cabin=approach(glass,seated,.00037f);
+    float flex=clamp(approach(flutter,y,.00029f)*22,-.38f,.49f);
+    float skin=resonator(m,skinLow,skinBand,.0123f+.0037f*flex,.19f);
+    float frame=wind*(1+flex)*skin*.27f;
+    sl+=outL+cabin*(.97f*approach(glassL,outL,.084f)-.85f*outL+frame);
+    sr+=outR+cabin*(.97f*approach(glassR,outR,.084f)-.85f*outR+frame);
+   }else lp=glass=0;
    approach(engineSpeed,desired,.00035f);
    float drive=approach(tyre,clamp((desired-.3f)*.099f,0.f,1.f),.00021f);
    float wheel=drive*mn(1.f,engineSpeed*.029f);
-   float motor=(engine.step(hz)+.42f*order.step(hz*2.006f))*.021f*drive;
+   float rev=approach(baseRev,hz,.00045f)*(1+.069f*approach(motorCase,m,.0024f));
+   float firing=engine.step(rev),pair=order.step(rev*2.006f);
+   float motor=(.018f*firing+.0076f*pair+.035f*a*(.54f+.41f*firing))*drive;
    sl+=motor+wheel*(a*.089f+highL*.017f);
    sr+=motor+wheel*(b*.089f+highR*.017f);
    float power=approach(bass,rumble,rumble>bass?.00038f:.000048f);
@@ -314,26 +405,52 @@ struct Bed {
   }
  }
 };
+#include "street_tyres.inc"
+#include "mersey_audio.inc"
+// Link the two ears. An overloaded crowd of events drops only its
+// excess level. The existing bounded transfer clips no individual sample.
+// There is no makeup gain, look-ahead latency or gain riding on quiet beds.
+struct Bus {
+ float energy,excess;
+ void shape(float& a,float& b){
+  float peak=mx(ab(a),ab(b));
+  float pressure=approach(energy,peak*peak,.0021f);
+  float above=mx(0,pressure-.135f);
+  if(above==0&&excess<.00001f){excess=0;return;}
+  float hot=approach(excess,above,above>excess?.0041f:.000159f);
+  float gain=1/__builtin_sqrtf(1+hot*2.26f);
+  a*=gain;b*=gain;
+ }
+};
+static Bus masterBus;
 static Echo room;
 static Bed ambience;
 static void resetBus(){
  // Run only on the mixer side of the snapshot queue. A reset, unlike
  // respawning a player, ends the old city's delayed impacts and reflections.
  Rubble::silence();memset(cooldown,0,sizeof cooldown);
+ StreetImpact::previous={};StreetImpact::friction={};
+ road={};drivetrain={};
+ boats={};boatAge=0;harbour={};masterBus={};
  memset(&room,0,sizeof room);memset(&ambience,0,sizeof ambience);
  ambience.interval=3.f;ambience.pass=9.f;ambience.crossing=16.2f;
- nearby=activity=speed=enclosure=0;airframe={};cabinWind={};
+ nearby=activity=speed=enclosure=0;airframe={};vehicleAge=0;cabinWind={};
 }
 static int16_t limit(float x){return int16_t(27200.f*x/__builtin_sqrtf(1.f+x*x));}
 static void mixBlock(int16_t* target){
  float l[N]={},r[N]={};
  for(int& c:cooldown)if(c>0)--c;
+ StreetImpact::step();
  receive();
  Rubble::run(l,r);
+ StreetImpact::friction.fill(l,r);
  for(int i=0;i<N;i++)room.add(l[i],r[i]);
  cabinWind.fill(l,r);
  ambience.fill(l,r);
+ drivetrain.fill(l,r);
+ harbour.fill(l,r);
  for(int i=0;i<N;i++){
+  masterBus.shape(l[i],r[i]);
   target[2*i]=limit(l[i]);
   target[2*i+1]=limit(r[i]);
  }
@@ -396,6 +513,14 @@ static void send(Kind kind,V point,float strength,V v={},int material=0){
  if(relevance(next,previousEar)>low)*weakest=next;
 }
 static void listen(Camera cam){
+ if(streetMode||Phys::StreetBreak::active){
+  constexpr Kind stages[]={BearingCrack,BeamShear,FallRush,RubbleTail};
+  for(int k=0;k<Phys::StreetBreak::PhaseCount;k++){
+   auto& s=Phys::StreetBreak::sounds[k];
+   if(streetMode&&s.power)send(stages[k],s.p,s.power,s.v,s.material);
+   s={};
+  }
+ }
  if(frontsSeen>Phys::fronts.n)frontsSeen=0;
  for(;frontsSeen<Phys::fronts.n;frontsSeen++){
   const auto& wave=Phys::fronts[frontsSeen];
@@ -429,7 +554,9 @@ static void clear(){
  Rubble::prepare();Rubble::reset();sceneId=busId=0;previousEar={};
  memset(Phys::landings,0,sizeof Phys::landings);Phys::trackLandings=true;
  memset(headers,0,sizeof headers);memset(accepted,0,sizeof accepted);
- resetBus();memset(pending,0,sizeof pending);requestedWind={};view={};
+ resetBus();memset(pending,0,sizeof pending);requestedWind={};requestedDrive={};view={};
+ requestedBoats={};
+ StreetImpact::acceptedSlides=StreetImpact::acceptedGlass=StreetImpact::suppressed=tyreBlocks=0;
  frontsSeen=scanCursor=avoidTicks=0;lastBody=-1;
 }
 } // Mixer
@@ -437,8 +564,10 @@ static void clear(){
 void reset(){
  using namespace Mixer;
  frontsSeen=scanCursor=avoidTicks=0;lastBody=-1;
- requestedWind={};++sceneId;elapsed=.01f;
+ requestedWind={};requestedDrive={};++sceneId;elapsed=.01f;
+ requestedBoats={};
  memset(Phys::landings,0,sizeof Phys::landings);
+ for(auto& s:Phys::StreetBreak::sounds)s={};
  memset(pending,0,sizeof pending);
 }
 // Called on the game thread using the current breach area, listener and
@@ -448,6 +577,51 @@ void wind06(float strength,float pan){
 }
 void cue(Kind kind,V position,float intensity){
  Mixer::send(kind,position,intensity);
+}
+void airImpact(V point,float strength,V velocity,int surface=0){
+ using namespace Mixer;
+ if((!offline&&!worker)||strength<=0)return;
+ // The initial failure and the recorded contact flash can describe the
+ // same hit. Keep the stronger attack and the flash's surface and velocity.
+ for(auto& s:pending[PlaneCrash]){
+  if(!s.power)break;
+  V d=point-s.p;
+  if(dot(d,d)>1.f)continue;
+  if(surface||!s.material){s.material=surface;s.v=velocity;}
+  s.power=mx(s.power,mn(1,strength));return;
+ }
+ send(PlaneCrash,point,strength,velocity,surface);
+}
+// Capture the resolved impact before speed loss and before any cell or
+// panel split. The snapshot queue coalesces simultaneous bumper contacts.
+void parkedFlash(V p){cue(Burst,p,1.f);}
+void streetCarImpact(V at,float normalMS,float slideMS,U flags,float effectiveMass){
+ if(!streetMode)return;
+ float n=clamp(ab(normalMS),0.f,95.f),s=clamp(ab(slideMS),0.f,95.f);
+ if(n<.58f&&s<2.3f)return;
+ float mass=clamp(effectiveMass,.48f,8.f);
+ float speed=n*__builtin_sqrtf(mass)+.19f*s;
+ Mixer::send(StreetContact,at,speed/(speed+11.f),{n,s,mass},int(flags));
+}
+void streetTyres(float speedMS,float slipMS,float throttle,float brake,float mass,CarState state={}){
+ Mixer::requestedDrive={clamp(ab(speedMS),0,95),clamp(ab(slipMS),0,55),
+  clamp(ab(throttle),0,1),clamp(ab(brake),0,1),clamp(mass,.48f,8),.083f,state};
+}
+// Transients travel in the event queue, independently of the two
+// loudest motors. Payload x is the vessel displacement in tonnes.
+void marineHit(V world,float strength,float tonnes,bool split=false){
+ Mixer::send(split?HullSplit:HullImpact,world,strength,{clamp(tonnes,1,30000),0,0});
+}
+// One call per audible vessel before update. Gain includes distance and
+// camera attenuation. Positive pan is to the listener's right.
+void marine(float speedMS,float drive,float tonnes,float flooding,float ingress,float gain,float pan,int identity=0){
+ using namespace Mixer;
+ if((!worker&&!offline)||!(gain>0&&tonnes>0))return;
+ BoatSound next={clamp(speedMS,-45,45),clamp(drive,-1,1),clamp(tonnes,1,30000),
+  clamp(flooding,0,1),clamp(ingress,0,1),mn(gain,1),clamp(pan,-1,1),identity};
+ auto& q=requestedBoats.boat;
+ if(next.gain>q[0].gain){q[1]=q[0];q[0]=next;}
+ else if(next.gain>q[1].gain)q[1]=next;
 }
 void init(){
  using namespace Mixer;
@@ -473,18 +647,22 @@ static void submit(Camera camera,Puff* events,int count,int moving,float speed,f
  }
  if(state<0){Phys::trackLandings=false;return;}
  elapsed+=mx(0.f,dt);
- if(!count&&elapsed<.005f)return;
+ if(!count&&elapsed<.005f&&!pending[StreetContact][0].power&&!pending[HullImpact][0].power&&!pending[HullSplit][0].power){requestedBoats={};return;}
  previousEar=camera.eye;
  if(game)listen(camera);
+ auto drive=requestedDrive.life>0?requestedDrive:Drivetrain{};
+ requestedDrive.life=mx(0.f,requestedDrive.life-elapsed);
  elapsed=0;
  U slot=__atomic_load_n(&writeAt,__ATOMIC_RELAXED);
- if(slot-__atomic_load_n(&readAt,__ATOMIC_ACQUIRE)>=QUEUE)return;
+ if(slot-__atomic_load_n(&readAt,__ATOMIC_ACQUIRE)>=QUEUE){requestedBoats={};return;}
  auto& msg=frames[slot&(QUEUE-1)];
  // Probe the present, edited ceiling only on the simulation thread.
  float ceiling=floorY(camera.eye+V{0,5,0},4.94f);
- msg.enclosure=game?(ab(aircraft.z)>.1f&&ab(aircraft.z)<.78f?1.f:ceiling>camera.eye.y?.77f:0.f):0.f;
+ bool cabin=inAircraftCabin(aircraft)||drive.state.inside;
+ msg.enclosure=game?(cabin?1.f:ceiling>camera.eye.y?.77f:0.f):0.f;
  msg.view=camera;msg.flight=aircraft;msg.speed=msg.flight.z?0:ab(speed);msg.moving=moving;
- msg.opening=requestedWind;
+ msg.opening=requestedWind;msg.drive=drive;
+ msg.marine=requestedBoats;requestedBoats={};
  memcpy(msg.falls,Phys::landings,sizeof msg.falls);memset(Phys::landings,0,sizeof Phys::landings);
  msg.scene=sceneId;
  for(int j=0;j<KindCount;++j){
@@ -559,8 +737,14 @@ static U measure(const char* label,int16_t* samples,int count){
   if(j&1){double d=x-samples[j-1];diff+=d*d;}
  }
  float rms=__builtin_sqrtf(float(sum/(count*2)));
- logline("AUDIO %s frames=%d rate=%d peak=%d RMS=%.1f stereoDelta=%.1f hash=%08x bursts=%d cars=%d aircraft=%d tears=%d scrapes=%d collapses=%d flybys=%d glass=%d bends=%d settle=%d",label,count,RATE,peak,rms,__builtin_sqrtf(float(diff/count)),hash,accepted[Burst],accepted[CarCrash],accepted[PlaneCrash],accepted[Tear],accepted[Scrape],accepted[Collapse],accepted[Flyby],accepted[Tinkle],accepted[Bend],accepted[Settle]);
- logline("RUBBLE contacts=%d largestGroup=%d peakEnergy=%.1f slabs=%d stone=%d brick=%d metal=%d pane=%d ground=%d wood=%d shock=%d strain=%d rip=%d grind=%d loose=%d dropped=%d heavyDrops=%d rolling=%d grit=%d",Rubble::dropCount,Rubble::largest,Rubble::peakEnergy,Rubble::slams,Rubble::started[Rubble::Stone],Rubble::started[Rubble::Brick],Rubble::started[Rubble::Metal],Rubble::started[Rubble::Pane],Rubble::started[Rubble::Earth],Rubble::started[Rubble::Wood],Rubble::started[Rubble::Shock],Rubble::started[Rubble::Strain],Rubble::started[Rubble::Rip],Rubble::started[Rubble::Grind],Rubble::started[Rubble::Flurry],Rubble::dropped,Rubble::heavyDrops,Rubble::started[Rubble::Roll],Rubble::started[Rubble::Shards]);
+ logline("AUDIO %s frames=%d rate=%d peak=%d RMS=%.1f stereoDelta=%.1f hash=%08x bursts=%d cars=%d aircraft=%d tears=%d scrapes=%d collapses=%d flybys=%d glass=%d bends=%d settle=%d fire=%d",label,count,RATE,peak,rms,__builtin_sqrtf(float(diff/count)),hash,accepted[Burst],accepted[CarCrash],accepted[PlaneCrash],accepted[Tear],accepted[Scrape],accepted[Collapse],accepted[Flyby],accepted[Tinkle],accepted[Bend],accepted[Settle],accepted[Fire]);
+ if(accepted[HullImpact]||accepted[HullSplit])logline("MARINE AUDIO hits=%d splits=%d",accepted[HullImpact],accepted[HullSplit]);
+ if(streetMode)logline("STREET AUDIO bearing=%d shear=%d air=%d gravel=%d",accepted[BearingCrack],accepted[BeamShear],accepted[FallRush],accepted[RubbleTail]);
+ if(streetMode)logline("STREET MOTOR hits=%d scrapes=%d glass=%d duplicates=%d bumpers=%d hulls=%d folds=%d metal=%d masonry=%d tyreBlocks=%d",
+ accepted[StreetContact],StreetImpact::acceptedSlides,StreetImpact::acceptedGlass,StreetImpact::suppressed,
+ Rubble::started[Rubble::Fender],Rubble::started[Rubble::Chassis],Rubble::started[Rubble::Pleat],
+ Rubble::started[Rubble::Rail],Rubble::started[Rubble::Kerb],tyreBlocks);
+ logline("RUBBLE contacts=%d largestGroup=%d peakEnergy=%.1f slabs=%d slams=%d folds=%d afterfalls=%d stone=%d brick=%d metal=%d pane=%d ground=%d wood=%d shock=%d strain=%d rip=%d grind=%d loose=%d dropped=%d heavyDrops=%d rolling=%d grit=%d",Rubble::dropCount,Rubble::largest,Rubble::peakEnergy,Rubble::started[Rubble::Slab],Rubble::slams,Rubble::started[Rubble::AirframeFold],Rubble::started[Rubble::Afterfall],Rubble::started[Rubble::Stone],Rubble::started[Rubble::Brick],Rubble::started[Rubble::Metal],Rubble::started[Rubble::Pane],Rubble::started[Rubble::Earth],Rubble::started[Rubble::Wood],Rubble::started[Rubble::Shock],Rubble::started[Rubble::Strain],Rubble::started[Rubble::Rip],Rubble::started[Rubble::Grind],Rubble::started[Rubble::Flurry],Rubble::dropped,Rubble::heavyDrops,Rubble::started[Rubble::Roll],Rubble::started[Rubble::Shards]);
  return peak>0&&peak<30000&&rms>1&&diff>0?hash:0;
 }
 }
@@ -577,12 +761,12 @@ void reelTick(Camera cam,Puff* events,int count){
  update(cam,events,count,Phys::moving,0,1.f/60);
  offlineBlock(RATE/60);
 }
-bool endReel(){
+bool endReel(const char* path="London-soundtrack.wav"){
  using namespace Mixer;
  if(!offline)return false;
  int fade=at>480?480:at;
  for(int i=0;i<fade;i++)for(int j=0;j<2;j++)reel[2*(at-i-1)+j]=int16_t(reel[2*(at-i-1)+j]*float(i)/fade);
- bool ok=at==total&&measure("reel",reel,at)&&writeWave("London-soundtrack.wav",reel,at);
+ bool ok=at==total&&measure("reel",reel,at)&&writeWave(path,reel,at);
  dealloc(reel);reel=nullptr;offline=false;Phys::trackLandings=false;return ok;
 }
 // Isolated demonstration. Compare against the same motor, street, tear and
@@ -641,7 +825,7 @@ bool windCheck06(const char* path="London-wind-check.wav"){
 bool capture(){
  using namespace Mixer;
  if(worker||offline)return false;
- constexpr int blocks=840,framesPerTake=blocks*N;
+ constexpr int blocks=1200,framesPerTake=blocks*N;
  int16_t* samples=make<int16_t>(framesPerTake*2);
  Camera cam{{0,2,0},{0,0,-1},{1,0,0},{0,1,0},1,1};
  U prior=0;bool ok=true;double t=now();
@@ -658,9 +842,19 @@ bool capture(){
    if(j==237||j==257)send(Scrape,{-3,0,-2},.63f);
    if(j==311)send(Bend,{5,4,-6},.8f);
    if(j==686)send(Settle,{3,1,-6},.68f);
+   if(j==560)send(Fire,{-2,2,-7},.8f);
    if(j==336){send(PlaneCrash,{9,6,-12},1);contact({8,5,-10},4,.85f);}
    if(j==362||j==398)send(Tear,{6,5,-8},.81f);
    if(j==466)send(Collapse,{0,5,-23},1);
+   if(streetMode){
+    if(j==716)streetCarImpact({-3,1,-5},17.f,3,65540u,1.37f);
+    if(j==817)marineHit({2,1,-6},.82f,82);
+    if(j==949)marineHit({-7,0,-12},1,14500,true);
+    if(j==443)send(BearingCrack,{0,2,-15},.75f,{},3);
+    if(j==466)send(BeamShear,{0,6,-15},.95f,{},6);
+    if(j==523)send(FallRush,{-1,6,-12},.72f,{0,-8,1},3);
+    if(j==665)send(RubbleTail,{1,1,-14},.6f,{},3);
+   }
    if(j>=487&&j<685&&j%13==0){
     int k=(j/13)%5;
     contact({float(5*k-10),4,-16},U(k==2?5:k==1?3:0),.54f+.08f*k);
@@ -672,7 +866,7 @@ bool capture(){
   offline=false;
   U hash=measure(take?"repeat":"demo",samples,framesPerTake);
   if(!hash||(take&&hash!=prior))ok=false;
-  for(int active:accepted)if(!active)ok=false;
+  for(int i=0;i<(streetMode?KindCount:BearingCrack);i++)if(!accepted[i])ok=false;
   prior=hash;
  }
  if(ok)ok=writeWave("London-sound-check.wav",samples,framesPerTake);

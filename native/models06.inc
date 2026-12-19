@@ -59,7 +59,7 @@ static bool prepare(){
 }
 static void draw(Camera cam,int viewer,bool shadow){
  count=heldCount=bodyCount[0]=bodyCount[1]=0;foreground=false;
- if(Menu::page)return;
+ if(Menu::blocks(viewer))return;
  bool kit=false;
  for(int i=0;i<1+int(split);i++){
   bool self=i==viewer;
@@ -77,10 +77,23 @@ static void draw(Camera cam,int viewer,bool shadow){
     f=-q.z;eye=a->p+q.rotate(Flight::fleet[a->model].spec.eye);
     foot=eye-up*1.68f;seated=true;
    }
+  }else if(i?ShipGuest::active():Marine::active()){
+   seated=i?ShipGuest::driving(-1):!Marine::fleet.seat.walk.deck;
+   if(self&&seated)continue;
+   foot=eye-up*1.61f;
   }else if(u.mode!=1||(i?passengerCar:watching||Actors::riding>=0))continue;
   V r=norm(cross(f,up));bool first=!shadow&&self&&len(cam.eye-eye)<.22f;
   if(!self&&(len(cam.eye-eye)>85||dot(eye-cam.eye,cam.dir)<-2.f||len(cam.eye-eye)<.23f))continue;
   if(!shadow&&self&&!first&&len(cam.eye-eye)<.65f)first=true;
+  if(!a&&Swim::current(i,u)){
+   int start=count;
+   // In first person keep the equipped tool visible when submerged or
+   // in use. Surface strokes resume when the player stops using it.
+   if(first&&(Swim::bath[i].submerged||simTick-kitTick06[i]<28))kit=true;
+   else AvatarMesh::swimPose(i,eye,r,f,first,shadow);
+   bodyCount[i]=(count-start)/3;
+   continue;
+  }
   if(self&&first&&!seated)kit=true;
   // No local geometry above the first-person eyeline.
   if(first&&dot(cam.dir,up)>.58f)continue;
@@ -91,8 +104,9 @@ static void draw(Camera cam,int viewer,bool shadow){
  }
  if(kit){
   foreground=true;int start=count;
-  float use=clamp(1-(simTick-kitTick06[viewer])/16.f,0,1);
-  held(viewer,viewer?Toy::guestSelected:Toy::selected,cam.eye,cam.right,cam.up,cam.dir,cam.aspect,cam.tanHalfY,use,stride06[viewer],pace06[viewer]);
+  int tool=viewer?Toy::guestSelected:Toy::selected;
+  float use=clamp(1-(simTick-kitTick06[viewer])/(tool==15?5.f:16.f),0,1);
+  held(viewer,tool,cam.eye,cam.right,cam.up,cam.dir,cam.aspect,cam.tanHalfY,use,stride06[viewer],pace06[viewer]);
   heldCount=(count-start)/3;foreground=false;
  }
  if(!count||!prepare())return;

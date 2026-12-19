@@ -25,9 +25,21 @@ static void restore(){
  incidentCursor=saved.cursor;memcpy(danger,saved.incident,sizeof danger);
  nNear=0;
 }
-static bool write(H f){return put(f,&saved,sizeof saved)&&put(f,population,nAgents*sizeof(State));}
+// Version bit outside the accepted incident cursor range. Legacy files
+// have no dormant bay actors between the car park and the first boat.
+static bool write(H f){
+ auto header=saved;header.cursor|=0x40000000;
+ return put(f,&header,sizeof header)&&put(f,population,nAgents*sizeof(State));
+}
 static bool read(H f){
- buffer();if(!get(f,&saved,sizeof saved)||!get(f,population,nAgents*sizeof(State)))return false;
+ buffer();if(!get(f,&saved,sizeof saved))return false;
+ oldPopulation=!(saved.cursor&0x40000000);saved.cursor&=~0x40000000;
+ if(oldPopulation){
+  int start=reserveStart();
+  if(!get(f,population,start*sizeof(State))||
+     !get(f,population+Passage::berth,(nAgents-Passage::berth)*sizeof(State)))return false;
+  for(int i=start;i<Passage::berth;i++)population[i]=dormantCar();
+ }else if(!get(f,population,nAgents*sizeof(State)))return false;
  if(!(saved.time>=0&&saved.time<111000&&saved.day>=0&&saved.day<=1&&U(saved.weather)<4&&U(saved.cursor)<1000000000))return false;
  for(auto& d:saved.incident)if(!(sq(d.p)<1.e9f&&ab(d.until)<111000&&ab(d.r)<1000))return false;
  for(int i=0;i<23;i++){
@@ -36,6 +48,8 @@ static bool read(H f){
  for(int i=0;i<nAgents;i++){
   auto& s=population[i];U route=seeds[i].route;
   if(!(sq(s.p)<1.e9f&&sq(s.dir)<2&&ab(s.t)<1.e6f&&ab(s.speed)<500&&ab(s.cruise)<500&&ab(s.dwell)<111000&&ab(s.stamp)<111000&&ab(s.check)<111000&&ab(s.hold)<111000&&ab(s.panic)<111000&&ab(s.stride)<1.e8f&&s.sign>=-1&&s.sign<=1))return false;
+  if(i==nFleet)Casualties::beginRead();
+  if(i>=nFleet&&(!Casualties::valid(s)||!Casualties::claim(s)))return false;
   if(i<nRoad){
    auto& l=lanes[route];if((s.light&&s.light>=l.nLights)||(s.bay&&s.bay>=l.nBays))return false;
   }

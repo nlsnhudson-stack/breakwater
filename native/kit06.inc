@@ -110,6 +110,7 @@ struct Art {
  void hand(int who,float side,V grip,float depth) const;
  void mallet() const;
  void pulse(bool comet) const;
+ void festival(bool prism) const;
  void clockCase() const;
  void tea() const;
  void duck() const;
@@ -119,6 +120,9 @@ struct Art {
  void scallop() const;
  void cloud() const;
  void radio(bool flight) const;
+ void pixels() const;
+ void choir() const;
+ void daisy() const;
  void draw(int who,int tool,V left,V right) const;
 };
 void Art::sleeve(int who,float side,V wrist,V palm,V elbow) const {
@@ -275,6 +279,45 @@ void Art::pulse(bool comet) const {
  }
  float y=comet?-10.45f:-8.2f;
  for(int i=0;i<2;i++)plate({0,y,i?-22.f:0.f},{5.92f,10.83f,6.9f},ink,1.3f);
+}
+// Enamel case, inset glass face and a moving brass dial. The two
+// souvenirs have separate silhouettes, colours and animated indicators.
+void Art::festival(bool prism) const {
+ U shell=prism?plum:jade,rim=prism?lilac:gold,light=prism?pink:mint;
+ disc(0,0,-6,8.01f,24,shell,prism?6:20);
+ disc(0,0,-16,8.7f,4.52f,ink,16);
+ for(int i=0;i<3;i++){
+  float z=-19.5f-i*3.3f-k*(i+1);
+  disc(0,0,z,prism?8.3f-i*.84f:8.31f+i*.83f,1.9f,i==1?light:rim,prism?6:22);
+  if(i<2)disc(0,0,z-1.68f,6.41f,2.62f,shell,14);
+ }
+ disc(0,0,6.05f,8.55f,1.32f,ink,20);
+ disc(0,0,6.86f,7.86f,1.02f,rim,20);
+ disc(0,0,7.49f,6.91f,.67f,navy,20);
+ int segments=prism?6:12;
+ for(int i=0;i<segments;++i){
+  float spin=turn*i/segments+(prism?.34f*t:0);
+  float x=cosf(spin),y=sinf(spin);
+  U c=prism?i%3==0?gold:i%3==1?pink:aqua:cream;
+  if(prism)face({0,0,8.11f},{5.5f*x,5.5f*y,8},{4.5f*cosf(spin+.88f),4.5f*sinf(spin+.88f),8},c);
+  else tube({4.9f*x,4.9f*y,8},{5.7f*x,5.7f*y,8},.15f,.15f,c,6);
+  disc(6.57f*x,6.57f*y,8,.28f,.36f,c,7);
+ }
+ if(!prism){
+  float a=t*.85f+k*2.5f;
+  tube({0,0,8.2f},{4.56f*cosf(a),4.56f*sinf(a),8.2f},.33f,.09f,mint);
+  disc(0,0,8.2f,.66f,.47f,gold);
+  for(int i=0;i<9;i++)disc((i-4)*.61f,-2.65f+.45f*sinf(i*.7f+t*3),8,.311f,.24f,aqua,7);
+ }else star({0,0,8.42f},2.27f,milk,6,-t);
+ for(int s=-1;s<=1;s+=2){
+  tube({s*6.f,3,-13},{s*7.72f,3,3},1.32f,1.31f,ink);
+  tube({s*6.f,4.15f,-13},{s*7.72f,4.15f,3},.48f,.48f,light);
+ }
+ for(int i=0;i<2;i++){
+  float z=i?-19:0;
+  plate({0,-9,z},{4.26f,8.45f,4.23f},ink,.76f);
+  for(int j=0;j<4;j++)plate({0,-7.02f-j*1.42f,z},{4.46f,.69f,4.51f},j==3?rim:shell,.61f);
+ }
 }
 void Art::clockCase() const {
  plate({0,0,0},{26.3f,18.8f,8.6f},ink,2.45f);
@@ -561,6 +604,82 @@ void Art::radio(bool flight) const {
  }
  jet.quad({0,0,-6.44f},{0,5.2f,-10.66f},{0,5.11f,-12.34f},{0,0,-11.82f},orange);
 }
+// A pocket arcade with a travelling trail of square, candy-coloured lights.
+void Art::pixels() const {
+ plate({0,-8,-9.5f},{5.7f,8,26.5f},indigo,1.5f);
+ plate({0,0,-10.5f},{13.5f,12,30},blue,2.55f);
+ plate({0,0,-19.5f},{14.2f,12.85f,3.2f},orange,2.33f);
+ plate({0,0,-26.5f},{11,10,6},indigo,2.15f);
+ for(int j=0;j<4;j++){
+  float z=-30.f-2.45f*j,w=8.8f-j*1.31f;
+  plate({0,0,z},{w,w,2.1f},(j+int(t*12))%4==0?milk:aqua,.65f);
+ }
+ for(int side=-1;side<=1;side+=2){
+  for(int j=0;j<5;j++){
+   float z=-16.f+3.2f*j;
+   plate({side*6.68f,0,z},{.66f,6,1.95f},j==int(t*12)%5?milk:sea);
+   plate({side*3.65f,6.15f,z},{1.82f,.7f,2.26f},j==int(t*12)%5?lemon:navy);
+  }
+  plate({side*5.85f,-6,-19.32f},{2.8f,1.6f,5.6f},gold,.58f);
+ }
+ plate({0,.32f,1.91f},{15.12f,13.54f,6.45f},gold,2.44f);
+ plate({0,.63f,5.45f},{13.85f,11.62f,1.65f},indigo,1.65f);
+ plate({0,1.14f,6.34f},{11.93f,8.09f,.47f},ink,.86f);
+ // An animated five-row pixel sprite on the back glass.
+ const int sprite[]={34,127,93,127,65};
+ for(int j=0;j<5;j++)for(int i=0;i<7;i++)if(sprite[j]&(1<<i)){
+  float hop=(j==4&&int(t*6)%2)?.52f:0;
+  plate({1.3f*(i-3),3.53f-1.2f*j+hop,6.68f},{1.18f,1.07f,.32f},k>.72f?milk:j==4?pink:aqua);
+ }
+ meter({0,-4.02f,6.43f},7.6f,6,mint);
+}
+// Three little soap singers on a miniature keyboard.
+void Art::choir() const {
+ plate({0,-4,-.8f},{26,10.3f,9.6f},plum,2.1f);
+ plate({0,-3.42f,2.53f},{25.35f,9.82f,4.5f},grape,1.83f);
+ plate({0,-3.4f,4.88f},{20,7.55f,1.16f},ink,.89f);
+ for(int i=0;i<10;i++){
+  float y=-3.42f-((int(t*6)+i)%5==0?k:0.f);
+  plate({(i-4.5f)*1.83f,y,5.72f},{1.65f,5.94f,.73f},milk,.22f);
+  if(i<9&&i%5!=2&&i%5!=4)plate({(i-4)*1.83f,-2.07f,6.28f},{1.05f,3.25f,.67f},navy,.2f);
+ }
+ const U tint[]={mint,lilac,pink};
+ for(int i=0;i<3;i++){
+  float x=(i-1)*8.44f,y=5.22f+i*1.6f+.69f*sinf(t*3+i*2)+k*(i+1)*.68f;
+  tube({x,0,-1},{x,y,-1},1.9f,1.48f,gold,8);
+  bead({x,y,-1},{4.64f,4.75f,4.43f},tint[i],14);
+  bead({x-1.61f,y+2.54f,2.17f},{1.16f,.56f,.37f},milk,8);
+  for(int s=-1;s<=1;s+=2)disc(x+s*1.52f,y+.34f,3.14f,.46f,.62f,ink,8);
+  float h=.43f+.39f*(sinf(9*t+i*2)+1)+.43f*k;
+  bead({x,y-1.33f,3.28f},{.82f,h,.37f},plum,8);
+  disc(x+2.39f,y-1,2.75f,.5f,.39f,pink,8);
+ }
+}
+// A wind-up flower whose petals open and revolve around its face.
+void Art::daisy() const {
+ plate({0,-5,0},{22.8f,9.81f,9.1f},jam,2.35f);
+ plate({0,-1.85f,0},{24.31f,3.29f,9.86f},orange,1.13f);
+ plate({0,-5.35f,4.76f},{15.87f,5.58f,1.01f},plum,1.29f);
+ for(int i=-2;i<=2;i++)star({3.1f*i,-5.37f,5.38f},1.41f,(i+2)==int(t*4)%5?milk:gold,4,t*.39f);
+ tube({0,-1,-1},{0,7,-1},1.27f,1.19f,jade);
+ for(int s=-1;s<=1;s+=2){
+  V a={s*1.51f,1.11f,-1.19f},b={s*10.55f,5.69f,-1.56f};
+  quad(a,{s*4.74f,5.72f,-2.1f},b,{s*7.6f,.57f,-1.8f},jade);
+  tube(a,b,.42f,.12f,mint,8);
+ }
+ float y=7.84f+.41f*sinf(t*2.3f);
+ for(int i=0;i<6;i++){
+  float a=i*turn/6+t*.66f+k*1.27f;
+  V v={sinf(a),cosf(a),0},o={0,y,.41f};
+  V tip=o+v*(6.87f+k);
+  tube(o+v*1.53f,tip,1.71f,2.47f,i%2?pink:cream,10);
+  bead(tip,{2.5f,2.5f,2.51f},i%2?pink:cream,10);
+  bead(tip+V{-.25f,.49f,2.23f},{.74f,.4f,.48f},milk,8);
+ }
+ disc(0,y,2.52f,4.97f,3.03f,orange,16);
+ disc(0,y,4.11f,4.12f,.83f,gold,16);
+ mascot({0,y,4.61f},1.85f,plum);
+}
 // Position hands at the silhouette, independently of the model's origin.
 // In the far view the sleeves arrive at the avatar's actual wrist anchors.
 void Art::draw(int who,int tool,V left,V right) const {
@@ -577,12 +696,17 @@ void Art::draw(int who,int tool,V left,V right) const {
   case 9:scallop();x=12.52f;y=-5.45f;depth=3.19f;break;
   case 10:cloud();x=14.39f;depth=6.22f;break;
   case 11:case 12:radio(tool==12);x=12.94f;break;
+  case 13:case 14:festival(tool==14);x=2.44f;y=-9.44f;depth=3.06f;break;
+  case 15:pixels();x=2.8f;y=-9.17f;depth=3.5f;break;
+  case 16:choir();x=12.51f;y=-4.19f;depth=5.1f;break;
+  case 17:daisy();x=11.05f;y=-5.53f;depth=4.7f;break;
   default:return;
  }
  for(int i=-1;i<=1;i+=2){
   float s=float(i);
   V grip={x*s,tool?y:5.18f*s,z};
   if((tool==1||tool==2)&&i<0)grip.z=-22;
+  if(tool>=13&&tool<=15&&i<0)grip.z=-19;
   V palm=grip+V{s*2.7f,0,1.5f};
   V arm=i<0?left:right;
   V wrist=close?grip+V{s*3.82f,-2.75f,6.46f}:arm;
@@ -596,7 +720,7 @@ void held(int who,int tool,V eye,V right,V up,V fwd,float aspect,float tanHalfY,
  // Frame the art in screen space while retaining a real perspective projection.
  // Narrow half-width views recenter and pull back without stretching the model.
  float wide=clamp((aspect-.88f)/.84f,0,1),t=simTick/60.f,k=clamp(use01,0,1);
- bool longKit=tool==1||tool==2;
+ bool longKit=tool==1||tool==2||(tool>=13&&tool<=15);
  float depth=longKit?.614f:.637f;
  float x=longKit?.316f+.083f*wide:.208f+.163f*wide,y=longKit?-.373f:-.444f;
  float yaw=longKit?.285f+.131f*wide:-.102f-.138f*wide;
@@ -607,7 +731,8 @@ void held(int who,int tool,V eye,V right,V up,V fwd,float aspect,float tanHalfY,
  if(tool==7||tool==8)roll=-.066f;
  if(tool==9||tool==10)x-=.043f;
  if(tool==10)y=-.404f;
- if(tool==12)y=-.49f;
+ if(tool==12||tool==17)y=-.49f;
+ if(tool==16||tool==17)pitch=-.12f;
  // A swing arcs over the grip. The two long toys rock back, while the
  // souvenirs lift forward and their lights, clock and ornaments respond.
  if(tool==0){
@@ -623,8 +748,20 @@ void held(int who,int tool,V eye,V right,V up,V fwd,float aspect,float tanHalfY,
  roll+=.024f*sway;pitch+=.013f*move*cosf(stride*2);
  float scale=.01f*(tanHalfY/.615f)*(.843f+.157f*wide)*clamp(aspect/.86f,.63f,1);
  V centre=eye+fwd*depth+right*(x*depth*aspect*tanHalfY)+up*(y*depth*tanHalfY);
+ // The prop's local -Z axis projects onto the middle of each player's
+ // own viewport. Breathing, side steps and the action still move the hands.
+ if(longKit){
+  V line=eye+fwd*1.56f-centre;
+  float horizontal=dot(line,right),vertical=dot(line,up),distance=dot(line,fwd);
+  yaw=atan2f(-horizontal,distance);
+  pitch=atan2f(vertical,__builtin_sqrtf(distance*distance+horizontal*horizontal));
+ }
  KitMesh::Art art={centre,right*scale,up*scale,-fwd*scale,true,t,k};
  art=art.rotate(yaw,pitch,roll);
+ if(isTest&&longKit){
+  V target=eye+fwd*1.56f-centre;
+  if(len(norm(target)+norm(art.Z))>.001f)fail("Arcade prop projection missed screen centre");
+ }
  auto elbow=[&](float side){
   V d=eye+right*(.31f*side)-up*.33f+fwd*.165f-centre;
   float ratio=1.f/(scale*scale);
@@ -634,13 +771,13 @@ void held(int who,int tool,V eye,V right,V up,V fwd,float aspect,float tanHalfY,
 }
 void otherKit(int who,int tool,V feet,V right,V up,V forward){
  V centre=feet+right*.03f+up*1.305f+forward*.47f;
- float k=clamp(1-(simTick-kitTick06[who])/16.f,0,1);
+ float k=clamp(1-(simTick-kitTick06[who])/(tool==15?5.f:16.f),0,1);
  KitMesh::Art base={centre,right*.01f,up*.01f,-forward*.01f,false,simTick/60.f,k};
  KitMesh::Art art=base;
  if(k>0){
   // Match the first-person swing, recoil and lift on the shared clock.
   if(tool==0)art=art.rotate(-.18f*k,-.87f*k,.18f*k);
-  else if(tool==1||tool==2){
+  else if(tool==1||tool==2||(tool>=13&&tool<=15)){
    art.o+=base.Z*(2.4f*k);
    art=art.rotate(0,(tool==2?.067f:.096f)*k,.065f*k);
   }else{

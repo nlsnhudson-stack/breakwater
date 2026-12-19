@@ -4,6 +4,7 @@
 struct Deck {
  int nx,nz;
  float* height;
+ B* support; // 1..16 hinge index plus one, 255 when backed by fixed wing skin
  int cell(float x,float z)const{
   int i=fl(10*x)+nx/2,j=fl(10*z)+nz/2;
   return U(i)<U(nx)&&U(j)<U(nz)?j*nx+i:-1;
@@ -15,6 +16,9 @@ struct Deck {
   p.z-=flexOffset(wingGuide(a.model),a.wings[k-2].bend,p).z;
   int i=cell(p.x,p.z);
   if(i<0||height[i+nx*nz]<-999)return -1000;
+  // A shed trailing edge can no longer carry a walker. Preserve support
+  // wherever a fixed skin triangle is still present beneath the hinge.
+  if(streetMode&&support[i]&&support[i]!=255&&Systems::lost(a,support[i]-1))return -1000;
   p.y=height[i+nx*nz];
   return bentWing(a,k,p).y;
  }
@@ -23,12 +27,13 @@ static Deck deck[count];
 static void mapSurfaces(Model& m,int id,B* data){
  Deck& map=deck[id];map.nx=4+2*int(span(id)*5);map.nz=4+2*int(length(id)*5);
  int stride=map.nx*map.nz;
- map.height=make<float>(stride*2);
+ map.height=make<float>(stride*2);map.support=make<B>(stride);
  for(int i=0;i<stride*2;i++)map.height[i]=-1000;
  auto& spec=m.spec;
  U* ix=(U*)(data+spec.vertices*32);
  for(U i=0;i<spec.sections[0]+spec.sections[1];i+=3){
-  int k=m.joint[((U*)data)[8*ix[i]+7]&255].parent;
+  U owner=((U*)data)[8*ix[i]+7]&255;
+  int k=m.joint[owner].parent;
   if(!wing(k)&&(k||i<spec.sections[0]))continue;
   V a=*(V*)(data+32*ix[i]),b=*(V*)(data+32*ix[i+1]),c=*(V*)(data+32*ix[i+2]);
   V d=b-a,e=c-a;
@@ -42,6 +47,10 @@ static void mapSurfaces(Model& m,int id,B* data){
     if(f<0||g<0||f+g>1)continue;
     int col=x+map.nx/2,row=z+map.nz/2;
     if(U(col)>=U(map.nx)||U(row)>=U(map.nz))continue;
+    if(k){
+     B& key=map.support[row*map.nx+col];
+     if(key!=255)key=m.joint[owner].role==3?B(owner+1):255;
+    }
     float& top=map.height[row*map.nx+col+(k?stride:0)];
     top=mx(top,a.y+d.y*f+e.y*g);
    }
@@ -73,7 +82,8 @@ static Cabin cabinAt07(int model,V p){
 }
 static bool emptySkin(V p,V ext={}){
  for(int i=0;i<currentAir().tears;i++){
-  auto& h=currentAir().hole[i];if(Phys::together(p-h.p,h.h+ext))return true;
+  auto& h=currentAir().hole[i];
+  if(streetMode?roundedOpening(p,{h.p,h.h+ext}):Phys::together(p-h.p,h.h+ext))return true;
  }
  return false;
 }

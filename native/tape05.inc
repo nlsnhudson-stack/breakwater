@@ -6,16 +6,29 @@ namespace Tape {
 struct Flash {V at,velocity;float strength;int material;};
 constexpr int flashes=Flight::planes*(Flight::planes+1)/2; // one per body + pair
 struct Look06 {int tool,used,zoom;float step,speed;bool third;};
-// Scheduled aircraft have no walking players, kit reservations or
-// cabin edits. Retain their original ten physical collision openings,
-// without duplicating empty seats in every frame of every service.
+constexpr int capacity=2123; // 35.37 seconds at the fixed simulation rate
+// Scheduled aircraft have no walkers. Allocate a debris track for a
+// particular service only if it actually sheds a part. Each frame
+// independently marks its track as active, including after ring wrap.
+struct Parts {Flight::Debris d[Flight::fragmentCount-1];};
+static Parts* parts[Flight::Airline::n];
 struct Service07 {
  using State=Flight::State;
- static constexpr int prefix=__builtin_offsetof(State,hole)+Flight::serviceSlots07*sizeof(Flight::Tear);
+ static constexpr int prefix=__builtin_offsetof(State,piece)+sizeof(Flight::Debris);
+ static constexpr int mid=__builtin_offsetof(State,hole)+Flight::serviceSlots07*sizeof(Flight::Tear)-__builtin_offsetof(State,spar);
  static constexpr int tail=sizeof(State)-__builtin_offsetof(State,fittings);
- B head[prefix],rest[tail];
- void record(const State& a){memcpy(head,&a,prefix);memcpy(rest,&a.fittings,tail);}
- void restore(State& a)const{a={};memcpy(&a,head,prefix);memcpy(&a.fittings,rest,tail);}
+ B head[prefix],core[mid],rest[tail],loose;
+ void record(const State& a,int i){
+  memcpy(head,&a,prefix);memcpy(core,&a.spar,mid);memcpy(rest,&a.fittings,tail);
+  loose=a.breaks!=0;
+  if(!loose)return;
+  if(!parts[i])parts[i]=make<Parts>(capacity);
+  memcpy(parts[i][simTick%capacity].d,a.piece+1,sizeof(Parts));
+ }
+ void restore(State& a,int i)const{
+  a={};memcpy(&a,head,prefix);memcpy(&a.spar,core,mid);memcpy(&a.fittings,rest,tail);
+  if(loose)memcpy(a.piece+1,parts[i][simTick%capacity].d,sizeof(Parts));
+ }
 };
 struct Frame {
  Look06 look[2];Flight::DamageView06 feed[2];
@@ -27,9 +40,10 @@ struct Frame {
  int dual,ride,blocked,tick,n,retired;
  Flash flash[flashes];
 };
-constexpr int capacity=2123; // 35.37 seconds at the fixed simulation rate
 constexpr int bytes=capacity*sizeof(Frame);
 static_assert(capacity>=2101&&bytes<45*1024*1024,"flight tape budget");
+#include "mersey_motor_tape.inc"
+static Marine::TapeTrack<capacity> water;
 static Frame* ring;
 // Separate lazy tracks keep the original replay duration even after multiple
 // replacements. Only airframes which really exist consume a track.
@@ -45,11 +59,13 @@ void reset(){
 }
 bool ready(){return ring&&last>first&&last==simTick&&recent>=first;}
 static bool flying(){
+ if(Marine::relevant())return true;
  if(Flight::plane.exists||Flight::second.exists||passengerCar||Flight::book.parked)return true;
  for(auto& plan:Flight::Airline::live.route)if(plan.released)return true;
  return false;
 }
 static void record(Frame& frame){
+ HavenRoad::record();water.record();
  frame.parked=Flight::book.parked;frame.car=Flight::book.car;frame.parkedCar=Flight::book.carState;
  frame.drive=wheelState;frame.drive.choice=motorChoice;
  frame.retired=Flight::book.count;
@@ -59,7 +75,7 @@ static void record(Frame& frame){
  }
  frame.p1=Flight::plane;frame.p2=Flight::second;
  auto& fleet=Flight::Airline::live;
- for(int i=0;i<Flight::Airline::n;i++)frame.jets[i].record(fleet.jets[i]);
+ for(int i=0;i<Flight::Airline::n;i++)frame.jets[i].record(fleet.jets[i],i);
  memcpy(frame.route,fleet.route,sizeof frame.route);frame.serviceTicks=fleet.ticks;
  frame.pairs=Flight::contacts;
  for(int i=0;i<2;i++)frame.look[i]={i?Toy::guestSelected:Toy::selected,kitTick06[i],zoom06[i],stride06[i],pace06[i],third06[i]};
@@ -88,14 +104,14 @@ void flash(V at,V velocity,float strength,int material){
 static void show(){
  if(!playing||shown==simTick||simTick<first||simTick>last)return;
  const auto& frame=ring[simTick%capacity];if(frame.tick!=simTick)return;
- shown=simTick;
+ shown=simTick;HavenRoad::show();water.show();
  Flight::book.parked=frame.parked;Flight::book.car=frame.car;Flight::book.carState=frame.parkedCar;
  wheelState=frame.drive;motorChoice=wheelState.choice;
  Flight::book.count=frame.retired;
  for(int i=0;i<frame.retired;i++)Flight::book.retired[i]=retired[i][simTick%capacity];
  Flight::plane=frame.p1;Flight::second=frame.p2;
  auto& fleet=Flight::Airline::live;
- for(int i=0;i<Flight::Airline::n;i++)frame.jets[i].restore(fleet.jets[i]);
+ for(int i=0;i<Flight::Airline::n;i++)frame.jets[i].restore(fleet.jets[i],i);
  memcpy(fleet.route,frame.route,sizeof frame.route);fleet.ticks=frame.serviceTicks;
  Flight::contacts=frame.pairs;
  Flight::Apron::blocked=frame.blocked;

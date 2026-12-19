@@ -74,7 +74,7 @@ static bool wingTrack(const Contact& h,int k,V& next){
  float v=len(h.relative),cruise=speed(a.model);
  if(v<.02f||a.piece[k].away||a.cutCount>=4)return false;
  float ratio=v/cruise,facing=clamp(h.incoming/v,0,1);
- float strength=Phys::hardness06(h.flags);
+ float strength=Phys::hardness06(h.row);
  // A shallow pass has to actually overlap or travel inwards. Keep the
  // radius close to skin thickness rather than opening a fuselage hole.
  float embed=clamp((h.depth+h.incoming*(1-h.t)/60.f)/mx(.07f,h.r),0,1);

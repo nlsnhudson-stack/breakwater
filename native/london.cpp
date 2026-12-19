@@ -2,16 +2,45 @@
 #include "screen.inc"
 namespace Terrain{bool hide(int,V);bool ignore(int);}
 #define LONDON_PLUS 1
+#define LONDON_BOROUGHS 1
+constexpr V streetOrigin={0,0,5376};
+bool streetMode,merseyMode,skiptonMode;
+constexpr V merseyOrigin={0,0,11264},skiptonOrigin={0,0,-13312};
 #include "city.inc"
 #if __has_include("streets.inc")
 #include "streets.inc"
+#include "highstreet.inc"
+// Render-only finish tags. The low 24 bits and all saved paints keep their layout.
+static inline U facadeInk(const Box& b){
+ U owner=b.group/100;
+ if(londonBase&&owner&&owner<94000&&!(b.flags&~511u)&&((b.flags&255)==3||(b.flags&255)==5)){
+  namespace L=Details::Joinery06::London;
+  const auto& p=L::plots[L::slot(owner)];
+  if(p.finish){
+   if((b.flags&255)==3)return b.rgb|(U(p.finish)<<28);
+   if(b.s.y>1.12f&&b.s.y<2.30f&&mx(b.s.x,b.s.z)>.74f&&mn(b.s.x,b.s.z)<.32f)
+    return b.rgb|(U(1+p.pattern)<<28);
+  }
+ }
+ if(owner>=70000&&owner<95000&&(b.flags&255)==3)return b.rgb|(U(1+HighStreet::hash(owner)%6)<<28);
+ U i=owner-63000u;
+ return (b.flags&255)==3 && i<sizeof(HighStreet::masonry)/sizeof(HighStreet::masonry[0])
+   ? b.rgb|(U(1+HighStreet::masonry[i].finish)<<28):b.rgb;
+}
+#include "street_airfield.inc"
 #endif
 #include "physics.inc"
 #include "terrain.inc"
 #include "renderer.inc"
 #include "furniture.inc"
+#include "clutter_houses.inc"
+#include "london_boroughs.inc"
 #include "coach.inc"
+namespace Audio {void parkedFlash(V);}
 #include "actors.inc"
+void HighStreet::Courts::reserveParking(){
+ for(auto& p:Actors::parking)Infill::mark(p.x*.001f,p.z*.001f,3.7f,3.7f,255);
+}
 #if __has_include("audio.inc")
 #include "audio.inc"
 #else
@@ -19,10 +48,35 @@ namespace Audio {void init(){}void update(Camera,Puff*,int,int,float,float){}voi
 #endif
 #include "typography.inc"
 #include "game.inc"
+// Dynamic actors live outside the masonry density grid. Pass their oriented
+// ground footprints in the same per-eye constants as the local light sources.
+void Render::GPU::carLighting(Frame& data){
+ using namespace Live;
+ if(!streetMode&&user.mode==2){
+  auto& t=Coach::Street::plan(Road::spec(motorChoice).mesh);V dir=forward(user.yaw);
+  data.streetCar[0]={user.eye-V{0,1.132f,0},t.l};
+  data.streetCar[1]={{dir.x,wheelState.panel.disabled?0.f:1.f,dir.z},t.w};return;
+ }
+ if(!Actors::streetInstalled)return;
+ int packed=0;for(int j=0;j<Actors::streetCars;j++){
+  int i=Actors::nRoad+j;
+  auto& a=Actors::states[i];const auto& car=Coach::Street::plan(Actors::seeds[i].kind);
+  bool driving=a.hidden&&user.mode==2;
+  if(a.hidden&&!driving)continue;
+  V foot=driving?user.eye-V{0,1.132f,0}:a.p;
+  V dir=driving?forward(user.yaw):a.dir;
+  if(len(data.eye-foot)>63.f)continue;
+  if(packed>=8)break;
+  data.streetCar[2*packed]={foot,car.l};
+  data.streetCar[2*(packed++)+1]={{dir.x,driving&&!wheelState.panel.disabled?1.f:0.f,dir.z},car.w};
+ }
+}
+void render(Camera,bool,float,float);
 #include "menu.inc"
 using namespace Live;
 #include "tests.inc"
 #include "flight_checks.inc"
+#include "aircraft_traffic_checks.inc"
 #include "structure_checks.inc"
 #include "cut_checks.inc"
 #include "motor_checks.inc"
@@ -43,7 +97,7 @@ void targets(){
  BindTexture(TEX,0);
  logline("PIXELS viewport=%dx%d colour=%dx%d depth=%dx%d sun=%dx%d",rect[2],rect[3],xy[0],xy[1],xy[2],xy[3],xy[4],xy[5]);
  // A HUD overlay restores the full output viewport after both half-width framebuffers.
- if((rect[2]!=W&&!(split&&rect[2]==W/2))||rect[3]!=Ht||xy[0]!=((split&&!Menu::page)?W/2:W)||xy[1]!=Ht||xy[2]!=((split&&!Menu::page)?W/2:W)||xy[3]!=Ht||xy[4]!=SHADOW||xy[5]!=SHADOW||glGetError())fail("target size");
+ if((rect[2]!=W&&!(split&&rect[2]==W/2))||rect[3]!=Ht||xy[0]!=((split&&(!Menu::page||Menu::localPanel()))?W/2:W)||xy[1]!=Ht||xy[2]!=((split&&(!Menu::page||Menu::localPanel()))?W/2:W)||xy[3]!=Ht||xy[4]!=SHADOW||xy[5]!=SHADOW||glGetError())fail("target size");
 }
 float drawTime(){return (simTick-1+Phys::blend)/60.f;}
 void ui(float fps,bool clean){if(!clean)Menu::hudPaint(fps);}
@@ -92,7 +146,7 @@ void scene(Camera cam){
  if(split){
   Camera other=guestView();
   int first=submitted,base=staticCount,car=Actors::vehicles,ped=Actors::people;
-  double startCull=now();collect(other,1);Terrain::draw();Details::draw();Furniture::draw();Actors::draw();carDraw();
+  double startCull=now();collect(other,1);Terrain::draw();Details::draw();Furniture::draw();ClutterHouses::draw();Actors::draw();carDraw();
   otherCull06=now()-startCull;
   if(isTest&&overflowCount)fail("second view submission limit");
   Render::viewLeft=W/2;
@@ -105,7 +159,7 @@ void render(Camera cam,bool showHud,float fps,float dt){
  #ifdef TEST_NATIVE06
  double startCollect=now();
  #endif
- collect(cam);Terrain::draw();Details::draw();Furniture::draw();Actors::draw();carDraw();
+ collect(cam);Terrain::draw();Details::draw();Furniture::draw();ClutterHouses::draw();Actors::draw();carDraw();
  #ifdef TEST_NATIVE06
  double afterCollect=now();Monitor06::frame.bursts=eventCount;
  #endif
@@ -114,10 +168,11 @@ void render(Camera cam,bool showHud,float fps,float dt){
  Monitor06::frame.cull=(afterCollect-startCollect+otherCull06)*1000;
  #endif
  if(showHud)ui(fps,false);
+ if(Menu::localPanel())Menu::paint();
  #ifdef TEST_NATIVE06
  double soundStart=now();Monitor06::frame.scene=(soundStart-afterCollect-otherCull06)*1000;
  #endif
- if(!isTest)windMix06();
+ if(!isTest){windMix06();Marine::sounds(cam);}
  if(!isTest)Audio::update(cam,events,eventCount,Phys::moving,Flight::active()?Flight::plane.rpm*39:user.mode==2?ab(user.v):0.f,dt);
  #ifdef TEST_NATIVE06
  Monitor06::frame.sound=(now()-soundStart)*1000;
@@ -263,7 +318,7 @@ void drawCase(int count,bool shortRun){
   }
   Phys::blend=oneStep?1.f:clamp(float(clock-simTick+1),0,1);
   double t1=now();Camera cam=impact&&impacted&&!duo?look({535,31,1365},{493,18,1333}):getCamera();pointCamera(cam,false);
-  collect(cam);Terrain::draw();Details::draw();Furniture::draw();Actors::draw();carDraw();double t2=now();
+  collect(cam);Terrain::draw();Details::draw();Furniture::draw();ClutterHouses::draw();Actors::draw();carDraw();double t2=now();
   if(overflowCount)fail("submission limit");
   int bursts=eventCount;
   startQ(0x88bf,timeQueries[frame%8]);
@@ -322,7 +377,7 @@ void movie(){
    face({543-28*t,60-39*t,1489-118*t},{546-28*t,23-17*t,1340});
   }
   if(k==380){pointCamera(look({494,68,1336},{493,1,1336}),false);strike(6.f);}
-  tick();if(recordSound)Audio::reelTick(getCamera(),events,eventCount);
+  tick();if(recordSound){Marine::sounds(getCamera());Audio::reelTick(getCamera(),events,eventCount);}
   Render::GPU::impacts(events,eventCount,drawTime());eventCount=0;
   if(k%2==0){
    render(getCamera(),false,0,0);if(!k)targets();
@@ -392,6 +447,145 @@ namespace Live {
 #include "deck_checks06.inc"
 #include "cabin07_checks.inc"
 #include "persistence07_checks.inc"
+#include "street_checks.inc"
+#include "mersey_checks.inc"
+#include "mersey_boat_checks.inc"
+#include "thames_checks.inc"
+#include "buoyancy_checks.inc"
+#include "london_helm_checks.inc"
+#include "london_guest_checks.inc"
+#include "london_passenger_checks.inc"
+#include "flotsam_checks.inc"
+#include "london_escape_checks.inc"
+#include "london_entry_checks.inc"
+#include "london_kit_checks.inc"
+#include "london_borough_checks.inc"
+#include "london_edge_checks.inc"
+#include "london_light_checks.inc"
+#include "london_road_checks.inc"
+#include "london_drive_checks.inc"
+#include "london_parked_checks.inc"
+#include "london_crowd_checks.inc"
+#include "london_flee_checks.inc"
+#include "showcase_checks.inc"
+#include "mersey_santa_checks.inc"
+#if __has_include("mersey_air_checks.inc")
+#include "mersey_air_checks.inc"
+#endif
+#if __has_include("mersey_transit_checks.inc")
+#include "mersey_transit_checks.inc"
+#endif
+#if __has_include("mersey_motor_save_checks.inc")
+#include "mersey_motor_save_checks.inc"
+#endif
+#if __has_include("mersey_bearing_checks.inc")
+#include "mersey_bearing_checks.inc"
+#endif
+static void havenReview(){
+ using namespace HighStreet::Haven;
+ havenTravel();
+ if(!merseyMode||!streetMode||user.mode!=1||!user.grounded)fail("Kingshaven spawn");
+ tick();Phys::blend=1;
+ logline("HAVEN spawn %.2f,%.2f,%.2f owner=%d count=%d",user.eye.x,user.eye.y,user.eye.z,sample[18].owner,nbox);
+ Menu::act(Menu::DAY);BellQA::frame(getCamera(),"spawn");
+ auto shot=[](V p,V q,const char* file){BellQA::frame(look(merseyOrigin+p,merseyOrigin+q),file);};
+ shot({-381,1.81f,1.3f},{-364,3,-9},"parade-day");
+ shot({-484,128,530},{300,26,-150},"skyline-day");
+ shot({-143,69,134},{346,19,-164},"exchange-day");
+ shot({-546,45,413},{-541,7,174},"shopping-day");
+ shot({-504,134,3268},{-833,5,3420},"dockyard-day");
+ shot({-647,28,3353},{-742,4,3304},"bonded-yard");
+ shot({-337,108,-623},{-108,22,32},"river-bend");
+ shot({-4572,74,-3723},{-4506,5,-3892},"crofts-day");
+ shot({-118,78,92},{310,28,-185},"city-day");
+ shot({-64,8,58},{15,9,0},"jubilee-day");
+ shot({670,32,3510},{782,4,3488},"pier-day");
+ shot({-314,1.8f,64},{-309,2,43},"tube-day");
+ shot({-305.55f,-4.88f,42},{-300,-5,54},"tube-platform");
+ shot({-2740,39,-2777},{-2640,4,-2855},"airport-day");
+ shot({-857,20,3405},{-785,6,3461},"port-day");
+ shot({-969,47,3536},{-833,6,3462},"docks");
+ shot({-689,11,3524},{-685,3,3483},"quay");
+ shot({-2650,94,-2817},{-2640,4,-2600},"airport-landside");
+ shot({-442,65,3526},{-470,4,3412},"fish-quay");
+ shot({3492,40,-1817},{3540,2,-1866},"dairy-court");
+ shot({-3487,38,-10},{-3540,2,-54},"wool-court");
+ shot({1427,23,3521},{1490,2,3475},"strand");
+ shot({-2740,48,-2754},{-2640,3,-2830},"forecourt");
+ shot({-2504,14,-2908},{-2524,2,-2874},"apron");
+ shot({-383,26,106},{-310,7,21},"mews-day");
+ shot({3528,96,-3182},{3520,90,-3275},"castle-day");
+ shot({3870,2,1918},{3878,3,1909},"elmwick");
+ shot({3947,49,2005},{3873,3,1933},"pond");
+ shot({3952,39,21},{3860,2,-38},"cricket");
+ shot({-3847,12,-1843},{-3864,18,-1792},"mill");
+ shot({-3908,39,-1969},{-3926,1,-1963},"fell");
+ shot({3881,7,-1939},{3877,4,-1968},"barford");
+ shot({3974,59,-1793},{3864,0,-1939},"market-town");
+ shot({-3991,62,120},{-3886,0,-18},"marlbridge");
+ shot({1765,136,-3082},{1620,4,-3460},"dunley");
+ shot({-3342,130,-3836},{-3144,3,-4095},"langsett");
+ shot({3720,153,-3000},{3520,70,-3280},"castle-fell");
+ shot({1860,139,-2509},{3010,21,-3580},"uplands");
+ shot({-641,236,-3041},{222,5,-4057},"headwaters");
+ shot({268,315,1703},{-94,4,365},"river-town");
+ shot({325,237,-268},{-268,10,201},"old-town");
+ shot({-3895,2,1919},{-3878,3,1903},"village-day");
+ shot({2780,92,499},{2575,0,272},"alder-farm");
+ shot({2672,4,317},{2651,5,297},"farm-day");
+ shot({3266,42,970},{3443,31,1317},"hills-day");
+ BellQA::frame(look(forestSpot+V{5,3.4f,5},forestSpot+V{-4,5,-6}),"forest-day");
+ shot({-492,2.1f,173},{-494,1.78f,217},"precinct-day");
+ shot({-272,5,3397},{-468,4,3471},"wharf-day");
+ shot({719,2,3443},{655,2.38f,3436},"promenade-day");
+ shot({-1004,2.1f,723},{-1020,3.2f,710},"homes-day");
+ Menu::act(Menu::SUNSET);
+ shot({-1004,2.1f,723},{-1020,3.2f,710},"homes-dusk");
+ shot({719,2,3443},{655,2.38f,3436},"promenade-dusk");
+ shot({-2740,39,-2777},{-2640,4,-2855},"airport-dusk");
+ shot({-857,20,3405},{-785,6,3461},"port-dusk");
+ shot({3528,96,-3182},{3520,90,-3275},"castle-dusk");
+ shot({-381,1.81f,1.3f},{-364,3,-9},"parade-dusk");
+ for(int n=0;n<=20;n+=2)if(n==0||n==14||n==18||n==20){
+  auto a=sample[n];float depth=HighStreet::MerseyKit::plot(n,a.owner,true).setback();
+  char name[36];sprintf(name,"dusk-inside-%02d",n);
+  BellQA::frame(look(a.f.at(0,1.64f,depth+.52f),a.f.at(.75f,1.33f,depth+6)),name);
+ }
+ shot({-484,128,530},{300,26,-150},"skyline-dusk");
+ shot({-143,69,134},{346,19,-164},"exchange-dusk");
+ shot({-546,45,413},{-541,7,174},"shopping-dusk");
+ shot({-504,134,3268},{-833,5,3420},"dockyard-dusk");
+ shot({-118,78,92},{310,28,-185},"city-dusk");
+ shot({1765,136,-3082},{1620,4,-3460},"dunley-dusk");
+ shot({-3342,130,-3836},{-3144,3,-4095},"langsett-dusk");
+ shot({-64,8,58},{15,9,0},"jubilee-dusk");
+ shot({670,32,3510},{782,4,3488},"pier-dusk");
+ // Capture the same real split and high-particle stress scenarios separately
+ // from timing so disk reads and GPU readback never lengthen measured frames.
+ Menu::act(Menu::DAY);toggleSplit();
+ guest={merseyOrigin+V{-337,1.8f,-241.7f},1.93f,.06f,0,0,1,true};Actors::guest=guest.eye;
+ shot({-373,1.76f,.51f},{-358,2.77f,-7.3f},"two-player");
+ toggleSplit();havenTravel();
+ Camera failure=look(merseyOrigin+V{-380,4,8},merseyOrigin+V{-372,3.8f,-12});
+ BellQA::frame(failure,"heavy-intact");
+ havenStress();
+ for(int j=1;j<=122;j++){
+  tick();Phys::blend=1;
+  if(j==5||j==19||j==47||j==122)BellQA::frame(failure,j==5?"heavy-cut":j==19?"heavy-fall":j==47?"heavy-impact":"heavy-rest");
+  else {render(failure,false,0,1.f/60);SwapBuffers(dc);}
+ }
+ logline("HAVEN REVIEW PASS");
+}
+static void oldMapChecks(){
+ Menu::open(Menu::HOME);Menu::act(Menu::YORK);
+ if(!skiptonMode||merseyMode||!streetMode||user.mode!=1||!user.grounded)fail("Skipton spawn");
+ tick();BellQA::frame(getCamera(),"yorks");
+ Menu::act(Menu::BELL);if(skiptonMode||!streetMode||user.mode!=1)fail("Bell return");
+ tick();BellQA::frame(getCamera(),"handoff");
+ Menu::place(2);if(streetMode||skiptonMode)fail("London return");
+ tick();BellQA::frame(getCamera(),"westminster");
+ logline("ORIGINAL MAPS PASS London=%08x Bell=%08x Skipton=%08x",cityHash,streetHash,skiptonHash);
+}
 // Keep catch-up bounded even if a frame stalls. Do not skip physics ticks.
 static void accumulate06(double& debt,double delta){
  if(!pause){debt+=delta*(slow?.22:1.);if(debt>.05)debt=.05;}
@@ -406,7 +600,7 @@ void play(){
   pump();if(quitFlag)break;if(!W||!Ht){Sleep(50);last=now();continue;}
   double t=now(),delta=t-last;last=t;input(mn(float(delta),.08f));
   if(quitFlag)break;
-  if(Menu::page){debt=0;Menu::renderMenu();SwapBuffers(dc);Sleep(8);continue;}
+  if(Menu::page&&!Menu::localPanel()){debt=0;Menu::renderMenu();SwapBuffers(dc);Sleep(8);continue;}
   accumulate06(debt,delta);
   if(replay&&score){
    double until=now()+.066;
@@ -429,7 +623,7 @@ void play(){
 #endif
 extern "C" void mainCRTStartup(){
  initApp();double load=now();isTest=opt("--test")!=nullptr;
- Jobs::init();screen();loadCity();Details::setup();Visibility06::prepare();Terrain::init();Phys::init();Actors::init();if(!Render::init())fail("renderer");Type::init();Coach::init();if(!Flight::init())fail("Aircraft data");Audio::init();Flight::reset();Holiday::reset(false);
+ Jobs::init();screen();loadCity();Details::setup();ClutterHouses::prepare();Visibility06::prepare();Terrain::init();Phys::init();Actors::init();if(!Render::init())fail("renderer");Type::init();Coach::init();Coach::Street::init();Live::Road::streetSetup();Live::londonCarSeeds();if(!Flight::init())fail("Aircraft data");Audio::init();Flight::reset();Holiday::reset(false);
  if(opt("--split"))toggleSplit();
  logline("READY load_ms %.2f",1000*(now()-load));
 #ifdef TEST_NATIVE06
@@ -437,6 +631,78 @@ extern "C" void mainCRTStartup(){
  #else
  if(!isTest)play();
  #endif
+ #if __has_include("mersey_air_checks.inc")
+ else if(opt("--showcase"))Showcase::run();
+ else if(opt("--boroughs"))BoroughQA::run();
+ else if(opt("--london-edge"))LondonEdgeQA::run();
+ else if(opt("--london-light"))LondonLightQA::run();
+ else if(opt("--london-roads"))LondonRoadQA::run();
+ else if(opt("--air-traffic")){if(AircraftTrafficChecks::run())fail("aircraft traffic checks");}
+ else if(opt("--london-entry"))LondonEntryQA::run();
+ else if(opt("--london-kit"))LondonKitQA::run();
+ else if(opt("--london-helm"))LondonHelmQA::run();
+ else if(opt("--london-guest"))LondonGuestQA::run();
+ else if(opt("--london-passengers"))PassengerQA::run();
+ else if(opt("--flotsam"))FlotsamQA::run();
+ else if(opt("--london-escape"))LondonEscapeQA::run();
+ else if(opt("--london-drive"))LondonDriveQA::run();
+ else if(opt("--london-parked"))LondonParkedQA::run();
+ else if(opt("--london-crowd"))LondonCrowdQA::run();
+ else if(opt("--london-flee"))LondonFleeQA::run();
+ else if(opt("--thames-boats"))ThamesQA::run();
+ else if(opt("--buoyancy"))BuoyancyQA::run();
+ else if(opt("--haven-boats"))FleetQA::run();
+ else if(opt("--haven-air"))havenAirChecks();
+#endif
+#if __has_include("mersey_transit_checks.inc")
+ else if(opt("--haven-transit"))havenTransitChecks();
+#endif
+#if __has_include("mersey_motor_save_checks.inc")
+ else if(opt("--haven-motor-save"))havenMotorSaveChecks();
+#endif
+#if __has_include("mersey_bearing_checks.inc")
+ else if(opt("--haven-partial"))havenBearingChecks();
+#endif
+ else if(opt("--haven-clutter"))HavenQA::clutter();
+ else if(opt("--haven-santa"))havenSanta();
+ else if(opt("--haven-service"))HavenQA::airService();
+ else if(opt("--haven-starts"))HavenQA::homeStarts();
+ else if(opt("--haven-menu"))HavenQA::menu();
+ else if(opt("--haven-fire"))HavenQA::fireSave();
+ else if(opt("--haven-slots"))HavenQA::slots();
+ else if(opt("--haven-save"))HavenQA::persistence();
+ else if(opt("--haven-catalogue"))HavenQA::catalogue();
+ else if(opt("--haven-bench")||opt("--borough-bench"))BellQA::benchmark();
+ else if(opt("--haven-cars")){
+  havenTravel();tick();Phys::blend=1;
+  for(int i=0;i<28;i++){char n[32];sprintf(n,"car-%02d",i);BellQA::frame(merseyVehicleView(i),n);}
+  for(int i=0;i<28;i++)logline("HAVEN ROAD slot=%d fps=%.2f",i,HavenQA::probe(merseyVehicleView(i)));
+  if(!merseyVehicleChecks())fail("Kingshaven driving checks");
+ }
+ else if(opt("--haven-review"))havenReview();
+ else if(opt("--original-maps"))oldMapChecks();
+ else if(opt("--bell-rooms"))BellQA::rooms();
+ else if(opt("--bell-motors"))BellQA::motors();
+ else if(opt("--bell-shots"))BellQA::gallery();
+ else if(opt("--bell-prior-drive"))BellQA::previousDriveCheck();
+ else if(opt("--bell-crash-reel"))BellQA::crashReel();
+ else if(opt("--bell-crush"))BellQA::crushChecks();
+ else if(opt("--bell-car-settings"))BellQA::carSettingsChecks();
+ else if(opt("--bell-fun"))BellQA::funChecks();
+ else if(opt("--bell-torque"))BellQA::torqueChecks();
+ else if(opt("--bell-arcade"))BellQA::arcadeChecks();
+ else if(opt("--bell-plough"))BellQA::ploughChecks();
+ else if(opt("--bell-rubble-reel"))BellQA::rubbleReel();
+ else if(opt("--bell-drive-reel"))BellQA::driveReel();
+ else if(opt("--bell-reel"))BellQA::reel();
+ else if(opt("--bell-heavy"))BellQA::heavy();
+ else if(opt("--bell-collapse"))BellQA::collapse();
+ else if(opt("--bell-fire"))BellQA::fire();
+ else if(opt("--bell-sound"))BellQA::streetSoundChecks();
+ else if(opt("--bell-impacts"))BellQA::streetImpactChecks();
+ else if(opt("--bell-input"))BellQA::streetBreakChecks();
+ else if(opt("--bell-stream"))BellQA::residency();
+ else if(opt("--bell-bench"))BellQA::benchmark();
  else if(opt("--persistence07"))persistence07Checks();
  else if(opt("--cabin07"))cabin07Checks();
  else if(opt("--deck06"))deckChecks06();

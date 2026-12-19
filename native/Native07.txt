@@ -1,17 +1,103 @@
-BREAKWATER   /   LONDON   /   NATIVE 0.7
+BREAKWATER   /   KINGSHAVEN   /   NATIVE 0.7
 Standalone Windows x64 preview
 
-Open Breakwater-London.exe. Keep the nine .bin files and fonts folder with it.
+Open Breakwater-London.exe. Keep the ten map and model .bin files and fonts folder with it.
 The game follows your screen refresh rate. Pick Fullscreen on the title
 or pause menu, or press F11.
 The 4K test runs use --test on an isolated desktop with the frame cap off.
 For normal play the optional launch flags are --fullscreen, --uncapped, --mute.
 
+START ABOARD   /   LONDON
+Choose Start aboard, then SS Meridian, Cruise liner or Cargo ship.
+Each offers two starts, in the open sea and the Thames estuary.
+Walk to the bridge wheel and press Triangle / Y or V to steer.
+Use the left stick to turn, RT to go ahead and LT to reverse.
+R3 or G visits the decks. While walking, Square / X or C returns you to
+the bridge. A second player can join with D-pad Down or Create + Triangle.
+One player can explore while the other steers. Leave the helm with R3
+before handing it over. Both players can use the deck controls.
+
+SWIMMING AND SHIPS
+Walk or jump into clear water in London or Kingshaven. Use the movement
+keys or left stick to swim. Hold Shift or L3 to swim faster. Stop to tread
+water. Face a clear bank and press Space or Cross / A to climb out.
+From the helm or deck, hold Shift and tap V, or hold L3 and press
+Triangle / Y, to go overboard. Aim at a nearby ship and press V to board.
+C changes the view. G explores accessible ship decks.
+On a damaged London ship, the display shows wet holds, water weight,
+lean and the share of reserve buoyancy still available. A hole above
+water can stay dry until that side dips. A small leak can settle with
+a steady list. Larger submerged openings let water in faster.
+Water only crosses a bulkhead through an opening. Enough pressure on
+one side can tear a new hole. Flooding at one end can break a long hull.
+In London, hold L2 / LT to dive and Cross / A to rise, or Q / E for P1
+and O / U for P2. Steer at depth or let go to float up. R2 / RT still
+uses your tool under water. Swim through a large opening in a wreck.
+Timber and loose furniture can get trapped beneath an intact deck.
+
+KINGSHAVEN
+Pick On foot and Play Kingshaven to walk along the High Street.
+Open M then Spawn and test to visit 40 building types, 15 landmarks,
+28 vehicles, the runway, stations, villages and promenade. Use Next to see
+the remaining entries. A vehicle entry puts you straight in the driving seat.
+V gets you out or back in. Try 5 on foot for a three-shop collapse.
+
+Choose Tube platform in Districts. Press G or Triangle on the platform to
+board. Press again to skip the wait. Once moving, press G to request the
+next stop. F leaves the ride in free flight. Choose Runway and Play
+Kingshaven to start in the pilot seat. Press W to increase thrust.
+
+SEASONAL ENCOUNTER
+In Kingshaven, open Z and choose Santa fly-by for a close pass. Hold the
+course to collide, or bank clear. Another way is to press 0 on foot, use
+Pulse on the sleigh, then choose Sky patrol in Z. Watch for the biplane.
+
+Choose Skipton or Play London on the title screen to visit the other cities.
+Ctrl+F5 and F9 save and load the selected city. Kingshaven.bin, Skipton-player.bin and Bell-Street.bin are separate from the original London slot.
+Keep skipton.bin with the game. It contains the town itself.
+
+BELL STREET   /   LONDON TEST STREET
+Choose Bell Street on the main menu. In solo play, M opens travel for
+Bell Street, Winterbourne Road and the Airfield. Choose Sunset in Settings
+for wet roads. Press V next to a parked vehicle to enter, Space to drift,
+C for the cab or V to get out. At the Airfield press V to board the jet.
+Press 5 on foot to watch three shopfronts collapse. T targets a single
+building. Use the normal tools for smaller cuts. R opens Reset confirmation.
+Bell Street uses Bell-Street.bin. Enter Bell Street before loading that save.
+
+BELL STREET   /   DRIVING
+Use W to accelerate, A and D to steer, and S to brake or reverse.
+Hold Shift for extra acceleration. Tap Space as you turn, then let
+go of Space with W held and unwind the steering to pull out of a drift.
+Try the orange sports car for a quick launch or the pickup for a heavier
+impact. Keep W held through shallow rubble to push pieces to the sides.
+The four wheels climb low obstacles independently. A tall wall can still
+stop you and repeated heavy contacts break parts off the car.
+Loose rubble can roll over the bonnet, slide aside or stall the car.
+Release the handbrake and hold S or the left trigger to back out.
+Reverse has extra pulling power at low speed around loose debris.
+Under Settings, turn on Fun Car Mode to give the car you're driving
+more weight in collisions, stronger push in either gear and much more
+protection. The usual speed limits stay in place. This Bell Street
+option starts off, persists across sessions and leaves existing damage
+in place. Switch it on or off while paused.
+Crashes cut through individual blocks. The engine sits behind the grille.
+Deep strikes can cost power. Repeated engine damage can start a fire.
+A high-speed strike against brickwork can break both the car and wall.
+A pickup has more protection than the sports car. After a wheel tears
+off, expect the body to drop, scrape and pull towards that corner.
+Door, wheel and panel damage persists when you leave and reboard.
+A missing wheel pulls the steering to one side. Severe fuel damage
+can feed a prolonged fire. Local engine fires can burn out in place.
+
 START
-Pick a start position and press Enter or Play London. Q and E cycle through
-eight aircraft. Approach, Runway, City flyby and Landing start in a plane.
-Choose On foot to explore and use the tool wheel immediately. Drive starts
-you near the estate. Esc or P pauses and opens the main options.
+Pick a start position, then Play London or Play Kingshaven. Enter or A
+activates the focused button. Q and E cycle through eight aircraft for
+Approach, Runway, City flyby and Landing. Landing uses the local runway.
+On foot starts on the High Street or in Parliament Square. Drive starts
+in a car in the chosen city. Esc or P pauses the game.
+For a specific destination, open Travel and tests on the title screen
+or M in solo play. Select Kingshaven destinations or London destinations.
 
 RECOVER WITHOUT RESETTING LONDON
 In play, Circle (Xbox B) restarts your selected flight or ground start.
@@ -34,9 +120,10 @@ ON FOOT & IN FREE FLIGHT
 W A S D          Move. Hold Shift to move faster
 Right drag       Look around. Arrow keys also work in single player
 F                Switch between walking and free flight
-Space            Jump
+Space            Jump. Double tap to fly and double tap again to land
+                 Cross / A works too. Hold L3 or Shift for fast flight
 Q / E            Descend or rise in free flight
-V                Get in or out of a car
+V                Enter a nearby slow or parked vehicle or get out
 G                Use a bus, boat, train or lift
 Page Up / Down   Select lift floor. G or Enter confirms
 M                Visit London in single player. Search 1,296 shop entrances
@@ -46,7 +133,13 @@ M                Visit London in single player. Search 1,296 shop entrances
 ARCADE KIT
 F5 or Q on foot  Open the wheel. Use mouse, arrows or scroll to choose.
                  Click or press Enter to equip. Esc cancels. On controller
-                 use right bumper, right stick and A.
+                 use R1 / RB, either stick and Cross / A.
+Triangle / Y     Adjust the selected tool. Keyboard D also opens the slider.
+                 Use left or right for 25% to 200% in steps of 5%.
+                 Square / X resets to 100%. Circle / B cancels.
+                 Cross / A or Enter accepts. Press again to equip.
+                 Each player sets each tool separately. Plane run stays fixed.
+                 The wheel and pause menu stay on the opening player's side.
 Z or F3          Choose a tool, road vehicle or aircraft
 Click / X        Use selected tool at pointer or crosshair
 Scroll or [ ]    Change size. Middle click gives a larger effect
@@ -117,7 +210,7 @@ The pilot keeps control. Without a safe cabin floor, you stay where you are.
 On foot, you arrive beside them. P2 can also ride in P1's car.
 
 CONTROLLER
-The main controls follow the Godot layout. Xbox button names follow the
+Xbox button names follow the
 PlayStation names. A single pad controls P1 alone, or P2 alongside a
 keyboard in split screen. With two pads the first is P1 and second P2.
 A surviving controller keeps its player when the other disconnects.
@@ -134,7 +227,7 @@ Circle / B         Restart selected approach or ground start, back in menus
 Options / Start    Pause, resume, start from the home menu
 Create / View      Tap Select / Back / Share to cycle nine London sights
 Create + Options   Join or leave split. A spare pad can join with Options
-Create + Triangle  Join the other player's aircraft as a passenger
+Create + Triangle  Join the other player aboard a plane or ship
 Create + Down      Leave the plane or change between walking and free camera
 Create + R3        Freeze or resume. Cross also resumes
 D-pad Down         Teleport to the other player or into their cabin in split
@@ -144,7 +237,7 @@ D-pad Right        Release stars, open kit on foot or replay a recorded flight
 L1 / LB, R1 / RB   Yaw left or right in flight. Down or up in free camera
 L2 / LT, R2 / RT   Reduce or increase throttle. Reverse or accelerate in car
 L3                 Hold to run, tap to cycle exterior zoom while flying
-R3                 Landing gear
+R3                 Landing gear in a plane, visit decks aboard a ship
 
 ON FOOT OR WALKING AROUND A PLANE
 R1 opens the kit wheel. Either stick chooses. Cross or R1 equips.

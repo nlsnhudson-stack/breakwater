@@ -496,13 +496,25 @@ static void relaxedHand(Form hand,float s,bool uniform){
  }
  if(!uniform)hand.pad({s*46,-32,0},{7,29,23},yoke);
 }
-static void arm(Form f,V shoulder,float s,float swing,bool uniform,bool holding,bool seated){
+static void arm(Form f,V shoulder,float s,float swing,bool uniform,bool holding,bool seated,const Swim::Swimmer* swim=nullptr){
  V elbow{s*(uniform?269.f:310.f),1051,-32-s*swing*.46f};
  V wrist{s*(uniform?277.f:307.f),788+ab(swing)*.41f,61-s*swing};
  if(seated){elbow={s*263,1064,41};wrist={s*208,1003,341};}
  if(holding){
   elbow={s*(uniform?277.f:305.f),1081,s>0?48.f:109.f};
   wrist=s>0?V{205,1215,337}:V{-140,1240,390};
+ }
+ if(swim){
+  // Hands sweep outwards, then recover forward. Project the elbows
+  // onto the reach circle so the sleeves don't stretch with the pull.
+  float a=swim->phase,pace=swim->pace;
+  float pull=cosf(a),spread=sinf(a);
+  wrist={s*(381+spread*137-pull*95),1450+62*spread+44*pace,
+         148+92*pace+(86+104*pace)*pull};
+  V reach=wrist-shoulder,u=norm(reach),pole={s,-.57f,-.47f};
+  wrist=shoulder+u*mn(len(reach),557);
+  V half=(wrist-shoulder)*.5f;
+  elbow=shoulder+half+norm(pole-u*dot(pole,u))*root(288*288-dot(half,half));
  }
  Form upper=f.bone(shoulder,elbow),fore=f.bone(elbow,wrist);
  float a=len(elbow-shoulder),b=len(wrist-elbow);
@@ -525,7 +537,45 @@ static void arm(Form f,V shoulder,float s,float swing,bool uniform,bool holding,
   fore.shape({{b-71,72,72},{b-46,74,74},{b,68,68}},ink);
   fore.shape({{b-41,75,75},{b-27,74,74}},grey);
  }
- if(!holding)relaxedHand(f.at(wrist),s,uniform);
+ if(!holding)relaxedHand(swim?f.bone(wrist,elbow):f.at(wrist),s,uniform);
+}
+static void swimPose(int who,V eye,V right,V forward,bool first,bool shadow){
+ const auto& swim=Swim::bath[who];
+ bool uniform=who==1;
+ Form h={eye,right*.001f,{0,.001f,0},forward*.001f};
+ float a=swim.phase,pace=swim.pace;
+ float lean=.29f+.74f*pace,c=cosf(lean),s=sinf(lean);
+ // Pivot at the neck. The head stays above the surface as the legs
+ // trail behind, and returns upright as the swimmer treads water.
+ Form body=h.at({0,-246-1434*c,-42-1434*s},X,Y*c+Z*s,Z*c-Y*s);
+ if(!first){
+  if(uniform){uniformSkirt(body,false,68*sinf(2*a));cardigan(body,false);}
+  else jacket(body,false);
+  if(uniform){features(h);coif(h);plait(h,-28*cosf(a));}
+  else operatorHead(h);
+ }
+ Form base=h.at({0,-1680,0});
+ for(int i=-1;i<=1;i+=2){
+  float side=float(i),kick=side*sinf(a*2);
+  if(!first)leg(body,{side*104,900,0},{side*161,178+55*kick,172*kick},side,kick,uniform,false);
+  arm(base,{side*(uniform?195.f:225.f),1434-99*c,-42-99*s},side,0,uniform,false,false,&swim);
+ }
+ if(shadow||swim.age>.93f)return;
+ // Ballistic droplets are world anchored at the entry, independent of
+ // the subsequent swim direction. Four triangles per drop, no particles
+ // retained by physics, audio, or the replay.
+ for(int i=0;i<36;i++){
+  float age=swim.age-.014f*(i%6);
+  if(age<0)continue;
+  float up=1.44f+swim.impact*(1.43f+.21f*(i%7));
+  float y=age*(up-4.905f*age);
+  if(y<.03f)continue;
+  V axis={sinf(i*2.4f),0,cosf(i*2.4f)},side={-axis.z,0,axis.x};
+  V p=swim.entry+axis*(.23f+age*(.9f+.32f*(i%4)))+Y*y;
+  float w=(.009f+.012f*swim.impact)*(1-.68f*age);
+  V l=p-side*w,r=p+side*w,b=p+axis*w,t=p+Y*(w*2.2f);
+  tri(l,r,b,0x65a8b1);tri(l,r,t,0xd1ebe5);tri(l,t,b,0xa8d8dd);tri(r,t,b,0x82c4d1);
+ }
 }
 static void draw(Form f,bool uniform,float stride,float move,bool holding,bool first,bool seated,float pitch){
  float pace=seated?0.f:clamp(move,0,1),walk=sinf(stride)*pace,push=cosf(stride)*pace;

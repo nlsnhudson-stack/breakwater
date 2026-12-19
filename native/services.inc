@@ -18,6 +18,7 @@ void tripMessage(){
 }
 // Frame the rider in vessel-local metres. The same fixed simulation step
 // advances the hull and the viewpoint, including through bends and stops.
+namespace Thames {static V deckEye(int id,V local);}
 namespace Deck {
 struct Bounds {float min,max,width,floor;};
 constexpr Bounds zones[]={
@@ -59,14 +60,14 @@ void tick(int id){
   turn+=(keys[39]-keys[37])*.034f;
   tilt=clamp(tilt+(keys[38]-keys[40])*.024f,-1.29f,1.28f);
  }
- user.eye=a.p+a.dir*along+right(a.dir)*side+V{0,bounds.floor+1.61f,0};
+ user.eye=Thames::deckEye(id,{along,bounds.floor+1.61f,side});
  user.yaw=atan2f(a.dir.x,-a.dir.z)+turn;user.pitch=tilt;
 }
 void board(int id){
  auto& z=zones[type(id)];
  along=(z.min+z.max)*.5f;side=turn=0;tilt=-.09f;firstPerson=false;
  Actors::riding=id;user.mode=0;user.v=user.vy=0;user.grounded=false;tick(id);
- notice("Thames   /   WASD deck   C view   G leave");
+ notice("Thames   /   WASD deck   V helm   C view   G leave");
 }
 Camera view(int id){
  auto& a=Actors::states[id];

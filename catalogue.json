@@ -1,0 +1,4526 @@
+{
+  "name": "Kingshaven",
+  "notes": {
+    "places": "Each trial starts intact. The FPS probe covers 18 frames at 1280 × 720 before damage. The 87-tick trial checks hits, moving debris, removed geometry and support failure without overflow. Damage images show tick 36. A pass can leave parts standing.",
+    "vehicles": "Each model was boarded, driven for 14 steps, checked for cab direction and exited. A separate hit on a moving example of every design released a wheel, tore bodywork and left a matching parked vehicle unchanged.",
+    "clutter": "The scene probe runs before damage. Each impact targets a real example in the city and must change geometry within that object. A group can include several pieces.",
+    "performance": "Four stages of a separate 3840 × 2160 benchmark. CPU time measures submission. Cores show process usage. RAM is the resident working set. These averages describe the measured scenes on this machine."
+  },
+  "runs": {
+    "kh-places": {
+      "trace": "native/traces/kh-places.log",
+      "worldRows": 22576413
+    },
+    "kh-cars": {
+      "trace": "native/traces/kh-cars.log",
+      "worldRows": 22576413
+    },
+    "kh-4k": {
+      "trace": "native/traces/kh-4k.log",
+      "worldRows": 22576413
+    },
+    "kh-clutter": {
+      "trace": "native/traces/kh-clutter.log",
+      "worldRows": 22576413
+    }
+  },
+  "benchmark": {
+    "run": "kh-4k",
+    "adapter": "ATI Technologies Inc. | AMD Radeon RX 9070 XT | 4.6.0 Compatibility Profile Context 26.11.1.261109 | 3840 x 2160 | test 1",
+    "stages": [
+      {
+        "stage": "day",
+        "frames": 849,
+        "ticks": 360,
+        "seconds": 6.0037,
+        "fps": 141.41,
+        "cpu_submit_ms": 6.985,
+        "gpu_ms": 6.018,
+        "process_cores": 6.16,
+        "rssMiB": 2768.59,
+        "peakMiB": 2768.59,
+        "peakMoving": 0,
+        "peakFlakes": 0,
+        "events": 0
+      },
+      {
+        "stage": "dusk",
+        "frames": 729,
+        "ticks": 360,
+        "seconds": 6.0014,
+        "fps": 121.47,
+        "cpu_submit_ms": 7.614,
+        "gpu_ms": 7.592,
+        "process_cores": 5.19,
+        "rssMiB": 2788.42,
+        "peakMiB": 2788.42,
+        "peakMoving": 0,
+        "peakFlakes": 0,
+        "events": 0
+      },
+      {
+        "stage": "split",
+        "frames": 618,
+        "ticks": 360,
+        "seconds": 6.0038,
+        "fps": 102.94,
+        "cpu_submit_ms": 9.652,
+        "gpu_ms": 6.498,
+        "process_cores": 5.7,
+        "rssMiB": 2804.82,
+        "peakMiB": 2828.71,
+        "peakMoving": 0,
+        "peakFlakes": 0,
+        "events": 0
+      },
+      {
+        "stage": "collapse",
+        "frames": 816,
+        "ticks": 360,
+        "seconds": 6.0064,
+        "fps": 135.86,
+        "cpu_submit_ms": 7.269,
+        "gpu_ms": 5.535,
+        "process_cores": 6.5,
+        "rssMiB": 2853.03,
+        "peakMiB": 2853.03,
+        "peakMoving": 13140,
+        "peakFlakes": 1571892,
+        "events": 50891
+      }
+    ]
+  },
+  "views": [
+    {
+      "name": "Exchange Quarter",
+      "day": "screenshots/Kingshaven/city-day.png",
+      "dusk": "screenshots/Kingshaven/city-dusk.png"
+    },
+    {
+      "name": "Shopping district",
+      "day": "screenshots/Kingshaven/shopping-day.png",
+      "dusk": "screenshots/Kingshaven/shopping-dusk.png"
+    },
+    {
+      "name": "Freight yard",
+      "day": "screenshots/Kingshaven/dockyard-day.png",
+      "dusk": "screenshots/Kingshaven/dockyard-dusk.png"
+    },
+    {
+      "name": "River frontage",
+      "day": "screenshots/Kingshaven/exchange-day.png",
+      "dusk": "screenshots/Kingshaven/exchange-dusk.png"
+    },
+    {
+      "name": "Parade",
+      "day": "screenshots/Kingshaven/parade-day.png",
+      "dusk": "screenshots/Kingshaven/parade-dusk.png"
+    },
+    {
+      "name": "Skyline",
+      "day": "screenshots/Kingshaven/skyline-day.png",
+      "dusk": "screenshots/Kingshaven/skyline-dusk.png"
+    },
+    {
+      "name": "Jubilee Bridge",
+      "day": "screenshots/Kingshaven/jubilee-day.png",
+      "dusk": "screenshots/Kingshaven/jubilee-dusk.png"
+    },
+    {
+      "name": "Alexandra Pier",
+      "day": "screenshots/Kingshaven/pier-day.png",
+      "dusk": "screenshots/Kingshaven/pier-dusk.png"
+    },
+    {
+      "name": "Residential street",
+      "day": "screenshots/Kingshaven/homes-day.png",
+      "dusk": "screenshots/Kingshaven/homes-dusk.png"
+    },
+    {
+      "name": "Redcliff Castle",
+      "day": "screenshots/Kingshaven/castle-day.png",
+      "dusk": "screenshots/Kingshaven/castle-dusk.png"
+    },
+    {
+      "name": "Promenade",
+      "day": "screenshots/Kingshaven/promenade-day.png",
+      "dusk": "screenshots/Kingshaven/promenade-dusk.png"
+    },
+    {
+      "name": "Airport",
+      "day": "screenshots/Kingshaven/airport-day.png",
+      "dusk": "screenshots/Kingshaven/airport-dusk.png"
+    },
+    {
+      "name": "Crown Docks",
+      "day": "screenshots/Kingshaven/port-day.png",
+      "dusk": "screenshots/Kingshaven/port-dusk.png"
+    },
+    {
+      "name": "Dunley",
+      "day": "screenshots/Kingshaven/dunley.png",
+      "dusk": "screenshots/Kingshaven/dunley-dusk.png"
+    },
+    {
+      "name": "Langsett",
+      "day": "screenshots/Kingshaven/langsett.png",
+      "dusk": "screenshots/Kingshaven/langsett-dusk.png"
+    }
+  ],
+  "entries": [
+    {
+      "id": "building-cottage",
+      "name": "Cottage",
+      "interior": "One bedroom and a shower room behind a fireside sitting room, a fitted galley and a two-seat table.",
+      "exterior": "Low rendered front, high-silled sash, tiled pitch, chimney pots and walled garden, sometimes with a single dormer.",
+      "status": "Destruction trial passed",
+      "type": "building",
+      "directoryIndex": 0,
+      "menu": "Cottage",
+      "variation": "The plot seed sets façade tint and can widen or narrow the front by up to 36 cm. Garden boundaries alternate between hedges and rails. Selected homes have scaffolding.",
+      "evidence": {
+        "run": "kh-places",
+        "test": {
+          "item": 0,
+          "owner": 70030,
+          "rows": 555,
+          "hits": 10,
+          "peak": 1587,
+          "changed": 382,
+          "checks": 1,
+          "waves": 1,
+          "releases": 1547,
+          "standing": 0,
+          "largest": 2.09,
+          "fps": 172.59,
+          "ok": 1
+        },
+        "images": {
+          "Exterior": "screenshots/Kingshaven/place-00.png",
+          "Interior": "screenshots/Kingshaven/inside-00.png",
+          "Damage": "screenshots/Kingshaven/break-00.png"
+        }
+      }
+    },
+    {
+      "id": "building-terrace-two-bed",
+      "name": "Two-bedroom terrace",
+      "interior": "Full-width main bedroom, rear double, landing bookcase and shower room above a mantel, radio and dining kitchen.",
+      "exterior": "Narrow red brick frontage, tiled doorstep, sash windows, hedge or railings, rear downpipe and a high stair light.",
+      "status": "Destruction trial passed",
+      "type": "building",
+      "directoryIndex": 1,
+      "menu": "2-bed terrace",
+      "variation": "The plot seed sets façade tint and can widen or narrow the front by up to 36 cm. Garden boundaries alternate between hedges and rails. Selected homes have scaffolding.",
+      "evidence": {
+        "run": "kh-places",
+        "test": {
+          "item": 1,
+          "owner": 70031,
+          "rows": 990,
+          "hits": 9,
+          "peak": 2606,
+          "changed": 807,
+          "checks": 1,
+          "waves": 1,
+          "releases": 2564,
+          "standing": 0,
+          "largest": 2.1,
+          "fps": 247.8,
+          "ok": 1
+        },
+        "images": {
+          "Exterior": "screenshots/Kingshaven/place-01.png",
+          "Interior": "screenshots/Kingshaven/inside-01.png",
+          "Damage": "screenshots/Kingshaven/break-01.png"
+        }
+      }
+    },
+    {
+      "id": "building-terrace-three-bed",
+      "name": "Three-bedroom terrace",
+      "interior": "Two separate children's rooms and a rear double over a playroom with a wooden railway and a fitted kitchen.",
+      "exterior": "Paired sash windows, contrasting lintels and sills, high stair lights and pitched roofs with occasional dormers.",
+      "status": "Destruction trial passed",
+      "type": "building",
+      "directoryIndex": 2,
+      "menu": "3-bed terrace",
+      "variation": "The plot seed sets façade tint and can widen or narrow the front by up to 36 cm. Garden boundaries alternate between hedges and rails. Selected homes have scaffolding.",
+      "evidence": {
+        "run": "kh-places",
+        "test": {
+          "item": 2,
+          "owner": 70032,
+          "rows": 1204,
+          "hits": 10,
+          "peak": 2831,
+          "changed": 959,
+          "checks": 1,
+          "waves": 1,
+          "releases": 2791,
+          "standing": 0,
+          "largest": 2.11,
+          "fps": 238.92,
+          "ok": 1
+        },
+        "images": {
+          "Exterior": "screenshots/Kingshaven/place-02.png",
+          "Interior": "screenshots/Kingshaven/inside-02.png",
+          "Damage": "screenshots/Kingshaven/break-02.png"
+        }
+      }
+    },
+    {
+      "id": "building-townhouse",
+      "name": "Townhouse",
+      "interior": "Piano and music scores downstairs, a study and sitting room on the middle floor, three bedrooms above.",
+      "exterior": "Three floors with pale corner blocks, mouldings, painted entrance, twin dormers and a slate roof.",
+      "status": "Destruction trial passed",
+      "type": "building",
+      "directoryIndex": 3,
+      "menu": "Townhouse",
+      "variation": "The plot seed sets façade tint and can widen or narrow the front by up to 36 cm. Garden boundaries alternate between hedges and rails. Selected homes have scaffolding.",
+      "evidence": {
+        "run": "kh-places",
+        "test": {
+          "item": 3,
+          "owner": 70033,
+          "rows": 1854,
+          "hits": 11,
+          "peak": 4524,
+          "changed": 1589,
+          "checks": 1,
+          "waves": 1,
+          "releases": 4195,
+          "standing": 0,
+          "largest": 2.12,
+          "fps": 223.81,
+          "ok": 1
+        },
+        "images": {
+          "Exterior": "screenshots/Kingshaven/place-03.png",
+          "Interior": "screenshots/Kingshaven/inside-03.png",
+          "Damage": "screenshots/Kingshaven/break-03.png"
+        }
+      }
+    },
+    {
+      "id": "building-semi-detached",
+      "name": "Semi-detached house",
+      "interior": "Playroom, television, desk and stocked kitchen below a three-bedroom plan with a separate shower room.",
+      "exterior": "Hipped roof, projecting bay, timber bands, guttering and fenced yard. Some have an upper bay and a half-timbered cross gable.",
+      "status": "Destruction trial passed",
+      "type": "building",
+      "directoryIndex": 4,
+      "menu": "Semi-detached",
+      "variation": "The plot seed sets façade tint and can widen or narrow the front by up to 36 cm. Garden boundaries alternate between hedges and rails. Selected homes have scaffolding.",
+      "evidence": {
+        "run": "kh-places",
+        "test": {
+          "item": 4,
+          "owner": 70034,
+          "rows": 1284,
+          "hits": 12,
+          "peak": 3331,
+          "changed": 1028,
+          "checks": 1,
+          "waves": 1,
+          "releases": 3047,
+          "standing": 0,
+          "largest": 2.09,
+          "fps": 220.78,
+          "ok": 1
+        },
+        "images": {
+          "Exterior": "screenshots/Kingshaven/place-04.png",
+          "Interior": "screenshots/Kingshaven/inside-04.png",
+          "Damage": "screenshots/Kingshaven/break-04.png"
+        }
+      }
+    },
+    {
+      "id": "building-detached",
+      "name": "Detached house",
+      "interior": "Six place settings around the dining table, lounge, kitchen island and three bedrooms.",
+      "exterior": "Wide pale render, hipped roof, projecting windows, a low boundary and occasional half-timbered gables.",
+      "status": "Destruction trial passed",
+      "type": "building",
+      "directoryIndex": 5,
+      "menu": "Detached",
+      "variation": "The plot seed sets façade tint and can widen or narrow the front by up to 36 cm. Garden boundaries alternate between hedges and rails. Selected homes have scaffolding.",
+      "evidence": {
+        "run": "kh-places",
+        "test": {
+          "item": 5,
+          "owner": 70035,
+          "rows": 1233,
+          "hits": 12,
+          "peak": 3313,
+          "changed": 1057,
+          "checks": 1,
+          "waves": 1,
+          "releases": 3144,
+          "standing": 0,
+          "largest": 2.12,
+          "fps": 219.1,
+          "ok": 1
+        },
+        "images": {
+          "Exterior": "screenshots/Kingshaven/place-05.png",
+          "Interior": "screenshots/Kingshaven/inside-05.png",
+          "Damage": "screenshots/Kingshaven/break-05.png"
+        }
+      }
+    },
+    {
+      "id": "building-bungalow",
+      "name": "Bungalow",
+      "interior": "Single and double bedrooms, writing desk, galley kitchen, shower and sitting room on one floor.",
+      "exterior": "Low sill line, hipped roof, two front window bays, a fenced back garden and occasional dormer conversions.",
+      "status": "Destruction trial passed",
+      "type": "building",
+      "directoryIndex": 6,
+      "menu": "Bungalow",
+      "variation": "The plot seed sets façade tint and can widen or narrow the front by up to 36 cm. Garden boundaries alternate between hedges and rails. Selected homes have scaffolding.",
+      "evidence": {
+        "run": "kh-places",
+        "test": {
+          "item": 6,
+          "owner": 70036,
+          "rows": 695,
+          "hits": 12,
+          "peak": 1947,
+          "changed": 484,
+          "checks": 1,
+          "waves": 1,
+          "releases": 1905,
+          "standing": 0,
+          "largest": 2.09,
+          "fps": 219.16,
+          "ok": 1
+        },
+        "images": {
+          "Exterior": "screenshots/Kingshaven/place-06.png",
+          "Interior": "screenshots/Kingshaven/inside-06.png",
+          "Damage": "screenshots/Kingshaven/break-06.png"
+        }
+      }
+    },
+    {
+      "id": "building-farmhouse",
+      "name": "Farmhouse",
+      "interior": "Setting for six, plate dresser, pantry, hearth, fitted island kitchen and three upstairs bedrooms.",
+      "exterior": "Stone-coloured walls, staggered quoins, a dormer and clay chimney pots over the walled garden.",
+      "status": "Destruction trial passed",
+      "type": "building",
+      "directoryIndex": 7,
+      "menu": "Farmhouse",
+      "variation": "The plot seed sets façade tint and can widen or narrow the front by up to 36 cm. Garden boundaries alternate between hedges and rails. Selected homes have scaffolding.",
+      "evidence": {
+        "run": "kh-places",
+        "test": {
+          "item": 7,
+          "owner": 70037,
+          "rows": 1397,
+          "hits": 12,
+          "peak": 3574,
+          "changed": 1207,
+          "checks": 1,
+          "waves": 1,
+          "releases": 3529,
+          "standing": 0,
+          "largest": 2.12,
+          "fps": 216.1,
+          "ok": 1
+        },
+        "images": {
+          "Exterior": "screenshots/Kingshaven/place-07.png",
+          "Interior": "screenshots/Kingshaven/inside-07.png",
+          "Damage": "screenshots/Kingshaven/break-07.png"
+        }
+      }
+    },
+    {
+      "id": "building-manor",
+      "name": "Manor house",
+      "interior": "Panelled dining hall, gilt artwork, brass lamps, kitchen and hearth below a piano room, library and three bedrooms.",
+      "exterior": "Three storeys with masonry quoins, a raised portico, a pediment between two dormers and a hipped roof.",
+      "status": "Destruction trial passed",
+      "type": "building",
+      "directoryIndex": 8,
+      "menu": "Manor house",
+      "variation": "The plot seed sets façade tint and can widen or narrow the front by up to 36 cm. Garden boundaries alternate between hedges and rails. Selected homes have scaffolding.",
+      "evidence": {
+        "run": "kh-places",
+        "test": {
+          "item": 8,
+          "owner": 70038,
+          "rows": 2429,
+          "hits": 13,
+          "peak": 6341,
+          "changed": 2211,
+          "checks": 1,
+          "waves": 1,
+          "releases": 5583,
+          "standing": 0,
+          "largest": 2.12,
+          "fps": 214.21,
+          "ok": 1
+        },
+        "images": {
+          "Exterior": "screenshots/Kingshaven/place-08.png",
+          "Interior": "screenshots/Kingshaven/inside-08.png",
+          "Damage": "screenshots/Kingshaven/break-08.png"
+        }
+      }
+    },
+    {
+      "id": "building-council-flats",
+      "name": "Council flat block",
+      "interior": "A communal wash house and post boxes below three furnished flats with retro televisions and separate bedrooms.",
+      "exterior": "Red or buff brick, tall casements and short alternating balconies below a hipped roof. A glazed fanlight sits over the communal door.",
+      "status": "Destruction trial passed",
+      "type": "building",
+      "directoryIndex": 9,
+      "menu": "Council flats",
+      "variation": "The plot seed sets façade tint and can widen or narrow the front by up to 36 cm.",
+      "evidence": {
+        "run": "kh-places",
+        "test": {
+          "item": 9,
+          "owner": 70068,
+          "rows": 1492,
+          "hits": 16,
+          "peak": 6829,
+          "changed": 1456,
+          "checks": 1,
+          "waves": 1,
+          "releases": 4832,
+          "standing": 0,
+          "largest": 2.07,
+          "fps": 186.4,
+          "ok": 1
+        },
+        "images": {
+          "Exterior": "screenshots/Kingshaven/place-09.png",
+          "Interior": "screenshots/Kingshaven/inside-09.png",
+          "Damage": "screenshots/Kingshaven/break-09.png"
+        }
+      }
+    },
+    {
+      "id": "building-del-boy-tower",
+      "name": "Del Boy tower block",
+      "interior": "Sixteen flats with brass-railed home bars, assorted bottles, ochre sofas and box televisions.",
+      "exterior": "Long concrete balcony decks beside a tile-coloured stair bay, narrow return windows and an aerial above the rooftop plant room.",
+      "status": "Destruction trial passed",
+      "type": "building",
+      "directoryIndex": 10,
+      "menu": "Del Boy tower",
+      "variation": "The plot seed sets façade tint and can widen or narrow the front by up to 36 cm.",
+      "evidence": {
+        "run": "kh-places",
+        "test": {
+          "item": 10,
+          "owner": 70069,
+          "rows": 5857,
+          "hits": 14,
+          "peak": 20271,
+          "changed": 5745,
+          "checks": 1,
+          "waves": 1,
+          "releases": 17893,
+          "standing": 0,
+          "largest": 2.12,
+          "fps": 162.46,
+          "ok": 1
+        },
+        "images": {
+          "Exterior": "screenshots/Kingshaven/place-10.png",
+          "Interior": "screenshots/Kingshaven/inside-10.png",
+          "Damage": "screenshots/Kingshaven/break-10.png"
+        }
+      }
+    },
+    {
+      "id": "building-apartments",
+      "name": "Modern apartment block",
+      "interior": "Concierge lobby and visitor lounge below five flats with fitted kitchens, workstations and shower rooms.",
+      "exterior": "Buff or red brick, deep corner piers, glazed balconies, roof rails and a recessed plant room.",
+      "status": "Destruction trial passed",
+      "type": "building",
+      "directoryIndex": 11,
+      "menu": "Modern flats",
+      "variation": "The plot seed sets façade tint and can widen or narrow the front by up to 36 cm.",
+      "evidence": {
+        "run": "kh-places",
+        "test": {
+          "item": 11,
+          "owner": 70070,
+          "rows": 2104,
+          "hits": 14,
+          "peak": 9320,
+          "changed": 2053,
+          "checks": 1,
+          "waves": 1,
+          "releases": 6512,
+          "standing": 0,
+          "largest": 2.11,
+          "fps": 171.14,
+          "ok": 1
+        },
+        "images": {
+          "Exterior": "screenshots/Kingshaven/place-11.png",
+          "Interior": "screenshots/Kingshaven/inside-11.png",
+          "Damage": "screenshots/Kingshaven/break-11.png"
+        }
+      }
+    },
+    {
+      "id": "building-warehouse-flats",
+      "name": "Converted warehouse flats",
+      "interior": "Four lofts with exposed ironwork, pedestal desks, kitchen runs and enclosed beds and bathrooms.",
+      "exterior": "Dark ironwork between brick window bays, return lights and a gabled loading hoist above the central doorway.",
+      "status": "Destruction trial passed",
+      "type": "building",
+      "directoryIndex": 12,
+      "menu": "Warehouse flats",
+      "variation": "The plot seed sets façade tint and can widen or narrow the front by up to 36 cm.",
+      "evidence": {
+        "run": "kh-places",
+        "test": {
+          "item": 12,
+          "owner": 70071,
+          "rows": 1688,
+          "hits": 18,
+          "peak": 7528,
+          "changed": 1580,
+          "checks": 1,
+          "waves": 1,
+          "releases": 5320,
+          "standing": 0,
+          "largest": 2.09,
+          "fps": 183.52,
+          "ok": 1
+        },
+        "images": {
+          "Exterior": "screenshots/Kingshaven/place-12.png",
+          "Interior": "screenshots/Kingshaven/inside-12.png",
+          "Damage": "screenshots/Kingshaven/break-12.png"
+        }
+      }
+    },
+    {
+      "id": "building-corner-shop",
+      "name": "Corner shop",
+      "interior": "Londis newspaper stand, chilled drinks, labelled provisions and a staffed-counter layout below a flat.",
+      "exterior": "Green Londis fascia, striped shades, glazed entrance and a stepped brick parapet below a pitched roof.",
+      "status": "Destruction trial passed",
+      "type": "building",
+      "directoryIndex": 13,
+      "menu": "Corner shop",
+      "variation": "The plot seed sets façade tint and can widen or narrow the front by up to 36 cm.",
+      "evidence": {
+        "run": "kh-places",
+        "test": {
+          "item": 13,
+          "owner": 70006,
+          "rows": 1948,
+          "hits": 11,
+          "peak": 3685,
+          "changed": 1471,
+          "checks": 1,
+          "waves": 1,
+          "releases": 3644,
+          "standing": 0,
+          "largest": 2.11,
+          "fps": 176.85,
+          "ok": 1
+        },
+        "images": {
+          "Exterior": "screenshots/Kingshaven/place-13.png",
+          "Interior": "screenshots/Kingshaven/inside-13.png",
+          "Damage": "screenshots/Kingshaven/break-13.png"
+        }
+      }
+    },
+    {
+      "id": "building-bakery",
+      "name": "Bakery",
+      "interior": "Greggs pastry trays, oven bank, menu boards, chilled drinks, snacks and upstairs living quarters.",
+      "exterior": "Blue Greggs fascia with four yellow tiles, a recessed doorway and a central dormer in a slate roof.",
+      "status": "Destruction trial passed",
+      "type": "building",
+      "directoryIndex": 14,
+      "menu": "Greggs",
+      "variation": "The plot seed sets façade tint and can widen or narrow the front by up to 36 cm.",
+      "evidence": {
+        "run": "kh-places",
+        "test": {
+          "item": 14,
+          "owner": 70001,
+          "rows": 1482,
+          "hits": 11,
+          "peak": 3903,
+          "changed": 1252,
+          "checks": 1,
+          "waves": 1,
+          "releases": 3479,
+          "standing": 0,
+          "largest": 2.07,
+          "fps": 178.17,
+          "ok": 1
+        },
+        "images": {
+          "Exterior": "screenshots/Kingshaven/place-14.png",
+          "Interior": "screenshots/Kingshaven/inside-14.png",
+          "Damage": "screenshots/Kingshaven/break-14.png"
+        }
+      }
+    },
+    {
+      "id": "building-supermarket",
+      "name": "Supermarket",
+      "interior": "Tesco produce bins, paired grocery aisles, drinks fridges, suspended aisle signs and two checkouts.",
+      "exterior": "Red Tesco letters and blue bars on a broad white fascia beneath a tiled pitch with a stepped parapet.",
+      "status": "Destruction trial passed",
+      "type": "building",
+      "directoryIndex": 15,
+      "menu": "Tesco",
+      "variation": "The plot seed sets façade tint and can widen or narrow the front by up to 36 cm.",
+      "evidence": {
+        "run": "kh-places",
+        "test": {
+          "item": 15,
+          "owner": 70008,
+          "rows": 2351,
+          "hits": 12,
+          "peak": 2858,
+          "changed": 1565,
+          "checks": 1,
+          "waves": 1,
+          "releases": 2816,
+          "standing": 0,
+          "largest": 2.12,
+          "fps": 174.99,
+          "ok": 1
+        },
+        "images": {
+          "Exterior": "screenshots/Kingshaven/place-15.png",
+          "Interior": "screenshots/Kingshaven/inside-15.png",
+          "Damage": "screenshots/Kingshaven/break-15.png"
+        }
+      }
+    },
+    {
+      "id": "building-retail-store",
+      "name": "Retail park store",
+      "interior": "Currys laptop islands, television wall, washing machines, checkout and collection cartons.",
+      "exterior": "Twin industrial gables, clerestory panels, a purple Currys fascia and display glazing.",
+      "status": "Destruction trial passed",
+      "type": "building",
+      "directoryIndex": 16,
+      "menu": "Currys",
+      "variation": "The plot seed sets façade tint and can widen or narrow the front by up to 36 cm.",
+      "evidence": {
+        "run": "kh-places",
+        "test": {
+          "item": 16,
+          "owner": 70010,
+          "rows": 480,
+          "hits": 13,
+          "peak": 2265,
+          "changed": 403,
+          "checks": 1,
+          "waves": 1,
+          "releases": 1686,
+          "standing": 0,
+          "largest": 2.12,
+          "fps": 178.18,
+          "ok": 1
+        },
+        "images": {
+          "Exterior": "screenshots/Kingshaven/place-16.png",
+          "Interior": "screenshots/Kingshaven/inside-16.png",
+          "Damage": "screenshots/Kingshaven/break-16.png"
+        }
+      }
+    },
+    {
+      "id": "building-petrol-station",
+      "name": "Petrol station",
+      "interior": "Shell till, coffee dispensers, snack aisles and cold drinks cabinets.",
+      "exterior": "Slate-roofed shop, yellow canopy with a red-edged scallop, two pump islands, price sign and red valance stripe.",
+      "status": "Destruction trial passed",
+      "type": "building",
+      "directoryIndex": 17,
+      "menu": "Shell",
+      "variation": "The plot seed sets façade tint and can widen or narrow the front by up to 36 cm.",
+      "evidence": {
+        "run": "kh-places",
+        "test": {
+          "item": 17,
+          "owner": 70011,
+          "rows": 1495,
+          "hits": 14,
+          "peak": 2333,
+          "changed": 1005,
+          "checks": 1,
+          "waves": 1,
+          "releases": 2257,
+          "standing": 0,
+          "largest": 2.11,
+          "fps": 169.66,
+          "ok": 1
+        },
+        "images": {
+          "Exterior": "screenshots/Kingshaven/place-17.png",
+          "Interior": "screenshots/Kingshaven/inside-17.png",
+          "Damage": "screenshots/Kingshaven/break-17.png"
+        }
+      }
+    },
+    {
+      "id": "building-pub",
+      "name": "Pub",
+      "interior": "The Fox has a mirrored back bar, bottle racks, brass beer engines, snug, dominoes and an upstairs flat.",
+      "exterior": "Green and gold joinery, a projecting fox sign, glazed bays, twin dormers and chimney pots on a hipped slate roof.",
+      "status": "Destruction trial passed",
+      "type": "building",
+      "directoryIndex": 18,
+      "menu": "The Fox",
+      "variation": "The plot seed sets façade tint and can widen or narrow the front by up to 36 cm.",
+      "evidence": {
+        "run": "kh-places",
+        "test": {
+          "item": 18,
+          "owner": 70000,
+          "rows": 1439,
+          "hits": 10,
+          "peak": 4718,
+          "changed": 1280,
+          "checks": 1,
+          "waves": 1,
+          "releases": 3673,
+          "standing": 0,
+          "largest": 2.11,
+          "fps": 183.02,
+          "ok": 1
+        },
+        "images": {
+          "Exterior": "screenshots/Kingshaven/place-18.png",
+          "Interior": "screenshots/Kingshaven/inside-18.png",
+          "Damage": "screenshots/Kingshaven/break-18.png"
+        }
+      }
+    },
+    {
+      "id": "building-cafe",
+      "name": "Café",
+      "interior": "Costa espresso machine, stacked cups, seating, drinks chiller and upstairs flat.",
+      "exterior": "Maroon Costa fascia, striped shades, a dormer above the first-floor flat and occasional oriel windows.",
+      "status": "Destruction trial passed",
+      "type": "building",
+      "directoryIndex": 19,
+      "menu": "Costa",
+      "variation": "The plot seed sets façade tint and can widen or narrow the front by up to 36 cm.",
+      "evidence": {
+        "run": "kh-places",
+        "test": {
+          "item": 19,
+          "owner": 70003,
+          "rows": 1198,
+          "hits": 11,
+          "peak": 4079,
+          "changed": 997,
+          "checks": 1,
+          "waves": 1,
+          "releases": 3195,
+          "standing": 0,
+          "largest": 2.09,
+          "fps": 179.75,
+          "ok": 1
+        },
+        "images": {
+          "Exterior": "screenshots/Kingshaven/place-19.png",
+          "Interior": "screenshots/Kingshaven/inside-19.png",
+          "Damage": "screenshots/Kingshaven/break-19.png"
+        }
+      }
+    },
+    {
+      "id": "building-restaurant",
+      "name": "Restaurant",
+      "interior": "Six candlelit tables beside a service counter, cooking range, extractors and specials board with a flat above.",
+      "exterior": "Dark green Net Loft frontage, brass trim, striped canopies and two dormers on a hipped roof.",
+      "status": "Destruction trial passed",
+      "type": "building",
+      "directoryIndex": 20,
+      "menu": "The Net Loft",
+      "variation": "The plot seed sets façade tint and can widen or narrow the front by up to 36 cm.",
+      "evidence": {
+        "run": "kh-places",
+        "test": {
+          "item": 20,
+          "owner": 70005,
+          "rows": 1060,
+          "hits": 11,
+          "peak": 4444,
+          "changed": 899,
+          "checks": 1,
+          "waves": 1,
+          "releases": 3148,
+          "standing": 0,
+          "largest": 2.11,
+          "fps": 179.32,
+          "ok": 1
+        },
+        "images": {
+          "Exterior": "screenshots/Kingshaven/place-20.png",
+          "Interior": "screenshots/Kingshaven/inside-20.png",
+          "Damage": "screenshots/Kingshaven/break-20.png"
+        }
+      }
+    },
+    {
+      "id": "building-takeaway",
+      "name": "Takeaway",
+      "interior": "Tiled hot range, fish trays, wrapping counter, side ledge, stools and refrigerated drinks.",
+      "exterior": "Blue fish and chip shop sign, striped awnings, glazed counter frontage and stepped brick centre above the eaves.",
+      "status": "Destruction trial passed",
+      "type": "building",
+      "directoryIndex": 21,
+      "menu": "Fish and chips",
+      "variation": "The plot seed sets façade tint and can widen or narrow the front by up to 36 cm.",
+      "evidence": {
+        "run": "kh-places",
+        "test": {
+          "item": 21,
+          "owner": 70007,
+          "rows": 796,
+          "hits": 12,
+          "peak": 2274,
+          "changed": 675,
+          "checks": 1,
+          "waves": 1,
+          "releases": 2237,
+          "standing": 0,
+          "largest": 2.1,
+          "fps": 183.15,
+          "ok": 1
+        },
+        "images": {
+          "Exterior": "screenshots/Kingshaven/place-21.png",
+          "Interior": "screenshots/Kingshaven/inside-21.png",
+          "Damage": "screenshots/Kingshaven/break-21.png"
+        }
+      }
+    },
+    {
+      "id": "building-charity-shop",
+      "name": "Charity shop",
+      "interior": "Oxfam clothes rails, second-hand books, dresser, donation point, sofa and upstairs flat.",
+      "exterior": "Green Oxfam fascia, panelled stall risers, upper sash windows and a stepped masonry parapet.",
+      "status": "Destruction trial passed",
+      "type": "building",
+      "directoryIndex": 22,
+      "menu": "Oxfam",
+      "variation": "The plot seed sets façade tint and can widen or narrow the front by up to 36 cm.",
+      "evidence": {
+        "run": "kh-places",
+        "test": {
+          "item": 22,
+          "owner": 70002,
+          "rows": 1262,
+          "hits": 11,
+          "peak": 4109,
+          "changed": 1097,
+          "checks": 1,
+          "waves": 1,
+          "releases": 3287,
+          "standing": 0,
+          "largest": 2.12,
+          "fps": 182.21,
+          "ok": 1
+        },
+        "images": {
+          "Exterior": "screenshots/Kingshaven/place-22.png",
+          "Interior": "screenshots/Kingshaven/inside-22.png",
+          "Damage": "screenshots/Kingshaven/break-22.png"
+        }
+      }
+    },
+    {
+      "id": "building-estate-agent",
+      "name": "Estate agent",
+      "interior": "Peel Estates window cards, client desks, lettings office and upstairs workstations.",
+      "exterior": "Navy fascia and suspended property cards with red and blue strips. A dormer lights the roof above the offices.",
+      "status": "Destruction trial passed",
+      "type": "building",
+      "directoryIndex": 23,
+      "menu": "Peel Estates",
+      "variation": "The plot seed sets façade tint and can widen or narrow the front by up to 36 cm.",
+      "evidence": {
+        "run": "kh-places",
+        "test": {
+          "item": 23,
+          "owner": 70004,
+          "rows": 968,
+          "hits": 11,
+          "peak": 4017,
+          "changed": 842,
+          "checks": 1,
+          "waves": 1,
+          "releases": 2883,
+          "standing": 0,
+          "largest": 2.1,
+          "fps": 175.4,
+          "ok": 1
+        },
+        "images": {
+          "Exterior": "screenshots/Kingshaven/place-23.png",
+          "Interior": "screenshots/Kingshaven/inside-23.png",
+          "Damage": "screenshots/Kingshaven/break-23.png"
+        }
+      }
+    },
+    {
+      "id": "building-mot-garage",
+      "name": "Garage and MOT workshop",
+      "interior": "Two raised inspection lifts, tool wall, tyre stack and service desk.",
+      "exterior": "Twin open service bays with steel edges, a blue MOT sign and two gable heads with high vents.",
+      "status": "Destruction trial passed",
+      "type": "building",
+      "directoryIndex": 24,
+      "menu": "Quayside MOT",
+      "variation": "The plot seed sets façade tint and can widen or narrow the front by up to 36 cm.",
+      "evidence": {
+        "run": "kh-places",
+        "test": {
+          "item": 24,
+          "owner": 70009,
+          "rows": 317,
+          "hits": 12,
+          "peak": 2321,
+          "changed": 275,
+          "checks": 1,
+          "waves": 1,
+          "releases": 1461,
+          "standing": 0,
+          "largest": 2.11,
+          "fps": 179.34,
+          "ok": 1
+        },
+        "images": {
+          "Exterior": "screenshots/Kingshaven/place-24.png",
+          "Interior": "screenshots/Kingshaven/inside-24.png",
+          "Damage": "screenshots/Kingshaven/break-24.png"
+        }
+      }
+    },
+    {
+      "id": "building-low-office",
+      "name": "Low office",
+      "interior": "Three to five levels of workstations, filing cabinets, reception furniture and water coolers.",
+      "exterior": "Hart and Co occupies a converted brick townhouse with sash windows, a pilastered entrance, twin dormers and a slate roof.",
+      "status": "Destruction trial passed",
+      "type": "building",
+      "directoryIndex": 25,
+      "menu": "Low office",
+      "variation": "The plot seed sets façade tint and can widen or narrow the front by up to 36 cm. Height varies from 3 to 5 storeys.",
+      "evidence": {
+        "run": "kh-places",
+        "test": {
+          "item": 25,
+          "owner": 70065,
+          "rows": 2065,
+          "hits": 13,
+          "peak": 8068,
+          "changed": 1941,
+          "checks": 1,
+          "waves": 1,
+          "releases": 6100,
+          "standing": 0,
+          "largest": 2.07,
+          "fps": 182.97,
+          "ok": 1
+        },
+        "images": {
+          "Exterior": "screenshots/Kingshaven/place-25.png",
+          "Interior": "screenshots/Kingshaven/inside-25.png",
+          "Damage": "screenshots/Kingshaven/break-25.png"
+        }
+      }
+    },
+    {
+      "id": "building-office-tower",
+      "name": "Office tower",
+      "interior": "A shipping exchange with a model steamer and radio desks below the offices and meeting rooms.",
+      "exterior": "Shipping exchange with three-storey bands, projecting metal fins, glazed returns and a cluster of tapered roof blades.",
+      "status": "Destruction trial passed",
+      "type": "building",
+      "directoryIndex": 26,
+      "menu": "Office tower",
+      "variation": "The plot seed sets façade tint and can widen or narrow the front by up to 36 cm. Height varies from 10 to 14 storeys.",
+      "evidence": {
+        "run": "kh-places",
+        "test": {
+          "item": 26,
+          "owner": 70066,
+          "rows": 3191,
+          "hits": 16,
+          "peak": 17500,
+          "changed": 3136,
+          "checks": 1,
+          "waves": 1,
+          "releases": 12763,
+          "standing": 0,
+          "largest": 2.11,
+          "fps": 164.84,
+          "ok": 1
+        },
+        "images": {
+          "Exterior": "screenshots/Kingshaven/place-26.png",
+          "Interior": "screenshots/Kingshaven/inside-26.png",
+          "Damage": "screenshots/Kingshaven/break-26.png"
+        }
+      }
+    },
+    {
+      "id": "building-skyscraper",
+      "name": "Skyscraper",
+      "interior": "A brass skyline relief, steel gates and island desk lead to workbenches, meeting suites and kitchens across 20 to 28 storeys.",
+      "exterior": "Blue glass, continuous vertical fins and unequal faceted roof blades with a warning lamp above the tallest.",
+      "status": "Destruction trial passed",
+      "type": "building",
+      "directoryIndex": 27,
+      "menu": "Skyscraper",
+      "variation": "The plot seed sets façade tint and can widen or narrow the front by up to 36 cm. Height varies from 20 to 28 storeys.",
+      "evidence": {
+        "run": "kh-places",
+        "test": {
+          "item": 27,
+          "owner": 70212,
+          "rows": 5619,
+          "hits": 16,
+          "peak": 31024,
+          "changed": 5596,
+          "checks": 1,
+          "waves": 1,
+          "releases": 25761,
+          "standing": 0,
+          "largest": 2.12,
+          "fps": 139.05,
+          "ok": 1
+        },
+        "images": {
+          "Exterior": "screenshots/Kingshaven/place-27.png",
+          "Interior": "screenshots/Kingshaven/inside-27.png",
+          "Damage": "screenshots/Kingshaven/break-27.png"
+        }
+      }
+    },
+    {
+      "id": "building-hotel",
+      "name": "Hotel",
+      "interior": "Royal Hotel reception and key rack below five floors of paired en-suite rooms and landing sofas.",
+      "exterior": "Stone trim, a projecting Royal Hotel canopy, side windows and a pediment framed by dormers.",
+      "status": "Destruction trial passed",
+      "type": "building",
+      "directoryIndex": 28,
+      "menu": "Hotel",
+      "variation": "The plot seed sets façade tint and can widen or narrow the front by up to 36 cm.",
+      "evidence": {
+        "run": "kh-places",
+        "test": {
+          "item": 28,
+          "owner": 70067,
+          "rows": 2497,
+          "hits": 18,
+          "peak": 10681,
+          "changed": 2451,
+          "checks": 1,
+          "waves": 1,
+          "releases": 7626,
+          "standing": 0,
+          "largest": 2.11,
+          "fps": 178.67,
+          "ok": 1
+        },
+        "images": {
+          "Exterior": "screenshots/Kingshaven/place-28.png",
+          "Interior": "screenshots/Kingshaven/inside-28.png",
+          "Damage": "screenshots/Kingshaven/break-28.png"
+        }
+      }
+    },
+    {
+      "id": "building-hospital",
+      "name": "Hospital",
+      "interior": "Waiting seats, reception and supplies below three wards with monitored beds, drip stands and screens.",
+      "exterior": "Red brick ward bays with pale lintels above an NHS blue canopy and paired crosses at the entrance.",
+      "status": "Destruction trial passed",
+      "type": "building",
+      "directoryIndex": 29,
+      "menu": "Hospital",
+      "variation": "The plot seed sets façade tint and can widen or narrow the front by up to 36 cm.",
+      "evidence": {
+        "run": "kh-places",
+        "test": {
+          "item": 29,
+          "owner": 70075,
+          "rows": 1535,
+          "hits": 16,
+          "peak": 6813,
+          "changed": 1422,
+          "checks": 1,
+          "waves": 1,
+          "releases": 4281,
+          "standing": 0,
+          "largest": 2.1,
+          "fps": 178.95,
+          "ok": 1
+        },
+        "images": {
+          "Exterior": "screenshots/Kingshaven/place-29.png",
+          "Interior": "screenshots/Kingshaven/inside-29.png",
+          "Damage": "screenshots/Kingshaven/break-29.png"
+        }
+      }
+    },
+    {
+      "id": "building-school",
+      "name": "School",
+      "interior": "Lower English classroom and upper science classroom with exercise books, flasks and teaching boards.",
+      "exterior": "Brick school with a central louvred gable, tall windows, a short portico and chimney pots.",
+      "status": "Destruction trial passed",
+      "type": "building",
+      "directoryIndex": 30,
+      "menu": "School",
+      "variation": "The plot seed sets façade tint and can widen or narrow the front by up to 36 cm.",
+      "evidence": {
+        "run": "kh-places",
+        "test": {
+          "item": 30,
+          "owner": 70076,
+          "rows": 1317,
+          "hits": 18,
+          "peak": 4936,
+          "changed": 1146,
+          "checks": 1,
+          "waves": 1,
+          "releases": 3399,
+          "standing": 0,
+          "largest": 2.12,
+          "fps": 178.95,
+          "ok": 1
+        },
+        "images": {
+          "Exterior": "screenshots/Kingshaven/place-30.png",
+          "Interior": "screenshots/Kingshaven/inside-30.png",
+          "Damage": "screenshots/Kingshaven/break-30.png"
+        }
+      }
+    },
+    {
+      "id": "building-police",
+      "name": "Police station",
+      "interior": "Booking counter, noticeboard, holding room and interview table below a briefing suite and desks.",
+      "exterior": "Stone corner blocks and blue lanterns flank the police entrance below a hipped roof with a stepped central parapet.",
+      "status": "Destruction trial passed",
+      "type": "building",
+      "directoryIndex": 31,
+      "menu": "Police station",
+      "variation": "The plot seed sets façade tint and can widen or narrow the front by up to 36 cm.",
+      "evidence": {
+        "run": "kh-places",
+        "test": {
+          "item": 31,
+          "owner": 70077,
+          "rows": 884,
+          "hits": 13,
+          "peak": 4301,
+          "changed": 833,
+          "checks": 1,
+          "waves": 1,
+          "releases": 3009,
+          "standing": 0,
+          "largest": 2.1,
+          "fps": 178.83,
+          "ok": 1
+        },
+        "images": {
+          "Exterior": "screenshots/Kingshaven/place-31.png",
+          "Interior": "screenshots/Kingshaven/inside-31.png",
+          "Damage": "screenshots/Kingshaven/break-31.png"
+        }
+      }
+    },
+    {
+      "id": "building-fire",
+      "name": "Fire station",
+      "interior": "A stationary appliance, lockers and watch desk below a four-bed rest room and fitted kitchen.",
+      "exterior": "Twin tall appliance bays, red station lettering, upper sash windows and a watch tower behind the roof ridge.",
+      "status": "Destruction trial passed",
+      "type": "building",
+      "directoryIndex": 32,
+      "menu": "Fire station",
+      "variation": "The plot seed sets façade tint and can widen or narrow the front by up to 36 cm.",
+      "evidence": {
+        "run": "kh-places",
+        "test": {
+          "item": 32,
+          "owner": 70064,
+          "rows": 922,
+          "hits": 11,
+          "peak": 6760,
+          "changed": 896,
+          "checks": 1,
+          "waves": 1,
+          "releases": 3723,
+          "standing": 0,
+          "largest": 2.09,
+          "fps": 188.64,
+          "ok": 1
+        },
+        "images": {
+          "Exterior": "screenshots/Kingshaven/place-32.png",
+          "Interior": "screenshots/Kingshaven/inside-32.png",
+          "Damage": "screenshots/Kingshaven/break-32.png"
+        }
+      }
+    },
+    {
+      "id": "building-warehouse",
+      "name": "Warehouse",
+      "interior": "Three-level racking, strapped cartons on pallets and a dispatch desk.",
+      "exterior": "Wide loading bay, industrial gable, framed windows and yard lights, dock numbers and striped steel buffers.",
+      "status": "Destruction trial passed",
+      "type": "building",
+      "directoryIndex": 33,
+      "menu": "Warehouse",
+      "variation": "The plot seed sets façade tint and can widen or narrow the front by up to 36 cm.",
+      "evidence": {
+        "run": "kh-places",
+        "test": {
+          "item": 33,
+          "owner": 70074,
+          "rows": 775,
+          "hits": 15,
+          "peak": 2625,
+          "changed": 676,
+          "checks": 1,
+          "waves": 1,
+          "releases": 2279,
+          "standing": 0,
+          "largest": 2.1,
+          "fps": 182.12,
+          "ok": 1
+        },
+        "images": {
+          "Exterior": "screenshots/Kingshaven/place-33.png",
+          "Interior": "screenshots/Kingshaven/inside-33.png",
+          "Damage": "screenshots/Kingshaven/break-33.png"
+        }
+      }
+    },
+    {
+      "id": "building-factory",
+      "name": "Factory",
+      "interior": "Paired roller conveyors, six press beds, controls and a supervisor's workbench.",
+      "exterior": "Three adjoining gables, twin tapered stacks, vent grilles, steel-framed windows and an open works entrance.",
+      "status": "Destruction trial passed",
+      "type": "building",
+      "directoryIndex": 34,
+      "menu": "Factory",
+      "variation": "The plot seed sets façade tint and can widen or narrow the front by up to 36 cm.",
+      "evidence": {
+        "run": "kh-places",
+        "test": {
+          "item": 34,
+          "owner": 70457,
+          "rows": 441,
+          "hits": 15,
+          "peak": 3241,
+          "changed": 409,
+          "checks": 1,
+          "waves": 1,
+          "releases": 1831,
+          "standing": 0,
+          "largest": 2.11,
+          "fps": 768.35,
+          "ok": 1
+        },
+        "images": {
+          "Exterior": "screenshots/Kingshaven/place-34.png",
+          "Interior": "screenshots/Kingshaven/inside-34.png",
+          "Damage": "screenshots/Kingshaven/break-34.png"
+        }
+      }
+    },
+    {
+      "id": "building-barn",
+      "name": "Barn",
+      "interior": "Timber stalls, strapped hay bales, heavy cross beams and a trough.",
+      "exterior": "Open boarded doors with timber battens and iron hinges beneath a tiled pitch.",
+      "status": "Destruction trial passed",
+      "type": "building",
+      "directoryIndex": 35,
+      "menu": "Barn",
+      "variation": "The plot seed sets façade tint and can widen or narrow the front by up to 36 cm.",
+      "evidence": {
+        "run": "kh-places",
+        "test": {
+          "item": 35,
+          "owner": 70545,
+          "rows": 343,
+          "hits": 11,
+          "peak": 2932,
+          "changed": 255,
+          "checks": 1,
+          "waves": 1,
+          "releases": 2059,
+          "standing": 0,
+          "largest": 2.11,
+          "fps": 938.24,
+          "ok": 1
+        },
+        "images": {
+          "Exterior": "screenshots/Kingshaven/place-35.png",
+          "Interior": "screenshots/Kingshaven/inside-35.png",
+          "Damage": "screenshots/Kingshaven/break-35.png"
+        }
+      }
+    },
+    {
+      "id": "building-church",
+      "name": "Church",
+      "interior": "Ten pews with books, centre aisle runner, candles, brass cross and organ pipes.",
+      "exterior": "Stone buttresses, paired lancets, a raised gabled entrance with a timber cross and a four-faced clock tower.",
+      "status": "Destruction trial passed",
+      "type": "building",
+      "directoryIndex": 36,
+      "menu": "Church",
+      "variation": "The plot seed sets façade tint and can widen or narrow the front by up to 36 cm.",
+      "evidence": {
+        "run": "kh-places",
+        "test": {
+          "item": 36,
+          "owner": 70073,
+          "rows": 674,
+          "hits": 24,
+          "peak": 4025,
+          "changed": 587,
+          "checks": 1,
+          "waves": 1,
+          "releases": 2520,
+          "standing": 0,
+          "largest": 2.12,
+          "fps": 184.47,
+          "ok": 1
+        },
+        "images": {
+          "Exterior": "screenshots/Kingshaven/place-36.png",
+          "Interior": "screenshots/Kingshaven/inside-36.png",
+          "Damage": "screenshots/Kingshaven/break-36.png"
+        }
+      }
+    },
+    {
+      "id": "building-rail-station",
+      "name": "Railway station",
+      "interior": "Three ticket machines, linked seats, ticket gates and an illuminated departures board.",
+      "exterior": "Station clock, iron canopy posts with a scalloped valance and an open route through to the covered platform and track.",
+      "status": "Destruction trial passed",
+      "type": "building",
+      "directoryIndex": 37,
+      "menu": "Railway station",
+      "variation": "The plot seed sets façade tint and can widen or narrow the front by up to 36 cm.",
+      "evidence": {
+        "run": "kh-places",
+        "test": {
+          "item": 37,
+          "owner": 70072,
+          "rows": 824,
+          "hits": 20,
+          "peak": 3277,
+          "changed": 733,
+          "checks": 1,
+          "waves": 1,
+          "releases": 2723,
+          "standing": 0,
+          "largest": 2.09,
+          "fps": 181.68,
+          "ok": 1
+        },
+        "images": {
+          "Exterior": "screenshots/Kingshaven/place-37.png",
+          "Interior": "screenshots/Kingshaven/inside-37.png",
+          "Damage": "screenshots/Kingshaven/break-37.png"
+        }
+      }
+    },
+    {
+      "id": "building-airport-terminal",
+      "name": "Airport terminal",
+      "interior": "Check-in desks, numbered counters, cases, linked seats and a flight departures board.",
+      "exterior": "Three roof ridges over a glazed upper hall, projecting steel canopy, kerb bollards and open rear passage.",
+      "status": "Destruction trial passed",
+      "type": "building",
+      "directoryIndex": 38,
+      "menu": "Airport terminal",
+      "variation": "The plot seed sets façade tint and can widen or narrow the front by up to 36 cm.",
+      "evidence": {
+        "run": "kh-places",
+        "test": {
+          "item": 38,
+          "owner": 70454,
+          "rows": 605,
+          "hits": 14,
+          "peak": 2872,
+          "changed": 538,
+          "checks": 1,
+          "waves": 1,
+          "releases": 1718,
+          "standing": 0,
+          "largest": 2.12,
+          "fps": 925.56,
+          "ok": 1
+        },
+        "images": {
+          "Exterior": "screenshots/Kingshaven/place-38.png",
+          "Interior": "screenshots/Kingshaven/inside-38.png",
+          "Damage": "screenshots/Kingshaven/break-38.png"
+        }
+      }
+    },
+    {
+      "id": "building-pier-arcade",
+      "name": "Pier arcade",
+      "interior": "Twelve illuminated games, two claw machines with toy prizes and a redemption counter.",
+      "exterior": "Red bulb-lined blades, a two-tier amusement sign and two flag-topped seaside turrets flanking a stepped parapet.",
+      "status": "Destruction trial passed",
+      "type": "building",
+      "directoryIndex": 39,
+      "menu": "Pier arcade",
+      "variation": "The plot seed sets façade tint and can widen or narrow the front by up to 36 cm.",
+      "evidence": {
+        "run": "kh-places",
+        "test": {
+          "item": 39,
+          "owner": 70286,
+          "rows": 959,
+          "hits": 12,
+          "peak": 2037,
+          "changed": 920,
+          "checks": 1,
+          "waves": 1,
+          "releases": 1994,
+          "standing": 0,
+          "largest": 2.09,
+          "fps": 172.52,
+          "ok": 1
+        },
+        "images": {
+          "Exterior": "screenshots/Kingshaven/place-39.png",
+          "Interior": "screenshots/Kingshaven/inside-39.png",
+          "Damage": "screenshots/Kingshaven/break-39.png"
+        }
+      }
+    },
+    {
+      "id": "landmark-castle",
+      "name": "Redcliff Castle",
+      "interior": "Oak gates lead into a courtyard with a well. The hall has dining tables, a dais, a chamber and stairs to the roof. Four stair towers have furnished landings.",
+      "exterior": "Stone curtain walls, battlements, arched gatehouse and flagged corner towers.",
+      "status": "Destruction trial passed",
+      "type": "landmark",
+      "directoryIndex": 40,
+      "menu": "Redcliff Castle",
+      "variation": "One authored site with a fixed silhouette.",
+      "evidence": {
+        "run": "kh-places",
+        "test": {
+          "item": 40,
+          "owner": 94000,
+          "rows": 4833,
+          "hits": 65,
+          "peak": 26903,
+          "changed": 4419,
+          "checks": 1,
+          "waves": 1,
+          "releases": 18071,
+          "standing": 0,
+          "largest": 2.11,
+          "fps": 279.87,
+          "ok": 1
+        },
+        "images": {
+          "Exterior": "screenshots/Kingshaven/place-40.png",
+          "On site": "screenshots/Kingshaven/inside-40.png",
+          "Damage": "screenshots/Kingshaven/break-40.png"
+        }
+      }
+    },
+    {
+      "id": "landmark-bridge",
+      "name": "Jubilee Bridge",
+      "interior": "The four masonry towers have stair flights leading to open belvederes. Raised footways flank the ten-metre carriageway.",
+      "exterior": "A 120-metre river crossing with twin suspension chains, cross arches, lamps and copper-coloured roofs.",
+      "status": "Destruction trial passed",
+      "type": "landmark",
+      "directoryIndex": 41,
+      "menu": "Jubilee Bridge",
+      "variation": "One authored site with a fixed silhouette.",
+      "evidence": {
+        "run": "kh-places",
+        "test": {
+          "item": 41,
+          "owner": 94001,
+          "rows": 6390,
+          "hits": 56,
+          "peak": 41806,
+          "changed": 6370,
+          "checks": 1,
+          "waves": 1,
+          "releases": 35854,
+          "standing": 0,
+          "largest": 2.12,
+          "fps": 181.76,
+          "ok": 1
+        },
+        "images": {
+          "Exterior": "screenshots/Kingshaven/place-41.png",
+          "On site": "screenshots/Kingshaven/inside-41.png",
+          "Damage": "screenshots/Kingshaven/break-41.png"
+        }
+      }
+    },
+    {
+      "id": "landmark-cathedral",
+      "name": "St Cuthbert's Cathedral",
+      "interior": "Pews flank a carpeted nave. The choir has stalls, a candlelit altar and organ pipes. Stairs in both towers reach the bells.",
+      "exterior": "Two hollow spires, buttresses, rose windows and glazed clerestory above side aisles.",
+      "status": "Destruction trial passed",
+      "type": "landmark",
+      "directoryIndex": 42,
+      "menu": "St Cuthbert's",
+      "variation": "One authored site with a fixed silhouette.",
+      "evidence": {
+        "run": "kh-places",
+        "test": {
+          "item": 42,
+          "owner": 94002,
+          "rows": 6418,
+          "hits": 100,
+          "peak": 42579,
+          "changed": 5860,
+          "checks": 1,
+          "waves": 1,
+          "releases": 24063,
+          "standing": 0,
+          "largest": 2.12,
+          "fps": 137.94,
+          "ok": 1
+        },
+        "images": {
+          "Exterior": "screenshots/Kingshaven/place-42.png",
+          "On site": "screenshots/Kingshaven/inside-42.png",
+          "Damage": "screenshots/Kingshaven/break-42.png"
+        }
+      }
+    },
+    {
+      "id": "landmark-airport",
+      "name": "Kingshaven Airport",
+      "interior": "A through terminal with eight check-in desks, baggage conveyors, seats and gate signs. The control tower has furnished landings and a glazed observation room.",
+      "exterior": "Three vaulted roofs, a drop-off canopy, two open hangars, taxi lines, car park bays and a radar mast.",
+      "status": "Destruction trial passed",
+      "type": "landmark",
+      "directoryIndex": 43,
+      "menu": "Airport",
+      "variation": "One authored site with a fixed silhouette.",
+      "evidence": {
+        "run": "kh-places",
+        "test": {
+          "item": 43,
+          "owner": 94003,
+          "rows": 3520,
+          "hits": 108,
+          "peak": 48051,
+          "changed": 2765,
+          "checks": 1,
+          "waves": 1,
+          "releases": 22961,
+          "standing": 0,
+          "largest": 2.12,
+          "fps": 603.06,
+          "ok": 1
+        },
+        "images": {
+          "Exterior": "screenshots/Kingshaven/place-43.png",
+          "On site": "screenshots/Kingshaven/inside-43.png",
+          "Damage": "screenshots/Kingshaven/break-43.png"
+        }
+      }
+    },
+    {
+      "id": "landmark-port",
+      "name": "Crown Docks",
+      "interior": "Warehouse racks hold pallet loads behind three loading bays. A quay gangway leads onto the Tern, with a mess and stairs to the wheelhouse.",
+      "exterior": "Two gantries, stacked containers, bollards, dock wall and a moored cargo vessel.",
+      "status": "Destruction trial passed",
+      "type": "landmark",
+      "directoryIndex": 44,
+      "menu": "Crown Docks",
+      "variation": "One authored site with a fixed silhouette.",
+      "evidence": {
+        "run": "kh-places",
+        "test": {
+          "item": 44,
+          "owner": 94004,
+          "rows": 3383,
+          "hits": 161,
+          "peak": 25743,
+          "changed": 3343,
+          "checks": 1,
+          "waves": 1,
+          "releases": 24809,
+          "standing": 0,
+          "largest": 2.12,
+          "fps": 1000.43,
+          "ok": 1
+        },
+        "images": {
+          "Exterior": "screenshots/Kingshaven/place-44.png",
+          "On site": "screenshots/Kingshaven/inside-44.png",
+          "Damage": "screenshots/Kingshaven/break-44.png"
+        }
+      }
+    },
+    {
+      "id": "landmark-pier",
+      "name": "Alexandra Pier",
+      "interior": "A glazed amusement arcade houses game cabinets and four pool tables. A promenade with seats and tables continues to a covered pavilion.",
+      "exterior": "A 110-metre deck with iron piles, lamps, railings, a signed entrance and a flagged pavilion.",
+      "status": "Destruction trial passed",
+      "type": "landmark",
+      "directoryIndex": 45,
+      "menu": "Alexandra Pier",
+      "variation": "One authored site with a fixed silhouette.",
+      "evidence": {
+        "run": "kh-places",
+        "test": {
+          "item": 45,
+          "owner": 94005,
+          "rows": 2343,
+          "hits": 68,
+          "peak": 8632,
+          "changed": 2339,
+          "checks": 1,
+          "waves": 1,
+          "releases": 8119,
+          "standing": 0,
+          "largest": 2.12,
+          "fps": 1140.02,
+          "ok": 1
+        },
+        "images": {
+          "Exterior": "screenshots/Kingshaven/place-45.png",
+          "On site": "screenshots/Kingshaven/inside-45.png",
+          "Damage": "screenshots/Kingshaven/break-45.png"
+        }
+      }
+    },
+    {
+      "id": "landmark-lighthouse",
+      "name": "West Point Lighthouse",
+      "interior": "The stairs pass a kitchen, bedroom, sitting room and work desks, then open onto a gallery around the lantern.",
+      "exterior": "Striped tower with a glazed lantern, stacked light rings, balcony and red cap.",
+      "status": "Destruction trial passed",
+      "type": "landmark",
+      "directoryIndex": 46,
+      "menu": "West Point light",
+      "variation": "One authored site with a fixed silhouette.",
+      "evidence": {
+        "run": "kh-places",
+        "test": {
+          "item": 46,
+          "owner": 94006,
+          "rows": 1456,
+          "hits": 17,
+          "peak": 6605,
+          "changed": 1259,
+          "checks": 1,
+          "waves": 1,
+          "releases": 5293,
+          "standing": 0,
+          "largest": 2.12,
+          "fps": 194.15,
+          "ok": 1
+        },
+        "images": {
+          "Exterior": "screenshots/Kingshaven/place-46.png",
+          "On site": "screenshots/Kingshaven/inside-46.png",
+          "Damage": "screenshots/Kingshaven/break-46.png"
+        }
+      }
+    },
+    {
+      "id": "landmark-station",
+      "name": "Kingshaven Central",
+      "interior": "A ticket hall with waiting seats, counters and departure boards leads to numbered platforms, buffers and two tracks.",
+      "exterior": "A five-arch facade, clock pediment, iron columns and a barrel-vaulted train shed.",
+      "status": "Destruction trial passed",
+      "type": "landmark",
+      "directoryIndex": 47,
+      "menu": "Kingshaven Central",
+      "variation": "One authored site with a fixed silhouette.",
+      "evidence": {
+        "run": "kh-places",
+        "test": {
+          "item": 47,
+          "owner": 94007,
+          "rows": 1316,
+          "hits": 26,
+          "peak": 18354,
+          "changed": 1006,
+          "checks": 1,
+          "waves": 1,
+          "releases": 8630,
+          "standing": 0,
+          "largest": 2.12,
+          "fps": 188.41,
+          "ok": 1
+        },
+        "images": {
+          "Exterior": "screenshots/Kingshaven/place-47.png",
+          "On site": "screenshots/Kingshaven/inside-47.png",
+          "Damage": "screenshots/Kingshaven/break-47.png"
+        }
+      }
+    },
+    {
+      "id": "landmark-clock",
+      "name": "Exchange Clock Tower",
+      "interior": "Six flights lead past hanging weights to a shaft, cogwheels, a winding bench and transverse drive in the clock room.",
+      "exterior": "Red brick shaft, four clock faces, gold trim, louvres and a copper spire.",
+      "status": "Destruction trial passed",
+      "type": "landmark",
+      "directoryIndex": 48,
+      "menu": "Exchange clock",
+      "variation": "One authored site with a fixed silhouette.",
+      "evidence": {
+        "run": "kh-places",
+        "test": {
+          "item": 48,
+          "owner": 94008,
+          "rows": 1468,
+          "hits": 12,
+          "peak": 9733,
+          "changed": 1414,
+          "checks": 1,
+          "waves": 1,
+          "releases": 7633,
+          "standing": 0,
+          "largest": 2.11,
+          "fps": 167.46,
+          "ok": 1
+        },
+        "images": {
+          "Exterior": "screenshots/Kingshaven/place-48.png",
+          "On site": "screenshots/Kingshaven/inside-48.png",
+          "Damage": "screenshots/Kingshaven/break-48.png"
+        }
+      }
+    },
+    {
+      "id": "landmark-stadium",
+      "name": "Rovers Ground",
+      "interior": "A striped pitch, goals and corner flags sit between two covered stands. Aisles and stairs lead to seating, tables and refreshment counters.",
+      "exterior": "Blue and white terraces, floodlight banks, a scoreboard and a signed brick entrance.",
+      "status": "Destruction trial passed",
+      "type": "landmark",
+      "directoryIndex": 49,
+      "menu": "Rovers Ground",
+      "variation": "One authored site with a fixed silhouette.",
+      "evidence": {
+        "run": "kh-places",
+        "test": {
+          "item": 49,
+          "owner": 94009,
+          "rows": 3342,
+          "hits": 70,
+          "peak": 18141,
+          "changed": 3027,
+          "checks": 1,
+          "waves": 1,
+          "releases": 11473,
+          "standing": 0,
+          "largest": 2.12,
+          "fps": 188.52,
+          "ok": 1
+        },
+        "images": {
+          "Exterior": "screenshots/Kingshaven/place-49.png",
+          "On site": "screenshots/Kingshaven/inside-49.png",
+          "Damage": "screenshots/Kingshaven/break-49.png"
+        }
+      }
+    },
+    {
+      "id": "landmark-observatory",
+      "name": "Beacon Hill Observatory",
+      "interior": "The central telescope sits in a fork mount, surrounded by observing desks, bookcases and star charts.",
+      "exterior": "A segmented metal dome with an open observing slot above a stone drum.",
+      "status": "Destruction trial passed",
+      "type": "landmark",
+      "directoryIndex": 50,
+      "menu": "Observatory",
+      "variation": "One authored site with a fixed silhouette.",
+      "evidence": {
+        "run": "kh-places",
+        "test": {
+          "item": 50,
+          "owner": 94010,
+          "rows": 2477,
+          "hits": 24,
+          "peak": 7701,
+          "changed": 2274,
+          "checks": 1,
+          "waves": 1,
+          "releases": 4934,
+          "standing": 0,
+          "largest": 2.11,
+          "fps": 458.23,
+          "ok": 1
+        },
+        "images": {
+          "Exterior": "screenshots/Kingshaven/place-50.png",
+          "On site": "screenshots/Kingshaven/inside-50.png",
+          "Damage": "screenshots/Kingshaven/break-50.png"
+        }
+      }
+    },
+    {
+      "id": "landmark-market",
+      "name": "Buttermarket Hall",
+      "interior": "Striped stalls sell produce, books and bottled goods along the aisles between iron columns.",
+      "exterior": "Three vaulted roofs, red brick arches, glazed sides and enamel signs.",
+      "status": "Destruction trial passed",
+      "type": "landmark",
+      "directoryIndex": 51,
+      "menu": "Buttermarket",
+      "variation": "One authored site with a fixed silhouette.",
+      "evidence": {
+        "run": "kh-places",
+        "test": {
+          "item": 51,
+          "owner": 94011,
+          "rows": 2781,
+          "hits": 54,
+          "peak": 22257,
+          "changed": 2738,
+          "checks": 1,
+          "waves": 1,
+          "releases": 10759,
+          "standing": 0,
+          "largest": 2.12,
+          "fps": 125.61,
+          "ok": 1
+        },
+        "images": {
+          "Exterior": "screenshots/Kingshaven/place-51.png",
+          "On site": "screenshots/Kingshaven/inside-51.png",
+          "Damage": "screenshots/Kingshaven/break-51.png"
+        }
+      }
+    },
+    {
+      "id": "landmark-theatre",
+      "name": "Empire Theatre",
+      "interior": "A foyer with a bar and box office leads to upholstered seating, a raised stage, lights, curtains and a star backdrop.",
+      "exterior": "Art Deco fins, brass bands, lettering and a projecting show marquee.",
+      "status": "Destruction trial passed",
+      "type": "landmark",
+      "directoryIndex": 52,
+      "menu": "Empire Theatre",
+      "variation": "One authored site with a fixed silhouette.",
+      "evidence": {
+        "run": "kh-places",
+        "test": {
+          "item": 52,
+          "owner": 94012,
+          "rows": 1745,
+          "hits": 33,
+          "peak": 15518,
+          "changed": 927,
+          "checks": 1,
+          "waves": 1,
+          "releases": 9939,
+          "standing": 0,
+          "largest": 2.11,
+          "fps": 209.45,
+          "ok": 1
+        },
+        "images": {
+          "Exterior": "screenshots/Kingshaven/place-52.png",
+          "On site": "screenshots/Kingshaven/inside-52.png",
+          "Damage": "screenshots/Kingshaven/break-52.png"
+        }
+      }
+    },
+    {
+      "id": "landmark-museum",
+      "name": "Maritime Museum",
+      "interior": "A timber sailing boat is held on cradles between benches and galleries of glass cases with ship models and brass exhibits.",
+      "exterior": "Stone colonnade, signed entablature and triangular pediment.",
+      "status": "Destruction trial passed",
+      "type": "landmark",
+      "directoryIndex": 53,
+      "menu": "Maritime Museum",
+      "variation": "One authored site with a fixed silhouette.",
+      "evidence": {
+        "run": "kh-places",
+        "test": {
+          "item": 53,
+          "owner": 94013,
+          "rows": 749,
+          "hits": 25,
+          "peak": 22792,
+          "changed": 628,
+          "checks": 1,
+          "waves": 1,
+          "releases": 10467,
+          "standing": 0,
+          "largest": 2.06,
+          "fps": 214.82,
+          "ok": 1
+        },
+        "images": {
+          "Exterior": "screenshots/Kingshaven/place-53.png",
+          "On site": "screenshots/Kingshaven/inside-53.png",
+          "Damage": "screenshots/Kingshaven/break-53.png"
+        }
+      }
+    },
+    {
+      "id": "landmark-wheel",
+      "name": "Kingshaven Wheel",
+      "interior": "A glazed ticket kiosk and railed boarding platform lead to the open lowest cabin. The wheel is stationary.",
+      "exterior": "Twin illuminated rims, an axle, steel supports and sixteen glazed gondolas.",
+      "status": "Destruction trial passed",
+      "type": "landmark",
+      "directoryIndex": 54,
+      "menu": "Kingshaven Wheel",
+      "variation": "One authored site with a fixed silhouette.",
+      "evidence": {
+        "run": "kh-places",
+        "test": {
+          "item": 54,
+          "owner": 94014,
+          "rows": 2092,
+          "hits": 111,
+          "peak": 3329,
+          "changed": 1752,
+          "checks": 1,
+          "waves": 1,
+          "releases": 3023,
+          "standing": 0,
+          "largest": 2.11,
+          "fps": 160.27,
+          "ok": 1
+        },
+        "images": {
+          "Exterior": "screenshots/Kingshaven/place-54.png",
+          "On site": "screenshots/Kingshaven/inside-54.png",
+          "Damage": "screenshots/Kingshaven/break-54.png"
+        }
+      }
+    },
+    {
+      "id": "vehicle-hatchback",
+      "name": "Hatchback",
+      "interior": "Two rows of seats and a right-hand dashboard.",
+      "exterior": "Yellow body, short tail, cream roof and small wheels.",
+      "status": "Driving and moving damage passed",
+      "type": "vehicle",
+      "directoryIndex": 55,
+      "menu": "Hatchback",
+      "variation": "Traffic copies use a slot-based palette of eight paints.",
+      "evidence": {
+        "run": "kh-cars",
+        "test": {
+          "slot": 0,
+          "type": 18,
+          "model": "Hatchback",
+          "triangles": 3132,
+          "zones": "f0ffff",
+          "speed": 3.89,
+          "fps": 137.87,
+          "traffic": {
+            "slot": 30,
+            "model": "Hatchback",
+            "missing": 105910,
+            "pieces": 444,
+            "bodies": 238
+          }
+        },
+        "images": {
+          "Vehicle": "screenshots/Kingshaven/car-00.png"
+        }
+      }
+    },
+    {
+      "id": "vehicle-saloon",
+      "name": "Saloon",
+      "interior": "Four seats, head restraints and a lit instrument binnacle.",
+      "exterior": "Burgundy three-box body with chrome strips and wide tail lamps.",
+      "status": "Driving and moving damage passed",
+      "type": "vehicle",
+      "directoryIndex": 56,
+      "menu": "Saloon",
+      "variation": "Traffic copies use a slot-based palette of eight paints.",
+      "evidence": {
+        "run": "kh-cars",
+        "test": {
+          "slot": 1,
+          "type": 19,
+          "model": "Saloon",
+          "triangles": 2976,
+          "zones": "f0ffff",
+          "speed": 3.66,
+          "fps": 155.84,
+          "traffic": {
+            "slot": 29,
+            "model": "Saloon",
+            "missing": 105910,
+            "pieces": 474,
+            "bodies": 303
+          }
+        },
+        "images": {
+          "Vehicle": "screenshots/Kingshaven/car-01.png"
+        }
+      }
+    },
+    {
+      "id": "vehicle-estate",
+      "name": "Estate",
+      "interior": "Two rows of seats and a long rear load space.",
+      "exterior": "Green wagon with a glazed tailgate and roof bars.",
+      "status": "Driving and moving damage passed",
+      "type": "vehicle",
+      "directoryIndex": 57,
+      "menu": "Estate",
+      "variation": "Traffic copies use a slot-based palette of eight paints.",
+      "evidence": {
+        "run": "kh-cars",
+        "test": {
+          "slot": 2,
+          "type": 20,
+          "model": "Estate",
+          "triangles": 3072,
+          "zones": "f0ffff",
+          "speed": 3.58,
+          "fps": 146.93,
+          "traffic": {
+            "slot": 32,
+            "model": "Estate",
+            "missing": 104910,
+            "pieces": 385,
+            "bodies": 203
+          }
+        },
+        "images": {
+          "Vehicle": "screenshots/Kingshaven/car-02.png"
+        }
+      }
+    },
+    {
+      "id": "vehicle-suv",
+      "name": "SUV",
+      "interior": "Raised seats and dashboard with a broad rear bench area.",
+      "exterior": "Tall blue body with roof rails, side steps and bumper lamps.",
+      "status": "Driving and moving damage passed",
+      "type": "vehicle",
+      "directoryIndex": 58,
+      "menu": "SUV",
+      "variation": "Traffic copies use a slot-based palette of eight paints.",
+      "evidence": {
+        "run": "kh-cars",
+        "test": {
+          "slot": 3,
+          "type": 21,
+          "model": "SUV",
+          "triangles": 3096,
+          "zones": "f0ffff",
+          "speed": 3.41,
+          "fps": 150.94,
+          "traffic": {
+            "slot": 35,
+            "model": "SUV",
+            "missing": 104010,
+            "pieces": 255,
+            "bodies": 158
+          }
+        },
+        "images": {
+          "Vehicle": "screenshots/Kingshaven/car-03.png"
+        }
+      }
+    },
+    {
+      "id": "vehicle-pickup",
+      "name": "Pickup",
+      "interior": "Single cab with brown trim and two seats.",
+      "exterior": "Orange truck with a ribbed open bed, intake scoop and guard rails.",
+      "status": "Driving and moving damage passed",
+      "type": "vehicle",
+      "directoryIndex": 59,
+      "menu": "Pickup",
+      "variation": "Traffic copies use a slot-based palette of eight paints.",
+      "evidence": {
+        "run": "kh-cars",
+        "test": {
+          "slot": 4,
+          "type": 22,
+          "model": "Pickup",
+          "triangles": 3660,
+          "zones": "f0cfff",
+          "speed": 3.36,
+          "fps": 155.19,
+          "traffic": {
+            "slot": 39,
+            "model": "Pickup",
+            "missing": 104010,
+            "pieces": 263,
+            "bodies": 161
+          }
+        },
+        "images": {
+          "Vehicle": "screenshots/Kingshaven/car-04.png"
+        }
+      }
+    },
+    {
+      "id": "vehicle-van",
+      "name": "Van",
+      "interior": "Two seats and an enclosed load bay.",
+      "exterior": "Off-white panel van with pressed sides, a sliding-door rail and twin rear doors.",
+      "status": "Driving and moving damage passed",
+      "type": "vehicle",
+      "directoryIndex": 60,
+      "menu": "Van",
+      "variation": "Traffic copies use a slot-based palette of eight paints.",
+      "evidence": {
+        "run": "kh-cars",
+        "test": {
+          "slot": 5,
+          "type": 23,
+          "model": "Van",
+          "triangles": 3552,
+          "zones": "f0cbff",
+          "speed": 3.23,
+          "fps": 178.18,
+          "traffic": {
+            "slot": 33,
+            "model": "Van",
+            "missing": 104010,
+            "pieces": 234,
+            "bodies": 150
+          }
+        },
+        "images": {
+          "Vehicle": "screenshots/Kingshaven/car-05.png"
+        }
+      }
+    },
+    {
+      "id": "vehicle-minibus",
+      "name": "Minibus",
+      "interior": "Five rows of seats beneath a high roof.",
+      "exterior": "Teal body with four passenger window bays and amber side stripes.",
+      "status": "Driving and moving damage passed",
+      "type": "vehicle",
+      "directoryIndex": 61,
+      "menu": "Minibus",
+      "variation": "Model-specific paint and bodywork.",
+      "evidence": {
+        "run": "kh-cars",
+        "test": {
+          "slot": 6,
+          "type": 24,
+          "model": "Minibus",
+          "triangles": 3936,
+          "zones": "f0ffff",
+          "speed": 3.18,
+          "fps": 189.76,
+          "traffic": {
+            "slot": 36,
+            "model": "Minibus",
+            "missing": 104010,
+            "pieces": 233,
+            "bodies": 150
+          }
+        },
+        "images": {
+          "Vehicle": "screenshots/Kingshaven/car-06.png"
+        }
+      }
+    },
+    {
+      "id": "vehicle-taxi",
+      "name": "London taxi",
+      "interior": "Tan seats and a high rear passenger compartment.",
+      "exterior": "Black cab with a bright taxi sign, chrome grille and checker strip.",
+      "status": "Driving and moving damage passed",
+      "type": "vehicle",
+      "directoryIndex": 62,
+      "menu": "London taxi",
+      "variation": "Model-specific paint and bodywork.",
+      "evidence": {
+        "run": "kh-cars",
+        "test": {
+          "slot": 7,
+          "type": 25,
+          "model": "London taxi",
+          "triangles": 4164,
+          "zones": "f0ffff",
+          "speed": 3.46,
+          "fps": 196.08,
+          "traffic": {
+            "slot": 31,
+            "model": "London taxi",
+            "missing": 105910,
+            "pieces": 468,
+            "bodies": 255
+          }
+        },
+        "images": {
+          "Vehicle": "screenshots/Kingshaven/car-07.png"
+        }
+      }
+    },
+    {
+      "id": "vehicle-double-decker",
+      "name": "Double decker bus",
+      "interior": "Two decks with blue seats, stanchions and a driver console.",
+      "exterior": "Red city bus with folding doors, route 38 destination blind and side lettering.",
+      "status": "Driving and moving damage passed",
+      "type": "vehicle",
+      "directoryIndex": 63,
+      "menu": "Double decker bus",
+      "variation": "Model-specific paint and bodywork.",
+      "evidence": {
+        "run": "kh-cars",
+        "test": {
+          "slot": 8,
+          "type": 26,
+          "model": "Double decker bus",
+          "triangles": 9120,
+          "zones": "ffffff",
+          "speed": 2.62,
+          "fps": 145.49,
+          "traffic": {
+            "slot": 28,
+            "model": "Double decker bus",
+            "missing": 100000,
+            "pieces": 104,
+            "bodies": 58
+          }
+        },
+        "images": {
+          "Vehicle": "screenshots/Kingshaven/car-08.png"
+        }
+      }
+    },
+    {
+      "id": "vehicle-single-decker",
+      "name": "Single decker bus",
+      "interior": "Low passenger deck with blue seats, grab poles and ticket console.",
+      "exterior": "Teal city bus with divided windows and a route 51 destination blind.",
+      "status": "Driving and moving damage passed",
+      "type": "vehicle",
+      "directoryIndex": 64,
+      "menu": "Single decker bus",
+      "variation": "Model-specific paint and bodywork.",
+      "evidence": {
+        "run": "kh-cars",
+        "test": {
+          "slot": 9,
+          "type": 27,
+          "model": "Single decker bus",
+          "triangles": 8268,
+          "zones": "f3ffff",
+          "speed": 2.74,
+          "fps": 166.49,
+          "traffic": {
+            "slot": 34,
+            "model": "Single decker bus",
+            "missing": 100000,
+            "pieces": 147,
+            "bodies": 69
+          }
+        },
+        "images": {
+          "Vehicle": "screenshots/Kingshaven/car-09.png"
+        }
+      }
+    },
+    {
+      "id": "vehicle-coach",
+      "name": "Coach",
+      "interior": "Raised rows of seats, driver controls and handrails.",
+      "exterior": "Cream touring coach with a swept screen, luggage hatches and Coast Link lettering.",
+      "status": "Driving and moving damage passed",
+      "type": "vehicle",
+      "directoryIndex": 65,
+      "menu": "Coach",
+      "variation": "Model-specific paint and bodywork.",
+      "evidence": {
+        "run": "kh-cars",
+        "test": {
+          "slot": 10,
+          "type": 28,
+          "model": "Coach",
+          "triangles": 8520,
+          "zones": "f3ffff",
+          "speed": 2.77,
+          "fps": 164.32,
+          "traffic": {
+            "slot": 52,
+            "model": "Coach",
+            "missing": 100000,
+            "pieces": 118,
+            "bodies": 47
+          }
+        },
+        "images": {
+          "Vehicle": "screenshots/Kingshaven/car-10.png"
+        }
+      }
+    },
+    {
+      "id": "vehicle-police",
+      "name": "Police car",
+      "interior": "A right-hand dashboard and two rows of seats.",
+      "exterior": "Reflective blue and yellow checks, police markings and flashing blue lights.",
+      "status": "Driving and moving damage passed",
+      "type": "vehicle",
+      "directoryIndex": 66,
+      "menu": "Police car",
+      "variation": "Model-specific paint and bodywork.",
+      "evidence": {
+        "run": "kh-cars",
+        "test": {
+          "slot": 11,
+          "type": 29,
+          "model": "Police car",
+          "triangles": 5016,
+          "zones": "f0ffff",
+          "speed": 4.19,
+          "fps": 145.51,
+          "traffic": {
+            "slot": 40,
+            "model": "Police car",
+            "missing": 104910,
+            "pieces": 438,
+            "bodies": 206
+          }
+        },
+        "images": {
+          "Vehicle": "screenshots/Kingshaven/car-11.png"
+        }
+      }
+    },
+    {
+      "id": "vehicle-ambulance",
+      "name": "Ambulance",
+      "interior": "Driver cab, stretcher, pillow and medical cabinets.",
+      "exterior": "Yellow and green checks, medical crosses, rear chevrons and flashing lamps.",
+      "status": "Driving and moving damage passed",
+      "type": "vehicle",
+      "directoryIndex": 67,
+      "menu": "Ambulance",
+      "variation": "Model-specific paint and bodywork.",
+      "evidence": {
+        "run": "kh-cars",
+        "test": {
+          "slot": 12,
+          "type": 30,
+          "model": "Ambulance",
+          "triangles": 7632,
+          "zones": "f0cbff",
+          "speed": 3.27,
+          "fps": 149.77,
+          "traffic": {
+            "slot": 50,
+            "model": "Ambulance",
+            "missing": 104010,
+            "pieces": 223,
+            "bodies": 128
+          }
+        },
+        "images": {
+          "Vehicle": "screenshots/Kingshaven/car-12.png"
+        }
+      }
+    },
+    {
+      "id": "vehicle-fire-engine",
+      "name": "Fire engine",
+      "interior": "Two-row crew cab with raised controls.",
+      "exterior": "Red appliance with roller shutters, side steps, roof ladder and flashing lamps.",
+      "status": "Driving and moving damage passed",
+      "type": "vehicle",
+      "directoryIndex": 68,
+      "menu": "Fire engine",
+      "variation": "Model-specific paint and bodywork.",
+      "evidence": {
+        "run": "kh-cars",
+        "test": {
+          "slot": 13,
+          "type": 31,
+          "model": "Fire engine",
+          "triangles": 7188,
+          "zones": "f0cbff",
+          "speed": 2.77,
+          "fps": 165.18,
+          "traffic": {
+            "slot": 60,
+            "model": "Fire engine",
+            "missing": 100000,
+            "pieces": 148,
+            "bodies": 51
+          }
+        },
+        "images": {
+          "Vehicle": "screenshots/Kingshaven/car-13.png"
+        }
+      }
+    },
+    {
+      "id": "vehicle-sports",
+      "name": "Sports car",
+      "interior": "Low-backed cabin with red seats and a compact dashboard.",
+      "exterior": "Teal coupe with a raked windscreen, low sill and raised rear wing.",
+      "status": "Driving and moving damage passed",
+      "type": "vehicle",
+      "directoryIndex": 69,
+      "menu": "Sports car",
+      "variation": "Traffic copies use a slot-based palette of eight paints.",
+      "evidence": {
+        "run": "kh-cars",
+        "test": {
+          "slot": 14,
+          "type": 32,
+          "model": "Sports car",
+          "triangles": 3156,
+          "zones": "f0cfff",
+          "speed": 4.44,
+          "fps": 144.98,
+          "traffic": {
+            "slot": 38,
+            "model": "Sports car",
+            "missing": 104910,
+            "pieces": 418,
+            "bodies": 255
+          }
+        },
+        "images": {
+          "Vehicle": "screenshots/Kingshaven/car-14.png"
+        }
+      }
+    },
+    {
+      "id": "vehicle-supercar",
+      "name": "Supercar",
+      "interior": "Two low red seats, sports steering wheel and gauges.",
+      "exterior": "Yellow wedge with twin stripes, black side intakes and wing endplates.",
+      "status": "Driving and moving damage passed",
+      "type": "vehicle",
+      "directoryIndex": 70,
+      "menu": "Supercar",
+      "variation": "Model-specific paint and bodywork.",
+      "evidence": {
+        "run": "kh-cars",
+        "test": {
+          "slot": 15,
+          "type": 33,
+          "model": "Supercar",
+          "triangles": 3300,
+          "zones": "f0cfff",
+          "speed": 4.69,
+          "fps": 149.15,
+          "traffic": {
+            "slot": 72,
+            "model": "Supercar",
+            "missing": 104910,
+            "pieces": 465,
+            "bodies": 294
+          }
+        },
+        "images": {
+          "Vehicle": "screenshots/Kingshaven/car-15.png"
+        }
+      }
+    },
+    {
+      "id": "vehicle-classic",
+      "name": "Classic car",
+      "interior": "Tan seats, low dashboard and steering wheel.",
+      "exterior": "Two-tone body, chrome grille, round lamps and whitewall tyres.",
+      "status": "Driving and moving damage passed",
+      "type": "vehicle",
+      "directoryIndex": 71,
+      "menu": "Classic car",
+      "variation": "Traffic copies use a slot-based palette of eight paints.",
+      "evidence": {
+        "run": "kh-cars",
+        "test": {
+          "slot": 16,
+          "type": 34,
+          "model": "Classic car",
+          "triangles": 4320,
+          "zones": "f0ffff",
+          "speed": 3.18,
+          "fps": 142.52,
+          "traffic": {
+            "slot": 47,
+            "model": "Classic car",
+            "missing": 105910,
+            "pieces": 535,
+            "bodies": 264
+          }
+        },
+        "images": {
+          "Vehicle": "screenshots/Kingshaven/car-16.png"
+        }
+      }
+    },
+    {
+      "id": "vehicle-convertible",
+      "name": "Convertible",
+      "interior": "Open two-seat cabin with red upholstery and rollover hoops.",
+      "exterior": "Red roadster with a raked screen and folded hood.",
+      "status": "Driving and moving damage passed",
+      "type": "vehicle",
+      "directoryIndex": 72,
+      "menu": "Convertible",
+      "variation": "Model-specific paint and bodywork.",
+      "evidence": {
+        "run": "kh-cars",
+        "test": {
+          "slot": 17,
+          "type": 35,
+          "model": "Convertible",
+          "triangles": 2736,
+          "zones": "f00bff",
+          "speed": 4.01,
+          "fps": 145.99,
+          "traffic": {
+            "slot": 75,
+            "model": "Convertible",
+            "missing": 100990,
+            "pieces": 329,
+            "bodies": 163
+          }
+        },
+        "images": {
+          "Vehicle": "screenshots/Kingshaven/car-17.png"
+        }
+      }
+    },
+    {
+      "id": "vehicle-4x4",
+      "name": "4x4",
+      "interior": "Two front seats in an upright cab with rear load space.",
+      "exterior": "Green off-roader with a cream roof, step rails and rear spare.",
+      "status": "Driving and moving damage passed",
+      "type": "vehicle",
+      "directoryIndex": 73,
+      "menu": "4x4",
+      "variation": "Traffic copies use a slot-based palette of eight paints.",
+      "evidence": {
+        "run": "kh-cars",
+        "test": {
+          "slot": 18,
+          "type": 36,
+          "model": "4x4",
+          "triangles": 3684,
+          "zones": "f0ffff",
+          "speed": 3.31,
+          "fps": 150.63,
+          "traffic": {
+            "slot": 44,
+            "model": "4x4",
+            "missing": 104010,
+            "pieces": 222,
+            "bodies": 110
+          }
+        },
+        "images": {
+          "Vehicle": "screenshots/Kingshaven/car-18.png"
+        }
+      }
+    },
+    {
+      "id": "vehicle-lorry",
+      "name": "Lorry / HGV",
+      "interior": "Forward control cab and boxed freight in the cargo body.",
+      "exterior": "Blue truck cab, access steps and a ribbed North Haul body.",
+      "status": "Driving and moving damage passed",
+      "type": "vehicle",
+      "directoryIndex": 74,
+      "menu": "Lorry / HGV",
+      "variation": "Model-specific paint and bodywork.",
+      "evidence": {
+        "run": "kh-cars",
+        "test": {
+          "slot": 19,
+          "type": 37,
+          "model": "Lorry / HGV",
+          "triangles": 6288,
+          "zones": "f0cbff",
+          "speed": 2.69,
+          "fps": 137.14,
+          "traffic": {
+            "slot": 56,
+            "model": "Lorry / HGV",
+            "missing": 104010,
+            "pieces": 156,
+            "bodies": 88
+          }
+        },
+        "images": {
+          "Vehicle": "screenshots/Kingshaven/car-19.png"
+        }
+      }
+    },
+    {
+      "id": "vehicle-tractor",
+      "name": "Tractor",
+      "interior": "Single central seat and high steering column in a glazed cab.",
+      "exterior": "Green bonnet, vertical exhaust, amber beacon and large lugged rear tyres.",
+      "status": "Driving and moving damage passed",
+      "type": "vehicle",
+      "directoryIndex": 75,
+      "menu": "Tractor",
+      "variation": "Model-specific paint and bodywork.",
+      "evidence": {
+        "run": "kh-cars",
+        "test": {
+          "slot": 20,
+          "type": 38,
+          "model": "Tractor",
+          "triangles": 2940,
+          "zones": "f0cfff",
+          "speed": 2.97,
+          "fps": 145.15,
+          "traffic": {
+            "slot": 172,
+            "model": "Tractor",
+            "missing": 104010,
+            "pieces": 154,
+            "bodies": 100
+          }
+        },
+        "images": {
+          "Vehicle": "screenshots/Kingshaven/car-20.png"
+        }
+      }
+    },
+    {
+      "id": "vehicle-caravan",
+      "name": "Caravan",
+      "interior": "Front dinette, wardrobe and rooflight. Uses motor-mover controls for independent driving.",
+      "exterior": "Cream tandem-axle tourer with a drawbar, hitch, side door and striping.",
+      "status": "Driving and moving damage passed",
+      "type": "vehicle",
+      "directoryIndex": 76,
+      "menu": "Caravan",
+      "variation": "Model-specific paint and bodywork.",
+      "evidence": {
+        "run": "kh-cars",
+        "test": {
+          "slot": 21,
+          "type": 39,
+          "model": "Caravan",
+          "triangles": 2736,
+          "zones": "f00bff",
+          "speed": 2.04,
+          "fps": 155.13,
+          "traffic": {
+            "slot": 178,
+            "model": "Caravan",
+            "missing": 100014,
+            "pieces": 314,
+            "bodies": 187
+          }
+        },
+        "images": {
+          "Vehicle": "screenshots/Kingshaven/car-21.png"
+        }
+      }
+    },
+    {
+      "id": "vehicle-motorhome",
+      "name": "Motorhome",
+      "interior": "Driver cab, rear bed and fitted worktop.",
+      "exterior": "Coachbuilt camper with an overcab sleeping pod, entrance door and side stripes.",
+      "status": "Driving and moving damage passed",
+      "type": "vehicle",
+      "directoryIndex": 77,
+      "menu": "Motorhome",
+      "variation": "Model-specific paint and bodywork.",
+      "evidence": {
+        "run": "kh-cars",
+        "test": {
+          "slot": 22,
+          "type": 40,
+          "model": "Motorhome",
+          "triangles": 3672,
+          "zones": "f0ffff",
+          "speed": 3.07,
+          "fps": 156.41,
+          "traffic": {
+            "slot": 61,
+            "model": "Motorhome",
+            "missing": 104010,
+            "pieces": 196,
+            "bodies": 125
+          }
+        },
+        "images": {
+          "Vehicle": "screenshots/Kingshaven/car-22.png"
+        }
+      }
+    },
+    {
+      "id": "vehicle-ice-cream",
+      "name": "Ice cream van",
+      "interior": "Serving counter, tubs and freezer cabinet behind the cab.",
+      "exterior": "Pink and turquoise body with a striped awning, service hatch and raised sign.",
+      "status": "Driving and moving damage passed",
+      "type": "vehicle",
+      "directoryIndex": 78,
+      "menu": "Ice cream van",
+      "variation": "Model-specific paint and bodywork.",
+      "evidence": {
+        "run": "kh-cars",
+        "test": {
+          "slot": 23,
+          "type": 41,
+          "model": "Ice cream van",
+          "triangles": 8160,
+          "zones": "f0cbff",
+          "speed": 3.2,
+          "fps": 131,
+          "traffic": {
+            "slot": 64,
+            "model": "Ice cream van",
+            "missing": 104014,
+            "pieces": 359,
+            "bodies": 174
+          }
+        },
+        "images": {
+          "Vehicle": "screenshots/Kingshaven/car-23.png"
+        }
+      }
+    },
+    {
+      "id": "vehicle-delivery",
+      "name": "Delivery van",
+      "interior": "Two-seat cab and three packed cartons.",
+      "exterior": "Orange high-roof van with Post Run side panels and twin rear doors.",
+      "status": "Driving and moving damage passed",
+      "type": "vehicle",
+      "directoryIndex": 79,
+      "menu": "Delivery van",
+      "variation": "Model-specific paint and bodywork.",
+      "evidence": {
+        "run": "kh-cars",
+        "test": {
+          "slot": 24,
+          "type": 42,
+          "model": "Delivery van",
+          "triangles": 5064,
+          "zones": "f0cbff",
+          "speed": 3.15,
+          "fps": 155.31,
+          "traffic": {
+            "slot": 37,
+            "model": "Delivery van",
+            "missing": 104010,
+            "pieces": 201,
+            "bodies": 126
+          }
+        },
+        "images": {
+          "Vehicle": "screenshots/Kingshaven/car-24.png"
+        }
+      }
+    },
+    {
+      "id": "vehicle-motorbike",
+      "name": "Motorbike",
+      "interior": "Saddle, footrests and handlebar grips.",
+      "exterior": "Red tank, finned motor, twin exhausts and two independent wheels.",
+      "status": "Driving and moving damage passed",
+      "type": "vehicle",
+      "directoryIndex": 80,
+      "menu": "Motorbike",
+      "variation": "Model-specific paint and bodywork.",
+      "evidence": {
+        "run": "kh-cars",
+        "test": {
+          "slot": 25,
+          "type": 43,
+          "model": "Motorbike",
+          "triangles": 3468,
+          "zones": "500bff",
+          "speed": 4.34,
+          "fps": 141.13,
+          "traffic": {
+            "slot": 49,
+            "model": "Motorbike",
+            "missing": "500bff",
+            "pieces": 315,
+            "bodies": 37
+          }
+        },
+        "images": {
+          "Vehicle": "screenshots/Kingshaven/car-25.png"
+        }
+      }
+    },
+    {
+      "id": "vehicle-scooter",
+      "name": "Scooter",
+      "interior": "Bench saddle, footboard and handlebar grips.",
+      "exterior": "Pale blue step-through body and headlamp above small wheels.",
+      "status": "Driving and moving damage passed",
+      "type": "vehicle",
+      "directoryIndex": 81,
+      "menu": "Scooter",
+      "variation": "Model-specific paint and bodywork.",
+      "evidence": {
+        "run": "kh-cars",
+        "test": {
+          "slot": 26,
+          "type": 44,
+          "model": "Scooter",
+          "triangles": 3264,
+          "zones": "5003ff",
+          "speed": 3.48,
+          "fps": 151.4,
+          "traffic": {
+            "slot": 63,
+            "model": "Scooter",
+            "missing": "5003ff",
+            "pieces": 297,
+            "bodies": 41
+          }
+        },
+        "images": {
+          "Vehicle": "screenshots/Kingshaven/car-26.png"
+        }
+      }
+    },
+    {
+      "id": "vehicle-bicycle",
+      "name": "Bicycle",
+      "interior": "Saddle, handlebars and pedals.",
+      "exterior": "Orange diamond frame with spoked wheels, luggage rack and lamps.",
+      "status": "Driving and moving damage passed",
+      "type": "vehicle",
+      "directoryIndex": 82,
+      "menu": "Bicycle",
+      "variation": "Model-specific paint and bodywork.",
+      "evidence": {
+        "run": "kh-cars",
+        "test": {
+          "slot": 27,
+          "type": 45,
+          "model": "Bicycle",
+          "triangles": 3144,
+          "zones": "5003ff",
+          "speed": 1.11,
+          "fps": 150.35,
+          "traffic": {
+            "slot": 66,
+            "model": "Bicycle",
+            "missing": "5003ff",
+            "pieces": 267,
+            "bodies": 25
+          }
+        },
+        "images": {
+          "Vehicle": "screenshots/Kingshaven/car-27.png"
+        }
+      }
+    },
+    {
+      "id": "clutter-litter-bins",
+      "name": "Litter bins",
+      "recipe": "Iron casing, brass bands and a raised lid.",
+      "variation": "Fixed design beside benches on non-residential strips.",
+      "file": "native/highstreet_paving.inc",
+      "symbol": "refuse",
+      "type": "clutter",
+      "interior": "No separate interior. Iron casing, brass bands and a raised lid.",
+      "exterior": "Iron casing, brass bands and a raised lid.",
+      "status": "Hit test passed",
+      "evidence": {
+        "source": "native/highstreet_paving.inc",
+        "symbol": "refuse",
+        "images": {
+          "Object": "screenshots/Kingshaven/prop-00.png"
+        },
+        "run": "kh-clutter",
+        "test": {
+          "item": 0,
+          "rows": 23,
+          "hits": 34,
+          "changed": 23,
+          "fps": 294.06,
+          "ok": 1
+        }
+      }
+    },
+    {
+      "id": "clutter-wheelie-bins",
+      "name": "Wheelie bins",
+      "recipe": "Hinged lid, handle and two wheels.",
+      "variation": "Teal along terraces, green or slate in gardens.",
+      "file": "native/highstreet_paving.inc",
+      "symbol": "refuse",
+      "type": "clutter",
+      "interior": "No separate interior. Hinged lid, handle and two wheels.",
+      "exterior": "Hinged lid, handle and two wheels.",
+      "status": "Hit test passed",
+      "evidence": {
+        "source": "native/highstreet_paving.inc",
+        "symbol": "refuse",
+        "images": {
+          "Object": "screenshots/Kingshaven/prop-01.png"
+        },
+        "run": "kh-clutter",
+        "test": {
+          "item": 1,
+          "rows": 10,
+          "hits": 20,
+          "changed": 10,
+          "fps": 486.1,
+          "ok": 1
+        }
+      }
+    },
+    {
+      "id": "clutter-benches",
+      "name": "Benches",
+      "recipe": "Oak slats on iron feet and arms.",
+      "variation": "Slat tints vary across each seat.",
+      "file": "native/highstreet_paving.inc",
+      "symbol": "bench",
+      "type": "clutter",
+      "interior": "No separate interior. Oak slats on iron feet and arms.",
+      "exterior": "Oak slats on iron feet and arms.",
+      "status": "Hit test passed",
+      "evidence": {
+        "source": "native/highstreet_paving.inc",
+        "symbol": "bench",
+        "images": {
+          "Object": "screenshots/Kingshaven/prop-02.png"
+        },
+        "run": "kh-clutter",
+        "test": {
+          "item": 2,
+          "rows": 15,
+          "hits": 11,
+          "changed": 11,
+          "fps": 184.11,
+          "ok": 1
+        }
+      }
+    },
+    {
+      "id": "clutter-bike-racks",
+      "name": "Bike racks",
+      "recipe": "A row of four steel loops.",
+      "variation": "Fixed spacing on shopping streets.",
+      "file": "native/highstreet_paving.inc",
+      "symbol": "cycles",
+      "type": "clutter",
+      "interior": "No separate interior. A row of four steel loops.",
+      "exterior": "A row of four steel loops.",
+      "status": "Hit test passed",
+      "evidence": {
+        "source": "native/highstreet_paving.inc",
+        "symbol": "cycles",
+        "images": {
+          "Object": "screenshots/Kingshaven/prop-03.png"
+        },
+        "run": "kh-clutter",
+        "test": {
+          "item": 3,
+          "rows": 20,
+          "hits": 8,
+          "changed": 8,
+          "fps": 210.65,
+          "ok": 1
+        }
+      }
+    },
+    {
+      "id": "clutter-bus-stops-shelters",
+      "name": "Bus stops/shelters",
+      "recipe": "Glazed shelter, seat, timetable and stop flag.",
+      "variation": "Red roof and routes 24 and 73 on shopping streets.",
+      "file": "native/highstreet_paving.inc",
+      "symbol": "shelter",
+      "type": "clutter",
+      "interior": "Seat and timetable within the glazed shelter.",
+      "exterior": "Glazed shelter, seat, timetable and stop flag.",
+      "status": "Hit test passed",
+      "evidence": {
+        "source": "native/highstreet_paving.inc",
+        "symbol": "shelter",
+        "images": {
+          "Object": "screenshots/Kingshaven/prop-04.png"
+        },
+        "run": "kh-clutter",
+        "test": {
+          "item": 4,
+          "rows": 160,
+          "hits": 43,
+          "changed": 43,
+          "fps": 170.74,
+          "ok": 1
+        }
+      }
+    },
+    {
+      "id": "clutter-phone-boxes",
+      "name": "Phone boxes",
+      "recipe": "Glazed kiosk with a handset.",
+      "variation": "Fixed design on shopping streets.",
+      "file": "native/highstreet_paving.inc",
+      "symbol": "phone",
+      "type": "clutter",
+      "interior": "Handset inside the glazed kiosk.",
+      "exterior": "Glazed kiosk with a handset.",
+      "status": "Hit test passed",
+      "evidence": {
+        "source": "native/highstreet_paving.inc",
+        "symbol": "phone",
+        "images": {
+          "Object": "screenshots/Kingshaven/prop-05.png"
+        },
+        "run": "kh-clutter",
+        "test": {
+          "item": 5,
+          "rows": 202,
+          "hits": 168,
+          "changed": 168,
+          "fps": 182.81,
+          "ok": 1
+        }
+      }
+    },
+    {
+      "id": "clutter-post-boxes",
+      "name": "Post boxes",
+      "recipe": "Pillar box with a posting slot.",
+      "variation": "Fixed design on shopping streets.",
+      "file": "native/highstreet_district.inc",
+      "symbol": "postBox",
+      "type": "clutter",
+      "interior": "No separate interior. Pillar box with a posting slot.",
+      "exterior": "Pillar box with a posting slot.",
+      "status": "Hit test passed",
+      "evidence": {
+        "source": "native/highstreet_district.inc",
+        "symbol": "postBox",
+        "images": {
+          "Object": "screenshots/Kingshaven/prop-06.png"
+        },
+        "run": "kh-clutter",
+        "test": {
+          "item": 6,
+          "rows": 22,
+          "hits": 22,
+          "changed": 22,
+          "fps": 173.81,
+          "ok": 1
+        }
+      }
+    },
+    {
+      "id": "clutter-street-lights",
+      "name": "Street lights",
+      "recipe": "Twin lamps on a banded iron post.",
+      "variation": "Repeated along pavements and the promenade.",
+      "file": "native/highstreet_paving.inc",
+      "symbol": "lantern",
+      "type": "clutter",
+      "interior": "No separate interior. Twin lamps on a banded iron post.",
+      "exterior": "Twin lamps on a banded iron post.",
+      "status": "Hit test passed",
+      "evidence": {
+        "source": "native/highstreet_paving.inc",
+        "symbol": "lantern",
+        "images": {
+          "Object": "screenshots/Kingshaven/prop-07.png"
+        },
+        "run": "kh-clutter",
+        "test": {
+          "item": 7,
+          "rows": 15,
+          "hits": 2,
+          "changed": 2,
+          "fps": 182.58,
+          "ok": 1
+        }
+      }
+    },
+    {
+      "id": "clutter-traffic-lights",
+      "name": "Traffic lights",
+      "recipe": "Three hooded lenses and a push button.",
+      "variation": "Displayed colour depends on approach direction.",
+      "file": "native/mersey_roads.inc",
+      "symbol": "junction",
+      "type": "clutter",
+      "interior": "No separate interior. Three hooded lenses and a push button.",
+      "exterior": "Three hooded lenses and a push button.",
+      "status": "Hit test passed",
+      "evidence": {
+        "source": "native/mersey_roads.inc",
+        "symbol": "junction",
+        "images": {
+          "Object": "screenshots/Kingshaven/prop-08.png"
+        },
+        "run": "kh-clutter",
+        "test": {
+          "item": 8,
+          "rows": 10,
+          "hits": 8,
+          "changed": 8,
+          "fps": 189.59,
+          "ok": 1
+        }
+      }
+    },
+    {
+      "id": "clutter-road-signs",
+      "name": "Road signs",
+      "recipe": "Two posts and a lettered panel.",
+      "variation": "Blue motorway boards and green route signs vary by direction.",
+      "file": "native/mersey_roads.inc",
+      "symbol": "boards",
+      "type": "clutter",
+      "interior": "No separate interior. Two posts and a lettered panel.",
+      "exterior": "Two posts and a lettered panel.",
+      "status": "Hit test passed",
+      "evidence": {
+        "source": "native/mersey_roads.inc",
+        "symbol": "boards",
+        "images": {
+          "Object": "screenshots/Kingshaven/prop-09.png"
+        },
+        "run": "kh-clutter",
+        "test": {
+          "item": 9,
+          "rows": 53,
+          "hits": 51,
+          "changed": 51,
+          "fps": 846.5,
+          "ok": 1
+        }
+      }
+    },
+    {
+      "id": "clutter-a-boards",
+      "name": "A-boards",
+      "recipe": "Timber pavement sign with lettering.",
+      "variation": "Selected storefronts show BAKE, COD or OPEN.",
+      "file": "native/highstreet_paving.inc",
+      "symbol": "signboard",
+      "type": "clutter",
+      "interior": "No separate interior. Timber pavement sign with lettering.",
+      "exterior": "Timber pavement sign with lettering.",
+      "status": "Hit test passed",
+      "evidence": {
+        "source": "native/highstreet_paving.inc",
+        "symbol": "signboard",
+        "images": {
+          "Object": "screenshots/Kingshaven/prop-10.png"
+        },
+        "run": "kh-clutter",
+        "test": {
+          "item": 10,
+          "rows": 59,
+          "hits": 59,
+          "changed": 59,
+          "fps": 333.48,
+          "ok": 1
+        }
+      }
+    },
+    {
+      "id": "clutter-cafe-tables-chairs-umbrellas",
+      "name": "Café tables/chairs/umbrellas",
+      "recipe": "Table for two with crockery and striped parasol.",
+      "variation": "Promenade canopies alternate teal and oxblood stripes.",
+      "file": "native/mersey_quarters.inc",
+      "symbol": "parasol",
+      "type": "clutter",
+      "interior": "Two seats and crockery under a striped parasol.",
+      "exterior": "Table for two with crockery and striped parasol.",
+      "status": "Hit test passed",
+      "evidence": {
+        "source": "native/mersey_quarters.inc",
+        "symbol": "parasol",
+        "images": {
+          "Object": "screenshots/Kingshaven/prop-11.png"
+        },
+        "run": "kh-clutter",
+        "test": {
+          "item": 11,
+          "rows": 29,
+          "hits": 28,
+          "changed": 28,
+          "fps": 193.79,
+          "ok": 1
+        }
+      }
+    },
+    {
+      "id": "clutter-planters",
+      "name": "Planters",
+      "recipe": "Potted plants beside the pavement.",
+      "variation": "Shopping street pots vary with the street seed.",
+      "file": "native/mersey_districts.inc",
+      "symbol": "pot",
+      "type": "clutter",
+      "interior": "No separate interior. Potted plants beside the pavement.",
+      "exterior": "Potted plants beside the pavement.",
+      "status": "Hit test passed",
+      "evidence": {
+        "source": "native/mersey_districts.inc",
+        "symbol": "pot",
+        "images": {
+          "Object": "screenshots/Kingshaven/prop-12.png"
+        },
+        "run": "kh-clutter",
+        "test": {
+          "item": 12,
+          "rows": 13,
+          "hits": 28,
+          "changed": 13,
+          "fps": 180.75,
+          "ok": 1
+        }
+      }
+    },
+    {
+      "id": "clutter-hedges",
+      "name": "Hedges",
+      "recipe": "Leaf blocks on a capped garden wall.",
+      "variation": "Selected by house seed, with two heights.",
+      "file": "native/mersey_buildings_shell.inc",
+      "symbol": "hedge",
+      "type": "clutter",
+      "interior": "No separate interior. Leaf blocks on a capped garden wall.",
+      "exterior": "Leaf blocks on a capped garden wall.",
+      "status": "Hit test passed",
+      "evidence": {
+        "source": "native/mersey_buildings_shell.inc",
+        "symbol": "hedge",
+        "images": {
+          "Object": "screenshots/Kingshaven/prop-13.png"
+        },
+        "run": "kh-clutter",
+        "test": {
+          "item": 13,
+          "rows": 1,
+          "hits": 3,
+          "changed": 1,
+          "fps": 264.82,
+          "ok": 1
+        }
+      }
+    },
+    {
+      "id": "clutter-fences",
+      "name": "Fences",
+      "recipe": "Timber posts with four horizontal boards.",
+      "variation": "Rear garden panels use graded oak tints.",
+      "file": "native/mersey_buildings_shell.inc",
+      "symbol": "fence",
+      "type": "clutter",
+      "interior": "No separate interior. Timber posts with four horizontal boards.",
+      "exterior": "Timber posts with four horizontal boards.",
+      "status": "Hit test passed",
+      "evidence": {
+        "source": "native/mersey_buildings_shell.inc",
+        "symbol": "fence",
+        "images": {
+          "Object": "screenshots/Kingshaven/prop-14.png"
+        },
+        "run": "kh-clutter",
+        "test": {
+          "item": 14,
+          "rows": 7,
+          "hits": 5,
+          "changed": 5,
+          "fps": 779.34,
+          "ok": 1
+        }
+      }
+    },
+    {
+      "id": "clutter-garden-walls",
+      "name": "Garden walls",
+      "recipe": "Brick base and piers with stone caps.",
+      "variation": "Width and brick tint follow the plot.",
+      "file": "native/mersey_buildings_shell.inc",
+      "symbol": "rail",
+      "type": "clutter",
+      "interior": "No separate interior. Brick base and piers with stone caps.",
+      "exterior": "Brick base and piers with stone caps.",
+      "status": "Hit test passed",
+      "evidence": {
+        "source": "native/mersey_buildings_shell.inc",
+        "symbol": "rail",
+        "images": {
+          "Object": "screenshots/Kingshaven/prop-15.png"
+        },
+        "run": "kh-clutter",
+        "test": {
+          "item": 15,
+          "rows": 1,
+          "hits": 11,
+          "changed": 1,
+          "fps": 276.18,
+          "ok": 1
+        }
+      }
+    },
+    {
+      "id": "clutter-railings",
+      "name": "Railings",
+      "recipe": "Twin metal rails and uprights.",
+      "variation": "Span varies between waterfront sites.",
+      "file": "native/mersey_props.inc",
+      "symbol": "railing",
+      "type": "clutter",
+      "interior": "No separate interior. Twin metal rails and uprights.",
+      "exterior": "Twin metal rails and uprights.",
+      "status": "Hit test passed",
+      "evidence": {
+        "source": "native/mersey_props.inc",
+        "symbol": "railing",
+        "images": {
+          "Object": "screenshots/Kingshaven/prop-16.png"
+        },
+        "run": "kh-clutter",
+        "test": {
+          "item": 16,
+          "rows": 31,
+          "hits": 5,
+          "changed": 5,
+          "fps": 260.18,
+          "ok": 1
+        }
+      }
+    },
+    {
+      "id": "clutter-bollards",
+      "name": "Bollards",
+      "recipe": "Short dark posts with brass bands.",
+      "variation": "Six per street group.",
+      "file": "native/mersey_props.inc",
+      "symbol": "streetscape",
+      "type": "clutter",
+      "interior": "No separate interior. Short dark posts with brass bands.",
+      "exterior": "Short dark posts with brass bands.",
+      "status": "Hit test passed",
+      "evidence": {
+        "source": "native/mersey_props.inc",
+        "symbol": "streetscape",
+        "images": {
+          "Object": "screenshots/Kingshaven/prop-17.png"
+        },
+        "run": "kh-clutter",
+        "test": {
+          "item": 17,
+          "rows": 2,
+          "hits": 2,
+          "changed": 2,
+          "fps": 223.6,
+          "ok": 1
+        }
+      }
+    },
+    {
+      "id": "clutter-crates",
+      "name": "Crates",
+      "recipe": "Slatted timber box on a pallet.",
+      "variation": "Paired with pallets on industrial and retail strips.",
+      "file": "native/mersey_props.inc",
+      "symbol": "cargo",
+      "type": "clutter",
+      "interior": "No separate interior. Slatted timber box on a pallet.",
+      "exterior": "Slatted timber box on a pallet.",
+      "status": "Hit test passed",
+      "evidence": {
+        "source": "native/mersey_props.inc",
+        "symbol": "cargo",
+        "images": {
+          "Object": "screenshots/Kingshaven/prop-18.png"
+        },
+        "run": "kh-clutter",
+        "test": {
+          "item": 18,
+          "rows": 20,
+          "hits": 30,
+          "changed": 20,
+          "fps": 502.94,
+          "ok": 1
+        }
+      }
+    },
+    {
+      "id": "clutter-pallets",
+      "name": "Pallets",
+      "recipe": "Three runners beneath seven deck boards.",
+      "variation": "Fixed base under each cargo crate.",
+      "file": "native/mersey_props.inc",
+      "symbol": "cargo",
+      "type": "clutter",
+      "interior": "No separate interior. Three runners beneath seven deck boards.",
+      "exterior": "Three runners beneath seven deck boards.",
+      "status": "Hit test passed",
+      "evidence": {
+        "source": "native/mersey_props.inc",
+        "symbol": "cargo",
+        "images": {
+          "Object": "screenshots/Kingshaven/prop-19.png"
+        },
+        "run": "kh-clutter",
+        "test": {
+          "item": 19,
+          "rows": 10,
+          "hits": 30,
+          "changed": 10,
+          "fps": 520.98,
+          "ok": 1
+        }
+      }
+    },
+    {
+      "id": "clutter-barrels",
+      "name": "Barrels",
+      "recipe": "Metal drum with hoops and a bung.",
+      "variation": "Alternates with palletised crates.",
+      "file": "native/mersey_props.inc",
+      "symbol": "cargo",
+      "type": "clutter",
+      "interior": "No separate interior. Metal drum with hoops and a bung.",
+      "exterior": "Metal drum with hoops and a bung.",
+      "status": "Hit test passed",
+      "evidence": {
+        "source": "native/mersey_props.inc",
+        "symbol": "cargo",
+        "images": {
+          "Object": "screenshots/Kingshaven/prop-20.png"
+        },
+        "run": "kh-clutter",
+        "test": {
+          "item": 20,
+          "rows": 13,
+          "hits": 15,
+          "changed": 13,
+          "fps": 209.5,
+          "ok": 1
+        }
+      }
+    },
+    {
+      "id": "clutter-scaffolding",
+      "name": "Scaffolding",
+      "recipe": "Steel uprights, wooden decks, ladder and guard rails.",
+      "variation": "Selected homes gain a deck per storey.",
+      "file": "native/mersey_buildings_shell.inc",
+      "symbol": "works",
+      "type": "clutter",
+      "interior": "No separate interior. Steel uprights, wooden decks, ladder and guard rails.",
+      "exterior": "Steel uprights, wooden decks, ladder and guard rails.",
+      "status": "Hit test passed",
+      "evidence": {
+        "source": "native/mersey_buildings_shell.inc",
+        "symbol": "works",
+        "images": {
+          "Object": "screenshots/Kingshaven/prop-21.png"
+        },
+        "run": "kh-clutter",
+        "test": {
+          "item": 21,
+          "rows": 69,
+          "hits": 10,
+          "changed": 8,
+          "fps": 243.61,
+          "ok": 1
+        }
+      }
+    },
+    {
+      "id": "clutter-skips",
+      "name": "Skips",
+      "recipe": "Ribbed orange skip with timber and masonry waste.",
+      "variation": "Fixed load on industrial and retail strips.",
+      "file": "native/mersey_props.inc",
+      "symbol": "cargo",
+      "type": "clutter",
+      "interior": "Timber and masonry waste inside the skip.",
+      "exterior": "Ribbed orange skip with timber and masonry waste.",
+      "status": "Hit test passed",
+      "evidence": {
+        "source": "native/mersey_props.inc",
+        "symbol": "cargo",
+        "images": {
+          "Object": "screenshots/Kingshaven/prop-22.png"
+        },
+        "run": "kh-clutter",
+        "test": {
+          "item": 22,
+          "rows": 39,
+          "hits": 26,
+          "changed": 26,
+          "fps": 248.32,
+          "ok": 1
+        }
+      }
+    },
+    {
+      "id": "clutter-roadworks-cones-barriers",
+      "name": "Roadworks cones/barriers",
+      "recipe": "Seven striped cones and a freestanding barrier.",
+      "variation": "Staggered cones flank the works area.",
+      "file": "native/mersey_props.inc",
+      "symbol": "works",
+      "type": "clutter",
+      "interior": "No separate interior. Seven striped cones and a freestanding barrier.",
+      "exterior": "Seven striped cones and a freestanding barrier.",
+      "status": "Hit test passed",
+      "evidence": {
+        "source": "native/mersey_props.inc",
+        "symbol": "works",
+        "images": {
+          "Object": "screenshots/Kingshaven/prop-23.png"
+        },
+        "run": "kh-clutter",
+        "test": {
+          "item": 23,
+          "rows": 42,
+          "hits": 8,
+          "changed": 8,
+          "fps": 203.53,
+          "ok": 1
+        }
+      }
+    },
+    {
+      "id": "clutter-parked-bikes",
+      "name": "Parked bikes",
+      "recipe": "Spoked wheels, frame, saddle and handlebars.",
+      "variation": "Seeded frame colours on streets, teal on the promenade.",
+      "file": "native/mersey_props.inc",
+      "symbol": "bicycle",
+      "type": "clutter",
+      "interior": "No separate interior. Spoked wheels, frame, saddle and handlebars.",
+      "exterior": "Spoked wheels, frame, saddle and handlebars.",
+      "status": "Hit test passed",
+      "evidence": {
+        "source": "native/mersey_props.inc",
+        "symbol": "bicycle",
+        "images": {
+          "Object": "screenshots/Kingshaven/prop-24.png"
+        },
+        "run": "kh-clutter",
+        "test": {
+          "item": 24,
+          "rows": 206,
+          "hits": 196,
+          "changed": 196,
+          "fps": 301.24,
+          "ok": 1
+        }
+      }
+    },
+    {
+      "id": "clutter-prams",
+      "name": "Prams",
+      "recipe": "Four wheels, hood, liner and push bar.",
+      "variation": "Navy body on shopping streets.",
+      "file": "native/mersey_props.inc",
+      "symbol": "buggy",
+      "type": "clutter",
+      "interior": "Liner beneath the hood.",
+      "exterior": "Four wheels, hood, liner and push bar.",
+      "status": "Hit test passed",
+      "evidence": {
+        "source": "native/mersey_props.inc",
+        "symbol": "buggy",
+        "images": {
+          "Object": "screenshots/Kingshaven/prop-25.png"
+        },
+        "run": "kh-clutter",
+        "test": {
+          "item": 25,
+          "rows": 19,
+          "hits": 17,
+          "changed": 17,
+          "fps": 236.74,
+          "ok": 1
+        }
+      }
+    },
+    {
+      "id": "clutter-shopping-trolleys",
+      "name": "Shopping trolleys",
+      "recipe": "Wire basket with a handle and four wheels.",
+      "variation": "Steel frame and red handle on shopping streets.",
+      "file": "native/mersey_props.inc",
+      "symbol": "buggy",
+      "type": "clutter",
+      "interior": "No separate interior. Wire basket with a handle and four wheels.",
+      "exterior": "Wire basket with a handle and four wheels.",
+      "status": "Hit test passed",
+      "evidence": {
+        "source": "native/mersey_props.inc",
+        "symbol": "buggy",
+        "images": {
+          "Object": "screenshots/Kingshaven/prop-26.png"
+        },
+        "run": "kh-clutter",
+        "test": {
+          "item": 26,
+          "rows": 52,
+          "hits": 52,
+          "changed": 52,
+          "fps": 339.11,
+          "ok": 1
+        }
+      }
+    },
+    {
+      "id": "clutter-market-stalls",
+      "name": "Market stalls",
+      "recipe": "Canopy over a produce counter.",
+      "variation": "Seed chooses canopy colour and fruit or vegetable sign.",
+      "file": "native/mersey_props.inc",
+      "symbol": "stall",
+      "type": "clutter",
+      "interior": "Produce counter under the canopy.",
+      "exterior": "Canopy over a produce counter.",
+      "status": "Hit test passed",
+      "evidence": {
+        "source": "native/mersey_props.inc",
+        "symbol": "stall",
+        "images": {
+          "Object": "screenshots/Kingshaven/prop-27.png"
+        },
+        "run": "kh-clutter",
+        "test": {
+          "item": 27,
+          "rows": 112,
+          "hits": 90,
+          "changed": 90,
+          "fps": 558.76,
+          "ok": 1
+        }
+      }
+    },
+    {
+      "id": "clutter-flags-bunting",
+      "name": "Flags/bunting",
+      "recipe": "Triangular pennants on a sagging line.",
+      "variation": "Colours vary along the span and by location.",
+      "file": "native/mersey_props.inc",
+      "symbol": "flags",
+      "type": "clutter",
+      "interior": "No separate interior. Triangular pennants on a sagging line.",
+      "exterior": "Triangular pennants on a sagging line.",
+      "status": "Hit test passed",
+      "evidence": {
+        "source": "native/mersey_props.inc",
+        "symbol": "flags",
+        "images": {
+          "Object": "screenshots/Kingshaven/prop-28.png"
+        },
+        "run": "kh-clutter",
+        "test": {
+          "item": 28,
+          "rows": 48,
+          "hits": 1,
+          "changed": 1,
+          "fps": 179.67,
+          "ok": 1
+        }
+      }
+    },
+    {
+      "id": "clutter-cctv-cameras",
+      "name": "CCTV cameras",
+      "recipe": "Two hooded camera heads on a pole.",
+      "variation": "Fixed twin design on shopping streets.",
+      "file": "native/mersey_props.inc",
+      "symbol": "cameraPost",
+      "type": "clutter",
+      "interior": "No separate interior. Two hooded camera heads on a pole.",
+      "exterior": "Two hooded camera heads on a pole.",
+      "status": "Hit test passed",
+      "evidence": {
+        "source": "native/mersey_props.inc",
+        "symbol": "cameraPost",
+        "images": {
+          "Object": "screenshots/Kingshaven/prop-29.png"
+        },
+        "run": "kh-clutter",
+        "test": {
+          "item": 29,
+          "rows": 10,
+          "hits": 2,
+          "changed": 1,
+          "fps": 182.77,
+          "ok": 1
+        }
+      }
+    },
+    {
+      "id": "clutter-speed-cameras",
+      "name": "Speed cameras",
+      "recipe": "Yellow cabinet with two apertures.",
+      "variation": "Single head on civic and suburban strips.",
+      "file": "native/mersey_props.inc",
+      "symbol": "cameraPost",
+      "type": "clutter",
+      "interior": "No separate interior. Yellow cabinet with two apertures.",
+      "exterior": "Yellow cabinet with two apertures.",
+      "status": "Hit test passed",
+      "evidence": {
+        "source": "native/mersey_props.inc",
+        "symbol": "cameraPost",
+        "images": {
+          "Object": "screenshots/Kingshaven/prop-30.png"
+        },
+        "run": "kh-clutter",
+        "test": {
+          "item": 30,
+          "rows": 5,
+          "hits": 4,
+          "changed": 4,
+          "fps": 194.9,
+          "ok": 1
+        }
+      }
+    },
+    {
+      "id": "clutter-zebra-crossings",
+      "name": "Zebra crossings",
+      "recipe": "Striped road surface and paired beacons.",
+      "variation": "Limited to selected junctions.",
+      "file": "native/mersey_roads.inc",
+      "symbol": "junction",
+      "type": "clutter",
+      "interior": "No separate interior. Striped road surface and paired beacons.",
+      "exterior": "Striped road surface and paired beacons.",
+      "status": "Hit test passed",
+      "evidence": {
+        "source": "native/mersey_roads.inc",
+        "symbol": "junction",
+        "images": {
+          "Object": "screenshots/Kingshaven/prop-31.png"
+        },
+        "run": "kh-clutter",
+        "test": {
+          "item": 31,
+          "rows": 11,
+          "hits": 4,
+          "changed": 2,
+          "fps": 570.22,
+          "ok": 1
+        }
+      }
+    },
+    {
+      "id": "clutter-dropped-kerbs",
+      "name": "Dropped kerbs",
+      "recipe": "Sloping pavement edge at street level.",
+      "variation": "Local ramps along the footway.",
+      "file": "native/mersey_districts.inc",
+      "symbol": "footway",
+      "type": "clutter",
+      "interior": "No separate interior. Sloping pavement edge at street level.",
+      "exterior": "Sloping pavement edge at street level.",
+      "status": "Hit test passed",
+      "evidence": {
+        "source": "native/mersey_districts.inc",
+        "symbol": "footway",
+        "images": {
+          "Object": "screenshots/Kingshaven/prop-32.png"
+        },
+        "run": "kh-clutter",
+        "test": {
+          "item": 32,
+          "rows": 27,
+          "hits": 18,
+          "changed": 18,
+          "fps": 631.22,
+          "ok": 1
+        }
+      }
+    },
+    {
+      "id": "clutter-manholes",
+      "name": "Manholes",
+      "recipe": "Rectangular metal cover with five ribs.",
+      "variation": "Repeated along the road edge.",
+      "file": "native/mersey_props.inc",
+      "symbol": "streetscape",
+      "type": "clutter",
+      "interior": "No separate interior. Rectangular metal cover with five ribs.",
+      "exterior": "Rectangular metal cover with five ribs.",
+      "status": "Hit test passed",
+      "evidence": {
+        "source": "native/mersey_props.inc",
+        "symbol": "streetscape",
+        "images": {
+          "Object": "screenshots/Kingshaven/prop-33.png"
+        },
+        "run": "kh-clutter",
+        "test": {
+          "item": 33,
+          "rows": 6,
+          "hits": 6,
+          "changed": 6,
+          "fps": 785.39,
+          "ok": 1
+        }
+      }
+    },
+    {
+      "id": "clutter-puddles",
+      "name": "Puddles",
+      "recipe": "Removable wet patches along the road edge.",
+      "variation": "Separate from weather-driven reflections.",
+      "file": "native/mersey_props.inc",
+      "symbol": "puddle",
+      "type": "clutter",
+      "interior": "No separate interior. Removable wet patches along the road edge.",
+      "exterior": "Removable wet patches along the road edge.",
+      "status": "Hit test passed",
+      "evidence": {
+        "source": "native/mersey_props.inc",
+        "symbol": "puddle",
+        "images": {
+          "Object": "screenshots/Kingshaven/prop-34.png"
+        },
+        "run": "kh-clutter",
+        "test": {
+          "item": 34,
+          "rows": 16,
+          "hits": 11,
+          "changed": 11,
+          "fps": 757.59,
+          "ok": 1
+        }
+      }
+    },
+    {
+      "id": "clutter-graffiti",
+      "name": "Graffiti",
+      "recipe": "Painted brickwork.",
+      "variation": "Street-side brick panels.",
+      "file": "native/mersey_props.inc",
+      "symbol": "tag",
+      "type": "clutter",
+      "interior": "No separate interior. Painted brickwork.",
+      "exterior": "Painted brickwork.",
+      "status": "Hit test passed",
+      "evidence": {
+        "source": "native/mersey_props.inc",
+        "symbol": "tag",
+        "images": {
+          "Object": "screenshots/Kingshaven/prop-35.png"
+        },
+        "run": "kh-clutter",
+        "test": {
+          "item": 35,
+          "rows": 86,
+          "hits": 57,
+          "changed": 45,
+          "fps": 209.24,
+          "ok": 1
+        }
+      }
+    },
+    {
+      "id": "clutter-posters",
+      "name": "Posters",
+      "recipe": "Printed placards.",
+      "variation": "Street-side display boards.",
+      "file": "native/mersey_props.inc",
+      "symbol": "billboard",
+      "type": "clutter",
+      "interior": "No separate interior. Printed placards.",
+      "exterior": "Printed placards.",
+      "status": "Hit test passed",
+      "evidence": {
+        "source": "native/mersey_props.inc",
+        "symbol": "billboard",
+        "images": {
+          "Object": "screenshots/Kingshaven/prop-36.png"
+        },
+        "run": "kh-clutter",
+        "test": {
+          "item": 36,
+          "rows": 142,
+          "hits": 142,
+          "changed": 142,
+          "fps": 174.24,
+          "ok": 1
+        }
+      }
+    },
+    {
+      "id": "clutter-statues",
+      "name": "Statues",
+      "recipe": "Bronze figure and plaque on a stone plinth.",
+      "variation": "Fixed design on selected squares.",
+      "file": "native/mersey_props.inc",
+      "symbol": "publicArt",
+      "type": "clutter",
+      "interior": "No separate interior. Bronze figure and plaque on a stone plinth.",
+      "exterior": "Bronze figure and plaque on a stone plinth.",
+      "status": "Hit test passed",
+      "evidence": {
+        "source": "native/mersey_props.inc",
+        "symbol": "publicArt",
+        "images": {
+          "Object": "screenshots/Kingshaven/prop-37.png"
+        },
+        "run": "kh-clutter",
+        "test": {
+          "item": 37,
+          "rows": 13,
+          "hits": 7,
+          "changed": 7,
+          "fps": 160.87,
+          "ok": 1
+        }
+      }
+    },
+    {
+      "id": "clutter-fountains",
+      "name": "Fountains",
+      "recipe": "Raised bowl and glass-like arcs of water.",
+      "variation": "Static jets on a stepped stone base.",
+      "file": "native/mersey_props.inc",
+      "symbol": "publicArt",
+      "type": "clutter",
+      "interior": "No separate interior. Raised bowl and glass-like arcs of water.",
+      "exterior": "Raised bowl and glass-like arcs of water.",
+      "status": "Hit test passed",
+      "evidence": {
+        "source": "native/mersey_props.inc",
+        "symbol": "publicArt",
+        "images": {
+          "Object": "screenshots/Kingshaven/prop-38.png"
+        },
+        "run": "kh-clutter",
+        "test": {
+          "item": 38,
+          "rows": 118,
+          "hits": 53,
+          "changed": 53,
+          "fps": 166.06,
+          "ok": 1
+        }
+      }
+    }
+  ],
+  "supplement": [
+    {
+      "id": "london-regent",
+      "type": "cinema",
+      "name": "Regent Cinema",
+      "menu": "Travel and tests / London destinations / Regent Cinema",
+      "interior": "Ticket desks, sweet bar, projection room and nine raked rows of 19 seats. The screen shows Tide at Seven.",
+      "exterior": "1930s tiled picture palace, vertical illuminated sign, posters and canopy.",
+      "variation": "Single authored frontage in London.",
+      "status": "Entry and destruction passed",
+      "evidence": {
+        "run": "kh-boroughs",
+        "test": {
+          "owner": 92000,
+          "hits": 6,
+          "changed": 3698,
+          "peak": 544,
+          "fps": 419.57
+        },
+        "images": {
+          "Day": "screenshots/Kingshaven/london-cinema.png",
+          "Dusk": "screenshots/Kingshaven/london-cinema-dusk.png",
+          "Auditorium": "screenshots/Kingshaven/london-screen.png",
+          "Damage": "screenshots/Kingshaven/london-cinema-break.png"
+        }
+      }
+    },
+    {
+      "id": "boat-open-launch",
+      "type": "vessel",
+      "name": "Open launch",
+      "directoryIndex": 107,
+      "interior": "Helm view. No separate walkable room stops.",
+      "exterior": "Low open hull",
+      "variation": "Scheduled river hull on both maps.",
+      "status": "Helm, collision, damage and sinking passed",
+      "evidence": {
+        "run": "kh-boats",
+        "motion": {
+          "type": 0,
+          "id": 1,
+          "mass": 3.2,
+          "max": 18,
+          "speed": 11.293,
+          "start": 9.5,
+          "distance": 6.814,
+          "yaw": 0.850554
+        },
+        "water": {
+          "type": 0,
+          "time": 9.85,
+          "heel": 1.2319,
+          "depth": 3.834,
+          "water": 0.917,
+          "sunk": 1
+        },
+        "images": {
+          "Hull": "screenshots/Kingshaven/boat-0.png",
+          "Helm": "screenshots/Kingshaven/boat-0-helm.png",
+          "Flood": "screenshots/Kingshaven/boat-0-flood.png"
+        }
+      }
+    },
+    {
+      "id": "boat-motor-cruiser",
+      "type": "vessel",
+      "name": "Motor cruiser",
+      "directoryIndex": 108,
+      "interior": "Helm view. No separate walkable room stops.",
+      "exterior": "Fast motor hull",
+      "variation": "Scheduled river hull on both maps.",
+      "status": "Helm, collision, damage and sinking passed",
+      "evidence": {
+        "run": "kh-boats",
+        "motion": {
+          "type": 1,
+          "id": 0,
+          "mass": 5.4,
+          "max": 22,
+          "speed": 11.425,
+          "start": 9.5,
+          "distance": 6.858,
+          "yaw": 0.65508
+        },
+        "water": {
+          "type": 1,
+          "time": 10.38,
+          "heel": 1.1718,
+          "depth": 4.127,
+          "water": 0.927,
+          "sunk": 1
+        },
+        "images": {
+          "Hull": "screenshots/Kingshaven/boat-1.png",
+          "Helm": "screenshots/Kingshaven/boat-1-helm.png",
+          "Flood": "screenshots/Kingshaven/boat-1-flood.png"
+        }
+      }
+    },
+    {
+      "id": "boat-river-clipper",
+      "type": "vessel",
+      "name": "River clipper",
+      "directoryIndex": 109,
+      "interior": "Helm view. No separate walkable room stops.",
+      "exterior": "Commuter boat",
+      "variation": "Scheduled river hull on both maps.",
+      "status": "Helm, collision, damage and sinking passed",
+      "evidence": {
+        "run": "kh-boats",
+        "motion": {
+          "type": 2,
+          "id": 10,
+          "mass": 96,
+          "max": 16,
+          "speed": 6.493,
+          "start": 5.3,
+          "distance": 3.851,
+          "yaw": 0.196448
+        },
+        "water": {
+          "type": 2,
+          "time": 17.42,
+          "heel": 0.6807,
+          "depth": 9.297,
+          "water": 0.923,
+          "sunk": 1
+        },
+        "images": {
+          "Hull": "screenshots/Kingshaven/boat-2.png",
+          "Helm": "screenshots/Kingshaven/boat-2-helm.png",
+          "Flood": "screenshots/Kingshaven/boat-2-flood.png"
+        }
+      }
+    },
+    {
+      "id": "boat-tour-boat",
+      "type": "vessel",
+      "name": "Tour boat",
+      "directoryIndex": 110,
+      "interior": "Helm view. No separate walkable room stops.",
+      "exterior": "Sightseeing boat",
+      "variation": "Scheduled river hull on both maps.",
+      "status": "Helm, collision, damage and sinking passed",
+      "evidence": {
+        "run": "kh-boats",
+        "motion": {
+          "type": 3,
+          "id": 11,
+          "mass": 135,
+          "max": 11,
+          "speed": 5.977,
+          "start": 5.3,
+          "distance": 3.677,
+          "yaw": 0.152253
+        },
+        "water": {
+          "type": 3,
+          "time": 16.65,
+          "heel": 1.0418,
+          "depth": 10.405,
+          "water": 0.967,
+          "sunk": 1
+        },
+        "images": {
+          "Hull": "screenshots/Kingshaven/boat-3.png",
+          "Helm": "screenshots/Kingshaven/boat-3-helm.png",
+          "Flood": "screenshots/Kingshaven/boat-3-flood.png"
+        }
+      }
+    },
+    {
+      "id": "boat-harbour-tug",
+      "type": "vessel",
+      "name": "Harbour tug",
+      "directoryIndex": 111,
+      "interior": "Helm view. No separate walkable room stops.",
+      "exterior": "Short working hull",
+      "variation": "Scheduled river hull on both maps.",
+      "status": "Helm, collision, damage and sinking passed",
+      "evidence": {
+        "run": "kh-boats",
+        "motion": {
+          "type": 4,
+          "id": 15,
+          "mass": 88,
+          "max": 9,
+          "speed": 6.156,
+          "start": 5.3,
+          "distance": 3.753,
+          "yaw": 0.42775
+        },
+        "water": {
+          "type": 4,
+          "time": 16.68,
+          "heel": 0.9517,
+          "depth": 10.37,
+          "water": 0.965,
+          "sunk": 1
+        },
+        "images": {
+          "Hull": "screenshots/Kingshaven/boat-4.png",
+          "Helm": "screenshots/Kingshaven/boat-4-helm.png",
+          "Flood": "screenshots/Kingshaven/boat-4-flood.png"
+        }
+      }
+    },
+    {
+      "id": "boat-freight-barge",
+      "type": "vessel",
+      "name": "Freight barge",
+      "directoryIndex": 112,
+      "interior": "Helm view. No separate walkable room stops.",
+      "exterior": "Flat freight deck",
+      "variation": "Scheduled river hull on both maps.",
+      "status": "Helm, collision, damage and sinking passed",
+      "evidence": {
+        "run": "kh-boats",
+        "motion": {
+          "type": 5,
+          "id": 20,
+          "mass": 410,
+          "max": 8,
+          "speed": 6.658,
+          "start": 6.5,
+          "distance": 4.279,
+          "yaw": 0.074889
+        },
+        "water": {
+          "type": 5,
+          "time": 18.52,
+          "heel": 0.6411,
+          "depth": 11.048,
+          "water": 0.922,
+          "sunk": 1
+        },
+        "images": {
+          "Hull": "screenshots/Kingshaven/boat-5.png",
+          "Helm": "screenshots/Kingshaven/boat-5-helm.png",
+          "Flood": "screenshots/Kingshaven/boat-5-flood.png"
+        }
+      }
+    },
+    {
+      "id": "boat-cruise-liner",
+      "type": "vessel",
+      "name": "Cruise liner",
+      "directoryIndex": 113,
+      "interior": "Dining room, Saloon bar, Port suites, Starboard suite, Pool deck, Bridge",
+      "exterior": "Multi-deck passenger ship",
+      "variation": "Kingshaven seagoing vessel and London berth.",
+      "status": "Helm, collision, damage and sinking passed",
+      "evidence": {
+        "run": "kh-boats",
+        "motion": {
+          "type": 6,
+          "id": 33,
+          "mass": 14500,
+          "max": 12,
+          "speed": 9.8,
+          "start": 9.7,
+          "distance": 6.335,
+          "yaw": 0.016443
+        },
+        "water": {
+          "type": 6,
+          "time": 33.07,
+          "heel": 1.1122,
+          "depth": 40.709,
+          "water": 0.984,
+          "sunk": 1
+        },
+        "panels": 9082,
+        "fracture": {
+          "type": 6,
+          "time": 11.43
+        },
+        "stern": {
+          "type": 6,
+          "height": 33.92,
+          "sunk": 39.02
+        },
+        "images": {
+          "Hull": "screenshots/Kingshaven/boat-6.png",
+          "Helm": "screenshots/Kingshaven/boat-6-helm.png",
+          "Flood": "screenshots/Kingshaven/boat-6-flood.png",
+          "Dining room": "screenshots/Kingshaven/boat-6-room-1.png",
+          "Saloon bar": "screenshots/Kingshaven/boat-6-room-2.png",
+          "Port suites": "screenshots/Kingshaven/boat-6-room-3.png",
+          "Starboard suite": "screenshots/Kingshaven/boat-6-room-4.png",
+          "Pool deck": "screenshots/Kingshaven/boat-6-room-5.png",
+          "Bridge": "screenshots/Kingshaven/boat-6-room-6.png",
+          "Break": "screenshots/Kingshaven/boat-6-break.png",
+          "Thames": "screenshots/Kingshaven/thames-harbour-6.png"
+        }
+      }
+    },
+    {
+      "id": "boat-cargo-ship",
+      "type": "vessel",
+      "name": "Cargo ship",
+      "directoryIndex": 114,
+      "interior": "Engine room, Crew mess, Crew quarters, Container deck, Foredeck, Bridge",
+      "exterior": "Container stacks and stern accommodation",
+      "variation": "Kingshaven seagoing vessel and London berth.",
+      "status": "Helm, collision, damage and sinking passed",
+      "evidence": {
+        "run": "kh-boats",
+        "motion": {
+          "type": 7,
+          "id": 34,
+          "mass": 11000,
+          "max": 9,
+          "speed": 6.659,
+          "start": 6.55,
+          "distance": 4.295,
+          "yaw": 0.010415
+        },
+        "water": {
+          "type": 7,
+          "time": 29.52,
+          "heel": 0.8116,
+          "depth": 28.302,
+          "water": 0.95,
+          "sunk": 1
+        },
+        "panels": 3827,
+        "fracture": {
+          "type": 7,
+          "time": 11.22
+        },
+        "stern": {
+          "type": 7,
+          "height": 27.47,
+          "sunk": 34.9
+        },
+        "images": {
+          "Hull": "screenshots/Kingshaven/boat-7.png",
+          "Helm": "screenshots/Kingshaven/boat-7-helm.png",
+          "Flood": "screenshots/Kingshaven/boat-7-flood.png",
+          "Engine room": "screenshots/Kingshaven/boat-7-room-1.png",
+          "Crew mess": "screenshots/Kingshaven/boat-7-room-2.png",
+          "Crew quarters": "screenshots/Kingshaven/boat-7-room-3.png",
+          "Container deck": "screenshots/Kingshaven/boat-7-room-4.png",
+          "Foredeck": "screenshots/Kingshaven/boat-7-room-5.png",
+          "Bridge": "screenshots/Kingshaven/boat-7-room-6.png",
+          "Break": "screenshots/Kingshaven/boat-7-break.png",
+          "Thames": "screenshots/Kingshaven/thames-harbour-7.png"
+        }
+      }
+    },
+    {
+      "id": "boat-fishing-trawler",
+      "type": "vessel",
+      "name": "Fishing trawler",
+      "directoryIndex": 115,
+      "interior": "Stern gantry, Net drums, Fish boxes, Crew mess, Foredeck, Wheelhouse",
+      "exterior": "Stern gantry and fishing gear",
+      "variation": "Kingshaven seagoing vessel and London berth.",
+      "status": "Helm, collision, damage and sinking passed",
+      "evidence": {
+        "run": "kh-boats",
+        "motion": {
+          "type": 8,
+          "id": 21,
+          "mass": 82,
+          "max": 11,
+          "speed": 7.207,
+          "start": 6.5,
+          "distance": 4.471,
+          "yaw": 0.214352
+        },
+        "water": {
+          "type": 8,
+          "time": 17.57,
+          "heel": 0.8915,
+          "depth": 12.129,
+          "water": 1,
+          "sunk": 1
+        },
+        "panels": 1857,
+        "images": {
+          "Hull": "screenshots/Kingshaven/boat-8.png",
+          "Helm": "screenshots/Kingshaven/boat-8-helm.png",
+          "Flood": "screenshots/Kingshaven/boat-8-flood.png",
+          "Stern gantry": "screenshots/Kingshaven/boat-8-room-1.png",
+          "Net drums": "screenshots/Kingshaven/boat-8-room-2.png",
+          "Fish boxes": "screenshots/Kingshaven/boat-8-room-3.png",
+          "Crew mess": "screenshots/Kingshaven/boat-8-room-4.png",
+          "Foredeck": "screenshots/Kingshaven/boat-8-room-5.png",
+          "Wheelhouse": "screenshots/Kingshaven/boat-8-room-6.png",
+          "Thames": "screenshots/Kingshaven/thames-harbour-8.png"
+        }
+      }
+    },
+    {
+      "id": "thames-market",
+      "type": "quay",
+      "name": "Fish market",
+      "interior": "Fish stalls and crate stacks",
+      "exterior": "Striped canopies and lifting gear",
+      "variation": "Single site on the original river wall.",
+      "status": "Boarding, disembarking and helm checks passed. No individual building destruction trial.",
+      "evidence": {
+        "run": "kh-thames",
+        "arrival": {
+          "slot": 66,
+          "type": 8,
+          "x": 4900,
+          "z": -76,
+          "moved": 6.469,
+          "yaw": 0.076,
+          "rooms": 6
+        },
+        "images": {
+          "Overview": "screenshots/Kingshaven/london-quay-0.png"
+        }
+      }
+    },
+    {
+      "id": "thames-cargo",
+      "type": "quay",
+      "name": "Thames Freight",
+      "interior": "Loading bays and freight handling",
+      "exterior": "Gantry cranes and container stacks",
+      "variation": "Single site on the original river wall.",
+      "status": "Boarding, disembarking and helm checks passed. No individual building destruction trial.",
+      "evidence": {
+        "run": "kh-thames",
+        "arrival": {
+          "slot": 67,
+          "type": 7,
+          "x": 4700,
+          "z": 70.75,
+          "moved": 1.392,
+          "yaw": -0.0025,
+          "rooms": 6
+        },
+        "images": {
+          "Overview": "screenshots/Kingshaven/london-quay-1.png"
+        }
+      }
+    },
+    {
+      "id": "thames-terminal",
+      "type": "quay",
+      "name": "Thames Terminal",
+      "interior": "Check-in desks, baggage counters and waiting areas",
+      "exterior": "Glazed terminal, clock and taxi bays",
+      "variation": "Single site on the original river wall.",
+      "status": "Boarding, disembarking and helm checks passed. No individual building destruction trial.",
+      "evidence": {
+        "run": "kh-thames",
+        "arrival": {
+          "slot": 68,
+          "type": 6,
+          "x": 4610,
+          "z": -65,
+          "moved": 1.765,
+          "yaw": 0.0034,
+          "rooms": 6
+        },
+        "images": {
+          "Overview": "screenshots/Kingshaven/london-quay-2.png"
+        }
+      }
+    }
+  ]
+}

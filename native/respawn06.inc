@@ -22,6 +22,9 @@ bool recover06(int who,int action){
  if(nearby&&Flight::aboard(who))dest.eye=Flight::view(who).eye;
  int kind=nearby?1:dest.mode;
  int choice=kind==2&&!who?origin.vehicle:motorChoice;
+ // A driving start reuses its own parked sandbox slot. Every other
+ // parked vehicle must still block a recovery at this position.
+ int homeCar=kind==2&&!streetMode&&!who?Actors::reserveStart()+Actors::fixtureCount+choice:-1;
  User backup=user;int prior=motorChoice;user=dest;motorChoice=choice;
  bool clear=false;
  if(!kind){
@@ -40,7 +43,7 @@ bool recover06(int who,int action){
    clear=groundUser(top+V{r*sinf(a),0,r*cosf(a)},kind);
    if(clear){
     float w=kind==2?motorNose()+.86f:.34f;
-    clear=Flight::trafficSpace(user.eye-V{0,.53f,0},{w,.89f,w});
+    clear=Flight::trafficSpace(user.eye-V{0,.53f,0},{w,.89f,w},homeCar);
    }
    if(clear&&split){
     auto& other=who?backup:guest;
@@ -55,7 +58,13 @@ bool recover06(int who,int action){
   alight();watching=false;
   if(passengerCar&&!book.parked)Flight::keepPassenger();
   throttleInput=steeringInput=0;brakeInput=boostInput=false;
-  if(kind==2){driveLookYaw=driveLookPitch=0;motorChoice=choice;wheelState={};wheelState.choice=choice;}
+  if(!streetMode&&user.mode==2&&!book.parked)londonParkCar();
+  if(kind==2){
+   driveLookYaw=driveLookPitch=0;motorChoice=choice;wheelState={};wheelState.choice=choice;
+   if(homeCar>=0){
+    Actors::states[homeCar]=Actors::dormantCar();Actors::dents[homeCar]={};motorReset();
+   }
+  }
  }else{passengerCar=false;book.parked=false;}
  actor=safe;
  if(who)Actors::guest=guest.eye;

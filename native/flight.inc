@@ -34,7 +34,8 @@ constexpr float taper[]={.23f,.756f,.756f,.802f,.533f,.819f,.945f,.802f};
 constexpr float cabinEnd[]={1.47f,3.8f,9.15f,15.53f,11.06f,2.61f,17.42f,18.64f};
 constexpr float entryZ[]={1.17f,3.39f,8.25f,14.43f,10.07f,1.92f,16.51f,17.32f};
 constexpr float wingRadius[]={.23f,.295f,.36f,.51f,.43f,.28f,.356f,.63f};
-constexpr int fragmentCount=10;
+// Six primary bodies, five severable panels per wing, one aft skin bay.
+constexpr int oldPieces=10,wingEnd=16,aftBay=wingEnd,fragmentCount=aftBay+1;
 #include "contact06_state.inc"
 struct Debris {
  V p,v,omega,pivot;
@@ -154,7 +155,7 @@ void main(){
  wounds=hi<0.?int(pose[21][0].w):0;
  gl_ClipDistance[0]=hi>0.?abs(pos.x)-lo:hi<0.&&lo!=0.?abs(lo)-pos.z*sign(lo):1.;
  if(hi<0.&&lo<0.)gl_ClipDistance[0]=pos.z+lo;
- gl_ClipDistance[1]=hi>0.?hi-abs(pos.x):1.;
+ gl_ClipDistance[1]=hi>0.?hi-abs(pos.x):hi< -1.5?-hi-pos.z:1.;
  #ifdef SUN_PASS
  gl_Position=vec4(lightSpace(p),1.);
  #else
@@ -183,7 +184,8 @@ float exposedEdge(){
  float x=abs(original.x);
  float edge=min(panelEnds.x>0.?x-panelEnds.x:100.,panelEnds.y-x);
  if(edge<.19){
-  float lip=.009+.046*noise(original.zy*vec2(24.,9.))+.061*hash(floor(original.zy*vec2(7.,3.)));
+  float lip=.009+.046*noise(original.zy*vec2(24.,9.))+.061*
+    (pose[20][0].x>0.?noise(original.zy*vec2(7.,3.)):hash(floor(original.zy*vec2(7.,3.))));
   edge-=lip;
   if(edge<0.)discard;
  }
@@ -193,6 +195,20 @@ float tornSkin(){
  float edge=1.;
  for(int i=0;i<wounds;++i){
   mat4 cut=pose[24+(i%16)];
+  if(pose[20][0].x>0.){
+   vec3 halfCut=max(vec3(.001),i<16?cut[1].xyz:cut[3].xyz);
+   vec3 q=original-(i<16?cut[0].xyz:cut[2].xyz);
+   vec3 u=q/halfCut;
+   float d=length(u)-1.;
+   if(d<.64){
+    // Smooth 3-D noise follows the skin through every seam and every
+    // shadow view. Small curled slivers replace square clip-cell edges.
+    float wave=noise(q.xy*8.+q.z*4.)*.066+noise(q.zy*27.+q.x*14.)*.043;
+    float scale=clamp(min(halfCut.x,min(halfCut.y,halfCut.z)),.15,1.18);
+    edge=min(edge,(d-wave)*scale*1.7);
+   }
+   continue;
+  }
   vec3 d=i<16?abs(original-cut[0].xyz)-cut[1].xyz:abs(original-cut[2].xyz)-cut[3].xyz;
   // Ragged lip on the outside of the collision opening. Use original
   // local coordinates for the material, shadow and separated rear skin.
@@ -233,7 +249,16 @@ float aircraftBolt(vec2 p){
 }
 void main(){
  float rim=wounds>0?tornSkin():panelEnds.y<90.?exposedEdge():1.;
- uint surface=style>>8,material=style&255u;
+ uint surface=(style>>8)&255u,material=style&255u;
+ if(pose[20][0].x>0.&&pose[23][3].w<.5&&(style&65536u)!=0u){
+  // A box-shaped liner can project through an intact curved skin when
+  // rendered from outside. Trim only those fragments, in airframe space.
+  float t=clamp((original.z/pose[21][3].z+.5)*15.,0.,14.999);
+  int i=int(t),j=i+1;
+  vec3 a=pose[16+i/4][i%4].xyz,b=pose[16+j/4][j%4].xyz;
+  vec3 ring=mix(a,b,fract(t));
+  if(length(original.xy-ring.xy)>ring.z)discard;
+ }
  // Inside, the cabin liner and windscreen posts already define the
  // apertures. Only omit the opaque outer skin behind them. The door,
  // wings, furnishings and damage masks remain separate geometry.
@@ -296,7 +321,20 @@ void main(){
   base*=polish*(1.-.54*cowl);
   metal=surface==5u?.72:.29;
   if(surface==5u)ao=.5;
-  fire=scuff*smoothstep(.3,.95,noise(p.xy*2.5+p.z*1.56));
+  if(pose[20][0].x>0.){
+   // Materials 5/6 belong to the two independent outboard turbines.
+   // A burning inboard pod must not ignite a second one on the same side.
+   if(material!=5u&&material!=6u){
+    bool port=p.x<0.||pose[20][1].z>.5;
+    float heat=port?pose[20][0].y:pose[20][0].z;
+    float soot=port?pose[20][1].x:pose[20][1].y;
+    float flicker=noise(p.xy*4.+p.z*1.2+seconds*5.);
+    float charred=soot*smoothstep(.1,.73,noise(p.zy*3.6+p.x*1.3));
+    fire=heat*(.23+3.2*smoothstep(.22,.83,flicker));
+    base*=1.-max(.75*heat,.87*charred);
+    rough+=.31*charred;
+   }
+  }else fire=scuff*smoothstep(.3,.95,noise(p.xy*2.5+p.z*1.56));
  }else if(surface==6u||surface==13u){
   metal=.72;rough=.26;clearcoat=.21;
   if(surface==13u)base*=.75+.25*noise(p.yz*12.);
@@ -428,7 +466,7 @@ static U shade,depth,palette,instruments;
 #include "airport_mesh.inc"
 static int pending=-1;static bool panelView,cabinView;
 struct Slice {Transform pose[40];int side;};
-static Slice slices[5];static int nslices;
+static Slice slices[fragmentCount-5];static int nslices;
 static Fitting onScreen[10];static int nFittings;
 static void renderSingle(bool shadow){
  using namespace Render::GPU;
@@ -505,6 +543,7 @@ bool init(){
   U bytes=s.vertices*32+s.indices*4;B* data=make<B>(bytes);
   if(!get(f,data,bytes)){dealloc(data);closef(f);return false;}
   AirFit::classify(m,data);
+  Systems::measure(m,int(&m-fleet),data);
   GenVertexArrays(1,&m.vao);BindVertexArray(m.vao);
   GenBuffers(1,&m.vertex);BindBuffer(ARRAY,m.vertex);BufferData(ARRAY,s.vertices*32,data,0x88e4);
   attribute(0,3,32,0);attribute(1,3,32,12);attribute(2,2,32,24,true);
@@ -525,6 +564,17 @@ bool init(){
 void schedule(const State& a){
  pending=a.model;panelView=cabinView=false;nslices=0;
  matrices[23]={};
+ matrices[20]={};
+ if(streetMode){
+  matrices[20].x={1,Systems::intensity(a,4),Systems::intensity(a,5)};
+  // Burn duration is already part of the engine state on the save tape.
+  // Keep soot on a burnt-out engine after the active glow has subsided.
+  matrices[20].y={clamp(a.spar[4].station*.27f,0,1),clamp(a.spar[5].station*.27f,0,1),float(a.model==0)};
+  for(int j=0;j<4;j++){
+   auto* p=Systems::profile[a.model]+4*j;
+   matrices[16+j]={p[0],0,p[1],0,p[2],0,p[3],0};
+  }
+ }
  nFittings=a.looseCount;
  for(int i=0;i<nFittings;i++)onScreen[i]=a.fittings[i];
  matrices[22]={};matrices[22].y={a.crush,length(a.model)*.13f,1.f/(length(a.model)*.37f)};matrices[21]={a.wings[0].bend,float(a.tears),a.wings[1].bend,0,wingGuide(a.model),0,{},0};
@@ -542,11 +592,13 @@ void schedule(const State& a){
   auto& j=m.joint[k];auto& bit=a.piece[j.parent];
   Attitude q=bit.away?basis(bit.yaw,bit.pitch,bit.bank):a.orient();
   V anchor=bit.away?bit.p-q.rotate(bit.pivot):a.p;
-  float show=1;
+  if(!bit.away&&j.parent>=4)anchor+=q.rotate(podOffset(a,j.parent));
+  float show=Systems::lost(a,k)?0.f:1.f;
   if(j.role){
    if(j.role==1&&a.gear<.015f)show=0;
    float angle=j.role==1?1.49f*(1-a.gear):j.role==2?a.phase:
     j.pitch*a.pitchStick+j.bank*a.bankStick+j.yaw*a.rudder+j.flap*a.gear;
+   if(streetMode&&j.role==2&&j.parent>=4&&(bit.away||a.spar[j.parent].health<=0))angle=0;
    float c=cosf(angle),s=sinf(angle);
    auto rot=[&](V v){return q.rotate(v*c+cross(j.axis,v)*s+j.axis*(dot(j.axis,v)*(1-c)));};
    V pivot=anchor+q.rotate(j.pivot);
@@ -566,8 +618,12 @@ void schedule(const State& a){
   for(U k=0;k<m.spec.joints;k++)if(m.joint[k].parent==part)
    t.pose[k]={q.x,.81f,q.y,lo,q.z,hi,anchor,matrices[k].show};
  };
- if(a.snapped)slice(a.piece[1],0,-a.seam,-1);
- for(int i=6;i<fragmentCount;i++)if(a.piece[i].away)
+ if(a.snapped){
+  const auto& bay=a.piece[aftBay];
+  slice(a.piece[1],0,bay.away?-bay.hi:-a.seam,-1);
+  if(bay.away)slice(bay,0,-bay.lo,-bay.hi);
+ }
+ for(int i=6;i<wingEnd;i++)if(a.piece[i].away)
   slice(a.piece[i],2+(i&1),a.piece[i].lo,a.piece[i].hi);
 
 }
@@ -623,6 +679,12 @@ static V probeWorld(const Probe& probe){
  return !d.away?currentAir().p+currentAir().orient().rotate(probeLocal(currentAir(),probe)):
   d.p+basis(d.yaw,d.pitch,d.bank).rotate(probe.p-d.pivot);
 }
+// Use the same radius for traffic, detached physics and the surface
+// against which a walking player or passing vehicle is tested. On a
+// snapped tail the adjoining aft skin already has its own probes.
+static float wreckRadius(const Probe& v){
+ return currentAir().snapped&&v.part==1?v.r*.31f:v.r;
+}
 static bool bodyOverlap(V p,V h){
  if(!currentAir().exists)return false;
  for(int i=0;i<currentAir().looseCount;i++)if(Phys::dist2(currentAir().fittings[i].body.p,p,h)<.328f*.328f)return true;
@@ -630,7 +692,7 @@ static bool bodyOverlap(V p,V h){
  for(int k=0;k<m.n;k++){
   auto& v=m.samples[k];if(cutOut(currentAir(),v))continue;V delta=probeWorld(v)-p;
   V q={mx(0,ab(delta.x)-h.x),mx(0,ab(delta.y)-h.y),mx(0,ab(delta.z)-h.z)};
-  if(dot(q,q)<v.r*v.r)return true;
+  float r=wreckRadius(v);if(dot(q,q)<r*r)return true;
  }
  return false;
 }
@@ -644,7 +706,7 @@ static float bodyFloor(V p,float down){
  }
  auto&m=fleet[currentAir().model];
  for(int k=0;k<m.n;k++){
-  auto& v=m.samples[k];if(cutOut(currentAir(),v))continue;V d=probeWorld(v)-p;float q=v.r*v.r-d.x*d.x-d.z*d.z;
+  auto& v=m.samples[k];if(cutOut(currentAir(),v))continue;V d=probeWorld(v)-p;float r=wreckRadius(v),q=r*r-d.x*d.x-d.z*d.z;
   if(q<0)continue;
   float y=d.y+__builtin_sqrtf(q);
   if(y<=.0001f&&y>=-down)top=mx(top,p.y+y);
@@ -674,15 +736,19 @@ static void startBody(int index){
 
   a.yaw=1.57079633f;a.gear=a.gearDown=1;
   if(startMode==1){
-   a.p={-495,s.height+.07f,3990};a.throttle=0;a.rpm=.19f;a.grounded=1;
-   notice("Gatwick    /    W throttle     Down to lift off");
+   a.p={merseyMode?-3400.f:-495.f,s.height+.07f,Apron::centreZ()};a.throttle=0;a.rpm=.19f;a.grounded=1;
+   notice(merseyMode?"Kingshaven    /    W throttle     Down to lift off":"Gatwick    /    W throttle     Down to lift off");
   }else{
-   a.p={-800,24,3990};a.assist=1;a.throttle=.35f;
+   a.p={merseyMode?-3370.f:-800.f,24,Apron::centreZ()};a.assist=1;a.throttle=.35f;
    a.v={clamp(.61f*speed(a.model),40,84),-2.3f,0};
-   notice("Gatwick    /    Landing assist     Steer for manual");
+   notice(merseyMode?"Kingshaven    /    Landing assist     Steer for manual":"Gatwick    /    Landing assist     Steer for manual");
   }
  }else{
-  a.p=startMode==2?V{1392,112,-233}:V{0,55,1510};
+  if(merseyMode){
+   // Follow the estuary inland, or cross the Exchange from the east.
+   a.p=merseyOrigin+(startMode==2?V{970,136,-135}:V{0,115,1770});
+   if(startMode==2)a.yaw=-1.57079633f;
+  }else a.p=startMode==2?V{1392,112,-233}:V{0,55,1510};
   a.v=forward(a.yaw)*speed(a.model);
   notice("Flight    /    Pull back to climb    Triangle to walk");
  }
@@ -780,7 +846,10 @@ void controls(float dt){
  if(a.crashed&&!split){dx+=dt*2.f*(keys[39]-keys[37]);dy+=dt*1.67f*(keys[38]-keys[40]);}
  manualLook06(a,dx,dy);
  if(a.crashed)return;
- if(pressed['B']){a.engine=!a.engine;a.assist=0;notice(a.engine?"Engine running":"Engine off");}
+ if(pressed['B']){
+  if(streetMode&&Systems::thrust(a)<=0)notice("Engine failure");
+  else{a.engine=!a.engine;a.assist=0;notice(a.engine?"Engine running":"Engine off");}
+ }
  if((pressed['G']||(tap(128)&&!(pad.buttons&32)))&&!a.grounded&&!a.gearLost){a.gearDown=!a.gearDown;a.assist=0;notice(a.gearDown?"Gear lowering":"Gear retracting");}
  a.pitchStick=clamp(keys[33]-keys[34]+(!split)*(keys[40]-keys[38])-axisPad(pad.ly),-1,1);
  a.bankStick=clamp(keys['D']-keys['A']+axisPad(pad.lx),-1,1);
@@ -808,6 +877,7 @@ static void dynamics(State& a,const Spec& s,float dt){
  a.throttle=clamp(a.throttle+a.thrust*(a.grounded?.58f:.53f*response[a.model])*dt,0,1);
  a.gear=clamp(a.gear+(a.gearDown?.69f:-.78f)*dt,0,1);
  float rpm=a.engine?.18f+.82f*a.throttle:0;
+ if(streetMode)rpm*=Systems::thrust(a);
  a.rpm=approach(a.rpm,rpm,dt*2.8f);
  a.phase+=a.rpm*(a.model==0?47:8)*dt;
  if(a.phase>6.2831853f)a.phase-=6.2831853f;
@@ -822,12 +892,12 @@ static void dynamics(State& a,const Spec& s,float dt){
   if(a.grounded){
    a.throttle=0;a.braking=1;a.pitch=approach(a.pitch,0,dt*7.f);
    v=mx(0,v-7.15f*dt);
-   if(v<.01f){a.assist=0;a.braking=0;notice("Gatwick    /    Landed");}
+   if(v<.01f){a.assist=0;a.braking=0;notice(merseyMode?"Kingshaven    /    Landed":"Gatwick    /    Landed");}
    a.v={v,0,0};
   }else{
    float h=a.p.y-s.height-.064f;
    a.pitch=approach(a.pitch,h<3?.058f:.01f,dt*4);
-   float sink=clamp(v*h/mx(32,-325-a.p.x),.7f,4.1f);
+   float sink=clamp(v*h/mx(32,Apron::touchdown()-a.p.x),.7f,4.1f);
    a.v={a.v.x,-sink,0};
   }
   return;
@@ -837,10 +907,11 @@ static void dynamics(State& a,const Spec& s,float dt){
   a.yaw+=side*clamp(v*.105f,0,1)*dt*1.34f*s.rate/(1+.036f*v);
   a.bank=approach(a.bank,0,dt*8.f);a.rollRate=a.yawRate=0;
   float desired=a.engine?a.throttle*cruise*1.23f:0;
+  if(streetMode)desired*=Systems::thrust(a);
   v=mx(0,v+dt*(clamp((desired-v)*.235f,-4,9.7f)-.29f-(a.braking?12.f:0.f)));
   float lift=clamp((v/cruise-.225f)*4.7f,0,1);
   a.pitch=approach(a.pitch,.19f*mx(0,a.pitchStick)*lift,dt*4);
-  if(a.pitch>.043f&&v>cruise*.357f){
+  if(a.pitch>.043f&&v>cruise*.357f&&(!streetMode||a.spar[2].area+a.spar[3].area>1.18f)){
    a.grounded=0;a.pitchRate=.095f;
    notice("Airborne    /    G to raise landing gear");
   }
@@ -853,6 +924,7 @@ static void bodyStep(float dt){
  State& a=currentAir();if(!a.exists)return;
  auto& m=fleet[a.model];auto& s=m.spec;
  ++a.age;
+ if(streetMode)Systems::advance(a,dt);
  a.cutCount=0;
  strain(dt);crumple(a);
  V before=a.p;Attitude previous=a.orient();
@@ -931,10 +1003,12 @@ static void bodyStep(float dt){
  }else a.grounded=0;
  }
  a.p=next;
- if(ab(a.p.x)>5910||ab(a.p.z)>5910||a.p.y>1250){
-  a.p.x=clamp(a.p.x,-5900,5900);a.p.z=clamp(a.p.z,-5900,5900);a.p.y=mn(a.p.y,1245);
-  a.yaw=atan2f(-a.p.x,a.p.z);a.pitch=mn(0,a.pitch);a.v=forward(a.yaw,a.pitch)*len(a.v);
-  if(a.pilot)notice("London boundary    /    Turning back");
+ // Bounds follow the selected world, including the runway at z=8264.
+ const float centreZ=merseyMode?merseyOrigin.z:0,limitZ=merseyMode?4880.f:5900.f;
+ if(a.p.x< -5910||a.p.x>(streetMode?5910:10810)||ab(a.p.z-centreZ)>limitZ+10||a.p.y>1250){
+  a.p.x=clamp(a.p.x,-5900,streetMode?5900.f:10800.f);a.p.z=clamp(a.p.z,centreZ-limitZ,centreZ+limitZ);a.p.y=mn(a.p.y,1245);
+  a.yaw=atan2f(-a.p.x,a.p.z-centreZ);a.pitch=mn(0,a.pitch);a.v=forward(a.yaw,a.pitch)*len(a.v);
+  if(a.pilot)notice(merseyMode?"Kingshaven boundary    /    Turning back":"London boundary    /    Turning back");
  }
  if(a.pilot&&a.crashed&&!a.cockpit){
   a.viewYaw=heading-a.yaw;a.viewPitch=elevation-(a.pitch*.68f-.24f);
@@ -955,6 +1029,7 @@ static void reportDamage06(State& a,V local,float size,int face){
 #include "wind06.inc"
 #include "livePanel06.inc"
 }
+#include "street_mobility.inc"
 
 
 

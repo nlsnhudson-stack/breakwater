@@ -37,8 +37,8 @@ struct Puff{V p;float strength;U rgb,mat;V velocity;}; // immediate impact, stre
 extern Box *boxes;
 extern int nbox;
 extern B *removed; // 0 static, 1 moved, owner thread writes, row ids 0..nbox-1
-constexpr int OWNER_MAX=65536;
-extern int *ownerStart,*ownerRows; // group/100 in 1..65535. [ownerStart[id],ownerStart[id+1]) offsets in ownerRows
+constexpr int OWNER_MAX=200000;
+extern int *ownerStart,*ownerRows; // group/100 below OWNER_MAX. [ownerStart[id],ownerStart[id+1]) offsets in ownerRows
 template<class F>void query(V center,V half,F fn); // invoke fn(int row) once per intersecting static box. ignores removed & visual-only. safe parallel reads
 float floorY(V p,float down=6.f); // highest static top <=p.y within down at xz, returns -1000 if none
 bool rayBox(V o,V dir,V center,V half,float &distance,V &normal); // updates only if nearer, normalized dir

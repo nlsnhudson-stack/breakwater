@@ -6,7 +6,9 @@ void diveStart(int model,float slope,float velocity,float bank){
  auto& a=plane;a.park=1;a.bank=bank;a.pitch=slope;
  a.p={-606,43,-1432};a.v=forward(0,slope)*velocity;user.eye=a.p;
 }
+#include "flight_section_checks.inc"
 void impactTrial(){
+ if(opt("--air-sections")){airSectionTrial();return;}
  int bad=0;
  for(int id=0;id<10;id++){
   int model=id==0?2:id==1?3:id==2?2:id-3;
@@ -35,7 +37,7 @@ void impactTrial(){
     int moving=0;for(auto& b:a.piece)moving+=b.away==1;
     logline("NOSE test=%d m=%d k=%d dt=%d y=%.3f pitch=%.3f vert=%.4f low=%.3f speed=%.3f spin=%.3f affected=%d cuts=%d tears=%d split=%d parts=%d flying=%d seats=%d ground=%d dig=%d",id,model,k,t,a.p.y,a.pitch,angle,low,len(a.v),len(a.omega),a.impacts,a.perforations,a.tears,a.snapped,a.breaks,moving,a.looseCount,a.grounded,Terrain::strikes);
     if(t==585&&(!a.crashed||angle>.42f||len(a.v)>2||a.breaks<2))bad++;
-    if(t==585)for(int k=1;k<10;k++){auto& b=a.piece[k];if(b.away==1)logline("AWAKE case=%d part=%d speed=%.4f turn=%.4f quiet=%d p=%.1f %.1f %.1f",id,k,len(b.v),len(b.omega),b.quiet,b.p.x,b.p.y,b.p.z);}
+    if(t==585)for(int k=1;k<Flight::fragmentCount;k++){auto& b=a.piece[k];if(b.away==1)logline("AWAKE case=%d part=%d speed=%.4f turn=%.4f quiet=%d p=%.1f %.1f %.1f",id,k,len(b.v),len(b.omega),b.quiet,b.p.x,b.p.y,b.p.z);}
     if(t!=885&&id<3&&opt("--shots")){
      V aim=a.p+V{0,mx(0,7-a.p.y),0};float range=Flight::length(model)*1.42f;
      auto c=look(aim+V{range*.81f,range*.4f,range*.58f},aim);render(c,false,0,0);

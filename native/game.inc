@@ -16,6 +16,8 @@ User user,guest;
 V fallMotion06[2],lastFallEye06[2];
 float walkEase06[2];
 bool split,passengerCar;
+// Bell Street driver preference. Physical edits record the effect at impact.
+bool funCarMode=false;
 bool third06[2],carCab06;int zoom06[2],kitTick06[2]={-100,-100};float stride06[2],pace06[2];
 
 float sampleDt06=1.f/60;
@@ -42,27 +44,37 @@ namespace Flight {struct State;bool airportRay(V,V,float&,V&,const State* skip=n
 bool watching;
 namespace Sleigh {bool overlap(V,V);float floor(V,float);bool ray(V,V,float&,V&);int hit(V,V,float);Camera chase(bool);}
 namespace Holiday {void reset(bool);void step();void find();bool write(H);bool read(H);void remember();void restore();}
-namespace Menu {void wheelFor06(int);bool hostInput06();bool handle();extern int page;}
-namespace Toy {extern int selected,guestSelected;extern U palette[];extern const char* names[];void clear();bool use(float,User* who=nullptr,const Camera* source=nullptr);void step();void draw();}
+namespace Menu {bool blocks(int);bool localPanel();void wheelFor06(int);bool hostInput06();bool handle();extern int page;}
+namespace Toy {int power(int who,int tool);extern int selected,guestSelected;extern U palette[];extern const char* names[];void clear();bool use(float,User* who=nullptr,const Camera* source=nullptr);void step();void draw();}
 int motorChoice=0;
 float driveLookYaw,driveLookPitch;
 bool motorContact(V,V,bool);
 int motorAdvance(V foot,V& motion,float dt);
+static void streetRide(float dt,V prior);
+static bool streetDriveStep(V& dx,float dt);
+static bool londonDriveStep(V& dx,float dt);
+static void streetSlideCars(float dt);
+static void londonSlideCars(float dt);
 float motorPush(const Command& cmd,bool* pushed=nullptr);
+void londonParkCar();void londonClaimSandbox();void streetVehicleReset();void streetVehicleToggle();void streetParkCar();Camera streetCarCamera(float);Camera streetChase(float);
+void leaveStreet();
 V motorDrive(float,float,float,bool,bool);void motorRoad();V motorHalf();float motorNose();V motorWitness(V);bool motorFits(V,float);bool motorSideContact(V,float);void motorReset();void motorImpact(V,float);
 bool motorWrite(H);bool motorRead(H);void motorRemember();void motorRestore();
 float sensitivity=1;bool invertLook;
 void alight();
+namespace Marine {static void release();}
 void face(V from,V to,bool feet=false){
- watching=false;alight();
+ if(!streetMode&&user.mode==2)londonParkCar();
+ watching=false;alight();Marine::release();
  V d=to-from;user={from,atan2f(d.x,-d.z),atan2f(d.y,__builtin_sqrtf(d.x*d.x+d.z*d.z)),0,0,feet?1:0,false};
 }
 bool groundUser(V,int);
 void chooseGround06(int);
 void spot(int id){
+ if(streetMode)leaveStreet();
  if(Flight::active())Flight::leave();
  if(id==1||id==2||id==7||id==9)chooseGround06(0);
- if(id==9){face({-606,1.205f,-1395},{-606,1.205f,-1420});groundUser(user.eye,2);motorReset();notice("Park   /   Shift + W    Accelerate");}
+ if(id==9){face({-606,1.205f,-1395},{-606,1.205f,-1420});groundUser(user.eye,2);motorReset();londonClaimSandbox();notice("Park   /   Shift + W    Accelerate");}
  if(id==7){face({494.61f,2.055f,1338.708f},{494.61f,2,1337.308f},true);notice("Cedar House    /    G to call lift");}
  if(id==8){int id=Actors::followNearest({-267,1.8f,155});if(id>=0){auto&a=Actors::states[id];face(a.p+V{4,2,4},a.p);Actors::riding=id;notice("On board    /    G to leave");}}
  if(id==1){face({481,1.8f,1416},{454,7,1342},true);notice("London   /   Estate walk");}
@@ -81,10 +93,13 @@ bool overlap(V p,V h){
  query(p,h,[&](int i){if(Terrain::ignore(i))return;auto& b=boxes[i];if(ab(b.p.y-p.y)+.001f<b.s.y*.5f+h.y&&ab(b.p.x-p.x)+.001f<b.s.x*.5f+h.x&&ab(b.p.z-p.z)+.001f<b.s.z*.5f+h.z)found=true;});
  return found||Terrain::overlap(p,h)||Phys::overlap(p,h)||Flight::wreckOverlap(p,h)||Sleigh::overlap(p,h);
 }
-float level(V p,float depth){return mx(mx(Sleigh::floor(p,depth),Flight::wreckFloor(p,depth)),Terrain::floor(p,depth,mx(floorY(p,depth),Phys::floor(p,depth))));}
+float level(V p,float depth,bool fixedOnly=false){return mx(mx(Sleigh::floor(p,depth),Flight::wreckFloor(p,depth)),Terrain::floor(p,depth,mx(floorY(p,depth),Phys::floor(p,depth,fixedOnly))));}
 constexpr float soleWidth=.255f,stepHeight=.52f,stepDown=.46f;
+constexpr float londonClimb=.28f;
 float footing(V p,float down){
- if(user.mode==2)return level(p,down);
+ // The chassis centre follows solid ground. Loose fragments under one
+ // wheel belong to the contact patch, never a new floor for the whole car.
+ if(user.mode==2)return level(p,down,true);
  // The toe reaches a kerb before the eye is above it. Use the same
  // footprint for climbing, landing and leaving the trailing edge.
  V center=p-V{0,down*.5f,0},half={soleWidth-.001f,down*.5f,soleWidth-.001f};
@@ -108,13 +123,15 @@ float footing(V p,float down){
  }
  return top;
 }
+namespace Swim {static bool drop(V);}
 bool groundUser(V p,int kind){
+ if(kind==1&&Swim::drop(p))return true;
  float height=kind==1?1.68f:1.12f;
  V h=kind==1?V{.26f,.863f,.26f}:V{.9f,.64f,.9f};
  for(int j=0;j<161;j++){
   float a=j*2.4f,r=j?j*.16f:0;
   V foot=p+V{r*sinf(a),3,r*cosf(a)};foot.y=level(foot,400);
-  if(foot.y< -4||overlap(foot+V{0,h.y+.03f,0},h))continue;
+  if(foot.y<(merseyMode?-9:-4)||overlap(foot+V{0,h.y+.03f,0},h))continue;
   if(kind==2&&!motorFits(foot,user.yaw))continue;
   user.eye=foot+V{0,height+.012f,0};user.mode=kind;user.grounded=true;user.v=user.vy=0;user.pitch=0;
   return true;
@@ -138,6 +155,21 @@ int ray(V o,V dir,float &dist,V &normal,const Flight::State* skip=nullptr){
  return row;
 }
 #include "services.inc"
+#include "save06.inc"
+namespace ShipGuest {
+ static bool active();static bool join(int);static void reset();static void advance();static Camera view();
+ static void recover();static bool driving(int);static void command(int,float&,float&,bool&);
+}
+namespace Swim {static bool floodDeck();}
+// 1.10 m unconstrained rise. Integrate acceleration over the step so
+// launch height is shared across shore, moving decks and the surface.
+constexpr float jumpSpeed06=5.84f,gravity06=15.5f;
+#include "mersey_fleet.inc"
+#include "london_people.inc"
+#include "thames_fleet.inc"
+namespace ShipGuest {static void reboard(int,const Marine::Walker&);}
+static float diveAxis(int seat);
+#include "water_swim.inc"
 Camera walkView06(Camera eye,int who,float range=3.05f){
  // Feet follow the surface immediately. Ease the eye independently,
  // and shorten upward offsets underneath a low ceiling.
@@ -154,42 +186,67 @@ Camera walkView06(Camera eye,int who,float range=3.05f){
  V d=-eye.dir+eye.right*.255f+eye.up*.093f,n;
  d=norm(d);
  ray(eye.eye,d,range,n);
+ if(Swim::current(who,walker)){
+  Marine::trace(eye.eye,d,range,n);
+  if(d.y<0)range=mn(range,mx(0,(eye.eye.y-Swim::datum()-.24f)/-d.y));
+ }
  if(range>.77f)eye.eye+=d*(range-.14f);
  return eye;
 }
 Camera getCamera(){
  if(Flight::active())return Flight::view();
  if(watching)return Sleigh::chase(true);
+ if(Marine::active())return Marine::view();
  if(Actors::riding>=0)return passenger();
  V aim=forward(user.yaw,user.pitch);
  if(user.mode!=2)return walkView06(look(user.eye,user.eye+aim),0);
  float heading=user.yaw+driveLookYaw;
- if(carCab06){V eye=user.eye+V{0,.15f,0}+forward(user.yaw)*.35f;return look(eye,eye+forward(heading,driveLookPitch));}
- V p=user.eye+V{0,motorChoice==8?2.7f:.65f,0},dir=-forward(heading,driveLookPitch-.397628f);float range=motorChoice==8?16.f:7.6f;V n;
- ray(p,dir,range,n);return look(p+dir*mx(.5f,range-.28f),user.eye+forward(heading)*4.2f);
+ if(carCab06)return streetCarCamera(heading);
+ return streetChase(heading);
 }
 void pointCamera(Camera cam,bool cursor,bool vehicles=false,const Flight::State* skip=nullptr){
  aimDir=cam.dir;
  if(cursor&&mouseX>0&&mouseY>0)aimDir=norm(aimDir+(cam.right*((2.f*mouseX/(split?W/2:W)-1)*cam.aspect)+cam.up*(1-2.f*mouseY/Ht))*cam.tanHalfY);
  aimDist=385;aimRow=ray(cam.eye,aimDir,aimDist,aimNormal,skip);
- if(vehicles){int car=Actors::trafficRay(cam.eye,aimDir,aimDist,aimNormal);if(car>=0)aimRow=-100-car;}
+ if(vehicles){int car=Actors::trafficRay(cam.eye,aimDir,aimDist,aimNormal);if(car>=0)aimRow=-100-car;
+  int boat=Marine::trace(cam.eye,aimDir,aimDist,aimNormal);if(boat>=0)aimRow=Marine::tag(boat);
+  if(People::pick(cam.eye,aimDir,aimDist,aimNormal))aimRow=-13;
+ }
  aimPoint=cam.eye+aimDir*aimDist;aimSource=aimRow==-2?Phys::raySource:aimRow;focusOwner=aimSource>=0?int(boxes[aimSource].group/100):0;
 }
+#include "fire06.inc"
+namespace CarCuts {static void reset();static void sever(int,V,V,float,U);}
+namespace HavenLife {static void reset();static void rideTick();}
+namespace LondonPassengers {static void step();static void draw();static void reset();}
 void clearWorld(bool restoring=false){
+ LondonPassengers::reset();
+ HavenLife::reset();Marine::reset();ShipGuest::reset();
+ Swim::reset();
+ CarCuts::reset();
  if(!restoring)Tape::reset();
  fallMotion06[0]=fallMotion06[1]={};walkEase06[0]=walkEase06[1]=0;
  carCab06=false;for(int i=0;i<2;i++){third06[i]=false;zoom06[i]=0;kitTick06[i]=-100;pace06[i]=stride06[i]=0;}
- Holiday::reset(restoring);Audio::reset();
+ Holiday::reset(restoring);Audio::reset();Fire06::reset();
  Flight::reset();motorReset();Toy::clear();passengerCar=false;
  memset(removed,0,nbox);Phys::reset();Phys::dirty=true;Terrain::reset();alight();Render::reset();Actors::reset();
+ if(!streetMode)Actors::Staff06::reset();
+ if(streetMode)streetVehicleReset();
  simTick=toolHits=eventCount=0;totalEvents=0;pause=slow=false;
 }
 #include "detached06.inc"
+#include "street_chips.inc"
+#include "street_damage.inc"
+#include "london_parked.inc"
 int execute(Command cmd,bool remember){
  if(remember&&(numEdits>=8192||replay)){notice("Reset or exit replay to edit");return 0;}
  double at=now();
  int n=0;
+ if(cmd.id==-12||cmd.id==-13)return LondonParked::apply(cmd,remember);
  if(cmd.id==-9){detached06(cmd);return 1;}
+ if(cmd.id==-10||cmd.id==-11){CarCuts::apply(cmd);return 1;}
+ if(cmd.id<=-100&&((remember&&streetMode)||cmd.mode==6||cmd.mode==7)){
+  return CarCuts::parked(cmd,remember);
+ }
  Actors::shed06.n=0;
  if(cmd.id==-8){motorPush(cmd);return 1;}
  if(cmd.id==-3&&cmd.mode==1)return Flight::LooseAir::applyChipKick(cmd,remember);
@@ -210,10 +267,11 @@ int execute(Command cmd,bool remember){
  }
  if(cmd.id==-7)n=Flight::airportHit(cmd.p,cmd.strength);
  else if(cmd.id==-6)n=Sleigh::hit(cmd.p,cmd.d,cmd.strength);
- else if(cmd.id<=-100)n=Actors::trafficHit(-100-cmd.id,cmd.p,cmd.strength);
+ else if(cmd.id<=-100)n=Actors::trafficHit(-100-cmd.id,cmd.p,cmd.strength,streetMode&&(cmd.mode==1||cmd.mode==2),streetMode&&cmd.mode==1);
  else if(cmd.id>0&&cmd.id<OWNER_MAX)n=Phys::ownerHit(cmd.id);
  else if(!cmd.id)n=Phys::impact(cmd.p,cmd.strength,cmd.d,cmd.energy,cmd.mode)+(cmd.energy<=0?Flight::airportHit(cmd.p,cmd.strength):0);
  if(!cmd.id&&(cmd.mode==2||(cmd.mode==1&&cmd.energy>=.7f)))n+=Terrain::burst06(cmd.p,cmd.strength);
+ if(!cmd.id)n+=People::impact(cmd);
  if(n){
   if(remember)edits[numEdits++]=cmd;
   toolHits+=n;
@@ -232,43 +290,100 @@ int bringDown(int id){
 }
 int strike(float r){
  if(aimRow==-1)return 0;
+ if(Marine::tagged(aimRow))return Marine::hit(aimRow,aimPoint,r);
  if(aimRow<=-100)return execute({simTick,aimRow,Actors::localHit(-100-aimRow,aimPoint),aimDir,r},true);
  return execute({simTick,0,aimPoint,aimDir,r},true);
+}
+static int bellFrontage(int owner){
+ // Use the same journalled edit path as the rest of the sandbox.
+ return Phys::StreetBreak::frontage(owner,[](V p,float r,V d,float energy,int mode){
+  return execute({simTick,0,p,d,r,energy,mode},true);
+ });
 }
 void scenario(int n){
  for(int i=0;i<n;i++)bringDown(towerIDs[i]);
 }
-U stateHash(){return Phys::digest()^Terrain::digest();}
+U stateHash(){return Phys::digest()^Terrain::digest()^CarCuts::digest();}
+// The Skipton map is named skipton.bin. Windows folds filename case.
+// Save, recovery and the temporary transaction always use a distinct stem.
+struct SlotNames { const char *bin,*bak,*tmp; };
+static constexpr SlotNames districtSaves[]={
+ {SAVE_SLOT06 ".bin",SAVE_SLOT06 ".bak",SAVE_SLOT06 ".tmp"},
+ {"Bell-Street.bin","Bell-Street.bak","Bell-Street.tmp"},
+ {"Kingshaven.bin","Kingshaven.bak","Kingshaven.tmp"},
+ {"Skipton-player.bin","Skipton-player.bak","Skipton-player.tmp"},
+ {"native-check.bin","native-check.bak","native-check.tmp"}
+};
+static SlotNames saveNames(){return districtSaves[isTest?4:activeDistrict()];}
 void save(){
  if(replay)return;
- Record data={0x42574337,cityHash,U(numEdits),U(simTick),user,stateHash(),guest,int(split),int(passengerCar)};
- H f=openf((isTest?"native-check.tmp":SAVE_SLOT06 ".tmp"),true);
- bool ok=valid(f)&&put(f,&data,sizeof data)&&put(f,edits,numEdits*sizeof(Command))&&Flight::writeState(f)&&motorWrite(f)&&Holiday::write(f)&&FlushFileBuffers(f);
- closef(f);if(ok)ok=MoveFileExA((isTest?"native-check.tmp":SAVE_SLOT06 ".tmp"),(isTest?"native-check.bin":SAVE_SLOT06 ".bin"),9);
- notice(ok?"Saved London damage and player":"Save unavailable");
+ // BWC8: BWC7 payload + fire section + CRC footer (Save06). Installed
+ // atomically with the previous save kept as .bak for recovery.
+ Record data={0x42574338,mapIdentity(),U(numEdits),U(simTick),user,stateHash(),guest,int(split),int(passengerCar)};
+ auto files=saveNames();const char *tmp=files.tmp,*bin=files.bin,*bak=files.bak;
+ H f=openf(tmp,true);
+ bool ok=valid(f)&&put(f,&data,sizeof data)&&put(f,edits,numEdits*sizeof(Command))&&Flight::writeState(f)&&motorWrite(f)&&Holiday::write(f)&&Fire06::write(f)&&People::write(f)&&Marine::write(f)&&FlushFileBuffers(f);
+ closef(f);
+ if(ok)ok=Save06::appendFooter(tmp);
+ if(ok)ok=Save06::install(tmp,bin,bak);
+ if(ok)logline("SAVE tag=BWC8 edits=%d tick=%d fire=%d crc=footer backup=kept",numEdits,simTick,Fire06::nCells);
+ notice(!ok?"Save unavailable":merseyMode?"Saved Kingshaven":skiptonMode?"Saved Skipton":streetMode?"Saved Bell Street":"Saved London damage and player");
 }
 void replayStart(bool load,bool fast){
  if(replay)return;
+ Marine::checkpoint={};People::recorded=false;
  Record data={0x42574337,cityHash,U(numEdits),U(simTick),user,stateHash(),guest,int(split),int(passengerCar)};
  if(load){
-  H f=openf((isTest?"native-check.bin":SAVE_SLOT06 ".bin"));Command *temp=make<Command>(8192);
-  bool ok=valid(f)&&get(f,&data,sizeof data)&&(data.tag==0x42574336||data.tag==0x42574337)&&data.hash==cityHash&&data.count<=8192&&data.ticks<6048000&&get(f,temp,data.count*sizeof(Command))&&Flight::readState(f,data.tag==0x42574336)&&motorRead(f)&&Holiday::read(f);
-  closef(f);
-  for(U i=0;ok&&i<data.count;i++){
-   auto& e=temp[i];ok=(e.id>=-1||e.id==-8||e.id==-7||e.id==-6||e.id==-3||e.id==-4||e.id==-5||(e.id<=-100&&e.id> -100-Actors::nCars))&&e.id<OWNER_MAX&&e.tick>=0&&U(e.tick)<=data.ticks&&(i==0||e.tick>=temp[i-1].tick)&&ab(e.p.x)<15000&&ab(e.p.y)<15000&&ab(e.p.z)<15000&&e.strength>=0&&e.strength<=((e.id==-5||e.id==-4)?1000:100)&&((e.mode>=0&&e.mode<=2)||(!e.id&&e.mode==4&&e.strength<=1.0f&&e.energy>0)||(!e.id&&e.mode==5&&e.strength<=4&&e.energy>0))&&e.energy>=0&&e.energy<1e6f&&(e.id==-4?(e.d.x>0&&e.d.x<6553600&&e.d.y>=0&&e.d.y<=700):len(e.d)<=(e.id<0?17000.f:1000.f));
-   if(e.id==-9)ok=e.tick>=0&&U(e.tick)<=data.ticks&&(!i||e.tick>=temp[i-1].tick)&&len(e.p)<18000&&
-    ab(e.d.x)<3.15f&&ab(e.d.y)<=100&&e.d.z>=0&&e.d.z<=8&&int(e.d.z)==e.d.z&&int(e.d.z)!=7&&
-    e.energy>=1&&e.energy<=16777215&&U(e.energy)==e.energy&&U(e.mode)<=0xffffff&&e.strength==0;
-   if(e.id==-8)ok=ok&&e.strength>0&&e.energy<9&&e.energy==int(e.energy)&&e.mode==0&&
-    ab(e.d.x)<=.161f&&ab(e.d.z)<=.161f;
-  }
-  if(ok)ok=len(data.user.eye)<17000&&data.user.mode>=0&&data.user.mode<=2&&ab(data.user.yaw)<1e6f&&ab(data.user.pitch)<6.32f&&ab(data.user.v)<1000&&ab(data.user.vy)<1000;
-  if(ok)ok=U(data.dual)<=1&&U(data.riding)<=1&&U(data.guest.mode)<=2&&len(data.guest.eye)<17500&&ab(data.guest.pitch)<6.32f&&ab(data.guest.yaw)<1.e6f;
-  if(ok){numEdits=data.count;memcpy(edits,temp,numEdits*sizeof(Command));}dealloc(temp);
+  // Try the current save, then the .bak rotated in by the last save.
+  // BWC8 must carry a valid CRC footer; BWC6/BWC7 load unverified.
+  auto attempt=[&](const char* path)->bool{
+   bool footerOk=Save06::verify(path,false);
+   if(!footerOk&&!Save06::verify(path,true))return false;
+   H f=openf(path);Command *temp=make<Command>(8192);
+   bool ok=valid(f)&&get(f,&data,sizeof data)&&
+    (data.tag==0x42574336||data.tag==0x42574337||data.tag==0x42574338)&&
+    (data.tag==0x42574338?footerOk:true)&&
+    (data.hash==mapIdentity()
+    #ifdef LONDON_BOROUGHS
+     ||(!streetMode&&londonBase&&(data.hash==oldLondonHash||
+        (londonOldEnd>londonBase&&data.hash==previousLondonHash)))
+    #endif
+    )&&data.count<=8192&&data.ticks<6048000&&
+    get(f,temp,data.count*sizeof(Command))&&
+    Flight::readState(f,data.tag==0x42574336)&&motorRead(f)&&Holiday::read(f)&&
+    (data.tag!=0x42574338||(Fire06::readPending(f)&&People::read(f,path)&&Marine::read(f,path)));
+   closef(f);
+   for(U i=0;ok&&i<data.count;i++){
+    auto& e=temp[i];
+    if(Actors::oldPopulation&&e.id<=-100-Actors::reserveStart()&&e.id> -100-(Actors::nCars-Actors::reserveCars))e.id-=Actors::reserveCars;
+    ok=(e.id>=-1||e.id==-8||e.id==-7||e.id==-6||e.id==-3||e.id==-4||e.id==-5||(e.id<=-100&&e.id> -100-Actors::nCars))&&e.id<OWNER_MAX&&e.tick>=0&&U(e.tick)<=data.ticks&&(i==0||e.tick>=temp[i-1].tick)&&ab(e.p.x)<15000&&ab(e.p.y)<15000&&ab(e.p.z)<(skiptonMode?21000:17000)&&e.strength>=0&&e.strength<=((e.id==-5||e.id==-4)?1000:100)&&((e.mode>=0&&e.mode<=2)||(e.id==-8&&(e.mode==5||e.mode==9||((e.mode==3||e.mode==4||e.mode>=6&&e.mode<=8)&&e.p.z>4992.f)))||(!e.id&&e.mode==4&&e.strength<=1.0f&&e.energy>0)||(!e.id&&e.mode==5&&e.strength<=4&&e.energy>0))&&e.energy>=0&&e.energy<1e6f&&(e.id==-4?(e.d.x>0&&e.d.x<OWNER_MAX*100.f&&e.d.y>=0&&e.d.y<=700):len(e.d)<=(e.id<0?17000.f:1000.f));
+    if(e.id==-12||e.id==-13)ok=e.tick>=0&&U(e.tick)<=data.ticks&&(!i||e.tick>=temp[i-1].tick)&&LondonParked::valid(e);
+    if(e.id==-10||e.id==-11)ok=e.tick>=0&&U(e.tick)<=data.ticks&&(!i||e.tick>=temp[i-1].tick)&&CarCuts::valid(e);
+    if(e.id<=-100&&(e.mode==6||e.mode==7))ok=e.tick>=0&&U(e.tick)<=data.ticks&&(!i||e.tick>=temp[i-1].tick)&&
+     e.id<=-100-Actors::nRoad&&e.id> -100-Actors::nRoad-Actors::streetCars&&len(e.p)<26&&len(e.d)<17000&&e.strength>0&&e.strength<=100;
+    if(e.id==-9)ok=e.tick>=0&&U(e.tick)<=data.ticks&&(!i||e.tick>=temp[i-1].tick)&&len(e.p)<18000&&
+     ab(e.d.x)<3.15f&&ab(e.d.y)<=100&&e.d.z>=0&&e.d.z<(merseyMode?Coach::modelCount:18)&&int(e.d.z)==e.d.z&&int(e.d.z)!=7&&int(e.d.z)!=16&&
+     e.energy>=1&&e.energy<=16777215&&U(e.energy)==e.energy&&U(e.mode)<=0xffffff&&e.strength==0;
+    if(e.id==-8)ok=ok&&e.energy<(merseyMode?9+Cars06::merseySlots:9)&&e.energy==int(e.energy)&&ab(e.d.x)<=.161f&&ab(e.d.z)<=.161f&&
+     (((e.mode==0||e.mode==5||e.mode==9)&&e.strength>0)||(e.mode>=1&&e.mode<=8&&e.mode!=5&&e.p.z>4992.f&&ab(e.d.y)<3.15f&&
+       ((e.mode!=4&&e.mode!=8)||(e.strength>.012f&&(e.d.x!=0||e.d.z!=0)))&&
+       (e.strength>0||(e.d.x==0&&e.d.z==0))));
+   }
+   if(ok)ok=len(data.user.eye)<(skiptonMode?22000:18000)&&data.user.mode>=0&&data.user.mode<=2&&ab(data.user.yaw)<1e6f&&ab(data.user.pitch)<6.32f&&ab(data.user.v)<1000&&ab(data.user.vy)<1000;
+   if(ok)ok=U(data.dual)<=1&&U(data.riding)<=1&&U(data.guest.mode)<=2&&len(data.guest.eye)<(skiptonMode?22000:18000)&&ab(data.guest.pitch)<6.32f&&ab(data.guest.yaw)<1.e6f;
+   if(ok){numEdits=data.count;memcpy(edits,temp,numEdits*sizeof(Command));}
+   dealloc(temp);
+   if(!ok)Fire06::clearPending();
+   return ok;
+  };
+  auto files=saveNames();const char *bin=files.bin,*bak=files.bak;
+  bool ok=attempt(bin);
+  if(!ok&&attempt(bak)){ok=true;logline("SAVE recovered from backup %s",bak);
+   notice("Recovered backup save");}
   if(!ok){notice("No compatible native save");return;}
  }
  if(!numEdits&&!load&&!Tape::ready()){notice("Make a change first");return;}
- if(!load){Flight::remember();motorRemember();Holiday::remember();}else Holiday::reset(false);
+ if(!load){Marine::checkpoint=Marine::fleet;People::remember();Flight::remember();motorRemember();Holiday::remember();Fire06::clearPending();}else Holiday::reset(false);
  guestDestination=data.guest;dualDestination=data.dual;rideDestination=data.riding;
  destination=data.user;expected=data.digest;stopTick=data.ticks;replayIndex=0;
  clearWorld(true);replay=true;score=fast?1:0;if(load)user=destination;
@@ -282,8 +397,8 @@ void replayCommands(){
  if(simTick>=stopTick){
   U digest=stateHash();logline("REPLAY tick=%d edits=%d hash=%08x expected=%08x match=%d",simTick,numEdits,digest,expected,digest==expected);
   notice(digest==expected?"Damage restored":"Replay differs from recording");
-  user=destination;replay=false;Flight::restore();motorRestore();Holiday::restore();
-  guest=guestDestination;passengerCar=rideDestination;split=Actors::secondView=dualDestination;Actors::guest=guest.eye;
+  user=destination;replay=false;Flight::restore();motorRestore();Holiday::restore();Fire06::applyPending();Marine::restore();People::restore();
+  guest=guestDestination;passengerCar=rideDestination;split=Actors::secondView=dualDestination;Actors::guest=guest.eye;ShipGuest::recover();
  }
 }
 void travel(float,float,float,bool,bool,int who=0);
@@ -294,7 +409,8 @@ void tick(){
  if(live){
   Tape::before();
   if(!isTest&&user.mode==2&&!Flight::active()&&!serviceBusy())travel(1.f/60,throttleInput,steeringInput,boostInput,brakeInput);
-  Flight::step(1.f/60);Toy::step();
+  if(streetMode)streetSlideCars(1.f/60);else londonSlideCars(1.f/60);
+  Flight::step(1.f/60);Toy::step();if(merseyMode)Marine::advance();
  }
  if(live||replay)Holiday::step();
  #ifdef TEST_NATIVE06
@@ -307,14 +423,20 @@ void tick(){
  Monitor06::frame.contacts+=Phys::contacts;
  #endif
  Actors::update(1.f/60,user.eye);
+ if(!streetMode)Actors::Staff06::tick(1.f/60);
+ if(live&&!streetMode){Marine::advance();LondonPassengers::step();}
+ Fire06::step(1.f/60,simTick);
  #ifdef TEST_NATIVE06
  Monitor06::frame.traffic+=1000*(now()-afterPhysics);
  #endif
- serviceTick();++simTick;Tape::after(live);
+ serviceTick();++simTick;if(merseyMode&&live)HavenLife::rideTick();Tape::after(live);
 }
 struct Pad{U serial;unsigned short buttons;B lt,rt;short lx,ly,rx,ry;};
 #include "sony06.inc"
 #include "pads06.inc"
+static float diveAxis(int seat){
+ return float(!!(pad.buttons&4096)||keys[seat?'U':'E'])-mx(float(keys[seat?'O':'Q']),pad.lt/255.f);
+}
 void driveCrash(V p,float speed);
 void travel(float dt,float fwd,float side,bool boost,bool jump,int who){
  if(dt<=0)return;
@@ -322,12 +444,13 @@ void travel(float dt,float fwd,float side,bool boost,bool jump,int who){
  V dir=forward(user.yaw),right={-dir.z,0,dir.x};
  if(user.mode==0){
   V d=forward(user.yaw,user.pitch)*fwd+right*side+V{0,float(keys['E']-keys['Q']+!!(pad.buttons&512)-!!(pad.buttons&256)),0};
-  user.eye+=d*(dt*(boost?77:15));user.eye.y=clamp(user.eye.y,-4,680);return;
+  user.eye+=d*(dt*(boost?77:15));user.eye.y=clamp(user.eye.y,merseyMode?-9.f:-4.f,680);return;
  }
  bool car=user.mode==2;
+ if(!car&&Swim::move(who,dt,dir*fwd+right*side,boost,jump))return;
  bool follow=!car&&user.grounded&&len(user.eye-lastFallEye06[who])<.01f;
- V priorFoot=user.eye-V{0,h,0};
- if(!car&&jump&&user.grounded){user.vy=5.35f;user.grounded=false;}
+ V priorFoot=user.eye-V{0,h,0};float entrySpeed=ab(user.v);
+ if(!car&&jump&&user.grounded){user.vy=jumpSpeed06;user.grounded=false;}
  V motion=car?motorDrive(dt,fwd,side,boost,keys[32]||jump):(dir*fwd+right*side)*(boost?8.8f:4.6f);
  // A departing rider inherits the moving deck's horizontal velocity.
  // A teleport cannot carry that momentum to a different spawn.
@@ -339,49 +462,59 @@ void travel(float dt,float fwd,float side,bool boost,bool jump,int who){
  int n=1+int(range/.16f);motion=motion*(dt/n);
  V half=car?motorHalf():V{soleWidth,.843f,soleWidth};
  for(int step=0;step<n;step++){
-  // Sweep the car along its actual velocity so a diagonal impact
-  // transfers momentum just once. Walkers can still slide along walls.
-  for(int a=0;a<(car?1:2);a++){
-   V dx=car?motion:a?V{0,0,motion.z}:V{motion.x,0,0};
+  // Cars sweep the actual displacement once. The padded pedestrian
+  // probe would otherwise rebound before the oriented hull ever touches.
+  if(car){
+   if(!(streetMode?streetDriveStep(motion,dt/n):londonDriveStep(motion,dt/n)))break;
+   continue;
+  }
+  for(int a=0;a<2;a++){
+   V dx=a?V{0,0,motion.z}:V{motion.x,0,0};
    if(!dx.x&&!dx.z)continue;
-   V p=user.eye+dx;
-   V foot=p-V{0,h,0};
-   V pos=foot+V{0,half.y+(car?.162f:.036f),0};
-   if(car)pos+=dir*((user.v>0?1.f:-1.f)*motorNose());
-   if(motorContact(pos,half,car)){if(car){motion={};step=n;break;}continue;}
-   auto blocked=[&](float rise){return car?motorSideContact(foot+V{0,rise,0},user.yaw):overlap(pos+V{0,rise,0},half);};
-   if(car){
-    int result=motorAdvance(foot,motion,dt/n);
-    if(!result){motion={};step=n;break;}
-    if(result>0){user.eye+=dx;continue;}
-   }else if(!blocked(0)){user.eye=p;continue;}
-   float rise=car?.21f:stepHeight;
+   V p=user.eye+dx,foot=p-V{0,h,0};
+   V pos=foot+V{0,half.y+.036f,0};
+   if(motorContact(pos,half,false))continue;
+   if(!overlap(pos,half)){user.eye=p;continue;}
    if(user.grounded){
-    float y=footing(foot+V{0,rise+.01f,0},rise+.45f);
-    // Only require headroom for this step, including the space above
-    // the old position. A low lintel shouldn't prevent a small rise.
+    float y=footing(foot+V{0,stepHeight+.01f,0},stepHeight+.45f);
     float lift=y-foot.y+.016f;
-    if(y>=foot.y-(car?.28f:.1f)&&!blocked(lift)&&
-       (car||lift<=0||!overlap(user.eye+V{0,half.y+.036f-h+lift,0},half))){
+    if(y>=foot.y-.1f&&!overlap(pos+V{0,lift,0},half)&&
+       (lift<=0||!overlap(user.eye+V{0,half.y+.036f-h+lift,0},half))){
      user.eye=p;user.eye.y=y+h+.016f;continue;
     }
    }
-   if(!car&&!replay&&len(dx)>.00001f&&Phys::pieces)execute({simTick,-3,pos,norm(dx),0},true);
-   if(car){driveCrash(motorWitness(pos),user.v);motion={};step=n;break;}
+   if(!replay&&len(dx)>.00001f&&Phys::pieces)execute({simTick,-3,pos,norm(dx),0},true);
   }
  }
- user.vy=mx(-42,user.vy-15.5f*dt);float foot=user.eye.y-h;
- V q=user.eye;q.y=foot+.39f;
+ if(car){
+  People::drive(priorFoot,dt,entrySpeed);
+  streetRide(dt,priorFoot);
+  return;
+ }
+ float v0=user.vy;
+ user.vy=mx(-42,v0-gravity06*dt);float foot=user.eye.y-h;
+ float rise=(v0>0?.5f*(v0+user.vy):user.vy)*dt;
+ V q=user.eye;q.y=foot+(car?londonClimb-.012f:.39f);
  float floor=footing(q,1.0f+ab(user.vy*dt));
- if(floor< -4)floor=-3.85f;
- float next=foot+dt*user.vy;
+ if(!car&&Swim::landOnHull(who,{user.eye.x,foot,user.eye.z},mx(0,-rise),floor))return;
+ if(!car&&user.vy<=0&&foot+dt*user.vy<=Swim::datum()+.18f&&foot>Swim::datum()-1.68f&&
+    floor<Swim::datum()-1.12f&&Swim::water(user.eye)){
+  user.eye.y=foot+h+dt*user.vy;
+  Swim::enter(who,motion*(n/dt),-user.vy);return;
+ }
+ if(floor<(merseyMode?-9.f:-4.f))floor=-3.85f;
+ float next=foot+rise;
  // Follow short descending steps while walking. At a ledge or after
  // jumping, keep the normal gravity and landing trajectory.
- bool descend=!car&&user.grounded&&foot-floor<=stepDown+.012f;
+ // The London tyre contact patch follows small drops off paint and
+ // paver joints. Keep genuine kerbs and ledges on the gravity path.
+ bool descend=user.grounded&&foot-floor<=(car?.045f:stepDown+.012f);
  if((next<=floor+.018f||descend)&&user.vy<=0){
-  if(car&&!replay){float strength=mx(ab(user.v),-2*user.vy);if(strength>6){V surface={user.eye.x,floor,user.eye.z};if(execute({simTick,-1,surface,priorFoot,strength},true))floor=level(q,4.f);}}
+  if(car&&!replay){float strength=mx(ab(user.v),-2*user.vy);if(strength>6){V surface={user.eye.x,floor,user.eye.z};if(execute({simTick,-1,surface,priorFoot,strength},true))floor=level(q,4.f,true);}}
   next=floor+.012f;user.vy=0;user.grounded=true;}else user.grounded=false;
- if(user.vy>0&&overlap({user.eye.x,next+half.y+.024f,user.eye.z},half)){next=foot;user.vy=0;}
+ if(rise>0&&overlap({user.eye.x,foot+half.y+.024f+rise*.5f,user.eye.z},half+V{0,rise*.5f,0})){
+  next=foot;user.vy=0;
+ }
  user.eye.y=next+h;
  if(user.grounded)drift={};else drift=drift*mx(0,1-1.32f*dt);
  float change=priorFoot.y-next;
@@ -391,6 +524,7 @@ void travel(float dt,float fwd,float side,bool boost,bool jump,int who){
  lastFallEye06[who]=user.eye;
 }
 #include "motoring.inc"
+#include "london_driver_contacts.inc"
 #include "flight.inc"
 #include "tape05.inc"
 #include "respawn06.inc"
@@ -399,13 +533,21 @@ void travel(float dt,float fwd,float side,bool boost,bool jump,int who){
 #include "elf_art.inc"
 #include "elves.inc"
 #include "toys.inc"
+#include "london_passengers.inc"
 #include "models06.inc"
-void carDraw(){motorRoad();if(Flight::book.parked){
+#include "street_life.inc"
+#include "mersey_life.inc"
+#include "skipton_life.inc"
+void carDraw(){if(merseyMode)HavenLife::draw();else if(!skiptonMode)StreetLife::draw();
+ else SkiptonLife::draw();
+ if(!streetMode)LondonPassengers::draw();
+ motorRoad();if(Flight::book.parked){
   auto& p=Flight::book;motorBody(p.carState.choice,p.car.eye-V{0,1.12f,0},p.car.yaw,&p.carState);
  }if(user.mode==2)motorDraw(motorChoice);Flight::draw();Flight::details();Toy::draw();Sleigh::draw();Elves::draw();}
 
 Camera guestView(){
  if(Flight::aboard(1))return Flight::view(1);
+ if(ShipGuest::active())return ShipGuest::view();
  if(passengerCar&&(user.mode==2||Flight::book.parked)){
   auto& driver=Flight::book.parked?Flight::book.car:user;
   V from=driver.eye+forward(driver.yaw+1.57079633f)*.38f+V{0,.17f,0};
@@ -415,7 +557,81 @@ Camera guestView(){
  return walkView06(look(guest.eye,guest.eye+forward(guest.yaw,guest.pitch)),1);
 }
 #include "teleport06.inc"
+// Bell Street is a separate destination in the same world. Travel preserves
+// damage. The explicit reset command is the only way to clear it.
+void leaveStreet(){
+ if(!streetMode)return;
+ Tape::reset(); // Live recording belongs to the departing district.
+ if(user.mode==2)streetParkCar();
+ Marine::release();
+ bool holidayTown=merseyMode;Marine::region(false);streetMode=false;streetVehicleReset();merseyMode=skiptonMode=false;Flight::reset();passengerCar=false;
+ if(holidayTown)Holiday::reset(false);
+ if(split){guest={{-158,49,316},-.59f,-.17f,0,0,0,false};Actors::guest=guest.eye;}
+}
+void visitStreet(int spotId=0){
+ if(merseyMode||skiptonMode)leaveStreet();
+ if(user.mode==2)streetParkCar();
+ if(!streetMode){Tape::reset();Marine::release();streetMode=true;Flight::reset();streetVehicleReset();}
+ if(Flight::active())Flight::leave();
+ V eye=streetOrigin+(spotId==2?V{105,1.8f,7}:spotId==1?V{1,1.8f,-9}:V{-20,1.8f,2.9f});
+ V dir=spotId==2?V{11,1,-7}:spotId==1?V{-.29f,.12f,-1}:V{.84f,.075f,-.55f};
+ face(eye,eye+dir);groundUser(user.eye,1);user.pitch=atan2f(dir.y,len(V{dir.x,0,dir.z}));
+ third06[0]=third06[1]=carCab06=passengerCar=false;
+ Flight::storeGround(0);
+ if(split){
+  if(Flight::aboard(1))Flight::releaseSeat(1);
+  if(!alongside06(user,guest))guest=user;
+  Actors::guest=guest.eye;Flight::storeGround(1);
+ }
+ notice(spotId==2?"Airfield   /   V near the aircraft":spotId==1?"Winterbourne Road   /   M for travel":"Bell Street    /    V vehicle    M travel    5 collapse");
+}
+static void visitRegion(bool yorkshire,V eye,V toward,const char* name){
+ bool change=yorkshire?!skiptonMode:!merseyMode;
+ if(Flight::active())Flight::leave();
+ if(change){
+  leaveStreet();Tape::reset();Marine::region(!yorkshire);skiptonMode=yorkshire;merseyMode=!yorkshire;streetMode=true;
+  if(merseyMode)Holiday::reset(false);
+  Flight::reset();streetVehicleReset();
+ }else if(user.mode==2)streetParkCar();
+ face(eye,toward);
+ if(!groundUser(eye,1))face(eye,toward);
+ third06[0]=third06[1]=carCab06=passengerCar=false;Flight::storeGround(0);
+ if(split){
+  if(Flight::aboard(1))Flight::releaseSeat(1);
+  if(!alongside06(user,guest))guest=user;
+  Actors::guest=guest.eye;Flight::storeGround(1);
+ }
+ notice(name);
+}
+static void havenTravel(int i=-1){
+ using namespace HighStreet::Haven;
+ V p=merseyOrigin+V{-381,1.82f,1.3f},q=p+V{17,1.23f,-10.3f};
+ if(i>=0&&i<55){
+  auto f=sample[i].f;float d=i==41?12.f:i<40?3.1f:6.6f;
+  p=f.at(0,1.74f,-d);q=f.at(0,2.2f,3);
+ }else if(i>=83){
+  constexpr V places[]={{-3568,1.8f,-2993},{-305.55f,-4.89f,44},{-313,1.7f,56},{3870,1.74f,1918},{2650,1.7f,302},{904,1.78f,3458},{-340,1.73f,-243},{2085,1.74f,20},{-367,1.8f,1.2f},{302,1.79f,-241.f},{-780,1.78f,475},{-540,1.78f,235},{-790,1.75f,3404},{1668,1.79f,-3441},{-3077,1.78f,-4069},{3882,1.77f,-1920},{-3880,1.77f,0},{-3895,1.74f,1919}};
+  if(i<101){p=merseyOrigin+places[i-83];q=p+(i==83?V{8,1,-7}:i==84?V{6,-.29f,12}:i==88?V{-90,6,23}:V{8,.28f,-9});
+   if(i>=91){
+    constexpr V views[]={{19,1,-8},{12,18,-21},{0,3,-38},{-1,2,-22},{4,6,37},{-9,1.2f,-19},{6,1,23},{-5,1,-14},{-9,1,19},{17,1,-16}};
+    q=p+views[i-91];
+   }
+  }
+ }
+ visitRegion(false,p,q,"Kingshaven   /   M   Travel and tests");
+ if(i>=55&&i<83)merseySelectCar(i-55);
+ if(i==47||i==84||i==85)notice("G / Triangle on the platform to ride");
+}
+static void havenStress(){
+ for(int i=0;i<3;i++)bringDown(70000+i);
+}
+static void skiptonTravel(int i=0){
+ constexpr V stop[]={{84,2,-164},{-78.9f,2,-136.3f},{166,2,-371},{-523.1f,2,136},{116,2,-335},{-123.5f,2,-62}};
+ constexpr float yaw[]={-.176f,-.93f,.11f,2.93f,-.135f,1.31f};
+ V p=skiptonOrigin+stop[i];visitRegion(true,p,p+forward(yaw[i]),"Skipton   /   M travel");
+}
 void toggleSplit(){
+ ShipGuest::reset();
  passengerCar=false;Flight::book.parked=0;
  if(split){
   auto* other=Flight::aboard(1);auto* first=Flight::aboard(0);
@@ -426,12 +642,13 @@ void toggleSplit(){
   }
  }
  split=!split;Actors::secondView=split;
- if(split){guest={{-158,49,316},-.59f,-.17f,0,0,0,false};Actors::guest=guest.eye;if(!Flight::book.start[1].valid)Flight::storeGround(1);}
+ if(split){guest={{-158,49,316},-.59f,-.17f,0,0,0,false};if(streetMode&&!alongside06(user,guest))guest=user;Actors::guest=guest.eye;if(!Flight::book.start[1].valid)Flight::storeGround(1);}
  notice(split?"Player 2    /    Controller or IJKL":"One player");
 }
 void startCompanion06(){
  if(!split||Flight::aboard(1))return;
  joinVehicle(1);
+ if(ShipGuest::active())return;
  if(Flight::aboard(1)){
   auto& book=Flight::book;
   if(book.approach[0].valid)book.start[1]=book.approach[1]=book.approach[0];
@@ -440,16 +657,20 @@ void startCompanion06(){
 }
 void joinSplit06(){
  toggleSplit();
- if(split&&!Menu::page&&(Flight::active()||user.mode!=0))startCompanion06();
+ if(split&&!Menu::page&&(Flight::active()||Marine::active()||user.mode!=0))startCompanion06();
 }
+#include "london_vehicle.inc"
 #include "playPad06.inc"
+#include "mersey_controls.inc"
+#include "london_ship_guest.inc"
 void inputGuest(float dt){
  if(!split)return;
  auto&g=guest;
  auto done=[](){Actors::guest=guest.eye;pad=prior={};};
  if(replay){done();return;}
  if(pressed['Y']){joinVehicle(1);done();return;}
- if(control06(1)){done();return;}
+ if((!ShipGuest::driving(-1)||tap(2))&&control06(1)){done();return;}
+ if(ShipGuest::controls(dt)){done();return;}
  Flight::Bind use(Flight::forSeat(1));
  if(Flight::currentAir().pilot==2){Flight::guestControls(dt);done();return;}
  if(Flight::currentAir().walkers[1].inside){
@@ -498,7 +719,8 @@ void inputSample06(float dt){
    if(start)joinSplit06();
    else if(cabin){
     int who=chord(pad,prior,32768)?1:0;
-    if(!Flight::aboard(1-who))notice("The other player needs an aircraft");
+    if((who&&Marine::active())||(!who&&ShipGuest::active())||Swim::current(1-who,who?user:guest))joinVehicle(who);
+    else if(!Flight::aboard(1-who))notice("The other player needs a ship or aircraft");
     else if(Flight::aboard(1-who)!=Flight::aboard(who))joinVehicle(who);
    }
    else{pause=!pause;notice(pause?"Frozen    /    Create + R3 to resume":"Resumed");}
@@ -507,7 +729,24 @@ void inputSample06(float dt){
  }
  stopTrigger06(split?1:0);
  if(split){Pad g=pad,old=prior;pad=host06;prior=hostPrior06;stopTrigger06(0);host06=pad;pad=g;prior=old;}
- if(routeMenu06()){viewTap06[0]=viewTap06[1]=false;consume();return;}
+ if(routeMenu06()){
+  if(!Menu::localPanel()||pause){mouseFiring=false;viewTap06[0]=viewTap06[1]=false;consume();return;}
+  int blocked=Menu::blocks(0)?0:1;
+  if(!blocked||!hasController07[1]){mouseFiring=false;consume();}
+  if(auto* a=Flight::aboard(blocked);a&&a->pilot==blocked+1){
+   a->pitchStick=a->bankStick=a->rudder=a->thrust=0;a->braking=0;
+  }
+  if(Menu::blocks(0)){
+   viewTap06[0]=false;throttleInput=steeringInput=0;boostInput=brakeInput=false;
+   Marine::throttle=Marine::rudder=0;Marine::brake=false;
+   bool held[256];memcpy(held,keys,sizeof keys);memset(keys,0,sizeof keys);
+   if(tap(8192))circleRespawn06(1);else inputGuest(dt);
+   memcpy(keys,held,sizeof keys);
+   consume();return;
+  }
+  viewTap06[1]=false;pad=prior={};
+ }
+ if(!Menu::blocks(0)&&mouseFiring&&Toy::selected==15&&simTick-kitTick06[0]>=5&&!pause&&!replay)hitClick=true;
  if(pause&&!replay){if(tap(4096)||tap(128)||((host06.buttons&~hostPrior06.buttons)&(4096|128)))pause=false;consume();return;}
  bool recovered=!replay&&tap(8192);
  if(recovered){viewTap06[split?1:0]=false;circleRespawn06(split?1:0);}
@@ -517,13 +756,13 @@ void inputSample06(float dt){
   auto* lead=Flight::aboard(0);
   Flight::launch(1,lead?lead->model:2,true);consume();return;
  }
- if(split&&!replay&&!recovered)inputGuest(dt);
+ if(split&&!replay&&!recovered&&!Menu::blocks(1))inputGuest(dt);
  if(split){pad=host06;prior=hostPrior06;}
- if(Menu::page){consume();return;}
+ if(Menu::blocks(0)){consume();return;}
  if(split&&!replay&&tap(8192)){viewTap06[0]=false;circleRespawn06(0);consume();return;}
  if(!replay&&control06(0)){consume();return;}
  if(pressed['C']&&Flight::forSeat(0).walkers[0].inside)third06[0]=!third06[0];
- if(pressed['C']&&!Flight::active()){if(user.mode==2)carCab06=!carCab06;else third06[0]=!third06[0];}
+ if(pressed['C']&&!Flight::active()&&!Marine::active()){if(user.mode==2)carCab06=!carCab06;else third06[0]=!third06[0];}
 
  if(pressed['H'])hud=!hud;
  if(pressed['B']&&!keys[17]&&!Flight::active())slow=!slow;
@@ -533,19 +772,42 @@ void inputSample06(float dt){
  if(watching){Camera c=Sleigh::chase(true);user.eye=c.eye;if(keys['W']||keys['S']||keys['A']||keys['D']||pressed['F']||pressed['V']||dragX||dragY)Holiday::find();}
  if(pressed['1'])spot(1);if(pressed['2'])spot(2);if(pressed['3'])spot(3);if(pressed['4'])spot(4);if(pressed['6'])spot(6);if(pressed['7'])spot(7);if(pressed['8'])spot(8);if(pressed['9'])spot(9);
  if(Flight::active()){if(!replay)Flight::controls(dt);consume();return;}
+ if(!pause&&!help&&((keys[16]&&pressed['V'])||((pad.buttons&64)&&tap(32768)))&&
+    (Marine::active()||Thames::onDeck())){
+  Swim::overboard(Marine::active()?Marine::pilot():Actors::riding-Actors::Passage::berth);
+  consume();return;
+ }
+ if(Marine::enabled()&&!pause&&!help&&Marine::controls(dt)){consume();return;}
+ if(merseyMode&&HavenLife::rideInput(dt)){consume();return;}
+ if(!streetMode&&user.mode==1&&!serviceBusy()&&tap(32768)&&londonVehicleToggle(false)){
+  throttleInput=steeringInput=0;boostInput=brakeInput=false;consume();return;
+ }
  if(tap(32768)&&(user.mode==1||serviceBusy())){
   bool busy=serviceBusy();useService();if(serviceBusy()||busy){consume();return;}
  }
  if(!pause&&!help&&!replay)serviceControls();
  if(serviceBusy()){dragX=dragY=wheelTicks=0;hitClick=bigClick=false;memset(pressed,0,sizeof pressed);return;}
- if(pressed['5']&&!replay&&!pause&&!help){spot(3);scenario(5);notice("Five towers   /   Live collapse");}
+ if(pressed['5']&&!replay&&!pause&&!help){
+  if(merseyMode){havenTravel();havenStress();consume();return;}
+  if(skiptonMode){skiptonTravel(1);consume();return;}
+  if(streetMode){
+   if(numEdits>8192-64){notice("Reset to make room for more edits");consume();return;}
+   if(user.mode==2)streetParkCar();
+   face(streetOrigin+V{-23.6f,3.92f,6.7f},streetOrigin+V{-22.f,4.15f,-8.5f});
+   for(int id=63000;id<63003;id++)bellFrontage(id);
+   notice("Bell Street    /    Three shopfronts");
+   consume();return;
+  }
+  spot(3);scenario(5);notice("Five towers   /   Live collapse");
+ }
  if(pressed['F']||exitPad06()){
+  if(user.mode==2)streetParkCar();
   if(user.mode==0){if(!groundUser(user.eye,1))notice("No safe footing");}
   else{user.mode=0;user.eye.y+=1.7f;notice("Free flight");}
  }
  if(pressed['V']||tap(32768)){
-  if(user.mode==2){if(!groundUser(user.eye,1))user.mode=0;}
-  else if(!groundUser(user.eye,2))notice("No room for car");else motorReset();
+  if(streetMode)streetVehicleToggle();
+  else londonVehicleToggle();
   throttleInput=steeringInput=0;boostInput=brakeInput=false;consume();return;
  }
  float step=(pause||help)&&user.mode!=0?0:dt;
@@ -565,7 +827,9 @@ void inputSample06(float dt){
  if(user.mode==1)walkMotion06(0,throttleInput,steeringInput,boost,step);
  if(user.mode!=2)travel(step,throttleInput,steeringInput,boost,pressed[32]||tap(4096));
  if(!pause&&!help&&(!split||mouseX<W/2||(!hitClick&&!bigClick))&&(hitClick||bigClick||pressed['T']||pressed['X']||(kitPress06(0)&&user.mode!=2))){
-  pointCamera(getCamera(),hitClick||bigClick,true);
+  // Handheld toys follow the HUD reticle for both seats. Retain
+  // free cursor targeting in the overhead driving view.
+  pointCamera(getCamera(),user.mode==2&&(hitClick||bigClick),true);
   if(!pressed['T'])kitMotion06(0);
   if(pressed['T']){if(!bringDown(focusOwner))notice("Aim at a supported building");}
   else if(!Toy::use(bigClick?mx(radius,13.f):radius))notice("Aim at a destructible surface");

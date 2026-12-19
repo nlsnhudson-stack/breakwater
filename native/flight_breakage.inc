@@ -12,7 +12,7 @@ static bool pylons(int i){return i==2||i==3||i==4||i==6||i==7;}
 // the extra momentum of this section on the surviving body as well.
 static void releaseFlex(int k,Debris& b){
  auto& a=currentAir();auto& flex=a.wings[k-2];
- if(!flex.tick)return;
+ if(!flex.tick&&!streetMode)return;
  auto q=a.orient();V p=b.pivot,g=wingGuide(a.model);
  V x=bentWing(a,k,p),arm=q.rotate(x);
  float shift=p.x<0?-.04f:.04f;
@@ -32,7 +32,7 @@ static void freed(int k,V pivot,float mass){
  auto& a=currentAir();auto& b=a.piece[k];
  b={};b.yaw=a.yaw;b.pitch=a.pitch;b.bank=a.bank;
  b.pivot=pivot;b.mass=mass;b.away=1;
- V arm=a.orient().rotate(pivot);
+ V arm=a.orient().rotate(pivot+podOffset(a,k));
  b.p=a.p+arm;
  b.v=a.v*((k==4||k==5)?.94f:.89f)+norm(arm)*mn(len(a.v)*.073f,3.8f)+cross(a.omega,arm);
  if(a.impactTick&&a.age-a.impactTick<17){
@@ -40,11 +40,16 @@ static void freed(int k,V pivot,float mass){
   V escape=norm(b.p-a.impactSite+arm*.3f);
   b.v=a.v+(a.impactV-a.v)*retain+limit(cross(a.omega,arm),12)+escape*mn(4.2f,a.impactSpeed*.065f);
  }
+ if(streetMode&&k>=4&&k<=5&&pylons(a.model)){
+  auto q=a.orient();
+  b.v+=q.rotate(flexOffset(wingGuide(a.model),a.wings[k-4].rate,pivot));
+ }
  b.omega=limit(a.omega-cross(arm,a.v)*.007f,3.3f);
  if(wing(k))b.omega+=a.orient().z*((pivot.x<0?-1.f:1.f)*mn(2.8f,len(a.v)*.049f));
  ++a.breaks;
  puff({b.p,.46f,0xa0acb5,4});
 }
+#include "flight_sections.inc"
 static void detach(int k){
  auto& a=currentAir();auto& m=fleet[a.model];
  if(k<1||k>5||a.piece[k].away||(k==5&&!a.model))return;
@@ -69,18 +74,19 @@ static void detach(int k){
   s.area=s.moment=0;a.gearLost=1;a.gear=a.gearDown=0;
   if(pylons(a.model)&&!a.piece[k+2].away&&!a.spar[k+2].due)a.spar[k+2].due=a.age+2;
  }
+ Sections::release(k);
  bool outboard=a.model==7&&((!a.piece[2].away&&a.spar[2].reach>23.9f)||(!a.piece[3].away&&a.spar[3].reach>23.9f));
- if((!a.model&&k==4)||(a.piece[4].away&&a.piece[5].away&&!outboard))a.engine=0;
+ if((!a.model&&k==4)||(a.piece[4].away&&a.piece[5].away&&!outboard)||(streetMode&&Systems::thrust(a)<=0))a.engine=0;
 }
 static void divideWing(int k){
  auto& a=currentAir();auto& m=fleet[a.model];auto& s=a.spar[k];
- int index=k+4;if(a.piece[index].away)index+=2;
+ int index=k+4;while(index<wingEnd&&a.piece[index].away)index+=2;
  float x=s.station,half=.5f*span(a.model);
- if(index>=fragmentCount||x<=m.spec.radius+.18f||s.reach-x<.1f){detach(k);return;}
+ if(index>=wingEnd||x<=m.spec.radius+.18f||s.reach-x<.1f){detach(k);return;}
  V sum={};int n=0;
  for(int i=0;i<m.n;i++){
   auto& p=m.samples[i];float q=ab(p.p.x);
-  if(p.part==k&&q>=x&&q<=s.reach){sum+=p.p;++n;}
+  if(p.part==k&&q>=x&&q<=s.reach&&fragment(a,p)==k){sum+=p.p;++n;}
  }
  if(!n){detach(k);return;}
  float t=x/half,taperRatio=taper[a.model];
@@ -100,6 +106,7 @@ static void divideWing(int k){
  s.area=area;s.moment=moment;s.reach=x;s.due=0;s.strain=0;s.station=0;s.next=a.age+7;s.health=mn(s.health,area);
  if(x<m.spec.track){a.gearLost=1;a.gear=a.gearDown=0;}
  if(pylons(a.model)&&x<=ab(m.joint[k+2].pivot.x))detach(k+2);
+ if(streetMode&&Systems::thrust(a)<=0)a.engine=0;
  if(a.pilot)notice(k==2?"Port wing sheared":"Starboard wing sheared");
 }
 static void wound(V centre,V half){
@@ -109,6 +116,8 @@ static void wound(V centre,V half){
 static void tear(int k,const Contact& h,V incoming){
  auto& a=currentAir();auto& m=fleet[a.model];auto& s=a.spar[k];
  float v=len(incoming),cruise=speed(a.model);
+ if(streetMode&&k>=4&&v>9.5f)Systems::ignite(a,k);
+ if(streetMode&&k&&k<4&&v>6)Systems::breakSurface(a,k,h.local,v/cruise);
  ++s.strikes;
  if(!a.crashed&&wing(k)){
   float scale=clamp((.53f*h.incoming+.47f*v)/cruise,.04f,1.45f);
@@ -122,7 +131,7 @@ static void tear(int k,const Contact& h,V incoming){
   float force=clamp(v/cruise,.16f,1.36f);
   if(a.carrying&&k)force*=clamp(.24f+h.resistance*1.55f,.27f,1.03f);
   s.strain+=force*(.36f+.69f*h.resistance);
-  s.health=mx(.045f,s.health-force*(k?.47f:.12f));
+  s.health=mx(streetMode&&k>=4?mn(s.health,.045f):.045f,s.health-force*(k?.47f:.12f));
   if(!k&&a.age>=a.nextShear&&a.tears<4){
    float r=m.spec.radius;V q=a.orient().inverse(h.point-a.p);
    V size=V{1.23f,1.29f,1.67f}*(.32f+r*.94f);
@@ -142,16 +151,18 @@ static void strain(float dt){
  auto& a=currentAir();auto& m=fleet[a.model];
  for(int k=2;k<=3;k++){
   auto& flex=a.wings[k-2];auto& s=a.spar[k];
-  if(!flex.tick||a.piece[k].away)continue;
+  if((!flex.tick&&!streetMode)||a.piece[k].away)continue;
   flex.prior=flex.bend;
   if(!s.due&&a.age-flex.tick>2&& !a.crashed)s.strain*=1-4.5f*dt;
   float spring=s.due?68.f:245.f;
-  flex.rate+=(flex.set-flex.bend)*(spring*dt);
+  V target=flex.set;
+  if(streetMode)target+=Systems::turnBend(a,k);
+  flex.rate+=(target-flex.bend)*(spring*dt);
   flex.rate=flex.rate/(1+dt*(s.due?5.6f:13.f));
   flex.bend=limit(flex.bend+flex.rate*dt,span(a.model)*.111f);
   flex.bend.x=clamp(flex.bend.x,-.32f,.32f);
-  if(dot(flex.rate,flex.rate)+dot(flex.bend-flex.set,flex.bend-flex.set)<1.e-8f){
-   flex.bend=flex.set;flex.rate={};
+  if(dot(flex.rate,flex.rate)+dot(flex.bend-target,flex.bend-target)<1.e-8f){
+   flex.bend=target;flex.rate={};
   }
  }
  for(int k=1;k<=5;++k){
@@ -180,6 +191,7 @@ static void strain(float dt){
   auto& d=a.piece[1];float side=float(a.opened);
   d.v=a.v*.89f+cross(a.omega,d.p-a.p)+a.orient().rotate({side*2.25f,-1.6f,2.2f})*a.load;
   d.omega=a.orient().rotate({.45f,.21f*side,.37f*side})*a.load;
+  Sections::release(1);
  }
 }
 static void crash(V point,bool ground,bool severe){
@@ -188,7 +200,7 @@ static void crash(V point,bool ground,bool severe){
  a.pitchStick=a.bankStick=a.rudder=a.thrust=0;
  a.omega=a.orient().rotate({a.pitchRate,-a.yawRate,-a.rollRate});
  a.startSpeed=len(a.v);float ratio=a.startSpeed/speed(a.model);
- Audio::cue(Audio::PlaneCrash,point,clamp((severe?.64f:.33f)+ratio*.52f,.34f,1));
+ Audio::airImpact(point,clamp((severe?.64f:.33f)+ratio*.52f,.34f,1),a.v,ground?a.impactMat:0);
  a.carrying=!ground&&ratio>.62f;a.lastContact=a.age;
  a.budget=patchBudget[a.model]+int(.5f+mx(0,ratio-1)*32);
  puff({point,.98f,0x794e30,1});puff({point,.89f,0xff8132,4});

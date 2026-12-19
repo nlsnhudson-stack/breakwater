@@ -195,7 +195,35 @@ void soundRoute06(){
  double p99=ms[times*99/100];
  logline("ROUTE06 blocks=%d budgetMs=10 meanMs=%.4f p95Ms=%.4f p99Ms=%.4f worstMs=%.4f overruns=%d",times,sum/times,ms[times*95/100],p99,ms[times-1],misses);
  logline("ROUTE06 stereo=%d distance=%d order=%d priority=%d visual=%d reset=%d deterministic=%d playback=0",stereo,distance,order,priority,visual,reset,same);
+ // A recorded flash and the initial failure can arrive together. Verify
+ // one downrange tear and the correct ground response through the queue.
+ bool crashRoute=true,landingRoute=true;
+ int16_t block[2*n];
+ for(int mat=1;mat<=4;mat*=2){
+  M::clear();M::offline=true;
+  Audio::airImpact(left,.91f,{84,-20,0});
+  Audio::airImpact(left,.59f,{84,-20,0},mat);
+  M::submit(cam,nullptr,0,0,0,.01f,{},false);M::mixBlock(block);
+  bool moving=false;
+  for(auto& chan:R::channels)if(chan.sample&&chan.motion.x>20)moving=true;
+  crashRoute&=M::accepted[Audio::PlaneCrash]==1&&R::started[R::AirframeFold]==1&&moving&&
+    (mat==1?R::started[R::Earth]&&!R::started[R::Slab]:
+     mat==2?R::started[R::Slab]&&R::started[R::Grind]:
+            !R::started[R::Earth]&&!R::started[R::Slab]&&!R::started[R::Grind]);
+  M::offline=false;
+ }
+ constexpr R::Sound strikes[]={R::Slab,R::Thump,R::Slab,R::Slab,R::Strain,R::Glazing,R::Joists,R::Joists,R::Thump};
+ for(int mat=0;mat<9;mat++){
+  M::clear();M::offline=true;
+  Phys::landings[0]={right,2200,830,mat,19};
+  M::submit(cam,nullptr,0,0,0,.01f,{},false);M::mixBlock(block);
+  landingRoute&=R::slams==1&&R::started[strikes[mat]]==1&&
+                (strikes[mat]==R::Slab||(!R::started[R::Roll]&&!R::started[R::Slab]));
+  M::offline=false;
+ }
+ logline("ROUTE06 aircraftSurfaces=%d landingMaterials=%d",crashRoute,landingRoute);
  M::clear();Phys::trackLandings=false;
+ if(!crashRoute||!landingRoute)fail("impact materials");
  if(!stereo||!distance||!order||!priority||!visual||!reset||!same||p99>=10)fail("audio routing");
  logline("ROUTE06 PASS");
 }

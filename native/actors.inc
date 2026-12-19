@@ -1,5 +1,13 @@
+#include "npc_density06.inc"
 // Native London street and rail population. Routes contain both travel and
 // dwell times. Stream pedestrian activity by the bounds of whole journeys.
+// Cars06: detached-panel release lives in Live (detached06.inc, included
+// later via game.inc); forward-declared so a traffic car that burns and
+// explodes inside Actors::update can shed its panels as physical debris
+// through the same recorded edit path as an impact.
+namespace Live { static void release06(V ground,V f,float speed,U mesh,U mask,U rgb); }
+namespace Live::Thames {static bool loose(int j);static void draw(int j,float d2);}
+namespace Live::Marine {static void draw();}
 namespace Actors {
 struct Route { U first,count;float duration,radius;V centre; };
 struct PointKey { V pos;float t; };
@@ -19,6 +27,13 @@ struct Damage {
  int count;
  float drop;
  bool disabled,check;float wear;U missing;
+ // Cars06 rework state, persisted with the rest of the record (traffic
+ // snapshot + player DriveState): progressive crumple per end/side
+ // (front, rear, left, right), fuel-leak severity, engine-fire intensity
+ // and the terminal exploded/burned-out flag. Zero on a pristine car.
+ float crumple[4];
+ float fuel,fire;
+ bool exploded;
  void add(V q,float r){
   dent[count%5]={q,r};++count;
   check=true;
@@ -256,6 +271,13 @@ static const Parking parking[]={
 {-3049730,1815388,190,3,7,0xded9d0},{2958530,1557954,190,3,3,0x393d55},{-3296730,-2094090,190,3,0,0x33695d},{-2059730,3079898,190,3,10,0x9aabae},{-1503168,-2860967,139,1,8,0xedead9},
 };
 constexpr int parkCount=sizeof(parking)/sizeof(parking[0]);
+// One reusable actor per London bay fixture and one per sandbox car type.
+// The original traffic, parked vehicle and pedestrian route IDs are stable.
+constexpr int fixtureCount=194,reserveCars=fixtureCount+9;
+static int londonDriver=-1;
+static bool oldPopulation;
+static int reserveStart(){return nRoad+parkCount;}
+static State dormantCar(){State a={};a.sign=1;a.hidden=a.parked=true;return a;}
 int *neighbours,nNear;
 Incident danger[24];
 int incidentCursor,riding=-1;
@@ -295,8 +317,29 @@ inline int phase(U id,U leg){
  return t<11.1f?2:t<13.5f?1:t>31?3:0;
 }
 #include "waterways.inc"
-inline float halfLength(U k){return k>=12?Passage::length[k-12]:k==4?.25f:k==1?5.24f:k==5||k==6?24.1f:k==3?2.55f:2.37f;}
-inline float halfWidth(U k){return k>=12?Passage::beam[k-12]:k==4?.23f:k==1?1.22f:k==5||k==6?1.51f:.97f;}
+#ifdef LONDON_BOROUGHS
+namespace LondonTraffic {
+// 4 is a walker, 5/6 are rail, and 12..19 are Thames vessels.
+static bool road(U k){return k<=3||(k>=7&&k<=11);}
+}
+#else
+namespace LondonTraffic {static constexpr bool road(U){return false;}}
+#endif
+inline bool kitDimensions(U k){return Cars06::mersey(k)||(streetMode?k<12:LondonTraffic::road(k));}
+inline float halfLength(U k){return kitDimensions(k)?Coach::Street::plan(k).l:Cars06::ship(k)?Passage::length[k-12]:k==4?.25f:k==1?5.24f:k==5||k==6?24.1f:k==3?2.55f:2.37f;}
+inline float halfWidth(U k){return kitDimensions(k)?Coach::Street::plan(k).w:Cars06::ship(k)?Passage::beam[k-12]:k==4?.23f:k==1?1.22f:k==5||k==6?1.51f:.97f;}
+static_assert(Cars06::merseySlots<=parkCount);
+static int streetCars=8;
+static bool merseyStored;
+
+static bool streetStored,streetInstalled;
+static int firstCar(){return streetMode?nRoad:0;}
+static int endCars(){return streetMode?nRoad+streetCars:nCars;}
+static int endAgents(){return streetMode?nRoad+streetCars:nAgents;}
+static int drivenStreetCar(){
+ if(streetMode)for(int i=nRoad;i<nRoad+streetCars;i++)if(states[i].hidden)return i;
+ return -1;
+}
 // On the route tape straight travel is encoded in seconds at cruise speed.
 // Add the source 9 s station dwell and analytic 3.5 s acceleration ramps
 // without resampling the path. Each vehicle keeps its own station clock.
@@ -306,7 +349,7 @@ bool suspended[9];
 // at this position. Empty cells and distant render pages are not evidence.
 bool supportLost(V at,float reach){
  int firstX=cell(at.x-reach),lastX=cell(at.x+reach);
- int firstZ=cell(at.z-reach),lastZ=cell(at.z+reach);
+ int firstZ=cellZ(at.z-reach),lastZ=cellZ(at.z+reach);
  bool lost=false;
  for(int z=firstZ;z<=lastZ;z++)for(int x=firstX;x<=lastX;x++){
   int g=z*AX+x;
@@ -397,7 +440,11 @@ V carPoint(const Route& r,const TrainClock& tr,float t,float metres){
  return sample(r,wrap(target,r.duration),dir,moving);
 }
 void reset(){
- vehicles=people=nNear=incidentCursor=0;riding=-1;clockTime=0;
+ if(streetInstalled&&states)for(int j=0;j<streetCars;j++)
+  seeds[nRoad+j]={0,parking[j].kind,parking[j].rgb,U(j)*2654435761u,0};
+ merseyStored=streetStored=streetInstalled=false;
+ streetCars=skiptonMode?0:merseyMode?Cars06::merseySlots:8;
+ vehicles=people=nNear=incidentCursor=0;riding=londonDriver=-1;clockTime=0;
  memset(danger,0,sizeof(danger));memset(suspended,0,sizeof(suspended));
  if(!states)return;
  memset(states,0,sizeof(State)*nAgents);
@@ -406,6 +453,7 @@ void reset(){
   auto &s=states[i];auto &src=seeds[i];auto &r=routes[src.route];
   if(i>=nRoad&&i<nCars){
    if(i>=Passage::berth){Passage::launch(i-Passage::berth);continue;}
+   if(i>=reserveStart()){s=dormantCar();continue;}
    const Parking& slot=parking[i-nRoad];
    static const V dirs[]={{0,0,-1},{-1,0,0},{0,0,1},{1,0,0}};
    s.p={slot.x*.001f,slot.y*.001f,slot.z*.001f};s.dir=dirs[slot.heading];s.sign=1;s.parked=true;
@@ -434,7 +482,7 @@ void init(){
   head[3]>2000000||head[4]>150000||head[5]>head[6]||head[6]>head[4])fail("Actor header");
  nRoutes=head[2];nFrames=head[3];nAgents=head[4];nCars=head[5];nFleet=head[6];
  routes=make<Route>(nRoutes);frames=make<PointKey>(nFrames);
- constexpr int extra=parkCount+Passage::nShips;
+ constexpr int extra=parkCount+reserveCars+Passage::nShips;
  seeds=make<Seed>(nAgents+extra);states=make<State>(nAgents+extra);dents=make<Damage>(nCars+extra);neighbours=make<int>(nFleet+extra);
  if(!get(file,routes,U(sizeof(Route)*nRoutes))||!get(file,frames,U(sizeof(PointKey)*nFrames))||
     !get(file,seeds,U(sizeof(Seed)*nAgents)))fail("Actor read");
@@ -445,6 +493,9 @@ void init(){
  if(!get(file,lanes,sizeof(Lane)*nLanes)||!get(file,lines,sizeof(Line)*nLines)||
   !get(file,signals,sizeof(Signal)*nSignals))fail("Street data");
  closef(file);
+ #ifdef LONDON_BOROUGHS
+ HighStreet::Junctions::connect(lanes,nLanes,lines,nLines,signals,nSignals,routes,frames,nFrames);
+ #endif
  for(U i=0;i<nLanes;++i){
   const auto& l=lanes[i];
   if(!l.count||Q(l.first)+l.count>U(nCars)||Q(l.lines)+l.nLights+l.nBays>nLines)fail("Street index");
@@ -462,6 +513,7 @@ void init(){
   const auto& slot=parking[i];
   seeds[nRoad+i]={0,slot.kind,slot.rgb,U(i)*2654435761u,0};
  }
+ for(int j=0;j<reserveCars;j++)seeds[reserveStart()+j]={0,0,0,U(j)*2654435761u,0};
  for(int j=0;j<Passage::nShips;j++)seeds[Passage::berth+j]={0,12+Passage::boats[j].type,0x1787a3,U(j),0};
  nCars+=extra;nFleet+=extra;nAgents+=extra;
  reset();
@@ -470,12 +522,51 @@ void init(){
 bool blocks(V delta,V forward,float x,float z){
  return ab(dot(delta,forward))<x&&ab(delta.z*forward.x-delta.x*forward.z)<z;
 }
+// The parked position stays on the road. Solve the same four supports
+// as the suspension at rest, so dropping a corner cannot lower the next
+// boarding point a second time.
+struct ParkRide06 {
+ float drop,pitch,lean,offset[4];
+ float lift()const{return drop<0?drop+.012f:0;}
+};
+static ParkRide06 parkRide06(U kind,U missing){
+ ParkRide06 a{};
+ if((!streetMode&&!LondonTraffic::road(kind))||!(missing&0xf00000u)||Cars06::ship(kind))return a;
+ missing=Cars06::wheelMask(kind,missing);
+ auto& t=Coach::Street::plan(kind);
+ float travel=clamp(t.radius*.65f,.202f,.285f);
+ float corner=mn(.302f,travel*1.19f),h[4]={};
+ for(int i=0;i<4;i++)if(missing&(1u<<(20+i)))h[i]=-corner;
+ a.drop=(h[0]+h[1]+h[2]+h[3])*.25f;
+ a.pitch=(h[0]+h[1]-h[2]-h[3])*.5f/(t.front+t.rear);
+ a.lean=clamp((h[1]+h[3]-h[0]-h[2])*.25f/t.track,-.145f,.145f);
+ for(int i=0;i<4;i++){
+  float arm=i<2?t.front:-t.rear,side=i&1?t.track:-t.track;
+  a.offset[i]=clamp(-a.drop-arm*a.pitch-side*a.lean,-travel,travel);
+ }
+ return a;
+}
+#ifdef LONDON_BOROUGHS
+#include "london_traffic.inc"
+#endif
 inline V localHit(int i,V p){
  if(U(i)>=U(nCars))return {};
  auto& a=states[i];V d=p-a.p;
- return {dot(d,a.dir),d.y,d.z*a.dir.x-d.x*a.dir.z};
+ V q={dot(d,a.dir),d.y,d.z*a.dir.x-d.x*a.dir.z};
+#ifdef LONDON_BOROUGHS
+ if(!streetMode&&LondonTraffic::road(seeds[i].kind)){
+  auto pose=LondonTraffic::ride(seeds[i],a,dents[i]);
+  q.y-=pose.lift()+q.x*pose.pitch+q.z*pose.lean;
+ }else
+#endif
+ if(streetMode&&a.parked){
+  auto ride=parkRide06(seeds[i].kind,dents[i].missing);
+  q.y-=ride.lift()+q.x*ride.pitch+q.z*ride.lean;
+ }
+ return q;
 }
 inline float shellHeight(U k){
+ if(kitDimensions(k))return Coach::Street::plan(k).roof;
  if(k>=12)return Passage::height[k-12];
  return k==1?4.26f:k==3?2.84f:k==8?1.95f:k==10||k==2||k==9?1.83f:k==7?1.36f:k==11?1.48f:1.56f;
 }
@@ -483,8 +574,9 @@ int trafficRay(V origin,V dir,float& limit,V& normal){
  // Only invoked for an edit. Reject by distance and distance to the ray
  // before testing separate cabin and body bounds in the moving frame.
  int found=-1;float best=mn(170,limit);V N={};
- for(int i=0;i<nCars;i++){
-  if(i==riding)continue;
+ for(int i=firstCar();i<endCars();i++){
+  // Ship panels are picked by Marine::trace, including any live cuts.
+  if(i==riding||(!streetMode&&i>=Passage::berth))continue;
   const auto&a=states[i];V rel=a.p-origin;
   if(a.hidden||sq(rel)>(best+25)*(best+25))continue;
   U k=seeds[i].kind;
@@ -494,25 +586,45 @@ int trafficRay(V origin,V dir,float& limit,V& normal){
   if(d< -length||d>best+length+3||sq(rel)-d*d>length*length+w*w+height*height*.25f+3)continue;
   V f=a.dir,r={-f.z,0,f.x};
   V p=localHit(i,origin),v={dot(dir,f),dir.y,dot(dir,r)},n;
+#ifdef LONDON_BOROUGHS
+  if(!streetMode&&LondonTraffic::road(k)){
+   if(LondonTraffic::ray(seeds[i],a,dents[i],p,v,best,n)){
+    found=i;N=f*n.x+r*n.z+V{0,n.y,0};
+   }
+   continue;
+  }
+#endif
+  auto ride=streetMode&&a.parked?parkRide06(k,dents[i].missing):ParkRide06{};
+  if(ride.drop)v.y-=v.x*ride.pitch+v.z*ride.lean;
   float belt=k==1||k==3?height:k==7?.85f:k==8?1.18f:1.04f;
-  bool hit=k>=12?Passage::probe(i-Passage::berth,p,v,best,n):
+  bool hit=streetMode?Coach::Street::ray(Coach::type06(k),dents[i].missing,p,v,best,n):
    rayBox(p,v,{0,(belt+.12f)*.5f,0},{length,(belt-.12f)*.5f,w},best,n);
-  if(k<12&&height>belt&&rayBox(p,v,{-.27f,(height+belt)*.5f,0},{1.61f,(height-belt)*.5f,w*.91f},best,n))hit=true;
-  if(hit){found=i;N=f*n.x+r*n.z+V{0,n.y,0};}
+  if(!streetMode&&k<12&&height>belt&&rayBox(p,v,{-.27f,(height+belt)*.5f,0},{1.61f,(height-belt)*.5f,w*.91f},best,n))hit=true;
+  if(hit){
+   if(ride.drop)n=norm({n.x-ride.pitch*n.y,n.y,n.z-ride.lean*n.y});
+   found=i;N=f*n.x+r*n.z+V{0,n.y,0};
+  }
  }
  if(found>=0){limit=best;normal=N;}
  return found;
 }
 #include "panel06.inc"
-int trafficHit(int i,V q,float strength){
+int trafficHit(int i,V q,float strength,bool collision=false,bool legacyCollision=false){
  if(U(i)>=U(nCars)||!(strength>0)||!(sq(q)<700))return 0;
  auto&a=states[i];auto&d=dents[i];
  bool halted=d.disabled;
  d.add(q,clamp(.33f+strength*.169f,.38f,2.32f));
  U kind=seeds[i].kind;
- if(kind<12){
+ if(!Cars06::ship(kind)){
+  if(Cars06::mersey(kind))a.committed=false;
   d.disabled=halted;
-  U mask=tear06(d,kind,q,7.8f*strength);
+  U mask;
+#ifdef LONDON_BOROUGHS
+  if(!streetMode&&LondonTraffic::road(kind))
+   mask=LondonTraffic::tear(d,kind,q,7.8f*strength,toughness06(kind));
+  else
+#endif
+   mask=tear06(d,kind,q,7.8f*strength,collision,legacyCollision);
   if(mask)shed06.add({a.p,a.dir, mx(6.f,a.speed+strength*1.6f),kind,mask,colour06(seeds[i])});
  }
  a.speed=0;a.hold=clockTime+2.1f;a.brake=true;a.moving=false;
@@ -520,14 +632,22 @@ int trafficHit(int i,V q,float strength){
  puff({world,.52f,q.y>1?0x9ab6c1u:seeds[i].rgb,q.y>1?5u:4u});
  return 1;
 }
+namespace LondonFlee {static void alarm(V,float);}
+#include "london_casualties.inc"
+#include "london_flee.inc"
 void react(V p,float radius){
  float r=clamp(radius+3.5f,4.f,36.f);
  auto& e=danger[(incidentCursor++)%24];
  e={p,clockTime+9.f,r};
- for(int i=0;i<nAgents;i++){
+ for(int i=firstCar();i<endAgents();i++){
   auto& a=states[i];
+  if(a.hidden&&(streetMode||(i<Passage::berth&&a.parked)))continue;
   V d=a.p-p;
   if(sq(d)>(r+14)*(r+14))continue;
+  if(i>=nFleet&&!streetMode){
+   if(!a.hidden&&ab(d.y)<mx(4.6f,r*.62f))LondonFlee::alert(i,p,4.6f);
+   continue;
+  }
   a.check=0;
   if(i>=nFleet){
    a.panic=clockTime+4.2f+float(seeds[i].seed%35)*.08f;
@@ -540,7 +660,9 @@ void react(V p,float radius){
     float l=halfLength(k),w=halfWidth(k);
     V panel={clamp(q.x,-l,l),clamp(q.y,.32f,shellHeight(k)),clamp(q.z,-w,w)};
     float reach=clamp(radius-9,1,14);
-    if(sq(q-panel)<reach*reach)trafficHit(i,panel,mn(8,reach));
+    // The reaction radius alerts passers-by. A small cut into a loose
+    // fragment must not also remove a whole panel from a nearby vehicle.
+    if((!streetMode||radius>=10.f)&&sq(q-panel)<reach*reach)trafficHit(i,panel,mn(8,reach));
     else if(sq(d)<900)dents[i].check=true;
    }
   }
@@ -567,10 +689,20 @@ bool obstructed(int i,V target,V forward,float half,float width){
  if(i<nCars){
   for(int j=0;j<nNear;j++){
    int k=neighbours[j];
-   if(i==k||states[k].hidden||(k<nRoad&&seeds[k].route==seeds[i].route))continue;
+   if(i==k||states[k].hidden)continue;
+   bool offRoute=!streetMode&&k<nRoad&&states[k].parked;
+   if(k<nRoad&&!offRoute&&seeds[k].route==seeds[i].route)continue;
    V d=states[k].p-target;
    if(ab(d.y)>2.f||sq(d)>289.f||dot(d,forward)<.25f)continue;
    float angle=dot(states[k].dir,forward);
+   // Displaced route slots are ordinary obstacles only at their current
+   // pose. A stationary or sideways wreck cannot yield right of way.
+   if(offRoute){
+    float l=halfLength(seeds[k].kind),w=halfWidth(seeds[k].kind);
+    float cross=ab(states[k].dir.x*forward.z-states[k].dir.z*forward.x);
+    if(blocks(d,forward,half+ab(angle)*l+cross*w+2.4f,width+cross*l+ab(angle)*w))return true;
+    continue;
+   }
    if(angle<-.52f)continue;
    if(angle<.7f&&i<k)continue;
    if(blocks(d,forward,half+halfLength(seeds[k].kind)+2.4f,width*1.55f))return true;
@@ -604,10 +736,19 @@ bool bayOpen(const Seed& src,int index){
  query(p.point-V{0,.06f,0},{.14f,.14f,.14f},[&](int){solid=true;});
  return solid;
 }
+// Follow cyclic seed order, skipping the old slot of a driven or parked
+// car. If no other driver remains, a full lap is the available headway.
+static U roadLeader(int i){
+ const auto& l=lanes[seeds[i].route];
+ U j=i;
+ do{if(++j==l.first+l.count)j=l.first;}
+ while(j!=U(i)&&!streetMode&&states[j].parked);
+ return j;
+}
 float roadStep(int i,float dt){
  auto& a=states[i];const auto& src=seeds[i];auto& l=lanes[src.route];
  const auto&r=routes[src.route];
- U j=U(i)+1;if(j==l.first+l.count)j=l.first;
+ U j=roadLeader(i);
  auto& lead=states[j];
  float half=halfLength(src.kind),length=r.duration;
  float gap=lead.t-a.t;if(gap<=0)gap+=length;
@@ -658,28 +799,68 @@ int followNearest(V eye){
  return best;
 }
 bool secondView;V guest;
+// Use the same fire anchors for traffic, parked cars and the player's car.
+// A plume inherits the full chassis velocity at release. The shader bleeds
+// off momentum over time so smoke trails behind a passing vehicle.
+static void enginePlume(V ground,V f,V velocity,U kind,const Damage& damage,int tick){
+ const auto& t=Coach::Street::plan(kind);
+ bool bus=(streetMode||LondonTraffic::road(kind))&&Cars06::bus(kind);
+ float forward=halfLength(kind)*(bus?-.973f:.74f);
+ float height=(streetMode||LondonTraffic::road(kind))?t.belt-.08f:.82f;
+ float heat=damage.fire;
+ V side={-f.z,0,f.x};
+ V source=ground+V{0,height,0}+f*forward;
+ // A torn bonnet exposes the engine block, then vents creep round the
+ // sides of the bay as the temperature rises. Let a cold wreck smoke.
+ if((streetMode||LondonTraffic::road(kind))&&(damage.missing&(1u<<Coach::Street::Bonnet)))source.y-=.16f;
+ float pulse=sinf(tick*.131f)+.62f*sinf(tick*.31f);
+ float amount=clamp(.14f+.86f*heat+heat*.083f*pulse,.12f,1.f);
+ source+=side*((.12f+.22f*heat)*pulse);
+ if(bus)source-=f*.24f;
+ U mat=damage.exploded&&heat<.112f?257u:4u;
+ puff({source,amount,0xff841a,PuffVisualOnly|524288u|mat,velocity});
+ // A cooler, slower secondary plume rolls off the opposite side of
+ // the engine bay and leaves a sooty wake below the rising hot column.
+ V soot=source+V{0,.14f,0}-side*(pulse*.375f);
+ puff({soot,.24f+.52f*heat,0x2d2926,PuffVisualOnly|524288u|257u,velocity*.61f});
+}
+static void engineFlash(V ground){
+ // Detached panels and impact events are still authored by the vehicle.
+ // These parcels carry heat and soot only and cannot trigger another hit.
+ for(int j=0;j<6;++j){
+  float angle=j*2.399963f;
+  V dir={cosf(angle),.45f+.19f*(j%4),sinf(angle)};
+  puff({ground+V{0,.62f,0}+dir*.41f,1.f,0xff7622,PuffVisualOnly|524288u|3u,dir*7.8f});
+ }
+}
 void update(float dt,V player){
  if(!states)return;
- observer=player;clockTime+=dt;nNear=0;Passage::step(dt);
- for(int i=0;i<nCars;i++)if(sq(states[i].p-player)<140.f*140.f||(secondView&&sq(states[i].p-guest)<140.f*140.f))neighbours[nNear++]=i;
- for(int i=0;i<nAgents;i++){
+ observer=player;clockTime+=dt;nNear=0;if(!streetMode)Passage::step(dt);
+ for(int i=firstCar();i<endCars();i++)if(sq(states[i].p-player)<140.f*140.f||(secondView&&sq(states[i].p-guest)<140.f*140.f))neighbours[nNear++]=i;
+ for(int i=firstCar();i<endAgents();i++){
+  if(!streetMode&&i>=nFleet){
+   if(i==nFleet)LondonFlee::prepare();
+   if(Casualties::down(i)){Casualties::step(i,dt);continue;}
+  }
+  if(states[i].hidden&&(streetMode||(i<Passage::berth&&states[i].parked)))continue;
   const Seed& seed=seeds[i];
   if(i>=Passage::berth&&i<nCars)continue;
   auto& a=states[i];const Route& route=routes[seed.route];
   const bool walk=i>=nFleet;
-  if(walk&&sq(route.centre-player)>(route.radius+230.f)*(route.radius+230.f)&&(!secondView||sq(route.centre-guest)>(route.radius+230.f)*(route.radius+230.f)))continue;
+  if(walk&&sq(route.centre-player)>(route.radius+300.f)*(route.radius+300.f)&&(!secondView||sq(route.centre-guest)>(route.radius+300.f)*(route.radius+300.f)))continue;
   float elapsed=clockTime-a.stamp;
   bool cold=elapsed>.4f;
   if(!walk&&sq(a.p-player)>530.f*530.f&&(!secondView||sq(a.p-guest)>530.f*530.f)&&elapsed<.095f)continue;
   a.stamp=clockTime;
   if(i>=nCars&&i<nFleet){trainStep(i,elapsed);continue;}
+  if(walk&&!streetMode&&LondonFlee::step(i,elapsed))continue;
   const float half=halfLength(seed.kind),width=halfWidth(seed.kind);
   bool alarm=a.panic>clockTime;
   if(i<nCars){
    auto& damage=dents[i];
    if(damage.check||damage.drop>0){
     V q=a.p+V{0,.22f,0};
-    float ground=Terrain::floor(q,48,mx(floorY(q,48),Phys::floor(q,48)));
+    float ground=Terrain::floor(q,48,mx(floorY(q,48),Phys::floor(q,48,streetMode)));
     if(ground<a.p.y-.065f){
      damage.disabled=true;damage.drop+=15.5f*elapsed;
      a.p.y=mx(mx(-5,ground),a.p.y-damage.drop*elapsed);
@@ -689,7 +870,67 @@ void update(float dt,V player){
      damage.drop=0;damage.check=false;
     }
    }
-   if(damage.disabled){a.speed=0;a.brake=true;a.hidden=false;a.moving=false;continue;}
+   // Cars06: fuel leak / engine fire progression, including parked cars.
+   // Terminal events shed panels as physical debris through the recorded
+   // release path; a blast also damages and panics nearby traffic, which
+   // can chain-ignite a leaking neighbour.
+   if(!Cars06::ship(seed.kind)&&(damage.fire>0||damage.fuel>0)){
+    int event=stepCarFire06(damage,mn(elapsed,.25f));
+    bool near=sq(a.p-player)<110.f*110.f||(secondView&&sq(a.p-guest)<110.f*110.f);
+    int tickPhase=int(clockTime*60.f);
+    if(near&&damage.fuel>.22f&&damage.fire<=0&&(tickPhase+i)%9==0)
+     puff({a.p-a.dir*half*.82f+V{0,.14f,0},.13f,0x191b12,PuffVisualOnly|4u,
+           a.dir*a.speed*.25f});
+    if(near&&damage.fire>0&&(tickPhase+i)%3==0){
+     V velocity=a.dir*a.speed;
+     if(streetMode&&a.parked)velocity+=V{-a.dir.z,0,a.dir.x}*a.cruise;
+     enginePlume(a.p,a.dir,velocity,seed.kind,damage,tickPhase+i);
+    }
+    if(event==Cars06::FireExploded||event==Cars06::FireBurnedOut){
+     U mask;
+#ifdef LONDON_BOROUGHS
+     if(!streetMode&&LondonTraffic::road(seed.kind))
+      mask=LondonTraffic::burn(damage,seed.kind,event==Cars06::FireExploded);
+     else
+#endif
+      mask=event==Cars06::FireExploded?explode06(damage,seed.kind)
+                                        :burnOut06(damage,seed.kind);
+     if(mask)shed06.add({a.p,a.dir,event==Cars06::FireExploded?17.f:3.f,
+                         seed.kind,mask,colour06(seed)});
+     flushShed06();
+     a.speed=0;a.brake=true;a.moving=false;
+     if(event==Cars06::FireExploded){
+      engineFlash(a.p);
+      if(streetMode)Audio::parkedFlash(a.p+V{0,.8f,0});
+      puff({a.p+V{0,.8f,0},1.f,0xff8a2a,4u,V{0,5.f,0}});
+      for(int k=0;k<22;k++){
+       float ang=k*2.39996f,rad=1.2f+.24f*(k%5);
+       puff({a.p+V{cosf(ang)*rad,.5f+.16f*(k%4),sinf(ang)*rad},
+             .55f+.4f*((k*37)%10)*.1f,k%3?0xf07818u:0x35302a,
+             PuffVisualOnly|4u,
+             V{cosf(ang)*7.f,4.5f+(k%5),sinf(ang)*7.f}});
+      }
+      for(int n=0;n<nNear;n++){
+       int j=neighbours[n];
+       if(j==i||Cars06::ship(seeds[j].kind)||states[j].hidden)continue;
+       float d2=sq(states[j].p-a.p);
+       if(d2>20.f*20.f)continue;
+       float dist=__builtin_sqrtf(d2);
+       V q=localHit(j,a.p);
+       float l=halfLength(seeds[j].kind),w=halfWidth(seeds[j].kind);
+       V panel={clamp(q.x,-l,l),clamp(q.y,.32f,shellHeight(seeds[j].kind)),
+                clamp(q.z,-w,w)};
+       trafficHit(j,panel,clamp(6.2f-dist*.24f,1.2f,6.2f));
+       states[j].panic=clockTime+3.5f;
+      }
+      flushShed06();
+     }
+    }
+   }
+   // London's collision solver carries momentum even after engine failure.
+   // Never snap a displaced wreck back to its old route on the next tick.
+   if(!streetMode&&a.parked)continue;
+   if(damage.disabled){if(!streetMode)a.speed=0;a.brake=true;a.hidden=false;a.moving=false;continue;}
    if(i>=nRoad)continue;
   }
   if(clockTime<a.hold){a.moving=false;a.brake=true;continue;}
@@ -786,6 +1027,25 @@ struct Model {
     rgb=stress>.75f?0x3c3939:((rgb&0xfefefe)>>1);
    }
   }
+  if(damage&&(damage->wear>0||damage->fire>0)){
+   // Progressive crumple on the procedural shell, matching the coach
+   // shader: ends fold toward the cabin, sides cave, roof sags, paint
+   // chars with wear and burning.
+   const float* c=damage->crumple;
+   if(x>.85f){float f=clamp((x-.85f)/1.5f,0,1);x-=c[0]*.58f*f*f;z*=1-.24f*c[0]*f;
+              if(y>.3f)y-=c[0]*.20f*f;}
+   if(x<-.85f){float f=clamp((-x-.85f)/1.5f,0,1);x+=c[1]*.58f*f*f;z*=1-.24f*c[1]*f;
+               if(y>.3f)y-=c[1]*.18f*f;}
+   if(z<-.42f)z+=c[2]*.36f*clamp((-z-.42f)/.56f,0,1);
+   if(z>.42f)z-=c[3]*.36f*clamp((z-.42f)/.56f,0,1);
+   if(y>1.f)y-=damage->wear*.13f*clamp((y-1.f)/.62f,0,1);
+   float charAmt=clamp(damage->wear*.62f+damage->fire*.45f,0,1);
+   if(charAmt>.03f){
+    U r8=(rgb>>16)&255,g8=(rgb>>8)&255,b8=rgb&255;
+    auto mixc=[&](U v,U target){return U(float(v)+(float(target)-float(v))*charAmt);};
+    rgb=(mixc(r8,28)<<16)|(mixc(g8,24)<<8)|mixc(b8,22);
+   }
+  }
   if(pitch!=0){y+=x*pitch;tilt+=pitch;}
   emit({p+f*x+r*z+V{0,y,0},{l*.5f,h*.5f,w*.5f},rgb,mat,yaw,tilt});
  }
@@ -794,7 +1054,10 @@ struct Model {
   part((x0+x1)*.5f,(y0+y1)*.5f,z,__builtin_sqrtf(dx*dx+dy*dy),thickness,width,rgb,mat,atan2f(dy,dx));
  }
 };
-void walkModel(Model m,const Seed& src,const State& a,bool detail,int kind=0,int look=0){
+#include "mersey_shipyard.inc"
+#include "mersey_helm.inc"
+#include "mersey_hull.inc"
+void walkModel(Model m,const Seed& src,const State& a,bool detail,int kind=0,int look=0,bool staffAway=false){
  static const U skin[]={0xf3c39c,0x935738,0xe2a47f,0x684235,0xd09062,0xdbae89,0xf1c5ab,0xb6754d,0xefb48d,0x804b35,0xf5cda9};
  static const U hair[]={0x342620,0x221e22,0x281e21,0x663e2d,0x47352a,0xbc864e,0x995337,0x352523,0xe2c496,0xb3b1aa,0x1f1b1a};
  static const U coats[]={0x385976,0x243651,0x45736d,0x9e5041,0x2c343d,0xc58a34,0x6e5168,0x92988d,0xb7a28c,0x3b4941,0x2b6484,0x8f314a,0x6e8c97,0x262838,0x675549,0x2f443e,0x4f545e,0xaf6742};
@@ -802,6 +1065,7 @@ void walkModel(Model m,const Seed& src,const State& a,bool detail,int kind=0,int
  static const U legs[]={0x222933,0x39323a,0x40516b,0x425257,0x243952,0x55555b,0x655046,0x92847b,0x2f3437};
  const U id=src.seed; U face=skin[(id>>8)%11],locks=hair[(id>>3)%11],trousers=legs[id%9],coat=coats[(id>>5)%18],scarf=knit[(id>>2)%8];
  bool seated=kind==5||kind==6||kind==7||kind==8||kind==9||kind==10||kind==13||kind==15;
+ if(staffAway)seated=false; // Stand up without changing the uniform or palette.
  if(kind==8||kind==1||kind==14)coat=0x25334b;
  if(kind==9)coat=id%3?0x81263a:0x202b38;
  if(kind==10)coat=0xa3203a;
@@ -815,6 +1079,10 @@ void walkModel(Model m,const Seed& src,const State& a,bool detail,int kind=0,int
    {0xc58d70,0x8e5a3e,0x2e4056,0x232d39,0xd5dd60},{0xab6942,0x817871,0x414e51,0x313437,0xe3b748},
    {0xedb99a,0x6a392b,0x9d4933,0x404e55,0x8bc3b2}};
   const U* ink=looks[look-1];face=ink[0];locks=ink[1];coat=ink[2];trousers=ink[3];scarf=ink[4];
+ }
+ if(Casualties::down(a)){
+  Casualties::draw(a,face,locks,coat,trousers,scarf,id,detail);
+  return;
  }
  bool panic=a.panic>clockTime,close=detail&&sq(m.p-camera.eye)<32*32;
  float t=clockTime*1.83f+float(id%77);
@@ -954,35 +1222,198 @@ void roadWheel(Model m,float x,float r,float track,int side,float distance,bool 
  }else for(int j=0;j<3;j++)m.part(0,r,side*.132f,r*1.18f,r*.68f,.018f,alloy,4,j*1.0472f);
 }
 unsigned displayRows(char c);
+// A compact seated pose uses the same block rig as pedestrians. The
+// rider disappears from the vehicle on dismount or driver evacuation.
+static void havenDriver(Model m,U k,float metres){
+ auto& plan=Coach::Street::plan(k);
+ bool bike=Cars06::bike(k),pedal=Cars06::design(k)==Cars06::Bicycle;
+ bool bus=Cars06::bus(k);
+ float seat=plan.seat,z=bike?0.f:bus?.535f:.407f;
+ float y=bike?plan.belt+.054f:bus?(Cars06::design(k)==Cars06::CoachBus?1.23f:.95f):plan.belt*.559f+.07f;
+ float shoulder=bike?.173f:.016f;
+ U coat=pedal?0xffbe3c:bike?0x273c55:bus?0x304362:0x414b55,skin=0xc78355;
+ m.damage=nullptr;
+ m.line(seat,y,seat+shoulder,y+.427f,z,.224f,.354f,coat);
+ m.part(seat+shoulder,y+.574f,z,.206f,.236f,.208f,skin);
+ m.part(seat+shoulder-.024f,y+.685f,z,.236f,.102f,.233f,bike?0xccccca:0x422b22);
+ if(bike&&!pedal)m.part(seat+shoulder+.063f,y+.603f,z,.182f,.096f,.246f,0x162033,4);
+ for(int side=-1;side<=1;side+=2){
+  float handZ=z+side*(bike?.254f:.15f);
+  m.line(seat+shoulder,y+.396f,seat+(bike?.542f:.348f),bike?1.067f:y+.292f,handZ,.1f,.099f,coat);
+  m.part(seat+(bike?.542f:.348f),bike?1.067f:y+.29f,handZ,.108f,.093f,.081f,bike?0x1c252f:skin);
+  if(!bike)continue;
+  float turn=pedal?side*.124f:0.f,legZ=.195f*side;
+  float footX=-.073f+turn*cosf(metres*1.88f),footY=.375f+turn*sinf(metres*1.88f);
+  m.line(seat,y,.138f,footY+.324f,legZ,.14f,.132f,0x293543);
+  m.line(.138f,footY+.324f,footX,footY,legZ,.113f,.11f,0x293543);
+  m.part(footX+.029f,footY,legZ,.235f,.087f,.106f,0x151b23);
+ }
+}
 bool sculpture(Model m,const Seed& src,const State& a,U body){
  float d=sq(m.p-camera.eye);
- if(d>124*124&&!(m.damage&&m.damage->missing))return false;
+ if(!streetMode&&d>124*124&&!(m.damage&&m.damage->missing))return false;
  int k=src.kind;
  int type=Coach::type06(k);
- Coach::Instance instance{m.p,m.f.x,m.f.z,float(body&0xffffff),m.steer,a.t,m.pitch,float(a.brake),float(a.parked)};
+ Coach::Instance instance{m.p,m.f.x,m.f.z,float(body&0xffffff),m.steer,
+  m.damage?Cars06::packCrumple(m.damage->crumple):0.f,
+  m.pitch,float(a.brake),float(a.parked&&!a.committed)};
  instance.bank=m.r.y;
  instance.pad[0]=m.damage?float(m.damage->missing):0;
- instance.pad[1]=Coach::bay06(type);instance.pad[2]=Coach::belt06(type);
- if(m.damage&&m.damage->missing){
-  Model core=m;core.damage=nullptr;float l=halfLength(k);
-  core.part(0,.325f,0,l*1.67f,.143f,1.15f,0x292932,4);
+ instance.pad[1]=Coach::bay06(type);instance.pad[2]=streetMode&&Coach::Street::cutAway(type)?-1.f:Coach::belt06(type);
+ // Visible interior / engine / chassis core. Drawn when panels are missing
+ // (revealed by destruction) and when close, so the cabin reads through
+ // shattered glass and in the driving view. It sits inside the shell, so
+ // an intact car hides it. Charred colours once the car has burned.
+ if(!streetMode&&(d<42*42||(m.damage&&(m.damage->missing||m.damage->fire>0)))){
+  Model core=m;core.damage=nullptr;
+  float l=halfLength(k),belt=Coach::belt06(type),roof=shellHeight(k);
+  U missing=m.damage?m.damage->missing:0;
+  bool charred=m.damage&&(m.damage->exploded||m.damage->wear>.82f);
+  U seat=charred?0x1c1a18:k==7?0x722f31:k==9?0x232a33:k==2?0x3a3f45:0x324050;
+  U trim=charred?0x171615:0x22262c,metal=charred?0x2a2724:0x454450;
+  float cabX=k==1?l*.62f:k==3?l*.55f:.1f;      // cabin centre along car
+  float seatY=belt*.56f;
+  core.part(0,.325f,0,l*1.67f,.143f,1.15f,0x292932,4);          // floor pan
+  core.part(cabX-.1f,.42f,0,l*.9f,.16f,.30f,trim);              // tunnel
   for(float side=-1;side<=1;side+=2){
-   core.part(0,.38f,.58f*side,l*1.62f,.18f,.079f,0x46444a,4);
-   core.part(.09f,.58f,.34f*side,.59f,.19f,.51f,0x29242a,7);
-   core.part(-.18f,.86f,.34f*side,.12f,.58f,.51f,0x24212a,7,.12f);
+   core.part(0,.38f,.58f*side,l*1.62f,.18f,.079f,0x46444a,4);   // sills
+   // Front seats: cushion, back, headrest, bolsters.
+   core.part(cabX,seatY,.36f*side,.58f,.17f,.52f,seat,7);
+   core.part(cabX-.30f,seatY+.34f,.36f*side,.13f,.62f,.52f,seat,7,.13f);
+   core.part(cabX-.40f,seatY+.74f,.36f*side,.11f,.17f,.27f,seat,7,.13f);
+   core.part(cabX,seatY+.09f,.60f*side,.52f,.15f,.09f,seat,7);
+   core.part(cabX,seatY+.09f,.12f*side,.52f,.15f,.09f,seat,7);
+   // Door cards only while that side's doors are still on the car.
+   U doorBits=side<0?((1u<<4)|(1u<<6)):((1u<<5)|(1u<<7));
+   if((missing&doorBits)!=doorBits)
+    core.part(cabX-.05f,belt*.72f,.80f*side,1.55f,belt*.52f,.05f,trim,7);
   }
-  core.part(l*.59f,.55f,0,.61f,.39f,.78f,0x454450,4);
-  for(int rib=0;rib<5;rib++)core.part(l*.59f-.22f+rib*.11f,.76f,0,.052f,.09f,.65f,0x8e8a80,4);
+  if(k==1){ // bus: three bench rows behind the driver
+   for(int row=0;row<3;row++){
+    float x=cabX-1.5f-row*1.45f;
+    core.part(x,seatY,0,.55f,.16f,1.85f,seat,7);
+    core.part(x-.30f,seatY+.36f,0,.12f,.66f,1.85f,seat,7,.1f);
+   }
+  }else if(k!=3){ // rear bench (van load bay stays empty)
+   core.part(cabX-1.02f,seatY+.02f,0,.55f,.18f,1.28f,seat,7);
+   core.part(cabX-1.34f,seatY+.36f,0,.13f,.64f,1.28f,seat,7,.14f);
+  }
+  // Dash, centre stack, binnacle, console, gear stick, pedals.
+  float dashX=cabX+.78f;
+  core.part(dashX,belt*.86f,0,.34f,.30f,1.52f,trim,7);
+  core.part(dashX-.05f,belt*1.02f,0,.42f,.07f,1.52f,trim,7);
+  core.part(dashX-.20f,belt*.94f,0,.04f,.24f,.38f,charred?0x111111:0x2c4a5e,4);
+  core.part(dashX-.16f,belt*.98f,.36f,.10f,.16f,.42f,trim,7);
+  core.part(cabX+.34f,seatY+.02f,0,.72f,.24f,.30f,trim,7);
+  core.line(cabX+.42f,seatY+.12f,cabX+.36f,seatY+.34f,0,.035f,.035f,metal,4);
+  core.part(cabX+.35f,seatY+.37f,0,.07f,.07f,.07f,trim,7);
+  core.part(dashX-.12f,.34f,.30f,.05f,.20f,.11f,metal,4,.5f);
+  core.part(dashX-.12f,.34f,.47f,.05f,.20f,.11f,metal,4,.5f);
+  // Steering wheel (right-hand drive): square blocky ring, hub, column.
+  float wheelY=belt*.92f,wheelX=dashX-.30f;
+  core.line(dashX-.05f,belt*.84f,wheelX,wheelY,.36f,.05f,.05f,metal,4);
+  float wheelTurn=clamp(m.steer,-.6f,.6f)*.30f;   // wheel follows steering
+  core.part(wheelX,wheelY+.20f,.36f+wheelTurn,.045f,.055f,.44f,trim,7);
+  core.part(wheelX,wheelY-.20f,.36f-wheelTurn,.045f,.055f,.44f,trim,7);
+  core.part(wheelX,wheelY-wheelTurn,.36f-.20f,.045f,.44f,.055f,trim,7);
+  core.part(wheelX,wheelY+wheelTurn,.36f+.20f,.045f,.44f,.055f,trim,7);
+  core.part(wheelX,wheelY,.36f,.07f,.15f,.24f,trim,7);
+  // Engine bay under the bonnet, radiator at the nose, battery, airbox.
+  float engX=l*.59f;
+  core.part(engX,.55f,0,.61f,.39f,.78f,metal,4);
+  core.part(engX,.79f,0,.52f,.10f,.60f,k==7?0xa8232a:k==9?0x2c4a7a:0x33383f,4);
+  for(int rib=0;rib<5;rib++)core.part(engX-.22f+rib*.11f,.86f,0,.052f,.06f,.55f,0x8e8a80,4);
+  core.part(engX+.18f,.72f,-.52f,.34f,.22f,.30f,trim,7);        // airbox
+  core.part(engX+.30f,.62f,.55f,.24f,.26f,.20f,0x1e2126,7);     // battery
+  core.part(l-.22f,.58f,0,.09f,.52f,1.30f,charred?0x201d1a:0x3d444b,4);
+  core.line(engX+.25f,.78f,l-.26f,.72f,.28f,.055f,.055f,trim,7);
+  core.line(engX+.25f,.70f,l-.26f,.50f,-.28f,.055f,.055f,trim,7);
+  for(float side=-1;side<=1;side+=2)
+   core.part(engX+.05f,.72f,.62f*side,.30f,.34f,.24f,metal,4);  // strut towers
+  // Fuel tank and spare wheel under the boot floor.
+  core.part(-l*.72f,.42f,0,.62f,.24f,.95f,charred?0x241f1a:0x4a4d42,4);
+  core.part(-l*.70f,.62f,.28f,.52f,.13f,.52f,0x14181e,7);
+  core.part(-l*.70f,.70f,.28f,.26f,.05f,.26f,0x9aa4ab,4);
+  // Brake disc, hub and suspension arm where a wheel has been torn off.
+  float frontAxle=k==7||k==8?1.48f:k==1?l*.64f:k==3?l*.46f:1.44f;
+  float rearAxle=k==7?-1.417f:k==1?-l*.64f:k==3?-l*.46f:-1.475f;
+  float track=k==1?1.10f:k==3?.92f:.90f,radius=k==8?.427f:k==1?.435f:k==3?.358f:.365f;
+  for(int w=0;w<4;w++)if(missing&(1u<<(20+w))){
+   float x=w<2?frontAxle:rearAxle,side=(w&1)?1.f:-1.f;
+   core.part(x,radius,track*side,.34f,.34f,.05f,0x8a9299,4);
+   core.part(x,radius,track*side,.15f,.15f,.12f,0x3a3f45,4);
+   core.part(x,radius,track*side*.76f,.07f,.07f,track*.52f,metal,4);
+  }
+  // Glass shards clinging to the frame where a window zone has gone.
+  for(int zone=10;zone<20;zone++)if(missing&(1u<<zone)){
+   int bay=(zone%10)/2;float side=(zone&1)?1.f:-1.f;
+   float x=(bay-2)*Coach::bay06(type);
+   for(int s=0;s<4;s++)
+    core.part(x-.36f+s*.24f,belt+.05f+(s%2)*.07f,.80f*side,
+              .13f,.10f+(s%3)*.05f,.025f,0x9fc4d4,5,(s%2?.3f:-.25f));
+  }
+  (void)roof;
  }
- for(int w=0;w<4;w++){instance.paths[w]=m.travel?m.travel[w]:float(a.t);instance.offsets[w]=m.offset?m.offset[w]:0;}
+ for(int w=0;w<4;w++){instance.paths[w]=m.travel?m.travel[w]:streetMode&&a.parked?a.stride:float(a.t);instance.offsets[w]=m.offset?m.offset[w]:0;}
  if(m.damage){
-  int n=m.damage->count;if(n>5)n=5;instance.count=float(n);
+  int n=m.damage->count;if(n>5)n=5;
+  instance.count=float(n+16*int(m.damage->wear*15.f+.5f)+
+                       256*int(m.damage->fire*15.f+.5f));
   for(int j=0;j<n;j++){
    auto& hit=m.damage->dent[j];auto v=hit.centre;
    instance.hits[j]={{v.z,v.y,-v.x},hit.radius};
   }
  }
+ if(streetMode){
+  if(a.parked&&m.damage&&!m.offset){
+   auto ride=parkRide06(k,m.damage->missing);
+   instance.p.y+=ride.lift();instance.tilt+=ride.pitch;instance.bank+=ride.lean;
+   for(int w=0;w<4;w++)instance.offsets[w]=ride.offset[w];
+  }
+  instance.pad[1]=halfLength(k)/2.35f;
+  instance.rgb=float(Coach::Street::plan(k).colour);
+  if(Cars06::mersey(k)&&a.committed){
+   instance.turn=a.check;instance.tilt+=m.f.y;
+   if(d<108*108)havenDriver(m,k,a.stride);
+  }
+  Coach::cars[Coach::Street::drawType(k)].batch[0].add(instance);++Coach::submittedCars;
+  return true;
+ }
  Coach::cars[type].batch[d<26*26?0:d<56*56?1:2].add(instance);++Coach::submittedCars;
+ // Per-model silhouette trim over the shared coachwork, blocky and proud of
+ // the shell so each model reads at a glance. Suppressed once the panel it
+ // sits on has been torn off.
+ {
+  U missing=m.damage?m.damage->missing:0;
+  float roof=shellHeight(k);
+  if(k==9&&!(missing&(1u<<15))){           // police light bar
+   m.part(.05f,roof+.10f,0,.34f,.13f,1.55f,0x1a2430,4);
+   m.part(.05f,roof+.11f,-.42f,.30f,.15f,.62f,0x1181ec,32772);
+   m.part(.05f,roof+.11f,.42f,.30f,.15f,.62f,0x1181ec,32772);
+   m.part(.05f,roof+.11f,0,.30f,.15f,.20f,0xe8f2f8,32772);
+  }
+  if(k==7){                                 // sport: wing, splitter, skirts
+   if(!(missing&((1u<<0)|(1u<<1)))){
+    m.part(-2.08f,1.02f,0,.30f,.055f,1.92f,0x151c24,4,-.10f);
+    for(float side=-1;side<=1;side+=2)
+     m.part(-2.06f,.90f,.58f*side,.12f,.20f,.06f,0x151c24,4);
+   }
+   if(!(missing&((1u<<8)|(1u<<9))))
+    m.part(2.30f,.16f,0,.34f,.07f,1.86f,0x151c24,4);
+   for(float side=-1;side<=1;side+=2)
+    m.part(0,.17f,.99f*side,2.55f,.13f,.07f,0x151c24,4);
+  }
+  if(k==8||k==10){                          // SUV / estate roof rails
+   for(float side=-1;side<=1;side+=2){
+    m.part(-.45f,roof+.055f,.62f*side,1.85f,.06f,.07f,0x23272d,4);
+    if(k==8)m.part(0,.30f,1.02f*side,2.30f,.09f,.12f,0x23272d,4); // side steps
+   }
+  }
+  if(k==11&&!(missing&((1u<<0)|(1u<<1))))   // coupe lip spoiler
+   m.part(-2.18f,.94f,0,.20f,.06f,1.70f,body,4,-.14f);
+  if(k==3&&!(missing&(1u<<15)))             // van roof beacon
+   m.part(.9f,roof+.07f,0,.18f,.13f,.18f,0xffa51e,32772);
+ }
  if(k==2&&!(m.damage&&(m.damage->missing&(1u<<15)))){
   m.part(.23f,2.018f,0,.26f,.114f,.62f,0xffbd3a,32772);
   if(d<33*33){
@@ -1307,14 +1738,13 @@ void shipTitle(Model m,int j){
   if(clear)display(m.p+m.f*offset.x+m.r*(s*offset.z)+V{0,offset.y,0},m.f,text,.236f,0xfff3ce,s);
  }
 }
-void train(Model m,const Seed& src,const State&a,bool detail){
- const auto& tr=trains[&a-states-nCars];const auto& r=routes[src.route];
+template<class Point>void trainCars(Model m,const Seed& src,const State&a,bool detail,const TrainClock& tr,Point point){
  bool metro=src.kind==5;
  U body=0xf2efe2,ink=0x173044,glass=0x5486a0,stripe=src.rgb;
  for(int k=-1;k<=1;k++){
   float x=k*16.25f;
-  V centre=carPoint(r,tr,a.t,x);
-  V front=norm(carPoint(r,tr,a.t,x+4)-carPoint(r,tr,a.t,x-4));
+  V centre=point(x);
+  V front=norm(point(x+4)-point(x-4));
   if(sq(front)<.5f)front=a.dir;
   m={centre,front,{-front.z,0,front.x},atan2f(-front.z,front.x)};
   bool close=detail&&sq(m.p-camera.eye)<130*130;
@@ -1386,6 +1816,11 @@ void train(Model m,const Seed& src,const State&a,bool detail){
  }
 }
 
+void train(Model m,const Seed& src,const State&a,bool detail){
+ const auto& tr=trains[&a-states-nCars];const auto& r=routes[src.route];
+ trainCars(m,src,a,detail,tr,[&](float x){return carPoint(r,tr,a.t,x);});
+}
+
 // Venue positions use the same absolute shift clock as the original city.
 // Working time continues while unseen, while meshes only exist in this view.
 int staffVisible;
@@ -1403,30 +1838,27 @@ V staffPose(const Passage::Venue& row,float clock,State& a){
  }
  return p;
 }
+#include "london_staff.inc"
 void venues(){
  static const int role[]={0,0,8,9,13,7,12,10,14,11,13,7,14,12,0,8,14};
  staffVisible=0;
+ if(streetMode||!Passage::staff)return;
+ if(!Staff06::ready)Staff06::reset();
  for(int i=0;i<Passage::nStaff;i++){
-  auto& row=Passage::staff[i];V v=row.from-camera.eye;
-  if(ab(v.y)>11.f||mx(ab(v.x),ab(v.z))>72.f+row.trip*1.13f)continue;
-  State a={};V p=staffPose(row,clockTime,a);v=p-camera.eye;
-  float d=sq(v);if(d>72.f*72.f||(ab(v.y)>6&&d>29.f*29.f)||dot(v,camera.dir)<-2.f)continue;
-  if(!inView(v,2,6000))continue;
-  if(Phys::pieces&&floorY(p+V{0,.21f,0},1)<p.y-.68f)continue;
+  auto& row=Passage::staff[i];
+  const State& a=Staff06::states[i];V p=a.p,v=p-camera.eye;
+  float radius=Casualties::reach(a);
+  if(ab(v.y)>9.f+radius)continue;
+  float d=sq(v);if(d>72.f*72.f||(ab(v.y)>4+radius&&d>29.f*29.f)||dot(v,camera.dir)<-radius)continue;
+  if(!inView(v,radius,6000))continue;
+  bool away=a.committed||Casualties::down(a);
   int key=row.role&255;if(key>16)continue;
   int kind=role[key];
-  if(incidentCursor){
-   for(auto& e:danger)if(e.until>clockTime&&sq(p-e.p)<e.r*e.r){
-    a.panic=e.until;V f=norm(V{p.x-e.p.x,0,p.z-e.p.z});
-    if(sq(f)>.8f)a.dir=f;
-    if(a.moving)a.stride*=2;break;
-   }
-  }
   V f=a.dir;
   Seed src={0,4,0,U(i+89011),0};
   Model m={p,f,{-f.z,0,f.x},atan2f(-f.z,f.x)};
-  walkModel(m,src,a,true,kind,row.role>>8);
-  if(d<25*25){
+  walkModel(m,src,a,true,kind,row.role>>8,away);
+  if(!away&&d<25*25){
    if(key==10||key==2||key==3)m.part(.412f,.721f,0,.246f,.021f,.356f,0xe7dfc5,7,.22f);
    if(key==13||key==6){
     m.part(.179f,.829f,.255f,.307f,.026f,.254f,0xb7bac0,4);
@@ -1440,7 +1872,7 @@ void venues(){
 void drawSignals(){
  for(U i=0;i<nSignals;i++){
   auto& sig=signals[i];V d=sig.p-camera.eye;
-  if(sq(d)>290*290||!inView(d,8,sq(d)))continue;
+  if(!NpcDensity06::keep(NpcDensity06::Signal,i*7u+3u,sq(d))||!inView(d,8,sq(d)))continue;
   V x={cosf(sig.yaw),0,-sinf(sig.yaw)},z={-x.z,0,x.x};
   Model lampBox{sig.p,x,z,sig.yaw};
   int c=phase(sig.id,sig.phase);
@@ -1452,29 +1884,43 @@ void drawSignals(){
  }
 }
 void draw(){
- Coach::begin();drawSignals();
- vehicles=people=0;venues();departures();
- for(int i=0;i<nAgents;i++){
+ NpcDensity06::keptFar=NpcDensity06::culledFar=0;
+ Coach::begin();
+#ifdef LONDON_BOROUGHS
+ LondonTraffic::begin();
+#endif
+ vehicles=people=0;if(!streetMode){drawSignals();venues();departures();}
+ for(int i=firstCar();i<endAgents();i++){
   auto& src=seeds[i];auto &a=states[i];
   if(a.hidden)continue;
   V v=a.p-camera.eye;float d=sq(v);
   bool pedestrian=i>=nFleet,rail=i>=nCars&&!pedestrian;
-  float range=pedestrian?167.f:rail?620.f:src.kind>=12?1950.f:438.f;
-  if(d>range*range||!inView(v,rail||src.kind>=12?27.f:pedestrian?2.f:7.f,d))continue;
+  // Rank-faded density: full population inside the old range, a stable
+  // hash-selected fraction beyond it (buses/signals reach furthest).
+  auto densityClass=pedestrian?NpcDensity06::Pedestrian:rail?NpcDensity06::Rail:
+    Cars06::ship(src.kind)?NpcDensity06::Ship:Cars06::bus(src.kind)?NpcDensity06::Bus:NpcDensity06::Vehicle;
+  float reach=rail||Cars06::ship(src.kind)?27.f:pedestrian?2.f:Cars06::bus(src.kind)?8.5f:7.f;
+  if(pedestrian&&Casualties::missing(a))reach=Casualties::reach(a);
+  if(!NpcDensity06::keep(densityClass,U(i)*2654435761u^src.seed,d)||!inView(v,reach,d))continue;
   V f=a.dir*float(a.sign);
   Model m{a.p,f,{-f.z,0,f.x},atan2f(-f.z,f.x)};
   // Suppress only displaced indoor routes once their original floor has gone.
   // The instant the player returns, re-evaluate against current structures.
-  if(pedestrian&&a.p.y>1.f&&Phys::pieces){
+  if(pedestrian&&a.p.y>1.f&&Phys::pieces&&!Casualties::down(a)){
    V floorProbe=a.p+V{0,.22f,0};
    if(floorY(floorProbe,1.f)<a.p.y-.77f)continue;
   }
   if(pedestrian){walkModel(m,src,a,d<75*75,Passage::patterns[i-nFleet]);people++;}
   else{
    if(rail)train(m,src,a,d<260*260);
-   else{m.damage=dents+i;if(src.kind>=12){Passage::draw(m,a,i-Passage::berth,d);if(d<92*92)shipTitle(m,i-Passage::berth);}else vehicle(m,src,a,d<185*185);}
+   else if(Cars06::ship(src.kind))Live::Thames::draw(i-Passage::berth,d);
+#ifdef LONDON_BOROUGHS
+   else if(!streetMode&&LondonTraffic::road(src.kind))LondonTraffic::submit(src,a,dents[i],colour06(src),d);
+#endif
+   else{m.damage=dents+i;vehicle(m,src,a,d<185*185);}
    vehicles++;
   }
  }
+ if(!streetMode)Live::Marine::draw(); // outer Thames moorings only
 }
 }

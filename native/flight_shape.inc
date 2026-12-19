@@ -16,26 +16,40 @@ static V flexOffset(V guide,V bend,V p){
 static V bentWing(const State& a,int k,V p){
  return p+flexOffset(wingGuide(a.model),a.wings[k-2].bend,p);
 }
+static bool pylons(int);
+// Translate each rigid nacelle by the displacement of its attachment.
+// The wing skin, hit samples, fire plume and release all use this transform.
+// The fuselage-mounted engines on the smaller jets stay on the body.
+static V podOffset(const State& a,int part){
+ if(!streetMode||part<4||part>5||!pylons(a.model))return {};
+ return flexOffset(wingGuide(a.model),a.wings[part-4].bend,fleet[a.model].joint[part].pivot);
+}
+#include "flight_street.inc"
 static V probeLocal(const State& a,const Probe& p){
  if(!p.part)return deformed(a,p.p);
- return wing(p.part)?bentWing(a,p.part,p.p):p.p;
+ return wing(p.part)?bentWing(a,p.part,p.p):p.p+podOffset(a,p.part);
+}
+static int shellOwner(const State& a,float z){
+ if(!a.snapped||z<a.seam)return 0;
+ const auto& b=a.piece[aftBay];
+ return b.away&&z<b.hi?aftBay:1;
 }
 static int fragment(const State& a,const Probe& p){
- if(wing(p.part)){
+ if(wing(p.part)&&a.piece[p.part+4].away){
   float x=ab(p.p.x);
-  for(int j=p.part+4;j<fragmentCount;j+=2){
+  for(int j=p.part+4;j<wingEnd;j+=2){
    auto& panel=a.piece[j];
-   if(panel.away&&x>=panel.lo&&x<=panel.hi+.001f)return j;
+   if(panel.away&&x>=panel.lo&&x<panel.hi)return j;
   }
  }
- if(!p.part&&a.snapped&&p.p.z>=a.seam)return 1;
+ if(!p.part&&a.snapped)return shellOwner(a,p.p.z);
  return p.part;
 }
 static bool cutOut(const State& a,const Probe& p){
  if(p.part)return false;
  for(int i=0;i<a.tears;i++){
   auto& t=a.hole[i];
-  if(Phys::together(p.p-t.p,t.h-V{.36f,.36f,.36f}*p.r))return true;
+  if(streetMode?roundedOpening(p.p,t,.36f*p.r):Phys::together(p.p-t.p,t.h-V{.36f,.36f,.36f}*p.r))return true;
  }
  return false;
 }
