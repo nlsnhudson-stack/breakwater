@@ -56,6 +56,17 @@ static V site(const State& a,const Mark& m){
  int k=m.face-5;
  return a.p+a.orient().rotate(k<1?deformed(a,m.p):wing(k)?bentWing(a,k,m.p):m.p);
 }
+// A shot aimed through a small puncture can still hit the remaining
+// sill or jamb. A clear opening passes the shot on to the world.
+static bool rim(const State& a,V p,int face,int kind){
+ if(!a.crashed||face<0||face>1||(kind!=1&&kind!=2))return false;
+ auto c=cabinAt07(a.model,p);
+ for(int i=0;i<=4;i++)for(int j=-1;j<=1;j++){
+  V q={p.x,c.floor+.16f+i*.25f*(mn(c.ceiling-.04f,c.eyes*1.12f)-.16f),p.z+j*.27f};
+  if(!cutOut(a,{q,0,0}))return true;
+ }
+ return false;
+}
 static bool aim(const State& a,V eye,V d,Mark& out,float& best){
  auto c=cabinAt07(a.model,eye);auto& model=fleet[a.model];
  V lo={-c.half,c.floor,c.z0},hi={c.half,c.floor+c.ceiling,cabinEnd[a.model]};
@@ -68,7 +79,7 @@ static bool aim(const State& a,V eye,V d,Mark& out,float& best){
   float t=(Phys::axis(j&1?high:low,k)-Phys::axis(eye,k))/v;
   V p=eye+d*t;
   if(t<.005f||t>=best||!Phys::together(p-(low+high)*.5f,(high-low)*.5f+V{.02f,.02f,.02f}))continue;
-  if(cutOut(a,{p,0,0})||(a.snapped&&p.z>=a.seam))continue;
+  if((a.snapped&&p.z>=a.seam)||(cutOut(a,{p,0,0})&&!rim(a,p,j,out.kind)))continue;
   face=j;out.p=p;best=t;
  }
  };
@@ -105,7 +116,10 @@ static Tear opening(const State& a,const Mark& m){
   bool full=size>=.86f;
   float outer=r*1.13f,inner=full?.67f*c.aisle:c.half-.21f;
   p.x=normal(m.face).x*(outer+inner)*.5f;h.x=(outer-inner)*.5f;
-  if(full){p.y=c.floor+c.ceiling*.5f+.036f;h.y=c.ceiling*.5f+.022f;}
+  if(full){
+   p.y=c.floor+c.ceiling*.5f;
+   h.y=c.ceiling*.74f;h.x*=1.54f;h.z=mx(1.12f,size);
+  }
  }else if(m.face<4){
   float edge=normal(m.face).y*r;
   if(a.model==7&&m.p.y>-.04f&&m.p.y<.6f)edge=m.face==2?.12f:.4f;
@@ -113,7 +127,7 @@ static Tear opening(const State& a,const Mark& m){
  }else{
   float edge=normal(m.face).z*.5f*length(a.model);
   h.x=mn(c.half,size);h.z=.5f*ab(edge-p.z)+.23f;p.z=.5f*(p.z+edge);
-  if(size>=.86f){h.y=c.ceiling*.62f;p.y=c.floor+c.ceiling*.5f;}
+  if(size>=.86f){h.z*=1.52f;h.y=c.ceiling*.77f;p.y=c.floor+c.ceiling*.5f;}
  }
  return {p,h};
 }
@@ -190,7 +204,7 @@ static void apply(State& a,const Mark& m){
  float force=clamp(size*.69f,.1f,1.6f);
  bool glass=false;
  if(m.face<6){
-  if(emptySkin(m.p)||a.tears>=skinSlots07)return;
+  if(a.tears>=skinSlots07||(emptySkin(m.p)&&!rim(a,m.p,m.face,m.kind)))return;
   // Pending effects in the next physical slot keep their remaining
   // lifetime. A released batch already vacated enough slots for itself.
   Mark pending;
@@ -348,6 +362,8 @@ static bool cutFromSeat(Seat& s){
  Mark centre={{},k,-1,size};
  int item;V point;
  bool hit=target(a,s,centre,item,point);
+ if(hit&&a.crashed&&(k==1||k==2)&&gain>0&&centre.face<6)
+  centre.size=mx(centre.size,1.12f);
  if(k==1||k==2){
   auto c=cabinCamera(&s==&a.walkers[1]);
   V launch=c.eye+c.dir*.52f+c.right*.17f-c.up*.13f;

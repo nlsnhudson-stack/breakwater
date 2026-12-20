@@ -40,7 +40,7 @@ struct Meridian : Yard {
     box(x,-1.90f,s*.916f*w,.50f,2.08f,.168f*w,boot);
     edge(x,.18f,s*(w-skin*.50f),.50f,4.32f,skin,s*(fore-aft),soot);
     edge(x,.17f,s*w,.50f,.20f,.042f,s*(fore-aft),boot);
-    if(x< -54||x>45){
+    if(x< -54||x>42){
      float sheer=.77f+clamp((x-47)*.038f,0,.86f);
      edge(x,4.8f,s*(w-skin*.5f),.5f,sheer,skin,s*(fore-aft),soot);
      edge(x,4.8f+sheer,s*(w-.1f),.5f,.117f,.26f,s*(fore-aft),oak,6);
@@ -54,169 +54,12 @@ struct Meridian : Yard {
    }
    if(i==-142||i==141)box(x,-3.11f,0,.32f,8.68f,1.84f*w,soot);
   }
-  // Cabin range. Brass portlights between stateroom partitions. Give
-  // every room two neighbouring lights, a private basin and a luggage rack.
-  for(int side=-1;side<=1;side+=2){
-   for(int j=-9;j<=6;j++){
-    float x=6*j+3.f,y=4.8f;
-    for(int d=-1;d<=1;d+=2){
-     float a=x+d*1.35f,z=side*breadth(a);
-     port(a,y+1.58f,z+.012f*side,side,(j+side)%4?sky:pearl);
-     port(a,y+1.58f,z-.245f*side,-side,glass);
-     box(x+1.87f*d,y,2.55f*side,2.26f,3.19f,.15f,oak,6);
-     box(x+1.87f*d,y+.11f,2.456f*side,2.07f,.91f,.05f,mahog,6);
-     box(x+.76f*d,y,2.54f*side,.112f,2.49f,.26f,lintel,6);
-    }
-    box(x,y+2.4f,side*2.55f,1.54f,.79f,.18f,mahog,6);
-    box(x,y+2.56f,side*2.44f,.72f,.27f,.065f,brass);
-    suiteWall(x,y,side,true);
-    bunk(x-1.14f,y,side*6.11f,side,j+10);
-    box(x+2.31f,y,side*3.75f,1.19f,2.61f,2.14f,mahog,6);
-    box(x+1.69f,y+1.12f,side*3.65f,.089f,.29f,.08f,brass);
-    box(x+2.34f,y,side*6.6f,1.07f,.93f,2.16f,oak,6);
-    box(x+2.30f,y+.93f,side*6.6f,1.19f,.114f,2.23f,bone);
-    box(x+2.21f,y+1.044f,side*6.6f,.71f,.047f,1.11f,glass,5);
-    box(x+2.77f,y+1.044f,side*6.6f,.16f,1.326f,1.34f,brass);
-    box(x+2.676f,y+1.28f,side*6.6f,.043f,1.01f,1.17f,sky,5);
-    box(x,y,side*8.71f,4.68f,.023f,2.39f,j%3?claret:moss,6);
-    seat(x-1.81f,y,side*10.38f,1,moss,1.41f);
-    box(x+.91f,y,side*10.18f,1.75f,.56f,.94f,mahog,6);
-    for(int d=-1;d<=1;d+=2)box(x+.91f+.6f*d,y+.56f,side*10.18f,.086f,.026f,.94f,brass);
-    pendant(x,y,side*4.1f);
-   }
-   box(42,yCabin,side*7.215f,.12f,3.19f,9.33f,cream,6);
-   for(int end=-1;end<=1;end+=2){
-    float x=end==1?44.88f:-53.88f;
-    box(x,yCabin,side*6.42f,.2f,3.19f,10.6f,soot);
-    box(x,7.2f,side*.56f,.2f,.79f,1.12f,soot);
-   }
+  for(int s=-1;s<=1;s+=2)for(int j=0;j<8;j++)for(int i=-1;i<=1;i+=2){
+   float x=packetPlan[0].centre(j)+i*2.65f;
+   port(x,6.49f,s*(breadth(x)+.012f),s,sky);
+   port(x,6.49f,s*(breadth(x)-.245f),-s,glass);
   }
  }
- static constexpr float yCabin=4.8f;
- void pendant(float x,float y,float z){
-  box(x,y+2.84f,z,.114f,.35f,.114f,brass);
-  box(x,y+2.78f,z,.64f,.10f,.64f,brass);
-  box(x,y+2.62f,z,.51f,.16f,.51f,pearl,7);
- }
- // Each saloon has real framed glass, a clear axial passage and an
- // open door onto both promenade walks near each end.
- void saloon(int level){
-  bool upper=level==1;
-  float y=upper?11.6f:8.2f,w=upper?7.52f:9.95f;
-  int n=upper?7:8;
-  for(int j=-n;j<n-1;j++){
-   float x=6.f*j+3;
-   box(x,y+3.19f,0,6,.21f,upper?21.85f:22.84f,upper?0xcf9e67:oak,6);
-   box(x,y,0,6,.031f,2.66f,upper?moss:claret,6);
-   pendant(x,y,0);
-   for(int s=-1;s<=1;s+=2){
-    float z=s*w;
-    rail(x,y,s*(upper?11.22f:11.66f),6);
-    box(x,y+.019f,s*1.24f,6,.016f,.063f,lintel,6);
-    box(x,y+2.68f,z,6,.51f,.19f,bone);
-    box(x,y+2.57f,z+s*.03f,6,.11f,.27f,brass);
-    for(int k=-1;k<=1;k++){
-     float a=x+2*k;
-     box(a-.95f,y,z,.16f,2.69f,.22f,bone);
-     bool door=(j==1-n||j==n-3||j==0)&&!k;
-     if(!door){
-      box(a,y,z,2,.92f,.18f,bone);
-      box(a,y+.92f,z,2,1.65f,.084f,sky,5);
-      box(a,y+2.18f,z,2,.097f,.14f,mahog,6);
-      box(a,y+.92f,z,.07f,1.65f,.14f,mahog,6);
-      box(a,y+.89f,z,2,.08f,.31f,mahog,6);
-     }
-     if(upper){
-      box(a-.95f,y,s*10.72f,.126f,3.19f,.126f,bone);
-      box(a-.95f,y+2.82f,s*10.72f,.51f,.37f,.19f,bone);
-     }
-    }
-    // Frame capitals and dark wainscot, with the carpet edging running
-    // between them. All column centres clear the central corridor.
-    float p=x-2.92f;
-    box(p,y,s*2.12f,.24f,3.19f,.26f,mahog,6);
-    box(p,y,s*2.12f,.4f,.36f,.4f,brass);
-    box(p,y+2.86f,s*2.12f,.5f,.33f,.5f,lintel,6);
-    box(p,y+3.02f,s*w*.5f,.195f,.17f,w,oak,6);
-    pendant(x,y,s*(upper?4.25f:5.67f));
-    if(!upper){
-     if(j>=1&&j<=3){
-      ballroom(x,y,s,j-1,true);
-     }else if(j>=-4&&j<=4){
-      U table=ocean[this->k].count;
-      mess(x,y,s*4.03f,claret);
-      mess(x,y,s*7.53f,moss);
-      // Sink the inherited glassware by 4 mm to rest on the table.
-      for(U i=table;i<ocean[this->k].count;i++){
-       auto& part=parts[this->k][i];
-       if(part.mat==5)part.p.y-=.004f;
-      }
-      // Embroidered runners and silver service.
-      for(int side=0;side<2;side++){
-       float t=s*(side?7.53f:4.03f);
-       box(x,y+.811f,t,.334f,.012f,1.95f,cream,6);
-       for(int d=-1;d<=1;d+=2)box(x+.41f*d,y+.812f,t+s*.18f,.28f,.025f,.028f,brass);
-      }
-     }else if(j==-7||j==-6||j==-5){
-      box(x,y,s*7.16f,6,1.11f,.9f,mahog,6);
-      box(x,y+1.11f,s*7.16f,6,.11f,1.11f,oak,6);
-      for(int k=-2;k<=2;k++){
-       float a=x+k*1.08f;
-       box(a,y,s*5.9f,.12f,.71f,.12f,brass);
-       box(a,y+.71f,s*5.9f,.54f,.16f,.54f,claret,6);
-       box(a,y+1.22f,s*7.45f,.18f,.32f,.18f,k%2?bottle:0x914935,7);
-       box(a,y+1.54f,s*7.45f,.081f,.14f,.081f,brass);
-       box(a,y+1.31f,s*7.36f,.149f,.11f,.014f,cream,7);
-      }
-     }else{
-      seat(x+1.83f,y,s*4.91f,-1,claret,2.4f);
-      seat(x-1.83f,y,s*4.91f,1,claret,2.4f);
-      box(x,y,s*4.91f,.49f,.57f,.49f,oak,6);
-      box(x,y+.57f,s*4.91f,1.72f,.09f,1.94f,walnut,6);
-     }
-    }else if(j%3==0){
-     // Low library cases with inset shelves and leather-bound volumes.
-     float b=s*5.09f;
-     box(x-2.33f,y,b,.21f,2.54f,3.62f,mahog,6);
-     for(int row=0;row<5;row++){
-      float h=y+.2f+row*.46f;
-      box(x-2.16f,h,b,.53f,.07f,3.61f,oak,6);
-      for(int i=0;i<12;i++){
-       U colour[]={bottle,claret,blue,oak,walnut};
-       box(x-2.04f,h+.07f,b+(i-5.5f)*.27f,.28f,.348f-.024f*((i+row)%4),.23f,colour[(i*3+row)%5],6);
-      }
-     }
-     seat(x+1.53f,y,b,-1,claret,2.31f);
-    }else{
-     float t=s*4.37f;
-     box(x,y+.71f,t,1.51f,.102f,2.09f,mahog,6);
-     for(int d=-1;d<=1;d+=2){
-      seat(x+1.4f*d,y,t,-d,moss,1.06f);
-      box(x+.51f*d,y,t,.131f,.72f,1.61f,oak,6);
-      box(x+.17f*d,y+.812f,t+.18f,.32f,.036f,.51f,cream,7);
-     }
-     box(x,y+.812f,t-.55f,.081f,.49f,.081f,brass);
-     box(x,y+1.29f,t-.55f,.4f,.18f,.63f,bottle,5);
-    }
-   }
-  }
-  for(int end=-1;end<=1;end+=2){
-   float x=end>0?n*6-6:-n*6;
-   for(int s=-1;s<=1;s+=2){
-    box(x,y,s*(w*.5f+.57f),.16f,3.19f,w-1.14f,bone);
-    box(x,y+2.43f,s*.57f,.19f,.76f,1.14f,mahog,6);
-    // End returns at upper gallery and safety rails across exposed roofs.
-    float e=upper?x+end*5.7f:x+end*2.52f;
-    if(!upper)box(x+end*1.34f,y,0,.11f,.02f,1.76f,brass);
-    if(upper){
-     for(int i=s<0?0:1;i<=5;i++)box(e,y,s*2.22f*i,.09f,1.08f,.09f,bone);
-     for(int i=1;i<=3;i++)box(e,y+.331f*i,s*5.54f,.095f,.078f,11.14f,i==3?teak:bone);
-    }
-   }
-  }
- }
- // Cased uptakes, raked buff funnels with elliptical section, raised
- // black collars, an open lip and a pair of opposing ventilator cowls.
  void stack(float x){
   box(x,15,0,7.56f,1.7f,6.12f,bone);
   box(x,16.7f,0,7.73f,.19f,6.3f,oak,6);
@@ -301,7 +144,7 @@ struct Meridian : Yard {
  }
  void bridge(){
   // Raised wheelhouse above a chart store with open side passages.
-  // Open stair lobby flanked by chart lockers.
+  endFrame(30.6f,15,4.64f,true);
   for(int s=-1;s<=1;s+=2){
    box(36,15,s*4.64f,10.81f,3.19f,.18f,bone);
    box(36,15,s*4.11f,9,.95f,.85f,mahog,6);
@@ -323,7 +166,7 @@ struct Meridian : Yard {
    box(36,20.96f,s*8.11f,10.84f,.38f,.17f,oak,6);
    for(int j=-3;j<=3;j++)box(36+j*1.51f,19.38f,s*8.11f,.11f,1.58f,.19f,mahog,6);
    box(30.68f,18.4f,s*4.66f,.17f,2.94f,6.97f,mahog,6);
-   box(30.68f,20.79f,s*.59f,.17f,.55f,1.18f,oak,6);
+   box(30.68f,20.71f,s*.59f,.17f,.63f,1.18f,oak,6);
    box(40.72f,21.55f,s*8.18f,.54f,.42f,.35f,s<0?0xff5141:0x58dfaa,lamp);
    box(36,21.23f,s*2.61f,1.98f,.11f,.35f,pearl,7);
    // Engine-order telegraphs.
@@ -408,7 +251,7 @@ struct Meridian : Yard {
  }
  void fit(){
   plates();
-  saloon(0);saloon(1);
+  passengerDecks(true);
   boatDeck();bridge();
   for(int s=-1;s<=1;s+=2){spars(s);name(s);}
  }

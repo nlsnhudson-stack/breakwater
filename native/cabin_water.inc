@@ -29,35 +29,30 @@ struct Plan {
  void ends(int i,float width){
   door(i,rooms[i].lo.x,0,width);door(i,rooms[i].hi.x,0,width);
  }
- void suites(bool classic,float y){
-  float a=classic?-54.f:-45.f,b=classic?42.f:39.f;
-  float w=classic?11.88f:9.99f,c=2.55f;
-  int hall=storey(a,b,y,w,3.19f);
-  rooms[hall].lo.z=-c;rooms[hall].hi.z=c;ends(hall,2.24f);
-  for(int s=-1;s<=1;s+=2)for(float x=a+3;x<b;x+=6){
-   int i=add(x-3,x+3,y,s<0?-w:c,s<0?-c:w,3.19f);
-   door(i,x,s*c,classic?1.48f:1.6f,hall);
-   if(!classic)door(i,x+1.95f,s*w,1.8f);
+ void passenger(const MarineKit::PassengerDeck& plan,float y,bool classic){
+  float w=plan.beam,c=plan.aisle;
+  int hall=storey(plan.aft,plan.fore,y,w,3.19f);
+  ends(hall,plan.ends);
+  if(plan.privateRooms){rooms[hall].lo.z=-c;rooms[hall].hi.z=c;}
+  for(int s=-1;s<=1;s+=2)for(int j=0;j<plan.bays;j++){
+   float x=plan.centre(j),r=.5f*plan.pitch();
+   if(plan.privateRooms){
+    int i=add(x-r,x+r,y,s<0?-w:c,s<0?-c:w,3.19f);
+    door(i,x,s*c,plan.entry,hall);
+    if(!classic)door(i,x+plan.offset,s*w,plan.veranda);
+   }else if(plan.landing(j))door(hall,x,s*w,plan.veranda);
   }
  }
  void build(int k){
   float y=deck[k==3?6:6+k];
   if(k==3){
-   suites(true,y);
-   for(int d=0;d<2;d++){
-    float w=d?7.52f:9.95f;
-    int n=d?7:8,i=storey(-6*n,6*n-6,y+3.4f*(d+1),w,3.19f);
-    for(int s=-1;s<=1;s+=2){
-     door(i,9-6*n,s*w,1.84f);door(i,6*n-15,s*w,1.84f);door(i,3,s*w,1.84f);
-    }
-   }
+   for(int d=0;d<3;d++)passenger(MarineKit::packetPlan[d],y+3.4f*d,true);
    int i=storey(30.68f,41.31f,y+13.6f,8.11f,2.94f);
    door(i,30.68f,0,2.34f);
    int lobby=storey(30.6f,41.32f,y+10.2f,4.55f,3.19f);
    door(lobby,30.6f,0,2.4f);
   }else if(k==0){
-   for(int d=0;d<2;d++)ends(storey(-54,48,y+d*3.4f,d?9.3f:9.99f,3.22f),2.44f);
-   suites(false,y+6.8f);suites(false,y+10.2f);
+   for(int d=0;d<4;d++)passenger(MarineKit::cruisePlan[d],y+3.4f*d,false);
    int i=storey(30,42,y+13.6f,9.33f,3.01f);door(i,30,0,2.04f);
   }else if(k==1){
    for(int d=0;d<3;d++)ends(storey(-46,-26,y+3.4f*d,7,3.18f),2.4f);
@@ -99,13 +94,6 @@ static const Plan& plan(int v){
  if(!p.count){
   if(k<4){
    p.build(k);
-   // Append connections after existing door IDs for saved latch state.
-   if(k==0||k==3)for(int i=1;i<p.count;i++){
-    auto& r=p.rooms[i];
-    float x=r.lo.x+3;
-    if(ab(r.hi.x-r.lo.x-6)>.01f||!MarineKit::connectedSuite(k==3,x))continue;
-    p.door(i,r.lo.x,r.lo.z<0?-8.68f:8.68f,1.6f,i-1);
-   }
    upperFlights(v,[&](V lip,float width,float length){p.well(lip,width,length);});
   }else if(!p.importModel(v))fail("Marine room topology");
  }

@@ -23,8 +23,8 @@ bool enter(int who,bool teleport){
  for(int k=0;k<(teleport?180:80);k++){
   float z=near+(k&1?1.f:-1.f)*((k+1)/2)*.49f;
   if(a.model==7&&z>9.6f&&(!upper||z<15.45f))continue;
-  if(z<c.z0+.18f||z>cabinEnd[a.model]-.1f||emptySkin({0,deckY,z}))continue;
-  if(teleport&&((a.snapped&&z+.19f>=a.seam)||emptySkin({0,deckY,z},{.16f,.04f,.16f})||
+  if((a.snapped&&z+.19f>=a.seam)||z<c.z0+.18f||z>cabinEnd[a.model]-.1f||emptySkin({0,deckY,z}))continue;
+  if(teleport&&(emptySkin({0,deckY,z},{.16f,.04f,.16f})||
      (host.inside&&!host.outside&&ab(z-host.local.z)<.75f)))continue;
   safe=z;found=true;break;
  }
@@ -93,7 +93,7 @@ void walk(int who,float f,float side,float dx,float dy){
  s.fwd=clamp(f,-1,1);s.side=clamp(side,-1,1);
  s.yaw+=dx;s.pitch=clamp(s.pitch+dy,-1.52f,1.52f);
  s.jump|=!!(pressed[who?'U':32]||tap(4096));
- if((who?pressed['N']:(hitClick||pressed['X']))||kitPress06(who)){s.cut=1;kitMotion06(who);}
+ if((who?pressed['N']:(hitClick||bigClick||pressed['X']))||kitPress06(who)){s.cut=1;kitMotion06(who);}
  s.fast=keys[16]||!!(pad.buttons&64);
  walkMotion06(who,f,side,s.fast,sampleDt06);
 }
@@ -136,39 +136,23 @@ static void moveSeat(int who,float dt){
  }
  Cabin c=cabinAt07(a.model,p);
  if(jumbo&&oldY>=.28f&&!stair07(p)&&p.y>=.1f)c.floor=.4f;
- float end=cabinEnd[a.model],radius=fleet[a.model].spec.radius,above=c.floor+c.ceiling;
+ float end=a.snapped?mn(a.seam,cabinEnd[a.model]):cabinEnd[a.model],radius=fleet[a.model].spec.radius,above=c.floor+c.ceiling;
  float width=clamp(.188f*c.eyes,.2f,.32f),height=mn(c.ceiling-.04f,c.eyes*1.12f);
- // Is the entire body rectangle open on this face? At each strip, extend
- // a continuous run across one axis, then advance to its lowest upper
- // edge. Each strip consumes at least one edge of the ten real openings.
- // Adjacent cuts can form a doorway, but a surviving rail still blocks it.
+ // Sample the same rounded holes as the visible shell. Several overlapping
+ // hits can clear a path. Leave room for a small sill below the knees.
  auto clear=[&](V lo,V hi,int axis){
-  int u=(axis+1)%3,v=(axis+2)%3;
-  float wall=Phys::axis(lo,axis),begin=Phys::axis(lo,u),finish=Phys::axis(hi,u);
-  float y=Phys::axis(lo,v),top=Phys::axis(hi,v);
-  for(int strip=0;strip<a.tears;strip++){
-   float next=top,x=begin;
-   for(int span=0;span<a.tears&&x<finish;span++){
-    float right=x,high=y;
-    for(int j=0;j<a.tears;j++){
-     const auto& h=a.hole[j];
-     if(ab(Phys::axis(h.p,axis)-wall)>Phys::axis(h.h,axis))continue;
-     V l=h.p-h.h,r=h.p+h.h;
-     if(Phys::axis(l,u)>x+.001f||Phys::axis(l,v)>y+.001f||Phys::axis(r,v)<=y)continue;
-     if(Phys::axis(r,u)>right){right=Phys::axis(r,u);high=Phys::axis(r,v);}
-    }
-    if(right<=x)return false;
-    x=right;next=mn(next,high);
-   }
-   if(x<finish)return false;
-   if(next>=top)return true;
-   y=next;
+  if(!a.tears)return false;
+  for(int i=0;i<=8;i++)for(int j=0;j<=4;j++){
+   float t=i*.125f,u=j*.25f;
+   if(axis!=1&&(i==0||i==8))u=.5f+(u-.5f)*.58f;
+   V p={lo.x+(hi.x-lo.x)*u,lo.y+(hi.y-lo.y)*t,lo.z+(hi.z-lo.z)*(axis==1?t:u)};
+   if(!emptySkin(p))return false;
   }
-  return false;
+  return true;
  };
  auto passage=[&](V foot){
   float x=foot.x<0?-c.half:c.half;
-  return clear({x,c.floor+.055f,foot.z-width},{x,c.floor+height,foot.z+width},0);
+  return clear({x,c.floor+.16f,foot.z-width},{x,c.floor+height,foot.z+width},0);
  };
  auto hatch=[&](float h){
   return clear({p.x-width,h,p.z-width},{p.x+width,h,p.z+width},1);
@@ -181,7 +165,8 @@ static void moveSeat(int who,float dt){
   return y<-999.f||!roofHere({p.x,y,p.z});
  };
  auto endDoor=[&](float z){
-  return clear({p.x-width,c.floor+.055f,z},{p.x+width,c.floor+height,z},2);
+  if(a.snapped&&z==a.seam)return true;
+  return clear({p.x-width,c.floor+.16f,z},{p.x+width,c.floor+height,z},2);
  };
  // Buffer a running jump at a high wing until the feet leave the sill.
  // Jumping too early would strike the low cabin roof and kill the climb.
@@ -230,6 +215,12 @@ static void moveSeat(int who,float dt){
  float support=-1000;
  bool inDeck=p.z>=c.z0&&p.z<=end&&ab(p.x)<=c.half+.06f;
  if(inDeck&&!s.outside&&oldY>=c.floor-.12f&&!hatch(c.floor))support=c.floor;
+ // Keep the wing root reachable when a side cut also clips the
+ // last strip of cabin floor.
+ if(!s.outside&&inDeck&&support<-999&&ab(p.x)>c.aisle&&passage(p)&&wingHere(p)){
+  float wing=skin.sample(p,false);
+  if(wing<=oldY+.48f)support=wing;
+ }
  if(jumbo&&inDeck&&!s.outside&&support<-999&&oldY>=-2.52f&&!hatch(-2.4f))support=-2.4f;
  if(s.outside){
   float wing=skin.sample(p,false),roof=skin.sample(p,true);
@@ -245,6 +236,21 @@ static void moveSeat(int who,float dt){
   if(ab(p.x)>c.half||support>above-.15f)s.outside=1;
  }
  s.local=p;
+ // Release an unsupported walker to world gravity as soon as they clear
+ // the wreck. Waiting for the belly can put feet below the street.
+ if(a.crashed&&support<-999&&(s.outside||p.y<c.floor-.14f)){
+  V eye=a.p+q.rotate(localEyes(s));
+  float ground=bed(eye,3.f);
+  if(s.outside||ground>=eye.y-c.eyes-.2f||p.y<-radius){
+   leaveSeat(who);
+   auto& player=who?guest:user;
+   if(ground>eye.y-1.69f){
+    player.eye.y=ground+1.692f;
+    lastFallEye06[who]=s.exit=player.eye;
+   }
+   return;
+  }
+ }
  if((s.outside&&(q.y.y<.34f||p.y<-radius-.42f||ab(p.x)>span(a.model)*.5f+.35f))||
      p.y<-radius-.6f||p.y>radius+5.f||ab(p.z)>length(a.model)*.52f){
   // Wrecks already supply their angular momentum in leaveSeat. Include

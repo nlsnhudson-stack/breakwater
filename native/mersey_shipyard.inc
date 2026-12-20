@@ -9,7 +9,7 @@ constexpr float length[]={4.8f,5,16.7f,14.65f,9.5f,22,71,60,14};
 constexpr float beam[]={1.46f,1.47f,4.35f,3.75f,3.53f,5.3f,12.06f,10.03f,3.75f};
 constexpr float height[]={1.72f,2.03f,5.77f,6.44f,6.71f,7.13f,29,20,8.5f};
 constexpr float mass[]={.68f,.76f,1.52f,1.91f,2.1f,3.1f,9,8,1.78f};
-constexpr int limit=28000;
+constexpr int limit=32000;
 // Model slots are independent from hydrodynamic classes. Both liners
 // use the same hold, helm, draft and steering specifications.
 constexpr int oceanCount=4;
@@ -29,19 +29,22 @@ static V bridge(int type){return type==8?V{5.2f,3.11f,0}:type==6?V{37,20.12f,0}:
 constexpr U white=0xf6f2df,cream=0xe7debf,blue=0x123552,red=0xad4131,ochre=0xe2a645,
  grey=0x56606a,slate=0x263545,iron=0x34414b,teak=0xac7647,walnut=0x673f2b,brass=0xd9ae5f,
  aqua=0x178889,sea=0x336075,ink=0x132434,glass=0x7da7b6,lampGlass=0xffdb92;
-// The partition and flood door share one station selection.
-static bool connectedSuite(bool period,float x){
- return period?(int((x+51)/6)%2==1):x==-30;
-}
+// One schedule for physical partitions, moving leaves and flooding.
+struct PassengerDeck {
+ float aft,fore,beam;
+ int bays;
+ bool privateRooms,boats=false;
+ float pitch()const{return (fore-aft)/bays;}
+ float centre(int i)const{return aft+(i+.5f)*pitch();}
+ bool landing(int i)const{return !boats&&!privateRooms&&(i==1||i==bays-2||i==bays/2);}
+ static constexpr float aisle=2.72f,entry=1.68f,veranda=1.84f,offset=2.46f,ends=2.4f;
+};
+constexpr PassengerDeck cruisePlan[]={
+ {-54,48,9.99f,17,false},{-54,48,9.3f,17,false,true},
+ {-45,39,9.99f,8,true},{-45,39,9.99f,8,true}};
+constexpr PassengerDeck packetPlan[]={
+ {-54,42,11.88f,8,true},{-48,42,9.95f,15,false},{-42,36,7.52f,13,false}};
 struct Yard {
- void suiteWall(float x,float y,int s,bool period){
-  float edge=period?11.88f:9.99f,h=period?3.19f:3.24f;
-  auto wall=[&](float a,float b,float base){
-   box(x-2.96f,y+base,s*(a+b)*.5f,.12f,h-base,b-a,cream,6);
-  };
-  if(!connectedSuite(period,x)){wall(2.55f,edge,0);return;}
-  wall(2.55f,7.88f,0);wall(7.88f,9.48f,2.32f);wall(9.48f,edge,0);
- }
  int k;
  void box(float x,float y,float z,float l,float h,float w,U c,U mat=4){
   auto& a=ocean[k];
@@ -106,7 +109,8 @@ struct Yard {
   else box(x,y,0,depth-.26f,.016f,w*2-.2f,slate,6);
   box(x,y+3.01f,0,depth+.63f,.22f,w*2+.55f,white);
   for(int side=-1;side<=1;side+=2){
-   float a=x+side*.494f*depth;
+   float a=x+side*(k?.494f:.5f)*depth;
+   if(!k&&side<0)box(a,y+2.31f,0,.15f,.15f,2*w/9,white);
    box(a,y+2.46f,0,.14f,.55f,2*w,white);
    for(int i=-4;i<=4;i++){
     if(i||side==1){
@@ -141,6 +145,7 @@ struct Yard {
  }
  #include "ocean_fittings.inc"
  #include "ocean_rooms.inc"
+ #include "liner_design.inc"
  void liner();
  void merchant();
  void trawler();
@@ -149,96 +154,14 @@ void Yard::liner(){
  fairHull(71,11.90f,4.8f,0xf7f5eb);
  tenders();
  for(int s=-1;s<=1;s+=2)rail(-6,4.8f,s*11.74f,98);
- for(int d=0;d<4;d++){
-  float y=4.8f+d*3.4f,w=d==1?9.3f:9.99f;
-  int n=8-d/2;
-  box(-3,y-.18f,0,12*n+6,.18f,2*w,d<2?0x93624a:0x98543f,6);
-  for(int s=-1;s<=1;s+=2){
-   float end=-3+s*(n*6+3);
-   gallery(d,s,end,y,w);
-   for(int b=-1;b<=1;b+=2)box(end,y,b*(w*.5f+.61f),.14f,3.25f,w-1.22f,white);
-   box(end,y+2.4f,0,.16f,.85f,2.47f,teak,6);
-   for(int j=-n;j<n;j++){
-    float x=j*6.f,z=s*w;
-    if(d<2)box(x,y,z,6,.93f,.15f,white);
-    else{
-     box(x-.975f,y,z,4.05f,.93f,.15f,white);
-     box(x+2.925f,y,z,.15f,.93f,.15f,white);
-    }
-    box(x,y+2.59f,z,6,.6f,.15f,white);
-    box(x,y+2.56f,z,6,.13f,.22f,blue);
-    if(d<2)box(x,y+.81f,z,6,.122f,.222f,sea);
-    else box(x-.975f,y+.81f,z,4.05f,.122f,.222f,sea);
-    box(x-2.8f,y+.93f,z,.41f,1.66f,.19f,white);
-    for(int i=-1;i<=1;i++){
-     bool door=d>1&&i==1;
-     if(door)continue;
-     box(x+i*1.81f+.14f,y+.93f,z,1.76f,1.66f,.075f,d<2?0x436679:0x6e9da9,5);
-     box(x+i*1.81f-.765f,y+.93f,z,.064f,1.66f,.1f,ink);
-    }
-    if(d>1){
-     box(x,y-.18f,s*10.87f,6,.18f,1.86f,cream);
-     rail(x,y,s*11.7f,6);
-     box(x,y+.093f,s*11.68f,5.98f,.84f,.051f,0x82b2bf,5);
-     box(x,y-.217f,s*11.7f,6,.227f,.19f,white);
-     box(x-2.99f,y,s*10.81f,.08f,1.96f,1.66f,white);
-    }
-    box(x,y+3.11f,s*5.57f,1.41f,.117f,.47f,lampGlass,lamp);
-    if(d<2){
-     if(d==1&&j>=0&&j<=2){
-      ballroom(x,y,s,j,false);
-     }else if(d==1&&j>=-5&&j<=-2){
-      // Saloon bar, brass foot rail, backlit shelves, stools and bottles.
-      box(x,y,s*6.91f,6,1.1f,.88f,walnut,6);
-      box(x,y+1.1f,s*6.91f,6,.11f,1.03f,brass);
-      box(x,y+.21f,s*6.36f,6,.09f,.07f,brass);
-      for(int i=0;i<5;i++){
-       box(x+i*1.1f-2.2f,y,s*5.87f,.14f,.75f,.14f,brass);
-       box(x+i*1.1f-2.2f,y+.75f,s*5.87f,.5f,.13f,.5f,blue,6);
-      }
-      for(int k=0;k<3;k++){
-       box(x,y+1+k*.61f,s*8.84f,6,.13f,.44f,teak,6);
-       for(int i=0;i<17;i++){
-        float a=x+i*.324f-2.65f,h=1.13f+k*.61f,b=s*8.84f;
-        U c=i%4==0?0x905124:i%3?0x155342:0x984441;
-        box(a,y+h,b,.16f,.28f+(i%3)*.065f,.16f,c,7);
-        box(a,y+h+.28f+(i%3)*.065f,b,.064f,.11f,.064f,c,7);
-        box(a,y+h+.092f,b-s*.083f,.12f,.09f,.009f,cream,7);
-       }
-      }
-     }else{
-      mess(x,y,s*4.13f,d?blue:red);
-      if(d)seat(x+1.3f,y,s*7.62f,-1,aqua,2.22f);
-      else mess(x,y,s*8,blue);
-     }
-     if(j%2)box(x-2.92f,y,s*2.43f,.37f,3.23f,.37f,white);
-    }else{
-     // A real doorway from the centre passage into each suite.
-     suiteWall(x,y,s,false);
-     box(x-1.9f,y,s*2.55f,2.2f,3.24f,.14f,cream,6);
-     box(x+1.9f,y,s*2.55f,2.2f,3.24f,.14f,cream,6);
-     box(x,y+2.31f,s*2.55f,1.6f,.93f,.15f,teak,6);
-     box(x+.99f,y+1.49f,s*2.457f,.51f,.26f,.035f,brass);
-     bunk(x-1.2f,y,s*4.3f,s,j+8+d);
-     box(x+2.16f,y,s*3.75f,.97f,2.42f,2.12f,teak,6);
-     box(x+1.64f,y+1,s*3.65f,.064f,.33f,.059f,brass);
-     box(x+2.42f,y+.72f,s*6.01f,.81f,.1f,2.6f,walnut,6);
-     box(x+2.76f,y+1.08f,s*6.04f,.08f,.77f,1.27f,ink,7);
-     box(x+2.7f,y+1.15f,s*6.04f,.04f,.63f,1.1f,sea,7);
-     seat(x+1.6f,y,s*6,1,aqua);
-     box(x,y+.012f,s*7.92f,4.5f,.016f,1.85f,0x435c70,6);
-     seat(x-1.97f,y,s*(connectedSuite(false,x)?6.58f:7.94f),1,blue,1.65f);
-    }
-   }
-  }
-  for(int j=-n;j<n;j++)box(6*j,y+3.096f,0,.54f,.134f,.52f,lampGlass,lamp);
- }
+ passengerDecks(false);
+ bridgeRoom(36,18.4f,9.33f,12);
  // Lido with tiled surround, loungers and a pair of raked exhaust stacks.
  terrace();
- box(-28,18.41f,0,14,.085f,6,0x2089ac,7);
- for(int i=-7;i<=7;i++)box(-28+i*.88f,18.498f,.24f*sinf(i*4),.037f,.009f,5,0x85cbd0,5);
+ box(-30,18.41f,0,12,.085f,6,0x2089ac,7);
+ for(int i=-7;i<=7;i++)box(-30+i*.78f,18.498f,.24f*sinf(i*4),.037f,.009f,5,0x85cbd0,5);
  for(int i=-1;i<=1;i+=2){
-  box(-28+7.1f*i,18.4f,0,.29f,.24f,6.6f,sea);
+  box(-30+6.1f*i,18.4f,0,.29f,.24f,6.6f,sea);
   for(int side=-1;side<=1;side+=2){
    box(-34+.32f*i,18.4f,3.23f*side,.068f,.87f,.068f,white);
    box(-34+.32f*i,19.24f,3.23f*side,.068f,.068f,.91f,white);
@@ -254,16 +177,10 @@ void Yard::liner(){
    box(x,5.47f,side*6.68f,.87f,.12f,.89f,slate);
    seat(-55-j*2.48f,4.8f,side*4.7f,1,white,2.4f);
   }
-  for(int j=-5;j<=5;j++)for(int k=2;k<=3;k++){
-   float x=j*6.f,z=side*10.78f,y=4.8f+3.4f*k;
-   box(x,y,z,.093f,.68f,.093f,white);
-   box(x,y+.68f,z,.59f,.048f,.59f,teak,6);
-   for(int i=-1;i<=1;i+=2)seat(x+.72f*i,y,z,-i,j%2?blue:aqua);
-  }
  }
  for(int s=-1;s<=1;s+=2){
-  rail(-3,18.4f,10.34f*s,93);
-  box(-28,18.4f,s*3.14f,14,.24f,.32f,sea);
+  rail(-3,18.4f,10.49f*s,90);
+  box(-30,18.4f,s*3.14f,12,.24f,.32f,sea);
   for(int j=-11;j<7;j++){
    float x=j*3.65f;
    box(x,18.4f,s*7.44f,1,.31f,2.31f,teak,6);

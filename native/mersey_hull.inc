@@ -1006,15 +1006,25 @@ static void draw(const Damage& d,int vessel,Model model,float d2,float speed,boo
   if(p.mat>>28){Passage::Rivercraft::shaped(p,world(model,centre),model.yaw,frame[j]);return;}
   emit({world(model,centre),p.h,p.rgb|0x08000000u,mat|roll[j],model.yaw,frame[j].trim});
  });
- if(cabins&&d2<200*200)Cabin::panels(*cabins,vessel,[&](int,V p,V h,bool end,int sign){
+ if(cabins)Cabin::panels(*cabins,vessel,[&](int,V p,V h,bool end,int sign){
   int j=broken&&p.x>=d.seam;
   auto leaf=[&](V q,V half,U colour,U mat){
    emit({world(model,frame[j].at(q)),half,colour|0x08000000u,mat|roll[j],model.yaw,frame[j].trim});
   };
-  leaf(p,h,type==7?0x456068:0x673923,6);
-  float w=(end?h.z:h.x);
-  if(w<.08f)return;
-  leaf(p+V{0,.39f,0},end?V{.054f,.42f,w-.048f}:V{w-.048f,.42f,.054f},0xab7748,6);
+  bool modern=vessel==MarineKit::first,classic=vessel==MarineKit::first+3;
+  leaf(p,h,modern?0x20324a:classic?0x623620:type==7?0x456068:0x673923,6);
+  float w=end?h.z:h.x;
+  if(w<.08f||d2>180*180)return;
+  auto inset=[&](float y,float height,float depth,float margin,U paint,U mat){
+   if(w>margin)leaf(p+V{0,y,0},end?V{depth,height,w-margin}:V{w-margin,height,depth},paint,mat);
+  };
+  if(modern||classic){
+   U metal=modern?0xb9cbcf:0xd4ad62;
+   inset(.36f,.577f,.052f,.037f,metal,4);
+   inset(.36f,.535f,.056f,.073f,modern?0x527e87:0x975832,modern?5:6);
+   inset(-.61f,.31f,.052f,.046f,modern?0xf2eee1:0x85452b,6);
+   inset(-1.04f,.071f,.056f,.012f,metal,4);
+  }else inset(.39f,.42f,.054f,.048f,0xab7748,6);
   float a=-sign*(w-.06f);
   leaf(p+V{end?0:a,-.1f,end?a:0},end?V{.079f,.108f,.024f}:V{.024f,.108f,.079f},0xd4ad62,4);
  });

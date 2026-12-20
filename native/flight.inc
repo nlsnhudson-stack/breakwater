@@ -678,7 +678,13 @@ static bool bodyOverlap(V p,V h){
  for(int k=0;k<m.n;k++){
   auto& v=m.samples[k];if(cutOut(currentAir(),v))continue;V delta=probeWorld(v)-p;
   V q={mx(0,ab(delta.x)-h.x),mx(0,ab(delta.y)-h.y),mx(0,ab(delta.z)-h.z)};
-  float r=wreckRadius(v);if(dot(q,q)<r*r)return true;
+  float r=wreckRadius(v);if(dot(q,q)>=r*r)continue;
+  auto& a=currentAir();
+  if(!v.part&&a.tears&&!a.piece[fragment(a,v)].away){
+   V contact=p+V{clamp(delta.x,-h.x,h.x),clamp(delta.y,-h.y,h.y),clamp(delta.z,-h.z,h.z)};
+   if(emptySkin(a.orient().inverse(contact-a.p)))continue;
+  }
+  return true;
  }
  return false;
 }
@@ -695,7 +701,11 @@ static float bodyFloor(V p,float down){
   auto& v=m.samples[k];if(cutOut(currentAir(),v))continue;V d=probeWorld(v)-p;float r=wreckRadius(v),q=r*r-d.x*d.x-d.z*d.z;
   if(q<0)continue;
   float y=d.y+__builtin_sqrtf(q);
-  if(y<=.0001f&&y>=-down)top=mx(top,p.y+y);
+  if(y<=.0001f&&y>=-down){
+   auto& a=currentAir();
+   if(!v.part&&a.tears&&!a.piece[fragment(a,v)].away&&emptySkin(a.orient().inverse(p+V{0,y,0}-a.p)))continue;
+   top=mx(top,p.y+y);
+  }
  }
  return top;
 }
@@ -704,12 +714,24 @@ float bed(V p,float depth){return Terrain::floor(p,depth,mx(floorY(p,depth),Phys
 void leave(){
  Bind use(forSeat(0));
  State& a=currentAir();if(!active())return;
- if(currentAir().walkers[0].inside){leaveSeat(0);return;}
+ if(a.walkers[0].inside){
+  V eye=leaveSeat(0);
+  // An explicit exit from a settled wreck should not leave a world
+  // walker inside the solid fuselage probes. Prefer the nearer side.
+  if(a.crashed&&len(a.v)<4.f){
+   auto q=a.orient();
+   float side=q.inverse(eye-a.p).x<0?-1.f:1.f;
+   float reach=fleet[a.model].spec.radius+1.35f;
+   if(!groundUser(eye+q.x*(side*reach),1))groundUser(eye-q.x*(side*reach),1);
+   lastFallEye06[0]=a.walkers[0].exit=user.eye;
+  }
+  return;
+ }
  a.pilot=0;a.pitchStick=a.bankStick=a.rudder=a.thrust=a.throttle=0;
  a.assist=a.engine=0;a.braking=1;
  V door=a.p+a.orient().x*(fleet[a.model].spec.radius+1.35f);
  user={door+V{0,1,0},a.yaw-1.57f,-.1f,0,0,0,false};
- if(a.grounded&&!groundUser(door,1))user.eye.y+=1.5f;
+ if((a.grounded||(a.crashed&&len(a.v)<4.f))&&!groundUser(door,1))user.eye.y+=1.5f;
  notice("Left aircraft");
 }
 static void startBody(int index){
@@ -814,7 +836,7 @@ Camera view(){return view(0);}
 void controls(float dt){
  Bind body(forSeat(0));
  auto& a=currentAir();
- if(exitPad06()){leave();return;}
+ if(exitPad06()||(a.crashed&&pressed['F'])){leave();return;}
  if(pressed['V']||tap(32768)){
   if(a.walkers[0].inside){if(tap(32768)&&a.pilot)notice("Pilot seat occupied");else pilot(0);}
   else if(!enter(0))notice("No intact cabin floor");

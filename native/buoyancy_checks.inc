@@ -215,17 +215,17 @@ static void cabins(){
  float total=0;for(int i=0;i<layout.count;i++)total+=w.fill[i]*C::size(layout.rooms[i]);
  check(ab(total-volume)<.01f,"conserved cabin transfer");
  auto view=[&](const char* label){
-  BellQA::frame(look(M::at(b,{1.3f,5.7f,-1.2f}),M::at(b,{3.3f,5.1f,1.74f})),label);
+  BellQA::frame(look(M::at(b,{1.3f,5.7f,-1.2f}),M::at(b,{0,5.1f,1.74f})),label);
  };
  view("cabin-burst");
  w={};view("cabin-shut");
- M::Walker walker={2,{3,4.05f,.64f},1.57079633f,0};
+ M::Walker walker={2,{0,4.05f,.64f},1.57079633f,0};
  for(int n=0;n<35;n++){
   check(M::walkDeck(walker,v,d,1,0,1.f/60,false,0,&w),"approach cabin without losing footing");
   wait(1);
  }
  check(walker.foot.z>2.3f,"walk through automatic cabin door");
- check(w.latch[latch]==127&&!C::blocked(w,v,{3,4.05f,1.72f}),"door clears on approach");
+ check(w.latch[latch]==127&&!C::blocked(w,v,{0,4.05f,2.72f}),"door clears on approach");
  view("cabin-open");
  // Sustain a list until the entrance to the corridor fails. Once the
  // corridor has sufficient head, water can reach the next closed room.
@@ -241,7 +241,7 @@ static void sinkingCabin(){
  auto& b=M::fleet.boats[j];auto& d=b.damage;auto& w=b.cabins;
  M::board(j);b.m.speed=0;b.m.p.y=Swim::datum();d={};w={};
  FleetQA::bowFailure(j);
- V p={-21,5.66f,2.75f};int id=H::Cabin::plan(v).find(p);
+ V p={-24,5.66f,3.52f};int id=H::Cabin::plan(v).find(p);
  check(id>0,"lower cabin above aft hold");
  M::fleet.seat.walk={2,p-V{0,1.61f,0},0,0};M::follow();
  V last=user.eye,fore=M::at(b,{58,4,0}),aft=M::at(b,{-58,4,0});
@@ -273,7 +273,7 @@ static void cabinContacts(){
  M::board(j);auto& b=M::fleet.boats[j];auto& d=b.damage;auto& w=b.cabins;
  d={};w={};b.m.p.y=Swim::datum();
  check(H::hit(d,v,{-27,2.3f,0},.26f),"seed isolated aft damage");
- V p={3,5.38f,2.59f},hall={3,5.38f,.65f};
+ V p={0,5.38f,3.34f},hall={0,5.38f,.65f};
  int id=C::plan(v).find(p);check(id>0,"cabin for passage");
  d.depth=7.5f;w.fill[id]=.70f;
  auto& s=Swim::bath[0];s={};s.wet=s.submerged=true;s.hull=j+1;s.anchor=p;s.eye=M::at(b,p);
@@ -281,7 +281,7 @@ static void cabinContacts(){
  float pool=M::waterAt(j,p);
  d.gone=1;d.engine=1;
  check(ab(M::waterAt(j,p)-pool)<.001f&&M::waterAt(j,hall)<-300,"settling keeps air pockets and partial water");
- check(C::blocked(w,v,{3,4.05f,1.72f}),"settled wreck retains closed doors");
+ check(C::blocked(w,v,{0,4.05f,2.72f}),"settled wreck retains closed doors");
  C::advance(w,d,v,0,1.f/60);
  check(w.fill[0]>0&&w.fill[0]<.005f,"settled water advances through loaded doors");
  w={};w.fill[id]=.32f;

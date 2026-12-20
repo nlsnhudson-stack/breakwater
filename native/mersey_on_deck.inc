@@ -8,7 +8,7 @@ constexpr Landing authored[Kit::oceanCount][6]={
   {"Dining room",     {-16.5f,4.8f, 1.05f},  .53f,-.16f},
   {"Saloon bar",      {-28.f, 8.2f, 3.1f },  .58f,-.12f},
   {"Port suites",     {  0.f,11.6f,  .65f},-1.57079633f,-.14f},
-  {"Starboard suite", { 12.6f,15.f, 6.95f},-2.18f,-.25f},
+  {"Starboard suite", { 12.75f,15.f,5.48f},-2.18f,-.25f},
   {"Pool deck",       {-39.f,18.4f,-4.4f },  .34f,-.13f},
   {"Bridge",          { 34.f,18.4f,-2.7f },  .36f,-.14f}
  },{
@@ -27,7 +27,7 @@ constexpr Landing authored[Kit::oceanCount][6]={
   {"Wheelhouse",     {    4.f,1.45f,0}, 0.f,-.22f}
  },{
   {"Grand saloon",   {-15.f,  8.2f,  .48f},  .22f,-.12f},
-  {"Staterooms",     {  3.f,  4.8f,  .64f}, 1.57f,-.18f},
+  {"Staterooms",     {  0.f,  4.8f,  .64f}, 1.57f,-.18f},
   {"Reading room",   {-18.f, 11.6f, 1.45f},  .52f,-.18f},
   {"Promenade",      { -9.f, 11.6f,-9.36f},  .04f,-.11f},
   {"Boat deck",      { 31.f, 15.f,  -5.9f}, 2.98f, .14f},
