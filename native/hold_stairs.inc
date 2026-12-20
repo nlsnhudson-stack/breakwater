@@ -5,12 +5,12 @@ static V stairHatch(int vessel,int cell){
  constexpr float liner[]={-36,30,-36,30,-6,6};
  constexpr float cargo[]={-34,26,-34,33,-6,6};
  bool merchant=vessel==MarineKit::first+1;
- float z=merchant?(cell==0||cell==2?1.55f:.53f):vessel==MarineKit::first?1.79f:.95f;
+ float z=merchant?(cell==0||cell==2?1.55f:.53f):1.56f;
  return {merchant?cargo[cell]:liner[cell],deck[merchant?7:6],cell==0||cell==1||cell==4?-z:z};
 }
 static float stairWidth(int vessel,int cell){
  if(vessel==MarineKit::first+1)return cell==0||cell==2?1.12f:.80f;
- return vessel==MarineKit::first?1.06f:.92f;
+ return 1.36f;
 }
 static V stairTop(int vessel,int cell){
  return stairHatch(vessel,cell)+V{2.85f,0,0};
@@ -30,17 +30,23 @@ template<class F>static void upperFlights(int vessel,F visit){
  int slot=vessel-MarineKit::first;
  if(slot<0||slot>3||slot==2)return;
  bool cargo=slot==1;
- int flights=slot==0?3:2;
+ int flights=cargo?2:4;
  for(int k=0;k<flights;k++){
-  float x=cargo?-39.f:-25.f;
-  V lip={x+(k%2)*7.f,deck[cargo?7:6]+3.4f*(k+1),cargo?2.8f:0.f};
-  visit(lip,1.06f,3.64f);
+  constexpr float stations[]={-24,14,-22,16};
+  float x=cargo?-39.f+7.f*(k%2):slot==3&&k==3?34.f:stations[k];
+  V lip={x,deck[cargo?7:6]+3.4f*(k+1),cargo?2.8f:0.f};
+  visit(lip,cargo?1.06f:1.86f,cargo?3.64f:4.32f);
  }
 }
 template<class F>static void fitUpper(int vessel,Piece q,F visit){
  bool trimmed=false;
  upperFlights(vessel,[&](V c,float width,float length){
   V a=q.p-q.h,b=q.p+q.h;
+  // Omit pendant lights and beams crossing the stair headroom.
+  if(vessel!=MarineKit::first+1&&b.y>c.y-1.f&&b.y<=c.y-.17f&&a.y>c.y-1.3f&&
+     a.x<c.x+length*.5f&&b.x>c.x-length*.5f-.75f&&a.z<width*.5f&&b.z>-width*.5f){
+   trimmed=true;return;
+  }
   if(b.y<c.y-.34f||a.y>c.y+.07f||q.h.y>.23f||trimmed)return;
   float x0=mx(a.x,c.x-.5f*length),x1=mn(b.x,c.x+.5f*length);
   float z0=mx(a.z,c.z-.5f*width),z1=mn(b.z,c.z+.5f*width);
@@ -103,7 +109,21 @@ template<class F>static void addStairs(int vessel,F visit){
   float rise=3.4f/(n+1);
   for(int j=0;j<n;j++){
    float x=lip.x+.5f*span-(n-j-.5f)*stairGoing;
-   box(x,lip.y-(n-j+.5f)*rise,lip.z,stairGoing,rise,w,j%2?steel:0x475b62);
+   float y=lip.y-(n-j)*rise;
+   box(x,y-rise*.5f,lip.z,stairGoing,rise,w,cargo?steel:0x844629,cargo?4:6);
+   if(cargo)continue;
+   box(x-.12f,y-.005f,lip.z,.04f,.012f,w,brass);
+   if(j%2==0)for(int side=-1;side<=1;side+=2){
+    float z=lip.z+side*(w*.5f-.028f);
+    box(x,y+.45f,z,.057f,.91f,.057f,paint);
+    box(x+.14f,y+.90f+rise*.5f,z,.67f,.065f,.065f,brass,Passage::Rivercraft::tilt(4,atan2f(rise,stairGoing)));
+   }
+  }
+  if(!cargo)for(int side=-1;side<=1;side+=2){
+   float z=lip.z+side*(w*.5f+.03f);
+   for(int m=-2;m<=2;m++)box(lip.x+m*span*.245f,lip.y+.47f,z,.076f,.94f,.076f,paint);
+   box(lip.x,lip.y+.94f,z,span,.07f,.08f,brass);
+   box(lip.x,lip.y+.42f,z,span,.04f,.04f,brass);
   }
  });
  for(int i=0;i<6;i++){

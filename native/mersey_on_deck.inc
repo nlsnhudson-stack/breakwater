@@ -28,7 +28,7 @@ constexpr Landing authored[Kit::oceanCount][6]={
  },{
   {"Grand saloon",   {-15.f,  8.2f,  .48f},  .22f,-.12f},
   {"Staterooms",     {  3.f,  4.8f,  .64f}, 1.57f,-.18f},
-  {"Reading room",   {-20.f, 11.6f, 1.15f},  .52f,-.18f},
+  {"Reading room",   {-18.f, 11.6f, 1.45f},  .52f,-.18f},
   {"Promenade",      { -9.f, 11.6f,-9.36f},  .04f,-.11f},
   {"Boat deck",      { 31.f, 15.f,  -5.9f}, 2.98f, .14f},
   {"Wheelhouse",     { 34.f, 18.4f,  1.6f}, -.29f,-.13f}
@@ -51,7 +51,7 @@ static bool ocean(int vessel){return vessel>=Kit::first && vessel<Kit::first+int
 // Walking is continuous in panel space. A deck number is a travel
 // bookmark, not a floor. Collect only nearby surviving panels, including
 // loose ends of split floors, for both lateral and vertical sweeps.
-static bool walkable(const Hull::Frame& f){return f.a*f.c>=.705f;}
+static bool walkable(const Hull::Frame& f){return f.a*f.c>=.788011f /* 38 degrees */;}
 struct Motion {V drift;bool grounded;};
 static Motion motion[2];
 struct Obstacle {V p,h;};
@@ -106,7 +106,7 @@ static void moveFeet(Walker& w,int v,const Hull::Damage& damage,Hull::Cabin::Wat
  Hull::Frame frame(damage,foot.x);
  state.grounded=speed.y<=0&&floor>=foot.y-.005f;
  if(state.grounded){
-  foot.y=floor;if(walkable(frame))speed={};else{speed.y=0;speed=speed*mx(0,1-1.8f*dt);state.grounded=false;}
+  foot.y=floor;if(walkable(frame))speed={};else{speed.y=0;speed=speed*mx(0,1-.65f*dt);state.grounded=false;}
   if(jump&&state.grounded){speed=frame.undo({0,jumpSpeed06,0});state.grounded=false;}
  }
  V walk=walkable(frame)?wish*(3.6f/mx(1,len(wish))):V{};
@@ -121,7 +121,7 @@ static void moveFeet(Walker& w,int v,const Hull::Damage& damage,Hull::Cabin::Wat
    float dx=axis?step.z:step.x;if(!dx)continue;
    V p=foot;if(axis)p.z+=dx;else p.x+=dx;
    if(!clear(p)){
-    float top=floorAt(p,foot.y+.21f);
+    float top=floorAt(p,foot.y+.225f);
     if(!state.grounded||top<=foot.y||!clear({p.x,top,p.z})||!clear({foot.x,top,foot.z})){
      (axis?speed.z:speed.x)=0;continue;
     }
@@ -143,13 +143,13 @@ static void moveFeet(Walker& w,int v,const Hull::Damage& damage,Hull::Cabin::Wat
    state.grounded=false;
   }else{
    float landing=floorAt(foot,foot.y+.002f);
-   bool landed=y<=landing;
+   bool landed=y<=landing||(state.grounded&&walkable(frame)&&foot.y-landing<=.225f);
    if(landed){
     if(!state.grounded&&ab(landing-stops[v-Kit::first][w.deck-1].foot.y)>.5f)
      w.deck=nearestDeck(v,{foot.x,landing,foot.z});
     y=landing;if(walkable(frame))speed={};else speed.y=0;
    }
-   state.grounded=landed;
+   state.grounded=landed&&walkable(frame);
   }
   foot.y=y;
  }

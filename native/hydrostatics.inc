@@ -86,9 +86,11 @@ static void advance(Damage& d,int vessel,float dt,const Cabin::Water* water,floa
   // lever of a separated end, rather than orbiting the fracture.
   Frame next(d,part?100:-100);
   depth+=fall*dt+next.at(cg).y-f.at(cg).y;
-  if(low>bed||high>=sea||accel<0)grounded=false;
-  if(low<bed&&fall>=0){
-   depth-=mn(bed-low,dt*ab(fall)+.1f);
+  if(low<bed+MarineKit::height[type]+4.f)
+   low=lowestPanel(skin(d,vessel),Frame(d,part?100:-100),split?part:-1);
+  if(low>bed+.001f||high>=sea||accel<0)grounded=false;
+  if(low<bed){
+   depth-=bed-low;
    fall=0;rock*=.82f;pitch*=.82f;
   }
   if(!split){

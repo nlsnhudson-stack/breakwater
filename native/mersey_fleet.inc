@@ -63,7 +63,7 @@ static SleepState sleepState[capacity];
 // The gone flag retires steering, shipping traffic and wakes. Keep the
 // cut geometry in its final pose for a diver without creating a new hull.
 static bool wreck(int j){
- if(streetMode||U(j)>=U(Thames::count))return false;
+ if(!enabled()||U(j)>=U(total()))return false;
  auto& b=fleet.boats[j];
  return b.freeHull&&Hull::sunk(b.damage)&&b.damage.count;
 }
@@ -137,6 +137,7 @@ static Actors::Model model(const Boat& b){
 }
 static void draw(){
  sync(simTick);
+ Hull::drawBed();
  Hull::Flotsam::draw();
  // Passage craft use the actor density loop. Keep the big ships visible
  // across the full offshore run, including the approach from the quays.
@@ -509,7 +510,7 @@ static void advance(){
   for(int j=0;j<total();j++)if(i!=j&&(j>i||!fleet.boats[j].freeHull))pair(i,j,before);
  for(int j=0;j<total();++j){
   auto& b=fleet.boats[j];
-  if(b.damage.count&&!sleepState[j].sleeping)Hull::Flotsam::hull(b.damage,vessel(j),model(b),b.m.speed,dt,&b.cabins);
+  if(b.damage.count&&(!sleepState[j].sleeping||Hull::Flotsam::attached(b.damage)))Hull::Flotsam::hull(b.damage,vessel(j),model(b),b.m.speed,dt,&b.cabins);
   if(Hull::Flotsam::count&&!Hull::sunk(b.damage))Hull::Flotsam::wake(model(b),vessel(j),b.m.speed,dt);
  }
  if(!merseyMode)Thames::publish();

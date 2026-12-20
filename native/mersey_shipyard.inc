@@ -9,7 +9,7 @@ constexpr float length[]={4.8f,5,16.7f,14.65f,9.5f,22,71,60,14};
 constexpr float beam[]={1.46f,1.47f,4.35f,3.75f,3.53f,5.3f,12.06f,10.03f,3.75f};
 constexpr float height[]={1.72f,2.03f,5.77f,6.44f,6.71f,7.13f,29,20,8.5f};
 constexpr float mass[]={.68f,.76f,1.52f,1.91f,2.1f,3.1f,9,8,1.78f};
-constexpr int limit=22000;
+constexpr int limit=28000;
 // Model slots are independent from hydrodynamic classes. Both liners
 // use the same hold, helm, draft and steering specifications.
 constexpr int oceanCount=4;
@@ -29,7 +29,19 @@ static V bridge(int type){return type==8?V{5.2f,3.11f,0}:type==6?V{37,20.12f,0}:
 constexpr U white=0xf6f2df,cream=0xe7debf,blue=0x123552,red=0xad4131,ochre=0xe2a645,
  grey=0x56606a,slate=0x263545,iron=0x34414b,teak=0xac7647,walnut=0x673f2b,brass=0xd9ae5f,
  aqua=0x178889,sea=0x336075,ink=0x132434,glass=0x7da7b6,lampGlass=0xffdb92;
+// The partition and flood door share one station selection.
+static bool connectedSuite(bool period,float x){
+ return period?(int((x+51)/6)%2==1):x==-30;
+}
 struct Yard {
+ void suiteWall(float x,float y,int s,bool period){
+  float edge=period?11.88f:9.99f,h=period?3.19f:3.24f;
+  auto wall=[&](float a,float b,float base){
+   box(x-2.96f,y+base,s*(a+b)*.5f,.12f,h-base,b-a,cream,6);
+  };
+  if(!connectedSuite(period,x)){wall(2.55f,edge,0);return;}
+  wall(2.55f,7.88f,0);wall(7.88f,9.48f,2.32f);wall(9.48f,edge,0);
+ }
  int k;
  void box(float x,float y,float z,float l,float h,float w,U c,U mat=4){
   auto& a=ocean[k];
@@ -173,7 +185,9 @@ void Yard::liner(){
     }
     box(x,y+3.11f,s*5.57f,1.41f,.117f,.47f,lampGlass,lamp);
     if(d<2){
-     if(d==1&&j>=-5&&j<=-2){
+     if(d==1&&j>=0&&j<=2){
+      ballroom(x,y,s,j,false);
+     }else if(d==1&&j>=-5&&j<=-2){
       // Saloon bar, brass foot rail, backlit shelves, stools and bottles.
       box(x,y,s*6.91f,6,1.1f,.88f,walnut,6);
       box(x,y+1.1f,s*6.91f,6,.11f,1.03f,brass);
@@ -200,20 +214,20 @@ void Yard::liner(){
      if(j%2)box(x-2.92f,y,s*2.43f,.37f,3.23f,.37f,white);
     }else{
      // A real doorway from the centre passage into each suite.
-     box(x-2.96f,y,s*5.76f,.12f,3.24f,8.42f,cream,6);
-     box(x-1.8f,y,s*1.56f,2.4f,3.24f,.14f,cream,6);
-     box(x+1.8f,y,s*1.56f,2.4f,3.24f,.14f,cream,6);
-     box(x,y+2.31f,s*1.56f,1.2f,.93f,.15f,teak,6);
-     box(x+.99f,y+1.49f,s*1.467f,.51f,.26f,.035f,brass);
+     suiteWall(x,y,s,false);
+     box(x-1.9f,y,s*2.55f,2.2f,3.24f,.14f,cream,6);
+     box(x+1.9f,y,s*2.55f,2.2f,3.24f,.14f,cream,6);
+     box(x,y+2.31f,s*2.55f,1.6f,.93f,.15f,teak,6);
+     box(x+.99f,y+1.49f,s*2.457f,.51f,.26f,.035f,brass);
      bunk(x-1.2f,y,s*4.3f,s,j+8+d);
-     box(x+2.16f,y,s*3,.97f,2.42f,2.47f,teak,6);
-     box(x+1.64f,y+1,s*2.9f,.064f,.33f,.059f,brass);
+     box(x+2.16f,y,s*3.75f,.97f,2.42f,2.12f,teak,6);
+     box(x+1.64f,y+1,s*3.65f,.064f,.33f,.059f,brass);
      box(x+2.42f,y+.72f,s*6.01f,.81f,.1f,2.6f,walnut,6);
      box(x+2.76f,y+1.08f,s*6.04f,.08f,.77f,1.27f,ink,7);
      box(x+2.7f,y+1.15f,s*6.04f,.04f,.63f,1.1f,sea,7);
      seat(x+1.6f,y,s*6,1,aqua);
      box(x,y+.012f,s*7.92f,4.5f,.016f,1.85f,0x435c70,6);
-     seat(x-1.97f,y,s*7.94f,1,blue,1.65f);
+     seat(x-1.97f,y,s*(connectedSuite(false,x)?6.58f:7.94f),1,blue,1.65f);
     }
    }
   }

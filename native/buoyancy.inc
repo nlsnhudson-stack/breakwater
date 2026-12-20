@@ -253,6 +253,14 @@ static void step(Damage& d,int vessel,float dt,Cabin::Load cabins={},bool wreck=
   float rise=(contents(d,type)+cabins.volume)/area;
   if(rise<=deck[type]||d.depth<deck[type])damp(d.depth,d.down,rise);
   else{d.down+=h*(9.81f*(rise-deck[type])/rise-.175f*d.down*ab(d.down));d.depth+=d.down*h;}
-  if(d.depth>MarineKit::height[type]+beam*ab(sinf(d.list))+half*ab(sinf(d.trim))+.65f){d.gone=1;d.engine=1;return;}
+  if(d.depth+half+beam+6.f>=-bed){
+   float low=lowestPanel(m,Frame(d),-1);
+   if(low<=bed){
+    d.depth-=bed-low;d.down=0;
+    if(d.depth>MarineKit::height[type]+beam*ab(sinf(d.list))+half*ab(sinf(d.trim))+.65f){
+     d.gone=1;d.engine=1;d.rollRate=d.trimRate=0;return;
+    }
+   }
+  }
  }
 }

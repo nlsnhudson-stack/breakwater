@@ -63,28 +63,28 @@ struct Meridian : Yard {
      float a=x+d*1.35f,z=side*breadth(a);
      port(a,y+1.58f,z+.012f*side,side,(j+side)%4?sky:pearl);
      port(a,y+1.58f,z-.245f*side,-side,glass);
-     box(x+1.87f*d,y,1.72f*side,2.26f,3.19f,.15f,oak,6);
-     box(x+1.87f*d,y+.11f,1.626f*side,2.07f,.91f,.05f,mahog,6);
-     box(x+.76f*d,y,1.71f*side,.112f,2.49f,.26f,lintel,6);
+     box(x+1.87f*d,y,2.55f*side,2.26f,3.19f,.15f,oak,6);
+     box(x+1.87f*d,y+.11f,2.456f*side,2.07f,.91f,.05f,mahog,6);
+     box(x+.76f*d,y,2.54f*side,.112f,2.49f,.26f,lintel,6);
     }
-    box(x,y+2.4f,side*1.72f,1.54f,.79f,.18f,mahog,6);
-    box(x,y+2.56f,side*1.61f,.72f,.27f,.065f,brass);
-    box(x-2.96f,y,side*6.66f,.12f,3.19f,9.98f,cream,6);
+    box(x,y+2.4f,side*2.55f,1.54f,.79f,.18f,mahog,6);
+    box(x,y+2.56f,side*2.44f,.72f,.27f,.065f,brass);
+    suiteWall(x,y,side,true);
     bunk(x-1.14f,y,side*6.11f,side,j+10);
-    box(x+2.31f,y,side*3.29f,1.19f,2.61f,2.34f,mahog,6);
-    box(x+1.69f,y+1.12f,side*3.12f,.089f,.29f,.08f,brass);
+    box(x+2.31f,y,side*3.75f,1.19f,2.61f,2.14f,mahog,6);
+    box(x+1.69f,y+1.12f,side*3.65f,.089f,.29f,.08f,brass);
     box(x+2.34f,y,side*6.6f,1.07f,.93f,2.16f,oak,6);
     box(x+2.30f,y+.93f,side*6.6f,1.19f,.114f,2.23f,bone);
     box(x+2.21f,y+1.044f,side*6.6f,.71f,.047f,1.11f,glass,5);
     box(x+2.77f,y+1.044f,side*6.6f,.16f,1.326f,1.34f,brass);
     box(x+2.676f,y+1.28f,side*6.6f,.043f,1.01f,1.17f,sky,5);
     box(x,y,side*8.71f,4.68f,.023f,2.39f,j%3?claret:moss,6);
-    seat(x-1.81f,y,side*9.8f,1,moss,1.41f);
+    seat(x-1.81f,y,side*10.38f,1,moss,1.41f);
     box(x+.91f,y,side*10.18f,1.75f,.56f,.94f,mahog,6);
     for(int d=-1;d<=1;d+=2)box(x+.91f+.6f*d,y+.56f,side*10.18f,.086f,.026f,.94f,brass);
     pendant(x,y,side*4.1f);
    }
-   box(42,yCabin,side*6.66f,.12f,3.19f,9.98f,cream,6);
+   box(42,yCabin,side*7.215f,.12f,3.19f,9.33f,cream,6);
    for(int end=-1;end<=1;end+=2){
     float x=end==1?44.88f:-53.88f;
     box(x,yCabin,side*6.42f,.2f,3.19f,10.6f,soot);
@@ -140,7 +140,9 @@ struct Meridian : Yard {
     box(p,y+3.02f,s*w*.5f,.195f,.17f,w,oak,6);
     pendant(x,y,s*(upper?4.25f:5.67f));
     if(!upper){
-     if(j>=-4&&j<=4){
+     if(j>=1&&j<=3){
+      ballroom(x,y,s,j-1,true);
+     }else if(j>=-4&&j<=4){
       U table=ocean[this->k].count;
       mess(x,y,s*4.03f,claret);
       mess(x,y,s*7.53f,moss);
@@ -278,6 +280,7 @@ struct Meridian : Yard {
    // Skylights between the exhaust casings. A continuous 1.5 m pass
    // remains outside their coamings and inside the davits.
    for(int j=0;j<3;j++){
+    if(!j)continue; // Stair landing in place of the aft skylight.
     float x=-22+18*j;
     box(x,15,s*1.46f,5.81f,.57f,2.92f,mahog,6);
     for(int r=0;r<4;r++){
@@ -298,7 +301,18 @@ struct Meridian : Yard {
  }
  void bridge(){
   // Raised wheelhouse above a chart store with open side passages.
-  box(36,15,0,10.81f,3.19f,9.46f,bone);
+  // Open stair lobby flanked by chart lockers.
+  for(int s=-1;s<=1;s+=2){
+   box(36,15,s*4.64f,10.81f,3.19f,.18f,bone);
+   box(36,15,s*4.11f,9,.95f,.85f,mahog,6);
+   box(36,15.95f,s*4.11f,9,.08f,.9f,oak,6);
+   for(int j=-4;j<=4;j++){
+    box(36+j,15.09f,s*3.67f,.94f,.78f,.05f,oak,6);
+    box(36+j,15.63f,s*3.61f,.23f,.06f,.08f,brass);
+    box(36+j,16.03f,s*4.04f,.69f,.035f,.54f,j%2?cream:sky,7);
+   }
+  }
+  box(41.32f,15,0,.16f,3.19f,9.46f,bone);
   box(36,18.19f,0,12.04f,.21f,21.83f,teak,6);
   box(36,21.34f,0,11.54f,.21f,17.31f,bone);
   for(int s=-1;s<=1;s+=2){

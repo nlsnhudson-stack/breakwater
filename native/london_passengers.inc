@@ -302,13 +302,27 @@ static void drift(Person& p,int j){
   w.fallSpeed=mn(19.f,w.fallSpeed+9.81f/60.f);
   move.y=-w.fallSpeed/60.f;
  }
+ // Resolve gravity along the deck axes so a blocked normal component
+ // still leaves the downhill component free to move.
+ if(!w.wet&&!w.free){
+  H::Frame f(d,w.anchor.x);
+  V local=f.undo(M::relative(b,move));
+  int steps=1+int(len(local)/.063f);
+  for(int n=0;n<steps;n++)for(int axis=0;axis<3;axis++){
+   V part=axis==0?V{0,local.y,0}:axis==1?V{local.x,0,0}:V{0,0,local.z};
+   V q=w.centre+M::xyz(b,f.turn(part))/float(steps);
+   if(clear(q,w.dir,w.tilt))w.centre=q;
+   else if(!axis&&M::OnDeck::walkable(f))w.fallSpeed=0;
+  }
+  move={};
+ }
  int steps=1+int(len(move)/.063f);
  for(int step=0;step<steps;step++)for(int k=0;k<3;k++){
   V q=w.centre;
   if(!k)q.y+=move.y/steps;
   else if(k==1)q.x+=move.x/steps;
   else q.z+=move.z/steps;
-  if(clear(q,w.dir,w.tilt)&&(!w.free||M::Helm::thames(q)))w.centre=q;
+  if(q.y>=H::seaBed()+.24f&&clear(q,w.dir,w.tilt)&&(!w.free||M::Helm::thames(q)))w.centre=q;
   else if(!k&&!w.wet)w.fallSpeed=0;
  }
  if(!w.free){
@@ -382,7 +396,7 @@ static void step(){
     Person& p=a.people[i];
     if(p.alive){
      bool wet=M::at(b,p.foot).y<=M::waterAt(j,p.foot)+.08f;
-     if(wet||(changed&&!fresh&&(!a.open(a.index(p.foot))||!M::OnDeck::standing(v,d,p.foot))))
+     if(wet||!M::OnDeck::walkable(H::Frame(d,p.foot.x))||(changed&&!fresh&&(!a.open(a.index(p.foot))||!M::OnDeck::standing(v,d,p.foot))))
       beginBody(p,b,wet);
     }
     if(p.body.active){drift(p,j);continue;}

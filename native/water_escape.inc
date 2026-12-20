@@ -72,7 +72,7 @@ static bool takeFooting(int seat,int j,V foot){
   else M::board(j);
   M::fleet.seat.walk=w;M::follow();
  }
- M::OnDeck::motion[seat].grounded=true;
+ M::OnDeck::motion[seat]={{},true};
  lastFallEye06[seat]=user.eye;notice("On deck");return true;
 }
 // A step from the quay or the downward sweep of a jump. No search
@@ -137,7 +137,7 @@ static WetFooting deckFooting(int j,V eye,float stance,bool landing){
  if(top< -400)return {};
  V foot={p.x,top,p.z};
  if(M::at(b,foot).y<M::waterAt(j,foot+V{0,.04f,0})-wadeDepth||
-    M::Hull::Cabin::blocked(b.cabins,v,foot)||!M::OnDeck::standing(v,b.damage,foot,0,true,false))
+    M::Hull::Cabin::blocked(b.cabins,v,foot)||!M::OnDeck::standing(v,b.damage,foot,.21f,true,false))
   return {};
  return {j,foot,M::at(b,foot+V{0,1.61f,0}),true};
 }
@@ -148,7 +148,8 @@ static bool supportStroke(int seat,Swimmer& s,const WetFooting& contact,float dt
  if(remaining>advance){
   user.eye+=rise*(advance/remaining);
   s.stance=mx(swimRadius,(contact.ship<0?walkEye:1.61f)-remaining+advance);
-  s.jumping=false;s.launch=s.kick=s.velocity.y=0;
+  s.jumping=false;s.launch=s.kick=s.velocity.y=user.vy=0;
+  if(contact.ship>=0)s.velocity={};
   s.riding=contact.ship>=0;
   return false;
  }
@@ -205,7 +206,7 @@ static bool stroke(int seat,float dt,V wish,bool fast,bool jump,float kick){
     if(x*x+y*y+z*z<swimRadius*swimRadius)return false;
    }
   }
-  return q.y>=datum()-220.f&&!overlap(q,{swimRadius,swimRadius,swimRadius});
+  return q.y>=M::Hull::seaBed()+swimRadius&&!overlap(q,{swimRadius,swimRadius,swimRadius});
  };
  float waterEye=localWater+sprayEye+(localWater==datum()?.72f:.06f)*swell(user.eye,simTick/60.f);
  if(localWater< -300)waterEye=user.eye.y-1.5f;
@@ -242,6 +243,21 @@ static bool stroke(int seat,float dt,V wish,bool fast,bool jump,float kick){
   (axis==0?q.x:axis==1?q.z:q.y)+=moveAxis/steps;
   if(clear(q))user.eye=q;
   else{
+   // Roll up a submerged nosing only when the adjacent tread really
+   // supports us. Limit the lift per stroke and sweep both positions.
+   if(boat&&axis!=2&&!s.jumping&&dive>=-.08f&&input>.05f){
+    V local=M::Hull::local(damage,M::relative(*boat,q-boat->m.p));
+    M::Hull::Frame slope(damage,local.x);
+    if(M::OnDeck::walkable(slope)){
+     V up=M::xyz(*boat,slope.turn({0,1,0}));
+     V ahead=q+norm(wish)*swimRadius;
+     auto tread=deckFooting(s.hull-1,ahead+up*.21f,s.stance,false);
+     if(tread.found&&tread.foot.y<=local.y-swimRadius+.211f){
+      V lift=up*(2.35f*dt/(2*steps));
+      if(clear(user.eye+lift)){user.eye+=lift;dy=verticalCarry;user.vy=0;continue;}
+     }
+    }
+   }
    // A rising head glances off the lip. Slide tangentially by at
    // most the current substep, without searching for a landing.
    if(boat&&axis==2&&moveAxis>0&&s.jumping&&input>.05f){

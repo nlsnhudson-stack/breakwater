@@ -33,9 +33,10 @@ static bool fragment(const Damage& d,const Piece& q,V at,V h,V speed,float yaw,U
  if(!floats(q))return false;
  auto* a=spawn(at,h,speed,yaw,q.rgb,q.mat,seed);
  if(!a)return false;
- if(at.y<seaLevel()){
-  a->v=a->v*.23f;a->parent=&d;a->section=q.p.x;
- }
+ // A piece can be above the outside sea at release, or below it
+ // in a dry room. Always resolve its compartment before buoyancy.
+ a->parent=&d;a->section=q.p.x;a->local=q.p;a->held=true;
+ a->enclosed=true;a->pool=-500;
  return true;
 }
 static void chips(U first,U last){
@@ -112,7 +113,12 @@ static void step(float dt){
   float t=a.phase+a.age;
   float chop=.044f*sinf(2.1f*t+.13f*a.p.x)+.024f*cosf(3.3f*t+.25f*a.p.z);
   float depth=(a.enclosed?a.pool:level+chop)-a.p.y;
-  if(a.enclosed&&depth< -a.h.y)a.wet=false;
+  float extent=a.h.y;
+  if(a.parent){
+   Frame f(*a.parent,a.section);
+   extent=ab(f.s)*a.h.x+ab(f.c*f.a)*a.h.y+ab(f.c*f.b)*a.h.z;
+  }
+  if(depth< -extent)a.wet=false;
   if(!a.wet&&depth>-a.h.y*.44f){
    a.wet=true;
    if(a.v.y<0)a.v.y*=.33f;
@@ -124,7 +130,7 @@ static void step(float dt){
   }else{
    float drag=depth>.32f?2.35f:1.41f;
    // The foam seat rides above the water on a partly immersed plinth.
-   float trim=a.pieces==3?.16f:-.12f*a.h.y;
+   float trim=a.pieces==3?mn(.16f,.4f*extent):-.12f*extent;
    float force=clamp((depth+trim)*21,-9.81f,3.81f);
    a.v.y+=(force-a.v.y*(depth>.21f?2.09f:4.85f))*dt;
    // Neighbouring pieces share a downstream current. A different eddy
@@ -250,6 +256,11 @@ static void collect(Skin& m,const Damage& d,Model model,float speed,const Cabin:
   keep++;
  }
  m.n=keep;
+ if(keep!=before)supports(m);
+}
+static bool attached(const Damage& d){
+ for(int i=0;i<count;i++)if(items[i].parent==&d)return true;
+ return false;
 }
 static void hull(const Damage& d,int vessel,Model model,float speed,float dt,const Cabin::Water* cabins=nullptr){
  bool submerged=d.depth>.21f||ab(d.list)>.16f||parted(d)||sunk(d);
@@ -265,7 +276,20 @@ static void hull(const Damage& d,int vessel,Model model,float speed,float dt,con
   doors.leaf[doors.count++]={p,h};
  });
  for(int i=0;i<count;i++){
-  auto& a=items[i];if(a.parent!=&d)continue;
+  auto& a=items[i];
+  // An outside chip can wash in through a breach or be overtaken by
+  // the hull. Transfer it before it can bob on the sea inside a room.
+  if(!a.parent&&large(type)){
+   V diff=a.p-model.p;
+   if(dot(diff,diff)>125*125)continue;
+   V p=local(d,{dot(model.f,diff),diff.y,dot(model.r,diff)});
+   float level;
+   if(!interiorWater(d,vessel,cabins,p,model.p.y,level))continue;
+   a.parent=&d;a.section=p.x;a.local=p;a.held=true;
+   a.enclosed=true;a.pool=level;
+   if(a.p.y-a.h.y>level){a.wet=false;a.v.y=mn(0,a.v.y);}
+  }
+  if(a.parent!=&d)continue;
   index(m);
   Frame frame(d,a.section);
   V delta=a.p-model.p;
@@ -276,6 +300,13 @@ static void hull(const Damage& d,int vessel,Model model,float speed,float dt,con
   move(a,m,change,&doors);
   a.p=world(model,frame.at(a.local));
   a.enclosed=interiorWater(d,vessel,cabins,a.local,model.p.y,a.pool);
+  if(a.enclosed){
+   float extent=ab(frame.s)*a.h.x+ab(frame.c*frame.a)*a.h.y+ab(frame.c*frame.b)*a.h.z;
+   if(a.p.y-extent>a.pool){
+    if(a.wet)a.v.y=mn(a.v.y,0);
+    a.wet=false;
+   }
+  }
   a.bank=frame.roll;a.pitch=frame.trim;a.yaw=model.yaw;
   V edge=Phys::mag(a.local)-a.h;
   if(edge.x>MarineKit::length[type]+.12f||edge.z>MarineKit::beam[type]+.12f||

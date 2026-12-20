@@ -41,9 +41,12 @@ static void schedule(){
   if(resting[j]&&(!wreck(j)||!OnDeck::ocean(v)))continue;
   if(s.cuts!=d.count){
    s={};s.cuts=d.count;
+  }
+  // Re-sample terrain as a sinking vessel drifts off the shelf.
+  if(!resting[j]){
    float level=Helm::waterline();
-   float floor=floorY({b.m.p.x,level-4,b.m.p.z},180);
-   s.bed=floor<level-180?-82.f:floor-b.m.p.y;
+   float floor=floorY({b.m.p.x,level-4,b.m.p.z},82);
+   s.bed=mx(Hull::seaBed(),floor)-b.m.p.y;
   }
   bool occupied=pilot()==j||ShipGuest::slot()==j;
   if(s.sleeping){

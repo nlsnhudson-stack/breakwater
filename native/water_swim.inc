@@ -61,7 +61,7 @@ static void enter(int seat,V velocity,float speed){
  s={};s.wet=true;s.entry=p;s.impact=clamp(speed*.077f,.18f,1);
  s.velocity=velocity*(mn(1,3.3f/mx(.01f,len(velocity))));
  // Let the first part of the fall carry through the surface.
- user.v=0;user.vy=-clamp(speed*.55f,1.3f,7.5f);user.grounded=false;
+ user.v=0;user.vy=-clamp(speed*.55f,0.f,7.5f);user.grounded=false;
  fallMotion06[seat]={};walkEase06[seat]=0;s.eye=lastFallEye06[seat]=user.eye;
  if(speed>1)notice(seat?"Swim    /    U   Rise or jump":"Swim    /    Shift   Fast     Space   Rise or jump");
 }

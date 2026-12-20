@@ -79,8 +79,16 @@ void bridgeRoom(float x,float y,float w,float depth){
 // Framed doors, brass catches, ceiling coves, bed runners and a
 // recessed seascape on the partition opposite the writing desk.
 void cabinTrim(float x,float y,int s,bool period,int id){
- float z=s*(period?1.72f:1.56f),a=period?.76f:.6f;
+ float z=s*2.55f,a=period?.76f:.8f;
  U trim=period?brass:walnut;
+ // A packing bench, strapped case and personal effects in every cabin.
+ float bag=x+.42f,bay=s*(period?10.18f:7.89f);
+ if(!period)box(bag,y,bay,1.16f,.43f,.66f,walnut,6);
+ float base=y+(period?.56f:.43f);
+ box(bag,base,bay,.93f,.32f,.56f,id%3?tan:navy,6);
+ for(int i=-1;i<=1;i+=2)box(bag+i*.32f,base,bay,.055f,.33f,.57f,trim,6);
+ box(bag,base+.13f,bay-s*.31f,.24f,.064f,.08f,brass);
+ if(period)journal(x+2.14f,y+1.044f,s*5.83f,id%2?ruby:navy);
  for(int d=-1;d<=1;d+=2){
   if(!period)box(x+d*a,y,z,.097f,2.31f,.259f,trim,6);
   box(x+d*1.81f,y+.08f,z-s*.091f,2.24f,.122f,.068f,trim,6);
@@ -97,10 +105,10 @@ void cabinTrim(float x,float y,int s,bool period,int id){
  box(x-1.17f,y+.751f,s*(bz+.765f),1.72f,.025f,.036f,brass,6);
  box(x-1.17f,y+.751f,s*(bz+.901f),1.72f,.025f,.036f,brass,6);
  float door=x+(period?1.709f:1.64f);
- box(door,y+.041f,s*3.08f,.052f,2.25f,1.996f,period?walnut:0x825138,6);
+ box(door,y+.041f,s*3.75f,.052f,2.25f,1.996f,period?walnut:0x825138,6);
  for(int d=-1;d<=1;d+=2){
-  box(door-.034f,y+.108f,s*(3.08f+d*.48f),.047f,2.096f,.893f,teak,6);
-  box(door-.086f,y+.96f,s*(3.08f+d*.105f),.086f,.267f,.049f,brass);
+  box(door-.034f,y+.108f,s*(3.75f+d*.48f),.047f,2.096f,.893f,teak,6);
+  box(door-.086f,y+.96f,s*(3.75f+d*.105f),.086f,.267f,.049f,brass);
  }
  if(!period){
   // Fluted bed surround and full-length cabin curtains.
@@ -140,6 +148,33 @@ void ceilingBay(float x,float y,bool period){
   }
  }
 }
+// Inlaid parquet with a banquette perimeter and a small piano stage.
+void ballroom(float x,float y,int s,int bay,bool period){
+ U upholstery=period?ruby:navy;
+ for(int i=0;i<8;i++)
+  box(x-2.625f+i*.75f,y,s*5.26f,.747f,.035f,4.58f,i%2?0xc28c54:0xb67e4a,6);
+ for(int i=-1;i<=1;i+=2)box(x,y+.035f,s*(5.26f+i*2.19f),6,.009f,.055f,brass);
+ if(bay==1&&s>0){
+  box(x,y,8.18f,5.5f,.17f,1.92f,walnut,6);
+  box(x,y+.17f,8.52f,2.38f,1.26f,.63f,ink,6);
+  box(x,y+.86f,8.04f,2.37f,.14f,.43f,walnut,6);
+  for(int i=0;i<32;i++){
+   float a=x+(i-15.5f)*.068f;
+   box(a,y+1,8.04f,.065f,.031f,.4f,cream,6);
+   if(i%7!=2&&i%7!=6)box(a+.033f,y+1.031f,8.12f,.04f,.045f,.23f,ink,6);
+  }
+  box(x,y+.17f,7.53f,.96f,.48f,.45f,upholstery,6);
+ }else{
+  box(x,y,s*8.49f,5.36f,.48f,.84f,upholstery,6);
+  box(x,y+.48f,s*8.84f,5.36f,.67f,.2f,upholstery,6);
+  for(int i=-1;i<=1;i++){
+   float a=x+i*1.78f;
+   box(a,y,s*7.58f,.14f,.65f,.14f,brass);
+   box(a,y+.65f,s*7.58f,.75f,.07f,.71f,walnut,6);
+   cup(a,y+.72f,s*7.58f,cream);
+  }
+ }
+}
 void modernRooms(){
  bridgeRoom(36,18.4f,9.33f,12);
  for(int j=-7;j<=6;j++){
@@ -149,7 +184,7 @@ void modernRooms(){
   for(int s=-1;s<=1;s+=2){
    for(int d=0;d<=1;d++){
     float y=11.6f+d*3.4f;
-    if(j>=-4&&j<=4)cabinTrim(x,y,s,false,j+7+d);
+    cabinTrim(x,y,s,false,j+7+d);
     box(x+2.853f,y,s*6.04f,.291f,1.705f,.658f,walnut,6);
    }
    box(x,4.8f,s*.756f,6,.023f,1.512f,navy,6);
@@ -383,7 +418,9 @@ void periodRooms(){
   }
  }
 }
+#include "liner_service.inc"
 void furnish(){
+ if(k==0||k==3)serviceDeck(k==3);
  if(k==0)modernRooms();
  else if(k==1)workRooms();
  else if(k==2)trawlerRooms();

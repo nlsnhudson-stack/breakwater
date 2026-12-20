@@ -10,6 +10,32 @@ constexpr float authoredDeck[]={.68f,.68f,1.50f,1.16f,1.57f,1.62f,4.8f,4.f,1.45f
 constexpr float deck[]={.68f,.68f,1.50f,1.16f,1.57f,1.62f,4.8f-drop(6),4.f-drop(7),1.45f};
 static bool large(U type){return type==6||type==7;}
 static float seaLevel(){return merseyMode?merseyOrigin.y-1.19f:-4.f;}
+static float seaBed(){return seaLevel()-82.f;}
+// World-anchored silt tiles. Keep the bearing surface continuous under
+// long hulls. Gravel and ripples are shallow surface dressing only.
+static void drawBed(){
+ if(camera.eye.y>seaLevel()+2.f)return;
+ int cx=int(fl(camera.eye.x/24)),cz=int(fl(camera.eye.z/24));
+ float y=seaBed();
+ for(int i=-12;i<=12;i++)for(int j=-12;j<=12;j++){
+  int x=cx+i,z=cz+j;
+  V p={(x+.5f)*24,y-1,(z+.5f)*24};
+  V delta=p-camera.eye;
+  if(!inView(delta,19,dot(delta,delta)))continue;
+  U seed=U(x)*73856093u^U(z)*19349663u;
+  auto noise=[&](){seed=seed*1664525u+1013904223u;return float(seed>>8)/16777216.f;};
+  U sand=0x676754+U(noise()*6)*0x010101;
+  emit({p,{12,1,12},sand,1,0,0});
+  if(i*i+j*j>36)continue;
+  for(int k=0;k<23;k++){
+   float a=p.x+23*(noise()-.5f),b=p.z+23*(noise()-.5f);
+   float size=.04f+.21f*noise();
+   bool rock=k%4==0;
+   V h=rock?V{size,.39f*size,.83f*size}:V{.6f+2*noise(),.012f+.009f*noise(),.07f+.3f*noise()};
+   emit({{a,y,b},h,rock?0x494c44u:k%2?0x76725cu:0x595f50u,1,.27f+.35f*noise(),0});
+  }
+ }
+}
 struct Cut {
  int16_t x,y,z,r; // 1/256 metre
  V point()const{return V{float(x),float(y),float(z)}*(1.f/256);}
@@ -330,9 +356,9 @@ static V minimum(V a,V b){return {mn(a.x,b.x),mn(a.y,b.y),mn(a.z,b.z)};}
 static V maximum(V a,V b){return {mx(a.x,b.x),mx(a.y,b.y),mx(a.z,b.z)};}
 static bool touches(Piece p,Piece q){
  V delta=p.p-q.p,h=p.h+q.h;
- // The original lifeboat davits and ceiling fittings have clearance
- // around their mounts. Allow that clearance while following a support.
- constexpr float gap=.265f;
+ // Only exterior rigging needs loose mounting tolerance. A gap under
+ // a cabin fitting must break the support chain when its shelf is lost.
+ float gap=mx(p.p.y,q.p.y)>17.f||mx(ab(p.p.z),ab(q.p.z))>10.f?.265f:.024f;
  return ab(delta.x)<=h.x+gap&&ab(delta.y)<=h.y+gap&&ab(delta.z)<=h.z+gap;
 }
 // Follow load paths from the largest piece of keel. Rails, masts, glazing,
@@ -613,6 +639,18 @@ static bool hit(Damage& d,int vessel,V point,float radius,bool wreck=false){
 }
 #include "marine_geometry.inc"
 #include "cabin_water.inc"
+// Resolve the actual lowest surviving point, including a capsized
+// superstructure or an independently rotating half of a broken hull.
+static float lowestPanel(const Skin& m,const Frame& f,int half){
+ float low=1.e6f;
+ for(int i=0;i<m.n;i++){
+  auto& q=m.part[i];
+  if(half>=0&&int(q.p.x>=m.seam)!=half)continue;
+  float span=ab(f.s)*q.h.x+ab(f.a*f.c)*q.h.y+ab(f.b*f.c)*q.h.z;
+  low=mn(low,f.at(q.p).y-span);
+ }
+ return low;
+}
 #include "hydrostatics.inc"
 static bool coveredDeck(int v,V p){
  p.y=deck[MarineKit::craft(v).type];
@@ -689,16 +727,24 @@ static void shed(const Damage& d,int vessel,Model model,float speed,const Cabin:
   float extent=mx(q.h.x,mx(q.h.y,q.h.z));
   V h=q.h*mn(1,(.29f+mn(1.4f,r*.33f)*w)/mx(.01f,extent));
   V vel=model.f*(speed*.78f)+direction*(2.6f+2.1f*v+mn(r,4))+V{0,1.5f+v,0};
-  float t=(vel.y+__builtin_sqrtf(mx(0,vel.y*vel.y+19.62f*(at.y-sea))))/9.81f;
-  if(at.y<sea-.13f)t=0;
+  float pool;
+  bool enclosed=interiorWater(d,vessel,cabins,q.p,model.p.y,pool);
+  float t=(vel.y+__builtin_sqrtf(mx(0,vel.y*vel.y+19.62f*(at.y-pool))))/9.81f;
+  if(at.y<pool-.13f)t=0;
   // An underwater offcut that does not float starts sinking right here.
   // Do not send it through a deck to the surface splash animation.
-  if(!Flotsam::fragment(d,q,at,h,vel,model.yaw,seed))
-   flakes[(cursor++)%768]={&d,at,h,vel,model.yaw,(u-.47f)*12,clockTime,sea,mx(t,0),q.rgb,q.mat&255};
+  if(!Flotsam::fragment(d,q,at,h,vel,model.yaw,seed)&&!enclosed)
+   flakes[(cursor++)%768]={&d,at,h,vel,model.yaw,(u-.47f)*12,clockTime,pool,mx(t,0),q.rgb,q.mat&255};
   if(i<5)puff({at,.25f,q.rgb,PuffVisualOnly|(q.mat&255),vel});
  }
 }
-static void flotsam(const Damage& d){
+static void flotsam(const Damage& d,int vessel,Model model,const Cabin::Water* cabins){
+ auto inside=[&](V p){
+  V delta=p-model.p;
+  V q=local(d,{dot(model.f,delta),delta.y,dot(model.r,delta)});
+  float level;
+  return interiorWater(d,vessel,cabins,q,model.p.y,level);
+ };
  for(auto& f:flakes){
   if(f.key!=&d)continue;
   float life=clockTime-f.at,wet=life-f.splash;
@@ -707,13 +753,14 @@ static void flotsam(const Damage& d){
   if(f.p.y<f.sea-.13f){
    if(wood)continue; // The buoyant pool is full.
    V p=f.p+f.v*(life/(1+life*4))-V{0,1.35f*life,0};
+   if(inside(p))continue;
    emit({p,f.h,f.rgb,f.mat,f.yaw+life*f.spin,life*3.2f});
    continue;
   }
   float t=mn(life,f.splash);
   V p=f.p+f.v*t-V{0,4.905f*t*t,0};
   if(wet>=0){
-   p.y=f.sea;
+   p.y=f.sea;if(inside(p))continue;
    if(wet<.44f){
     float wave=wet/.44f;
     for(int k=0;k<4;k++){
@@ -725,6 +772,7 @@ static void flotsam(const Damage& d){
    p+=V{f.v.x,0,f.v.z}*(wet/(1+wet*3));
    p.y+=wood?.07f*sinf(4*wet+f.yaw)-mx(0,wet-6):-.86f*wet;
   }
+  if(inside(p))continue;
   emit({p,f.h,f.rgb,f.mat,f.yaw+t*f.spin,t*3.2f});
  }
 }
@@ -1024,7 +1072,8 @@ static void draw(const Damage& d,int vessel,Model model,float d2,float speed,boo
    }
   }
  }
- if(wreck){flotsam(d);return;}
+ if(d.count)flotsam(d,vessel,model,cabins);
+ if(wreck)return;
  if(broken&&d.age<2.8f&&d2<360*360){
   // Torn fasteners and plating leave the break with the separation impulse.
   for(int i=0;i<38;i++){
@@ -1050,7 +1099,6 @@ static void draw(const Damage& d,int vessel,Model model,float d2,float speed,boo
   }
  }
  if(!d.count)return;
- flotsam(d);
  auto& s=skin(d,vessel);
  // An eddy at each wet breach, followed by a broader patch of aerated
  // water where the deck edge submerges. Keep it on the sea plane.
