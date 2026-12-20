@@ -40,6 +40,9 @@ static U update(Camera cam,float time){
  query(mid,{X*.125f,Y*.125f,Z*.125f},[&](int r){
   auto& b=boxes[r];if(!Terrain::ignore(r))add(b.p,ext(b),b.flags);
  });
+ for(int i=0;i<StudioView::changed;i++){
+  auto& d=StudioView::changes[i];add(d.p,d.h,d.mat);
+ }
  for(int i=0;i<Phys::bodies.n;i++){
   auto& b=Phys::bodies[i];if(!b.asleep&&!b.pinned)continue;
   if(!Phys::together(b.p-mid,b.ext+V{X*.125f,Y*.125f,Z*.125f}))continue;

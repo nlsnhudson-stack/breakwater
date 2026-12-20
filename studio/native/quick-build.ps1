@@ -32,7 +32,12 @@ foreach($pair in @(@('london','map'),@('terrain','terrain'),@('detail','detail')
 Copy-Item -LiteralPath assets/coach.bin -Destination run/coach.bin -Force
 if($refresh -or !(Test-Path shops.inc)){& node directory.cjs;if($LASTEXITCODE){throw 'directory'}}
 New-Item -ItemType Directory -Force run/fonts|Out-Null
-Copy-Item assets/fonts/*.ttf,assets/fonts/*.txt -Destination run/fonts -Force
+Get-ChildItem assets/fonts/*.ttf,assets/fonts/*.txt | ForEach-Object {
+ $dest=Join-Path 'run/fonts' $_.Name
+ if(!(Test-Path -LiteralPath $dest) -or (Get-FileHash -LiteralPath $dest).Hash -ne (Get-FileHash -LiteralPath $_.FullName).Hash){
+  Copy-Item -LiteralPath $_.FullName -Destination $dest -Force
+ }
+}
 $lib=@{
  kernel32='ExitProcess VirtualAlloc VirtualFree GetCommandLineA CreateFileA SetFilePointer GetFileSize ReadFile WriteFile CloseHandle GetModuleHandleA GetModuleFileNameA SetCurrentDirectoryA LoadLibraryA GetProcAddress QueryPerformanceCounter QueryPerformanceFrequency GetLastError CreateThread WaitForSingleObject SetEvent CreateEventA SwitchToThread Sleep GetCurrentThreadId GetCurrentProcessId GetSystemInfo FlushFileBuffers MoveFileExA'
  user32='RegisterClassA CreateWindowExA DefWindowProcA ShowWindow DestroyWindow GetDC ReleaseDC LoadCursorA PeekMessageA TranslateMessage DispatchMessageA GetClientRect GetSystemMetrics GetAsyncKeyState GetCursorPos ScreenToClient GetForegroundWindow SetProcessDPIAware SetWindowTextA SetWindowLongPtrA SetWindowPos AdjustWindowRect ClientToScreen GetKeyState'

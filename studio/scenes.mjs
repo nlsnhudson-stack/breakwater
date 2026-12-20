@@ -9,6 +9,7 @@ export function scene(name,documents){
  const owner=item.owner??extra++
  if(d.scene.includes(owner))throw Error('Two revisions target the same owner. Keep one revision.')
  d.scene.push(owner)
+ if(item.tour){d.tours??={};d.tours[owner]=item.tour}
  const prefix=owner+' / '+item.name+' / '
  for(const [key,r] of Object.entries(item.recipes||{})){
  const instance=owner+'-'+key
@@ -25,6 +26,7 @@ export function single(d,owner){
  const out=project('Asset '+owner)
  out.origin=[box.c[0],box.lo[1],box.c[2]];out.next=d.next
  if(owner<63252)out.owner=owner
+ if(d.tours?.[owner])out.tour=d.tours[owner]
  for(const [key,r] of Object.entries(d.recipes||{}))if(r.owner===owner){
  out.recipes??={};out.recipes[key]={...r,owner:undefined,p:sub(r.p,out.origin),part:r.part?.split(' / ').slice(2).join(' / ')||r.shape}
  }

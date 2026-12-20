@@ -2,3 +2,44 @@
 .list button span.dot{flex:0 0 10px;height:10px}.list button{padding:8px 10px}.list button.on .dot{box-shadow:0 0 0 1px #daf7f1a0}
 #modes.tabs{padding-inline:5px}#modes button{font-size:12px;padding-inline:1px}canvas.ruler{position:static;width:100%;cursor:crosshair;margin:8px 0}.contactSheet{display:grid;grid-template-columns:1fr 1fr;gap:12px}.contactSheet img{cursor:zoom-in}.contactSheet .large{grid-column:1/-1}.contactSheet .large img{cursor:zoom-out}.list details summary{padding:7px;cursor:pointer;color:#bfccd7}.list details button{padding-left:20px}#detail select{white-space:nowrap;text-overflow:ellipsis}
 .list button span.fold{flex:0 0 14px;color:#a8c3cc;font-size:16px;text-align:center}.fold:hover{color:#87fddd!important}.list button{gap:7px}
+
+dialog.architect{width:96vw;max-width:1660px;height:92vh;max-height:95vh;overflow:hidden}
+.architect #body{padding:0;height:calc(100% - 47px)}
+.architect nav{border-bottom:1px solid var(--line)}
+.draught{display:grid;grid-template-columns:202px minmax(300px,1fr) 31%;grid-template-rows:49px minmax(0,1fr) 32px;gap:1px;background:var(--line);height:100%}
+.planbar,.planfoot{display:flex;gap:14px;align-items:center;padding:0 14px;background:#1b2026;grid-column:1/-1}
+.planfoot{justify-content:space-between;font:12px Consolas;white-space:pre;color:#a2b3c3}
+.planbar label{display:flex;align-items:center;gap:6px;margin:0}.planbar input[type=number]{width:75px}
+.planbar input[type=checkbox]{width:16px}
+.planrail,.proof{background:#191e25}
+.planrail{overflow:auto;padding:0 12px;scrollbar-width:thin}
+.planrail label input{margin-top:4px;font-size:13px}.planrail h3{padding:0;min-height:36px}
+#pens{display:grid;gap:4px;grid-template-columns:1fr 1fr;margin-bottom:12px}
+#pens button{font-size:12px;padding:7px 3px}
+.planpad{position:relative;min-width:0;overflow:hidden}
+#drawing{width:100%;height:100%;touch-action:none}
+.proof{display:grid;grid-template-rows:50px 1fr auto;min-height:0;min-width:0}
+#clipplan{width:28%;padding:0}#modelView{min-height:0;overflow:hidden}
+#modelView #stage{width:100%;height:100%}
+#modelView :is(#title,#compass,.hint,#reference){display:none}
+.planread{padding:16px;overflow-wrap:anywhere}
+.planread b{color:#a3f3d9;font:15px Consolas}.planread p{min-height:36px}.planread .row button{flex:1}
+@media(max-width:1250px){.draught{grid-template-columns:182px 1fr 30%}.planbar{gap:7px}.planbar button{padding:6px}}
+
+#nativeImage,#nativeSelection{width:100%;height:100%;pointer-events:none;z-index:1}
+#nativeImage{transform:scaleY(-1)}
+#nativeImage[hidden],#nativeSelection[hidden],#liveTools[hidden]{display:none}
+#liveTools{z-index:3;position:absolute;right:14px;bottom:42px;display:flex;gap:3px;border-radius:7px;padding:3px;background:#11171ee0;box-shadow:0 1px 5px #0006}
+#liveTools button,#liveTools select{padding:5px 8px;font-size:12px;background:#212b34}
+#liveTools button:hover,#liveTools select:hover,#liveTools .on{background:#31494b}
+#nativeState{color:#ffce87}#nativeState.ready{color:#8af2cf}
+.nativeFrame #title,.nativeFrame .hint,.nativeFrame #compass{text-shadow:0 1px 4px #000,0 1px 8px #000;color:white}
+.nativeFrame #title{background:#0e151bc9;padding:9px 12px;left:12px;top:12px;border-radius:5px}
+.nativeFrame .hint{background:#10161b99;padding:6px 2px;bottom:0}
+.nativeFrame #compass{display:none}
+#modelView #liveTools{display:none}
+@media(max-width:1250px){#style{max-width:90px}}
+/* Native pixels and picking share a camera. Only handles are drawn on top. */
+#stage.nativeFrame > canvas:first-of-type{z-index:2}
+#tools{flex-shrink:0}
+@media(max-width:1320px){#tools button{padding-inline:5px}#tools{gap:2px}#slice{min-width:34px;width:65px}}

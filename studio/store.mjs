@@ -1,3 +1,4 @@
+import {excavate,tourData} from './ground.mjs'
 import {packFleet} from './fleet.mjs'
 import fs from 'node:fs'
 import path from 'node:path'
@@ -34,7 +35,7 @@ export function loadBell(owner){
  for(let b of d.blocks)b.p=sub(b.p,d.origin)
  return check(d)
 }
-export function compile(d){
+export function compile(d,rowKeys){
  check(d)
  const scope=new Set(d.scene||[d.owner??63252])
  const owner=d.scene?Math.max(63251,...d.scene)+1:d.owner??63252
@@ -56,6 +57,7 @@ export function compile(d){
  for(const i of ids)if(keys[i]&&!first.has(keys[i]))first.set(keys[i],mapping.get(i))
  for(let j=0;j<n;j++){
  const i=ids[j],src=i!==undefined,a=4+36*i,o=4+36*j,b=src?updates.get(i):extra[j-ids.length]
+ if(rowKeys)rowKeys.push(src?i:count+j-ids.length)
  if(src)data.copy(out,o,a,a+36)
  let taper=src?data.readUInt32LE(base+4*i):0,key=src?keys[i]:0
  if(b){
@@ -69,13 +71,16 @@ export function compile(d){
  if(!Number.isInteger(floor)||floor<0||floor>99)throw Error('Invalid floor')
  out.writeUInt32LE(parseInt(b.color.slice(1),16)+(src?data[a+27]:0)*16777216,o+24)
  out.writeUInt32LE(target*100+floor,o+28)
- out.writeUInt32LE((src?data.readUInt32LE(a+32)&~255:target>=63100?1024:0)+b.mat,o+32)
+ out.writeUInt32LE((src?data.readUInt32LE(a+32)&~255:target>=63100?1024:0)+b.mat+(!src&&b.excavate?0x40000000:0)+(!src&&b.mat===7&&b.lamp?32768:0),o+32)
  taper=b.taper||0;key=b.key||0
  if(key&&owners[key]!==target)throw Error('Invalid component key')
  }
  out.writeUInt32LE(taper,t+4*j);out.writeInt32LE(first.get(key)||0,t+4*(n+j))
  }
- return out
+ return excavate(out,d.blocks.filter(b=>b.excavate).map(b=>{
+ const [x,,z]=add(d.origin,b.p)
+ return [x,z+5376,b.s[0],b.s[2]]
+ }))
 }
 export function slug(name){if(!/^[a-zA-Z0-9][ a-zA-Z0-9._-]{0,75}$/.test(name))throw Error('Use a short filename starting with a letter or digit');return name}
 export function save(d){
@@ -95,13 +100,19 @@ export function png(name,to){
 }
 export const suites=['input','input --studio-local','rooms','motors','collapse','heavy','fire','sound','stream','crush','impacts','bench','bench --walk-only','bench --load-only']
 export async function run(d,mode='view',cam,tag='native',width=1600){
- if(!['view','hit','play','playcheck',...suites].includes(mode)||![1280,1600,1920,3840].includes(width))throw Error('Invalid preset')
+ if(!['view','hit','play','playcheck','tour',...suites].includes(mode)||![1280,1600,1920,3840].includes(width))throw Error('Invalid preset')
  const lock='native/run/studio.lock',f=fs.openSync(lock,'wx')
  try{
  const dir='review/'+slug(tag)+'-'+Date.now();fs.mkdirSync(dir)
  const shot=['view','hit','play','playcheck'].includes(mode)
  let options=shot?'--studio-shot'+(mode==='hit'?' --studio-hit':''):'--bell-'+mode+' --seconds=5'
  if(mode==='play'||mode==='playcheck')options='--studio-'+mode
+ if(mode==='tour'){
+ if(d?.slot!=null)throw Error('Tours require a street property')
+ const route=cam??d?.tour
+ fs.writeFileSync('native/run/tour.dat',tourData(route));fs.writeFileSync(dir+'/tour.json',JSON.stringify(route))
+ options='--studio-tour'
+ }
  if(d){
  if(d.slot!==undefined){const {out,options:args,filename}=packFleet(d);fs.writeFileSync('native/run/'+filename,out);options+=args}else{const pack=compile(d);fs.writeFileSync('native/run/studio.bwpack',pack);options+=' --studio-pack'}
  fs.writeFileSync(dir+'/source.bwproject',JSON.stringify(d))
@@ -114,10 +125,10 @@ export async function run(d,mode='view',cam,tag='native',width=1600){
  fs.writeFileSync('native/run/camera.dat',new Float32Array([...cam.from,...cam.to,cam.lens]));fs.writeFileSync(dir+'/camera.json',JSON.stringify(cam))
  }
  if(mode==='play'){
-  await promisify(execFile)(path.resolve('native/run/StudioFleet.exe'),options.split(' '),{cwd:path.resolve('native/run')})
+  await promisify(execFile)(path.resolve('native/run/StudioFleet06.exe'),options.split(' '),{cwd:path.resolve('native/run')})
   return {dir,pics:[],summary:['Play session ended']}
  }
- const args=['-NoProfile','-ExecutionPolicy','Bypass','-File',path.resolve('native/Test-Native.ps1'),'-Name','StudioFleet','-Label','studio','-Options',options,'-Width',String(width),'-Height',String(width*9/16)]
+ const args=['-NoProfile','-ExecutionPolicy','Bypass','-File',path.resolve('native/Test-Native.ps1'),'-Name','StudioFleet06','-Label','studio','-Options',options,'-Width',String(width),'-Height',String(width*9/16)]
  try{await promisify(execFile)('powershell.exe',args,{windowsHide:true,timeout:460000})}catch(e){
  const path='native/run/profile.log'
  if(fs.existsSync(path))fs.copyFileSync(path,dir+'/profile.log')
@@ -133,7 +144,11 @@ export async function run(d,mode='view',cam,tag='native',width=1600){
  }
  if(!shot){
  const captures=Array.from(log.matchAll(/^CAPTURE bell-([a-zA-Z0-9-]+)\.tga/gm),m=>m[1])
- for(const key of captures.slice(0,4)){png(key,dir+'/'+key+'.png');pics.push(dir+'/'+key+'.png')}
+ for(const key of captures.slice(0,mode==='tour'?80:4)){png(key,dir+'/'+key+'.png');pics.push(dir+'/'+key+'.png')}
+ }
+ if(mode==='tour'){
+ const route=cam??d.tour
+ if(!log.includes('STUDIO TOUR records='+route.length+' errors=0')||pics.length!==route.filter(r=>!r.walk).length)throw Error('Incomplete tour or blocked route • '+dir+'/profile.log')
  }
  const summary=log.split('\n').filter(x=>/BELL READY|STUDIO |BELL SHOT|PASS|fps=|EXIT complete/.test(x)).slice(-12)
  const perf=Array.from(log.matchAll(/BELL PERF stage=(\w+).*? fps=([\d.]+)/g),m=>m[1]+' '+m[2]+' FPS')

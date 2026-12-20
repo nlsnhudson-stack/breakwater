@@ -3,9 +3,9 @@
 namespace AirFit {
 struct Vertex {V p,n;U paint,tag;};
 static_assert(sizeof(Vertex)==32);
-static void classify(const Model& m,B* data){
+static void finishes(const Model& m,B* data,U n){
  auto v=(Vertex*)data;
- for(U j=0;j<m.spec.vertices;j++){
+ for(U j=0;j<n;j++){
   auto& a=v[j];auto& joint=m.joint[a.tag&255];
   U k=joint.parent,c=a.paint,style=a.tag>>8,finish=0;
   if(style==5||style==6)finish=style==5?5:4;
@@ -27,6 +27,10 @@ static void classify(const Model& m,B* data){
   else if(c==0x50f9de||c==0xffb334||c==0x07131b)finish=11;
   a.tag|=finish<<16;
  }
+}
+static void classify(const Model& m,B* data){
+ finishes(m,data,m.spec.vertices);
+ auto v=(Vertex*)data;
  // The exterior pass submits the interior only when the cabin is revealed.
  // Tag the whole interior index span, including lights, rails and ceilings.
  auto ix=(U*)(data+m.spec.vertices*32);

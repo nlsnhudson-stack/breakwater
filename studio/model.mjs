@@ -1,3 +1,4 @@
+import {architecture,stairwell} from './architecture.mjs'
 import {makeComponent,finish,bevel,optimise,sculpt} from './craft.mjs'
 export const materials=['Concrete','Earth','Asphalt','Brick','Steel','Glass','Wood','Prop','Foliage']
 export const palette=['#97948c','#785838','#414651','#ae553c','#30404a','#93d9de','#bc8251','#fff4d0','#537940']
@@ -20,7 +21,7 @@ export function check(d){
 }
 export function find(d,q={}){
  const ids=q.ids&&new Set(q.ids)
- return d.blocks.filter(b=>(!ids||ids.has(b.id))&&['id','part','mat','color','floor','key','owner','instance','finish','zone'].every(k=>q[k]===undefined||q[k]===b[k])&&(!q.prefix||b.part.startsWith(q.prefix))&&(!q.min||axes.every(i=>b.p[i]>=q.min[i]))&&(!q.max||axes.every(i=>b.p[i]<=q.max[i])))
+ return d.blocks.filter(b=>(!ids||ids.has(b.id))&&['id','part','mat','color','floor','key','owner','level','assembly','instance','finish','zone'].every(k=>q[k]===undefined||q[k]===b[k])&&(!q.prefix||b.part.startsWith(q.prefix))&&(!q.min||axes.every(i=>b.p[i]>=q.min[i]))&&(!q.max||axes.every(i=>b.p[i]<=q.max[i])))
 }
 export function project(name='Untitled'){return {name,format:1,origin:[-10,.14,-5],blocks:[],next:1}}
 export function transact(src,commands){
@@ -38,8 +39,20 @@ export function transact(src,commands){
  if(!Number.isInteger(n)||n<1||n>2000)throw Error('Invalid repeat count')
  let rows=where==='last'?find(d,{ids:last}):where?find(d,where):[]
  last=[]
- const block=(p,s)=>put({p,s,mat:cmd.mat??4,color:cmd.color??palette[cmd.mat??4],part:cmd.part||'Structure',owner:cmd.owner})
+ const block=(p,s)=>put({p,s,mat:cmd.mat??4,color:cmd.color??palette[cmd.mat??4],part:cmd.part||'Structure',owner:cmd.owner,...(cmd.lamp?{lamp:true}:{}),...(Number.isInteger(cmd.floor)?{level:cmd.floor,floor:Math.max(0,cmd.floor)}:{})})
  if(d.slot>=12&&!['move','set','scale'].includes(op))throw Error('Aircraft topology is fixed')
+ if(op==='architecture'){
+ if(d.slot!=null||d.scene)throw Error('Open one property or a new static asset')
+ if(cmd.kind==='Stairwell'){
+ const {old,blocks}=stairwell(d,cmd)
+ Object.assign(old,blocks.shift());last.push(old.id)
+ for(let b of blocks)put(b)
+ continue
+ }
+ const assembly='a'+d.next
+ for(const b of architecture(cmd))put({...b,assembly})
+ continue
+ }
  if(op==='group'||op==='ungroup'){
  if(!rows.length)throw Error('Select blocks to group')
  const label=cmd.name?.trim()
@@ -87,7 +100,7 @@ export function transact(src,commands){
  continue
  }
  if(op==='add')block(p,s)
- else if(op==='insert')for(const b of cmd.blocks)put({finish:b.finish,wear:b.wear,seed:b.seed,p:add(b.p,by||[0,0,0]),s:b.s,mat:b.mat,color:b.color,part:cmd.part?cmd.part+'/'+b.part:b.part,taper:b.taper})
+ else if(op==='insert')for(const b of cmd.blocks)put({floor:b.floor,level:b.level,lamp:b.lamp,excavate:b.excavate,finish:b.finish,wear:b.wear,seed:b.seed,p:add(b.p,by||[0,0,0]),s:b.s,mat:b.mat,color:b.color,part:cmd.part?cmd.part+'/'+b.part:b.part,taper:b.taper})
  else if(op==='line'||op==='array')for(let i=0;i<n;i++)block(add(p,mul(by,i)),s)
  else if(op==='shell')for(let i of axes)for(let sign of [-1,1]){
  const a=p.slice(),size=s.slice();size[i]=cmd.t;a[i]+=sign*(s[i]-cmd.t)/2;for(let k=0;k<i;k++)size[k]-=2*cmd.t
@@ -120,8 +133,8 @@ export function transact(src,commands){
  if(['delete','cut','divide'].includes(op)){const set=new Set(rows);d.blocks=d.blocks.filter(b=>!set.has(b))}
  for(const b of rows){
  if(op==='delete')continue
- if(op==='copy'){for(let k=1;k<=n;k++)put({...b,p:add(b.p,mul(by,k)),key:0,instance:undefined});continue}
- if(op==='mirror'){let v=put({...b,p:b.p.slice(),key:0,instance:undefined});v.p[axis]=2*pivot[axis]-v.p[axis];continue}
+ if(op==='copy'){for(let k=1;k<=n;k++)put({...b,p:add(b.p,mul(by,k)),key:0,instance:undefined,assembly:undefined});continue}
+ if(op==='mirror'){let v=put({...b,p:b.p.slice(),key:0,instance:undefined,assembly:undefined});v.p[axis]=2*pivot[axis]-v.p[axis];continue}
  if(op==='divide'){for(let i=0;i<n;i++){let v=put({...b,p:b.p.slice(),s:b.s.slice()});v.s[axis]/=n;v.p[axis]+=(i+.5-n/2)*v.s[axis]}continue}
  if(op==='cut'){
  let {lo,hi}=bounds([b]),h=bounds([{p,s}])

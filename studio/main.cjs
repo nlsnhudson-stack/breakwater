@@ -1,23 +1,43 @@
 const {app,BrowserWindow,ipcMain,dialog,shell}=require('electron'),fs=require('fs'),path=require('path')
 process.chdir(__dirname)
-const hidden=process.argv.includes('--review')||process.argv.includes('--smoke')
+const livecheck=process.argv.includes('--check-live')
+const hidden=livecheck||process.argv.includes('--review')||process.argv.includes('--smoke')
 app.setPath('userData',path.resolve(hidden?'cache/check':'cache/editor'))
 app.commandLine.appendSwitch('disable-background-timer-throttling')
 if(!hidden&&!app.requestSingleInstanceLock())app.quit()
 else app.whenReady().then(async()=>{
  const {save,compile,catalog,loadBell,slug,run,suites}=await import('./store.mjs'),{openFleet,fleet,packFleet}=await import('./fleet.mjs')
+ const {NativeView}=await import('./native-view.mjs'),live=new NativeView()
+ app.on('before-quit',()=>live.close())
  let win=new BrowserWindow({width:1540,height:948,minWidth:1090,minHeight:710,show:false,backgroundColor:'#17191e',title:'Breakwater Studio',webPreferences:{preload:path.join(__dirname,'preload.cjs'),contextIsolation:true,nodeIntegration:false,sandbox:true,backgroundThrottling:false}})
  win.removeMenu()
  app.on('second-instance',()=>{win.restore();win.focus()})
  const wc=win.webContents
+ wc.on('render-process-gone',()=>live.close());wc.on('destroyed',()=>live.close())
  wc.setWindowOpenHandler(()=>({action:'deny'}));wc.on('will-navigate',e=>e.preventDefault())
  wc.on('console-message',(_,level,msg,line,source)=>{if(level>=2)fs.appendFileSync('editor.log',msg+' @'+source+':'+line+'\n')})
  let docPath=process.argv.find(x=>x.startsWith('--project='))?.slice(10)
  const read=p=>JSON.parse(fs.readFileSync(p,'utf8'))
  ipcMain.handle('studio',async(_,method,arg)=>{
  switch(method){
+ case 'check-pointer':{
+ if(!livecheck)throw Error('Only available in viewport checks')
+ const point={button:'left',clickCount:1,x:Math.round(arg.x),y:Math.round(arg.y)}
+ if(arg.action==='drag'){
+ wc.sendInputEvent({...point,type:'mouseMove'})
+ wc.sendInputEvent({...point,type:'mouseDown'})
+ for(let i=1;i<=4;i++){
+ await new Promise(resolve=>setTimeout(resolve,40))
+ wc.sendInputEvent({...point,type:'mouseMove',modifiers:['leftButtonDown'],y:point.y-6*i})
+ }
+ }else if(arg.action==='release')wc.sendInputEvent({...point,type:'mouseUp',y:point.y-24})
+ else for(const type of ['mouseDown','mouseUp'])wc.sendInputEvent({...point,type})
+ return true
+ }
+ case 'render-native':return live.draw(arg)
+ case 'stop-native':live.close();return true
  case 'air':return (await import('./air.mjs')).packAir(arg,true)
- case 'init':return {catalog,fleet,suites,hidden,smoke:process.argv.includes('--smoke'),integration:process.argv.includes('--integration'),doc:docPath?read('projects/'+slug(docPath)+'.bwproject'):loadBell(63148)}
+ case 'init':return {livecheck,catalog,fleet,suites,hidden,smoke:process.argv.includes('--smoke'),integration:process.argv.includes('--integration'),doc:docPath?read('projects/'+slug(docPath)+'.bwproject'):loadBell(livecheck?63001:63148)}
  case 'load':return arg.type==='bell'?loadBell(arg.id):arg.type==='fleet'?openFleet(arg.id):read('projects/'+slug(arg.id)+'.bwproject')
  case 'list':return fs.readdirSync('projects').filter(f=>f.endsWith('.bwproject')).map(f=>f.slice(0,-10))
  case 'save':return save(arg)
@@ -42,15 +62,24 @@ else app.whenReady().then(async()=>{
  return {dir:after.dir,pics:[before.pics[0],after.pics[0],before.pics[1],after.pics[1]],compare:true,summary:[metrics.changed+'% of pixels changed by over 16 levels at this viewpoint',before.dir,after.dir]}
  }
  return run(arg.doc,arg.mode,arg.cam,'editor',arg.width)}
- case 'capture':{const f='review/'+slug(arg)+'.png';fs.writeFileSync(f,(await wc.capturePage()).toPNG());return f}
+ case 'capture':{
+ const f='review/'+slug(arg)+'.png'
+ if(hidden&&!process.argv.includes('--smoke')){
+ // Wake the hidden compositor before reading the newly presented canvas.
+ wc.invalidate()
+ await wc.capturePage(undefined,{stayHidden:true,stayAwake:true})
+ await new Promise(resolve=>setTimeout(resolve,100))
+ }
+ fs.writeFileSync(f,(await wc.capturePage()).toPNG());return f
+ }
  case 'folder':return shell.openPath(path.resolve(arg==='projects'?'projects':'review'))
  case 'dialog':return (await dialog.showMessageBox(win,{message:'Leave this asset?',detail:'Save your changes before switching assets.',buttons:['Save','Discard changes','Cancel'],cancelId:2})).response
- case 'complete':if(hidden){fs.writeFileSync('review/check.json',JSON.stringify(arg,null,2));app.exit(arg.error?1:0)}break
+ case 'complete':if(hidden){live.close();fs.writeFileSync('review/check.json',JSON.stringify(arg,null,2));app.exit(arg.error?1:0)}break
  }
  })
  win.on('closed',()=>app.quit())
  await win.loadFile(path.join(__dirname,'index.html'))
- if(hidden)setTimeout(()=>app.exit(2),140000)
+ if(hidden)setTimeout(()=>{live.close();app.exit(2)},140000)
  else win.show()
 }).catch(e=>{fs.appendFileSync('editor.log',e.stack);app.exit(1)})
 

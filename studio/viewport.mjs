@@ -1,3 +1,5 @@
+import {displayBlock} from './rig-space.mjs'
+import {liveCanvas} from './live-canvas.mjs'
 import {shade,gridTexture,occupancy} from './light.mjs'
 import * as T from 'three'
 import {TransformControls} from 'three/addons/controls/TransformControls.js'
@@ -12,10 +14,54 @@ export function viewport(el,choose,move){
  sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);sun.shadow.bias=-.0003
  const floor=new T.Mesh(new T.PlaneGeometry(1,1),new T.ShadowMaterial({opacity:.36}));floor.rotation.x=-Math.PI/2;floor.receiveShadow=true;scene.add(floor)
  let cam,controls,grid,doc,rows,meshes=[],selected=new Set(),hidden=new Set(),mode='Lit',slice=1,view='Orbit',showGrid=true,scale=1,preview=false
- let gizmo,drag=false,moving=false,step=.1,base
+ let gizmo,drag=false,moving=false,scaling=false,step=.1,base,previewDoc,session=0
+ const handles=new T.Scene()
+ function present(){
+ if(!cam)return
+ if(el.classList.contains('nativeFrame')){
+ scene.updateMatrixWorld()
+ gl.render(handles,cam)
+ }else{
+ gl.render(scene,cam)
+ if(moving){gl.autoClear=false;gl.clearDepth();gl.render(handles,cam);gl.autoClear=true}
+ }
+ }
  const pivot=new T.Group();scene.add(pivot)
  const canvas=gl.domElement,ray=new T.Raycaster(),clip=new T.Plane(new T.Vector3(0,-1,0),1000)
- function render(){if(cam)gl.render(scene,cam)}
+ const live=liveCanvas(el,present),solo=document.getElementById('solo'),vantage=document.getElementById('vantage')
+ const native=()=>mode.startsWith('Native')
+ function pose(){
+ return {from:add(doc.origin,cam.position.toArray()),to:add(doc.origin,controls.target.toArray()),lens:Math.tan((cam.fov||40)*Math.PI/360)}
+ }
+ function render(){
+ if(!cam||!doc)return
+ present()
+ if(!native()||el.closest('dialog')){live.off();return}
+ const reason=!cam.isPerspectiveCamera?'Draft · elevation':slice<1?'Draft · section':hidden.size?'Draft · hidden parts':!doc.blocks.length?'Draft · empty':''
+ solo.hidden=!!doc.scene||!doc.owner
+ vantage.hidden=doc.owner!==63001
+ if(reason){live.off(reason);return}
+ const ratio=Math.min(1,3840/Math.max(canvas.width,canvas.height))
+ const width=Math.round(canvas.width*ratio),height=Math.round(canvas.height*ratio)
+ if(width<64||height<64)return
+ const lens=pose()
+ if(Math.hypot(lens.from[0]-lens.to[0],lens.from[2]-lens.to[2])<.0001){live.off('Draft · overhead');return}
+ live.update(previewDoc||doc,cam,selected,{...lens,width,height,light:mode==='Native sunset'?1:mode==='Native night'?2:0,solo:doc.slot==null&&!doc.scene&&(!doc.owner||solo.classList.contains('on'))},session)
+ }
+ solo.onclick=()=>{solo.classList.toggle('on');render()}
+ function aim(from,to,lens){
+ cam.position.fromArray(sub(from,doc.origin));controls.target.fromArray(sub(to,doc.origin))
+ cam.fov=2*Math.atan(lens)*180/Math.PI;cam.updateProjectionMatrix();controls.update();render()
+ }
+ vantage.onchange=()=>{
+ const name=vantage.value
+ if(!name)return
+ vantage.value=''
+ document.getElementById('view').value='Orbit';frame(doc.blocks,'Orbit')
+ if(name==='Shopfront')aim([-20.6,4.25,4.65],[-24.5,5.25,-9.2],.525)
+ if(name==='Brickwork')aim([-22.6,5.76,-5.4],[-24.7,5.29,-8.83],.49)
+ if(name==='Bakery')aim([-24.45,1.78,-9.73],[-25.36,1.66,-15.5],.615)
+ }
  function resize(){
  if(!cam)return
  const w=el.clientWidth,h=el.clientHeight,ratio=w/h
@@ -28,7 +74,7 @@ export function viewport(el,choose,move){
  function frame(bs=rows,v=view){
  view=v;const {c,s}=bounds(bs.length?bs:doc.blocks),size=Math.max(.15,...s),aspect=Math.min(1,el.clientWidth/el.clientHeight)
  let r=size*(doc.scene&&bs.length>25000?1.21:1.92)/aspect
- controls?.dispose();if(gizmo){scene.remove(gizmo.getHelper());gizmo.detach();gizmo.dispose();gizmo=null}
+ controls?.dispose();if(gizmo){handles.remove(gizmo.getHelper());gizmo.detach();gizmo.dispose();gizmo=null}
  const dirs={Front:[0,0,1],Right:[1,0,0],Left:[-1,0,0],Top:[0,1,.0001],Rear:[0,0,-1],Bottom:[0,-1,.0001]}
  if(dirs[v]){let h=size*.68/aspect;cam=new T.OrthographicCamera(-h,h,h,-h,.001,3000)}
  else cam=new T.PerspectiveCamera(v==='Walk'?67:40,1,.002,3000)
@@ -37,34 +83,77 @@ export function viewport(el,choose,move){
  if(v==='Walk'){cam.position.set(c[0],bounds(bs).lo[1]+1.67,c[2]+s[2]/2+1.2);controls.target.copy(cam.position);controls.target.z-=1}
  if(dirs[v]){controls.enableRotate=false;controls.mouseButtons.LEFT=T.MOUSE.PAN}
  controls.update();controls.addEventListener('change',render)
- gizmo=new TransformControls(cam,canvas);gizmo.setSize(.72);scene.add(gizmo.getHelper());gizmo.addEventListener('change',render)
- gizmo.addEventListener('mouseDown',()=>{base=pivot.position.clone();drag=true;controls.enabled=false})
+ gizmo=new TransformControls(cam,canvas);gizmo.setSize(.72);handles.add(gizmo.getHelper());gizmo.addEventListener('change',render)
+ let authorPivot,by
+ gizmo.addEventListener('mouseDown',()=>{
+  base=pivot.position.clone();drag=true;controls.enabled=false;by=null
+  authorPivot=bounds(rows.filter(b=>selected.has(b.id))).c
+ })
  gizmo.addEventListener('objectChange',()=>{
   if(!drag)return
-  const delta=pivot.position.clone().sub(base)
-  for(let m of meshes)if(m.isInstancedMesh){
-   for(let j=0;j<m.count;j++){const b=m.userData.rows[j];if(!selected.has(b.id))continue
-    const a=new T.Matrix4();m.getMatrixAt(j,a);a.setPosition(...add(b.p,delta.toArray()));m.setMatrixAt(j,a)}
+  by=scaling?pivot.scale.toArray().map(x=>Math.max(.01,Math.min(100,x))):
+   pivot.position.clone().sub(base).toArray().map(x=>Math.round(x/step)*step)
+  const changes=new Map()
+  const blocks=doc.blocks.map(b=>{
+   if(!selected.has(b.id))return b
+   const p=scaling?b.p.map((v,i)=>authorPivot[i]+(v-authorPivot[i])*by[i]):add(b.p,by)
+   const s=scaling?b.s.map((v,i)=>v*by[i]):b.s
+   const next={...b,p,s}
+   changes.set(b.id,next)
+   return next
+  })
+  previewDoc={...doc,blocks}
+  for(const m of meshes)if(m.isInstancedMesh){
+   for(let j=0;j<m.count;j++){
+    let b=changes.get(m.userData.rows[j].id);if(!b)continue
+    if(native())b=displayBlock(b,doc.slot)
+    const a=new T.Matrix4().makeScale(...b.s)
+    if(b.rake)a.elements[4]=b.rake*b.s[1]
+    m.setMatrixAt(j,a.setPosition(...b.p))
+   }
    m.instanceMatrix.needsUpdate=true;m.boundingSphere=null
   }
   render()
  })
  gizmo.addEventListener('mouseUp',()=>{
   controls.enabled=true
-  const delta=pivot.position.clone().sub(base).toArray().map(x=>Math.round(x/step)*step)
-  queueMicrotask(()=>{if(delta.some(v=>Math.abs(v)>.00001))move(delta);else draw(doc)})
+  const final=by,resize=scaling
+  queueMicrotask(()=>{
+   previewDoc=null
+   if(final&&final.some(v=>Math.abs(v-(resize?1:0))>.00001))move(final,resize)
+   else draw(doc)
+  })
   setTimeout(()=>drag=false,10)
  })
+ if(native()&&v==='Orbit'&&bs===doc.blocks&&!solo.classList.contains('on')&&!el.closest('dialog')){
+ if(doc.slot!=null){
+ const angle=doc.slot>=12?[.8,.47,-.94]:[.66,.38,1.02]
+ const dist=size/Math.min(1,el.clientWidth/el.clientHeight/1.45)
+ aim(add(c,angle.map(v=>v*dist)),c,doc.slot>=12?.49:.37)
+ }else if(doc.owner===63001)aim([-20.6,5.1,5.65],[-24.5,6.6,-10.4],Math.max(.5,.47/aspect))
+ else if(doc.owner>=63000&&doc.owner<63034){
+ const centre=add(doc.origin,c)
+ const face=doc.owner<63010?[0,1]:doc.owner<=63020?[0,-1]:doc.owner<=63026?[1,0]:doc.owner<=63032?[-1,0]:[0,1]
+ const distance=(face[0]?s[0]:s[2])/2+10
+ const range=Math.max(s[1],(face[0]?s[2]:s[0])/aspect)
+ aim([centre[0]+face[0]*distance+face[1]*1.35,centre[1]*.82,centre[2]+face[1]*distance-face[0]*1.35],centre,Math.min(1.35,.055*range))
+ }else if(doc.scene)aim([-23.1,2.06,.32],[-2.8,3.08,-4.59],.46)
+ }
  attach();resize()
  }
  function attach(){
  if(!gizmo)return
  let active=rows.filter(b=>selected.has(b.id))
- if(moving&&active.length){pivot.position.fromArray(bounds(active).c);gizmo.attach(pivot)}
+ if(moving&&active.length){
+ pivot.scale.set(1,1,1)
+ pivot.position.fromArray(bounds(active.map(b=>native()?displayBlock(b,doc.slot):b)).c)
+ gizmo.setMode(scaling?'scale':'translate');gizmo.attach(pivot)
+ }
  else gizmo.detach()
  }
  let fieldTexture, generation=0
  function draw(d,sel=selected,hide=hidden,fit=false){
+ previewDoc=null
  const stamp=++generation;doc=d;selected=sel;hidden=hide;rows=d.blocks.filter(b=>!hide.has(b.id))
  for(let m of meshes){scene.remove(m);m.geometry.dispose();m.material.dispose();m.dispose?.()}
  meshes=[]
@@ -108,8 +197,9 @@ export function viewport(el,choose,move){
  let mesh=new T.InstancedMesh(geo,m,list.length)
  mesh.castShadow=!glass;mesh.receiveShadow=true;mesh.userData.rows=list
  list.forEach((b,j)=>{
- const matrix=new T.Matrix4().makeScale(...b.s);if(b.rake)matrix.elements[4]=b.rake*b.s[1]
- matrix.setPosition(...b.p);mesh.setMatrixAt(j,matrix)
+ const displayed=native()?displayBlock(b,d.slot):b
+ const matrix=new T.Matrix4().makeScale(...displayed.s);if(b.rake)matrix.elements[4]=b.rake*b.s[1]
+ matrix.setPosition(...displayed.p);mesh.setMatrixAt(j,matrix)
  let color=b.color==='#000000'&&d.slot<8?['#242d39','#dc3040','#eeeeef','#33a1a5','#477bad','#d8ddd7','#f05b20','#637983'][d.slot]:b.color
  mesh.setColorAt(j,new T.Color(selected.has(b.id)?'#41ffcd':mode==='Material'?palette[mat]:color))
  })
@@ -131,5 +221,11 @@ export function viewport(el,choose,move){
  let f=cam.getWorldDirection(new T.Vector3()),off=k==='w'?f:k==='s'?f.negate():k==='a'||k==='d'?f.cross(cam.up).multiplyScalar(k==='a'?-1:1):new T.Vector3(0,k==='q'?-1:k==='e'?1:0,0)
  off.multiplyScalar(.24);cam.position.add(off);controls.target.add(off);controls.update();render()
  }
- return {draw,frame,walk,render,gpuError:()=>gl.getContext().getError(),calibrate(ppm){if(!cam.isOrthographicCamera)throw Error('Choose an elevation');cam.zoom=2*cam.top*ppm/el.clientHeight;cam.updateProjectionMatrix();render()},move(v,n){moving=v;step=n;attach();render()},grid(v){showGrid=v;grid.visible=floor.visible=v;render()},mode(v){mode=v;draw(doc)},slice(v){slice=v;draw(doc)},camera(){return {from:add(doc.origin,cam.position.toArray()),to:add(doc.origin,controls.target.toArray()),lens:Math.tan((cam.fov||40)*Math.PI/360)}},stats(){return gl.info.render}}
+ function handlePoint(){
+ const box=canvas.getBoundingClientRect(),p=pivot.position.clone()
+ p.y+=p.distanceTo(cam.position)*1.9*Math.tan(cam.fov*Math.PI/360)*gizmo.size*.46/4
+ p.project(cam)
+ return {x:box.left+(p.x+1)*box.width/2,y:box.top+(1-p.y)*box.height/2}
+ }
+ return {draw,frame,walk,render,handlePoint,settled:live.settled,initialMode(v){session++;slice=1;mode=v;solo.classList.remove('on')},gpuError:()=>gl.getContext().getError(),calibrate(ppm){if(!cam.isOrthographicCamera)throw Error('Choose an elevation');cam.zoom=2*cam.top*ppm/el.clientHeight;cam.updateProjectionMatrix();render()},move(v,n,resize=false){moving=v;scaling=resize;step=n;attach();render()},gridVisible(){return showGrid},grid(v){showGrid=v;grid.visible=floor.visible=v;render()},mode(v){mode=v;draw(doc)},slice(v){slice=v;draw(doc)},camera:pose,stats(){return gl.info.render}}
 }

@@ -1,0 +1,78 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {validateView} from '../native-view.mjs'
+import {streetData,streetDelta,rigData,rigDelta} from '../native-delta.mjs'
+import {loadBell} from '../store.mjs'
+import {openFleet} from '../fleet.mjs'
+
+test('Greggs paint, move and undo patch a single stable wall row',()=>{
+ const d=loadBell(63001),original=streetData(d)
+ const wall=d.blocks.find(b=>b.mat===3)
+ assert.equal(streetDelta(original,original,streetData(d)).length,0)
+ wall.color='#304f80'
+ const painted=streetData(d),patch=streetDelta(original,original,painted)
+ const index=Number(wall.id.slice(1))
+ assert.equal(patch.length,48)
+ assert.equal(patch.readUInt32LE(),index)
+ assert.equal(patch.readUInt32LE(32)&0xffffff,0x304f80)
+ assert.equal(patch.readUInt32LE(40)&255,3)
+ wall.p[0]+=.2
+ const moved=streetData(d),edit=streetDelta(original,painted,moved)
+ assert.equal(edit.length,48);assert.equal(edit.readUInt32LE(),index)
+ assert.equal(streetDelta(original,moved,original).readUInt32LE(4),0)
+})
+
+test('Removing a Greggs panel does not shift the street after it',()=>{
+ const d=loadBell(63001),base=streetData(d)
+ const first=d.blocks.shift(),after=streetData(d)
+ const delta=streetDelta(base,base,after)
+ assert.equal(delta.length,48)
+ assert.equal(delta.readUInt32LE(),Number(first.id.slice(1)))
+ assert.equal(delta.readUInt32LE(4),2)
+ d.blocks.push({...first,id:'new-wall'})
+ const extra=streetData(d)
+ assert.equal(streetDelta(base,after,extra).length,48)
+ assert.equal(streetDelta(base,extra,base).length,96)
+})
+
+for(const slot of [0,8,12])test('Rig '+slot+' patches reconstruct the exact native stream',()=>{
+ const d=openFleet(slot),src=rigData(d)
+ assert.equal(rigDelta(src,src).length,0)
+ d.blocks[0].p[1]+=.15;d.blocks.at(-1).s[0]*=1.22
+ const next=rigData(d),delta=rigDelta(src,next),copy=Buffer.from(src.pack)
+ assert.ok(delta.length>0&&delta.length<copy.length)
+ for(let i=0;i<delta.length;){
+ const offset=delta.readUInt32LE(i)*src.stride,n=delta.readUInt32LE(i+4)*src.stride
+ delta.copy(copy,offset,i+8,i+8+n);i+=8+n
+ }
+ assert.ok(copy.equals(next.pack))
+})
+
+test('Native viewport checks dimensions, camera and lighting before starting a worker',()=>{
+ const view={width:1600,height:900,light:0,from:[0,0,0],to:[1,2,3],lens:.5}
+ for(const light of [0,1,2])validateView({...view,light})
+ for(const change of [{width:0},{height:3841},{light:3},{from:[NaN,0,1]},{to:[0,1,0]},{lens:Infinity}])
+ assert.throws(()=>validateView({...view,...change}),/Invalid viewport camera/)
+})
+
+import {packAir,openAir} from '../air.mjs'
+import fs from 'node:fs'
+
+test('All eight edited aircraft match the full native export at their actual vertex offsets',()=>{
+ const fleet=fs.readFileSync('native/run/planes.bin')
+ let cursor=8
+ for(let i=0;i<8;i++){
+ const doc=openAir(i),n=fleet.readUInt32LE(cursor),indices=fleet.readUInt32LE(cursor+4)
+ const start=cursor+68+48*fleet.readUInt32LE(cursor+8)+20*fleet.readUInt32LE(cursor+12)
+ for(const b of doc.blocks){b.p[1]+=2.4;b.s[0]*=1.18}
+ doc.blocks[0].color='#0b6af1'
+ const full=packAir(doc).out,vertices=rigData(doc).pack,mesh=packAir(doc,true)
+ assert.equal(vertices.length,n*32)
+ assert.ok(vertices.equals(full.subarray(start,start+n*32)),doc.name)
+ for(let j=0;j<n;j++){
+ assert.equal(mesh.pos[j*3+1],full.readFloatLE(start+j*32+4))
+ assert.ok(Math.abs(mesh.pos[j*3+1]-fleet.readFloatLE(start+j*32+4)-2.4)<.00001)
+ }
+ cursor=start+n*32+4*indices
+ }
+})

@@ -94,7 +94,7 @@ void initApp(){
  #ifdef TEST_NATIVE06
  if(opt("--test")&&!opt("--tracecheck"))logFile=openf("profile.log",true);else Monitor06::startLog();
  #else
- logFile=openf(opt("--physics")?"physics.log":opt("--test")?"profile.log":"London.log",true);
+ logFile=openf(opt("--studio-live=")?"studio-view.log":opt("--physics")?"physics.log":opt("--test")?"profile.log":"London.log",true);
  #endif
  L t;QueryPerformanceFrequency(&t);freq=1./t;logline("BREAKWATER | London native build | x64");
 }

@@ -8,8 +8,21 @@ int layout(Box* output){
   ++n;
  };
  // Backfill sits below the street, including in the verge past the airstrip.
+ // Clip the deep backfill too, using the same bounds for counting and emitting.
+ auto fill=[&](auto&& self,float x,float z,float X,float Z,int start)->void{
+  if(X-x<.001f||Z-z<.001f)return;
+  for(int i=start;i<HighStreet::cutCount;i++){
+   const Box& cut=HighStreet::cuts[i];
+   V p=cut.p-streetOrigin,h=cut.s*.5f;
+   float l=mx(x,p.x-h.x),r=mn(X,p.x+h.x),t=mx(z,p.z-h.z),b=mn(Z,p.z+h.z);
+   if(l>=r||t>=b)continue;
+   self(self,x,z,l,Z,i+1);self(self,r,z,X,Z,i+1);
+   self(self,l,z,r,t,i+1);self(self,l,b,r,Z,i+1);return;
+  }
+  part((x+X)*.5f,-1.51f,(z+Z)*.5f,X-x,1.27f,Z-z,0x738553,4097);
+ };
  for(int z=-6;z<=4;z++)for(int x=-7;x<=21;x++)
-  part(x*36.f,-1.51f,z*36.f,36,1.27f,36,0x738553,4097);
+  fill(fill,x*36.f-18,z*36.f-18,x*36.f+18,z*36.f+18,0);
  for(int i=0;i<20;i++){
   float x=100+30*i;
   part(x,-.27f,0,30,.27f,32,0x53555a,4098);

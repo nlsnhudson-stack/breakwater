@@ -31,6 +31,15 @@ static inline U facadeInk(const Box& b){
 #endif
 #include "physics.inc"
 #include "terrain.inc"
+namespace StudioView {
+ // Items moved outside their original visibility tiles need a separate list.
+ static Draw* changes;
+ static int changed;
+ static void appendChanges(){
+  if(changed>MAX_DRAW-submitted)fail("Studio draw limit");
+  if(changed){memcpy(visible+submitted,changes,changed*sizeof(Draw));submitted+=changed;}
+ }
+}
 #include "renderer.inc"
 #include "furniture.inc"
 #include "clutter_houses.inc"
@@ -141,6 +150,7 @@ float windMix06(){
 void scene(Camera cam){
  Render::crewHook=Models06::draw;Render::damageHook=Flight::Feed06::renderFeed;
  otherCull06=0;Flight::windCount06=0;
+ StudioView::appendChanges();
  Render::viewLeft=0;
  Render::frame(cam,split?W/2:W,Ht,visible,submitted,events,eventCount,drawTime());
  if(split){
@@ -642,6 +652,7 @@ void play(){
  }
 }
 #endif
+#include "studio_view.inc"
 extern "C" void mainCRTStartup(){
  initApp();double load=now();isTest=opt("--test")!=nullptr;
  Jobs::init();screen();loadCity();Details::setup();ClutterHouses::prepare();Visibility06::prepare();Terrain::init();Phys::init();Actors::init();if(!Render::init())fail("renderer");Type::init();Coach::init();Coach::Street::init();Live::Road::streetSetup();Live::londonCarSeeds();if(!Flight::init())fail("Aircraft data");Audio::init();Flight::reset();Holiday::reset(false);
@@ -703,6 +714,7 @@ extern "C" void mainCRTStartup(){
  }
  else if(opt("--haven-review"))havenReview();
  else if(opt("--original-maps"))oldMapChecks();
+ else if(opt("--studio-live="))StudioView::loop();
  else if(opt("--studio-shot")&&opt("--studio-air=")){
   BellQA::start();
   int n=option("--studio-air=",0);Flight::Bind use(Flight::plane);
@@ -752,6 +764,34 @@ extern "C" void mainCRTStartup(){
    execute({simTick,-100-i,{.37f,.68f,.95f},f,3.3f},true);
    FleetQA::waitFrames(3);BellQA::frame(c,"impact");FleetQA::waitFrames(40);BellQA::frame(c,"damage");
   }else{Menu::act(Menu::SUNSET);BellQA::frame(c,"evening");}
+ }
+ else if(opt("--studio-tour")){
+  BellQA::start();Menu::act(Menu::DAY);
+  H f=openf("tour.dat");int count;
+  if(!valid(f)||!get(f,&count,4)||count<1||count>80)fail("Architecture tour");
+  bool tracing=false;int errors=0;
+  for(int i=0;i<count;i++){
+   V from,to;float lens;int mode;
+   if(!get(f,&mode,4)||!get(f,&from,12)||!get(f,&to,12)||!get(f,&lens,4))fail("Tour record");
+   if(mode==0){
+    char label[32];sprintf(label,"tour-%d",i);BellQA::pose(label,from,to,lens);
+    tracing=false;continue;
+   }
+   if(mode==1||!tracing)user={streetOrigin+from+V{0,1.692f,0},0,0,0,0,1,true};
+   tracing=true;
+   V target=streetOrigin+to+V{0,1.692f,0};
+   V dir=target-user.eye;dir.y=0;
+   int steps=int(len(dir)*60.f/4.6f+.5f);
+   if(steps<1||steps>1500)fail("Tour travel range");
+   user.yaw=atan2f(dir.x,-dir.z);
+   for(int k=0;k<steps;k++)travel(1.f/60,1,0,false,false);
+   for(int k=0;k<12;k++)travel(1.f/60,0,0,false,false);
+   V delta=user.eye-target;
+   bool ok=len(delta)<.22f&&user.grounded;
+   logline("STUDIO WALK index=%d ok=%d feet=%.3f,%.3f,%.3f error=%.3f",i,int(ok),user.eye.x,user.eye.y-1.692f,user.eye.z-streetOrigin.z,len(delta));
+   if(!ok)++errors;
+  }
+  closef(f);logline("STUDIO TOUR records=%d errors=%d",count,errors);
  }
  else if(opt("--studio-shot")){
   BellQA::start();

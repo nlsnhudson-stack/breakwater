@@ -1226,6 +1226,9 @@ void main(){
   }
   float range2=ink.w>1.5?168.:ink.w>.5?70.:36.;
   if(d2>=range2)continue;
+  // An opaque face cannot receive direct illumination from a source
+  // entirely behind its plane. Keep transmission and soft area edges.
+  if(wideData.w>.5 && material!=5 && dot(normalV,lamp.xyz-world)<-dot(abs(normalV),halfSize)-.04)continue;
   vec3 L=d*inversesqrt(max(.001,d2));
   vec3 energy=ink.rgb*ink.rgb*lamp.w*(1.+skyState.w*3.2)*sq(1.-d2/range2)/(.63+.47*d2);
   energy*=mix(1.,smoothstep(-.23,.37,L.y),clamp(ink.w,0.,1.)); energy*=mix(.72,1.,clamp(sqrt(d2)/6.,0.,1.)); // penumbra softening near fixture
@@ -2433,6 +2436,19 @@ static void collect(Frame&data,const Draw*list,int count){
    merit=strength/(4.5f+.42f*distance2+1.37f*offAxis+6.f*height*height);
   }
   if(merit<=score[limit-1])continue;
+  #ifdef LONDON_PLUS
+  // A cellar lamp should not displace a visible room light through
+  // an intact concrete deck. Query live rows so cut openings admit light.
+  if(HighStreet::cutCount&&powered&&streetMode&&data.eye.y*d.p.y<0.f&&distance2<900.f){
+   const V sample=data.eye+delta*((.09f-data.eye.y)/delta.y);
+   bool blocked=false;
+   query(sample,{.001f,.001f,.001f},[&](int row){
+    const auto& slab=boxes[row];
+    if((slab.flags&255u)==0&&slab.group>=6300000u&&slab.s.y>=.15f&&slab.s.y<.42f)blocked=true;
+   });
+   if(blocked)continue;
+  }
+  #endif
   int j=limit-1;
   // Keep the strongest bulb per nearby fitting. A single multi-bulb
   // shop fascia should not use every light slot along Bell Street.

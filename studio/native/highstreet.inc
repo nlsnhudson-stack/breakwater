@@ -217,13 +217,27 @@ void addHaven(int start){
  firstRow=bellFirst;length=bellLength;fixture=bellFixture;out=bellOut;tapers=bellRoofs;furnitureKeys=bellTags;
 }
 
-static int studioCount;
+static H openStudio(){
+ if(!opt("--studio-live="))return openf("studio.bwpack");
+ char path[80];sprintf(path,"studio-view-%u-%u.bwpack",U(option("--studio-live=",0)),U(option("--channel=",0)));
+ return openf(path);
+}
+static int studioCount,cutCount;
+static Box cuts[64];
+constexpr U excavated=0x40000000u;
 int extra(){
  out=nullptr;length=0;generate({});
  if(opt("--studio-pack")){
-  H f=openf("studio.bwpack");
+  H f=openStudio();
   if(!valid(f)||!get(f,&studioCount,4)||studioCount<1||studioCount>210000||GetFileSize(f,nullptr)!=4+44*studioCount)fail("Studio pack size");
-  closef(f);length=studioCount;
+  auto rows=make<Box>(studioCount);
+  if(!get(f,rows,36*studioCount))fail("Studio foundations");
+  cutCount=0;
+  for(int i=0;i<studioCount;i++)if(rows[i].flags&excavated){
+   if(cutCount==64)fail("Excavation capacity");
+   cuts[cutCount++]=rows[i];
+  }
+  dealloc(rows);closef(f);length=studioCount;
  }
  return length;
 }
@@ -238,9 +252,10 @@ void append(int first,V origin){
  out=boxes+first;length=0;
  static_assert(sizeof(Box)==36);
  if(studioCount){
-  H f=openf("studio.bwpack");int n;
+  H f=openStudio();int n;
   if(!get(f,&n,4)||n!=built||!get(f,out,36*n)||!get(f,tapers,4*n)||!get(f,furnitureKeys,4*n))fail("Studio read");
-  closef(f);length=n;fixture=63100; for(int i=0;i<n;i++)if(int(out[i].group/100)>fixture)fixture=int(out[i].group/100);
+  closef(f);length=n;for(int i=0;i<n;i++)out[i].flags&=~excavated;
+  fixture=63100; for(int i=0;i<n;i++)if(int(out[i].group/100)>fixture)fixture=int(out[i].group/100);
   for(int i=0;i<n;i++)if(furnitureKeys[i])furnitureKeys[i]+=first;
  }else generate(origin);
  if(opt("--studio-dump")){

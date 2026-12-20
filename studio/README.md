@@ -1,6 +1,74 @@
+# Breakwater Studio 0.7 · Live native rendering
+
+Choose **Street** or **Fleet** in the library. The green Native indicator appears when the private engine has rendered the asset. Select one or more parts and choose **Move** or **Resize**. Drag a coloured axis to preview the edit in the native view. Release to commit a single undoable change. Move uses the selected snap distance. Resize scales about the selection centre. The numeric fields still accept exact sizes.
+
+Fleet mode uses an isolated stage with a shadow receiver so you can orbit the full body. It draws the eight road vehicles, four ships and eight aircraft with their native rendering paths. **Native preview** still offers their in-world reference cameras. Aircraft keep their original node topology. Native procedural fittings follow the corresponding joint bounds. Simulation, crew and damage checks remain separate.
+
+## Architecture projects
+
+Open **Saved → The Fox 06 → Floor plan**. Choose **Basement** to see the excavated cellar, service counter, cask stillages, kitchen and washroom. **Victorian terrace 06** includes a garden workshop behind the original property. **Bell Street 06** combines both with the 0.5 bench, lamp and kiosk. **Street** still opens the untouched originals. Use **Extract whole asset** before editing a floor plan in a combined scene.
+
+[Native captures and performance](review/studio06.html) · [Floor plan](review/Fox-plan.png)
+
+## Native viewport
+
+Open **Street → Greggs** and wait for **Native**. Use **Camera → Brickwork** to inspect the mortar, **Bakery** to look inside and **Shopfront** to return to the street. Choose **Native sunset** or **Native night** for alternate lighting. **Solo** isolates the building and removes other objects that affect its lighting. Leave Solo off for a Bell Street comparison.
+
+The private renderer keeps the scene in memory. A street edit sends changed rows and invalidates affected lighting. A fleet edit sends changed part or vertex ranges. First load, switching between street and fleet, and changing a basement excavation can still require a full load. Elevations, cutaways, hidden parts and loading use the draft view. Return to Orbit with all parts visible for native rendering.
+
+Run `node tests/greggs-live.mjs --reference` for the native RGB comparisons in `review/greggs/results.json`. Run `& "./App/Breakwater Studio.exe" --check-live` for the hidden editor checks and Greggs screenshots in `review`. The tests work on in-memory copies.
+
+## Drawing a property
+
+1. Open a single building or choose New. Set the level and its base in local metres. Horizontal coordinates are X and Z. Y is up. Floors finish at the base height. Ground level for The Fox is 0.18 m.
+2. Choose a tool, drag a segment or rectangle, then adjust the dimensions in the left panel. The plan shows the snapped extent and rectangular footprint area. The 3D section previews the proposed work on release. Drag to orbit, wheel to zoom and adjust the section slider to reveal the interior. Build commits one undoable operation. Clear drops the draft. Close and Save to persist. Give a revision a different project name to preserve the example.
+3. Room builds four walls with a centred opening on the positive Z side. Set width to zero for a closed perimeter. Doorway and Window create a wall with an opening. For existing walls, remove or cut out the corresponding segment first. Brick wall builds separate staggered courses. The galley tool faces positive Z and expects 0.5–1.2 m of counter depth.
+4. For a basement, choose Basement and a negative base. Set height to reach the underside of the upper slab. The excavated slab cuts the ground, paving and native backfill over its footprint. Keep it within your property. On the floor above, trace below, choose Stairwell and draw strictly inside a concrete slab. Draw Stairs from low to high on the lower level. Use the finished-floor difference as the rise. Allow landing and head clearance. The native engine still checks load-bearing rows, slab width and the street's original paths.
+5. Select a plan assembly to highlight its blocks. Delete in the plan works on authored selections. Close to inspect the selection in the main editor. Trace below shows a faint projection of the lower level.
+
+## Codex and test workflow
+
+Run the following inside Studio after npm ci and a private native build using PowerShell 7 and the Breakwater LLVM toolchain.
+
+```powershell
+./native/quick-build.ps1 -Name StudioFleet06
+./native/quick-build.ps1 -Name StudioViewport07
+npm.cmd test
+node studio.mjs verify
+node tests/geometry-live.mjs
+node tests/fleet-live.mjs
+node tests/greggs-live.mjs --reference
+node studio.mjs test "The Fox 06" tour
+node studio.mjs test "Victorian terrace 06" tour
+node studio.mjs test "The Fox 06" hit tests/fox-hit.json
+node inspect.mjs "projects/Bell Street 06.bwproject" tests/street06-review.json
+npm.cmd run smoke
+```
+
+The two projects have saved tours. Use **Test → Walk & photograph property** to run one. Camera and foot coordinates in tour records use Bell Street coordinates, with the engine's 5376 m offset applied internally. An ordinary record captures a view. A walk value of true starts a new walking route. A value of "continue" starts from the previous player position. The engine checks real collision and grounded arrival within 22 cm. A failed walk or absent capture stops approval. Keep a single native session active.
+
+To regenerate the examples from original imports, run `node tests/fox06.mjs`, `node tests/terrace06.mjs`, then `node studio.mjs scene tests/street06.json`. These commands save the previous projects as revisions. Use the same modelling operations in the Codex tab or CLI.
+
+```json
+[
+  {"op":"architecture","kind":"Foundation","a":[-3,-2],"b":[3,2],"base":0},
+  {"op":"architecture","kind":"Room","a":[-3,-2],"b":[3,2],"height":2.8,"openings":[{"offset":-1.5,"width":1.2},{"offset":1,"width":1.65,"sill":0.85,"clear":1.4}]},
+  {"op":"architecture","kind":"Roof","a":[-3,-2],"b":[3,2],"base":2.8,"height":1.1,"floor":1}
+]
+```
+
+## Limits of this preview
+
+Assembly tools create ordinary editable boxes. Walls follow grid axes. Slabs, stairs and openings do not track each other after editing. Floor labels separate basement geometry from ground-level details, while the native pack keeps them on the same owner and ground damage floor. Services model pipes, wires and fittings. They have no fluid or electrical network. Fixtures can cast light. The existing bar, perimeter, stairwell and upstairs flats remain in the Fox project. Doors in the new interiors are static or open passages. The garden studio is an addition to the terrace. It leaves the house intact. The test routes sample named paths and do not certify every reachable point.
+
+Only the private engine understands the new excavated slab marker. The main game is unchanged. The original fire test also failed on the untouched street. The Studio test now checks fuel consumed by tick 164 and requires full hedge burnout within 360 ticks. The burn model is unchanged. The original timing expected full burnout by tick 164, when 2.6 of 5.184 fuel remained.
+
+---
+
+
 # Breakwater Studio 0.5
 
-The existing Studio launcher opens the 0.5 build. The playable game retains its original assets and rendering. No publishing or deployment step runs.
+Earlier 0.5 guide. The playable game retains its original assets and rendering. No publishing or deployment step runs.
 
 ## What to try first
 
@@ -97,7 +165,7 @@ An edit transaction clones the source, applies all operations and validates the 
 
 ## Engineering scope
 
-Source snapshot d0f31ec from breakwater-marine. Studio uses Electron and Three.js for the editable viewport and a private C++ OpenGL build for gameplay, damage, performance and reference captures. The interactive viewport approximates shading, some surface finishes, raked and tapered geometry. Verify final appearance in native preview. The snapshots contain original source artwork and data. Keep them private.
+Source snapshot d0f31ec from breakwater-marine. Studio uses the private C++ OpenGL renderer for the native viewport, gameplay checks, damage, performance and reference captures. Three.js handles editing, picking and draft views. Drafts approximate shading, surface finishes and tapered geometry. The snapshots contain original source artwork and data. Keep them private.
 
 Bell Street has 185 editable owners including 34 buildings. The street surface is preserved as context. A single asset run edits one original owner or adds one new static assembly. A scene can override several owners and add new groups. Large unrelated props should be opened as separate projects. Imported vehicle zones and ship panel words are retained. New vehicle blocks default to the cabin. Animated assemblies require correct zones and the original wheel hubs. Steering, deck plans, flood compartments, navigation, AI and flight simulation remain engine-defined. Aircraft edits are restricted to existing nodes and do not move the flight probes, collision samples or joint pivots. Colour editing a mesh node replaces its original per-vertex colour variation.
 
@@ -105,10 +173,6 @@ The 15 kits are starter geometry. Train, landscape, worker and vehicle-shaped ki
 
 ## Rebuild
 
-- The patched native source is included. From PowerShell 7 run `./native/quick-build.ps1 -Name StudioFleet` with the original Breakwater LLVM toolchain. The launcher expects StudioFleet.exe beside the copied data under native/run.
+- The patched native source is included. From PowerShell 7 run `./native/quick-build.ps1 -Name StudioFleet06` with the original Breakwater LLVM toolchain. Build the live viewport with `./native/quick-build.ps1 -Name StudioViewport07` too. Both executables belong beside the copied data under native/run.
 - Run `npm.cmd ci` with Electron's installation step enabled if dependencies are missing. Then use `./package-studio.ps1` to refresh the local application. Development mode uses `npm.cmd start`. The packaged executable uses the project files above its App folder.
 - Use `node studio.mjs verify` after rebuilding or changing any import adapter. The untouched sources must stay byte-identical. Rebuild the aircraft node map only when required with `node index-planes.cjs` from inside native. The script checks the original plane bank before writing metadata.
-
-
-
-

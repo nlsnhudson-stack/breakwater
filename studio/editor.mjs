@@ -1,3 +1,4 @@
+import {floorPlan} from './plan.mjs'
 import {inspect,calibration} from './quality.mjs'
 import {presets,forms} from './craft.mjs'
 import {viewport} from './viewport.mjs'
@@ -20,6 +21,7 @@ function list(id,label,num,fn,on,color){
 }
 const picked=()=>doc.blocks.filter(b=>sel.has(b.id)),q=()=>({ids:Array.from(sel)})
 const vp=viewport($('stage'),(b,shift,point,normal)=>{
+ if($('modal').classList.contains('architect'))return
  if(tool==='draw'&&point){
  const size=+$('snap').value
  let p=xyz(i=>Math.round(point[i]/size)*size)
@@ -31,10 +33,10 @@ const vp=viewport($('stage'),(b,shift,point,normal)=>{
  else{
  if(!shift)sel.clear()
  if(b&&doc.scene&&doc.blocks.length>25000&&!shift){sel=new Set(doc.blocks.filter(v=>v.owner===b.owner).map(v=>v.id))}else if(b){if(sel.has(b.id))sel.delete(b.id);else sel.add(b.id)}
- if(b&&(tool==='select'||tool==='move'))mode=0
+ if(b&&(tool==='select'||tool==='move'||tool==='resize'))mode=0
  redraw()
  }
-},by=>apply({op:'move',where:q(),by}))
+},(by,resize)=>apply({op:resize?'scale':'move',where:q(),by}))
 async function sources(i=source){
  source=i;tabs('sources',['Street','Fleet','Kits','Saved'],i,j=>{$('search').value='';sources(j)})
  library=[initial.catalog,initial.fleet,kits.map((label,id)=>({label,id})),[]][i]
@@ -94,8 +96,12 @@ function tree(){
 }
 function dirty(v=true){changed=v;$('dirty').textContent=v?'●':''}
 function open(d){
- doc=check(d);$('name').value=d.name;undo=[];redo=[];hidden.clear();sel.clear();mode=0;dirty(false);$('view').value='Orbit';$('slice').value=100;section=false;$('cutview').classList.remove('on');$('reference').hidden=true
- if(initial?.doc&&vp.stats().calls)vp.slice(1)
+ doc=check(d);$('plan').disabled=d.slot!=null||!!d.scene;$('name').value=d.name;undo=[];redo=[];hidden.clear();sel.clear();mode=0;dirty(false);$('view').value='Orbit';$('slice').value=100;section=false;$('cutview').classList.remove('on');$('reference').hidden=true
+ if(tool!=='select')$('select').click()
+ const useNative=!initial.smoke
+ $('style').value=useNative?'Native':'Lit'
+ $('grid').classList.toggle('on',!useNative)
+ vp.initialMode($('style').value)
  redraw(true);vp.frame(doc.blocks,'Orbit');showList();status('Ready')
 }
 function redraw(fit=false){
@@ -227,6 +233,7 @@ function detail(){
 let width=1600,camMode=false,lastReport
 function tests(a){
  title('Verification')
+ if(doc.tour)btn('Walk & photograph property',()=>native('tour'),a,true)
  btn('Check and optimise',diagnostics,a,true)
  btn('Run native inspection',()=>inspection(false))
  if(doc.slot==null)btn('Benchmark at 4K',()=>inspection(true))
@@ -271,25 +278,57 @@ async function native(mode){
  if(busy)return status('A native test is already running')
  busy=true;$('preview').disabled=true;status('Running native engine   ·   '+mode)
  try{
- let r=await api('run',{doc,mode,width,cam:camMode||mode==='compare'?vp.camera():null})
+ let r=await api('run',{doc,mode,width,cam:mode==='tour'?null:camMode||mode==='compare'?vp.camera():null})
  if(mode==='play')return status('Play session ended');lastReport=r;report(r);status('Review saved   /   '+r.dir)
  }catch(e){modal('Native test failed').append(el('pre',e.message));status('Test failed. See native/run/profile.log')}
  finally{busy=false;$('preview').disabled=false}
 }
+click('plan',()=>{
+ const visibleBefore=new Set(hidden),selectionBefore=new Set(sel),oldView=$('view').value
+ $('select').click()
+ const root=modal('Architecture   /   '+doc.name)
+ vp.slice(1)
+ floorPlan(root,{
+ get:()=>doc,
+ commit:cmd=>{
+ const next=transact(doc,[cmd])
+ undo.push(doc);if(undo.length>(doc.blocks.length>5000?10:50))undo.shift()
+ doc=next.doc;redo=[];sel.clear();dirty()
+ },
+ undo:()=>history(undo,redo),redo:()=>history(redo,undo),
+ focus:(level,selection,fit,draft=[])=>{
+ const rows=doc.blocks.filter(b=>(b.level??b.floor??0)===level)
+ rows.push(...draft.map((b,i)=>({...b,id:'preview'+i,color:'#78dbba'})))
+ const subset={...doc,blocks:rows}
+ vp.draw(subset,new Set(selection.map(b=>b.id)),new Set())
+ if(fit){vp.frame(rows,'Orbit');vp.slice(+$('clipplan').value/100)}
+ },
+ clip:f=>vp.slice(f),
+ finish:selection=>{
+ const existing=new Set(doc.blocks.map(b=>b.id))
+ hidden=new Set([...visibleBefore].filter(id=>existing.has(id)))
+ sel=new Set((selection.length?selection.map(b=>b.id):[...selectionBefore]).filter(id=>existing.has(id)))
+ vp.slice(section?+$('slice').value/100:1);redraw();vp.frame(doc.blocks,oldView)
+ }
+ })
+})
 click('preview',()=>native('view'));click('close',()=>$('modal').close())
 click('new',async()=>{if(await mayLeave())open(project())});click('save',save)
 click('export',async()=>{doc.name=$('name').value;status('Compiled   /   '+await api('export',doc))})
 click('folder',()=>api('folder','projects'));click('undo',()=>history(undo,redo));click('redo',()=>history(redo,undo))
 click('show',()=>{hidden.clear();sel.clear();redraw()})
 click('frame',()=>vp.frame(sel.size?picked():undefined))
-$('style').onchange=e=>vp.mode(e.target.value);$('view').onchange=e=>vp.frame(sel.size?picked():doc.blocks,e.target.value)
+$('style').onchange=e=>{
+ vp.mode(e.target.value)
+ $('grid').classList.toggle('on',!e.target.value.startsWith('Native')&&vp.gridVisible())
+};$('view').onchange=e=>vp.frame(sel.size?picked():doc.blocks,e.target.value)
 $('name').oninput=()=>dirty();$('search').oninput=showList
-click('grid',()=>vp.grid($('grid').classList.toggle('on')))
+click('grid',()=>{if($('style').value.startsWith('Native')){$('style').value='Lit';vp.mode('Lit');vp.grid(true);$('grid').classList.add('on');return}vp.grid($('grid').classList.toggle('on'))})
 click('cutview',()=>{section=!section;$('cutview').classList.toggle('on',section);$('slice').value=section?55:100;vp.slice(+ $('slice').value/100)})
 $('slice').oninput=()=>{section=$('slice').value<100;$('cutview').classList.toggle('on',section);vp.slice($('slice').value/100)}
-click('shot',async()=>status('Saved '+await api('capture',doc.name+'-'+Date.now())))
-for(let id of ['select','move','draw','erase','paint'])click(id,()=>{$(tool).classList.remove('on');tool=id;vp.move(id==='move',+$('snap').value);$(id).classList.add('on');status(tool==='select'?'Ready':tool+'   ·   click on a surface')})
-$('snap').onchange=()=>{vp.move(tool==='move',+$('snap').value);detail()}
+click('shot',async()=>{await vp.settled();status('Saved '+await api('capture',doc.name+'-'+Date.now()))})
+for(let id of ['select','move','resize','draw','erase','paint'])click(id,()=>{$(tool).classList.remove('on');tool=id;vp.move(id==='move'||id==='resize',+$('snap').value,id==='resize');$(id).classList.add('on');status(tool==='select'?'Ready':tool+'   ·   click on a surface')})
+$('snap').onchange=()=>{vp.move(tool==='move'||tool==='resize',+$('snap').value,tool==='resize');detail()}
 window.onkeydown=e=>{
  if(e.target.matches('input,textarea,select')||$('modal').open)return
  const k=e.key.toLowerCase()
@@ -315,8 +354,85 @@ async function init(){
  }
  const results=[]
  async function capture(name){await sleep(360);vp.render();const err=vp.gpuError();if(err)throw Error("WebGL error "+err);results.push(await api('capture',name))}
+ if(initial.livecheck){
+ const image=$('nativeImage')
+ async function snapshot(name){
+ await vp.settled()
+ if(image.hidden||image.dataset.ready!=='true')throw Error('Native frame missing at '+name)
+ await capture('Greggs-'+name)
+ }
+ await snapshot('editor')
+ const worker=image.dataset.worker
+ $('vantage').value='Brickwork';$('vantage').onchange()
+ await snapshot('brickwork')
+ const canvas=$('stage').querySelector('canvas')
+ const rect=canvas.getBoundingClientRect()
+ await api('check-pointer',{x:rect.left+rect.width*.26,y:rect.top+rect.height*.56})
+ await sleep(130)
+ if(!picked().some(b=>b.mat===3))throw Error('Expected masonry under the pointer')
+ await snapshot('pick')
+ sel.clear();redraw()
+ apply({op:'set',where:{mat:3},color:'#304f80'})
+ await snapshot('paint')
+ $('undo').click();await snapshot('restore')
+ $('vantage').value='Bakery';$('vantage').onchange()
+ await snapshot('inside')
+ $('vantage').value='Shopfront';$('vantage').onchange()
+ $('style').value='Native sunset';$('style').onchange({target:$('style')})
+ await snapshot('sunset')
+ $('style').value='Native night';$('style').onchange({target:$('style')})
+ await snapshot('night')
+ $('style').value='Native';$('style').onchange({target:$('style')})
+ $('solo').click();await snapshot('solo')
+ if(worker!==image.dataset.worker)throw Error('Unexpected scene rebuild')
+ $('cutview').click()
+ if(!image.hidden)throw Error('Native layer obscures section')
+ $('cutview').click();await snapshot('resume')
+ // Exercise actual Electron input, including a frame while the pointer is held.
+ let fleetWorker
+ for(const id of [0,10,14]){
+ open(await api('load',{type:'fleet',id}))
+ await snapshot('fleet-'+id)
+ fleetWorker??=image.dataset.worker
+ const original=doc
+ for(const op of ['move','resize']){
+ sel=new Set(doc.blocks.map(b=>b.id));redraw()
+ $(op).click();await sleep(100)
+ const point=vp.handlePoint(),seq=image.dataset.sequence
+ await api('check-pointer',{...point,action:'drag'})
+ await sleep(170);await vp.settled()
+ const held=image.dataset.sequence
+ await snapshot(op+'-'+id)
+ await api('check-pointer',{...point,action:'release'})
+ await sleep(150);await vp.settled()
+ if(seq===held||doc===original||doc.blocks[0][op==='move'?'p':'s'][1]===original.blocks[0][op==='move'?'p':'s'][1])
+ throw Error('No live '+op+' on rig '+id+' at '+JSON.stringify(point))
+ $('undo').click();$('select').click();await vp.settled()
+ if(doc!==original||image.dataset.worker!==fleetWorker)throw Error('Fleet reload or undo failure')
+ }
+ }
+ await api('complete',{results,worker,fleetWorker});return
+ }
+ if(!initial.smoke)await vp.settled()
  await capture(doc.name+'-Studio')
  if(initial.smoke){
+ open(await api('load',{type:'saved',id:'The Fox 06'}))
+ $('plan').click();await sleep(120)
+ $('storey').value=-1;$('storey').onchange()
+ await capture('Fox-plan')
+ const before=doc.blocks.length
+ Array.from($('pens').children).find(b=>b.textContent==='Window').click()
+ const canvas=$('drawing')
+ canvas.onpointerdown({offsetX:100,offsetY:70,button:0})
+ canvas.onpointerup({offsetX:350,offsetY:70})
+ $('place').click()
+ if(doc.blocks.length<=before)throw Error('Floor plan window creation')
+ $('prior').click();if(doc.blocks.length!==before)throw Error('Floor plan undo')
+ $('next').click();if(doc.blocks.length<=before)throw Error('Floor plan redo')
+ $('prior').click()
+ $('modal').close();await sleep(100)
+ if(!$('stage').closest('section'))throw Error('Restore main viewport')
+ open(initial.doc)
  let id=doc.blocks[0].id,x=doc.blocks[0].p[0]
  apply({op:'move',where:{id},by:[1,0,0]});if(doc.blocks[0].p[0]!==x+1)throw Error('move')
  $('move').click();await sleep(30);$('select').click();$('undo').click();if(doc.blocks[0].p[0]!==x)throw Error('undo')
@@ -327,7 +443,9 @@ async function init(){
  await sources(0);open(await api('load',{type:'bell',id:63000}));await capture('Fox-Studio')
  await sources(3);open(await api('load',{type:'saved',id:'Foundry bench'}));await capture('Bench-Studio')
  open(await api('load',{type:'saved',id:'Bell Street kiosk'}))
- if(!(await api('history',doc.name)).length)throw Error('Missing project history')
+ const historyList=await api('history',doc.name)
+ if(!Array.isArray(historyList))throw Error('History lookup failed')
+ if(historyList.length)check(await api('revision',historyList[0]))
  if(doc.blocks.length<300)throw Error('Project reload')
  mode=2;detail();await capture('Kiosk-test')
  open(await api('load',{type:'saved',id:'Garden bench'}))
