@@ -1,0 +1,103 @@
+input AIRFIT model=4 mesh=3048 cabin=20 edge=-2.04..3.01
+AIRFIT model=5 mesh=2008 cabin=44 edge=-0.43..2.94
+AIRFIT model=6 mesh=2336 cabin=2992 edge=0.23..12.03
+AIRFIT model=7 mesh=3208 cabin=11088 edge=0.25..9.95
+FLEET models=8 triangles=889520
+READY load_ms 5551.65
+BELL READY first=15602858 rows=67175 hash=373ef752 player=-20.00/1.69/5378.90 particles=HIGH events=32768 history=32768 merge=1 compute=1 stream=1 persistent=1
+BELL UNROOTED item=38733041 p=-2659.28/6.27/3053.72
+BELL FURNITURE count=340033 unrooted=1 stool=15603691 witness=15603700
+ERROR intact furniture connected to feet (0)
+Exit 2
+
+rooms {
+  dir: 'review/base-rooms-1797729043002',
+  pics: [],
+  summary: [
+    'BELL SHOT cinema count=66175 static=65267 lights=6 panes=696 cars=8 merge=43 debris=0 flakes=0 moving=0',
+    'BELL SHOT auditorium count=66142 static=65262 lights=6 panes=696 cars=8 merge=43 debris=0 flakes=0 moving=0',
+    'BELL SHOT barber count=66144 static=65269 lights=6 panes=696 cars=8 merge=43 debris=0 flakes=0 moving=0',
+    'BELL SHOT cafe count=65580 static=64849 lights=6 panes=696 cars=8 merge=43 debris=0 flakes=0 moving=0',
+    'BELL SHOT chippy count=65252 static=64558 lights=6 panes=696 cars=6 merge=43 debris=0 flakes=0 moving=0',
+    'BELL SHOT records count=66239 static=65337 lights=6 panes=696 cars=8 merge=43 debris=0 flakes=0 moving=0',
+    'BELL SHOT terrace count=66070 static=65217 lights=6 panes=696 cars=8 merge=43 debris=0 flakes=0 moving=0',
+    'BELL SHOT kitchen count=66094 static=65224 lights=6 panes=696 cars=8 merge=43 debris=0 flakes=0 moving=0',
+    'BELL SHOT bedroom count=67415 static=66528 lights=6 panes=696 cars=8 merge=43 debris=0 flakes=0 moving=0',
+    'BELL SHOT detached count=65173 static=64649 lights=6 panes=696 cars=7 merge=43 debris=0 flakes=0 moving=0',
+    'BELL SHOT semi count=66345 static=65377 lights=6 panes=696 cars=8 merge=43 debris=0 flakes=0 moving=0',
+    'EXIT complete'
+  ]
+}
+motors {
+  dir: 'review/base-motors-1797729049488',
+  pics: [],
+  summary: [
+    'BELL SHOT estate count=66579 static=66012 lights=6 panes=696 cars=8 merge=43 debris=0 flakes=0 moving=0',
+    'BELL SHOT van count=65876 static=65193 lights=6 panes=696 cars=7 merge=43 debris=0 flakes=0 moving=0',
+    'BELL SHOT sports count=65881 static=64984 lights=6 panes=696 cars=8 merge=43 debris=0 flakes=0 moving=0',
+    'BELL SHOT pickup count=66316 static=65426 lights=6 panes=696 cars=8 merge=46 debris=0 flakes=0 moving=0',
+    'BELL SHOT jet count=65522 static=65318 lights=0 panes=292 cars=5 merge=45 debris=0 flakes=0 moving=0',
+    'BELL SHOT crumple count=66319 static=64987 lights=6 panes=907 cars=8 merge=43 debris=486 flakes=8826 moving=22',
+    'BELL SHOT jet-damage count=51069 static=50893 lights=1 panes=372 cars=0 merge=41 debris=486 flakes=464 moving=0',
+    'BELL SHOT wing-flex count=55448 static=55040 lights=0 panes=207 cars=7 merge=36 debris=486 flakes=368 moving=0',
+    'BELL SHOT drift count=66915 static=65371 lights=6 panes=907 cars=7 merge=43 debris=486 flakes=676 moving=10',
+    'BELL SHOT breakaway count=66762 static=65027 lights=6 panes=958 cars=8 merge=43 debris=740 flakes=8144 moving=131',
+    'BELL SHOT cab count=68076 static=66468 lights=6 panes=958 cars=7 merge=43 debris=740 flakes=8184 moving=131',
+    'EXIT complete'
+  ]
+}
+collapse {
+  dir: 'review/base-collapse-1797729056170',
+  pics: [],
+  summary: [
+    'BELL READY first=15602858 rows=67175 hash=373ef752 player=-20.00/1.69/5378.90 particles=HIGH events=32768 history=32768 merge=1 compute=1 stream=1 persistent=1',
+    'BELL SHOT intact count=66289 static=65297 lights=6 panes=696 cars=8 merge=43 debris=0 flakes=0 moving=0',
+    'BELL SHOT breach count=66922 static=65161 lights=6 panes=731 cars=8 merge=41 debris=695 flakes=3888 moving=227',
+    'BELL SHOT breaking count=69155 static=65042 lights=6 panes=762 cars=8 merge=41 debris=1538 flakes=11472 moving=751',
+    'BELL SHOT fall count=69840 static=65042 lights=6 panes=771 cars=8 merge=41 debris=1567 flakes=26544 moving=645',
+    'BELL SHOT landing count=71485 static=65042 lights=6 panes=976 cars=8 merge=41 debris=1901 flakes=93168 moving=684',
+    'BELL SHOT dust count=73227 static=65042 lights=6 panes=991 cars=8 merge=41 debris=1945 flakes=42825 moving=29',
+    'BELL SHOT settled count=73298 static=65042 lights=6 panes=991 cars=8 merge=41 debris=1945 flakes=0 moving=3',
+    'BELL SHOT rubble count=73300 static=65038 lights=6 panes=991 cars=8 merge=41 debris=1945 flakes=0 moving=3',
+    'EXIT complete'
+  ]
+}
+bench {
+  dir: 'review/base-bench-1797729064167',
+  pics: [],
+  summary: [
+    'BELL PERF stage=indoor frames=412 ticks=300 seconds=5.0008 fps=82.39 cpu_submit_ms=1.620 gpu_ms=11.671 process_cores=0.23 rssMiB=2928.19 peakMiB=2928.19 peakMoving=0 peakFlakes=0 events=0',
+    'BELL SHOT drive count=67562 static=66680 lights=6 panes=696 cars=7 merge=46 debris=0 flakes=0 moving=0',
+    'BELL PERF stage=car frames=520 ticks=300 seconds=5.0027 fps=103.94 cpu_submit_ms=1.430 gpu_ms=9.211 process_cores=0.27 rssMiB=2965.49 peakMiB=2965.49 peakMoving=0 peakFlakes=0 events=0',
+    'BELL SHOT departure count=4593 static=4593 lights=0 panes=0 cars=1 merge=3 debris=0 flakes=0 moving=0',
+    'BELL PERF stage=jet frames=1340 ticks=300 seconds=5.0010 fps=267.95 cpu_submit_ms=1.123 gpu_ms=3.314 process_cores=0.65 rssMiB=2988.77 peakMiB=2989.68 peakMoving=0 peakFlakes=0 events=0',
+    'BELL PERF stage=collapse frames=410 ticks=300 seconds=5.0066 fps=81.89 cpu_submit_ms=3.545 gpu_ms=11.709 process_cores=0.97 rssMiB=3009.15 peakMiB=3009.15 peakMoving=7201 peakFlakes=1218867 events=31056',
+    'BELL PERF stage=fire frames=386 ticks=300 seconds=5.0026 fps=77.16 cpu_submit_ms=1.665 gpu_ms=12.489 process_cores=0.25 rssMiB=2985.56 peakMiB=3009.21 peakMoving=0 peakFlakes=350 events=202',
+    'BELL PERF stage=plough frames=364 ticks=300 seconds=5.0055 fps=72.72 cpu_submit_ms=2.280 gpu_ms=13.255 process_cores=0.31 rssMiB=2985.77 peakMiB=2985.77 peakMoving=506 peakFlakes=41856 events=907',
+    'BELL PERF stage=crash frames=417 ticks=300 seconds=5.0068 fps=83.29 cpu_submit_ms=2.038 gpu_ms=11.600 process_cores=0.34 rssMiB=2985.82 peakMiB=2985.82 peakMoving=807 peakFlakes=106368 events=3457',
+    'BELL PERF stage=reverse frames=379 ticks=300 seconds=5.0025 fps=75.76 cpu_submit_ms=2.205 gpu_ms=12.810 process_cores=0.30 rssMiB=2985.91 peakMiB=2985.91 peakMoving=112 peakFlakes=3888 events=96',
+    'BELL PERF stage=fun frames=373 ticks=300 seconds=5.0055 fps=74.52 cpu_submit_ms=2.681 gpu_ms=13.013 process_cores=0.44 rssMiB=2986.05 peakMiB=2986.05 peakMoving=3202 peakFlakes=373884 events=12052',
+    'EXIT complete'
+  ]
+}
+fire BELL SHOT fire-day count=66105 static=65210 lights=6 panes=696 cars=8 merge=43 debris=0 flakes=370 moving=0
+SUN wide=2560x2560
+PIXELS viewport=1600x900 colour=1600x900 depth=1600x900 sun=3072x3072
+CAPTURE bell-fire-dusk.tga range 6..255
+BELL SHOT fire-dusk count=66105 static=65210 lights=6 panes=696 cars=8 merge=43 debris=0 flakes=370 moving=0
+SUN wide=2560x2560
+PIXELS viewport=1600x900 colour=1600x900 depth=1600x900 sun=3072x3072
+CAPTURE bell-fire-engine.tga range 5..255
+BELL SHOT fire-engine count=67056 static=66144 lights=6 panes=696 cars=8 merge=43 debris=0 flakes=360 moving=0
+ERROR fire progression (0)
+Exit 2
+
+stream {
+  dir: 'review/base-stream-1797729145882',
+  pics: [],
+  summary: [
+    'BELL READY first=15602858 rows=67175 hash=373ef752 player=-20.00/1.69/5378.90 particles=HIGH events=32768 history=32768 merge=1 compute=1 stream=1 persistent=1',
+    'BELL RESIDENCY PASS raw=6641 afterDamage=6384 greedySaved=43 loads=341 evictions=291 rebuilds=442 peakKiB=2850.215',
+    'EXIT complete'
+  ]
+}

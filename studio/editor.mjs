@@ -1,0 +1,496 @@
+import {inspect,calibration} from './quality.mjs'
+import {presets,forms} from './craft.mjs'
+import {viewport} from './viewport.mjs'
+import {materials,palette,add,sub,mul,xyz,bounds,check,project,transact,audit} from './model.mjs'
+import {kit,kits} from './kits.mjs'
+const $=id=>document.getElementById(id),api=window.studio,el=(tag,t)=>{const e=document.createElement(tag);e.textContent=t;return e}
+const sleep=n=>new Promise(r=>setTimeout(r,n)),status=t=>$('status').textContent=t
+let doc,initial,source=0,mode=0,library=[],sel=new Set(),hidden=new Set(),undo=[],redo=[],tool='select',paint='#a7332d',mat=4,changed=false,busy=false,clipboard,modeCmd='',section=false
+function error(e){status(e.message||e);console.error(e.stack||e);if(initial?.hidden)api('complete',{error:e.stack||String(e)})}
+window.onunhandledrejection=e=>error(e.reason)
+window.onerror=m=>error(m)
+function click(id,fn){$(id).onclick=fn}
+function tabs(id,items,selected,act){
+ $(id).replaceChildren(...items.map((t,i)=>{let b=el('button',t);b.classList.toggle('on',selected===i);b.onclick=()=>act(i);return b}))
+}
+function list(id,label,num,fn,on,color){
+ let b=el('button',''),dot=el('span','')
+ dot.className='dot';dot.style.background=color||'#728395';b.append(dot,el('span',label),el('small',num))
+ b.title=label;b.classList.toggle('on',!!on);b.onclick=fn;$(id).append(b)
+}
+const picked=()=>doc.blocks.filter(b=>sel.has(b.id)),q=()=>({ids:Array.from(sel)})
+const vp=viewport($('stage'),(b,shift,point,normal)=>{
+ if(tool==='draw'&&point){
+ const size=+$('snap').value
+ let p=xyz(i=>Math.round(point[i]/size)*size)
+ if(b){for(let i=0;i<3;i++)if(normal[i])p[i]=b.p[i]+normal[i]*(b.s[i]+size)/2}
+ else p[1]=size/2
+ apply({op:'add',p,s:[size,size,size],color:paint,mat,part:'Brush'})
+ }else if(tool==='paint'&&b)apply({op:'set',where:{id:b.id},color:paint,mat})
+ else if(tool==='erase'&&b)apply({op:'delete',where:{id:b.id}})
+ else{
+ if(!shift)sel.clear()
+ if(b&&doc.scene&&doc.blocks.length>25000&&!shift){sel=new Set(doc.blocks.filter(v=>v.owner===b.owner).map(v=>v.id))}else if(b){if(sel.has(b.id))sel.delete(b.id);else sel.add(b.id)}
+ if(b&&(tool==='select'||tool==='move'))mode=0
+ redraw()
+ }
+},by=>apply({op:'move',where:q(),by}))
+async function sources(i=source){
+ source=i;tabs('sources',['Street','Fleet','Kits','Saved'],i,j=>{$('search').value='';sources(j)})
+ library=[initial.catalog,initial.fleet,kits.map((label,id)=>({label,id})),[]][i]
+ if(i===3)library=(await api('list')).map(label=>({id:label,label}))
+ showList()
+}
+function showList(){
+ $('assets').replaceChildren()
+ for(let a of library.filter(a=>a.label.toLowerCase().includes($('search').value.toLowerCase()))){
+ let current=source===0?a.owner===doc.owner:source===1?a.slot===doc.slot:a.label===doc.name
+ list('assets',a.label,a.count?.toLocaleString()||(['','', '＋','↗'][source]|| (a.air?'AIR':a.car?'CAR':'SHIP')),async()=>{
+ if(!(await mayLeave()))return
+ open(source===2?kit(a.id):await api('load',{type:['bell','fleet','kit','saved'][source],id:a.owner??a.slot??a.id}))
+ },current,current?'#84e7c8':source===0?'#b99372':source===1?'#88aac5':'#8c91a5')
+ }
+ if(source===3)btn('Compose Bell Street scene',async()=>{
+ if(!(await mayLeave()))return
+ const root=modal('Build a street scene')
+ root.append(el('p','Choose saved street properties and fixtures. Untouched owners come from the original street. Leave all boxes clear for the original. Fleet and complete scene projects cannot be nested.'))
+ const selected=[]
+ for(const item of library){const r=el('div',''),check=el('input','');r.className='row';check.type='checkbox';check.style.width='auto';r.append(check,el('span',item.label));root.append(r);selected.push([check,item.label])}
+ const log=el('p','');root.append(log)
+ btn('Load scene',async()=>{try{log.textContent='Loading street…';const d=await api('scene',selected.filter(x=>x[0].checked).map(x=>x[1]));$('modal').close();open(d);dirty()}catch(e){log.textContent=e.message}},root,true)
+ },$('assets'))
+ if(!$('assets').childElementCount)$('assets').append(el('p',source===3?'Save a project to see it here.':'No matches'))
+}
+const expanded=new Set()
+function tree(){
+ const root={children:new Map()},container=$('tree'),top=container.scrollTop
+ for(let b of doc.blocks){
+ let folders=b.part.split(' / ')
+ if(doc.scene&&folders.length>1)folders=[folders.slice(0,2).join(' / '),...folders.slice(2)]
+ let parent=root
+ for(const name of folders){
+ if(!parent.children.has(name))parent.children.set(name,{bs:[],children:new Map()})
+ parent=parent.children.get(name);parent.bs.push(b)
+ }}
+ container.replaceChildren()
+ function visit(node,path,depth){
+ for(const [label,child] of node.children){
+ const {bs,children}=child,key=path+'/'+label,fold=children.size>0,open=expanded.has(key)
+ list('tree',label,bs.length,e=>{
+ if(!e.shiftKey)sel.clear()
+ for(let b of bs)sel.add(b.id)
+ redraw()
+ },bs.every(b=>sel.has(b.id)),bs[0].color)
+ const item=container.lastChild
+ item.style.paddingLeft=(7+depth*12)+'px'
+ if(fold){
+ const arrow=el('span',open?'▾':'▸');arrow.className='fold';arrow.title='Expand or collapse'
+ arrow.onclick=e=>{e.stopPropagation();if(open)expanded.delete(key);else expanded.add(key);tree()}
+ item.prepend(arrow)
+ }
+ if(open)visit(child,key,depth+1)
+ }}
+ visit(root,'',0);container.scrollTop=top
+}
+function dirty(v=true){changed=v;$('dirty').textContent=v?'●':''}
+function open(d){
+ doc=check(d);$('name').value=d.name;undo=[];redo=[];hidden.clear();sel.clear();mode=0;dirty(false);$('view').value='Orbit';$('slice').value=100;section=false;$('cutview').classList.remove('on');$('reference').hidden=true
+ if(initial?.doc&&vp.stats().calls)vp.slice(1)
+ redraw(true);vp.frame(doc.blocks,'Orbit');showList();status('Ready')
+}
+function redraw(fit=false){
+ vp.draw(doc,sel,hidden,fit);tree();detail()
+ $('title').replaceChildren(el('b',doc.name),document.createTextNode(doc.scene?'Street scene   /   '+doc.scene.length+' owners':doc.owner?'Bell Street  /  '+doc.owner:doc.slot!=null?(doc.slot<8?'Bell Street  /  Road':doc.slot>=12?'Aircraft  /  Mesh nodes':'Marine  /  Shipyard'):'Studio  /  Custom asset'))
+ $('info').textContent=doc.blocks.length.toLocaleString()+' blocks　·　'+sel.size.toLocaleString()+' selected　·　'+hidden.size+' hidden　·　'+vp.stats().triangles.toLocaleString()+' triangles'
+ $('undo').disabled=!undo.length;$('redo').disabled=!redo.length
+}
+function apply(...cmd){
+ try{
+ if(doc.slot>=12&&cmd.some(c=>!['move','set','scale'].includes(c.op)))throw Error('Aircraft support node position, size and colour edits only')
+ const next=transact(doc,cmd)
+ undo.push(doc);if(undo.length>(doc.blocks.length>5000?10:50))undo.shift()
+ redo=[];doc=next.doc;sel=new Set(next.ids);dirty();redraw();status(cmd.length+' operation(s) applied')
+ }catch(e){status(e.message)}
+}
+function history(from,to){if(!from.length)return;to.push(doc);doc=from.pop();sel.clear();hidden.clear();dirty();redraw()}
+async function save(){
+ doc.name=$('name').value.trim();let f=await api('save',doc);dirty(false);status('Saved '+f);if(source===3)sources();return true
+}
+async function mayLeave(){if(!changed)return true;let a=await api('dialog');return a===0?save():a===1}
+function modal(title){
+ $('heading').textContent=title;$('body').replaceChildren();$('modal').showModal();return $('body')
+}
+function btn(label,fn,parent=$('detail'),primary=false){
+ let b=el('button',label);b.className='wide'+(primary?' accent':'');b.onclick=fn;parent.append(b);return b
+}
+const wrap=(label,html)=>'<label>'+label+'</label>'+html,opts=names=>names.map((v,i)=>'<option value="'+i+'">'+v+'</option>').join('')
+function row(){let r=el('div','');r.className='row';$('detail').append(r);return r}
+function inputs(label,v){
+ $('detail').append(el('label',label));let r=row(),fields=v.map((x,i)=>{
+ let f=el('input','');f.type='number';f.value=+x.toFixed(5);f.step=$('snap').value;f.title=['X','Y','Z'][i];r.append(f);return f
+ });return ()=>fields.map(f=>f.valueAsNumber)
+}
+const title=t=>$('detail').append(el('h3',t)),line=t=>$('detail').append(el('p',t)),hr=()=>$('detail').append(el('hr',''))
+function detail(){
+ tabs('modes',['Inspect','Build','Test','Codex','Shape'],mode,i=>{mode=i;detail()})
+ let a=$('detail');a.replaceChildren()
+ const chosen=picked(),b=chosen[0],set=sel.size?chosen:doc.blocks,box=bounds(set),where=q()
+ if(mode===0){
+ title(sel.size?sel.size+' selected':'Asset overview')
+ line('X　×　Y　×　Z　 /　 metres')
+ const dims=el('div',box.s.map(v=>+v.toFixed(3)).join('  ×  '));dims.className='data';a.append(dims)
+ if(!b){
+ line('Pick a block in the viewport or a group from Components.')
+ btn('Select all',()=>{sel=new Set(doc.blocks.map(b=>b.id));redraw()})
+ if(doc.scene&&doc.blocks.length>25000)line('Click a block to select its whole asset. Shift-click selects a single block. Press F to focus.')
+ if(doc.name!=='Untitled')btn('Saved revisions',async()=>{
+ const revisions=await api('history',doc.name)
+ const root=modal('Saved revisions')
+ if(!revisions.length)root.append(el('p','Previous versions appear here when you save an existing project.'))
+ for(let f of revisions)btn(new Date(+f.slice(-23,-10)).toLocaleString(),async()=>{
+ const d=await api('revision',f);$('modal').close();if(await mayLeave()){open(d);dirty();status('Earlier revision loaded. Save to make it current.')}
+ },root)
+ })
+ }else{
+ let name=el('input','');name.value=b.part;a.append(el('label','Component'),name)
+ const g=row()
+ btn('Group',()=>{const root=modal('Group selection'),field=el('input','');field.placeholder='New group name';root.append(field);btn('Create group',()=>{$('modal').close();apply({op:'group',where,name:field.value})},root,true);field.focus()},g)
+ btn('Ungroup',()=>apply({op:'ungroup',where}),g)
+ if(b.instance)btn('Instance',()=>{sel=new Set(doc.blocks.filter(v=>v.instance===b.instance).map(v=>v.id));redraw()},g)
+ if(doc.scene&&b.owner)btn('Extract whole asset',async()=>{
+ if(!(await mayLeave()))return
+ const {single}=await import('./scenes.mjs');const d=single(doc,b.owner);open(d);dirty()
+ })
+ let p=inputs('Centre   /   X    Y    Z',box.c),s=inputs('Size   /   X    Y    Z',box.s)
+ btn('Apply transform',()=>{
+ const ops=[{op:'scale',where,by:xyz(i=>s()[i]/box.s[i])},{op:'move',where,by:sub(p(),box.c)}]
+ if(name.value!==b.part)ops.push({op:'set',where,part:name.value})
+ apply(...ops)},a,true)
+ let r=row();btn('Isolate',()=>{hidden=new Set(doc.blocks.filter(b=>!sel.has(b.id)).map(b=>b.id));redraw();vp.frame(chosen)},r)
+ btn('Hide',()=>{sel.forEach(id=>hidden.add(id));sel.clear();redraw()},r)
+ btn('Delete',()=>apply({op:'delete',where}),r)
+ if(sel.size===1){let info=el('small',b.id+'  ·  '+materials[b.mat]+(b.zone!=null?'  ·  Zone '+b.zone:''));a.append(info)}
+ }
+ hr();title('Material')
+ const r=row(),c=el('input',''),m=el('select','')
+ c.type='color';if(b&&tool==='select'){mat=b.mat;paint=b.color}
+ c.value=paint;m.innerHTML=opts(materials);m.value=mat;r.append(c,m);m.style.flex=2
+ m.onchange=()=>{mat=+m.value;c.value=paint=palette[mat]};c.oninput=()=>paint=c.value
+ let sw=row()
+ for(let v of ['#843531','#cd493b','#eab465','#e8dbbe','#668f79','#286766','#457493','#303c51','#202329']){
+ let e=btn('',()=>c.value=paint=v,sw);e.style.cssText='background:'+v+';min-height:22px;padding:0;border-radius:3px'}
+ if(b)btn('Apply material',()=>apply({op:'set',where,mat,color:paint}))
+ hr();title('Reference image')
+ const f=el('input','');f.type='file';f.accept='image/png,image/jpeg,image/webp';a.append(f)
+ const img=$('reference');f.onchange=()=>{if(f.files[0]){img.src=URL.createObjectURL(f.files[0]);img.hidden=false;img.style.opacity='.4'}}
+ for(let op of ['Opacity','Scale','Left','Top']){let slider=el('input','');slider.type='range';slider.min=op==='Opacity'?0:op==='Scale'?10:-90;slider.max=op==='Scale'?300:100;slider.value=op==='Opacity'?40:op==='Scale'?100:0;slider.oninput=()=>img.style[op.toLowerCase()]=op==='Opacity'?slider.value/100:op==='Scale'?slider.value/100:slider.value+'%';a.append(el('label',op),slider)}
+ btn('Scale by two points',calibrate)
+ btn('Toggle reference',()=>img.hidden=!img.hidden)
+ }
+ if(mode===1){
+ title('Modelling tools')
+ a.insertAdjacentHTML('beforeend','<select class="wide" id="shape">'+opts(['Block','Hollow shell','Cylinder','Array','Cut selection','Divide selection','Mirror selection','Duplicate selection','Rotate 90°','Insert kit'])+'</select><select class="wide" id="kit">'+opts(kits)+'</select>')
+ let p=inputs('Centre   /   metres',b?box.c:[0,.5,0]),s=inputs('Dimensions',[1,1,1]),by=inputs('Repeat distance',[1,0,0])
+ a.insertAdjacentHTML('beforeend','<div class="row"><select id="axis">'+opts(['X axis','Y axis','Z axis'])+'</select><input id="count" type="number" value="6" min="1" max="128"></div>')
+ const shape=$('shape')
+ shape.onchange=()=>{$('kit').hidden=shape.value!=='9'};shape.onchange()
+ btn('Apply',()=>{
+ let op=['add','shell','cylinder','array','cut','divide','mirror','copy','rotate','insert'][+shape.value],n=Math.min(128,+$('count').value)
+ let arg={op,where,p:p(),s:s(),by:by(),n,axis:+$('axis').value,color:paint,mat,t:+$('snap').value}
+ if(op==='insert'){arg.blocks=kit(+$('kit').value,n).blocks;arg.by=p()}
+ if(op==='mirror')arg.pivot=p()
+ apply(arg)},a,true)
+ hr();title('Components')
+ btn('Copy selection',()=>{clipboard=structuredClone(chosen);status('Copied '+clipboard.length+' blocks')})
+ btn('Paste at centre',()=>{if(clipboard?.length)apply({op:'insert',blocks:clipboard,by:sub(p(),bounds(clipboard).c)})})
+ if(chosen.length)btn('Save selection to library',async()=>{
+ const d=project($('name').value+' part');const copy=transact(d,[{op:'insert',blocks:chosen,by:mul(box.c,-1)}]).doc;status(await api('save',copy))
+ })
+ hr();title('Saved components')
+ const slot=el('select','');slot.className='wide';a.append(slot)
+ api('list').then(list=>{for(let name of list)slot.append(el('option',name))})
+ btn('Insert saved blocks',async()=>{if(!slot.value)return;const source=await api('load',{type:'saved',id:slot.value});if(source.slot>=12)return status('Aircraft nodes require their original mesh');apply({op:'insert',part:source.name,blocks:source.blocks,by:sub(p(),bounds(source.blocks).c)})})
+ if(doc.slot==null&&!doc.scene){hr();title('Bell Street placement');let origin=inputs('World origin X Y Z',doc.origin);btn('Set origin',()=>apply({op:'place',p:origin()}))}
+ }
+ if(mode===4)advanced(a,chosen,where,box)
+ if(mode===2)tests(a)
+ if(mode===3){
+ title('Command batch')
+ line('Run JSON operations as one undo step. Use "selection" for the current selection.')
+ const input=el('textarea','');input.value=modeCmd||JSON.stringify([{op:'move',where:'selection',by:[0,.1,0]}],null,2)
+ input.oninput=()=>modeCmd=input.value;a.append(input);btn('Run transaction',()=>{let ops=JSON.parse(input.value);for(let c of ops)if(c.where==='selection')c.where=where;apply(...ops)},a,true)
+ btn('Inspect selected data',()=>modal('Selection').append(el('pre',JSON.stringify(chosen.slice(0,100),null,2))))
+ btn('Capture six elevations',async()=>{sel.clear();redraw();for(let v of ['Front','Right','Rear','Left','Top','Bottom']){vp.frame(doc.blocks,v);await sleep(110);await api('capture',doc.name+'-'+v)}vp.frame(doc.blocks,'Orbit');status('Saved six views to review')})
+ btn('Open review folder',()=>api('folder'))
+ }
+}
+let width=1600,camMode=false,lastReport
+function tests(a){
+ title('Verification')
+ btn('Check and optimise',diagnostics,a,true)
+ btn('Run native inspection',()=>inspection(false))
+ if(doc.slot==null)btn('Benchmark at 4K',()=>inspection(true))
+ if(doc.slot==null)btn('Sweep a player path',pathDialog)
+ title('Geometry check')
+ line('Approximate box contacts within 15 mm. Embedded parts and ships may give expected warnings.')
+ const selectionButton=btn('Analyse selection or asset',()=>{
+ const chosen=picked(),v=audit(chosen.length?{...doc,blocks:chosen}:doc);let root=modal('Geometry report')
+ root.append(el('pre',v.blocks+' blocks   ·   '+v.contacts+' contacts   ·   '+v.overlap+' intersecting pairs'))
+ for(let [k,t] of [['duplicate','Duplicate boxes'],['thin','Under 5 mm'],['islands','No link to ground']]){
+ const b=btn(t+'   /   '+v[k].length,()=>{sel=new Set(v[k]);$('modal').close();redraw()},root);b.disabled=!v[k].length}
+ })
+ selectionButton.id='selection-check'
+ hr();title('Native engine')
+ line(doc.slot>=12?'Aircraft node preview over Bell Street. Flight probes and joints retain their original positions.':doc.slot<8?'Test the selected vehicle in Bell Street.':doc.slot>=8?'Inspect this vessel on its native water route.':'Compile a private Bell Street copy with this asset in place.')
+ const select=el('select','');select.className='wide';select.innerHTML=[1280,1600,1920,3840].map(n=>'<option value="'+n+'">'+n+' × '+n*9/16+'</option>').join('');select.value=width;select.onchange=()=>width=+select.value;a.append(select)
+ if(doc.slot==null){
+ let r=row(),input=el('input','');input.type='checkbox';input.checked=camMode;input.onchange=()=>camMode=input.checked;input.style.flex='none';input.style.width='auto';r.append(input,el('label','Use viewport perspective'))
+ }
+ btn('Play in private engine',()=>native('play'),a,true);btn('Day & sunset',()=>native('view'));if(doc.owner||doc.slot!=null)btn('Compare with original',()=>native('compare'));btn('Impact & debris',()=>native('hit'))
+ line('Impact aims at the camera target. Move close to the surface to reach it.')
+ if(lastReport)btn('View last result',()=>report(lastReport))
+ btn('Open review folder',()=>api('folder'))
+ hr();title('Street regression tests')
+ let suite=el('select','');let items=initial.suites.slice(1);suite.innerHTML=opts(items.map(t=>t==='input --studio-local'?'Input & replay (local)':t));suite.className='wide';a.append(suite)
+ btn('Run test',()=>native(items[+suite.value]))
+ line('These tests use the Bell Street scenario. Ship changes are tested in their own native preview.')
+}
+function report(r){
+ let root=modal('Native review   /   '+r.dir)
+ root.append(el('pre',r.summary.join('\n')))
+ if(r.compare){
+ for(let j of [0,2]){
+ let box=el('div',''),one=el('img',''),two=el('img',''),slide=el('input','')
+ box.style.position='relative';two.src=r.pics[j+1];one.src=r.pics[j];one.style.cssText='position:absolute;inset:0;clip-path:inset(0 50% 0 0)'
+ slide.type='range';slide.oninput=()=>one.style.clipPath='inset(0 '+(100-slide.value)+'% 0 0)'
+ box.append(two,one);root.append(el('h3',(j?'Sunset':'Daylight')+'   /   Original left  ·  Edited right'),box,slide)
+ }
+ }else for(let path of r.pics){let img=el('img','');img.src=path;root.append(el('h3',path.split('/').pop().slice(0,-4)),img)}
+}
+async function native(mode){
+ if(busy)return status('A native test is already running')
+ busy=true;$('preview').disabled=true;status('Running native engine   ·   '+mode)
+ try{
+ let r=await api('run',{doc,mode,width,cam:camMode||mode==='compare'?vp.camera():null})
+ if(mode==='play')return status('Play session ended');lastReport=r;report(r);status('Review saved   /   '+r.dir)
+ }catch(e){modal('Native test failed').append(el('pre',e.message));status('Test failed. See native/run/profile.log')}
+ finally{busy=false;$('preview').disabled=false}
+}
+click('preview',()=>native('view'));click('close',()=>$('modal').close())
+click('new',async()=>{if(await mayLeave())open(project())});click('save',save)
+click('export',async()=>{doc.name=$('name').value;status('Compiled   /   '+await api('export',doc))})
+click('folder',()=>api('folder','projects'));click('undo',()=>history(undo,redo));click('redo',()=>history(redo,undo))
+click('show',()=>{hidden.clear();sel.clear();redraw()})
+click('frame',()=>vp.frame(sel.size?picked():undefined))
+$('style').onchange=e=>vp.mode(e.target.value);$('view').onchange=e=>vp.frame(sel.size?picked():doc.blocks,e.target.value)
+$('name').oninput=()=>dirty();$('search').oninput=showList
+click('grid',()=>vp.grid($('grid').classList.toggle('on')))
+click('cutview',()=>{section=!section;$('cutview').classList.toggle('on',section);$('slice').value=section?55:100;vp.slice(+ $('slice').value/100)})
+$('slice').oninput=()=>{section=$('slice').value<100;$('cutview').classList.toggle('on',section);vp.slice($('slice').value/100)}
+click('shot',async()=>status('Saved '+await api('capture',doc.name+'-'+Date.now())))
+for(let id of ['select','move','draw','erase','paint'])click(id,()=>{$(tool).classList.remove('on');tool=id;vp.move(id==='move',+$('snap').value);$(id).classList.add('on');status(tool==='select'?'Ready':tool+'   ·   click on a surface')})
+$('snap').onchange=()=>{vp.move(tool==='move',+$('snap').value);detail()}
+window.onkeydown=e=>{
+ if(e.target.matches('input,textarea,select')||$('modal').open)return
+ const k=e.key.toLowerCase()
+ if(e.ctrlKey){
+ if(k==='s'){e.preventDefault();save()}
+ if(k==='z')$('undo').click()
+ if(k==='y')$('redo').click()
+ if(k==='a'){e.preventDefault();sel=new Set(doc.blocks.map(b=>b.id));redraw()}
+ if(k==='d'&&sel.size)apply({op:'copy',where:q(),by:[+$('snap').value,0,0]})
+ }else if(k==='g')$('move').click()
+ else if(k==='f')$('frame').click()
+ else if(k==='escape'){$('select').click();$('show').click()}
+ else if(k==='delete'&&sel.size)apply({op:'delete',where:q()})
+ else if(k.startsWith('arrow')&&sel.size){
+ e.preventDefault();let n=+$('snap').value*(k==='arrowleft'||k==='arrowdown'?-1:1),by=[0,0,0];by[k==='arrowleft'||k==='arrowright'?0:e.shiftKey?2:1]=n;apply({op:'move',by,where:q()})
+ }else vp.walk(k)
+}
+async function init(){
+ initial=await api('init');open(initial.doc);await sources()
+ if(!initial.hidden){
+ window.onbeforeunload=e=>{if(changed){e.returnValue=false;mayLeave().then(ok=>{if(ok){dirty(false);window.close()}})}}
+ return
+ }
+ const results=[]
+ async function capture(name){await sleep(360);vp.render();const err=vp.gpuError();if(err)throw Error("WebGL error "+err);results.push(await api('capture',name))}
+ await capture(doc.name+'-Studio')
+ if(initial.smoke){
+ let id=doc.blocks[0].id,x=doc.blocks[0].p[0]
+ apply({op:'move',where:{id},by:[1,0,0]});if(doc.blocks[0].p[0]!==x+1)throw Error('move')
+ $('move').click();await sleep(30);$('select').click();$('undo').click();if(doc.blocks[0].p[0]!==x)throw Error('undo')
+ $('redo').click();$('undo').click();$('cutview').click();$('grid').click();$('grid').click()
+ for(let i=1;i<4;i++){mode=i;detail()}
+ await sources(1)
+ for(let slot of [0,10,8,14]){open(await api('load',{type:'fleet',id:slot}));await capture(doc.name+'-Studio')}
+ await sources(0);open(await api('load',{type:'bell',id:63000}));await capture('Fox-Studio')
+ await sources(3);open(await api('load',{type:'saved',id:'Foundry bench'}));await capture('Bench-Studio')
+ open(await api('load',{type:'saved',id:'Bell Street kiosk'}))
+ if(!(await api('history',doc.name)).length)throw Error('Missing project history')
+ if(doc.blocks.length<300)throw Error('Project reload')
+ mode=2;detail();await capture('Kiosk-test')
+ open(await api('load',{type:'saved',id:'Garden bench'}))
+ mode=4;detail();$('addform').click()
+ if(!doc.blocks.some(b=>b.part.includes('Casing')))throw Error('Add component')
+ $('rebuildform').click();$('coat').click()
+ if(!picked().some(b=>b.finish))throw Error('Apply finish')
+ open(await api('load',{type:'saved',id:'Garden bench'}))
+ mode=4;detail();await capture('Garden-lit')
+ $('style').value='Voxel AO';vp.mode('Voxel AO');await capture('Garden-AO')
+ open(await api('load',{type:'bell',id:63000}));await capture('Pub-AO')
+ $('style').value='Lit';vp.mode('Lit')
+ open(await api('load',{type:'saved',id:'Garden bench'}))
+ mode=2;detail();$('selection-check').click();if(!$('modal').open)throw Error('Selection inspection');$('modal').close();diagnostics();await capture('Garden-inspection');$('modal').close()
+ const fold=$('tree').querySelector('.fold');if(!fold)throw Error('Missing assembly hierarchy')
+ fold.click();if(!$('tree').textContent.includes('Frame'))throw Error('Assembly not expanded')
+ $('view').value='Front';vp.frame(doc.blocks,'Front');vp.calibrate(122)
+ await capture('Garden-front');
+ open(await api('load',{type:'saved',id:'Bell Street kiosk'}))
+ if(initial.integration){const original=await api('scene',[]);if(original.scene.length!==185)throw Error('Imported street');const r=await api('run',{doc,mode:'compare',cam:{from:[-8.267,1.54,-4.834],to:[-8.325,1.49,-5.468],lens:.76},width:1600});report(r);await capture('Compare');if(r.pics.length!==4)throw Error('Missing comparison images')}
+ }
+ await api('complete',{results})
+}
+init().catch(error)
+
+
+function numeric(label,v,min,max,step=1,root=$('detail')){
+ const input=el('input','')
+ Object.assign(input,{type:'number',value:v,min,max,step})
+ root.append(el('label',label),input)
+ return input
+}
+function selectBox(label,items,current,root=$('detail')){
+ const select=el('select','');select.className='wide'
+ for(const name of items)select.append(el('option',name))
+ if(items.includes(current))select.value=current
+ root.append(el('label',label),select)
+ return select
+}
+function advanced(a,chosen,where,box){
+ if(doc.slot>=12){line('This aircraft uses a fixed mesh. Use Inspect to edit its existing nodes.');return}
+ const id=chosen[0]?.instance,recipe=doc.recipes?.[id],partList=Object.keys(forms)
+ title('Parametric components')
+ const shape=selectBox('Profile',partList,recipe?.shape)
+ let dims=recipe?.s||forms[shape.value]
+ const p=inputs('Centre   /   X    Y    Z',recipe?.p||[0,dims[1]/2,0]),c=a.lastElementChild
+ const s=inputs('Size   /   metres',dims),sizes=a.lastElementChild
+ const steps=numeric('Sections',recipe?.n||14,3,64)
+ const stations=el('textarea','');stations.style.minHeight='64px';stations.placeholder='Optional [position, width] pairs'
+ if(recipe?.stations)stations.value=JSON.stringify(recipe.stations)
+ const label=el('label','Curve stations   /   normalised pairs')
+ a.append(label,stations)
+ const toggle=()=>label.hidden=stations.hidden=!['Round body','Open hull'].includes(shape.value)
+ shape.onchange=()=>{
+ toggle();const v=forms[shape.value]
+ for(let i=0;i<3;i++)sizes.children[i].value=v[i]
+ c.children[1].value=v[1]/2;stations.value=''
+ };toggle()
+ const generate=replace=>{
+ try{
+ const args={op:replace?'rebuild':'component',shape:shape.value,p:p(),s:s(),n:+steps.value,owner:chosen[0]?.owner,zone:chosen[0]?.zone}
+ if(!stations.hidden&&stations.value.trim())args.stations=JSON.parse(stations.value)
+ if(replace){args.instance=id;args.owner=recipe.owner;args.zone=recipe.zone}
+ apply(args);if(picked().length)vp.frame(picked())
+ }catch(e){status(e.message)}
+ }
+ btn('Add component',()=>generate(false),a,true).id='addform'
+ if(recipe){
+ btn('Rebuild '+id,()=>generate(true)).id='rebuildform'
+ line('Rebuilding replaces this generated instance, including manual changes to its parts. Undo restores it.')
+ }
+ hr();title('Sculpt')
+ const radius=numeric('Bevel radius   /   metres',.01,.001,1,.005)
+ const r=row()
+ btn('Bevel selection',()=>apply({op:'bevel',where,n:3,radius:+radius.value}),r)
+ btn('Voxel ellipsoid',()=>apply({op:'sculpt',p:p(),s:s(),step:+$('snap').value,mat,color:paint,part:'Clay'}),r)
+ line('The brush uses Centre, Size and Snap. Use Erase to carve individual voxels.')
+ hr();title('Surface finish')
+ const choice=selectBox('Preset',Object.keys(presets),chosen[0]?.finish),wear=el('input','')
+ wear.type='range';wear.max=100;wear.value=Math.round((chosen[0]?.wear??.45)*100)
+ a.append(el('label','Variation and wear'),wear)
+ const seed=numeric('Variation seed',27,0,99999)
+ btn('Finish selection',()=>apply({op:'finish',where,preset:choice.value,wear:wear.value/100,seed:+seed.value})).id='coat'
+ line('Native exports keep material and colour. Roughness, grain and fine wear are editor effects.')
+}
+function calibrate(){
+ const ref=$('reference')
+ if(!ref.naturalWidth){status('Load a reference image first');return}
+ if(!['Front','Top','Left','Right','Rear','Bottom'].includes($('view').value)){
+ $('view').value='Front';vp.frame(doc.blocks,'Front')
+ }
+ ref.hidden=false
+ const root=modal('Calibrate reference')
+ const dist=numeric('Known length in metres',1,.001,9999,.01,root)
+ const state=el('p','Click two ends of the known dimension in this image.')
+ const canvas=el('canvas','');canvas.className='ruler';canvas.width=ref.naturalWidth;canvas.height=ref.naturalHeight;const ctx=canvas.getContext('2d')
+ root.append(state,canvas)
+ const points=[]
+ function draw(){
+ ctx.drawImage(ref,0,0)
+ ctx.fillStyle=ctx.strokeStyle='#57ffd3';ctx.lineWidth=canvas.width/450
+ ctx.beginPath()
+ for(let [x,y] of points){ctx.lineTo(x,y);ctx.fillRect(x-canvas.width*.005,y-canvas.width*.005,canvas.width*.01,canvas.width*.01)}
+ ctx.stroke()
+ }
+ canvas.onclick=e=>{
+ if(points.length===2)points.length=0
+ points.push([e.offsetX*canvas.width/canvas.clientWidth,e.offsetY*canvas.height/canvas.clientHeight]);draw()
+ state.textContent=points.length===2?'Set the known length and apply the scale.':'Choose the second point.'
+ }
+ draw()
+ btn('Apply scale',()=>{
+ try{
+ const ppm=calibration(points,+dist.value)*Math.min(ref.clientWidth/ref.naturalWidth,ref.clientHeight/ref.naturalHeight)*(parseFloat(ref.style.scale)||1)
+ vp.calibrate(ppm);$('modal').close();status('Calibrated to '+ppm.toFixed(2)+' px/m. Panning and zooming change alignment.')
+ }catch(e){state.textContent=e.message}
+ },root,true)
+}
+function diagnostics(){
+ const qa=inspect(doc)
+ const root=modal('Asset diagnostics')
+ root.append(el('h3',qa.status+'   /   '+(qa.score===null?'Mesh inspection':qa.score+'% of static checks passed')),el('p',qa.count+' pieces   ·   '+(qa.limit??'No fixed')+' piece budget   ·   '+qa.contacts+' contacts   ·   '+qa.embedded+' intersecting pairs'))
+ root.append(el('p','Checks use box geometry. Intersections can be intentional. Visual quality and simulation need a separate review.'))
+ for(let m of [...qa.faults,...qa.warnings])root.append(el('p',m))
+ for(const [key,ids] of Object.entries(qa.issues))if(ids.length)btn('Select '+key+'   /   '+ids.length,()=>{sel=new Set(ids);$('modal').close();redraw();vp.frame(picked())},root)
+ const r=el('div','');r.className='row';root.append(r)
+ for(let [op,name] of [['repair','Remove exact duplicates'],['optimise','Merge adjacent blocks']]){
+ if(doc.slot>=12||!doc.blocks.length)break
+ const out=transact(doc,[{op,where:{}}]).doc,delta=doc.blocks.length-out.blocks.length
+ btn(name+'   ·   '+delta+' fewer',()=>{$('modal').close();apply({op,where:{}});sel.clear();redraw()},r,true).disabled=!delta
+ }
+ root.append(el('p','Only new blocks are eligible. Merging changes fracture boundaries. Test damage after any merge.'))
+}
+async function inspection(full){
+ if(busy)return status('Another native test is running')
+ busy=true;$('preview').disabled=true
+ status(full?'Benchmarking 13 scenarios in 4K…':'Checking native captures, damage and access…')
+ try{
+ const r=await api('evaluate',{doc,full,cam:!full&&camMode?vp.camera():null})
+ const root=modal('Inspection   /   '+r.status)
+ if(r.comparison)root.append(el('pre',Object.entries(r.comparison).map(([k,v])=>k+' · '+v.current+' total · '+v.added.length+' newly flagged').join('\n')))
+ root.append(el('p',r.dir),el('pre',[r.access,...r.failed,...r.geometry.faults,...r.geometry.warnings].filter(Boolean).join('\n')))
+ for(const run of r.runs)root.append(el('h3',run.mode),el('pre',run.summary.join('\n')))
+ if(r.frames)root.append(el('pre',r.frames.map(f=>f.name+'   '+f.fps+' FPS   ·   '+f.slowestPercent+' slowest 1%   ·   '+f.peakMs+' ms peak').join('\n')))
+ const gallery=el('div','');gallery.className='contactSheet';root.append(gallery)
+ for(const path of r.pictures){
+ const fig=el('div',''),img=el('img','');img.src=path;img.onclick=()=>fig.classList.toggle('large')
+ fig.append(el('h3',path.split('/').pop()),img);gallery.append(fig)
+ }
+ status('Inspection saved   /   '+r.dir)
+ }catch(e){status(e.message)}finally{busy=false;$('preview').disabled=false}
+}
+function pathDialog(){
+ const root=modal('Player clearance'),input=el('textarea','')
+ root.append(el('p','Set a path of local foot positions [x, y, z] in metres. This is a box sweep, so exclude stairs and include the intended floor height.'))
+ input.value=JSON.stringify([[0,0,-1],[0,0,1]])
+ const w=numeric('Player width',.58,.1,5,.01,root),h=numeric('Headroom',1.82,.2,6,.01,root),result=el('p','')
+ root.append(input,result)
+ btn('Check route',()=>{
+ try{
+ const r=inspect(doc,{routes:[{points:JSON.parse(input.value),width:+w.value,height:+h.value}]})
+ if(!r.issues.blocked.length){result.textContent='Route clear';return}
+ sel=new Set(r.issues.blocked);$('modal').close();hidden.clear();redraw();vp.frame(picked());status(sel.size+' obstructions selected')
+ }catch(e){result.textContent=e.message}
+ },root,true)
+}

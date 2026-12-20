@@ -1,0 +1,256 @@
+{
+  "dir": "review/inspection-1797747388664",
+  "document": "Garden bench",
+  "geometry": {
+    "status": "Clear",
+    "score": 100,
+    "faults": [],
+    "warnings": [],
+    "issues": {
+      "duplicate": [],
+      "thin": [],
+      "islands": [],
+      "blocked": [],
+      "oversize": []
+    },
+    "routes": [
+      {
+        "name": "Pavement in front",
+        "blocked": 0
+      }
+    ],
+    "contacts": 1205,
+    "embedded": 6,
+    "count": 123,
+    "limit": 200,
+    "dimensions": [
+      1.9700000000000002,
+      1,
+      0.55571
+    ]
+  },
+  "pictures": [
+    "review/inspect-1797747388669/studio.png",
+    "review/inspect-1797747388669/evening.png",
+    "review/inspection-1797747388664/difference.png",
+    "review/inspection-1797747388664/kitchen.png",
+    "review/inspection-1797747388664/bedroom.png",
+    "review/inspection-1797747388664/auditorium.png",
+    "review/inspection-1797747388664/greggs.png",
+    "review/inspection-1797747388664/cafe.png",
+    "review/inspection-1797747388664/barber.png",
+    "review/inspection-1797747388664/chippy.png",
+    "review/inspection-1797747388664/chemist.png",
+    "review/inspection-1797747388664/flat.png",
+    "review/inspection-1797747388664/terrace.png",
+    "review/inspection-1797747388664/library.png",
+    "review/inspection-1797747388664/office.png",
+    "review/inspect-1797747408501/studio.png",
+    "review/inspect-1797747408501/impact.png",
+    "review/inspect-1797747408501/damage.png",
+    "review/inspect-1797747414402/drive.png",
+    "review/inspect-1797747414402/departure.png"
+  ],
+  "runs": [
+    {
+      "mode": "view",
+      "dir": "review/inspect-1797747388669",
+      "summary": [
+        "BELL READY first=15602858 rows=67283 hash=32b521e8 player=-20.00/1.69/5378.90 particles=HIGH events=32768 history=32768 merge=1 compute=1 stream=1 persistent=1",
+        "BELL SHOT studio count=66357 static=65396 lights=6 panes=696 cars=8 merge=43 debris=0 flakes=0 moving=0",
+        "BELL SHOT evening count=66357 static=65396 lights=6 panes=696 cars=8 merge=43 debris=0 flakes=0 moving=0",
+        "EXIT complete"
+      ]
+    },
+    {
+      "mode": "rooms",
+      "dir": "review/inspect-1797747394625",
+      "summary": [
+        "BELL SHOT cinema count=66283 static=65375 lights=6 panes=696 cars=8 merge=43 debris=0 flakes=0 moving=0",
+        "BELL SHOT auditorium count=66250 static=65370 lights=6 panes=696 cars=8 merge=43 debris=0 flakes=0 moving=0",
+        "BELL SHOT barber count=66252 static=65377 lights=6 panes=696 cars=8 merge=43 debris=0 flakes=0 moving=0",
+        "BELL SHOT cafe count=65688 static=64957 lights=6 panes=696 cars=8 merge=43 debris=0 flakes=0 moving=0",
+        "BELL SHOT chippy count=65360 static=64666 lights=6 panes=696 cars=6 merge=43 debris=0 flakes=0 moving=0",
+        "BELL SHOT records count=66347 static=65445 lights=6 panes=696 cars=8 merge=43 debris=0 flakes=0 moving=0",
+        "BELL SHOT terrace count=66178 static=65325 lights=6 panes=696 cars=8 merge=43 debris=0 flakes=0 moving=0",
+        "BELL SHOT kitchen count=66202 static=65332 lights=6 panes=696 cars=8 merge=43 debris=0 flakes=0 moving=0",
+        "BELL SHOT bedroom count=67510 static=66623 lights=6 panes=696 cars=8 merge=43 debris=0 flakes=0 moving=0",
+        "BELL SHOT detached count=65281 static=64757 lights=6 panes=696 cars=7 merge=43 debris=0 flakes=0 moving=0",
+        "BELL SHOT semi count=66453 static=65485 lights=6 panes=696 cars=8 merge=43 debris=0 flakes=0 moving=0",
+        "EXIT complete"
+      ]
+    },
+    {
+      "mode": "input --studio-local",
+      "dir": "review/inspect-1797747401915",
+      "summary": [
+        "BELL READY first=15602858 rows=67283 hash=32b521e8 player=-20.00/1.69/5378.90 particles=HIGH events=32768 history=32768 merge=1 compute=1 stream=1 persistent=1",
+        "BELL INPUT PASS fixture trim pulse T disk replay travel 5",
+        "EXIT complete"
+      ]
+    },
+    {
+      "mode": "hit",
+      "dir": "review/inspect-1797747408501",
+      "summary": [
+        "BELL READY first=15602858 rows=67283 hash=32b521e8 player=-20.00/1.69/5378.90 particles=HIGH events=32768 history=32768 merge=1 compute=1 stream=1 persistent=1",
+        "BELL SHOT studio count=66357 static=65396 lights=6 panes=696 cars=8 merge=43 debris=0 flakes=0 moving=0",
+        "STUDIO TARGET row=15667724 owner=63164 distance=2.761",
+        "BELL SHOT impact count=66755 static=65369 lights=6 panes=696 cars=8 merge=43 debris=401 flakes=0 moving=324",
+        "STUDIO DAMAGE edits=1 pieces=401",
+        "BELL SHOT damage count=66731 static=65369 lights=6 panes=696 cars=8 merge=43 debris=401 flakes=0 moving=282",
+        "EXIT complete"
+      ]
+    },
+    {
+      "mode": "bench",
+      "dir": "review/inspect-1797747414402",
+      "summary": [
+        "day 156.15 FPS",
+        "dusk 114.23 FPS",
+        "split 162.06 FPS",
+        "homes 146.90 FPS",
+        "indoor 100.99 FPS",
+        "car 117.88 FPS",
+        "jet 314.92 FPS",
+        "collapse 100.57 FPS",
+        "fire 89.32 FPS",
+        "plough 77.58 FPS",
+        "crash 94.29 FPS",
+        "reverse 94.29 FPS",
+        "fun 83.88 FPS"
+      ]
+    }
+  ],
+  "failed": [],
+  "difference": {
+    "mean": 0,
+    "changed": 0
+  },
+  "access": "BELL ACCESS entrances=34/34 stairs=61/61",
+  "damage": {
+    "owner": 63164,
+    "edits": 1,
+    "pieces": 401
+  },
+  "frames": [
+    {
+      "name": "day",
+      "frames": 781,
+      "fps": 156.15,
+      "slowestPercent": 129.68,
+      "peakMs": 7.8548,
+      "goal": 120,
+      "met": true
+    },
+    {
+      "name": "dusk",
+      "frames": 572,
+      "fps": 114.23,
+      "slowestPercent": 93.07,
+      "peakMs": 10.9673,
+      "goal": 90,
+      "met": true
+    },
+    {
+      "name": "split",
+      "frames": 811,
+      "fps": 162.06,
+      "slowestPercent": 140,
+      "peakMs": 7.3031,
+      "goal": 90,
+      "met": true
+    },
+    {
+      "name": "homes",
+      "frames": 735,
+      "fps": 146.9,
+      "slowestPercent": 124.98,
+      "peakMs": 8.2498,
+      "goal": null,
+      "met": null
+    },
+    {
+      "name": "indoor",
+      "frames": 506,
+      "fps": 100.99,
+      "slowestPercent": 76.85,
+      "peakMs": 13.4594,
+      "goal": 100,
+      "met": true
+    },
+    {
+      "name": "car",
+      "frames": 590,
+      "fps": 117.88,
+      "slowestPercent": 93.6,
+      "peakMs": 10.9205,
+      "goal": null,
+      "met": null
+    },
+    {
+      "name": "jet",
+      "frames": 1575,
+      "fps": 314.92,
+      "slowestPercent": 245.04,
+      "peakMs": 4.2026,
+      "goal": null,
+      "met": null
+    },
+    {
+      "name": "collapse",
+      "frames": 503,
+      "fps": 100.57,
+      "slowestPercent": 62.9,
+      "peakMs": 16.0091,
+      "goal": 60,
+      "met": true
+    },
+    {
+      "name": "fire",
+      "frames": 447,
+      "fps": 89.32,
+      "slowestPercent": 79.26,
+      "peakMs": 12.7538,
+      "goal": null,
+      "met": null
+    },
+    {
+      "name": "plough",
+      "frames": 388,
+      "fps": 77.58,
+      "slowestPercent": 45.78,
+      "peakMs": 22.0472,
+      "goal": null,
+      "met": null
+    },
+    {
+      "name": "crash",
+      "frames": 472,
+      "fps": 94.29,
+      "slowestPercent": 70.43,
+      "peakMs": 14.2854,
+      "goal": null,
+      "met": null
+    },
+    {
+      "name": "reverse",
+      "frames": 472,
+      "fps": 94.29,
+      "slowestPercent": 64.95,
+      "peakMs": 15.7646,
+      "goal": null,
+      "met": null
+    },
+    {
+      "name": "fun",
+      "frames": 420,
+      "fps": 83.88,
+      "slowestPercent": 49.61,
+      "peakMs": 20.9013,
+      "goal": null,
+      "met": null
+    }
+  ],
+  "status": "Clear"
+}

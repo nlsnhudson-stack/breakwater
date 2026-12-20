@@ -1,0 +1,309 @@
+BREAKWATER | London native build | x64
+Logical processors 16. Worker cap 16
+ADAPTER ATI Technologies Inc. | AMD Radeon RX 9070 XT | 4.6.0 Compatibility Profile Context 26.11.1.261109 | 1600 x 900 | test 1
+STREETS physical=508 sites=19302 supports=308882 lit=3114 soffits=22
+CLUTTER items=6280 parts=56044 dropped=0/0 houses=3978 shops=1296 reject ground=4248 blocked=4326 lane=1075 spacing=795 roomCandidates=0
+CLUTTER kind bin=728
+CLUTTER kind wheelie bins=2308
+CLUTTER kind bench=347
+CLUTTER kind bike rack=342
+CLUTTER kind A-board=1034
+CLUTTER kind cafe set=267
+CLUTTER kind crates=286
+CLUTTER kind bus stop=47
+CLUTTER kind phone box=71
+CLUTTER kind planter=740
+CLUTTER kind barrels=110
+HOUSES style Victorian terrace=2
+HOUSES style Edwardian semi=1545
+HOUSES style Interwar semi=2430
+HOUSES style Stucco villa=1570
+HOUSES style Cottage=225
+HOUSES style Mansion block=835
+HOUSES style Postwar estate=34
+HOUSES style Tower block=168
+HOUSES style Shop parade=808
+HOUSES style Office block=190
+CLUTTER appended rows=56044 nbox=9746139
+LONDON DRESS buildings=5733 courses=38984 piers=83481 windows=45551 interior=526109 rows=1504067
+LONDON GREENS plots=1393 rows=57509
+LONDON CINEMA id=92000 x=-615.74 z=-95.36 face=0,-1
+LONDON roots beneath new plots=9962
+LONDON INFILL plots=595 cinemas=1 houses=537 shops=44 NW=240 NE=186 SW=118 SE=51
+LONDON COURTS rows=147042 play=36 hoops=23 parking=14 trees=709 gardens=465 shelters=765 seats=1443
+LONDON QUAY walls=20,36,31 tree roots=31
+LONDON WHARVES rows=31788
+LONDON STACKS house=3928 supported=3811 shifted=3811
+LONDON GROUNDS rows=460481 addresses=6297/7274 office=132/142 rear=1509 walls=2992 drive=522 scaffolds=124 parking=57 stores=1871 deliveries=309 tables=85 fixture=167747
+LONDON CLOSE ALDER RISE x=1810 z=2959 orientation=0 houses=18
+LONDON CLOSE OAK MEWS x=2092 z=3137 orientation=3 houses=15
+LONDON CLOSE PIPE GREEN x=1800 z=3279 orientation=2 houses=10
+LONDON CLOSE QUARRY WAY x=1991 z=2963 orientation=0 houses=9
+LONDON CLOSE VINE CLOSE x=2158 z=2755 orientation=3 houses=17
+LONDON CLOSE BRIAR WALK x=1866 z=2947 orientation=2 houses=9
+LONDON CLOSE THE BEECHES x=1922 z=2239 orientation=0 houses=19
+LONDON CLOSE FURZE HILL x=1771 z=2301 orientation=0 houses=13
+LONDON CLOSE CHURCH LEA x=2094 z=2383 orientation=3 houses=12
+LONDON CLOSE BARNETT WAY x=2122 z=1957 orientation=1 houses=22
+LONDON CLOSE GROVE MEWS x=2308 z=1769 orientation=0 houses=22
+LONDON CLOSE HILL CLOSE x=2823 z=1936 orientation=2 houses=15
+LONDON CLOSE KINGSMERE x=2603 z=1699 orientation=1 houses=19
+LONDON CLOSE FERRY RISE x=3053 z=1718 orientation=3 houses=17
+LONDON CLOSE MILL WAY x=-2091 z=2913 orientation=1 houses=16
+LONDON CLOSE YEW CLOSE x=-1819 z=2939 orientation=0 houses=6
+LONDON CLOSE PLOUGH ROW x=-2056 z=2304 orientation=0 houses=14
+LONDON CLOSE ASH COTE x=-3331 z=1585 orientation=0 houses=18
+LONDON CLOSE LIME GROVE x=-2712 z=1559 orientation=0 houses=16
+LONDON CLOSE VALE MEWS x=-2305 z=1876 orientation=3 houses=12
+LONDON CLOSE BELL RISE x=-2562 z=1840 orientation=0 houses=14
+LONDON CLOSE LOMBARD LEA x=-2496 z=2056 orientation=2 houses=12
+LONDON CLOSE CEDAR CLOSE x=3207 z=-2202 orientation=2 houses=7
+LONDON CLOSE SPELTHORNE x=2828 z=-2122 orientation=2 houses=18
+LONDON CLOSE BIRCH ROAD x=2624 z=-2302 orientation=1 houses=14
+LONDON CLOSE FOREST WAY x=2596 z=-2487 orientation=1 houses=12
+LONDON CLOSE WILLOW LEA x=2848 z=-2571 orientation=2 houses=21
+LONDON CLOSE OXLEY GREEN x=2598 z=-2857 orientation=1 houses=10
+LONDON CLOSE HOLLY WALK x=-3313 z=-2108 orientation=2 houses=14
+LONDON CLOSE SANDY LANE x=-3539 z=-2319 orientation=1 houses=11
+LONDON CLOSE CHALK RISE x=-3421 z=-1705 orientation=2 houses=15
+LONDON CLOSE WOODLANDS x=-3660 z=-1861 orientation=1 houses=9
+LONDON CLOSE WINTER MEWS x=-3038 z=-1485 orientation=3 houses=20
+LONDON CLOSE THORN ROW x=-3411 z=-1508 orientation=2 houses=11
+LONDON CLOSE HARE CLOSE x=-2946 z=-2080 orientation=1 houses=8
+LONDON CLOSE BROOM RISE x=-2924 z=-1971 orientation=1 houses=9
+LONDON CLOSE CROSS LEA x=2640 z=-2648 orientation=2 houses=7
+LONDON OUTSKIRTS closes=37 houses=511 NW=97 NE=89 SW=108 SE=217 rows=571510
+LONDON VILLAGE ALDER CROSS x=1906 z=2959 plots=8
+LONDON VILLAGE BRIAR COURT x=1796 z=2661 plots=13
+LONDON VILLAGE FURZE WALK x=1973 z=2229 plots=6
+LONDON VILLAGE BARNETT END x=2116 z=2003 plots=14
+LONDON VILLAGE GROVE GREEN x=2760 z=1936 plots=11
+LONDON VILLAGE FERRY YARD x=2996 z=1553 plots=5
+LONDON VILLAGE MILL SQUARE x=-1816 z=2941 plots=10
+LONDON VILLAGE LOMBARD WALK x=-2652 z=2066 plots=5
+LONDON VILLAGE LIME MARKET x=-2828 z=1547 plots=14
+LONDON VILLAGE VALE GREEN x=-2302 z=1799 plots=8
+LONDON VILLAGE ASH PLACE x=-3182 z=1654 plots=9
+LONDON VILLAGE OXLEY FOLD x=2761 z=-2635 plots=13
+LONDON VILLAGE BIRCH CROSS x=2653 z=-2242 plots=8
+LONDON VILLAGE CEDAR YARD x=3422 z=-2175 plots=8
+LONDON VILLAGE HOLLY END x=-3570 z=-2142 plots=6
+LONDON VILLAGE HEATH MARKET x=-2242 z=-2661 plots=8
+LONDON VILLAGE CHALK COURT x=-2073 z=-2973 plots=5
+LONDON VILLAGE HILL WALK x=-1458 z=-3035 plots=8
+LONDON VILLAGE ELDER GREEN x=-568 z=-3027 plots=8
+LONDON VILLAGE WEST MEWS x=-3252 z=-427 plots=5
+LONDON VILLAGE THORN YARD x=-3215 z=-1664 plots=8
+LONDON VILLAGE last fixture=167980
+LONDON VILLAGES centres=21 plots=180 homes=139 shops=41 rows=265857
+LONDON ACCESS BECK FARM edges=-0.458/-0.798 join=3 level=0.350
+LONDON FARM BECK FARM rows=18885 x=-1068.5 z=-3849.5 level=0.21 offset=0.0 road=-0.8
+LONDON ACCESS MANOR FOLD edges=0.199/-0.428 join=3 level=0.280
+LONDON FARM MANOR FOLD rows=15917 x=-1999.5 z=-3555.5 level=1.72 offset=0.0 road=-0.4
+LONDON ACCESS PERRY FARM edges=-13.368/-21.524 join=-10 level=0.205
+LONDON FARM PERRY FARM rows=15899 x=3336.5 z=-1440.5 level=0.00 offset=12.0 road=-17.6
+LONDON ACCESS MOSS END edges=-1.432/0.003 join=3 level=0.280
+LONDON FARM MOSS END rows=13966 x=2718.5 z=-3342.5 level=0.00 offset=0.0 road=-0.2
+LONDON ACCESS MILL FARM edges=17.853/15.280 join=21 level=0.250
+LONDON FARM MILL FARM rows=17418 x=-2691.5 z=2535.5 level=1.93 offset=-21.0 road=16.5
+LONDON ACCESS ASH FOLD edges=-15.842/-20.749 join=-13 level=0.250
+LONDON FARM ASH FOLD rows=17794 x=-4079.5 z=-1993.5 level=0.00 offset=19.0 road=-18.4
+LONDON ACCESS EAST DEAN edges=2.391/1.667 join=5 level=0.280
+LONDON FARM EAST DEAN rows=18711 x=3931.5 z=-2166.5 level=0.00 offset=5.0 road=2.0
+LONDON ACCESS HAZEL FARM edges=1.897/-3.169 join=5 level=0.250
+LONDON FARM HAZEL FARM rows=16763 x=-3937.5 z=1651.5 level=0.00 offset=4.0 road=-0.2
+LONDON ACCESS OAK END edges=3.275/4.871 join=8 level=0.265
+LONDON FARM OAK END rows=18224 x=-1519.5 z=-3716.5 level=2.86 offset=3.0 road=3.9
+LONDON ACCESS WILLOW FARM edges=2.910/2.280 join=6 level=0.280
+LONDON FARM WILLOW FARM rows=17439 x=2981.5 z=-3430.5 level=3.74 offset=0.0 road=2.8
+LONDON ACCESS HILL END edges=6.456/4.478 join=9 level=0.265
+LONDON FARM HILL END rows=17173 x=-3234.5 z=-2708.5 level=0.00 offset=-6.0 road=5.3
+LONDON ACCESS HIGH BANK edges=1.406/5.770 join=9 level=0.250
+LONDON FARM HIGH BANK rows=15518 x=3528.5 z=1475.5 level=0.00 offset=0.0 road=4.5
+LONDON FARM dropped kerb pieces=134
+LONDON FIELDS holdings=12 rows=203707
+LONDON LANDMARKS owners=39 storeys=620 fittings=4235 rows=854541
+LONDON RETAIL rows=66642 counters and displays=2,2,4,2,142,142,142,8,2112,608,680
+LONDON CHURCHES abbey=40950 pauls=35425 total=76375
+LONDON ROYAL owners=4 storeys=15 rows=114385
+WESTMINSTER rows=131666
+LONDON DESTINATIONS stations=35 flat-entrances=784 tower-fittings=297 rows=119388
+LONDON PARADES joinery and stock=12882
+LONDON CLOSE LIFE bays=228 parked=194 gardens=459 vegetables=331 glasshouses=91 rows=96816 fixture=168288
+LONDON B2 terrace rows=1703
+LONDON FIELD ROAD bags=3277.496/-388.614 fenceZ=-370.600
+LONDON BRIDGE postbox=2941.802/-248.815 parcels=2941.159/-248.815 footways=2
+LONDON WALK LINKS holm=1 harrow=1 cabinet=1 seating=1
+LONDON KERBS lowered=671
+LONDON PARK link=1 shore=1
+LONDON ROOF ACCESS owner=14481 rows=75 headroom=2.146 clear=1.44
+LONDON ENDS beach=1 airport=1 rows=800
+LONDON BANKS clipped base=41021 clear spans=1
+LONDON BANKS open edges=29 of 29 turf rows=491 roots=552
+LONDON ROUNDABOUT kerb and footway rows=2934
+LONDON ARCS grass-facing strips=632 of 640 rows=1264
+LONDON MINOR fitted=29 unsuitable=9
+LONDON JUNCTION FINISH beds=48 retired centre=305 edge=94 byNetwork=368
+LONDON SITE DETAILS bench=1 sill=1 grove=1
+LONDON KERB TRIM returns=2 zigzag=4
+LONDON INSETS plough=304 kingsmere=48
+LONDON BRIDGE grade sections=84 rows=5022 maxRise=0.01070
+LONDON PROTECTED zebra bases=1563
+LONDON JUNCTIONS nodes=417 existing=99 repaired=30 zebra=29 giveway=302 drives=45 walks=13 lights=15 rows=60441
+LONDON MARKINGS rows=112599 surveyed=55827 held=33772 original_edges=46251 centre=0 lane=25606 white_edge=5910 single_yellow=7019 double_yellow=39668 red=33443 bus=666 closes=255 village=32
+LONDON EXTENSION rows=5856719 first=9746139 lots=11307715
+BELL STREET physical=65092 fixtures=152
+HAVEN forest=14742 total buildings=838
+HAVEN infill x=-396 z=27 plots=255
+HAVEN infill x=425 z=-76 plots=422
+HAVEN infill x=-602 z=356 plots=422
+HAVEN infill x=561 z=375 plots=515
+HAVEN infill x=-745 z=-469 plots=699
+HAVEN infill x=874 z=-392 plots=538
+HAVEN infill x=1664 z=-3420 plots=704
+HAVEN infill x=-3110 z=-4050 plots=563
+HAVEN infill x=-690 z=2957 plots=536
+HAVEN infill x=710 z=3121 plots=236
+HAVEN infill x=358 z=-614 plots=397
+HAVEN infill x=-310 z=-564 plots=127
+HAVEN infill x=780 z=743 plots=253
+HAVEN infill x=713 z=2583 plots=801
+HAVEN passages=931 terraces=4539 extraShops=651 extraOffices=264
+HAVEN winding plots=14606 waypoints=16302 pavements=6239
+HAVEN developments=15444 homes_and_shops_rows=19863251 landmarks=15 walks=34
+HAVEN forecourt=24793 docks=18842 fixtures=1244
+HAVEN upland trees=8959
+HAVEN container yard boxes=331
+HAVEN enclosed gardens=936 service courts=174
+HAVEN freight depots=7 silos=4 added_containers=260
+HAVEN Jubilee plots=15 pavement_routes=6255
+HAVEN approach=103216 waterfront=16946 buildings=60 walks=52
+HAVEN parish x=-3540 z=1920 added_plots=47
+HAVEN parish x=3540 z=-1920 added_plots=62
+HAVEN parish x=3540 z=0 added_plots=47
+HAVEN parish x=-3540 z=0 added_plots=52
+HAVEN parish x=3540 z=1920 added_plots=53
+HAVEN parish x=-3540 z=-1920 added_plots=47
+HAVEN strand plots=50 boats=12 huts=20 kiosks=17
+HAVEN village terraces and Strand plots=173
+HAVEN parish and strand rows=658687 plots=531 walks=17
+HAVEN elevations homes=10937 duplicate=0 works=1046
+HAVEN total plots=16420 details=21110589
+HAVEN rows=23066055 fixtures=57234
+BELL PALETTE colours=7395 masonry=2470 stock=531 rubbed=463 glazed=271 clinker=405 ironstone=361 wash=439
+MAP rows=42012761 owners=99325 grouped=35343438 memberships=53824553 ms=4312.41 hash=06d9bb5d physical=40272942
+LONDON FRONTAGES owners=8559 infill=1285 walls=654211 windows=147104 pitched=5182 adjacent=7418 sameWindow=0
+JOINERY06 windows=164497 shops=8456 doors=13362 piers=22824 roofs=2336 foliage=50631 kerbs=1253
+DETAIL rotated=1004676 roofs=32685 lifts=134 signs=17067
+MERGE06 runs=16389 rowsSaved=19322
+VIS06 prepare regions=6519 pages=197822 rows=40272942 permanent=1419397 ms=272.58
+LONDON TREES surveyed=24924 moved=63 proxies=1260 roads=0 pathsOrPonds=0 blocked=0
+TERRAIN trees=24924 templates=8 details=6472 roots=1739819 pages=23703 bytes=21424394
+LONDON SIGNALS heads=15 stops=8
+RIVER REFIT boats=66 panels=27118
+LIFE venues=9214 ships=66 panels=7834 piers=3 channels=11 routes=9
+ACTORS routes=37615 cars_and_buses=9992 buses=532 parked=1241 rail=23 residents=37429
+London GL HDR / reverse Z / snapped cascades 3072 + 2560 / contact shading / reflected impact light
+TYPE atlas 2048x613
+COACH 8 reference models with instanced LODs
+STREET_COACH mesh=10 parts=f0ffff triangles=4176
+STREET_COACH mesh=12 parts=ffffff triangles=9028
+STREET_COACH mesh=17 parts=f0ffff triangles=5088
+STREET_COACH mesh=11 parts=f0ffff triangles=3156
+STREET_COACH mesh=9 parts=f0ffff triangles=3072
+STREET_COACH mesh=13 parts=f0cbff triangles=6456
+STREET_COACH mesh=14 parts=f0cfff triangles=3196
+STREET_COACH mesh=15 parts=f0cfff triangles=3620
+AIRFIT model=0 mesh=1472 cabin=20 edge=-1.26..0.21
+AIRFIT model=1 mesh=2016 cabin=308 edge=0.25..2.51
+AIRFIT model=2 mesh=2992 cabin=2772 edge=0.77..5.37
+AIRFIT model=3 mesh=3208 cabin=5456 edge=0.21..8.29
+AIRFIT model=4 mesh=3048 cabin=20 edge=-2.04..3.01
+AIRFIT model=5 mesh=2008 cabin=44 edge=-0.43..2.94
+AIRFIT model=6 mesh=2336 cabin=2992 edge=0.23..12.03
+AIRFIT model=7 mesh=3208 cabin=11088 edge=0.25..9.95
+FLEET models=8 triangles=889520
+READY load_ms 4966.74
+BELL READY first=15602858 rows=67455 hash=e1a93a07 player=-20.00/1.69/5378.90 particles=HIGH events=32768 history=32768 merge=1 compute=1 stream=1 persistent=1
+BELL CAR id=0 kind=2 mesh=10 triangles=4104 detach=f0c931 all=f0ffff drive=2.84
+BELL CAR id=1 kind=1 mesh=12 triangles=8940 detach=f0c931 all=ffffff drive=2.25
+BELL CAR id=2 kind=9 mesh=17 triangles=5016 detach=f0c931 all=f0ffff drive=3.59
+BELL CAR id=3 kind=11 mesh=11 triangles=3084 detach=f0c931 all=f0ffff drive=3.33
+BELL CAR id=4 kind=10 mesh=9 triangles=3000 detach=f0c931 all=f0ffff drive=3.01
+BELL CAR id=5 kind=3 mesh=13 triangles=6420 detach=f0c931 all=f0cbff drive=2.73
+BELL CAR id=6 kind=7 mesh=14 triangles=3132 detach=f0c931 all=f0cfff drive=3.80
+BELL CAR id=7 kind=8 mesh=15 triangles=3588 detach=f0c931 all=f0cfff drive=2.94
+BELL HANDLING slip=7.458 transfer=0.536 roll=0.0861 skid=1.000
+BELL TAKEOFF model=1 altitude=61.916 speed=58.493 grounded=0 crash=0
+BELL WING FLEX port=0.161 starboard=0.774
+BELL CONTROL joint=7 intact=0.0308 damaged=0.0018
+BELL CONTROL joint=8 intact=0.0478 damaged=0.0040
+BELL CONTROL joint=9 intact=0.1236 damaged=0.0477
+BELL CONTROL joint=11 intact=0.1236 damaged=0.0783
+BELL FLIGHT DAMAGE outer=0.722 remaining=0.000 detached=2
+BELL VEHICLES PASS
+BELL LIFE pavement=20 staff=9
+SUN wide=2560x2560
+PIXELS viewport=1600x900 colour=1600x900 depth=1600x900 sun=3072x3072
+CAPTURE bell-taxi.tga range 4..243
+BELL SHOT taxi count=66291 static=65377 lights=6 panes=696 cars=8 merge=43 debris=0 flakes=0 moving=0
+SUN wide=2560x2560
+PIXELS viewport=1600x900 colour=1600x900 depth=1600x900 sun=3072x3072
+CAPTURE bell-bus.tga range 5..241
+BELL SHOT bus count=65924 static=65148 lights=6 panes=696 cars=8 merge=43 debris=0 flakes=0 moving=0
+SUN wide=2560x2560
+PIXELS viewport=1600x900 colour=1600x900 depth=1600x900 sun=3072x3072
+CAPTURE bell-police.tga range 3..249
+BELL SHOT police count=66874 static=65963 lights=6 panes=696 cars=8 merge=43 debris=0 flakes=0 moving=0
+SUN wide=2560x2560
+PIXELS viewport=1600x900 colour=1600x900 depth=1600x900 sun=3072x3072
+CAPTURE bell-hatchback.tga range 4..243
+BELL SHOT hatchback count=66415 static=65562 lights=6 panes=696 cars=8 merge=43 debris=0 flakes=0 moving=0
+SUN wide=2560x2560
+PIXELS viewport=1600x900 colour=1600x900 depth=1600x900 sun=3072x3072
+CAPTURE bell-estate.tga range 4..244
+BELL SHOT estate count=66861 static=66294 lights=6 panes=696 cars=8 merge=43 debris=0 flakes=0 moving=0
+SUN wide=2560x2560
+PIXELS viewport=1600x900 colour=1600x900 depth=1600x900 sun=3072x3072
+CAPTURE bell-van.tga range 6..243
+BELL SHOT van count=66156 static=65473 lights=6 panes=696 cars=7 merge=43 debris=0 flakes=0 moving=0
+SUN wide=2560x2560
+PIXELS viewport=1600x900 colour=1600x900 depth=1600x900 sun=3072x3072
+CAPTURE bell-sports.tga range 4..237
+BELL SHOT sports count=66161 static=65264 lights=6 panes=696 cars=8 merge=43 debris=0 flakes=0 moving=0
+SUN wide=2560x2560
+PIXELS viewport=1600x900 colour=1600x900 depth=1600x900 sun=3072x3072
+CAPTURE bell-pickup.tga range 5..243
+BELL SHOT pickup count=66596 static=65706 lights=6 panes=696 cars=8 merge=46 debris=0 flakes=0 moving=0
+SUN wide=2560x2560
+PIXELS viewport=1600x900 colour=1600x900 depth=1600x900 sun=3072x3072
+CAPTURE bell-jet.tga range 12..253
+BELL SHOT jet count=65802 static=65598 lights=0 panes=292 cars=5 merge=45 debris=0 flakes=0 moving=0
+SUN wide=2560x2560
+PIXELS viewport=1600x900 colour=1600x900 depth=1600x900 sun=3072x3072
+CAPTURE bell-crumple.tga range 8..254
+BELL SHOT crumple count=66599 static=65267 lights=6 panes=907 cars=8 merge=43 debris=486 flakes=8826 moving=22
+SUN wide=2560x2560
+PIXELS viewport=1600x900 colour=1600x900 depth=1600x900 sun=3072x3072
+CAPTURE bell-jet-damage.tga range 10..254
+BELL SHOT jet-damage count=51349 static=51173 lights=1 panes=372 cars=0 merge=41 debris=486 flakes=464 moving=0
+SUN wide=2560x2560
+PIXELS viewport=1600x900 colour=1600x900 depth=1600x900 sun=3072x3072
+CAPTURE bell-wing-flex.tga range 11..252
+BELL SHOT wing-flex count=55721 static=55313 lights=0 panes=207 cars=7 merge=36 debris=486 flakes=368 moving=0
+BELL DRIFT speed=12.938 slip=-7.613 roll=0.0909 rear=1.000 strips=100
+SUN wide=2560x2560
+PIXELS viewport=1600x900 colour=1600x900 depth=1600x900 sun=3072x3072
+CAPTURE bell-drift.tga range 5..251
+BELL SHOT drift count=67195 static=65651 lights=6 panes=907 cars=7 merge=43 debris=486 flakes=676 moving=10
+BELL BREAKAWAY bodies=117 missing=308120
+SUN wide=2560x2560
+PIXELS viewport=1600x900 colour=1600x900 depth=1600x900 sun=3072x3072
+CAPTURE bell-breakaway.tga range 7..252
+BELL SHOT breakaway count=67042 static=65307 lights=6 panes=958 cars=8 merge=43 debris=740 flakes=8144 moving=131
+SUN wide=2560x2560
+PIXELS viewport=1600x900 colour=1600x900 depth=1600x900 sun=3072x3072
+CAPTURE bell-cab.tga range 3..253
+BELL SHOT cab count=68342 static=66734 lights=6 panes=958 cars=7 merge=43 debris=740 flakes=8184 moving=131
+EXIT window and graphics closed
+EXIT complete

@@ -1,0 +1,18 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'"><title>Breakwater Studio</title><link rel="stylesheet" href="studio.css"><script type="importmap">{"imports":{"three":"./node_modules/three/build/three.module.js","three/addons/":"./node_modules/three/examples/jsm/"}}</script></head>
+<body>
+<header><svg width="31" height="31" viewBox="0 0 32 32" fill="none" stroke="#83edd0" stroke-width="2.4"><path d="M3 9 16 2l13 7v14l-13 7-13-7zM3 9l13 7 13-7M16 16v14M3 16l13 7 13-7"/></svg><b>Breakwater <span>Studio</span></b><small>0.5</small><i></i><input id="name" maxlength="62" aria-label="Project name"><span id="dirty"></span><div class="grow"></div><button id="new">New</button><button id="save">Save</button><button id="export">Compile</button><i></i><button class="accent" id="preview">▷　Native preview</button></header>
+<main><aside>
+<h3>Asset library <button id="folder" title="Open projects">↗</button></h3>
+<div class="row tabs" id="sources"></div><input id="search" placeholder="Search assets…" type="search"><div id="assets" class="list"></div>
+<h3>Components <button id="show">Show all</button></h3><div id="tree" class="list"></div>
+</aside>
+<section>
+<nav><button id="undo" title="Undo Ctrl+Z">↶</button><button id="redo" title="Redo Ctrl+Y">↷</button><i></i><button id="frame">Focus</button><select id="view"><option>Orbit</option><option>Front</option><option>Right</option><option>Top</option><option>Rear</option><option>Left</option><option>Bottom</option><option>Walk</option></select><select id="style"><option>Lit</option><option>Voxel AO</option><option>Sunset</option><option>Night</option><option>X-ray</option><option>Wireframe</option><option>Material</option></select><div class="grow"></div><button id="grid" class="on">Grid</button><button id="shot">Capture</button></nav>
+<div id="stage"><img id="reference" hidden><div id="title"></div><div id="compass">Y ↑</div><div class="hint">Drag to orbit　·　Right drag to pan　·　Wheel to zoom　·　Shift + click to add</div></div>
+<nav id="tools"><button id="select" class="on">Select</button><button id="move" title="Drag axis handles on selected blocks">Move</button><button id="draw">Build</button><button id="paint">Paint</button><button id="erase">Erase</button><i></i><span>Snap</span><select id="snap"><option value=".0125">1.25 cm</option><option value=".025">2.5 cm</option><option value=".05">5 cm</option><option value=".1" selected>10 cm</option><option value=".25">25 cm</option><option value=".5">50 cm</option><option value="1">1 m</option></select><div class="grow"></div><button id="cutview">Section</button><input type="range" id="slice" min="0" max="100" value="100"></nav>
+</section>
+<aside id="inspector"><div class="row tabs" id="modes"></div><div id="detail"></div></aside>
+</main>
+<footer><strong>●　LOCAL</strong><span id="info"></span><div class="grow"></div><span id="status">Ready</span></footer>
+<dialog id="modal"><nav><b id="heading"></b><div class="grow"></div><button id="close">Close　×</button></nav><div id="body"></div></dialog>
+<script type="module" src="editor.mjs"></script></body></html>

@@ -1,0 +1,28 @@
+
+> breakwater-studio@0.3.0 test
+> node --test tests/*.test.mjs
+
+✔ 185 distinct owners preserve every byte (1307.1249ms)
+✔ every vehicle, vessel and aircraft keeps pristine geometry and metadata (269.9115ms)
+✔ authored change maps to only its colour bytes (13.7133ms)
+✔ edits are atomic and reject bad dimensions (0.8466ms)
+✔ ownership and component keys cannot cross (7.4674ms)
+✔ constrained project paths (0.2457ms)
+✔ repeated panels, cut and delete (0.3923ms)
+✔ rotation and subdivision preserve extent (0.2718ms)
+✔ floating and coincident parts are detected (0.2992ms)
+✔ edited bench contains three attached additions (9.9768ms)
+✔ all starter kits compile into separate static builds (90.2448ms)
+✔ semantic selection and symmetry (0.2477ms)
+✔ a multi-owner scene keeps the street lossless and permits extraction (25.2695ms)
+✔ full street preserves baseline byte layout including furniture and special finishes (150.9433ms)
+✔ saved workshop combines both edits with one new static fixture (102.6508ms)
+✔ kiosk batch fills every digit and anchors all parts (3.1892ms)
+ℹ tests 16
+ℹ suites 0
+ℹ pass 16
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 2089.4864

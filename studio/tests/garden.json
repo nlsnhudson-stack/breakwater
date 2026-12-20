@@ -1,0 +1,10 @@
+[
+ {"op":"delete","where":{}},
+ {"op":"component","shape":"Park bench","part":"Garden seat","p":[0,0.5,0],"s":[1.97,1,0.61],"n":10},
+ {"op":"finish","where":{"prefix":"Garden seat / Frame"},"preset":"Enamel","wear":0.12},
+ {"op":"finish","where":{"prefix":"Garden seat / Seat"},"preset":"Oak grain","wear":0.62},
+ {"op":"finish","where":{"prefix":"Garden seat / Back / slats"},"preset":"Oiled walnut","wear":0.48},
+ {"op":"bevel","where":{"part":"Garden seat / Seat / slats"},"radius":0.014,"n":2},
+ {"op":"add","p":[0,0.766,-0.107],"s":[0.405,0.087,0.015],"part":"Dedication / Brass plate","color":"#c8a063"},
+ {"op":"array","p":[-0.181,0.766,-0.097],"s":[0.012,0.012,0.007],"by":[0.362,0,0],"n":2,"color":"#664a26","part":"Dedication / Bolts"}
+]

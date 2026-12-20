@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Breakwater London 0.6 · Flight and impact review</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#091520;color:#eff4f7;font:16px/1.56 'Segoe UI',sans-serif}
+:root{--orange:#ff8c4c;--aqua:#73ded8;--muted:#acbfce;--rule:#304352}
+main,nav{max-width:1350px;margin:auto;padding:0 clamp(16px,4vw,64px)}
+nav{display:flex;gap:23px;align-items:center;min-height:74px;overflow:auto;white-space:nowrap}
+nav a{font-size:14px;color:#bdd0df}nav b{margin-right:auto;letter-spacing:.18em;font-size:14px}
+nav b:before{display:inline-block;content:'';width:26px;height:11px;transform:skew(-35deg);margin-right:12px;background:var(--orange)}
+a{color:var(--aqua);text-decoration:none}a:hover{text-decoration:underline}
+h1,h2,h3{line-height:1.08;margin:10px 0 18px;letter-spacing:-.035em}
+h1{font-size:clamp(47px,6.6vw,92px);font-weight:730}h2{font-size:clamp(32px,4vw,55px)}h3{font-size:24px;margin-top:30px}
+p{max-width:81ch;color:#c5d5e0;margin:.6em 0 1.35em}strong{color:white}small,figcaption{color:var(--muted)}
+section{border-top:1px solid var(--rule);padding:52px 0}section:first-child{padding:36px 0}
+.kicker,output,.crumb{font:600 13px/1.5 Consolas,monospace;letter-spacing:.08em;color:var(--orange);text-transform:uppercase}
+video,img{display:block;width:100%;aspect-ratio:16/9;object-fit:cover;background:#0d2232}video{max-height:78vh;object-fit:contain}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px 16px;margin:22px 0}
+figure{margin:0}figcaption{margin-top:8px;font-size:14px}.compare figure{position:relative}.compare b{position:absolute;top:12px;left:12px;padding:6px 12px;background:#071320db;color:white;border-left:3px solid var(--aqua)}
+.compare figure:first-child b{border-color:#c2ccd3}
+.bar{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:18px 0}
+button,select{border:1px solid #3d596d;background:#142b3b;font:inherit;color:white;border-radius:4px;padding:10px 14px;cursor:pointer}button:hover,select:hover{background:#254257}
+input{min-width:140px;flex:1;accent-color:var(--orange)}output{display:block;font-weight:400;letter-spacing:0;color:#dbe7f1;text-transform:none}
+.scroll{overflow:auto;margin:16px 0 22px}table{border-collapse:collapse;font-size:14px;width:100%;font-variant-numeric:tabular-nums;white-space:nowrap}
+td,th{padding:11px 13px;text-align:right;border-bottom:1px solid #233948}td:first-child,th:first-child{text-align:left;padding-left:5px}th{background:#122739;color:#c1d0dc;font-size:13px}tbody tr:hover{background:#162b3b}
+.pass{color:var(--aqua)}.miss{color:var(--orange)}.metric{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;max-width:930px;margin:26px 0 35px}
+.metric span{color:var(--muted);border-top:2px solid var(--orange);padding-top:10px}.metric strong{display:block;font-size:clamp(24px,4vw,45px);font-weight:600;letter-spacing:-.035em}
+canvas{display:block;width:100%;height:242px;background:#102433;cursor:crosshair}details{padding:16px 0;border-top:1px solid var(--rule)}summary{cursor:pointer;font-weight:600}.files{display:flex;flex-wrap:wrap;gap:8px 19px;padding:16px 0;font-size:14px}
+code{overflow-wrap:anywhere}footer{padding:26px 0 70px;border-top:1px solid var(--rule);color:var(--muted)}.links{display:flex;flex-wrap:wrap;gap:15px 26px;margin-bottom:24px}
+@media(max-width:740px){.grid{grid-template-columns:1fr}.metric{font-size:13px}section{padding:36px 0}nav{gap:16px}select{max-width:100%}}
+</style></head><body>
+<nav><b>BREAKWATER</b><a href="#compare">Compare</a><a href="#recovery">Respawn</a><a href="#collapse">Structures</a><a href="#timing">Performance</a><a href="#tests">Evidence</a></nav>
+<main>
+<section><div class="kicker">London &nbsp; / &nbsp; Windows x64 &nbsp; / &nbsp; Native 0.6</div>
+<h1>When the wing catches</h1>
+<p>The Atlas 90 catches the corner of a London block. Watch the tip flex, shear away and come to rest inside the flat. The remaining sequences show a direct collision, a partial collapse, two aircraft colliding and a nose-first landing.</p>
+<video controls preload="none" poster="frames/joint045.png" src="Highlights.mp4"></video>
+<p><small>19.4 seconds of in-engine footage with stereo game sound. The first sequence plays at half speed. The cameras and starting poses are scripted. The aircraft and building use the playable physics.</small></p>
+<div class="links"><a href="Highlights.mp4">Open film</a><a href="../Breakwater-London-Native-0.6/Native06.txt">Read controls</a><a href="RunSettings.txt">Test settings</a><a href="summary.csv">Measurements</a></div></section>
+<section id="compare"><div class="kicker">01 &nbsp; / &nbsp; Same camera, same start</div><h2>Follow the contact</h2>
+<p>Drag through the impact, then switch to the flyover or the street and aircraft views. The previews are 1280 × 720. Open either picture for the full 3840 × 2160 frame.</p>
+<div class="bar"><select id="set" aria-label="Camera sequence"></select><button id="prev" aria-label="Previous capture">←</button><input type="range" min="0" value="7" id="when" aria-label="Frame"><button id="next" aria-label="Next capture">→</button></div>
+<output id="moment"></output>
+<div class="grid compare"><figure><a id="oldLink"><img id="old" alt="Native 0.5 capture"></a><b>0.5</b></figure><figure><a id="newLink"><img id="new" alt="Native 0.6 capture"></a><b>0.6</b></figure></div>
+<div class="metric"><span><strong>{{sequence}}</strong>First contact to release, ticks</span><span><strong>{{bend}}</strong>Peak flex including twist</span><span><strong>{{span}} m</strong>Span left on the struck side</span></div>
+<p>The wing made {{cuts}} measured cuts along {{travel}} m of cumulative contact paths. Each cut checks what solid material remains. A force at the contact point slows the struck side and turns the aircraft. In 0.5, one strike at tick 45 led to separation at tick 48. The flex value combines two deflections and twist.</p>
+{{panel}}
+<p>The detached panel travelled another 4.40 m after a mid-flight save. Reloading reproduced its path. In a second test it dropped {{drop}} m when its support was removed. The wing trace records each position, cut count and remaining span. <a href="wing.csv">Compare the raw traces</a>.</p>
+<h3>London in flight</h3>
+<p>The ten flyover samples are 92 metres apart at the same simulation instant. The original map stays resident for collision. Each view now ranks visible surfaces by projected size and keeps distant skyline, river banks and roof geometry. The visibility test sampled {{views}} views, including a sharp turn, climb, dive, opposing split routes and a damaged block after loading. The suite ran {{vis}} checks. Its independent ground and tapered roof audit counted {{missing}} missing rows in the tested views.</p>
+<p>The old 1,760 m cutoff excluded distant features. At the start of the flight audit 222,908 submitted rows lay beyond that distance. On returning to the damaged block, the same view contained 32,712 dynamic rows both before and after loading. Small details can still switch or shimmer. Two finite shadow maps cover the near and wider view. Wet pavement and water reflect visible surfaces and use an environment fallback beyond the frame.</p><h3>London from the street and the cockpit</h3>{{gallery}}<p>The original city and seven aircraft keep their underlying shapes. New frames, sills, entrance details, roof fittings and material shading add depth. The cockpit, engines, cabin fittings and torn panel edges have additional geometry. Some façades and people still look angular at close range.</p></section>
+<section id="recovery"><div class="kicker">02 &nbsp; / &nbsp; Player controls</div><h2>Keep the city, return to the start</h2>
+<p>Press <strong>Esc</strong> or <strong>P</strong> and use your row. Choose the original start, find nearby footing, or fly the last aircraft on its starting path. Occupied starts use a clear alternative. Use <strong>R</strong> to open Reset city and Esc to cancel it.</p>
+{{recovery}}
+<p>Abandoned aircraft remain physical. The game keeps up to 16 additional aircraft. At the limit it declines another replacement and still offers nearby recovery. Ctrl+F5 saves locally, F9 loads and Ctrl+F6 replays. Flight history covers the most recent 35.58 seconds. Saving keeps the final state. Loading begins a fresh flight recording.</p></section>
+<section id="collapse"><div class="kicker">03 &nbsp; / &nbsp; Support and settlement</div><h2>Where the upper floors landed</h2>
+<p>A development build jamming at full height prompted an extra release test. The table tracks the mass-weighted height of the original upper sections, initially above 20 m, when all five buildings have settled. Small fragments and pinned material are excluded.</p>
+{{settled}}{{buildings}}
+<p>In a separate partial failure the unsupported side moved towards its missing supports. The opposite side remained standing. Wall-only comparisons exclude the pavement. Some new decorative rooftop fittings disappear when their supporting piece is cut.</p></section>
+<section id="timing"><div class="kicker">04 &nbsp; / &nbsp; Radeon RX 9070 XT &nbsp; / &nbsp; Native 4K</div><h2>The cost of the overhaul</h2>
+<p>The first five-building opening averaged <strong>{{open}} FPS</strong>, with a 1% low of {{low}}. The repeat averaged {{repeat}}. On the same machine the matching 0.5 test averaged {{prior}} FPS with a 1% low of {{priorlow}}.</p>
+{{goals}}
+<p><small>Times are milliseconds. The 1% low is the reciprocal of the mean duration of the slowest 1% of frames. The estate walk includes the first frame after loading. The flight sample covers the first six simulated seconds of the normal City flyby. Collision windows begin at first physical contact. Building and split openings cover 320 ticks. Sustained destruction covers 901 ticks with eight releases and twenty follow-up impacts plus a separate hit on the rubble. The additional 20-second window includes the slow frames immediately after the final strike. A dash means there is no matching baseline window.</small></p>
+<h3>Where play stuttered</h3><p>During the first aircraft impact, a {{impactStall}} ms frame spent {{impactDraw}} ms in CPU rendering and submission, with {{impactStep}} ms in simulation. The longest collision frame on repeat was {{impactAgain}} ms. The worst frame after the final eight-building strike took {{extremeStall}} ms. Its {{extremeSteps}} catch-up steps took {{extremeSim}} ms. The longest frame in the repeated 20-second stress window took {{extremeAgain}} ms. These pauses can be noticeable even where the average clears the target.</p><h3>Frame timing</h3><div class="bar"><select id="route" aria-label="Timing run">{{runoptions}}</select><span class="crumb">Frame interval</span><span class="pass">Moving bodies</span></div>
+<canvas id="plot" aria-label="Frame intervals and moving bodies by time"></canvas><input style="width:100%" type="range" id="sample" value="0" min="0" aria-label="Timing sample">
+<output id="readout"></output>
+<p><small>Each plotted point is the slowest of eight consecutive frames. The orange scale caps at 35 ms. The readout shows the full value. Teal is relative to that run's peak. Select a run below for every frame.</small></p>
+{{timings}}
+<p><small>Full rates include the first frame and the tail. Trigger frame includes the entire presentation interval. Join is the mean time the main thread waited after finishing its share of parallel jobs. CPU % is process time across 16 logical processors. MiB is peak working set. The second hit in the first five-building run affected {{wake}} pieces and events. Repeated damage changes the later workload. {{quiet}} Each fixed 25-second tour ends with five moving pieces after a skid.</small></p>
+<p>Timing runs were uncapped, with fixed 60 Hz simulation and no recording. Repeats use new processes with operating system and driver caches retained. CPU and GPU timings overlap. Split mode uses two 1920 × 2160 views.</p>
+<div class="links"><a href="summary.csv">Timing windows</a><a href="runs.csv">Runs and memory</a><a href="late.csv">Frames over 16.67 ms</a><a href="results.json">Machine-readable results</a></div></section>
+<section id="tests"><div class="kicker">05 &nbsp; / &nbsp; Verification</div><h2>{{checksCount}} checks across {{suites}} suites</h2>
+<p>The 0.6 results come from the packaged executable running on a private Windows desktop. The matched 0.5 screenshots use the saved source with capture hooks. The two fresh 0.5 timings use an unchanged copy of the previous executable. The split-screen reference comes from the earlier 0.5 release. Sound was mixed offline. Hands-on controller feel, speaker playback and long play sessions remain unverified. Audio follows the primary view in split screen. The mixer produced the same stereo samples on two passes. <a href="London-sound-check.wav">Listen to the repeatable sound test</a>.</p>
+{{checks}}
+<h3>Two wrecks settled at a steeper angle</h3><p>All ten nose-first crashes tipped over and the main bodies stopped. The extra 0.5 comparison checks whether each hull is within 5.74° of level at 9.75 seconds. Eight of ten met it. Cases 1 and 5 rested at 6.40° and 6.23° respectively. Both were stationary again at 14.75 seconds. Detached parts can continue to shift. The game’s own stability check allows up to 24.8°. <a href="dive-comparison.csv">See all ten comparisons</a>.</p><div class="grid"><figure><a href="frames/dive1-205.png"><img loading="lazy" src="frames/dive1-205.png" alt="The fuselage toppling after impact"></a><figcaption>Case 1 at 3.42 seconds.</figcaption></figure><figure><a href="frames/dive1-585.png"><img loading="lazy" src="frames/dive1-585.png" alt="The grounded fuselage and loose wing"></a><figcaption>The same crash at 9.75 seconds.</figcaption></figure></div>
+<details><summary>All {{frames}} in-engine captures</summary><div class="files">{{more}}</div></details>
+<div class="links"><a href="checks.csv">Checks</a><a href="invocations.txt">Launch records</a><a href="package.csv">Package hashes</a><a href="source-audit.csv">London source audit</a><a href="verify.log">Release audit</a><a href="impacts.csv">Nose-first impact checks</a><a href="Flight.mp4">Untrimmed wing and impact recording</a><a href="Flight.wav">Wing and impact stereo mix</a></div></section>
+<footer>Native 0.6 &nbsp; / &nbsp; SHA-256 &nbsp; <code>{{hash}}</code></footer></main>
+<script>
+const previews={{previews}},seq={{pairs}},byId=id=>document.getElementById(id),menu=byId('set'),when=byId('when')
+menu.innerHTML=seq.map((s,i)=>'<option value="'+i+'">'+s[0]+'</option>').join('')
+function compare(){
+ let a=seq[+menu.value][1];when.max=a.length-1
+ let i=Math.min(+when.value,a.length-1),item=a[i]
+ for(const id of ['old','new']){const file=(id==='old'?'before/':'frames/')+item[0]+'.png';byId(id+'Link').href=file;byId(id).src=previews[file]}
+ byId('moment').textContent=item[1]
+}
+menu.onchange=()=>{when.value=0;compare()}
+when.oninput=compare
+byId('prev').onclick=()=>{when.value=Math.max(0,+when.value-1);compare()}
+byId('next').onclick=()=>{when.value=Math.min(+when.max,+when.value+1);compare()}
+compare()
+</script>
+<script>
+const data={{series}},route=byId('route'),canvas=byId('plot'),sample=byId('sample')
+function plot(){
+ let t=data[route.value],max=Math.max(1,...t.map(r=>r[4])),w=canvas.clientWidth,h=canvas.clientHeight,s=devicePixelRatio||1
+ canvas.width=w*s;canvas.height=h*s;let c=canvas.getContext('2d');c.scale(s,s)
+ c.font='12px Consolas';c.fillStyle='#bfd2dd'
+ for(let y=0;y<=35;y+=5){let top=10+(h-28)*(1-y/35);c.fillText(y+' ms',7,top+4);c.fillStyle='#2b4251';c.fillRect(57,top,w-57,1);c.fillStyle='#bfd2dd'}
+ function x(r){return 57+(w-60)*r[0]/t[t.length-1][0]}
+ function line(field,scale,color){c.strokeStyle=color;c.lineWidth=1.25;c.beginPath()
+ t.forEach((r,i)=>{let y=10+(h-28)*(1-Math.min(1,r[field]/scale));if(i)c.lineTo(x(r),y);else c.moveTo(x(r),y)});c.stroke()}
+ line(4,max,'#73ded8');line(1,35,'#ff8c4c')
+ sample.max=t.length-1;let row=t[Math.min(+sample.value,t.length-1)]
+ c.fillStyle='#ffffff99';c.fillRect(x(row),4,1,h-8)
+ byId('readout').textContent=row[0]+' s   ·   Tick '+row[6]+'   ·   Frame '+row[1]+' ms   ·   CPU '+row[2]+' ms   ·   GPU '+row[3]+' ms   ·   '+row[4]+' moving   ·   '+row[7]+' resting   ·   '+row[5]+' pending'
+}
+route.onchange=()=>{sample.value='0';plot()}
+canvas.onpointermove=e=>{let t=data[route.value],p=(e.offsetX-57)/(canvas.clientWidth-60)*t[t.length-1][0],i=t.findIndex(r=>r[0]>=p);sample.value=i<0?t.length-1:i;plot()}
+sample.oninput=plot;window.addEventListener('resize',plot);plot()
+</script></body></html>

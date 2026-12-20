@@ -1,0 +1,13 @@
+{
+  "version": 1,
+  "matches": [
+    {"index":794,"slot":"bakery_coffee","role":"attendant","kind":"rose","row":["attendant",162.29,0.344,282,3.142]},
+    {"index":797,"slot":"express_chiller","role":"visitor","kind":"jun","row":["visitor",618.26,0.344,320.07,3.142,618.26,309.45]},
+    {"index":819,"slot":"enquiries","role":"police","kind":"delia","row":["police",453.46,0.344,722.36,6.283]},
+    {"index":822,"slot":"reception_wait","role":"visitor","kind":"finn","row":["visitor",461.91,0.344,715.59,3.142]},
+    {"index":816,"slot":"station_lockers","role":"attendant","kind":"otis","row":["attendant",266.1,0.344,286.2,3.142,270.49,286.2]},
+    {"index":0,"slot":"clapham_till","role":"attendant","kind":"neel","row":["attendant",-773.43,0.414,1221.45,3.142]},
+    {"index":4,"slot":"peckham_aisle","role":"visitor","kind":"polly","row":["visitor",1086.68,0.414,1127.88,-1.571,1086.68,1121.67]}
+  ],
+  "rejected": []
+}

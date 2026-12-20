@@ -1,0 +1,40 @@
+void pilotCheck(){
+ auto& a=Flight::plane;auto& b=Flight::second;
+ if(split)toggleSplit();numEdits=0;replay=false;clearWorld();Menu::open(Menu::NONE);
+ auto key=[](int code){pressed[code]=true;input(1.f/60);};
+ int passed=0,bad=0;
+ auto test=[&](bool yes,const char* label){logline("PILOTS %s %s",yes?"PASS":"FAIL",label);if(yes)passed++;else bad++;};
+ auto snap=[](const char* s){if(opt("--shots")){if(Menu::page)Menu::renderMenu();else render(getCamera(),true,0,0);targets();capture(s);SwapBuffers(dc);}};
+ auto steps=[](int n){for(int i=0;i<n;i++){tick();eventCount=0;}};
+ Flight::startMode=2;Flight::spawn(2);
+ V origin=a.p;key(118);
+ test(split&&a.pilot==1&&b.pilot==2&&a.model==2&&b.model==2&&len(a.p-origin)<.001f&&len(b.p-origin)>39,"F7 launches separate aircraft without resetting P1");
+ key('Z');Menu::act(Menu::PLAYER2);snap("pilots-kit.tga");Menu::act(Menu::FLY+1);
+ test(b.model==1&&b.pilot==2&&a.pilot==1&&a.model==2,"P2 selects independent type");
+ steps(3);snap("pilots.tga");
+ keys['W']=keys['A']=keys['L']=keys['K']=true;
+ for(int j=0;j<24;j++){input(1.f/60);tick();eventCount=0;}
+ keys['W']=keys['A']=keys['L']=keys['K']=false;input(1.f/60);
+ test(a.bank*b.bank<-.015f&&a.throttle>b.throttle&&len(getCamera().eye-guestView().eye)>10,"split input independently changes roll and throttle");
+ snap("pilots-bank.tga");key('C');key('N');
+ test(a.cockpit&&b.cockpit,"two cockpit cameras");
+ steps(6);snap("pilots-dual.tga");
+ key('V');key('M');steps(5);
+ test(a.walkers[0].inside&&b.walkers[1].inside&&!a.pilot&&!b.pilot,"each player walking in a different cabin");
+ snap("pilots-cabins.tga");key('M');key('V');
+ test(a.pilot==1&&b.pilot==2,"return to separate cockpits");
+ save();V p1=a.p,p2=b.p;int end=simTick;clearWorld();replayStart(true,true);bool began=replay;steps(end);replayCommands();
+ test(began&&!replay&&len(a.p-p1)<.001f&&len(b.p-p2)<.001f&&b.cockpit&&a.cockpit&&a.pilot==1&&b.pilot==2,"disk restores both piloted planes and cameras");
+ key('Y');steps(1);
+ test(a.pilot==1&&a.walkers[1].inside&&!b.pilot&&b.exists,"P2 snaps to P1 while own aircraft continues");
+ key(118);steps(1);Menu::act(Menu::BOARD1);
+ test(!a.pilot&&b.pilot==2&&b.walkers[0].inside&&Flight::active()&&len(getCamera().eye-b.p)<23,"P1 boards P2's independent plane");
+ key('V');steps(2);
+ test(b.pilot==1&&b.walkers[1].inside&&!a.pilot,"swap flight deck in second airframe");
+ toggleSplit();test(b.pilot==1&&!b.walkers[1].inside&&!split,"closing split preserves P1 in second airframe");
+ key('Z');Menu::act(Menu::TRAFFIC);steps(15);
+ test(Flight::active()&&Flight::findTraffic()>=0,"find live service");
+ snap("traffic-watch.tga");
+ logline("PILOT CHECKS passed=%d failed=%d",passed,bad);
+ if(bad)fail("pilot checks");
+}

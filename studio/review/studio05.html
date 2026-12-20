@@ -1,0 +1,33 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Breakwater Studio 0.5 · Bell Street</title><style>
+*{box-sizing:border-box}body{max-width:1240px;margin:auto;padding:4vw;background:#13171d;color:#f4f3ed;font:16px/1.55 "Segoe UI",sans-serif}b,small,a{color:#8aebc9}a{text-underline-offset:4px}small{letter-spacing:.16em}h1{font-size:clamp(32px,5.2vw,66px);letter-spacing:-.045em;line-height:1.1;margin:18px 0}h2{font-size:28px;letter-spacing:-.03em;margin:48px 0 12px}p{color:#b9c7d2;max-width:870px}img{display:block;width:100%;border-radius:8px}figure{margin:0}figcaption{font-size:14px;color:#b4c0ce;margin:8px 0 14px}section{display:grid;grid-template-columns:1fr 1fr;gap:18px}#pair{position:relative}#lit{position:absolute;inset:0;clip-path:inset(0 50% 0 0)}input{width:100%;accent-color:#8aebc9}table{width:100%;text-align:right;font-variant-numeric:tabular-nums;border-collapse:collapse}td,th{padding:10px;border-bottom:1px solid #3f4751}td:first-child,th:first-child{text-align:left}th{color:#a6bac9;font-weight:500}aside{padding:18px 24px;border-radius:7px;background:#25282a;color:#e9d0ad;margin:24px 0}footer{margin:40px 0}@media(max-width:700px){section{grid-template-columns:1fr}td,th{font-size:13px;padding:6px}}
+</style></head><body>
+<small>BREAKWATER STUDIO　 /　 0.5　 /　 WINDOWS</small>
+<h1>Building the Garden bench</h1>
+<p>A Bell Street modelling test. The original 15-piece bench became 123 cuttable pieces with bevelled slats, painted metal frames and brass fittings. Open <b>Saved → Garden bench</b> to edit it or <b>Saved → Bell Street 05</b> to inspect the full street.</p>
+<section>
+<figure><a href="inspect-1797747388669/studio.png"><img src="inspect-1797747388669/studio.png" alt="New bench in daylight"></a><figcaption>Native engine · outside The Fox</figcaption></figure>
+<figure><a href="inspect-1797747408501/damage.png"><img src="inspect-1797747408501/damage.png" alt="Damaged bench"></a><figcaption>Native impact · correct target 63164 · 401 debris pieces</figcaption></figure>
+</section>
+<a href="../tests/garden.json">Modelling commands</a>　<a href="inspection-1797747388664/inspection.json">Inspection data</a>　<a href="tests05.txt">42 automated tests</a>
+<h2>Editor lighting experiment</h2>
+<p>Drag the slider to compare the same viewpoint. The normal editor view is on the left. The right side uses eight sampling directions against a 112³ occupancy grid to darken areas under the slats and beside supports. This experiment runs in the editor only.</p>
+<div id="pair"><img src="Garden-AO.png" alt="Voxel occlusion enabled"><img id="lit" src="Garden-lit.png" alt="Normal lighting"></div>
+<input type="range" value="50" aria-label="Lighting split" oninput="document.getElementById('lit').style.clipPath='inset(0 '+(100-this.value)+'% 0 0)'">
+<h2>Combined Bell Street scene</h2>
+<p>The street contains 64,161 editable blocks in 186 ownership groups. All 34 entrances, 61 stairs, 152 fixture groups and 967 tagged furniture groups passed the local checks. The vehicle, collapse and input replay scenarios completed successfully.</p>
+<section>
+<figure><img src="inspect-1797747717400/evening.png"><figcaption>Private street · dusk</figcaption></figure>
+<figure><img src="inspect-1797747743727/fall.png"><figcaption>Structural collapse · <a href="inspect-1797747743727/profile.log">Run log</a></figcaption></figure>
+<figure><img src="inspection-1797747715828/kitchen.png"><figcaption>Interior · <a href="inspect-1797747723284/profile.log">Access and construction</a></figcaption></figure>
+<figure><img src="inspect-1797747737544/taxi.png"><figcaption>Taxi · <a href="inspect-1797747737544/profile.log">Vehicle and aircraft checks</a></figcaption></figure>
+</section>
+<aside><strong>Review required</strong>　The approximate box checks found 4,020 pieces without a geometric path to the ground, compared with 4,024 on the original street. Four coincident boxes were already present. Neither category gained new flags. Of 407 details thinner than 5 mm, 85 are new relative to the source street. They are kiosk digits, symbols and display details. We retained them for legibility. The broader baseline furniture sweep still has one unrelated warning outside Bell Street.</aside>
+<a href="inspection-1797747715828/inspection.json">Full scene audit</a>　<a href="inspect-1797747730676/profile.log">Input and replay</a>　<a href="scene-check.json">Flagged IDs</a>
+<h2>4K native performance</h2><p>RX 9070 XT · 3840 × 2160 · Bell Street with the Garden bench revision. One five-second run per scenario. Slowest 1% uses the reciprocal of the mean frame time for the slowest one percent of frames. All five average targets passed. These figures exclude the editor lighting experiment.</p>
+<table><tr><th>Scene</th><th>Target FPS</th><th>Average FPS</th><th>Slowest 1% FPS</th><th>Peak ms</th></tr>
+<tr><td>Daylight</td><td>120</td><td>156.15</td><td>129.68</td><td>7.85</td></tr>
+<tr><td>Sunset</td><td>90</td><td>114.23</td><td>93.07</td><td>10.97</td></tr>
+<tr><td>Split screen</td><td>90</td><td>162.06</td><td>140.00</td><td>7.30</td></tr>
+<tr><td>Interior</td><td>100</td><td>100.99</td><td>76.85</td><td>13.46</td></tr>
+<tr><td>Collapse</td><td>60</td><td>100.57</td><td>62.90</td><td>16.01</td></tr></table>
+<footer><a href="inspect-1797747414402/studio.csv">Frame data</a>　<a href="../README.md">Operator guide</a>　<a href="index.html">Earlier 0.3 report</a></footer></body></html>

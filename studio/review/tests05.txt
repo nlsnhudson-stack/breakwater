@@ -1,0 +1,54 @@
+
+> breakwater-studio@0.5.0 test
+> node --test tests/*.test.mjs
+
+✔ 185 distinct owners preserve every byte (1213.3361ms)
+✔ every vehicle, vessel and aircraft keeps pristine geometry and metadata (287.12ms)
+✔ authored change maps to only its colour bytes (14.2201ms)
+✔ edits are atomic and reject bad dimensions (1.0274ms)
+✔ ownership and component keys cannot cross (6.4445ms)
+✔ constrained project paths (0.1772ms)
+✔ repeated panels, cut and delete (0.3471ms)
+✔ rotation and subdivision preserve extent (0.2276ms)
+✔ floating and coincident parts are detected (0.2627ms)
+✔ edited bench contains three attached additions (9.3684ms)
+✔ all starter kits compile into separate static builds (84.9319ms)
+✔ semantic selection and symmetry (0.2295ms)
+✔ a multi-owner scene keeps the street lossless and permits extraction (23.4023ms)
+✔ full street preserves baseline byte layout including furniture and special finishes (136.6714ms)
+✔ saved workshop combines both edits with one new static fixture (95.3368ms)
+✔ kiosk batch fills every digit and anchors all parts (3.3314ms)
+✔ Sash window generates connected, compilable geometry (13.7132ms)
+✔ Panel door generates connected, compilable geometry (7.4175ms)
+✔ Wheel generates connected, compilable geometry (8.114ms)
+✔ Arch generates connected, compilable geometry (6.916ms)
+✔ Round body generates connected, compilable geometry (8.1077ms)
+✔ Open hull generates connected, compilable geometry (8.8812ms)
+✔ Fluted column generates connected, compilable geometry (8.2093ms)
+✔ Park bench generates connected, compilable geometry (6.6308ms)
+✔ regeneration preserves unrelated blocks and instance selection (0.4737ms)
+✔ reverse station ordering is rejected (0.3324ms)
+✔ spherical brush and automatic coalescing preserve volume (3.4052ms)
+✔ repair only removes matching additions (16.7291ms)
+✔ seeded material variation survives save (0.8592ms)
+✔ bevel remains inside its source and cannot invert (0.5419ms)
+✔ swept player detects even thin obstructions and avoids grounded floors (0.202ms)
+✔ performance thresholds use measured time (0.2313ms)
+✔ calibration maps image distance to known metres (0.0724ms)
+✔ reference pixel delta counts only changed pixels (0.6108ms)
+✔ clipping and glass remove occupied voxels (0.4711ms)
+✔ bench stays within budget, over-budget revisions are blocked (4.1545ms)
+✔ instances keep independent editable recipes through scenes (1.1421ms)
+✔ group and ungroup preserve physical ownership and geometry (0.3746ms)
+✔ material presets survive insertion (0.1432ms)
+✔ generated geometry keeps original regions separate during merging (0.1586ms)
+✔ repair and optimisation leave native kiosk unchanged (19.6463ms)
+✔ whole component movement updates the generator origin (0.2705ms)
+ℹ tests 42
+ℹ suites 0
+ℹ pass 42
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 1977.9612

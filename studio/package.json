@@ -1,0 +1,21 @@
+{
+  "name": "breakwater-studio",
+  "version": "0.5.0",
+  "description": "",
+  "main": "main.cjs",
+  "scripts": {
+    "test": "node --test tests/*.test.mjs",
+    "start": "electron .",
+    "smoke": "electron . --smoke"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "dependencies": {
+    "@electron/packager": "^20.3.1",
+    "electron": "^39.8.10",
+    "pngjs": "^7.0.0",
+    "three": "^0.187.0"
+  }
+}

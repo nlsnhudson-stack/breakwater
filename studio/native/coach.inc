@@ -1,0 +1,292 @@
+// Mesh sets baked from the same coachwork and London trim as the reference.
+// Only changing instance records cross the graphics boundary each view.
+#include "cars06.inc"
+namespace Actors {unsigned displayRows(char);}
+namespace Coach {
+#include "coach_blocks06.inc"
+struct Scar{V hit;float radius;};
+// count packs scar count + 16*wear15 + 256*fire15; crumple packs the four
+// Cars06 crumple zones (6 bits each). Both decoded in the vertex shader.
+struct Instance{V p;float fx,fz,rgb,turn,crumple,tilt,brake,parked,count;Scar hits[5];float paths[4],offsets[4],bank,pad[3];};
+static_assert(sizeof(Instance)==176);
+struct Model {U vao,vertex,index,count[3];Phys::Pool<Instance> batch[3];};
+Model cars[modelCount];
+U shade,depth,instances;
+int submittedCars;
+#include "coach_street.inc"
+constexpr char vs[]=R"COACH(
+layout(location=0) in vec3 pos;
+layout(location=1) in vec3 normal;
+layout(location=2) in vec2 swatch;
+layout(location=3) in vec4 axle;
+layout(location=4) in vec2 panel;
+layout(location=5) in vec4 origin;
+layout(location=6) in vec4 style;
+layout(location=7) in vec4 ride;
+layout(location=8) in vec4 scars[5];
+layout(location=13) in vec4 travel;
+layout(location=14) in vec4 offsets;
+layout(location=15) in vec4 bank;
+out vec3 panelCoord;flat out int broken;flat out int wheelZone;
+#ifndef SUN_PASS
+out vec3 world,axisN,colour;
+out vec2 uv;
+flat out int coat;
+flat out float stopLight;
+out float damage;
+flat out float charring;
+flat out float burning;
+#endif
+mat2 rotate2(float a){float c=cos(a),s=sin(a);return mat2(c,s,-s,c);}
+void main(){
+ vec3 p=pos,n=normal;
+ broken=int(bank.y);
+ panelCoord=vec3(-pos.z/max(.1,bank.z)+2.5,pos.y-bank.w,pos.x);
+ wheelZone=-1;
+ // Glass (coat 8) clips with its bay's window zone, matching the shell
+ // bake, even where a raked windscreen crosses below the belt line.
+ // London coat values occupy both low nibbles (0..30).
+ bool street=int(swatch.x)>=32;
+ if(street)wheelZone=(int(swatch.x)>>4)-2;
+ else if((int(swatch.x)&15)==8)
+  wheelZone=10+2*int(clamp(floor(panelCoord.x),0.,4.))+int(pos.x>=0.);
+ if(axle.w>0.){
+  int w=(axle.z<0.?0:2)+(axle.x>0.?1:0);
+  wheelZone=20+w;
+  mat2 roll=rotate2(-travel[w]/axle.w),turn=rotate2(axle.z<0.?style.z:0.);
+  p-=axle.xyz;p.yz=roll*p.yz;p.xz=turn*p.xz;p+=axle.xyz;p.y+=offsets[w];
+  n.yz=roll*n.yz;n.xz=turn*n.xz;
+ }
+ // ride.w packs scar count + 16*wear15 + 256*fire15 (see Actors::sculpture).
+ float packedState=ride.w;
+ int scarCount=int(mod(packedState,16.));
+ float wear=floor(mod(packedState,256.)/16.)/15.;
+ float fire=floor(packedState/256.)/15.;
+ float stress=0.;
+ for(int i=0;i<scarCount;i++){
+  vec3 delta=(pos-scars[i].xyz)/max(.01,scars[i].w);
+  stress=max(stress,1.-dot(delta,delta));
+ }
+ if(stress>0.&&(!street||axle.w<=0.)){
+  p.xz*=vec2(1.)-vec2(.29,.195)*stress;
+  p.y-=.22*stress*smoothstep(.18,.64,p.y);
+  n=normalize(n+vec3(.5,-.4,.29)*stress);
+ }
+ // Progressive crumple zones, packed 6 bits each into style.w by
+ // Cars06::packCrumple (front, rear, left, right). Mesh space is
+ // (right, up, -forward), so the nose is at negative z. Each end folds
+ // toward the cabin, pinches in and drops; sides cave in and twist the
+ // roofline. Wheels (axle.w>0) keep their shape until they detach.
+ if(axle.w<=0.){
+  int crumple=int(style.w+.5);
+  float cF=float(crumple&63)/63.,cR=float((crumple>>6)&63)/63.;
+  float cL=float((crumple>>12)&63)/63.,cRt=float((crumple>>18)&63)/63.;
+  float bay=street?bank.z:1.;
+  float fF=smoothstep(.85*bay,2.35*bay,-p.z);fF*=fF;
+  p.z+=cF*.58*fF;p.x*=1.-.24*cF*fF;
+  p.y-=cF*.20*fF*smoothstep(.30,1.05,p.y);
+  float fR=smoothstep(.85*bay,2.35*bay,p.z);fR*=fR;
+  p.z-=cR*.58*fR;p.x*=1.-.24*cR*fR;
+  p.y-=cR*.18*fR*smoothstep(.30,1.05,p.y);
+  float fL=smoothstep(.42,.98,-p.x);
+  p.x+=cL*.36*fL;p.y+=cL*.05*fL*clamp(-p.z,-1.,1.);
+  float fRt=smoothstep(.42,.98,p.x);
+  p.x-=cRt*.36*fRt;p.y-=cRt*.05*fRt*clamp(-p.z,-1.,1.);
+  // Whole-shell sag as wear accumulates: roof drops, pillars bow out.
+  float roof=smoothstep(1.0,1.62,p.y)*(1.-smoothstep(.4,2.3,abs(p.z)));
+  p.y-=wear*.13*roof;p.x*=1.+.05*wear*roof;
+  if(street&&crumple!=0){
+   // A crease runs through adjacent panels in shell space. The leading
+   // edge buckles up behind the grille as the outer corners fold down.
+   // Keeping this in the vertex path also deforms the cast shadow.
+   float endFold=max(cF*smoothstep(.59,2.05,-pos.z),cR*smoothstep(.67,2.07,pos.z));
+   float sideFold=max(cL*smoothstep(.37,.89,-pos.x),cRt*smoothstep(.37,.89,pos.x));
+   float fold=max(endFold,sideFold);
+   float crease=sin(9.1*abs(pos.z)+pos.x*1.14+1.41*pos.y);
+   float upper=smoothstep(.28,.99,pos.y);
+   float seam=smoothstep(.03,.98,fold);
+   p.y+=seam*(.142*crease-.066*pos.x)*upper;
+   p.x+=seam*(.102*crease+.056*pos.y);
+   p.z+=endFold*endFold*(.071*pos.x+.103*crease)*upper;
+   p.y-=roof*wear*wear*(.156+.081*pos.x);
+   n=normalize(n+seam*vec3(.28*crease,-.41*pos.x,.23*crease));
+   stress=max(stress,.86*fold);
+  }
+  n=normalize(n+vec3(cRt-cL,-.35*(cF+cR),.3*(cR-cF)));
+ }
+ // Once the solid geometry has been cut, use its true position for
+ // rendering and shadows. Preserve local scratches, charring and normals.
+ if(street&&bank.w<0.&&axle.w<=0.)p=pos;
+ float x=origin.w,z=style.x;
+ p.y+=p.x*bank.x-p.z*ride.x;
+ mat3 basis=mat3(-z,0.,x,0.,1.,0.,-x,0.,-z);
+ vec3 loc=origin.xyz+basis*p;
+ #ifdef SUN_PASS
+ gl_Position=vec4(lightSpace(loc),1.);
+ #else
+ gl_Position=camera(loc);world=loc;axisN=basis*n;
+ colour=rgb(uint(swatch.y==0.?style.y:swatch.y));uv=panel;
+ coat=(int(swatch.x)&15)+(street?16:0);stopLight=ride.y-ride.z;damage=stress;
+ charring=wear;burning=fire;
+ #endif
+}
+)COACH";
+#define PANEL_CLIP "in vec3 panelCoord;flat in int broken;flat in int wheelZone;\n" \
+ "void clipPanel(){if(broken==0)return;int zone=wheelZone>=0?wheelZone:2*int(clamp(floor(panelCoord.x),0.,4.))+int(panelCoord.z>=0.)+10*int(panelCoord.y>=0.);if((broken&(1<<zone))!=0)discard;}\n"
+constexpr char brokenDepth[]=PANEL_CLIP "void main(){clipPanel();}";
+constexpr char fs[]=PANEL_CLIP R"COACH(
+in vec3 world,axisN,colour;
+in vec2 uv;
+flat in int coat;
+flat in float stopLight;
+in float damage;
+flat in float charring;
+flat in float burning;
+out vec4 outColour;
+void main(){
+ clipPanel();
+ vec3 eyeVec=eye-world;
+ float d=max(.001,length(eyeVec));
+ vec3 v=eyeVec/d,n=normalize(axisN);
+ if(dot(n,v)<0.)n=-n;
+ vec3 r=reflect(-v,n);
+ float inc=max(dot(n,sun),0.),vis=lightAt(world,n,inc);
+ vec3 albedo=linearPaint(colour);
+ float fresnel=fifth(1.-max(0.,dot(n,v)));
+ float shine=pow(max(dot(sun,r),0.),135.);
+ vec3 indoors=mix(vec3(.15,.135,.118),vec3(.47,.55,.66),.5+.5*n.y)*skyLight();
+ vec3 light=albedo*(indoors+.42*sunlight()*inc*vis);
+ if(coat>=16){
+  int mat=coat-16;
+  float alpha=1.;
+  float edge=1.-smoothstep(.855,1.,max(abs(uv.x),abs(uv.y)));
+  float rim=1.-edge;
+  light*=1.+.08*rim;
+  if(mat==8){
+   alpha=.21+.28*fresnel;
+   light=albedo*.28*skyLight()+air(r)*(.62+.2*fresnel)+sunlight()*vis*shine;
+  }else if(mat==4||mat==0){
+   vec3 sky=mix(vec3(.10,.11,.13)*skyLight(),air(r),smoothstep(-.11,.23,r.y));
+   light+=sky*((mat==4?.32:.071)+.21*fresnel)+sunlight()*vis*(.36*shine+.035*rim);
+  }else if(mat==1||mat==2||mat==5||mat==9){
+   light+=albedo*(mat==2?.22+max(stopLight,0.)*2.6:mat==9?1.6:mat==1?.77:.41);
+  }else if(mat==11||mat==12){
+   float phase=mod(seconds*3.,2.);
+   if((phase<1.)==(mat==11))light+=albedo*2.8;
+  }
+  light=mix(light,vec3(.036,.027,.021)*skyLight(),min(.86,damage*.67+charring*.49));
+  if(damage>.08&&wheelZone<20&&(mat==0||mat==4)&&d<28.){
+   // Abrasion follows each crumpled panel in its undeformed coordinates.
+   // Long paint scrapes expose a thin pale metal edge above the gouge.
+   vec2 sheet=vec2(panelCoord.x+panelCoord.z*.61,panelCoord.y+panelCoord.z*.032);
+   float grain=noise(sheet*vec2(7.1,92.));
+   float scrape=noise(sheet*vec2(2.58,19.))*.65+grain*.35;
+   float flake=smoothstep(.77,.92,scrape+damage*.27+.19*rim);
+   float bare=flake*smoothstep(.12,.82,damage)*(1.-smoothstep(18.,28.,d));
+   vec3 scratch=mix(vec3(.065,.046,.031),vec3(.46,.483,.49),smoothstep(.37,.68,grain));
+   light=mix(light,scratch*(indoors+.37*sunlight()*vis*inc),bare);
+  }
+  // Firelight falls on the exposed faces of the engine bay and glances
+  // off adjacent chrome and glass. Keep deep shadow on the wheel wells.
+  if(d<38.)for(int j=0;j<12;j+=2){
+   vec4 source=lamps[j];
+   if(source.w==0.)break;
+   vec4 tint=lamps[j+1];
+   if(tint.w>=0.)continue;
+   vec3 ray=source.xyz-world;
+   float d2=dot(ray,ray);
+   if(d2>25.)continue;
+   vec3 L=ray*inversesqrt(max(.01,d2));
+   float bounce=.031+max(0.,dot(n,L));
+   float gloss=pow(max(0.,dot(r,L)),24.);
+   float energy=source.w*sq(1.-d2/25.)/(.59+d2);
+   light+=tint.rgb*tint.rgb*energy*((albedo+.078)*bounce+gloss*(mat==4||mat==8?.85:.23));
+  }
+  if(burning>0.&&wheelZone==9){
+   float vent=1.-smoothstep(.31,.7,abs(panelCoord.z));
+   vent*=1.-smoothstep(.11,.47,abs(panelCoord.y+.12));
+   light+=vec3(1.,.164,.012)*burning*vent*(.11+.05*sin(seconds*17.+world.x*4.));
+  }
+  outColour=vec4(haze(light,v,d),alpha);return;
+ }
+ if(coat==0||coat==4||coat==8||coat==12){
+  float horizon=exp(-abs(r.y-.13)*12.);
+  float refl=coat==4?.25:coat==8?.39:coat==12?.15:.047;
+  light+=air(r)*(refl+.22*fresnel)*(.35+.65*smoothstep(-.05,.23,r.y));
+  light+=sunlight()*vis*(.42*shine+.027*horizon);
+ }
+ if(coat==6&&d<21.&&abs(uv.y)<.31&&abs(uv.x)<.4)light*=.32+.68*smoothstep(.34,.46,fract(uv.x*16.));
+ if(stopLight>=0.&&(coat==1||coat==2||coat==5||coat==9))
+  light+=albedo*(coat==2?.24+stopLight*2.7:coat==1?1.1:coat==9?1.5:.4);
+ light=mix(light,vec3(.036,.027,.021)*skyLight(),min(1.,damage*1.13));
+ // Progressive charring with wear, then engine-fire glow concentrated at
+ // the front bay (panelCoord.x is the longitudinal bay, 4 = nose).
+ light=mix(light,vec3(.028,.024,.022)*skyLight(),min(1.,charring*.62+burning*.45));
+ if(burning>0.){
+  float bayMask=.30+.70*smoothstep(2.9,4.3,panelCoord.x);
+  float flicker=.62+.38*sin(world.x*37.+world.y*53.+world.z*41.);
+  light+=vec3(1.,.30,.045)*burning*bayMask*flicker*1.35;
+ }
+ outColour=vec4(haze(light,v,d),1.);
+}
+)COACH";
+void begin(){submittedCars=0;for(auto& c:cars)for(auto& b:c.batch)b.n=0;}
+void pass(bool shadow){
+ using namespace Render::GPU;
+ if(!submittedCars)return;
+ if(streetMode)Street::flushCuts();
+ Disable(CULL);UseProgram(shadow?depth:shade);
+ BindBuffer(ARRAY,instances);
+ for(auto& c:cars){
+  if(&c>=cars+9){
+   auto& b=c.batch[0];if(!b.n)continue;
+   BindVertexArray(c.vao);
+   BufferData(ARRAY,sizeof(Instance)*b.n,b.v,STREAM);
+   DrawElementsInstanced(TRIS,c.count[0],UINT32,nullptr,b.n);
+   if(!shadow&&c.count[1]){
+    Enable(BLEND);BlendFunc(0x0302,0x0303);DepthMask(0);
+    DrawElementsInstanced(TRIS,c.count[1],UINT32,(const void*)(size_t(c.count[0])*4),b.n);
+    DepthMask(1);Disable(BLEND);
+   }
+   continue;
+  }
+  int first=0;
+  for(int j=0;j<3;j++){
+   auto& batch=c.batch[j];
+   if(batch.n){
+    BindVertexArray(c.vao);
+    BufferData(ARRAY,sizeof(Instance)*batch.n,batch.v,STREAM);
+    DrawElementsInstanced(TRIS,c.count[j],UINT32,(const void*)(size_t(first)*4),batch.n);
+   }
+   first+=c.count[j];
+  }
+ }
+ BindVertexArray(boxVao);Enable(CULL);
+}
+void init(){
+ using namespace Render::GPU;
+ H file=openf("coach.bin");U magic;
+ if(!valid(file)||!get(file,&magic,4)||magic!=0x43415234)fail("coach header");
+ shade=program("coachwork",vs,fs,"",shadowing);depth=program("coach shadows",vs,brokenDepth,"#define SUN_PASS 1\n");
+ if(!shade||!depth)fail("coach shaders");
+ GenBuffers(1,&instances);
+ for(int i=0;i<8;i++){
+  U hdr[5];if(!get(file,hdr,20)||hdr[0]>=9||hdr[1]>100000||hdr[2]>300000||hdr[3]>hdr[2]||hdr[4]>hdr[3])fail("coach counts");
+  auto& m=cars[hdr[0]];U n=hdr[1];if(m.vao)fail("coach id");
+  U indices=0;for(int j=0;j<3;j++)indices+=m.count[j]=hdr[j+2];
+  B* data=make<B>(56*n+4*indices);
+  if(!get(file,data,56*n+4*indices))fail("coach mesh");
+  for(U j=0;j<indices;j++)if(((U*)(data+56*n))[j]>=n)fail("coach index");
+  bake06(hdr[0],data,n,m.count[0]);
+  GenVertexArrays(1,&m.vao);BindVertexArray(m.vao);
+  GenBuffers(1,&m.vertex);BindBuffer(ARRAY,m.vertex);BufferData(ARRAY,n*56,data,0x88e4);
+  attribute(0,3,12,0);attribute(1,3,12,12*n);attribute(2,2,8,24*n);attribute(3,4,16,32*n);attribute(4,2,8,48*n);
+  for(int a=0;a<5;a++)VertexAttribDivisor(a,0);
+  BindBuffer(ARRAY,instances);for(int a=0;a<11;a++)attribute(5+a,4,sizeof(Instance),16*a);
+  GenBuffers(1,&m.index);BindBuffer(ELEMENTS,m.index);BufferData(ELEMENTS,4*indices,data+n*56,0x88e4);
+  dealloc(data);
+ }
+ closef(file);BindVertexArray(0);BindBuffer(ARRAY,0);Render::coachHook=pass;
+ logline("COACH 8 reference models with instanced LODs");
+}
+}

@@ -1,0 +1,17 @@
+/App/
+/cache/
+/node_modules/
+/*.lnk
+/editor.log
+/native/obj/
+/native/run/
+/native/traces/
+/native/snapshots/
+/native/user-saves/
+/native/assets/**/*.bin
+/native/assets/coach.bin
+/projects/history/
+/projects/*.bwpack
+/projects/*.dat
+/review/*
+*.partial

@@ -1,0 +1,425 @@
+// Detached airframe sections and seats use the same solver. A swept strike
+// determines the first obstacle. A small contact manifold then resolves all
+// resting edges and supports, including the transformed members of rubble.
+namespace LooseAir {
+constexpr int cap=22;
+// Loose chips are absent from flight sweeps while moving. When one settles
+// against a wing it still has finite mass. Record its impulse because the
+// aircraft tape restores poses, while only the edit journal drives rubble.
+static bool lightChip(const Phys::Rigid& r){
+ return r.chip&&!r.core&&!r.pinned&&!r.vehicle&&r.mass>0&&r.mass<.14f&&len(r.half)<.84f;
+}
+int applyChipKick(const Command& cmd,bool remember){
+ if(!(cmd.energy>=0&&cmd.energy<1000000&&cmd.energy<Phys::bodies.n&&cmd.energy==int(cmd.energy)&&
+      len(cmd.d)>.02f&&len(cmd.d)<=8.01f&&cmd.strength==0))return 0;
+ int id=int(cmd.energy);auto& r=Phys::bodies[id];
+ if(cmd.mode==2){
+  if(r.pinned||r.core||r.vehicle||!r.asleep||r.mass<=0||
+     len(cmd.p-r.p)>len(r.half)+.55f)return 0;
+ }else if(!lightChip(r)||!r.asleep||!(len(cmd.p-r.p)<1.95f))return 0;
+ if(remember){
+  // Reserve the journal for primary gameplay even in a prolonged collapse.
+  int total=0,tick=0;
+  if(replay||numEdits>=7936)return 0;
+  for(int i=numEdits-1;i>=0;--i){
+   auto& e=edits[i];if(e.id!=-3||!e.mode)continue;
+   if(++total>=192||(e.tick==cmd.tick&&++tick>=4)||(e.energy==cmd.energy&&cmd.tick-e.tick<30))return 0;
+  }
+  edits[numEdits++]=cmd;
+ }
+ Phys::changed06(id);r.asleep=false;r.anchor=-1;r.rest=r.quiet=r.friction=0;
+ r.v=cmd.d;
+ V spin=limit(cross(cmd.p-r.p,cmd.d)*(1.5f/mx(.036f,dot(r.half,r.half))),6.f);
+ r.spin=spin.y;r.roll=dot(spin,r.r.z);r.spinPitch=dot(spin,r.r.x);
+ Phys::updateCounts();
+ return 1;
+}
+struct Pad {V arm;float radius;};
+struct Shape {
+ Pad pad[cap];int n;
+ V inverse;float radius;
+ void add(V arm,float r){if(n<cap)pad[n++]={arm,r};}
+ void finish(){
+  V moment={};radius=.01f;
+  for(int i=0;i<n;i++){
+   V p=pad[i].arm;
+   float r=pad[i].radius;radius=mx(radius,len(p)+r);
+   float common=dot(p,p)+.4f*r*r;
+   moment+=V{common-p.x*p.x,common-p.y*p.y,common-p.z*p.z};
+  }
+  inverse={n/mx(moment.x,.037f*n),n/mx(moment.y,.037f*n),n/mx(moment.z,.037f*n)};
+ }
+ V turn(const Attitude& q,V torque)const{
+  V v=q.inverse(torque);
+  return q.rotate({v.x*inverse.x,v.y*inverse.y,v.z*inverse.z});
+ }
+ // The end of a long cylindrical part is not moving at |w| times
+ // the length of the cylinder when it spins about its long axis.
+ float rimSpeed(const Attitude& q,V omega)const{
+  V w=q.inverse(omega);float rate=len(w),rim=0;
+  for(int i=0;i<n;i++)rim=mx(rim,len(cross(w,pad[i].arm))+rate*pad[i].radius);
+  return rim;
+ }
+};
+static void build(Shape& shape,const Debris& b,int body,int seat){
+ auto& a=currentAir();auto& m=fleet[a.model];shape.n=0;
+ if(!body){
+  // Rounded corners of the actual seat box, measured from its vertices.
+  V half=extentOfSeat[a.model][seat];
+  float r=mn(.165f,.72f*mn(half.x,mn(half.y,half.z)));
+  half=half-V{r,r,r};
+  for(int i=0;i<8;i++)shape.add({(i&1)?half.x:-half.x,(i&2)?half.y:-half.y,(i&4)?half.z:-half.z},r);
+  shape.add({},mn(.29f,mn(half.x,half.z)+r));
+ }else{
+  // Keep all authored stations on compact parts. Long panels get a
+  // distributed subset plus the four planar extrema for tipping leverage.
+  static int index[768];int count=0,edge[4]={};float far[4]={-1e5f,-1e5f,-1e5f,-1e5f};
+  for(int i=0;i<m.n;i++){
+   auto& p=m.samples[i];if(fragment(a,p)!=body||cutOut(a,p))continue;
+   index[count++]=i;
+   float d[]={p.p.x,p.p.z,-p.p.x,-p.p.z};
+   for(int k=0;k<4;k++)if(d[k]>far[k]){far[k]=d[k];edge[k]=i;}
+  }
+  auto add=[&](int i){
+   auto& p=m.samples[i];V local=p.p-b.pivot;
+   float r=(a.snapped&&p.part==1)?.31f*p.r:p.r;
+   shape.add(local,r);
+  };
+  if(count<=cap){for(int i=0;i<count;i++)add(index[i]);}
+  else{
+   for(int i=0;i<cap-4;i++)add(index[i*(count-1)/(cap-5)]);
+   for(int i:edge)add(i);
+  }
+  if(!shape.n)shape.add({},.22f);
+ }
+ shape.finish();
+}
+struct Foot {
+ V centre,n,velocity;
+ float r,depth;
+ U material;int rigid;
+};
+struct Ground {
+ Foot pad[cap];
+ int n,probes;bool cradle;
+ V lo,hi;
+ void record(Foot& f,V normal,float depth,V motion,U mat,int rigid=-1){
+  if(depth<-.014f)return;
+  // A round nacelle can bear on two sides of a rubble trough. Keeping
+  // just the deepest face alternates the impulse back and forth each tick.
+  // Keep distinct normals for a slow motor, merging redundant coplanar hits.
+  Foot* target=&f;
+  if(cradle&&f.depth>-.015f&&dot(f.n,normal)<.978f){
+   int i=probes;
+   while(i<n&&(dot(pad[i].centre-f.centre,pad[i].centre-f.centre)>.000001f||dot(pad[i].n,normal)<.978f))++i;
+   if(i<n)target=&pad[i];
+   else if(n<cap){target=&pad[n++];*target=f;target->depth=-1e6f;}
+  }
+  float score=depth+.018f*mx(0,normal.y);
+  if(score<=target->depth+.018f*mx(0,target->n.y))return;
+  target->n=normal;target->depth=depth;target->velocity=motion;target->material=mat;target->rigid=rigid;
+ }
+ void test(V p,V half,const Phys::Basis& axes,V motion,U material,V spin={},V centre={},int rigid=-1){
+  for(int i=0;i<probes;i++){
+   Foot& f=pad[i];V local=axes.back(f.centre-p);float limit=f.r+.014f;
+   if(!Phys::together(local,half+V{limit,limit,limit}))continue;
+   V delta=local-Phys::least(half,Phys::most(-half,local));
+   float d2=dot(delta,delta);if(d2>=limit*limit)continue;
+   if(d2>.000001f){
+    float d=__builtin_sqrtf(d2);
+    V normal=axes.turn(delta/d);
+    record(f,normal,f.r-d,motion+cross(spin,f.centre-normal*f.r-centre),material,rigid);
+   }else{
+    V margin=half-Phys::mag(local);
+    int axis=margin.y<margin.x?1:0;
+    if(margin.z<Phys::axis(margin,axis))axis=2;
+    V normal=axes.col(axis)*(Phys::axis(local,axis)<0?-1.f:1.f);
+    record(f,normal,f.r+Phys::axis(margin,axis),motion+cross(spin,f.centre-normal*f.r-centre),material,rigid);
+   }
+  }
+ }
+ void gather(const Shape& s,Attitude q,V p,int pierced,bool multi=false){
+  lo={1e7f,1e7f,1e7f};hi=-lo;n=probes=s.n;cradle=multi;
+  for(int i=0;i<probes;i++){
+   auto& f=pad[i];f={};f.depth=-1e6f;
+   f.centre=p+q.rotate(s.pad[i].arm);f.r=s.pad[i].radius;
+   float r=f.r+.016f;V h={r,r,r};
+   lo=Phys::least(lo,f.centre-h);hi=Phys::most(hi,f.centre+h);
+   if(f.centre.y-r<.31f){
+    // Sample the edited column, including the depression under a heavy
+    // strike. A terrace step must not become an artificial vertical wall.
+    float surface=mx(-4,runway({f.centre.x,1,f.centre.z},10));
+    record(f,{0,1,0},surface-f.centre.y+f.r,{},surface<-3.95f?1:2);
+   }
+  }
+  V mid=(lo+hi)*.5f,h=(hi-lo)*.5f;
+  query(mid,h,[&](int row){
+   const auto& block=boxes[row];
+   if(row==pierced||Terrain::ignore(row)||block.p.y+.5f*block.s.y<=.28f)return;
+   test(block.p,block.s*.5f,Phys::flat,{},block.flags&255);
+  });
+  // Traverse the grouped rigid index once, rather than performing an
+  // independent floor query for each end of the same wing.
+  for(int i=0;i<Phys::bodies.n;i++){
+   if(i%Phys::spanSize==0&&i/Phys::spanSize<Phys::spans.n){
+    auto& span=Phys::spans[i/Phys::spanSize];
+    if(!Phys::together(span.p-mid,span.h+h)){i+=Phys::spanSize-1;continue;}
+   }
+   const auto& slab=Phys::bodies[i];
+   if(!Phys::together(slab.p-mid,slab.ext+h))continue;
+   if(!slab.pinned&&!slab.core&&!slab.asleep&&(slab.chip||slab.mass<.14f))continue;
+   V spin={};
+   if(!slab.asleep&&!slab.pinned){
+    // Phys::rotation composes yaw, local Z tilt, then local X pitch.
+    spin=V{0,slab.spin,0}+slab.r.x*slab.spinPitch;
+    if(slab.roll)spin+=(slab.pitch?V{sinf(slab.yaw),0,cosf(slab.yaw)}:slab.r.z)*slab.roll;
+   }
+   for(int j=slab.first;j>=0;j=Phys::parts[j].next){
+    auto& member=Phys::parts[j];
+    if(member.src==pierced)continue;
+    V loc=Phys::world(slab,member);
+    if(!Phys::together(loc-mid,slab.r.extent(member.h)+h))continue;
+    test(loc,member.h,slab.r,slab.asleep||slab.pinned?V{}:slab.v,boxes[member.src].flags&255,spin,slab.p,i);
+   }
+  }
+ }
+};
+// Contact velocity includes rotation about the fragment centre. Angular
+// impulse is weighted by inverse inertia in the part's own rotated axes.
+// The normal load caps tangential friction, even across multiple pads.
+static float impulse(Debris& b,const Shape& s,const Attitude& q,V arm,V normal,V surface,float bounce,float friction,float* load=nullptr){
+ V rel=b.v+cross(b.omega,arm)-surface;
+ float inward=-dot(rel,normal);
+ if(inward<=.00001f)return 0;
+ V torque=cross(arm,normal),spin=s.turn(q,torque);
+ float kick=(1+bounce)*inward/(1+dot(spin,torque));
+ if(load&&normal.y>.45f)*load+=normal.y*kick;
+ b.v+=normal*kick;b.omega+=spin*kick;
+ rel=b.v+cross(b.omega,arm)-surface;
+ V slide=rel-normal*dot(rel,normal);float slip=len(slide);
+ if(slip>.0001f){
+  V along=slide/slip;torque=cross(arm,along);spin=s.turn(q,torque);
+  float drag=mn(friction*kick,slip/(1+dot(spin,torque)));
+  b.v-=along*drag;b.omega-=spin*drag;
+ }
+ return inward;
+}
+static bool balanced(const Ground& ground,V origin){
+ // A lone wingtip cannot support the centre of a wide panel. Test the
+ // support polygon in horizontal directions before allowing sleep.
+ constexpr V directions[]={{1,0,0},{0,0,1},{.7071f,0,.7071f},{.7071f,0,-.7071f}};
+ for(V axis:directions){
+  float low=1e5f,high=-low;
+  for(int i=0;i<ground.n;i++){
+   const auto& f=ground.pad[i];if(f.depth<-.014f||f.n.y<.36f)continue;
+   float u=dot(f.centre-origin-f.n*f.r,axis);
+   float patch=.045f+.2f*f.r;
+   low=mn(low,u-patch);high=mx(high,u+patch);
+  }
+  if(low>0||high<0)return false;
+ }
+ return true;
+}
+// Evaluate sleep and wake using the same corrected pose. A contact that
+// was projected away cannot support the fragment. An unbalanced panel
+// needs another surface bracing it before it can qualify as wedged.
+static bool stable(const Ground& ground,V p,int quiet){
+ int supports=0,braces=0;bool touching=false;
+ for(int i=0;i<ground.n;i++){
+  auto& f=ground.pad[i];if(f.depth<-.014f)continue;
+  if(dot(f.velocity,f.velocity)>.0025f||f.depth>.041f)return false;
+  if(f.n.y>.45f){++supports;touching|=f.depth>=-.004f;}
+  else if(f.depth>-.004f)++braces;
+ }
+ return touching&&(balanced(ground,p)||(quiet>84&&braces&&supports));
+}
+static void simulate(Debris& b,int body,int seat,float dt){
+ auto& a=currentAir();const bool chair=!body,motor=body==4||body==5;
+ // Resting fragments retain their support and wake if it is cut, slides
+ // away or the park / road under them is excavated by another vehicle.
+ if(b.away==2&&(a.age+body+seat)%16)return;
+ Shape shape;build(shape,b,body,seat);
+ Ground manifold;
+ if(b.away==2){
+  manifold.gather(shape,b.orient(),b.p,-1,motor);
+  if(stable(manifold,b.p,b.quiet))return;
+  b.quiet=0;b.away=1;
+ }
+ Attitude old=b.orient();V before=b.p;
+ float drag=chair?.012f:motor?.0012f:body==1?.0021f:.0032f;
+ b.v.y-=9.81f*dt;b.v=b.v/(1+dt*len(b.v)*drag);
+ b.omega=b.omega/(1+dt*(chair?.58f:.33f));
+ tumble(b.yaw,b.pitch,b.bank,b.omega,dt);
+ Attitude q=b.orient();V dest=before+b.v*dt;
+ float speed=len(b.v),tip=speed+len(b.omega)*shape.radius;
+ int pierced=-1;
+ Contact h={};
+ if(tip>1.7f){
+  if(!chair)survey(&h,body,before,old,dest,q,b.pivot);
+  else{
+   Sweep probes[9];V lo={1e7f,1e7f,1e7f},hi=-lo;
+   for(int i=0;i<shape.n;i++){
+    auto& pad=shape.pad[i];V start=before+old.rotate(pad.arm),end=dest+q.rotate(pad.arm);
+    V c=(end+start)*.5f,half=Phys::mag(end-start)*.5f+V{pad.radius,pad.radius,pad.radius};
+    probes[i]={start,end-start,c,half,pad.arm,pad.radius};
+    lo=Phys::least(lo,c-half);hi=Phys::most(hi,c+half);
+   }
+   scanPart(h,probes,shape.n,lo,hi);
+  }
+ }
+ if(h.found){
+  int part=body==aftBay?1:body<6?body:2+(body&1);
+  if(displace(h,b.mass,b.v,dest)){
+   pierced=h.row;
+  }else if(!chair&&breach(h,body,part,before,b.mass,b.v,b.omega)){
+   // The part has paid for this opening. Continue at its reduced speed
+   // for the rest of the tick instead of bouncing off the removed face.
+   dest+=(b.v-(dest-before)/dt)*(dt*(1-h.t));pierced=h.row;
+  }else{
+   V local=chair?h.local:h.local-b.pivot;
+   V arm=q.rotate(local)-h.normal*h.r;
+   V surface=b.v+(q.rotate(local)-old.rotate(local))/dt-h.relative;
+   surface=limit(surface,70);
+   V prior=b.v;
+   impulse(b,shape,q,arm,h.normal,surface,h.incoming>3?(motor?.23f:.105f):0,.43f);
+   dest+=(b.v-prior)*(dt*(1-h.t));
+   float through=dot(dest-before+q.rotate(local)-old.rotate(local),h.normal);
+   float face=dot(surface*dt,h.normal);
+   dest+=h.normal*clamp(h.depth+(1-h.t)*(face-through),0,h.rigidId?.018f:.12f);
+   if(!chair&&h.incoming>3&&h.normal.y>.56f)roof(h,b.mass,prior);
+  }
+ }
+ // A lodged outer panel can be braced on the underside and at the
+ // edge of the same opening. Keep both contacts as it slows.
+ bool braced=body>=6&&tip<2.f;
+ manifold.gather(shape,q,dest,pierced,braced||(motor&&tip<1.3f));
+ int contacts=0;bool support=false,moving=false;V correction={};
+ float hardest=0,load=0;V strike={};U material=1;
+ for(int pass=0;pass<(manifold.cradle?8:4);pass++){
+  for(int j=0;j<manifold.n;j++){
+   int i=pass&1?manifold.n-j-1:j;auto& f=manifold.pad[i];
+   // The broad contact cache is also used to test the support polygon.
+   // Apply impulses only at touch, leaving its outer margin for changes
+   // in penetration during projection and the subsequent wake check.
+   if(f.depth<-.002f)continue;
+   V arm=f.centre-dest-f.n*f.r;
+   float share=1;
+   if(f.rigid>=0){
+    auto& chip=Phys::bodies[f.rigid];
+    if(!chip.core&&!chip.pinned&&!chip.vehicle&&chip.mass<b.mass){
+     // A chip can touch several pads, but becomes mobile on the first
+     // actual kick. Resolve once using relative speed and angular inertia.
+     if(!chip.asleep&&lightChip(chip))continue;
+     float ratio=chip.mass/b.mass;
+     share=ratio/(1+ratio);
+     if(!pass){
+      float into=-dot(f.n,b.v+cross(b.omega,arm));
+      V angular=shape.turn(q,cross(arm,f.n));
+      float inertia=1+dot(angular,cross(arm,f.n));
+      float kick=mn(8,into/(1+ratio*inertia));
+      if(chip.asleep&&kick>.38f&&execute({simTick,-3,dest+arm,-f.n*kick,0,float(f.rigid),lightChip(chip)?1:2},true)){
+       b.v+=f.n*(kick*ratio);b.omega+=angular*(kick*ratio);
+       continue;
+      }
+     }
+    }
+   }
+   if(!pass){
+    ++contacts;
+    support|=f.n.y>.45f;
+    moving|=dot(f.velocity,f.velocity)>.0025f;
+    float overlap=f.depth-.003f-dot(correction,f.n);
+    if(overlap>0)correction+=f.n*mn(overlap*share,f.rigid>=0?.018f:.09f);
+   }
+   float inbound=-dot(f.n,b.v+cross(b.omega,arm)-f.velocity);
+   float bounce=!pass&&inbound>3?motor?.22f:chair?.16f:.095f:0;
+   // Once loose rubble is moving, do not solve every pad against it
+   // as if it were an immovable wall.
+   if(share<1.f&&pass)continue;
+   V priorV=b.v,priorSpin=b.omega;
+   float vn=impulse(b,shape,q,arm,f.n,f.velocity,bounce,motor?.29f:chair?.65f:braced?.76f:.52f,&load);
+   if(share<1.f){
+    b.v=priorV+(b.v-priorV)*share;
+    b.omega=priorSpin+(b.omega-priorSpin)*share;
+   }
+   if(vn>hardest){hardest=vn;strike=f.centre-f.n*f.r;material=f.material;}
+  }
+ }
+ b.p=dest+limit(correction,.095f);
+ if(hardest>5.5f)puff({strike,clamp(hardest*.018f,.17f,.7f),material==4?0xb6aca2u:0x968372u,material});
+ if(contacts){
+  float rolling=motor?.86f:chair?2.35f:1.74f;
+  b.omega=b.omega/(1+dt*rolling);
+  if(support&&!moving&&load>0){
+   // Tangential point friction vanishes in a pure roll. Apply a finite
+   // rolling loss proportional to supported load, capped at two gravity
+   // steps so a violent impact cannot cancel the exit velocity.
+   float rim=shape.rimSpeed(q,b.omega);
+   float speed=mx(rim,__builtin_sqrtf(b.v.x*b.v.x+b.v.z*b.v.z));
+   float loss=mn(load,19.62f*dt)*(motor?.115f:chair?.16f:braced?.18f:.085f);
+   float keep=mx(0,1-loss/mx(.0001f,speed));
+   // A single off-centre edge can resist yaw, but must not cancel the
+   // torque tipping an overhanging panel down onto its next support.
+   b.v.x*=keep;b.v.z*=keep;
+   if(motor||balanced(manifold,dest))b.omega=b.omega*keep;
+   else b.omega.y*=keep;
+  }
+ }
+ b.omega=limit(b.omega,chair?7.f:5.f);
+ // Keep a short rest counter across alternating corners. Only freeze on
+ // actual stationary support; wedged pieces need a longer quiet interval.
+ // In a stable cradle use static friction once slip falls below a single
+ // gravity step. Re-evaluate the final projected contact patch first.
+ bool checked=false;
+ if(manifold.cradle&&support&&!moving&&dot(b.v,b.v)<.02f&&shape.rimSpeed(q,b.omega)<.145f){
+  manifold.gather(shape,q,b.p,-1,true);checked=true;
+  if(stable(manifold,b.p,0))b.v=b.omega={};
+ }
+ bool quiet=support&&!moving&&dot(b.v,b.v)<.0289f&&shape.rimSpeed(q,b.omega)<.23f;
+ if(quiet){
+  if(b.quiet<90)++b.quiet;
+  if(b.quiet>=16){
+   if(!checked&&(pierced>=0||dot(correction,correction)>1.e-10f))manifold.gather(shape,q,b.p,-1,motor||body>=6);
+   if(stable(manifold,b.p,b.quiet)){b.v=b.omega={};b.away=2;}
+  }
+ }else b.quiet=0;
+ // Use the actual contact point and relative approach speed. A sliding
+ // or resting panel cannot simply disintegrate from its forward speed.
+ if(!streetMode&&body&&b.away==1&&mx(h.incoming,hardest)>16){
+  float shock=mx(h.incoming,hardest);
+  if(body==1)Sections::tail(shock);
+  else{
+   V point=h.incoming>=hardest?h.local:b.pivot+q.inverse(strike-b.p);
+   Sections::panel(body,ab(point.x),shock);
+  }
+ }
+ if(isTest&&body&&b.away==1&&((a.impactTick&&(a.age-a.impactTick==410||a.age-a.impactTick==580)&&opt("--dives"))||
+   (motor&&simTick>1500&&(simTick+1)%300==0&&opt("--diagnose")))){
+  manifold.gather(shape,q,b.p,-1,motor||body>=6);
+  int pads=0;float depth=-1,nearest=999;
+  for(int k=0;k<manifold.n;k++){
+   auto& f=manifold.pad[k];depth=mx(depth,f.depth);
+   if(f.depth<-.014f||f.n.y<.45f)continue;
+   V arm=f.centre-f.n*f.r-b.p;arm.y=0;
+   nearest=mn(nearest,len(arm));++pads;
+  }
+  logline("LOOSE model=%d t=%d body=%d y=%.3f v=%.4f spin=%.4f rim=%.4f contacts=%d pads=%d nearest=%.4f moving=%d balance=%d quiet=%d depth=%.4f load=%.4f",
+   a.model,a.age-a.impactTick,body,b.p.y,len(b.v),len(b.omega),shape.rimSpeed(q,b.omega),contacts,pads,nearest,moving,balanced(manifold,b.p),b.quiet,depth,load);
+ }
+}
+} // namespace LooseAir
+static void loose(float dt){
+ auto& a=currentAir();
+ // A child born at the end of this step has already travelled with
+ // its parent. Do not integrate it twice on the frame of separation.
+ U active=0;
+ for(int j=1;j<fragmentCount;j++)if(a.piece[j].away)active|=1u<<j;
+ for(int j=1;j<fragmentCount;j++)if(active&(1u<<j))
+  LooseAir::simulate(a.piece[j],j,0,dt);
+}
+static void tumbleChair(Debris& b,float dt){
+ auto& a=currentAir();
+ for(int i=0;i<a.looseCount;i++)if(&a.fittings[i].body==&b){
+  LooseAir::simulate(b,0,int(a.fittings[i].item),dt);return;
+ }
+}

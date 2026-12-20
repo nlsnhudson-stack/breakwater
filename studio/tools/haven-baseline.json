@@ -1,0 +1,69 @@
+{
+  "revision": "9db0668",
+  "sha256": "4C99855F42D16F2360861DD979118BCC17F03E14EC73C92986D4620ADFA2144B",
+  "adapter": "ADAPTER ATI Technologies Inc. | AMD Radeon RX 9070 XT | 4.6.0 Compatibility Profile Context 26.11.1.261109 | 3840 x 2160 | test 1",
+  "units": "FPS, milliseconds, process cores and MiB. 3840 x 2160. Kingshaven before and after the existing renderer refinements uses four seconds per view. The 9db0668 release uses six. Marine views use glFinish per frame.",
+  "runs": {
+    "before-rework/kh-4k": [
+      "BELL PERF stage=day frames=845 ticks=360 seconds=6.0048 fps=140.72 cpu_submit_ms=7.024 gpu_ms=6.013 process_cores=6.24 rssMiB=2592.84 peakMiB=2592.84 peakMoving=0 peakFlakes=0 events=0",
+      "BELL PERF stage=dusk frames=741 ticks=360 seconds=6.0034 fps=123.43 cpu_submit_ms=7.506 gpu_ms=7.380 process_cores=5.93 rssMiB=2611.60 peakMiB=2611.60 peakMoving=0 peakFlakes=0 events=0",
+      "BELL PERF stage=split frames=619 ticks=360 seconds=6.0038 fps=103.10 cpu_submit_ms=9.633 gpu_ms=6.450 process_cores=5.78 rssMiB=2628.62 peakMiB=2651.31 peakMoving=0 peakFlakes=0 events=0",
+      "BELL PERF stage=collapse frames=834 ticks=360 seconds=6.0020 fps=138.95 cpu_submit_ms=7.111 gpu_ms=5.298 process_cores=6.06 rssMiB=2674.34 peakMiB=2674.34 peakMoving=12671 peakFlakes=1572036 events=50877"
+    ],
+    "before-rework/kh-districts": [
+      "BELL PERF stage=homes-outside frames=564 ticks=180 seconds=3.0035 fps=187.78 cpu_submit_ms=3.360 gpu_ms=4.913 process_cores=2.62 rssMiB=2513.51 peakMiB=2513.51 peakMoving=0 peakFlakes=0 events=0",
+      "BELL PERF stage=home-inside frames=269 ticks=180 seconds=3.0018 fps=89.61 cpu_submit_ms=6.332 gpu_ms=10.642 process_cores=3.08 rssMiB=2590.41 peakMiB=2590.41 peakMoving=0 peakFlakes=0 events=0",
+      "BELL PERF stage=retail frames=246 ticks=180 seconds=3.0040 fps=81.89 cpu_submit_ms=6.933 gpu_ms=11.758 process_cores=3.64 rssMiB=2601.19 peakMiB=2601.19 peakMoving=0 peakFlakes=0 events=0",
+      "BELL PERF stage=metro frames=448 ticks=180 seconds=3.0007 fps=149.30 cpu_submit_ms=3.427 gpu_ms=6.250 process_cores=2.54 rssMiB=2640.55 peakMiB=2640.55 peakMoving=0 peakFlakes=0 events=0",
+      "BELL PERF stage=airport frames=1162 ticks=180 seconds=3.0021 fps=387.06 cpu_submit_ms=2.248 gpu_ms=2.218 process_cores=3.83 rssMiB=2635.98 peakMiB=2635.98 peakMoving=0 peakFlakes=0 events=0",
+      "BELL PERF stage=docks frames=1643 ticks=180 seconds=3.0013 fps=547.44 cpu_submit_ms=0.662 gpu_ms=1.546 process_cores=0.80 rssMiB=2614.89 peakMiB=2637.86 peakMoving=0 peakFlakes=0 events=0",
+      "BELL PERF stage=seafront frames=906 ticks=180 seconds=3.0021 fps=301.79 cpu_submit_ms=2.702 gpu_ms=2.954 process_cores=3.70 rssMiB=2623.37 peakMiB=2623.37 peakMoving=0 peakFlakes=0 events=0",
+      "BELL PERF stage=bridge frames=468 ticks=180 seconds=3.0032 fps=155.83 cpu_submit_ms=6.372 gpu_ms=3.652 process_cores=6.73 rssMiB=2656.15 peakMiB=2656.15 peakMoving=0 peakFlakes=0 events=0",
+      "BELL PERF stage=forest frames=903 ticks=180 seconds=3.0018 fps=300.82 cpu_submit_ms=2.588 gpu_ms=2.954 process_cores=4.10 rssMiB=2658.84 peakMiB=2658.84 peakMoving=0 peakFlakes=0 events=0",
+      "BELL PERF stage=aerial frames=468 ticks=180 seconds=3.0038 fps=155.80 cpu_submit_ms=6.374 gpu_ms=3.203 process_cores=7.19 rssMiB=2670.49 peakMiB=2670.49 peakMoving=0 peakFlakes=0 events=0",
+      "BELL PERF stage=central frames=419 ticks=180 seconds=3.0003 fps=139.65 cpu_submit_ms=7.079 gpu_ms=4.636 process_cores=6.32 rssMiB=2678.94 peakMiB=2678.94 peakMoving=0 peakFlakes=0 events=0",
+      "BELL PERF stage=office frames=318 ticks=180 seconds=3.0087 fps=105.69 cpu_submit_ms=6.369 gpu_ms=8.988 process_cores=3.07 rssMiB=2686.56 peakMiB=2686.56 peakMoving=0 peakFlakes=0 events=0",
+      "BELL PERF stage=castle frames=484 ticks=180 seconds=3.0071 fps=160.95 cpu_submit_ms=1.316 gpu_ms=5.832 process_cores=0.74 rssMiB=2679.79 peakMiB=2679.79 peakMoving=0 peakFlakes=0 events=0",
+      "BELL PERF stage=mews frames=435 ticks=180 seconds=3.0006 fps=144.97 cpu_submit_ms=6.848 gpu_ms=4.625 process_cores=5.96 rssMiB=2688.36 peakMiB=2688.36 peakMoving=0 peakFlakes=0 events=0",
+      "BELL PERF stage=market frames=695 ticks=180 seconds=3.0028 fps=231.45 cpu_submit_ms=4.243 gpu_ms=3.358 process_cores=5.74 rssMiB=2700.10 peakMiB=2700.24 peakMoving=0 peakFlakes=0 events=0",
+      "BELL PERF stage=farm frames=747 ticks=180 seconds=3.0016 fps=248.87 cpu_submit_ms=3.831 gpu_ms=3.322 process_cores=6.99 rssMiB=2688.96 peakMiB=2688.96 peakMoving=0 peakFlakes=0 events=0",
+      "BELL PERF stage=cathedral frames=502 ticks=180 seconds=3.0039 fps=167.12 cpu_submit_ms=5.794 gpu_ms=5.108 process_cores=6.46 rssMiB=2702.95 peakMiB=2702.95 peakMoving=0 peakFlakes=0 events=0",
+      "BELL PERF stage=seaside-dusk frames=785 ticks=180 seconds=3.0016 fps=261.53 cpu_submit_ms=2.865 gpu_ms=3.465 process_cores=3.21 rssMiB=2694.32 peakMiB=2694.32 peakMoving=0 peakFlakes=0 events=0",
+      "BELL PERF stage=port-dusk frames=1482 ticks=180 seconds=3.0002 fps=493.97 cpu_submit_ms=0.678 gpu_ms=1.741 process_cores=0.86 rssMiB=2694.07 peakMiB=2694.07 peakMoving=0 peakFlakes=0 events=0",
+      "BELL PERF stage=airport-dusk frames=1114 ticks=180 seconds=3.0024 fps=371.03 cpu_submit_ms=2.220 gpu_ms=2.347 process_cores=3.71 rssMiB=2693.97 peakMiB=2693.97 peakMoving=0 peakFlakes=0 events=0",
+      "BELL PERF stage=dunley frames=874 ticks=180 seconds=3.0027 fps=291.07 cpu_submit_ms=3.398 gpu_ms=2.365 process_cores=4.38 rssMiB=2701.57 peakMiB=2701.57 peakMoving=0 peakFlakes=0 events=0",
+      "BELL PERF stage=langsett frames=907 ticks=180 seconds=3.0017 fps=302.16 cpu_submit_ms=3.271 gpu_ms=2.382 process_cores=4.83 rssMiB=2702.90 peakMiB=2702.90 peakMoving=0 peakFlakes=0 events=0",
+      "BELL PERF stage=crofts frames=2049 ticks=180 seconds=3.0009 fps=682.81 cpu_submit_ms=0.455 gpu_ms=1.197 process_cores=0.92 rssMiB=2696.09 peakMiB=2696.09 peakMoving=0 peakFlakes=0 events=0",
+      "BELL PERF stage=village frames=510 ticks=180 seconds=3.0020 fps=169.89 cpu_submit_ms=5.839 gpu_ms=3.471 process_cores=6.34 rssMiB=2698.11 peakMiB=2698.11 peakMoving=0 peakFlakes=0 events=0",
+      "BELL PERF stage=exchange frames=461 ticks=180 seconds=3.0053 fps=153.39 cpu_submit_ms=6.474 gpu_ms=3.265 process_cores=6.75 rssMiB=2700.52 peakMiB=2700.52 peakMoving=0 peakFlakes=0 events=0",
+      "BELL PERF stage=freight frames=1492 ticks=180 seconds=3.0014 fps=497.11 cpu_submit_ms=0.974 gpu_ms=1.729 process_cores=1.28 rssMiB=2700.44 peakMiB=2700.44 peakMoving=0 peakFlakes=0 events=0",
+      "BELL PERF stage=shopping frames=382 ticks=180 seconds=3.0006 fps=127.31 cpu_submit_ms=7.806 gpu_ms=4.022 process_cores=2.85 rssMiB=2716.06 peakMiB=2716.06 peakMoving=0 peakFlakes=0 events=0"
+    ],
+    "light-before": [
+      "BELL PERF stage=day frames=555 ticks=240 seconds=4.0034 fps=138.63 cpu_submit_ms=7.095 gpu_ms=6.024 process_cores=6.14 rssMiB=2770.35 peakMiB=2770.35 peakMoving=0 peakFlakes=0 events=0",
+      "BELL PERF stage=dusk frames=495 ticks=240 seconds=4.0035 fps=123.64 cpu_submit_ms=7.673 gpu_ms=7.329 process_cores=6.02 rssMiB=2787.32 peakMiB=2787.32 peakMoving=0 peakFlakes=0 events=0",
+      "BELL PERF stage=split frames=410 ticks=240 seconds=4.0085 fps=102.28 cpu_submit_ms=9.709 gpu_ms=6.545 process_cores=5.62 rssMiB=2826.87 peakMiB=2826.87 peakMoving=0 peakFlakes=0 events=0",
+      "BELL PERF stage=collapse frames=501 ticks=240 seconds=4.0024 fps=125.17 cpu_submit_ms=7.911 gpu_ms=5.812 process_cores=6.19 rssMiB=2874.96 peakMiB=2874.96 peakMoving=13028 peakFlakes=1572084 events=52583"
+    ],
+    "light-after": [
+      "BELL PERF stage=day frames=550 ticks=240 seconds=4.0000 fps=137.50 cpu_submit_ms=7.181 gpu_ms=6.084 process_cores=6.45 rssMiB=2770.68 peakMiB=2770.68 peakMoving=0 peakFlakes=0 events=0",
+      "BELL PERF stage=dusk frames=493 ticks=240 seconds=4.0067 fps=123.04 cpu_submit_ms=7.521 gpu_ms=7.495 process_cores=6.88 rssMiB=2787.59 peakMiB=2787.59 peakMoving=0 peakFlakes=0 events=0",
+      "BELL PERF stage=split frames=407 ticks=240 seconds=4.0010 fps=101.72 cpu_submit_ms=9.764 gpu_ms=6.509 process_cores=4.86 rssMiB=2826.96 peakMiB=2826.96 peakMoving=0 peakFlakes=0 events=0",
+      "BELL PERF stage=collapse frames=514 ticks=240 seconds=4.0056 fps=128.32 cpu_submit_ms=7.679 gpu_ms=5.895 process_cores=6.60 rssMiB=2875.03 peakMiB=2875.03 peakMoving=13028 peakFlakes=1572084 events=52583"
+    ],
+    "waves-before": [
+      "BOAT RENDER liner frames=355 seconds=2.4057 fps=147.56 peak_ms=7.64 slow=0 rows=339929",
+      "BOAT RENDER dining frames=363 seconds=2.4023 fps=151.10 peak_ms=9.08 slow=0 rows=14069",
+      "BOAT RENDER liner-damage frames=355 seconds=2.4020 fps=147.79 peak_ms=7.48 slow=0 rows=347080",
+      "BOAT RENDER cargo frames=296 seconds=2.4009 fps=123.29 peak_ms=9.12 slow=0 rows=460324",
+      "BOAT RENDER river frames=246 seconds=2.4027 fps=102.38 peak_ms=10.84 slow=0 rows=505672"
+    ],
+    "waves-after": [
+      "BOAT RENDER liner frames=373 seconds=2.4033 fps=155.20 peak_ms=7.62 slow=0 rows=340165",
+      "BOAT RENDER dining frames=361 seconds=2.4017 fps=150.31 peak_ms=8.98 slow=0 rows=14067",
+      "BOAT RENDER liner-damage frames=360 seconds=2.4016 fps=149.90 peak_ms=7.35 slow=0 rows=347250",
+      "BOAT RENDER cargo frames=300 seconds=2.4035 fps=124.82 peak_ms=9.57 slow=0 rows=460579",
+      "BOAT RENDER river frames=249 seconds=2.4056 fps=103.51 peak_ms=10.31 slow=0 rows=505251"
+    ]
+  }
+}
