@@ -2,25 +2,17 @@
 // at the surface. Tool selection adjusts the input radius for the first layer.
 static float volume(V size){return size.x*size.y*size.z;}
 static int materialOf(int row){return int(boxes[row].flags&255u);}
-static float biteRadius(int code){
- constexpr float values[]={.225f,.295f,.214f,.254f,.17f,.365f,.274f,.259f,.32f};
- return U(code)<9?values[code]:.22f;
-}
-static constexpr double materialReach[]={.91,.74,1.,1.05,.76,1.34,1.14,1.21,1.28};
-static float biteReach(int code){return U(code)<9?float(materialReach[code]):1.f;}
-static float cutDensity(int code){
- constexpr float values[]={1,1,.8f,.83f,1.38f,.36f,.25f,.26f,.15f};
- return U(code)<9?values[code]:1.f;
-}
+static float biteRadius(int code){return Materials::get(code).toolRadius;}
+static float biteReach(int code){return float(Materials::get(code).reach);}
+static float cutDensity(int code){return Materials::get(code).density;}
 static float reach(int row,float r){return biteReach(materialOf(row))*r;}
 // Work is measured in equivalent cubic metres of concrete. A second pass
 // through empty space, or through airborne chips, pays no additional work.
 static float resistanceOf(const Box& box){
  U flags=box.flags;
- constexpr float table[]={1,1.5f,1.35f,.62f,1.12f,.12f,.3f,.19f,.07f};
- U m=flags&255u;
+
  // Building layers: structure resists, interior/opening give way.
- return (m<9?table[m]:1.f)*((flags&256u)?3.25f:1.f)*
+ return Materials::get(flags).resistance*((flags&256u)?3.25f:1.f)*
         Layers06::policyForRow(box).hardness;
 }
 static float hardness06(int row){return resistanceOf(boxes[row]);}
@@ -45,9 +37,8 @@ static double affectedRadius(int row,float radius,int mode){
  if(mode!=2)return reach(row,radius)*layerBite;
  // Godot computes BREAK and the pressure response in double precision.
  // A rounded radius can flip a half-course tie in the staggered joints.
- constexpr double loss[]={.73,.88,.84,.81,.66,.98,.87,.91,.96};
- int code=materialOf(row);
- double r=U(code)<9?double(radius)*materialReach[code]*loss[code]:radius;
+ auto& profile=Materials::get(materialOf(row));
+ double r=double(radius)*profile.reach*profile.blast;
  return (boxes[row].flags&256?r*.8:r)*layerBite;
 }
 // Two-pass material partition. Worker callbacks only read immutable part

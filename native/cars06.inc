@@ -118,7 +118,13 @@ inline const char* partName(Part p){
 // Relative resistance of each part to coming off. Glass shatters first,
 // wheels and structure last. Multiplies the zone-selection score in tear06
 // (lower = shed sooner) and the primary-part detach threshold below.
-inline float partToughness(Part p){
+inline float panelMaterial(Part p){
+ // Keep wheel assembly and attachment design separate from panel stock.
+ if(p==PartWheel)return 1.f;
+ return p==PartGlass?Materials::get(Materials::Glass).resistance/.12f:
+                     Materials::get(Materials::Steel).resistance/1.12f;
+}
+inline float jointStrength(Part p){
  switch(p){
   case PartGlass:return .34f;  case PartBonnet:return .68f;
   case PartBoot:return .74f;   case PartDoor:return .82f;
@@ -129,7 +135,7 @@ inline float partToughness(Part p){
 // Damage (tear06 units) at which the struck part itself comes off, before
 // accumulated wear is considered. A 25 m/s crash is ~27 units, a hard tool
 // strike ~16-27, a car-to-car hit up to ~78.
-inline float detachDamage(Part p){
+inline float fastenerLoad(Part p){
  switch(p){
   case PartGlass:return 8.5f;  case PartBonnet:return 15.f;
   case PartBoot:return 16.f;   case PartDoor:return 17.f;
@@ -137,6 +143,8 @@ inline float detachDamage(Part p){
   case PartRoof:return 34.f;   default:return 20.f;
  }
 }
+inline float partToughness(Part p){return jointStrength(p)*panelMaterial(p);}
+inline float detachDamage(Part p){return fastenerLoad(p)*panelMaterial(p);}
 // Zone containing a car-local hit point. Local axes match Actors::Damage:
 // x forward, y up from the ground, z right. baySize/belt come from
 // Coach::bay06/belt06 so bus and van shells stay consistent.

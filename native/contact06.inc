@@ -78,10 +78,11 @@ static bool wingTrack(const Contact& h,int k,V& next){
  // A shallow pass has to actually overlap or travel inwards. Keep the
  // radius close to skin thickness rather than opening a fuselage hole.
  float embed=clamp((h.depth+h.incoming*(1-h.t)/60.f)/mx(.07f,h.r),0,1);
- float power=clamp((v-1.6f)/mx(13,cruise*.61f),0,1.24f);
+ Materials::Strike strike(mx(.01f,massFor(k)),h.incoming+v*mn(.29f,.12f+embed*.18f));
+ float power=clamp(__builtin_sqrtf(strike.energy/(35.f+90.f*strength)),0,1.24f);
  float radius=clamp((.051f+h.r*(.27f+.82f*power))*(.69f+.31f*embed),.092f,.55f);
- float shear=h.incoming+v*mn(.29f,.12f+embed*.18f);
- bool firm=Phys::Patch::immune(h.row)||shear<1.6f+3.9f*strength;
+ float shear=strike.speed;
+ bool firm=Phys::Patch::immune(h.row)||shear<1.6f||strike.energy<Materials::perforation(radius,clamp(h.thickness,.04f,3.2f),strength);
  V point=h.point-h.normal*mn(.15f*radius,h.thickness*.25f);
  V path=limit(h.relative*((1-h.t)/60.f),8.f);
  float work=0,volume=0;

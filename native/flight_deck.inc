@@ -83,7 +83,7 @@ static Cabin cabinAt07(int model,V p){
 static bool emptySkin(V p,V ext={}){
  for(int i=0;i<currentAir().tears;i++){
   auto& h=currentAir().hole[i];
-  if(streetMode?roundedOpening(p,{h.p,h.h+ext}):Phys::together(p-h.p,h.h+ext))return true;
+  if(roundedOpening(p,{h.p,h.h+ext}))return true;
  }
  return false;
 }

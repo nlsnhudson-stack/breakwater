@@ -27,7 +27,7 @@ struct Pass {
  }
  // Use the rounded sphere/box sweep used for building contacts. Keep one
  // earliest approaching sample per target, never one impulse per panel.
- void panel(Contact& hit,V centre,V half,const Phys::Basis& axes,V drift,int zone){
+ void panel(Contact& hit,V centre,V half,const Phys::Basis& axes,V drift,int zone,U material=4){
   AP::Bounds box;box.begin();
   box.add(centre+drift*.5f,axes.extent(half)+Phys::mag(drift)*.5f);
   if(!bounds.meets(box))return;
@@ -36,24 +36,24 @@ struct Pass {
    for(int j=k;j<k+8&&j<samples.n;j++){
     auto& s=samples.samples[j];if(!s.box.meets(box))continue;
     Contact test=hit;
-    testBox(test,{s.from,s.path,{},{},s.local,s.r},j,centre,half,axes,drift,4,zone);
+    testBox(test,{s.from,s.path,{},{},s.local,s.r},j,centre,half,axes,drift,material,zone);
     if(test.found&&test.incoming>.32f)hit=test;
    }
   }
  }
- V respond(const Contact& h,float mass){
+ V respond(const Contact& h,float mass,float spentSpeed=-1){
   const auto& s=samples.samples[h.row];
   auto body=AP::properties(air,s,h.normal);
   // Tyres and buoyancy support the vertical load. The other vehicle
   // accepts horizontal momentum, including friction on a roof/deck.
   float inverse=AP::responseAlong(body,h.normal)+mx(0,1-h.normal.y*h.normal.y)/mass;
-  float normal=1.07f*h.incoming/inverse;
+  float normal=(spentSpeed>=0?spentSpeed:1.07f*h.incoming)/inverse;
   V slide=h.relative+h.normal*h.incoming;
   float drag=mn(.24f*normal,.42f*len(slide)/(1/body.mass+1/mass));
   V impulse=h.normal*normal-norm(slide)*drag;
-  float into=mn(9.f,h.incoming*(1-h.t)*AP::dt+mn(h.depth,.34f));
+  float into=spentSpeed>=0?0.f:mn(9.f,h.incoming*(1-h.t)*AP::dt+mn(h.depth,.34f));
   V incoming=air.v;bool wreck=air.crashed;
-  AP::apply(air,s,body,impulse,h.normal,h.relative,h.incoming,into*mass/(mass+body.mass));
+  AP::apply(air,s,body,impulse,h.normal,h.relative,h.incoming,into*mass/(mass+body.mass),h.resistance);
   if(!wreck&&air.crashed&&!s.part&&!s.body)airFracture(air,h.point,incoming);
   if(h.incoming>4){
    puff({h.point,clamp(.15f+h.incoming*.01f,.18f,1),0xc7b59a,4,limit(slide*.12f+h.normal*2,8)});
@@ -126,9 +126,9 @@ struct Pass {
   auto& b=M::fleet.boats[j];auto& d=b.damage;
   if(M::Hull::sunk(d)||(!merseyMode&&j<Thames::first&&Actors::states[Actors::Passage::berth+j].hidden))return false;
   int v=M::vessel(j),kind=M::type(j);
-  float radius=M::Kit::length[kind]+M::Kit::height[kind]+M::Kit::beam[kind]+3;
-  if(M::Hull::parted(d))radius+=radius+15;
-  if(!near(b.m.p,AP::cube(radius)))return false;
+  float boundsRadius=M::Kit::length[kind]+M::Kit::height[kind]+M::Kit::beam[kind]+3;
+  if(M::Hull::parted(d))boundsRadius+=boundsRadius+15;
+  if(!near(b.m.p,AP::cube(boundsRadius)))return false;
   // Test both surviving sections in their own trimmed and listed frames.
   // A cut, the space between pontoons and empty deck air are not solid.
   M::Hull::Frame frames[]={M::Hull::Frame(d,-100),M::Hull::Frame(d,100)};
@@ -143,18 +143,40 @@ struct Pass {
   M::Hull::each(d,v,[&](const M::Hull::Piece& cell){
    int k=M::Hull::parted(d)&&cell.p.x>=d.seam;
    V arm=M::xyz(b,frames[k].at(cell.p));
-   panel(h,b.m.p+arm,cell.h,axes[k],drift+cross(rotation,arm),k);
+   panel(h,b.m.p+arm,cell.h,axes[k],drift+cross(rotation,arm),k,cell.mat&255u);
   });
   if(!h.found)return false;
   V site=h.point-b.m.p-drift*h.t;
   V local=M::relative(b,site-cross(rotation,site)*h.t);
   float mass=M::Helm::mass(v);
-  V dv=respond(h,mass);
+  const auto& sample=samples.samples[h.row];
+  auto body=AP::properties(air,sample,h.normal);
+  float inverse=AP::responseAlong(body,h.normal)+mx(0,1-h.normal.y*h.normal.y)/mass;
+  Materials::Strike strike(1.f/inverse,h.incoming);
+  float thickness=clamp(h.thickness,.04f,3.2f);
+  float stock=mx(.05f,h.resistance);
+  bool fuselage=!sample.part&&!sample.body;
+  float footprint=fuselage?mx(h.r,fleet[air.model].spec.radius):mn(h.r,1.4f);
+  float radius=mn(6.f,strike.radius(mx(.18f,footprint),thickness,stock));
+  float cost=Materials::perforation(radius,thickness,stock);
+  float spentSpeed=-1;
+  // Open a passage before resolving the impulse. Each subsequent panel
+  // consumes more energy; an intact plate still takes a full contact.
+  if(h.incoming>3.f&&radius>.14f&&strike.energy>cost){
+   V dir=M::relative(b,norm(h.relative));
+   V centre=local+dir*mn(.45f*radius,thickness*.5f);
+   float cutRadius=radius/float(Materials::get(h.flags).reach);
+   if(cutRadius>.4f)cutRadius=.4f+(cutRadius-.4f)/.64f;
+   if(M::cut(j,centre,cutRadius)){
+    float removed=M::Hull::skin(d,v).removedWork;
+    spentSpeed=strike.loss(mx(cost,removed*Materials::workPerVolume));
+    ++air.perforations;
+   }
+  }
+  V dv=respond(h,mass,spentSpeed);
   M::impulse(b,dv);
-  // Work at the struck plate can be substantial even when the whole
-  // liner barely moves. Limit the work available from a loose fitting.
-  float severity=mn(h.incoming,__builtin_sqrtf(len(dv)*mass*h.incoming));
-  if(severity>=2.4f)M::crash(j,local,severity);
+  // Below the puncture threshold the plate stays intact. Generic
+  // vessel crash damage would bypass the material work calculation.
   return true;
  }
 };

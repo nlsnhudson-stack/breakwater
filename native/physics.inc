@@ -127,7 +127,7 @@ static void attach(int id,V p,V h,int row){
  b.first=parts.add({p,h,row,b.first});
  b.center=least(b.center,p-h);b.half=most(b.half,p+h);
  int mat=boxes[row].flags&255;
- float mass=8.f*h.x*h.y*h.z*(mat==4?1.55f:mat==5?.43f:mat>=6?.39f:1.f);
+ float mass=8.f*h.x*h.y*h.z*Materials::get(mat).density;
  if(mass>b.mass)b.material=mat;
  b.mass+=mass;
 }

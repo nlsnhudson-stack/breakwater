@@ -85,6 +85,14 @@ static void crumple(State& a){
  a.crush=mx(a.crush,lengthLoss*t*(2-t));
 }
 struct GroundPoint{V at,arm;float d;int k;};
+// Convert normal impact and a small share of sliding work into the
+// terrain editor's existing scale. A 46 tonne airframe is the reference.
+static float terrainLoad(float normal,float slide){
+ float mass=massFor(0);
+ float speed=__builtin_sqrtf(normal*normal+.12f*slide*slide);
+ Materials::Strike strike(mass,speed);
+ return clamp(2.78f*__builtin_sqrtf(2*strike.energy/46.f),0,990);
+}
 static bool groundStrike(State& a,V prev,V& next,float dt){
  auto q=a.orient();auto& m=fleet[a.model];
  float l=length(a.model),r=m.spec.radius;
@@ -118,7 +126,7 @@ static bool groundStrike(State& a,V prev,V& next,float dt){
  impactStart(a,hit.at,strike,hit.k,true);
  a.grounded=1;
  if(fresh||strike>4||horizontal>10){
-  float force=mx(2.78f*strike,horizontal>11?70+.65f*horizontal:horizontal);
+  float force=terrainLoad(strike,horizontal);
   V old=hit.at+prev-next;old.y=hit.at.y;
   if(force>10&&execute({simTick,-5,hit.at,old,clamp(force,0,990)},true)){
    // Displace the shoulders under the compressed cross-section. Every

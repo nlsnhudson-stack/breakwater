@@ -13,13 +13,16 @@ int applyChipKick(const Command& cmd,bool remember){
  if(!(cmd.energy>=0&&cmd.energy<1000000&&cmd.energy<Phys::bodies.n&&cmd.energy==int(cmd.energy)&&
       len(cmd.d)>.02f&&len(cmd.d)<=8.01f&&cmd.strength==0))return 0;
  int id=int(cmd.energy);auto& r=Phys::bodies[id];
- if(!lightChip(r)||!r.asleep||!(len(cmd.p-r.p)<1.95f))return 0;
+ if(cmd.mode==2){
+  if(r.pinned||r.core||r.vehicle||!r.asleep||r.mass<=0||
+     len(cmd.p-r.p)>len(r.half)+.55f)return 0;
+ }else if(!lightChip(r)||!r.asleep||!(len(cmd.p-r.p)<1.95f))return 0;
  if(remember){
   // Reserve the journal for primary gameplay even in a prolonged collapse.
   int total=0,tick=0;
   if(replay||numEdits>=7936)return 0;
   for(int i=numEdits-1;i>=0;--i){
-   auto& e=edits[i];if(e.id!=-3||e.mode!=1)continue;
+   auto& e=edits[i];if(e.id!=-3||!e.mode)continue;
    if(++total>=192||(e.tick==cmd.tick&&++tick>=4)||(e.energy==cmd.energy&&cmd.tick-e.tick<30))return 0;
   }
   edits[numEdits++]=cmd;
@@ -266,7 +269,9 @@ static void simulate(Debris& b,int body,int seat,float dt){
  }
  if(h.found){
   int part=body==aftBay?1:body<6?body:2+(body&1);
-  if(!chair&&breach(h,body,part,before,b.mass,b.v,b.omega)){
+  if(displace(h,b.mass,b.v,dest)){
+   pierced=h.row;
+  }else if(!chair&&breach(h,body,part,before,b.mass,b.v,b.omega)){
    // The part has paid for this opening. Continue at its reduced speed
    // for the rest of the tick instead of bouncing off the removed face.
    dest+=(b.v-(dest-before)/dt)*(dt*(1-h.t));pierced=h.row;
@@ -280,7 +285,7 @@ static void simulate(Debris& b,int body,int seat,float dt){
    dest+=(b.v-prior)*(dt*(1-h.t));
    float through=dot(dest-before+q.rotate(local)-old.rotate(local),h.normal);
    float face=dot(surface*dt,h.normal);
-   dest+=h.normal*clamp(h.depth+(1-h.t)*(face-through),0,.32f);
+   dest+=h.normal*clamp(h.depth+(1-h.t)*(face-through),0,h.rigidId?.018f:.12f);
    if(!chair&&h.incoming>3&&h.normal.y>.56f)roof(h,b.mass,prior);
   }
  }
@@ -299,12 +304,12 @@ static void simulate(Debris& b,int body,int seat,float dt){
    if(f.depth<-.002f)continue;
    V arm=f.centre-dest-f.n*f.r;
    float share=1;
-   if(body>=6&&f.rigid>=0){
+   if(f.rigid>=0){
     auto& chip=Phys::bodies[f.rigid];
-    if(lightChip(chip)&&chip.mass<b.mass){
+    if(!chip.core&&!chip.pinned&&!chip.vehicle&&chip.mass<b.mass){
      // A chip can touch several pads, but becomes mobile on the first
      // actual kick. Resolve once using relative speed and angular inertia.
-     if(!chip.asleep)continue;
+     if(!chip.asleep&&lightChip(chip))continue;
      float ratio=chip.mass/b.mass;
      share=ratio/(1+ratio);
      if(!pass){
@@ -312,7 +317,7 @@ static void simulate(Debris& b,int body,int seat,float dt){
       V angular=shape.turn(q,cross(arm,f.n));
       float inertia=1+dot(angular,cross(arm,f.n));
       float kick=mn(8,into/(1+ratio*inertia));
-      if(kick>.38f&&execute({simTick,-3,dest+arm,-f.n*kick,0,float(f.rigid),1},true)){
+      if(chip.asleep&&kick>.38f&&execute({simTick,-3,dest+arm,-f.n*kick,0,float(f.rigid),lightChip(chip)?1:2},true)){
        b.v+=f.n*(kick*ratio);b.omega+=angular*(kick*ratio);
        continue;
       }
@@ -324,15 +329,23 @@ static void simulate(Debris& b,int body,int seat,float dt){
     support|=f.n.y>.45f;
     moving|=dot(f.velocity,f.velocity)>.0025f;
     float overlap=f.depth-.003f-dot(correction,f.n);
-    if(overlap>0)correction+=f.n*mn(overlap*share,.65f);
+    if(overlap>0)correction+=f.n*mn(overlap*share,f.rigid>=0?.018f:.09f);
    }
    float inbound=-dot(f.n,b.v+cross(b.omega,arm)-f.velocity);
    float bounce=!pass&&inbound>3?motor?.22f:chair?.16f:.095f:0;
+   // Once loose rubble is moving, do not solve every pad against it
+   // as if it were an immovable wall.
+   if(share<1.f&&pass)continue;
+   V priorV=b.v,priorSpin=b.omega;
    float vn=impulse(b,shape,q,arm,f.n,f.velocity,bounce,motor?.29f:chair?.65f:braced?.76f:.52f,&load);
+   if(share<1.f){
+    b.v=priorV+(b.v-priorV)*share;
+    b.omega=priorSpin+(b.omega-priorSpin)*share;
+   }
    if(vn>hardest){hardest=vn;strike=f.centre-f.n*f.r;material=f.material;}
   }
  }
- b.p=dest+limit(correction,.85f);
+ b.p=dest+limit(correction,.095f);
  if(hardest>5.5f)puff({strike,clamp(hardest*.018f,.17f,.7f),material==4?0xb6aca2u:0x968372u,material});
  if(contacts){
   float rolling=motor?.86f:chair?2.35f:1.74f;

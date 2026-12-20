@@ -49,7 +49,7 @@ static bool cutOut(const State& a,const Probe& p){
  if(p.part)return false;
  for(int i=0;i<a.tears;i++){
   auto& t=a.hole[i];
-  if(streetMode?roundedOpening(p.p,t,.36f*p.r):Phys::together(p.p-t.p,t.h-V{.36f,.36f,.36f}*p.r))return true;
+  if(roundedOpening(p.p,t,.36f*p.r))return true;
  }
  return false;
 }

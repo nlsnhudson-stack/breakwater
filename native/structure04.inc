@@ -4,7 +4,6 @@
 // authored supports and floors. All persistent links are pool offsets.
 namespace Structure {
 extern "C" double sin(double);
-static constexpr float density[]={1,1,.8f,.83f,1.38f,.36f,.25f,.26f,.15f};
 static constexpr U fixedFlags=4096|16384;
 struct Tower {
  int floor[100],top;
@@ -101,7 +100,7 @@ static Tower& indexTower(int id){
   Floor& f=floors[link-1];
   f.lo=least(f.lo,b.p-b.s*.5f);f.hi=most(f.hi,b.p+b.s*.5f);
   int mat=b.flags&255;
-  f.initial+=volume(b.s)*density[mat<9?mat:0];
+  f.initial+=volume(b.s)*Materials::get(mat).density;
   if(b.flags&256){f.first=posts.add({row,0,f.first,1});++f.nposts;}
  }
  for(int link:tower.floor)if(link)layout(floors[link-1]);
@@ -162,7 +161,7 @@ static void strengths(){
   int code=boxes[p.row].flags&255;
   float fraction=1;
   for(float v:t.slice)fraction=mn(v,fraction);
-  p.strength=powf(fraction,code==4?.92f:code==3?1.78f:code==6?1.5f:1.3f);
+  p.strength=powf(fraction,Materials::get(code).postExponent);
   probes[mix(p.row)&2047]=0;
  }
  tests.n=0;
@@ -608,7 +607,7 @@ static void recordLoss(int row,V hit,float removedVolume,V direction){
  float old=f.damage[z],sum=old+removedVolume;
  f.wound[z]=old?f.wound[z]+(hit-f.wound[z])*(removedVolume/sum):hit;
  f.damage[z]=sum;
- int mat=b.flags&255;float mass=removedVolume*density[mat<9?mat:0];
+ int mat=b.flags&255;float mass=removedVolume*Materials::get(mat).density;
  f.push=f.wear?f.push+(hit-f.push)*(mass/(f.wear+mass)):hit;
  f.impulse+=norm(direction)*mass;f.wear+=mass;
  f.checkPosts|=bool(b.flags&256);

@@ -578,7 +578,7 @@ static bool tip(Rigid& b,const Answer& a){
 static void crushPart(V p,V h,const Rigid& parent,int& reuse,float force,U seed,int depth=0){
  int k=majorAxis(h);
  float size=axis(h,k)*2;
- if(depth<3&&size>(parent.material==5?.29f:parent.material==3?.51f:.58f)){
+ if(depth<3&&size>Materials::get(parent.material).fragmentSize){
   float t=.36f+.28f*noise(seed);
   V left=h;setAxis(left,k,axis(h,k)*t);
   V right=h;setAxis(right,k,axis(h,k)*(1-t));
@@ -598,9 +598,9 @@ static void crushPart(V p,V h,const Rigid& parent,int& reuse,float force,U seed,
 static bool crush(int i,const Answer& a){
  Rigid parent=bodies[i];int m=parent.material;
  if(!building(parent.owner)||!a.floor||parent.core||parent.chip||parent.asleep||parent.pinned||
-   parent.age<.22f||!parent.freeAt||parts[parent.first].next>=0||!(m==0||m==3||m==5))return false;
+   parent.age<.22f||!parent.freeAt||parts[parent.first].next>=0||!Materials::get(m).crushSpeed)return false;
  float span=2*longest(parent.half);
- if(span<(m==5?.43f:.70f)||a.force<(m==5?3.8f:m==3?5.85f:6.12f))return false;
+ if(span<(m==5?.43f:.70f)||a.force<Materials::get(m).crushSpeed)return false;
  int reuse=i;crushPart(parent.center,parent.half,parent,reuse,a.force,mix(i*193u+frame*19u));
  ++secondary;
  puff({a.impact,clamp(a.force*.043f,.24f,.79f),boxes[parent.base].rgb,U(m)|PuffVisualOnly|262144u,parent.v});

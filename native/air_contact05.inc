@@ -164,7 +164,7 @@ static float responseAlong(const ContactBody& body,V n){
  return (1+body.compliance)/body.mass+dot(torque,torque)/body.inertia;
 }
 static void apply(State& state,const Ball& s,const ContactBody& body,V impulse,V n,V relative,
-                  float closing,float correction){
+                  float closing,float correction,float resistance=Materials::get(Materials::Steel).resistance){
  V dw=cross(body.arm,impulse)/body.inertia;
  V dv=impulse/body.mass;
  if(s.body){
@@ -197,7 +197,7 @@ static void apply(State& state,const Ball& s,const ContactBody& body,V impulse,V
   if(hard&&!a.crashed){crash(at,false,false);a.carrying=0;}
   Contact hit={};hit.point=at;hit.sample=a.p+q.rotate(s.local);
   hit.normal=n;hit.local=s.local;hit.r=s.r;hit.relative=relative;
-  hit.incoming=closing;hit.resistance=1.12f;hit.flags=4;hit.found=true;
+  hit.incoming=closing;hit.resistance=resistance;hit.flags=4;hit.found=true;
   // Limit the structural work a very light loose fitting can perform.
   float severity=mn(len(relative),mx(kick*7.5f,closing*mn(1.f,kick*.45f)));
   hit.incoming=mn(hit.incoming,severity);

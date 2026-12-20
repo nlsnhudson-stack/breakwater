@@ -21,6 +21,7 @@ static void detached06(const Command& cmd){
   int columns=split?(screen?4:2):1;
   for(int row=0;row<rows;row++)for(int col=0;col<columns;col++){
   int id=Phys::body(0,false);float mass=0;
+  int material=part==Cars06::PartGlass?Materials::Glass:Materials::Steel;
   for(int k=row*cells.n/rows;k<(row+1)*cells.n/rows;k++){
    auto& c=cells[k];U pigment=c.ink;
    if(!(pigment&0xffffffu))pigment|=U(cmd.mode);
@@ -35,10 +36,10 @@ static void detached06(const Command& cmd){
    }
    Phys::attach(id,p,h,0);
    Phys::parts[Phys::bodies[id].first].paint=pigment;
-   mass+=8*Phys::volume(h)*.145f;
+   mass+=8*Phys::volume(h)*Materials::get(material).density*.105f;
   }
   Phys::seal(id);auto& b=Phys::bodies[id];
-  b.owner=b.story=0;b.vehicle=b.chip=true;b.material=j>=10&&j<20?5:4;
+  b.owner=b.story=0;b.vehicle=b.chip=true;b.material=material;
   float massScale=part==Cars06::PartWheel?1.9f:part==Cars06::PartGlass?.45f:1.f;
   b.mass=clamp(mass*massScale,part==Cars06::PartWheel?.12f:.03f,
                part==Cars06::PartWheel?.62f:.52f);

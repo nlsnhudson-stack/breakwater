@@ -1,13 +1,8 @@
-// Smoke/fire spread with material flammability (item 4).
-// Persistent burning cells keyed to city rows: ignited by high-energy /
-// metal-spark impact puffs landing on flammable material, spreading to
-// neighbouring rows by flammability and distance, consuming fuel by
-// volume, then leaving the row charred (no re-ignition this session).
+// Vehicle flames and fuel flashes transfer heat to nearby combustibles.
+// Repeated exposure accumulates before ignition. Cold strikes cannot ignite.
 // One visual-only thermal parcel drives the smoke, flame, embers and
 // local radiance, with no feedback into impact audio. Fire state is
-// written into the save (see game.inc) and restored after replay, and
-// re-simulates deterministically during an in-memory replay because
-// ignition/spread decisions hash (row, tick bucket), never wall time.
+// written into the save (see game.inc) and restored after replay.
 // Boxes are not removed by burning: structural failure stays with the
 // physics/carve systems, so fire cannot silently break replay hashes.
 // Menu toggle: Fire06::enabled (default on).
@@ -21,17 +16,17 @@ static int charred[MAX_CHARRED];static int nCharred;
 static Cell pending[MAX_CELLS];static int nPending=-1; // -1: none loaded
 static U scannedEvents;static float reactCooldown,cueCooldown;
 static int ignitions,spreadIgnitions,burnouts;
+struct Exposure {int id,last;float heat;};
+static Exposure warm[1024];
 static float hash01(U a,U b){
  U h=a*2654435761u^b*2246822519u;h^=h>>15;h*=3266489917u;h^=h>>13;
  return float(h>>8)*(1.f/16777216.f);
 }
-// 0 = will not burn. Wood/fabric/vegetation carry fire; brick/stone/
-// metal only smoulder at the margins; glass and permanent never burn.
+// Object roles adjust exposure after the material supplies its fuel.
 static float flammability(const Box& b){
  U f=b.flags,mat=f&255;
  if((f&4096)||(f&16384)||mat==5)return 0.f;
- float base=mat==6?1.f:mat==7?1.25f:mat==8?.9f:mat==2?.14f:
-            mat==4?.1f:mat==3?.05f:mat==1?.04f:.03f;
+ float base=Materials::get(mat).ignition;
  if(f&2048)base=mx(base,.95f);          // vegetation dressing
  if(f&512)base*=1.35f;                  // room contents
  if(f&1024)base*=.8f;                   // street clutter, exposed
@@ -54,12 +49,13 @@ static bool ignite(int row,float heat,bool spread){
  float volume=b.s.x*b.s.y*b.s.z;
  Cell& c=cells[nCells++];
  c.row=row;c.heat=clamp(heat,0.f,1.f);c.age=0;
- c.fuel=clamp(volume,.15f,26.f)*flam;   // burn time scale, seconds-ish
+ c.fuel=(2.f+clamp(volume*3.f,.2f,60.f))*flam;   // burn time scale, seconds-ish
  c.phase=hash01(U(row),77u);
  ++ignitions;if(spread)++spreadIgnitions;
  return true;
 }
 static void reset(){
+ memset(warm,0,sizeof warm);
  nCells=nCharred=0;scannedEvents=0;reactCooldown=cueCooldown=0;
  ignitions=spreadIgnitions=burnouts=0;
 }
@@ -70,8 +66,18 @@ static void applyPending(){
  for(int i=0;i<nCells;i++)cells[i]=pending[i];
  nPending=-1;
 }
-// Ignition from fresh impact puffs only (watermark on totalEvents, so a
-// puff is considered once however many ticks run before the next frame).
+// Cool idle surfaces lazily. At most one heat dose per target per tick.
+static bool expose(int row,float dose,int tick,bool spread){
+ if(removed[row]||isCharred(row))return false;
+ auto& e=warm[U(row)*2654435761u>>22];
+ if(e.id!=row+1)e={row+1,tick-1,0};
+ if(e.last==tick)return false;
+ e.heat=mx(0,e.heat-.0018f*(tick-e.last))+dose*flammability(boxes[row]);
+ e.last=tick;
+ if(e.heat<1.f)return false;
+ e.heat=0;
+ return ignite(row,.48f,spread);
+}
 static void scanImpacts(int tick){
  U fresh=totalEvents-scannedEvents;
  scannedEvents=totalEvents;
@@ -86,22 +92,21 @@ static void scanImpacts(int tick){
    Audio::cue(Audio::Fire,e.p,.24f+.55f*e.strength);
    cueCooldown=.55f;
   }
-  if(e.mat==257u||(e.mat&PuffVisualOnly))continue;   // smoke/flame/dust-only
-  bool spark=mat==4&&e.strength>.34f;
-  if(!spark&&e.strength<.62f)continue;
+  // 3 = fuel flash, 4 = hot engine. Reject smoke and the fire
+  // system's own plume (7), which already spreads below.
+  if(!(e.mat&524288u)||(mat!=3&&mat!=4)||e.strength<.36f)continue;
   ++queries;
-  int best=-1;float bestScore=0;
-  query(e.p,{2.3f,2.3f,2.3f},[&](int row){
-   if(removed[row])return;
-   float flam=flammability(boxes[row]);
-   if(flam<.25f)return;
-   float d=len(boxes[row].p-e.p);
-   float score=flam/(1.f+d);
-   if(score>bestScore){bestScore=score;best=row;}
+  float reach=mat==3?1.6f:.85f;
+  int best=-1;float closest=reach*reach;
+  query(e.p,{reach,reach,reach},[&](int row){
+   if(removed[row]||flammability(boxes[row])<.25f||isCharred(row))return;
+   float d=Phys::dist2(e.p,boxes[row].p,boxes[row].s*.5f);
+   if(d>=closest)return;
+   for(int k=0;k<nCells;k++)if(cells[k].row==row)return;
+   best=row;closest=d;
   });
-  if(best<0)continue;
-  float chance=(spark?.5f:.34f)*flammability(boxes[best])*e.strength;
-  if(hash01(U(best),U(tick>>2))<chance&&ignite(best,.45f+.5f*e.strength,false)){
+  float dose=(mat==3?1.35f:.085f)*e.strength*(1-.6f*closest/(reach*reach));
+  if(best>=0&&expose(best,dose,tick,false)){
    if(reactCooldown<=0){Actors::react(e.p,20.f);reactCooldown=1.f;}
   }
  }
@@ -136,7 +141,7 @@ static void plume(const Box& b,const Cell& c,int tick,float intensity){
  puff({base,clamp(power,.12f,1.f),0xff8318,PuffVisualOnly|524288u|mode,{}});
 }
 static void step(float dt,int tick){
- if(!enabled){nCells=0;scannedEvents=totalEvents;return;}
+ if(!enabled){if(nCells)reset();scannedEvents=totalEvents;return;}
  scanImpacts(tick);
  reactCooldown-=dt;cueCooldown-=dt;
  float rain=clamp(Render::rain,0.f,1.f);
@@ -169,16 +174,16 @@ static void step(float dt,int tick){
   // Spread: staggered half-second probes of the immediate neighbourhood.
   // Upward neighbours catch easier (flames climb); rain suppresses.
   if(spreadBudget>0&&intensity>.3f&&((tick+i*7)%30)==0){
-   float reach=1.5f+2.1f*intensity;
-   query(b.p,{reach,reach,reach},[&](int row){
+   float reach=.18f+.52f*mn(intensity,1.f);
+   query(b.p,b.s*.5f+V{reach,reach,reach},[&](int row){
     if(spreadBudget<=0||row==c.row||removed[row])return;
     float nf=flammability(boxes[row]);
     if(nf<.3f)return;
-    float d=len(boxes[row].p-b.p);
-    if(d>reach+mx(boxes[row].s.x,boxes[row].s.z))return;
-    float climb=boxes[row].p.y>b.p.y+.4f?1.5f:1.f;
-    float chance=.16f*intensity*nf*climb*damp/(1.f+.55f*d);
-    if(hash01(U(row),U(tick/30))<chance&&ignite(row,.35f,true))--spreadBudget;
+    float d=__builtin_sqrtf(Phys::dist2(b.p,boxes[row].p,(b.s+boxes[row].s)*.5f));
+    if(d>reach)return;
+    float climb=boxes[row].p.y>b.p.y+.4f?1.35f:1.f;
+    float dose=.21f*intensity*climb*damp*(1-.8f*d/reach);
+    if(expose(row,dose,tick,true))--spreadBudget;
    });
   }
   ++i;

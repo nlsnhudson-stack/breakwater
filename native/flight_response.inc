@@ -23,10 +23,10 @@ static bool carry(Contact h,int k,V position,V& v,V& w){
  if(h.flags&4096)return false;
  a.lastContact=a.age;
  int& next=part.next;
- if(a.age<next||a.cutCount>=3)return true;
+ if(a.age<next||a.cutCount>=3)return false;
  float speedNow=len(v),cruise=speed(a.model);
  if(speedNow<.01f)return false;
- float edge=h.incoming/speedNow;if(edge<.17f&&h.depth<.28f)return true;
+ float edge=h.incoming/speedNow;if(edge<.17f&&h.depth<.28f)return false;
  V aim=v/speedNow;
  float r=main?fleet[a.model].spec.impact:clamp(h.r*1.12f+.79f,.88f,1.93f);
  V centre=h.sample*.55f+h.point*.45f+aim*(r*.33f);
@@ -42,27 +42,54 @@ static bool carry(Contact h,int k,V position,V& v,V& w){
   if(brace>=0)cost=paid(brace)?.22f:3.4f;
   else if(edge<.27f)cost*=.29f;
  }
- float energy=clamp(speedNow/cruise,.21f,1);
+ float mass=massFor(0),arm2=dot(cross(h.point-position,h.normal),cross(h.point-position,h.normal));
+ float inertia=.052f*length(a.model)*length(a.model)+.019f*span(a.model)*span(a.model);
+ float effective=mass/(1+arm2/mx(.1f,inertia));
+ if(k)effective=mn(effective,massFor(k));
+ Materials::Strike impact(mx(.01f,effective),h.incoming);
+ float thickness=clamp(h.thickness,.065f,3.2f);
+ cost=mx(cost,.045f);
+ r=impact.radius(r,thickness,cost);
+ float work=Materials::perforation(r,thickness,cost);
+ if(r<.12f||impact.energy<=work)return false;
+ centre=h.point+aim*mn(r*.46f,.5f*thickness);
+ float energy=clamp(impact.momentum/(mass*cruise),.12f,1);
  next=a.age+(main?2:3);
  int n=cut(centre,v,r,energy*(main?1:.48f));
  if(!n)return h.row<0||removed[h.row];
  if(main&&brace>=0&&!paid(brace)&&a.braceCount<24)a.brace[a.braceCount++]=brace;
  --a.budget;
- float fee=main?.007f+cost*.053f:.006f+cost*.021f;
- if(main&&(a.model==0||a.model==1||a.model==5))fee*=a.model?1.42f:1.95f;
+ // Charge for the stock actually removed, including overlapping layers.
+ float spent=mx(.35f*work,Phys::lastDamage.work*Materials::workPerVolume);
  {
   h.resistance=mx(cost,.12f);
   if(k&&(h.flags&255)<5)part.strain+=.23f*energy;
   tear(k,h,v);
  }
- float loss=mn(speedNow*.85f,fee*cruise);
+ float loss=mn(speedNow,impact.loss(spent)*impact.mass/mass);
  v-=aim*loss;
  V turn=cross(h.point-position,-aim)*loss;
  w=limit(w+turn*(main?.00046f:.0016f),.27f);
  return true;
 }
-// Secondary wall or roof contacts spend kinetic energy even after the
-// initial perforation. Large severed components can cross the far wall.
+// A free fragment cannot act as a fixed ramp. Give it the opposite
+// impulse through the replay journal and limit overlap correction to
+// the aircraft's share of the relative motion.
+static bool displace(const Contact& h,float mass,V& velocity,V& next){
+ if(!h.rigidId||h.rigidId>Phys::bodies.n)return false;
+ auto& r=Phys::bodies[h.rigidId-1];
+ if(r.core||r.pinned||r.vehicle||r.mass<=0)return false;
+ float share=r.mass/(r.mass+mass);
+ float closing=mx(0,-dot(velocity-r.v,h.normal));
+ float kick=mn(8.f,closing*(1-share));
+ if(r.asleep&&kick>.14f&&execute({simTick,-3,h.point,-h.normal*kick,0,float(h.rigidId-1),2},true)){
+  velocity+=h.normal*(kick*r.mass/mass);
+ }else{
+  velocity+=h.normal*(closing*share);
+ }
+ next+=h.normal*(share*mn(.024f,h.depth));
+ return true;
+}
 static bool breach(const Contact& h,int body,int part,V p,float mass,V& v,V& w){
  auto& a=currentAir();V n=h.normal,arm=h.point-p;
  float speed2=dot(v,v);if(speed2<15||(h.flags&4096))return false;
@@ -71,13 +98,13 @@ static bool breach(const Contact& h,int body,int part,V p,float mass,V& v,V& w){
  bool deck=n.y>.56f;
  if(strike<2.65f&&(!deck||v.y>=-.8f||glance<365))return false;
  if(!body&&part)mass=mn(mass,massFor(part)*1.5f);
- float energy=mass*mn(speed2,strike*strike+glance*(deck?clamp(strike*.008f,0,.073f):.017f));
+ float energy=.5f*mass*mn(speed2,strike*strike+glance*(deck?clamp(strike*.008f,0,.073f):.017f));
  float thickness=clamp(h.thickness,.08f,3.2f);
  float r=clamp(h.r*1.36f+.39f,.62f,1.76f),radius=fleet[a.model].spec.radius;
  if(!body&&!part)r=mx(r,radius*1.34f);
  if(part==4||part==5)r=mx(r,.48f+.38f*radius);
  float strength=h.resistance*(.38f+1.46f*thickness)*((h.flags&256)?3.25f:1);
- float work=(.62f+r*r)*strength*165;
+ float work=Materials::perforation(r,thickness,h.resistance*((h.flags&256)?3.25f:1));
  if(energy<work)return false;
  auto& patch=a.piece[body];V offset=h.point-patch.cutPoint;
  if(a.age-patch.cutTick<=1&&dot(offset,offset)<patch.cutRadius*patch.cutRadius*.37f)return true;
@@ -90,8 +117,8 @@ static bool breach(const Contact& h,int body,int part,V p,float mass,V& v,V& w){
  patch.cutTick=a.age;patch.cutPoint=centre;patch.cutRadius=reach;
  float fraction=clamp(Phys::lastDamage.lostVolume/mx(.04f,reach*reach*thickness*2.5f),.2f,1.55f);
  float spent=work*fraction*(.76f+.24f*margin);
- float ratio=mn(1,spent/mx(.1f,mass*speed2));
- float impulse=mn(.36f*vn,spent/mx(.1f,mass*(vn+.32f*__builtin_sqrtf(glance))));
+ float ratio=mn(1,spent/mx(.1f,.5f*mass*speed2));
+ float impulse=mn(.36f*vn,2*spent/mx(.1f,mass*(vn+.32f*__builtin_sqrtf(glance))));
  if(!body&&a.age>=a.spar[part].next){tear(part,h,v);a.spar[part].next=a.age+3;}
  if(v.y<-2)roof(h,mass,v);
  v=norm(v+n*impulse)*(__builtin_sqrtf(speed2*(1-ratio))*(1-mn(.095f,.008f*strength*fraction)));
@@ -116,7 +143,7 @@ static void resolve(const Contact& h,int body,int part,V p,V& next,V& v,V& w){
  // Resolve just the inward component at the time of impact. Preserve
  // tangential travel and avoid snapping the whole airframe to a roof.
  float into=mn(0,dot(next-p,n));
- next+=n*(-into*(1-h.t)+clamp((h.depth-.008f)*.72f,0,.32f));
+ next+=n*(-into*(1-h.t)+clamp((h.depth-.008f)*.32f,0,.035f));
  if(n.y>.56f){
   if(q<3&&ab(v.y)<.35f)v.y=0;
   v=v*(1.f-(body?.075f:.035f));w=w*.84f;
@@ -131,6 +158,7 @@ static void sweep(V before,Attitude previous,V& next,Attitude after){
   for(int i=0;i<6;i++)if(h[i].found&&(k<0||h[i].t<h[k].t))k=i;
   if(k<0)break;
   auto& hit=h[k];hit.found=false;
+  if(hit.rigidId&&displace(hit,massFor(0),a.v,next))continue;
   if(!a.crashed&&wing(k)){
    if(wingTrack(hit,k,next)&&a.cutCount<4){
     // A second contact along the span must be against material left
@@ -145,9 +173,21 @@ static void sweep(V before,Attitude previous,V& next,Attitude after){
   }
   if(!a.crashed&&k){
    auto& spar=a.spar[k];if(a.age<spar.next)continue;
-   if(!(hit.flags&4096)&&a.cutCount<3&&len(a.v)>3)cut(hit.point,a.v,mn(1.74f,hit.r*1.1f+.63f),.48f);
+   // An attached tail or nacelle can transfer only its share of the
+   // airframe momentum before its mount yields.
+   float mass=massFor(0),partMass=mx(.01f,massFor(k));
+   Materials::Strike strike(partMass,hit.incoming);
+   float thickness=clamp(hit.thickness,.04f,3.2f);
+   float stock=mx(.05f,Phys::hardness06(hit.row));
+   float radius=mn(1.74f,strike.radius(hit.r+.33f,thickness,stock));
+   float work=Materials::perforation(radius,thickness,stock);
+   float spent=strike.energy;
+   if(!(hit.flags&4096)&&a.cutCount<3&&radius>.1f&&strike.energy>work&&
+      cut(hit.point,a.v,radius,clamp(strike.energy/2500.f,.08f,1)))
+    spent=mx(work,Phys::lastDamage.work*Materials::workPerVolume);
    tear(k,hit,a.v);spar.next=a.age+4;
-   a.v=a.v*.944f;
+   float inward=mx(0,-dot(a.v,hit.normal));
+   a.v+=hit.normal*mn(inward,strike.loss(spent)*partMass/mass);
    a.assist=0;
    continue;
   }

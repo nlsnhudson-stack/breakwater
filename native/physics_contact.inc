@@ -158,9 +158,8 @@ static void constrain(const Rigid& b,Answer& a,V n,float depth,int other,int row
  V v=fixed?V{}:bodies[other].v;
  float speed=dot(v-b.v,n),approach=dot(v-a.velocity,n);
  ++a.count;
- // A wedge can rest across several steep faces. Require prolonged
- // low drift and a real stationary contact with an upward component.
- if(n.y>.55f||(fixed&&n.y>.045f&&b.quiet>=24&&dot(b.v,b.v)<1.4f)){
+ // A near-vertical side contact cannot carry the weight of a pile.
+ if(n.y>.55f){
   // When several faces touch, prefer a support that is already rooted.
   if(!a.floor||other<0||(fixed&&a.support>=0&&!bodies[a.support].asleep))
    a.support=other<0&&row>=0?-2-row:other;
@@ -281,7 +280,7 @@ template<bool Cache>static void solveContacts(int start,int end){
   // depenetration step throw a wedged body against the opposite wall.
   // A single vertical face is not a compressed pile. Damping free fall
   // here gave loose masonry a 0.385 m/s terminal speed down the facade.
-  bool sliding=StreetBreak::building(b.owner)&&a.count==1&&!a.floor;
+  bool sliding=!a.floor;
   if(!sliding&&b.friction>=10&&a.count&&a.force<4.5f){
    float size=len(a.offset);if(size>.018f)a.offset=a.offset*(.018f/size);
    a.velocity=a.velocity*.64f;
@@ -321,7 +320,7 @@ static int terrainSupport06(const Rigid& b,int only){
 // chain in an immobile support before committing to it.
 static bool restingContact(const Rigid& b){
  if(b.anchor==-1)return b.p.y-b.ext.y<-127.96f;
- V skin{.016f,.016f,.016f},n;float depth;
+ V skin{.004f,.004f,.004f},n;float depth;
  if(b.anchor<-1){
   int row=-2-b.anchor;if(removed[row])return false;
   #ifdef LONDON_PLUS
@@ -330,7 +329,7 @@ static bool restingContact(const Rigid& b){
   auto& s=boxes[row];
   for(int k=b.first;k>=0;k=parts[k].next){
    auto& a=parts[k];
-   if(intersect(world(b,a)-s.p,b.r,a.h+skin,flat,s.s*.5f,n,depth))return true;
+   if(intersect(world(b,a)-s.p,b.r,a.h+skin,flat,s.s*.5f,n,depth)&&n.y>.55f)return true;
   }
   return false;
  }
@@ -339,7 +338,7 @@ static bool restingContact(const Rigid& b){
   auto& a=parts[k];V p=world(b,a);
   for(int q=t.first;q>=0;q=parts[q].next){
    auto& other=parts[q];
-   if(intersect(p-world(t,other),b.r,a.h+skin,t.r,other.h,n,depth))return true;
+   if(intersect(p-world(t,other),b.r,a.h+skin,t.r,other.h,n,depth)&&n.y>.55f)return true;
   }
  }
  return false;
@@ -506,7 +505,8 @@ void tick(float dt){
   }else ++b.quiet;
   if(a.floor){
    if(a.support<0||b.v.y>-1.3f){
-    b.v.x*=.76f;b.v.z*=.76f;b.spinPitch*=.73f;b.roll*=.73f;b.spin*=.76f;
+    float drag=b.rest<10?.95f:Materials::get(b.material).drag;
+    b.v.x*=drag;b.v.z*=drag;b.spinPitch*=drag;b.roll*=drag;b.spin*=drag;
    }
    b.anchor=a.support;b.rest+=2;
    bool tipping=local&&StreetBreak::tip(b,a);

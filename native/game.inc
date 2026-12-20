@@ -249,7 +249,7 @@ int execute(Command cmd,bool remember){
  }
  Actors::shed06.n=0;
  if(cmd.id==-8){motorPush(cmd);return 1;}
- if(cmd.id==-3&&cmd.mode==1)return Flight::LooseAir::applyChipKick(cmd,remember);
+ if(cmd.id==-3&&(cmd.mode==1||cmd.mode==2))return Flight::LooseAir::applyChipKick(cmd,remember);
  if(cmd.id==-3){
   int moved=Phys::nudge(cmd.p,cmd.d);
   if(moved&&remember)edits[numEdits++]=cmd;

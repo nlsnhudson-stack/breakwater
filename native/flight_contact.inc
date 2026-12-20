@@ -5,18 +5,18 @@ struct Contact {
  float r,t,incoming,depth,resistance,thickness;
  int row,group;U flags;
  bool found;
+ int rigidId; // one-based, zero for a static map surface
 };
 struct Sweep {V pos,delta,c,h,local;float radius;};
 static float hardness(U flags){
- constexpr float resist[]={1,1.5f,1.35f,.62f,1.12f,.12f,.3f,.19f,.07f};
- U k=flags&255;return k<9?resist[k]:1.f;
+ return Materials::get(flags).resistance;
 }
-static void testBox(Contact& best,const Sweep& s,int row,V centre,V half,
+static bool testBox(Contact& best,const Sweep& s,int row,V centre,V half,
                     const Phys::Basis& axes,V drift,U flags,int group){
  V start=axes.back(s.pos-centre),path=axes.back(s.delta-drift);
  float r=s.radius,enter=best.found?mn(1.00001f,best.t+.002f):1.00001f;
  V n;
- if(!rayBox(start,path,{},half+V{r,r,r},enter,n))return;
+ if(!rayBox(start,path,{},half+V{r,r,r},enter,n))return false;
  // Refine against the rounded edges of the swept sphere. A near pass
  // through an expanded AABB corner must not sever a wing or scar a facade.
  V local,nearest;float depth=0;
@@ -34,30 +34,31 @@ static void testBox(Contact& best,const Sweep& s,int row,V centre,V half,
   }
   if(depth>-.0004f)break;
   float closing=-dot(n,path);
-  if(closing<=.00001f||i==6)return;
+  if(closing<=.00001f||i==6)return false;
   enter-=depth/closing;
-  if(enter>1.f||(best.found&&enter>best.t+.001f))return;
+  if(enter>1.f||(best.found&&enter>best.t+.001f))return false;
  }
  V rel=(s.delta-drift)*60.f,normal=axes.turn(n);
  float incoming=mx(0,-dot(normal,rel));
- if(incoming<.012f&&(depth<.004f||dot(normal,rel)>.25f))return;
- if(best.found&&enter>=best.t-.001f&&incoming+mn(depth,.5f)<=best.incoming+mn(best.depth,.5f))return;
+ if(incoming<.012f&&(depth<.004f||dot(normal,rel)>.25f))return false;
+ if(best.found&&enter>=best.t-.001f&&incoming+mn(depth,.5f)<=best.incoming+mn(best.depth,.5f))return false;
  V size=half*2,mag=Phys::mag(n);int axis=mag.y>mag.x?1:0;if(mag.z>Phys::axis(mag,axis))axis=2;
  best={centre+axes.turn(nearest)+drift*enter,s.pos+s.delta*enter,s.local,normal,size,rel,r,enter,
-       incoming,mx(0,depth),hardness(flags),Phys::axis(size,axis),row,group,flags,true};
+       incoming,mx(0,depth),hardness(flags),Phys::axis(size,axis),row,group,flags,true,0};
+ return true;
 }
 // Retained pieces of a cut wall and falling storeys are real obstacles.
 // Skip fine ejecta travelling away from the incision. Build one envelope
 // per component, then use its candidates for all the probes in that group.
 static void scanPart(Contact& best,const Sweep* sweeps,int n,V low,V high){
  V c=(low+high)*.5f,h=(high-low)*.5f;
- auto visit=[&](int row,V p,V half,const Phys::Basis& axes,V drift){
+ auto visit=[&](int row,V p,V half,const Phys::Basis& axes,V drift,int rigidId=0){
   auto& src=boxes[row];V ext=axes.extent(half)+Phys::mag(drift)*.5f;
   V centre=p+drift*.5f;
   for(int j=0;j<n;j++){
    auto& s=sweeps[j];
    if(!Phys::together(centre-s.c,ext+s.h))continue;
-   testBox(best,s,row,p,half,axes,drift,src.flags,int(src.group));
+   if(testBox(best,s,row,p,half,axes,drift,src.flags,int(src.group)))best.rigidId=rigidId;
   }
  };
  query(c,h,[&](int row){
@@ -78,7 +79,7 @@ static void scanPart(Contact& best,const Sweep* sweeps,int n,V low,V high){
   if(!Phys::together(b.p-c,b.ext+h+Phys::mag(drift)))continue;
   for(int k=b.first;k>=0;k=Phys::parts[k].next){
    auto& item=Phys::parts[k];V p=Phys::world(b,item);
-   if(Phys::together(p-c,b.r.extent(item.h)+h+Phys::mag(drift)))visit(item.src,p,item.h,b.r,drift);
+   if(Phys::together(p-c,b.r.extent(item.h)+h+Phys::mag(drift)))visit(item.src,p,item.h,b.r,drift,i+1);
   }
  }
 

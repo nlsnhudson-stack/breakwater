@@ -18,7 +18,7 @@ static bool floats(const Piece& q){
  if(q.divider!=none)return false;
  // Material 6 is wood, upholstery and marker floats. The legacy launch
  // has compact rubber fenders and the tours use orange life rings.
- return (q.mat&255)==6||((q.mat&255)==4&&mx(q.h.x,mx(q.h.y,q.h.z))<.45f&&
+ return Materials::get(q.mat).buoyant||((q.mat&255)==4&&mx(q.h.x,mx(q.h.y,q.h.z))<.45f&&
         (q.rgb==0xe66a26||q.rgb==0x171f23));
 }
 static Item* spawn(V p,V h,V v,float yaw,U paint,U mat,U seed,bool small=false){

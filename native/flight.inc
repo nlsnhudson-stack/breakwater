@@ -195,7 +195,6 @@ float tornSkin(){
  float edge=1.;
  for(int i=0;i<wounds;++i){
   mat4 cut=pose[24+(i%16)];
-  if(pose[20][0].x>0.){
    vec3 halfCut=max(vec3(.001),i<16?cut[1].xyz:cut[3].xyz);
    vec3 q=original-(i<16?cut[0].xyz:cut[2].xyz);
    vec3 u=q/halfCut;
@@ -207,20 +206,6 @@ float tornSkin(){
     float scale=clamp(min(halfCut.x,min(halfCut.y,halfCut.z)),.15,1.18);
     edge=min(edge,(d-wave)*scale*1.7);
    }
-   continue;
-  }
-  vec3 d=i<16?abs(original-cut[0].xyz)-cut[1].xyz:abs(original-cut[2].xyz)-cut[3].xyz;
-  // Ragged lip on the outside of the collision opening. Use original
-  // local coordinates for the material, shadow and separated rear skin.
-  float signedEdge=max(d.x,max(d.y,d.z));
-  if(signedEdge<.23){
-   vec3 c=floor(original*vec3(9.,12.,8.));
-   vec3 grain=fract(c*vec3(.1031,.1030,.0973));
-   grain+=dot(grain,grain.yzx+33.33);
-   float tooth=fract((grain.x+grain.y)*grain.z);
-   signedEdge-=.028+.113*tooth*tooth+.035*sin(dot(original,vec3(23.,15.,8.)));
-  }
-  edge=min(edge,signedEdge);
  }
  if(edge<0.)discard;
  return smoothstep(0.,.38,edge);
@@ -250,7 +235,7 @@ float aircraftBolt(vec2 p){
 void main(){
  float rim=wounds>0?tornSkin():panelEnds.y<90.?exposedEdge():1.;
  uint surface=(style>>8)&255u,material=style&255u;
- if(pose[20][0].x>0.&&pose[23][3].w<.5&&(style&65536u)!=0u){
+ if(pose[21][3].z>0.&&pose[23][3].w<.5&&(style&65536u)!=0u){
   // A box-shaped liner can project through an intact curved skin when
   // rendered from outside. Trim only those fragments, in airframe space.
   float t=clamp((original.z/pose[21][3].z+.5)*15.,0.,14.999);
@@ -570,10 +555,11 @@ void schedule(const State& a){
   // Burn duration is already part of the engine state on the save tape.
   // Keep soot on a burnt-out engine after the active glow has subsided.
   matrices[20].y={clamp(a.spar[4].station*.27f,0,1),clamp(a.spar[5].station*.27f,0,1),float(a.model==0)};
-  for(int j=0;j<4;j++){
-   auto* p=Systems::profile[a.model]+4*j;
-   matrices[16+j]={p[0],0,p[1],0,p[2],0,p[3],0};
-  }
+ }
+ // All maps use the same fuselage profile, including exterior crash views.
+ for(int j=0;j<4;j++){
+  auto* p=Systems::profile[a.model]+4*j;
+  matrices[16+j]={p[0],0,p[1],0,p[2],0,p[3],0};
  }
  nFittings=a.looseCount;
  for(int i=0;i<nFittings;i++)onScreen[i]=a.fittings[i];
@@ -968,7 +954,7 @@ static void bodyStep(float dt){
   if(a.crashed){
    V current={next.x,floor,next.z};
    if(!a.impactTick){impactStart(a,current,down,0,false);a.restTicks=-1;}
-   float power=clamp(mx(horizontal>11?70.f+.65f*horizontal:horizontal,down*2.78f),0,1000);
+   float power=terrainLoad(down,horizontal);
    bool excavated=power>10&&execute({simTick,-5,current,{before.x,floor,before.z},power},true);
    if(excavated){
     float priorFloor=floor;

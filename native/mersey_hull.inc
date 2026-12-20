@@ -317,7 +317,7 @@ static float discharge(const Breach& hole,const Frame& frame,float sea,float poo
 static bool coveredDeck(int vessel,V p);
 struct Skin {
  const Damage* key;int vessel;
- Piece* part;int n,capacity;
+ Piece* part;int n,capacity;float removedWork;
  Cut record[maxCuts];
  U edits,prior;float seam;
  // One cut can open either end of either side. Each actual passage
@@ -446,7 +446,7 @@ static bool carve(Skin& m,Cut cut){
  // Two intersecting cuts give stepped shoulders instead of deleting an
  // entire 40 metre strip when a single spot on the barge is struck.
  V axes[]={{1,.67f,.79f},{.69f,1,1}};
- m.fragments=0;
+ m.fragments=0;m.removedWork=0;
  struct Opening {
   V low,high;bool any;
   void add(V a,V b){
@@ -461,9 +461,11 @@ static bool carve(Skin& m,Cut cut){
  U type=MarineKit::craft(m.vessel).type;
  auto& hold=holds[type];
  for(V e:axes){
-  V half=e*r;
   for(int i=m.n-1;i>=0;i--){
    Piece q=m.part[i];
+   // A through-cut can cross glazing, metal skin and wooden joinery.
+   // Bound the bite separately on each surviving panel.
+   V half=e*(r*float(Materials::get(q.mat).reach));
    V lo=q.p-q.h,hi=q.p+q.h;
    if(m.prior&&((q.p.x>=m.seam)!=(p.x>=m.seam)))continue;
    V a=maximum(lo,p-half),b=minimum(hi,p+half),size=b-a;
@@ -495,6 +497,7 @@ static bool carve(Skin& m,Cut cut){
     int wall=large(type)&&q.p.x>0?5:2;
     gate[wall+(q.p.z>0)].add(a,b);
    }
+   m.removedWork+=size.x*size.y*size.z*Materials::get(q.mat).resistance;
    m.part[i]=m.part[--m.n];
    split(m,q,lo,hi,a,b);
   }
