@@ -110,11 +110,11 @@ void streetParkCar(){
 }
 static const char* merseyCarName(int slot){
  if(U(slot)>=Cars06::merseySlots)return "Vehicle";
- if(mapMode&&Cars06::design(Cars06::merseyFirst+slot)==Cars06::DoubleDeck)return "London bus";
+ if(mapMode&&Cars06::model(Cars06::merseyFirst+slot)==Cars06::DoubleDeck)return "London bus";
  return Coach::Street::merseyTune(Cars06::merseyFirst+slot).name;
 }
 static void merseySelectCar(int index){
- if(!cityFleet()||!Actors::streetInstalled||U(index)>=Cars06::merseyModels)return;
+ if(!cityFleet()||!Actors::streetInstalled||U(index)>=U(Cars06::merseyModels+(mapMode?Cars06::maxMade:0))||(mapMode&&!Cars06::known[index]))return;
  if(mapMode){
   if(user.mode==2)streetParkCar();
   if(!WorldTraffic::bring(index)){notice("No room for that vehicle here");return;}

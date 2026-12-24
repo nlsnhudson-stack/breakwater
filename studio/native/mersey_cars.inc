@@ -45,14 +45,17 @@ struct Fleet {
  constexpr Fleet():cars{}{
   constexpr U paints[]={0x7d213b,0x00868f,0x405375,0xdfddd5,0xaebac8,0x313945,0xdf6930,0x507060};
   for(int i=0;i<merseySlots;i++){
-   int k=i+merseyFirst,d=design(k);auto& m=cars[i];m=range[d].shape;m.kind=k;
+   int k=i+merseyFirst,d=stock(k);auto& m=cars[i];m=range[d].shape;m.kind=k;
    if(i>=merseyModels&&(d<=Pickup||d==Van||d==Classic||d==Sports||d==FourByFour))
     m.colour=paints[((i*31)>>2)%8];
   }
  }
 };
-constexpr Fleet city;
+static Fleet city;
+static Tune tunes[merseyModels+maxMade];
 }
-static constexpr auto& merseyTune(U kind){return MerseyCars::range[Cars06::design(kind)];}
+static const MerseyCars::Tune& merseyTune(U kind){return Cars06::drawn?MerseyCars::tunes[Cars06::model(kind)]:MerseyCars::range[Cars06::stock(kind)];}
 static U styleKind(U kind){return Cars06::mersey(kind)?merseyTune(kind).shape.kind:kind;}
-static float tyreRadius(const Plan& t,int i){return Cars06::design(t.kind)==Cars06::Tractor&&i>=2?.731f:t.radius;}
+static float tyreRadius(const Plan& t,int i){
+ int m=Cars06::drawn?Cars06::model(t.kind):-1;if(i>=2&&m>=0&&Cars06::rearWheel[m]>0)return Cars06::rearWheel[m];
+ return Cars06::design(t.kind)==Cars06::Tractor&&i>=2?.731f:t.radius;}

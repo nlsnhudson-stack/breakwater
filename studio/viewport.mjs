@@ -1,4 +1,4 @@
-import {vehiclePaint} from './maps.mjs'
+import {bodyPaint} from './vehicles.mjs'
 import {displayBlock} from './rig-space.mjs'
 import {liveCanvas} from './live-canvas.mjs'
 import {shade,gridTexture,occupancy} from './light.mjs'
@@ -201,7 +201,7 @@ export function viewport(el,choose,move){
  const displayed=native()?displayBlock(b,d.slot):b
  const matrix=new T.Matrix4().makeScale(...displayed.s);if(b.rake)matrix.elements[4]=b.rake*b.s[1]
  matrix.setPosition(...displayed.p);mesh.setMatrixAt(j,matrix)
- let color=b.color==='#000000'&&(d.slot<8||d.slot>=20)?['#242d39','#dc3040','#eeeeef','#33a1a5','#477bad','#d8ddd7','#f05b20','#637983',...Array(12),...vehiclePaint][d.slot]:b.color
+ let color=b.color==='#000000'&&(d.slot<8||d.slot>=20)?d.slot>=20?bodyPaint(d):['#242d39','#dc3040','#eeeeef','#33a1a5','#477bad','#d8ddd7','#f05b20','#637983'][d.slot]:b.color
  mesh.setColorAt(j,new T.Color(selected.has(b.id)?'#41ffcd':mode==='Material'?palette[mat]:color))
  })
  scene.add(mesh);meshes.push(mesh)

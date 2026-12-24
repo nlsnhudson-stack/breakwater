@@ -26,6 +26,8 @@ export function mapMaker(root,{api,status,openMaster,openVehicle,first}){
  const $=id=>root.querySelector('#'+id),canvas=$('drawing'),ctx=canvas.getContext('2d'),el=(t,x)=>{const e=document.createElement(t);if(x!==undefined)e.textContent=x;return e}
  let map=first??M.newMap('New map'),tool='Road',centre=[0,0],zoom=5,W=1,H=1,pan,drag,hover,ghost,selected,turn=0,saved=JSON.stringify(map),undo=[],redo=[],busy=false
  const pick={Building:masters().find(isBuilding)?.name,Object:'Telephone box',Vehicle:0},ticked=new Set(['Victorian terrace','Georgian townhouse','Shop parade'].filter(masterOf))
+ if(M.modelOf(pick.Vehicle)===undefined)pick.Vehicle=0
+ const asDesign=v=>/^\d+$/.test(v)?+v:v
  const say=t=>{$('planmsg').textContent=t;status(t)}
  const attempt=(fn,quiet)=>{const before=JSON.stringify(map);try{const r=fn();if(JSON.stringify(map)!==before){undo.push(before);if(undo.length>80)undo.shift();redo=[]}refresh();return r}catch(e){map=JSON.parse(before);if(!quiet)say(e.message);refresh()}}
  const travel=(from,to)=>{if(!from.length)return;to.push(JSON.stringify(map));map=JSON.parse(from.pop());selected=undefined;refresh()}
@@ -63,7 +65,7 @@ export function mapMaker(root,{api,status,openMaster,openVehicle,first}){
   if(zoom>5.5&&!style){ctx.save();ctx.beginPath();ctx.rect(...r);ctx.clip();ctx.fillStyle='#fff';ctx.font='11px Segoe UI';ctx.textAlign='center';ctx.translate(x+a/2,z+d/2);if(d>a)ctx.rotate(-Math.PI/2);ctx.fillText(b.own?.title||b.master,0,4);ctx.restore()}
  }
  function vehicle(c,ghostly){
-  const long=[8,9,10,13].includes(c.design)?11:c.design>24?2:4.4,side=c.turn&1,l=long*zoom,w=(long>5?2.5:long<3?.7:1.8)*zoom,[ox,oz]=[[-1,0],[0,1],[1,0],[0,-1]][c.turn]
+  const long=[8,9,10,13,19].includes(M.baseDesign(c.design))?11:M.baseDesign(c.design)>24?2:4.4,side=c.turn&1,l=long*zoom,w=(long>5?2.5:long<3?.7:1.8)*zoom,[ox,oz]=[[-1,0],[0,1],[1,0],[0,-1]][c.turn]
   const x=sx(c.x)+ox*w*.42,z=sz(c.z)+oz*w*.42;ctx.fillStyle=ghostly?'#83edd0aa':c.design===8?'#c2342c':'#d9a441';const r=side?[x-l/2,z-w/2,l,w]:[x-w/2,z-l/2,w,l];ctx.fillRect(...r)
   if(c.id&&c.id===selected?.id){ctx.strokeStyle='#83edd0';ctx.lineWidth=2;ctx.strokeRect(...r)}
  }
@@ -103,8 +105,8 @@ export function mapMaker(root,{api,status,openMaster,openVehicle,first}){
   }
   const it=selected&&everything().find(v=>v.id===selected.id);selected=it;if(!it){box.append(el('p','Select something on the map to change it.'));return}
   const change=fn=>attempt(()=>fn(everything().find(v=>v.id===it.id)))
-  if(it.design!==undefined){box.append(el('h3','Parked vehicle'));field('Design',chooser(M.vehicles.map((v,i)=>[i,v]),it.design,v=>change(c=>{c.design=+v})))
-   box.append(el('p','There is one '+M.vehicles[it.design]+'. Change it and every copy on every map changes.'));const e=el('button','Edit this vehicle');e.className='wide';e.id='mapEditVehicle';e.onclick=()=>openVehicle(M.mapVehicle+it.design);box.append(e)}
+  if(it.design!==undefined){box.append(el('h3','Parked vehicle'));field('Design',chooser([...M.vehicles.map((v,i)=>[i,v]),...M.madeVehicles().map(v=>[v.name,v.name])],it.design,v=>change(c=>{c.design=asDesign(v)})))
+   box.append(el('p',M.modelOf(it.design)===undefined?it.design+' was removed from Studio. Its space stays empty. Choose another.':'There is one '+M.vehicleName(it.design)+'. Change it and every copy on every map changes.'));const e=el('button','Edit this vehicle');e.className='wide';e.id='mapEditVehicle';e.disabled=M.modelOf(it.design)===undefined;e.onclick=()=>openVehicle(typeof it.design==='string'?it.design:M.mapVehicle+it.design);box.append(e)}
   else{
    const m=masterOf(it.master),building=map.buildings.includes(it);box.append(el('h3',it.master))
    field('Master',chooser(masters().filter(v=>building?isBuilding(v):v.spec.kind==='Object'||v.spec.kind==='Handmade').map(v=>v.name),it.master,v=>change(b=>{const old={...b};b.master=v;delete b.own;if(building){const p=M.plotNear(map,b,old.x,old.z,12);if(!p)throw Error('There is no room for that here');Object.assign(b,p)}})))
@@ -124,7 +126,7 @@ export function mapMaker(root,{api,status,openMaster,openVehicle,first}){
  const remove=()=>{const id=selected?.id;if(!id)return;attempt(()=>{for(const k of ['buildings','objects','cars'])map[k]=map[k].filter(v=>v.id!==id)});selected=undefined;refresh()}
  function stock(){
   const list=$('stock');list.replaceChildren();$('filling').hidden=tool!=='Building'
-  const show=tool==='Vehicle'?M.vehicles.map((t,i)=>[i,t]):masters().filter(m=>tool==='Building'?isBuilding(m):tool==='Object'&&(m.spec.kind==='Object'||m.spec.kind==='Handmade')).map(m=>[m.name,m.name])
+  const show=tool==='Vehicle'?[...M.madeVehicles().map(v=>[v.name,v.name]),...M.vehicles.map((t,i)=>[i,t])]:masters().filter(m=>tool==='Building'?isBuilding(m):tool==='Object'&&(m.spec.kind==='Object'||m.spec.kind==='Handmade')).map(m=>[m.name,m.name])
   $('stockTitle').textContent=['Building','Object','Vehicle'].includes(tool)?(tool==='Vehicle'?'Vehicles':'Masters'):''
   if(['Building','Object','Vehicle'].includes(tool))for(const [k,t] of show){
    const b=el('button'),dot=el('span');b.append(dot);dot.className='dot';dot.style.background=tool==='Vehicle'?'#d9a441':`hsl(${tint(t)} 34% 52%)`;b.append(el('span',t));b.classList.toggle('on',pick[tool]===k);b.onclick=()=>{pick[tool]=k;stock()}
@@ -164,7 +166,7 @@ export function mapMaker(root,{api,status,openMaster,openVehicle,first}){
   else if(tool==='Select'){selected=under(x,z)??(map.roads[cell.join()]?{road:cell.join()}:undefined);if(selected?.id)drag={move:selected.id,from:[x,z]};refresh()}
   else if(tool==='Building')attempt(()=>{selected=M.addBuilding(map,{master:pick.Building},x,z)})
   else if(tool==='Object')attempt(()=>{selected=M.addObject(map,pick.Object,x,z,turn)})
-  else if(tool==='Vehicle')attempt(()=>{selected=M.addCar(map,+pick.Vehicle,x,z)})
+  else if(tool==='Vehicle')attempt(()=>{selected=M.addCar(map,pick.Vehicle,x,z)})
   else if(tool==='Crossing')attempt(()=>{M.setPiece(map,...cell,map.roads[cell.join()]?.piece==='Zebra crossing'?'Straight':'Zebra crossing')})
   else if(tool==='Bus stop')attempt(()=>{const r=map.roads[cell.join()];if(r?.piece!=='Bus stop'){M.setPiece(map,...cell,'Bus stop');delete r.flip}else if(!r.flip)r.flip=true;else{delete r.flip;M.setPiece(map,...cell,'Straight')}})
   else if(tool==='Start')attempt(()=>{const old=M.starting(map),yaw=Math.hypot(old.x-x,old.z-z)<4?old.yaw+Math.PI/4:old.yaw;map.start={x:+x.toFixed(1),z:+z.toFixed(1),yaw:+(yaw%(2*Math.PI)).toFixed(3)}})

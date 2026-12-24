@@ -40,7 +40,7 @@ constexpr int originalSlots=merseyModels+8*routeCars;
 static_assert(merseySlots<=220&&merseyFirst+merseySlots<=256);
 constexpr bool mersey(unsigned kind){return kind>=merseyFirst&&kind<merseyFirst+merseySlots;}
 constexpr bool ship(unsigned kind){return kind>=12&&kind<merseyFirst;}
-constexpr int design(unsigned kind){
+constexpr int stock(unsigned kind){
  if(!mersey(kind))return -1;
  int slot=int(kind)-merseyFirst;
  if(slot<merseyModels)return slot;
@@ -65,9 +65,17 @@ constexpr int design(unsigned kind){
  static_assert(sizeof(outer)/sizeof(*outer)==merseySlots-originalSlots);
  return outer[slot-originalSlots];
 }
-constexpr bool bus(unsigned k){return k==1||(design(k)>=DoubleDeck&&design(k)<=CoachBus);}
-constexpr bool bike(unsigned k){return design(k)>=Motorbike;}
-constexpr unsigned wheelMask(unsigned kind,unsigned missing){
+// A Studio map can change the 28 vehicles and add up to 40 of its own. Each
+// made vehicle behaves like the built-in one it grew from. See map_vehicles.inc.
+constexpr int maxMade=40;
+static bool drawn,known[merseyModels+maxMade];
+static unsigned char slotModel[merseySlots],modelBase[merseyModels+maxMade];
+static float steer[merseyModels+maxMade],rearWheel[merseyModels+maxMade],seatLift[merseyModels+maxMade];
+inline int model(unsigned kind){return !mersey(kind)?-1:drawn?slotModel[kind-merseyFirst]:stock(kind);}
+inline int design(unsigned kind){return !mersey(kind)?-1:drawn?modelBase[slotModel[kind-merseyFirst]]:stock(kind);}
+inline bool bus(unsigned k){return k==1||(design(k)>=DoubleDeck&&design(k)<=CoachBus);}
+inline bool bike(unsigned k){return design(k)>=Motorbike;}
+inline unsigned wheelMask(unsigned kind,unsigned missing){
  return bike(kind)?missing|((missing&0x500000u)<<1):missing;
 }
 

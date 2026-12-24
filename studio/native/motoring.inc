@@ -55,6 +55,7 @@ static void merseySetup(){
   t.power=tune.power;t.limit=tune.limit;t.mu=tune.grip;
   if(Cars06::bike(mesh)){t.height=.407f;t.response=4.9f;t.lock=.51f;t.spring=14;}
   if(Cars06::design(mesh)==Cars06::Tractor){t.height=1.17f;t.lock=.734f;}
+  if(Cars06::drawn){float k=Cars06::steer[Cars06::model(mesh)];if(k>0)t.lock*=k;}
  }
 }
 static float smooth(float a,float b,float x){float t=clamp((x-a)/(b-a),0,1);return t*t*(3-2*t);}

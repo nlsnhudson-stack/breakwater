@@ -10,18 +10,31 @@ namespace WorldTraffic {
 using namespace Cars06;
 enum {Free=-1,Moving=-2};
 static int role[merseySlots],moving;static bool assigned;
+}
+namespace MapVehicles {static bool traffic[Cars06::merseyModels+Cars06::maxMade];}
+namespace WorldTraffic {
 static bool usable(int d){return d!=Tractor&&d!=Caravan&&d!=Bicycle;}
 static void assign(){
  if(assigned)return;
  assigned=true;for(int& r:role)r=Free;
  // One of each design stands first. They are the ones in the car picker.
+ int unplaced=0,made=0,list[maxMade];
+ for(int m=merseyModels;m<merseyModels+maxMade;m++)if(known[m]&&MapVehicles::traffic[m])list[made++]=m;
  for(U i=0;i<World::head.parked;i++){
-  int want=int(World::parked[i].design);
-  for(int s=0;s<merseySlots;s++)if(role[s]==Free&&design(merseyFirst+s)==want){role[s]=int(i);break;}
+  int want=int(World::parked[i].design),at=-1;if(U(want)>=U(merseyModels+maxMade)||!known[want]){++unplaced;continue;}
+  for(int s=0;s<merseySlots&&at<0;s++)if(role[s]==Free&&slotModel[s]==want)at=s;
+  // No more of that kind: a spare one from the far end becomes one.
+  for(int s=merseySlots-1;s>=merseyModels+maxMade&&at<0;s--)if(role[s]==Free){at=s;slotModel[s]=want;}
+  if(at<0)++unplaced;else role[at]=int(i);
  }
- for(int s=merseyModels;s<merseySlots&&moving<int(World::head.traffic);s++)
-  if(role[s]==Free&&usable(design(merseyFirst+s))){role[s]=Moving-moving;++moving;}
- logline("WORLD vehicles parked=%u moving=%d",World::head.parked,moving);
+ for(int s=merseyModels;s<merseySlots&&moving<int(World::head.traffic);s++){
+  if(role[s]!=Free||(slotModel[s]==s))continue;
+  // Every fifth one on the road is a made vehicle, if any are for traffic.
+  if(made&&moving%5==2)slotModel[s]=list[moving/5%made];
+  else if(!usable(design(merseyFirst+s)))continue;
+  role[s]=Moving-moving;++moving;
+ }
+ logline("WORLD vehicles parked=%u moving=%d made=%d unplaced=%d",World::head.parked,moving,made,unplaced);
 }
 struct At {V p,f;float bend;};
 static At sample(int lane,float t){

@@ -45,6 +45,8 @@ const grounds={Grass:[0x738755,1],Paving:[0xb5afa4,0],Earth:[0x7a6547,1]}
 export const groundKinds=Object.keys(grounds)
 export function packMap(map){
  M.checkMap(map)
+ // A vehicle that was removed from Studio leaves its space empty.
+ const cars=map.cars.filter(c=>M.modelOf(c.design)!==undefined)
  const parts=[],index=new Map(),places=[]
  const part=(key,make,kind,name)=>{if(!index.has(key)){const blocks=make();if(!blocks.length)throw Error(name+' is empty');index.set(key,parts.push({name,...encode(blocks,kind,name)})-1)}return index.get(key)}
  const known=name=>{if(!masterOf(name))throw Error('There is no master called '+name);return name}
@@ -79,18 +81,18 @@ export function packMap(map){
  if(rows>packLimits.rows)throw Error('This map has '+rows.toLocaleString('en-GB')+' blocks. The most it can hold is '+packLimits.rows.toLocaleString('en-GB'))
  const net=M.lanes(map),walks=M.walks(map),points=net.lanes.reduce((a,l)=>a+l.points.length,0),start=M.starting(map)
  const head=Buffer.alloc(104)
- ;[0x31575742,1,rows,parts.length,places.length,net.lanes.length,points,map.cars.length,walks.length,net.junctions,places.reduce((a,p)=>a+parts[p.part].doors,0),places.reduce((a,p)=>a+parts[p.part].pairs,0)].forEach((v,i)=>head.writeUInt32LE(v,4*i))
+ ;[0x31575742,1,rows,parts.length,places.length,net.lanes.length,points,cars.length,walks.length,net.junctions,places.reduce((a,p)=>a+parts[p.part].doors,0),places.reduce((a,p)=>a+parts[p.part].pairs,0)].forEach((v,i)=>head.writeUInt32LE(v,4*i))
  ;[start.x,1.69,start.z,start.yaw].forEach((v,i)=>head.writeFloatLE(v,48+4*i));head.writeUInt32LE(map.traffic,64);head.writeUInt32LE(owner,68);head.write(map.name.slice(0,31),72,'latin1')
  const table=(n,size,fill)=>{const b=Buffer.alloc(n*size);for(let i=0;i<n;i++)fill(b,i*size,i);return b}
  const f3=(b,o,v)=>v.forEach((x,i)=>b.writeFloatLE(x,o+4*i))
- let at=104+parts.length*20+places.length*20+net.lanes.length*40+points*12+map.cars.length*32+walks.length*24
+ let at=104+parts.length*20+places.length*20+net.lanes.length*40+points*12+cars.length*32+walks.length*24
  const offsets=parts.map(p=>{const o=at;at+=p.data.length;return o});let first=0
  return {data:Buffer.concat([head,
   table(parts.length,20,(b,o,i)=>[parts[i].rows,parts[i].doors,parts[i].pairs,parts[i].owners,offsets[i]].forEach((v,k)=>b.writeUInt32LE(v,o+4*k))),
   table(places.length,20,(b,o,i)=>{const p=places[i];b.writeUInt32LE(p.part,o);f3(b,o+4,p.p);b.writeUInt32LE((p.owner+(p.turn??0)*1073741824)>>>0,o+16)}),
   table(net.lanes.length,40,(b,o,i)=>{const l=net.lanes[i];b.writeUInt32LE(first,o);b.writeUInt32LE(l.points.length,o+4);b.writeFloatLE(l.length,o+8);b.writeFloatLE(l.speed,o+12);b.writeInt32LE(l.junction,o+16);b.writeInt32LE(l.index??0,o+20);b.writeUInt32LE(l.conflicts??0,o+24);for(let k=0;k<3;k++)b.writeInt32LE(l.ids[k]??-1,o+28+4*k);first+=l.points.length}),
   Buffer.concat(net.lanes.map(l=>table(l.points.length,12,(b,o,i)=>f3(b,o,[l.points[i][0],0,l.points[i][1]])))),
-  table(map.cars.length,32,(b,o,i)=>{const c=map.cars[i],[x,z]=[[0,1],[1,0],[0,-1],[-1,0]][c.turn];f3(b,o,[c.x,0,c.z,x,0,z]);b.writeUInt32LE(c.design,o+24);b.writeUInt32LE(c.color??0xffffffff,o+28)}),
+  table(cars.length,32,(b,o,i)=>{const c=cars[i],[x,z]=[[0,1],[1,0],[0,-1],[-1,0]][c.turn];f3(b,o,[c.x,0,c.z,x,0,z]);b.writeUInt32LE(M.modelOf(c.design),o+24);b.writeUInt32LE(c.color??0xffffffff,o+28)}),
   table(walks.length,24,(b,o,i)=>{const [a,c]=walks[i];f3(b,o,[a[0],.14,a[1],c[0],.14,c[1]])}),
   ...parts.map(p=>p.data)]),
   report:{rows,different:parts.length,places:places.length,buildings:map.buildings.length,stored:parts.reduce((a,p)=>a+p.rows,0),lanes:net.lanes.length}}

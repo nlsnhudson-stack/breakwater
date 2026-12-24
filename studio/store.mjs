@@ -1,8 +1,8 @@
 import {shipPacket} from './ship.mjs'
 import {renderCopy} from './surface-pack.mjs'
 import {excavate,tourData} from './ground.mjs'
-import {packFleet,placeVehicles,saveVehicle,resetVehicle} from './fleet.mjs'
-export {saveVehicle,resetVehicle}
+import {packFleet,placeVehicles,saveVehicle,resetVehicle,newVehicle,removeVehicle,madeList,openMade} from './fleet.mjs'
+export {saveVehicle,resetVehicle,newVehicle,removeVehicle,madeList,openMade}
 import fs from 'node:fs'
 import path from 'node:path'
 import {execFile} from 'node:child_process'
@@ -12,7 +12,7 @@ import {lots} from './bell-recipes.mjs'
 import {axes,xyz,add,sub,bounds,check,project,transact,materials,vector} from './model.mjs'
 import {swung,turnBlock,doorGroups,bellDoors,hingeBell} from './doors.mjs'
 import {learn,masters,masterOf,fold,unfold} from './masters.mjs'
-import {checkMap,starting,bounds as bounds2,testDrive,mapVehicle} from './maps.mjs'
+import {checkMap,starting,bounds as bounds2,testDrive,mapVehicle,setMade} from './maps.mjs'
 import {packMap} from './mappack.mjs'
 const data=fs.readFileSync('assets/bell.bwpack'),count=data.readUInt32LE(),groups=new Map(),owners=[],keys=[],base=4+36*count
 for(let i=0;i<count;i++){
@@ -202,13 +202,12 @@ export function saveMap(m){
  fs.writeFileSync(f+'.tmp',JSON.stringify(m));fs.renameSync(f+'.tmp',f);return f
 }
 // Drive a vehicle as it is on screen now, saved or not.
-export const driveVehicle=d=>playMap(testDrive(d.slot-mapVehicle),d)
+export const driveVehicle=d=>{setMade(madeList());return playMap(testDrive(d.made!==undefined?d.name:d.slot-mapVehicle),d)}
 // Play a map. It loads alone, with no other town in memory.
 export async function playMap(m,vehicle){
  const lock='native/run/studio.lock',f=fs.openSync(lock,'wx')
  try{
-  const {data,report}=packMap(m);fs.writeFileSync('native/run/map.bwworld',data);placeVehicles('native/run')
-  if(vehicle)fs.writeFileSync('native/run/map-vehicle-'+(vehicle.slot-mapVehicle)+'.dat',packFleet(vehicle).out)
+  setMade(madeList());const {data,report}=packMap(m);fs.writeFileSync('native/run/map.bwworld',data);placeVehicles('native/run',undefined,vehicle)
   await promisify(execFile)(path.resolve('native/run/StudioFleet06.exe'),['--map'],{cwd:path.resolve('native/run')})
   return report
  }finally{fs.closeSync(f);fs.unlinkSync(lock)}
@@ -217,7 +216,7 @@ export async function playMap(m,vehicle){
 export async function lookMap(m,tag='map'){
  const lock='native/run/studio.lock',f=fs.openSync(lock,'wx')
  try{
-  const {data,report}=packMap(m),dir='review/'+slug(tag)+'-'+Date.now();fs.mkdirSync(dir)
+  setMade(madeList());const {data,report}=packMap(m),dir='review/'+slug(tag)+'-'+Date.now();fs.mkdirSync(dir)
   const b=bounds2(m),r=Math.min(150,Math.max(b.x1-b.x0,b.z1-b.z0)/2+10),[x,z]=[(b.x0+b.x1)/2,(b.z0+b.z1)/2],s=starting(m),h=1.7
   fs.writeFileSync('native/run/map.bwworld',data);placeVehicles('native/run')
   fs.writeFileSync('native/run/map.views',`map-above 0 ${x-r*.55} ${r*.75} ${z+r*.95} ${x} 0 ${z} .6\nmap-street 0 ${s.x} ${h} ${s.z} ${s.x+Math.sin(s.yaw)*20} ${h+1} ${s.z-Math.cos(s.yaw)*20} .6\n`)

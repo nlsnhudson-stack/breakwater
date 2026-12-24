@@ -12,6 +12,16 @@ export const directions=[[1,0],[0,-1],[-1,0],[0,1]],opposite=d=>(d+2)&3
 export const vehicles=['Hatchback','Saloon','Estate','SUV','Pickup','Van','Minibus','Taxi','London bus','Single-deck bus','Coach','Police car','Ambulance','Fire engine','Sports car','Supercar','Classic car','Convertible','Four by four','Lorry','Tractor','Caravan','Motorhome','Ice cream van','Delivery van','Motorbike','Scooter','Bicycle']
 // Where the map vehicles start in Studio's list of vehicles, ships and planes.
 export const mapVehicle=20,vehiclePaint=['#ffb331','#92304c','#1b775e','#38649b','#c35125','#dcd9c8','#1b849b','#171c24','#c81537','#057b82','#f3e8cb','#f2f6fb','#e4e852','#d92d27','#0a9eaa','#fce234','#5e8f8d','#d94036','#496643','#284692','#419749','#f5efda','#edebe0','#ffdedf','#f69d25','#b82337','#8cced0','#e27a26']
+// Vehicles made in Studio. Each has a name and a number that never changes, and
+// stands after the built-in ones. The shelf is filled in by whoever has files.
+export const madeLimit=40
+let made=[]
+export const setMade=list=>{made=list}
+export const madeVehicles=()=>made
+export const madeOf=design=>typeof design==='string'?made.find(v=>v.name===design):undefined
+export const modelOf=design=>typeof design==='string'?(madeOf(design)?vehicles.length+madeOf(design).number:undefined):design
+export const baseDesign=design=>typeof design==='string'?madeOf(design)?.base??0:design
+export const vehicleName=design=>typeof design==='string'?design:vehicles[design]
 export const mapLimits={span:60,buildings:3000,objects:4000,cars:120,traffic:150}
 const key=(i,j)=>i+','+j,cell=k=>k.split(',').map(Number)
 export const newMap=name=>({name,format:1,kind:'map',roads:{},buildings:[],objects:[],cars:[],traffic:12,ground:'Grass',next:1})
@@ -287,6 +297,7 @@ export function checkMap(m){
   directions.forEach(([x,z],d)=>{if(r.links>>d&1&&!(m.roads[key(i+x,j+z)]?.links>>opposite(d)&1))bad('a road does not join at '+k)})
  }
  const ids=new Set()
+ for(const c of m.cars)if(!(vehicles[c.design]||typeof c.design==='string'&&c.design))bad('a parked vehicle has no design')
  for(const b of [...m.buildings,...m.objects,...m.cars]){if(!num(b.x)||!num(b.z)||![0,1,2,3].includes(b.turn))bad('something has no place');if(ids.has(b.id))bad('two things share a number');ids.add(b.id)}
  if(m.buildings.length>mapLimits.buildings||m.objects.length>mapLimits.objects||m.cars.length>mapLimits.cars)bad('it is too full')
  if(!Number.isInteger(m.traffic)||m.traffic<0||m.traffic>mapLimits.traffic)bad('the traffic must be from 0 to '+mapLimits.traffic)

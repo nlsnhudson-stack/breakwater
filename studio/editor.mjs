@@ -5,6 +5,8 @@ import {builderPanel} from './builder-panel.mjs'
 import {learn,newMaster,openMaster,masterFrom,outdated} from './masters.mjs'
 import {floorPlan} from './plan.mjs'
 import {mapMaker} from './mapmaker.mjs'
+import {vehiclePanel} from './vehicle-panel.mjs'
+import {setMade,madeVehicles,mapVehicle} from './maps.mjs'
 import {inspect,calibration} from './quality.mjs'
 import {presets,forms} from './craft.mjs'
 import {viewport} from './viewport.mjs'
@@ -47,17 +49,17 @@ const vp=viewport($('stage'),(b,shift,point,normal)=>{
 },(by,resize)=>apply({op:resize?'scale':'move',where:q(),by}))
 async function sources(i=source){
  source=i;tabs('sources',['Street','Fleet','Kits','Saved'],i,j=>{$('search').value='';sources(j)})
- library=[initial.catalog,initial.fleet,kits.map((label,id)=>({label,id})),[]][i]
+ library=[initial.catalog,[...initial.fleet,...madeVehicles().map(v=>({label:v.name,made:true,map:true,slot:mapVehicle+v.base}))],kits.map((label,id)=>({label,id})),[]][i]
  if(i===3)library=(await api('list')).map(label=>({id:label,label}))
  showList()
 }
 function showList(){
  $('assets').replaceChildren()
  for(let a of library.filter(a=>a.label.toLowerCase().includes($('search').value.toLowerCase()))){
- let current=source===0?a.owner===doc.owner:source===1?a.slot===doc.slot:a.label===doc.name
- list('assets',a.label,a.count?.toLocaleString()||(['','', '＋','↗'][source]|| (a.air?'AIR':a.map?'MAP':a.car?'CAR':'SHIP')),async()=>{
+ let current=source===0?a.owner===doc.owner:source===1?a.made?a.label===doc.name&&doc.made!==undefined:a.slot===doc.slot&&doc.made===undefined:a.label===doc.name
+ list('assets',a.label,a.count?.toLocaleString()||(['','', '＋','↗'][source]|| (a.air?'AIR':a.made?'YOURS':a.map?'MAP':a.car?'CAR':'SHIP')),async()=>{
  if(!(await mayLeave()))return
- open(source===2?kit(a.id):await api('load',{type:['bell','fleet','kit','saved'][source],id:a.owner??a.slot??a.id}))
+ open(source===2?kit(a.id):await api('load',{type:['bell','fleet','kit','saved'][source],id:a.made?a.label:a.owner??a.slot??a.id}))
  },current,current?'#84e7c8':source===0?'#b99372':source===1?'#88aac5':'#8c91a5')
  }
  if(source===3)btn('Compose Bell Street scene',async()=>{
@@ -114,13 +116,13 @@ function open(d){
 }
 function redraw(fit=false){
  vp.draw(doc,sel,hidden,fit);tree();detail()
- $('title').replaceChildren(el('b',doc.name),document.createTextNode(doc.scene?'Street scene   /   '+doc.scene.length+' owners':doc.masterFor?'Studio  /  Master':doc.plot?'Bell Street  /  Plot '+(doc.plot-62999):doc.owner?'Bell Street  /  '+doc.owner:doc.slot!=null?(doc.slot>=20?'Every map  /  Vehicle':doc.slot<8?'Bell Street  /  Road':(doc.slot>=12&&doc.slot<20)?'Aircraft  /  Mesh nodes':'Marine  /  Shipyard'):'Studio  /  Custom asset'))
+ $('title').replaceChildren(el('b',doc.name),document.createTextNode(doc.scene?'Street scene   /   '+doc.scene.length+' owners':doc.masterFor?'Studio  /  Master':doc.plot?'Bell Street  /  Plot '+(doc.plot-62999):doc.owner?'Bell Street  /  '+doc.owner:doc.slot!=null?(doc.made!==undefined?'Yours  /  Vehicle':doc.slot>=20?'Every map  /  Vehicle':doc.slot<8?'Bell Street  /  Road':(doc.slot>=12&&doc.slot<20)?'Aircraft  /  Mesh nodes':'Marine  /  Shipyard'):'Studio  /  Custom asset'))
  $('info').textContent=doc.blocks.length.toLocaleString()+' blocks　·　'+sel.size.toLocaleString()+' selected　·　'+hidden.size+' hidden　·　'+vp.stats().triangles.toLocaleString()+' triangles'
  $('undo').disabled=!undo.length;$('redo').disabled=!redo.length
 }
 function apply(...cmd){
  try{
- if(doc.slot>=12&&cmd.some(c=>!['move','set','scale','surface'].includes(c.op)))throw Error('Aircraft support node transforms and surface edits only')
+ if(doc.slot>=12&&doc.slot<20&&cmd.some(c=>!['move','set','scale','surface'].includes(c.op)))throw Error('Aircraft support node transforms and surface edits only')
  const next=transact(doc,cmd)
  undo.push(doc);if(undo.length>(doc.blocks.length>5000?10:50))undo.shift()
  redo=[];doc=next.doc;sel=new Set(next.ids);dirty();redraw();status(cmd.length+' operation(s) applied')
@@ -144,8 +146,16 @@ async function saveMaster(){
 }
 async function save(){
  if(doc.masterFor)return saveMaster()
- if(doc.slot>=20){await api('save-vehicle',doc);dirty(false);status('Saved. Every '+doc.name+' on every map is this one now');return true}
+ if(doc.slot>=20){await api('save-vehicle',doc);dirty(false);if(doc.made!==undefined)await shelfOfVehicles();status(doc.made!==undefined?'Saved '+doc.name+'. It is in the list on every map':'Saved. Every '+doc.name+' on every map is this one now');return true}
  doc.name=$('name').value.trim();let f=await api('save',doc);dirty(false);status('Saved '+f);if(source===3)sources();return true
+}
+async function shelfOfVehicles(){setMade(await api('made-vehicles'));if(source===1)await sources()}
+async function createVehicle(name,bare){
+ const d=await api('new-vehicle',{doc,name,bare});await shelfOfVehicles();open(d);mode=6;detail();showList();status(d.name+' is ready. It is in the list of vehicles on every map')
+}
+async function dropVehicle(){
+ const name=doc.name;if(!initial.smoke&&!confirm('Remove '+name+'? Maps leave its space empty. A copy stays in the history folder.'))return
+ setMade(await api('remove-vehicle',name));open(await api('load',{type:'fleet',id:doc.slot}));if(source===1)await sources();status('Removed '+name)
 }
 async function mayLeave(){if(!changed)return true;let a=await api('dialog');return a===0?save():a===1}
 function modal(title){
@@ -167,6 +177,7 @@ function detail(){
  tabs('modes',['Inspect','Make','Build','Shape','Finish','Test','Codex'],order.indexOf(mode),i=>{mode=order[i];detail();$('detail').scrollTop=0})
  let a=$('detail');a.replaceChildren()
  const chosen=picked(),b=chosen[0],set=sel.size?chosen:doc.blocks,box=bounds(set),where=q()
+ if(mode===6&&doc.slot>=20){vehiclePanel(a,{doc,chosen,made:madeVehicles(),status,apply:c=>{const keep=sel;apply(c);if(c.op!=='set'){sel=new Set([...keep].filter(id=>doc.blocks.some(b=>b.id===id)));redraw()}},create:createVehicle,remove:dropVehicle,drive:()=>native('play'),save:()=>save()});return}
  if(mode===6){
   builderPanel(a,{doc,chosen,plots:initial.plots,status,apply:(op,plain)=>{if(op)apply(op);if(plain||!op){sel.clear();redraw()}return doc},library:masterShelf,build:async(plot,spec,link)=>{try{if(!(await mayLeave()))return;open(await api('build',{plot,spec,link}));mode=6;dirty();detail()}catch(e){status(e.message)}}})
   return
@@ -297,10 +308,10 @@ function tests(a){
  })
  selectionButton.id='selection-check'
  hr();title('Native engine')
- line((doc.slot>=12&&doc.slot<20)?'Aircraft node preview over Bell Street. Flight probes and joints retain their original positions.':doc.slot>=20?'There is one '+doc.name+'. Every copy on every map is this one.':doc.slot<8?'Test the selected vehicle in Bell Street.':(doc.slot>=8&&doc.slot<20)?'Inspect this vessel on its native water route.':'Compile a private Bell Street copy with this asset in place.')
+ line((doc.slot>=12&&doc.slot<20)?'Aircraft node preview over Bell Street. Flight probes and joints retain their original positions.':doc.slot>=20?(doc.made!==undefined?doc.name+' is one of your own vehicles.':'There is one '+doc.name+'. Every copy on every map is this one.')+' Weight, power and wheels are in the Make tab.':doc.slot<8?'Test the selected vehicle in Bell Street.':(doc.slot>=8&&doc.slot<20)?'Inspect this vessel on its native water route.':'Compile a private Bell Street copy with this asset in place.')
  if(doc.slot>=20){
  const go=btn('Drive it',()=>native('play'),a,true);go.id='driveVehicle';const keep=btn('Save for every map',()=>save());keep.id='saveVehicle'
- btn('Put the original back',async()=>{if(await mayLeave()){open(await api('reset-vehicle',doc.slot));status('The original '+doc.name+' is back on every map')}})
+ if(doc.made===undefined)btn('Put the original back',async()=>{if(await mayLeave()){open(await api('reset-vehicle',doc.slot));status('The original '+doc.name+' is back on every map')}})
  line('Drive it opens a short test street with this vehicle at the kerb, saved or not.');return
  }
  const select=el('select','');select.className='wide';select.innerHTML=[1280,1600,1920,3840].map(n=>'<option value="'+n+'">'+n+' × '+n*9/16+'</option>').join('');select.value=width;select.onchange=()=>width=+select.value;a.append(select)
@@ -340,7 +351,7 @@ async function native(mode){
 }
 let maker
 click('maps',()=>{
- maker=mapMaker(modal('Map maker'),{api,status,first:maker?.map,openMaster:async name=>{$('modal').close();if(await mayLeave()){open(openMaster(name));mode=6;detail()}},openVehicle:async slot=>{$('modal').close();if(await mayLeave())open(await api('load',{type:'fleet',id:slot}))}})
+ maker=mapMaker(modal('Map maker'),{api,status,first:maker?.map,openMaster:async name=>{$('modal').close();if(await mayLeave()){open(openMaster(name));mode=6;detail()}},openVehicle:async id=>{$('modal').close();if(await mayLeave())open(await api('load',{type:'fleet',id}))}})
 })
 click('plan',()=>{
  const visibleBefore=new Set(hidden),selectionBefore=new Set(sel),oldView=$('view').value
@@ -407,7 +418,7 @@ window.onkeydown=e=>{
  }else vp.walk(k)
 }
 async function init(){
- initial=await api('init');learn(initial.masters);open(initial.doc);await sources()
+ initial=await api('init');learn(initial.masters);setMade(initial.made);open(initial.doc);await sources()
  if(!initial.hidden){
  window.onbeforeunload=e=>{if(changed){e.returnValue=false;mayLeave().then(ok=>{if(ok){dirty(false);window.close()}})}}
  return
@@ -520,10 +531,24 @@ async function mapSmoke(){
  await capture('Map-maker')
  go('down',17,0);go('up',17,0);body.querySelector('#mapFields button').click();await sleep(60);if(doc.masterFor!=='Road straight'||!$('makeCentre'))throw Error('Edit a road master')
  const lines=doc.blocks.length;$('makeCentre').value='None';$('makeCentre').onchange();if(doc.blocks.length>=lines)throw Error('Change a road master')
- changed=false;$('maps').click();await sleep(60);if(maker.map.buildings.length!==full)throw Error('Map kept while editing a master');const go2=(t,x,z)=>{const [clientX,clientY]=maker.at(x,z);$('body').querySelector('#drawing')['onpointer'+t]({clientX,clientY,button:0,pointerId:1})}
+ changed=false;$('maps').click();await sleep(60);if(maker.map.buildings.length!==full)throw Error('Map kept while editing a master');let go2=(t,x,z)=>{const [clientX,clientY]=maker.at(x,z);$('body').querySelector('#drawing')['onpointer'+t]({clientX,clientY,button:0,pointerId:1})}
  {const c=maker.map.cars[0];maker.choose('Select');go2('down',c.x,c.z);go2('up',c.x,c.z);const e=$('body').querySelector('#mapEditVehicle');if(!e)throw Error('Map vehicle settings');e.click();await sleep(120)
- if(doc.slot!==20+c.design||doc.blocks.length<100)throw Error('Edit a map vehicle');await capture('Map-vehicle');$('maps').click();await sleep(60)}
+ if(doc.slot!==20+c.design||doc.blocks.length<100)throw Error('Edit a map vehicle');await capture('Map-vehicle')
+ // Change how it drives, undo it, and make a vehicle of its own from it.
+ mode=6;detail();const put=(id,v)=>{const f=$(id);if(!f)throw Error('Vehicle panel '+id);f.value=v;f.onchange()},tall=()=>Math.max(...doc.blocks.filter(b=>b.zone===20).map(b=>b.p[1])),was=tall(),count=doc.blocks.length
+ put('drive-weight',2.5);if(doc.drive.weight!==2.5)throw Error('Vehicle weight');put('drive-weight',900);if(doc.drive.weight!==2.5||!$('status').textContent.includes('Weight'))throw Error('Vehicle limits')
+ put('driveQuick','Monster truck');if(tall()<was*2)throw Error('Vehicle wheels');$('undo').click();if(tall()!==was)throw Error('Vehicle undo');$('redo').click()
+ $('driveArches').click();if(doc.blocks.length<=count)throw Error('Wheel arches');put('drivePaint','#7a2bd1');vp.frame(doc.blocks,'Orbit');await sleep(120);await capture('Vehicle-maker')
+ $('makeVehicleName').value='Van';$('makeVehicle').click();await sleep(150);if(doc.made!==undefined)throw Error('A name already in use')
+ $('makeVehicleName').value='Big Wheels';$('makeVehicle').click();await sleep(300);if(doc.made!==0||doc.name!=='Big Wheels'||changed)throw Error('Make a vehicle: '+$('status').textContent)
+ apply({op:'add',p:[0,3,0],s:[.6,.3,.6],color:'#ff0000',mat:4,part:'Siren'});if(!$('driveTraffic'))throw Error('Traffic setting');$('driveTraffic').checked=true;$('driveTraffic').onchange();await save();if(!madeVehicles()[0].traffic)throw Error('Save a made vehicle')
+ await sources(1);if(![...$('assets').children].some(b=>b.textContent.includes('Big Wheels')))throw Error('Made vehicle in the list');await sources(0)
+ $('maps').click();await sleep(60);{const b=[...$('body').querySelectorAll('#stock button')];maker.choose('Vehicle');const mine=[...$('body').querySelectorAll('#stock button')].find(b=>b.textContent==='Big Wheels');if(!mine)throw Error('Made vehicle on the map');mine.click();go2=(t,x,z)=>{const [clientX,clientY]=maker.at(x,z);$('body').querySelector('#drawing')['onpointer'+t]({clientX,clientY,button:0,pointerId:1})};go2('down',-17,-4);go2('up',-17,-4);if(maker.map.cars.at(-1).design!=='Big Wheels')throw Error('Park a made vehicle')
+  $('body').querySelector('#mapEditVehicle').click();await sleep(150);if(doc.name!=='Big Wheels')throw Error('Open a made vehicle')}
+ mode=6;detail();$('removeVehicle').click();await sleep(200);if(madeVehicles().length||doc.made!==undefined)throw Error('Remove a made vehicle')
+ $('maps').click();await sleep(60);maker.map.cars.pop()}
  maker.choose('Erase');go2('down',34,0);go2('up',34,0);if(maker.map.roads['2,0'])throw Error('Map maker erase');$('modal').close();await sleep(40)
+ for(let i=0;i<20&&$('modal').classList.contains('mapping');i++)await sleep(50)
  if($('modal').classList.contains('mapping'))throw Error('Map maker closing')
 }
 if(initial.smoke&&initial.mapsOnly){await mapSmoke();await api('complete',{maps:true,results})}

@@ -1,4 +1,4 @@
-import {vehiclePaint} from './maps.mjs'
+import {bodyPaint} from './vehicles.mjs'
 import {compile,streetLimit} from './store.mjs'
 import {packFleet} from './fleet.mjs'
 import {packAir} from './air.mjs'
@@ -53,7 +53,7 @@ export function streetDelta(base,prev,next){
 
 // The preview has eight stands for road vehicles. A map vehicle borrows the
 // first, with its own paint written in where the design leaves it open.
-const painted=doc=>({...doc,blocks:doc.blocks.map(b=>b.color==='#000000'?{...b,color:vehiclePaint[doc.slot-20]}:b)})
+const painted=doc=>({...doc,blocks:doc.blocks.map(b=>b.color==='#000000'?{...b,color:bodyPaint(doc)}:b)})
 export function rigData(doc){
  const slot=doc.slot
  if(!Number.isInteger(slot)||slot<0||slot>=48)throw Error('Unknown rig')

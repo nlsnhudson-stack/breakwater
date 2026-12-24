@@ -1,12 +1,14 @@
 const {app,BrowserWindow,ipcMain,dialog,shell}=require('electron'),fs=require('fs'),path=require('path')
 process.chdir(__dirname)
+// Checks keep their vehicles away from the real shelf.
+if(process.argv.includes('--smoke'))process.env.STUDIO_VEHICLES=require('node:fs').mkdtempSync(require('node:path').join(require('node:os').tmpdir(),'bw-shelf-'))
 const livecheck=process.argv.includes('--check-live')
 const hidden=livecheck||process.argv.includes('--review')||process.argv.includes('--smoke')
 app.setPath('userData',path.resolve(hidden?'cache/check':'cache/editor'))
 app.commandLine.appendSwitch('disable-background-timer-throttling')
 if(!hidden&&!app.requestSingleInstanceLock())app.quit()
 else app.whenReady().then(async()=>{
- const {openProject,loadMasters,saveMaster,usedBy,save,freshen,exportAsset,catalog,loadBell,slug,run,listMaps,loadMap,saveMap,playMap,lookMap,saveVehicle,resetVehicle,driveVehicle,suites,plots,buildOn,originalOf}=await import('./store.mjs'),{openFleet,fleet,packFleet}=await import('./fleet.mjs')
+ const {openProject,loadMasters,saveMaster,usedBy,save,freshen,exportAsset,catalog,loadBell,slug,run,listMaps,loadMap,saveMap,playMap,lookMap,saveVehicle,resetVehicle,driveVehicle,newVehicle,removeVehicle,madeList,openMade,suites,plots,buildOn,originalOf}=await import('./store.mjs'),{openFleet,fleet,packFleet}=await import('./fleet.mjs')
  const {NativeView}=await import('./native-view.mjs'),live=new NativeView()
  app.on('before-quit',()=>live.close())
  let win=new BrowserWindow({width:1540,height:948,minWidth:1090,minHeight:710,show:false,backgroundColor:'#17191e',title:'Breakwater Studio',webPreferences:{preload:path.join(__dirname,'preload.cjs'),contextIsolation:true,nodeIntegration:false,sandbox:true,backgroundThrottling:false}})
@@ -40,8 +42,8 @@ else app.whenReady().then(async()=>{
  case 'masters':return loadMasters()
  case 'save-master':return saveMaster(arg.master,arg.fresh)
  case 'used-by':return usedBy(arg)
- case 'init':return {masters:loadMasters(),livecheck,plots,catalog,fleet,suites,hidden,smoke:process.argv.includes('--smoke'),mapsOnly:process.argv.includes('--maps-only'),integration:process.argv.includes('--integration'),doc:docPath?openProject('projects/'+slug(docPath)+'.bwproject'):loadBell(livecheck?63001:63148)}
- case 'load':return arg.type==='bell'?loadBell(arg.id):arg.type==='fleet'?openFleet(arg.id):openProject('projects/'+slug(arg.id)+'.bwproject')
+ case 'init':return {made:madeList(),masters:loadMasters(),livecheck,plots,catalog,fleet,suites,hidden,smoke:process.argv.includes('--smoke'),mapsOnly:process.argv.includes('--maps-only'),integration:process.argv.includes('--integration'),doc:docPath?openProject('projects/'+slug(docPath)+'.bwproject'):loadBell(livecheck?63001:63148)}
+ case 'load':return arg.type==='bell'?loadBell(arg.id):arg.type==='fleet'?(typeof arg.id==='string'?openMade(arg.id):openFleet(arg.id)):openProject('projects/'+slug(arg.id)+'.bwproject')
  case 'build':return buildOn(arg.plot,arg.spec,undefined,arg.link)
  case 'list':return fs.readdirSync('projects').filter(f=>f.endsWith('.bwproject')).map(f=>f.slice(0,-10))
  case 'save':return save(arg)
@@ -51,6 +53,9 @@ else app.whenReady().then(async()=>{
  case 'play-map':return playMap(arg)
  case 'save-vehicle':return saveVehicle(arg)
  case 'reset-vehicle':return resetVehicle(arg)
+ case 'new-vehicle':return newVehicle(arg.doc,arg.name,arg.bare)
+ case 'remove-vehicle':return removeVehicle(arg)
+ case 'made-vehicles':return madeList()
  case 'drive-vehicle':return driveVehicle(arg)
  case 'look-map':{live.close();const r=await lookMap(arg.map);return {...r,pic:r.pics[0]+'?'+Date.now(),street:r.pics[1]}}
  case 'components':return fs.existsSync('library/parts')?fs.readdirSync('library/parts').filter(x=>x.endsWith('.json')).map(x=>x.slice(0,-5)):[]

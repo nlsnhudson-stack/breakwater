@@ -59,6 +59,7 @@ static void transfer(V velocity,V after,V arm){
 }
 #include "mersey_cars_routes.inc"
 #include "world_traffic.inc"
+#include "map_vehicles.inc"
 static void streetSlideCars(float dt){
  if(merseyMode)HavenTraffic::step(dt);
  if(mapMode)WorldTraffic::step(dt);

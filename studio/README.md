@@ -55,13 +55,24 @@ Maps are kept in `maps`, with older versions in its `history` folder. A map hold
 
 ## Vehicles on maps
 
-There are 28 vehicles, and one of each. Every London bus on every map is the same London bus. They are in **Fleet**, marked MAP, or select a parked one on a map and choose **Edit this vehicle**.
+There are 28 built-in vehicles, and one of each. Every London bus on every map is the same London bus. They are in **Fleet**, marked MAP, or select a parked one on a map and choose **Edit this vehicle**.
 
 - **Test → Save for every map** makes your version the one all maps use. **Put the original back** undoes that. Older versions stay in `library/vehicles/history`.
 - **Test → Drive it** opens a short test street with the vehicle at the kerb, saved or not. Press E to get in.
 - On a map a vehicle goes through what it hits. Each thing it breaks costs some speed. A light car notices a wall more than a bus does, and with the throttle down nothing stops it dead or throws it back.
 - Vehicles that are hit are shunted out of the way, through a wall if need be. Panels, glass and wheels come off, engines catch fire, and enough damage finishes a vehicle.
-- Editing changes a vehicle's shape and colours. Its weight, power and wheel positions stay as they are.
+- **Make** sets how it drives: weight, power, top speed, grip, steering and strength. Power is shared out over the weight, so a heavier vehicle with the same engine is slower but pushes harder.
+- **Make → Wheels** moves the axles and changes the size and width of the wheels. The wheel blocks move with them. **Cut the body clear of the wheels** opens the arches. **Body height** lifts the body, and the driver goes with it.
+- Select blocks and choose what they **belong to**, such as the bonnet or a door. That decides what comes off with them in a crash. New blocks join the nearest part by themselves.
+
+### Vehicles of your own
+
+**Make → Copy this one** starts a new vehicle from the one on screen. **Bare chassis** leaves only the floor, engine, seats and wheels to build on. You can have 40. They are listed under **Fleet** as YOURS, in the Map maker under **Vehicle**, and in play under **M → Your own vehicles**. Tick **Drives around in traffic** to meet them on the road.
+
+- A vehicle keeps the sound, and the way you sit in it, of the one it started from.
+- Four wheels, or two if it started as a bike. More axles can be drawn on but do not turn or carry weight.
+- **Remove** leaves an empty space on maps that used it. The file goes to `library/vehicles/history`.
+- They are kept in `library/vehicles/made`. Studio hands them to the engine each time a map starts.
 
 Bell Street keeps its own, heavier handling.
 

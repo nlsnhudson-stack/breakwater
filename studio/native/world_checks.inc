@@ -134,6 +134,43 @@ static Ram ram(int slot,V at,V dir,float speed,int ticks,const char* shot=nullpt
  for(int i=streetFirst;i<havenFirstRow;i++)r.broken+=removed[i]!=0;
  r.broken-=before;r.dist=far;r.after=user.v;r.wear=wheelState.panel.wear;r.off=wheelState.panel.disabled;return r;
 }
+// Vehicles that were changed or made in Studio. Each is chosen from its page,
+// driven flat out, driven through a house, and saved in the wreckage.
+static void mapMade(){
+ using namespace Menu;mapStart();funCarMode=true;int errors=0,tried=0;
+ int kinds[Cars06::merseyModels+Cars06::maxMade]={},moving=0;
+ for(int s=0;s<Cars06::merseySlots;s++){kinds[Cars06::slotModel[s]]++;if(WorldTraffic::role[s]<=WorldTraffic::Moving&&Cars06::slotModel[s]>=Cars06::merseyModels)++moving;}
+ V door{},way{};for(U i=0;i<World::head.places;i++){int o=World::ownerAt(i);auto& p=World::parts[World::places[i].part];if(!Phys::StreetBreak::building(o)||p.rows>3500)continue;
+  door=streetOrigin+World::places[i].p;door.y=0;way=-World::turned({0,0,1},World::places[i].owner>>30);break;}
+ V side={-way.z,0,way.x};
+ auto clean=[&]{numEdits=0;replay=false;user.mode=0;clearWorld();visitStreet();consume();for(int i=0;i<Cars06::merseySlots;i++)Actors::states[Actors::nRoad+i].hidden=true;};
+ auto drive=[&](int c,V p,V dir,float v){
+  user.mode=0;user.eye=p+V{0,1.7f,0};user.yaw=atan2f(dir.x,-dir.z);check(WorldTraffic::bring(c),"Room for a made vehicle");StreetMotor::board(c);
+  check(user.mode==2&&motorChoice==Road::choices+c,"Made vehicle driver");user.eye=p+V{0,1.132f,0};user.yaw=atan2f(dir.x,-dir.z);user.v=v;tick();eventCount=0;};
+ frame(getCamera(),"made-street");
+ madePage=1;open(MAP);HavenQA::menuShot("made-page");
+ for(int c=0;c<Cars06::merseyModels+Cars06::maxMade;c++){
+  if(!Cars06::known[c]||(c<Cars06::merseyModels&&c!=0&&c!=7&&c<25))continue;
+  ++tried;const auto& t=Coach::Street::merseyTune(Cars06::merseyFirst+c);auto& p=Coach::Street::plan(Cars06::merseyFirst+c);bool bike=Cars06::bike(Cars06::merseyFirst+c);
+  user.mode=0;clearWorld();visitStreet();consume();madePage=c>=Cars06::merseyModels;open(MAP);HavenQA::clickMenu(MAP_CAR+c);bool picked=page==NONE&&user.mode==2&&motorChoice==Road::choices+c;
+  // Two seconds flat out down the road, then a look from the side.
+  clean();V at=streetOrigin+V{-46,0,2.1f},x={1,0,0};drive(c,at,x,0);double worst=0;float dip=0;
+  for(int k=0;k<120;k++){double w=now();travel(1.f/60,1,0,false,false);tick();eventCount=0;worst=mx(float(worst),float(1000*(now()-w)));dip=mx(dip,ab(wheelState.tyres.heave));}
+  float quick=user.v;V ground=user.eye-V{0,1.12f,0};char name[40];sprintf(name,"made%d",c);
+  Camera cam=look(ground+x*(p.l+2.4f)+V{0,p.roof*.6f+.7f,p.l*1.1f+3.4f},ground+V{0,p.roof*.45f,0});cam.tanHalfY=.5f;frame(cam,name);
+  carCab06=true;Camera seat=getCamera();sprintf(name,"cab%d",c);frame(seat,name);carCab06=false;
+  float eye=seat.eye.y-ground.y;
+  // Through a house, and back again from a save.
+  clean();drive(c,door-way*(p.l+4)+side*.9f,way,14);V from=user.eye;float back=0,far=0;
+  for(int k=0;k<200;k++){travel(1.f/60,1,0,false,false);tick();Phys::blend=1;Render::GPU::impacts(events,eventCount,drawTime());eventCount=0;float d=dot(user.eye-from,way);far=mx(far,d);back=mx(back,far-d);}
+  U hash=stateHash();int ticks=simTick,count=numEdits;V stop=user.eye;save();replayStart(true,true);bool began=replay;for(int j=0;j<=ticks+1&&replay;j++){tick();eventCount=0;}
+  bool same=began&&!replay&&hash==stateHash()&&count==numEdits&&motorChoice==Road::choices+c&&len(user.eye-stop)<.001f;
+  bool ok=picked&&quick>1.5f&&quick<=t.limit+.5f&&(bike||far>12)&&back<.12f&&same&&dip<.6f&&eye>.3f;errors+=!ok;
+  logline("MAP MADE %s %s model=%d base=%d mass=%.2f pull=%.1f after2s=%.1f house=%.1f back=%.2f end=%.1f wear=%.2f eye=%.2f picked=%d restored=%d worst=%.1fms",ok?"PASS":"FAIL",t.name,c,Cars06::modelBase[c],t.mass,t.power,quick,far,back,user.v,wheelState.panel.wear,eye,int(picked),int(same),worst);
+ }
+ int parked=0;for(U i=0;i<World::head.parked;i++)parked+=World::parked[i].design>=U(Cars06::merseyModels);
+ logline("MAP MADE %s tried=%d errors=%d parked=%d moving=%d monsters=%d",errors||!moving?"FAIL":"PASS",tried,errors,parked,moving,kinds[Cars06::merseyModels]);
+}
 static void mapCars(){
  mapStart();funCarMode=true;int errors=0;
  // Two house fronts, found from the map itself.

@@ -2,7 +2,7 @@ namespace Live::Menu {
 using namespace Type;
 #include "shops.inc"
 enum Page {NONE,HOME,PAUSE,KIT,HELP,SETTINGS,MAP,SHOPS,CONFIRM,WHEEL,DIRECTORY,ARRIVALS,LONDON_STARTS,SHIPS};
-enum Action {GO=1,PREV,NEXT,TOGGLE,OPTIONS,GUIDE,EXIT,BACK,RESUME,SANDBOX,ATLAS,SAVE,LOAD,REPLAY,RESET,TITLE,DAY,SUNSET,NIGHT,FULL,HUD,INVERT,SENSE,WEATHER,SLOW,ACCEPT,VISIT,UP,DOWN,DEMO,BOARD1,BOARD2,PILOT1,PILOT2,SANTA,FLYBY,PLAYER1,PLAYER2,TRAFFIC,FORMATION,ORIGIN1,NEAR1,AIR1,ORIGIN2,NEAR2,AIR2,MERGE_T,LAYERS_T,GPUCULL_T,STREAM_T,LIFE_T,FIRE_T,CARS_T,SAVE_T,BELL,WINTERBOURNE,FIELD,FUN_CAR_T,START=60,WEAPON=70,CAR=90,FLY=100,PLACE=110,SHOP=200,YORK=1000000,HAVEN=1000010,CATALOGUE,TABGROUP=1000020,LESSPAGE=1000030,MOREPAGE,DEST=1000100,START_HAVEN=1000250,CHOOSE_HAVEN,ARRIVE=1000260,CHOOSE_LONDON=1000300,LONDON_LOT,THAMES_HELM=1000310,SHIP_LIST=1000330,SHIP_START=1000340,MAP_CAR=1000400};
+enum Action {GO=1,PREV,NEXT,TOGGLE,OPTIONS,GUIDE,EXIT,BACK,RESUME,SANDBOX,ATLAS,SAVE,LOAD,REPLAY,RESET,TITLE,DAY,SUNSET,NIGHT,FULL,HUD,INVERT,SENSE,WEATHER,SLOW,ACCEPT,VISIT,UP,DOWN,DEMO,BOARD1,BOARD2,PILOT1,PILOT2,SANTA,FLYBY,PLAYER1,PLAYER2,TRAFFIC,FORMATION,ORIGIN1,NEAR1,AIR1,ORIGIN2,NEAR2,AIR2,MERGE_T,LAYERS_T,GPUCULL_T,STREAM_T,LIFE_T,FIRE_T,CARS_T,SAVE_T,BELL,WINTERBOURNE,FIELD,FUN_CAR_T,START=60,WEAPON=70,CAR=90,FLY=100,PLACE=110,SHOP=200,YORK=1000000,HAVEN=1000010,CATALOGUE,TABGROUP=1000020,LESSPAGE=1000030,MOREPAGE,DEST=1000100,START_HAVEN=1000250,CHOOSE_HAVEN,ARRIVE=1000260,CHOOSE_LONDON=1000300,LONDON_LOT,THAMES_HELM=1000310,SHIP_LIST=1000330,SHIP_START=1000340,MAP_CAR=1000400,MAP_MADE=1000500};
 static_assert(FUN_CAR_T<START);
 int page,stack[8],depth,choice=2,start=0,question,offset;
 bool titleMode,guestMap06;int launchFor;
@@ -10,6 +10,7 @@ static int owner;
 bool localPanel(){return split&&page&&!titleMode&&!replay;}
 bool blocks(int seat){return page&&(!localPanel()||seat==owner);}
 constexpr U paper=0xfff8e9,pale=0xc7dbeb,fire=0xff6a30,peach=0xff995e,ink=0x0b1925;
+static int madePage;static bool anyMade(){for(int i=0;i<Cars06::maxMade;i++)if(Cars06::known[Cars06::merseyModels+i])return true;return false;}
 static const char* carLabel(int i){return i==Cars06::DoubleDeck?"London bus":Coach::Street::merseyTune(Cars06::merseyFirst+i).name;}
 const char* cars[]={"Sports","Black cab","Estate","SUV","Saloon","Coupe","Van","Police","Bus"};
 const char* starts[]={"Approach","Runway","City flyby","Landing","On foot","Drive"};
@@ -171,7 +172,8 @@ static int homeAction(){
 }
 void act(int id){
  // A Studio map has one town and no way to the old ones.
- if(mapMode&&id>=MAP_CAR&&id<MAP_CAR+Cars06::merseyModels){if(localPanel()&&owner)return;streetSelectCar(id-MAP_CAR);open(NONE);return;}
+ if(mapMode&&id>=MAP_CAR&&id<MAP_CAR+Cars06::merseyModels+Cars06::maxMade){if(localPanel()&&owner)return;streetSelectCar(id-MAP_CAR);open(NONE);return;}
+ if(mapMode&&id==MAP_MADE){madePage=!madePage;return;}
  if(mapMode&&(id==VISIT||id==CATALOGUE||id==SHIP_LIST||id==CHOOSE_LONDON||id==LONDON_LOT||id==GO||id==START_HAVEN||id==CHOOSE_HAVEN||id==HAVEN||id==BELL||id==WINTERBOURNE||id==FIELD||
    (id>=SHIP_START&&id<SHIP_START+6)||(id>=THAMES_HELM&&id<THAMES_HELM+9)||(id>=ARRIVE&&id<ARRIVE+nArrivals)||
    (id>=DEST&&id<DEST+116)||(id>=YORK&&id<YORK+6)||(id>=PLACE&&id<FLY&&id<PLACE+12)||id>=SHOP)){
@@ -543,8 +545,12 @@ void panel(){
   text(x,y+688,"R1 / RB   Wheel      Triangle / Y   Damage",15,pale,MONO);
  }else if(page==MAP&&mapMode){
   text(x,y+150,"01   /   GET INTO A VEHICLE",16,peach,MONO);
-  for(int i=0;i<Cars06::merseyModels;i++)button(MAP_CAR+i,x+(i%4)*188,y+173+i/4*55,180,46,carLabel(i),motorChoice==Road::choices+i,false,19);
+  bool mine=madePage&&anyMade();int cell=0;
+  for(int i=mine?Cars06::merseyModels:0;i<(mine?Cars06::merseyModels+Cars06::maxMade:Cars06::merseyModels);i++)if(Cars06::known[i]){
+   const int at=cell++,tall=mine?39:55;button(MAP_CAR+i,x+(at%4)*188,y+173+at/4*tall,180,tall-7,carLabel(i),motorChoice==Road::choices+i,false,19);
+  }
   button(BELL,x,y+584,242,46,"Back to the start");
+  if(anyMade())button(MAP_MADE,x+251,y+584,242,46,mine?"Standard vehicles":"Your own vehicles");
  }else if(page==MAP){
   text(x,y+150,guestMap06?"01   /   P2 TRAVEL":"01   /   LONDON STOPS",16,peach,MONO);
   for(int i=0;i<12;i++)button(PLACE+i,x+(i%3)*251,y+173+i/3*73,242,62,places[i]);

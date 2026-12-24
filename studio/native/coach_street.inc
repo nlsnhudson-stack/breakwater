@@ -20,13 +20,15 @@ constexpr Plan fleet[]={
 };
 #include "mersey_cars.inc"
 static const Plan& plan(U k){if(Cars06::mersey(k))return MerseyCars::city.cars[k-Cars06::merseyFirst];for(auto& p:fleet)if(p.kind==k)return p;return fleet[4];}
-static float eyeY(const Plan& p){
+static float seatRise(const Plan& p){int m=Cars06::drawn?Cars06::model(p.kind):-1;return m<0?0:Cars06::seatLift[m];}
+static float seatY(const Plan& p){
  int d=Cars06::design(p.kind);
  if(d==Cars06::Tractor)return 2.10f;
  if(Cars06::bike(p.kind))return p.belt+.70f;
  if(Cars06::bus(p.kind))return p.belt+.65f;
  if(d>=0)return p.belt+mn(.57f,.55f*(p.roof-p.belt));
  return p.kind==1?1.73f:p.belt+(p.kind==3?.48f:.53f*(p.roof-p.belt));}
+static float eyeY(const Plan& p){return seatY(p)+seatRise(p);}
 enum {Boot=0,Cabin=1,RearL=2,RearR=3,DoorL=4,DoorR=5,Floor=6,Roof=7,
       Bonnet=8,Engine=9,RearGlass=10,Windshield=11,BackL=12,BackR=13,PaneL=14,PaneR=15,Wheel=20};
 constexpr U trim=0x161d27,rubber=0x17181d,black=0x0b111b,alloy=0xc9d3d4,steel=0x56616b,
@@ -466,7 +468,7 @@ void Cells::prepare(int type){
  if(type<9||type>=modelCount||bank[type].source.n)return;
  if(type>=18){
   auto& t=plan(Cars06::merseyFirst+type-18);
-  int base=18+Cars06::design(t.kind);
+  int base=18+Cars06::model(t.kind);
   if(base==type){
    Builder b={t,type};b.body();auto& items=bank[type].source;char name[48];
    if(opt("--studio-fleet")){
@@ -482,7 +484,7 @@ void Cells::prepare(int type){
      for(int i=0;i<n;i++){auto& s=items[i];if(U(s.zone)>=24)fail("Car zone");
       shell.zone[s.zone].add({s.p,s.bounds(),s.ink});shell.available|=1u<<s.zone;}
      logline("MAP VEHICLE design=%d parts=%d",type-18,n);
-    }
+    }else if(type-18>=Cars06::merseyModels)fail("Made vehicle missing");
    }
   }
   else{
@@ -530,7 +532,7 @@ static void uploadModel(int id){
 static int drawType(U kind){
  int id=streetType(kind);
  if(!Cars06::mersey(kind))return id;
- int base=18+Cars06::design(kind);
+ int base=18+Cars06::model(kind);
  if(base!=id&&!cutAway(id)&&!cutAway(base))return base;
  if(!cars[id].vao)uploadModel(id);
  return id;
@@ -540,6 +542,7 @@ static void init(){
  for(auto& t:fleet)uploadModel(streetType(t.kind));
  if(cityFleet()){
   for(int i=0;i<Cars06::merseyModels;i++)uploadModel(18+i);
+  if(Cars06::drawn)for(int i=Cars06::merseyModels;i<Cars06::merseyModels+Cars06::maxMade;i++)if(Cars06::known[i])uploadModel(18+i);
   for(int i=Cars06::merseyModels;i<Cars06::merseySlots;i++)Cells::prepare(18+i);
  }
  BindVertexArray(0);BindBuffer(ARRAY,0);

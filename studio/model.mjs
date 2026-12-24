@@ -4,6 +4,7 @@ import {applySurface,validateSurface} from './workshop.mjs'
 import {architecture,stairwell} from './architecture.mjs'
 import {construct,normal} from './construct.mjs'
 import {masterOf,specOf,pieces,toProject,handEdits,ownKeys} from './masters.mjs'
+import {setDrive,wheelArches,checkDrive} from './vehicles.mjs'
 import {makeComponent,finish,bevel,optimise,sculpt} from './craft.mjs'
 export const materials=['Concrete','Earth','Asphalt','Brick','Steel','Glass','Wood','Prop','Foliage']
 export const palette=['#97948c','#785838','#414651','#ae553c','#30404a','#93d9de','#bc8251','#fff4d0','#537940']
@@ -27,6 +28,7 @@ export const limit=400000
 export function check(d){
  if(d.format!==1||!Array.isArray(d.blocks)||d.blocks.length>limit||!vector(d.origin)||typeof d.name!=='string')throw Error('Invalid project header')
  if(d.ship!==undefined){if(d.slot!==10||!d.ship)throw Error('Invalid ship project');validateShip(d.ship)}
+ if(d.drive!==undefined)checkDrive(d)
  const ids=new Set()
  for(let b of d.blocks){
  if(!vector(b.p)||!vector(b.s)||b.s.some(v=>v<=0||v>500)||b.p.some(v=>Math.abs(v)>500)||!Number.isInteger(b.mat)||!materials[b.mat]||!/^#[0-9a-f]{6}$/i.test(b.color)||typeof b.part!=='string'||typeof b.id!=='string'||ids.has(b.id))throw Error('Invalid or duplicate block '+b.id)
@@ -64,7 +66,9 @@ export function transact(src,commands){
  if(rows.length){const own=new Map(rows.map(b=>[b,{...b,p:[...b.p],s:[...b.s]}]));swap(own);rows=rows.map(b=>own.get(b))}
  last=[];entry=d.next
  const block=(p,s)=>put({p,s,mat:cmd.mat??4,color:cmd.color??palette[cmd.mat??4],part:cmd.part||'Structure',owner:cmd.owner,...(cmd.lamp?{lamp:true}:{}),...(Number.isInteger(cmd.floor)?{level:cmd.floor,floor:Math.max(0,cmd.floor)}:{})})
- if(d.slot>=12&&!['move','set','scale','surface'].includes(op))throw Error('Aircraft topology is fixed')
+ if(d.slot>=12&&d.slot<20&&!['move','set','scale','surface'].includes(op))throw Error('Aircraft topology is fixed')
+ if(op==='drive'){const next=setDrive(d,cmd.set);d.drive=next.drive;d.blocks=next.blocks;continue}
+ if(op==='arches'){const {doc:next,cut}=wheelArches(d);if(!cut)throw Error('The wheels already turn freely');d.blocks=next.blocks;d.next=next.next;continue}
  if(op==='ship'&&d.ship){d.ship=validateShip({...d.ship,...cmd.settings});continue}
  if(op==='detail'){
  if(!rows.length)throw Error('Select one or more blocks')

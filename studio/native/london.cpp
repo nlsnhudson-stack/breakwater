@@ -677,7 +677,7 @@ void play(){
 #include "world_checks.inc"
 extern "C" void mainCRTStartup(){
  initApp();double load=now();isTest=opt("--test")!=nullptr;
- StudioSurface::load();StudioShip::load();Jobs::init();screen();mapMode=opt("--map")!=nullptr;loadCity();Details::setup();if(!mapMode)ClutterHouses::prepare();Visibility06::prepare();Terrain::init();Phys::init();Actors::init();if(!Render::init())fail("renderer");Type::init();Coach::init();Coach::Street::init();Live::Road::streetSetup();Live::londonCarSeeds();if(!Flight::init())fail("Aircraft data");Audio::init();Flight::reset();Holiday::reset(false);
+ StudioSurface::load();StudioShip::load();Jobs::init();screen();mapMode=opt("--map")!=nullptr;loadCity();if(mapMode)Live::MapVehicles::open();Details::setup();if(!mapMode)ClutterHouses::prepare();Visibility06::prepare();Terrain::init();Phys::init();Actors::init();if(!Render::init())fail("renderer");Type::init();Coach::init();Coach::Street::init();Live::Road::streetSetup();Live::londonCarSeeds();if(!Flight::init())fail("Aircraft data");Audio::init();Flight::reset();Holiday::reset(false);
  if(opt("--split"))toggleSplit();
  logline("READY load_ms %.2f",1000*(now()-load));
 #ifdef TEST_NATIVE06
@@ -790,6 +790,7 @@ extern "C" void mainCRTStartup(){
  }
  else if(opt("--map-check"))BellQA::mapCheck();
  else if(opt("--map-cars"))BellQA::mapCars();
+ else if(opt("--map-made"))BellQA::mapMade();
  else if(opt("--map-shots"))BellQA::mapShots();
  else if(opt("--studio-tour")){
   BellQA::start();Menu::act(Menu::DAY);

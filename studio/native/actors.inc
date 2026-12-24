@@ -1231,6 +1231,7 @@ static void havenDriver(Model m,U k,float metres){
  bool bus=Cars06::bus(k);
  float seat=plan.seat,z=bike?0.f:bus?.535f:.407f;
  float y=bike?plan.belt+.054f:bus?(Cars06::design(k)==Cars06::CoachBus?1.23f:.95f):plan.belt*.559f+.07f;
+ y+=Coach::Street::seatRise(plan);
  float shoulder=bike?.173f:.016f;
  U coat=pedal?0xffbe3c:bike?0x273c55:bus?0x304362:0x414b55,skin=0xc78355;
  m.damage=nullptr;
