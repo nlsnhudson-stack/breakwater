@@ -31,7 +31,7 @@ const trampoline=recipe('go kart',true,(f,{seed=1}={})=>{const c=gay[seed%5];f.b
 const promRail=recipe('promenade rail',false,(f,{l=10}={})=>{const c=0x4f8f94,n=Math.round(l/1.7);for(let i=0;i<=n;i++){f.b(i*l/n-l/2,-.1,0,.14,1.2,.14,c,metal);f.b(i*l/n-l/2,1.1,0,.2,.12,.2,tint(c,14),metal)}for(const y of [.3,.65,1])f.b(0,y,0,l,.06,.06,c,metal)})
 export const fair={
  promRail:O('Beach','Promenade rail',promRail,{l:10},{range:{l:[2,16,1]}}),
- pierDeck:O('Pier','Pier deck',pierDeck,{w:14,l:12,ends:0},{range:{w:[8,28,1],l:[6,16,1],ends:[-1,1,1]}}),helter:O('Fairground','Helter skelter',skelter),bigWheel:O('Fairground','Big wheel',wheel,{r:13},{range:{r:[8,13,1]}}),carousel:O('Fairground','Carousel',carousel),dodgems:O('Fairground','Dodgems',dodgems),fairStall:O('Fairground','Fair stall',stall),booth:O('Fairground','Ticket booth',booth),kart:O('Fairground','Go kart',trampoline),
+ pierDeck:O('Pier','Pier deck',pierDeck,{w:14,l:12,ends:0},{range:{w:[8,28,1],l:[6,16,1],ends:[-1,1,1]}}),helter:O('Fairground','Helter skelter',skelter),bigWheel:O('Fairground','Big wheel',wheel,{r:13},{range:{r:[8,14,1]}}),carousel:O('Fairground','Carousel',carousel),dodgems:O('Fairground','Dodgems',dodgems),fairStall:O('Fairground','Fair stall',stall),booth:O('Fairground','Ticket booth',booth),kart:O('Fairground','Go kart',trampoline),
  staticCaravan:O('Holiday','Static caravan',caravan),tent:O('Holiday','Tent',tent),golf:O('Holiday','Crazy golf hole',golf),pool:O('Holiday','Paddling pool',pool),palm:O('Trees','Palm tree',palm,{h:6},{range:{h:[4,9,1]}}),
- grandstand:O('Sport','Grandstand',stand,{w:20},{range:{w:[10,30,2]}}),floodlight:O('Sport','Floodlight',flood,{h:22},{range:{h:[12,27,1]}}),dugout:O('Sport','Dugout',dugout)
+ grandstand:O('Sport','Grandstand',stand,{w:20},{colour:true,range:{w:[10,30,2]}}),floodlight:O('Sport','Floodlight',flood,{h:22},{range:{h:[12,27,1]}}),dugout:O('Sport','Dugout',dugout)
 }

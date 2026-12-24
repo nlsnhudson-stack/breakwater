@@ -80,7 +80,7 @@ export function dressStreets(map){
        else if(h%7<2)put('Bin bags',...x(.6),b.turn,{seed:h%5+1})
        if((h>>4)%3!==0||eats.test(title))put('Pavement board',...x(1.15,U*.45),tangent,{seed:(h>>6)%8})
        if(take.test(title))put('Delivery moped',...at(t.half+.75),toward(p.tx*side,p.tz*side),{seed:h%4})
-       if((h>>9)%19===0&&t.band>=3)put('Scaffolding',...wall(0,-.42),b.turn,{seed:h%3,w:Math.max(4,Math.round(w-.6))},{gap:-.1})
+       if((h>>9)%19===0&&t.band>=3)put('Scaffolding',...wall(0,-.42),b.turn,{seed:h%3,w:Math.min(12,Math.max(4,Math.round(w-.6)))},{gap:-.1})
       }else if(zone==='home'){done.add(b.id)
        const U2=door>0?-1:1
        if(binDay&&(h>>3)%4!==0||front<1.6&&(h>>3)%3===0){if(put('Wheelie bins',...wall(U2*(w/2-1.35),-.42),b.turn,{seed:h%6+1}))bins++}
@@ -108,7 +108,7 @@ export function dressStreets(map){
     }
    }}
  }
- function scaffold(b,h,w,front,wall){const box=[wall(-w/2,front-2.2),wall(w/2,front)],b0=[Math.min(box[0][0],box[1][0]),Math.min(box[0][1],box[1][1]),Math.max(box[0][0],box[1][0]),Math.max(box[0][1],box[1][1])];map.objects=map.objects.filter(o=>o.x<b0[0]||o.x>b0[2]||o.z<b0[1]||o.z>b0[3]);put('Scaffolding',...wall(0,front-.75),b.turn,{seed:h%3,w:Math.max(4,Math.round(w-.6))},{force:true})}
+ function scaffold(b,h,w,front,wall){const box=[wall(-w/2,front-2.2),wall(w/2,front)],b0=[Math.min(box[0][0],box[1][0]),Math.min(box[0][1],box[1][1]),Math.max(box[0][0],box[1][0]),Math.max(box[0][1],box[1][1])];map.objects=map.objects.filter(o=>o.x<b0[0]||o.x>b0[2]||o.z<b0[1]||o.z>b0[3]);put('Scaffolding',...wall(0,front-.75),b.turn,{seed:h%3,w:Math.min(12,Math.max(4,Math.round(w-.6)))},{force:true})}
  // Signs, cameras and stops beside a road in the country.
  function country(r,near,deck){const main=r.w.type==='Main road';for(const side of [1,-1]){let sign=40+rnd(r.n,side)%60,cam=300+rnd(r.n,side,2)%500,grit=120+rnd(r.n,side,3)%200,stop=150+rnd(r.n,side,4)%150,ad=260+rnd(r.n,side,5)%400
   for(let s=14;s<r.length-14;s+=4){if(deck(s,6)||near(s,9))continue;const p=along(r,s),nx=side*p.tz,nz=-side*p.tx,at=o=>[p.x+nx*o,p.z+nz*o],k=rnd(r.n,s,side,9),on=toward(-p.tx*side,-p.tz*side),v=t=>t.half+.85
@@ -146,6 +146,37 @@ export function clearLines(map){
  map.objects=map.objects.filter(o=>{if(o.y!==undefined||line(o.x,o.z)>9)return true;const r=roomOf(o.master,o.own,o.turn),tree=/tree|Cherry|birch|Oak|Lime|Poplar|Willow/i.test(o.master),q=tree?[0,0,0,0]:r
   for(const [u,v] of [[(q[0]+q[2])/2,(q[1]+q[3])/2],[q[0],q[1]],[q[2],q[1]],[q[0],q[3]],[q[2],q[3]]])if(line(o.x+u,o.z+v,net.look(o.x+u,o.z+v).y)<1.75)return false;return true})
  return n-map.objects.length
+}
+// Yards are for work. Whatever is left bare in one is put to use by what stands
+// round it: freight and lorries by the sheds, a planted court behind homes and
+// shops, machines and bales on a farm.
+const freight=/Industrial|Warehouse|warehouse|shed|Hangar|Power station|crane|Retail unit/,rural=/Barn|Cowshed|Farmhouse|Windmill/
+export function fillYards(map,{least=260}={}){
+ const net=netOf(map),land=areaIndex(map),solid=ground(16),near=ground(48),done={freight:0,court:0,farm:0,strip:0};map.spots??=[]
+ for(const b of map.buildings){const f=footprint(b);solid.add([f.x0-3,f.z0-3,f.x1+3,f.z1+3]);near.add([f.x0-34,f.z0-34,f.x1+34,f.z1+34],b)}
+ for(const o of map.objects){const r=roomOf(o.master,o.own,o.turn);solid.add([o.x+r[0]-1,o.z+r[1]-1,o.x+r[2]+1,o.z+r[3]+1])}
+ for(const s of map.spots)solid.add([s.x-3,s.z-3,s.x+3,s.z+3]);for(const s of map.air?.stands??[])solid.add([s.x-34,s.z-34,s.x+34,s.z+34])
+ const thing=(master,x,z,turn=0,own)=>map.objects.push({id:'o'+map.next++,master,x:+x.toFixed(2),z:+z.toFixed(2),turn,...(own?{own}:{})})
+ const lorries=[19,5,24,19,4,5,19,18],van=(x,z,flat,k,list=everyday)=>map.spots.push({x:+x.toFixed(2),z:+z.toFixed(2),yaw:+((flat?Math.PI/2:0)+(k&1?Math.PI:0)).toFixed(4),mid:true,design:list[k%list.length]})
+ for(const v of [...land.list]){
+  if(v.a.use!=='Yard'||size(v.a)<least||v.a.open)continue
+  const q=2,nx=Math.ceil((v.x1-v.x0)/q),nz=Math.ceil((v.z1-v.z0)/q),grid=new Uint8Array(nx*nz)
+  for(let j=0;j<nz;j++)for(let i=0;i<nx;i++){const x=v.x0+(i+.5)*q,z=v.z0+(j+.5)*q;grid[j*nx+i]=land.at(x,z)===v&&!net.near(x,z,30).some(o=>o.d<o.r.t.band+2)&&(!net.water||net.water.dry(x,z,5,0))&&!solid.hit([x-1,z-1,x+1,z+1])?1:0}
+  for(const [a,b,c,d] of clearings(grid,nx,nz,q,v.x0,v.z0,{least:8,most:40,count:80})){
+   const W=c-a,H=d-b,x=(a+c)/2,z=(b+d)/2,k=hash(Math.round(a*3+b*7))>>>2;if(W*H<130)continue
+   const by=near.hit([x-2,z-2,x+2,z+2]),round=by?[by]:map.buildings.filter(o=>Math.abs(o.x-x)<120&&Math.abs(o.z-z)<120),kind=round.filter(o=>freight.test(o.master)).length*2>round.length?'freight':by&&rural.test(by.master)?'farm':'court',flat=W>=H,L=flat?W:H,D=flat?H:W,at=(u,w)=>flat?[a+u,b+w]:[a+w,b+u],turn=t=>flat?t:(t+1)&3
+   if(kind==='freight'){done.freight++
+    // Stacks, then a lane, then what is being loaded, with a van or two.
+    if(D>=18){for(let u=9;u<L-6;u+=14.4)for(let w=6;w<D-10;w+=22)thing('Container stack',...at(u,w),turn(0),{seed:(k+Math.round(u+w))%9+1});for(let u=4,i=0;u<L-3;u+=5.2,i++){const [X,Z]=at(u,D-4.5);if((k+i)%3===0)van(X,Z,!flat,k+i*3,lorries);else thing(['Loaded pallets','Skip','Delivery cages','Forklift','Loaded pallets'][(k+i)%5],X,Z,turn(i&3),(k+i)%5===3?undefined:{seed:(k+i)%5+1})}}
+    else for(let u=4,i=0;u<L-3;u+=5.6,i++){const [X,Z]=at(u,D/2);if((k+i)%2)van(X,Z,!flat,k+i*5,lorries);else thing(['Loaded pallets','Skip','Loaded pallets','Delivery cages'][(k+i>>1)&3],X,Z,turn(i&3),{seed:(k+i)%5+1})}
+   }else if(kind==='farm'){done.farm++;for(let u=5,i=0;u<L-4;u+=7.5,i++)for(let w=5,j=0;w<D-3.5;w+=9,j++)thing(['Farm trailer','Straw stack','Round bales','Tractor','Milk churns','Water trough'][(k+i+j*2)%6],...at(u,w),turn((i+j)&3),{seed:(k+i)%4+1})}
+   else if(D>=13){done.court++
+    const m=2,U=[a+m,b+m,c-m,d-m];addArea(map,'Gardens',[{x:U[0],z:U[1]},{x:U[2],z:U[1]},{x:U[2],z:U[3]},{x:U[0],z:U[3]}],{edge:['Hedge','None','Railings','Picket fence'][k&3],gates:[0,1,2,3].map(side=>({side,at:((side%2?H:W)-2*m)/2,wide:4}))})
+    for(let u=6,i=0;u<L-5;u+=7,i++)for(const w of D>24?[5,D/2,D-5]:[5,D-5]){const n=(k+i*3+Math.round(w))%9;thing(['Cherry','Silver birch','Flower bed','Street tree','Picnic table','Apple tree','Bush','Flower bed','Cherry'][n],...at(u,w),turn(0),{seed:(k+i)%3+1})}
+    thing('Street bench',...at(L/2,3.2),turn(2));thing('Litter bin',...at(L/2+3,3.2),0);thing('Cycle stand',...at(3,.9),turn(0))
+   }else{done.strip++;for(let u=3,i=0;u<L-2;u+=4.6,i++){const [X,Z]=at(u,D/2),n=(k+i)%7;if(n===2&&D>=8)van(X,Z,!flat,k+i*3);else thing(['Refuse bins','Planter','','Delivery cages','Street tree','Bin bags','Planter'][n]||'Refuse bins',X,Z,turn(0),n===4?undefined:{seed:(k+i)%5+1})}}
+  }}
+ return done
 }
 // Paving that stops a step short of the pavement is carried on up to it.
 export function closeGaps(map,reach=5){

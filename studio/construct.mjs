@@ -231,6 +231,7 @@ export function normal(input){
  if(kind==='Facade'){number(s.width,'Width',4,30);number(s.floors,'Floors',1,12,true);number(s.height,'Storey height',2.6,4.5);number(s.ground,'Ground floor height',styles[s.style].shop?3.5:2.8,5)}
  if(kind==='Room'){number(s.width,'Width',1.5,20);number(s.depth,'Depth',1.5,20);number(s.height,'Height',2.3,5);choice(s.doorSide,'door wall',sides);choice(s.windowSide,'window wall',[...sides,'None'])}
  if(kind==='Object')for(const [k,[a,b]] of Object.entries(objects[s.object].range??{}))number(s[k],k,a,b)
+ if(kind==='Object'&&objects[s.object].colour&&s.c!==undefined)number(s.c,'Colour',0,0xffffff,true)
  return s
 }
 const label=t=>t.replace(/([a-z])([A-Z])/g,'$1 $2').replace(/^./,c=>c.toUpperCase())

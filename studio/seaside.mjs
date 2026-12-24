@@ -58,7 +58,7 @@ function health(f,{w,floors,seed,C,interior,title},report){
 import {suites} from './blocks.mjs'
 const storeyConsult=(F,x,z,w,d,s)=>suites.consult(F,x,z,w,d,1,s)
 export const seaside={
- 'Grand hotel':{width:[24,40],w:30,depth:15.6,floors:5,most:8,scheme:12,title:'Grand Hotel',note:'white stucco with balconies, restaurant, bar and bedrooms',draw:hotel,C:{wall:0xece6d6,relief:0xd6cdb8,stone:0xd9d0bc,door:0x23303a,joinery:0xf1ede2}},
+ 'Grand hotel':{width:[24,44],w:30,depth:15.6,floors:5,most:8,scheme:12,title:'Grand Hotel',note:'white stucco with balconies, restaurant, bar and bedrooms',draw:hotel,C:{wall:0xece6d6,relief:0xd6cdb8,stone:0xd9d0bc,door:0x23303a,joinery:0xf1ede2}},
  'Amusement arcade':{width:[10,22],w:14,depth:17,floors:1,scheme:20,title:'Funland',note:'flashing lights and rows of machines',draw:arcade,C:{wall:0xd9c9a6,relief:0xc4b28d,stone:0xe0d6bf,door:0x5b2f86}},
  'Pier pavilion':{width:[18,24],w:20,depth:26,floors:1,scheme:12,title:'Pavilion',note:'a domed dance hall with a stage',draw:pavilion,C:{wall:0xe9e3d3,relief:0xd2c9b4,stone:0x6fa39a,door:0x9c2f36,joinery:0xf1ede2}},
  'Market hall':{width:[16,28],w:22,depth:30,floors:1,scheme:21,title:'Market Hall',note:'stalls under an iron and glass roof',draw:marketHall,C:{wall:0x8f5a48,relief:0x6d4335,stone:0xcabfa8}},

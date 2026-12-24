@@ -151,6 +151,30 @@ static Ram ram(int slot,V at,V dir,float speed,int ticks,const char* shot=nullpt
 static float roadGone,roadFrom;
 static float rampRoad(V p){float x=roadGone+p.x-roadFrom;return x>6&&x<13?mn(1.3f,(x-6)*.2f):0;}
 static float debrisRoad(V p){float x=roadGone+p.x-roadFrom;if(x<3)return 0;x-=3;int i=int(x/1.3f);x-=1.3f*i;return x<.32f?.07f+.05f*(i*7%5):0;}
+// Two whole days at the airport: every jet lands, stops at its own gate, leaves
+// again and takes off, and every plane left standing can be got into.
+static void mapAir(){
+ using namespace Flight;mapStart();const int n=int(World::air.jets);check(n>0,"The map has jets that fly");
+ user.mode=0;user.eye=streetOrigin+V{World::air.x,1.7f,World::air.z+260};
+ static float gate[4],rest[4],spin[4],low[4];static int stays[4];for(int i=0;i<4;i++){gate[i]=low[i]=1e9f;rest[i]=spin[i]=0;stays[i]=0;}
+ const int ticks=int(World::air.period*120);double time=now();
+ for(int t=0;t<ticks;t++){
+  static float was[4];for(int i=0;i<n;i++)was[i]=Airline::live.jets[i].yaw;user.mode=0;tick();eventCount=0;
+  for(int i=0;i<n;i++){auto& a=Airline::live.jets[i];float d=a.yaw-was[i];d=ab(atan2f(sinf(d),cosf(d)));if(t)spin[i]=mx(spin[i],d*60);
+   if(a.p.y<9&&len(a.v)<.05f){rest[i]+=1/60.f;if(ab(a.p.z-streetOrigin.z-World::air.z)>120)++stays[i];}
+   for(int j=i+1;j<n;j++)low[i]=mn(low[i],len(a.p-Airline::live.jets[j].p));}
+ }
+ int ups=0,downs=0;for(int i=0;i<n;i++){auto& r=Airline::live.route[i];ups+=r.departures;downs+=r.landings;
+  logline("MAP JET %d model=%d landed=%d left=%d waits=%d missed=%d lost=%d still=%.0fs at_gate=%.0fs turn=%.2f nearest=%.0f",i,Airline::live.jets[i].model,r.landings,r.departures,r.waits,r.missed,int(r.released),rest[i],stays[i]/60.f,spin[i],low[i]);
+  check(r.landings>0&&r.departures>0&&!r.released,"Every jet lands and leaves");check(stays[i]>60*60,"Every jet stops at its gate");}
+ logline("MAP AIRPORT up=%d down=%d tick=%.2fms",ups,downs,1000*(now()-time)/ticks);
+ for(U i=0;i<World::air.stands;i++){
+  user.mode=0;clearWorld();visitStreet();consume();auto& s=World::stands[i];user.mode=0;user.eye=streetOrigin+s.p+V{0,1.7f,0};bool in=climbIn();
+  for(int k=0;k<30;k++){tick();eventCount=0;}auto* a=aboard(0);logline("MAP STAND %u model=%u in=%d moved=%.2f high=%.2f",i,s.model,int(in&&a),a?len(a->p-streetOrigin-s.p):-1.f,a?a->p.y-s.p.y:0);
+  check(in&&a&&a->model==int(s.model)&&!a->crashed,"A standing plane can be flown");if(active())leave();
+ }
+ logline("MAP AIR DONE");
+}
 // How each vehicle drives, in numbers. The road runs under a car that stays
 // put, so any street will do.
 static void mapDrive(){

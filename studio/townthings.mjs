@@ -71,5 +71,5 @@ export const town={
  memorial:O('Square','War memorial',memorial),stall:O('Square','Market stall',stall),fountain:O('Square','Fountain',fountain),planter:O('Square','Planter',planter),bollard:O('Street','Bollard',bollard),
  streetName:O('Street','Street name',nameplate,{title:'High Street'}),signpost:O('Street','Signpost',finger,{title:'Church'}),notice:O('Street','Notice board',notice,{title:'Parish News'}),
  swings:O('Park','Swings',swings),slide:O('Park','Slide',slide),climbing:O('Park','Climbing frame',frame),picnic:O('Park','Picnic table',picnic),bandstand:O('Park','Bandstand',bandstand),
- washing:O('Garden','Washing line',washing),garage:O('Garden','Garage',garage,{c:0x9c5a45}),greenhouse:O('Garden','Greenhouse',greenhouse),flowerBed:O('Garden','Flower bed',(f,o)=>{f.b(0,-.05,0,2.4,.13,.7,0x5a4130,1);flowers(f,0,.06,0,2.2,.55,o.seed??1)}),lychGate:O('Church','Lych gate',lych)
+ washing:O('Garden','Washing line',washing),garage:O('Garden','Garage',garage,{c:0x9c5a45},{colour:true}),greenhouse:O('Garden','Greenhouse',greenhouse),flowerBed:O('Garden','Flower bed',(f,o)=>{f.b(0,-.05,0,2.4,.13,.7,0x5a4130,1);flowers(f,0,.06,0,2.2,.55,o.seed??1)}),lychGate:O('Church','Lych gate',lych)
 }

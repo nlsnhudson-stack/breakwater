@@ -64,6 +64,11 @@ export const boundaries={
   for(let i=0;i<n;i++){const u=(i+.5)/n,x=a.x+(b.x-a.x)*u,z=a.z+(b.z-a.z)*u,y=a.y+(b.y-a.y)*u,[r,q]=along(ax,az,each,.04),m=Math.max(1,Math.round(each/.17));add([x-tx*(each/2-.05),y+.45,z-tz*(each/2-.05)],[.09,1.1,.09],tint(c,-8),wood,true)
    for(const h of [.28,.72])add([x,y+h,z],[r,.07,q],tint(c,-6),wood);for(let k=0;k<m;k++){const o=(k+.5)*each/m-each/2,[w,d]=along(ax,az,.09,.06);add([x+tx*o,y+.5,z+tz*o],[w,.84+.04*(k%2),d],c,wood)}}
  },
+ 'Security fence'(add,a,b,seed){
+  const {n,tx,tz,each}=steps(a,b,1.6),ax=Math.abs(tx),az=Math.abs(tz),c=0x7f8c8f
+  for(let i=0;i<n;i++){const u=(i+.5)/n,x=a.x+(b.x-a.x)*u,z=a.z+(b.z-a.z)*u,y=a.y+(b.y-a.y)*u,[w,d]=along(ax,az,each,.03),m=Math.max(2,Math.round(each/.42));add([x-tx*each/2,y+1.25,z-tz*each/2],[.09,2.7,.09],0x5d696d,4,true)
+   for(const h of [.12,1.1,2.1])add([x,y+h,z],[w,.04,d],c,4);for(let k=1;k<m;k++){const o=k*each/m-each/2;add([x+tx*o,y+1.12,z+tz*o],[.022,2.02,.022],c,4)}add([x,y+2.45,z],[w,.022,d],0x5d696d,4)}
+ },
  Hedge(add,a,b,seed){
   const {n,tx,tz,each}=steps(a,b,1.5),ax=Math.abs(tx),az=Math.abs(tz),tones=[0x3d5a31,0x47663a,0x54723c]
   for(let i=0;i<n;i++){const u=(i+.5)/n,x=a.x+(b.x-a.x)*u,z=a.z+(b.z-a.z)*u,y=a.y+(b.y-a.y)*u,k=seed+i*31,t=1.05+.16*roll(k,1),w=ax*each+az*t+.12,d=az*each+ax*t+.12,h=1.28+.3*roll(k,2)

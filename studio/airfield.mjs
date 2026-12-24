@@ -35,6 +35,18 @@ export function flightKeys(air,jet){
  put(hold+6,-535,0,47*f,0,0,-7);put(hold+9,-535,0,26*f,0,0,-7);put(hold+15,-509,0,0,1);put(hold+19,-506,0,0,.1);put(period,-501,0,0,3)
  return k
 }
+// Where a jet is at a moment of its day, near enough to check for trouble.
+export function whereIs(keys,t){let i=1;while(i<keys.length-1&&keys[i][0]<t)i++;const a=keys[i-1],b=keys[i],u=Math.min(1,Math.max(0,(t-a[0])/(b[0]-a[0]||1)));return [1,2,3].map(c=>a[c]+(b[c]-a[c])*u)}
+// Jets that would touch each other, a standing plane or be on the runway together.
+export function airTrouble(air){
+ const {period}=dayOf(air),jets=air.jets.map(j=>({j,k:flightKeys(air,j),r:Math.max(...planeSize[j.model])/2})),bad=[]
+ const at=(v,t)=>whereIs(v.k,((t+(v.j.start??0))%period+period)%period)
+ for(let t=0;t<period;t+=.5){const p=jets.map(v=>at(v,t))
+  for(let a=0;a<jets.length;a++){
+   for(let b=a+1;b<jets.length;b++){const d=hyp(p[a][0]-p[b][0],(p[a][1]-p[b][1])*1.5,p[a][2]-p[b][2]),need=jets[a].r+jets[b].r;if(d<need+3)bad.push(['meet',a,b,t,+(d-need).toFixed(1)]);const on=q=>q[1]<60&&Math.abs(q[2]-air.z)<air.taxi*.6&&Math.abs(q[0]-air.x)<900;if(on(p[a])&&on(p[b]))bad.push(['runway',a,b,t])}
+   if(p[a][1]<5)(air.stands??[]).forEach((s,i)=>{const d=hyp(p[a][0]-s.x,p[a][2]-s.z)-jets[a].r-Math.max(...planeSize[s.model])/2;if(d<2)bad.push(['parked',a,i,t,+d.toFixed(1)])})}}
+ return bad
+}
 export function checkAir(air){
  const bad=t=>{throw Error('The airport cannot be used: '+t)},num=v=>Number.isFinite(v)&&Math.abs(v)<5000
  if(!num(air.x)||!num(air.z)||!(air.half>=560&&air.half<2500)||!(air.taxi>=60&&air.taxi<200))bad('its runway is damaged')

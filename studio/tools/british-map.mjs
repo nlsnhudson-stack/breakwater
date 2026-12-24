@@ -14,7 +14,8 @@ import {harrowby,roads as harrowbyRoads} from './town-harrowby.mjs'
 import {roads as cityRoads,centre,cityLand} from './city.mjs'
 import {districts} from './city-districts.mjs'
 import {estates} from './city-estates.mjs'
-import {dressStreets,plantSquares,closeGaps,clearRoads,clearLines} from '../dressing.mjs'
+import {airport,roads as airportRoads} from './airport.mjs'
+import {dressStreets,plantSquares,closeGaps,clearRoads,clearLines,fillYards} from '../dressing.mjs'
 import {lanes,villages,farms} from './rural.mjs'
 import {specOf,masterOf} from '../masters.mjs'
 import {shipTable} from '../ships.mjs'
@@ -76,10 +77,13 @@ export function region(){
  road('Country lane','Mill Lane',of('north','w'),{x:1500,z:-3790},{x:1160,z:-3740});road('Country lane','Mill Lane',{x:840,z:-3740},{x:640,z:-3420},{x:330,z:-3090})
  road('Country lane','Tithe Lane',small,{x:-2620,z:-2250},{x:-2540,z:-1900},{x:-3440,z:-1590},{x:-3890,z:-1150},{x:-3900,z:-930});road('Country lane','Marsh Lane',of('south','w'),{x:-2400,z:1470},{x:-2900,z:1590},{x:-3440,z:1790},{x:-3160,z:2200},{x:-2965,z:2480})
  road('Country lane','Holly Lane',of('east','e'),{x:2500,z:190},{x:3100,z:20},{x:3740,z:-300},{x:3800,z:-800},{x:3900,z:-1205});road('Country lane','Orchard Lane',{x:3740,z:-300},{x:3640,z:250},{x:3450,z:705})
- road('Main road','Airport Road',of('west','w'),{x:-2400,z:60},{x:-2620,z:120})
- lanes(m,road,{market,seaside,of});sandhavenRoads(m);harrowbyRoads(m);cityRoads(m);country(m);farms(m);villages(m);ashworth(m);sandhaven(m);harrowby(m);centre(m);districts(m);const E=estates(m);if(process.env.SHOW)console.log(E.map(([n,c,l])=>n+' '+c+' homes, spare '+l.length+': '+l.slice(0,9).map(r=>r.map(Math.round).join(' ')).join(' | ')).join('\n'));port(m,{ring:docks});beach(m);ships(m)
- joinUp(m);const C=clearRoads(m);closeGaps(m);const P=plantSquares(m),D=dressStreets(m),L=clearLines(m);if(process.env.SHOW)console.log('dressing',JSON.stringify({cleared:C,...P,...D,corners:L}))
+ airportRoads(m,of('west','w'))
+ lanes(m,road,{market,seaside,of});sandhavenRoads(m);harrowbyRoads(m);cityRoads(m);country(m);farms(m);villages(m);ashworth(m);sandhaven(m);harrowby(m);centre(m);districts(m);const E=estates(m);airport(m);if(process.env.SHOW)console.log(E.map(([n,c,l])=>n+' '+c+' homes, spare '+l.length+': '+l.slice(0,9).map(r=>r.map(Math.round).join(' ')).join(' | ')).join('\n'));port(m,{ring:docks});beach(m);ships(m)
+ joinUp(m);const C=clearRoads(m);closeGaps(m);const P=plantSquares(m),D=dressStreets(m),Y=fillYards(m),L=clearLines(m);if(process.env.SHOW)console.log('dressing',JSON.stringify({cleared:C,...P,...D,yards:Y,corners:L}))
  m.start={x:-86,z:49,yaw:0}
+ // Two versions of every house are enough beside their colours and heights; more
+ // would only make the map file bigger.
+ for(const b of m.buildings)if(b.own?.seed!==undefined&&/terrace|semi|villa|townhouse|house$|Bungalow|Cottage|cottage|Council flats|Barn|Cowshed|Shop parade|Mansion block/i.test(b.master))b.own.seed=1+b.own.seed%2
  return m
 }
 if(process.argv[1]?.endsWith('british-map.mjs')){

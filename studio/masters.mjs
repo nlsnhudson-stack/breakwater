@@ -3,7 +3,7 @@
 // own, and any hand edits made to it. Its blocks are worked out again when a
 // project opens, so a change to the master reaches every copy, and a tower of
 // 50,000 blocks takes a few hundred bytes in the file.
-import {construct,normal,flats,originals,styles,looks,titled,endable} from './construct.mjs'
+import {objects,construct,normal,flats,originals,styles,looks,titled,endable} from './construct.mjs'
 import {turnBlock} from './doors.mjs'
 import {storey,depth} from './bell-recipes.mjs'
 const known=new Map()
@@ -13,10 +13,10 @@ export const masterOf=name=>known.get(name)
 // What each copy may choose for itself. Everything else belongs to the master.
 export function ownKeys(spec){
  if(spec.kind==='Facade')return ['scheme',...(styles[spec.style].shop?['title']:[])]
- if(spec.kind==='Object')return ['seed',...(spec.title!==undefined?['title']:[])]
+ if(spec.kind==='Object')return ['seed',...Object.keys(objects[spec.object]?.range??{}).filter(k=>k!=='seed'),...(objects[spec.object]?.colour?['c']:[]),...(spec.title!==undefined?['title']:[])] // and any size it has
  if(spec.kind!=='Building')return []
  if(spec.style===flats)return ['look','scheme','title','floors']
- return ['scheme','floors',...(endable(spec)?['ends']:[]),...(titled(spec.style)?['title']:[])]
+ return ['scheme','floors','width','seed',...(endable(spec)?['ends']:[]),...(titled(spec.style)?['title']:[])]
 }
 export function specOf(r){
  const m=r.master&&masterOf(r.master)

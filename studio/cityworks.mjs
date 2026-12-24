@@ -42,4 +42,4 @@ export const works={
  College:{width:[32,60],w:44,depth:15,floors:4,most:6,scheme:16,title:'City College',note:'classrooms under a clock turret',draw:college,C:{wall:0x8f5a48,relief:0x74483a,stone:0xd2c9b4,door:0x5a2430}},
  'Power station':{width:[40,60],w:50,depth:38,floors:5,scheme:3,title:'Riverside Power',note:'turbine hall and four tall chimneys',draw:power,C:{wall:0x84594a,stone:0xb9a98f}}
 }
-export const grounds={stadiumStand:O('Sport','Stadium stand',tiers,{w:28},{range:{w:[14,30,2]}}),gasHolder:O('City','Gas holder',gas)}
+export const grounds={stadiumStand:O('Sport','Stadium stand',tiers,{w:28},{colour:true,range:{w:[14,30,2]}}),gasHolder:O('City','Gas holder',gas)}

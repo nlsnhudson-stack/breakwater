@@ -100,7 +100,7 @@ static void place(int i,float dt,bool initialPose){
  float yaw=atan2f(tangent.x,-tangent.z);
  float groundSpeed=__builtin_sqrtf(tangent.x*tangent.x+tangent.z*tangent.z);
  // Standing at the terminal there is no way it is going. Keep the nose still.
- if(mapMode&&groundSpeed<.12f){yaw=a.yaw;if(initialPose)for(int k=1;k<200;k++){V d=path(i,t+k)-p;if(ab(d.x)+ab(d.z)>1.5f){yaw=atan2f(d.x,-d.z);break;}}}
+ if(mapMode&&groundSpeed<.12f){yaw=a.yaw;if(initialPose)for(int k=1;k<int(period);k++){V d=path(i,t+k)-p;if(ab(d.x)+ab(d.z)>1.5f){yaw=atan2f(d.x,-d.z);break;}}}
  float pitch=atan2f(tangent.y,mx(groundSpeed,1));
  float right=dot(after+before-p*2,V{cosf(yaw),0,sinf(yaw)})/(sample*sample);
  float bank=clamp(atan2f(right*r.rate*r.rate,9.81f),-.48f,.48f)*ease(8,102,p.y);
@@ -205,7 +205,11 @@ static float taxiRate(int i,const State& first,const State& second,bool occupied
  if(first.exists)avoid(first.p,.5f*length(first.model));
  if(second.exists)avoid(second.p,.5f*length(second.model));
  for(int j=0;j<n;j++)if(j!=i){
-  auto& next=live.jets[j];avoid(next.p,.5f*length(next.model));
+  auto& next=live.jets[j];
+  // One standing at its gate on a map is never in the way: the routes past it
+  // were measured when the map was made.
+  if(mapMode&&!released(j)&&len(next.v)<.05f&&ab(next.p.z-streetOrigin.z-World::air.z)>120)continue;
+  avoid(next.p,.5f*length(next.model));
  }
  return target;
 }
