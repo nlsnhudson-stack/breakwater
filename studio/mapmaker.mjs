@@ -80,7 +80,7 @@ export function mapMaker(root,{api,status,openMaster,openVehicle,first}){
   for(const h of map.hills??[]){ctx.save();ctx.translate(sx(h.x),sz(h.z));ctx.rotate(h.turn??0);for(const k of [1,.75,.5,.25]){ctx.fillStyle='#ffffff09';ctx.strokeStyle=h.id===selected?.id?'#83edd0':'#ffffff30';ctx.lineWidth=1;ctx.beginPath();ctx.ellipse(0,0,h.rx*k*zoom,h.rz*k*zoom,0,0,7);ctx.fill();ctx.stroke()}ctx.restore()}
   for(const r of list)path(r,2*(r.t.half+r.t.band),wayPaint[r.t.side])
   for(const r of list)path(r,2*r.t.half,r.w.id===selected?.way?'#2f6f62':r.t.surface==='gravel'?'#8f8269':r.t.rank>=5?'#33383f':'#3a3e43')
-  if(zoom>1.2)for(const r of list){if(r.t.median)path(r,2*r.t.median,'#8c8b84');else if(['street','main','quiet'].includes(r.t.marks)){ctx.setLineDash([2.2*zoom,3.4*zoom]);path(r,.13,'#d8d6ca');ctx.setLineDash([])}}
+  if(zoom>1.2)for(const r of list){if(r.t.median)path(r,2*r.t.median,'#8c8b84');else if(['street','main','quiet','avenue'].includes(r.t.marks)){ctx.setLineDash([2.2*zoom,3.4*zoom]);path(r,.13,'#d8d6ca');ctx.setLineDash([])}}
   for(const r of list)for(const [a,b] of r.decks){ctx.strokeStyle='#e6e2d6';ctx.lineWidth=1.5;for(const s of [-1,1]){ctx.beginPath();for(let k=0;k<=8;k++){const p=Free.along(r,a+(b-a)*k/8,s*(r.t.half+.5));k?ctx.lineTo(sx(p.x),sz(p.z)):ctx.moveTo(sx(p.x),sz(p.z))}ctx.stroke()}}
   ctx.lineCap='butt'
   const w=map.ways?.find(w=>w.id===selected?.way);if(w)w.pts.forEach((p,i)=>{ctx.fillStyle=i===selected.point?'#fff':'#83edd0';ctx.beginPath();ctx.arc(sx(p.x),sz(p.z),6,0,7);ctx.fill()})

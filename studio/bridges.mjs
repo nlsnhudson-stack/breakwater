@@ -3,7 +3,7 @@
 // style. `r` is a road of the network, a..b the stretch in the air.
 import {along} from './ways.mjs'
 import {tint} from './bell-recipes.mjs'
-export const bridgeStyles=['Beam','Stone','Truss','Suspension','Cable stayed','Viaduct']
+export const bridgeStyles=['Beam','Stone','Truss','Suspension','Cable stayed','Viaduct','Tower']
 const stone=0xa9a08c,concrete=0x9d9a91,paving=0xb5afa4,kerb=0xa6a49d,both=fn=>{fn(-1);fn(1)}
 export function layDeck(r,a,b,{net,strip,put,solid,poseWord,UNTOUCHED,stations,walks}){
  const W=net.water,t=r.t,own=r.w.bridge??{},style=own.style??(W&&wetSpan()?'Beam':'Plain'),paint=own.color,pave=t.side==='pavement',half=t.half+(pave?t.band:.6),w=2*half,from=Math.max(0,a),to=Math.min(r.length,b)
@@ -19,11 +19,11 @@ export function layDeck(r,a,b,{net,strip,put,solid,poseWord,UNTOUCHED,stations,w
 
  // ---- The deck, its pavements, sides and what holds you up
  for(let i=1;i<at.length;i++){
-  const u=at[i-1],v=at[i],p=along(r,u),q=along(r,v),g=Math.min(low(p.x,p.z),low(q.x,q.z)),up=Math.max(p.y,q.y)-g,ends=up<3.4&&!(wet&&v>wet[0]&&u<wet[1]),thick=ends?up+.7:style==='Suspension'||style==='Cable stayed'?1.5:.85
+  const u=at[i-1],v=at[i],p=along(r,u),q=along(r,v),g=Math.min(low(p.x,p.z),low(q.x,q.z)),up=Math.max(p.y,q.y)-g,ends=up<3.4&&!(wet&&v>wet[0]&&u<wet[1]),thick=ends?up+.7:style==='Suspension'||style==='Cable stayed'||style==='Tower'?1.5:.85
   strip(p.x,p.y-.02,p.z,q.x,q.y-.02,q.z,w,thick,ends?body:masonry?body:concrete,ends?mat:masonry?mat:0,.05)
   both(s=>{
    if(pave){beam(u,v,s*(t.half+.073),p.y+.15,q.y+.15,.146,.3,kerb,0);beam(u,v,s*(t.half+t.band/2+.05),p.y+.14,q.y+.14,t.band-.1,.3,paving,0)}
-   const e=s*(half-.16);if(style==='Truss'||style==='Suspension'||style==='Cable stayed'){beam(u,v,e,p.y+.36,q.y+.36,.34,.7,concrete,0);for(const [y,h] of [[1.16,.09],[.86,.05],[.62,.05]])beam(u,v,e,p.y+y,q.y+y,.08,h,paint??0x4d6a62,4);const n=Math.max(1,Math.round((v-u)/2.4));for(let k=0;k<n;k++){const c=along(r,u+(v-u)*(k+.5)/n,e);put(c.x,c.y+.72,c.z,[.09,.8,.09],paint??0x4d6a62,4,poseWord(heading(c),0,UNTOUCHED))}}
+   const e=s*(half-.16);if(style==='Truss'||style==='Suspension'||style==='Cable stayed'||style==='Tower'){beam(u,v,e,p.y+.36,q.y+.36,.34,.7,concrete,0);for(const [y,h] of [[1.16,.09],[.86,.05],[.62,.05]])beam(u,v,e,p.y+y,q.y+y,.08,h,paint??0x4d6a62,4);const n=Math.max(1,Math.round((v-u)/2.4));for(let k=0;k<n;k++){const c=along(r,u+(v-u)*(k+.5)/n,e);put(c.x,c.y+.72,c.z,[.09,.8,.09],paint??0x4d6a62,4,poseWord(heading(c),0,UNTOUCHED))}}
    else{beam(u,v,e,p.y+1.05,q.y+1.05,.32,masonry?1.25:1.1,masonry?tint(body,6):0xb3b0a6,mat,.03);beam(u,v,e,p.y+1.14,q.y+1.14,.46,.1,masonry?0xc9c1ae:0xc4c1b7,0,.03)}
   })
  }
@@ -38,7 +38,7 @@ export function layDeck(r,a,b,{net,strip,put,solid,poseWord,UNTOUCHED,stations,w
  const tall=s=>{const p=along(r,s);return p.y-low(p.x,p.z)>3.2},mids=[]
  // Spans over the water are even, and so are those over the land on each side.
  const pitch=own.span??(style==='Stone'?22:style==='Viaduct'?11:style==='Truss'?42:30)
- if(wet&&!['Suspension','Cable stayed'].includes(style)){const n=Math.max(1,Math.round((wet[1]-wet[0]+3)/pitch));for(let k=0;k<=n;k++)mids.push(wet[0]-1.5+(wet[1]-wet[0]+3)*k/n)}
+ if(wet&&!['Suspension','Cable stayed','Tower'].includes(style)){const n=Math.max(1,Math.round((wet[1]-wet[0]+3)/pitch));for(let k=0;k<=n;k++)mids.push(wet[0]-1.5+(wet[1]-wet[0]+3)*k/n)}
  const inland=masonry?11:style==='Suspension'||style==='Cable stayed'?26:17,edges=wet?[[wet[0]-1.5,-1],[wet[1]+1.5,1]]:[[(from+to)/2,-1],[(from+to)/2,1]]
  const land=[];for(const [s0,d] of edges)for(let s=s0+(wet?d*inland:d>0?inland/2:-inland/2);s>from+1&&s<to-1;s+=d*inland)if(tall(s))land.push(s)
  const supports=[...mids,...land].sort((x,y)=>x-y)
@@ -64,6 +64,19 @@ export function layDeck(r,a,b,{net,strip,put,solid,poseWord,UNTOUCHED,stations,w
   const back=[Math.max(from+4,s0-(s1-s0)*.42),Math.min(to-4,s1+(s1-s0)*.42)],spans=[[back[0],s0,Y(back[0])+1.2,Y(s0)+H],[s0,s1,Y(s0)+H,Y(s1)+H],[s1,back[1],Y(s1)+H,Y(back[1])+1.2]]
   spans.forEach(([A,B,yA,yB],i)=>{const sag=i===1?H-3:(B-A)*.035,n=Math.ceil((B-A)/7);both(o=>{const e=o*(half+1.2);for(let k=0;k<n;k++){const u=A+(B-A)*k/n,v=A+(B-A)*(k+1)/n;beam(u,v,e,arc(u,A,B,sag,yA,yB),arc(v,A,B,sag,yA,yB),.55,.55,tint(c,-10),4,.2);if(k){const p=along(r,u,e),y=Y(u);if(arc(u,A,B,sag,yA,yB)-y>1.2)put(p.x,(arc(u,A,B,sag,yA,yB)+y)/2,p.z,[.11,arc(u,A,B,sag,yA,yB)-y,.11],0x70757a,4,poseWord(heading(p),0,UNTOUCHED))}}})})
   both(o=>{for(let k=0;k*8<to-from;k++){const u=from+k*8,v=Math.min(to,u+8);if(v-u>1)beam(u,v,o*(half+.9),Y(u)-.05,Y(v)-.05,.5,1.7,c,4,.05)}})
+ }
+ // Two stone gate towers with a walkway high between them.
+ if(style==='Tower'&&wet){
+  const L=wet[1]-wet[0],s0=wet[0]+L*.27,s1=wet[1]-L*.27,H=own.high??34,c=paint??0x5f8fae,st=own.stone??0xc2b594,at=(s,e,y,size,col,m=0,hard=false)=>{const p=along(r,s,e);put(p.x,y+size[1]/2,p.z,size,col,m,poseWord(heading(p),0,UNTOUCHED));if(hard)solid(p.x-size[0]/2,p.x+size[0]/2,p.z-size[2]/2,p.z+size[2]/2,y+size[1],size[1],m)}
+  for(const s of [s0,s1]){const y=Y(s),g=low(along(r,s).x,along(r,s).z)-.8;pier(s,15,w+11,y-1.55,tint(st,-14),0);both(o=>{const e=o*(half+2.4)
+    for(let k=0;k<4;k++)at(s,e,y-1.5+k*(H+1.5)/4,[9-k*.3,(H+1.5)/4,4.4-k*.1],tint(st,(k%2)*5),0,true)
+    for(let k=1;k<5;k++)at(s,e,y+k*H/4-.7,[9.7-k*.3,.7,5-k*.1],tint(st,12))
+    for(const q of [-1,1])for(let k=0;k<3;k++){for(const u of [-2.2,0,2.2])at(s+u,e+o*2.2,y+3+k*H/4,[1,4.6,.2],k===1?0xffd98f:0x5b7482,k===1?7:5);at(s+q*4.35,e,y+3+k*H/4,[.2,4.6,1.3],0x5b7482,5)}
+    for(const u of [-4,4]){at(s+u,e+o*1.6,y-1.5,[1.7,H+6,1.7],tint(st,6));for(let k=0;k<4;k++)at(s+u,e+o*1.6,y+H+4.5+k*1.2,[1.7-k*.42,1.2,1.7-k*.42],0x566a72,4);at(s+u,e-o*1.6,y+H-1,[1.5,4,1.5],tint(st,6));for(let k=0;k<4;k++)at(s+u,e-o*1.6,y+H+3+k*1.1,[1.5-k*.37,1.1,1.5-k*.37],0x566a72,4)}})
+   // Over the road: an arch, two rooms and a steep roof.
+   for(let k=0;k<5;k++)both(o=>at(s,o*(half-k*.62),y+7+k*.75,[8,.8,1.3+k*.5],tint(st,k%2*6)));at(s,0,y+10.6,[8,H-10.6,w+1],st,0,true);for(const q of [-1,1])for(const e of [-.55,0,.55])for(const yy of [13,20,27])if(yy<H-4)at(s+q*4.02,e*half,y+yy,[.2,4.4,1.7],yy===20?0xffd98f:0x5b7482,yy===20?7:5);for(let k=0;k<9;k++)at(s,0,y+H+k*1.25,[9-k*.8,1.3,w+4-k*(w+3)/9.5],tint(0x566a72,(k%2)*8),4);at(s,0,y+H+11.2,[.3,3.4,.3],0xd5a456,4)}
+  both(o=>{const e=o*half*.62,n=Math.ceil((s1-s0-8)/5),d=(s1-s0-8)/n;for(let k=0;k<n;k++){const u=s0+4+k*d,v=u+d,y=Y((s0+s1)/2)+H*.72;beam(u,v,e,y,y,2.6,.4,c,4,.03);beam(u,v,e,y+3,y+3,2.8,.3,tint(c,10),4,.03);for(const q of [-1.25,1.25]){beam(u,v,e+q,k%2?y+.3:y+2.7,k%2?y+2.7:y+.3,.14,.2,0xe6e3d8,4,.02);beam(u,v,e+q,y+1.2,y+1.2,.12,.16,c,4,.02)}}
+   for(const [A,B,yA,yB] of [[wet[0]-4,s0-4,Y(wet[0])+3,Y(s0)+H*.7],[wet[1]+4,s1+4,Y(wet[1])+3,Y(s1)+H*.7]]){const m=12,f=t=>yA+(yB-yA)*t*t,E=o*(half+.5);for(let k=0;k<m;k++){const u=A+(B-A)*k/m,v=A+(B-A)*(k+1)/m;beam(Math.min(u,v),Math.max(u,v),E,u<v?f(k/m):f((k+1)/m),u<v?f((k+1)/m):f(k/m),.5,.9,c,4,.1);at(u,E,Y(u),[.2,Math.max(.3,f(k/m)-Y(u)),.2],0xe6e3d8,4)}at(A,E,Y(A)-1,[3,5.4,2.4],tint(st,4),0,true)}})
  }
  if(style==='Cable stayed'&&wet){
   const L=wet[1]-wet[0],towers=L>170?[wet[0]+L*.24,wet[1]-L*.24]:[wet[0]+L*.5],H=own.high??L/towers.length*.42,c=paint??0xe6e3d8

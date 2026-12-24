@@ -88,7 +88,7 @@ const widths=new WeakMap()
 export const widthOf=b=>{if(b.own?.width)return b.own.width;const m=masterOf(b.master);if(!m)return 8;if(!widths.has(m))widths.set(m,specOf({master:b.master,spec:m.spec}).width??8);return widths.get(m)}
 const face=turn=>[[0,1],[1,0],[0,-1],[-1,0]][turn]
 const depths=new WeakMap()
-const deepOf=b=>{const m=masterOf(b.master);if(!m)return depth;if(!depths.has(m))depths.set(m,depthOf(m.spec));return depths.get(m)}
+const deepOf=b=>{const m=masterOf(b.master);if(!m)return depth;if(b.own?.width)return depthOf({...m.spec,width:b.own.width});if(!depths.has(m))depths.set(m,depthOf(m.spec));return depths.get(m)}
 export const depthOfBuilding=b=>deepOf(b)+.35
 export const setback=b=>b.setback??0
 export function footprint(b,w=widthOf(b),grow=0){

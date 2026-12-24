@@ -10,6 +10,7 @@ export const wayTypes={
  Motorway:{half:15.8,lanes:[4.05,7.55,11.05],speed:20,median:1.6,side:'verge',band:2.4,corner:1,rank:6,marks:'motorway',light:'median',gap:34},
  'Dual carriageway':{half:9.4,lanes:[3.3,6.7],speed:16,median:1.2,side:'verge',band:2.4,corner:6,rank:5,marks:'dual',light:'median',gap:32},
  'Main road':{half:4.25,lanes:[2.1],speed:14,side:'verge',band:1.9,corner:7,rank:4,marks:'main'},
+ Avenue:{half:6.7,lanes:[1.75,4.95],speed:12.5,side:'pavement',band:4.2,corner:6,rank:4.5,marks:'avenue',light:'kerb',gap:26},
  'High street':{half:5.2,lanes:[2.5],speed:9.5,side:'pavement',band:4.6,corner:5,rank:3.5,marks:'street',light:'kerb',gap:24},
  Street:{half:4.25,lanes:[2.1],speed:11,side:'pavement',band:3.2,corner:4.5,rank:3,marks:'street',light:'kerb',gap:27},
  'Side street':{half:3.4,lanes:[1.7],speed:8.5,side:'pavement',band:2.2,corner:3.5,rank:2,marks:'quiet',light:'kerb',gap:30},

@@ -100,7 +100,7 @@ export function layLand(map,{soil=0x738755,edge,pads=[]}={}){
    const n=Math.max(1,Math.round(g.l/.95))
    for(let k=0;k<n;k++){const u=k/n,v=(k+1)/n,at=w=>[g.a.x+(g.b.x-g.a.x)*w+nx*.073,g.a.y+(g.b.y-g.a.y)*w+.15,g.a.z+(g.b.z-g.a.z)*w+nz*.073],[p,q]=[at(u),at(v)];strip(...p,...q,.146,.4,tint(kerbstone,hash(Math.round(g.a.x*3+g.a.z*7)+k*17)%16),0,n>1?-.006:.02,false)}
    under(t.band-.146,.146+(t.band-.146)/2,.14-lift,paving,0,.12)
-   if(t.marks==='street')for(let k=0;k<2;k++)under(.082,-.243-k*.159,.009,yellow,2,.03,.014)
+   if(t.marks==='street'||t.marks==='avenue')for(let k=0;k<2;k++)under(.082,-.243-k*.159,.009,yellow,2,.03,.014)
    if(t.marks==='quiet')under(.082,-.243,.009,yellow,2,.03,.012)
   }else{
    under(t.band,t.band/2+.4,.1-lift,soil,1,.4);under(.5,.22,.05-lift,soil,1,.35)
@@ -121,6 +121,7 @@ export function layLand(map,{soil=0x738755,edge,pads=[]}={}){
   const t=r.t,m=t.marks
   if(m==='street'||m==='main')paint(r,0,m==='main'?3:2.2,m==='main'?4.5:3.45,.127,white)
   if(m==='quiet')paint(r,0,1.6,5.4,.1,white)
+  if(m==='avenue')for(const s of [-1,1]){paint(r,s*.12,0,0,.1,white);for(let k=1;k<t.lanes.length;k++)paint(r,s*(t.lanes[k-1]+t.lanes[k])/2,1.6,4.4,.11,white)}
   if(m==='motorway'||m==='dual')for(const s of [-1,1]){
    for(let k=1;k<t.lanes.length;k++)paint(r,s*(t.lanes[k-1]+t.lanes[k])/2,2,7,.13,white)
    for(const o of [t.lanes[0]-1.95,t.lanes.at(-1)+1.85])paint(r,s*o,0,0,.17,white,net.ends.some(e=>e.r===r&&!e.s)?17:0,net.ends.some(e=>e.r===r&&e.s)?r.length-17:r.length)

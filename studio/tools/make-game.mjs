@@ -7,6 +7,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import {fileURLToPath} from 'node:url'
 import {packMap} from '../mappack.mjs'
+import {partCache} from '../partcache.mjs'
 import {setMade} from '../maps.mjs'
 import {placeVehicles,madeList} from '../fleet.mjs'
 import {listMaps,loadMap} from '../store.mjs'
@@ -28,7 +29,7 @@ const put=(source,target)=>{
 }
 put(engine,path.join(to,'Breakwater.exe'))
 for(const f of [...data,...fonts])put(path.join(from,f),path.join(to,f))
-setMade(madeList());const {data:world,report}=packMap(loadMap(name))
+const kept=partCache();setMade(madeList());const {data:world,report}=packMap(loadMap(name),{cache:kept});kept.close()
 fs.writeFileSync(path.join(to,'map.bwworld.partial'),world);fs.renameSync(path.join(to,'map.bwworld.partial'),path.join(to,'map.bwworld'));bytes+=world.length
 placeVehicles(to)
 fs.writeFileSync(path.join(to,'breakwater.game'),name+'\n')

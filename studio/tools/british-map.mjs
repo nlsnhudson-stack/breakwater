@@ -11,13 +11,15 @@ import {ashworth} from './town-ashworth.mjs'
 import {water,port,beach,ships,portLand,beachLand} from './coast.mjs'
 import {sandhaven,roads as sandhavenRoads} from './town-sandhaven.mjs'
 import {harrowby,roads as harrowbyRoads} from './town-harrowby.mjs'
+import {roads as cityRoads,centre,cityLand} from './city.mjs'
 import {lanes,villages,farms} from './rural.mjs'
+import {specOf,masterOf} from '../masters.mjs'
 import {shipTable} from '../ships.mjs'
 import {waterOf} from '../water.mjs'
 import {addBridge,joinUp} from '../wayedit.mjs'
 // Where a town stands or will stand. Farmland stops at its edge.
 export const towns={
- port:portLand,beach:beachLand
+ port:portLand,beach:beachLand,city:cityLand
 }
 // Fields between the lanes: a patchwork of uneven squares, some split in two or
 // four. High ground is grazed behind stone walls; low ground is ploughed.
@@ -72,12 +74,13 @@ export function region(){
  road('Country lane','Tithe Lane',small,{x:-2620,z:-2250},{x:-2540,z:-1900},{x:-3440,z:-1590},{x:-3890,z:-1150},{x:-3900,z:-930});road('Country lane','Marsh Lane',of('south','w'),{x:-2400,z:1470},{x:-2900,z:1590},{x:-3440,z:1790},{x:-3160,z:2200},{x:-2965,z:2480})
  road('Country lane','Holly Lane',of('east','e'),{x:2500,z:190},{x:3100,z:20},{x:3740,z:-300},{x:3800,z:-800},{x:3900,z:-1205});road('Country lane','Orchard Lane',{x:3740,z:-300},{x:3640,z:250},{x:3450,z:705})
  road('Main road','Airport Road',of('west','w'),{x:-2400,z:60},{x:-2620,z:120})
- lanes(m,road,{market,seaside,of});sandhavenRoads(m);harrowbyRoads(m);country(m);farms(m);villages(m);ashworth(m);sandhaven(m);harrowby(m);port(m,{ring:docks});beach(m);ships(m)
- joinUp(m)
+ lanes(m,road,{market,seaside,of});sandhavenRoads(m);harrowbyRoads(m);cityRoads(m);country(m);farms(m);villages(m);ashworth(m);sandhaven(m);harrowby(m);centre(m);port(m,{ring:docks});beach(m);ships(m)
+ joinUp(m);m.start={x:-86,z:49,yaw:0}
  return m
 }
 if(process.argv[1]?.endsWith('british-map.mjs')){
  const m=region(),n=netOf(m);console.log(m.ways.length,'roads',(n.roads.reduce((a,r)=>a+r.length,0)/1000).toFixed(1)+' km','joins',n.nodes.length,'loose ends',n.ends.map(e=>(e.r.w.name??e.r.w.type)+' '+Math.round(e.x)+','+Math.round(e.z)).join('; '))
+ const wrong=new Set();for(const b of [...m.buildings,...m.objects])try{if(!masterOf(b.master))throw Error('no such master');specOf(b)}catch(e){wrong.add(b.master+' '+JSON.stringify(b.own)+': '+e.message)}if(wrong.size){console.log([...wrong].join('\n'));process.exit(1)}
  shipTable(m,waterOf(m)) // stops here if a ship would run aground
  if(process.argv[2])fs.writeFileSync(process.argv[2],JSON.stringify(m))
 }

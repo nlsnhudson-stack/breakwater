@@ -100,7 +100,7 @@ const engineDoors=recipe('engine bay doors',false,(f,w,h)=>{
 const flatRoof=recipe('flat roof',false,(f,w,d,C,{z=0,seed=1,plant=2,lights=2,mat=brick}={})=>{
  const F=f.sub(0,0,z),n=Math.max(1,Math.round(d/5.5));for(let i=0;i<n;i++)span(F,-w/2,w/2,-.18,d*i/n,d*(i+1)/n,.22,0x9c988d);span(F,-w/2+.3,w/2-.3,.04,.3,d-.3,.03,felt)
  for(const [x,zz,t,l] of [[0,0,0,w],[0,d,2,w],[w/2,d/2,3,d-.56],[-w/2,d/2,1,d-.56]]){const W=F.sub(x,0,zz,t);repeat(l,4.4,(u,i,q)=>W.b(u,.04,.14,l/q-.002,.52,.28,tint(C.wall,(i%3)*3-3),mat));W.b(0,.56,.14,l+(t%2?0:.1),.07,.4,C.stone)}
- for(let i=0;i<plant;i++){const a=F.sub(w*(.3-.3*i),.07,d*(.7-.16*(i%2)));a.b(0,0,0,1.5,.12,1.1,0x6b6f6e,metal);a.b(0,.12,0,1.4,.9,1,0xa9b0ae,metal);for(let k=0;k<6;k++)a.b(0,.22+k*.12,-.51,1.2,.05,.03,0x727a79,metal);both(s=>a.b(s*.34,1.02,0,.56,.07,.56,ink,metal))}
+ for(let i=0;i<plant;i++){const a=F.sub(w*(plant>3?.36-.72*i/(plant-1):.3-.3*i),.07,d*(.7-.16*(i%2)));a.b(0,0,0,1.5,.12,1.1,0x6b6f6e,metal);a.b(0,.12,0,1.4,.9,1,0xa9b0ae,metal);for(let k=0;k<6;k++)a.b(0,.22+k*.12,-.51,1.2,.05,.03,0x727a79,metal);both(s=>a.b(s*.34,1.02,0,.56,.07,.56,ink,metal))}
  for(let i=0;i<lights;i++){const a=F.sub(w*((i+.5)/lights-.5)*.8,.07,d*.36);a.b(0,0,0,1.5,.25,1.5,0xc9c5b8);a.b(0,.25,0,1.34,.07,1.34,lightGlass(8),pane);a.b(0,.25,0,.05,.09,1.4,steel,metal)}
 })
 // A pitched roof. The ridge runs along x; `hip` slopes the ends as well.

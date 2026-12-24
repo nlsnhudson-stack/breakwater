@@ -16,7 +16,7 @@ const signs={'Bell Street pub':['THE FOX','FOX'],'Bell Street library':['BELL LI
 const renaming=(style,title)=>{const t=title?.toUpperCase(),s=signs[style];if(!t||!s)return null;if(typeof s==='string')return Object.fromEntries([[s,t],...[...s].map((c,i)=>[c,t[i]??' '])]);return {[s[0]]:t,'BELL STREET':'',...(s[1]?{[s[1]]:t.replace(/^THE /,'').split(' ')[0]}:{})}}
 export {civics,civicNames}
 // How far back a building reaches from its front.
-export const depthOf=spec=>civics[spec?.style]?.depth??depth
+export const depthOf=spec=>{const d=civics[spec?.style]?.depth;return typeof d==='function'?d(spec.width):d??depth}
 export const ends=['None','Left','Right','Both']
 export const endable=spec=>!!styles[spec.style]&&spec.kind==='Building'
 export const titled=style=>style===flats||!!signs[style]||!!civics[style]?.title||!!styles[style]?.shop

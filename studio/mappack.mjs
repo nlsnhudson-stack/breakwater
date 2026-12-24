@@ -50,12 +50,15 @@ function encode(blocks,kind,name){
 }
 const grounds={Grass:[0x738755,1],Paving:[0xb5afa4,0],Earth:[0x7a6547,1]}
 export const groundKinds=Object.keys(grounds)
-export function packMap(map){
+export function packMap(map,{cache}={}){
  M.checkMap(map)
  // A vehicle that was removed from Studio leaves its space empty.
  const cars=map.cars.filter(c=>M.modelOf(c.design)!==undefined)
  const parts=[],index=new Map(),places=[]
- const part=(key,make,kind,name)=>{if(!index.has(key)){const blocks=make();if(!blocks.length)throw Error(name+' is empty');index.set(key,parts.push({name,...encode(blocks,kind,name)})-1)}return index.get(key)}
+ const part=(key,make,kind,name)=>{if(!index.has(key)){
+  const what=cache&&kind!=='ground'?key+'|'+JSON.stringify(masterOf(name)):null;let p=what?cache.get(what):undefined
+  if(!p){const blocks=make();if(!blocks.length)throw Error(name+' is empty');p=encode(blocks,kind,name);if(what)cache.put(what,p)}
+  index.set(key,parts.push({...p,name})-1)}return index.get(key)}
  const known=name=>{if(!masterOf(name))throw Error('There is no master called '+name);return name}
  const blocks=(name,own)=>()=>pieces({master:name,own})
  // The ground, in squares, wherever there is no road.
