@@ -1,6 +1,6 @@
 // Buildings, facades, furnished rooms and single objects at Bell Street's
 // standard. One settings object in, ordinary destructible blocks out.
-import {draw,Frame,hash,recipe} from './bell-frame.mjs'
+import {draw,Frame,hash,recipe,renamed,clamp} from './bell-frame.mjs'
 import {recipes as bell,uses,lots,schemes,finishes,tint,accent,storey,shopRise,depth,plastered} from './bell-recipes.mjs'
 import {bellDoors,hingeBell,hang} from './doors.mjs'
 import {flank,roomDoor,styles,front,back,lining,window as sash,head,masonry,door as entrance,shopfront,bay,balcony,cornice,cornices,heads,windows as windowKinds,lightGlass} from './facades.mjs'
@@ -10,12 +10,13 @@ import {civics,civicNames,civic} from './civics.mjs'
 import {brandOf} from './brands.mjs'
 import {road,roadPieces,roadDefaults,normalRoad} from './roads.mjs'
 export const flats='Del Boy flats'
+const pub='Bell Street pub'
 export {civics,civicNames}
 // How far back a building reaches from its front.
 export const depthOf=spec=>civics[spec?.style]?.depth??depth
 export const ends=['None','Left','Right','Both']
 export const endable=spec=>!!styles[spec.style]&&spec.kind==='Building'
-export const titled=style=>style===flats||!!civics[style]?.title||!!styles[style]?.shop
+export const titled=style=>style===flats||style===pub||!!civics[style]?.title||!!styles[style]?.shop
 export {roadPieces,looks,styles,objects,rooms,sides,heads,cornices,windowKinds,extent,arrange}
 const shops=['Pub','Bakery','Florist','Office','Library','Chemist','Market','Cafe','Barber','Cinema','Records','Chippy']
 // Each style borrows a Bell Street carcass: party walls, stairs, floors, roof.
@@ -167,7 +168,9 @@ function building(spec,report){
  const {style,width:w,floors,seed,scheme,interior,door,title}=spec,original=originals.indexOf(style)
  if(original>=0){
   const type=uses[original],color=lots.find(l=>l.type===type).color
-  const rows=draw(f=>bell.building(f,63000+seed,original,w,floors,color,false))
+  const rows=renamed(style===pub&&title?{'THE FOX':title.toUpperCase()}:null,()=>draw(f=>bell.building(f,63000+seed,original,w,floors,color,false)))
+  // Another inn paints its woodwork another colour.
+  if(style===pub&&title&&!/fox/i.test(title)){const to=[0x1d3a5c,0x5c2430,0x25302f,0x174739,0x5a3a22,0x3a2b4a][[...title].reduce((n,c)=>n+c.charCodeAt(0),0)%6],part=(c,k)=>c>>k&255;for(const b of rows){const d=[16,8,0].map(k=>part(b.rgb,k)-part(0x174739,k));if(Math.max(...d)-Math.min(...d)<6&&Math.abs(d[1])<24)b.rgb=[16,8,0].reduce((c,k,i)=>c|clamp(part(to,k)+d[i],0,255)<<k,0)}}
   repaint(rows,{w,type,floors,color,seed},scheme)
   // Bell Street's own leaf stands open, with its street wall towards +Z.
   for(const [i,g] of bellDoors(rows).entries())hingeBell(g,-1,-1,'bell'+i)

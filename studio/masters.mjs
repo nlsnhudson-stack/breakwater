@@ -16,7 +16,7 @@ export function ownKeys(spec){
  if(spec.kind==='Object')return ['seed',...(spec.title!==undefined?['title']:[])]
  if(spec.kind!=='Building')return []
  if(spec.style===flats)return ['look','scheme','title','floors']
- return ['scheme','floors',...(endable(spec)?['ends']:[]),...(!originals.includes(spec.style)&&titled(spec.style)?['title']:[])]
+ return ['scheme','floors',...(endable(spec)?['ends']:[]),...(titled(spec.style)?['title']:[])]
 }
 export function specOf(r){
  const m=r.master&&masterOf(r.master)

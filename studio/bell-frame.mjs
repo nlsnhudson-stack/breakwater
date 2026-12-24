@@ -4,6 +4,9 @@ const letters=['EHHVHHH','UHHUHHU','FGGGGGF','UHHHHHU','VGGUGGV','VGGUGGG','FGGN
  'HIKOKIH','GGGGGGV','HRLLHHH','HPNLJHH','EHHHHHE','UHHUGGG','EHHHLID','UHHUKIH','FGGE11U','V444444',
  'HHHHHHE','HHHHHA4','HHHLLLA','HHA4AHH','HHA4444','V1248GV',
  'EHHHHHE','4C4444E','EH1248V','U11611U','26AIV22','VGGU11U','EGGUHHE','V124888','EHHEHHE','EHHF11E']
+// Signs to spell another way while something is drawn: {written: shown}.
+let names=null
+export function renamed(list,fn){const old=names;names=list;try{return fn()}finally{names=old}}
 let rows=null,trail=[],items=0,doors=0,leaf=null
 export const clamp=(v,a,b)=>Math.min(b,Math.max(a,v)),uint=v=>v>>>0,idiv=(a,b)=>Math.trunc(a/b)
 export function hash(k){
@@ -40,6 +43,7 @@ export class Frame{
   try{draw(new Frame(at,this.dx,this.dz,this.level))}finally{leaf=null}
  }
  text(word,x,y,z,height,color,aspect=.82,mat=7){
+  const shown=names?.[word];if(shown){aspect*=Math.min(1,(word.length+2)/shown.length);word=shown}
   const sy=height/7,sx=sy*aspect
   for(let j=0;j<word.length;j++){
    const c=word[j],k=/[A-Z]/.test(c)?c.charCodeAt(0)-65:/\d/.test(c)?26+ +c:-1

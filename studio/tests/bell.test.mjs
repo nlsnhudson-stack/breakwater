@@ -49,7 +49,7 @@ test('every new building is complete: no loose parts, nothing duplicated, all ro
 test('narrow, wide, low and tall buildings all build',()=>{
  for(const style of buildingStyles)for(const interior of originals.includes(style)?['Bell Street','Empty']:['Furnished','Bell Street','Empty']){
   const m=limits(style,interior)
-  for(const width of m.width)for(const floors of [m.floors[0],3])assert.ok(construct({...defaults('Building',style),width,floors:Math.min(floors,m.floors[1]),interior}).blocks.length>100,style)
+  for(const width of m.width)for(const floors of [m.floors[0],3])assert.ok(construct({...defaults('Building',style),width,floors:Math.max(m.floors[0],Math.min(floors,m.floors[1])),interior}).blocks.length>100,style)
  }
 })
 // Three storeys hold every kind of floor the tower has: entrance, middle and top.
@@ -150,12 +150,12 @@ test('a flat wall becomes a detailed front of the same size, on any side',()=>{
  }
  assert.throws(()=>fitWall([{p:[0,3,0],s:[8,6,8]}],[],'Cottage'))
 })
-const {outdoor}=await import('../outdoors.mjs'),{town}=await import('../townthings.mjs'),{coast}=await import('../coastthings.mjs')
+const {outdoor}=await import('../outdoors.mjs'),{town}=await import('../townthings.mjs'),{coast}=await import('../coastthings.mjs'),{farm}=await import('../farmthings.mjs')
 test('every room and object builds, and bad settings are refused',()=>{
  for(const r in rooms){const made=construct(defaults('Room',r));assert.deepEqual(made.rooms[0].lacks,[],r);assert.ok(made.rooms[0].reachable,r)}
  for(const o in objects)for(const end of [0,1]){const range=Object.fromEntries(Object.entries(objects[o].range??{}).map(([k,v])=>[k,v[end]])),b=bounds(construct({...defaults('Object',o),...range}).blocks);
   // Trees, posts and gates are rooted in the ground, and may be large.
-  const outside=o in outdoor||o in town||o in coast;assert.ok(b.lo[1]>(o in coast?-7:outside?-.5:-.06)&&b.s.every(v=>v>.01&&v<(outside?31:8)),o)}
+  const outside=o in outdoor||o in town||o in coast||o in farm;assert.ok(b.lo[1]>(o in coast?-7:outside?-.5:-.06)&&b.s.every(v=>v>.01&&v<(outside?31:8)),o)}
  for(const bad of [{kind:'Building',style:'Castle'},{kind:'Building',style:'Cottage',width:90},{kind:'Room',room:'Bedroom',seed:1.5},{kind:'Object',object:'sofa',seats:40},{kind:'Facade',style:'Cottage',width:'8'}])assert.throws(()=>normal(bad),JSON.stringify(bad))
 })
 test('the Make tab only uses code that also runs in the editor window',()=>{

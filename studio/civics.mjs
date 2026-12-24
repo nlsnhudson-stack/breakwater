@@ -2,6 +2,7 @@
 import {draw} from './bell-frame.mjs'
 import {civics as town} from './civic.mjs'
 import {industry} from './industry.mjs'
-export const civics={...town,...industry}
+import {countryside} from './countryside.mjs'
+export const civics={...town,...industry,...countryside}
 export const civicNames=Object.keys(civics)
 export function civic(spec,C,report=[]){const K=civics[spec.style];return draw(f=>K.draw(f,{w:spec.width,floors:spec.floors,seed:spec.seed,scheme:spec.scheme,interior:spec.interior,title:spec.title,C},report))}
