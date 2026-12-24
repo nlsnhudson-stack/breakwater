@@ -148,7 +148,19 @@ float windMix06(){
  }
  Audio::wind06(strength,pan/mx(.001f,weight));return strength;
 }
+static U vehiclesNear(V p,float reach){
+ U h=0;
+ for(int i=0;i<Actors::nRoad+Actors::parkCount;i++){
+  const auto& a=Actors::states[i];if(a.hidden)continue;
+  V d=a.p-p;if(ab(d.x)>reach||ab(d.z)>reach||ab(d.y)>18)continue;
+  int k[5]={i+1,int(a.p.x*128),int(a.p.y*128),int(a.p.z*128),int(a.dir.x*512)+4096*int(a.dir.z*512)};
+  for(int v:k)h=(h^U(v))*16777619u;
+  h|=1u;
+ }
+ return h;
+}
 void scene(Camera cam){
+ Render::vehicleMotion=vehiclesNear;
  Render::crewHook=Models06::draw;Render::damageHook=Flight::Feed06::renderFeed;
  otherCull06=0;Flight::windCount06=0;
  StudioView::appendChanges();
@@ -654,6 +666,8 @@ void play(){
 }
 #endif
 #include "studio_ship.inc"
+#include "light_checks.inc"
+#include "door_checks.inc"
 #include "studio_view.inc"
 extern "C" void mainCRTStartup(){
  initApp();double load=now();isTest=opt("--test")!=nullptr;
@@ -816,6 +830,8 @@ extern "C" void mainCRTStartup(){
   }
  }
  else if(opt("--bell-rooms"))BellQA::rooms();
+ else if(opt("--bell-lights"))BellQA::lights();
+ else if(opt("--bell-doors"))BellQA::doorsCheck();
  else if(opt("--bell-motors"))BellQA::motors();
  else if(opt("--bell-shots"))BellQA::gallery();
  else if(opt("--bell-prior-drive"))BellQA::previousDriveCheck();

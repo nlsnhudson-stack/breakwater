@@ -1,7 +1,7 @@
 import fs from 'node:fs'
 import {PNG} from 'pngjs'
 import {inspect,frameStats} from './quality.mjs'
-import {run,png,loadBell,catalog} from './store.mjs'
+import {run,png,loadBell,catalog,originalOf} from './store.mjs'
 import {scene} from './scenes.mjs'
 export function comparePixels(a,b){
  if(a.width!==b.width||a.height!==b.height)throw Error('References must use the same resolution')
@@ -20,7 +20,7 @@ export function diff(a,b,f){
 }
 export function compareOriginal(d,current=inspect(d)){
  if(!d.scene&&!d.owner)return null
- const old=d.scene?scene('Original',catalog.filter(c=>d.scene.includes(c.owner)).map(c=>loadBell(c.owner))):loadBell(d.owner)
+ const old=d.scene?scene('Original',catalog.filter(c=>d.scene.includes(c.owner)||d.plots?.includes(c.owner)).map(c=>loadBell(c.owner))):originalOf(d)
  const baseline=inspect(old),result={}
  for(let key of ['duplicate','thin','islands']){
  const existing=new Set(baseline.issues[key])

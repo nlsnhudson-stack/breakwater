@@ -6,7 +6,7 @@ app.setPath('userData',path.resolve(hidden?'cache/check':'cache/editor'))
 app.commandLine.appendSwitch('disable-background-timer-throttling')
 if(!hidden&&!app.requestSingleInstanceLock())app.quit()
 else app.whenReady().then(async()=>{
- const {save,exportAsset,catalog,loadBell,slug,run,suites}=await import('./store.mjs'),{openFleet,fleet,packFleet}=await import('./fleet.mjs')
+ const {openProject,loadMasters,saveMaster,usedBy,save,freshen,exportAsset,catalog,loadBell,slug,run,suites,plots,buildOn,originalOf}=await import('./store.mjs'),{openFleet,fleet,packFleet}=await import('./fleet.mjs')
  const {NativeView}=await import('./native-view.mjs'),live=new NativeView()
  app.on('before-quit',()=>live.close())
  let win=new BrowserWindow({width:1540,height:948,minWidth:1090,minHeight:710,show:false,backgroundColor:'#17191e',title:'Breakwater Studio',webPreferences:{preload:path.join(__dirname,'preload.cjs'),contextIsolation:true,nodeIntegration:false,sandbox:true,backgroundThrottling:false}})
@@ -37,8 +37,12 @@ else app.whenReady().then(async()=>{
  case 'render-native':return live.draw(arg)
  case 'stop-native':live.close();return true
  case 'air':return (await import('./air.mjs')).packAir(arg,true)
- case 'init':return {livecheck,catalog,fleet,suites,hidden,smoke:process.argv.includes('--smoke'),integration:process.argv.includes('--integration'),doc:docPath?read('projects/'+slug(docPath)+'.bwproject'):loadBell(livecheck?63001:63148)}
- case 'load':return arg.type==='bell'?loadBell(arg.id):arg.type==='fleet'?openFleet(arg.id):read('projects/'+slug(arg.id)+'.bwproject')
+ case 'masters':return loadMasters()
+ case 'save-master':return saveMaster(arg.master,arg.fresh)
+ case 'used-by':return usedBy(arg)
+ case 'init':return {masters:loadMasters(),livecheck,plots,catalog,fleet,suites,hidden,smoke:process.argv.includes('--smoke'),integration:process.argv.includes('--integration'),doc:docPath?openProject('projects/'+slug(docPath)+'.bwproject'):loadBell(livecheck?63001:63148)}
+ case 'load':return arg.type==='bell'?loadBell(arg.id):arg.type==='fleet'?openFleet(arg.id):openProject('projects/'+slug(arg.id)+'.bwproject')
+ case 'build':return buildOn(arg.plot,arg.spec,undefined,arg.link)
  case 'list':return fs.readdirSync('projects').filter(f=>f.endsWith('.bwproject')).map(f=>f.slice(0,-10))
  case 'save':return save(arg)
  case 'components':return fs.existsSync('library/parts')?fs.readdirSync('library/parts').filter(x=>x.endsWith('.json')).map(x=>x.slice(0,-5)):[]
@@ -51,16 +55,16 @@ else app.whenReady().then(async()=>{
  case 'export':return exportAsset(arg)
  case 'scene':{
  const {scene}=await import('./scenes.mjs')
- const projects=arg.map(n=>read('projects/'+slug(n)+'.bwproject'))
- const owners=new Set(projects.map(d=>d.owner))
+ const projects=arg.map(n=>openProject('projects/'+slug(n)+'.bwproject'))
+ const owners=new Set(projects.map(d=>d.plot??d.owner))
  return scene('New street scene',projects.concat(catalog.filter(c=>!owners.has(c.owner)).map(c=>loadBell(c.owner))))
  }
  case 'history':return fs.existsSync('projects/history')?fs.readdirSync('projects/history').filter(n=>n.startsWith(slug(arg)+'-')&&/^\d{13}\.bwproject$/.test(n.slice(arg.length+1))).sort().reverse():[]
- case 'revision':{const file=path.basename(arg);if(!file.endsWith('.bwproject'))throw Error('Invalid revision');return read('projects/history/'+file)}
+ case 'revision':{const file=path.basename(arg);if(!file.endsWith('.bwproject'))throw Error('Invalid revision');return openProject('projects/history/'+file)}
  case 'evaluate':return (await import('./inspect.mjs')).evaluate(arg.doc,arg.full?{steps:['bench']}:{camera:arg.cam})
  case 'run':{
  if(arg.mode==='compare'){
- const original=arg.doc.slot!=null?openFleet(arg.doc.slot):loadBell(arg.doc.owner)
+ const original=arg.doc.slot!=null?openFleet(arg.doc.slot):originalOf(arg.doc)
  const before=await run(original,'view',arg.cam,'original',arg.width)
  const after=await run(arg.doc,'view',arg.cam,'edited',arg.width)
  const {diff}=await import('./inspect.mjs')

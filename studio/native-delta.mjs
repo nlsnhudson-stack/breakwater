@@ -1,4 +1,4 @@
-import {compile} from './store.mjs'
+import {compile,streetLimit} from './store.mjs'
 import {packFleet} from './fleet.mjs'
 import {packAir} from './air.mjs'
 import {bounds,check} from './model.mjs'
@@ -7,8 +7,8 @@ import {bounds,check} from './model.mjs'
 // one wall panel must not dirty all the houses that follow it in the pack.
 export function streetData(doc){
  const keys=[],pack=compile(doc,keys),n=pack.readUInt32LE()
- if(n>210000)throw Error('Studio street row limit')
- while(keys.length<n)keys.push(500000+keys.length)
+ if(n>streetLimit)throw Error('This street is full')
+ while(keys.length<n)keys.push(2000000+keys.length)
  const markers=doc.blocks.filter(b=>b.excavate).map(b=>[b.p,b.s])
  const cuts=markers.length?JSON.stringify([doc.origin,markers]):''
  return {pack,keys,n,cuts,words:new Uint32Array(pack.buffer,pack.byteOffset,pack.length/4)}
@@ -37,7 +37,7 @@ export function streetDelta(base,prev,next){
  base.extra??=new Map()
  if(!base.extra.has(key))base.extra.set(key,base.n+base.extra.size)
  id=base.extra.get(key)
- if(id>=420000)throw Error('Refresh the native scene to reclaim old rows')
+ if(id>=900000)throw Error('Refresh the native scene to reclaim old rows')
  }
  const op=same(base,orig,next,b)?0:b<0?2:1
  out.writeUInt32LE(id,offset);out.writeUInt32LE(op,offset+4)

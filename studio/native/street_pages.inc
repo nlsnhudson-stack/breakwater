@@ -4,7 +4,8 @@
 // contributes to the cache lifetime, even when facing in opposite directions.
 namespace StreetPages {
 struct Leaf {int row,offset;};
-struct Resident {U* ids;Draw* stream;Leaf* leaves;int count,live,foliage,leafCapacity;bool merge;};
+struct Resident {U* ids;Draw* stream;Leaf* leaves;int count,live,foliage,leafCapacity;bool merge;int seen;};
+static int stamp;
 static Resident* table;
 static int* keys,nKeys;
 static Q bytes,peak,loads,evictions,rebuilds;
@@ -56,7 +57,7 @@ static bool join(Draw& a,const Box& b){
  return false;
 }
 static void acquire(Task& t){
- const Page& p=pages[t.key];auto& c=table[t.key];
+ const Page& p=pages[t.key];auto& c=table[t.key];c.seen=stamp;
  bool dirty=!c.ids||c.merge!=Merge06::enabled;
  if(!c.ids){
   c.ids=make<U>(p.n);c.stream=make<Draw>(p.n);++loads;
@@ -71,7 +72,7 @@ static void acquire(Task& t){
  }
  for(int i=0;i<p.n;i++){
   U r=c.ids[i]&RowMask;
-  U row=(removed[r]||Terrain::ignore(r))?r|hidden:r;
+  U row=(removed[r]||Terrain::ignore(r)||Doors::owns(r))?r|hidden:r;
   if(row!=c.ids[i]){dirty=true;c.ids[i]=row;}
  }
  if(dirty){

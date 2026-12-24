@@ -73,6 +73,7 @@ inline bool streetView(V eye){return streetMode&&(eye.z>4928.f||skiptonMode);}
 namespace Streets {int extra();void append();void draw();}
 namespace ClutterHouses {int extra();void append();}
 #endif
+#include "doors.inc"
 void loadCity(){
  double t=now();H file=openf("london.bin");if(!valid(file))fail("london.bin missing");
  U bytes=GetFileSize(file,nullptr);
@@ -118,7 +119,9 @@ void loadCity(){
   U id=b.group/100;
   if(id&&id<OWNER_MAX){ownerStart[id]++;if(ownerStart[id]==1)++ownerCount;}
   U& digest=r<streetFirst?cityHash:r<havenFirstRow?streetHash:r<skiptonFirst?merseyHash:skiptonHash;
-  digest=(digest^b.group^b.flags^b.rgb^U(int(b.p.x*10))) * 16777619u;
+  // Finishes are looks only. Saves made before them still belong to this map.
+  U kind=b.flags&255,ink=(kind==0||kind==6||kind==7)?b.rgb&0x0fffffffu:b.rgb;
+  digest=(digest^b.group^b.flags^ink^U(int(b.p.x*10))) * 16777619u;
   if(r>=streetFirst){
    if(!(b.s.x>0&&b.s.y>0&&b.s.z>0&&(r>=skiptonFirst?b.p.z< -6000:b.p.z>4992)&&id<OWNER_MAX))fail("invalid street row");
    digest=(digest^U(int(b.p.z*100))^U(int(b.s.y*1000))) * 16777619u;
@@ -155,6 +158,7 @@ void loadCity(){
  dealloc(temp);dealloc(dest);
  // Preserve the original identity for saved edits. Only the surface finishes change.
  HighStreet::repaint();
+ Doors::reset();
  logline("MAP rows=%d owners=%d grouped=%d memberships=%d ms=%.2f hash=%08x physical=%d",nbox,ownerCount,members,links,1000*(now()-t),cityHash,renderCount);
 }
 constexpr int MAX_DRAW=2200000;

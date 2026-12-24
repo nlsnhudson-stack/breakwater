@@ -25,6 +25,7 @@ static void changed06(int i){
  page.changed|=bit;changes06.add(i);
 }
 static void dropSupport06(int anchor){
+ if(anchor<-1)RoomPower::lost(-2-anchor);
  int& head=child06(anchor);
  while(head){
   int j=head-1;unlink06(j);

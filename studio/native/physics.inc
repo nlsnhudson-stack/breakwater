@@ -102,6 +102,7 @@ int activeOwners;
 static U ownerStamp[OWNER_MAX],stamp;
 #include "sleep06.inc"
 void reset(){
+ RoomPower::reset();
  invalidate();resetCuts();resetStructure();
  __builtin_memset(landings,0,sizeof landings);
  bodies.n=parts.n=fronts.n=answers.n=npending=frame=0;

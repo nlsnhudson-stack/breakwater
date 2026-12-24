@@ -5,7 +5,10 @@ namespace HighStreet {
 constexpr U chalk=0xefe9d8, cream=0xfff0ce, iron=0x25333b, brass=0xd5a456,
  steel=0x89969d, oak=0xb78252, walnut=0x613626, ox=0x902e34, ink=0x18232a,
  teal=0x20534e, navy=0x153457, red=0xd52833, stone=0xcdbea5, glass=0x92bcce,
- ember=0xffdb99, porcelain=0xe7e7df, slate=0x454d55, soil=0x49372b;
+ ember=0xffdb99, porcelain=0xe7e7df, slate=0x454d55, soil=0x49372b,
+ // Finishes for surface_skin.inc, added to a paint colour as the last step.
+ woven=0x10000000, pile=0x20000000, glazed=0x30000000, plastered=0x40000000,
+ satin=0x50000000, leather=0x60000000, enamel=0x70000000;
 constexpr U brick=3,metal=4,pane=5,wood=6,lit=7,leaf=8,lamp=32775,post=256,street=1024;
 constexpr float depth=10.5f, storey=3.1f, shopRise=3.75f;
 static Box* out;static V siteOrigin;
@@ -120,14 +123,14 @@ static void seat(F f,U c,bool back=true,float height=.46f){
  FurnitureTag item(f.group);
  for(int i=-1;i<=1;i+=2)for(int j=-1;j<=1;j+=2)
   f.b(i*.185f,0,j*.182f,.045f,height-.04f,.047f,ink,metal);
- f.b(0,height-.05f,0,.47f,.074f,.46f,c,wood);
+ f.b(0,height-.05f,0,.47f,.074f,.46f,c|leather,wood);
  if(back){
   for(int i=-1;i<=1;i+=2)f.b(i*.186f,height,-.202f,.043f,.43f,.044f,ink,metal);
-  f.b(0,height+.205f,-.203f,.47f,.213f,.061f,c,wood);
+  f.b(0,height+.205f,-.203f,.47f,.213f,.061f,c|leather,wood);
  }
 }
 static void mug(F f,U c){
- f.b(0,0,0,.095f,.105f,.095f,c);
+ f.b(0,0,0,.095f,.105f,.095f,c|enamel);
  f.b(0,.105f,0,.077f,.004f,.077f,walnut);
  for(int i=0;i<2;i++)f.b(.067f,.015f+.064f*i,0,.048f,.012f,.017f,c);
  f.b(.086f,.016f,0,.012f,.069f,.017f,c);
@@ -139,7 +142,7 @@ static void table(F f,U c,int mode=0){
  f.b(0,.70f,0,1.18f,.072f,.77f,c,wood);
  for(int j=0;j<2;j++){
   seat(f.sub(0,0,(j?1:-1)*.61f,j*2),mode?ox:teal);
-  f.b(0,.772f,(j?1:-1)*.19f,.233f,.019f,.214f,porcelain);
+  f.b(0,.772f,(j?1:-1)*.19f,.233f,.019f,.214f,porcelain|enamel);
   f.b(0,.791f,(j?1:-1)*.19f,.16f,.014f,.14f,mode?0x9f6332:0xd79851,wood);
  }
  mug(f.sub(.37f,.772f,-.14f),mode?0xc59b43:0x5897a0);
@@ -229,7 +232,7 @@ int extra(){
  out=nullptr;length=0;generate({});
  if(opt("--studio-pack")){
   H f=openStudio();
-  if(!valid(f)||!get(f,&studioCount,4)||studioCount<1||studioCount>210000||GetFileSize(f,nullptr)!=4+44*studioCount)fail("Studio pack size");
+  if(!valid(f)||!get(f,&studioCount,4)||studioCount<1||studioCount>500000||GetFileSize(f,nullptr)<U(4+44*studioCount))fail("Studio pack size");
   auto rows=make<Box>(studioCount);
   if(!get(f,rows,36*studioCount))fail("Studio foundations");
   cutCount=0;
@@ -254,6 +257,7 @@ void append(int first,V origin){
  if(studioCount){
   H f=openStudio();int n;
   if(!get(f,&n,4)||n!=built||!get(f,out,36*n)||!get(f,tapers,4*n)||!get(f,furnitureKeys,4*n))fail("Studio read");
+  if(GetFileSize(f,nullptr)>U(4+44*n))Doors::load(f,first,n);
   closef(f);length=n;for(int i=0;i<n;i++)out[i].flags&=~excavated;
   fixture=63100; for(int i=0;i<n;i++)if(int(out[i].group/100)>fixture)fixture=int(out[i].group/100);
   for(int i=0;i<n;i++)if(furnitureKeys[i])furnitureKeys[i]+=first;

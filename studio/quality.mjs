@@ -20,7 +20,7 @@ export function clearance(d,{points,height=1.82,width=.58}){
 export function inspect(d,config={}){
  check(d)
  const count=d.blocks.length,groups=new Map(),faults=[],warnings=[],routes=[]
- const cap=d.slot>=12?null:d.slot>=8?32000:d.slot!=null?8192:d.scene?100000:d.owner<63100?100000:512
+ const cap=d.slot>=12?null:d.slot>=8?32000:d.slot!=null?8192:d.scene?400000:d.owner<63100?400000:512
  const limit=config.budget??cap
  if(!count)faults.push('Empty asset')
  if(limit!==null&&count>limit)faults.push('Over budget by '+(count-limit)+' pieces')

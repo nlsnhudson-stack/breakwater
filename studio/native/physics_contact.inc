@@ -647,15 +647,16 @@ static void transforms(int lo,int hi){
    #endif
    auto& a=parts[k];auto& src=boxes[a.src];
    U flags=a.paint?a.paint>>24:src.flags;
+   U bare=src.rgb;if(!a.paint)RoomPower::debris(src,a.h,b.pinned,bare,flags);
    #ifdef LONDON_PLUS
    if(!a.paint&&a.src<4143488)flags|=Details::tapers[a.src];
    if(!a.paint&&((londonBase&&a.src>=londonBase&&a.src<streetFirst)||(b.pinned&&StreetBreak::building(b.owner))))flags|=HighStreet::taper(a.src);
    if(!a.paint&&Details::rotated(a.src)&&ab(a.h.x-.5f*src.s.x)<.001f&&ab(a.h.z-.5f*src.s.z)<.001f){
     auto& q=Details::pose(a.src);
-    models[k]={p+r.turn(a.at-b.center),q.h,src.rgb|(b.pinned?0x03000000u:0x01000000u),flags,yaw+q.yaw,tilt+q.tilt};continue;
+    models[k]={p+r.turn(a.at-b.center),q.h,(bare&0xffffffu)|(b.pinned?0x03000000u:0x01000000u),flags,yaw+q.yaw,tilt+q.tilt};continue;
    }
    #endif
-   U tint=(a.paint?a.paint&0xffffffu:facadeInk(src))|(b.pinned?0x03000000u:0x01000000u)|(b.chip?0x04000000u:0);
+   U tint=(a.paint?a.paint&0xffffffu:bare!=src.rgb?bare:facadeInk(src)&~RoomPower::cutBits)|(b.pinned?0x03000000u:0x01000000u)|(b.chip?0x04000000u:0);
    if(!b.pinned&&StreetBreak::building(b.owner)&&((flags&255)==0||(flags&255)==3))tint|=0x04000000u;
    if(pitch!=0&&!(flags>>16)&&(flags&49152u)!=49152u){
     float angle=pitch-6.28318531f*fl((pitch+3.14159265f)/6.28318531f);

@@ -2,6 +2,62 @@
 
 [Open the visual review](review/studio07.html) · [Launch the local editor](Breakwater%20Studio.lnk)
 
+## Make: buildings, fronts, rooms and objects
+
+Open **Make**. It builds whole things from a few settings, using the parts of the original Bell Street.
+
+- **Building** has ten new styles (Victorian terrace, Georgian townhouse, Edwardian villa, Interwar semi, Cottage, Farmhouse, Mansion block, Council flats, Shop parade, Office block) and the seventeen original Bell Street types. Choose width, floors, colours, door, shop name and interior. **Where** puts the building on one of the 34 Bell Street plots in a new project. The original house is not changed.
+- **Del Boy flats** is the first master building: one interior, several fronts. A tower of 2 to 20 floors with a lift, stairs, two flats to a landing and one retro lounge with a cocktail bar. **Front** changes the outside only: concrete balconies, precast panels, red brick or refurbished cladding.
+- **Facade** is a street front on its own. Select a plain wall and choose **Replace the selected flat wall** to swap it for a detailed front of the same size and direction.
+- **Room** furnishes a room of any size. Furniture keeps clear of doors and windows and every piece can be reached. Very small rooms leave out what does not fit.
+- **Object** places one piece of furniture or street furniture.
+
+Everything stays editable. Select an item and change its settings, or use **Try another** for a different variation. A rebuild replaces hand edits to that item. Undo restores them. Stretching an item by hand turns it into ordinary blocks.
+
+**How flat is it?** compares one side of an asset with the average of the 34 Bell Street fronts: how much of the wall is flat, and how deep the relief is.
+
+```powershell
+node studio.mjs styles
+node studio.mjs build "Victorian terrace" 63023
+node studio.mjs relief "Victorian terrace plot 24" Right
+```
+
+`tools/import-bell.mjs` translates the game's Bell Street source into `bell-recipes.mjs`. Run it again after the street changes in the game. `tests/bell.test.mjs` rebuilds all 34 buildings and compares them block by block.
+
+New houses and shops hold roughly 2,700 to 12,500 blocks, and a 16-floor tower about 50,000. One project holds 400,000 blocks and a street 500,000 with its doors, room for about seven towers. Drawing thins out with distance, but every block stays in memory while you play. Frame rate on a dense London street has not been measured yet. The main game does not load Studio buildings yet.
+
+## Masters and linked copies
+
+A master is a building, room, object or any selection that you want to repeat. Copies stay linked to it.
+
+- Make something, type a name under **Save as a master** and press it. That item becomes the first linked copy. To use blocks you built by hand, select them and choose **Make the selection a master**.
+- **Make → Masters** adds more copies, in a project or on a Bell Street plot. A copy of a building has its own floors and colours. Shops also have a name, and the Del Boy flats a name and a front.
+- **Edit the master** opens the master itself. Every linked copy follows when you save it, the next time its project opens. The status line says how many saved projects follow.
+- Hand edits to one copy stay with that copy, even when the master changes. **Unlink this copy** turns it back into ordinary blocks.
+- A saved project keeps a copy as its master's name, its own settings and its hand edits. A 16-floor tower takes about 500 bytes in place of 10 MB. In play every copy still takes its full share of memory.
+
+The saved project **Four towers** shows it: one Del Boy flats master, four names and fronts on one street.
+
+Masters are kept in `library/masters`, with older versions in its `history` folder. Send that folder along when you give a project to somebody else. `node studio.mjs masters` lists them.
+
+## Doors
+
+- Walk up to a door and press **E** to open or shut it, or **X** on a controller. The second player uses **;**.
+- Doors are part of the street. A shut door blocks people, light and sightlines, and it can be smashed. A smashed door no longer turns. A saved game remembers every door.
+- A door will not move while someone or some rubble is in its way.
+- New buildings have working front, room, shop and balcony doors. Bell Street's twenty panelled front doors work too. Cupboards, lifts and Bell Street's glass shop doors do not open.
+- A door takes its new place at once, and the swing you see is drawn on top. It does not push things.
+
+## Light and surfaces
+
+- Break a lamp and its light, its glow and the windows it lit go out. The next house is unaffected. A saved game remembers.
+- The nearest 12 lamps in each player's view cast shadows from furniture, people, vehicles and rubble. The nearest 16 light the scene.
+- Blocks can carry a **built-in finish**: fabric, carpet, glazed tile, plaster, gloss paint, leather or enamel. Bell Street and the Make tab apply them for you. Change one under **Shape → Built-in finish**. The finish is stored in the block's paint, so it needs no extra file in another map. Projects saved before finishes existed pick them up when opened.
+- Windows made here glow after dark with the light of their room, and some homes are out. The last four bits of the glass colour (`#92bbc0` to `#92bbcf`) hold the brightness, so recolouring a pane turns its glow off.
+- Grass grows on any open green ground and keeps off roads, floors and craters. Trees show separate leaves up close, and lamps light both at night.
+
+`node studio.mjs test "The Fox 06" lights` checks all of this. The code is in `native/lamp_shadow.inc`, `room_power.inc`, `surface_skin.inc` and `terrain.inc`.
+
 ## Material Workshop
 
 Select a block, group or aircraft node and open **Finish**. Choose a material or keep the current one and move a slider. The native viewport previews the result as you drag. Release to commit one undo step. **Defaults** applies the default finish while retaining base colours. **Remove finish** returns to the engine's built-in shading for the current material. Ordinary paint, Apply material and Shape presets replace Workshop settings.

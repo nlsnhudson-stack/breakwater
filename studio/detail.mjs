@@ -4,8 +4,8 @@ import {displayBlock} from './rig-space.mjs'
 export function componentBlocks(blocks){
  if(!blocks.length)throw Error('Select parts to store')
  const {c}=bounds(blocks)
- return blocks.map(({p,s,part,mat,color,surface,taper,rake,finish,wear,seed})=>({
-  p:sub(p,c),s,part,mat,color,surface,taper,rake,finish,wear,seed
+ return blocks.map(({p,s,part,mat,color,surface,skin,taper,rake,finish,wear,seed,lamp,item})=>({
+  p:sub(p,c),s,part,mat,color,surface,...(skin?{skin}:{}),taper,rake,finish,wear,seed,...(lamp?{lamp}:{}),...(item?{item}:{})
  }))
 }
 export const faces=['Front','Rear','Right','Left','Top','Bottom']

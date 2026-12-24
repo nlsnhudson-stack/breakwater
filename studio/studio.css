@@ -72,3 +72,5 @@ canvas.holds{position:static;width:100%;margin-top:16px}
 #vessel{color:var(--green)}
 @media(max-width:1350px){header button{padding-inline:6px}header{font-size:12px}#name{width:16%}}
 
+
+.makeSwatch span{flex:1;height:14px;border-radius:3px}

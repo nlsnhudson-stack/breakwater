@@ -219,7 +219,7 @@ static void gather(){
  bool bell=streetView(camera.eye);
  bool underground=portalCull&&merseyMode&&!Live::numEdits&&camera.eye.y< -2.8f&&camera.eye.y> -7.4f&&
   ab(camera.eye.x+302.f)<9.8f&&ab(camera.eye.z-merseyOrigin.z-240)<2150;
- StreetPages::trim();taskN=0;Stream06::detailedTiles=Stream06::silhouetteTiles=0;
+ StreetPages::trim();++StreetPages::stamp;taskN=0;Stream06::detailedTiles=Stream06::silhouetteTiles=0;
  float scale=view.focal*1.16f;
  for(int k=0;k<regionN;k++){
   const Group& group=region[k];V g=group.center-camera.eye;
@@ -283,7 +283,7 @@ static void selectRows(int from,int end){
   for(;at<p.n;at++){
    int source=p.start+at;U entry=renderRows[source];int r=int(entry&RowMask);
    float threshold=reach2[rowRank[entry]];if(threshold<lo)break;
-   if(removed[r])continue;
+   if(removed[r]||Doors::veiled(r))continue;
    #ifdef LONDON_PLUS
    if((r<4143488&&Details::hidden[r])||Terrain::hide(r,camera.eye))continue;
    #endif
@@ -340,7 +340,7 @@ static void mergeTasks(int from,int end){
      merged=true;
      for(int j=0;j<run.count&&merged;j++){
       int c=Merge06::constituent(run,renderRows,j);
-      if(int(scratch[read+i+j])!=c)merged=false;
+      if(int(scratch[read+i+j])!=c||(boxes[c].rgb&0x03000000u))merged=false;
       #ifdef LONDON_PLUS
       else if(Details::rotated(c)||(c<4143488&&Details::tapers[c])||
               (c>=londonBase&&c<streetFirst&&londonBase&&HighStreet::taper(c)))merged=false;
@@ -406,8 +406,10 @@ static void resolve(int channel){
  parallel(taskN,10,submit);
 }
 }
+#include "room_power.inc"
 void collect(Camera cam,int eye=0){
  Visibility06::prepare();
+ RoomPower::update();
  camera=cam;
  #ifdef LONDON_PLUS
  Details::letters(cam);
@@ -415,6 +417,7 @@ void collect(Camera cam,int eye=0){
  submitted=overflowCount=0;
  Visibility06::resolve(eye);
  Phys::draw();
+ Doors::draw(Live::simTick,[](int r){return Visibility06::StreetPages::table[pageOf(boxes[r].p)].seen==Visibility06::StreetPages::stamp;});
  #ifdef STREET_KIT
  Streets::draw();
  #endif

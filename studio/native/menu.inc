@@ -610,7 +610,7 @@ void panel(){
   text(x,y+733,"D-pad or stick    Move    /    Cross or A    Select",19,pale);
  }else if(page==HELP){
   const char* lines[]={
-   "WASD    Move or drive      Shift    Faster","Right drag or arrows    Look around","F    Walk / fly      Q / E    Down / up","V    Enter or exit car      Space    Jump / brake","G    Bus, boat, train or lift      PgUp / Dn    Floor","Swim    L2 / LT / Q   Dive    Cross / A / E   Rise","F5 / F6   Wheels     Z    Sandbox     M    Map","Click or X    Use tool      Wheel    Size","T    Collapse building      B    Slow motion","Ctrl F5   Save     F9   Load     Ctrl F6   Replay","P / Esc    Pause      F11    Fullscreen",
+   "WASD    Move or drive      Shift    Faster","Right drag or arrows    Look around","F    Walk / fly      Q / E    Down / up      E    Doors","V    Enter or exit car      Space    Jump / brake","G    Bus, boat, train or lift      PgUp / Dn    Floor","Swim    L2 / LT / Q   Dive    Cross / A / E   Rise","F5 / F6   Wheels     Z    Sandbox     M    Map","Click or X    Use tool      Wheel    Size","T    Collapse building      B    Slow motion","Ctrl F5   Save     F9   Load     Ctrl F6   Replay","P / Esc    Pause      F11    Fullscreen",
    "W / S    Throttle      B    Engine","PgUp / PgDn   Climb / dive    A / D   Bank","Q / E    Steer      Space    Brake","G    Gear      C    Cockpit      F    Leave","V   Cabin    Click   Use kit    Space   Jump","P2 Start   Split    D-pad Down   Teleport","IJKL    Move      Arrows    Look around","M    Walk / fly      U / O    Up / down","P2    M   Pilot / walk     N   Use kit     O   Exit","Pad    Triangle   Walk / pilot     R3   Gear","Square   Camera     Cross   Jump / brake"};
   for(int i=0;i<22;i++){
    int col=x+(i/11)*480;if(i%11==0)text(col,y+151,i?"02   /   FLIGHT & SPLIT SCREEN":"01   /   EXPLORE & PLAY",16,peach,MONO);
@@ -709,6 +709,10 @@ void hudPaint(float fps){
   quad(x-1,y-1,3,3,who||a?paper:focusOwner?fire:paper);
  };
  crosshair(0,m,n);if(split)crosshair(1,w*3/4,n);
+ for(int i=0;i<=int(split);i++)if(!replay)if(int d=Live::Doors::facing(i?guest:user);d>=0){
+  int x=i?w*3/4:m;sprintf(line,"%s   %s door",i?"; / X":"E / X",::Doors::all[d].now?"Open":"Shut");
+  quad(x-86,n+34,172,32,ink,.8f);quad(x-86,n+34,3,32,fire);text(x-68,n+56,line,18,paper,BODY,0,150);
+ }
  bool vesselDetails=false;
  quad(26,h-80,548,53,ink,.9f);quad(26,h-80,4,53,Flight::active()?fire:Toy::palette[Toy::selected]);
  if(Flight::active()){

@@ -16,7 +16,7 @@ static bool receive(H channel,void* dst,U bytes){
  return true;
 }
 #include "studio_rigs.inc"
-constexpr int limit=420000;
+constexpr int limit=900000;
 static Change* overlay;
 static U high;
 static void rebuild(U owner,const B* base){
@@ -32,7 +32,7 @@ static void rebuild(U owner,const B* base){
   if(changed>=MAX_DRAW)fail("Studio changes");
   changes[changed++]={b.p,b.s*.5f,facadeInk(b),b.flags|e.taper,0,0};
  }
- Render::StreetLight::reset();
+ Render::StreetLight::reset();Render::LampShadow::reset();
 }
 static void patchStreet(const Request& cmd,const B* src,const Box* initial){
  if(cmd.bytes%sizeof(Change))fail("Street payload");
@@ -77,7 +77,7 @@ static void loop(){
  while(receive(channel,&cmd,sizeof cmd)){
   if(!cmd.code)break;
   if(cmd.width<64||cmd.height<64||cmd.width>3840||cmd.height>3840||
-    cmd.rig>20||cmd.light>2||cmd.bytes>32*1024*1024||!(cmd.lens>.01f&&cmd.lens<3.f))fail("Viewport parameters");
+    cmd.rig>20||cmd.light>2||cmd.bytes>64*1024*1024||!(cmd.lens>.01f&&cmd.lens<3.f))fail("Viewport parameters");
   if(cmd.shipBytes){
    StudioShip::Profile profile;
    if(cmd.shipBytes!=sizeof profile)fail("Ship profile");

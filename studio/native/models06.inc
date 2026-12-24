@@ -16,7 +16,7 @@ static void tri(V a,V b,V c,U hex){
 static bool prepare(){
  using namespace Render::GPU;
  if(shader&&sunShader)return true;
- sunShader=program("Crew shadows","layout(location=0) in vec3 xyz;void main(){gl_Position=vec4(lightSpace(xyz),1.);}",sunFS);
+ sunShader=program("Crew shadows","layout(location=0) in vec3 xyz;void main(){gl_Position=casterSpace(xyz);}",sunFS);
  shader=program("Crew and kit",R"GLSL(
  layout(location=0) in vec3 xyz;
  layout(location=1) in uint paint;

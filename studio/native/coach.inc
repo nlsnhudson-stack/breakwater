@@ -122,7 +122,7 @@ void main(){
  mat3 basis=mat3(-z,0.,x,0.,1.,0.,-x,0.,-z);
  vec3 loc=origin.xyz+basis*p;
  #ifdef SUN_PASS
- gl_Position=vec4(lightSpace(loc),1.);
+ gl_Position=casterSpace(loc);
  #else
  gl_Position=camera(loc);world=loc;axisN=basis*n;
  colour=rgb(uint(swatch.y==0.?style.y:swatch.y));uv=panel;
@@ -195,7 +195,7 @@ void main(){
   }
   // Firelight falls on the exposed faces of the engine bay and glances
   // off adjacent chrome and glass. Keep deep shadow on the wheel wells.
-  if(d<38.)for(int j=0;j<12;j+=2){
+  if(d<38.)for(int j=0;j<32;j+=2){
    vec4 source=lamps[j];
    if(source.w==0.)break;
    vec4 tint=lamps[j+1];

@@ -216,8 +216,8 @@ static void specialist(F f,float r,Use type){
    F chair=a.sub(0,0,-1.358f);
    chair.b(0,0,0,.672f,.064f,.67f,steel,metal);
    chair.b(0,.064f,0,.178f,.417f,.181f,iron,metal);
-   chair.b(0,.481f,0,.655f,.167f,.59f,ox,wood);
-   chair.b(0,.606f,-.271f,.627f,.604f,.138f,ox,wood);
+   chair.b(0,.481f,0,.655f,.167f,.59f,ox|leather,wood);
+   chair.b(0,.606f,-.271f,.627f,.604f,.138f,ox|leather,wood);
    for(int j=-1;j<=1;j+=2){
     chair.b(j*.346f,.511f,.041f,.068f,.295f,.064f,steel,metal);
     chair.b(j*.346f,.801f,0,.095f,.068f,.483f,ink,wood);
@@ -312,8 +312,8 @@ static void cinema(F f,float r,int level){
   for(int k=0;k<5;k++){
    F a=row.sub((k-2)*.716f,0,0);
    a.b(0,0,0,.432f,.429f,.447f,ink,metal);
-   a.b(0,.381f,0,.588f,.155f,.556f,ox,wood);
-   a.b(0,.43f,-.28f,.601f,.68f,.211f,ox,wood);
+   a.b(0,.381f,0,.588f,.155f,.556f,ox|woven,wood);
+   a.b(0,.43f,-.28f,.601f,.68f,.211f,ox|woven,wood);
    a.b(.328f,.346f,0,.082f,.327f,.537f,ink,wood);
   }
   row.b(i*1.74f,0,0,.081f,.148f,.377f,ember,lit);

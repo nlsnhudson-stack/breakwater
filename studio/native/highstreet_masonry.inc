@@ -151,9 +151,12 @@ void repaint(){
   int index=int(b.group/100)-63000;
   if(index<0||index>=int(sizeof(lots)/sizeof(lots[0])))continue;
   const Lot& lot=lots[index];const Masonry& m=masonry[index];
+  // Repainting changes the colour only: a finish stays on its surface.
+  U skin=(b.flags&255)==brick?0:b.rgb&0x70000000u;b.rgb&=~skin;
   U c=finishRow(b,row,lot,m);
   if((b.flags&255)==brick){++brickwork;++types[m.finish];}
   if(c!=b.rgb){b.rgb=c;++changed;}
+  b.rgb|=skin;
  }
  logline("BELL PALETTE colours=%d masonry=%d stock=%d rubbed=%d glazed=%d clinker=%d ironstone=%d wash=%d",
          changed,brickwork,types[0],types[1],types[2],types[3],types[4],types[5]);

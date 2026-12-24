@@ -6,7 +6,7 @@ constexpr int X=160,Y=112,Z=160;
 struct Volume {
  U texture;
  V centre;
- int fronts,cuts,bodyCount,sleepers;
+ int fronts,cuts,bodyCount,sleepers,doors;
  float clock;
 };
 static Volume volumes[2];
@@ -19,25 +19,41 @@ static U update(Camera cam,float time){
  bool moved=len(mid-v.centre)>1.f;
  bool damage=v.cuts!=Phys::carvings||v.fronts!=Phys::fronts.n||v.bodyCount!=Phys::bodies.n;
  bool rubble=v.sleepers!=Phys::sleeping&&time-v.clock>.20f;
- if(v.texture&&!moved&&!damage&&!rubble&&time>=v.clock)return v.texture;
+ bool whole=!v.texture||moved||damage||rubble||time<v.clock||Doors::moveN-v.doors>Doors::MOVES;
+ if(!whole&&v.doors==Doors::moveN)return v.texture;
+ // A door changes one small box. Anything else fills the whole grid.
+ int from[3]={0,0,0},size[3]={X,Y,Z};
+ V box=mid,span={X*.125f,Y*.125f,Z*.125f};
+ if(!whole){
+  V q=(Doors::moves[v.doors%Doors::MOVES]-mid)*4+V{X*.5f,Y*.5f,Z*.5f};++v.doors;
+  constexpr int R=24;int at[3]={int(fl(q.x)),int(fl(q.y)),int(fl(q.z))},full[3]={X,Y,Z};
+  for(int i=0;i<3;i++){
+   int a=(at[i]-R/2)&~3;if(a>=full[i]||a+R<=0)return v.texture;
+   from[i]=a<0?0:a;size[i]=(a+R>full[i]?full[i]:a+R)-from[i];
+   (&span.x)[i]=size[i]*.125f;(&box.x)[i]=(&mid.x)[i]+(from[i]-full[i]*.5f)*.25f+size[i]*.125f;
+  }
+ }else v.doors=Doors::moveN;
+ if(whole){
  v.centre=mid;v.clock=time;v.cuts=Phys::carvings;v.fronts=Phys::fronts.n;
  v.bodyCount=Phys::bodies.n;v.sleepers=Phys::sleeping;
- static B cells[X*Y*Z];memset(cells,0,sizeof cells);
+ }
+ const int nx=size[0],ny=size[1],nz=size[2];
+ static B cells[X*Y*Z];memset(cells,0,nx*ny*nz);
  auto add=[&](V p,V h,U flags){
   if((flags&255u)==5u||(flags&32768u))return;
-  V a=(p-mid-h)*4+V{X*.5f,Y*.5f,Z*.5f};
-  V b=(p-mid+h)*4+V{X*.5f,Y*.5f,Z*.5f};
-  int x0=int(clamp(a.x+.015f,0,X)),y0=int(clamp(a.y+.015f,0,Y)),z0=int(clamp(a.z+.015f,0,Z));
-  int x1=int(clamp(b.x+.985f,0,X)),y1=int(clamp(b.y+.985f,0,Y)),z1=int(clamp(b.z+.985f,0,Z));
+  V corner={X*.5f-from[0],Y*.5f-from[1],Z*.5f-from[2]};
+  V a=(p-mid-h)*4+corner,b=(p-mid+h)*4+corner;
+  int x0=int(clamp(a.x+.015f,0,nx)),y0=int(clamp(a.y+.015f,0,ny)),z0=int(clamp(a.z+.015f,0,nz));
+  int x1=int(clamp(b.x+.985f,0,nx)),y1=int(clamp(b.y+.985f,0,ny)),z1=int(clamp(b.z+.985f,0,nz));
   if(x1<=x0||y1<=y0||z1<=z0)return;
   float fill=clamp(8.f*mn(h.x,mn(h.y,h.z)),.08f,1.f);
   B density=B(255.f*fill);
   for(int z=z0;z<z1;z++)for(int y=y0;y<y1;y++){
-   B* dst=cells+(z*Y+y)*X;
+   B* dst=cells+(z*ny+y)*nx;
    for(int x=x0;x<x1;x++)if(dst[x]<density)dst[x]=density;
   }
  };
- query(mid,{X*.125f,Y*.125f,Z*.125f},[&](int r){
+ query(box,span,[&](int r){
   auto& b=boxes[r];if(!Terrain::ignore(r))add(b.p,ext(b),b.flags);
  });
  for(int i=0;i<StudioView::changed;i++){
@@ -45,7 +61,7 @@ static U update(Camera cam,float time){
  }
  for(int i=0;i<Phys::bodies.n;i++){
   auto& b=Phys::bodies[i];if(!b.asleep&&!b.pinned)continue;
-  if(!Phys::together(b.p-mid,b.ext+V{X*.125f,Y*.125f,Z*.125f}))continue;
+  if(!Phys::together(b.p-box,b.ext+span))continue;
   for(int k=b.first;k>=0;k=Phys::parts[k].next){
    auto& p=Phys::parts[k];
    add(Phys::world(b,p),b.r.extent(p.h),p.paint?p.paint>>24:boxes[p.src].flags);
@@ -61,7 +77,7 @@ static U update(Camera cam,float time){
   TexImage3D(TEX3,0,0x8229,X,Y,Z,0,0x1903,0x1401,cells);
  }else{
   BindTexture(TEX3,v.texture);
-  TexSubImage3D(TEX3,0,0,0,0,X,Y,Z,0x1903,0x1401,cells);
+  TexSubImage3D(TEX3,0,from[0],from[1],from[2],nx,ny,nz,0x1903,0x1401,cells);
  }
  GenerateMipmap(TEX3);
  return v.texture;

@@ -163,8 +163,8 @@ static void shade(F f,float w,U c){
  int strips=2*int(w/.716f)+1;
  for(int j=0;j<strips;j++){
   float x=w*((j+.5f)/strips-.5f);
-  f.b(x,2.588f,-.803f,w/strips,.081f,1.614f,j%2?cream:c,wood);
-  f.b(x,2.402f,-1.587f,w/strips,.213f,.087f,j%2?cream:c,wood);
+  f.b(x,2.588f,-.803f,w/strips,.081f,1.614f,(j%2?cream:c)|woven,wood);
+  f.b(x,2.402f,-1.587f,w/strips,.213f,.087f,(j%2?cream:c)|woven,wood);
  }
  for(int j=-1;j<=1;j+=2)f.b(j*(w*.5f-.103f),2.524f,-.816f,.055f,.079f,1.611f,steel,metal);
 }
@@ -419,7 +419,7 @@ static void shell(F f,float r,float h,U c,U paint,Use t,int level,U trim){
    if(level)continue;
   }
   f.b(i*(r-.14f),0,5.25f,.28f,h,9.86f,c,brick|post);
-  f.b(i*(r-.294f),0,5.25f,.028f,h,9.86f,paint);
+  f.b(i*(r-.294f),0,5.25f,.028f,h,9.86f,paint|plastered);
   f.b(i*(r-.321f),0,5.25f,.027f,.138f,9.86f,oak,wood);
  }
 }
@@ -434,7 +434,7 @@ static void stairs(F f,float r,float rise,U c,bool hasAbove,bool hasBelow){
    f.b(x,y-rise/steps,z,1.28f,rise/steps,4.42f/steps,c,wood);
    f.b(x,y-.042f,z-2.212f/steps,1.28f,.046f,.07f,tint(c,33),wood);
   }
-  f.b(r-1.673f,0,4.809f,.109f,rise-.18f,4.561f,0xe0d6c1,wood);
+  f.b(r-1.673f,0,4.809f,.109f,rise-.18f,4.561f,0xe0d6c1|plastered,wood);
  }else if(hasBelow){
   f.b(r-1.673f,.812f,4.809f,.098f,.091f,4.561f,walnut,wood);
   for(int j=0;j<16;j++)f.b(r-1.673f,0,2.565f+j*.297f,.055f,.815f,.055f,iron,metal);

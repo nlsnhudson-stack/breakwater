@@ -228,7 +228,7 @@ void clearWorld(bool restoring=false){
  carCab06=false;for(int i=0;i<2;i++){third06[i]=false;zoom06[i]=0;kitTick06[i]=-100;pace06[i]=stride06[i]=0;}
  Holiday::reset(restoring);Audio::reset();Fire06::reset();
  Flight::reset();motorReset();Toy::clear();passengerCar=false;
- memset(removed,0,nbox);Phys::reset();Phys::dirty=true;Terrain::reset();alight();Render::reset();Actors::reset();
+ memset(removed,0,nbox);Doors::reset();Phys::reset();Phys::dirty=true;Terrain::reset();alight();Render::reset();Actors::reset();
  if(!streetMode)Actors::Staff06::reset();
  if(streetMode)streetVehicleReset();
  simTick=toolHits=eventCount=0;totalEvents=0;pause=slow=false;
@@ -237,11 +237,13 @@ void clearWorld(bool restoring=false){
 #include "street_chips.inc"
 #include "street_damage.inc"
 #include "london_parked.inc"
+#include "door_use.inc"
 int execute(Command cmd,bool remember){
  if(remember&&(numEdits>=8192||replay)){notice("Reset or exit replay to edit");return 0;}
  double at=now();
  int n=0;
  if(cmd.id==-12||cmd.id==-13)return LondonParked::apply(cmd,remember);
+ if(cmd.id==-14)return Doors::apply(cmd,remember);
  if(cmd.id==-9){detached06(cmd);return 1;}
  if(cmd.id==-10||cmd.id==-11){CarCuts::apply(cmd);return 1;}
  if(cmd.id<=-100&&((remember&&streetMode)||cmd.mode==6||cmd.mode==7)){
@@ -358,6 +360,7 @@ void replayStart(bool load,bool fast){
     if(Actors::oldPopulation&&e.id<=-100-Actors::reserveStart()&&e.id> -100-(Actors::nCars-Actors::reserveCars))e.id-=Actors::reserveCars;
     ok=(e.id>=-1||e.id==-8||e.id==-7||e.id==-6||e.id==-3||e.id==-4||e.id==-5||(e.id<=-100&&e.id> -100-Actors::nCars))&&e.id<OWNER_MAX&&e.tick>=0&&U(e.tick)<=data.ticks&&(i==0||e.tick>=temp[i-1].tick)&&ab(e.p.x)<15000&&ab(e.p.y)<15000&&ab(e.p.z)<(skiptonMode?21000:17000)&&e.strength>=0&&e.strength<=((e.id==-5||e.id==-4)?1000:100)&&((e.mode>=0&&e.mode<=2)||(e.id==-8&&(e.mode==5||e.mode==9||((e.mode==3||e.mode==4||e.mode>=6&&e.mode<=8)&&e.p.z>4992.f)))||(!e.id&&e.mode==4&&e.strength<=1.0f&&e.energy>0)||(!e.id&&e.mode==5&&e.strength<=4&&e.energy>0))&&e.energy>=0&&e.energy<1e6f&&(e.id==-4?(e.d.x>0&&e.d.x<OWNER_MAX*100.f&&e.d.y>=0&&e.d.y<=700):len(e.d)<=(e.id<0?17000.f:1000.f));
     if(e.id==-12||e.id==-13)ok=e.tick>=0&&U(e.tick)<=data.ticks&&(!i||e.tick>=temp[i-1].tick)&&LondonParked::valid(e);
+    if(e.id==-14)ok=e.tick>=0&&U(e.tick)<=data.ticks&&(!i||e.tick>=temp[i-1].tick)&&Doors::valid(e);
     if(e.id==-10||e.id==-11)ok=e.tick>=0&&U(e.tick)<=data.ticks&&(!i||e.tick>=temp[i-1].tick)&&CarCuts::valid(e);
     if(e.id<=-100&&(e.mode==6||e.mode==7))ok=e.tick>=0&&U(e.tick)<=data.ticks&&(!i||e.tick>=temp[i-1].tick)&&
      e.id<=-100-Actors::nRoad&&e.id> -100-Actors::nRoad-Actors::streetCars&&len(e.p)<26&&len(e.d)<17000&&e.strength>0&&e.strength<=100;
@@ -425,7 +428,7 @@ void tick(){
  Actors::update(1.f/60,user.eye);
  if(!streetMode)Actors::Staff06::tick(1.f/60);
  if(live&&!streetMode){Marine::advance();LondonPassengers::step();}
- Fire06::step(1.f/60,simTick);
+ Fire06::step(1.f/60,simTick);Doors::step();
  #ifdef TEST_NATIVE06
  Monitor06::frame.traffic+=1000*(now()-afterPhysics);
  #endif
@@ -696,6 +699,7 @@ void inputGuest(float dt){
   g.eye+=add*(dt*((keys[16]||pad.buttons&64)?77:15));g.eye.y=clamp(g.eye.y,-4,680);
  }
  Actors::guest=g.eye;
+ if((pressed[186]||tap(16384))&&!pause&&!help)Doors::use(g);
  if(!pause&&!help&&(pressed['N']||pressed['B']&&keys[17]||kitPress06(1))){
   pointCamera(guestView(),false,true);
   if(keys[17])bringDown(focusOwner);else {
@@ -800,6 +804,7 @@ void inputSample06(float dt){
   }
   spot(3);scenario(5);notice("Five towers   /   Live collapse");
  }
+ if((pressed['E']||tap(16384))&&!pause&&!help&&!Swim::current(0,user))Doors::use(user);
  if(pressed['F']||exitPad06()){
   if(user.mode==2)streetParkCar();
   if(user.mode==0){if(!groundUser(user.eye,1))notice("No safe footing");}

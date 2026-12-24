@@ -1,5 +1,5 @@
 // Asset operations shared by the viewport and headless jobs. Dimensions are metres.
-import {axes,xyz,add,sub,mul,vector,bounds} from './model.mjs'
+import {axes,xyz,add,sub,mul,vector,bounds,bare} from './model.mjs'
 export const presets={
  'Oak grain':[6,'#b68653',.7,.01], 'Rust bloom':[4,'#854630',.84,.23], 'Brushed steel':[4,'#92a0a8',.36,.69],
  'Oxidised copper':[4,'#548e83',.51,.34], 'London brick':[3,'#9e4e38',.86,0], 'Yorkshire stone':[0,'#aa987d',.93,0],
@@ -16,7 +16,7 @@ export function finish(rows,{preset,wear=.32,seed=27}){
  const {lo,s}=bounds(rows)
  for(let b of rows){
  let [x,y,z]=b.p,shade=noise(seed+x*1.3+z*3.5+y*3.78)
- delete b.surface;b.mat=f[0];b.finish=preset;b.wear=wear;b.seed=seed
+ delete b.surface;bare(b);b.mat=f[0];b.finish=preset;b.wear=wear;b.seed=seed
  const tone=(shade-.5)*48+((y-lo[1])/s[1]-.5)*17
  b.color=hex(preset==='Rust bloom'&&shade>wear?'#596970':f[1],tone*wear)
  }
@@ -133,6 +133,7 @@ export function bevel(b,r,n){
  if(q>=r*r)continue
  parts.push({...b,p:add(b.p,[x,y,0]),s:[a[i]-a[i-1],c[j]-c[j-1],b.s[2]-2*r+2*Math.sqrt(r*r-q)]})
  }
+ for(const v of parts)if(v.door)v.door={...v.door,h:[b.door.h[0]+b.p[0]-v.p[0],b.door.h[1]+b.p[2]-v.p[2]]}
  return parts
 }
 export function optimise(rows){
@@ -140,7 +141,7 @@ export function optimise(rows){
  for(let axis of axes){
  const groups=new Map(),next=[]
  for(let b of a){
- const key=JSON.stringify([b.owner,b.part,b.floor,b.mat,b.color,b.finish,b.surface,b.shell,b.wear,b.seed,b.zone,b.instance,...axes.filter(i=>i!==axis).flatMap(i=>[b.p[i],b.s[i]])])
+ const key=JSON.stringify([b.owner,b.part,b.floor,b.mat,b.color,b.finish,b.surface,b.skin,b.shell,b.wear,b.seed,b.zone,b.instance,b.item,b.door?.id,b.post,b.lamp,b.level,...axes.filter(i=>i!==axis).flatMap(i=>[b.p[i],b.s[i]])])
  if(!groups.has(key))groups.set(key,[])
  groups.get(key).push(b)
  }
@@ -148,7 +149,7 @@ export function optimise(rows){
  let last
  for(let b of g.sort((a,b)=>a.p[axis]-b.p[axis])){
  if(last&&Math.abs(b.p[axis]-last.p[axis]-(b.s[axis]+last.s[axis])/2)<1e-9){
- last.p[axis]+=b.s[axis]/2;last.s[axis]+=b.s[axis]
+ last.p[axis]+=b.s[axis]/2;last.s[axis]+=b.s[axis];if(last.door&&axis!==1)last.door.h[axis/2]-=b.s[axis]/2
  }else{last=structuredClone(b);next.push(last)}
  }}
  a=next

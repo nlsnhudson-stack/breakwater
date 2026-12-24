@@ -159,7 +159,7 @@ void main(){
  if(hi<0.&&lo<0.)gl_ClipDistance[0]=pos.z+lo;
  gl_ClipDistance[1]=hi>0.?hi-abs(pos.x):hi< -1.5?-hi-pos.z:1.;
  #ifdef SUN_PASS
- gl_Position=vec4(lightSpace(p),1.);
+ gl_Position=casterSpace(p);
  #else
   at=p;
  vec3 n=localNormal;

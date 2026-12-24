@@ -3,50 +3,50 @@
 enum Use {Terrace,Townhouse,Semi,Detached,Flat,Pub,Bakery,Florist,Office,Library,
           Chemist,Market,Cafe,Barber,Cinema,Records,Chippy};
 static void carpet(F f,float w,float d,U c){
- f.b(0,0,0,w,.018f,d,c,wood);
+ f.b(0,0,0,w,.018f,d,c|pile,wood);
  for(int i=-1;i<=1;i+=2){
-  f.b(0,.018f,i*(d*.5f-.1f),w-.16f,.007f,.05f,stone,wood);
-  f.b(i*(w*.5f-.1f),.018f,0,.05f,.007f,d-.16f,stone,wood);
+  f.b(0,.018f,i*(d*.5f-.1f),w-.16f,.007f,.05f,stone|pile,wood);
+  f.b(i*(w*.5f-.1f),.018f,0,.05f,.007f,d-.16f,stone|pile,wood);
  }
 }
 static void sofa(F f,int n,U c){
  FurnitureTag item(f.group);
  float w=n*.7f+.18f;
  for(int i=-1;i<=1;i+=2){
-  f.b(i*(w*.5f-.09f),.12f,0,.18f,.51f,.91f,c,wood);
+  f.b(i*(w*.5f-.09f),.12f,0,.18f,.51f,.91f,c|woven,wood);
   for(int j=-1;j<=1;j+=2)f.b(i*(w*.5f-.15f),0,j*.34f,.1f,.14f,.1f,walnut,wood);
  }
- f.b(0,.14f,0,w-.36f,.182f,.89f,c,wood);
+ f.b(0,.14f,0,w-.36f,.182f,.89f,c|woven,wood);
  for(int i=0;i<n;i++){
   float x=(i-(n-1)*.5f)*.7f;
-  f.b(x,.316f,.075f,.692f,.16f,.724f,tint(c,15),wood);
-  f.b(x,.316f,-.366f,.69f,.54f,.2f,tint(c,7),wood);
-  if(i!=1)f.b(x,.47f,-.175f,.434f,.35f,.19f,i?stone:0xe4af62,wood);
+  f.b(x,.316f,.075f,.692f,.16f,.724f,tint(c,15)|woven,wood);
+  f.b(x,.316f,-.366f,.69f,.54f,.2f,tint(c,7)|woven,wood);
+  if(i!=1)f.b(x,.47f,-.175f,.434f,.35f,.19f,(i?stone:0xe4af62)|woven,wood);
  }
 }
 static void partition(F f,float lo,float hi,float door,float via=1.05f){
  float a=door-via*.5f,b=door+via*.5f;
- if(a>lo)f.b((lo+a)*.5f,0,0,a-lo,2.92f,.126f,0xe1d9c9,wood);
- if(b<hi)f.b((b+hi)*.5f,0,0,hi-b,2.92f,.126f,0xe1d9c9,wood);
- f.b(door,2.16f,0,via,.76f,.126f,0xe1d9c9,wood);
+ if(a>lo)f.b((lo+a)*.5f,0,0,a-lo,2.92f,.126f,0xe1d9c9|plastered,wood);
+ if(b<hi)f.b((b+hi)*.5f,0,0,hi-b,2.92f,.126f,0xe1d9c9|plastered,wood);
+ f.b(door,2.16f,0,via,.76f,.126f,0xe1d9c9|plastered,wood);
  for(int i=-1;i<=1;i+=2)f.b(door+i*.5f*via,0,0,.066f,2.16f,.158f,oak,wood);
  f.b(door,2.14f,0,via+.066f,.064f,.158f,oak,wood);
 }
 static void bed(F f,float w,U c){
  FurnitureTag item(f.group);
  f.b(0,0,0,w,.305f,2,walnut,wood);
- f.b(0,.3f,0,w,.205f,2,porcelain);
- f.b(0,.48f,-.27f,w+.06f,.149f,1.54f,c,wood);
- f.b(0,.63f,.371f,w+.033f,.033f,.26f,chalk);
- f.b(0,.63f,-.805f,w+.031f,.022f,.3f,tint(c,-24),wood);
+ f.b(0,.3f,0,w,.205f,2,porcelain|woven);
+ f.b(0,.48f,-.27f,w+.06f,.149f,1.54f,c|woven,wood);
+ f.b(0,.63f,.371f,w+.033f,.033f,.26f,chalk|woven);
+ f.b(0,.63f,-.805f,w+.031f,.022f,.3f,tint(c,-24)|woven,wood);
  // Woven check duvet and the folded foot throw.
  for(int i=-2;i<=2;i++){
-  f.b(i*w*.197f,.633f,-.216f,.024f,.007f,.875f,tint(c,75),wood);
-  f.b(0,.641f,i*.175f-.216f,w,.006f,.024f,tint(c,61),wood);
+  f.b(i*w*.197f,.633f,-.216f,.024f,.007f,.875f,tint(c,75)|woven,wood);
+  f.b(0,.641f,i*.175f-.216f,w,.006f,.024f,tint(c,61)|woven,wood);
  }
- for(int j=-1;j<=1;j+=2)f.b(0,.652f,-.805f+j*.087f,w-.031f,.007f,.023f,cream,wood);
+ for(int j=-1;j<=1;j+=2)f.b(0,.652f,-.805f+j*.087f,w-.031f,.007f,.023f,cream|woven,wood);
  f.b(0,.286f,.987f,w+.13f,.76f,.112f,oak,wood);
- for(int j=-1;j<=1;j+=2)f.b(j*w*.231f,.507f,.698f,w*.413f,.136f,.39f,cream,wood);
+ for(int j=-1;j<=1;j+=2)f.b(j*w*.231f,.507f,.698f,w*.413f,.136f,.39f,cream|woven,wood);
 }
 static void cabinet(F f,float w,U c,int n){
  FurnitureTag item(f.group);
@@ -60,19 +60,19 @@ static void cabinet(F f,float w,U c,int n){
 }
 static void bathroom(F f){
  // 2.1 m square, door at front.
- f.b(-.623f,0,.63f,.47f,.396f,.62f,porcelain);
- f.b(-.623f,.396f,.593f,.485f,.056f,.542f,chalk);
+ f.b(-.623f,0,.63f,.47f,.396f,.62f,porcelain|enamel);
+ f.b(-.623f,.396f,.593f,.485f,.056f,.542f,chalk|enamel);
  f.b(-.623f,.453f,.593f,.318f,.009f,.33f,0x96bacc,pane);
- f.b(-.623f,.451f,.93f,.481f,.368f,.18f,porcelain);
+ f.b(-.623f,.451f,.93f,.481f,.368f,.18f,porcelain|enamel);
  f.b(-.623f,.82f,.93f,.077f,.015f,.054f,steel,metal);
- f.b(.47f,0,.43f,1,.103f,1.048f,porcelain);
+ f.b(.47f,0,.43f,1,.103f,1.048f,porcelain|enamel);
  f.b(.038f,.103f,.43f,.042f,1.96f,1.04f,glass,pane);
  f.b(.825f,.804f,.944f,.05f,1.25f,.049f,steel,metal);
  f.b(.825f,2,.808f,.15f,.055f,.31f,steel,metal);
  for(int i=0;i<3;i++)f.b(.202f+i*.11f,.1f,.85f,.085f,.17f,.09f,accent(i),wood);
  F a=f.sub(-.764f,0,-.43f,3);
- a.b(0,0,0,.615f,.828f,.432f,teal,wood);
- a.b(0,.825f,0,.69f,.117f,.454f,porcelain);
+ a.b(0,0,0,.615f,.828f,.432f,teal|satin,wood);
+ a.b(0,.825f,0,.69f,.117f,.454f,porcelain|enamel);
  a.b(0,.943f,0,.484f,.014f,.314f,steel,metal);
  a.b(0,.942f,.158f,.046f,.173f,.036f,steel,metal);
  a.b(0,1.24f,.193f,.611f,.785f,.058f,0xbfd5d6,metal);
@@ -133,7 +133,7 @@ static void sleeping(F f,float r,int n){
  float L=-r+.32f,R=r-1.7f,M=(L+R)*.5f;
  partition(f.sub(0,0,4.37f),L,M,M-.796f);
  partition(f.sub(0,0,4.37f),M,R,M+.796f);
- f.b(M,0,2.35f,.112f,2.92f,4.06f,0xd7d5ca,wood);
+ f.b(M,0,2.35f,.112f,2.92f,4.06f,0xd7d5ca|plastered,wood);
  for(int i=-1;i<=1;i+=2){
   float x=i<0?L+.72f:R-.73f;
   bed(f.sub(x,0,1.474f,2),1.038f,accent(n+i));
@@ -147,7 +147,7 @@ static void sleeping(F f,float r,int n){
   beside.b(.084f,.541f,0,.167f,.026f,.169f,brass,metal);
   beside.b(.084f,.563f,0,.034f,.314f,.034f,brass,metal);
   beside.b(.084f,.812f,0,.241f,.024f,.238f,ember,lamp);
-  beside.b(.084f,.835f,0,.253f,.187f,.255f,0xe3ad63,wood);
+  beside.b(.084f,.835f,0,.253f,.187f,.255f,0xe3ad63|woven,wood);
   beside.b(-.168f,.555f,0,.111f,.041f,.21f,teal,wood);
   F wall=f.sub(i<0?L+.062f:R-.068f,0,1.63f,i<0?3:1);
   print(wall.sub(.426f,1.295f,0),.929f,.793f,n+i*5);
@@ -163,12 +163,12 @@ static void sleeping(F f,float r,int n){
  bookcase(f.sub(L+.232f,0,6.82f,3),1.227f,n,4);
  carpet(f.sub(M,0,6.651f),1.96f,1.103f,ox);
  partition(f.sub(0,0,7.947f),L,R,R-.81f);
- f.b(R,0,9.022f,.1f,2.92f,2.206f,stone,wood);
+ f.b(R,0,9.022f,.1f,2.92f,2.206f,stone|plastered,wood);
  bed(f.sub(L+1.64f,0,9.063f),1.57f,accent(n+30));
  cabinet(f.sub(L+.441f,0,9.663f),.729f,walnut,1);
  // White porcelain vanity and bath off the landing.
  F bath=f.sub(r-1,0,9.715f);
- bath.b(0,0,0,1.234f,.446f,.807f,porcelain);
+ bath.b(0,0,0,1.234f,.446f,.807f,porcelain|enamel);
  bath.b(0,.447f,0,.995f,.009f,.592f,0x7096a7,metal);
  bath.b(.52f,.446f,0,.052f,.14f,.07f,steel,metal);
  bath.b(.447f,.573f,0,.188f,.042f,.046f,steel,metal);

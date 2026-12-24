@@ -131,9 +131,9 @@ export function viewport(el,choose,move){
  const dist=size/Math.min(1,el.clientWidth/el.clientHeight/1.45)
  aim(add(c,angle.map(v=>v*dist)),c,doc.slot>=12?.49:.37)
  }else if(doc.owner===63001)aim([-20.6,5.1,5.65],[-24.5,6.6,-10.4],Math.max(.5,.47/aspect))
- else if(doc.owner>=63000&&doc.owner<63034){
+ else if((doc.plot??doc.owner)>=63000&&(doc.plot??doc.owner)<63034){
  const centre=add(doc.origin,c)
- const face=doc.owner<63010?[0,1]:doc.owner<=63020?[0,-1]:doc.owner<=63026?[1,0]:doc.owner<=63032?[-1,0]:[0,1]
+ const plot=doc.plot??doc.owner,face=plot<63010?[0,1]:plot<=63020?[0,-1]:plot<=63026?[1,0]:plot<=63032?[-1,0]:[0,1]
  const distance=(face[0]?s[0]:s[2])/2+10
  const range=Math.max(s[1],(face[0]?s[2]:s[0])/aspect)
  aim([centre[0]+face[0]*distance+face[1]*1.35,centre[1]*.82,centre[2]+face[1]*distance-face[0]*1.35],centre,Math.min(1.35,.055*range))

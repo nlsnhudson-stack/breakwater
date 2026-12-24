@@ -15,6 +15,8 @@ void (*coachHook)(bool)=nullptr;
 void (*aircraftHook)(bool)=nullptr;
 void (*crewHook)(Camera,int,bool)=nullptr;
 void (*damageHook)(Camera,int,int,int)=nullptr;
+// Digest of the vehicles near a lamp, zero when there are none.
+U (*vehicleMotion)(V,float)=nullptr;
 namespace GPU {
 #define LONDON_GL(X) \
  X(void,Enable,(U)) X(void,Disable,(U)) X(void,Viewport,(int,int,int,int)) \
@@ -30,7 +32,7 @@ namespace GPU {
  X(void,DrawArrays,(U,int,int)) X(void,DrawArraysInstanced,(U,int,int,int)) \
  X(void,DrawElementsInstanced,(U,int,U,const void*,int)) X(void,DrawElementsInstancedBaseInstance,(U,int,U,const void*,int,U)) \
  X(void,GenFramebuffers,(int,U*)) X(void,BindFramebuffer,(U,U)) X(U,CheckFramebufferStatus,(U)) \
- X(void,FramebufferTexture2D,(U,U,U,U,int)) X(void,DrawBuffer,(U)) X(void,ReadBuffer,(U)) \
+ X(void,FramebufferTextureLayer,(U,U,U,int,int)) X(void,FramebufferTexture2D,(U,U,U,U,int)) X(void,DrawBuffer,(U)) X(void,ReadBuffer,(U)) \
  X(void,GenerateMipmap,(U)) X(void,GenTextures,(int,U*)) X(void,BindTexture,(U,U)) X(void,ActiveTexture,(U)) \
  X(void,TexParameteri,(U,U,int)) X(void,TexImage2D,(U,int,int,int,int,int,U,U,const void*)) \
  X(void,TexImage3D,(U,int,int,int,int,int,int,U,U,const void*)) X(void,TexSubImage3D,(U,int,int,int,int,int,int,int,U,U,const void*)) \
@@ -92,7 +94,7 @@ static int cullEye,cullDir,cullRight,cullUp,cullTx,cullTy,cullReach,cullTotal,cu
 static int currentW,currentH;
 static U plantVao[6],plantStream[6],plantPrograms[4];
 struct Scaled {V xyz;float w;};
-constexpr int LAMPS=10,FLASH=4;
+constexpr int LAMPS=16,FLASH=4;
 static int nearPanes,nearLamps,roofCount;
 struct Frame {
  V eye;float clock;
@@ -106,10 +108,11 @@ struct Frame {
  Scaled lamps[LAMPS*2];Scaled skyState,weatherState,windState;
  Scaled wideGrid,wideData,flashes[FLASH],shopWindows[4],lampShape[LAMPS];
  Scaled streetCar[16],fixtureGrid;
+ Scaled lampTile[LAMPS],lampView;
  // xyz position and w irradiance, sorted by camera-relative radiance.
 };
 static void carLighting(Frame&);
-static_assert(sizeof(Frame)==1088&&sizeof(Draw)==40);
+static_assert(sizeof(Frame)==1648&&sizeof(Draw)==40);
 struct Burst {V p;float strength;U rgb,mat;float birth,salt;V velocity;};
 static_assert(sizeof(Burst)==44);
 constexpr int CAP=32768; // dust-masking: 4x burst history
@@ -130,10 +133,11 @@ layout(std140,binding=0) uniform Lens {
  vec3 sunY; float sy;
  float sz; float invDepth;
  vec2 pixel;
- vec4 lamps[20];
+ vec4 lamps[32];
  vec4 skyState,weatherState,windState;
- vec4 wideGrid,wideData,flashes[4],shopWindows[4],lampShape[10];
+ vec4 wideGrid,wideData,flashes[4],shopWindows[4],lampShape[16];
  vec4 streetCar[16],fixtureGrid;
+ vec4 lampTile[16],lampView;
 };
 vec3 sunlight(){
  return windState.z*mix(vec3(.122,.165,.325),mix(vec3(4.28,1.84,.77),vec3(4.08,3.62,3.11),skyState.y),skyState.z);
@@ -153,6 +157,14 @@ vec3 lightSpace(vec3 p){
  if(wideData.y>.5)return fringe(p);
  return vec3((dot(sunX,p)-sx)/halfWidth,(dot(sunY,p)-sy)/halfWidth,
              .5-(dot(sun,p)-sz)*invDepth);
+}
+// The sun, or in lamp passes one fitting seen straight down.
+vec4 casterSpace(vec3 p){
+ if(wideData.y>1.5){
+  vec3 d=p-lampView.xyz;float w=-d.y;
+  return vec4(d.x/2.6,-d.z/2.6,15./(15.-lampView.w)*(w-lampView.w),w);
+ }
+ return vec4(lightSpace(p),1.);
 }
 vec3 rgb(uint ink){
  return vec3((uvec3(ink)>>uvec3(16,8,0))&255u)*(1./255.);
@@ -237,7 +249,7 @@ void main(){
  float skew=roof||tumble?0.:float(int(ink.y)>>16)*(1./4096.);
  float xz=skew>=2.?skew-4.:0.,zx=skew<2.?skew:0.;
  #ifdef SUN_PASS
- vec3 sight=sun;
+ vec3 sight=wideData.y>1.5?lampView.xyz-position:sun;
  #else
  vec3 sight=eye-position;
  #endif
@@ -294,7 +306,7 @@ void main(){
  local.xz+=vec2(xz,zx)*q.zx;
  vec3 p=position+rotation*local;
  #ifdef SUN_PASS
- gl_Position=vec4(lightSpace(p),1.);
+ gl_Position=casterSpace(p);
  #else
  gl_Position=camera(p);
  world=p;
@@ -313,7 +325,7 @@ void main(){
  along=vec4(rotation*normalize(t),signV);
  anchor=position;
  colour=rgb(ink.x);
- code=station?(ink.y&255u)|0x80000000u:(ink.y&65535u)|(ink.x&((ink.x&0x80000000u)!=0u&&roof?0x03000000u:0x73000000u));
+ code=station?(ink.y&255u)|0x80000000u:(ink.y&65535u)|(ink.x&((ink.x&0x80000000u)!=0u&&(roof||((ink.y&255u)!=3u&&(ink.y&255u)!=5u))?0x03000000u:0x73000000u));
  #endif
 }
 )LONDON";
@@ -331,6 +343,48 @@ float pcf(sampler2DShadow shadowMap,vec3 q,float texel,float halfExtent,float in
  vec2 a=texel*vec2(.71,.22),b=vec2(-a.y,a.x);
  return .25*(texture(shadowMap,q+vec3(a,0))+texture(shadowMap,q-vec3(a,0))+
              texture(shadowMap,q+vec3(b,0))+texture(shadowMap,q-vec3(b,0)));
+}
+layout(binding=11) uniform sampler2DArrayShadow lampDepth;
+layout(binding=12) uniform sampler2DArray lampRaw;
+// x is the light which arrives, y how far this point lies inside the lens.
+// Every tap follows the receiving plane, so walls never shade themselves.
+vec2 lampShadow(int j,vec3 p,vec3 plane){
+ vec4 tile=lampTile[j];
+ if(tile.z<.5)return vec2(1.,0.);
+ vec3 source=lamps[2*j].xyz;
+ float w=source.y-p.y;
+ if(w<tile.y+.04)return vec2(1.,0.);
+ float texel=w*(5.2/1024.);
+ vec3 d=p+plane*(.007+1.35*texel)-source;w=max(.05,-d.y);
+ vec2 at=vec2(d.x,-d.z)/(w*2.6);
+ float cover=1.-smoothstep(.87,.97,max(abs(at.x),abs(at.y)));
+ cover*=smoothstep(tile.y+.04,tile.y+.3,w);
+ if(cover<=0.)return vec2(1.,0.);
+ float top=dot(plane,d);
+ float size=clamp(.42*lampShape[j].w,.055,.24);
+ float toDepth=15./(15.-tile.y),grain=.010+.6*texel;
+ float near=0.,hits=0.,search=min(.34,size*(w-tile.y)/w*1.4)/(w*2.6);
+ for(int i=0;i<6;i++){
+  float a=2.39996*float(i)+.6,r=sqrt((float(i)+.5)/6.);
+  vec2 q=at+search*r*vec2(cos(a),sin(a));
+  float face=dot(plane,vec3(q.x*2.6,-1.,-q.y*2.6));
+  float ref=abs(face)>.02?clamp(top/face,.72*w,1.38*w):w;
+  float z=texture(lampRaw,vec3(q*.5+.5,tile.x)).r;
+  float block=15.*tile.y/max(.0001,15.-z*(15.-tile.y));
+  if(block<ref-grain-.012){near+=block;hits+=1.;}
+ }
+ if(hits<.5)return vec2(1.,cover);
+ near/=hits;
+ float soft=clamp(size*(w-near)/near,1.1*texel,.42)/(w*2.6);
+ float seen=0.;
+ for(int i=0;i<12;i++){
+  float a=2.39996*float(i)+.2,r=sqrt((float(i)+.5)/12.);
+  vec2 q=at+soft*r*vec2(cos(a),sin(a));
+  float face=dot(plane,vec3(q.x*2.6,-1.,-q.y*2.6));
+  float ref=(abs(face)>.02?clamp(top/face,.72*w,1.38*w):w)-grain;
+  seen+=texture(lampDepth,vec4(q*.5+.5,tile.x,toDepth*(ref-tile.y)/ref));
+ }
+ return vec2(seen/12.,cover);
 }
 // Blocker search in linear sun-space metres followed by a variable
 // penumbra. A raw depth sampler shares the cascade with comparison PCF.
@@ -519,7 +573,8 @@ float streetAO(vec3 p,vec3 n,vec3 t){
 float areaVisibility(vec3 p,vec3 n,vec3 centre,float radius){
  vec3 a=volumePos(p+n*.265),delta=volumePos(centre)-a;
  float span=length(delta);
- if(span<2.8)return 1.;
+ float begin=smoothstep(2.6,6.4,span);
+ if(begin<=0.)return 1.;
  float optical=0.,density=min(1.65,span*.125);
  for(int k=0;k<13;k++){
   float t=(float(k)+.6)/13.8;
@@ -529,7 +584,7 @@ float areaVisibility(vec3 p,vec3 n,vec3 centre,float radius){
   optical+=textureLod(occupancy,q,lod).r;
   if(optical*density>7.)break; // less than 0.1% direct light remains
  }
- return .085+.915*exp(-optical*density);
+ return mix(1.,.085+.915*exp(-optical*density),begin);
 }
 // London uses the existing coarse volume (48m cube,
 // 0.5m cells), hemisphere taps along normal/tangents, distance-faded.
@@ -622,6 +677,7 @@ out vec4 outColour;
 #include "london_asphalt.inc"
 #include "london_paving.inc"
 #include "london_earth.inc"
+#include "surface_skin.inc"
 R"LONDON(
 void main(){
  vec3 v=eye-world;
@@ -671,7 +727,13 @@ void main(){
  vec3 emission=vec3(0.);
  int coating=coatingIndex(colour);
  float glossFactor=1.;
- if(coating>=0){
+ int skin=coating<0&&(code&0x80000000u)==0u&&(material==0||material==6||material==7)?int(code>>28):0;
+ if(skin>0){
+  vec2 at=uv;
+  if((code&0x03000000u)!=0x01000000u)at+=sizing.w==0.?anchor.zy:sizing.w==1.?anchor.xz:anchor.xy;
+  vec3 other=cross(normalV,along.xyz)*along.w;
+  surfaceSkin(skin,at,uv,halfFace,sizing.w==2.?along.xyz:other,sizing.w==2.?other:along.xyz,v,footprint,detail,dye,n,roughness,metal);
+ }else if(coating>=0){
   studioFinish(coating,world,normalV,n,dye,roughness,metal,alpha,glossFactor);
   if(material==5)window=glossFactor;
  }else if(material==5){
@@ -683,7 +745,20 @@ void main(){
   float rim=fifth(1.-clamp(dot(v,n),0.,1.));
   alpha=mix(.195+.46*rim,1.,closing);
   dye=dye*.278+vec3(.012,.025,.037);
-  if(halfFace.x>.32&&halfFace.y>.4&&sizing.z<.36&&sizing.w!=1.){
+  // Studio windows have real frames, so nothing is drawn on their glass. The
+  // last four bits of this tint say how brightly the room behind is lit.
+  uvec3 tintBits=uvec3(colour*255.+.5);
+  if(tintBits.r==0x92u&&tintBits.g==0xbbu&&(tintBits.b>>4u)==12u){
+   float home=float(tintBits.b&15u)/15.;
+   if(home>0.&&sizing.w!=1.){
+    vec3 roomTint=mix(vec3(.92,.458,.193),vec3(.39,.55,.68),step(.99,home));
+    // Close up the real room shows. Further off, where its lamps are no longer
+    // drawn, the glass itself takes over.
+    float away=smoothstep(5.,18.,dist);
+    emission=roomTint*(.2+.5*home)*skyState.w*mix(.12,1.,away);
+    alpha=mix(alpha,1.,.8*away*skyState.w);
+   }
+  }else if(halfFace.x>.32&&halfFace.y>.4&&sizing.z<.36&&sizing.w!=1.){
    float panes=max(1.,round(halfFace.x*.94));
    float width=2.*halfFace.x/panes;
    float bay=(uv.x+halfFace.x)/width;
@@ -756,8 +831,11 @@ void main(){
   roughness=.77;
  }else if(material==4){
   metal=.69;roughness=.36;
+  // White and cream enamel over steel: fridges, washers, radiators.
+  bool stoved=min(colour.r,min(colour.g,colour.b))>.82;
+  if(stoved){metal=.04;roughness=.19;}
   dye=max(dye,vec3(.034));
-  if(detail>.05){
+  if(detail>.05&&!stoved){
    float patina=noise(uv*vec2(2.6,.92)+colour.rg*7.);
    float brushed=noise(uv*vec2(8.,134.));
    float oxide=smoothstep(.64,.95,patina)*detail*(1.-smoothstep(.0,.13,min(margin.x,margin.y)));
@@ -835,16 +913,28 @@ void main(){
   }
  }else if(material==6&&detail>.01){
   float streak=noise(uv*vec2(1.8,39.)+vec2(0.,.46*sin(uv.x*6.)));
-  dye*=1.+(streak-.5)*fine*.35;
+  float bare=smoothstep(1.12,1.7,colour.r/max(.02,colour.b))*step(colour.g,colour.r);
+  dye*=1.+(streak-.5)*fine*mix(.10,.40,bare);
+  vec3 grainAxis=sizing.w==2.?cross(normalV,along.xyz)*along.w:along.xyz;
+  n=normalize(n+grainAxis*(streak-.5)*fine*mix(.05,.13,bare));
+  if((code&2048u)==0u&&bare>.05){
+   // Cathedral figure and the odd knot in unpainted boards.
+   float ring=noise(uv*vec2(.8,7.)+colour.rg*19.);
+   dye*=1.+fine*bare*.15*sin(46.*ring+5.*streak);
+  }
   if((code&2048u)!=0u){
    float ridge=noise(uv*vec2(3.,17.));
    float bark=noise(uv*vec2(6.,57.)+.89*ridge);
    dye*=1.+detail*(.48*(ridge-.5)+.59*(bark-.5));
   }
-  roughness=.65;
+  roughness=mix(.44,.65,bare);
  }else if(material==2&&normalV.y>.82){
-  if(wideData.w<.5)londonAsphalt(dye,n,roughness,material,footprint,dist);
-  else{
+  vec3 calmDye=dye,calmN=n;float calmRough=roughness;
+  if(wideData.w<.5||(normalV.y>.94&&world.y<.42)){
+   londonAsphalt(dye,n,roughness,material,footprint,dist);
+   // Bell Street is a quieter side road: keep the wear, soften the stone.
+   if(wideData.w>.5){dye=mix(calmDye,dye,.62);n=normalize(mix(calmN,n,.42));roughness=mix(calmRough,roughness,.6);}
+  }else{
   float wear=noise(world.xz*.113);
   dye*=.88+.19*wear;
   if(detail>.4)dye*=1.+(noise(world.xz*vec2(1.13,3.11))-.5)*detail*.12;
@@ -892,7 +982,7 @@ void main(){
    }
   }
  }
- if(coating<0){
+ if(coating<0&&skin==0){
  // Dust and streaks below each real ledge, registered to each wall panel.
  if((material==0||(material==3&&(code>>28)==0u))&&sizing.w!=1.&&detail>.001&&min(halfFace.x,halfFace.y)>.17){
   float down=halfFace.y-uv.y;
@@ -993,10 +1083,12 @@ void main(){
    metal=keys?0.:.15;
   }
  }
- if(wideData.w>.5&&material==7&&!lit)emission+=dye*smoothstep(.62,.9,max(colour.r,max(colour.g,colour.b)))*(.13+1.24*skyState.w);
+ bool cutPart=(code&0x03000000u)!=0u;
+ bool severed=cutPart&&((code&0x02000000u)==0u||max(halfFace.x,halfFace.y)<.24);
+ if(wideData.w>.5&&material==7&&!lit&&!severed)emission+=dye*smoothstep(.62,.9,max(colour.r,max(colour.g,colour.b)))*(.13+1.24*skyState.w);
  bool cityFixtures=fixtureGrid.w>.5;
  if(lit)emission+=dye*(streetLamp?.04+skyState.w*4.28:2.35);
- if(cityFixtures&&material==7&&!lit&&!streetLamp&&(code&8192u)==0u&&anchor.y>1.18){
+ if(cityFixtures&&material==7&&!lit&&!severed&&!streetLamp&&(code&8192u)==0u&&anchor.y>1.18){
   // Opal wall sconces and small hanging shades. Match opalShade on CPU.
   vec3 size=sizing.w==0.?sizing.zxy:(sizing.w==1.?sizing.yzx:sizing.xyz);
   if(size.y>.105&&size.y<.49&&min(size.x,size.z)>.063&&max(size.x,size.z)<.47){
@@ -1047,7 +1139,7 @@ void main(){
   material==3?vec4(.86,0.,.25,0.):material==6?vec4(.65,0.,.3,0.):
   material==2?vec4(.78,0.,.35,0.):material==7?vec4(.5,.1,.6,.4):
   material>=21&&material<=24?vec4(.3,.15,1.,.8):vec4(.79,0.,.3,0.);
- if(coating<0) {
+ if(coating<0&&skin==0) {
  roughness=clamp(mix(roughness,palette.x,.35),.075,.99); metal=mix(metal,palette.y,.5);
  if(detail>.01&&material!=5){float grain=noise(uv*vec2(13.7,17.3)+colour.rg*11.);
   dye*=1.+detail*(grain-.5)*.14; roughness=clamp(roughness+(grain-.5)*.08*detail,.075,.99);}
@@ -1105,6 +1197,9 @@ void main(){
     emission+=vec3(1.,.478,.179)*night*lived*window*(.37+.33*home);
    emission*=2.15;
   }else emission*=1.38;
+  // Broken glass and windows of a room without power show only what
+  // really lies behind them.
+  if(cutPart)emission*=.02;
  }
  vec3 reflection=reflect(-v,n);
  vec3 env=mix(vec3(.078,.097,.112)*skyLight(),air(reflection),smoothstep(-.10,.11,reflection.y));
@@ -1195,7 +1290,7 @@ void main(){
  if(coating>=0&&material==5){specular*=glossFactor*1.8;direct*=.4+.6*glossFactor;emission=vec3(0.);}
  vec3 c=ambient+direct+specular+emission;
  // Soft, short-range illumination from submitted fixtures and vehicles.
- if(dist<37.)for(int j=0;j<20;j+=2){
+ if(dist<37.)for(int j=0;j<32;j+=2){
   vec4 lamp=lamps[j];
   if(lamp.w==0.)break;
   // Area light: representative point on fixture disc, soft penumbra by distance.
@@ -1222,7 +1317,9 @@ void main(){
    gain*=smoothstep(-.29,.035,dot(normalV,L));
    if(gain<.002)continue;
    float radius=lampShape[j/2].w;
-   float vis=fixtureVisibility(world,normalV,fixture,radius);
+   vec2 fall=lampShadow(j/2,world,normalV);
+   float vis=fall.y<1.?fixtureVisibility(world,normalV,fixture,radius):1.;
+   vis=mix(vis,.045+.955*fall.x,fall.y);
    float focus=d2/(d2+1.42*radius*radius);
    float exponent=mix(7.,mix(76.,14.,roughness),focus);
    float glint=pow(max(dot(L,reflection),0.),exponent)*focus;
@@ -1247,7 +1344,10 @@ void main(){
   float focus=1.;
   if(wideData.w>.5){
    float radius=lampShape[j/2].w;
-   energy*=areaVisibility(world,normalV,fixture,radius);
+   if(max(energy.r,max(energy.g,energy.b))<.0012)continue;
+   vec2 fall=lampShadow(j/2,world,normalV);
+   float vis=fall.y<1.?areaVisibility(world,normalV,fixture,radius):1.;
+   energy*=mix(vis,.045+.955*fall.x,fall.y);
    focus=clamp(d2/(d2+1.8*radius*radius),.36,1.);
   }
   if(ink.w>.5)energy*=mix(vec3(1.),vec3(1.49,1.032,.746),skyState.w);
@@ -1296,7 +1396,9 @@ layout(location=1) in vec2 species;
 out vec3 pigment;
 out vec3 point;
 out vec2 uv;
+flat out float twig;
 void main(){
+ twig=0.;
  #ifdef CROWN
  const int order[6]=int[6](0,1,2,2,1,3);
  int k=order[gl_VertexID%6],i=gl_VertexID/6;
@@ -1306,6 +1408,7 @@ void main(){
  float fade=i<3?1.:i<6?1.-smoothstep(41.,57.,dist):1.-smoothstep(18.,25.,dist);
  vec2 key=vec2(seed,i);
  float a=hash(key),b=hash(key+26.21),c=hash(key+8.21);
+ twig=floor(97.*c);
  float angle=2.39996*float(i)+seed;
  vec2 radial=vec2(cos(angle),sin(angle));
  float width=i==0?1.:i<3?.83:i<6?.60:.43;
@@ -1360,7 +1463,7 @@ void main(){
  uv=vec2(side,tip);
  #endif
  #ifdef SUN_PASS
- gl_Position=vec4(lightSpace(point),1.);
+ gl_Position=casterSpace(point);
  #else
  gl_Position=camera(point);
  #endif
@@ -1370,6 +1473,7 @@ constexpr char plantFS[]=R"LONDON(
 in vec3 point;
 in vec3 pigment;
 in vec2 uv;
+flat in float twig;
 out vec4 outColour;
 void main(){
  #ifdef CROWN
@@ -1378,6 +1482,17 @@ void main(){
  float pair=abs(fract(uv.x*3.5+.06*sign(uv.y))-.5);
  float outline=dot(uv,uv)+.39*pair-.09*uv.x;
  if(outline>1.)discard;
+ // Close to, each spray resolves into separate leaves on a twig. Further
+ // off they merge back into the same outline, so the crown never thins.
+ float reach=distance(eye,point),leafy=1.-smoothstep(13.,34.,reach);
+ vec2 g=uv*vec2(3.1,3.7)+vec2(twig,.37*twig);
+ g.x+=.5*mod(floor(g.y),2.);
+ vec2 cell=floor(g),q=fract(g)-.5;
+ float spin=(hash(cell+twig)-.5)*2.1+.6*sign(uv.y);
+ q=mat2(cos(spin),-sin(spin),sin(spin),cos(spin))*q;
+ float blade=abs(q.y)-.40*(1.-pow(abs(q.x)*1.72,2.2))+.030*abs(fract(q.x*11.)-.5);
+ float stalk=abs(uv.y)-.05;
+ if(leafy>0.&&min(blade,stalk)>mix(.62,.0,leafy))discard;
  #endif
  #ifndef SUN_PASS
  vec3 v=eye-point;
@@ -1390,11 +1505,24 @@ void main(){
  float vein=smoothstep(.0,.12,abs(uv.y));
  dye*=1.-detail*(.29*(1.-vein)+.3*pair);
  dye*=mix(.91,1.21,outline);
+ dye*=mix(1.,(.78+.44*hash(cell+3.))*(1.-.30*(1.-smoothstep(.0,.055,abs(q.y)))),leafy);
+ dye=mix(dye,dye*vec3(1.22,1.05,.72),leafy*smoothstep(.72,.98,hash(cell+9.)));
  #else
  dye*=1.-.21*abs(uv.x);
  #endif
  float through=sq(max(0.,dot(-v,sun)));
  vec3 light=skyLight()*vec3(.32,.409,.55)+sunlight()*shade*(.14+.13*sun.y+.12*through);
+ // Street and garden lamps reach leaves and grass as well.
+ if(d<37.)for(int j=0;j<32;j+=2){
+  vec4 lamp=lamps[j];if(lamp.w==0.)break;
+  vec3 ray=lamp.xyz-point;float d2=dot(ray,ray);
+  float range2=lamps[j+1].w>1.5?168.:lamps[j+1].w>.5?70.:36.;
+  if(d2>=range2)continue;
+  float gain=lamp.w*(1.+skyState.w*3.2)*sq(1.-d2/range2)/(.8+.47*d2);
+  if(gain<.002)continue;
+  vec2 fall=lampShadow(j/2,point,vec3(0.,1.,0.));
+  light+=lamps[j+1].rgb*lamps[j+1].rgb*gain*mix(.45,.08+.92*fall.x,fall.y)*(.42+.4*abs(ray.y)*inversesqrt(max(.01,d2)));
+ }
  outColour=vec4(haze(dye*light,v,d),1.);
  #endif
 }
@@ -2348,7 +2476,7 @@ static void collect(Frame&data,const Draw*list,int count){
  nearPanes=nearLamps=roofCount=0;
  bool london=activeDistrict()==0&&data.wideData.w<.5f;
  data.fixtureGrid={occupancyOrigin,london?1.f:0.f};
- int limit=london?LAMPS:6;
+ const int limit=LAMPS;
  LampBank banks[48];
  int bankCount=0;
  for(int& b:bins)b=0;
@@ -2387,7 +2515,8 @@ static void collect(Frame&data,const Draw*list,int count){
    distance2=dot(delta,delta);
   }
   if(distance2>=900.f)continue;
-  if(kind==5&&londonWindows)londonPane(data,d,delta,frontage);
+  if(kind==5&&daylight<.5f&&(d.rgb&RoomPower::cutBits));
+  else if(kind==5&&londonWindows)londonPane(data,d,delta,frontage);
   else if(kind==5&&daylight<.98f&&d.h.y>.55f&&d.p.y>.66f&&d.p.y<6.2f&&mx(d.h.x,d.h.z)>.52f){
    float level=mn(3.9f,d.h.y*mx(d.h.x,d.h.z));
    float merit=level/(8.f+distance2);
@@ -2524,7 +2653,7 @@ static void collectFire(Frame& data){
  int keep=nearLamps;
  for(auto& s:source){
   if(s.score<=.0001f)continue;
-  int limit=data.fixtureGrid.w>.5f?LAMPS:6;
+  const int limit=LAMPS;
   int j=keep<limit?keep++:limit-1-fireLights;
   float flicker=.94f+.09f*sinf(data.clock*17.f+s.p.x)+.071f*sinf(data.clock*32.f+s.p.z);
   data.lamps[j*2]={s.p,s.power*flicker/(1.f+data.skyState.w*1.8f)};
@@ -2677,9 +2806,10 @@ static void renderBursts(Camera cam,float t){
 }
 } // GPU
 #include "street_light.inc"
+#include "lamp_shadow.inc"
 
 void reset(){
- StreetLight::reset();
+ StreetLight::reset();LampShadow::reset();
  GPU::previous=0;GPU::seed=0;GPU::used=0;
 }
 bool init(){
@@ -2725,7 +2855,7 @@ bool init(){
   DeleteShader(shader);
  }
  setupStreams();
- if(!setupTargets())return false;
+ if(!setupTargets()||!LampShadow::init())return false;
  reset();
  logline("London GL HDR / reverse Z / snapped cascades %d + %d / contact shading / reflected impact light",SHADOW,WIDE_SHADOW);
  return true;
@@ -2828,6 +2958,9 @@ void frame(Camera cam,int width,int height,Draw*list,int count,Puff*events,int n
  ClipControl(0x8ca1,0x935f);
  Enable(CULL);Enable(DEPTH_TEST);DepthMask(1);
  ClearDepth(1.);DepthFunc(LESS);Enable(OFFSET);PolygonOffset(1.27f,1.9f);
+ LampShadow::choose();
+ LampShadow::render(cam,list,count,list==::visible&&::staticCount<=count);
+ upload(true);
  auto sunPass=[&](U target,int edge,bool wide){
   BindFramebuffer(FB,target);Viewport(0,0,edge,edge);Clear(0x0100);
   UseProgram(depthProgram);BindVertexArray(activeVao);
@@ -2856,6 +2989,8 @@ void frame(Camera cam,int width,int height,Draw*list,int count,Puff*events,int n
  sunPass(shadowFbo,SHADOW,false);
  Disable(OFFSET);
  BindFramebuffer(FB,frameFbo);
+ ActiveTexture(T0+12);BindTexture(LampShadow::STACK,LampShadow::depth);BindSampler(12,rawSun);
+ ActiveTexture(T0+11);BindTexture(LampShadow::STACK,LampShadow::depth);
  ActiveTexture(T0+9);BindTexture(TEX,shadowTex);BindSampler(9,rawSun);
  ActiveTexture(T0+8);BindTexture(0x806f,occ);
  ActiveTexture(T0+7);BindTexture(TEX,wideShadowTex);

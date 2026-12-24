@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {architecture,tools} from '../architecture.mjs'
 import {bounds,project,check,transact} from '../model.mjs'
-import {compile,loadBell} from '../store.mjs'
+import {compile,loadBell,freshen} from '../store.mjs'
 import {scene,single} from '../scenes.mjs'
 import {tourData} from '../ground.mjs'
 import {compareOriginal} from '../inspect.mjs'
@@ -108,7 +108,7 @@ test('garden lights and roof have a path to ground and no new fine or duplicate 
 })
 test('garden studio and Fox project files reproduce their recipes',()=>{
  for(const asset of [fox(),terrace()]){
- const saved=JSON.parse(readFileSync('projects/'+asset.name+'.bwproject'))
+ const saved=freshen(JSON.parse(readFileSync('projects/'+asset.name+'.bwproject')))
  assert.deepEqual(saved,JSON.parse(JSON.stringify(asset)))
  }
 })

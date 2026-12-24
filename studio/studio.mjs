@@ -5,10 +5,13 @@ import path from 'node:path'
 import {fileURLToPath} from 'node:url'
 import {execFileSync} from 'node:child_process'
 process.chdir(path.dirname(fileURLToPath(import.meta.url)))
-const {loadBell,catalog,save,run,slug,compile,exportAsset}=await import('./store.mjs')
+const {openProject,saveMaster,usedBy,plots,buildOn,freshen,loadBell,catalog,save,run,slug,compile,exportAsset}=await import('./store.mjs')
 const {openFleet,fleet,packFleet}=await import('./fleet.mjs')
 const {project,transact,find,bounds,audit,check}=await import('./model.mjs')
 const {kit,kits}=await import('./kits.mjs')
+const {construct,defaults,normal,buildingStyles,styles,rooms,objects,schemeNames}=await import('./construct.mjs')
+const {masters}=await import('./masters.mjs')
+const {relief,grade,shimmer}=await import('./relief.mjs')
 const [cmd,ref='bell:63148',arg,dest]=process.argv.slice(2)
 const print=v=>console.log(JSON.stringify(v,null,2))
 const read=f=>JSON.parse(fs.readFileSync(f,'utf8').replace(/^\uFEFF/,''))
@@ -19,7 +22,7 @@ function load(ref){
  if(kind==='kit')return kit(+n)
  if(kind==='newship')return newShip(n)
  if(kind==='new')return project(n)
- return check(read('projects/'+slug(ref)+'.bwproject'))
+ return openProject('projects/'+slug(ref)+'.bwproject')
 }
 function describe(d){return {name:d.name,owner:d.owner,slot:d.slot,origin:d.origin,count:d.blocks.length,bounds:bounds(d.blocks),parts:Object.entries(Object.groupBy(d.blocks,b=>b.part)).map(([part,rows])=>({part,count:rows.length,bounds:bounds(rows)}))}}
 if(cmd==='scene'){
@@ -28,7 +31,13 @@ if(cmd==='scene'){
  const d=scene(plan.name,docs);print({name:save(d),blocks:d.blocks.length,owners:d.scene.length})
 }
 else if(cmd==='extract'){print(save(single(load(ref),Number(arg))))}
-else if(cmd==='list')print({catalog,fleet,kits,projects:fs.readdirSync('projects')})
+else if(cmd==='styles')print({buildings:buildingStyles,facades:Object.keys(styles),rooms:Object.keys(rooms),objects:Object.fromEntries(Object.entries(objects).map(([k,o])=>[k,o.label])),colours:schemeNames,plots})
+else if(cmd==='build'){
+ const {name,...settings}=dest?read(dest):{},spec=normal({...defaults('Building',ref),...settings}),d=buildOn(+arg,spec,name)
+ const made=construct(spec);print({file:save(d),blocks:d.blocks.length,depth:grade(relief(made.blocks))+'% of Bell Street',rooms:made.rooms})
+}
+else if(cmd==='masters')print(masters().map(m=>({name:m.name,revision:m.revision,kind:m.spec.style??m.spec.room??m.spec.object??m.spec.kind,edits:(m.edits?.made.length??0)+(m.edits?.gone.length??0),usedBy:usedBy(m.name)})))
+else if(cmd==='list')print({catalog,fleet,kits,masters:masters().map(m=>m.name),projects:fs.readdirSync('projects')})
 else if(cmd==='baseline')print(await run(null,ref,null,'baseline',Number(arg)||1600))
 else if(cmd==='compare'){
  const a=load(ref),b=load(arg),ids=new Map(a.blocks.map(x=>[x.id,JSON.stringify(x)]))
@@ -56,12 +65,13 @@ else{
  switch(cmd){
  case 'show':print(describe(d));break
  case 'query':print(find(d,arg?read(arg):{}));break
+ case 'relief':{const r=relief(d.blocks,arg||'Front');print({...r,ofBellStreet:grade(r)+'%',shimmer:shimmer(d.blocks).length});break}
  case 'audit':print(audit(d));break
  case 'edit':{const out=transact(d,read(arg)).doc;out.name=slug(dest||out.name);print({file:save(out),audit:audit(out)});break}
  case 'save':d.name=slug(arg||d.name);print(save(d));break
  case 'compile':print(exportAsset(d));break
  case 'test':print(await run(d,arg||'view',dest?read(dest):null,slug(d.name)));break
  case 'review':execFileSync(path.resolve('node_modules/electron/dist/electron.exe'),['.','--review','--project='+slug(ref)],{windowsHide:true});print(read('review/check.json'));break
- default:console.log('studio list | verify | show/query/audit/save/edit/compile/test/review <source> | batch <file> | compare <a> <b> | baseline <mode>')
+ default:console.log('studio list | masters | styles | build <style> <plot> [settings.json] | relief <source> [side] | verify | show/query/audit/save/edit/compile/test/review <source> | batch <file> | compare <a> <b> | baseline <mode>')
  }
 }

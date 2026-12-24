@@ -420,6 +420,52 @@ static void cover(float t){
   }
  }
 }
+// Blades on any open green ground which has no baked clumps: Studio gardens,
+// verges and fields. The top surface decides, so paving, walls and craters
+// stay bare. Heights are remembered per cell until something is cut.
+struct Tuft {int x,z,cuts;float y;};
+static Tuft* turf;
+static bool ahead(V d,float r){
+ float z=dot(d,camera.dir),v=z*camera.tanHalfY;
+ return z>-r&&ab(dot(d,camera.right))<=v*camera.aspect+2.f*r&&ab(dot(d,camera.up))<=v+2.f*r;
+}
+static void lawns(){
+ constexpr int side=256;constexpr float step=.5f;
+ if(!turf){turf=make<Tuft>(side*side);for(int i=0;i<side*side;i++)turf[i].cuts=-2;}
+ if(camera.eye.y>42)return;
+ int budget=9000,cx=int(fl(camera.eye.x/step)),cz=int(fl(camera.eye.z/step));
+ for(int dz=-104;dz<=104;dz++)for(int dx=-104;dx<=104;dx++){
+  int x=cx+dx,z=cz+dz;U key=Phys::mix(U(x)*73856093u^U(z)*19349663u);
+  float far2=(dx*dx+dz*dz)*step*step;
+  if(far2>52*52||(far2>30*30&&(key&1)))continue;
+  V p={(x+.2f+.6f*((key>>3)&255)/255.f)*step,0,(z+.2f+.6f*((key>>11)&255)/255.f)*step};
+  V v=p-camera.eye;v.y=.2f-camera.eye.y;float sq=dot(v,v);
+  if(!ahead(v,1.2f))continue;
+  Tuft& t=turf[(z&(side-1))*side+(x&(side-1))];
+  if(t.x!=x||t.z!=z||t.cuts!=Phys::carvings){
+   if(!budget)continue;
+   --budget;t={x,z,Phys::carvings,-1000};
+   float top=-1000;int row=-1;
+   query({p.x,1.1f,p.z},{.03f,2.4f,.03f},[&](int r){float y=boxes[r].p.y+.5f*boxes[r].s.y;if(y>top){top=y;row=r;}});
+   if(row>=0&&top<1.6f){
+    U c=boxes[row].rgb;int red=(c>>16)&255,green=(c>>8)&255;
+    if((boxes[row].flags&255)==1&&green>red&&green>(int(c)&255))t.y=top;
+   }
+  }
+  if(t.y<-900)continue;
+  p.y=t.y;
+  if(layers.n&&altered[patchKey(p)]){
+   p.y=floor({p.x,t.y+.32f,p.z},1.3f,-1000);
+   if(p.y<t.y-.003f)continue; // Freshly dug
+  }
+  float dist=__builtin_sqrtf(sq),wild=Phys::noise(U(x>>4)*131u+U(z>>4)*977u);
+  int tier=dist<21.f?2:dist<40.f?1:0;
+  float height=.10f+.09f*((key>>19)&255)/255.f+.13f*wild*wild;
+  U bloom=(key>>7)&255;
+  roots[tier].add({{p.x,p.y-.006f,p.z},height,((key>>23)&255)/255.f,bloom<4?3.f:bloom<7?4.f:0.f});
+  ++visibleGrasses;bladeCount+=grassBlades[tier];
+ }
+}
 void draw(){
  for(int i=0;i<3;++i)roots[i].n=sprays[i].n=0;
  bladeCount=leafCount=0;
@@ -427,6 +473,7 @@ void draw(){
  int count=submitted;nearbyTrees=visibleGrasses=0;
  float time=Phys::frame/60.f;
  treesDraw(time);cover(time);
+ if(streetView(camera.eye))lawns();
  for(int j=0;j<layers.n;j++){
   auto& l=layers[j];auto& src=boxes[l.source];
   for(int k=l.head;k>=0;k=spans[k].next){

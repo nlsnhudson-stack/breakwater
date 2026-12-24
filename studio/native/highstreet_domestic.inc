@@ -9,7 +9,7 @@ static void standardLamp(F f,U color){
  f.b(0,0,0,.36f,.059f,.364f,walnut,wood);
  f.b(0,.059f,0,.049f,1.328f,.052f,brass,metal);
  f.b(0,1.364f,0,.372f,.043f,.365f,ember,lamp);
- f.b(0,1.405f,0,.416f,.322f,.403f,color,wood);
+ f.b(0,1.405f,0,.416f,.322f,.403f,color|woven,wood);
 }
 static void mantel(F a,U c){
  a.b(0,0,0,1.873f,2.92f,.198f,c);
@@ -46,7 +46,7 @@ static void terraceSitting(F f,float r,int n){
  shelf.b(0,2.073f,0,1.94f,.058f,.338f,walnut,wood);
  books(shelf.sub(-.432f,2.131f,.01f),8,.067f,n);
  radio(shelf.sub(.452f,2.131f,.003f));
- f.b(.176f,0,.843f,.671f,.302f,.515f,0xbfa17c,wood);
+ f.b(.176f,0,.843f,.671f,.302f,.515f,0xbfa17c|woven,wood);
  f.b(.176f,.303f,.843f,.699f,.052f,.548f,0xa98466,wood);
  mug(f.sub(.173f,.355f,.849f),navy);
 }

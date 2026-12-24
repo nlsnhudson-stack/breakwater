@@ -109,7 +109,7 @@ static void patchRig(const Request& cmd,B* src){
   }
  }
  activeRig=cmd.rig;
- Render::StreetLight::reset();
+ Render::StreetLight::reset();Render::LampShadow::reset();
 }
 static void isolated(Camera c,const Request& cmd){
  const int slot=int(cmd.rig)-1;

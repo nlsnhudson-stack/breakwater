@@ -1,11 +1,13 @@
 import {newShip,shipFields,validateShip} from './ship.mjs'
 import {componentBlocks,faces,patterns,closeups,variation,alignment} from './detail.mjs'
 import {workshopPanel} from './workshop-panel.mjs'
+import {builderPanel} from './builder-panel.mjs'
+import {learn,newMaster,openMaster,masterFrom,outdated} from './masters.mjs'
 import {floorPlan} from './plan.mjs'
 import {inspect,calibration} from './quality.mjs'
 import {presets,forms} from './craft.mjs'
 import {viewport} from './viewport.mjs'
-import {materials,palette,add,sub,mul,xyz,bounds,check,project,transact,audit} from './model.mjs'
+import {materials,palette,add,sub,mul,xyz,bounds,check,project,transact,audit,skins} from './model.mjs'
 import {kit,kits} from './kits.mjs'
 const $=id=>document.getElementById(id),api=window.studio,el=(tag,t)=>{const e=document.createElement(tag);e.textContent=t;return e}
 const sleep=n=>new Promise(r=>setTimeout(r,n)),status=t=>$('status').textContent=t
@@ -101,17 +103,17 @@ function tree(){
 }
 function dirty(v=true){changed=v;$('dirty').textContent=v?'●':''}
 function open(d){
- doc=check(d);$('vessel').hidden=!d.ship;$('reference').style.cssText='';$('plan').disabled=d.slot!=null||!!d.scene;$('name').value=d.name;undo=[];redo=[];hidden.clear();sel.clear();mode=0;dirty(false);$('view').value='Orbit';$('slice').value=100;section=false;$('cutview').classList.remove('on');$('reference').hidden=true
+ doc=check(d);$('vessel').hidden=!d.ship;$('reference').style.cssText='';$('plan').disabled=d.slot!=null||!!d.scene;$('name').value=d.name;$('name').disabled=!!d.masterFor;undo=[];redo=[];hidden.clear();sel.clear();mode=0;dirty(false);$('view').value='Orbit';$('slice').value=100;section=false;$('cutview').classList.remove('on');$('reference').hidden=true
  if(tool!=='select')$('select').click()
  const useNative=!initial.smoke
  $('style').value=useNative?'Native':'Lit'
  $('grid').classList.toggle('on',!useNative)
  vp.initialMode($('style').value)
- redraw(true);vp.frame(doc.blocks,'Orbit');showList();status('Ready')
+ redraw(true);vp.frame(doc.blocks,'Orbit');showList();const late=outdated(d);status(late?late+(late===1?' linked copy was':' linked copies were')+' brought up to date with the master. Save to keep it':'Ready')
 }
 function redraw(fit=false){
  vp.draw(doc,sel,hidden,fit);tree();detail()
- $('title').replaceChildren(el('b',doc.name),document.createTextNode(doc.scene?'Street scene   /   '+doc.scene.length+' owners':doc.owner?'Bell Street  /  '+doc.owner:doc.slot!=null?(doc.slot<8?'Bell Street  /  Road':doc.slot>=12?'Aircraft  /  Mesh nodes':'Marine  /  Shipyard'):'Studio  /  Custom asset'))
+ $('title').replaceChildren(el('b',doc.name),document.createTextNode(doc.scene?'Street scene   /   '+doc.scene.length+' owners':doc.masterFor?'Studio  /  Master':doc.plot?'Bell Street  /  Plot '+(doc.plot-62999):doc.owner?'Bell Street  /  '+doc.owner:doc.slot!=null?(doc.slot<8?'Bell Street  /  Road':doc.slot>=12?'Aircraft  /  Mesh nodes':'Marine  /  Shipyard'):'Studio  /  Custom asset'))
  $('info').textContent=doc.blocks.length.toLocaleString()+' blocks　·　'+sel.size.toLocaleString()+' selected　·　'+hidden.size+' hidden　·　'+vp.stats().triangles.toLocaleString()+' triangles'
  $('undo').disabled=!undo.length;$('redo').disabled=!redo.length
 }
@@ -124,7 +126,23 @@ function apply(...cmd){
  }catch(e){status(e.message)}
 }
 function history(from,to){if(!from.length)return;to.push(doc);doc=from.pop();if(mode===5)sel=new Set(picked().map(b=>b.id));else sel.clear();hidden.clear();dirty();redraw()}
+// Masters: something others copy. Saving one updates every project that uses it.
+const masterShelf={
+ make:async(name,what)=>{try{
+  const m=newMaster(name,doc,what);learn(await api('save-master',{master:m,fresh:true}))
+  if(what.instance)apply({op:'link',instance:what.instance,master:name})
+  status('Saved the master '+name+(what.instance?'. This one is now a linked copy of it':''));detail()
+ }catch(e){status(e.message)}},
+ open:async name=>{try{if(!(await mayLeave()))return;open(openMaster(name));mode=6;detail()}catch(e){status(e.message)}},
+ update:()=>save().catch(e=>status(e.message))
+}
+async function saveMaster(){
+ learn(await api('save-master',{master:masterFrom(doc)}));dirty(false)
+ const used=await api('used-by',doc.masterFor),n=used.reduce((v,u)=>v+u.copies,0)
+ status('Saved the master '+doc.masterFor+'. '+(n?n+(n===1?' copy in ':' copies in ')+used.length+(used.length===1?' project follows':' projects follow'):'No saved project uses it yet'));return true
+}
 async function save(){
+ if(doc.masterFor)return saveMaster()
  doc.name=$('name').value.trim();let f=await api('save',doc);dirty(false);status('Saved '+f);if(source===3)sources();return true
 }
 async function mayLeave(){if(!changed)return true;let a=await api('dialog');return a===0?save():a===1}
@@ -143,9 +161,14 @@ function inputs(label,v){
 }
 const title=t=>$('detail').append(el('h3',t)),line=t=>$('detail').append(el('p',t)),hr=()=>$('detail').append(el('hr',''))
 function detail(){
- tabs('modes',['Inspect','Build','Test','Codex','Shape','Finish'],mode,i=>{mode=i;detail();$('detail').scrollTop=0})
+ const order=[0,6,1,4,5,2,3]
+ tabs('modes',['Inspect','Make','Build','Shape','Finish','Test','Codex'],order.indexOf(mode),i=>{mode=order[i];detail();$('detail').scrollTop=0})
  let a=$('detail');a.replaceChildren()
  const chosen=picked(),b=chosen[0],set=sel.size?chosen:doc.blocks,box=bounds(set),where=q()
+ if(mode===6){
+  builderPanel(a,{doc,chosen,plots:initial.plots,status,apply:(op,plain)=>{if(op)apply(op);if(plain||!op){sel.clear();redraw()}return doc},library:masterShelf,build:async(plot,spec,link)=>{try{if(!(await mayLeave()))return;open(await api('build',{plot,spec,link}));mode=6;dirty();detail()}catch(e){status(e.message)}}})
+  return
+ }
  if(mode===5){
   workshopPanel(a,{doc,chosen,where,apply,preview:vp.preview,focus:()=>vp.frame(chosen),
    selectMaterial:id=>{sel=new Set(doc.blocks.filter(x=>x.mat===id&&!hidden.has(x.id)).map(x=>x.id));redraw()},
@@ -372,7 +395,7 @@ window.onkeydown=e=>{
  }else vp.walk(k)
 }
 async function init(){
- initial=await api('init');open(initial.doc);await sources()
+ initial=await api('init');learn(initial.masters);open(initial.doc);await sources()
  if(!initial.hidden){
  window.onbeforeunload=e=>{if(changed){e.returnValue=false;mayLeave().then(ok=>{if(ok){dirty(false);window.close()}})}}
  return
@@ -467,6 +490,36 @@ async function init(){
  if(!initial.smoke)await vp.settled()
  await capture(doc.name+'-Studio')
  if(initial.smoke){
+ // Make tab: build, change, undo, swap a flat wall, furnish and measure.
+ const press=id=>{const b=$(id);if(!b||b.disabled)throw Error('Make tab: '+id);b.click()},choose=(id,v)=>{const f=$(id);if(!f)throw Error('Make tab: '+id);f.value=v;f.onchange()}
+ const showMake=()=>{sel.clear();mode=6;redraw();$('view').value='Orbit';vp.frame(doc.blocks,'Orbit')},kind=n=>{if($('makeAnother'))$('makeAnother').click();$('makeKind').children[n].click()}
+ open(project());showMake();choose('makeStyle','Georgian townhouse');press('makeAdd');showMake()
+ const wide=doc.blocks.length,high=bounds(doc.blocks).s[1];if(wide<3000||!doc.recipes)throw Error('Make a building')
+ press('reliefCheck');if(!$('reliefResult').textContent.includes('Bell Street standard'))throw Error('Relief check')
+ await capture('Make-building')
+ choose('makeFloors','2');if(doc.blocks.length>=wide||bounds(doc.blocks).s[1]>high-3)throw Error('Change floors')
+ $('undo').click();if(doc.blocks.length!==wide)throw Error('Undo a rebuild')
+ open(project());apply({op:'add',p:[0,.05,0],s:[8,.1,8],color:'#777777',mat:0,part:'Floor'},{op:'add',p:[0,3.1,3.85],s:[8,6,.3],color:'#aa5533',mat:3,part:'Flat wall'})
+ showMake();kind(1);choose('makeStyle','Edwardian villa');sel=new Set(doc.blocks.filter(b=>b.part==='Flat wall').map(b=>b.id));redraw()
+ await capture('Make-flat-wall');press('makeReplace');showMake()
+ if(doc.blocks.some(b=>b.part==='Flat wall')||doc.blocks.length<200)throw Error('Replace a flat wall')
+ await capture('Make-facade')
+ open(project());showMake();kind(2);choose('makeStyle','Living room');press('makeAdd');press('makeNext');if(sel.size)throw Error('New work should not stay highlighted');press('makeAnother');if(!$('makeKind'))throw Error('Start another item');kind(3);choose('makeStyle','plant');press('makeAdd');if(Object.keys(doc.recipes).length!==2)throw Error('Add a second item');$('undo').click();vp.frame(doc.blocks,'Orbit');$('cutview').click();vp.slice(.8);await capture('Make-room');$('cutview').click()
+ open(project());showMake();kind(3);choose('makeStyle','piano');press('makeAdd');showMake();await capture('Make-object')
+ // A master, two copies of it, and a change that reaches only one of them.
+ open(project());showMake();kind(0);choose('makeStyle','Cottage');press('makeAdd');showMake()
+ {const first=Object.keys(doc.recipes)[0];learn([newMaster('Smoke cottage',doc,{instance:first})]);apply({op:'link',instance:first,master:'Smoke cottage'});showMake()
+ if($('makeStyle')||$('makeSeed')||!$('masterEdit')||!$('makeScheme'))throw Error('A linked copy shows the wrong settings')
+ await capture('Master-copy');press('makeAnother');press('makeMasters');if($('makeMaster').value!=='Smoke cottage')throw Error('Pick a master')
+ $('detail').querySelector('input[title=X]').value=20;press('makeAdd');showMake();choose('makeScheme','3')
+ const all=Object.values(doc.recipes);if(all.length!==2||all.some(r=>r.master!=='Smoke cottage')||all[1].own.scheme!==3||all[0].own.scheme!==undefined)throw Error('Linked copies')
+ press('masterUnlink');showMake();if(Object.values(doc.recipes).filter(r=>r.master).length!==1||!$('makeStyle')||!$('masterKeep'))throw Error('Unlink a copy')
+ $('undo').click();dirty(false);await masterShelf.open('Smoke cottage');showMake();if(doc.masterFor!=='Smoke cottage'||!$('masterSave')||!$('makeWidth'))throw Error('Open a master')
+ await capture('Master-open');learn(initial.masters);dirty(false)}
+ open(project());showMake();kind(0);choose('makePlace','63023');press('makeFit')
+ const lot=initial.plots.find(p=>p.plot===63023);if(+$('makeWidth').value!==lot.width)throw Error('Fit to plot')
+ dirty(false);press('makeBuild');for(let i=0;i<40&&doc.plot!==63023;i++)await sleep(50)
+ if(doc.plot!==63023||mode!==6)throw Error('Build on a plot');await capture('Make-plot');dirty(false)
  open(await api('load',{type:'saved',id:'The Fox 06'}))
  $('plan').click();await sleep(120)
  $('storey').value=-1;$('storey').onchange()
@@ -583,6 +636,11 @@ function advanced(a,chosen,where,box){
  btn('Bevel selection',()=>apply({op:'bevel',where,n:3,radius:+radius.value}),r)
  btn('Voxel ellipsoid',()=>apply({op:'sculpt',p:p(),s:s(),step:+$('snap').value,mat,color:paint,part:'Clay'}),r)
  line('The brush uses Centre, Size and Snap. Use Erase to carve individual voxels.')
+ hr();title('Built-in finish')
+ const skin=selectBox('Fabric, carpet, tile and paint',skins,skins[chosen[0]?.skin??0])
+ skin.id='skin'
+ btn('Apply to selection',()=>apply({op:'skin',where,skin:skins.indexOf(skin.value)})).id='applySkin'
+ line('Stays with the blocks when the building goes into the game. Works on concrete, wood and prop blocks.')
  hr();title('Surface finish')
  const choice=selectBox('Preset',Object.keys(presets),chosen[0]?.finish),wear=el('input','')
  wear.type='range';wear.max=100;wear.value=Math.round((chosen[0]?.wear??.45)*100)
