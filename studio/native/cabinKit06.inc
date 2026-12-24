@@ -168,7 +168,7 @@ static int seatHit(const State& a,V eye,V d,float& reach){
 // Both the HUD projection and the fixed tick use this exact local ray.
 // No dependence on the last bound plane or the orbit camera's position.
 static bool target(const State& a,const Seat& s,Mark& m,int& seat,V& point){
- V eye=s.local+V{0,cabin[a.model].eyes,0},d=forward(s.yaw,s.pitch);
+ auto q=a.orient();V eye=s.local+worldUp(q)*(cabin[a.model].eyes*stature(s)),d=q.inverse(forward(a.yaw+s.yaw,s.pitch));
  float reach;
  bool panel=aim(a,eye,d,m,reach);
  seat=m.kind==0?seatHit(a,eye,d,reach):-1;
@@ -354,7 +354,8 @@ static bool cutFromSeat(Seat& s){
  if(equipped==12){notice("Leave the aircraft to use Plane run");return false;}
  int k=equipped==8?7:equipped;
  float gain=Toy::power(who,equipped)/100.f;
- auto head=basis(s.yaw,s.pitch,0);
+ auto world=basis(a.yaw+s.yaw,s.pitch,0),frame=a.orient();
+ Attitude head={frame.inverse(world.x),frame.inverse(world.y),frame.inverse(world.z)};
  auto& pattern=kits[k];
  // Store the effective panel size in the reservation itself. It survives
  // loading a save or changing the slider while a pattern is in flight.

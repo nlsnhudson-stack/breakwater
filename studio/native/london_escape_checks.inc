@@ -114,10 +114,11 @@ static void run(){
  }
  check(M::pilot()==j&&M::fleet.seat.walk.deck==arrival.deck,"swimmer climbs onto heeled deck");
  V landed=M::fleet.seat.walk.foot;
- check(len(user.eye-M::at(b,landed+V{0,1.61f,0}))<.003f&&len(landed-arrival.foot)<1.1f,"local slope footing");
+ check(len(user.eye-M::at(b,landed)-V{0,1.61f,0})<.003f&&len(landed-arrival.foot)<1.1f,"local slope footing");
  auto& walking=M::fleet.seat.walk;
  for(int i=0;i<12;i++)check(M::walkDeck(walking,M::vessel(j),b.damage,1,0,1.f/60,false,0),"move up slope");
- check(walking.foot.z<landed.z-.40f,"gain height walking uphill");
+ // As far as the stairwell rail, which now stands at z .96.
+ check(walking.foot.z<landed.z-.30f,"gain height walking uphill");
  landed=walking.foot;
  b.damage.list+=.012f;M::follow();
  check(!S::floodDeck()&&M::OnDeck::standing(M::vessel(j),b.damage,landed,0,true),"stay attached through roll");

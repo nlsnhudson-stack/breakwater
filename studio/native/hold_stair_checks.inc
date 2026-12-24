@@ -42,7 +42,7 @@ static void stairs(){
              w.foot.x,w.foot.y,w.foot.z,target.x,target.y,target.z,steepest,worst);
      V probe=w.foot+V{dir*.06f,0,0};
      M::Hull::each(damage,v,[&](const M::Hull::Piece& p){
-      if(!M::OnDeck::under(probe,{p.p,p.h})||p.p.y+p.h.y<=probe.y+.002f||
+      if(ab(probe.x-p.p.x)>p.h.x+.24f||ab(probe.z-p.p.z)>p.h.z+.24f||p.p.y+p.h.y<=probe.y+.002f||
          p.p.y-p.h.y>=probe.y+1.79f)return;
       logline("STAIRS obstruction at %.4f %.4f %.4f half=%.4f %.4f %.4f rgb=%x",
               p.p.x,p.p.y,p.p.z,p.h.x,p.h.y,p.h.z,p.rgb);

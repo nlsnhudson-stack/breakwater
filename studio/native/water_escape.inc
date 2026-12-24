@@ -20,9 +20,7 @@ static bool floodPlayer(int seat,int j,const M::Walker& w,V eye){
  // Keep the actual view direction when the sloping cabin stops being
  // the player's reference frame.
  if(w.deck){
-  V look=M::xyz(b,M::Hull::Frame(b.damage,w.foot.x).turn({cosf(w.yaw)*cosf(w.pitch),sinf(w.pitch),sinf(w.yaw)*cosf(w.pitch)}));
-  u.yaw=atan2f(look.x,-look.z);
-  u.pitch=atan2f(look.y,__builtin_sqrtf(look.x*look.x+look.z*look.z));
+  u.yaw=atan2f(b.m.dir.x,-b.m.dir.z)+w.yaw;u.pitch=w.pitch;
  }
  u.eye=lastFallEye06[seat]=eye;u.mode=1;u.v=u.vy=0;u.grounded=false;
  fallMotion06[seat]={};walkEase06[seat]=0;
@@ -58,11 +56,12 @@ static int wetHull(V eye,V& local,bool diving){
 }
 // Land in the ship's own frame and retain the approach heading. A pilot
 // already aboard keeps control when the other player lands.
-static bool takeFooting(int seat,int j,V foot){
+static bool takeFooting(int seat,int j,V foot,V speed={},bool landed=true,float tall=0){
  auto& b=M::fleet.boats[j];int v=M::vessel(j);
  int deck=M::OnDeck::nearestDeck(v,foot);
- V aim=M::Hull::Frame(b.damage,foot.x).undo(M::relative(b,forward(user.yaw,user.pitch)));
- M::Walker w={deck,foot,atan2f(aim.z,aim.x),atan2f(aim.y,__builtin_sqrtf(aim.x*aim.x+aim.z*aim.z))};
+ M::Walker w={deck,foot,user.yaw-atan2f(b.m.dir.x,-b.m.dir.z),user.pitch};
+ w.yaw-=6.28318531f*fl(w.yaw/6.28318531f+.5f);
+ speed=landed?V{}:M::Hull::Frame(b.damage,foot.x).undo(M::relative(b,speed-M::velocity(b)));
  bath[seat]={};walkEase06[seat]=0;fallMotion06[seat]={};third06[seat]=false;
  if(seat){
   // travel() has temporarily bound user to the guest.
@@ -72,44 +71,56 @@ static bool takeFooting(int seat,int j,V foot){
   else M::board(j);
   M::fleet.seat.walk=w;M::follow();
  }
- M::OnDeck::motion[seat]={{},true};
+ M::OnDeck::motion[seat]={speed,landed,{},tall};if(seat)ShipGuest::follow(),user=guest;else M::follow();
  lastFallEye06[seat]=user.eye;notice("On deck");return true;
 }
-// A step from the quay or the downward sweep of a jump. No search
-// sideways, no requirement to hit a named deck or use a vehicle key.
+// Feet that meet a hull from outside: a step from the quay, a jump or a fall.
+// The hull is solid at any list. Ground to stand on takes the player aboard, a
+// slope too steep to stand on carries them down it, and a side stops them.
 static bool landOnHull(int seat,V feet,float drop,float ground){
- if(streetMode||replay||user.vy>0)return false;
+ if(streetMode||replay)return false;
  M::sync(simTick);
  for(int j=merseyMode?0:Thames::first;j<M::total();j++){
   if(!M::OnDeck::ocean(M::vessel(j)))continue;
   auto& b=M::fleet.boats[j];V d=feet-b.m.p;
   if(ab(d.x)>135||ab(d.z)>135||M::Hull::sunk(b.damage))continue;
   int v=M::vessel(j),t=M::type(j);
-  V p=M::Hull::local(b.damage,M::relative(b,d));
-  if(ab(p.x)>M::Kit::length[t]+.1f||ab(p.z)>M::Kit::beam[t]+.1f||
-     p.y>M::Kit::height[t]+drop+1||p.y< -4)continue;
-  M::Hull::Frame f(b.damage,p.x);
-  if(!M::OnDeck::walkable(f))continue;
-  float top=-500,step=user.grounded?.26f:.035f;
-  M::Hull::each(b.damage,v,[&](const M::Hull::Piece& q){
-   float y=q.p.y+q.h.y;
-   if(y<=top||y>p.y+step||y<p.y-drop-.025f||q.h.y<.008f||
-      ab(p.x-q.p.x)>q.h.x+.001f||ab(p.z-q.p.z)>q.h.z+.001f)return;
-   top=y;
-  });
-  if(top< -400)continue;
-  V foot={p.x,top,p.z};float y=M::at(b,foot).y;
-  if(y<ground-.025f||y<M::waterAt(j,foot)-.68f||
-     M::Hull::Cabin::blocked(b.cabins,v,foot)||
-     !M::OnDeck::standing(v,b.damage,foot,.20f,true,false))continue;
-  if(overlap(M::at(b,foot+V{0,.91f,0}),{.22f,.86f,.22f}))continue;
-  return takeFooting(seat,j,foot);
+  V p=M::Hull::local(b.damage,M::relative(b,d));float near=drop+2.f;
+  if(ab(p.x)>M::Kit::length[t]+near||ab(p.z)>M::Kit::beam[t]+near||
+     p.y>M::Kit::height[t]+near||p.y< -4-near)continue;
+  M::OnDeck::gather(v,b.damage,&b.cabins,p,drop+2.2f);if(!M::OnDeck::nearby.n)continue;
+  M::Hull::Frame f(b.damage,p.x);auto s=M::OnDeck::shape(f);
+  Upright::Slabs hull={M::OnDeck::nearby.v,M::OnDeck::nearby.n};
+  float lift=user.grounded?.26f:.035f,y=M::at(b,p).y;
+  if(y<M::waterAt(j,p)-.68f)continue;
+  Upright::Body body={};body.tall=M::OnDeck::bodyTall;body.foot=p;body.ground=s.up;
+  // Up against a side or a bulwark first, so nobody is put down inside it.
+  V n;float depth;bool side=false;
+  for(int i=0;i<6&&Upright::deepest(hull,s,body.foot+s.up*lift,body.tall,.001f,n,depth);i++){
+   V out=n-s.up*dot(n,s.up);float q=dot(out,out);if(q<.2f)break;
+   body.foot+=out*(depth/q);side=true;
+  }
+  if(side){V out=M::xyz(b,f.turn(body.foot-p));out.y=0;
+   if(len(out)<.5f&&!overlap(user.eye+out-V{0,.75f,0},{soleWidth,.84f,soleWidth})){user.eye+=out;feet+=out;V a=norm(out);float in=dot(fallMotion06[seat],a);if(in<0)fallMotion06[seat]-=a*in;}
+   else body.foot=p;}
+  if(user.vy>0)continue;
+  V start=body.foot;body.foot+=s.up*lift;
+  if(!Upright::fits(hull,s,body.foot,body.tall)){if(user.grounded)continue;body.foot=start;}
+  bool landed=Upright::settle(hull,s,body,drop+lift+.03f);
+  if(landed){
+   if(M::at(b,body.foot).y<ground-.025f||overlap(M::at(b,body.foot)+V{0,.95f,0},{.22f,.82f,.22f}))continue;
+   return takeFooting(seat,j,body.foot);
+  }
+  if(user.grounded||y-drop<ground)continue;
+  // Too steep to stand on, but it still carries weight.
+  if(Upright::deepest(hull,s,start-s.up*drop,body.tall,.001f,n,depth)&&dot(n,s.up)>.12f&&Upright::fits(hull,s,start,body.tall))
+   return takeFooting(seat,j,start,fallMotion06[seat]+V{0,user.vy,0},false);
  }
  return false;
 }
 // Use only support under the current stroke. The lower part of the swimming
 // body can contact a rising bottom. The eye then rises as the legs extend.
-struct WetFooting {int ship;V foot,eye;bool found;};
+struct WetFooting {int ship;V foot,eye;bool found;float tall;};
 constexpr float wadeDepth=.68f;
 constexpr float sprayEye=.31f;
 constexpr float walkEye=1.692f;
@@ -124,22 +135,39 @@ static WetFooting deckFooting(int j,V eye,float stance,bool landing){
  auto& b=M::fleet.boats[j];int v=M::vessel(j);
  if(!M::OnDeck::ocean(v))return {};
  V p=M::Hull::local(b.damage,M::relative(b,eye-b.m.p));
- M::Hull::Frame f(b.damage,p.x);
- if(!M::OnDeck::walkable(f))return {};
- float reach=mx(swimRadius,stance),top=-500;
+ M::Hull::Frame f(b.damage,p.x);auto s=M::OnDeck::shape(f);
+ float reach=mx(swimRadius,stance),slack=landing?.022f:stance>0?.21f:.13f;
  int half=M::Hull::parted(b.damage)&&p.x>=b.damage.seam;
- for(int n=0;n<nearPanels.n;n++){
-  const auto& q=nearPanels[n];float y=q.p.y+q.h.y;
-  if(q.half!=half||y<=top||y>p.y-reach+(landing?.022f:stance>0?.21f:.13f)||y<p.y-1.65f||
-     ab(p.x-q.p.x)>q.h.x+.001f||ab(p.z-q.p.z)>q.h.z+.001f)continue;
-  top=y;
+ auto each=[&](V c,float size,auto out){for(int n=0;n<nearPanels.n;n++){const auto& q=nearPanels[n];V a;float d;if(q.half==half&&Upright::against(c,size,q.p,q.h,a,d))out(a,d);}};
+ V foot,shift={};bool found=false;
+ // Straight down from the eye to the first thing under the swimmer.
+ constexpr float r=.045f;int nudges=0;
+ for(float d=mx(0,reach-slack-r);d<2.f&&!found;d+=.05f){
+  V c=p+shift-s.up*d;float depth=0;V n;each(c,r,[&](V a,float q){if(q>depth){depth=q;n=a;}});
+  if(depth<=0)continue;
+  float up=dot(n,s.up);
+  if(up<Upright::walkSlope){
+   // Slip past the nose of the next step, but never down through a steep side.
+   V side=n-s.up*up;float q=dot(side,side);if(q<.1f)return {};
+   shift+=side*(depth/q+.002f);if(len(shift)>.14f||++nudges>12)return {};
+   d-=.05f;continue;
+  }
+  foot=c-s.up*(r-depth/up);found=true;
  }
- if(top< -400)return {};
- V foot={p.x,top,p.z};
- if(M::at(b,foot).y<M::waterAt(j,foot+V{0,.04f,0})-wadeDepth||
-    M::Hull::Cabin::blocked(b.cabins,v,foot)||!M::OnDeck::standing(v,b.damage,foot,.21f,true,false))
-  return {};
- return {j,foot,M::at(b,foot+V{0,1.61f,0}),true};
+ if(!found||dot(p-foot,s.up)<reach-slack)return {};
+ if(M::at(b,foot).y<M::waterAt(j,foot+s.up*.04f)-wadeDepth)return {};
+ // Rest the round of the body on a slope rather than its point in it.
+ V probe=foot;
+ for(int i=0;i<8;i++){V n;float depth=.0005f;bool hit=false;each(foot+s.up*s.radius,s.radius,[&](V a,float q){if(q>depth){depth=q;n=a;hit=true;}});if(!hit)break;float up=dot(n,s.up);foot+=up>.3f?s.up*(depth/up):n*depth;}
+ if(dot(p-foot,s.up)>1.66f)return {};
+ // Too thin a ledge under a wall: the body is squeezed back off it.
+ {V d=foot-probe;d-=s.up*dot(d,s.up);if(len(d)>.18f)return {};}
+ // The next tread up is a step, not a wall.
+ // Where there is no room to stand, climb out crouched.
+ float tall=M::OnDeck::bodyTall;
+ for(float h=s.radius+.23f;h<1.6f&&tall>=M::OnDeck::bodyTall;h+=.1f){bool blocked=false;each(foot+s.up*h,s.radius-.012f,[&](V a,float){if(dot(a,s.up)<Upright::walkSlope)blocked=true;});if(blocked)tall=h+s.radius-.1f;}
+ if(tall<s.crawl+.04f)return {};
+ return {j,foot,M::at(b,foot)+V{0,M::OnDeck::eyeTall*tall/M::OnDeck::bodyTall,0},true,tall};
 }
 static bool supportStroke(int seat,Swimmer& s,const WetFooting& contact,float dt){
  if(!contact.found){s.stance=0;return false;}
@@ -147,14 +175,14 @@ static bool supportStroke(int seat,Swimmer& s,const WetFooting& contact,float dt
  float remaining=len(rise),advance=2.35f*dt;
  if(remaining>advance){
   user.eye+=rise*(advance/remaining);
-  s.stance=mx(swimRadius,(contact.ship<0?walkEye:1.61f)-remaining+advance);
+  s.stance=mx(swimRadius,(contact.ship<0?walkEye:1.61f*contact.tall/M::OnDeck::bodyTall)-remaining+advance);
   s.jumping=false;s.launch=s.kick=s.velocity.y=user.vy=0;
   if(contact.ship>=0)s.velocity={};
   s.riding=contact.ship>=0;
   return false;
  }
  user.eye=contact.eye;
- if(contact.ship>=0)return takeFooting(seat,contact.ship,contact.foot);
+ if(contact.ship>=0)return takeFooting(seat,contact.ship,contact.foot,{},true,contact.tall);
  user.grounded=true;user.v=user.vy=0;
  lastFallEye06[seat]=user.eye;fallMotion06[seat]={};walkEase06[seat]=0;s={};
  return true;
@@ -246,13 +274,11 @@ static bool stroke(int seat,float dt,V wish,bool fast,bool jump,float kick){
    // Roll up a submerged nosing only when the adjacent tread really
    // supports us. Limit the lift per stroke and sweep both positions.
    if(boat&&axis!=2&&!s.jumping&&dive>=-.08f&&input>.05f){
-    V local=M::Hull::local(damage,M::relative(*boat,q-boat->m.p));
-    M::Hull::Frame slope(damage,local.x);
-    if(M::OnDeck::walkable(slope)){
-     V up=M::xyz(*boat,slope.turn({0,1,0}));
+    {
+     constexpr V up={0,1,0};
      V ahead=q+norm(wish)*swimRadius;
      auto tread=deckFooting(s.hull-1,ahead+up*.21f,s.stance,false);
-     if(tread.found&&tread.foot.y<=local.y-swimRadius+.211f){
+     if(tread.found&&M::at(*boat,tread.foot).y<=q.y-swimRadius+.211f){
       V lift=up*(2.35f*dt/(2*steps));
       if(clear(user.eye+lift)){user.eye+=lift;dy=verticalCarry;user.vy=0;continue;}
      }

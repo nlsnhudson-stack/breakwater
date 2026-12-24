@@ -122,17 +122,22 @@ static bool wantsBoard(){
 // point. Let normal on-foot physics take over, carrying ship momentum.
 static bool outside(int j,const Walker& was,const Walker& w){
  auto& d=fleet.boats[j].damage;int t=type(j);
- return ab(w.foot.x)>Kit::length[t]+.32f||ab(w.foot.z)>Kit::beam[t]+.32f||w.foot.y< -4.f||
+ // On a ship lying over, its side or keel is the ground. Leave room to jump.
+ V up=Hull::Frame(d,w.foot.x).undo({0,1,0});
+ auto past=[](float over,float lean){return over>.32f&&(lean<.35f||over>2.4f);};
+ return past(ab(w.foot.x)-Kit::length[t],w.foot.x<0?-up.x:up.x)||past(ab(w.foot.z)-Kit::beam[t],w.foot.z<0?-up.z:up.z)||past(-3.68f-w.foot.y,-up.y)||
         (Hull::parted(d)&&(was.foot.x>=d.seam)!=(w.foot.x>=d.seam));
 }
 static void fallAway(int seat,int j,const Walker& was,const Walker& w){
  auto& b=fleet.boats[j];Hull::Frame frame(b.damage,was.foot.x);
  auto& u=seat?guest:user;
- u.eye=b.m.p+xyz(b,frame.at(w.foot+V{0,1.61f,0}));
+ // Same feet, same way up, same view: nothing turns as the ship lets go.
+ u.eye=b.m.p+xyz(b,frame.at(w.foot))+V{0,1.68f,0};
+ u.yaw=atan2f(b.m.dir.x,-b.m.dir.z)+w.yaw;u.pitch=w.pitch;
  u.mode=1;u.grounded=false;u.v=0;
  V drift=velocity(b)+xyz(b,frame.turn(OnDeck::motion[seat].drift));
  u.vy=drift.y;drift.y=0;
- fallMotion06[seat]=drift;lastFallEye06[seat]=u.eye;walkEase06[seat]=0;
+ fallMotion06[seat]=drift;lastFallEye06[seat]=u.eye;walkEase06[seat]=OnDeck::eyeHeight(seat)-1.68f;OnDeck::motion[seat]={};
  Swim::bath[seat]={};third06[seat]=false;
  if(seat)Actors::guest=u.eye;
 }
@@ -191,7 +196,8 @@ static bool controls(float dt){
   Walker candidate=seat.walk;
   if(!streetMode&&next&&candidate.deck==OnDeck::count)candidate={};
   if(!next){candidate.yaw+=dx;candidate.pitch=clamp(candidate.pitch+dy,-1.45f,1.45f);}
-  if(!walkDeck(candidate,vessel(j),b.damage,drive,turn,dt,next,0,&b.cabins,pressed[32]||tap(4096))){
+  bool fast=keys[16]||pad.buttons&64;if(!next)walkMotion06(0,drive,turn,fast,dt);
+  if(!walkDeck(candidate,vessel(j),b.damage,drive,turn,dt,next,0,&b.cabins,pressed[32]||tap(4096),fast)){
    if(next)notice("Deck unavailable");
    else if(!Swim::floodDeck()){fallAway(0,j,seat.walk,seat.walk);release();}
    return true;

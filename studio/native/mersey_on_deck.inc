@@ -48,17 +48,33 @@ static auto& stops=landings.rows;
 constexpr int count=int(sizeof(stops[0])/sizeof(Landing));
 static bool ocean(int vessel){return vessel>=Kit::first && vessel<Kit::first+int(sizeof(stops)/sizeof(stops[0]));}
 
-// Walking is continuous in panel space. A deck number is a travel
+// Walking is continuous in panel space, standing along gravity. A deck number is a travel
 // bookmark, not a floor. Collect only nearby surviving panels, including
 // loose ends of split floors, for both lateral and vertical sweeps.
 static bool walkable(const Hull::Frame& f){return f.a*f.c>=.788011f /* 38 degrees */;}
-struct Motion {V drift;bool grounded;};
+// drift is the velocity in the ship's frame, tall the height the space allows.
+struct Motion {V drift;bool grounded;V ground;float tall,coyote,want,hang;V jam;float ease;};
 static Motion motion[2];
-struct Obstacle {V p,h;};
-static Phys::Pool<Obstacle> nearby;
-static bool under(V p,const Obstacle& q){
- float x=mx(0,ab(p.x-q.p.x)-q.h.x),z=mx(0,ab(p.z-q.p.z)-q.h.z);
- return x*x+z*z<.245f*.245f;
+static Phys::Pool<Upright::Slab> nearby;
+constexpr float bodyTall=1.79f,eyeTall=1.61f;
+static float eyeHeight(int seat){float t=motion[seat].tall;return eyeTall*(t>0?t/bodyTall:1.f)+motion[seat].ease;}
+static Upright::Shape shape(const Hull::Frame& f){
+ V up=f.undo({0,1,0});float lean=clamp((.985f-up.y)*9.f,0,1);
+ return {up,.24f,bodyTall,.62f,.42f+.1f*lean};
+}
+static void gather(int v,const Hull::Damage& damage,const Hull::Cabin::Water* water,V foot,float margin=3.2f){
+ nearby.n=0;bool splitHull=Hull::parted(damage),bow=foot.x>=damage.seam;
+ auto add=[&](V p,V h){
+  if(splitHull&&(p.x>=damage.seam)!=bow)return;
+  V d=p-foot;if(ab(d.x)<=h.x+margin&&ab(d.y)<=h.y+margin&&ab(d.z)<=h.z+margin)nearby.add({p,h,0});
+ };
+ Hull::each(damage,v,[&](const Hull::Piece& q){add(q.p,q.h);});
+ if(water)Hull::Cabin::panels(*water,v,[&](int,V p,V h,bool,int){add(p,h);});
+}
+// Is there space for someone to stand here, whichever way the ship lies?
+static bool room(int v,const Hull::Damage& damage,const Hull::Cabin::Water* water,V foot){
+ gather(v,damage,water,foot);Upright::Slabs w={nearby.v,nearby.n};auto s=shape(Hull::Frame(damage,foot.x));
+ return Upright::fits(w,s,foot+s.up*.02f,bodyTall);
 }
 static int nearestDeck(int v,V foot){
  int best=1;float score=1.e9f;
@@ -69,90 +85,19 @@ static int nearestDeck(int v,V foot){
  }
  return best;
 }
+// wish is level with the world: along the bow heading and to starboard.
 static void moveFeet(Walker& w,int v,const Hull::Damage& damage,Hull::Cabin::Water* water,
                      V wish,float dt,int seat,bool jump){
- auto& state=motion[seat];auto& speed=state.drift;
- dt=clamp(dt,0,.15f);
- V& foot=w.foot;
- if(water)Hull::Cabin::approach(*water,v,foot,wish);
- nearby.n=0;
- bool splitHull=Hull::parted(damage),bow=foot.x>=damage.seam;
- auto add=[&](V p,V h){
-  if(splitHull&&(p.x>=damage.seam)!=bow)return;
-  V d=p-foot;
-  if(ab(d.x)<=h.x+2.5f&&ab(d.z)<=h.z+2.5f&&d.y<h.y+7.f&&d.y> -h.y-4.f)
-   nearby.add({p,h});
- };
- Hull::each(damage,v,[&](const Hull::Piece& q){add(q.p,q.h);});
- if(water)Hull::Cabin::panels(*water,v,[&](int,V p,V h,bool,int){add(p,h);});
- // A sole may overhang a cut. With no support, gravity takes over
- // immediately, even when no movement key or stick is held.
- auto floorAt=[&](V p,float limit){
-  float floor=-1.e6f;
-  for(int i=0;i<nearby.n;i++){
-   auto& q=nearby[i];float y=q.p.y+q.h.y;
-   if(y>floor&&y<=limit&&under(p,q))floor=y;
-  }
-  return floor;
- };
- auto clear=[&](V p){
-  for(int i=0;i<nearby.n;i++){
-   auto& q=nearby[i];
-   if(q.p.y+q.h.y>p.y+.002f&&q.p.y-q.h.y<p.y+1.789f&&under(p,q))return false;
-  }
-  return true;
- };
- float floor=floorAt(foot,foot.y+.05f);
- Hull::Frame frame(damage,foot.x);
- state.grounded=speed.y<=0&&floor>=foot.y-.005f;
- if(state.grounded){
-  foot.y=floor;if(walkable(frame))speed={};else{speed.y=0;speed=speed*mx(0,1-.65f*dt);state.grounded=false;}
-  if(jump&&state.grounded){speed=frame.undo({0,jumpSpeed06,0});state.grounded=false;}
- }
- V walk=walkable(frame)?wish*(3.6f/mx(1,len(wish))):V{};
- V gravity=frame.undo({0,-gravity06,0});
- int n=1+int(dt*(len(walk)+len(speed)+2.5f)/.085f);
- float h=dt/n;
- for(int k=0;k<n;k++){
-  V step=(walk+speed+gravity*(state.grounded?0.f:.5f*h))*h;
-  // Slide tangentially against intact edges. Step over shallow lips
-  // only with head clearance and actual support on the far side.
-  for(int axis=0;axis<2;axis++){
-   float dx=axis?step.z:step.x;if(!dx)continue;
-   V p=foot;if(axis)p.z+=dx;else p.x+=dx;
-   if(!clear(p)){
-    float top=floorAt(p,foot.y+.225f);
-    if(!state.grounded||top<=foot.y||!clear({p.x,top,p.z})||!clear({foot.x,top,foot.z})){
-     (axis?speed.z:speed.x)=0;continue;
-    }
-    p.y=top;
-   }
-   foot=p;
-  }
-  if(splitHull&&(foot.x>=damage.seam)!=bow)return;
-  V change=gravity*h;
-  float y=foot.y+h*(speed.y+.5f*change.y);
-  speed+=change;
-  if(y>foot.y){
-   for(int i=0;i<nearby.n;i++){
-    auto& q=nearby[i];float ceiling=q.p.y-q.h.y-1.79f;
-    if(ceiling>=foot.y-.002f&&ceiling<y&&under(foot,q)){
-     y=ceiling;speed.y=0;
-    }
-   }
-   state.grounded=false;
-  }else{
-   float landing=floorAt(foot,foot.y+.002f);
-   bool landed=y<=landing||(state.grounded&&walkable(frame)&&foot.y-landing<=.225f);
-   if(landed){
-    if(!state.grounded&&ab(landing-stops[v-Kit::first][w.deck-1].foot.y)>.5f)
-     w.deck=nearestDeck(v,{foot.x,landing,foot.z});
-    y=landing;if(walkable(frame))speed={};else speed.y=0;
-   }
-   state.grounded=landed&&walkable(frame);
-  }
-  foot.y=y;
- }
+ auto& m=motion[seat];dt=clamp(dt,0,.15f);
+ Hull::Frame frame(damage,w.foot.x);wish=frame.undo(wish);
+ if(water)Hull::Cabin::approach(*water,v,w.foot,wish);
+ gather(v,damage,water,w.foot);
+ Upright::Slabs slabs={nearby.v,nearby.n};auto s=shape(frame);
+ Upright::Body b={w.foot,m.drift,m.ground,m.tall,m.coyote,m.want,m.hang,m.grounded,m.jam,m.ease};
+ Upright::move(slabs,s,b,wish,dt,jump);
+ bool landed=b.grounded&&!m.grounded;w.foot=b.foot;
+ m={b.v,b.grounded,b.ground,b.tall,b.coyote,b.want,b.hang,b.jam,b.ease};
+ if(landed&&ab(w.foot.y-stops[v-Kit::first][w.deck-1].foot.y)>.5f)w.deck=nearestDeck(v,w.foot);
 }
 // A standing cylinder against the surviving railings, door jambs, seats,
 // glazing and other panels. Require five points of support across the feet,
@@ -200,7 +145,7 @@ static bool validWalker(const Walker& w,int vessel){
   ab(w.yaw)<16384&&ab(w.pitch)<=1.571f;
 }
 static bool walkDeck(Walker& w,int vessel,const Hull::Damage& damage,
-                     float forwardInput,float side,float dt,bool next,int seat=-1,Hull::Cabin::Water* water=nullptr,bool jump=false){
+                     float forwardInput,float side,float dt,bool next,int seat=-1,Hull::Cabin::Water* water=nullptr,bool jump=false,bool fast=false){
  auto unsafe=[&](){w={};return false;};
  if(!validWalker(w,vessel)||(Hull::sunk(damage)&&(!w.deck||next||seat<0)))return unsafe();
  if(next){
@@ -214,7 +159,7 @@ static bool walkDeck(Walker& w,int vessel,const Hull::Damage& damage,
  V move=f*forwardInput+V{-f.z,0,f.x}*side;
  if(seat>=0&&!next){
   if(ab(w.yaw)>6.28318531f)w.yaw-=6.28318531f*fl(w.yaw/6.28318531f);
-  OnDeck::moveFeet(w,vessel,damage,water,move,dt,seat,jump);
+  OnDeck::moveFeet(w,vessel,damage,water,move*((fast?runSpeed06:walkSpeed06)/mx(1,len(move))),dt,seat,jump);
   return true;
  }
  // Only a deliberate deck switch or spawn requires a complete

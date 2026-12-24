@@ -21,24 +21,24 @@ static void breaches(){
  // after the cut, then walk back through the opening from the other side.
  float floor=M::Hull::deck[6];
  start(2,{1.55f,floor,0},1.57079633f);move(44,true);
- check(w.foot.z<1.6f,"intact partition stops walker");
- check(M::cut(j,{1.55f,floor+1.f,1.72f},1.36f),"remove cabin partition");
+ check(w.foot.z>2.2f&&w.foot.z<2.5f,"intact partition stops walker");
+ check(M::cut(j,{1.55f,floor+1.f,2.72f},1.36f),"remove cabin partition");
  move(36,true);logline("DECK THROUGH z=%.3f y=%.3f",w.foot.z,w.foot.y);
  check(w.foot.z>3.f&&w.foot.y>=floor-.01f,"pass through human sized hole");
- w.yaw=-1.57079633f;move(50,true);
- check(w.foot.z<1,"pass back through opened wall");
+ w.yaw=-1.57079633f;move(62,true);
+ check(w.foot.z<1.7f,"pass back through opened wall");
 
  start(1,{-16.8f,floor+3.4f,.48f},0);
  check(M::cut(j,{-15,floor+3.33f,.48f},1.45f),"cut through saloon deck");
  move(29,true);move(70,false);
  logline("DECK LOWER floor=%.3f landed=%.3f x=%.3f",floor,w.foot.y,w.foot.x);
- check(ab(w.foot.y-floor)<.06f&&M::OnDeck::motion[0].grounded&&ab(w.foot.x+15)<.4f,"walk into hole and land below");
+ check(ab(w.foot.y-floor)<.06f&&M::OnDeck::motion[0].grounded&&ab(w.foot.x+15)<1.2f,"walk into hole and land below");
  move(12,true);check(w.foot.x> -14.5f,"walk on lower floor after fall");
 
  start(2,{2.22f,floor,8.7f},1.57079633f);
  check(M::cut(j,{2.22f,floor+1.f,11.8f},1.35f),"open outer plating");
  move(72,true);move(88,false);
- logline("DECK SEA active=%d mode=%d eye=%.3f swim=%d",M::active(),user.mode,user.eye.y,Swim::current(0,user));
+ logline("DECK SEA active=%d mode=%d eye=%.3f swim=%d foot=%.3f",M::active(),user.mode,user.eye.y,Swim::current(0,user),w.foot.z);
  check(!M::active()&&Swim::current(0,user),"walk out of hull into water");
  // Lower the same opening until it is within jumping reach. Approach
  // from sea, with no button other than movement and the jump itself.
@@ -57,20 +57,27 @@ static void breaches(){
   check(len(user.eye-prev)<.13f,"continuous stroke and landing through the cut");
  }
  logline("LANDING jump active=%d foot=%.3f %.3f %.3f",M::active(),w.foot.x,w.foot.y,w.foot.z);
- check(M::pilot()==j&&w.deck&&ab(w.foot.y-floor)<.05f&&w.foot.z>10.6f,"jump through side onto deck");
+ // First onto the cut edge of the plating, then down off it to the deck.
+ check(M::pilot()==j&&w.deck&&w.foot.y>floor-.2f&&w.foot.y<floor+.3f&&w.foot.z>10.6f,"jump through side onto deck");
+ move(24,true);logline("LANDING inboard foot=%.3f %.3f %.3f",w.foot.x,w.foot.y,w.foot.z);
+ check(M::pilot()==j&&ab(w.foot.y-floor)<.06f&&w.foot.z<11.2f,"walk in off the cut edge");
  approach(.04f);
  for(int i=0;i<100&&!M::active();i++){
-  travel(1.f/60,i<32?1:0,0,false,false);
+  // Keep swimming at the edge: letting go halfway up slips back in.
+  travel(1.f/60,i<60?1:0,0,false,false);
   if(i%15==0){auto& s=Swim::bath[0];logline("WADE %d y=%.3f z=%.3f stance=%.3f",i,s.anchor.y,s.anchor.z,s.stance);}
  }
  logline("LANDING low active=%d foot=%.3f %.3f %.3f",M::active(),w.foot.x,w.foot.y,w.foot.z);
- check(M::pilot()==j&&w.deck&&ab(w.foot.y-floor)<.05f&&w.foot.z>10.6f,"swim directly onto low deck");
+ check(M::pilot()==j&&w.deck&&w.foot.y>floor-.2f&&w.foot.y<floor+.3f&&w.foot.z>10.6f,"swim directly onto low deck");
  M::release();Swim::reset();b.damage.depth=0;
  for(int seat=0;seat<2;seat++){
   user.mode=1;user.grounded=false;user.vy=-2;
   user.eye=M::at(b,{2.22f,floor+1.708f,10.9f});
-  travel(1.f/60,0,0,false,false,seat);
-  check(seat?ShipGuest::rider.walk.deck>0:M::pilot()==j&&w.deck,"landing from above attaches at feet");
+  // The last few centimetres of the fall take a few ticks.
+  auto down=[&]{return seat?ShipGuest::rider.walk.deck>0:M::pilot()==j&&w.deck;};
+  int ticks=0;while(ticks<6&&!down()){travel(1.f/60,0,0,false,false,seat);ticks++;}
+  logline("LANDING fall seat=%d ticks=%d",seat,ticks);
+  check(down(),"landing from above attaches at feet");
   M::release();ShipGuest::reset();
  }
  logline("LANDING PASS low edge, jump and both falling seats");

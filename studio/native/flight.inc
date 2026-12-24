@@ -92,7 +92,7 @@ void crashTrail(const State&);void crashFlash(V,V,float,int);void wreckDetail(co
 void renderAircraft(bool);
 
 static Camera cabinCamera(int who);
-static V localEyes(const Seat& s);
+static V localEyes(const Seat& s);static V worldUp(const Attitude& q);
 static void seatTick(float dt);
 bool enter(int who,bool teleport=false);
 bool pilot(int who);
@@ -820,6 +820,12 @@ Camera view(int who){
   // Keep the camera above the aisle and inside the same moving shell.
   V d=norm(-c.dir+c.right*.127f+c.up*.064f);
   V v=a.orient().inverse(d),p=localEyes(s);float last=0;
+  if(worldUp(a.orient()).y<.97f){
+   auto shell=cabin[a.model];
+   for(float t=.05f;t<2.35f;t+=.05f){V next=p+v*t;if(next.x*next.x+next.y*next.y>(shell.half-.14f)*(shell.half-.14f)||next.y<shell.floor+.14f||next.y>(a.model==7?2.98f:shell.floor+shell.ceiling)-.12f||next.z<shell.z0+.2f||next.z>cabinEnd[a.model]-.12f||(a.model==7&&ab(next.y-.29f)<.24f))break;last=t;}
+   if(last>.6f)c.eye+=d*last;
+   return c;
+  }
   for(float t=.05f;t<2.35f;t+=.05f){
    V next=p+v*t;
    if(a.model==7){
@@ -959,7 +965,7 @@ static void bodyStep(float dt){
  V before=a.p;Attitude previous=a.orient();
  // Once a wreck tumbles, its orientation cannot steer the outside camera.
  // Keep the orbit in the recorded offsets so both save and tape retain it.
- float heading=a.yaw+a.viewYaw,elevation=a.pitch*.68f-.24f+a.viewPitch;
+ float heading=a.yaw+a.viewYaw,elevation=a.pitch*.68f-.24f+a.viewPitch,nose=a.yaw;
  if(!a.crashed)dynamics(a,s,dt);
  else{
   a.v.y=mx(-85,a.v.y-9.81f*dt);
@@ -968,6 +974,9 @@ static void bodyStep(float dt){
   a.omega=a.omega/(1+dt*.91f);
   tumble(a.yaw,a.pitch,a.bank,a.omega,dt);
  }
+ // Rolling through the vertical swaps which way the nose is said to point.
+ // Anyone inside keeps facing the way they were, and only turns with a spin.
+ {float turn=a.yaw-nose;turn-=6.28318531f*fl(turn/6.28318531f+.5f);if(a.crashed||ab(turn)>.5f)for(auto& s:a.walkers)if(s.inside)s.yaw-=turn+(a.crashed?a.omega.y*dt:0.f);}
  V next=before+a.v*dt;
  if(a.crashed||len(a.v)>2.5f)sweep(before,previous,next,a.orient());
  loose(dt);

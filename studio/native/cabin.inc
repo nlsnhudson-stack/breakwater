@@ -1,13 +1,23 @@
 // Cabin riders use contacts in the same moving frame as the aircraft.
 // Only controls are sampled at display cadence. Gravity, loss of support,
 // and crossing an opening advance at the ordinary 60 Hz physics tick.
+// People stand along gravity, whatever the airframe is doing. s.yaw is the
+// heading from the nose, level with the world.
+static Upright::Body standing07[2];static V lastUp07[2];
+// Where the feet last stood, so a narrow gap at a sill does not count as a fall.
+static float sill07[2],sillAge07[2];
+static V worldUp(const Attitude& q){return q.inverse({0,1,0});}
+static float stature(const Seat& s){
+ auto& a=currentAir();auto& b=standing07[&s==&a.walkers[1]];float full=mn(cabin[a.model].ceiling-.04f,cabin[a.model].eyes*1.12f);
+ return b.tall>0&&b.tall<full?b.tall/full:1.f;
+}
 static V localEyes(const Seat& s){
- return s.local+V{0,cabin[currentAir().model].eyes,0};
+ auto& a=currentAir();return s.local+worldUp(a.orient())*(cabin[a.model].eyes*stature(s)+standing07[&s==&a.walkers[1]].ease);
 }
 static Camera cabinCamera(int who){
  auto& a=currentAir();auto& s=currentAir().walkers[who];
- auto q=a.orient(),head=basis(s.yaw,s.pitch,0);
- return {a.p+q.rotate(localEyes(s)),-q.rotate(head.z),q.rotate(head.x),q.rotate(head.y),.67f,(split?W/2:W)/float(Ht)};
+ auto q=a.orient(),head=basis(a.yaw+s.yaw,s.pitch,0);
+ return {a.p+q.rotate(localEyes(s)),-head.z,head.x,head.y,.67f,(split?W/2:W)/float(Ht)};
 }
 Camera camera(int who){return cabinCamera(who==1?1:0);}
 bool enter(int who,bool teleport){
@@ -29,7 +39,7 @@ bool enter(int who,bool teleport){
   safe=z;found=true;break;
  }
  if(!found)return false;
- s={};s.inside=s.support=1;
+ s={};sillAge07[who]=9;standing07[who]={};lastUp07[who]=worldUp(a.orient());s.inside=s.support=1;
  s.local={0,deckY,safe};s.yaw=teleport&&host.inside?(safe>host.local.z?0:3.14159265f):who?0:3.14159265f;
  if(a.model==7&&!upper)s.yaw=3.14159265f;
  s.lastVelocity=a.v;
@@ -50,9 +60,11 @@ V leaveSeat(int who){
  auto q=a.orient();auto cam=cabinCamera(who==1?1:0);
  s.exit=cam.eye;s.exitVelocity=a.v+q.rotate(s.v)+cross(a.omega,q.rotate(s.local));
  s.inside=s.jump=s.cut=0;
+ // Same feet in the world as in the cabin. The view eases up to match.
+ float rise=1.68f-cabin[a.model].eyes*stature(s);s.exit.y+=rise;standing07[who==1?1:0]={};
  auto& out=who?guest:user;
  out={s.exit,atan2f(cam.dir.x,-cam.dir.z),atan2f(cam.dir.y,__builtin_sqrtf(cam.dir.x*cam.dir.x+cam.dir.z*cam.dir.z)),0,s.exitVelocity.y,1,false};
- fallMotion06[who]={s.exitVelocity.x,0,s.exitVelocity.z};lastFallEye06[who]=out.eye;
+ fallMotion06[who]={s.exitVelocity.x,0,s.exitVelocity.z};lastFallEye06[who]=out.eye;walkEase06[who]=-rise;
  if(a.pilot==who+1)a.pilot=0;
  return s.exit;
 }
@@ -100,15 +112,20 @@ void walk(int who,float f,float side,float dx,float dy){
 // Opening volumes use the same airframe-space boxes as impact tears, so
 // the cut affects the actual skin, fittings, its shadow and the walkable deck.
 #include "cabinKit06.inc"
+#include "cabin_upright.inc"
 static void moveSeat(int who,float dt){
  auto& s=currentAir().walkers[who];if(!s.inside)return;
  auto& a=currentAir();auto& skin=deck[a.model];
  if(s.cut){cutFromSeat(s);s.cut=0;}
  auto q=a.orient();
- V wish=limit(forward(s.yaw)*s.fwd+forward(s.yaw+1.57079633f)*s.side,1)*(s.fast?6.6f:3.95f);
+ V wish=limit(forward(a.yaw+s.yaw)*s.fwd+forward(a.yaw+s.yaw+1.57079633f)*s.side,1)*(s.fast?runSpeed06:walkSpeed06);
+ V up=worldUp(q);
+ if(!s.outside&&up.y<.97f){moveTilted(who,wish,dt);return;}
+ standing07[who]={};lastUp07[who]=up;
+ {V flat=q.inverse(wish);flat.y=0;float size=len(flat);wish=size>.001f?flat*(len(wish)/size):V{};}
  // Stay in the moving frame, including during throttle changes, trim
  // and jumps. Only a wreck can impart an inertial shock to the rider.
- V g=q.inverse({0,-9.81f,0});
+ V g=up*-gravity06;
  if(a.crashed)g-=q.inverse(limit((a.v-s.lastVelocity)/dt,23.f));
  s.lastVelocity=a.v;
  bool grounded=s.support!=0;
@@ -118,8 +135,9 @@ static void moveSeat(int who,float dt){
  s.v.x=approach(s.v.x,wish.x,dt*18*traction);
  s.v.z=approach(s.v.z,wish.z,dt*18*traction);
  s.v+=g*dt;
- bool jump=s.jump&&grounded;s.jump=0;
- V p=s.local+s.v*dt;float oldY=s.local.y;
+ if(grounded){sill07[who]=s.local.y;sillAge07[who]=0;}else sillAge07[who]+=dt;
+ bool jump=s.jump&&(grounded||(sillAge07[who]<.1f&&s.v.y<=0));if(!jump&&sillAge07[who]>.1f)s.jump=0;if(jump)s.jump=0;
+ V p=s.local+s.v*dt;float oldY=s.local.y,stepY=sillAge07[who]<.4f&&s.v.y<=0?mx(oldY,sill07[who]):oldY;
  // The aft stair is a continuous walking surface over the visible treads.
  // The upper walkway beside it is separated by the rail.
  bool jumbo=a.model==7;
@@ -142,11 +160,13 @@ static void moveSeat(int who,float dt){
  // hits can clear a path. Leave room for a small sill below the knees.
  auto clear=[&](V lo,V hi,int axis){
   if(!a.tears)return false;
+  // Ragged corners of joined cuts give way to a shoulder. A strip does not.
+  int solid=0;
   for(int i=0;i<=8;i++)for(int j=0;j<=4;j++){
    float t=i*.125f,u=j*.25f;
    if(axis!=1&&(i==0||i==8))u=.5f+(u-.5f)*.58f;
    V p={lo.x+(hi.x-lo.x)*u,lo.y+(hi.y-lo.y)*t,lo.z+(hi.z-lo.z)*(axis==1?t:u)};
-   if(!emptySkin(p))return false;
+   if(!emptySkin(p)&&(axis==1||++solid>4))return false;
   }
   return true;
  };
@@ -177,8 +197,11 @@ static void moveSeat(int who,float dt){
      p.x*s.v.x>.01f&&passage(p)&&wingHere(root)&&skin.sample(root,false)>c.floor+.74f)
    s.jump=1;
   else{
-   s.v.y=__builtin_sqrtf(19.62f*mx(2.1f,2.f*radius+.33f));s.support=0;
-   p.y=oldY+s.v.y*dt;
+   // The usual jump, with a hand up where a hole or a wing leads higher.
+   bool reach=s.outside||hatch(above)||(ab(p.x)>c.aisle&&passage(p));
+   float leap=reach?__builtin_sqrtf(2*gravity06*mx(2.1f,2.f*radius+.33f)):jumpSpeed06;
+   s.v=V{s.v.x,0,s.v.z}+up*leap;s.support=0;sillAge07[who]=9;stepY=oldY;
+   p=s.local+s.v*dt;
   }
  }
  bool boarding=false,unboarding=false;
@@ -191,7 +214,8 @@ static void moveSeat(int who,float dt){
   }
   float limitX=side?radius+.45f:c.aisle;
   float right=jumbo&&c.floor>.3f&&p.z>=8.39f&&p.z<=17.21f&&!side?1.70f:limitX;
-  if(ab(p.x)>limitX&&p.x<0||p.x>right){p.x=clamp(p.x,-limitX,right);s.v.x=0;}
+  // Off the seats and back into the aisle at a walk, not in one step.
+  if(ab(p.x)>limitX&&p.x<0||p.x>right){float in=mx(0,ab(s.local.x)-(p.x<0?limitX:right)-3.4f*dt);p.x=clamp(p.x,-limitX-in,right+in);s.v.x=0;}
   if(p.z<c.z0+.1f&&!endDoor(c.z0)){p.z=c.z0+.1f;s.v.z=0;}
   if(p.z>end-.1f&&!endDoor(end)){p.z=end-.1f;s.v.z=0;}
   bool through=jumbo&&above<.35f&&hatch(.4f);
@@ -219,15 +243,15 @@ static void moveSeat(int who,float dt){
  // last strip of cabin floor.
  if(!s.outside&&inDeck&&support<-999&&ab(p.x)>c.aisle&&passage(p)&&wingHere(p)){
   float wing=skin.sample(p,false);
-  if(wing<=oldY+.48f)support=wing;
+  if(wing<=stepY+.48f)support=wing;
  }
  if(jumbo&&inDeck&&!s.outside&&support<-999&&oldY>=-2.52f&&!hatch(-2.4f))support=-2.4f;
  if(s.outside){
   float wing=skin.sample(p,false),roof=skin.sample(p,true);
   // Step over a low wing root while passing the threshold. High-mounted
   // wings require a jump. Never stand on a missing panel or a cut roof.
-  float step=unboarding&&grounded?.74f:.48f;
-  if(wingHere(p)&&wing<=oldY+step)support=wing;
+  float step=stepY>oldY||(unboarding&&grounded)?.74f:.48f;
+  if(wingHere(p)&&wing<=stepY+step)support=wing;
   if(roofHere({p.x,roof,p.z})&&roof<=oldY+.35f)support=mx(support,roof);
  }
  s.support=0;

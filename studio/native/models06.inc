@@ -68,13 +68,13 @@ static void draw(Camera cam,int viewer,bool shadow){
   bool seated=false;
   V up={0,1,0},f=forward(u.yaw),foot=u.eye-up*1.68f,eye=u.eye;float scale=1;
   if(a){
-   Flight::Bind use(*a);auto q=a->orient();auto& s=a->walkers[i];up=q.y;
+   Flight::Bind use(*a);auto q=a->orient();auto& s=a->walkers[i];
    if(s.inside){
-    f=q.rotate(forward(s.yaw));foot=a->p+q.rotate(s.local);
+    f=forward(a->yaw+s.yaw);foot=a->p+q.rotate(s.local);
     eye=a->p+q.rotate(Flight::localEyes(s));scale=Flight::cabin[a->model].eyes/1.68f;
    }else{
     if(self)continue;
-    f=-q.z;eye=a->p+q.rotate(Flight::fleet[a->model].spec.eye);
+    up=q.y;f=-q.z;eye=a->p+q.rotate(Flight::fleet[a->model].spec.eye);
     foot=eye-up*1.68f;seated=true;
    }
   }else if(i?ShipGuest::active():Marine::active()){

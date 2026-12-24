@@ -34,6 +34,7 @@ void wingWalkChecks06(){
   inputSample06(1.f/60);step(1);
  };
  auto move=[&](int who,float fwd,float side,int ticks,int still){
+  ticks=int(ticks*3.95f/walkSpeed06+.5f); // the same distance at the speed people now walk everywhere
   Flight::walk(who,fwd,side,0,0);step(ticks);
   Flight::walk(who,0,0,0,0);step(still);
  };
@@ -63,8 +64,8 @@ void wingWalkChecks06(){
        "no drift at rest through speed, trim and light steering changes");
   Flight::walk(who,0,0,side*2.14f,-.52f);
   auto view=Flight::view(who);V eye=a.p+a.orient().rotate(Flight::localEyes(s));
-  test(len(view.eye-eye)<.001f&&len(view.dir-a.orient().rotate(forward(s.yaw,s.pitch)))<.001f,
-       "the walking camera follows the actual wing contact and head direction");
+  test(len(view.eye-eye)<.001f&&len(view.dir-forward(a.yaw+s.yaw,s.pitch))<.001f&&ab(view.right.y)<.001f,
+       "the walking camera follows the wing contact and stays upright");
   shot(who?"wing-walk-starboard.tga":"wing-walk-port.tga");
   Flight::walk(who,0,0,-side*2.14f,.52f);
   move(who,0,side,16,21);trace("along",who,a);
@@ -85,10 +86,10 @@ void wingWalkChecks06(){
        "a small Hammer chip cannot admit a person");
   // Two tall narrow slits have sufficient total width, but material at
   // their centre still blocks the path until the third cut joins them.
-  auto strip=[&](float z,float half){Flight::wound({1.27f,.33f,z},{1.04f,1.13f,half});};
-  strip(2.26f,.18f);strip(2.74f,.18f);move(1,1,0,36,8);
+  auto strip=[&](float z,float half){Flight::wound({1.87f,.25f,z},{1.2f,1.5f,half});}; // cuts are round, so tall ones
+  strip(2.2f,.25f);strip(2.8f,.25f);move(1,1,0,36,8);
   test(s.inside&&!s.outside&&s.support&&ab(s.local.x)<.37f,"a surviving middle strip blocks the gap");
-  strip(2.5f,.07f);move(1,1,0,53,10);trace("joined",1,a);
+  strip(2.5f,.3f);move(1,1,0,53,10);trace("joined",1,a);
   test(active(a,1)&&s.outside&&s.support&&s.local.x>3,"contiguous cuts form one passable opening");
   Flight::detach(3);step(1);
   bool unsupported=!s.support&&s.v.y<0;
@@ -116,10 +117,12 @@ void wingWalkChecks06(){
  {
   auto& a=start(1,2,1,2.5f);Flight::Bind bind(a);auto& s=a.walkers[1];
   auto& c=Flight::cabin[2];
-  hit(1);move(1,1,0,12,24);
+  // Holes are round, so stand where this one has not reached the roof.
+  hit(1);move(1,1,0,7,24);
   float roof=Flight::deck[2].sample(s.local,true),peak=s.local.y+c.eyes;
   bool intact=a.tears==1&&Flight::emptySkin({s.local.x,c.floor+c.ceiling,s.local.z})&&
-      Flight::roofHere({s.local.x,roof,s.local.z})&&s.local.x>.6f;
+      Flight::roofHere({s.local.x,roof,s.local.z})&&s.local.x>.4f;
+  logline("WINGWALK LINER start x=%.3f y=%.3f ceilingCut=%d roofWhole=%d support=%d",s.local.x,s.local.y,Flight::emptySkin({s.local.x,c.floor+c.ceiling,s.local.z}),Flight::roofHere({s.local.x,roof,s.local.z}),s.support);
   s.jump=1;
   for(int i=0;i<36;i++){step(1);peak=mx(peak,s.local.y+c.eyes);intact&=s.inside&&!s.outside;}
   logline("WINGWALK LINER x=%.4f ceiling=%.4f roof=%.4f peakEye=%.4f",s.local.x,c.floor+c.ceiling,roof,peak);

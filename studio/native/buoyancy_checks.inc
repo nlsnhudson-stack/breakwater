@@ -289,6 +289,9 @@ static void cabinContacts(){
  M::release();user.mode=1;user.grounded=false;user.eye=s.eye;user.pitch=0;
  V dir=-M::Helm::right(b.m.dir);user.yaw=atan2f(dir.x,-dir.z);
  for(int i=0;i<52&&!M::active();i++)travel(1.f/60,1,0,false,false);
+ // They find their feet in the doorway, then walk on through it.
+ check(M::active()&&M::fleet.seat.walk.foot.z<2.8f,"stand up in the doorway");
+ keys['W']=true;for(int i=0;i<24;i++){pad=prior={};inputSample06(1.f/60);}keys['W']=false;
  check(M::pilot()==j&&M::fleet.seat.walk.deck&&M::fleet.seat.walk.foot.z<1.72f&&!Swim::current(0,user),"swim to dry passage on settled ship");
  M::release();Swim::reset();w={};d={};
  for(j=Live::Thames::first;j<M::total()&&M::vessel(j)!=M::Kit::first;j++){}

@@ -19,7 +19,7 @@ void deckChecks06(){
  auto& s=a.walkers[1];
  check(split&&s.inside&&a.pilot==1&&s.local.y<-2,"P2 joins lower cabin");
  auto where=[&](){logline("DECK07 xy %.3f %.3f z %.3f support %d aboard %d",s.local.x,s.local.y,s.local.z,s.support,s.inside);};
- auto walk=[&](float f,float x,int ticks){s.yaw=0;s.fwd=f;s.side=x;step(ticks);s.fwd=s.side=0;step(14);where();};
+ auto walk=[&](float f,float x,int ticks){ticks=int(ticks*3.95f/walkSpeed06+.5f);s.yaw=0;s.fwd=f;s.side=x;step(ticks);s.fwd=s.side=0;step(14);where();};
  auto indoor=[&](const char* path,float yaw,float pitch){s.yaw=yaw;s.pitch=pitch;bool was=split;split=false;auto cam=Flight::camera(1);shot(path,cam);split=was;};
  where();indoor("stairs.tga",3.14159f,-.06f);indoor("lower.tga",0,-.08f);
  walk(-1,0,140);check(s.support&&ab(s.local.y-.4f)<.03f&&s.local.z>15,"walk up stairs");

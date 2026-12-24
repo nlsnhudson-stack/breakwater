@@ -1,0 +1,54 @@
+// Inside an airframe lying at an angle. Its floor, ceiling, bulkheads, round
+// shell and the seats still bolted in are all solid, and whichever of them is
+// underneath is the ground. A hole cut through any of them is a way out.
+struct Shell {
+ Upright::Slab slab[96];int n;float reach,z0,end;
+ template<class F>void each(V c,float r,F f){
+  V a;float d;
+  for(int i=0;i<n;i++){
+   auto& s=slab[i];if(!Upright::against(c,r,s.p,s.h,a,d))continue;
+   if(s.tag&&currentAir().tears){V p=c-a*(r-d);if(emptySkin(p)&&emptySkin(p+V{a.y?.13f:0,0,a.z?0:.13f})&&emptySkin(p-V{a.y?.13f:0,0,a.z?0:.13f}))continue;}
+   f(a,d);
+  }
+  float out=__builtin_sqrtf(c.x*c.x+c.y*c.y);d=out+r-reach;
+  if(d>0&&out>.01f&&out<reach+.05f&&c.z>z0-.1f&&c.z<end+.1f){
+   a={-c.x/out,-c.y/out,0};V p={-a.x*reach,-a.y*reach,c.z};
+   if(!(currentAir().tears&&emptySkin(p)&&emptySkin(p+V{0,0,.14f})&&emptySkin(p-V{0,0,.14f})))f(a,d);
+  }
+ }
+ void add(V lo,V hi,int skin=0){if(n<96&&hi.x>lo.x&&hi.z>lo.z)slab[n++]={(lo+hi)*.5f,(hi-lo)*.5f,skin};}
+};
+static void moveTilted(int who,V wish,float dt){
+ auto& a=currentAir();auto& s=a.walkers[who];auto& c=cabin[a.model];auto q=a.orient();
+ static Shell w;w.n=0;w.z0=c.z0;w.end=a.snapped?mn(a.seam,cabinEnd[a.model]):cabinEnd[a.model];w.reach=c.half;
+ bool jumbo=a.model==7;float h=c.half,top=jumbo?2.98f:c.floor+c.ceiling;
+ w.add({-h,c.floor-.4f,w.z0},{h,c.floor,w.end},1);w.add({-h,top,w.z0},{h,top+.4f,w.end},1);
+ w.add({-h,-h,w.z0-.4f},{h,h,w.z0},1);if(!a.snapped||w.end<a.seam)w.add({-h,-h,w.end},{h,h,w.end+.4f},1);
+ if(jumbo){
+  w.add({-h,.18f,w.z0},{h,.4f,mn(10.f,w.end)},1);w.add({.67f,.18f,10},{h,.4f,mn(15.f,w.end)},1);w.add({-h,.18f,15},{h,.4f,w.end},1);
+  for(int i=0;i<14;i++)w.add({-h,-2.4f+.2f*i,10+.357f*i},{.67f,-2.2f+.2f*i,mn(w.end,10.36f+.357f*i)});
+ }
+ for(U j=0;j<chairs[a.model].n;j++){V p=centreOfSeat[a.model][j],e=extentOfSeat[a.model][j];if(ab(p.z-s.local.z)>e.z+2.6f||ab(p.y-s.local.y)>4.f||!CabinKit06::mounted(a,j))continue;
+  // Seat bases are solid. Backs give way, or nobody could lean along a tilted aisle.
+  w.add(p-e,{p.x+e.x,p.y+e.y*.1f,p.z+e.z});}
+ float tall=mn(c.ceiling-.04f,c.eyes*1.12f);
+ Upright::Shape shape={worldUp(q),mn(.23f,.145f*c.eyes),tall,mn(.62f,.5f*tall),.3f*c.eyes};
+ auto& b=standing07[who];b.foot=s.local;b.v=s.v;b.grounded=s.support!=0;
+ // Thrown right over, the body turns about its middle, not its feet.
+ {V& was=lastUp07[who];if(dot(was,shape.up)<.97f&&dot(was,was)>.5f)b.foot+=(was-shape.up)*(.5f*tall);was=shape.up;}
+ V shock={};if(a.crashed)shock=-q.inverse(limit((a.v-s.lastVelocity)/dt,34.f));
+ s.lastVelocity=a.v;
+ Upright::move(w,shape,b,q.inverse(wish),dt,s.jump!=0,shock);s.jump=0;
+ s.local=b.foot;s.v=b.v;s.support=b.grounded;
+ V mid=b.foot+shape.up*(b.tall*.5f);
+ float out=__builtin_sqrtf(mid.x*mid.x+mid.y*mid.y);
+ if(out>h+.12f||mid.z<w.z0-.12f||mid.z>w.end+.12f||mid.y<c.floor-.15f||mid.y>top+.15f){
+  s.outside=1;
+  if(a.crashed||q.y.y<.5f){
+   V eye=leaveSeat(who);auto& u=who?guest:user;float ground=bed(eye,3.f);
+   if(ground>eye.y-1.69f){u.eye.y=ground+1.692f;lastFallEye06[who]=s.exit=u.eye;}
+   return;
+  }
+ }
+ auto& u=who?guest:user;u.eye=a.p+q.rotate(localEyes(s));u.grounded=s.support!=0;
+}

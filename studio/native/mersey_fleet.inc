@@ -457,7 +457,7 @@ static void pair(int i,int j,Helm::Motion* before=nullptr){
 }
 static V station(int j){
  auto& b=fleet.boats[j];auto& w=fleet.seat.walk;
- return at(b,w.deck?w.foot+V{0,1.61f,0}:Hull::helm(vessel(j)));
+ return w.deck?at(b,w.foot)+V{0,OnDeck::eyeHeight(0),0}:at(b,Hull::helm(vessel(j)));
 }
 static void follow(){
  int j=pilot();if(j<0)return;
@@ -562,11 +562,11 @@ static void sounds(Camera cam){
 static Camera view(){
  int j=pilot();auto& b=fleet.boats[j];auto& a=fleet.seat;
  if(a.walk.deck||a.inside){
-  Hull::Frame rot(b.damage,a.walk.deck?a.walk.foot.x:Hull::helm(vessel(j)).x);
+  // The ship may lean. Whoever stands in it does not.
   float yaw=a.walk.deck?a.walk.yaw:a.offset;
   float pitch=a.walk.deck?a.walk.pitch:a.pitch;
-  V right=xyz(b,rot.turn({-sinf(yaw),0,cosf(yaw)}));
-  V target=xyz(b,rot.turn({cosf(yaw)*cosf(pitch),sinf(pitch),sinf(yaw)*cosf(pitch)}));
+  V right=xyz(b,{-sinf(yaw),0,cosf(yaw)});
+  V target=xyz(b,{cosf(yaw)*cosf(pitch),sinf(pitch),sinf(yaw)*cosf(pitch)});
   return {user.eye,target,right,cross(right,target),.639f,(split?W/2:W)/float(Ht)};
  }
  float l=Kit::length[type(j)],h=Kit::height[type(j)];

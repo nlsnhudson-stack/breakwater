@@ -675,6 +675,7 @@ void play(){
 #include "door_checks.inc"
 #include "studio_view.inc"
 #include "world_checks.inc"
+#include "walk_checks.inc"
 extern "C" void mainCRTStartup(){
  initApp();double load=now();isTest=opt("--test")!=nullptr;
  StudioSurface::load();StudioShip::load();Jobs::init();screen();mapMode=opt("--map")!=nullptr;funCarMode=mapMode;loadCity();if(mapMode)Live::MapVehicles::open();Details::setup();if(!mapMode)ClutterHouses::prepare();Visibility06::prepare();Terrain::init();Phys::init();Actors::init();if(!Render::init())fail("renderer");Type::init();Coach::init();Coach::Street::init();Live::Road::streetSetup();Live::londonCarSeeds();if(!Flight::init())fail("Aircraft data");Audio::init();Flight::reset();Holiday::reset(false);
@@ -792,6 +793,9 @@ extern "C" void mainCRTStartup(){
  else if(opt("--map-cars"))BellQA::mapCars();
  else if(opt("--map-made"))BellQA::mapMade();
  else if(opt("--map-drive"))BellQA::mapDrive();
+ else if(opt("--map-walk"))WalkQA::map();
+ else if(opt("--walk06"))WalkQA::world();
+ else if(opt("--walk-hull"))WalkQA::hulls();
  else if(opt("--map-shots"))BellQA::mapShots();
  else if(opt("--studio-tour")){
   BellQA::start();Menu::act(Menu::DAY);

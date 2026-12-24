@@ -93,6 +93,17 @@ A vehicle you saved before these bodies came in keeps the shape you saved, until
 
 Bell Street keeps its own, heavier handling.
 
+## Moving on foot
+
+- Walking, sprinting and jumping are the same on streets, on ships and in aircraft: 4.6 m/s walking, 8.8 m/s sprinting, and a jump of 1.1 m.
+- People stand up against gravity, whatever they are standing on. A tilted plane or a listing ship turns around them. They do not lean with it, and nothing flicks round when they step off.
+- Anything up to about 52 degrees is a floor. As a ship rolls, its walls and then its hull become places to stand.
+- A jump keeps the speed you had. One pressed just before landing, or just after an edge, still counts.
+- Where there is no headroom you crouch, and you stand again when there is room.
+- Swimmers climb out onto stairs, sills and hull plates. Keep swimming at the edge until you are up.
+- Tapping jump twice quickly still switches to free flight.
+- **`--map --map-walk`** checks the streets, **`--walk06`** checks aircraft and ships, and **`--walk-hull`** checks ships only.
+
 ## Doors
 
 - Walk up to a door and press **E** to open or shut it, or **X** on a controller. The second player uses **;**.

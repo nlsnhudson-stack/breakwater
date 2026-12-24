@@ -77,6 +77,7 @@ void cabinKitChecks06(){
   }
   logline("CABINKIT TOOL id=%d passenger=%d pilot=%d step=%d tears=%d seats=%d motion=%.4f velocity=%.4f health=%.4f queued=%d timed=%d",
    k,who+1,a.pilot,simTick,a.tears,a.looseCount,len(a.p-p),len(a.v),a.spar[0].health,queued,timed);
+  logline("CABINKIT HOLE inside=%d crashed=%d edits=%u at %.2f %.2f %.2f half %.2f %.2f %.2f",w.inside,a.crashed,U(numEdits),a.hole[0].p.x,a.hole[0].p.y,a.hole[0].p.z,a.hole[0].h.x,a.hole[0].h.y,a.hole[0].h.z);
   test(queued&&timed&&actual&&a.pilot==2-who&&w.inside&&!a.crashed&&len(a.p-p)>3&&
        !Flight::opposite(a).exists&&!numEdits,Toy::names[k]);
  }
