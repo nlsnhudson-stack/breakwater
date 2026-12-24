@@ -71,6 +71,8 @@ constexpr int maxMade=40;
 static bool drawn,known[merseyModels+maxMade];
 static unsigned char slotModel[merseySlots],modelBase[merseyModels+maxMade];
 static float steer[merseyModels+maxMade],rearWheel[merseyModels+maxMade],seatLift[merseyModels+maxMade];
+// Springs, bounce, lean and slide of a Studio vehicle, times its usual ones.
+static float ride[merseyModels+maxMade][4];
 inline int model(unsigned kind){return !mersey(kind)?-1:drawn?slotModel[kind-merseyFirst]:stock(kind);}
 inline int design(unsigned kind){return !mersey(kind)?-1:drawn?modelBase[slotModel[kind-merseyFirst]]:stock(kind);}
 inline bool bus(unsigned k){return k==1||(design(k)>=DoubleDeck&&design(k)<=CoachBus);}

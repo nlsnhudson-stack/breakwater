@@ -34,6 +34,7 @@ static void surface(Axles& a,const Type& t,V p,V f,V right,V h,int* row){
    }
   }
  });
+ if(Ride::road)for(int i=0;i<4;i++)a.height[i]=mx(a.height[i],Ride::road(a.foot[i]));
  if(!Phys::pieces)return;
  // A single broad-phase visit for all 28 contacts. Test rays in each
  // fragment's local axes so an angled board does not turn into a box step.

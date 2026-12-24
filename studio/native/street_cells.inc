@@ -3,7 +3,7 @@
 constexpr U EngineMetal=0x80000000u;
 namespace Cells {
 struct Source {
- V p,h,hub;
+ V p,h,hub; // hub: a wheel's axle, or which way a Studio body panel faces
  float radius,rake;
  int zone,finish;
  U ink;
@@ -25,6 +25,7 @@ struct Car {
  Shell06 shell;
  Vertex* original;
  bool changed,dirty;
+ Phys::Pool<unsigned char> hide; // faces that touch a neighbour, while undamaged
 };
 static Car bank[modelCount];
 static void prepare(int type);
@@ -97,14 +98,58 @@ static void subtract(Phys::Pool<Piece>& pieces,const Source& s,Piece c,const Pie
   }
  }
 }
+// Most faces of small blocks lie against the next block of the same part, where
+// nothing can see them. Find those once. A vehicle that has been cut draws all
+// of its faces, and a part that comes off was never joined to another one.
+static void cover(Car& car){
+ int n=car.source.n;car.hide.n=0;car.hide.need(n);car.hide.n=n;memset(car.hide.v,0,n);
+ static Phys::Pool<int> row;row.n=0;row.need(n);row.n=n;
+ float widest=0;
+ for(int i=0;i<n;i++){row[i]=i;widest=mx(widest,car.source[i].h.x);}
+ // Shell sort by position along the car.
+ for(int gap=n/2;gap;gap/=2)for(int i=gap;i<n;i++){int k=row[i],j=i;for(;j>=gap&&car.source[row[j-gap]].p.x>car.source[k].p.x;j-=gap)row[j]=row[j-gap];row[j]=k;}
+ struct Rect{float a,b,c,d;};
+ for(int i=0;i<n;i++){
+  int k=row[i];auto& s=car.source[k];if(s.finish==8||s.rake)continue;
+  V lo=s.p-s.h,hi=s.p+s.h;Rect left[6][40];int count[6];
+  for(int f=0;f<6;f++){int u=(f/2+1)%3,v=(f/2+2)%3;left[f][0]={Phys::axis(lo,u),Phys::axis(hi,u),Phys::axis(lo,v),Phys::axis(hi,v)};count[f]=1;}
+  auto test=[&](int q){
+   auto& o=car.source[q];if(o.zone!=s.zone||o.finish==8||o.rake)return;
+   V a=o.p-o.h,b=o.p+o.h;constexpr float e=.0004f;
+   if(a.x>hi.x+e||b.x<lo.x-e||a.y>hi.y+e||b.y<lo.y-e||a.z>hi.z+e||b.z<lo.z-e)return;
+   for(int f=0;f<6;f++){
+    if(!count[f])continue;
+    int d=f/2,u=(d+1)%3,v=(d+2)%3;float plane=f&1?Phys::axis(hi,d):Phys::axis(lo,d);
+    if(f&1?(Phys::axis(a,d)>plane+e||Phys::axis(b,d)<plane+.004f):(Phys::axis(b,d)<plane-e||Phys::axis(a,d)>plane-.004f))continue;
+    float a0=Phys::axis(a,u)-e,a1=Phys::axis(b,u)+e,b0=Phys::axis(a,v)-e,b1=Phys::axis(b,v)+e;
+    Rect next[40];int m=0;bool full=false;
+    auto put=[&](Rect r){if(r.b-r.a<.0008f||r.d-r.c<.0008f)return;if(m<40)next[m++]=r;else full=true;};
+    for(int j=0;j<count[f];j++){Rect r=left[f][j];
+     if(a1<=r.a||a0>=r.b||b1<=r.c||b0>=r.d){put(r);continue;}
+     if(a0>r.a)put({r.a,a0,r.c,r.d});if(a1<r.b)put({a1,r.b,r.c,r.d});
+     float x=mx(a0,r.a),y=mn(a1,r.b);
+     if(b0>r.c)put({x,y,r.c,b0});if(b1<r.d)put({x,y,b1,r.d});
+    }
+    if(!full){memcpy(left[f],next,sizeof(Rect)*m);count[f]=m;}
+   }
+  };
+  for(int j=i-1;j>=0&&car.source[row[j]].p.x>lo.x-widest-.001f;j--)test(row[j]);
+  for(int j=i+1;j<n&&car.source[row[j]].p.x<hi.x+widest+.001f;j++)test(row[j]);
+  for(int f=0;f<6;f++)if(!count[f])car.hide[k]|=1<<f;
+ }
+}
 static constexpr U order[]={0,1,3,3,2,0};
-static void emit(const Source& s,V at,V h,float rake,bool split){
+static void emit(const Source& s,V at,V h,float rake,bool split,int hidden=0){
  auto& indices=s.finish==8?panes:solid;
  // Original vertex layout, shading and UVs. Each new solid also has faces
  // on its exposed edges. Glass uses only one two-sided layer of tint.
  for(int d=0;d<3;d++)for(int sign=-1;sign<=1;sign+=2){
   if(s.finish==8&&(d!=(s.zone<=Windshield||s.zone>=18?0:2)||sign<0))continue;
   V n={},a={},b={};(&n.x)[d]=float(sign);
+  // Small blocks that follow a curve share the light of that curve, so a
+  // stepped bonnet shines like one sheet. The blocks stay square.
+  bool curved=s.zone<Wheel&&s.finish!=8&&dot(s.hub,s.hub)>.2f&&dot(s.hub,n)>-.02f;
+  V shine=curved?norm(n*.08f+s.hub*.92f):rake?norm({1,-rake,0}):n;
   (&a.x)[(d+1)%3]=Phys::axis(h,(d+1)%3);(&b.x)[(d+2)%3]=Phys::axis(h,(d+2)%3);
   V c=s.finish==8?at:at+n*Phys::axis(h,d);
   // Preserve the original edge shading across a subdivided outer panel.
@@ -119,29 +164,32 @@ static void emit(const Source& s,V at,V h,float rake,bool split){
     u=Phys::axis(point-s.p,(d+1)%3)/Phys::axis(s.h,(d+1)%3);
     v=Phys::axis(point-s.p,(d+2)%3)/Phys::axis(s.h,(d+2)%3);
    }
-   stream.add({mesh(point),mesh(rake?norm({1,-rake,0}):n),float((s.zone+2)*16+s.finish),
-               float(s.ink&0xffffffu),s.hub,s.radius,u,v});
+   stream.add({mesh(point),mesh(shine),float((s.zone+2)*16+s.finish),
+               float(s.ink&0xffffffu),s.hub,s.radius,curved?0.f:u,curved?0.f:v});
   }
-  for(U offset:order)indices.add(start+offset);
+  if(!(hidden>>(2*d+(sign>0))&1))for(U offset:order)indices.add(start+offset);
  }
 }
 static void bake(int type){
  auto& car=bank[type];auto& model=cars[type];
  solid.n=panes.n=stream.n=0;
+ // A mask per block, only while the whole vehicle is as it was built.
+ bool whole=!car.changed&&car.hide.n&&car.hide.n==car.source.n;
+ auto hidden=[&](int src){return whole?int(car.hide[src]):0;};
  for(int i=0;i<car.pieces.n;i++){
   auto& c=car.pieces[i];auto& s=car.source[c.src];
   if(c.intact){
    if(!car.original){
-    s.first=stream.n;emit(s,s.p,s.h,s.rake,false);
+    s.first=stream.n;emit(s,s.p,s.h,s.rake,false,hidden(c.src));
    }else{
     // Move unchanged runs as one copy, without re-evaluating their hubs,
     // normals or vertex positions. Index order is still solid then glass.
     int start=s.first,end=start;
     for(;;){
-     auto& src=car.source[car.pieces[i].src];
+     auto& src=car.source[car.pieces[i].src];int mask=hidden(car.pieces[i].src),face=0;
      auto& indices=src.finish==8?panes:solid;
      int stop=end+(src.finish==8?4:24);
-     for(;end<stop;end+=4)for(U off:order)indices.add(U(stream.n+end-start)+off);
+     for(;end<stop;end+=4,face++)if(!(mask>>face&1))for(U off:order)indices.add(U(stream.n+end-start)+off);
      if(i+1>=car.pieces.n)break;
      auto& next=car.pieces[i+1];
      if(!next.intact||car.source[next.src].first!=end)break;

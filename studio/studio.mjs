@@ -6,7 +6,7 @@ import {fileURLToPath} from 'node:url'
 import {execFileSync} from 'node:child_process'
 process.chdir(path.dirname(fileURLToPath(import.meta.url)))
 const {openProject,saveMaster,usedBy,plots,buildOn,freshen,loadBell,catalog,save,run,slug,compile,exportAsset}=await import('./store.mjs')
-const {openFleet,fleet,packFleet}=await import('./fleet.mjs')
+const {openFleet,fleet,packFleet,buildFleet}=await import('./fleet.mjs')
 const {project,transact,find,bounds,audit,check}=await import('./model.mjs')
 const {kit,kits}=await import('./kits.mjs')
 const {construct,defaults,normal,buildingStyles,styles,rooms,objects,schemeNames}=await import('./construct.mjs')
@@ -43,10 +43,11 @@ else if(cmd==='compare'){
  const a=load(ref),b=load(arg),ids=new Map(a.blocks.map(x=>[x.id,JSON.stringify(x)]))
  print({before:bounds(a.blocks),after:bounds(b.blocks),changed:b.blocks.filter(x=>ids.has(x.id)&&ids.get(x.id)!==JSON.stringify(x)).map(x=>x.id),added:b.blocks.filter(x=>!ids.has(x.id)).length,removed:a.blocks.length-find(a,{ids:b.blocks.map(x=>x.id)}).length})
 }
+else if(cmd==='vehicles')print(buildFleet())
 else if(cmd==='verify'){
  const baseline=fs.readFileSync('assets/bell.bwpack')
  for(const c of catalog)if(!compile(loadBell(c.owner)).equals(baseline))throw Error('Source mismatch '+c.label)
- for(let m of fleet)if(!packFleet(openFleet(m.slot,true)).out.equals(fs.readFileSync(m.air?'native/run/planes.bin':'assets/'+m.file+'.dat')))throw Error('Source mismatch '+m.label)
+ for(let m of fleet)if(!packFleet(openFleet(m.slot,true,true)).out.equals(fs.readFileSync(m.air?'native/run/planes.bin':'assets/'+m.file+'.dat'))||m.fine&&!packFleet(openFleet(m.slot,true)).out.equals(fs.readFileSync('assets/'+m.fine+'.dat')))throw Error('Source mismatch '+m.label)
  print({identical:{street:catalog.length,fleet:fleet.length}})
 }
 else if(cmd==='batch'){

@@ -59,11 +59,28 @@ There are 28 built-in vehicles, and one of each. Every London bus on every map i
 
 - **Test → Save for every map** makes your version the one all maps use. **Put the original back** undoes that. Older versions stay in `library/vehicles/history`.
 - **Test → Drive it** opens a short test street with the vehicle at the kerb, saved or not. Press E to get in.
-- On a map a vehicle goes through what it hits. Each thing it breaks costs some speed. A light car notices a wall more than a bus does, and with the throttle down nothing stops it dead or throws it back.
+- On a map a vehicle goes through what it hits. Each thing it breaks costs some speed. This is **Settings → Fun Car Mode**, which is on for maps unless you turn it off. A light car notices a wall more than a bus does, and with the throttle down nothing stops it dead or throws it back.
 - Vehicles that are hit are shunted out of the way, through a wall if need be. Panels, glass and wheels come off, engines catch fire, and enough damage finishes a vehicle.
 - **Make** sets how it drives: weight, power, top speed, grip, steering and strength. Power is shared out over the weight, so a heavier vehicle with the same engine is slower but pushes harder.
+- Every vehicle rides on springs. Each wheel climbs kerbs and debris up to about a foot high by itself, the body leans and dips, and a ramp or a heap taken at speed throws it into the air. Buses and lorries are slow away and wallow, sports cars sit flat and pull hard, 4x4s bounce, and bikes lean into the bend.
+- To slide, pull the handbrake (Space) in a bend and then hold the throttle and steer into it. Steer the other way or lift off to straighten up. Rear-wheel-drive and sports vehicles hold it longest.
+- Your own car loses deep pieces of its bodywork in a crash, but keeps its engine and wheels longer than traffic does.
+- **Make → Suspension and slides** sets **soft springs**, **bounce**, **body lean** and **drift**, where 1 is as built. The styles set them too.
 - **Make → Wheels** moves the axles and changes the size and width of the wheels. The wheel blocks move with them. **Cut the body clear of the wheels** opens the arches. **Body height** lifts the body, and the driver goes with it.
 - Select blocks and choose what they **belong to**, such as the bonnet or a door. That decides what comes off with them in a crash. New blocks join the nearest part by themselves.
+
+### Shaping a body
+
+The bodies are made of 2 to 4 cm blocks, about four times as many as before. **Make → Body** builds one again from its measurements, round the wheels it has:
+
+- Cars and pickups take a kind (hard top, open top, pickup), a roofline, a front, rear lamps, wheels and every size. Vans, the minibus, the ambulance and the delivery van take the sizes and wheels. Buses, the coach, the lorry, the fire engine, the tractor, the caravan, the motorhome, the ice cream van and the bikes have bodies of their own kind, which the shaper leaves alone.
+- A longer or wider body takes its axles and driver with it. After you move the wheels yourself, press **Fit the body to the wheels**.
+- **Smallest block** sets how fine it is. Bigger blocks draw faster.
+- Blocks you added stay. Edits to the body's own blocks are lost when it is made again, so shape first and add details after. Undo brings them back.
+
+A vehicle you saved before these bodies came in keeps the shape you saved, until you change something under **Body**.
+
+`node studio.mjs vehicles` writes the 28 standard bodies again after a change to `shaper.mjs` or `vehicle-shapes.mjs`.
 
 ### Vehicles of your own
 

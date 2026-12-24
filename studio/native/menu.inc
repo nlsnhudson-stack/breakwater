@@ -41,6 +41,8 @@ void filterShops(){
 // Never read or replace a player's preference from an automated test.
 static const char* bellPrefs(bool temp=false){
  if(isTest)return temp?"Bell-prefs-check.cfg.tmp":"Bell-prefs-check.cfg";
+ // Maps start with it on. Turning it off in Bell Street leaves maps alone.
+ if(mapMode)return temp?"Map-driving.cfg.tmp":"Map-driving.cfg";
  return temp?"Bell-Street.cfg.tmp":"Bell-Street.cfg";
 }
 static constexpr char funOn[]="funCarMode=1\r\n",funOff[]="funCarMode=0\r\n";
@@ -48,11 +50,11 @@ static bool prefsFailed;
 static void readBellPrefs(bool force=false){
  static bool read;
  if((read&&!force)||(isTest&&!opt("--bell-car-settings")))return;
- read=true;funCarMode=false;
- H f=openf(bellPrefs());if(!valid(f))return;
+ read=true;funCarMode=mapMode;
+ H f=openf(bellPrefs());if(!valid(f)){logline("FUN CARS on=%d as standard",int(funCarMode));return;}
  char data[sizeof(funOn)-1];
  funCarMode=GetFileSize(f,nullptr)==sizeof(data)&&get(f,data,sizeof(data))&&!memcmp(data,funOn,sizeof(data));
- closef(f);
+ closef(f);logline("FUN CARS on=%d as chosen",int(funCarMode));
 }
 static bool writeBellPrefs(){
  if(isTest&&!opt("--bell-car-settings"))return true;

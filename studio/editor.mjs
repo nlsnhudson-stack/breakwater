@@ -149,6 +149,11 @@ async function save(){
  if(doc.slot>=20){await api('save-vehicle',doc);dirty(false);if(doc.made!==undefined)await shelfOfVehicles();status(doc.made!==undefined?'Saved '+doc.name+'. It is in the list on every map':'Saved. Every '+doc.name+' on every map is this one now');return true}
  doc.name=$('name').value.trim();let f=await api('save',doc);dirty(false);status('Saved '+f);if(source===3)sources();return true
 }
+// The shaper runs beside the files it needs. The new body is one undo step.
+async function reshapeVehicle(shape){
+ const from=doc,next=check(await api('shape-vehicle',{doc,shape}));if(doc!==from)return status('The vehicle changed while its body was being made. Try again')
+ undo.push(doc);if(undo.length>(doc.blocks.length>5000?10:50))undo.shift();redo=[];doc=next;sel.clear();dirty();redraw();status('New body, '+doc.blocks.length.toLocaleString()+' blocks')
+}
 async function shelfOfVehicles(){setMade(await api('made-vehicles'));if(source===1)await sources()}
 async function createVehicle(name,bare){
  const d=await api('new-vehicle',{doc,name,bare});await shelfOfVehicles();open(d);mode=6;detail();showList();status(d.name+' is ready. It is in the list of vehicles on every map')
@@ -177,7 +182,7 @@ function detail(){
  tabs('modes',['Inspect','Make','Build','Shape','Finish','Test','Codex'],order.indexOf(mode),i=>{mode=order[i];detail();$('detail').scrollTop=0})
  let a=$('detail');a.replaceChildren()
  const chosen=picked(),b=chosen[0],set=sel.size?chosen:doc.blocks,box=bounds(set),where=q()
- if(mode===6&&doc.slot>=20){vehiclePanel(a,{doc,chosen,made:madeVehicles(),status,apply:c=>{const keep=sel;apply(c);if(c.op!=='set'){sel=new Set([...keep].filter(id=>doc.blocks.some(b=>b.id===id)));redraw()}},create:createVehicle,remove:dropVehicle,drive:()=>native('play'),save:()=>save()});return}
+ if(mode===6&&doc.slot>=20){vehiclePanel(a,{doc,chosen,made:madeVehicles(),status,apply:c=>{const keep=sel;apply(c);if(c.op!=='set'){sel=new Set([...keep].filter(id=>doc.blocks.some(b=>b.id===id)));redraw()}},reshape:reshapeVehicle,create:createVehicle,remove:dropVehicle,drive:()=>native('play'),save:()=>save()});return}
  if(mode===6){
   builderPanel(a,{doc,chosen,plots:initial.plots,status,apply:(op,plain)=>{if(op)apply(op);if(plain||!op){sel.clear();redraw()}return doc},library:masterShelf,build:async(plot,spec,link)=>{try{if(!(await mayLeave()))return;open(await api('build',{plot,spec,link}));mode=6;dirty();detail()}catch(e){status(e.message)}}})
   return
@@ -537,8 +542,13 @@ async function mapSmoke(){
  // Change how it drives, undo it, and make a vehicle of its own from it.
  mode=6;detail();const put=(id,v)=>{const f=$(id);if(!f)throw Error('Vehicle panel '+id);f.value=v;f.onchange()},tall=()=>Math.max(...doc.blocks.filter(b=>b.zone===20).map(b=>b.p[1])),was=tall(),count=doc.blocks.length
  put('drive-weight',2.5);if(doc.drive.weight!==2.5)throw Error('Vehicle weight');put('drive-weight',900);if(doc.drive.weight!==2.5||!$('status').textContent.includes('Weight'))throw Error('Vehicle limits')
- put('driveQuick','Monster truck');if(tall()<was*2)throw Error('Vehicle wheels');$('undo').click();if(tall()!==was)throw Error('Vehicle undo');$('redo').click()
- $('driveArches').click();if(doc.blocks.length<=count)throw Error('Wheel arches');put('drivePaint','#7a2bd1');vp.frame(doc.blocks,'Orbit');await sleep(120);await capture('Vehicle-maker')
+ put('drive-soft',2);if(doc.drive.soft!==2)throw Error('Vehicle springs');put('driveQuick','Monster truck');if(doc.drive.bounce!==1.5)throw Error('Monster springs');if(tall()<was*2)throw Error('Vehicle wheels');$('undo').click();if(tall()!==was)throw Error('Vehicle undo');$('redo').click()
+ $('driveArches').click();if(doc.blocks.length===count)throw Error('Wheel arches');$('undo').click()
+ // A new body, longer and with other lamps, that keeps a block added by hand.
+ {const long=()=>Math.max(...doc.blocks.filter(b=>b.zone===9||b.zone===8).map(b=>b.p[0])),from=long(),axle=doc.drive.front;apply({op:'add',p:[0,4,0],s:[.6,.3,.6],color:'#ff0000',mat:4,part:'Flag'})
+  const f=$('shape-long');if(!f)throw Error('Body settings');f.value=f.max;await f.onchange();if(doc.shape?.long!==+f.max||long()<from+.3||!(doc.drive.front>axle)||!doc.blocks.some(b=>b.part==='Flag'))throw Error('Longer body: '+$('status').textContent)
+  const g=$('shape-front');g.value='round';await g.onchange();if(doc.shape.front!=='round')throw Error('Body style');vp.frame(doc.blocks,'Orbit');await sleep(120);await capture('Vehicle-shaper');$('undo').click();if(doc.shape.front)throw Error('Body undo');$('undo').click();$('undo').click()}
+ put('drivePaint','#7a2bd1');vp.frame(doc.blocks,'Orbit');await sleep(120);await capture('Vehicle-maker')
  $('makeVehicleName').value='Van';$('makeVehicle').click();await sleep(150);if(doc.made!==undefined)throw Error('A name already in use')
  $('makeVehicleName').value='Big Wheels';$('makeVehicle').click();await sleep(300);if(doc.made!==0||doc.name!=='Big Wheels'||changed)throw Error('Make a vehicle: '+$('status').textContent)
  apply({op:'add',p:[0,3,0],s:[.6,.3,.6],color:'#ff0000',mat:4,part:'Siren'});if(!$('driveTraffic'))throw Error('Traffic setting');$('driveTraffic').checked=true;$('driveTraffic').onchange();await save();if(!madeVehicles()[0].traffic)throw Error('Save a made vehicle')

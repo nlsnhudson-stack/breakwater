@@ -44,11 +44,35 @@ const isBike=i=>i>=25,tractor=20
 const horses=7,mph=2.23694
 export const settings={
  weight:['Weight / tonnes',.05,40,.05],power:['Power / hp',2,3000,5],top:['Top speed / mph',8,300,1],grip:['Grip',.5,3.2,.05],steer:['Steering',.4,2.2,.05],strong:['Strength',.2,10,.1],
+ soft:['Soft springs',.3,3,.1],bounce:['Bounce',.3,2,.1],lean:['Body lean',0,2,.1],drift:['Drift',0,2,.1],
  front:['Front axle ahead / m',.2,10,.05],rear:['Rear axle behind / m',.2,10,.05],track:['Between the wheels / m',.1,5.6,.05],size:['Front wheels across / m',.32,2.7,.02],sizeBack:['Rear wheels across / m',.32,2.7,.02],tyre:['Tyre width',.4,3,.1],
  rise:['Body height / m',-.6,3,.05],seat:['Driver forward / m',-10,10,.05],lift:['Driver up / m',-1.5,4,.05]}
 export function standard(i){
  const s=stock(i),r=v=>+v.toFixed(3)
- return {weight:s.weight,power:Math.round(s.pull*s.weight*horses),top:Math.round(s.top*mph),grip:s.grip,steer:1,strong:1,front:s.front,rear:s.rear,track:isBike(i)?0:r(2*s.track),size:r(2*s.radius),sizeBack:r(i===tractor?1.462:2*s.radius),tyre:1,rise:0,seat:s.seat,lift:0,traffic:false,paint:vehiclePaint[i]}
+ return {weight:s.weight,power:Math.round(s.pull*s.weight*horses),top:Math.round(s.top*mph),grip:s.grip,steer:1,strong:1,soft:1,bounce:1,lean:1,drift:1,front:s.front,rear:s.rear,track:isBike(i)?0:r(2*s.track),size:r(2*s.radius),sizeBack:r(i===tractor?1.462:2*s.radius),tyre:1,rise:0,seat:s.seat,lift:0,traffic:false,paint:vehiclePaint[i]}
+}
+// The size and outline of the body. shape holds only what was changed: whole
+// metres for length, width and height, and metres added for the rest.
+const shapely=[0,1,2,3,4,7,11,14,15,16,17,18],boxes=[5,6,12,24]
+export const bodyKind=i=>shapely.includes(i)?'car':boxes.includes(i)?'van':null
+export const bodyType=i=>i===4?'pickup':i===17?'open':'closed'
+export const outlines={hatch:['Hatchback',-.665,-.853],saloon:['Saloon',-.36,-.69],estate:['Estate',-.79,-.90],coupe:['Coupé',-.17,-.76]}
+export const shapeSettings={
+ long:['Length / m'],wide:['Width / m'],tall:['Height / m'],
+ waist:['Window line up / m',-.2,.25,.01],bonnet:['Bonnet up / m',-.2,.2,.01],screen:['Windscreen ahead / m',-.35,.35,.05],ground:['Sills up / m',-.12,.3,.01],arch:['Arch gap / m',-.02,.2,.01],block:['Smallest block / cm',2,8,.5]}
+const span={long:[.75,1.6],wide:[.8,1.5],tall:[.75,1.6]}
+export function shapeRange(i,k){
+ if(!span[k])return shapeSettings[k].slice(1)
+ const s=stock(i),v={long:2*s.l,wide:2*s.w,tall:s.roof}[k],[a,b]=bodyKind(i)==='van'?[.9,1.4]:span[k];return [+(v*a).toFixed(2),+(v*b).toFixed(2),.05]
+}
+export const shapeStandard=(i,k)=>{const s=stock(i);return {long:2*s.l,wide:2*s.w,tall:s.roof,block:bodyKind(i)==='van'?3.5:2.5}[k]??0}
+export function proportions(i,shape={}){
+ const s=stock(i),a=(shape.long??2*s.l)/(2*s.l),h=(shape.tall??s.roof)/s.roof
+ for(const k of ['l','front','rear','seat','screen','peak','back','tail'])s[k]*=a
+ s.track+=(shape.wide??2*s.w)/2-s.w;s.w=(shape.wide??2*s.w)/2;s.roof*=h;s.belt=Math.min(s.roof-.25,s.belt*h+(shape.waist??0));s.screen+=shape.screen??0;s.peak+=shape.screen??0
+ const type=shape.type??bodyType(i),o=type==='closed'?outlines[shape.outline]??(bodyType(i)!=='closed'?outlines.saloon:null):null;if(o){s.back=o[1]*s.l;s.tail=o[2]*s.l}
+ if(shape.type==='pickup'&&i!==4){s.back=-.23*s.l;s.tail=-.283*s.l}if(shape.type==='open'&&i!==17){s.back=-.27*s.l;s.tail=-.324*s.l}
+ return s
 }
 export const driveOf=d=>({...standard(baseOf(d)),...d.drive})
 export const bodyPaint=d=>d.drive?.paint??vehiclePaint[baseOf(d)]
@@ -61,6 +85,17 @@ export function checkDrive(d){
   else{const s=settings[k];if(!s||!Number.isFinite(v)||(v<s[1]-1e-6||v>s[2]+1e-6)&&!(k==='track'&&bike(d)))throw Error(s?s[0].split(' / ')[0]+' goes from '+s[1]+' to '+s[2]:'Unknown vehicle setting '+k)}
  }
  return d
+}
+// Speed in m/s for each sixtieth of a second flat out on a dry road, the way
+// native/motoring.inc and Ride::pull work it out.
+export function launch(d,seconds=20){
+ const base=baseOf(d),v=driveOf(d),smooth=(a,b,x)=>{x=clamp((x-a)/(b-a),0,1);return x*x*(3-2*x)},heft=smooth(1.6,6,v.weight),sport=[11,14,15,17].includes(base)
+ const pull=d.drive?.power===undefined&&d.drive?.weight===undefined?stock(base).pull:clamp(v.power/(v.weight*horses),1.2,85),top=v.top/mph,off=sport?1.12:1.02-.4*heft,fade=sport?.4:.52,out=[0]
+ for(let u=0,i=0;i<seconds*60;i++){
+  const push=Math.min(pull*(1-.23*smooth(21,37,u)),.843*9.81*v.grip)*1.22*off*(1-fade*smooth(.04,.72,u/Math.max(5,top)))
+  u=Math.min(top,u+(push-.68-.00174*u*u)/60);out.push(u)
+ }
+ return out
 }
 const wheel=b=>b.zone>=20&&b.zone<24
 export const isWheel=wheel
@@ -122,21 +157,21 @@ const outside=d=>{
  return big.reduce((a,b)=>[Math.max(a[0],Math.abs(b.p[0])+b.s[0]/2),Math.max(a[1],Math.abs(b.p[2])+b.s[2]/2),Math.max(a[2],b.p[1]+b.s[1]/2)],[.1,.1,.1])
 }
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v))
-// One record for the engine, 128 bytes. See native/map_vehicles.inc.
+// One record for the engine, 144 bytes. See native/map_vehicles.inc.
 export function driveRecord(d,original,model=baseOf(d)){
- checkDrive(d);const base=baseOf(d),s=stock(base),v=driveOf(d),now=outside(d),was=outside(original),grow=now.map((n,i)=>Math.abs(n-was[i])>.03?n-was[i]:0)
+ checkDrive(d);const base=baseOf(d),s=stock(base),v=driveOf(d),p=proportions(base,d.shape),now=outside(d),own=outside(original),was=own.map((n,i)=>n+[p.l-s.l,p.w-s.w,p.roof-s.roof][i]),grow=now.map((n,i)=>Math.abs(n-was[i]-(i===2&&d.shape?v.rise:0))>(d.shape?.12:.03)?n-was[i]:i===2&&d.shape?v.rise:0)
  const wheels=['front','rear','track','size','sizeBack'].some(k=>d.drive?.[k]!==undefined),r=v.size/2,rb=v.sizeBack/2
- let l=s.l+grow[0],w=s.w+grow[1];const roof=clamp(s.roof+grow[2],.35,7.9),belt=clamp(s.belt+v.rise,.15,Math.min(6.9,Math.max(.16,roof-.05)))
+ let l=p.l+grow[0],w=p.w+grow[1];const roof=clamp(p.roof+grow[2],.35,7.9),belt=clamp(p.belt+v.rise,.15,Math.min(6.9,Math.max(.16,roof-.05)))
  if(wheels){l=Math.max(l,v.front+r*.6,v.rear+rb*.6);w=Math.max(w,v.track/2+.08)}
  l=clamp(l,.35,11.9);w=clamp(w,.16,2.95)
  const pull=d.drive?.power===undefined&&d.drive?.weight===undefined?s.pull:clamp(v.power/(v.weight*horses),1.2,85),top=d.drive?.top===undefined?s.top:v.top/mph
  // The engine finds the driver's eyes from the roof. With no roof overhead they
  // stay where they were, and they rise with the body in every vehicle.
  const eyes=(b,r)=>b+Math.min(.57,.55*(r-b)),car=!isBike(base)&&base!==tractor&&![8,9,10].includes(base)
- const under=d.blocks.some(b=>!wheel(b)&&Math.abs(b.p[0]-v.seat)<b.s[0]/2+.1&&Math.abs(Math.abs(b.p[2])-.405)<b.s[2]/2+.4&&b.p[1]-b.s[1]/2>eyes(s.belt,s.roof)+v.rise-.35)
- const lift=v.lift+(base===tractor?v.rise:car&&!under?eyes(s.belt,s.roof)+v.rise-eyes(belt,roof):0)
- const out=Buffer.alloc(128);out.writeInt32LE(model,0);out.writeInt32LE(base,4);out.writeUInt32LE(v.traffic?1:0,8);out.writeUInt32LE(parseInt(v.paint.slice(1),16),12);out.write(d.name.slice(0,31),16,'latin1')
- ;[v.weight,pull,v.grip,top,s.strength*v.strong,s.toughness*v.strong,v.steer,l,w,roof,belt,v.front,v.rear,isBike(base)&&!d.drive?.track?s.track:v.track/2,r,rb,v.seat,clamp(lift,-2.9,4.9),l/s.l,0].forEach((x,i)=>out.writeFloatLE(x,48+4*i))
+ const under=d.blocks.some(b=>!wheel(b)&&Math.abs(b.p[0]-v.seat)<b.s[0]/2+.1&&Math.abs(Math.abs(b.p[2])-.405)<b.s[2]/2+.4&&b.p[1]-b.s[1]/2>eyes(p.belt,p.roof)+v.rise-.35)
+ const lift=v.lift+(base===tractor?v.rise:car&&!under?eyes(p.belt,p.roof)+v.rise-eyes(belt,roof):0)
+ const out=Buffer.alloc(144);out.writeInt32LE(model,0);out.writeInt32LE(base,4);out.writeUInt32LE(v.traffic?1:0,8);out.writeUInt32LE(parseInt(v.paint.slice(1),16),12);out.write(d.name.slice(0,31),16,'latin1')
+ ;[v.weight,pull,v.grip,top,s.strength*v.strong,s.toughness*v.strong,v.steer,l,w,roof,belt,v.front,v.rear,isBike(base)&&!d.drive?.track?s.track:v.track/2,r,rb,v.seat,clamp(lift,-2.9,4.9),l/s.l,0,v.soft,v.bounce,v.lean,v.drift].forEach((x,i)=>out.writeFloatLE(x,48+4*i))
  return out
 }
 // Where the engine turns a wheel, in its own axes: across, up, minus forward.

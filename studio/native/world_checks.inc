@@ -2,7 +2,7 @@
 namespace BellQA {
 static void mapStart(){
  if(split)toggleSplit();
- check(mapMode,"No map is loaded");visitStreet();Menu::open(Menu::NONE);
+ check(mapMode,"No map is loaded");check(funCarMode,"Vehicles do not go through things on a map");visitStreet();Menu::open(Menu::NONE);
  check(streetMode&&user.mode==1&&user.grounded&&!Menu::page,"The map has nowhere to stand");
  check(streetView(user.eye),"Street view on a map");
  logline("MAP READY name=%s rows=%d player=%.2f/%.2f/%.2f",World::head.name,havenFirstRow-streetFirst,user.eye.x-streetOrigin.x,user.eye.y,user.eye.z-streetOrigin.z);
@@ -114,7 +114,14 @@ static void mapCheck(){
 // Drive each kind of vehicle at a house, a lamp post, a parked car and a
 // heap of rubble. Nothing may throw it backwards, and with the throttle down
 // it must keep going, slowed by what it breaks.
-struct Ram {float least,dist,back,after,wear;int broken;bool off;double worst;float hit,low;};
+struct Ram {float least,dist,back,after,wear;int broken;bool off;double worst;float hit,low,body,engine;int parts;float leap;};
+// How much of the bodywork is still there, by volume.
+static float bodyLeft(int type){
+ float whole=0,left=0;
+ auto size=[](const Coach::Block06& b){return b.h.x*b.h.y*b.h.z;};
+ for(int z=0;z<20;z++){auto& a=Coach::shells[type].zone[z];for(int i=0;i<a.n;i++)whole+=size(a.v[i]);if(wheelState.panel.missing&(1u<<z))continue;auto& b=Coach::Street::live(type).zone[z];for(int i=0;i<b.n;i++)left+=size(b.v[i]);}
+ return whole>0?left/whole:1;
+}
 static Ram ram(int slot,V at,V dir,float speed,int ticks,const char* shot=nullptr){
  numEdits=0;replay=false;user.mode=0;clearWorld();visitStreet();consume();
  for(int i=0;i<Cars06::merseySlots;i++)Actors::states[Actors::nRoad+i].hidden=true;
@@ -128,16 +135,70 @@ static Ram ram(int slot,V at,V dir,float speed,int ticks,const char* shot=nullpt
   double t=now();float was=user.v;travel(1.f/60,1,0,false,false);tick();r.worst=mx(float(r.worst),float(1000*(now()-t)));Phys::blend=1;
   Render::GPU::impacts(events,eventCount,drawTime());eventCount=0;
   float d=dot(user.eye-from,dir);far=mx(far,d);r.back=mx(r.back,far-d);r.least=mn(r.least,user.v);
+  r.leap=mx(r.leap,user.eye.y-from.y);
   if(numEdits&&r.hit<=0)r.hit=was;if(r.hit>0)r.low=mn(r.low,user.v);
   if(shot&&j==ticks*2/5){Camera c=look(from-dir*7.f+V{-dir.z,0,dir.x}*7.f+V{0,6.5f,0},user.eye+V{0,1.5f,0});c.tanHalfY=.62f;frame(c,shot);}
  }
+ if(shot){V f=forward(user.yaw);Camera c=look(user.eye+f*(Coach::Street::plan(Cars06::merseyFirst+slot).l+2.4f)+V{-f.z,0,f.x}*2.6f+V{0,.7f,0},user.eye-V{0,.35f,0});c.tanHalfY=.5f;char name[60];sprintf(name,"%s-after",shot);frame(c,name);}
  for(int i=streetFirst;i<havenFirstRow;i++)r.broken+=removed[i]!=0;
- r.broken-=before;r.dist=far;r.after=user.v;r.wear=wheelState.panel.wear;r.off=wheelState.panel.disabled;return r;
+ r.broken-=before;r.dist=far;r.after=user.v;r.wear=wheelState.panel.wear;r.off=wheelState.panel.disabled;
+ {int type=Coach::streetType(Cars06::merseyFirst+slot);r.body=bodyLeft(type);r.engine=CarCuts::past[type].engine;r.parts=__builtin_popcount(wheelState.panel.missing);}
+ return r;
+}
+// A ramp and a strip of debris for a car that stays put. See Ride::road.
+static float roadGone,roadFrom;
+static float rampRoad(V p){float x=roadGone+p.x-roadFrom;return x>6&&x<13?mn(1.3f,(x-6)*.2f):0;}
+static float debrisRoad(V p){float x=roadGone+p.x-roadFrom;if(x<3)return 0;x-=3;int i=int(x/1.3f);x-=1.3f*i;return x<.32f?.07f+.05f*(i*7%5):0;}
+// How each vehicle drives, in numbers. The road runs under a car that stays
+// put, so any street will do.
+static void mapDrive(){
+ mapStart();int errors=0;
+ for(int c=0;c<Cars06::merseyModels+Cars06::maxMade;c++){
+  if(!Cars06::known[c])continue;
+  auto& a=wheelState.tyres;V at=streetOrigin;
+  auto fresh=[&](float v,float up=0){
+   numEdits=0;replay=false;user.mode=0;clearWorld();visitStreet();consume();for(int i=0;i<Cars06::merseySlots;i++)Actors::states[Actors::nRoad+i].hidden=true;
+   user.eye=at+V{0,1.7f,0};user.yaw=1.5707963f;check(WorldTraffic::bring(c),"Room to test a vehicle");StreetMotor::board(c);check(user.mode==2&&motorChoice==Road::choices+c,"Test driver");
+   user.eye=at+V{0,1.132f,0};user.yaw=1.5707963f;user.v=0;for(int k=0;k<20;k++)travel(1.f/60,0,0,false,false),++simTick;
+   user.v=v;user.eye.x=at.x;user.eye.z=at.z;user.eye.y+=up;if(up)user.grounded=false;eventCount=0;};
+  auto go=[&](float throttle,float side,bool hand){travel(1.f/60,throttle,side,false,hand);++simTick;user.eye.x=at.x;user.eye.z=at.z;eventCount=0;return atan2f(a.lateral,mx(.5f,user.v));};
+  auto roll=[&](float throttle){go(throttle,0,false);roadGone+=user.v/60;return user.eye.y-1.132f-at.y;};
+  const float top=Road::spec(motorChoice=Road::choices+c).limit,cruise=mn(15.f,top*.45f);
+  // Flat out, then a stop.
+  fresh(0);float one=0,three=0,squat=0,dive=0,stop=0;
+  for(int k=0;k<180;k++){go(1,0,false);squat=mx(squat,wheelState.pitch);if(k==59)one=user.v;}three=user.v;
+  fresh(cruise);for(int k=0;k<240&&user.v>.2f;k++){go(-1,0,false);dive=mn(dive,wheelState.pitch);stop+=user.v/60;}
+  // A fast bend, then the wheel let go.
+  fresh(cruise);float lean=0,turn=0,sway=0,grab=0;int swings=0;float was=0;
+  for(int k=0;k<90;k++){go(.6f,1,false);if(ab(a.lean)>ab(lean))lean=a.lean;turn=mx(turn,ab(a.rate));grab=mx(grab,ab(a.lateral));}
+  for(int k=0;k<90;k++){go(.6f,0,false);if(k>5&&a.leanRate*was<0&&ab(a.leanRate)>.004f)++swings;was=a.leanRate;sway=k>70?mx(sway,ab(a.lean)):sway;}
+  // A slide started on the handbrake, held on the throttle, then caught.
+  fresh(cruise*1.2f);float slide=0,held=0,caught=0,kept=0,spin=0,yaw0=user.yaw;
+  for(int k=0;k<30;k++)slide=mx(slide,ab(go(.4f,1,true)));
+  for(int k=0;k<60;k++){float b=ab(go(1,.55f,false));if(k>=30)held+=b/30;}
+  kept=user.v;for(int k=0;k<75;k++){float b=go(.7f,clamp(1.9f*atan2f(a.lateral,mx(2.f,user.v)),-1,1),false);caught=ab(b);}spin=ab(user.yaw-yaw0);
+  // Dropped from a height, as if off a ramp.
+  fresh(cruise,1.5f);float sink=0,rise=0,shake=0;int air=0,landed=0,bounces=0;was=0;
+  for(int k=0;k<150;k++){go(.5f,0,false);if(!user.grounded&&!landed)++air;else{if(!landed)landed=k;sink=mn(sink,a.heave);rise=mx(rise,a.heave);if(k<landed+75&&a.heaveRate*was<0&&ab(a.heave)>.004f)++bounces;was=a.heaveRate;if(k>landed+75)shake=mx(shake,ab(a.heave));}}
+  // Off the end of a ramp, then over loose bricks a few centimetres to a foot high.
+  fresh(cruise);roadGone=0;roadFrom=at.x;Road::Ride::road=rampRoad;float jump=0,far=0,left=0;int flew=0;Camera leapt{};char shot[40];
+  for(int k=0;k<200;k++){float y=roll(.7f);if(!user.grounded){if(!flew++)left=roadGone;far=roadGone-left;}if(y>jump){jump=y;leapt=look(user.eye+V{1.5f,.4f,6.f+Coach::Street::plan(Cars06::merseyFirst+c).l},user.eye+V{0,-.3f,0});}
+   if(k==(c==8?80:48)&&(c==0||c==8||c==14||c==18||c==25)){Camera s=look(user.eye+V{2.f,.5f,4.5f+1.6f*Coach::Street::plan(Cars06::merseyFirst+c).l},user.eye+V{0,.1f,0});s.tanHalfY=.5f;sprintf(shot,"leap%d",c);frame(s,shot);}}
+  bool down=user.grounded;
+  fresh(mn(6.f,cruise));roadGone=0;Road::Ride::road=debrisRoad;float slow=100,jolt=0;
+  for(int k=0;k<200;k++){roll(.35f);slow=mn(slow,user.v);jolt=mx(jolt,ab(a.heave)+ab(wheelState.pitch));}
+  float over=roadGone;Road::Ride::road=nullptr;(void)leapt;
+  if(c==0||c==8||c==14||c==18||c==25){fresh(cruise);for(int k=0;k<34;k++)go(.6f,1,false);V f=forward(user.yaw);auto& p=Coach::Street::plan(Cars06::merseyFirst+c);Camera s=look(user.eye+f*(p.l*2.f+3.2f)+V{0,.5f,0},user.eye+V{0,-.1f,0});s.tanHalfY=.5f;sprintf(shot,"bend%d",c);frame(s,shot);
+   fresh(cruise);for(int k=0;k<14;k++)go(-1,0,false);s=look(user.eye+V{0,.1f,p.l*1.7f+3.f},user.eye+V{0,-.2f,0});s.tanHalfY=.5f;sprintf(shot,"brake%d",c);frame(s,shot);}
+  bool ok=flew>6&&down&&over>10&&slow>1&&one>0&&caught<.35f&&spin<6.3f&&sway<.03f&&shake<.02f&&user.grounded;errors+=!ok;
+  logline("MAP DRIVE %s %-17s 1s=%.1f 3s=%.1f stop=%.0fm squat=%.3f dive=%.3f lean=%.3f turn=%.2f swings=%d slide=%.2f held=%.2f caught=%.2f kept=%.1f spun=%.1f air=%d sink=%.3f rise=%.3f bounces=%d jump=%.2f/%.2fs/%.1fm debris=%.1fm slowest=%.1f jolt=%.2f",ok?"PASS":"FAIL",Coach::Street::merseyTune(Cars06::merseyFirst+c).name,one,three,stop,squat,dive,lean,turn,swings,slide,held,caught,kept,spin,air,sink,rise,bounces,jump,flew/60.f,far,over,slow,jolt);
+ }
+ logline("MAP DRIVE %s errors=%d",errors?"FAIL":"PASS",errors);
 }
 // Vehicles that were changed or made in Studio. Each is chosen from its page,
 // driven flat out, driven through a house, and saved in the wreckage.
 static void mapMade(){
- using namespace Menu;mapStart();funCarMode=true;int errors=0,tried=0;
+ using namespace Menu;mapStart();int errors=0,tried=0;
  int kinds[Cars06::merseyModels+Cars06::maxMade]={},moving=0;
  for(int s=0;s<Cars06::merseySlots;s++){kinds[Cars06::slotModel[s]]++;if(WorldTraffic::role[s]<=WorldTraffic::Moving&&Cars06::slotModel[s]>=Cars06::merseyModels)++moving;}
  V door{},way{};for(U i=0;i<World::head.places;i++){int o=World::ownerAt(i);auto& p=World::parts[World::places[i].part];if(!Phys::StreetBreak::building(o)||p.rows>3500)continue;
@@ -172,7 +233,7 @@ static void mapMade(){
  logline("MAP MADE %s tried=%d errors=%d parked=%d moving=%d monsters=%d",errors||!moving?"FAIL":"PASS",tried,errors,parked,moving,kinds[Cars06::merseyModels]);
 }
 static void mapCars(){
- mapStart();funCarMode=true;int errors=0;
+ mapStart();int errors=0;
  // Two house fronts, found from the map itself.
  V door[2]={},way[2]={};int n=0;
  for(U i=0;i<World::head.places&&n<2;i++){
@@ -185,7 +246,7 @@ static void mapCars(){
  for(int i=streetFirst;i<havenFirstRow&&!found;i++)if((boxes[i].flags&49152u)==32768u&&boxes[i].group/100>=95001&&boxes[i].p.y>4&&ab(boxes[i].p.x-streetOrigin.x)<34&&ab(boxes[i].p.z-streetOrigin.z)<6){lamp=boxes[i].p;lamp.y=0;found=true;}
  auto say=[&](const char* name,int slot,float v,const Ram& r,float need,float floor){
   bool ok=r.back<.12f&&r.dist>=need&&r.after>=floor;errors+=!ok;
-  logline("MAP RAM %s %s %s v=%.0f hit at %.1f down to %.1f went=%.1f after=%.1f back=%.2f broke=%d wear=%.2f stopped=%d worst=%.1fms",ok?"PASS":"FAIL",name,Coach::Street::merseyTune(Cars06::merseyFirst+slot).name,v,r.hit,r.low,r.dist,r.after,r.back,r.broken,r.wear,int(r.off),r.worst);
+  logline("MAP RAM %s %s %s v=%.0f hit at %.1f down to %.1f went=%.1f after=%.1f back=%.2f broke=%d wear=%.2f stopped=%d body=%.0f%% engine=%.2f off=%d leap=%.2f worst=%.1fms",ok?"PASS":"FAIL",name,Coach::Street::merseyTune(Cars06::merseyFirst+slot).name,v,r.hit,r.low,r.dist,r.after,r.back,r.broken,r.wear,int(r.off),100*r.body,r.engine,r.parts,r.leap,r.worst);
  };
  const int cars[]={0,14,7,5,19,8};
  for(int j=0;j<6;j++){
@@ -203,6 +264,19 @@ static void mapCars(){
  for(int c=0;c<Cars06::merseyModels;c++){
   float l=Coach::Street::plan(Cars06::merseyFirst+c).l;V side={-way[0].z,0,way[0].x};bool bike=c>=25;
   if(!bike)say("any",c,12,ram(c,door[0]-way[0]*(l+3)+side*.9f,way[0],12,240),9,1.5f);
+ }
+ // Over a real heap: the front of a house lying in the road.
+ for(int j=0;j<7;j++){
+  const int c=j<6?cars[j]:25;auto& p=Coach::Street::plan(Cars06::merseyFirst+c);V side={-way[0].z,0,way[0].x};int id=0;
+  for(U i=0;i<World::head.places;i++){V d=streetOrigin+World::places[i].p-door[0];d.y=0;if(Phys::StreetBreak::building(World::ownerAt(i))&&dot(d,d)<.01f)id=int(World::ownerAt(i));}
+  numEdits=0;replay=false;user.mode=0;clearWorld();visitStreet();consume();for(int i=0;i<Cars06::merseySlots;i++)Actors::states[Actors::nRoad+i].hidden=true;
+  bellFrontage(id);for(int k=0;k<200;k++){tick();eventCount=0;}
+  V at=door[0]-way[0]*(p.w+.7f)-side*(p.l+7.f);user.eye=at+V{0,1.7f,0};user.yaw=atan2f(side.x,-side.z);check(WorldTraffic::bring(c),"Room by the heap");StreetMotor::board(c);
+  user.eye=at+V{0,1.132f,0};user.yaw=atan2f(side.x,-side.z);user.v=6;float leap=0,low=100,back=0,most=0;int air=0;char name[40];
+  for(int k=0;k<200;k++){travel(1.f/60,.6f,0,false,false);tick();Phys::blend=1;Render::GPU::impacts(events,eventCount,drawTime());eventCount=0;float d=dot(user.eye-at,side);most=mx(most,d);back=mx(back,most-d);leap=mx(leap,user.eye.y-at.y-1.132f);low=mn(low,user.v);air+=!user.grounded;
+   if(k==48){Camera s=look(user.eye-way[0]*(p.l+5.5f)+side*3.f+V{0,1.6f,0},user.eye);s.tanHalfY=.55f;sprintf(name,"heap%d",c);frame(s,name);}}
+  bool ok=most>14&&back<.12f&&low>1.5f;errors+=!ok;
+  logline("MAP HEAP %s %s went=%.1f slowest=%.1f climbed=%.2f air=%d back=%.2f wear=%.2f body=%.0f%% parts=%d",ok?"PASS":"FAIL",Coach::Street::merseyTune(Cars06::merseyFirst+c).name,most,low,leap,air,back,wheelState.panel.wear,100*bodyLeft(Coach::streetType(Cars06::merseyFirst+c)),__builtin_popcount(wheelState.panel.missing));
  }
  // Shove a standing car down the road with everything from a hatchback to a bus.
  for(int j=0;j<6;j++){

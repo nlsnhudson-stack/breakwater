@@ -1010,6 +1010,7 @@ struct Model {
  const Damage* damage=nullptr;
  float pitch=0;
  float steer=0;
+ float sway=0; // a rider tips over with the bike
  const float *travel=nullptr,*offset=nullptr;
  void part(float x,float y,float z,float l,float h,float w,U rgb,U mat=7,float tilt=0)const{
   if(damage&&damage->count){
@@ -1048,6 +1049,7 @@ struct Model {
    }
   }
   if(pitch!=0){y+=x*pitch;tilt+=pitch;}
+  if(sway!=0)z-=y*sway;
   emit({p+f*x+r*z+V{0,y,0},{l*.5f,h*.5f,w*.5f},rgb,mat,yaw,tilt});
  }
  void line(float x0,float y0,float x1,float y1,float z,float thickness,float width,U rgb,U mat=7)const{
@@ -1234,7 +1236,7 @@ static void havenDriver(Model m,U k,float metres){
  y+=Coach::Street::seatRise(plan);
  float shoulder=bike?.173f:.016f;
  U coat=pedal?0xffbe3c:bike?0x273c55:bus?0x304362:0x414b55,skin=0xc78355;
- m.damage=nullptr;
+ m.damage=nullptr;if(mapMode&&bike)m.sway=m.r.y;
  m.line(seat,y,seat+shoulder,y+.427f,z,.224f,.354f,coat);
  m.part(seat+shoulder,y+.574f,z,.206f,.236f,.208f,skin);
  m.part(seat+shoulder-.024f,y+.685f,z,.236f,.102f,.233f,bike?0xccccca:0x422b22);
@@ -1259,7 +1261,7 @@ bool sculpture(Model m,const Seed& src,const State& a,U body){
  Coach::Instance instance{m.p,m.f.x,m.f.z,float(body&0xffffff),m.steer,
   m.damage?Cars06::packCrumple(m.damage->crumple):0.f,
   m.pitch,float(a.brake),float(a.parked&&!a.committed)};
- instance.bank=m.r.y;
+ instance.bank=m.r.y+(mapMode&&Cars06::bike(k)?8.f:0.f);
  instance.pad[0]=m.damage?float(m.damage->missing):0;
  instance.pad[1]=Coach::bay06(type);instance.pad[2]=streetMode&&Coach::Street::cutAway(type)?-1.f:Coach::belt06(type);
  // Visible interior / engine / chassis core. Drawn when panels are missing

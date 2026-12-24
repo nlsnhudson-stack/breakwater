@@ -13,6 +13,9 @@ static History past[Coach::modelCount];
 // sources but owns separate cut pieces and stresses. Journal the owner,
 // since a replay can cross districts without visiting the original map.
 constexpr int LondonKit=1<<25;
+// On a map the player's car shows what it hit: deeper bites from the bodywork,
+// with less of the loss charged to the engine, the hubs and the frame.
+constexpr int Shown=1<<26;
 static History londonPast[18];
 static Cells::Car londonCells[18];
 static int activeLondon=-1;
@@ -45,7 +48,7 @@ static const Plan& model(int type){
 }
 static bool valid(const Command& e){
  if(!(e.d.z>=9&&e.d.z<(cityFleet()?Coach::modelCount:18)&&int(e.d.z)==e.d.z&&int(e.d.z)!=16&&
-     ab(e.d.x)<3.15f&&ab(e.d.y)<=100&&len(e.p)<18000&&U(e.mode)<=0x3ffffff))return false;
+     ab(e.d.x)<3.15f&&ab(e.d.y)<=100&&len(e.p)<18000&&U(e.mode)<=(mapMode?0x7ffffffu:0x3ffffffu)))return false;
  if((e.mode&LondonKit)&&e.d.z>=18)return false;
  if(e.id==-11&&e.mode==LondonKit&&e.energy==0)return e.strength==0&&e.d.y==0;
  if(e.id==-11)return e.energy>=1&&e.energy<=16777215&&U(e.energy)==e.energy&&e.strength==0;
@@ -67,7 +70,7 @@ static float strength(U k){if(Cars06::mersey(k))return merseyTune(k).strength;re
 static V hub(const Plan& t,int i){return {i<2?t.front:-t.rear,tyreRadius(t,i),Cars06::bike(t.kind)?0.f:i&1?t.track:-t.track};}
 // The physical motor core occupies the cast block behind the grille.
 // Wings, lamps and bumper strips keep their paint without feeding a fire.
-static void stress(int type,V lo,V hi,float severity,U missing,bool lip){
+static void stress(int type,V lo,V hi,float severity,U missing,bool lip,bool shown=false){
  auto& s=live(type);auto& a=past[type];auto& t=model(type);
  float load=severity/strength(t.kind),loss=0,core=0;
  for(U mask=s.available&~missing;mask;mask&=mask-1){
@@ -82,7 +85,7 @@ static void stress(int type,V lo,V hi,float severity,U missing,bool lip){
   }
   if(torn>.0000005f&&total>0){
    float frac=mn(1,torn/total);
-   a.seam[zone]+=frac+mn(.55f,load*.014f)*__builtin_sqrtf(frac);
+   a.seam[zone]+=(shown&&zone==Floor?.3f:1.f)*frac+mn(.55f,load*.014f)*__builtin_sqrtf(frac);
   }
  }
  // Count stress for mounts in the intrusion path. The tyre and hub
@@ -93,10 +96,11 @@ static void stress(int type,V lo,V hi,float severity,U missing,bool lip){
   if(missing&(1u<<(Wheel+i)))continue;
   float distance=__builtin_sqrtf(Phys::dist2(hub(t,i),(lo+hi)*.5f,(hi-lo)*.5f));
   float contact=clamp((t.radius+.055f-distance)/(t.radius+.02f),0,1);
-  a.mount[i]+=contact*load/28.f;
+  a.mount[i]+=contact*load/(shown?44.f:28.f);
  }
  if(core>0&&loss>0){
   if(!lip&&loss/core>.025f)++a.engineHits;
+  if(shown)loss*=.17f;
   a.engine=mn(1,a.engine+(1-a.engine)*mn(1,loss/core));
  }
 }
@@ -114,7 +118,7 @@ static void apply(const Command& e){
   a.hash=Phys::mix(a.hash+zones+419u);return;
  }
  V lo=unpack(U(e.strength)),hi=unpack(U(e.energy));
- stress(type,lo,hi,ab(e.d.y),U(e.mode)&0xffffffu,(e.mode&0x1000000)!=0);
+ stress(type,lo,hi,ab(e.d.y),U(e.mode)&0xffffffu,(e.mode&0x1000000)!=0,(e.mode&Shown)!=0);
  streetChips(type,lo,hi,e.p,e.d.x,e.d.y,t.colour,U(e.mode)&0xffffffu);
  cut(type,lo,hi);
  ++a.cuts;a.hash=Phys::mix(a.hash^Phys::mix(U(e.strength))^U(e.energy)^U(e.mode));
@@ -223,10 +227,11 @@ static void hit(Actors::Damage& d,U mesh,V foot,V f,V q,float speed,bool direct=
  // Feed a leak at the tank. Steering into a post at the opposite corner
  // should not mysteriously set the car on fire.
  if(Cars06::design(mesh)!=Cars06::Bicycle&&q.x<-.56f*t.l&&q.y<t.belt+.1f)d.fuel=mn(1,d.fuel+hit.fuelAdd*.62f);
- if(effort<6.f||roof&&effort<8.f){if(d.wear>=1)d.disabled=true;return;}
+ const bool shown=mapMode&&reinforced;const float show=shown?effort*1.72f:effort;const U tag=shown?U(Shown):0u;
+ if(show<6.f||roof&&show<8.f){if(d.wear>=1)d.disabled=true;return;}
  float side=ab(q.z);
  bool frontal=!roof&&ab(q.x)>t.l-.51f&&q.y<=t.belt+.29f;
- float k=clamp((effort-5)/27.f,0,1.48f);
+ float k=clamp((show-5)/27.f,0,shown?1.05f:1.48f);
  float depth=.10f+.63f*k,width=.132f+.59f*k,up=.09f+.375f*k;
  V lo,hi;V centre=q;
  if(roof){
@@ -246,20 +251,20 @@ static void hit(Actors::Damage& d,U mesh,V foot,V f,V q,float speed,bool direct=
   lo=centre-radius;hi=centre+radius;
  }
  float initial=a.engine;
- slice(type,foot,f,speed,lo,hi,d.missing);
+ slice(type,foot,f,speed,lo,hi,d.missing|tag);
  // A recessed inner bite and a narrow lip give the edge a stepped tear.
  // Quantised boxes in the journal reproduce the same cut on reload.
- if(!roof&&effort>=14&&frontal){
+ if(!roof&&show>=14&&frontal){
   float s=q.x>0?1.f:-1.f;
   V c=centre-V{s*depth*.48f,up*.16f,0};
   V r={depth*.79f,up*.54f,width*.56f};
-  slice(type,foot,f,speed,c-r,c+r,d.missing|0x1000000u);
+  slice(type,foot,f,speed,c-r,c+r,d.missing|0x1000000u|tag);
  }
- if(!roof&&!frontal&&effort>=12.f&&side>.64f*t.w){
+ if(!roof&&!frontal&&show>=12.f&&side>.64f*t.w){
   // The flange around a side puncture peels vertically over a shorter
   // section, leaving a stepped edge and an exposed return on the inside.
   V r={width*.54f,up*1.38f,depth*.72f};
-  slice(type,foot,f,speed,centre-r,centre+r,d.missing|0x1000000u);
+  slice(type,foot,f,speed,centre-r,centre+r,d.missing|0x1000000u|tag);
  }
  if(a.engine>initial){
   d.fuel=mn(1,d.fuel+(a.engine-initial)*.26f);

@@ -483,6 +483,7 @@ void Cells::prepare(int type){
      auto& shell=shells[type];shell.available=0;for(auto& zone:shell.zone)zone.n=0;
      for(int i=0;i<n;i++){auto& s=items[i];if(U(s.zone)>=24)fail("Car zone");
       shell.zone[s.zone].add({s.p,s.bounds(),s.ink});shell.available|=1u<<s.zone;}
+     Cells::cover(bank[type]);
      logline("MAP VEHICLE design=%d parts=%d",type-18,n);
     }else if(type-18>=Cars06::merseyModels)fail("Made vehicle missing");
    }

@@ -117,8 +117,10 @@ void main(){
  // Once the solid geometry has been cut, use its true position for
  // rendering and shadows. Preserve local scratches, charring and normals.
  if(street&&bank.w<0.&&axle.w<=0.)p=pos;
- float x=origin.w,z=style.x;
- p.y+=p.x*bank.x-p.z*ride.x;
+ float x=origin.w,z=style.x,lean=bank.x;
+ // Two wheels in line tip over about the road instead of rising on one side.
+ if(lean>4.){lean-=8.;mat2 tip=rotate2(lean);p.xy=tip*p.xy;n.xy=tip*n.xy;lean=0.;}
+ p.y+=p.x*lean-p.z*ride.x;
  mat3 basis=mat3(-z,0.,x,0.,1.,0.,-x,0.,-z);
  vec3 loc=origin.xyz+basis*p;
  #ifdef SUN_PASS

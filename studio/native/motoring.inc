@@ -94,6 +94,7 @@ static int workTick,workDirection;
 struct Contact {V toward,point;int car=-1,row=-1;U flags=4096;};
 static Contact sweep;
 static void clear(){drivePower=rubbleWork=0;workTick=workDirection=0;hasWitness=false;track.n=track.cursor=track.smokeAt=nextRubbleStrike=0;}
+#include "map_ride.inc"
 #include "street_suspension.inc"
 // Resolve all four tyre supports in one static query, then include moving
 // pieces and the tops of deformed soil spans. A wheel in air has no grip.
@@ -163,7 +164,7 @@ struct DriveState {
 DriveState wheelState,returnCar;
 void motorReset(){
  if(!streetMode)CarCuts::replaceLondon(Road::spec(motorChoice).mesh);
- driveLookYaw=driveLookPitch=0;
+ driveLookYaw=driveLookPitch=0;Road::Ride::clear();
  wheelState={};wheelState.choice=motorChoice;
  Road::clear();
 }
@@ -563,6 +564,7 @@ V motorDrive(float dt,float throttle,float side,bool boost,bool parking){
  grip(a,t,p,f,right);
  float u=user.v,v=a.lateral,speed=ab(u),motion=__builtin_sqrtf(u*u+v*v);
  const bool arcade=Cars06::enabled;
+ const Ride::Feel feel=mapMode?Ride::feel(t):Ride::Feel{};
  // The signed shift clock can only be in one gear at a time. Positive
  // seconds are the existing reverse latch. Negative seconds hold low gear
  // for a short, throttle-controlled drive out of a real handbrake slide.
@@ -664,13 +666,15 @@ V motorDrive(float dt,float throttle,float side,bool boost,bool parking){
   float steerLoad=ab(a.steering)*smooth(6,14,speed);
   if(rearDrive&&command>.55f)driftGrip-=.40f*smooth(.55f,1,command)*steerLoad;
   if(a.hand>.35f)driftGrip-=.28f*a.hand*smooth(5,12,speed);
-  driftGrip=mx(.40f,driftGrip);
+  if(mapMode)driftGrip-=.34f*feel.drift*smooth(.09f,.24f,ab(atan2f(v,norm)))*smooth(.66f,.92f,command);
+  driftGrip=mx(mapMode?.34f:.40f,driftGrip);
  }
  float rear=tyre(back,cr*1.055f*driftGrip,12.2f)-drag*tail*(1-service);
  float across=fy*cosf(lock),lateral=across+rear;
  float turn=(lf*across-lr*rear)/(base*base*(rearDrive?.245f:.297f));
  float beta=atan2f(v,norm),assist=smooth(.024f,.28f,ab(beta))*(1-(Cars06::enabled?.45f:.84f)*a.hand),sign=u>0?1.f:u<0?-1.f:0.f;
- turn+=(beta*(Cars06::enabled?8.6f:7.6f)*sign-a.rate*2.6f)*assist;
+ const float hang=mapMode&&u>0?Ride::slide(feel,beta,a.steering,command,speed):0;
+ turn+=((beta-hang)*(Cars06::enabled?8.6f:7.6f)*sign-a.rate*2.6f*(hang!=0?.35f:1.f))*assist;
  if(a.steering*v>0&&u>0)turn+=a.steering*6.2f*assist;
  // Handbrake turn-in: rotate toward the steering while the rear is loose.
  if(Cars06::enabled&&u>0)turn+=a.steering*a.hand*smooth(6,16,speed)*2.1f;
@@ -679,11 +683,11 @@ V motorDrive(float dt,float throttle,float side,bool boost,bool parking){
   // into the skid to catch it, with gentle recovery at extreme slip.
   float slide=smooth(.15f,.62f,ab(beta));
   turn+=smooth(4,13,speed)*(a.steering*a.hand*(bus?.37f:1.38f)
-        +slide*(beta*5.9f-a.rate*1.46f)*(1-.76f*a.hand));
+        +slide*((beta-hang)*5.9f-a.rate*(hang!=0?.3f:1.46f))*(1-.76f*a.hand));
   // A tap starts rotation. As soon as the driver unwinds the wheel,
   // arrest excess yaw, with enough lateral slip left to link another turn.
   float catchSlide=smooth(.075f,.26f,ab(beta))*(1-a.hand);
-  if(side*v>0||ab(side)<.09f)turn-=a.rate*1.93f*catchSlide;
+  if(side*v>0||ab(side)<.09f)turn-=a.rate*(hang!=0?.4f:1.93f)*catchSlide;
   float limit=(bus?.82f:1.65f)-.44f*high;
   turn-=6.f*(a.rate-clamp(a.rate,-limit,limit));
  }
@@ -716,6 +720,7 @@ V motorDrive(float dt,float throttle,float side,bool boost,bool parking){
     bool haul=bus||t.mesh==8||t.mesh==3||mass(t.mesh)>1.65f;
     if(drive<0)drive*=1+.25f*recovery;
     if(streetMode&&funCarMode)drive*=1+1.33f*load*smooth(.24f,.85f,ab(command));
+    if(mapMode&&drive>0)drive*=Ride::pull(feel,speed,t.limit,load);
     drive*=1+load*smooth(.34f,.8f,ab(command))*(haul?.84f:.61f)*(drive>0?1.f:.62f+.48f*recovery);
     if(hold>0&&drive>0){
      float release=smooth(.015f,.18f,hold)*(1-a.hand);

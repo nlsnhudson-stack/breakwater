@@ -24,7 +24,9 @@ static void streetRide(float dt,V prior){
   sum+=support[i];
  }
  float change=sum*.25f,ground=p.y;
- if(contacts>=2&&user.vy<=.1f){
+ const Ride::Feel feel=mapMode?Ride::feel(t):Ride::Feel{};
+ if(mapMode)ground=Ride::step(dt,p.y,a.height,support,travel,contacts,a,state.pitch);
+ else if(contacts>=2&&user.vy<=.1f){
   // A tyre supports the chassis at a corner even while the opposite wheel
   // is hanging free. Keep the underside clear on a cross-axle crest.
   float rise=mx(change,top-p.y-travel*.94f);
@@ -41,14 +43,32 @@ static void streetRide(float dt,V prior){
  float ramp=(support[0]+support[1]-support[2]-support[3])*.5f/base;
  float pitch=clamp(ramp,-.18f,.18f)+clamp(a.accel*t.height/base*.025f,-.065f,.065f);
  float lean=clamp(bank,-.145f,.145f)+clamp(a.transfer*.163f,-.091f,.091f);
- float spring=9.f+.76f*t.spring;
+ float spring=9.f+.76f*t.spring,drag=0,most=.22f;
+ if(mapMode){
+  spring=feel.spring;drag=feel.damp;most=mx(.22f,feel.leanCap+.03f);
+  pitch=clamp(ramp,-.18f,.18f)+clamp(a.accel*t.height/base*feel.dive,-feel.diveCap,feel.diveCap);
+  lean=clamp(bank,-.145f,.145f)+clamp(a.transfer*.163f*feel.lean,-feel.leanCap,feel.leanCap);
+  // Nose up on the way up and down on the way down.
+  if(!user.grounded){pitch=clamp(user.vy*.016f,-.12f,.13f);lean=a.lean;}
+ }
  auto damp=[&](float x,float aim,float& velocity,float stiffness,float drag){
   velocity+=dt*((aim-x)*stiffness*stiffness-drag*stiffness*velocity);
   return x+velocity*dt;
  };
- state.pitch=clamp(damp(state.pitch,pitch,a.pitchRate,spring,1.23f),-.22f,.22f);
- a.lean=clamp(damp(a.lean,lean,a.leanRate,spring,1.26f),-.22f,.22f);
- if(user.grounded){
+ state.pitch=clamp(damp(state.pitch,pitch,a.pitchRate,mapMode&&!user.grounded?4.f:spring,drag>0?drag:1.23f),-.22f,.22f);
+ a.lean=clamp(damp(a.lean,lean,a.leanRate,spring,drag>0?drag:1.26f),-most,most);
+ if(mapMode){
+  // The body floats on the wheels, rests on its stops and drops them in the air.
+  float low=-.60f*travel,high=.72f*travel;
+  if(user.grounded&&Ride::impact<=0)a.heave=p.y+a.heave-ground;
+  a.heave=damp(a.heave,user.grounded?0:.5f*high,a.heaveRate,user.grounded?spring:7.f,user.grounded?drag:1.4f);
+  if(a.heave<low){a.heave=low;a.heaveRate=mn(1.1f,-.34f*a.heaveRate);}
+  if(a.heave>high){a.heave=high;a.heaveRate=mn(0,a.heaveRate);}
+  if(Ride::impact>3.2f&&!replay){
+   for(int i=0;i<4;i++)puff({a.foot[i]+V{0,.09f,0},clamp(.035f*Ride::impact,.12f,.4f),0xa8a49a,257});
+   Audio::streetCarImpact(p,mn(7.f,.62f*Ride::impact),ab(user.v)*.2f,4u,mass(t.mesh));
+  }
+ }else if(user.grounded){
   float stretch=p.y+a.heave-ground;
   float sprung=damp(stretch,0,a.heaveRate,spring*1.16f,1.29f);
   a.heave=clamp(sprung,-.149f,.18f);
