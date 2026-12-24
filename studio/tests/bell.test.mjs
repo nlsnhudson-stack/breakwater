@@ -150,7 +150,7 @@ test('a flat wall becomes a detailed front of the same size, on any side',()=>{
  }
  assert.throws(()=>fitWall([{p:[0,3,0],s:[8,6,8]}],[],'Cottage'))
 })
-const {outdoor}=await import('../outdoors.mjs'),{town}=await import('../townthings.mjs'),{coast}=await import('../coastthings.mjs'),{farm}=await import('../farmthings.mjs'),{fair}=await import('../fairthings.mjs'),{city}=await import('../citythings.mjs')
+const {outdoor}=await import('../outdoors.mjs'),{town}=await import('../townthings.mjs'),{coast}=await import('../coastthings.mjs'),{farm}=await import('../farmthings.mjs'),{fair}=await import('../fairthings.mjs'),{city:streets}=await import('../citythings.mjs'),{grounds}=await import('../cityworks.mjs'),city={...streets,...grounds}
 test('every room and object builds, and bad settings are refused',()=>{
  for(const r in rooms){const made=construct(defaults('Room',r));assert.deepEqual(made.rooms[0].lacks,[],r);assert.ok(made.rooms[0].reachable,r)}
  for(const o in objects)for(const end of [0,1]){const range=Object.fromEntries(Object.entries(objects[o].range??{}).map(([k,v])=>[k,v[end]])),b=bounds(construct({...defaults('Object',o),...range}).blocks);

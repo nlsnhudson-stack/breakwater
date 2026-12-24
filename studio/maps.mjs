@@ -29,7 +29,7 @@ export const modelOf=design=>typeof design==='string'?(madeOf(design)?vehicles.l
 export const baseDesign=design=>typeof design==='string'?madeOf(design)?.base??0:design
 export const vehicleName=design=>typeof design==='string'?design:vehicles[design]
 // 270 squares each way is a map 9 km across.
-export const mapLimits={span:270,buildings:10000,objects:20000,cars:120,traffic:150}
+export const mapLimits={span:270,buildings:10000,objects:200000,cars:120,traffic:150}
 const key=(i,j)=>i+','+j,cell=k=>k.split(',').map(Number)
 export const newMap=name=>({name,format:1,kind:'map',roads:{},buildings:[],objects:[],cars:[],traffic:12,ground:'Grass',next:1})
 export const cellAt=(x,z)=>[Math.round(x/tile),Math.round(z/tile)]

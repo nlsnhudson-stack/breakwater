@@ -19,6 +19,8 @@ export function block(T,[x0,z0,x1,z1],{n=[],e=[],s=[],w=[],mid,base='Yard',seed=
   const items=list.map((it,i)=>{if(typeof it==='string')it={b:'Shop parade',own:{title:it}};const h=hash(seed*131+k*37+i*7);if(it.b){const M=masterOf(it.b);if(!M)throw Error('No master called '+it.b);const own={...it.own};if(it.b==='Shop parade'){own.floors??=floors+h%2;own.scheme??=shopSchemes[h>>>3&7]}const b={master:it.b,turn,own};return {...it,own,len:widthOf(b)+(it.pad??(endable(M.spec)?0:.4)),joins:endable(M.spec)&&!it.pad,h}}return {...it,len:it.gap??it.len,h}})
   const used=items.reduce((a,v)=>a+(v.len??0),0),open=items.filter(v=>v.grow),flex=items.filter(v=>v.len===undefined),rest=to-from-used;if(rest<-.05)throw Error(`Block side ${'nesw'[k]} at ${x0},${z0} is ${(-rest).toFixed(1)} m too short`)
   for(const v of flex)v.len=rest/flex.length;if(!flex.length)for(const v of open)v.len+=rest/open.length;let at=from+(flex.length||open.length?0:rest/2)
+  // Spare ground at a corner beside a shop is paved and planted.
+  const spare=flex.length||open.length?0:rest/2;if(!along&&spare>2&&list.length)for(const [p,q] of [[from,from+spare],[to-spare,to]]){const d=turn?1:-1;T.rect('Square',p-.35,Math.min(line,line+d*11),q+.35,Math.max(line,line+d*11),{edge:'None'});for(let v=p+1.6,j=0;v<q-1;v+=4.4,j++){T.thing(j%2?'Planter':'Street tree',v,line+d*2.4,0,j%2?{seed:(seed+j)%5+1}:undefined);T.thing(j%2?'Street tree':'Street bench',v,line+d*7.6,0)}}
   items.forEach((v,i)=>{const c=at+v.len/2,a=at;at+=v.len
    const inward=(p,q,use,o)=>{const D=v.deep??Math.max(6,[ds,dw,dn,de][turn]);const f={0:[p,line-D,q,line],2:[p,line,q,line+D],1:[line-D,p,line,q],3:[line,p,line+D,q]}[turn];T.rect(use,...f,o)}
    if(v.b){

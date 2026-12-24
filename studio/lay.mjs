@@ -169,7 +169,7 @@ export function layLand(map,{soil=0x738755,edge,pads=[]}={}){
  // ---- The ground
  const B=edge??extent(net),size=chunk,open=(x,z)=>{const v=look(x,z);return v.d-(v.top?.r.t.band??0)}
  const G=(x,z)=>net.ground(x,z,look(x,z))
- const index=areaIndex(map),plain=(x,z,need,paved)=>{const a=index.at(x,z)?.a,u=a&&uses[a.use];return !need?u?.soil??soil:paved?soil&~1:u&&!farm(a)?u.soil:soil}
+ const index=areaIndex(map),plain=(x,z,need,paved,w)=>{const a=index.at(x,z)?.a,u=a&&uses[a.use];return !need?u?.soil??soil:paved?(u?.paved&&w&&[[-1,-1],[1,-1],[1,1],[-1,1]].every(([a,b])=>uses[index.at(x+a*w*.49,z+b*w*.49)?.a.use]?.paved)?u.soil:soil&~1):u&&!farm(a)?u.soil:soil}
  const banks=[],bare=(x,z,c)=>{const o=water?.at(x,z);if(!o)return c;if(o.edge==='Beach'){const B=water.slope(o,net.land(x,z));return o.d<-14?shore.bed&~1:o.d<9?shore.wet&~1:o.d<B*.94?shore.sand&~1:c}return o.d<-7?shore.bed&~1:o.edge==='Bank'&&o.d<1.4?shore.mud&~1:o.d<0?shore.mud&~1:c}
  // Sheets as large as the slope allows, none of them reaching a road.
  const sheet=(x,z,w)=>{
@@ -186,7 +186,7 @@ export function layLand(map,{soil=0x738755,edge,pads=[]}={}){
    if(w<=1.6||!(split&&w>(seam.edge==='Beach'?1.6:3.1))&&off<.075&&step<.7&&(!need||w<=need*1.01)){
     const thick=.9,tilted=Math.max(Math.abs(gx),Math.abs(gz)),flat=Math.abs(gx)<1e-4&&Math.abs(gz)<1e-4,over=flat?0:.03+Math.min(.16,tilted*.3)
     const under=v.some(o=>o.top?.r.t.side==='pavement'&&o.d<o.top.r.t.band)?.07:0 // tucked under a pavement
-    put(x+w/2,mid+soilTop-under-thick/2,z+w/2,[w+over,thick,w+over],bare(x+w/2,z+w/2,plain(x+w/2,z+w/2,need,paved)),1,flat?0:poseWord(0,Math.atan(gx)),flat?0:-Math.atan(gz));return
+    put(x+w/2,mid+soilTop-under-thick/2,z+w/2,[w+over,thick,w+over],bare(x+w/2,z+w/2,plain(x+w/2,z+w/2,need,paved,w)),1,flat?0:poseWord(0,Math.atan(gx)),flat?0:-Math.atan(gz));return
    }}
   }
   if(w<=1.6&&wall){const cx=x+w/2,cz=z+w/2,h=wall.d>.85?net.land(cx,cz):net.ground(cx,cz,v[4]);put(cx,h+soilTop-.45,cz,[w,.9,w],wall.d>.85?plain(cx,cz,1,true):shore.bed&~1,1);return}

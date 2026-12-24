@@ -12,6 +12,7 @@ import {water,port,beach,ships,portLand,beachLand} from './coast.mjs'
 import {sandhaven,roads as sandhavenRoads} from './town-sandhaven.mjs'
 import {harrowby,roads as harrowbyRoads} from './town-harrowby.mjs'
 import {roads as cityRoads,centre,cityLand} from './city.mjs'
+import {districts} from './city-districts.mjs'
 import {lanes,villages,farms} from './rural.mjs'
 import {specOf,masterOf} from '../masters.mjs'
 import {shipTable} from '../ships.mjs'
@@ -74,7 +75,7 @@ export function region(){
  road('Country lane','Tithe Lane',small,{x:-2620,z:-2250},{x:-2540,z:-1900},{x:-3440,z:-1590},{x:-3890,z:-1150},{x:-3900,z:-930});road('Country lane','Marsh Lane',of('south','w'),{x:-2400,z:1470},{x:-2900,z:1590},{x:-3440,z:1790},{x:-3160,z:2200},{x:-2965,z:2480})
  road('Country lane','Holly Lane',of('east','e'),{x:2500,z:190},{x:3100,z:20},{x:3740,z:-300},{x:3800,z:-800},{x:3900,z:-1205});road('Country lane','Orchard Lane',{x:3740,z:-300},{x:3640,z:250},{x:3450,z:705})
  road('Main road','Airport Road',of('west','w'),{x:-2400,z:60},{x:-2620,z:120})
- lanes(m,road,{market,seaside,of});sandhavenRoads(m);harrowbyRoads(m);cityRoads(m);country(m);farms(m);villages(m);ashworth(m);sandhaven(m);harrowby(m);centre(m);port(m,{ring:docks});beach(m);ships(m)
+ lanes(m,road,{market,seaside,of});sandhavenRoads(m);harrowbyRoads(m);cityRoads(m);country(m);farms(m);villages(m);ashworth(m);sandhaven(m);harrowby(m);centre(m);districts(m);port(m,{ring:docks});beach(m);ships(m)
  joinUp(m);m.start={x:-86,z:49,yaw:0}
  return m
 }
