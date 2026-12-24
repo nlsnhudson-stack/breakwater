@@ -219,7 +219,7 @@ struct Wall {
 }
 static void londonDress(int originalCount){
  using namespace Borough;
- if(!C::ownersScanned)C::scanOwners(boxes,originalCount);
+ if(!C::ownersScanned)C::scanOwners(boxes.plain,originalCount);
  int start=length;
  for(int& b:bins)b=0;
  for(int i=0;i<buildings;i++){

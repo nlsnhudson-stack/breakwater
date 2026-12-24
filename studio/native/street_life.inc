@@ -3,6 +3,7 @@
 namespace StreetLife {
 struct Route {V a,b,f;int role;U seed;};
 static Route routes[2048];static int count;
+static float sq2(V v){return dot(v,v);}
 static bool clear(V p){
  return !overlap(p+V{0,.93f,0},{.27f,.848f,.27f});
 }
@@ -23,18 +24,64 @@ static void pavement(V start,V dir,int steps,U salt,int longest=61,int most=48){
   last=q.y;
  }
 }
-static void prepare(){
- if(count)return;
- if(mapMode){
-  // Both ways along every footway the map has, in long stretches.
-  static bool done;if(done)return;done=true;
-  for(U i=0;i<World::head.walks;i++){
-   auto& w=World::walks[i];V d=w.b-w.a;float l=len(d);if(l<6)continue;
-   V f=d/l,out={-f.z*.36f,0,f.x*.36f};
-   for(int side=-1;side<=1;side+=2)pavement(streetOrigin+w.a+out*float(side)+f*(side>0?14.f:0.f),f,int((l-(side>0?14:0))/.3f),i*7+202+(side>0?5003:0),101,2048);
+// On a map, people are kept for the footways round whoever is looking. Each
+// footway is dealt with in stretches of 91 m that are always the same, so the
+// same people are there when you come back.
+struct Stretch {int walk,side,part,n,used;Route r[8];};
+constexpr int span=303,room=400;constexpr float nearby=190;
+static Stretch town[room];static int towns,looks;static V stood{1e9f,0,0};
+struct Due {int walk,side,part;float away;};
+static Due due[room];static int dues;
+static Stretch fresh[8];
+static void survey(int from,int end){
+ for(int k=from;k<end;k++){
+  Stretch& s=fresh[k];auto& w=World::walks[s.walk];V d=w.b-w.a;float l=len(d);V f=d/l,out={-f.z*.36f,0,f.x*.36f};
+  const float skip=s.side>0?14.f:0.f;const V start=streetOrigin+w.a+out*float(s.side)+f*skip;const int steps=int((l-skip)/.3f);
+  const int a=s.part*span,b=mn(steps,a+span);int begin=-1;float last=0;
+  for(int j=a;j<=b;++j){
+   V q=start+f*(.3f*j);q.y=floorY({q.x,.49f,q.z},.53f);const bool ok=j<b&&q.y>.07f&&q.y<.22f&&clear(q);
+   if(begin>=0&&(!ok||ab(last-q.y)>.095f||j-begin>=101)){
+    if(j-begin>=19&&s.n<8){V u=start+f*(.3f*(begin+1)),v=start+f*(.3f*(j-2));u.y=v.y=last;s.r[s.n++]={u,v,f,0,Phys::mix(U(s.walk*7+202+(s.side>0?5003:0)+j))};}
+    begin=-1;
+   }
+   if(begin<0&&ok)begin=j;
+   last=q.y;
   }
-  logline("WORLD walkers=%d",count);return;
  }
+}
+static void around(V eye){
+ ++looks;
+ if(dues||sq2(eye-stood)>20*20){
+  // Which stretches are wanted here, nearest first.
+  stood=eye;dues=0;
+  for(U i=0;i<World::head.walks;i++){
+   auto& w=World::walks[i];V a=streetOrigin+w.a,d=w.b-w.a;float l=len(d);if(l<6)continue;V f=d/l;V to=eye-a;to.y=0;
+   float along=clamp(dot(to,f),0,l),off2=sq2(to-f*along);if(off2>nearby*nearby)continue;
+   for(int side=-1;side<=1;side+=2){
+    const float skip=side>0?14.f:0.f;const int steps=int((l-skip)/.3f);if(steps<20)continue;
+    const float most=__builtin_sqrtf(nearby*nearby-off2),at=dot(to,f)-skip;
+    for(int part=int(mx(0,(at-most)/(.3f*span)));part*span<steps&&part*.3f*span<at+most;part++){
+     bool have=false;for(int k=0;k<towns&&!have;k++)if(town[k].walk==int(i)&&town[k].side==side&&town[k].part==part){town[k].used=looks;have=true;}
+     if(!have&&dues<room)due[dues++]={int(i),side,part,ab(at-(part+.5f)*.3f*span)+__builtin_sqrtf(off2)};
+    }
+   }
+  }
+ }
+ const int now=mn(dues,8);if(!now)return;
+ for(int k=0;k<now;k++){
+  int best=0;for(int j=1;j<dues;j++)if(due[j].away<due[best].away)best=j;
+  fresh[k]={due[best].walk,due[best].side,due[best].part,0,looks,{}};due[best]=due[--dues];
+ }
+ parallel(now,1,survey);
+ for(int k=0;k<now;k++){
+  int to=towns;if(towns<room)++towns;else{to=0;for(int j=1;j<room;j++)if(town[j].used<town[to].used)to=j;}
+  town[to]=fresh[k];
+ }
+ count=0;for(int k=0;k<towns;k++)count+=town[k].n;
+}
+static void prepare(){
+ if(mapMode){around(camera.eye);return;}
+ if(count)return;
  for(int side=-1;side<=1;side+=2){
   pavement(streetOrigin+V{-58,0,side*5.637f},{1,0,0},390,side+202);
   pavement(streetOrigin+V{side*4.64f,0,-12},{0,0,-1},179,side+299);
@@ -60,21 +107,25 @@ static void prepare(){
  }
  logline("BELL LIFE pavement=%d staff=%d",walkers,count-walkers);
 }
-static float sq2(V v){return dot(v,v);}
+static void walker(const Route& r);
 static void draw(){
  if(!streetView(camera.eye))return;
  prepare();
- for(int i=0;i<count;i++){
-  auto& r=routes[i];Actors::State a={};
+ if(mapMode){for(int k=0;k<towns;k++)for(int i=0;i<town[k].n;i++)walker(town[k].r[i]);return;}
+ for(int i=0;i<count;i++)walker(routes[i]);
+}
+static void walker(const Route& r){
+ {
+  Actors::State a={};
   float t=Actors::clockTime*(.95f+.43f*Phys::noise(r.seed))+37*Phys::noise(r.seed+1);
   float path=len(r.b-r.a),leg=path+2.f;float at=t-2*leg*fl(t/(2*leg));
-  if(mapMode&&sq2(r.a+r.f*(path*.5f)-camera.eye)>(path*.5f+130)*(path*.5f+130))continue;
+  if(mapMode&&sq2(r.a+r.f*(path*.5f)-camera.eye)>(path*.5f+130)*(path*.5f+130))return;
   bool reverse=at>leg;if(reverse)at-=leg;
   float dist=clamp(at,0,path);
   V p=r.a+r.f*(reverse?path-dist:dist),v=p-camera.eye;
-  if(!inView(v,2,dot(v,v)))continue;
-  if(Phys::pieces&&(!clear(p)||floorY(p+V{0,.13f,0},.53f)<p.y-.15f))continue;
-  if(len(p-user.eye)<.56f||len(p-camera.eye)<.49f)continue;
+  if(!inView(v,2,dot(v,v)))return;
+  if(Phys::pieces&&(!clear(p)||floorY(p+V{0,.13f,0},.53f)<p.y-.15f))return;
+  if(len(p-user.eye)<.56f||len(p-camera.eye)<.49f)return;
   float angle=atan2f(-r.f.z,r.f.x);
   if(path>0){
    angle+=reverse?3.141593f:0.f;

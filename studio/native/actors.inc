@@ -355,7 +355,7 @@ bool supportLost(V at,float reach){
  for(int z=firstZ;z<=lastZ;z++)for(int x=firstX;x<=lastX;x++){
   int g=z*AX+x;
   for(int j=gridStart[g];j<gridStart[g+1];j++){
-   int row=gridRows[j];auto& b=boxes[row];
+   int row=gridRows[j];const auto& b=boxes[row];
    if(ab(at.y-b.p.y)>b.s.y*.5f+reach||ab(at.x-b.p.x)>b.s.x*.5f+reach||ab(at.z-b.p.z)>b.s.z*.5f+reach)continue;
    if(!removed[row])return false;
    lost=true;
@@ -681,7 +681,7 @@ bool obstructed(int i,V target,V forward,float half,float width){
       ab(forward.z)*depth+ab(forward.x)*width*.73f};
  bool solid=false;
  query(q,h,[&](int row){
-  const auto &b=boxes[row];
+  const auto& b=boxes[row];
   if((b.flags&255)==8&&b.s.y<.45f)return;
   if(b.p.y+b.s.y*.5f>target.y+.36f)solid=true;
  });

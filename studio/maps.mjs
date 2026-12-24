@@ -22,7 +22,8 @@ export const madeOf=design=>typeof design==='string'?made.find(v=>v.name===desig
 export const modelOf=design=>typeof design==='string'?(madeOf(design)?vehicles.length+madeOf(design).number:undefined):design
 export const baseDesign=design=>typeof design==='string'?madeOf(design)?.base??0:design
 export const vehicleName=design=>typeof design==='string'?design:vehicles[design]
-export const mapLimits={span:60,buildings:3000,objects:4000,cars:120,traffic:150}
+// 270 squares each way is a map 9 km across.
+export const mapLimits={span:270,buildings:10000,objects:20000,cars:120,traffic:150}
 const key=(i,j)=>i+','+j,cell=k=>k.split(',').map(Number)
 export const newMap=name=>({name,format:1,kind:'map',roads:{},buildings:[],objects:[],cars:[],traffic:12,ground:'Grass',next:1})
 export const cellAt=(x,z)=>[Math.round(x/tile),Math.round(z/tile)]
@@ -107,15 +108,23 @@ export function frontages(map){
  return out
 }
 export const pointOn=(f,s)=>f.turn&1?{x:f.line,z:s}:{x:s,z:f.line}
-const blocked=(map,box,skip)=>cellsUnder(box).some(k=>map.roads[k])||map.buildings.some(b=>b.id!==skip&&hit(box,footprint(b)))
+const blocked=(map,box,skip,index)=>cellsUnder(box).some(k=>map.roads[k])||index.find(box).some(b=>b.id!==skip&&hit(box,footprint(b)))
+// Buildings by area, so a full map takes no longer per building than a street.
+const bin=4*tile
+function indexed(map){
+ const bins=new Map(),each=(f,fn)=>{for(let i=Math.floor(f.x0/bin);i<=Math.floor(f.x1/bin);i++)for(let j=Math.floor(f.z0/bin);j<=Math.floor(f.z1/bin);j++)fn(key(i,j))}
+ const add=b=>each(footprint(b),k=>{if(!bins.has(k))bins.set(k,[]);bins.get(k).push(b)})
+ map.buildings.forEach(add)
+ return {add,find(box){const out=new Set();each(box,k=>bins.get(k)?.forEach(b=>out.add(b)));return [...out]}}
+}
 // Free stretches along one road edge, for a building this far back.
-function gaps(map,f,back,skip){
+function gaps(map,f,back,skip,index){
  const probe=(s,w)=>footprint({...pointOn(f,s),turn:f.turn,setback:back},w,.02)
- const cuts=[f.a,f.b];for(const b of map.buildings)if(b.id!==skip){const p=footprint(b);cuts.push(...(f.turn&1?[p.z0,p.z1]:[p.x0,p.x1]))}
+ const cuts=[f.a,f.b];for(const b of index.find(probe((f.a+f.b)/2,f.b-f.a)))if(b.id!==skip){const p=footprint(b);cuts.push(...(f.turn&1?[p.z0,p.z1]:[p.x0,p.x1]))}
  const at=[...new Set(cuts.map(v=>+v.toFixed(3)))].filter(v=>v>=f.a-1e-6&&v<=f.b+1e-6).sort((a,b)=>a-b),out=[]
  // Road squares behind or beside also end a plot.
  for(let n=0;n+1<at.length;n++){
-  for(let s=at[n];s<at[n+1]-.01;){const e=Math.min(at[n+1],(Math.floor((s+half)/tile+1e-6)+1)*tile-half),free=!blocked(map,probe((s+e)/2,e-s),skip),l=out.at(-1)
+  for(let s=at[n];s<at[n+1]-.01;){const e=Math.min(at[n+1],(Math.floor((s+half)/tile+1e-6)+1)*tile-half),free=!blocked(map,probe((s+e)/2,e-s),skip,index),l=out.at(-1)
    if(free){if(l&&Math.abs(l[1]-s)<.02)l[1]=e;else out.push([s,e])}s=e}
  }
  return out
@@ -123,14 +132,15 @@ function gaps(map,f,back,skip){
 // The best place for a building near a point: along the nearest road edge and
 // tight against its neighbour when close to one.
 export function plotNear(map,b,x,z,range=30){
- const w=widthOf(b);let best
- for(const f of frontages(map))for(const [a,e] of gaps(map,f,setback(b),b.id)){
+ const w=widthOf(b),index=indexed(map);let best
+ for(const f of frontages(map)){
+  const s=f.turn&1?z:x,off=Math.abs((f.turn&1?x:z)-f.line);if(off>=range||s<f.a-range||s>f.b+range)continue
+  for(const [a,e] of gaps(map,f,setback(b),b.id,index)){
   if(e-a<w-.01)continue
-  const s=f.turn&1?z:x,off=Math.abs((f.turn&1?x:z)-f.line)
   let at=Math.min(e-w/2,Math.max(a+w/2,s));const far=Math.hypot(off,s-at)
   if(at-w/2-a<2.5)at=a+w/2;else if(e-at-w/2<2.5)at=e-w/2;else at=Math.round(at*2)/2
   if(far<range&&(!best||far<best.far))best={far,...pointOn(f,+at.toFixed(3)),turn:f.turn}
- }
+ }}
  if(best)delete best.far
  return best
 }
@@ -148,18 +158,19 @@ export function moveBuilding(map,id,x,z){
 export function fillPlots(map,choices,{seed=1,most=Infinity,only}={}){
  let n=0,r=seed>>>0;const next=k=>{r=(Math.imul(r,1664525)+1013904223)>>>0;return Math.floor(r/4294967296*k)}
  if(!choices.length)throw Error('Choose at least one master')
+ const index=indexed(map)
  for(const f of only??frontages(map)){
   let last=''
-  for(const [a,e] of gaps(map,f,0)){
+  for(const [a,e] of gaps(map,f,0,undefined,index)){
    let s=a+.02
    for(;n<most&&map.buildings.length<mapLimits.buildings;){
-    const fits=choices.map(c=>({c,w:widthOf(c)})).filter(v=>s+v.w<=e+.01&&!blocked(map,footprint({...pointOn(f,s+v.w/2),turn:f.turn,setback:setback(v.c)},v.w,.02)))
+    const fits=choices.map(c=>({c,w:widthOf(c)})).filter(v=>s+v.w<=e+.01&&!blocked(map,footprint({...pointOn(f,s+v.w/2),turn:f.turn,setback:setback(v.c)},v.w,.02),undefined,index))
     if(!fits.length)break
     // A row of one kind reads as a street. Change now and then.
     const same=fits.filter(v=>v.c.master===last),v=same.length&&next(5)?same[next(same.length)]:fits[next(fits.length)]
     last=v.c.master
     const own=typeof v.c.vary==='function'?v.c.vary(next):v.c.own
-    map.buildings.push({id:'b'+map.next++,master:v.c.master,...(own?{own}:{}),...(v.c.setback?{setback:v.c.setback}:{}),...pointOn(f,+(s+v.w/2).toFixed(3)),turn:f.turn});s+=v.w;n++
+    map.buildings.push({id:'b'+map.next++,master:v.c.master,...(own?{own}:{}),...(v.c.setback?{setback:v.c.setback}:{}),...pointOn(f,+(s+v.w/2).toFixed(3)),turn:f.turn});index.add(map.buildings.at(-1));s+=v.w;n++
    }
   }
  }
@@ -179,8 +190,10 @@ export function varied(name,setback=0){
 // Beside the nearest kerb of a straight road, facing the way traffic goes.
 export function kerbNear(map,x,z,range=9){
  let best
- for(const c of roadCells(map))if([5,10].includes(c.r.links))for(const s of [-1,1]){
-  const along=c.r.links===5,p=along?{x:Math.max(c.x-half+3,Math.min(c.x+half-3,x)),z:c.z+s*kerbAt,turn:s<0?1:3}:{x:c.x+s*kerbAt,z:Math.max(c.z-half+3,Math.min(c.z+half-3,z)),turn:s>0?0:2}
+ const [ci,cj]=cellAt(x,z),n=Math.ceil((range+half)/tile)
+ for(let i=ci-n;i<=ci+n;i++)for(let j=cj-n;j<=cj+n;j++)for(const s of [-1,1]){
+  const r=map.roads[key(i,j)];if(![5,10].includes(r?.links))continue
+  const c={x:i*tile,z:j*tile},along=r.links===5,p=along?{x:Math.max(c.x-half+3,Math.min(c.x+half-3,x)),z:c.z+s*kerbAt,turn:s<0?1:3}:{x:c.x+s*kerbAt,z:Math.max(c.z-half+3,Math.min(c.z+half-3,z)),turn:s>0?0:2}
   const far=Math.hypot(p.x-x,p.z-z);if(far<range&&(!best||far<best.far))best={...p,far}
  }
  if(!best)return
@@ -289,7 +302,7 @@ export function bounds(map){
  return xs.length?{x0:Math.min(...xs),x1:Math.max(...xs),z0:Math.min(...zs),z1:Math.max(...zs)}:{x0:-40,x1:40,z0:-40,z1:40}
 }
 export function checkMap(m){
- const bad=t=>{throw Error('This map cannot be used: '+t)},num=v=>Number.isFinite(v)&&Math.abs(v)<4000
+ const bad=t=>{throw Error('This map cannot be used: '+t)},num=v=>Number.isFinite(v)&&Math.abs(v)<5000
  if(m?.kind!=='map'||m.format!==1)bad('it is not a Studio map')
  if(typeof m.name!=='string'||!m.name)bad('it has no name')
  for(const [k,r] of Object.entries(m.roads)){

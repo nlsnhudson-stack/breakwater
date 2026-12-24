@@ -36,7 +36,7 @@ static void streetBreakChecks(){
  int itemCount=0,looseBeforeHit=0,stool=-1,other=-1;
  for(int row=streetFirst;row<(opt("--studio-local")?havenFirstRow:nbox);row++){
   int key=HighStreet::furnitureKey(row);if(!key)continue;
-  auto& b=boxes[row];
+  const auto& b=boxes[row];
   check(!(b.flags&256),"furniture has no bearing role");
   if(key==row){
    ++itemCount;

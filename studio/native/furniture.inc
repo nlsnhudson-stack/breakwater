@@ -56,7 +56,7 @@ static void fit(int r){
  if(backing){
   float best=1.26f*1.26f,side=0;
   query(b.p,{1.26f,1.26f,1.26f},[&](int id){
-   auto&o=boxes[id];if(id==r||o.group!=b.group||mm(o.s.y)!=(backing<0?-backing:backing))return;
+   const auto& o=boxes[id];if(id==r||o.group!=b.group||mm(o.s.y)!=(backing<0?-backing:backing))return;
    V delta=o.p-b.p;float along=dot(face,delta),dist=dot(delta,delta);
    if(dist<best&&ab(along)>.006f){best=dist;side=backing<0?along:-along;}
   });
@@ -68,7 +68,7 @@ static void fit(int r){
   int linked=H==65?640:H==29?400:H==46?620:H==70?840:H==53?730:H==61&&W==930?810:H==58?640:458;
   float nearest=1.96f,side=0.f;
   query(b.p,{1.4f,1.4f,1.4f},[&](int id){
-   auto& o=boxes[id];if(id==r||o.group!=b.group||mm(o.s.y)!=linked)return;
+   const auto& o=boxes[id];if(id==r||o.group!=b.group||mm(o.s.y)!=linked)return;
    V delta=o.p-b.p;float along=dot(face,delta),dist=dot(delta,delta);
    if(dist<nearest&&ab(along)>.006f){nearest=dist;side=-along;}
   });

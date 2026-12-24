@@ -229,7 +229,7 @@ static void landing(const Block& block,const Box& lintel){
 }
 static void residential(int count){
  for(int i=0;i<count;i++){
-  auto& b=boxes[i];
+  const auto& b=boxes[i];
   if(b.group<1013400||b.group>=1319300||b.flags||ab(b.s.y-1.02f)>.002f||
     ab(b.s.x-1.4f)>.002f||ab(b.s.z-.24f)>.002f)continue;
   for(auto& block:estate)if(b.group/100==U(block.id)){landing(block,b);break;}

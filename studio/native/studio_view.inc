@@ -50,10 +50,10 @@ static void patchStreet(const Request& cmd,const B* src,const Box* initial){
    if(edit.row<U(HighStreet::built)&&!memcmp(&b,initial+edit.row,24)&&
       b.group==initial[edit.row].group&&edit.taper==HighStreet::taper(row)){
     // Keep the original batching and facet order for paint-only changes.
-    boxes[row]=b;edit.op=3;paint=true;
+    boxes.plain[row]=b;edit.op=3;paint=true;
    }
   }else if(edit.op==0&&edit.row<U(HighStreet::built)){
-   boxes[row]=initial[edit.row];paint=true;
+   boxes.plain[row]=initial[edit.row];paint=true;
   }
   overlay[edit.row]=edit;
  }

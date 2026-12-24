@@ -34,7 +34,7 @@ static bool carry(Contact h,int k,V position,V& v,V& w){
  int brace=h.flags&256?h.row:-1;
  if(main){
   query(centre,V{.5f,.5f,.5f}*r,[&](int row){
-   auto& box=boxes[row];
+   const auto& box=boxes[row];
    if(brace>=0||Terrain::ignore(row)||Phys::dist2(centre,box.p,box.s*.5f)>.25f*r*r)return;
    if(box.flags&256)brace=row;
    else if(mn(box.s.x,mn(box.s.y,box.s.z))>.45f)cost=mx(cost,hardness(box.flags));
@@ -203,7 +203,7 @@ static float runway(V p,float depth){
  float highest=-1000;
  query({p.x,p.y-depth*.5f,p.z},{.001f,depth*.5f,.001f},[&](int row){
   if(Terrain::ignore(row))return;
-  auto& b=boxes[row];float top=b.p.y+.5f*b.s.y;
+  const auto& b=boxes[row];float top=b.p.y+.5f*b.s.y;
   if(top<=.28f&&top<=p.y+.0001f&&top>=p.y-depth)highest=mx(highest,top);
  });
  return Terrain::floor(p,depth,highest);

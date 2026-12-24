@@ -20,16 +20,16 @@ static bool walk(V p,V h,float margin){
 }
 static void build(int n){
  if(n<4990384||sourceCount<4990384||length+40>=londonCapacity)return;
- const Box& park=boxes[552252];const Box& apron=boxes[2189930];
- Box& spur=boxes[784961];const Box& lake=boxes[210288];
+ const Box& park=boxes.plain[552252];const Box& apron=boxes.plain[2189930];
+ Box& spur=boxes.plain[784961];const Box& lake=boxes.plain[210288];
  bool link=park.rgb==0xdbbd91&&ab(park.p.z-park.s.z*.5f-1101.5f)<.005f&&
            apron.rgb==0x646369&&ab(apron.p.z+apron.s.z*.5f-1046.12f)<.005f&&
-           boxes[4990383].rgb==0xbdb7a9;
+           boxes.plain[4990383].rgb==0xbdb7a9;
  bool shore=spur.rgb==0xcebd99&&ab(spur.p.x+782)<.01f&&ab(spur.p.z+1283)<.01f&&
             ab(spur.s.x-38.13f)<.01f&&lake.rgb==0x437985&&lake.p.x+lake.s.x*.5f<bay.x-bay.w-.3f;
  int first=sourceCount,last=-1;
  for(int i=0;i<nbox+length&&(link||shore);i++){
-  const Box& b=boxes[i];
+  const Box& b=boxes.plain[i];
   if(b.flags&16384){
    if(i<sourceCount&&(walk(b.p,{},.3f)||bay.meets(b.p,{},.3f))){
     if(i<first)first=i;
@@ -68,7 +68,7 @@ static void build(int n){
  }
  // Keep the original root IDs for saves, suppress only buried blades.
  if(londonBuried)for(int i=first;i<=last;i++){
-  const Box& b=boxes[i];if(!(b.flags&16384))continue;
+  const Box& b=boxes.plain[i];if(!(b.flags&16384))continue;
   if((link&&walk(b.p,{},.16f))||(shore&&bay.meets(b.p,{},.16f)))
    londonBuried[i/8]|=1<<(i&7);
  }

@@ -9,7 +9,7 @@ bool checkStop(Details::Bank& b,int j){
  auto test=[&](V p){bool hit=false;query(p,{.004f,.004f,.004f},[&](int r){if(boxes[r].group==s.group)hit=true;});return hit;};
  if(!test(s.pos+V{-b.side*1.109f,1.06f,b.side*.241f})||!test(s.pos+V{b.side*.39f,1.18f,b.side*.108f}))return false;
  bool ground=false;
- query(s.exit-V{0,.074f,0},{.02f,.08f,.02f},[&](int r){auto&q=boxes[r];if(q.group==s.group&&q.s.y>.139f&&q.p.y+q.s.y*.5f<=s.exit.y+.012f)ground=true;});
+ query(s.exit-V{0,.074f,0},{.02f,.08f,.02f},[&](int r){const auto& q=boxes[r];if(q.group==s.group&&q.s.y>.139f&&q.p.y+q.s.y*.5f<=s.exit.y+.012f)ground=true;});
  return ground&&!Live::overlap(s.exit+V{0,.926f,0},{.246f,.897f,.246f});
 }
 void tripMessage(){

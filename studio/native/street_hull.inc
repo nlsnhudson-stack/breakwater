@@ -166,7 +166,7 @@ struct HullSweep {
  }
  void fixed(float step,bool* loose){
   query(centre,extent,[&](int row){
-   auto& b=boxes[row];
+   const auto& b=boxes[row];
    if((b.flags&16384)||(b.flags&255u)==8||Terrain::ignore(row)||b.p.y+b.s.y*.5f<=step)return;
    object(b.p,Phys::flat,b.s*.5f,{{},{},-1,row,b.flags});
   });

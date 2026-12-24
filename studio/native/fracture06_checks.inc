@@ -88,7 +88,7 @@ int fractureChecks06(){
  constexpr int owner=10749;
  int post=-1;
  for(int k=ownerStart[owner];k<ownerStart[owner+1];++k){
-  int r=ownerRows[k];auto& b=boxes[r];
+  int r=ownerRows[k];const auto& b=boxes[r];
   if(b.group==owner*100&&(b.flags&256)&&!Patch::immune(r)){post=r;break;}
  }
  check(post>=0,"real London support selected");

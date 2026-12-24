@@ -1232,7 +1232,7 @@ static int emittedParts,dressedRooms,dressedHouses;
 static int landmarkAnchor[sizeof(landmarks)/sizeof(Landmark)];
 
 static void generateOver(int count){
- scanOwners(boxes,count);
+ scanOwners(boxes.plain,count);
  // House sites from classified owners with a usable front door.
  static HouseSite houses[OWNER_MAX];
  int nHouses=0;int styleHist[StyleCount]={};
@@ -1241,7 +1241,7 @@ static void generateOver(int count){
   if(!o.rows)continue;
   Style style=styleOf(id);styleHist[style]++;
   if(!isHouseStyle(style)||o.doorRow<0)continue;
-  const Box&door=boxes[o.doorRow];
+  const Box& door=boxes[o.doorRow];
   if(door.flags>>16)continue;                  // sheared facade: skip
   float height=o.hi.y-mx(0.f,o.lo.y);
   if(height<4.2f||height>17.f)continue;
@@ -1260,7 +1260,7 @@ static void generateOver(int count){
  for(int i=0;i<nShops;i++)
   shopSites[i]={shops[i].title,shops[i].area,shops[i].x,shops[i].z,
                 shops[i].fx,shops[i].fz};
- Probe probe;probe.build(boxes,count);
+ Probe probe;probe.build(boxes.plain,count);
  for(unsigned i=0;i<sizeof(landmarks)/sizeof(Landmark);i++)
   landmarkAnchor[i]=probe.nearestOwnerRow(landmarks[i].x,landmarks[i].z,14.f);
  generateClutter(probe,shopSites,nShops,houses,nHouses);
@@ -1286,7 +1286,7 @@ void append(){
  generateOver(first);
  for(int i=0;i<nParts;i++){
   const Part&p=parts[i];
-  boxes[first+i]={p.p,p.s,p.rgb,0,p.flags};
+  boxes.plain[first+i]={p.p,p.s,p.rgb,0,p.flags};
  }
  nbox=first+nParts;
  appendedMode=true;
@@ -1336,7 +1336,7 @@ void draw(){
  }
  // Exterior identity + interiors, anchored to surviving source rows.
  query(camera.eye,{80,42,80},[&](int row){
-  const Box&b=boxes[row];U owner=b.group/100;
+  const Box& b=boxes[row];U owner=b.group/100;
   if(!owner||owner>=OWNER_MAX||(b.flags>>16))return;
   V to=b.p-camera.eye;float sq=dot(to,to);
   Style style=styleOf(int(owner));

@@ -339,10 +339,10 @@ static void verify(const Box& b){
 static void planLondonGreens(int originalCount){
  using namespace Greens;
  ClutterHouses::Probe probe;
- probe.build(boxes,originalCount);
+ probe.build(boxes.plain,originalCount);
  n=0;for(int& i:first)i=-1;
  for(int i=0;i<originalCount;i++){
-  const Box& b=boxes[i];
+  const Box& b=boxes.plain[i];
   if(b.group||(b.flags!=0&&b.flags!=street)||b.p.y<.04f||b.p.y>.26f||b.s.y>.23f)continue;
   if(b.s.x<1.6f||b.s.z<1.6f)continue;
   paths(probe,b,ClutterHouses::seedOf(b.p.x,b.p.z,b.rgb+U(b.s.x*10)));

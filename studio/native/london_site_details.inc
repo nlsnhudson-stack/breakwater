@@ -1,19 +1,19 @@
 // Inside Junctions. Keep each source row and all ownership intact.
 namespace SiteDetails {
 static bool bench(){
- const Box& foot=boxes[5558717];
- if(foot.rgb!=0x21282b||boxes[5558726].rgb!=0x98633d||boxes[5558764].rgb!=0x535753||
+ const Box& foot=boxes.plain[5558717];
+ if(foot.rgb!=0x21282b||boxes.plain[5558726].rgb!=0x98633d||boxes.plain[5558764].rgb!=0x535753||
     ab(foot.p.x-2645.757f)>.01f||ab(foot.p.z+2648.113f)>.01f)return false;
  // The seat slats and all four supports share one rotation in detail.bin.
  // Follow the leg spacing along the pavement and tuck back from the kerb.
- V along=norm(boxes[5558719].p-foot.p);
+ V along=norm(boxes.plain[5558719].p-foot.p);
  V slide=along*2.14f+V{along.z,0,-along.x}*.32f;
  if(ab(along.y)>.001f||along.x<.98f)return false;
- for(int r=5558717;r<=5558726;r++)boxes[r].p+=slide;
+ for(int r=5558717;r<=5558726;r++)boxes.plain[r].p+=slide;
  return true;
 }
 static bool sill(){
- Box& s=boxes[3571028];const Box& wall=boxes[1959121];
+ Box& s=boxes.plain[3571028];const Box& wall=boxes.plain[1959121];
  if(s.group!=1193300||wall.group!=1232200||ab(s.s.x-.54f)>.001f||
     ab(s.p.z-wall.p.z)>.4f||s.flags||wall.flags!=3)return false;
  float left=wall.p.x+wall.s.x*.5f+.002f,right=s.p.x+s.s.x*.5f;
@@ -27,15 +27,15 @@ static bool grove(int n){
  // houses and street fixtures can vary in count between releases.
  constexpr int faces=17,cap=faces+4*32;
  for(int r=Outskirts::prior;r+cap+14<n;r++){
-  const Box& housing=boxes[r+16];
+  const Box& housing=boxes.plain[r+16];
   if(housing.rgb!=0x455478||ab(housing.p.x-2747.5f)>.01f||
      ab(housing.p.z-1838.5f)>.01f||ab(housing.s.y-1.94f)>.001f)continue;
-  if(boxes[r].group!=housing.group||boxes[r+cap+14].group!=housing.group||
-     boxes[r+cap].rgb!=slate||boxes[r+cap+14].rgb!=brass)return false;
+  if(boxes.plain[r].group!=housing.group||boxes.plain[r+cap+14].group!=housing.group||
+     boxes.plain[r+cap].rgb!=slate||boxes.plain[r+cap+14].rgb!=brass)return false;
   F f={{housing.p.x,housing.p.y-5.378f,housing.p.z},1,0,housing.group,street};
   constexpr U copper=0x44796e,gold=0xe1b961,green=0x204543;
-  for(int j=0;j<12;j++)boxes[r+3+j].rgb=tint(0xb89c72,j%3*5);
-  boxes[r+16].rgb=0xe7d6b6;
+  for(int j=0;j<12;j++)boxes.plain[r+3+j].rgb=tint(0xb89c72,j%3*5);
+  boxes.plain[r+16].rgb=0xe7d6b6;
   for(int side=0;side<4;side++){
    Box* face=boxes+r+faces+side*32;
    for(int j=0;j<32;j++){
@@ -57,7 +57,7 @@ static bool grove(int n){
   // Its posts, corner finials and bell never exceed the plinth footprint.
   int row=r+cap;
   auto part=[&](float x,float y,float z,float w,float h,float d,U c){
-   boxes[row++]={f.at(x,y+.5f*h,z),{w,h,d},c,f.group,street|metal};
+   boxes.plain[row++]={f.at(x,y+.5f*h,z),{w,h,d},c,f.group,street|metal};
   };
   part(0,6.348f,0,2.42f,.143f,2.42f,green);
   part(0,6.491f,0,2.18f,.086f,2.18f,gold);

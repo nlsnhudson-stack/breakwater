@@ -2,9 +2,9 @@
 // facing shop aprons sit below both their door sills and the public path.
 namespace WalkLinks {
 static bool link(int first,int pavement,int owner,float centre,U field){
- const Box& apron=boxes[first];
- const Box& threshold=boxes[first+3];
- const Box& foot=boxes[pavement];
+ const Box& apron=boxes.plain[first];
+ const Box& threshold=boxes.plain[first+3];
+ const Box& foot=boxes.plain[pavement];
  if(apron.rgb!=0xb5aca2||threshold.group!=U(owner*100)||foot.rgb!=0xbdb7a9||
     ab(threshold.p.z-centre)>.025f)return false;
  float z=threshold.p.z;
@@ -39,34 +39,34 @@ static bool terrace(){
  // cabinet on the same apron, retaining every part and its anchor.
  namespace C=ClutterHouses;
  int start=londonBase-C::nParts;
- if(start<sourceCount||boxes[3099421].rgb!=0xbcb9ae)return false;
+ if(start<sourceCount||boxes.plain[3099421].rgb!=0xbcb9ae)return false;
  for(int j=0;j<C::nItems;j++){
   auto& set=C::items[j];
   if(set.kind!=C::KindCafeSet||ab(set.p.x+2931.793f)>1.4f||
      ab(set.p.z+2054.833f)>1.25f||!set.n)continue;
-  if(len(boxes[start+set.first].p-C::parts[set.first].p)>.01f)return false;
+  if(len(boxes.plain[start+set.first].p-C::parts[set.first].p)>.01f)return false;
   V target={-2931.38f,.17f,-2049.f},move=target-set.p;
   for(int i=set.first;i<set.first+set.n;i++){
-   boxes[start+i].p+=move;C::parts[i].p+=move;
+   boxes.plain[start+i].p+=move;C::parts[i].p+=move;
   }
   set.p=target;return true;
  }
  return false;
 }
 static bool cabinet(){
- const Box& slab=boxes[4563289];
- const Box& base=boxes[4563500];
- if(base.rgb!=0xb3aca0||boxes[4563501].rgb!=0x343c3a||
+ const Box& slab=boxes.plain[4563289];
+ const Box& base=boxes.plain[4563500];
+ if(base.rgb!=0xb3aca0||boxes.plain[4563501].rgb!=0x343c3a||
     slab.rgb!=0xbdb7a9||ab(base.p.x-226.323f)>.01f||ab(base.p.z+1855.888f)>.01f)return false;
  // Back of the same slab, beyond the inset utility cover. Move every
  // part together including the plinth, door, vents and warning plate.
  for(int r=4563500;r<=4563509;r++){
-  const Box& b=boxes[r];
+  const Box& b=boxes.plain[r];
   if(b.group||!(b.flags&street)||
      ab(b.p.x+2.36f-slab.p.x)+.5f*b.s.x>.5f*slab.s.x-.08f||
      ab(b.p.z-slab.p.z)+.5f*b.s.z>.5f*slab.s.z-.08f)return false;
  }
- for(int r=4563500;r<=4563509;r++)boxes[r].p.x+=2.36f;
+ for(int r=4563500;r<=4563509;r++)boxes.plain[r].p.x+=2.36f;
  return true;
 }
 static void build(int n){

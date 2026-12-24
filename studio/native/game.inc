@@ -100,7 +100,7 @@ void spot(int id){
 }
 bool overlap(V p,V h){
  bool found=false;
- query(p,h,[&](int i){if(Terrain::ignore(i))return;auto& b=boxes[i];if(ab(b.p.y-p.y)+.001f<b.s.y*.5f+h.y&&ab(b.p.x-p.x)+.001f<b.s.x*.5f+h.x&&ab(b.p.z-p.z)+.001f<b.s.z*.5f+h.z)found=true;});
+ query(p,h,[&](int i){if(Terrain::ignore(i))return;const auto& b=boxes[i];if(ab(b.p.y-p.y)+.001f<b.s.y*.5f+h.y&&ab(b.p.x-p.x)+.001f<b.s.x*.5f+h.x&&ab(b.p.z-p.z)+.001f<b.s.z*.5f+h.z)found=true;});
  return found||Terrain::overlap(p,h)||Phys::overlap(p,h)||Flight::wreckOverlap(p,h)||Sleigh::overlap(p,h);
 }
 float level(V p,float depth,bool fixedOnly=false){return mx(mx(Sleigh::floor(p,depth),Flight::wreckFloor(p,depth)),Terrain::floor(p,depth,mx(floorY(p,depth),Phys::floor(p,depth,fixedOnly))));}
@@ -155,7 +155,7 @@ int ray(V o,V dir,float &dist,V &normal,const Flight::State* skip=nullptr){
  for(float a=0;a<end&&a<dist;a+=10){
   float b=mn(end,a+10);V half=dir*((b-a)*.5f);
   query(o+dir*a+half,{ab(half.x)+.002f,ab(half.y)+.002f,ab(half.z)+.002f},[&](int i){
-   if(Terrain::ignore(i))return;auto& p=boxes[i];if(rayBox(o,dir,p.p,p.s*.5f,dist,normal))row=i;
+   if(Terrain::ignore(i))return;const auto& p=boxes[i];if(rayBox(o,dir,p.p,p.s*.5f,dist,normal))row=i;
   });
  }
  if(Phys::ray(o,dir,dist,normal))row=-2;
@@ -240,7 +240,7 @@ void clearWorld(bool restoring=false){
  carCab06=false;for(int i=0;i<2;i++){third06[i]=false;zoom06[i]=0;kitTick06[i]=-100;pace06[i]=stride06[i]=0;}
  Holiday::reset(restoring);Audio::reset();Fire06::reset();
  Flight::reset();motorReset();Toy::clear();passengerCar=false;
- memset(removed,0,nbox);Doors::reset();Phys::reset();Phys::dirty=true;Terrain::reset();alight();Render::reset();Actors::reset();
+ ++worldEdits;memset(removed,0,nbox);Doors::reset();Phys::reset();Phys::dirty=true;Terrain::reset();alight();Render::reset();Actors::reset();
  if(!streetMode)Actors::Staff06::reset();
  if(streetMode)streetVehicleReset();
  simTick=toolHits=eventCount=0;totalEvents=0;pause=slow=false;

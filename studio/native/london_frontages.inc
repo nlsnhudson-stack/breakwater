@@ -34,7 +34,7 @@ static void surveyDeck(int id,Plot& q,int row){
  if(block.deck>=0&&roles[block.deck]==Deck)roles[block.deck]=Plain;
  block.deck=-1;
  if(q.ridge>=0||row<0)return;
- const auto& panel=boxes[row];
+ const auto& panel=boxes.plain[row];
  if(q.centre.y+q.half.y-panel.p.y>6.5f)return;
  block.deck=row;roles[row]=Deck;
  bool along=panel.s.x>=panel.s.z;
@@ -51,7 +51,7 @@ static void surveyDeck(int id,Plot& q,int row){
   float w=.775f*units+.14f;
   bool clear=true;
   for(int j=ownerStart[id];j<ownerStart[id+1];j++){
-   const auto& b=boxes[ownerRows[j]];
+   const auto& b=boxes.plain[ownerRows[j]];
    if(b.p.y+.5f*b.s.y<=top+.014f||b.p.y-.5f*b.s.y>=top+1.1f)continue;
    if(ab(b.p.x-p.x)<.5f*b.s.x+(along?w:.85f)&&ab(b.p.z-p.z)<.5f*b.s.z+(along?.85f:w)){
     clear=false;break;
@@ -76,24 +76,24 @@ static void fit(){
   if(added){
    // Infill's first box is its surveyed foundation. Do not include
    // garden fences or loose items when comparing nearby frontages.
-   const Box& foot=boxes[ownerRows[start]];
+   const Box& foot=boxes.plain[ownerRows[start]];
    if(mn(foot.s.x,foot.s.z)>20)continue; // bespoke picture palaces
    lo=foot.p-foot.s*.5f;hi=foot.p+foot.s*.5f;
   }
   if(hi.x-lo.x<3||hi.z-lo.z<3)continue;
   int windows=0,brickWalls=0,deck=-1;
   for(int k=start;k<end;k++){
-   int r=ownerRows[k];const Box& b=boxes[r];
+   int r=ownerRows[k];const Box& b=boxes.plain[r];
    if(!added&&r>=4143488)break;
    if(b.flags&~511u)continue;
    if((b.flags&255)==5&&b.s.y>.7f)windows++;
    if((b.flags&255)==3&&b.s.y>.6f)brickWalls++;
    if(added)hi.y=mx(hi.y,b.p.y+b.s.y*.5f);
    else if(tapers[r]){
-    if(q.ridge<0||boxes[q.ridge].p.y<b.p.y)q.ridge=r;
+    if(q.ridge<0||boxes.plain[q.ridge].p.y<b.p.y)q.ridge=r;
    }else if((b.flags==0||b.flags==4)&&b.s.y>.08f&&b.s.y<.8f&&b.p.y>3.4f&&
             mn(b.s.x,b.s.z)>2.95f&&b.s.x*b.s.z>.35f*(hi.x-lo.x)*(hi.z-lo.z)&&
-            (deck<0||boxes[deck].p.y<b.p.y))deck=r;
+            (deck<0||boxes.plain[deck].p.y<b.p.y))deck=r;
   }
   if(!windows)continue;
   q.centre=(hi+lo)*.5f;q.half=(hi-lo)*.5f;q.seed=noise(id*0x96db79u+471);
@@ -141,7 +141,7 @@ static void fit(){
   q.frame=blocks[id].frame=join[(q.seed>>15)%8];q.stone=blocks[id].stone;
   count++;kit+=added;pitched+=q.ridge>=0;
   for(int k=start;k<end;k++){
-   int r=ownerRows[k];Box& b=boxes[r];
+   int r=ownerRows[k];Box& b=boxes.plain[r];
    if(!added&&r>=4143488)break;
    if(b.flags&~511u)continue;
    U m=b.flags&255;
@@ -166,7 +166,7 @@ static void fit(){
    b.rgb=tint(q.clay,tone+int(noise(q.seed+r)%7)-3);painted++;
   }
   if(q.ridge>=0){
-   const Box& b=boxes[q.ridge];
+   const Box& b=boxes.plain[q.ridge];
    if(mx(b.s.x,b.s.z)>4&&mn(b.s.x,b.s.z)<5)roles[q.ridge]=Ridge;
   }
  }

@@ -23,7 +23,7 @@ bool init(Model& model,B* data){
   if(nbox<first+Apron::rows)return false;
   V delta=boxes[first].p-Apron::stock[0].p;
   for(int j=0;j<Apron::rows;j++){
-   auto& p=boxes[first+j];
+   const auto& p=boxes[first+j];
    if(p.group/100!=319+k||len(p.p-Apron::stock[j].p-delta)>.025f)return false;
   }
   memset(Details::hidden+first,1,Apron::rows);

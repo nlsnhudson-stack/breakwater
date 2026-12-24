@@ -407,7 +407,7 @@ static bool commit(const Request& w,Leaf* src,int n,Impact& a){
  if(w.detached)parent=bodies[w.rigid];
  else{
   if(w.rigid<0)anchored[row]=volume(boxes[row].s);
-  anchored[row]=mx(0,anchored[row]-gone);dropSupport06(-2-row);removed[row]=2;damage(boxes[row].group/100);
+  anchored[row]=mx(0,anchored[row]-gone);dropSupport06(-2-row);++worldEdits;removed[row]=2;damage(boxes[row].group/100);
   V wound=w.mode==4?least(most(w.hit,w.lo),w.lo+w.s):a.p;
   recordLoss(row,wound,gone,a.v);
  }
@@ -572,7 +572,7 @@ static int gatherRigid(int i,Impact& a,bool landing=false){
 }
 static bool occluded(V p,float radius){
  bool blocked=false;V h{radius,radius,radius};
- query(p,h,[&](int row){auto& b=boxes[row];if(dist2(p,b.p,b.s*.5f)<radius*radius)blocked=true;});
+ query(p,h,[&](int row){const auto& b=boxes[row];if(dist2(p,b.p,b.s*.5f)<radius*radius)blocked=true;});
  if(blocked)return true;
  for(int i=0;i<bodies.n;i++){
   if(noPins06(i)){i+=31;continue;}
@@ -587,11 +587,11 @@ static int exitsMade;
 static void breakthrough(const Impact& a,int begin){
  if(a.exitRow<0||a.punchLoss<.015f)return;
  V aim=norm(a.v);int d=majorAxis(mag(aim));if(d==1)return;
- auto& row=boxes[a.exitRow];U owner=row.group/100;
+ const auto& row=boxes[a.exitRow];U owner=row.group/100;
  if(owner&&owner<OWNER_MAX){
   V lo=row.p-row.s*.5f,hi=row.p+row.s*.5f;
   for(int j=ownerStart[owner];j<ownerStart[owner+1];j++){
-   auto& q=boxes[ownerRows[j]];
+   const auto& q=boxes[ownerRows[j]];
    if(q.group!=row.group||q.flags&(512|16384))continue;
    lo=least(lo,q.p-q.s*.5f);hi=most(hi,q.p+q.s*.5f);
   }

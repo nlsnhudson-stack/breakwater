@@ -53,7 +53,7 @@ Masters are kept in `library/masters`, with older versions in its `history` fold
 - **The new game.** Maps have their own start page (on foot, in a plane, in a vehicle) and four weapons of their own: machine gun, rocket launcher, explosives you plant one after another and set off together, and a sledgehammer. Keys **1** to **4** or the mouse wheel change weapon, and **G** sets off the explosives. The old tools are not on maps.
 - `node tools/make-game.mjs "First crossroads"` puts the game in `game`, a folder that runs by itself without the old towns. Run it again after changing the map, a vehicle or the engine. A changed map starts a new save.
 
-Maps are kept in `maps`, with older versions in its `history` folder. A map holds up to 3,000 buildings and 16 million blocks. The file stores each different building once. In play every copy still takes its own memory, about 75 bytes a block: a town of 1,984 buildings took 1.3 GB. Maps are flat for now, with no hills or water. [LARGE-MAP-PLAN.md](LARGE-MAP-PLAN.md) sets out what a London-sized map needs.
+Maps are kept in `maps`, with older versions in its `history` folder. A map can be 9 km across, with up to 24,999 buildings and 100 million blocks. Copies of a building share memory until one is damaged. A generated town of 59 million blocks loads in about a second and uses 1.8 GB. Maps are flat for now, with no hills or water. [LARGE-MAP-PLAN.md](LARGE-MAP-PLAN.md) sets out what a London-sized map needs.
 
 ## Vehicles on maps
 
@@ -64,10 +64,10 @@ There are 28 built-in vehicles, and one of each. Every London bus on every map i
 - On a map a vehicle goes through what it hits. Each thing it breaks costs some speed. This is **Settings → Fun Car Mode**, which is on for maps unless you turn it off. A light car notices a wall more than a bus does, and with the throttle down nothing stops it dead or throws it back.
 - Vehicles that are hit are shunted out of the way, through a wall if need be. Panels, glass and wheels come off, engines catch fire, and enough damage finishes a vehicle.
 - **Make** sets how it drives: weight, power, top speed, grip, steering and strength. Power is shared out over the weight, so a heavier vehicle with the same engine is slower but pushes harder.
-- Every vehicle rides on springs. Each wheel climbs kerbs and debris up to about a foot high by itself, the body leans and dips, and a ramp or a heap taken at speed throws it into the air. Buses and lorries are slow away and wallow, sports cars sit flat and pull hard, 4x4s bounce, and bikes lean into the bend.
+- Every vehicle rides on springs. Each wheel climbs kerbs and debris up to about a foot high by itself, the body stays level, and a ramp or a heap taken at speed throws it into the air. Buses and lorries are slow away, sports cars pull hard, and only bikes lean into the bend.
 - To slide, pull the handbrake (Space) in a bend and then hold the throttle and steer into it. Steer the other way or lift off to straighten up. Rear-wheel-drive and sports vehicles hold it longest.
 - Your own car loses deep pieces of its bodywork in a crash, but keeps its engine and wheels longer than traffic does.
-- **Make → Suspension and slides** sets **soft springs**, **bounce**, **body lean** and **drift**, where 1 is as built. The styles set them too.
+- **Make → Suspension and slides** sets **soft springs**, **bounce**, **body lean** and **drift**, where 1 is as built. Body lean at 1 is level; higher adds lean. The styles set them too.
 - **Make → Wheels** moves the axles and changes the size and width of the wheels. The wheel blocks move with them. **Cut the body clear of the wheels** opens the arches. **Body height** lifts the body, and the driver goes with it.
 - Select blocks and choose what they **belong to**, such as the bonnet or a door. That decides what comes off with them in a crash. New blocks join the nearest part by themselves.
 

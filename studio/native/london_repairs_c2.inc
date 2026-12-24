@@ -2,13 +2,13 @@
 // stable through dressing. Leave routes, station geometry and trees alone.
 namespace RepairsC2 {
 static bool match(int i,float x,float z){
- const Box& b=boxes[i];
+ const Box& b=boxes.plain[i];
  return !b.group&&ab(b.p.x-x)<.02f&&ab(b.p.z-z)<.02f;
 }
 static void lamp(int i,float x,float z){
- if(!match(i,i==67612?-64.f:64.f,3630)||boxes[i].rgb!=0x617787)return;
- V shift=V{x,boxes[i].p.y,z}-boxes[i].p;
- for(int j=i;j<i+4;j++)boxes[j].p=boxes[j].p+shift;
+ if(!match(i,i==67612?-64.f:64.f,3630)||boxes.plain[i].rgb!=0x617787)return;
+ V shift=V{x,boxes.plain[i].p.y,z}-boxes.plain[i].p;
+ for(int j=i;j<i+4;j++)boxes.plain[j].p=boxes.plain[j].p+shift;
 }
 // The road bends past the station stair and the corner of the train
 // shed. Keep its outside kerb fixed. Reduce the inside shoulder before
@@ -48,10 +48,10 @@ static void verge(float a,float b,bool station){
 }
 static void approach(){
  if(!match(65363,367.553f,3724.421f)||!match(704788,360.45f,3750)
-    ||!match(7371893,356.335f,3722.188f)||boxes[65363].rgb!=0x454e57||
+    ||!match(7371893,356.335f,3722.188f)||boxes.plain[65363].rgb!=0x454e57||
     length+1300>=londonCapacity)return;
  for(int i=65317;i<=65383;i++){
-  Box& b=boxes[i];
+  Box& b=boxes.plain[i];
   if(b.group||(b.flags&255)!=2)continue;
   float delta=inset(b.p.z),a=b.p.z-b.s.z*.5f,d=b.p.z+b.s.z*.5f;
   if(b.s.x>20.f){
@@ -67,7 +67,7 @@ static void approach(){
  }
  float light=inset(3673.f);
  for(int i=7371790;i<=7372095;i++){
-  Box& b=boxes[i];
+  Box& b=boxes.plain[i];
   if((i>=7371910&&i<=7371913)||i==7372068||i==7372073||i==7372074||i==7372079||i==7372080){
    b.p.x+=light;
    continue;
@@ -100,19 +100,19 @@ static void apply(int n){
  approach();
  // Carry the viaduct on an offset pier clear of the two intersecting
  // roads. The existing deck seat keeps its entire bearing footprint.
- if(match(664091,350,3661)&&match(664094,350,3661)&&boxes[664091].rgb==0xc3c8c6){
-  boxes[664091].p.x=boxes[664094].p.x=339.f;
-  Box& seat=boxes[664092];seat.p.x=347.25f;seat.s.x=20.12f;
-  Box& haunch=boxes[664093];haunch.p.x=344.f;haunch.s.x=13.2f;
+ if(match(664091,350,3661)&&match(664094,350,3661)&&boxes.plain[664091].rgb==0xc3c8c6){
+  boxes.plain[664091].p.x=boxes.plain[664094].p.x=339.f;
+  Box& seat=boxes.plain[664092];seat.p.x=347.25f;seat.s.x=20.12f;
+  Box& haunch=boxes.plain[664093];haunch.p.x=344.f;haunch.s.x=13.2f;
   haunch.s.y=1.32f;haunch.p.y=6.8f;
  }
  // Retain the full sign, catwalk, light bars and both supports as a
  // single assembly. The new span lies beyond the emergency lay-by.
  if(match(746725,716.2f,2228)&&match(7335281,716.2f,2228.554f)
     &&match(747532,716.82f,2213)&&match(7335677,702.957f,2225.707f)){
-  for(int i=746725;i<=746841;i++)boxes[i].p.z+=36.f;
-  for(int i=7335281;i<=7335344;i++)boxes[i].p.z+=36.f;
-  for(int i=7335626;i<=7335677;i++)boxes[i].p.z+=36.f;
+  for(int i=746725;i<=746841;i++)boxes.plain[i].p.z+=36.f;
+  for(int i=7335281;i<=7335344;i++)boxes.plain[i].p.z+=36.f;
+  for(int i=7335626;i<=7335677;i++)boxes.plain[i].p.z+=36.f;
  }
  lamp(67612,-72.f,3630.f);
  lamp(67620,68.f,3629.f);

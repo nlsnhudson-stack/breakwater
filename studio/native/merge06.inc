@@ -32,11 +32,11 @@ static void analyse(const U*rows,int n){
  runs=make<Run>(capacity);rowRun=make<int>(nbox);
  int i=0;
  while(i<n){
-  int r=int(rows[i]&0x7fffffffu); const Box&a=boxes[r];
+  int r=int(rows[i]&0x7fffffffu); const Box& a=boxes[r];
   if(!mergeable(a)){i++;continue;}
   int axis=-1,count=1; Box m=a;
   for(int j=i+1;j<n&&count<64;j++){
-   int r2=int(rows[j]&0x7fffffffu); const Box&b=boxes[r2];
+   int r2=int(rows[j]&0x7fffffffu); const Box& b=boxes[r2];
    if(!mergeable(b))break;
    int ax=-1; for(int k=0;k<3;k++)if(adjacent(m,b,k))ax=k;
    if(ax<0||(axis>=0&&ax!=axis))break;

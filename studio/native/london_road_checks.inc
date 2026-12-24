@@ -11,7 +11,7 @@ static Sample probe(V p){
  // Imported roads shear the long face, but city.query uses the unsheared
  // footprint. Include adjacent rows when looking up the visible surface.
  query({p.x,.94f,p.z},{4.2f,1.1f,4.2f},[&](int row){
-  auto& b=boxes[row];
+  const auto& b=boxes[row];
   if((b.flags&16384)||(b.flags&255)==8||Terrain::ignore(row))return;
   float x=p.x-b.p.x,z=p.z-b.p.z,y=b.p.y+.5f*b.s.y;
   if(y<0||b.p.y-.5f*b.s.y>.66f)return;
@@ -175,7 +175,7 @@ static bool inspect(int id,int side,V minorPad={},HighStreet::F minorFrame={}){
    for(int j=0;j<hits;j++)if(blockers[j]==row)known=true;
    if(known)continue;
    blockers[hits++]=row;
-   auto& b=boxes[row];V v=b.p-(minor?minorFrame.o:m.f.o);
+   const auto& b=boxes[row];V v=b.p-(minor?minorFrame.o:m.f.o);
    logline("LONDON WALK blocker id=%d side=%d row=%d col=%06x owner=%u at=%.3f/%.3f local=%.3f/%.3f size=%.3f/%.3f height=%.3f..%.3f",
     id,side?1:-1,row,b.rgb,b.group,b.p.x,b.p.z,v.x*f.dx+v.z*f.dz,v.x*f.dz-v.z*f.dx,
     f.dx?b.s.x:b.s.z,f.dx?b.s.z:b.s.x,b.p.y-.5f*b.s.y,b.p.y+.5f*b.s.y);

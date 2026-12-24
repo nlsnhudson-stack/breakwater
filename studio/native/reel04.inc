@@ -11,7 +11,7 @@ void motion04(){
   Camera cam=look({535-k*.07f,26,1371},{493,17,1341});
   if(k>=100&&k<176)cam=look({448,23,1291},{493,16,1328-.36f*(k-100)});
   if(k==176){reset();for(int j=ownerStart[10749];j<ownerStart[10750];j++){
-   auto& b=boxes[ownerRows[j]];
+   const auto& b=boxes[ownerRows[j]];
    if((b.flags&256)&&!(b.flags&Phys::Structure::fixedFlags)&&!(b.group%100)&&b.p.z<1332)
     execute({simTick,0,b.p,{0,0,1},.83f},true);
   }}

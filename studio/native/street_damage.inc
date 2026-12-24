@@ -77,7 +77,7 @@ static void stress(int type,V lo,V hi,float severity,U missing,bool lip,bool sho
   int zone=__builtin_ctz(mask);auto& boxes=s.zone[zone];
   float total=0,torn=0;
   for(int j=0;j<boxes.n;j++){
-   auto& b=boxes[j];
+   const auto& b=boxes[j];
    float v=volume(b.h)*8;
    float gone=volume(Phys::least(hi,b.p+b.h)-Phys::most(lo,b.p-b.h));
    total+=v;torn+=gone;

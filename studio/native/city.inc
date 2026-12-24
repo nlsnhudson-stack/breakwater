@@ -1,4 +1,4 @@
-Box* boxes;int nbox;B*removed;int *ownerStart,*ownerRows;
+Blocks boxes;int nbox;B*removed;int *ownerStart;OwnerRows ownerRows;
 constexpr int AX=1184,OFF=592,AZ=3456,GRID=AX*AZ;
 inline int cell(float p){int v=fl(p*(1.f/12.f))+OFF;return v<0?0:v>=AX?AX-1:v;}
 inline int cellZ(float p){int v=fl(p*(1.f/12.f))+AZ/2;return v<0?0:v>=AZ?AZ-1:v;}
@@ -15,7 +15,7 @@ template<class F> void query(V p,V h,F fn){
   int g=z*AX+x;
   for(int i=gridStart[g],end=gridStart[g+1];i<end;i++){
    int r=gridRows[i];if(removed[r])continue;
-   const Box&b=boxes[r];
+   const Box& b=boxes[r];
    if(ab(b.p.y-p.y)>b.s.y*.5f+h.y||ab(b.p.x-p.x)>h.x+.5f*b.s.x||ab(b.p.z-p.z)>h.z+.5f*b.s.z)continue;
    if((x>x0&&cell(b.p.x-.5f*b.s.x)<x)||(z>z0&&cellZ(b.p.z-.5f*b.s.z)<z))continue;
    fn(r);
@@ -27,7 +27,7 @@ float floorY(V p,float down){
   #ifdef LONDON_PLUS
   if(Terrain::ignore(i))return;
   #endif
-  const Box&b=boxes[i];float y=b.p.y+.5f*b.s.y;if(y<=p.y+.0001f&&y>=p.y-down&&y>best)best=y;
+  const Box& b=boxes[i];float y=b.p.y+.5f*b.s.y;if(y<=p.y+.0001f&&y>=p.y-down&&y>best)best=y;
  });return best;
 }
 bool rayBox(V o,V d,V p,V h,float &dist,V &normal){
@@ -79,16 +79,15 @@ namespace ClutterHouses {int extra();void append();}
 #endif
 #include "doors.inc"
 #include "worldmap.inc"
-static void indexCity(double t);
+static void indexCity(double t),indexMap(double t);
 // Nothing but the map. A few unused rows first, so that row 0 means "none".
 static void loadMap(){
  double t=now();World::open();detailRows=0;
  constexpr int blank=64;const int rows=HighStreet::extra();
- boxes=make<Box>(blank+rows);
- for(int i=0;i<blank;i++)boxes[i]={{0,-900,0},{.01f,.01f,.01f},0,0,16384};
+ static_assert(blank==World::blank);
  streetFirst=blank;nbox=havenFirstRow=skiptonFirst=blank+rows;
  HighStreet::append(streetFirst,streetOrigin);
- indexCity(t);
+ indexMap(t);
 }
 void loadCity(){
  if(mapMode){loadMap();return;}
@@ -102,7 +101,7 @@ void loadCity(){
  nbox+=ClutterHouses::extra();
  const int bellCount=HighStreet::extra(),apronCount=StreetField::layout(nullptr);
  const int havenCount=HighStreet::countHaven(),skipCount=117950148/sizeof(Box);
- boxes=make<Box>(nbox+bellCount+apronCount+havenCount+skipCount+londonCapacity);if(!get(file,boxes,bytes))fail("Read London");closef(file);
+ boxes.plain=make<Box>(nbox+bellCount+apronCount+havenCount+skipCount+londonCapacity);if(!get(file,boxes.plain,bytes))fail("Read London");closef(file);
  #ifdef STREET_KIT
  Streets::append();
  #endif
@@ -121,7 +120,7 @@ void loadCity(){
  // owner numbers even for Skipton's landmarks, whose IDs overlap London.
  static U remap[70000];U last=170000;
  for(int r=skiptonFirst;r<nbox;r++){
-  Box& b=boxes[r];b.p+=skiptonOrigin;U id=b.group/100;if(!id)continue;
+  Box& b=boxes.plain[r];b.p+=skiptonOrigin;U id=b.group/100;if(!id)continue;
   if(id>=70000||last>=OWNER_MAX-1)fail("Skipton owner range");
   if(!remap[id])remap[id]=++last;
   b.group=remap[id]*100+b.group%100;
@@ -135,7 +134,7 @@ static void indexCity(double t){
 
  merseyHash=skiptonHash=streetHash=cityHash=2166136261u;
  for(int r=0;r<nbox;r++){
-  const Box& b=boxes[r];
+  const Box& b=boxes.plain[r];
   U id=b.group/100;
   if(id&&id<OWNER_MAX){ownerStart[id]++;if(ownerStart[id]==1)++ownerCount;}
   U& digest=r<streetFirst?cityHash:r<havenFirstRow?streetHash:r<skiptonFirst?merseyHash:skiptonHash;
@@ -162,12 +161,12 @@ static void indexCity(double t){
  }
  int members=prefix(ownerStart,OWNER_MAX),links=prefix(gridStart,GRID);
  int *dest=make<int>(OWNER_MAX);
- ownerRows=make<int>(members);gridRows=make<int>(links);
+ ownerRows.plain=make<int>(members);gridRows=make<int>(links);
  int ofs=0;for(int i=0;i<RP;i++){Page&q=pages[i];q.start=ofs;ofs+=q.n;q.n=0;q.radius=len(q.hi-q.lo)*.5f;q.center=(q.hi+q.lo)*.5f;}
  renderCount=ofs;renderRows=make<U>(renderCount);
  for(int r=0;r<nbox;r++){
-  const Box&b=boxes[r];U id=b.group/100;
-  if(id&&id<OWNER_MAX)ownerRows[ownerStart[id]+dest[id]++]=r;
+  const Box& b=boxes.plain[r];U id=b.group/100;
+  if(id&&id<OWNER_MAX)ownerRows.plain[ownerStart[id]+dest[id]++]=r;
   if(b.flags&16384)continue;
   auto &page=pages[pageOf(b.p)];renderRows[page.start+page.n++]=r;
   int x1=cell(b.p.x+.5f*b.s.x),z1=cellZ(b.p.z+.5f*b.s.z);
@@ -180,6 +179,68 @@ static void indexCity(double t){
  HighStreet::repaint();
  Doors::reset();
  logline("MAP rows=%d owners=%d grouped=%d memberships=%d ms=%.2f hash=%08x physical=%d",nbox,ownerCount,members,links,1000*(now()-t),cityHash,renderCount);
+}
+// The same tables for a Studio map. The town is cut into strips 96 m deep.
+// Each worker has strips to itself, so none waits for another and the tables
+// come out the same however many there are.
+namespace MapIndex {
+constexpr int strips=AZ/8;
+static_assert(RZ/3==strips);
+static int* first;static int* list;static int* filled;
+static void members(int s,bool fill){
+ const int z0=s*8,z1=z0+7;
+ for(int i=first[s];i<first[s+1];i++){
+  const auto& c=Copies::list[list[i]];
+  for(int k=0;k<c.rows;k++){
+   const Box b=Copies::at(c,k);if(b.flags&16384)continue;
+   const int page=pageOf(b.p);
+   if(page/RC/3==s){
+    Page& q=pages[page];
+    if(fill)renderRows[q.start+q.n++]=c.first+k;
+    else{
+     V h=ext(b),low=b.p-h,high=b.p+h;
+     if(!q.n){q.lo=low;q.hi=high;}
+     else{q.lo={mn(q.lo.x,low.x),mn(q.lo.y,low.y),mn(q.lo.z,low.z)};q.hi={mx(q.hi.x,high.x),mx(q.hi.y,high.y),mx(q.hi.z,high.z)};}
+     ++q.n;
+    }
+   }
+   int a=cellZ(b.p.z-.5f*b.s.z),e=cellZ(b.p.z+.5f*b.s.z);if(a<z0)a=z0;if(e>z1)e=z1;if(a>e)continue;
+   const int x0=cell(b.p.x-.5f*b.s.x),x1=cell(b.p.x+.5f*b.s.x);
+   for(int z=a;z<=e;z++)for(int x=x0;x<=x1;x++){
+    const int g=z*AX+x;if(fill)gridRows[gridStart[g]+filled[g]++]=c.first+k;else ++gridStart[g];
+   }
+  }
+ }
+}
+static void count(int from,int end){for(int s=from;s<end;s++)members(s,false);}
+static void fill(int from,int end){for(int s=from;s<end;s++)members(s,true);}
+}
+static void indexMap(double t){
+ using namespace MapIndex;
+ removed=make<B>(nbox);ownerStart=make<int>(OWNER_MAX+1);gridStart=make<int>(GRID+1);pages=make<Page>(RP);
+ merseyHash=skiptonHash=streetHash=cityHash=2166136261u;
+ // Buildings and objects stand in the order of their numbers, so the rows of
+ // each are found by counting.
+ for(int i=0;i<Copies::n;i++)if(const auto& c=Copies::list[i];c.add){
+  const int id=int(c.add/100)+1;ownerStart[id]=c.rows;++ownerCount;if(!ownerRows.shift)ownerRows.shift=c.first;
+ }
+ const int owned=prefix(ownerStart,OWNER_MAX);
+ first=make<int>(strips+1);filled=make<int>(GRID);
+ int* near=make<int>(Copies::n*2);
+ for(int i=0;i<Copies::n;i++){
+  float low,high;World::span(i,low,high);int a=cellZ(low)/8,b=cellZ(high)/8;
+  near[2*i]=a;near[2*i+1]=b;for(int s=a;s<=b;s++)++first[s];
+ }
+ list=make<int>(prefix(first,strips));int* used=make<int>(strips);
+ for(int i=0;i<Copies::n;i++)for(int s=near[2*i];s<=near[2*i+1];s++)list[first[s]+used[s]++]=i;
+ parallel(strips,1,count);
+ const int links=prefix(gridStart,GRID);gridRows=make<int>(links);
+ int at=0;for(int i=0;i<RP;i++){Page& q=pages[i];q.start=at;at+=q.n;q.n=0;q.radius=len(q.hi-q.lo)*.5f;q.center=(q.hi+q.lo)*.5f;}
+ renderCount=at;renderRows=make<U>(renderCount);
+ parallel(strips,1,fill);
+ dealloc(first);dealloc(list);dealloc(filled);dealloc(near);dealloc(used);
+ Doors::reset();
+ logline("MAP rows=%d owners=%d grouped=%d memberships=%d ms=%.2f hash=%08x physical=%d",nbox,ownerCount,owned,links,1000*(now()-t),worldHash,renderCount);
 }
 constexpr int MAX_DRAW=2200000;
 Draw *visible;int submitted,staticCount,overflowCount;
@@ -208,5 +269,6 @@ template<class F>void nearStatics06(F fn);
 #include "layers06.inc"
 #include "merge06.inc"
 #include "gpu_cull06.inc"
+#include "sight.inc"
 #include "visibility06.inc"
 

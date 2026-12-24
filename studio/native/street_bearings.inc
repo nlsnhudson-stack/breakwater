@@ -132,7 +132,7 @@ static float section(int row,V low,V high,float& seat){
  return clamp(weak/full,0,1);
 }
 static void bearing(int row,Damage& a){
- auto& b=boxes[row];int level=b.group%100;
+ const auto& b=boxes[row];int level=b.group%100;
  auto& floor=plan[level];V low=b.p-b.s*.5f,high=b.p+b.s*.5f;
  floor.base=mn(floor.base,low.y);floor.top=mx(floor.top,high.y);
  for(int z=rowZ(low.z);z<=rowZ(high.z);z++)for(int x=col(low.x);x<=col(high.x);x++){
@@ -365,7 +365,7 @@ static void split(int row,V p,V h,int slot){
   auto& s=strips[i];if(!s.fall)continue;
   piece(row,s.p,s.h,slot,mix(row*109u+i*37u+frame*413u));
  }
- removed[row]=anchored[row]>.000001f?2:1;
+ ++worldEdits;removed[row]=anchored[row]>.000001f?2:1;
 }
 
 #ifdef LONDON_PLUS
@@ -410,7 +410,7 @@ static bool inspect(int owner,Damage& a){
  int start=ownerStart[owner],end=ownerStart[owner+1],top=0;
  lo={1.e8f,1.e8f,1.e8f};hi=-lo;
  for(int k=start;k<end;k++){
-  auto& b=boxes[ownerRows[k]];
+  const auto& b=boxes[ownerRows[k]];
   if(b.flags&Structure::fixedFlags)continue;
   int level=b.group%100;if(level>=levels)return false;
   if(level>top)top=level;
@@ -440,7 +440,7 @@ static bool inspect(int owner,Damage& a){
   if(b.pinned)split(b.base,b.p,b.half,id);
  }
  for(int k=start;k<end;k++){
-  int row=ownerRows[k];auto& b=boxes[row];
+  int row=ownerRows[k];const auto& b=boxes[row];
   if(!removed[row]&&!(b.flags&Structure::fixedFlags))split(row,b.p,b.s*.5f,-1);
  }
  if(wave<0)return false;
@@ -501,7 +501,7 @@ static bool freeFixture(int owner,int key=0){
    anchored[a.row]=mx(0,anchored[a.row]-8*volume(a.h));
    changed06(a.id);fall(a.id);
   }else{
-   dropSupport06(-2-a.row);removed[a.row]=1;anchored[a.row]=0;
+   ++worldEdits;dropSupport06(-2-a.row);removed[a.row]=1;anchored[a.row]=0;
    int& id=fittings[root].body;if(id<0)id=body(a.row,false);
    attach(id,a.p,a.h,a.row);
   }
@@ -636,7 +636,7 @@ static int takeDown(int owner){
   if(b.pinned&&b.owner==owner)notch(b.base,b.p,b.half,i);
  }
  for(int j=ownerStart[owner];j<ownerStart[owner+1];j++){
-  int row=ownerRows[j];auto& b=boxes[row];
+  int row=ownerRows[j];const auto& b=boxes[row];
   if(!removed[row])notch(row,b.p,b.s*.5f,-1);
  }
  if(count){assess();updateCounts();}
@@ -648,7 +648,7 @@ static int trigger(int owner,V p){
  if(!streetMode||!building(owner))return 0;
  float nearest=1.e8f;V corner{},center{};int n=0;
  for(int k=ownerStart[owner];k<ownerStart[owner+1];k++){
-  auto& b=boxes[ownerRows[k]];
+  const auto& b=boxes[ownerRows[k]];
   if(!(b.flags&256)||b.group%100||b.s.y<1.4f)continue;
   center+=b.p;++n;
   if(b.s.x>1.1f||b.s.z>1.1f)continue;
@@ -671,11 +671,11 @@ template<class Hit>static int frontage(int owner,Hit cut){
  float front=-1.e8f,left=1.e8f,right=-1.e8f;
  int begin=ownerStart[owner],end=ownerStart[owner+1],hits=0;
  for(int i=begin;i<end;i++){
-  auto& b=boxes[ownerRows[i]];
+  const auto& b=boxes[ownerRows[i]];
   if((b.flags&256)&&!(b.group%100)&&b.s.y>2.5f)front=mx(front,b.p.z);
  }
  for(int i=begin;i<end;i++){
-  auto& b=boxes[ownerRows[i]];
+  const auto& b=boxes[ownerRows[i]];
   if(!(b.flags&256)||b.group%100||b.s.y<2.5f||b.p.z<front-.15f||b.s.x>1.2f)continue;
   hits+=cut({b.p.x,1.72f,b.p.z},1.58f,{0,.4f,-7.2f},.73f,0);
   left=mn(left,b.p.x);right=mx(right,b.p.x);
@@ -691,7 +691,7 @@ static bool report(int owner){
  auto& a=owners[owner-firstOwner];
  int standing=0,falling=0,resting=0;double intact=0,total=0;
  for(int k=ownerStart[owner];k<ownerStart[owner+1];k++){
-  int row=ownerRows[k];auto& b=boxes[row];if(!(b.group%100)||b.flags&Structure::fixedFlags)continue;
+  int row=ownerRows[k];const auto& b=boxes[row];if(!(b.group%100)||b.flags&Structure::fixedFlags)continue;
   total+=volume(b.s);intact+=removed[row]?anchored[row]:volume(b.s);
   if(!removed[row])standing++;
  }

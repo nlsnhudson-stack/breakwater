@@ -191,7 +191,7 @@ void render(Camera cam,bool showHud,float fps,float dt){
  double startCollect=now();
  #endif
  if(mapMode)cam=Arsenal::shaken(cam,0);
- collect(cam);Terrain::draw();Details::draw();Furniture::draw();ClutterHouses::draw();Actors::draw();carDraw();
+ collect(cam);double t0=now();Terrain::draw();Details::draw();Furniture::draw();ClutterHouses::draw();Actors::draw();carDraw();Visibility06::other[0]+=now()-t0;
  #ifdef TEST_NATIVE06
  double afterCollect=now();Monitor06::frame.bursts=eventCount;
  #endif
@@ -682,6 +682,8 @@ void play(){
 #include "walk_checks.inc"
 #include "arsenal_checks.inc"
 #include "map_menu_checks.inc"
+#include "city_checks.inc"
+#include "sight_checks.inc"
 extern "C" void mainCRTStartup(){
  initApp();double load=now();isTest=opt("--test")!=nullptr;
  StudioSurface::load();StudioShip::load();Jobs::init();screen();mapMode=ownGame();funCarMode=mapMode;loadCity();if(mapMode){Live::MapVehicles::open();Live::Arsenal::start();}Details::setup();if(!mapMode)ClutterHouses::prepare();Visibility06::prepare();Terrain::init();Phys::init();Actors::init();if(!Render::init())fail("renderer");Type::init();Coach::init();Coach::Street::init();Live::Road::streetSetup();Live::londonCarSeeds();if(!Flight::init())fail("Aircraft data");Audio::init();Flight::reset();Holiday::reset(false);
@@ -795,6 +797,9 @@ extern "C" void mainCRTStartup(){
    FleetQA::waitFrames(3);BellQA::frame(c,"impact");FleetQA::waitFrames(40);BellQA::frame(c,"damage");
   }else{Menu::act(Menu::SUNSET);BellQA::frame(c,"evening");}
  }
+ else if(opt("--map-city"))CityQA::run();
+ else if(opt("--map-sight"))SightQA::run();
+ else if(opt("--old-speed"))CityQA::old();
  else if(opt("--map-check"))BellQA::mapCheck();
  else if(opt("--map-cars"))BellQA::mapCars();
  else if(opt("--map-made"))BellQA::mapMade();

@@ -38,7 +38,7 @@ static void apron(int count){
  V roots[128];int trees=0;
  int walls[3][40]={},n[3]={};
  for(int i=0;i<count;i++){
-  auto& b=boxes[i];V p=b.p;
+  const auto& b=boxes[i];V p=b.p;
   if(p.x<4530||p.x>4950||ab(p.z)>180)continue;
   if((b.flags&2048)&&p.y-.5f*b.s.y<.115f&&trees<128)roots[trees++]=p;
   if(b.flags||b.group||b.rgb!=0x92836c||b.s.x!=4||b.s.z!=2.25f)continue;

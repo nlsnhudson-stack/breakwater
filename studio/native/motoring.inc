@@ -609,8 +609,11 @@ V motorDrive(float dt,float throttle,float side,bool boost,bool parking){
   bool unwind=side*a.steering<0||ab(side)<ab(a.steering)||side*v>0;
   rate*=unwind?1.30f-.18f*high:1.12f-.52f*high;
  }
+ if(mapMode)rate*=1+.3f*Ride::sharp;
  a.steering=approach(a.steering,clamp(side,-1,1),rate*dt);
- float rack=t.lock/(1+.0118f*speed*speed*2.92f/base)+.108f*smooth(7,29,speed);
+ // On a map the wheel keeps more of its lock as the speed rises.
+ const float sharp=mapMode&&!Cars06::bike(t.mesh)?Ride::sharp:0;
+ float rack=t.lock/(1+.0118f*speed*speed*(2.92f-1.45f*sharp)/base)+.108f*smooth(7,29,speed);
  if(Cars06::enabled)rack*=1.07f;
  if(a.steering*v>0)rack+=.32f*smooth(.04f,.37f,ab(v)/mx(speed,4));
  state.steer=a.steering*rack;
@@ -626,7 +629,7 @@ V motorDrive(float dt,float throttle,float side,bool boost,bool parking){
  constexpr float gravity=9.81f;
  float balance=clamp(t.weight-a.accel*t.height/(base*gravity),.245f,.76f);
  a.transfer=clamp(a.sideAccel*t.height/(t.track*gravity),-.73f,.73f);
- float left=.5f+.5f*a.transfer,mu=t.mu*gravity*(1-.105f*a.transfer*a.transfer)*(1+.073f*high);
+ float left=.5f+.5f*a.transfer,mu=t.mu*gravity*(1-.105f*a.transfer*a.transfer)*(1+.073f*high)*(1+.42f*sharp*ab(a.steering));
  for(int i=0;i<4;i++){
   if(Cars06::wheelMask(t.mesh,state.panel.missing)&(1u<<(20+i)))a.grip[i]*=.08f;
   // Lateral weight transfer loads the outside tyres and unloads the inside.
@@ -676,6 +679,13 @@ V motorDrive(float dt,float throttle,float side,bool boost,bool parking){
  const float hang=mapMode&&u>0?Ride::slide(feel,beta,a.steering,command,speed):0;
  turn+=((beta-hang)*(Cars06::enabled?8.6f:7.6f)*sign-a.rate*2.6f*(hang!=0?.35f:1.f))*assist;
  if(a.steering*v>0&&u>0)turn+=a.steering*6.2f*assist;
+ // The nose follows the wheel straight away, but turns no faster than the
+ // tyres can carry the car round, so it holds its line. The handbrake, or a
+ // powerful car kept on the throttle, can still break it loose.
+ if(sharp>0&&u>0){
+  const float most=.94f*cap/mx(4.f,speed),want=clamp(u*tanf(lock)/base,-most,most),loose=mn(1.f,feel.drift)*smooth(.66f,.92f,command)*smooth(.14f,.30f,ab(beta));
+  turn+=sharp*8.f*(want-a.rate)*smooth(3.f,8.f,speed)*(1-a.hand)*(1-loose);
+ }
  // Handbrake turn-in: rotate toward the steering while the rear is loose.
  if(Cars06::enabled&&u>0)turn+=a.steering*a.hand*smooth(6,16,speed)*2.1f;
  if(arcade&&u>0){
@@ -688,7 +698,7 @@ V motorDrive(float dt,float throttle,float side,bool boost,bool parking){
   // arrest excess yaw, with enough lateral slip left to link another turn.
   float catchSlide=smooth(.075f,.26f,ab(beta))*(1-a.hand);
   if(side*v>0||ab(side)<.09f)turn-=a.rate*(hang!=0?.4f:1.93f)*catchSlide;
-  float limit=(bus?.82f:1.65f)-.44f*high;
+  float limit=(bus?.82f+.3f*sharp:1.65f+.55f*sharp)-.44f*high;
   turn-=6.f*(a.rate-clamp(a.rate,-limit,limit));
  }
  turn+=a.pedal*(1-a.hand)*(beta*4.5f*sign-a.rate*.85f);
@@ -861,7 +871,7 @@ static bool londonShove(int id,V shift,int* otherCar=nullptr){
   if(b.p.y+b.s.y*.5f>a.p.y+londonClimb&&solid(b.p,Phys::flat,b.s*.5f))blocked=true;
  });
  query(c,extent,[&](int row){
-  auto& b=boxes[row];
+  const auto& b=boxes[row];
   if(!(b.flags&16384)&&(b.flags&255)!=8&&!Terrain::ignore(row)&&
      ((b.flags&256)||b.p.y+b.s.y*.5f>a.p.y+londonClimb)&&solid(b.p,Phys::flat,b.s*.5f))blocked=true;
  });

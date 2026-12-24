@@ -11,7 +11,7 @@ int checkCuts(){
  fresh();
  int src[9],n=0;float first[9]={};for(int& j:src)j=-1;
  for(int j=0;j<nbox&&n<9;j++){
-  auto& q=boxes[j];int m=materialOf(j);
+  const auto& q=boxes[j];int m=materialOf(j);
   if(U(m)>=9||src[m]>=0||q.group||q.flags&(256|512|2048|4096|16384))continue;
   src[m]=j;++n;
  }

@@ -51,7 +51,7 @@ static void waterway(Lines::Sailing q,float l,float w,float h){
   clear&=Lines::navigable(c.x,c.z);
  }
  query(p,half,[&](int row){
-  auto& b=boxes[row];V d=b.p-p,k=b.s*.5f;
+  const auto& b=boxes[row];V d=b.p-p,k=b.s*.5f;
   if(ab(dot(d,f))>l+ab(f.x)*k.x+ab(f.z)*k.z||
      ab(dot(d,r))>w+ab(r.x)*k.x+ab(r.z)*k.z)return;
   if(clear)logline("AVEN obstruction x=%.2f z=%.2f row=%d owner=%u centre=(%.2f %.2f %.2f) half=(%.2f %.2f %.2f)",q.p.x,q.p.z,row,b.group/100,b.p.x,b.p.y,b.p.z-merseyOrigin.z,k.x,k.y,k.z);

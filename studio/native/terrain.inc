@@ -38,7 +38,7 @@ static V half(const Span& a){return {(a.X-a.x)*.5f,(a.top-a.bottom)*.5f,(a.Z-a.z
 static bool region(const Layer& l,V p,V h){return p.x+h.x>=l.left&&p.x-h.x<l.right&&p.z+h.z>=l.front&&p.z-h.z<l.back;}
 void reset(){
  if(layers.n)memset(altered,0,sizeof altered);
- if(cut)for(int i=0;i<layers.n;i++)cut[layers[i].source>>3]=0;
+ ++worldEdits;if(cut)for(int i=0;i<layers.n;i++)cut[layers[i].source>>3]=0;
  layers.n=spans.n=strikes=0;gradeHash=0;
  indexDirty06=true;
 }
@@ -100,7 +100,7 @@ static int layerFor(int row){
  return -1;
 }
 static float topAt(int row,V p){
- auto& b=boxes[row];float y=b.p.y+b.s.y*.5f;
+ const auto& b=boxes[row];float y=b.p.y+b.s.y*.5f;
  if(!ignore(row))return y;
  int j=layerFor(row);
  if(j>=0)for(int i=layers[j].head;i>=0;i=spans[i].next)if(contains(spans[i],p))return spans[i].top;
@@ -154,7 +154,7 @@ bool ray(V o,V d,float& distance,V& normal){
 static int surface(V p){
  int row=-1;float top=-1.e6f;
  query(p,{.001f,1.24f,.001f},[&](int i){
-  auto& b=boxes[i];
+  const auto& b=boxes[i];
   if(ab(p.x-b.p.x)>b.s.x*.5f||ab(p.z-b.p.z)>b.s.z*.5f)return;
   float y=topAt(i,p);
   if(y>top&&y<=p.y+1.f){top=y;row=i;}
@@ -182,7 +182,7 @@ static bool grade(int row,V from,V path,float depth,bool apply,bool pavement=fal
  Layer source{row,-1,lo.x,lo.z,hi.x,hi.z};
  if(n<0&&apply){
   source.head=spans.add(original);
-  n=layers.add(source);cut[row>>3]|=B(1<<(row&7));
+  n=layers.add(source);++worldEdits;cut[row>>3]|=B(1<<(row&7));
  }
  auto& l=n<0?source:layers[n];int current=l.head;
  if(apply)l.head=-1;
@@ -260,7 +260,7 @@ static float indent06(V previous,V current,float energy,bool aircraft,float radi
  if(ground<0&&aircraft&&energy>=76){
   // Only excavate at the actual current surface, including earlier subsidence.
   query(current,{.001f,1.42f,.001f},[&](int i){
-   auto& b=boxes[i];if(!paved06(b)||ab(topAt(i,current)-current.y)>.041f)return;
+   const auto& b=boxes[i];if(!paved06(b)||ab(topAt(i,current)-current.y)>.041f)return;
    ground=i;pavement=true;
   });
  }
@@ -275,7 +275,7 @@ static float indent06(V previous,V current,float energy,bool aircraft,float radi
  V h=Phys::mag(path)*.5f+V{width,1.56f,width};
  bool changed=false;
  query(mid,h,[&](int row){
-  auto& b=boxes[row];
+  const auto& b=boxes[row];
   // Do not reorder or subdivide collision spans unless this command
   // changes their shape. No-op passes are not in the saved journal.
   bool hard=aircraft&&energy>=76&&(pavement||paved06(b)||radial>0);
@@ -404,7 +404,7 @@ static void cover(float t){
    int original=firstRoot+q;
    if(londonBuried&&(londonBuried[original/8]&(1<<(original%8))))continue;
    #endif
-   auto& b=boxes[firstRoot+q];V v=b.p-camera.eye;float dist=len(v);
+   const auto& b=boxes[firstRoot+q];V v=b.p-camera.eye;float dist=len(v);
    if(dist>=74||!inView(v,.8f,dist*dist))continue;
    float h=b.s.y;V p=b.p-V{0,h*.5f,0};
    if(layers.n&&altered[patchKey(p)]){
@@ -477,7 +477,7 @@ void draw(){
  treesDraw(time);cover(time);
  if(streetView(camera.eye))lawns();
  for(int j=0;j<layers.n;j++){
-  auto& l=layers[j];auto& src=boxes[l.source];
+  auto& l=layers[j];const auto& src=boxes[l.source];
   for(int k=l.head;k>=0;k=spans[k].next){
    auto& a=spans[k];emit({center(a),half(a),a.rgb,src.flags&255,0,0});
   }

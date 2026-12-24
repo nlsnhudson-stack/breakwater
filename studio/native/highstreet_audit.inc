@@ -19,7 +19,7 @@ static int fixtureCheck(int owner,int& physicalCount){
  auto row=[&](int i){return ownerRows[a+i];};
  float base=1.e6f;
  for(int i=0;i<n;i++){
-  auto& b=boxes[row(i)];base=mn(base,b.p.y-b.s.y*.5f);
+  const auto& b=boxes[row(i)];base=mn(base,b.p.y-b.s.y*.5f);
   linked[i]=i;
   if(!physical(row(i))||!(b.flags&street))++invalid;else ++physicalCount;
  }
@@ -45,7 +45,7 @@ static int fixtureCheck(int owner,int& physicalCount){
   if(beside(boxes[row(linked[i])],boxes[row(linked[k])]))add(k);
  }
  if(!grounded||invalid||count!=n){
-  auto& b=boxes[row(linked[count==n?0:count])];
+  const auto& b=boxes[row(linked[count==n?0:count])];
   logline("BELL FIXTURE owner=%d invalid=%d grounded=%d attached=%d/%d row=%.3f,%.3f,%.3f size=%.3f,%.3f,%.3f",
           owner,invalid,int(grounded),count,n,b.p.x,b.p.y,b.p.z,b.s.x,b.s.y,b.s.z);
  }

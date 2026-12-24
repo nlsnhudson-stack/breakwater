@@ -15,7 +15,7 @@ static int apply(const Command& c,bool remember){
  if(nBusy==BUSY)settle(0);
  for(int k=0;k<d.count;k++){
   int from=row(d,k,!shut),to=row(d,k,shut);
-  Phys::dropSupport06(-2-from);removed[from]=1;Phys::anchored[from]=0;
+  Phys::dropSupport06(-2-from);++worldEdits;removed[from]=1;Phys::anchored[from]=0;
   removed[to]=0;veil[to-veilFirst]|=1;
  }
  d.now=shut;d.began=simTick;busy[nBusy++]=c.mode;
@@ -50,13 +50,13 @@ static V leaf(const Door& d){return d.now?d.mid:turned(d,d.mid,d.swing*1.5707963
 static int facing(const User& u){
  if(!streetMode||!n||u.mode!=1)return -1;
  V f=forward(u.yaw);int best=-1;float score=1e9f;
- for(int i=0;i<n;i++){
+ near(u.eye,6,[&](int i){
   const Door& d=all[i];V v=d.hinge-u.eye;
-  if(ab(v.x)>3.2f||ab(v.z)>3.2f||ab(d.mid.y-u.eye.y+.6f)>1.4f)continue;
-  v=leaf(d)-u.eye;v.y=0;float r=len(v);if(r>2.15f)continue;
-  float c=r<.3f?1:dot(v,f)/r;if(c<.5f)continue;
+  if(ab(v.x)>3.2f||ab(v.z)>3.2f||ab(d.mid.y-u.eye.y+.6f)>1.4f)return;
+  v=leaf(d)-u.eye;v.y=0;float r=len(v);if(r>2.15f)return;
+  float c=r<.3f?1:dot(v,f)/r;if(c<.5f)return;
   float s=r+1.8f*(1-c);if(s<score){score=s;best=i;}
- }
+ });
  if(best<0||broken(all[best]))return -1;
  // Not through a wall.
  V to=leaf(all[best]);to.y=mn(to.y+.35f,u.eye.y);V v=to-u.eye;float r=len(v),reach=r;V normal;

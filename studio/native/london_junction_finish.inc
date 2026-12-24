@@ -49,7 +49,7 @@ static void fitMinor(int start){
  }
  if(count!=minor)fail("London minor crossing survey");
  for(int r=0;r<priorRows;r++){
-  const Box& b=boxes[r];
+  const Box& b=boxes.plain[r];
   if((b.flags&16384)||(b.flags&255)==8||b.p.y-.5f*b.s.y>2.06f)continue;
   float top=b.p.y+.5f*b.s.y;
   bool tar=(b.flags&255)==2&&b.rgb==0x454e57;
@@ -89,7 +89,7 @@ static void fitMinor(int start){
    V delta=s.p-sites[0].p;views[v].eye+=delta;views[v].aim+=delta;
   }
   for(int j=0;j<s.count;j++){
-   Box& b=boxes[s.retired[j]];if(b.p.y>.19f)b.p.y-=.068f;
+   Box& b=boxes.plain[s.retired[j]];if(b.p.y>.19f)b.p.y-=.068f;
   }
   for(int j=0;j<s.n;j++){
    Box& b=out[read+j];b.p.y+=.0065f;b.s.y+=.013f;
@@ -116,7 +116,7 @@ static void apply(int start){
  }
  int centres=0,edges=0,repaint=0;
  for(int r=0;r<sourceCount;r++){
-  Box& b=boxes[r];
+  Box& b=boxes.plain[r];
   if(b.group||(b.flags&255)!=2||b.p.y<.08f||b.p.y>.245f)continue;
   float top=b.p.y+.5f*b.s.y;
   bool road=b.rgb==0x454e57&&b.s.y>.03f&&top<.24f;

@@ -20,6 +20,7 @@ static U* tapers;
 static U* londonTapers;static int* londonKeys;
 #endif
 U taper(int row){
+ if(mapMode)return World::taper(row);
 #ifdef LONDON_BOROUGHS
  if(row>=londonBase&&row-londonBase<londonRows)return londonTapers[row-londonBase];
 #endif
@@ -29,6 +30,7 @@ U taper(int row){
 // own chair. Nested chairs use their own key, separate from the table.
 static int* furnitureKeys;
 static int furnitureKey(int row){
+ if(mapMode)return World::item(row);
 #ifdef LONDON_BOROUGHS
  if(row>=londonBase&&row-londonBase<londonRows)return londonKeys[row-londonBase];
 #endif
@@ -247,6 +249,7 @@ int extra(){
 }
 void append(int first,V origin){
  siteOrigin=origin;firstRow=first;built=length;
+ if(mapMode){World::expand(first);fixture=int(World::head.owners);return;}
  if(tapers)dealloc(tapers);
  tapers=(U*)alloc(built*sizeof(U));
  if(furnitureKeys)dealloc(furnitureKeys);
@@ -255,8 +258,7 @@ void append(int first,V origin){
  
  out=boxes+first;length=0;
  static_assert(sizeof(Box)==36);
- if(mapMode){World::expand(first,out,tapers,furnitureKeys);length=built;fixture=int(World::head.owners);}
- else if(studioCount){
+ if(studioCount){
   H f=openStudio();int n;
   if(!get(f,&n,4)||n!=built||!get(f,out,36*n)||!get(f,tapers,4*n)||!get(f,furnitureKeys,4*n))fail("Studio read");
   if(GetFileSize(f,nullptr)>U(4+44*n))Doors::load(f,first,n);

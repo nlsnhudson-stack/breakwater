@@ -23,7 +23,7 @@ static void clutter(){
    char file[48];sprintf(file,"prop-%02d",i);
    V low=at,high=at;
    for(int k=interval.begin;k<interval.end;k++){
-    auto& part=boxes[k];
+    const auto& part=boxes[k];
     V lo=part.p-part.s*.5f,hi=part.p+part.s*.5f;
     low={mn(low.x,lo.x),mn(low.y,lo.y),mn(low.z,lo.z)};
     high={mx(high.x,hi.x),mx(high.y,hi.y),mx(high.z,hi.z)};
@@ -204,7 +204,7 @@ static Camera vista(int n){
  auto a=sample[n];auto f=a.f;
  float height=0;
  for(int i=ownerStart[a.owner];i<ownerStart[a.owner+1];++i){
-  auto& b=boxes[ownerRows[i]];height=mx(height,b.p.y+.5f*b.s.y-f.o.y);
+  const auto& b=boxes[ownerRows[i]];height=mx(height,b.p.y+.5f*b.s.y-f.o.y);
  }
  float d=mn(19.f,mx(12.f,height*1.06f)),up=height*.38f;
  if(n>=40){d=mx(36.f,height);up=height*.55f;}
@@ -215,7 +215,7 @@ static Camera vista(int n){
   V forward=f.at(0,0,1)-f.o;
   float lo=1.55f,hi=-1.55f;
   for(int i=ownerStart[a.owner];i<ownerStart[a.owner+1];i++){
-   auto& b=boxes[ownerRows[i]];V q=b.p-eye,k=ext(b);
+   const auto& b=boxes[ownerRows[i]];V q=b.p-eye,k=ext(b);
    float z=dot(q,forward)-ab(forward.x)*k.x-ab(forward.z)*k.z;
    if(z<.01f)continue;
    lo=mn(lo,atan2f(q.y-k.y,z));hi=mx(hi,atan2f(q.y+k.y,z));
@@ -224,7 +224,7 @@ static Camera vista(int n){
   auto view=look(eye,eye+forward*(20*cosf(pitch))+V{0,20*sinf(pitch),0});
   float fit=.37f;
   for(int i=ownerStart[a.owner];i<ownerStart[a.owner+1];i++){
-   auto& b=boxes[ownerRows[i]];V q=b.p-eye,k=ext(b);
+   const auto& b=boxes[ownerRows[i]];V q=b.p-eye,k=ext(b);
    for(int c=0;c<8;c++){
     V v=q+V{c&1?k.x:-k.x,c&2?k.y:-k.y,c&4?k.z:-k.z};
     float z=dot(v,view.dir);if(z<.01f)continue;

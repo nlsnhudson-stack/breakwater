@@ -44,7 +44,7 @@ const isBike=i=>i>=25,tractor=20
 const horses=7,mph=2.23694
 export const settings={
  weight:['Weight / tonnes',.05,40,.05],power:['Power / hp',2,3000,5],top:['Top speed / mph',8,300,1],grip:['Grip',.5,3.2,.05],steer:['Steering',.4,2.2,.05],strong:['Strength',.2,10,.1],
- soft:['Soft springs',.3,3,.1],bounce:['Bounce',.3,2,.1],lean:['Body lean',0,2,.1],drift:['Drift',0,2,.1],
+ soft:['Soft springs',.3,3,.1],bounce:['Bounce',.3,2,.1],lean:['Body lean (1 = level)',0,2,.1],drift:['Drift',0,2,.1],
  front:['Front axle ahead / m',.2,10,.05],rear:['Rear axle behind / m',.2,10,.05],track:['Between the wheels / m',.1,5.6,.05],size:['Front wheels across / m',.32,2.7,.02],sizeBack:['Rear wheels across / m',.32,2.7,.02],tyre:['Tyre width',.4,3,.1],
  rise:['Body height / m',-.6,3,.05],seat:['Driver forward / m',-10,10,.05],lift:['Driver up / m',-1.5,4,.05]}
 export function standard(i){

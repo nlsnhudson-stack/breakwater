@@ -16,7 +16,7 @@ static void survey(int n){
  // over public footways, grassland outside a plot, tracks, paths or water.
  Infill::plan=make<B>(Infill::width*Infill::width);
  for(int r=0;r<n;r++){
-  auto &b=boxes[r];V p=b.p,h=ext(b);float top=p.y+h.y;
+  const auto& b=boxes[r];V p=b.p,h=ext(b);float top=p.y+h.y;
   if(p.y-h.y>6.9f||top<-.001f||ab(p.x)-h.x>3988||ab(p.z)-h.z>3598)continue;
   if(b.flags&16384)continue;
   if(!b.group&&b.flags==1&&top<.097f){

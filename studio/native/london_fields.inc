@@ -682,7 +682,7 @@ static void generate(int end){
  Plot plots[count]={};
  for(int i=0;i<count;i++)plots[i].init(i);
  for(int r=0;r<end;r++){
-  const Box& b=boxes[r];V p=b.p,h=ext(b);
+  const Box& b=boxes.plain[r];V p=b.p,h=ext(b);
   if(b.flags&16384||p.y+h.y<-.01f||p.y-h.y>16||(ab(p.x)<2000&&p.z> -2600))continue;
   bool turf=!b.group&&b.flags==1&&b.rgb==0x7a9451;
   if(!turf&&p.y+h.y<.392f&&!b.group&&(b.flags&255)!=2)continue;
@@ -708,7 +708,7 @@ static void generate(int end){
   for(auto& e:m.edge)e=-100;
  }
  for(int r=0;r<sourceCount;r++){
-  auto& b=boxes[r];
+  auto& b=boxes.plain[r];
   if(b.group||(b.flags&16384)||(b.flags&255)!=2||b.s.y<.04f)continue;
   float y=b.p.y+b.s.y*.5f;if(y<.12f||y>.31f)continue;
   V h=ext(b);
@@ -736,7 +736,7 @@ static void generate(int end){
  }
  int dropped=0;
  for(int r=0;r<sourceCount;r++){
-  auto& b=boxes[r];
+  auto& b=boxes.plain[r];
   if(b.group||!(b.flags&1024)||(b.flags&16384)||(b.flags&255)==2||b.s.x>9||b.s.z>9)continue;
   float y=b.p.y+.5f*b.s.y;if(y<.222f||y>.356f)continue;
   for(auto& m:mouths)if(m.fitted&&m.onDrive(b)){
@@ -744,8 +744,8 @@ static void generate(int end){
   }
  }
  logline("LONDON FARM dropped kerb pieces=%d",dropped);
- for(int i=0;i<sourceCount;i++)if(boxes[i].flags&16384){
-  V p=boxes[i].p;if(ab(p.x)<2000&&p.z> -2600)continue;
+ for(int i=0;i<sourceCount;i++)if(boxes.plain[i].flags&16384){
+  V p=boxes.plain[i].p;if(ab(p.x)<2000&&p.z> -2600)continue;
   for(auto& a:plots){
    V d=p-a.f.o;
    int x=fl(d.x*a.f.dx+d.z*a.f.dz),z=fl(d.x*a.f.dz-d.z*a.f.dx);

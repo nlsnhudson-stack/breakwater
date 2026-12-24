@@ -23,7 +23,7 @@ static int air(){
   auto& b=bodies[i];
   if(b.pinned)islands[island(i)]=bodies.n;
   localQuery(b.p,b.ext+pad,[&](int row){
-   auto& s=boxes[row];V n;float dep;
+   const auto& s=boxes[row];V n;float dep;
    for(int k=b.first;k>=0;k=parts[k].next){
     auto& m=parts[k];V d=world(b,m)-s.p;
     if(intersect(d,b.r,m.h,flat,s.s*.5f+pad,n,dep)){islands[island(i)]=bodies.n;break;}
@@ -50,7 +50,7 @@ static int air(){
  }
  int missing=0;for(int i=0;i<bodies.n;i++)if(island(i)!=bodies.n){
   auto& b=bodies[i];if(missing<10)logline("airborne %d %.2f %.2f %.2f anchor=%d drift=%.3f",i,b.p.x,b.p.y,b.p.z,b.anchor,b.anchor<0?0.:len(bodies[b.anchor].p-b.restPoint));
-  if(missing<3&&b.anchor<-1){auto& src=boxes[-b.anchor-2];logline("static %.3f %.3f %.3f size %.3f %.3f %.3f flags %d removed=%d",src.p.x,src.p.y,src.p.z,src.s.x,src.s.y,src.s.z,src.flags,int(removed[-b.anchor-2]));}
+  if(missing<3&&b.anchor<-1){const auto& src=boxes[-b.anchor-2];logline("static %.3f %.3f %.3f size %.3f %.3f %.3f flags %d removed=%d",src.p.x,src.p.y,src.p.z,src.s.x,src.s.y,src.s.z,src.flags,int(removed[-b.anchor-2]));}
   missing++;
  }
  return missing;

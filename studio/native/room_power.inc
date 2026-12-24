@@ -55,7 +55,8 @@ static bool fills(V light,int row){
  return open;
 }
 static void repaint(int row,bool dark){
- U& ink=boxes[row].rgb;ink=(ink&~cutBits)|(dark?darkPane:0u);
+ if(!boxes.plain)Copies::shade(row,dark?darkPane:0u);
+ else{U& ink=boxes.plain[row].rgb;ink=(ink&~cutBits)|(dark?darkPane:0u);}
  // Rebuild only the resident page which holds this pane.
  using namespace Visibility06::StreetPages;
  if(table){auto& c=table[pageOf(boxes[row].p)];c.merge=!Merge06::enabled;}

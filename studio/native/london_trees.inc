@@ -84,7 +84,7 @@ static void prepare(){
  current=0;next=-1;
  if(!londonBase||sourceCount!=9689587)return;
  for(int i=0;i<count;i++){
-  const auto& m=moves[i];const Box& b=boxes[root(i)];
+  const auto& m=moves[i];const Box& b=boxes.plain[root(i)];
   if(b.flags!=2054||ab(b.p.x-m.trunkX)>.02f||ab(b.p.z-m.trunkZ)>.02f)return;
  }
  next=root(0);
@@ -92,7 +92,7 @@ static void prepare(){
 // Called for the affected rows only, immediately after their original
 // geometry has entered the digest and before the grid and page counts.
 static void publish(int r){
- boxes[r].p+=moves[current].shift;
+ boxes.plain[r].p+=moves[current].shift;
  if(++next==root(current)+stride)next=++current<count?root(current):-1;
 }
 // Test the entire terrain inventory, including against generated streets.
@@ -101,10 +101,10 @@ static void audit(int trees){
  int overlaps=0,blocked=0,paths=0;
  for(int i=0;i<trees;i++){
   int row=first+i*stride;
-  auto& b=boxes[row];V h=b.s*.5f,p=b.p;p.y-=h.y;
+  auto& b=boxes.plain[row];V h=b.s*.5f,p=b.p;p.y-=h.y;
   bool hit=false;
   query(p+V{0,.5f,0},{5.f,1.f,5.f},[&](int r){
-   const Box& a=boxes[r];
+   const Box& a=boxes.plain[r];
    if(hit||a.s.y<=.03f||mn(a.s.x,a.s.z)<.3f)return;
    bool park=r<sourceCount&&!a.group&&(a.rgb==0xc9b899||a.rgb==0xd1be98||a.rgb==0x427e89);
    // Airport aprons, planted parking forecourts and sports yards are
@@ -123,12 +123,12 @@ static void audit(int trees){
   });
  }
  for(int j=0;j<count;j++){
-  int trunk=root(j);auto& b=boxes[trunk];
+  int trunk=root(j);auto& b=boxes.plain[trunk];
   V p=b.p;p.y-=b.s.y*.5f;
   bool grounded=false;
   query(p+V{0,1,0},{.63f,1.08f,.63f},[&](int r){
    if(r>=trunk&&r<trunk+stride)return;
-   auto& a=boxes[r];float top=a.p.y+a.s.y*.5f;
+   auto& a=boxes.plain[r];float top=a.p.y+a.s.y*.5f;
    if((a.flags&255)==1&&ab(top-p.y)<.01f)grounded=true;
    else if(top>p.y+.03f&&(a.flags&255)!=8){
     logline("LONDON TREES obstruction tree=%d row=%d",moves[j].tree,r);blocked++;

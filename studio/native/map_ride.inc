@@ -2,7 +2,10 @@
 // slides that hold on the throttle, and a launch that suits the weight.
 // Bell Street, Haven and London never come here.
 namespace Ride {
-struct Feel {float spring,damp,lean,leanCap,dive,diveCap,launch,fade,drift;};
+// roll is how firmly leaning settles: about 1 comes back without rocking.
+struct Feel {float spring,damp,lean,leanCap,dive,diveCap,launch,fade,drift,roll;};
+// How much more a car turns than it would on a real road. 0 is the old way.
+static float sharp=1;
 constexpr float fall=13.f;
 static float climb,impact;static int air;
 // The checks lay humps and debris under a car that stays put.
@@ -13,15 +16,18 @@ static Feel feel(const Type& t){
  int d=Cars06::design(t.mesh),m=Cars06::mersey(t.mesh)?Cars06::model(t.mesh):-1;auto& p=Coach::Street::plan(t.mesh);
  const bool sport=sporty(t.mesh),bike=Cars06::bike(t.mesh),rough=d==Cars06::Pickup||d==Cars06::FourByFour||d==Cars06::Tractor||p.radius>.6f;
  const float heft=smooth(1.6f,6.f,mass(t.mesh));
- Feel f={10.4f-3.8f*heft,.66f,2.1f-.7f*heft,mn(.135f,.15f/p.w),.047f,mn(.085f,.25f/p.l),1.02f-.40f*heft,.52f,.62f-.40f*heft};
- if(sport){f.spring=13.2f;f.damp=.88f;f.lean=1.15f;f.leanCap=.06f;f.dive=.032f;f.diveCap=.05f;f.launch=1.12f;f.fade=.40f;f.drift=.95f;}
- else if(rough){f.spring-=2.1f;f.damp=.5f;f.lean=2.5f;f.leanCap=mn(.17f,.18f/p.w);f.diveCap=.11f;f.drift=.8f-.4f*heft;}
+ Feel f={10.4f-3.8f*heft,.66f,0,0,0,0,1.02f-.40f*heft,.52f,.62f-.40f*heft,1.15f};
+ if(sport){f.spring=13.2f;f.damp=.88f;f.launch=1.12f;f.fade=.40f;f.drift=.95f;}
+ else if(rough){f.spring-=2.1f;f.damp=.5f;f.drift=.8f-.4f*heft;}
  if(d==Cars06::Police)f.drift=.8f;
  if(bike){f.spring=11;f.damp=.9f;f.lean=-3.6f;f.leanCap=.36f;f.dive=.035f;f.diveCap=.07f;f.drift=.3f;}
  const float* own=m>=0?Cars06::ride[m]:nullptr;
  if(own&&own[0]>0){
-  f.spring=clamp(f.spring/__builtin_sqrtf(own[0]),4.5f,26.f);f.damp=clamp(f.damp/own[1],.24f,2.2f);
-  f.lean*=own[2];f.leanCap=mn(bike?.42f:.2f,f.leanCap*own[2]);f.dive*=own[2];f.diveCap=mn(.17f,f.diveCap*own[2]);f.drift=mn(1.5f,f.drift*own[3]);
+  f.spring=clamp(f.spring/__builtin_sqrtf(own[0]),4.5f,26.f);f.damp=clamp(f.damp/own[1],.24f,2.2f);f.roll=clamp(f.roll/own[1],.5f,2.2f);
+  // Bodies stay level. A vehicle made in Studio can be given some lean.
+  if(bike){f.lean*=own[2];f.leanCap=mn(.42f,f.leanCap*own[2]);f.dive*=own[2];f.diveCap=mn(.17f,f.diveCap*own[2]);}
+  else if(own[2]>1){const float k=own[2]-1;f.lean=2.f*k;f.leanCap=mn(.135f,.15f/p.w)*k;f.dive=.047f*k;f.diveCap=mn(.085f,.25f/p.l)*k;}
+f.drift=mn(1.5f,f.drift*own[3]);
  }
  return f;
 }

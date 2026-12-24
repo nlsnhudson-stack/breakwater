@@ -10,7 +10,7 @@ static void transfers(){
  for(int j=0;j<count;j++){
   auto rows=P::rows(P::O::parkingBays[j].owner);
   if(!P::driverData(j,foot,dir,kind,paint))fail("London fixture metadata");
-  auto& base=boxes[rows.first];
+  const auto& base=boxes[rows.first];
   float bottom=base.p.y;
   for(int i=rows.first;i<rows.end;i++)bottom=mn(bottom,boxes[i].p.y-boxes[i].s.y*.5f);
   if(ab(foot.y-bottom)>.002f||ab(dot(dir,dir)-1)>.001f||

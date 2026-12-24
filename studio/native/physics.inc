@@ -79,7 +79,7 @@ struct LandingSound {
 };
 static LandingSound landings[16];
 static bool trackLandings;
-static B lost[OWNER_MAX],touched[OWNER_MAX];
+static B lost[OWNER_MAX],touched[OWNER_MAX],opened[OWNER_MAX];
 static int pending[OWNER_MAX],npending;
 static float delta;
 static int frame;
@@ -106,7 +106,7 @@ void reset(){
  invalidate();resetCuts();resetStructure();
  __builtin_memset(landings,0,sizeof landings);
  bodies.n=parts.n=fronts.n=answers.n=npending=frame=0;
- for(int i=0;i<OWNER_MAX;i++)lost[i]=touched[i]=0;
+ for(int i=0;i<OWNER_MAX;i++)lost[i]=touched[i]=opened[i]=0;
  carvings=contacts=towers=0;updateCounts();
 }
 void init(){
@@ -117,7 +117,7 @@ void init(){
  links06.need(32768);changes06.need(32768);
 }
 static int body(int row,bool fixed){
- auto& src=boxes[row];
+ const auto& src=boxes[row];
  Rigid b{};b.first=-1;b.base=row;b.owner=src.group/100;b.story=src.group%100;
  b.r=flat;b.anchor=-1;b.pinned=fixed;b.asleep=fixed;
  b.center={1e7f,1e7f,1e7f};b.half=-b.center;
@@ -149,7 +149,10 @@ static void impulse(int id,V point,V dir,float radius){
  b.roll+=(noise(key+4)-.5f)*6.4f;
  b.pinned=b.asleep=b.core=false;b.rest=b.quiet=b.friction=0;b.anchor=-1;
 }
+// A building or object with something knocked out of it.
+static bool broken(int owner){return owner>0&&owner<OWNER_MAX&&opened[owner];}
 static void damage(int owner){
+ if(owner>0&&owner<OWNER_MAX)opened[owner]=1;
  if(owner>0&&owner<OWNER_MAX&&!touched[owner]){pending[npending++]=owner;touched[owner]=1;}
 }
 namespace StreetBreak {
@@ -167,7 +170,7 @@ static bool source(int row){
  #endif
 }
 static bool building(int owner){return (streetMode||active)&&((owner>=63000&&owner<63100)||(owner>=70000&&owner<95000));}
-static bool fixture(int owner){return (streetMode||active)&&((owner>63100&&owner<70000)||(owner>95000&&owner<170000));}
+static bool fixture(int owner){return (streetMode||active)&&((owner>63100&&owner<70000)||(owner>95000&&owner<(mapMode?OWNER_MAX:170000)));}
 static int takeDown(int owner);
 static void markFixture(int owner);
 static void reset();
@@ -236,7 +239,7 @@ int impact(V point,float radius,V velocity,float energy,int mode){
  #ifdef STREET_KIT
  changes+=Streets::release(bodies,noPins06,[&](int row,int index){
   if(index<0){
-   dropSupport06(-2-row);removed[row]=1;anchored[row]=0;
+   ++worldEdits;dropSupport06(-2-row);removed[row]=1;anchored[row]=0;
    const Box& b=boxes[row];index=body(row,false);
    attach(index,b.p,b.s*.5f,row);seal(index);
   }else anchored[row]=mx(0.f,anchored[row]-8.f*volume(bodies[index].half));

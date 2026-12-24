@@ -5,14 +5,17 @@
 namespace Live { extern int simTick,numEdits; extern bool split; }
 namespace Render { extern float daylight; }
 #endif
+namespace Phys {static bool broken(int owner);}
 namespace Visibility06 {
 // Keep all eight projection bits without limiting a shared world to 16M rows.
-constexpr U RowMask=0x7fffffffu;
+constexpr U RowMask=0x7fffffffu,Indoors=0x80000000u;
+// Window glass is solid to look at from 119 m.
+constexpr float glassShut=125.f;
 static B* rowRank;
 constexpr int groupSide=8, groups=RC/groupSide, layers=12;
 struct Group { V center;float radius;int first,end; };
 struct Tile { V center;float radius;int key;U head; };
-struct Task { int key,count,start; int band; bool cached; };
+struct Task { int key,count,start; int band; bool cached; int base; };
 struct History { V eye,dir,velocity,turn;int tick;U frame; };
 struct Demand { int count[2]; U frame[2]; };
 struct View {
@@ -29,7 +32,14 @@ static Group region[groups*(RZ/groupSide)];
 static Tile* tiles;
 static Demand* visits;
 static Task* tasks;
-static U* scratch;
+// This frame's chosen rows, one page after another. Room is taken as needed.
+static U* scratch;static Q scratchRoom;
+static void needScratch(Q rows){
+ Q bytes=(rows*4+0xffffff)&~Q(0xffffff),most=(Q(renderCount)*4+0x1ffffff)&~Q(0xffffff);
+ if(bytes>most)bytes=most;if(bytes<=scratchRoom)return;
+ if(!VirtualAlloc((B*)scratch+scratchRoom,bytes-scratchRoom,0x1000,4))fail("Row selection");
+ scratchRoom=bytes;
+}
 static B* retained;
 static int tileN,regionN,taskN,shadowEnd,wideEnd,skylineCount;
 static float reach2[256];
@@ -61,6 +71,7 @@ static U rank(int r){
   }
  }
  float face=__builtin_sqrtf(a*second);
+ if(mapMode&&World::indoors(r))return U(__builtin_sqrtf(8.f*clamp(15.f+450.f*(face*.925f+a*.075f),30.f,240.f))+.5f);
  float size=face*.925f+a*.075f;
  float range;
  if(room){
@@ -82,6 +93,8 @@ static U rank(int r){
 // Stable counting sort. No job ever writes to another page's rows. The same
 // workspace becomes the per-view compaction buffer after the launch barrier.
 static void order(int from,int end){
+ int widest=0;for(int i=from;i<end;i++)widest=pages[tiles[i].key].n>widest?pages[tiles[i].key].n:widest;
+ U* hold=make<U>(widest);
  for(int i=from;i<end;i++){
   Tile& tile=tiles[i];const Page& p=pages[tile.key];
   int counts[256]={};
@@ -91,10 +104,14 @@ static void order(int from,int end){
   }
   int offset=0;
   for(int k=255;k>=0;k--){int n=counts[k];counts[k]=offset;offset+=n;}
-  for(int j=0;j<p.n;j++)scratch[p.start+counts[rowRank[rows[j]]]++]=rows[j];
-  memcpy(rows,scratch+p.start,sizeof(U)*p.n);
-  tile.head=rowRank[rows[0]];
+  for(int j=0;j<p.n;j++)hold[counts[rowRank[rows[j]]]++]=rows[j];
+  memcpy(rows,hold,sizeof(U)*p.n);
+  if(mapMode)for(int j=0;j<p.n;j++)if(World::indoors(int(rows[j])))rows[j]|=Indoors;
+  tile.head=rowRank[rows[0]&RowMask];
+  int solid=0;while(solid<p.n&&rowRank[rows[solid]&RowMask]==255)++solid;
+  __atomic_fetch_add(&skylineCount,solid,__ATOMIC_RELAXED);
  }
+ dealloc(hold);
 }
 #include "street_pages.inc"
 void prepare(){
@@ -107,7 +124,7 @@ void prepare(){
  for(int k=0;k<RP;k++)active+=pages[k].n!=0;
  tiles=make<Tile>(active);tasks=make<Task>(active);
  visits=make<Demand>(RP);
- rowRank=make<B>(nbox);scratch=make<U>(renderCount);retained=make<B>(renderCount);
+ rowRank=make<B>(nbox);scratch=(U*)VirtualAlloc(nullptr,(Q(renderCount)*4+0x1ffffff)&~Q(0xffffff),0x2000,4);if(!scratch)fail("Row selection");retained=make<B>(renderCount);
  visible=make<Draw>(MAX_DRAW);
  for(int gz=0;gz<RZ/groupSide;gz++)for(int gx=0;gx<groups;gx++){
   int first=tileN;
@@ -125,8 +142,7 @@ void prepare(){
  }
  parallel(tileN,16,order);
  StreetPages::prepare();
- for(int i=0;i<renderCount;i++)skylineCount+=rowRank[renderRows[i]]==255;
- Merge06::analyse(renderRows,renderCount);
+ if(!mapMode)Merge06::analyse(renderRows,renderCount);
  logline("VIS06 prepare regions=%d pages=%d rows=%d permanent=%d ms=%.2f",
    regionN,tileN,renderCount,skylineCount,(now()-start)*1000);
 }
@@ -219,6 +235,7 @@ static void gather(){
  bool bell=streetView(camera.eye);
  bool underground=portalCull&&merseyMode&&!Live::numEdits&&camera.eye.y< -2.8f&&camera.eye.y> -7.4f&&
   ab(camera.eye.x+302.f)<9.8f&&ab(camera.eye.z-merseyOrigin.z-240)<2150;
+ Sight::begin(view.channel);
  StreetPages::trim();++StreetPages::stamp;taskN=0;Stream06::detailedTiles=Stream06::silhouetteTiles=0;
  float scale=view.focal*1.16f;
  for(int k=0;k<regionN;k++){
@@ -241,6 +258,12 @@ static void gather(){
    if(Stream06::enabled){if(closest<=420.f)++Stream06::detailedTiles;else ++Stream06::silhouetteTiles;}
    if(closest*closest>reach2[tile.head]*reachScale*reachScale)continue;
    bool caster=closest>76&&!frustum(d,r,depth);
+   // Lamps within 30 m light the street whether they are in sight or not.
+   if(!caster&&closest>34.f&&Sight::hidden(pages[tile.key].lo,pages[tile.key].hi)){
+    if(bell&&Stream06::enabled&&closest<=138.f)StreetPages::later(tile.key,closest);
+    if(closest<=view.casterDistance&&castsIntoView(d,r,pages[tile.key].hi.y))tasks[taskN++]={tile.key,-3,0,layer(closest),false,0};
+    continue;
+   }
    if(caster&&(closest>view.casterDistance||!castsIntoView(d,r,pages[tile.key].hi.y))){
     // A sliding guard band on the outside of the live frustum. Pre-touch
     // the sorted working sets for impending turns without submitting them.
@@ -248,7 +271,7 @@ static void gather(){
     if(closest<lead&&dot(future,view.turn)>-r&&view.prepareCount<64){
      const Page& p=pages[tile.key];
      __builtin_prefetch(renderRows+p.start,0,2);
-     __builtin_prefetch(boxes+(renderRows[p.start]&RowMask),0,2);
+     if(boxes.plain)__builtin_prefetch(boxes+(renderRows[p.start]&RowMask),0,2);
      ++view.prepareCount;
     }
     continue;
@@ -258,12 +281,13 @@ static void gather(){
    int band=layer(closest);
    // Negative count tells the worker that the whole page is in view.
    bool full=fullTile(d,r,depth)||sq<(76-r)*(76-r)&&r<=76;
-   Task& task=tasks[taskN++];task={tile.key,caster?-2:full?-1:0,0,band,false};
+   Task& task=tasks[taskN++];task={tile.key,caster?-2:full?-1:0,0,band,false,0};
    // Always submit every near row. A fast vehicle can cross a page in
    // either direction with no missing frame while residency catches up.
-   if(bell&&Stream06::enabled&&closest<=138.f)StreetPages::acquire(task);
+   if(bell&&Stream06::enabled&&closest<=138.f)StreetPages::want(taskN-1,closest);
   }
  }
+ StreetPages::acquireAll();
 }
 // Compact independent row ranges. Hysteresis applies only to rows actually
 // eligible at the preceding frame in this view. Stale page bits cannot keep
@@ -274,7 +298,7 @@ static void selectRows(int from,int end){
  for(int k=from;k<end;k++){
   Task& t=tasks[k];if(t.cached)continue;const Page& p=pages[t.key];Demand& old=visits[t.key];
   int prior=!view.jumped&&old.frame[channel]+1==view.frame?old.count[channel]:0;
-  bool full=t.count==-1,shadowOnly=t.count==-2;
+  bool full=t.count==-1,behind=t.count==-3,shadowOnly=t.count==-2||behind;
   int n=0,at=0;
   float centerDist=len(p.center-camera.eye);
   float nearD=mx(0,centerDist-p.radius);
@@ -282,18 +306,19 @@ static void selectRows(int from,int end){
   float hi=(centerDist+p.radius)*(centerDist+p.radius)/focal2;
   for(;at<p.n;at++){
    int source=p.start+at;U entry=renderRows[source];int r=int(entry&RowMask);
-   float threshold=reach2[rowRank[entry]];if(threshold<lo)break;
+   float threshold=reach2[rowRank[r]];if(threshold<lo)break;
    if(removed[r]||Doors::veiled(r))continue;
    #ifdef LONDON_PLUS
    if((r<detailRows&&Details::hidden[r])||Terrain::hide(r,camera.eye))continue;
    #endif
    const Box& b=boxes[r];
+   if(entry&Indoors){V d=b.p-camera.eye;if(dot(d,d)>glassShut*glassShut&&!Phys::broken(int(b.group/100)))continue;}
    if(threshold<hi||!full||(b.flags&(512|8192))){
     V delta=b.p-camera.eye;
     float sq=dot(delta,delta);
     if((b.flags&(512|8192))&&ab(delta.y)>23.f&&sq>78.f*78.f)continue;
-    if(!full&&sq>76*76){
-     if(shadowOnly&&(b.flags&(512|8192)))continue;
+    if(!full&&(behind||sq>76*76)){
+     if(shadowOnly&&((b.flags&(512|8192))||(entry&Indoors)))continue;
      float radius=len(ext(b));
      if(shadowOnly||!frustum(delta,radius,dot(delta,camera.dir))){
       if((b.flags&(512|8192))||(b.flags&255)==5||radius<.85f||
@@ -312,7 +337,7 @@ static void selectRows(int from,int end){
    }
    // Only rows close to their projected cutoff need a history bit.
    if(threshold<hi*1.35f)retained[source]|=mask;
-   scratch[p.start+n++]=r;
+   scratch[t.base+n++]=r;
   }
   old.count[channel]=at;old.frame[channel]=view.frame;t.count=n;
  }
@@ -326,7 +351,7 @@ static void selectRows(int from,int end){
 static void mergeTasks(int from,int end){
  if(!Merge06::enabled||!Merge06::runs)return;
  for(int k=from;k<end;k++){
-  Task& t=tasks[k];if(t.cached)continue;int read=pages[t.key].start;
+  Task& t=tasks[k];if(t.cached)continue;int read=t.base;
   int write=0;
   for(int i=0;i<t.count;){
    int r=int(scratch[read+i]);
@@ -360,9 +385,11 @@ static void mergeTasks(int from,int end){
 }
 static void submit(int from,int end){
  for(int k=from;k<end;k++){
-  Task& t=tasks[k];int read=pages[t.key].start;
+  Task& t=tasks[k];int read=t.base;
   if(t.cached){
    int n=t.start+t.count>MAX_DRAW?MAX_DRAW-t.start:t.count;
+   // The rest is on the graphics card already.
+   if(mapMode&&n>StreetPages::table[t.key].foliage)n=StreetPages::table[t.key].foliage;
    if(n>0)memcpy(visible+t.start,StreetPages::table[t.key].stream,n*sizeof(Draw));
    continue;
   }
@@ -384,9 +411,14 @@ static void submit(int from,int end){
   }
  }
 }
+static double other[6]; // extras, sun and lights, window scan, sending, casting, rest
+static double spent[5]; // choosing pages, rows, merging, copying; frames
 static void resolve(int channel){
- predict(channel);gather();
- parallel(taskN,10,selectRows);
+ double t0=now();predict(channel);gather();
+ Q chosen=0;for(int k=0;k<taskN;k++)if(!tasks[k].cached){tasks[k].base=int(chosen);chosen+=pages[tasks[k].key].n;}
+ needScratch(chosen);
+ double t1=now();parallel(taskN,10,selectRows);
+ double t2=now();
  parallel(taskN,10,mergeTasks);
  int offset[layers+1]={};
  for(int k=0;k<taskN;k++)offset[tasks[k].band]+=tasks[k].count;
@@ -403,7 +435,8 @@ static void resolve(int channel){
   if(shadowEnd>submitted)shadowEnd=submitted;
  }
  staticCount=submitted;
- parallel(taskN,10,submit);
+ double t3=now();parallel(taskN,10,submit);
+ spent[0]+=t1-t0;spent[1]+=t2-t1;spent[2]+=t3-t2;spent[3]+=now()-t3;spent[4]+=1;
 }
 }
 #include "room_power.inc"
@@ -432,7 +465,7 @@ template<class F>void nearStatics06(F fn){
    for(int j=0;j<cache.foliage;++j)fn(cache.leaves[j].row,t.start+cache.leaves[j].offset);
    continue;
   }
-  int start=pages[t.key].start;
+  int start=t.base;
   for(int i=0;i<t.count;i++){
    U entry=scratch[start+i];
    if(Merge06::isMarker(entry)){

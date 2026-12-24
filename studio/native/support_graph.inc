@@ -13,7 +13,7 @@ static int disconnected(){
    bool supported=false;
    query(p,h,[&](int row){
     if(supported||Terrain::ignore(row))return;
-    auto& s=boxes[row];V normal;float depth;
+    const auto& s=boxes[row];V normal;float depth;
     supported=intersect(p-s.p,b.r,a.h+skin,flat,s.s*.5f,normal,depth);
    });
    // Ignored London rows were physically replaced by terrain spans.

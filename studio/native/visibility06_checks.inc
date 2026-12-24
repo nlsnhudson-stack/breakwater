@@ -24,7 +24,7 @@ void visibilityCheck06(){
   check(staticCount>0&&!overflowCount&&shadowEnd<=staticCount,"bounded submissions");
   int total=0;
   for(int k=0;k<taskN;k++){
-   Task& task=tasks[k];int from=pages[task.key].start;
+   Task& task=tasks[k];int from=task.base;
    for(int i=0;i<task.count;i++){
     U row=scratch[from+i];
     auto* run=Merge06::isMarker(row)?Merge06::runs+Merge06::markerRun(row):nullptr;
@@ -33,7 +33,7 @@ void visibilityCheck06(){
      int r=run?Merge06::constituent(*run,renderRows,j):int(row);
      if(U(r)>=U(nbox)||removed[r]||seen[r]==visitsMade)fail("stale or duplicate static source");
      seen[r]=visitsMade;
-     auto& b=boxes[r];V v=b.p-c.eye;
+     const auto& b=boxes[r];V v=b.p-c.eye;
      if(dot(v,v)>1760.f*1760.f)++result.far;
      if(b.flags&512)++result.rooms;
      if(b.group/100==10749){++result.owner;result.fixedRows^=mixRow(U(r));}

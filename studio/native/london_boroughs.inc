@@ -188,7 +188,7 @@ static void londonStacks(int count){
                C::rand01(p.seed,41)<.5f?o.lo.z+1.1f:o.hi.z-1.1f};
  }
  for(int r=0;r<count;r++){
-  auto& b=boxes[r];U id=b.group/100;
+  const auto& b=boxes[r];U id=b.group/100;
   if(!id||id>=OWNER_MAX||!a[id].pots||(b.flags&~511u)||b.s.x<1.2f||b.s.z<.92f||
      b.s.y>1.45f||(b.flags&255)==5)continue;
   auto& q=a[id];V d=q.preferred-b.p;
@@ -233,7 +233,7 @@ void appendLondon(){
  U legacy=2166136261u;
  for(int i=0;i<londonOldEnd;i++){
   if(i==londonBase)oldLondonHash=legacy;
-  auto& b=boxes[i];
+  const auto& b=boxes[i];
   legacy=(legacy^b.group^b.flags^b.rgb^U(int(b.p.x*10)))*16777619u;
  }
  previousLondonHash=legacy;

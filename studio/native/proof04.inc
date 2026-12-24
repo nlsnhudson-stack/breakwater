@@ -103,7 +103,7 @@ void proof04(){
  step(235);shot("opening.tga",look({474,16,1307},{493,16,1336}));
  reset();int id=10749;
  for(int k=ownerStart[id];k<ownerStart[id+1];k++){
-  auto& b=boxes[ownerRows[k]];
+  const auto& b=boxes[ownerRows[k]];
   if((b.flags&256)&&!(b.flags&Phys::Structure::fixedFlags)&&!(b.group%100)&&b.p.z<1332)
    execute({simTick,0,b.p,{0,0,1},.83f},true);
  }

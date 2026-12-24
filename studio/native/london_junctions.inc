@@ -219,8 +219,8 @@ static Junction mouths[junctionCount];
 static V landing[junctionCount][2];
 static int priorRows;
 static bool thornYard(){
- return sourceCount>5482888&&boxes[5482682].rgb==0x3b424a&&
-        boxes[5482704].rgb==0xd6a366&&boxes[5482888].rgb==0xd6a366;
+ return sourceCount>5482888&&boxes.plain[5482682].rgb==0x3b424a&&
+        boxes.plain[5482704].rgb==0xd6a366&&boxes.plain[5482888].rgb==0xd6a366;
 }
 struct Light {V base;float yaw;U id,leg;};
 static Light lights[24];
@@ -342,7 +342,7 @@ static void crossing(Junction& m,int index){
    // The estate path opens onto a pavement with a crossing just 7m
    // to its left. Both ends already have dropped kerbs and beacons.
    // Route pedestrians along it, without painting a second zebra.
-   landing[index][0]=boxes[5482704].p;landing[index][1]=boxes[5482888].p;
+   landing[index][0]=boxes.plain[5482704].p;landing[index][1]=boxes.plain[5482888].p;
    f.b(0,-.036f,1.83f,2.4f,.276f,3.66f,0xbdb7a9);
    walks++;return;
   }
@@ -487,7 +487,7 @@ static void generate(int n){
                  !village||places[i].drive,lane);
  }
  for(int r=0;r<n;r++){
-  const Box& b=boxes[r];if(b.flags&16384)continue;
+  const Box& b=boxes.plain[r];if(b.flags&16384)continue;
   V p=b.p,h=ext(b);
   if(p.y+h.y<.12f||p.y-h.y>4.25f)continue;
   surveyMap(b,h);
@@ -501,11 +501,11 @@ static void generate(int n){
  // Yew Close used to pass directly through the eight-piece parking
  // meter. Move it intact onto the opposite pavement by translation in
  // Z only, retaining the original row identities and map digest.
- if(sourceCount>5627463&&boxes[5627456].rgb==0x263e51&&boxes[5627463].rgb==0xf5f0dc&&
-    boxes[5627182].rgb==0xb4a48f&&Outskirts::fronts[15]){
-  const Box& slab=boxes[5627182];const Box& foot=boxes[5627456];
+ if(sourceCount>5627463&&boxes.plain[5627456].rgb==0x263e51&&boxes.plain[5627463].rgb==0xf5f0dc&&
+    boxes.plain[5627182].rgb==0xb4a48f&&Outskirts::fronts[15]){
+  const Box& slab=boxes.plain[5627182];const Box& foot=boxes.plain[5627456];
   V shift={0,slab.p.y+.5f*slab.s.y-foot.p.y+.5f*foot.s.y,slab.p.z-foot.p.z-1.04f};
-  for(int r=5627456;r<=5627463;r++)boxes[r].p+=shift;
+  for(int r=5627456;r<=5627463;r++)boxes.plain[r].p+=shift;
  }
  // Leave the whole entrance clear up to the first Forest Way planter.
  // Slide the two bays, planters and both parked vehicles as a unit.
@@ -513,7 +513,7 @@ static void generate(int n){
   F street=Outskirts::entry(Outskirts::streets[25]);
   float first=Outskirts::streets[25].throat+16.6f;
   for(int r=nbox;r<n;r++){
-   Box& b=boxes[r];V v=b.p-street.o;
+   Box& b=boxes.plain[r];V v=b.p-street.o;
    float x=v.x*street.dx+v.z*street.dz,z=v.x*street.dz-v.z*street.dx;
    if(x>-.40f||x< -2.69f||ab(z-first)>6.89f||b.p.y<.099f)continue;
    b.p+=V{float(street.dz),0,-float(street.dx)}*.62f;
@@ -521,19 +521,19 @@ static void generate(int n){
  }
  // Slide the entire Furze Hill fence one panel along its existing
  // boundary. Its end post otherwise splits the crossing from the path.
- if(sourceCount>5649571&&boxes[5649566].rgb==0x665040&&boxes[5649571].rgb==0x8c6543&&Outskirts::fronts[7]){
-  V shift=boxes[5649574].p-boxes[5649572].p;
-  for(int i=5649566;i<=5649571;i++)boxes[i].p+=shift;
+ if(sourceCount>5649571&&boxes.plain[5649566].rgb==0x665040&&boxes.plain[5649571].rgb==0x8c6543&&Outskirts::fronts[7]){
+  V shift=boxes.plain[5649574].p-boxes.plain[5649572].p;
+  for(int i=5649566;i<=5649571;i++)boxes.plain[i].p+=shift;
  }
  // Keep Oxley Fold's bollard on the verge and park the West Mews
  // bicycle parallel to the pavement, clear of both tactile landings.
- if(sourceCount>5559415&&boxes[5559412].rgb==0x2e4540&&boxes[5559415].rgb==0x2e4540)
-  for(int i=5559412;i<=5559415;i++)boxes[i].p+=V{-2.82f,0,-.343f};
- if(sourceCount>4863672&&boxes[4863649].rgb==0x161e22&&boxes[4863672].rgb==0x232d32)
-  for(int i=4863649;i<=4863672;i++)boxes[i].p+=V{-.88f,0,3.782f};
+ if(sourceCount>5559415&&boxes.plain[5559412].rgb==0x2e4540&&boxes.plain[5559415].rgb==0x2e4540)
+  for(int i=5559412;i<=5559415;i++)boxes.plain[i].p+=V{-2.82f,0,-.343f};
+ if(sourceCount>4863672&&boxes.plain[4863649].rgb==0x161e22&&boxes.plain[4863672].rgb==0x232d32)
+  for(int i=4863649;i<=4863672;i++)boxes.plain[i].p+=V{-.88f,0,3.782f};
  int lowered=0;
  for(int r=0;r<sourceCount;r++){
-  Box& b=boxes[r];
+  Box& b=boxes.plain[r];
   if(b.group||!(b.flags&1024)||b.flags&16384||(b.flags&255)==2)continue;
   float top=b.p.y+.5f*b.s.y;
   if(top<.222f||top>.356f||b.s.x>9||b.s.z>9)continue;
@@ -574,7 +574,7 @@ static void generate(int n){
  // At existing intersections remove the physical lip at its source
  // instead of adding separate metre-wide caps over the old carriageway.
  for(int r=0;r<sourceCount;r++){
-  Box& b=boxes[r];
+  Box& b=boxes.plain[r];
   if(b.group||b.flags!=1024||b.s.x>9||b.s.z>9)continue;
   if(b.rgb!=0xbdb7a9&&b.rgb!=0xd2cbbb&&b.rgb!=0xafa99a&&b.rgb!=0xbdb7aa)continue;
   float top=b.p.y+b.s.y*.5f;
@@ -583,7 +583,7 @@ static void generate(int n){
  }
  int original=0;
  for(int r=0;r<sourceCount;r++){
-  const Box& b=boxes[r];
+  const Box& b=boxes.plain[r];
   if(b.rgb!=0x3b424a||b.flags!=1026||b.p.y>.3f)continue;
   reserve(b.p,9);original++;
  }

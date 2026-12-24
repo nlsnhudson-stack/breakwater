@@ -54,7 +54,7 @@ static U update(Camera cam,float time){
   }
  };
  query(box,span,[&](int r){
-  auto& b=boxes[r];if(!Terrain::ignore(r))add(b.p,ext(b),b.flags);
+  const auto& b=boxes[r];if(!Terrain::ignore(r))add(b.p,ext(b),b.flags);
  });
  for(int i=0;i<StudioView::changed;i++){
   auto& d=StudioView::changes[i];add(d.p,d.h,d.mat);

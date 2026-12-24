@@ -2412,7 +2412,7 @@ static bool setupTargets(){
 // Gather only additional sides and panes from this camera's submitted rows.
 // Depth buckets (6 cm) retain original order for coplanar details and cost
 // O(N), independent of the number of overlapping office windows.
-struct Link {int row,prior;};
+struct Link {const Draw* row;int prior;};
 static Draw *panes,*roofs;
 static Link *links;
 static int paneCapacity,linkCapacity,roofCapacity;
@@ -2481,13 +2481,12 @@ static void collect(Frame&data,const Draw*list,int count){
  int bankCount=0;
  for(int& b:bins)b=0;
  float score[LAMPS]={},frontage[4]={};
- for(int i=count-1;i>=0;--i){
-  const Draw& d=list[i];
+ auto look=[&](const Draw& d){
   U kind=d.mat&255u;
   if((d.mat&49152u)==49152u){
    reserve(roofs,roofCapacity,roofCount+1,roofCount);
    roofs[roofCount++]=d;
-   continue;
+   return;
   }
   bool powered=(d.mat&32768u)!=0;
   // Original road lanterns at the end of the 6.7m standards predate
@@ -2495,14 +2494,14 @@ static void collect(Frame&data,const Draw*list,int count){
   bool standard=london&&kind==7&&(d.rgb&0xffffffu)==0xfff2bfu&&
    ab(d.h.y-.115f)<.006f&&ab(mx(d.h.x,d.h.z)-.77f)<.008f&&ab(mn(d.h.x,d.h.z)-.27f)<.008f;
   bool streetLamp=(powered&&(d.mat&1024u))||standard;
-  if(streetLamp&&((d.rgb&0x01000000u)||daylight>.96f))continue;
-  if(kind!=5&&kind!=7&&!powered)continue;
+  if(streetLamp&&((d.rgb&0x01000000u)||daylight>.96f))return;
+  if(kind!=5&&kind!=7&&!powered)return;
   V delta=d.p-data.eye;
   float distance2=dot(delta,delta);
   if(kind==5&&distance2<18497.f){
    reserve(links,linkCapacity,nearPanes+1,nearPanes);
    int bucket=int(clamp(dot(delta,data.forward)*16.f,0,2176));
-   links[nearPanes]={i,bins[bucket]};
+   links[nearPanes]={&d,bins[bucket]};
    bins[bucket]=++nearPanes;
   }
   // Recessed linear diffusers can be tens of metres long, including
@@ -2514,7 +2513,7 @@ static void collect(Frame&data,const Draw*list,int count){
    delta.z-=clamp(delta.z,-d.h.z,d.h.z);
    distance2=dot(delta,delta);
   }
-  if(distance2>=900.f)continue;
+  if(distance2>=900.f)return;
   if(kind==5&&daylight<.5f&&(d.rgb&RoomPower::cutBits));
   else if(kind==5&&londonWindows)londonPane(data,d,delta,frontage);
   else if(kind==5&&daylight<.98f&&d.h.y>.55f&&d.p.y>.66f&&d.p.y<6.2f&&mx(d.h.x,d.h.z)>.52f){
@@ -2549,12 +2548,12 @@ static void collect(Frame&data,const Draw*list,int count){
     if(mx(high.x-low.x,high.z-low.z)>5.02f)continue;
     b.lo=low;b.hi=high;++b.count;break;
    }
-   if(k<bankCount)continue;
-   if(bankCount<48){banks[bankCount++]={d.p-d.h,d.p+d.h,d.rgb,1};continue;}
+   if(k<bankCount)return;
+   if(bankCount<48){banks[bankCount++]={d.p-d.h,d.p+d.h,d.rgb,1};return;}
   }
   // Pale quilt and paper rows otherwise pass the legacy strip-light test.
   if(london&&!powered&&fixture&&((d.rgb&0xffffffu)==0xf6eee0u||(d.rgb&0xffffffu)==0xf7efd8u))fixture=false;
-  if(!powered&&!fixture&&!standard&&!(london&&opalShade(d)))continue;
+  if(!powered&&!fixture&&!standard&&!(london&&opalShade(d)))return;
   float strength=fixture?1.f:clamp((d.h.x+d.h.z)*1.9f,.25f,1.45f);
   if(streetLamp)strength*=4.6f*(1.f-daylight);
   float merit=strength/(1.f+distance2);
@@ -2575,7 +2574,7 @@ static void collect(Frame&data,const Draw*list,int count){
    float height=mx(0.f,ab(delta.y-1.23f)-(streetLamp?6.f:2.19f));
    merit=strength/(4.5f+.42f*distance2+1.37f*offAxis+6.f*height*height);
   }
-  if(merit<=score[limit-1])continue;
+  if(merit<=score[limit-1])return;
   #ifdef LONDON_PLUS
   // A cellar lamp should not displace a visible room light through
   // an intact concrete deck. Query live rows so cut openings admit light.
@@ -2586,7 +2585,7 @@ static void collect(Frame&data,const Draw*list,int count){
     const auto& slab=boxes[row];
     if((slab.flags&255u)==0&&slab.group>=6300000u&&slab.s.y>=.15f&&slab.s.y<.42f)blocked=true;
    });
-   if(blocked)continue;
+   if(blocked)return;
   }
   #endif
   int j=limit-1;
@@ -2600,7 +2599,7 @@ static void collect(Frame&data,const Draw*list,int count){
    if(data.lamps[k*2+1].w!=role||dot(q,q)>cluster2||(london&&ab(q.y)>.93f))continue;
    replace=true;j=k;break;
   }
-  if(merit<=score[j])continue;
+  if(merit<=score[j])return;
   while(j&&score[j-1]<merit){
    score[j]=score[j-1];data.lampShape[j]=data.lampShape[j-1];
    data.lamps[j*2]=data.lamps[j*2-2];data.lamps[j*2+1]=data.lamps[j*2-1];
@@ -2614,13 +2613,22 @@ static void collect(Frame&data,const Draw*list,int count){
   data.lamps[j*2]={d.p,strength*fade};
   data.lamps[j*2+1]={rgb/255.f,role};
   if(!replace&&nearLamps<limit)++nearLamps;
- }
+ };
+ if(mapMode&&list==::visible){
+  using namespace Visibility06;
+  for(int i=count-1;i>=::staticCount;--i)look(list[i]);
+  for(int k=taskN-1;k>=0;k--){
+   const Task& t=tasks[k];const int n=t.start+t.count>count?count-t.start:t.count;
+   if(!t.cached){for(int i=n-1;i>=0;i--)look(list[t.start+i]);continue;}
+   auto& c=StreetPages::table[t.key];for(int i=c.specials-1;i>=0;i--)if(c.special[i]<n)look(c.stream[c.special[i]]);
+  }
+ }else for(int i=count-1;i>=0;--i)look(list[i]);
  for(int k=0;k<bankCount;k++)addLampBank(data,score,banks[k]);
  if(londonWindows)londonOpenings(data,frontage);
  reserve(panes,paneCapacity,nearPanes,0);
  int w=0;
  for(int j=2176;j>=0;--j)for(int i=bins[j];i;i=links[i-1].prior)
-  panes[w++]=list[links[i-1].row];
+  panes[w++]=*links[i-1].row;
 }
 static Frame lighting;
 // Group recent pulses into broad fire lights before drawing opaque surfaces.
@@ -2869,7 +2877,7 @@ static void updateOccupancy(Camera cam,float clock){
  for(int i=0;i<96*96*96;i++)cells[i]=0;
  // Rasterise submitted static boxes near camera into 0.5m occupancy cells.
  query(origin,V{24,24,24},[&](int row){
-  const Box&b=boxes[row]; if(removed[row])return;
+  const Box& b=boxes[row]; if(removed[row])return;
   int x0=int(clamp((b.p.x-b.s.x*.5f-origin.x+24.f)*2.f,0,95)),x1=int(clamp((b.p.x+b.s.x*.5f-origin.x+24.f)*2.f,0,95));
   int y0=int(clamp((b.p.y-b.s.y*.5f-origin.y+24.f)*2.f,0,95)),y1=int(clamp((b.p.y+b.s.y*.5f-origin.y+24.f)*2.f,0,95));
   int z0=int(clamp((b.p.z-b.s.z*.5f-origin.z+24.f)*2.f,0,95)),z1=int(clamp((b.p.z+b.s.z*.5f-origin.z+24.f)*2.f,0,95));
@@ -2913,6 +2921,8 @@ static bool gpuCullDraw(Camera cam,int count,U inputStream,U inputVao){
  return true;
 }
 #include "street_stream.inc"
+#include "sight_gpu.inc"
+#include "page_store.inc"
 // High views widen the static caster band to several kilometres. Omit
 // only pages wholly outside the actual orthographic shadow target. Task
 // offsets advance within each distance band. Bridge small gaps to keep
@@ -2944,16 +2954,19 @@ void frame(Camera cam,int width,int height,Draw*list,int count,Puff*events,int n
  int flooded=bilges,flowCount=streams,rooms=pools;bilges=streams=pools=0;
  if(width<=0||height<=0||!resize(width,height))return;
  impacts(events,nevents,simTime);
+ double t0=now();
  U occ=occupancyTex;
  if(streetView(cam.eye))occ=StreetLight::update(cam,simTime);
  else updateOccupancy(cam,simTime);
- constants(cam,width,height,simTime,list,count);
+ double t1=now();constants(cam,width,height,simTime,list,count);double t2=now();
  if(roofCount){
   BindBuffer(ARRAY,roofStream);
   BufferData(ARRAY,size_t(roofCount)*sizeof(Draw),roofs,STREAM);
  }
  U activeVao=boxVao,activeStream=boxStream;
- StreetStream::transfer(streetView(cam.eye),list,count,activeVao,activeStream);
+ if(mapMode&&list==::visible)PageStore::transfer(list,count,activeVao,activeStream);
+ else StreetStream::transfer(streetView(cam.eye),list,count,activeVao,activeStream);
+ double t3=now();
  Disable(0x0c11);Disable(0x8db9);Disable(BLEND);
  ClipControl(0x8ca1,0x935f);
  Enable(CULL);Enable(DEPTH_TEST);DepthMask(1);
@@ -2987,6 +3000,7 @@ void frame(Camera cam,int width,int height,Draw*list,int count,Puff*events,int n
  sunPass(wideFbo,WIDE_SHADOW,true);
  upload(false);
  sunPass(shadowFbo,SHADOW,false);
+ double t4=now();{auto& o=Visibility06::other;o[1]+=t1-t0;o[2]+=t2-t1;o[3]+=t3-t2;o[4]+=t4-t3;}
  Disable(OFFSET);
  BindFramebuffer(FB,frameFbo);
  ActiveTexture(T0+12);BindTexture(LampShadow::STACK,LampShadow::depth);BindSampler(12,rawSun);
@@ -3013,6 +3027,7 @@ void frame(Camera cam,int width,int height,Draw*list,int count,Puff*events,int n
  if(coachHook)coachHook(false);
  if(aircraftHook)aircraftHook(false);
  if(crewHook)crewHook(cam,viewLeft?1:0,false);
+ SightGpu::sum(cam,width,height,viewLeft?1:0);
  BindVertexArray(emptyVao);
  if(cam.eye.y>-3.99f||flooded||rooms||flowCount){
   UseProgram(waterProgram);

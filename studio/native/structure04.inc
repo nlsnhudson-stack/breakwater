@@ -361,7 +361,7 @@ static void partition(Split& s,int row,V p,V h,int slot=-1){
   if(!src.fallen)return;
   for(int i=0;i<n;i++)src.retain(still[i].p,still[i].h);
  }
- if(slot<0){dropSupport06(-2-row);anchored[row]=src.still;removed[row]=src.still>0?2:1;}
+ if(slot<0){++worldEdits;dropSupport06(-2-row);anchored[row]=src.still;removed[row]=src.still>0?2:1;}
  else anchored[row]=mx(0,anchored[row]-src.fallen);
 }
 static void fracture(Bay& b,bool full,V wound,int group,int z){
@@ -707,7 +707,7 @@ int ownerHit(int id){
   for(int k=f.first;k>=0;k=posts[k].next){
    int row=posts[k].row;const Box& a=boxes[row];
    if(removed[row])continue;
-   dropSupport06(-2-row);removed[row]=1;anchored[row]=0;
+   ++worldEdits;dropSupport06(-2-row);removed[row]=1;anchored[row]=0;
    V dir{.3f,.25f,-.21f};
    recordLoss(row,a.p,volume(a.s),dir);
    float cut=.27f+.46f*noise(row+3u);

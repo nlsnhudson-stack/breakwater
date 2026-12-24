@@ -37,7 +37,7 @@ void setup(){
  for(int j=0;j<nGlyphs;j++){
   auto&g=signs[j];--g.first;
   if(g.tile>=36||g.first>=4143488||g.first+g.rows>4143488)fail("glyph id");
-  for(int k=0;k<g.rows;k++){auto&b=boxes[g.first+k];if((b.flags&255)!=4||b.group!=g.group)fail("glyph source");}
+  for(int k=0;k<g.rows;k++){const auto& b=boxes[g.first+k];if((b.flags&255)!=4||b.group!=g.group)fail("glyph source");}
  }
  U bits[36][32];take(bits,sizeof bits);closef(f);
  for(int t=0;t<36;t++)for(int y=0;y<32;y++)for(int x=0;x<32;){

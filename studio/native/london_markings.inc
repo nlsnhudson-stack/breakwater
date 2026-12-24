@@ -50,10 +50,10 @@ struct Lookup {
  void survey(){
   head=make<int>(span*span);n=0;
   int capacity=128;
-  for(int i=0;i<sourceCount;i++){auto& b=boxes[i];if(!b.group&&(b.flags&255)==2&&b.s.y<=.063f)capacity++;}
+  for(int i=0;i<sourceCount;i++){const auto& b=boxes[i];if(!b.group&&(b.flags&255)==2&&b.s.y<=.063f)capacity++;}
   items=make<Link>(capacity);
   for(int i=0;i<sourceCount;i++){
-   auto& b=boxes[i];
+   const auto& b=boxes[i];
    if(b.group||(b.flags&255)!=2||b.p.y<.06f||b.p.y>.42f||b.s.y>.063f)continue;
    if(b.rgb==0x454e57||b.rgb==0x444b52||b.rgb==0x3f474c)continue;
    add(b.p.x,b.p.z,i);
@@ -123,7 +123,7 @@ struct Panel {
    for(int i=original->cell(q.x-16);i<=original->cell(q.x+16);i++)
     for(int k=original->head[j*Lookup::span+i];k;k=original->items[k].next){
      int r=original->items[k].index;if(r<0)continue;
-     auto& old=boxes[r];V d=q-old.p;
+     const auto& old=boxes[r];V d=q-old.p;
      float s=(int(old.flags)>>16)/4096.f;
      if(s>=2)d.x-=(s-4)*d.z;else d.z-=s*d.x;
      if(ab(d.x)<=old.s.x*.5f+.02f&&ab(d.z)<=old.s.z*.5f+.02f){--length;return;}
@@ -158,7 +158,7 @@ struct Panel {
       if(ab(across)>half+.65f&&ab(across)<half+4.9f&&ab(along)<extent+11)stop[s]=along;
       continue;
      }
-     auto& b=boxes[r];V h=ext(b);
+     const auto& b=boxes[r];V h=ext(b);
      float pad=north?h.z:h.x;
      if(ab(along)>extent+pad+9||ab(across)>half+5)continue;
      if((b.rgb==0x3b424a||b.rgb==0xf1efe2)&&ab(along)<extent+pad+5){stats.held++;return;}

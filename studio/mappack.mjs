@@ -5,7 +5,7 @@ import {masterOf,specOf,pieces} from './masters.mjs'
 import {turnBlock,swung,doorGroups} from './doors.mjs'
 import {normalRoad,furniture,tile} from './roads.mjs'
 import * as M from './maps.mjs'
-export const packLimits={rows:16000000,buildings:24999,fixtures:74998}
+export const packLimits={rows:100000000,buildings:24999,fixtures:104998}
 const plain=mat=>mat===0||mat===6||mat===7
 const color=b=>b.color!==undefined?parseInt(b.color.slice(1),16):b.rgb
 
@@ -36,6 +36,8 @@ function encode(blocks,kind,name){
   // Loose items: the first block of each is the one the rest follow.
   if(b.item&&!ground){const id=String(b.item);if(!items.has(id))items.set(id,i+1);out.writeInt32LE(items.get(id),40*n+4*i)}
  })
+ // Bit 30 marks a block indoors. The engine leaves those out from afar.
+ if(building)indoors(rows).forEach((v,i)=>{if(v)out.writeInt32LE(out.readInt32LE(40*n+4*i)|0x40000000,40*n+4*i)})
  let o=44*n
  for(const d of doors){;[...d.hinge,d.swing].forEach((v,i)=>out.writeFloatLE(v,o+4*i));[d.first,d.count,+d.shut,1].forEach((v,i)=>out.writeInt32LE(v,o+16+4*i));o+=32}
  for(const [a,b] of pairs){out.writeInt32LE(a,o);out.writeInt32LE(b,o+4);o+=8}
@@ -54,8 +56,14 @@ export function packMap(map){
  // The ground, in squares, wherever there is no road.
  const B=M.bounds(map),margin=3,i0=Math.round(B.x0/tile)-margin,i1=Math.round(B.x1/tile)+margin,j0=Math.round(B.z0/tile)-margin,j1=Math.round(B.z1/tile)+margin
  const [soil,mat]=grounds[map.ground]??grounds.Grass
- for(let i=i0;i<=i1;i++)for(let j=j0;j<=j1;j++)if(!map.roads[i+','+j]){
-  const id=part('ground',()=>[{p:[0,-.013,0],s:[tile,.3,tile],mat,color:'#'+soil.toString(16).padStart(6,'0')}],'ground','The ground');places.push({part:id,p:[i*tile,0,j*tile],owner:0})
+ // As large a sheet as fits, up to eight squares a side. Open country would
+ // otherwise take more pieces than the whole town.
+ const laid=new Set(),open=(i,j)=>i<=i1&&j<=j1&&!map.roads[i+','+j]&&!laid.has(i+','+j),sheet=8
+ for(let i=i0;i<=i1;i++)for(let j=j0;j<=j1;j++)if(open(i,j)){
+  let w=1,d=1;while(d<sheet&&open(i,j+d))d++
+  while(w<sheet&&Array.from({length:d},(_,k)=>k).every(k=>open(i+w,j+k)))w++
+  for(let a=0;a<w;a++)for(let b=0;b<d;b++)laid.add((i+a)+','+(j+b))
+  const id=part('ground|'+w+'|'+d,()=>[{p:[0,-.013,0],s:[w*tile,.3,d*tile],mat,color:'#'+soil.toString(16).padStart(6,'0')}],'ground','The ground');places.push({part:id,p:[(i+(w-1)/2)*tile,0,(j+(d-1)/2)*tile],owner:0})
  }
  let owner=95001;const fixture=(name,own,turn,p)=>{
   if(owner>=95001+packLimits.fixtures)throw Error('This map has too many objects')
@@ -77,11 +85,14 @@ export function packMap(map){
   places.push({part:part('b|'+b.master+JSON.stringify(b.own??0),blocks(known(b.master),b.own),'building',b.master),turn:b.turn,p:[b.x-fx*back,.18,b.z-fz*back],owner:house++})
  }
  for(const o of map.objects)fixture(o.master,o.own,o.turn,[o.x,o.y??groundAt(map,o.x,o.z),o.z])
+ // Ground first, then every building and object in order of its number: the
+ // engine finds the blocks of each by counting.
+ places.sort((a,b)=>a.owner-b.owner)
  const rows=places.reduce((a,p)=>a+parts[p.part].rows,0)
  if(rows>packLimits.rows)throw Error('This map has '+rows.toLocaleString('en-GB')+' blocks. The most it can hold is '+packLimits.rows.toLocaleString('en-GB'))
  const net=M.lanes(map),walks=M.walks(map),points=net.lanes.reduce((a,l)=>a+l.points.length,0),start=M.starting(map)
  const head=Buffer.alloc(104)
- ;[0x31575742,1,rows,parts.length,places.length,net.lanes.length,points,cars.length,walks.length,net.junctions,places.reduce((a,p)=>a+parts[p.part].doors,0),places.reduce((a,p)=>a+parts[p.part].pairs,0)].forEach((v,i)=>head.writeUInt32LE(v,4*i))
+ ;[0x31575742,2,rows,parts.length,places.length,net.lanes.length,points,cars.length,walks.length,net.junctions,places.reduce((a,p)=>a+parts[p.part].doors,0),places.reduce((a,p)=>a+parts[p.part].pairs,0)].forEach((v,i)=>head.writeUInt32LE(v,4*i))
  ;[start.x,1.69,start.z,start.yaw].forEach((v,i)=>head.writeFloatLE(v,48+4*i));head.writeUInt32LE(map.traffic,64);head.writeUInt32LE(owner,68);head.write(map.name.slice(0,31),72,'latin1')
  const table=(n,size,fill)=>{const b=Buffer.alloc(n*size);for(let i=0;i<n;i++)fill(b,i*size,i);return b}
  const f3=(b,o,v)=>v.forEach((x,i)=>b.writeFloatLE(x,o+4*i))
@@ -102,4 +113,20 @@ export function groundAt(map,x,z){
  const [i,j]=M.cellAt(x,z),r=map.roads[i+','+j];if(!r)return .137
  const u=Math.abs(x-i*tile),v=Math.abs(z-j*tile),c=M.pieceAt(r)
  return (c.piece==='Straight'||r.links===5||r.links===10)?((r.links===5?v:u)>4.25?.14:0):u>4.25&&v>4.25?.14:0
+}
+// Which blocks of a building nobody can see from outside, except through glass.
+// Air flows in from all round, a quarter of a metre at a time, and stops at
+// walls and windows. Whatever it never touches is indoors.
+export function indoors(blocks,step=.25){
+ const lo=[1e9,1e9,1e9],hi=[-1e9,-1e9,-1e9];for(const b of blocks)for(let k=0;k<3;k++){lo[k]=Math.min(lo[k],b.p[k]-b.s[k]/2);hi[k]=Math.max(hi[k],b.p[k]+b.s[k]/2)}
+ const o=lo.map(v=>v-2*step),n=hi.map((v,k)=>Math.ceil((v-o[k])/step)+3),X=n[0],Y=n[1],size=X*Y*n[2]
+ if(size>4e7)return blocks.map(()=>false)
+ const solid=new Uint8Array(size),at=(x,y,z)=>x+X*(y+Y*z)
+ const cells=(b,grow,fn)=>{const r=[0,1,2].map(k=>[Math.max(0,Math.floor((b.p[k]-b.s[k]/2-o[k])/step-grow)),Math.min(n[k]-1,Math.floor((b.p[k]+b.s[k]/2-o[k])/step+grow))]);for(let z=r[2][0];z<=r[2][1];z++)for(let y=r[1][0];y<=r[1][1];y++)for(let x=r[0][0];x<=r[0][1];x++)if(fn(at(x,y,z)))return true;return false}
+ // Only what spans most of a cell on two sides holds air back.
+ for(const b of blocks)if(b.s.filter(v=>v>=step*.8).length>1)cells(b,0,i=>{solid[i]=1})
+ const list=new Int32Array(size);let from=0,to=0;const visit=i=>{if(!solid[i]){solid[i]=2;list[to++]=i}}
+ visit(0)
+ while(from<to){const i=list[from++],x=i%X,y=((i/X)|0)%Y,z=(i/(X*Y))|0;if(x)visit(i-1);if(x<X-1)visit(i+1);if(y)visit(i-X);if(y<Y-1)visit(i+X);if(z)visit(i-X*Y);if(z<n[2]-1)visit(i+X*Y)}
+ return blocks.map(b=>!cells(b,1,i=>solid[i]===2))
 }

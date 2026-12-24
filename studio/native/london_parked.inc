@@ -65,7 +65,7 @@ static bool driverData(int row,V& foot,V& dir,int& kind,U& colour){
  if(!r.first||r.end<=r.first+1)return false;
  // Read back the installed chassis centre so any final street levelling
  // or whole-fixture adjustment also moves the actor's spawn.
- auto& base=boxes[r.first];
+ const auto& base=boxes[r.first];
  foot=base.p-V{0,.3165f,0};dir=bay.dir;
  kind=mx(base.s.x,base.s.z)<4?11:0;
  colour=boxes[r.first+1].rgb;
@@ -85,7 +85,7 @@ static int findDriver(V eye,float& best){
   bool intact=true;
   for(int i=r.first;i<r.end;i++){
    if(removed[i]){intact=false;break;}
-   auto& b=boxes[i];V h=b.s*.5f;
+   const auto& b=boxes[i];V h=b.s*.5f;
    lo=Phys::least(lo,b.p-h);hi=Phys::most(hi,b.p+h);
   }
   if(!intact)continue;

@@ -56,7 +56,7 @@ static void streetRide(float dt,V prior){
   return x+velocity*dt;
  };
  state.pitch=clamp(damp(state.pitch,pitch,a.pitchRate,mapMode&&!user.grounded?4.f:spring,drag>0?drag:1.23f),-.22f,.22f);
- a.lean=clamp(damp(a.lean,lean,a.leanRate,spring,drag>0?drag:1.26f),-most,most);
+ a.lean=clamp(damp(a.lean,lean,a.leanRate,spring,drag>0?feel.roll:1.26f),-most,most);
  if(mapMode){
   // The body floats on the wheels, rests on its stops and drops them in the air.
   float low=-.60f*travel,high=.72f*travel;

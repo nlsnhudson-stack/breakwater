@@ -5,7 +5,7 @@ import os from 'node:os'
 import path from 'node:path'
 import {loadMap} from '../store.mjs'
 import * as M from '../maps.mjs'
-import {packMap} from '../mappack.mjs'
+import {indoors,packLimits,packMap} from '../mappack.mjs'
 import {masterOf} from '../masters.mjs'
 import {roadPieces,tile} from '../roads.mjs'
 import {fleet,openFleet,packFleet,placeVehicles} from '../fleet.mjs'
@@ -144,4 +144,19 @@ test('a vehicle of your own is kept, packed and parked by name',()=>{
   F.removeVehicle('Buggy');M.setMade(F.madeList());assert.equal(cars(),1,'a removed vehicle leaves its space empty')
   F.removeVehicle('Third');assert.equal(F.placeVehicles('out'),0);assert.ok(!fs.existsSync('out/map-cars.bin')&&!fs.existsSync('out/map-vehicle-29.dat'))
  }finally{process.chdir(home);M.setMade([]);fs.unlinkSync(path.join(dir,'assets'));fs.rmSync(dir,{recursive:true})}
+})
+test('a map lies in the file in the order the engine reads it',()=>{
+ const m=cross();M.fillPlots(m,[M.varied('Victorian terrace')],{seed:3});const {data,report}=packMap(m)
+ assert.equal(data.readUInt32LE(4),2,'the second kind of map file')
+ const at=i=>104+20*report.different+20*i,owner=i=>data.readUInt32LE(at(i)+16)&0x3fffffff
+ let last=-1,ground=0;for(let i=0;i<report.places;i++){const o=owner(i);if(!o)ground++;assert.ok(o>=last,'ground first, then one building after another');last=o}
+ assert.ok(ground>0&&ground<200,'grass is laid in sheets, not square by square')
+})
+test('a big town packs, and one that is too big is refused',()=>{
+ assert.ok(packLimits.buildings>=10000&&packLimits.fixtures>=M.mapLimits.objects);assert.ok(M.mapLimits.span*tile*2>9000,'nine kilometres across')
+})
+test('blocks shut inside a building are found, and only those',()=>{
+ const wall=(p,s)=>({p,s}),room=[wall([0,0,0],[4,.3,4]),wall([0,3,0],[4,.3,4]),wall([-2,1.5,0],[.3,3,4]),wall([2,1.5,0],[.3,3,4]),wall([0,1.5,-2],[4,3,.3]),wall([0,1.5,2],[4,3,.3]),wall([0,1.2,0],[.5,.5,.5]),wall([0,1.2,5],[.5,.5,.5])]
+ assert.deepEqual(indoors(room),[false,false,false,false,false,false,true,false])
+ assert.equal(indoors(room.filter((_,i)=>i!==5))[5],false,'with a wall gone the middle can be seen')
 })

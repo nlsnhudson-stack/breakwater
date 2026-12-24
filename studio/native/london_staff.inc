@@ -147,7 +147,7 @@ static bool screened(V q,V source){
  V start=q+V{0,1.01f,0};bool cover=false;
  query(start+d*.5f,h,[&](int row){
   if(cover||Terrain::ignore(row))return;
-  auto& b=boxes[row];V normal;float t=distance;
+  const auto& b=boxes[row];V normal;float t=distance;
   if((b.flags&255)!=8&&rayBox(start,d/distance,b.p,b.s*.5f,t,normal)&&t>.18f)cover=true;
  });
  return cover;

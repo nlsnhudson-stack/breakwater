@@ -7,62 +7,59 @@ new work.
 
 ## Where we are
 
-Measured on 24 December 2026, on this computer, at 1280 x 720.
+**Stage 1 is done.** Measured on 24 December 2026, on this computer, with a
+generated 9 km town of 59 million blocks.
 
-| | First crossroads | Big test town | Old London size |
-|---|---|---|---|
-| Buildings | 24 | 1,984 | about 6,500 |
-| Blocks | 0.17 million | 12.3 million | about 40 million |
-| File size | 5 MB | 20 MB | about 60 MB |
-| Memory reserved, at peak | 2.2 GB | 3.5 GB | about 6 GB |
-| Loading | 0.6 s | 1.0 s | about 2 to 3 s |
-| Frames a second | 348 | 102 | not known |
+| | 1920 x 1080 | 3840 x 2160 |
+|---|---|---|
+| On foot | 112 frames a second | 75 |
+| Driving | 165 | 103 |
+| Flying at 60 m | 73 | 69 |
+| Flying at 250 m | 190 | 131 |
+| Flying at 900 m | 747 | 448 |
 
-The last column is an estimate from the first two, assuming the same mix of
-buildings. The test town was generated, not designed. It shows the engine
-already copes with a third of the target. Three things stop it going further:
+- Loading takes about 1 second.
+- Memory in use peaks at 1.8 GB. Windows sets aside 4.8 GB.
+- Damage 4.6 km apart is kept, and comes back the same from a saved game.
+- These are averages. The slowest 1 frame in 100 takes about 40 ms on foot and
+  flying low, so short hitches remain. That is the next speed job, once there is
+  a real district to measure.
 
-1. **Hard limits.** 16 million blocks, 3,000 buildings, 2 km across, 20,000
-   lanes and 200,000 placed pieces. Bare ground is placed square by square, so
-   a 9 km map would use 280,000 pieces before it had a single building.
-2. **Every copy takes full memory.** The file stores a terrace once, but the
-   game unpacks all 500 copies of it when it loads.
-3. **Studio draws by hand.** Placing 6,500 buildings one street at a time would
-   take far too long, and there is no water, no hills and no bridges.
+What is still missing is in Studio: the drawing tools are slow and basic, every
+road is one width on a square grid, and there is no water, hills or bridges.
 
 ## The plan
 
 Each stage ends with something you can play. Later stages rely on earlier ones,
 except where noted.
 
-### Stage 1. Make room for a big map
+### Stage 1. Make room for a big map (done)
 
-- Lay ground as large sheets, not one piece per square.
-- Unpack a building only when somebody is near it or it has been damaged. Far
-  away, all copies of a terrace share one set of blocks.
-- Keep damage when a building is packed away and comes back.
-- Raise the limits: 9 km across, 10,000 buildings, 60 million blocks, 100,000
-  lanes.
-- Load the town around the player first and the rest while playing.
+- Copies of a building share one set of blocks until one is damaged.
+- Ground is laid as large sheets.
+- Limits are now 9 km across, 24,999 buildings and 100 million blocks.
+- Buildings and streets hidden behind others are not drawn. Detail is unchanged.
 
-**Done when** a generated 9 km town with 6,500 buildings loads in under 5
-seconds, stays under 4 GB, holds 60 frames a second at 1920 x 1080 on foot,
-driving and flying, and passes the damage and save checks.
+### Stage 2. Build streets by hand, faster
 
-This goes first because it decides how everything else is stored.
+No automatic filling. A map that fills itself in looks the same everywhere, so
+every street is designed by a person. Studio's job is to take the slow parts out
+of that.
 
-### Stage 2. Draw districts, not houses
+- **Trace a real place.** Lay a street plan or photo under the map and draw over
+  it, so roads and plots come out as uneven as real ones.
+- **Real road shapes.** Wide roads, dual carriageways, curves and roundabouts.
+  Today every road is one width and runs along a square grid.
+- **Build along a street.** Pick each building in turn and it snaps to its
+  neighbour. Undo, copy, turn and mirror for anything placed.
+- **One-off touches.** Give a single building its own sign, extension, garden,
+  boarded windows or missing wall, without changing its master.
+- **Special places.** Mark the spots that make an area memorable, such as a
+  market, a building site or an estate courtyard, and design those first.
+- **Sameness check.** Studio points out where the same building or front is
+  repeated too close together.
 
-- **District brush.** Paint an area, choose a mix such as "terraces with a pub
-  on each corner", and it fills in with streets and buildings that vary.
-- **Road tool.** Drag a main road across the map and have side streets join it.
-- **Copy, turn and paste** a whole block or neighbourhood, with undo.
-- **Zoomed-out plan view** that stays quick with thousands of buildings, plus
-  layers for roads, buildings, objects and vehicles.
-- **Problem finder** for blocked roads, buildings on roads and empty corners.
-
-**Done when** a believable 1 km district takes minutes to draw and can be driven
-through straight away.
+**Done when** two streets built this way look like different parts of a city.
 
 ### Stage 3. Water, bridges and ships
 
@@ -75,8 +72,6 @@ through straight away.
 ### Stage 4. Shape and variety
 
 - Gentle hills and slopes, with roads and buildings that sit properly on them.
-- Wider roads, dual carriageways, roundabouts and curved roads. At present every
-  road is one width and runs along a square grid.
 - Railway lines and stations, and an airfield so planes can land and take off.
 - Parks, railings, car parks and yards to fill the gaps between buildings.
 

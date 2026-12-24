@@ -53,7 +53,7 @@ static bool testBox(Contact& best,const Sweep& s,int row,V centre,V half,
 static void scanPart(Contact& best,const Sweep* sweeps,int n,V low,V high){
  V c=(low+high)*.5f,h=(high-low)*.5f;
  auto visit=[&](int row,V p,V half,const Phys::Basis& axes,V drift,int rigidId=0){
-  auto& src=boxes[row];V ext=axes.extent(half)+Phys::mag(drift)*.5f;
+  const auto& src=boxes[row];V ext=axes.extent(half)+Phys::mag(drift)*.5f;
   V centre=p+drift*.5f;
   for(int j=0;j<n;j++){
    auto& s=sweeps[j];

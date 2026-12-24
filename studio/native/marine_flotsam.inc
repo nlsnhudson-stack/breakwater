@@ -91,7 +91,7 @@ static void surface(float sea){
   // and pier posts. Stagger the shortest-lived chips over several ticks.
   if(a.small&&((int(a.age*60)+i)&3))continue;
   query({a.p.x,sea,a.p.z},{r,.086f,r},[&](int j){
-   auto& b=boxes[j];V delta=a.p-b.p;
+   const auto& b=boxes[j];V delta=a.p-b.p;
    float dx=b.s.x*.5f+r-ab(delta.x),dz=b.s.z*.5f+r-ab(delta.z);
    float depth=mn(dx,dz);if(depth<=0||depth>2*r+.27f)return;
    V n=dx<dz?V{delta.x>0?1.f:-1.f,0,0}:V{0,0,delta.z>0?1.f:-1.f};

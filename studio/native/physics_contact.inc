@@ -87,7 +87,7 @@ static void cache(Cell c){
  auto& item=tiles[tilesUsed++];item={};item.c=c;item.next=key;key=tilesUsed;
  V from{c.x*16.f,c.y*16.f,c.z*16.f},to=from+V{16,16,16};
  query(from+V{8,8,8},{8,8,8},[&](int row){
-  auto& s=boxes[row];V h=s.s*.5f;
+  const auto& s=boxes[row];V h=s.s*.5f;
   auto lo=cell(most(from,s.p-h)),hi=cell(least(to-V{.001f,.001f,.001f},s.p+h));
   visit({lo,hi},[&](Cell sub){
    int& node=item.row[slot(sub)];node=refs.add({row,node})+1;
@@ -103,7 +103,7 @@ template<class F>static void localQuery(V p,V h,F fn){
   auto& t=*findTile(parent(c));
   for(int cur=t.row[slot(c)];cur;cur=refs[cur-1].next){
    int row=refs[cur-1].row;if(removed[row])continue;
-   auto& s=boxes[row];V e=s.s*.5f;
+   const auto& s=boxes[row];V e=s.s*.5f;
    if(!together(p-s.p,e+h))continue;
    Cell base=cell(s.p-e);
    if((r.lo.x<c.x&&base.x<c.x)||(r.lo.y<c.y&&base.y<c.y)||(r.lo.z<c.z&&base.z<c.z))continue;
@@ -171,7 +171,7 @@ static void constrain(const Rigid& b,Answer& a,V n,float depth,int other,int row
   // metres away, or over a hole in the adjacent roof.
   a.impact=at-n*dot(mag(n),extent);
   if(row>=0){
-   auto& src=boxes[row];V h=src.s*.5f;
+   const auto& src=boxes[row];V h=src.s*.5f;
    a.impact=least(most(a.impact,src.p-h),src.p+h);
   }else if(other>=0&&bodies[other].pinned){
    auto& t=bodies[other];a.impact=least(most(a.impact,t.p-t.ext),t.p+t.ext);
@@ -326,7 +326,7 @@ static bool restingContact(const Rigid& b){
   #ifdef LONDON_PLUS
   if(Terrain::ignore(row))return terrainSupport06(b,row)>=0;
   #endif
-  auto& s=boxes[row];
+  const auto& s=boxes[row];
   for(int k=b.first;k>=0;k=parts[k].next){
    auto& a=parts[k];
    if(intersect(world(b,a)-s.p,b.r,a.h+skin,flat,s.s*.5f,n,depth)&&n.y>.55f)return true;
@@ -472,7 +472,7 @@ void tick(float dt){
   // speed excludes fast lateral scraping and the mass gate rejects chips.
   if(a.struck>=0&&a.force>14.f&&a.normal.y>.8f&&!b.chip&&b.mass>=1.4f){
    float energy=mn(b.mass,16.f)*a.force*a.force;
-   auto& src=boxes[a.struck];
+   const auto& src=boxes[a.struck];
    if(energy>hardEnergy&&(Terrain::paved06(src)||(!src.group&&(src.flags&255)==1))){
     hardEnergy=energy;hardRow=a.struck;hardPoint=a.impact;
    }
@@ -529,7 +529,7 @@ void tick(float dt){
    ++plumes;
   }
   if(a.force>5.f&&(streetMode||dust<16-3*load)){
-   auto& src=boxes[b.base];
+   const auto& src=boxes[b.base];
    puff({a.impact,mn(1.f,a.force*.056f),src.rgb,(src.flags&255)|PuffVisualOnly|(local?262144u:0u),b.v*.41f+a.normal*mn(8.f,a.force*.24f)});
    if(local)++StreetBreak::contacts;
    dust++;
@@ -553,7 +553,7 @@ void tick(float dt){
   int pin=a.wake>=0&&bodies[a.wake].pinned?a.wake:-1;
   int row=pin<0?a.struck:bodies[pin].base;
   if(row<0)continue;
-  auto& target=boxes[row];int other=target.group/100,storey=target.group%100;
+  const auto& target=boxes[row];int other=target.group/100,storey=target.group%100;
   if(!other||target.flags&(512|2048|4096|16384))continue;
   if(other==b.owner&&(storey>=b.story||a.normal.y<.48f))continue;
   // Only the normal component can break the bearing. An intact slab can
@@ -645,7 +645,7 @@ static void transforms(int lo,int hi){
    }
    if(previous!=k/256){previous=k/256;__atomic_store_n(&view06[previous].changed,1,__ATOMIC_RELAXED);}
    #endif
-   auto& a=parts[k];auto& src=boxes[a.src];
+   auto& a=parts[k];const auto& src=boxes[a.src];
    U flags=a.paint?a.paint>>24:src.flags;
    U bare=src.rgb;if(!a.paint)RoomPower::debris(src,a.h,b.pinned,bare,flags);
    #ifdef LONDON_PLUS

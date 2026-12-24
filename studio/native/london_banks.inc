@@ -35,7 +35,7 @@ static void build(int n){
  if(n<nbox||n>nbox+length||sourceCount<=42226)return;
  Edge edges[29]={};int total=0;
  auto edge=[&](int a,int b){
-  const Box& u=boxes[a];const Box& v=boxes[b];
+  const Box& u=boxes.plain[a];const Box& v=boxes.plain[b];
   if(!field(u)||!field(v)||ab(u.s.x-v.s.x)+ab(u.s.z-v.s.z)>.001f)return;
   float dy=top(v)-top(u);V d=v.p-u.p;
   bool x=ab(d.x)>1;
@@ -63,7 +63,7 @@ static void build(int n){
  const int rows=nbox+length;
  int firstRoot=sourceCount,lastRoot=-1;
  for(int i=0;i<rows;i++){
-  const Box& b=boxes[i];
+  const Box& b=boxes.plain[i];
   if(b.flags==18440){
    // The eastern fringe is the only affected area with grass clumps.
    if(i<sourceCount&&ab(b.p.x-2611)<6&&ab(b.p.z-3155)<94){
@@ -90,7 +90,7 @@ static void build(int n){
   if(!e.pieces||e.pieces>1||e.clear[0].hi-e.clear[0].lo<e.span-.01f)
    logline("LONDON BANKS clipped base=%d clear spans=%d",e.base,e.pieces);
   if(!e.pieces)continue;
-  const Box& u=boxes[e.base];
+  const Box& u=boxes.plain[e.base];
   for(int part=0;part<e.pieces;part++)for(int j=0;j<e.count;j++){
    float rise=(e.count-j)*e.rise;
    // Feather the ends of an isolated bank. In the five enclosed
@@ -113,7 +113,7 @@ static void build(int n){
    V size=e.alongX?V{tread+.001f,rise+.012f,span}:V{span,rise+.012f,tread+.001f};
    out[length++]={p,size,u.rgb,0,1};
    if(e.base==42195)for(int i=firstRoot;i<=lastRoot;i++){
-    Box& b=boxes[i];
+    Box& b=boxes.plain[i];
     if(b.flags!=18440||ab(b.p.x-p.x)>.5f*size.x||ab(b.p.z-p.z)>.5f*size.z||
        ab(b.p.y-.5f*b.s.y-e.low)>.01f)continue;
     b.p.y+=rise;lifted++;

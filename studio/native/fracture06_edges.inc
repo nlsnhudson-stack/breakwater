@@ -20,7 +20,7 @@ static void lip(int part,V from,V run,V bend,U kind){
  seams.add({from,run,bend,part,frame,kind});
 }
 static void traceEdge(int part,Leaf* src,int n,int j,int& count){
- const auto& fixed=parts[part];auto& box=boxes[fixed.src];int m=materialOf(fixed.src);
+ const auto& fixed=parts[part];const auto& box=boxes[fixed.src];int m=materialOf(fixed.src);
  if(count>=18||box.flags&(512|2048|4096|16384)||box.flags>>16||
     !(m==0||m==3||m==4||m==5||m==6)||longest(fixed.h)<.082f)return;
  // Only mark a shared face between a cut and an intact leaf. Bound the

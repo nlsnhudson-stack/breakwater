@@ -11,6 +11,12 @@ struct Door {
  int began;
 };
 static Door* all;static Pair* pairs;static int n,nPairs;
+// Doors stand in the order of their buildings, so thirty-two in a row are
+// close together and can be passed over as one.
+struct Cluster {V mid;float reach;int first,end;};static Cluster* clusters;static int nClusters;
+template<class F>static void near(V eye,float far,F fn){
+ for(int c=0;c<nClusters;c++){const auto& g=clusters[c];V d=g.mid-eye;float r=g.reach+far;if(dot(d,d)<r*r)for(int i=g.first;i<g.end;i++)fn(i);}
+}
 static B* veil;static int veilFirst,veilN; // 1 still swinging, 2 part of a door
 // The last few moves. Light and shadow refresh only around these.
 constexpr int MOVES=16;
@@ -42,6 +48,12 @@ static void finish(){
    const Box& b=boxes[row(d,k,true)];float v=b.s.x*b.s.y*b.s.z;
    if(v>best){best=v;d.mid=b.p;d.half=b.s*.5f;}
   }
+ }
+ if(clusters)dealloc(clusters);clusters=make<Cluster>(n/4+n/32+2);nClusters=0;
+ for(int i=0;i<n;){
+  V lo=all[i].mid,hi=lo;int e=i+1;
+  for(;e<n&&e-i<32;e++){const V m=all[e].mid,a={mn(lo.x,m.x),mn(lo.y,m.y),mn(lo.z,m.z)},b={mx(hi.x,m.x),mx(hi.y,m.y),mx(hi.z,m.z)};if(e-i>=4&&len(b-a)>45)break;lo=a;hi=b;}
+  auto& g=clusters[nClusters++];g.mid=(lo+hi)*.5f;g.reach=len(hi-lo)*.5f+3;g.first=i;g.end=e;i=e;
  }
 }
 static void load(H f,int first,int rows){
@@ -78,13 +90,13 @@ static void settle(int slot){
  busy[slot]=busy[--nBusy];
 }
 template<class F>static void draw(int tick,F detailed){
- for(int i=0;i<n;i++){
-  const Door& d=all[i];V to=d.mid-camera.eye;if(dot(to,to)>180.f*180.f)continue;
+ near(camera.eye,180,[&](int i){
+  const Door& d=all[i];V to=d.mid-camera.eye;if(dot(to,to)>180.f*180.f)return;
   for(int k=0;k<d.count;k++){
    int r=row(d,k,d.now);if(removed[r]||veil[r-veilFirst]&1||!detailed(r))continue;
    const Box& b=boxes[r];emit({b.p,b.s*.5f,facadeInk(b),b.flags,0,0});
   }
- }
+ });
  for(int i=0;i<nBusy;i++){
   const Door& d=all[busy[i]];
   float t=clamp(float(tick-d.began)/duration(d),0,1);t=t*t*(3-2*t);

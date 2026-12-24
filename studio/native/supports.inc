@@ -30,7 +30,7 @@ static int freeMasonry(V p,V dir){
  }
  int loose=0;
  for(int j=0;j<walls.n;j++){
-  int row=walls[j].row;auto& src=boxes[row];
+  int row=walls[j].row;const auto& src=boxes[row];
   bool facade=src.s.y>.44f&&mn(src.s.x,src.s.z)<.78f;
   if(!facade)continue;
   int across=src.s.x>=src.s.z?0:2;
@@ -76,7 +76,7 @@ static Pool<Job> pending;
 static Pool<Span> walls,beams;
 static int shed;
 static void schedule(const Patch::Request& w,const Patch::Impact& a){
- auto& src=boxes[w.row];int code=materialOf(w.row);
+ const auto& src=boxes[w.row];int code=materialOf(w.row);
  if(w.detached||src.flags&(512|2048|16384)||!(code==0||(code>=3&&code<=7)))return;
  int axis0=minorAxis(w.s);if(axis0==1)axis0=w.s.x<w.s.z?0:2;
  if(axis(w.s,axis0)>1.35f)return;
@@ -123,7 +123,7 @@ static bool settle(Job job){
   float offset=ab(axis(center,d)-pd);
   if(offset<.09f||offset+depth*.5f<=job.depth*.5f+.01f)walls.add({lo,hi,row,id,depth,0});
  };
- query(p,reach,[&](int row){auto& b=boxes[row];examine(row,-1,b.p,b.s*.5f);});
+ query(p,reach,[&](int row){const auto& b=boxes[row];examine(row,-1,b.p,b.s*.5f);});
  for(int i=0;i<bodies.n;i++){
   if(noPins06(i)){i+=31;continue;}
   if(!(i%32)&&i+32<=links06.n&&!pages[i/32].changed){

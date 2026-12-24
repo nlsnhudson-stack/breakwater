@@ -34,11 +34,33 @@ struct Draw {V p,h;U rgb,mat;float yaw,tilt;}; // center HALF size radians, Z ti
 struct Camera{V eye,dir,right,up;float tanHalfY,aspect;};
 constexpr U PuffVisualOnly=1u<<16; // Render the low-byte material without another acoustic hit.
 struct Puff{V p;float strength;U rgb,mat;V velocity;}; // immediate impact, strength 0.1 to 1
-extern Box *boxes;
+// Studio maps repeat the same few hundred buildings and objects. Each is held
+// once for every way round it stands. A block of the town is looked up in its
+// building and moved into place when somebody asks for it, so ten thousand
+// buildings cost no more memory than one of each.
+namespace Copies {
+struct Copy {int first,rows;U add;const Box* src;const U* roof;const int* key;V move;U* tint;};
+inline Copy* list;inline U* hint;inline int n;
+// The copy a row belongs to. The hint is where to begin for every 64 rows.
+__attribute__((always_inline)) inline const Copy& of(int r){const Copy* c=list+hint[r>>6];while(c->first+c->rows<=r)++c;return *c;}
+__attribute__((always_inline)) inline Box at(const Copy& c,int k){Box b=c.src[k];b.p.x+=c.move.x;b.p.y+=c.move.y;b.p.z+=c.move.z;b.group+=c.add;if(__builtin_expect(c.tint!=nullptr,0))b.rgb|=c.tint[k];return b;}
+// The one thing a standing block can change is its shade: a window whose light
+// is broken. Only a building with such a window keeps a list.
+inline void shade(int r,U bits){Copy& c=const_cast<Copy&>(of(r));if(!c.tint){if(!bits)return;c.tint=(U*)alloc(size_t(c.rows)*4);}c.tint[r-c.first]=bits;}
+}
+struct Blocks {
+ Box* plain; // the old towns, one entry for every block
+ __attribute__((always_inline)) inline const Box operator[](int r)const{if(plain)return plain[r];const auto& c=Copies::of(r);return Copies::at(c,r-c.first);}
+ Box* operator+(int r)const{return plain+r;}
+};
+extern Blocks boxes;
+// Goes up whenever any standing block is removed, put back or cut.
+inline U worldEdits=1;
 extern int nbox;
 extern B *removed; // 0 static, 1 moved, owner thread writes, row ids 0..nbox-1
 constexpr int OWNER_MAX=200000;
-extern int *ownerStart,*ownerRows; // group/100 below OWNER_MAX. [ownerStart[id],ownerStart[id+1]) offsets in ownerRows
+struct OwnerRows {int* plain,shift;inline int operator[](int i)const{return plain?plain[i]:i+shift;}};
+extern int *ownerStart;extern OwnerRows ownerRows; // group/100 below OWNER_MAX. [ownerStart[id],ownerStart[id+1]) offsets in ownerRows
 template<class F>void query(V center,V half,F fn); // invoke fn(int row) once per intersecting static box. ignores removed & visual-only. safe parallel reads
 float floorY(V p,float down=6.f); // highest static top <=p.y within down at xz, returns -1000 if none
 bool rayBox(V o,V dir,V center,V half,float &distance,V &normal); // updates only if nearer, normalized dir

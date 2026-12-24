@@ -15,7 +15,7 @@ void mobility06(){
  int routes=0,passed=0;
  for(int i=0;i<Details::Joinery06::limit&&routes<40;i++){
   if(Details::Joinery06::roles[i]!=Details::Joinery06::Curb)continue;
-  auto& b=boxes[i];float yaw=b.s.x>b.s.z?0:1.57079633f;
+  const auto& b=boxes[i];float yaw=b.s.x>b.s.z?0:1.57079633f;
   V d=forward(yaw),p=b.p-d*1.12f;
   float y=level(p+V{0,.61f,0},1.2f);
   float cap=b.p.y+.5f*b.s.y;if(y>cap-.055f||y<cap-.35f)continue;

@@ -47,14 +47,14 @@ int extra(){
 void append(){
  const auto& h=*head;
  Box* additions=(Box*)(head+1);
- for(U j=0;j<h.extra;++j)boxes[sourceCount+j]=additions[j];
+ for(U j=0;j<h.extra;++j)boxes.plain[sourceCount+j]=additions[j];
  canopies=(Canopy*)(additions+h.extra);
- for(U i=0;i<h.canopy;i++)if(canopies[i].row>=h.base||!boxes[canopies[i].row].group)fail("canopy support");
+ for(U i=0;i<h.canopy;i++)if(canopies[i].row>=h.base||!boxes.plain[canopies[i].row].group)fail("canopy support");
  U *ptr=(U*)(canopies+h.canopy);
  for(U j=0;j<h.lights;++j){
   U row=*ptr++;
-  if(row<first||row>=last||(boxes[row].flags&255)!=7)fail("lamp owner");
-  boxes[row].flags|=32768;
+  if(row<first||row>=last||(boxes.plain[row].flags&255)!=7)fail("lamp owner");
+  boxes.plain[row].flags|=32768;
  }
  sites=make<Site>(h.sites+1);
  changed=make<int>(h.sites);
@@ -119,7 +119,7 @@ template<class Bodies,class Skip,class Detach>int release(Bodies& bodies,Skip sk
   };
   for(int j=0;j<s.count;++j){
    int r=s.rows[j];if(removed[r])continue;
-   add(boxes[r].p,boxes[r].s*.5f,r,-1);
+   add(boxes.plain[r].p,boxes.plain[r].s*.5f,r,-1);
   }
   for(int j=s.pin;j>=0;j=links[j].next){
    int idx=links[j].body;auto& b=bodies[idx];add(b.p,b.half,b.base,idx);

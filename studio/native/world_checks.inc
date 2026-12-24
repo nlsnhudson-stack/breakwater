@@ -38,25 +38,27 @@ static void mapTraffic(){
  int first=nRoad,last=nRoad+streetCars,cars=0;
  static float went[Cars06::merseySlots];static V was[Cars06::merseySlots];static int stuck[Cars06::merseySlots],worst[Cars06::merseySlots];
  for(int i=first;i<last;i++){cars+=!states[i].hidden&&states[i].committed;was[i-first]=states[i].p;}
- int hits=0,junctions=0;float deep=0,jump=0,turn=0;double time=0,slow=0;
+ int hits=0,joined=0;float deep=0,jump=0,turn=0;double time=0,slow=0;
  constexpr int ticks=60*60;
  for(int t=0;t<ticks;t++){
   static V dir[Cars06::merseySlots];for(int i=first;i<last;i++)dir[i-first]=states[i].dir;
   double s=now();tick();s=1000*(now()-s);time+=s;slow=mx(float(slow),float(s));eventCount=0;
   for(int i=first;i<last;i++){
    auto& a=states[i];int k=i-first;if(a.hidden||!a.committed)continue;
-   float d=len(a.p-was[k]);went[k]+=d;jump=mx(jump,d);was[k]=a.p;turn=mx(turn,1-dot(dir[k],a.dir));
+   float d=len(a.p-was[k]);was[k]=a.p;
+   // In a big town the ones left far behind join a road nearer the player.
+   if(d>50&&World::reach>=520){++joined;check(len(a.p-user.eye)>230,"Nobody appears close by");stuck[k]=0;continue;}
+   went[k]+=d;jump=mx(jump,d);turn=mx(turn,1-dot(dir[k],a.dir));
    stuck[k]=d<.001f?stuck[k]+1:0;if(stuck[k]==900)logline("MAP WAIT slot %d kind %d lane %d j=%d t=%.1f/%.1f bay=%d pull=%.2f at %.1f %.1f cause=%d by %d gap=%.2f want=%.2f",k,Cars06::design(seeds[i].kind),a.light,World::lanes[a.light].junction,a.t,World::lanes[a.light].length,a.bay,a.panic,a.p.x-streetOrigin.x,a.p.z-streetOrigin.z,WorldTraffic::why[k].cause,WorldTraffic::why[k].other,WorldTraffic::why[k].gap,WorldTraffic::why[k].pull);worst[k]=mx(worst[k],stuck[k]);
   }
   if(t%10==0)for(int i=first;i<last;i++)if(!states[i].hidden)for(int j=i+1;j<last;j++)if(!states[j].hidden&&(states[i].committed||states[j].committed)&&sq(states[i].p-states[j].p)<400){
    float o=mapOverlap(states[i],seeds[i].kind,states[j],seeds[j].kind);
-   if(o>.06f){if(!hits)logline("MAP CLASH t=%d slots %d %d by %.2f at %.1f %.1f",t,i-first,j-first,o,states[i].p.x-streetOrigin.x,states[i].p.z-streetOrigin.z);++hits;deep=mx(deep,o);}
+   if(o>.06f){if(!hits)logline("MAP CLASH t=%d slots %d %d by %.2f at %.1f %.1f  lanes %u/%d %u/%d t %.1f %.1f speed %.1f %.1f pull %.2f %.2f along %.2f kinds %d %d",t,i-first,j-first,o,states[i].p.x-streetOrigin.x,states[i].p.z-streetOrigin.z,states[i].light,World::lanes[states[i].light].junction,states[j].light,World::lanes[states[j].light].junction,states[i].t,states[j].t,states[i].speed,states[j].speed,states[i].panic,states[j].panic,dot(states[i].dir,states[j].dir),Cars06::design(seeds[i].kind),Cars06::design(seeds[j].kind));++hits;deep=mx(deep,o);}
   }
  }
  float least=1e9f,sum=0;int wait=0;
  for(int i=first;i<last;i++)if(!states[i].hidden&&states[i].committed){least=mn(least,went[i-first]);sum+=went[i-first];wait=mx(wait,worst[i-first]);}
- logline("MAP TRAFFIC cars=%d mean=%.0fm least=%.0fm longest_wait=%.1fs clashes=%d deepest=%.2f step=%.2fm turn=%.4f tick=%.2f/%.2fms",cars,sum/mx(1,float(cars)),least,wait/60.f,hits,deep,jump,turn,time/ticks,slow);
- (void)junctions;
+ logline("MAP TRAFFIC cars=%d mean=%.0fm least=%.0fm longest_wait=%.1fs clashes=%d deepest=%.2f step=%.2fm turn=%.4f tick=%.2f/%.2fms joined=%d",cars,sum/mx(1,float(cars)),least,wait/60.f,hits,deep,jump,turn,time/ticks,slow,joined);
  check(cars==int(World::head.traffic),"Every vehicle is on the road");
  if(cars){check(!hits,"Traffic runs into itself");check(least>60,"Traffic gets stuck");check(jump<.4f&&turn<.02f,"Traffic jumps");}
 }
@@ -172,6 +174,12 @@ static void mapDrive(){
   fresh(cruise);float lean=0,turn=0,sway=0,grab=0;int swings=0;float was=0;
   for(int k=0;k<90;k++){go(.6f,1,false);if(ab(a.lean)>ab(lean))lean=a.lean;turn=mx(turn,ab(a.rate));grab=mx(grab,ab(a.lateral));}
   for(int k=0;k<90;k++){go(.6f,0,false);if(k>5&&a.leanRate*was<0&&ab(a.leanRate)>.004f)++swings;was=a.leanRate;sway=k>70?mx(sway,ab(a.lean)):sway;}
+  // How tight a bend it can hold at town speeds, before and after.
+  for(int way=0;way<2;way++){
+   Road::Ride::sharp=float(way);float wide[3]={},ahead[3]={},skid=0;const float at_[]={6,11,17};
+   for(int j=0;j<3;j++){const float v=mn(at_[j],top*.8f);fresh(v);float yaw=user.yaw,sum=0,out=0;for(int k=0;k<90;k++){skid=mx(skid,ab(go(user.v<v?.6f:0,1,false)));if(k<45){sum+=user.v/60;if(!out&&ab(user.yaw-yaw)>.7854f)out=sum;}else wide[j]+=user.v/mx(.01f,ab(a.rate))/45;}ahead[j]=out;}
+   logline("MAP TURN %s sharp=%d radius at 6/11/17 m/s = %.1f %.1f %.1f m, metres to turn 45 degrees %.1f %.1f %.1f, most slide %.2f",Coach::Street::merseyTune(Cars06::merseyFirst+c).name,way,wide[0],wide[1],wide[2],ahead[0],ahead[1],ahead[2],skid);
+  }
   // A slide started on the handbrake, held on the throttle, then caught.
   fresh(cruise*1.2f);float slide=0,held=0,caught=0,kept=0,spin=0,yaw0=user.yaw;
   for(int k=0;k<30;k++)slide=mx(slide,ab(go(.4f,1,true)));

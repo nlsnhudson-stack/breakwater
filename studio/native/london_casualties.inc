@@ -135,7 +135,7 @@ static bool move(V& p,V& v,float dt,float radius,V along={}){
   bool wall=false;
   V extent={radius+ab(along.x),radius,radius+ab(along.z)};
   query(q+V{0,radius+.17f,0},extent,[&](int i){
-   auto& b=boxes[i];
+   const auto& b=boxes[i];
    float gap=axis?b.p.z-p.z:b.p.x-p.x;
    if(gap*speed>0&&(b.flags&255)!=8&&!Terrain::ignore(i)&&b.p.y+b.s.y*.5f>p.y+.17f)wall=true;
   });
@@ -148,7 +148,7 @@ static bool move(V& p,V& v,float dt,float radius,V along={}){
   // Check the swept upper face before allowing a rise under low ceilings.
   float top=p.y+radius*2;
   query({p.x,top+.5f*dt*v.y,p.z},{radius,.5f*dt*v.y+.003f,radius},[&](int r){
-   auto& b=boxes[r];
+   const auto& b=boxes[r];
    float bottom=b.p.y-b.s.y*.5f;
    if((b.flags&255)!=8&&!Terrain::ignore(r)&&bottom>=top-.004f&&bottom<next+radius*2){
     next=mx(p.y,bottom-radius*2);v.y=-.14f*ab(v.y);

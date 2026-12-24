@@ -147,7 +147,7 @@ static U finishRow(const Box& b,int row,const Lot& lot,const Masonry& m){
 void repaint(){
  int changed=0,brickwork=0,types[6]={};
  for(int j=0;j<built;j++){
-  int row=firstRow+j;Box& b=boxes[row];
+  int row=firstRow+j;Box& b=boxes.plain[row];
   int index=int(b.group/100)-63000;
   if(index<0||index>=int(sizeof(lots)/sizeof(lots[0])))continue;
   const Lot& lot=lots[index];const Masonry& m=masonry[index];

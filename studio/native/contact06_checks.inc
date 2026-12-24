@@ -30,7 +30,7 @@ int checkWing06(){
    if(boxes[i].flags==U(flags)&&boxes[i].group/100==10749)row=i;
   });
   if(row<0){logline("WING missing fixture mat=%d",flags);return Result{};}
-  auto& b=boxes[row];
+  const auto& b=boxes[row];
   float side=part==2?-1.f:1.f;
   V local={14.1f,.13f,5.23f},n={0,0,1};local.x*=side;
   if(offset>0)n={-1,0,0};

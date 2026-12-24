@@ -341,7 +341,7 @@ static void gardensAndCars(int n){
  int first=length;
  Yards::survey(prior);
  for(int i=0;i<n;i++){
-  auto& b=boxes[i];V p=b.p,h=ext(b);
+  const auto& b=boxes[i];V p=b.p,h=ext(b);
   if(b.flags&16384||p.y+h.y<.001f||p.y-h.y>15.f){
    if(!b.group&&b.flags==1&&b.rgb==0x7a9451&&ab(p.y+h.y)<.001f)mark(p.x,p.z,h.x,h.z,1);
    continue;
