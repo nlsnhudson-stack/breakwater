@@ -14,12 +14,13 @@ int power(int who,int tool){
 struct Show {V from,to,dir;float radius;int kind,start,end,id;bool wait;int owner;V boatPoint;};
 Show shows[192];
 static bool release07(int who){
+ if(mapMode)return Arsenal::detonate(who);
  int n=0;
  for(auto& s:shows)if(s.wait&&s.owner==who){s.wait=false;s.end=simTick+5+n*2;++n;}
  if(n)notice("Star cascade");
  return n>0;
 }
-void clear(){memset(shows,0,sizeof shows);cursor=0;}
+void clear(){memset(shows,0,sizeof shows);cursor=0;if(mapMode)Arsenal::clear();}
 void burst(Show& s){
  V p=s.to;float r=s.radius;int k=s.kind;
  if(Marine::tagged(s.id))p=s.to=Marine::at(Marine::fleet.boats[Marine::slot(s.id)],s.boatPoint);
@@ -41,6 +42,7 @@ void burst(Show& s){
 }
 bool use(float r,User* who,const Camera* source){
  if(replay)return false;
+ if(mapMode)return Arsenal::use(who,source);
  if(U(selected)>=size||aimRow==-1)return false;
  // Snapshot the equipped slot before Remote borrows the sticker pattern.
  // Shows and replay commands carry their final radii, independent of the UI.
@@ -117,9 +119,11 @@ bool use(float r,User* who,const Camera* source){
  return true;
 }
 void step(){
+ if(mapMode){Arsenal::step();return;}
  for(auto& s:shows)if(s.radius>0&&!s.wait&&s.end==simTick){burst(s);}
 }
 void draw(){
+ if(mapMode){Arsenal::draw();return;}
  for(auto& s:shows){
   if(s.radius<=0||(!s.wait&&simTick>s.end+18))continue;
   int k=s.kind;U tint=palette[k];float age=simTick-s.start;

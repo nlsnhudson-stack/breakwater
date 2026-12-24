@@ -95,8 +95,8 @@ static void step(float dt){
  for(int s=0;s<merseySlots;s++){
   auto& a=states[nRoad+s];
   if(a.hidden)continue;
-  if(!a.committed){a.panic=a.cruise=0;if(!(dents[nRoad+s].missing&(1u<<Coach::Street::Floor)))still[stills++]=nRoad+s;continue;}
-  if(a.light>=World::head.lanes){a.committed=false;continue;}
+  if(!a.committed){a.panic=0;if(!(dents[nRoad+s].missing&(1u<<Coach::Street::Floor)))still[stills++]=nRoad+s;continue;}
+  if(a.light>=World::head.lanes){a.committed=false;a.cruise=0;continue;}
   cars[n++]=s;
   int hold=World::lanes[a.light].junction>=0?int(a.light):(a.bay&4)?follow(a.light,a.bay&3):-1;
   if(hold>=0){auto& l=World::lanes[hold];if(l.junction>=0&&l.junction<junctions)++busy[l.junction][l.index];}
@@ -113,7 +113,7 @@ static void step(float dt){
  };
  for(int c=0;c<n;c++){
   int slot=cars[c],id=nRoad+slot;auto& a=states[id];auto& d=dents[id];U k=seeds[id].kind;
-  if(d.disabled||d.drop>0||d.missing||d.fire>0){a.committed=false;a.brake=true;a.check=0;continue;}
+  if(d.disabled||d.drop>0||d.missing||d.fire>0){a.committed=false;a.brake=true;a.check=a.cruise=0;continue;}
   auto& car=Coach::Street::plan(k);const auto& lane=World::lanes[a.light];
   float left=lane.length-a.t,brisk=.92f+.02f*((slot*7)%8);
   float target=lane.speed*brisk*(bus(k)?.86f:1.f),gap=100;auto& reason=why[slot];reason={};

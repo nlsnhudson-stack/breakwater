@@ -99,16 +99,19 @@ static void draw(Camera cam,int viewer,bool shadow){
   if(first&&dot(cam.dir,up)>.58f)continue;
   int start=count;
   avatar(i,foot,r*scale,up*scale,f*scale,stride06[i],pace06[i],!seated,first,seated,a?(seated?a->viewPitch:a->walkers[i].pitch):u.pitch);
-  if(!first&&!seated)otherKit(i,i?Toy::guestSelected:Toy::selected,foot,r*scale,up*scale,f*scale);
+  if(!first&&!seated&&mapMode)ArsenalArt::other(i,i?Toy::guestSelected:Toy::selected,foot,r*scale,up*scale,f*scale);
+  else if(!first&&!seated)otherKit(i,i?Toy::guestSelected:Toy::selected,foot,r*scale,up*scale,f*scale);
   bodyCount[i]=(count-start)/3;
  }
  if(kit){
   foreground=true;int start=count;
   int tool=viewer?Toy::guestSelected:Toy::selected;
+  if(mapMode)ArsenalArt::held(viewer,tool,cam.eye,cam.right,cam.up,cam.dir,cam.aspect,cam.tanHalfY,stride06[viewer],pace06[viewer]);else{
   float use=clamp(1-(simTick-kitTick06[viewer])/(tool==15?5.f:16.f),0,1);
-  held(viewer,tool,cam.eye,cam.right,cam.up,cam.dir,cam.aspect,cam.tanHalfY,use,stride06[viewer],pace06[viewer]);
+  held(viewer,tool,cam.eye,cam.right,cam.up,cam.dir,cam.aspect,cam.tanHalfY,use,stride06[viewer],pace06[viewer]);}
   heldCount=(count-start)/3;foreground=false;
  }
+ if(mapMode){ArsenalArt::world(cam,shadow);ArsenalArt::flush(shadow);}
  if(!count||!prepare())return;
  using namespace Render::GPU;
  Disable(CULL);BindVertexArray(meshVAO);BindBuffer(ARRAY,vbo);

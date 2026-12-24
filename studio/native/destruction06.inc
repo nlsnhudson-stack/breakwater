@@ -4,7 +4,8 @@
 namespace Rubble {
 enum Sound { Stone,Brick,Earth,Wood,Metal,Pane,Slab,Shock,Strain,Rip,Grind,Flurry,Pass,Shards,Roll,Crackle,
  Mortar,Joists,AirRush,Gravel,Fender,Chassis,Pleat,Glazing,Bonnet,Rail,Kerb,Splinter,
- Plating,BreakingSea,Keel,WakeAir,Thump,Deluge,AirframeFold,Afterfall,Count };
+ Plating,BreakingSea,Keel,WakeAir,Thump,Deluge,AirframeFold,Afterfall,
+ Shot,Motor,Tone,Whirl,Boom,Count };
 constexpr int versions=6;
 struct Sample {float* wave;int frames;};
 static Sample bank[Count][versions];
@@ -240,6 +241,29 @@ struct Build {
      if(i%4==0)packet(t,.0004f,range(.004f,.012f),900,5200,range(.2f,.5f),.8f);
     }
     bits(Wood,12,.08f,1.2f,.3f,1.7f);break;
+   case Shot:
+    // Crack of the round, the bolt slamming home and a short street echo.
+    packet(0,.00015f,.0045f,1500,11500,2.9f,.2f);packet(.0004f,.0008f,.021f,210,3100,2.6f);
+    packet(.001f,.002f,.046f,58,330,2.5f);packet(.036f,.0004f,.007f,900,5200,.52f);
+    resonances(.037f,1240,.16f,.008f,4);packet(.052f,.02f,.11f,120,1300,.36f,.6f);break;
+   case Motor:
+    // The launch charge, then the motor tearing away down the street.
+    packet(0,.0005f,.03f,160,4600,2.3f);packet(.002f,.006f,.16f,30,170,2.6f);
+    packet(.03f,.05f,.34f,240,2600,1.7f,1.1f);packet(.10f,.16f,.42f,700,6200,1.05f,.8f);packet(.05f,.10f,.36f,60,420,1.3f,.7f);break;
+   case Tone:
+    // Two keyed pips from the firing unit.
+    for(int k=0;k<2;k++){int at=int(RATE*(.004f+.085f*k)),n=int(RATE*.052f);
+     for(int i=0;i<n&&at+i<size;i++){float t=float(i)/n;data[at+i]+=.8f*mn(1,mn(t*18,(1-t)*18))*(sinf(TAU*2350*i/RATE)+.22f*sinf(TAU*7050*i/RATE));}}
+    packet(0,.0003f,.004f,900,5200,.7f);break;
+   case Whirl:
+    packet(0,.085f,.055f,170,980,1.2f,.35f);packet(.04f,.06f,.04f,620,2600,.5f,.3f);break;
+   case Boom:
+    // Pressure front, a deep body and rubble-filled returns off the walls.
+    packet(0,.0004f,.028f,240,6800,2.6f);packet(.002f,.004f,.12f,34,420,3.2f);
+    packet(.008f,.012f,.62f,17,66,4.6f);packet(.05f,.05f,.55f,44,240,2.2f,.8f);
+    packet(.16f,.09f,.62f,80,720,1.0f,1.1f);packet(.38f,.16f,.7f,36,300,.9f,.9f);
+    for(int i=0;i<4;i++)body(range(.01f,.3f),range(1.1f,1.9f),range(.3f,.7f));
+    bits(Stone,46,.18f,1.7f,.34f);break;
    default: break;
   }
   // Equalise by the loudest short interval. Leave dynamic range within a
@@ -261,7 +285,7 @@ static void prepare(){
  state=0x16b86a79u;
  constexpr float lengths[Count]={.73f,.71f,.76f,.68f,.84f,.86f,1.63f,2.32f,1.55f,.94f,1.14f,1.26f,.46f,.75f,2.55f,1.9f,
   .68f,.97f,1.05f,.93f,.39f,.72f,.82f,1.28f,.97f,1.04f,.49f,.82f,
-  1.34f,1.83f,2.42f,.54f,1.21f,2.23f,1.42f,3.27f};
+  1.34f,1.83f,2.42f,.54f,1.21f,2.23f,1.42f,3.27f,.42f,1.62f,.22f,.38f,2.9f};
  for(int i=0;i<Count;i++)for(auto& sample:bank[i]){
   sample.frames=int(lengths[i]*RATE);sample.wave=make<float>(sample.frames+1);
   Build{sample.wave,sample.frames}.create(Sound(i));
@@ -430,7 +454,7 @@ static int cooldown[KindCount],accepted[KindCount];
 #include "street_impacts.inc"
 static void accent(Kind kind,const Signal& s){
  using namespace Rubble;
- static constexpr int spacing[KindCount]={9,23,27,13,18,24,12,35,21,27,54,11,26,18,15,0,11,74};
+ static constexpr int spacing[KindCount]={9,23,27,13,18,24,12,35,21,27,54,11,26,18,15,0,11,74,4,14,7,12,8,6};
  if(kind==StreetContact){if(s.power>0)StreetImpact::contact(s);return;}
  float d=len(view.eye-s.p);
  if(s.power<=0||cooldown[kind]>0||d>490)return;
@@ -459,6 +483,12 @@ static void accent(Kind kind,const Signal& s){
     if(strength>.43f)emit(Thump,.33f,.014f,pitch*.81f,spread*.31f);
    }
    break;}
+  case GunShot:starts+=play(Shot,s.p,1.05f*strength,0,.97f+.06f*roll(),true);break;
+  case RocketFire:starts+=play(Motor,s.p,1.5f*strength,0,.96f+.08f*roll(),true);starts+=play(Thump,s.p,.5f,.004f,1.2f,true);break;
+  case ChargeSet:starts+=play(Tone,s.p,.5f*strength,0,1);break;
+  case HammerSwing:starts+=play(Whirl,s.p,.8f*strength,0,.92f+.16f*roll());break;
+  case HammerHit:emit(Thump,.72f,0,1.16f,0,true);emit(Shards,.42f,.012f,1.2f,.8f);break;
+  case BigBlast:starts+=play(Boom,s.p,1.9f*strength,0,.93f+.14f*roll(),true);starts+=play(Flurry,s.p,.6f,.34f,.9f);break;
   case Burst:
    emit(Shock,1.02f,0,1.14f,0,true);
    emit(Thump,.53f,.007f,.86f,0,true);

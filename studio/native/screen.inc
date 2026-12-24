@@ -44,7 +44,7 @@ bool screen(){
  WC wc={32,windowProc,0,0,inst,nullptr,LoadCursorA(nullptr,(const char*)32512),nullptr,nullptr,"BWNativeLondon"};
  if(!RegisterClassA(&wc))fail("window class");
  Rect q={0,0,W,Ht};AdjustWindowRect(&q,style,0);
- win=CreateWindowExA(0,wc.name,"Breakwater    /    London     |     Native 0.7"
+ win=CreateWindowExA(0,wc.name,ownGame()?"Breakwater":"Breakwater    /    London     |     Native 0.7"
 #ifdef TEST_NATIVE06
  "    |    TEST recording"
 #endif

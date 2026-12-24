@@ -200,7 +200,7 @@ vec3 haze(vec3 c,vec3 toEye,float d){
  // Height fog + rain volumetrics: denser low, sun-side glow.
  float heightFog=exp(-max(0.,eye.y)*.045)*weatherState.x*.0009*d;
  optical+=heightFog;
- if(wideData.w>.5)optical+=smoothstep(5.,85.,d)*min(7.,d*(eye.z>HAVEN_Z?mix(.00056,.00014,smoothstep(24.,135.,eye.y)):.00272));
+ if(wideData.w>.5)optical+=smoothstep(5.,85.,d)*min(7.,d*(eye.z>HAVEN_Z?mix(.00056,.00014,smoothstep(24.,135.,eye.y)):STREET_AIR));
  float dusk=1.-skyState.y;
  vec3 trans=exp(-optical*mix(vec3(1.06,1.,.91),vec3(.84,1.,1.19),dusk));
  return mix(air(-toEye),c,trans);
@@ -2166,7 +2166,7 @@ static char diagnostics[8192];
 static U compile(const char*label,U stage,const char*text,const char*prefix,const char*lib=""){
  U shader=CreateShader(stage);
  if(!shader)return 0;
- const char* source[]={"#version 430 core\n",mapMode?"#define HAVEN_Z 1e9\n#define BELL_Z -1e9\n":"#define HAVEN_Z 6020.\n#define BELL_Z 4928.\n",sharedCode,stage==0x8b30?workshopFS:"",prefix,lib,text};
+ const char* source[]={"#version 430 core\n",mapMode?"#define HAVEN_Z 1e9\n#define BELL_Z -1e9\n#define STREET_AIR mix(.00115,.00022,smoothstep(12.,95.,eye.y))\n":"#define HAVEN_Z 6020.\n#define BELL_Z 4928.\n#define STREET_AIR .00272\n",sharedCode,stage==0x8b30?workshopFS:"",prefix,lib,text};
  ShaderSource(shader,7,source,nullptr);CompileShader(shader);
  int ok=0;GetShaderiv(shader,0x8b81,&ok);
  if(!ok){

@@ -671,7 +671,8 @@ static void queueBody(){
     {3.6f*len(a.v),a.p.y-spec.height,a.gear},0,{},0};
  }
 }
-void draw(){if(mapMode)return;Apron::terminal();AirportMesh::submit=true;}
+// A Studio map has aircraft but no London airport.
+void draw(){if(!mapMode)Apron::terminal();AirportMesh::submit=true;}
 bool active(){return aboard(0)!=nullptr;}
 V sound(){
  auto* craft=aboard(0);if(!craft)craft=aboard(1);
@@ -1042,8 +1043,16 @@ static void bodyStep(float dt){
  }
  a.p=next;
  // Bounds follow the selected world, including the runway at z=8264.
+ // A Studio map has its own middle, with room to turn round all about it.
+ if(mapMode){
+  V c=streetOrigin+World::middle,d={a.p.x-c.x,0,a.p.z-c.z};const float limit=World::reach+4200;
+  if(len(d)>limit||a.p.y>1250){
+   if(len(d)>limit){d=norm(d)*(limit-5);a.p.x=c.x+d.x;a.p.z=c.z+d.z;a.yaw=atan2f(-d.x,d.z);}
+   a.p.y=mn(a.p.y,1245);a.pitch=mn(0,a.pitch);a.v=forward(a.yaw,a.pitch)*len(a.v);if(a.pilot)notice("Edge of the map    /    Turning back");
+  }
+ }
  const float centreZ=merseyMode?merseyOrigin.z:0,limitZ=merseyMode?4880.f:5900.f;
- if(a.p.x< -5910||a.p.x>(streetMode?5910:10810)||ab(a.p.z-centreZ)>limitZ+10||a.p.y>1250){
+ if(!mapMode&&(a.p.x< -5910||a.p.x>(streetMode?5910:10810)||ab(a.p.z-centreZ)>limitZ+10||a.p.y>1250)){
   a.p.x=clamp(a.p.x,-5900,streetMode?5900.f:10800.f);a.p.z=clamp(a.p.z,centreZ-limitZ,centreZ+limitZ);a.p.y=mn(a.p.y,1245);
   a.yaw=atan2f(-a.p.x,a.p.z-centreZ);a.pitch=mn(0,a.pitch);a.v=forward(a.yaw,a.pitch)*len(a.v);
   if(a.pilot)notice(merseyMode?"Kingshaven boundary    /    Turning back":"London boundary    /    Turning back");

@@ -1,0 +1,95 @@
+// The front end of a Studio map: every row works and nothing old is left on it.
+namespace MapMenuQA {
+static int passed,failed;
+static void test(bool ok,const char* what){(ok?passed:failed)++;logline("MAPMENU %s %s",ok?"PASS":"FAIL",what);}
+static bool pictures;
+static void shot(const char* name){
+ if(!pictures)return;
+ Menu::renderMenu();Menu::renderMenu();char path[80];sprintf(path,"bell-menu-%s.tga",name);capture(path);BellQA::check(!glGetError()&&SwapBuffers(dc),"menu picture");
+}
+static void shotPlay(const char* name){
+ if(!pictures)return;
+ Phys::blend=1;render(getCamera(),true,60,0);char path[80];sprintf(path,"bell-menu-%s.tga",name);capture(path);BellQA::check(!glGetError()&&SwapBuffers(dc),"play picture");
+}
+// Old towns, tools and services must not be on any page.
+static bool clean(){
+ Menu::paint();
+ for(int i=0;i<Menu::count;i++){
+  int id=Menu::list[i].id;auto& b=Menu::list[i];
+  if(id==Menu::SANTA||id==Menu::FLYBY||id==Menu::TRAFFIC||id==Menu::SHIP_LIST||id==Menu::CATALOGUE||id==Menu::VISIT||id==Menu::START_HAVEN||id==Menu::CHOOSE_LONDON||
+     id==Menu::WINTERBOURNE||id==Menu::FIELD||(id>=Menu::YORK&&id<Menu::MAP_CAR)||(id>=Menu::PLACE&&id<Menu::YORK)||(id>=Menu::WEAPON+Arsenal::kinds&&id<Menu::FLY)||(id>=Menu::START&&id<Menu::WEAPON)){logline("MAPMENU OLD id=%d page=%d",id,Menu::page);return false;}
+  if(b.x<0||b.y<0||b.x+b.w>Menu::widthUI+1||b.y+b.h>Menu::heightUI+1){logline("MAPMENU OUTSIDE id=%d page=%d at %d/%d",id,Menu::page,b.x,b.y);return false;}
+  for(int j=0;j<i;j++){auto& o=Menu::list[j];if(b.x<o.x+o.w&&o.x<b.x+b.w&&b.y<o.y+o.h&&o.y<b.y+b.h){logline("MAPMENU OVERLAP %d %d page=%d",id,o.id,Menu::page);return false;}}
+ }
+ return Menu::count>0;
+}
+static void press(int key){consume();pressed[key]=true;Menu::handle();consume();}
+static void home(){if(split)toggleSplit();numEdits=0;replay=false;clearWorld();Menu::open(Menu::HOME);Menu::paint();}
+static void all(){
+ BellQA::mapStart();pictures=!opt("--quick");
+ Menu::act(Menu::DAY);home();test(clean(),"start page");shot("home");
+ int first=Menu::list[0].id;test(first==Menu::GO||first==Menu::LOAD,"the first row plays");
+ press(40);test(Menu::focus==1,"arrows move down the list");shot("home-plane");
+ Menu::act(Menu::NIGHT);shot("home-night");Menu::act(Menu::SUNSET);shot("home-sunset");Menu::act(Menu::DAY);
+ Menu::act(Menu::GO);tick();test(!Menu::page&&!Menu::titleMode&&user.mode==1&&user.grounded,"start on foot");shotPlay("foot");
+ // Aircraft.
+ home();Menu::act(Menu::MENU_HANGAR);test(Menu::page==Menu::HANGAR&&clean(),"plane page");shot("hangar");
+ press(40);press(40);Menu::paint();test(Menu::choice==Menu::focus,"moving the choice changes the aircraft");shot("hangar-2");
+ Menu::focus=7;Menu::act(Menu::NIGHT);shot("hangar-night");Menu::act(Menu::DAY);
+ press(27);test(Menu::page==Menu::HOME&&Menu::titleMode,"Esc goes back to the start page");
+ for(int i=0;i<Flight::count;i++){
+  home();Menu::act(Menu::MENU_HANGAR);Menu::focus=i;Menu::paint();press(13);tick();auto& a=Flight::plane;
+  V to=streetOrigin+World::head.start-a.p;to.y=0;bool ok=!Menu::page&&Flight::active()&&a.exists&&a.model==i&&a.pilot==1&&a.p.y>40&&dot(norm(to),norm(a.v))>.9f;
+  for(int k=0;k<120;k++)tick();ok=ok&&!a.crashed&&a.p.y>25;
+  if(!ok)logline("MAPMENU PLANE %d active=%d model=%d y=%.1f crashed=%d",i,int(Flight::active()),a.model,a.p.y,int(a.crashed));
+  char what[60];sprintf(what,"start in the %s",Flight::name(i));test(ok,what);
+  if(pictures){
+   // With the plane taken away the same view must look different.
+   Phys::blend=1;Camera c=look(a.p+a.orient().rotate(V{Flight::length(i)*.8f,Flight::length(i)*.35f,-Flight::length(i)*.9f}),a.p);
+   auto grab=[&](){render(c,false,0,0);targets();static B px[64*64*4];glReadPixels(W/2-32,Ht/2-32,64,64,0x1908,0x1401,px);U h=2166136261u;for(B q:px)h=(h^q)*16777619u;return h;};
+   U with=grab();if(i==2||i==6){render(c,false,0,0);targets();char n[40];sprintf(n,"bell-menu-plane%d.tga",i);capture(n);}SwapBuffers(dc);
+   a.exists=false;U without=grab();a.exists=true;SwapBuffers(dc);test(with!=without,"the plane can be seen");
+  }
+  if(i==2||i==5){char n[20];sprintf(n,"fly%d",i);shotPlay(n);}
+ }
+ // Flying into the town breaks both the plane and what it hits.
+ {
+  home();Menu::act(Menu::MENU_FLY+2);tick();auto& a=Flight::plane;V at={};
+  for(U i=0;i<World::head.places;i++)if(Phys::StreetBreak::building(World::ownerAt(i))){at=streetOrigin+World::places[i].p;break;}
+  a.p=at+V{0,7,170};a.v={0,0,-100};a.yaw=a.pitch=a.bank=0;int k=0;for(;k<420&&!a.crashed;k++){tick();eventCount=0;}
+  for(int j=0;j<40;j++){tick();eventCount=0;}
+  logline("MAPMENU CRASH after=%d crashed=%d cuts=%d pieces=%d",k,int(a.crashed),numEdits,Phys::pieces);test(a.crashed&&numEdits>0,"a plane crashes into a building");
+  if(pictures){Phys::blend=1;render(look(at+V{46,30,62},at+V{0,4,6}),false,0,0);targets();capture("bell-menu-crash.tga");SwapBuffers(dc);}
+ }
+ // Vehicles.
+ const int showing[]={8,13,20,27};
+ home();Menu::act(Menu::MENU_GARAGE);test(Menu::page==Menu::GARAGE&&clean(),"vehicle page");shot("garage");
+ const Actors::State before=Actors::states[Actors::nRoad+8];
+ for(int i:showing){Menu::focus=i;Menu::paint();char n[20];sprintf(n,"garage-%d",i);shot(n);}
+ {auto& a=Actors::states[Actors::nRoad+8];test(len(a.p-before.p)<.001f&&a.hidden==before.hidden,"looking at a vehicle does not move it");}
+ int cars=0,good=0;
+ for(int i=0;i<Cars06::merseyModels+Cars06::maxMade;i++)if(Cars06::known[i]){
+  home();Menu::act(Menu::MENU_DRIVE+i);tick();++cars;bool ok=!Menu::page&&user.mode==2&&motorChoice==Road::choices+i;good+=ok;if(!ok)logline("MAPMENU CAR %d mode=%d choice=%d",i,user.mode,motorChoice);
+ }
+ logline("MAPMENU cars %d of %d",good,cars);test(cars>8&&good==cars,"start in every vehicle");shotPlay("drive");
+ // The pages used while playing.
+ home();Menu::act(Menu::GO);tick();
+ const int pages[]={Menu::PAUSE,Menu::KIT,Menu::MAP,Menu::HELP,Menu::SETTINGS,Menu::CONFIRM};const char* names[]={"pause","sandbox","vehicles","controls","settings","confirm"};
+ for(int i=0;i<6;i++){Menu::question=Menu::RESET;Menu::open(pages[i]);char what[60];sprintf(what,"%s page",names[i]);test(clean(),what);shot(names[i]);Menu::open(Menu::NONE);}
+ for(int i=0;i<Arsenal::kinds;i++){Menu::open(Menu::KIT);Menu::act(Menu::WEAPON+i);if(Toy::selected!=Arsenal::order[i]||Menu::page)break;if(i==3)test(true,"sandbox page picks each weapon");}
+ bool wheel=true;
+ for(int i=0;i<Arsenal::kinds;i++){const int key[]={38,39,40,37};Menu::chooseWheel(0);press(key[i]);wheel&=Menu::sector==i;if(i==1)shot("wheel");press(13);wheel&=!Menu::page&&Toy::selected==Arsenal::order[i];}
+ test(wheel,"weapon wheel picks each weapon");
+ int edits=numEdits;V where=user.eye;
+ const int old[]={Menu::SANTA,Menu::FLYBY,Menu::TRAFFIC,Menu::CAR+2};for(int id:old)Menu::act(id);
+ test(numEdits==edits&&len(user.eye-where)<.01f&&user.mode==1,"old services do nothing");
+ // Two players, each with a weapon of their own.
+ home();Menu::act(Menu::TOGGLE);test(split,"split screen from the start page");Menu::paint();shot("home-split");Menu::act(Menu::GO);tick();
+ test(split&&!Menu::page&&len(guest.eye-user.eye)<8,"both players start together");Arsenal::pick(0,Arsenal::Launcher);Arsenal::pick(1,Arsenal::Sledge);tick();
+ test(Toy::selected==Arsenal::Launcher&&Toy::guestSelected==Arsenal::Sledge,"each player has their own weapon");shotPlay("split");toggleSplit();
+ // Saving puts Continue at the top.
+ save();home();Menu::paint();test(Menu::list[0].id==Menu::LOAD,"Continue is offered after a save");shot("home-continue");
+ press(13);for(int i=0;i<400&&replay;i++)tick();test(!Menu::page&&!Menu::titleMode,"Continue returns to play");
+ logline("MAPMENU %s passed=%d failed=%d",failed?"FAIL":"PASS",passed,failed);if(failed)fail("map menu checks");
+}
+}

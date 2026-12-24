@@ -1,0 +1,51 @@
+// Make the new game: a folder that runs by itself, with none of the old towns
+// in it. Run it again after changing the map, a vehicle or the engine.
+//   node tools/make-game.mjs ["Map name"]
+// Saved games stay in the folder. A save belongs to the exact map it was made
+// on, so a changed map starts afresh.
+import fs from 'node:fs'
+import path from 'node:path'
+import {fileURLToPath} from 'node:url'
+import {packMap} from '../mappack.mjs'
+import {setMade} from '../maps.mjs'
+import {placeVehicles,madeList} from '../fleet.mjs'
+import {listMaps,loadMap} from '../store.mjs'
+
+process.chdir(path.join(path.dirname(fileURLToPath(import.meta.url)),'..'))
+const from='native/run',to='game',names=listMaps(),name=process.argv[2]??(names.includes('First crossroads')?'First crossroads':names[0])
+if(!names.includes(name))throw Error('No map called '+name+'. There is: '+names.join(', '))
+const engine=path.join(from,'StudioFleet06.exe')
+// Shared shapes and textures. London, Kingshaven and Skipton are not here.
+const data=['actors.bin','coach.bin','life.bin','planes.bin','streets.bin','terrain.bin','weather.bin']
+const fonts=fs.readdirSync(path.join(from,'fonts')).map(f=>'fonts/'+f)
+for(const f of ['StudioFleet06.exe',...data])if(!fs.existsSync(path.join(from,f)))throw Error('Missing '+path.join(from,f))
+fs.mkdirSync(path.join(to,'fonts'),{recursive:true})
+let bytes=0
+const put=(source,target)=>{
+ const a=fs.statSync(source),old=fs.existsSync(target)?fs.statSync(target):null;bytes+=a.size
+ if(old&&old.size===a.size&&old.mtimeMs>=a.mtimeMs)return
+ fs.copyFileSync(source,target+'.partial');fs.renameSync(target+'.partial',target)
+}
+put(engine,path.join(to,'Breakwater.exe'))
+for(const f of [...data,...fonts])put(path.join(from,f),path.join(to,f))
+setMade(madeList());const {data:world,report}=packMap(loadMap(name))
+fs.writeFileSync(path.join(to,'map.bwworld.partial'),world);fs.renameSync(path.join(to,'map.bwworld.partial'),path.join(to,'map.bwworld'));bytes+=world.length
+placeVehicles(to)
+fs.writeFileSync(path.join(to,'breakwater.game'),name+'\n')
+console.log('Made',path.resolve(to),'from',JSON.stringify(name),'-',Math.round(bytes/1e6),'MB',report?JSON.stringify(report).slice(0,200):'')
+// The game's own icon, drawn from the mark on its menus.
+{
+ const {PNG}=await import('pngjs'),n=256,p=new PNG({width:n,height:n}),k=n/64
+ const at=(x,y)=>{
+  const r=11,cx=Math.min(Math.max(x,r),64-r),cy=Math.min(Math.max(y,r),64-r);if((x-cx)**2+(y-cy)**2>r*r)return null
+  if(y>12&&y<37&&Math.abs(x-32)<8*(y-12)/25&&y<37-4*(1-Math.abs(x-32)/8))return [255,248,233]
+  for(const [l,t,q,b,pad] of [[5,20,59,29,10],[18,32,46,40,9],[29,43,35,47,3]])if(y>=t&&y<b){const d=pad*(y-t)/(b-t);if(x>=l+d&&x<q-d)return [255,106,48]}
+  return [11,25,37]
+ }
+ for(let y=0;y<n;y++)for(let x=0;x<n;x++){
+  let s=[0,0,0,0];for(let j=0;j<4;j++)for(let i=0;i<4;i++){const c=at((x+(i+.5)/4)/k,(y+(j+.5)/4)/k);if(c){s[0]+=c[0];s[1]+=c[1];s[2]+=c[2];s[3]++}}
+  const o=(y*n+x)*4;if(s[3]){for(let c=0;c<3;c++)p.data[o+c]=Math.round(s[c]/s[3]);p.data[o+3]=Math.round(s[3]*255/16)}
+ }
+ const png=PNG.sync.write(p),head=Buffer.alloc(22);head.writeUInt16LE(1,2);head.writeUInt16LE(1,4);head.writeUInt16LE(1,10);head.writeUInt16LE(32,12);head.writeUInt32LE(png.length,14);head.writeUInt32LE(22,18)
+ fs.writeFileSync(path.join(to,'Breakwater.ico'),Buffer.concat([head,png]))
+}

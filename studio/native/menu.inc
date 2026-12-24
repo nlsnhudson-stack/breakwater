@@ -1,12 +1,13 @@
 namespace Live::Menu {
 using namespace Type;
 #include "shops.inc"
-enum Page {NONE,HOME,PAUSE,KIT,HELP,SETTINGS,MAP,SHOPS,CONFIRM,WHEEL,DIRECTORY,ARRIVALS,LONDON_STARTS,SHIPS};
-enum Action {GO=1,PREV,NEXT,TOGGLE,OPTIONS,GUIDE,EXIT,BACK,RESUME,SANDBOX,ATLAS,SAVE,LOAD,REPLAY,RESET,TITLE,DAY,SUNSET,NIGHT,FULL,HUD,INVERT,SENSE,WEATHER,SLOW,ACCEPT,VISIT,UP,DOWN,DEMO,BOARD1,BOARD2,PILOT1,PILOT2,SANTA,FLYBY,PLAYER1,PLAYER2,TRAFFIC,FORMATION,ORIGIN1,NEAR1,AIR1,ORIGIN2,NEAR2,AIR2,MERGE_T,LAYERS_T,GPUCULL_T,STREAM_T,LIFE_T,FIRE_T,CARS_T,SAVE_T,BELL,WINTERBOURNE,FIELD,FUN_CAR_T,START=60,WEAPON=70,CAR=90,FLY=100,PLACE=110,SHOP=200,YORK=1000000,HAVEN=1000010,CATALOGUE,TABGROUP=1000020,LESSPAGE=1000030,MOREPAGE,DEST=1000100,START_HAVEN=1000250,CHOOSE_HAVEN,ARRIVE=1000260,CHOOSE_LONDON=1000300,LONDON_LOT,THAMES_HELM=1000310,SHIP_LIST=1000330,SHIP_START=1000340,MAP_CAR=1000400,MAP_MADE=1000500};
+enum Page {NONE,HOME,PAUSE,KIT,HELP,SETTINGS,MAP,SHOPS,CONFIRM,WHEEL,DIRECTORY,ARRIVALS,LONDON_STARTS,SHIPS,HANGAR,GARAGE};
+enum Action {GO=1,PREV,NEXT,TOGGLE,OPTIONS,GUIDE,EXIT,BACK,RESUME,SANDBOX,ATLAS,SAVE,LOAD,REPLAY,RESET,TITLE,DAY,SUNSET,NIGHT,FULL,HUD,INVERT,SENSE,WEATHER,SLOW,ACCEPT,VISIT,UP,DOWN,DEMO,BOARD1,BOARD2,PILOT1,PILOT2,SANTA,FLYBY,PLAYER1,PLAYER2,TRAFFIC,FORMATION,ORIGIN1,NEAR1,AIR1,ORIGIN2,NEAR2,AIR2,MERGE_T,LAYERS_T,GPUCULL_T,STREAM_T,LIFE_T,FIRE_T,CARS_T,SAVE_T,BELL,WINTERBOURNE,FIELD,FUN_CAR_T,START=60,WEAPON=70,CAR=90,FLY=100,PLACE=110,SHOP=200,YORK=1000000,HAVEN=1000010,CATALOGUE,TABGROUP=1000020,LESSPAGE=1000030,MOREPAGE,DEST=1000100,START_HAVEN=1000250,CHOOSE_HAVEN,ARRIVE=1000260,CHOOSE_LONDON=1000300,LONDON_LOT,THAMES_HELM=1000310,SHIP_LIST=1000330,SHIP_START=1000340,MAP_CAR=1000400,MAP_MADE=1000500,MENU_HANGAR=1000600,MENU_GARAGE,MENU_FLY=1000610,MENU_DRIVE=1000700};
 static_assert(FUN_CAR_T<START);
 int page,stack[8],depth,choice=2,start=0,question,offset;
 bool titleMode,guestMap06;int launchFor;
 static int owner;
+static void dialMap();static void wheelMap();static void lookForSave();static bool mapAct(int id);
 bool localPanel(){return split&&page&&!titleMode&&!replay;}
 bool blocks(int seat){return page&&(!localPanel()||seat==owner);}
 constexpr U paper=0xfff8e9,pale=0xc7dbeb,fire=0xff6a30,peach=0xff995e,ink=0x0b1925;
@@ -70,7 +71,7 @@ void open(int to,bool nested=false){
  if(!page&&!nested&&to!=WHEEL)owner=split&&!hostInput06()&&!pressed[27]&&!pressed['P']&&!pressed['Z']&&!pressed[9]&&!pressed[114]&&!pressed[115]&&!pressed['R'];
  if(to==KIT)launchFor=split?owner:0;
  if(to==MAP||to==NONE||to==HOME)guestMap06=to==MAP&&split&&!titleMode&&owner;
- if(to==HOME)titleMode=true;
+ if(to==HOME){titleMode=true;if(mapMode)lookForSave();}
  if(to==NONE){
   if(titleMode&&!replay&&!Flight::active()&&!Flight::book.start[0].valid)Flight::storeGround(0);
   titleMode=false;
@@ -173,6 +174,7 @@ static int homeAction(){
  return merseyMode?START_HAVEN:GO;
 }
 void act(int id){
+ if(mapMode&&mapAct(id))return;
  // A Studio map has one town and no way to the old ones.
  if(mapMode&&id>=MAP_CAR&&id<MAP_CAR+Cars06::merseyModels+Cars06::maxMade){if(localPanel()&&owner)return;streetSelectCar(id-MAP_CAR);open(NONE);return;}
  if(mapMode&&id==MAP_MADE){madePage=!madePage;return;}
@@ -265,7 +267,7 @@ void act(int id){
  case EXIT:case RESET:question=id;open(CONFIRM,true);break;
  case ACCEPT:
   if(question==EXIT){requestQuit();break;}
-  numEdits=0;replay=false;clearWorld();if(merseyMode){havenTravel();open(NONE);return;}if(skiptonMode){skiptonTravel();open(NONE);return;}if(streetMode){visitStreet();open(NONE);notice("Bell Street restored");break;}spot(3);Flight::storeGround(0);if(split){guest={{-158,49,316},-.59f,-.17f,0,0,0,false};Actors::guest=guest.eye;Flight::storeGround(1);}open(NONE);notice("London restored");break;
+  numEdits=0;replay=false;clearWorld();if(merseyMode){havenTravel();open(NONE);return;}if(skiptonMode){skiptonTravel();open(NONE);return;}if(streetMode){visitStreet();open(NONE);notice(mapMode?"Good as new":"Bell Street restored");break;}spot(3);Flight::storeGround(0);if(split){guest={{-158,49,316},-.59f,-.17f,0,0,0,false};Actors::guest=guest.eye;Flight::storeGround(1);}open(NONE);notice("London restored");break;
  case OPTIONS:open(SETTINGS,true);break;
  case GUIDE:open(HELP,true);break;
  case BACK:back();break;
@@ -318,7 +320,7 @@ bool hostInput06(){
 void wheelFor06(int who){chooseWheel(who);}
 bool handle(){
  if(joinBySpare06&&!split&&!replay&&page){act(TOGGLE);if(page==HOME)act(homeAction());else if(page==PAUSE)open(NONE);return true;}
- if(page==WHEEL){dial();return true;}
+ if(page==WHEEL){if(mapMode)dialMap();else dial();return true;}
  if(!page&&pressed['R']){question=RESET;open(CONFIRM);return true;}
  if(!page&&!replay&&!keys[17]){
   int who=split&&!hostInput06();
@@ -407,21 +409,7 @@ void shade(int x,int w,float a,float b){
  color(0x04111c,b);glVertex2f(x+w,heightUI);glVertex2f(x+w,0);glEnd();
 }
 #include "mersey_directory.inc"
-// The start page of a Studio map: one town, so one way in.
-void homeMap(){
- int w=int(widthUI),y=int(heightUI-900)/2,x=94;
- shade(0,470,.97f,.83f);shade(470,620,.83f,0);
- mark(66,y+28);text(147,y+67,"BW   /   STUDIO MAP",19,paper,MONO);
- quad(x,y+151,50,3,fire);text(x+64,y+158,"D R A W N   I N   S T U D I O",15,peach,MONO);
- text(x-6,y+271,"BREAKWATER",139,paper,HEAD,0,665);
- text(x,y+376,worldName,48,paper,COND,0,414);
- button(GO,x,y+465,414,74,"Play",false,true,30);
- button(LOAD,x,y+557,414,50,"Load the saved game",false,false,22);
- button(FULL,w-657,y+35,180,47,fullScreen?"Windowed":"Fullscreen");
- button(GUIDE,w-462,y+35,140,47,"Controls");button(OPTIONS,w-314,y+35,140,47,"Settings");button(EXIT,w-166,y+35,94,47,"Exit");
- text(x,y+863,"Cross / A    Select      Square / X    Controls",17,pale);
- for(int i=0;i<2;i++)if(keyboard?focus==i:under(list[i]))quad(list[i].x,list[i].y+list[i].h-4,414,4,paper);
-}
+#include "map_menu.inc"
 void home(){
  if(mapMode){homeMap();return;}
  int w=int(widthUI),y=int(heightUI-900)/2,x=94;char s[140];
@@ -466,7 +454,7 @@ void panel(){
  quad(x,y,w,h,0x0b1c29,.987f);quad(x,y,66,5,fire);x+=42;y+=34;w-=84;
  bool session=page==PAUSE||page==SETTINGS;
  const char* heading=page==LONDON_STARTS||page==SHIPS?"BREAKWATER    /    LONDON":(merseyMode||page==ARRIVALS)?"BREAKWATER    /    KINGSHAVEN":
-   skiptonMode?"BREAKWATER    /    SKIPTON":mapMode?"BREAKWATER    /    STUDIO MAP":streetMode?"BREAKWATER    /    BELL STREET":"BREAKWATER    /    LONDON";
+   skiptonMode?"BREAKWATER    /    SKIPTON":mapMode?worldName:streetMode?"BREAKWATER    /    BELL STREET":"BREAKWATER    /    LONDON";
  text(x,y+(session?16:24),heading,16,peach,MONO);
   text(x+w,y+(session?16:24),localPanel()?(owner?"P2    Stick / D-pad   Move    Cross / A   Select    Circle / B   Back":"P1    Stick / D-pad   Move    Cross / A   Select    Circle / B   Back"):"Stick / D-pad   Move    Cross / A   Select    Circle / B   Back",16,paper,BODY,2,w-240);
  const char* title[]={"","",localPanel()?"MENU":"PAUSED","SANDBOX","CONTROLS","SETTINGS","TRAVEL","SHOP DIRECTORY","CONFIRM","","SPAWN & TEST","CHOOSE A START","PLAY LONDON","START ABOARD"};
@@ -522,7 +510,9 @@ void panel(){
     button(PILOT2,x+half+10,top+304,half,46,"P2   /   Take controls");
    }
   }else text(x,top+285,replay?"Esc resumes the replay.":"On a controller, press Circle or B during play to return to your start or approach.",20,pale,BODY,0,w);
- }else if(page==KIT){
+ }else if(page==KIT&&mapMode)kitMap(x,y,w);
+ else if(page==HELP&&mapMode)helpMap(x,y,w);
+ else if(page==KIT){
   text(x,y+147,split&&launchFor?"01   /   P2 ARCADE TOOLS     +     F6   QUICK WHEEL":"01   /   P1 ARCADE TOOLS     +     F5   QUICK WHEEL",16,peach,MONO);
   for(int i=0;i<toolCount;i++)button(WEAPON+i,x+125*(i%6),y+162+47*(i/6),117,40,Toy::names[i],(split&&launchFor?Toy::guestSelected:Toy::selected)==i);
   button(SANTA,x+450,y+54,142,40,watching?"Free view":"Find Santa");
@@ -660,15 +650,15 @@ void panel(){
   text(x,y+638,"Circle   Restart approach / start      Select   Next landmark",20,peach,BODY,0,w-180);
   text(x,y+673,"R1 / RB   Wheel     Triangle / Y   Damage     R2 / RT   Use",19,paper,BODY,0,w-180);
  }else if(page==CONFIRM){
-  text(x,y+197,question==EXIT?"Exit Breakwater?":"Restore the original city?",32,paper,COND);
+  text(x,y+197,question==EXIT?"Exit Breakwater?":mapMode?"Put the whole town back together?":"Restore the original city?",32,paper,COND);
   text(x,y+246,"Unsaved changes will be lost.",22,pale);
-  button(BACK,x,y+325,w,65,"Cancel");button(ACCEPT,x,y+404,w,65,question==EXIT?"EXIT GAME":"RESET CITY",false,true,26);
+  button(BACK,x,y+325,w,65,"Cancel");button(ACCEPT,x,y+404,w,65,question==EXIT?"EXIT GAME":mapMode?"RESET TOWN":"RESET CITY",false,true,26);
  }
  if(page!=PAUSE&&page!=CONFIRM)button(BACK,x+w-169,y+(page==SETTINGS?702:643),169,48,"Circle / B   Back");
 }
 void paint(){
  paintingMenu=true;project();count=0;
- if(page==HOME)home();else if(page==WHEEL)wheelPaint();else panel();
+ if(page==HOME)home();else if(page==HANGAR)hangarMap();else if(page==GARAGE)garageMap();else if(page==WHEEL){if(mapMode)wheelMap();else wheelPaint();}else panel();
  paintingMenu=false;glDisable(0xbe2);glDisable(0xc11);glViewport(0,0,W,Ht);
 }
 // Keep both lines in the existing 53-unit strip. Each seat reads its
@@ -711,7 +701,7 @@ void hudPaint(float fps){
  int w=int(widthUI),h=int(heightUI);char line[200];
  quad(26,26,334,74,ink,.85f);quad(26,26,4,74,fire);
  text(45,59,"BREAKWATER",31,paper,HEAD);
- text(343,57,skiptonMode?"SKIPTON":merseyMode?"KINGSHAVEN":mapMode?"STUDIO MAP":streetMode?"BELL ST":"LONDON",16,peach,MONO,2);
+ text(343,57,skiptonMode?"SKIPTON":merseyMode?"KINGSHAVEN":mapMode?worldName:streetMode?"BELL ST":"LONDON",16,peach,MONO,2,130);
  const char* mode=replay?(score?"RESTORING":"REPLAY"):slow?"SLOW":Flight::active()?"AIR":Marine::active()?(Marine::fleet.seat.walk.deck?"DECK":"HELM"):Swim::current(0,user)?"SWIM":user.mode==2?"DRIVE":user.mode==1?"WALK":"FLY";
  if(fps>0)sprintf(line,"%s    %d FPS    %d moving",mode,int(fps+.5f),Phys::moving);
  else sprintf(line,"%s    %d moving",mode,Phys::moving);
@@ -767,15 +757,16 @@ void hudPaint(float fps){
   quad(26,h-117,548,35,ink,.84f);
   text(44,h-94,w.deck&&!streetMode?(Marine::byWheel()?"Triangle / Y   Take helm      Cross / A   Jump      F   Leave":"Cross / A  Jump    Square / X  Bridge    RT  Use"):w.deck?"WASD  Walk    G  Next deck    V  Helm    F  Leave":
     t>=6&&!streetMode?"RT / LT  Drive    Square / X  View    Triangle / Y  Walk":t>=6?"RT / LT  Drive    Square / X  View    Y  Exit":"WASD  Drive    Space  Brake    C  View    V  Exit",16,pale,MONO,0,510);
- }else if(user.mode==2)sprintf(line,"%s   %d km/h    %d%% hull    %s    V   Exit",merseyMode&&motorChoice>=9?merseyCarName(motorChoice-9):streetMode&&motorChoice==3?"Pickup":streetMode&&motorChoice==5?"Hatchback":cars[motorChoice],int(len(V{user.v,wheelState.tyres.lateral,0})*3.6f),int(100.5f-100*wheelState.panel.wear),wheelState.panel.disabled?"ENGINE OUT":"S   Brake / reverse    Space   Handbrake");
+ }else if(user.mode==2)sprintf(line,"%s   %d km/h    %d%% hull    %s    V   Exit",cityFleet()&&motorChoice>=9?merseyCarName(motorChoice-9):streetMode&&motorChoice==3?"Pickup":streetMode&&motorChoice==5?"Hatchback":cars[motorChoice],int(len(V{user.v,wheelState.tyres.lateral,0})*3.6f),int(100.5f-100*wheelState.panel.wear),wheelState.panel.disabled?"ENGINE OUT":"S   Brake / reverse    Space   Handbrake");
  else if(Swim::current(0,user))sprintf(line,"%s    LT / L2   Dive    Cross / A   Rise    RT   Use    RB   Wheel",Toy::names[Toy::selected]);
+ else if(mapMode)sprintf(line,"%s",armed(0));
  else sprintf(line,"%s    %d%%    R2 / RT   Use    R1 / RB   Wheel    Triangle / Y   Enter",Toy::names[Toy::selected],Toy::power(0,Toy::selected));
  text(45,h-(vesselDetails?58:47),line,19,paper,BODY,0,511);
  for(int i=0;i<=int(split);i++)if(canKit06(i)&&(i||Flight::active())){
   int k=i?Toy::guestSelected:Toy::selected,x=i?w/2+22:26;
   int y=h-((i&&!Flight::aboard(i)&&!guestShip)?80:(i?117:153));
   quad(x,y,220,34,ink,.85f);quad(x,y,4,34,Toy::palette[k]);
-  text(x+16,y+23,Toy::names[k],19,paper,BODY,0,194);
+  text(x+16,y+23,mapMode&&k==Arsenal::Explosives&&Arsenal::planted(i)?armed(i):Toy::names[k],19,paper,BODY,0,194);
  }
  for(int i=0;i<=int(split);i++)if(auto hit=Flight::Feed06::current(i)){
   auto area=Flight::Feed06::area(W/2,Ht);float sc=float(h)/Ht;
@@ -790,22 +781,21 @@ void hudPaint(float fps){
 }
 void renderMenu(){
  if(localPanel()){render(getCamera(),true,0,0);return;}
- bool keep=split;split=false;
+ bool keep=split;split=false;const bool staged=titleMode&&page==GARAGE&&showcase(true);
  Camera cam=titleMode?look({-158,86,316},{-270,24,155}):getCamera();
  if(titleMode)cam.tanHalfY=.48f;
  if(titleMode&&mapMode){
-  // The town itself, from above one corner of its first street.
-  V at=streetOrigin+World::head.start;cam=look({at.x-34,31,at.z+46},{at.x+2,2,at.z-10});cam.tanHalfY=.55f;
+  cam=titleMap();
  }
  collect(cam);Terrain::draw();Details::draw();Furniture::draw();Actors::draw();
- if(titleMode&&!mapMode){
+ if(titleMode&&(!mapMode||page==HANGAR)){
   float depth=mx(Flight::span(choice),Flight::length(choice))/(cam.tanHalfY*cam.aspect*.82f);
   depth=mx(depth,Flight::length(choice)*1.04f);
   V centre=cam.eye+cam.dir*depth+cam.right*(depth*cam.tanHalfY*cam.aspect*.36f);
   Flight::preview(choice,centre,-2.52f+.048f*sinf(float(now()*.38)));
  }else carDraw();
  Render::viewLeft=0;Render::frame(cam,W,Ht,visible,submitted,events,0,simTick/60.f);
- split=keep;paint();
+ split=keep;if(staged)showcase(false);paint();
 }
 }
 

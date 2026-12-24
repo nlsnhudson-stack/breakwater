@@ -16,6 +16,8 @@ static_assert(sizeof(Head)==104&&sizeof(Lane)==40&&sizeof(Parked)==32);
 constexpr U magic=0x31575742u,most=16000000u;
 static V turned(V p,U n){for(U i=0;i<n;i++)p={p.z,p.y,-p.x};return p;}
 static B* data;static U size;
+// The middle of the town and how far it reaches from there.
+static V middle;static float reach;
 static Head head;
 static const Part* parts;static const Place* places;static const Lane* lanes;static const V* points;
 static const Parked* parked;static const Walk* walks;
@@ -39,12 +41,14 @@ static void open(){
   auto& p=parts[i];Q end=Q(p.offset)+Q(p.rows)*44+Q(p.doors)*32+Q(p.pairs)*8;
   if((p.offset&3)||p.offset<U(at-data)||end>size||!p.rows)fail("Map building");
  }
- U rows=0,doors=0,pairs=0;
+ U rows=0,doors=0,pairs=0;V low=head.start,high=head.start;
  for(U i=0;i<head.places;i++){
   auto& a=places[i];if(a.part>=head.parts)fail("Map place");
+  low={mn(low.x,a.p.x),0,mn(low.z,a.p.z)};high={mx(high.x,a.p.x),0,mx(high.z,a.p.z)};
   auto& p=parts[a.part];rows+=p.rows;doors+=p.doors;pairs+=p.pairs;
   U owner=a.owner&0x3fffffff;if(p.owners&&(owner<63000||owner+p.owners>170000))fail("Map owner");
  }
+ middle=(low+high)*.5f;reach=mx(high.x-low.x,high.z-low.z)*.5f+40;
  if(rows!=head.rows||doors!=head.doors||pairs!=head.pairs)fail("Map totals");
  for(U i=0;i<head.lanes;i++){
   auto& l=lanes[i];

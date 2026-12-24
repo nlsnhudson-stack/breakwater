@@ -1,4 +1,7 @@
 #include "win.h"
+// The new game keeps a folder of its own, marked by this file. Started from
+// there it is always the new map, whatever it was started with.
+bool ownGame(){static int own=-1;if(own<0){H f=openf("breakwater.game");own=opt("--map")||valid(f);if(valid(f))closef(f);}return own>0;}
 #include "screen.inc"
 namespace Terrain{bool hide(int,V);bool ignore(int);}
 #define LONDON_PLUS 1
@@ -172,7 +175,7 @@ void scene(Camera cam){
  Render::viewLeft=0;
  Render::frame(cam,split?W/2:W,Ht,visible,submitted,events,eventCount,drawTime());
  if(split){
-  Camera other=guestView();
+  Camera other=guestView();if(mapMode)other=Arsenal::shaken(other,1);
   int first=submitted,base=staticCount,car=Actors::vehicles,ped=Actors::people;
   double startCull=now();collect(other,1);Terrain::draw();Details::draw();Furniture::draw();ClutterHouses::draw();Actors::draw();carDraw();
   otherCull06=now()-startCull;
@@ -187,6 +190,7 @@ void render(Camera cam,bool showHud,float fps,float dt){
  #ifdef TEST_NATIVE06
  double startCollect=now();
  #endif
+ if(mapMode)cam=Arsenal::shaken(cam,0);
  collect(cam);Terrain::draw();Details::draw();Furniture::draw();ClutterHouses::draw();Actors::draw();carDraw();
  #ifdef TEST_NATIVE06
  double afterCollect=now();Monitor06::frame.bursts=eventCount;
@@ -676,9 +680,11 @@ void play(){
 #include "studio_view.inc"
 #include "world_checks.inc"
 #include "walk_checks.inc"
+#include "arsenal_checks.inc"
+#include "map_menu_checks.inc"
 extern "C" void mainCRTStartup(){
  initApp();double load=now();isTest=opt("--test")!=nullptr;
- StudioSurface::load();StudioShip::load();Jobs::init();screen();mapMode=opt("--map")!=nullptr;funCarMode=mapMode;loadCity();if(mapMode)Live::MapVehicles::open();Details::setup();if(!mapMode)ClutterHouses::prepare();Visibility06::prepare();Terrain::init();Phys::init();Actors::init();if(!Render::init())fail("renderer");Type::init();Coach::init();Coach::Street::init();Live::Road::streetSetup();Live::londonCarSeeds();if(!Flight::init())fail("Aircraft data");Audio::init();Flight::reset();Holiday::reset(false);
+ StudioSurface::load();StudioShip::load();Jobs::init();screen();mapMode=ownGame();funCarMode=mapMode;loadCity();if(mapMode){Live::MapVehicles::open();Live::Arsenal::start();}Details::setup();if(!mapMode)ClutterHouses::prepare();Visibility06::prepare();Terrain::init();Phys::init();Actors::init();if(!Render::init())fail("renderer");Type::init();Coach::init();Coach::Street::init();Live::Road::streetSetup();Live::londonCarSeeds();if(!Flight::init())fail("Aircraft data");Audio::init();Flight::reset();Holiday::reset(false);
  if(opt("--split"))toggleSplit();
  logline("READY load_ms %.2f",1000*(now()-load));
 #ifdef TEST_NATIVE06
@@ -794,6 +800,8 @@ extern "C" void mainCRTStartup(){
  else if(opt("--map-made"))BellQA::mapMade();
  else if(opt("--map-drive"))BellQA::mapDrive();
  else if(opt("--map-walk"))WalkQA::map();
+ else if(opt("--map-arms"))ArsenalQA::all();
+ else if(opt("--map-menu"))MapMenuQA::all();
  else if(opt("--walk06"))WalkQA::world();
  else if(opt("--walk-hull"))WalkQA::hulls();
  else if(opt("--map-shots"))BellQA::mapShots();

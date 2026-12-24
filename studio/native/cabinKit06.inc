@@ -278,7 +278,7 @@ static bool cabinKitRemote06(State& a,int who=-1){
   auto& t=a.hole[i];CabinKit06::Mark m;
   if(CabinKit06::read(t,m)&&t.h.y<0&&(who<0||t.h.y==-1-who))t.h.y=float(5+8*n++);
  }
- if(n)notice("Star cascade");
+ if(n){notice(mapMode?"Charges detonated":"Star cascade");if(mapMode)Arsenal::detonate(who<0?0:who);}
  return n>0;
 }
 static void cabinKitStep06(State& a){
@@ -315,6 +315,7 @@ static void cabinKitDraw06(const State& a){
  for(int i=a.tears;i<skinSlots07;i++){
   auto& t=a.hole[i];Mark m;
   if(!read(t,m)||!attached(a,m))continue;
+  if(mapMode&&m.kind==7)continue; // drawn as a real charge
   V n=m.face<6?normal(m.face):norm(m.p);
   auto q=a.orient();V x=norm(cross(n,ab(n.y)>.9f?V{0,0,1}:V{0,1,0})),y=cross(n,x);
   V p=site(a,m)-q.rotate(n)*.19f;
@@ -351,6 +352,7 @@ static bool cutFromSeat(Seat& s){
  int who=&s==&a.walkers[1];
  int equipped=who?Toy::guestSelected:Toy::selected;
  if(U(equipped)>=kitCount)return false;
+ if(mapMode&&!Arsenal::trigger(who))return false;
  if(equipped==12){notice("Leave the aircraft to use Plane run");return false;}
  int k=equipped==8?7:equipped;
  float gain=Toy::power(who,equipped)/100.f;
@@ -368,7 +370,7 @@ static bool cutFromSeat(Seat& s){
  if(k==1||k==2){
   auto c=cabinCamera(&s==&a.walkers[1]);
   V launch=c.eye+c.dir*.52f+c.right*.17f-c.up*.13f;
-  Audio::cue(Audio::Burst,launch,k==1?.16f:.23f);
+  Audio::cue(mapMode?Audio::RocketFire:Audio::Burst,launch,mapMode?.8f:k==1?.16f:.23f);
   // Show the start of a pulse even when the view beyond a hole is sky.
   float range=hit?mn(5.f,len(point-localEyes(s))):5.f;
   for(int i=0;i<6;i++){
@@ -382,6 +384,7 @@ static bool cutFromSeat(Seat& s){
   if(k!=1&&k!=2)notice("Aim at an intact panel or fitting");
   return k==1||k==2;
  }
+ if(mapMode)Arsenal::spent(who);
  if(item>=0)return tapSeat(a,item,-head.z,gain);
  int accepted=0;
  for(int i=0;i<pattern.n;i++){
@@ -424,6 +427,6 @@ static bool cutFromSeat(Seat& s){
   ++accepted;
  }
  if(!accepted){notice("No space for another opening");return false;}
- if(k!=15)notice(k==7?"Star placed    /    D-pad Right to release":Toy::names[k]);
+ if(k!=15&&(!mapMode||k==7))notice(mapMode?"Charge planted    /    D-pad Right to detonate":k==7?"Star placed    /    D-pad Right to release":Toy::names[k]);
  return true;
 }

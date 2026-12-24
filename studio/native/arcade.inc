@@ -11,6 +11,7 @@ constexpr int toolCount=Toy::size;
 constexpr float arc=6.28318531f/toolCount;
 void chooseWheel(int who){
  adjusting=false;heldDamage=0;waitForCentre=false;owner=wheelOwner=who;sector=who?Toy::guestSelected:Toy::selected;
+ if(mapMode)sector=Arsenal::index(sector);
  lastX=mouseX;lastY=mouseY;open(WHEEL);
 }
 void dial(){

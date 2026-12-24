@@ -162,7 +162,7 @@ int findTraffic(){
 void renderAircraft(bool shadow){
  using namespace Render::GPU;
  if(!AirportMesh::submit){if(pending>=0)renderSingle(shadow);return;}
- AirportMesh::pass(shadow);
+ if(!mapMode)AirportMesh::pass(shadow);else if(!shadow)AirportMesh::submit=false;
  constexpr U paint[]={0xffac2e,0x08c9da,0xea2822,0x55b6bd,0x8c49c6,0x62ad52};
  int focus=-1;
  for(int j=0;j<2;j++){auto& a=at(j);if(a.exists&&a.cockpit&&len(::camera.eye-a.p-a.orient().rotate(fleet[a.model].spec.eye))<.15f)focus=j;}

@@ -297,6 +297,8 @@ static int parked(const Command& cmd,bool remember){
   bool state=d.disabled;d.add(cmd.p,.36f);d.disabled=state;
  }
  if(Cars06::mersey(mesh)){
+  // A driven car keeps its waiting time where a standing one slides sideways.
+  if(mapMode&&a.committed)a.cruise=0;
   a.committed=false;a.speed*=.71f;
  }else a.speed=0;
  a.hold=Actors::clockTime+2.1f;a.brake=true;a.moving=ab(a.speed)>.04f;

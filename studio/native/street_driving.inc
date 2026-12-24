@@ -60,6 +60,7 @@ static void transfer(V velocity,V after,V arm){
 #include "mersey_cars_routes.inc"
 #include "world_traffic.inc"
 #include "map_vehicles.inc"
+static void makeWay(int id,V step,float force,int depth=0);
 static void streetSlideCars(float dt){
  if(merseyMode)HavenTraffic::step(dt);
  if(mapMode)WorldTraffic::step(dt);
@@ -73,7 +74,11 @@ static void streetSlideCars(float dt){
    V p=a.p+v*(dt/n),f=norm(a.dir+sideOf(a.dir)*(spin*dt/n));
    if(!coastFits(i,p,f)){
     spin=0;f=a.dir;
-    if(!coastFits(i,p,f)){v={};break;}
+    if(!coastFits(i,p,f)){
+     // On a map a thrown car goes through what it meets and pays in speed.
+     if(mapMode&&len(v)>2.4f){makeWay(i,v*(dt/n),speed*.7f);v=v*.93f;p=a.p;continue;}
+     v={};break;
+    }
    }
    a.stride+=dot(p-a.p,f);a.p=p;a.dir=f;
   }
@@ -85,7 +90,7 @@ static void streetSlideCars(float dt){
 }
 // A vehicle that is struck always gives way. It shunts whatever vehicle is
 // behind it, and is driven through a wall rather than holding the driver up.
-static void makeWay(int id,V step,float force,int depth=0){
+static void makeWay(int id,V step,float force,int depth){
  using namespace Road;auto& a=Actors::states[id];
  if(!a.parked&&!a.committed)return;
  if(coastFits(id,a.p+step,a.dir)){a.p+=step;return;}
@@ -93,7 +98,7 @@ static void makeWay(int id,V step,float force,int depth=0){
  for(int j=Actors::nRoad;depth<3&&j<Actors::nRoad+Actors::streetCars;j++){
   auto& b=Actors::states[j];if(j==id||b.hidden||Actors::sq(b.p-a.p)>144||dot(b.p-a.p,dir)<.2f)continue;
   auto& u=Coach::Street::plan(Actors::seeds[j].kind);V gap=b.p-a.p;
-  if(ab(gap.y)<2&&len(gap)<t.l+u.l+.4f){if(cityFleet())b.committed=false;makeWay(j,step,force*.8f,depth+1);}
+  if(ab(gap.y)<2&&len(gap)<t.l+u.l+.4f){if(cityFleet()){if(mapMode&&b.committed)b.cruise=0;b.committed=false;}makeWay(j,step,force*.8f,depth+1);}
  }
  if(!coastFits(id,a.p+step,a.dir)&&!replay&&force>1.5f&&numEdits<maxEdits()-6){
   auto r=axes(atan2f(a.dir.x,-a.dir.z));float reach=ab(dot(r.x,dir))*t.l+ab(dot(r.z,dir))*t.w;

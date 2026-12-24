@@ -49,9 +49,11 @@ Masters are kept in `library/masters`, with older versions in its `history` fold
 - **Select** changes one copy (colours, name, front) or opens its master. Change the master and every copy on every map follows.
 - Traffic and people follow whatever roads you draw. Nothing has to be set up.
 - **Play this map** starts it. **Show it in 3D** takes a picture from above and one from the street.
-- In play, **M** lists all 28 vehicles: pick one to get in. **Z** has the tools and the aircraft, which start in the air on the way in to the town. Each map has its own saved game.
+- In play, **M** lists all 28 vehicles: pick one to get in. **Z** has the weapons, vehicles and aircraft. Aircraft start in the air on the way in to the town. Each map has its own saved game.
+- **The new game.** Maps have their own start page (on foot, in a plane, in a vehicle) and four weapons of their own: machine gun, rocket launcher, explosives you plant one after another and set off together, and a sledgehammer. Keys **1** to **4** or the mouse wheel change weapon, and **G** sets off the explosives. The old tools are not on maps.
+- `node tools/make-game.mjs "First crossroads"` puts the game in `game`, a folder that runs by itself without the old towns. Run it again after changing the map, a vehicle or the engine. A changed map starts a new save.
 
-Maps are kept in `maps`, with older versions in its `history` folder. A map holds up to 3,000 buildings and 16 million blocks. The file stores each different building once. In play every copy still takes its own memory, about 75 bytes a block: a town of 1,984 buildings took 1.3 GB. Maps are flat for now, with no hills or water.
+Maps are kept in `maps`, with older versions in its `history` folder. A map holds up to 3,000 buildings and 16 million blocks. The file stores each different building once. In play every copy still takes its own memory, about 75 bytes a block: a town of 1,984 buildings took 1.3 GB. Maps are flat for now, with no hills or water. [LARGE-MAP-PLAN.md](LARGE-MAP-PLAN.md) sets out what a London-sized map needs.
 
 ## Vehicles on maps
 

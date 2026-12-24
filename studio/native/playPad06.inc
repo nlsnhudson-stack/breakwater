@@ -63,6 +63,7 @@ bool control06(int who){
  if(a&&a->pilot==who+1&&tap(64)&&!a->cockpit)zoom06[who]=(zoom06[who]+1)%3;
  if(walking&&!free&&(tap(256)||(pad.lt>=128&&prior.lt<128&&!Swim::current(who,u)))){
   auto& tool=who?Toy::guestSelected:Toy::selected;
+  if(mapMode){pad.rt=0;Arsenal::pick(who,Arsenal::next(tool,tap(256)?-1:1));return false;}
   tool=(tool+(tap(256)?Toy::size-1:1))%Toy::size;pad.rt=0;kitTick06[who]=simTick;notice(Toy::names[tool]);
  }
  // Keyboard-only seats emulate D-pad Right without borrowing a partner's pad.

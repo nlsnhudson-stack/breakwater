@@ -24,7 +24,8 @@ float sampleDt06=1.f/60;
 float radius=4.f;bool pause,slow,hud=true,help=false;
 int simTick,toolHits,focusOwner,aimRow,aimSource;float aimDist;
 V aimNormal,aimDir,aimPoint;
-void kitMotion06(int who){kitTick06[who]=simTick;}
+namespace Arsenal {static void motion(int who);}
+void kitMotion06(int who){kitTick06[who]=simTick;if(mapMode)Arsenal::motion(who);}
 double feedbackUntil;
 char message[160];
 struct Command{int tick,id;V p,d;float strength,energy;int mode;};
@@ -47,6 +48,12 @@ namespace Sleigh {bool overlap(V,V);float floor(V,float);bool ray(V,V,float&,V&)
 namespace Holiday {void reset(bool);void step();void find();bool write(H);bool read(H);void remember();void restore();}
 namespace Menu {bool blocks(int);bool localPanel();void wheelFor06(int);bool hostInput06();bool handle();extern int page;}
 namespace Toy {int power(int who,int tool);extern int selected,guestSelected;extern U palette[];extern const char* names[];void clear();bool use(float,User* who=nullptr,const Camera* source=nullptr);void step();void draw();}
+// Weapons of the Studio maps, which carry none of the old toys.
+namespace Arsenal {
+static bool ready(int who);static bool use(User* who,const Camera* source);static bool detonate(int who);static int planted(int who);
+static void pick(int who,int tool);static int next(int tool,int step);static bool trigger(int who);static void spent(int who);
+static void start();static void clear();static void step();static void draw();static Camera shaken(Camera c,int who);
+}
 int motorChoice=0;
 float driveLookYaw,driveLookPitch;
 bool motorContact(V,V,bool);
@@ -562,6 +569,10 @@ void travel(float dt,float fwd,float side,bool boost,bool jump,int who){
 #include "elf_art.inc"
 #include "elves.inc"
 #include "toys.inc"
+#include "arsenal.inc"
+#include "arsenal_mesh.inc"
+#include "arsenal_models.inc"
+#include "arsenal_draw.inc"
 #include "london_passengers.inc"
 #include "models06.inc"
 #include "street_life.inc"
@@ -784,7 +795,7 @@ void inputSample06(float dt){
   }
   viewTap06[1]=false;pad=prior={};
  }
- if(!Menu::blocks(0)&&mouseFiring&&Toy::selected==15&&simTick-kitTick06[0]>=5&&!pause&&!replay)hitClick=true;
+ if(!Menu::blocks(0)&&mouseFiring&&!pause&&!replay&&(mapMode?Toy::selected!=7&&Arsenal::ready(0):Toy::selected==15&&simTick-kitTick06[0]>=5))hitClick=true;
  if(pause&&!replay){if(tap(4096)||tap(128)||((host06.buttons&~hostPrior06.buttons)&(4096|128)))pause=false;consume();return;}
  bool recovered=!replay&&tap(8192);
  if(recovered){viewTap06[split?1:0]=false;circleRespawn06(split?1:0);}
@@ -806,8 +817,20 @@ void inputSample06(float dt){
  if(pressed['B']&&!keys[17]&&!Flight::active())slow=!slow;
  if(pressed[116]&&keys[17])save();if(pressed[120])replayStart(true,true);if(pressed[117]&&keys[17])replayStart(false,false);
  if(replay){consume();return;}
- if(pressed['0'])Holiday::find();
+ if(pressed['0']&&!mapMode)Holiday::find();
  if(watching){Camera c=Sleigh::chase(true);user.eye=c.eye;if(keys['W']||keys['S']||keys['A']||keys['D']||pressed['F']||pressed['V']||dragX||dragY)Holiday::find();}
+ if(mapMode){
+  // One to four choose a weapon, the wheel steps through them.
+  bool piloting=Flight::active()&&!Flight::forSeat(0).walkers[0].inside;
+  if(!piloting&&user.mode!=2&&!pause&&!help){
+   constexpr int slots[]={15,2,7,0};
+   for(int i=0;i<4;i++)if(pressed['1'+i])Arsenal::pick(0,slots[i]);
+   if(wheelTicks)Arsenal::pick(0,Arsenal::next(Toy::selected,wheelTicks>0?-1:1));
+   if(pressed['G']&&Arsenal::planted(0)){Arsenal::detonate(0);pressed['G']=false;}
+  }
+  for(int k='6';k<='9';k++)pressed[k]=false;
+  wheelTicks=0;pressed['1']=pressed['2']=pressed['3']=pressed['4']=pressed[219]=pressed[221]=false;
+ }
  if(pressed['1'])spot(1);if(pressed['2'])spot(2);if(pressed['3'])spot(3);if(pressed['4'])spot(4);if(pressed['6'])spot(6);if(pressed['7'])spot(7);if(pressed['8'])spot(8);if(pressed['9'])spot(9);
  if(Flight::active()){if(!replay)Flight::controls(dt);consume();return;}
  if(!pause&&!help&&((keys[16]&&pressed['V'])||((pad.buttons&64)&&tap(32768)))&&

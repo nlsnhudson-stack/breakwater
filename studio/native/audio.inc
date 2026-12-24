@@ -7,7 +7,8 @@ namespace Audio {
 // Copy only the audible controls. The worker never reads live vehicle data.
 struct CarState {bool disabled,reverse,sport,airborne,inside;};
 enum Kind { Burst,CarCrash,PlaneCrash,Tear,Scrape,Collapse,Flyby,Tinkle,Bend,Settle,Fire,
- BearingCrack,BeamShear,FallRush,RubbleTail,StreetContact,HullImpact,HullSplit,KindCount };
+ BearingCrack,BeamShear,FallRush,RubbleTail,StreetContact,HullImpact,HullSplit,
+ GunShot,RocketFire,ChargeSet,HammerSwing,HammerHit,BigBlast,KindCount };
 namespace Mixer {
 struct Signal {V p,v;float power;int material;};
 constexpr int RATE=48000, N=480, BUFFERS=4, VOICES=52, QUEUE=128;
@@ -866,7 +867,7 @@ bool capture(){
   offline=false;
   U hash=measure(take?"repeat":"demo",samples,framesPerTake);
   if(!hash||(take&&hash!=prior))ok=false;
-  for(int i=0;i<(streetMode?KindCount:BearingCrack);i++)if(!accepted[i])ok=false;
+  for(int i=0;i<(streetMode?GunShot:BearingCrack);i++)if(!accepted[i])ok=false;
   prior=hash;
  }
  if(ok)ok=writeWave("London-sound-check.wav",samples,framesPerTake);
