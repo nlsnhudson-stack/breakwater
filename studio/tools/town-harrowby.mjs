@@ -1,6 +1,7 @@
 // Harrowby, the market town. Zero is the middle of its roundabout.
 import {layout,walls} from './layout.mjs'
 import {block} from './block.mjs'
+import {behind} from './city.mjs'
 import {frame,church,schoolAt,play,names} from './rural.mjs'
 export const origin=[2480,-2460]
 const town={homes:['Georgian townhouse'],front:0,back:11,floors:3},terrace={homes:['Victorian terrace'],front:2.2,back:11,frontEdge:['Railings','Brick wall']},villa={homes:['Edwardian villa','Interwar semi','Interwar semi'],front:5,back:14,drive:3.4,frontEdge:walls},drive={gap:7,use:'Drive'}
@@ -13,14 +14,14 @@ export function roads(m){
 export function harrowby(m){
  const T=layout(m,origin),{thing,rect,poly,house,line,shops}=T
  poly('Park',[[-262,-300],[262,-300],[262,-110],[250,-20],[180,60],[190,240],[60,300],[-170,300],[-170,60],[-262,0]],{pitch:25,edge:'Hedge',name:'Harrowby'})
- block(T,[-212.45,-227.45,-9.9,-117.55],{seed:21,n:[terrace],s:[terrace,'Bakery','Books','Cheese Shop',{b:'Corner pub',own:{title:'The White Hart'}}],e:['Boots','WHSmith','Costa','Superdrug','Barclays','Greggs','Waterstones'],w:[terrace,drive],mid:{use:'Car park',name:'Mill Street car park'}})
+ block(T,[-212.45,-227.45,-9.9,-117.55],{seed:21,n:[terrace],s:[terrace,'Bakery','Books','Cheese Shop',{b:'Corner pub',own:{title:'The White Hart'}}],e:['Boots','WHSmith','Costa','Superdrug','Barclays','Greggs','Waterstones'],w:[terrace,drive],mid:behind('e',{use:'Park',name:'Mill Gardens',pitch:13},'swings')})
  block(T,[9.9,-227.45,99.35,-117.55],{seed:23,n:[town],s:[{b:'Corner pub',own:{title:'The Kings Head'}},'Tea Room','Butcher','Florist','Tailor','Antiques','Records','Deli'],w:['Lloyds','Specsavers','Argos','Post Office','Subway','Shoes','Optician'],mid:{use:'Yard',things:[['Refuse bins',-.6,0],['Refuse bins',.6,.4],['Street tree',0,-.5],['Loaded pallets',.3,.7]]}})
  // ---- Market Place: the hall in the middle, the town hall at its head
  rect('Square',110.7,-227.45,212.45,-117.55,{name:'Market Place'});house('Town hall',161,-206,0);rect('Yard',128,-228,196,-219);house('Market hall',161,-150,0);shops(1,121.5,-216,-120,['Ironmonger','Cafe','Bank','Sweet Shop','Toy Shop','Barber','Gallery','Travel','Pharmacy','Wool Shop','Bistro','Fishmonger'],31);shops(3,201.6,-216,-120,['Wetherspoon','Jeweller','Dominos','Hardware','Cobbler','Baker','Music Shop','Pet Shop','Solicitors','Halfords','Greengrocer','Tea Room'],33)
  thing('War memorial',161,-196);thing('Market cross',141,-196);thing('Fountain',181,-196);for(let i=0;i<5;i++){thing('Market stall',132,-178+i*8,1,{seed:i+1});thing('Market stall',190,-178+i*8,3,{seed:i+6})}for(const [x,z] of [[136,-122],[186,-122],[136,-190],[186,-190]]){thing('Street tree',x,z);thing('Street lantern',x+3,z+2)}for(const [x,z,t] of [[145,-192,0],[177,-192,0],[128,-130,1],[194,-130,3]])thing('Street bench',x,z,t);thing('Telephone box',130,-121,0);thing('Post box',192,-121,0);thing('Notice board',150,-121,0,{title:'Harrowby'})
  // ---- Either side of the High Street, down to the roundabout
  block(T,[-212.45,-102.45,-9.9,-26],{seed:25,n:[{b:'Library'},{...town,back:10},{b:'Cinema'},'Pizza','Opticians'],e:['Co-op','Bookmaker','Hairdresser','Dry Cleaner'],mid:{use:'Park',name:'Priory Gardens',o:{pitch:15,edge:'Railings'},things:[['Bandstand',0,.1],['Street bench',-.4,.3,0],['Street bench',.4,.3,0],['Flower bed',-.6,-.4],['Flower bed',.6,-.4],['Duck pond',-.7,.4],['Litter bin',.3,.6],['Climbing frame',.75,.4],['Swings',.9,.2]]}})
- block(T,[9.9,-102.45,206,-32],{seed:27,n:['Vet','Bank',{b:'Health centre',own:{title:'Harrowby Clinic'}},{b:'Fire station'},{...town,back:10},{b:'Police station'}],w:['Off Licence','Chippy','Launderette','Newsagent'],mid:{use:'Car park',name:'Castle Street car park'}})
+ block(T,[9.9,-102.45,206,-32],{seed:27,n:['Vet','Bank',{b:'Health centre',own:{title:'Harrowby Clinic'}},{b:'Fire station'},{...town,back:10},{b:'Police station'}],w:['Off Licence','Chippy','Launderette','Newsagent'],mid:behind('w',{use:'Park',name:'Castle Gardens',pitch:13},'fountain')})
  // ---- North Road: church, school, homes and the football ground
  block(T,[-212.45,-300,-60,-242.55],{base:'Gardens',seed:29,s:[villa]});church(frame(T,-30,-242.55,0),'St Marys',6);block(T,[0,-300,212.45,-242.55],{base:'Gardens',seed:35,s:[terrace,{...villa}]})
  // ---- South: London Road, its homes and the town's football ground

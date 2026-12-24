@@ -15,7 +15,7 @@ static void mapShots(){
  for(char* q=text;*q;){
   char name[40];int light;float v[7];
   if(sscanf(q,"%39s %d %f %f %f %f %f %f %f",name,&light,v,v+1,v+2,v+3,v+4,v+5,v+6)==9){
-   Menu::act(light==2?Menu::NIGHT:light?Menu::SUNSET:Menu::DAY);Render::weather=0;Render::rain=0;for(int k=0;k<2;k++)tick();
+   Menu::act(light==2?Menu::NIGHT:light?Menu::SUNSET:Menu::DAY);Render::weather=0;Render::rain=0;user.mode=0;user.eye=local({v[0],mx(v[1],1.7f),v[2]});user.yaw=atan2f(v[3]-v[0],v[2]-v[5]);for(int k=0;k<12;k++){user.eye=local({v[0],mx(v[1],1.7f),v[2]});tick();}
    Camera c=look(local({v[0],v[1],v[2]}),local({v[3],v[4],v[5]}));c.tanHalfY=v[6];for(int k=0;k<6;k++){render(c,false,0,0);SwapBuffers(dc);}frame(c,name);
   }
   while(*q&&*q!='\n')++q;if(*q)++q;

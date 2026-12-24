@@ -228,6 +228,13 @@ function evenly(p,step){
  }
  out.push(p.at(-1));return {points:out,length}
 }
+// How far a spot is from the nearest line that traffic drives along, corners
+// and all. Only lines at about the same height count.
+export function drivingLines(net,list=wayLanes(net).lanes){
+ const grid=new Map(),cell=6,key=(i,j)=>i*100003+j
+ for(const l of list)for(let i=1;i<l.points.length;i++){const a=l.points[i-1],b=l.points[i],n=Math.max(1,Math.ceil(hyp(b[0]-a[0],b[1]-a[1])/.8));for(let k=0;k<n;k++){const p=[0,1,2].map(c=>a[c]+(b[c]-a[c])*k/n),g=key(Math.floor(p[0]/cell),Math.floor(p[1]/cell));if(!grid.has(g))grid.set(g,[]);grid.get(g).push(p)}}
+ return (x,z,y)=>{let m=99;const i=Math.floor(x/cell),j=Math.floor(z/cell);for(let u=-1;u<2;u++)for(let v=-1;v<2;v++)for(const p of grid.get(key(i+u,j+v))??[])if(y===undefined||Math.abs(p[2]-y)<3)m=Math.min(m,hyp(p[0]-x,p[1]-z));return m}
+}
 // The lanes of every road and every way through its junctions.
 export function wayLanes(net){
  const list=[],arms=new Map();let junctions=0

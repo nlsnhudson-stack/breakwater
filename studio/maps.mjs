@@ -13,6 +13,7 @@ import {uses,edgeNames} from './areas.mjs'
 import {waterKinds,waterEdges} from './water.mjs'
 import {bridgeStyles} from './bridges.mjs'
 import {shipNames} from './ships.mjs'
+import {checkAir} from './airfield.mjs'
 export const directions=[[1,0],[0,-1],[-1,0],[0,1]],opposite=d=>(d+2)&3
 // The vehicles the engine has, in its order. One design serves every copy.
 export const vehicles=['Hatchback','Saloon','Estate','SUV','Pickup','Van','Minibus','Taxi','London bus','Single-deck bus','Coach','Police car','Ambulance','Fire engine','Sports car','Supercar','Classic car','Convertible','Four by four','Lorry','Tractor','Caravan','Motorhome','Ice cream van','Delivery van','Motorbike','Scooter','Bicycle']
@@ -335,6 +336,8 @@ export function checkMap(m){
  for(const w of m.ways??[])if(w.bridge&&!bridgeStyles.includes(w.bridge.style??'Beam'))bad('there is no bridge style called '+w.bridge.style)
  if((m.ships??[]).length>60)bad('there are more than 60 ships')
  for(const s of m.ships??[]){if(!shipNames.includes(s.kind)||!Array.isArray(s.pts)||!s.pts.length||s.pts.some(p=>!num(p.x)||!num(p.z)))bad('a ship is damaged');if(ids.has(s.id))bad('two things share a number');ids.add(s.id)}
+ if(m.air)checkAir(m.air)
+ for(const c of m.spots??[])if(!num(c.x)||!num(c.z)||!Number.isFinite(c.yaw)||modelOf(c.design)===undefined)bad('a place to park is damaged')
  for(const c of m.cars)if(!(vehicles[c.design]||typeof c.design==='string'&&c.design))bad('a parked vehicle has no design')
  for(const b of [...m.buildings,...m.objects,...m.cars]){if(!num(b.x)||!num(b.z)||![0,1,2,3].includes(b.turn))bad('something has no place');if(ids.has(b.id))bad('two things share a number');ids.add(b.id)}
  if(m.buildings.length>mapLimits.buildings||m.objects.length>mapLimits.objects||m.cars.length>mapLimits.cars)bad('it is too full')

@@ -16,6 +16,13 @@ static void unbind(int who,State* except=nullptr){
 void releaseSeat(int who){unbind(who);}
 void reset(){
  feed06[0]=feed06[1]={};book={};plane={};second={};pending=-1;contacts={};Airline::reset();
+ // Planes left at the airport of a map, with their engines off.
+ if(mapMode)for(U i=0;i<World::air.stands;i++){
+  auto& s=World::stands[i];auto& a=book.retired[book.count++];a={};a.model=int(s.model);a.exists=1;
+  for(auto& k:a.spar){k.health=k.area=k.moment=1;k.reach=span(a.model)*.5f;}
+  a.yaw=s.yaw;a.gear=1;a.gearDown=a.grounded=a.braking=1;a.livery=int(i&1);
+  a.p=streetOrigin+s.p+V{0,fleet[a.model].spec.height+.03f,0};
+ }
 }
 void remember(){savedBook=book;snapshot=plane;savedSecond=second;Airline::saved=Airline::live;contacts.blocked=Apron::blocked;savedContacts=contacts;}
 void restore(){book=savedBook;plane=snapshot;second=savedSecond;Airline::live=Airline::saved;contacts=savedContacts;Apron::blocked=contacts.blocked;}
@@ -92,7 +99,7 @@ bool launch06(int who,int model,bool alongside,const Origin* target=nullptr){
  auto& other=opposite(slot);
  Bind use(a);const int startWas=startMode;if(mapMode)startMode=2;startBody(model);startMode=startWas;a.pilot=who+1;
  // A Studio map has no airport. Come in over the town, already flying.
- if(mapMode){a.p=streetOrigin+World::head.start+V{0,95,560};a.v=V{0,0,-1}*mx(len(a.v),speed(model)*.5f);a.yaw=a.pitch=a.bank=0;}
+ if(mapMode){a.p=streetOrigin+World::head.start+(World::air.jets?V{0,340,1500}:V{0,95,560});a.v=V{0,0,-1}*mx(len(a.v),speed(model)*.5f);a.yaw=a.pitch=a.bank=0;}
 a.livery=(&slot==&second);
  if(target){
   a.p=target->player.eye;a.yaw=target->player.yaw;a.pitch=target->player.pitch;
@@ -135,6 +142,25 @@ a.livery=(&slot==&second);
  auto& u=who?guest:user;u={a.p,a.yaw,a.pitch,0,0,0,bool(a.grounded)};
  if(who){Actors::guest=u.eye;notice("P2   /   Flight deck    I K throttle    J L roll    Arrows pitch + yaw");}
  if(len(a.p-intended)>.1f)notice("Start occupied   /   Nearest clear flight path");
+ return true;
+}
+// Get into a plane that is standing about. The one you had is left where it is.
+bool climbIn(){
+ int best=-1;float nearest=1e9f;
+ for(int k=0;k<book.count;k++){
+  auto& b=book.retired[k];if(!b.exists||b.crashed||len(b.v)>4)continue;
+  const V l=b.orient().inverse(user.eye-b.p);const float side=mx(0,ab(l.x)-fleet[b.model].spec.radius),along=mx(0,ab(l.z)-length(b.model)*.5f);
+  const float d=side+along;if(ab(l.y)>12||d>7||d>=nearest)continue;nearest=d;best=k;
+ }
+ if(best<0)return false;
+ if(aboard(1)==&plane)return false;
+ static State take;take=book.retired[best];
+ if(plane.exists)book.retired[best]=plane;else{book.retired[best]=book.retired[book.count-1];--book.count;}
+ for(int j=0;j<capacity06;j++)for(int k=planes;k<capacity06;k++)book.hold[j][k]=0;
+ for(int j=0;j<planes;j++)contacts.cooldown[0][j]=0;
+ alight();watching=passengerCar=false;plane=take;plane.pilot=1;plane.braking=0;plane.engine=1;plane.livery=0;
+ user={plane.p,plane.yaw,plane.pitch,0,0,0,bool(plane.grounded)};storeAir(0,plane);
+ notice("W   Throttle    Down arrow   Lift off    A/D   Roll    F   Exit");
  return true;
 }
 void launch(int who,int model,bool alongside){launch06(who,model,alongside);}
@@ -262,7 +288,7 @@ static void streetAirHit(State& a,int part,V local,V point,float radius){
  puff({point,.16f+.21f*force,0xb3bac1,4,a.v});
 }
 int airportHit(V p,float r){
- if(ab(p.x)<550&&ab(p.z-4005)<8+r&&ab(p.y)<r)Apron::blocked=1;
+ if(mapMode?World::air.half>0&&ab(p.x-streetOrigin.x-World::air.x)<World::air.half&&ab(p.z-Apron::centreZ())<20+r&&ab(p.y)<r:ab(p.x)<550&&ab(p.z-4005)<8+r&&ab(p.y)<r)Apron::blocked=1;
  int n=0;
  for(int i=0;i<totalPlanes();i++){
   auto& a=at(i);if(!a.exists||len(a.p-p)>length(a.model)+r)continue;

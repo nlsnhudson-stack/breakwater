@@ -28,12 +28,13 @@ static V sample(float t){
 // Eastbound playable strip. Keep launch, recovery and the service hold
 // line in the same world coordinates. The parked jet sits at x = -3560.
 constexpr V havenStrip={-2640,0,merseyOrigin.z-3000};
-static float centreZ(){return merseyMode?havenStrip.z:3990.f;}
-static float touchdown(){return merseyMode?havenStrip.x-180.f:-325.f;}
+static float centreZ(){if(mapMode)return streetOrigin.z+World::air.z;return merseyMode?havenStrip.z:3990.f;}
+static float touchdown(){if(mapMode)return streetOrigin.x+World::air.x-World::air.half*.5f;return merseyMode?havenStrip.x-180.f:-325.f;}
 static bool inLane(V p){
+ if(mapMode)return World::air.half>0&&ab(p.z-centreZ())<=.5f&&ab(p.x-streetOrigin.x-World::air.x)<=World::air.half;
  return ab(p.z-centreZ())<=.5f&&(merseyMode?ab(p.x-havenStrip.x)<=1110:ab(p.x)<=515);
 }
-static bool protects(V p){if(merseyMode)return p.y<110&&ab(p.z-havenStrip.z)<49&&ab(p.x-havenStrip.x)<850;return p.y<110&&ab(p.z-3990)<72&&ab(p.x)<1750;}
+static bool protects(V p){if(mapMode)return World::air.half>0&&p.y<110&&ab(p.z-centreZ())<58&&ab(p.x-streetOrigin.x-World::air.x)<World::air.half+1150;if(merseyMode)return p.y<110&&ab(p.z-havenStrip.z)<49&&ab(p.x-havenStrip.x)<850;return p.y<110&&ab(p.z-3990)<72&&ab(p.x)<1750;}
 static float wrap(float a,float n){return a-n*fl(a/n);}
 static void terminal(){
  V eye=camera.eye;

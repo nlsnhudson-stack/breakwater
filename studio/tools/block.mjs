@@ -40,7 +40,7 @@ export function block(T,[x0,z0,x1,z1],{n=[],e=[],s=[],w=[],mid,base='Yard',seed=
   const {use,name,o,...rest}=mid;if(use)T.rect(use,...r,{...(name?{name}:{}),seed,...o})
   const cx=(r[0]+r[2])/2,cz=(r[1]+r[3])/2,W=r[2]-r[0],H=r[3]-r[1];for(const [m,u,v,t,own] of rest.things??[])T.thing(m,cx+u*W/2,cz+v*H/2,t??0,own)
   if(use==='Car park'){const nl=Math.max(1,Math.round(W*H/1500));for(let i=0;i<nl;i++)T.thing('Street lantern',W>H?r[0]+(i+.5)*W/nl:cx,W>H?cz:r[1]+(i+.5)*H/nl)}
-  rest.draw?.(r,cx,cz)
+  rest.draw?.(r,cx,cz,T)
  }
  return r
 }

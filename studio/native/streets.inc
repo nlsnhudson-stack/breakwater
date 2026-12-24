@@ -27,6 +27,7 @@ static int *changed,nChanged;
 static unsigned short *owner;
 static constexpr int first=4235047,last=5731400;
 static int slot(int r){
+ if(!owner)return -1; // A Studio map has none of London's street furniture.
  if(r>=first&&r<last)return r-first;
  return head&&r>=sourceCount&&r<sourceCount+int(head->extra)?r-sourceCount+last-first:-1;
 }

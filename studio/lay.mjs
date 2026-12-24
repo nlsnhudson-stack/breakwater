@@ -2,7 +2,7 @@
 // kerbs, pavements and lines are turned to follow the road, and sheets of
 // ground are tilted to the hills. What you stand on is a second, unseen set of
 // upright blocks with the same heights.
-import {network,along,typeOf,clamp} from './ways.mjs'
+import {network,along,typeOf,clamp,drivingLines} from './ways.mjs'
 import {hash} from './bell-frame.mjs'
 import {tint} from './bell-recipes.mjs'
 import {areaIndex,layAreas,uses,farm} from './areas.mjs'
@@ -100,8 +100,10 @@ export function layLand(map,{soil=0x738755,edge,pads=[]}={}){
    const n=Math.max(1,Math.round(g.l/.95))
    for(let k=0;k<n;k++){const u=k/n,v=(k+1)/n,at=w=>[g.a.x+(g.b.x-g.a.x)*w+nx*.073,g.a.y+(g.b.y-g.a.y)*w+.15,g.a.z+(g.b.z-g.a.z)*w+nz*.073],[p,q]=[at(u),at(v)];strip(...p,...q,.146,.4,tint(kerbstone,hash(Math.round(g.a.x*3+g.a.z*7)+k*17)%16),0,n>1?-.006:.02,false)}
    under(t.band-.146,.146+(t.band-.146)/2,.14-lift,paving,0,.12)
-   if(t.marks==='street'||t.marks==='avenue')for(let k=0;k<2;k++)under(.082,-.243-k*.159,.009,yellow,2,.03,.014)
-   if(t.marks==='quiet')under(.082,-.243,.009,yellow,2,.03,.012)
+   // No parking on a big road, nor close to a junction anywhere.
+   const seen=look(mx,mz).top,strict=t.marks==='avenue'||g.r.nodes.some(n=>!n.n.plain&&Math.abs(n.s-(seen?.r===g.r?seen.s:1e9))<17)
+   if(strict&&t.marks!=='quiet')for(let k=0;k<2;k++)under(.082,-.243-k*.159,.009,yellow,2,.03,.014)
+   if(strict&&t.marks==='quiet')under(.082,-.243,.009,yellow,2,.03,.012)
   }else{
    under(t.band,t.band/2+.4,.1-lift,soil,1,.4);under(.5,.22,.05-lift,soil,1,.35)
    if(t.marks==='main')under(.11,-.32,.015,white,2,.03,.012)
@@ -161,6 +163,8 @@ export function layLand(map,{soil=0x738755,edge,pads=[]}={}){
   }
  }
 
+ {const line=drivingLines(net);for(let i=furniture.length;i--;)if(furniture[i].master==='Street lantern'&&line(furniture[i].x,furniture[i].z,furniture[i].y)<1.95)furniture.splice(i,1)}
+
  // ---- Decks: roads carried over something
  for(const r of net.roads)for(const [a,b] of r.decks){
   layDeck(r,a,b,{net,strip,put,solid,poseWord,UNTOUCHED,stations,walks:decksWalks})
@@ -173,7 +177,7 @@ export function layLand(map,{soil=0x738755,edge,pads=[]}={}){
  const banks=[],bare=(x,z,c)=>{const o=water?.at(x,z);if(!o)return c;if(o.edge==='Beach'){const B=water.slope(o,net.land(x,z));return o.d<-14?shore.bed&~1:o.d<9?shore.wet&~1:o.d<B*.94?shore.sand&~1:c}return o.d<-7?shore.bed&~1:o.edge==='Bank'&&o.d<1.4?shore.mud&~1:o.d<0?shore.mud&~1:c}
  // Sheets as large as the slope allows, none of them reaching a road.
  const sheet=(x,z,w)=>{
-  const c=[[x,z],[x+w,z],[x+w,z+w],[x,z+w],[x+w/2,z+w/2]],v=c.map(([a,b])=>look(a,b)),gap=v.map(o=>o.top?o.d-(o.top.r.t.side==='pavement'?o.top.r.t.band-1:0):99),least=Math.min(...gap)
+  const c=[[x,z],[x+w,z],[x+w,z+w],[x,z+w],[x+w/2,z+w/2]],v=c.map(([a,b])=>look(a,b)),gap=v.map(o=>o.top?o.d-(o.top.r.t.side==='pavement'?.15:0):99),least=Math.min(...gap)
   // Sand and mud end in a line, not in big steps.
   const seam=water&&w>1.6?water.at(x+w/2,z+w/2):null,split=seam&&seam.edge!=='Wall'&&seam.d>-16-w&&(seam.edge==='Beach'?[-14,9,water.slope(seam,net.land(x+w/2,z+w/2))*.94]:[-7,1.4]).some(e=>Math.abs(seam.d-e)<w*.7)
   // A square with a quay wall through it is cut finer, then either kept or left out.

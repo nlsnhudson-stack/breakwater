@@ -1,0 +1,188 @@
+// Dressing the streets. Walks every road that has a pavement, sees what stands
+// behind it (a cafe, a terrace, an office, a park) and puts out the things that
+// belong there: at the kerb, against the wall, and vehicles along the edge.
+// Doors, drives, junctions, crossings and whatever is already there stay clear.
+//   dressStreets(map)   run it last, when everything else has been placed
+//   plantSquares(map)   breaks up big empty paving with lawns, trees and seats
+import {netOf,addArea} from './wayedit.mjs'
+import {along,drivingLines} from './ways.mjs'
+import {areaIndex,size} from './areas.mjs'
+import {hash} from './bell-frame.mjs'
+import {footprint,widthOf,setback} from './maps.mjs'
+import {masterOf,pieces} from './masters.mjs'
+import {everyday} from './mappack.mjs'
+import {endable} from './construct.mjs'
+const fronts=[[0,1],[1,0],[0,-1],[-1,0]],toward=(x,z)=>fronts.reduce((m,f,i)=>f[0]*x+f[1]*z>fronts[m][0]*x+fronts[m][1]*z+1e-6?i:m,0)
+const onDeck=o=>o.r.decks.some(([a,b])=>o.s>a-2&&o.s<b+2)
+const boxes=new Map()
+// The room a thing takes up at head height and below. A tree is only its trunk.
+export function roomOf(master,own,turn=0){
+ const key=master+JSON.stringify(own??0);let b=boxes.get(key)
+ if(!b){b=[1e9,1e9,-1e9,-1e9];for(const {p,s} of pieces({master,own}))if(p[1]-s[1]/2<1.9){b[0]=Math.min(b[0],p[0]-s[0]/2);b[1]=Math.min(b[1],p[2]-s[2]/2);b[2]=Math.max(b[2],p[0]+s[0]/2);b[3]=Math.max(b[3],p[2]+s[2]/2)}boxes.set(key,b)}
+ let [x0,z0,x1,z1]=b;for(let i=0;i<turn;i++)[x0,z0,x1,z1]=[z0,-x1,z1,-x0];return [x0,z0,x1,z1]
+}
+// Boxes on the ground, found by where they are.
+function ground(cell=12){
+ const m=new Map(),each=(b,f)=>{for(let i=Math.floor(b[0]/cell);i<=Math.floor(b[2]/cell);i++)for(let j=Math.floor(b[1]/cell);j<=Math.floor(b[3]/cell);j++)if(f(i*65536+j)===true)return true;return false}
+ return {add(b,v){each(b,k=>{const l=m.get(k);if(l)l.push([b,v]);else m.set(k,[[b,v]])})},hit(b,gap=0){let out;each(b,k=>{for(const [q,v] of m.get(k)??[])if(b[0]<q[2]+gap&&b[2]>q[0]-gap&&b[1]<q[3]+gap&&b[3]>q[1]-gap){out=v??true;return true}});return out}}
+}
+const shops=/^(Shop parade|Corner pub|Department store|Supermarket|Theatre|Cinema|Market hall|Amusement arcade|Garage shop|Retail unit|Shopping mall|Bell street)/,homes=/terrace|semi|villa|house$|Cottage|cottage|Bungalow|flats|townhouse|Mansion|Farmhouse|Apartment/i
+const eats=/cafe|coffee|costa|greggs|bakery|pub|pizza|nando|kitchen|bistro|tea|grill|burger|bull|arms|head|inn/i,fruit=/fruit|grocer|co-op|off licence|farm|corner|market|spar|deli|florist|garden/i,big=/tesco|asda|sainsbury|aldi|lidl|m&s|boots|argos|poundland|iceland|b&q|wilko|smith/i,take=/chippy|kebab|pizza|curry|chinese|burger|fried|sushi|takeaway/i
+// What may stand at the kerb: [thing, metres before the next one like it, least pavement].
+const kerb={
+ shop:[['Street tree',17,3],['Litter bin',38,2],['Cycle stand',44,3],['Flower post',31,3],['Parking meter',66,2],['Street bench',36,3],['Planter',42,3],['Bollard',9,2],['Telecom cabinet',72,3],['Advert panel',88,4.2],['Hire bikes',170,4],['Telephone box',190,3],['Post box',210,2],['Newspaper stand',240,4.2],['Car charger',120,3],['Road sign',58,2],['Delivery moped',74,3],['Town map',260,4],['Bus stop',230,3],['Camera pole',210,3],['Recycling banks',420,4.2]],
+ home:[['Street tree',25,3],['Road sign',62,2],['Telecom cabinet',84,2],['Grit bin',190,2],['Post box',280,2],['Litter bin',120,2],['Bollard',70,2],['Car charger',110,3],['Bus stop',290,3],['Street bench',170,3],['Planter',140,3],['Delivery moped',230,3],['Telephone box',640,3]],
+ work:[['Street tree',15,3],['Bollard',11,2],['Planter',30,3],['Street bench',34,3],['Litter bin',52,2],['Cycle stand',56,3],['Flower post',40,3],['Camera pole',130,3],['Hire bikes',150,4],['Advert panel',92,4.2],['Road sign',66,2],['Parking meter',80,2],['Town map',230,4],['Bus stop',250,3],['Telephone box',310,3],['Newspaper stand',330,4.2]],
+ open:[['Street tree',18,3],['Street bench',26,3],['Litter bin',48,2],['Road sign',72,2],['Cycle stand',95,3],['Bollard',24,2],['Grit bin',240,2],['Bus stop',300,3],['Notice board',210,3],['Town map',340,4],['Recycling banks',380,4.2]]}
+const plainThings=new Set(['Street tree','Litter bin','Cycle stand','Parking meter','Street bench','Bollard','Hire bikes','Telephone box','Post box','Car charger','Grit bin','Town map','Camera pole','Notice board'])
+export function dressStreets(map){
+ const net=netOf(map),land=areaIndex(map),built=ground(20),things=ground(12),cars=ground(12),n0=map.objects.length;map.spots??=[]
+ for(const b of map.buildings){const f=footprint(b);built.add([f.x0,f.z0,f.x1,f.z1],b)}
+ for(const o of map.objects){const r=roomOf(o.master,o.own,o.turn);things.add([o.x+r[0],o.z+r[1],o.x+r[2],o.z+r[3]],o)}
+ for(const c of map.cars)cars.add([c.x-2.6,c.z-2.6,c.x+2.6,c.z+2.6])
+ // The lamps that come with the roads.
+ for(const r of net.roads)if(r.t.light==='kerb')for(let s=r.t.gap/2,k=0;s<r.length-3;s+=r.t.gap/2,k++){const p=along(r,s,(k&1?1:-1)*(r.t.half+(r.t.half<4?r.t.band-.35:.42)));things.add([p.x-.35,p.z-.35,p.x+.35,p.z+.35])}
+ const useAt=(x,z)=>land.at(x,z)?.a.use
+ const put=(master,x,z,turn,own,{road=.16,gap=.3,force}={})=>{
+  if(!masterOf(master))throw Error('There is no '+master);const r=roomOf(master,own,turn),b=[x+r[0],z+r[1],x+r[2],z+r[3]]
+  if(!force){if(built.hit(b,.05)||things.hit(b,gap))return false
+   for(const u of [b[0],(b[0]+b[2])/2,b[2]])for(const v of [b[1],(b[1]+b[3])/2,b[3]]){const o=net.look(u,v);if(o.top&&o.d<road||net.near(u,v,24).some(o=>o.d<Math.min(road,.05)))return false}}
+  things.add(b);map.objects.push({id:'o'+map.next++,master,x:+x.toFixed(3),z:+z.toFixed(3),turn,...(own?{own}:{})});return true}
+ const rnd=(...v)=>hash(v.reduce((a,b)=>Math.imul(a,31)+Math.round(b*10),7))>>>3
+ const doorOf=b=>{const s=masterOf(b.master)?.spec;return s?.door==='Left'?-(widthOf(b)/2-1.256):s?.door==='Right'?widthOf(b)/2-1.256:0}
+ let bins=0
+ for(const r of net.roads){
+  const t=r.t,paved=t.side==='pavement';if(r.w.closed||r.length<16)continue
+  const joins=r.nodes.map(n=>({s:n.s,R:Math.max(...n.n.ways.filter(w=>w.r!==r).map(w=>w.r.t.half+w.r.t.band),4)})),cross=(r.w.zebra??[]).map(z=>net.near(z.x,z.z,30).find(o=>o.r===r)?.s).filter(s=>s!==undefined)
+  const deck=(s,m=2)=>r.decks.some(([a,b])=>s>a-m&&s<b+m),near=(s,m)=>joins.some(j=>Math.abs(j.s-s)<j.R+m)||s<m+2||s>r.length-m-2,crossing=(s,m)=>cross.some(c=>Math.abs(c-s)<m)
+  if(!paved){if(r.w.type==='Main road'||r.w.type==='Country lane')country(r,near,deck);continue}
+  // Bin day comes to each street in turn.
+  const binDay=rnd(r.n,5)%3===0
+  for(const side of [1,-1]){
+   const last={},done=new Set();let next=5,nextCar=9,zone='open'
+   for(let s=3.5;s<r.length-3;s+=.75){
+    if(deck(s))continue
+    const p=along(r,s),nx=side*p.tz,nz=-side*p.tx,at=o=>[p.x+nx*o,p.z+nz*o],edge=t.half+t.band,k=rnd(r.n,s,side)
+    // What is behind the pavement here.
+    const back=at(edge+3.2),b=built.hit([back[0]-.6,back[1]-.6,back[0]+.6,back[1]+.6])||built.hit([...at(edge+6.5),...at(edge+6.5)].map((v,i)=>v+(i<2?-.4:.4))),drive=[-1.5,0,1.5].some(d=>['Drive','Car park','Yard'].includes(useAt(...((q)=>[q.x+(q.tz*side)*(edge+.8),q.z-(q.tx*side)*(edge+.8)])(along(r,s+d)))))
+    zone=!b?'open':shops.test(b.master)?'shop':homes.test(b.master)?'home':'work'
+    // ---- Against the wall
+    if(b&&!near(s,2.2)&&!done.has(b.id)&&!crossing(s,4)){
+     const [fx,fz]=fronts[b.turn],away=(fx*nx+fz*nz)<-.8,u=(p.x-b.x)*fz-(p.z-b.z)*fx,w=widthOf(b),h=rnd(b.x,b.z,3),title=b.own?.title??''
+     if(away&&Math.abs(u)<w/2){
+      const door=doorOf(b),front=setback(b),wall=(U,V)=>[b.x+fz*U-fx*V,b.z-fx*U-fz*V] // U along the front, V from the pavement line inwards
+      const free=[-1,1].map(q=>q*(w/2-1.3)).filter(U=>Math.abs(U-door)>1.7),U=free[h%Math.max(1,free.length)]
+      if(zone==='shop'&&U!==undefined&&b.master!=='Shopping mall'){done.add(b.id)
+       const x=(v,U2=U)=>wall(U2,-v),tangent=toward(p.tx,p.tz)
+       if(fruit.test(title)&&t.band>3)put('Fruit stand',...x(1.02),b.turn,{seed:h%5+1})
+       else if(big.test(title)&&h%3)put('Delivery cages',...x(.75),b.turn,{seed:h%4+1})
+       else if(eats.test(title+b.master)&&t.band>=4.2&&h%4)put('Pavement cafe',...x(1.35,U*.6),b.turn,{seed:h%5+1})
+       else if(h%7<2)put('Bin bags',...x(.6),b.turn,{seed:h%5+1})
+       if((h>>4)%3!==0||eats.test(title))put('Pavement board',...x(1.15,U*.45),tangent,{seed:(h>>6)%8})
+       if(take.test(title))put('Delivery moped',...at(t.half+.75),toward(p.tx*side,p.tz*side),{seed:h%4})
+       if((h>>9)%19===0&&t.band>=3)put('Scaffolding',...wall(0,-.42),b.turn,{seed:h%3,w:Math.max(4,Math.round(w-.6))},{gap:-.1})
+      }else if(zone==='home'){done.add(b.id)
+       const U2=door>0?-1:1
+       if(binDay&&(h>>3)%4!==0||front<1.6&&(h>>3)%3===0){if(put('Wheelie bins',...wall(U2*(w/2-1.35),-.42),b.turn,{seed:h%6+1}))bins++}
+       if(front>1.4&&(h>>5)%16===0)put('For sale board',...wall(U2*(w/2-.8),.75),(b.turn+1)&3,{seed:(h>>9)%4},{road:0})
+       if((h>>11)%70===0)scaffold(b,h,w,front,wall)
+       if((h>>13)%5===0)put('Doorstep things',...wall(door+(door>0?-1.05:1.05),front-.3),b.turn,{seed:h%4+1},{road:0,gap:.05})
+      }
+     }}
+    // ---- Along the kerb
+    if(s>=next&&!near(s,t.half<4?4.5:6.4)&&!crossing(s,3.6)&&!drive){
+     const list=kerb[zone],from=k%list.length;let put1=false
+     for(let i=0;i<list.length&&!put1;i++){const [m,gap,band]=list[(from+i*7)%list.length];if(t.band<band||(last[m]??-1e9)+gap>s)continue;if(t.half<4&&m==='Bus stop'||m==='Bus stop'&&r.length<130)continue;if(m==='Planter'&&t.band<4&&zone==='home')continue
+      const facing=['Road sign','Bus stop'].includes(m)?toward(-p.tx*side,-p.tz*side):m==='Advert panel'||m==='Pavement board'?toward(p.tx,p.tz):m==='Delivery moped'?toward(p.tx*side,p.tz*side):toward(nx,nz),own=plainThings.has(m)?undefined:{seed:(k>>5)%8+1},R=roomOf(m,own,facing),deep=Math.abs(nx)>Math.abs(nz)?(nx>0?-R[0]:R[2]):(nz>0?-R[1]:R[3])
+      if(put(m,...at(t.half+Math.max(.5,deep+.3)),facing,own)){last[m]=s;put1=true}}
+     if(put1)next=s+({shop:3.6,home:7,work:4.4,open:6})[zone]+(k>>9)%3
+    }
+    // A rail to keep people off the road at a busy corner.
+    if(t.half>5&&zone!=='home'&&!last.rail){for(const j of joins)if(j.R>7&&Math.abs(Math.abs(j.s-s)-j.R-8)<.5&&!crossing(s,6)){put('Guard rail',...at(t.half+.5),toward(nx,nz),{w:4},{road:.05,gap:.1})}}
+    // ---- Vehicles along the edge
+    if(s>=nextCar&&t.half<6&&!near(s,9)&&!crossing(s,12)&&!drive&&(last['Bus stop']??-1e9)+14<s){
+     const [cx,cz]=at(t.half),like={shop:52,home:66,work:46,open:34}[zone]
+     if(t.half<4&&side<0||(k>>4)%100>=like||cars.hit([cx-2.4,cz-2.4,cx+2.4,cz+2.4])){nextCar=s+3+(k>>7)%4;continue}
+     const f=[p.tx*side,p.tz*side],small=t.half<4,kinds=zone==='shop'?[0,1,5,24,3,0,7,2,5,1,24,0]:everyday,design=kinds[(k>>11)%kinds.length]
+     map.spots.push({x:+cx.toFixed(2),z:+cz.toFixed(2),yaw:+Math.atan2(f[0],f[1]).toFixed(4),design:small&&design>4&&design<16?0:design});cars.add([cx-2.4,cz-2.4,cx+2.4,cz+2.4]);nextCar=s+5.7+((k>>15)%5===0?6:0)+(k>>17)%2*.7
+    }
+   }}
+ }
+ function scaffold(b,h,w,front,wall){const box=[wall(-w/2,front-2.2),wall(w/2,front)],b0=[Math.min(box[0][0],box[1][0]),Math.min(box[0][1],box[1][1]),Math.max(box[0][0],box[1][0]),Math.max(box[0][1],box[1][1])];map.objects=map.objects.filter(o=>o.x<b0[0]||o.x>b0[2]||o.z<b0[1]||o.z>b0[3]);put('Scaffolding',...wall(0,front-.75),b.turn,{seed:h%3,w:Math.max(4,Math.round(w-.6))},{force:true})}
+ // Signs, cameras and stops beside a road in the country.
+ function country(r,near,deck){const main=r.w.type==='Main road';for(const side of [1,-1]){let sign=40+rnd(r.n,side)%60,cam=300+rnd(r.n,side,2)%500,grit=120+rnd(r.n,side,3)%200,stop=150+rnd(r.n,side,4)%150,ad=260+rnd(r.n,side,5)%400
+  for(let s=14;s<r.length-14;s+=4){if(deck(s,6)||near(s,9))continue;const p=along(r,s),nx=side*p.tz,nz=-side*p.tx,at=o=>[p.x+nx*o,p.z+nz*o],k=rnd(r.n,s,side,9),on=toward(-p.tx*side,-p.tz*side),v=t=>t.half+.85
+   if(s>sign&&put('Road sign',...at(v(r.t)),on,{seed:[2,1,6,1][k%4]}))sign=s+(main?170:340)+k%90
+   else if(main&&s>cam&&put('Speed camera',...at(v(r.t)+.2),on))cam=s+1100
+   else if(s>grit&&put('Grit bin',...at(v(r.t)+.1),toward(-nx,-nz)))grit=s+(main?460:620)
+   else if(s>stop&&built.hit([at(18)[0]-14,at(18)[1]-14,at(18)[0]+14,at(18)[1]+14])&&put('Bus stop',...at(v(r.t)),on,{seed:k%8+1}))stop=s+330
+   else if(main&&s>ad&&put('Billboard',...at(r.t.half+r.t.band+4.6),on,{seed:k%5+1},{gap:3}))ad=s+760}}}
+ // Cars on drives; now and then a skip instead.
+ const plots=new Map(map.buildings.map(b=>[b.id,b]));for(const a of map.areas)if(a.plot&&a.use==='Drive'){const h=rnd(a.pts[0].x,a.pts[0].z,2);if(h%100>=62)continue
+  // The first two corners are at the back, the next two by the road.
+  const m=(i,j)=>({x:(a.pts[i].x+a.pts[j].x)/2,z:(a.pts[i].z+a.pts[j].z)/2}),b=plots.get(a.plot);if(!b)continue
+  const [fx,fz]=fronts[b.turn],c={x:a.pts.reduce((s,p)=>s+p.x,0)/a.pts.length,z:a.pts.reduce((s,p)=>s+p.z,0)/a.pts.length},out=Math.max(...a.pts.map(p=>p.x*fx+p.z*fz)),lat=(m(0,1).x*fz-m(0,1).z*fx),deep=Math.max(...a.pts.map(p=>p.x*-fx-p.z*fz))+out;if(deep<5.6)continue
+  const v=out-3.1,x=fx*v+fz*lat,z=fz*v-fx*lat;if(h%53===0){put('Skip',x,z,(b.turn+1)&3,{seed:h%4+1},{road:.3});continue}
+  map.spots.push({x:+x.toFixed(2),z:+z.toFixed(2),yaw:+(Math.atan2(fx,fz)+(h>>8&1?Math.PI:0)).toFixed(4),mid:true,design:everyday[(h>>>9)%everyday.length]})}
+ return {things:map.objects.length-n0,cars:map.spots.length,bins}
+}
+// Nothing may stand in a road. Homes there go, garden and all, and the end of
+// the row is finished off; anything bigger is moved back until it is clear.
+export function clearRoads(map){
+ const net=netOf(map),over=(x,z)=>Math.min(9,...net.near(x,z,30).filter(o=>!onDeck(o)).map(o=>o.d-o.r.t.band)),worst=f=>{let m=9;for(let i=0;i<=6;i++)for(let j=0;j<=6;j++)m=Math.min(m,over(f.x0+(f.x1-f.x0)*i/6,f.z0+(f.z1-f.z0)*j/6));return m},gone=new Set(),moved=[]
+ for(const b of map.buildings){if(worst(footprint(b))>-.9)continue
+  const plot=map.areas.some(a=>a.plot===b.id);if(plot||homes.test(b.master)&&b.master!=='Farmhouse'){gone.add(b.id)
+   const w=widthOf(b),across=b.turn%2?'z':'x';for(const o of map.buildings)if(o!==b&&!gone.has(o.id)&&o.master===b.master&&o.turn===b.turn&&Math.abs(Math.abs(o[across]-b[across])-w)<.3&&Math.abs(o[across==='x'?'z':'x']-b[across==='x'?'z':'x'])<.1&&endable(masterOf(o.master).spec)){const right=(o[across]<b[across])===(b.turn===0||b.turn===3),side=right?'Right':'Left',was=o.own?.ends;o.own={...o.own,ends:was&&was!==side&&was!=='None'?'Both':side}}
+   continue}
+  const from={x:b.x,z:b.z};let done=false;for(let d=1;d<16&&!done;d+=.5)for(const [ax,az] of [[1,0],[-1,0],[0,1],[0,-1]]){b.x=from.x+ax*d;b.z=from.z+az*d;const f=footprint(b);if(worst(f)>.3&&!map.buildings.some(o=>o!==b&&(g=>g.x0<f.x1&&g.x1>f.x0&&g.z0<f.z1&&g.z1>f.z0)(footprint(o)))){done=true;break}}
+  if(!done){Object.assign(b,from);gone.add(b.id)}else moved.push(b.master)}
+ map.buildings=map.buildings.filter(b=>!gone.has(b.id));map.areas=map.areas.filter(a=>!gone.has(a.plot))
+ const n=map.objects.length;map.objects=map.objects.filter(o=>{if(gone.has(o.plot))return false;if(o.y!==undefined)return true;const r=roomOf(o.master,o.own,o.turn),mid=[(r[0]+r[2])/2,(r[1]+r[3])/2];return ![mid,[r[0],r[1]],[r[2],r[1]],[r[0],r[3]],[r[2],r[3]]].some(([u,v])=>net.near(o.x+u,o.z+v,24).some(q=>!onDeck(q)&&q.d<-.45))})
+ return {homes:gone.size,moved:moved.length,things:n-map.objects.length}
+}
+// Vehicles cut corners. Whatever stands where one would pass is taken away.
+export function clearLines(map){
+ const net=netOf(map),line=drivingLines(net),n=map.objects.length
+ map.objects=map.objects.filter(o=>{if(o.y!==undefined||line(o.x,o.z)>9)return true;const r=roomOf(o.master,o.own,o.turn),tree=/tree|Cherry|birch|Oak|Lime|Poplar|Willow/i.test(o.master),q=tree?[0,0,0,0]:r
+  for(const [u,v] of [[(q[0]+q[2])/2,(q[1]+q[3])/2],[q[0],q[1]],[q[2],q[1]],[q[0],q[3]],[q[2],q[3]]])if(line(o.x+u,o.z+v,net.look(o.x+u,o.z+v).y)<1.75)return false;return true})
+ return n-map.objects.length
+}
+// Paving that stops a step short of the pavement is carried on up to it.
+export function closeGaps(map,reach=5){
+ const net=netOf(map),land=areaIndex(map),paved=['Square','Yard','Car park','Drive','Path'];let made=0
+ for(const r of net.roads)if(r.t.side==='pavement'&&!r.w.closed)for(const side of [1,-1]){
+  let run=[],use;const done=()=>{if(run.length>1){addArea(map,use==='Car park'||use==='Drive'?'Yard':use,[...run.map(v=>v[0]),...run.map(v=>v[1]).reverse()].map(([x,z])=>({x:+x.toFixed(2),z:+z.toFixed(2)})),{edge:'None'});made++}run=[]}
+  for(let s=1;s<r.length-1;s+=1.5){const p=along(r,s),at=o=>[p.x+side*p.tz*(r.t.half+r.t.band+o),p.z-side*p.tx*(r.t.half+r.t.band+o)],l=net.look(...at(.3));let o=.3;while(o<reach&&!land.at(...at(o)))o+=.2
+   const u=land.at(...at(o))?.a.use;if(o<.4||o>=reach||l.top&&l.d<l.top.r.t.band||!paved.includes(u)){done();continue}if(use!==u)done();use=u;run.push([at(-.3),at(o+.3)])}
+  done()}
+ return made
+}
+// The largest clear rectangles in a grid of free squares.
+export function clearings(grid,nx,nz,q,x0,z0,{least=13,most=60,count=40}={}){
+ const up=new Int32Array(nx),out=[]
+ for(let g=0;g<count;g++){let best=null;up.fill(0);for(let j=0;j<nz;j++){for(let i=0;i<nx;i++)up[i]=grid[j*nx+i]?up[i]+1:0;for(let i=0;i<nx;i++){let h=up[i];for(let k=i;k<nx&&h&&k-i<most/q;k++){h=Math.min(h,up[k],most/q);const a=(k-i+1)*h;if(Math.min(k-i+1,h)*q>=least&&(!best||a>best.a))best={a,i,k,j,h}}}}if(!best)break;for(let j=best.j-best.h+1;j<=best.j;j++)for(let i=best.i;i<=best.k;i++)grid[j*nx+i]=0;out.push([x0+best.i*q,z0+(best.j-best.h+1)*q,x0+(best.k+1)*q,z0+(best.j+1)*q])}
+ return out
+}
+// Big bare paving becomes lawns with trees and seats round them, or, where it
+// is too narrow for that, a line of trees and benches.
+export function plantSquares(map,{least=700}={}){
+ const net=netOf(map),land=areaIndex(map),solid=ground(16);let lawns=0,rows=0
+ for(const b of map.buildings){const f=footprint(b);solid.add([f.x0-2.6,f.z0-2.6,f.x1+2.6,f.z1+2.6])}for(const o of map.objects){const r=roomOf(o.master,o.own,o.turn);solid.add([o.x+r[0]-1.1,o.z+r[1]-1.1,o.x+r[2]+1.1,o.z+r[3]+1.1])}
+ const thing=(master,x,z,turn=0,own)=>map.objects.push({id:'o'+map.next++,master,x:+x.toFixed(2),z:+z.toFixed(2),turn,...(own?{own}:{})})
+ for(const v of [...land.list]){
+  if(v.a.use!=='Square'||size(v.a)<least||v.a.open)continue
+  const q=2,nx=Math.ceil((v.x1-v.x0)/q),nz=Math.ceil((v.z1-v.z0)/q),grid=new Uint8Array(nx*nz)
+  for(let j=0;j<nz;j++)for(let i=0;i<nx;i++){const x=v.x0+(i+.5)*q,z=v.z0+(j+.5)*q,o=net.near(x,z,30);grid[j*nx+i]=land.at(x,z)===v&&!o.some(o=>o.d<o.r.t.band+(o.r.w.bridge?3:1.4))&&(!net.water||net.water.dry(x,z,2.4,0))&&!solid.hit([x-1,z-1,x+1,z+1])?1:0}
+  for(const [a,b,c,d] of clearings(grid,nx,nz,q,v.x0,v.z0,{least:8,most:44,count:60})){
+   const W=c-a,H=d-b,x=(a+c)/2,z=(b+d)/2,k=hash(Math.round(a*3+b*7))>>>2;if(W*H<90)continue
+   if(Math.min(W,H)>=15){lawns++
+    const m=2.6,big=Math.min(W,H)>=27;addArea(map,'Gardens',[{x:a+m,z:b+m},{x:c-m,z:b+m},{x:c-m,z:d-m},{x:a+m,z:d-m}],{edge:k%3===0?'Railings':k%3===1?'Hedge':'None',gates:[0,1,2,3].map(side=>({side,at:((side%2?H:W)-2*m)/2,wide:4.4}))})
+    if(big){for(const [p,r,s,t] of [[a+m-.2,z-1.4,c-m+.2,z+1.4],[x-1.4,b+m-.2,x+1.4,d-m+.2]])addArea(map,'Path',[{x:p,z:r},{x:s,z:r},{x:s,z:t},{x:p,z:t}],{edge:'None'});thing(['Fountain','Statue','Sculpture','Bandstand'][k%4],x,z,0,k%4===3?undefined:{seed:k%7+1})}
+    for(let i=0,n=Math.floor((W-2*m-3)/6.4);i<=n;i++)for(const [zz,s] of [[b+m+2,0],[d-m-2,1]]){const X=a+m+1.6+(W-2*m-3.2)*(n?i/n:.5);if(Math.abs(X-x)<3)continue;thing((i+s)%3===1?'Flower bed':['Cherry','Silver birch','Street tree'][(k+i)%3],X,zz,(k+i)&3,(i+s)%3===1?{seed:(k+i)%5+1}:undefined)}
+    for(let i=0,n=Math.floor((H-2*m-9)/7);i<=n;i++)for(const xx of [a+m+1.8,c-m-1.8]){const Z=b+m+4.5+(H-2*m-9)*(n?i/n:.5);if(Math.abs(Z-z)<3)continue;thing(i%2?'Flower bed':'Cherry',xx,Z,1,i%2?{seed:(k+i)%5+1}:undefined)}
+    for(let X=a+6;X<c-5;X+=11){thing('Street bench',X,b+1.2,0);thing(k%2?'Litter bin':'Planter',X+3.4,b+1.2,0,k%2?undefined:{seed:k%5+1});thing('Street bench',X,d-1.2,2)}
+    thing('Avenue lamp',a+1.1,b+1.1);thing('Avenue lamp',c-1.1,d-1.1)
+   }else{rows++;const flat=W>=H,L=flat?W:H;for(let i=0,n=Math.max(1,Math.round(L/5));i<n;i++){const u=(i+.5)*L/n,X=flat?a+u:x,Z=flat?z:b+u,m=['Street tree','Street bench','Street tree','Planter','Street tree','Cycle stand','Street tree','Pavement cafe'][(k+i)%8];thing(m,X,Z,flat?(k&2):1+(k&2),['Planter','Pavement cafe'].includes(m)?{seed:(k+i)%5+1}:undefined)}}
+  }}
+ return {lawns,rows}
+}

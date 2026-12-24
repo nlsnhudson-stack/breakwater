@@ -6,7 +6,11 @@ namespace Airline {
 constexpr int n=4;
 constexpr int models[n]={2,3,1,4};
 constexpr float initial[n]={361,119,217,21.7f};
-constexpr float turnoff=269.f,holdLine=377.f,period=401.f;
+constexpr float turnoff=269.f;
+// A map's own airport has a longer day: its jets stop at the terminal.
+static float holdLine=377.f,period=401.f;
+static int modelOf(int i){return mapMode&&U(i)<World::air.jets?int(World::jets[i].model):models[i];}
+static bool flies(int i){return !mapMode||U(i)<World::air.jets;}
 struct Plan {
  double phase,elapsed;
  V origin,tangent;
@@ -32,7 +36,15 @@ static float ease(float a,float b,float x){
  float f=clamp((x-a)/(b-a),0,1);return f*f*(3-2*f);
 }
 static float cruise(float t){return ease(49,84,t)*(1-ease(154,190,t));}
+// A map's flight, straight from its table.
+static V mapPath(int i,float t){
+ auto& j=World::jets[i];auto* k=World::keys+j.first;t=Apron::wrap(t,period);
+ int a=0,b=int(j.count)-1;while(b-a>1){int m=(a+b)/2;if(k[m].t<=t)a=m;else b=m;}
+ auto& p=k[a];auto& q=k[b];const float dt=q.t-p.t,u=clamp((t-p.t)/dt,0,1);
+ return streetOrigin+p.p+(q.p-p.p)*(u*u*(3-2*u))+(p.v*(1-u)-q.v*u)*(dt*u*(1-u));
+}
 static V path(int i,float t){
+ if(mapMode)return mapPath(i,t);
  V p=Apron::sample(t);
  if(merseyMode){
   // The same aircraft, independent reservations and actual damage model.
@@ -87,6 +99,8 @@ static void place(int i,float dt,bool initialPose){
  V tangent=(after-before)*(.5f/sample);
  float yaw=atan2f(tangent.x,-tangent.z);
  float groundSpeed=__builtin_sqrtf(tangent.x*tangent.x+tangent.z*tangent.z);
+ // Standing at the terminal there is no way it is going. Keep the nose still.
+ if(mapMode&&groundSpeed<.12f){yaw=a.yaw;if(initialPose)for(int k=1;k<200;k++){V d=path(i,t+k)-p;if(ab(d.x)+ab(d.z)>1.5f){yaw=atan2f(d.x,-d.z);break;}}}
  float pitch=atan2f(tangent.y,mx(groundSpeed,1));
  float right=dot(after+before-p*2,V{cosf(yaw),0,sinf(yaw)})/(sample*sample);
  float bank=clamp(atan2f(right*r.rate*r.rate,9.81f),-.48f,.48f)*ease(8,102,p.y);
@@ -131,14 +145,16 @@ static void place(int i,float dt,bool initialPose){
 void seek(int i,float phase){
  if(U(i)>=n)return;
  auto& a=live.jets[i];auto& r=live.route[i];r={};a={};
- a.exists=a.engine=1;a.model=models[i];
+ a.exists=a.engine=1;a.model=modelOf(i);
  for(auto& part:a.spar){part.health=part.area=part.moment=1;part.reach=.5f*span(a.model);}
  r.phase=Apron::wrap(phase,period);r.rate=1;
  place(i,0,true);
 }
 void reset(){
  live={};Apron::blocked=false;
- for(int i=0;i<n;i++)seek(i,initial[i]);
+ if(mapMode){holdLine=World::air.jets?World::air.hold:377.f;period=World::air.jets?World::air.period:401.f;}
+ else{holdLine=377.f;period=401.f;}
+ for(int i=0;i<n;i++){if(flies(i))seek(i,mapMode?World::jets[i].start:initial[i]);else{live.jets[i].model=models[i];live.route[i].released=1;live.route[i].rate=1;}}
 }
 
 
@@ -205,8 +221,19 @@ static float cruiseRate(int i){
  float adjusted=clamp((nearest-47)*.009f,-.21f,0);
  return 1+adjusted*cruise(float(r.phase));
 }
+// A map's service carries on after a crash: once the wreck is out of mind,
+// another jet joins the far side of the circuit in its place.
+static int gone[n];
+static void relieve(int i){
+ auto& a=live.jets[i];
+ if(!(a.crashed||a.gearLost||a.grounded)||len(user.eye-a.p)<900||(split&&len(guest.eye-a.p)<900)){gone[i]=0;return;}
+ if(++gone[i]<60*40)return;
+ for(int j=0;j<n;j++)if(j!=i&&!released(j)&&!live.route[j].duration){float gap=Apron::wrap(float(live.route[j].phase)-119,period);if(gap<35||gap>period-35)return;}
+ gone[i]=0;seek(i,119);
+}
 void advance(float dt,const State& first,const State& second){
  if(dt<=0)return;
+ if(mapMode)for(int i=0;i<n;i++)if(released(i)&&flies(i))relieve(i);
  ++live.ticks;
  const bool occupied=crewOnStrip(first,second);
  // One owner thread, stable order when two services need the same strip.
@@ -248,7 +275,7 @@ bool valid(const Fleet& f){
  if(f.ticks<0)return false;
  for(int i=0;i<n;i++){
   auto& r=f.route[i];auto& a=f.jets[i];
-  if(a.model!=models[i]||!a.exists||U(r.released)>1||U(r.hold)>1)return false;
+  if(a.model!=modelOf(i)||(!a.exists&&flies(i))||U(r.released)>1||U(r.hold)>1)return false;
   if(!(r.phase>=0&&r.phase<period&&r.rate>=0&&r.rate<=1.01f))return false;
   if(!(r.duration==0||(r.duration>=20&&r.duration<80&&r.elapsed>=0&&r.elapsed<r.duration)))return false;
   if(!(len(a.p)<1.e6f&&len(a.v)<1.e5f&&ab(a.yaw)<1.e6f&&ab(a.pitch)<1.e6f&&ab(a.bank)<1.e6f))return false;

@@ -58,7 +58,8 @@ static bool trafficSpace(V p,V h,int ignore=-1){
 static bool room06(const State& a,int who){
  float l=length(a.model),s=span(a.model),r=fleet[a.model].spec.radius;
  V p=a.p;auto q=a.orient();
- if(ab(p.x)>5800||ab(p.z-(merseyMode?merseyOrigin.z:0))>(merseyMode?4790:5800)||p.y>1190)return false;
+ if(mapMode){const V c=streetOrigin+World::middle;if(p.y>1190||len(V{p.x-c.x,0,p.z-c.z})>World::reach+4000)return false;}
+ else if(ab(p.x)>5800||ab(p.z-(merseyMode?merseyOrigin.z:0))>(merseyMode?4790:5800)||p.y>1190)return false;
  if(a.grounded){
   if(!Apron::inLane(p))return false;
   if(ab(runway(p,12)-(p.y-fleet[a.model].spec.height-.07f))>.16f)return false;

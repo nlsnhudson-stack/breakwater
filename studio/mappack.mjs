@@ -6,10 +6,13 @@ import {turnBlock,swung,doorGroups} from './doors.mjs'
 import {normalRoad,furniture,tile} from './roads.mjs'
 import * as M from './maps.mjs'
 import {layLand,soilTop} from './lay.mjs'
+import {baysOf} from './areas.mjs'
+import {hash} from './bell-frame.mjs'
 import {wayLanes} from './ways.mjs'
 import {waterOf,waterGrid} from './water.mjs'
+import {airTable} from './airfield.mjs'
 import {shipTable} from './ships.mjs'
-export const packLimits={rows:100000000,buildings:24999,fixtures:304998}
+export const packLimits={rows:100000000,buildings:24999,fixtures:424998}
 const plain=mat=>mat===0||mat===6||mat===7
 const color=b=>b.color!==undefined?parseInt(b.color.slice(1),16):b.rgb
 
@@ -48,6 +51,8 @@ function encode(blocks,kind,name){
  for(const [a,b] of pairs){out.writeInt32LE(a,o);out.writeInt32LE(b,o+4);o+=8}
  return {data:out,rows:n,doors:doors.length,pairs:pairs.length,owners:kind==='ground'?0:1}
 }
+// What people drive: mostly small cars, and now and then something else.
+export const everyday=[0,1,2,3,0,1,0,2,3,5,0,1,17,16,0,3,2,1,4,14,18,0,1,2,5,0,3,24,1,0,2,15]
 const grounds={Grass:[0x738755,1],Paving:[0xb5afa4,0],Earth:[0x7a6547,1]}
 export const groundKinds=Object.keys(grounds)
 export function packMap(map,{cache}={}){
@@ -100,32 +105,35 @@ export function packMap(map,{cache}={}){
  // Ground first, then every building and object in order of its number: the
  // engine finds the blocks of each by counting.
  places.sort((a,b)=>a.owner-b.owner)
+ // Every place to park: at the kerb and on drives, and most bays of a car park.
+ cars.push(...(map.spots??[]));if(free)for(const a of map.areas??[])if(a.use==='Car park')baysOf(a.id).forEach((b,i)=>{const h=hash(i*31+Math.round(b.x*7)+Math.round(b.z*13));if(h%100<(a.full??58))cars.push({...b,mid:true,yaw:b.yaw+(h>>8&1?Math.PI:0),design:everyday[(h>>>9)%everyday.length]})})
  const rows=places.reduce((a,p)=>a+parts[p.part].rows,0)
  if(rows>packLimits.rows)throw Error('This map has '+rows.toLocaleString('en-GB')+' blocks. The most it can hold is '+packLimits.rows.toLocaleString('en-GB'))
- const net=free?wayLanes(free.net):M.lanes(map),walks=free?free.walks:M.walks(map),points=net.lanes.reduce((a,l)=>a+l.points.length,0),start=M.starting(map),startY=free?standing(free,start.x,start.z):0,carY=free?cars.map(c=>free.look(c.x,c.z).y):null
+ const net=free?wayLanes(free.net):M.lanes(map),walks=free?free.walks:M.walks(map),points=net.lanes.reduce((a,l)=>a+l.points.length,0),start=M.starting(map),startY=free?standing(free,start.x,start.z):0,carY=free?cars.map(c=>{const v=free.look(c.x,c.z);return v.top&&v.d<v.top.r.t.band?v.y:standing(free,c.x,c.z)}):null
  // Where the water is, and the ships on it.
  const water=free?.water,W=water?waterGrid(water,free.edge):{x0:0,z0:0,cell:8,w:0,h:0,data:Buffer.alloc(0)},fleet=shipTable(map,water),pad=Buffer.alloc((4-W.data.length%4)%4)
  const wet=Buffer.alloc(36);[W.x0,W.z0,W.cell].forEach((v,i)=>wet.writeFloatLE(v,4*i));[W.w,W.h,W.data.length+pad.length,fleet.ships.length,fleet.routes.length,fleet.points.length].forEach((v,i)=>wet.writeUInt32LE(v,12+4*i))
- const head=Buffer.alloc(104)
- ;[0x31575742,3,rows,parts.length,places.length,net.lanes.length,points,cars.length,walks.length,net.junctions,places.reduce((a,p)=>a+parts[p.part].doors,0),places.reduce((a,p)=>a+parts[p.part].pairs,0)].forEach((v,i)=>head.writeUInt32LE(v,4*i))
+ const air=airTable(map,(x,z)=>free?standing(free,x,z):0),head=Buffer.alloc(104)
+ ;[0x31575742,map.air?4:3,rows,parts.length,places.length,net.lanes.length,points,cars.length,walks.length,net.junctions,places.reduce((a,p)=>a+parts[p.part].doors,0),places.reduce((a,p)=>a+parts[p.part].pairs,0)].forEach((v,i)=>head.writeUInt32LE(v,4*i))
  ;[start.x,1.69+startY,start.z,start.yaw].forEach((v,i)=>head.writeFloatLE(v,48+4*i));head.writeUInt32LE(map.traffic,64);head.writeUInt32LE(owner,68);head.write(map.name.slice(0,31),72,'latin1')
  const table=(n,size,fill)=>{const b=Buffer.alloc(n*size);for(let i=0;i<n;i++)fill(b,i*size,i);return b}
  const f3=(b,o,v)=>v.forEach((x,i)=>b.writeFloatLE(x,o+4*i))
- let at=104+parts.length*20+places.length*20+net.lanes.length*40+points*12+cars.length*32+walks.length*24+wet.length+W.data.length+pad.length+fleet.ships.length*32+fleet.routes.length*12+fleet.points.length*12
+ let at=104+parts.length*20+places.length*20+net.lanes.length*40+points*12+cars.length*32+walks.length*24+wet.length+W.data.length+pad.length+fleet.ships.length*32+fleet.routes.length*12+fleet.points.length*12+air.length
  const offsets=parts.map(p=>{const o=at;at+=p.data.length;return o});let first=0
  return {data:Buffer.concat([head,
   table(parts.length,20,(b,o,i)=>[parts[i].rows,parts[i].doors,parts[i].pairs,parts[i].owners,offsets[i]].forEach((v,k)=>b.writeUInt32LE(v,o+4*k))),
   table(places.length,20,(b,o,i)=>{const p=places[i];b.writeUInt32LE(p.part,o);f3(b,o+4,p.p);b.writeUInt32LE((p.owner+(p.turn??0)*1073741824)>>>0,o+16)}),
   table(net.lanes.length,40,(b,o,i)=>{const l=net.lanes[i];b.writeUInt32LE(first,o);b.writeUInt32LE(l.points.length,o+4);b.writeFloatLE(l.length,o+8);b.writeFloatLE(l.speed,o+12);b.writeInt32LE(l.junction,o+16);b.writeInt32LE((l.index??0)|(l.major?32:0),o+20);b.writeUInt32LE(l.conflicts??0,o+24);for(let k=0;k<3;k++)b.writeInt32LE(l.ids[k]??-1,o+28+4*k);first+=l.points.length}),
   Buffer.concat(net.lanes.map(l=>table(l.points.length,12,(b,o,i)=>f3(b,o,[l.points[i][0],l.points[i][2]??0,l.points[i][1]])))),
-  table(cars.length,32,(b,o,i)=>{const c=cars[i],[x,z]=Number.isFinite(c.yaw)?[Math.sin(c.yaw),Math.cos(c.yaw)]:[[0,1],[1,0],[0,-1],[-1,0]][c.turn];f3(b,o,[c.x,carY?.[i]??0,c.z,x,0,z]);b.writeUInt32LE(M.modelOf(c.design),o+24);b.writeUInt32LE(c.color??0xffffffff,o+28)}),
+  table(cars.length,32,(b,o,i)=>{const c=cars[i],[x,z]=Number.isFinite(c.yaw)?[Math.sin(c.yaw),Math.cos(c.yaw)]:[[0,1],[1,0],[0,-1],[-1,0]][c.turn];const q=c.mid?.6:0 // The engine measures from the kerb on the near side.
+   f3(b,o,[c.x+z*q,carY?.[i]??0,c.z-x*q,x,0,z]);b.writeUInt32LE(M.modelOf(c.design),o+24);b.writeUInt32LE(c.color??0xffffffff,o+28)}),
   table(walks.length,24,(b,o,i)=>{const [a,c]=walks[i];f3(b,o,[a[0],.14+(a[2]??0),a[1],c[0],.14+(c[2]??0),c[1]])}),
   wet,W.data,pad,
   table(fleet.ships.length,32,(b,o,i)=>{const s=fleet.ships[i];b.writeUInt32LE(s.vessel,o);b.writeInt32LE(s.route,o+4);f3(b,o+8,[s.offset,s.speed,s.x,s.z,s.dx,s.dz])}),
   table(fleet.routes.length,12,(b,o,i)=>{const r=fleet.routes[i];b.writeUInt32LE(r.first,o);b.writeUInt32LE(r.count,o+4);b.writeFloatLE(r.length,o+8)}),
-  table(fleet.points.length,12,(b,o,i)=>f3(b,o,fleet.points[i])),
+  table(fleet.points.length,12,(b,o,i)=>f3(b,o,fleet.points[i])),air,
   ...parts.map(p=>p.data)]),
-  report:{rows,different:parts.length,places:places.length,buildings:map.buildings.length,stored:parts.reduce((a,p)=>a+p.rows,0),lanes:net.lanes.length,...(fleet.ships.length?{ships:fleet.ships.length}:{})}}
+  report:{rows,different:parts.length,places:places.length,buildings:map.buildings.length,stored:parts.reduce((a,p)=>a+p.rows,0),lanes:net.lanes.length,...(fleet.ships.length?{ships:fleet.ships.length}:{}),...(map.air?{planes:(map.air.jets?.length??0)+(map.air.stands?.length??0)}:{})}}
 }
 // The height of whatever is underfoot on free roads and open land.
 export function standing(free,x,z){

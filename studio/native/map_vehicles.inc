@@ -20,6 +20,7 @@ static bool sound(const Entry& e){
   in(e.radius,.15f,1.4f)&&in(e.back,.15f,1.4f)&&in(e.seat,-11,11)&&in(e.lift,-3,5)&&in(e.stretch,.1f,10)&&
   in(e.ride[0],.2f,4)&&in(e.ride[1],.2f,3)&&in(e.ride[2],0,3)&&in(e.ride[3],0,3);
 }
+static float length(int design){return Coach::Street::MerseyCars::tunes[int(clamp(float(design),0,float(merseyModels+maxMade-1)))].shape.l;}
 static void open(){
  using namespace Coach::Street;
  using MerseyCars::tunes;

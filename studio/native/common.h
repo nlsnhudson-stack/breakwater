@@ -58,7 +58,7 @@ extern Blocks boxes;
 inline U worldEdits=1;
 extern int nbox;
 extern B *removed; // 0 static, 1 moved, owner thread writes, row ids 0..nbox-1
-constexpr int OWNER_MAX=400000;
+constexpr int OWNER_MAX=520000;
 struct OwnerRows {int* plain,shift;inline int operator[](int i)const{return plain?plain[i]:i+shift;}};
 extern int *ownerStart;extern OwnerRows ownerRows; // group/100 below OWNER_MAX. [ownerStart[id],ownerStart[id+1]) offsets in ownerRows
 template<class F>void query(V center,V half,F fn); // invoke fn(int row) once per intersecting static box. ignores removed & visual-only. safe parallel reads

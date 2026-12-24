@@ -11,8 +11,12 @@ using namespace Cars06;
 enum {Free=-1,Moving=-2};
 static int role[merseySlots],moving;static bool assigned;
 }
-namespace MapVehicles {static bool traffic[Cars06::merseyModels+Cars06::maxMade];}
+namespace MapVehicles {static float length(int design);static bool traffic[Cars06::merseyModels+Cars06::maxMade];}
 namespace WorldTraffic {
+// A big map marks far more places to park than there are cars. The nearest
+// ones are kept filled, and a car left far behind is used again ahead.
+constexpr U standing=120;
+static bool kerbs;static B* filled;
 static bool usable(int d){return d!=Tractor&&d!=Caravan&&d!=Bicycle;}
 static void assign(){
  if(assigned)return;
@@ -20,7 +24,8 @@ static void assign(){
  // One of each design stands first. They are the ones in the car picker.
  int unplaced=0,made=0,list[maxMade];
  for(int m=merseyModels;m<merseyModels+maxMade;m++)if(known[m]&&MapVehicles::traffic[m])list[made++]=m;
- for(U i=0;i<World::head.parked;i++){
+ kerbs=World::head.parked>standing;if(kerbs&&!filled)filled=make<B>(World::head.parked);
+ for(U i=0;i<(kerbs?0u:World::head.parked);i++){
   int want=int(World::parked[i].design),at=-1;if(U(want)>=U(merseyModels+maxMade)||!known[want]){++unplaced;continue;}
   for(int s=0;s<merseySlots&&at<0;s++)if(role[s]==Free&&slotModel[s]==want)at=s;
   // No more of that kind: a spare one from the far end becomes one.
@@ -34,6 +39,17 @@ static void assign(){
   else if(!usable(design(merseyFirst+s)))continue;
   role[s]=Moving-moving;++moving;
  }
+ // What is left stands at the kerb, in the mix of kinds the map asks for.
+ int pool=0;if(kerbs){
+  int spare=0;for(int s=merseyModels;s<merseySlots;s++)spare+=role[s]==Free&&slotModel[s]!=s;
+  for(int j=0;j<spare;j++){
+   const U i=U(Q(j)*World::head.parked/U(spare));int want=int(World::parked[i].design),at=-1;if(U(want)>=U(merseyModels+maxMade)||!known[want]||filled[i])continue;
+   for(int s=merseyModels;s<merseySlots&&at<0;s++)if(role[s]==Free&&slotModel[s]==want&&s!=want)at=s;
+   for(int s=merseySlots-1;s>=merseyModels&&at<0;s--)if(role[s]==Free&&slotModel[s]!=s){at=s;slotModel[s]=want;}
+   if(at>=0){role[at]=int(i);filled[i]=1;++pool;}
+  }
+ }
+ logline("WORLD places to park=%u cars for them=%d",World::head.parked,pool);
  logline("WORLD vehicles parked=%u moving=%d made=%d unplaced=%d",World::head.parked,moving,made,unplaced);
 }
 struct At {V p,f;float bend;};
@@ -72,7 +88,8 @@ static void place(int slot,Actors::State& a){
   auto s=sample(lane,a.t);
   // Do not start on top of something parked.
   for(int k=0;k<40;k++){
-   bool near=false;for(U j=0;j<World::head.parked;j++)near|=Actors::sq(streetOrigin+World::parked[j].p-s.p)<13*13;
+   bool near=false;for(U j=0;j<(kerbs?0u:World::head.parked);j++)near|=Actors::sq(streetOrigin+World::parked[j].p-s.p)<13*13;
+   if(kerbs)for(int r:role)if(r>=0)near|=Actors::sq(streetOrigin+World::parked[r].p-s.p)<22*22;
    if(!near)break;
    a.t+=3;if(a.t>World::lanes[lane].length){a.t=0;do lane=(lane+1)%World::head.lanes;while(World::lanes[lane].junction>=0);a.light=lane;}
    s=sample(lane,a.t);
@@ -86,6 +103,7 @@ static struct {int cause,other;float gap,pull;} why[merseySlots];
 // In a big town the traffic keeps the player company. A vehicle left far behind
 // joins a road ahead, too far off or too well out of view to be noticed.
 constexpr float leftBehind=430,joinsFrom=240,joinsTo=390;
+static float idle[merseySlots]; // seconds spent standing still, away from a junction
 static int roads[4096],roadN;static float roadLength;static V roadsFrom{1e9f,0,0};
 static void company(){
  using namespace Actors;
@@ -105,7 +123,7 @@ static void company(){
  int here=0,stray=-1;const int start=int(HighStreet::hash(U(simTick))%merseySlots);
  for(int k=0;k<merseySlots;k++){
   const int s=(start+k)%merseySlots;auto& a=states[nRoad+s];if(a.hidden||!a.committed||role[s]>Moving)continue;
-  const float x=a.p.x-eye.x,z=a.p.z-eye.z,q=x*x+z*z;if(q<leftBehind*leftBehind){++here;continue;}
+  const float x=a.p.x-eye.x,z=a.p.z-eye.z,q=x*x+z*z;const bool lost=idle[s]>40&&q>90*90;if(q<leftBehind*leftBehind&&!lost){++here;continue;}
   if(secondView&&sq(a.p-Actors::guest)<leftBehind*leftBehind)continue;
   if(dents[nRoad+s].disabled||dents[nRoad+s].missing||dents[nRoad+s].drop>0)continue;
   if(stray<0)stray=s;
@@ -120,18 +138,59 @@ static void company(){
   const V f=forward(user.yaw);if(q<330*330&&(d.x*f.x+d.z*f.z)>.35f*__builtin_sqrtf(q))continue;
   if(secondView&&sq(s.p-Actors::guest)<joinsFrom*joinsFrom)continue;
   bool taken=false;
-  for(U j=0;j<World::head.parked&&!taken;j++)taken=sq(streetOrigin+World::parked[j].p-s.p)<24*24;
+  for(U j=0;j<(kerbs?0u:World::head.parked)&&!taken;j++)taken=sq(streetOrigin+World::parked[j].p-s.p)<24*24;
   // Nobody close by, and nobody out in the road to pass something.
   for(int j=0;j<merseySlots&&!taken;j++){auto& o=states[nRoad+j];const float clear=o.panic>.1f?60.f:26.f;taken=!o.hidden&&j!=stray&&sq(o.p-s.p)<clear*clear;}
   if(taken)continue;
-  auto& a=states[nRoad+stray];a.light=U(lane);a.t=t;a.bay=choice(stray,lane,a.stride);a.panic=a.dwell=a.cruise=0;a.p=s.p;a.dir=s.f;a.speed=l.speed*.7f;a.moving=true;return;
+  auto& a=states[nRoad+stray];a.light=U(lane);a.t=t;a.bay=choice(stray,lane,a.stride);a.panic=a.dwell=a.cruise=0;a.p=s.p;a.dir=s.f;a.speed=l.speed*.7f;a.moving=true;idle[stray]=0;return;
+ }
+}
+static int spots[4096],spotN;static V spotsFrom{1e9f,0,0},lastEye{1e9f,0,0};
+static void kerbside(){
+ using namespace Actors;
+ if(!kerbs)return;
+ const V eye=user.eye;const bool jumped=sq(V{eye.x-lastEye.x,0,eye.z-lastEye.z})>160*160;lastEye=eye;
+ if(!jumped&&simTick%4)return;
+ constexpr float around=330;
+ if(sq(V{eye.x-spotsFrom.x,0,eye.z-spotsFrom.z})>30*30){
+  for(int k=0;k<spotN;k++)if(filled[spots[k]]==2)filled[spots[k]]=0;
+  spotsFrom=eye;spotN=0;for(U i=0;i<World::head.parked&&spotN<4096;i++){const V p=streetOrigin+World::parked[i].p;const float x=p.x-eye.x,z=p.z-eye.z;if(x*x+z*z<around*around)spots[spotN++]=int(i);}
+ }
+ const V f=forward(user.yaw);
+ for(int turn=jumped?merseySlots:1;turn-->0;){
+  // The nearest empty place that nobody is watching.
+  int want=-1;float least=around*around;
+  for(int k=0;k<spotN;k++){
+   const int i=spots[k];if(filled[i])continue;const V p=streetOrigin+World::parked[i].p;const float x=p.x-eye.x,z=p.z-eye.z,q=x*x+z*z;
+   if(q>=least)continue;
+   if(!jumped&&(q<24*24||(q<170*170&&x*f.x+z*f.z>.2f*__builtin_sqrtf(q))))continue;
+   if(secondView&&sq(p-Actors::guest)<120*120)continue;
+   least=q;want=i;
+  }
+  if(want<0)return;
+  const V at=streetOrigin+World::parked[want].p;const float room=MapVehicles::length(int(World::parked[want].design))+.4f;
+  // The car standing farthest away, of the right kind if there is one.
+  int best=-1;float far=0;bool taken=user.mode==2&&sq(eye-at)<49;
+  for(int s=0;s<merseySlots&&!taken;s++){
+   auto& a=states[nRoad+s];if(a.hidden)continue;if(sq(a.p-at)<(a.committed?22*22:5.2f*5.2f)){taken=true;break;}
+   if(role[s]<0||a.committed||s<merseyModels)continue;
+   if(Coach::Street::plan(merseyFirst+s).l>room)continue;
+   if(secondView&&sq(a.p-Actors::guest)<around*around)continue;
+   const float x=a.p.x-eye.x,z=a.p.z-eye.z,q=x*x+z*z;const float worth=q*(slotModel[s]==int(World::parked[want].design)?1.6f:1.f);
+   if(worth>far&&(q>around*around||__builtin_sqrtf(q)>1.3f*__builtin_sqrtf(least)+45)&&(jumped||q>150*150||x*f.x+z*f.z<0)){far=worth;best=s;}
+  }
+  if(taken){filled[want]=2;continue;}
+  if(best<0)return;
+  if(role[best]>=0)filled[role[best]]=0;
+  role[best]=want;filled[want]=1;dents[nRoad+best]={};place(best,states[nRoad+best]);
  }
 }
 // Something solid ahead, or nothing to drive on. A hill is neither.
 static bool blocked(int lane,float t,float h,float w){
  const At a=sample(lane,t),b=sample(lane,t+1.15f);V p=b.p;const float run=mx(.3f,len(V{b.p.x-a.p.x,0,b.p.z-a.p.z})),rise=mn(.45f,ab(b.p.y-a.p.y)/run);
  if(floorY(p+V{0,.27f+rise,0},.68f+rise)<p.y-.19f-rise*.5f)return true;
- const float low=.27f+rise*1.5f;V half={ab(b.f.x)*1.12f+ab(b.f.z)*w,mx(.1f,(h-low)*.5f),ab(b.f.z)*1.12f+ab(b.f.x)*w};
+ // Nobody brakes for the leaves of a tree over the road.
+ h=mn(h,3.4f);const float low=.27f+rise*1.5f;V half={ab(b.f.x)*1.12f+ab(b.f.z)*w,mx(.1f,(h-low)*.5f),ab(b.f.z)*1.12f+ab(b.f.x)*w};
  return overlap(p+V{0,low+half.y,0},half);
 }
 static float reach(int slot){return Coach::Street::plan(merseyFirst+slot).l;}
@@ -144,7 +203,7 @@ static void step(float dt){
  if(!busy)busy=(U(*)[32])alloc(size_t(junctions+1)*sizeof busy[0]);
  for(int i=0;i<holds;i++)memset(busy[held[i]],0,sizeof busy[0]);
  holds=0;
- company();
+ company();kerbside();
  int cars[merseySlots],n=0,still[merseySlots],stills=0;
  for(int s=0;s<merseySlots;s++){
   auto& a=states[nRoad+s];
@@ -297,9 +356,14 @@ static void step(float dt){
   }
   auto to=sample(a.light,a.t);
   // Steer out and back over a car's length or two, never on the spot.
-  float slide=clamp(pull-a.panic,-speed*dt*.19f,speed*dt*steer);a.panic+=slide;
+  idle[slot]=speed>.05f||reason.cause==1?0:idle[slot]+dt;
+  // Someone who has stood behind a parked car for a while edges round it.
+  const float edge=idle[slot]>5&&reason.cause>=3?dt*.3f:0;
+  float slide=clamp(pull-a.panic,-speed*dt*.19f-edge*.5f,speed*dt*steer+edge);a.panic+=slide;
   V across={-to.f.z,0,to.f.x};float lean=speed*dt>.0005f?slide/(speed*dt):0;
-  a.p=to.p+across*a.panic;a.dir=norm(to.f+across*(a.dwell=Road::approach(a.dwell,lean,dt*.55f)));
+  a.p=to.p+across*a.panic;const V was=a.dir,now=norm(to.f+across*(a.dwell=Road::approach(a.dwell,lean,dt*.55f)));
+  // Where one road joins another the corner is taken over a few moments.
+  a.dir=dot(was,now)<.9985f&&dot(was,now)>.5f?norm(was*.65f+now*.35f):now;
   a.check=clamp(atan2f((car.front+car.rear)*to.bend,1.f)+a.dwell*.8f,-.7f,.7f);
  }
 }

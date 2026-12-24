@@ -23,7 +23,7 @@ export const titled=style=>style===flats||!!signs[style]||!!civics[style]?.title
 export {roadPieces,looks,styles,objects,rooms,sides,heads,cornices,windowKinds,extent,arrange}
 const shops=['Pub','Bakery','Florist','Office','Library','Chemist','Market','Cafe','Barber','Cinema','Records','Chippy']
 // Each style borrows a Bell Street carcass: party walls, stairs, floors, roof.
-const carcass={'Victorian terrace':'Terrace','Georgian townhouse':'Townhouse','Edwardian villa':'Semi','Interwar semi':'Semi',Cottage:'Terrace',Farmhouse:'Detached','Mansion block':'Flat','Council flats':'Flat','Shop parade':'Bakery','Office block':'Office'}
+const carcass={'Victorian terrace':'Terrace','Georgian townhouse':'Townhouse','Edwardian villa':'Semi','Interwar semi':'Semi',Cottage:'Terrace',Farmhouse:'Detached','Modern house':'Detached','Modern terrace':'Terrace',Bungalow:'Flat','Mansion block':'Flat','Council flats':'Flat','Shop parade':'Bakery','Office block':'Office'}
 const least={Terrace:7.5,Townhouse:8,Semi:9,Detached:9.5,Flat:10,Pub:13,Bakery:11,Florist:10,Office:12,Library:15,Chemist:11,Market:13,Cafe:12,Barber:11,Cinema:18,Records:11,Chippy:11}
 export const originals=uses.map(v=>'Bell Street '+v.toLowerCase())
 export const buildingStyles=[...Object.keys(styles),flats,...civicNames,...originals]
@@ -48,8 +48,8 @@ export function defaults(kind,name){
   if(name===flats)return {kind,style:name,look:'Concrete balconies',width:12.54,floors:16,seed:7,scheme:looks['Concrete balconies'].scheme,interior:'Furnished',door:'Centre',title:'Nelson House'}
   if(civics[name]){const c=civics[name];return {kind,style:name,width:c.w,floors:c.floors,seed:7,scheme:c.scheme,interior:'Furnished',door:'Centre',title:c.title??''}}
   const i=originals.indexOf(name),type=i<0?carcass[name]:uses[i],lot=lots.find(l=>l.type===type)
-  return {kind,style:name,width:i<0?{Cottage:7.5,'Victorian terrace':6,'Georgian townhouse':7,'Edwardian villa':8.5,'Interwar semi':8,Farmhouse:10.5,'Mansion block':12,'Council flats':12,'Shop parade':8,'Office block':12}[name]:lot.w,
-   floors:i<0?{Cottage:2,'Victorian terrace':2,'Georgian townhouse':3,'Edwardian villa':2,'Interwar semi':2,Farmhouse:2,'Mansion block':5,'Council flats':4,'Shop parade':3,'Office block':4}[name]:lot.floors,
+  return {kind,style:name,width:i<0?{Cottage:7.5,'Victorian terrace':6,'Georgian townhouse':7,'Edwardian villa':8.5,'Interwar semi':8,Farmhouse:10.5,'Modern house':9,'Modern terrace':5.8,Bungalow:12,'Mansion block':12,'Council flats':12,'Shop parade':8,'Office block':12}[name]:lot.w,
+   floors:i<0?{Cottage:2,'Victorian terrace':2,'Georgian townhouse':3,'Edwardian villa':2,'Interwar semi':2,Farmhouse:2,'Modern house':2,'Modern terrace':2,Bungalow:1,'Mansion block':5,'Council flats':4,'Shop parade':3,'Office block':4}[name]:lot.floors,
    seed:7,scheme:i<0?styles[name].scheme:lots.indexOf(lot),interior:i<0?'Furnished':'Bell Street',door:styles[name]?.centre?'Centre':'Right',title:{'Shop parade':'Bell Cafe','Office block':'Hart and Co'}[name]??''}
  }
  if(kind==='Facade')return {kind,style:name,width:styles[name].shop?8:6.5,floors:2,height:2.92,ground:styles[name].shop?3.57:2.92,seed:7,scheme:styles[name].scheme,door:styles[name].centre?'Centre':'Right',title:styles[name].shop?'Bell Cafe':''}
@@ -179,7 +179,7 @@ function building(spec,report){
   for(const [i,g] of bellDoors(rows).entries())hingeBell(g,-1,-1,'bell'+i)
   return interior==='Empty'?rows.filter(b=>b.trail[1]!=='interior'):rows
  }
- const type=carcass[style],S=styles[style],C=palette(scheme),r=w/2,shopUse=uses.indexOf(type)>=uses.indexOf('Pub')
+ const type=styles[style].shell??carcass[style],S=styles[style],C=palette(scheme),r=w/2,shopUse=uses.indexOf(type)>=uses.indexOf('Pub')
  const color=0xaa553c,keep=new Set(['floorPlate','shell','stairs','roof','modernRoof',...(interior==='Bell Street'?['interior','mount']:[])])
  let carc=draw(f=>bell.building(f,63000+seed,uses.indexOf(type),w,floors,color,false)).filter(b=>keep.has(b.trail[1])&&!(b.trail[1]==='shell'&&b.mat===6)||b.trail.length===1&&b.level===floors)
  for(const b of carc)if(b.trail[1]==='stairs'&&b.rgb===0xe0d6c1)b.mat=0 // plastered, not boarded

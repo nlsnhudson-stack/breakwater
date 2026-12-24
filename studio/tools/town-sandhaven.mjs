@@ -2,6 +2,7 @@
 // promenade is at z 236 and the sand begins at z 272.
 import {layout,walls} from './layout.mjs'
 import {block} from './block.mjs'
+import {behind} from './city.mjs'
 import {frame,church,schoolAt,play,names} from './rural.mjs'
 export const origin=[2430,2330]
 const guest={homes:['Georgian townhouse'],front:2.4,back:9,frontEdge:'Railings',floors:3},terrace={homes:['Victorian terrace'],front:2.2,back:11,frontEdge:['Railings','Brick wall']},villa={homes:['Edwardian villa','Interwar semi'],front:5,back:14,drive:3.4,frontEdge:walls}
@@ -16,9 +17,9 @@ export function sandhaven(m){
  const T=layout(m,origin),{thing,rect,poly,house,line,shops}=T
  poly('Park',[[-470,-10],[-300,-20],[-60,-60],[60,-60],[300,-20],[470,20],[470,230],[-496,230],[-496,40]],{pitch:26,edge:'None',name:'Sandhaven'})
  // ---- The four blocks between the station side and the front
- block(T,[-162.45,87.55,-9.9,215.1],{seed:3,n:[terrace],s:[hotel('Grand Hotel',34,6),arcade('Funland',1),'Rock Shop','Fish Bar',{b:'Cinema'},'Costa',arcade('Golden Mile',2),'Ice Cream','Gifts',{b:'Corner pub',own:{title:'The Ship'}}],e:['Greggs','WHSmith','Co-op','Barclays','Superdrug','Bakery','Books','Florist','Dominos'],w:[guest,drive,guest],mid:{use:'Car park',name:'Albert Road car park'}})
+ block(T,[-162.45,87.55,-9.9,215.1],{seed:3,n:[terrace],s:[hotel('Grand Hotel',34,6),arcade('Funland',1),'Rock Shop','Fish Bar',{b:'Cinema'},'Costa',arcade('Golden Mile',2),'Ice Cream','Gifts',{b:'Corner pub',own:{title:'The Ship'}}],e:['Greggs','WHSmith','Co-op','Barclays','Superdrug','Bakery','Books','Florist','Dominos'],w:[guest,drive,guest],mid:behind('s',{use:'Park',name:'Winter Gardens',pitch:13},'fountain')})
  block(T,[-332.45,87.55,-177.55,215.1],{seed:5,n:[terrace],s:[hotel('Royal Hotel',28,5,4),{...guest,back:0},hotel('The Esplanade',26,4,21)],e:[{...guest}],w:[terrace],mid:{use:'Park',name:'Albert Gardens',o:{pitch:14,edge:'Railings'},things:[['Bandstand',0,0],['Street bench',-.4,.3,0],['Street bench',.4,.3,0],['Fountain',0,-.6],['Flower bed',-.6,-.5],['Flower bed',.6,-.5],['Litter bin',.5,.6]]}})
- block(T,[9.9,87.55,162.45,215.1],{seed:7,n:[terrace],s:[{b:'Corner pub',own:{title:'The Smugglers'}},'Subway','Beachwear','Tea Room',arcade('Lucky Star',3,18),'Chippy','Sweet Shop',{b:'Library'},hotel('Palm Court',30,5,25)],w:['Boots','Tesco','Post Office','Lloyds','Specsavers','Butcher','Barber','Toy Shop','Argos'],e:[guest,drive,guest],mid:{use:'Car park',name:'Victoria Road car park'}})
+ block(T,[9.9,87.55,162.45,215.1],{seed:7,n:[terrace],s:[{b:'Corner pub',own:{title:'The Smugglers'}},'Subway','Beachwear','Tea Room',arcade('Lucky Star',3,18),'Chippy','Sweet Shop',{b:'Library'},hotel('Palm Court',30,5,25)],w:['Boots','Tesco','Post Office','Lloyds','Specsavers','Butcher','Barber','Toy Shop','Argos'],e:[guest,drive,guest],mid:behind('s',{use:'Park',name:'Victoria Gardens',pitch:13},'swings')})
  block(T,[177.55,87.55,332.45,215.1],{seed:9,n:[terrace],s:[{...guest,back:0},arcade('Playland',5,16),'Surf Shop','Burger Bar',{...guest,back:0},hotel('Seaview Hotel',26,4,16)],w:[guest],e:[terrace],mid:{use:'Park',name:'Victoria Gardens',o:{pitch:16,edge:'Railings'},things:[['Swings',-.4,0],['Slide',0,-.1],['Climbing frame',.4,0],['Street bench',-.3,.6,2],['Street bench',.3,.6,2],['Picnic table',0,.6]]}})
  // ---- North of Queens Road: homes, church, school and services
  block(T,[-332.45,10,-24,72.45],{base:'Gardens',seed:11,s:[{...villa},{gap:50,use:'Churchyard',with:(a,b,l)=>church(frame(T,(a+b)/2,l,0),'St Nicholas',4)},{b:'Fire station',set:2,yard:'Yard'},{...villa}]})

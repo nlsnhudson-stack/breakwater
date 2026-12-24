@@ -16,7 +16,8 @@ export const uses={
  Park:{group:'Town',soil:0x6f8a51,edge:'None',plan:'#5f8a4a'},'Playing field':{group:'Town',soil:0x6c8a4d,edge:'None',plan:'#699149'},Churchyard:{group:'Town',soil:0x6d824d,edge:'Stone wall',plan:'#64804f'},
  Allotments:{group:'Town',soil:0x74603f,edge:'Hedge',plan:'#7a6a48'},Gardens:{group:'Town',soil:0x6f8a4e,edge:'None',plan:'#71894f'},
  'Car park':{group:'Town',soil:0x5a5d61,edge:'None',plan:'#565a60',paved:[0x565a5f,2]},Square:{group:'Town',soil:0xb0a998,edge:'None',plan:'#a8a291',paved:[0xb3ac9c,0]},Path:{group:'Town',soil:0x9a958a,edge:'None',plan:'#b4aea0',paved:[0xaaa497,0]},Drive:{group:'Town',soil:0x74706a,edge:'None',plan:'#7d7973',paved:[0x7c7871,2],tones:[[0x7c7871,2],[0x9c6a55,3],[0xa9a395,0],[0x55585c,2]]},
- Yard:{group:'Town',soil:0x8d8a82,edge:'None',plan:'#85827a',paved:[0x918e86,0]}
+ Yard:{group:'Town',soil:0x8d8a82,edge:'None',plan:'#85827a',paved:[0x918e86,0]},
+ Runway:{group:'Airport',soil:0x4d5054,edge:'None',plan:'#44474b',paved:[0x474a4e,2]},Taxiway:{group:'Airport',soil:0x5a5d61,edge:'None',plan:'#565a60',paved:[0x595c60,2]},Apron:{group:'Airport',soil:0x9b9a93,edge:'None',plan:'#96958e',paved:[0xa19f97,0]}
 }
 export const useNames=Object.keys(uses),edgeNames=['None',...Object.keys(boundaries)]
 export const farm=a=>uses[a?.use]?.group==='Farm'
@@ -56,7 +57,8 @@ export function layAreas(map,{net,index,strip,G,top,thing,line,pads=[]}){
   return {tx,tz,pts,at:(u,v)=>({x:o.x+tx*u-tz*v,z:o.z+tz*u+tx*v}),u0:Math.min(...pts.map(p=>p.u)),u1:Math.max(...pts.map(p=>p.u)),v0:Math.min(...pts.map(p=>p.v)),v1:Math.max(...pts.map(p=>p.v)),
    spans:v=>{const c=[];pts.forEach((p,i)=>{const q=pts[(i+1)%pts.length];if((p.v>v)!==(q.v>v))c.push(p.u+(q.u-p.u)*(v-p.v)/(q.v-p.v))});c.sort((a,b)=>a-b);const out=[];for(let i=0;i+1<c.length;i+=2)out.push([c[i],c[i+1]]);return out}}}
  // Where a run along u stays on this area and off the roads.
- const runs=(w,f,v,a,b,step=3,m=.2)=>{const out=[];let from=null;const n=Math.max(1,Math.ceil((b-a)/step));for(let i=0;i<=n;i++){const u=a+(b-a)*i/n,p=f.at(u,v),ok=clear(p.x,p.z,m)&&!index.above(w,p.x,p.z);if(ok&&from===null)from=u;if((!ok||i===n)&&from!==null){const end=ok?u:u-(b-a)/n;if(end-from>.4)out.push([from,end]);from=null}}return out}
+ const runs=(w,f,v,a,b,step=3,m=.2)=>{const out=[];let from=null;const n=Math.max(1,Math.ceil((b-a)/step));for(let i=0;i<=n;i++){const u=a+(b-a)*i/n,good=u=>{const p=f.at(u,v);return clear(p.x,p.z,m)&&!index.above(w,p.x,p.z)},ok=good(u),edge=()=>{let lo=u-(b-a)/n,hi=u;for(let k=0;k<6;k++){const c=(lo+hi)/2;if(good(c)===!ok)lo=c;else hi=c}return ok?hi:lo} // right up to the edge
+  if(ok&&from===null)from=i?edge():u;if((!ok||i===n)&&from!==null){const end=ok?u:edge();if(end-from>.4)out.push([from,end]);from=null}}return out}
  const lay=(f,v,a,b,w,thick,lift,color,mat,most=12)=>{const n=Math.max(1,Math.ceil((b-a)/most));for(let i=0;i<n;i++){const p=f.at(a+(b-a)*i/n,v),q=f.at(a+(b-a)*(i+1)/n,v);strip(p.x,height(p.x,p.z)+lift,p.z,q.x,height(q.x,q.z)+lift,q.z,w,thick,color,mat,n>1?.012:0)}}
  function pave(w,f,color,mat,lift,vary=0){
   const cuts=[...new Set(f.pts.map(p=>+p.v.toFixed(3)))].sort((a,b)=>a-b)
@@ -84,11 +86,23 @@ export function layAreas(map,{net,index,strip,G,top,thing,line,pads=[]}){
   if(a.use==='Pine wood')grove(w,f,['Scots pine','Fir','Fir'],8,seed)
   if(a.use==='Park')grove(w,f,['Oak','Beech','Silver birch','Cherry','Weeping willow'],a.pitch??19,seed)
   if(a.use==='Car park')bays(w,f)
+  if(a.use==='Runway')runway(f)
+  if(a.use==='Apron')joints(w,f)
+  // Yellow lines for pilots to follow.
+  for(const l of a.lines??[])for(let i=1;i<l.length;i++){const [p,q]=[l[i-1],l[i]];strip(p.x,height(p.x,p.z)+.036,p.z,q.x,height(q.x,q.z)+.036,q.z,.32,.02,0xd9b33a,2,.1)}
   if(a.use==='Square')slabs(w,f)
   if(a.use==='Playing field')pitch(w,f)
   if(a.use==='Churchyard')graves(w,f,seed)
   if(a.use==='Allotments')beds(w,f,seed)
  }
+ // White paint: the edges, the middle, the piano keys and the touchdown marks.
+ function runway(f){
+  const c=(f.v0+f.v1)/2,W=f.v1-f.v0,L=f.u1-f.u0,mark=(u0,u1,v,w)=>{const n=Math.ceil((u1-u0)/12);for(let i=0;i<n;i++){const p=f.at(u0+(u1-u0)*i/n,v),q=f.at(u0+(u1-u0)*(i+1)/n,v);strip(p.x,height(p.x,p.z)+.034,p.z,q.x,height(q.x,q.z)+.034,q.z,w,.02,0xe9e8df,2,.01)}}
+  for(const s of [-1,1])mark(f.u0+6,f.u1-6,c+s*(W/2-1.6),.9);for(let u=f.u0+70;u<f.u1-80;u+=50)mark(u,u+30,c,.9)
+  for(const e of [0,1]){const at=(a,b)=>e?[f.u1-b,f.u1-a]:[f.u0+a,f.u0+b];for(const s of [-1,1]){for(let i=0;i<6;i++)mark(...at(8,38),c+s*(2.6+i*3),1.7);if(L>900){mark(...at(300,345),c+s*7.5,3);for(let k=0;k<3;k++)for(let i=0;i<3-k;i++)mark(...at(150+k*75+(k===2?90:0),172+k*75+(k===2?90:0)),c+s*(5.5+i*3),1.8)}}}
+ }
+ // Concrete is cast in big squares.
+ function joints(w,f){for(const [a0,a1,across] of [[f.v0,f.v1,false],[f.u0,f.u1,true]])for(let v=a0+15;v<a1-3;v+=15)if(!across){for(const [a,b] of f.spans(v))for(const [p,q] of runs(w,f,v,a+.4,b-.4,3,.1))lay(f,v,p,q,.14,.02,.03,0x7b7972,0,24)}else{let from=null;for(let u=f.v0+.4;;u+=3){const p=f.at(v,Math.min(u,f.v1-.4)),ok=u<=f.v1-.4&&inside(w.a.pts,p.x,p.z)&&clear(p.x,p.z,.1)&&!index.above(w,p.x,p.z);if(ok&&from===null)from=u;if(!ok&&from!==null){for(let a=from;a<u-.1;a+=24){const s=f.at(v,a),e=f.at(v,Math.min(u,a+24));strip(s.x,height(s.x,s.z)+.031,s.z,e.x,height(e.x,e.z)+.031,e.z,.14,.02,0x7b7972,0)}from=null}if(u>f.v1-.4)break}}}
  // Rows of bays with a lane between, as many as the shape has room for.
  function bays(w,f){
   const deep=4.8,aisle=6.1,W=f.v1-f.v0,mod=2*deep+aisle,n=Math.max(1,Math.floor((W+.6)/mod)),start=(f.v0+f.v1)/2-n*mod/2,out=[]

@@ -13,6 +13,8 @@ import {sandhaven,roads as sandhavenRoads} from './town-sandhaven.mjs'
 import {harrowby,roads as harrowbyRoads} from './town-harrowby.mjs'
 import {roads as cityRoads,centre,cityLand} from './city.mjs'
 import {districts} from './city-districts.mjs'
+import {estates} from './city-estates.mjs'
+import {dressStreets,plantSquares,closeGaps,clearRoads,clearLines} from '../dressing.mjs'
 import {lanes,villages,farms} from './rural.mjs'
 import {specOf,masterOf} from '../masters.mjs'
 import {shipTable} from '../ships.mjs'
@@ -69,14 +71,15 @@ export function region(){
  // ---- Over the river
  addBridge(m,road('Dual carriageway','Estuary Way',docks,{x:-1300,z:2226},{x:-900,z:2190},{x:-430,z:2130},{x:100,z:2100},{x:700,z:2090},{x:1300,z:2050}),{style:'Suspension',up:19,grade:.055})
  addBridge(m,road('Main road','Ferry Road',cityS,{x:-100,z:1300},{x:300,z:1320},{x:560,z:1330}),{style:'Truss',up:5})
- addBridge(m,road('Main road','Priory Road',small,{x:-2000,z:-2560},{x:-1500,z:-2700},{x:-1050,z:-2560},{x:-640,z:-2500},{x:-280,z:-2440},{x:-160,z:-2440}),{style:'Stone',up:3.4,grade:.05})
+ addBridge(m,road('Main road','Priory Road',{x:-2291,z:-2816},{x:-2200,z:-2826},{x:-2040,z:-2790},{x:-1800,z:-2720},{x:-1500,z:-2700},{x:-1050,z:-2560},{x:-640,z:-2500},{x:-280,z:-2440},{x:-160,z:-2440}),{style:'Stone',up:3.4,grade:.05})
  // ---- Country lanes between the villages and the farms
  road('Country lane','Mill Lane',of('north','w'),{x:1500,z:-3790},{x:1160,z:-3740});road('Country lane','Mill Lane',{x:840,z:-3740},{x:640,z:-3420},{x:330,z:-3090})
  road('Country lane','Tithe Lane',small,{x:-2620,z:-2250},{x:-2540,z:-1900},{x:-3440,z:-1590},{x:-3890,z:-1150},{x:-3900,z:-930});road('Country lane','Marsh Lane',of('south','w'),{x:-2400,z:1470},{x:-2900,z:1590},{x:-3440,z:1790},{x:-3160,z:2200},{x:-2965,z:2480})
  road('Country lane','Holly Lane',of('east','e'),{x:2500,z:190},{x:3100,z:20},{x:3740,z:-300},{x:3800,z:-800},{x:3900,z:-1205});road('Country lane','Orchard Lane',{x:3740,z:-300},{x:3640,z:250},{x:3450,z:705})
  road('Main road','Airport Road',of('west','w'),{x:-2400,z:60},{x:-2620,z:120})
- lanes(m,road,{market,seaside,of});sandhavenRoads(m);harrowbyRoads(m);cityRoads(m);country(m);farms(m);villages(m);ashworth(m);sandhaven(m);harrowby(m);centre(m);districts(m);port(m,{ring:docks});beach(m);ships(m)
- joinUp(m);m.start={x:-86,z:49,yaw:0}
+ lanes(m,road,{market,seaside,of});sandhavenRoads(m);harrowbyRoads(m);cityRoads(m);country(m);farms(m);villages(m);ashworth(m);sandhaven(m);harrowby(m);centre(m);districts(m);const E=estates(m);if(process.env.SHOW)console.log(E.map(([n,c,l])=>n+' '+c+' homes, spare '+l.length+': '+l.slice(0,9).map(r=>r.map(Math.round).join(' ')).join(' | ')).join('\n'));port(m,{ring:docks});beach(m);ships(m)
+ joinUp(m);const C=clearRoads(m);closeGaps(m);const P=plantSquares(m),D=dressStreets(m),L=clearLines(m);if(process.env.SHOW)console.log('dressing',JSON.stringify({cleared:C,...P,...D,corners:L}))
+ m.start={x:-86,z:49,yaw:0}
  return m
 }
 if(process.argv[1]?.endsWith('british-map.mjs')){

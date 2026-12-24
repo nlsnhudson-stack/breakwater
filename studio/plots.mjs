@@ -9,15 +9,17 @@ import {addArea} from './wayedit.mjs'
 const doorAt=b=>{const s=masterOf(b.master)?.spec;return s?.door==='Centre'?0:s?.door==='Left'?-(widthOf(b)/2-1.256):widthOf(b)/2-1.256}
 // u runs along the front to the right, v from the pavement into the plot.
 export function plotFrame(b){const [fx,fz]=[[0,1],[1,0],[0,-1],[-1,0]][b.turn];return {at:(u,v)=>({x:b.x+fz*u-fx*v,z:b.z-fx*u-fz*v}),turn:b.turn}}
-export function housePlot(map,b,{back=12,left=0,right=0,drive,frontEdge='Brick wall',edge='Fence',seed=1,extras=true,garage}={}){
+export function housePlot(map,b,{back=12,left=0,right=0,drive,frontEdge='Brick wall',edge='Fence',seed=1,extras=true,garage,street}={}){
  const P=plotFrame(b),w=widthOf(b)/2,front=setback(b),deep=depthOfBuilding(b),own={plot:b.id},end=front+deep+back,k=n=>hash(seed*131+n*17+5)
  const quad=(use,u0,u1,v0,v1,x={})=>addArea(map,use,[P.at(u0,v0),P.at(u1,v0),P.at(u1,v1),P.at(u0,v1)],{...own,...x})
  const put=(master,u,v,turn=0,o)=>{if(masterOf(master)){const p=P.at(u,v);map.objects.push({id:'o'+map.next++,master,x:+p.x.toFixed(3),z:+p.z.toFixed(3),turn:(b.turn+turn)&3,...(o?{own:o}:{}),plot:b.id})}}
  const L=-w-left,R=w+right,D=doorAt(b)
  if(back)quad('Gardens',L,R,front+deep-.2,end,{edge})
  if(left||right){if(left)quad('Gardens',L,-w,front,front+deep,{edge:'None'});if(right)quad('Gardens',w,R,front,front+deep,{edge:'None'})}
- if(front>1.2){quad('Gardens',L,R,0,front,{edge:frontEdge});quad('Path',D-.6,D+.6,-.35,front+.35,{edge:'None'})}
- if(drive){const s=drive==='Left'?-1:1,side=drive==='Left'?left:right,a=s<0?L+.1:w+.05,c=s<0?-w-.05:R-.1;if(side>2.6){quad('Drive',a,c,-.35,garage?front+deep*.55:front+deep*.8,{edge:'None',seed});if(garage)put('Garage',(a+c)/2,front+deep*.55,0,{seed:1+k(3)%5})}}
+ // `street` is where the pavement ends across the front, for a road that bends.
+ const out=u=>{if(!street)return 0;let i=1;while(i<street.length-1&&street[i][0]<u)i++;const [a,p]=street[i-1],[c,q]=street[i];return p+(q-p)*Math.min(1,Math.max(0,(u-a)/(c-a)))},shape=(use,u0,u1,v1,x)=>{const pts=[P.at(u0,v1),P.at(u1,v1),P.at(u1,out(u1)-(x.over??0))];for(const [u,v] of [...street].reverse())if(u>u0+.4&&u<u1-.4)pts.push(P.at(u,v-(x.over??0)));pts.push(P.at(u0,out(u0)-(x.over??0)));delete x.over;addArea(map,use,pts,{...own,...x})}
+ if(front>1.2){street?shape('Gardens',L,R,front,{edge:frontEdge}):quad('Gardens',L,R,0,front,{edge:frontEdge});quad('Path',D-.6,D+.6,out(D)-.35,front+.35,{edge:'None'})}
+ if(drive){const s=drive==='Left'?-1:1,side=drive==='Left'?left:right,a=s<0?L+.1:w+.05,c=s<0?-w-.05:R-.1;if(side>2.6){const e=garage?front+deep*.55:front+deep*.8;street?shape('Drive',a,c,e,{edge:'None',seed,over:.35}):quad('Drive',a,c,-.35,e,{edge:'None',seed});if(garage)put('Garage',(a+c)/2,front+deep*.55,0,{seed:1+k(3)%5})}}
  if(!extras)return P
  if(back>6){
   quad('Path',-w+.3,w-.3,front+deep-.2,front+deep+2.4,{edge:'None'})

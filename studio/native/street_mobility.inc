@@ -149,6 +149,7 @@ void streetVehicleToggle(){
   user={a.p,a.yaw,a.pitch,0,0,0,bool(a.grounded)};Flight::storeAir(0,a);
   notice("W   Throttle    Down arrow   Lift off    A/D   Roll    F   Exit");return;
  }
+ if(mapMode&&Flight::climbIn())return;
  int choice=-1;float nearest=4.15f;
  for(int j=0;j<streetCars;j++){
   int i=nRoad+j;auto& s=states[i];

@@ -16,6 +16,13 @@ struct Walk {V a,b;};
 struct Water {float x0,z0,cell;U w,h,bytes,ships,routes,points;};
 struct Ship {U kind;int route;float offset,speed,x,z,dx,dz;};
 struct Route {U first,count;float length;};
+// An airport: where its runway lies (west to east), the round trips its jets
+// fly, and the planes left standing for anyone to take.
+struct Air {U keys,jets,stands;float period,hold,x,z,half;};
+struct Jet {U model,first,count;float start;};
+struct Key {float t;V p,v;};
+struct Stand {U model;V p;float yaw;};
+static Air air;static const Jet* jets;static const Key* keys;static const Stand* stands;
 static Water water;static const B* depths;static const Ship* ships;static const Route* routes;static const V* courses;
 static_assert(sizeof(Head)==104&&sizeof(Lane)==40&&sizeof(Parked)==32);
 constexpr U magic=0x31575742u,most=100000000u;
@@ -43,8 +50,8 @@ static void open(){
  if(size<sizeof(Head)||size>1500000000u)fail("Map size");
  data=make<B>(size);if(!get(f,data,size))fail("Read map");closef(f);
  head=*(const Head*)data;
- if(head.magic!=magic||head.version!=3||!head.rows||head.rows>most||!head.places||head.places>600000||head.parts>head.places||
-    head.lanes>100000||head.points>10000000||head.parked>2000||head.walks>200000)fail("Map header");
+ if(head.magic!=magic||(head.version!=3&&head.version!=4)||!head.rows||head.rows>most||!head.places||head.places>600000||head.parts>head.places||
+    head.lanes>100000||head.points>10000000||head.parked>60000||head.walks>200000)fail("Map header");
  head.name[31]=0;memcpy(worldName,head.name,32);worldHash=2166136261u;
  for(U i=0;i+4<=size;i+=4)worldHash=(worldHash^*(const U*)(data+i))*16777619u;
  const B* at=data+sizeof(Head);
@@ -57,6 +64,17 @@ static void open(){
  depths=take(water.bytes,1);
  // The first row, from the south, that is not almost all water.
  if(wet){int j=int(water.h)-1;for(;j>0;j--){U n=0;for(U i=0;i<water.w;i++)n+=depths[U(j)*water.w+i]>0;if(n*10<water.w*7)break;}coast=j<int(water.h)-1?water.z0+(j+1)*water.cell:1e9f;}ships=(const Ship*)take(water.ships,sizeof(Ship));routes=(const Route*)take(water.routes,sizeof(Route));courses=(const V*)take(water.points,sizeof(V));
+ air={};
+ if(head.version>3){
+  air=*(const Air*)take(1,sizeof(Air));
+  if(air.jets>4||air.stands>12||air.keys>4000||(air.jets&&!(air.period>280&&air.period<1500&&air.hold>280&&air.hold<air.period&&air.half>200&&air.half<2500)))fail("Map airport");
+  jets=(const Jet*)take(air.jets,sizeof(Jet));keys=(const Key*)take(air.keys,sizeof(Key));stands=(const Stand*)take(air.stands,sizeof(Stand));
+  for(U i=0;i<air.jets;i++){
+   auto& j=jets[i];if(j.model>7||j.count<8||Q(j.first)+j.count>air.keys||!(j.start>=0&&j.start<air.period)||keys[j.first].t!=0||ab(keys[j.first+j.count-1].t-air.period)>.01f)fail("Map flight");
+   for(U k=1;k<j.count;k++)if(!(keys[j.first+k].t>keys[j.first+k-1].t))fail("Map flight");
+  }
+  for(U i=0;i<air.stands;i++)if(stands[i].model>7)fail("Map aircraft stand");
+ }
  for(U i=0;i<water.ships;i++)if(ships[i].kind>9||ships[i].route>=int(water.routes))fail("Map ship");
  for(U i=0;i<water.routes;i++)if(routes[i].count<3||Q(routes[i].first)+routes[i].count>water.points||!(routes[i].length>1))fail("Map ship route");
  for(U i=0;i<head.parts;i++){

@@ -1,0 +1,55 @@
+// An airport on a map: one runway lying west to east, the jets that use it and
+// the planes left standing for anyone to take.
+//   map.air = {x, z, half, taxi, jets:[{model, stand:{x,z}, side, wide, high, start}], stands:[{model,x,z,turn}]}
+// `x`,`z` is the middle of the runway and `half` half its length. `taxi` is how
+// far south the taxiway lies. A jet lands, taxis to its own stand, waits there,
+// taxis back round and takes off again. `side` is the way it turns after
+// take-off: -1 north, 1 south.
+export const planes=['Biplane','Island twin','Airbus','Heavy jet','Regional jet','Fighter','Concorde','Jumbo jet']
+export const planeSize=[[12,9.8],[19.6,20],[35.8,37.8],[63.6,65.4],[41.2,42.6],[15.4,18.4],[25.8,60.8],[79.5,78.48]] // span, length
+const hyp=Math.hypot,ground=275,line=24 // seconds: when a jet reaches the taxiway, and from the hold to the roll
+export const dayOf=air=>({hold:ground+(air.turnround??215),period:ground+(air.turnround??215)+line})
+// The way a jet goes on the ground, from leaving the runway to waiting for it
+// again: a line with rounded corners, a point every metre.
+export function taxiRoute(air,jet){
+ const z=air.taxi,s={x:jet.stand.x-air.x,z:jet.stand.z-air.z},pts=[[510,z],[s.x+125,z],[s.x+48,s.z],[s.x-48,s.z],[s.x-125,z],[-510,z]],out=[]
+ const add=(x,y)=>{const l=out.at(-1);if(!l){out.push([x,y]);return}const d=hyp(x-l[0],y-l[1]),n=Math.ceil(d);for(let i=1;i<=n;i++)out.push([l[0]+(x-l[0])*i/n,l[1]+(y-l[1])*i/n])}
+ add(...pts[0]);for(let i=1;i<pts.length-1;i++){const [a,b,c]=[pts[i-1],pts[i],pts[i+1]],l=hyp(b[0]-a[0],b[1]-a[1]),m=hyp(c[0]-b[0],c[1]-b[1]),r=Math.min(34,l*.45,m*.45),p=[b[0]+(a[0]-b[0])*r/l,b[1]+(a[1]-b[1])*r/l],q=[b[0]+(c[0]-b[0])*r/m,b[1]+(c[1]-b[1])*r/m]
+  for(let k=0;k<=10;k++){const t=k/10,u=1-t;add(u*u*p[0]+2*u*t*b[0]+t*t*q[0],u*u*p[1]+2*u*t*b[1]+t*t*q[1])}}
+ add(...pts.at(-1));return out
+}
+export function flightKeys(air,jet){
+ const {hold,period}=dayOf(air),k=[],put=(t,x,y,z,a=0,b=0,c=0)=>k.push([t,air.x+x,y,air.z+z,a,b,c]),z=air.taxi,W=jet.wide??1,up=jet.high??0,s=jet.side??-1,f=z/72
+ // The roll, the climb, a trip round and the approach.
+ put(0,-501,0,0,3);put(19,114,0,0,61);put(24,449,26,0,73,10);put(47,2480,339,0,103,13);put(69,4000,529+up,s*1545*W,0,6,s*107*W);put(90,3110,546+up,s*3540*W,-89,0,s*68*W);put(119,-125,547+up,s*4297*W,-127,-1,s*3*W);put(146,-3210,474+up*.7,s*3954*W,-100,-3,-s*50*W)
+ put(168,-4700,370,s*2065*W,-8,-5,-s*109*W);put(193,-3620,214,0,87,-5);put(230,-606,13,0,72,-4);put(234,-327,0,0,66);put(256,480,0,0,7);put(260,508,0,0,7);put(266,535,0,26*f,0,0,7);put(269,535,0,47*f,0,0,7);put(ground,510,0,z,-7)
+ // To the stand and away from it.
+ const route=taxiRoute(air,jet),at=[0];for(let i=1;i<route.length;i++)at.push(at[i-1]+hyp(route[i][0]-route[i-1][0],route[i][1]-route[i-1][1]))
+ const all=at.at(-1),half=(()=>{let b=0;route.forEach((p,i)=>{if(hyp(p[0]-(jet.stand.x-air.x),p[1]-(jet.stand.z-air.z))<hyp(route[b][0]-(jet.stand.x-air.x),route[b][1]-(jet.stand.z-air.z)))b=i});return at[b]})()
+ const top=11,grip=.55,leg=(l,v0,v1)=>{const out=[];let s=0,v=v0,t=0;const dt=.05;while(s<l-.02&&t<400){const brake=Math.sqrt(Math.max(0,v1*v1+2*grip*(l-s)));v=Math.min(top,v+grip*dt,Math.max(brake,.12));s=Math.min(l,s+v*dt);t+=dt;out.push([t,s,v])}return out}
+ const a=leg(half,7,0),b=leg(all-half,.05,7),wait=hold-ground-a.at(-1)[0]-b.at(-1)[0];if(wait<8)throw Error('The jets have no time to stop at the terminal')
+ const place=(t,d,v)=>{let i=1;while(i<at.length-1&&at[i]<d)i++;const u=Math.min(1,Math.max(0,(d-at[i-1])/(at[i]-at[i-1]))),p=route[Math.max(0,i-3)],q=route[Math.min(route.length-1,i+2)],l=hyp(q[0]-p[0],q[1]-p[1]);put(t,route[i-1][0]+(route[i][0]-route[i-1][0])*u,0,route[i-1][1]+(route[i][1]-route[i-1][1])*u,(q[0]-p[0])/l*v,0,(q[1]-p[1])/l*v)}
+ const from=(list,t0,s0)=>{let last=0;list.forEach(([t,d,v],i)=>{if(t-last<2.2&&i<list.length-1)return;if(i<list.length-1&&list.at(-1)[0]-t<1)return;last=t;place(t0+t,s0+d,v)})}
+ from(a,ground,0);k.at(-1).splice(4,3,0,0,0);const stop=k.at(-1);k.push([stop[0]+wait,...stop.slice(1)]);from(b,ground+a.at(-1)[0]+wait,half)
+ const end=k.at(-1);end[0]=hold;end.splice(1,6,air.x-510,0,air.z+z,-7,0,0)
+ put(hold+6,-535,0,47*f,0,0,-7);put(hold+9,-535,0,26*f,0,0,-7);put(hold+15,-509,0,0,1);put(hold+19,-506,0,0,.1);put(period,-501,0,0,3)
+ return k
+}
+export function checkAir(air){
+ const bad=t=>{throw Error('The airport cannot be used: '+t)},num=v=>Number.isFinite(v)&&Math.abs(v)<5000
+ if(!num(air.x)||!num(air.z)||!(air.half>=560&&air.half<2500)||!(air.taxi>=60&&air.taxi<200))bad('its runway is damaged')
+ if((air.jets??[]).length>4)bad('it has more than four jets flying');if((air.stands??[]).length>12)bad('it has more than twelve planes standing')
+ for(const j of air.jets??[])if(!planes[j.model]||!num(j.stand?.x)||!num(j.stand?.z)||Math.abs(j.stand.x-air.x)>380)bad('a jet has no stand it can reach')
+ for(const s of air.stands??[])if(!planes[s.model]||!num(s.x)||!num(s.z)||![0,1,2,3].includes(s.turn??0))bad('a plane has no place')
+ return air
+}
+// The table the engine reads. `height` gives the ground under a plane.
+export function airTable(map,height=()=>0){
+ const air=map.air;if(!air)return Buffer.alloc(0);checkAir(air)
+ const jets=air.jets??[],stands=air.stands??[],lists=jets.map(j=>flightKeys(air,j)),{hold,period}=dayOf(air),n=lists.reduce((a,l)=>a+l.length,0),out=Buffer.alloc(32+jets.length*16+n*28+stands.length*20);let o=0,first=0
+ const u=v=>{o=out.writeUInt32LE(v,o)},f=v=>{o=out.writeFloatLE(v,o)}
+ u(n);u(jets.length);u(stands.length);f(period);f(hold);f(air.x);f(air.z);f(air.half)
+ jets.forEach((j,i)=>{u(j.model);u(first);u(lists[i].length);f(((j.start??0)%period+period)%period);first+=lists[i].length});for(const l of lists)for(const k of l)k.forEach(f)
+ for(const s of stands){u(s.model);f(s.x);f(height(s.x,s.z));f(s.z);f([Math.PI,Math.PI/2,0,-Math.PI/2][s.turn??0])}
+ return out
+}

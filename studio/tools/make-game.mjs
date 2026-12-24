@@ -5,6 +5,8 @@
 // on, so a changed map starts afresh.
 import fs from 'node:fs'
 import path from 'node:path'
+import v8 from 'node:v8'
+import {spawnSync} from 'node:child_process'
 import {fileURLToPath} from 'node:url'
 import {packMap} from '../mappack.mjs'
 import {partCache} from '../partcache.mjs'
@@ -12,6 +14,8 @@ import {setMade} from '../maps.mjs'
 import {placeVehicles,madeList} from '../fleet.mjs'
 import {listMaps,loadMap} from '../store.mjs'
 
+// A whole region needs more room than Node allows by default, so ask for it.
+if(v8.getHeapStatistics().heap_size_limit<9e9){const r=spawnSync(process.execPath,['--max-old-space-size=12000','--max-semi-space-size=128',fileURLToPath(import.meta.url),...process.argv.slice(2)],{stdio:'inherit'});process.exit(r.status??1)}
 process.chdir(path.join(path.dirname(fileURLToPath(import.meta.url)),'..'))
 const from='native/run',to='game',names=listMaps(),name=process.argv[2]??(names.includes('First crossroads')?'First crossroads':names[0])
 if(!names.includes(name))throw Error('No map called '+name+'. There is: '+names.join(', '))
