@@ -1,4 +1,35 @@
-# Breakwater Studio 0.7 · Live native rendering
+# Breakwater Studio 0.7 · Native Rendering & Material Workshop
+
+[Open the visual review](review/studio07.html) · [Launch the local editor](Breakwater%20Studio.lnk)
+
+## Material Workshop
+
+Select a block, group or aircraft node and open **Finish**. Choose a material or keep the current one and move a slider. The native viewport previews the result as you drag. Release to commit one undo step. **Defaults** applies the default finish while retaining base colours. **Remove finish** returns to the engine's built-in shading for the current material. Ordinary paint, Apply material and Shape presets replace Workshop settings.
+
+- Brick controls cover mortar width and colour, brick dimensions and weathering. Dimensions are millimetres.
+- Concrete has staining, cracking and surface variation. Steel has rust, scratches, paint coverage and gloss.
+- Wood has grain, board width and ageing. Glass has tint, transparency and reflection strength.
+- Ship hull uses steel physics with adjustable welds, corrosion, waterline staining and waterline height in centimetres.
+
+Changes are per selection. A slider keeps each selected part's base colour. Choosing a colour replaces every selected tint. Switch to a native perspective for the full shader. Orthographic and cutaway previews show approximate geometry and colour. The editor stores all settings in the project. Keep any **.materials** and **.ship** files alongside a compiled asset. They belong to the private Studio renderer. A stock game build cannot interpret the palette references in a Workshop export.
+
+## Authoring details
+
+Under **Shape**, choose a component such as a sash window, dentil cornice, cooling unit or deck winch. Adjust its dimensions and sections. Store a selection under a unique name in the component library, then insert a centred copy into another project. These copies retain geometry and finishes. Library copies are independent of the original. Choose a flat block, face, pattern and count to add physical rivets, louvres, panel seams or raised moulding. Each piece contributes to the geometry and damage budget.
+
+In **Inspect**, load a local reference, select a part in an elevation and choose **Align to selection**. Pick the left and right ends of the corresponding width at mid-height. Studio centres the selection, rotates the image and matches its scale. The overlay is temporary. Camera movement changes alignment.
+
+Use **Test → Inspect surfaces up close** to render up to eight large faces on the selection or asset. The gallery sorts by the mean absolute RGB difference between neighbouring pixels in the centre of the image. Click a thumbnail to select its part and open Finish at the same camera. The ranking is a visual aid. Reflections, shadows, other geometry and the approximate bounds of aircraft nodes can affect it.
+
+## Independent ships
+
+**New ship** creates a 24 m workboat with editable geometry and its own simulation profile. In **Ship settings**, edit displacement, forward and reverse limits, thrust, rudder rate and lag, draft, waterplane area, floodable volume, hold boundaries, deck height and helm position. A movable transverse bulkhead creates four holds. Choose six compartments to enable a second transverse bulkhead. The centreline separates port and starboard. The diagram shows each hold's share of the floodable volume.
+
+Local X points forward and Z to starboard. Local Y zero is the waterline. Mark outer panels as **Hull plating** in Inspect so breaches admit water. Use **Fitting** for trim. The simulation generates internal partitions. Change visible deck and hull geometry separately to match the settings. The profile controls a game simulation and is not validated for real vessel design.
+
+The private engine uses the trawler berth for one custom design at a time. The project supplies the panels and settings. Save different designs under their own names. Stock library ships retain their own profiles. Custom ships have four or six rectangular lower holds and a shared centreline. Independently floodable upper rooms and arbitrary compartment polygons are outside this version.
+
+## Native editing
 
 Choose **Street** or **Fleet** in the library. The green Native indicator appears when the private engine has rendered the asset. Select one or more parts and choose **Move** or **Resize**. Drag a coloured axis to preview the edit in the native view. Release to commit a single undoable change. Move uses the selected snap distance. Resize scales about the selection centre. The numeric fields still accept exact sizes.
 
@@ -167,9 +198,34 @@ An edit transaction clones the source, applies all operations and validates the 
 
 Source snapshot d0f31ec from breakwater-marine. Studio uses the private C++ OpenGL renderer for the native viewport, gameplay checks, damage, performance and reference captures. Three.js handles editing, picking and draft views. Drafts approximate shading, surface finishes and tapered geometry. The snapshots contain original source artwork and data. Keep them private.
 
-Bell Street has 185 editable owners including 34 buildings. The street surface is preserved as context. A single asset run edits one original owner or adds one new static assembly. A scene can override several owners and add new groups. Large unrelated props should be opened as separate projects. Imported vehicle zones and ship panel words are retained. New vehicle blocks default to the cabin. Animated assemblies require correct zones and the original wheel hubs. Steering, deck plans, flood compartments, navigation, AI and flight simulation remain engine-defined. Aircraft edits are restricted to existing nodes and do not move the flight probes, collision samples or joint pivots. Colour editing a mesh node replaces its original per-vertex colour variation.
+Bell Street has 185 editable owners including 34 buildings. The street surface is preserved as context. A single asset run edits one original owner or adds one new static assembly. A scene can override several owners and add new groups. Large unrelated props should be opened as separate projects. Imported vehicle zones and ship panel words are retained. New vehicle blocks default to the cabin. Animated assemblies require correct zones and the original wheel hubs. The stock fleet retains its steering and flood configuration. Navigation, AI and flight simulation remain engine-defined. Aircraft edits are restricted to existing nodes and do not move the flight probes, collision samples or joint pivots. Colour editing a mesh node replaces its original per-vertex colour variation.
 
 The 15 kits are starter geometry. Train, landscape, worker and vehicle-shaped kits are static. The editor does not yet implement full world streaming and terrain painting, skeletal animation editing, a new renderer, automatic simulation rig creation, or a quality certification system. Native building checks cover known floor plans. Changing a floor or entrance can break those plans. Native geometry coordinates alone cannot regenerate semantic navigation.
+
+## Workshop checks
+
+Run these from the Studio folder, one native job at a time. Tests write captures and measurements inside review.
+
+```powershell
+npm.cmd test
+node studio.mjs verify
+node tests/geometry-live.mjs
+node tests/fleet-live.mjs
+node tests/greggs-live.mjs --reference
+node tests/workshop-live.mjs --reference
+node tests/vessel-live.mjs
+& "./App/Breakwater Studio.exe" --check-live
+```
+
+The CLI accepts **newship:Name** as a source. Example transaction entries follow.
+
+```json
+[
+ {"op":"ship","settings":{"tonnes":156,"area":142,"split":-3.3,"forwardSplit":4.2}},
+ {"op":"surface","where":{"part":"Hull / Starboard"},"surface":{"kind":"Ship hull","corrosion":38,"welds":80}},
+ {"op":"detail","where":{"part":"Cabin / Roof"},"face":"Top","pattern":"Rivets","n":12}
+]
+```
 
 ## Rebuild
 

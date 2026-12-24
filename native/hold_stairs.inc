@@ -29,6 +29,15 @@ static V stairBase(int vessel,int cell){
 template<class F>static void upperFlights(int vessel,F visit){
  int slot=vessel-MarineKit::first;
  if(slot<0||slot>3||slot==2)return;
+ if(slot==0){
+  // Two independent routes. The wide flights open into double-height
+  // stair halls. The narrower stacks land between the two lido uptakes.
+  for(int d=1;d<=4;d++)for(int end=0;end<2;end++){
+   float x=d==1?(end?12.7f:-28.9f):(end?22.5f:-19.5f);
+   visit(V{x,deck[6]+3.4f*d,0},d==1?4.5f:1.84f,d==1?6.8f:4.32f);
+  }
+  return;
+ }
  bool cargo=slot==1;
  int flights=cargo?2:4;
  for(int k=0;k<flights;k++){
@@ -39,6 +48,34 @@ template<class F>static void upperFlights(int vessel,F visit){
  }
 }
 template<class F>static void fitUpper(int vessel,Piece q,F visit){
+ if(vessel==MarineKit::first){
+  // A full-width slab crosses both wells. Cut the surviving strips again
+  // for the second opening so collision, damage and water see the same holes.
+  Piece pieces[8];int count=1;pieces[0]=q;
+  V a=q.p-q.h,b=q.p+q.h;
+  if(q.h.y>.23f||a.z>2.25f||b.z< -2.25f){visit(q);return;}
+  upperFlights(vessel,[&](V c,float w,float span){
+   if(b.y<c.y-.34f||a.y>c.y+.07f)return;
+   for(int j=count-1;j>=0;j--){
+    Piece p=pieces[j];V lo=p.p-p.h,hi=p.p+p.h;
+    float l=mx(lo.x,c.x-.5f*span),r=mn(hi.x,c.x+.5f*span);
+    float u=mx(lo.z,-.5f*w),v=mn(hi.z,.5f*w);
+    if(l>=r||u>=v)continue;
+    pieces[j]=pieces[--count];
+    auto keep=[&](float x,float X,float z,float Z){
+     if(X-x<.001f||Z-z<.001f)return;
+     Piece part=p;part.p.x=(x+X)*.5f;part.h.x=(X-x)*.5f;
+     part.p.z=(z+Z)*.5f;part.h.z=(Z-z)*.5f;
+     if(count>=8)fail("Liner slab split");
+     pieces[count++]=part;
+    };
+    keep(lo.x,l,lo.z,hi.z);keep(r,hi.x,lo.z,hi.z);
+    keep(l,r,lo.z,u);keep(l,r,v,hi.z);
+   }
+  });
+  for(int i=0;i<count;i++)visit(pieces[i]);
+  return;
+ }
  bool trimmed=false;
  upperFlights(vessel,[&](V c,float width,float length){
   V a=q.p-q.h,b=q.p+q.h;
@@ -105,19 +142,37 @@ template<class F>static void addStairs(int vessel,F visit){
   visit(Piece{{x,y,z},{.5f*l,.5f*h,.5f*w},rgb,mat,none,false});
  };
  upperFlights(vessel,[&](V lip,float w,float span){
+  bool grand=vessel==MarineKit::first&&w>4;
+  float going=grand?.35f:stairGoing;
   constexpr int n=18;
   float rise=3.4f/(n+1);
   for(int j=0;j<n;j++){
-   float x=lip.x+.5f*span-(n-j-.5f)*stairGoing;
+   float x=lip.x+.5f*span-(n-j-.5f)*going;
    float y=lip.y-(n-j)*rise;
-   box(x,y-rise*.5f,lip.z,stairGoing,rise,w,cargo?steel:0x844629,cargo?4:6);
+   box(x,y-rise*.5f,lip.z,going,rise,w,cargo?steel:grand?0x673420:0x844629,cargo?4:6);
+   if(grand){
+    box(x,y+.005f,0,going,.01f,3.1f,lip.x<0?0x9f3434:0x206663,6);
+    box(x-going*.5f+.016f,y+.012f,0,.032f,.01f,3.15f,brass);
+    for(int s=-1;s<=1;s+=2){
+     box(x,y+.008f,s*1.48f,going,.009f,.065f,0xf6d9a0);
+     box(x,y+.44f,s*2.15f,.076f,.89f,.076f,0x452820,6);
+     box(x,y+.52f,s*2.15f,.114f,.12f,.112f,brass);
+     box(x,y+.98f,s*2.15f,.413f,.104f,.14f,0x5e3020,Passage::Rivercraft::tilt(6,atan2f(rise,going)));
+    }
+   }
    if(cargo)continue;
-   box(x-.12f,y-.005f,lip.z,.04f,.012f,w,brass);
+   box(x-.5f*going+.02f,y-.005f,lip.z,.04f,.012f,w,brass);
+   if(grand)continue;
    if(j%2==0)for(int side=-1;side<=1;side+=2){
     float z=lip.z+side*(w*.5f-.028f);
     box(x,y+.45f,z,.057f,.91f,.057f,paint);
     box(x+.14f,y+.90f+rise*.5f,z,.67f,.065f,.065f,brass,Passage::Rivercraft::tilt(4,atan2f(rise,stairGoing)));
    }
+  }
+  if(vessel==MarineKit::first&&(grand||lip.y>deck[6]+13.f)){
+   float x=lip.x-span*.5f;
+   box(x,lip.y+.52f,0,.075f,.85f,w,0x6a949a,5);
+   box(x,lip.y+.98f,0,.14f,.09f,w,brass);
   }
   if(!cargo)for(int side=-1;side<=1;side+=2){
    float z=lip.z+side*(w*.5f+.03f);

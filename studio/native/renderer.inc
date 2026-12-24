@@ -669,7 +669,12 @@ void main(){
  }
  float roughness=.79,metal=0.,window=0.;
  vec3 emission=vec3(0.);
- if(material==5){
+ int coating=coatingIndex(colour);
+ float glossFactor=1.;
+ if(coating>=0){
+  studioFinish(coating,world,normalV,n,dye,roughness,metal,alpha,glossFactor);
+  if(material==5)window=glossFactor;
+ }else if(material==5){
   // Glazing transitions to solid coverage well inside the 136 m pass
   // boundary. At street level no proxy interior masks the real room.
   float range=length(anchor-eye);
@@ -887,6 +892,7 @@ void main(){
    }
   }
  }
+ if(coating<0){
  // Dust and streaks below each real ledge, registered to each wall panel.
  if((material==0||(material==3&&(code>>28)==0u))&&sizing.w!=1.&&detail>.001&&min(halfFace.x,halfFace.y)>.17){
   float down=halfFace.y-uv.y;
@@ -949,6 +955,7 @@ void main(){
    roughness=.62+.17*grit;
    n=normalize(mix(normalV,n,.31)+vec3(fleck-.5,0.,grit-.5)*.155*relief);
   }
+ }
  }
  float wetFilm=0.;
  if(weatherState.z>.001&&dist<145.&&world.y>-.005&&world.y<.51&&normalV.y>.93&&material<=2){
@@ -1040,9 +1047,11 @@ void main(){
   material==3?vec4(.86,0.,.25,0.):material==6?vec4(.65,0.,.3,0.):
   material==2?vec4(.78,0.,.35,0.):material==7?vec4(.5,.1,.6,.4):
   material>=21&&material<=24?vec4(.3,.15,1.,.8):vec4(.79,0.,.3,0.);
+ if(coating<0) {
  roughness=clamp(mix(roughness,palette.x,.35),.075,.99); metal=mix(metal,palette.y,.5);
  if(detail>.01&&material!=5){float grain=noise(uv*vec2(13.7,17.3)+colour.rg*11.);
   dye*=1.+detail*(grain-.5)*.14; roughness=clamp(roughness+(grain-.5)*.08*detail,.075,.99);}
+ }
  vec3 baseNormal=roadLip?vec3(0.,1.,0.):normalV;
  float ao=dist<60.?occupancyAO(world,baseNormal,roadLip?vec3(1.,0.,0.):along.xyz):1.;
  ao=mix(1.,ao,1.-smoothstep(38.,60.,dist));
@@ -1183,6 +1192,7 @@ void main(){
   }
   ambient*=shadeCar;specular*=shadeCar;
  }
+ if(coating>=0&&material==5){specular*=glossFactor*1.8;direct*=.4+.6*glossFactor;emission=vec3(0.);}
  vec3 c=ambient+direct+specular+emission;
  // Soft, short-range illumination from submitted fixtures and vehicles.
  if(dist<37.)for(int j=0;j<20;j+=2){
@@ -2023,12 +2033,13 @@ void main(){
 }
 )LONDON";
 
+#include "studio_surface_gpu.inc"
 static char diagnostics[8192];
 static U compile(const char*label,U stage,const char*text,const char*prefix,const char*lib=""){
  U shader=CreateShader(stage);
  if(!shader)return 0;
- const char* source[]={"#version 430 core\n",sharedCode,prefix,lib,text};
- ShaderSource(shader,5,source,nullptr);CompileShader(shader);
+ const char* source[]={"#version 430 core\n",sharedCode,stage==0x8b30?workshopFS:"",prefix,lib,text};
+ ShaderSource(shader,6,source,nullptr);CompileShader(shader);
  int ok=0;GetShaderiv(shader,0x8b81,&ok);
  if(!ok){
   diagnostics[0]=0;GetShaderInfoLog(shader,sizeof diagnostics,nullptr,diagnostics);
@@ -2674,6 +2685,7 @@ void reset(){
 bool init(){
  using namespace GPU;
  if(!load())return false;
+ uploadSurfaces();
  if(!(depthProgram=program("shadows",boxesVS,sunFS,"#define SUN_PASS 1\n")))return false;
  if(!(solidProgram=program("city",boxesVS,boxesFS,"",shadowing)))return false;
  if(!(glassProgram=program("panes",boxesVS,boxesFS,"#define GLASS_PASS 1\n",shadowing)))return false;

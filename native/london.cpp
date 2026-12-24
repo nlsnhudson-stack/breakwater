@@ -450,6 +450,7 @@ namespace Live {
 #include "street_checks.inc"
 #include "mersey_checks.inc"
 #include "mersey_boat_checks.inc"
+#include "cruise_checks.inc"
 #include "thames_checks.inc"
 #include "buoyancy_checks.inc"
 #include "marine_flow_checks.inc"
@@ -653,6 +654,7 @@ extern "C" void mainCRTStartup(){
  else if(opt("--thames-boats"))ThamesQA::run();
  else if(opt("--marine-flow"))MarineFlowQA::run();
  else if(opt("--buoyancy"))BuoyancyQA::run();
+ else if(opt("--cruise-tour"))CruiseQA::run();
  else if(opt("--haven-boats"))FleetQA::run();
  else if(opt("--haven-air"))havenAirChecks();
 #endif

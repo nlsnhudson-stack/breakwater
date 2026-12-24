@@ -1,3 +1,6 @@
+import {newShip,shipFields,validateShip} from './ship.mjs'
+import {componentBlocks,faces,patterns,closeups,variation,alignment} from './detail.mjs'
+import {workshopPanel} from './workshop-panel.mjs'
 import {floorPlan} from './plan.mjs'
 import {inspect,calibration} from './quality.mjs'
 import {presets,forms} from './craft.mjs'
@@ -6,6 +9,7 @@ import {materials,palette,add,sub,mul,xyz,bounds,check,project,transact,audit} f
 import {kit,kits} from './kits.mjs'
 const $=id=>document.getElementById(id),api=window.studio,el=(tag,t)=>{const e=document.createElement(tag);e.textContent=t;return e}
 const sleep=n=>new Promise(r=>setTimeout(r,n)),status=t=>$('status').textContent=t
+let lastFace='Front'
 let doc,initial,source=0,mode=0,library=[],sel=new Set(),hidden=new Set(),undo=[],redo=[],tool='select',paint='#a7332d',mat=4,changed=false,busy=false,clipboard,modeCmd='',section=false
 function error(e){status(e.message||e);console.error(e.stack||e);if(initial?.hidden)api('complete',{error:e.stack||String(e)})}
 window.onunhandledrejection=e=>error(e.reason)
@@ -33,7 +37,8 @@ const vp=viewport($('stage'),(b,shift,point,normal)=>{
  else{
  if(!shift)sel.clear()
  if(b&&doc.scene&&doc.blocks.length>25000&&!shift){sel=new Set(doc.blocks.filter(v=>v.owner===b.owner).map(v=>v.id))}else if(b){if(sel.has(b.id))sel.delete(b.id);else sel.add(b.id)}
- if(b&&(tool==='select'||tool==='move'||tool==='resize'))mode=0
+ if(b&&normal){const axis=normal.map(Math.abs).indexOf(Math.max(...normal.map(Math.abs)));lastFace=faces[[2,4,0][axis]+Number(normal[axis]<0)]}
+ if(b&&mode!==5&&(tool==='select'||tool==='move'||tool==='resize'))mode=0
  redraw()
  }
 },(by,resize)=>apply({op:resize?'scale':'move',where:q(),by}))
@@ -96,7 +101,7 @@ function tree(){
 }
 function dirty(v=true){changed=v;$('dirty').textContent=v?'●':''}
 function open(d){
- doc=check(d);$('plan').disabled=d.slot!=null||!!d.scene;$('name').value=d.name;undo=[];redo=[];hidden.clear();sel.clear();mode=0;dirty(false);$('view').value='Orbit';$('slice').value=100;section=false;$('cutview').classList.remove('on');$('reference').hidden=true
+ doc=check(d);$('vessel').hidden=!d.ship;$('reference').style.cssText='';$('plan').disabled=d.slot!=null||!!d.scene;$('name').value=d.name;undo=[];redo=[];hidden.clear();sel.clear();mode=0;dirty(false);$('view').value='Orbit';$('slice').value=100;section=false;$('cutview').classList.remove('on');$('reference').hidden=true
  if(tool!=='select')$('select').click()
  const useNative=!initial.smoke
  $('style').value=useNative?'Native':'Lit'
@@ -112,13 +117,13 @@ function redraw(fit=false){
 }
 function apply(...cmd){
  try{
- if(doc.slot>=12&&cmd.some(c=>!['move','set','scale'].includes(c.op)))throw Error('Aircraft support node position, size and colour edits only')
+ if(doc.slot>=12&&cmd.some(c=>!['move','set','scale','surface'].includes(c.op)))throw Error('Aircraft support node transforms and surface edits only')
  const next=transact(doc,cmd)
  undo.push(doc);if(undo.length>(doc.blocks.length>5000?10:50))undo.shift()
  redo=[];doc=next.doc;sel=new Set(next.ids);dirty();redraw();status(cmd.length+' operation(s) applied')
  }catch(e){status(e.message)}
 }
-function history(from,to){if(!from.length)return;to.push(doc);doc=from.pop();sel.clear();hidden.clear();dirty();redraw()}
+function history(from,to){if(!from.length)return;to.push(doc);doc=from.pop();if(mode===5)sel=new Set(picked().map(b=>b.id));else sel.clear();hidden.clear();dirty();redraw()}
 async function save(){
  doc.name=$('name').value.trim();let f=await api('save',doc);dirty(false);status('Saved '+f);if(source===3)sources();return true
 }
@@ -138,9 +143,19 @@ function inputs(label,v){
 }
 const title=t=>$('detail').append(el('h3',t)),line=t=>$('detail').append(el('p',t)),hr=()=>$('detail').append(el('hr',''))
 function detail(){
- tabs('modes',['Inspect','Build','Test','Codex','Shape'],mode,i=>{mode=i;detail()})
+ tabs('modes',['Inspect','Build','Test','Codex','Shape','Finish'],mode,i=>{mode=i;detail();$('detail').scrollTop=0})
  let a=$('detail');a.replaceChildren()
  const chosen=picked(),b=chosen[0],set=sel.size?chosen:doc.blocks,box=bounds(set),where=q()
+ if(mode===5){
+  workshopPanel(a,{doc,chosen,where,apply,preview:vp.preview,focus:()=>vp.frame(chosen),
+   selectMaterial:id=>{sel=new Set(doc.blocks.filter(x=>x.mat===id&&!hidden.has(x.id)).map(x=>x.id));redraw()},
+   native:()=>{
+    hidden.clear();section=false;$('slice').value=100;$('cutview').classList.remove('on')
+    $('style').value='Native';$('view').value='Orbit';$('grid').classList.remove('on')
+    vp.slice(1);vp.mode('Native');redraw();vp.frame(chosen,'Orbit')
+   }})
+  return
+ }
  if(mode===0){
  title(sel.size?sel.size+' selected':'Asset overview')
  line('X　×　Y　×　Z　 /　 metres')
@@ -178,6 +193,7 @@ function detail(){
  if(sel.size===1){let info=el('small',b.id+'  ·  '+materials[b.mat]+(b.zone!=null?'  ·  Zone '+b.zone:''));a.append(info)}
  }
  hr();title('Material')
+ btn('Material Workshop',()=>{mode=5;detail();$('detail').scrollTop=0}).id='openWorkshop'
  const r=row(),c=el('input',''),m=el('select','')
  c.type='color';if(b&&tool==='select'){mat=b.mat;paint=b.color}
  c.value=paint;m.innerHTML=opts(materials);m.value=mat;r.append(c,m);m.style.flex=2
@@ -186,11 +202,18 @@ function detail(){
  for(let v of ['#843531','#cd493b','#eab465','#e8dbbe','#668f79','#286766','#457493','#303c51','#202329']){
  let e=btn('',()=>c.value=paint=v,sw);e.style.cssText='background:'+v+';min-height:22px;padding:0;border-radius:3px'}
  if(b)btn('Apply material',()=>apply({op:'set',where,mat,color:paint}))
+ if(doc.ship&&b){
+   const shell=row()
+   btn('Hull plating',()=>apply({op:'set',where,shell:true}),shell).classList.toggle('on',chosen.every(x=>x.shell))
+   btn('Fitting',()=>apply({op:'set',where,shell:false}),shell).classList.toggle('on',chosen.every(x=>!x.shell))
+   line('A hole in hull plating lets water into the hold.')
+ }
  hr();title('Reference image')
  const f=el('input','');f.type='file';f.accept='image/png,image/jpeg,image/webp';a.append(f)
  const img=$('reference');f.onchange=()=>{if(f.files[0]){img.src=URL.createObjectURL(f.files[0]);img.hidden=false;img.style.opacity='.4'}}
  for(let op of ['Opacity','Scale','Left','Top']){let slider=el('input','');slider.type='range';slider.min=op==='Opacity'?0:op==='Scale'?10:-90;slider.max=op==='Scale'?300:100;slider.value=op==='Opacity'?40:op==='Scale'?100:0;slider.oninput=()=>img.style[op.toLowerCase()]=op==='Opacity'?slider.value/100:op==='Scale'?slider.value/100:slider.value+'%';a.append(el('label',op),slider)}
  btn('Scale by two points',calibrate)
+ btn('Align to selection',()=>calibrate(true)).disabled=!b
  btn('Toggle reference',()=>img.hidden=!img.hidden)
  }
  if(mode===1){
@@ -233,6 +256,7 @@ function detail(){
 let width=1600,camMode=false,lastReport
 function tests(a){
  title('Verification')
+ btn('Inspect surfaces up close',inspectSurfaces,a,true).id='closeups'
  if(doc.tour)btn('Walk & photograph property',()=>native('tour'),a,true)
  btn('Check and optimise',diagnostics,a,true)
  btn('Run native inspection',()=>inspection(false))
@@ -253,7 +277,7 @@ function tests(a){
  if(doc.slot==null){
  let r=row(),input=el('input','');input.type='checkbox';input.checked=camMode;input.onchange=()=>camMode=input.checked;input.style.flex='none';input.style.width='auto';r.append(input,el('label','Use viewport perspective'))
  }
- btn('Play in private engine',()=>native('play'),a,true);btn('Day & sunset',()=>native('view'));if(doc.owner||doc.slot!=null)btn('Compare with original',()=>native('compare'));btn('Impact & debris',()=>native('hit'))
+ btn('Play in private engine',()=>native('play'),a,true);btn('Day & sunset',()=>native('view'));if(!doc.ship&&(doc.owner||doc.slot!=null))btn('Compare with original',()=>native('compare'));btn('Impact & debris',()=>native('hit'))
  line('Impact aims at the camera target. Move close to the surface to reach it.')
  if(lastReport)btn('View last result',()=>report(lastReport))
  btn('Open review folder',()=>api('folder'))
@@ -313,6 +337,7 @@ click('plan',()=>{
  })
 })
 click('preview',()=>native('view'));click('close',()=>$('modal').close())
+click('newShip',async()=>{if(await mayLeave())open(newShip())});click('vessel',shipSettings)
 click('new',async()=>{if(await mayLeave())open(project())});click('save',save)
 click('export',async()=>{doc.name=$('name').value;status('Compiled   /   '+await api('export',doc))})
 click('folder',()=>api('folder','projects'));click('undo',()=>history(undo,redo));click('redo',()=>history(redo,undo))
@@ -371,7 +396,17 @@ async function init(){
  await sleep(130)
  if(!picked().some(b=>b.mat===3))throw Error('Expected masonry under the pointer')
  await snapshot('pick')
- sel.clear();redraw()
+ $('openWorkshop').click()
+ const mortar=$('surface-mortar')
+ mortar.value=19;mortar.oninput()
+ await snapshot('workshop-drag')
+ if(picked()[0].surface)throw Error('Preview committed early')
+ mortar.onchange()
+ await snapshot('workshop')
+ if(picked()[0].surface.mortar!==19)throw Error('Workshop lost its setting')
+ $('undo').click();await vp.settled()
+ if(picked()[0].surface)throw Error('Workshop undo failed')
+ mode=0;sel.clear();redraw()
  apply({op:'set',where:{mat:3},color:'#304f80'})
  await snapshot('paint')
  $('undo').click();await snapshot('restore')
@@ -411,6 +446,22 @@ async function init(){
  if(doc!==original||image.dataset.worker!==fleetWorker)throw Error('Fleet reload or undo failure')
  }
  }
+ open(newShip())
+ await snapshot('workboat')
+ $('vessel').click()
+ $('ship-layout').value='6';$('ship-layout').onchange()
+ $('ship-split').value=1.25;$('ship-split').oninput()
+ await capture('Ship-settings')
+ $('applyShip').click();await vp.settled()
+ if(doc.ship.split!==1.25||image.dataset.worker!==fleetWorker)throw Error('Ship profile reload')
+ await inspectSurfaces()
+ const cards=document.querySelectorAll('.surfaceGallery button')
+ if(cards.length<2)throw Error('No surface inspections')
+ await capture('Surface-review')
+ cards[0].click();await vp.settled()
+ if(mode!==5||sel.size!==1||!$('surfaceKind'))throw Error('Surface inspection selection')
+ await capture('Surface-edit')
+ open(await api('load',{type:'fleet',id:10}));await snapshot('stock-after-custom')
  await api('complete',{results,worker,fleetWorker});return
  }
  if(!initial.smoke)await vp.settled()
@@ -488,6 +539,15 @@ function selectBox(label,items,current,root=$('detail')){
 function advanced(a,chosen,where,box){
  if(doc.slot>=12){line('This aircraft uses a fixed mesh. Use Inspect to edit its existing nodes.');return}
  const id=chosen[0]?.instance,recipe=doc.recipes?.[id],partList=Object.keys(forms)
+ title('Component library')
+ const actions=row()
+ btn('Store selection',storeComponent,actions).disabled=!chosen.length
+ btn('Insert saved',insertComponent,actions)
+ if(chosen.length){
+  const face=selectBox('Surface',faces,lastFace),pattern=selectBox('Detail',patterns)
+  const repeat=numeric('Count',8,2,64)
+  btn('Add raised detail',()=>apply({op:'detail',where,face:face.value,pattern:pattern.value,n:+repeat.value})).id='addDetail'
+ }
  title('Parametric components')
  const shape=selectBox('Profile',partList,recipe?.shape)
  let dims=recipe?.s||forms[shape.value]
@@ -529,19 +589,21 @@ function advanced(a,chosen,where,box){
  a.append(el('label','Variation and wear'),wear)
  const seed=numeric('Variation seed',27,0,99999)
  btn('Finish selection',()=>apply({op:'finish',where,preset:choice.value,wear:wear.value/100,seed:+seed.value})).id='coat'
- line('Native exports keep material and colour. Roughness, grain and fine wear are editor effects.')
+ line('Presets replace Workshop finishes. Use Finish for native surface detail.')
 }
-function calibrate(){
+function calibrate(match=false){
+ match=match===true
  const ref=$('reference')
  if(!ref.naturalWidth){status('Load a reference image first');return}
  if(!['Front','Top','Left','Right','Rear','Bottom'].includes($('view').value)){
  $('view').value='Front';vp.frame(doc.blocks,'Front')
  }
  ref.hidden=false
- const root=modal('Calibrate reference')
+ const root=modal(match?'Align to selection':'Calibrate reference')
  const dist=numeric('Known length in metres',1,.001,9999,.01,root)
  const state=el('p','Click two ends of the known dimension in this image.')
  const canvas=el('canvas','');canvas.className='ruler';canvas.width=ref.naturalWidth;canvas.height=ref.naturalHeight;const ctx=canvas.getContext('2d')
+ if(match){dist.previousSibling.hidden=dist.hidden=true;state.textContent='Mark the left and right ends of the selected width at mid-height.'}
  root.append(state,canvas)
  const points=[]
  function draw(){
@@ -554,11 +616,19 @@ function calibrate(){
  canvas.onclick=e=>{
  if(points.length===2)points.length=0
  points.push([e.offsetX*canvas.width/canvas.clientWidth,e.offsetY*canvas.height/canvas.clientHeight]);draw()
- state.textContent=points.length===2?'Set the known length and apply the scale.':'Choose the second point.'
+ state.textContent=points.length===2?(match?'Apply to centre, rotate and scale the image.':'Set the known length and apply the scale.'):'Choose the second point.'
  }
  draw()
- btn('Apply scale',()=>{
+ btn(match?'Align image':'Apply scale',()=>{
  try{
+ if(match){
+  const bs=picked(),v=$('view').value
+  vp.frame(bs,v)
+  const span=bounds(bs).s[['Left','Right'].includes(v)?2:0]*vp.ppm()
+  const {x,y,angle,scale}=alignment(points,[ref.naturalWidth,ref.naturalHeight],[ref.clientWidth,ref.clientHeight],span)
+  Object.assign(ref.style,{left:'0px',top:'0px',scale:'1',transform:'translate('+x+'px,'+y+'px) rotate('+angle+'rad) scale('+scale+')'})
+  $('modal').close();status('Reference aligned to selection');return
+ }
  const ppm=calibration(points,+dist.value)*Math.min(ref.clientWidth/ref.naturalWidth,ref.clientHeight/ref.naturalHeight)*(parseFloat(ref.style.scale)||1)
  vp.calibrate(ppm);$('modal').close();status('Calibrated to '+ppm.toFixed(2)+' px/m. Panning and zooming change alignment.')
  }catch(e){state.textContent=e.message}
@@ -611,4 +681,109 @@ function pathDialog(){
  sel=new Set(r.issues.blocked);$('modal').close();hidden.clear();redraw();vp.frame(picked());status(sel.size+' obstructions selected')
  }catch(e){result.textContent=e.message}
  },root,true)
+}
+
+function shipSettings(){
+ const root=modal('Ship settings'),form=el('div',''),fields={}
+ form.className='shipFields'
+ const headings={tonnes:'Handling',deck:'Buoyancy',aft:'Flood compartments',helmX:'Helm'}
+ const summary=el('p','')
+ const plan=el('canvas','');plan.className='holds';plan.width=920;plan.height=130
+ const ctx=plan.getContext('2d')
+ root.append(form,plan,summary)
+ const layout=el('select','');layout.id='ship-layout'
+ layout.append(new Option('4 compartments','4'),new Option('6 compartments','6'))
+ layout.value=doc.ship.forwardSplit==null?'4':'6'
+ const extra=el('div','')
+ const second=numeric('Second bulkhead X · m',doc.ship.forwardSplit??(doc.ship.split+doc.ship.bow)*.5,-99,99,.01,extra)
+ second.id='ship-forwardSplit';second.oninput=update
+ layout.onchange=update
+ const values=()=>({...Object.fromEntries(Object.entries(fields).map(([k,input])=>[k,input.valueAsNumber])),forwardSplit:layout.value==='6'?second.valueAsNumber:null})
+ function update(){
+  extra.hidden=layout.value!=='6'
+  ctx.clearRect(0,0,920,130)
+  try{
+   const s=validateShip(values()),limits=[s.aft,s.split,...(s.forwardSplit==null?[]:[s.forwardSplit]),s.bow],n=limits.length-1
+   ctx.font='16px Segoe UI';ctx.textAlign='center';ctx.textBaseline='middle'
+   for(let i=0;i<2*n;i++){
+    const j=i%n,forward=j===n-1,x=920*(limits[j]-s.aft)/(s.bow-s.aft),w=920*(limits[j+1]-limits[j])/(s.bow-s.aft),y=i<n?0:65
+    ctx.fillStyle=forward?'#30526a':j?'#494360':'#27524e';ctx.fillRect(x+1,y+1,w-2,63)
+    ctx.fillStyle='#e6f4f4';ctx.fillText((i<n?'Port':'Starboard')+(forward?' forward':j?' midship':' aft')+'   '+(s.volume*w/1840).toFixed(1)+' m³',x+w/2,y+32,Math.max(1,w-8))
+   }
+   summary.textContent='X points towards the bow. Y is measured from the waterline. Changing hold limits moves the internal partitions. Edit the hull and deck panels separately.'
+   return s
+  }catch(e){summary.textContent=e.message}
+ }
+ for(const [key,[label,,min,max]] of Object.entries(shipFields)){
+  if(headings[key])form.append(el('h3',headings[key]))
+  const field=el('div','');form.append(field)
+  fields[key]=numeric(label,doc.ship[key],min,max,.01,field);fields[key].oninput=update
+  fields[key].id='ship-'+key
+  if(key==='outer'){const cell=el('div','');cell.append(el('label','Layout'),layout);form.append(cell,extra)}
+ }
+ update()
+ btn('Apply ship settings',()=>{const settings=update();if(settings){$('modal').close();apply({op:'ship',settings})}},root,true).id='applyShip'
+}
+function storeComponent(){
+ const root=modal('Store selection'),name=el('input',''),message=el('p','Use a unique name. The component will be centred at its insertion point.')
+ name.placeholder='Component name';root.append(name,message)
+ const blocks=componentBlocks(picked())
+ btn('Save to component library',async()=>{
+  try{await api('store-component',{name:name.value.trim(),blocks});$('modal').close();status('Stored '+name.value)}
+  catch(e){message.textContent=e.message.includes('EEXIST')?'Name already in use. Choose another name.':e.message}
+ },root,true)
+}
+async function insertComponent(){
+ const names=await api('components'),root=modal('Insert saved component')
+ if(!names.length){root.append(el('p','Select blocks and choose Store selection in Shape.'));return}
+ const name=selectBox('Component',names,names[0],root),b=picked()[0]
+ const pos=(b?bounds(picked()).c:[0,0,0]).map((x,i)=>numeric('Centre '+['X','Y','Z'][i],x,-500,500,.1,root))
+ btn('Insert',async()=>{
+  const blocks=await api('component',name.value)
+  $('modal').close()
+  apply({op:'insert',part:name.value,blocks,by:pos.map(f=>f.valueAsNumber),zone:b?.zone,owner:b?.owner})
+  if(picked().length)vp.frame(picked())
+ },root,true)
+}
+async function inspectSurfaces(){
+ if(busy)return
+ const bs=sel.size?picked():doc.blocks,shots=closeups(doc,bs)
+ if(!shots.length)return status('No exposed face found. Select a different part.')
+ busy=true
+ const original=vp.camera(),root=modal('Surface inspection'),progress=el('p','Preparing native views…')
+ root.append(progress)
+ const gallery=el('div','');gallery.className='surfaceGallery';root.append(gallery)
+ const results=[]
+ const restore=()=>{if($('view').value==='Orbit')vp.aim(original.from,original.to,original.lens)}
+ let chosen=false
+ try{
+  hidden.clear();section=false;$('slice').value=100;$('cutview').classList.remove('on')
+  if(!$('style').value.startsWith('Native'))$('style').value='Native'
+  const orbit=$('view').value==='Orbit'
+  $('view').value='Orbit';$('grid').classList.remove('on')
+  vp.slice(1);vp.mode($('style').value);redraw()
+  if(!orbit)vp.frame(bs,'Orbit')
+  for(const shot of shots){
+   if(!$('modal').open||!root.contains(progress))break
+   progress.textContent='Rendering close-up '+(results.length+1)+' of '+shots.length+'…'
+   vp.aim(shot.from,shot.to,shot.lens);await vp.settled()
+   const img=$('nativeImage')
+   if(img.hidden)throw Error('Native view unavailable')
+   const canvas=el('canvas',''),ctx=canvas.getContext('2d')
+   canvas.width=480;canvas.height=Math.round(480*img.height/img.width)
+   ctx.translate(0,canvas.height);ctx.scale(1,-1);ctx.drawImage(img,0,0,480,canvas.height)
+   const score=variation(ctx.getImageData(0,0,480,canvas.height).data,480,canvas.height)
+   const card=el('button','')
+   card.append(canvas,el('b',shot.part+' · '+shot.face),el('span','Local contrast '+score.toFixed(2)+'   ·   Edit finish →'))
+   card.onclick=()=>{
+    chosen=true;lastFace=shot.face;sel=new Set([shot.id]);mode=5
+    $('modal').close();redraw();vp.aim(shot.from,shot.to,shot.lens)
+   }
+   results.push({score,card})
+  }
+  results.sort((a,b)=>a.score-b.score)
+  gallery.append(...results.map(r=>r.card))
+  progress.textContent='Large faces, lowest local contrast first. Click a view to edit that part. A smooth finish can be intentional.'
+ }catch(e){progress.textContent=e.message}
+ finally{busy=false;if(!chosen)restore()}
 }

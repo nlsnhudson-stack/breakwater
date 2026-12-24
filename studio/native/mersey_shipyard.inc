@@ -5,10 +5,10 @@ namespace MarineKit {
 using Passage::Craft;
 using Passage::Part;
 constexpr int first=Passage::nShips;
-constexpr float length[]={4.8f,5,16.7f,14.65f,9.5f,22,71,60,14};
-constexpr float beam[]={1.46f,1.47f,4.35f,3.75f,3.53f,5.3f,12.06f,10.03f,3.75f};
-constexpr float height[]={1.72f,2.03f,5.77f,6.44f,6.71f,7.13f,29,20,8.5f};
-constexpr float mass[]={.68f,.76f,1.52f,1.91f,2.1f,3.1f,9,8,1.78f};
+static float length[]={4.8f,5,16.7f,14.65f,9.5f,22,71,60,14};
+static float beam[]={1.46f,1.47f,4.35f,3.75f,3.53f,5.3f,12.06f,10.03f,3.75f};
+static float height[]={1.72f,2.03f,5.77f,6.44f,6.71f,7.13f,29,20,8.5f};
+static float mass[]={.68f,.76f,1.52f,1.91f,2.1f,3.1f,9,8,1.78f};
 constexpr int limit=32000;
 // Model slots are independent from hydrodynamic classes. Both liners
 // use the same hold, helm, draft and steering specifications.
@@ -25,7 +25,9 @@ static const Craft& craft(int v){
 static const Part& panel(int v,int j){
  return v<first?Passage::panels[Passage::boats[v].first+j]:parts[v-first][j];
 }
-static V bridge(int type){return type==8?V{5.2f,3.11f,0}:type==6?V{37,20.12f,0}:V{-30,15.92f,0};}
+static bool custom;
+static V helmEye;
+static V bridge(int type){if(custom&&type==8)return helmEye;return type==8?V{5.2f,3.11f,0}:type==6?V{37,20.12f,0}:V{-30,15.92f,0};}
 constexpr U white=0xf6f2df,cream=0xe7debf,blue=0x123552,red=0xad4131,ochre=0xe2a645,
  grey=0x56606a,slate=0x263545,iron=0x34414b,teak=0xac7647,walnut=0x673f2b,brass=0xd9ae5f,
  aqua=0x178889,sea=0x336075,ink=0x132434,glass=0x7da7b6,lampGlass=0xffdb92;
@@ -41,7 +43,7 @@ struct PassengerDeck {
 };
 constexpr PassengerDeck cruisePlan[]={
  {-54,48,9.99f,17,false},{-54,48,9.3f,17,false,true},
- {-45,39,9.99f,8,true},{-45,39,9.99f,8,true}};
+ {-45,39,9.99f,10,true},{-45,39,9.99f,8,true}};
 constexpr PassengerDeck packetPlan[]={
  {-54,42,11.88f,8,true},{-48,42,9.95f,15,false},{-42,36,7.52f,13,false}};
 struct Yard {
@@ -146,6 +148,7 @@ struct Yard {
  #include "ocean_fittings.inc"
  #include "ocean_rooms.inc"
  #include "liner_design.inc"
+ #include "cruise_interiors.inc"
  void liner();
  void merchant();
  void trawler();
@@ -154,19 +157,11 @@ void Yard::liner(){
  fairHull(71,11.90f,4.8f,0xf7f5eb);
  tenders();
  for(int s=-1;s<=1;s+=2)rail(-6,4.8f,s*11.74f,98);
- passengerDecks(false);
+ cruiseHotel();
  bridgeRoom(36,18.4f,9.33f,12);
  // Lido with tiled surround, loungers and a pair of raked exhaust stacks.
  terrace();
- box(-30,18.41f,0,12,.085f,6,0x2089ac,7);
- for(int i=-7;i<=7;i++)box(-30+i*.78f,18.498f,.24f*sinf(i*4),.037f,.009f,5,0x85cbd0,5);
- for(int i=-1;i<=1;i+=2){
-  box(-30+6.1f*i,18.4f,0,.29f,.24f,6.6f,sea);
-  for(int side=-1;side<=1;side+=2){
-   box(-34+.32f*i,18.4f,3.23f*side,.068f,.87f,.068f,white);
-   box(-34+.32f*i,19.24f,3.23f*side,.068f,.068f,.91f,white);
-  }
- }
+ lido();
  // Forecastle mooring winches, bollards, vent casings and trimming at the stern.
  for(int side=-1;side<=1;side+=2){
   box(52,4.8f,side*4.2f,3.2f,.49f,2.8f,slate);
@@ -180,13 +175,6 @@ void Yard::liner(){
  }
  for(int s=-1;s<=1;s+=2){
   rail(-3,18.4f,10.49f*s,90);
-  box(-30,18.4f,s*3.14f,12,.24f,.32f,sea);
-  for(int j=-11;j<7;j++){
-   float x=j*3.65f;
-   box(x,18.4f,s*7.44f,1,.31f,2.31f,teak,6);
-   box(x,18.71f,s*7.44f,.97f,.13f,2.21f,j%2?white:aqua,6);
-   box(x,18.84f,s*8.24f,.97f,.39f,.37f,white,6);
-  }
  }
  wheelhouse(36,18.4f,9.33f,12);
  box(32,21.63f,0,.24f,7.1f,.28f,white);
@@ -406,9 +394,11 @@ void Yard::trawler(){
 #include "meridian.inc"
 static void build(int k){
  int type=k==3?6:k+6;auto& a=ocean[k];a={0,U(type),0,0};
+ if(!(custom&&k==2)){
  if(k==3)Meridian{k}.fit();
  else if(k==2)Yard{k}.trawler();else if(k==1)Yard{k}.merchant();else Yard{k}.liner();
  Yard{k}.furnish();
+ }
  if(opt("--studio-fleet")){
   char file[48];sprintf(file,"vessel-%d.dat",k);H f=openf(file,true);
   if(!put(f,parts[k],32*a.count))fail("Ship export");closef(f);

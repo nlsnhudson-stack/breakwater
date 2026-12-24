@@ -1,3 +1,5 @@
+import {shipPacket} from './ship.mjs'
+import {renderCopy} from './surface-pack.mjs'
 import {excavate,tourData} from './ground.mjs'
 import {packFleet} from './fleet.mjs'
 import fs from 'node:fs'
@@ -99,6 +101,17 @@ export function png(name,to){
  const buf=PNG.sync.write(p);fs.writeFileSync(to,buf);return buf
 }
 export const suites=['input','input --studio-local','rooms','motors','collapse','heavy','fire','sound','stream','crush','impacts','bench','bench --walk-only','bench --load-only']
+export function exportAsset(doc){
+ const {doc:d,table}=renderCopy(doc)
+ const f='projects/'+slug(d.name)+(d.slot==null?'.bwpack':'.dat')
+ const pack=d.slot==null?compile(d):packFleet(d).out
+ fs.writeFileSync(f,pack)
+ if(d.ship)fs.writeFileSync(f+'.ship',shipPacket(d))
+ else if(fs.existsSync(f+'.ship'))fs.rmSync(f+'.ship')
+ if(table.length)fs.writeFileSync(f+'.materials',table)
+ else if(fs.existsSync(f+'.materials'))fs.rmSync(f+'.materials')
+ return f
+}
 export async function run(d,mode='view',cam,tag='native',width=1600){
  if(!['view','hit','play','playcheck','tour',...suites].includes(mode)||![1280,1600,1920,3840].includes(width))throw Error('Invalid preset')
  const lock='native/run/studio.lock',f=fs.openSync(lock,'wx')
@@ -114,7 +127,10 @@ export async function run(d,mode='view',cam,tag='native',width=1600){
  options='--studio-tour'
  }
  if(d){
- if(d.slot!==undefined){const {out,options:args,filename}=packFleet(d);fs.writeFileSync('native/run/'+filename,out);options+=args}else{const pack=compile(d);fs.writeFileSync('native/run/studio.bwpack',pack);options+=' --studio-pack'}
+ const {doc:copy,table}=renderCopy(d)
+ if(d.ship){fs.writeFileSync('native/run/studio.ship',shipPacket(d));options+=' --custom-vessel'}
+ if(table.length){fs.writeFileSync('native/run/studio.materials',table);options+=' --studio-materials'}
+ if(d.slot!==undefined){const {out,options:args,filename}=packFleet(copy);fs.writeFileSync('native/run/'+filename,out);options+=args}else{const pack=compile(copy);fs.writeFileSync('native/run/studio.bwpack',pack);options+=' --studio-pack'}
  fs.writeFileSync(dir+'/source.bwproject',JSON.stringify(d))
  }
  if(shot){

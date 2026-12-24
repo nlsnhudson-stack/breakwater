@@ -8,7 +8,7 @@ struct Spec {
 };
 // Displacement, limits (m/s), bollard thrust (kN), full rudder (rad/s),
 // time to pick up helm (s), draft (m). Passage::mass is a bobbing scale.
-constexpr Spec hulls[]={
+static Spec hulls[]={
  {  3.2f,18.f,6.2f, 17.6f,.91f,.23f, .55f}, // open
  {  5.4f,22.f,6.6f, 25.4f,.76f,.32f, .55f}, // launch
  { 96.f, 16.f,5.6f,225.f, .34f,.62f, .90f}, // clipper

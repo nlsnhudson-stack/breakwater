@@ -41,7 +41,7 @@ struct PassengerDeck {
 };
 constexpr PassengerDeck cruisePlan[]={
  {-54,48,9.99f,17,false},{-54,48,9.3f,17,false,true},
- {-45,39,9.99f,8,true},{-45,39,9.99f,8,true}};
+ {-45,39,9.99f,10,true},{-45,39,9.99f,8,true}};
 constexpr PassengerDeck packetPlan[]={
  {-54,42,11.88f,8,true},{-48,42,9.95f,15,false},{-42,36,7.52f,13,false}};
 struct Yard {
@@ -146,6 +146,7 @@ struct Yard {
  #include "ocean_fittings.inc"
  #include "ocean_rooms.inc"
  #include "liner_design.inc"
+ #include "cruise_interiors.inc"
  void liner();
  void merchant();
  void trawler();
@@ -154,19 +155,11 @@ void Yard::liner(){
  fairHull(71,11.90f,4.8f,0xf7f5eb);
  tenders();
  for(int s=-1;s<=1;s+=2)rail(-6,4.8f,s*11.74f,98);
- passengerDecks(false);
+ cruiseHotel();
  bridgeRoom(36,18.4f,9.33f,12);
  // Lido with tiled surround, loungers and a pair of raked exhaust stacks.
  terrace();
- box(-30,18.41f,0,12,.085f,6,0x2089ac,7);
- for(int i=-7;i<=7;i++)box(-30+i*.78f,18.498f,.24f*sinf(i*4),.037f,.009f,5,0x85cbd0,5);
- for(int i=-1;i<=1;i+=2){
-  box(-30+6.1f*i,18.4f,0,.29f,.24f,6.6f,sea);
-  for(int side=-1;side<=1;side+=2){
-   box(-34+.32f*i,18.4f,3.23f*side,.068f,.87f,.068f,white);
-   box(-34+.32f*i,19.24f,3.23f*side,.068f,.068f,.91f,white);
-  }
- }
+ lido();
  // Forecastle mooring winches, bollards, vent casings and trimming at the stern.
  for(int side=-1;side<=1;side+=2){
   box(52,4.8f,side*4.2f,3.2f,.49f,2.8f,slate);
@@ -180,13 +173,6 @@ void Yard::liner(){
  }
  for(int s=-1;s<=1;s+=2){
   rail(-3,18.4f,10.49f*s,90);
-  box(-30,18.4f,s*3.14f,12,.24f,.32f,sea);
-  for(int j=-11;j<7;j++){
-   float x=j*3.65f;
-   box(x,18.4f,s*7.44f,1,.31f,2.31f,teak,6);
-   box(x,18.71f,s*7.44f,.97f,.13f,2.21f,j%2?white:aqua,6);
-   box(x,18.84f,s*8.24f,.97f,.39f,.37f,white,6);
-  }
  }
  wheelhouse(36,18.4f,9.33f,12);
  box(32,21.63f,0,.24f,7.1f,.28f,white);

@@ -1,10 +1,11 @@
+import {newShip} from './ship.mjs'
 import {scene,single} from './scenes.mjs'
 import fs from 'node:fs'
 import path from 'node:path'
 import {fileURLToPath} from 'node:url'
 import {execFileSync} from 'node:child_process'
 process.chdir(path.dirname(fileURLToPath(import.meta.url)))
-const {loadBell,catalog,save,run,slug,compile}=await import('./store.mjs')
+const {loadBell,catalog,save,run,slug,compile,exportAsset}=await import('./store.mjs')
 const {openFleet,fleet,packFleet}=await import('./fleet.mjs')
 const {project,transact,find,bounds,audit,check}=await import('./model.mjs')
 const {kit,kits}=await import('./kits.mjs')
@@ -16,6 +17,7 @@ function load(ref){
  if(kind==='bell')return loadBell(+n)
  if(kind==='fleet')return openFleet(+n)
  if(kind==='kit')return kit(+n)
+ if(kind==='newship')return newShip(n)
  if(kind==='new')return project(n)
  return check(read('projects/'+slug(ref)+'.bwproject'))
 }
@@ -57,7 +59,7 @@ else{
  case 'audit':print(audit(d));break
  case 'edit':{const out=transact(d,read(arg)).doc;out.name=slug(dest||out.name);print({file:save(out),audit:audit(out)});break}
  case 'save':d.name=slug(arg||d.name);print(save(d));break
- case 'compile':{const f='projects/'+slug(d.name)+(d.slot==null?'.bwpack':'.dat');fs.writeFileSync(f,d.slot==null?compile(d):packFleet(d).out);print(f);break}
+ case 'compile':print(exportAsset(d));break
  case 'test':print(await run(d,arg||'view',dest?read(dest):null,slug(d.name)));break
  case 'review':execFileSync(path.resolve('node_modules/electron/dist/electron.exe'),['.','--review','--project='+slug(ref)],{windowsHide:true});print(read('review/check.json'));break
  default:console.log('studio list | verify | show/query/audit/save/edit/compile/test/review <source> | batch <file> | compare <a> <b> | baseline <mode>')

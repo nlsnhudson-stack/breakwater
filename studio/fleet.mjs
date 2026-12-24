@@ -21,7 +21,7 @@ export function openFleet(i){
 export function packFleet(d){
  check(d)
  if(d.slot>=12)return packAir(d)
- const m=fleet[d.slot],src=fs.readFileSync('assets/'+m.file+'.dat'),stride=m.car?60:32
+ const m=fleet[d.slot],src=d.ship?Buffer.alloc(0):fs.readFileSync('assets/'+m.file+'.dat'),stride=m.car?60:32
  if(!d.blocks.length||d.blocks.length>(m.car?8192:32000))throw Error('Model capacity exceeded')
  const out=Buffer.alloc(stride*d.blocks.length)
  d.blocks.forEach((b,i)=>{
@@ -37,7 +37,7 @@ export function packFleet(d){
  out.writeUInt32LE(c+((out[o+55]&240)|(b.mat===5?5:4))*16777216,o+52)
  if(b.mat===5)out.writeInt32LE(8,o+48)
  else if(out[o+48]===8||from===-1)out.writeInt32LE(3,o+48)
- }else{out.writeUInt32LE(c+out[o+27]*16777216,o+24);out[o+28]=b.mat}
+ }else{out.writeUInt32LE(c+out[o+27]*16777216,o+24);out[o+28]=b.mat;if(d.ship&&b.shell)out[o+29]|=8}
  })
  return {out,filename:m.car?'vehicle.dat':'vessel.dat',options:m.car?' --studio-car='+cars[d.slot]+' --studio-slot='+d.slot:' --studio-ship='+(d.slot-8)}
 }

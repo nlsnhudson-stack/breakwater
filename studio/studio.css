@@ -43,3 +43,32 @@ dialog.architect{width:96vw;max-width:1660px;height:92vh;max-height:95vh;overflo
 #stage.nativeFrame > canvas:first-of-type{z-index:2}
 #tools{flex-shrink:0}
 @media(max-width:1320px){#tools button{padding-inline:5px}#tools{gap:2px}#slice{min-width:34px;width:65px}}
+#openWorkshop{color:var(--green);background:#243c39;border:1px solid #355952}
+#openWorkshop:hover{background:#30504a}
+#workshop h3{color:var(--green);font-size:12px;letter-spacing:1px}
+#workshop .row{margin:0 0 12px}
+#workshop .row span{flex:2;color:#ced7e2;font-size:12px}
+#workshop select{width:100%;background:#29323b;font-weight:600;padding:10px}
+#workshop p{margin:12px 0;color:#a9b7c6}
+#workshop .surfaceFields{border-block:1px solid var(--line);padding:6px 0;margin-bottom:14px}
+#workshop label{display:grid;align-items:center;column-gap:8px;color:#d6dee8;font-size:13px;margin:0;padding:9px 1px}
+#workshop .surfaceColour{grid-template-columns:1fr auto 42px}
+#workshop .surfaceRange{grid-template-columns:1fr auto;row-gap:6px}
+#workshop output{font:12px Consolas;color:#9ae6ce}
+#workshop input[type=range]{grid-column:1/-1;padding:0;margin:2px 0;cursor:pointer}
+#workshop input[type=color]{height:28px;padding:1px 2px;border-color:#536273}
+#workshop .row button{white-space:nowrap;padding-inline:4px}
+body:has(#stage.nativeFrame) #surfaceNative{display:none}
+@media(max-width:1350px){#modes button{font-size:11px}#modes{gap:0}}
+
+.shipFields{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px 12px}
+.shipFields h3{grid-column:1/-1;padding:0;min-height:26px;color:var(--green)}
+.shipFields label{margin:0 0 5px}
+canvas.holds{position:static;width:100%;margin-top:16px}
+.surfaceGallery{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.surfaceGallery canvas{width:100%;position:static}
+.surfaceGallery button{display:grid;text-align:left;gap:7px;padding:10px}
+.surfaceGallery span{color:var(--green);font-size:12px}
+#vessel{color:var(--green)}
+@media(max-width:1350px){header button{padding-inline:6px}header{font-size:12px}#name{width:16%}}
+

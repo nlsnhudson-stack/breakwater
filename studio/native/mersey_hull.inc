@@ -6,8 +6,8 @@ constexpr int maxCuts=112;
 // Shorten only the exposed plating. Keep the submerged strakes,
 // full cabin heights and deck thickness unchanged.
 constexpr float drop(U type){return type==6?.75f:type==7?.60f:0;}
-constexpr float authoredDeck[]={.68f,.68f,1.50f,1.16f,1.57f,1.62f,4.8f,4.f,1.45f};
-constexpr float deck[]={.68f,.68f,1.50f,1.16f,1.57f,1.62f,4.8f-drop(6),4.f-drop(7),1.45f};
+static float authoredDeck[]={.68f,.68f,1.50f,1.16f,1.57f,1.62f,4.8f,4.f,1.45f};
+static float deck[]={.68f,.68f,1.50f,1.16f,1.57f,1.62f,4.8f-drop(6),4.f-drop(7),1.45f};
 static bool large(U type){return type==6||type==7;}
 static float seaLevel(){return merseyMode?merseyOrigin.y-1.19f:-4.f;}
 static float seaBed(){return seaLevel()-82.f;}
@@ -138,7 +138,7 @@ struct Piece {
 struct Hold {
  float aft,bow,floor,roof,inner,outer;
 };
-constexpr Hold holds[]={
+static Hold holds[]={
  {-4.26f,2.42f,-.45f,.49f,0,1.185f},
  {-4.26f,2.42f,-.45f,.49f,0,1.185f},
  {-15.8f,10.4f,-.80f,.66f,2.08f,3.96f},
@@ -199,26 +199,32 @@ struct Room {
 // The two liners and freighter have port and starboard holds in each
 // of three sections. Keep the four original end indices for smaller boats.
 constexpr float aftWall=-18.f,foreWall=16.f;
-static int bays(U type){return large(type)?6:4;}
+static float bulkhead,forwardBulkhead,waterplane;
+static bool customHull(U t){return t==8&&MarineKit::custom;}
+static bool threeSections(U t){return large(t)||(customHull(t)&&forwardBulkhead>bulkhead);}
+static int bays(U type){return threeSections(type)?6:4;}
 static bool starboard(int i){return i==2||i==3||i==5;}
+static float division(U t){return customHull(t)?bulkhead:0.f;}
+static float rearLimit(U t){return large(t)?aftWall:division(t);}
+static float frontLimit(U t){return large(t)?foreWall:customHull(t)?forwardBulkhead:0.f;}
 static int bayAt(U t,V p){
- if(large(t)&&p.x>=aftWall&&p.x<foreWall)return 4+(p.z>=0);
- return int(p.x>=0)+2*int(p.z>=0);
+ if(threeSections(t)&&p.x>=rearLimit(t)&&p.x<frontLimit(t))return 4+(p.z>=0);
+ return int(p.x>=division(t))+2*int(p.z>=0);
 }
 static float startX(U t,int i){
- return i>=4?aftWall:(i&1)?(large(t)?foreWall:0):holds[t].aft;
+ return i>=4?rearLimit(t):(i&1)?frontLimit(t):holds[t].aft;
 }
 static float endX(U t,int i){
- return i>=4?foreWall:(i&1)?holds[t].bow:(large(t)?aftWall:0);
+ return i>=4?frontLimit(t):(i&1)?holds[t].bow:rearLimit(t);
 }
-static int walls(U type){return large(type)?7:4;}
+static int walls(U type){return threeSections(type)?7:4;}
 static bool longitudinal(int wall){return wall<2||wall==4;}
 static int firstBay(int wall,U type=6){
  constexpr int starts[]={0,1,0,2,4,4,5};return starts[wall];
 }
 static int nextBay(int wall,U type=6){
  constexpr int ends[]={2,3,4,5,5,1,3};
- return large(type)?ends[wall]:wall<2?wall+2:wall==2?1:3;
+ return threeSections(type)?ends[wall]:wall<2?wall+2:wall==2?1:3;
 }
 static Room room(const Damage& d,U type,int i){
  auto& h=holds[type];bool side=starboard(i);
@@ -284,8 +290,8 @@ template<class F>static void original(int vessel,F visit){
  }else{
   if(!hold.inner)visit(Piece{{.5f*(hold.aft+hold.bow),y,0},
      {.5f*(hold.bow-hold.aft),height,.042f},0x46555c,6,centreline});
-  for(int sign=-1;sign<=1;sign+=2)
-   visit(Piece{{0,y,sign*.5f*(hold.outer+hold.inner)},
+  for(int wall=0;wall<(threeSections(boat.type)?2:1);wall++)for(int sign=-1;sign<=1;sign+=2)
+   visit(Piece{{wall?frontLimit(boat.type):division(boat.type),y,sign*.5f*(hold.outer+hold.inner)},
       {.042f,height,.5f*(hold.outer-hold.inner)},0x46555c,6,transverse});
  }
 }
@@ -474,10 +480,10 @@ static bool carve(Skin& m,Cut cut){
    // each removed portion separately so a diagonal pair of cuts cannot
    // feed an untouched corner. A damaged deck drains into the hold below.
    auto bounds=[&](int k,V& l,V& h){
-    if(large(type)){
+    if(threeSections(type)){
      if(k>=4||k&1)l.x=mx(startX(type,k),l.x);
      if(k>=4||!(k&1))h.x=mn(endX(type,k),h.x);
-    }else if(k&1)l.x=mx(0,l.x);else h.x=mn(0,h.x);
+    }else if(k&1)l.x=mx(division(type),l.x);else h.x=mn(division(type),h.x);
    };
    if(q.shell)for(int k=0;k<bays(type);k++){
     V l=a,h=b;bounds(k,l,h);
@@ -489,12 +495,12 @@ static bool carve(Skin& m,Cut cut){
     }else rim[k].add(l,h);
    }
    if(q.divider==centreline&&a.z-lo.z<.036f&&hi.z-b.z<.036f){
-    for(int k=0;k<(large(type)?3:2);k++){
+    for(int k=0;k<(threeSections(type)?3:2);k++){
      V l=a,h=b;int cell=k==2?4:k;
      bounds(cell,l,h);gate[cell].add(l,h);
     }
    }else if(q.divider==transverse&&a.x-lo.x<.036f&&hi.x-b.x<.036f){
-    int wall=large(type)&&q.p.x>0?5:2;
+    int wall=threeSections(type)&&q.p.x>.5f*(rearLimit(type)+frontLimit(type))?5:2;
     gate[wall+(q.p.z>0)].add(a,b);
    }
    m.removedWork+=size.x*size.y*size.z*Materials::get(q.mat).resistance;
@@ -675,6 +681,7 @@ static V world(Model m,V p){return m.p+m.f*p.x+m.r*p.z+V{0,p.y,0};}
 // uses the same station curves to clip the water at the ends of the hull.
 static bool inBilge(const Damage& d,int vessel,V p){
  U t=MarineKit::craft(vessel).type;
+ if(customHull(t))return p.y>=holds[t].floor-.06f&&p.y<deck[t]&&p.x>=holds[t].aft&&p.x<=holds[t].bow&&ab(p.z)<holds[t].outer;
  if(!large(t)||p.y<holds[t].floor-.06f||p.y>=deck[t]-.01f||
     ab(p.x)>MarineKit::length[t])return false;
  if(vessel==MarineKit::first+3)return ab(p.z)<=MarineKit::Meridian::breadth(p.x);
@@ -790,7 +797,10 @@ static Room visibleRoom(const Damage& d,int vessel,int i){
   r.lo.x=i>=4||i&1?startX(type,i)-.006f:-MarineKit::length[type];
   r.hi.x=i>=4||!(i&1)?endX(type,i)+.006f:MarineKit::length[type];
   if(starboard(i))r.hi.z=beam;else r.lo.z=-beam;
- }else if(!parted(d)){if(i&1)r.lo.x=-.006f;else r.hi.x=.006f;}
+ }else if(!parted(d)){
+  if(i>=4||i&1)r.lo.x=startX(type,i)-.006f;
+  if(i>=4||!(i&1))r.hi.x=endX(type,i)+.006f;
+ }
  if(!holds[type].inner){if(starboard(i))r.lo.z=-.006f;else r.hi.z=.006f;}
  return r;
 }
@@ -1033,7 +1043,7 @@ static void draw(const Damage& d,int vessel,Model model,float d2,float speed,boo
  model.pitch=0;model.damage=nullptr;
  if(cabins&&d.count&&vessel>=MarineKit::first&&d2<230*230)
   accommodation(d,vessel,model,d2,*cabins,sea);
- if((d.count||large(type))&&d2<230*230){
+ if((d.count||large(type)||customHull(type))&&d2<230*230){
   // Keep the sea out of neighbouring dry spaces while the first fills.
   // The physical pressure and visible inlet use the same local level.
   float y[6];

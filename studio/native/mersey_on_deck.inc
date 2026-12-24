@@ -43,8 +43,8 @@ struct Landings {
   }
  }
 };
-constexpr Landings landings{};
-constexpr auto& stops=landings.rows;
+static Landings landings{};
+static auto& stops=landings.rows;
 constexpr int count=int(sizeof(stops[0])/sizeof(Landing));
 static bool ocean(int vessel){return vessel>=Kit::first && vessel<Kit::first+int(sizeof(stops)/sizeof(stops[0]));}
 

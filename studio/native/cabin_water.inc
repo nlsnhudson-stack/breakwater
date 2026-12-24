@@ -91,6 +91,7 @@ static float fraction(const Water& w,const Damage& d,const Plan& layout,int i,fl
 static const Plan& plan(int v){
  static Plan plans[MarineKit::oceanCount];
  int k=v-MarineKit::first;auto& p=plans[k];
+ if(k==2&&MarineKit::custom){static Plan empty;return empty;}
  if(!p.count){
   if(k<4){
    p.build(k);

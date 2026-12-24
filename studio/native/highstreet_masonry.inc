@@ -64,6 +64,7 @@ static U blendPaint(U a,U b,int quarters){
 }
 static U finishRow(const Box& b,int row,const Lot& lot,const Masonry& m){
  U rgb=b.rgb;
+ if(StudioSurface::has(rgb))return rgb;
  int material=b.flags&255,level=b.group%100;
  F face=frame(siteOrigin,lot);
  V p=b.p-face.o;

@@ -6,7 +6,7 @@ export const presets={
  'Enamel':[4,'#17695e',.29,.22], 'Oiled walnut':[6,'#68402b',.48,0], 'Safety glass':[5,'#8badb7',.12,.05],
  'Rubber trim':[7,'#23252a',.89,0], 'Porcelain':[7,'#f2eadc',.21,0]
 }
-export const forms={'Sash window':[1.25,1.65,.17],'Panel door':[1,2.06,.12],'Wheel':[.76,.76,.23],'Arch':[2.4,2.8,.27],'Round body':[5,1.6,1.95],'Open hull':[8,2,3.2],'Fluted column':[.5,2.6,.5],'Park bench':[2,1,.63]}
+export const forms={'Sash window':[1.25,1.65,.17],'Panel door':[1,2.06,.12],'Wheel':[.76,.76,.23],'Arch':[2.4,2.8,.27],'Round body':[5,1.6,1.95],'Open hull':[8,2,3.2],'Fluted column':[.5,2.6,.5],'Park bench':[2,1,.63],'Deck winch':[1.54,1.1,1.2],'Dentil cornice':[3,.45,.32],'Cooling unit':[1.25,.84,.56]}
 const clamp=(x,a,b)=>Math.min(b,Math.max(a,x))
 function noise(k){const x=Math.sin(k*34.751+72.352)*23491.99;return x-Math.floor(x)}
 function hex(c,t){return '#'+xyz(i=>clamp(Math.round(parseInt(c.slice(1+2*i,3+2*i),16)+t),0,255).toString(16).padStart(2,'0')).join('')}
@@ -16,7 +16,7 @@ export function finish(rows,{preset,wear=.32,seed=27}){
  const {lo,s}=bounds(rows)
  for(let b of rows){
  let [x,y,z]=b.p,shade=noise(seed+x*1.3+z*3.5+y*3.78)
- b.mat=f[0];b.finish=preset;b.wear=wear;b.seed=seed
+ delete b.surface;b.mat=f[0];b.finish=preset;b.wear=wear;b.seed=seed
  const tone=(shade-.5)*48+((y-lo[1])/s[1]-.5)*17
  b.color=hex(preset==='Rust bloom'&&shade>wear?'#596970':f[1],tone*wear)
  }
@@ -49,6 +49,32 @@ export function makeComponent(cmd){
  box('Ironwork / slot',0,-.05,.34,.31,.041,.18,gold,4)
  box('Ironwork / handle',.355,.018,.33,.092,.023,.34,gold,4)
  }}
+ if(shape==='Dentil cornice'){
+  box('Backing',0,0,-.4,1,1,.2,white,0)
+  for(const [y,r,depth] of [[.41,.18,.8],[.235,.17,.64],[.07,.16,.55],[-.43,.14,.53]])
+   box('Moulding',0,y,depth/2-.3,1,r,depth,white,0)
+  for(let i=0;i<n;i++)box('Teeth',(i+.5)/n-.5,-.19,.01,.62/n,.34,.62,'#daccb9',0)
+ }
+ if(shape==='Cooling unit'){
+  box('Casing',0,0,-.08,1,1,.84,'#b1b8b1')
+  box('Recess',-.095,0,.36,.72,.84,.04,ink)
+  for(let i=0;i<n;i++)box('Louvres',-.095,.8*((i+.5)/n-.5),.44,.7,.47/n,.12,'#a0acab')
+  box('Switchgear',.373,.19,.38,.15,.38,.08,'#465364')
+  for(let k=0;k<3;k++)box('Signals',.373,.08+.107*k,.438,.075,.048,.036,[teal,gold,'#bc4430'][k],7)
+ }
+ if(shape==='Deck winch'){
+  box('Bed',0,-.44,0,1,.12,1,'#2e464f')
+  box('Shaft',0,.075,0,1,.14,.14,'#929799')
+  for(const side of [-1,1]){
+   box('Support',side*.416,-.095,0,.097,.57,.38,'#ac482d')
+   box('Bearing',side*.46,.075,0,.08,.23,.25,'#687781')
+  }
+  for(let i=0;i<n;i++){
+   const y=(i+.5)/n-.5,z=Math.sqrt(1-4*y*y)
+   for(const side of [-1,1])box('Flanges',side*.333,.075+y*.85,0,.065,.85/n,z*.8,'#c66732')
+   box('Drum',0,.075+y*.56,0,.61,.56/n,z*.53,i%2?'#737d83':'#8d999e')
+  }
+ }
  if(shape==='Wheel'){
  for(let j=0;j<n;j++){
  const y=(j+.5)/n-.5,a=Math.sqrt(1-4*y*y)
@@ -114,7 +140,7 @@ export function optimise(rows){
  for(let axis of axes){
  const groups=new Map(),next=[]
  for(let b of a){
- const key=JSON.stringify([b.owner,b.part,b.floor,b.mat,b.color,b.finish,b.wear,b.seed,b.zone,b.instance,...axes.filter(i=>i!==axis).flatMap(i=>[b.p[i],b.s[i]])])
+ const key=JSON.stringify([b.owner,b.part,b.floor,b.mat,b.color,b.finish,b.surface,b.shell,b.wear,b.seed,b.zone,b.instance,...axes.filter(i=>i!==axis).flatMap(i=>[b.p[i],b.s[i]])])
  if(!groups.has(key))groups.set(key,[])
  groups.get(key).push(b)
  }

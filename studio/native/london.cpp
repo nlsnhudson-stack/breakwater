@@ -9,6 +9,7 @@ constexpr V merseyOrigin={0,0,11264},skiptonOrigin={0,0,-13312};
 #include "city.inc"
 #if __has_include("streets.inc")
 #include "streets.inc"
+#include "studio_surface.inc"
 #include "highstreet.inc"
 // Render-only finish tags. The low 24 bits and all saved paints keep their layout.
 static inline U facadeInk(const Box& b){
@@ -652,10 +653,11 @@ void play(){
  }
 }
 #endif
+#include "studio_ship.inc"
 #include "studio_view.inc"
 extern "C" void mainCRTStartup(){
  initApp();double load=now();isTest=opt("--test")!=nullptr;
- Jobs::init();screen();loadCity();Details::setup();ClutterHouses::prepare();Visibility06::prepare();Terrain::init();Phys::init();Actors::init();if(!Render::init())fail("renderer");Type::init();Coach::init();Coach::Street::init();Live::Road::streetSetup();Live::londonCarSeeds();if(!Flight::init())fail("Aircraft data");Audio::init();Flight::reset();Holiday::reset(false);
+ StudioSurface::load();StudioShip::load();Jobs::init();screen();loadCity();Details::setup();ClutterHouses::prepare();Visibility06::prepare();Terrain::init();Phys::init();Actors::init();if(!Render::init())fail("renderer");Type::init();Coach::init();Coach::Street::init();Live::Road::streetSetup();Live::londonCarSeeds();if(!Flight::init())fail("Aircraft data");Audio::init();Flight::reset();Holiday::reset(false);
  if(opt("--split"))toggleSplit();
  logline("READY load_ms %.2f",1000*(now()-load));
 #ifdef TEST_NATIVE06

@@ -162,7 +162,14 @@ void main(){
   float edge=1.-smoothstep(.855,1.,max(abs(uv.x),abs(uv.y)));
   float rim=1.-edge;
   light*=1.+.08*rim;
-  if(mat==8){
+  int coating=coatingIndex(colour);
+  if(coating>=0){
+   float rough=.5,metal=0.,gloss=1.;
+   studioFinish(coating,world,axisN,n,albedo,rough,metal,alpha,gloss);
+   float reflectance=mat==8?gloss:((1.-rough)*(.31+.62*metal));
+   light=albedo*(indoors+.42*sunlight()*inc*vis)+reflectance*
+     (air(r)*(.6+.4*fresnel)+sunlight()*vis*pow(max(dot(sun,r),0.),mix(184.,9.,rough)));
+  }else if(mat==8){
    alpha=.21+.28*fresnel;
    light=albedo*.28*skyLight()+air(r)*(.62+.2*fresnel)+sunlight()*vis*shine;
   }else if(mat==4||mat==0){

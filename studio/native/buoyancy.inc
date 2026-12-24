@@ -1,6 +1,6 @@
 // Convert fill fractions to cubic metres before transferring water or
 // computing moments. Cut placement and room capacity share the stations.
-constexpr float volume[]={5.7f,7.6f,38,55,49,104,10800,6750,42};
+static float volume[]={5.7f,7.6f,38,55,49,104,10800,6750,42};
 constexpr float density=1.025f;
 static float capacity(U type,int i){
  const auto& h=holds[type];
@@ -29,6 +29,7 @@ static float aboard(const Damage& d,int vessel,const Cabin::Water& w){
 // sealed shoulders. Open launches carry less reserve than twin pontoons.
 // These are game tuning factors, not real vessel stability specifications.
 static float planeArea(U type){
+ if(type==8&&MarineKit::custom)return waterplane;
  constexpr float section[]={.86f,.92f,.78f,.94f,.97f,1.03f,1.1f,1.04f,.98f};
  return volume[type]*section[type]/(holds[type].roof-holds[type].floor);
 }
@@ -231,7 +232,7 @@ static void step(Damage& d,int vessel,float dt,Cabin::Load cabins={},bool wreck=
    continue;
   }
   Frame frame(d);
-  for(int i=0;i<4;i++){
+  for(int i=0;i<bays(type);i++){
    auto gauge=room(d,type,i).sounding(frame);
    float diff=gauge.fraction(sea)-d.water[i];
    float flow=ingress(d,m,i,sea,gauge.level(d.water[i]))*h/capacity(type,i);
@@ -241,7 +242,7 @@ static void step(Damage& d,int vessel,float dt,Cabin::Load cabins={},bool wreck=
   if(wreck)continue;
   float half=MarineKit::length[type],beam=MarineKit::beam[type];
   float roll=cabins.roll,pitch=cabins.pitch,area=planeArea(type);
-  for(int i=0;i<4;i++){
+  for(int i=0;i<bays(type);i++){
    auto r=room(d,type,i);V p=(r.lo+r.hi)*.5f;float amount=d.water[i]*capacity(type,i);
    pitch-=amount*(p.x-(holds[type].aft+holds[type].bow)*.5f);roll+=amount*p.z;
   }

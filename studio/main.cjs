@@ -6,7 +6,7 @@ app.setPath('userData',path.resolve(hidden?'cache/check':'cache/editor'))
 app.commandLine.appendSwitch('disable-background-timer-throttling')
 if(!hidden&&!app.requestSingleInstanceLock())app.quit()
 else app.whenReady().then(async()=>{
- const {save,compile,catalog,loadBell,slug,run,suites}=await import('./store.mjs'),{openFleet,fleet,packFleet}=await import('./fleet.mjs')
+ const {save,exportAsset,catalog,loadBell,slug,run,suites}=await import('./store.mjs'),{openFleet,fleet,packFleet}=await import('./fleet.mjs')
  const {NativeView}=await import('./native-view.mjs'),live=new NativeView()
  app.on('before-quit',()=>live.close())
  let win=new BrowserWindow({width:1540,height:948,minWidth:1090,minHeight:710,show:false,backgroundColor:'#17191e',title:'Breakwater Studio',webPreferences:{preload:path.join(__dirname,'preload.cjs'),contextIsolation:true,nodeIntegration:false,sandbox:true,backgroundThrottling:false}})
@@ -41,7 +41,14 @@ else app.whenReady().then(async()=>{
  case 'load':return arg.type==='bell'?loadBell(arg.id):arg.type==='fleet'?openFleet(arg.id):read('projects/'+slug(arg.id)+'.bwproject')
  case 'list':return fs.readdirSync('projects').filter(f=>f.endsWith('.bwproject')).map(f=>f.slice(0,-10))
  case 'save':return save(arg)
- case 'export':{let f='projects/'+slug(arg.name)+(arg.slot==null?'.bwpack':'.dat');fs.writeFileSync(f,arg.slot==null?compile(arg):packFleet(arg).out);return f}
+ case 'components':return fs.existsSync('library/parts')?fs.readdirSync('library/parts').filter(x=>x.endsWith('.json')).map(x=>x.slice(0,-5)):[]
+ case 'component':return read('library/parts/'+slug(arg)+'.json')
+ case 'store-component':{
+  fs.mkdirSync('library/parts',{recursive:true})
+  fs.writeFileSync('library/parts/'+slug(arg.name)+'.json',JSON.stringify(arg.blocks),{flag:'wx'})
+  return true
+ }
+ case 'export':return exportAsset(arg)
  case 'scene':{
  const {scene}=await import('./scenes.mjs')
  const projects=arg.map(n=>read('projects/'+slug(n)+'.bwproject'))

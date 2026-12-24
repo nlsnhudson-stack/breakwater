@@ -2,6 +2,7 @@ namespace Marine {
 // Local wheel centres differ from the seated camera. In particular the
 // two class-6 liners use different wheelhouses and approach clearances.
 static V bridgeWheel(int v){
+ if(Kit::custom&&v==Kit::first+2)return Kit::helmEye+V{.61f,-.59f,0};
  constexpr V wheel[]={{39.6f,19.44f,0},{-28.9f,15.24f,0},
                       {6.319f,2.56f,0},{38.23f,19.38f,0}};
  static_assert(sizeof wheel/sizeof wheel[0]==Kit::oceanCount);

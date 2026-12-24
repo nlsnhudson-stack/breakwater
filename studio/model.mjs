@@ -1,3 +1,6 @@
+import {detailParts} from './detail.mjs'
+import {validateShip} from './ship.mjs'
+import {applySurface,validateSurface} from './workshop.mjs'
 import {architecture,stairwell} from './architecture.mjs'
 import {makeComponent,finish,bevel,optimise,sculpt} from './craft.mjs'
 export const materials=['Concrete','Earth','Asphalt','Brick','Steel','Glass','Wood','Prop','Foliage']
@@ -12,9 +15,11 @@ export function bounds(bs){
 export const vector=a=>Array.isArray(a)&&a.length===3&&a.every(Number.isFinite)
 export function check(d){
  if(d.format!==1||!Array.isArray(d.blocks)||d.blocks.length>100000||!vector(d.origin)||typeof d.name!=='string')throw Error('Invalid project header')
+ if(d.ship!==undefined){if(d.slot!==10||!d.ship)throw Error('Invalid ship project');validateShip(d.ship)}
  const ids=new Set()
  for(let b of d.blocks){
  if(!vector(b.p)||!vector(b.s)||b.s.some(v=>v<=0||v>500)||b.p.some(v=>Math.abs(v)>500)||!Number.isInteger(b.mat)||!materials[b.mat]||!/^#[0-9a-f]{6}$/i.test(b.color)||typeof b.part!=='string'||typeof b.id!=='string'||ids.has(b.id))throw Error('Invalid or duplicate block '+b.id)
+ if(b.surface!==undefined)validateSurface(b)
  ids.add(b.id)
  }
  return d
@@ -40,7 +45,13 @@ export function transact(src,commands){
  let rows=where==='last'?find(d,{ids:last}):where?find(d,where):[]
  last=[]
  const block=(p,s)=>put({p,s,mat:cmd.mat??4,color:cmd.color??palette[cmd.mat??4],part:cmd.part||'Structure',owner:cmd.owner,...(cmd.lamp?{lamp:true}:{}),...(Number.isInteger(cmd.floor)?{level:cmd.floor,floor:Math.max(0,cmd.floor)}:{})})
- if(d.slot>=12&&!['move','set','scale'].includes(op))throw Error('Aircraft topology is fixed')
+ if(d.slot>=12&&!['move','set','scale','surface'].includes(op))throw Error('Aircraft topology is fixed')
+ if(op==='ship'&&d.ship){d.ship=validateShip({...d.ship,...cmd.settings});continue}
+ if(op==='detail'){
+ if(!rows.length)throw Error('Select one or more blocks')
+ for(const row of rows)for(const item of detailParts(row,cmd))put(item)
+ continue
+ }
  if(op==='architecture'){
  if(d.slot!=null||d.scene)throw Error('Open one property or a new static asset')
  if(cmd.kind==='Stairwell'){
@@ -86,7 +97,7 @@ export function transact(src,commands){
  const seen=new Set(),bad=new Set()
  for(const b of rows){
  if(!b.id.startsWith('u'))continue
- const k=JSON.stringify([b.p,b.s,b.mat,b.color,b.part,b.owner,b.key,b.instance,b.zone,b.rake,b.taper,b.floor,b.finish])
+ const k=JSON.stringify([b.p,b.s,b.mat,b.color,b.part,b.owner,b.key,b.instance,b.zone,b.rake,b.taper,b.floor,b.finish,b.surface])
  if(seen.has(k))bad.add(b);else seen.add(k)
  }
  d.blocks=d.blocks.filter(b=>!bad.has(b));last=rows.filter(b=>!bad.has(b)).map(b=>b.id);continue
@@ -100,7 +111,7 @@ export function transact(src,commands){
  continue
  }
  if(op==='add')block(p,s)
- else if(op==='insert')for(const b of cmd.blocks)put({floor:b.floor,level:b.level,lamp:b.lamp,excavate:b.excavate,finish:b.finish,wear:b.wear,seed:b.seed,p:add(b.p,by||[0,0,0]),s:b.s,mat:b.mat,color:b.color,part:cmd.part?cmd.part+'/'+b.part:b.part,taper:b.taper})
+ else if(op==='insert')for(const b of cmd.blocks)put({owner:cmd.owner,zone:cmd.zone,rake:b.rake,floor:b.floor,level:b.level,lamp:b.lamp,excavate:b.excavate,finish:b.finish,shell:b.shell,surface:b.surface,wear:b.wear,seed:b.seed,p:add(b.p,by||[0,0,0]),s:b.s,mat:b.mat,color:b.color,part:cmd.part?cmd.part+'/'+b.part:b.part,taper:b.taper})
  else if(op==='line'||op==='array')for(let i=0;i<n;i++)block(add(p,mul(by,i)),s)
  else if(op==='shell')for(let i of axes)for(let sign of [-1,1]){
  const a=p.slice(),size=s.slice();size[i]=cmd.t;a[i]+=sign*(s[i]-cmd.t)/2;for(let k=0;k<i;k++)size[k]-=2*cmd.t
@@ -147,7 +158,8 @@ export function transact(src,commands){
  if(op==='move')b.p=add(b.p,by)
  else if(op==='scale'){b.s=xyz(i=>b.s[i]*by[i]);b.p=xyz(i=>pivot[i]+(b.p[i]-pivot[i])*by[i])}
  else if(op==='rotate'){const [x,y,z]=sub(b.p,pivot);b.p=add(pivot,[z,y,-x]);b.s=[b.s[2],b.s[1],b.s[0]];if(b.taper)b.taper=((b.taper&65535)|((b.taper>>>24)<<16)|((b.taper&16711680)<<8))>>>0}
- else if(op==='set'){if(cmd.mat!==undefined)delete b.finish;for(let k of ['p','s','part','mat','color','floor','zone'])if(cmd[k]!==undefined)b[k]=cmd[k]}
+ else if(op==='surface')applySurface(b,cmd)
+ else if(op==='set'){if(cmd.mat!==undefined){delete b.finish;delete b.surface}for(let k of ['p','s','part','mat','color','floor','zone','shell'])if(cmd[k]!==undefined)b[k]=cmd[k]}
  else throw Error('Unknown operation '+op)
  last.push(b.id)
  }

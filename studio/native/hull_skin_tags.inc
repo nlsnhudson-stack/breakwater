@@ -4,6 +4,7 @@
 static bool exteriorPanel(int vessel,U j){
  U type=MarineKit::craft(vessel).type;
  const auto& q=MarineKit::panel(vessel,j);
+ if(type==8&&MarineKit::custom)return (q.mat&2048u)!=0;
  const float bottom=q.p.y-.5f*q.size.y;
  if(bottom>=authoredDeck[type])return false;
  auto course=[&](float y,float height){

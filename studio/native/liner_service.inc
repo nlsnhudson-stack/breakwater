@@ -94,6 +94,10 @@ void serviceDeck(bool steam){
     // space between racks and the outboard return passage.
     for(int j=0;j<7;j++){
      float x=18.6f+j*4.35f;
+     if(!steam&&side>0&&j>=3){
+      if(j==3)crewMess();
+      continue;
+     }
      if(side>0&&j<3){
       put(x,0,5.71f,4.2f,2.8f,2.5f,white);
       for(int i=-1;i<=1;i+=2){

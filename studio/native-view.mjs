@@ -1,5 +1,7 @@
 // A single in-flight frame gives the editor backpressure. Camera moves don't
 // recompile geometry. The child never opens the game's pack, profile or saves.
+import {shipPacket} from './ship.mjs'
+import {renderCopy} from './surface-pack.mjs'
 import fs from 'node:fs'
 import path from 'node:path'
 import net from 'node:net'
@@ -24,13 +26,21 @@ export class NativeView{
  const {doc,width,height,light,from,to,lens,solo}=request
  this.busy=true
  try{
- let s=this.session,delta=Buffer.alloc(0)
+ let s=this.session,delta=Buffer.alloc(0),palette=Buffer.alloc(0),ship=Buffer.alloc(0)
  if(doc){
- const rig=doc.slot!=null,data=rig?rigData(doc):streetData(doc)
+ const {doc:copy,table}=renderCopy(doc,true)
+ const rig=doc.slot!=null,data=rig?rigData(copy):streetData(copy)
  if(!s||s.rig!==rig||(!rig&&s.base.cuts!==data.cuts)){
  this.close()
- s=this.start(rig?fs.readFileSync('assets/bell.bwpack'):data.pack,width,height)
- s.rig=rig;s.base=rig?null:data
+ const base=rig?null:table.length?streetData(doc):data
+ s=this.start(rig?fs.readFileSync('assets/bell.bwpack'):base.pack,width,height)
+ s.rig=rig;s.base=base;s.previous=base;s.table=Buffer.alloc(0)
+ }
+ const profile=Buffer.from(shipPacket(doc))
+ if(!profile.equals(s.ship||Buffer.alloc(0))){ship=profile.length?profile:Buffer.alloc(s.ship.length);s.ship=profile}
+ if(!table.equals(s.table)){
+ palette=table.length?table:Buffer.alloc(48)
+ s.table=table
  }
  if(rig)delta=rigDelta(s.previous,data)
  else if(s.previous)delta=streetDelta(s.base,s.previous,data)
@@ -38,7 +48,9 @@ export class NativeView{
  s.owner=rig||doc.scene?0:doc.owner??63252
  }
  if(!s)throw Error('Viewport needs a document')
- const seq=++this.revision,head=Buffer.alloc(64)
+ const seq=++this.revision,head=Buffer.alloc(72)
+ head.writeUInt32LE(ship.length,68)
+ head.writeUInt32LE(palette.length,64)
  ;[seq,width,height,light].forEach((v,k)=>head.writeUInt32LE(v,k*4))
  ;[...from,...to,lens].forEach((v,k)=>head.writeFloatLE(v,16+k*4))
  head.writeUInt32LE(solo?s.owner:0,44)
@@ -50,12 +62,12 @@ export class NativeView{
  }
  const reply=await new Promise((resolve,reject)=>{
  const timer=setTimeout(()=>s.fail(Error('Native renderer timed out')),45000)
- const message=Buffer.concat([head,delta])
+ const message=Buffer.concat([head,ship,palette,delta])
  s.wait={resolve,reject,timer,message,reply:Buffer.allocUnsafe(16+width*height*4),offset:0}
  if(s.socket)s.socket.write(message)
  })
  if(reply.readUInt32LE()!==seq||reply.readUInt32LE(4)!==width||reply.readUInt32LE(8)!==height)throw Error('Viewport frame mismatch')
- return {rgba:reply.subarray(16),width,height,seq,draws:reply.readUInt32LE(12),pid:s.child.pid,bytes:delta.length,patches:s.rig?undefined:delta.length/48}
+ return {rgba:reply.subarray(16),width,height,seq,draws:reply.readUInt32LE(12),pid:s.child.pid,bytes:delta.length,materialBytes:palette.length,patches:s.rig?undefined:delta.length/48}
  }catch(e){this.close();throw e}
  finally{this.busy=false}
  }
@@ -88,7 +100,7 @@ export class NativeView{
  })
  s.server.listen(pipe,()=>{
  if(this.session!==s){s.server.close();return}
- const child=s.child=spawn(exe,['--test','--studio-pack','--studio-live='+process.pid,'--channel='+token,'--width='+width,'--height='+height],{cwd:folder,windowsHide:true,stdio:'ignore'})
+ const child=s.child=spawn(exe,['--test','--direct','--studio-pack','--studio-live='+process.pid,'--channel='+token,'--width='+width,'--height='+height],{cwd:folder,windowsHide:true,stdio:'ignore'})
  child.on('error',s.fail)
  child.on('exit',code=>{
  fs.rmSync(file,{force:true})

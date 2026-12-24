@@ -109,6 +109,7 @@ layout(std140,binding=2) uniform Palette {mat4 pose[40];};
 layout(location=0) in vec3 pos;
 layout(location=1) in vec3 dir;
 layout(location=2) in uvec2 paint;
+flat out uint studioInk;
 out vec3 original;
 flat out int wounds;
 flat out vec2 panelEnds;
@@ -120,6 +121,7 @@ flat out uint style;
 flat out float scuff;
 #endif
 void main(){
+ studioInk=paint.x;
  mat4 m=pose[paint.y&255u];
  vec3 raw=pos;
  vec3 localNormal=dir;
@@ -177,6 +179,7 @@ void main(){
 )AIR";
 static constexpr char damageFS[]=R"AIR(
 layout(std140,binding=2) uniform Palette {mat4 pose[40];};
+flat in uint studioInk;
 in vec3 original;
 flat in int wounds;
 flat in vec2 panelEnds;
@@ -212,9 +215,10 @@ float tornSkin(){
 }
 )AIR";
 static constexpr char airDepthFS[]=R"AIR(
-void main(){if(wounds>0)tornSkin();if(panelEnds.y<90.)exposedEdge();}
+void main(){int i=coatingIndex(studioInk);if(i>=0&&finishes[i].tint.w==5.)discard;if(wounds>0)tornSkin();if(panelEnds.y<90.)exposedEdge();}
 )AIR";
 static constexpr char fsrc[]=R"AIR(
+layout(location=50) uniform uint panePass;
 in vec3 at;
 in vec3 normal;
 in vec3 albedo;
@@ -233,6 +237,9 @@ float aircraftBolt(vec2 p){
  return (1.-smoothstep(.009,.009+fw,length(p)))*.012/(fw+.012);
 }
 void main(){
+ int coating=coatingIndex(studioInk);
+ bool pane=coating>=0&&finishes[coating].tint.w==5.;
+ if(pane!=(panePass==1u))discard;
  float rim=wounds>0?tornSkin():panelEnds.y<90.?exposedEdge():1.;
  uint surface=(style>>8)&255u,material=style&255u;
  if(pose[21][3].z>0.&&pose[23][3].w<.5&&(style&65536u)!=0u){
@@ -258,7 +265,11 @@ void main(){
  float scale=max(.46,pose[21][3].x*.5);
  vec3 glow=vec3(0.);
  float fire=0.;
- if(surface==1u||surface==2u){
+ float alpha=1.,gloss=1.;
+ if(coating>=0){
+  studioFinish(coating,p,normal,n,base,rough,metal,alpha,gloss);
+  clearcoat=pane?gloss:0.;
+ }else if(surface==1u||surface==2u){
   bool wing=surface==1u;
   vec2 uv=wing?vec2(abs(p.x),p.z-abs(p.x)*pose[21][2].z):vec2(p.z,atan(p.y,abs(p.x))*scale*2.);
   float tile=wing?1.08:1.82;
@@ -340,7 +351,7 @@ void main(){
  }else if(surface==12u){
   rough=.53;base*=1.-.21*aircraftJoint(p.z,.84,.004);
  }
- if(surface==14u){
+ if(coating<0&&surface==14u){
   // Recessed monitor with a horizontal flight path, live route cursor
   // and a small row of backlit status indicators.
   glow+=base*.58;
@@ -374,8 +385,9 @@ void main(){
  vec3 c=base*(ambient*ao+.318*(1.-metal)*incoming)+incoming*min(7.,D*vis)*fres;
  c+=env*(fres+clearcoat*(.27+.73*edge))*(1.-rough*.63)*ao;
  c+=glow+fire*vec3(.85,.173,.032);
- if(material==3u||(material==4u&&mod(seconds,1.4)<.18))c=base*2.9;
- outColour=vec4(haze(c,v,d),1.);
+ if(coating<0&&(material==3u||(material==4u&&mod(seconds,1.4)<.18)))c=base*2.9;
+ if(pane)c=base*ambient+env*gloss*(.85+.15*edge);
+ outColour=vec4(haze(c,v,d),alpha);
 }
 )AIR";
 struct Transform {V x;float damage;V y;float b;V z;float c;V p;float show;};
@@ -505,6 +517,15 @@ static void renderSingle(bool shadow){
    AirFit::submit(kit,kit.seat[f.item],m);
   }
   if(panelView)BufferData(UBO,sizeof matrices,matrices,STREAM);
+ }
+ if(!shadow&&StudioSurface::glazing){
+  // The original aircraft pass is opaque. Draw Workshop glazing after solids.
+  BindVertexArray(m.vao);UseProgram(shade);Uniform1ui(50,1);
+  Enable(BLEND);BlendFunc(0x0302,0x0303);DepthMask(0);
+  if(panelView){submit(0,group[0]);submit(group[0]+group[1],group[2]);}
+  else submit(0,group[0]+group[1]);
+  if(cabinView&&!panelView)submit(interior,group[3]);
+  DepthMask(1);Disable(BLEND);Uniform1ui(50,0);
  }
  if(!shadow&&panelView){UseProgram(instruments);BindVertexArray(emptyVao);DrawArrays(TRIS,0,6);}
  Enable(CULL);BindVertexArray(boxVao);

@@ -34,7 +34,7 @@ constexpr int capacity=count>Thames::count?count:Thames::count;
 static_assert(capacity<=80,"marine hit IDs must precede car IDs");
 static bool enabled(){return merseyMode||!streetMode;}
 static int total(){return merseyMode?count:Thames::count;}
-constexpr const char* names[]={"Open launch","Motor cruiser","River clipper","Tour boat","Harbour tug","Freight barge","Cruise liner","Cargo ship","Fishing trawler"};
+static const char* names[]={"Open launch","Motor cruiser","River clipper","Tour boat","Harbour tug","Freight barge","Cruise liner","Cargo ship","Fishing trawler"};
 static int vessel(int j){
  if(!merseyMode){
   if(j<Thames::first)return j;

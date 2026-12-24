@@ -3,10 +3,10 @@ namespace StudioView {
 struct Request {
  U code,width,height,light;
  V from,to;float lens;
- U solo,bytes,rig,rows;float floor;
+ U solo,bytes,rig,rows;float floor;U materialBytes,shipBytes;
 };
 struct Change {U row,op;Box box;U taper;};
-static_assert(sizeof(Request)==64 && sizeof(Change)==48);
+static_assert(sizeof(Request)==72 && sizeof(Change)==48);
 static bool receive(H channel,void* dst,U bytes){
  auto data=(B*)dst;
  while(bytes){
@@ -78,6 +78,19 @@ static void loop(){
   if(!cmd.code)break;
   if(cmd.width<64||cmd.height<64||cmd.width>3840||cmd.height>3840||
     cmd.rig>20||cmd.light>2||cmd.bytes>32*1024*1024||!(cmd.lens>.01f&&cmd.lens<3.f))fail("Viewport parameters");
+  if(cmd.shipBytes){
+   StudioShip::Profile profile;
+   if(cmd.shipBytes!=sizeof profile)fail("Ship profile");
+   if(!receive(channel,&profile,sizeof profile))break;
+   StudioShip::configure(profile);
+  }
+  if(cmd.materialBytes){
+   using namespace StudioSurface;
+   if(cmd.materialBytes>sizeof rows||cmd.materialBytes%sizeof(Entry))fail("Material payload");
+   if(!receive(channel,rows,cmd.materialBytes))break;
+   count=cmd.materialBytes/sizeof(Entry);
+   Render::GPU::uploadSurfaces();
+  }
   auto data=cmd.bytes?make<B>(cmd.bytes):nullptr;
   if(data&&!receive(channel,data,cmd.bytes)){dealloc(data);break;}
   if(cmd.rig)patchRig(cmd,data);
