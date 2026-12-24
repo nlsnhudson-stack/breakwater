@@ -7,6 +7,10 @@ static float mass(U mesh){
  return mesh==1?6.7f:mesh==3?2.1f:mesh==8?1.68f:mesh==2?1.16f:mesh==11?.72f:mesh==7?.88f:1.04f;
 }
 static V sideOf(V f){return {-f.z,0,f.x};}
+// On a Studio map a vehicle goes through what it hits. It pays for what it
+// breaks with some of its speed, and while the engine pulls it keeps at least
+// a crawl. Heavy vehicles crawl faster. Bell Street keeps its own handling.
+static float crawl(float weight){return clamp(2.4f+.62f*__builtin_sqrtf(weight),3.f,6.2f);}
 // A parked actor has no route or dwell clock. Keep longitudinal, lateral
 // and spin velocities in its existing snapshot, including during a save.
 static V parkedVelocity(const Actors::State& a){return a.dir*a.speed+sideOf(a.dir)*a.cruise;}
@@ -35,7 +39,7 @@ static bool coastFits(int id,V p,V f){
  return scan.best.zone<0;
 }
 static void bump(Actors::State& a,V v,float yaw){
- if(merseyMode)a.committed=false;
+ if(cityFleet())a.committed=false;
  giveVelocity(a,v);a.dwell=clamp(a.dwell+yaw,-1.48f,1.48f);
  a.moving=true;a.brake=true;
 }
@@ -54,12 +58,14 @@ static void transfer(V velocity,V after,V arm){
 }
 }
 #include "mersey_cars_routes.inc"
+#include "world_traffic.inc"
 static void streetSlideCars(float dt){
  if(merseyMode)HavenTraffic::step(dt);
+ if(mapMode)WorldTraffic::step(dt);
  using namespace Road;
  for(int i=Actors::nRoad;i<Actors::nRoad+Actors::streetCars;i++){
   auto& a=Actors::states[i];
-  if(a.hidden||!a.parked||(merseyMode&&a.committed)||(!a.speed&&!a.cruise&&!a.dwell))continue;
+  if(a.hidden||!a.parked||(cityFleet()&&a.committed)||(!a.speed&&!a.cruise&&!a.dwell))continue;
   V v=parkedVelocity(a);float speed=len(v),spin=a.dwell;
   int n=1+int((speed+ab(spin)*5.3f)*dt/.12f);
   for(int j=0;j<n;j++){
@@ -75,6 +81,24 @@ static void streetSlideCars(float dt){
   a.dwell=approach(spin,0,2.55f*dt);a.moving=ab(a.speed)+ab(a.cruise)>.001f;
   Actors::dents[i].check=true;
  }
+}
+// A vehicle that is struck always gives way. It shunts whatever vehicle is
+// behind it, and is driven through a wall rather than holding the driver up.
+static void makeWay(int id,V step,float force,int depth=0){
+ using namespace Road;auto& a=Actors::states[id];
+ if(!a.parked&&!a.committed)return;
+ if(coastFits(id,a.p+step,a.dir)){a.p+=step;return;}
+ auto& t=Coach::Street::plan(Actors::seeds[id].kind);V dir=norm(step);
+ for(int j=Actors::nRoad;depth<3&&j<Actors::nRoad+Actors::streetCars;j++){
+  auto& b=Actors::states[j];if(j==id||b.hidden||Actors::sq(b.p-a.p)>144||dot(b.p-a.p,dir)<.2f)continue;
+  auto& u=Coach::Street::plan(Actors::seeds[j].kind);V gap=b.p-a.p;
+  if(ab(gap.y)<2&&len(gap)<t.l+u.l+.4f){if(cityFleet())b.committed=false;makeWay(j,step,force*.8f,depth+1);}
+ }
+ if(!coastFits(id,a.p+step,a.dir)&&!replay&&force>1.5f&&numEdits<maxEdits()-6){
+  auto r=axes(atan2f(a.dir.x,-a.dir.z));float reach=ab(dot(r.x,dir))*t.l+ab(dot(r.z,dir))*t.w;
+  execute({simTick,0,a.p+dir*(reach+.15f)+V{0,.95f,0},dir*mx(4.f,force),clamp(t.w+.35f,1.1f,1.7f),.62f,5},true);
+ }
+ a.p+=step;
 }
 // dx is one substep of at most 16 cm. Re-test the opening after fracture
 // before committing any translation. A blocked tangent remains blocked.
@@ -109,6 +133,8 @@ static bool streetDriveStep(V& dx,float dt){
   V n=h.toward;
   n.y=0;if(len(n)>.001f)n=norm(n);
   if(len(n)<.4f||dot(n,dir)<.001f)n=dir;
+  // Still held after sliding along it twice, so drive at it squarely.
+  if(ploughing()&&iteration>1)n=dir;
   float deflect=0;
   if(h.car>=0){
    auto& a=Actors::states[h.car];auto& t=Coach::Street::plan(specNow.mesh);
@@ -121,7 +147,7 @@ static bool streetDriveStep(V& dx,float dt){
    // A real contact may be outside either nominal width. The clipped
    // grille, mirror or tyre shoulder must keep sliding alongside the
    // other flank even as the main door skins separate.
-   if(overlap<.55f&&ab(dot(dir,side))<.38f){
+   if(overlap<.55f&&ab(dot(dir,side))<.38f&&!(ploughing()&&iteration>1)){
     n=side*(shift<0?-1.f:1.f);
     deflect=mn(mx(.025f,overlap+.006f),mn(len(dx),dt*5.4f));
    }
@@ -129,10 +155,43 @@ static bool streetDriveStep(V& dx,float dt){
   float impact=mx(0,dot(velocity,n));
   V slide=velocity-n*impact;
   float tangential=len(slide),approachSpeed=impact;
+  if(ploughing()&&h.car<0&&!replay&&numEdits<maxEdits()-3&&dot(n,dir)>.42f&&(h.row<0||!Phys::Patch::immune(h.row))){
+   U mat=h.flags&255;bool post=h.flags&256,fixture=h.flags&1024,glass=mat==5,light=h.row>=0&&(fixture||glass||mat==6||mat==7||mat==8);
+   float least=pulling?crawl(weight):0,force=mx(impact,least),heft=clamp(__builtin_sqrtf(weight),1.2f,3.2f);
+   if(force>(light?1.2f:post?4.f:2.6f)){
+    // Open a hole the size of the vehicle, not a scratch in the wall. What is
+    // struck high up only has to clear the roof.
+    auto& body=Coach::Street::plan(specNow.mesh);
+    float wide=mn(body.w*1.12f,1.42f),radius=clamp(wide+force*.018f*heft,.9f,fixture?1.5f:2.1f);
+    if(strike.overhead)radius=mn(radius,1.25f);
+    int hits=0;float work=0,posts=0;
+    for(int go=0;go<2&&!hits;go++){
+     hits=execute({simTick,0,h.point+dir*(.12f+.3f*go),velocity*(force/mx(.5f,impact)),radius*(1+.45f*go),.62f,5},true);
+     if(hits){work=Phys::lastDamage.work;posts=Phys::lastDamage.posts;if(!Phys::lastDamage.rows&&h.row>=0)hits=0;}
+    }
+    if(hits){
+     // Brick and concrete cost more than glass and wood, and a light car
+     // feels it more than a bus. No single hit takes more than about a quarter.
+     float cost=(.8f+1.7f*work+1.6f*posts)/__builtin_sqrtf(weight);
+     cost=mn(cost,impact*(light?.07f:clamp(.44f/__builtin_sqrtf(weight),.09f,.27f)));
+     float speed=mx(impact-cost,mn(impact,least));
+     V next=slide+n*speed;
+     float hurt=(light?.45f:1.5f)*impact;
+     if(!iteration){
+      Audio::streetCarImpact(h.point,impact,len(slide),h.flags,weight);
+      if(hurt>1.9f){strike.overhead=false;hitHull(strike,mn(hurt,27.f)*(user.v<0?-1.f:1.f));}
+      transfer(velocity,next,h.point-user.eye);
+     }
+     setMotion(next);dx=next*dt;
+     if(iteration<4)continue;
+     return false;
+    }
+   }
+  }
   // A low lintel can strip a roof without chewing a hole through the
   // bridge. Pay for each shear, then repeat the same sweep on the newly
   // exposed structure. A trapped seat or surviving pillar can still stop it.
-  if(strike.overhead&&h.car<0&&impact>10.f&&!replay&&numEdits<8189&&iteration<4){
+  if(strike.overhead&&h.car<0&&impact>10.f&&!replay&&numEdits<maxEdits()-3&&iteration<4){
    float chip=scoreLintel(strike,velocity,impact,weight);
    hitHull(strike,impact*(user.v<0?-1.f:1.f));
    float cost=(.74f+.037f*impact+chip)/__builtin_sqrtf(weight);
@@ -142,7 +201,7 @@ static bool streetDriveStep(V& dx,float dt){
    setMotion(next);dx=next*dt;
    continue;
   }
-  bool edit=!iteration&&!replay&&numEdits<8189;
+  bool edit=!iteration&&!replay&&numEdits<maxEdits()-3;
   V after=slide;
   bool moved=false;
   float damage=impact;
@@ -174,7 +233,7 @@ static bool streetDriveStep(V& dx,float dt){
    moved=shared>.09f;
    after=slide+n*(shared*(funCarMode?.975f:.89f));
    damage=severity*clamp(.92f+.21f*(other-weight),.76f,1.23f);
-  }else if(!strike.overhead&&!replay&&numEdits<8189&&h.row>=0&&!Phys::Patch::immune(h.row)){
+  }else if(!strike.overhead&&!replay&&numEdits<maxEdits()-3&&h.row>=0&&!Phys::Patch::immune(h.row)){
    U mat=h.flags&255;
    bool post=h.flags&256,fixture=h.flags&1024,glass=mat==5,light=fixture||glass||mat==6||mat==7||mat==8;
    float haul=clamp(__builtin_sqrtf(weight),1,2.4f);
@@ -209,6 +268,15 @@ static bool streetDriveStep(V& dx,float dt){
    if(strike.overhead){strike.overhead=false;damage=mn(5.f,damage);}
    if(damage>4.6f)hitHull(strike,damage*(user.v<0?-1.f:1.f));
    transfer(velocity,after,h.point-user.eye);
+  }
+  if(ploughing()&&h.car>=0&&!replay&&deflect<=0){
+   // Even a hatchback shunts a row of cars along at a fair pace.
+   float least=pulling?4+crawl(weight):0;
+   if(dot(after,n)<least)after+=n*mx(0,mn(least,impact)-mx(0,dot(after,n)));
+   setMotion(after);dx=after*dt;
+   makeWay(h.car,n*mx(.004f,dot(dx,n)+.002f),len(after));
+   if(iteration<4)continue;
+   return false;
   }
   setMotion(after);dx=after*dt;
   if(len(after)<.09f){setMotion({});return false;}

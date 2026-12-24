@@ -246,7 +246,7 @@ static void dress(int row,const Draw& m,V rest,int role){
  }
 }
 static void fragments(int row,V rest,const Draw& m){
- if(row>=limit||!roles[row]||roles[row]==Hedge||(m.rgb&0x04000000u))return;
+ if(!roles||row>=limit||!roles[row]||roles[row]==Hedge||(m.rgb&0x04000000u))return;
  dress(row,m,rest,roles[row]);
 }
 static void statics(){
@@ -256,7 +256,7 @@ static void statics(){
   planted|=!streetMode&&row>=londonBase&&row-londonBase<londonRows;
   #endif
   if(planted&&i<MAX_DRAW&&(boxes[row].flags&255)==8){Terrain::streetLeaves(row,visible[i]);return;}
-  if(row>=limit||!roles[row]||i>=MAX_DRAW)return;
+  if(!roles||row>=limit||!roles[row]||i>=MAX_DRAW)return;
   if(roles[row]==Hedge)Terrain::streetLeaves(row,visible[i]);
   else dress(row,visible[i],boxes[row].p,roles[row]);
  });

@@ -47,7 +47,7 @@ static U rank(int r){
  int mat=b.flags&255;
  bool building=b.group>=100,room=b.flags&(512|8192),street=b.flags&1024;
  #ifdef LONDON_PLUS
- if(r<4143488&&Details::tapers[r])return 255;
+ if(r<detailRows&&Details::tapers[r])return 255;
  #endif
  if(!room&&!street&&!(b.flags&2048)){
   // Every original ground edge, including banks and small islands, cuts the
@@ -285,7 +285,7 @@ static void selectRows(int from,int end){
    float threshold=reach2[rowRank[entry]];if(threshold<lo)break;
    if(removed[r]||Doors::veiled(r))continue;
    #ifdef LONDON_PLUS
-   if((r<4143488&&Details::hidden[r])||Terrain::hide(r,camera.eye))continue;
+   if((r<detailRows&&Details::hidden[r])||Terrain::hide(r,camera.eye))continue;
    #endif
    const Box& b=boxes[r];
    if(threshold<hi||!full||(b.flags&(512|8192))){
@@ -342,7 +342,7 @@ static void mergeTasks(int from,int end){
       int c=Merge06::constituent(run,renderRows,j);
       if(int(scratch[read+i+j])!=c||(boxes[c].rgb&0x03000000u))merged=false;
       #ifdef LONDON_PLUS
-      else if(Details::rotated(c)||(c<4143488&&Details::tapers[c])||
+      else if(Details::rotated(c)||(c<detailRows&&Details::tapers[c])||
               (c>=londonBase&&c<streetFirst&&londonBase&&HighStreet::taper(c)))merged=false;
       else if(Details::Joinery06::roles&&c<Details::Joinery06::limit&&Details::Joinery06::roles[c])merged=false;
       #endif
@@ -377,7 +377,7 @@ static void submit(int from,int end){
    if(Details::rotated(r)){
     auto& q=Details::pose(r);visible[t.start+i]={b.p,q.h,b.rgb,flags,q.yaw,q.tilt};continue;
    }
-   if(r<4143488)flags|=Details::tapers[r];
+   if(r<detailRows)flags|=Details::tapers[r];
    else if(r>=streetFirst||(londonBase&&r>=londonBase))flags|=HighStreet::taper(r);
    #endif
    visible[t.start+i]={b.p,b.s*.5f,r>=streetFirst||r<4143488||r>=londonLots?facadeInk(b):b.rgb,flags,0,0};
@@ -419,7 +419,7 @@ void collect(Camera cam,int eye=0){
  Phys::draw();
  Doors::draw(Live::simTick,[](int r){return Visibility06::StreetPages::table[pageOf(boxes[r].p)].seen==Visibility06::StreetPages::stamp;});
  #ifdef STREET_KIT
- Streets::draw();
+ if(!mapMode)Streets::draw();
  #endif
 }
 template<class F>void nearStatics06(F fn){

@@ -44,7 +44,7 @@ static const Plan& model(int type){
  return fleet[0];
 }
 static bool valid(const Command& e){
- if(!(e.d.z>=9&&e.d.z<(merseyMode?Coach::modelCount:18)&&int(e.d.z)==e.d.z&&int(e.d.z)!=16&&
+ if(!(e.d.z>=9&&e.d.z<(cityFleet()?Coach::modelCount:18)&&int(e.d.z)==e.d.z&&int(e.d.z)!=16&&
      ab(e.d.x)<3.15f&&ab(e.d.y)<=100&&len(e.p)<18000&&U(e.mode)<=0x3ffffff))return false;
  if((e.mode&LondonKit)&&e.d.z>=18)return false;
  if(e.id==-11&&e.mode==LondonKit&&e.energy==0)return e.strength==0&&e.d.y==0;
@@ -129,20 +129,20 @@ static U digest(){
 // as well, so old debris remains in the world without re-cutting its replacement.
 static void replaceLondon(U mesh){
  int type=Coach::streetType(mesh);
- if(streetMode||replay||type>=18||numEdits>=8192)return;
+ if(streetMode||replay||type>=18||numEdits>=maxEdits())return;
  if(!londonPast[type].cuts&&!londonPast[type].off)return;
  auto& e=edits[numEdits++];
  e={simTick,-11,{},{0,0,float(type)},0,0,LondonKit};apply(e);
 }
 static void sever(int type,V foot,V f,float speed,U release){
- if(!release||replay||numEdits>=8192)return;
+ if(!release||replay||numEdits>=maxEdits())return;
  auto& e=edits[numEdits++];
  e={simTick,-11,foot,{atan2f(-f.z,f.x),clamp(speed,-100,100),float(type)},0,float(release),0};
  if(activeLondon==type)e.mode|=LondonKit;
  apply(e);
 }
 static void slice(int type,V foot,V f,float speed,V lo,V hi,U missing){
- if(numEdits>=8192)return;
+ if(numEdits>=maxEdits())return;
  auto& e=edits[numEdits];
  e={simTick,-10,foot,{atan2f(-f.z,f.x),clamp(speed,-100,100),float(type)},float(pack(lo)),float(pack(hi)),int(missing)};
  if(activeLondon==type)e.mode|=LondonKit;
@@ -194,7 +194,7 @@ static U connections(int type,const Actors::Damage& d,V q,float effort,bool roof
 }
 static void hit(Actors::Damage& d,U mesh,V foot,V f,V q,float speed,bool direct=false,
                 bool roof=false,float lip=0,float span=0,bool reinforced=false){
- if(replay||numEdits>8187)return;
+ if(replay||numEdits>maxEdits()-5)return;
  int type=Coach::streetType(mesh);
  const Plan& t=plan(mesh);
  auto& a=past[type];

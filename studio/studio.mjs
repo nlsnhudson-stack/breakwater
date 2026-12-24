@@ -46,7 +46,7 @@ else if(cmd==='compare'){
 else if(cmd==='verify'){
  const baseline=fs.readFileSync('assets/bell.bwpack')
  for(const c of catalog)if(!compile(loadBell(c.owner)).equals(baseline))throw Error('Source mismatch '+c.label)
- for(let m of fleet)if(!packFleet(openFleet(m.slot)).out.equals(fs.readFileSync(m.air?'native/run/planes.bin':'assets/'+m.file+'.dat')))throw Error('Source mismatch '+m.label)
+ for(let m of fleet)if(!packFleet(openFleet(m.slot,true)).out.equals(fs.readFileSync(m.air?'native/run/planes.bin':'assets/'+m.file+'.dat')))throw Error('Source mismatch '+m.label)
  print({identical:{street:catalog.length,fleet:fleet.length}})
 }
 else if(cmd==='batch'){

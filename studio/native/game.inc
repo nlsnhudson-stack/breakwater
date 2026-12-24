@@ -30,7 +30,8 @@ char message[160];
 struct Command{int tick,id;V p,d;float strength,energy;int mode;};
 namespace Flight { namespace LooseAir { int applyChipKick(const Command&,bool); } }
 struct Record {U tag,hash,count,ticks;User user;U digest;User guest;int dual,riding;};
-Command edits[8192];int numEdits,replayIndex,stopTick;bool replay;
+// A town takes many more knocks than one street does.
+Command edits[65536];inline int maxEdits(){return mapMode?65536:8192;}int numEdits,replayIndex,stopTick;bool replay;
 User destination,guestDestination;bool dualDestination,rideDestination;
 U expected;int score;
 double triggerCost;
@@ -70,7 +71,9 @@ void face(V from,V to,bool feet=false){
 }
 bool groundUser(V,int);
 void chooseGround06(int);
+void visitStreet(int);
 void spot(int id){
+ if(mapMode){visitStreet(0);return;}
  if(streetMode)leaveStreet();
  if(Flight::active())Flight::leave();
  if(id==1||id==2||id==7||id==9)chooseGround06(0);
@@ -239,7 +242,7 @@ void clearWorld(bool restoring=false){
 #include "london_parked.inc"
 #include "door_use.inc"
 int execute(Command cmd,bool remember){
- if(remember&&(numEdits>=8192||replay)){notice("Reset or exit replay to edit");return 0;}
+ if(remember&&(numEdits>=maxEdits()||replay)){notice("Reset or exit replay to edit");return 0;}
  double at=now();
  int n=0;
  if(cmd.id==-12||cmd.id==-13)return LondonParked::apply(cmd,remember);
@@ -316,7 +319,13 @@ static constexpr SlotNames districtSaves[]={
  {"Skipton-player.bin","Skipton-player.bak","Skipton-player.tmp"},
  {"native-check.bin","native-check.bak","native-check.tmp"}
 };
-static SlotNames saveNames(){return districtSaves[isTest?4:activeDistrict()];}
+// Every map has a save file of its own, found by the map's name.
+static SlotNames mapSave(){
+ static char names[3][24];U h=2166136261u;for(const char* c=worldName;*c;c++)h=(h^B(*c))*16777619u;
+ const char* ends[]={"bin","bak","tmp"};for(int i=0;i<3;i++)sprintf(names[i],"Map-%08x.%s",h,ends[i]);
+ return {names[0],names[1],names[2]};
+}
+static SlotNames saveNames(){if(mapMode&&!isTest)return mapSave();return districtSaves[isTest?4:activeDistrict()];}
 void save(){
  if(replay)return;
  // BWC8: BWC7 payload + fire section + CRC footer (Save06). Installed
@@ -341,7 +350,7 @@ void replayStart(bool load,bool fast){
   auto attempt=[&](const char* path)->bool{
    bool footerOk=Save06::verify(path,false);
    if(!footerOk&&!Save06::verify(path,true))return false;
-   H f=openf(path);Command *temp=make<Command>(8192);
+   H f=openf(path);Command *temp=make<Command>(65536);
    bool ok=valid(f)&&get(f,&data,sizeof data)&&
     (data.tag==0x42574336||data.tag==0x42574337||data.tag==0x42574338)&&
     (data.tag==0x42574338?footerOk:true)&&
@@ -350,7 +359,7 @@ void replayStart(bool load,bool fast){
      ||(!streetMode&&londonBase&&(data.hash==oldLondonHash||
         (londonOldEnd>londonBase&&data.hash==previousLondonHash)))
     #endif
-    )&&data.count<=8192&&data.ticks<6048000&&
+    )&&data.count<=U(maxEdits())&&data.ticks<6048000&&
     get(f,temp,data.count*sizeof(Command))&&
     Flight::readState(f,data.tag==0x42574336)&&motorRead(f)&&Holiday::read(f)&&
     (data.tag!=0x42574338||(Fire06::readPending(f)&&People::read(f,path)&&Marine::read(f,path)));
@@ -365,10 +374,10 @@ void replayStart(bool load,bool fast){
     if(e.id<=-100&&(e.mode==6||e.mode==7))ok=e.tick>=0&&U(e.tick)<=data.ticks&&(!i||e.tick>=temp[i-1].tick)&&
      e.id<=-100-Actors::nRoad&&e.id> -100-Actors::nRoad-Actors::streetCars&&len(e.p)<26&&len(e.d)<17000&&e.strength>0&&e.strength<=100;
     if(e.id==-9)ok=e.tick>=0&&U(e.tick)<=data.ticks&&(!i||e.tick>=temp[i-1].tick)&&len(e.p)<18000&&
-     ab(e.d.x)<3.15f&&ab(e.d.y)<=100&&e.d.z>=0&&e.d.z<(merseyMode?Coach::modelCount:18)&&int(e.d.z)==e.d.z&&int(e.d.z)!=7&&int(e.d.z)!=16&&
+     ab(e.d.x)<3.15f&&ab(e.d.y)<=100&&e.d.z>=0&&e.d.z<(cityFleet()?Coach::modelCount:18)&&int(e.d.z)==e.d.z&&int(e.d.z)!=7&&int(e.d.z)!=16&&
      e.energy>=1&&e.energy<=16777215&&U(e.energy)==e.energy&&U(e.mode)<=0xffffff&&e.strength==0;
-    if(e.id==-8)ok=ok&&e.energy<(merseyMode?9+Cars06::merseySlots:9)&&e.energy==int(e.energy)&&ab(e.d.x)<=.161f&&ab(e.d.z)<=.161f&&
-     (((e.mode==0||e.mode==5||e.mode==9)&&e.strength>0)||(e.mode>=1&&e.mode<=8&&e.mode!=5&&e.p.z>4992.f&&ab(e.d.y)<3.15f&&
+    if(e.id==-8)ok=ok&&e.energy<(cityFleet()?9+Cars06::merseySlots:9)&&e.energy==int(e.energy)&&ab(e.d.x)<=.161f&&ab(e.d.z)<=.161f&&
+     (((e.mode==0||e.mode==5||e.mode==9)&&e.strength>0)||(e.mode>=1&&e.mode<=8&&e.mode!=5&&(mapMode||e.p.z>4992.f)&&ab(e.d.y)<3.15f&&
        ((e.mode!=4&&e.mode!=8)||(e.strength>.012f&&(e.d.x!=0||e.d.z!=0)))&&
        (e.strength>0||(e.d.x==0&&e.d.z==0))));
    }
@@ -563,7 +572,7 @@ Camera guestView(){
 // Bell Street is a separate destination in the same world. Travel preserves
 // damage. The explicit reset command is the only way to clear it.
 void leaveStreet(){
- if(!streetMode)return;
+ if(!streetMode||mapMode)return;
  Tape::reset(); // Live recording belongs to the departing district.
  if(user.mode==2)streetParkCar();
  Marine::release();
@@ -576,6 +585,13 @@ void visitStreet(int spotId=0){
  if(user.mode==2)streetParkCar();
  if(!streetMode){Tape::reset();Marine::release();streetMode=true;Flight::reset();streetVehicleReset();}
  if(Flight::active())Flight::leave();
+ if(mapMode){
+  V eye=streetOrigin+World::head.start;float a=World::head.yaw;
+  face(eye,eye+V{sinf(a),0,-cosf(a)});groundUser(user.eye,1);
+  third06[0]=third06[1]=carCab06=passengerCar=false;Flight::storeGround(0);
+  if(split){if(Flight::aboard(1))Flight::releaseSeat(1);if(!alongside06(user,guest))guest=user;Actors::guest=guest.eye;Flight::storeGround(1);}
+  notice(World::head.name);return;
+ }
  V eye=streetOrigin+(spotId==2?V{105,1.8f,7}:spotId==1?V{1,1.8f,-9}:V{-20,1.8f,2.9f});
  V dir=spotId==2?V{11,1,-7}:spotId==1?V{-.29f,.12f,-1}:V{.84f,.075f,-.55f};
  face(eye,eye+dir);groundUser(user.eye,1);user.pitch=atan2f(dir.y,len(V{dir.x,0,dir.z}));
@@ -589,6 +605,7 @@ void visitStreet(int spotId=0){
  notice(spotId==2?"Airfield   /   V near the aircraft":spotId==1?"Winterbourne Road   /   M for travel":"Bell Street    /    V vehicle    M travel    5 collapse");
 }
 static void visitRegion(bool yorkshire,V eye,V toward,const char* name){
+ if(mapMode){visitStreet();return;}
  bool change=yorkshire?!skiptonMode:!merseyMode;
  if(Flight::active())Flight::leave();
  if(change){
@@ -794,8 +811,15 @@ void inputSample06(float dt){
  if(pressed['5']&&!replay&&!pause&&!help){
   if(merseyMode){havenTravel();havenStress();consume();return;}
   if(skiptonMode){skiptonTravel(1);consume();return;}
+  if(mapMode){
+   // The building in view, or the nearest one.
+   int id=focusOwner;float best=90*90;
+   if(!Phys::StreetBreak::building(id)){id=0;for(U i=0;i<World::head.places;i++){auto& a=World::places[i];V d=streetOrigin+a.p-user.eye;float q=dot(d,d);if(q<best&&Phys::StreetBreak::building(World::ownerAt(i))){best=q;id=int(World::ownerAt(i));}}}
+   if(id&&numEdits<maxEdits()-64){bellFrontage(id);notice("Front wall cut away");}
+   consume();return;
+  }
   if(streetMode){
-   if(numEdits>8192-64){notice("Reset to make room for more edits");consume();return;}
+   if(numEdits>maxEdits()-64){notice("Reset to make room for more edits");consume();return;}
    if(user.mode==2)streetParkCar();
    face(streetOrigin+V{-23.6f,3.92f,6.7f},streetOrigin+V{-22.f,4.15f,-8.5f});
    for(int id=63000;id<63003;id++)bellFrontage(id);

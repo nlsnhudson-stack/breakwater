@@ -1296,6 +1296,7 @@ static float fadeRange(float base,U seed){
  return base*(.82f+.36f*rand01(seed,99));
 }
 void draw(){
+ if(mapMode)return;
  if(!generated)generateOver(nbox);
  emittedParts=0;dressedRooms=0;dressedHouses=0;
  if(streetView(camera.eye))return; // All Bell Street fittings are physical.

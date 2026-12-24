@@ -44,7 +44,7 @@ static float scoreLintel(const HullHit& hit,V velocity,float closing,float weigh
  // bypass for supporting steel or a permanent row. Only charge additional
  // work when the normal fracture code actually removes material.
  auto& c=hit.contact;
- if(c.row<0||replay||numEdits>8186||Phys::Patch::immune(c.row))return 0;
+ if(c.row<0||replay||numEdits>maxEdits()-6||Phys::Patch::immune(c.row))return 0;
  float hardness=Phys::hardnessForFlags(c.flags);
  float load=closing*clamp(__builtin_sqrtf(weight),.91f,1.6f);
  // Bearing multipliers already shrink the carve inside Patch. Capping
@@ -179,6 +179,8 @@ struct HullSweep {
     if(loose)*loose=true;
     return false;
    }
+   // A storey on its way down breaks round a vehicle driving out from under it.
+   if(b.core&&!b.pinned&&!placement&&ploughing())return false;
    if(b.p.y+b.ext.y<=step)return false;
    int row=b.pinned?b.base:-1;
    U flags=row<0?4096u:boxes[row].flags;

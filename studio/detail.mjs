@@ -67,7 +67,7 @@ export function closeups(doc,rows=doc.blocks){
   const target=add(doc.origin,b.p)
   target[i]+=sign*b.s[i]/2
   // Shorten the camera path to avoid peering through another wall.
-  if(!(doc.slot>=12))for(const other of blocks){
+  if(!((doc.slot>=12&&doc.slot<20)))for(const other of blocks){
    if(other===b||other.p.some((x,k)=>k!==i&&Math.abs(x-b.p[k])>other.s[k]*.5))continue
    const clearance=sign*(other.p[i]-b.p[i])-(b.s[i]+other.s[i])*.5
    if(clearance>=-.001)distance=Math.min(distance,.83*clearance)

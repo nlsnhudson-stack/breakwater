@@ -52,7 +52,7 @@ void init(){
  closef(f);
  auto& h=*header;
  Q need=sizeof(Header)+24ull*h.trees+16ull*h.kits+44ull*h.parts+12ull*h.pages+2ull*h.roots+16777216;
- if(h.magic!=0x314e5254||need!=bytes||h.treeFirst+20ull*h.trees!=h.rootFirst||h.rootFirst+Q(h.roots)!=Q(sourceCount))
+ if(h.magic!=0x314e5254||need!=bytes||h.treeFirst+20ull*h.trees!=h.rootFirst||(!mapMode&&h.rootFirst+Q(h.roots)!=Q(sourceCount)))
   fail("terrain mismatches map");
  trees=(Tree*)(header+1);kits=(Kit*)(trees+h.trees);shapes=(Shape*)(kits+h.kits);
  patches=(Patch*)(shapes+h.parts);plants=(B*)(patches+h.pages);land=plants+2*h.roots;
@@ -63,6 +63,8 @@ void init(){
  }
  for(U i=0;i<h.parts;i++)if(shapes[i].proxy>=20)fail("branch proxy");
  for(U i=0;i<h.pages;i++)if(patches[i].first+Q(patches[i].count)>h.roots)fail("root page");
+ // Keep the shapes of branches and leaves. None of the old trees or lawns.
+ if(mapMode)h.trees=h.pages=h.roots=0;
  #ifdef LONDON_BOROUGHS
  if(LondonTrees::current){
   if(firstTree!=LondonTrees::first||LondonTrees::current!=LondonTrees::count||

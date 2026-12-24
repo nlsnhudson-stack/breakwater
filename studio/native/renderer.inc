@@ -200,7 +200,7 @@ vec3 haze(vec3 c,vec3 toEye,float d){
  // Height fog + rain volumetrics: denser low, sun-side glow.
  float heightFog=exp(-max(0.,eye.y)*.045)*weatherState.x*.0009*d;
  optical+=heightFog;
- if(wideData.w>.5)optical+=smoothstep(5.,85.,d)*min(7.,d*(eye.z>6020.?mix(.00056,.00014,smoothstep(24.,135.,eye.y)):.00272));
+ if(wideData.w>.5)optical+=smoothstep(5.,85.,d)*min(7.,d*(eye.z>HAVEN_Z?mix(.00056,.00014,smoothstep(24.,135.,eye.y)):.00272));
  float dusk=1.-skyState.y;
  vec3 trans=exp(-optical*mix(vec3(1.06,1.,.91),vec3(.84,1.,1.19),dusk));
  return mix(air(-toEye),c,trans);
@@ -1678,7 +1678,7 @@ void main(){
   lift+=water.x*fade*cos(2.7*ridge)*(1.-smoothstep(0.,2.,abs(ridge)));
  }
  swell+=.102*clamp(lift,-1.,1.)*smoothstep(.8,3.2,dist)*(1.-smoothstep(32.,88.,dist));
- world=vec3(p.x,wideData.w>.5&&eye.z>4928.&&eye.z<6020.?-.275:(eye.z>6020.?-1.19:-4.)+swell*(1.-smoothstep(32.,105.,dist)),p.y);
+ world=vec3(p.x,wideData.w>.5&&eye.z>BELL_Z&&eye.z<HAVEN_Z?-.275:(eye.z>HAVEN_Z?-1.19:-4.)+swell*(1.-smoothstep(32.,105.,dist)),p.y);
  gl_Position=camera(world);
 }
 )LONDON";
@@ -1837,8 +1837,8 @@ void main(){
  view/=max(dist,.00001);
  vec2 p=world.xz;
  // The river is defined by the cut banks. Keep subsurface stations dry.
- if(eye.z>6020.&&abs(p.x)>(p.y<9290.?540.:240.)&&p.y<14355.)discard;
- if(wideData.w>.5&&eye.z>4928.&&eye.z<6020.){
+ if(eye.z>HAVEN_Z&&abs(p.x)>(p.y<9290.?540.:240.)&&p.y<14355.)discard;
+ if(wideData.w>.5&&eye.z>BELL_Z&&eye.z<HAVEN_Z){
   // Continue the field past the test boundary and fade into the atmospheric horizon.
   vec2 field=p*.008+vec2(.38,.56);
   vec2 width=min(fract(field),1.-fract(field));
@@ -1876,7 +1876,7 @@ void main(){
  }
  // Only the physically displaced crests can break. Use the vertex
  // shader's local datum so the open sea never turns into distant foam.
- float lift=world.y+(eye.z>6020.?1.19:4.);
+ float lift=world.y+(eye.z>HAVEN_Z?1.19:4.);
  if(lift>.075){
   float crest=smoothstep(.075,.159,lift);
   float lace=smoothstep(.59,.82,.68*noise(q*1.86)+.32*noise(q*5.6));
@@ -2007,7 +2007,7 @@ vec2 screenAt(vec3 p){
 vec3 reflectedScene(vec3 original,float z){
  vec3 start=vec3((coord*2.-1.)*vec2(tanX,tanY),1.)*z;
  vec3 hit=eye+camX*start.x+camY*start.y+aim*start.z;
- bool river=abs(hit.y+(eye.z>6020.?1.19:4.))<.27&&eye.y>-3.95;
+ bool river=abs(hit.y+(eye.z>HAVEN_Z?1.19:4.))<.27&&eye.y>-3.95;
  if(!river&&(weatherState.z<.16||hit.y<-.015||hit.y>.51||z>92.))return original;
  if(!river&&wideData.w>.5&&hit.y>.065)return original;
  if(!river&&wideData.w<.5){
@@ -2166,8 +2166,8 @@ static char diagnostics[8192];
 static U compile(const char*label,U stage,const char*text,const char*prefix,const char*lib=""){
  U shader=CreateShader(stage);
  if(!shader)return 0;
- const char* source[]={"#version 430 core\n",sharedCode,stage==0x8b30?workshopFS:"",prefix,lib,text};
- ShaderSource(shader,6,source,nullptr);CompileShader(shader);
+ const char* source[]={"#version 430 core\n",mapMode?"#define HAVEN_Z 1e9\n#define BELL_Z -1e9\n":"#define HAVEN_Z 6020.\n#define BELL_Z 4928.\n",sharedCode,stage==0x8b30?workshopFS:"",prefix,lib,text};
+ ShaderSource(shader,7,source,nullptr);CompileShader(shader);
  int ok=0;GetShaderiv(shader,0x8b81,&ok);
  if(!ok){
   diagnostics[0]=0;GetShaderInfoLog(shader,sizeof diagnostics,nullptr,diagnostics);

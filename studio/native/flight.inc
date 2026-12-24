@@ -555,7 +555,7 @@ bool init(){
   attribute(0,3,32,0);attribute(1,3,32,12);attribute(2,2,32,24,true);
   for(int i=0;i<3;i++)VertexAttribDivisor(i,0);
   GenBuffers(1,&m.index);BindBuffer(ELEMENTS,m.index);BufferData(ELEMENTS,s.indices*4,data+s.vertices*32,0x88e4);
-  if(&m==&fleet[2]&&!AirportMesh::init(m,data)){dealloc(data);closef(f);return false;}
+  if(!mapMode&&&m==&fleet[2]&&!AirportMesh::init(m,data)){dealloc(data);closef(f);return false;}
   makeEnvelope(m,int(&m-fleet),data);
   mapSurfaces(m,int(&m-fleet),data);
   mapSeats(m,int(&m-fleet),data);
@@ -671,7 +671,7 @@ static void queueBody(){
     {3.6f*len(a.v),a.p.y-spec.height,a.gear},0,{},0};
  }
 }
-void draw(){Apron::terminal();AirportMesh::submit=true;}
+void draw(){if(mapMode)return;Apron::terminal();AirportMesh::submit=true;}
 bool active(){return aboard(0)!=nullptr;}
 V sound(){
  auto* craft=aboard(0);if(!craft)craft=aboard(1);

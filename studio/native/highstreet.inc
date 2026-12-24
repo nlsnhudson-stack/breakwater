@@ -229,6 +229,7 @@ static int studioCount,cutCount;
 static Box cuts[64];
 constexpr U excavated=0x40000000u;
 int extra(){
+ if(mapMode)return length=int(World::head.rows);
  out=nullptr;length=0;generate({});
  if(opt("--studio-pack")){
   H f=openStudio();
@@ -254,7 +255,8 @@ void append(int first,V origin){
  
  out=boxes+first;length=0;
  static_assert(sizeof(Box)==36);
- if(studioCount){
+ if(mapMode){World::expand(first,out,tapers,furnitureKeys);length=built;fixture=int(World::head.owners);}
+ else if(studioCount){
   H f=openStudio();int n;
   if(!get(f,&n,4)||n!=built||!get(f,out,36*n)||!get(f,tapers,4*n)||!get(f,furnitureKeys,4*n))fail("Studio read");
   if(GetFileSize(f,nullptr)>U(4+44*n))Doors::load(f,first,n);

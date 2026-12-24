@@ -30,16 +30,11 @@ inline bool veiled(int row){return nBusy&&row>=veilFirst&&row-veilFirst<veilN&&v
 // rebuilds the detail of a whole block of houses.
 inline bool owns(int row){return n&&row>=veilFirst&&row-veilFirst<veilN&&veil[row-veilFirst]&2;}
 static int row(const Door& d,int k,bool shut){const Pair& p=pairs[d.first+k];return shut?p.shut:p.open;}
-static void load(H f,int first,int rows){
- U head[3];if(!get(f,head,12)||head[0]!=0x524f4f44u||head[1]>20000||head[2]>400000)fail("Studio doors");
- n=int(head[1]);nPairs=int(head[2]);all=make<Door>(n+1);pairs=make<Pair>(nPairs+1);
- for(int i=0;i<n;i++)if(!get(f,all+i,32))fail("Studio door table");
- if(!get(f,pairs,nPairs*sizeof(Pair)))fail("Studio door rows");
- for(int i=0;i<nPairs;i++){
-  auto& p=pairs[i];if(U(p.shut)>=U(rows)||U(p.open)>=U(rows))fail("Studio door row");
-  p.shut+=first;p.open+=first;
- }
+static void adopt(int doors,int leaves,int first,int rows){
+ n=doors;nPairs=leaves;all=make<Door>(n+1);pairs=make<Pair>(nPairs+1);
  veilFirst=first;veilN=rows;veil=make<B>(rows);
+}
+static void finish(){
  for(int i=0;i<n;i++){
   Door& d=all[i];if(d.first<0||d.count<1||d.first+d.count>nPairs||!(ab(d.swing)>.5f&&ab(d.swing)<2.5f))fail("Studio door entry");
   float best=0;
@@ -48,6 +43,17 @@ static void load(H f,int first,int rows){
    if(v>best){best=v;d.mid=b.p;d.half=b.s*.5f;}
   }
  }
+}
+static void load(H f,int first,int rows){
+ U head[3];if(!get(f,head,12)||head[0]!=0x524f4f44u||head[1]>20000||head[2]>400000)fail("Studio doors");
+ adopt(int(head[1]),int(head[2]),first,rows);
+ for(int i=0;i<n;i++)if(!get(f,all+i,32))fail("Studio door table");
+ if(!get(f,pairs,nPairs*sizeof(Pair)))fail("Studio door rows");
+ for(int i=0;i<nPairs;i++){
+  auto& p=pairs[i];if(U(p.shut)>=U(rows)||U(p.open)>=U(rows))fail("Studio door row");
+  p.shut+=first;p.open+=first;
+ }
+ finish();
 }
 static void reset(){
  if(!n)return;

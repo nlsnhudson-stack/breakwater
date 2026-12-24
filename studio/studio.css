@@ -74,3 +74,12 @@ canvas.holds{position:static;width:100%;margin-top:16px}
 
 
 .makeSwatch span{flex:1;height:14px;border-radius:3px}
+
+.mapping .draught{grid-template-columns:232px minmax(300px,1fr) 300px}
+.mapping .planbar #mapName{width:190px}.mapping .planbar select{width:auto;max-width:190px}.mapping .planbar input[type=number]{width:64px}
+.mapping #pens{grid-template-columns:1fr 1fr 1fr}.mapping #stock{max-height:38vh;overflow:auto}
+.mapping #stock input{width:16px;margin:0 0 0 auto;flex:none}
+.mapside{display:flex!important;flex-direction:column;overflow:auto;scrollbar-width:thin}
+.mapside .planread{padding-bottom:0}.mapfields{padding:0 16px;flex:1}.mapfields label{display:block;margin:10px 0 0}
+.mapfields :is(select,input){width:100%;margin-top:4px}.mapfields button{margin-top:10px}.mapfields h3{padding:0;margin:8px 0 0;min-height:26px}
+.mapviews{padding:16px}.mapviews button{margin-bottom:8px}#mapPicture{width:100%;border-radius:5px;margin-top:6px;display:block}#mapPicture[hidden]{display:none}

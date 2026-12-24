@@ -20,7 +20,7 @@ export function clearance(d,{points,height=1.82,width=.58}){
 export function inspect(d,config={}){
  check(d)
  const count=d.blocks.length,groups=new Map(),faults=[],warnings=[],routes=[]
- const cap=d.slot>=12?null:d.slot>=8?32000:d.slot!=null?8192:d.scene?400000:d.owner<63100?400000:512
+ const cap=(d.slot>=12&&d.slot<20)?null:(d.slot>=8&&d.slot<20)?32000:d.slot!=null?8192:d.scene?400000:d.owner<63100?400000:512
  const limit=config.budget??cap
  if(!count)faults.push('Empty asset')
  if(limit!==null&&count>limit)faults.push('Over budget by '+(count-limit)+' pieces')
@@ -34,7 +34,7 @@ export function inspect(d,config={}){
  let contacts=0,embedded=0
  for(let [id,blocks] of groups){
  if(d.scene&&id>=63100&&blocks.length>512)issues.oversize.push(...blocks.map(b=>b.id))
- if(d.slot>=12)continue
+ if((d.slot>=12&&d.slot<20))continue
  // Authored Bell Street kerbs have a 140 mm rise. Use the lower of the
  // pavement and the object's base to avoid elevating unsupported objects.
  const datum=d.scene&&id>=63100?Math.min(.14,bounds(blocks).lo[1]):0
@@ -51,12 +51,12 @@ export function inspect(d,config={}){
  if(issues.islands.length)warnings.push(issues.islands.length+' pieces lack a box path to the ground')
  if(issues.duplicate.length)warnings.push(issues.duplicate.length+' coincident boxes')
  if(issues.thin.length)warnings.push(issues.thin.length+' parts under 5 mm')
- if(d.slot>=12)warnings.push('Mesh nodes require a native inspection')
+ if((d.slot>=12&&d.slot<20))warnings.push('Mesh nodes require a native inspection')
  let checks=[count>0,!issues.duplicate.length,!issues.thin.length]
  if(limit!==null)checks.push(count<=limit&&!issues.oversize.length)
  if(d.slot==null)checks.push(!issues.islands.length)
  if(routes.length)checks.push(!issues.blocked.length)
- return {status:faults.length?'Blocked':warnings.length?'Review':'Clear',score:d.slot>=12?null:Math.round(100*checks.filter(Boolean).length/checks.length),faults,warnings,issues,routes,contacts,embedded,count,limit,dimensions:bounds(d.blocks).s}
+ return {status:faults.length?'Blocked':warnings.length?'Review':'Clear',score:(d.slot>=12&&d.slot<20)?null:Math.round(100*checks.filter(Boolean).length/checks.length),faults,warnings,issues,routes,contacts,embedded,count,limit,dimensions:bounds(d.blocks).s}
 }
 export function frameStats(csv,targets={day:120,dusk:90,indoor:100,split:90,collapse:60}){
  const stages=new Map()

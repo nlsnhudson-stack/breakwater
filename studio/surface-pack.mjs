@@ -19,7 +19,7 @@ export function renderCopy(doc,live=false){
    if(count>=limit)throw Error('Too many distinct workshop finishes')
    const values=Object.entries(surfaces[s.kind].fields).filter(([,f])=>f[4]).map(([k,f])=>s[k]/(f[4]==='mm'?1000:100))
    while(values.length<4)values.push(0)
-   const origin=doc.slot==null?doc.origin[1]:doc.slot>=12?0:live?12:doc.slot===11?-4:doc.slot>=8?-1.19:0
+   const origin=doc.slot==null?doc.origin[1]:(doc.slot>=12&&doc.slot<20)?0:live?12:doc.slot===11?-4:(doc.slot>=8&&doc.slot<20)?-1.19:0
    const row=[...channel(b.color),Object.keys(surfaces).indexOf(s.kind)+1,...values,...channel(s.joint||'#000000'),origin]
    row.forEach((v,i)=>table.writeFloatLE(v,count*48+i*4))
    entries.set(key,'#'+(first+count++).toString(16).padStart(6,'0'))

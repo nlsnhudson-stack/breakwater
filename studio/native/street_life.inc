@@ -2,18 +2,18 @@
 // footway so a newly placed shelter, hedge or cafe never clips a walk cycle.
 namespace StreetLife {
 struct Route {V a,b,f;int role;U seed;};
-static Route routes[72];static int count;
+static Route routes[2048];static int count;
 static bool clear(V p){
  return !overlap(p+V{0,.93f,0},{.27f,.848f,.27f});
 }
-static void pavement(V start,V dir,int steps,U salt){
+static void pavement(V start,V dir,int steps,U salt,int longest=61,int most=48){
  int begin=-1;float last=0;
  for(int j=0;j<=steps;++j){
   V q=start+dir*(.3f*j);
   q.y=floorY({q.x,.49f,q.z},.53f);
   bool ok=j<steps&&q.y>.07f&&q.y<.22f&&clear(q);
-  if(begin>=0&&(!ok||ab(last-q.y)>.095f||j-begin>=61)){
-   if(j-begin>=19&&count<48){
+  if(begin>=0&&(!ok||ab(last-q.y)>.095f||j-begin>=longest)){
+   if(j-begin>=19&&count<most){
     V a=start+dir*(.3f*(begin+1)),b=start+dir*(.3f*(j-2));a.y=b.y=last;
     routes[count++]={a,b,dir,0,Phys::mix(salt+j)};
    }
@@ -25,6 +25,16 @@ static void pavement(V start,V dir,int steps,U salt){
 }
 static void prepare(){
  if(count)return;
+ if(mapMode){
+  // Both ways along every footway the map has, in long stretches.
+  static bool done;if(done)return;done=true;
+  for(U i=0;i<World::head.walks;i++){
+   auto& w=World::walks[i];V d=w.b-w.a;float l=len(d);if(l<6)continue;
+   V f=d/l,out={-f.z*.36f,0,f.x*.36f};
+   for(int side=-1;side<=1;side+=2)pavement(streetOrigin+w.a+out*float(side)+f*(side>0?14.f:0.f),f,int((l-(side>0?14:0))/.3f),i*7+202+(side>0?5003:0),101,2048);
+  }
+  logline("WORLD walkers=%d",count);return;
+ }
  for(int side=-1;side<=1;side+=2){
   pavement(streetOrigin+V{-58,0,side*5.637f},{1,0,0},390,side+202);
   pavement(streetOrigin+V{side*4.64f,0,-12},{0,0,-1},179,side+299);
@@ -50,6 +60,7 @@ static void prepare(){
  }
  logline("BELL LIFE pavement=%d staff=%d",walkers,count-walkers);
 }
+static float sq2(V v){return dot(v,v);}
 static void draw(){
  if(!streetView(camera.eye))return;
  prepare();
@@ -57,6 +68,7 @@ static void draw(){
   auto& r=routes[i];Actors::State a={};
   float t=Actors::clockTime*(.95f+.43f*Phys::noise(r.seed))+37*Phys::noise(r.seed+1);
   float path=len(r.b-r.a),leg=path+2.f;float at=t-2*leg*fl(t/(2*leg));
+  if(mapMode&&sq2(r.a+r.f*(path*.5f)-camera.eye)>(path*.5f+130)*(path*.5f+130))continue;
   bool reverse=at>leg;if(reverse)at-=leg;
   float dist=clamp(at,0,path);
   V p=r.a+r.f*(reverse?path-dist:dist),v=p-camera.eye;

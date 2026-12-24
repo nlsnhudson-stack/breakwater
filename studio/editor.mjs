@@ -4,6 +4,7 @@ import {workshopPanel} from './workshop-panel.mjs'
 import {builderPanel} from './builder-panel.mjs'
 import {learn,newMaster,openMaster,masterFrom,outdated} from './masters.mjs'
 import {floorPlan} from './plan.mjs'
+import {mapMaker} from './mapmaker.mjs'
 import {inspect,calibration} from './quality.mjs'
 import {presets,forms} from './craft.mjs'
 import {viewport} from './viewport.mjs'
@@ -54,7 +55,7 @@ function showList(){
  $('assets').replaceChildren()
  for(let a of library.filter(a=>a.label.toLowerCase().includes($('search').value.toLowerCase()))){
  let current=source===0?a.owner===doc.owner:source===1?a.slot===doc.slot:a.label===doc.name
- list('assets',a.label,a.count?.toLocaleString()||(['','', '＋','↗'][source]|| (a.air?'AIR':a.car?'CAR':'SHIP')),async()=>{
+ list('assets',a.label,a.count?.toLocaleString()||(['','', '＋','↗'][source]|| (a.air?'AIR':a.map?'MAP':a.car?'CAR':'SHIP')),async()=>{
  if(!(await mayLeave()))return
  open(source===2?kit(a.id):await api('load',{type:['bell','fleet','kit','saved'][source],id:a.owner??a.slot??a.id}))
  },current,current?'#84e7c8':source===0?'#b99372':source===1?'#88aac5':'#8c91a5')
@@ -103,7 +104,7 @@ function tree(){
 }
 function dirty(v=true){changed=v;$('dirty').textContent=v?'●':''}
 function open(d){
- doc=check(d);$('vessel').hidden=!d.ship;$('reference').style.cssText='';$('plan').disabled=d.slot!=null||!!d.scene;$('name').value=d.name;$('name').disabled=!!d.masterFor;undo=[];redo=[];hidden.clear();sel.clear();mode=0;dirty(false);$('view').value='Orbit';$('slice').value=100;section=false;$('cutview').classList.remove('on');$('reference').hidden=true
+ doc=check(d);$('vessel').hidden=!d.ship;$('reference').style.cssText='';$('plan').disabled=d.slot!=null||!!d.scene;$('name').value=d.name;$('name').disabled=!!d.masterFor||d.slot>=20;undo=[];redo=[];hidden.clear();sel.clear();mode=0;dirty(false);$('view').value='Orbit';$('slice').value=100;section=false;$('cutview').classList.remove('on');$('reference').hidden=true
  if(tool!=='select')$('select').click()
  const useNative=!initial.smoke
  $('style').value=useNative?'Native':'Lit'
@@ -113,7 +114,7 @@ function open(d){
 }
 function redraw(fit=false){
  vp.draw(doc,sel,hidden,fit);tree();detail()
- $('title').replaceChildren(el('b',doc.name),document.createTextNode(doc.scene?'Street scene   /   '+doc.scene.length+' owners':doc.masterFor?'Studio  /  Master':doc.plot?'Bell Street  /  Plot '+(doc.plot-62999):doc.owner?'Bell Street  /  '+doc.owner:doc.slot!=null?(doc.slot<8?'Bell Street  /  Road':doc.slot>=12?'Aircraft  /  Mesh nodes':'Marine  /  Shipyard'):'Studio  /  Custom asset'))
+ $('title').replaceChildren(el('b',doc.name),document.createTextNode(doc.scene?'Street scene   /   '+doc.scene.length+' owners':doc.masterFor?'Studio  /  Master':doc.plot?'Bell Street  /  Plot '+(doc.plot-62999):doc.owner?'Bell Street  /  '+doc.owner:doc.slot!=null?(doc.slot>=20?'Every map  /  Vehicle':doc.slot<8?'Bell Street  /  Road':(doc.slot>=12&&doc.slot<20)?'Aircraft  /  Mesh nodes':'Marine  /  Shipyard'):'Studio  /  Custom asset'))
  $('info').textContent=doc.blocks.length.toLocaleString()+' blocks　·　'+sel.size.toLocaleString()+' selected　·　'+hidden.size+' hidden　·　'+vp.stats().triangles.toLocaleString()+' triangles'
  $('undo').disabled=!undo.length;$('redo').disabled=!redo.length
 }
@@ -143,6 +144,7 @@ async function saveMaster(){
 }
 async function save(){
  if(doc.masterFor)return saveMaster()
+ if(doc.slot>=20){await api('save-vehicle',doc);dirty(false);status('Saved. Every '+doc.name+' on every map is this one now');return true}
  doc.name=$('name').value.trim();let f=await api('save',doc);dirty(false);status('Saved '+f);if(source===3)sources();return true
 }
 async function mayLeave(){if(!changed)return true;let a=await api('dialog');return a===0?save():a===1}
@@ -261,7 +263,7 @@ function detail(){
  hr();title('Saved components')
  const slot=el('select','');slot.className='wide';a.append(slot)
  api('list').then(list=>{for(let name of list)slot.append(el('option',name))})
- btn('Insert saved blocks',async()=>{if(!slot.value)return;const source=await api('load',{type:'saved',id:slot.value});if(source.slot>=12)return status('Aircraft nodes require their original mesh');apply({op:'insert',part:source.name,blocks:source.blocks,by:sub(p(),bounds(source.blocks).c)})})
+ btn('Insert saved blocks',async()=>{if(!slot.value)return;const source=await api('load',{type:'saved',id:slot.value});if((source.slot>=12&&source.slot<20))return status('Aircraft nodes require their original mesh');apply({op:'insert',part:source.name,blocks:source.blocks,by:sub(p(),bounds(source.blocks).c)})})
  if(doc.slot==null&&!doc.scene){hr();title('Bell Street placement');let origin=inputs('World origin X Y Z',doc.origin);btn('Set origin',()=>apply({op:'place',p:origin()}))}
  }
  if(mode===4)advanced(a,chosen,where,box)
@@ -295,7 +297,12 @@ function tests(a){
  })
  selectionButton.id='selection-check'
  hr();title('Native engine')
- line(doc.slot>=12?'Aircraft node preview over Bell Street. Flight probes and joints retain their original positions.':doc.slot<8?'Test the selected vehicle in Bell Street.':doc.slot>=8?'Inspect this vessel on its native water route.':'Compile a private Bell Street copy with this asset in place.')
+ line((doc.slot>=12&&doc.slot<20)?'Aircraft node preview over Bell Street. Flight probes and joints retain their original positions.':doc.slot>=20?'There is one '+doc.name+'. Every copy on every map is this one.':doc.slot<8?'Test the selected vehicle in Bell Street.':(doc.slot>=8&&doc.slot<20)?'Inspect this vessel on its native water route.':'Compile a private Bell Street copy with this asset in place.')
+ if(doc.slot>=20){
+ const go=btn('Drive it',()=>native('play'),a,true);go.id='driveVehicle';const keep=btn('Save for every map',()=>save());keep.id='saveVehicle'
+ btn('Put the original back',async()=>{if(await mayLeave()){open(await api('reset-vehicle',doc.slot));status('The original '+doc.name+' is back on every map')}})
+ line('Drive it opens a short test street with this vehicle at the kerb, saved or not.');return
+ }
  const select=el('select','');select.className='wide';select.innerHTML=[1280,1600,1920,3840].map(n=>'<option value="'+n+'">'+n+' × '+n*9/16+'</option>').join('');select.value=width;select.onchange=()=>width=+select.value;a.append(select)
  if(doc.slot==null){
  let r=row(),input=el('input','');input.type='checkbox';input.checked=camMode;input.onchange=()=>camMode=input.checked;input.style.flex='none';input.style.width='auto';r.append(input,el('label','Use viewport perspective'))
@@ -325,11 +332,16 @@ async function native(mode){
  if(busy)return status('A native test is already running')
  busy=true;$('preview').disabled=true;status('Running native engine   ·   '+mode)
  try{
+ if(doc.slot>=20){await api('drive-vehicle',doc);return status('Drive ended')}
  let r=await api('run',{doc,mode,width,cam:mode==='tour'?null:camMode||mode==='compare'?vp.camera():null})
  if(mode==='play')return status('Play session ended');lastReport=r;report(r);status('Review saved   /   '+r.dir)
  }catch(e){modal('Native test failed').append(el('pre',e.message));status('Test failed. See native/run/profile.log')}
  finally{busy=false;$('preview').disabled=false}
 }
+let maker
+click('maps',()=>{
+ maker=mapMaker(modal('Map maker'),{api,status,first:maker?.map,openMaster:async name=>{$('modal').close();if(await mayLeave()){open(openMaster(name));mode=6;detail()}},openVehicle:async slot=>{$('modal').close();if(await mayLeave())open(await api('load',{type:'fleet',id:slot}))}})
+})
 click('plan',()=>{
  const visibleBefore=new Set(hidden),selectionBefore=new Set(sel),oldView=$('view').value
  $('select').click()
@@ -489,7 +501,34 @@ async function init(){
  }
  if(!initial.smoke)await vp.settled()
  await capture(doc.name+'-Studio')
- if(initial.smoke){
+ // Draw a small town with the mouse, exactly as a person would.
+async function mapSmoke(){
+ $('maps').click();await sleep(80);const body=$('body'),board=body.querySelector('#drawing'),press=id=>body.querySelector('#'+id).click()
+ press('mapNew');await sleep(40)
+ const go=(type,x,z,button=0)=>{const [clientX,clientY]=maker.at(x,z);board['onpointer'+type]({clientX,clientY,button,pointerId:1,preventDefault(){}})}
+ const drag=(a,b)=>{go('down',...a);for(let i=1;i<=6;i++)go('move',a[0]+(b[0]-a[0])*i/6,a[1]+(b[1]-a[1])*i/6);go('up',...b)}
+ drag([-51,0],[51,0]);drag([0,-51],[0,51]);maker.fit()
+ if(Object.keys(maker.map.roads).length!==13||maker.map.roads['0,0'].links!==15)throw Error('Map maker roads')
+ maker.choose('Building');go('move',-20,-12);go('down',-20,-12);go('up',-20,-12);if(maker.map.buildings.length!==1)throw Error('Map maker building')
+ press('fill');const full=maker.map.buildings.length;if(full<15)throw Error('Map maker filling')
+ press('mapUndo');if(maker.map.buildings.length!==1)throw Error('Map maker undo');press('mapRedo');if(maker.map.buildings.length!==full)throw Error('Map maker redo')
+ maker.choose('Vehicle');go('down',-30,4);go('up',-30,4);maker.choose('Crossing');go('down',34,0);go('up',34,0);maker.choose('Bus stop');go('down',0,34);go('up',0,34)
+ maker.choose('Object');go('move',-12,6.5);go('down',-12,6.5);go('up',-12,6.5)
+ if(maker.map.cars.length!==1||maker.map.objects.length!==1||maker.map.roads['2,0'].piece!=='Zebra crossing'||maker.map.roads['0,2'].piece!=='Bus stop')throw Error('Map maker details')
+ maker.choose('Select');const b=maker.map.buildings[3],f=[[0,1],[1,0],[0,-1],[-1,0]][b.turn];go('down',b.x-f[0]*5,b.z-f[1]*5);go('up',b.x-f[0]*5,b.z-f[1]*5)
+ if(!body.querySelector('#mapEditMaster'))throw Error('Map maker settings')
+ await capture('Map-maker')
+ go('down',17,0);go('up',17,0);body.querySelector('#mapFields button').click();await sleep(60);if(doc.masterFor!=='Road straight'||!$('makeCentre'))throw Error('Edit a road master')
+ const lines=doc.blocks.length;$('makeCentre').value='None';$('makeCentre').onchange();if(doc.blocks.length>=lines)throw Error('Change a road master')
+ changed=false;$('maps').click();await sleep(60);if(maker.map.buildings.length!==full)throw Error('Map kept while editing a master');const go2=(t,x,z)=>{const [clientX,clientY]=maker.at(x,z);$('body').querySelector('#drawing')['onpointer'+t]({clientX,clientY,button:0,pointerId:1})}
+ {const c=maker.map.cars[0];maker.choose('Select');go2('down',c.x,c.z);go2('up',c.x,c.z);const e=$('body').querySelector('#mapEditVehicle');if(!e)throw Error('Map vehicle settings');e.click();await sleep(120)
+ if(doc.slot!==20+c.design||doc.blocks.length<100)throw Error('Edit a map vehicle');await capture('Map-vehicle');$('maps').click();await sleep(60)}
+ maker.choose('Erase');go2('down',34,0);go2('up',34,0);if(maker.map.roads['2,0'])throw Error('Map maker erase');$('modal').close();await sleep(40)
+ if($('modal').classList.contains('mapping'))throw Error('Map maker closing')
+}
+if(initial.smoke&&initial.mapsOnly){await mapSmoke();await api('complete',{maps:true,results})}
+else if(initial.smoke){
+ await mapSmoke()
  // Make tab: build, change, undo, swap a flat wall, furnish and measure.
  const press=id=>{const b=$(id);if(!b||b.disabled)throw Error('Make tab: '+id);b.click()},choose=(id,v)=>{const f=$(id);if(!f)throw Error('Make tab: '+id);f.value=v;f.onchange()}
  const showMake=()=>{sel.clear();mode=6;redraw();$('view').value='Orbit';vp.frame(doc.blocks,'Orbit')},kind=n=>{if($('makeAnother'))$('makeAnother').click();$('makeKind').children[n].click()}
@@ -590,7 +629,7 @@ function selectBox(label,items,current,root=$('detail')){
  return select
 }
 function advanced(a,chosen,where,box){
- if(doc.slot>=12){line('This aircraft uses a fixed mesh. Use Inspect to edit its existing nodes.');return}
+ if((doc.slot>=12&&doc.slot<20)){line('This aircraft uses a fixed mesh. Use Inspect to edit its existing nodes.');return}
  const id=chosen[0]?.instance,recipe=doc.recipes?.[id],partList=Object.keys(forms)
  title('Component library')
  const actions=row()
@@ -701,7 +740,7 @@ function diagnostics(){
  for(const [key,ids] of Object.entries(qa.issues))if(ids.length)btn('Select '+key+'   /   '+ids.length,()=>{sel=new Set(ids);$('modal').close();redraw();vp.frame(picked())},root)
  const r=el('div','');r.className='row';root.append(r)
  for(let [op,name] of [['repair','Remove exact duplicates'],['optimise','Merge adjacent blocks']]){
- if(doc.slot>=12||!doc.blocks.length)break
+ if((doc.slot>=12&&doc.slot<20)||!doc.blocks.length)break
  const out=transact(doc,[{op,where:{}}]).doc,delta=doc.blocks.length-out.blocks.length
  btn(name+'   ·   '+delta+' fewer',()=>{$('modal').close();apply({op,where:{}});sel.clear();redraw()},r,true).disabled=!delta
  }

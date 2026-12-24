@@ -160,6 +160,10 @@ const crates=item("this week's stock",(f,{seed=1})=>{
  const box=(x,y,z,w,h,d,k)=>{const c=[0xb08a5c,0xa57f52,0xbb9668][k%3];f.b(x,y,z,w,h,d,c|plastered,wood);f.b(x,y+h,z,.07,.006,d,0xd8c79c|satin,wood);f.b(x,y+h*.35,z-d/2-.004,w*.5,h*.34,.008,[0xe9e3d3,0xc9342f,0x2f5f8f][k%3]|satin,wood);f.b(x,y+h*.45,z-d/2-.0095,w*.36,.03,.005,ink,wood)}
  box(-.24,0,0,.46,.4,.44,seed);box(.25,0,.02,.44,.34,.42,seed+1);box(-.2,.4+.006,.02,.42,.36,.4,seed+2);box(.25,.34+.006,.02,.38,.3,.36,seed);box(-.21,.766+.006,.02,.34,.28,.32,seed+1)
 })
+const beacon=recipe('beacon',true,f=>{
+ f.b(0,0,0,.227,.31,.229,0x18232a,4);for(let j=0;j<7;j++)f.b(0,.31+j*.313,0,.106,.313,.107,j%2?0xefe9d8:0x18232a,4)
+ f.b(0,2.501,0,.207,.082,.212,0x18232a,4);f.b(0,2.583,0,.3,.17,.3,0xffb737,32775);f.b(0,2.753,0,.2,.08,.2,0xffb737,7)
+})
 const O=(group,label,fn,o={},place='wall',x={})=>({group,label,draw:fn,options:o,place,...x})
 export const objects={
  sofa:O('Living','Sofa',flip((f,o)=>bell.sofa(f,o.seats??3,o.c??accent((o.seed??0)+11))),{seats:3},'wall',{front:.7,range:{seats:[2,4,1]}}),
@@ -195,7 +199,7 @@ export const objects={
  phonebox:O('Street','Telephone box',f=>bell.phone(f),{},'centre'),postbox:O('Street','Post box',f=>bell.postBox(f),{},'centre'),
  bench:O('Street','Street bench',f=>bell.bench(f),{},'centre'),lantern:O('Street','Street lantern',f=>bell.lantern(f),{},'centre'),
  bins:O('Street','Wheelie bin',(f,o)=>bell.refuse(f,true,o.c??0x365444),{},'centre'),cycles:O('Street','Cycle stand',f=>bell.cycles(f),{},'centre'),
- shelter:O('Street','Bus shelter',f=>bell.shelter(f),{},'centre'),tree:O('Street','Street tree',(f,o)=>bell.tree(f,o.seed??1,1),{},'centre')
+ shelter:O('Street','Bus shelter',f=>bell.shelter(f),{},'centre'),beacon:O('Street','Belisha beacon',beacon,{},'centre'),litter:O('Street','Litter bin',f=>bell.refuse(f,false,0),{},'centre'),tree:O('Street','Street tree',(f,o)=>bell.tree(f,o.seed??1,1),{},'centre')
 }
 const sizes=new Map()
 export function extent(key,o={}){

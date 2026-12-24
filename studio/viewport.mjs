@@ -1,3 +1,4 @@
+import {vehiclePaint} from './maps.mjs'
 import {displayBlock} from './rig-space.mjs'
 import {liveCanvas} from './live-canvas.mjs'
 import {shade,gridTexture,occupancy} from './light.mjs'
@@ -127,9 +128,9 @@ export function viewport(el,choose,move){
  })
  if(native()&&v==='Orbit'&&bs===doc.blocks&&!solo.classList.contains('on')&&!el.closest('dialog')){
  if(doc.slot!=null){
- const angle=doc.slot>=12?[.8,.47,-.94]:[.66,.38,1.02]
+ const angle=(doc.slot>=12&&doc.slot<20)?[.8,.47,-.94]:[.66,.38,1.02]
  const dist=size/Math.min(1,el.clientWidth/el.clientHeight/1.45)
- aim(add(c,angle.map(v=>v*dist)),c,doc.slot>=12?.49:.37)
+ aim(add(c,angle.map(v=>v*dist)),c,(doc.slot>=12&&doc.slot<20)?.49:.37)
  }else if(doc.owner===63001)aim([-20.6,5.1,5.65],[-24.5,6.6,-10.4],Math.max(.5,.47/aspect))
  else if((doc.plot??doc.owner)>=63000&&(doc.plot??doc.owner)<63034){
  const centre=add(doc.origin,c)
@@ -166,7 +167,7 @@ export function viewport(el,choose,move){
  sun.target.position.fromArray(c);sun.position.fromArray(c).addScaledVector(new T.Vector3(1.6,mode==='Sunset'?.72:2.9,1.4),scale)
  sun.shadow.normalBias=.001*scale;Object.assign(sun.shadow.camera,{left:-scale,right:scale,bottom:-scale,top:scale,near:.01,far:6*scale});sun.shadow.camera.updateProjectionMatrix()
  sun.color.set(mode==='Sunset'?0xff9c58:mode==='Night'?0x799aff:0xfff1dc);hemi.intensity=mode==='Night'?.4:mode==='Sunset'?1:1.76
- if(d.slot>=12){
+ if((d.slot>=12&&d.slot<20)){
  window.studio('air',d).then(({pos,colors,part,ix})=>{
  if(stamp!==generation)return
  const geo=new T.BufferGeometry(),shown=[];
@@ -180,7 +181,7 @@ export function viewport(el,choose,move){
  const field=mode==='Voxel AO'&&d.slot==null||mode==='Voxel AO'&&d.slot<12?occupancy(rows,clip.constant):null
  fieldTexture=field?gridTexture(T,field):null
  const groups=new Map()
- for(let b of d.slot>=12?[]:rows){
+ for(let b of (d.slot>=12&&d.slot<20)?[]:rows){
  const key=[b.taper||0,b.mat,b.rake||0,b.finish||0,b.wear||0].join('/')
  if(!groups.has(key))groups.set(key,[])
  groups.get(key).push(b)
@@ -200,7 +201,7 @@ export function viewport(el,choose,move){
  const displayed=native()?displayBlock(b,d.slot):b
  const matrix=new T.Matrix4().makeScale(...displayed.s);if(b.rake)matrix.elements[4]=b.rake*b.s[1]
  matrix.setPosition(...displayed.p);mesh.setMatrixAt(j,matrix)
- let color=b.color==='#000000'&&d.slot<8?['#242d39','#dc3040','#eeeeef','#33a1a5','#477bad','#d8ddd7','#f05b20','#637983'][d.slot]:b.color
+ let color=b.color==='#000000'&&(d.slot<8||d.slot>=20)?['#242d39','#dc3040','#eeeeef','#33a1a5','#477bad','#d8ddd7','#f05b20','#637983',...Array(12),...vehiclePaint][d.slot]:b.color
  mesh.setColorAt(j,new T.Color(selected.has(b.id)?'#41ffcd':mode==='Material'?palette[mat]:color))
  })
  scene.add(mesh);meshes.push(mesh)

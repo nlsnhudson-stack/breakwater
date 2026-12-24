@@ -33,7 +33,7 @@ static bool valid(const Command& cmd){
  return true;
 }
 static int apply(const Command& cmd,bool remember){
- if(!valid(cmd)||(remember&&(replay||numEdits>=8192)))return 0;
+ if(!valid(cmd)||(remember&&(replay||numEdits>=maxEdits())))return 0;
  int owner=int(cmd.energy);
  auto r=rows(owner);
  for(int i=r.first;i<r.end;i++)if(removed[i])return 0;
@@ -72,7 +72,7 @@ static bool driverData(int row,V& foot,V& dir,int& kind,U& colour){
  return true;
 }
 static int findDriver(V eye,float& best){
- if(streetMode||replay||numEdits>=8192)return -1;
+ if(streetMode||replay||numEdits>=maxEdits())return -1;
  int result=-1;
  for(int row=0;row<O::parked;row++){
   auto& bay=O::parkingBays[row];
@@ -109,7 +109,7 @@ static bool takeDriver(int row){
  return r.first&&apply({simTick,-13,boxes[r.first].p,{},0,float(owner),0},true)!=0;
 }
 static bool release(int row,V point,float inward){
- if(streetMode||replay||numEdits>8190||inward<.45f||row<londonBase||row>=streetFirst)return false;
+ if(streetMode||replay||numEdits>maxEdits()-2||inward<.45f||row<londonBase||row>=streetFirst)return false;
  const auto& b=boxes[row];
  int owner=b.group/100;
  auto r=rows(owner);

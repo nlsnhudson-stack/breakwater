@@ -60,7 +60,7 @@ void Builder::cityWindows(){
    }
    if(bus){
     box(panel,centre,b-.19f,s*w,length,.28f,.051f,coach?0x214472:0xefe5cf);
-    text(panel,coach?"COAST LINK":"HAVEN CITY",centre,b-.19f,s*(w+.042f),.04f,coach?white:0x176060,s);
+    text(panel,coach?"COAST LINK":mapMode||opt("--studio-fleet")?"LONDON BUS":"HAVEN CITY",centre,b-.19f,s*(w+.042f),.04f,coach?white:0x176060,s);
     if(s<0)for(int i=0;i<2;i++){
      float x=split+.33f+.58f*i;
      box(door,x,1.34f,-w,.572f,2.058f,.085f,trim,3);

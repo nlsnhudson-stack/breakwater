@@ -6,8 +6,9 @@ import {bellDoors,hingeBell,hang} from './doors.mjs'
 import {roomDoor,styles,front,back,lining,window as sash,head,masonry,door as entrance,shopfront,bay,balcony,cornice,cornices,heads,windows as windowKinds,lightGlass} from './facades.mjs'
 import {objects,rooms,arrange,furnished,extent,sides} from './furnish.mjs'
 import {tower,looks,towerLimits} from './tower.mjs'
+import {road,roadPieces,roadDefaults,normalRoad} from './roads.mjs'
 export const flats='Del Boy flats'
-export {looks,styles,objects,rooms,sides,heads,cornices,windowKinds,extent,arrange}
+export {roadPieces,looks,styles,objects,rooms,sides,heads,cornices,windowKinds,extent,arrange}
 const shops=['Pub','Bakery','Florist','Office','Library','Chemist','Market','Cafe','Barber','Cinema','Records','Chippy']
 // Each style borrows a Bell Street carcass: party walls, stairs, floors, roof.
 const carcass={'Victorian terrace':'Terrace','Georgian townhouse':'Townhouse','Edwardian villa':'Semi','Interwar semi':'Semi',Cottage:'Terrace',Farmhouse:'Detached','Mansion block':'Flat','Council flats':'Flat','Shop parade':'Bakery','Office block':'Office'}
@@ -40,6 +41,7 @@ export function defaults(kind,name){
  if(kind==='Facade')return {kind,style:name,width:styles[name].shop?8:6.5,floors:2,height:2.92,ground:styles[name].shop?3.57:2.92,seed:7,scheme:styles[name].scheme,door:styles[name].centre?'Centre':'Right',title:styles[name].shop?'Bell Cafe':''}
  if(kind==='Room')return {kind,room:name,width:4.4,depth:4,height:2.7,seed:7,shell:true,doorSide:'Back',windowSide:'Front'}
  if(kind==='Object'){const def=objects[name];return {kind,object:name,seed:7,...def.options}}
+ if(kind==='Road')return roadDefaults(name)
  throw Error('Unknown construction kind')
 }
 
@@ -186,6 +188,7 @@ function building(spec,report){
 
 export function normal(input){
  if(input.kind==='Handmade')return {kind:'Handmade'} // a master made from chosen blocks
+ if(input.kind==='Road')return normalRoad(input)
  const first=input.style??input.room??input.object
  const kind=choice(input.kind,'construction kind',['Building','Facade','Room','Object'])
  if(kind==='Building')choice(first,'building style',buildingStyles)
@@ -217,6 +220,7 @@ export function construct(input){
  if(spec.kind==='Handmade')return {spec,blocks:[],rooms:[],doors:{doors:0,moved:0,left:0}}
  let rows
  if(spec.kind==='Building')rows=building(spec,report)
+ else if(spec.kind==='Road')rows=draw(f=>road(f,spec))
  else if(spec.kind==='Facade')rows=draw(f=>{
   let y=0
   for(let level=0;level<spec.floors;level++){const h=level?spec.height:spec.ground;front(f.owner(0,level).sub(0,y,0),{style:spec.style,w:spec.width,h:h,level,levels:spec.floors,C:palette(spec.scheme),seed:spec.seed,door:spec.door,shop:styles[spec.style].shop&&!level?{title:spec.title,door:spec.door,awning:spec.seed%2===1}:undefined});y+=h}

@@ -48,6 +48,8 @@ static int prefix(int* a,int n){
 int ownerCount;
 U cityHash;
 int sourceCount,streetFirst;
+// Rows below this have London's own roof shapes and signs.
+int detailRows=4143488;
 #ifdef LONDON_BOROUGHS
 constexpr int londonCapacity=8000000;
 int londonBase,londonRows,londonLots;
@@ -61,20 +63,35 @@ constexpr int londonCapacity=0;
 #endif
 U streetHash,merseyHash,skiptonHash;
 int havenFirstRow,skiptonFirst;
-static U mapIdentity(){return merseyMode?merseyHash:skiptonMode?skiptonHash:streetMode?streetHash:cityHash;}
-static int districtAt(float z){return z< -6000?3:z>6020?2:z>4900?1:0;}
+// A save belongs to one map, exactly as it was drawn.
+static U worldHash;static char worldName[32];
+static U mapIdentity(){return mapMode?worldHash:merseyMode?merseyHash:skiptonMode?skiptonHash:streetMode?streetHash:cityHash;}
+static int districtAt(float z){return mapMode?1:z< -6000?3:z>6020?2:z>4900?1:0;}
 static int activeDistrict(){return merseyMode?2:skiptonMode?3:streetMode?1:0;}
 static inline U facadeInk(const Box&);
 namespace HighStreet {void repaint();U taper(int);int extra();void append(int,V);int countHaven();void addHaven(int);}
 namespace StreetField {int layout(Box*);}
-inline bool streetView(V eye){return streetMode&&(eye.z>4928.f||skiptonMode);}
+inline bool streetView(V eye){return streetMode&&(eye.z>4928.f||skiptonMode||mapMode);}
 #if defined(LONDON_PLUS) && __has_include("streets.inc")
 #define STREET_KIT 1
 namespace Streets {int extra();void append();void draw();}
 namespace ClutterHouses {int extra();void append();}
 #endif
 #include "doors.inc"
+#include "worldmap.inc"
+static void indexCity(double t);
+// Nothing but the map. A few unused rows first, so that row 0 means "none".
+static void loadMap(){
+ double t=now();World::open();detailRows=0;
+ constexpr int blank=64;const int rows=HighStreet::extra();
+ boxes=make<Box>(blank+rows);
+ for(int i=0;i<blank;i++)boxes[i]={{0,-900,0},{.01f,.01f,.01f},0,0,16384};
+ streetFirst=blank;nbox=havenFirstRow=skiptonFirst=blank+rows;
+ HighStreet::append(streetFirst,streetOrigin);
+ indexCity(t);
+}
 void loadCity(){
+ if(mapMode){loadMap();return;}
  double t=now();H file=openf("london.bin");if(!valid(file))fail("london.bin missing");
  U bytes=GetFileSize(file,nullptr);
  if(bytes<150000000||bytes%sizeof(Box)||bytes>380000000)fail("Invalid London data");
@@ -109,6 +126,9 @@ void loadCity(){
   if(!remap[id])remap[id]=++last;
   b.group=remap[id]*100+b.group%100;
  }
+ indexCity(t);
+}
+static void indexCity(double t){
  removed=make<B>(nbox);
  ownerStart=make<int>(OWNER_MAX+1);gridStart=make<int>(GRID+1);pages=make<Page>(RP);
  int *temp=make<int>(GRID+1);
@@ -123,7 +143,7 @@ void loadCity(){
   U kind=b.flags&255,ink=(kind==0||kind==6||kind==7)?b.rgb&0x0fffffffu:b.rgb;
   digest=(digest^b.group^b.flags^ink^U(int(b.p.x*10))) * 16777619u;
   if(r>=streetFirst){
-   if(!(b.s.x>0&&b.s.y>0&&b.s.z>0&&(r>=skiptonFirst?b.p.z< -6000:b.p.z>4992)&&id<OWNER_MAX))fail("invalid street row");
+   if(!(b.s.x>0&&b.s.y>0&&b.s.z>0&&(mapMode||(r>=skiptonFirst?b.p.z< -6000:b.p.z>4992))&&id<OWNER_MAX))fail("invalid street row");
    digest=(digest^U(int(b.p.z*100))^U(int(b.s.y*1000))) * 16777619u;
   }
   #ifdef LONDON_BOROUGHS

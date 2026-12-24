@@ -6,7 +6,7 @@ app.setPath('userData',path.resolve(hidden?'cache/check':'cache/editor'))
 app.commandLine.appendSwitch('disable-background-timer-throttling')
 if(!hidden&&!app.requestSingleInstanceLock())app.quit()
 else app.whenReady().then(async()=>{
- const {openProject,loadMasters,saveMaster,usedBy,save,freshen,exportAsset,catalog,loadBell,slug,run,suites,plots,buildOn,originalOf}=await import('./store.mjs'),{openFleet,fleet,packFleet}=await import('./fleet.mjs')
+ const {openProject,loadMasters,saveMaster,usedBy,save,freshen,exportAsset,catalog,loadBell,slug,run,listMaps,loadMap,saveMap,playMap,lookMap,saveVehicle,resetVehicle,driveVehicle,suites,plots,buildOn,originalOf}=await import('./store.mjs'),{openFleet,fleet,packFleet}=await import('./fleet.mjs')
  const {NativeView}=await import('./native-view.mjs'),live=new NativeView()
  app.on('before-quit',()=>live.close())
  let win=new BrowserWindow({width:1540,height:948,minWidth:1090,minHeight:710,show:false,backgroundColor:'#17191e',title:'Breakwater Studio',webPreferences:{preload:path.join(__dirname,'preload.cjs'),contextIsolation:true,nodeIntegration:false,sandbox:true,backgroundThrottling:false}})
@@ -40,11 +40,19 @@ else app.whenReady().then(async()=>{
  case 'masters':return loadMasters()
  case 'save-master':return saveMaster(arg.master,arg.fresh)
  case 'used-by':return usedBy(arg)
- case 'init':return {masters:loadMasters(),livecheck,plots,catalog,fleet,suites,hidden,smoke:process.argv.includes('--smoke'),integration:process.argv.includes('--integration'),doc:docPath?openProject('projects/'+slug(docPath)+'.bwproject'):loadBell(livecheck?63001:63148)}
+ case 'init':return {masters:loadMasters(),livecheck,plots,catalog,fleet,suites,hidden,smoke:process.argv.includes('--smoke'),mapsOnly:process.argv.includes('--maps-only'),integration:process.argv.includes('--integration'),doc:docPath?openProject('projects/'+slug(docPath)+'.bwproject'):loadBell(livecheck?63001:63148)}
  case 'load':return arg.type==='bell'?loadBell(arg.id):arg.type==='fleet'?openFleet(arg.id):openProject('projects/'+slug(arg.id)+'.bwproject')
  case 'build':return buildOn(arg.plot,arg.spec,undefined,arg.link)
  case 'list':return fs.readdirSync('projects').filter(f=>f.endsWith('.bwproject')).map(f=>f.slice(0,-10))
  case 'save':return save(arg)
+ case 'maps':return listMaps()
+ case 'load-map':return loadMap(arg)
+ case 'save-map':return saveMap(arg)
+ case 'play-map':return playMap(arg)
+ case 'save-vehicle':return saveVehicle(arg)
+ case 'reset-vehicle':return resetVehicle(arg)
+ case 'drive-vehicle':return driveVehicle(arg)
+ case 'look-map':{live.close();const r=await lookMap(arg.map);return {...r,pic:r.pics[0]+'?'+Date.now(),street:r.pics[1]}}
  case 'components':return fs.existsSync('library/parts')?fs.readdirSync('library/parts').filter(x=>x.endsWith('.json')).map(x=>x.slice(0,-5)):[]
  case 'component':return read('library/parts/'+slug(arg)+'.json')
  case 'store-component':{
@@ -75,7 +83,7 @@ else app.whenReady().then(async()=>{
  return run(arg.doc,arg.mode,arg.cam,'editor',arg.width)}
  case 'capture':{
  const f='review/'+slug(arg)+'.png'
- if(hidden&&!process.argv.includes('--smoke')){
+ if(hidden&&(/^Map-/.test(arg)||!process.argv.includes('--smoke'))){
  // Wake the hidden compositor before reading the newly presented canvas.
  wc.invalidate()
  await wc.capturePage(undefined,{stayHidden:true,stayAwake:true})

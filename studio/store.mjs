@@ -1,7 +1,8 @@
 import {shipPacket} from './ship.mjs'
 import {renderCopy} from './surface-pack.mjs'
 import {excavate,tourData} from './ground.mjs'
-import {packFleet} from './fleet.mjs'
+import {packFleet,placeVehicles,saveVehicle,resetVehicle} from './fleet.mjs'
+export {saveVehicle,resetVehicle}
 import fs from 'node:fs'
 import path from 'node:path'
 import {execFile} from 'node:child_process'
@@ -11,6 +12,8 @@ import {lots} from './bell-recipes.mjs'
 import {axes,xyz,add,sub,bounds,check,project,transact,materials,vector} from './model.mjs'
 import {swung,turnBlock,doorGroups,bellDoors,hingeBell} from './doors.mjs'
 import {learn,masters,masterOf,fold,unfold} from './masters.mjs'
+import {checkMap,starting,bounds as bounds2,testDrive,mapVehicle} from './maps.mjs'
+import {packMap} from './mappack.mjs'
 const data=fs.readFileSync('assets/bell.bwpack'),count=data.readUInt32LE(),groups=new Map(),owners=[],keys=[],base=4+36*count
 for(let i=0;i<count;i++){
  const owner=Math.floor(data.readUInt32LE(32+36*i)/100)
@@ -188,6 +191,40 @@ export function save(d){
  fs.mkdirSync('projects/history',{recursive:true})
  if(fs.existsSync(f))fs.copyFileSync(f,'projects/history/'+d.name+'-'+Date.now()+'.bwproject')
  fs.writeFileSync(f+'.tmp',JSON.stringify(fold(d)));fs.renameSync(f+'.tmp',f);return f
+}
+// ---- Maps --------------------------------------------------------------------
+export const listMaps=()=>fs.existsSync('maps')?fs.readdirSync('maps').filter(f=>f.endsWith('.bwmap')).map(f=>f.slice(0,-6)):[]
+export const loadMap=name=>checkMap(JSON.parse(fs.readFileSync('maps/'+slug(name)+'.bwmap','utf8')))
+export function saveMap(m){
+ checkMap(m);const f='maps/'+slug(m.name)+'.bwmap'
+ fs.mkdirSync('maps/history',{recursive:true})
+ if(fs.existsSync(f))fs.copyFileSync(f,'maps/history/'+m.name+'-'+Date.now()+'.bwmap')
+ fs.writeFileSync(f+'.tmp',JSON.stringify(m));fs.renameSync(f+'.tmp',f);return f
+}
+// Drive a vehicle as it is on screen now, saved or not.
+export const driveVehicle=d=>playMap(testDrive(d.slot-mapVehicle),d)
+// Play a map. It loads alone, with no other town in memory.
+export async function playMap(m,vehicle){
+ const lock='native/run/studio.lock',f=fs.openSync(lock,'wx')
+ try{
+  const {data,report}=packMap(m);fs.writeFileSync('native/run/map.bwworld',data);placeVehicles('native/run')
+  if(vehicle)fs.writeFileSync('native/run/map-vehicle-'+(vehicle.slot-mapVehicle)+'.dat',packFleet(vehicle).out)
+  await promisify(execFile)(path.resolve('native/run/StudioFleet06.exe'),['--map'],{cwd:path.resolve('native/run')})
+  return report
+ }finally{fs.closeSync(f);fs.unlinkSync(lock)}
+}
+// A picture of a map from above and from the street, without playing it.
+export async function lookMap(m,tag='map'){
+ const lock='native/run/studio.lock',f=fs.openSync(lock,'wx')
+ try{
+  const {data,report}=packMap(m),dir='review/'+slug(tag)+'-'+Date.now();fs.mkdirSync(dir)
+  const b=bounds2(m),r=Math.min(150,Math.max(b.x1-b.x0,b.z1-b.z0)/2+10),[x,z]=[(b.x0+b.x1)/2,(b.z0+b.z1)/2],s=starting(m),h=1.7
+  fs.writeFileSync('native/run/map.bwworld',data);placeVehicles('native/run')
+  fs.writeFileSync('native/run/map.views',`map-above 0 ${x-r*.55} ${r*.75} ${z+r*.95} ${x} 0 ${z} .6\nmap-street 0 ${s.x} ${h} ${s.z} ${s.x+Math.sin(s.yaw)*20} ${h+1} ${s.z-Math.cos(s.yaw)*20} .6\n`)
+  await promisify(execFile)('powershell.exe',['-NoProfile','-ExecutionPolicy','Bypass','-File',path.resolve('native/Test-Native.ps1'),'-Name','StudioFleet06','-Label','studio','-Options','--map --map-shots','-Width','1600','-Height','900'],{windowsHide:true,timeout:200000})
+  const pics=['above','street'].map(k=>{png('map-'+k,dir+'/'+k+'.png');return dir+'/'+k+'.png'})
+  return {...report,dir,pics}
+ }finally{fs.closeSync(f);fs.unlinkSync(lock)}
 }
 export function png(name,to){
  const a=fs.readFileSync('native/run/bell-'+name+'.tga'),width=a.readUInt16LE(12),height=a.readUInt16LE(14),p=new PNG({width,height})

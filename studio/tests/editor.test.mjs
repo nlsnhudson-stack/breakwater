@@ -11,8 +11,8 @@ test('185 distinct owners preserve every byte',()=>{
  for(const c of catalog)assert.equal(compile(loadBell(c.owner)).equals(base),true,c.label)
 })
 test('every vehicle, vessel and aircraft keeps pristine geometry and metadata',()=>{
- assert.equal(fleet.length,20)
- for(const m of fleet)assert.equal(packFleet(openFleet(m.slot)).out.equals(fs.readFileSync(m.air?'native/run/planes.bin':'assets/'+m.file+'.dat')),true,m.label)
+ assert.equal(fleet.length,48)
+ for(const m of fleet)assert.equal(packFleet(openFleet(m.slot,true)).out.equals(fs.readFileSync(m.air?'native/run/planes.bin':'assets/'+m.file+'.dat')),true,m.label)
 })
 test('authored change maps to only its colour bytes',()=>{
  const v=transact(bench,[{op:'set',where:{id:bench.blocks[0].id},color:'#abcdef'}]).doc

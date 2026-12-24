@@ -5,6 +5,10 @@ namespace Terrain{bool hide(int,V);bool ignore(int);}
 #define LONDON_BOROUGHS 1
 constexpr V streetOrigin={0,0,5376};
 bool streetMode,merseyMode,skiptonMode;
+// A map made in Studio, on its own. Its streets use the engine's street rules
+// and Kingshaven's 28 vehicle designs.
+bool mapMode;
+inline bool cityFleet(){return merseyMode||mapMode;}
 constexpr V merseyOrigin={0,0,11264},skiptonOrigin={0,0,-13312};
 #include "city.inc"
 #if __has_include("streets.inc")
@@ -47,6 +51,7 @@ namespace StudioView {
 #include "london_boroughs.inc"
 #include "coach.inc"
 namespace Audio {void parkedFlash(V);}
+namespace Live {extern int motorChoice;}
 #include "actors.inc"
 void HighStreet::Courts::reserveParking(){
  for(auto& p:Actors::parking)Infill::mark(p.x*.001f,p.z*.001f,3.7f,3.7f,255);
@@ -669,9 +674,10 @@ void play(){
 #include "light_checks.inc"
 #include "door_checks.inc"
 #include "studio_view.inc"
+#include "world_checks.inc"
 extern "C" void mainCRTStartup(){
  initApp();double load=now();isTest=opt("--test")!=nullptr;
- StudioSurface::load();StudioShip::load();Jobs::init();screen();loadCity();Details::setup();ClutterHouses::prepare();Visibility06::prepare();Terrain::init();Phys::init();Actors::init();if(!Render::init())fail("renderer");Type::init();Coach::init();Coach::Street::init();Live::Road::streetSetup();Live::londonCarSeeds();if(!Flight::init())fail("Aircraft data");Audio::init();Flight::reset();Holiday::reset(false);
+ StudioSurface::load();StudioShip::load();Jobs::init();screen();mapMode=opt("--map")!=nullptr;loadCity();Details::setup();if(!mapMode)ClutterHouses::prepare();Visibility06::prepare();Terrain::init();Phys::init();Actors::init();if(!Render::init())fail("renderer");Type::init();Coach::init();Coach::Street::init();Live::Road::streetSetup();Live::londonCarSeeds();if(!Flight::init())fail("Aircraft data");Audio::init();Flight::reset();Holiday::reset(false);
  if(opt("--split"))toggleSplit();
  logline("READY load_ms %.2f",1000*(now()-load));
 #ifdef TEST_NATIVE06
@@ -751,6 +757,7 @@ extern "C" void mainCRTStartup(){
  else if(opt("--studio-fleet")){
   BellQA::start();
   for(auto& t:Coach::Street::fleet)Coach::Street::Cells::prepare(Coach::streetType(t.kind));
+  for(int i=0;i<Cars06::merseyModels;i++)Coach::Street::Cells::prepare(18+i);
   for(int i=0;i<4;i++)Actors::MarineKit::craft(Actors::MarineKit::first+i);
  }
  else if(opt("--studio-shot")&&opt("--studio-ship=")){
@@ -781,6 +788,9 @@ extern "C" void mainCRTStartup(){
    FleetQA::waitFrames(3);BellQA::frame(c,"impact");FleetQA::waitFrames(40);BellQA::frame(c,"damage");
   }else{Menu::act(Menu::SUNSET);BellQA::frame(c,"evening");}
  }
+ else if(opt("--map-check"))BellQA::mapCheck();
+ else if(opt("--map-cars"))BellQA::mapCars();
+ else if(opt("--map-shots"))BellQA::mapShots();
  else if(opt("--studio-tour")){
   BellQA::start();Menu::act(Menu::DAY);
   H f=openf("tour.dat");int count;

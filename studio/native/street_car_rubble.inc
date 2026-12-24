@@ -234,7 +234,7 @@ static float streetPlough(const Command& cmd,bool* pushed,float& damage,V& point
  if(!hits.n||!confirmed)return 1;
  // No new impulses can be saved at capacity. Only an actual load can
  // block the wheels. Never change a resting body without a journal entry.
- if(!replay&&numEdits>=8192)return load>0?0.f:1.f;
+ if(!replay&&numEdits>=maxEdits())return load>0?0.f:1.f;
  if(pushed)*pushed=true;
  float packed=clamp(blockedArea/(1.8f*width),0,1)*smooth(.18f,1.3f,load/weight);
  float resistance=(momentum+load*(.43f+1.72f*packed))/(weight+load);

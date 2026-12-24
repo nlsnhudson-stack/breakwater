@@ -11,6 +11,9 @@
 /native/assets/**/*.bin
 /native/assets/coach.bin
 /projects/history/
+/maps/history/
+/library/masters/history/
+/library/vehicles/history/
 /projects/*.bwpack
 /projects/*.dat
 /review/*

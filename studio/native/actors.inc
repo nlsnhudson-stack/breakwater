@@ -337,6 +337,7 @@ static int firstCar(){return streetMode?nRoad:0;}
 static int endCars(){return streetMode?nRoad+streetCars:nCars;}
 static int endAgents(){return streetMode?nRoad+streetCars:nAgents;}
 static int drivenStreetCar(){
+ if(mapMode){int i=nRoad+Live::motorChoice-9;return i>=nRoad&&i<nRoad+streetCars&&states[i].hidden?i:-1;}
  if(streetMode)for(int i=nRoad;i<nRoad+streetCars;i++)if(states[i].hidden)return i;
  return -1;
 }
@@ -443,7 +444,7 @@ void reset(){
  if(streetInstalled&&states)for(int j=0;j<streetCars;j++)
   seeds[nRoad+j]={0,parking[j].kind,parking[j].rgb,U(j)*2654435761u,0};
  merseyStored=streetStored=streetInstalled=false;
- streetCars=skiptonMode?0:merseyMode?Cars06::merseySlots:8;
+ streetCars=skiptonMode?0:cityFleet()?Cars06::merseySlots:8;
  vehicles=people=nNear=incidentCursor=0;riding=londonDriver=-1;clockTime=0;
  memset(danger,0,sizeof(danger));memset(suspended,0,sizeof(suspended));
  if(!states)return;

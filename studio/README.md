@@ -40,6 +40,31 @@ The saved project **Four towers** shows it: one Del Boy flats master, four names
 
 Masters are kept in `library/masters`, with older versions in its `history` folder. Send that folder along when you give a project to somebody else. `node studio.mjs masters` lists them.
 
+## Maps
+
+**Map maker** draws a new town from masters. It has nothing to do with the old London: a map loads by itself.
+
+- **Road** is drawn square by square, 17 m a side. Bends, junctions, crossroads and dead ends join up by themselves. **Crossing** and **Bus stop** go on straight squares.
+- **Building** places a master along the road. **Fill every free plot** does a whole street from the masters you tick. **Object** places street furniture and **Vehicle** parks one at the kerb.
+- **Select** changes one copy (colours, name, front) or opens its master. Change the master and every copy on every map follows.
+- Traffic and people follow whatever roads you draw. Nothing has to be set up.
+- **Play this map** starts it. **Show it in 3D** takes a picture from above and one from the street.
+- In play, **M** lists all 28 vehicles: pick one to get in. **Z** has the tools and the aircraft, which start in the air on the way in to the town. Each map has its own saved game.
+
+Maps are kept in `maps`, with older versions in its `history` folder. A map holds up to 3,000 buildings and 16 million blocks. The file stores each different building once. In play every copy still takes its own memory, about 75 bytes a block: a town of 1,984 buildings took 1.3 GB. Maps are flat for now, with no hills or water.
+
+## Vehicles on maps
+
+There are 28 vehicles, and one of each. Every London bus on every map is the same London bus. They are in **Fleet**, marked MAP, or select a parked one on a map and choose **Edit this vehicle**.
+
+- **Test → Save for every map** makes your version the one all maps use. **Put the original back** undoes that. Older versions stay in `library/vehicles/history`.
+- **Test → Drive it** opens a short test street with the vehicle at the kerb, saved or not. Press E to get in.
+- On a map a vehicle goes through what it hits. Each thing it breaks costs some speed. A light car notices a wall more than a bus does, and with the throttle down nothing stops it dead or throws it back.
+- Vehicles that are hit are shunted out of the way, through a wall if need be. Panels, glass and wheels come off, engines catch fire, and enough damage finishes a vehicle.
+- Editing changes a vehicle's shape and colours. Its weight, power and wheel positions stay as they are.
+
+Bell Street keeps its own, heavier handling.
+
 ## Doors
 
 - Walk up to a door and press **E** to open or shut it, or **X** on a controller. The second player uses **;**.

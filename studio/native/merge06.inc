@@ -10,7 +10,7 @@ struct Run {int first,count;Box merged;};
 static Run* runs; static int runN,mergedRows; static int* rowRun; // row -> run+1
 static bool enabled=true;
 static bool mergeable(const Box&b){
- return b.p.z<4900.f&&!(b.flags&(512|8192|1024|2048|16384)) && b.group>=100;
+ return !mapMode&&b.p.z<4900.f&&!(b.flags&(512|8192|1024|2048|16384)) && b.group>=100;
 }
 static bool adjacent(const Box&a,const Box&b,int axis){
  if(a.rgb!=b.rgb||a.flags!=b.flags||a.group!=b.group)return false;

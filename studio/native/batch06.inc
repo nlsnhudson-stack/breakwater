@@ -23,7 +23,7 @@ static void select06(int start,int end){
    #ifdef LONDON_PLUS
    if(dist<155*155&&!(m.rgb&0x04000000u)&&!parts[k].paint){
     int row=parts[k].src;
-    if(row<Details::Joinery06::limit&&Details::Joinery06::roles[row])batch.dress[batch.details++]=B(k-begin);
+    if(Details::Joinery06::roles&&row<Details::Joinery06::limit&&Details::Joinery06::roles[row])batch.dress[batch.details++]=B(k-begin);
    }
    #endif
   }

@@ -8,7 +8,7 @@ static bool valid(const Command& c){
   dot(c.d,c.d)==0&&len(c.p-all[c.mode].hinge)<4;
 }
 static int apply(const Command& c,bool remember){
- if(!valid(c)||(remember&&(replay||numEdits>=8192)))return 0;
+ if(!valid(c)||(remember&&(replay||numEdits>=maxEdits())))return 0;
  Door& d=all[c.mode];bool shut=c.energy>.5f;
  if(d.now==shut||broken(d))return 0;
  for(int i=0;i<nBusy;i++)if(busy[i]==c.mode){settle(i);break;}

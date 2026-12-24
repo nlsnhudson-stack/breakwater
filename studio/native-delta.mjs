@@ -1,3 +1,4 @@
+import {vehiclePaint} from './maps.mjs'
 import {compile,streetLimit} from './store.mjs'
 import {packFleet} from './fleet.mjs'
 import {packAir} from './air.mjs'
@@ -50,12 +51,15 @@ export function streetDelta(base,prev,next){
  return out.subarray(0,offset)
 }
 
+// The preview has eight stands for road vehicles. A map vehicle borrows the
+// first, with its own paint written in where the design leaves it open.
+const painted=doc=>({...doc,blocks:doc.blocks.map(b=>b.color==='#000000'?{...b,color:vehiclePaint[doc.slot-20]}:b)})
 export function rigData(doc){
  const slot=doc.slot
- if(!Number.isInteger(slot)||slot<0||slot>=20)throw Error('Unknown rig')
+ if(!Number.isInteger(slot)||slot<0||slot>=48)throw Error('Unknown rig')
  check(doc)
- const pack=slot>=12?packAir(doc,'vertices'):packFleet(doc).out,stride=slot<8?60:32
- return {slot,stride,pack,n:pack.length/stride,floor:bounds(doc.blocks).lo[1]}
+ const road=slot>=20,pack=slot>=12&&!road?packAir(doc,'vertices'):packFleet(road?painted(doc):doc).out,stride=slot<8||road?60:32
+ return {slot:road?0:slot,stride,pack,n:pack.length/stride,floor:bounds(doc.blocks).lo[1]}
 }
 // Coalesce adjacent changes so large wing nodes need one vertex-buffer write.
 export function rigDelta(prev,next){

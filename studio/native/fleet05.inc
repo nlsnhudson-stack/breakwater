@@ -90,7 +90,10 @@ bool launch06(int who,int model,bool alongside,const Origin* target=nullptr){
  if(slot.exists&&book.count>=retained){notice("Aircraft limit reached    /    Previous flights kept");return false;}
  State a={};
  auto& other=opposite(slot);
- Bind use(a);startBody(model);a.pilot=who+1;a.livery=(&slot==&second);
+ Bind use(a);const int startWas=startMode;if(mapMode)startMode=2;startBody(model);startMode=startWas;a.pilot=who+1;
+ // A Studio map has no airport. Come in over the town, already flying.
+ if(mapMode){a.p=streetOrigin+World::head.start+V{0,95,560};a.v=V{0,0,-1}*mx(len(a.v),speed(model)*.5f);a.yaw=a.pitch=a.bank=0;}
+a.livery=(&slot==&second);
  if(target){
   a.p=target->player.eye;a.yaw=target->player.yaw;a.pitch=target->player.pitch;
   a.bank=target->bank;a.v=target->velocity;

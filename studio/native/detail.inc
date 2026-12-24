@@ -12,6 +12,7 @@ inline bool rotated(int row){return row>=4235047&&row<7451288&&index&&index[row-
 inline Pose& pose(int row){return poses[index[row-4235047]-1];}
 #include "facade06.inc"
 void setup(){
+ if(mapMode)return;
  H f=openf("detail.bin");if(!valid(f))fail("detail.bin missing");
  auto take=[&](void* p,int n){if(!get(f,p,n))fail("detail read");};
  U header[6];take(header,24);

@@ -1,11 +1,12 @@
 // The Make tab: whole buildings, facades, furnished rooms and single objects,
 // all from one settings object that can be changed again later.
-import {defaults,limits,normal,buildingStyles,originals,styles,rooms,objects,schemeNames,sides,fitWall,colours,doorways,flats,looks} from './construct.mjs'
+import {roadPieces,defaults,limits,normal,buildingStyles,originals,styles,rooms,objects,schemeNames,sides,fitWall,colours,doorways,flats,looks} from './construct.mjs'
+import {centreLines,edgeLines,lampChoices} from './roads.mjs'
 import {relief,grade,standard} from './relief.mjs'
 import {bounds} from './model.mjs'
 import {masters,masterOf,ownKeys,specOf} from './masters.mjs'
-const kinds=['Building','Facade','Room','Object'],names={Building:buildingStyles,Facade:Object.keys(styles),Room:Object.keys(rooms),Object:Object.keys(objects)}
-const pick={Building:'style',Facade:'style',Room:'room',Object:'object'}
+const kinds=['Building','Facade','Room','Object'],names={Building:buildingStyles,Facade:Object.keys(styles),Room:Object.keys(rooms),Object:Object.keys(objects),Road:Object.keys(roadPieces)}
+const pick={Building:'style',Facade:'style',Room:'room',Object:'object',Road:'piece'}
 const ownNames={look:'front',scheme:'colours',title:'name',floors:'floors'}
 const labels={w:'Width / m',h:'Height / m',seats:'Seats',levels:'Shelves',size:'Size / m',wide:'Bays'}
 // A linked copy about to be added: which master, and its own settings.
@@ -55,7 +56,7 @@ export function builderPanel(root,{doc,chosen,plots,apply,build,status,library})
   title('Master: '+master);line('Everything in this project is part of the master. Save it and every linked copy follows the next time its project opens.')
   button('Save the master','masterSave',()=>library.update(),true);root.append(el('hr'))
  }
- title(link?(current?'Linked copy of ':'New copy of ')+link.master:current?'Edit '+(spec.style??spec.room??objects[spec.object].label).toLowerCase():'Make something new')
+ title(link?(current?'Linked copy of ':'New copy of ')+link.master:current?'Edit '+(spec.style??spec.room??spec.piece??objects[spec.object].label).toLowerCase():'Make something new')
  if(link&&current){
   line('The master decides how it is built. '+(own.length?'This copy has its own '+own.map(k=>ownNames[k]).join(', ').replace(/, ([^,]*)$/,' and $1')+'. ':'')+'Hand edits stay with this copy.')
   button('Edit the master','masterEdit',()=>library.open(link.master));button('Unlink this copy','masterUnlink',()=>{apply({op:'unlink',instance:current.instance},true)})
@@ -70,13 +71,14 @@ export function builderPanel(root,{doc,chosen,plots,apply,build,status,library})
   select('Master','makeMaster',masters().map(m=>m.name),link.master,v=>{stock={master:v,own:{}};redraw()})
   button('Edit the master','masterEdit',()=>library.open(link.master))
  }}else{
- const key=pick[spec.kind],choices=spec.kind==='Object'?names.Object.map(k=>[k,objects[k].group+' · '+objects[k].label]).sort((a,b)=>a[1].localeCompare(b[1])):names[spec.kind]
+ if(spec.kind==='Road')line('A square of road, 17 m a side. Maps put these together. Changing this master changes every road square that uses it.')
+ else{const key=pick[spec.kind],choices=spec.kind==='Object'?names.Object.map(k=>[k,objects[k].group+' · '+objects[k].label]).sort((a,b)=>a[1].localeCompare(b[1])):names[spec.kind]
  select(spec.kind==='Object'?'Object':spec.kind==='Room'?'Room':'Style','makeStyle',choices,spec[key],v=>{
   const next=defaults(spec.kind,v)
   // Keep whatever still makes sense when only the style changes.
   if(current&&spec.kind!=='Object'){next.seed=spec.seed;if(spec.kind==='Room')Object.assign(next,{width:spec.width,depth:spec.depth,height:spec.height,shell:spec.shell,doorSide:spec.doorSide,windowSide:spec.windowSide});else{const m=spec.kind==='Building'?limits(v,next.interior).width:[4,30];next.width=Math.min(m[1],Math.max(m[0],spec.width))}}
   change({},next)
- })
+ })}
  }
  if(spec.kind==='Building'||spec.kind==='Facade'){
   const m=spec.kind==='Building'?limits(spec.style,spec.interior):{width:[4,30],floors:[1,12]}
@@ -92,13 +94,19 @@ export function builderPanel(root,{doc,chosen,plots,apply,build,status,library})
    if((spec.style===flats||styles[spec.style].shop)&&may('title')){const i=el('input');i.id='makeTitle';i.maxLength=18;i.value=spec.title;i.onchange=()=>change({title:i.value});root.append(el('label',spec.style===flats?'Name over the entrance':'Shop name'),i)}
   }
   if(spec.kind==='Building'&&may('interior'))select('Inside','makeInterior',(originals.includes(spec.style)?['Bell Street','Empty']:spec.style===flats?['Furnished','Empty']:['Furnished','Bell Street','Empty']).map(v=>[v,{Furnished:'New furnished rooms','Bell Street':'Original Bell Street rooms',Empty:'Empty shell'}[v]]),spec.interior,v=>change({interior:v}))
- }else if(link){}else if(spec.kind==='Room'){
+ }else if(link){}else if(spec.kind==='Road'){
+  select('Centre line','makeCentre',centreLines,spec.centre,v=>change({centre:v}));if(roadPieces[spec.piece].open.length===2)select('Lines along the kerb','makeEdge',edgeLines,spec.edge,v=>change({edge:v}))
+  select('Street lamps','makeLamps',lampChoices,spec.lamps,v=>change({lamps:v}))
+  if(spec.piece==='Straight')select('Trees','makeTrees',[['yes','A tree on each side'],['no','None']],spec.trees?'yes':'no',v=>change({trees:v==='yes'}))
+  for(const [k,t] of [['surface','Road surface'],['paving','Pavement'],['kerb','Kerb stones']]){const i=Object.assign(el('input'),{type:'color',id:'make-'+k,value:'#'+spec[k].toString(16).padStart(6,'0')});i.onchange=()=>change({[k]:parseInt(i.value.slice(1),16)});root.append(el('label',t),i)}
+  line('Lamps, trees and shelters are masters of their own. They appear on the map, not here.')
+ }else if(spec.kind==='Room'){
   number('Width in metres','makeWidth',spec.width,[1.5,20],v=>change({width:v}));number('Depth in metres','makeDepth',spec.depth,[1.5,20],v=>change({depth:v}));number('Height in metres','makeHeight',spec.height,[2.3,5],v=>change({height:v}))
   select('Door wall','makeDoor',sides,spec.doorSide,v=>change({doorSide:v}));select('Window wall','makeWindow',[...sides,'None'],spec.windowSide,v=>change({windowSide:v}))
   select('Walls','makeShell',[['yes','Build the walls and floor'],['no','Furniture and finishes only']],spec.shell?'yes':'no',v=>change({shell:v==='yes'}))
  }else for(const [k,range] of Object.entries(objects[spec.object].range??{}))number(labels[k]??k,'make-'+k,spec[k],range,v=>change({[k]:v}))
  if(!link){const mix=el('div');mix.className='row';const seed=Object.assign(el('input'),{type:'number',id:'makeSeed',min:0,max:9999,step:1,value:spec.seed});seed.onchange=()=>change({seed:seed.valueAsNumber})
- const next=el('button','Try another');next.id='makeNext';next.onclick=()=>change({seed:(spec.seed+1)%10000});mix.append(seed,next);root.append(el('label','Variation   /   windows, curtains, furniture and layout'),mix)}
+ const next=el('button','Try another');next.id='makeNext';next.onclick=()=>change({seed:(spec.seed+1)%10000});mix.append(seed,next);root.append(el('label',spec.kind==='Road'?'Variation   /   kerb stones and covers':'Variation   /   windows, curtains, furniture and layout'),mix)}
  if(current&&!link&&!master)keep('Save as a master','Copies of a master follow it when it changes, and take almost no room in a saved project.',{instance:current.instance})
  if(current)button('Make something else','makeAnother',()=>{active=undefined;apply(null)})
  if(current)return measure(root,{doc,chosen,line,title,button})

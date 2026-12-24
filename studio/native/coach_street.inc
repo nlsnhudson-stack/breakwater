@@ -351,7 +351,7 @@ void Builder::windows(){
    box(Roof,0,2.393f,w*s,2*l-.34f,.557f,.087f);
    box(Roof,-.58f,2.396f,(w+.052f)*s,5.44f,.482f,.022f,0x183557,3);
    box(Roof,-.58f,2.622f,(w+.067f)*s,5.44f,.034f,.016f,white,3);
-   text(Roof,Cars06::mersey(t.kind)?"HAVEN CITY":"CITY EXPRESS",-.58f,2.39f,(w+.071f)*s,.066f,white,s);
+   text(Roof,Cars06::mersey(t.kind)?(mapMode||opt("--studio-fleet")?"LONDON BUS":"HAVEN CITY"):"CITY EXPRESS",-.58f,2.39f,(w+.071f)*s,.066f,white,s);
    box(Roof,0,3.89f,s*side,l*2-.157f,.327f,.122f);
   }
  }
@@ -467,7 +467,24 @@ void Cells::prepare(int type){
  if(type>=18){
   auto& t=plan(Cars06::merseyFirst+type-18);
   int base=18+Cars06::design(t.kind);
-  if(base==type){Builder b={t,type};b.body();}
+  if(base==type){
+   Builder b={t,type};b.body();auto& items=bank[type].source;char name[48];
+   if(opt("--studio-fleet")){
+    sprintf(name,"motor-%d.dat",type-18);H f=openf(name,true);
+    if(!put(f,items.v,60*items.n))fail("Vehicle export");closef(f);
+   }else if(mapMode){
+    // A vehicle changed in Studio. Every copy on the map shares it.
+    sprintf(name,"map-vehicle-%d.dat",type-18);H f=openf(name);
+    if(valid(f)){
+     int n=GetFileSize(f,nullptr)/60;if(n<=0||n>8192)fail("Car size");items.need(n);items.n=n;
+     if(!get(f,items.v,60*n))fail("Vehicle import");closef(f);
+     auto& shell=shells[type];shell.available=0;for(auto& zone:shell.zone)zone.n=0;
+     for(int i=0;i<n;i++){auto& s=items[i];if(U(s.zone)>=24)fail("Car zone");
+      shell.zone[s.zone].add({s.p,s.bounds(),s.ink});shell.available|=1u<<s.zone;}
+     logline("MAP VEHICLE design=%d parts=%d",type-18,n);
+    }
+   }
+  }
   else{
    // Identical cars share the immutable source only. Each gets its own
    // list of remaining blocks and can diverge on the very first cut.
@@ -521,7 +538,7 @@ static int drawType(U kind){
 static void init(){
  using namespace Render::GPU;
  for(auto& t:fleet)uploadModel(streetType(t.kind));
- if(merseyMode){
+ if(cityFleet()){
   for(int i=0;i<Cars06::merseyModels;i++)uploadModel(18+i);
   for(int i=Cars06::merseyModels;i<Cars06::merseySlots;i++)Cells::prepare(18+i);
  }

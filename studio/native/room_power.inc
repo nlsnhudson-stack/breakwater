@@ -99,7 +99,7 @@ static int lampCasters(V p,float reach,float below,Draw* out,int cap){
   Draw q={b.p,b.s*.5f,b.rgb,b.flags,0,0};
   #ifdef LONDON_PLUS
   if(Details::rotated(r)){auto& a=Details::pose(r);q.h=a.h;q.yaw=a.yaw;q.tilt=a.tilt;}
-  else if(r<4143488)q.mat|=Details::tapers[r];
+  else if(r<detailRows)q.mat|=Details::tapers[r];
   else if(r>=streetFirst||(londonBase&&r>=londonBase))q.mat|=HighStreet::taper(r);
   #endif
   q.rgb&=0xffffffu;out[n++]=q;

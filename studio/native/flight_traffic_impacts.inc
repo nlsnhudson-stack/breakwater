@@ -113,7 +113,7 @@ struct Pass {
    if(severity>1.4f)Road::hitHull({{{},at},local,h.t,0,0,h.group,false},mn(60,severity));
    Road::transfer(v,after,at-foot);Road::setMotion(after);
   }else{
-   if(numEdits<8185&&(severity>1.4f||!damage.count))
+   if(numEdits<maxEdits()-7&&(severity>1.4f||!damage.count))
     execute({simTick,-100-id,local,-h.normal,clamp(.32f*severity,.1f,10),0,2},true);
    auto& target=Actors::states[id];
    if(streetMode)Road::bump(target,after,dot(cross(at-foot,change),{0,-1,0})*.08f);

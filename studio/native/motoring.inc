@@ -4,7 +4,7 @@
 namespace Road {
 constexpr int choices=9;
 static_assert(choices+Cars06::merseySlots<=256&&Coach::modelCount<=256);
-static int choiceCount(){return merseyMode?choices+Cars06::merseySlots:choices;}
+static int choiceCount(){return cityFleet()?choices+Cars06::merseySlots:choices;}
 // Collision mass only. Engine output on a clear road, tyre forces and
 // gear limits stay the same. Replay captures powered sweeps in mode 4.
 constexpr float funMass=3.75f;
@@ -87,6 +87,8 @@ static bool streetRubble(const Phys::Rigid& b);
 static bool streetNearRubble(V foot,float yaw);
 static int nextRubbleStrike;
 static float drivePower,rubbleWork;
+// Vehicles on a Studio map go through what they hit, see streetDriveStep.
+static bool ploughing(){return mapMode&&funCarMode;}
 static int workTick,workDirection;
 struct Contact {V toward,point;int car=-1,row=-1;U flags=4096;};
 static Contact sweep;
@@ -392,7 +394,7 @@ float motorPush(const Command& cmd,bool* pushed){
   return false;
  });
  if(!hits.n)return 1;
- if(london&&!replay&&numEdits>=8192)return 0;
+ if(london&&!replay&&numEdits>=maxEdits())return 0;
  // Share momentum across the whole contacting row, independent of order.
  // Ground friction and wedging in a pile can absorb the remaining speed.
  float loss=(momentum+(loaded?mn(.34f,speed*.085f):.54f)*load)/(vehicle+load);
@@ -428,7 +430,7 @@ int motorAdvance(V foot,V& motion,float dt){
  if(!loose&&(!streetMode||!Road::streetNearRubble(foot,user.yaw)))return 1;
  // At the save limit, a nearby pile is not necessarily in our path.
  // Bell can still query a separating sweep without changing the world.
- bool bell=streetMode&&foot.z>4992.f;
+ bool bell=streetMode&&(mapMode||foot.z>4992.f);
  if(replay){user.v=wheelState.tyres.lateral=0;return 0;}
  float speed=mn(100,len(motion)/dt);
  Command cmd={simTick,-8,foot,{motion.x,user.yaw,motion.z},speed,float(motorChoice)};
@@ -464,7 +466,7 @@ int motorAdvance(V foot,V& motion,float dt){
   Road::rubbleWork+=damage*damage;
   damage=mx(damage,mn(6.f,__builtin_sqrtf(Road::rubbleWork)));
  }
- if((bell||!streetMode)&&pushed&&damage>=2.46f&&simTick>=Road::nextRubbleStrike&&numEdits<8192){
+ if((bell||!streetMode)&&pushed&&damage>=2.46f&&simTick>=Road::nextRubbleStrike&&numEdits<maxEdits()){
   Road::rubbleWork=0;
   Road::nextRubbleStrike=simTick+8;
   float strike=mn(30.f,damage*1.65f)*(user.v<0?-1.f:1.f);
@@ -811,7 +813,7 @@ static V londonCrash(const Road::Contact& h,V velocity,V n,float inward,int pass
  bool fixed=h.row<0||h.row>=nbox||Phys::Patch::immune(h.row);
  float threshold=(post?8.2f:m==5?2.8f:light?3.7f:6.4f)/__builtin_sqrtf(root);
  float left=0,stress=inward;
- if(!fixed&&inward>threshold&&!replay&&numEdits<8185){
+ if(!fixed&&inward>threshold&&!replay&&numEdits<maxEdits()-7){
   // Smaller cuts after breakthrough pay only for additional material.
   float cap=post?.61f:pass?1.24f:light?1.94f:2.26f;
   float radius=mn(cap,.53f+.079f*inward*mn(1.6f,root));
@@ -827,7 +829,7 @@ static V londonCrash(const Road::Contact& h,V velocity,V n,float inward,int pass
   if(isTest&&opt("--london-drive"))
    logline("LONDON RAM row=%d inward=%.3f rows=%d work=%.3f posts=%d carry=%.3f",h.row,inward,loss.rows,loss.work,loss.posts,left);
  }
- if((!pass||!left)&&inward>2.5f&&!replay&&numEdits<8188){
+ if((!pass||!left)&&inward>2.5f&&!replay&&numEdits<maxEdits()-4){
   barrier06=h.flags;
   motorImpact(h.point,(user.v<0?-1.f:1.f)*mn(60.f,stress));
  }
@@ -899,7 +901,7 @@ static V londonChain(int first,int second,V v){
  using namespace Actors;
  auto& a=states[first];auto& b=states[second];
  V rel=b.p-a.p;rel.y=0;
- if(a.hidden||b.hidden||len(rel)<.1f||replay||numEdits>8184)return {};
+ if(a.hidden||b.hidden||len(rel)<.1f||replay||numEdits>maxEdits()-8)return {};
  V n=norm(rel),other=londonVelocity(b);
  float closing=dot(v-other,n);
  if(closing<.13f)return {};
@@ -958,7 +960,7 @@ static bool londonDriveStep(V& dx,float dt){
   float inward=mx(0,dot(velocity,n));
   V slide=velocity-n*inward;
   if(h.row>=0&&LondonParked::release(h.row,h.point,inward)){
-   if(inward>4.5f&&numEdits<8189)motorImpact(h.point,(user.v>=0?1.f:-1.f)*mn(50,inward));
+   if(inward>4.5f&&numEdits<maxEdits()-3)motorImpact(h.point,(user.v>=0?1.f:-1.f)*mn(50,inward));
    continue;
   }
   if(h.car>=0){
@@ -1012,7 +1014,7 @@ static bool londonDriveStep(V& dx,float dt){
    float shared=clamp(inward-closing*other/(own+other),0,inward);
    bool nudge=!Actors::dents[id].count&&closing>.12f;
    bool strike=closing>3.25f;
-   if((strike||nudge)&&!replay&&numEdits<8185){
+   if((strike||nudge)&&!replay&&numEdits<maxEdits()-7){
     V local=Actors::localHit(id,h.point);
     float delta=closing*own/(own+other);
     execute({simTick,-100-id,local,n,clamp(.32f*delta,.1f,10)},true);
@@ -1150,7 +1152,7 @@ Camera streetChase(float heading){
  float slip=atan2f(a.lateral,mx(7.f,ab(user.v)))*Road::smooth(3,12,user.v);
  float trail=heading+clamp(slip*.48f,-.26f,.26f);
  float bus=motorChoice==8?1.f:0.f;
- if(merseyMode){
+ if(cityFleet()){
   auto& car=Coach::Street::plan(Road::spec(motorChoice).mesh);
   bus=clamp(mx((car.l-2.48f)*.31f,(car.roof-1.81f)*.41f),0,1.15f);
  }
@@ -1213,7 +1215,7 @@ void motorRestore(){
  }
  // Input drives before the first post-load Actors::update. Prime the
  // collision list now, including the second seat's potential location.
- if(merseyMode&&streetMode&&Actors::streetInstalled){
+ if(cityFleet()&&streetMode&&Actors::streetInstalled){
   Actors::nNear=0;Actors::observer=user.eye;
   for(int j=0;j<Actors::streetCars;j++)Actors::neighbours[Actors::nNear++]=Actors::nRoad+j;
  }else if(!streetMode&&Actors::states){
@@ -1254,9 +1256,9 @@ bool motorRead(H file){
   U route=Actors::seeds[entry.id].route;
   auto& l=Actors::lanes[route];auto& a=entry.state;
   bool water=entry.id>=Actors::Passage::berth;
-  bool traffic=merseyMode&&entry.id>=Actors::nRoad&&entry.id<Actors::nRoad+Actors::streetCars;
-  float limit=traffic?HavenTraffic::travelLimit(entry.id-Actors::nRoad):water?Actors::Passage::lanes[Actors::Passage::boats[entry.id-Actors::Passage::berth].lane].length:Actors::routes[route].duration;
-  if(!(a.light<=l.nLights&&a.bay<=(water?3u:l.nBays)&&a.t>=0&&a.t<=limit&&Actors::sq(a.p)<2.8e8f&&
+  bool traffic=cityFleet()&&entry.id>=Actors::nRoad&&entry.id<Actors::nRoad+Actors::streetCars;
+  float limit=traffic&&mapMode?20000.f:traffic?HavenTraffic::travelLimit(entry.id-Actors::nRoad):water?Actors::Passage::lanes[Actors::Passage::boats[entry.id-Actors::Passage::berth].lane].length:Actors::routes[route].duration;
+  if(!(((mapMode&&traffic&&a.light<=World::head.lanes&&a.bay<8)||(a.light<=l.nLights&&a.bay<=(water?3u:l.nBays)))&&a.t>=0&&a.t<=limit&&Actors::sq(a.p)<2.8e8f&&
        Actors::sq(a.dir)<1.01f&&a.sign==1&&ab(a.speed)<200&&ab(a.cruise)<200&&ab(a.stamp)<110000&&ab(a.hold)<110000&&
        ab(a.check)<110000&&ab(a.dwell)<110000&&ab(a.stride)<1.e7f))return false;
  }

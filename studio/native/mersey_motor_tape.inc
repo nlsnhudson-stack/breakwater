@@ -21,7 +21,7 @@ static_assert(sizeof(Pose)==32&&bytes<9*1024*1024);
 static Track* ring;
 static B shade(float amount){return B(clamp(amount,0,1)*255.f+.5f);}
 static void record(){
- if(!merseyMode||!Actors::streetInstalled||Actors::streetCars!=slots){
+ if(!cityFleet()||!Actors::streetInstalled||Actors::streetCars!=slots){
   if(ring){
    auto& pair=ring->frames[simTick/2%pairs];
    (simTick&1?pair.odd:pair.tick)=-1;
@@ -47,7 +47,7 @@ static void record(){
  }
 }
 static void show(){
- if(!merseyMode||!ring||!Actors::streetInstalled||Actors::streetCars!=slots)return;
+ if(!cityFleet()||!ring||!Actors::streetInstalled||Actors::streetCars!=slots)return;
  auto& pair=ring->frames[simTick/2%pairs];
  bool odd=simTick&1;
  if((odd?pair.odd:pair.tick)!=simTick)return;

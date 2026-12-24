@@ -70,7 +70,7 @@ static void streetRide(float dt,V prior){
    V q=hit.local;
    float closing=(after.at(q,hit.zone).y-before.at(q,hit.zone).y)/dt;
    float blow=closing+.68f*ab(user.v);
-   if(pass<2&&blow>10.f&&closing>.08f&&!replay&&numEdits<8189){
+   if(pass<2&&blow>10.f&&closing>.08f&&!replay&&numEdits<maxEdits()-3){
     float chip=scoreLintel(hit,f*user.v+V{0,closing,0},blow,mass(t.mesh));
     hitHull(hit,blow*(user.v<0?-1.f:1.f));
     Audio::streetCarImpact(hit.contact.point,closing,ab(user.v),4u,mass(t.mesh));
