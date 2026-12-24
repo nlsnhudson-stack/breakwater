@@ -127,6 +127,13 @@ static void company(){
   auto& a=states[nRoad+stray];a.light=U(lane);a.t=t;a.bay=choice(stray,lane,a.stride);a.panic=a.dwell=a.cruise=0;a.p=s.p;a.dir=s.f;a.speed=l.speed*.7f;a.moving=true;return;
  }
 }
+// Something solid ahead, or nothing to drive on. A hill is neither.
+static bool blocked(int lane,float t,float h,float w){
+ const At a=sample(lane,t),b=sample(lane,t+1.15f);V p=b.p;const float run=mx(.3f,len(V{b.p.x-a.p.x,0,b.p.z-a.p.z})),rise=mn(.45f,ab(b.p.y-a.p.y)/run);
+ if(floorY(p+V{0,.27f+rise,0},.68f+rise)<p.y-.19f-rise*.5f)return true;
+ const float low=.27f+rise*1.5f;V half={ab(b.f.x)*1.12f+ab(b.f.z)*w,mx(.1f,(h-low)*.5f),ab(b.f.z)*1.12f+ab(b.f.x)*w};
+ return overlap(p+V{0,low+half.y,0},half);
+}
 static float reach(int slot){return Coach::Street::plan(merseyFirst+slot).l;}
 static void step(float dt){
  using namespace Actors;
@@ -146,7 +153,7 @@ static void step(float dt){
   if(a.light>=World::head.lanes){a.committed=false;a.cruise=0;continue;}
   cars[n++]=s;
   int hold=World::lanes[a.light].junction>=0?int(a.light):(a.bay&4)?follow(a.light,a.bay&3):-1;
-  if(hold>=0){auto& l=World::lanes[hold];if(l.junction>=0&&l.junction<junctions){++busy[l.junction][l.index];held[holds++]=l.junction;}}
+  if(hold>=0){auto& l=World::lanes[hold];if(l.junction>=0&&l.junction<junctions){++busy[l.junction][l.index&31u];held[holds++]=l.junction;}}
  }
  // Leave the middle free: go only when there is room on the far side.
  auto room=[&](int slot,int way){
@@ -186,13 +193,21 @@ static void step(float dt){
      }
     }
     clear=clear&&room(slot,next);
+    // Bit 5 of the index marks the road with the right of way: the main road,
+    // or traffic already going round. Everyone else looks along it first.
+    const bool major=ahead.index&32u;
+    if(clear&&!major)for(int j=0;j<n&&clear;j++)if(j!=c){
+     auto& o=states[nRoad+cars[j]];if(World::lanes[o.light].junction>=0||o.speed<.6f)continue;
+     const int way=follow(o.light,o.bay&3);if(way<0||World::lanes[way].junction!=ahead.junction||!(World::lanes[way].index&32u))continue;
+     if((ahead.conflicts>>(World::lanes[way].index&31u)&1u)&&World::lanes[o.light].length-o.t<5+o.speed*(1.1f+ahead.length/mx(4.f,ahead.speed)))clear=false;
+    }
     // Whoever has waited much longer goes first, if there is room for them.
     if(clear)for(int j=0;j<n;j++){
-     auto& o=states[nRoad+cars[j]];if(j==c||o.cruise<a.cruise+5||(o.bay&4))continue;
+     auto& o=states[nRoad+cars[j]];if(j==c||o.cruise<a.cruise+(major?25:5)||(o.bay&4))continue;
      int way=follow(o.light,o.bay&3);if(way<0||World::lanes[way].junction!=ahead.junction)continue;
-     if((ahead.conflicts>>World::lanes[way].index&1u)&&room(cars[j],way)){clear=false;break;}
+     if((ahead.conflicts>>(World::lanes[way].index&31u)&1u)&&room(cars[j],way)){clear=false;break;}
     }
-    if(clear){a.bay|=4;a.cruise=0;++busy[ahead.junction][ahead.index];held[holds++]=ahead.junction;}
+    if(clear){a.bay|=4;a.cruise=0;++busy[ahead.junction][ahead.index&31u];held[holds++]=ahead.junction;}
     else{limit(left-car.l-.4f,1,ahead.junction);if(a.speed<.3f)a.cruise=mn(a.cruise+dt,190);}
    }
   }
@@ -266,8 +281,7 @@ static void step(float dt){
   if(secondView)obstacle(Actors::guest-V{0,1.65f,0},a.dir,.39f,.38f,-2);
   if((simTick+slot)%8==0){
    float ahead=car.l+.22f+mn(2.1f,a.speed*.155f);
-   At front=ahead<left||next<0?sample(a.light,a.t+ahead):sample(next,ahead-left);
-   if(HavenTraffic::blocked(front.p,front.f,car.roof,car.w*.82f))a.hold=clockTime+.32f;
+   if(ahead<left||next<0?blocked(int(a.light),a.t+ahead,car.roof,car.w*.82f):blocked(next,ahead-left,car.roof,car.w*.82f))a.hold=clockTime+.32f;
   }
   if(a.hold>clockTime)target=0;
   reason.gap=gap;reason.pull=pull;

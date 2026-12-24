@@ -150,9 +150,12 @@ test('a flat wall becomes a detailed front of the same size, on any side',()=>{
  }
  assert.throws(()=>fitWall([{p:[0,3,0],s:[8,6,8]}],[],'Cottage'))
 })
+const {outdoor}=await import('../outdoors.mjs'),{town}=await import('../townthings.mjs')
 test('every room and object builds, and bad settings are refused',()=>{
  for(const r in rooms){const made=construct(defaults('Room',r));assert.deepEqual(made.rooms[0].lacks,[],r);assert.ok(made.rooms[0].reachable,r)}
- for(const o in objects)for(const end of [0,1]){const range=Object.fromEntries(Object.entries(objects[o].range??{}).map(([k,v])=>[k,v[end]])),b=bounds(construct({...defaults('Object',o),...range}).blocks);assert.ok(b.lo[1]>-.06&&b.s.every(v=>v>.01&&v<8),o)}
+ for(const o in objects)for(const end of [0,1]){const range=Object.fromEntries(Object.entries(objects[o].range??{}).map(([k,v])=>[k,v[end]])),b=bounds(construct({...defaults('Object',o),...range}).blocks);
+  // Trees, posts and gates are rooted in the ground, and may be large.
+  const outside=o in outdoor||o in town;assert.ok(b.lo[1]>(outside?-.5:-.06)&&b.s.every(v=>v>.01&&v<(outside?31:8)),o)}
  for(const bad of [{kind:'Building',style:'Castle'},{kind:'Building',style:'Cottage',width:90},{kind:'Room',room:'Bedroom',seed:1.5},{kind:'Object',object:'sofa',seats:40},{kind:'Facade',style:'Cottage',width:'8'}])assert.throws(()=>normal(bad),JSON.stringify(bad))
 })
 test('the Make tab only uses code that also runs in the editor window',()=>{

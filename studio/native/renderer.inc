@@ -700,6 +700,8 @@ void main(){
  bool gradeStrip=wideData.w<.5&&material==2&&abs(sizing.z-.096)<.0006&&
                   min(halfBox.x,halfBox.y)<.16&&max(halfBox.x,halfBox.y)>5.;
  if(wideData.w<.5&&material==2&&normalV.y>.82&&(world.y<.42||gradeStrip))radius=0.;
+ // Sheets of land and lengths of road on a map lie edge to edge.
+ if(wideData.w>.5&&material<=2&&(code&4096u)!=0u)radius=0.;
  float footprint=max(max(fwidth(uv.x),fwidth(uv.y)),.0001);
  float fine=1.-smoothstep(.011,.065,footprint);
  float detail=1.-smoothstep(81.,213.,dist);
@@ -1144,7 +1146,9 @@ void main(){
  if(detail>.01&&material!=5){float grain=noise(uv*vec2(13.7,17.3)+colour.rg*11.);
   dye*=1.+detail*(grain-.5)*.14; roughness=clamp(roughness+(grain-.5)*.08*detail,.075,.99);}
  }
- vec3 baseNormal=roadLip?vec3(0.,1.,0.):normalV;
+ // The hairline steps between sheets of land are not cliffs.
+ bool landLip=wideData.w>.5&&(code&4096u)!=0u&&abs(normalV.y)<.5;if(landLip)n=vec3(0.,1.,0.);
+ vec3 baseNormal=roadLip||landLip?vec3(0.,1.,0.):normalV;
  float ao=dist<60.?occupancyAO(world,baseNormal,roadLip?vec3(1.,0.,0.):along.xyz):1.;
  ao=mix(1.,ao,1.-smoothstep(38.,60.,dist));
  float nl=clamp(dot(n,sun),0.,1.);
@@ -1432,7 +1436,7 @@ void main(){
  int k=order[gl_VertexID%9],i=gl_VertexID/9;
  float dist=distance(eye,root.xyz);
  float fade=1.-(i<8?smoothstep(48.,74.,dist):i<23?smoothstep(34.,51.,dist):smoothstep(15.,26.,dist));
- bool flower=i>=49&&species.y>=2.5;
+ bool flower=i>=49&&species.y>=2.5&&species.y<5.5;
  vec2 key=vec2(species.x*47.,float(flower?48:i));
  float a=hash(key+7.),b=hash(key+12.),c=hash(key+39.);
  float angle=species.x*6.2831853+key.y*2.39996;
@@ -1451,6 +1455,12 @@ void main(){
  vec3 base=mix(vec3(.077,.139,.028),vec3(.181,.238,.067),species.x);
  vec3 light=mix(vec3(.198,.361,.062),vec3(.443,.462,.142),species.x);
  pigment=mix(base,light,tip*.89)*(.62+.47*c);
+ if(species.y>5.5){ // standing corn, barley and rape
+  bool rape=species.y>7.5;
+  vec3 stalk=rape?vec3(.16,.25,.07):species.y>6.5?vec3(.42,.38,.17):vec3(.47,.33,.12);
+  vec3 ear=rape?vec3(.86,.72,.05):species.y>6.5?vec3(.66,.60,.31):vec3(.74,.53,.21);
+  pigment=mix(stalk,ear,rape?smoothstep(.5,.9,tip):smoothstep(.3,.95,tip))*(.7+.42*c);
+ }
  if(flower){
   float turn=angle+float(i)*2.0944;
   vec2 axis=vec2(cos(turn),sin(turn));

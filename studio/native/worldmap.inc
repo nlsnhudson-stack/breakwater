@@ -29,7 +29,7 @@ static void open(){
  if(size<sizeof(Head)||size>1500000000u)fail("Map size");
  data=make<B>(size);if(!get(f,data,size))fail("Read map");closef(f);
  head=*(const Head*)data;
- if(head.magic!=magic||head.version!=2||!head.rows||head.rows>most||!head.places||head.places>200000||head.parts>head.places||
+ if(head.magic!=magic||head.version!=2||!head.rows||head.rows>most||!head.places||head.places>600000||head.parts>head.places||
     head.lanes>100000||head.points>10000000||head.parked>2000||head.walks>200000)fail("Map header");
  head.name[31]=0;memcpy(worldName,head.name,32);worldHash=2166136261u;
  for(U i=0;i+4<=size;i+=4)worldHash=(worldHash^*(const U*)(data+i))*16777619u;
@@ -53,7 +53,7 @@ static void open(){
  if(rows!=head.rows||doors!=head.doors||pairs!=head.pairs)fail("Map totals");
  for(U i=0;i<head.lanes;i++){
   auto& l=lanes[i];
-  if(l.count<2||Q(l.first)+l.count>head.points||!(l.length>.1f&&l.length<20000)||l.index>31||l.junction>=int(head.junctions))fail("Map lane");
+  if(l.count<2||Q(l.first)+l.count>head.points||!(l.length>.1f&&l.length<20000)||l.index>63||l.junction>=int(head.junctions))fail("Map lane");
   for(int n:l.next)if(n>=int(head.lanes))fail("Map lane link");
  }
 }
@@ -66,7 +66,26 @@ static void span(int i,float& low,float& high){
  if(!i){low=high=0;return;}
  auto& a=places[i-1];auto& t=turnedParts[4*a.part+(a.owner>>30)];const float z=Copies::list[i].move.z;low=t.low+z;high=t.high+z;
 }
-static U taper(int row){const auto& c=Copies::of(row);return c.roof?c.roof[row-c.first]:0;}
+static U taper(int row){const auto& c=Copies::of(row);const U q=c.roof?c.roof[row-c.first]:0;return !c.add&&q>>31?0:q;}
+// Ground can stand at any angle. Its word holds a heading and a gradient. A
+// smooth kerb is only for show, and what you stand on is drawn by something
+// else: bit 30 marks a block nobody sees, bit 29 one nobody can touch.
+constexpr U Posed=0x80000000u,Unseen=0x40000000u,Untouched=0x20000000u;
+static U poseOf(const Copies::Copy& c,int k){const U q=!c.add&&c.roof?c.roof[k]:0;return q>>31?q:0;}
+static U pose(int row){const auto& c=Copies::of(row);return poseOf(c,row-c.first);}
+// The top of a sheet of land at one spot on it: sheets are tilted to the hill.
+static float topAt(int row,float x,float z){
+ const auto b=boxes[row];const float top=b.p.y+.5f*b.s.y;const U q=pose(row);if(!(q>>31)||(q&16383u))return top;
+ const float t=float(int(((q>>14)&32767u)<<17)>>17)*(1.f/8192.f),lean=b.rgb&0x08000000u?float(int(b.flags)>>16)*(1.f/8192.f):0.f;
+ return top+clamp(x-b.p.x,-.5f*b.s.x,.5f*b.s.x)*(sinf(t)/cosf(t))-clamp(z-b.p.z,-.5f*b.s.z,.5f*b.s.z)*(sinf(lean)/cosf(lean));
+}
+static float yawOf(U q){return float(q&16383u)*(6.2831853f/16384.f);}
+static float tiltOf(U q){return float(int(((q>>14)&32767u)<<17)>>17)*(1.f/8192.f);}
+// How far a turned block reaches from its middle along x, y and z.
+static V poseReach(const Box& b,U q){
+ const V h=b.s*.5f;const float y=yawOf(q),t=tiltOf(q),cy=ab(cosf(y)),sy=ab(sinf(y)),ct=ab(cosf(t)),st=ab(sinf(t)),lean=b.rgb&0x08000000u?ab(float(int(b.flags)>>16))*(1.f/8192.f):0;
+ const float z=h.z+lean*h.y,up=h.y+lean*h.z;return {cy*(ct*h.x+st*up)+sy*z,st*h.x+ct*up,sy*(ct*h.x+st*up)+cy*z};
+}
 static int item(int row){const auto& c=Copies::of(row);if(!c.key)return 0;int k=c.key[row-c.first]&~indoorBit;return k>0?k-1+c.first:0;}
 // Out of sight from the street, unless through a window or a hole.
 static bool indoors(int row){const auto& c=Copies::of(row);return c.key&&(c.key[row-c.first]&indoorBit);}
@@ -78,7 +97,10 @@ static const Turned& turnPart(U part,U turn){
   Box& b=out[k];b=src[k];if(turn){b.p=turned(b.p,turn);if(turn&1){float w=b.s.x;b.s.x=b.s.z;b.s.z=w;}}
   if(!(b.s.x>0&&b.s.y>0&&b.s.z>0))fail("Map block");
   if((b.group>=100)!=(t.owners!=0)||(key[k]&~indoorBit)>int(t.rows))fail("Map block owner");
-  if(U q=roof[k]){if(!caps)caps=make<U>(t.rows);caps[k]=turn&1?(q&65535)|((q>>24)<<16)|((q&0xff0000)<<8):q;}
+  if(U q=roof[k];q&&!t.owners&&q>>31){
+   if(turn)fail("Map ground turned");
+   if(!caps)caps=make<U>(t.rows);caps[k]=q;const V h=poseReach(b,q);v.low=mn(v.low,b.p.z-h.z);v.high=mx(v.high,b.p.z+h.z);
+  }else if(q){if(!caps)caps=make<U>(t.rows);caps[k]=turn&1?(q&65535)|((q>>24)<<16)|((q&0xff0000)<<8):q;}
   v.low=mn(v.low,b.p.z-.5f*b.s.z);v.high=mx(v.high,b.p.z+.5f*b.s.z);
  }
  v.roof=caps;v.src=out;return v;

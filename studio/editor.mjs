@@ -5,6 +5,7 @@ import {builderPanel} from './builder-panel.mjs'
 import {learn,newMaster,openMaster,masterFrom,outdated} from './masters.mjs'
 import {floorPlan} from './plan.mjs'
 import {mapMaker} from './mapmaker.mjs'
+import {newMap,drawRoad} from './maps.mjs'
 import {vehiclePanel} from './vehicle-panel.mjs'
 import {setMade,madeVehicles,mapVehicle} from './maps.mjs'
 import {inspect,calibration} from './quality.mjs'
@@ -523,6 +524,23 @@ async function mapSmoke(){
  press('mapNew');await sleep(40)
  const go=(type,x,z,button=0)=>{const [clientX,clientY]=maker.at(x,z);board['onpointer'+type]({clientX,clientY,button,pointerId:1,preventDefault(){}})}
  const drag=(a,b)=>{go('down',...a);for(let i=1;i<=6;i++)go('move',a[0]+(b[0]-a[0])*i/6,a[1]+(b[1]-a[1])*i/6);go('up',...b)}
+ // Free roads: a street, a side road joined to it, a roundabout, a hill, a house.
+ {const click=(x,z)=>{go('move',x,z);go('down',x,z);go('up',x,z)},line=(...p)=>{for(const q of p)click(...q);click(...p.at(-1))},ways=()=>maker.map.ways
+  maker.choose('Road');line([-90,0],[0,4],[90,0]);if(ways()?.length!==1||ways()[0].pts.length!==3)throw Error('Draw a free road')
+  line([0,70],[40,2]);if(ways().length!==2||ways()[0].pts.length!==4||ways()[1].pts[1].x!==ways()[0].pts[2].x)throw Error('Join a free road')
+  maker.choose('Building');click(-40,-14);if(maker.map.buildings.length!==1)throw Error('A building beside a free road: '+body.querySelector('#planmsg').textContent)
+  maker.choose('Vehicle');click(-60,3);if(maker.map.cars.length!==1||!Number.isFinite(maker.map.cars[0].yaw))throw Error('Park beside a free road')
+  maker.choose('Roundabout');click(90,0);if(ways().length!==3||ways()[0].pts.at(-1).x>76)throw Error('Roundabout')
+  maker.choose('Hill');drag([-60,90],[0,90]);if(maker.map.hills?.length!==1||Math.abs(maker.map.hills[0].rx-60)>1)throw Error('Hill')
+  maker.choose('Select');const p={...ways()[1].pts[0]};click(20,36);drag([p.x,p.z],[p.x-12,p.z+8]);if(Math.abs(ways()[1].pts[0].x-p.x+12)>1)throw Error('Move a road')
+  press('mapUndo');if(ways()[1].pts[0].x!==p.x)throw Error('Undo a road');press('mapRedo')
+  // Land: a field and a car park that share an edge, a corner moved, the check for unused ground.
+  maker.choose('Area');const lots=()=>maker.map.areas,use=n=>[...body.querySelectorAll('#stock button')].find(b=>b.textContent===n).click()
+  use('Wheat');line([-90,20],[-20,20],[-20,60],[-90,60]);use('Car park');line([-20,60],[-20,95],[-90,95],[-90,60]);if(lots()?.length!==2||lots()[0].use!=='Wheat'||lots()[1].pts.length!==4)throw Error('Draw areas')
+  maker.choose('Select');drag([-20,60],[-14,64]);if(lots().filter(a=>a.pts.some(p=>p.x===-14&&p.z===64)).length!==2)throw Error('Move a shared corner');press('mapSpare');if(!body.querySelector('#planmsg').textContent.includes('no use'))throw Error('Unused land');press('mapSpare')
+  maker.fit();await sleep(60);await capture('Map-roads')
+  if(body.querySelector('#mapPlay').disabled)throw Error('Play a map of free roads')}
+ {const m=newMap('Squares');drawRoad(m,[[0,0],[1,0]]);maker.use(m);maker.choose('Road')}
  drag([-51,0],[51,0]);drag([0,-51],[0,51]);maker.fit()
  if(Object.keys(maker.map.roads).length!==13||maker.map.roads['0,0'].links!==15)throw Error('Map maker roads')
  maker.choose('Building');go('move',-20,-12);go('down',-20,-12);go('up',-20,-12);if(maker.map.buildings.length!==1)throw Error('Map maker building')

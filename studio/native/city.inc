@@ -9,6 +9,10 @@ Page *pages;U *renderRows;int renderCount;
 inline int rc(float p){int v=fl(p/32.f)+RC/2;return v<0?0:v>=RC?RC-1:v;}
 inline int pageOf(V p){return int(clamp(fl(p.z/32.f)+RZ/2,0,RZ-1))*RC+rc(p.x);}
 inline V ext(Box b){V h=b.s*.5f;float k=(int(b.flags)>>16)*(1.f/4096.f);if(k>=2)h.x+=ab(k-4)*h.z;else h.z+=ab(k)*h.x;return h;}
+namespace World {static float topAt(int row,float x,float z);}
+extern bool mapMode;
+// A sheet of land lies tilted on its hill. Its box is only roughly where it is.
+static bool onLand(int r,V p,V h){const float e=World::topAt(r,p.x,p.z);return p.y-h.y<=e+.0002f&&p.y+h.y>=e-1.1f;}
 template<class F> void query(V p,V h,F fn){
  int x0=cell(p.x-h.x),z0=cellZ(p.z-h.z),x1=cell(p.x+h.x),z1=cellZ(p.z+h.z);
  for(int z=z0;z<=z1;z++)for(int x=x0;x<=x1;x++){
@@ -16,8 +20,10 @@ template<class F> void query(V p,V h,F fn){
   for(int i=gridStart[g],end=gridStart[g+1];i<end;i++){
    int r=gridRows[i];if(removed[r])continue;
    const Box& b=boxes[r];
-   if(ab(b.p.y-p.y)>b.s.y*.5f+h.y||ab(b.p.x-p.x)>h.x+.5f*b.s.x||ab(b.p.z-p.z)>h.z+.5f*b.s.z)continue;
+   const bool land=mapMode&&(b.flags&4096u);
+   if(ab(b.p.y-p.y)>b.s.y*.5f+h.y+(land?.45f:0.f)||ab(b.p.x-p.x)>h.x+.5f*b.s.x||ab(b.p.z-p.z)>h.z+.5f*b.s.z)continue;
    if((x>x0&&cell(b.p.x-.5f*b.s.x)<x)||(z>z0&&cellZ(b.p.z-.5f*b.s.z)<z))continue;
+   if(land&&!onLand(r,p,h))continue;
    fn(r);
   }
  }
@@ -27,7 +33,7 @@ float floorY(V p,float down){
   #ifdef LONDON_PLUS
   if(Terrain::ignore(i))return;
   #endif
-  const Box& b=boxes[i];float y=b.p.y+.5f*b.s.y;if(y<=p.y+.0001f&&y>=p.y-down&&y>best)best=y;
+  const Box& b=boxes[i];float y=mapMode&&(b.flags&4096u)?World::topAt(i,p.x,p.z):b.p.y+.5f*b.s.y;if(y<=p.y+.0001f&&y>=p.y-down&&y>best)best=y;
  });return best;
 }
 bool rayBox(V o,V d,V p,V h,float &dist,V &normal){
@@ -193,17 +199,18 @@ static void members(int s,bool fill){
   const auto& c=Copies::list[list[i]];
   for(int k=0;k<c.rows;k++){
    const Box b=Copies::at(c,k);if(b.flags&16384)continue;
-   const int page=pageOf(b.p);
-   if(page/RC/3==s){
+   const int page=pageOf(b.p);const U pose=World::poseOf(c,k);
+   if(page/RC/3==s&&!(pose&World::Unseen)){
     Page& q=pages[page];
     if(fill)renderRows[q.start+q.n++]=c.first+k;
     else{
-     V h=ext(b),low=b.p-h,high=b.p+h;
+     V h=pose?World::poseReach(b,pose):ext(b),low=b.p-h,high=b.p+h;
      if(!q.n){q.lo=low;q.hi=high;}
      else{q.lo={mn(q.lo.x,low.x),mn(q.lo.y,low.y),mn(q.lo.z,low.z)};q.hi={mx(q.hi.x,high.x),mx(q.hi.y,high.y),mx(q.hi.z,high.z)};}
      ++q.n;
     }
    }
+   if(pose&World::Untouched)continue;
    int a=cellZ(b.p.z-.5f*b.s.z),e=cellZ(b.p.z+.5f*b.s.z);if(a<z0)a=z0;if(e>z1)e=z1;if(a>e)continue;
    const int x0=cell(b.p.x-.5f*b.s.x),x1=cell(b.p.x+.5f*b.s.x);
    for(int z=a;z<=e;z++)for(int x=x0;x<=x1;x++){

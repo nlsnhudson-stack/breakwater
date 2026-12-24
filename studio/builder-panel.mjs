@@ -1,13 +1,13 @@
 // The Make tab: whole buildings, facades, furnished rooms and single objects,
 // all from one settings object that can be changed again later.
-import {roadPieces,defaults,limits,normal,buildingStyles,originals,styles,rooms,objects,schemeNames,sides,fitWall,colours,doorways,flats,looks} from './construct.mjs'
+import {roadPieces,defaults,limits,normal,buildingStyles,originals,styles,rooms,objects,schemeNames,sides,fitWall,colours,doorways,flats,looks,titled,civics,ends,endable} from './construct.mjs'
 import {centreLines,edgeLines,lampChoices} from './roads.mjs'
 import {relief,grade,standard} from './relief.mjs'
 import {bounds} from './model.mjs'
 import {masters,masterOf,ownKeys,specOf} from './masters.mjs'
 const kinds=['Building','Facade','Room','Object'],names={Building:buildingStyles,Facade:Object.keys(styles),Room:Object.keys(rooms),Object:Object.keys(objects),Road:Object.keys(roadPieces)}
 const pick={Building:'style',Facade:'style',Room:'room',Object:'object',Road:'piece'}
-const ownNames={look:'front',scheme:'colours',title:'name',floors:'floors'}
+const ownNames={look:'front',scheme:'colours',title:'name',floors:'floors',ends:'end walls'}
 const labels={w:'Width / m',h:'Height / m',seats:'Seats',levels:'Shelves',size:'Size / m',wide:'Bays'}
 // A linked copy about to be added: which master, and its own settings.
 let stock
@@ -91,9 +91,10 @@ export function builderPanel(root,{doc,chosen,plots,apply,build,status,library})
   const swatch=el('div');swatch.className='row makeSwatch';for(const c of ['wall','relief','stone','joinery','door'])swatch.append(Object.assign(el('span'),{style:'background:#'+colours(spec)[c].toString(16).padStart(6,'0'),title:c}));root.append(swatch)
   if(!originals.includes(spec.style)){
    if(spec.style!==flats&&may('door'))select('Front door','makeDoor',doorways(spec.kind,spec.style),spec.door,v=>change({door:v}))
-   if((spec.style===flats||styles[spec.style].shop)&&may('title')){const i=el('input');i.id='makeTitle';i.maxLength=18;i.value=spec.title;i.onchange=()=>change({title:i.value});root.append(el('label',spec.style===flats?'Name over the entrance':'Shop name'),i)}
+   if(titled(spec.style)&&may('title')){const i=el('input');i.id='makeTitle';i.maxLength=18;i.value=spec.title;i.onchange=()=>change({title:i.value});root.append(el('label',spec.style===flats||civics[spec.style]?'Name over the entrance':'Shop name'),i)}
   }
-  if(spec.kind==='Building'&&may('interior'))select('Inside','makeInterior',(originals.includes(spec.style)?['Bell Street','Empty']:spec.style===flats?['Furnished','Empty']:['Furnished','Bell Street','Empty']).map(v=>[v,{Furnished:'New furnished rooms','Bell Street':'Original Bell Street rooms',Empty:'Empty shell'}[v]]),spec.interior,v=>change({interior:v}))
+  if(endable(spec)&&may('ends'))select('Finished end walls','makeEnds',[['None','None: houses stand on both sides'],['Left','Left end'],['Right','Right end'],['Both','Both: stands alone']],spec.ends??'None',v=>change({ends:v}))
+  if(spec.kind==='Building'&&may('interior'))select('Inside','makeInterior',(originals.includes(spec.style)?['Bell Street','Empty']:spec.style===flats||civics[spec.style]?['Furnished','Empty']:['Furnished','Bell Street','Empty']).map(v=>[v,{Furnished:'New furnished rooms','Bell Street':'Original Bell Street rooms',Empty:'Empty shell'}[v]]),spec.interior,v=>change({interior:v}))
  }else if(link){}else if(spec.kind==='Road'){
   select('Centre line','makeCentre',centreLines,spec.centre,v=>change({centre:v}));if(roadPieces[spec.piece].open.length===2)select('Lines along the kerb','makeEdge',edgeLines,spec.edge,v=>change({edge:v}))
   select('Street lamps','makeLamps',lampChoices,spec.lamps,v=>change({lamps:v}))

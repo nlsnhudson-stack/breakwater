@@ -451,4 +451,15 @@ export const lining=recipe('plaster',false,function(f,a,b,h,holes,c){
  }
  box(at,b,0,h)
 })
+// The side of a house at the end of a row: bricked-up windows from the days of
+// the window tax, bands that carry on round the corner, a pipe, ivy, or an old
+// painted sign on the wall of a shop.
+export const flank=recipe('end wall',false,function(f,w,h,C,seed,{level=0,levels=1,title='',mat=brick,head:kind='Segmental arch'}={}){
+ const xs=[-w*.27,w*.23]
+ if(title&&level===levels-1&&level){const n=Math.min(w-1.6,title.length*.52+.8);f.b(-.1,.75,-.012,n+.3,1.5,.03,tint(C.stone,-14));f.b(-.1,.83,-.016,n+.14,1.34,.03,tint(C.door,-4));f.text(title.toUpperCase(),-.1,1.22,-.04,.56,tint(C.stone,6),1.1,0)}
+ else for(const x of xs){const W=1.06,H=1.5,y=.78;f.b(x,y,-.004,W,H,.03,tint(C.wall,-16),mat);both(s=>f.b(x+s*(W/2+.04),y,-.02,.08,H,.06,tint(C.relief,4),mat===0?0:brick));proud(f,x,y-.1,W+.24,.1,.11,C.stone);head(f.sub(x,y+H,0),W,kind,C,seed+level)}
+ proud(f,0,h-.02,w-.05,.12,.05,C.stone);if(!level){proud(f,0,0,w-.05,.32,.06,C.relief,mat===0?0:brick);proud(f,0,.32,w-.05,.05,.04,C.stone)}
+ if(level<levels)downpipe(f,w/2-.7,h+.18,!level,false)
+ if(roll(seed,51,3)===0&&level<2)for(let i=0;i<9-level*4;i++){const s=.9-.05*i;f.b(-w*.02+(roll(seed,i+60,9)-4)*.16,(level?0:.1)+i*.32,-.1,s,.55,.2,tint(0x3f6a38,(i*7)%14-7),leaf)}
+})
 export {masonry}

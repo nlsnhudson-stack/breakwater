@@ -79,7 +79,7 @@ static U rank(int r){
   // sooner on steep views, retain full close interiors including lift portals.
   range=110+mn(78,size*40);
  }else if(b.flags&2048)range=166+size*238;
- else if(street)range=121+mn(1380,205*size);
+ else if(street)range=mapMode&&mat==8?mn(3600,260+640*size):121+mn(1380,205*size); // hedges and woods shape a view for miles
  else if(building){
   float priority=(mat==5?307.f:mat==3?274.f:mat==0?211.f:mat==4?184.f:160.f);
   range=119+priority*size;
@@ -404,6 +404,7 @@ static void submit(int from,int end){
    if(Details::rotated(r)){
     auto& q=Details::pose(r);visible[t.start+i]={b.p,q.h,b.rgb,flags,q.yaw,q.tilt};continue;
    }
+   if(mapMode)if(const U q=World::pose(r)){visible[t.start+i]={b.p,b.s*.5f,facadeInk(b),flags,World::yawOf(q),World::tiltOf(q)};continue;}
    if(r<detailRows)flags|=Details::tapers[r];
    else if(r>=streetFirst||(londonBase&&r>=londonBase))flags|=HighStreet::taper(r);
    #endif

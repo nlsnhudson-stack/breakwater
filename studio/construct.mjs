@@ -3,36 +3,46 @@
 import {draw,Frame,hash,recipe} from './bell-frame.mjs'
 import {recipes as bell,uses,lots,schemes,finishes,tint,accent,storey,shopRise,depth,plastered} from './bell-recipes.mjs'
 import {bellDoors,hingeBell,hang} from './doors.mjs'
-import {roomDoor,styles,front,back,lining,window as sash,head,masonry,door as entrance,shopfront,bay,balcony,cornice,cornices,heads,windows as windowKinds,lightGlass} from './facades.mjs'
+import {flank,roomDoor,styles,front,back,lining,window as sash,head,masonry,door as entrance,shopfront,bay,balcony,cornice,cornices,heads,windows as windowKinds,lightGlass} from './facades.mjs'
 import {objects,rooms,arrange,furnished,extent,sides} from './furnish.mjs'
 import {tower,looks,towerLimits} from './tower.mjs'
+import {civics,civicNames,civic} from './civic.mjs'
+import {brandOf} from './brands.mjs'
 import {road,roadPieces,roadDefaults,normalRoad} from './roads.mjs'
 export const flats='Del Boy flats'
+export {civics,civicNames}
+// How far back a building reaches from its front.
+export const depthOf=spec=>civics[spec?.style]?.depth??depth
+export const ends=['None','Left','Right','Both']
+export const endable=spec=>!!styles[spec.style]&&spec.kind==='Building'
+export const titled=style=>style===flats||!!civics[style]?.title||!!styles[style]?.shop
 export {roadPieces,looks,styles,objects,rooms,sides,heads,cornices,windowKinds,extent,arrange}
 const shops=['Pub','Bakery','Florist','Office','Library','Chemist','Market','Cafe','Barber','Cinema','Records','Chippy']
 // Each style borrows a Bell Street carcass: party walls, stairs, floors, roof.
 const carcass={'Victorian terrace':'Terrace','Georgian townhouse':'Townhouse','Edwardian villa':'Semi','Interwar semi':'Semi',Cottage:'Terrace',Farmhouse:'Detached','Mansion block':'Flat','Council flats':'Flat','Shop parade':'Bakery','Office block':'Office'}
 const least={Terrace:7.5,Townhouse:8,Semi:9,Detached:9.5,Flat:10,Pub:13,Bakery:11,Florist:10,Office:12,Library:15,Chemist:11,Market:13,Cafe:12,Barber:11,Cinema:18,Records:11,Chippy:11}
 export const originals=uses.map(v=>'Bell Street '+v.toLowerCase())
-export const buildingStyles=[...Object.keys(styles),flats,...originals]
+export const buildingStyles=[...Object.keys(styles),flats,...civicNames,...originals]
 export const schemeNames=lots.map((l,i)=>i+1+' · '+finishes[schemes[i][0]].replace(/([a-z])([A-Z])/g,'$1 $2').toLowerCase()+' · '+l.type.toLowerCase())
 export function palette(i){const [finish,wall,relief,stone,joinery,door,tile]=schemes[i];return {finish,wall,relief,stone,joinery,door,tile}}
 // Each front of the flats brings its own colours until another scheme is picked.
-export const colours=s=>{const look=s.style===flats&&looks[s.look];return {...palette(s.scheme),...(look&&s.scheme===look.scheme?look.C:{})}}
+export const colours=s=>{const look=s.style===flats?looks[s.look]:civics[s.style];return {...palette(s.scheme),...(look&&s.scheme===look.scheme?look.C:{})}}
 const number=(v,label,a,b,whole)=>{if(!Number.isFinite(v)||v<a||v>b||whole&&!Number.isInteger(v))throw Error(`${label} must be ${whole?'a whole number ':''}from ${a} to ${b}`);return v}
 const choice=(v,label,list)=>{if(!list.includes(v))throw Error('Unknown '+label+': '+v);return v}
 
 export function limits(style,interior='Furnished'){
  const original=originals.indexOf(style)
  if(style===flats)return towerLimits
+ if(civics[style]){const c=civics[style];return {width:c.width,floors:c.most?[1,c.most]:[c.floors,c.floors]}}
  if(original>=0)return {width:[least[uses[original]],original===uses.indexOf('Cinema')?18:16],floors:[1,uses[original]==='Cinema'?2:6]}
  return {width:[interior==='Bell Street'?least[carcass[style]]:5,16],floors:[1,6]}
 }
 // The stairs rise beside the right-hand door, and flats keep their hall there.
-export const doorways=(kind,style)=>style===flats?['Centre']:kind==='Facade'||styles[style]?.shop?['Left','Centre','Right']:carcass[style]==='Flat'||originals.includes(style)?['Right']:['Centre','Right']
+export const doorways=(kind,style)=>style===flats||civics[style]?['Centre']:kind==='Facade'||styles[style]?.shop?['Left','Centre','Right']:carcass[style]==='Flat'||originals.includes(style)?['Right']:['Centre','Right']
 export function defaults(kind,name){
  if(kind==='Building'){
   if(name===flats)return {kind,style:name,look:'Concrete balconies',width:12.54,floors:16,seed:7,scheme:looks['Concrete balconies'].scheme,interior:'Furnished',door:'Centre',title:'Nelson House'}
+  if(civics[name]){const c=civics[name];return {kind,style:name,width:c.w,floors:c.floors,seed:7,scheme:c.scheme,interior:'Furnished',door:'Centre',title:c.title??''}}
   const i=originals.indexOf(name),type=i<0?carcass[name]:uses[i],lot=lots.find(l=>l.type===type)
   return {kind,style:name,width:i<0?{Cottage:7.5,'Victorian terrace':6,'Georgian townhouse':7,'Edwardian villa':8.5,'Interwar semi':8,Farmhouse:10.5,'Mansion block':12,'Council flats':12,'Shop parade':8,'Office block':12}[name]:lot.w,
    floors:i<0?{Cottage:2,'Victorian terrace':2,'Georgian townhouse':3,'Edwardian villa':2,'Interwar semi':2,Farmhouse:2,'Mansion block':5,'Council flats':4,'Shop parade':3,'Office block':4}[name]:lot.floors,
@@ -153,6 +163,7 @@ function interiors(f,{style,r,level,levels,seed,shop,h},holes,report){
 
 function building(spec,report){
  if(spec.style===flats)return tower(spec,colours(spec),report)
+ if(civics[spec.style])return civic(spec,colours(spec),report)
  const {style,width:w,floors,seed,scheme,interior,door,title}=spec,original=originals.indexOf(style)
  if(original>=0){
   const type=uses[original],color=lots.find(l=>l.type===type).color
@@ -172,11 +183,12 @@ function building(spec,report){
   let y=0
   for(let level=0;level<floors;level++){
    const F=f.owner(0,level).sub(0,y,0),rise=shopUse&&!level?shopRise:storey,h=rise-.18,G={style,w,h,level,levels:floors,C,seed,door}
-   const shop=S.shop&&!level?{title,door:door==='Centre'?'Centre':door,kind:style==='Office block'?'Office':'Cafe',awning:style==='Shop parade'&&seed%2===1}:null
+   const shop=S.shop&&!level?{title,door:door==='Centre'?'Centre':door,kind:style==='Office block'?'Office':brandOf(title)?.room??'Cafe',color:brandOf(title)?.band,lettering:brandOf(title)?.ink,awning:style==='Shop parade'&&seed%2===1}:null
    const holes={front:{},back:{}}
    front(F,{...G,shop},holes.front);const B=F.sub(0,0,depth,2);back(B,G,holes.back)
    const paint=[0xd9d2bf,0xc9d1c8,0xd8cfd0,0xcfd6da][(seed+level)%4]
    if(!holes.front.shop)lining(F,-r+.308,r-.308,h,holes.front.holes,paint);lining(B,-r+.308,r-.308,h,holes.back.holes,paint)
+   if(spec.ends)for(const s of [-1,1])if(spec.ends==='Both'||spec.ends===(s<0?'Left':'Right'))flank(F.sub(s*r,0,depth/2,s>0?3:1),depth,h,C,seed+level*3+s,{level,levels:floors,title:S.shop?title:'',mat:S.wallMat??3,head:S.head})
    if(interior==='Furnished')interiors(F,{style,r,level,levels:floors,seed,shop,h},holes,report)
    y+=rise
   }
@@ -205,7 +217,8 @@ export function normal(input){
  if(kind==='Building'){
   choice(s.interior,'interior',['Furnished','Bell Street','Empty'])
   if(originals.includes(s.style)&&s.interior==='Furnished')s.interior='Bell Street'
-  if(s.style===flats){if(!s.look)s.look=Object.keys(looks)[0];choice(s.look,'front',Object.keys(looks));if(s.interior==='Bell Street')s.interior='Furnished'}else delete s.look
+  if(s.style===flats){if(!s.look)s.look=Object.keys(looks)[0];choice(s.look,'front',Object.keys(looks));if(s.interior==='Bell Street')s.interior='Furnished'}else{delete s.look;if(civics[s.style]&&s.interior==='Bell Street')s.interior='Furnished'}
+  if(!s.ends||s.ends==='None'||!styles[s.style])delete s.ends;else choice(s.ends,'end walls',ends)
   const m=limits(s.style,s.interior);number(s.width,'Width for this interior',...m.width);number(s.floors,'Floors',...m.floors,true)
   if(!doorways(kind,s.style).includes(s.door))throw Error('This building can have its door here: '+doorways(kind,s.style).join(', ').toLowerCase()+'. Mirror the finished building for a left-hand door')
  }

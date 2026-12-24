@@ -67,7 +67,7 @@ static void trim(){
  }
 }
 static bool join(Draw& a,const Box& b){
- if(a.rgb!=facadeInk(b)||a.mat!=b.flags||b.flags&0xffffc800u||(b.flags&255)==5||(b.flags&255)==8)return false;
+ if(a.yaw!=0||a.tilt!=0||a.rgb!=facadeInk(b)||a.mat!=b.flags||b.flags&0xffffc800u||(b.flags&255)==5||(b.flags&255)==8)return false;
  V d=b.p-a.p,h=b.s*.5f;
  for(int k=0;k<3;k++){
   int x=(k+1)%3,y=(k+2)%3;
@@ -147,9 +147,9 @@ static void ready(int key){
   for(int i=0;i<p.n;i++){
    U r=c.ids[i];if(r&hidden)continue;
    const Box& b=boxes[r];++c.live;
-   U taper=HighStreet::taper(r);
+   U taper=HighStreet::taper(r);const U pose=mapMode?World::pose(int(r)):0;
    if(owner!=b.group||!c.count||b.flags!=c.stream[c.count-1].mat||facadeInk(b)!=c.stream[c.count-1].rgb)begin=c.count;
-   if(c.merge&&!taper){
+   if(c.merge&&!taper&&!pose){
     // Interleaved orthogonal seams: extend any recent matching span in
     // this material run. Never move rows or cross an owner boundary.
     bool found=false;
@@ -160,7 +160,7 @@ static void ready(int key){
    }
    if(inside)inside[c.count]=World::indoors(int(r));
    if((b.flags&255)==8)c.leaves[c.foliage++]={int(r),c.count};
-   c.stream[c.count++]={b.p,b.s*.5f,facadeInk(b),b.flags|taper,0,0};owner=b.group;
+   c.stream[c.count++]={b.p,b.s*.5f,facadeInk(b),b.flags|taper,pose?World::yawOf(pose):0,pose?World::tiltOf(pose):0};owner=b.group;
   }
   // What can be seen from furthest off goes first, so leaving out the rest is
   // only a matter of stopping early.

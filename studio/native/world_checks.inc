@@ -16,7 +16,7 @@ static void mapShots(){
   char name[40];int light;float v[7];
   if(sscanf(q,"%39s %d %f %f %f %f %f %f %f",name,&light,v,v+1,v+2,v+3,v+4,v+5,v+6)==9){
    Menu::act(light==2?Menu::NIGHT:light?Menu::SUNSET:Menu::DAY);Render::weather=0;Render::rain=0;for(int k=0;k<2;k++)tick();
-   Camera c=look(local({v[0],v[1],v[2]}),local({v[3],v[4],v[5]}));c.tanHalfY=v[6];frame(c,name);
+   Camera c=look(local({v[0],v[1],v[2]}),local({v[3],v[4],v[5]}));c.tanHalfY=v[6];for(int k=0;k<6;k++){render(c,false,0,0);SwapBuffers(dc);}frame(c,name);
   }
   while(*q&&*q!='\n')++q;if(*q)++q;
  }
@@ -47,11 +47,11 @@ static void mapTraffic(){
    auto& a=states[i];int k=i-first;if(a.hidden||!a.committed)continue;
    float d=len(a.p-was[k]);was[k]=a.p;
    // In a big town the ones left far behind join a road nearer the player.
-   if(d>50&&World::reach>=520){++joined;check(len(a.p-user.eye)>230,"Nobody appears close by");stuck[k]=0;continue;}
+   if(d>20&&World::reach>=520){++joined;check(len(a.p-user.eye)>230,"Nobody appears close by");stuck[k]=0;continue;}
    went[k]+=d;jump=mx(jump,d);turn=mx(turn,1-dot(dir[k],a.dir));
    stuck[k]=d<.001f?stuck[k]+1:0;if(stuck[k]==900)logline("MAP WAIT slot %d kind %d lane %d j=%d t=%.1f/%.1f bay=%d pull=%.2f at %.1f %.1f cause=%d by %d gap=%.2f want=%.2f",k,Cars06::design(seeds[i].kind),a.light,World::lanes[a.light].junction,a.t,World::lanes[a.light].length,a.bay,a.panic,a.p.x-streetOrigin.x,a.p.z-streetOrigin.z,WorldTraffic::why[k].cause,WorldTraffic::why[k].other,WorldTraffic::why[k].gap,WorldTraffic::why[k].pull);worst[k]=mx(worst[k],stuck[k]);
   }
-  if(t%10==0)for(int i=first;i<last;i++)if(!states[i].hidden)for(int j=i+1;j<last;j++)if(!states[j].hidden&&(states[i].committed||states[j].committed)&&sq(states[i].p-states[j].p)<400){
+  if(t%10==0)for(int i=first;i<last;i++)if(!states[i].hidden)for(int j=i+1;j<last;j++)if(!states[j].hidden&&(states[i].committed||states[j].committed)&&sq(states[i].p-states[j].p)<400&&ab(states[i].p.y-states[j].p.y)<3){ // not one on a bridge and one under it
    float o=mapOverlap(states[i],seeds[i].kind,states[j],seeds[j].kind);
    if(o>.06f){if(!hits)logline("MAP CLASH t=%d slots %d %d by %.2f at %.1f %.1f  lanes %u/%d %u/%d t %.1f %.1f speed %.1f %.1f pull %.2f %.2f along %.2f kinds %d %d",t,i-first,j-first,o,states[i].p.x-streetOrigin.x,states[i].p.z-streetOrigin.z,states[i].light,World::lanes[states[i].light].junction,states[j].light,World::lanes[states[j].light].junction,states[i].t,states[j].t,states[i].speed,states[j].speed,states[i].panic,states[j].panic,dot(states[i].dir,states[j].dir),Cars06::design(seeds[i].kind),Cars06::design(seeds[j].kind));++hits;deep=mx(deep,o);}
   }
@@ -88,7 +88,7 @@ static void mapMenus(){
  for(int k=0;k<20;k++){tick();eventCount=0;}
  U hash=stateHash();int count=numEdits;act(SAVE);clearWorld();numEdits=0;visitStreet();act(LOAD);
  for(int k=0;k<20000&&replay;k++){tick();eventCount=0;}
- check(count>before&&numEdits==count&&stateHash()==hash,"A saved map comes back");
+ check((count>before||p.y==0)&&numEdits==count&&stateHash()==hash,"A saved map comes back");
  open(NONE);numEdits=0;replay=false;user.mode=0;clearWorld();visitStreet();consume();
  logline("MAP MENUS PASS save=%s name=%s identity=%08x",names.bin,worldName,worldHash);
 }

@@ -5,7 +5,9 @@ import {masterOf,specOf,pieces} from './masters.mjs'
 import {turnBlock,swung,doorGroups} from './doors.mjs'
 import {normalRoad,furniture,tile} from './roads.mjs'
 import * as M from './maps.mjs'
-export const packLimits={rows:100000000,buildings:24999,fixtures:104998}
+import {layLand,soilTop} from './lay.mjs'
+import {wayLanes} from './ways.mjs'
+export const packLimits={rows:100000000,buildings:24999,fixtures:304998}
 const plain=mat=>mat===0||mat===6||mat===7
 const color=b=>b.color!==undefined?parseInt(b.color.slice(1),16):b.rgb
 
@@ -29,10 +31,11 @@ function encode(blocks,kind,name){
    out.writeFloatLE(b.p[k],o+4*k);out.writeFloatLE(b.s[k],o+12+4*k)
   }
   const c=color(b),level=b.floor??b.level??0,ground=kind==='ground'
-  out.writeUInt32LE((c+(plain(b.mat)?(b.skin??0)*16:0)*16777216)>>>0,o+24)
+  out.writeUInt32LE((c+((plain(b.mat)?(b.skin??0)*16:0)+(b.lean?8:0))*16777216)>>>0,o+24)
   out.writeUInt32LE(ground?0:100+(building?level:0),o+28)
-  out.writeUInt32LE((b.mat|(ground||building?0:1024)|(b.post&&building?256:0)|(b.mat===7&&b.lamp?32768:0))>>>0,o+32)
-  out.writeUInt32LE((b.taper||0)>>>0,36*n+4*i)
+  out.writeUInt32LE((b.mat|(ground||building?0:1024)|(b.post&&building?256:0)|(b.mat===7&&b.lamp?32768:0)|(b.land?4096:0)|(b.lean?Math.round(b.lean*8192)<<16:0))>>>0,o+32)
+  // Ground that is turned or tilted keeps its angles where a roof keeps its shape.
+  out.writeUInt32LE((b.pose||b.taper||0)>>>0,36*n+4*i)
   // Loose items: the first block of each is the one the rest follow.
   if(b.item&&!ground){const id=String(b.item);if(!items.has(id))items.set(id,i+1);out.writeInt32LE(items.get(id),40*n+4*i)}
  })
@@ -58,8 +61,10 @@ export function packMap(map){
  const [soil,mat]=grounds[map.ground]??grounds.Grass
  // As large a sheet as fits, up to eight squares a side. Open country would
  // otherwise take more pieces than the whole town.
+ const free=map.ways?.length?layLand(map,{soil,pads:map.buildings.map(b=>{const f=M.footprint(b),[fx,fz]=[[0,1],[1,0],[0,-1],[-1,0]][b.turn];return {id:b.id,...f,fx:b.x+fx*1.5,fz:b.z+fz*1.5}})}):null
+ if(free)for(const c of free.chunks){const id=parts.push({name:'The land',...encode(c.blocks,'ground','The land')})-1;places.push({part:id,p:[c.x,0,c.z],owner:0})}
  const laid=new Set(),open=(i,j)=>i<=i1&&j<=j1&&!map.roads[i+','+j]&&!laid.has(i+','+j),sheet=8
- for(let i=i0;i<=i1;i++)for(let j=j0;j<=j1;j++)if(open(i,j)){
+ if(!free)for(let i=i0;i<=i1;i++)for(let j=j0;j<=j1;j++)if(open(i,j)){
   let w=1,d=1;while(d<sheet&&open(i,j+d))d++
   while(w<sheet&&Array.from({length:d},(_,k)=>k).every(k=>open(i+w,j+k)))w++
   for(let a=0;a<w;a++)for(let b=0;b<d;b++)laid.add((i+a)+','+(j+b))
@@ -82,18 +87,20 @@ export function packMap(map){
  for(const b of map.buildings){
   if(house>=70000+packLimits.buildings)throw Error('This map has too many buildings')
   const [fx,fz]=[[0,1],[1,0],[0,-1],[-1,0]][b.turn],back=b.setback??0
-  places.push({part:part('b|'+b.master+JSON.stringify(b.own??0),blocks(known(b.master),b.own),'building',b.master),turn:b.turn,p:[b.x-fx*back,.18,b.z-fz*back],owner:house++})
+  places.push({part:part('b|'+b.master+JSON.stringify(b.own??0),blocks(known(b.master),b.own),'building',b.master),turn:b.turn,p:[b.x-fx*back,.18+(free?free.net.padOf(b)?.y??0:0),b.z-fz*back],owner:house++})
  }
- for(const o of map.objects)fixture(o.master,o.own,o.turn,[o.x,o.y??groundAt(map,o.x,o.z),o.z])
+ if(free){for(const f of [...free.furniture,...free.things])if(masterOf(f.master))fixture(f.master,f.own,f.turn,[f.x,f.y,f.z])
+  for(const l of free.lines){if(owner>=95001+packLimits.fixtures)throw Error('This map has too many objects');places.push({part:parts.push({name:l.name,...encode(l.blocks,'fixture',l.name)})-1,p:[l.x,l.y,l.z],owner:owner++})}}
+ for(const o of map.objects)fixture(o.master,o.own,o.turn,[o.x,o.y??(free?standing(free,o.x,o.z):groundAt(map,o.x,o.z)),o.z])
  // Ground first, then every building and object in order of its number: the
  // engine finds the blocks of each by counting.
  places.sort((a,b)=>a.owner-b.owner)
  const rows=places.reduce((a,p)=>a+parts[p.part].rows,0)
  if(rows>packLimits.rows)throw Error('This map has '+rows.toLocaleString('en-GB')+' blocks. The most it can hold is '+packLimits.rows.toLocaleString('en-GB'))
- const net=M.lanes(map),walks=M.walks(map),points=net.lanes.reduce((a,l)=>a+l.points.length,0),start=M.starting(map)
+ const net=free?wayLanes(free.net):M.lanes(map),walks=free?free.walks:M.walks(map),points=net.lanes.reduce((a,l)=>a+l.points.length,0),start=M.starting(map),startY=free?standing(free,start.x,start.z):0,carY=free?cars.map(c=>free.look(c.x,c.z).y):null
  const head=Buffer.alloc(104)
  ;[0x31575742,2,rows,parts.length,places.length,net.lanes.length,points,cars.length,walks.length,net.junctions,places.reduce((a,p)=>a+parts[p.part].doors,0),places.reduce((a,p)=>a+parts[p.part].pairs,0)].forEach((v,i)=>head.writeUInt32LE(v,4*i))
- ;[start.x,1.69,start.z,start.yaw].forEach((v,i)=>head.writeFloatLE(v,48+4*i));head.writeUInt32LE(map.traffic,64);head.writeUInt32LE(owner,68);head.write(map.name.slice(0,31),72,'latin1')
+ ;[start.x,1.69+startY,start.z,start.yaw].forEach((v,i)=>head.writeFloatLE(v,48+4*i));head.writeUInt32LE(map.traffic,64);head.writeUInt32LE(owner,68);head.write(map.name.slice(0,31),72,'latin1')
  const table=(n,size,fill)=>{const b=Buffer.alloc(n*size);for(let i=0;i<n;i++)fill(b,i*size,i);return b}
  const f3=(b,o,v)=>v.forEach((x,i)=>b.writeFloatLE(x,o+4*i))
  let at=104+parts.length*20+places.length*20+net.lanes.length*40+points*12+cars.length*32+walks.length*24
@@ -101,12 +108,17 @@ export function packMap(map){
  return {data:Buffer.concat([head,
   table(parts.length,20,(b,o,i)=>[parts[i].rows,parts[i].doors,parts[i].pairs,parts[i].owners,offsets[i]].forEach((v,k)=>b.writeUInt32LE(v,o+4*k))),
   table(places.length,20,(b,o,i)=>{const p=places[i];b.writeUInt32LE(p.part,o);f3(b,o+4,p.p);b.writeUInt32LE((p.owner+(p.turn??0)*1073741824)>>>0,o+16)}),
-  table(net.lanes.length,40,(b,o,i)=>{const l=net.lanes[i];b.writeUInt32LE(first,o);b.writeUInt32LE(l.points.length,o+4);b.writeFloatLE(l.length,o+8);b.writeFloatLE(l.speed,o+12);b.writeInt32LE(l.junction,o+16);b.writeInt32LE(l.index??0,o+20);b.writeUInt32LE(l.conflicts??0,o+24);for(let k=0;k<3;k++)b.writeInt32LE(l.ids[k]??-1,o+28+4*k);first+=l.points.length}),
-  Buffer.concat(net.lanes.map(l=>table(l.points.length,12,(b,o,i)=>f3(b,o,[l.points[i][0],0,l.points[i][1]])))),
-  table(cars.length,32,(b,o,i)=>{const c=cars[i],[x,z]=[[0,1],[1,0],[0,-1],[-1,0]][c.turn];f3(b,o,[c.x,0,c.z,x,0,z]);b.writeUInt32LE(M.modelOf(c.design),o+24);b.writeUInt32LE(c.color??0xffffffff,o+28)}),
-  table(walks.length,24,(b,o,i)=>{const [a,c]=walks[i];f3(b,o,[a[0],.14,a[1],c[0],.14,c[1]])}),
+  table(net.lanes.length,40,(b,o,i)=>{const l=net.lanes[i];b.writeUInt32LE(first,o);b.writeUInt32LE(l.points.length,o+4);b.writeFloatLE(l.length,o+8);b.writeFloatLE(l.speed,o+12);b.writeInt32LE(l.junction,o+16);b.writeInt32LE((l.index??0)|(l.major?32:0),o+20);b.writeUInt32LE(l.conflicts??0,o+24);for(let k=0;k<3;k++)b.writeInt32LE(l.ids[k]??-1,o+28+4*k);first+=l.points.length}),
+  Buffer.concat(net.lanes.map(l=>table(l.points.length,12,(b,o,i)=>f3(b,o,[l.points[i][0],l.points[i][2]??0,l.points[i][1]])))),
+  table(cars.length,32,(b,o,i)=>{const c=cars[i],[x,z]=Number.isFinite(c.yaw)?[Math.sin(c.yaw),Math.cos(c.yaw)]:[[0,1],[1,0],[0,-1],[-1,0]][c.turn];f3(b,o,[c.x,carY?.[i]??0,c.z,x,0,z]);b.writeUInt32LE(M.modelOf(c.design),o+24);b.writeUInt32LE(c.color??0xffffffff,o+28)}),
+  table(walks.length,24,(b,o,i)=>{const [a,c]=walks[i];f3(b,o,[a[0],.14+(a[2]??0),a[1],c[0],.14+(c[2]??0),c[1]])}),
   ...parts.map(p=>p.data)]),
   report:{rows,different:parts.length,places:places.length,buildings:map.buildings.length,stored:parts.reduce((a,p)=>a+p.rows,0),lanes:net.lanes.length}}
+}
+// The height of whatever is underfoot on free roads and open land.
+export function standing(free,x,z){
+ const v=free.look(x,z),t=v.top?.r.t;if(!t||v.d>t.band)return free.net.ground(x,z,v)+soilTop
+ return v.y+(v.d<0?0:t.side==='pavement'?.14:.05)
 }
 // Pavement, road or grass under an object.
 export function groundAt(map,x,z){

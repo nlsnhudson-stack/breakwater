@@ -7,6 +7,9 @@ import {masterOf,specOf,ownKeys} from './masters.mjs'
 import {schemeNames} from './construct.mjs'
 import {looks} from './tower.mjs'
 import {depth} from './bell-recipes.mjs'
+import {depthOf} from './construct.mjs'
+import {wayTypes} from './ways.mjs'
+import {uses,edgeNames} from './areas.mjs'
 export const directions=[[1,0],[0,-1],[-1,0],[0,1]],opposite=d=>(d+2)&3
 // The vehicles the engine has, in its order. One design serves every copy.
 export const vehicles=['Hatchback','Saloon','Estate','SUV','Pickup','Van','Minibus','Taxi','London bus','Single-deck bus','Coach','Police car','Ambulance','Fire engine','Sports car','Supercar','Classic car','Convertible','Four by four','Lorry','Tractor','Caravan','Motorhome','Ice cream van','Delivery van','Motorbike','Scooter','Bicycle']
@@ -81,9 +84,12 @@ export const roadCells=map=>Object.entries(map.roads).map(([k,r])=>{const [i,j]=
 const widths=new WeakMap()
 export const widthOf=b=>{const m=masterOf(b.master);if(!m)return 8;if(!widths.has(m))widths.set(m,specOf({master:b.master,spec:m.spec}).width??8);return widths.get(m)}
 const face=turn=>[[0,1],[1,0],[0,-1],[-1,0]][turn]
+const depths=new WeakMap()
+const deepOf=b=>{const m=masterOf(b.master);if(!m)return depth;if(!depths.has(m))depths.set(m,depthOf(m.spec));return depths.get(m)}
+export const depthOfBuilding=b=>deepOf(b)+.35
 export const setback=b=>b.setback??0
 export function footprint(b,w=widthOf(b),grow=0){
- const [fx,fz]=face(b.turn),d=depth+.35,cx=b.x-fx*(d/2+setback(b)),cz=b.z-fz*(d/2+setback(b)),along=w/2-grow,deep=d/2-grow
+ const [fx,fz]=face(b.turn),d=deepOf(b)+.35,cx=b.x-fx*(d/2+setback(b)),cz=b.z-fz*(d/2+setback(b)),along=w/2-grow,deep=d/2-grow
  return fx?{x0:cx-deep,x1:cx+deep,z0:cz-along,z1:cz+along}:{x0:cx-along,x1:cx+along,z0:cz-deep,z1:cz+deep}
 }
 const cellsUnder=b=>{const out=[],e=.05;for(let i=Math.round((b.x0+e)/tile);i<=Math.round((b.x1-e)/tile);i++)for(let j=Math.round((b.z0+e)/tile);j<=Math.round((b.z1-e)/tile);j++)out.push(key(i,j));return out}
@@ -150,6 +156,13 @@ export function addBuilding(map,b,x,z){
  const at=plotNear(map,b,x,z);if(!at)throw Error('No free plot is wide enough here')
  const v={id:'b'+map.next++,master:b.master,...(b.own?{own:b.own}:{}),...(b.setback?{setback:b.setback}:{}),...at};map.buildings.push(v);return v
 }
+// Put a building on a place already worked out for it.
+export function placeBuilding(map,b,at){
+ if(!masterOf(b.master))throw Error('There is no master called '+b.master)
+ if(map.buildings.length>=mapLimits.buildings)throw Error('This map is full')
+ if(!at)throw Error('There is no room beside a road here')
+ const v={id:'b'+map.next++,master:b.master,...(b.own?{own:b.own}:{}),...(b.setback?{setback:b.setback}:{}),...at};map.buildings.push(v);return v
+}
 export function moveBuilding(map,id,x,z){
  const b=map.buildings.find(b=>b.id===id),at=b&&plotNear(map,b,x,z,80);if(!at)throw Error('No free plot is wide enough here')
  return Object.assign(b,at)
@@ -199,10 +212,10 @@ export function kerbNear(map,x,z,range=9){
  if(!best)return
  const {far,...p}=best;p.x=+p.x.toFixed(2);p.z=+p.z.toFixed(2);return p
 }
-export function addCar(map,design,x,z){
+export function addCar(map,design,x,z,at){
  if(map.cars.length>=mapLimits.cars)throw Error('This map has enough parked vehicles')
  if(map.cars.filter(c=>c.design===design).length>=8)throw Error('A map can have eight parked vehicles of one design')
- const p=kerbNear(map,x,z);if(!p)throw Error('Choose the side of a straight road')
+ const p=at===undefined?kerbNear(map,x,z):at;if(!p)throw Error('Choose the side of a straight road')
  if(map.cars.some(c=>Math.hypot(c.x-p.x,c.z-p.z)<6.5))throw Error('Another vehicle is parked there')
  const v={id:'c'+map.next++,design,...p};map.cars.push(v);return v
 }
@@ -296,7 +309,8 @@ export function walks(map){
  return out
 }
 export function bounds(map){
- const xs=[],zs=[];for(const c of roadCells(map)){xs.push(c.x-half,c.x+half);zs.push(c.z-half,c.z+half)}
+ const xs=[],zs=[];for(const w of map.ways??[])for(const p of w.pts){xs.push(p.x-20,p.x+20);zs.push(p.z-20,p.z+20)}
+ for(const c of roadCells(map)){xs.push(c.x-half,c.x+half);zs.push(c.z-half,c.z+half)}
  for(const b of map.buildings){const f=footprint(b);xs.push(f.x0,f.x1);zs.push(f.z0,f.z1)}
  for(const o of map.objects){xs.push(o.x);zs.push(o.z)}
  return xs.length?{x0:Math.min(...xs),x1:Math.max(...xs),z0:Math.min(...zs),z1:Math.max(...zs)}:{x0:-40,x1:40,z0:-40,z1:40}
@@ -310,6 +324,9 @@ export function checkMap(m){
   directions.forEach(([x,z],d)=>{if(r.links>>d&1&&!(m.roads[key(i+x,j+z)]?.links>>opposite(d)&1))bad('a road does not join at '+k)})
  }
  const ids=new Set()
+ for(const w of m.ways??[]){if(!wayTypes[w.type])bad('there is no road type called '+w.type);if(!Array.isArray(w.pts)||w.pts.length<2||w.pts.some(p=>!num(p.x)||!num(p.z)))bad('a road has a damaged shape');if(ids.has(w.id))bad('two things share a number');ids.add(w.id)}
+ for(const a of m.areas??[]){if(!uses[a.use])bad('there is no use of land called '+a.use);if(!Array.isArray(a.pts)||a.pts.length<3||a.pts.some(p=>!num(p.x)||!num(p.z))||a.edge!==undefined&&!edgeNames.includes(a.edge))bad('an area is damaged');if(ids.has(a.id))bad('two things share a number');ids.add(a.id)}
+ for(const h of m.hills??[])if(!num(h.x)||!num(h.z)||!(h.rx>1)||!(h.rz>1)||!(Math.abs(h.h)<400))bad('a hill is damaged')
  for(const c of m.cars)if(!(vehicles[c.design]||typeof c.design==='string'&&c.design))bad('a parked vehicle has no design')
  for(const b of [...m.buildings,...m.objects,...m.cars]){if(!num(b.x)||!num(b.z)||![0,1,2,3].includes(b.turn))bad('something has no place');if(ids.has(b.id))bad('two things share a number');ids.add(b.id)}
  if(m.buildings.length>mapLimits.buildings||m.objects.length>mapLimits.objects||m.cars.length>mapLimits.cars)bad('it is too full')
@@ -318,5 +335,7 @@ export function checkMap(m){
 }
 export const starting=map=>{
  if(map.start)return map.start
+
+ if(map.ways?.length){const [a,b]=map.ways[0].pts,l=Math.hypot(b.x-a.x,b.z-a.z);return {x:(a.x+b.x)/2+(b.z-a.z)/l*5.6,z:(a.z+b.z)/2-(b.x-a.x)/l*5.6,yaw:Math.atan2(b.x-a.x,-(b.z-a.z))}}
  const s=roadCells(map).find(c=>c.r.links===5)??roadCells(map)[0];return s?{x:s.x-4,z:s.z+walkAt-.6,yaw:1.35}:{x:0,z:0,yaw:0}
 }
