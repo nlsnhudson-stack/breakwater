@@ -141,7 +141,7 @@ bool groundUser(V p,int kind){
  for(int j=0;j<161;j++){
   float a=j*2.4f,r=j?j*.16f:0;
   V foot=p+V{r*sinf(a),3,r*cosf(a)};foot.y=level(foot,400);
-  if(foot.y<(merseyMode?-9:-4)||overlap(foot+V{0,h.y+.03f,0},h))continue;
+  if(foot.y<(mapMode?-30:merseyMode?-9:-4)||overlap(foot+V{0,h.y+.03f,0},h))continue;
   if(kind==2&&!motorFits(foot,user.yaw))continue;
   user.eye=foot+V{0,height+.012f,0};user.mode=kind;user.grounded=true;user.v=user.vy=0;user.pitch=0;
   return true;
@@ -431,7 +431,7 @@ void tick(){
   Tape::before();
   if(!isTest&&user.mode==2&&!Flight::active()&&!serviceBusy())travel(1.f/60,throttleInput,steeringInput,boostInput,brakeInput);
   if(streetMode)streetSlideCars(1.f/60);else londonSlideCars(1.f/60);
-  Flight::step(1.f/60);Toy::step();if(merseyMode)Marine::advance();
+  Flight::step(1.f/60);Toy::step();if(merseyMode||(mapMode&&World::wet))Marine::advance();
  }
  if(live||replay)Holiday::step();
  #ifdef TEST_NATIVE06
@@ -467,7 +467,7 @@ void travel(float dt,float fwd,float side,bool boost,bool jump,int who){
  V dir=forward(user.yaw),right={-dir.z,0,dir.x};
  if(user.mode==0){
   V d=forward(user.yaw,user.pitch)*fwd+right*side+V{0,float(keys['E']-keys['Q']+!!(pad.buttons&512)-!!(pad.buttons&256)),0};
-  user.eye+=d*(dt*(boost?77:15));user.eye.y=clamp(user.eye.y,merseyMode?-9.f:-4.f,680);return;
+  user.eye+=d*(dt*(boost?77:15));user.eye.y=clamp(user.eye.y,mapMode?-30.f:merseyMode?-9.f:-4.f,680);return;
  }
  bool car=user.mode==2;
  if(!car&&Swim::move(who,dt,dir*fwd+right*side,boost,jump))return;
@@ -536,7 +536,7 @@ void travel(float dt,float fwd,float side,bool boost,bool jump,int who){
   user.eye.y=foot+h+dt*user.vy;
   Swim::enter(who,motion*(n/dt),-user.vy);return;
  }
- if(floor<(merseyMode?-9.f:-4.f))floor=-3.85f;
+ if(!mapMode&&floor<(merseyMode?-9.f:-4.f))floor=-3.85f;
  float next=foot+rise;
  // Follow short descending steps while walking. At a ledge or after
  // jumping, keep the normal gravity and landing trajectory.
@@ -581,6 +581,7 @@ void travel(float dt,float fwd,float side,bool boost,bool jump,int who){
 void carDraw(){if(merseyMode)HavenLife::draw();else if(!skiptonMode)StreetLife::draw();
  else SkiptonLife::draw();
  if(!streetMode)LondonPassengers::draw();
+ if(mapMode&&afloat())Marine::draw();
  motorRoad();if(Flight::book.parked){
   auto& p=Flight::book;motorBody(p.carState.choice,p.car.eye-V{0,1.12f,0},p.car.yaw,&p.carState);
  }if(user.mode==2)motorDraw(motorChoice);Flight::draw();Flight::details();Toy::draw();Sleigh::draw();Elves::draw();}

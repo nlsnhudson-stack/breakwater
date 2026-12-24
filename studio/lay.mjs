@@ -7,6 +7,8 @@ import {hash} from './bell-frame.mjs'
 import {tint} from './bell-recipes.mjs'
 import {areaIndex,layAreas,uses,farm} from './areas.mjs'
 import {boundaries} from './plants.mjs'
+import {layWater,colours as shore} from './water.mjs'
+import {layDeck} from './bridges.mjs'
 export const chunk=48,soilTop=.11
 const hyp=Math.hypot,white=0xe1ded0,yellow=0xe2b547,tarmac=0x53575c,paving=0xb5afa4,kerbstone=0xa6a49d
 export const surfaces={asphalt:[tarmac,2],gravel:[0x9a8d76,1]}
@@ -15,7 +17,7 @@ export const UNSEEN=0x40000000,UNTOUCHED=0x20000000
 export function poseWord(yaw,tilt,bits=0){const y=Math.round(yaw/(2*Math.PI)*16384)&16383,t=Math.round(tilt*8192)&32767;return (0x80000000|bits|t<<14|y)>>>0}
 
 export function layLand(map,{soil=0x738755,edge,pads=[]}={}){
- const net=network(map);net.addPads(pads);const chunks=new Map(),near=[]
+ const net=network(map),water=net.water,decksWalks=[];net.addPads(pads);const chunks=new Map(),near=[]
  const put=(x,y,z,s,color,mat,pose=0,lean=0,land=true)=>{
   const i=Math.floor(x/chunk),j=Math.floor(z/chunk),k=i+','+j;let c=chunks.get(k);if(!c)chunks.set(k,c={i,j,x:(i+.5)*chunk,z:(j+.5)*chunk,blocks:[]})
   c.blocks.push({p:[x-c.x,y,z-c.z],s,rgb:color,mat,pose,lean,land})
@@ -160,39 +162,40 @@ export function layLand(map,{soil=0x738755,edge,pads=[]}={}){
 
  // ---- Decks: roads carried over something
  for(const r of net.roads)for(const [a,b] of r.decks){
-  const at=stations(r,0,Math.max(0,a),Math.min(r.length,b),6),w=2*r.t.half+1.2
-  for(let i=1;i<at.length;i++){
-   const p=along(r,at[i-1]),q=along(r,at[i]);strip(p.x,p.y-.02,p.z,q.x,q.y-.02,q.z,w,.75,0x9d9a91,0,.05)
-   for(const s of [-1,1]){const o=s*(r.t.half+.38),e=along(r,at[i-1],o),f=along(r,at[i],o);strip(e.x,e.y+1.05,e.z,f.x,f.y+1.05,f.z,.32,1.1,0xb3b0a6,0,.03);strip(e.x,e.y+1.13,e.z,f.x,f.y+1.13,f.z,.42,.09,0xc4c1b7,0,.03)}
-  }
-  for(let s=at[0];s<at.at(-1);s+=1){const p=along(r,s+.5),n=Math.ceil(w/1.1);for(let k=0;k<n;k++){const o=-w/2+(k+.5)*w/n,q=along(r,s+.5,o),edge=k===0||k===n-1;solid(q.x-.75,q.x+.75,q.z-.75,q.z+.75,p.y+(edge?1.05:0),edge?1.8:.75,0)}}
-  // Piers stand clear of the road below.
-  for(let s=at[0]+4;s<at.at(-1)-3;s+=3){const p=along(r,s),low=net.near(p.x,p.z).filter(o=>o.r!==r&&p.y-o.y>3.2);if(low.some(o=>o.d<1.4&&Math.abs(Math.abs(o.off)-0)>(o.r.t.median?.9:-1)))continue
-   const y0=net.ground(p.x,p.z);for(const o of [-.55,.55]){const q=along(r,s,o*r.t.half*1.3);put(q.x,(p.y-.7+y0-.5)/2,q.z,[.9,p.y-.7-y0+.5,.9],0xa3a097,0,0)}s+=9}
+  layDeck(r,a,b,{net,strip,put,solid,poseWord,UNTOUCHED,stations,walks:decksWalks})
  }
 
  // ---- The ground
  const B=edge??extent(net),size=chunk,open=(x,z)=>{const v=look(x,z);return v.d-(v.top?.r.t.band??0)}
  const G=(x,z)=>net.ground(x,z,look(x,z))
  const index=areaIndex(map),plain=(x,z,need,paved)=>{const a=index.at(x,z)?.a,u=a&&uses[a.use];return !need?u?.soil??soil:paved?soil&~1:u&&!farm(a)?u.soil:soil}
+ const banks=[],bare=(x,z,c)=>{const o=water?.at(x,z);if(!o)return c;if(o.edge==='Beach'){const B=water.slope(o,net.land(x,z));return o.d<-14?shore.bed&~1:o.d<9?shore.wet&~1:o.d<B*.94?shore.sand&~1:c}return o.d<-7?shore.bed&~1:o.edge==='Bank'&&o.d<1.4?shore.mud&~1:o.d<0?shore.mud&~1:c}
  // Sheets as large as the slope allows, none of them reaching a road.
  const sheet=(x,z,w)=>{
   const c=[[x,z],[x+w,z],[x+w,z+w],[x,z+w],[x+w/2,z+w/2]],v=c.map(([a,b])=>look(a,b)),gap=v.map(o=>o.top?o.d-(o.top.r.t.side==='pavement'?o.top.r.t.band-1:0):99),least=Math.min(...gap)
+  // Sand and mud end in a line, not in big steps.
+  const seam=water&&w>1.6?water.at(x+w/2,z+w/2):null,split=seam&&seam.edge!=='Wall'&&seam.d>-16-w&&(seam.edge==='Beach'?[-14,9,water.slope(seam,net.land(x+w/2,z+w/2))*.94]:[-7,1.4]).some(e=>Math.abs(seam.d-e)<w*.7)
+  // A square with a quay wall through it is cut finer, then either kept or left out.
+  const near=water?.at(x+w/2,z+w/2),wall=near?.edge==='Wall'&&Math.abs(near.d)<w*.71+.9?near:null
   if(least>w*.71+.05||w<=1.6){
    if(w<=1.6&&least<.05)return
+   if(!wall){
    const h=c.map(([a,b],i)=>net.ground(a,b,v[i])),gx=(h[1]+h[2]-h[0]-h[3])/(2*w),gz=(h[2]+h[3]-h[0]-h[1])/(2*w),mid=(h[0]+h[1]+h[2]+h[3])/4,off=Math.max(...h.slice(0,4).map((y,i)=>Math.abs(y-mid-gx*(i===1||i===2?w/2:-w/2)-gz*(i>1?w/2:-w/2))),Math.abs(h[4]-mid))
    const step=Math.max(Math.abs(gx),Math.abs(gz))*w,{need,paved}=index.crossed(x,z,w)
-   if(w<=1.6||off<.075&&step<.7&&(!need||w<=need*1.01)){
-    const thick=.9,flat=Math.abs(gx)<1e-4&&Math.abs(gz)<1e-4,over=flat?0:.03
-    put(x+w/2,mid+soilTop-thick/2,z+w/2,[w+over,thick,w+over],plain(x+w/2,z+w/2,need,paved),1,flat?0:poseWord(0,Math.atan(gx)),flat?0:-Math.atan(gz));return
-   }
+   if(w<=1.6||!(split&&w>(seam.edge==='Beach'?1.6:3.1))&&off<.075&&step<.7&&(!need||w<=need*1.01)){
+    const thick=.9,tilted=Math.max(Math.abs(gx),Math.abs(gz)),flat=Math.abs(gx)<1e-4&&Math.abs(gz)<1e-4,over=flat?0:.03+Math.min(.16,tilted*.3)
+    const under=v.some(o=>o.top?.r.t.side==='pavement'&&o.d<o.top.r.t.band)?.07:0 // tucked under a pavement
+    put(x+w/2,mid+soilTop-under-thick/2,z+w/2,[w+over,thick,w+over],bare(x+w/2,z+w/2,plain(x+w/2,z+w/2,need,paved)),1,flat?0:poseWord(0,Math.atan(gx)),flat?0:-Math.atan(gz));return
+   }}
   }
+  if(w<=1.6&&wall){const cx=x+w/2,cz=z+w/2,h=wall.d>.85?net.land(cx,cz):net.ground(cx,cz,v[4]);put(cx,h+soilTop-.45,cz,[w,.9,w],wall.d>.85?plain(cx,cz,1,true):shore.bed&~1,1);return}
   const s=w/2;for(const [a,b] of [[0,0],[s,0],[0,s],[s,s]])sheet(x+a,z+b,s)
  }
  for(let i=Math.floor(B.x0/size);i<Math.ceil(B.x1/size);i++)for(let j=Math.floor(B.z0/size);j<Math.ceil(B.z1/size);j++)for(const [a,b] of [[0,0],[1,0],[0,1],[1,1]].map(([a,b])=>[a*24,b*24])){
   // 24 metres halves to 1.5 and .75; the smallest squares hug the verge.
   sheet(i*size+a,j*size+b,24)
  }
+ if(water)layWater(water,{strip,solid,ground:(x,z)=>net.land(x,z),open:(x,z)=>open(x,z)>.3,thing:(master,x,y,z,turn,own)=>banks.push({master,x,y,z,turn,own})})
  // ---- What the land is used for
  const things=[],lines=[];net.along=along
  if(index.list.length)layAreas(map,{net,index,strip,G,top:soilTop,pads,
@@ -200,6 +203,7 @@ export function layLand(map,{soil=0x738755,edge,pads=[]}={}){
   line:(kind,pts,seed)=>{const c=pts[pts.length>>1],base=Math.min(...pts.map(p=>p.y))-c.y-.15,blocks=[]
    for(let i=1;i<pts.length;i+=3){const a=pts[i-1],b=pts[Math.min(pts.length-1,i+2)];boundaries[kind]((p,s,rgb,mat,foot)=>{const q=[p[0]-c.x,p[1]-c.y,p[2]-c.z],t=[...s];if(foot){const hi=q[1]+t[1]/2;t[1]=hi-base;q[1]=(hi+base)/2}blocks.push({p:q,s:t,rgb,mat})},a,b,seed+i)}
    if(blocks.length)lines.push({name:kind,blocks,x:c.x,y:c.y,z:c.z})}})
+ things.push(...banks.filter(b=>!pads.some(p=>b.x>p.x0-3&&b.x<p.x1+3&&b.z>p.z0-3&&b.z<p.z1+3)))
  // What you stand on beside and on the road, in half metre squares joined up.
  const q=.5,floor=new Map(),mark=(x,z)=>{const i=Math.floor(x/q),j=Math.floor(z/q),k=i*262144+j;if(floor.has(k))return;const v=look((i+.5)*q,(j+.5)*q);if(!v.top){floor.set(k,null);return}
   const band=v.top.r.t.band;floor.set(k,v.d>band+.5?null:{i,j,y:v.y+(v.d<=.08?0:v.top.r.t.side==='pavement'?.14:.1)})}
@@ -218,12 +222,14 @@ export function layLand(map,{soil=0x738755,edge,pads=[]}={}){
  // People keep to the pavements, along pieces long enough to walk.
  const walks=[];for(const g of segs)if(g.r.t.side==='pavement'&&g.r.t.lanes.length&&!g.r.w.closed){const o=1.5,a=[g.a.x+g.nx*o,g.a.z+g.nz*o,g.a.y],b=[g.b.x+g.nx*o,g.b.z+g.nz*o,g.b.y],l=walks.at(-1);const v=l&&[l[1][0]-l[0][0],l[1][1]-l[0][1]],w=[b[0]-a[0],b[1]-a[1]]
   if(l&&hyp(l[1][0]-a[0],l[1][1]-a[1])<.6&&Math.abs(v[0]*w[1]-v[1]*w[0])<.12*hyp(...v)*hyp(...w))l[1]=b;else walks.push([a,b])}
- return {net,furniture,things,lines,index,walks:walks.filter(([a,b])=>hyp(a[0]-b[0],a[1]-b[1])>6),chunks:[...chunks.values()],edges:segs,look,ground:G,open}
+ walks.push(...decksWalks)
+ return {net,water,edge:B,furniture,things,lines,index,walks:walks.filter(([a,b])=>hyp(a[0]-b[0],a[1]-b[1])>6),chunks:[...chunks.values()],edges:segs,look,ground:G,open}
 }
 export function extent(net,margin=60){
  let x0=1e9,x1=-1e9,z0=1e9,z1=-1e9;const add=(x,z,m)=>{x0=Math.min(x0,x-m);x1=Math.max(x1,x+m);z0=Math.min(z0,z-m);z1=Math.max(z1,z+m)}
  for(const r of net.roads)for(const p of r.line)add(p.x,p.z,margin)
  for(const h of net.map.hills??[])add(h.x,h.z,Math.max(h.rx,h.rz))
+ for(const w of net.map.waters??[])for(const p of w.pts)add(p.x,p.z,w.kind==='River'?p.w/2:0)
  return {x0,x1,z0,z1}
 }
 export {typeOf,clamp}

@@ -21,7 +21,7 @@ static bool current(int seat,const User& u){
 static float datum(){return M::Helm::waterline();}
 static float depthForView(int seat,V eye){
  auto& s=bath[seat];
- if(streetMode||!s.wet||len(eye-s.eye)>=5.f)return 0;
+ if(!afloat()||!s.wet||len(eye-s.eye)>=5.f)return 0;
  float surface=datum();
  if(s.hull&&U(s.hull-1)<U(M::total())){
   auto& b=M::fleet.boats[s.hull-1];

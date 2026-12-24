@@ -10,6 +10,9 @@ import {depth} from './bell-recipes.mjs'
 import {depthOf} from './construct.mjs'
 import {wayTypes} from './ways.mjs'
 import {uses,edgeNames} from './areas.mjs'
+import {waterKinds,waterEdges} from './water.mjs'
+import {bridgeStyles} from './bridges.mjs'
+import {shipNames} from './ships.mjs'
 export const directions=[[1,0],[0,-1],[-1,0],[0,1]],opposite=d=>(d+2)&3
 // The vehicles the engine has, in its order. One design serves every copy.
 export const vehicles=['Hatchback','Saloon','Estate','SUV','Pickup','Van','Minibus','Taxi','London bus','Single-deck bus','Coach','Police car','Ambulance','Fire engine','Sports car','Supercar','Classic car','Convertible','Four by four','Lorry','Tractor','Caravan','Motorhome','Ice cream van','Delivery van','Motorbike','Scooter','Bicycle']
@@ -311,6 +314,7 @@ export function walks(map){
 export function bounds(map){
  const xs=[],zs=[];for(const w of map.ways??[])for(const p of w.pts){xs.push(p.x-20,p.x+20);zs.push(p.z-20,p.z+20)}
  for(const c of roadCells(map)){xs.push(c.x-half,c.x+half);zs.push(c.z-half,c.z+half)}
+ for(const w of map.waters??[])for(const p of w.pts){xs.push(p.x);zs.push(p.z)}
  for(const b of map.buildings){const f=footprint(b);xs.push(f.x0,f.x1);zs.push(f.z0,f.z1)}
  for(const o of map.objects){xs.push(o.x);zs.push(o.z)}
  return xs.length?{x0:Math.min(...xs),x1:Math.max(...xs),z0:Math.min(...zs),z1:Math.max(...zs)}:{x0:-40,x1:40,z0:-40,z1:40}
@@ -327,6 +331,10 @@ export function checkMap(m){
  for(const w of m.ways??[]){if(!wayTypes[w.type])bad('there is no road type called '+w.type);if(!Array.isArray(w.pts)||w.pts.length<2||w.pts.some(p=>!num(p.x)||!num(p.z)))bad('a road has a damaged shape');if(ids.has(w.id))bad('two things share a number');ids.add(w.id)}
  for(const a of m.areas??[]){if(!uses[a.use])bad('there is no use of land called '+a.use);if(!Array.isArray(a.pts)||a.pts.length<3||a.pts.some(p=>!num(p.x)||!num(p.z))||a.edge!==undefined&&!edgeNames.includes(a.edge))bad('an area is damaged');if(ids.has(a.id))bad('two things share a number');ids.add(a.id)}
  for(const h of m.hills??[])if(!num(h.x)||!num(h.z)||!(h.rx>1)||!(h.rz>1)||!(Math.abs(h.h)<400))bad('a hill is damaged')
+ for(const w of m.waters??[]){if(!waterKinds.includes(w.kind)||!Array.isArray(w.pts)||w.pts.length<(w.kind==='River'?2:3)||w.pts.some(p=>!num(p.x)||!num(p.z)||w.kind==='River'&&!(p.w>=4&&p.w<=600)||p.edge!==undefined&&!waterEdges.includes(p.edge))||w.deep!==undefined&&!(w.deep>=1&&w.deep<=40))bad('a river, dock or sea is damaged');if(ids.has(w.id))bad('two things share a number');ids.add(w.id)}
+ for(const w of m.ways??[])if(w.bridge&&!bridgeStyles.includes(w.bridge.style??'Beam'))bad('there is no bridge style called '+w.bridge.style)
+ if((m.ships??[]).length>60)bad('there are more than 60 ships')
+ for(const s of m.ships??[]){if(!shipNames.includes(s.kind)||!Array.isArray(s.pts)||!s.pts.length||s.pts.some(p=>!num(p.x)||!num(p.z)))bad('a ship is damaged');if(ids.has(s.id))bad('two things share a number');ids.add(s.id)}
  for(const c of m.cars)if(!(vehicles[c.design]||typeof c.design==='string'&&c.design))bad('a parked vehicle has no design')
  for(const b of [...m.buildings,...m.objects,...m.cars]){if(!num(b.x)||!num(b.z)||![0,1,2,3].includes(b.turn))bad('something has no place');if(ids.has(b.id))bad('two things share a number');ids.add(b.id)}
  if(m.buildings.length>mapLimits.buildings||m.objects.length>mapLimits.objects||m.cars.length>mapLimits.cars)bad('it is too full')

@@ -65,10 +65,14 @@ function inOrder(w){
  const n=w.pts.length,cx=w.pts.reduce((a,p)=>a+p.x,0)/n,cz=w.pts.reduce((a,p)=>a+p.z,0)/n,at=p=>Math.atan2(p.z-(w.z??cz),p.x-(w.x??cx))
  return {...w,pts:[...w.pts].sort((a,b)=>at(a)-at(b))}
 }
+import {waterOf} from './water.mjs'
 const none=[],cell=24,key=(i,j)=>i*65536+j
 // Everything worked out from the roads and hills of one map.
+// The same few points are asked about over and over, by whatever stands or
+// grows there. Keep the latest answers.
+function remember(f,size=1<<17){const X=new Float64Array(size).fill(NaN),Z=new Float64Array(size),V=new Float64Array(size);return (x,z)=>{const k=(Math.imul(Math.round(x*64),73856093)^Math.imul(Math.round(z*64),19349663))&size-1;if(X[k]===x&&Z[k]===z)return V[k];const v=f(x,z);X[k]=x;Z[k]=z;return V[k]=v}}
 export function network(map){
- const hills=map.hills??[],ways=(map.ways??[]).map(inOrder),bins=new Map(),reach=46
+ const water=waterOf(map),hills=map.hills??[],ways=(map.ways??[]).map(inOrder),bins=new Map(),reach=46
  // The lie of the land with no roads on it. A hill is a smooth dome.
  const hill=(x,z)=>{
   let y=0
@@ -81,7 +85,7 @@ export function network(map){
  // Roads meet on level ground, which eases back to the slope around it.
  const flats=new Map(),met=new Map()
  if(hills.length)ways.forEach((w,n)=>w.pts.forEach(p=>{const k=Math.round(p.x)+','+Math.round(p.z),o=met.get(k);if(!o)met.set(k,{n,x:p.x,z:p.z});else if(o.n!==n&&!o.done){o.done=true;const f={x:o.x,z:o.z,y:hill(o.x,o.z)};for(let i=Math.floor((o.x-52)/52);i<=Math.floor((o.x+52)/52);i++)for(let j=Math.floor((o.z-52)/52);j<=Math.floor((o.z+52)/52);j++){const q=key(i,j);if(!flats.has(q))flats.set(q,[]);flats.get(q).push(f)}}}))
- const land=(x,z)=>{const y=hill(x,z),list=flats.get(key(Math.floor(x/52),Math.floor(z/52)));if(!list)return y;let sum=0,all=0,top=0;for(const f of list){const w=1-smooth((hyp(x-f.x,z-f.z)-13)/37);if(w>0){sum+=w*f.y;all+=w;top=Math.max(top,w)}}return all?y+(sum/all-y)*top:y}
+ const land=remember((x,z)=>{const y=hill(x,z),list=flats.get(key(Math.floor(x/52),Math.floor(z/52)));if(!list)return y;let sum=0,all=0,top=0;for(const f of list){const w=1-smooth((hyp(x-f.x,z-f.z)-13)/37);if(w>0){sum+=w*f.y;all+=w;top=Math.max(top,w)}}return all?y+(sum/all-y)*top:y})
  const roads=ways.map((w,n)=>{
   const t=typeOf(w),{out,knots}=curve(w.pts,w.closed,w.type==='Roundabout'&&w.closed,w);for(const p of out)p.y=land(p.x,p.z)+p.up
   const ids=thin(out,new Set(knots),.02,12),line=ids.map(i=>out[i]);let s=0
@@ -98,15 +102,18 @@ export function network(map){
  // The nearest point of every road close by.
  const near=(x,z,within=reach)=>{
   const list=bins.get(key(Math.floor(x/cell),Math.floor(z/cell)));if(!list)return none
-  const best=new Map()
+  let best=null
   for(const g of list){
    if(x<g.x0-within||x>g.x1+within||z<g.z0-within||z>g.z1+within)continue
-   const px=x-g.a.x,pz=z-g.a.z,t=clamp(px*g.tx+pz*g.tz,0,g.l),dx=px-g.tx*t,dz=pz-g.tz*t,q=dx*dx+dz*dz,o=best.get(g.r)
-   if(q<within*within&&(!o||q<o.q))best.set(g.r,{r:g.r,q,g,t})
+   const px=x-g.a.x,pz=z-g.a.z,t=clamp(px*g.tx+pz*g.tz,0,g.l),dx=px-g.tx*t,dz=pz-g.tz*t,q=dx*dx+dz*dz
+   if(q>=within*within)continue
+   if(!best){best=[{r:g.r,q,g,t}];continue}
+   let o;for(const b of best)if(b.r===g.r){o=b;break}
+   if(!o)best.push({r:g.r,q,g,t});else if(q<o.q){o.q=q;o.g=g;o.t=t}
   }
-  return [...best.values()].map(({r,q,g,t})=>{const dist=Math.sqrt(q);return {r,dist,s:g.a.s+t,cap:!r.w.closed&&(g.a.s+t<.01||g.a.s+t>r.length-.01),off:(x-g.a.x)*g.tz-(z-g.a.z)*g.tx,y:g.a.y+(g.b.y-g.a.y)*t/g.l,up:g.a.up+(g.b.up-g.a.up)*t/g.l,tx:g.tx,tz:g.tz,d:dist-r.t.half}})
+  return !best?none:best.map(({r,q,g,t})=>{const dist=Math.sqrt(q);return {r,dist,s:g.a.s+t,cap:!r.w.closed&&(g.a.s+t<.01||g.a.s+t>r.length-.01),off:(x-g.a.x)*g.tz-(z-g.a.z)*g.tx,y:g.a.y+(g.b.y-g.a.y)*t/g.l,up:g.a.up+(g.b.up-g.a.up)*t/g.l,tx:g.tx,tz:g.tz,d:dist-r.t.half}})
  }
- const net={map,roads,land,near}
+ const net={map,roads,land,near,water}
  // Buildings stand on level ground, at the height of their own front.
  const pads=[],padBins=new Map()
  net.addPads=list=>{for(const b of list){const y=net.ground(b.fx,b.fz);const p={...b,y};pads.push(p);for(let i=Math.floor((p.x0-8)/16);i<=Math.floor((p.x1+8)/16);i++)for(let j=Math.floor((p.z0-8)/16);j<=Math.floor((p.z1+8)/16);j++){const k=key(i,j);if(!padBins.has(k))padBins.set(k,[]);padBins.get(k).push(p)}}}
@@ -115,15 +122,18 @@ export function network(map){
  // Decks: stretches carried over another road or over water. They are built by
  // themselves and leave the ground below alone.
  for(const r of roads){r.decks=[];let from=null
-  for(let s=0;s<=r.length;s+=1){const p=along(r,s),deck=p.up>3.2&&near(p.x,p.z).some(o=>o.r!==r&&p.y-o.y>3.2&&o.d<3+(p.y-o.y)*1.4)
+  for(let s=0;s<=r.length;s+=1){const p=along(r,s),deck=p.up>.95&&(r.w.viaduct||r.w.bridge||(water?.at(p.x,p.z)?.d??1)<0)||p.up>3.2&&near(p.x,p.z).some(o=>o.r!==r&&p.y-o.y>3.2&&o.d<3+(p.y-o.y)*1.4)
    if(deck&&from===null)from=s;if(!deck&&from!==null){r.decks.push([from-1,s+1]);from=null}}
  }
  const onDeck=o=>o.r.decks.some(([a,b])=>o.s>a&&o.s<b)
+ // A road that ends at a roundabout never reaches over the island inside it.
+ for(const n of net.nodes){const c=n.ways.find(v=>v.r.w.closed&&v.r.w.x!==undefined)?.r.w;if(c)for(const v of n.ways)if(!v.r.w.closed)(v.r.hubs??=[]).push({x:c.x,z:c.z,R:hyp(c.pts[0].x-c.x,c.pts[0].z-c.z)})}
+ const island=(o,x,z)=>o.r.hubs?.some(h=>hyp(x-h.x,z-h.z)<h.R)
  // How far a point is outside the nearest kerb (negative on the road), which
  // road that is, and the height there. Two roads that meet share a rounded
  // corner.
  net.look=(x,z,within=reach)=>{
-  const list=near(x,z,within).filter(o=>!onDeck(o));if(!list.length)return {d:1e3,y:land(x,z),list}
+  const list=near(x,z,within).filter(o=>!onDeck(o)&&!island(o,x,z));if(!list.length)return {d:1e3,y:land(x,z),list}
   let d=1e3,top=null,sum=0,y=0
   for(const o of list){
    if(o.d<d||!top){top=o}
@@ -137,7 +147,7 @@ export function network(map){
   return {d,top,y:y/sum,list}
  }
  // The ground: level with a road beside it, then easing back to the land.
- net.ground=(x,z,seen=net.look(x,z))=>{
+ const dry=(x,z,seen)=>{
   let g=land(x,z);let most=0;for(const p of padBins.get(key(Math.floor(x/16),Math.floor(z/16)))??[]){const w=1-smooth((hyp(Math.max(p.x0-x,x-p.x1,0),Math.max(p.z0-z,z-p.z1,0))-.8)/6);if(w>most){most=w;g=land(x,z)+(p.y-land(x,z))*w}}
   if(!seen.top)return g
   if(seen.d<=seen.top.r.t.band)return seen.y
@@ -153,6 +163,7 @@ export function network(map){
   }
   return sum?y/sum+(g-y/sum)*free:g
  }
+ net.ground=(x,z,seen=net.look(x,z))=>{const g=dry(x,z,seen);if(!water)return g;const o=water.at(x,z);return !o||o.d>0&&seen.top&&seen.d<seen.top.r.t.band+1?g:water.carve(x,z,g,o)}
  // The height of the road itself: shared where roads meet, its own on a deck.
  net.height=(r,p,s)=>r.decks.some(([a,b])=>s>a-1&&s<b+1)?p.y:net.look(p.x,p.z).y
  return net
@@ -271,7 +282,7 @@ export function wayLanes(net){
    const h=[a.h1.tx*a.way,a.h1.tz*a.way],p=a.points.at(-1),c=[p[0]-h[1]*-r.t.lanes[0],p[1]+h[0]*-r.t.lanes[0]]
    const pts=[[0,-r.t.lanes[0]],[2.4,-2.7],[5.2,-4],[8.2,-4.3],[11.2,-3],[12.4,0],[11.2,3],[8.2,4.3],[5.2,4],[2.4,2.7],[0,r.t.lanes[0]]].map(([u,v])=>[u-6,v])
    const m=back[0].points[0],mx=(p[0]+m[0])/2,mz=(p[1]+m[1])/2;const knots=[{x:p[0]-h[0]*2,z:p[1]-h[1]*2},{x:p[0],z:p[1]},...pts.slice(1,-1).map(([u,v])=>({x:mx+h[0]*(u+6)-h[1]*v,z:mz+h[1]*(u+6)+h[0]*v})),{x:m[0],z:m[1]},{x:m[0]-h[0]*2,z:m[1]-h[1]*2}],way=curve(knots,false),from=way.knots[1],to=way.knots.at(-2);add(a,b,-1,3.9,way.out.slice(from,to+1).map(q=>[q.x,q.z,p[2]]))}}
-  delete r.ends
+  if(side)delete r.ends
  }
  // Lanes with nowhere to go would hold everyone up behind them.
  let keep=list;for(;;){const dead=new Set(keep.filter(l=>!l.next.length));if(!dead.size)break;keep=keep.filter(l=>!dead.has(l));for(const l of keep)l.next=l.next.filter(n=>!dead.has(n))}

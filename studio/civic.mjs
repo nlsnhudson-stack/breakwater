@@ -2,7 +2,7 @@
 // stations, supermarket and garage shop. Each has its own depth, floors and
 // rooms, and is made of the same walls, windows and furniture as the houses.
 // Everything stays between the plot's front (z 0) and its back (z depth).
-import {draw,recipe,slope,hash} from './bell-frame.mjs'
+import {recipe,slope,hash} from './bell-frame.mjs'
 import {recipes as bell,tint,accent,plastered} from './bell-recipes.mjs'
 import {masonry,window as sash,head,cornice,course,quoins,lining,door as entrance,lightGlass,evening,railing,roomDoor,rustication,downpipe} from './facades.mjs'
 import {objects,arrange,furnished} from './furnish.mjs'
@@ -272,8 +272,8 @@ function police(f,{w,floors,seed,C,interior,title},report){
 }
 
 // ---- Fire station -----------------------------------------------------------
-const kit=recipe('fire kit',true,(f,i)=>{f.b(0,1.75,.02,.8,.05,.1,oak,wood);both(s=>{f.b(s*.2,1.0,-.06,.3,.72,.16,i%2?0x2a2f31:0xb98a3a,wood);f.b(s*.2,1.2,-.145,.3,.05,.01,0xe4e36a,7);f.b(s*.2,1.78,-.06,.28,.18,.28,i%2?0xe0c531:0xe9e6d8,metal);f.b(s*.2,0,-.12,.11,.32,.28,ink,wood)});f.b(0,0,.04,.82,.9,.06,0x8b8f8c,metal)})
-const hose=recipe('hose reel',true,f=>{for(let i=0;i<3;i++){f.b(0,.12+i*.62,0,.52,.52,.16,[0xb8392c,0xd6b94a,0xb8392c][i],wood);f.b(0,.28+i*.62,-.09,.2,.2,.05,steel,metal)}both(s=>f.b(s*.34,0,0,.05,2,.2,iron,metal))})
+const kit=recipe('fire kit',true,(f,i)=>{f.b(0,1.75,.02,.8,.05,.1,oak,wood);both(s=>{f.b(s*.2,1.0,-.06,.3,.72,.16,i%2?0x2a2f31:0xb98a3a,wood);f.b(s*.2,1.2,-.145,.3,.05,.01,0xe4e36a,7);f.b(s*.2,1.78,-.06,.28,.18,.28,i%2?0xe0c531:0xe9e6d8,metal);f.b(s*.2,0,-.12,.11,.32,.28,ink,wood)});f.b(0,0,.04,.82,1.92,.06,0x8b8f8c,metal)})
+const hose=recipe('hose reel',true,f=>{for(let i=0;i<3;i++){f.b(0,.12+i*.62,0,.52,.52,.16,[0xb8392c,0xd6b94a,0xb8392c][i],wood);f.b(0,.28+i*.62,-.09,.2,.2,.05,steel,metal)}both(s=>f.b(s*.28,0,0,.05,2,.2,iron,metal))})
 function fire(f,{w,seed,C,interior,title},report){
  const d=13,H0=4.5,H1=2.92,ow=4.6,G={C,seed,mat:brick,head:'Stone lintel',win:{kind:'Metal strip'}},n=Math.max(2,Math.floor((w-ow)/4.4)),bw=(w-ow-.3)/n,B0=-w/2+ow,st={x:-w/2+T+.72,z:5.1}
  const F=f.owner(0,0),g={...G,level:0,h:H0},bays=Array.from({length:n},(_,i)=>({x:B0+(i+.5)*bw,w:Math.min(3.8,bw-.55),h:3.75,bay:true}))
@@ -305,7 +305,7 @@ function fire(f,{w,seed,C,interior,title},report){
 }
 
 // ---- Supermarket and garage shop --------------------------------------------
-const freezer=recipe('freezer',true,(f,w,seed)=>{f.b(0,0,0,w,.85,.95,0xe3e6e4,metal);f.b(0,.12,-.48,w-.1,.1,.02,0x2f6fa5,metal);repeat(w-.2,.32,(x,i)=>{for(const z of [-.2,.16])f.b(x,.8,z,.26,.1,.28,accent(seed+i*3+(z>0?1:0)),wood)});f.b(0,.93,0,w-.06,.02,.85,0xa9cdd4,pane)})
+const freezer=recipe('freezer',true,(f,w,seed)=>{f.b(0,0,0,w,.85,.95,0xe3e6e4,metal);f.b(0,.12,-.48,w-.1,.1,.02,0x2f6fa5,metal);repeat(w-.2,.32,(x,i)=>{for(const z of [-.2,.16])f.b(x,.8,z,.26,.1,.28,accent(seed+i*3+(z>0?1:0)),wood)});f.b(0,.9,0,w-.06,.02,.85,0xa9cdd4,pane)})
 const fridges=recipe('drinks fridge',true,(f,w,seed)=>{f.b(0,0,.05,w,2.1,.6,0x2f3638,metal);repeat(w,.75,(x,i,n)=>{const W=w/n;for(let j=0;j<4;j++){f.b(x,.18+j*.46,-.27,W-.08,.03,.06,steel,metal);for(let k=0;k<5;k++)f.b(x+(k-2)*.125,.21+j*.46,-.275,.085,.26,.06,accent(seed+i*7+j*3+(k>>1)),wood)}f.b(x,.1,-.32,W-.05,1.9,.015,lightGlass(11),pane);f.b(x+W/2-.06,.8,-.35,.03,.5,.03,steel,metal)});f.b(0,2.0,-.28,w-.1,.06,.04,ember,lamp)})
 const checkout=recipe('checkout',true,(f,c)=>{f.b(0,0,0,.75,.85,2.4,0xd9dcd9,wood);f.b(0,.1,0,.78,.3,2.42,c,wood);f.b(0,.85,-.4,.6,.03,1.5,0x2b2f31,wood);f.b(.05,.85,.7,.4,.05,.4,steel,metal);f.b(.12,.88,.75,.05,.35,.05,iron,metal);f.b(.12,1.16,.72,.34,.26,.05,ink,metal);f.b(.12,1.18,.69,.3,.21,.01,0x8fc3d6,lit);for(let i=0;i<4;i++)f.b(-.1+.18*(i%2),.88,-.9+i*.3,.16,.16+.05*(i%3),.16,accent(i*5),wood);f.b(.34,0,-1,.05,2.3,.05,steel,metal);f.b(.34,2.3,-1,.3,.3,.12,c,lamp);f.b(-.75,.45,.7,.4,.06,.4,0x2f5d8a,wood);f.b(-.75,0,.7,.07,.45,.07,steel,metal)})
 function store(f,{w,seed,C,interior,title,scheme},d,H,small){
@@ -345,5 +345,5 @@ export const civics={
  Supermarket:{width:[20,34],w:26,depth:25,floors:1,scheme:8,title:'Tesco',note:'aisles, checkouts and a bakery',C:{wall:0xb58a6a,relief:0x7f5a47,stone:0xd5cfc0},draw:(f,s)=>store(f,s,25,4.7,false)},
  'Garage shop':{width:[10,16],w:12,depth:9.4,floors:1,scheme:14,title:'Shell',note:'the shop beside the pumps',draw:(f,s)=>store(f,s,9.4,3.7,true)}
 }
-export const civicNames=Object.keys(civics)
-export function civic(spec,C,report=[]){const K=civics[spec.style];return draw(f=>K.draw(f,{w:spec.width,floors:spec.floors,seed:spec.seed,scheme:spec.scheme,interior:spec.interior,title:spec.title,C},report))}
+// The pieces other buildings are made from too.
+export const parts={slab,flight,stairSpace,wall,box,shopGlass,glassLeaves,flatRoof,pitched,stud,room,floorTiles,strip,sign,wins,spread,put,proud,span,column,T}

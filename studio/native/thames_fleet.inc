@@ -114,8 +114,8 @@ static void walk(int j){
 // The controller's free-camera Triangle shortcut stays available away
 // from vessels. Check a nearby deck or an unobstructed line of sight.
 static bool inRange(){
- if(streetMode||Flight::active()||watching)return false;
- if(Deck::nearest(user.eye,4.65f*4.65f)>=0||alongside(user.eye)>=0)return true;
+ if(!afloat()||Flight::active()||watching)return false;
+ if(!mapMode&&(Deck::nearest(user.eye,4.65f*4.65f)>=0||alongside(user.eye)>=0))return true;
  Camera c=getCamera();float d=190;V n;
  ray(c.eye,c.dir,d,n);
  return M::trace(c.eye,c.dir,d,n)>=0;

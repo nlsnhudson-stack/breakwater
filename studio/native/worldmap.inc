@@ -12,6 +12,11 @@ struct Place {U part;V p;U owner;};
 struct Lane {U first,count;float length,speed;int junction,index;U conflicts;int next[3];};
 struct Parked {V p,f;U design,rgb;};
 struct Walk {V a,b;};
+// Water: squares holding their depth in quarter metres, nought on dry land.
+struct Water {float x0,z0,cell;U w,h,bytes,ships,routes,points;};
+struct Ship {U kind;int route;float offset,speed,x,z,dx,dz;};
+struct Route {U first,count;float length;};
+static Water water;static const B* depths;static const Ship* ships;static const Route* routes;static const V* courses;
 static_assert(sizeof(Head)==104&&sizeof(Lane)==40&&sizeof(Parked)==32);
 constexpr U magic=0x31575742u,most=100000000u;
 static V turned(V p,U n){for(U i=0;i<n;i++)p={p.z,p.y,-p.x};return p;}
@@ -22,6 +27,15 @@ static Head head;
 static const Part* parts;static const Place* places;static const Lane* lanes;static const V* points;
 static const Parked* parked;static const Walk* walks;
 static void span(int,float&,float&);
+// How deep the water is here. The edge of the map carries on for ever.
+static float depthAt(V p){
+ if(!wet)return 0;p=p-streetOrigin;
+ const int i=int(clamp((p.x-water.x0)/water.cell,0,float(water.w-1))),j=int(clamp((p.z-water.z0)/water.cell,0,float(water.h-1)));
+ return depths[U(j)*water.w+U(i)]*.25f;
+}
+// Where the open sea begins, for its colour. Rivers above it stay brown.
+static float coast=1e9f;
+static float bed(){return -13.1f;}
 static int ownerAt(U i){return int(places[i].owner&0x3fffffff);}
 static void open(){
  H f=openf("map.bwworld");if(!valid(f))fail("map.bwworld missing");
@@ -29,7 +43,7 @@ static void open(){
  if(size<sizeof(Head)||size>1500000000u)fail("Map size");
  data=make<B>(size);if(!get(f,data,size))fail("Read map");closef(f);
  head=*(const Head*)data;
- if(head.magic!=magic||head.version!=2||!head.rows||head.rows>most||!head.places||head.places>600000||head.parts>head.places||
+ if(head.magic!=magic||head.version!=3||!head.rows||head.rows>most||!head.places||head.places>600000||head.parts>head.places||
     head.lanes>100000||head.points>10000000||head.parked>2000||head.walks>200000)fail("Map header");
  head.name[31]=0;memcpy(worldName,head.name,32);worldHash=2166136261u;
  for(U i=0;i+4<=size;i+=4)worldHash=(worldHash^*(const U*)(data+i))*16777619u;
@@ -38,6 +52,13 @@ static void open(){
  parts=(const Part*)take(head.parts,sizeof(Part));places=(const Place*)take(head.places,sizeof(Place));
  lanes=(const Lane*)take(head.lanes,sizeof(Lane));points=(const V*)take(head.points,sizeof(V));
  parked=(const Parked*)take(head.parked,sizeof(Parked));walks=(const Walk*)take(head.walks,sizeof(Walk));
+ water=*(const Water*)take(1,sizeof(Water));wet=water.w&&water.h;
+ if(water.w>4096||water.h>4096||water.bytes!=((water.w*water.h+3)&~3u)||water.ships>60||water.routes>60||water.points>200000||(wet&&!(water.cell>=1&&water.cell<=64)))fail("Map water");
+ depths=take(water.bytes,1);
+ // The first row, from the south, that is not almost all water.
+ if(wet){int j=int(water.h)-1;for(;j>0;j--){U n=0;for(U i=0;i<water.w;i++)n+=depths[U(j)*water.w+i]>0;if(n*10<water.w*7)break;}coast=j<int(water.h)-1?water.z0+(j+1)*water.cell:1e9f;}ships=(const Ship*)take(water.ships,sizeof(Ship));routes=(const Route*)take(water.routes,sizeof(Route));courses=(const V*)take(water.points,sizeof(V));
+ for(U i=0;i<water.ships;i++)if(ships[i].kind>9||ships[i].route>=int(water.routes))fail("Map ship");
+ for(U i=0;i<water.routes;i++)if(routes[i].count<3||Q(routes[i].first)+routes[i].count>water.points||!(routes[i].length>1))fail("Map ship route");
  for(U i=0;i<head.parts;i++){
   auto& p=parts[i];Q end=Q(p.offset)+Q(p.rows)*44+Q(p.doors)*32+Q(p.pairs)*8;
   if((p.offset&3)||p.offset<U(at-data)||end>size||!p.rows)fail("Map building");

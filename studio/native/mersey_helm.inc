@@ -26,6 +26,7 @@ static float waterline(){return merseyMode?merseyOrigin.y+waterY:-4.f;}
 constexpr float west=-5960,mouth=6280,north=-320,south=800;
 constexpr float east=10800,offshore=2400;
 static bool thames(V p){
+ if(mapMode)return World::depthAt(p)>0;
  return p.x>west&&p.x<east&&((p.z>north&&p.z<south)||(p.x>mouth&&ab(p.z)<offshore));
 }
 static float mass(int vessel){return hulls[MarineKit::craft(vessel).type].tonnes;}
@@ -119,7 +120,7 @@ static bool blocked(V p,V f,int vessel,Contact& hit,V travel={},Plates plates={}
   }
  });
  if(hit.depth>0)return true;
- if(!merseyMode){
+ if(thamesHere()){
   // The query above covers both banks, pilings and the underside of
   // each bridge. At the open map edges test the entire rotated hull.
   auto edge=[&](V n,float depth){
@@ -140,7 +141,8 @@ static bool blocked(V p,V f,int vessel,Contact& hit,V travel={},Plates plates={}
  }
  // Water is a map-local mask. Sample the perimeter, including both ends
  // of the longest hull, even where a destructible quay has been removed.
- using HighStreet::Haven::Lines::navigable;
+ const float draught=mapMode?hulls[type].draft+.3f:0;
+ auto navigable=[&](float x,float z){return mapMode?World::depthAt({merseyOrigin.x+x,0,merseyOrigin.z+z})>draught:HighStreet::Haven::Lines::navigable(x,z);};
  auto dry=[&](float x,float z){
   V q=at+f*x+r*z;
   if(navigable(q.x,q.z))return false;

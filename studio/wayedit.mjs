@@ -1,5 +1,6 @@
 // Changing the free roads and hills of a map: what the map maker's tools do.
 // No files, no page and no engine, so all of it can be tested on its own.
+import {waterOf} from './water.mjs'
 import {network,along,wayTypes,typeOf,outline} from './ways.mjs'
 import {widthOf,setback,footprint,mapLimits} from './maps.mjs'
 import {uses,inside,edgeDistance,size as areaSize} from './areas.mjs'
@@ -7,7 +8,7 @@ const hyp=Math.hypot,near=(p,x,z,d=.8)=>hyp(p.x-x,p.z-z)<d,tidy=v=>+v.toFixed(2)
 export const wayNames=Object.keys(wayTypes)
 // Worked out again only when a road or a hill has changed.
 let was='',net
-export function netOf(map){const k=JSON.stringify([map.ways??[],map.hills??[]]);if(k!==was||!net){net=network(map);was=k}return net}
+export function netOf(map){const k=JSON.stringify([map.ways??[],map.hills??[],map.waters??[]]);if(k!==was||!net){net=network(map);was=k}return net}
 export const freeRoads=map=>!!map.ways?.length
 
 // Where a new point would join: a point that is there, else a place on a road.
@@ -153,4 +154,40 @@ export function interchange(map,motorway,x,z,{gap=118,run=250,radius=24,bridge='
   for(const a of [-1,1]){const p=ringAt(a);if(!w.pts.some(q=>near(q,p.x,p.z)))w.pts.push(p)}
  }
  return {left,right}
+}
+// Carry a road over the water it crosses. `up` is how high the deck stands
+// above the land on each side, `grade` how steep the way up is.
+export function addBridge(map,way,{style='Stone',up=5,grade=.055,at,...look}={}){
+ const water=waterOf(map),r=network({...map,waters:[],ways:map.ways}).roads.find(r=>r.w.id===way.id);let from=null,best=null
+ for(let s=0;s<=r.length;s+=1){const p=along(r,s),o=water?.at(p.x,p.z),wet=o&&o.d<1
+  if(wet&&from===null)from=s;if((!wet||s+1>r.length)&&from!==null){const m=along(r,(from+s)/2),d=at?hyp(m.x-at.x,m.z-at.z):-(s-from);if(!best||d<best.d)best={d,a:from,b:s};from=null}}
+ if(!best)throw Error('That road does not cross any water')
+ const run=up/grade,a=best.a-3,b=best.b+3,knots=way.pts.map((p,i)=>({p,s:r.at[i]})),stop=(s,v)=>{const near=knots.find(k=>Math.abs(k.s-s)<6);if(near){near.p.up=v||undefined;if(!v)delete near.p.up;return}const c=along(r,Math.max(0,Math.min(r.length,s)));knots.push({p:{x:tidy(c.x),z:tidy(c.z),...(v?{up:v}:{})},s})}
+ if(a-run<0||b+run>r.length)throw Error('There is not enough road on one side to climb to this bridge: '+Math.round(a)+' m and '+Math.round(r.length-b)+' m, and it needs '+Math.round(run)+' m')
+ // Points already on the way up take their share of the height.
+ for(const k of knots){const up1=k.s>a&&k.s<b?1:k.s<=a?1-(a-k.s)/run:1-(k.s-b)/run;if(up1>0)k.p.up=tidy(up*Math.min(1,up1))}
+ for(const [s,v] of [[a-run,0],[a,up],[b,up],[b+run,0]])stop(s,v)
+ way.pts=knots.sort((x,y)=>x.s-y.s).map(k=>k.p);way.bridge={style,...look};return way
+}
+export function addWater(map,kind,pts,extra){const w={id:'r'+map.next++,kind,...extra,pts};(map.waters??=[]).push(w);return w}
+export function addShip(map,kind,pts,extra){const s={id:'s'+map.next++,kind,...extra,pts};(map.ships??=[]).push(s);return s}
+// Join every road to the ones it runs into or crosses, by giving both a point
+// at the same spot. Roads that pass over or under each other are left alone.
+export function joinUp(map){
+ const roads=network(map).roads.filter(r=>!r.t.oneway&&!r.w.closed&&r.w.type!=='Motorway'),bins=new Map(),adds=new Map(),size=40;let made=0
+ const pieces=roads.map(r=>{const n=Math.max(1,Math.ceil(r.length/4)),l=[];let a={...along(r,0),s:0};for(let i=1;i<=n;i++){const s=r.length*i/n,b={...along(r,s),s};l.push({r,a,b});a=b}return l}).flat()
+ for(const g of pieces)for(const k of new Set([[g.a.x,g.a.z],[g.b.x,g.b.z]].map(([x,z])=>Math.floor(x/size)+','+Math.floor(z/size)))){if(!bins.has(k))bins.set(k,[]);bins.get(k).push(g)}
+ const add=(r,s,x,z)=>{const own=r.w.pts.findIndex((p,i)=>Math.abs(r.at[i]-s)<2.2);if(own>=0){const p=r.w.pts[own];return {x:p.x,z:p.z,had:true}}const l=adds.get(r)??[];adds.set(r,l);const was=l.find(v=>Math.abs(v.s-s)<2.2);if(was)return was;const v={s,x:tidy(x),z:tidy(z),up:along(r,s).up};l.push(v);return v}
+ const share=(p,sp,q,sq,x,z)=>{const a=add(p,sp,x,z);if(a.had){const b=add(q,sq,a.x,a.z);if(!b.had){b.x=a.x;b.z=a.z}else if(hyp(b.x-a.x,b.z-a.z)>.01){const i=q.w.pts.findIndex(v=>v.x===b.x&&v.z===b.z);if(i>=0&&hyp(b.x-a.x,b.z-a.z)<3){q.w.pts[i].x=a.x;q.w.pts[i].z=a.z}}}else{const b=add(q,sq,a.x,a.z);if(b.had){a.x=b.x;a.z=b.z}else{b.x=a.x;b.z=a.z}}made++}
+ const seen=new Set()
+ for(const g of pieces)for(const k of new Set([[g.a.x,g.a.z],[g.b.x,g.b.z]].map(([x,z])=>Math.floor(x/size)+','+Math.floor(z/size))))for(const o of bins.get(k)){
+  if(o.r.n<=g.r.n)continue
+  const ax=g.b.x-g.a.x,az=g.b.z-g.a.z,bx=o.b.x-o.a.x,bz=o.b.z-o.a.z,D=ax*bz-az*bx;if(Math.abs(D)<1e-6)continue
+  const cx=o.a.x-g.a.x,cz=o.a.z-g.a.z,t=(cx*bz-cz*bx)/D,u=(cx*az-cz*ax)/D,m=1.2/hyp(ax,az),n=1.2/hyp(bx,bz);if(t<-m||t>1+m||u<-n||u>1+n)continue
+  const sp=g.a.s+(g.b.s-g.a.s)*Math.min(1,Math.max(0,t)),sq=o.a.s+(o.b.s-o.a.s)*Math.min(1,Math.max(0,u)),p=along(g.r,sp),q=along(o.r,sq);if(Math.abs(p.y-q.y)>2.5)continue
+  const id=g.r.n+'/'+o.r.n+'/'+Math.round(p.x/6)+'/'+Math.round(p.z/6);if(seen.has(id))continue;for(const i of [-1,0,1])for(const j of [-1,0,1])seen.add(g.r.n+'/'+o.r.n+'/'+(Math.round(p.x/6)+i)+'/'+(Math.round(p.z/6)+j))
+  share(g.r,sp,o.r,sq,g.a.x+ax*t,g.a.z+az*t)
+ }
+ for(const [r,l] of adds)r.w.pts=[...r.w.pts.map((p,i)=>({p,s:r.at[i]})),...l.map(v=>({p:{x:v.x,z:v.z,...(v.up>.01?{up:tidy(v.up)}:{})},s:v.s}))].sort((a,b)=>a.s-b.s).map(v=>v.p)
+ return made
 }

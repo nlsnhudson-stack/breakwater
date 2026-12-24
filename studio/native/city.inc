@@ -9,8 +9,12 @@ Page *pages;U *renderRows;int renderCount;
 inline int rc(float p){int v=fl(p/32.f)+RC/2;return v<0?0:v>=RC?RC-1:v;}
 inline int pageOf(V p){return int(clamp(fl(p.z/32.f)+RZ/2,0,RZ-1))*RC+rc(p.x);}
 inline V ext(Box b){V h=b.s*.5f;float k=(int(b.flags)>>16)*(1.f/4096.f);if(k>=2)h.x+=ab(k-4)*h.z;else h.z+=ab(k)*h.x;return h;}
-namespace World {static float topAt(int row,float x,float z);}
+namespace World {static float topAt(int row,float x,float z);static bool wet;}
 extern bool mapMode;
+// Ships, swimming and everything else on water: London's river, or a map with
+// water of its own. `thamesHere` is London's river alone.
+inline bool afloat(){return !streetMode||(mapMode&&World::wet);}
+inline bool thamesHere(){return !merseyMode&&!mapMode;}
 // A sheet of land lies tilted on its hill. Its box is only roughly where it is.
 static bool onLand(int r,V p,V h){const float e=World::topAt(r,p.x,p.z);return p.y-h.y<=e+.0002f&&p.y+h.y>=e-1.1f;}
 template<class F> void query(V p,V h,F fn){

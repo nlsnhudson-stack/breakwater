@@ -7,6 +7,8 @@ import {normalRoad,furniture,tile} from './roads.mjs'
 import * as M from './maps.mjs'
 import {layLand,soilTop} from './lay.mjs'
 import {wayLanes} from './ways.mjs'
+import {waterOf,waterGrid} from './water.mjs'
+import {shipTable} from './ships.mjs'
 export const packLimits={rows:100000000,buildings:24999,fixtures:304998}
 const plain=mat=>mat===0||mat===6||mat===7
 const color=b=>b.color!==undefined?parseInt(b.color.slice(1),16):b.rgb
@@ -61,7 +63,7 @@ export function packMap(map){
  const [soil,mat]=grounds[map.ground]??grounds.Grass
  // As large a sheet as fits, up to eight squares a side. Open country would
  // otherwise take more pieces than the whole town.
- const free=map.ways?.length?layLand(map,{soil,pads:map.buildings.map(b=>{const f=M.footprint(b),[fx,fz]=[[0,1],[1,0],[0,-1],[-1,0]][b.turn];return {id:b.id,...f,fx:b.x+fx*1.5,fz:b.z+fz*1.5}})}):null
+ const free=map.ways?.length?layLand(map,{soil,edge:map.clip,pads:map.buildings.filter(b=>b.y===undefined).map(b=>{const f=M.footprint(b),[fx,fz]=[[0,1],[1,0],[0,-1],[-1,0]][b.turn];return {id:b.id,...f,fx:b.x+fx*1.5,fz:b.z+fz*1.5}})}):null
  if(free)for(const c of free.chunks){const id=parts.push({name:'The land',...encode(c.blocks,'ground','The land')})-1;places.push({part:id,p:[c.x,0,c.z],owner:0})}
  const laid=new Set(),open=(i,j)=>i<=i1&&j<=j1&&!map.roads[i+','+j]&&!laid.has(i+','+j),sheet=8
  if(!free)for(let i=i0;i<=i1;i++)for(let j=j0;j<=j1;j++)if(open(i,j)){
@@ -87,7 +89,7 @@ export function packMap(map){
  for(const b of map.buildings){
   if(house>=70000+packLimits.buildings)throw Error('This map has too many buildings')
   const [fx,fz]=[[0,1],[1,0],[0,-1],[-1,0]][b.turn],back=b.setback??0
-  places.push({part:part('b|'+b.master+JSON.stringify(b.own??0),blocks(known(b.master),b.own),'building',b.master),turn:b.turn,p:[b.x-fx*back,.18+(free?free.net.padOf(b)?.y??0:0),b.z-fz*back],owner:house++})
+  places.push({part:part('b|'+b.master+JSON.stringify(b.own??0),blocks(known(b.master),b.own),'building',b.master),turn:b.turn,p:[b.x-fx*back,.18+(b.y??(free?free.net.padOf(b)?.y??0:0)),b.z-fz*back],owner:house++})
  }
  if(free){for(const f of [...free.furniture,...free.things])if(masterOf(f.master))fixture(f.master,f.own,f.turn,[f.x,f.y,f.z])
   for(const l of free.lines){if(owner>=95001+packLimits.fixtures)throw Error('This map has too many objects');places.push({part:parts.push({name:l.name,...encode(l.blocks,'fixture',l.name)})-1,p:[l.x,l.y,l.z],owner:owner++})}}
@@ -98,12 +100,15 @@ export function packMap(map){
  const rows=places.reduce((a,p)=>a+parts[p.part].rows,0)
  if(rows>packLimits.rows)throw Error('This map has '+rows.toLocaleString('en-GB')+' blocks. The most it can hold is '+packLimits.rows.toLocaleString('en-GB'))
  const net=free?wayLanes(free.net):M.lanes(map),walks=free?free.walks:M.walks(map),points=net.lanes.reduce((a,l)=>a+l.points.length,0),start=M.starting(map),startY=free?standing(free,start.x,start.z):0,carY=free?cars.map(c=>free.look(c.x,c.z).y):null
+ // Where the water is, and the ships on it.
+ const water=free?.water,W=water?waterGrid(water,free.edge):{x0:0,z0:0,cell:8,w:0,h:0,data:Buffer.alloc(0)},fleet=shipTable(map,water),pad=Buffer.alloc((4-W.data.length%4)%4)
+ const wet=Buffer.alloc(36);[W.x0,W.z0,W.cell].forEach((v,i)=>wet.writeFloatLE(v,4*i));[W.w,W.h,W.data.length+pad.length,fleet.ships.length,fleet.routes.length,fleet.points.length].forEach((v,i)=>wet.writeUInt32LE(v,12+4*i))
  const head=Buffer.alloc(104)
- ;[0x31575742,2,rows,parts.length,places.length,net.lanes.length,points,cars.length,walks.length,net.junctions,places.reduce((a,p)=>a+parts[p.part].doors,0),places.reduce((a,p)=>a+parts[p.part].pairs,0)].forEach((v,i)=>head.writeUInt32LE(v,4*i))
+ ;[0x31575742,3,rows,parts.length,places.length,net.lanes.length,points,cars.length,walks.length,net.junctions,places.reduce((a,p)=>a+parts[p.part].doors,0),places.reduce((a,p)=>a+parts[p.part].pairs,0)].forEach((v,i)=>head.writeUInt32LE(v,4*i))
  ;[start.x,1.69+startY,start.z,start.yaw].forEach((v,i)=>head.writeFloatLE(v,48+4*i));head.writeUInt32LE(map.traffic,64);head.writeUInt32LE(owner,68);head.write(map.name.slice(0,31),72,'latin1')
  const table=(n,size,fill)=>{const b=Buffer.alloc(n*size);for(let i=0;i<n;i++)fill(b,i*size,i);return b}
  const f3=(b,o,v)=>v.forEach((x,i)=>b.writeFloatLE(x,o+4*i))
- let at=104+parts.length*20+places.length*20+net.lanes.length*40+points*12+cars.length*32+walks.length*24
+ let at=104+parts.length*20+places.length*20+net.lanes.length*40+points*12+cars.length*32+walks.length*24+wet.length+W.data.length+pad.length+fleet.ships.length*32+fleet.routes.length*12+fleet.points.length*12
  const offsets=parts.map(p=>{const o=at;at+=p.data.length;return o});let first=0
  return {data:Buffer.concat([head,
   table(parts.length,20,(b,o,i)=>[parts[i].rows,parts[i].doors,parts[i].pairs,parts[i].owners,offsets[i]].forEach((v,k)=>b.writeUInt32LE(v,o+4*k))),
@@ -112,8 +117,12 @@ export function packMap(map){
   Buffer.concat(net.lanes.map(l=>table(l.points.length,12,(b,o,i)=>f3(b,o,[l.points[i][0],l.points[i][2]??0,l.points[i][1]])))),
   table(cars.length,32,(b,o,i)=>{const c=cars[i],[x,z]=Number.isFinite(c.yaw)?[Math.sin(c.yaw),Math.cos(c.yaw)]:[[0,1],[1,0],[0,-1],[-1,0]][c.turn];f3(b,o,[c.x,carY?.[i]??0,c.z,x,0,z]);b.writeUInt32LE(M.modelOf(c.design),o+24);b.writeUInt32LE(c.color??0xffffffff,o+28)}),
   table(walks.length,24,(b,o,i)=>{const [a,c]=walks[i];f3(b,o,[a[0],.14+(a[2]??0),a[1],c[0],.14+(c[2]??0),c[1]])}),
+  wet,W.data,pad,
+  table(fleet.ships.length,32,(b,o,i)=>{const s=fleet.ships[i];b.writeUInt32LE(s.vessel,o);b.writeInt32LE(s.route,o+4);f3(b,o+8,[s.offset,s.speed,s.x,s.z,s.dx,s.dz])}),
+  table(fleet.routes.length,12,(b,o,i)=>{const r=fleet.routes[i];b.writeUInt32LE(r.first,o);b.writeUInt32LE(r.count,o+4);b.writeFloatLE(r.length,o+8)}),
+  table(fleet.points.length,12,(b,o,i)=>f3(b,o,fleet.points[i])),
   ...parts.map(p=>p.data)]),
-  report:{rows,different:parts.length,places:places.length,buildings:map.buildings.length,stored:parts.reduce((a,p)=>a+p.rows,0),lanes:net.lanes.length}}
+  report:{rows,different:parts.length,places:places.length,buildings:map.buildings.length,stored:parts.reduce((a,p)=>a+p.rows,0),lanes:net.lanes.length,...(fleet.ships.length?{ships:fleet.ships.length}:{})}}
 }
 // The height of whatever is underfoot on free roads and open land.
 export function standing(free,x,z){

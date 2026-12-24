@@ -49,7 +49,7 @@ export function areaIndex(map){
 // `strip` draws a surface, `thing` stands an object from a master, `line` adds a
 // stretch of hedge or wall as one object of its own.
 export function layAreas(map,{net,index,strip,G,top,thing,line,pads=[]}){
- const clear=(x,z,m)=>{const v=net.look(x,z);return !v.top||v.d>v.top.r.t.band+m},height=(x,z)=>G(x,z)+top
+ const clear=(x,z,m)=>{const v=net.look(x,z);return (!v.top||v.d>v.top.r.t.band+m)&&(!net.water||net.water.dry(x,z,m,net.land(x,z)))},height=(x,z)=>G(x,z)+top
  const free=(x,z,m)=>clear(x,z,m)&&!pads.some(p=>x>p.x0-m&&x<p.x1+m&&z>p.z0-m&&z<p.z1+m)
  // The area turned so that its longest side runs along u.
  const frame=a=>{let best=0,tx=1,tz=0;a.pts.forEach((p,i)=>{const q=a.pts[(i+1)%a.pts.length],l=hyp(q.x-p.x,q.z-p.z);if(l>best){best=l;tx=(q.x-p.x)/l;tz=(q.z-p.z)/l}});const o=a.pts[0],to=p=>({u:(p.x-o.x)*tx+(p.z-o.z)*tz,v:-(p.x-o.x)*tz+(p.z-o.z)*tx}),pts=a.pts.map(to)

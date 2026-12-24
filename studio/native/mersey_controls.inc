@@ -9,7 +9,7 @@ static V bridgeWheel(int v){
  return wheel[v-Kit::first]-V{0,Hull::drop(Kit::craft(v).type),0};
 }
 static bool nearWheel(int j,const Walker& w){
- if(streetMode||!w.deck)return false;
+ if(!afloat()||!w.deck)return false;
  int v=vessel(j);
  if(!OnDeck::ocean(v)||!Thames::canPilot(j))return false;
  V centre=bridgeWheel(v),d=centre-w.foot;
@@ -53,7 +53,7 @@ static bool recoverFooting(int j,Walker& w){
  return false;
 }
 static bool startBridge(int j){
- if(streetMode||replay||Flight::active()||j<Thames::first||j>=total())return false;
+ if(!afloat()||replay||Flight::active()||U(j)>=U(total())||!ocean(j))return false;
  sync(simTick);
  Walker landing={};
  if(!bridgeLanding(j,landing))return false;
@@ -66,7 +66,7 @@ static int select(int kind){
  sync(simTick);int best=-1;float range=1.e9f;
  for(int j=0;j<total();j++){
   auto& b=fleet.boats[j];if(type(j)!=kind||Hull::sunk(b.damage))continue;
-  if(!merseyMode&&!Thames::canPilot(j))continue;
+  if(thamesHere()&&!Thames::canPilot(j))continue;
   float score=len(b.m.p-user.eye)+(b.damage.count?30000:0);
   if(score<range){best=j;range=score;}
  }
@@ -74,7 +74,7 @@ static int select(int kind){
 }
 static void visit(int kind){
  if(replay||U(kind)>=9)return;
- if(!merseyMode||Flight::active()||user.mode==2)havenTravel();
+ if(!mapMode&&(!merseyMode||Flight::active()||user.mode==2))havenTravel();
  HavenLife::reset();
  int j=select(kind);
  if(j<0){notice("All lost    /    Reset city to restore the fleet");return;}
@@ -82,7 +82,7 @@ static void visit(int kind){
 }
 static bool wantsBoard(){
  if(active()||user.mode==2||Flight::active()||watching||(merseyMode&&HavenLife::rider.route))return false;
- if(!streetMode&&Swim::current(0,user))return false;
+ if(afloat()&&Swim::current(0,user))return false;
  if(!pressed['V']&&!tap(32768))return false;
  if(Thames::onDeck()){
   int j=Actors::riding-Actors::Passage::berth;sync(simTick);
@@ -92,17 +92,17 @@ static bool wantsBoard(){
  if(serviceBusy())return false;
  // On foot a controller press belongs to the nearby car before a
  // distant ship. Keep the V shortcut for free-camera sightseeing.
- bool nearbyOnly=!streetMode&&(tap(32768)||user.mode==1);
- if(nearbyOnly&&londonCarInRange())return false;
+ bool nearbyOnly=afloat()&&(tap(32768)||user.mode==1);
+ if(nearbyOnly&&!streetMode&&londonCarInRange())return false;
  Camera c=getCamera();float d=nearbyOnly?4.65f:190.f;V n;
  ray(c.eye,c.dir,d,n);
  int j=trace(c.eye,c.dir,d,n);
- if(!merseyMode&&j<0){
+ if(thamesHere()&&j<0){
   int actor=Deck::nearest(user.eye,4.65f*4.65f);
   j=actor>=0?actor-Actors::Passage::berth:Thames::alongside(user.eye);
  }else if(j<0){
   float best=4.65f;
-  for(int k=0;k<count;k++){
+  for(int k=0;k<total();k++){
    auto& b=fleet.boats[k];if(Hull::sunk(b.damage))continue;
    V p=relative(b,user.eye-b.m.p);
    if(p.y<0||p.y>Kit::height[type(k)]+2)continue;
@@ -110,9 +110,9 @@ static bool wantsBoard(){
    if(len(delta)<best){best=len(delta);j=k;}
   }
  }
- if(j<0||station(j).y<Helm::waterline()-.17f||(!merseyMode&&!Thames::canPilot(j)))return false;
- if(!streetMode&&j>=Thames::first&&user.mode==1)return false;
- if(!streetMode&&j>=Thames::first&&(tap(32768)||ShipGuest::driving(j))){
+ if(j<0||station(j).y<Helm::waterline()-.17f||(thamesHere()&&!Thames::canPilot(j)))return false;
+ if(thamesHere()&&afloat()&&j>=Thames::first&&user.mode==1)return false;
+ if(afloat()&&ocean(j)&&(tap(32768)||ShipGuest::driving(j))){
   if(!startBridge(j))notice("Bridge unavailable");
   return true;
  }
@@ -148,16 +148,16 @@ static bool controls(float dt){
  if(pressed['F']||exitPad06()){depart(true);return true;}
  if(pressed['V']||tap(32768)){
   if(seat.walk.deck){
-   if(!streetMode&&ShipGuest::driving(j)){notice("P2 at the helm");return true;}
-   if(!streetMode&&tap(32768)&&!byWheel()){
+   if(afloat()&&ShipGuest::driving(j)){notice("P2 at the helm");return true;}
+   if(afloat()&&tap(32768)&&!byWheel()){
     notice("Walk to the wheel    /    C or Square or X for bridge");
     return true;
    }
    OnDeck::motion[0]={};seat.walk={};seat.offset=0;seat.pitch=-.072f;
-   if(!streetMode&&tap(32768))seat.inside=1;
+   if(afloat()&&tap(32768))seat.inside=1;
    follow();notice("At the helm");
   }
-  else if(!streetMode&&tap(32768)&&OnDeck::ocean(vessel(j))){
+  else if(afloat()&&tap(32768)&&OnDeck::ocean(vessel(j))){
    Walker landing={};
    if(bridgeLanding(j,landing)||recoverFooting(j,landing)){
     seat.walk=landing;throttle=rudder=0;brake=false;
@@ -167,7 +167,7 @@ static bool controls(float dt){
   return true;
  }
  if(pressed['C']||tap(16384)){
-  if(!streetMode&&seat.walk.deck){
+  if(afloat()&&seat.walk.deck){
    Walker landing={};
    if(bridgeLanding(j,landing)){
     OnDeck::motion[0]={};seat.walk=landing;follow();notice("Bridge    /    Walk to the wheel");
@@ -176,7 +176,7 @@ static bool controls(float dt){
   }
   seat.inside=!seat.inside;
  }
- if(!merseyMode&&j<Thames::first&&pressed['G']){Thames::walk(j);return true;}
+ if(thamesHere()&&j<Thames::first&&pressed['G']){Thames::walk(j);return true;}
  bool walkingBefore=seat.walk.deck!=0;
  bool next=type(j)>=6&&pressed['G'];
  float dx=dragX*.0036f*sensitivity+dt*(2.f*(!split)*(keys[39]-keys[37])+2.68f*axisPad(pad.rx));
@@ -184,7 +184,7 @@ static bool controls(float dt){
  float drive=keys['W']-keys['S']+axisPad(pad.ly),turn=keys['D']-keys['A']+axisPad(pad.lx);
  if(next||seat.walk.deck){
   throttle=rudder=0;brake=false;
-  if(!streetMode&&next&&seat.walk.deck==OnDeck::count-1){
+  if(afloat()&&next&&seat.walk.deck==OnDeck::count-1){
    Walker landing={};
    if(bridgeLanding(j,landing)){
     OnDeck::motion[0]={};seat.walk=landing;follow();notice("Bridge    /    Walk to the wheel");
@@ -194,7 +194,7 @@ static bool controls(float dt){
   // walkDeck clears its argument on failure. Validate a copy so a cut
   // through a landing cannot silently move the host into P2's seat.
   Walker candidate=seat.walk;
-  if(!streetMode&&next&&candidate.deck==OnDeck::count)candidate={};
+  if(afloat()&&next&&candidate.deck==OnDeck::count)candidate={};
   if(!next){candidate.yaw+=dx;candidate.pitch=clamp(candidate.pitch+dy,-1.45f,1.45f);}
   bool fast=keys[16]||pad.buttons&64;if(!next)walkMotion06(0,drive,turn,fast,dt);
   if(!walkDeck(candidate,vessel(j),b.damage,drive,turn,dt,next,0,&b.cabins,pressed[32]||tap(4096),fast)){
@@ -216,9 +216,9 @@ static bool controls(float dt){
  follow();
  radius=clamp(radius+wheelTicks+float(pressed[221])-float(pressed[219]),.75f,18.f);
  if((!split||mouseX<W/2||(!hitClick&&!bigClick))&&
-    (hitClick||bigClick||pressed['X']||(!streetMode&&walkingBefore&&seat.walk.deck&&kitPress06(0)))){
+    (hitClick||bigClick||pressed['X']||(afloat()&&walkingBefore&&seat.walk.deck&&kitPress06(0)))){
   pointCamera(view(),!seat.walk.deck&&(hitClick||bigClick),true);
-  if(!streetMode&&seat.walk.deck)kitMotion06(0);
+  if(afloat()&&seat.walk.deck)kitMotion06(0);
   if(!Toy::use(bigClick?mx(radius,13.f):radius))notice("Aim at a surface");
  }
  return true;

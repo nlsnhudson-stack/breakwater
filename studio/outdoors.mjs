@@ -42,7 +42,7 @@ const goal=recipe('goal posts',false,f=>{
 })
 const O=(group,label,draw,options={},x={})=>({group,label,draw,options,place:'centre',...x})
 const trees=Object.fromEntries(Object.keys(treeKinds).map(k=>['tree '+k,O('Trees',/tree|pine|willow|poplar|birch/i.test(k)?k:k+' tree',(f,o)=>plantTree(f,{kind:k,seed:o.seed??1,size:o.size??1}),{size:1},{range:{size:[.4,1.6,.05]}})]))
-export const outdoor={...trees,bush:O('Trees','Bush',(f,o)=>bush(f,o),{size:1},{range:{size:[.4,1.8,.05]}}),
+export const outdoor={...trees,reeds:O('Trees','Reeds',(f,{seed=1})=>{const n=9;for(let i=0;i<n;i++){const a=2.4*i+seed,r=.16*Math.sqrt(i)*1.5,h=1.1+.1*roll(seed,i,8);f.b(r*Math.cos(a)*1.6,-.48,r*Math.sin(a),.05,h+.5,.05,tint(0x7d8a4a,roll(seed,i+20,20)-10),wood);if(i%2)f.b(r*Math.cos(a)*1.6,h-.05,r*Math.sin(a),.08,.24,.08,0x6b4a30,wood)}f.b(0,-.4,0,1.3,1.15,.8,0x72853f,leaf);f.b(.5,-.4,.15,.8,.95,.7,0x7f9048,leaf)}),bush:O('Trees','Bush',(f,o)=>bush(f,o),{size:1},{range:{size:[.4,1.8,.05]}}),
  fieldGate:O('Country','Field gate',gate,{w:3.9},{range:{w:[1,4.5,.1]}}),gravestone:O('Church','Gravestone',grave),shed:O('Garden','Garden shed',shed,{w:1.9,d:2.3},{range:{w:[1.4,3.2,.1],d:[1.6,3.6,.1]}}),
  vegetables:O('Garden','Vegetable row',veg),goal:O('Park','Goal',goal)}
 export {both,repeat,roll,O}

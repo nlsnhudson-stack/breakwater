@@ -13,7 +13,7 @@ static Rider rider;
 static int slot(){return rider.vessel-1;}
 static void reset(){M::OnDeck::motion[1]={};rider={};}
 static bool active(){
- return rider.vessel&&split&&!streetMode&&!replay&&!passengerCar&&!Flight::aboard(1)&&
+ return rider.vessel&&split&&afloat()&&!replay&&!passengerCar&&!Flight::aboard(1)&&
         len(guest.eye-rider.eye)<.05f;
 }
 static bool driving(int j){return active()&&!rider.walk.deck&&(j<0||slot()==j);}
@@ -40,7 +40,7 @@ static void reboard(int j,const M::Walker& walk){
 // Keep the saved eye height even when the floor below it is missing.
 static void recover(){
  reset();
- if(!split||streetMode||passengerCar||Flight::aboard(1)||guest.grounded||guest.mode>1)return;
+ if(!split||!afloat()||passengerCar||Flight::aboard(1)||guest.grounded||guest.mode>1)return;
  for(int j=Thames::first;j<M::total();j++){
   auto& b=M::fleet.boats[j];int v=M::vessel(j);
   if(!b.freeHull||(M::Hull::sunk(b.damage)&&(!guest.mode||!M::wreck(j)))||!M::OnDeck::ocean(v))continue;
@@ -92,7 +92,7 @@ static bool beside(int j,const M::Walker& source,M::Walker& out){
  return false;
 }
 static bool join(int who){
- if(!split||streetMode||replay)return false;
+ if(!split||!afloat()||replay)return false;
  auto& from=who?user:guest;
  if(Swim::current(1-who,from)){
   auto s=Swim::bath[1-who];

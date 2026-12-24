@@ -10,7 +10,7 @@ static float authoredDeck[]={.68f,.68f,1.50f,1.16f,1.57f,1.62f,4.8f,4.f,1.45f};
 static float deck[]={.68f,.68f,1.50f,1.16f,1.57f,1.62f,4.8f-drop(6),4.f-drop(7),1.45f};
 static bool large(U type){return type==6||type==7;}
 static float seaLevel(){return merseyMode?merseyOrigin.y-1.19f:-4.f;}
-static float seaBed(){return seaLevel()-82.f;}
+static float seaBed(){return mapMode?World::bed():seaLevel()-82.f;}
 // World-anchored silt tiles. Keep the bearing surface continuous under
 // long hulls. Gravel and ripples are shallow surface dressing only.
 static void drawBed(){

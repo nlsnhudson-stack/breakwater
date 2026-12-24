@@ -147,7 +147,7 @@ test('a vehicle of your own is kept, packed and parked by name',()=>{
 })
 test('a map lies in the file in the order the engine reads it',()=>{
  const m=cross();M.fillPlots(m,[M.varied('Victorian terrace')],{seed:3});const {data,report}=packMap(m)
- assert.equal(data.readUInt32LE(4),2,'the second kind of map file')
+ assert.equal(data.readUInt32LE(4),3,'the third kind of map file')
  const at=i=>104+20*report.different+20*i,owner=i=>data.readUInt32LE(at(i)+16)&0x3fffffff
  let last=-1,ground=0;for(let i=0;i<report.places;i++){const o=owner(i);if(!o)ground++;assert.ok(o>=last,'ground first, then one building after another');last=o}
  assert.ok(ground>0&&ground<200,'grass is laid in sheets, not square by square')

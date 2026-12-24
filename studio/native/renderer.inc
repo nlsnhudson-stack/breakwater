@@ -1587,7 +1587,7 @@ void main(){
  }
  // A distant, atmospheric skyline beyond the playable field. Cylinders
  // around the district give the two layers real parallax when driving.
- if(wideData.w>.5&&ray.y<.31&&ray.y>-.004&&eye.y<126.){
+ if(HAVEN_Z<1e8&&wideData.w>.5&&ray.y<.31&&ray.y>-.004&&eye.y<126.){
   vec2 at=eye.xz-vec2(0.,5376.);
   vec2 dir=normalize(ray.xz);
   float b=dot(at,dir);
@@ -1630,6 +1630,11 @@ layout(location=241) uniform vec3 jetHead;
 out vec2 jetUV;
 layout(location=49) uniform uint wakeCount;
 layout(location=50) uniform vec3 wakeData[18];
+#ifdef MAP_SEA
+layout(binding=13) uniform sampler2D seaMap;
+layout(location=245) uniform vec3 seaLow;
+layout(location=246) uniform vec3 seaSize;
+#endif
 void main(){
  const int order[6]=int[6](0,2,1,1,2,3);
  int id=gl_VertexID/6,k=order[gl_VertexID%6];
@@ -1689,10 +1694,20 @@ void main(){
  }
  swell+=.102*clamp(lift,-1.,1.)*smoothstep(.8,3.2,dist)*(1.-smoothstep(32.,88.,dist));
  world=vec3(p.x,wideData.w>.5&&eye.z>BELL_Z&&eye.z<HAVEN_Z?-.275:(eye.z>HAVEN_Z?-1.19:-4.)+swell*(1.-smoothstep(32.,105.,dist)),p.y);
+#ifdef MAP_SEA
+ vec2 on=(p-seaLow.xy)/seaSize.xy;
+ bool wetHere=textureLod(seaMap,on,0.).r>0.||(on==clamp(on,0.,1.));
+ world=vec3(p.x,wetHere?-4.+swell*(1.-smoothstep(32.,105.,dist)):-.275,p.y);
+#endif
  gl_Position=camera(world);
 }
 )LONDON";
 constexpr char seaFS[]=R"LONDON(
+#ifdef MAP_SEA
+layout(binding=13) uniform sampler2D seaMap;
+layout(location=245) uniform vec3 seaLow;
+layout(location=246) uniform vec3 seaSize;
+#endif
 in vec3 world;
 out vec4 outColour;
 layout(location=32) uniform uint bilgeCount;
@@ -1848,7 +1863,13 @@ void main(){
  vec2 p=world.xz;
  // The river is defined by the cut banks. Keep subsurface stations dry.
  if(eye.z>HAVEN_Z&&abs(p.x)>(p.y<9290.?540.:240.)&&p.y<14355.)discard;
- if(wideData.w>.5&&eye.z>BELL_Z&&eye.z<HAVEN_Z){
+ float seaDeep=0.;bool dryLand=wideData.w>.5&&eye.z>BELL_Z&&eye.z<HAVEN_Z;
+#ifdef MAP_SEA
+ vec2 on=(p-seaLow.xy)/seaSize.xy;
+ seaDeep=textureLod(seaMap,on,0.).r*63.75;dryLand=seaDeep<=0.;
+ if(dryLand&&on==clamp(on,0.,1.))discard;
+#endif
+ if(dryLand){
   // Continue the field past the test boundary and fade into the atmospheric horizon.
   vec2 field=p*.008+vec2(.38,.56);
   vec2 width=min(fract(field),1.-fract(field));
@@ -1879,6 +1900,15 @@ void main(){
   vec3 tidal=mix(vec3(.029,.064,.068),vec3(.078,.13,.119),noise(.055*p));
   body=mix(tidal,body,smoothstep(900.,2100.,abs(world.z)));
  }
+#ifdef MAP_SEA
+ // Shallow water shows the sand, and breaks along the beach.
+ {float open=smoothstep(seaLow.z-260.,seaLow.z+120.,p.y),n=noise(p*.055);
+  body=mix(mix(vec3(.036,.071,.062),vec3(.07,.118,.098),n),mix(vec3(.012,.092,.135),vec3(.02,.12,.15),n),open);
+  float near=1.-smoothstep(.15,3.2,seaDeep);body=mix(body,vec3(.16,.27,.235),near*open*.8);
+  if(dist<700.){float lap=seaDeep+.32*sin(t*.62+noise(p*.05)*6.3)+.35*(noise(p*.21+t*.1)-.5);
+   float line=(1.-smoothstep(.0,.42,abs(lap-.72)))+.6*(1.-smoothstep(.0,.3,abs(lap-1.65)));
+   wash=max(wash,open*clamp(line,0.,1.)*smoothstep(.36,.7,noise(p*1.7+t*.21)*.6+noise(p*4.9)*.4)*(1.-smoothstep(420.,700.,dist)));}}
+#endif
  vec3 env=air(r);
  if(horizon>.06){
   vec2 sky=(world.xz+r.xz*1934./horizon+t*vec2(-8.1,2.8))*.0016;
@@ -2176,8 +2206,8 @@ static char diagnostics[8192];
 static U compile(const char*label,U stage,const char*text,const char*prefix,const char*lib=""){
  U shader=CreateShader(stage);
  if(!shader)return 0;
- const char* source[]={"#version 430 core\n",mapMode?"#define HAVEN_Z 1e9\n#define BELL_Z -1e9\n#define STREET_AIR mix(.00115,.00022,smoothstep(12.,95.,eye.y))\n":"#define HAVEN_Z 6020.\n#define BELL_Z 4928.\n#define STREET_AIR .00272\n",sharedCode,stage==0x8b30?workshopFS:"",prefix,lib,text};
- ShaderSource(shader,7,source,nullptr);CompileShader(shader);
+ const char* source[]={"#version 430 core\n",mapMode&&World::wet?"#define MAP_SEA\n":"",mapMode?"#define HAVEN_Z 1e9\n#define BELL_Z -1e9\n#define STREET_AIR mix(.00115,.00022,smoothstep(12.,95.,eye.y))\n":"#define HAVEN_Z 6020.\n#define BELL_Z 4928.\n#define STREET_AIR .00272\n",sharedCode,stage==0x8b30?workshopFS:"",prefix,lib,text};
+ ShaderSource(shader,8,source,nullptr);CompileShader(shader);
  int ok=0;GetShaderiv(shader,0x8b81,&ok);
  if(!ok){
   diagnostics[0]=0;GetShaderInfoLog(shader,sizeof diagnostics,nullptr,diagnostics);
@@ -2377,6 +2407,11 @@ static bool setupTargets(){
  atlas(5,shelterTex,4096,4096,0x2600,data+roads,false);
  atlas(6,decorTex,2048,1152,0x2601,data+roads+roof,true);
  dealloc(data);
+ if(mapMode&&World::wet){
+  static U seaTex;GenTextures(1,&seaTex);ActiveTexture(T0+13);BindTexture(TEX,seaTex);
+  TexParameteri(TEX,0x2800,0x2601);TexParameteri(TEX,0x2801,0x2601);TexParameteri(TEX,0x2802,0x812f);TexParameteri(TEX,0x2803,0x812f);
+  TexImage2D(TEX,0,0x8229,World::water.w,World::water.h,0,0x1903,0x1401,World::depths);
+ }
  GenTextures(1,&landTex);
  ActiveTexture(T0+3);BindTexture(TEX,landTex);
  TexParameteri(TEX,0x2800,0x2601);TexParameteri(TEX,0x2801,0x2703);
@@ -3041,6 +3076,7 @@ void frame(Camera cam,int width,int height,Draw*list,int count,Puff*events,int n
  BindVertexArray(emptyVao);
  if(cam.eye.y>-3.99f||flooded||rooms||flowCount){
   UseProgram(waterProgram);
+  if(mapMode&&World::wet){auto& w=World::water;Uniform3f(245,streetOrigin.x+w.x0,streetOrigin.z+w.z0,streetOrigin.z+World::coast);Uniform3f(246,w.cell*w.w,w.cell*w.h,0);}
 #ifdef LONDON_PLUS
   Live::Swim::waterUniforms(cam.eye);
 #endif

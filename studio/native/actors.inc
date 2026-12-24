@@ -1925,6 +1925,6 @@ void draw(){
    vehicles++;
   }
  }
- if(!streetMode)Live::Marine::draw(); // outer Thames moorings only
+ if(afloat())Live::Marine::draw(); // outer Thames moorings, or a map's own ships
 }
 }

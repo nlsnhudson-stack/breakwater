@@ -1,7 +1,7 @@
 // London. Flooding takes the player out of the dry-deck controller at
 // the current position. Swimming never warps them through a bulkhead.
 static bool floodPlayer(int seat,int j,const M::Walker& w,V eye){
- if(streetMode||!M::OnDeck::ocean(M::vessel(j))||replay)return false;
+ if(!afloat()||!M::OnDeck::ocean(M::vessel(j))||replay)return false;
  auto& b=M::fleet.boats[j];
  if(!b.damage.count&&!w.deck)return false;
  bool lost=M::Hull::sunk(b.damage);
@@ -78,9 +78,9 @@ static bool takeFooting(int seat,int j,V foot,V speed={},bool landed=true,float 
 // The hull is solid at any list. Ground to stand on takes the player aboard, a
 // slope too steep to stand on carries them down it, and a side stops them.
 static bool landOnHull(int seat,V feet,float drop,float ground){
- if(streetMode||replay)return false;
+ if(!afloat()||replay)return false;
  M::sync(simTick);
- for(int j=merseyMode?0:Thames::first;j<M::total();j++){
+ for(int j=!thamesHere()?0:Thames::first;j<M::total();j++){
   if(!M::OnDeck::ocean(M::vessel(j)))continue;
   auto& b=M::fleet.boats[j];V d=feet-b.m.p;
   if(ab(d.x)>135||ab(d.z)>135||M::Hull::sunk(b.damage))continue;

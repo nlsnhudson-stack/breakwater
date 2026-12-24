@@ -124,7 +124,7 @@ struct Pass {
  }
  bool ship(int j){
   auto& b=M::fleet.boats[j];auto& d=b.damage;
-  if(M::Hull::sunk(d)||(!merseyMode&&j<Thames::first&&Actors::states[Actors::Passage::berth+j].hidden))return false;
+  if(M::Hull::sunk(d)||(thamesHere()&&j<Thames::first&&Actors::states[Actors::Passage::berth+j].hidden))return false;
   int v=M::vessel(j),kind=M::type(j);
   float boundsRadius=M::Kit::length[kind]+M::Kit::height[kind]+M::Kit::beam[kind]+3;
   if(M::Hull::parted(d))boundsRadius+=boundsRadius+15;
