@@ -43,7 +43,7 @@ export class Frame{
   try{draw(new Frame(at,this.dx,this.dz,this.level))}finally{leaf=null}
  }
  text(word,x,y,z,height,color,aspect=.82,mat=7){
-  const shown=names?.[word];if(shown){aspect*=Math.min(1,(word.length+2)/shown.length);word=shown}
+  const shown=names?.[word];if(shown!==undefined&&shown!==word){aspect*=Math.min(1,(word.length+2)/Math.max(1,shown.length));word=shown}
   const sy=height/7,sx=sy*aspect
   for(let j=0;j<word.length;j++){
    const c=word[j],k=/[A-Z]/.test(c)?c.charCodeAt(0)-65:/\d/.test(c)?26+ +c:-1

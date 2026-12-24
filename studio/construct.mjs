@@ -11,12 +11,15 @@ import {brandOf} from './brands.mjs'
 import {road,roadPieces,roadDefaults,normalRoad} from './roads.mjs'
 export const flats='Del Boy flats'
 const pub='Bell Street pub'
+// Signs written into Bell Street's own buildings, and what a new title changes.
+const signs={'Bell Street pub':['THE FOX','FOX'],'Bell Street library':['BELL LIBRARY'],'Bell Street cinema':'ORBIT'}
+const renaming=(style,title)=>{const t=title?.toUpperCase(),s=signs[style];if(!t||!s)return null;if(typeof s==='string')return Object.fromEntries([[s,t],...[...s].map((c,i)=>[c,t[i]??' '])]);return {[s[0]]:t,'BELL STREET':'',...(s[1]?{[s[1]]:t.replace(/^THE /,'').split(' ')[0]}:{})}}
 export {civics,civicNames}
 // How far back a building reaches from its front.
 export const depthOf=spec=>civics[spec?.style]?.depth??depth
 export const ends=['None','Left','Right','Both']
 export const endable=spec=>!!styles[spec.style]&&spec.kind==='Building'
-export const titled=style=>style===flats||style===pub||!!civics[style]?.title||!!styles[style]?.shop
+export const titled=style=>style===flats||!!signs[style]||!!civics[style]?.title||!!styles[style]?.shop
 export {roadPieces,looks,styles,objects,rooms,sides,heads,cornices,windowKinds,extent,arrange}
 const shops=['Pub','Bakery','Florist','Office','Library','Chemist','Market','Cafe','Barber','Cinema','Records','Chippy']
 // Each style borrows a Bell Street carcass: party walls, stairs, floors, roof.
@@ -168,7 +171,7 @@ function building(spec,report){
  const {style,width:w,floors,seed,scheme,interior,door,title}=spec,original=originals.indexOf(style)
  if(original>=0){
   const type=uses[original],color=lots.find(l=>l.type===type).color
-  const rows=renamed(style===pub&&title?{'THE FOX':title.toUpperCase()}:null,()=>draw(f=>bell.building(f,63000+seed,original,w,floors,color,false)))
+  const rows=renamed(renaming(style,title),()=>draw(f=>bell.building(f,63000+seed,original,w,floors,color,false)))
   // Another inn paints its woodwork another colour.
   if(style===pub&&title&&!/fox/i.test(title)){const to=[0x1d3a5c,0x5c2430,0x25302f,0x174739,0x5a3a22,0x3a2b4a][[...title].reduce((n,c)=>n+c.charCodeAt(0),0)%6],part=(c,k)=>c>>k&255;for(const b of rows){const d=[16,8,0].map(k=>part(b.rgb,k)-part(0x174739,k));if(Math.max(...d)-Math.min(...d)<6&&Math.abs(d[1])<24)b.rgb=[16,8,0].reduce((c,k,i)=>c|clamp(part(to,k)+d[i],0,255)<<k,0)}}
   repaint(rows,{w,type,floors,color,seed},scheme)
@@ -261,7 +264,7 @@ export function construct(input){
     else{sash(W.sub(v.x,v.sill,0),v.w,v.h,{kind:'Box sash',cols:2,rows:1},C,spec.seed+side);head(W.sub(v.x,v.sill+v.h,0),v.w,'Soldier course',C,spec.seed)}
    }
   })
- }else{const {kind,object,...o}=spec;rows=draw(f=>objects[object].draw(f,o))}
+ }else{const {kind,object,...o}=spec;rows=renamed({'BELL STREET':'BUS STOP'},()=>draw(f=>objects[object].draw(f,o)))}
  const many=rows.some(b=>b.level)
  if(spec.interior==='Empty')for(const b of rows)if((b.rgb&0xfffff0)===lightGlass(0))b.rgb=lightGlass(0) // no lamps, no glow
  // Hang the doors last, once everything they must clear is in place.

@@ -85,7 +85,7 @@ export const roadCells=map=>Object.entries(map.roads).map(([k,r])=>{const [i,j]=
 // A building's front centre stands at x,z. Turn 0 looks down the plan (+z).
 // Width belongs to the master, never to one copy.
 const widths=new WeakMap()
-export const widthOf=b=>{const m=masterOf(b.master);if(!m)return 8;if(!widths.has(m))widths.set(m,specOf({master:b.master,spec:m.spec}).width??8);return widths.get(m)}
+export const widthOf=b=>{if(b.own?.width)return b.own.width;const m=masterOf(b.master);if(!m)return 8;if(!widths.has(m))widths.set(m,specOf({master:b.master,spec:m.spec}).width??8);return widths.get(m)}
 const face=turn=>[[0,1],[1,0],[0,-1],[-1,0]][turn]
 const depths=new WeakMap()
 const deepOf=b=>{const m=masterOf(b.master);if(!m)return depth;if(!depths.has(m))depths.set(m,depthOf(m.spec));return depths.get(m)}

@@ -43,7 +43,7 @@ export function port(m,{ring,coast}){
 }
 export function beach(m){
  const {thing,h}=layout(m)
- for(let i=0;i<8;i++)thing('Groyne',1560+i*270,2640,0,{l:16});for(let i=0;i<120;i++){const x=1480+i*17+h(i)*12,z=2590+h(i,2)*34,k=h(i,3),o={seed:1+Math.floor(h(i,4)*14)};if(Math.abs(x-2430)>520&&i%3)continue;thing(k<.36?'Deck chairs':k<.7?'Parasol':'Windbreak',x,z,2,o)}
+ for(let i=0;i<8;i++)thing('Groyne',1560+i*270,2640,0,{l:16});for(let i=0;i<150;i++){const x=1480+i*17+h(i)*12,z=2612+h(i,2)*26,k=h(i,3),o={seed:1+Math.floor(h(i,4)*14)};if(Math.abs(x-2430)>520&&i%3||Math.abs(x-2430)<10)continue;thing(k<.36?'Deck chairs':k<.7?'Parasol':'Windbreak',x,z,2,o)}
  for(const x of [2060,2330,2560,2830])thing('Lifeguard tower',x,2616,2)
 }
 export function ships(m){

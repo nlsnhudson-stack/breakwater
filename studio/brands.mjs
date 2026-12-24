@@ -9,4 +9,11 @@ export const brands={
  Shell:{band:0xf6cf35,ink:0xcf2f27,trim:0xcf2f27,room:'Corner shop'},'Post Office':{band:0xc42f2c,ink:0xf8dc62,room:'Corner shop'},Halfords:{band:0xe0662a,ink:0x1d2023,room:'Corner shop'},Argos:{band:0xcf2e2c,ink:0xf7f5f2,room:'Corner shop'}
 }
 const byName=new Map(Object.entries(brands).map(([k,v])=>[k.toUpperCase(),v]))
-export const brandOf=title=>byName.get((title??'').trim().toUpperCase())
+// A shop with no brand of its own gets colours and a kind from its name.
+const fronts=[[0x23443a,0xe9dcb4],[0x1f3350,0xf0e6cf],[0x6b2430,0xf2e2c2],[0x2b2e33,0xe0b867],[0x7a5a24,0xf6eedb],[0x3f5f74,0xf4f1e6],[0x5a3a5c,0xf1e3d2],[0x8a3f25,0xf6ead0],[0x2f6a63,0xf3efdf],[0xd9cfb4,0x2b2e33],[0x4c5a2e,0xf3ecd2],[0xc4b08a,0x3a2a22]]
+const eats=/cafe|tea|coffee|chip|fish bar|pizza|bistro|burger|ices|ice cream|bakery|baker|deli|kebab|curry|grill|kitchen|diner|noodle|sushi|bar$/i,desks=/bank|solicitor|travel|optic|society|estate|vet|bookmaker|agency|law|insur|dentist|barber|hair|tailor/i
+export const brandOf=title=>{
+ const t=(title??'').trim().toUpperCase(),own=byName.get(t);if(own||!t||/^BELL /.test(t))return own
+ let h=7;for(const c of t)h=Math.imul(h^c.charCodeAt(0),0x01000193)>>>0
+ const [band,ink]=fronts[(h>>>7)%fronts.length];return {band,ink,room:eats.test(t)?'Cafe':desks.test(t)?'Office':'Corner shop'}
+}

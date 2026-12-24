@@ -17,7 +17,7 @@ export function ashworth(m){
  const road=(type,name,...pts)=>link(m,type,pts.map(([x,z])=>P(x,z)),{name})
  // ---- Streets
  const tx=tithe(200),az=abbey(192)
- road('High street','High Street',[-20,0],[-100,0],[-180,0]);road('High street','Market Street',[20,0],[100,0],[192,0]);road('Street','Bridge Street',[0,-20],[0,-100],[0,-185])
+ road('High street','High Street',[-20,0],[-100,0],[-180,0]);road('High street','Market Street',[20,0],[100,0],[192,0]);link(m,'Street',[m.ways.find(w=>w.closed&&Math.hypot(w.x-X,w.z-Z)<1),P(0,-100),P(0,-185)],{name:'Bridge Street'})
  road('Street','Mill Road',[tx,200],[-125,200],[-160,194],[-178,172],[-180,140],[-180,0],[-180,-140],[-177,-166],[-161,-182],[-130,-185],[0,-185],[142,-185],[173,-182],[189,-166],[192,-140],[192,0],[192,az-45],[192,az])
  // Whatever has no other job is parkland, with trees.
  poly('Park',[[-222,-236],[232,-236],[292,-70],[292,170],[210,250],[-70,262],[-222,240]],{pitch:24,edge:'Hedge',name:'Ashworth'})
