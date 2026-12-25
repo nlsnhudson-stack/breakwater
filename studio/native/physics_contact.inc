@@ -590,7 +590,7 @@ void tick(float dt){
   if(frame%5==0){
    if(landed>9){
     // A house raises one cloud at a time, a tower three, and larger ones.
-    const float power=clamp(.2f+.05f*__builtin_sqrtf(landed),.24f,3.1f);if(power>.4f)Live::Crowd::alarm(landAt[0],22+26*power,2);
+    const float power=clamp(.2f+.05f*__builtin_sqrtf(landed),.24f,3.1f);if(power>.4f)Live::Crowd::alarm(landAt[0],22+26*power,2);if(power>1.3f){slammed=power;slamAt=landAt[0];}
     for(int q=0;q<(power>1.5f?3:power>.85f?2:1);q++){
      V out{landAt[q].x-landFrom[q].x,0,landAt[q].z-landFrom[q].z};out=norm(out+V{noise(U(frame)+q*3u)*2-1,0,noise(U(frame)+7u+q*3u)*2-1}*mx(1.f,.45f*len(out)));
      puff({landAt[q]+V{0,.35f,0},power,0x8b8072,PuffVisualOnly|1048576u|3u,out*(3.5f+9.5f*mn(power,1.7f))});
@@ -599,7 +599,7 @@ void tick(float dt){
    landed=0;
   }
   if(frame%8==3){
-   if(falling>60){const float power=clamp(.14f+.016f*__builtin_sqrtf(falling),.2f,2.7f);for(int q=0;q<(power>1?2:1);q++)puff({fallAt[q],power,0x94897a,PuffVisualOnly|1048576u|3u,V{fallBy[q].x*.5f,fallBy[q].y*.34f,fallBy[q].z*.5f}});}
+   if(falling>60){const float power=clamp(.14f+.016f*__builtin_sqrtf(falling),.2f,2.7f);if(power>.7f){rushing=power;rushAt=fallAt[0];}for(int q=0;q<(power>1?2:1);q++)puff({fallAt[q],power,0x94897a,PuffVisualOnly|1048576u|3u,V{fallBy[q].x*.5f,fallBy[q].y*.34f,fallBy[q].z*.5f}});}
    falling=0;
   }
  }

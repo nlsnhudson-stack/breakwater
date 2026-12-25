@@ -54,6 +54,8 @@ struct Rigid {
  int lane;float delay;bool chip;float pitch,oldPitch,spinPitch;
  int sweptAt,hoodUntil,falls;
 };
+// The last great fall and the last great landing, for the air they push ahead.
+static float rushing,slammed;static V rushAt,slamAt;
 struct Release {V pivot;float pitch,yaw;V lean;bool eccentric;};
 struct Answer {
  V offset,velocity,normal,impact;

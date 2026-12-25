@@ -175,6 +175,14 @@ static bool groundStrike(State& a,V prev,V& next,float dt){
  }
  // Compress into the soil at the first strike. Correct overlap along
  // the surface normal only, so the rest of the motion remains continuous.
+ // Sliding into a bank or a quay it grinds its way up, and pays for it in
+ // speed. It is never set down on top of it all at once.
+ const float most=.10f+(.15f*horizontal+mx(0,prev.y-next.y)/dt)*dt;
+ if(mapMode&&!fresh&&deepest>most){
+  const float keep=1/(1+dt*mn(9.f,2.4f*(deepest-most)));a.v.x*=keep;a.v.z*=keep;
+  if(a.age%3==0&&horizontal>6)puff({hit.at,clamp(.3f+horizontal*.006f,.3f,1.f),0x8f8677,PuffVisualOnly|1048576u|3u,V{a.v.x*.25f,2.5f,a.v.z*.25f}});
+  deepest=most;
+ }
  next.y+=mx(0,deepest-.018f);
  // Friction opposes SLIP at the active contact. Damping the speed
  // of the centre of mass here used to pin a tall body above its nose.

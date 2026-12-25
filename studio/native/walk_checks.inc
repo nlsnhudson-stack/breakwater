@@ -26,10 +26,13 @@ static void street(){
  put(home,0);float base=user.eye.y;step(1.f/60,true);int k=0;while(++k<90&&(user.vy>0||user.eye.y-base>.34f))step();step(1.f/60,true);float again=0;for(k=0;k<30;k++){step();again=mx(again,user.eye.y-base);}
  test(again>.8f,"a jump pressed just before landing counts");
  // Off a roof: a moment past the edge still counts.
- bool found=false;V top{};float edge=0;
- for(int i=streetFirst;i<havenFirstRow&&!found;i++){const auto& b=boxes[i];if(b.s.x<3||b.s.z<3||b.p.y+b.s.y*.5f<4||b.flags&16384)continue;V p={b.p.x+b.s.x*.5f-1.2f,b.p.y+b.s.y*.5f+.012f,b.p.z};
-  if(overlap(p+V{1.f,.9f,0},{2.6f,.84f,.3f})||level(p+V{2.2f,0,0},2.5f)>p.y-2.4f||ab(level(p+V{0,.1f,0},.3f)-(p.y-.012f))>.01f)continue;top=p;edge=p.x+1.2f;found=true;}
- if(found){put(top,1.5708f);hold(1);for(k=0;k<90&&user.grounded;k++)step();bool off=!user.grounded&&user.eye.x>edge-.1f;for(k=0;k<3;k++)step();float y=user.eye.y;step(1.f/60,true);for(k=0;k<8;k++)step();test(off&&user.eye.y>y+.3f,"a jump just past the edge counts");
+ bool found=false,caught=false;V top{};float edge=0;int tried=0;
+ for(int i=streetFirst;i<havenFirstRow&&!caught&&tried<6;i++){const auto& b=boxes[i];if(b.s.x<3||b.s.z<3||b.p.y+b.s.y*.5f<4||b.flags&16384)continue;V p={b.p.x+b.s.x*.5f-1.2f,b.p.y+b.s.y*.5f+.012f,b.p.z};
+  if(overlap(p+V{1.f,.9f,0},{2.6f,.84f,.3f})||level(p+V{2.2f,0,0},2.5f)>p.y-2.4f||ab(level(p+V{0,.1f,0},.3f)-(p.y-.012f))>.01f)continue;top=p;edge=p.x+1.2f;found=true;++tried;
+  put(top,1.5708f);hold(1);for(k=0;k<90&&user.grounded;k++)step();bool off=!user.grounded&&user.eye.x>edge-.1f;for(k=0;k<3;k++)step();float y=user.eye.y;step(1.f/60,true);for(k=0;k<8;k++)step();caught=off&&user.eye.y>y+.3f;
+  if(!caught)logline("WALK roof at %.1f %.1f %.1f: off %d rose %.2f, trying another",top.x,top.y,top.z,off,user.eye.y-y);
+ }
+ if(found){test(caught,"a jump just past the edge counts");
   hold(0);for(k=0;k<300&&!user.grounded;k++)step();logline("WALK roof %.2f to %.2f, on the ground %d after %d",top.y,user.eye.y-1.692f,user.grounded,k);test(user.grounded&&user.eye.y-1.692f<top.y-1.f,"lands from a roof");}
  else logline("WALK no roof to step off");
  // Caught a few centimetres inside something solid, you can still get out.

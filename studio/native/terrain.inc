@@ -488,7 +488,8 @@ static void measure(int from,int end){
   for(int dx=-turfReach;dx<=turfReach;dx++){
    if((dx*dx+dz*dz)*turfStep*turfStep>52*52)continue;
    const int x=turfX+dx;Tuft& t=turf[(z&(turfSide-1))*turfSide+(x&(turfSide-1))];
-   if(t.x==x&&t.z==z&&t.cuts>=0&&(t.cuts==Phys::carvings||!again))continue;
+   // Breakage takes grass away; it never turns paving into a lawn.
+   if(t.x==x&&t.z==z&&t.cuts>=0&&(t.cuts==Phys::carvings||!again||(mapMode&&t.y<-900)))continue;
    const V p=tuftAt(x,z,tuftKey(x,z));t={x,z,Phys::carvings,-1000,0};
    float top=-1000;int found=-1;
    query({p.x,mapMode?camera.eye.y:1.1f,p.z},{.03f,2.4f+deep,.03f},[&](int r){float y=mapMode?World::topAt(r,p.x,p.z):boxes[r].p.y+.5f*boxes[r].s.y;if(y>top){top=y;found=r;}});

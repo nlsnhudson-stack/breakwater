@@ -519,8 +519,13 @@ void collect(Camera cam,int eye=0){
  if(!mapMode)Streets::draw();
  #endif
 }
-template<class F>void nearStatics06(F fn){
+// Few sections hold a tree or a hedge, and none grows one: each is looked
+// through once for something that gets dressed, then left alone.
+static B* dressed;static U* dressedRow;static Page* dressedOf;static int dressedRows;
+template<class F,class W>void nearStatics06(F fn,W wants){
  using namespace Visibility06;
+ if(!dressed)dressed=make<B>(RP);
+ if(dressedOf!=pages||dressedRows!=nbox){if(dressedRow)dealloc(dressedRow);dressedRow=make<U>((U(nbox)>>5)+1);memset(dressed,0,RP);dressedOf=pages;dressedRows=nbox;}
  for(int k=0;k<taskN;k++){
   const Task& t=tasks[k];
   if(t.band>=3)continue;
@@ -528,6 +533,11 @@ template<class F>void nearStatics06(F fn){
    auto& cache=StreetPages::table[t.key];
    for(int j=0;j<cache.foliage;++j)fn(cache.leaves[j].row,t.start+cache.leaves[j].offset);
    continue;
+  }
+  const bool picked=mapMode;
+  if(picked){
+   B& has=dressed[t.key];if(!has){has=1;const Page& p=pages[t.key];for(int j=0;j<p.n;j++){const U r=renderRows[p.start+j]&RowMask;if(wants(int(r))){has=2;dressedRow[r>>5]|=1u<<(r&31);}}}
+   if(has==1)continue;
   }
   int start=t.base;
   for(int i=0;i<t.count;i++){
@@ -537,6 +547,7 @@ template<class F>void nearStatics06(F fn){
     // so there is nothing to dress per constituent here.
     continue;
    }
+   if(picked&&!(dressedRow[entry>>5]>>(entry&31)&1))continue;
    fn(int(entry),t.start+i);
   }
  }

@@ -62,6 +62,21 @@ Choices are kept in `Picture.cfg` beside the game. `--quality=0` to `3` and
 The slowest frames on foot take about 27 ms, and the first view after jumping
 to a far place takes up to 40 ms.
 
+## How things break
+
+- One set of rules breaks everything. Concrete, brick, wood, glass and steel each
+  break their own way (`breaks[]` in `materials.inc`). What hits only brings the
+  force, so a bomb is a smaller plane crash and a machine gun only chips.
+- The main pieces fall for real. When a great deal breaks at once, the smallest
+  bits are only seen as spray and dust.
+- A falling building pushes dust out of the windows just below it, drives a cloud
+  along the open streets, and leaves a thin haze.
+- A crashed plane that has come to rest is left alone until something near it
+  breaks. One that slides into a quay grinds its way up and loses speed.
+- An A320 into a tower, at Ultra, 1440 lines and on a 4K window with sync off:
+  the slowest seconds were 23 to 25 pictures a second and are now 30 to 43. The
+  processor sets this, not the graphics card. The aim is still 45.
+
 ## How it is made
 
 - Every place is designed by hand in its own file in `tools`. Nothing fills in
@@ -76,7 +91,9 @@ to a far place takes up to 40 ms.
   whole map: nothing overlapping, doubled, facing the wrong way or in the road.
 - The engine has its own checks, run as `--map` with one of these:
   `--map-check`, `--map-sight`, `--map-city`, `--map-water`, `--map-ships`,
-  `--map-air`, `--map-rail`, `--map-drive`, `--map-menu` and `--map-blast`.
+  `--map-air`, `--map-rail`, `--map-drive`, `--map-menu`, `--map-blast`,
+  `--map-planes`, `--map-crash`, `--map-rest`, `--map-exit`, `--map-people`,
+  `--map-sound`, `--map-lift`, `--map-boats` and `--map-shimmer`.
 - `--map-cars`, `--map-made`, `--map-arms` and `--map-walk` need a plain straight
   street at the start, so run those on **First crossroads**.
 
@@ -89,6 +106,7 @@ to a far place takes up to 40 ms.
 
 ## What could come next
 
-1. Things to do: targets to demolish, deliveries, getaways.
-2. Retiring the old maps. List what the game still borrows from them, move it
+1. A walk round the whole map to put right small faults, left for later.
+2. Things to do: targets to demolish, deliveries, getaways.
+3. Retiring the old maps. List what the game still borrows from them, move it
    across, keep a tagged copy on GitHub, then remove them.

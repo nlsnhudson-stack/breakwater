@@ -498,6 +498,15 @@ static bool commit(const Request& w,Leaf* src,int n,Impact& a){
  if(w.detached&&w.rigid>=0&&parent.chip)pack=1;
  for(int j=0;j<loose.n;){
   int at=j;auto& q=loose[j++];
+  // Of a great deal broken at once the smallest are only seen: a spray of them
+  // in the air, and dust. The larger ones are what falls and lies there.
+  if(mapMode&&reuse<0&&a.mode!=1&&(a.pieces>120||moving>2500)){
+   const float wide=longest(q.h),least3=mn(q.h.x,mn(q.h.y,q.h.z));const U s=mix(U(row)*77u+U(j)*13u+U(frame)*5u);
+   if((wide<(moving>7000?.62f:moving>4500?.44f:.30f)||(wide<.75f&&least3<.035f))&&noise(s)<(moving>7000?.93f:.86f)){
+    if(noise(s+1)<.05f)puff({w.detached?parent.p+parent.r.turn(q.p-parent.center):q.p,.3f,boxes[row].rgb,U(m)|PuffVisualOnly,norm(a.v)*mn(16.f,len(a.v)*.2f)});
+    continue;
+   }
+  }
   int id=insertSingle(row,q.p,q.h,false,reuse);reuse=-1;
   if(pack>1){
    V lo=q.p-q.h,hi=q.p+q.h;

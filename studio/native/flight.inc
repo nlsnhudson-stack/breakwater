@@ -768,12 +768,32 @@ static V probeWorld(const Probe& probe){
 static float wreckRadius(const Probe& v){
  return currentAir().snapped&&v.part==1?v.r*.31f:v.r;
 }
+// Where every part of a wreck is, worked out once a step for all who ask, with
+// a box round each eight of them so that most are passed over.
+struct Hulk {V p[832];float r[832];V lo[104],hi[104];const State* of;int tick,n;};
+static Hulk* hulks;
+static const Hulk* hulk(){
+ State& a=currentAir();if(!mapMode||!a.crashed||a.pilot)return nullptr;
+ auto& m=fleet[a.model];if(m.n>832)return nullptr;
+ const Q name=Q(&a)/sizeof(State);if(!hulks){hulks=make<Hulk>(16);for(int i=0;i<16;i++)hulks[i].tick=-1;}
+ Hulk& w=hulks[name&15];if(w.of==&a&&w.tick==simTick)return &w;
+ w.of=&a;w.tick=simTick;w.n=m.n;
+ for(int k=0;k<m.n;k++){
+  auto& v=m.samples[k];const bool out=cutOut(a,v);w.p[k]=out?V{0,-9000,0}:probeWorld(v);w.r[k]=out?0.f:wreckRadius(v);
+  const V half={w.r[k],w.r[k],w.r[k]};V& lo=w.lo[k>>3];V& hi=w.hi[k>>3];
+  if(!(k&7)){lo={1e8f,1e8f,1e8f};hi=-lo;}
+  if(!out){lo=Phys::least(lo,w.p[k]-half);hi=Phys::most(hi,w.p[k]+half);}
+ }
+ return &w;
+}
 static bool bodyOverlap(V p,V h){
  if(!currentAir().exists)return false;
  for(int i=0;i<currentAir().looseCount;i++)if(Phys::dist2(currentAir().fittings[i].body.p,p,h)<.328f*.328f)return true;
  auto&m=fleet[currentAir().model];
+ const Hulk* w=hulk();
  for(int k=0;k<m.n;k++){
-  auto& v=m.samples[k];if(cutOut(currentAir(),v))continue;V delta=probeWorld(v)-p;
+  if(w&&!(k&7)){const V& lo=w->lo[k>>3];const V& hi=w->hi[k>>3];if(lo.x>p.x+h.x||hi.x<p.x-h.x||lo.y>p.y+h.y||hi.y<p.y-h.y||lo.z>p.z+h.z||hi.z<p.z-h.z){k+=7;continue;}}
+  auto& v=m.samples[k];if(cutOut(currentAir(),v))continue;V delta=(w?w->p[k]:probeWorld(v))-p;
   V q={mx(0,ab(delta.x)-h.x),mx(0,ab(delta.y)-h.y),mx(0,ab(delta.z)-h.z)};
   float r=wreckRadius(v);if(dot(q,q)>=r*r)continue;
   auto& a=currentAir();
@@ -794,8 +814,10 @@ static float bodyFloor(V p,float down){
   float y=d.y+__builtin_sqrtf(q);if(y<=.0001f&&y>=-down)top=mx(top,p.y+y);
  }
  auto&m=fleet[currentAir().model];
+ const Hulk* w=hulk();
  for(int k=0;k<m.n;k++){
-  auto& v=m.samples[k];if(cutOut(currentAir(),v))continue;V d=probeWorld(v)-p;float r=wreckRadius(v),q=r*r-d.x*d.x-d.z*d.z;
+  if(w&&!(k&7)){const V& lo=w->lo[k>>3];const V& hi=w->hi[k>>3];if(lo.x>p.x||hi.x<p.x||lo.z>p.z||hi.z<p.z||lo.y>p.y||hi.y<p.y-down){k+=7;continue;}}
+  auto& v=m.samples[k];if(cutOut(currentAir(),v))continue;V d=(w?w->p[k]:probeWorld(v))-p;float r=wreckRadius(v),q=r*r-d.x*d.x-d.z*d.z;
   if(q<0)continue;
   float y=d.y+__builtin_sqrtf(q);
   if(y<=.0001f&&y>=-down){
@@ -1177,7 +1199,15 @@ static void bodyStep(float dt){
    if(down>2)puff({{next.x,floor,next.z},.24f,0x7f7f80,7});
    notice("Touchdown    /    Space to brake");
   }
-  a.grounded=1;next.y=floor+clearance;a.v.y=0;
+  a.grounded=1;
+  // A wreck that slides into a bank or a quay grinds its way up, and pays for
+  // it in speed. It is never set down on top of it all at once.
+  const float step=floor+clearance-mx(before.y,next.y),most=.06f+.15f*horizontal*dt;
+  if(mapMode&&a.crashed&&step>most){
+   next.y=mx(before.y,next.y)+most;const float keep=1/(1+dt*mn(9.f,2.4f*step));a.v.x*=keep;a.v.z*=keep;
+   if(a.age%3==0&&horizontal>6)puff({{next.x,floor,next.z},clamp(.3f+horizontal*.006f,.3f,1.f),0x8f8677,PuffVisualOnly|1048576u|3u,V{a.v.x*.25f,2.5f,a.v.z*.25f}});
+  }else next.y=floor+clearance;
+  a.v.y=0;
  }else a.grounded=0;
  }
  a.p=next;

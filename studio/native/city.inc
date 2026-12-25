@@ -272,7 +272,7 @@ void emit(Draw d){
  if(submitted<MAX_DRAW)visible[submitted++]=d;else ++overflowCount;
 }
 #ifdef LONDON_PLUS
-template<class F>void nearStatics06(F fn);
+template<class F,class W>void nearStatics06(F fn,W wants);
 #include "detail.inc"
 #endif
 #include "systems06.inc"

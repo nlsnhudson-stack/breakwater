@@ -24,7 +24,7 @@ static void mapRest(){
  wreck(top+V{0,4,0},V{0,-3,0},0);plane.crashed=1;plane.gear=plane.gearDown=plane.engine=0;go(60);away();settle("on a roof",1500);
  {auto& a=book.retired[book.count-1];const V was=a.p;const float yaw=a.yaw;go(240);test(len(a.p-was)<.02f&&ab(a.yaw-yaw)<.002f,"It does not creep while it lies there");
   for(int k=0;k<4;k++)for(int j=0;j<9;j++){Arsenal::explode(was+V{(j%3-1)*13.f,-4.f-k*4.f,(j/3-1)*13.f},{0,-1,0},9,0);go(2);}
-  for(int round=0;round<30&&len(a.p-was)<1.5f;round++){Contact h[6]={};survey(h,0,a.p,a.orient(),a.p+V{0,-.02f,0},a.orient(),{});for(auto& q:h)if(q.found){Arsenal::explode(q.point,{0,-1,0},7,0);go(2);}go(40);}
+  Bind use(a);for(int round=0;round<30&&len(a.p-was)<1.5f;round++){Contact h[6]={};survey(h,0,a.p,a.orient(),a.p+V{0,-.02f,0},a.orient(),{});for(auto& q:h)if(q.found){Arsenal::explode(q.point,{0,-1,0},7,0);go(2);}go(40);}
   int t=0;for(;t<600&&len(a.p-was)<1.5f;t++)go(1);logline("REST the roof blown away: moved %.2f in %d ticks",len(a.p-was),t);test(t<600,"It falls when its support goes");}
  if(bad)fail("Wrecks do not rest as they should");logline("MAP REST PASS");
 }

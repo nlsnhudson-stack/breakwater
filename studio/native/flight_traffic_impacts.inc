@@ -10,6 +10,7 @@ struct Pass {
  Attitude pose;
  AP::Bounds bounds;
  bool built=false;
+ AP::Bounds tight; // round those groups
  int close[256],closeN=0; // the groups of samples beside the thing being tried
  bool near(V centre,V half){
   if(!Phys::together(centre-(bounds.lo+bounds.hi)*.5f,half+(bounds.hi-bounds.lo)*.5f))return false;
@@ -23,7 +24,9 @@ struct Pass {
    }
   }
   AP::Bounds box;box.begin();box.add(centre,half);
-  closeN=0;for(int k=0;k<samples.n;k+=8)if(samples.bounds[k>>3].meets(box)&&closeN<256)close[closeN++]=k;
+  closeN=0;tight.begin();for(int k=0;k<samples.n;k+=8)if(samples.bounds[k>>3].meets(box)&&closeN<256){
+   close[closeN++]=k;tight.lo=Phys::least(tight.lo,samples.bounds[k>>3].lo);tight.hi=Phys::most(tight.hi,samples.bounds[k>>3].hi);
+  }
   return closeN>0;
  }
  // Use the rounded sphere/box sweep used for building contacts. Keep one
@@ -31,7 +34,7 @@ struct Pass {
  void panel(Contact& hit,V centre,V half,const Phys::Basis& axes,V drift,int zone,U material=4){
   AP::Bounds box;box.begin();
   box.add(centre+drift*.5f,axes.extent(half)+Phys::mag(drift)*.5f);
-  if(!bounds.meets(box))return;
+  if(!tight.meets(box))return;
   for(int q=0;q<closeN;q++){
    const int k=close[q];if(!samples.bounds[k>>3].meets(box))continue;
    for(int j=k;j<k+8&&j<samples.n;j++){
@@ -70,8 +73,9 @@ struct Pass {
   const auto& a=driver?empty:Actors::states[id];
   if(!driver&&a.hidden)return false;
   V foot=driver?user.eye-V{0,1.132f,0}:a.p;
-  if(!near(foot,{10,9,10}))return false;
   U mesh=driver?Road::spec(motorChoice).mesh:Actors::seeds[id].kind;
+  const float round=mapMode?mn(10.f,Actors::halfLength(mesh)+1.8f):10.f;
+  if(!near(foot+V{0,mapMode?2.f:0.f,0},{round,mapMode?4.f:9.f,round}))return false;
   if(!Actors::kitDimensions(mesh))return false;
   auto& damage=driver?wheelState.panel:Actors::dents[id];
   auto pose=driver?Road::drivePose(foot,user.yaw):Road::parkedPose(foot,a.dir,mesh,damage.missing);
@@ -193,7 +197,10 @@ static void step(const V* previous,const Attitude* pose){
   int end=streetMode?Actors::endCars():Actors::Passage::berth;
   // What stands still beside something lying still has already touched it.
   const bool rests=mapMode&&naps[i].ticks>=20;
-  for(int j=Actors::firstCar();j<end;j++){if(rests){auto& s=Actors::states[j];if(ab(s.speed)<.05f)continue;}hit|=pass.car(j);}
+  // A wreck that has lost its speed feels for what stands still every other step,
+  // and every fourth once it only slides.
+  const float pace2=dot(a.v,a.v);const bool slow=mapMode&&a.crashed&&((pace2<900&&(simTick+i)%2)||(pace2<64&&(simTick+i)%4));
+  for(int j=Actors::firstCar();j<end;j++){if(rests||slow){auto& s=Actors::states[j];if(ab(s.speed)<(rests?.6f:4.f))continue;}hit|=pass.car(j);}
   if(M::enabled())for(int j=0;j<M::total();j++)hit|=pass.ship(j);
   if(hit&&i>=2&&i<planes)Airline::release(i-2);
  }

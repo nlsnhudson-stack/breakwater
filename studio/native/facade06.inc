@@ -260,6 +260,6 @@ static void statics(){
   if(!roles||row>=limit||!roles[row]||i>=MAX_DRAW)return;
   if(roles[row]==Hedge)Terrain::streetLeaves(row,visible[i]);
   else dress(row,visible[i],boxes[row].p,roles[row]);
- });
+ },[](int row){return (boxes[row].flags&255)==8||(roles&&row<limit&&roles[row]);});
 }
 }

@@ -32,7 +32,9 @@ struct Blast {V p;float r;int born;};static Blast blasts[12];static int blastAt;
 static float shake[2];
 
 static float dice(U a,U b){U h=a*2654435761u^b*2246822519u;h^=h>>15;h*=3266489917u;h^=h>>13;return float(h>>8)*(1.f/16777216.f);}
+static V hazeAt;static int hazeTo;static float hazePower;
 static void clear(){
+ Phys::rushing=Phys::slammed=0;hazeTo=0;
  memset(rockets,0,sizeof rockets);memset(charges,0,sizeof charges);
  memset(tracers,0,sizeof tracers);memset(shells,0,sizeof shells);memset(blasts,0,sizeof blasts);
  for(auto& s:seats){s={};s.fired=s.used=s.swing=s.picked=s.signal=-10000;s.struck=true;}
@@ -275,7 +277,36 @@ static V facing(const Charge& c){
  if(c.base==Charge::Aircraft)return Flight::at(c.id).orient().rotate(c.up);
  return c.up;
 }
+// What a falling building does to the air. The floors below it are squeezed, so
+// dust bursts from the front just ahead of it; what lands drives a cloud along
+// the ground whichever way the streets are open; and a thin haze hangs after.
+static void airs(){
+ if(!mapMode||replay)return;
+ auto die=[](int k){return Phys::noise(U(simTick)*131u+U(k)*17u);};
+ if(Phys::rushing>0&&simTick%16>7){
+  const float power=Phys::rushing;const V p=Phys::rushAt;Phys::rushing=0;
+  for(int k=0;k<(power>1.5f?4:2);k++){
+   const float a=6.2832f*die(k);const V out={cosf(a),0,sinf(a)},from=p+out*36.f-V{0,2.5f+5.f*die(k+9),0};
+   if(from.y<2)continue;const Meet m=trace(from,-out,35.f);if(m.row<0||m.dist<.5f||m.n.y>.5f)continue;
+   puff({m.p+m.n*.5f,clamp(.30f+.22f*power,.35f,.85f),0x9d9385,PuffVisualOnly|1048576u|3u,m.n*(6.f+5.f*die(k+20))+out*2.f});
+   if(k<2)puff({m.p+m.n*.3f,.5f,0xaadcea,PuffVisualOnly|5u,m.n*(8.f+4.f*die(k+30))+V{0,1.5f,0}});
+  }
+ }
+ if(Phys::slammed>0&&simTick%20>14){
+  const float power=Phys::slammed;const V p=Phys::slamAt+V{0,3.f,0};Phys::slammed=0;
+  float run[2]={18,18};V way[2]={};
+  for(int k=0;k<8;k++){const float a=.7854f*(k+die(3));const V d={cosf(a),0,sinf(a)};const Meet m=trace(p,d,80.f);
+   if(m.dist>run[0]){run[1]=run[0];way[1]=way[0];run[0]=m.dist;way[0]=d;}else if(m.dist>run[1]){run[1]=m.dist;way[1]=d;}}
+  for(int k=0;k<2;k++)if(dot(way[k],way[k])>.5f)puff({p-V{0,2.f,0}+way[k]*mn(16.f,run[k]*.3f),clamp(.55f*power,.7f,1.7f),0x8f8677,PuffVisualOnly|1048576u|3u,way[k]*(8.f+7.f*die(k+40))});
+  hazeAt=Phys::slamAt;hazePower=power;hazeTo=simTick+60*22;
+ }
+ if(simTick<hazeTo&&simTick%50==0){
+  const float a=6.2832f*die(50),r=8.f+26.f*die(51);
+  puff({hazeAt+V{cosf(a)*r,4.f+9.f*die(52),sinf(a)*r},.45f+.25f*hazePower,0xa59c8e,PuffVisualOnly|1048576u|3u,{.6f-1.2f*die(53),.35f,.6f-1.2f*die(54)}});
+ }
+}
 static void step(){
+ airs();
  for(int i=0;i<2;i++){
   auto& s=seats[i];s.heat=mx(0,s.heat-.016f);shake[i]*=.90f;
   if(!s.struck&&simTick-s.swing>=11)land(i);
