@@ -3,6 +3,7 @@
 // there it is always the new map, whatever it was started with.
 bool ownGame(){static int own=-1;if(own<0){H f=openf("breakwater.game");own=opt("--map")||valid(f);if(valid(f))closef(f);}return own>0;}
 #include "screen.inc"
+#include "quality.inc"
 namespace Terrain{bool hide(int,V);bool ignore(int);}
 #define LONDON_PLUS 1
 #define LONDON_BOROUGHS 1
@@ -125,7 +126,9 @@ void targets(){
  BindTexture(TEX,0);
  logline("PIXELS viewport=%dx%d colour=%dx%d depth=%dx%d sun=%dx%d",rect[2],rect[3],xy[0],xy[1],xy[2],xy[3],xy[4],xy[5]);
  // A HUD overlay restores the full output viewport after both half-width framebuffers.
- if((rect[2]!=W&&!(split&&rect[2]==W/2))||rect[3]!=Ht||xy[0]!=((split&&(!Menu::page||Menu::localPanel()))?W/2:W)||xy[1]!=Ht||xy[2]!=((split&&(!Menu::page||Menu::localPanel()))?W/2:W)||xy[3]!=Ht||xy[4]!=SHADOW||xy[5]!=SHADOW||glGetError())fail("target size");
+ const int half=(split&&(!Menu::page||Menu::localPanel()))?W/2:W;const bool scaled=Quality::lines()!=Ht;
+ const int wideNow=scaled?int(half*Quality::scale()+.5f):half,high=scaled?int(Ht*Quality::scale()+.5f):Ht;
+ if((rect[2]!=W&&!(split&&rect[2]==W/2))||rect[3]!=Ht||xy[0]!=wideNow||xy[1]!=high||xy[2]!=wideNow||xy[3]!=high||xy[4]!=SHADOW||xy[5]!=SHADOW||glGetError())fail("target size");
 }
 float drawTime(){return (simTick-1+Phys::blend)/60.f;}
 void ui(float fps,bool clean){if(!clean)Menu::hudPaint(fps);}
@@ -699,7 +702,7 @@ void play(){
 #include "sight_checks.inc"
 extern "C" void mainCRTStartup(){
  initApp();double load=now();isTest=opt("--test")!=nullptr;
- StudioSurface::load();StudioShip::load();Jobs::init();screen();mapMode=ownGame();funCarMode=mapMode;loadCity();if(mapMode){Live::Marine::launch();Live::MapVehicles::open();Live::Arsenal::start();}Details::setup();if(!mapMode)ClutterHouses::prepare();Visibility06::prepare();Terrain::init();Phys::init();Actors::init();if(!Render::init())fail("renderer");Type::init();Coach::init();Coach::Street::init();Live::Road::streetSetup();Live::londonCarSeeds();if(!Flight::init())fail("Aircraft data");Audio::init();Flight::reset();Holiday::reset(false);
+ StudioSurface::load();StudioShip::load();Jobs::init();screen();Quality::read();Quality::applySync();mapMode=ownGame();funCarMode=mapMode;loadCity();if(mapMode){Live::Marine::launch();Live::MapVehicles::open();Live::Arsenal::start();}Details::setup();if(!mapMode)ClutterHouses::prepare();Visibility06::prepare();Terrain::init();Phys::init();Actors::init();if(!Render::init())fail("renderer");Type::init();Coach::init();Coach::Street::init();Live::Road::streetSetup();Live::londonCarSeeds();if(!Flight::init())fail("Aircraft data");Audio::init();Flight::reset();Holiday::reset(false);
  if(opt("--split"))toggleSplit();
  logline("READY load_ms %.2f",1000*(now()-load));
 #ifdef TEST_NATIVE06

@@ -2,6 +2,7 @@
 // its own winding roads, closes and greens; none of them is a grid.
 import {layout} from './layout.mjs'
 import {estate,kinds as K} from '../estates.mjs'
+import {laneHomes} from './city-lanes.mjs'
 import {church,schoolAt,frame,names} from './rural.mjs'
 import {hash} from '../bell-frame.mjs'
 const mix=(...l)=>l
@@ -69,6 +70,7 @@ export function estates(m){
  // ---- Short streets into the middle of what were square blocks
  for(const [name,r,list,seed,gaps] of [['Marconi Mews',[807.6,-452.4,992.4,-307.6],[K.starter,K.modern],91,[['play','Marconi Green'],['court','Vickers Court'],['green'],['green']]],['Nelson Close',[807.6,-592.4,992.4,-467.6],[K.rows,K.council],92,[['play','Cavendish Playground'],['court','Cavendish Court'],['green']]],['Harley Mews',[607.6,-592.4,792.4,-467.6],[K.town],93,[['play','Harley Green'],['pond','Harley Pond'],['green']]],
   ['Cutler Street',[1007.6,-112.4,1192.4,52.4],[{...K.terrace,front:0,edge:['None']}],94,[['plots','Cutler Allotments'],['play','Cutler Green'],['green']]],['Kiln Road',[1007.6,71,1192.4,232.4],[K.terrace,K.semi,K.terrace],95,[['play','Kiln Green'],['plots'],['green']]]]){const q=estate(m,r);q.homes(name,{list,seed});log.push([name,q.count,fill(T,q,gaps)])}
+ log.push(...laneHomes(m,fill))
  // The bend of Outer Road has woods on its far side.
  T.poly('Park',[[1207.6,694],[1236,700],[1214,772],[1140,842],[1039,858],[1008,858],[1008,828.5],[1060,822],[1114,806],[1160,776],[1194,740]],{edge:'None',pitch:8,name:'Ring Road Wood'})
  // ---- Behind the shops of the Eastgate

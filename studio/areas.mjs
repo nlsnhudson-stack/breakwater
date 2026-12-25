@@ -20,6 +20,9 @@ export const uses={
  Yard:{group:'Town',soil:0x8d8a82,edge:'None',plan:'#85827a',paved:[0x918e86,0]},
  Runway:{group:'Airport',soil:0x4d5054,edge:'None',plan:'#44474b',paved:[0x474a4e,2]},Taxiway:{group:'Airport',soil:0x5a5d61,edge:'None',plan:'#565a60',paved:[0x595c60,2]},Apron:{group:'Airport',soil:0x9b9a93,edge:'None',plan:'#96958e',paved:[0xa19f97,0]}
 }
+// The plough follows the longest side. Its direction is kept in the last bits
+// of the colour, for the engine to draw the furrows by.
+export const soilOf=a=>{const u=uses[a.use];if(!u?.furrows)return u?.soil;let best=0,t=0;a.pts.forEach((p,i)=>{const q=a.pts[(i+1)%a.pts.length],l=hyp(q.x-p.x,q.z-p.z);if(l>best){best=l;t=Math.atan2(q.z-p.z,q.x-p.x)}});const k=((Math.round(t/Math.PI*32)%32)+32)%32;return 0x6e5400|k>>4<<8|0x30|k&15}
 export const useNames=Object.keys(uses),edgeNames=['None',...Object.keys(boundaries)]
 export const farm=a=>uses[a?.use]?.group==='Farm'
 export function inside(p,x,z){let c=false;for(let i=0,j=p.length-1;i<p.length;j=i++)if((p[i].z>z)!==(p[j].z>z)&&x<(p[j].x-p[i].x)*(z-p[i].z)/(p[j].z-p[i].z)+p[i].x)c=!c;return c}
@@ -81,7 +84,6 @@ export function layAreas(map,{net,index,strip,G,top,thing,line,pads=[]}){
   const f=frame(a),seed=a.seed??hash(w.n*97+Math.round(a.pts[0].x*3+a.pts[0].z))%997
   if(u.paved)pave(w,f,...(u.tones?u.tones[seed%u.tones.length]:u.paved),.02,0)
   if(u.lines)lines(w,f,u.lines)
-  if(u.furrows)for(let v=f.v0+3;v<f.v1-2;v+=1.5)for(const [p,q] of f.spans(v))for(const [x,y] of runs(w,f,v,p+3,q-3,9,2.6))if(y-x>4)lay(f,v,x,y,.62,.13,.075,tint(0x634b34,hash(Math.round(v*3))%10),1,24)
   if(a.use==='Orchard')orchard(w,f,seed)
   if(a.use==='Wood')grove(w,f,['Oak','Beech','Oak','Silver birch','Beech','Oak'],9.4,seed)
   if(a.use==='Pine wood')grove(w,f,['Scots pine','Fir','Fir'],8,seed)

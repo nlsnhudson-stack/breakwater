@@ -87,6 +87,22 @@ static void all(){
  home();Menu::act(Menu::TOGGLE);test(split,"split screen from the start page");Menu::paint();shot("home-split");Menu::act(Menu::GO);tick();
  test(split&&!Menu::page&&len(guest.eye-user.eye)<8,"both players start together");Arsenal::pick(0,Arsenal::Launcher);Arsenal::pick(1,Arsenal::Sledge);tick();
  test(Toy::selected==Arsenal::Launcher&&Toy::guestSelected==Arsenal::Sledge,"each player has their own weapon");shotPlay("split");toggleSplit();
+ // The picture: presets, single parts, resolution, and all of it kept.
+ {
+  using namespace Quality;const Picks as=picks;auto same=[](const Picks& p,const Picks& q){return p.shadows==q.shadows&&p.distance==q.distance&&p.plants==q.plants&&p.light==q.light&&p.lines==q.lines&&p.sync==q.sync;};
+  home();Menu::act(Menu::OPTIONS);test(Menu::page==Menu::SETTINGS&&clean(),"settings page");shot("settings");
+  Menu::act(Menu::ENGINE_LIST);test(clean(),"engine options");shot("settings-engine");Menu::act(Menu::ENGINE_LIST);
+  for(int i=0;i<4;i++){Menu::act(Menu::PICTURE+i);test(preset()==i,names[i]);Menu::renderMenu();test(!glGetError(),"the picture is drawn at this level");}
+  Menu::act(Menu::PICTURE);Menu::act(Menu::PICTURE_LIGHT);test(preset()<0&&picks.light==MEDIUM&&picks.shadows==LOW,"one part can differ");shot("settings-own");
+  int sizes=0;do{Menu::act(Menu::PICTURE_LINES);Menu::renderMenu();++sizes;if(picks.lines&&(lines()!=picks.lines||lines()>Ht+Ht/2))sizes=99;}while(picks.lines&&sizes<20);
+  test(sizes>1&&sizes<12&&!glGetError(),"every resolution is drawn and it comes back to the screen's own");
+  picks={LOW,HIGH,MEDIUM,ULTRA,900,false};const Picks want=picks;
+  if(opt("--picture-settings")){
+   test(write(),"the choice is saved");picks={};read();test(same(picks,want),"and read back");
+   H f=openf(file(),true);put(f,"picture=9999\r\n",14);closef(f);picks={};read();test(same(picks,Picks{}),"a damaged file is ignored");write();
+  }
+  picks=as;home();
+ }
  // Saving puts Continue at the top.
  save();home();Menu::paint();test(Menu::list[0].id==Menu::LOAD,"Continue is offered after a save");shot("home-continue");
  press(13);for(int i=0;i<400&&replay;i++)tick();test(!Menu::page&&!Menu::titleMode,"Continue returns to play");

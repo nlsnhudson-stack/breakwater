@@ -4,10 +4,12 @@ import {layout,walls} from './layout.mjs'
 import {block} from './block.mjs'
 import {middle} from './middles.mjs'
 import {behind,food,storeyed,cell,front,cityBlock,flats,office,pub,hotel,tower,court,drive,dress,lights} from './city.mjs'
+import {way} from './city-lanes.mjs'
 import {frame,church,schoolAt,names} from './rural.mjs'
 const S=front.Street,A=front.Avenue
 // Rows of homes, each with its own kind of front.
 const terrace={homes:['Victorian terrace'],front:2.2,back:11,frontEdge:['Railings','Brick wall'],floors:2},flush={homes:['Victorian terrace'],front:0,back:9,floors:2},town={homes:['Georgian townhouse'],front:0,back:11,floors:4},posh={homes:['Georgian townhouse'],front:3,back:16,frontEdge:'Railings',floors:5},villa={homes:['Edwardian villa'],front:6,back:18,drive:3.4,frontEdge:walls},semi={homes:['Interwar semi'],front:5,back:15,drive:3.4,frontEdge:walls},mixed={homes:['Edwardian villa','Interwar semi','Interwar semi'],front:5,back:15,drive:3.4,frontEdge:walls},suburb={homes:['Interwar semi','Modern house','Interwar semi','Edwardian villa','Bungalow','Interwar semi','Modern house'],front:5,back:15,drive:3.4,frontEdge:walls},mansion={homes:['Mansion block'],front:1.6,back:10,frontEdge:'Railings',floors:6}
+const end={homes:['Georgian townhouse'],front:0,back:3,floors:4}
 const council=(floors=3)=>({homes:['Council flats'],front:4,back:8,frontEdge:'Hedge',floors}),round=(k,o={})=>({n:[k],e:[k],s:[k],w:[k],...o})
 const playground=(name,...more)=>({use:'Park',name,o:{pitch:15,edge:'Railings'},things:[['Swings',-.4,-.1],['Slide',-.15,0],['Climbing frame',.15,-.1],['Street bench',-.3,.4,2],['Street bench',.2,.4,2],['Litter bin',0,.45],['Picnic table',.5,.3],...more]})
 const pitches=name=>({use:'Playing field',name,things:[['Goal',0,-.86,0],['Goal',0,.86,2],['Street bench',-.9,0,1],['Street bench',.9,0,3]]}),plots={use:'Allotments',name:'Allotments'}
@@ -24,16 +26,16 @@ export function districts(m){
  C(cell(-880,-60,-740,60,[S,S,A,S]),{seed:205,s:[hotel('Station Hotel',40,7,16),'WHSmith','Pret','Upper Crust',pub('The Signal Box'),hotel('Ibis',32,6,4)],n:[mansion],mid:storeyed('Station car park')})
  C(cell(-880,60,-740,180,[A,S,S,S]),{seed:207,n:[hotel('Grosvenor',40,8,5),'Boots','Costa','Burger King',{b:'Department store',own:{width:32,title:'Whiteleys',floors:4},pad:2}],s:[town],mid:behind('n',{use:'Park',name:'Grosvenor Gardens',pitch:12},'fountain')})
  C(cell(-880,-180,-740,-60),{seed:209,n:[town],s:[town],mid:middle(['formal','tennis'],'Eaton Square',209)})
- C(cell(-740,-180,-600,-60),{seed:211,n:[posh],s:[town],mid:middle(['bowls','formal'],'Belgrave Square',211)})
- C(cell(-880,-300,-740,-180),{seed:213,n:[flats(28,17,1),flats(28,21,2),flats(28,13,3)],s:[town],mid:middle(['garden','play'],'Canal Gardens',213)})
- C(cell(-740,-300,-600,-180),{seed:215,n:[flats(28,13,3),{b:'Health centre',own:{title:'Park Lane Clinic'},pad:4},flats(28,21,1)],s:[mansion],mid:middle(['mews','play'],'Park Lane Mews',215)})
+ C(cell(-740,-180,-600,-60),{seed:211,n:[posh],s:[town],e:[end,way('Belgrave Mews',1),end],w:[end,way('Belgrave Mews'),end]})
+ C(cell(-880,-300,-740,-180),{seed:213,n:[flats(28,17,1),flats(28,21,2),flats(28,13,3)],s:[town],e:[end,way('Canal Walk',1),end],w:[end,way('Canal Walk'),end]})
+ C(cell(-740,-300,-600,-180),{seed:215,n:[flats(28,13,3),{b:'Health centre',own:{title:'Park Lane Clinic'},pad:4},flats(28,21,1)],s:[mansion],e:[end,way('Carlos Street',1),end],w:[end,way('Carlos Street'),end]})
  // Between Victoria Road and the railway: the station itself stands to the east
  B([-1112.45,-292.45,-1046,49],{seed:217,w:[terrace,pub('The Sidings'),...parade('Newsagent','Chippy','Launderette','Off Licence','Barber','Cafe'),terrace],mid:{use:'Allotments'}})
  // ---- Royal Park
  poly('Park',[[-872.45,187.55],[-607.55,187.55],[-607.55,412.45],[-872.45,412.45]],{pitch:26,edge:'Railings',name:'Royal Park',ways:[[-740,190],[-740,410],[-870,300],[-610,300]]});rect('Path',-742,187.5,-738,412.5);rect('Path',-872.5,298,-607.5,302);thing('Duck pond',-800,245,0,{size:1.4});for(const [x,z] of [[-806,240],[-795,252]])thing('Ducks',x,z);thing('Bandstand',-690,245);thing('Fountain',-740,300);thing('Statue',-740,330,0,{seed:1});thing('Statue',-740,268,2,{seed:2});thing('Ice cream kiosk',-722,310,0);for(const x of [-840,-822,-804])thing('Tennis court',x,355);rect('Yard',-849,337,-795,373);thing('Swings',-690,350);thing('Slide',-680,350);thing('Climbing frame',-670,350);thing('Paddling pool',-655,365);for(const [x,z,t] of [[-746,290,1],[-734,290,3],[-746,315,1],[-734,315,3],[-700,304,0],[-780,304,0],[-820,296,2],[-660,296,2],[-690,336,2]])thing('Street bench',x,z,t);for(let i=0;i<6;i++){thing('Avenue lamp',-745,200+i*40);thing('Avenue lamp',-860+i*48,295)}
  // ---- West of the park, up to the railway
  B(cell(-980,60,-880,180,[A,S,S,0]).map((v,i)=>i===0?-976:v),{seed:219,base:'Yard',n:parade('Halfords','Kwik Fit','Hardware','Plumbers','Tyres','Carpets','Beds'),s:[flush],e:[mansion],mid:lot()});B([-1112.45,71,-1024,172.45],{seed:221,base:'Yard',n:[terrace],s:[terrace],w:[terrace],mid:{use:'Yard',things:[['Refuse bins',0,0]]}})
- B([-976,187.55,-887.55,412.45],{seed:223,n:[town],e:[posh],s:[town],mid:middle(['play','mews','garden'],'Park View',223)});B([-1112.45,187.55,-1026,412.45],{seed:225,n:[flush],w:[terrace,pub('The Engine Shed'),terrace],s:[flush],mid:plots})
+ B([-976,187.55,-887.55,412.45],{seed:223,n:[town,way('Park View Road'),town],e:[posh],s:[town,way('Park View Road',1),town]});B([-1112.45,187.55,-1026,412.45],{seed:225,n:[flush],w:[terrace,pub('The Engine Shed'),terrace],s:[flush],mid:plots})
  // ---- The estate and the streets of the north-west
  B([-976,-592.45,-887.55,-307.55],{seed:227,n:[council()],s:[council()],e:[council(4)],mid:middle(['farm','mews','garden'],'Canal City Farm',227)});B([-1112.45,-592.45,-1024,-455],{seed:229,n:[terrace],w:[terrace],mid:middle('cricket','Mill Road Rec',229)});B([-1112.45,-455,-1024,-307.55],{seed:228,s:[terrace],w:[terrace],mid:plots})
  poly('Park',[[-872.45,-592.45],[-747.55,-592.45],[-747.55,-307.55],[-872.45,-307.55]],{pitch:24,edge:'Hedge',name:'Nelson Estate'});for(const [x,z,t,s] of [[-850,-560,2,1],[-770,-560,2,2],[-850,-470,3,3],[-770,-470,1,1],[-850,-400,3,2],[-770,-400,1,3]])house('Del Boy flats',x,z,t,{seed:s});rect('Yard',-836,-520,-784,-335);thing('Basketball court',-810,-430);for(const [x,z] of [[-822,-505],[-812,-505],[-800,-505]])T.bay(x,z,0);thing('Swings',-822,-380);thing('Slide',-812,-380);thing('Climbing frame',-800,-380);thing('Refuse bins',-790,-360);thing('Refuse bins',-830,-360);for(const z of [-490,-410,-350])for(const x of [-833,-787])thing('Street lantern',x,z);house('Council flats',-840,-315,0,{ends:'Both',floors:4});house('Council flats',-810,-315,0,{ends:'Both',floors:4});house('Council flats',-780,-315,0,{ends:'Both',floors:4})
@@ -68,7 +70,7 @@ export function districts(m){
  B(cell(-380,-760,-190,-600),{seed:349,n:[posh],s:[posh],e:[town],w:[town],mid:middle(['maze','formal'],'Bloomsbury Square',349)})
  B(cell(-190,-760,0,-600,[S,A,S,S]),{seed:351,n:[town],s:[town],w:[town],e:parade('Pret','Nando\'s','Books','Costa','Wine Bar','Boots','Gallery','Antiques','Bakery'),mid:middle(['lido','play'],'Albion Lido',351)})
  B(cell(0,-760,200,-600,[S,S,S,A]),{seed:353,n:[hotel('The Langham',44,7,5),town],s:[office('Broadcast House',44,9,2),office('Penguin Books',38,7,1,16),pub('The Fitzroy'),office('Reckitt',36,8,0)],e:[town],w:[{b:'Theatre',own:{title:'Lyceum'},pad:2},hotel('Hilton',42,8)],mid:court(['Fountain',0,0])})
- B(cell(200,-760,400,-600),{seed:355,base:'Gardens',n:[posh],e:[town],w:[town],s:[posh,place(52,0,f=>church(f,'St Pancras',4)),posh]})
+ B(cell(200,-760,400,-600),{seed:355,base:'Gardens',n:[posh],e:[town,way('Judd Street',1),town],w:[town,way('Judd Street'),town],s:[posh,place(52,0,f=>church(f,'St Pancras',4)),posh]})
  B(cell(400,-760,600,-600),{seed:357,base:'Gardens',n:[villa],s:[villa,place(44,0,f=>schoolAt(f,'Gower School',5)),villa],e:[villa],w:[villa]})
  
  B(cell(200,-600,400,-460),{seed:363,n:[town],e:[town],w:[town],s:[office('Tate & Lyle',38,7,1,16),{b:'Museum',own:{width:50,title:'Science Museum'},pad:2},pub('The Museum Tavern'),office('Wellcome',38,9,2)],mid:court(['Sculpture',0,0,0,{seed:5}])})
@@ -99,12 +101,12 @@ export function districts(m){
  // ---- Lambeth and the streets behind it
  poly('Park',[[28,712],[80,690],[150,668],[212.45,642],[212.45,812.45],[11,812.45],[11,745]],{pitch:20,edge:'None',name:'Queens Walk'});rect('Square',60,722,200,800,{edge:'Railings',name:'The Albion Eye'});thing('Big wheel',120,750,0);thing('Ticket booth',96,775,0);thing('Ticket booth',104,775,0);for(let i=0;i<7;i++)thing('Fair stall',68+i*9,792,0,{seed:i+3});thing('Carousel',168,760);thing('Ice cream kiosk',185,785,0);thing('Pavement cafe',150,790,0,{seed:2});for(let i=0;i<5;i++)thing('Avenue lamp',66+i*32,726)
  poly('Gardens',[[228,650],[300,600],[380,556],[432.45,556],[432.45,692.45],[212,692.45],[212,655]],{edge:'None'});run(1,432.45,570,690,mansion,401);run(0,692.45,230,400,mansion,403);poly('Park',[[236,655],[300,612],[385,570],[404,570],[404,664],[236,664]],{pitch:17,edge:'None',name:'Rope Walk Gardens'});for(let i=0;i<5;i++)thing('Street bench',262+i*30,652-i*8,0)
- B(cell(440,560,600,700),{seed:405,n:[mansion],e:[mansion],s:parade('Boots','Costa','Florist','Newsagent','Bakery','Pharmacy','Subway','Butcher','Greggs','Cafe','Barber','Books','Pizza'),w:[mansion],mid:middle('play','Chapel Gardens',405)})
- B(cell(600,560,800,700),{seed:407,n:[council(4)],s:[council(4)],e:[council()],w:[council()],mid:middle(['skate','play'],'Chapel Estate',407)})
+ B(cell(440,560,600,700),{seed:405,n:[mansion,way('Chapel Place'),mansion],e:[mansion],s:['Boots','Costa','Florist','Newsagent','Bakery','Pharmacy','Subway',way('Chapel Place',1),'Butcher','Greggs','Cafe','Barber','Books','Pizza','Chippy'],w:[mansion]})
+ B(cell(600,560,800,700),{seed:407,n:[council(4)],s:[council(4)],e:[council(),way('Dovecote Road',1),council()],w:[council(),way('Dovecote Road'),council()]})
  B(cell(220,700,440,820),{seed:409,base:'Yard',n:[terrace],e:[terrace],w:[terrace],s:['Greengrocer','Cheeses','Coffee','Fishmonger','Bakery',{b:'Market hall',own:{title:'Borough Market'},pad:1},'Wine Bar','Butcher','Pizza','Tapas',pub('The Market Porter'),'Books','Greggs','Pharmacy','Chippy'],mid:{use:'Yard',things:Array.from({length:16},(_,i)=>['Market stall',(i%8-3.5)/4.2,i<8?-.35:.35,i<8?0:2,{seed:i+2}])}})
  
- B(cell(0,820,220,960),{seed:415,n:[mansion],s:[mansion],e:[terrace],w:[mansion],mid:middle(['lido','mews'],'Lambeth Lido',415)})
- B(cell(220,820,440,960),{seed:417,base:'Gardens',n:[terrace,place(44,2,f=>schoolAt(f,'Lambeth School',7)),terrace],s:[terrace],e:[terrace],w:[terrace]});B(cell(440,820,600,960),{seed:419,n:parade('Co-op','Chippy','Newsagent','Launderette','Bakery','Curry House','Off Licence','Barber','Pharmacy','Bookmaker','Cafe','Pizza','Greggs','Nails','Hardware','Kebab House'),e:[terrace],s:[terrace],w:[terrace],mid:plots})
+ B(cell(0,820,220,960),{seed:415,n:[mansion],s:[mansion],e:[terrace,way('Hercules Road',1),terrace],w:[mansion,way('Hercules Road'),mansion]})
+ B(cell(220,820,440,960),{seed:417,base:'Gardens',n:[terrace,place(44,2,f=>schoolAt(f,'Lambeth School',7)),terrace],s:[terrace],e:[terrace],w:[terrace]});B(cell(440,820,600,960),{seed:419,n:parade('Co-op','Chippy','Newsagent','Launderette','Bakery','Curry House','Off Licence','Barber','Pharmacy','Bookmaker','Cafe','Pizza','Greggs','Nails','Hardware','Kebab House'),e:[terrace,way('Hatfields',1),terrace],s:[terrace],w:[terrace,way('Hatfields'),terrace]})
  
  poly('Gardens',[[-34,820],[-10,820],[-10,955],[-46,955]],{edge:'None'});for(let i=0;i<4;i++)thing('Street tree',-18,832+i*32)
  // ---- The works: Foundry Street down to the ring road

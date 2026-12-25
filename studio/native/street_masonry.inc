@@ -12,6 +12,10 @@ void streetBrick(inout vec3 dye,inout vec3 n,inout float roughness,
  float rain=noise(p*vec2(3.6,.27)+cloud*.4);
  float damp=(1.-smoothstep(.0,.44+.6*rain,level))*(.95-.32*cloud);
  float streak=smoothstep(.49,.92,rain)*(.41+.59*cloud);
+#ifdef ROOF_AT
+ // From across the river the runs would add up to the grain of a plank.
+ streak*=mix(.30,1.,1.-smoothstep(.012,.05,pixel));
+#endif
  float wear=clamp(1.+(cloud-.5)*(glaze?.16:.46)-streak*(stock?.33:.19)-.31*damp,.45,1.28);
  dye*=mix(vec3(1.),vec3(wear)*(1.-vec3(.041,0.,.09)*damp),detail);
  roughness=glaze?.186:clinker?.53:stone?.91:.826;

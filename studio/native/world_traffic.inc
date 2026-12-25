@@ -218,6 +218,14 @@ static int aspect(U junction,U group){
 }
 static bool signalled(const World::Lane& l){return l.index&64u;}
 static bool halted(const World::Lane& l){return signalled(l)&&aspect(U(l.junction),l.index>>7&1u)!=2;}
+// Amber means stop, unless the car is too close to, or will be past the line
+// before it turns red. A car that has to slow down for its turn takes longer.
+static bool goes(const World::Lane& l,float gap,float speed){
+ if(!halted(l))return true;
+ if(aspect(U(l.junction),l.index>>7&1u)!=3)return false;
+ float t=Actors::clockTime+float(U(l.junction)%7)*5.7f+(l.index>>7&1u?half:0);t-=round*float(int(t/round));
+ return gap<speed*speed*.085f||gap<(17.3f-t)*.5f*(speed+mn(speed,l.speed));
+}
 // The lamps. One that has been knocked about stays dark.
 static void lamps(){
  static B dark[4000];static U next;
@@ -281,11 +289,11 @@ static void step(float dt){
    auto& ahead=World::lanes[next];
    target=mn(target,__builtin_sqrtf(ahead.speed*ahead.speed+6.2f*mx(0,left-1)));
    // Held up on the way to the line, and now it is red: leave to go has lapsed.
-   if(lane.junction<0&&ahead.junction>=0&&(a.bay&4)&&halted(ahead)&&left-car.l>.6f+a.speed*a.speed*(aspect(U(ahead.junction),ahead.index>>7&1u)==3?.13f:.09f))a.bay&=~4;
+   if(lane.junction<0&&ahead.junction>=0&&(a.bay&4)&&!goes(ahead,left-car.l,a.speed)&&left-car.l>.6f+a.speed*a.speed*.09f)a.bay&=~4;
    if(lane.junction<0&&ahead.junction>=0&&!(a.bay&4)&&left<3+a.speed*a.speed*.16f+car.l){
     bool clear=ahead.junction<junctions;
     // Red means stop, and so does amber if there is still room to.
-    if(halted(ahead)&&!(aspect(U(ahead.junction),ahead.index>>7&1u)==3&&left-car.l<a.speed*a.speed*.13f))clear=false;
+    if(!goes(ahead,left-car.l,a.speed))clear=false;
     // Only the first in the queue may ask.
     for(int j=0;j<n&&clear;j++)if(j!=c&&states[nRoad+cars[j]].light==a.light&&states[nRoad+cars[j]].t>a.t)clear=false;
     if(clear)for(int j=0;j<32;j++)if((ahead.conflicts>>j&1u)&&busy[ahead.junction][j]){clear=false;break;}
@@ -409,9 +417,17 @@ static void step(float dt){
   const float edge=idle[slot]>5&&reason.cause>=3?dt*.3f:0;
   float slide=clamp(pull-a.panic,-speed*dt*.19f-edge*.5f,speed*dt*steer+edge);a.panic+=slide;
   V across={-to.f.z,0,to.f.x};float lean=speed*dt>.0005f?slide/(speed*dt):0;
-  a.p=to.p+across*a.panic;const V was=a.dir,now=norm(to.f+across*(a.dwell=Road::approach(a.dwell,lean,dt*.55f)));
+  // A long one keeps in towards the corner, clear of anyone waiting there.
+  const auto& on=World::lanes[a.light];float tuck=0;
+  if(car.l>4.4f&&on.junction>=0&&on.speed<9){
+   const V in=sample(a.light,0).f,out=sample(a.light,on.length).f;
+   tuck=clamp(in.x*out.z-in.z*out.x,-1,1)*.36f*mn(1,mn(a.t,on.length-a.t)*.8f);
+  }
+  a.p=to.p+across*(a.panic+tuck);const V was=a.dir,now=norm(to.f+across*(a.dwell=Road::approach(a.dwell,lean,dt*.55f)));
   // Where one road joins another the corner is taken over a few moments.
   a.dir=dot(was,now)<.9985f&&dot(was,now)>.5f?norm(was*.65f+now*.35f):now;
+  // The back of a long one follows its wheels round instead of swinging out.
+  if(car.l>4.4f&&dot(was,now)>.5f)a.dir=norm(was+(now-was)*mn(1,speed*dt*1.4f));
   a.check=clamp(atan2f((car.front+car.rear)*to.bend,1.f)+a.dwell*.8f,-.7f,.7f);
  }
 }

@@ -2,7 +2,8 @@ namespace Live::Menu {
 using namespace Type;
 #include "shops.inc"
 enum Page {NONE,HOME,PAUSE,KIT,HELP,SETTINGS,MAP,SHOPS,CONFIRM,WHEEL,DIRECTORY,ARRIVALS,LONDON_STARTS,SHIPS,HANGAR,GARAGE};
-enum Action {GO=1,PREV,NEXT,TOGGLE,OPTIONS,GUIDE,EXIT,BACK,RESUME,SANDBOX,ATLAS,SAVE,LOAD,REPLAY,RESET,TITLE,DAY,SUNSET,NIGHT,FULL,HUD,INVERT,SENSE,WEATHER,SLOW,ACCEPT,VISIT,UP,DOWN,DEMO,BOARD1,BOARD2,PILOT1,PILOT2,SANTA,FLYBY,PLAYER1,PLAYER2,TRAFFIC,FORMATION,ORIGIN1,NEAR1,AIR1,ORIGIN2,NEAR2,AIR2,MERGE_T,LAYERS_T,GPUCULL_T,STREAM_T,LIFE_T,FIRE_T,CARS_T,SAVE_T,BELL,WINTERBOURNE,FIELD,FUN_CAR_T,START=60,WEAPON=70,CAR=90,FLY=100,PLACE=110,SHOP=200,YORK=1000000,HAVEN=1000010,CATALOGUE,TABGROUP=1000020,LESSPAGE=1000030,MOREPAGE,DEST=1000100,START_HAVEN=1000250,CHOOSE_HAVEN,ARRIVE=1000260,CHOOSE_LONDON=1000300,LONDON_LOT,THAMES_HELM=1000310,SHIP_LIST=1000330,SHIP_START=1000340,MAP_CAR=1000400,MAP_MADE=1000500,MENU_HANGAR=1000600,MENU_GARAGE,MENU_FLY=1000610,MENU_DRIVE=1000700};
+enum Action {GO=1,PREV,NEXT,TOGGLE,OPTIONS,GUIDE,EXIT,BACK,RESUME,SANDBOX,ATLAS,SAVE,LOAD,REPLAY,RESET,TITLE,DAY,SUNSET,NIGHT,FULL,HUD,INVERT,SENSE,WEATHER,SLOW,ACCEPT,VISIT,UP,DOWN,DEMO,BOARD1,BOARD2,PILOT1,PILOT2,SANTA,FLYBY,PLAYER1,PLAYER2,TRAFFIC,FORMATION,ORIGIN1,NEAR1,AIR1,ORIGIN2,NEAR2,AIR2,MERGE_T,LAYERS_T,GPUCULL_T,STREAM_T,LIFE_T,FIRE_T,CARS_T,SAVE_T,BELL,WINTERBOURNE,FIELD,FUN_CAR_T,START=60,WEAPON=70,CAR=90,FLY=100,PLACE=110,SHOP=200,YORK=1000000,HAVEN=1000010,CATALOGUE,TABGROUP=1000020,LESSPAGE=1000030,MOREPAGE,DEST=1000100,START_HAVEN=1000250,CHOOSE_HAVEN,ARRIVE=1000260,CHOOSE_LONDON=1000300,LONDON_LOT,THAMES_HELM=1000310,SHIP_LIST=1000330,SHIP_START=1000340,MAP_CAR=1000400,MAP_MADE=1000500,MENU_HANGAR=1000600,MENU_GARAGE,MENU_FLY=1000610,MENU_DRIVE=1000700,PICTURE=1000800,PICTURE_LINES=1000810,PICTURE_SHADOWS,PICTURE_DISTANCE,PICTURE_PLANTS,PICTURE_LIGHT,PICTURE_SYNC,ENGINE_LIST};
+static bool engineList;static const char* pictureNote="";
 static_assert(FUN_CAR_T<START);
 int page,stack[8],depth,choice=2,start=0,question,offset;
 bool titleMode,guestMap06;int launchFor;
@@ -173,7 +174,19 @@ static int homeAction(){
  if(focus<count&&(list[focus].id==GO||list[focus].id==START_HAVEN))return list[focus].id;
  return merseyMode?START_HAVEN:GO;
 }
+static void keepPicture(){pictureNote=Quality::write()?"":"Could not save the graphics settings.";}
+static void nextLevel(int& level){level=(level+1)%4;keepPicture();}
 void act(int id){
+ if(id>=PICTURE&&id<PICTURE+4){Quality::choose(id-PICTURE);keepPicture();return;}
+ switch(id){
+ case PICTURE_LINES:Quality::nextLines();keepPicture();return;
+ case PICTURE_SHADOWS:nextLevel(Quality::picks.shadows);return;
+ case PICTURE_DISTANCE:nextLevel(Quality::picks.distance);return;
+ case PICTURE_PLANTS:nextLevel(Quality::picks.plants);return;
+ case PICTURE_LIGHT:nextLevel(Quality::picks.light);return;
+ case PICTURE_SYNC:Quality::picks.sync=!Quality::picks.sync;Quality::applySync();keepPicture();return;
+ case ENGINE_LIST:engineList=!engineList;return;
+ }
  if(mapMode&&mapAct(id))return;
  // A Studio map has one town and no way to the old ones.
  if(mapMode&&id>=MAP_CAR&&id<MAP_CAR+Cars06::offered){if(localPanel()&&owner)return;streetSelectCar(id-MAP_CAR);open(NONE);return;}
@@ -630,13 +643,28 @@ void panel(){
   row(TOGGLE,x,y+560,"Split screen",nullptr,split);
   char s[32];sprintf(s,"%.2fx",sensitivity);
   row(SENSE,x,y+614,"Look sensitivity",s);
-  text(engine,y+228,"ENGINE",18,peach,MONO);
+  text(engine,y+228,engineList?"ENGINE":"GRAPHICS",18,peach,MONO);
+  button(ENGINE_LIST,engine+column-190,y+206,190,30,engineList?"Show graphics":"Show engine",false,false,17);
+  if(!engineList){
+   const auto& chosenPicks=Quality::picks;const int four=(column-24)/4,chosen=Quality::preset();
+   for(int i=0;i<4;i++)button(PICTURE+i,engine+i*(four+8),y+244,four,46,Quality::names[i],chosen==i,false,20);
+   char size[48];const int high=Quality::lines(),wide=int(float(W)*high/Ht+.5f);
+   sprintf(size,chosenPicks.lines&&high!=Ht?"%d x %d":"%d x %d (screen)",wide,high);
+   row(PICTURE_LINES,engine,y+298,"Resolution",size);
+   row(PICTURE_SHADOWS,engine,y+352,"Shadows",Quality::names[chosenPicks.shadows]);
+   row(PICTURE_DISTANCE,engine,y+406,"Detail in the distance",Quality::names[chosenPicks.distance]);
+   row(PICTURE_PLANTS,engine,y+460,"Grass",Quality::names[chosenPicks.plants]);
+   row(PICTURE_LIGHT,engine,y+514,"Light, clouds and reflections",Quality::names[chosenPicks.light]);
+   row(PICTURE_SYNC,engine,y+568,"Match the screen's refresh rate",nullptr,chosenPicks.sync);
+   text(engine,y+650,*pictureNote?pictureNote:"Low and a smaller resolution run fastest.",16,*pictureNote?peach:pale);
+  }else{
   const int ids[]={MERGE_T,LAYERS_T,GPUCULL_T,STREAM_T,LIFE_T,FIRE_T,CARS_T,SAVE_T};
   const char* labels[]={"Merge adjacent surfaces","Building layers","GPU culling","Tile streaming",
                         "Traffic and crowd density","Fire spread","Vehicle damage and handling","Save checks"};
   const bool on[]={Merge06::enabled,Layers06::enabled,GpuCull06::enabled,Stream06::enabled,
                    NpcDensity06::enabled,Fire06::enabled,Cars06::enabled,Save06::enabled};
   for(int i=0;i<8;i++)row(ids[i],engine,y+244+i*53,labels[i],nullptr,on[i]);
+  }
   quad(x,y+686,w,1,0x314858);
   text(x,y+733,"D-pad or stick    Move    /    Cross or A    Select",19,pale);
  }else if(page==HELP){

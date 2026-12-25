@@ -56,12 +56,12 @@ static bool load(){
 constexpr U ARRAY=0x8892,ELEMENTS=0x8893,STREAM=0x88e0,UBO=0x8a11,TEX=0x0de1,T0=0x84c0,
  FB=0x8d40,COLOR=0x8ce0,DEPTH=0x8d00,TRIS=4,FLOAT32=0x1406,UINT32=0x1405,
  DEPTH_TEST=0x0b71,CULL=0x0b44,BLEND=0x0be2,OFFSET=0x8037,LESS=0x0201,GREATER=0x0204,GEQUAL=0x0206;
-constexpr int SHADOW=3072,WIDE_SHADOW=2560;
+static int SHADOW=3072,WIDE_SHADOW=2560;
 static U wideShadowTex,wideFbo,occupancyTex; static V occupancyOrigin{1e9f,0,0}; static float occupancyClock=-99;
 static bool dustLookup=true;
 static U lattice,rawSun,rainProgram,exposureTex,shelterTex,decorTex,landTex,shadowFbo,frameFbo,shadowTex,colourTex,zTex,boxVao,boxStream,indices,params,effectVao,effectStream,emptyVao;
 static U glassVao,glassStream,roofVao,roofStream,glassProgram;
-static U solidProgram,depthProgram,waterProgram,skyProgram,effectProgram,finishProgram,cullProgram;
+static U solidProgram,depthProgram,eyeProgram,waterProgram,skyProgram,effectProgram,finishProgram,cullProgram;
 // The opaque sea otherwise draws through the bilges and hides the actual
 // rising water. Inverse box axes describe only nearby flooded interiors.
 struct Bilge { V axes[4];float d2,level,radius;V shape; };
@@ -110,10 +110,13 @@ struct Frame {
  Scaled wideGrid,wideData,flashes[FLASH],shopWindows[4],lampShape[LAMPS];
  Scaled streetCar[16],fixtureGrid;
  Scaled lampTile[LAMPS],lampView;
+ // Light level, one texel of each sun shadow map, and how much to sharpen a
+ // picture drawn smaller than the window. Then shadow level and detail reach.
+ Scaled quality,quality2;
  // xyz position and w irradiance, sorted by camera-relative radiance.
 };
 static void carLighting(Frame&);
-static_assert(sizeof(Frame)==1648&&sizeof(Draw)==40);
+static_assert(sizeof(Frame)==1680&&sizeof(Draw)==40);
 struct Burst {V p;float strength;U rgb,mat;float birth,salt;V velocity;};
 static_assert(sizeof(Burst)==44);
 constexpr int CAP=32768; // dust-masking: 4x burst history
@@ -139,6 +142,7 @@ layout(std140,binding=0) uniform Lens {
  vec4 wideGrid,wideData,flashes[4],shopWindows[4],lampShape[16];
  vec4 streetCar[16],fixtureGrid;
  vec4 lampTile[16],lampView;
+ vec4 quality,quality2;
 };
 vec3 sunlight(){
  return windState.z*mix(vec3(.122,.165,.325),mix(vec3(4.28,1.84,.77),vec3(4.08,3.62,3.11),skyState.y),skyState.z);
@@ -191,6 +195,9 @@ vec3 air(vec3 ray){
   horizon=mix(horizon,mix(vec3(.28,.23,.29),vec3(1.16,.38,.115),cosL*cosL),blueHour);
   zenith=mix(zenith,vec3(.022,.052,.146),blueHour);
  }
+#ifdef ROOF_AT
+ horizon*=mix(vec3(1.),vec3(.80,.89,.98),skyState.y*skyState.z);
+#endif
  vec3 c=mix(horizon,zenith,1.-exp(-max(0.,ray.y)*4.1));
  return mix(c,skyLight()*vec3(.32,.399,.475),weatherState.y*.57);
 }
@@ -202,6 +209,10 @@ vec3 haze(vec3 c,vec3 toEye,float d){
  float heightFog=exp(-max(0.,eye.y)*.045)*weatherState.x*.0009*d;
  optical+=heightFog;
  if(wideData.w>.5)optical+=smoothstep(5.,85.,d)*min(7.,d*(eye.z>HAVEN_Z?mix(.00056,.00014,smoothstep(24.,135.,eye.y)):STREET_AIR));
+#ifdef ROOF_AT
+ // Clear days are clear: you can see across the county.
+ optical*=mix(1.,.40,skyState.y*(1.-.8*weatherState.y));
+#endif
  float dusk=1.-skyState.y;
  vec3 trans=exp(-optical*mix(vec3(1.06,1.,.91),vec3(.84,1.,1.19),dusk));
  return mix(air(-toEye),c,trans);
@@ -215,7 +226,7 @@ layout(location=0) in vec3 position;
 layout(location=1) in vec3 extent;
 layout(location=2) in uvec2 ink;
 layout(location=3) in vec2 angles;
-#ifndef SUN_PASS
+#if !defined(SUN_PASS)&&!defined(EYE_PASS)
 out vec3 world;
 out vec2 plane;
 flat out vec4 sizing;
@@ -308,6 +319,8 @@ void main(){
  vec3 p=position+rotation*local;
  #ifdef SUN_PASS
  gl_Position=casterSpace(p);
+ #elif defined(EYE_PASS)
+ gl_Position=camera(p);
  #else
  gl_Position=camera(p);
  world=p;
@@ -397,21 +410,25 @@ float sunDisc(vec3 q,float texel,float nl){
  const mat2 spin=mat2(-.73737,.67549,-.67549,-.73737);
  vec2 d=vec2(.895,.446);
  float separation=0.,number=0.;
- for(int i=0;i<9;i++){
-  float r=1.+float(i)*.46;
+ int search=quality2.x<1.5?5:9,taps=quality2.x<1.5?7:quality2.x<2.5?15:22;
+ for(int i=0;i<search;i++){
+  float r=1.+float(i)*(3.68/float(search-1));
   float gap=q.z-textureLod(closeDepth,q.xy+texel*r*d,0.).x;
   float obstacle=step(unit*(.4+(1.-nl)*r*1.8),gap);
   number+=obstacle;separation+=gap*obstacle;
   d=spin*d;
  }
+ // Nothing near by stands in the way, or everything does.
+ if(number<.5)return 1.;
+ if(number>float(search)-.5&&separation>unit*float(search)*3.)return 0.;
  float radius=clamp(.84+.012*separation/(unit*max(number,1.)),.84,5.65);
  float sum=0.;
- for(int i=0;i<15;i++){
-  float r=sqrt((float(i)+.35)/15.)*radius;
+ for(int i=0;i<taps;i++){
+  float r=sqrt((float(i)+.35)/float(taps))*radius;
   sum+=texture(occlusion,q+vec3(texel*d*r,-unit*.57*(1.-nl)*max(0.,r-1.)));
   d=spin*d;
  }
- return sum/15.;
+ return sum/float(taps);
 }
 // The London cascades encode orthographic depth in [0,1]. Reproject the
 // receiver onto each filter tap in the sun's basis. A single depth at the
@@ -495,8 +512,27 @@ float citySun(vec3 p,vec3 n,float nearTexel,float farTexel){
  }
  return mix(local,distant,blend);
 }
+#ifdef ROOF_AT
+float cloudField(vec2 p){
+ mat2 m=mat2(1.57,1.25,-1.25,1.57);
+ float d=.52*noise(p);p=m*p;d+=.27*noise(p);p=m*p;return d+.15*noise(p)+.05;
+}
+// The same drifting clouds as in the sky, followed down the sunbeam.
+float cloudShade(vec3 p){
+ vec2 at=(p.xz+sun.xz*(1930.-p.y)/max(.12,sun.y)+seconds*vec2(-8.1,2.8))*.0016;
+ float d=cloudField(at*.57+.055+.11*(cloudField(at*.48)-.5));
+ return 1.-.62*skyState.z*smoothstep(.50,.63,d+.12*weatherState.y);
+}
+#else
+float cloudShade(vec3 p){return 1.;}
+#endif
+float shadowAt(vec3 p,vec3 n,float incidence);
 float lightAt(vec3 p,vec3 n,float incidence){
- float nearTexel=1./3072.,farTexel=1./2560.;
+ float lit=shadowAt(p,n,incidence);
+ return lit>.002?lit*cloudShade(p):lit;
+}
+float shadowAt(vec3 p,vec3 n,float incidence){
+ float nearTexel=quality.y,farTexel=quality.z;
  if(wideData.w<.5)return citySun(p,n,nearTexel,farTexel);
  float nl=clamp(incidence,0.,1.);
  vec3 q=lightSpace(p+n*(nearTexel*halfWidth*.86));
@@ -504,7 +540,7 @@ float lightAt(vec3 p,vec3 n,float incidence){
  float close=1.;
  if(q.z<0.||q.z>1.)rim=1.;
  if(rim<.98){
-  close=wideData.w>.5?sunDisc(q,nearTexel,nl):pcf(occlusion,q,nearTexel,halfWidth,invDepth,nl);
+  close=wideData.w>.5&&quality2.x>.5?sunDisc(q,nearTexel,nl):pcf(occlusion,q,nearTexel,halfWidth,invDepth,nl);
   if(rim<.74)return close;
  }
  vec3 f=fringe(p+n*(farTexel*wideGrid.w*.71));
@@ -552,13 +588,15 @@ float streetAO(vec3 p,vec3 n,vec3 t){
  if(fade<=0.)return 1.;
  vec3 b=cross(n,t);
  float loss=gridRay(o,n);
- for(int i=0;i<6;++i){
-  float angle=1.047198*float(i)+.28;
+ int rays=quality.x<.5?3:6;
+ for(int i=0;i<rays;++i){
+  float angle=6.283186/float(rays)*float(i)+.28;
   vec3 ray=normalize(n*(i%2==0?.48:.92)+t*cos(angle)+b*sin(angle));
   loss+=gridRay(o,ray);
  }
  // Longer, broad sky samples pick up shade under projecting bays, canopies
  // and inside rooms. Use the coverage chain so a cut admits light at once.
+ if(rays==3)loss*=1.75;
  vec3 up=normalize(vec3(.01,1.,.015)+n*.54);
  float roof=0.;
  for(int i=0;i<5;i++){
@@ -647,6 +685,29 @@ float fixtureVisibility(vec3 p,vec3 geometric,vec3 source,float radius){
  depth*=smoothstep(1.14,2.36,span)*min(1.13,(span-.86)*.264);
  return mix(1.,.059+.941*exp2(-3.12*depth),coverage);
 }
+#ifdef ROOF_AT
+float roofTop(vec2 p,float lod){return textureLod(shelterMap,(p-ROOF_AT.xy)*ROOF_AT.z,lod).r*655.35-64.;}
+// How much sky a face sees between the roofs around it (x), how much of the
+// rest is walls the sun is shining on (y), and whether it is under cover (z).
+vec3 openSky(vec3 p,vec3 n){
+ bool wall=abs(n.y)<.75;
+ vec2 ahead=wall?normalize(n.xz):vec2(.924,.383);
+ vec3 q=p+n*1.2;
+ float seen=0.,lit=0.,total=0.;
+ int looks=quality.x<.5?2:1;
+ for(int i=0;i<4;i+=looks){
+  float c=wall?((i&1)==0?.927:.407):((i&1)==0?1.:0.),s=wall?((i&1)==0?.375:.914):((i&1)==0?0.:1.);
+  if(i>1){s=-s;if(!wall)c=-c;}
+  vec2 d=ahead*c+vec2(-ahead.y,ahead.x)*s;
+  float slope=max(max((roofTop(q.xz+d*4.6,.5)-q.y)/4.6,(roofTop(q.xz+d*11.5,1.3)-q.y)/11.5),(roofTop(q.xz+d*28.,2.4)-q.y)/28.);
+  slope=max(0.,slope);
+  float rise=slope*inversesqrt(1.+slope*slope),share=wall?c:1.;
+  total+=share;seen+=share*(1.-rise);lit+=share*rise*max(0.,-dot(d,sun.xz));
+ }
+ float over=roofTop(p.xz+n.xz*2.6,0.)-p.y;
+ return vec3(seen/total,lit/total,smoothstep(1.2,3.4,over));
+}
+#endif
 vec2 londonRings(vec2 metres){
  vec2 p=metres*1.82;
  vec3 h=fract(floor(p).xyx*vec3(.1031,.11369,.13787));
@@ -676,6 +737,7 @@ layout(location=29) uniform uint priorBevel;
 out vec4 outColour;
 )LONDON"
 #include "london_asphalt.inc"
+#include "ground.inc"
 #include "london_paving.inc"
 #include "london_earth.inc"
 #include "surface_skin.inc"
@@ -705,7 +767,7 @@ void main(){
  if(wideData.w>.5&&material<=2&&(code&4096u)!=0u)radius=0.;
  float footprint=max(max(fwidth(uv.x),fwidth(uv.y)),.0001);
  float fine=1.-smoothstep(.011,.065,footprint);
- float detail=1.-smoothstep(81.,213.,dist);
+ float detail=1.-smoothstep(81.*quality2.y,213.*quality2.y,dist);
  vec2 margin=max(halfBox-abs(plane),vec2(0.));
  vec2 bevelPixel=max(fwidth(plane),vec2(.0001));
  // A row boundary inside a pitched roof is not an exposed bevel.
@@ -743,7 +805,7 @@ void main(){
   // Glazing transitions to solid coverage well inside the 136 m pass
   // boundary. At street level no proxy interior masks the real room.
   float range=length(anchor-eye);
-  float closing=smoothstep(52.,119.,range);
+  float closing=smoothstep(52.*quality2.z,119.*quality2.z,range);
   window=1.;roughness=.164;
   float rim=fifth(1.-clamp(dot(v,n),0.,1.));
   alpha=mix(.195+.46*rim,1.,closing);
@@ -852,6 +914,20 @@ void main(){
  }else if(material==1){
   // Same 4096 x 4096 land-use mask as wheel and ground-contact queries.
   vec2 p=world.xz;
+#ifdef ROOF_AT
+  // Lanes of loose stone are the one pale, warm ground.
+  bool stones=colour.r>.70&&colour.b>.42&&colour.r>colour.g;
+  if(n.y>.64&&stones)gGravel(p,footprint,dye,n,roughness);
+  else if(n.y>.64&&colour.g>colour.r*1.01)gTurf(p,footprint,dist,colour,dye,n,roughness);
+  else if(n.y>.64){
+   gSoil(p,footprint,colour,dye,n,roughness);
+   ivec3 ink=ivec3(colour*255.+.5);
+   if(ink.r==0x6e&&(ink.g&254)==0x54&&(ink.b>>4)==3)gFurrows(p,footprint,(ink.g&1)*16+(ink.b&15),dye,n);
+  }
+  else dye*=1.+detail*.5*(noise(vec2(p.x+p.y,world.y*2.)*9.)-.5);
+ }else if(material==1){
+  vec2 p=world.xz;
+#endif
   float broad=noise(p*.053);
   float greens=step(colour.r*1.01,colour.g);
   if(n.y>.64&&greens>.5){
@@ -933,10 +1009,13 @@ void main(){
   roughness=mix(.44,.65,bare);
  }else if(material==2&&normalV.y>.82){
   vec3 calmDye=dye,calmN=n;float calmRough=roughness;
-  if(wideData.w<.5||(normalV.y>.94&&world.y<.42)){
+  if(wideData.w<.5||(normalV.y>.94&&(world.y<.42||(ON_MAP&&(code&4096u)!=0u)))){
    londonAsphalt(dye,n,roughness,material,footprint,dist);
+#ifdef ROOF_AT
+   if(max(colour.r,colour.b)<.5)gRoad(world.xz,footprint,dist,dye,roughness);
+#endif
    // Bell Street is a quieter side road: keep the wear, soften the stone.
-   if(wideData.w>.5){dye=mix(calmDye,dye,.62);n=normalize(mix(calmN,n,.42));roughness=mix(calmRough,roughness,.6);}
+   if(wideData.w>.5){dye=mix(calmDye,dye,ON_MAP?.94:.62);n=normalize(mix(calmN,n,ON_MAP?.72:.42));if(ON_MAP)dye*=vec3(.94,.90,.84);roughness=mix(calmRough,roughness,.6);}
   }else{
   float wear=noise(world.xz*.113);
   dye*=.88+.19*wear;
@@ -957,6 +1036,12 @@ void main(){
  }else if(material==0&&detail>.01){
   dye*=1.+detail*(noise(uv*.88)-.5)*.095;
   bool timberFloor=wideData.w>.5&&normalV.y>.87&&colour.r>colour.b*1.36&&min(halfFace.x,halfFace.y)>.52;
+  bool pavement=ON_MAP&&normalV.y>.87&&(code&4096u)!=0u;
+  if(pavement){
+#ifdef ROOF_AT
+   gPaving(world.xz,footprint,dist,colour,dye,n,roughness);
+#endif
+  }
   if(timberFloor){
    float plank=floor(world.z*6.1);
    vec2 boards=vec2(world.x*.545+hash(vec2(plank,1.)),world.z*6.1);
@@ -967,7 +1052,7 @@ void main(){
    dye*=vec3(1.03,.931,.82)*(1.+fine*(.28*tint-.55*seam+.24*(grain-.5)));
    roughness=.49+.1*grain+.21*seam;
    n=normalize(n+vec3(0.,0.,.063*(grain-.5)*fine));
-  }else if(wideData.w>.5&&normalV.y>.87&&world.y<1.&&min(halfFace.x,halfFace.y)>.53){
+  }else if(!pavement&&wideData.w>.5&&normalV.y>.87&&world.y<1.&&min(halfFace.x,halfFace.y)>.53){
    vec2 cells=world.xz*vec2(1.15,1.76);cells.x+=.5*mod(floor(cells.y),2.);
    vec2 slab=fract(cells);
    float change=hash(floor(cells))-.5;
@@ -1004,6 +1089,10 @@ void main(){
   float seam=max(smoothstep(.462,.499,lip.x),smoothstep(.429,.49,lip.y));
   float steep=1.-smoothstep(.05,.22,footprint);
   float tile=hash(floor(slate));
+#ifdef ROOF_AT
+  // Welsh slate is grey with a cold edge, and no two of them match.
+  if(dye.b>dye.r*1.08){float l=dot(dye,vec3(.3,.55,.15));dye=mix(dye,(l*.8+.012)*vec3(.96,1.,1.09),.78)*(1.+.10*(hash(floor(slate)+7.3)-.5)*detail);}
+#endif
   dye*=1.+detail*steep*((tile-.5)*.218-.39*seam*fine);
   n=normalize(n+along.xyz*steep*(tile-.5)*.089);
   roughness=.71+(tile-.5)*.17*steep;
@@ -1031,9 +1120,11 @@ void main(){
  if(wideData.w<.5){
   londonPaving(dye,n,roughness,material,footprint,dist);
   londonEarth(dye,n,roughness,material,footprint,dist);
+ }
+ if(wideData.w<.5||ON_MAP){
   // Paint wears with the aggregate underneath it. Restrict this to
   // thin road markings and zebra bars, never doors, floors or vehicles.
-  if((material==2||(material==7&&streetLamp))&&normalV.y>.96&&world.y>.09&&world.y<.38&&
+  if((material==2||(material==7&&streetLamp))&&normalV.y>.96&&(ON_MAP||(world.y>.09&&world.y<.38))&&
      sizing.z<.016&&max(sizing.x,sizing.y)>.12&&colour.r>.74&&dist<108.){
    vec2 road=world.xz;
    float abrasion=noise(road*.91+.32*noise(road*.31));
@@ -1051,6 +1142,13 @@ void main(){
  }
  }
  float wetFilm=0.;
+#ifdef ROOF_AT
+ if(material==2&&normalV.y>.97&&dist<90.&&skyState.y>.3&&weatherState.z<.3){
+  float low=.62*noise(world.xz*.17)+.38*noise(world.xz*.83);
+  float pool=smoothstep(.735,.785,low)*(1.-smoothstep(60.,90.,dist)),damp=smoothstep(.60,.74,low);
+  dye*=1.-.34*damp;roughness=mix(roughness,.10,pool);wetFilm=.34*pool;n=normalize(mix(n,vec3(0.,1.,0.),pool*.9));
+ }
+#endif
  if(weatherState.z>.001&&dist<145.&&world.y>-.005&&world.y<.51&&normalV.y>.93&&material<=2){
   vec2 atlas=(world.xz+vec2(2304.,1792.))/4096.;
   vec2 margin=min(atlas,1.-atlas);
@@ -1062,7 +1160,7 @@ void main(){
   if(wet>.001){
    vec2 s=world.xz;
    float pools=noise(s*vec2(.53,.87))*.68+.32*noise(s*vec2(1.7,.77));
-   wetFilm=wet*(.34+.66*smoothstep(.29,.72,pools));
+   wetFilm=max(wetFilm,wet*(.34+.66*smoothstep(.29,.72,pools)));
    if(material==1&&colour.g>colour.r*1.01)wetFilm*=.21;
    dye*=1.-wetFilm*(material==2?.56:.36);
    roughness=mix(roughness,.088+.071*pools,smoothstep(.0,.78,wetFilm));
@@ -1150,8 +1248,9 @@ void main(){
  // The hairline steps between sheets of land are not cliffs.
  bool landLip=wideData.w>.5&&(code&4096u)!=0u&&abs(normalV.y)<.5;if(landLip)n=vec3(0.,1.,0.);
  vec3 baseNormal=roadLip||landLip?vec3(0.,1.,0.):normalV;
- float ao=dist<60.?occupancyAO(world,baseNormal,roadLip?vec3(1.,0.,0.):along.xyz):1.;
- ao=mix(1.,ao,1.-smoothstep(38.,60.,dist));
+ float aoReach=quality.x<.5?.5:1.;
+ float ao=dist<60.*aoReach?occupancyAO(world,baseNormal,roadLip?vec3(1.,0.,0.):along.xyz):1.;
+ ao=mix(1.,ao,1.-smoothstep(38.*aoReach,60.*aoReach,dist));
  float nl=clamp(dot(n,sun),0.,1.);
  float nv=clamp(dot(n,v),.005,1.);
  vec3 h=normalize(sun+v);
@@ -1175,6 +1274,16 @@ void main(){
  vec3 diffuseSky=mix(vec3(.115,.092,.074),vec3(.393,.521,.682),skyWeight);
  vec3 bounce=vec3(.111,.077,.042)*(1.-skyWeight)*skyState.z;
  vec3 ambient=dye*(skyLight()*diffuseSky*(.76+.24*shade)+bounce)*ao;
+#ifdef ROOF_AT
+ if(normalV.y>-.75){
+  // Walls are lit by the strip of sky over their own street and by the
+  // sunny side across from them, so no two shaded faces look the same.
+  vec3 open=openSky(world,normalV);
+  vec3 above=skyLight()*mix(vec3(.372,.512,.695),vec3(.330,.418,.535),smoothstep(.5,.9,normalV.y))*skyWeight*mix(.36,1.55,open.x);
+  vec3 across=sunlight()*(vec3(.215,.166,.112)*open.y+vec3(.030,.025,.018)*(1.-skyWeight)*open.x);
+  ambient=mix(dye*(above+across+bounce*.5)*ao*(.8+.2*shade),ambient*1.22,open.z);
+ }
+#endif
  if(daySky.cover>0.||daySky.fill>0.){
   // Soft cool fill at the glass, then warmer bounce deeper in the room.
   float outdoorSun=nl*shade*skyState.z;
@@ -1187,7 +1296,7 @@ void main(){
  if(wideData.w>.5){
   vec3 fill=mix(vec3(.735,.813,.93),vec3(1.02,.98,.93),skyState.w);
   ambient=ambient*fill+dye*vec3(.066,.042,.024)*ao*(1.-nl*shade);
-  direct*=mix(vec3(1.23,1.132,1.014),vec3(.65,.63,.61),skyState.w);
+  direct*=mix(SUNNY,vec3(.65,.63,.61),skyState.w);
  }
  if(material==5&&window>.1){
   // Cool smoked glazing with warm room light behind the actual openings.
@@ -1214,7 +1323,8 @@ void main(){
   // instead so openings and removed shop fronts also change reflected sky.
   vec3 origin=volumePos(world)+normalV*1.38;
   float cover=0.;
-  for(int i=0;i<19;i++){
+  int far=quality.x<.5?8:quality.x<1.5?13:19;
+  for(int i=0;i<far;i++){
    float t=1.5+float(i)*(1.43+.154*float(i));
    vec3 pos=origin+reflection*t;
    vec3 edge=min(pos,cells-pos);
@@ -1257,7 +1367,21 @@ void main(){
   brick+=vec3(.29,.148,.061)*window*skyState.w*recess*step(.76,hash(floor(vec2(.33*x,.306*y))));
   env=mix(env,brick,street*.85);
  }
- vec3 specular=env*((f0+(1.-f0)*fresnel)*(1.-roughness*.88)*palette.z+.235*window+.18*wetFilm)*mix(.55,1.,ao);
+#ifdef ROOF_AT
+ // Paint, chrome and polished stone show the street round them: buildings up
+ // to their real roofs, the sky above, and the road below.
+ if(quality.x>.5&&roughness<.52&&window<=.05&&wetFilm<=.17&&dist<110.&&material!=5){
+  vec2 out2=reflection.xz/max(.12,length(reflection.xz));float rise=reflection.y/max(.12,length(reflection.xz));
+  float wall=0.,tall=0.;
+  for(int i=0;i<3;i++){float go=i==0?6.:i==1?14.:30.;float up=(roofTop(world.xz+out2*go,.6+.6*float(i))-world.y)/go;tall=max(tall,up);}
+  wall=(1.-smoothstep(tall-.10-.5*roughness,tall+.10+.5*roughness,rise))*smoothstep(.02,.16,tall);
+  float bay=dot(world.xz+out2*9.,vec2(out2.y,-out2.x));
+  float pattern=mix(1.,.72+.56*noise(vec2(bay*.42,(world.y+rise*9.)*.55)),smoothstep(.5,.15,roughness));
+  vec3 street=mix(vec3(.082,.078,.074)*skyLight(),(vec3(.205,.170,.138)*skyLight()+vec3(.052,.040,.028)*sunlight())*pattern,smoothstep(-.10,.04,rise));
+  env=mix(env,street,max(wall,1.-smoothstep(-.12,.02,rise))*(1.-.35*smoothstep(60.,110.,dist)));
+ }
+#endif
+ vec3 specular=env*((f0+(1.-f0)*fresnel)*(1.-roughness*.88)*palette.z+GLASS*window+.18*wetFilm)*mix(.55,1.,ao);
  if(daySky.cover>0.||daySky.fill>0.){
   specular*=1.-daySky.cover*(.68-.24*roughness)*(1.-.35*wetFilm);
   if(daySky.fill>.001){
@@ -1449,7 +1573,14 @@ void main(){
  float gust=.76+.41*sin(1.94*seconds+.67*root.x+.42*root.z)+.24*cos(4.4*seconds+root.z+angle);
  float stem=key.y==48.&&species.y>=2.5?1.1:.45+.56*b;
  float width=(.007+.009*c)*(i<8?1.35:1.)*(1.-.42*tip)*side*lengthScale;
+#ifdef ROOF_AT
+ bool lawn=species.y<5.5;
+ vec2 reach=radial*(lawn?.03+.39*sqrt(a):lengthScale*(.025+.165*a));
+ float fan=angle+(lawn?4.*b:0.);reach+=vec2(cos(fan),sin(fan))*root.w*(.05+.49*c)*bend*fade;
+ if(lawn){stem*=.62+.5*c;width*=.80;}
+#else
  vec2 reach=radial*(lengthScale*(.025+.165*a)+root.w*(.05+.49*c)*bend*fade);
+#endif
  reach+=windState.xy*.42*bend*gust*.049*root.w*fade;
  vec2 tangent=vec2(radial.y,-radial.x)*(width*fade);
  point=root.xyz+vec3(reach.x+tangent.x,tip*root.w*fade*stem,reach.y+tangent.y);
@@ -1523,6 +1654,18 @@ void main(){
  #endif
  float through=sq(max(0.,dot(-v,sun)));
  vec3 light=skyLight()*vec3(.32,.409,.55)+sunlight()*shade*(.14+.13*sun.y+.12*through);
+#ifdef ROOF_AT
+ #ifdef CROWN
+ // Each spray faces its own way, and the sun shines through thin leaves.
+ vec3 face=normalize(cross(dFdx(point),dFdy(point)));if(dot(face,v)<0.)face=-face;
+ float facing=dot(face,sun),lit=max(0.,facing),behind=max(0.,-facing);
+ float near=1.-smoothstep(60.,190.,d);
+ vec3 glow=vec3(1.32,1.18,.52)*(.20*behind+.34*through);
+ light=skyLight()*vec3(.27,.355,.47)*(.74+.42*max(0.,face.y)+.10*uv.y)+sunlight()*shade*mix(vec3(.255),vec3(.07+.30*lit)+glow,near);
+ #else
+ light=skyLight()*vec3(.24,.31,.40)*(.45+.75*uv.y)+sunlight()*shade*(vec3(.10+.12*uv.y)+vec3(1.25,1.12,.5)*(.05+.30*through)*uv.y);
+ #endif
+#endif
  // Street and garden lamps reach leaves and grass as well.
  if(d<37.)for(int j=0;j<32;j+=2){
   vec4 lamp=lamps[j];if(lamp.w==0.)break;
@@ -1550,6 +1693,12 @@ constexpr char skyFS[]=R"LONDON(
 layout(early_fragment_tests) in;
 in vec2 coord;
 out vec4 outColour;
+#ifdef ROOF_AT
+const bool OLD_SKY=false;
+#else
+const bool OLD_SKY=true;
+#endif
+float luma0(vec3 c){return min(1.,dot(c,vec3(.3,.6,.1)));}
 float field(vec2 p){
  mat2 m=mat2(1.57,1.25,-1.25,1.57);
  float d=.50*noise(p);
@@ -1565,7 +1714,45 @@ void main(){
  float s=clamp(dot(ray,sun),0.,1.);
  vec3 sky=air(ray)+.32*sunlight()*(.09*pow(s,6.)+.27*pow(s,47.)+.7*pow(s,260.));
  sky+=mix(vec3(.91,1.04,1.42),vec3(4.3,3.8,2.7),skyState.z)*smoothstep(.99987,.99996,s);
- if(ray.y>.066){
+#ifdef ROOF_AT
+ if(ray.y>.004){
+  const float R=52000.;
+  float hang=R*ray.y;
+  vec2 drift=seconds*vec2(-8.1,2.8);
+  float cirrus=(sqrt(hang*hang+2.*R*6500.)-hang);vec2 hp=(eye.xz+ray.xz*cirrus+drift*1.6)*.00011;
+  float veil=field(hp*vec2(1.,1.9)+.5*noise(hp*1.7));
+  float fadeIn=smoothstep(.004,.10,ray.y);
+  sky+=vec3(.20,.215,.23)*skyLight()*fadeIn*smoothstep(.50,.86,veil)*.5;
+  float t0=sqrt(hang*hang+2.*R*1450.)-hang,t1=sqrt(hang*hang+2.*R*1880.)-hang;
+  float jitter=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));
+  float clearness=1.;vec3 sum=vec3(0.);
+  int steps=quality.x<.5?4:quality.x<1.5?7:quality.x<2.5?10:18;float gap=1./float(steps);
+  vec2 sunward=sun.xz/max(.28,sun.y)*150.;
+  for(int i=0;i<steps&&clearness>.03;i++){
+   float h=(float(i)+jitter)*gap;vec2 q=eye.xz+ray.xz*mix(t0,t1,h)+drift;
+   // Big heaps, each crowned with smaller ones.
+   float base=noise(q*.00042+3.)*.60+noise(q*.00103+17.)*.40;
+   float need=.545-.27*weatherState.y-.20*weatherState.z+.26*h*h+.10*smoothstep(.22,0.,h);
+   float d=base-need;if(d<-.11)continue;
+   float puff=noise(q*.0037+vec2(0.,h*3.1))*.55+noise(q*.0091+vec2(h*5.7,0.))*.28+noise(q*.023+h*9.)*.17;
+   d+=(puff-.52)*(.17+.10*h);if(d<=0.)continue;
+   float thick=smoothstep(0.,.085,d);
+   float over=noise((q+sunward)*.00042+3.)*.60+noise((q+sunward)*.00103+17.)*.40-need-.05;
+   float shadeIn=exp(-max(0.,over+.55*d)*(9.-5.*h));
+   float powder=.62+.38*smoothstep(0.,.6,h+.4*puff);
+   vec3 tone=mix(vec3(.300,.372,.468),vec3(1.62,1.52,1.38),shadeIn*powder);
+   tone+=vec3(1.5,1.18,.68)*pow(s,14.)*(1.-thick)*.8;
+   float a=thick*.84;sum+=clearness*a*tone;clearness*=1.-a;
+  }
+  float amount=(1.-clearness);
+  vec3 cloud=sum/max(.001,amount);
+  cloud*=mix(vec3(.035,.059,.104),mix(vec3(1.,.587,.423),vec3(1.),skyState.y),skyState.z);
+  cloud=mix(cloud,skyLight()*vec3(.307,.37,.429)*(.72+.5*luma0(cloud)),min(1.,weatherState.y*.62+weatherState.z*.6));
+  cloud=mix(air(ray),cloud,smoothstep(.0,.20,ray.y+.04)*.93);
+  sky=mix(sky,cloud,amount*fadeIn);
+ }
+#endif
+ if(OLD_SKY&&ray.y>.066){
   vec2 p=(eye.xz+ray.xz*(1930.-eye.y)/max(.063,ray.y)+seconds*vec2(-8.1,2.8))*.0016;
   // Advect broken cumulus and higher streaks at separate rates. Sampling
   // along the light vector grades thin edges and dense self-shadowed cores.
@@ -1729,6 +1916,13 @@ layout(location=49) uniform uint wakeCount;
 layout(location=50) uniform vec3 wakeData[18];
 layout(location=68) uniform uint swimmerCount;
 layout(location=69) uniform vec3 swimmerData[6];
+#ifdef MAP_SEA
+// How a sheet of ripples leans at this spot.
+vec2 lean(vec2 p){
+ float a=noise(p-vec2(.21,0.)),b=noise(p+vec2(.21,0.)),c=noise(p-vec2(0.,.21)),d=noise(p+vec2(0.,.21));
+ return vec2(b-a,d-c);
+}
+#endif
 float band(float offset,float width){
  return 1.-smoothstep(.16*width,width,abs(offset));
 }
@@ -1900,8 +2094,20 @@ void main(){
  vec2 wave=vec2(.057,.022)*cos(dot(p,vec2(.56,.24))+t*1.99)
             +vec2(-.019,.042)*cos(dot(p,vec2(-.22,.59))+t*2.61);
  vec2 q=p*vec2(.52,1.13)+t*vec2(.25,-.42);
+#ifdef MAP_SEA
+ // Wind ripples in four sizes, each gone before it is finer than a pixel,
+ // and calmer and rougher patches where gusts come down.
+ float gust=.55+.75*noise(p*.021+t*.03);vec2 warp=.7*(vec2(noise(p*.31+t*.07),noise(p*.27-t*.06))-.5);
+ float grain=dist*pixel.y*tanY*2./max(.05,view.y);
+ wave=wave*.62+gust*(
+  .115*lean((p+warp)*vec2(.36,.52)+t*vec2(.31,-.22))*(1.-smoothstep(.5,2.6,grain))
+  +.120*lean(vec2(.83*p.x+.55*p.y,.83*p.y-.55*p.x)*vec2(.95,1.5)+warp+t*vec2(-.52,.61))*(1.-smoothstep(.2,1.1,grain))
+  +.095*lean(vec2(.62*p.x-.78*p.y,.62*p.y+.78*p.x)*vec2(2.6,3.9)+t*vec2(1.05,.72))*(1.-smoothstep(.08,.42,grain))
+  +.055*lean(p*vec2(8.1,6.7)+t*vec2(-1.6,1.9))*(1.-smoothstep(.03,.15,grain)));
+#else
  if(dist<250.)wave+=(vec2(noise(q),noise(q*.8+12.))-.5)*.13*(1.-smoothstep(25.,250.,dist));
  if(dist<74.)wave+=.037*(vec2(noise(q*4.7-t*.17),noise(q.yx*8.3+t*.2))-.5)*(1.-smoothstep(16.,74.,dist));
+#endif
  if(weatherState.x>.01&&dist<88.)wave+=weatherState.x*.067*(vec2(noise(p*18.+t*3.),noise(p*14.-t*4.))-.5);
  wave*=1.-.77*smoothstep(85.,850.,dist);
  float wash=0.;
@@ -1925,10 +2131,21 @@ void main(){
    wash=max(wash,open*clamp(line,0.,1.)*smoothstep(.36,.7,noise(p*1.7+t*.21)*.6+noise(p*4.9)*.4)*(1.-smoothstep(420.,700.,dist)));}}
 #endif
  vec3 env=air(r);
+#ifdef MAP_SEA
+ // The clouds overhead, softened by all the ripples in one patch of water.
+ if(horizon>.03){
+  vec2 up=(world.xz+r.xz*1660./max(.09,horizon)+t*vec2(-8.1,2.8));
+  float over=noise(up*.00042+3.)*.60+noise(up*.00103+17.)*.40;
+  env=mix(env,skyLight()*vec3(.93,.92,.90),.55*smoothstep(.47,.66,over+.27*weatherState.y)*smoothstep(.03,.2,horizon));
+ }
+ // Far off a pixel holds faces that lean every way, and most show the lower sky.
+ env=mix(env,air(normalize(vec3(r.x,max(.16,r.y),r.z))),.6*smoothstep(60.,700.,dist));
+#else
  if(horizon>.06){
   vec2 sky=(world.xz+r.xz*1934./horizon+t*vec2(-8.1,2.8))*.0016;
   env+=skyLight()*vec3(.52,.47,.38)*smoothstep(.41,.69,.73*noise(sky)+.27*noise(sky*2.13))*smoothstep(.06,.19,horizon);
  }
+#endif
  // Only the physically displaced crests can break. Use the vertex
  // shader's local datum so the open sea never turns into distant foam.
  float lift=world.y+(eye.z>HAVEN_Z?1.19:4.);
@@ -1960,7 +2177,11 @@ void main(){
  vec3 speed=vec3(windState.x*.55,-5.6-r.z*3.4,windState.y*.55);
  vec3 delta=mod(r*span+speed*seconds-eye+.5*span,span)-.5*span;
  vec3 centre=eye+delta;
+#ifdef ROOF_AT
+ float roof=textureLod(shelterMap,(centre.xz-ROOF_AT.xy)*ROOF_AT.z,0.).r*655.35-64.;
+#else
  float roof=textureLod(shelterMap,(centre.xz+vec2(4096.,3584.))/8192.,0.).r*255.;
+#endif
  float d=length(delta);
  float limit=(1.-smoothstep(12.,16.5,d))*(1.-smoothstep(7.2,10.3,abs(delta.y)));
  opacity=smoothstep(1.,2.8,d)*limit*(.32+.5*r.y)*weatherState.x;
@@ -2075,11 +2296,23 @@ float crease(float z,float scale,vec2 offset){
 vec2 screenAt(vec3 p){
  return .5+.5*p.xy/(vec2(tanX,tanY)*max(.01,p.z));
 }
+#ifdef ROOF_AT
+const float RIVER_SHOWS=.09;
+#else
+const float RIVER_SHOWS=.34;
+#endif
 vec3 reflectedScene(vec3 original,float z){
  vec3 start=vec3((coord*2.-1.)*vec2(tanX,tanY),1.)*z;
  vec3 hit=eye+camX*start.x+camY*start.y+aim*start.z;
  bool river=abs(hit.y+(eye.z>HAVEN_Z?1.19:4.))<.27&&eye.y>-3.95;
- if(!river&&(weatherState.z<.16||hit.y<-.015||hit.y>.51||z>92.))return original;
+ float pool=0.;
+#ifdef ROOF_AT
+ // The last puddles of a dry day mirror the street like wet roads do.
+ if(!river&&weatherState.z<.16&&z<70.&&hit.y>-.03&&hit.y<.065){
+  pool=smoothstep(.735,.785,.62*noise(hit.xz*.17)+.38*noise(hit.xz*.83));if(pool<.05)return original;
+ }
+#endif
+ if(!river&&((weatherState.z<.16&&pool==0.)||hit.y<-.015||hit.y>.51||z>92.))return original;
  if(!river&&wideData.w>.5&&hit.y>.065)return original;
  if(!river&&wideData.w<.5){
   vec2 atlas=(hit.xz+vec2(2304.,1792.))/4096.;
@@ -2124,7 +2357,8 @@ vec3 reflectedScene(vec3 original,float z){
    vec3 colour=textureLod(frameRGB,loc,0.).rgb*.5;
    colour+=.25*(textureLod(frameRGB,loc+spread,0.).rgb+textureLod(frameRGB,loc-spread,0.).rgb);
    float puddle=smoothstep(.28,.78,noise(hit.xz*vec2(.51,.89)));
-   float amount=river?.34+.52*fifth(1.-pitch):weatherState.z*(.34+.55*puddle)*(.55+.85*fifth(1.-pitch));
+   float amount=river?RIVER_SHOWS+(.86-RIVER_SHOWS)*fifth(1.-pitch):weatherState.z*(.34+.55*puddle)*(.55+.85*fifth(1.-pitch));
+   if(pool>0.)return mix(original,min(colour,vec3(2.6)),pool*fade*(.30+.62*fifth(1.-pitch)));
    if(wideData.w>.5&&!river)amount*=.46+.38*smoothstep(.25,.73,noise(hit.xz*.96));
    return mix(original,min(colour,vec3(2.6)),amount*fade);
   }
@@ -2163,13 +2397,18 @@ void main(){
   float share=mix(.15+.21*farPixels,.96,smoothstep(.02,.41,diagonal));
   c=priorEdges!=0u?directional:mix(c,directional,share);
  }
- if(z<300.)c=reflectedScene(c,z);
+ // Fewer lines than the window has: bring back the bite that scaling takes.
+ if(quality.w>0.){
+  vec3 least=min(min(min(w,e),min(n,s)),center),most=max(max(max(w,e),max(n,s)),center);
+  c=clamp(c+(c-(w+e+n+s)*.25)*quality.w,least,most);
+ }
+ if(z<300.&&quality.x>.5)c=reflectedScene(c,z);
  if(z<185.){
   float scale=clamp(.098+.024*z,.18,1.52);
   float radius=clamp(.36*scale/(pixel.y*tanY*z),2.,35.);
   vec2 a=pixel*radius;
   float occ=crease(z,scale,a*vec2(.81,.35))+crease(z,scale,a*vec2(-.35,.81));
-  occ+=crease(z,scale,a*vec2(.41,-.16))+crease(z,scale,a*vec2(.16,.41));
+  if(quality.x>.5)occ+=crease(z,scale,a*vec2(.41,-.16))+crease(z,scale,a*vec2(.16,.41));else occ*=1.6;
   occ+=.65*crease(z,scale*.46,a*vec2(.178,.107));
   occ+=.65*crease(z,scale*.46,a*vec2(-.107,.178));
   // A second, smaller contact radius anchors feet, kerbs and loose glass.
@@ -2181,6 +2420,23 @@ void main(){
   // bright window crosses the centre of the view or a second seat joins.
   float night=skyState.w,sky=smoothstep(18000.,52000.,z);
   float exposure=.955+.16*night+.048*weatherState.y;
+#ifdef ROOF_AT
+  // Eyes open up indoors. The change follows the doorway, not the clock.
+  float under=0.;for(int i=0;i<5;i++){vec2 o=i==0?vec2(0.):vec2(i<3?float(2*i-3):0.,i<3?0.:float(2*i-7))*2.6;
+   under+=.2*smoothstep(.9,2.2,textureLod(shelterMap,(eye.xz+o-ROOF_AT.xy)*ROOF_AT.z,0.).r*655.35-64.-eye.y);}
+  exposure*=1.+.30*under*(1.-night);
+  // Light scattered by the air between things that stand in the sun's way.
+  float ahead=dot(sun,aim);
+  if(ahead>.12&&skyState.z>.02&&quality.x>.5){
+   vec2 disc=.5+.5*vec2(dot(sun,camX)/tanX,dot(sun,camY)/tanY)/ahead,toSun=disc-coord;
+   float reach=length(toSun*vec2(tanX/tanY,1.)),glow=exp(-reach*2.1)*smoothstep(.12,.5,ahead);
+   if(glow>.01){
+    vec2 stride=toSun*min(1.,.62/max(.001,length(toSun)))/14.,at=coord+stride*fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));
+    float seen=0.,weight=0.;for(int i=0;i<14;i++){float w=1.-float(i)/16.;weight+=w;if(all(lessThan(abs(at-.5),vec2(.5))))seen+=w*smoothstep(2500.,9000.,surface(at));at+=stride;}
+    c+=sunlight()*(seen/weight)*glow*mix(.070,.030,skyState.y)*(1.-.75*weatherState.y);
+   }
+  }
+#endif
   vec3 halo=textureLod(londonScatter,coord,0.).rgb;
   c+=halo*(.088+.069*night)*(1.-.68*sky);
   c*=exposure*(1.-.112*sky);
@@ -2190,12 +2446,20 @@ void main(){
   float shade=(1.-smoothstep(.032,.23,y))*(1.-sky);
   c*=mix(vec3(1.),vec3(.978,1.,1.029),shade);
   c*=.934+.105*smoothstep(.015,.29,y);
+#ifdef ROOF_AT
+  // Clear days are crisp: fuller colour, deeper shade and whites that reach white.
+  float clear=skyState.y*(1.-.75*weatherState.y);
+  c*=1.+.13*clear*smoothstep(.10,.55,y)-.10*clear*(1.-smoothstep(.02,.16,y));
+  c=max(vec3(0.),mix(vec3(luma(c)),c,1.045-.027*night+.17*clear));
+#else
+  const float clear=0.;
   c=max(vec3(0.),mix(vec3(luma(c)),c,1.045-.027*night));
+#endif
   // A shared highlight shoulder rolls off intense coloured sources
   // before the per-channel film curve can flatten them to white.
   float hot=max(c.r,max(c.g,c.b));
   float excess=max(0.,hot-.63);
-  c*=1.-(excess/max(.0001,hot))*(.39*excess/(1.+.39*excess));
+  c*=1.-(excess/max(.0001,hot))*((.39-.17*clear)*excess/(1.+.39*excess));
   c=clamp(c*(2.51*c+.03)/(c*(2.43*c+.59)+.14),0.,1.);
   c=pow(c,vec3(.454545));
   vec2 edge=coord-.5;
@@ -2233,12 +2497,13 @@ void main(){
 )LONDON";
 
 #include "studio_surface_gpu.inc"
+#include "roofs.inc"
 static char diagnostics[8192];
 static U compile(const char*label,U stage,const char*text,const char*prefix,const char*lib=""){
  U shader=CreateShader(stage);
  if(!shader)return 0;
- const char* source[]={"#version 430 core\n",mapMode&&World::wet?"#define MAP_SEA\n":"",mapMode?"#define HAVEN_Z 1e9\n#define BELL_Z -1e9\n#define STREET_AIR mix(.00115,.00022,smoothstep(12.,95.,eye.y))\n":"#define HAVEN_Z 6020.\n#define BELL_Z 4928.\n#define STREET_AIR .00272\n",sharedCode,stage==0x8b30?workshopFS:"",prefix,lib,text};
- ShaderSource(shader,8,source,nullptr);CompileShader(shader);
+ const char* source[]={"#version 430 core\n",mapMode&&World::wet?"#define MAP_SEA\n":"",mapMode?Roofs::source():"",mapMode?"#define SUNNY vec3(1.60,1.31,1.01)\n#define ON_MAP true\n#define GLASS mix(.235,.42,skyState.y)\n#define HAVEN_Z 1e9\n#define BELL_Z -1e9\n#define STREET_AIR mix(.00115,.00022,smoothstep(12.,95.,eye.y))\n":"#define SUNNY vec3(1.23,1.132,1.014)\n#define ON_MAP false\n#define GLASS .235\n#define HAVEN_Z 6020.\n#define BELL_Z 4928.\n#define STREET_AIR .00272\n",sharedCode,stage==0x8b30?workshopFS:"",prefix,lib,text};
+ ShaderSource(shader,9,source,nullptr);CompileShader(shader);
  int ok=0;GetShaderiv(shader,0x8b81,&ok);
  if(!ok){
   diagnostics[0]=0;GetShaderInfoLog(shader,sizeof diagnostics,nullptr,diagnostics);
@@ -2419,6 +2684,21 @@ static bool resize(int width,int height){
  currentW=width;currentH=height;
  return true;
 }
+static bool depthTarget(U tex,U buffer,int edge,const char* label){
+ ActiveTexture(T0);texture(tex,0x81a6,edge,edge,0x2601);
+ TexParameteri(TEX,0x884c,0x884e);TexParameteri(TEX,0x884d,0x0203);
+ BindFramebuffer(FB,buffer);
+ FramebufferTexture2D(FB,DEPTH,TEX,tex,0);
+ DrawBuffer(0);ReadBuffer(0);
+ return complete(label);
+}
+// The sun's shadow maps, at the size that was asked for.
+static bool sunTargets(){
+ static int close,wide;const int a=Quality::closeEdge[Quality::picks.shadows],b=Quality::wideEdge[Quality::picks.shadows];
+ if(close==a&&wide==b)return true;
+ close=SHADOW=a;wide=WIDE_SHADOW=b;
+ return depthTarget(shadowTex,shadowFbo,a,"close sun")&&depthTarget(wideShadowTex,wideFbo,b,"wide sun");
+}
 static bool setupTargets(){
  H file=openf("weather.bin");
  constexpr U roads=2048*2048,roof=4096*4096,media=2048*1152*4,bytes=roads+roof+media;
@@ -2438,6 +2718,7 @@ static bool setupTargets(){
  atlas(5,shelterTex,4096,4096,0x2600,data+roads,false);
  atlas(6,decorTex,2048,1152,0x2601,data+roads+roof,true);
  dealloc(data);
+ if(mapMode)Roofs::build();
  if(mapMode&&World::wet){
   static U seaTex;GenTextures(1,&seaTex);ActiveTexture(T0+13);BindTexture(TEX,seaTex);
   TexParameteri(TEX,0x2800,0x2601);TexParameteri(TEX,0x2801,0x2601);TexParameteri(TEX,0x2802,0x812f);TexParameteri(TEX,0x2803,0x812f);
@@ -2469,21 +2750,12 @@ static bool setupTargets(){
  GenTextures(1,&shadowTex);GenTextures(1,&colourTex);GenTextures(1,&zTex);
  GenFramebuffers(1,&shadowFbo);GenFramebuffers(1,&frameFbo);
  ActiveTexture(T0);
- auto depthTarget=[](U tex,U buffer,int edge,const char* label){
-  texture(tex,0x81a6,edge,edge,0x2601);
-  TexParameteri(TEX,0x884c,0x884e);TexParameteri(TEX,0x884d,0x0203);
-  BindFramebuffer(FB,buffer);
-  FramebufferTexture2D(FB,DEPTH,TEX,tex,0);
-  DrawBuffer(0);ReadBuffer(0);
-  return complete(label);
- };
  GenTextures(1,&occupancyTex);ActiveTexture(T0+8);BindTexture(0x806f,occupancyTex);
  TexParameteri(0x806f,0x2800,0x2601);TexParameteri(0x806f,0x2801,0x2703);
  TexParameteri(0x806f,0x2802,0x812f);TexParameteri(0x806f,0x2803,0x812f);TexParameteri(0x806f,0x8072,0x812f);
  TexImage3D(0x806f,0,0x8229,96,96,96,0,0x1903,0x1401,nullptr);GenerateMipmap(0x806f);BindTexture(0x806f,0);
  GenTextures(1,&wideShadowTex);GenFramebuffers(1,&wideFbo);
- return depthTarget(shadowTex,shadowFbo,SHADOW,"close sun")&&
-        depthTarget(wideShadowTex,wideFbo,WIDE_SHADOW,"wide sun")&&resize(16,16);
+ return sunTargets()&&resize(16,16);
 }
 // Gather only additional sides and panes from this camera's submitted rows.
 // Depth buckets (6 cm) retain original order for coplanar details and cost
@@ -2790,6 +3062,9 @@ static void constants(Camera c,int w,int h,float clock,const Draw*list,int count
   // After a shower the road retains a thin film through the evening.
   data.weatherState.xyz.z=mx(data.weatherState.xyz.z,.87f*clamp((.92f-day)/.60f,0,1));
  }
+ const auto& chosenPicks=Quality::picks;const float reach=Quality::reach[chosenPicks.distance];
+ data.quality={{float(chosenPicks.light),1.f/SHADOW,1.f/WIDE_SHADOW},clamp((1.f/Quality::scale()-1.f)*.55f,0.f,.5f)};
+ data.quality2={{float(chosenPicks.shadows),reach,mn(1.f,reach)},0};
  carLighting(data);
  collect(data,list,count);
  collectFire(data);
@@ -2924,6 +3199,7 @@ bool init(){
  if(!load())return false;
  uploadSurfaces();
  if(!(depthProgram=program("shadows",boxesVS,sunFS,"#define SUN_PASS 1\n")))return false;
+ if(!(eyeProgram=program("depth",boxesVS,sunFS,"#define EYE_PASS 1\n")))return false;
  if(!(solidProgram=program("city",boxesVS,boxesFS,"",shadowing)))return false;
  if(!(glassProgram=program("panes",boxesVS,boxesFS,"#define GLASS_PASS 1\n",shadowing)))return false;
  if(!(waterProgram=program("river",seaVS,seaFS,"",shadowing)))return false;
@@ -3048,11 +3324,29 @@ static void wideCasters(int keep){
  }
  for(auto& r:bands)draw(r);
 }
+// How long the graphics card takes over each part of a frame. Only while a
+// speed test asks: waiting for every part makes the whole slower.
+namespace Passes {
+enum {GRID,LAMP,WIDE,CLOSE,FRONT,SOLID,PLANTS,THINGS,SIGHT,SKY,REST,FINISH,COUNT};
+constexpr const char* names[]={"light grid","lamp shadows","wide shadow","close shadow","depth","buildings","plants","cars and people","sight","water and sky","glass and dust","finish"};
+static bool on;static double spent[COUNT],last;static int frames;
+static void begin(){if(on){glFinish();last=now();++frames;}}
+static void end(int part){if(on){glFinish();const double t=now();spent[part]+=t-last;last=t;}}
+static void report(const char* name){
+ char line[400];int n=sprintf(line,"PASSES %s",name);double sum=0;
+ for(int i=0;i<COUNT;i++){const double ms=1000*spent[i]/(frames?frames:1);sum+=ms;n+=sprintf(line+n,"  %s %.2f",names[i],ms);spent[i]=0;}
+ logline("%s  all %.2f ms",line,sum);frames=0;
+}
+}
 void frame(Camera cam,int width,int height,Draw*list,int count,Puff*events,int nevents,float simTime){
  using namespace GPU;
  int flooded=bilges,flowCount=streams,rooms=pools;bilges=streams=pools=0;
- if(width<=0||height<=0||!resize(width,height))return;
+ // The picture may have fewer or more lines than the window it goes into.
+ const int windowW=width,windowH=height;
+ if(Quality::lines()!=Ht){width=int(width*Quality::scale()+.5f);height=int(height*Quality::scale()+.5f);}
+ if(width<=0||height<=0||!sunTargets()||!resize(width,height))return;
  impacts(events,nevents,simTime);
+ Passes::begin();
  double t0=now();
  U occ=occupancyTex;
  if(streetView(cam.eye))occ=StreetLight::update(cam,simTime);
@@ -3070,6 +3364,7 @@ void frame(Camera cam,int width,int height,Draw*list,int count,Puff*events,int n
  ClipControl(0x8ca1,0x935f);
  Enable(CULL);Enable(DEPTH_TEST);DepthMask(1);
  ClearDepth(1.);DepthFunc(LESS);Enable(OFFSET);PolygonOffset(1.27f,1.9f);
+ Passes::end(Passes::GRID);
  LampShadow::choose();
  LampShadow::render(cam,list,count,list==::visible&&::staticCount<=count);
  upload(true);
@@ -3096,9 +3391,12 @@ void frame(Camera cam,int width,int height,Draw*list,int count,Puff*events,int n
   if(aircraftHook)aircraftHook(true);
   if(crewHook&&!wide)crewHook(cam,viewLeft?1:0,true);
  };
+ Passes::end(Passes::LAMP);
  sunPass(wideFbo,WIDE_SHADOW,true);
+ Passes::end(Passes::WIDE);
  upload(false);
  sunPass(shadowFbo,SHADOW,false);
+ Passes::end(Passes::CLOSE);
  double t4=now();{auto& o=Visibility06::other;o[1]+=t1-t0;o[2]+=t2-t1;o[3]+=t3-t2;o[4]+=t4-t3;}
  Disable(OFFSET);
  BindFramebuffer(FB,frameFbo);
@@ -3108,12 +3406,25 @@ void frame(Camera cam,int width,int height,Draw*list,int count,Puff*events,int n
  ActiveTexture(T0+8);BindTexture(0x806f,occ);
  ActiveTexture(T0+7);BindTexture(TEX,wideShadowTex);
  ActiveTexture(T0+6);BindTexture(TEX,decorTex);
- ActiveTexture(T0+5);BindTexture(TEX,shelterTex);
+ ActiveTexture(T0+5);BindTexture(TEX,mapMode?Roofs::texture:shelterTex);
  ActiveTexture(T0+4);BindTexture(TEX,exposureTex);
  ActiveTexture(T0+3);BindTexture(TEX,landTex);
  ActiveTexture(T0);BindTexture(TEX,shadowTex);
  Viewport(0,0,width,height);
  ClearDepth(0.);DepthFunc(GREATER);Clear(0x0100);
+ // Find what stands in front before anything is painted, so a street full of
+ // rooms and back walls costs no more than the faces that are really seen.
+ // Set back by a hair: of two faces in one place the first still shows.
+ static int painted=-1;if(painted<0)painted=opt("--no-depth-first")!=nullptr;
+ if(mapMode&&list==::visible&&!painted){
+  const int near=Visibility06::shadowEnd<count?Visibility06::shadowEnd:count;
+  if(near>0){
+   DrawBuffer(0);Enable(OFFSET);PolygonOffset(0,-2);UseProgram(eyeProgram);BindVertexArray(activeVao);
+   DrawElementsInstanced(TRIS,18,0x1401,nullptr,near);
+   Disable(OFFSET);DrawBuffer(COLOR);
+  }
+  Passes::end(Passes::FRONT);
+ }
  UseProgram(solidProgram);Uniform1ui(29,compareOldEdges?1u:0u);
  BindVertexArray(activeVao);
  if(!gpuCullDraw(cam,count,activeStream,activeVao)&&count>0)DrawElementsInstanced(TRIS,18,0x1401,nullptr,count);
@@ -3122,11 +3433,15 @@ void frame(Camera cam,int width,int height,Draw*list,int count,Puff*events,int n
   DrawElementsInstanced(TRIS,12,0x1401,(const void*)18,roofCount);
   BindVertexArray(activeVao);
  }
+ Passes::end(Passes::SOLID);
  vegetation(false);
+ Passes::end(Passes::PLANTS);
  if(coachHook)coachHook(false);
  if(aircraftHook)aircraftHook(false);
  if(crewHook)crewHook(cam,viewLeft?1:0,false);
+ Passes::end(Passes::THINGS);
  SightGpu::sum(cam,width,height,viewLeft?1:0);
+ Passes::end(Passes::SIGHT);
  BindVertexArray(emptyVao);
  if(cam.eye.y>-3.99f||flooded||rooms||flowCount){
   UseProgram(waterProgram);
@@ -3151,6 +3466,7 @@ void frame(Camera cam,int width,int height,Draw*list,int count,Puff*events,int n
  Disable(CULL);
  DepthMask(0);DepthFunc(GEQUAL);
  UseProgram(skyProgram);DrawArrays(TRIS,0,3);
+ Passes::end(Passes::SKY);
  if(flooded||rooms||flowCount){
    UseProgram(waterProgram);DepthMask(1);DepthFunc(GREATER);
    Enable(BLEND);BlendFunc(0x0302,0x0303);
@@ -3211,9 +3527,10 @@ void frame(Camera cam,int width,int height,Draw*list,int count,Puff*events,int n
   Disable(BLEND);
  }
  if(damageHook)damageHook(cam,viewLeft?1:0,width,height);
+ Passes::end(Passes::REST);
  Disable(DEPTH_TEST);DepthMask(1);
  bool film=!streetMode&&londonBloom(width,height);
- BindFramebuffer(FB,0);DrawBuffer(0x0405);Viewport(viewLeft,0,width,height);
+ BindFramebuffer(FB,0);DrawBuffer(0x0405);Viewport(viewLeft,0,windowW,windowH);
  ActiveTexture(T0+1);BindTexture(TEX,colourTex);
  ActiveTexture(T0+2);BindTexture(TEX,zTex);
  BindVertexArray(emptyVao);UseProgram(finishProgram);
@@ -3223,6 +3540,7 @@ void frame(Camera cam,int width,int height,Draw*list,int count,Puff*events,int n
 #endif
  Uniform1ui(40,U(dustN));for(int i=0;i<dustN;i++){Uniform3f(41+i,dustAt[i].x,dustAt[i].y,dustAt[i].z);Uniform3f(57+i,dustShape[i].x,dustShape[i].y,0);}
  Uniform1ui(31,film?1u:0u);DrawArrays(TRIS,0,3);
+ Passes::end(Passes::FINISH);
  // Return to compatibility conventions for the owner's HUD and capture.
  UseProgram(0);BindVertexArray(0);BindBuffer(ARRAY,0);BindBufferBase(UBO,0,0);
  BindTexture(TEX,0);

@@ -81,6 +81,7 @@ static void view(const char* name,V eye,V to){
  double cpu=0,all=0;int n=60;for(int f=0;f<n;f++){double t=now();render(c,false,0,0);cpu+=now()-t;SwapBuffers(dc);glFinish();all+=now()-t;}
  int drawn=submitted,rows=0;query(eye,{100,60,100},[&](int){++rows;});
  double t=now();for(int f=0;f<120;f++){render(c,false,0,0);SwapBuffers(dc);}glFinish();
+ Render::Passes::on=true;for(int f=0;f<10;f++){render(c,false,0,0);SwapBuffers(dc);}Render::Passes::on=false;Render::Passes::report(name);
  logline("SPEED %s size=%dx%d in_play_fps=%.0f one_at_a_time=%.1fms processor=%.1fms drawn=%d blocks_within_100m=%d",name,W,Ht,120/(now()-t),1000*all/n,1000*cpu/n,drawn,rows);
 }
 static void old(){

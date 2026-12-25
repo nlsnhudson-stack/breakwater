@@ -33,7 +33,7 @@ void (*startQ)(U,U),(*endQ)(U),(*makeQ)(int,U*),(*getQ)(U,U,Q*);U timeQueries[8]
 using Fence=void*;
 Fence (*fenceSync)(U,U);U (*waitSync)(Fence,U,Q);void(*freeSync)(Fence);
 Fence prevFrame;
-int fonts[3],hudScale;
+int fonts[3],hudScale;int (*swapInterval)(int);
 bool screen(){
  SetProcessDPIAware();int sw=GetSystemMetrics(0),sh=GetSystemMetrics(1);
  fullScreen=opt("--fullscreen")!=nullptr;
@@ -57,7 +57,7 @@ bool screen(){
  NewCtx create=(NewCtx)glproc("wglCreateContextAttribsARB");
  int attrs[]={0x2091,4,0x2092,5,0x9126,2,0};
  if(create){H next=create(dc,nullptr,attrs);if(next){wglMakeCurrent(nullptr,nullptr);wglDeleteContext(rcx);rcx=next;if(!wglMakeCurrent(dc,rcx))fail("GL 4.5");}}
- auto swap=(int(*)(int))glproc("wglSwapIntervalEXT");if(swap)swap(isTest||opt("--uncapped")?0:1);
+ swapInterval=(int(*)(int))glproc("wglSwapIntervalEXT");if(swapInterval)swapInterval(isTest||opt("--uncapped")?0:1);
  GetClientRect(win,&q);W=q.w;Ht=q.h;
  logline("ADAPTER %s | %s | %s | %d x %d | test %d",glGetString(0x1f00),glGetString(0x1f01),glGetString(0x1f02),W,Ht,isTest);
  if(isTest&&(W!=option("--width=",W)||Ht!=option("--height=",Ht)))fail("wrong size");

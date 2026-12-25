@@ -10,14 +10,14 @@ static void mapStart(){
  logline("MAP READY name=%s rows=%d player=%.2f/%.2f/%.2f",World::head.name,havenFirstRow-streetFirst,user.eye.x-streetOrigin.x,user.eye.y,user.eye.z-streetOrigin.z);
  tick();Phys::blend=1;
 }
-// Views from map.views: name, light (0 day, 1 dusk, 2 night), eye, target, lens.
+// Views from map.views: name, light (0 day, 1 dusk, 2 night, 3 rain), eye, target, lens.
 static void mapShots(){
  mapStart();H f=openf("map.views");if(!valid(f))fail("map.views missing");
  static char text[8000];U n=mn(7999u,U(GetFileSize(f,nullptr)));get(f,text,n);closef(f);text[n]=0;
  for(char* q=text;*q;){
   char name[40];int light;float v[7];
   if(sscanf(q,"%39s %d %f %f %f %f %f %f %f",name,&light,v,v+1,v+2,v+3,v+4,v+5,v+6)==9){
-   Menu::act(light==2?Menu::NIGHT:light?Menu::SUNSET:Menu::DAY);Render::weather=0;Render::rain=0;user.mode=0;user.eye=local({v[0],mx(v[1],1.7f),v[2]});user.yaw=atan2f(v[3]-v[0],v[2]-v[5]);for(int k=0;k<12;k++){user.eye=local({v[0],mx(v[1],1.7f),v[2]});tick();}
+   Menu::act(light==2?Menu::NIGHT:light==1?Menu::SUNSET:Menu::DAY);Render::weather=light==3?2:0;Render::rain=light==3?1.f:0.f;user.mode=0;user.eye=local({v[0],mx(v[1],1.7f),v[2]});user.yaw=atan2f(v[3]-v[0],v[2]-v[5]);for(int k=0;k<12;k++){user.eye=local({v[0],mx(v[1],1.7f),v[2]});tick();}
    Camera c=look(local({v[0],v[1],v[2]}),local({v[3],v[4],v[5]}));c.tanHalfY=v[6];for(int k=0;k<6;k++){render(c,false,0,0);SwapBuffers(dc);}frame(c,name);
   }
   while(*q&&*q!='\n')++q;if(*q)++q;
@@ -304,7 +304,7 @@ static void mapMade(){
   logline("MAP MADE %s %s model=%d base=%d mass=%.2f pull=%.1f after2s=%.1f house=%.1f back=%.2f end=%.1f wear=%.2f eye=%.2f picked=%d restored=%d worst=%.1fms",ok?"PASS":"FAIL",t.name,c,Cars06::modelBase[c],t.mass,t.power,quick,far,back,user.v,wheelState.panel.wear,eye,int(picked),int(same),worst);
  }
  int parked=0;for(U i=0;i<World::head.parked;i++)parked+=World::parked[i].design>=U(Cars06::merseyModels);
- logline("MAP MADE %s tried=%d errors=%d parked=%d moving=%d monsters=%d",errors||!moving?"FAIL":"PASS",tried,errors,parked,moving,kinds[Cars06::merseyModels]);
+ logline("MAP MADE %s tried=%d errors=%d parked=%d moving=%d monsters=%d",errors||(anyMade()&&!moving)?"FAIL":"PASS",tried,errors,parked,moving,kinds[Cars06::merseyModels]);
 }
 static void mapCars(){
  mapStart();int errors=0;

@@ -470,23 +470,24 @@ static void lawns(){
   for(int k=0;k<taskN&&!near;k++){const auto& q=pages[tasks[k].key];const V d=Phys::most(Phys::most(q.lo-camera.eye,camera.eye-q.hi),V{});near=dot(d,d)<52*52;}
   if(!near)return;
  }
+ const float edge=Quality::turf[Quality::picks.plants],edge2=edge*edge,thin=Quality::thin[Quality::picks.plants],fine=edge*.404f,mid=edge*.77f;
  ++turfTurn;turfX=int(fl(camera.eye.x/turfStep));turfZ=int(fl(camera.eye.z/turfStep));
  parallel(2*turfReach+1,8,measure);
  for(int dz=-turfReach;dz<=turfReach;dz++)for(int dx=-turfReach;dx<=turfReach;dx++){
   const int x=turfX+dx,z=turfZ+dz;const Tuft& t=turf[(z&(turfSide-1))*turfSide+(x&(turfSide-1))];
   if(t.y<-900)continue; // paving, most often
-  float far2=(dx*dx+dz*dz)*turfStep*turfStep;if(far2>52*52||t.x!=x||t.z!=z)continue;
-  const U key=tuftKey(x,z);if(far2>30*30&&(key&1))continue;
+  float far2=(dx*dx+dz*dz)*turfStep*turfStep;if(far2>edge2||t.x!=x||t.z!=z)continue;
+  const U key=tuftKey(x,z);if(far2>thin*thin&&(key&1))continue;
   V p=tuftAt(x,z,key);
   V v=p-camera.eye;v.y=mapMode?0.f:.2f-camera.eye.y;float sq=dot(v,v);
   if(!mapMode&&!ahead(v,1.2f))continue;
-  p.y=t.y;if(mapMode){v.y=t.y-camera.eye.y;sq=dot(v,v);if(sq>52*52||!ahead(v,1.2f))continue;}
+  p.y=t.y;if(mapMode){v.y=t.y-camera.eye.y;sq=dot(v,v);if(sq>edge2||!ahead(v,1.2f))continue;}
   if(layers.n&&altered[patchKey(p)]){
    p.y=floor({p.x,t.y+.32f,p.z},1.3f,-1000);
    if(p.y<t.y-.003f)continue; // Freshly dug
   }
   float dist=__builtin_sqrtf(sq),wild=Phys::noise(U(x>>4)*131u+U(z>>4)*977u);
-  int tier=dist<21.f?2:dist<40.f?1:0;
+  int tier=dist<fine?2:dist<mid?1:0;
   float height=.10f+.09f*((key>>19)&255)/255.f+.13f*wild*wild;
   U bloom=(key>>7)&255;float type=bloom<4?3.f:bloom<7?4.f:0.f;
   if(t.kind){

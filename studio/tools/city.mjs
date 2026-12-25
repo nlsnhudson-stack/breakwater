@@ -9,6 +9,7 @@ import {waterOf} from '../water.mjs'
 import {names} from './rural.mjs'
 import {hash} from '../bell-frame.mjs'
 import {estateRoads} from './city-estates.mjs'
+import {laneRoads,way} from './city-lanes.mjs'
 export const cityLand=[[-1159,-645],[-919,-645],[-919,-800],[-640,-800],[-380,-803],[1038,-803],[1039,-499],[1239,-499],[1239,700],[1215,770],[1140,840],[1039,860],[1039,1110],[990,1199],[560,1200],[300,1224],[130,1160],[-10,1290],[-345,1290],[-345,1090],[-919,1090],[-919,905],[-1159,905]]
 // How far the buildings stand from the middle of each kind of road.
 export const front={Avenue:11,'High street':9.9,Street:7.55,'Side street':5.7}
@@ -40,7 +41,7 @@ export function roads(m){
  road('Street','Mercer Street',...xs(240,800,900,1000,1200));road('Street','Garden Road',...xs(400,800,1000,1138,1200));road('Street','Chapel Road',...xs(560,440,600,800));road('Street','Weaver Street',...xs(700,220,440,520,600,655.5,711,800))
  road('Street','Southbank Road',...xs(820,0,220,440,520,600,655.5,711,800,875,1000));road('Street','Foundry Street',...xs(960,0,220,440,600,800,1000));road('Street','Trading Way',...xs(1100,220,440,600,800,1000))
  road('Street','Lambeth Road',...zs(0,820,960));road('Street','Tanner Street',...zs(220,700,820,960,1100));road('Street','Rope Walk',...zs(440,560,700,820,960,1100));road('Street','Coast Road',...zs(600,560,700,820,960,1100),[590,1220],[560,1330])
- estateRoads(m)
+ estateRoads(m);laneRoads(m)
 }
 // The rectangle between four streets, out to the backs of their pavements.
 export const cell=(x0,z0,x1,z1,[n,e,s,w]=[S,S,S,S])=>[x0+w,z0+n,x1-e,z1-s]
@@ -92,6 +93,7 @@ export function dress(T,axis,at,half,from,to,skip,seed=1,{trees=true,step=17}={}
   const kind=(trees&&(k+(s>0?1:0))%2)?'Street tree':['Litter bin','Street bench','Planter','Newspaper stand','Telephone box','Cycle stand','Post box','Litter bin','Street clock','Bus shelter','Street bench','Planter'][h];if(kind==='Newspaper stand'||kind==='Bus shelter')T.thing(kind,axis==='x'?x:x+s*.5,axis==='x'?z+s*.5:z,back,{seed:k%5+1});else T.thing(kind,x,z,back)}
 }
 export const lights=(T,x,z,hx,hz)=>{for(const [sx,sz,t] of [[-1,1,0],[1,-1,2],[-1,-1,3],[1,1,1]])T.thing('Traffic light',x+sx*(hx+1.7),z+sz*(hz+1.7),t)}
+const townEnd={homes:['Georgian townhouse'],floors:4,back:3,front:0}
 export function centre(m){
  const T=layout(m),{thing,rect,poly,house}=T,B=cityBlock(T)
  poly('Square',[[-600,-530],[-531,-492],[-426,-442],[-271,-392],[-81,-342],[189,-292],[284,-242],[364,-192],[424,-142],[469,-92],[499,-42],[514,8],[524,60],[524,150],[514,200],[499,250],[469,300],[414,350],[339,400],[254,450],[169,500],[54,550],[-41,592],[-96,640],[-600,640]],{edge:'None',name:'City centre'})
@@ -114,10 +116,10 @@ export function centre(m){
  B(cell(-600,-60,-470,60,[S,S,A,S]),{seed:115,s:[hotel('The Ritz',40,8,16),pub('The Grenadier'),hotel('Hilton',36,8,30)],n:[{homes:['Mansion block'],back:8}],mid:court(['Fountain',0,0])})
  B(cell(-330,-180,-165,-60),{seed:117,n:[office('Channel 4',32,8,2),office('Penguin',30,7,1,4),office('ITV',36,9,0,25),office('Sky',30,8,2,16)],s:[pub('The Blue Posts'),'Pret','Costa','Boots','Post Office','Greggs','Specsavers','Itsu','Leon','Tesco','Paperchase','Ryman','Barclays','Subway','Florist','Tailor'],mid:inner('Portland Court')})
  B(cell(-470,-180,-330,-60),{seed:119,n:[{homes:['Georgian townhouse'],floors:4,back:10}],s:[{homes:['Georgian townhouse'],floors:4,back:10}],e:[{homes:['Georgian townhouse'],floors:4,back:8}],w:[{homes:['Georgian townhouse'],floors:4,back:8}],mid:middle('formal','Grosvenor Square',119)})
- B(cell(-600,-180,-470,-60),{seed:121,n:[{homes:['Mansion block'],back:9}],s:[{homes:['Georgian townhouse'],floors:4,back:9}],e:[{homes:['Georgian townhouse'],floors:4,back:8}],mid:middle('formal','Sloane Gardens',121)})
+ B(cell(-600,-180,-470,-60),{seed:121,n:[{homes:['Mansion block'],back:9}],s:[{homes:['Georgian townhouse'],floors:4,back:9}],e:[townEnd,way('Sloane Row',1),townEnd],w:[townEnd,way('Sloane Row'),townEnd]})
  B(cell(-330,-300,-165,-180),{seed:123,n:[flats(26,18,1,'Abbey House'),flats(26,14,2,'',4),flats(26,20,3,'',26),flats(26,16,5)],s:[office('Tate & Co',36,6,1,16),office('Unilever',40,8,2),office('Shell House',40,9,0,4),office('Ofcom',28,7,2,25)],mid:court()})
  B(cell(-470,-300,-330,-180),{seed:125,n:[hotel('Riverbank Hotel',38,8,4),{b:'Police station',own:{floors:3},pad:3},flats(26,15,2,'Abbey Court'),{b:'Fire station',pad:2}],s:[{homes:['Mansion block'],back:9}],mid:inner('Abbey Court')})
- B(cell(-600,-300,-470,-180),{seed:127,n:[flats(28,17,7,'',26),flats(28,21,8,'Chelsea View',30),flats(28,15,9)],s:[{homes:['Georgian townhouse'],floors:4,back:9}],mid:middle('play','Chelsea Play Garden',127)})
+ B(cell(-600,-300,-470,-180),{seed:127,n:[flats(28,17,7,'',26),flats(28,21,8,'Chelsea View',30),flats(28,15,9)],s:[{homes:['Georgian townhouse'],floors:4,back:9}],e:[townEnd,way('Cheyne Walk',1),townEnd],w:[townEnd,way('Cheyne Walk'),townEnd]})
  // ---- Regent Street: the mall, the big stores and the high-street names
  B(cell(-330,60,-165,180,[A,S,H,S]),{seed:131,s:[{b:'Shopping mall',own:{title:'The Arcades',width:98},pad:1},{b:'Multi-storey car park',own:{title:'NCP',floors:5},pad:1}],n:['Next','Zara','Apple Store','Superdrug','Foyles','Hamleys',pub('The Red Lion'),'Nandos','Starbucks','Hotel Chocolat','Body Shop','Clintons','Greggs','JD Sports','Schuh','Lego','HMV'],mid:null})
  B(cell(-165,60,0,180,[A,A,H,S]),{seed:133,s:[{b:'Department store',own:{title:'Marks & Spencer',width:48,scheme:5},pad:2},'Boots','WHSmith','Uniqlo','Gap','Fat Face','Superdry','Monsoon',{b:'Department store',own:{title:'Primark',width:36,floors:4,scheme:30},pad:2}],n:[hotel('The Strand Palace',38,7,16),'Pret','Costa',office('Nationwide',30,6,1),hotel('Kings Hotel',34,6,4),'Caffe Nero','Tesco'],mid:{use:'Yard',things:[['Refuse bins',-.8,0],['Refuse bins',.8,.3],['Loaded pallets',0,.2]]}})
@@ -130,7 +132,7 @@ export function centre(m){
  B(cell(-165,180,0,300,[H,A,S,S]),{seed:147,n:['H&M','Mango','Cos','Arket','Muji','Paperchase','Oliver Bonas','Joules','Seasalt','White Stuff','Ernest Jones','Goldsmiths','Beaverbrooks','Lakeland','Disney','Build A Bear'],s:[{b:'Theatre',own:{title:'Adelphi'},pad:1},hotel('Savoy',38,8,5),pub('The Coal Hole'),'Simpsons','Costa','Tesco',{b:'Office block',own:{floors:5,ends:'Both'},pad:1}],mid:inner('Adelphi Court')})
  B(cell(0,180,150,300,[H,H,S,A]),{seed:149,n:['Vision Express','Halifax','NatWest','TSB','Jessops','Maplin','Carphone','Millets','Blacks','Go Outdoors','Mountain','Evans Cycles','Subway','Itsu','Wasabi','Costa'],e:['Harrison','Tailor','Florist','Bistro','Wine Bar','Gallery'],s:[{homes:['Mansion block'],back:8}],mid:inner('Covent Court')})
  B(cell(150,180,300,300,[H,S,S,H]),{seed:151,n:['Barbican','Deli','Noodle Bar','Sushi','Curry House','Tapas Bar','Steak House',pub('The Anchor'),'Bakery','Tea Room','Off Licence','Newsagent','Dry Cleaner'],s:[flats(28,18,1,'Strand Court',4),flats(28,13,2),{b:'Health centre',pad:3},flats(24,20,6,'',26)],w:['Florist','Barber','Books','Records','Optician','Travel'],mid:behind('n',{use:'Park',name:'Strand Court Gardens',pitch:12},'swings')})
- B(cell(300,180,430,300),{seed:153,n:[flats(28,17,2,'Tower Reach'),flats(28,22,3,'',30),flats(28,15,1,'',4)],s:[{homes:['Mansion block'],back:8}],mid:middle('play','Tower Reach Gardens',153)})
+ B(cell(300,180,430,300),{seed:153,n:[flats(28,17,2,'Tower Reach'),flats(28,22,3,'',30),flats(28,15,1,'',4)],s:[{homes:['Mansion block'],back:8}],e:[townEnd,way('Tower Walk',1),townEnd],w:[townEnd,way('Tower Walk'),townEnd]})
  // ---- The cathedral and its close, and the river side below it
  rect('Churchyard',...cell(-330,300,-165,420),{name:'Cathedral Close',edge:'Railings',ways:[[-247.5,412.4]]});rect('Square',-270,398,-225,412.45);house('Cathedral',-247.5,408,0);for(const x of [-312,-290,-205,-183])for(let i=0;i<4;i++)thing('Oak',x,318+i*25);for(const x of [-300,-195])for(let i=0;i<3;i++)thing('Street bench',x,335+i*25,x<-250?1:3);for(const x of [-278,-217])thing('Avenue lamp',x,405)
  B(cell(-470,300,-330,420),{seed:155,n:[office('Guardian',36,6,1),'Pret','Books',office('Reach',32,7,2,4),pub('Ye Olde Mitre')],s:[{homes:['Georgian townhouse'],floors:4,back:9}],e:['Cathedral Gifts','Tea Room','Books','Bakery'],mid:inner('Printers Court')})
@@ -139,7 +141,7 @@ export function centre(m){
  B(cell(-470,180,-330,300,[H,S,S,S]),{seed:161,n:['Iceland','Co-op','Post Office','Savers','Subway','Costa','Bookmaker','Tattoo','Records','Comics','Vape Shop','Pawnbroker','Kebab House','Curry House','Pizza'],s:[{b:'Fire station',pad:4},{b:'Health centre',own:{title:'Strand Clinic'},pad:3},{b:'Police station',own:{floors:3},pad:4},{homes:['Georgian townhouse'],floors:4,back:9}],mid:inner('Clinic Court')})
  B(cell(-165,300,0,420,[S,A,S,S]),{seed:163,n:[office('Reed',34,7,0,16),office('Inner Temple',38,6,1,4),pub('The Devereux'),office('Kings Court',34,8,2)],s:[{homes:['Georgian townhouse'],floors:4,back:9}],w:['Tailor','Books','Cafe','Bank'],mid:middle('formal','Temple Gardens',163)})
  B(cell(0,300,150,420,[S,S,S,A]),{seed:165,n:[flats(28,16,3,'',26),{b:'Office block',own:{floors:6,ends:'Both'},pad:1},flats(28,19,4,'Temple Reach')],s:[hotel('Riverside Inn',36,6,4),flats(28,14,5),flats(28,21,6,'',30)],mid:court(['Sculpture',0,0,0,{seed:2}])})
- B(cell(-600,420,-470,530),{seed:167,n:[{homes:['Mansion block'],back:9}],s:[flats(28,14,7),flats(28,18,8,'Lambeth View',4),flats(28,12,9,'',26)],mid:middle('bowls','Lambeth Bowls',167)})
+ B(cell(-600,420,-470,530),{seed:167,n:[{homes:['Mansion block'],back:9}],s:[flats(28,14,7),flats(28,18,8,'Lambeth View',4),flats(28,12,9,'',26)],e:[way('Millbank Row',1)],w:[way('Millbank Row')]})
  B(cell(-470,420,-330,530),{seed:169,n:['Newsagent','Launderette','Cafe','Chippy',pub('The Wheatsheaf'),'Barber','Off Licence','Co-op','Bookmaker','Pharmacy'],s:[flats(28,16,1,'',30),flats(28,20,2,'Paul Hamlyn'),flats(28,13,3)],mid:inner('Wheatsheaf Court')})
  B(cell(-330,420,-165,530),{seed:171,n:['Cathedral Cafe','Books','Pret','Gallery',pub('The Black Friar'),'Wine Bar','Bistro','Antiques','Tailor','Florist','Bank','Tea Room','Deli','Sushi','Costa'],s:[flats(28,17,4,'St Pauls Wharf',4),flats(28,22,5),flats(28,15,6,'',26),flats(28,19,7,'',30)],mid:middle('formal','Black Friars Garden',171)})
  rect('Square',-157.45,427.55,-11,505,{name:'Temple Quay'});house('Mansion block',-125,427.55,2,{ends:'Both'});house('Grand hotel',-84,427.55,2,{title:'Thames Hotel',width:38,floors:8,scheme:30});house('Apartment tower',-38,429,2,flatOwn(23,3));poly('Park',[[-157,455],[-11,455],[-11,505],[-60,548],[-157,560]],{pitch:14,edge:'None',name:'Temple Quay Gardens'})

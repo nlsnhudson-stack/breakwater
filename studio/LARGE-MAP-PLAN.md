@@ -44,6 +44,21 @@ Average frames a second, measured on this computer.
 | Flying at 250 m | 106 | 89 |
 | Flying at 900 m | 139 | 104 |
 
+**Settings** has four presets, and each part can also be set by itself:
+resolution, shadows, detail in the distance, grass, and light, clouds and
+reflections. In the busiest shopping street at 3840 x 2160:
+
+| Preset | Frames a second |
+|---|---|
+| Low, with a 1080-line picture | 157 |
+| Low | 121 |
+| Medium | 100 |
+| High (the usual one) | 93 |
+| Ultra | 78 |
+
+Choices are kept in `Picture.cfg` beside the game. `--quality=0` to `3` and
+`--picture=1080` set them for one run.
+
 The slowest frames on foot take about 27 ms, and the first view after jumping
 to a far place takes up to 40 ms.
 

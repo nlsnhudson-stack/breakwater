@@ -5,7 +5,7 @@
 import {network,along,typeOf,clamp,drivingLines,lit} from './ways.mjs'
 import {hash} from './bell-frame.mjs'
 import {tint} from './bell-recipes.mjs'
-import {areaIndex,layAreas,uses,farm} from './areas.mjs'
+import {areaIndex,layAreas,uses,farm,soilOf} from './areas.mjs'
 import {boundaries} from './plants.mjs'
 import {layWater,colours as shore} from './water.mjs'
 import {layDeck} from './bridges.mjs'
@@ -181,7 +181,7 @@ export function layLand(map,{soil=0x738755,edge,pads=[]}={}){
  // ---- The ground
  const B=edge??extent(net),size=chunk,open=(x,z)=>{const v=look(x,z);return v.d-(v.top?.r.t.band??0)}
  const G=(x,z)=>net.ground(x,z,look(x,z))
- const index=areaIndex(map),plain=(x,z,need,paved,w)=>{const a=index.at(x,z)?.a,u=a&&uses[a.use];return !need?u?.soil??soil:paved?(u?.paved&&w&&[[-1,-1],[1,-1],[1,1],[-1,1]].every(([a,b])=>uses[index.at(x+a*w*.49,z+b*w*.49)?.a.use]?.paved)?u.soil:soil&~1):u&&!farm(a)?u.soil:soil}
+ const index=areaIndex(map),plain=(x,z,need,paved,w)=>{const a=index.at(x,z)?.a,u=a&&uses[a.use];return !need?(a?soilOf(a):undefined)??soil:paved?(u?.paved&&w&&[[-1,-1],[1,-1],[1,1],[-1,1]].every(([a,b])=>uses[index.at(x+a*w*.49,z+b*w*.49)?.a.use]?.paved)?u.soil:soil&~1):u&&!farm(a)?u.soil:soil}
  const banks=[],bare=(x,z,c)=>{const o=water?.at(x,z);if(!o)return c;if(o.edge==='Beach'){const B=water.slope(o,net.land(x,z));return o.d<-14?shore.bed&~1:o.d<9?shore.wet&~1:o.d<B*.94?shore.sand&~1:c}return o.d<-7?shore.bed&~1:o.edge==='Bank'&&o.d<1.4?shore.mud&~1:o.d<0?shore.mud&~1:c}
  // Level ground is gathered first, then laid in the fewest pieces that cover it.
  const level0=new Map(),cell=.75,per0=size/cell

@@ -43,11 +43,13 @@ static void indoors(int j,const char* name){
 // From one place aboard towards another, in the ship's own metres.
 static void aboard(int j,const char* name,V e,V to){auto& b=M::fleet.boats[j];auto put=[&](V p){return M::at(b,p);};Camera c=look(put(e),put(to));c.tanHalfY=.85f;user.mode=0;user.eye=c.eye;for(int n=0;n<4;n++){render(c,false,0,0);SwapBuffers(dc);}BellQA::frame(c,name);}
 static void all(){
- BellQA::mapStart();const bool pictures=opt("--pictures");
+ BellQA::mapStart();const bool pictures=opt("--pictures");int kind=0;
  for(int j=0;j<M::total();j++){
   const int v=M::vessel(j);if(!M::Kit::own(v))continue;
   // One of each kind is enough where a map has many.
   bool had=false;for(int k=0;k<j;k++)had|=M::vessel(k)==v;if(had||(opt("--afloat")&&World::ships[j].route<0))continue;
+  // In two halves, for a check that ends in about a minute.
+  ++kind;if((opt("--first-ships")&&kind>3)||(opt("--other-ships")&&kind<=3))continue;
   auto& b=M::fleet.boats[j];auto& s=M::Kit::design(v);const float L=s.head->half;
   user.mode=0;user.eye=b.m.p+V{0,L*.3f+4,L*1.4f};
   double t=now();auto& skin=Actors::Hull::skin(b.damage,v);logline("SHIP SKIN %d leaks=%d first=%.1f ms",j,skin.leaks,1000*(now()-t));
@@ -62,7 +64,9 @@ static void all(){
   const V hits[]={{-L*.5f,deep,0},{0,deep,0},{L*.45f,deep,0}};
   for(int k=0;k<3;k++){V q=hits[k];q.z=s.breadth(q.x,q.y);t=now();const bool hit=M::cut(j,q,clamp(L*.03f,.5f,3.f));BellQA::check(hit,"A new ship can be holed below the water");logline("SHIP HOLE %d %d hit=%d %.1f ms",j,k,int(hit),1000*(now()-t));t=now();Actors::Hull::skin(b.damage,v);logline("SHIP RESKIN %.1f ms",1000*(now()-t));}
   char name[40];if(pictures){for(int k=0;k<4;k++)tick();sprintf(name,"ship%d-0",j);shot(j,name,1,.35f,1);}
-  for(int k=1;k<=32;k++){watch=j;gap=jump=0;run(900);watch=-1;logline("SHIP LEVELS gap=%.3f at %d jump=%.3f at %d",gap,gapAt,jump,jumpAt);char when[24];sprintf(when,"after %d s",k*15);say(j,when);people(j);if(pictures&&(k==2||k==5||k==10||k==20||k==30)){sprintf(name,"ship%d-%d",j,k);shot(j,name,1,.35f,1);}if(pictures&&(k==9||k==13||k==17)){sprintf(name,"in%d-%d",j,k);indoors(j,name);}if(pictures&&L>90&&k==1){aboard(j,"run-hall",{-47.5f,6.7f,6.6f},{-43,6.2f,0});aboard(j,"run-atrium",{-6,6.9f,2.6f},{6,5.6f,-1});aboard(j,"run-boats",{-40.5f,10.4f,12.9f},{-70,9,11.8f});}if(pictures&&L>90&&(k==4||k==14)){aboard(j,k==4?"run-deck4":"run-deck14",{-14,24.2f,5.6f},{-40,21.6f,8.6f});}if(b.damage.gone){if(pictures){sprintf(name,"sea%d",j);shot(j,name,.3f,.09f,1);}break;}}
+  // Watched for eight minutes, or until a wreck has lain dead still for one.
+  V rest{};int still=0;
+  for(int k=1;k<=32&&(still<4||k<=8||pictures);k++){watch=j;gap=jump=0;run(900);watch=-1;logline("SHIP LEVELS gap=%.3f at %d jump=%.3f at %d",gap,gapAt,jump,jumpAt);{const V lie{b.damage.down,b.damage.list*20,b.damage.trim*20};still=len(lie-rest)<.02f?still+1:0;rest=lie;}char when[24];sprintf(when,"after %d s",k*15);say(j,when);people(j);if(pictures&&(k==2||k==5||k==10||k==20||k==30)){sprintf(name,"ship%d-%d",j,k);shot(j,name,1,.35f,1);}if(pictures&&(k==9||k==13||k==17)){sprintf(name,"in%d-%d",j,k);indoors(j,name);}if(pictures&&L>90&&k==1){aboard(j,"run-hall",{-47.5f,6.7f,6.6f},{-43,6.2f,0});aboard(j,"run-atrium",{-6,6.9f,2.6f},{6,5.6f,-1});aboard(j,"run-boats",{-40.5f,10.4f,12.9f},{-70,9,11.8f});}if(pictures&&L>90&&(k==4||k==14)){aboard(j,k==4?"run-deck4":"run-deck14",{-14,24.2f,5.6f},{-40,21.6f,8.6f});}if(b.damage.gone){if(pictures){sprintf(name,"sea%d",j);shot(j,name,.3f,.09f,1);}break;}}
  }
  logline("MAP SHIPS PASS");
 }

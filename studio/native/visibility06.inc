@@ -160,7 +160,7 @@ void prepare(){
 static void predict(int channel){
  History& eye=eyes[channel];
  #ifdef LONDON_PLUS
- int tick=Live::simTick;float pixelScale=clamp(float(Ht)/2160.f,.94f,1.28f);
+ int tick=Live::simTick;float pixelScale=clamp(float(Quality::lines())/2160.f,.94f,1.28f);
  #else
  int tick=eye.tick+1;float pixelScale=1;
  #endif
@@ -183,6 +183,9 @@ static void predict(int channel){
  view.nx=__builtin_sqrtf(1+view.tx*view.tx);view.ny=__builtin_sqrtf(1+view.ty*view.ty);
  view.altitude=clamp((camera.eye.y-14.f)/330.f,0.f,1.f);
  view.focal=clamp(.615f*pixelScale/camera.tanHalfY,.94f,1.6f)*(1+.10f*view.altitude);
+ #ifdef LONDON_PLUS
+ view.focal*=Quality::reach[Quality::picks.distance];
+ #endif
  float day=1.f;
  #ifdef LONDON_PLUS
  day=Render::daylight;
@@ -190,6 +193,9 @@ static void predict(int channel){
  float altitude=.162f+(streetView(camera.eye)?.395f:.58f)*clamp((day-.32f)/.68f,0,1)+.46f*(1-clamp(day/.32f,0,1));
  view.shadowDrop={.684f/altitude,-1.f,-.434f/altitude};
  view.casterDistance=388.f+mn(760,view.altitude*760);
+ #ifdef LONDON_PLUS
+ view.casterDistance*=Quality::casters[Quality::picks.shadows];
+ #endif
  view.prepareCount=0;
 }
 static inline bool frustum(V delta,float radius,float z){
@@ -328,6 +334,11 @@ static void gather(){
 // a removed row, a hidden glyph, tree or altered road alive.
 static void selectRows(int from,int end){
  const float whole=view.focal*view.focal;
+ float shut=glassShut;
+ #ifdef LONDON_PLUS
+ shut*=mn(1.f,Quality::reach[Quality::picks.distance]);
+ #endif
+ const float shut2=shut*shut;
  int channel=view.channel;B mask=B(1<<channel);
  for(int k=from;k<end;k++){
   Task& t=tasks[k];if(t.cached)continue;const Page& p=pages[t.key];Demand& old=visits[t.key];
@@ -347,7 +358,7 @@ static void selectRows(int from,int end){
    if((r<detailRows&&Details::hidden[r])||Terrain::hide(r,camera.eye))continue;
    #endif
    const Box& b=boxes[r];
-   if(entry&Indoors){V d=b.p-camera.eye;if(dot(d,d)>glassShut*glassShut&&!Phys::broken(int(b.group/100)))continue;}
+   if(entry&Indoors){V d=b.p-camera.eye;if(dot(d,d)>shut2&&!Phys::broken(int(b.group/100)))continue;}
    if(threshold<hi||!full||(b.flags&(512|8192))){
     V delta=b.p-camera.eye;
     float sq=dot(delta,delta);

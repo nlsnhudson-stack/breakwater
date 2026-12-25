@@ -5,6 +5,7 @@
 //   {b:'Cinema', own:{…}}         any building master
 //   {homes:[…], len?, …}          a row of houses, filling what is left
 //   {gap:7, use:'Drive'}          a way through to the middle
+//   {gap:11.6, at:-120}           the same at a set place, for a street
 //   {fill:'City offices', floors:[7,9]}  as many of a building as there is room for
 import {hash} from '../bell-frame.mjs'
 import {masterOf} from '../masters.mjs'
@@ -17,8 +18,9 @@ export function block(T,[x0,z0,x1,z1],{n=[],e=[],s=[],w=[],mid,base='Yard',seed=
  const dn=deepOf(n),ds=deepOf(s),de=deepOf(e),dw=deepOf(w)
  const side=(list,turn,line,from,to,k)=>{
   if(!list.length)return;const along=turn%2,sgn=turn===0||turn===3?1:-1
+  const cut=list.findIndex(v=>typeof v.at==='number');if(cut>=0){const v=list[cut],a=v.at-v.gap/2,b=v.at+v.gap/2;side(list.slice(0,cut),turn,line,from,a,k);side(list.slice(cut+1),turn,line,b,to,k+4);return}
   let items=list.map((it,i)=>{if(typeof it==='string')it={b:'Shop parade',own:{title:it}};const h=hash(seed*131+k*37+i*7);if(it.b){const M=masterOf(it.b);if(!M)throw Error('No master called '+it.b);const own={...it.own};if(it.b==='Shop parade'){own.floors??=floors+h%2;own.scheme??=shopSchemes[h>>>3&7]}const b={master:it.b,turn,own};return {...it,own,len:widthOf(b)+(it.pad??(endable(M.spec)?0:.4)),joins:endable(M.spec)&&!it.pad,h}}return {...it,len:it.gap??it.len,h}})
-  const used=items.reduce((a,v)=>a+(v.len??0),0),open=items.filter(v=>v.grow),flex=items.filter(v=>v.len===undefined),rest=to-from-used;if(rest<-.05)throw Error(`Block side ${'nesw'[k]} at ${x0},${z0} is ${(-rest).toFixed(1)} m too short`)
+  const used=items.reduce((a,v)=>a+(v.len??0),0),open=items.filter(v=>v.grow),flex=items.filter(v=>v.len===undefined),rest=to-from-used;if(rest<-.05)throw Error(`Block side ${'nesw'[k&3]} at ${x0},${z0} is ${(-rest).toFixed(1)} m too short`)
   // A few set widths only, so that the same building can be used many times.
   items=items.flatMap(v=>{if(!v.fill)return [v];const room=rest/flex.length,n=Math.max(1,Math.round(room/36)),w=[40,36,32,28,24].find(q=>q<=room/n-.8);if(!w){v.use='Square';return [v]}return Array.from({length:n},(_,i)=>{const f=v.floors??[7,9,6];return {b:v.fill,own:{width:w,floors:f[(seed+k+i)%f.length],seed:(seed+i)%3,scheme:[3,4,16,25,21][(seed*3+k+i*2)%5]},len:room/n}})})
   for(const v of flex)v.len=rest/flex.length;if(!flex.length)for(const v of open)v.len+=rest/open.length;let at=from+(flex.length||open.length?0:rest/2)
