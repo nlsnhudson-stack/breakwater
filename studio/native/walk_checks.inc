@@ -130,7 +130,24 @@ static void ship(){
  b.damage.list=0;hull(j);
 }
 static void done(){hold(0);logline("WALK %s passed=%d failed=%d",bad?"FAIL":"DONE",good,bad);}
-static void map(){BellQA::mapStart();street();done();}
+// Up from every Underground platform to the street and back, on foot. A few
+// stations have stairs at one end only, so each needs at least one way out.
+static void stairs(){
+ int ways=0,none=0,lost=0,rank=0;char line[120];
+ for(U n=0;n<World::rails.lines;n++){
+  auto& l=World::railLines[n];if(!l.closed||(rank++&1))continue;
+  for(U i=0;i<l.stops;i++){auto& stop=World::stops[l.stop+i];const V p=Rail::at(l,stop.s),f=norm(Rail::at(l,stop.s+.6f)-Rail::at(l,stop.s-.6f)),mid=p+V{-f.z,0,f.x}*(5.f*stop.side);int out=0;
+   for(int e=-1;e<2;e+=2){
+    const V d=f*float(e),from=mid+d*15.8f+V{0,.79f,0};numEdits=0;replay=false;clearWorld();consume();hold(0);user.mode=1;user.eye=from+V{0,1.692f,0};user.yaw=atan2f(d.x,-d.z);user.pitch=0;user.v=user.vy=0;user.grounded=true;
+    for(int k=0;k<12;k++)step();const float low=user.eye.y;hold(1);for(int k=0;k<600&&dot(user.eye-mid,d)<33.f;k++)step();hold(0);for(int k=0;k<20;k++)step();const float high=user.eye.y,gone=dot(user.eye-mid,d);
+    if(high-low<4.f||gone<31.f){logline("WALK STAIRS %s end %d: no way up, reached %.1f m along and %.1f m up",stop.name,e,gone,high-low);continue;}
+    user.yaw=atan2f(-d.x,d.z);hold(1);for(int k=0;k<600&&dot(user.eye-mid,d)>16.f;k++)step();hold(0);for(int k=0;k<20;k++)step();
+    if(ab(user.eye.y-low)>.1f){lost++;logline("WALK STAIRS %s end %d: down again to %.2f, not %.2f",stop.name,e,user.eye.y,low);continue;}out++;ways++;}
+   if(!out)none++;}
+ }
+ sprintf(line,"%d stairs climbed and come down, %d stations without a way out",ways,none);test(ways&&!none&&!lost,line);
+}
+static void map(){BellQA::mapStart();if(!opt("--stairs"))street();if(World::rails.lines)stairs();done();}
 static void seats(int model){auto& c=Flight::chairs[model];for(U j=0;j<c.n&&j<12;j++){V p=Flight::centreOfSeat[model][j],h=Flight::extentOfSeat[model][j];logline("WALK SEAT %d of %u: %.2f %.2f %.2f half %.2f %.2f %.2f",model,c.n,p.x,p.y,p.z,h.x,h.y,h.z);}}
 static void hulls(){namespace M=Marine;numEdits=0;replay=false;clearWorld();consume();Menu::open(Menu::NONE);tick();M::sync(simTick);check(M::startBridge(Thames::sailing),"board the liner");hull(Thames::sailing);done();}
 static void world(){if(opt("--trace")){seats(1);seats(2);seats(7);}

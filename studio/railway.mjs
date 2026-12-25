@@ -104,7 +104,7 @@ export const tubeHoles=map=>(map.tubes??[]).flatMap(t=>tubeStations(t).flatMap(k
 // The paving round each way in: people come from its open end.
 export const tubeLandings=map=>(map.tubes??[]).flatMap(t=>tubeStations(t).flatMap(k=>k.doors.map(e=>({...rect(k,e*(E-hole[1]-2.6),e*(E+5),-4.6,4.6),name:k.name}))))
 const colours=[0x2d5f8f,0x8f3d35,0x3b7a56,0xb58a2a,0x5d4a86,0x2e7c86]
-function under(k,i,R,{box,thing,ground,walks,brand}){
+function under(k,i,R,{box,thing,ground,walks,brand,line='Circle line',stops=[]}){
  const B=(u0,u1,v0,v1,top,thick,color,mat=0,most=10)=>{const n=Math.max(1,Math.ceil((u1-u0)/most));for(let j=0;j<n;j++)box(rect(k,u0+(u1-u0)*j/n,u0+(u1-u0)*(j+1)/n,v0,v1),top,thick,color,mat)},paint=brand?i%2?0x2b2e33:0xf3c011:colours[i%colours.length],P=R+tubeFloor,top=R+C,cream=0xe3dcc8
  const turnOf=(u,v)=>{const [a,b]=k.at(u,v),[c,d]=k.at(0,0),x=a-c,z=b-d;return Math.abs(x)>Math.abs(z)?(x>0?1:3):(z>0?0:2)},obj=(m,u,v,y,turn,own)=>{const [x,z]=k.at(u,v);thing(m,x,y,z,turn,own)}
  B(-E,E,-3.55,3.55,P-.06,1.1,0x6f6d68);B(-E,E,-2.6,2.6,P,.06,0x9d9a92,0,2.5);both(s=>{const e=s*3.3,l=s*2.75;B(-E,E,e-.25,e+.25,P,.06,0xd6d1c2,0,5);B(-E,E,l-.07,l+.07,P+.004,.06,yellow)})
@@ -115,6 +115,7 @@ function under(k,i,R,{box,thing,ground,walks,brand}){
  for(let u=-E+3;u<E;u+=6)both(s=>{B(u-.9,u+.9,s*4.1-.12,s*4.1+.12,top-.02,.08,ember,lamp)
   B(u-.06,u+.06,...(s>0?[1.95,6.95]:[-6.95,-1.95]),top,.16,0x7a8288,metal)})
  for(let u=-12;u<=12;u+=6){B(u-.28,u+.28,-.28,.28,top,top-P,tint(cream,4));B(u-.32,u+.32,-.32,.32,P+1.2,1.2,paint);if(u%12)both(s=>obj('Street bench',u+2.4,s*.75,P,turnOf(0,s*9)));else obj('Litter bin',u+1.4,0,P,0)}
+ obj('Line map',3.7,0,P,turnOf(0,9),{title:k.name,line,stops:stops.join('|'),metro:brand?1:0});obj('Ticket machines',-8.6,0,P,turnOf(0,9),{seed:i+1,metro:brand?1:0})
  for(let u=-24,j=0;u<=24;u+=8,j++)both(s=>j%2?obj('Station roundel',u,s*6.88,R+2.62,turnOf(0,-s*9),{title:k.name,metro:brand?1:0}):obj('Platform posters',u,s*6.9,R+.55,turnOf(0,-s*9),{seed:j+i*3+(s>0?4:1)}))
  // The way up: a tiled shaft and one long flight.
  for(const e of k.doors){
@@ -122,12 +123,12 @@ function under(k,i,R,{box,thing,ground,walks,brand}){
   both(s=>V(E-shaft,E+.06,...(s>0?[1.79,1.95]:[-1.95,-1.79]),g-.02,g-.02-top,cream,0,3));V(E-shaft-.15,E-shaft,-1.95,1.95,g-.88,g-.88-top,cream);V(E-shaft,E-hole[1],-1.9,1.9,g-.88,.12,0xcfcabb);V(E-hole[1]-.02,E-hole[1]+.08,-1.875,1.875,g-.03,.98,cream);V(E,E+.12,-1.95,1.95,g-.93,1.4,0x6f6d68)
   for(let j=0;j<n-1;j++){const y=g-(j+1)*h,a=E-j*w,b=a-w,low=y-P<2.3;V(b,a,-1.79,1.79,y,low?y-P:.5,tint(0x8b8a86,(j%2)*5));V(b-.015,b+.04,-1.7,1.7,y+.006,.03,yellow,2);if(y+1<top+.3)both(s=>V(b,a,...(s>0?[1.79,1.9]:[-1.9,-1.79]),y+1,low?y+1-P:1.5,j%6?tint(cream,-4):paint))}
   for(const u of [E-2.2,E-5.4])V(u-.5,u+.5,-1.79,-1.72,g-1.1-(E-u)*.4,.12,ember,lamp);V(E-shaft+.4,E-shaft+1.4,-.1,.1,g-1.0,.1,ember,lamp)
-  obj('Underground entrance',e*E,0,g,turnOf(-e*9,0),{len:hole[1],title:k.name,metro:brand?1:0});obj('Underground sign',e*(E+.8),3.1,g,turnOf(e*9,0),{metro:brand?1:0})}
+  obj('Underground entrance',e*E,0,g,turnOf(-e*9,0),{len:hole[1],title:k.name,line,metro:brand?1:0});obj('Underground sign',e*(E+.8),3.1,g,turnOf(e*9,0),{metro:brand?1:0})}
  both(s=>{const [a,b]=k.at(-E+3,s*2.2),[c,d]=k.at(E-3,s*2.2);walks.push([[a,b,P-.14],[c,d,P-.14]])})
 }
 export function layTubes({map,strip,put,solid,poseWord,UNTOUCHED,ground,walks,thing}){
  const box=(q,top,thick,color,mat=0)=>put((q.x0+q.x1)/2,top-thick/2,(q.z0+q.z1)/2,[q.x1-q.x0,thick,q.z1-q.z0],color,mat,0,0,false)
- for(const t of map.tubes??[]){const R0=tubeRail(t),halls=tubeStations(t);halls.forEach((k,i)=>under(k,i,R0,{box,thing,ground,walks,brand:t.brand}))
+ for(const t of map.tubes??[]){const R0=tubeRail(t),halls=tubeStations(t);halls.forEach((k,i)=>under(k,i,R0,{box,thing,ground,walks,brand:t.brand,line:t.name,stops:t.stations.map(k=>k.name)}))
   for(const off of [half,-half]){const path=tubeLine(t,off);let run=0
    for(let i=1;i<path.length;i++){
     const [ax,ay,az]=path[i-1],[bx,by,bz]=path[i],l=hyp(bx-ax,bz-az);if(l<.01)continue;const R=(ay+by)/2,rise=(by-ay)/l,tx=(bx-ax)/l,tz=(bz-az)/l,flat=Math.abs(rise)<1e-6&&(Math.abs(tz)<1e-6||Math.abs(tx)<1e-6),yaw=Math.atan2(-tz,tx),P=(s,o)=>[ax+tx*s+tz*o,az+tz*s-tx*o]
@@ -170,7 +171,7 @@ export function checkRails(map){
 }
 export function railTable(map,net){
  const lines=net?railLines(map,net):[];if(!lines.length)return Buffer.alloc(0)
- const all=k=>lines.reduce((a,l)=>a+l[k].length,0),trains=all('trains'),stops=all('stops'),points=all('pts');if(lines.length>16||trains>16||stops>200)throw Error('This map has too many railway lines, trains or stops')
+ const all=k=>lines.reduce((a,l)=>a+l[k].length,0),trains=all('trains'),stops=all('stops'),points=all('pts');if(lines.length>16||trains>24||stops>200)throw Error('This map has too many railway lines, trains or stops')
  const out=Buffer.alloc(16+24*lines.length+12*points+32*stops+20*trains);[lines.length,points,stops,trains].forEach((v,i)=>out.writeUInt32LE(v,4*i));let o=16,p=0,s=0
  for(const l of lines){out.writeUInt32LE(p,o);out.writeUInt32LE(l.pts.length,o+4);out.writeFloatLE(l.length,o+8);out.writeUInt32LE(l.closed,o+12);out.writeUInt32LE(s,o+16);out.writeUInt32LE(l.stops.length,o+20);o+=24;p+=l.pts.length;s+=l.stops.length}
  for(const l of lines)l.pts.forEach((v,i)=>{(l.closed&&i===l.pts.length-1?l.pts[0]:v).forEach((c,k)=>out.writeFloatLE(c,o+4*k));o+=12})

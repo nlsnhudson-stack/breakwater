@@ -12,8 +12,8 @@ export function roads(m,from){
  road('Street','Metro Way',a,[170,-1030],[170,-1190],[176,-1226],[196,-1252],[232,-1264],[400,-1268],[530,-1268],[700,-1268],[838,-1264],[874,-1252],[894,-1226],[900,-1190],[900,-1030],b)
  road('Street','Gower Road',[400,-960],[400,-900],[400,-820],[400,-760])
  // The Metro: MetroCentre to the South Bank and back on both sides of the river.
- ;(m.tubes??=[]).push({name:'Metro',brand:'Metro',x0:294.375,z0:-1012.125,x1:793.875,z1:705.375,r:70,deep:9,speed:22,trains:2,dips:[{x:294.375,z:-312,half:66,ramp:115,by:6},{x:294.375,z:492,half:66,ramp:115,by:6}],stations:[
-  {name:'Metrocentre',x:530.25,z:-1012.125},{name:'Northfield',x:793.875,z:-655.5},{name:'Wapping',x:793.875,z:-380.25},{name:'National Theatre',x:793.875,z:99.75},{name:'Mandela',x:793.875,z:345},{name:'South Bank',x:560.25,z:705.375},{name:'Lombard Street',x:294.375,z:60}]})
+ ;(m.tubes??=[]).push({name:'Metro',brand:'Metro',x0:286.875,z0:-1012.125,x1:786.375,z1:725.625,r:70,deep:9,speed:22,trains:2,dips:[{x:286.875,z:-312,half:66,ramp:115,by:6},{x:286.875,z:492,half:66,ramp:115,by:6}],stations:[
+  {name:'Metrocentre',x:530.25,z:-1012.125},{name:'Northfield',x:786.375,z:-639.75},{name:'Wapping',x:786.375,z:-380.25},{name:'National Theatre',x:786.375,z:51},{name:'Mandela',x:786.375,z:345},{name:'South Bank',x:557.25,z:725.625},{name:'Lombard Street',x:286.875,z:60}]})
 }
 export function shopping(m){
  const T=layout(m),{rect,poly,thing,house,shops,line,cross}=T,at=(x,z,t,f)=>frame(T,x,z,t,f),spot=(x,z,yaw,design)=>(m.spots??=[]).push({x,z,yaw,mid:true,design})
