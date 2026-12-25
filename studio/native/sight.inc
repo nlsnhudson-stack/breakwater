@@ -6,8 +6,17 @@
 namespace Sight {
 constexpr int square=16,most=512*300;
 constexpr float nearest=.095f; // the camera's near plane; depth is nearest/distance
-struct Grid {float* far;int w,h;V eye,dir,right,up;float tx,ty;bool ready;};
+struct Grid {float* far;float* wide;int w,h;V eye,dir,right,up;float tx,ty;bool ready;};
 static Grid grids[2];
+constexpr int block=8; // squares to a side of a larger one, summed up the same way
+static void widen(Grid& g){
+ const int bw=(g.w+block-1)/block,bh=(g.h+block-1)/block;if(!g.wide)g.wide=make<float>(size_t(most));
+ for(int y=0;y<bh;y++)for(int x=0;x<bw;x++){
+  float far=9,near=0;const int x1=mn((x+1)*block,g.w),y1=mn((y+1)*block,g.h);
+  for(int j=y*block;j<y1;j++){const float* row=g.far+j*g.w*2;for(int i=x*block;i<x1;i++){far=mn(far,row[2*i]);near=mx(near,row[2*i+1]);}}
+  g.wide[2*(y*bw+x)]=far;g.wide[2*(y*bw+x)+1]=near;
+ }
+}
 static bool enabled=true;
 static int passed,tested,late;static U made;
 // Over open ground, or from the air, hardly anything is hidden: look only now and then.
@@ -37,7 +46,14 @@ static int covered(const Grid& g,float x0,float x1,float y0,float y1,float z,flo
  const int a=int(clamp((x0*.5f+.5f)*g.w-1,0,g.w-1)),b=int(clamp((x1*.5f+.5f)*g.w+1,0,g.w-1)),c=int(clamp((y0*.5f+.5f)*g.h-1,0,g.h-1)),e=int(clamp((y1*.5f+.5f)*g.h+1,0,g.h-1));
  const float edge=nearest/(z-.4f);bool near=false;
  // Two numbers a square: the furthest in it, then the nearest.
- for(int y=c;y<=e;y++){const float* row=g.far+y*g.w*2;for(int x=a;x<=b;x++){if(row[2*x]<edge)return 0;near|=row[2*x+1]>close;}}
+ // Large squares first. Only where one of them is in doubt are its own looked at.
+ const int bw=(g.w+block-1)/block;
+ for(int j=c/block;j<=e/block;j++)for(int i=a/block;i<=b/block;i++){
+  const float* w=g.wide+2*(j*bw+i);const bool open=w[0]<edge,close06=w[1]>close;if(!open&&(!close06||near))continue;
+  const int x2=mn(b,i*block+block-1),y2=mn(e,j*block+block-1),x3=mx(a,i*block),y3=mx(c,j*block);
+  if(open&&x3==i*block&&y3==j*block&&x2==i*block+block-1&&y2==j*block+block-1)return 0;
+  for(int y=y3;y<=y2;y++){const float* row=g.far+y*g.w*2;for(int x=x3;x<=x2;x++){if(row[2*x]<edge)return 0;near|=row[2*x+1]>close;}}
+ }
  return near?-1:1;
 }
 static bool ready(){asking=false;if(!now06)return false;if(idle[eyeNow]>0){--idle[eyeNow];return false;}return asking=true;}

@@ -11,6 +11,9 @@ struct Damage {
 };
 static Damage owners[ownerCount];
 static int queued,firstDue=ownerCount,lastDue=-1;
+// Who waits for a look, in order of their numbers.
+static Pool<int> dueList,dueRound;
+static void await(int ix){int k=dueList.n;dueList.add(ix);for(;k>0&&dueList[k-1]>ix;k--)dueList[k]=dueList[k-1];dueList[k]=ix;}
 enum Phase { Cracking,Shearing,Descending,Scattering,PhaseCount };
 struct Cue {V p,v;float power;int material;};
 static Cue sounds[PhaseCount];
@@ -55,7 +58,7 @@ static void reset(){
  #endif
  active=false;
  for(int j=firstDue;j<=lastDue;j++)owners[j]={};
- firstDue=ownerCount;lastDue=-1;
+ firstDue=ownerCount;lastDue=-1;dueList.n=0;
  for(auto& a:sounds)a={};
  for(auto& n:triggers)n=0;
  for(auto& n:fixtureDue)n=0;
@@ -79,7 +82,7 @@ static void wound(int row,V hit,float amount){
  int level=int(b.group%100);
  if(!a.due){
   int ix=int(&a-owners);if(ix<firstDue)firstDue=ix;if(ix>lastDue)lastDue=ix;
-  a.due=frame+8;a.first=level;a.point=hit;a.weight=0;++queued;
+  a.due=frame+8;a.first=level;a.point=hit;a.weight=0;++queued;await(ix);
  }
  if(level<a.first){a.first=level;a.point=hit;a.weight=0;}
  if(level==a.first){
@@ -565,12 +568,14 @@ static void step(){
   changed|=freeFixture(boxes[item.first].group/100,item.first);
  }
  furniture.n=keep;
- for(int i=firstDue;queued&&i<=lastDue;i++){
-  auto& a=owners[i];if(!a.due||a.due>frame)continue;
+ dueRound.n=0;for(int j=0;j<dueList.n;j++)dueRound.add(dueList[j]);dueList.n=0;
+ for(int j=0;j<dueRound.n;j++){
+  const int i=dueRound[j];auto& a=owners[i];if(!a.due)continue;if(a.due>frame){await(i);continue;}
   // The stump of a fallen building is looked at again once the dust is settling.
-  if(mapMode&&a.waves&&moving>2600&&frame-a.due<300)continue;
+  if(mapMode&&a.waves&&moving>2600&&frame-a.due<300){await(i);continue;}
   a.due=0;--queued;changed|=inspect(firstOwner+i,a);
  }
+ 
  if(changed)updateCounts();
 }
 // The original contact solver damped all three angular speeds regardless

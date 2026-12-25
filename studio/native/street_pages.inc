@@ -54,16 +54,19 @@ static void prepare(){
   if(int(renderRows[p.start]&RowMask)>=streetFirst)keys[nKeys++]=key;
  }
 }
+// The pages which are ready, so the rest of the country need not be looked through.
+static int* held;static int heldN;
+static void hold(int key){if(!held)held=make<int>(tileN);held[heldN++]=key;}
 static void trim(){
  savings=hits=0;
- for(int i=0;i<nKeys;i++){
-  int k=keys[i];auto& c=table[k];if(!c.ids)continue;
+ for(int i=0;i<heldN;i++){
+  int k=held[i];auto& c=table[k];if(!c.ids){held[i--]=held[--heldN];continue;}
   auto& p=pages[k];
   bool near=false;
   for(int j=0;j<=int(Live::split);j++)if(eyes[j].frame&&len(eyes[j].eye-p.center)<p.radius+220.f)near=true;
   if(streetMode&&Stream06::enabled&&near)continue;
   dealloc(c.ids);dealloc(c.stream);dealloc(c.leaves);dealloc(c.special);if(dropBuffer)dropBuffer(c.buffer);
-  bytes-=sizeof(Leaf)*c.leafCapacity;c={};++evictions;bytes-=(sizeof(U)+sizeof(Draw))*p.n;
+  bytes-=sizeof(Leaf)*c.leafCapacity;c={};++evictions;bytes-=(sizeof(U)+sizeof(Draw))*p.n;held[i--]=held[--heldN];
  }
 }
 static bool join(Draw& a,const Box& b){
@@ -107,7 +110,9 @@ static void want(int task,float away){
  nearby[tileN-1-due++]={task,away};
 }
 static void acquireSome(int from,int end){for(int i=from;i<end;i++)acquire(tasks[nearby[i].task]);}
+static bool behind();
 static void acquireAll(){
+ if(behind())return;
  for(int k=0;k<perFrame&&due;k++){
   int best=0;for(int i=1;i<due;i++)if(nearby[tileN-1-i].away<nearby[tileN-1-best].away)best=i;
   Near pick=nearby[tileN-1-best];nearby[tileN-1-best]=nearby[tileN-due];--due;
@@ -121,10 +126,47 @@ static void acquireAll(){
  due=soonN=0;if(nearN)parallel(nearN,1,acquireSome);
  nearN=0;if(bytes>peak)peak=bytes;
 }
-static void ready(int key){
- const Page& p=pages[key];auto& c=table[key];c.seen=stamp;
+static void build(int key,Resident& c);
+static void ready(int key){table[key].seen=stamp;build(key,table[key]);}
+// On a map the pages are made ready behind the scenes. A frame never waits for
+// one: it takes over those that are finished and asks for the next few.
+namespace Backstage {
+enum {Free,Asked,Busy,Done};
+struct Job {int key,state;U edits;Resident page;};
+constexpr int slots=12,hands=3;static Job jobs[slots];static H bell;static bool started;
+static U work(H){
+ for(;;){
+  WaitForSingleObject(bell,0xffffffff);
+  for(int i=0;i<slots;i++){auto& j=jobs[i];int want=Asked;
+   if(!__atomic_compare_exchange_n(&j.state,&want,int(Busy),false,__ATOMIC_ACQUIRE,__ATOMIC_RELAXED))continue;
+   build(j.key,j.page);__atomic_store_n(&j.state,int(Done),__ATOMIC_RELEASE);i=-1;}
+ }
+}
+static bool usable(){
+ if(!mapMode)return false;
+ if(!started){started=true;bell=CreateEventA(nullptr,0,0,nullptr);for(int i=0;i<hands;i++)CreateThread(nullptr,1024*1024,work,nullptr,0,nullptr);}
+ return true;
+}
+static bool asked(int key){for(auto& j:jobs)if(j.state!=Free&&j.key==key)return true;return false;}
+static bool ask(int key){
+ if(asked(key))return true;
+ for(auto& j:jobs)if(__atomic_load_n(&j.state,__ATOMIC_ACQUIRE)==Free){j.key=key;j.edits=worldEdits;j.page={};__atomic_store_n(&j.state,int(Asked),__ATOMIC_RELEASE);SetEvent(bell);return true;}
+ return false;
+}
+static void take(){
+ if(started)for(auto& j:jobs)if(__atomic_load_n(&j.state,__ATOMIC_ACQUIRE)==Done){
+  auto& c=table[j.key];
+  if(!c.ids){c=j.page;c.checked=j.edits-1;hold(j.key);} // looked over again before its first use
+  else{dealloc(j.page.ids);dealloc(j.page.stream);dealloc(j.page.leaves);dealloc(j.page.special);}
+  j.page={};__atomic_store_n(&j.state,int(Free),__ATOMIC_RELEASE);
+ }
+}
+}
+static void build(int key,Resident& c){
+ const Page& p=pages[key];
  bool dirty=!c.ids||c.merge!=Merge06::enabled;
  if(!c.ids){
+  if(&c==&table[key]){static int lock;while(__atomic_exchange_n(&lock,1,__ATOMIC_ACQUIRE))__builtin_ia32_pause();hold(key);__atomic_store_n(&lock,0,__ATOMIC_RELEASE);}
   c.ids=make<U>(p.n);c.stream=make<Draw>(p.n);__atomic_fetch_add(&loads,1,__ATOMIC_RELAXED);
   __atomic_fetch_add(&bytes,(sizeof(U)+sizeof(Draw))*p.n,__ATOMIC_RELAXED);
   for(int i=0;i<p.n;i++){
@@ -183,5 +225,16 @@ static void ready(int key){
 static void acquire(Task& t){
  ready(t.key);auto& c=table[t.key];t.cached=true;t.count=c.count;
  if(mapMode)t.count=c.upTo[int(clamp(awayOf[&t-tasks]*(1.f/6.f),0,23))];
+}
+static bool behind(){
+ if(!Backstage::usable())return false;
+ for(int k=0;k<Backstage::slots&&due;k++){
+  int best=0;for(int i=1;i<due;i++)if(nearby[tileN-1-i].away<nearby[tileN-1-best].away)best=i;
+  const Near pick=nearby[tileN-1-best];if(!Backstage::ask(tasks[pick.task].key))break;
+  nearby[tileN-1-best]=nearby[tileN-due];--due;
+ }
+ if(!due)for(int k=0;k<soonN;k++){int best=k;for(int i=k+1;i<soonN;i++)if(soon[i].away<soon[best].away)best=i;Near t=soon[k];soon[k]=soon[best];soon[best]=t;if(!Backstage::ask(soon[k].task))break;}
+ due=soonN=0;if(nearN)parallel(nearN,1,acquireSome);
+ nearN=0;if(bytes>peak)peak=bytes;return true;
 }
 }

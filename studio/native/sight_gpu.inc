@@ -38,8 +38,8 @@ static bool prepare(){
 static void collectReady(){
  while(count){
   auto& p=ring[head];if(made-p.made<U(late))return;U state=waitSync(p.fence,0,0);if(state!=0x911a&&state!=0x911c)return;
-  deleteSync(p.fence);p.fence=nullptr;Grid& g=grids[p.channel];float* keep=g.far;g=p.view;g.far=keep;
-  BindBuffer(0x90d2,p.buffer);readBuffer(0x90d2,0,size_t(g.w)*g.h*8,g.far);BindBuffer(0x90d2,0);g.ready=true;
+  deleteSync(p.fence);p.fence=nullptr;Grid& g=grids[p.channel];float* keep=g.far;float* wide=g.wide;g=p.view;g.far=keep;g.wide=wide;
+  BindBuffer(0x90d2,p.buffer);readBuffer(0x90d2,0,size_t(g.w)*g.h*8,g.far);BindBuffer(0x90d2,0);widen(g);g.ready=true;
   head=(head+1)%6;--count;
  }
 }
@@ -52,7 +52,7 @@ static void sum(Camera c,int width,int height,int channel){
  BindFramebuffer(FB,0);UseProgram(program06);ActiveTexture(T0+2);BindTexture(TEX,zTex);BindSampler(2,0);
  Uniform1ui(uAcross,U(w));Uniform1ui(uDown,U(h));Uniform1ui(uWide,U(width));Uniform1ui(uHigh,U(height));
  BindBufferBase(0x90d2,0,p.buffer);DispatchCompute(U(w+7)/8,U(h+7)/8,1);MemoryBarrier(0x200);BindBufferBase(0x90d2,0,0);
- p.fence=fenceSync(0x9117,0);p.view={nullptr,w,h,c.eye,c.dir,c.right,c.up,c.tanHalfY*c.aspect,c.tanHalfY,false};p.channel=channel;p.made=made;++count;
+ p.fence=fenceSync(0x9117,0);p.view={nullptr,nullptr,w,h,c.eye,c.dir,c.right,c.up,c.tanHalfY*c.aspect,c.tanHalfY,false};p.channel=channel;p.made=made;++count;
  BindTexture(TEX,0);BindFramebuffer(FB,frameFbo);
 }
 }

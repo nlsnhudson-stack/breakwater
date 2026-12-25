@@ -181,8 +181,16 @@ float hash(vec2 p){
  vec3 q=fract(p.xyx*vec3(.1031,.11369,.13787));
  q+=dot(q,q.yzx+19.19);return fract((q.x+q.y)*q.z);
 }
+#ifdef ROOF_AT
+// The same field of chance numbers, kept as a picture: one look instead of
+// working out four corners each time.
+layout(binding=14) uniform sampler2D grainMap;
+#endif
 float noise(vec2 p){
  vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);
+#ifdef ROOF_AT
+ return textureLod(grainMap,(i+f+.5)*(1./512.),0.).r;
+#endif
  return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+vec2(1)),f.x),f.y);
 }
 float sq(float a){return a*a;}
@@ -2838,6 +2846,19 @@ static bool setupTargets(){
  TexParameteri(TEX,0x2800,0x2601);TexParameteri(TEX,0x2801,0x2601);
  TexImage2D(TEX,0,0x822e,384,384,0,0x1903,FLOAT32,noiseMap);
  dealloc(noiseMap);
+ if(mapMode){
+  constexpr int N=512;auto field=(unsigned short*)alloc(N*N*2);
+  // Exactly the shader's own numbers around the middle of the map, so what
+  // each part of town is paved with does not change.
+  for(int j=0;j<N;j++)for(int i=0;i<N;i++){
+   const float x=float(i<N/2?i:i-N),y=float(j<N/2?j:j-N),a=fract(x*.1031f),b=fract(y*.11369f),c=fract(x*.13787f);
+   const float v=a*(b+19.19f)+b*(c+19.19f)+c*(a+19.19f);
+   field[j*N+i]=(unsigned short)(65535.f*fract(((a+v)+(b+v))*(c+v)));
+  }
+  static U grain;GenTextures(1,&grain);ActiveTexture(T0+14);BindTexture(TEX,grain);
+  TexParameteri(TEX,0x2800,0x2601);TexParameteri(TEX,0x2801,0x2601);
+  TexImage2D(TEX,0,0x822a,N,N,0,0x1903,0x1403,field);dealloc(field);
+ }
  GenSamplers(1,&rawSun);
  SamplerParameteri(rawSun,0x2800,0x2600);SamplerParameteri(rawSun,0x2801,0x2600);
  SamplerParameteri(rawSun,0x2802,0x812f);SamplerParameteri(rawSun,0x2803,0x812f);
@@ -3561,7 +3582,8 @@ void frame(Camera cam,int width,int height,Draw*list,int count,Puff*events,int n
  // Set back by a hair: of two faces in one place the first still shows.
  static int painted=-1;if(painted<0)painted=opt("--no-depth-first")!=nullptr;
  if(mapMode&&list==::visible&&!painted){
-  const int near=Visibility06::shadowEnd<count?Visibility06::shadowEnd:count;
+  // From the air whole districts stand behind one another, so all of it goes first.
+  const int near=cam.eye.y>45||Visibility06::shadowEnd>count?count:Visibility06::shadowEnd;
   if(near>0){
    DrawBuffer(0);Enable(OFFSET);PolygonOffset(0,-2);UseProgram(eyeProgram);BindVertexArray(activeVao);
    DrawElementsInstanced(TRIS,18,0x1401,nullptr,near);

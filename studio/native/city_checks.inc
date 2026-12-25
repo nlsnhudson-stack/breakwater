@@ -20,7 +20,8 @@ static void report(const char* name,Times& t,float least){
 static Times times;
  
 // As in play: the processor prepares one frame while the last is drawn.
-static void shown(Camera c){double t=now();render(c,false,0,0);chose+=now()-t;SwapBuffers(dc);double n=now();times.add(n-(last?last:t));drew+=n-(last?last:t);last=n;}
+static Camera seenFrom;static void passes(const char* name){if(!opt("--passes"))return;for(int k=0;k<4;k++)render(seenFrom,false,0,0),SwapBuffers(dc);Render::Passes::on=true;for(int f=0;f<16;f++){render(seenFrom,false,0,0);SwapBuffers(dc);}Render::Passes::on=false;Render::Passes::report(name);}
+static void shown(Camera c){seenFrom=c;double t=now();render(c,false,0,0);chose+=now()-t;SwapBuffers(dc);double n=now();times.add(n-(last?last:t));drew+=n-(last?last:t);last=n;}
 static void warm(Camera c){last=0;for(int k=0;k<4;k++)render(c,false,0,0),SwapBuffers(dc);glFinish();}
 // Standing on the pavement outside a building.
 static V outside(U i,V* facing=nullptr){
@@ -37,13 +38,18 @@ static void run(){
  logline("CITY map=%s rows=%d reach=%.0f",worldName,nbox,World::reach);
  user.mode=0;clearWorld();visitStreet();consume();const int n=buildings(list,24);
  if(n<2){logline("CITY FAIL no buildings");return;}
+ if(opt("--passes-only")){
+  const V m=streetOrigin+World::middle;V out,p=outside(list[n/2],&out);seenFrom=look(p,p+V{out.z,0,-out.x}*10.f);seenFrom.tanHalfY=.6f;passes("on foot");
+  for(float high=60;high<1000;high*=3.9f){char name[32];sprintf(name,"flying at %.0f m",high);seenFrom=look(m+V{-10,high,20},m+V{0,high-2.6f-high*.003f,18});seenFrom.tanHalfY=.6f;passes(name);}
+  return;
+ }
  // On foot, looking both ways along the street and at the house.
  for(int i=0;i<n;i++){
   V out,p=outside(list[i],&out),along{out.z,0,-out.x};
   const V to[]={along,-along,-out};
   for(int k=0;k<3;k++){Camera c=look(p,p+to[k]*10.f);c.tanHalfY=.6f;warm(c);for(int f=0;f<12;f++)shown(c);if(pictures&&i==n/2&&k<2)BellQA::frame(c,k?"city-street-b":"city-street");}
  }
- report("on foot",times,60);
+ report("on foot",times,60);passes("on foot");
  // At the wheel, 25 m/s down a street, with the town running.
  for(int i=0;i<3;i++){
   V out,p=outside(list[n/6+i*n/3],&out),along{out.z,0,-out.x};p+=out*4.f;p.y=2.4f;
@@ -54,7 +60,7 @@ static void run(){
  const float heights[]={60.f,250.f,900.f};for(float high:heights){
   char name[32];sprintf(name,"flying at %.0f m",high);
   for(int f=0;f<200;f++){V at=streetOrigin+World::middle+V{-160+f*1.5f,high,60-f*.4f};if(!f)warm(look(at,at+V{10,-3,-2}));user.eye=at;Camera c=look(at,at+V{10,-2.6f-high*.003f,-2});c.tanHalfY=.6f;shown(c);if(pictures&&f==100)BellQA::frame(c,high<100?"city-low":high<500?"city-air":"city-high");}
-  report(name,times,60);
+  report(name,times,60);seenFrom=look(streetOrigin+World::middle+V{-10,high,20},streetOrigin+World::middle+V{0,high-2.6f-high*.003f,18});seenFrom.tanHalfY=.6f;passes(name);
  }
  // Break a building at each end of the town. The first must still be broken
  // after a visit to the second, and both after a save.

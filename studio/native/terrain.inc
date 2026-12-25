@@ -32,6 +32,22 @@ struct Layer {int source,head;float left,front,right,back;};
 static Phys::Pool<Span> spans;
 static Phys::Pool<Layer> layers;
 static bool indexDirty06;
+// Consecutive spans follow the quarter-metre cutting grid. Refit coarse
+// runs once on the owner thread before launching contact workers, keeping
+// the original narrow-phase visitation order and therefore replay results.
+struct PatchRun06 {int begin,end;float x,z,X,Z;};
+struct PatchRange06 {int begin,end;};
+static Phys::Pool<PatchRun06> runs06;
+static Phys::Pool<PatchRange06> ranges06;
+// The spans of one layer which can reach a box, in their own order.
+template<class F>static void near06(int j,V p,V h,F fn){
+ if(indexDirty06||j>=ranges06.n){for(int k=layers[j].head;k>=0;k=spans[k].next)fn(spans[k]);return;}
+ const auto range=ranges06[j];
+ for(int i=range.begin;i<range.end;i++){
+  const auto& q=runs06[i];if(p.x-h.x>q.X||p.x+h.x<q.x||p.z-h.z>q.Z||p.z+h.z<q.z)continue;
+  for(int k=q.begin;k!=q.end;k=spans[k].next)fn(spans[k]);
+ }
+}
 static bool contains(const Span& a,V p){return p.x>=a.x&&p.x<a.X&&p.z>=a.z&&p.z<a.Z;}
 static V center(const Span& a){return {(a.x+a.X)*.5f,(a.top+a.bottom)*.5f,(a.z+a.Z)*.5f};}
 static V half(const Span& a){return {(a.X-a.x)*.5f,(a.top-a.bottom)*.5f,(a.Z-a.z)*.5f};}
@@ -111,9 +127,7 @@ float floor(V p,float down,float current){
  if(!layers.n)return current;
  for(int j=0;j<layers.n;j++){
   auto& l=layers[j];if(!region(l,p,{}))continue;
-  for(int k=l.head;k>=0;k=spans[k].next){
-   auto& a=spans[k];if(a.top>current&&a.top<=p.y+.0001f&&a.top>=p.y-down&&contains(a,p))current=a.top;
-  }
+  near06(j,p,{},[&](const Span& a){if(a.top>current&&a.top<=p.y+.0001f&&a.top>=p.y-down&&contains(a,p))current=a.top;});
  }
  return current;
 }
@@ -121,10 +135,9 @@ bool overlap(V p,V h){
  if(!layers.n)return false;
  for(int j=0;j<layers.n;j++){
   auto& l=layers[j];if(!region(l,p,h))continue;
-  for(int k=l.head;k>=0;k=spans[k].next){
-   auto& a=spans[k];
-   if(p.y-h.y+.001f<a.top&&p.y+h.y-.001f>a.bottom&&p.x-h.x+.001f<a.X&&p.x+h.x-.001f>a.x&&p.z-h.z+.001f<a.Z&&p.z+h.z-.001f>a.z)return true;
-  }
+  bool found=false;
+  near06(j,p,h,[&](const Span& a){found=found||(p.y-h.y+.001f<a.top&&p.y+h.y-.001f>a.bottom&&p.x-h.x+.001f<a.X&&p.x+h.x-.001f>a.x&&p.z-h.z+.001f<a.Z&&p.z+h.z-.001f>a.z);});
+  if(found)return true;
  }
  return false;
 }
@@ -134,21 +147,20 @@ bool ray(V o,V d,float& distance,V& normal){
  for(int j=0;j<layers.n;j++){
   auto& l=layers[j];V e=d*(distance*.5f);
   if(!region(l,o+e,Phys::mag(e)))continue;
-  for(int k=l.head;k>=0;k=spans[k].next){
-   auto& a=spans[k];
+  near06(j,o+e,Phys::mag(e)+V{.01f,0,.01f},[&](const Span& a){
    // A ray parallel to a retained edge belongs to its positive-side span,
    // matching contains() in floor and the contact sampler exactly.
-   if(ab(d.x)<1.e-7f&&(o.x<a.x||o.x>=a.X))continue;
-   if(ab(d.z)<1.e-7f&&(o.z<a.z||o.z>=a.Z))continue;
+   if(ab(d.x)<1.e-7f&&(o.x<a.x||o.x>=a.X))return;
+   if(ab(d.z)<1.e-7f&&(o.z<a.z||o.z>=a.Z))return;
    if(ab(d.x)<1.e-7f&&ab(d.z)<1.e-7f){
-    if(ab(d.y)<1.e-7f)continue;
+    if(ab(d.y)<1.e-7f)return;
     float lo=d.y<0?a.top:a.bottom,hi=d.y<0?a.bottom:a.top;
     float entry=(lo-o.y)/d.y;
     if((hi-o.y)/d.y>=0&&entry<distance){
      distance=mx(entry,0);normal={0,d.y<0?1.f:-1.f,0};found=true;
     }
    }else if(rayBox(o,d,center(a),half(a),distance,normal))found=true;
-  }
+  });
  }
  return found;
 }

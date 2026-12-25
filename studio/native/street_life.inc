@@ -33,14 +33,22 @@ constexpr int span=303,room=400;constexpr float nearby=190;
 static Stretch town[room];static int towns,looks;static V stood{1e9f,0,0};
 struct Due {int walk,side,part;float away;};
 static Due due[room];static int dues;
-static Stretch fresh[8];
+static Stretch fresh[8];static float felt[8][span+1];static B firm[8][span+1];
+static void feel(int from,int end){
+ for(int m=from;m<end;m++){
+  const int k=m/(span+1),i=m%(span+1);const Stretch& s=fresh[k];const auto& w=World::walks[s.walk];const V d=w.b-w.a;const float l=len(d);const V f=d/l,out={-f.z*.36f,0,f.x*.36f};
+  const float skip=s.side>0?14.f:0.f;const V start=streetOrigin+w.a+out*float(s.side)+f*skip;const int steps=int((l-skip)/.3f),a=s.part*span,b=mn(steps,a+span);
+  if(a+i>b){firm[k][i]=0;continue;}
+  V q=start+f*(.3f*(a+i));q.y=floorY({q.x,.49f,q.z},.53f);felt[k][i]=q.y;firm[k][i]=a+i<b&&q.y>.07f&&q.y<.22f&&clear(q);
+ }
+}
 static void survey(int from,int end){
  for(int k=from;k<end;k++){
   Stretch& s=fresh[k];auto& w=World::walks[s.walk];V d=w.b-w.a;float l=len(d);V f=d/l,out={-f.z*.36f,0,f.x*.36f};
   const float skip=s.side>0?14.f:0.f;const V start=streetOrigin+w.a+out*float(s.side)+f*skip;const int steps=int((l-skip)/.3f);
   const int a=s.part*span,b=mn(steps,a+span);int begin=-1;float last=0;
   for(int j=a;j<=b;++j){
-   V q=start+f*(.3f*j);q.y=floorY({q.x,.49f,q.z},.53f);const bool ok=j<b&&q.y>.07f&&q.y<.22f&&clear(q);
+   V q=start+f*(.3f*j);q.y=felt[k][j-a];const bool ok=firm[k][j-a];
    if(begin>=0&&(!ok||ab(last-q.y)>.095f||j-begin>=101)){
     if(j-begin>=19&&s.n<8){V u=start+f*(.3f*(begin+1)),v=start+f*(.3f*(j-2));u.y=v.y=last;s.r[s.n++]={u,v,f,0,Phys::mix(U(s.walk*7+202+(s.side>0?5003:0)+j))};}
     begin=-1;
@@ -68,12 +76,12 @@ static void around(V eye){
    }
   }
  }
- const int now=mn(dues,8);if(!now)return;
+ const int now=mn(dues,2);if(!now)return;
  for(int k=0;k<now;k++){
   int best=0;for(int j=1;j<dues;j++)if(due[j].away<due[best].away)best=j;
   fresh[k]={due[best].walk,due[best].side,due[best].part,0,looks,{}};due[best]=due[--dues];
  }
- parallel(now,1,survey);
+ parallel(now*(span+1),8,feel);survey(0,now);
  for(int k=0;k<now;k++){
   int to=towns;if(towns<room)++towns;else{to=0;for(int j=1;j<room;j++)if(town[j].used<town[to].used)to=j;}
   town[to]=fresh[k];

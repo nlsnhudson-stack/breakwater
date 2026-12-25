@@ -262,7 +262,7 @@ static void gather(){
  bool underground=portalCull&&merseyMode&&!Live::numEdits&&camera.eye.y< -2.8f&&camera.eye.y> -7.4f&&
   ab(camera.eye.x+302.f)<9.8f&&ab(camera.eye.z-merseyOrigin.z-240)<2150;
  Sight::begin(view.channel);
- StreetPages::trim();++StreetPages::stamp;taskN=0;Stream06::detailedTiles=Stream06::silhouetteTiles=0;
+ StreetPages::Backstage::take();StreetPages::trim();++StreetPages::stamp;taskN=0;Stream06::detailedTiles=Stream06::silhouetteTiles=0;
  float scale=view.focal*1.16f;
  if(candidateRoom<tileN){candidateRoom=tileN;candidates=make<Candidate>(tileN);}
  candidateN=0;

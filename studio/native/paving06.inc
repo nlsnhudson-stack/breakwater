@@ -47,13 +47,6 @@ static float press06(V before,V p,float strength,float load,int mode){
  if(changed){indexDirty06=true;creaseAll(before,path,depth,0);}return changed?.0015f:0;
 }
 
-// Consecutive spans follow the quarter-metre cutting grid. Refit coarse
-// runs once on the owner thread before launching contact workers, keeping
-// the original narrow-phase visitation order and therefore replay results.
-struct PatchRun06 {int begin,end;float x,z,X,Z;};
-struct PatchRange06 {int begin,end;};
-static Phys::Pool<PatchRun06> runs06;
-static Phys::Pool<PatchRange06> ranges06;
 static void reindex06(){
  if(!indexDirty06)return;
  runs06.n=ranges06.n=0;

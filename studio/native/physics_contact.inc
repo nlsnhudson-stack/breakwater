@@ -458,10 +458,10 @@ void tick(float dt){
  lap(0);
  if(mapMode){Mound::step();Mound::review();}
  lap(5);
- if(moving==0||dt<=0)return;
  #ifdef STREET_KIT
  Terrain::reindex06();
  #endif
+ if(moving==0||dt<=0)return;
  delta=dt;int count=live06.n;
  answers.need(bodies.n);answers.n=bodies.n;
  Broadphase::cached=moving>=1800&&parts.n<=524288;
