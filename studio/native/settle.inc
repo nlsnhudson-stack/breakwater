@@ -119,9 +119,9 @@ void main(){
  vec3 apart=abs(round_-mean)-.62*max(spread,rough*1.5);
  float same=1.-smoothstep(.004,.03,max(apart.x,.7*max(apart.y,apart.z)));
  held=mix(held,past,same*mix(1.,.72,moving));
- float rate=mix(.09,mix(max(.022,1./(13.+how.z)),.10,moving),same);if(mover)rate=.12;
+ float rate=mix(.09,mix(max(.035,1./(13.+how.z)),.10,moving),same);if(mover)rate=.12;
  result=vec4(max(vec3(0.),join(mix(held,now,rate))),z);
- vec4 before=textureLod(keptShade,from,0.);float step_=mover?.3:max(rate,.03);
+ vec4 before=textureLod(keptShade,from,0.);float step_=mover?.3:rate;
  shading=mix(before,fall,step_);
 }
 )LONDON";
