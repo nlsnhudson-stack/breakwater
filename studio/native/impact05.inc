@@ -164,6 +164,9 @@ static bool groundStrike(State& a,V prev,V& next,float dt){
   a.v+=impulse;a.omega+=cross(c.arm,impulse)*invI;
  }
  a.omega=limit(a.omega,3.4f);
+ // A wing that digs in turns the wreck over. It crumples as it does so, and
+ // the longer the aircraft the less of that comes back as a bounce.
+ if(mapMode){const float most=mx(1.7f,60/l);if(a.v.y>most){a.omega=a.omega*(.5f+.5f*most/a.v.y);a.v.y=most;}}
  if(fresh&&strike>14&&q.z.y>.5f&&!hit.k){
   float axial=mx(0,dot(a.impactV,-q.z));
   float stroke=l*.161f*clamp((axial-9)/60,0,1)*clamp(-a.impactV.y/30,0,1);

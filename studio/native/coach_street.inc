@@ -538,6 +538,7 @@ static int drawType(U kind){
  if(!cars[id].vao)uploadModel(id);
  return id;
 }
+static void farMeshes();
 static void init(){
  using namespace Render::GPU;
  for(auto& t:fleet)uploadModel(streetType(t.kind));
@@ -546,6 +547,7 @@ static void init(){
   if(Cars06::drawn)for(int i=Cars06::merseyModels;i<Cars06::merseyModels+Cars06::maxMade;i++)if(Cars06::known[i])uploadModel(18+i);
   for(int i=Cars06::merseyModels;i<Cars06::merseySlots;i++)Cells::prepare(18+i);
  }
+ if(mapMode)farMeshes();
  BindVertexArray(0);BindBuffer(ARRAY,0);
 }
 } // Street

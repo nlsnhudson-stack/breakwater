@@ -9,6 +9,7 @@ struct History {
  float engine,mount[4],seam[24];
 };
 static History past[Coach::modelCount];
+static void forget(int type){if(past[type].cuts||past[type].hash||past[type].off)past[type]={};}
 // Bell has one destructible shell per model. London reuses its immutable
 // sources but owns separate cut pieces and stresses. Journal the owner,
 // since a replay can cross districts without visiting the original map.

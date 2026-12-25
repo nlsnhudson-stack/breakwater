@@ -3351,6 +3351,7 @@ static void renderSparks(){
  }
  Disable(BLEND);
 }
+#include "beams.inc"
 } // GPU
 #include "street_light.inc"
 #include "lamp_shadow.inc"
@@ -3373,6 +3374,7 @@ bool init(){
  if(!(effectProgram=program("impacts",burstVS,burstFS)))return false;
  if(mapMode&&(!(Settle::shader=program("steady picture",screenVS,Settle::text))||!(Settle::moveProgram=program("movement",Settle::moveVS,Settle::moveFS))))return false;
  if(mapMode&&!(dustProgram=program("dust",screenVS,layFS)))return false;
+ if(mapMode&&!beamSetup())return false;
  if(!(finishProgram=program("film",screenVS,finishFS)))return false;
  // Leave the original film pass available on a shader compile failure.
  scatterProgram=program("London scatter",screenVS,scatterFS);
@@ -3686,6 +3688,7 @@ void frame(Camera cam,int width,int height,Draw*list,int count,Puff*events,int n
   BufferData(ARRAY,sizeof(Burst),&warm,STREAM);
   DrawArraysInstanced(TRIS,0,300,1);Disable(BLEND);
  }
+ renderBeams();
  renderBursts(cam,simTime,width,height);
  if(damageHook&&Settle::on())damageHook(cam,viewLeft?1:0,width,height);
  Settle::resolve(cam,viewLeft?1:0,width,height);

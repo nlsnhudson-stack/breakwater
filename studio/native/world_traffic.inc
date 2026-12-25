@@ -23,6 +23,7 @@ constexpr U heavy=9;
 static bool big(U i){const U d=World::parked[i].design;return d<U(merseyModels+maxMade)&&MapVehicles::length(int(d))>3.4f;}
 // A bus waits in a bus bay and a lorry in a lorry bay.
 static bool omnibus(int d){d=d>=0&&d<merseyModels+maxMade?modelBase[d]:0;return d>=DoubleDeck&&d<=CoachBus;}
+static void settle();static bool vast();
 static void assign(){
  if(assigned)return;
  assigned=true;for(int& r:role)r=Free;
@@ -38,6 +39,7 @@ static void assign(){
   if(at<0)++unplaced;else role[at]=int(i);
  }
  if(World::rails.trains)Rail::assign(role);
+ if(vast()){logline("WORLD places to park=%u",World::head.parked);return;} // see traffic_flow.inc
  for(int s=merseyModels;s<merseySlots&&moving<int(World::head.traffic);s++){
   if(role[s]!=Free||(slotModel[s]==s))continue;
   // Every fifth one on the road is a made vehicle, if any are for traffic.
@@ -83,7 +85,8 @@ static int follow(int lane,U pick){
 }
 static U choice(int slot,int lane,float stride){return HighStreet::hash(U(slot)*7919u+U(lane)*104729u+U(stride*.1f))%6u%3u;}
 static void place(int slot,Actors::State& a){
- assign();a={};a.sign=1;a.parked=true;
+ assign();if(!slot&&vast())settle();
+ a={};a.sign=1;a.parked=true;
  int r=role[slot];
  if(Rail::mine(r)){a.committed=a.moving=true;a.p=streetOrigin+V{0,-500,0};a.dir={1,0,0};return;}
  if(r>=0){
@@ -245,6 +248,9 @@ static void lamps(){
  }
 }
 static float reach(int slot){return Coach::Street::plan(merseyFirst+slot).l;}
+}
+#include "traffic_flow.inc"
+namespace WorldTraffic {
 static void step(float dt){
  using namespace Actors;
  if(!World::head.lanes)return;
@@ -254,7 +260,7 @@ static void step(float dt){
  if(!busy)busy=(U(*)[32])alloc(size_t(junctions+1)*sizeof busy[0]);
  for(int i=0;i<holds;i++)memset(busy[held[i]],0,sizeof busy[0]);
  holds=0;
- company();kerbside();
+ if(vast()){flowing(dt);neighbours();}else{company();kerbside();}
  int cars[merseySlots],n=0,still[merseySlots],stills=0;
  for(int s=0;s<merseySlots;s++){
   auto& a=states[nRoad+s];
@@ -333,6 +339,7 @@ static void step(float dt){
    float to=o.light==a.light?o.t-a.t:int(o.light)==next?left+o.t:-1;
    if(to>0||(to==0&&cars[j]>slot))limit(to-car.l-reach(cars[j])-(lane.speed<4||World::lanes[o.light].speed<4?.2f+.5f*mx(car.l,reach(cars[j])):0.f),2,cars[j]);
   }
+  if(vast()&&role[slot]<=Moving&&!paused){const float g=ahead(Moving-role[slot],next,left);if(g<1e8f)limit(g,2,-3);}
   // Look along the lane, not along a body that is leaning to pull out.
   V along=sample(a.light,a.t).f,side={-along.z,0,along.x},line=a.p-side*a.panic;float pull=0;
   auto obstacle=[&](V q,V f,float l,float w,int other){

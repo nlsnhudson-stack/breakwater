@@ -239,6 +239,7 @@ void pointCamera(Camera cam,bool cursor,bool vehicles=false,const Flight::State*
  aimPoint=cam.eye+aimDir*aimDist;aimSource=aimRow==-2?Phys::raySource:aimRow;focusOwner=aimSource>=0?int(boxes[aimSource].group/100):0;
 }
 #include "fire06.inc"
+namespace WorldTraffic {static void attend(V,float);static void rewind();static bool write(H);static bool read(H,const char*);static bool vast();}
 namespace CarCuts {static void reset();static void sever(int,V,V,float,U);}
 namespace HavenLife {static void reset();static void rideTick();}
 namespace LondonPassengers {static void step();static void draw();static void reset();}
@@ -292,6 +293,7 @@ int execute(Command cmd,bool remember){
   if(drag>0&&remember){edits[numEdits++]=cmd;user.v*=clamp(1-drag,.4f,1);}
   return drag>0;
  }
+ if(mapMode&&!cmd.id&&cmd.strength>.25f)WorldTraffic::attend(cmd.p,mn(16,1.5f+2.6f*cmd.strength));
  if(cmd.id==-7)n=Flight::airportHit(cmd.p,cmd.strength);
  else if(cmd.id==-6)n=Sleigh::hit(cmd.p,cmd.d,cmd.strength);
  else if(cmd.id<=-100)n=Actors::trafficHit(-100-cmd.id,cmd.p,cmd.strength,streetMode&&(cmd.mode==1||cmd.mode==2),streetMode&&cmd.mode==1);
@@ -356,7 +358,7 @@ void save(){
  Record data={0x42574338,mapIdentity(),U(numEdits),U(simTick),user,stateHash(),guest,int(split),int(passengerCar)};
  auto files=saveNames();const char *tmp=files.tmp,*bin=files.bin,*bak=files.bak;
  H f=openf(tmp,true);
- bool ok=valid(f)&&put(f,&data,sizeof data)&&put(f,edits,numEdits*sizeof(Command))&&Flight::writeState(f)&&motorWrite(f)&&Holiday::write(f)&&Fire06::write(f)&&People::write(f)&&Marine::write(f)&&FlushFileBuffers(f);
+ bool ok=valid(f)&&put(f,&data,sizeof data)&&put(f,edits,numEdits*sizeof(Command))&&Flight::writeState(f)&&motorWrite(f)&&Holiday::write(f)&&Fire06::write(f)&&People::write(f)&&(!mapMode||WorldTraffic::write(f))&&Marine::write(f)&&FlushFileBuffers(f);
  closef(f);
  if(ok)ok=Save06::appendFooter(tmp);
  if(ok)ok=Save06::install(tmp,bin,bak);
@@ -385,7 +387,7 @@ void replayStart(bool load,bool fast){
     )&&data.count<=U(maxEdits())&&data.ticks<6048000&&
     get(f,temp,data.count*sizeof(Command))&&
     Flight::readState(f,data.tag==0x42574336)&&motorRead(f)&&Holiday::read(f)&&
-    (data.tag!=0x42574338||(Fire06::readPending(f)&&People::read(f,path)&&Marine::read(f,path)));
+    (data.tag!=0x42574338||(Fire06::readPending(f)&&People::read(f,path)&&(!mapMode||WorldTraffic::read(f,path))&&Marine::read(f,path)));
    closef(f);
    for(U i=0;ok&&i<data.count;i++){
     auto& e=temp[i];
@@ -421,7 +423,7 @@ void replayStart(bool load,bool fast){
  if(!load){Marine::checkpoint=Marine::fleet;People::remember();Flight::remember();motorRemember();Holiday::remember();Fire06::clearPending();}else Holiday::reset(false);
  guestDestination=data.guest;dualDestination=data.dual;rideDestination=data.riding;
  destination=data.user;expected=data.digest;stopTick=data.ticks;replayIndex=0;
- clearWorld(true);replay=true;score=fast?1:0;if(load)user=destination;
+ clearWorld(true);if(mapMode)WorldTraffic::rewind();replay=true;score=fast?1:0;if(load)user=destination;
  if(!fast&&numEdits){user.mode=0;user.v=0;}
  feedbackUntil=0;Tape::begin(load,fast);
 }

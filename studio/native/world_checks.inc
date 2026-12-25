@@ -65,6 +65,7 @@ static float mapOverlap(const Actors::State& a,U ka,const Actors::State& b,U kb)
  return least;
 }
 static void mapTraffic(){
+ if(WorldTraffic::vast())return; // see traffic_checks.inc
  using namespace Actors;
  user.mode=0;user.eye=local({0,60,0});
  int first=nRoad,last=nRoad+streetCars,cars=0;
@@ -246,7 +247,7 @@ static void mapCrash(){
   if(only>=0&&i!=only)continue;auto& r=runs[i];if(!offered(r.model))continue;
   user.mode=0;clearWorld();visitStreet();consume();launch06(0,r.model,false);auto& a=plane;V f=forward(r.yaw,r.pitch),right=norm(cross(f,V{0,1,0})),goal=streetOrigin+r.at+right*r.side;if(i>=23)goal.y+=level({goal.x,200,goal.z},300);
   a.p=goal-f*((r.back>0?r.back:speed(r.model)*r.ratio*1.6f+20)+length(r.model)*.5f);a.yaw=r.yaw;a.pitch=r.pitch;a.bank=r.bank;a.v=f*(speed(r.model)*r.ratio);a.gear=a.gearDown=0;a.throttle=.8f;
-  Plough::tunnelMass=Plough::tunnelSize=0;int hit=-1;float rose=0,gap=-1;V high{};double total=0,worst=0,first=0;float last=0;V where{},went=f;float was=0;const int edits=numEdits;int at=0;
+  Plough::tunnelMass=Plough::tunnelSize=0;int hit=-1;float rose=0,hop=0,gap=-1;V high{};double total=0,worst=0,first=0;float last=0;V where{},went=f;float was=0;const int edits=numEdits;int at=0;
   auto photo=[&](int k){if(!shots)return;Phys::blend=1;V c=where+went*(k>60?14.f:4.f);const float w=mx(span(r.model),40)*(k>200?1.5f:1.15f);const float face=opt("--crash-back")?-1.f:1.f;Camera v=look(c-right*w*(r.side>0?-.95f:.95f)-went*(w*.75f*face)+V{0,w*.35f,0},c-V{0,k>200?w*.35f:0.f,0});v.tanHalfY=.62f;sprintf(name,"crash-%s-%03d",r.name,k);BellQA::frame(v,name);};
   for(int k=0;k<620&&(hit<0||at<420);k++){
    if(hit<0){last=was=len(a.v);where=a.p;went=norm(a.v);}user.mode=0;Flight::view(0);
@@ -255,7 +256,7 @@ static void mapCrash(){
    if(hit<0)continue;
    if(hit==k){V n;gap=14;const V nose=where+went*-Plough::tip(r.model);if(!Live::ray(nose-went*6.f,went,gap,n,&a))gap=26;gap-=6;}
    // Rising with hardly any way on it is climbing the wall.
-   if(hit==k)rose=0,high=a.p;else if(k-hit<400){const V d=a.p-high;if(d.y>0&&d.y>(mx(0,went.y)+.5f)*__builtin_sqrtf(d.x*d.x+d.z*d.z))rose+=d.y;high=a.p;}
+   if(hit==k)rose=hop=0,high=a.p;else if(k-hit<400){const V d=a.p-high;if(d.y>0&&d.y>(mx(0,went.y)+.5f)*__builtin_sqrtf(d.x*d.x+d.z*d.z)){if(a.impactTick&&a.p.y<Flight::length(a.model)*.5f+6)hop+=d.y;else rose+=d.y;}high=a.p;}
    if(opt("--crash-view")&&(k-hit==1||k-hit==15||k-hit==45||k-hit==120||k-hit==300)){Phys::blend=1;user.mode=0;Camera c=Flight::view(0);char label[60];sprintf(label,"%s-view%03d",r.name,k-hit);frame(c,label);
     if(k-hit==1){const float w=mx(9.f,span(r.model)*.3f);const V nose=where+went*-Plough::tip(r.model);Camera s=look(nose+right*w+V{0,w*.25f,0},nose);s.tanHalfY=.6f;sprintf(label,"%s-nose",r.name);frame(s,label);}eventCount=0;}
    {const float v=len(a.v);if(k-hit<60&&!a.impactTick)jerk[i]=mx(jerk[i],(last-v)/mx(30,was));last=v;}
@@ -267,10 +268,10 @@ static void mapCrash(){
   }
   logline("CRASH %s hit=%d edits=%d first second %.2f ms, all %.2f ms, worst %.1f ms, hardest %.2f",r.name,hit,numEdits-edits,first/60,total/mx(1,at),worst,jerk[i]);cost[i]=float(worst);
   logline("CRASH %s building density %.2f t/m3 over %.0f m3",r.name,Plough::tunnelMass/mx(1,Plough::tunnelSize),Plough::tunnelSize);
-  logline("CRASH %s nose to wall at the hit %.2f m, one tick of flight %.2f m, climbed the wall %.2f m",r.name,gap,was/60,rose);
+  logline("CRASH %s nose to wall at the hit %.2f m, one tick of flight %.2f m, climbed the wall %.2f m, rolled or bounced up %.2f m",r.name,gap,was/60,rose,hop);
   // Nothing stops an aircraft dead, and no crash holds the game up.
   if(!shots){check(hit>=0,"The aircraft reaches the building");check(jerk[i]<.34f||jerk[i]*mx(30,was)<11,"No building is a brick wall"); // a crawl may simply come to rest
-   check(cost[i]<70,"A crash keeps the game moving");check(rose<1.5f,"No aircraft climbs the building it hits");}
+   check(cost[i]<70,"A crash keeps the game moving");check(rose<1.5f,"No aircraft climbs the building it hits");check(hop<3.2f,"No wreck bounces off the ground");}
   if(!shots&&(i==0||only>=0)){U hash=stateHash();const int ticks=simTick,count=numEdits;save();replayStart(true,true);const bool began=replay;for(int j=0;j<=ticks+1&&replay;j++){tick();eventCount=0;}logline("CRASH %s replay began=%d same=%d edits=%d/%d",r.name,began,hash==stateHash(),count,numEdits);check(began&&hash==stateHash(),"A crash plays back the same");}
  }
  if(only<0){check(reach[1]>reach[0]&&reach[0]>reach[3],"A heavier aircraft goes further in");check(reach[2]>reach[0]&&reach[0]>reach[17],"A faster aircraft goes further in");}
@@ -582,4 +583,5 @@ static void mapCars(){
  logline("MAP CARS %s errors=%d",errors?"FAIL":"PASS",errors);
 }
 #include "dent_checks.inc"
+#include "traffic_checks.inc"
 }

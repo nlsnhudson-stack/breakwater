@@ -44,9 +44,8 @@ static void streetSetup(){
   t.response*=i==5?1.46f:i==8?1.18f:1.33f;t.lock*=i==8?1.09f:1.14f;
  }
 }
-static void merseySetup(){
- streetSetup();
- for(int slot=0;slot<Cars06::merseySlots;slot++){
+static void respec(int slot){
+ {
   int mesh=Cars06::merseyFirst+slot;
   auto& plan=Coach::Street::plan(mesh);
   auto& tune=Coach::Street::merseyTune(mesh);
@@ -58,6 +57,7 @@ static void merseySetup(){
   if(Cars06::drawn){float k=Cars06::steer[Cars06::model(mesh)];if(k>0)t.lock*=k;}
  }
 }
+static void merseySetup(){streetSetup();for(int slot=0;slot<Cars06::merseySlots;slot++)respec(slot);}
 static float smooth(float a,float b,float x){float t=clamp((x-a)/(b-a),0,1);return t*t*(3-2*t);}
 static float approach(float x,float y,float step){return x+clamp(y-x,-step,step);}
 static float tyre(float angle,float cap,float stiffness){
@@ -1143,6 +1143,7 @@ void motorBody(int choice,V ground,float yaw,DriveState* d){
    }
   }
   Coach::cars[type].batch[0].add(inst);++Coach::submittedCars;
+  if(mapMode&&d&&!d->panel.disabled){const V at=Coach::Street::lampAt[Cars06::slotModel[type-18]];if(at.x>0)Render::GPU::beam(inst.p,f,at,inst.brake>.5f);}
   return;
  }
  Actors::Model model={ground,f,{-f.z,0,f.x},atan2f(-f.z,f.x)};
@@ -1197,7 +1198,9 @@ struct CarPatch {int id;Actors::State state;Actors::Damage damage;};
 CarPatch* damagedState;
 U savedCount;
 #include "transit06.inc"
+namespace WorldTraffic {static void remember();static void restored();}
 void motorRemember(){
+ if(mapMode)WorldTraffic::remember();
  Transit06::remember();
  returnCar=wheelState;returnCar.choice=motorChoice;Road::archive=Road::track;
  if(!damagedState)damagedState=make<CarPatch>(Actors::nCars);
@@ -1224,6 +1227,7 @@ void motorRestore(){
   Actors::states[patch.id]=patch.state;
   Actors::dents[patch.id]=patch.damage;
  }
+ if(mapMode)WorldTraffic::restored();
  Actors::londonDriver=-1;
  if(!streetMode&&user.mode==2)for(int i=0;i<Actors::Passage::berth;i++){
   auto& a=Actors::states[i];

@@ -8,7 +8,7 @@
 namespace Live { static void release06(V ground,V f,float speed,U mesh,U mask,U rgb); }
 namespace Live::Thames {static bool loose(int j);static void draw(int j,float d2);}
 namespace Live::Marine {static void draw();}
-namespace Live::WorldTraffic {static void lamps();}
+namespace Live::WorldTraffic {static void lamps();static void drawRest();static void meet(V,V,float);static bool vacant(int);}
 namespace Actors {
 struct Route { U first,count;float duration,radius;V centre; };
 struct PointKey { V pos;float t; };
@@ -338,7 +338,7 @@ static int firstCar(){return streetMode?nRoad:0;}
 static int endCars(){return streetMode?nRoad+streetCars:nCars;}
 static int endAgents(){return streetMode?nRoad+streetCars:nAgents;}
 static int drivenStreetCar(){
- if(mapMode){int i=nRoad+Live::motorChoice-9;return i>=nRoad&&i<nRoad+streetCars&&states[i].hidden?i:-1;}
+ if(mapMode){int i=nRoad+Live::motorChoice-9;return i>=nRoad&&i<nRoad+streetCars&&states[i].hidden&&!Live::WorldTraffic::vacant(i-nRoad)?i:-1;}
  if(streetMode)for(int i=nRoad;i<nRoad+streetCars;i++)if(states[i].hidden)return i;
  return -1;
 }
@@ -576,6 +576,7 @@ int trafficRay(V origin,V dir,float& limit,V& normal){
  // Only invoked for an edit. Reject by distance and distance to the ray
  // before testing separate cabin and body bounds in the moving frame.
  int found=-1;float best=mn(170,limit);V N={};
+ if(mapMode)Live::WorldTraffic::meet(origin,dir,best);
  for(int i=firstCar();i<endCars();i++){
   // Ship panels are picked by Marine::trace, including any live cuts.
   if(i==riding||(!streetMode&&i>=Passage::berth))continue;
@@ -1418,7 +1419,9 @@ bool sculpture(Model m,const Seed& src,const State& a,U body){
    instance.turn=a.check;instance.tilt+=m.f.y;
    if(d<108*108)havenDriver(m,k,a.stride);
   }
-  Coach::cars[Coach::Street::drawType(k)].batch[0].add(instance);++Coach::submittedCars;
+  if(mapMode&&d>Coach::Street::farFrom*Coach::Street::farFrom&&!instance.pad[0]&&!Coach::Street::cutAway(Coach::streetType(k)))Coach::Street::distant[d>Coach::Street::farther*Coach::Street::farther][Cars06::model(k)].batch.add(instance);
+  else Coach::cars[Coach::Street::drawType(k)].batch[0].add(instance);
+  ++Coach::submittedCars;
   return true;
  }
  Coach::cars[type].batch[d<26*26?0:d<56*56?1:2].add(instance);++Coach::submittedCars;
@@ -1943,7 +1946,7 @@ void draw(){
     Cars06::ship(src.kind)?NpcDensity06::Ship:Cars06::bus(src.kind)?NpcDensity06::Bus:NpcDensity06::Vehicle;
   float reach=rail||Cars06::ship(src.kind)?27.f:pedestrian?2.f:Cars06::bus(src.kind)?8.5f:7.f;
   if(pedestrian&&Casualties::missing(a))reach=Casualties::reach(a);
-  if(!NpcDensity06::keep(densityClass,U(i)*2654435761u^src.seed,d)||!inView(v,reach,d))continue;
+  if(mapMode&&!pedestrian&&!rail&&!Cars06::ship(src.kind)?!inView(v,reach,d):!NpcDensity06::keep(densityClass,U(i)*2654435761u^src.seed,d)||!inView(v,reach,d))continue;
   V f=a.dir*float(a.sign);
   Model m{a.p,f,{-f.z,0,f.x},atan2f(-f.z,f.x)};
   // Suppress only displaced indoor routes once their original floor has gone.
@@ -1963,7 +1966,7 @@ void draw(){
    vehicles++;
   }
  }
- if(mapMode)Live::WorldTraffic::lamps();
+ if(mapMode){Live::WorldTraffic::drawRest();Live::WorldTraffic::lamps();}
  if(afloat())Live::Marine::draw(); // outer Thames moorings, or a map's own ships
 }
 }

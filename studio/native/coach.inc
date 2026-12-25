@@ -14,6 +14,9 @@ Model cars[modelCount];
 U shade,depth,instances;
 int submittedCars;
 #include "coach_street.inc"
+namespace Street {
+#include "coach_far.inc"
+}
 constexpr char vs[]=R"COACH(
 layout(location=0) in vec3 pos;
 layout(location=1) in vec3 normal;
@@ -239,7 +242,7 @@ void main(){
  outColour=vec4(haze(light,v,d),1.);
 }
 )COACH";
-void begin(){submittedCars=0;for(auto& c:cars)for(auto& b:c.batch)b.n=0;}
+void begin(){submittedCars=0;Render::GPU::beamN=0;for(auto& c:cars)for(auto& b:c.batch)b.n=0;for(auto& step:Street::distant)for(auto& m:step)m.batch.n=0;}
 void pass(bool shadow){
  using namespace Render::GPU;
  if(!submittedCars)return;
@@ -270,6 +273,7 @@ void pass(bool shadow){
    first+=c.count[j];
   }
  }
+ if(mapMode)Street::farPass(shadow);
  BindVertexArray(boxVao);Enable(CULL);
 }
 void init(){
