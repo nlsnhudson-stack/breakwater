@@ -131,6 +131,8 @@ static void resolve(const Contact& h,int body,int part,V p,V& next,V& v,V& w){
  if(!body&&a.carrying&&a.budget>0&&carry(h,part,p,v,w))return;
  if(breach(h,body,part,p,mass,v,w))return;
  if(!body&&part&&a.spar[part].due&&q>5)return;
+ // Out of cuts for this tick is not the same as a wall that holds.
+ if(mapMode&&!(h.flags&4096)&&a.cutCount>=4&&q>14&&h.normal.y<.56f){v=v*.88f;return;}
  V n=h.normal,arm=h.point-p;float inward=mn(0,dot(v,n));
  if(!body&&q>5&&a.age>=a.spar[part].next){
   tear(part,h,v);a.spar[part].next=a.age+9;
@@ -151,7 +153,9 @@ static void resolve(const Contact& h,int body,int part,V p,V& next,V& v,V& w){
  }
 }
 #include "contact06.inc"
+#include "plough.inc"
 static void sweep(V before,Attitude previous,V& next,Attitude after){
+ if(Plough::step(before,previous,next,after))return;
  auto& a=currentAir();Contact h[6]={};survey(h,0,before,previous,next,after,{});
  for(int j=0;j<6;++j){
   int k=-1;

@@ -209,7 +209,9 @@ static bool breakRow(int row,V point,V dir,float radius,int fixed=-1){
 int impact(V point,float radius,V velocity,float energy,int mode){
  lastDamage={};if(radius<=0)return 0;
  bool ram=mode==5;if(ram)mode=0;
- auto a=Patch::event(point,velocity,radius,energy,mode);
+ // A wing's edge. The sweep runs along the span, and the mode says which way it flies.
+ V flying{};if(mode>=8){const float t=(mode-8)*.09817477f;flying=V{sinf(t),0,-cosf(t)}*70.f;mode=4;}
+ auto a=Patch::event(point,velocity,radius,energy,mode);a.flying=flying;
  int changes=0,previous=bodies.n;
  float margin=radius*1.34f;V reach{margin,margin,margin};
  if(mode==4)reach+=mag(velocity)*(1.f/120);

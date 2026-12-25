@@ -98,6 +98,10 @@ inline State& forSeat(int who){auto* p=aboard(who);return p?*p:who?second:plane;
 inline State& opposite(State& a){return &a==&plane?second:plane;}
 void launch(int who,int model,bool alongside=false);
 void releaseSeat(int who);
+}
+namespace Arsenal {static void fireball(V,V,float);}
+namespace Flight {
+namespace Plough {static void burn(const State&);}
 void crashTrail(const State&);void crashFlash(V,V,float,int);void wreckDetail(const State&);
 void renderAircraft(bool);
 

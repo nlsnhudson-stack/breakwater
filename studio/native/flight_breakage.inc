@@ -170,8 +170,8 @@ static void strain(float dt){
   if(wing(k)&&s.station>0)divideWing(k);else detach(k);
  }
  if(!a.crashed)return;
- ++a.crashAge;
- if(a.budget<=0||len(a.v)<.21f*speed(a.model)||a.age-a.lastContact>7)a.carrying=0;
+ ++a.crashAge;Plough::burn(a);
+ if((!mapMode&&a.budget<=0)||len(a.v)<.21f*speed(a.model)||a.age-a.lastContact>7)a.carrying=0;
  if(a.impactTick||a.crashAge<7||a.startSpeed<speed(a.model)*.59f||a.spar[0].strain<.51f)return;
  a.load=mx(a.load,clamp((a.startSpeed-len(a.v))/speed(a.model),0,1.33f));
  if(a.load<.53f)return;

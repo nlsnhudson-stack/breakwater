@@ -195,6 +195,47 @@ static void mapPlanes(){
  }
  if(bad)fail("The aircraft are not right");logline("MAP PLANES DONE");
 }
+// Flies aircraft into buildings: head on, low into a terrace and with one wing
+// tip. It says how far each gets, what it loses and what a tick costs.
+// --crash=N does one, --crash-shots takes pictures.
+struct CrashRun {const char* name;int model;V at;float yaw,pitch,side,bank,ratio,back;};
+static void mapCrash(){
+ using namespace Flight;mapStart();char name[60];
+ static const CrashRun runs[]={
+  {"a320-tower",2,{263,92,60},0,0,0,0,1},{"a380-tower",7,{263,92,60},0,0,0,0,1},{"concorde-tower",6,{263,92,60},0,0,0,0,1},
+  {"jet-tower",1,{263,92,60},0,0,0,0,1},{"f35-tower",5,{263,92,60},0,0,0,0,1},{"a320-offices",2,{457,16,-6},-1.5708f,0,0,0,1},
+  {"a380-offices",7,{457,18,-6},-1.5708f,0,0,0,1},{"jet-offices",1,{457,16,-6},-1.5708f,0,0,0,1},
+  {"a320-terrace",2,{2300,1,2417},3.14159f,-.1f,0,0,1},{"jet-terrace",1,{2300,0,2417},3.14159f,-.1f,0,0,1},{"a380-terrace",7,{2300,2,2417},3.14159f,-.1f,0,0,1},
+  {"a320-tip",2,{263,92,60},0,0,32.f,0,1},{"a380-tip",7,{263,92,60},0,0,-52.f,0,1},{"jet-tip",1,{263,92,60},0,0,-25.f,0,1},{"concorde-tip",6,{263,92,60},0,0,28.f,0,1},{"f35-tip",5,{263,92,60},0,0,22.f,0,1},
+  {"a320-halfwing",2,{263,92,60},0,0,26.f,0,1},{"a320-slow",2,{263,92,60},0,0,0,0,.45f}};
+ static float reach[24],jerk[24],cost[24];for(int i=0;i<24;i++)reach[i]=jerk[i]=cost[i]=0;
+ const int only=option("--crash=",-1),n=int(sizeof runs/sizeof *runs);const bool shots=opt("--crash-shots");
+ for(int i=0;i<n;i++){
+  if(only>=0&&i!=only)continue;auto& r=runs[i];if(!offered(r.model))continue;
+  user.mode=0;clearWorld();visitStreet();consume();launch06(0,r.model,false);auto& a=plane;V f=forward(r.yaw,r.pitch),right=norm(cross(f,V{0,1,0})),goal=streetOrigin+r.at+right*r.side;
+  a.p=goal-f*((r.back>0?r.back:speed(r.model)*r.ratio*1.6f+20)+length(r.model)*.5f);a.yaw=r.yaw;a.pitch=r.pitch;a.bank=r.bank;a.v=f*(speed(r.model)*r.ratio);a.gear=a.gearDown=0;a.throttle=.8f;
+  int hit=-1;double total=0,worst=0,first=0;float last=0;V where{},went=f;float was=0;const int edits=numEdits;int at=0;
+  auto photo=[&](int k){if(!shots)return;Phys::blend=1;V c=where+went*(k>60?14.f:4.f);const float w=mx(span(r.model),40)*(k>200?1.5f:1.15f);const float face=opt("--crash-back")?-1.f:1.f;Camera v=look(c-right*w*(r.side>0?-.95f:.95f)-went*(w*.75f*face)+V{0,w*.35f,0},c-V{0,k>200?w*.35f:0.f,0});v.tanHalfY=.62f;sprintf(name,"crash-%s-%03d",r.name,k);BellQA::frame(v,name);};
+  for(int k=0;k<620&&(hit<0||at<420);k++){
+   if(hit<0){last=was=len(a.v);where=a.p;went=norm(a.v);}
+   const double t=now();tick();const double ms=1000*(now()-t);if(shots){Phys::blend=1;Render::GPU::impacts(events,eventCount,drawTime());}eventCount=0;
+   if(hit<0&&(a.impacts||a.crashed||a.cutCount))hit=k;
+   if(hit<0)continue;
+   {const float v=len(a.v);if(k-hit<60&&!a.impactTick)jerk[i]=mx(jerk[i],(last-v)/mx(1,was));last=v;}
+   at=k-hit;total+=ms;worst=mx(worst,ms);if(at<60)first+=ms;
+   if(at==120)reach[i]=dot(a.p-where,went);
+   if(at==4||at==12||at==30||at==75||at==180||at==419)photo(at);
+   if(at==6||at==15||at==30||at==60||at==120||at==240||at==419)
+    logline("CRASH %s +%d went=%.1f side=%.1f drop=%.1f speed=%.0f/%.0f crashed=%d wings=%.2f/%.2f tail=%d snapped=%d tears=%d edits=%d bodies=%d",r.name,at,dot(a.p-where,went),dot(a.p-where,right),where.y-a.p.y,len(a.v),was,a.crashed,a.piece[2].away?0.f:a.spar[2].reach/(span(r.model)*.5f),a.piece[3].away?0.f:a.spar[3].reach/(span(r.model)*.5f),!a.piece[1].away,a.snapped,a.tears,numEdits-edits,Phys::bodies.n);
+  }
+  logline("CRASH %s hit=%d edits=%d first second %.2f ms, all %.2f ms, worst %.1f ms, hardest %.2f",r.name,hit,numEdits-edits,first/60,total/mx(1,at),worst,jerk[i]);cost[i]=float(worst);
+  // Nothing stops an aircraft dead, and no crash holds the game up.
+  if(!shots){check(hit>=0,"The aircraft reaches the building");check(jerk[i]<.34f,"No building is a brick wall");check(cost[i]<70,"A crash keeps the game moving");}
+  if(!shots&&(i==0||only>=0)){U hash=stateHash();const int ticks=simTick,count=numEdits;save();replayStart(true,true);const bool began=replay;for(int j=0;j<=ticks+1&&replay;j++){tick();eventCount=0;}logline("CRASH %s replay began=%d same=%d edits=%d/%d",r.name,began,hash==stateHash(),count,numEdits);check(began&&hash==stateHash(),"A crash plays back the same");}
+ }
+ if(only<0){check(reach[1]>reach[0]&&reach[0]>reach[3],"A heavier aircraft goes further in");check(reach[2]>reach[0]&&reach[0]>reach[17],"A faster aircraft goes further in");}
+ logline("MAP CRASH DONE");
+}
 // Two whole days at the airport: every jet lands, stops at its own gate, leaves
 // again and takes off, and every plane left standing can be got into.
 static void mapAir(){

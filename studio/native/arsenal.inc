@@ -84,26 +84,7 @@ static bool strike(const Meet& m,float hole,float energy,int mode,float dent){
 static void jolt(V p,float r,float amount){
  for(int i=0;i<1+int(split);i++){float d=len((i?guest:user).eye-p);shake[i]=mx(shake[i],amount*clamp(1-(d-r)/(r*7.f),0,1));}
 }
-static void explode(V p,V dir,float r,int owner){
- blasts[blastAt]={p,r,simTick};blastAt=(blastAt+1)%12;
- execute({simTick,0,p,dir,r,.92f,2},true);
- Marine::blast(p,r);
- execute({simTick,-7,p,dir,r*.82f},true);
- for(int i=Actors::nRoad;i<Actors::nRoad+Actors::streetCars;i++){
-  auto& a=Actors::states[i];if(a.hidden)continue;
-  V d=a.p+V{0,.7f,0}-p;float size=Actors::halfLength(Actors::seeds[i].kind),gap=len(d)-size*.6f;
-  if(gap>r*1.5f)continue;
-  float force=clamp(1.15f-gap/(r*1.5f),.12f,1);
-  V q=Actors::localHit(i,p);float w=Actors::halfWidth(Actors::seeds[i].kind);
-  q={clamp(q.x,-size,size),clamp(q.y,.25f,1.5f),clamp(q.z,-w,w)};
-  execute({simTick,-100-i,q,norm(V{d.x,0,d.z}),r*.42f*force,0,2},true);
-  if(a.parked&&!replay){
-   V away=norm(V{d.x,0,d.z});float heavy=clamp(4.4f/mx(1,size*w),.25f,1.3f);
-   Road::giveVelocity(a,Road::parkedVelocity(a)+away*(9.5f*force*heavy));
-   a.dwell+=(dice(U(i),U(simTick))-.5f)*3.2f*force*heavy;a.moving=true;
-  }
- }
- for(auto& c:charges)if(c.live&&!c.fuse&&len(c.p-p)<r*1.15f)c.fuse=simTick+3+int(3*dice(U(c.born),7));
+static void fireball(V p,V dir,float r){
  // White core, rolling fire, soil and dust.
  puff({p,1.f,0xffb45a,PuffVisualOnly|4u,{0,3,0}});
  puff({p,1.f,0xff7a22,PuffVisualOnly|524288u|3u,V{0,2.4f,0}-dir*1.5f});
@@ -125,7 +106,29 @@ static void explode(V p,V dir,float r,int owner){
   for(int i=0;i<4;i++)puff({p+V{(dice(U(i),U(simTick+5))-.5f)*r*.4f,.4f+i*r*.17f,(dice(U(i+4),U(simTick+5))-.5f)*r*.4f},.4f+.06f*r+.05f*i,0x2b2825,PuffVisualOnly|1048576u|1u,{0,r*(.7f+.55f*i),0}});
  }
  Audio::cue(Audio::Burst,p,1);Audio::cue(Audio::BigBlast,p,1);
- jolt(p,r,1);(void)owner;
+ jolt(p,r,1);
+}
+static void explode(V p,V dir,float r,int owner){
+ blasts[blastAt]={p,r,simTick};blastAt=(blastAt+1)%12;
+ execute({simTick,0,p,dir,r,.92f,2},true);
+ Marine::blast(p,r);
+ execute({simTick,-7,p,dir,r*.82f},true);
+ for(int i=Actors::nRoad;i<Actors::nRoad+Actors::streetCars;i++){
+  auto& a=Actors::states[i];if(a.hidden)continue;
+  V d=a.p+V{0,.7f,0}-p;float size=Actors::halfLength(Actors::seeds[i].kind),gap=len(d)-size*.6f;
+  if(gap>r*1.5f)continue;
+  float force=clamp(1.15f-gap/(r*1.5f),.12f,1);
+  V q=Actors::localHit(i,p);float w=Actors::halfWidth(Actors::seeds[i].kind);
+  q={clamp(q.x,-size,size),clamp(q.y,.25f,1.5f),clamp(q.z,-w,w)};
+  execute({simTick,-100-i,q,norm(V{d.x,0,d.z}),r*.42f*force,0,2},true);
+  if(a.parked&&!replay){
+   V away=norm(V{d.x,0,d.z});float heavy=clamp(4.4f/mx(1,size*w),.25f,1.3f);
+   Road::giveVelocity(a,Road::parkedVelocity(a)+away*(9.5f*force*heavy));
+   a.dwell+=(dice(U(i),U(simTick))-.5f)*3.2f*force*heavy;a.moving=true;
+  }
+ }
+ for(auto& c:charges)if(c.live&&!c.fuse&&len(c.p-p)<r*1.15f)c.fuse=simTick+3+int(3*dice(U(c.born),7));
+ fireball(p,dir,r);
 }
 
 static V muzzle(const Camera& c,float out,float side,float down){return c.eye+c.dir*out+c.right*side-c.up*down;}

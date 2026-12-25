@@ -346,17 +346,20 @@ struct Impact {
  V p,v;float r,energy;int mode;bool punch;
  int exitRow;float exitDepth,punchLoss;
  int pieces,rows,details;
+ V flying;
 };
 static Impact event(V p,V v,float radius,float energy,int mode){
- return {p,v,radius,energy,mode,isPunch(v,radius,mode),-1,-1.e9f,0,0,0};
+ return {p,v,radius,energy,mode,isPunch(v,radius,mode),-1,-1.e9f,0,0,0,{}};
 }
 static void releaseChip(int id,const Impact& a,int row){
  auto& b=bodies[id];
  U seed=mix(row*3323u+id*6719u+frame*9631u);
- V direction=norm(a.v),depart=norm(b.p-a.p),side=norm(cross(direction,ab(direction.y)<.96f?V{0,1,0}:V{0,0,1}));
+ const bool sawn=dot(a.flying,a.flying)>1;V direction=norm(sawn?a.flying:a.v),depart=norm(b.p-a.p),side=norm(cross(direction,ab(direction.y)<.96f?V{0,1,0}:V{0,0,1}));
  float speed=len(a.v),spark=noise(seed),spread=noise(seed+1);
  V tumble{(noise(seed+4)-.5f)*5,1+3*spread,(noise(seed+5)-.5f)*5};
- if(a.mode==4){
+ if(sawn){
+  b.v+=direction*(12+26*spark)+V{0,(spread-.35f)*9,0}+tumble;
+ }else if(a.mode==4){
   // Eject along the wing track and away from the nearest point on it.
   // In a tangential scrape the outer skin goes outwards, not down the
   // entire length of the wall to the midpoint of the command.
