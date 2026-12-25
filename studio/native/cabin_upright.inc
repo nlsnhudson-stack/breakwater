@@ -32,7 +32,7 @@ static void moveTilted(int who,V wish,float dt){
   // Seat bases are solid. Backs give way, or nobody could lean along a tilted aisle.
   w.add(p-e,{p.x+e.x,p.y+e.y*.1f,p.z+e.z});}
  float tall=mn(c.ceiling-.04f,c.eyes*1.12f);
- Upright::Shape shape={worldUp(q),mn(.23f,.145f*c.eyes),tall,mn(.62f,.5f*tall),.3f*c.eyes};
+ Upright::Shape shape={worldUp(q),mn(.23f,.145f*c.eyes),Gait::body[who].down?tall*.6f:tall,mn(.62f,.5f*tall),.3f*c.eyes};
  auto& b=standing07[who];b.foot=s.local;b.v=s.v;b.grounded=s.support!=0;
  // Thrown right over, the body turns about its middle, not its feet.
  {V& was=lastUp07[who];if(dot(was,shape.up)<.97f&&dot(was,was)>.5f)b.foot+=(was-shape.up)*(.5f*tall);was=shape.up;}

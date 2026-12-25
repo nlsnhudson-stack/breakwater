@@ -63,7 +63,8 @@ static Camera view(){
  auto& b=M::fleet.boats[slot()];auto& w=rider.walk;
  V f=M::xyz(b,{cosf(w.yaw)*cosf(w.pitch),sinf(w.pitch),sinf(w.yaw)*cosf(w.pitch)});
  V right=M::xyz(b,{-sinf(w.yaw),0,cosf(w.yaw)});
- return {guest.eye,f,right,cross(right,f),.639f,(W/2)/float(Ht)};
+ Camera c={guest.eye,f,right,cross(right,f),.639f,(W/2)/float(Ht)};
+ return w.deck&&!replay?Gait::lens(c,1,false):c;
 }
 static void advance(){
  if(!rider.vessel||replay)return;

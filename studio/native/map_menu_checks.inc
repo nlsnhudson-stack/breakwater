@@ -52,6 +52,18 @@ static void all(){
   }
   if(i==2||i==5){char n[20];sprintf(n,"fly%d",i);shotPlay(n);}
  }
+ // From the airport: standing on the runway, then off it under the player's own hands.
+ if(World::air.half>0){
+  home();Menu::act(Menu::MENU_AIRPORT);test(Menu::page==Menu::HANGAR&&clean(),"airport page");shot("airport");
+  for(int i=0,row=0;i<Flight::count;i++)if(Flight::offered(i)){
+   home();Menu::act(Menu::MENU_AIRPORT);Menu::focus=row++;Menu::paint();press(13);tick();auto& a=Flight::plane;const V from=a.p;
+   bool stood=Flight::active()&&a.model==i&&a.pilot==1&&a.grounded&&len(a.v)<.5f;for(int k=0;k<90;k++){tick();eventCount=0;}
+   stood=stood&&!a.crashed&&len(V{a.p.x-from.x,0,a.p.z-from.z})<1;if(i==2)shotPlay("runway");
+   float off=0;int k=0;keys['W']=true;for(;k<2400&&!a.crashed;k++){keys[40]=len(a.v)>.42f*Flight::speed(i)&&a.pitch<.20f;inputSample06(1.f/60);tick();eventCount=0;if(!off&&!a.grounded&&a.p.y>from.y+3)off=a.p.x-from.x;if(a.p.y>from.y+60)break;if(i==2&&k==420)shotPlay("runway-roll");}
+   keys['W']=keys[40]=false;consume();char what[90];sprintf(what,"%s takes off from the runway after %.0f m",Flight::name(i),off);
+   logline("MAPMENU RUNWAY %d stood=%d off=%.0f high=%.1f speed=%.0f after %d crashed=%d",i,stood,off,a.p.y-from.y,len(a.v),k,int(a.crashed));test(stood&&off>60&&off<1240&&!a.crashed&&a.p.y>from.y+40,what);
+  }
+ }
  // Flying into the town breaks both the plane and what it hits.
  {
   home();Menu::act(Menu::MENU_FLY+2);tick();auto& a=Flight::plane;V at={};

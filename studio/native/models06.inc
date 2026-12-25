@@ -81,8 +81,9 @@ static void draw(Camera cam,int viewer,bool shadow){
   }else if(i?ShipGuest::active():Marine::active()){
    seated=i?ShipGuest::driving(-1):!Marine::fleet.seat.walk.deck;
    if(self&&seated)continue;
-   foot=eye-up*1.61f;
+   foot=eye-up*Marine::OnDeck::eyeHeight(i);
   }else if(u.mode!=1||(i?passengerCar:watching||Actors::riding>=0))continue;
+  if(!a&&!(i?ShipGuest::active():Marine::active())&&!Swim::current(i,u))eye-=up*(Gait::drop*Gait::body[i].low);
   V r=norm(cross(f,up));bool first=!shadow&&self&&len(cam.eye-eye)<.22f;
   if(!self&&(len(cam.eye-eye)>85||dot(eye-cam.eye,cam.dir)<-2.f||len(cam.eye-eye)<.23f))continue;
   if(!shadow&&self&&!first&&len(cam.eye-eye)<.65f)first=true;
@@ -100,6 +101,7 @@ static void draw(Camera cam,int viewer,bool shadow){
   if(first&&dot(cam.dir,up)>.58f)continue;
   int start=count;
   avatar(i,foot,r*scale,up*scale,f*scale,stride06[i],pace06[i],!seated,first,seated,a?(seated?a->viewPitch:a->walkers[i].pitch):u.pitch);
+  foot-=up*(.47f*Gait::body[i].low*scale);
   if(!first&&!seated&&mapMode)ArsenalArt::other(i,i?Toy::guestSelected:Toy::selected,foot,r*scale,up*scale,f*scale);
   else if(!first&&!seated)otherKit(i,i?Toy::guestSelected:Toy::selected,foot,r*scale,up*scale,f*scale);
   bodyCount[i]=(count-start)/3;

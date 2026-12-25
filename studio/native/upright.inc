@@ -4,7 +4,7 @@
 // of spheres pushed out of whatever surfaces are near.
 namespace Upright {
 struct Slab {V p,h;int tag;bool angled;V x,y,z;}; // the last three are its own axes, where it lies at an angle
-struct Shape {V up;float radius,tall,crawl,step;};
+struct Shape {V up;float radius,tall,crawl,step,reach;}; // reach: the ledge a jump can be pulled up onto
 struct Body {V foot,v,ground;float tall,coyote,want,hang;bool grounded;V jam;float ease;};
 static V most(V v,float size){float s=len(v);return s>size?v*(size/s):v;}
 constexpr float walkSlope=.61f; // about 52 degrees, so a floor or its wall always holds
@@ -82,6 +82,19 @@ template<class W>static bool climb(W& w,const Shape& s,Body& b,V from,V dir,floa
  }
  return false;
 }
+// In the air and up against something: pull up onto the top of it.
+template<class W>static bool haul(W& w,const Shape& s,Body& b,V dir){
+ for(float lift=.3f;lift<=s.reach;lift+=.09f){
+  Body t=b;t.foot=b.foot+s.up*lift;if(!fits(w,s,t.foot,mn(b.tall,1.04f)))return false;
+  for(float ahead=.3f;ahead<.56f;ahead+=.12f)for(int low=0;low<2;low++){
+   t=b;t.tall=low?mn(b.tall,1.04f):b.tall;t.foot=b.foot+s.up*lift+dir*ahead;
+   if(!fits(w,s,t.foot,t.tall)||!settle(w,s,t,.12f))continue;
+   const float rise=dot(t.foot-b.foot,s.up);if(rise<.25f)continue;
+   t.ease=b.ease-rise;t.v={};t.grounded=true;b=t;return true;
+  }
+ }
+ return false;
+}
 // Something moved into the body, or it was put down in too small a space.
 template<class W>static void free(W& w,const Shape& s,Body& b){
  if(fits(w,s,b.foot,b.tall)||clear(w,s,b,false))return;
@@ -94,10 +107,11 @@ template<class W>static void free(W& w,const Shape& s,Body& b){
 }
 // wish: the walking velocity wanted, level with the world. shock: a jolt of the vessel.
 template<class W>static void move(W& w,const Shape& s,Body& b,V wish,float dt,bool jump,V shock={}){
- if(b.tall<=0||b.tall>s.tall)b.tall=s.tall;
+ if(b.tall<=0||b.tall>1.5f*mx(s.tall,1.2f))b.tall=s.tall;
+ if(b.tall>s.tall)b.tall=mx(s.tall,b.tall-7*dt);
  if(dot(b.ground,s.up)<.2f)b.ground=s.up;
  free(w,s,b);
- if(b.tall<s.tall){float t=mn(s.tall,b.tall+2.6f*dt);if(fits(w,s,b.foot,t))b.tall=t;}
+ if(b.tall<s.tall){float t=mn(s.tall,b.tall+5.f*dt);if(fits(w,s,b.foot,t))b.tall=t;}
  float speed=len(wish);
  // Bent double beside somewhere you could stand: shuffle over to it.
  if(b.grounded&&b.tall<.7f*s.tall&&speed<.05f){
@@ -129,15 +143,16 @@ template<class W>static void move(W& w,const Shape& s,Body& b,V wish,float dt,bo
    if(!settle(w,s,b,s.step+.03f)&&(speed>.01f||len(b.foot-b.jam)>.02f)){b.grounded=false;b.v=wish;}
   }else{
    V flat=b.v-s.up*dot(b.v,s.up);
-   if(speed>.0001f)b.v+=most(dir*mx(speed,dot(flat,dir))-flat,26*h);
+   if(speed>.0001f)b.v+=most(dir*mx(speed,dot(flat,dir))-flat,30*h);
    bool falling=dot(b.v,s.up)<=.02f,landed=false;
    b.foot+=(b.v-s.up*(.5f*gravity06*h))*h;b.v-=s.up*(gravity06*h);
-   if(!clear(w,s,b,false,&landed,&touched))free(w,s,b);
+   bool knocked=false;if(!clear(w,s,b,false,&landed,&knocked))free(w,s,b);touched|=knocked;
+   if(knocked&&!landed&&s.reach>0&&speed>.5f&&dot(b.v,s.up)<5.2f&&haul(w,s,b,dir)){b.v={};break;}
    if(landed&&falling){b.grounded=true;b.v={};}
   }
  }
  // The view follows a step over a few frames.
- {float rise=dot(b.foot-before,s.up);b.ease=(b.ease-(stood&&b.grounded?rise:0))*expf(-16*dt);b.ease=ab(b.ease)<.001f?0:clamp(b.ease,-.5f,.5f);}
+ {float rise=dot(b.foot-before,s.up);b.ease=(b.ease-(stood&&b.grounded?rise:0))*expf(-(b.ease<-.5f?9.f:16.f)*dt);b.ease=ab(b.ease)<.001f?0:clamp(b.ease,-1.4f,.5f);}
  // Jammed: nothing gives way under the feet, so it counts as ground.
  if(!b.grounded&&touched&&len(b.foot-before)<.006f)b.hang+=dt;else b.hang=0;
  if(!b.grounded&&touched&&dot(b.v,s.up)<=.02f&&(b.hang>.05f||wedged(w,s,b.foot))){b.grounded=true;b.ground=s.up;b.v={};b.hang=0;b.jam=b.foot;}

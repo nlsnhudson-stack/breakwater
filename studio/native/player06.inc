@@ -577,9 +577,9 @@ static void swimPose(int who,V eye,V right,V forward,bool first,bool shadow){
   tri(l,r,b,0x65a8b1);tri(l,r,t,0xd1ebe5);tri(l,t,b,0xa8d8dd);tri(r,t,b,0x82c4d1);
  }
 }
-static void draw(Form f,bool uniform,float stride,float move,bool holding,bool first,bool seated,float pitch){
+static void draw(Form f,bool uniform,float stride,float move,bool holding,bool first,bool seated,float pitch,float low=0){
  float pace=seated?0.f:clamp(move,0,1),walk=sinf(stride)*pace,push=cosf(stride)*pace;
- float step=245*walk,sway=16*push,bob=12*pace-24*ab(walk);
+ float step=245*walk,sway=16*push,bob=12*pace-24*ab(walk)-(seated?0:470*low);
  V shift{sway,bob,first?-227.f:0};
  Form body=f.at(shift,X+Z*(walk*.07f),Y+Z*(pace*.032f),Z-X*(walk*.07f));
  if(uniform){uniformSkirt(body,seated,step);cardigan(body,first);}
@@ -592,7 +592,7 @@ static void draw(Form f,bool uniform,float stride,float move,bool holding,bool f
   leg(f,hip,foot,s,lift,uniform,seated);
   if(!(first&&holding)){
    V shoulder=shift+V{s*(uniform?195.f:225.f),1335,pace*42+s*16*walk};
-   arm(f,shoulder,s,246*walk,uniform,holding,seated);
+   const float sunk=seated?0:470*low;shoulder.y+=sunk;arm(f.at({0,-sunk,0}),shoulder,s,246*walk,uniform,holding,seated);
   }
  }
  if(first)return;
@@ -604,5 +604,5 @@ static void draw(Form f,bool uniform,float stride,float move,bool holding,bool f
 }
 } // namespace AvatarMesh
 static void avatar(int who,V feet,V right,V up,V forward,float stride,float move,bool holding,bool first,bool seated,float pitch){
- AvatarMesh::draw({feet,right*.001f,up*.001f,forward*.001f},who==1,stride,move,holding,first,seated,pitch);
+ AvatarMesh::draw({feet,right*.001f,up*.001f,forward*.001f},who==1,stride,move,holding,first,seated,pitch,Gait::body[who].low);
 }

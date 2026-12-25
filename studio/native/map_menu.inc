@@ -3,6 +3,8 @@
 // a new way to play is one more row and one more case in mapAct.
 static bool haveSave;static float slideUI;
 static void lookForSave(){H f=openf(saveNames().bin);haveSave=valid(f);if(haveSave)closef(f);}
+static bool anyAirport(){return World::air.half>0;}
+static bool fromRunway; // the aircraft picked starts on the ground
 static bool anyBoat(){for(int i=0;i<Marine::Kit::Own::count;i++)if(Marine::Boats::offered(i))return true;return false;}
 struct Row {int id;const char* title;const char* detail;bool (*shown)();};
 static bool always(){return true;}
@@ -10,6 +12,7 @@ static constexpr Row front[]={
  {LOAD,"Continue","Carry on from your last save, with all its damage",[]{return haveSave;}},
  {GO,"Start on foot","Walk out into the middle of town",always},
  {MENU_HANGAR,"Start in a plane","Pick an aircraft and begin in the air, heading for town",always},
+ {MENU_AIRPORT,"Start at the airport","Pick an aircraft and take off from the runway yourself",anyAirport},
  {MENU_GARAGE,"Start in a vehicle","Pick a car, van, bus or bike and drive off",always},
  {MENU_HARBOUR,"Start on a boat","Take the wheel of a liner, a container ship, a trawler, a ferry or a launch",[]{return anyBoat();}},
  {TOGGLE,"Split screen","Two players. The second player uses a controller",always},
@@ -57,7 +60,7 @@ void homeMap(){
  quad(x,y+82,50,3,fire);text(x+64,y+89,worldName,17,peach,MONO,0,560);
  text(x-6,y+204,"BREAKWATER",139,paper,HEAD,0,665);
  const Row* at=nullptr;int rows=0;for(auto& r:front)rows+=r.shown();
- int pitch=rows>8?62:66,top=y+262;
+ int pitch=rows>9?56:rows>8?62:66,top=y+262;
  for(auto& r:front)if(r.shown()){
   const char* side=r.id==TOGGLE?(split?"On":"Off"):nullptr;
   if(line(r.id,x,top,470,pitch-6,r.title,side))at=&r;top+=pitch;
@@ -71,13 +74,14 @@ void homeMap(){
 // Choosing a row shows that aircraft over the town. Selecting it takes off.
 void hangarMap(){
  int w=int(widthUI),y=int(heightUI-900)/2,x=94;backdrop();
- heading(x,y+82,worldName,"CHOOSE A PLANE",84);
+ heading(x,y+82,fromRunway?"ALBION AIRPORT":worldName,"CHOOSE A PLANE",84);
  int top=y+206,lit=-1;char s[120];
  for(int i=0;i<Flight::count;i++)if(Flight::offered(i)){
   if(line(MENU_FLY+i,x,top,470,66,Flight::name(i),kindOf(i),29))lit=i;top+=76;
  }
  if(lit>=0)choice=lit;
  button(BACK,x,y+746,200,48,"Back");
+ if(anyAirport()){button(MENU_ALOFT,x+216,y+746,140,48,"In the air",!fromRunway);button(MENU_AIRPORT,x+364,y+746,150,48,"On the runway",fromRunway);}
  sprintf(s,"%d km/h        %.0f m wingspan        %.0f m long",int(Flight::speed(choice)*3.6f+.5f),Flight::span(choice),Flight::length(choice));
  card(w-72,y+674,kindOf(choice),Flight::name(choice),s);text(x,y+646,Flight::blurb(choice),20,pale,BODY,0,560);skyPicker(w-72,y+812);
  hintBar(x,y+863,"Cross / A / Enter    Take off        Circle / B / Esc    Back");
@@ -123,7 +127,12 @@ static void begin(){
 }
 static void begun(){open(NONE);if(split&&!Flight::aboard(1))startCompanion06();}
 static bool mapAct(int id){
+ if(id==MENU_AIRPORT||id==MENU_ALOFT){
+  fromRunway=id==MENU_AIRPORT;if(page==HANGAR)return true;
+  open(HANGAR,true);choice=Flight::inService(choice);focus=0;for(int i=0;i<choice;i++)focus+=Flight::offered(i);return true;
+ }
  if(id==MENU_HANGAR||id==MENU_GARAGE){
+  if(id==MENU_HANGAR)fromRunway=false;
   open(id==MENU_HANGAR?HANGAR:GARAGE,true);
   if(id==MENU_HANGAR){choice=Flight::inService(choice);focus=0;for(int i=0;i<choice;i++)focus+=Flight::offered(i);}
   return true;
@@ -134,8 +143,9 @@ static bool mapAct(int id){
   begun();return true;
  }
  if(id>=MENU_FLY&&id<MENU_FLY+Flight::count){
-  begin();choice=id-MENU_FLY;Flight::startMode=2;
+  begin();choice=id-MENU_FLY;Flight::startMode=fromRunway&&anyAirport()?1:2;
   if(Flight::launch06(0,choice,false))Flight::book.start[0]=Flight::book.approach[0];else notice("No room for that aircraft");
+  Flight::startMode=2;
   begun();return true;
  }
  if(id>=MENU_DRIVE&&id<MENU_DRIVE+Cars06::offered){
@@ -171,8 +181,8 @@ static void kitMap(int x,int y,int w){
 static void helpMap(int x,int y,int w){
  struct Key {const char* key;const char* what;const char* pad;};
  static constexpr Key left[]={
-  {"W A S D","Move or drive","Left stick"},{"Mouse","Look","Right stick"},{"Shift","Run","L3"},{"Space","Jump / brake","Cross / A"},
-  {"V","Get in or out","Triangle / Y"},{"E","Open or shut a door","Square / X"},{"F","Walk / fly around",""},{"C","Change view",""},
+  {"W A S D","Move or drive","Left stick"},{"Mouse","Look","Right stick"},{"Shift","Run","L3"},{"Space","Jump / climb / brake","Cross / A"},{"Ctrl","Crouch, slide at a run","R3"},
+  {"V","Get in or out","Triangle / Y"},{"E","Open or shut a door","Square / X"},{"F / C","Fly around / change view",""},
   {"Left click","Use weapon","R2 / RT"},{"1 2 3 4","Pick a weapon","R1 / RB"},{"G","Set off explosives","D-pad Right"}};
  static constexpr Key right[]={
   {"W / S","Throttle",""},{"Up / Down","Climb / dive","Left stick"},{"A / D","Bank","Left stick"},{"Q / E","Steer","L1 / R1"},{"G","Wheels up or down","R3"},

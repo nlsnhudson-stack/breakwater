@@ -183,10 +183,11 @@ namespace ShipGuest {
  static void recover();static bool driving(int);static void command(int,float&,float&,bool&);
 }
 namespace Swim {static bool floodDeck();}
-// 1.10 m unconstrained rise. Integrate acceleration over the step so
+// 1.33 m unconstrained rise. Integrate acceleration over the step so
 // launch height is shared across shore, moving decks and the surface.
-constexpr float jumpSpeed06=5.84f,gravity06=15.5f;
-constexpr float walkSpeed06=4.6f,runSpeed06=8.8f;
+constexpr float jumpSpeed06=7.1f,gravity06=19.f;
+constexpr float walkSpeed06=5.f,runSpeed06=9.8f;
+#include "gait.inc"
 #include "upright.inc"
 #include "mersey_fleet.inc"
 #include "london_people.inc"
@@ -194,6 +195,7 @@ constexpr float walkSpeed06=4.6f,runSpeed06=8.8f;
 namespace ShipGuest {static void reboard(int,const Marine::Walker&);static void follow();}
 static float diveAxis(int seat);
 #include "water_swim.inc"
+static bool inPlane06(int who);
 Camera walkView06(Camera eye,int who,float range=3.05f){
  // Feet follow the surface immediately. Ease the eye independently,
  // and shorten upward offsets underneath a low ceiling.
@@ -204,6 +206,7 @@ Camera walkView06(Camera eye,int who,float range=3.05f){
   if(off>0&&overlap(eye.eye+V{0,off*.5f,0},{.04f,off*.5f+.045f,.04f}))off=0;
   eye.eye.y+=off;
  }
+ if(walker.mode==1&&!replay&&!inPlane06(who)&&!Swim::current(who,walker))eye=Gait::lens(eye,who,true);
  if(!third06[who])return eye;
  // Keep the crosshair on the actual eye ray. Narrow corridors shorten
  // the arm before a wall can appear between the eye and the walker.
@@ -250,7 +253,7 @@ void clearWorld(bool restoring=false){
  Swim::reset();
  CarCuts::reset();
  if(!restoring)Tape::reset();
- fallMotion06[0]=fallMotion06[1]={};walkEase06[0]=walkEase06[1]=0;
+ fallMotion06[0]=fallMotion06[1]={};walkEase06[0]=walkEase06[1]=0;Gait::reset();
  carCab06=false;for(int i=0;i<2;i++){third06[i]=false;zoom06[i]=0;kitTick06[i]=-100;pace06[i]=stride06[i]=0;}
  Holiday::reset(restoring);Audio::reset();Fire06::reset();
  Flight::reset();motorReset();Toy::clear();passengerCar=false;
@@ -483,8 +486,27 @@ static float diveAxis(int seat){
 void driveCrash(V p,float speed);
 // A jump pressed a moment early or late still counts.
 static float jumpWant06[2],jumpGrace06[2];
+// Pull up onto something in front that a jump alone does not clear: a wall, a
+// sill, a van roof. The hands reach a little above the waist, so with the
+// jump that is a ledge up to about two and a half metres.
+static bool haul(int who,V toward){
+ const float h=1.68f,foot=user.eye.y-h;auto& g=Gait::body[who];V half={soleWidth,.843f,soleWidth};
+ V ahead=user.eye+toward*.34f;ahead.y=foot+.62f;if(!blocked(ahead,{.2f,.3f,.2f}))return false;
+ for(float out=.5f;out<.95f;out+=.2f){
+  V q=user.eye+toward*out;q.y=foot+1.42f;
+  const float top=footing(q,1.0f);if(top<foot+.42f||top>foot+1.38f)continue;
+  // Room to rise beside it, and room to be there, bent double if need be.
+  const float lift=top+.02f;bool low=false;
+  if(blocked({user.eye.x,lift+.5f,user.eye.z},{soleWidth*.8f,.42f,soleWidth*.8f}))continue;
+  if(blocked({q.x,lift+half.y+.03f,q.z},half)){low=true;if(blocked({q.x,lift+.51f,q.z},{soleWidth,.48f,soleWidth}))continue;}
+  if(low)g.down=true;
+  g.from=user.eye;g.to={q.x,lift+h,q.z};g.climbTime=.17f+.15f*(lift-foot);g.climb=.0001f;user.vy=0;user.grounded=false;return true;
+ }
+ return false;
+}
 void travel(float dt,float fwd,float side,bool boost,bool jump,int who){
  if(dt<=0)return;
+ auto& gait=Gait::body[who];if(user.mode!=1)gait.climb=gait.slide=0;
  float h=user.mode==1?1.68f:1.12f;
  V dir=forward(user.yaw),right={-dir.z,0,dir.x};
  // Water stops a car, and its engine once the bonnet is under.
@@ -497,7 +519,21 @@ void travel(float dt,float fwd,float side,bool boost,bool jump,int who){
  if(!car&&Swim::move(who,dt,dir*fwd+right*side,boost,jump))return;
  bool continued=!car&&len(user.eye-lastFallEye06[who])<.01f,follow=continued&&user.grounded;
  V priorFoot=user.eye-V{0,h,0};float entrySpeed=ab(user.v);
- V pace=dir*fwd+right*side;pace=pace*((boost?runSpeed06:walkSpeed06)/mx(1,len(pace)));
+ if(!car&&gait.climb>0){
+  if(!continued){gait.climb=0;}else{
+   gait.climb+=dt;const float t=clamp(gait.climb/gait.climbTime,0,1),up=1-(1-t)*(1-t),on=t*t*(3-2*t);
+   user.eye={gait.from.x+(gait.to.x-gait.from.x)*on,gait.from.y+(gait.to.y-gait.from.y)*up,gait.from.z+(gait.to.z-gait.from.z)*on};user.vy=0;
+   if(t>=1){gait.climb=0;user.grounded=true;V go=gait.to-gait.from;go.y=0;fallMotion06[who]=fwd>0?norm(go)*mn(walkSpeed06,len(go)*6):V{};Gait::land(who,3);}
+   walkEase06[who]=0;lastFallEye06[who]=user.eye;Gait::feel(who,dt,0,0,true);return;
+  }
+ }
+ if(!car){
+  // Up again only where there is headroom.
+  const bool want=Gait::wants(who);
+  if(want)gait.down=true;
+  else if(gait.down&&!blocked({user.eye.x,user.eye.y-h+.879f,user.eye.z},{soleWidth,.843f,soleWidth}))gait.down=false;
+ }
+ V pace=dir*fwd+right*side;pace=pace*((car?walkSpeed06:Gait::pace(who,boost))/mx(1,len(pace)));
  V motion=car?motorDrive(dt,fwd,side,boost,keys[32]||jump):V{};
  // A departing rider inherits the moving deck's horizontal velocity.
  // A teleport cannot carry that momentum to a different spawn.
@@ -506,19 +542,23 @@ void travel(float dt,float fwd,float side,bool boost,bool jump,int who){
  if(!car){
   float& want=jumpWant06[who];float& grace=jumpGrace06[who];
   want=jump?.13f:mx(0,want-dt);grace=user.grounded?.1f:mx(0,grace-dt);
-  if(user.grounded)drift=pace;
-  if(want>0&&(user.grounded||grace>0)){user.vy=jumpSpeed06;user.grounded=false;want=grace=0;}
+  if(user.grounded){
+   Gait::ground(who,drift,pace,dir,dt);
+  }
+  if(want>0&&(user.grounded||grace>0)){user.vy=jumpSpeed06;user.grounded=false;want=grace=0;if(gait.slide>0){gait.slide=0;gait.rest=.25f;}}
   // In the air the body keeps its speed. The keys can bend it, not stop it dead.
   if(!user.grounded){
    float speed=len(pace);
-   if(speed>.01f){V aim=pace/speed;drift+=Upright::most(aim*mx(speed,dot(drift,aim))-drift,26*dt);}
+   if(speed>.01f){V aim=pace/speed;drift+=Upright::most(aim*mx(speed,dot(drift,aim))-drift,30*dt);
+    if(!replay&&fwd>0&&dot(aim,dir)>.5f&&user.vy<5.2f&&user.vy>-9.f&&haul(who,aim)){lastFallEye06[who]=user.eye;return;}
+   }
   }
   motion=drift;
  }
  if(car)dir=forward(user.yaw);
  float range=len(motion)*dt;
  int n=1+int(range/.16f);motion=motion*(dt/n);
- V half=car?motorHalf():V{soleWidth,.843f,soleWidth};
+ V half=car?motorHalf():V{soleWidth,gait.down?.482f:.843f,soleWidth};
  if(!car&&mapMode){const float up=Phys::Mound::risen(user.eye-V{0,h,0});if(up>.02f)user.eye.y+=up<3?mn(up,.10f):up;}
  caught=false;if(!car&&mapMode&&Phys::pieces){V p=user.eye-V{0,h-half.y-.036f,0};caught=Phys::overlap({p.x,p.y+half.y-.37f,p.z},{half.x*.8f,.37f,half.z*.8f},Phys::Loose);}
  for(int step=0;step<n;step++){
@@ -584,7 +624,13 @@ void travel(float dt,float fwd,float side,bool boost,bool jump,int who){
   next=foot;user.vy=0;
  }
  user.eye.y=next+h;
- if(user.grounded)drift={};else drift=drift*mx(0,1-.25f*dt);
+ if(user.grounded){
+  // Whatever stopped the feet stops the body: no pushing on into a wall.
+  if(v0<-2&&!descend)Gait::land(who,-v0);
+  const V went=(user.eye-priorFoot)/dt;
+  if(ab(went.x)<ab(drift.x)*.35f)drift.x=went.x;if(ab(went.z)<ab(drift.z)*.35f)drift.z=went.z;
+ }else drift=drift*mx(0,1-.25f*dt);
+ {V went=user.eye-priorFoot;went.y=0;Gait::feel(who,dt,len(went)/dt,side,user.grounded);}
  float change=priorFoot.y-next;
  walkEase06[who]=follow&&user.grounded&&ab(change)<.56f?
     clamp((walkEase06[who]+change)*expf(-16*dt),mn(-.21f,walkEase06[who]),.21f):
@@ -596,6 +642,7 @@ void travel(float dt,float fwd,float side,bool boost,bool jump,int who){
 #include "motoring.inc"
 #include "london_driver_contacts.inc"
 #include "flight.inc"
+static bool inPlane06(int who){return Flight::aboard(who)!=nullptr;}
 #include "tape05.inc"
 #include "respawn06.inc"
 #include "sleigh_flight.inc"

@@ -12,7 +12,7 @@ static float stature(const Seat& s){
  return b.tall>0&&b.tall<full?b.tall/full:1.f;
 }
 static V localEyes(const Seat& s){
- auto& a=currentAir();return s.local+worldUp(a.orient())*(cabin[a.model].eyes*stature(s)+standing07[&s==&a.walkers[1]].ease);
+ auto& a=currentAir();return s.local+worldUp(a.orient())*(cabin[a.model].eyes*stature(s)*(standing07[&s==&a.walkers[1]].tall>0?1.f:1-.42f*Gait::body[&s==&a.walkers[1]].low)+standing07[&s==&a.walkers[1]].ease);
 }
 static Camera cabinCamera(int who){
  auto& a=currentAir();auto& s=currentAir().walkers[who];
@@ -120,8 +120,9 @@ static void moveSeat(int who,float dt){
  auto& a=currentAir();auto& skin=deck[a.model];
  if(s.cut){cutFromSeat(s);s.cut=0;}
  auto q=a.orient();
- V wish=limit(forward(a.yaw+s.yaw)*s.fwd+forward(a.yaw+s.yaw+1.57079633f)*s.side,1)*(s.fast?runSpeed06:walkSpeed06);
- V up=worldUp(q);
+ V wish=limit(forward(a.yaw+s.yaw)*s.fwd+forward(a.yaw+s.yaw+1.57079633f)*s.side,1)*Gait::pace(who,s.fast!=0);
+ V up=worldUp(q);auto& gait=Gait::body[who];gait.down=Gait::wants(who);gait.fresh=false;gait.slide=0;
+ Gait::feel(who,dt,s.support?__builtin_sqrtf(s.v.x*s.v.x+s.v.z*s.v.z):0,s.side,s.support!=0);
  if(!s.outside&&up.y<.97f){moveTilted(who,wish,dt);return;}
  standing07[who]={};lastUp07[who]=up;
  {V flat=q.inverse(wish);flat.y=0;float size=len(flat);wish=size>.001f?flat*(len(wish)/size):V{};}

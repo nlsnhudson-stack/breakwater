@@ -101,7 +101,8 @@ Bell Street keeps its own, heavier handling.
 
 ## Moving on foot
 
-- Walking, sprinting and jumping are the same on streets, on ships and in aircraft: 4.6 m/s walking, 8.8 m/s sprinting, and a jump of 1.1 m.
+- Walking, sprinting and jumping are the same on streets, on ships and in aircraft: 5 m/s walking, 9.8 m/s sprinting, and a jump of 1.33 m.
+- **Ctrl** or **R3** crouches. Crouching at a run slides. Jumping at a ledge up to about 2.5 m pulls you up onto it.
 - People stand up against gravity, whatever they are standing on. A tilted plane or a listing ship turns around them. They do not lean with it, and nothing flicks round when they step off.
 - Anything up to about 52 degrees is a floor. As a ship rolls, its walls and then its hull become places to stand.
 - A jump keeps the speed you had. One pressed just before landing, or just after an edge, still counts.

@@ -105,7 +105,7 @@ static void mapMenus(){
  using namespace Menu;check(mapIdentity()==worldHash&&worldHash&&worldHash!=streetHash,"A map knows itself");
  auto names=mapSave();check(names.bin[0]=='M'&&names.bin[3]=='-',"A map has its own save file");
  open(HOME);HavenQA::menuShot("map-home");paint();
- for(int i=0;i<Menu::count;i++){int b=list[i].id;check(b==GO||b==LOAD||b==FULL||b==GUIDE||b==OPTIONS||b==EXIT||b==TOGGLE||b==MENU_HANGAR||b==MENU_GARAGE||b==MENU_HARBOUR||(b>=DAY&&b<=NIGHT),"An old town on the start page");}
+ for(int i=0;i<Menu::count;i++){int b=list[i].id;check(b==GO||b==LOAD||b==FULL||b==GUIDE||b==OPTIONS||b==EXIT||b==TOGGLE||b==MENU_HANGAR||b==MENU_GARAGE||b==MENU_HARBOUR||b==MENU_AIRPORT||(b>=DAY&&b<=NIGHT),"An old town on the start page");}
  HavenQA::clickMenu(GO);check(page==NONE&&streetMode&&user.mode==1,"Play this map");
  open(PAUSE);HavenQA::menuShot("map-pause");
  open(MAP);HavenQA::menuShot("map-travel");open(KIT);HavenQA::menuShot("map-kit");open(WHEEL);HavenQA::menuShot("map-wheel");open(DIRECTORY);HavenQA::menuShot("map-directory");open(NONE);

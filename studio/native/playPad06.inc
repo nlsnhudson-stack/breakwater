@@ -27,10 +27,16 @@ static void stopTrigger06(int who){
  if(pad.lt<15)left[who]=false;if(pad.rt<15)right[who]=false;
  if(left[who])pad.lt=0;if(right[who])pad.rt=0;
 }
+void Gait::ask(int who){
+ auto& b=body[who];
+ if(tap(128)&&!(pad.buttons&32)){b.latched=!b.latched;if(b.latched)b.fresh=true;}
+ if(!who&&pressed[17])b.fresh=true;
+}
 void walkMotion06(int who,float forward,float side,bool fast,float dt){
+ Gait::ask(who);if(Gait::body[who].down)fast=false;
  float speed=mn(1,__builtin_sqrtf(forward*forward+side*side));
  pace06[who]=speed;
- stride06[who]+=speed*dt*(fast?13.f:8.6f);
+ stride06[who]+=speed*dt*(Gait::body[who].slide>0?0.f:fast?13.6f:Gait::body[who].down?5.6f:9.2f);
  if(stride06[who]>6.283185f)stride06[who]-=6.283185f;
 }
 bool control06(int who){

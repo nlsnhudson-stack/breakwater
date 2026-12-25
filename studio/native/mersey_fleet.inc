@@ -643,7 +643,8 @@ static Camera view(){
   float pitch=a.walk.deck?a.walk.pitch:a.pitch;
   V right=xyz(b,{-sinf(yaw),0,cosf(yaw)});
   V target=xyz(b,{cosf(yaw)*cosf(pitch),sinf(pitch),sinf(yaw)*cosf(pitch)});
-  return {user.eye,target,right,cross(right,target),.639f,(split?W/2:W)/float(Ht)};
+  Camera c={user.eye,target,right,cross(right,target),.639f,(split?W/2:W)/float(Ht)};
+  return a.walk.deck&&!replay?Gait::lens(c,0,false):c;
  }
  float l=Kit::length[type(j)],h=Kit::height[type(j)];
  V aim=b.m.p+V{0,h*.48f,0},n;

@@ -7,6 +7,7 @@ static void test(bool ok,const char* name){logline("WALK %s %s",ok?"PASS":"FAIL"
 static void hold(int f,int s=0,bool run=false){keys['W']=f>0;keys['S']=f<0;keys['D']=s>0;keys['A']=s<0;keys[16]=run;}
 static void step(float dt=1.f/60,bool jump=false){if(jump){pressed[32]=true;jumpPair06[0]={};}/* two quick jumps mean flying */inputSample06(dt);++simTick;eventCount=0;}
 static float flat(V d){return __builtin_sqrtf(d.x*d.x+d.z*d.z);}
+static const char* std_name(const char* n){static char s[60];sprintf(s,"%s-side",n);return s;}
 static void street(){
  V home=streetOrigin+V{0,0,0};char line[120];
  auto put=[&](V foot,float yaw){numEdits=0;replay=false;clearWorld();consume();hold(0);user.mode=1;user.eye=foot+V{0,1.692f,0};user.yaw=yaw;user.pitch=0;user.v=user.vy=0;user.grounded=true;for(int k=0;k<12;k++)step();};
@@ -17,7 +18,7 @@ static void street(){
  // The same jump at any frame rate.
  float low=100,high=0;const float rate[]={30,60,144,240};
  for(float r:rate){put(home,0);float base=user.eye.y,top=0;step(1/r,true);for(int k=0;k<r*1.2f;k++){top=mx(top,user.eye.y-base);step(1/r);}low=mn(low,top);high=mx(high,top);if(!user.grounded||top<1){logline("WALK jump at %.0f: top %.3f eye %.3f base %.3f vy %.2f mode %d swim %d active %d",r,top,user.eye.y,base,user.vy,user.mode,Swim::current(0,user),Marine::active());}test(user.grounded,"lands");}
- sprintf(line,"jump height %.3f to %.3f at 30 to 240 frames",low,high);test(high-low<.06f&&low>1.f&&high<1.2f,line);
+ sprintf(line,"jump height %.3f to %.3f at 30 to 240 frames",low,high);test(high-low<.06f&&low>1.23f&&high<1.42f,line);
  // Let go in the air: the body carries on. Turn round in the air: it does not.
  put(home,1.5708f);hold(1,0,true);for(int k=0;k<20;k++)step();step(1.f/60,true);for(int k=0;k<6;k++)step();hold(0);V left=user.eye;for(int k=0;k<60&&!user.grounded;k++)step();
  float carry=flat(user.eye-left);sprintf(line,"a running jump carries on for %.2f m with the keys let go",carry);test(carry>1.5f,line);
@@ -40,6 +41,17 @@ static void street(){
  V side={-way.z,0,way.x};put(door-way*3.f+side*2.2f,atan2f(way.x,-way.z));user.eye.y=level(user.eye,4)+1.692f;hold(1);for(k=0;k<90;k++)step();
  V wall=user.eye;user.eye+=way*.12f;lastFallEye06[0]=user.eye;hold(-1);for(k=0;k<60;k++)step();float out=-dot(user.eye-wall,way);hold(0);
  sprintf(line,"walks %.2f m out of a wall that closed on it",out);test(out>2.f,line);
+ // Crouched the head is low and the pace slow, and there must be room to get up.
+ {auto& g=Gait::body[0];put(home,1.5708f);const float tall=getCamera().eye.y;keys[17]=pressed[17]=true;for(k=0;k<40;k++)step();const float bent=getCamera().eye.y;hold(1,0,true);for(k=0;k<20;k++)step();V a=user.eye;for(k=0;k<30;k++)step();const float creep=flat(user.eye-a)*2;hold(0);keys[17]=false;for(k=0;k<40;k++)step();const float up=getCamera().eye.y;
+  sprintf(line,"crouching lowers the eye %.2f m, moves at %.2f, and stands up again",tall-bent,creep);test(tall-bent>.6f&&tall-bent<.8f&&creep>2.2f&&creep<3.2f&&ab(up-tall)<.03f&&!g.down,line);
+  float ends=0;int n=0;for(int way=0;way<4&&flat(user.eye-a)<4;way++){put(home,1.5708f*way);hold(1,0,true);for(k=0;k<24;k++)step();keys[17]=pressed[17]=true;a=user.eye;n=0;while(n<200){ends=len(fallMotion06[0]);step();++n;if(g.slide<=0&&n>2)break;}if(opt("--trace"))logline("WALK slide way %d: %.2f m, %d steps, ends at %.2f",way,flat(user.eye-a),n,ends);if(flat(user.eye-a)>=4)break;keys[17]=false;}const float far=flat(user.eye-a);hold(0);keys[17]=false;for(k=0;k<30;k++)step();
+  sprintf(line,"crouching at a run slides %.1f m in %.2f s",far,n/60.f);test(far>4&&far<9.5f,line);}
+ // A jump at something chest high ends on top of it. Try every wall about here.
+ {int tops=0,seen=0;float most=0;V last{};for(int i=streetFirst;i<havenFirstRow&&seen<30;i++){const auto& b=boxes[i];if(len(b.p-last)<12)continue;const float t=b.p.y+b.s.y*.5f;if(b.s.x<1.4f||b.s.z<1.4f||t<1.5f||t>2.3f||b.p.y-b.s.y*.5f>.5f)continue;
+   V p={b.p.x-b.s.x*.5f-1.f,0,b.p.z};p.y=level(p+V{0,1.6f,0},4)+.012f;if(p.y<-.5f||t-p.y<1.45f||t-p.y>2.35f||overlap(p+V{0,.95f,0},{.4f,.84f,.4f})||overlap({b.p.x-b.s.x*.5f+.7f,t+1.f,b.p.z},{.9f,.95f,.4f}))continue;
+   ++seen;last=b.p;put(p,1.5708f);hold(1);for(k=0;k<12;k++)step();step(1.f/60,true);for(k=0;k<70;k++)step();hold(0);const float at=user.eye.y-1.692f;if(at>t-.2f){++tops;most=mx(most,t-p.y);}else if(opt("--trace"))logline("WALK ledge %.1f %.1f %.1f high %.2f reached %.2f",p.x,p.y,p.z,t-p.y,at-p.y);}
+  sprintf(line,"pulls up onto %d of %d ledges, the highest %.2f m",tops,seen,most);test(!seen||tops*10>=seen*6,line);}
+ if(opt("--shots")){auto shot=[&](const char* n){BellQA::frame(getCamera(),n);third06[0]=true;BellQA::frame(getCamera(),std_name(n));third06[0]=false;};put(home,1.5708f);shot("walk-stand");keys[17]=pressed[17]=true;for(k=0;k<30;k++)step();shot("walk-crouch");hold(1);for(k=0;k<20;k++)step();shot("walk-creep");hold(0);keys[17]=false;for(k=0;k<30;k++)step();hold(1,0,true);for(k=0;k<30;k++)step();shot("walk-run");keys[17]=pressed[17]=true;for(k=0;k<14;k++)step();shot("walk-slide");keys[17]=false;hold(0);}
  // Pinned under rubble the same way.
  put(home,0);user.eye.y-=.3f;lastFallEye06[0]=user.eye;for(k=0;k<30;k++)step();test(user.eye.y>base-.05f&&user.grounded,"feet come back up out of the ground");
 }
@@ -63,7 +75,7 @@ static void cabin(int model,float bank,float pitch,bool wreck){
  // Out of the door: the view must not jump round.
  float flick=99;if(s.inside){Camera before=Flight::view(0);Flight::leaveSeat(0);Camera after=getCamera();flick=len(before.dir-after.dir)+len(before.up-after.up)+len(before.eye-after.eye);}
  bool steep=ab(pitch)>.5f;
- bool ok=in&&roll<.01f&&head&&stand&&slip<.05f&&down&&(up>.1f||tall<.95f)&&(off<.25f||up<.95f)&&(steep||far>1.6f)&&flick<.03f;
+ bool ok=in&&roll<.01f&&head&&stand&&slip<.05f&&down&&(up>.1f||tall<.95f)&&(off<.34f||up<.95f)&&(steep||far>1.6f)&&flick<.03f;
  sprintf(line,"%s: view roll %.2f head %d stands %d slips %.2f jump %.2f/%.2f lands %d walks %.2f leaves %.2f",name,roll,int(head),int(stand),slip,up,off,int(down),far,flick);test(ok,line);
  if(!ok&&opt("--trace"))logline("WALK at rest %.2f %.2f %.2f then %.2f %.2f %.2f tall %.2f ground %.2f %.2f %.2f",rest.x,rest.y,rest.z,s.local.x,s.local.y,s.local.z,tall,where.x,where.y,where.z);
  if(opt("--shots")&&(model==2||model==7)&&wreck&&Flight::enter(0,true)){s.yaw=.3f;go(60);char f[60];sprintf(f,"walk-plane-%d-%d",model,int(bank*57.3f));BellQA::frame(Flight::view(0),f);}

@@ -114,9 +114,15 @@ bool launch06(int who,int model,bool alongside,const Origin* target=nullptr){
  if(slot.exists&&book.count>=retained){notice("Aircraft limit reached    /    Previous flights kept");return false;}
  State a={};
  auto& other=opposite(slot);
- Bind use(a);const int startWas=startMode;if(mapMode)startMode=2;startBody(model);startMode=startWas;a.pilot=who+1;
- // A Studio map has no airport. Come in over the town, already flying.
- if(mapMode){a.p=streetOrigin+World::head.start+(World::air.jets?V{0,340,1500}:V{0,95,560});a.v=V{0,0,-1}*mx(len(a.v),speed(model)*.5f);a.yaw=a.pitch=a.bank=0;}
+ Bind use(a);const int startWas=startMode;const bool strip=mapMode&&startMode==1&&World::air.half>0;if(mapMode)startMode=2;startBody(model);startMode=startWas;a.pilot=who+1;
+ if(strip){
+  // Lined up at the end of the runway, engines turning over, facing the town.
+  Airline::makeWay();a.yaw=1.57079633f;a.pitch=a.bank=0;a.v={};a.gear=a.gearDown=1;a.throttle=0;a.rpm=.19f;a.grounded=1;
+  a.p={streetOrigin.x+World::air.x-World::air.half+12+.5f*length(a.model),.3f,Apron::centreZ()};
+  a.p.y=mx(-4.f,runway({a.p.x,2.f,a.p.z},6))+fleet[a.model].spec.height+.07f;
+  notice(single[a.model]?"Runway    /    W   Throttle    Down arrow   Lift off":"Runway    /    W   Throttle    Down arrow   Lift off    V   Cabin");
+ // Otherwise come in over the town, already flying.
+ }else if(mapMode){a.p=streetOrigin+World::head.start+(World::air.jets?V{0,340,1500}:V{0,95,560});a.v=V{0,0,-1}*mx(len(a.v),speed(model)*.5f);a.yaw=a.pitch=a.bank=0;}
 a.livery=(&slot==&second);
  if(target){
   a.p=target->player.eye;a.yaw=target->player.yaw;a.pitch=target->player.pitch;

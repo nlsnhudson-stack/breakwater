@@ -931,7 +931,7 @@ static Aftermath aftermath[2];
 Camera view(int who){
  Bind body(forSeat(who));
  if(currentAir().walkers[who].inside){
-  Camera c=cabinCamera(who);
+  Camera c=cabinCamera(who);if(!replay)c=Gait::lens(c,who,false);
   if(!third06[who])return c;
   auto& a=currentAir();auto& s=a.walkers[who];auto deck=cabinAt07(a.model,s.local);
   if(s.outside)return walkView06(c,who,2.1f);

@@ -158,6 +158,17 @@ void reset(){
 }
 
 
+// Somebody is about to start from the runway. Whatever is on it, or about to
+// be, is put well out on its way round instead.
+static void makeWay(){
+ for(int i=0;i<n;i++){
+  if(released(i)||live.route[i].duration)continue;const float t=float(live.route[i].phase);
+  if(!(t<40||t>=holdLine-2||(t>=185&&t<258)))continue;
+  float best=60,most=-1;
+  for(float to=60;to<150;to+=10){float gap=period;for(int j=0;j<n;j++)if(j!=i&&!released(j)){const float d=Apron::wrap(float(live.route[j].phase)-to,period);gap=mn(gap,mn(d,period-d));}if(gap>most+.5f){most=gap;best=to;}}
+  seek(i,best);
+ }
+}
 // Runway reservation boundaries are schedule times. Aircraft retain the
 // strip through rollout until their tails clear the first taxiway bend.
 static bool claimed(const Plan& r){
