@@ -250,6 +250,7 @@ static void fragments(int row,V rest,const Draw& m){
  dress(row,m,rest,roles[row]);
 }
 static void statics(){
+ if(mapMode)for(int i=0;i<Phys::boughN;i++)Terrain::streetLeaves(Phys::boughRow[i],visible[Phys::boughs[i]]);
  nearStatics06([](int row,int i){
   bool planted=streetMode&&row>=streetFirst;
   #ifdef LONDON_BOROUGHS

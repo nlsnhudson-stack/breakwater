@@ -101,14 +101,23 @@ static bool unhook(int i,const Answer& a){
  changed06(i);const Rigid was=b;for(int k=was.first;k>=0;){const int next=parts[k].next;discard(k);k=next;}
  const int k=place();parts[k]={was.center,{.05f,.05f,.05f},was.base,-1};b.first=k;b.half=b.ext={.05f,.05f,.05f};b.mass=.05f;b.lane=0;b.chip=true;b.rest=b.quiet=0;b.delay=0;return true;
 }
-static bool shatter(int i,const Answer& a){
- const int stage=bodies[i].lane;if(stage!=sectionLane&&stage!=lumpLane)return false;
- {const Rigid& b=bodies[i];
+// The more there is of a building, the fewer of its pieces stay pieces.
+static float kept(int owner){const int n=owners[owner-firstOwner].kept;return n<350?.46f:n<900?.24f:n<1700?.10f:.03f;}
+// How likely a piece that has come to rest is to be lost in the mound.
+// One that lies on others stays only now and then: a heap is not a house of cards.
+static float ground(const Rigid& b){
+ // Nor does one stay perched on a lamp post, a tree or a stump of wall.
+ float under;if(!Mound::top(b.p.x,b.p.z,under))under=owners[b.owner-firstOwner].foot;
+ if(b.p.y-b.ext.y>under+.45f+(b.lane<sectionLane?.5f:0.f))return .93f;
+ const float small=longest(b.half)<.16f?.25f:0;return b.anchor>=0&&!bodies[b.anchor].pinned?.90f:(b.lane>=sectionLane?.34f:.42f)+small;}
+static bool shatter(int i,const Answer& a,bool sure=false){
+ const int stage=bodies[i].lane;if(!sure&&stage!=sectionLane&&stage!=lumpLane)return false;
+ if(!sure){const Rigid& b=bodies[i];
   if(b.core||b.asleep||b.pinned||parts[b.first].next<0)return stage==sectionLane;
   if(stage==sectionLane?!a.count||(a.force<2.2f&&b.rest<6):!wedged(b)&&(a.force<7.5f||b.age<.12f))return stage==sectionLane;}
  if(brokenAt!=frame){brokenAt=frame;brokenN=0;brokenParts=0;}
- if(brokenParts>(stage==sectionLane?1500.f:700.f)||(stage==lumpLane&&(moving>2600||brokenN>(wedged(bodies[i])?2:8))))return stage==sectionLane;
- const Rigid parent=bodies[i];const float aim=stage==sectionLane?1.75f*mn(1.6f,grainOf(parent.owner)):.95f;
+ if(!sure&&brokenParts>(stage==sectionLane?1500.f:700.f)||(stage==lumpLane&&(moving>2600||brokenN>(wedged(bodies[i])?2:8))))return stage==sectionLane;
+ const Rigid parent=bodies[i];const float aim=sure?.80f:stage==sectionLane?1.75f*mn(1.6f,grainOf(parent.owner)):.95f;
  int n[3];V size;for(int k=0;k<3;k++){n[k]=int(clamp(fl(2*axis(parent.half,k)/aim+.6f),1,4));setAxis(size,k,2*axis(parent.half,k)/n[k]);}
  if(n[0]*n[1]*n[2]<2)return false;
  ++brokenN;Lump lumps[64];for(auto& l:lumps)l={-1,0};
@@ -116,6 +125,9 @@ static bool shatter(int i,const Answer& a){
  auto cut=[&](int k,int j){return axis(low,k)+axis(size,k)*(j+(j?(noise(seed+U(k)*13u+U(j)*5u)-.5f)*.42f:0.f));};
  auto slot=[&](int k,float v){int j=int(clamp(fl((v-axis(low,k))/axis(size,k)),0,n[k]-1));if(j&&v<cut(k,j))--j;else if(j+1<n[k]&&v>=cut(k,j+1))++j;return j;};
  changed06(i);int next=parent.first;bool reused=false;int glass=0;
+ // Where it lands, most of it turns to rubble there and then.
+ float lies;const bool down=(a.struck==-2||(a.struck>=0&&!boxes[a.struck].group)||a.normal.y>.6f)&&parent.p.y-parent.ext.y<owners[parent.owner-firstOwner].foot+2.5f+(Mound::top(parent.p.x,parent.p.z,lies)?lies-owners[parent.owner-firstOwner].foot:0.f);
+ const float keep=sure?mn(.34f,1.4f*kept(parent.owner)):down?kept(parent.owner):mx(.16f,kept(parent.owner));float bulk[64];for(float& f:bulk)f=0;V heavy[64];U ink[64];int kind[64];
  // A part that reaches across a break is cut there. The rest keep their place.
  struct Bit {V p,h;};Bit stack[48];
  while(next>=0){
@@ -134,7 +146,9 @@ static bool shatter(int i,const Answer& a){
     stack[top++]=v;stack[top++]=u;halved=true;
    }
    if(halved)continue;
-   auto& l=lumps[slot(0,q.p.x)+4*slot(1,q.p.y)+16*slot(2,q.p.z)];
+   const int which=slot(0,q.p.x)+4*slot(1,q.p.y)+16*slot(2,q.p.z);auto& l=lumps[which];
+   if(l.id==-1&&noise(seed+U(which)*41u)>keep){l.id=-2;ink[which]=boxes[whole.src].rgb;kind[which]=m;heavy[which]=q.p;}
+   if(l.id==-2){const float v=8*volume(q.h);if(v>bulk[which]*.5f&&m!=5){ink[which]=boxes[whole.src].rgb;kind[which]=m;heavy[which]=q.p;}bulk[which]+=v;continue;}
    if(l.id<0){if(reused)l.id=body(whole.src,false);else{l.id=i;reused=true;const int row=whole.src;Rigid b{};b.first=-1;b.base=row;b.r=flat;b.anchor=-1;b.center={1e7f,1e7f,1e7f};b.half=-b.center;bodies[i]=b;}}
    ++l.n;auto& b=bodies[l.id];if(node<0)node=place();
    parts[node]={q.p,q.h,whole.src,b.first};b.first=node;node=-1;
@@ -143,7 +157,11 @@ static bool shatter(int i,const Answer& a){
   }
   if(node>=0)discard(node);
  }
-
+ for(int k=0;k<64;k++)if(lumps[k].id==-2&&bulk[k]>0){
+  const U s=mix(seed+U(k)*53u);const float a=noise(s)*6.2832f,far=(.5f+3.2f*noise(s+1))*(.6f+longest(parent.half)*.4f);
+  Mound::pour(parent.p+parent.r.turn(heavy[k]-parent.center)+V{sinf(a)*far,0,cosf(a)*far},bulk[k],ink[k],kind[k],owners[parent.owner-firstOwner].foot);
+ }
+ for(auto& l:lumps)owners[parent.owner-firstOwner].kept+=l.id>=0;
  if(!reused){ // nothing worth keeping
   const int k=place();auto& b=bodies[i];parts[k]={parent.center,{.04f,.04f,.04f},parent.base,-1};b=parent;b.first=k;b.half=b.ext={.04f,.04f,.04f};b.mass=.035f;b.lane=scrapLane;b.chip=true;return true;
  }
@@ -158,7 +176,7 @@ static bool shatter(int i,const Answer& a){
   b.v=b.v*(1-.45f*low01)+side*(hit*(.10f+.26f*noise(s+2)));if(b.v.y>-1&&low01>.6f)b.v.y+=hit*.07f*noise(s+3);
   const float tumble=clamp(1.5f/(1+b.mass*.2f),.15f,1.f);
   b.spin+=(noise(s+4)-.5f)*3.6f*tumble;b.roll+=(noise(s+5)-.5f)*5.4f*tumble;b.spinPitch+=(noise(s+6)-.5f)*5.4f*tumble;
-  b.lane=stage==sectionLane||(wedged(parent)&&l.n>1&&longest(b.half)>.45f)?lumpLane:scrapLane;b.core=false;b.age=.3f;b.freeAt=.31f;b.delay=0;
+  b.lane=!sure&&stage==sectionLane||(wedged(parent)&&l.n>1&&longest(b.half)>.45f)?lumpLane:scrapLane;b.core=false;b.age=.3f;b.freeAt=.31f;b.delay=0;
  }
  ++secondary;signal(Scattering,a.impact,parent.material,mn(.99f,.06f*a.force));
  return true;

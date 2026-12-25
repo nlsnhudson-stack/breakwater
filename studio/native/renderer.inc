@@ -326,7 +326,12 @@ void main(){
   else if(m==4u)chip=.955+.042*edge;
   else if(m==3u)chip=.91+.083*edge;
   else chip+=.083*(u-.5)*corner.zxy+.055*corner;
-  q*=clamp(chip,.31,1.);
+  chip=clamp(chip,.31,1.);
+ #ifdef ROOF_AT
+  // A hand's breadth goes from a corner, however large the slab.
+  chip=max(chip,1.-vec3(.055+.05*u)/max(extent,vec3(.001)));
+ #endif
+  q*=chip;
  }
  vec3 local=q;
  local.xz+=vec2(xz,zx)*q.zx;
@@ -3204,6 +3209,7 @@ static void constants(Camera c,int w,int h,float clock,const Draw*list,int count
  data.wideData.xyz.z=float(keep);
  lighting=data;upload(true);
 }
+static float cloudLife(float w){return 4.6f+3.6f*mn(w,1.15f)+3.6f*mx(0,w-1.15f);}
 static void impacts(Puff* next,int n,float clock){
  if(clock<previous)used=0;
  previous=clock;
@@ -3211,7 +3217,7 @@ static void impacts(Puff* next,int n,float clock){
  int accept=n<CAP?n:CAP;
  for(int i=0;i<used;i++){
   Burst& b=history[i];
-  if(clock-b.birth<(b.mat&1048576u?9.4f:streetMode?4.62f:2.98f)){
+  if(clock-b.birth<(b.mat&1048576u?cloudLife(b.strength)*1.15f:streetMode?4.62f:2.98f)){
    if(i!=kept)history[kept]=b;
    ++kept;
   }
@@ -3228,11 +3234,13 @@ static void impacts(Puff* next,int n,float clock){
  }
 }
 static int sparks,tongues;static Burst plumes[CAP];
+
+static U dustProgram,dustTex,dustFbo;static int dustW,dustH;
 static V dustAt[16],dustShape[16];static int dustN;
 // Coarse per-eye culling on the CPU. The view-independent event ring is
 // retained for the other camera. Expired chips cost only two dust quads.
-static void renderBursts(Camera cam,float t){
- static Burst great[240];sparks=tongues=0;
+static void renderBursts(Camera cam,float t,int width,int height){
+ static Burst great[240],thrown[96];sparks=tongues=0;int flung=0;
  int fires=0,clouds=0;
  int live=0,smoke=0;activeFlakes=0;
  float tx=cam.aspect*cam.tanHalfY,ty=cam.tanHalfY;
@@ -3241,7 +3249,7 @@ static void renderBursts(Camera cam,float t){
   float z=dot(cam.dir,delta),pad=(b.mat&1048576u?24.f:15.f)+11.f*b.strength;
   if(z<-pad||ab(dot(delta,cam.right))>tx*z+pad*(1.f+tx)||ab(dot(delta,cam.up))>ty*z+pad*(1.f+ty))continue;
   float age=t-b.birth;
-  if(b.mat&1048576u){if(clouds<240)great[clouds++]=b;continue;}
+  if(b.mat&1048576u){if((b.mat&255u)==4u){if(flung<96&&age<3)thrown[flung++]=b;}else if(clouds<240)great[clouds++]=b;continue;}
   if(b.mat&524288u){
    // 1 smoke billow + glow + 10 hot tongues + 10 independent sparks.
    // Skip expired fire geometry, allowing the smoke to finish dissipating.
@@ -3251,15 +3259,17 @@ static void renderBursts(Camera cam,float t){
    }else if(age<1.94f+.96f*b.strength)seen[CAP-1-smoke++]=b;
    continue;
   }
-  if(!(b.mat&131072u)&&b.mat!=257u&&(age<=1.22f||((b.mat&255u)==7u&&age<2.26f))){
+  // What flies out of a falling building does so inside its cloud.
+  const bool within=mapMode&&(b.mat&262144u)&&(z>38||b.strength<.34f);
+  if(!within&&!(b.mat&131072u)&&b.mat!=257u&&(age<=1.22f||((b.mat&255u)==7u&&age<2.26f))){
    seen[live++]=b;
    activeFlakes+=age<=1.22f?48:9;
   }else if(age<1.22f+3.4f*b.strength)seen[CAP-1-smoke++]=b; // dust lingers to mask falling chunks/rubble swap
  }
- visibleBursts=live+smoke+fires+clouds;
+ visibleBursts=live+smoke+fires+clouds+flung;
  dustN=0;
  for(int i=0;i<clouds;i++){
-  const Burst& b=great[i];const float age=t-b.birth,w=b.strength,whole=(4.6f+3.6f*mn(w,1.15f))*.95f;if(age<.12f||age>whole)continue;
+  const Burst& b=great[i];if((b.mat&255u)==2u)continue;const float age=t-b.birth,w=b.strength,whole=cloudLife(w)*.95f;if(age<.12f||age>whole)continue;
   const float push=(1-__builtin_expf(-1.15f*age))/1.15f,grow=1-__builtin_expf(-.92f*age),width=(1.5f+w*3.1f)*(.36f+.86f*grow+.34f*age/whole);
   const V d=b.p+b.velocity*push+V{0,width*.5f+grow*w*1.9f+age*.16f,0}-cam.eye;
   const float z=dot(d,cam.dir);if(z<-width*2)continue;
@@ -3274,14 +3284,33 @@ static void renderBursts(Camera cam,float t){
  // Nothing here writes depth, so the same picture can be read while testing.
  ActiveTexture(T0+2);BindTexture(TEX,zTex);ActiveTexture(T0);
  Enable(BLEND);BlendFunc(0x0302,0x0303);BindVertexArray(effectVao);
- BindBuffer(ARRAY,effectStream);UseProgram(effectProgram);
+ BindBuffer(ARRAY,effectStream);
+ const bool half=mapMode&&dustProgram&&clouds+smoke+flung>3;
+ if(half){
+  const int w=(width+1)/2,h=(height+1)/2;
+  if(w!=dustW||h!=dustH){
+   if(!dustTex){GenTextures(1,&dustTex);GenFramebuffers(1,&dustFbo);}
+   ActiveTexture(T0);texture(dustTex,0x881a,w,h,0x2600);BindFramebuffer(FB,dustFbo);FramebufferTexture2D(FB,COLOR,TEX,dustTex,0);DrawBuffer(COLOR);if(!complete("dust"))fail("dust target");dustW=w;dustH=h;
+  }
+  BindFramebuffer(FB,dustFbo);Viewport(0,0,w,h);glClearColor(0,0,0,0);Clear(0x4000);BlendFunc(1,0x0303);
+ }
+ UseProgram(effectProgram);Uniform1f(20,half?2.f:1.f);
  if(clouds){
   BufferData(ARRAY,sizeof(Burst)*size_t(clouds),great,STREAM);
   DrawArraysInstanced(TRIS,0,30,clouds);
  }
+ if(flung){
+  BufferData(ARRAY,sizeof(Burst)*size_t(flung),thrown,STREAM);
+  DrawArraysInstanced(TRIS,0,144,flung);
+ }
  if(smoke){
   BufferData(ARRAY,sizeof(Burst)*size_t(smoke),seen+CAP-smoke,STREAM);
   DrawArraysInstanced(TRIS,0,12,smoke);
+ }
+ if(half){
+  BindFramebuffer(FB,frameFbo);Viewport(0,0,width,height);
+  ActiveTexture(T0+1);BindTexture(TEX,dustTex);ActiveTexture(T0);BindVertexArray(emptyVao);UseProgram(dustProgram);
+  Disable(DEPTH_TEST);DrawArrays(TRIS,0,3);Enable(DEPTH_TEST);
  }
  sparks=live;tongues=fires;
  Disable(BLEND);
@@ -3290,7 +3319,7 @@ static void renderBursts(Camera cam,float t){
 static void renderSparks(){
  if(!sparks&&!tongues)return;
  ActiveTexture(T0+10);BindTexture(TEX,lattice);ActiveTexture(T0+2);BindTexture(TEX,zTex);ActiveTexture(T0);
- Enable(BLEND);BlendFunc(0x0302,0x0303);BindVertexArray(effectVao);BindBuffer(ARRAY,effectStream);UseProgram(effectProgram);
+ Enable(BLEND);BlendFunc(0x0302,0x0303);BindVertexArray(effectVao);BindBuffer(ARRAY,effectStream);UseProgram(effectProgram);Uniform1f(20,1.f);
  if(sparks){
   BufferData(ARRAY,sizeof(Burst)*size_t(sparks),seen,STREAM);
   DrawArraysInstanced(TRIS,0,300,sparks);
@@ -3322,6 +3351,7 @@ bool init(){
  if(!(rainProgram=program("London drizzle",rainVS,rainFS)))return false;
  if(!(effectProgram=program("impacts",burstVS,burstFS)))return false;
  if(mapMode&&(!(Settle::shader=program("steady picture",screenVS,Settle::text))||!(Settle::moveProgram=program("movement",Settle::moveVS,Settle::moveFS))))return false;
+ if(mapMode&&!(dustProgram=program("dust",screenVS,layFS)))return false;
  if(!(finishProgram=program("film",screenVS,finishFS)))return false;
  // Leave the original film pass available on a shader compile failure.
  scatterProgram=program("London scatter",screenVS,scatterFS);
@@ -3634,7 +3664,7 @@ void frame(Camera cam,int width,int height,Draw*list,int count,Puff*events,int n
   BufferData(ARRAY,sizeof(Burst),&warm,STREAM);
   DrawArraysInstanced(TRIS,0,300,1);Disable(BLEND);
  }
- renderBursts(cam,simTime);
+ renderBursts(cam,simTime,width,height);
  if(damageHook&&Settle::on())damageHook(cam,viewLeft?1:0,width,height);
  Settle::resolve(cam,viewLeft?1:0,width,height);
  if(Settle::on()){lighting.shake.xyz=V{0,0,1};upload(false);}

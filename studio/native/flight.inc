@@ -851,6 +851,11 @@ static void manualLook06(State& a,float dx,float dy){
   a.viewPitch=clamp(clamp(base+a.viewPitch,-1.48f,1.36f)+dy,-1.48f,1.36f)-base;
  }
 }
+// After a crash the eye keeps the line it had, and stays on the side it came from:
+// outside the wall, looking in after the aircraft.
+// The recorded offsets already hold the angle while the wreck tumbles.
+struct Aftermath {float range;V entry;int tick;bool on;};
+static Aftermath aftermath[2];
 Camera view(int who){
  Bind body(forSeat(who));
  if(currentAir().walkers[who].inside){
@@ -890,14 +895,32 @@ Camera view(int who){
   V from=a.p+q.rotate(m.spec.eye);auto head=basis(a.viewYaw,a.viewPitch-.015f,0);
   return {from,-q.rotate(head.z),q.rotate(head.x),q.rotate(head.y),.662f,(split?W/2:W)/float(Ht)};
  }
+ auto& after=aftermath[who&1];const bool wrecked=mapMode&&a.crashed;
+ if(!wrecked)after={0,a.p,simTick,false};
  V behind=-forward(a.yaw+a.viewYaw,clamp(a.pitch*.68f-.24f+a.viewPitch,-1.48f,1.36f));
  V centre=a.p+V{0,m.spec.radius*.3f+.04f*l,0};
  float range=mx(length(a.model)*.96f,span(a.model)*(split?1.59f:.99f))+4;
- V n;ray(centre,behind,range,n);
+ V n;
+ if(wrecked){
+  const float usual=range;float open=range;ray(centre,behind,open,n);float want=open;
+  // In among rooms: go back through wall after wall until there is open air.
+  float over=40;const bool roofed=ray(centre,{0,1,0},over,n)&&over<39;
+  if(roofed||len(a.p-after.entry)>1){
+   float last=0,at=0;for(int k=0;k<40&&at<130;k++){float far=15;if(!ray(centre+behind*at,behind,far,n)||far>=15)break;last=at+far;at=last+.45f;}
+   if(roofed&&last>0)want=mx(usual,last+7);
+   // Never further in than where it went in, seen along the way it came.
+   const float back=dot(after.entry-centre,behind);if(back>.6f*len(after.entry-centre))want=mx(want,back+.45f*l+mx(9.f,24-.45f*l));
+  }
+  if(!after.on){after.on=true;after.range=mx(usual,want);after.tick=simTick;}
+  for(int k=0;after.tick<simTick&&k<30;++after.tick,++k)after.range+=(want-after.range)*(want>after.range?.16f:.045f);
+  after.tick=simTick;range=after.range;
+ }else ray(centre,behind,range,n);
  V pos=centre+behind*mx(m.spec.radius*1.7f,range-.13f);
+ // Nor buried in what has come down since: further back along the same line.
+ if(wrecked)for(int k=0;k<24&&::Live::overlap(pos,{1.2f,1.f,1.2f});k++)pos+=behind*3.5f;
  float floor=bed(pos+V{0,1,0},2);
  pos.y=mx(pos.y,floor+.32f);
- Camera result=look(pos,centre);
+ Camera result=look(pos,wrecked?pos-behind*20.f:centre);
  result.tanHalfY=.56f*(zoom06[who]==1?.65f:zoom06[who]==2?1.24f:1.f);return result;
 }
 Camera view(){return view(0);}
@@ -1021,7 +1044,11 @@ static void bodyStep(float dt){
  // Anyone inside keeps facing the way they were, and only turns with a spin.
  {float turn=a.yaw-nose;turn-=6.28318531f*fl(turn/6.28318531f+.5f);if(a.crashed||ab(turn)>.5f)for(auto& s:a.walkers)if(s.inside)s.yaw-=turn+(a.crashed?a.omega.y*dt:0.f);}
  V next=before+a.v*dt;
+ const float rising=mx(0,a.v.y);
  if(a.crashed||len(a.v)>2.5f)sweep(before,previous,next,a.orient());
+ // Walls, floors and rubble hold a wreck up. They never lift it, or it would
+ // work its way up the building it is in.
+ if(mapMode&&a.crashed){a.v.y=mn(a.v.y,rising);next.y=mn(next.y,before.y+rising*dt+.001f);}
  loose(dt);
  for(int j=0;j<a.looseCount;j++)tumbleChair(a.fittings[j].body,dt);
  if(!groundStrike(a,before,next,dt)){

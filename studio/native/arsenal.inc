@@ -87,8 +87,8 @@ static void jolt(V p,float r,float amount){
 static void fireball(V p,V dir,float r){
  // White core, rolling fire, soil and dust.
  puff({p,1.f,0xffb45a,PuffVisualOnly|4u,{0,3,0}});
- puff({p,1.f,0xff7a22,PuffVisualOnly|524288u|3u,V{0,2.4f,0}-dir*1.5f});
- for(int i=0;i<6;i++){
+ if(!mapMode)puff({p,1.f,0xff7a22,PuffVisualOnly|524288u|3u,V{0,2.4f,0}-dir*1.5f});
+ for(int i=0;i<(mapMode?0:6);i++){
   // Fire runs back out along the surface and curls up at its edge.
   float a=i*1.0472f+dice(U(simTick),U(i+31));V side=norm(cross(ab(dir.y)<.9f?V{0,1,0}:V{1,0,0},dir)),over=cross(dir,side);
   V out=norm(side*cosf(a)+over*sinf(a)-dir*.45f+V{0,.35f,0});
@@ -98,12 +98,16 @@ static void fireball(V p,V dir,float r){
   float a=i*1.2566f+dice(U(simTick),U(i));V out={cosf(a),.35f+.5f*dice(U(i),U(simTick)),sinf(a)};
   puff({p+out*(r*.22f),.78f,i&1?0x4a4541u:0x8b8177u,PuffVisualOnly|(i&1?257u:7u),out*(5.f+4.f*dice(U(simTick),U(i+9)))});
  }
- puff({p+V{0,r*.3f,0},.9f,0x3a3633,PuffVisualOnly|524288u|257u,{0,2.2f,0}});
+ if(!mapMode)puff({p+V{0,r*.3f,0},.9f,0x3a3633,PuffVisualOnly|524288u|257u,{0,2.2f,0}});
  if(mapMode){
+  auto die=[&](int i,int k){return dice(U(i*7+k),U(simTick+k*13));};
+  for(int i=0;i<3;i++)puff({p+V{(die(i,1)-.5f)*r*.35f,r*(.10f+.13f*i),(die(i,2)-.5f)*r*.35f}-dir*(r*.12f),.34f+.205f*r,0x2c2622,PuffVisualOnly|1048576u|2u,V{0,r*(.35f+.3f*i),0}-dir*(r*.5f)});
+  for(int i=0;i<6;i++){const float a=i*1.0472f+die(i,3);V out=norm(V{cosf(a),.18f+.7f*die(i,4),sinf(a)}-dir*.4f);puff({p+out*(r*.2f),.22f+.125f*r,0x332b25,PuffVisualOnly|1048576u|2u,out*(r*(1.7f+1.5f*die(i,5)))});}
+  for(int i=0;i<10;i++){const float a=i*.6283f+die(i,6)*.6f;V out=norm(V{cosf(a),.45f+1.1f*die(i,7),sinf(a)}-dir*.5f);puff({p+out*(r*.15f),.35f+.10f*r*die(i,8),0x4b443d,PuffVisualOnly|1048576u|4u,out*(7.f+r*2.2f*(.5f+die(i,9)))});}
   // The flash on the street, a skirt of dust along the ground, and a column.
   Render::GPU::glare(p-dir*.5f+V{0,.5f,0},r,(simTick-1+Phys::blend)/60.f);
-  for(int i=0;i<5;i++){float a=i*1.2566f+2*dice(U(simTick),U(i+61));puff({p+V{cosf(a)*r*.3f,.25f,sinf(a)*r*.3f},.36f+.05f*r,0x9d9384,PuffVisualOnly|1048576u|3u,V{cosf(a),.04f,sinf(a)}*(r*(2.5f+1.4f*dice(U(i),U(simTick+3))))});}
-  for(int i=0;i<4;i++)puff({p+V{(dice(U(i),U(simTick+5))-.5f)*r*.4f,.4f+i*r*.17f,(dice(U(i+4),U(simTick+5))-.5f)*r*.4f},.4f+.06f*r+.05f*i,0x2b2825,PuffVisualOnly|1048576u|1u,{0,r*(.7f+.55f*i),0}});
+  for(int i=0;i<8;i++){float a=i*.7854f+2*dice(U(simTick),U(i+61));puff({p+V{cosf(a)*r*.3f,.2f,sinf(a)*r*.3f},.30f+.05f*r,0x8a8072,PuffVisualOnly|1048576u|3u,V{cosf(a),.02f,sinf(a)}*(r*(3.0f+1.8f*dice(U(i),U(simTick+3))))});}
+  for(int i=0;i<7;i++)puff({p+V{(dice(U(i),U(simTick+5))-.5f)*r*.5f,.4f+i*r*.15f,(dice(U(i+4),U(simTick+5))-.5f)*r*.5f},.5f+.10f*r+.06f*i,0x35302b,PuffVisualOnly|1048576u|1u,{0,r*(.35f+.34f*i),0}});
  }
  Audio::cue(Audio::Burst,p,1);Audio::cue(Audio::BigBlast,p,1);
  jolt(p,r,1);

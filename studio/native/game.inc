@@ -103,6 +103,18 @@ bool overlap(V p,V h){
  query(p,h,[&](int i){if(Terrain::ignore(i))return;const auto& b=boxes[i];if(ab(b.p.y-p.y)+.001f<b.s.y*.5f+h.y&&ab(b.p.x-p.x)+.001f<b.s.x*.5f+h.x&&ab(b.p.z-p.z)+.001f<b.s.z*.5f+h.z)found=true;});
  return found||Terrain::overlap(p,h)||Phys::overlap(p,h)||Flight::wreckOverlap(p,h)||Sleigh::overlap(p,h);
 }
+// What a person on foot runs into: all that stands, and of loose rubble only what
+// is chest high. The rest is climbed.
+static bool caught; // in among loose pieces already: they give way
+bool blocked(V p,V h){
+ if(!mapMode||!Phys::pieces)return overlap(p,h);
+ bool found=false;
+ query(p,h,[&](int i){if(Terrain::ignore(i))return;const auto& b=boxes[i];if(ab(b.p.y-p.y)+.001f<b.s.y*.5f+h.y&&ab(b.p.x-p.x)+.001f<b.s.x*.5f+h.x&&ab(b.p.z-p.z)+.001f<b.s.z*.5f+h.z)found=true;});
+ if(found||Terrain::overlap(p,h)||Phys::overlap(p,h,Phys::Standing)||Flight::wreckOverlap(p,h)||Sleigh::overlap(p,h))return true;
+ if(caught)return false;
+ const float low=mx(p.y-h.y,p.y+h.y-.74f),high=p.y+h.y;
+ return Phys::overlap({p.x,.5f*(low+high),p.z},{h.x*.8f,.5f*(high-low),h.z*.8f},Phys::Loose);
+}
 float level(V p,float depth,bool fixedOnly=false){return mx(mx(Sleigh::floor(p,depth),Flight::wreckFloor(p,depth)),Terrain::floor(p,depth,mx(floorY(p,depth),Phys::floor(p,depth,fixedOnly))));}
 constexpr float soleWidth=.255f,stepHeight=.52f,stepDown=.46f;
 constexpr float londonClimb=.28f;
@@ -124,7 +136,7 @@ float footing(V p,float down){
  // Sweep the entire sole from above. A narrow chip can lie between all
  // point samples. The occupied interval grows monotonically downwards.
  const float width=soleWidth;
- auto contact=[&](float y){return Phys::overlap({p.x,(p.y+y)*.5f,p.z},{width,(p.y-y)*.5f,width});};
+ auto contact=[&](float y){return Phys::overlap({p.x,(p.y+y)*.5f,p.z},{width,(p.y-y)*.5f,width},mapMode?Phys::Standing:Phys::Any);};
  float lo=mx(p.y-down,top),hi=p.y;
  // A tall slab intersecting the top of the sweep is a wall, not a tread.
  if(contact(lo)&&!contact(p.y-.004f)){
@@ -428,7 +440,10 @@ void travel(float,float,float,bool,bool,int who=0);
 namespace Rail {static void rideTick();}
 void walkMotion06(int,float,float,bool,float);
 float throttleInput,steeringInput;bool boostInput,brakeInput;
+// Milliseconds spent on movement, physics, traffic, fires and doors, then people.
+static double stepSpent[6];
 void tick(){
+ double clock=now();auto lap=[&](int k){const double t=now();stepSpent[k]+=1000*(t-clock);clock=t;};
  bool live=!replay;replayCommands();if(!live&&!replay)return;
  if(live){
   Tape::before();
@@ -437,6 +452,7 @@ void tick(){
   Flight::step(1.f/60);Toy::step();if(merseyMode||(mapMode&&World::wet))Marine::advance();
  }
  if(live||replay)Holiday::step();
+ lap(0);
  #ifdef TEST_NATIVE06
  double beforePhysics=now();
  #endif
@@ -446,14 +462,14 @@ void tick(){
  Monitor06::frame.physics+=1000*(afterPhysics-beforePhysics);
  Monitor06::frame.contacts+=Phys::contacts;
  #endif
- Actors::update(1.f/60,user.eye);
+ lap(1);Actors::update(1.f/60,user.eye);lap(2);
  if(!streetMode)Actors::Staff06::tick(1.f/60);
  if(live&&!streetMode){Marine::advance();LondonPassengers::step();}
- Fire06::step(1.f/60,simTick);Doors::step();
+ Fire06::step(1.f/60,simTick);Doors::step();lap(3);
  #ifdef TEST_NATIVE06
  Monitor06::frame.traffic+=1000*(now()-afterPhysics);
  #endif
- serviceTick();++simTick;if(merseyMode&&live)HavenLife::rideTick();if(mapMode&&live){Rail::rideTick();ShipPeople::step();}if(mapMode)Crowd::step();Tape::after(live);
+ serviceTick();++simTick;if(merseyMode&&live)HavenLife::rideTick();if(mapMode&&live){Rail::rideTick();ShipPeople::step();}lap(4);if(mapMode)Crowd::step();lap(5);Tape::after(live);
 }
 struct Pad{U serial;unsigned short buttons;B lt,rt;short lx,ly,rx,ry;};
 #include "sony06.inc"
@@ -500,6 +516,8 @@ void travel(float dt,float fwd,float side,bool boost,bool jump,int who){
  float range=len(motion)*dt;
  int n=1+int(range/.16f);motion=motion*(dt/n);
  V half=car?motorHalf():V{soleWidth,.843f,soleWidth};
+ if(!car&&mapMode){const float up=Phys::Mound::risen(user.eye-V{0,h,0});if(up>.02f)user.eye.y+=up<3?mn(up,.10f):up;}
+ caught=false;if(!car&&mapMode&&Phys::pieces){V p=user.eye-V{0,h-half.y-.036f,0};caught=Phys::overlap({p.x,p.y+half.y-.37f,p.z},{half.x*.8f,.37f,half.z*.8f},Phys::Loose);}
  for(int step=0;step<n;step++){
   // Cars sweep the actual displacement once. The padded pedestrian
   // probe would otherwise rebound before the oriented hull ever touches.
@@ -513,12 +531,19 @@ void travel(float dt,float fwd,float side,bool boost,bool jump,int who){
    V p=user.eye+dx,foot=p-V{0,h,0};
    V pos=foot+V{0,half.y+.036f,0};
    if(motorContact(pos,half,false))continue;
-   if(!overlap(pos,half)){user.eye=p;continue;}
+   if(!blocked(pos,half)){
+    // Up a heap no faster than it can be climbed, and not where it is sheer.
+    if(mapMode&&Phys::pieces&&user.grounded){
+     const float up=Phys::slope(foot,foot.y-.6f)-foot.y;if(up>.40f)continue;
+     if(up>.03f)p=user.eye+dx*clamp(1-1.9f*up,.35f,1.f);
+    }
+    user.eye=p;continue;
+   }
    if(user.grounded){
     float y=footing(foot+V{0,stepHeight+.01f,0},stepHeight+.45f);
     float lift=y-foot.y+.016f;
-    if(y>=foot.y-.1f&&!overlap(pos+V{0,lift,0},half)&&
-       (lift<=0||!overlap(user.eye+V{0,half.y+.036f-h+lift,0},half))){
+    if(y>=foot.y-.1f&&!blocked(pos+V{0,lift,0},half)&&
+       (lift<=0||!blocked(user.eye+V{0,half.y+.036f-h+lift,0},half))){
      user.eye=p;user.eye.y=y+h+.016f;continue;
     }
    }
@@ -535,6 +560,7 @@ void travel(float dt,float fwd,float side,bool boost,bool jump,int who){
  float rise=(v0>0?.5f*(v0+user.vy):user.vy)*dt;
  V q=user.eye;q.y=foot+(car?londonClimb-.012f:.39f);
  float floor=footing(q,1.0f+ab(user.vy*dt));
+ if(!car&&mapMode&&Phys::pieces)floor=Phys::slope({user.eye.x,foot,user.eye.z},floor);
  if(!car&&Swim::landOnHull(who,{user.eye.x,foot,user.eye.z},mx(0,-rise),floor))return;
  if(!car&&user.vy<=0&&foot+dt*user.vy<=Swim::datum()+.18f&&foot>Swim::datum()-1.68f&&
     floor<Swim::datum()-.83f&&Swim::region(user.eye)){
@@ -551,7 +577,7 @@ void travel(float dt,float fwd,float side,bool boost,bool jump,int who){
  if((next<=floor+.018f||descend)&&user.vy<=0){
   if(car&&!replay){float strength=mx(ab(user.v),-2*user.vy);if(strength>6){V surface={user.eye.x,floor,user.eye.z};if(execute({simTick,-1,surface,priorFoot,strength},true))floor=level(q,4.f,true);}}
   next=floor+.012f;user.vy=0;user.grounded=true;}else user.grounded=false;
- if(rise>0&&overlap({user.eye.x,foot+half.y+.024f+rise*.5f,user.eye.z},half+V{0,rise*.5f,0})){
+ if(rise>0&&(car?overlap:blocked)({user.eye.x,foot+half.y+.024f+rise*.5f,user.eye.z},half+V{0,rise*.5f,0})){
   next=foot;user.vy=0;
  }
  user.eye.y=next+h;

@@ -23,7 +23,7 @@ template<bool Raw=false>static int restingSurface(int k,Draw* pieces){
  const auto m=models[k];
  int mat=m.mat&255;
  bool wood=mat==6,brick=mat==3,glass=mat==5;
- if((!wood&&!brick&&!glass&&mat!=0)||longest(m.h)<.072f)return 0;
+ if((!wood&&!brick&&!glass&&(mat!=0||mapMode))||longest(m.h)<.072f)return 0;
  float pitch=(m.rgb&0x08000000u)?(int(m.mat)>>16)/8192.f:0;
  Basis basis=rotation(m.yaw,m.tilt,pitch);
  int u=majorAxis(m.h),v=(u+1)%3,w=(u+2)%3;

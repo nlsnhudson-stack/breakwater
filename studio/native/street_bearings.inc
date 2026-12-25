@@ -4,7 +4,8 @@
 namespace StreetBreak {
 constexpr int firstOwner=63000, ownerCount=95000-firstOwner, side=32, area=side*side, levels=100;
 struct Damage {
- int due,first,checks,waves,releases,highest,standing,broken,seam;
+ int due,first,checks,waves,releases,highest,standing,broken,seam,kept;
+ float foot;
  float weight,volume,largest;
  V point;
 };
@@ -448,6 +449,7 @@ static bool inspect(int owner,Damage& a){
   lo=least(lo,b.p-b.s*.5f);hi=most(hi,b.p+b.s*.5f);
  }
  if(hi.x<=lo.x||hi.z<=lo.z)return false;
+ a.foot=lo.y;
  nx=int(clamp(ceilCut((hi.x-lo.x)/.60f),1,side));nz=int(clamp(ceilCut((hi.z-lo.z)/.60f),1,side));
  dx=(hi.x-lo.x)/nx;dz=(hi.z-lo.z)/nz;
  for(int k=0;k<=top;k++){plan[k]={};plan[k].base=1.e7f;}
@@ -578,7 +580,7 @@ static void step(){
 static bool tip(Rigid& b,const Answer& a){
  if(b.core||a.force>5.8f||dot(b.v,b.v)>12||b.age<.06f)return false;
  V n{0,1,0};
- bool level=a.support< -1;
+ bool level=a.support< -1||(a.support==-1&&a.struck==-2);
  if(a.support>=0){
   const Rigid& seat=bodies[a.support];
   if(!seat.asleep)return false;
@@ -595,7 +597,7 @@ static bool tip(Rigid& b,const Answer& a){
     b.v+=norm(arm)*.32f;return true;
    }
   }
- }else if(a.support==-1)return false;
+ }else if(a.support==-1&&a.struck!=-2)return false;
  if(a.count>=3&&b.rest>36)return false;
  V u=b.r.back(n),score=mag(u);
  for(int k=0;k<3;k++)setAxis(score,k,(axis(score,k)+.12f)/(.048f+axis(b.half,k)));

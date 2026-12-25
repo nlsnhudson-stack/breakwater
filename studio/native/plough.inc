@@ -31,7 +31,7 @@ static bool nose(State& a,V before,V& next){
  float v=len(a.v);if(v<slowest||a.grounded)return false;
  auto q=a.orient();V aim=a.v/v;if(dot(aim,-q.z)<.8f)return false;
  const float r=fleet[a.model].spec.radius*1.1f+.2f,path=v/60;const int n=int(clamp(1+path/(r*.95f),1,5));
- V from=before+q.rotate({0,0,tip(a.model)+r*.55f+a.crush});float done=0;bool any=false;
+ V from=before+q.rotate({0,0,tip(a.model)+r*.95f+a.crush});float done=0;bool any=false;
  for(int i=0;i<n&&v>=slowest;i++){
   const float leg=v/60/n;done+=leg;V at=from+aim*(done+r*.2f);
   if(!Phys::Patch::occluded(at,a.crashed?r*.95f:r*.8f))continue;

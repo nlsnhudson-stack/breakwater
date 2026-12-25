@@ -1,10 +1,10 @@
 // Split visibility work across independent pages. Cache settled bounds.
 // Two eyes share the poses but each chooses its own visible rows.
-struct ViewBatch06 {V p;float radius;int start,n,details,changed;B slots[256],dress[256];};
+struct ViewBatch06 {V p;float radius;int start,n,details,changed,greens;B slots[256],dress[256],green[256];};
 static Pool<ViewBatch06> view06;
 static void select06(int start,int end){
  for(int j=start;j<end;j++){
-  auto& batch=view06[j];batch.n=batch.details=0;
+  auto& batch=view06[j];batch.n=batch.details=batch.greens=0;
   int begin=j*256,last=begin+256;if(last>models.n)last=models.n;
   if(batch.changed){batch.changed=0;
    V lo{1.e8f,1.e8f,1.e8f},hi=-lo;
@@ -19,7 +19,7 @@ static void select06(int start,int end){
   for(int k=begin;k<last;k++){
    const auto& m=models[k];V d=m.p-camera.eye;float dist=dot(d,d),size=dot(m.h,m.h);
    if(dist>10000&&size*360000<dist)continue;
-   if(inView(d,__builtin_sqrtf(size),dist))batch.slots[batch.n++]=B(k-begin);
+   if(inView(d,__builtin_sqrtf(size),dist)){if(mapMode&&(m.mat&255)==8&&dist<105*105&&size>.004f)batch.green[batch.greens++]=B(batch.n);batch.slots[batch.n++]=B(k-begin);}
    #ifdef LONDON_PLUS
    if(dist<155*155&&!(m.rgb&0x04000000u)&&!parts[k].paint){
     int row=parts[k].src;

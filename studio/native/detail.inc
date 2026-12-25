@@ -1,4 +1,6 @@
-namespace Terrain {void streetLeaves(int,Draw&);}
+namespace Terrain {bool overlap(V,V);void streetLeaves(int,Draw&);}
+// Torn-off boughs, by their place in the list of things shown: they keep their leaves.
+namespace Phys {static int boughs[600],boughRow[600],boughN;}
 namespace Details{
 struct Pose{int row;V h;float yaw,tilt;};
 struct Stop{U group;V pos,exit;};

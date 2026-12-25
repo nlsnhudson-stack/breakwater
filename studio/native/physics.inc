@@ -52,7 +52,7 @@ struct Rigid {
  int first,base,owner,story,material,rest,anchor,group,quiet,friction;
  bool core,pinned,asleep,vehicle;
  int lane;float delay;bool chip;float pitch,oldPitch,spinPitch;
- int sweptAt,hoodUntil;
+ int sweptAt,hoodUntil,falls;
 };
 struct Release {V pivot;float pitch,yaw;V lean;bool eccentric;};
 struct Answer {
@@ -88,6 +88,7 @@ static void resetCuts();
 static void recordLoss(int row,V hit,float removedVolume,V dir);
 static void resetStructure();
 static void clearSpare();
+namespace Mound {static void reset();static void crater(V,float);}
 void stepStructure();
 int queuedStructure();
 void structureShock(int owner,int story,float energy);
@@ -103,7 +104,7 @@ int activeOwners;
 static U ownerStamp[OWNER_MAX],stamp;
 #include "sleep06.inc"
 void reset(){
- RoomPower::reset();clearSpare();
+ RoomPower::reset();clearSpare();Mound::reset();
  invalidate();resetCuts();resetStructure();
  __builtin_memset(landings,0,sizeof landings);
  bodies.n=parts.n=fronts.n=answers.n=npending=frame=0;
@@ -180,6 +181,7 @@ static void wound(int row,V hit,float amount);
 static void step();
 }
 #include "carve.inc"
+#include "heap.inc"
 #include "supports.inc"
 // Direct bearing failure on landing uses the same local material cut as a
 // player edit. Clamp the broadphase point onto the struck member first.
@@ -264,6 +266,7 @@ int impact(V point,float radius,V velocity,float energy,int mode){
     V{0,1.f+noise(i+53)*mn(7,speed*.24f),0};
   }
  }
+ if(mapMode&&mode!=4&&!ram)Mound::crater(point,radius);
  if(changes){assess();updateCounts();}
  return changes;
 }

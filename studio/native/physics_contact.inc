@@ -255,6 +255,14 @@ template<bool Cache>static void solveContacts(int start,int end){
   // even outside its original grid cells. Query it independently.
   soilQuery(scan,bounds,staticContact);
 #endif
+  if(Mound::count){
+   int left=bearing(b);
+   for(int k=b.first;k>=0&&left--;k=parts[k].next){
+    const V q=Mound::lowest(b,parts[k]);float y;V n;
+    if(!Mound::top(q.x,q.z,y,&n))continue;const float depth=y-Mound::sunk-q.y;
+    if(depth>0&&depth<1.6f+ab(step.y))constrain(b,a,n,mn(depth,.3f)*n.y,-1,-2,q+V{0,dot(mag(V{0,1,0}),b.r.extent(parts[k].h)),0},b.r.extent(parts[k].h));
+   }
+  }
   if(b.p.y-b.ext.y< -128.f){
    minY=mx(minY,b.ext.y-b.p.y-128.f);constrain(b,a,{0,1,0},minY,-1,-1,b.p,b.ext);
   }
@@ -330,7 +338,7 @@ static int terrainSupport06(const Rigid& b,int only){
 // final pose, including the last contact correction, and root the sleep
 // chain in an immobile support before committing to it.
 static bool restingContact(const Rigid& b){
- if(b.anchor==-1)return b.p.y-b.ext.y<-127.96f;
+ if(b.anchor==-1)return b.p.y-b.ext.y<-127.96f||Mound::carries(b);
  V skin{.004f,.004f,.004f},n;float depth;
  if(b.anchor<-1){
   int row=-2-b.anchor;if(removed[row])return false;
@@ -383,11 +391,18 @@ static bool rooted(Rigid& b,int index){
  });
  if(!anchored)b.anchor=saved;return anchored;
 }
+// Wedged between others that lie still, with no one of them squarely beneath.
+static bool settled(Rigid& b,const Answer& a){
+ if(a.wake>=0&&bodies[a.wake].asleep){b.anchor=a.wake;return true;}
+ if(a.support>=0?bodies[a.support].asleep:a.support<-1&&!removed[-2-a.support]){b.anchor=a.support;return true;}
+ if(a.struck>=0&&!removed[a.struck]){b.anchor=-2-a.struck;return true;}
+ return false;
+}
 // Called after the contact workers join, independently of the visual dust
 // budget. force is the closing speed along the normal, so a sideways slam
 // counts but fast travel tangential to a wall contributes no energy.
 static void recordLanding(int i,const Rigid& b,const Answer& a){
- if(a.wake<0&&a.struck<0)return; // out-of-world catch plane
+ if(a.wake<0&&a.struck==-1)return; // out-of-world catch plane
  if(b.friction>=10&&a.force<4.5f)return;
  float mass=b.mass;
  bool chip=b.chip;
@@ -428,8 +443,11 @@ static void recordLanding(int i,const Rigid& b,const Answer& a){
  // Preserve distinct source positions even at capacity.
  if(energy>weakest->energy)*weakest={a.impact,energy,energy,b.material,1};
 }
+// Milliseconds spent on breaking up, motion, grid, contacts, results and lists.
+static double spent[6];
 void tick(float dt){
- ++frame;contacts=0;
+ ++frame;contacts=0;double clock=now();
+ auto lap=[&](int k){const double t=now();spent[k]+=1000*(t-clock);clock=t;};
  #ifdef TEST_NATIVE06
  double structureStart=now();
  #endif
@@ -437,6 +455,9 @@ void tick(float dt){
  #ifdef TEST_NATIVE06
  Monitor06::frame.structure+=1000*(now()-structureStart);
  #endif
+ lap(0);
+ if(mapMode){Mound::step();Mound::review();}
+ lap(5);
  if(moving==0||dt<=0)return;
  #ifdef STREET_KIT
  Terrain::reindex06();
@@ -454,7 +475,7 @@ void tick(float dt){
  Monitor06::frame.advance+=advanceMs;Monitor06::frame.index+=indexMs;Monitor06::frame.solve+=solveMs;
  #endif
 #else
- parallel(count,64,advance);indexBodies();Dense06::prepare();parallel(count,12,solve);
+ parallel(count,64,advance);lap(1);indexBodies();Dense06::prepare();lap(2);parallel(count,12,solve);lap(3);
 #endif
  const int load=StreetBreak::active?0:moving>12000?2:moving>3600?1:0;
  int dust=0,plumes=0,trails=0;
@@ -528,10 +549,12 @@ void tick(float dt){
    }
    b.anchor=a.support;b.rest+=2;
    bool tipping=local&&StreetBreak::tip(b,a);
-   if(!tipping&&((b.rest>=20&&dot(b.v,b.v)<.14f)||(b.rest>72&&dot(b.v,b.v)<1.f)||b.quiet>=25)&&rooted(b,i)&&!(mapMode&&StreetBreak::lodged(b))){
+   if(!tipping&&((b.rest>=20&&dot(b.v,b.v)<.14f)||(b.rest>72&&dot(b.v,b.v)<1.f)||b.quiet>=25)&&(rooted(b,i)||(mapMode&&b.quiet>60&&settled(b,a)))&&!(mapMode&&StreetBreak::lodged(b))){
     b.asleep=true;b.v={};b.spinPitch=b.spin=b.roll=0;
     if(b.anchor>=0)b.restPoint=bodies[b.anchor].p;
     if(local){
+     if(mapMode&&!b.vehicle&&b.owner>=70000&&noise(U(i)*977u+U(b.base))<StreetBreak::ground(b)){Mound::swallow(i,1);continue;}
+     if(mapMode&&Mound::judge(i))continue;
      StreetBreak::signal(StreetBreak::Scattering,b.p,b.material,.19f+mn(.67f,b.mass*.89f));
      ++StreetBreak::settles;
     }
@@ -567,7 +590,7 @@ void tick(float dt){
    landed=0;
   }
   if(frame%8==3){
-   if(falling>60){const float power=clamp(.12f+.012f*__builtin_sqrtf(falling),.2f,2.2f);for(int q=0;q<(power>1?2:1);q++)puff({fallAt[q],power,0x94897a,PuffVisualOnly|1048576u|3u,V{fallBy[q].x*.5f,fallBy[q].y*.34f,fallBy[q].z*.5f}});}
+   if(falling>60){const float power=clamp(.14f+.016f*__builtin_sqrtf(falling),.2f,2.7f);for(int q=0;q<(power>1?2:1);q++)puff({fallAt[q],power,0x94897a,PuffVisualOnly|1048576u|3u,V{fallBy[q].x*.5f,fallBy[q].y*.34f,fallBy[q].z*.5f}});}
    falling=0;
   }
  }
@@ -626,7 +649,7 @@ void tick(float dt){
  // after the last pass using live06 and answers, before refreshing links.
  if(hardRow>=0)Terrain::landing06(hardRow,hardPoint,hardEnergy);
  #endif
- assess();updateCounts();
+ lap(4);assess();updateCounts();lap(5);
 }
 float blend=1.f;
 static Pool<Draw> models;
@@ -769,7 +792,9 @@ void draw(){
  for(int j=0;j<count;j++){auto& b=view06[j];b.start=submitted;submitted+=b.n;}
  if(submitted>MAX_DRAW){overflowCount+=submitted-MAX_DRAW;submitted=MAX_DRAW;}
  parallel(count,4,submit06);
+ boughN=0;for(int j=0;j<count;j++){auto& b=view06[j];for(int i=0;i<b.greens&&boughN<600;i++)if(b.start+b.green[i]<submitted){boughRow[boughN]=256*j+b.slots[b.green[i]];boughs[boughN++]=b.start+b.green[i];}}
  if(streetMode)StreetBreak::drawResting(count);
+ if(mapMode)Mound::draw();
  for(int j=0;j<count;j++)for(int i=0;i<view06[j].details;i++){
   int k=256*j+view06[j].dress[i];Details::Joinery06::fragments(parts[k].src,parts[k].at,models[k]);
  }
@@ -783,7 +808,7 @@ void draw(){
 static int raySource=-1;
 bool ray(V o,V dir,float& distance,V& normal){
  raySource=-1;
- bool found=false;
+ bool found=Mound::ray(o,dir,distance,normal);
  for(int i=0;i<bodies.n;i++){
   V n;
   if(i%spanSize==0){auto& s=spans[i/spanSize];float end=distance;if(!rayBox(o,dir,s.p,s.h,end,n)){i+=spanSize-1;continue;}}
@@ -811,27 +836,53 @@ int nudge(V p,V direction){
  }
  if(n)updateCounts();return n;
 }
-bool overlap(V p,V half){
+// Everything near a place, found through the grid the contacts already keep.
+// A town full of people asks this hundreds of times a tick, and a fallen tower
+// is fifty thousand pieces. Moving ones may be a tick out of date in it.
+template<class F>static void near06(V p,V h,F fn){
+ const V loose{.4f,.4f,.4f};const Run r{cell(p-h-loose),cell(p+h+loose)};
+ if((r.hi.x-r.lo.x+1)*(r.hi.y-r.lo.y+1)*(r.hi.z-r.lo.z+1)<=96){
+  for(int z=r.lo.z;z<=r.hi.z;z++)for(int y=r.lo.y;y<=r.hi.y;y++)for(int x=r.lo.x;x<=r.hi.x;x++)for(int e=heads[address({x,y,z})];e;e=entries[e-1].next){
+   const auto& q=entries[e-1];if(q.c.x==x&&q.c.y==y&&q.c.z==z&&q.body<bodies.n&&fn(q.body))return;
+  }
+  return;
+ }
  for(int i=0;i<bodies.n;i++){
-  if(i%spanSize==0){auto& s=spans[i/spanSize];if(!together(s.p-p,s.h+half)){i+=spanSize-1;continue;}}
-  auto& b=bodies[i];if(!together(b.p-p,b.ext+half))continue;
+  if(i%spanSize==0){auto& s=spans[i/spanSize];if(!together(s.p-p,s.h+h)){i+=spanSize-1;continue;}}
+  if(fn(i))return;
+ }
+}
+#include "heap_pieces.inc"
+#include "heap_balance.inc"
+// Of a building that still stands, or anything lying loose.
+enum Which {Any,Standing,Loose};
+static bool wanted(const Rigid& b,int which){return which==Any||(b.pinned||b.core)==(which==Standing);}
+bool overlap(V p,V half,int which){
+ if(which!=Standing&&Mound::count&&Mound::hits(p,half))return true;
+ bool found=false;
+ near06(p,half,[&](int i){
+  auto& b=bodies[i];if(!together(b.p-p,b.ext+half)||!wanted(b,which))return false;
   for(int k=b.first;k>=0;k=parts[k].next){
    auto& a=parts[k];V n;float depth;
-   if(intersect(world(b,a)-p,b.r,a.h,flat,half,n,depth)&&depth>.001f)return true;
+   // Leaves and broken glass stop nobody.
+   if(mapMode&&!b.pinned&&materialOf(a.src)==8)continue;
+   if(which==Loose&&mapMode&&(materialOf(a.src)==5||volume(a.h)<.0015f))continue;
+   if(intersect(world(b,a)-p,b.r,a.h,flat,half,n,depth)&&depth>.001f)return found=true;
   }
- }
- return false;
+  return false;
+ });
+ return found;
 }
-float floor(V p,float down,bool fixedOnly){
- float top=-1000;
- for(int i=0;i<bodies.n;i++){
-  if(i%spanSize==0){auto& s=spans[i/spanSize];if(ab(p.x-s.p.x)>s.h.x||ab(p.z-s.p.z)>s.h.z||s.p.y+s.h.y<p.y-down||s.p.y-s.h.y>p.y){i+=spanSize-1;continue;}}
+bool overlap(V p,V half){return overlap(p,half,Any);}
+float floorOf(V p,float down,int which){
+ float top=-1000;if(Mound::count){float y;if(Mound::top(p.x,p.z,y)&&y<=p.y+.0001f&&y>=p.y-down)top=y;}
+ near06(p-V{0,down*.5f,0},{0,down*.5f,0},[&](int i){
   auto& b=bodies[i];
-  if(fixedOnly&&!b.pinned&&!b.core)continue;
-  if(ab(p.x-b.p.x)>b.ext.x||ab(p.z-b.p.z)>b.ext.z||b.p.y+b.ext.y<p.y-down||b.p.y-b.ext.y>p.y)continue;
+  if(!wanted(b,which))return false;
+  if(ab(p.x-b.p.x)>b.ext.x||ab(p.z-b.p.z)>b.ext.z||b.p.y+b.ext.y<p.y-down||b.p.y-b.ext.y>p.y)return false;
   V q=b.center+b.r.back(p-b.p),d=b.r.back({0,1,0});
   for(int k=b.first;k>=0;k=parts[k].next){
-   auto& a=parts[k];float lo=-1.e8f,hi=1.e8f;
+   auto& a=parts[k];float lo=-1.e8f,hi=1.e8f;if(mapMode&&!b.pinned&&materialOf(a.src)==8)continue;
    for(int j=0;j<3;j++){
     float x=axis(q-a.at,j),h=axis(a.h,j),u=axis(d,j);
     if(ab(u)<.000001f){if(ab(x)>h){lo=1;hi=-1;break;}continue;}
@@ -839,15 +890,29 @@ float floor(V p,float down,bool fixedOnly){
    }
    if(hi>=lo&&hi<=.0001f&&hi>=-down)top=mx(top,p.y+hi);
   }
- }
+  return false;
+ });
  return top;
 }
-float floor(V p,float down){return floor(p,down,false);}
+float floor(V p,float down,bool fixedOnly){return floorOf(p,down,fixedOnly?Standing:Any);}
+float floor(V p,float down){return floorOf(p,down,Any);}
+// The slope of a heap, as somebody climbing it finds it. A foot spans the gaps
+// and passes over a stick on end, so take the middle of nine places close by.
+// Where there is no heap the answer is the ground given.
+float slope(V foot,float ground){
+ float y[9];int n=0,met=0;
+ for(int k=0;k<9;k++){
+  const float a=k*.7853982f,r=k==8?0:k&1?.62f:.40f;
+  const float t=floorOf(foot+V{sinf(a)*r,1.2f,cosf(a)*r},2.4f,Loose);met+=t>ground+.03f;
+  const float v=mx(ground,t);int j=n++;while(j&&y[j-1]>v){y[j]=y[j-1];--j;}y[j]=v;
+ }
+ return met<3?ground:(y[2]+y[3]+y[4]*1.5f+y[5]*1.5f+y[6])/6.f;
+}
 U digest(){
  U hash=2166136261u;
  auto feed=[&](U u){hash=(hash^u)*16777619u;};
  auto real=[&](float f){U u;__builtin_memcpy(&u,&f,sizeof(U));feed(u);};
- feed(frame);feed(pieces);feed(towers);
+ feed(frame);feed(pieces);feed(towers);real(float(Mound::heaped));feed(Mound::buried);
  for(int i=0;i<bodies.n;i++){
   auto& b=bodies[i];feed(b.base);feed(b.rest);feed(b.anchor);feed(b.core+2*b.asleep+4*b.pinned);
   real(b.p.x);real(b.p.y);real(b.p.z);real(b.v.x);real(b.v.y);real(b.v.z);

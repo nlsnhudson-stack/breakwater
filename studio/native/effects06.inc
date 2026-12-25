@@ -40,24 +40,56 @@ void main(){
  if(cloud){
   // The great slow cloud of a falling building. It bursts out low along the
   // ground, climbs as it loses its push, and thins from the edges inward.
+  if(kind==4u){
+   // Something burning thrown clear, and the smoke it draws through the air.
+   float gone=age-float(j)*(.028+.0012*float(j)),stay=age-gone,flight=.9+.8*c;
+   if(gone<0.||stay>1.9||j>23){gl_Position=vec4(2.,2.,2.,1.);return;}
+   gone=min(gone,flight*1.6);
+   float drag=(1.-exp(-.55*gone))/.55;
+   p+=impulse*drag;p.y-=4.9*gone*gone;p.y=max(p.y,event.y-1.);
+   p+=vec3(windState.x,.35,windState.y)*stay*.5+(vec3(hash(key+9.),hash(key+5.),hash(key+7.))-.5)*(.10+.55*stay)*power;
+   style=9;float hot=exp(-3.2*stay)*(1.-smoothstep(.5,1.5,age));
+   float width=power*(.16+.75*sqrt(stay+.004));
+   extent=vec2(width);spin=theta+age*(.5-b);
+   tone=vec4(base*(.55+.4*b),(j==0?1.:.62)*(1.-smoothstep(.55,1.9,stay))*(1.-smoothstep(1.5,2.9,age)));
+   life=vec2(age,c);soft=vec4(0.,0.,0.,hot);
+  }else if(kind==2u){
+   // A ball of fire. It bursts out, rolls over, and goes to soot as it climbs.
+   if(j>4){gl_Position=vec4(2.,2.,2.,1.);return;}
+   style=9;float ttl=(1.35+1.25*power)*(.75+.5*c),t=age/ttl;
+   if(t>=1.){gl_Position=vec4(2.,2.,2.,1.);return;}
+   float burst=1.-exp(-7.5*age),width=power*(.75+1.75*burst+.8*t)*(.66+.6*a);
+   vec3 out3=normalize(vec3(dir.x,.25+1.1*b,dir.z));
+   p+=impulse*(1.-exp(-3.4*age))/3.4+out3*power*(1.1+1.3*c)*burst;
+   p.y+=(1.6+1.7*power)*(age-(1.-exp(-1.6*age))/1.6)+width*.25;
+   p.xz+=windState.xy*age*.25;
+   spin=theta+age*(1.1-2.2*c)*exp(-.8*age);extent=vec2(width,width*(.86+.2*b));
+   float near=smoothstep(.5,2.+width*.6,dot(p-eye,aim));
+   tone=vec4(base*(.8+.4*b),smoothstep(0.,.03,age)*(1.-smoothstep(.45,1.,t))*near);
+   life=vec2(age,c);soft=vec4(0.,0.,0.,exp(-(1.9-.5*min(power,1.6))*age)*(1.-.25*b));
+  }else{
   if(j>4){gl_Position=vec4(2.,2.,2.,1.);return;}
   style=8;
-  float ttl=(4.6+3.6*min(power,1.15))*(.74+.4*c),t=age/ttl;
+  float ttl=(4.6+3.6*min(power,1.15)+3.6*max(0.,power-1.15))*(.74+.4*c),t=age/ttl;
   if(t>=1.){gl_Position=vec4(2.,2.,2.,1.);return;}
   float push=(1.-exp(-1.15*age))/1.15,grow=1.-exp(-.92*age);
   float width=(1.5+power*3.1)*(.36+.86*grow+.34*t)*(.72+.5*a);
-  p+=(impulse+dir*(1.2+3.1*b)*power)*push;
+  bool skirt=kind==3u&&impulse.y<speed*.1;
+  p+=(impulse*(skirt?.55+.9*c:1.)+dir*(1.2+3.1*b)*power*(skirt?1.9:1.))*push;
   p.xz+=windState.xy*(age-push)*.5+vec2(sin(age*.7+theta),cos(age*.6+theta))*.35*grow;
   p.y+=width*(.3+.42*b)+grow*power*(.8+2.3*c)+age*.16;
   spin=theta+age*(.13-.26*c);
   extent=vec2(width,width*(.78+.2*a));
+  if(skirt){extent*=vec2(1.,.62);spin=(a-.5)*.7;p.y-=width*.16;}
   float near=smoothstep(.6,2.5+width*.7,dot(p-eye,aim));
-  vec3 color=mix(vec3(.47,.43,.375),base,.24)*(.86+.22*b);
+  vec3 color=mix(vec3(.405,.360,.305),base,.24)*(.84+.24*b);
   // The black column a blast leaves: it climbs on its own heat and leans away.
   bool column=kind==1u;
+  if(skirt)color*=.74;
   if(column){color=base*(.8+.5*b);p.y+=age*(.5+.6*c);p.xz+=windState.xy*age*.22;}
-  tone=vec4(color,smoothstep(0.,.35,age)*(1.-smoothstep(.34,1.,t))*(.34+.3*min(power,1.1))*(column?1.35:1.)*near);
+  tone=vec4(color,(column?smoothstep(.30,1.5,age):smoothstep(0.,.35,age))*(1.-smoothstep(.34,1.,t))*(.34+.3*min(power,1.1))*(column?1.35:1.)*near);
   life=vec2(age,c);
+  }
  }else if((ink.y&524288u)!=0u){
   // Fire. Smoke, radiance, flames and embers are born at one point.
   // Exponential drag lets the hot base follow a moving engine, leaving
@@ -255,6 +287,7 @@ flat in vec2 life;
 flat in int style;
 flat in vec2 turned;
 flat in vec4 soft;
+layout(location=20) uniform float coarse;
 #ifdef ROOF_AT
 layout(binding=2) uniform sampler2D standing;
 #endif
@@ -269,13 +302,32 @@ vec3 puffLight(vec2 q,float rough){
 void main(){
  float opacity=tone.a;vec3 color=tone.rgb;
 #ifdef ROOF_AT
- if(soft.w>0.){
-  float wall=texelFetch(standing,ivec2(gl_FragCoord.xy),0).r;
+ if(soft.w>0.&&style!=9){
+  float wall=texelFetch(standing,ivec2(gl_FragCoord.xy*coarse),0).r;
   opacity*=smoothstep(0.,soft.w,nearZ/max(wall,1.e-7)-nearZ/gl_FragCoord.z);
   if(opacity<.003)discard;
  }
 #endif
- if(style==4){
+ if(style==9){
+  float edge=1.-dot(uv,uv);if(edge<=.01)discard;
+  vec2 p=uv*1.7+life.y*71.+life.x*vec2(.10,-.22);
+  float w=dustNoise(p*.8+life.x*.35);p+=vec2(w,-w)*.95;
+  float f=.52*dustNoise(p)+.29*dustNoise(p*2.4+3.1)+.19*dustNoise(p*5.6-life.x*.4);
+  vec2 up=vec2(dot(sun,camX),dot(sun,camY));up=vec2(turned.x*up.x+turned.y*up.y,-turned.y*up.x+turned.x*up.y)*.4;
+  float billow=clamp(.5+2.3*(f-.6*dustNoise(p+up)-.4*dustNoise((p+up*.4)*2.4+3.1)),0.,1.);
+  opacity*=smoothstep(.0,.62,edge*1.35+1.7*(f-.56))*smoothstep(0.,.22,edge);
+#ifdef ROOF_AT
+  float wall=nearZ/max(texelFetch(standing,ivec2(gl_FragCoord.xy*coarse),0).r,1.e-7);
+  opacity*=smoothstep(0.,.5,wall-nearZ/gl_FragCoord.z);
+#endif
+  if(opacity<.003)discard;
+  // Hottest in the folds, where the soot has not yet closed over it.
+  float heat=soft.w*1.55+(.52-f)*1.5*smoothstep(.02,.3,soft.w)+.12*edge-.10;
+  color*=puffLight(uv*.95,(f-.5)*2.6)*(.45+.8*billow);
+  color=mix(color,vec3(2.1,.23,.012),smoothstep(.18,.50,heat)*.9);
+  color=mix(color,vec3(5.2,1.35,.10),smoothstep(.44,.86,heat));
+  color=mix(color,vec3(8.5,5.0,1.9),smoothstep(.86,1.45,heat));
+ }else if(style==4){
   // Distort two ascending noise octaves with a lower frequency eddy.
   // A stepped contour keeps the torn tips in scale with the voxel world.
   vec2 q=floor(uv*27.+.5)/27.;
@@ -319,9 +371,13 @@ void main(){
   vec2 p=uv*1.9+life.y*57.+life.x*vec2(.05,-.09);
   float w=dustNoise(p*.7+life.x*.06);p+=vec2(w,-w)*.8;
   float f=.5*dustNoise(p)+.29*dustNoise(p*2.3+3.1)+.14*dustNoise(p*5.1)+.07*dustNoise(p*11.);
+  // Each billow shades the one behind it, on the side away from the sun.
+  vec2 up=vec2(dot(sun,camX),dot(sun,camY));up=vec2(turned.x*up.x+turned.y*up.y,-turned.y*up.x+turned.x*up.y)*.42;
+  float g=.62*dustNoise(p+up)+.38*dustNoise((p+up*.45)*2.3+3.1);
+  float billow=clamp(.5+2.1*(f*1.08-g),0.,1.);
   float body=edge*1.2+1.75*(f-.6);
   opacity*=smoothstep(.0,1.05,body)*smoothstep(0.,.36,edge);
-  color*=(puffLight(uv*.95,(f-.5)*2.6)+soft.rgb)*(.6+.72*f);
+  color*=(puffLight(uv*.95,(f-.5)*2.6)*(.62+.62*billow)+soft.rgb)*(.6+.72*f);
  }else if(style!=3){
   // One ray through a box that has turned by two angles.
   float c1=cos(life.x),s1=sin(life.x),q2=life.x*.61+life.y*19.,c2=cos(q2),s2=sin(q2);
@@ -339,6 +395,25 @@ void main(){
  }else{
   color*=skyLight()*(.82+.17*sin(life.x*7.+2.1*uv.y));
  }
- outColour=vec4(color,opacity);
+ outColour=coarse>1.5?vec4(color*opacity,opacity):vec4(color,opacity);
+}
+)LONDON";
+// The dust is painted at half size and laid over the picture afterwards. Near an
+// edge it is taken from the half-size dots that see the same thing.
+constexpr char layFS[]=R"LONDON(
+layout(binding=1) uniform sampler2D dust;
+layout(binding=2) uniform sampler2D standing;
+out vec4 outColour;
+void main(){
+ ivec2 room=textureSize(dust,0)-1;vec2 q=gl_FragCoord.xy*.5-.5;ivec2 c=ivec2(floor(q));vec2 f=q-vec2(c);
+ float here=nearZ/max(texelFetch(standing,ivec2(gl_FragCoord.xy),0).r,1.e-7);
+ vec4 sum=vec4(0.);float all=0.;
+ for(int k=0;k<4;k++){
+  ivec2 o=ivec2(k&1,k>>1),at=clamp(c+o,ivec2(0),room);
+  float there=nearZ/max(texelFetch(standing,at*2+1,0).r,1.e-7);
+  float w=(o.x==1?f.x:1.-f.x)*(o.y==1?f.y:1.-f.y)+.01;w/=.02+abs(there-here)/min(there,here);
+  sum+=texelFetch(dust,at,0)*w;all+=w;
+ }
+ outColour=sum/all;
 }
 )LONDON";
