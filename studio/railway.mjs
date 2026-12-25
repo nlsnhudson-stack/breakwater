@@ -1,7 +1,9 @@
 // The railway and the Underground, laid from a few numbers on the map.
 //   A way of the type Railway carries two tracks. It may have
 //     stations:[{name,x,z,len,half,end?,shed?,stairs?:[{side,at,dir}],bridge?}]
-//     trains:{cars,speed}
+//     trains:{cars,speed,tracks?,from?}
+//   A station's `joined` lists the sides (1 left, -1 right of the way it is
+//   drawn) where its platform carries straight on into the next line's.
 //   and it goes over whatever it is lifted above, like any road.
 //   map.tubes [{name,x0,z0,x1,z1,r,deep,speed,trains,stations:[{name,x,z,doors}]}]
 //   is a line that runs round a rectangle with rounded corners, below ground.
@@ -41,9 +43,9 @@ const railing=(F,u0,u1,v0,v1,y,color=dark)=>{
  if(flat)F.box(u0+.05,u1-.05,v0-.015,v0+.015,y+1.04,.86,0x9fc6cc,pane,6);else F.box(u0-.015,u0+.015,v0+.05,v1-.05,y+1.04,.86,0x9fc6cc,pane)
 }
 function station(r,h,{put,thing,walks,net}){
- const F=frame(r,h.mid,put),L=h.len/2,y=F.y+railTop+mainFloor,g=o=>{const p=F.at(o[0],o[1]);return net.ground(p.x,p.z)+.11},H=h.half-.12,U=h.end*L,gaps=[],put1=(m,u,v,side,own)=>{const p=F.at(u,v);thing(m,p.x,y,p.z,facing(F.c,side),own)}
+ const F=frame(r,h.mid,put),L=h.len/2,y=F.y+railTop+mainFloor,g=o=>{const p=F.at(o[0],o[1]);return net.ground(p.x,p.z)+.11},H=h.half-.12,U=h.end*L,joined=s=>h.joined?.includes(s),gaps=[],put1=(m,u,v,side,own)=>{const p=F.at(u,v);thing(m,p.x,y,p.z,facing(F.c,side),own)}
  const slab=(u0,u1,v0,v1)=>{F.box(u0,u1,v0,v1,y-.1,1.4,0x8f8a80);F.box(u0,u1,v0+.02,v1-.02,y,.1,paving,0,3)}
- both(s=>{const [a,b]=s>0?[edgeAt,H]:[-H,-edgeAt];slab(-L,L,a,b);const e=s*(edgeAt+.17),l=s*(edgeAt+.75),l0=h.end<0?-L+5:-L,l1=h.end>0?L-5:L;F.box(l0,l1,e-.17,e+.17,y+.012,.05,chalk);F.box(l0,l1,l-.05,l+.05,y+.012,.03,yellow,2)})
+ both(s=>{const J=joined(s)?h.half+.05:H,[a,b]=s>0?[edgeAt,J]:[-J,-edgeAt];slab(-L,L,a,b);const e=s*(edgeAt+.17),l=s*(edgeAt+.75),l0=h.end<0?-L+5:-L,l1=h.end>0?L-5:L;F.box(l0,l1,e-.17,e+.17,y+.012,.05,chalk);F.box(l0,l1,l-.05,l+.05,y+.012,.03,yellow,2)})
  if(h.end)slab(...(h.end<0?[-L,-L+5]:[L-5,L]),-edgeAt,edgeAt)
  // Ways up from the street.
  for(const k of h.stairs??[]){const v=k.side*(h.half+1.4),o=k.side*(h.half+4.6),[v0,v1]=v<o?[v,o]:[o,v],[a0,a1]=[Math.min(k.at,k.at-k.dir*3),Math.max(k.at,k.at-k.dir*3)],w0=k.side>0?H-.02:-h.half-4.6,w1=k.side>0?h.half+4.6:-H+.02,low=g([k.at+k.dir*8,(v0+v1)/2])
@@ -54,8 +56,8 @@ function station(r,h,{put,thing,walks,net}){
   steps(F,{top:y,bottom:low,u:U+e*n,dir:e,v0:-1.86,v1:1.86,g:low});both(s=>F.box(U+e*(n-.6)-.35,U+e*(n-.6)+.35,s*1.4-.35,s*1.4+.35,y-.36,y-.36-low+.3,0x8f8a80))}
  if(h.front){const u=U+h.end*0,p=F.at(U+h.end*2,0),low=net.ground(p.x,p.z)+.11;steps(F,{top:y,bottom:low,u,dir:h.end,v0:-h.front/2,v1:h.front/2,g:low})}
  // Railings along the backs of the platforms and at their ends.
- both(s=>{let at=-L;for(const [,a,b] of [...gaps.filter(q=>q[0]===s).sort((p,q)=>p[1]-q[1]),[s,L,L]]){railing(F,at,a,s*(H-.12),s*(H-.12),y);at=b}})
- for(const u of [-L,L])if(!h.end||u!==U)both(s=>railing(F,u,u,s>0?edgeAt+.4:-H,s>0?H:-edgeAt-.4,y));else if(!h.open){const w=h.bridge?1.7:h.front?h.front/2:0;if(w){railing(F,u,u,-H,-w,y);railing(F,u,u,w,H,y)}else railing(F,u,u,-H,H,y)}
+ both(s=>{if(joined(s))return;let at=-L;for(const [,a,b] of [...gaps.filter(q=>q[0]===s).sort((p,q)=>p[1]-q[1]),[s,L,L]]){railing(F,at,a,s*(H-.12),s*(H-.12),y);at=b}})
+ for(const u of [-L,L])if(!h.end||u!==U)both(s=>{const w=joined(s)?h.half:H;railing(F,u,u,s>0?edgeAt+.4:-w,s>0?w:-edgeAt-.4,y)});else if(!h.open){const w=h.bridge?1.7:h.front?h.front/2:0;if(w){railing(F,u,u,-H,-w,y);railing(F,u,u,w,H,y)}else railing(F,u,u,-H,H,y)}
  // What stands on them.
  const back=H-1.1;for(let u=-L+8,i=0;u<L-6;u+=9,i++)both(s=>{const own={title:h.name,w:Math.max(3,h.name.length*.26+.8)},near=gaps.some(q=>q[0]===s&&u>q[1]-3&&u<q[2]+3);if(near)return
   if(i%3===0)put1('Station name',u,s*back,-s,own);else if(i%3===1)put1(h.shed?'Street bench':'Platform shelter',u,s*back,-s,h.shed?undefined:{w:5});else{put1('Litter bin',u,s*back,-s);put1('Platform posters',u+3.6,s*(back+.75),-s,{seed:i+1+(s>0?5:0)})}
@@ -140,8 +142,8 @@ const nearest=(line,x,z)=>{let best=1e9,s=0;const n=line.pts.length-1;line.pts.f
 export function railLines(map,net){
  const lines=[]
  for(const r of net.roads){if(!isRail(r)||!r.w.trains)continue
-  const halts=r.halts??[],s0=halts.some(h=>h.end<0)?buffers+.4:0,s1=r.length-(halts.some(h=>h.end>0)?buffers+.4:0)
-  for(const t of [-1,1]){const pts=[];const n=Math.ceil((s1-s0)/1.5);for(let i=0;i<=n;i++){const p=along(r,s0+(s1-s0)*i/n,t*trackAt);pts.push([p.x,p.y+railTop,p.z])}
+  const halts=r.halts??[],s0=halts.some(h=>h.end<0)?buffers+.4:r.w.trains.from??0,s1=r.length-(halts.some(h=>h.end>0)?buffers+.4:0)
+  for(const t of r.w.trains.tracks??[-1,1]){const pts=[];const n=Math.ceil((s1-s0)/1.5);for(let i=0;i<=n;i++){const p=along(r,s0+(s1-s0)*i/n,t*trackAt);pts.push([p.x,p.y+railTop,p.z])}
    const l=evenly(pts),stops=halts.map(h=>{const p=along(r,h.end?(h.end<0?h.a+44.5:h.b-44.5):h.mid,t*trackAt);return {s:nearest(l,p.x,p.z),side:-t,name:h.name}}).sort((a,b)=>a.s-b.s)
    lines.push({...l,closed:0,stops,trains:[{kind:0,cars:r.w.trains.cars??4,start:t<0?stops[0].s+36:stops.at(-1).s+36,speed:r.w.trains.speed??30}]})}}
  for(const t of map.tubes??[])for(const off of [half,-half]){

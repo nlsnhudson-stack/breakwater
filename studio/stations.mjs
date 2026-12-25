@@ -55,11 +55,11 @@ function grand(f,{w,seed,C,interior,title}){
 }
 // Iron and glass over the platforms, open at both ends. It stands on the ground.
 function shed(f,{w,seed,C}){
- const d=88,lower=f.owner(0,0),mid=f.owner(0,1),R=f.owner(0,2).sub(0,14,0),n=11,q=d/n,rise=7.5,m=9
+ const big=w>44,d=big?104:88,lower=f.owner(0,0),mid=f.owner(0,1),R=f.owner(0,2).sub(0,14,0),n=big?13:11,q=d/n,rise=big?12.5:7.5,m=big?14:9
  for(let i=0;i<=n;i++){const z=Math.min(d-.3,Math.max(.3,i*q));both(s=>{const x=s*(w/2-.4);lower.b(x,-.3,z,1.1,1.6,1.1,0xa8a192,post);lower.b(x,1.3,z,.55,5.7,.55,C.iron,metal|post);mid.b(x,7,z,.5,7,.5,C.iron,metal|post);mid.b(x,12.6,z,.8,.3,.8,C.iron,metal);if(i<n){mid.b(x,13.4,z+q/2,.35,.6,q-.4,C.iron,metal);for(let k=0;k<4;k++)mid.b(x,11.6+k*.5,z+.4+k*.5,.2,.5,.55,C.iron,metal),mid.b(x,11.6+k*.5,z+q-.4-k*.5,.2,.5,.55,C.iron,metal)}})
   for(let k=0;k<m;k++)both(s=>{const a=k/m,b=(k+1)/m,X=t=>(1-t)*w/2,Y=t=>rise*Math.sqrt(Math.max(0,1-(1-t)**2)),y0=Y(a),y1=Y(b);R.b(s*(X(a)+X(b))/2,y0-.35,z,w/2/m+.04,y1-y0+.5,.34,C.iron,metal);if(i<n)R.b(s*(X(a)+X(b))/2,k<2?y0:y1-.04,z+q/2,w/2/m+(k<2?0:.05),k<2?y1-y0+.05:.12,q-.32,k===1||k===2||k>5?0x9fc3c9:tint(C.roof,(i+k)%2*5),k===1||k===2||k>5?pane:metal)
    if(i<n&&k>1){const dy=y1-y0;if(dy>.1)R.b(s*(X(a)+.0),y0-.02,z+q/2,.06,dy+.05,q-.32,C.roof,metal)}})
-  if(i%2===0)R.b(0,rise-1.6,z,.08,1.2,.08,C.iron,metal);if(i<n){R.b(0,rise+.05,z+q/2,2.4,.4,q-.1,C.roof,metal);both(s=>{R.b(s*5.4,rise-2.4,z+q/2,.05,1.9,.05,ink,metal);R.b(s*5.4,rise-2.6,z+q/2,.8,.24,.8,ember,lamp)})}}
+  if(i%2===0)R.b(0,rise-1.6,z,.08,1.2,.08,C.iron,metal);if(i<n){R.b(0,rise+.05,z+q/2,2.4,.4,q-.1,C.roof,metal);both(s=>{for(const x of big?[9,18]:[5.4]){const drop=big?rise*Math.sqrt(1-(x/(w/2))**2)-3.4:1.9,at=big?3:rise-2.4;R.b(s*x,at,z+q/2,.05,drop,.05,ink,metal);R.b(s*x,at-.2,z+q/2,.8,.24,.8,ember,lamp)}})}}
  // A glass screen in the arch at each end.
  for(const z of [.1,d-.1])for(let k=2;k<m;k++)both(s=>{const X=(1-(k+.5)/m)*w/2,y=rise*Math.sqrt(1-(1-k/m)**2);R.b(s*X,3.6,z,w/2/m-.05,Math.max(.1,y-3.9),.06,0x9fc3c9,pane);R.b(s*(X-w/4/m),3.4,z,.08,Math.max(.1,y-3.6),.12,C.iron,metal)});for(const z of [.1,d-.1])R.b(0,3.3,z,w*.78,.26,.2,C.iron,metal)
 }
@@ -73,9 +73,55 @@ function country(f,{w,seed,C,interior,title}){
  sign(F,name,0,3.55,.55,chalk,w-3,-.06);if(interior==='Empty')return
  recipe('interior',false,()=>{floorTiles(F,-w/2+.5,w/2-.5,.5,d-.5,0x8a5f3a,0x7d5433,1.1);both(s=>F.b(s*w*.18,.013,d/2,.16,3.6,d-.9,0xd9d2c2,wood));F.b(-w*.33,.013,d*.45,w*.22,1.1,.6,0x6b4a2c,wood);F.b(-w*.33,1.11,d*.45,w*.24,.06,.75,0xe4dfd2,wood);seats(F.sub(w*.33,.013,d-1.6,0),4,0x7a3a3a);seats(F.sub(w*.33,.013,1.6,2),4,0x7a3a3a);machine(F.sub(1.5,.013,d*.5,1),seed);for(const x of [-w*.33,0,w*.33])strip(F,x,H-.1,d/2,1.2,.3)})()
 }
+// A bus station: one glazed hall. People walk in at the front and out to a
+// lettered door for each bay along the back, under a wide flat roof.
+function buses(f,{w,seed,C,interior,title}){
+ const d=11,H=4.6,F=f.owner(0,0),R=f.owner(0,1).sub(0,H,0),n=Math.round(w/9),q=w/n,name=title||'Bus station'
+ for(let i=0;i<n;i++)F.b((i+.5)*q-w/2,-.18,d/2,q,.18,d,0xb1a998)
+ for(const [z,turn] of [[0,0],[d,2]]){const W=F.sub(0,0,z,turn);for(let i=0;i<n;i++){const X=(i+.5)*q-w/2,door=turn===2||i%2===(n>>1)%2,g=2.4,side=(q-g-.5)/2
+   both(s=>{W.b(X+s*(q/2-.125),0,.2,.25,H,.4,C.frame,metal|post);const x=X+s*(g/2+side/2);W.b(x,0,.2,side,.7,.4,tint(C.wall,(i+turn)%3*4),brick);W.b(x,.7,-.02,side,.08,.5,C.stone);W.b(x,.78,.22,side,2.6,.05,lightGlass((i+seed)%3?0:7),pane);W.b(x,.78,.2,.08,2.6,.12,C.frame,metal);W.b(X+s*(g/2),0,.2,.14,3.4,.2,C.frame,metal)
+    if(door)W.b(X+s*(g/2-.32),0,.26,.56,2.7,.05,lightGlass(0),pane)})
+   if(!door){W.b(X,0,.2,g-.14,.7,.4,C.wall,brick);W.b(X,.78,.22,g-.14,2.6,.05,lightGlass(0),pane)}else W.b(X,2.7,.22,g-.14,.7,.05,lightGlass(0),pane)
+   W.b(X,3.38,.2,q-.25,H-3.38,.4,C.frame,metal)
+   // The letter of the bay hangs out over its door.
+   if(turn){W.b(X,2.75,-.5,.1,.7,1,dark,metal);W.b(X,3.45,-1.2,1.5,.95,.12,0xf2c230,metal);for(const [k,o] of [[0,-.08],[2,.08]]){const G=W.sub(X,0,-1.2,k);sign(G,'ABCDEFGHI'[n-1-i],0,3.58,.66,ink,1.1,-.08)}W.b(X,3.4,-.6,.1,.1,1.2,dark,metal)}
+  }}
+ both(s=>{const W=F.sub(s*w/2,0,d/2,s>0?3:1);for(let i=0;i<3;i++){const x=(i-1)*(d-.8)/3,l=(d-.8)/3;W.b(x,0,.2,l,1.1,.4,tint(C.wall,i*4),brick);W.b(x,1.1,.22,l-.1,2.3,.05,lightGlass(i?0:7),pane);W.b(x,3.4,.2,l,H-3.4,.4,tint(C.wall,i*3),brick);both(e=>W.b(x+e*(l/2-.05),1.1,.2,.1,2.3,.2,C.frame,metal))}})
+ for(let i=0;i<n;i++){const x=(i+.5)*q-w/2;R.b(x,0,d/2,q,.32,d+5,C.roof,metal);for(const z of [-2.5,d+2.5])R.b(x,-.12,z,q,.62,.16,C.band,metal);R.b(x,.32,d/2,q-2.4,.55,3,0x9fc3c9,pane);both(s=>R.b(x+s*(q/2-1.15),.32,d/2,.12,.6,3.1,C.frame,metal));R.b(x,.86,d/2,q-2.2,.08,3.2,C.frame,metal);for(const z of [-1.4,d+1.4])R.b(x,-.12,z,1.6,.12,.3,ember,lamp)}
+ R.b(0,.5,-2.5,name.length*.95+1.6,1.35,.2,C.stone);sign(R,name,0,.78,.85,C.band,name.length*.95+.6,-2.63)
+ // Painted bays behind the doors, and a kerb to stop at.
+ for(let i=0;i<=n;i++)for(let k=0;k<5;k++)F.b(i*q-w/2,-.03,d+2.6+k*2.6,.16,.05,2,0xf0d36a,2);for(let i=0;i<n;i++)F.b((i+.5)*q-w/2,-.03,d+1.5,q-1.6,.17,.3,0xc9c4b8)
+ if(interior==='Empty')return
+ recipe('interior',false,()=>{floorTiles(F,-w/2+.5,w/2-.5,.5,d-.5,0xd9d3c4,0x9aa6a8,1.4)
+  for(let i=0;i<n;i++){const x=(i+.5)*q-w/2;if(i&&i<n-1)for(const t of [0,2])seats(F.sub(x+q/2-(i===n-2?2.2:0),.013,d/2+(t?.45:-.45),t),5,0x2b56c8);strip(F,x,H-.1,d/2,2.4,.3)}
+  const K=F.sub(-w/2+3,.013,d/2,1);K.b(0,0,0,6,1.05,.6,0x8a5f3a,wood);K.b(0,1.05,0,6.2,.05,.8,0xe4dfd2,wood);K.b(0,2.7,0,6.2,.7,.2,C.band,metal);both(s=>K.b(s*3,0,0,.12,3.4,.5,0xd9d2c2,wood));sign(K,'Tickets',0,2.84,.42,chalk,4,-.12)
+  board(F.sub(0,2.7,d/2),7);both(s=>F.b(s*3.4,0,d/2,.14,2.8,.14,C.frame,metal));for(let i=0;i<3;i++)machine(F.sub(w/2-1,.013,d/2+(i-1)*1.3,1),seed+i);for(const s of [-1,1])put(F,'plant',s*(w/2-2),1.6,0,{size:1})})()
+}
+// The garage: brick, with tall doorways front and back so that nothing has to
+// turn round inside, and a roof of north lights on iron columns.
+function depot(f,{w,seed,C,interior,title}){
+ const d=34,H=7,F=f.owner(0,0),R=f.owner(0,1).sub(0,H,0),n=Math.round(w/7),q=w/n,name=title||'Bus Depot'
+ for(let i=0;i<n;i++)for(let k=0;k<3;k++)F.b((i+.5)*q-w/2,-.18,(k+.5)*d/3,q,.18,d/3,0x8d8a84)
+ for(const [z,t] of [[0,0],[d,2]]){const W=F.sub(0,0,z,t);for(let i=0;i<n;i++){const x=(i+.5)*q-w/2,g=q-1.7,office=i===(t?0:n-1),c=k=>tint(C.wall,((i+k)%3)*4)
+   both(s=>{W.b(x+s*(q/2-.425),0,.3,.85,H,.6,c(s+1),brick|post);W.b(x+s*(q/2-.425),0,-.06,.95,.7,.14,C.stone)});W.b(x,5.2,.3,g,H-5.2,.6,c(3),brick);W.b(x,5,-.04,g+.5,.36,.2,C.stone)
+   if(office){W.b(x,0,.3,g,1,.6,c(4),brick);W.b(x,3.4,.3,g,1.6,.6,c(5),brick);W.b(x,1,.34,g,2.4,.05,lightGlass(7),pane);for(const s of [-1,0,1])W.b(x+s*g*.3,1,.32,.08,2.4,.12,C.frame,metal)}
+   else{both(s=>W.b(x+s*(g/2-.06),0,.35,.12,5,.3,C.frame,metal));for(let k=0;k<3;k++)W.b(x,4.55-k*.02,.5+k*.12,g-.2,.45,.1,tint(C.frame,k*8),metal);W.b(x,5.55,-.06,1.1,1.1,.1,0xf2c230,metal);sign(W,String(t?n-i:i+1),x,5.74,.72,ink,.9,-.13)}}
+  W.b(0,H-.3,-.1,w+.2,.35,.5,C.stone)}
+ both(s=>{const W=F.sub(s*w/2,0,d/2,s>0?3:1),l=(d-1.2)/6;for(let i=0;i<6;i++){const x=(i-2.5)*l,c=k=>tint(C.wall,((i+k)%3)*4);both(e=>W.b(x+e*(l/2-.8),0,.3,1.6,H,.6,c(e+1),brick|post));W.b(x,0,.3,l-3.2,2.2,.6,c(1),brick);W.b(x,5,.3,l-3.2,H-5,.6,c(2),brick);W.b(x,2.2,.34,l-3.2,2.8,.05,lightGlass((i+seed)%3?0:7),pane);W.b(x,2.05,-.04,l-2.9,.18,.2,C.stone);W.b(x,3.6,.32,l-3.2,.08,.12,C.frame,metal);W.b(x,2.2,.32,.08,2.8,.12,C.frame,metal)}})
+ // Saw-tooth roof: a glass side to the north and a long slope behind it.
+ const m=6,l=d/m;for(let k=0;k<m;k++)for(let i=0;i<n;i++){const x=(i+.5)*q-w/2,z=k*l;R.b(x,0,z+.2,q,2.6,.12,lightGlass(0),pane);R.b(x+q/2-.06,0,z+.2,.12,2.6,.2,C.frame,metal);R.b(x,2.6,z+.25,q,.2,.5,C.frame,metal);for(let j=0;j<5;j++)R.b(x,2.35-j*.5,z+.4+(j+.5)*(l-.4)/5,q,.55,(l-.4)/5+.02,tint(C.roof,(i+j)%2*5),metal);both(e=>{if((e<0&&i===0)||(e>0&&i===n-1))for(let j=0;j<5;j++)R.b(e*(w/2-.15),0,z+.4+(j+.5)*(l-.4)/5,.3,2.4-j*.5,(l-.4)/5,tint(C.wall,j*2),brick)})}
+ for(let k=1;k<m;k++){F.b(0,H-.35,k*l+.2,w-1.2,.35,.3,C.frame,metal);if(k%2===0)for(let i=1;i<n;i++)F.b(i*q-w/2,0,k*l+.2,.32,H-.35,.32,C.frame,metal|post)}
+ R.b(0,1,-.12,name.length*1.05+2,1.9,.24,C.stone);sign(R,name,0,1.4,1.05,0x23364f,name.length*1.05+1,-.28)
+ if(interior==='Empty')return
+ recipe('interior',false,()=>{for(let i=0;i<n;i++)for(const z of [6,17,28]){const x=(i+.5)*q-w/2;strip(F,x,H-.5,z,2.2,.3)}for(let i=1;i<n;i++)for(let z=3;z<d-3;z+=3)F.b(i*q-w/2,.013,z,.14,.012,1.8,0xf0d36a,2)
+  both(s=>{for(let i=0;i<3;i++){F.b(s*(w/2-1.1),.013,8+i*8,.7,1,2.6,0x3b5a72,metal);F.b(s*(w/2-1.1),1.013,8+i*8,.8,.06,2.8,0x8a5f3a,wood);F.b(s*(w/2-1),1.073,7.4+i*8,.35,.3,.5,red,metal)}for(let i=0;i<3;i++)F.b(s*(w/2-1.2),.013,11.4+i*8,.62,.9,.62,[0x2b56c8,0xb58a2a,0x3b7a56][i],metal|post)})})()
+}
 export const railways={
+ 'Bus station':{width:[27,63],w:54,depth:11,floors:1,scheme:1,title:'Bus Station',note:'one glazed hall with a lettered door to each bay',draw:buses,C:{wall:0xb08a63,frame:0x2b343a,stone:0xe4dcc6,roof:0x7d888d,band:0x1b3f8f}},
  'Railway station':{width:[44,70],w:64,depth:30,floors:3,scheme:1,title:'Albion Central',note:'grand ticket hall, shops, gates and a clock tower',draw:grand,C:{wall:0xa4523c,frame:0x2c3a3c,stone:0xdccfae}},
  'Train shed':{width:[24,40],w:28,depth:88,floors:3,scheme:1,note:'iron and glass over the platforms',draw:shed,C:{wall:0x4d6a5f,iron:0x466355,roof:0x7b878a,stone:0xb9b5a8}},
+ 'Grand train shed':{width:[52,60],w:56,depth:104,floors:3,scheme:1,note:'one great arch of iron and glass over six tracks',draw:shed,C:{wall:0x4d6a5f,iron:0x466355,roof:0x7b878a,stone:0xb9b5a8}},
+ 'Bus depot':{width:[30,54],w:42,depth:34,floors:1,scheme:1,title:'Bus Depot',note:'a brick garage that buses drive right through',draw:depot,C:{wall:0x9f5c42,frame:0x26382f,stone:0xdccfae,roof:0x6b767c}},
  'Country station':{width:[15,27],w:18,depth:8.6,floors:1,scheme:1,title:'Ashworth',note:'booking office, waiting room and canopies',draw:country,C:{wall:0x9f5c42,frame:0x2f5d45,stone:0xdccfae}}
 }
 // ---- On the platforms and at street level
