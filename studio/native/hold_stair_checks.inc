@@ -3,7 +3,7 @@
 static void stairs(){
  auto& motion=M::OnDeck::motion[0];auto saved=motion;
  int legs=0;
- for(int model=0;model<M::Kit::oceanCount;model++){
+ for(int model=0;model<M::Kit::stock;model++){
   int v=M::Kit::first+model;
   U type=M::Kit::craft(v).type;if(!M::Hull::large(type))continue;
   M::Hull::Damage damage={};

@@ -201,7 +201,7 @@ static void run(){
  HavenQA::menuShot("boats-menu");
  Menu::open(Menu::NONE);
  BellQA::frame(look(merseyOrigin+V{51,20,124},merseyOrigin+V{1,2,16}),"boats-aven");
- for(int v=0;v<M::Kit::first+M::Kit::oceanCount;v++)bilges(v);
+ for(int v=0;v<M::Kit::first+M::Kit::stock;v++)bilges(v);
  int sampled=0;
  for(int j=0;j<M::count;j++){
   int v=M::vessel(j);auto& m=M::fleet.boats[j].m;

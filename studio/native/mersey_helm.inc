@@ -8,7 +8,7 @@ struct Spec {
 };
 // Displacement, limits (m/s), bollard thrust (kN), full rudder (rad/s),
 // time to pick up helm (s), draft (m). Passage::mass is a bobbing scale.
-static Spec hulls[]={
+static Spec hulls[17]={
  {  3.2f,18.f,6.2f, 17.6f,.91f,.23f, .55f}, // open
  {  5.4f,22.f,6.6f, 25.4f,.76f,.32f, .55f}, // launch
  { 96.f, 16.f,5.6f,225.f, .34f,.62f, .90f}, // clipper
@@ -76,8 +76,25 @@ static bool blocked(V p,V f,int vessel,Contact& hit,V travel={},Plates plates={}
   float dx=dot(motion,f),dz=dot(motion,r);
   if(ab(along-.5f*dx)>=l+alongH+.5f*ab(dx)||ab(across-.5f*dz)>=w+acrossH+.5f*ab(dz))return;
   float y=waterline()-b.p.y;
+  // A ship that is going down settles on the bed. The bed does not stop it
+  // from the side.
+  if(plates.leaves&&MarineKit::own(vessel)&&b.p.y+h.y<waterline()+lo+3.f)return;
   U count=plates.leaves?plates.count:craft.count;
-  for(U j=0;j<count;j++){
+  // Leaves sit above their parents in one block, so whole parts of a big
+  // ship are passed over at once.
+  U open[64];int held=0;U next=0;
+  const auto* tree=plates.leaves?plates.leaves-count:nullptr;
+  if(tree)open[held++]=1;
+  for(;;){
+   U j;
+   if(tree){
+    if(!held)break;
+    U at=open[--held];
+    auto& c=tree[at];
+    if(ab(y+c.p.y)>=h.y+c.h.y+.06f||ab(along+c.p.x-.5f*dx)>=c.h.x+alongH+.5f*ab(dx)||ab(across+c.p.z-.5f*dz)>=c.h.z+acrossH+.5f*ab(dz))continue;
+    if(at<count){open[held++]=at*2;open[held++]=at*2+1;continue;}
+    j=at-count;
+   }else{if(next>=count)break;j=next++;}
    V q,k;
    if(plates.leaves){q=plates.leaves[j].p;k=plates.leaves[j].h;}
    else{

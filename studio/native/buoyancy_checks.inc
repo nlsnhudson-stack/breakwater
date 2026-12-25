@@ -18,7 +18,7 @@ static void report(const char* tag,const H::Damage& d,int v){
 }
 static void matrix(){
  U tested=0,models=0;
- for(int v=0;v<M::Kit::first+M::Kit::oceanCount;v++){
+ for(int v=0;v<M::Kit::first+M::Kit::stock;v++){
   U k=M::Kit::craft(v).type;
   bool six=k==6||k==7;
   check(H::bays(k)==(six?6:4)&&H::walls(k)==(six?7:4),"hold and divider count by class");

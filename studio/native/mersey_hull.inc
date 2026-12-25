@@ -6,9 +6,10 @@ constexpr int maxCuts=112;
 // Shorten only the exposed plating. Keep the submerged strakes,
 // full cabin heights and deck thickness unchanged.
 constexpr float drop(U type){return type==6?.75f:type==7?.60f:0;}
-static float authoredDeck[]={.68f,.68f,1.50f,1.16f,1.57f,1.62f,4.8f,4.f,1.45f};
-static float deck[]={.68f,.68f,1.50f,1.16f,1.57f,1.62f,4.8f-drop(6),4.f-drop(7),1.45f};
-static bool large(U type){return type==6||type==7;}
+static float authoredDeck[17]={.68f,.68f,1.50f,1.16f,1.57f,1.62f,4.8f,4.f,1.45f};
+static float deck[17]={.68f,.68f,1.50f,1.16f,1.57f,1.62f,4.8f-drop(6),4.f-drop(7),1.45f};
+// Hulls whose flooding, trim and breaking are worked out from their plating.
+static bool large(U type){return type==6||type==7||type>=U(MarineKit::Own::firstType);}
 static float seaLevel(){return merseyMode?merseyOrigin.y-1.19f:-4.f;}
 static float seaBed(){return mapMode?World::bed():seaLevel()-82.f;}
 // World-anchored silt tiles. Keep the bearing surface continuous under
@@ -79,7 +80,7 @@ static bool valid(const Damage& d,int vessel){
                          ab(e.spin)<12&&ab(e.roll)<3.142f&&ab(e.rock)<12))return false;
  for(U i=0;i<d.count;i++){
   auto& c=d.cuts[i];V p=c.point();
-  if(c.r<=0||c.radius()>64||ab(p.x)>108||ab(p.y)>64||ab(p.z)>32)return false;
+  if(c.r<=0||c.radius()>64||ab(p.x)>127||ab(p.y)>64||ab(p.z)>32)return false;
  }
  for(float q:d.crack)if(!(q>=0&&q<=7))return false;
  for(float q:d.water)if(!(q>=0&&q<=1))return false;
@@ -130,7 +131,7 @@ struct Piece {
  V p,h;
  U rgb,mat;
  Divider divider;
- bool shell;
+ bool shell,inside;
 };
 #include "hull_skin_tags.inc"
 // Bounds of the internal spaces, inset from the actual shell.
@@ -138,7 +139,7 @@ struct Piece {
 struct Hold {
  float aft,bow,floor,roof,inner,outer;
 };
-static Hold holds[]={
+static Hold holds[17]={
  {-4.26f,2.42f,-.45f,.49f,0,1.185f},
  {-4.26f,2.42f,-.45f,.49f,0,1.185f},
  {-15.8f,10.4f,-.80f,.66f,2.08f,3.96f},
@@ -199,14 +200,16 @@ struct Room {
 // The two liners and freighter have port and starboard holds in each
 // of three sections. Keep the four original end indices for smaller boats.
 constexpr float aftWall=-18.f,foreWall=16.f;
+static float stern(U t){return t>=U(MarineKit::Own::firstType)?MarineKit::designOf(t).head->aftWall:aftWall;}
+static float stem(U t){return t>=U(MarineKit::Own::firstType)?MarineKit::designOf(t).head->foreWall:foreWall;}
 static float bulkhead,forwardBulkhead,waterplane;
 static bool customHull(U t){return t==8&&MarineKit::custom;}
 static bool threeSections(U t){return large(t)||(customHull(t)&&forwardBulkhead>bulkhead);}
 static int bays(U type){return threeSections(type)?6:4;}
 static bool starboard(int i){return i==2||i==3||i==5;}
 static float division(U t){return customHull(t)?bulkhead:0.f;}
-static float rearLimit(U t){return large(t)?aftWall:division(t);}
-static float frontLimit(U t){return large(t)?foreWall:customHull(t)?forwardBulkhead:0.f;}
+static float rearLimit(U t){return large(t)?stern(t):division(t);}
+static float frontLimit(U t){return large(t)?stem(t):customHull(t)?forwardBulkhead:0.f;}
 static int bayAt(U t,V p){
  if(threeSections(t)&&p.x>=rearLimit(t)&&p.x<frontLimit(t))return 4+(p.z>=0);
  return int(p.x>=division(t))+2*int(p.z>=0);
@@ -233,7 +236,10 @@ static Room room(const Damage& d,U type,int i){
          {hi-(hi==h.bow?0:.043f),h.roof,side?h.outer:-h.inner-.043f}};
 }
 #include "hold_stairs.inc"
+static Piece piece(const MarineKit::Own::Plate& q){return {q.p,q.h,q.rgb,q.mat,Divider(q.tags&3),bool(q.tags&4),bool(q.tags&8)};}
+static U pieceCount(int v){return MarineKit::own(v)?MarineKit::design(v).head->plates:MarineKit::craft(v).count;}
 template<class F>static void original(int vessel,F visit){
+ if(MarineKit::own(vessel)){auto& d=MarineKit::design(vessel);for(U i=0;i<d.head->plates;i++)visit(piece(d.plates[i]));return;}
  auto& boat=MarineKit::craft(vessel);
  for(U j=0;j<boat.count;j++){
   const auto& q=MarineKit::panel(vessel,j);
@@ -436,7 +442,7 @@ static void split(Skin& m,Piece q,V lo,V hi,V a,V b){
   if(thickness<.036f)return;
   U tint=q.rgb;
   if(q.divider==none&&thickness<.16f&&q.mat!=5&&tint!=0xffefc9)tint=((tint&0xfefefe)>>1)+0x221d1a;
-  append(m,{(p+r)*.5f,(r-p)*.5f,tint,q.mat,q.divider,q.shell});
+  append(m,{(p+r)*.5f,(r-p)*.5f,tint,q.mat,q.divider,q.shell,q.inside});
  };
  keep(lo,{a.x,hi.y,hi.z},a.x-lo.x);
  keep({b.x,lo.y,lo.z},hi,hi.x-b.x);
@@ -551,7 +557,7 @@ static void fracture(Skin& m,float seam){
     float left=side?mx(seam+lip,lo.x):lo.x;
     float right=side?hi.x:mn(seam-lip,hi.x);
     if(right-left<.055f)continue;
-    append(m,{{(left+right)*.5f,q.p.y,z},{(right-left)*.5f,q.h.y,w*.5f},q.rgb,q.mat,q.divider,q.shell});
+    append(m,{{(left+right)*.5f,q.p.y,z},{(right-left)*.5f,q.h.y,w*.5f},q.rgb,q.mat,q.divider,q.shell,q.inside});
    }
   }
  }
@@ -564,7 +570,7 @@ static Skin& skin(const Damage& d,int vessel){
   for(auto& s:cache)if(!s.key){m=&s;break;}
   if(!m){m=&cache[(victim++)%(sizeof(cache)/sizeof(*cache))];discard(*m);}
   m->key=&d;m->vessel=vessel;m->edits=0;
-  m->capacity=int(MarineKit::craft(vessel).count)+4096;
+  m->capacity=int(pieceCount(vessel))+4096;
   m->part=(Piece*)alloc(m->capacity*sizeof(Piece));
  }
  bool match=m->edits<=d.count&&m->edits!=0&&(!parted(d)||m->prior||m->edits<=d.prior)&&
@@ -591,12 +597,32 @@ template<class F>static void each(const Damage& d,int vessel,F f){
  auto& m=skin(d,vessel);
  for(int i=0;i<m.n;i++)f(m.part[i]);
 }
+// The pieces near a point. A whole ship drawn in Studio looks only in the
+// parts of itself that can reach there.
+template<class F>static void near(const Damage& d,int vessel,V p,float reach,F f){
+ if(d.count||!MarineKit::own(vessel)){each(d,vessel,f);return;}
+ auto& s=MarineKit::design(vessel);
+ for(U i=0;i<s.head->chunks;i++){
+  auto& c=s.chunks[i];
+  if(p.x<c.lo.x-reach||p.y<c.lo.y-reach||p.z<c.lo.z-reach||p.x>c.hi.x+reach||p.y>c.hi.y+reach||p.z>c.hi.z+reach)continue;
+  for(U j=c.first;j<c.first+c.count;j++)f(piece(s.plates[j]));
+ }
+}
 static bool probe(const Damage& d,int vessel,V o,V dir,float& range,V& normal,bool wreck=false){
  if(sunk(d)&&!wreck)return false;
  Frame frame[]={Frame(d,-100),Frame(d,100)};
  V origin[]={frame[0].from(o),frame[1].from(o)};
  V ray[]={frame[0].undo(dir),frame[1].undo(dir)};
  V n;bool found=false;
+ if(!d.count&&MarineKit::own(vessel)){
+  auto& s=MarineKit::design(vessel);
+  for(U i=0;i<s.head->chunks;i++){
+   auto& c=s.chunks[i];float reach=range;V side,mid=(c.lo+c.hi)*.5f,half=(c.hi-c.lo)*.5f,off=origin[0]-mid;
+   if((ab(off.x)>half.x||ab(off.y)>half.y||ab(off.z)>half.z)&&!rayBox(origin[0],ray[0],mid,half,reach,side))continue;
+   for(U j=c.first;j<c.first+c.count;j++)if(rayBox(origin[0],ray[0],s.plates[j].p,s.plates[j].h,range,n)){normal=frame[0].turn(n);found=true;}
+  }
+  return found;
+ }
  each(d,vessel,[&](const Piece& p){
   int j=parted(d)&&p.p.x>=d.seam;
   if(rayBox(origin[j],ray[j],p.p,p.h,range,n)){normal=frame[j].turn(n);found=true;}
@@ -606,7 +632,7 @@ static bool probe(const Damage& d,int vessel,V o,V dir,float& range,V& normal,bo
 static bool solid(const Damage& d,int vessel,V q){
  if(sunk(d))return false;
  bool here=false;
- each(d,vessel,[&](const Piece& p){
+ near(d,vessel,q,.1f,[&](const Piece& p){
   V t=q-p.p;
   if(ab(t.x)<p.h.x+.012f&&ab(t.y)<p.h.y+.012f&&ab(t.z)<p.h.z+.012f)here=true;
  });
@@ -618,7 +644,7 @@ static bool hit(Damage& d,int vessel,V point,float radius,bool wreck=false){
  // A pulse is its effective range. Only the high-pressure core cuts
  // completely through metal. Direct contact tools retain their full cut.
  float r=clamp(radius<=.4f?radius:.4f+.64f*(radius-.4f),.12f,16);
- if(ab(p.x)>108||ab(p.y)>64||ab(p.z)>32)return false;
+ if(ab(p.x)>127||ab(p.y)>64||ab(p.z)>32)return false;
  Cut c={int16_t(p.x*256),int16_t(p.y*256),int16_t(p.z*256),int16_t(r*256)};
  Skin& m=skin(d,vessel);
  if(!carve(m,c))return false;
@@ -682,6 +708,7 @@ static V world(Model m,V p){return m.p+m.f*p.x+m.r*p.z+V{0,p.y,0};}
 static bool inBilge(const Damage& d,int vessel,V p){
  U t=MarineKit::craft(vessel).type;
  if(customHull(t))return p.y>=holds[t].floor-.06f&&p.y<deck[t]&&p.x>=holds[t].aft&&p.x<=holds[t].bow&&ab(p.z)<holds[t].outer;
+ if(MarineKit::own(vessel))return p.y>=holds[t].floor-.06f&&p.y<deck[t]-.01f&&ab(p.x)<=MarineKit::length[t]&&ab(p.z)<=MarineKit::design(vessel).breadth(p.x,p.y);
  if(!large(t)||p.y<holds[t].floor-.06f||p.y>=deck[t]-.01f||
     ab(p.x)>MarineKit::length[t])return false;
  if(vessel==MarineKit::first+3)return ab(p.z)<=MarineKit::Meridian::breadth(p.x);
@@ -793,7 +820,7 @@ static Room visibleRoom(const Damage& d,int vessel,int i){
  U type=MarineKit::craft(vessel).type;
  Room r=room(d,type,i);
  if(large(type)){
-  float beam=type==7?9.91f:vessel==MarineKit::first+3?11.88f:11.9f;
+  float beam=type>=U(MarineKit::Own::firstType)?MarineKit::beam[type]:type==7?9.91f:vessel==MarineKit::first+3?11.88f:11.9f;
   r.lo.x=i>=4||i&1?startX(type,i)-.006f:-MarineKit::length[type];
   r.hi.x=i>=4||!(i&1)?endX(type,i)+.006f:MarineKit::length[type];
   if(starboard(i))r.hi.z=beam;else r.lo.z=-beam;
@@ -812,7 +839,7 @@ static void poolSurface(Model model,const Frame& f,Room r,float y,float d2,int v
   return model.f*v.x+model.r*v.z+V{0,v.y,0};
  };
  U type=MarineKit::craft(vessel).type;
- float form=cabin?0.f:type==7?2.f:type!=6?0.f:vessel==MarineKit::first+3?3.f:1.f;
+ float form=cabin?0.f:type>=U(MarineKit::Own::firstType)?float(4+type-MarineKit::Own::firstType):type==7?2.f:type!=6?0.f:vessel==MarineKit::first+3?3.f:1.f;
  Render::GPU::hullWater(world(model,f.at(mid)),axis({1/h.x,0,0}),axis({0,1/h.y,0}),
    axis({0,0,1/h.z}),d2,model.p.y+y,wet?len(h):0,V{mid.x,mid.z,form},cabin&&wet);
 }
@@ -973,11 +1000,27 @@ static void accommodation(const Damage& d,int v,Model model,float d2,const Cabin
  for(int i=0;i<layout.count;i++){
   pieces(layout.rooms[i],[&](Room r,const Frame& f){
    float fill=Cabin::fraction(water,d,layout,i,(r.lo.x+r.hi.x)*.5f);
-   if(fill<=.000001f)return;
+   if(fill<=.000001f||(MarineKit::own(v)&&fill>=.9999f))return;
+   if(MarineKit::own(v)){V to=world(model,f.at((r.lo+r.hi)*.5f))-camera.eye;float reach=len(r.hi-r.lo)*.5f+58;if(dot(to,to)>reach*reach)return;}
    poolSurface(model,f,r,r.level(f,fill),d2,v,true,true);
   });
  }
  if(d2>145*145)return;
+ if(MarineKit::own(v)){
+  auto* k=ShipWater::workFor(water,false);if(!k||k->vessel!=v||k->cuts!=d.count)return;
+  int left=30;
+  for(int n=0;n<k->links&&left;n++){
+   auto& l=k->link[n];float rate=ab(l.rate);if(rate<.012f)continue;
+   int from=l.rate>0?l.a:l.b,to=l.rate>0?l.b:l.a;if(to<0)continue;
+   Frame f(d,l.hole.sill.x);V away=world(model,f.at(l.hole.sill))-camera.eye;if(dot(away,away)>42*42)continue;
+   float high=from<0?sea:k->node[from].level,low=k->node[to].level;if(high-low<.05f)continue;
+   Room r=to>=ShipWater::holdNode?MarineGeometry::profile(v).hold[ShipWater::pairs[to-ShipWater::holdNode][l.hole.sill.z>=0]].bounds:Cabin::section(d,layout.rooms[to%Cabin::limit],l.hole.sill.x);
+   if(l.flat)runoff(model,f,l.hole.sill,l.hole.width,rate,r,low);
+   else{Breach hole=l.hole;if(l.door>=0&&!Cabin::passage(v,l.door)){if(!water.latch[l.door])hole.height=.012f;else hole.width*=Cabin::travel(water.latch[l.door]);}inlet(model,f,hole,high,low,r,rate,119+n*73,7);}
+   --left;
+  }
+  return;
+ }
  Cabin::Levels level(layout,water,d);
  int budget=d2<60*60?28:12;
  Cabin::drains(layout,d,water,level,[&](int,int b,V lip,float width,float rate){
@@ -998,6 +1041,36 @@ static void accommodation(const Damage& d,int v,Model model,float d2,const Cabin
   inlet(model,f,p.aperture,b,a,Cabin::section(d,layout.rooms[i],x),rate,119+i*73,7);--budget;
  });
 }
+// Ships drawn in Studio hold far more than the others. Leave out whatever is
+// off screen, too small to see from here, or indoors and out of sight.
+static void drawOwn(const Damage& d,int vessel,Model model,float sea,bool lit,const Frame* frame,const U* roll){
+ auto& s=MarineKit::design(vessel);bool broken=parted(d);
+ // Where the eye is, measured in the ship.
+ V delta=camera.eye-model.p,at={dot(model.f,delta),delta.y,dot(model.r,delta)};
+ V eye[2]={frame[0].from(at),frame[1].from(at)};
+ auto show=[&](const Piece& p,V away){
+  float far=dot(away,away),size=mx(p.h.x,mx(p.h.y,p.h.z));
+  if(size*size<far*1.6e-6f||(p.inside&&far>58*58&&size<3.f))return;
+  int j=broken&&p.p.x>=d.seam;V centre=frame[j].at(p.p);
+  if(far>170*170&&centre.y+p.h.x+p.h.y+p.h.z<sea-1)return;
+  U mat=p.mat,rgb=p.rgb;
+  if(!lit&&(mat&0xffffu)==32775u){mat=5;rgb=((rgb&0xfefefeu)>>1)&0x7f7f7fu;}
+  if(mat>>28){Passage::Rivercraft::shaped(Piece{p.p,p.h,rgb,mat},world(model,centre),model.yaw,frame[j]);return;}
+  emit({world(model,centre),p.h,rgb|0x08000000u,mat|roll[j],model.yaw,frame[j].trim});
+ };
+ if(d.count){
+  auto& m=skin(d,vessel);
+  for(int i=0;i<m.n;i++){auto& p=m.part[i];show(p,p.p-eye[broken&&p.p.x>=d.seam]);}
+  return;
+ }
+ for(U i=0;i<s.head->chunks;i++){
+  auto& c=s.chunks[i];V mid=(c.lo+c.hi)*.5f,half=(c.hi-c.lo)*.5f,off=mid-eye[0];
+  V gap={mx(0,ab(off.x)-half.x),mx(0,ab(off.y)-half.y),mx(0,ab(off.z)-half.z)};
+  if(c.inside&&dot(gap,gap)>58*58)continue;
+  V to=world(model,frame[0].at(mid))-camera.eye;if(!inView(to,len(half),dot(to,to)))continue;
+  for(U j=c.first;j<c.first+c.count;j++){auto& q=s.plates[j];show(piece(q),q.p-eye[0]);}
+ }
+}
 static void draw(const Damage& d,int vessel,Model model,float d2,float speed,bool wreck=false,const Cabin::Water* cabins=nullptr){
  if(sunk(d)&&!wreck)return;
  Frame frame[]={Frame(d,-100),Frame(d,100)};U type=MarineKit::craft(vessel).type;
@@ -1007,7 +1080,8 @@ static void draw(const Damage& d,int vessel,Model model,float d2,float speed,boo
  float detail=d2>1600*1600?1.25f:d2>800*800?.78f:d2>450*450?.31f:0;
  bool lit=power(d,type)>.05f;
  U roll[]={U(int(frame[0].roll*8192))<<16,U(int(frame[1].roll*8192))<<16};
- each(d,vessel,[&](const Piece& p){
+ if(MarineKit::own(vessel))drawOwn(d,vessel,model,sea,lit,frame,roll);
+ else each(d,vessel,[&](const Piece& p){
   if(detail&&mx(p.h.x,mx(p.h.y,p.h.z))<detail)return;
   int j=broken&&p.p.x>=d.seam;
   V centre=frame[j].at(p.p);
@@ -1016,11 +1090,22 @@ static void draw(const Damage& d,int vessel,Model model,float d2,float speed,boo
   if(p.mat>>28){Passage::Rivercraft::shaped(p,world(model,centre),model.yaw,frame[j]);return;}
   emit({world(model,centre),p.h,p.rgb|0x08000000u,mat|roll[j],model.yaw,frame[j].trim});
  });
- if(cabins)Cabin::panels(*cabins,vessel,[&](int,V p,V h,bool end,int sign){
+ if(cabins)Cabin::panels(*cabins,vessel,[&](int id,V p,V h,bool end,int sign){
   int j=broken&&p.x>=d.seam;
   auto leaf=[&](V q,V half,U colour,U mat){
    emit({world(model,frame[j].at(q)),half,colour|0x08000000u,mat|roll[j],model.yaw,frame[j].trim});
   };
+  if(MarineKit::own(vessel)){
+   V eye=world(model,frame[j].at(p))-camera.eye;if(dot(eye,eye)>70*70)return;
+   auto& s=MarineKit::design(vessel);U look=(id<Cabin::leafIds?s.doors[id].style:s.leaves[id-Cabin::leafIds].style)&255;
+   constexpr struct {U rgb,mat,trim;} looks[]={{0x9a6a42,6,0xc9ced0},{0x8fb7bf,5,0xc9b27a},{0xdadcd4,4,0xd2a23a},{0xe9e6da,6,0xaeb6b8},{0xc6a765,4,0xf0dfae},{0x7c3b2c,6,0xd9b46a}};
+   auto& k=looks[look<6?look:0];leaf(p,h,k.rgb,k.mat);float w=end?h.z:h.x,thick=(end?h.x:h.z)+.006f;if(w<.08f)return;
+   auto bar=[&](float along,float up,float half,float tall,U rgb,U mat){leaf(p+V{end?0:along,up,end?along:0},end?V{thick,tall,half}:V{half,tall,thick},rgb,mat);};
+   if(look==1||look==4){bar(0,h.y-.05f,w,.05f,k.trim,4);bar(0,-h.y+.07f,w,.07f,k.trim,4);bar(-sign*(w-.05f),0,.045f,h.y,k.trim,4);bar(sign*(w-.05f),0,.045f,h.y,k.trim,4);}
+   else if(look==2){for(int n=-1;n<=1;n+=2){bar(n*(w-.08f),.55f,.05f,.1f,k.trim,4);bar(n*(w-.08f),-.55f,.05f,.1f,k.trim,4);}bar(0,.1f,mn(.17f,w*.5f),.03f,k.trim,4);bar(0,.1f,.03f,.17f,k.trim,4);}
+   else {bar(-sign*(w-.09f),-.12f,.05f,.02f,k.trim,4);bar(-sign*(w-.09f),.02f,.04f,.06f,0x23282c,4);if(id>=Cabin::leafIds)bar(0,.52f,.075f,.045f,k.trim,4);}
+   return;
+  }
   bool modern=vessel==MarineKit::first,classic=vessel==MarineKit::first+3;
   leaf(p,h,modern?0x20324a:classic?0x623620:type==7?0x456068:0x673923,6);
   float w=end?h.z:h.x;
@@ -1160,6 +1245,21 @@ static void draw(const Damage& d,int vessel,Model model,float d2,float speed,boo
    q+=f.turn({0,y,0});
    foam(q,mn(3.5f,beam*.58f),side+19*i+vessel,d2<240*240?9:4);
   }
+ }
+}
+// Give each ship drawn in Studio its place in the tables the built-in hulls
+// use: its size, weight, engine, holds and outline.
+static void outfit(){
+ namespace K=MarineKit;using K::Own::firstType;
+ for(int k=0;k<K::Own::count;k++){
+  auto& d=K::Own::designs[k];auto& h=*d.head;const int t=firstType+k;
+  K::length[t]=h.half;K::beam[t]=h.beam;K::height[t]=h.height;K::mass[t]=h.bob;deck[t]=authoredDeck[t]=h.deck;
+  holds[t]={h.hold[0],h.hold[1],h.hold[2],h.hold[3],h.hold[4],h.hold[5]};volume[t]=h.volume;
+  Helm::hulls[t]={h.spec[0],h.spec[1],h.spec[2],h.spec[3],h.spec[4],h.spec[5],h.spec[6]};
+  auto* parts=K::outline[k]=(Passage::Part*)alloc((h.solids+1)*sizeof(Passage::Part));
+  for(U i=0;i<h.solids;i++)parts[i]={d.solids[i].p,d.solids[i].h*2,0xffffff,4};
+  K::ocean[K::stock+k]={0,U(t),0,h.solids};
+  logline("SHIP DESIGN %d %s pieces=%d rooms=%d doors=%d cabins=%d length=%.0f",k,h.name,int(h.plates),int(h.rooms),int(h.doors),int(h.leaves),h.half*2);
  }
 }
 } // namespace Hull

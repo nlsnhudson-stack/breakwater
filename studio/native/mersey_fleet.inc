@@ -34,13 +34,13 @@ constexpr int capacity=count>Thames::count?count:Thames::count;
 static_assert(capacity<=80,"marine hit IDs must precede car IDs");
 static bool enabled(){return merseyMode||afloat();}
 static int total(){return mapMode?int(World::water.ships):merseyMode?count:Thames::count;}
-static const char* names[]={"Open launch","Motor cruiser","River clipper","Tour boat","Harbour tug","Freight barge","Cruise liner","Cargo ship","Fishing trawler"};
+static const char* names[17]={"Open launch","Motor cruiser","River clipper","Tour boat","Harbour tug","Freight barge","Cruise liner","Cargo ship","Fishing trawler"};
 static int vessel(int j){
  // A Studio map names the sort of ship. Take a different hull of that sort
  // each time where the river has more than one.
  if(mapMode){
   static signed char known[capacity];if(known[j])return known[j]-1;
-  const U kind=World::ships[j].kind;int v=Kit::first+int(kind)-6;
+  const U kind=World::ships[j].kind;int v=Kit::first+int(kind)-6; // from ten up, the ships drawn in Studio
   if(kind<6){int n=0;for(int k=0;k<Thames::first;k++)n+=Actors::Passage::boats[k].type==kind;if(!n)fail("Map ship kind");int want=j%n;for(int k=0;k<Thames::first;k++)if(Actors::Passage::boats[k].type==kind&&!want--){v=k;break;}}
   known[j]=(signed char)(v+1);return v;
  }
@@ -284,6 +284,7 @@ struct Tree {
    tilted|=pose.s!=0||pose.b!=0;
    axes[i]={{xyz(boat,pose.turn({1,0,0})),xyz(boat,pose.turn({0,1,0})),xyz(boat,pose.turn({0,0,1}))}};
   }
+  const bool own=Kit::own(id);
   Hull::each(d,id,[&](const Hull::Piece& cell){
    int end=Hull::parted(d)&&cell.p.x>=d.seam;
    auto& pose=frame[end];
@@ -291,6 +292,8 @@ struct Tree {
    V k=cell.h;
    float y=ab(pose.a)*k.y+ab(pose.b)*k.z;
    V h={ab(pose.c)*k.x+ab(pose.s)*y,ab(pose.s)*k.x+ab(pose.c)*y,ab(pose.b)*k.y+ab(pose.a)*k.z};
+   // Fittings inside a large ship never touch another.
+   if(own&&(cell.inside||(!cell.shell&&mx(cell.h.x,mx(cell.h.y,cell.h.z))<.9f)||n>=capacity))return;
    if(n>=capacity)fail("Ship contact panel limit");
    if(tilted)panel[n]={k,end};
    cells[capacity+n++]={pose.at(cell.p),h};
@@ -623,8 +626,17 @@ static bool read(H f,const char* path){
  if(slots!=U(total())&&!legacy)return false;
  // Four-hold snapshots predate both the crack history and middle pair.
  constexpr U extra=9*sizeof(float);
- constexpr U legacySize=__builtin_offsetof(Boat,cabins)+__builtin_offsetof(Hull::Cabin::Water,bow);
- constexpr U priorSize=legacySize-extra,oldSize=priorSize-__builtin_offsetof(Hull::Cabin::Water,bow);
+ // Up to version 7 of the map no ship had more than 64 rooms.
+ struct Few {float fill[64];B latch[128];float bow[64];U separated;} few;
+ constexpr U body=__builtin_offsetof(Boat,cabins),part=__builtin_offsetof(Few,bow);
+ constexpr U legacySize=body+part;
+ constexpr U priorSize=legacySize-extra,oldSize=priorSize-part;
+ constexpr U fewSize=(body+sizeof(Few)+alignof(Boat)-1)/alignof(Boat)*alignof(Boat);
+ const bool newest=header[1]==sizeof(Seat)+slots*sizeof(Boat),wasFew=header[1]==sizeof(Seat)+slots*fewSize;
+ auto rooms=[&](Boat& b,U size){
+  few={};if(!get(f,&few,size))return false;
+  memcpy(b.cabins.fill,few.fill,sizeof few.fill);memcpy(b.cabins.latch,few.latch,sizeof few.latch);memcpy(b.cabins.bow,few.bow,sizeof few.bow);b.cabins.separated=few.separated;return true;
+ };
  bool oldest=header[1]==sizeof(Seat)+slots*oldSize;
  if(oldest||header[1]==sizeof(Seat)+slots*priorSize){
   if(!get(f,&checkpoint.seat,sizeof(Seat)))return false;
@@ -632,14 +644,17 @@ static bool read(H f,const char* path){
   for(U j=0;j<slots;j++){
    auto& b=checkpoint.boats[j];auto& d=b.damage;
    if(!get(f,&b,prefix)||!get(f,d.water,4*sizeof(float))||
-      !get(f,&d.list,(oldest?oldSize:priorSize)-prefix-4*sizeof(float)))return false;
+      !get(f,&d.list,oldSize-prefix-4*sizeof(float))||(!oldest&&!rooms(b,part)))return false;
    if(Hull::large(type(j)))for(int s=0;s<2;s++)
     d.water[4+s]=(-Hull::aftWall*d.water[2*s]+Hull::foreWall*d.water[2*s+1])/(Hull::foreWall-Hull::aftWall);
   }
  }else if(header[1]==sizeof(Seat)+slots*legacySize){
   if(!get(f,&checkpoint.seat,sizeof(Seat)))return false;
-  for(U j=0;j<slots;j++)if(!get(f,&checkpoint.boats[j],legacySize))return false;
- }else if(header[1]!=sizeof(Seat)+slots*sizeof(Boat)||!get(f,&checkpoint,header[1]))return false;
+  for(U j=0;j<slots;j++)if(!get(f,&checkpoint.boats[j],body)||!rooms(checkpoint.boats[j],part))return false;
+ }else if(wasFew){
+  if(!get(f,&checkpoint.seat,sizeof(Seat)))return false;
+  for(U j=0;j<slots;j++)if(!get(f,&checkpoint.boats[j],body)||!rooms(checkpoint.boats[j],fewSize-body))return false;
+ }else if(!newest||!get(f,&checkpoint,header[1]))return false;
  if(!Save06::atPayloadEnd(f,path))return false;
  auto& s=checkpoint.seat;
  // Existing BWC saves may still use the taller original plating.
@@ -652,13 +667,13 @@ static bool read(H f,const char* path){
     !validWalker(s.walk,s.driver?vessel(s.driver-1):0))return false;
  for(int j=0;j<int(slots);j++){
   auto& b=checkpoint.boats[j];int v=vessel(j);
-  if(header[1]!=sizeof(Seat)+slots*sizeof(Boat)&&Hull::parted(b.damage)){
+  if(!newest&&!wasFew&&Hull::parted(b.damage)){
    b.damage.strain=mn(11.f,1.22f*b.damage.age);b.damage.bias=0;
    b.cabins.separated=1;memcpy(b.cabins.bow,b.cabins.fill,sizeof b.cabins.fill);
   }
   if(b.cabins.separated>1)return false;
-  for(float q:b.cabins.bow)if(!(q>=0&&q<=1))return false;
-  for(float q:b.cabins.fill)if(!(q>=0&&q<=1))return false;
+  for(float q:b.cabins.bow)if(!(q>=0&&q<=2))return false;
+  for(float q:b.cabins.fill)if(!(q>=0&&q<=2))return false;
   if(U(b.freeHull)>1||U(b.delay)>20||!Hull::valid(b.damage,v))return false;
   if(!b.freeHull&&(s.driver==j+1||b.damage.count||Hull::sunk(b.damage)))return false;
   // Original London saves can contain already disabled traffic below

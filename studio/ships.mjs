@@ -10,10 +10,13 @@ export const ships={
  'Open launch':{long:9.6,wide:2.9,high:1.8,speed:5},'Motor cruiser':{long:10,wide:3,high:2.1,speed:6},'River clipper':{long:33.4,wide:8.7,high:5.9,speed:8},'Tour boat':{long:29.3,wide:7.5,high:6.6,speed:5},
  'Harbour tug':{long:19,wide:7.1,high:6.8,speed:5},'Freight barge':{long:44,wide:10.6,high:7.2,speed:4},'Cruise liner':{long:142,wide:24.2,high:29.2,speed:6},'Cargo ship':{long:120,wide:20.1,high:20.2,speed:5.5},'Fishing trawler':{long:28,wide:7.5,high:8.6,speed:5},'Ocean liner':{long:142,wide:24.2,high:29.2,speed:7}
 }
+// Ships drawn in Studio (shipdesigns.mjs). The file says which of them it carries.
+Object.assign(ships,{'Grand liner':{long:196,wide:31,high:41,speed:6,drawn:true,draft:7}})
 export const shipNames=Object.keys(ships)
-const number=k=>shipNames.indexOf(k)
+const builtIn=10
 export function shipTable(map,water){
- const list=[],routes=[],points=[]
+ const list=[],routes=[],points=[],drawn=[...new Set((map.ships??[]).map(s=>s.kind).filter(k=>ships[k]?.drawn))],number=k=>ships[k].drawn?builtIn+drawn.indexOf(k):shipNames.indexOf(k)
+ if(drawn.length>8)throw Error('A map can have eight kinds of ship drawn in Studio')
  for(const s of map.ships??[]){
   const k=ships[s.kind];if(!water)throw Error('There is no water for the ships')
   if(s.pts.length<2){const a=(s.turn??0)*Math.PI/180;list.push({vessel:number(s.kind),route:-1,offset:0,speed:0,x:s.pts[0].x,z:s.pts[0].z,dx:Math.cos(a),dz:Math.sin(a)});continue}
@@ -28,5 +31,5 @@ export function shipTable(map,water){
   let l=0;const first=points.length;soft.forEach((p,i)=>{points.push([p[0],l,p[1]]);const q=soft[(i+1)%n];l+=hyp(q[0]-p[0],q[1]-p[1])});points.push([soft[0][0],l,soft[0][1]])
   routes.push({first,count:n+1,length:l});list.push({vessel:number(s.kind),route:routes.length-1,offset:(s.start??0)%1*l,speed:s.speed??k.speed,x:soft[0][0],z:soft[0][1],dx:1,dz:0})
  }
- return {ships:list,routes,points}
+ return {ships:list,routes,points,drawn}
 }

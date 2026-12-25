@@ -5,8 +5,18 @@ static V bridgeWheel(int v){
  if(Kit::custom&&v==Kit::first+2)return Kit::helmEye+V{.61f,-.59f,0};
  constexpr V wheel[]={{39.6f,19.44f,0},{-28.9f,15.24f,0},
                       {6.319f,2.56f,0},{38.23f,19.38f,0}};
- static_assert(sizeof wheel/sizeof wheel[0]==Kit::oceanCount);
+ static_assert(sizeof wheel/sizeof wheel[0]==Kit::stock);
+ if(Kit::own(v))return Kit::design(v).head->wheel;
  return wheel[v-Kit::first]-V{0,Hull::drop(Kit::craft(v).type),0};
+}
+// Read the ships drawn in Studio out of the map.
+static void launch(){
+ for(U i=0;i<World::yardCount;i++)Kit::Own::designs[i]=Kit::Own::read(World::yards[i],World::yardBytes[i]);
+ Kit::Own::count=int(World::yardCount);Hull::outfit();
+ for(int i=0;i<Kit::Own::count;i++){
+  auto& h=*Kit::Own::designs[i].head;names[Kit::Own::firstType+i]=h.name;
+  for(int k=0;k<OnDeck::count;k++)OnDeck::stops[Kit::stock+i][k]={h.stop[k].name,h.stop[k].foot,h.stop[k].yaw,h.stop[k].pitch};
+ }
 }
 static bool nearWheel(int j,const Walker& w){
  if(!afloat()||!w.deck)return false;

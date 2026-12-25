@@ -1,18 +1,22 @@
 // Inside Hull. Deck plans share the model's station coordinates. Separate
 // room volumes communicate only at door sills and through removed plating.
 namespace Cabin {
-constexpr int limit=64;
-struct Water {float fill[limit];B latch[128];float bow[limit];U separated;};
+// Every cabin is a room of its own, with its own door. A Studio liner has
+// hundreds, so the rooms of a large plan are kept in order of deck.
+constexpr int limit=1000,gates=1400;
+struct Water {float fill[limit];B latch[gates];float bow[limit];U separated;};
 struct Load {float volume,roll,pitch;};
 struct Port {int room,other;Breach aperture;};
 struct Plan {
- Room rooms[limit],storeys[6];
- Port ports[128];
+ Room rooms[limit],storeys[16];
+ Port ports[gates];
+ struct Floor {float y,top;int first,last;};
+ Floor floors[16];int nFloors; // only for a ship drawn in Studio
  int count,levels,doors;
  struct Well {V lip;float width,length;};
- Well wells[24];int nWells;
+ Well wells[40];int nWells;
  void well(V lip,float width,float length){
-  if(nWells<24)wells[nWells++]={lip,width,length};
+  if(nWells<40)wells[nWells++]={lip,width,length};
  }
  int add(float a,float b,float y,float z0,float z1,float height){
   rooms[count]={{a,y,z0},{b,y+height,z1}};
@@ -63,11 +67,27 @@ struct Plan {
    door(mess,-1.114f,0,1.4f);door(helm,2.916f,0,1.4f,mess);
   }
  }
- int find(V p)const{
+ // A ship drawn in Studio brings its own rooms, doors and stair wells.
+ void drawn(const MarineKit::Own::Design& d){
+  auto& h=*d.head;count=h.rooms;levels=h.storeys;doors=h.doors;
+  for(int i=0;i<count;i++)rooms[i]={d.rooms[i].lo,d.rooms[i].hi};
+  for(int i=0;i<levels;i++)storeys[i]={d.storeys[i].lo,d.storeys[i].hi};
+  for(int i=0;i<doors;i++){auto& q=d.doors[i];ports[i]={q.room,q.other,{q.sill,q.height,q.width}};}
+  for(U i=0;i<h.wells;i++)well(d.wells[i].lip,d.wells[i].width,d.wells[i].length);
   for(int i=0;i<count;i++){
-   auto& r=rooms[i];
-   if(p.y>=r.lo.y-.01f&&p.y<=r.hi.y+.01f&&p.x>=r.lo.x&&p.x<=r.hi.x&&p.z>=r.lo.z&&p.z<=r.hi.z)return i;
+   if(!nFloors||ab(floors[nFloors-1].y-rooms[i].lo.y)>.01f){if(nFloors==16)fail("Ship design decks");floors[nFloors++]={rooms[i].lo.y,rooms[i].hi.y,i,i};}
+   auto& f=floors[nFloors-1];f.last=i+1;f.top=mx(f.top,rooms[i].hi.y);
   }
+ }
+ // The rooms a height could be in, one deck at a time.
+ template<class F>void between(float low,float high,F visit)const{
+  if(!nFloors){for(int i=0;i<count;i++)visit(i);return;}
+  for(int k=0;k<nFloors;k++)if(floors[k].y<=high&&floors[k].top>=low)for(int i=floors[k].first;i<floors[k].last;i++)visit(i);
+ }
+ bool holds(int i,V p)const{auto& r=rooms[i];return p.y>=r.lo.y-.01f&&p.y<=r.hi.y+.01f&&p.x>=r.lo.x&&p.x<=r.hi.x&&p.z>=r.lo.z&&p.z<=r.hi.z;}
+ int find(V p)const{
+  if(!nFloors){for(int i=0;i<count;i++)if(holds(i,p))return i;return -1;}
+  for(int k=0;k<nFloors;k++)if(p.y>=floors[k].y-.01f&&p.y<=floors[k].top+.01f)for(int i=floors[k].first;i<floors[k].last;i++)if(holds(i,p))return i;
   return -1;
  }
  bool importModel(int v){
@@ -86,14 +106,15 @@ static bool bowRoom(const Damage& d,const Plan& layout,int i,float x){
  return parted(d)&&x>=d.seam&&r.lo.x<d.seam&&r.hi.x>d.seam;
 }
 static float fraction(const Water& w,const Damage& d,const Plan& layout,int i,float x){
- return w.separated&&bowRoom(d,layout,i,x)?w.bow[i]:w.fill[i];
+ return mn(1.f,w.separated&&bowRoom(d,layout,i,x)?w.bow[i]:w.fill[i]);
 }
 static const Plan& plan(int v){
  static Plan plans[MarineKit::oceanCount];
  int k=v-MarineKit::first;auto& p=plans[k];
  if(k==2&&MarineKit::custom){static Plan empty;return empty;}
  if(!p.count){
-  if(k<4){
+  if(MarineKit::own(v))p.drawn(MarineKit::design(v));
+  else if(k<4){
    p.build(k);
    upperFlights(v,[&](V lip,float width,float length){p.well(lip,width,length);});
   }else if(!p.importModel(v))fail("Marine room topology");
@@ -104,13 +125,33 @@ static const Plan& plan(int v){
 // opening, 128..255 is a failed latch. Both stay open after release.
 static bool endDoor(const Room& r,V p){return ab(p.x-r.lo.x)<.01f||ab(p.x-r.hi.x)<.01f;}
 static float travel(B b){return float(b&127)/127.f;}
+// Cabin doors on ships drawn in Studio. There are too many to flood one by
+// one, so the water takes a whole passage of cabins as one room and these only
+// open and shut. How far each has gone is not saved.
+constexpr int openAlways=255,leafIds=1000;
+struct Ajar {const Water* of;B open[1500];};
+static Ajar ajar[12];static int nextAjar;
+static Ajar* ajarFor(const Water& w,bool make=false){
+ for(auto& a:ajar)if(a.of==&w)return &a;
+ if(!make)return nullptr;
+ auto& a=ajar[nextAjar++%12];memset(&a,0,sizeof a);a.of=&w;return &a;
+}
+static bool passage(int v,int i){return MarineKit::own(v)&&MarineKit::design(v).doors[i].style==U(openAlways);}
 static void approach(Water& w,int v,V foot,V motion){
  if(v<MarineKit::first||v==MarineKit::first+2||dot(motion,motion)<.001f)return;
  auto& layout=plan(v);
+ if(MarineKit::own(v)){
+  auto& s=MarineKit::design(v);Ajar* a=ajarFor(w);
+  for(U i=0;i<s.head->leaves;i++){
+   auto& q=s.leaves[i];V d=q.sill-foot;if(ab(d.x)>1.6f||ab(d.z)>1.6f||d.y>.15f||d.y<-2.2f)continue;
+   bool end=q.style&256;float along=end?d.x:d.z,across=end?d.z:d.x,vel=end?motion.x:motion.z;
+   if(ab(along)<1.05f&&ab(across)<q.width*.5f+.14f&&vel*along>.001f){if(!a)a=ajarFor(w,true);if(!a->open[i])a->open[i]=1;}
+  }
+ }
  for(int i=0;i<layout.doors;i++){
   auto& port=layout.ports[i];auto& a=port.aperture;
   V d=a.sill-foot;
-  if(w.latch[i]||d.y>.15f||d.y< -2.32f)continue;
+  if(w.latch[i]||passage(v,i)||d.y>.15f||d.y< -2.32f)continue;
   bool end=endDoor(layout.rooms[port.room],a.sill);
   float along=end?d.x:d.z,across=end?d.z:d.x,vel=end?motion.x:motion.z;
   if(ab(along)<1.16f&&ab(across)<a.width*.5f+.12f&&vel*along>.001f)w.latch[i]=1;
@@ -121,14 +162,22 @@ template<class F>static void panels(const Water& w,int v,F visit){
  auto& layout=plan(v);
  for(int i=0;i<layout.doors;i++){
   auto& port=layout.ports[i];auto& a=port.aperture;
-  float t=travel(w.latch[i]);if(t>=1)continue;
+  if(passage(v,i))continue;
+  float t=travel(w.latch[i]);if(t>=1)continue;const float tall=MarineKit::own(v)?a.height*.5f:1.155f;
   bool end=endDoor(layout.rooms[port.room],a.sill);
   for(int sign=-1;sign<=1;sign+=2){
    float half=a.width*.25f*(1-t),off=sign*(a.width*.5f-half);
-   V p=a.sill+V{end?0:off,1.155f,end?off:0};
-   V h=end?V{.047f,1.155f,half}:V{half,1.155f,.047f};
+   V p=a.sill+V{end?0:off,tall,end?off:0};
+   V h=end?V{.047f,tall,half}:V{half,tall,.047f};
    visit(i,p,h,end,sign);
   }
+ }
+ if(!MarineKit::own(v))return;
+ auto& s=MarineKit::design(v);const Ajar* list=ajarFor(w);
+ for(U i=0;i<s.head->leaves;i++){
+  auto& q=s.leaves[i];float t=list?travel(list->open[i]):0;if(t>=1)continue;
+  bool end=q.style&256;float half=q.width*.5f*(1-t),off=q.width*.5f*t;
+  visit(leafIds+int(i),q.sill+V{end?0:off,q.height*.5f,end?off:0},end?V{.022f,q.height*.5f,half}:V{half,q.height*.5f,.022f},end,1);
  }
 }
 static bool blocked(const Water& w,int v,V foot,float lift=0){
@@ -144,7 +193,7 @@ static bool breakDoor(Water& w,int v,V q,float radius){
  panels(w,v,[&](int i,V p,V h,bool,int){
   V d=q-p;
   if(ab(d.x)<h.x+radius&&ab(d.y)<h.y+radius&&ab(d.z)<h.z+radius){
-   w.latch[i]=255;hit=true;
+   if(i>=leafIds)ajarFor(w,true)->open[i-leafIds]=255;else w.latch[i]=255;hit=true;
   }
  });
  return hit;
@@ -174,23 +223,18 @@ static float level(const Water& water,const Damage& d,int v,V p,float sea){
 template<class F>static void openings(const Plan& layout,const Damage& d,int v,const Water& w,F visit){
  for(int i=0;i<layout.doors;i++){
   Port p=layout.ports[i];
-  if(v!=MarineKit::first+2){
+  if(v!=MarineKit::first+2&&!passage(v,i)){
    if(w.latch[i])p.aperture.width*=travel(w.latch[i]);
    else if(p.other>=0)p.aperture.height=.012f; // ordinary door undercut
    else continue; // weather-tight exterior closure
   }
   if(p.aperture.width>0)visit(p);
  }
- for(int i=0;i<layout.count;i++){
-  auto& r=layout.rooms[i];
-  if(parted(d)&&r.lo.x<d.seam&&r.hi.x>d.seam)
-   for(int side=-1;side<=1;side+=2)
-    visit(Port{i,-1,{{d.seam+side*.001f,r.lo.y,(r.lo.z+r.hi.z)*.5f},r.hi.y-r.lo.y,r.hi.z-r.lo.z}});
-  for(U j=0;j<d.count;j++){
-   V p=d.cuts[j].point();float radius=d.cuts[j].radius();
+ auto torn=[&](int i,V p,float radius){
+   auto& r=layout.rooms[i];
    float bottom=mx(r.lo.y,p.y-radius),top=mn(r.hi.y,p.y+radius);
    if(top<=bottom||p.x<r.lo.x-radius||p.x>r.hi.x+radius||
-      p.z<r.lo.z-radius||p.z>r.hi.z+radius)continue;
+      p.z<r.lo.z-radius||p.z>r.hi.z+radius)return;
    auto face=[&](bool side,int sign){
     V edge=sign>0?r.hi:r.lo;
     float dist=ab(side?edge.z-p.z:edge.x-p.x)+.07f;
@@ -207,8 +251,15 @@ template<class F>static void openings(const Plan& layout,const Damage& d,int v,c
     visit(Port{i,other,{sill,top-bottom,high-low}});
    };
    for(int s=-1;s<=1;s+=2){face(true,s);face(false,s);}
-  }
+ };
+ for(int i=0;i<layout.count;i++){
+  auto& r=layout.rooms[i];
+  if(parted(d)&&r.lo.x<d.seam&&r.hi.x>d.seam)
+   for(int side=-1;side<=1;side+=2)
+    visit(Port{i,-1,{{d.seam+side*.001f,r.lo.y,(r.lo.z+r.hi.z)*.5f},r.hi.y-r.lo.y,r.hi.z-r.lo.z}});
+  if(!layout.nFloors)for(U j=0;j<d.count;j++)torn(i,d.cuts[j].point(),d.cuts[j].radius());
  }
+ if(layout.nFloors)for(U j=0;j<d.count;j++){V p=d.cuts[j].point();float radius=d.cuts[j].radius();layout.between(p.y-radius,p.y+radius,[&](int i){torn(i,p,radius);});}
 }
 struct Levels {
  float surface[limit];
@@ -220,6 +271,7 @@ struct Levels {
  Levels(const Plan& plan,const Water& water,const Damage& damage):layout(plan),w(water),d(damage){
   for(int i=0;i<plan.count;i++){
    auto& r=plan.rooms[i];
+   if(plan.nFloors&&!water.fill[i]){surface[i]=-500;continue;}
    surface[i]=r.level(Frame(damage,(r.lo.x+r.hi.x)*.5f),water.fill[i]);
   }
  }
@@ -253,6 +305,9 @@ static Load advance(Water& water,const Damage& d,int v,float sea,float dt){
  Load load={};
  if(v<MarineKit::first)return load;
  auto& layout=plan(v);
+ if(MarineKit::own(v))if(Ajar* a=ajarFor(water))for(U i=0;i<MarineKit::design(v).head->leaves;i++){
+  B& q=a->open[i];if(!q||(q&127)==127)continue;int n=(q&127)+int(mx(1,dt*420+.5f));q=B((q&128)|(n>=127?127:n));
+ }
  for(int i=0;i<layout.doors;i++){
   auto& latch=water.latch[i];
   if(!latch||(latch&127)==127)continue;
@@ -266,12 +321,13 @@ static Load advance(Water& water,const Damage& d,int v,float sea,float dt){
    if(r.lo.x>=d.seam||r.hi.x<=d.seam)continue;
    // On rupture intersect the pre-break free surface with both parts.
    Damage prior={};prior.depth=d.depth;prior.trim=d.trim;prior.list=d.list;
-   Frame old(prior);float y=r.level(old,water.fill[i]);
+   Frame old(prior);float y=r.level(old,mn(1.f,water.fill[i]));
    water.bow[i]=section(d,r,r.hi.x).sounding(old).fraction(y);
    water.fill[i]=section(d,r,r.lo.x).sounding(old).fraction(y);
   }
   water.separated=1;
  }
+ if(MarineKit::own(v))return load; // ship_water.inc moves the water
  if(d.depth+MarineKit::beam[MarineKit::craft(v).type]*ab(d.list)+
     MarineKit::length[MarineKit::craft(v).type]*ab(d.trim)+sea<layout.rooms[0].lo.y*.6f&&!parted(d)){
   bool dry=true;for(float q:water.fill)if(q>0)dry=false;
@@ -286,7 +342,7 @@ static Load advance(Water& water,const Damage& d,int v,float sea,float dt){
   return (gauge.fraction(y)-fraction(water,d,layout,i,x))*size(section(d,r,x))-delta[index(i,x)];
  };
  if(v!=MarineKit::first+2)for(int i=0;i<layout.doors;i++){
-  if(water.latch[i])continue;
+  if(water.latch[i]||passage(v,i))continue;
   auto& door=layout.ports[i];V lip=door.aperture.sill;
   float sill=lowerLip(door.aperture,Frame(d,lip.x));
   float inside=mx(0,levels.at(door.room,lip.x)-sill);

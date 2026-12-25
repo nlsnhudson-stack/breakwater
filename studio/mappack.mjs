@@ -13,6 +13,7 @@ import {waterOf,waterGrid} from './water.mjs'
 import {airTable} from './airfield.mjs'
 import {railTable} from './railway.mjs'
 import {shipTable} from './ships.mjs'
+import {shipData} from './shipdesigns.mjs'
 import {coatsOf,roleOf,paletteOf} from './coats.mjs'
 export const packLimits={rows:100000000,buildings:24999,fixtures:424998}
 const plain=mat=>mat===0||mat===6||mat===7
@@ -123,8 +124,8 @@ export function packMap(map,{cache}={}){
  const wet=Buffer.alloc(36);[W.x0,W.z0,W.cell].forEach((v,i)=>wet.writeFloatLE(v,4*i));[W.w,W.h,W.data.length+pad.length,fleet.ships.length,fleet.routes.length,fleet.points.length].forEach((v,i)=>wet.writeUInt32LE(v,12+4*i))
  const hyp=Math.hypot,spot=new Map(places.map(p=>[p.owner,p.p])),signals=lights.flatMap(l=>{const n=free.net.nodes.filter(n=>n.id!==undefined).sort((a,b)=>hyp(a.x-l.x,a.z-l.z)-hyp(b.x-l.x,b.z-l.z))[0];if(!n||!lit(n,[l]))return [];return [{p:spot.get(l.owner),turn:l.turn&3,owner:l.owner,junction:n.id,group:turnOf(n,l.turn&1,l.turn&1?0:1)}]}),lamps=Buffer.alloc(signals.length?4+28*signals.length:0)
  if(signals.length){lamps.writeUInt32LE(signals.length,0);signals.forEach((s,i)=>{const o=4+28*i;s.p.forEach((v,k)=>lamps.writeFloatLE(v,o+4*k));[s.turn,s.owner,s.junction,s.group].forEach((v,k)=>lamps.writeUInt32LE(v,o+12+4*k))})}
- const railway=railTable(map,free?.net),rails=signals.length?Buffer.concat([railway.length?railway:Buffer.alloc(16),lamps]):railway,flights=airTable(map,(x,z)=>free?standing(free,x,z):0),air=Buffer.concat([flights.length||!rails.length?flights:Buffer.alloc(32),rails]),head=Buffer.alloc(104)
- ;[0x31575742,signals.length?6:rails.length?5:map.air?4:3,rows,parts.length,places.length,net.lanes.length,points,cars.length,walks.length,net.junctions,places.reduce((a,p)=>a+parts[p.part].doors,0),places.reduce((a,p)=>a+parts[p.part].pairs,0)].forEach((v,i)=>head.writeUInt32LE(v,4*i))
+ const railway=railTable(map,free?.net),rails=signals.length?Buffer.concat([railway.length?railway:Buffer.alloc(16),lamps]):railway,flights=airTable(map,(x,z)=>free?standing(free,x,z):0),yard=fleet.drawn.map(k=>shipData(k).data),yards=Buffer.concat(yard.length?[Buffer.from(Uint32Array.of(yard.length).buffer),...yard.flatMap(d=>[Buffer.from(Uint32Array.of(d.length).buffer),d])]:[]),air=yard.length?Buffer.concat([flights.length?flights:Buffer.alloc(32),rails.length?rails:Buffer.alloc(16),...(signals.length?[]:[Buffer.alloc(4)]),yards]):Buffer.concat([flights.length||!rails.length?flights:Buffer.alloc(32),rails]),head=Buffer.alloc(104)
+ ;[0x31575742,yard.length?7:signals.length?6:rails.length?5:map.air?4:3,rows,parts.length,places.length,net.lanes.length,points,cars.length,walks.length,net.junctions,places.reduce((a,p)=>a+parts[p.part].doors,0),places.reduce((a,p)=>a+parts[p.part].pairs,0)].forEach((v,i)=>head.writeUInt32LE(v,4*i))
  ;[start.x,1.69+startY,start.z,start.yaw].forEach((v,i)=>head.writeFloatLE(v,48+4*i));head.writeUInt32LE(map.traffic,64);head.writeUInt32LE(owner,68);head.write(map.name.slice(0,31),72,'latin1')
  const table=(n,size,fill)=>{const b=Buffer.alloc(n*size);for(let i=0;i<n;i++)fill(b,i*size,i);return b}
  const f3=(b,o,v)=>v.forEach((x,i)=>b.writeFloatLE(x,o+4*i))

@@ -90,6 +90,7 @@ static void hullWater(V centre,V along,V up,V across,float d2,float level,float 
  }else ++bilges;
  bilge[j]={{centre,along,up,across},d2,level,radius,shape};
 }
+static void hullOutlines();
 static int cullEye,cullDir,cullRight,cullUp,cullTx,cullTy,cullReach,cullTotal,cullStreet;
 static int currentW,currentH;
 static U plantVao[6],plantStream[6],plantPrograms[4];
@@ -1713,6 +1714,11 @@ out vec4 outColour;
 layout(location=32) uniform uint bilgeCount;
 layout(location=195) uniform vec3 poolData;
 layout(location=196) uniform vec3 hullForm[30];
+// Ships drawn in Studio: half their width at 32 places along, at the keel, a
+// middle height and the deck.
+layout(location=250) uniform vec3 hullRib[256];
+layout(location=506) uniform vec3 hullRise[8];
+layout(location=514) uniform vec3 hullSpan[8];
 in vec2 jetUV;
 layout(location=228) uniform uint impactCount;
 layout(location=229) uniform vec3 splashSite[12];
@@ -1789,7 +1795,13 @@ bool inHold(int j,out vec3 gap,out vec2 local){
  local=form.xy+p.xz*halfSize.xz;
  if(form.z>0.){
   float w;
-  if(form.z==3.){
+  if(form.z>3.5){
+   int k=clamp(int(form.z+.5)-4,0,7);vec3 rise=hullRise[k],span=hullSpan[k];
+   float at=clamp((local.x/span.x+1.)*15.5,0.,30.999);int i=int(at);
+   vec3 rib=mix(hullRib[k*32+i],hullRib[k*32+i+1],at-float(i));
+   float up=mix(span.y,span.z,p.y*.5+.5);
+   w=up<rise.y?mix(rib.x,rib.y,clamp((up-rise.x)/max(.01,rise.y-rise.x),0.,1.)):mix(rib.y,rib.z,clamp((up-rise.y)/max(.01,rise.z-rise.y),0.,1.));
+  }else if(form.z==3.){
    float f=max(0.,(local.x-41.)/30.),a=max(0.,(-local.x-51.)/20.);
    w=11.88-11.39*f*f-9.69*a*a*a;
   }else{
@@ -1853,7 +1865,10 @@ void main(){
   vec3 c=mix(vec3(.009,.041,.045),vec3(.044,.146,.142),.52+wave.x*.51);
   c+=vec3(.20,.28,.31)*grazing+vec3(.34,.38,.35)*glint*glint;
   c+=vec3(.27,.49,.49)*pow(max(0.,dot(refl,sun)),90.)*lightAt(world,n,dot(n,sun));
-  outColour=vec4(mix(c,vec3(.6,.78,.73),foam),.82+.15*grazing);
+  int j=4*(int(poolData.x)-1);vec3 up=bilgeAxes[j+2];
+  float deep=(dot(world-bilgeAxes[j],up)+1.)*inversesqrt(dot(up,up))/max(.12,abs(dot(view,n)));
+  float murk=1.-exp(-1.35*max(0.,deep));
+  outColour=vec4(mix(c,vec3(.6,.78,.73),foam),max(foam*.8,clamp(.12+.84*murk+.15*grazing,0.,.97)));
   return;
  }
  for(int j=0;j<int(bilgeCount)*4;j+=4)if(inHold(j,gap,local))discard;
@@ -3080,6 +3095,7 @@ void frame(Camera cam,int width,int height,Draw*list,int count,Puff*events,int n
 #ifdef LONDON_PLUS
   Live::Swim::waterUniforms(cam.eye);
 #endif
+  static bool shaped=false;if(!shaped){shaped=true;hullOutlines();}
   Uniform1ui(32,U(flooded));
   for(int i=0;i<flooded;i++)for(int j=0;j<4;j++){
    V v=bilge[i].axes[j];Uniform3f(75+4*i+j,v.x,v.y,v.z);

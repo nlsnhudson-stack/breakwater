@@ -2,6 +2,7 @@
 // fall between cabin doors. Stagger the freighter wells so containers
 // leave a passage along the opposite side of the centre aisle.
 static V stairHatch(int vessel,int cell){
+ if(MarineKit::own(vessel))return MarineKit::design(vessel).head->hatch[cell].lip;
  constexpr float liner[]={-36,30,-36,30,-6,6};
  constexpr float cargo[]={-34,26,-34,33,-6,6};
  bool merchant=vessel==MarineKit::first+1;
@@ -9,6 +10,7 @@ static V stairHatch(int vessel,int cell){
  return {merchant?cargo[cell]:liner[cell],deck[merchant?7:6],cell==0||cell==1||cell==4?-z:z};
 }
 static float stairWidth(int vessel,int cell){
+ if(MarineKit::own(vessel))return MarineKit::design(vessel).head->hatch[cell].width;
  if(vessel==MarineKit::first+1)return cell==0||cell==2?1.12f:.80f;
  return 1.36f;
 }

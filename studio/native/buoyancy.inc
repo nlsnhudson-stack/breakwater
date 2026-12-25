@@ -1,6 +1,6 @@
 // Convert fill fractions to cubic metres before transferring water or
 // computing moments. Cut placement and room capacity share the stations.
-static float volume[]={5.7f,7.6f,38,55,49,104,10800,6750,42};
+static float volume[17]={5.7f,7.6f,38,55,49,104,10800,6750,42};
 constexpr float density=1.025f;
 static float capacity(U type,int i){
  const auto& h=holds[type];
@@ -20,7 +20,7 @@ static float aboard(const Damage& d,int vessel,const Cabin::Water& w){
  float result=0;
  for(int i=0;i<6;i++)result+=d.water[i]*profile.hold[i].capacity;
  for(int i=0;i<plan.count;i++){
-  auto r=plan.rooms[i];result+=Cabin::size(Cabin::section(d,r,r.lo.x))*w.fill[i];
+  auto r=plan.rooms[i];result+=Cabin::size(Cabin::section(d,r,r.lo.x))*mn(1.f,w.fill[i]);
   if(Cabin::bowRoom(d,plan,i,r.hi.x))result+=Cabin::size(Cabin::section(d,r,r.hi.x))*Cabin::fraction(w,d,plan,i,r.hi.x);
  }
  return result*density;
@@ -142,9 +142,11 @@ static float ingress(const Damage& d,const Skin& m,int i,float sea,float y){
 // Route spill through real openings. A completely waterlogged hold can
 // transmit sea pressure through a submerged inlet. Budget this source once
 // per hold so multiple stairways cannot each receive the full inlet flow.
+#include "ship_water.inc"
 static void stairFlow(Damage& d,int v,Cabin::Water& w,float sea,float dt,Cabin::Load& load){
  U t=MarineKit::craft(v).type;
  if(!large(t)||!d.count)return;
+ if(MarineKit::own(v)){load=ShipWater::flow(d,v,w,skin(d,v),sea,dt);return;}
  auto& layout=Cabin::plan(v);auto& m=skin(d,v);auto& model=G::profile(v);
  float forced[6]={};
  for(int n=0;n<6+m.hatches;n++){
@@ -195,26 +197,27 @@ static void floodHolds(Damage& d,int vessel,const Skin& m,float dt,float sea){
  for(int i=0;i<6;i++){
   const auto& s=model.hold[i];Frame f(d,s.centroid.x);
   y[i]=G::level(s,f,d.water[i]);
+  if(MarineKit::own(vessel))continue; // ship_water.inc has moved it already
   float rate=ingress(d,m,i,sea,y[i]);
   if(rate==0)continue;
   float diff=G::fraction(s,f,sea)-d.water[i];
   d.water[i]=clamp(d.water[i]+clamp(rate*dt/s.capacity,mn(0,diff),mx(0,diff)),0,1);
  }
- for(int k=0;k<m.paths;k++){
-  auto& path=m.path[k];int a=firstBay(path.wall,type),b=nextBay(path.wall,type);
+ auto spill=[&](int a,int b,const Breach& hole){
   if(y[a]<y[b]){int j=a;a=b;b=j;}
-  if(!d.water[a]||d.water[b]>=1)continue;
+  if(!d.water[a]||d.water[b]>=1)return;
   auto& from=model.hold[a];auto& to=model.hold[b];
-  if(parted(d)&&(from.centroid.x>=d.seam)!=(to.centroid.x>=d.seam))continue;
-  Frame f(d,path.hole.sill.x);
-  float flux=discharge(path.hole,f,y[a],y[b])*dt;
-  if(flux<=0)continue;
-  float donor=from.capacity*(d.water[a]-G::fraction(from,f,mx(y[b],lowerLip(path.hole,f))));
+  if(parted(d)&&(from.centroid.x>=d.seam)!=(to.centroid.x>=d.seam))return;
+  Frame f(d,hole.sill.x);
+  float flux=discharge(hole,f,y[a],y[b])*dt;
+  if(flux<=0)return;
+  float donor=from.capacity*(d.water[a]-G::fraction(from,f,mx(y[b],lowerLip(hole,f))));
   float roomLeft=to.capacity*(G::fraction(to,f,y[a])-d.water[b]);
-  float change=mn(flux,.5f*mn(donor,roomLeft));if(change<=0)continue;
+  float change=mn(flux,.5f*mn(donor,roomLeft));if(change<=0)return;
   d.water[a]=mx(0,d.water[a]-change/from.capacity);
   d.water[b]=mn(1,d.water[b]+change/to.capacity);
- }
+ };
+ if(!MarineKit::own(vessel))for(int k=0;k<m.paths;k++)spill(firstBay(m.path[k].wall,type),nextBay(m.path[k].wall,type),m.path[k].hole);
  if(!parted(d))pressure(d,vessel,Frame(d),m,type,dt,y);
 }
 static void step(Damage& d,int vessel,float dt,Cabin::Load cabins={},bool wreck=false,

@@ -230,8 +230,9 @@ void pointCamera(Camera cam,bool cursor,bool vehicles=false,const Flight::State*
 namespace CarCuts {static void reset();static void sever(int,V,V,float,U);}
 namespace HavenLife {static void reset();static void rideTick();}
 namespace LondonPassengers {static void step();static void draw();static void reset();}
+namespace ShipPeople {static void step();static void draw();static void reset();}
 void clearWorld(bool restoring=false){
- LondonPassengers::reset();
+ LondonPassengers::reset();ShipPeople::reset();
  HavenLife::reset();Marine::reset();ShipGuest::reset();
  Swim::reset();
  CarCuts::reset();
@@ -451,7 +452,7 @@ void tick(){
  #ifdef TEST_NATIVE06
  Monitor06::frame.traffic+=1000*(now()-afterPhysics);
  #endif
- serviceTick();++simTick;if(merseyMode&&live)HavenLife::rideTick();if(mapMode&&live)Rail::rideTick();Tape::after(live);
+ serviceTick();++simTick;if(merseyMode&&live)HavenLife::rideTick();if(mapMode&&live){Rail::rideTick();ShipPeople::step();}Tape::after(live);
 }
 struct Pad{U serial;unsigned short buttons;B lt,rt;short lx,ly,rx,ry;};
 #include "sony06.inc"
@@ -575,6 +576,7 @@ void travel(float dt,float fwd,float side,bool boost,bool jump,int who){
 #include "arsenal_models.inc"
 #include "arsenal_draw.inc"
 #include "london_passengers.inc"
+#include "ship_people.inc"
 #include "models06.inc"
 #include "street_life.inc"
 #include "mersey_life.inc"
@@ -582,7 +584,7 @@ void travel(float dt,float fwd,float side,bool boost,bool jump,int who){
 void carDraw(){if(merseyMode)HavenLife::draw();else if(!skiptonMode)StreetLife::draw();
  else SkiptonLife::draw();
  if(!streetMode)LondonPassengers::draw();
- if(mapMode&&afloat())Marine::draw();
+ if(mapMode&&afloat()){Marine::draw();ShipPeople::draw();}
  motorRoad();if(Flight::book.parked){
   auto& p=Flight::book;motorBody(p.carState.choice,p.car.eye-V{0,1.12f,0},p.car.yaw,&p.carState);
  }if(user.mode==2)motorDraw(motorChoice);Flight::draw();Flight::details();Toy::draw();Sleigh::draw();Elves::draw();}

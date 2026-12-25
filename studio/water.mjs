@@ -3,17 +3,18 @@
 // beach or a quay wall. No files and no engine.
 //
 //   water {id, kind:'River', pts:[{x,z,w,edge?}], deep?}      w is the width there
+//         {id, kind:'Deep', pts, deep?}                     where the sea bed falls away
 //         {id, kind:'Sea'|'Dock'|'Lake', pts:[{x,z,edge?}], deep?}   a closed shape
 //
 // `edge` describes the stretch from that point to the next one.
 import {outline,smooth,clamp} from './ways.mjs'
 import {inside} from './areas.mjs'
-export const waterY=-4,waterEdges=['Bank','Beach','Wall'],waterKinds=['River','Sea','Dock','Lake']
+export const waterY=-4,waterEdges=['Bank','Beach','Wall'],waterKinds=['River','Sea','Dock','Lake','Deep']
 const hyp=Math.hypot,bin=48,far=130,key=(i,j)=>(i+4096)*8192+j+4096
-const usual={River:['Bank',5.5],Sea:['Beach',9],Dock:['Wall',8.5],Lake:['Bank',4]}
+const usual={River:['Bank',5.5],Sea:['Beach',9],Dock:['Wall',8.5],Lake:['Bank',4],Deep:['Bank',45]}
 export const colours={sand:0xd8c596,wet:0xb29d70,mud:0x6d644a,bed:0x54503c}
 export function waterOf(map){
- const list=(map.waters??[]).map((w,n)=>{
+ const every=(map.waters??[]).map((w,n)=>{
   const [edge,deep]=usual[w.kind]??usual.River,D=w.deep??deep,segs=[]
   if(w.kind==='River'){
    // One smooth line down the middle, with the width carried along it.
@@ -28,6 +29,7 @@ export function waterOf(map){
     const k=key(i,j);let q=bins.get(k);if(!q)bins.set(k,q=[]);q.push(s)}}
   const xs=w.pts.map(p=>p.x),zs=w.pts.map(p=>p.z);return {w,n,segs,bins,deep:D,area:w.kind!=='River',x0:Math.min(...xs),x1:Math.max(...xs),z0:Math.min(...zs),z1:Math.max(...zs)}
  })
+ const list=every.filter(v=>v.w.kind!=='Deep'),deeps=every.filter(v=>v.w.kind==='Deep')
  if(!list.length)return null
  // How far a point is from the water's edge (negative in the water), and what
  // sort of edge that is. Undefined when there is no water near.
@@ -37,10 +39,12 @@ export function waterOf(map){
   if(v.area&&x>v.x0&&x<v.x1&&z>v.z0&&z<v.z1&&inside(v.w.pts,x,z))d=-Math.min(d,far)
   return d<far?{d,edge,deep:v.deep,w:v.w}:undefined
  }
- const at=(x,z)=>{let best;for(const v of list){if(v.area&&(x<v.x0-far||x>v.x1+far||z<v.z0-far||z>v.z1+far))continue;const o=one(v,x,z);if(o&&(!best||o.d<best.d)){if(best&&best.d<0)o.deep=Math.max(o.deep,best.deep);best=o}else if(o&&o.d<0)best.deep=Math.max(best.deep,o.deep)}return best}
+ const at=(x,z)=>{let best;for(const v of list){if(v.area&&(x<v.x0-far||x>v.x1+far||z<v.z0-far||z>v.z1+far))continue;const o=one(v,x,z);if(o&&(!best||o.d<best.d)){if(best&&best.d<0)o.deep=Math.max(o.deep,best.deep);best=o}else if(o&&o.d<0)best.deep=Math.max(best.deep,o.deep)}
+  if(best&&best.d<0)for(const v of deeps){if(x<v.x0||x>v.x1||z<v.z0||z>v.z1)continue;const o=one(v,x,z);if(o&&o.d<0)best.extra=Math.max(best.extra??0,o.deep*smooth(Math.min(1,-o.d/(far-4))))}
+  return best}
  // How wide the slope beside the water is.
  const slope=(o,g)=>o.edge==='Wall'?0:o.edge==='Beach'?Math.max(62,(g-waterY)*14):Math.max(9,(g-waterY)*2.4)
- const bed=o=>o.edge==='Wall'?waterY-o.deep:o.edge==='Beach'?waterY-.1-Math.min(o.deep,-o.d*.075):waterY-.2-o.deep*(1-(1-clamp(-o.d/16,0,1))**2)
+ const bed=o=>Math.min(waterY-(o.extra??0),o.edge==='Wall'?waterY-o.deep:o.edge==='Beach'?waterY-.1-Math.min(o.deep,-o.d*.075):waterY-.2-o.deep*(1-(1-clamp(-o.d/16,0,1))**2))
  // The ground at a point: `g` is how it would lie with no water.
  const carve=(x,z,g,o=at(x,z))=>{
   if(!o||o.d>100)return g

@@ -60,6 +60,7 @@ static void schedule(){
   ++s.ticks;
   if(far&&s.ticks<4&&(simTick+j)%4)continue;
   if(OnDeck::ocean(v))Hull::Cabin::plan(v);
+  if(Kit::own(v))Hull::ShipWater::workFor(b.cabins,true);
   if(Hull::large(type(j)))Hull::MarineGeometry::profile(v);
   Hull::skin(d,v);
   pending[count++]=j;

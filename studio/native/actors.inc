@@ -1067,14 +1067,23 @@ void walkModel(Model m,const Seed& src,const State& a,bool detail,int kind=0,int
  static const U coats[]={0x385976,0x243651,0x45736d,0x9e5041,0x2c343d,0xc58a34,0x6e5168,0x92988d,0xb7a28c,0x3b4941,0x2b6484,0x8f314a,0x6e8c97,0x262838,0x675549,0x2f443e,0x4f545e,0xaf6742};
  static const U knit[]={0xf6d491,0x9b3446,0x14898b,0xf6e6d0,0x315887,0xd84b40,0xd59943,0x7c5480};
  static const U legs[]={0x222933,0x39323a,0x40516b,0x425257,0x243952,0x55555b,0x655046,0x92847b,0x2f3437};
+ const bool vest=kind&256,sit=kind&512;kind&=255;
  const U id=src.seed; U face=skin[(id>>8)%11],locks=hair[(id>>3)%11],trousers=legs[id%9],coat=coats[(id>>5)%18],scarf=knit[(id>>2)%8];
- bool seated=kind==5||kind==6||kind==7||kind==8||kind==9||kind==10||kind==13||kind==15;
+ bool seated=kind==5||kind==6||kind==7||kind==8||kind==9||kind==10||kind==13||kind==15||sit;
  if(staffAway)seated=false; // Stand up without changing the uniform or palette.
  if(kind==8||kind==1||kind==14)coat=0x25334b;
  if(kind==9)coat=id%3?0x81263a:0x202b38;
  if(kind==10)coat=0xa3203a;
  if(kind==11||kind==15)coat=0x162239;
  if(kind==12)coat=0xf2eddc;
+ // Aboard ship: steward, chef, officer, engineer, nurse, guest, performer, sailor.
+ if(kind>=16&&kind<=23){
+  static const U holiday[]={0xf4f1ea,0x4fa6c4,0xe8a23a,0xd9596a,0x5f9f6a,0xf0d06a,0x7a6fc0,0xe57f4a,0x2f6f9a,0xc9b48c,0xb0487a,0x3f8f86};
+  static const U wear[]={0xf2efe8,0xf8f8f4,0xf6f6f2,0x33557a,0x4fa6a0,0,0x2a2230,0x24405e};
+  coat=kind==21?holiday[(id>>5)%12]:wear[kind-16];if(kind==22)coat=id%2?0xb02a48:0x2a2a34;
+  if(kind!=21)trousers=kind==17||kind==18||kind==20?0xe9e9e6:kind==19?0x33557a:0x20262e;else if(id%3==0)trousers=0xcdbb95;
+  scarf=kind==16?0x20262e:kind==18?0x1c2f4a:kind==19?0xd0743a:scarf;
+ }
  if(seated)m.p.y-=.342f;
  if(look>0&&look<=7){
   static const U looks[][5]={
@@ -1123,6 +1132,14 @@ void walkModel(Model m,const Seed& src,const State& a,bool detail,int kind=0,int
  head.part(-.081f,1.593f,0,.082f,id%5==0?.33f:.172f,.23f,locks);
  m.part(lean,1.407f+bob,0,.277f,.091f,.326f,id%3?scarf:0xdfe5e6);
  if(!seated&&(kind==2||(!kind&&id%4==1)))m.part(-.19f,1.09f+bob,0,.15f,.43f,.35f,0x544132);
+ if(kind==17){head.part(0,1.8f,0,.25f,.2f,.25f,0xffffff);head.part(0,1.72f,0,.262f,.07f,.262f,0xe9eceb);}
+ else if(kind==18||kind==23){head.part(0,1.753f,0,.277f,.1f,.279f,kind==18?0xf6f6f2:0x1c2f4a);head.part(.123f,1.704f,0,.17f,.021f,.26f,0x14191d);}
+ else if(kind==19){head.part(0,1.765f,0,.285f,.12f,.285f,0xf1c030);head.part(.12f,1.712f,0,.12f,.02f,.27f,0xd9a520);}
+ if(kind==18)for(int s=-1;s<=1;s+=2)m.part(0,1.374f+bob,s*.19f,.12f,.03f,.12f,0xd2a552);
+ if(vest){
+  m.part(.01f+lean*.5f,1.13f+bob,0,.36f,.42f,.43f,0xf0622a,7,-lean);m.part(lean*.8f,1.365f+bob,0,.31f,.1f,.3f,0xf0622a,7,-lean);
+  m.part(.012f+lean*.5f,1.05f+bob,0,.372f,.05f,.44f,0xeef2e6,7,-lean);if(close){m.part(.195f+lean*.5f,1.2f+bob,-.12f,.02f,.05f,.08f,0xeef2e6,7,-lean);m.part(.2f+lean*.5f,1.14f+bob,.02f,.02f,.07f,.05f,0x20262e,7,-lean);}
+ }
  if(kind==11||kind==15||kind==4){
   head.part(0,1.753f,0,.277f,.113f,.279f,kind==4?0xf1bb29:0x132239);
   head.part(.123f,1.701f,0,.177f,.021f,.279f,kind==4?0xd2921d:0x0e1823);

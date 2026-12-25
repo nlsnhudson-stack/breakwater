@@ -57,6 +57,15 @@ namespace StudioView {
 namespace Audio {void parkedFlash(V);}
 namespace Live {extern int motorChoice;}
 #include "actors.inc"
+// Tell the water shader the outline of each ship drawn in Studio.
+static void Render::GPU::hullOutlines(){
+ namespace K=Actors::MarineKit;
+ for(int k=0;k<K::Own::count;k++){
+  auto& h=*K::Own::designs[k].head;
+  for(int i=0;i<K::Own::ribs;i++)Uniform3f(250+k*32+i,h.breadth[0][i],h.breadth[1][i],h.breadth[2][i]);
+  Uniform3f(506+k,h.level[0],h.level[1],h.level[2]);Uniform3f(514+k,h.half,h.hold[2],h.hold[3]);
+ }
+}
 void HighStreet::Courts::reserveParking(){
  for(auto& p:Actors::parking)Infill::mark(p.x*.001f,p.z*.001f,3.7f,3.7f,255);
 }
@@ -680,6 +689,7 @@ void play(){
 #include "door_checks.inc"
 #include "studio_view.inc"
 #include "world_checks.inc"
+#include "own_ship_checks.inc"
 #include "walk_checks.inc"
 #include "arsenal_checks.inc"
 #include "map_menu_checks.inc"
@@ -687,7 +697,7 @@ void play(){
 #include "sight_checks.inc"
 extern "C" void mainCRTStartup(){
  initApp();double load=now();isTest=opt("--test")!=nullptr;
- StudioSurface::load();StudioShip::load();Jobs::init();screen();mapMode=ownGame();funCarMode=mapMode;loadCity();if(mapMode){Live::MapVehicles::open();Live::Arsenal::start();}Details::setup();if(!mapMode)ClutterHouses::prepare();Visibility06::prepare();Terrain::init();Phys::init();Actors::init();if(!Render::init())fail("renderer");Type::init();Coach::init();Coach::Street::init();Live::Road::streetSetup();Live::londonCarSeeds();if(!Flight::init())fail("Aircraft data");Audio::init();Flight::reset();Holiday::reset(false);
+ StudioSurface::load();StudioShip::load();Jobs::init();screen();mapMode=ownGame();funCarMode=mapMode;loadCity();if(mapMode){Live::Marine::launch();Live::MapVehicles::open();Live::Arsenal::start();}Details::setup();if(!mapMode)ClutterHouses::prepare();Visibility06::prepare();Terrain::init();Phys::init();Actors::init();if(!Render::init())fail("renderer");Type::init();Coach::init();Coach::Street::init();Live::Road::streetSetup();Live::londonCarSeeds();if(!Flight::init())fail("Aircraft data");Audio::init();Flight::reset();Holiday::reset(false);
  if(opt("--split"))toggleSplit();
  logline("READY load_ms %.2f",1000*(now()-load));
 #ifdef TEST_NATIVE06
@@ -812,6 +822,7 @@ extern "C" void mainCRTStartup(){
  else if(opt("--map-menu"))MapMenuQA::all();
  else if(opt("--walk06"))WalkQA::world();
  else if(opt("--walk-hull"))WalkQA::hulls();
+ else if(opt("--map-ships"))ShipQA::all();
  else if(opt("--map-shots"))BellQA::mapShots();
  else if(opt("--studio-tour")){
   BellQA::start();Menu::act(Menu::DAY);

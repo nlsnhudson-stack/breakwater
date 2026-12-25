@@ -8,7 +8,7 @@ namespace Audio {
 struct CarState {bool disabled,reverse,sport,airborne,inside;};
 enum Kind { Burst,CarCrash,PlaneCrash,Tear,Scrape,Collapse,Flyby,Tinkle,Bend,Settle,Fire,
  BearingCrack,BeamShear,FallRush,RubbleTail,StreetContact,HullImpact,HullSplit,
- GunShot,RocketFire,ChargeSet,HammerSwing,HammerHit,BigBlast,KindCount };
+ GunShot,RocketFire,ChargeSet,HammerSwing,HammerHit,BigBlast,ShipAlarm,KindCount };
 namespace Mixer {
 struct Signal {V p,v;float power;int material;};
 constexpr int RATE=48000, N=480, BUFFERS=4, VOICES=52, QUEUE=128;

@@ -3,7 +3,7 @@
 struct Walker {int deck;V foot;float yaw,pitch;};
 namespace OnDeck {
 struct Landing {const char* name;V foot;float yaw,pitch;};
-constexpr Landing authored[Kit::oceanCount][6]={
+constexpr Landing authored[Kit::stock][6]={
  {
   {"Dining room",     {-16.5f,4.8f, 1.05f},  .53f,-.16f},
   {"Saloon bar",      {-28.f, 8.2f, 3.1f },  .58f,-.12f},
@@ -37,7 +37,7 @@ constexpr Landing authored[Kit::oceanCount][6]={
 struct Landings {
  Landing rows[Kit::oceanCount][6]{};
  constexpr Landings(){
-  for(int k=0;k<Kit::oceanCount;k++)for(int i=0;i<6;i++){
+  for(int k=0;k<Kit::stock;k++)for(int i=0;i<6;i++){
    rows[k][i]=authored[k][i];
    rows[k][i].foot.y-=Hull::drop(k==3?6:k+6);
   }
@@ -68,7 +68,7 @@ static void gather(int v,const Hull::Damage& damage,const Hull::Cabin::Water* wa
   if(splitHull&&(p.x>=damage.seam)!=bow)return;
   V d=p-foot;if(ab(d.x)<=h.x+margin&&ab(d.y)<=h.y+margin&&ab(d.z)<=h.z+margin)nearby.add({p,h,0});
  };
- Hull::each(damage,v,[&](const Hull::Piece& q){add(q.p,q.h);});
+ Hull::near(damage,v,foot,margin,[&](const Hull::Piece& q){add(q.p,q.h);});
  if(water)Hull::Cabin::panels(*water,v,[&](int,V p,V h,bool,int){add(p,h);});
 }
 // Is there space for someone to stand here, whichever way the ship lies?
@@ -107,7 +107,7 @@ static bool standing(int vessel,const Hull::Damage& damage,V p,float lift=0,bool
     (!ocean(vessel)||Hull::Cabin::plan(vessel).find(p)<0))return false;
  constexpr float radius=.245f,stance=.13f;
  U floor=0;bool blocked=false;
- Hull::each(damage,vessel,[&](const Hull::Piece& q){
+ Hull::near(damage,vessel,p,3,[&](const Hull::Piece& q){
   if(blocked)return;
   V d=p-q.p;
   float x=ab(d.x)-q.h.x,z=ab(d.z)-q.h.z;

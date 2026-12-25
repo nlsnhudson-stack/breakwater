@@ -214,11 +214,11 @@ static void collect(Skin& m,const Damage& d,Model model,float speed,const Cabin:
   if(p.h.x<=0||p.p.y<deck[type]-.012f||!floats(p))continue;
   // Reserve space for upper deck furniture which submerges much later
   // than an ocean liner's first flooded saloon.
-  bool open=type!=6||p.p.y>18.3f||ab(p.p.z)>9.5f||p.p.x<-52;
+  bool open=type>=U(MarineKit::Own::firstType)?!p.inside:type!=6||p.p.y>18.3f||ab(p.p.z)>9.5f||p.p.x<-52;
   bool chair=ab(p.h.x-.29f)<.002f&&ab(p.h.y-.08f)<.002f;
   if(pass!=(chair?(open?0:1):2)||(!open&&m.cabin>=18))continue;
   if(chair&&m.released-m.loose>=50)continue;
-  if(!chair&&type==6&&!sunk(d)&&m.loose>=22)continue;
+  if(!chair&&(type==6||type>=U(MarineKit::Own::firstType))&&!sunk(d)&&m.loose>=22)continue;
   float span=mx(p.h.x,mx(p.h.y,p.h.z));
   if(!chair&&(span<.19f||span>1.3f||p.h.y<.039f))continue;
   // Keep a plinth and back for their matching cushion on this pass.
@@ -273,7 +273,7 @@ static void hull(const Damage& d,int vessel,Model model,float speed,float dt,con
  U type=MarineKit::craft(vessel).type;
  Doors doors;doors.count=0;
  if(cabins&&count)Cabin::panels(*cabins,vessel,[&](int,V p,V h,bool,int){
-  doors.leaf[doors.count++]={p,h};
+  if(doors.count<256)doors.leaf[doors.count++]={p,h};
  });
  for(int i=0;i<count;i++){
   auto& a=items[i];

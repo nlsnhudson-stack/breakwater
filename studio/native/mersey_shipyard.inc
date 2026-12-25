@@ -5,29 +5,31 @@ namespace MarineKit {
 using Passage::Craft;
 using Passage::Part;
 constexpr int first=Passage::nShips;
-static float length[]={4.8f,5,16.7f,14.65f,9.5f,22,71,60,14};
-static float beam[]={1.46f,1.47f,4.35f,3.75f,3.53f,5.3f,12.06f,10.03f,3.75f};
-static float height[]={1.72f,2.03f,5.77f,6.44f,6.71f,7.13f,29,20,8.5f};
-static float mass[]={.68f,.76f,1.52f,1.91f,2.1f,3.1f,9,8,1.78f};
+static float length[17]={4.8f,5,16.7f,14.65f,9.5f,22,71,60,14};
+static float beam[17]={1.46f,1.47f,4.35f,3.75f,3.53f,5.3f,12.06f,10.03f,3.75f};
+static float height[17]={1.72f,2.03f,5.77f,6.44f,6.71f,7.13f,29,20,8.5f};
+static float mass[17]={.68f,.76f,1.52f,1.91f,2.1f,3.1f,9,8,1.78f};
 constexpr int limit=32000;
 // Model slots are independent from hydrodynamic classes. Both liners
 // use the same hold, helm, draft and steering specifications.
-constexpr int oceanCount=4;
-static Part parts[oceanCount][limit];
+#include "own_ships.inc"
+constexpr int stock=4,oceanCount=stock+Own::most;
+static Part parts[stock][limit];
+static Part* outline[Own::most]; // what an own ship touches the world with
 static Craft ocean[oceanCount];
 static void build(int slot);
 static const Craft& craft(int v){
  if(v<first)return Passage::boats[v];
  if(U(v-first)>=oceanCount)fail("Ocean model index");
- if(!ocean[v-first].count)build(v-first);
+ if(!ocean[v-first].count){if(v>=first+stock)fail("Ship design missing");build(v-first);}
  return ocean[v-first];
 }
 static const Part& panel(int v,int j){
- return v<first?Passage::panels[Passage::boats[v].first+j]:parts[v-first][j];
+ return v<first?Passage::panels[Passage::boats[v].first+j]:v<first+stock?parts[v-first][j]:outline[v-first-stock][j];
 }
 static bool custom;
 static V helmEye;
-static V bridge(int type){if(custom&&type==8)return helmEye;return type==8?V{5.2f,3.11f,0}:type==6?V{37,20.12f,0}:V{-30,15.92f,0};}
+static V bridge(int type){if(type>=Own::firstType)return designOf(type).head->eye;if(custom&&type==8)return helmEye;return type==8?V{5.2f,3.11f,0}:type==6?V{37,20.12f,0}:V{-30,15.92f,0};}
 constexpr U white=0xf6f2df,cream=0xe7debf,blue=0x123552,red=0xad4131,ochre=0xe2a645,
  grey=0x56606a,slate=0x263545,iron=0x34414b,teak=0xac7647,walnut=0x673f2b,brass=0xd9ae5f,
  aqua=0x178889,sea=0x336075,ink=0x132434,glass=0x7da7b6,lampGlass=0xffdb92;

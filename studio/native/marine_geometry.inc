@@ -183,7 +183,7 @@ static Profile buildProfile(int vessel){
  auto* heights=(float*)alloc((2*count+4)*sizeof(float));
  auto* keel=(Span*)alloc(count*sizeof(Span));
  auto* walls=(Span*)alloc(count*sizeof(Span));
- int stations=int(clamp((xmax-xmin)*1.5f,12,48));
+ int stations=int(clamp((xmax-xmin)*1.5f,12,type>=U(MarineKit::Own::firstType)?72.f:48.f));
  for(int j=0;j<stations;j++){
   float a=xmin+(xmax-xmin)*j/stations,b=xmin+(xmax-xmin)*(j+1)/stations;
   float x=(a+b)*.5f,floor=1e6f;
@@ -221,8 +221,8 @@ static Profile buildProfile(int vessel){
       // Bulkheads keep their original save indices, including sections
       // whose true hull extends beyond the old rectangular hold.
       for(int bay=0;bay<bays(type);bay++){
-       float stopA=bay>=4?aftWall:bay&1?(large(type)?foreWall:0):xmin;
-       float stopB=bay>=4?foreWall:bay&1?xmax:large(type)?aftWall:0;
+       float stopA=bay>=4?stern(type):bay&1?(large(type)?stem(type):0):xmin;
+       float stopB=bay>=4?stem(type):bay&1?xmax:large(type)?stern(type):0;
        float left=starboard(bay)?mx(0,innerHi):innerHi;
        float right=starboard(bay)?lo:mn(0,lo);
        append(result.hold[bay],{{mx(a,stopA),y0,left},{mn(b,stopB),y1,right}},budget);

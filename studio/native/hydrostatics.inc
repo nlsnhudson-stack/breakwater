@@ -53,7 +53,7 @@ static void advance(Damage& d,int vessel,float dt,const Cabin::Water* water,floa
   if(hull.v<=0)continue;
   float beam=MarineKit::beam[type],half=MarineKit::length[type];
   if(split)half=.5f*(half+(part?-d.seam:d.seam));
-  V anchor=hull.centre();anchor.y=holds[type].roof*.78f;
+  V anchor=hull.centre();anchor.y=type>=U(MarineKit::Own::firstType)?MarineKit::designOf(type).head->centre:holds[type].roof*.78f;
   load.add(hull.v,anchor);
   for(int i=0;i<6;i++){
    auto& s=model.hold[i];
@@ -87,15 +87,37 @@ static void advance(Damage& d,int vessel,float dt,const Cabin::Water* water,floa
   Frame next(d,part?100:-100);
   depth+=fall*dt+next.at(cg).y-f.at(cg).y;
   if(low<bed+MarineKit::height[type]+4.f)
-   low=lowestPanel(skin(d,vessel),Frame(d,part?100:-100),split?part:-1);
+{
+   const Frame now(d,part?100:-100);
+   if(MarineKit::own(vessel)){
+    // The outline touches the sea bed. There are too many pieces to ask each.
+    auto& s=MarineKit::design(vessel);low=1000;
+    for(U i=0;i<s.head->solids;i++){auto& q=s.solids[i];if(split&&(q.p.x>=d.seam)!=(part==1))continue;auto g=Room{q.p-q.h,q.p+q.h}.sounding(now);low=mn(low,g.mid-g.span());}
+    // The bed bears on whatever has touched it, so a ship standing on one
+    // end tips over and comes to lie flat.
+    if(low<bed&&accel>0){
+     Mass touch={};V n=now.undo({0,1,0});
+     V foot={clamp(n.x*20,-1,1),clamp(n.y*20,-1,1),clamp(n.z*20,-1,1)};
+     for(U i=0;i<s.head->solids;i++){
+      auto& q=s.solids[i];if(split&&(q.p.x>=d.seam)!=(part==1))continue;
+      auto g=Room{q.p-q.h,q.p+q.h}.sounding(now);float near=low+.3f-(g.mid-g.span());
+      if(near>0)touch.add(near*q.h.x*q.h.z,now.at(q.p-V{q.h.x*foot.x,q.h.y*foot.y,q.h.z*foot.z}));
+     }
+     V lever=touch.centre()-now.at(cg);
+     pitch+=dt*accel*lever.x/(xInertia+lever.x*lever.x);
+     rock-=dt*accel*lever.z/(zInertia+lever.z*lever.z);
+    }
+   }else low=lowestPanel(skin(d,vessel),now,split?part:-1);
+  }
   if(low>bed+.001f||high>=sea||accel<0)grounded=false;
   if(low<bed){
    depth-=bed-low;
-   fall=0;rock*=.82f;pitch*=.82f;
+   const float ease=MarineKit::own(vessel)?.94f:.82f;
+   fall=0;rock*=ease;pitch*=ease;
   }
   if(!split){
    for(int j=0;j<2;j++){
-    float cut=j?foreWall:aftWall;
+    float cut=j?stem(type):stern(type);
     Mass support={},weight={};
     float a=j?cut:left,b=j?right:cut;
     for(int k=0;k<model.count;k++)immerse(support,G::clipped(model.wet[k],a,b),f,sea);
@@ -115,7 +137,7 @@ static void advance(Damage& d,int vessel,float dt,const Cabin::Water* water,floa
   // Overstress at an actual transverse joint. No timer or fill threshold.
   auto& skinData=skin(d,vessel);
   for(int j=0;j<2;j++){
-   float seam=j?foreWall:aftWall,damage=0;
+   float seam=j?stem(type):stern(type),damage=0;
    for(int i=0;i<skinData.leaks;i++){
     auto& h=skinData.leak[i];
     damage+=h.height*h.width*clamp(1-ab(h.sill.x-seam)/8,0,1);

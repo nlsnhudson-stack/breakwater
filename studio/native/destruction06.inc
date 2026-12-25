@@ -5,7 +5,7 @@ namespace Rubble {
 enum Sound { Stone,Brick,Earth,Wood,Metal,Pane,Slab,Shock,Strain,Rip,Grind,Flurry,Pass,Shards,Roll,Crackle,
  Mortar,Joists,AirRush,Gravel,Fender,Chassis,Pleat,Glazing,Bonnet,Rail,Kerb,Splinter,
  Plating,BreakingSea,Keel,WakeAir,Thump,Deluge,AirframeFold,Afterfall,
- Shot,Motor,Tone,Whirl,Boom,Count };
+ Shot,Motor,Tone,Whirl,Boom,Horn,LongHorn,Count };
 constexpr int versions=6;
 struct Sample {float* wave;int frames;};
 static Sample bank[Count][versions];
@@ -264,6 +264,13 @@ struct Build {
     packet(.16f,.09f,.62f,80,720,1.0f,1.1f);packet(.38f,.16f,.7f,36,300,.9f,.9f);
     for(int i=0;i<4;i++)body(range(.01f,.3f),range(1.1f,1.9f),range(.3f,.7f));
     bits(Stone,46,.18f,1.7f,.34f);break;
+   case Horn:case LongHorn:{
+    // A ship's whistle: three reeds a little out of tune, with air in it.
+    const float on=type==Horn?.72f:3.7f;const int n=int(RATE*on);constexpr float reeds[]={138.6f,174.6f,207.7f};
+    for(int i=0;i<n&&i<size;i++){float t=float(i)/RATE,env=mn(1,t*14)*mn(1,(on-t)*9),y=0;
+     for(float f:reeds)for(int h=1;h<7;h++)y+=sinf(TAU*f*h*t+.6f*h)*(h==1?.6f:h==2?1.f:.62f/h);
+     data[i]+=env*y*.3f*(1+.05f*sinf(TAU*21*t));}
+    packet(0,.03f,on*.7f,400,2600,.35f,.8f);break;}
    default: break;
   }
   // Equalise by the loudest short interval. Leave dynamic range within a
@@ -285,7 +292,7 @@ static void prepare(){
  state=0x16b86a79u;
  constexpr float lengths[Count]={.73f,.71f,.76f,.68f,.84f,.86f,1.63f,2.32f,1.55f,.94f,1.14f,1.26f,.46f,.75f,2.55f,1.9f,
   .68f,.97f,1.05f,.93f,.39f,.72f,.82f,1.28f,.97f,1.04f,.49f,.82f,
-  1.34f,1.83f,2.42f,.54f,1.21f,2.23f,1.42f,3.27f,.42f,1.62f,.22f,.38f,2.9f};
+  1.34f,1.83f,2.42f,.54f,1.21f,2.23f,1.42f,3.27f,.42f,1.62f,.22f,.38f,2.9f,.95f,4.1f};
  for(int i=0;i<Count;i++)for(auto& sample:bank[i]){
   sample.frames=int(lengths[i]*RATE);sample.wave=make<float>(sample.frames+1);
   Build{sample.wave,sample.frames}.create(Sound(i));
@@ -454,7 +461,7 @@ static int cooldown[KindCount],accepted[KindCount];
 #include "street_impacts.inc"
 static void accent(Kind kind,const Signal& s){
  using namespace Rubble;
- static constexpr int spacing[KindCount]={9,23,27,13,18,24,12,35,21,27,54,11,26,18,15,0,11,74,4,14,7,12,8,6};
+ static constexpr int spacing[KindCount]={9,23,27,13,18,24,12,35,21,27,54,11,26,18,15,0,11,74,4,14,7,12,8,6,20};
  if(kind==StreetContact){if(s.power>0)StreetImpact::contact(s);return;}
  float d=len(view.eye-s.p);
  if(s.power<=0||cooldown[kind]>0||d>490)return;
@@ -486,6 +493,7 @@ static void accent(Kind kind,const Signal& s){
   case GunShot:starts+=play(Shot,s.p,1.05f*strength,0,.97f+.06f*roll(),true);break;
   case RocketFire:starts+=play(Motor,s.p,1.5f*strength,0,.96f+.08f*roll(),true);starts+=play(Thump,s.p,.5f,.004f,1.2f,true);break;
   case ChargeSet:starts+=play(Tone,s.p,.5f*strength,0,1);break;
+  case ShipAlarm:starts+=play(s.material?LongHorn:Horn,s.p,1.3f*strength,0,1,true);break;
   case HammerSwing:starts+=play(Whirl,s.p,.8f*strength,0,.92f+.16f*roll());break;
   case HammerHit:emit(Thump,.72f,0,1.16f,0,true);emit(Shards,.42f,.012f,1.2f,.8f);break;
   case BigBlast:starts+=play(Boom,s.p,1.9f*strength,0,.93f+.14f*roll(),true);starts+=play(Flurry,s.p,.6f,.34f,.9f);break;

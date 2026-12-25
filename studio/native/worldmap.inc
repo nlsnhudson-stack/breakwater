@@ -32,6 +32,8 @@ struct Train {U line,kind,cars;float start,speed;};
 // the two turns there it shows.
 struct Signal {V p;U turn,owner,junction,group;};
 static U signalCount;static const Signal* signals;
+// Ships drawn in Studio, each a block of data the fleet reads (own_ships.inc).
+static U yardCount;static const B* yards[8];static U yardBytes[8];
 static Rails rails;static const RailLine* railLines;static const V* railPoints;static const Stop* stops;static const Train* trains;
 static Air air;static const Jet* jets;static const Key* keys;static const Stand* stands;
 static Water water;static const B* depths;static const Ship* ships;static const Route* routes;static const V* courses;
@@ -53,7 +55,9 @@ static float depthAt(V p){
 }
 // Where the open sea begins, for its colour. Rivers above it stay brown.
 static float coast=1e9f;
-static float bed(){return -13.1f;}
+// The deepest water on this map, below town level.
+static float lowest=-13.1f;
+static float bed(){return lowest;}
 // An owner number, then eleven bits for the coat it wears, then its turn.
 constexpr U ownerBits=0x7ffffu;static_assert(OWNER_MAX<=int(ownerBits)+1);
 static int ownerAt(U i){return int(places[i].owner&ownerBits);}
@@ -63,7 +67,7 @@ static void open(){
  if(size<sizeof(Head)||size>1500000000u)fail("Map size");
  data=make<B>(size);if(!get(f,data,size))fail("Read map");closef(f);
  head=*(const Head*)data;
- if(head.magic!=magic||((head.version<3||head.version>6))||!head.rows||head.rows>most||!head.places||head.places>600000||head.parts>head.places||
+ if(head.magic!=magic||((head.version<3||head.version>7))||!head.rows||head.rows>most||!head.places||head.places>600000||head.parts>head.places||
     head.lanes>100000||head.points>10000000||head.parked>60000||head.walks>200000)fail("Map header");
  head.name[31]=0;memcpy(worldName,head.name,32);worldHash=2166136261u;
  for(U i=0;i+4<=size;i+=4)worldHash=(worldHash^*(const U*)(data+i))*16777619u;
@@ -74,7 +78,7 @@ static void open(){
  parked=(const Parked*)take(head.parked,sizeof(Parked));walks=(const Walk*)take(head.walks,sizeof(Walk));
  water=*(const Water*)take(1,sizeof(Water));wet=water.w&&water.h;
  if(water.w>4096||water.h>4096||water.bytes!=((water.w*water.h+3)&~3u)||water.ships>60||water.routes>60||water.points>200000||(wet&&!(water.cell>=1&&water.cell<=64)))fail("Map water");
- depths=take(water.bytes,1);
+ depths=take(water.bytes,1);{B most=0;for(U i=0;i<water.bytes;i++)most=mx(most,depths[i]);lowest=mn(-13.1f,-4.1f-most*.25f);}
  // The first row, from the south, that is not almost all water.
  if(wet){int j=int(water.h)-1;for(;j>0;j--){U n=0;for(U i=0;i<water.w;i++)n+=depths[U(j)*water.w+i]>0;if(n*10<water.w*7)break;}coast=j<int(water.h)-1?water.z0+(j+1)*water.cell:1e9f;}ships=(const Ship*)take(water.ships,sizeof(Ship));routes=(const Route*)take(water.routes,sizeof(Route));courses=(const V*)take(water.points,sizeof(V));
  air={};
@@ -101,7 +105,12 @@ static void open(){
   signalCount=*(const U*)take(1,4);if(signalCount>4000)fail("Map traffic lights");signals=(const Signal*)take(signalCount,sizeof(Signal));
   for(U i=0;i<signalCount;i++)if(signals[i].turn>3||signals[i].group>1||signals[i].junction>=head.junctions||signals[i].owner>=U(OWNER_MAX))fail("Map traffic light");
  }
- for(U i=0;i<water.ships;i++)if(ships[i].kind>9||ships[i].route>=int(water.routes))fail("Map ship");
+ yardCount=0;
+ if(head.version>6){
+  yardCount=*(const U*)take(1,4);if(yardCount>8)fail("Map ship designs");
+  for(U i=0;i<yardCount;i++){yardBytes[i]=*(const U*)take(1,4);if(yardBytes[i]&3)fail("Map ship design");yards[i]=take(yardBytes[i],1);}
+ }
+ for(U i=0;i<water.ships;i++)if(ships[i].kind>=10+yardCount||ships[i].route>=int(water.routes))fail("Map ship");
  for(U i=0;i<water.routes;i++)if(routes[i].count<3||Q(routes[i].first)+routes[i].count>water.points||!(routes[i].length>1))fail("Map ship route");
  for(U i=0;i<head.parts;i++){
   auto& p=parts[i];Q end=Q(p.offset)+Q(p.rows)*44+Q(p.doors)*32+Q(p.pairs)*8;
