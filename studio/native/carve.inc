@@ -436,7 +436,7 @@ static bool commit(const Request& w,Leaf* src,int n,Impact& a){
  if(w.detached)parent=bodies[w.rigid];
  else{
   if(w.rigid<0)anchored[row]=volume(boxes[row].s);
-  anchored[row]=mx(0,anchored[row]-gone);dropSupport06(-2-row);++worldEdits;removed[row]=2;damage(boxes[row].group/100);
+  anchored[row]=mx(0,anchored[row]-gone);dropSupport06(-2-row);edited(row);removed[row]=2;damage(boxes[row].group/100);
   V wound=w.mode==4?least(most(w.hit,w.lo),w.lo+w.s):a.p;
   recordLoss(row,wound,gone,a.v);
  }

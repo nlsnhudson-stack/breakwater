@@ -69,6 +69,9 @@ struct Blocks {
 extern Blocks boxes;
 // Goes up whenever any standing block is removed, put back or cut.
 inline U worldEdits=1;
+// Which block each of the last ones was, or -1 for the whole world.
+inline int editRows[16384];
+inline void edited(int row){editRows[worldEdits&16383]=row;++worldEdits;}
 extern int nbox;
 extern B *removed; // 0 static, 1 moved, owner thread writes, row ids 0..nbox-1
 constexpr int OWNER_MAX=520000;

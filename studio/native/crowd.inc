@@ -52,9 +52,10 @@ template<class Fn> static void near(V p,float r,Fn&& fn){
 static bool body(V p){return !overlap(p+V{0,1.04f,0},{.2f,.66f,.2f});}
 static float under(V p,float drop=1.2f){float y=floorY(p+V{0,.5f,0},.5f+drop),t;if(Phys::Mound::count&&Phys::Mound::top(p.x,p.z,t)&&t>y&&t<=p.y+.5f)y=t;return y;}
 // Is there a way on from here? Kerbs, steps and thresholds are nothing.
+static bool sharing; // many are being moved on at once, each by itself
 static int looks; // how many more may feel their way in this tick; the rest keep to their course
 static bool way(V p,V dir,float reach,float& floor){
- --looks;
+ if(!sharing)--looks;
  V q=p+dir*reach;const float y=under(q,.75f);if(y<-900||ab(y-p.y)>.56f)return false;q.y=y;if(!body(q))return false;floor=y;return true;
 }
 static bool outdoors(V p){return !overlap(p+V{0,9.f,0},{.05f,6.8f,.05f});}
@@ -151,8 +152,8 @@ void swing(V eye,V dir){if(mapMode)for(int i=0;i<count;i++){Soul& s=souls[i];V d
 static bool steer(Soul& s,V want,float speed){
  // In a crowd that is running all at once each looks a little less often, and
  // nobody runs further than they have looked.
- const bool due=U(simTick)>=s.nextLook;if(due&&looks<=0&&U(simTick)>s.nextLook+9){s.pace=0;return !s.stuck;}
- if(due&&looks>0){
+ const bool due=U(simTick)>=s.nextLook;if(due&&!sharing&&looks<=0&&U(simTick)>s.nextLook+9){s.pace=0;return !s.stuck;}
+ if(due&&(sharing||looks>0)){
   s.nextLook=U(simTick)+(s.far?14:s.stuck?7:speed<2?9:5);
   static const float turns[]={0,.5f,-.5f,1.0f,-1.0f,1.55f,-1.55f,2.2f,-2.2f};const float base=yawOf(want);const bool was=s.stuck;s.stuck=true;
   // Hemmed in, look a couple of ways at a time.
@@ -162,7 +163,7 @@ static bool steer(Soul& s,V want,float speed){
  V dir=level(s.f+(s.go-s.f)*(speed>2?.25f:.14f));if(flat2(dir)<.5f)dir=s.go;s.f=dir;s.p+=s.go*(speed/60);s.pace=speed;s.stride+=speed/60*(speed>2.4f?2.9f:4.35f)/s.look.tall;return true;
 }
 static void footing(Soul& s){
- if(U(simTick)>=s.nextFoot&&looks>-30){s.nextFoot=U(simTick)+(s.far?14:5);--looks;s.floor=under(s.p,1.4f);}
+ if(U(simTick)>=s.nextFoot&&(sharing||looks>-30)){s.nextFoot=U(simTick)+(s.far?14:5);if(!sharing)--looks;s.floor=under(s.p,1.4f);}
  if(s.floor<-900||s.floor<s.p.y-.75f){s.state=Fall;s.v={s.f.x*s.pace,0,s.f.z*s.pace};s.since=simTick;s.goal=s.p;s.post=-1;return;}
  s.p.y+=(s.floor-s.p.y)*.28f;
 }
@@ -296,7 +297,13 @@ static void stepAll(){
  hashed=false;double t=now(),u;auto lap=[&](int k){u=now();share[k]+=1000*(u-t);t=u;};if(simTick%8==0||simTick+1<fresh)manage();lap(0);if(!count)return;respond();hazards();lap(1);
  // A gun in the face.
  if(user.mode==1&&simTick%6==0&&Arsenal::ready(0)&&Arsenal::index(Toy::selected)<2){V d=forward(user.yaw,user.pitch);around(user.eye,9,[&](Soul& s){V q=s.p+V{0,1.2f,0}-user.eye;const float l=len(q);if((s.state==Stroll||s.state==AtPost||s.state==Gaze)&&dot(q,d)>.985f*l&&!seatPose(s.pose)){if(s.aimed>1000000)s.aimed=0;if(++s.aimed>4){s.aimed=0;s.post=-1;s.state=Surrender;s.pose=Stand;carry(s);s.since=simTick;s.until=simTick+60*(2+U(3*rnd(s.seed)));}}});}
- looks=44;for(int i=0,at=int(U(simTick)*37u%U(count));i<count;i++){live(souls[at]);if(++at>=count)at=0;}lap(2);
+ looks=44;
+ // Those who run or crouch touch nobody but themselves, so every core takes a
+ // few. Anyone beside an aircraft in use, and all the rest, go one after another.
+ static B apart[most];static int alone[most];static int aloneN;aloneN=0;Flight::placeWrecks();
+ for(int i=0;i<count;i++){const auto& s=souls[i];apart[i]=(s.state==Flee||s.state==Cower)&&!Flight::planeBeside(s.p,(simTick+s.seed)%80?4:18);if(apart[i])alone[aloneN++]=i;}
+ sharing=true;parallel(aloneN,4,[](int from,int to){for(int k=from;k<to;k++)live(souls[alone[k]]);});sharing=false;Flight::leaveWrecks();
+ for(int i=0,at=int(U(simTick)*37u%U(count));i<count;i++){if(!apart[at])live(souls[at]);if(++at>=count)at=0;}lap(2);
 }
 // ---- How it looks -------------------------------------------------------------
 static F::Stance act(const Soul& s,float t){

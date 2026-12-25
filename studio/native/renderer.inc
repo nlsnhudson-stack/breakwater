@@ -3065,14 +3065,26 @@ static void collect(Frame&data,const Draw*list,int count){
  };
  if(mapMode&&list==::visible){
   using namespace Visibility06;
-  for(int i=count-1;i>=::staticCount;--i)look(list[i]);
+  // Few of the rows shown give light or are glass. The cores pick those out
+  // first, each from its own stretch, and they are gone through in order.
+  static U* picked;static int* pickedN;static int tail;static V from;if(!picked){picked=make<U>(MAX_DRAW);pickedN=make<int>(MAX_DRAW/2048+2);}
+  static Phys::Pool<int> near;static Phys::Pool<int> nearN;static int whole;whole=count;from=data.eye;tail=::staticCount;
+  struct Pick {static int run(int a,int b){int n=0;for(int i=a;i<b;i++){const Draw& q=::visible[i];const U m=q.mat,k=m&255u;if(!((m&32768u)||k==5||k==7))continue;
+   // Too far to light anything or to show as glass, unless it is a roof.
+   if((m&49152u)!=49152u){const V d=q.p-from;const float most=k==5?136.1f:30.1f+q.h.x+q.h.z;if(dot(d,d)>most*most)continue;}
+   picked[a+n++]=U(i);}return n;}};
+  parallel((count-tail+2047)/2048,1,[](int a,int b){for(int k=a;k<b;k++){const int s=tail+k*2048;pickedN[k]=Pick::run(s,s+2048<whole?s+2048:whole);}});
+  for(int k=(count-tail+2047)/2048-1;k>=0;k--)for(int i=pickedN[k]-1;i>=0;i--)look(list[picked[tail+k*2048+i]]);
+  near.n=0;for(int k=0;k<taskN;k++){const Task& t=tasks[k];if(t.cached)continue;const auto& page=pages[t.key];const float room=page.radius+146;const V d=page.center-from;if(dot(d,d)<=room*room)near.add(k);}
+  nearN.need(taskN+1);
+  parallel(near.n,8,[](int a,int b){for(int j=a;j<b;j++){const Task& t=tasks[near[j]];const int n=t.start+t.count>whole?whole-t.start:t.count;nearN[near[j]]=n>0?Pick::run(t.start,t.start+n):0;}});
   for(int k=taskN-1;k>=0;k--){
    const Task& t=tasks[k];const int n=t.start+t.count>count?count-t.start:t.count;
    if(!t.cached){
     // Panes matter within 136 m and lamps within 30. Beyond that, only roofs.
     const auto& page=pages[t.key];const float room=page.radius+146;const V d=page.center-data.eye;
     if(dot(d,d)>room*room){for(int i=t.roofN-1;i>=0;i--)if(roofAt[t.roofs+i]<count)look(list[roofAt[t.roofs+i]]);continue;}
-    for(int i=n-1;i>=0;i--)look(list[t.start+i]);continue;
+    for(int i=nearN[k]-1;i>=0;i--)look(list[picked[t.start+i]]);continue;
    }
    auto& c=StreetPages::table[t.key];for(int i=c.specials-1;i>=0;i--)if(c.special[i]<n)look(c.stream[c.special[i]]);
   }

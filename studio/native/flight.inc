@@ -770,36 +770,50 @@ static float wreckRadius(const Probe& v){
 }
 // Where every part of a wreck is, worked out once a step for all who ask, with
 // a box round each eight of them so that most are passed over.
-struct Hulk {V p[832];float r[832];V lo[104],hi[104];const State* of;int tick,n;};
+static bool parts(const State& a);
+struct Hulk {V p[832];float r[832];V lo[104],hi[104],low,high,at;float yaw,pitch,bank;const State* of;int tick,n,tears,breaks,loose;};
 static Hulk* hulks;
+static bool placed06; // while many ask at once, one with somebody at the controls counts too
 static const Hulk* hulk(){
- State& a=currentAir();if(!mapMode||!a.crashed||a.pilot)return nullptr;
+ State& a=currentAir();if(!mapMode||!a.crashed||(a.pilot&&!placed06))return nullptr;
  auto& m=fleet[a.model];if(m.n>832)return nullptr;
- const Q name=Q(&a)/sizeof(State);if(!hulks){hulks=make<Hulk>(16);for(int i=0;i<16;i++)hulks[i].tick=-1;}
- Hulk& w=hulks[name&15];if(w.of==&a&&w.tick==simTick)return &w;
- w.of=&a;w.tick=simTick;w.n=m.n;
+ const Q name=Q(&a)/sizeof(State);if(!hulks){hulks=make<Hulk>(64);for(int i=0;i<64;i++)hulks[i].tick=-1;}
+ Hulk& w=hulks[(name^(name>>6))&63];if(w.of==&a&&w.tick==simTick)return &w;
+ // One that lies still is where it was.
+ const bool same=w.of==&a&&w.tick==simTick-1&&w.at.x==a.p.x&&w.at.y==a.p.y&&w.at.z==a.p.z&&w.yaw==a.yaw&&w.pitch==a.pitch&&w.bank==a.bank&&w.tears==a.tears&&w.breaks==a.breaks&&w.loose==a.looseCount&&!a.pilot&&parts(a);
+ w.tick=simTick;if(same)return &w;
+ w.of=&a;w.n=m.n;w.at=a.p;w.yaw=a.yaw;w.pitch=a.pitch;w.bank=a.bank;w.tears=a.tears;w.breaks=a.breaks;w.loose=a.looseCount;
+ w.low={1e8f,1e8f,1e8f};w.high=-w.low;
  for(int k=0;k<m.n;k++){
   auto& v=m.samples[k];const bool out=cutOut(a,v);w.p[k]=out?V{0,-9000,0}:probeWorld(v);w.r[k]=out?0.f:wreckRadius(v);
   const V half={w.r[k],w.r[k],w.r[k]};V& lo=w.lo[k>>3];V& hi=w.hi[k>>3];
   if(!(k&7)){lo={1e8f,1e8f,1e8f};hi=-lo;}
-  if(!out){lo=Phys::least(lo,w.p[k]-half);hi=Phys::most(hi,w.p[k]+half);}
+  if(!out){lo=Phys::least(lo,w.p[k]-half);hi=Phys::most(hi,w.p[k]+half);w.low=Phys::least(w.low,lo);w.high=Phys::most(w.high,hi);}
  }
+ const V chair{.33f,.33f,.33f};for(int i=0;i<a.looseCount;i++){w.low=Phys::least(w.low,a.fittings[i].body.p-chair);w.high=Phys::most(w.high,a.fittings[i].body.p+chair);}
  return &w;
 }
-static bool bodyOverlap(V p,V h){
- if(!currentAir().exists)return false;
- for(int i=0;i<currentAir().looseCount;i++)if(Phys::dist2(currentAir().fittings[i].body.p,p,h)<.328f*.328f)return true;
- auto&m=fleet[currentAir().model];
- const Hulk* w=hulk();
+// The same, if it has been worked out in this step. Nothing is changed by asking.
+static const Hulk* known(const State& a){
+ if(!hulks||!mapMode||!a.crashed||(a.pilot&&!placed06))return nullptr;const Q name=Q(&a)/sizeof(State);const Hulk& w=hulks[(name^(name>>6))&63];
+ return w.of==&a&&w.tick==simTick?&w:nullptr;
+}
+// Several cores may ask at once about a wreck that has been placed in this step.
+static bool bodyOverlap(State& a,V p,V h){
+ if(!a.exists)return false;
+ for(int i=0;i<a.looseCount;i++)if(Phys::dist2(a.fittings[i].body.p,p,h)<.328f*.328f)return true;
+ auto&m=fleet[a.model];
+ const Hulk* w=known(a);
+ if(!w){Bind use(a);w=hulk();}
  for(int k=0;k<m.n;k++){
   if(w&&!(k&7)){const V& lo=w->lo[k>>3];const V& hi=w->hi[k>>3];if(lo.x>p.x+h.x||hi.x<p.x-h.x||lo.y>p.y+h.y||hi.y<p.y-h.y||lo.z>p.z+h.z||hi.z<p.z-h.z){k+=7;continue;}}
-  auto& v=m.samples[k];if(cutOut(currentAir(),v))continue;V delta=(w?w->p[k]:probeWorld(v))-p;
+  auto& v=m.samples[k];if(cutOut(a,v))continue;V delta;float r;
+  if(w){delta=w->p[k]-p;r=w->r[k];}else{Bind use(a);delta=probeWorld(v)-p;r=wreckRadius(v);}
   V q={mx(0,ab(delta.x)-h.x),mx(0,ab(delta.y)-h.y),mx(0,ab(delta.z)-h.z)};
-  float r=wreckRadius(v);if(dot(q,q)>=r*r)continue;
-  auto& a=currentAir();
+  if(dot(q,q)>=r*r)continue;
   if(!v.part&&a.tears&&!a.piece[fragment(a,v)].away){
    V contact=p+V{clamp(delta.x,-h.x,h.x),clamp(delta.y,-h.y,h.y),clamp(delta.z,-h.z,h.z)};
-   if(emptySkin(a.orient().inverse(contact-a.p)))continue;
+   if(emptySkinOf(a,a.orient().inverse(contact-a.p)))continue;
   }
   return true;
  }

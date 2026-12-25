@@ -254,7 +254,7 @@ void clearWorld(bool restoring=false){
  carCab06=false;for(int i=0;i<2;i++){third06[i]=false;zoom06[i]=0;kitTick06[i]=-100;pace06[i]=stride06[i]=0;}
  Holiday::reset(restoring);Audio::reset();Fire06::reset();
  Flight::reset();motorReset();Toy::clear();passengerCar=false;
- ++worldEdits;memset(removed,0,nbox);Doors::reset();Phys::reset();Phys::dirty=true;Terrain::reset();alight();Render::reset();Actors::reset();
+ edited(-1);memset(removed,0,nbox);Doors::reset();Phys::reset();Phys::dirty=true;Terrain::reset();alight();Render::reset();Actors::reset();
  if(!streetMode)Actors::Staff06::reset();
  if(streetMode)streetVehicleReset();
  simTick=toolHits=eventCount=0;totalEvents=0;pause=slow=false;

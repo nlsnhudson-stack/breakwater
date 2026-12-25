@@ -62,7 +62,10 @@ static void repaint(int row,bool dark){
  if(table){auto& c=table[pageOf(boxes[row].p)];c.merge=!Merge06::enabled;}
 }
 static void update(){
- for(int i=0;i<waiting;i++){
+ // When a tower comes down hundreds go at once. On a map they go out over the
+ // next few pictures, so that none of them has to wait for all.
+ const double begun=now();int i=0;
+ for(;i<waiting&&(!mapMode||now()-begun<.0007);i++){
   const V light=boxes[queue[i]].p;
   if(!removed[queue[i]])continue;
   query(light,{7.6f,2.5f,7.6f},[&](int r){
@@ -80,7 +83,7 @@ static void update(){
    dim[dims++]=r;repaint(r,true);
   });
  }
- waiting=0;
+ waiting-=i;if(i&&waiting)__builtin_memmove(queue,queue+i,sizeof(int)*size_t(waiting));
 }
 static void reset(){for(int i=0;i<dims;i++)repaint(dim[i],false);dims=waiting=0;}
 }

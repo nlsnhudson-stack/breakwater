@@ -251,6 +251,8 @@ static void fragments(int row,V rest,const Draw& m){
 }
 static void statics(){
  if(mapMode)for(int i=0;i<Phys::boughN;i++)Terrain::streetLeaves(Phys::boughRow[i],visible[Phys::boughs[i]]);
+ static Terrain::LeafRow* leafy;static int leafyN;if(!leafy)leafy=make<Terrain::LeafRow>(MAX_DRAW);leafyN=0;
+ if(mapMode){leafyN=leafRows06(leafy,MAX_DRAW);if(leafyN)Terrain::streetLeaves(leafy,leafyN);return;}
  nearStatics06([](int row,int i){
   bool planted=streetMode&&row>=streetFirst;
   #ifdef LONDON_BOROUGHS

@@ -55,7 +55,7 @@ static bool region(const Layer& l,V p,V h){return p.x+h.x>=l.left&&p.x-h.x<l.rig
 static void clearSheets();
 void reset(){
  if(layers.n)memset(altered,0,sizeof altered);
- ++worldEdits;if(cut)for(int i=0;i<layers.n;i++)cut[layers[i].source>>3]=0;
+ edited(-1);if(cut)for(int i=0;i<layers.n;i++)cut[layers[i].source>>3]=0;
  clearSheets();layers.n=spans.n=strikes=0;gradeHash=0;
  indexDirty06=true;
 }
@@ -246,7 +246,7 @@ static bool grade(int row,V from,V path,float depth,bool apply,bool pavement=fal
  Layer source{row,-1,lo.x,lo.z,hi.x,hi.z};
  if(n<0&&apply){
   source.head=spans.add(original);
-  n=layers.add(source);++worldEdits;cut[row>>3]|=B(1<<(row&7));
+  n=layers.add(source);edited(row);cut[row>>3]|=B(1<<(row&7));
  }
  auto& l=n<0?source:layers[n];int current=l.head;
  if(apply)l.head=-1;
@@ -397,7 +397,7 @@ static void treesDraw(float t){
 // Street planting sits in the furniture kit, outside the park-tree table.
 // Keep each original collision proxy. Feather the coloured core into the
 // same wind-driven leaves as the park trees, including their sun casters.
-void streetLeaves(int row,Draw& proxy){
+static void leavesInto(int row,Draw& proxy,Phys::Pool<Draw>* out,int& cards){
  V delta=proxy.p-camera.eye;
  float sq=dot(delta,delta);
  if(sq>118*118)return;
@@ -426,10 +426,20 @@ void streetLeaves(int row,Draw& proxy){
    float size=(.39f+.22f*Phys::noise(key+1))*fade;
    V half={longSide/strips*size,d.h.y*size*.82f,shortSide*size};
    float yaw=d.yaw+(d.h.x>=d.h.z?0:1.5707963f);
-   sprays[tier].add({p,half,d.rgb,Phys::mix(key)&65535u,yaw,Phys::noise(key+2)-.5f});
-   leafCount+=leafCards[tier];
+   out[tier].add({p,half,d.rgb,Phys::mix(key)&65535u,yaw,Phys::noise(key+2)-.5f});
+   cards+=leafCards[tier];
   }
  }
+}
+void streetLeaves(int row,Draw& proxy){leavesInto(row,proxy,sprays,leafCount);}
+// The same for a whole list, shared out and put back in order.
+static const LeafRow* leafRows;static int leafN;
+void streetLeaves(const LeafRow* rows,int n){
+ constexpr int shares=16;static Phys::Pool<Draw> own[shares][3];static int cards[shares];leafRows=rows;leafN=n;
+ parallel(shares,1,[](int from,int to){for(int k=from;k<to;k++){
+  for(auto& q:own[k])q.n=0;cards[k]=0;
+  for(int i=int(Q(leafN)*k/shares),end=int(Q(leafN)*(k+1)/shares);i<end;i++)leavesInto(leafRows[i].row,visible[leafRows[i].at],own[k],cards[k]);}});
+ for(int k=0;k<shares;k++){leafCount+=cards[k];for(int tier=0;tier<3;tier++){auto& q=own[k][tier];auto& all=sprays[tier];if(!q.n)continue;all.need(all.n+q.n);memcpy(all.v+all.n,q.v,sizeof(Draw)*size_t(q.n));all.n+=q.n;}}
 }
 static void cover(float t){
  if(camera.eye.y>79.f)return;

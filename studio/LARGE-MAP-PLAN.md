@@ -74,8 +74,13 @@ to a far place takes up to 40 ms.
 - A crashed plane that has come to rest is left alone until something near it
   breaks. One that slides into a quay grinds its way up and loses speed.
 - An A320 into a tower, at Ultra, 1440 lines and on a 4K window with sync off:
-  the slowest seconds were 23 to 25 pictures a second and are now 30 to 43. The
-  processor sets this, not the graphics card. The aim is still 45.
+  the slowest seconds were 23 to 25 pictures a second and are now 49 to 63, and
+  the longest wait for one picture fell from 77 to about 31 thousandths of a
+  second. The aim was 45. The processor sets this, not the graphics card. One
+  core still does most of it, and the rest is shared between all of them.
+- Buildings far off are solid. Their small wall panels are not drawn from there,
+  so each storey has a plain block behind its walls in the same colour. A storey
+  with a hole in it loses its block, so damage can still be seen through.
 
 ## How it is made
 

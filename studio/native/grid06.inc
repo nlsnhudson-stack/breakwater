@@ -30,9 +30,10 @@ static void refreshGrid06(int i){
  });
 }
 static void indexBodies(){
+ if(mapMode)renew(2);
  for(int k=0;k<live06.n;k++){
   int i=live06[k];refreshGrid06(i);
-  if(bodies.n>200&&tilesUsed<2048&&refs.n<=1048576){
+  if(bodies.n>200){
    Run r=ranges[i];visit({parent(r.lo),parent(r.hi)},cache);
   }
  }

@@ -80,13 +80,14 @@ static Cabin cabinAt07(int model,V p){
  }else if(p.y>.12f)c.floor=.4f;
  return c;
 }
-static bool emptySkin(V p,V ext={}){
- for(int i=0;i<currentAir().tears;i++){
-  auto& h=currentAir().hole[i];
+static bool emptySkinOf(const State& a,V p,V ext={}){
+ for(int i=0;i<a.tears;i++){
+  auto& h=a.hole[i];
   if(roundedOpening(p,{h.p,h.h+ext}))return true;
  }
  return false;
 }
+static bool emptySkin(V p,V ext={}){return emptySkinOf(currentAir(),p,ext);}
 static bool wingHere(V p){
  auto& a=currentAir();int k=p.x<0?2:3;
  return !a.piece[k].away&&ab(p.x)<a.spar[k].reach;

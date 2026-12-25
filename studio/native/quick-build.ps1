@@ -59,7 +59,7 @@ foreach($k in $libOrder){
  }
  $libs+=$o
 }
-& "$tc\clang++.exe" --target=x86_64-pc-windows-msvc -std=c++17 -O1 -ffreestanding -fno-builtin -ffp-contract=off -fno-stack-protector -fno-exceptions -fno-rtti -fno-math-errno -mno-stack-arg-probe "-msse4.1" -c "$Unit" -o "obj/$Name.obj"
+& "$tc\clang++.exe" --target=x86_64-pc-windows-msvc -std=c++17 -O2 -ffreestanding -fno-builtin -ffp-contract=off -fno-stack-protector -fno-exceptions -fno-rtti -fno-math-errno -mno-stack-arg-probe "-msse4.1" -c "$Unit" -o "obj/$Name.obj"
 if($LASTEXITCODE){throw 'compile'}
 & "$tc\ld.lld.exe" -flavor link /entry:mainCRTStartup /subsystem:windows /machine:x64 /nodefaultlib /opt:ref /opt:icf /stack:16777216,16777216 /dynamicbase /nxcompat "/out:run/$Name.exe" "obj/$Name.obj" @libs
 if($LASTEXITCODE){throw 'link'}

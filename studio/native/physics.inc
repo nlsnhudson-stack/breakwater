@@ -85,7 +85,7 @@ static B lost[OWNER_MAX],touched[OWNER_MAX],opened[OWNER_MAX];
 static int pending[OWNER_MAX],npending;
 static float delta;
 static int frame;
-static void invalidate();
+static void invalidate();static void forget();
 static void resetCuts();
 static void recordLoss(int row,V hit,float removedVolume,V dir);
 static void resetStructure();
@@ -107,7 +107,7 @@ static U ownerStamp[OWNER_MAX],stamp;
 #include "sleep06.inc"
 void reset(){
  RoomPower::reset();clearSpare();Mound::reset();
- invalidate();resetCuts();resetStructure();
+ forget();resetCuts();resetStructure();
  __builtin_memset(landings,0,sizeof landings);
  bodies.n=parts.n=fronts.n=answers.n=npending=frame=0;
  for(int i=0;i<OWNER_MAX;i++)lost[i]=touched[i]=opened[i]=0;
@@ -247,7 +247,7 @@ int impact(V point,float radius,V velocity,float energy,int mode){
  #ifdef STREET_KIT
  changes+=Streets::release(bodies,noPins06,[&](int row,int index){
   if(index<0){
-   ++worldEdits;dropSupport06(-2-row);removed[row]=1;anchored[row]=0;
+   edited(row);dropSupport06(-2-row);removed[row]=1;anchored[row]=0;
    const Box& b=boxes[row];index=body(row,false);
    attach(index,b.p,b.s*.5f,row);seal(index);
   }else anchored[row]=mx(0.f,anchored[row]-8.f*volume(bodies[index].half));

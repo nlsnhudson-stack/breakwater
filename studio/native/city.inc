@@ -273,6 +273,7 @@ void emit(Draw d){
 }
 #ifdef LONDON_PLUS
 template<class F,class W>void nearStatics06(F fn,W wants);
+namespace Terrain {struct LeafRow;}static int leafRows06(Terrain::LeafRow* out,int room);
 #include "detail.inc"
 #endif
 #include "systems06.inc"

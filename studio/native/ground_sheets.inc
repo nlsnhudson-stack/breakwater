@@ -26,7 +26,7 @@ static bool crease(int row,V from,V path,float depth,float radial,bool apply){
   const V c{clamp(o.x+.5f*go.x,-hx,hx),0,clamp(o.z+.5f*go.z,-hz,hz)};const V off=c-o;const float inv=1.f/mx(.0001f,dot(go,go));
   return len(off-go*clamp(dot(off,go)*inv,0,1))<1.2f*scale;
  }
- if(n<0){fresh.head=flakes.add({-hx,-hz,hx,hz,0,b.rgb,-1});n=sheets.add(fresh);++worldEdits;cut[row>>3]|=B(1<<(row&7));}
+ if(n<0){fresh.head=flakes.add({-hx,-hz,hx,hz,0,b.rgb,-1});n=sheets.add(fresh);edited(row);cut[row>>3]|=B(1<<(row&7));}
  int current=sheets[n].head,head=-1;const float inv=1.f/mx(.0001f,dot(go,go));bool changed=false;
  auto keep=[&](Flake f,float a,float c,float e,float g){if(e-a<.0005f||g-c<.0005f)return;f.x=a;f.z=c;f.X=e;f.Z=g;f.next=head;head=flakes.add(f);};
  while(current>=0){

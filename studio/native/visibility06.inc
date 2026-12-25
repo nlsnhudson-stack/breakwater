@@ -9,6 +9,8 @@ namespace Phys {static bool broken(int owner);}
 namespace Visibility06 {
 // Keep all eight projection bits without limiting a shared world to 16M rows.
 constexpr U RowMask=0x7fffffffu,Indoors=0x80000000u;
+// On a map, the same bit of a chosen row asks for the block behind its walls.
+constexpr U BehindWall=0x80000000u;
 // Window glass is solid to look at from 119 m.
 constexpr float glassShut=125.f;
 static B* rowRank;
@@ -38,7 +40,7 @@ static Task* tasks;
 // This frame's chosen rows, one page after another. Room is taken as needed.
 static U* scratch;static Q scratchRoom;
 static void needScratch(Q rows){
- Q bytes=(rows*4+0xffffff)&~Q(0xffffff),most=(Q(renderCount)*4+0x1ffffff)&~Q(0xffffff);
+ Q bytes=(rows*4+0xffffff)&~Q(0xffffff),most=(Q(renderCount)*5+0x1ffffff)&~Q(0xffffff);
  if(bytes>most)bytes=most;if(bytes<=scratchRoom)return;
  if(!VirtualAlloc((B*)scratch+scratchRoom,bytes-scratchRoom,0x1000,4))fail("Row selection");
  scratchRoom=bytes;
@@ -133,7 +135,7 @@ void prepare(){
  for(int k=0;k<RP;k++)active+=pages[k].n!=0;
  tiles=make<Tile>(active);tasks=make<Task>(active);
  visits=make<Demand>(RP);
- rowRank=make<B>(nbox);scratch=(U*)VirtualAlloc(nullptr,(Q(renderCount)*4+0x1ffffff)&~Q(0xffffff),0x2000,4);if(!scratch)fail("Row selection");retained=make<B>(renderCount);
+ rowRank=make<B>(nbox);scratch=(U*)VirtualAlloc(nullptr,(Q(renderCount)*5+0x1ffffff)&~Q(0xffffff),0x2000,4);if(!scratch)fail("Row selection");retained=make<B>(renderCount);
  visible=make<Draw>(MAX_DRAW);
  for(int gz=0;gz<RZ/groupSide;gz++)for(int gx=0;gx<groups;gx++){
   int first=tileN;
@@ -252,27 +254,23 @@ static bool hiddenByRoof(const Page& p){
  return z1<stop*480+30;
 }
 // A section in reach, before it is known whether something stands in front of it.
-struct Candidate {int tile;float depth,closest;bool caster,veiled;};
+struct Candidate {int tile;float depth,closest;bool caster,veiled,casts,full;};
 static Candidate* candidates;static int candidateN,candidateRoom;
 static void veil(int from,int end){
  for(int k=from;k<end;k++){auto& c=candidates[k];if(c.caster||c.closest<=34.f)continue;const Page& p=pages[tiles[c.tile].key];c.veiled=Sight::hidden(p.lo,p.hi);}
 }
-static void gather(){
- bool bell=streetView(camera.eye);
- bool underground=portalCull&&merseyMode&&!Live::numEdits&&camera.eye.y< -2.8f&&camera.eye.y> -7.4f&&
-  ab(camera.eye.x+302.f)<9.8f&&ab(camera.eye.z-merseyOrigin.z-240)<2150;
- Sight::begin(view.channel);
- StreetPages::Backstage::take();StreetPages::trim();++StreetPages::stamp;taskN=0;Stream06::detailedTiles=Stream06::silhouetteTiles=0;
- float scale=view.focal*1.16f;
- if(candidateRoom<tileN){candidateRoom=tileN;candidates=make<Candidate>(tileN);}
- candidateN=0;
- for(int k=0;k<regionN;k++){
-  const Group& group=region[k];V g=group.center-camera.eye;
-  if(districtAt(group.center.z)!=activeDistrict())continue;
-  float z=dot(g,camera.dir);
-  float lead=235.f+view.altitude*525.f;
-  float pad=group.radius+mx(lead,view.casterDistance);
-  if(!frustum(g,group.radius,z)&&dot(g,g)>pad*pad)continue;
+// What else has to be known of each: does it throw a shadow into view, and is
+// all of it in view.
+static void weigh(int from,int end){
+ for(int k=from;k<end;k++){auto& c=candidates[k];const Tile& t=tiles[c.tile];const V d=t.center-camera.eye;const float r=t.radius;
+  c.casts=(c.veiled||c.caster)&&c.closest<=view.casterDistance&&castsIntoView(d,r,pages[t.key].hi.y);
+  c.full=!c.veiled&&!c.caster&&(fullTile(d,r,c.depth)||(dot(d,d)<(76-r)*(76-r)&&r<=76));}
+}
+// Groups of blocks in reach, and where each may put what it finds.
+struct Reach {int group,at,n,close,far;};static Reach* reaches;static int reachN,reachRoom;static float reachScale06;
+static void seek(int from,int end){
+ for(int q=from;q<end;q++){
+  Reach& out=reaches[q];const Group& group=region[out.group];out.n=out.close=out.far=0;
   for(int i=group.first;i<group.end;i++){
    const Tile& tile=tiles[i];V d=tile.center-camera.eye;
    float depth=dot(d,camera.dir),r=tile.radius;
@@ -281,30 +279,53 @@ static void gather(){
    // Far non-silhouette tiles use a tightened reach so detail budget/RAM
    // working set stays flat however dense the city gets; rank-255
    // silhouette members always pass. Collision/damage stay resident.
-   float reachScale=scale;
+   float reachScale=reachScale06;
    if(Stream06::enabled&&closest>420.f&&tile.head<255)reachScale*=.72f;
-   if(Stream06::enabled){if(closest<=420.f)++Stream06::detailedTiles;else ++Stream06::silhouetteTiles;}
+   if(closest<=420.f)++out.close;else ++out.far;
    if(mapMode)reachScale*=eased(closest);
    if(closest*closest>reach2[tile.head]*reachScale*reachScale)continue;
    bool caster=closest>76&&!frustum(d,r,depth);
-   candidates[candidateN++]={i,depth,closest,caster,false};
+   candidates[out.at+out.n++]={i,depth,closest,caster,false,false,false};
   }
  }
+}
+static void gather(){
+ bool bell=streetView(camera.eye);
+ bool underground=portalCull&&merseyMode&&!Live::numEdits&&camera.eye.y< -2.8f&&camera.eye.y> -7.4f&&
+  ab(camera.eye.x+302.f)<9.8f&&ab(camera.eye.z-merseyOrigin.z-240)<2150;
+ Sight::begin(view.channel);
+ StreetPages::Backstage::take();StreetPages::spread();StreetPages::trim();++StreetPages::stamp;taskN=0;Stream06::detailedTiles=Stream06::silhouetteTiles=0;
+ float scale=view.focal*1.16f;
+ if(candidateRoom<tileN){candidateRoom=tileN;candidates=make<Candidate>(tileN);}
+ candidateN=reachN=0;int room=0;
+ for(int k=0;k<regionN;k++){
+  const Group& group=region[k];V g=group.center-camera.eye;
+  if(districtAt(group.center.z)!=activeDistrict())continue;
+  float z=dot(g,camera.dir);
+  float lead=235.f+view.altitude*525.f;
+  float pad=group.radius+mx(lead,view.casterDistance);
+  if(!frustum(g,group.radius,z)&&dot(g,g)>pad*pad)continue;
+  if(reachN==reachRoom){const int room=reachRoom?reachRoom*2:4096;auto* p=make<Reach>(room);if(reaches){memcpy(p,reaches,sizeof(Reach)*size_t(reachN));dealloc(reaches);}reaches=p;reachRoom=room;}
+  reaches[reachN++]={k,room,0,0,0};room+=group.end-group.first;
+ }
+ reachScale06=scale;parallel(reachN,16,seek);
+ for(int q=0;q<reachN;q++){const Reach& a=reaches[q];if(a.n&&a.at!=candidateN)__builtin_memmove(candidates+candidateN,candidates+a.at,sizeof(Candidate)*size_t(a.n));candidateN+=a.n;if(Stream06::enabled){Stream06::detailedTiles+=a.close;Stream06::silhouetteTiles+=a.far;}}
  if(Sight::ready())parallel(candidateN,64,veil);
+ parallel(candidateN,64,weigh);
  int veiled=0;for(int k=0;k<candidateN;k++)veiled+=candidates[k].veiled;
  Sight::told(candidateN,veiled);
  const float lead=235.f+view.altitude*525.f;
  {
   for(int q=0;q<candidateN;q++){
    const auto& it=candidates[q];const Tile& tile=tiles[it.tile];const V d=tile.center-camera.eye;
-   const float r=tile.radius,sq=dot(d,d),closest=it.closest,depth=it.depth;const bool caster=it.caster;
+   const float r=tile.radius,closest=it.closest;const bool caster=it.caster;
    // Lamps within 30 m light the street whether they are in sight or not.
    if(it.veiled){
     if(bell&&Stream06::enabled&&closest<=138.f)StreetPages::later(tile.key,closest);
-    if(closest<=view.casterDistance&&castsIntoView(d,r,pages[tile.key].hi.y))tasks[taskN++]={tile.key,-3,0,layer(closest),false,0};
+    if(it.casts)tasks[taskN++]={tile.key,-3,0,layer(closest),false,0};
     continue;
    }
-   if(caster&&(closest>view.casterDistance||!castsIntoView(d,r,pages[tile.key].hi.y))){
+   if(caster&&!it.casts){
     // A sliding guard band on the outside of the live frustum. Pre-touch
     // the sorted working sets for impending turns without submitting them.
     V future=tile.center-view.ahead;
@@ -316,11 +337,10 @@ static void gather(){
     }
     continue;
    }
-   if(underground&&closest>98&&hiddenByRoof(pages[tile.key])&&
-      (closest>view.casterDistance||!castsIntoView(d,r,pages[tile.key].hi.y)))continue;
+   if(underground&&closest>98&&hiddenByRoof(pages[tile.key])&&!it.casts)continue;
    int band=layer(closest);
    // Negative count tells the worker that the whole page is in view.
-   bool full=fullTile(d,r,depth)||sq<(76-r)*(76-r)&&r<=76;
+   bool full=it.full;
    Task& task=tasks[taskN++];task={tile.key,caster?-2:full?-1:0,0,band,false,0};
    // Always submit every near row. A fast vehicle can cross a page in
    // either direction with no missing frame while residency catches up.
@@ -384,6 +404,8 @@ static void selectRows(int from,int end){
    // Only rows close to their projected cutoff need a history bit.
    if(threshold<hi*1.35f)retained[source]|=mask;
    scratch[t.base+n++]=r;
+   if(mapMode&&b.s.y<.95f&&b.s.x*b.s.z>=20&&n<p.n+p.n/4){
+    const V d=b.p-camera.eye;if(dot(d,d)>150*150&&(!Phys::broken(int(b.group/100))||StreetPages::closed(U(b.group)))&&World::backed(r))scratch[t.base+n++]=U(r)|BehindWall;}
   }
   old.count[channel]=at;old.frame[channel]=view.frame;t.count=n;
  }
@@ -441,6 +463,7 @@ static void submit(int from,int end){
   }
   for(int i=0;i<t.count&&t.start+i<MAX_DRAW;i++){
    U entry=scratch[read+i];
+   if(mapMode&&(entry&BehindWall)){visible[t.start+i]=World::backingOf(int(entry&RowMask));continue;}
    if(Merge06::isMarker(entry)){
     const Box& b=Merge06::runs[Merge06::markerRun(entry)].merged;
     visible[t.start+i]={b.p,b.s*.5f,facadeInk(b),b.flags,0,0};continue;
@@ -468,7 +491,7 @@ static void resolve(int channel){
  double t0=now(),t1,t2;predict(channel);
  for(int go=0;;go++){
  gather();
- Q chosen=0;for(int k=0;k<taskN;k++)if(!tasks[k].cached){tasks[k].base=int(chosen);chosen+=pages[tasks[k].key].n;}
+ Q chosen=0;for(int k=0;k<taskN;k++)if(!tasks[k].cached){tasks[k].base=int(chosen);const int room=pages[tasks[k].key].n;chosen+=room+(mapMode?room/4+1:0);}
  needScratch(chosen);
  t1=now();parallel(taskN,10,selectRows);
  t2=now();
@@ -522,10 +545,36 @@ void collect(Camera cam,int eye=0){
 // Few sections hold a tree or a hedge, and none grows one: each is looked
 // through once for something that gets dressed, then left alone.
 static B* dressed;static U* dressedRow;static Page* dressedOf;static int dressedRows;
-template<class F,class W>void nearStatics06(F fn,W wants){
+static void dressing(){
  using namespace Visibility06;
  if(!dressed)dressed=make<B>(RP);
  if(dressedOf!=pages||dressedRows!=nbox){if(dressedRow)dealloc(dressedRow);dressedRow=make<U>((U(nbox)>>5)+1);memset(dressed,0,RP);dressedOf=pages;dressedRows=nbox;}
+}
+// On a map only trees and hedges are dressed. Every core looks through some of
+// the sections, and what they find is put together in order.
+static int leafRows06(Terrain::LeafRow* out,int room){
+ using namespace Visibility06;dressing();
+ static Terrain::LeafRow* found;static int* foundN;static int foundRoom;if(!found)found=make<Terrain::LeafRow>(MAX_DRAW);
+ if(foundRoom<taskN){if(foundN)dealloc(foundN);foundRoom=taskN+4096;foundN=make<int>(foundRoom);}
+ parallel(taskN,32,[](int from,int to){for(int k=from;k<to;k++){
+  const Task& t=tasks[k];int n=0;foundN[k]=0;if(t.band>=3||t.start>=MAX_DRAW)continue;
+  Terrain::LeafRow* put=found+t.start;const int most=MAX_DRAW-t.start;
+  if(t.cached){
+   auto& cache=StreetPages::table[t.key];
+   for(int j=0;j<cache.foliage&&n<most;++j){const int row=cache.leaves[j].row,i=t.start+cache.leaves[j].offset;if(i<MAX_DRAW&&(boxes[row].flags&255)==8)put[n++]={row,i};}
+   foundN[k]=n;continue;
+  }
+  B& has=dressed[t.key];if(!has){has=1;const Page& p=pages[t.key];for(int j=0;j<p.n;j++){const U r=renderRows[p.start+j]&RowMask;if((boxes[int(r)].flags&255)==8){has=2;__atomic_fetch_or(&dressedRow[r>>5],1u<<(r&31),__ATOMIC_RELAXED);}}}
+  if(has==1)continue;
+  for(int i=0;i<t.count&&i<most;i++){const U entry=scratch[t.base+i];if(!Merge06::isMarker(entry)&&(dressedRow[entry>>5]>>(entry&31)&1))put[n++]={int(entry),t.start+i};}
+  foundN[k]=n;
+ }});
+ int n=0;for(int k=0;k<taskN;k++){const int c=mn(foundN[k],room-n);if(c>0){memcpy(out+n,found+tasks[k].start,sizeof(Terrain::LeafRow)*size_t(c));n+=c;}}
+ return n;
+}
+template<class F,class W>void nearStatics06(F fn,W wants){
+ using namespace Visibility06;
+ dressing();
  for(int k=0;k<taskN;k++){
   const Task& t=tasks[k];
   if(t.band>=3)continue;

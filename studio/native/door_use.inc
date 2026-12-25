@@ -15,7 +15,7 @@ static int apply(const Command& c,bool remember){
  if(nBusy==BUSY)settle(0);
  for(int k=0;k<d.count;k++){
   int from=row(d,k,!shut),to=row(d,k,shut);
-  Phys::dropSupport06(-2-from);++worldEdits;removed[from]=1;Phys::anchored[from]=0;
+  Phys::dropSupport06(-2-from);edited(from);edited(to);removed[from]=1;Phys::anchored[from]=0;
   removed[to]=0;veil[to-veilFirst]|=1;
  }
  d.now=shut;d.began=simTick;busy[nBusy++]=c.mode;

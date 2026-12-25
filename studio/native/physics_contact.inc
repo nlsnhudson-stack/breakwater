@@ -64,14 +64,25 @@ template<class F>static void visit(Run r,F fn){
 // Cache static narrow-phase lists in 16 m tiles, each with 64 subcells.
 // A reset restores previously removed rows and invalidates the cache.
 // Removed rows between releases are checked against the live removal bit.
-struct Tile {Cell c;int row[64];int next;};
+struct Tile {Cell c;int row[64];int next,made,used;};
+constexpr int tileMost=4096,refMost=3<<20;
 struct Link {int row,next;};
-static Tile tiles[2048];
+static Tile tiles[tileMost];
 static int tilesUsed,lookup[4096];
 static Pool<Link> refs;
-static void invalidate(){
+static int freeRef,freeTile,making=1,renewAt;
+static void forget(){
  for(auto& i:lookup)i=0;
- tilesUsed=refs.n=0;
+ tilesUsed=refs.n=freeRef=freeTile=renewAt=0;++making;
+ // Room for all of them at once: growing it in the middle of a fall takes time.
+ if(mapMode)refs.need(refMost+4096);
+}
+// A lot of rows have gone. Lists that still name them stay right, since every
+// row is looked up before it is touched, but they are longer than they need be.
+// So on a map they are renewed a few at a time instead of all in one step.
+static void invalidate(){
+ if(mapMode){++making;return;}
+ forget();
 }
 static Cell parent(Cell c){return {c.x>>2,c.y>>2,c.z>>2};}
 static int slot(Cell c){return (c.x&3)+((c.y&3)<<2)+((c.z&3)<<4);}
@@ -81,18 +92,43 @@ static Tile* findTile(Cell c){
  }
  return nullptr;
 }
-static void cache(Cell c){
- if(tilesUsed>=2048||refs.n>1048576||findTile(c))return;
- int& key=lookup[address(c)&4095];
- auto& item=tiles[tilesUsed++];item={};item.c=c;item.next=key;key=tilesUsed;
+static int refer(int row,int next){
+ if(!freeRef)return refs.add({row,next})+1;
+ const int at=freeRef;freeRef=refs[at-1].next;refs[at-1]={row,next};return at;
+}
+static void list(Tile& item){
+ const Cell c=item.c;item.made=making;
  V from{c.x*16.f,c.y*16.f,c.z*16.f},to=from+V{16,16,16};
  query(from+V{8,8,8},{8,8,8},[&](int row){
   const auto& s=boxes[row];V h=s.s*.5f;
   auto lo=cell(most(from,s.p-h)),hi=cell(least(to-V{.001f,.001f,.001f},s.p+h));
   visit({lo,hi},[&](Cell sub){
-   int& node=item.row[slot(sub)];node=refs.add({row,node})+1;
+   int& node=item.row[slot(sub)];node=refer(row,node);
   });
  });
+}
+static void cache(Cell c){
+ if(Tile* known=findTile(c)){known->used=frame;return;}
+ if((tilesUsed>=tileMost&&!freeTile)||(refs.n>refMost&&!freeRef))return;
+ int& key=lookup[address(c)&4095];int at=freeTile;
+ if(at)freeTile=tiles[at-1].next;else at=++tilesUsed;
+ auto& item=tiles[at-1];item={};item.c=c;item.used=frame;item.next=key;key=at;list(item);
+}
+static void unlist(Tile& t){
+ for(int& first:t.row)while(first){const int n=refs[first-1].next;refs[first-1].next=freeRef;freeRef=first;first=n;}
+}
+static void renew(int most){
+ for(int k=0;k<tilesUsed&&k<512&&most>0;k++){
+  if(renewAt>=tilesUsed)renewAt=0;
+  const int at=++renewAt;Tile& t=tiles[at-1];if(!t.made)continue;
+  // Nothing has moved there for a while: give the place up.
+  if(t.used<frame-150){
+   unlist(t);int* link=&lookup[address(t.c)&4095];while(*link!=at)link=&tiles[*link-1].next;*link=t.next;
+   t.made=0;t.next=freeTile;freeTile=at;--most;continue;
+  }
+  if(t.made==making)continue;
+  unlist(t);list(t);--most;
+ }
 }
 template<class F>static void localQuery(V p,V h,F fn){
  Run r{cell(p-h),cell(p+h)};
@@ -743,11 +779,18 @@ static void transforms(int lo,int hi){
   }
  }
 }
-static void drawEdges06(){
- for(int k=0;k<Patch::seams.n;k++){
+// Each core works out its own stretch of them. They are drawn in order.
+constexpr int edgeShares=16;static Pool<Draw> edgeOwn[edgeShares];
+static void edges06(int share){
+ auto& out=edgeOwn[share];out.n=0;
+ for(int k=int(Q(Patch::seams.n)*share/edgeShares),last=int(Q(Patch::seams.n)*(share+1)/edgeShares);k<last;k++){
   const auto& e=Patch::seams[k];const Draw& m=models[e.part];
-  if(!Patch::present(e))continue;
   V local=e.from-parts[e.part].at;
+  #ifdef LONDON_PLUS
+  // Most are too far off to be seen, wherever on the piece they are.
+  {const V d=m.p-camera.eye;const float most=(e.kind?105.f:64.f)+ab(local.x)+ab(local.y)+ab(local.z);if(dot(d,d)>most*most)continue;}
+  #endif
+  if(!Patch::present(e))continue;
   float pitch=(m.rgb&0x08000000u)?(int(m.mat)>>16)/8192.f:0;
   auto basis=rotation(m.yaw,m.tilt,pitch);
   V p=m.p+basis.turn(local);
@@ -757,10 +800,10 @@ static void drawEdges06(){
   #endif
   V run=basis.turn(e.run),bend=basis.turn(e.bend);
   float progress=clamp((frame-e.born+blend)*.13f,.08f,1);
-  auto line=[](V from,V to,float r,U colour,U material){
+  auto line=[&](V from,V to,float r,U colour,U material){
    V span=to-from;float length=len(span);if(length<.005f)return;
    float flatLength=__builtin_sqrtf(span.x*span.x+span.z*span.z);
-   emit({(from+to)*.5f,{length*.5f+.002f,r,r},colour,material,atan2f(-span.z,span.x),atan2f(span.y,flatLength)});
+   out.add({(from+to)*.5f,{length*.5f+.002f,r,r},colour,material,atan2f(-span.z,span.x),atan2f(span.y,flatLength)});
   };
   if(e.kind){
    bool wood=e.kind==2;U colour=wood?0xbf9165:0x684837,material=wood?6:4;
@@ -780,6 +823,11 @@ static void drawEdges06(){
    }
   }
  }
+}
+static void drawEdges06(){
+ if(!Patch::seams.n)return;
+ parallel(edgeShares,1,[](int from,int to){for(int k=from;k<to;k++)edges06(k);});
+ for(auto& a:edgeOwn)for(int i=0;i<a.n;i++)emit(a[i]);
 }
 void draw(){
  models.need(parts.n);models.n=parts.n;paint06.n=0;

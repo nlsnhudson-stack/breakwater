@@ -31,7 +31,7 @@ struct Pass {
  }
  // Use the rounded sphere/box sweep used for building contacts. Keep one
  // earliest approaching sample per target, never one impulse per panel.
- void panel(Contact& hit,V centre,V half,const Phys::Basis& axes,V drift,int zone,U material=4){
+ void panel(Contact& hit,V centre,V half,const Phys::Basis& axes,V drift,int zone,U material=4)const{
   AP::Bounds box;box.begin();
   box.add(centre+drift*.5f,axes.extent(half)+Phys::mag(drift)*.5f);
   if(!tight.meets(box))return;
@@ -98,14 +98,22 @@ struct Pass {
    CarCuts::LondonShell owner(type,driver&&!streetMode);
    Coach::Street::Cells::prepare(type);
    auto& shell=driver||streetMode?Coach::Street::live(type):Coach::shells[type];
+   // Every core tries some of the car's panels. The first touch of all counts,
+   // chosen in the same order whoever found it.
+   struct Cell {V p,h;int zone;};static Cell all[4096];static int allN;allN=0;
    for(U mask=shell.available&~damage.missing;mask;mask&=mask-1){
     int zone=__builtin_ctz(mask);
     auto& cells=shell.zone[zone];
     for(int j=0;j<cells.n;j++){
-     auto& c=cells[j];
-     panel(h,pose.at(c.p,zone)-offset,c.h,pose.b,drift,zone);
+     auto& c=cells[j];const V p=pose.at(c.p,zone)-offset;
+     const V reach=pose.b.extent(c.h)+Phys::mag(drift)*.5f,mid=p+drift*.5f;
+     if(mid.x+reach.x<tight.lo.x||mid.x-reach.x>tight.hi.x||mid.y+reach.y<tight.lo.y||mid.y-reach.y>tight.hi.y||mid.z+reach.z<tight.lo.z||mid.z-reach.z>tight.hi.z)continue;
+     if(allN<4096)all[allN++]={p,c.h,zone};else panel(h,p,c.h,pose.b,drift,zone);
     }
    }
+   constexpr int part=24;static Contact best[4096/part+1];static const Pass* self;static Phys::Basis axes;static V going;self=this;axes=pose.b;going=drift;
+   parallel((allN+part-1)/part,1,[](int from,int to){for(int k=from;k<to;k++){best[k]={};for(int j=k*part;j<allN&&j<(k+1)*part;j++)self->panel(best[k],all[j].p,all[j].h,axes,going,all[j].zone);}});
+   for(int k=0;k<(allN+part-1)/part;k++){const Contact& t=best[k];if(t.found&&(!h.found||t.t<h.t-.001f||t.incoming+mn(t.depth,.5f)>h.incoming+mn(h.depth,.5f)))h=t;}
   }
   if(!h.found)return false;
   V at=h.point+offset-drift*h.t;

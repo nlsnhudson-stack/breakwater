@@ -156,12 +156,30 @@ static bool ask(int key){
 static void take(){
  if(started)for(auto& j:jobs)if(__atomic_load_n(&j.state,__ATOMIC_ACQUIRE)==Done){
   auto& c=table[j.key];
-  if(!c.ids){c=j.page;c.checked=j.edits-1;hold(j.key);} // looked over again before its first use
+  if(!c.ids){c=j.page;c.checked=0;hold(j.key);} // looked over again before its first use
   else{dealloc(j.page.ids);dealloc(j.page.stream);dealloc(j.page.leaves);dealloc(j.page.special);}
   j.page={};__atomic_store_n(&j.state,int(Free),__ATOMIC_RELEASE);
  }
 }
 }
+// The last change to each page. Only those are looked over again.
+static U* changedAt;static U told,everywhere=1;
+// Which storeys have something knocked out of them. From far off only those are
+// left open to look through, not the whole of the building.
+static U* gaped;static int gapedN;static bool gapedAll;constexpr U gapedRoom=1u<<17;
+static void gape(int row){
+ const U g=U(boxes[row].group);if(g<100||gapedAll)return;if(!gaped)gaped=make<U>(gapedRoom);if(gapedN>int(gapedRoom/2)){gapedAll=true;return;}
+ for(U i=mixRow(g)&(gapedRoom-1);;i=(i+1)&(gapedRoom-1)){if(gaped[i]==g)return;if(!gaped[i]){gaped[i]=g;++gapedN;return;}}
+}
+static bool holed(U g){for(U i=mixRow(g)&(gapedRoom-1);gaped[i];i=(i+1)&(gapedRoom-1))if(gaped[i]==g)return true;return false;}
+static bool closed(U group){return !gapedAll&&(!gapedN||(!holed(group)&&!holed(group-1)&&!holed(group+1)));}
+static void spread(){
+ if(!changedAt)changedAt=make<U>(RP);
+ if(worldEdits-told>16384u){everywhere=worldEdits;gapedAll=true;}
+ else for(U e=told;e!=worldEdits;e++){const int row=editRows[e&16383];if(row<0){everywhere=worldEdits;if(gapedN)memset(gaped,0,size_t(gapedRoom)*4);gapedN=0;gapedAll=false;}else{changedAt[pageOf(boxes[row].p)]=worldEdits;gape(row);}}
+ told=worldEdits;
+}
+static bool stale(int key,const Resident& c){return !c.checked||!changedAt||int(changedAt[key]-c.checked)>0||int(everywhere-c.checked)>0;}
 static void build(int key,Resident& c){
  const Page& p=pages[key];
  bool dirty=!c.ids||c.merge!=Merge06::enabled;
@@ -177,7 +195,7 @@ static void build(int key,Resident& c){
   __atomic_fetch_add(&bytes,sizeof(Leaf)*c.leafCapacity,__ATOMIC_RELAXED);
   arrange(c.ids,p.n);
  }
- if(!mapMode||dirty||c.checked!=worldEdits)for(int i=0;i<p.n;i++){
+ if(!mapMode||dirty||stale(key,c))for(int i=0;i<p.n;i++){
   U r=c.ids[i]&RowMask;
   U row=(removed[r]||Terrain::ignore(r)||Doors::owns(r))?r|hidden:r;
   if(row!=c.ids[i]){dirty=true;c.ids[i]=row;}

@@ -100,26 +100,56 @@ void initApp(){
 }
 namespace Jobs{
 double joinWall;
-struct alignas(128) Lane{H gate,thread;int done;};
-Lane team[16];int n=1;int seq,total,grain,cursor,limit,active,peak,batches,blocks;void(*work)(int,int);
-void consume(){
- int chunk=__atomic_fetch_add(&cursor,grain,__ATOMIC_RELAXED);
- if(chunk>=total)return;
+struct alignas(128) Lane{H gate,thread;int dozing;};
+Lane team[16];int n=1;int total,grain,active,peak,batches,blocks,wanted;void(*work)(int,int);
+// Which job is out, how many pieces it has and the next one to be taken, all in
+// one number: taking a piece and learning whose it is happens in a single step.
+// So a job is over once its pieces are done, whoever did them. A thread that
+// wakes late finds nothing left and holds nobody up.
+alignas(128) Q ticket;alignas(128) int finished;
+constexpr Q pieceBits=20,pieceMask=(Q(1)<<pieceBits)-1;
+Q consume(){
+ Q got=__atomic_fetch_add(&ticket,Q(1),__ATOMIC_ACQ_REL);
+ if((got&pieceMask)>=((got>>pieceBits)&pieceMask))return got>>40;
  int live=__atomic_add_fetch(&active,1,__ATOMIC_RELAXED);
  int flag=__atomic_load_n(&peak,__ATOMIC_RELAXED);
  while(flag<live&&!__atomic_compare_exchange_n(&peak,&flag,live,true,__ATOMIC_RELAXED,__ATOMIC_RELAXED)){}
- do{work(chunk,chunk+grain<total?chunk+grain:total);chunk=__atomic_fetch_add(&cursor,grain,__ATOMIC_RELAXED);}while(chunk<total);
+ do{
+  const int from=int(got&pieceMask)*grain,to=total-from<grain?total:from+grain;
+  work(from,to);__atomic_fetch_add(&finished,1,__ATOMIC_RELEASE);
+  got=__atomic_fetch_add(&ticket,Q(1),__ATOMIC_ACQ_REL);
+ }while((got&pieceMask)<((got>>pieceBits)&pieceMask));
  __atomic_sub_fetch(&active,1,__ATOMIC_RELAXED);
+ return got>>40;
+}
+// Each one woken wakes two more, so nobody has to call them all.
+void rouse(int who){
+ const int most=__atomic_load_n(&wanted,__ATOMIC_RELAXED);
+ for(int i=2*who+1;i<=2*who+2&&i<most;i++)if(__atomic_exchange_n(&team[i].dozing,0,__ATOMIC_SEQ_CST))SetEvent(team[i].gate);
 }
 U worker(H p){
- auto& lane=*(Lane*)p;
+ auto& lane=*(Lane*)p;const int who=int(&lane-team);Q seen=0;
  for(;;){
-  WaitForSingleObject(lane.gate,0xffffffff);
-  int id=__atomic_load_n(&seq,__ATOMIC_ACQUIRE);
-  consume();
-  __atomic_store_n(&lane.done,id,__ATOMIC_RELEASE);
+  // Pieces of work follow one another closely, and waking up takes longer than
+  // most of them. Stay up for a moment before going to sleep.
+  bool fresh=false;
+  for(int k=0;k<5000&&!fresh;k++){fresh=(__atomic_load_n(&ticket,__ATOMIC_ACQUIRE)>>40)!=seen;if(!fresh)__builtin_ia32_pause();}
+  if(!fresh){
+   __atomic_store_n(&lane.dozing,1,__ATOMIC_SEQ_CST);
+   // If a job came in just now, go to it. Whoever has rung the bell already
+   // has to be waited for, or the next sleep would end at once.
+   if((__atomic_load_n(&ticket,__ATOMIC_SEQ_CST)>>40)==seen||!__atomic_exchange_n(&lane.dozing,0,__ATOMIC_SEQ_CST))WaitForSingleObject(lane.gate,0xffffffff);
+  }
+  rouse(who);seen=consume();
  }
 }
+// One errand at a time, run on a thread of its own beside everything else.
+struct alignas(128) Errand{H gate;int want,done;void(*fn)();};
+Errand errand;
+U runner(H){for(;;){WaitForSingleObject(errand.gate,0xffffffff);const int id=__atomic_load_n(&errand.want,__ATOMIC_ACQUIRE);if(id==errand.done)continue;errand.fn();__atomic_store_n(&errand.done,id,__ATOMIC_RELEASE);}}
+// Waits for the last one to be finished.
+void settle(){int spins=0;while(__atomic_load_n(&errand.done,__ATOMIC_ACQUIRE)!=errand.want){__builtin_ia32_pause();if(++spins==2000){SwitchToThread();spins=0;}}}
+void send(void(*fn)()){settle();if(n<2){fn();return;}if(!errand.gate){errand.gate=CreateEventA(nullptr,0,0,nullptr);if(!errand.gate||!CreateThread(nullptr,1024*1024,runner,nullptr,0,nullptr))fail("errand");}errand.fn=fn;__atomic_add_fetch(&errand.want,1,__ATOMIC_RELEASE);SetEvent(errand.gate);}
 void init(){
  U info[20]={};GetSystemInfo(info);int cpus=(int)info[8];n=(int)clamp(option("--workers=",cpus),1,16);
  logline("Logical processors %d. Worker cap %d",cpus,n);
@@ -136,14 +166,15 @@ void parallel(int count,int g,void(*fn)(int,int)){
  int chunks=(count+g-1)/g;
  int size=chunks<n?chunks:n;
  if(size<2){fn(0,count);return;}
+ if(chunks>500000){g=count/400000+1;chunks=(count+g-1)/g;}
  if(chunks<32&&size>8)size=8;
  ++batches;blocks+=chunks;
- total=count;cursor=0;grain=g;work=fn;limit=size;
- int id=__atomic_add_fetch(&seq,1,__ATOMIC_RELEASE);
- for(int i=1;i<size;i++)SetEvent(team[i].gate);
- consume();
+ total=count;grain=g;work=fn;finished=0;__atomic_store_n(&wanted,size,__ATOMIC_RELAXED);
+ const Q id=((ticket>>40)+1)&0xffffffu;
+ __atomic_store_n(&ticket,id<<40|Q(chunks)<<pieceBits,__ATOMIC_SEQ_CST);
+ rouse(0);consume();
  double top=now();
- for(int i=1;i<size;i++){int spins=0;while(__atomic_load_n(&team[i].done,__ATOMIC_ACQUIRE)!=id){__builtin_ia32_pause();if(++spins==2000){SwitchToThread();spins=0;}}}
+ int spins=0;while(__atomic_load_n(&finished,__ATOMIC_ACQUIRE)!=chunks){__builtin_ia32_pause();if(++spins==4000){SwitchToThread();spins=0;}}
  joinWall+=now()-top;
 }
 

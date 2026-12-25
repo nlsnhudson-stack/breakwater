@@ -399,7 +399,7 @@ static void split(int row,V p,V h,int slot){
   if(inSections&&slot<0){section(row,s.p,s.h,seed);continue;}
   topple(row,s.p,s.h,slot,seed);if(slot>=0)slot=-1;
  }
- ++worldEdits;removed[row]=anchored[row]>.000001f?2:1;
+ edited(row);removed[row]=anchored[row]>.000001f?2:1;
 }
 
 #ifdef LONDON_PLUS
@@ -540,7 +540,7 @@ static bool freeFixture(int owner,int key=0){
    anchored[a.row]=mx(0,anchored[a.row]-8*volume(a.h));
    changed06(a.id);fall(a.id);
   }else{
-   ++worldEdits;dropSupport06(-2-a.row);removed[a.row]=1;anchored[a.row]=0;
+   edited(a.row);dropSupport06(-2-a.row);removed[a.row]=1;anchored[a.row]=0;
    int& id=fittings[root].body;if(id<0)id=body(a.row,false);
    attach(id,a.p,a.h,a.row);
   }

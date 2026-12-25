@@ -50,8 +50,14 @@ static bool testBox(Contact& best,const Sweep& s,int row,V centre,V half,
 // Retained pieces of a cut wall and falling storeys are real obstacles.
 // Skip fine ejecta travelling away from the incision. Build one envelope
 // per component, then use its candidates for all the probes in that group.
-static void scanPart(Contact& best,const Sweep* sweeps,int n,V low,V high){
- V c=(low+high)*.5f,h=(high-low)*.5f;
+static bool firmer(const Contact& a,const Contact& best){
+ return a.found&&(!best.found||a.t<best.t-.001f||a.incoming+mn(a.depth,.5f)>best.incoming+mn(best.depth,.5f));
+}
+struct Scan {const Sweep* sweeps;int n;V c,h;int part;};
+constexpr int scanShares=8;static Scan scans[64];static Contact scanBest[64*(scanShares+1)];
+// Share 0 takes the standing blocks and the others a stretch each of the loose.
+static void scan(const Scan& q,int share,Contact& best){
+ const Sweep* sweeps=q.sweeps;const int n=q.n;const V c=q.c,h=q.h;
  auto visit=[&](int row,V p,V half,const Phys::Basis& axes,V drift,int rigidId=0){
   const auto& src=boxes[row];V ext=axes.extent(half)+Phys::mag(drift)*.5f;
   V centre=p+drift*.5f;
@@ -61,12 +67,17 @@ static void scanPart(Contact& best,const Sweep* sweeps,int n,V low,V high){
    if(testBox(best,s,row,p,half,axes,drift,src.flags,int(src.group)))best.rigidId=rigidId;
   }
  };
- query(c,h,[&](int row){
-  const Box& box=boxes[row];
-  if(Terrain::ignore(row)||box.p.y+box.s.y*.5f<.28f)return;
-  visit(row,box.p,box.s*.5f,Phys::flat,{});
- });
- for(int i=0;i<Phys::bodies.n;i++){
+ if(!share){
+  query(c,h,[&](int row){
+   const Box& box=boxes[row];
+   if(Terrain::ignore(row)||box.p.y+box.s.y*.5f<.28f)return;
+   visit(row,box.p,box.s*.5f,Phys::flat,{});
+  });
+  return;
+ }
+ const int groups=(Phys::bodies.n+Phys::spanSize-1)/Phys::spanSize;
+ const int first=int(Q(groups)*(share-1)/scanShares)*Phys::spanSize,last=mn(int(Q(groups)*share/scanShares)*Phys::spanSize,Phys::bodies.n);
+ for(int i=first;i<last;i++){
   if(i%Phys::spanSize==0&&i/Phys::spanSize<Phys::spans.n){
    auto& group=Phys::spans[i/Phys::spanSize];
    if(!Phys::together(group.p-c,group.h+h+V{2,2,2})){i+=Phys::spanSize-1;continue;}
@@ -82,15 +93,24 @@ static void scanPart(Contact& best,const Sweep* sweeps,int n,V low,V high){
    if(Phys::together(p-c,b.r.extent(item.h)+h+Phys::mag(drift)))visit(item.src,p,item.h,b.r,drift,i+1);
   }
  }
-
+}
+static void scanPart(Contact& best,const Sweep* sweeps,int n,V low,V high){
+ const Scan q{sweeps,n,(low+high)*.5f,(high-low)*.5f,0};for(int k=0;k<=scanShares;k++)scan(q,k,best);
+}
+// All parts of an aircraft at once. What each share found is weighed in the same
+// order every time, whichever thread had it.
+static void scanParts(Contact* hit,int count){
+ const int each=scanShares+1;
+ parallel(count*each,1,[](int from,int to){for(int k=from;k<to;k++){scanBest[k]={};scan(scans[k/(scanShares+1)],k%(scanShares+1),scanBest[k]);}});
+ for(int k=0;k<count*each;k++){Contact& best=hit[scans[k/each].part];if(firmer(scanBest[k],best))best=scanBest[k];}
 }
 static void survey(Contact* hit,int owner,V before,Attitude previous,V after,Attitude next,V pivot,int only=-1){
  auto& a=currentAir();auto& m=fleet[a.model];
  // Single owner thread. Scratch storage avoids large stack frames inside
  // the unconstrained 60 Hz gameplay loop.
- static Sweep sweeps[768];int n=0,part=-1;
+ static Sweep sweeps[1024];int n=0,part=-1,begun=0,asked=0;
  V low={1.e8f,1.e8f,1.e8f},high=-low;
- auto flush=[&](){if(n)scanPart(hit[part],sweeps,n,low,high);n=0;low={1.e8f,1.e8f,1.e8f};high=-low;};
+ auto flush=[&](){if(n>begun){if(asked==64){scanParts(hit,asked);asked=0;}scans[asked++]={sweeps+begun,n-begun,(low+high)*.5f,(high-low)*.5f,part};}begun=n;low={1.e8f,1.e8f,1.e8f};high=-low;};
  // The authored wreck uses the original contact set once a spar has
  // yielded. Keep the fully interpolated leading edge for intact flight.
  bool sparse=(a.crashed||owner)&&owner<6;
@@ -118,7 +138,7 @@ static void survey(Contact* hit,int owner,V before,Attitude previous,V after,Att
   float r=wingRadius[a.model];V c=(before+after)*.5f,h=Phys::mag(after-before)*.5f+V{r,r,r};
   sweeps[n++]={before,after-before,c,h,pivot,r};low=c-h;high=c+h;part=0;
  }
- flush();
+ flush();if(asked)scanParts(hit,asked);
 }
 static V limit(V v,float speed){
  float length=len(v);return length>speed?v*(speed/length):v;

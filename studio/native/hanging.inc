@@ -21,7 +21,9 @@ static int* heads;
 static int owner,stage,at,from,loosened,passes;
 static float bed;static bool stale;
 static int waiting(){return jobs.n+(owner!=0);}
-static void reset(){jobs.n=items.n=entries.n=open.n=0;owner=stage=at=loosened=passes=0;stale=false;}
+static bool finished,away;
+static void rejoin(){if(away){Jobs::settle();away=false;}}
+static void reset(){rejoin();jobs.n=items.n=entries.n=open.n=0;owner=stage=at=loosened=passes=0;stale=false;}
 static void touch(int id){
  if(!mapMode||!building(id))return;
  if(id==owner)stale=true;
@@ -114,7 +116,7 @@ static void fall(){
  heaps();grain=1;
  for(int i=0;i<items.n;i++)if(lost(items[i])){
   auto& q=items[i];int id=q.id;
-  if(id<0){dropSupport06(-2-q.row);anchored[q.row]=0;++worldEdits;removed[q.row]=1;}
+  if(id<0){dropSupport06(-2-q.row);anchored[q.row]=0;edited(q.row);removed[q.row]=1;}
   else{if(!bodies[id].pinned)continue;anchored[q.row]=mx(0,anchored[q.row]-q.bulk);changed06(id);}
   topple(q.row,id<0?boxes[q.row].p:q.p,id<0?boxes[q.row].s*.5f:q.h,id,mix(q.row*211u+i*37u));++loosened;
  }
@@ -124,21 +126,25 @@ static void fall(){
  if(going>3000)invalidate();
  updateCounts();
 }
+// The walk touches nothing but its own lists, so it goes on beside the rest of
+// the tick. What it found is only looked at in the next one.
+static void send(){finished=false;away=true;Jobs::send([]{finished=walk(stage==1,budget);});}
 static void step(){
+ rejoin();
  if(!owner){
   for(int i=0;i<jobs.n;i++)if(jobs[i].due<=frame){owner=jobs[i].owner;jobs[i]=jobs[--jobs.n];stage=0;stale=false;break;}
   if(!owner)return;
  }
  // Hit again meanwhile: it has been put back in the queue.
  if(stale){owner=0;stale=false;return;}
- if(stage==0){gather(owner);sow(true);stage=1;return;}
- if(stage==1){if(walk(true,budget)){sow(false);stage=2;}return;}
- if(stage==2){if(walk(false,budget))stage=3;return;}
+ if(stage==0){gather(owner);sow(true);stage=1;send();return;}
+ if(stage==1){if(finished){sow(false);stage=2;}send();return;}
+ if(stage==2&&!finished){send();return;}
  const int id=owner;++passes;fall();stale=false;owner=0;(void)id;
 }
 // For the checks: how many pieces of a building hang in the air just now.
 static int count(int id){
- const int was=owner;owner=id;gather(id);sow(true);while(!walk(true,1<<30));sow(false);while(!walk(false,1<<30));const int n=drop();int told=0;
+ rejoin();const int was=owner;owner=id;gather(id);sow(true);while(!walk(true,1<<30));sow(false);while(!walk(false,1<<30));const int n=drop();int told=0;
  for(int i=0;i<items.n&&told<8;i++)if(lost(items[i])){++told;auto& a=items[i];logline("HANGING row=%d pin=%d mat=%d at %.2f %.2f %.2f half %.2f %.2f %.2f state=%d",a.row,a.id,int(a.mat),a.p.x,a.p.y,a.p.z,a.h.x,a.h.y,a.h.z,int(a.state));}
  logline("HANGING owner=%d pieces=%d adrift=%d dropped=%d passes=%d",id,items.n,n,loosened,passes);owner=was;stale=was;return n;
 }

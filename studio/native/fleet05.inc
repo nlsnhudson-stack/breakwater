@@ -229,13 +229,29 @@ void renderAircraft(bool shadow){
 }
 static bool closeTo(State& a,V p,float r){
  if(!a.exists)return false;
+ if(const Hulk* w=known(a)){
+  auto meets=[&](const V& lo,const V& hi){return p.x+r>=lo.x&&p.x-r<=hi.x&&p.y+r>=lo.y&&p.y-r<=hi.y&&p.z+r>=lo.z&&p.z-r<=hi.z;};
+  if(!meets(w->low,w->high))return false;
+  // Parts lie far apart: near one of them, not just somewhere in between.
+  for(int k=0;k<(w->n+7)>>3;k++)if(meets(w->lo[k],w->hi[k]))return true;
+  for(int j=0;j<a.looseCount;j++)if(len(a.fittings[j].body.p-p)<r+1)return true;
+  return false;
+ }
  if(len(a.p-p)<r+mx(length(a.model),span(a.model)))return true;
  if(a.breaks)for(auto& d:a.piece)if(d.away&&len(d.p-p)<r+length(a.model))return true;
  for(int j=0;j<a.looseCount;j++)if(len(a.fittings[j].body.p-p)<r+1)return true;
  return false;
 }
+// Work out where every wreck lies, before many ask at once.
+static void placeWrecks(){
+ placed06=true;
+ for(int i=0;i<totalPlanes();i++){auto& a=at(i);if(!a.exists||!a.crashed)continue;if(a.pilot&&hulks)for(int k=0;k<64;k++)if(hulks[k].of==&a)hulks[k].tick=-1;Bind use(a);hulk();}
+}
+static void leaveWrecks(){placed06=false;}
+// An aircraft that has not been placed: only one may ask about it at a time.
+static bool planeBeside(V p,float r){for(int i=0;i<totalPlanes();i++)if(!known(at(i))&&closeTo(at(i),p,r))return true;return false;}
 bool wreckOverlap(V p,V h){
- for(int i=0;i<totalPlanes();i++){auto& a=at(i);if(!closeTo(a,p,len(h)))continue;Bind use(a);if(bodyOverlap(p,h))return true;}
+ for(int i=0;i<totalPlanes();i++){auto& a=at(i);if(closeTo(a,p,len(h))&&bodyOverlap(a,p,h))return true;}
  return false;
 }
 float wreckFloor(V p,float down){

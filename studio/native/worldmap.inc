@@ -188,6 +188,68 @@ static const Turned& turnPart(U part,U turn){
  }
  v.roof=caps;v.src=out;return v;
 }
+// From far off the panels of a wall are too small to draw, but not the floors
+// behind them, and a tower would look like a stack of trays. So every storey has
+// a plain block just inside its walls, in their colour. It is only drawn from
+// far off, where windows are solid, and never in a building that is broken.
+struct Backing {int row;V p,h;U rgb,coat;};
+struct Backings {Backing* all;int n;};
+static Backings* backings;
+static void backPart(int part){
+ const auto& t=parts[part];if(!t.owners||t.rows<12)return;
+ const Box* src=(const Box*)(data+t.offset);const int* key=(const int*)((const U*)(src+t.rows)+t.rows);const int rows=int(t.rows);
+ int floors=0;for(int k=0;k<rows;k++)floors+=src[k].s.x*src[k].s.z>=20&&src[k].s.y<.95f;if(!floors)return;
+ int* slab=make<int>(floors);int* wall=make<int>(rows);Backing* out=make<Backing>(floors);int n=0,walls=0,made=0;
+ for(int k=0;k<rows;k++){
+  const Box& b=src[k];if(b.flags&(16384|2048|1024))continue;
+  if(b.s.x*b.s.z>=20&&b.s.y<.95f)slab[n++]=k;
+  else if(b.s.y>.25f&&mn(b.s.x,b.s.z)<1.2f&&!(key[k]&indoorBit))wall[walls++]=k;
+ }
+ for(int i=0;i<n;i++){
+  const Box& f=src[slab[i]];const float bottom=f.p.y-.5f*f.s.y;float low=-1e9f;
+  for(int j=0;j<n;j++){
+   const Box& g=src[slab[j]];const float top=g.p.y+.5f*g.s.y;if(top>bottom-1.6f||top<=low||g.group!=f.group&&g.group/100!=f.group/100)continue;
+   const float x=mn(f.p.x+.5f*f.s.x,g.p.x+.5f*g.s.x)-mx(f.p.x-.5f*f.s.x,g.p.x-.5f*g.s.x),z=mn(f.p.z+.5f*f.s.z,g.p.z+.5f*g.s.z)-mx(f.p.z-.5f*f.s.z,g.p.z-.5f*g.s.z);
+   if(x>0&&z>0&&x*z>.25f*f.s.x*f.s.z)low=top;
+  }
+  const float tall=bottom-low;if(tall>8)continue;
+  // The walls round its edge: how much of it they close, their colour, and how
+  // far in they reach on each side.
+  float in[4]={.1f,.1f,.1f,.1f},closed=0,sum=0,tone[3]={},share[8]={};
+  for(int w=0;w<walls;w++){
+   const Box& b=src[wall[w]];if(b.group/100!=f.group/100)continue;const float up=mn(bottom,b.p.y+.5f*b.s.y)-mx(low,b.p.y-.5f*b.s.y);if(up<=.05f)continue;
+   for(int axis=0;axis<2;axis++){
+    const float thin=axis?b.s.z:b.s.x,wide=axis?b.s.x:b.s.z;if(thin>=1.2f||thin>wide*1.3f)continue;
+    const float at=axis?b.p.z-f.p.z:b.p.x-f.p.x,edge=.5f*(axis?f.s.z:f.s.x),along=mn(axis?f.p.x+.5f*f.s.x:f.p.z+.5f*f.s.z,axis?b.p.x+.5f*wide:b.p.z+.5f*wide)-mx(axis?f.p.x-.5f*f.s.x:f.p.z-.5f*f.s.z,axis?b.p.x-.5f*wide:b.p.z-.5f*wide);
+    if(along<=.02f||ab(ab(at)-edge)>1.6f)continue;
+    const int side=axis*2+(at>0);in[side]=mx(in[side],edge-ab(at)+.5f*thin+.08f);
+    const float area=along*up;closed+=area;sum+=area;for(int c=0;c<3;c++)tone[c]+=area*float((b.rgb>>(16-8*c))&255);share[(U(key[wall[w]])>>27)&7u]+=area;
+   }
+  }
+  if(closed<.3f*tall*2*(f.s.x+f.s.z)||sum<=0)continue;
+  const float x0=f.p.x-.5f*f.s.x+in[0],x1=f.p.x+.5f*f.s.x-in[1],z0=f.p.z-.5f*f.s.z+in[2],z1=f.p.z+.5f*f.s.z-in[3];if(x1-x0<1.5f||z1-z0<1.5f)continue;
+  int most=0;for(int c=1;c<8;c++)if(share[c]>share[most])most=c;U rgb=0;for(int c=0;c<3;c++)rgb=rgb<<8|U(clamp(tone[c]/sum,0,255));
+  out[made++]={slab[i],{.5f*(x0+x1),.5f*(low+bottom),.5f*(z0+z1)},{.5f*(x1-x0),.5f*tall+.02f,.5f*(z1-z0)},rgb,U(most)};
+ }
+ dealloc(slab);dealloc(wall);
+ if(!made){dealloc(out);return;}
+ Backing* keep=make<Backing>(made);memcpy(keep,out,sizeof(Backing)*size_t(made));dealloc(out);backings[part]={keep,made};
+}
+static void backAll(){
+ const double t=now();backings=make<Backings>(int(head.parts));parallel(int(head.parts),64,[](int a,int b){for(int k=a;k<b;k++)backPart(k);});
+ int n=0;for(U k=0;k<head.parts;k++)n+=backings[k].n;logline("WORLD backings=%d ms=%.1f",n,1000*(now()-t));
+}
+static const Backing* backing(const Copies::Copy& c,int k){
+ if(!c.add||!backings)return nullptr;const auto& all=backings[places[int(&c-Copies::list)-1].part];
+ int a=0,b=all.n;while(a<b){const int m=(a+b)/2;if(all.all[m].row<k)a=m+1;else b=m;}
+ return a<all.n&&all.all[a].row==k?all.all+a:nullptr;
+}
+static bool backed(int row){const auto& c=Copies::of(row);return backing(c,row-c.first);}
+static Draw backingOf(int row){
+ const auto& c=Copies::of(row);const auto& q=*backing(c,row-c.first);const U turn=places[int(&c-Copies::list)-1].owner>>30;
+ V p=turn?turned(q.p,turn):q.p,h=q.h;if(turn&1){const float w=h.x;h.x=h.z;h.z=w;}
+ return {p+c.move,h,(c.coat&&q.coat?Copies::wear(q.rgb,q.coat,c.coat,false):q.rgb)&0xffffffu,0,0,0};
+}
 static void expand(int first){
  Doors::adopt(int(head.doors),int(head.pairs),first,int(head.rows));
  static Box empty[blank];for(auto& b:empty)b={{0,-900,0},{.01f,.01f,.01f},0,0,16384};
@@ -215,7 +277,7 @@ static void expand(int first){
  }
  const int total=first+row;Copies::hint=make<U>((total>>6)+2);
  for(int i=0;i<Copies::n;i++){const auto& c=Copies::list[i];for(int h=(c.first+63)>>6;h<<6<c.first+c.rows;h++)Copies::hint[h]=U(i);}
- Doors::finish();
+ Doors::finish();backAll();
  logline("WORLD name=%s rows=%u buildings=%u different=%u lanes=%u file=%u",head.name,head.rows,head.places,head.parts,head.lanes,size);
 }
 }
