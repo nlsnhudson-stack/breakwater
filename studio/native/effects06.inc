@@ -52,9 +52,9 @@ void main(){
    p+=impulse*drag;p.y-=4.9*gone*gone;p.y=max(p.y,event.y-1.);
    p+=vec3(windState.x,.35,windState.y)*stay*.5+(vec3(hash(key+9.),hash(key+5.),hash(key+7.))-.5)*(.10+.55*stay)*power;
    style=9;float hot=exp(-3.2*stay)*(1.-smoothstep(.5,1.5,age));
-   float width=power*(.16+.75*sqrt(stay+.004));
-   extent=vec2(width);spin=theta+age*(.5-b);
-   tone=vec4(base*(.55+.4*b),(j==0?1.:.62)*(1.-smoothstep(.55,1.9,stay))*(1.-smoothstep(1.5,2.9,age)));
+   float width=power*(.20+1.25*sqrt(stay+.004));
+   extent=vec2(width*(.8+.5*a),width*(.7+.5*b));spin=theta+age*(.5-b);
+   tone=vec4(base*(.55+.4*b),(j==0?1.:.62*exp(-1.9*stay))*(1.-smoothstep(.45,1.8,stay))*(1.-smoothstep(1.5,2.9,age)));
    life=vec2(age,c);soft=vec4(0.,0.,0.,hot);
   }else if(kind==2u){
    // A ball of fire. It bursts out, rolls over, and goes to soot as it climbs.

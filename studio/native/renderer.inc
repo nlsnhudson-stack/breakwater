@@ -3294,6 +3294,16 @@ static void renderBursts(Camera cam,float t,int width,int height){
   }else if(age<1.22f+3.4f*b.strength)seen[CAP-1-smoke++]=b; // dust lingers to mask falling chunks/rubble swap
  }
  visibleBursts=live+smoke+fires+clouds+flung;
+ // Clouds are laid over one another from the far ones to the near, by where
+ // each has drifted to. Otherwise dust inside a building shows through the
+ // smoke that hangs in front of it.
+ if(mapMode&&clouds>1){
+  static float deep[cloudMost];static short order[cloudMost];static Burst laid[cloudMost];
+  for(int i=0;i<clouds;i++){const Burst& b=great[i];const float push=(1-__builtin_expf(-1.15f*(t-b.birth)))/1.15f;deep[i]=dot(b.p+b.velocity*push-cam.eye,cam.dir);order[i]=short(i);}
+  for(int gap=clouds/2;gap;gap/=2)for(int i=gap;i<clouds;i++){const short k=order[i];int j=i;for(;j>=gap&&deep[order[j-gap]]<deep[k];j-=gap)order[j]=order[j-gap];order[j]=k;}
+  for(int i=0;i<clouds;i++)laid[i]=great[order[i]];
+  memcpy(great,laid,sizeof(Burst)*size_t(clouds));
+ }
  dustN=0;
  for(int i=0;i<clouds;i++){
   const Burst& b=great[i];if((b.mat&255u)==2u)continue;const float age=t-b.birth,w=b.strength,whole=cloudLife(w)*.95f;if(age<.12f||age>whole)continue;
