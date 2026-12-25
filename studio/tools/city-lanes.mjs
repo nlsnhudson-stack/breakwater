@@ -18,7 +18,15 @@ export const lanes=[
  {name:'Sloane Row',pts:[[-600,-120],[-470,-120]],in:[-592.4,-172.4,-477.6,-67.6],list:[town],seed:10},
  {name:'Cheyne Walk',pts:[[-600,-240],[-470,-240]],in:[-592.4,-292.4,-477.6,-187.6],list:[town,mews],seed:11},
  {name:'Tower Walk',pts:[[300,240],[430,240]],in:[307.6,187.6,422.4,292.4],list:[mews,old],seed:12},
- {name:'Millbank Row',pts:[[-600,472],[-470,472]],in:[-592.4,427.6,-477.6,522.4],list:[old],seed:13}
+ {name:'Millbank Row',pts:[[-600,472],[-470,472]],in:[-592.4,427.6,-477.6,522.4],list:[old],seed:13},
+ {name:'Lambs Conduit',pts:[[-327,-760],[-324,-715],[-330,-655],[-327,-600]],in:[-372.4,-752.4,-286,-607.6],list:[town,old],seed:14},
+ {name:'Rugby Street',pts:[[-243,-760],[-246,-705],[-240,-645],[-243,-600]],in:[-285,-752.4,-197.6,-607.6],list:[old,mews],seed:15},
+ {name:'Torrington Place',pts:[[400,-706],[450,-700],[500,-709],[572,-704]],in:[407.6,-752.4,592.4,-607.6],list:[K.villas,K.town,K.terrace],seed:16},
+ {name:'Winter Lane',pts:[[-810,-760],[-813,-712],[-806,-655],[-810,-600]],in:[-872.4,-752.4,-747.6,-607.6],list:[K.terrace,K.rows],seed:17},
+ {name:'Eaton Place',pts:[[-810,-180],[-810,-60]],in:[-872.4,-172.4,-747.6,-67.6],list:[town],seed:18},
+ {name:'Wapping Lane',pts:[[600,-383],[650,-379],[700,-386],[750,-380],[800,-383]],in:[607.6,-452.4,792.4,-307.6],list:[K.terrace,K.rows,K.council],seed:19},
+ {name:'Playhouse Yard',pts:[[-330,472],[-165,472]],in:[-322.4,427.6,-172.4,522.4],list:[old,town],seed:20},
+ {name:'Morley Street',pts:[[220,912],[280,915],[340,908],[390,913],[440,912]],in:[227.6,827.6,432.4,952.4],list:[old,K.terrace,K.rows],seed:21}
 ]
 const lane=n=>{const l=lanes.find(l=>l.name===n);if(!l)throw Error('No lane called '+n);return l}
 // The way through one side of a block, for the list of what stands there.
