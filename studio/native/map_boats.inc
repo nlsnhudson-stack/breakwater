@@ -87,7 +87,7 @@ static bool ashore(){
 static void takeWheel(){auto& a=fleet.seat;OnDeck::motion[0]={};a.walk={};a.offset=0;a.pitch=-.072f;follow();notice("At the wheel    /    F or Triangle to walk about");}
 static void leaveWheel(){
  int j=pilot();Walker w={};
- if(bridgeLanding(j,w)||recoverFooting(j,w)){fleet.seat.walk=w;throttle=rudder=0;brake=false;follow();notice("On deck    /    F or Triangle by the wheel to steer");}
+ if(bridgeLanding(j,w)||recoverFooting(j,w)){w.yaw=0;w.pitch=-.12f;fleet.seat.walk=w;throttle=rudder=0;brake=false;follow();notice("On deck    /    F or Triangle by the wheel to steer");}
  else if(!Swim::overboard(j))depart(true);
 }
 // F, V and Triangle. True when one of them was pressed.
