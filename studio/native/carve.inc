@@ -280,7 +280,8 @@ static void crumble(V p,V h,int m,int mode,float target,U seed,bool street,int d
  else if(m==6){
   limit=limit*.55f;setAxis(limit,majorAxis(h),target*1.45f);
  }
- if(street)limit=least(limit,{2.12f,2.12f,2.12f});
+ if(mapMode&&mode!=1&&(m==4||m==6)){limit=V{target,target,target}*(m==4?.6f:.55f);setAxis(limit,majorAxis(h),target*Materials::ways(m).grain);}
+ if(street)limit=least(limit,{2.12f,2.12f,mapMode&&m==4?3.2f:2.12f});
  V ratio={2*h.x/limit.x,2*h.y/limit.y,2*h.z/limit.z};int axis=majorAxis(ratio);
  if(depth>=16||longest(ratio)<=1.f||loose.n>4096){loose.add({p,h,true});return;}
  float f=mode==1?.5f:.35f+.30f*noise(seed+depth*163u);
@@ -357,6 +358,28 @@ static void releaseChip(int id,const Impact& a,int row){
  const bool sawn=dot(a.flying,a.flying)>1;V direction=norm(sawn?a.flying:a.v),depart=norm(b.p-a.p),side=norm(cross(direction,ab(direction.y)<.96f?V{0,1,0}:V{0,0,1}));
  float speed=len(a.v),spark=noise(seed),spread=noise(seed+1);
  V tumble{(noise(seed+4)-.5f)*5,1+3*spread,(noise(seed+5)-.5f)*5};
+ if(mapMode&&a.mode!=1&&!sawn){
+  // One law for everything that breaks something. What strikes brings its way,
+  // its speed and its size, and the material answers in its own manner. Pressure
+  // throws outwards from where it was let off. What flies carries pieces along
+  // with it, and as it goes in the skin of the wall bursts back past it.
+  const auto& way=Materials::ways(b.material);const float heavy=way.fling/(1+.16f*b.mass),big=clamp(__builtin_sqrtf(a.r/2.6f),.45f,1.7f);V go{};
+  const int d=minorAxis(boxes[row].s);const V face=flat.col(d);
+  if(a.mode==2){
+   go=depart*((4+12*spark)*a.energy*big);const float out=dot(go,face),sign=dot(face,direction)>0?-1.f:1.f;
+   // Pressure finds the open side: a wall goes away from it, not along it.
+   if(ab(out)<3.6f*big)go+=face*((noise(seed+8)<.66f?-sign:sign)*(3.6f+1.8f*spark)*big-out);
+   go.y=mx(go.y,-.35f*ab(go.y))+(1.2f+2.6f*spread)*big;
+  }else{
+   const float carry=clamp(speed*.2f,1.2f,32.f);const float front=dot(a.p-b.p,direction);
+   const V fan=depart-direction*dot(depart,direction);
+   if(front>-.1f*a.r&&speed>12&&noise(seed+8)<.42f)go=direction*(-carry*(.22f+.38f*spark))+fan*(carry*(.35f+.4f*spread))+V{0,carry*.10f,0};
+   else go=direction*(carry*(.5f+.95f*spark))+fan*(carry*(.16f+.28f*spread));
+  }
+  b.v+=(go+tumble*.6f)*heavy;const float turn=way.tumble/(1+.3f*b.mass);
+  b.spinPitch+=(noise(seed+6)-.5f)*8.f*turn;b.spin+=(noise(seed+3)-.5f)*9.f*turn;b.roll+=(noise(seed+2)-.5f)*10.f*turn;
+  b.chip=true;b.freeAt=.085f;return;
+ }
  if(sawn){
   b.v+=direction*(12+26*spark)+V{0,(spread-.35f)*9,0}+tumble;
  }else if(a.mode==4){

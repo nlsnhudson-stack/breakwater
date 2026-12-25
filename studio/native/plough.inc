@@ -24,7 +24,7 @@ static float tip(int id){
 static void fuel(State& a,V at,V aim){
  if(a.budget<0||a.startSpeed<speed(a.model)*.3f)return;
  a.budget=-1;const float r=clamp(1.6f+span(a.model)*.072f,2.4f,6.2f);
- execute({simTick,0,at,-aim,r,.85f,2},true);Arsenal::fireball(at,aim,r*1.25f);
+ Arsenal::explode(at,-aim,r*1.12f,-1); // the same blast as any other, by its size
 }
 // What is left of the fuel. Fire rolls out of both wing roots for a second or
 // two, then black smoke stands over the wreck for ten.
@@ -36,6 +36,17 @@ static void burn(const State& a){
  if(t<130){const float hot=1-t/150.f;puff({p,mn(1,(.5f+.5f*hot)*big),0xff7a22,PuffVisualOnly|524288u|3u,away*(.6f+hot)});if(t%12==0)puff({p+q.z*r,.7f*big,0xffb45a,PuffVisualOnly|4u,away});}
  if(t%9==0||t%23==0)puff({p+V{0,r,0},mn(1,.95f*big),0x2b2825,PuffVisualOnly|1048576u|1u,{away.x*.3f,4.5f+3*noise(key+6),away.z*.3f}});
 }
+// Dust and splinters bursting from a wall that something goes through: thrown
+// back out round the hole as it goes in, and on ahead of it as it comes out.
+static void burst(V p,V way,V aim,float r,float v){
+ using Phys::noise;const U key=Phys::mix(U(simTick)*31u+U(fl(p.x*7)));const V side=norm(cross(aim,V{0,1,0})),up=cross(side,aim);
+ const float big=clamp(.35f+r*.20f,.4f,1.25f),fast=clamp(v*.22f,5,26);const int n=int(clamp(3+r*1.5f,4,9));
+ for(int i=0;i<n;i++){
+  const float t=6.2831853f*(i+noise(key+i))/n;const V out=side*cosf(t)+up*sinf(t);
+  puff({p+out*(r*.8f),big*(.6f+.5f*noise(key+i*3+1)),0x958b7c,PuffVisualOnly|1048576u|3u,way*(fast*(.5f+.7f*noise(key+i*3+2)))+out*(fast*.38f)+V{0,.6f,0}});
+ }
+ for(int i=0;i<4;i++)puff({p+side*(r*(noise(key+40+i)*2-1)),clamp(.4f+.1f*r,.4f,.9f),i&1?0xaadceau:0xa79f92u,PuffVisualOnly|(i&1?5u:0u),way*(fast*.8f)+up*(3*noise(key+50+i))});
+}
 static bool nose(State& a,V before,V& next){
  float v=len(a.v);if(v<slowest||a.grounded)return false;
  auto q=a.orient();V aim=a.v/v;if(dot(aim,-q.z)<.8f)return false;
@@ -44,9 +55,10 @@ static bool nose(State& a,V before,V& next){
  for(int i=0;i<n&&v>=slowest;i++){
   const float leg=v/60/n;done+=leg;V at=from+aim*(done+r*.2f);
   if(!Phys::Patch::occluded(at,a.crashed?r*.95f:r*.8f))continue;
-  if(!a.crashed){crash(at,false,false);a.carrying=2;}
+  const bool enters=a.carrying!=2||a.age-a.lastContact>4;if(!a.crashed){crash(at,false,false);a.carrying=2;}
   ++a.cutCount;int got=execute({simTick,0,at,a.v,r,clamp(.25f+.5f*v/speed(a.model),.25f,.9f),0},true);
   if(!got||Phys::lastDamage.rows<=0)continue;
+  if(enters)burst(at-aim*(r*1.2f),-aim,aim,r,v);
   any=true;a.impacts+=got;++a.perforations;a.lastContact=a.age;a.carrying=2;
   const float mass=massFor(0),cut=3.1416f*r*r*leg,kept=give(a,v,Phys::lastDamage.lostMass/mx(.1f,cut)),load=Phys::lastDamage.lostMass*tonne*kept,slower=v*mass/(mass+load);
   a.bored+=leg;tunnelMass+=Phys::lastDamage.lostMass;tunnelSize+=cut;
@@ -55,6 +67,7 @@ static bool nose(State& a,V before,V& next){
  }
  if(any||under(a))next=before+aim*done;
  // Out through the far side, with the fire behind it.
+ if(!any&&under(a)&&a.age-a.lastContact==2)burst(from+aim*r,aim,aim,r,v);
  if(!any&&under(a)&&a.age-a.lastContact==3&&a.budget<0&&v>16)Arsenal::fireball(from-aim*r,-aim,r*1.5f);
  return any||under(a);
 }

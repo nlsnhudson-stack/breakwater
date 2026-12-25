@@ -1,6 +1,6 @@
 // The two seat slots remain stable. A replacement transfers ownership of the
 // complete old airframe to a bounded pool with the same simulation and draw path.
-constexpr int planes=Airline::n+2,retained=16,capacity06=planes+retained;
+constexpr int planes=Airline::n+2,retained=16,capacity06=planes+retained;static_assert(capacity06<=mostPlanes);
 struct Origin {
  User player;int valid,mode,vehicle;
  V velocity;float bank;

@@ -9,6 +9,9 @@ flat out vec2 life;
 flat out int style;
 flat out vec2 turned;
 flat out vec4 soft;
+// Smoke thins as one comes up to it, by how far off it is and not by where one
+// looks. Only what is level with the eye itself is kept from filling the view.
+float beside(vec3 p,float from,float to){vec3 d=p-eye;return smoothstep(from,to,length(d))*smoothstep(.15,.6+to*.12,dot(d,aim));}
 void main(){
  const int corners[6]=int[6](0,1,2,2,1,3);
  int k=corners[gl_VertexID%6],j=gl_VertexID/6;
@@ -64,7 +67,7 @@ void main(){
    p.y+=(1.6+1.7*power)*(age-(1.-exp(-1.6*age))/1.6)+width*.25;
    p.xz+=windState.xy*age*.25;
    spin=theta+age*(1.1-2.2*c)*exp(-.8*age);extent=vec2(width,width*(.86+.2*b));
-   float near=smoothstep(.5,2.+width*.6,dot(p-eye,aim));
+   float near=beside(p,.5,2.+width*.6);
    tone=vec4(base*(.8+.4*b),smoothstep(0.,.03,age)*(1.-smoothstep(.45,1.,t))*near);
    life=vec2(age,c);soft=vec4(0.,0.,0.,exp(-(1.9-.5*min(power,1.6))*age)*(1.-.25*b));
   }else{
@@ -81,7 +84,7 @@ void main(){
   spin=theta+age*(.13-.26*c);
   extent=vec2(width,width*(.78+.2*a));
   if(skirt){extent*=vec2(1.,.62);spin=(a-.5)*.7;p.y-=width*.16;}
-  float near=smoothstep(.6,2.5+width*.7,dot(p-eye,aim));
+  float near=beside(p,.6,2.5+width*.7);
   vec3 color=mix(vec3(.405,.360,.305),base,.24)*(.84+.24*b);
   // The black column a blast leaves: it climbs on its own heat and leans away.
   bool column=kind==1u;
@@ -116,7 +119,7 @@ void main(){
    spin=(a-.5)*1.7+age*(b-.5)*1.68;
    extent=width*vec2(1.08,.91+.31*c);
    float fade=smoothstep(.022,.24,age)*(1.-smoothstep(.16,1.,t));
-   fade*=smoothstep(.12,1.+width*.52,dot(p-eye,aim));
+   fade*=beside(p,.12,1.+width*.52);
    vec3 shade=timber?vec3(.115,.096,.081):vec3(.033,.032,.034);
    if(cold)shade=base.r>.5?vec3(.14,.142,.153):base*1.51;
    vec3 coal=mix(shade,vec3(.19,.19,.20),t*t);
@@ -211,7 +214,7 @@ void main(){
   if(roller)color=mix(color,vec3(.59,.51,.43),.28);
   if(mortar)color=mix(color,vec3(.47,.407,.322),.37);
   if(soot)color=mix(color,base,.65);
-  float close=smoothstep(.4,2.2+size*.45,dot(p-eye,aim));
+  float close=beside(p,.4,2.2+size*.45);
   tone=vec4(color,(low?.2:.3)*fade*(.26+power)*(roller?1.91:pane?.25:soot?1.27:1.)*close);
   if(mortar)tone.a*=roller?.84:.68;
  }else{

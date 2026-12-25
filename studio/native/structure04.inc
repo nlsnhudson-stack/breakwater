@@ -28,6 +28,10 @@ static Pool<int> queue;
 // perimeter vents, with launch times derived from the same release wave.
 struct Jet06 {int tick;V p,velocity;float power;};
 static Pool<Jet06> jets06;
+// Where something burnt in the last second or so.
+struct Burn {V p;float r;int tick;};static Burn burns[12];static int burnAt;
+static void scorch(V p,float r){burns[burnAt]={p,r,frame};burnAt=(burnAt+1)%12;}
+static bool burnt(V p){for(auto& b:burns)if(b.r>0&&frame>=b.tick&&frame-b.tick<75&&dot(p-b.p,p-b.p)<b.r*b.r*7+b.r*(frame-b.tick)*.6f)return true;return false;}
 static void exhaust06(){
  int keep=0;
  for(int i=0;i<jets06.n;i++){
@@ -570,6 +574,7 @@ static void resetStructure(){
  for(int& t:known)t=0;
  for(auto& b:batches)b.wave=0;
  buildings.n=floors.n=posts.n=queue.n=tests.n=work.n=panels.n=piecesOut.n=0;
+ for(auto& b:burns)b={};
  jets06.n=0;inspections=waves=plates=teeth=lanes=shards=0;
 }
 int queuedStructure(){return Structure::queue.n+StreetBreak::pendingCount();}

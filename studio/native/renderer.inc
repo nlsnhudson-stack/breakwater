@@ -3231,6 +3231,26 @@ static void constants(Camera c,int w,int h,float clock,const Draw*list,int count
  lighting=data;upload(true);
 }
 static float cloudLife(float w){return 4.6f+3.6f*mn(w,1.15f)+3.6f*mx(0,w-1.15f);}
+// There are only ever as many great clouds as can be drawn at once, so none is
+// ever left out because of where one looks. One born inside another that is as
+// young adds to it. When all places are taken, thick smoke needs no more and the
+// thinnest gives way.
+constexpr int cloudMost=420;
+static bool great(U mat){return (mat&1048576u)&&(mat&255u)!=4u;}
+static bool gathered(const Puff& p,float clock){
+ if(!great(p.mat))return false;const float w=clamp(p.strength,.1f,3.4f),reach=.9f+1.5f*w;int n=0,near=0,oldest=-1;float gone=0;
+ for(int i=0;i<used;i++){
+  auto& b=history[i];if(!great(b.mat))continue;++n;const float age=clock-b.birth,part=age/cloudLife(b.strength);
+  if(part>gone){gone=part;oldest=i;}
+  if((b.mat&255u)!=(p.mat&255u))continue;const V d=b.p-p.p;const float far=dot(d,d);
+  if(age<.3f&&far<reach*reach*.3f&&dot(b.velocity-p.velocity,b.velocity-p.velocity)<30){b.strength=mn(3.4f,__builtin_sqrtf(b.strength*b.strength+w*w*.55f));return true;}
+  if(age<2.2f&&far<reach*reach*2.2f)near+=b.strength>w*.6f;
+ }
+ if(near>=6&&n>cloudMost/3)return true;
+ if(n<cloudMost)return false;
+ if(near>=2||gone<.45f)return true;
+ history[oldest]=history[--used];return false;
+}
 static void impacts(Puff* next,int n,float clock){
  if(clock<previous)used=0;
  previous=clock;
@@ -3250,7 +3270,7 @@ static void impacts(Puff* next,int n,float clock){
  }
  used=kept;
  for(int i=n-accept;i<n;i++){
-  const Puff& p=next[i];
+  const Puff& p=next[i];if(mapMode&&gathered(p,clock))continue;
   history[used++]={p.p,clamp(p.strength,.1f,p.mat&1048576u?3.4f:1.f),p.rgb,p.mat,clock,float((++seed)&8191),p.velocity};
  }
 }
@@ -3261,16 +3281,16 @@ static V dustAt[16],dustShape[16];static int dustN;
 // Coarse per-eye culling on the CPU. The view-independent event ring is
 // retained for the other camera. Expired chips cost only two dust quads.
 static void renderBursts(Camera cam,float t,int width,int height){
- static Burst great[240],thrown[96];sparks=tongues=0;int flung=0;
+ static Burst great[cloudMost],thrown[96];sparks=tongues=0;int flung=0;
  int fires=0,clouds=0;
  int live=0,smoke=0;activeFlakes=0;
  float tx=cam.aspect*cam.tanHalfY,ty=cam.tanHalfY;
  for(int i=0;i<used;i++){
   const Burst& b=history[i];V delta=b.p-cam.eye;
-  float z=dot(cam.dir,delta),pad=(b.mat&1048576u?24.f:15.f)+11.f*b.strength;
+  float z=dot(cam.dir,delta),pad=(b.mat&1048576u?16.f+15.f*b.strength:15.f+11.f*b.strength)+len(b.velocity)*(b.mat&1048576u?1.35f:.4f);
   if(z<-pad||ab(dot(delta,cam.right))>tx*z+pad*(1.f+tx)||ab(dot(delta,cam.up))>ty*z+pad*(1.f+ty))continue;
   float age=t-b.birth;
-  if(b.mat&1048576u){if((b.mat&255u)==4u){if(flung<96&&age<3)thrown[flung++]=b;}else if(clouds<240)great[clouds++]=b;continue;}
+  if(b.mat&1048576u){if((b.mat&255u)==4u){if(flung<96&&age<3)thrown[flung++]=b;}else if(clouds<cloudMost)great[clouds++]=b;continue;}
   if(b.mat&524288u){
    // 1 smoke billow + glow + 10 hot tongues + 10 independent sparks.
    // Skip expired fire geometry, allowing the smoke to finish dissipating.
@@ -3306,7 +3326,7 @@ static void renderBursts(Camera cam,float t,int width,int height){
  ActiveTexture(T0+2);BindTexture(TEX,zTex);ActiveTexture(T0);
  Enable(BLEND);BlendFunc(0x0302,0x0303);BindVertexArray(effectVao);
  BindBuffer(ARRAY,effectStream);
- const bool half=mapMode&&dustProgram&&clouds+smoke+flung>3;
+ const bool half=mapMode&&dustProgram&&clouds+smoke+flung>0;
  if(half){
   const int w=(width+1)/2,h=(height+1)/2;
   if(w!=dustW||h!=dustH){

@@ -347,7 +347,16 @@ void step(float dt){
  Airline::advance(dt,plane,second);
  for(int i=0;i<totalPlanes();i++){
   auto& a=at(i);if(!a.exists||(i>=2&&i<planes&&!Airline::released(i-2)))continue;
-  Bind use(a);bodyStep(dt);
+  noteRest(a,i);if(a.crashed&&naps[i].ticks==40)a.v=a.omega={};if(asleep(a,i))continue;
+  Bind use(a);steppingPlane=i;const bool beat=a.crashed&&naps[i].ticks>=40;auto& nap=naps[i];
+  if(beat&&!nap.trial){nap.at=a.p;nap.lay={a.yaw,a.pitch,a.bank};const int broken=worldEdits+Phys::carvings;nap.trial=1;
+   if(nap.broken!=broken){nap.broken=broken;const float r=.6f*length(a.model);Phys::near06(a.p,{r,r,r},[&](int k){const auto& b=Phys::bodies[k];if(b.asleep||b.pinned)return false;nap.trial=14;return true;});}}
+  bodyStep(dt);
+  if(beat&&!--nap.trial){
+   if(len(a.p-nap.at)<.02f&&len(a.v)<.12f&&len(a.omega)<.06f){a.p=nap.at;a.yaw=nap.lay.x;a.pitch=nap.lay.y;a.bank=nap.lay.z;a.v=a.omega={};nap.ticks=mx(nap.ticks,40);}
+   else nap.ticks=0; // what held it has gone
+  }else if(beat)nap.ticks=mx(nap.ticks,40);
+  steppingPlane=-1;
   if(a.impactTick)crashTrail(a);
  }
  TrafficImpact::step(prior,pose);

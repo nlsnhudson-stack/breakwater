@@ -857,6 +857,7 @@ extern "C" void mainCRTStartup(){
  else if(opt("--map-people"))BellQA::mapPeople();
    else if(opt("--map-planes"))BellQA::mapPlanes();
    else if(opt("--map-exit"))BellQA::mapExit();
+   else if(opt("--map-rest"))BellQA::mapRest();
  else if(opt("--map-rail"))BellQA::mapRail();
  else if(opt("--map-walk"))WalkQA::map();
  else if(opt("--map-arms"))ArsenalQA::all();

@@ -25,6 +25,23 @@ constexpr Profile table[]={
  {.15f, .07f, .320f,1.28, .96, 1.30f,0,    0,    .90f,.69f,true }  // foliage
 };
 static_assert(sizeof(table)/sizeof(*table)==Foliage+1);
+// How each breaks, whatever struck it. How far its pieces are thrown for the
+// same push, how much they tumble, how long a piece is against its width, how
+// much of it goes up as dust, and how far a bare edge of it crumbles back.
+struct Break {float fling,tumble,grain,dust;};
+constexpr Break breaks[]={
+ // fling tumble grain dust
+ {.82f, .70f,1.00f,1.00f}, // concrete: heavy lumps in a great deal of dust
+ {.70f, .60f,1.00f,.60f},  // soil
+ {.75f, .70f,1.00f,.70f},  // asphalt
+ {1.00f,1.00f,1.00f,.85f}, // brick: courses and single bricks
+ {.62f, .45f,2.60f,.05f},  // steel: long members, sparks and no dust
+ {1.55f,1.60f,1.00f,.02f}, // glass: thrown furthest
+ {1.25f,1.50f,2.10f,.22f}, // wood: long splinters that spin
+ {1.30f,1.40f,1.00f,.15f}, // props
+ {.60f, .80f,1.00f,.05f}   // foliage
+};
+constexpr const Break& ways(unsigned flags){const unsigned id=flags&255u;return breaks[id<=Foliage?id:Concrete];}
 constexpr const Profile& get(unsigned flags){
  unsigned id=flags&255u;
  return table[id<=Foliage?id:Concrete];

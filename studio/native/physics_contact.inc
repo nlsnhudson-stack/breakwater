@@ -478,7 +478,7 @@ void tick(float dt){
  parallel(count,64,advance);lap(1);indexBodies();Dense06::prepare();lap(2);parallel(count,12,solve);lap(3);
 #endif
  const int load=StreetBreak::active?0:moving>12000?2:moving>3600?1:0;
- int dust=0,plumes=0,trails=0;
+ int dust=0,plumes=0,trails=0,tails=0;
  // On a map one great cloud stands for what lands and what comes down, and only
  // a fair sample of the pieces raise a puff of their own.
  static float landed,falling;static V landAt[3],landFrom[3],fallAt[2],fallBy[2];
@@ -503,6 +503,15 @@ void tick(float dt){
      puff({b.p,.22f+.19f*noise(i),boxes[b.base].rgb,PuffVisualOnly|262144u|U(b.material),b.v*.59f});
      ++StreetBreak::trail;
     }
+   }
+  }
+  // What is thrown clear draws its own dust after it, the big pieces most, and
+  // black smoke where something burnt. Small ones are only seen to fly.
+  if(mapMode&&b.chip&&!a.count&&tails<9&&b.age<3.2f&&(frame+i*5)%(b.mass>.7f?3:6)==0){
+   const float quick=dot(b.v,b.v),wide=longest(b.half);
+   if(quick>42&&wide>.22f&&sampled(i,9)){
+    const float dusty=Materials::ways(b.material).dust;const bool fiery=Structure::burnt(b.p);
+    if(dusty>.1f||fiery){++tails;puff({b.p,clamp(.16f+.42f*wide,.18f,.85f)*(fiery?1.f:.5f+.5f*dusty),fiery?0x2f2a26:boxes[b.base].rgb,PuffVisualOnly|1048576u|(fiery?1u:3u),b.v*.16f+V{0,.4f,0}});}
    }
   }
   if(trackLandings&&a.force>2.f)recordLanding(i,b,a);

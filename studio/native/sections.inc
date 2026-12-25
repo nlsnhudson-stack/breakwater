@@ -87,10 +87,10 @@ static bool spared(int owner,bool face){
  grazed=face||b.tall;++b.n;b.at=frame;return false;
 }
 // Lodged high up between the neighbours: it crumbles until the heap lies low.
-static bool wedged(const Rigid& b){return b.rest>9&&b.age>1.2f&&b.p.y-b.ext.y>fronts[b.group].pivot.y+2.6f;}
+static bool wedged(const Rigid& b){return b.group>=0&&b.group<fronts.n&&b.rest>9&&b.age>1.2f&&b.p.y-b.ext.y>fronts[b.group].pivot.y+2.6f;}
 // Caught on the face of a taller neighbour, far above any heap. It slides off,
 // and what will not slide goes to dust.
-static bool lodged(const Rigid& b){return b.lane>=sectionLane&&!b.core&&b.group>=0&&b.p.y-b.ext.y>fronts[b.group].pivot.y+14;}
+static bool lodged(const Rigid& b){return b.lane>=sectionLane&&!b.core&&b.group>=0&&b.group<fronts.n&&b.p.y-b.ext.y>fronts[b.group].pivot.y+14;}
 static int dustedAt,dustedN;
 static bool unhook(int i,const Answer& a){
  auto& b=bodies[i];if(b.pinned||b.asleep||b.rest<9||b.age<.6f||!lodged(b))return false;
@@ -171,7 +171,7 @@ static bool shatter(int i,const Answer& a,bool sure=false){
   seal(l.id);Patch::remap(l.id,parent);if(l.n>bearers)heaviestFirst(l.id);
   const U s=mix(seed+U(l.id)*31u);V arm=b.p-parent.p;arm.y=0;
   // The ground takes the fall out of what strikes it and throws some sideways.
-  const V side=norm(arm+out*.3f+fronts[parent.group].lean*.5f+V{noise(s)-.5f,0,noise(s+1)-.5f});
+  const V side=norm(arm+out*.3f+(parent.group>=0&&parent.group<fronts.n?fronts[parent.group].lean:V{})*.5f+V{noise(s)-.5f,0,noise(s+1)-.5f});
   const float low01=clamp((parent.p.y+parent.ext.y-b.p.y)/mx(.5f,2*parent.ext.y),0,1);
   b.v=b.v*(1-.45f*low01)+side*(hit*(.10f+.26f*noise(s+2)));if(b.v.y>-1&&low01>.6f)b.v.y+=hit*.07f*noise(s+3);
   const float tumble=clamp(1.5f/(1+b.mass*.2f),.15f,1.f);

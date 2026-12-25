@@ -114,9 +114,10 @@ static void fireball(V p,V dir,float r){
 }
 static void explode(V p,V dir,float r,int owner){
  blasts[blastAt]={p,r,simTick};blastAt=(blastAt+1)%12;
+ Phys::Structure::scorch(p,r);
  execute({simTick,0,p,dir,r,.92f,2},true);
  Marine::blast(p,r);Crowd::blast(p,r);
- execute({simTick,-7,p,dir,r*.82f},true);
+ if(owner>=0)execute({simTick,-7,p,dir,r*.82f},true); // an aircraft that blows up has its own damage already
  for(int i=Actors::nRoad;i<Actors::nRoad+Actors::streetCars;i++){
   auto& a=Actors::states[i];if(a.hidden)continue;
   V d=a.p+V{0,.7f,0}-p;float size=Actors::halfLength(Actors::seeds[i].kind),gap=len(d)-size*.6f;

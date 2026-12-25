@@ -233,7 +233,22 @@ static bool stable(const Ground& ground,V p,int quiet){
  }
  return touching&&(balanced(ground,p)||(quiet>84&&braces&&supports));
 }
-static void simulate(Debris& b,int body,int seat,float dt){
+// A part can tremble on two edges for ever without ever being quite still.
+// One that has gone nowhere in a second lies where it is.
+struct Track {V p,z;int tick;};static Track tracks[mostPlanes][fragmentCount+10];
+constexpr int laid=200;
+static bool lies(V p,const Attitude& q,int slot){
+ if(!mapMode||U(steppingPlane)>=U(mostPlanes))return false;
+ auto& t=tracks[steppingPlane][slot];const int gone=simTick-t.tick;
+ if(gone>=0&&gone<60)return false;
+ const bool here=gone==60&&len(p-t.p)<.12f&&dot(q.z,t.z)>.997f;
+ t={p,q.z,simTick};return here;
+}
+static bool held(const Ground& ground){
+ for(int i=0;i<ground.n;i++)if(ground.pad[i].depth>-.05f&&ground.pad[i].n.y>.3f)return true;
+ return false;
+}
+static void simulate(Debris& b,int body,int seat,float dt,int slot=0){
  auto& a=currentAir();const bool chair=!body,motor=body==4||body==5;
  // Resting fragments retain their support and wake if it is cut, slides
  // away or the park / road under them is excavated by another vehicle.
@@ -242,7 +257,7 @@ static void simulate(Debris& b,int body,int seat,float dt){
  Ground manifold;
  if(b.away==2){
   manifold.gather(shape,b.orient(),b.p,-1,motor);
-  if(stable(manifold,b.p,b.quiet))return;
+  if(b.quiet==laid?held(manifold):stable(manifold,b.p,b.quiet))return;
   b.quiet=0;b.away=1;
  }
  Attitude old=b.orient();V before=b.p;
@@ -383,6 +398,7 @@ static void simulate(Debris& b,int body,int seat,float dt){
    if(stable(manifold,b.p,b.quiet)){b.v=b.omega={};b.away=2;}
   }
  }else b.quiet=0;
+ if(b.away==1&&support&&lies(b.p,q,slot)){b.v=b.omega={};b.away=2;b.quiet=laid;}
  // Use the actual contact point and relative approach speed. A sliding
  // or resting panel cannot simply disintegrate from its forward speed.
  if(!streetMode&&body&&b.away==1&&mx(h.incoming,hardest)>16){
@@ -415,11 +431,11 @@ static void loose(float dt){
  U active=0;
  for(int j=1;j<fragmentCount;j++)if(a.piece[j].away)active|=1u<<j;
  for(int j=1;j<fragmentCount;j++)if(active&(1u<<j))
-  LooseAir::simulate(a.piece[j],j,0,dt);
+  LooseAir::simulate(a.piece[j],j,0,dt,j);
 }
 static void tumbleChair(Debris& b,float dt){
  auto& a=currentAir();
  for(int i=0;i<a.looseCount;i++)if(&a.fittings[i].body==&b){
-  LooseAir::simulate(b,0,int(a.fittings[i].item),dt);return;
+  LooseAir::simulate(b,0,int(a.fittings[i].item),dt,fragmentCount+i);return;
  }
 }

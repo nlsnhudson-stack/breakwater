@@ -21,6 +21,11 @@ static U update(Camera cam,float time){
  bool rubble=v.sleepers!=Phys::sleeping&&time-v.clock>.20f;
  bool whole=!v.texture||moved||damage||rubble||time<v.clock||Doors::moveN-v.doors>Doors::MOVES;
  if(!whole&&v.doors==Doors::moveN)return v.texture;
+ // While a building comes down, or in fast flight, everything changes every
+ // picture. It is looked over a few times a second then; the grid is wide
+ // enough that what is just ahead is still inside the last one.
+ const V shift=mid-v.centre;
+ if(mapMode&&v.texture&&whole&&time>=v.clock&&time-v.clock<(moved?.05f:.16f)&&ab(shift.x)<=12&&ab(shift.y)<=8&&ab(shift.z)<=12)return v.texture;
  // A door changes one small box. Anything else fills the whole grid.
  int from[3]={0,0,0},size[3]={X,Y,Z};
  V box=mid,span={X*.125f,Y*.125f,Z*.125f};

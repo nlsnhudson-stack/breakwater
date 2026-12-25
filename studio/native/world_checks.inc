@@ -226,6 +226,7 @@ static void mapPlanes(){
  if(bad)fail("The aircraft are not right");logline("MAP PLANES DONE");
 }
 #include "exit_checks.inc"
+#include "rest_checks.inc"
 // Flies aircraft into buildings: head on, low into a terrace and with one wing
 // tip. It says how far each gets, what it loses and what a tick costs.
 // --crash=N does one, --crash-shots takes pictures.

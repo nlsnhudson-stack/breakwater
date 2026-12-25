@@ -10,6 +10,7 @@ struct Pass {
  Attitude pose;
  AP::Bounds bounds;
  bool built=false;
+ int close[256],closeN=0; // the groups of samples beside the thing being tried
  bool near(V centre,V half){
   if(!Phys::together(centre-(bounds.lo+bounds.hi)*.5f,half+(bounds.hi-bounds.lo)*.5f))return false;
   if(!built){
@@ -22,8 +23,8 @@ struct Pass {
    }
   }
   AP::Bounds box;box.begin();box.add(centre,half);
-  for(int k=0;k<samples.n;k+=8)if(samples.bounds[k>>3].meets(box))return true;
-  return false;
+  closeN=0;for(int k=0;k<samples.n;k+=8)if(samples.bounds[k>>3].meets(box)&&closeN<256)close[closeN++]=k;
+  return closeN>0;
  }
  // Use the rounded sphere/box sweep used for building contacts. Keep one
  // earliest approaching sample per target, never one impulse per panel.
@@ -31,8 +32,8 @@ struct Pass {
   AP::Bounds box;box.begin();
   box.add(centre+drift*.5f,axes.extent(half)+Phys::mag(drift)*.5f);
   if(!bounds.meets(box))return;
-  for(int k=0;k<samples.n;k+=8){
-   if(!samples.bounds[k>>3].meets(box))continue;
+  for(int q=0;q<closeN;q++){
+   const int k=close[q];if(!samples.bounds[k>>3].meets(box))continue;
    for(int j=k;j<k+8&&j<samples.n;j++){
     auto& s=samples.samples[j];if(!s.box.meets(box))continue;
     Contact test=hit;
@@ -190,7 +191,9 @@ static void step(const V* previous,const Attitude* pose){
   bool hit=false;
   if(user.mode==2&&!active())hit=pass.car(-1);
   int end=streetMode?Actors::endCars():Actors::Passage::berth;
-  for(int j=Actors::firstCar();j<end;j++)hit|=pass.car(j);
+  // What stands still beside something lying still has already touched it.
+  const bool rests=mapMode&&naps[i].ticks>=20;
+  for(int j=Actors::firstCar();j<end;j++){if(rests){auto& s=Actors::states[j];if(ab(s.speed)<.05f)continue;}hit|=pass.car(j);}
   if(M::enabled())for(int j=0;j<M::total();j++)hit|=pass.ship(j);
   if(hit&&i>=2&&i<planes)Airline::release(i-2);
  }

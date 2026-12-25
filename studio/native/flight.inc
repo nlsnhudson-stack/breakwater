@@ -101,7 +101,7 @@ inline State& opposite(State& a){return &a==&plane?second:plane;}
 void launch(int who,int model,bool alongside=false);
 void releaseSeat(int who);
 }
-namespace Arsenal {static void fireball(V,V,float);}
+namespace Arsenal {static void fireball(V,V,float);static void explode(V,V,float,int);}
 namespace Flight {
 namespace Plough {static void burn(const State&);}
 void crashTrail(const State&);void crashFlash(V,V,float,int);void wreckDetail(const State&);
@@ -116,6 +116,8 @@ bool pilot(int who);
 V leaveSeat(int who);
 void walk(int who,float f,float side,float dx,float dy);
 int startMode;
+static int steppingPlane=-1; // which aircraft is being moved on
+constexpr int mostPlanes=64;
 #include "airport.inc"
 #include "flight_shape.inc"
 #include "flight_deck.inc"
@@ -1056,12 +1058,45 @@ static void dynamics(State& a,const Spec& s,float dt){
  }
  airborne(a,s,dt);
 }
+// How long an aircraft has not stirred. Anything done to it starts the count again.
+struct Nap {V p;float yaw,pitch,bank;int ticks,impacts,tears,breaks;int trial,broken;V at,lay;};static Nap naps[mostPlanes];
+// Time to look whether it still lies as it did. One step tells whether it is
+// free to drop. When something has broken since, it is let go for a few more,
+// as one left balanced on a single edge takes that long to begin to tip.
+static bool looks(int i){return naps[i].trial>0||(simTick+i*7)%30==0;}
+static bool parts(const State& a){ // all lie still
+ for(int j=1;j<fragmentCount;j++)if(a.piece[j].away==1)return false;
+ for(int j=0;j<a.looseCount;j++)if(a.fittings[j].body.away!=2)return false;
+ return true;
+}
+static bool stirless(const State& a){
+ if(!mapMode||(a.impactTick&&a.age-a.impactTick<280))return false;
+ // Wedged somewhere it would shiver for ever; what matters is that it gets nowhere.
+ if(a.crashed)return dot(a.v,a.v)<2&&dot(a.omega,a.omega)<.4f;
+ return dot(a.v,a.v)==0&&dot(a.omega,a.omega)==0&&a.grounded&&!a.pilot&&!a.engine&&!a.door&&a.swing<=0&&a.rpm<.001f&&a.throttle<=0&&a.pitch==0&&a.bank==0;
+}
+static void noteRest(const State& a,int i){
+ auto& n=naps[i];
+ const float far=a.crashed?.08f:.0005f,round=a.crashed?.02f:0;
+ const bool same=stirless(a)&&len(a.p-n.p)<=far&&ab(a.yaw-n.yaw)<=round&&ab(a.pitch-n.pitch)<=round&&ab(a.bank-n.bank)<=round&&(a.crashed||a.impacts==n.impacts)&&a.tears==n.tears&&a.breaks==n.breaks;
+ if(same){if(n.ticks<1000)++n.ticks;}else n={a.p,a.yaw,a.pitch,a.bank,0,a.impacts,a.tears,a.breaks};
+}
+static bool lying(){return U(steppingPlane)<U(mostPlanes)&&naps[steppingPlane].ticks>=40&&!looks(steppingPlane);}
+// Nothing about it needs doing at all.
+static bool asleep(const State& a,int i){return naps[i].ticks>=40&&!a.pilot&&!a.walkers[0].inside&&!a.walkers[1].inside&&parts(a)&&stirless(a)&&!looks(i);}
 static void bodyStep(float dt){
  State& a=currentAir();if(!a.exists)return;
  auto& m=fleet[a.model];auto& s=m.spec;
  ++a.age;doorTick(a,dt);
  if(streetMode)Systems::advance(a,dt);
  a.cutCount=0;
+ // A wreck that has come to rest is only felt for now and then, in case what
+ // it lies on has gone. Whoever is inside can still walk about.
+ if(lying()){
+  if(!parts(a)){loose(dt);for(int j=0;j<a.looseCount;j++)tumbleChair(a.fittings[j].body,dt);}
+  if(a.pilot){auto& who=a.pilot==2?guest:user;who.eye=a.p;who.yaw=a.yaw;who.pitch=a.pitch;who.grounded=a.grounded;}
+  seatTick(dt);return;
+ }
  strain(dt);crumple(a);
  V before=a.p;Attitude previous=a.orient();
  // Once a wreck tumbles, its orientation cannot steer the outside camera.
