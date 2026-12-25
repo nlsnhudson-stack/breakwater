@@ -531,7 +531,8 @@ static bool commit(const Request& w,Leaf* src,int n,Impact& a){
   V local=least(most(w.hit,w.lo),w.lo+w.s);
   V point=w.detached?parent.p+parent.r.turn(local-parent.center):local;
   V outgoing=norm(a.v)*mn(24.f,len(a.v)*(a.mode==4?.17f:.14f));
-  puff({point,clamp(.27f+a.energy*.51f,.12f,.98f),boxes[row].rgb,U(m),outgoing});
+  // On a map the dust is in keeping with the hole: a round leaves a wisp.
+  puff({point,clamp(.27f+a.energy*.51f,.12f,.98f)*(mapMode?clamp(a.r*.95f,.18f,1):1.f),boxes[row].rgb,U(m),outgoing*(mapMode?clamp(a.r*1.4f,.3f,1):1.f)});
  }
  ++a.rows;return true;
 }

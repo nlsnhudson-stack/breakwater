@@ -157,7 +157,7 @@ static void shoot(int who,const Camera& cam,const Flight::State* skip){
  // A round chips stone, bores timber and shatters a pane.
  strike(m,mat==5?.34f:mat==6?.15f:mat==4?.09f:.17f,.24f,1,.085f);
  bool metal=mat==4;
- if(m.row!=-13)puff({m.p+m.n*.03f,metal?.10f:.15f,metal?0xffc861u:paint(m),PuffVisualOnly|(metal?4u:mat),m.n*(metal?5.f:3.4f)+dir*-1.2f});
+ if(m.row!=-13)puff({m.p+m.n*.03f,metal?.07f:.06f,metal?0xffc861u:paint(m),PuffVisualOnly|(metal?4u:mat),m.n*(metal?5.f:3.4f)+dir*-1.2f});
 }
 static void launch(int who,const Camera& cam,const Flight::State* skip){
  int slot=0;for(int i=0;i<12;i++)if(!rockets[i].live){slot=i;break;}else if(rockets[i].born<rockets[slot].born)slot=i;
@@ -279,7 +279,8 @@ static V facing(const Charge& c){
 }
 // What a falling building does to the air. The floors below it are squeezed, so
 // dust bursts from the front just ahead of it; what lands drives a cloud along
-// the ground whichever way the streets are open; and a thin haze hangs after.
+// the ground whichever way the streets are open; and a thin haze lies low for a
+// few seconds after.
 static void airs(){
  if(!mapMode||replay)return;
  auto die=[](int k){return Phys::noise(U(simTick)*131u+U(k)*17u);};
@@ -298,11 +299,11 @@ static void airs(){
   for(int k=0;k<8;k++){const float a=.7854f*(k+die(3));const V d={cosf(a),0,sinf(a)};const Meet m=trace(p,d,80.f);
    if(m.dist>run[0]){run[1]=run[0];way[1]=way[0];run[0]=m.dist;way[0]=d;}else if(m.dist>run[1]){run[1]=m.dist;way[1]=d;}}
   for(int k=0;k<2;k++)if(dot(way[k],way[k])>.5f)puff({p-V{0,2.f,0}+way[k]*mn(16.f,run[k]*.3f),clamp(.55f*power,.7f,1.7f),0x8f8677,PuffVisualOnly|1048576u|3u,way[k]*(8.f+7.f*die(k+40))});
-  hazeAt=Phys::slamAt;hazePower=power;hazeTo=simTick+60*22;
+  hazeAt=Phys::slamAt;hazePower=power;hazeTo=simTick+60*7;
  }
- if(simTick<hazeTo&&simTick%50==0){
+ if(simTick<hazeTo&&simTick%36==0){
   const float a=6.2832f*die(50),r=8.f+26.f*die(51);
-  puff({hazeAt+V{cosf(a)*r,4.f+9.f*die(52),sinf(a)*r},.45f+.25f*hazePower,0xa59c8e,PuffVisualOnly|1048576u|3u,{.6f-1.2f*die(53),.35f,.6f-1.2f*die(54)}});
+  puff({hazeAt+V{cosf(a)*r,.5f+2.5f*die(52),sinf(a)*r},.6f+.3f*hazePower,0xa59c8e,PuffVisualOnly|1048576u|3u,{1.5f-3.f*die(53),.05f,1.5f-3.f*die(54)}});
  }
 }
 static void step(){

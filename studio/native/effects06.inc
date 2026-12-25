@@ -179,7 +179,11 @@ void main(){
   else if(pane)ttl*=.56;
   if(mortar&&!pane)ttl=1.48+1.11*power+.19*c;
   float fade=smoothstep(0.,.082,age)*(1.-smoothstep(.15,ttl,age));
+#ifdef ROOF_AT
+  float size=(.44*min(1.,power*3.)+power*2.89)*(.23+1.19*sqrt(age/ttl));
+#else
   float size=(.44+power*2.89)*(.23+1.19*sqrt(age/ttl));
+#endif
   vec3 wind=vec3(.42*windState.x,low?.18:.66,.42*windState.y);
   wind.xz+=vec2(.68,1.87)*(.15*sin(seconds*.72+p.y*.088+p.z*.034)+.06*cos(seconds*.43+p.x*.027));
   vec3 start=dir*(.65+power)*(1.25+1.84*b);
@@ -219,6 +223,10 @@ void main(){
   if(mortar)tone.a*=roller?.84:.68;
  }else{
   bool paper=kind==7u&&j%5==0;
+#ifdef ROOF_AT
+  // The flash of a gun and a round on metal: sparks, and nothing solid.
+  if(kind==4u&&power<.075&&j%5!=0){gl_Position=vec4(2.,2.,2.,1.);return;}
+#endif
   if(age>(paper?2.26:1.22)){gl_Position=vec4(2.,2.,2.,1.);return;}
   float t=age;
   float y=(1.46+power*5.28)*(.47+c);

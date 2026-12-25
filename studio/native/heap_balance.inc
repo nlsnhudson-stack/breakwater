@@ -49,7 +49,7 @@ static bool judge(int i){
  if((f==OnEdge||f==Tipping)&&bodies[i].falls<3){fall(i,way);return true;}
  if(crumbledAt!=frame){crumbledAt=frame;crumbled=0;}
  if(++crumbled>5){auto& b=bodies[i];if(b.asleep)return false;b.rest=b.quiet=0;return true;}
- const V p=bodies[i].p;const float size=longest(bodies[i].half);puff({p,clamp(.25f+.3f*size,.3f,1.f),0x94897a,PuffVisualOnly|1048576u|3u,{0,.3f,0}});
+ const V p=bodies[i].p;const float size=longest(bodies[i].half);if(!mapMode||frame-stirred<90)puff({p,clamp(.25f+.3f*size,.3f,1.f),0x94897a,PuffVisualOnly|1048576u|3u,{0,.3f,0}});
  Answer a{};a.impact=p;a.normal={0,1,0};a.force=3;a.count=1;a.struck=-2;
  if(!StreetBreak::shatter(i,a,true))swallow(i,1);
  return true;

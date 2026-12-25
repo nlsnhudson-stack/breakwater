@@ -615,9 +615,9 @@ void tick(float dt){
    puff({a.impact,power,boxes[b.base].rgb,U(b.material)|PuffVisualOnly|131072u|(local?262144u:0u),norm(sweep)*(16*power)});
    ++plumes;
   }
-  if(a.force>5.f&&(mapMode?dust<18&&sampled(i,2):streetMode||dust<16-3*load)){
+  if(a.force>5.f&&(!mapMode||longest(b.half)>.09f)&&(mapMode?dust<18&&sampled(i,2):streetMode||dust<16-3*load)){
    const auto& src=boxes[b.base];
-   puff({a.impact,mn(1.f,a.force*.056f),src.rgb,(src.flags&255)|PuffVisualOnly|(local?262144u:0u),b.v*.41f+a.normal*mn(8.f,a.force*.24f)});
+   puff({a.impact,mn(1.f,a.force*.056f)*(mapMode?clamp(longest(b.half)*2.2f,.25f,1):1.f),src.rgb,(src.flags&255)|PuffVisualOnly|(local?262144u:0u),b.v*.41f+a.normal*mn(8.f,a.force*.24f)});
    if(local)++StreetBreak::contacts;
    dust++;
   }

@@ -3278,7 +3278,7 @@ static void impacts(Puff* next,int n,float clock){
  used=kept;
  for(int i=n-accept;i<n;i++){
   const Puff& p=next[i];if(mapMode&&gathered(p,clock))continue;
-  history[used++]={p.p,clamp(p.strength,.1f,p.mat&1048576u?3.4f:1.f),p.rgb,p.mat,clock,float((++seed)&8191),p.velocity};
+  history[used++]={p.p,clamp(p.strength,mapMode?.04f:.1f,p.mat&1048576u?3.4f:1.f),p.rgb,p.mat,clock,float((++seed)&8191),p.velocity};
  }
 }
 static int sparks,tongues;static Burst plumes[CAP];

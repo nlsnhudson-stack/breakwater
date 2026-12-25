@@ -15,6 +15,9 @@ static void bury(int i){
  for(int k=was.first;k>=0;){const int next=parts[k].next;StreetBreak::discard(k);k=next;}
  const int k=StreetBreak::place();parts[k]={was.center,{.02f,.02f,.02f},was.base,-1};
  b.first=k;b.half=b.ext={.02f,.02f,.02f};b.mass=.035f;b.lane=0;b.chip=b.asleep=true;b.core=false;b.anchor=-1;b.v={};b.rest=b.quiet=0;b.spin=b.roll=b.spinPitch=0;++buried;
+ // What is left of it goes under the ground, or it would hang in the air as a
+ // speck wherever the piece was when the mound took it.
+ b.p.y=mn(b.p.y-6,(b.owner>0&&StreetBreak::building(b.owner)?StreetBreak::owners[b.owner-StreetBreak::firstOwner].foot:b.p.y)-4);b.prev=b.restPoint=b.p;
 }
 static float solid(const Rigid& b){float v=0;for(int k=b.first;k>=0;k=parts[k].next)v+=8*volume(parts[k].h);return v;}
 static void swallow(int i,float share){
@@ -25,8 +28,16 @@ static void swallow(int i,float share){
  bury(i);
 }
 // A part of the pieces is looked over each tick. Those the mound has closed over are gone.
+// Crumbs too small to matter lie on whatever they fell on. When that has moved
+// or been swallowed they are gone too, sooner than hang where it was.
+static void crumbs(){
+ for(int p=frame&63;p<pages.n;p+=64)for(int i=p*32;i<(p+1)*32&&i<bodies.n;i++){
+  auto& b=bodies[i];if(!b.asleep||b.first<0||b.pinned||b.vehicle||b.core||b.half.x<.021f||longest(b.half)>.09f||b.owner<=0||!StreetBreak::building(b.owner))continue;
+  if(!restingContact(b))bury(i);
+ }
+}
 static void step(){
- if(!count)return;slump();
+ if(mapMode)crumbs();if(!count)return;slump();
  for(int p=frame&15;p<pages.n;p+=16){
   const auto& s=spans[p];float y;bool near=false;
   for(int k=0;k<5&&!near;k++)near=top(s.p.x+(k==1?s.h.x:k==2?-s.h.x:0)*.8f,s.p.z+(k==3?s.h.z:k==4?-s.h.z:0)*.8f,y);
