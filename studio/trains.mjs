@@ -1,16 +1,17 @@
 // Trains, built like every other vehicle so they can be cut up and wrecked.
-// Four carriages: the main line's cab car and coach, and the Underground's.
-// The engine keeps the last four numbers after the player's own vehicles for
+// Six carriages: a cab car and a coach for the main line, the Underground and
+// the Metro. The engine keeps the last six numbers after the player's own vehicles for
 // them, and runs them along the lines of a map (native/map_rail.inc).
 import {bench,ink,coats as C} from './shaper.mjs'
 const {DARK,SEAM,GLASS,LAMP,RED,CHROME,STEEL,WHITE}=ink,sides=[-1,1],at=(zone,s)=>zone+(s>0?1:0)
-export const carriages=['Train cab car','Train coach','Underground cab car','Underground car']
+export const carriages=['Train cab car','Train coach','Underground cab car','Underground car','Metro cab car','Metro car']
 // l half the length, w half the width, floor and roof above the rail, doors at ±door.
 export const trainKinds={
  main:{l:8.7,w:1.38,floor:1.12,roof:3.78,door:4.6,gap:1.5,bogie:6.1,wheel:.44,skirt:.62,lower:'#1c3350',band:'#e8e6dd',stripe:'#d8512f',door2:'#d8512f',nose:'#f0c419',cloth:'#34507a',trim:'#cfd3d4'},
- tube:{l:8,w:1.31,floor:.78,roof:2.95,door:3.9,gap:1.6,bogie:5.5,wheel:.39,skirt:.44,lower:'#1f3f8f',band:'#eceae3',stripe:'#1f3f8f',door2:'#cf2b2b',nose:'#cf2b2b',cloth:'#29447f',trim:'#d9dcda'}}
+ tube:{l:8,w:1.31,floor:.78,roof:2.95,door:3.9,gap:1.6,bogie:5.5,wheel:.39,skirt:.44,lower:'#1f3f8f',band:'#eceae3',stripe:'#1f3f8f',door2:'#cf2b2b',nose:'#cf2b2b',cloth:'#29447f',trim:'#d9dcda'},
+ metro:{l:8.4,w:1.36,floor:.78,roof:3.2,door:3.9,gap:1.6,bogie:5.8,wheel:.41,skirt:.42,lower:'#f3c011',band:'#f1efe8',stripe:'#1d1f22',door2:'#1d1f22',nose:'#f3c011',cloth:'#3a3f46',trim:'#e4e2da',spots:['#f3c011','#8d949b'],sign:'METRO'}}
 export function carriage(kind,cab){
- const t=trainKinds[kind],B=bench(),tube=kind==='tube',{l,w,floor,roof,door,gap}=t,sill=floor+(tube?.78:.84),head=roof-(tube?.62:.72),nose=cab?(tube?.55:1.15):0,front=l-nose
+ const t=trainKinds[kind],B=bench(),tube=kind!=='main',{l,w,floor,roof,door,gap}=t,sill=floor+(tube?.78:.84),head=roof-(tube?.62:.72),nose=cab?(tube?.55:1.15):0,front=l-nose
  // How wide the body is at a height: straight sides that round into the roof.
  const half=y=>{const from=head+.12;if(tube&&y<floor+.5)return w-.05*(floor+.5-y);if(y<=from)return w;const u=Math.min(1,(y-from)/(roof-from));return w*Math.pow(Math.max(0,1-Math.pow(u,2.3)),.55)}
  const doorway=x=>sides.some(e=>Math.abs(x-e*door)<gap/2)
@@ -56,12 +57,12 @@ export function carriage(kind,cab){
   const y=floor+(tube?.32:.36),X=front+shape(y)+.03;for(const e of sides){B.box(9,[X,y,e*(w-.38)],[.05,.17,.34],SEAM);B.disc(9,X+.03,y,e*(w-.30),.065,.03,'x',LAMP,C.head,.03);B.disc(9,X+.03,y,e*(w-.47),.065,.03,'x',LAMP,C.head,.03);B.box(9,[X+.005,y+.15,e*(w-.38)],[.04,.05,.3],RED,C.brake)}
   B.box(8,[front+nose+.05,t.skirt+.05,0],[.3,.26,.3],SEAM);B.box(8,[front+nose-.05,t.skirt-.18,0],[.12,.3,2*w-.5],'#2b2e33')
   // Where it is going.
-  const top=head+.17,Q=front+shape(top)+.02;B.box(9,[Q-.02,top,0],[.05,.2,1.3],SEAM);B.text(9,tube?'CIRCLE LINE':'ALBION CENTRAL',Q+.02,top,0,tube?.026:.021,'#ffb648')
+  const top=head+.17,Q=front+shape(top)+.02;B.box(9,[Q-.02,top,0],[.05,.2,1.3],SEAM);B.text(9,t.sign??(tube?'CIRCLE LINE':'ALBION CENTRAL'),Q+.02,top,0,tube?.026:.021,'#ffb648')
   // Desk, seat and the wall behind.
   B.box(1,[front+.25,floor+.75,0],[.5,.12,2*w-.4],'#2b3037');B.box(1,[front+.15,floor+.85,0],[.24,.1,1.3],SEAM);for(let k=-3;k<4;k++)B.box(1,[front+.03,floor+.86,k*.17],[.01,.05,.09],k&1?'#95dced':'#7fd08a',C.glow);B.seat(front-.55,floor+.42,.35,.5,'#30343b')
   B.box(1,[front-1.25,(floor+head+.1)/2,-.66],[.06,head+.1-floor,1.2],t.trim);B.box(1,[front-1.25,(floor+head+.1)/2,.9],[.06,head+.1-floor,.75],t.trim)}
  // Seats, poles, racks and lights inside.
- const inner=cab?front-1.3:l-.15,seats=(a,b)=>{if(tube)for(const e of sides){const n=Math.floor((b-a)/.56);for(let k=0;k<n;k++){const x=a+(b-a)*(k+.5)/n,s=(b-a)/n-.04;B.box(1,[x,floor+.42,e*(w-.36)],[s,.11,.46],t.cloth);B.box(1,[x,floor+.43,e*(w-.36)],[s*.5,.112,.3],k&1?'#c84a3c':'#4f79c4');B.box(1,[x,floor+.72,e*(w-.13)],[s,.5,.08],t.cloth);B.box(1,[x+(b-a)/n/2,floor+.6,e*(w-.34)],[.03,.06,.42],'#d9b23a')}B.box(1,[(a+b)/2,floor+.2,e*(w-.3)],[b-a,.34,.34],'#787f85')}
+ const inner=cab?front-1.3:l-.15,seats=(a,b)=>{if(tube)for(const e of sides){const n=Math.floor((b-a)/.56);for(let k=0;k<n;k++){const x=a+(b-a)*(k+.5)/n,s=(b-a)/n-.04;B.box(1,[x,floor+.42,e*(w-.36)],[s,.11,.46],t.cloth);B.box(1,[x,floor+.43,e*(w-.36)],[s*.5,.112,.3],(t.spots??['#4f79c4','#c84a3c'])[k&1]);B.box(1,[x,floor+.72,e*(w-.13)],[s,.5,.08],t.cloth);B.box(1,[x+(b-a)/n/2,floor+.6,e*(w-.34)],[.03,.06,.42],'#d9b23a')}B.box(1,[(a+b)/2,floor+.2,e*(w-.3)],[b-a,.34,.34],'#787f85')}
   else{const n=Math.floor((b-a)/.88);for(let k=0;k<n;k++){const x=a+(b-a)*(k+.5)/n,f=k&1?-1:1;for(const e of sides){const z=e*(w-.55);B.box(1,[x,floor+.44,z],[.5,.12,.92],t.cloth);B.box(1,[x-f*.27,floor+.83,z],[.1,.72,.92],t.cloth);B.box(1,[x-f*.28,floor+1.22,z],[.08,.12,.8],'#d8d3c5');B.box(1,[x,floor+.2,z],[.36,.36,.1],'#5c6369');B.box(1,[x-f*.27,floor+.95,e*(w-1.06)],[.07,.05,.05],'#e2b547')}}
    for(const e of sides){B.box(1,[(a+b)/2,head-.02,e*(w-.26)],[b-a,.03,.42],CHROME,C.metal);B.box(1,[(a+b)/2,head+.04,e*(w-.46)],[b-a,.05,.03],CHROME,C.metal)}}}
  const walls=[-l+.12,-door-gap/2,-door+gap/2,door-gap/2,door+gap/2,inner];for(let i=0;i<6;i+=2)if(walls[i+1]-walls[i]>.9)seats(walls[i]+.12,walls[i+1]-.12)
@@ -71,6 +72,6 @@ export function carriage(kind,cab){
 }
 // The four as the engine takes them: a coach underneath, with its own body.
 export function trainDocs({mapVehicle,first,check}){
- return carriages.map((name,i)=>{const kind=i<2?'main':'tube',t=trainKinds[kind];return check({name,format:1,origin:[0,0,0],next:1,slot:mapVehicle+10,made:first+i,look:2,
+ return carriages.map((name,i)=>{const kind=['main','tube','metro'][i>>1],t=trainKinds[kind];return check({name,format:1,origin:[0,0,0],next:1,slot:mapVehicle+10,made:first+i,look:2,
   drive:{front:t.bogie,rear:t.bogie,track:1.44,size:2*t.wheel,sizeBack:2*t.wheel,weight:i<2?24:18,power:900,top:75,strong:2.2,seat:5,paint:t.lower},
   blocks:carriage(kind,!(i&1)).map((b,j)=>({...b,id:'c'+j,part:String(b.zone)}))})})}

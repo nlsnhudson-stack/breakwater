@@ -22,7 +22,7 @@ export const vehicles=['Hatchback','Saloon','Estate','SUV','Pickup','Van','Minib
 export const mapVehicle=20,vehiclePaint=['#ffb331','#92304c','#1b775e','#38649b','#c35125','#dcd9c8','#1b849b','#171c24','#c81537','#057b82','#f3e8cb','#f2f6fb','#e4e852','#d92d27','#0a9eaa','#fce234','#5e8f8d','#d94036','#496643','#284692','#419749','#f5efda','#edebe0','#ffdedf','#f69d25','#b82337','#8cced0','#e27a26']
 // Vehicles made in Studio. Each has a name and a number that never changes, and
 // stands after the built-in ones. The shelf is filled in by whoever has files.
-// The engine has room for forty; its last four are the carriages of trains.
+// The engine has room for forty-two; its last six are the carriages of trains.
 export const madeLimit=36
 let made=[]
 export const setMade=list=>{made=list}

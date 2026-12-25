@@ -4,24 +4,30 @@ import {layout,walls} from './layout.mjs'
 import {block} from './block.mjs'
 import {behind} from './city.mjs'
 import {middle} from './middles.mjs'
+import {branch} from './growth.mjs'
+import {estate,kinds as K} from '../estates.mjs'
+import {fill} from './city-estates.mjs'
 import {frame,church,schoolAt,play,names} from './rural.mjs'
 export const origin=[2430,2330]
 const guest={homes:['Georgian townhouse'],front:2.4,back:9,frontEdge:'Railings',floors:3},terrace={homes:['Victorian terrace'],front:2.2,back:11,frontEdge:['Railings','Brick wall']},villa={homes:['Edwardian villa','Interwar semi'],front:5,back:14,drive:3.4,frontEdge:walls}
 const hotel=(title,width,floors,scheme)=>({b:'Grand hotel',own:{title,width,floors,...(scheme?{scheme}:{})}}),arcade=(title,seed,width=14)=>({b:'Amusement arcade',own:{title,seed,width}}),drive={gap:7,use:'Drive'}
+const row=at=>({gap:11.6,use:'Gardens',at}),rows=[['Fishermans Row',-255],['Coastguard Row',255]]
 export function roads(m){
  const T=layout(m,origin),{road,on}=T,west=on('Coast Road','x',-505),lane=on('Cider Lane','z',-200),ring=m.ways.find(w=>w.closed&&Math.hypot(w.x-origin[0],w.z-origin[1])<1)
  road('High street','Pier Street',ring,[0,80],[0,225]);road('High street','Marine Parade',[-340,225],[-170,225],[0,225],[170,225],[340,225]);road('Street','Queens Road',[-340,80],[-170,80],[0,80],[170,80],[340,80])
  for(const [n,x] of [['Albert Road',-170],['Victoria Road',170],['West Street',-340],['East Street',340]])road('Street',n,[x,80],[x,225])
+ for(const [n,x] of rows){branch(m,origin[0]+x,origin[1]+80);branch(m,origin[0]+x,origin[1]+225);road('Side street',n,[x,80],[x,225])}
  road('Street','Marine Parade',[-340,225],[-470,225],[-498,197],[-505,80],west);road('Street','Marine Parade',[340,225],[450,225],[478,197],[478,90]);road('Country lane','Cliff Lane',[478,90],[470,-20],lane)
 }
 export function sandhaven(m){
- const T=layout(m,origin),{thing,rect,poly,house,line,shops}=T
+ const [X,Z]=origin,T=layout(m,origin),{thing,rect,poly,house,line,shops}=T
  poly('Park',[[-470,-10],[-300,-20],[-60,-60],[60,-60],[300,-20],[470,20],[470,230],[-496,230],[-496,40]],{pitch:26,edge:'None',name:'Sandhaven'})
  // ---- The four blocks between the station side and the front
  block(T,[-162.45,87.55,-9.9,215.1],{seed:3,n:[terrace],s:[hotel('Grand Hotel',34,6),arcade('Funland',1),'Rock Shop','Fish Bar',{b:'Cinema'},'Costa',arcade('Golden Mile',2),'Ice Cream','Gifts',{b:'Corner pub',own:{title:'The Ship'}}],e:['Greggs','WHSmith','Co-op','Barclays','Superdrug','Bakery','Books','Florist','Dominos'],w:[guest,drive,guest],mid:behind('s',{place:['formal'],name:'Winter Gardens',seed:301})})
- block(T,[-332.45,87.55,-177.55,215.1],{seed:5,n:[terrace],s:[hotel('Royal Hotel',28,5,4),{...guest,back:0},hotel('The Esplanade',26,4,21)],e:[{...guest}],w:[terrace],mid:middle('bowls','Albert Bowls',303)})
+ block(T,[-332.45,87.55,-177.55,215.1],{seed:5,n:[terrace,row(-255),terrace],s:[hotel('Royal Hotel',28,5,4),{...guest,back:0},row(-255),{...guest,back:0},hotel('The Esplanade',26,4,21)],e:[{...guest}],w:[terrace]})
  block(T,[9.9,87.55,162.45,215.1],{seed:7,n:[terrace],s:[{b:'Corner pub',own:{title:'The Smugglers'}},'Subway','Beachwear','Tea Room',arcade('Lucky Star',3,18),'Chippy','Sweet Shop',{b:'Library'},hotel('Palm Court',30,5,25)],w:['Boots','Tesco','Post Office','Lloyds','Specsavers','Butcher','Barber','Toy Shop','Argos'],e:[guest,drive,guest],mid:behind('s',{place:['lido'],name:'Sandhaven Lido',seed:305})})
- block(T,[177.55,87.55,332.45,215.1],{seed:9,n:[terrace],s:[{...guest,back:0},arcade('Playland',5,16),'Surf Shop','Burger Bar',{...guest,back:0},hotel('Seaview Hotel',26,4,16)],w:[guest],e:[terrace],mid:middle('play','Victoria Gardens',307)})
+ block(T,[177.55,87.55,332.45,215.1],{seed:9,n:[terrace,row(255),terrace],s:[{...guest,back:0},arcade('Playland',5,16),'Surf Shop',row(255),'Burger Bar',{...guest,back:0},hotel('Seaview Hotel',26,4,16)],w:[guest],e:[terrace]})
+ for(const [n,x] of rows){const e=estate(m,[X+x-70,Z+87.6,X+x+70,Z+215]);e.homes(n,{list:[K.terrace,K.cottages,K.town],seed:x>0?41:43});fill(layout(m),e,[["play",n+" Play Area"],["plots"],["green"]])}
  // ---- North of Queens Road: homes, church, school and services
  block(T,[-332.45,10,-24,72.45],{base:'Gardens',seed:11,s:[{...villa},{gap:50,use:'Churchyard',with:(a,b,l)=>church(frame(T,(a+b)/2,l,0),'St Nicholas',4)},{b:'Fire station',set:2,yard:'Yard'},{...villa}]})
  block(T,[24,10,332.45,72.45],{base:'Gardens',seed:13,s:[{...villa},{b:'Health centre',set:4,yard:'Yard'},{b:'Police station',set:2,yard:'Yard'},{...villa}]});schoolAt(frame(T,-400,72,0),'Sandhaven School',4)

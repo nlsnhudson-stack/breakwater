@@ -14,6 +14,8 @@ import {harrowby,roads as harrowbyRoads} from './town-harrowby.mjs'
 import {roads as cityRoads,centre,cityLand} from './city.mjs'
 import {districts} from './city-districts.mjs'
 import {estates} from './city-estates.mjs'
+import {shoppingLand,roads as shoppingRoads,shopping} from './shopping.mjs'
+import {growth,growthRoads} from './growth.mjs'
 import {airport,roads as airportRoads} from './airport.mjs'
 import {tidy,furnishGreens,finishEnds,dressStreets,plantSquares,closeGaps,clearRoads,clearLines,fillYards} from '../dressing.mjs'
 import {lanes,villages,farms} from './rural.mjs'
@@ -26,7 +28,7 @@ import {waterOf} from '../water.mjs'
 import {addBridge,joinUp} from '../wayedit.mjs'
 // Where a town stands or will stand. Farmland stops at its edge.
 export const towns={
- port:portLand,beach:beachLand,city:cityLand
+ port:portLand,beach:beachLand,city:cityLand,shopping:shoppingLand
 }
 // Fields between the lanes: a patchwork of uneven squares, some split in two or
 // four. High ground is grazed behind stone walls; low ground is ploughed.
@@ -80,8 +82,8 @@ export function region(){
  road('Country lane','Mill Lane',of('north','w'),{x:1500,z:-3790},{x:1160,z:-3740});road('Country lane','Mill Lane',{x:840,z:-3740},{x:640,z:-3420},{x:330,z:-3090})
  road('Country lane','Tithe Lane',small,{x:-2620,z:-2250},{x:-2540,z:-1900},{x:-3440,z:-1590},{x:-3890,z:-1150},{x:-3900,z:-930});road('Country lane','Marsh Lane',of('south','w'),{x:-2400,z:1470},{x:-2900,z:1590},{x:-3440,z:1790},{x:-3160,z:2200},{x:-2965,z:2480})
  road('Country lane','Holly Lane',of('east','e'),{x:2500,z:190},{x:3100,z:20},{x:3740,z:-300},{x:3800,z:-800},{x:3900,z:-1205});road('Country lane','Orchard Lane',{x:3740,z:-300},{x:3640,z:250},{x:3450,z:705})
- airportRoads(m,of('west','w'))
- lanes(m,road,{market,seaside,of});sandhavenRoads(m);harrowbyRoads(m);cityRoads(m);country(m);farms(m);villages(m);ashworth(m);sandhaven(m);harrowby(m);centre(m);districts(m);const E=estates(m);airport(m);if(process.env.SHOW)console.log(E.map(([n,c,l])=>n+' '+c+' homes, spare '+l.length+': '+l.slice(0,9).map(r=>r.map(Math.round).join(' ')).join(' | ')).join('\n'));port(m,{ring:docks});beach(m);ships(m);const R=railway(m)
+ airportRoads(m,of('west','w'));shoppingRoads(m,cityN)
+ lanes(m,road,{market,seaside,of});sandhavenRoads(m);harrowbyRoads(m);cityRoads(m);growthRoads(m);country(m);farms(m);villages(m);ashworth(m);sandhaven(m);harrowby(m);centre(m);districts(m);const E=estates(m);airport(m);shopping(m);const N=growth(m);if(process.env.SHOW)console.log([...E,...N].map(([n,c,l])=>n+' '+c+' homes, spare '+l.length+': '+l.slice(0,9).map(r=>r.map(Math.round).join(' ')).join(' | ')).join('\n'));port(m,{ring:docks});beach(m);ships(m);const R=railway(m)
  joinUp(m);const C=clearRoads(m),K=clearRail(m,R);closeGaps(m);const P=plantSquares(m),V=furnishGreens(m);if(process.env.SHOW)console.log('greens',V);const F=finishEnds(m),D=dressStreets(m),Y=fillYards(m),W=poles(m),G=pylons(m,{along:'x',at:-1640,from:-4200,to:4200})+pylons(m,{along:'z',at:1700,from:-1520,to:1980}),L=clearLines(m);tidy(m);if(process.env.SHOW)console.log('dressing',JSON.stringify({ends:F,cleared:C,rail:K,...P,...D,yards:Y,wires:W,pylons:G,corners:L}))
  m.start={x:-86,z:49,yaw:0}
  // A few designs of each house are enough beside their colours and coats; more

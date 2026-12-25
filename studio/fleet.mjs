@@ -4,7 +4,7 @@ import {check,project,xyz,materials} from './model.mjs'
 import {vehicles,mapVehicle,madeLimit} from './maps.mjs'
 import {driveRecord,driveOf,proportions,wheelHub,madeName,bareChassis,isWheel} from './vehicles.mjs'
 import {shapeBlocks,checkShape} from './vehicle-shapes.mjs'
-import {trainDocs} from './trains.mjs'
+import {trainDocs,carriages} from './trains.mjs'
 const cars=[10,12,17,11,9,13,14,15],names=['London taxi','Double-decker bus','Police car','Hatchback','Estate','Delivery van','Sports car','Pickup','Ocean liner','Freighter','Trawler','Meridian']
 export const fleet=names.map((label,i)=>({label,file:i<8?'vehicle-'+cars[i]:'vessel-'+(i-8),slot:i,car:i<8}))
 fleet.push(...aircraft.map((label,i)=>({label,slot:i+12,file:'air'+i,air:true})))
@@ -61,7 +61,7 @@ export function placeVehicles(dir,only,now){
  if(!only)for(const v of madeList())docs.set(vehicles.length+v.number,openMade(v.name))
  for(const d of trains())docs.set(vehicles.length+d.made,d)
  if(now)docs.set(now.made!==undefined?vehicles.length+now.made:now.slot-mapVehicle,now)
- for(let i=0;i<vehicles.length+madeLimit+4;i++){const f=dir+'/map-vehicle-'+i+'.dat';if(docs.has(i))fs.writeFileSync(f,packFleet(docs.get(i)).out);else if(vehicles[i])fs.copyFileSync('assets/car-'+i+'.dat',f);else if(fs.existsSync(f))fs.unlinkSync(f)}
+ for(let i=0;i<vehicles.length+madeLimit+carriages.length;i++){const f=dir+'/map-vehicle-'+i+'.dat';if(docs.has(i))fs.writeFileSync(f,packFleet(docs.get(i)).out);else if(vehicles[i])fs.copyFileSync('assets/car-'+i+'.dat',f);else if(fs.existsSync(f))fs.unlinkSync(f)}
  const f=dir+'/map-cars.bin',head=Buffer.alloc(16);head.write('BWVS',0,'latin1');head.writeUInt32LE(2,4);head.writeUInt32LE(docs.size,8)
  if(docs.size)fs.writeFileSync(f,Buffer.concat([head,...[...docs].map(([i,d])=>driveRecord(d,openFleet(d.slot,true,d.look!==2),i))]));else if(fs.existsSync(f))fs.unlinkSync(f)
  return docs.size

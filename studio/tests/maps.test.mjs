@@ -63,7 +63,7 @@ test('there is one of each map vehicle and it survives being opened',()=>{
 })
 test('a changed vehicle is handed to the engine and an unchanged one is not',()=>{
  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'bw-')),f=i=>dir+'/map-vehicle-'+i+'.dat'
- fs.writeFileSync(f(3),'old');fs.writeFileSync(f(40),'old');placeVehicles(dir,[8]);const d=fs.readFileSync(dir+'/map-cars.bin');assert.equal(d.readUInt32LE(8),5,'the one that changed and the four carriages');assert.equal(d.readInt32LE(16),8);assert.ok(!fs.existsSync(f(40)))
+ fs.writeFileSync(f(3),'old');fs.writeFileSync(f(40),'old');placeVehicles(dir,[8]);const d=fs.readFileSync(dir+'/map-cars.bin');assert.equal(d.readUInt32LE(8),7,'the one that changed and the six carriages');assert.equal(d.readInt32LE(16),8);assert.ok(!fs.existsSync(f(40)))
  for(let i=0;i<28;i++)assert.ok(fs.readFileSync(f(i)).equals(fs.readFileSync('assets/car-'+i+'.dat')),'the standard shape is always there')
  assert.equal(fs.statSync(f(8)).size%60,0);fs.rmSync(dir,{recursive:true})
 })
@@ -138,11 +138,11 @@ test('a vehicle of your own is kept, packed and parked by name',()=>{
   assert.equal(one.made,0);assert.equal(two.made,1);assert.ok(two.blocks.every(b=>[1,6,9].includes(b.zone)||b.zone>=20))
   assert.throws(()=>F.newVehicle(one,'Big red'),/already/);assert.throws(()=>F.newVehicle(one,'../x'));assert.throws(()=>F.newVehicle(one,'Van'),/already/)
   F.saveVehicle({...two,drive:{traffic:true,weight:.5}});assert.equal(F.openMade('Buggy').drive.weight,.5);assert.deepEqual(F.madeList().map(v=>[v.name,v.number,v.base,v.traffic]),[['Big Red',0,8,false],['Buggy',1,0,true]])
-  assert.equal(F.placeVehicles('out'),6);const b=fs.readFileSync('out/map-cars.bin');assert.equal(b.length,16+144*6);assert.equal(b.readInt32LE(16+144),29);assert.equal(b.toString('latin1',16+16,16+23),'Big Red');assert.ok(fs.existsSync('out/map-vehicle-29.dat'))
+  assert.equal(F.placeVehicles('out'),8);const b=fs.readFileSync('out/map-cars.bin');assert.equal(b.length,16+144*8);assert.equal(b.readInt32LE(16+144),29);assert.equal(b.toString('latin1',16+16,16+23),'Big Red');assert.ok(fs.existsSync('out/map-vehicle-29.dat'))
   M.setMade(F.madeList());const m=cross();M.addCar(m,'Buggy',-34,4);M.addCar(m,3,34,4);M.checkMap(m);const cars=()=>packMap(m).data.readUInt32LE(28);assert.equal(cars(),2)
   F.removeVehicle('Big Red');assert.equal(F.newVehicle(openFleet(20,true),'Third').made,0,'the free number is used again');assert.equal(F.openMade('Buggy').made,1)
   F.removeVehicle('Buggy');M.setMade(F.madeList());assert.equal(cars(),1,'a removed vehicle leaves its space empty')
-  F.removeVehicle('Third');assert.equal(F.placeVehicles('out'),4,'only the carriages');assert.ok(!fs.existsSync('out/map-vehicle-29.dat'))
+  F.removeVehicle('Third');assert.equal(F.placeVehicles('out'),6,'only the carriages');assert.ok(!fs.existsSync('out/map-vehicle-29.dat'))
  }finally{process.chdir(home);M.setMade([]);fs.unlinkSync(path.join(dir,'assets'));fs.rmSync(dir,{recursive:true})}
 })
 test('a map lies in the file in the order the engine reads it',()=>{

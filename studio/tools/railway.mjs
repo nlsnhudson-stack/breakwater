@@ -25,7 +25,7 @@ export function railway(m){
  beside('Carriage Road',[[-976,-262],[-972,-215],[-964,-150],[-964,-110],[-964,-60],[-964,-20],[-964,12.5]],{cars:4,speed:12,tracks:[-1],from:9},[{name:'Albion Central',x:-964,z:12.5,len:104.5,half:9,end:true,joined:[-1],shed:true,stairs:[{side:1,at:35,dir:1},{side:1,at:-29,dir:-1}]}])
  for(const e of [-1,1])thing('Buffer stop',-976+e*2.1,-258,2,undefined,7.1)
  // ---- Under the centre: six stations round the middle of the city
- m.tubes=[{name:'Circle line',x0:-935.625,z0:-245.625,x1:224.625,z1:340.125,r:70,deep:9,speed:17,trains:2,stations:[
+ m.tubes=[...(m.tubes??[]),{name:'Circle line',x0:-935.625,z0:-245.625,x1:224.625,z1:340.125,r:70,deep:9,speed:17,trains:2,stations:[
   {name:'Albion Central',x:-935.625,z:-40.5,doors:[1]},{name:'Sloane Square',x:-400.5,z:-245.625},{name:'Bank',x:-84,z:-245.625},{name:'Threadneedle',x:224.625,z:-115.5,doors:[1]},{name:'Temple',x:-84,z:340.125},{name:'Royal Park',x:-700.5,z:340.125}]}]
  // ---- Ashworth station, at the end of Mill Road
  rect('Yard',-2280.5,-2556,-2170,-2533.6,{name:'Ashworth station',open:true,edge:'None'});rect('Square',-2280.5,-2562,-2262,-2528,{open:true,edge:'None'});mine(house('Country station',-2280.5,-2545,3,{title:'Ashworth',width:18}))

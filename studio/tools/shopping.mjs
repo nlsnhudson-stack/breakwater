@@ -1,0 +1,73 @@
+// The shopping village north of the city, beside the motorway: a food hall
+// under a dome with three arcades leading off it, a retail park, a street of
+// outlet shops, and a Metro line that runs under the river to the city.
+// x is east and z south from the city centre.
+import {layout} from './layout.mjs'
+import {frame,names,pub} from './rural.mjs'
+export const shoppingLand=[[60,-1010],[120,-1262],[180,-1306],[930,-1306],[1012,-1220],[1012,-880],[960,-812],[60,-812]]
+const west=[170,-960],east=[900,-960]
+export function roads(m,from){
+ const T=layout(m),{road,ring}=T,a=ring(...west,22),b=ring(...east,22)
+ road('Main road','Centre Way',from,[60,-968],a);road('Street','Centre Parade',a,[260,-960],[400,-960],[530,-960],[700,-960],b)
+ road('Street','Metro Way',a,[170,-1030],[170,-1190],[176,-1226],[196,-1252],[232,-1264],[400,-1268],[530,-1268],[700,-1268],[838,-1264],[874,-1252],[894,-1226],[900,-1190],[900,-1030],b)
+ road('Street','Gower Road',[400,-960],[400,-900],[400,-820],[400,-760])
+ // The Metro: MetroCentre to the South Bank and back on both sides of the river.
+ ;(m.tubes??=[]).push({name:'Metro',brand:'Metro',x0:294.375,z0:-1012.125,x1:793.875,z1:705.375,r:70,deep:9,speed:22,trains:2,dips:[{x:294.375,z:-312,half:66,ramp:115,by:6},{x:294.375,z:492,half:66,ramp:115,by:6}],stations:[
+  {name:'Metrocentre',x:530.25,z:-1012.125},{name:'Northfield',x:793.875,z:-655.5},{name:'Wapping',x:793.875,z:-380.25},{name:'National Theatre',x:793.875,z:99.75},{name:'Mandela',x:793.875,z:345},{name:'South Bank',x:560.25,z:705.375},{name:'Lombard Street',x:294.375,z:60}]})
+}
+export function shopping(m){
+ const T=layout(m),{rect,poly,thing,house,shops,line,cross}=T,at=(x,z,t,f)=>frame(T,x,z,t,f),spot=(x,z,yaw,design)=>(m.spots??=[]).push({x,z,yaw,mid:true,design})
+ poly('Park',shoppingLand,{pitch:23,edge:'Hedge',name:'Metrocentre'})
+ // ---- The centre itself: the hall, its arcades and the shops at their ends
+ rect('Yard',192,-1246,878,-974,{edge:'None',name:'Metrocentre'})
+ house('Food hall',530,-1040,0,{title:'Metrocentre',seed:4});house('Forum arcade',448,-1040,0,{title:'The Forum',seed:3});house('Village arcade',612,-1040,0,{title:'The Village',seed:6});house('Antique arcade',563,-1155,1,{title:'The Lanes',seed:9})
+ house('Department store',399,-1073,1,{title:'House of Fraser',floors:4,width:50,seed:2});house('Department store',661,-1073,3,{title:'Marks & Spencer',floors:4,width:50,seed:5});house('Department store',530,-1204,0,{title:'Debenhams',floors:4,width:46,seed:8})
+ // ---- The square in front of the doors: Metro, fountain, tables, trees
+ rect('Square',455,-1040,605,-968,{open:true,edge:'None',name:'Metrocentre Square'})
+ thing('Fountain',530,-990);for(const s of [-1,1]){thing('Big screen',530+s*44,-1034,0);thing('Sculpture',530+s*22,-990,0,{seed:s+3});thing('Ice cream kiosk',530+s*36,-978,2);thing('Coffee cart',530+s*13,-1022,0,{seed:s+3});thing('Town map',530+s*9,-1000,0);thing('Hire bikes',530+s*52,-976,0);for(let i=0;i<4;i++){thing('Planter',530+s*(14+i*13),-981,0,{seed:i+1});thing('Avenue lamp',530+s*(20.5+i*13),-984)}for(const z of [-1030,-1024])for(let i=0;i<3;i++)thing(['Screened tables','Parasol','Bistro tables'][i],530+s*(52+i*5.4),z,0,{seed:i+2})}
+ for(const s of [-1,1]){for(const [a,b] of [[-998,-986],[-1021,-1004]])rect('Park',530+(s<0?-50:12),a,530+(s<0?-12:50),b,{edge:'Hedge',pitch:14,name:'Square lawns'});for(let i=0;i<6;i++)thing('Market stall',530+s*(17+i*5.6),-1026,0,{seed:i+1});for(let i=0;i<4;i++){thing('Flower bed',530+s*(16+i*9),-982.4,0,{seed:i+1});thing('Street bench',530+s*8.4,-1017+i*9,s>0?1:3);thing('Topiary',530+s*10.4,-1012.5+i*9)}thing('Statue',530+s*60,-1000,0,{seed:s+2});thing('Crazy golf hole',530+s*66,-1012,0,{seed:s+4});thing('Coin ride',530+s*7,-1034,0);thing('Coin ride',530+s*9,-1034,0,{seed:3});for(let i=0;i<3;i++)thing('Palm tree',530+s*(20+i*12),-1036.4)}for(const z of [-978,-1002])thing('Drinking fountain',524,z)
+ for(let i=0;i<24;i++)if(Math.abs(i-11.5)>1)thing('Bollard',461+i*6,-969.4);line('Bunting',500,-974,560,-974,20);thing('Newspaper stand',498,-994,0,{seed:2});thing('Flower stall',562,-994,0,{seed:3});for(const x of [506,554])thing('Litter bin',x,-1003)
+ // ---- Buses on the west side of it, taxis and a street of restaurants on the east
+ rect('Yard',392,-1036,455,-968,{open:true,edge:'None',name:'Bus station'});house('Bus station',453.4,-1003,1,{title:'Metrocentre Buses',width:54});for(let i=0;i<6;i++)if(i!==2)spot(432.4,-1025.5+i*9,Math.PI/2,[9,8,8,10,9,8][i]);for(const z of [-1030,-976])thing('Street lantern',421,z,3);thing('Taxi rank sign',603,-970,0)
+ rect('Square',605,-1040,692,-968,{open:true,edge:'None',name:'The Terrace'});shops(3,690,-1034,-970,['Nandos','Pizza Express','Five Guys','Wagamama','Starbucks','Leon','Burger King','Greggs'],91,{floors:1});house('Cinema',648,-1012,0,{title:'Odeon'})
+ for(let i=0;i<6;i++){thing(['Screened tables','Bistro tables','Barrel tables'][i%3],679,-1030+i*10.6,1,{seed:i+1});thing('Parasol',674.6,-1027+i*10.6);thing(i&1?'Street tree':'Planter',668,-1028+i*10.6,1,i&1?undefined:{seed:i+1})}for(let i=0;i<5;i++)spot(612+i*6.2,-966.2,Math.PI/2,7)
+ thing('Carousel',622,-988);thing('Fair stall',636,-976,2,{seed:2});thing('Fair stall',643,-976,2,{seed:4});thing('Ticket booth',629,-977,2);thing('Trampoline',612,-976)
+ // ---- Car parks, broken up by trees, walks and lamps
+ // One car park is never more than three aisles wide; between them runs a walk
+ // under trees, with lamps, benches and flower beds.
+ const cars=(x0,z0,x1,z1,name,letter)=>{rect('Car park',x0,z0,x1,z1,{name,edge:'None',full:80});thing('Notice board',x0+3,z1+.6,0,{title:letter});thing('Parking meter',x1-3,z1+.6,0);thing('Trolley shelter',(x0+x1)/2,z1+1,0)}
+ const walk=(x0,z0,x1,z1,seed=1)=>{const X=x1-x0>z1-z0,l=X?x1-x0:z1-z0,at=(u,v)=>X?[x0+u,(z0+z1)/2+v]:[(x0+x1)/2+v,z0+u],half=(X?z1-z0:x1-x0)/2;rect('Park',x0,z0,x1,z1,{edge:'None',pitch:60});rect('Path',...(X?[x0,(z0+z1)/2-1.1,x1,(z0+z1)/2+1.1]:[(x0+x1)/2-1.1,z0,(x0+x1)/2+1.1,z1]),{open:true,edge:'None'});for(let u=4,i=seed;u<l-3;u+=6,i++)for(const q of [-1,1]){const k=(i+(q>0?2:0))%4;thing(['Street tree','Avenue lamp','Cherry','Flower bed'][k],...at(u,q*(half-1.4)),X?0:1,k===3?{seed:i%5+1}:undefined);if(k===3&&i%2)thing('Street bench',...at(u+2,q*1.7),X?(q>0?0:2):(q>0?3:1))}}
+ cars(204,-1180,240,-1090,'Green car park','Green A');cars(250,-1180,284,-1090,'Green car park','Green B');walk(240,-1180,250,-1090);walk(204,-1088,370,-1078,2)
+ cars(204,-1076,240,-976,'Green car park','Green C');walk(240,-1076,250,-976,3);cars(250,-1076,290,-976,'Red car park','Red A');walk(290,-1076,300,-976,1);cars(300,-1076,336,-976,'Red car park','Red B');walk(336,-1076,346,-976,2)
+ cars(712,-1078,748,-976,'Blue car park','Blue A');walk(748,-1078,758,-976,1);cars(758,-1078,794,-976,'Blue car park','Blue B');walk(794,-1078,804,-976,3);cars(804,-1078,838,-976,'Blue car park','Blue C');cars(804,-1180,838,-1090,'Yellow car park','Yellow A');walk(794,-1180,804,-1090,2);walk(712,-1088,872,-1080,1)
+ // Allotments of fun at the edges: courts, a skate park and a place to eat outside.
+ rect('Yard',842,-1078,874,-976,{edge:'Railings',name:'Sports cage'});thing('Basketball court',858,-1058,1);thing('Skate park',858,-1020,1);for(const z of [-1036,-996,-984])thing('Street bench',846,z,1);rect('Gardens',842,-1180,874,-1090,{edge:'Hedge',name:'Sculpture Garden'});for(let i=0;i<4;i++){thing('Sculpture',858,-1170+i*22,i&3,{seed:i+1});thing('Pergola',850+(i%2)*16,-1159+i*22,1)}
+ rect('Gardens',350,-1076,392,-1040,{edge:'Hedge',name:'Beer Garden'});for(let i=0;i<8;i++){thing('Picnic table',356+(i%4)*9,-1068+(i>>2)*12,0);thing('Parasol',360+(i%4)*9,-1062+(i>>2)*12)}thing('Pavilion',371,-1045,0)
+ for(const [x,z,t] of [[318,-1240,'Red Car Park'],[372,-1240,'Green Car Park'],[728,-1190,'Blue Car Park']])house('Multi-storey car park',x,z,2,{title:t,floors:5,width:50,seed:x%7});house('Multi-storey car park',728,-1132,2,{title:'Yellow Car Park',floors:5,width:50,seed:3})
+ rect('Path',284,-1086,290,-976,{open:true,edge:'None'});rect('Path',786,-1180,792,-976,{open:true,edge:'None'});for(let z=-1070;z<-980;z+=14){thing('Planter',287,z,1,{seed:2});thing('Planter',789,z,1,{seed:4})}
+ // ---- Adventure golf and karts, between the car parks
+ rect('Park',290,-1196,412,-1090,{name:'Adventure Golf',edge:'Railings',pitch:17});for(let i=0;i<9;i++)thing('Crazy golf hole',300+(i%3)*18,-1186+Math.floor(i/3)*15,i&3,{seed:i+1});thing('Windmill',352,-1130,0);thing('Ticket booth',350,-1190,2);thing('Pavilion',378,-1176,0);rect('Yard',362,-1148,408,-1096,{edge:'None'});for(let i=0;i<6;i++)thing('Go kart',368+i*6,-1140+(i%3)*14,i&3);thing('Rockery',318,-1140,0,{seed:2});thing('Duck pond',312,-1118,0,{seed:3});for(const x of [300,330])thing('Picnic table',x,-1098)
+ // ---- Round the back: hotel, fun, and where the lorries come
+ house('Grand hotel',620,-1240,2,{title:'Premier Inn',width:36,floors:6,seed:7});house('Amusement arcade',668,-1240,2,{title:'Bowling'});house('Retail unit',704,-1240,2,{title:'Laser Quest',width:26});house('Retail unit',742,-1240,2,{title:'PureGym',width:30});house('Retail unit',784,-1240,2,{title:'Ice Arena',width:36});house('Health centre',834,-1238,2,{title:'Vets',seed:3})
+ rect('Yard',420,-1246,494,-1112,{open:true,edge:'None',name:'Goods in'});for(let i=0;i<4;i++){spot(434+i*13,-1126,0,19);thing('Loaded pallets',430+i*14,-1142,0,{seed:i+1});thing('Delivery cages',436+i*14,-1150,0,{seed:i+2})}for(let i=0;i<5;i++)thing('Refuse bins',490,-1160-i*7,3);for(let i=0;i<3;i++)thing('Container stack',430,-1170-i*9,1,{seed:i+2});for(const z of [-1230,-1190,-1150])thing('Street lantern',426,z,1);thing('Recycling banks',470,-1240,0);thing('Skip',480,-1228,1);thing('Forklift',462,-1158,1)
+ rect('Gardens',576,-1200,664,-1112,{name:'Winter Garden',edge:'Hedge'});rect('Path',586,-1158,654,-1154);rect('Path',618,-1192,622,-1120);thing('Pavilion',620,-1130,0);for(const [n,x,z,t] of [['Fountain',620,-1156],['Pergola',600,-1156,0],['Pergola',640,-1156,0],['Climbing net',596,-1180],['Swings',606,-1184],['Slide',640,-1182],['Seesaw',650,-1178],['Paddling pool',648,-1136],['Topiary',612,-1146],['Topiary',628,-1146],['Topiary',612,-1166],['Topiary',628,-1166],['Sandpit',592,-1132]])thing(n,x,z,t??0);for(const [x,z] of [[588,-1144],[652,-1144],[588,-1168],[652,-1168],[606,-1120],[634,-1120]])thing('Cherry',x,z)
+ // ---- The retail park, facing the Parade
+ rect('Yard',196,-948,392,-834,{edge:'None',name:'Gateway Retail Park'});rect('Yard',408,-948,640,-834,{edge:'None',name:'Gateway Retail Park'})
+ const sheds=(x,list)=>{for(const [t,w] of list){house('Retail unit',x+w/2,-866,2,{title:t,width:w,seed:x%9+1});x+=w}};sheds(200,[['B&Q',36],['Currys',28],['Halfords',26],['Dunelm',32],['Pets at Home',24],['Boots',20]]);sheds(412,[['IKEA',36],['TK Maxx',28],['Smyths',26],['DFS',30],['Decathlon',34],['B&M',26],['Argos',24]])
+ for(const [x0,x1,n] of [[204,388,'North'],[412,636,'South']]){const L=(x1-x0-20)/3;for(let k=0;k<3;k++){const a=x0+k*(L+10);cars(a,-918,a+L,-876,n+' Retail Park',n+' '+'ABC'[k]);if(k<2)walk(a+L,-926,a+L+10,-876,k+1)}walk(x0,-926,x1,-919,1);line('Trolley shelter',x0+24,-872,x1-24,-872,46);line('Planter',x0+8,-869,x1-8,-869,16,0,i=>({seed:i%5+1}));line('Bollard',x0+4,-874,x1-4,-874,6)}
+ // Places to eat, along the Parade.
+ for(const [x,t] of [[222,'KFC'],[262,'Costa'],[302,'Pizza Express'],[342,'Burger King'],[430,'Nandos'],[470,'Greggs'],[510,'Starbucks'],[556,'Five Guys'],[600,'Subway']]){shops(0,-932,x-8,x+8,[t,t==='Costa'||t==='Greggs'?'Cards':'Phones'],x,{floors:1});rect('Square',x-13,-932,x+13,-925,{open:true,edge:'None'});thing('Screened tables',x-4,-929,0,{seed:x%5+1});thing('Bistro tables',x+3,-929,0,{seed:x%4+1});thing('Parasol',x+7,-928.6);thing('Planter',x+11,-929,0,{seed:x%5+1});thing('Street tree',x-15.5,-934)}
+ for(const x of [230,300,360,440,510,580]){thing('Refuse bins',x,-834.4,0);thing('Loaded pallets',x+9,-834,0,{seed:x%5+1})}
+ house('Garage shop',90,-906,2,{title:'Shell'});rect('Yard',64,-944,118,-892);thing('Forecourt canopy',90,-920,2);for(const x of [85.75,94.25])thing('Petrol pumps',x,-920);thing('Price sign',70,-940,0);thing('Car charger',112,-900,3);thing('Car charger',112,-904,3)
+ rect('Yard',128,-922,186,-864);house('Retail unit',157,-896,2,{title:'McDonalds',width:22});rect('Car park',130,-920,184,-900,{name:'Drive through',edge:'Hedge'});thing('Pavement board',140,-898,0)
+ rect('Yard',70,-1050,150,-986,{edge:'Hedge'});house('Supermarket',110,-1018,0,{title:'Aldi'});rect('Car park',74,-1016,146,-988,{name:'Aldi car park'})
+ // ---- The Village: an outlet street with its own green, on foot
+ rect('Square',652,-948,880,-836,{open:true,edge:'None',name:'Outlet Village'});const T1=['Barbour','Nike','Clarks','Levis','Gap'],T2=['Superdry','Adidas','Lakeland','Hotel Chocolat','Next'];shops(0,-914,660,700,T1,95,{floors:2});shops(0,-914,712,760,['Burberry','Hamleys','Lego','Ted Baker','Fossil','Joules'],96,{floors:2});shops(0,-914,772,820,['Costa','The Works','Vans','Puma','Schuh','Body Shop'],97,{floors:2})
+ shops(2,-898,660,700,T2,98,{floors:2});shops(2,-898,732,772,['Greggs','Clintons','Cotswold','Regatta','Mountain'],99,{floors:2});shops(2,-898,784,824,['Fat Face','White Stuff','Radley','Swarovski','Claires'],100,{floors:2})
+ pub(at(846,-912,0),'The Shepherd',4);rect('Park',704,-888,728,-840,{pitch:9,name:'Outlet Green',edge:'Railings'});thing('Climbing frame',716,-862);thing('Swings',716,-874);thing('Street bench',710,-852,1);thing('Bandstand',852,-884);rect('Car park',660,-878,700,-840,{name:'Outlet car park',edge:'Hedge'});rect('Car park',734,-878,872,-840,{name:'Outlet car park',edge:'Hedge'})
+ for(let i=0;i<20;i++){const x=662+i*8.2;thing(['Street tree','Street bench','Planter','Avenue lamp','Flower buckets','Market stall','Street bench','Coin ride'][i%8],x,-906,i&2,/Planter|Flower|stall|Coin/.test(['','','Planter','','Flower','stall','','Coin'][i%8])?{seed:i%5+1}:undefined)}line('Bunting',680,-906,800,-906,20)
+ line('Street tree',656,-944,876,-944,14);line('Street bench',663,-943,870,-943,28)
+ // ---- Along the roads
+ for(const x of [310,500,560,650,760])cross('Centre Parade',x,-960);cross('Gower Road',400,-880);for(const [x,z,t] of [[470,-966.6,0],[590,-953.4,2],[330,-953.4,2],[760,-966.6,0]])thing('Bus shelter',x,z,t);line('Street lantern',210,-966.8,880,-966.8,34,0);names(T,[['Centre Parade',198,-968,0],['Centre Parade',872,-968,0],['Gower Road',392.4,-944,1],['Metro Way',178,-990,1]])
+ for(const [x,z,t,s] of [[60,-986,1,'Metrocentre'],[388,-826,3,'Metrocentre'],[908,-1100,3,'M2']])thing('Signpost',x,z,t,{title:s});thing('Billboard',196,-930,1,{seed:3});thing('Billboard',130,-972,0,{seed:5})
+}

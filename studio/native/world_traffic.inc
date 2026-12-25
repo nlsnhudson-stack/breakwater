@@ -377,7 +377,7 @@ static void step(float dt){
       if(ab(dot(r,side))<2&&dot(v.dir,along)>.7f&&at>0&&at+v.speed*v.speed*.1f-car.l<past)room=false;
      }
     }
-    if(room){pull=mx(pull,need);if(a.panic<need-.2f)limit(mx(.34f,f-car.l-deep-.6f),3,still[j]-nRoad);continue;}
+    if(room){pull=mx(pull,need);if(a.panic<need-.12f)limit(mx(.34f,f-car.l-deep-.8f),3,still[j]-nRoad);continue;}
     // Room is needed to steer out from a standstill.
     limit(mx(.34f,f-car.l-deep-need*runUp-1),4,still[j]-nRoad);continue;
    }
