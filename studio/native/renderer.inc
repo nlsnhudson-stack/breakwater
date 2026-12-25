@@ -2134,8 +2134,17 @@ void main(){
   wave+=.44*(vec2(noise(4.3*p-drift),noise(3.8*p.yx+drift))-.5);
   float rim=min(gap.x,gap.z);
   wave+=.13*sin(p.yx*7.5+wave*6.+t*3.2);
+  bool clean=fract(poolData.x)>.25;if(clean)wave*=.22;
   vec3 n=normalize(vec3(.36*wave.x,1.,.36*wave.y));
   vec3 refl=reflect(-view,n);
+  if(clean){
+   // A swimming pool: clear water, a slow net of light on it, a bright edge.
+   float net=pow(1.-abs(noise(p*1.7+drift*.6)-noise(p.yx*1.9-drift*.5)),9.);
+   float edge=1.-smoothstep(.0,.05,rim),fres=pow(1.-abs(dot(view,n)),4.);float day=1.-.62*skyState.w;
+   vec3 k=vec3(.05,.36,.44)+vec3(.10,.17,.16)*net+vec3(.25,.31,.30)*edge;
+   k=mix(k*day,vec3(.34,.50,.62)*day,.72*fres)+vec3(1.,.95,.86)*pow(max(0.,dot(refl,sun)),240.)*lightAt(world,n,dot(n,sun));
+   outColour=vec4(k,clamp(.34+.5*fres+.22*net+.3*edge,0.,.95));return;
+  }
   float glint=smoothstep(.90,1.,abs(dot(refl,normalize(vec3(.38,.73,.52)))));
   float grazing=pow(1.-abs(dot(view,n)),3.);
   float lace=smoothstep(.36,.74,noise(p*11.+drift)+.23*wave.y);
@@ -3685,7 +3694,7 @@ void frame(Camera cam,int width,int height,Draw*list,int count,Puff*events,int n
      V v=q.axes[a];Uniform3f(75+a,v.x,v.y,v.z);
     }
     Uniform3f(196,q.shape.x,q.shape.y,0);
-    Uniform3f(195,1,q.level,q.radius);
+    Uniform3f(195,q.shape.z>0?1.5f:1.f,q.level,q.radius);
     DrawArrays(TRIS,0,6);
    }
    for(int i=0;i<flowCount;i++){

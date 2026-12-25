@@ -3,7 +3,7 @@
 // wall becomes a floor when the vessel lies on its side. The body is a stack
 // of spheres pushed out of whatever surfaces are near.
 namespace Upright {
-struct Slab {V p,h;int tag;};
+struct Slab {V p,h;int tag;bool angled;V x,y,z;}; // the last three are its own axes, where it lies at an angle
 struct Shape {V up;float radius,tall,crawl,step;};
 struct Body {V foot,v,ground;float tall,coyote,want,hang;bool grounded;V jam;float ease;};
 static V most(V v,float size){float s=len(v);return s>size?v*(size/s):v;}
@@ -21,7 +21,11 @@ static bool against(V c,float r,V p,V h,V& n,float& depth){
 }
 struct Slabs {
  Slab* v;int n;
- template<class F>void each(V c,float r,F f){V a;float d;for(int i=0;i<n;i++)if(against(c,r,v[i].p,v[i].h,a,d))f(a,d);}
+ template<class F>void each(V c,float r,F f){V a;float d;for(int i=0;i<n;i++){
+  auto& s=v[i];
+  if(!s.angled){if(against(c,r,s.p,s.h,a,d))f(a,d);continue;}
+  V o=c-s.p;if(against({dot(o,s.x),dot(o,s.y),dot(o,s.z)},r,{0,0,0},s.h,a,d))f(s.x*a.x+s.y*a.y+s.z*a.z,d);
+ }}
 };
 template<class W>static bool deepest(W& w,const Shape& s,V foot,float tall,float skin,V& n,float& depth){
  float r=s.radius,span=mx(0,tall-2*r);int m=1+int(span/(.95f*r)+.999f);bool hit=false;depth=skin;

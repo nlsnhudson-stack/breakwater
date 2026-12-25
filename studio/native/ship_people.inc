@@ -98,7 +98,7 @@ struct Crowd {
 };
 static Crowd* crowds[40]; // a marina and a busy river have many boats close together
 static int working=-1,head_,tail_;static uint16_t* fresh;static int freshSize; // one map of the way out is drawn at a time
-static float surfaceOf[H::Cabin::limit],below[3];
+static float surfaceOf[H::Cabin::limit],below[H::mostCells];
 static void reset(){for(auto*& c:crowds)if(c){if(c->up)dealloc(c->up);if(c->away)dealloc(c->away);if(c->busy)dealloc(c->busy);dealloc(c);c=nullptr;}working=-1;}
 static U roll(Person& p){return p.random=p.random*1664525u+1013904223u;}
 static float sea(){return M::Helm::waterline();}
@@ -151,18 +151,17 @@ static void waysOut(int j,Crowd& c,const Nav& n){
   memset(fresh,255,n.size*sizeof(uint16_t));head_=tail_=0;
   static H::Cabin::Levels* levels;(void)levels;auto& plan=H::Cabin::plan(v);
   {H::Cabin::Levels l(plan,b.cabins,d);memcpy(surfaceOf,l.surface,sizeof surfaceOf);}
-  auto& h=*K::design(v).head;const float mids[]={(h.aftWall-h.half)*.5f,(h.aftWall+h.foreWall)*.5f,(h.foreWall+h.half)*.5f};
-  for(int i=0;i<3;i++)below[i]=M::waterAt(j,{mids[i],h.hold[2]+.4f,h.beam*.35f})-b.m.p.y;
+  const U t=M::type(j);for(int i=0;i<H::bays(t);i++){auto& s=H::MarineGeometry::profile(v).hold[i];below[i]=d.water[i]>0?H::MarineGeometry::level(s,frame[H::parted(d)&&s.centroid.x>=d.seam],d.water[i]):-500;}
   float top=-1000;for(int i=0;i<n.size;i+=3)if(c.up[i]!=shut&&n.outdoors(i))top=mx(top,high(n.point(i))-water);
   const float need=clamp(4.6f+2.2f*mx(0,d.depth)+30*ab(d.trim),4.6f,mx(1.2f,top-2.6f));
   for(int i=0;i<n.size;i++)if(c.up[i]!=shut&&n.outdoors(i)&&high(n.point(i))-water>=need){fresh[i]=0;fifo[tail_++]=i;}
   working=j;c.renewed=simTick|1;return;
  }
  if(working!=j)return;
- auto& h=*K::design(v).head;
+ const U kind=M::type(j);
  for(int left=46000;left&&head_<tail_;--left){
   int i=fifo[head_++];U cost=fresh[i]+1u;if(cost>60000)continue;
-  auto go=[&](int e,U price){if(fresh[e]!=unseen)return;V p=n.point(e);U r=n.room[e];float s=r==65535?water:r==65534?below[p.x<h.aftWall?0:p.x>h.foreWall?2:1]:surfaceOf[r];
+  auto go=[&](int e,U price){if(fresh[e]!=unseen)return;V p=n.point(e);U r=n.room[e];float s=r==65535?water:r==65534?below[H::bayAt(kind,p)]:surfaceOf[r];
    if(s-high(p)>1.7f)return;fresh[e]=uint16_t(price);fifo[tail_++]=e;};
   around(c,n,i,[&](int e){go(e,cost);});
   for(int l=0;l<n.links;l++){auto& w=n.link[l];if(w.a==i&&c.up[w.b]!=shut)go(w.b,cost+9);else if(w.b==i&&c.up[w.a]!=shut)go(w.a,cost+9);}
@@ -318,14 +317,15 @@ static void damage(int j,Crowd& c,const Nav& n){
 static bool guestNear(V p,float range){V a=user.eye-p;if(dot(a,a)<range*range)return true;if(!split)return false;a=guest.eye-p;return dot(a,a)<range*range;}
 // Doors with springs: shut again once everybody is clear, unless in a panic.
 static void doors(int j,Crowd& c,const Nav&){
- auto& b=M::fleet.boats[j];auto& plan=H::Cabin::plan(c.vessel);if(c.alarm)return;
+ auto& b=M::fleet.boats[j];auto& plan=H::Cabin::plan(c.vessel);
  V me=H::local(b.damage,M::relative(b,user.eye-b.m.p)),you=split?H::local(b.damage,M::relative(b,guest.eye-b.m.p)):me;
- for(int i=0;i<plan.doors;i++){
+ // Once she is holed the bridge shuts the watertight doors. The rest are left.
+ for(int i=c.alarm?plan.doors:0;i<plan.total;i++){
   B& latch=b.cabins.latch[i];if(!latch||latch>127){c.shutting[i]=0;continue;}
   if(c.shutting[i]){int t=c.shutting[i]-(simTick&1?3:4);c.shutting[i]=B(t<1?0:t);latch=c.shutting[i];continue;}
   if(latch<127||(simTick+i)%24)continue;
   V p=plan.ports[i].aperture.sill;auto by=[&](V q,float r){V t=q-p;return t.x*t.x+t.z*t.z<r*r&&ab(t.y)<2.6f;};
-  bool held=by(me,2.6f)||by(you,2.6f);for(int k=0;k<c.count&&!held;k++)held=c.people[k].moving&&by(c.people[k].foot,1.7f);
+  bool held=by(me,2.6f)||by(you,2.6f);if(!H::Cabin::wetGate(&b.damage,c.vessel,plan,i))for(int k=0;k<c.count&&!held;k++)held=c.people[k].moving&&by(c.people[k].foot,1.7f);
   if(!held)c.shutting[i]=126;
  }
 }
@@ -357,7 +357,7 @@ static void step(){
    const V at=p.state>=Falling?p.world:M::at(b,p.foot);const int every=guestNear(at,26)?1:guestNear(at,70)?2:4;
    if((c.phase+i)%every)continue;
    act(j,c,n,s,p,every);
-   if(p.moving&&p.state<Sliding&&(c.phase+i)%(every*5)<every)H::Cabin::approach(b.cabins,v,p.foot,p.dir);
+   if(p.moving&&p.state<Sliding&&(c.phase+i)%(every*5)<every)H::Cabin::approach(b.cabins,v,p.foot,p.dir,&d);
   }
  }
 }

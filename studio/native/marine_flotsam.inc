@@ -12,8 +12,12 @@ struct Item {
 };
 static Item items[capacity];
 static int count,tiny;
-static const Skin* previous;
-static void reset(){count=tiny=0;previous=nullptr;}
+// One table of pieces for each of the last few wrecks, so that two sinking at
+// once do not take turns to have the same one drawn up again.
+struct Link {int i,next;};
+struct Table {const Skin* of;U revision,nodes,split,used;Phys::Pool<Link> links;int heads[96*32*24];};
+static Table* tables[8];static Table* table;static U asked;
+static void reset(){count=tiny=0;for(auto* t:tables)if(t)t->of=nullptr;}
 static bool floats(const Piece& q){
  if(q.divider!=none)return false;
  // Material 6 is wood, upholstery and marker floats. The legacy launch
@@ -147,16 +151,18 @@ static void step(float dt){
 }
 // Hull::bins already partitions the vessel's local frame into 2 m cells.
 // Reuse one index between queries, rebuilding only after a material change.
-struct Link {int i,next;};
-static Phys::Pool<Link> links;
-static int heads[96*32*24];
-static U revision,nodes,split;
 static void index(const Skin& m){
- if(previous==&m&&revision==m.edits&&nodes==U(m.n)&&split==m.prior)return;
- previous=&m;revision=m.edits;nodes=m.n;split=m.prior;
- memset(heads,0,sizeof heads);links.n=0;
+ ++asked;int spare=0;
+ for(int i=0;i<8;i++){
+  if(tables[i]&&tables[i]->of==&m){spare=i;break;}
+  if(!tables[i]||(tables[spare]&&tables[i]->used<tables[spare]->used))spare=i;
+ }
+ if(!tables[spare])tables[spare]=make<Table>(1);table=tables[spare];auto& t=*table;t.used=asked;
+ if(t.of==&m&&t.revision==m.edits&&t.nodes==U(m.n)&&t.split==m.prior)return;
+ t.of=&m;t.revision=m.edits;t.nodes=m.n;t.split=m.prior;
+ memset(t.heads,0,sizeof t.heads);t.links.n=0;
  for(int i=0;i<m.n;i++)bins(m.part[i],0,[&](int k){
-  heads[k]=1+links.add({i,heads[k]});
+  t.heads[k]=1+t.links.add({i,t.heads[k]});
  });
 }
 struct Doors {
@@ -174,8 +180,8 @@ static bool blocked(const Skin& m,const Item& a,V target,const Doors* doors){
  Piece shape={target,a.h};
  bins(shape,.005f,[&](int k){
   if(stop)return;
-  for(int l=heads[k];l;l=links[l-1].next){
-   auto& p=m.part[links[l-1].i];
+  for(int l=table->heads[k];l;l=table->links[l-1].next){
+   auto& p=m.part[table->links[l-1].i];
    if(m.prior&&((a.section>=m.seam)!=(p.p.x>=m.seam)))continue;
    V h=a.h+p.h,d=Phys::mag(target-p.p);
    if(d.x>=h.x-.001f||d.y>=h.y-.001f||d.z>=h.z-.001f)continue;
@@ -208,8 +214,11 @@ static void collect(Skin& m,const Damage& d,Model model,float speed,const Cabin:
  if(m.released>=perHull||m.n==0||count>=capacity)return;
  float sea=seaLevel();
  U type=MarineKit::craft(m.vessel).type;
- int before=m.n;
- for(int pass=0;pass<3;pass++)for(int i=0;i<before&&m.released<perHull&&count<capacity;i++){
+ const int before=m.n;
+ // A liner has far more pieces than can be asked at once, so a share each time.
+ const bool own=type>=U(MarineKit::Own::firstType);constexpr int share=6000;
+ const int first=own&&m.scan<before?m.scan:0,last=own?mn(before,first+share):before;m.scan=last<before?last:0;
+ for(int pass=0;pass<3;pass++)for(int i=first;i<last&&m.released<perHull&&count<capacity;i++){
   Piece p=m.part[i];
   if(p.h.x<=0||p.p.y<deck[type]-.012f||!floats(p))continue;
   // Reserve space for upper deck furniture which submerges much later
@@ -250,13 +259,13 @@ static void collect(Skin& m,const Damage& d,Model model,float speed,const Cabin:
   }
   m.released++;if(!open)m.cabin++;if(!chair)m.loose++;
  }
- int keep=0;
+ int keep=0;bool gone=false;for(int i=first;i<last&&!gone;i++)gone=m.part[i].h.x<=0;if(!gone)return;
  for(int i=0;i<before;i++)if(m.part[i].h.x>0){
   if(i!=keep)m.part[keep]=m.part[i];
   keep++;
  }
  m.n=keep;
- if(keep!=before)supports(m);
+ if(keep!=before){m.bound();supports(m);}
 }
 static bool attached(const Damage& d){
  for(int i=0;i<count;i++)if(items[i].parent==&d)return true;
@@ -268,7 +277,7 @@ static void hull(const Damage& d,int vessel,Model model,float speed,float dt,con
  auto& m=skin(d,vessel);
  if(submerged&&m.checkAt<=clockTime){
   collect(m,d,model,speed,cabins);
-  m.checkAt=clockTime+(sunk(d)?.85f:.24f);
+  m.checkAt=clockTime+(MarineKit::own(vessel)?.034f:sunk(d)?.85f:.24f);
  }
  U type=MarineKit::craft(vessel).type;
  Doors doors;doors.count=0;

@@ -29,12 +29,25 @@ static void immerse(Mass& out,Room r,const Frame& f,float y,float density=1){
  }
  out.add(size*g.fraction(y),samples.v>0?samples.centre():p);
 }
+// What never changes: her weight as built, and how it lies about each joint.
+static void weigh(int vessel){
+ const auto& model=G::profile(vessel);if(model.weighed)return;
+ const U type=MarineKit::craft(vessel).type;const Frame level(Damage{});
+ Mass hull={};for(int i=0;i<model.count;i++)immerse(hull,model.wet[i],level,0);model.hull={hull.v,hull.m};
+ for(int j=0;j<joints(type);j++){
+  const float cut=joint(type,j);Mass one={};
+  for(int k=0;k<model.count;k++)immerse(one,cut>0?G::clipped(model.wet[k],cut,1000):G::clipped(model.wet[k],-1000,cut),level,0);
+  model.ahead[j]={one.v,one.m};
+ }
+ model.weighed=true;
+}
 static float angle(float a){return a>3.14159265f?a-6.2831853f:a< -3.14159265f?a+6.2831853f:a;}
 static void advance(Damage& d,int vessel,float dt,const Cabin::Water* water,float sea,float bed){
  const auto& model=G::profile(vessel);
  U type=MarineKit::craft(vessel).type;
- bool split=parted(d);
- float moment[2]={},scale[2]={};
+ bool split=parted(d);weigh(vessel);
+ Mass borne[mostCells]={};
+ float moment[8]={},scale[8]={};
  bool grounded=true;
  for(int part=0;part<=(split?1:0);part++){
   Frame f(d,part?100:-100);
@@ -48,18 +61,26 @@ static void advance(Damage& d,int vessel,float dt,const Cabin::Water* water,floa
   for(int i=0;i<model.count;i++){
    Room r=G::clipped(model.wet[i],left,right);
    if(r.hi.x<=r.lo.x)continue;
-   immerse(hull,r,upright,0);immerse(lift,r,f,sea);bounds(r);
+   bounds(r);
+   if(split){immerse(hull,r,upright,0);immerse(lift,r,f,sea);continue;}
+   Mass one={};immerse(one,r,f,sea);if(one.v<=0)continue;lift.v+=one.v;lift.m+=one.m;
+   // The part of it on the far side of each joint, for the strain there.
+   for(int j=0;j<joints(type);j++){
+    const float cut=joint(type,j),near=cut>0?r.lo.x-cut:cut-r.hi.x,far=cut>0?r.hi.x-cut:cut-r.lo.x;
+    if(far<=0)continue;if(near>=0){borne[j].v+=one.v;borne[j].m+=one.m;}else immerse(borne[j],cut>0?G::clipped(r,cut,1000):G::clipped(r,-1000,cut),f,sea);
+   }
   }
+  if(!split){hull.v=model.hull.v;hull.m=model.hull.m;}
   if(hull.v<=0)continue;
   float beam=MarineKit::beam[type],half=MarineKit::length[type];
   if(split)half=.5f*(half+(part?-d.seam:d.seam));
   V anchor=hull.centre();anchor.y=type>=U(MarineKit::Own::firstType)?MarineKit::designOf(type).head->centre:holds[type].roof*.78f;
   load.add(hull.v,anchor);
-  for(int i=0;i<6;i++){
+  for(int i=0;i<bays(type);i++){
    auto& s=model.hold[i];
    if(!d.water[i]||s.bounds.hi.x<=left||s.bounds.lo.x>=right)continue;
    float level=G::level(s,f,d.water[i],left,right);
-   for(int j=0;j<s.count;j++)immerse(load,G::clipped(s.wet[j],left,right),f,level);
+   for(int j=0;j<s.count;j++)immerse(load,G::clipped(s.wet[j],left,right),f,level,s.share);
   }
   auto& plan=Cabin::plan(vessel);
   for(int i=0;i<plan.count;i++){
@@ -116,13 +137,12 @@ static void advance(Damage& d,int vessel,float dt,const Cabin::Water* water,floa
    fall=0;rock*=ease;pitch*=ease;
   }
   if(!split){
-   for(int j=0;j<2;j++){
-    float cut=j?stem(type):stern(type);
-    Mass support={},weight={};
-    float a=j?cut:left,b=j?right:cut;
-    for(int k=0;k<model.count;k++)immerse(support,G::clipped(model.wet[k],a,b),f,sea);
-    for(int k=0;k<model.count;k++)immerse(weight,G::clipped(model.wet[k],a,b),upright,0);
-    for(int k=j;k<4;k+=2){
+   for(int j=0;j<joints(type);j++){
+    float cut=joint(type,j);
+    Mass support=borne[j],weight={model.ahead[j].v,model.ahead[j].m};
+    const bool ahead=cut>0;
+    if(drawn(type)){for(int k=0;k<bays(type);k++)if(ahead?k/2>j:k/2<=j){auto& s=model.hold[k];weight.add(s.capacity*d.water[k],s.centroid);}}
+    else for(int k=j;k<4;k+=2){
      auto& s=model.hold[k];weight.add(s.capacity*d.water[k],s.centroid);
     }
     moment[j]=ab((support.m.x-support.v*cut)-(weight.m.x-weight.v*cut));
@@ -136,8 +156,8 @@ static void advance(Damage& d,int vessel,float dt,const Cabin::Water* water,floa
  }else{
   // Overstress at an actual transverse joint. No timer or fill threshold.
   auto& skinData=skin(d,vessel);
-  for(int j=0;j<2;j++){
-   float seam=j?stem(type):stern(type),damage=0;
+  for(int j=0;j<joints(type);j++){
+   float seam=joint(type,j),damage=0;if(ab(seam)>60)continue;
    for(int i=0;i<skinData.leaks;i++){
     auto& h=skinData.leak[i];
     damage+=h.height*h.width*clamp(1-ab(h.sill.x-seam)/8,0,1);

@@ -68,7 +68,13 @@ static void gather(int v,const Hull::Damage& damage,const Hull::Cabin::Water* wa
   if(splitHull&&(p.x>=damage.seam)!=bow)return;
   V d=p-foot;if(ab(d.x)<=h.x+margin&&ab(d.y)<=h.y+margin&&ab(d.z)<=h.z+margin)nearby.add({p,h,0});
  };
- Hull::near(damage,v,foot,margin,[&](const Hull::Piece& q){add(q.p,q.h);});
+ Hull::near(damage,v,foot,margin,[&](const Hull::Piece& q){
+  if(Hull::tapered(q.mat)){Hull::slices(q,.25f,[&](const Hull::Piece& s){add(s.p,s.h);});return;}
+  if(!Hull::turned(q.mat)){add(q.p,q.h);return;}
+  if(splitHull&&(q.p.x>=damage.seam)!=bow)return;
+  V d=q.p-foot,h=Hull::span(q);if(ab(d.x)>h.x+margin||ab(d.y)>h.y+margin||ab(d.z)>h.z+margin)return;
+  auto s=Actors::Passage::Rivercraft::facing(q.mat);nearby.add({q.p,q.h,0,true,s.f,s.u,s.r});
+ });
  if(water)Hull::Cabin::panels(*water,v,[&](int,V p,V h,bool,int){add(p,h);});
 }
 // Is there space for someone to stand here, whichever way the ship lies?
@@ -107,7 +113,7 @@ static bool standing(int vessel,const Hull::Damage& damage,V p,float lift=0,bool
     (!ocean(vessel)||Hull::Cabin::plan(vessel).find(p)<0))return false;
  constexpr float radius=.245f,stance=.13f;
  U floor=0;bool blocked=false;
- Hull::near(damage,vessel,p,3,[&](const Hull::Piece& q){
+ Hull::near(damage,vessel,p,3,[&](const Hull::Piece& part){Hull::upright(part,[&](const Hull::Piece& q){
   if(blocked)return;
   V d=p-q.p;
   float x=ab(d.x)-q.h.x,z=ab(d.z)-q.h.z;
@@ -128,7 +134,7 @@ static bool standing(int vessel,const Hull::Damage& damage,V p,float lift=0,bool
   if(top<=mx(.05f,lift+.002f)||-q.h.y-d.y>=1.79f+lift)return;
   x=mx(0,x);z=mx(0,z);
   if(x*x+z*z<radius*radius)blocked=true;
- });
+ });});
  return !blocked&&(!support||floor==31);
 }
 }
@@ -141,7 +147,7 @@ static bool validWalker(const Walker& w,int vessel){
  if(!OnDeck::ocean(vessel)||w.deck<1||w.deck>OnDeck::count)return false;
  int type=Kit::craft(vessel).type;
  return ab(w.foot.x)<Kit::length[type]+.6f&&ab(w.foot.z)<Kit::beam[type]+.6f&&
-  w.foot.y>=-5&&w.foot.y<Kit::height[type]+2&&
+  w.foot.y>=(Kit::own(vessel)?-Kit::design(vessel).head->spec[6]-1:-5)&&w.foot.y<Kit::height[type]+2&&
   ab(w.yaw)<16384&&ab(w.pitch)<=1.571f;
 }
 static bool walkDeck(Walker& w,int vessel,const Hull::Damage& damage,

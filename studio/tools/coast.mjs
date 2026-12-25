@@ -54,7 +54,7 @@ export function ships(m){
  const along=(a,b)=>line.slice(near(a),near(b)+1).filter((p,i,l)=>i%3===0||i===l.length-1).map(p=>({x:+p.x.toFixed(1),z:+p.z.toFixed(1)})),at=z=>course.findIndex(p=>p[1]===z)
  const lie=(kind,x,z,turn=0)=>addShip(m,kind,[{x,z}],{turn}),sail=(kind,pts,start=0,more={})=>addShip(m,kind,pts,{...start?{start}:{},...more})
  // In port: box ships under the cranes, the liner at the terminal, the fishing fleet and the marina.
- lie('Container ship',-1735,2573.8);lie('Container ship',-1530,2573.8,180);lie('Grand liner',-905,2574.8);lie('Red trawler',-1029,2564.5);lie('Trawler',-772,2564.5);lie('Red trawler',-738,2564.5,180)
+ lie('Container ship',-1735,2573.8);lie('Container ship',-1530,2573.8,180);lie('Grand liner',-905,2573.8);lie('Red trawler',-1029,2564.5);lie('Trawler',-772,2564.5);lie('Red trawler',-738,2564.5,180)
  for(const [i,z] of [2444,2474,2504,2534].entries()){lie(i%2?'Motor boat':'Teal motor boat',-1207,z,90);lie(i%2?'Teal motor boat':'Motor boat',-1093,z,270)}
  // Out at sea.
  sail('Container ship',[{x:-3000,z:3250},{x:-1000,z:3120},{x:1500,z:3250},{x:3300,z:3400}]);sail('Grand liner',[{x:3000,z:3800},{x:0,z:3620},{x:-3200,z:3850}])

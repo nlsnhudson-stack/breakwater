@@ -66,8 +66,9 @@ static void Render::GPU::hullOutlines(){
  namespace K=Actors::MarineKit;
  for(int k=0;k<K::Own::count;k++){
   auto& h=*K::Own::designs[k].head;
-  for(int i=0;i<K::Own::ribs;i++)Uniform3f(250+k*32+i,h.breadth[0][i],h.breadth[1][i],h.breadth[2][i]);
-  Uniform3f(506+k,h.level[0],h.level[1],h.level[2]);Uniform3f(514+k,h.half,h.hold[2],h.hold[3]);
+  const float low=h.level[1],mid=mn(0,h.deck*.5f);
+  for(int i=0;i<K::Own::ribs;i++){float x=h.half*(2.f*i/(K::Own::ribs-1)-1);auto& d=K::Own::designs[k];Uniform3f(250+k*32+i,d.breadth(x,low),d.breadth(x,mid),d.breadth(x,h.deck));}
+  Uniform3f(506+k,low,mid,h.deck);Uniform3f(514+k,h.half,h.hold[2],h.hold[3]);
  }
 }
 void HighStreet::Courts::reserveParking(){
@@ -869,6 +870,7 @@ extern "C" void mainCRTStartup(){
  else if(opt("--walk06"))WalkQA::world();
  else if(opt("--walk-hull"))WalkQA::hulls();
  else if(opt("--map-ships"))ShipQA::all();
+ else if(opt("--ship-cases"))ShipQA::cases();
  else if(opt("--map-water"))WaterQA::all();
  else if(opt("--map-blast"))BlastQA::all();
  else if(opt("--map-shots"))BellQA::mapShots();

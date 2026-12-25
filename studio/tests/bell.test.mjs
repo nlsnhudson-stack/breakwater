@@ -150,12 +150,12 @@ test('a flat wall becomes a detailed front of the same size, on any side',()=>{
  }
  assert.throws(()=>fitWall([{p:[0,3,0],s:[8,6,8]}],[],'Cottage'))
 })
-const {outdoor}=await import('../outdoors.mjs'),{town}=await import('../townthings.mjs'),{coast}=await import('../coastthings.mjs'),{farm}=await import('../farmthings.mjs'),{fair}=await import('../fairthings.mjs'),{city:streets}=await import('../citythings.mjs'),{grounds}=await import('../cityworks.mjs'),{airside}=await import('../airport.mjs'),{clutter}=await import('../streetthings.mjs'),{platformThings}=await import('../stations.mjs'),{park}=await import('../parkthings.mjs'),city={...park,...streets,...grounds,...airside,...clutter,...platformThings}
+const {outdoor}=await import('../outdoors.mjs'),{town}=await import('../townthings.mjs'),{coast}=await import('../coastthings.mjs'),{farm}=await import('../farmthings.mjs'),{fair}=await import('../fairthings.mjs'),{city:streets}=await import('../citythings.mjs'),{grounds}=await import('../cityworks.mjs'),{airside}=await import('../airport.mjs'),{clutter}=await import('../streetthings.mjs'),{platformThings}=await import('../stations.mjs'),{park}=await import('../parkthings.mjs'),{shipThings}=await import('../shipthings.mjs'),city={...park,...streets,...grounds,...airside,...clutter,...platformThings}
 test('every room and object builds, and bad settings are refused',()=>{
  for(const r in rooms){const made=construct(defaults('Room',r));assert.deepEqual(made.rooms[0].lacks,[],r);assert.ok(made.rooms[0].reachable,r)}
  for(const o in objects)for(const end of [0,1]){const range=Object.fromEntries(Object.entries(objects[o].range??{}).map(([k,v])=>[k,v[end]])),b=bounds(construct({...defaults('Object',o),...range}).blocks);
   // Trees, posts and gates are rooted in the ground, and may be large.
-  const outside=o in outdoor||o in town||o in coast||o in farm||o in fair||o in city;assert.ok(b.lo[1]>(o in coast?-7:o in fair?-14:o in platformThings?-.8:o in park?-.85:outside?-.5:-.06)&&b.s.every(v=>v>.01&&v<(o==='pylon'?190:o in park?60:o in airside?37:outside?31:8)),o)}
+  const outside=o in outdoor||o in town||o in coast||o in farm||o in fair||o in city;assert.ok(b.lo[1]>(o in coast?-7:o in fair?-14:o in platformThings?-.8:o in park?-.85:outside?-.5:-.06)&&b.s.every(v=>v>.01&&v<(o==='pylon'?190:o in park?60:o in airside?37:o in shipThings?31:outside?31:8)),o)}
  for(const bad of [{kind:'Building',style:'Castle'},{kind:'Building',style:'Cottage',width:90},{kind:'Room',room:'Bedroom',seed:1.5},{kind:'Object',object:'sofa',seats:40},{kind:'Facade',style:'Cottage',width:'8'}])assert.throws(()=>normal(bad),JSON.stringify(bad))
 })
 test('the Make tab only uses code that also runs in the editor window',()=>{

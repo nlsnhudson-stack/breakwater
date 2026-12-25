@@ -12,6 +12,7 @@ import {platformThings} from './stations.mjs'
 import {clutter} from './streetthings.mjs'
 import {frontage} from './frontage.mjs'
 import {park} from './parkthings.mjs'
+import {shipThings} from './shipthings.mjs'
 import {shopping,trades,shopWall} from './shopkit.mjs'
 import {recipe,hash,draw,Frame} from './bell-frame.mjs'
 import {recipes as bell,tint,accent,woven,glazed,plastered,enamel,satin,leather} from './bell-recipes.mjs'
@@ -214,7 +215,7 @@ export const objects={
  bins:O('Street','Wheelie bin',(f,o)=>bell.refuse(f,true,o.c??0x365444),{},'centre'),cycles:O('Street','Cycle stand',f=>bell.cycles(f),{},'centre'),
  shelter:O('Street','Bus shelter',f=>bell.shelter(f),{},'centre'),beacon:O('Street','Belisha beacon',beacon,{},'centre'),litter:O('Street','Litter bin',f=>bell.refuse(f,false,0),{},'centre'),tree:O('Street','Street tree',(f,o)=>bell.tree(f,o.seed??1,1),{},'centre')
 }
-Object.assign(objects,outdoor,town,coast,farm,fair,city,grounds,airside,platformThings,clutter,park,shopping,frontage)
+Object.assign(objects,outdoor,town,coast,farm,fair,city,grounds,airside,platformThings,clutter,park,shopping,frontage,shipThings)
 const sizes=new Map()
 export function extent(key,o={}){
  const def=objects[key];if(!def)throw Error('Unknown object '+key)

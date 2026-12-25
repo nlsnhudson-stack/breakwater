@@ -59,6 +59,23 @@ struct Boat {
  int freeHull,delay;
  Hull::Cabin::Water cabins;
 };
+// A ship as it was saved while the list of cuts held no more than 112 and no
+// hull had more than six compartments.
+struct OldBoat {
+ Helm::Motion m;
+ struct {Hull::Cut cuts[112];U count;float crack[7],water[6],list,trim,depth,rollRate,trimRate,down,engine;U gone;Hull::Section end[2];float strain,seam,age,bias,hinge;U prior;} damage;
+ int freeHull,delay;
+ Hull::Cabin::Water cabins;
+ void renew(Boat& b,int v)const{
+  b.m=m;b.freeHull=freeHull;b.delay=delay;b.damage={};b.cabins=cabins;
+  // The ships drawn in Studio are new designs, so an older one's holes and
+  // rooms would be in the wrong places. They come back sound.
+  if(Kit::own(v)){b.cabins={};return;}
+  auto& q=b.damage;auto& o=damage;memcpy(q.cuts,o.cuts,sizeof o.cuts);q.count=o.count;memcpy(q.crack,o.crack,sizeof o.crack);memcpy(q.water,o.water,sizeof o.water);
+  q.list=o.list;q.trim=o.trim;q.depth=o.depth;q.rollRate=o.rollRate;q.trimRate=o.trimRate;q.down=o.down;q.engine=o.engine;q.gone=o.gone;q.end[0]=o.end[0];q.end[1]=o.end[1];
+  q.strain=o.strain;q.seam=o.seam;q.age=o.age;q.bias=o.bias;q.hinge=o.hinge;q.prior=o.prior;
+ }
+};
 struct Seat {
  int driver,inside;
  Walker walk;
@@ -179,7 +196,7 @@ static Actors::Model model(const Boat& b){
 static void draw(){
  sync(simTick);
  Hull::drawBed();
- Hull::Flotsam::draw();
+ Hull::Flotsam::draw();Hull::Wreckage::draw();
  // Passage craft use the actor density loop. Keep the big ships visible
  // across the full offshore run, including the approach from the quays.
  for(int j=!thamesHere()||camera.eye.y<Helm::waterline()?0:Thames::first;j<total();j++){
@@ -309,7 +326,7 @@ struct Tree {
    int end=Hull::parted(d)&&cell.p.x>=d.seam;
    auto& pose=frame[end];
    // Conservative half extents in the yaw frame for list and trim.
-   V k=cell.h;
+   V k=Hull::span(cell);
    float y=ab(pose.a)*k.y+ab(pose.b)*k.z;
    V h={ab(pose.c)*k.x+ab(pose.s)*y,ab(pose.s)*k.x+ab(pose.c)*y,ab(pose.b)*k.y+ab(pose.a)*k.z};
    // Fittings inside a large ship never touch another.
@@ -469,6 +486,18 @@ static void pair(int i,int j,Helm::Motion* before=nullptr){
   if(ab(dot(f,d))>=l+c*L+t*W+extra||ab(dot(r,d))>=w+t*L+c*W+extra||
      ab(dot(g,d))>=L+c*l+t*w+extra||ab(dot(s,d))>=W+t*l+c*w+extra)return;
  }
+ else{
+  // As she lies now. Two long ships side by side are not near each other
+  // because one is as long as the gap between them.
+  auto size=[&](int type,const Hull::Damage& q,float& l,float& w){
+   l=Kit::length[type]+1;w=Kit::beam[type]+1;if(!q.count)return;const float h=Kit::height[type]+4;
+   auto lean=[&](float roll,float trim){l=mx(l,Kit::length[type]+1+h*ab(sinf(trim)));w=mx(w,Kit::beam[type]+1+h*ab(sinf(roll)));};
+   lean(q.list,q.trim);if(!Hull::parted(q))return;
+   for(auto& e:q.end)lean(e.roll,e.tilt);const float gap=ab(q.hinge)+ab(q.seam)+q.strain;l+=gap;w+=gap;
+  };
+  float l,w,L,W;size(ta,a.damage,l,w);size(tb,b.damage,L,W);
+  if(ab(dot(f,d))>=l+c*L+t*W||ab(dot(r,d))>=w+t*L+c*W||ab(dot(g,d))>=L+c*l+t*w||ab(dot(s,d))>=W+t*l+c*w)return;
+ }
  BerthContact::one.build(a,vessel(i));BerthContact::two.build(b,vessel(j));
  if(!BerthContact::one.n||!BerthContact::two.n)return;
  BerthContact::Test contact={d,f,r,g,s,c,t};
@@ -513,7 +542,7 @@ static void follow(){
 static void advance(){
  if(!enabled())return;
  constexpr float dt=1.f/60;
- Hull::Flotsam::step(dt);
+ Hull::Flotsam::step(dt);Hull::Wreckage::step(dt);if(Hull::Wreckage::noise.loud>0){Audio::marineHit(Hull::Wreckage::noise.p,Hull::Wreckage::noise.loud,60);Hull::Wreckage::noise.loud=0;}
  sync(simTick);
  if(active()&&(user.mode!=0||Flight::active()||watching||len(user.eye-station(pilot()))>1.25f))release();
  Helm::Motion before[capacity];
@@ -556,6 +585,7 @@ static void advance(){
  for(int j=0;j<total();++j){
   auto& b=fleet.boats[j];
   if(b.damage.count&&(!sleepState[j].sleeping||Hull::Flotsam::attached(b.damage)))Hull::Flotsam::hull(b.damage,vessel(j),model(b),b.m.speed,dt,&b.cabins);
+  if(b.damage.count){Hull::Wreckage::take(b.damage,vessel(j),model(b),b.m.speed);if(Hull::Wreckage::count)Hull::Wreckage::over(b.damage,vessel(j),model(b),dt);}
   if(Hull::Flotsam::count&&!Hull::sunk(b.damage))Hull::Flotsam::wake(model(b),vessel(j),b.m.speed,dt);
  }
  if(thamesHere())Thames::publish();
@@ -650,35 +680,43 @@ static bool read(H f,const char* path){
  constexpr U extra=9*sizeof(float);
  // Up to version 7 of the map no ship had more than 64 rooms.
  struct Few {float fill[64];B latch[128];float bow[64];U separated;} few;
- constexpr U body=__builtin_offsetof(Boat,cabins),part=__builtin_offsetof(Few,bow);
+ constexpr U body=__builtin_offsetof(OldBoat,cabins),part=__builtin_offsetof(Few,bow);
  constexpr U legacySize=body+part;
  constexpr U priorSize=legacySize-extra,oldSize=priorSize-part;
- constexpr U fewSize=(body+sizeof(Few)+alignof(Boat)-1)/alignof(Boat)*alignof(Boat);
+ constexpr U fewSize=(body+sizeof(Few)+alignof(OldBoat)-1)/alignof(OldBoat)*alignof(OldBoat);
  const bool newest=header[1]==sizeof(Seat)+slots*sizeof(Boat),wasFew=header[1]==sizeof(Seat)+slots*fewSize;
- auto rooms=[&](Boat& b,U size){
+ const bool wasShort=header[1]==sizeof(Seat)+slots*sizeof(OldBoat);
+ static OldBoat o;
+ auto rooms=[&](OldBoat& b,U size){
   few={};if(!get(f,&few,size))return false;
   memcpy(b.cabins.fill,few.fill,sizeof few.fill);memcpy(b.cabins.latch,few.latch,sizeof few.latch);memcpy(b.cabins.bow,few.bow,sizeof few.bow);b.cabins.separated=few.separated;return true;
  };
  bool oldest=header[1]==sizeof(Seat)+slots*oldSize;
  if(oldest||header[1]==sizeof(Seat)+slots*priorSize){
   if(!get(f,&checkpoint.seat,sizeof(Seat)))return false;
-  constexpr U prefix=__builtin_offsetof(Boat,damage)+__builtin_offsetof(Hull::Damage,crack);
+  constexpr U prefix=__builtin_offsetof(OldBoat,damage)+__builtin_offsetof(decltype(o.damage),crack);
   for(U j=0;j<slots;j++){
-   auto& b=checkpoint.boats[j];auto& d=b.damage;
-   if(!get(f,&b,prefix)||!get(f,d.water,4*sizeof(float))||
-      !get(f,&d.list,oldSize-prefix-4*sizeof(float))||(!oldest&&!rooms(b,part)))return false;
+   o={};auto& d=o.damage;
+   if(!get(f,&o,prefix)||!get(f,d.water,4*sizeof(float))||
+      !get(f,&d.list,oldSize-prefix-4*sizeof(float))||(!oldest&&!rooms(o,part)))return false;
    if(Hull::large(type(j)))for(int s=0;s<2;s++)
     d.water[4+s]=(-Hull::aftWall*d.water[2*s]+Hull::foreWall*d.water[2*s+1])/(Hull::foreWall-Hull::aftWall);
+   o.renew(checkpoint.boats[j],vessel(j));
   }
  }else if(header[1]==sizeof(Seat)+slots*legacySize){
   if(!get(f,&checkpoint.seat,sizeof(Seat)))return false;
-  for(U j=0;j<slots;j++)if(!get(f,&checkpoint.boats[j],body)||!rooms(checkpoint.boats[j],part))return false;
+  for(U j=0;j<slots;j++){o={};if(!get(f,&o,body)||!rooms(o,part))return false;o.renew(checkpoint.boats[j],vessel(j));}
  }else if(wasFew){
   if(!get(f,&checkpoint.seat,sizeof(Seat)))return false;
-  for(U j=0;j<slots;j++)if(!get(f,&checkpoint.boats[j],body)||!rooms(checkpoint.boats[j],fewSize-body))return false;
+  for(U j=0;j<slots;j++){o={};if(!get(f,&o,body)||!rooms(o,fewSize-body))return false;o.renew(checkpoint.boats[j],vessel(j));}
+ }else if(wasShort){
+  if(!get(f,&checkpoint.seat,sizeof(Seat)))return false;
+  for(U j=0;j<slots;j++){if(!get(f,&o,sizeof o))return false;o.renew(checkpoint.boats[j],vessel(j));}
  }else if(!newest||!get(f,&checkpoint,header[1]))return false;
  if(!Save06::atPayloadEnd(f,path))return false;
  auto& s=checkpoint.seat;
+ // Aboard one of the ships since redrawn, they come back on its bridge.
+ if(!newest&&s.driver>0&&U(s.driver)<=slots&&Kit::own(vessel(s.driver-1))){auto& stop=Kit::design(vessel(s.driver-1)).head->stop[5];s.walk={};s.walk.deck=6;s.walk.foot=stop.foot;s.walk.yaw=stop.yaw;}
  // Existing BWC saves may still use the taller original plating.
  if(header[1]==sizeof(Seat)+slots*oldSize&&s.driver>0&&U(s.driver)<=slots&&s.walk.deck>0&&s.walk.deck<=OnDeck::count){
   int v=vessel(s.driver-1);
@@ -689,7 +727,7 @@ static bool read(H f,const char* path){
     !validWalker(s.walk,s.driver?vessel(s.driver-1):0))return false;
  for(int j=0;j<int(slots);j++){
   auto& b=checkpoint.boats[j];int v=vessel(j);
-  if(!newest&&!wasFew&&Hull::parted(b.damage)){
+  if(!newest&&!wasShort&&!wasFew&&Hull::parted(b.damage)){
    b.damage.strain=mn(11.f,1.22f*b.damage.age);b.damage.bias=0;
    b.cabins.separated=1;memcpy(b.cabins.bow,b.cabins.fill,sizeof b.cabins.fill);
   }

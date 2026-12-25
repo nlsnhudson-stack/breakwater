@@ -247,7 +247,7 @@ static bool stroke(int seat,float dt,V wish,bool fast,bool jump,float kick){
    V d=p[half]-pos;
    if(ab(d.x)<h.x+margin&&ab(d.y)<h.y+margin&&ab(d.z)<h.z+margin)nearPanels.add({pos,h,half});
   };
-  M::Hull::each(damage,v,[&](const M::Hull::Piece& panel){add(panel.p,panel.h);});
+  M::Hull::each(damage,v,[&](const M::Hull::Piece& panel){V d=p[M::Hull::parted(damage)&&panel.p.x>=damage.seam]-panel.p,h=M::Hull::span(panel);if(ab(d.x)<h.x+margin&&ab(d.y)<h.y+margin&&ab(d.z)<h.z+margin)M::Hull::upright(panel,[&](const M::Hull::Piece& q){add(q.p,q.h);});});
   auto& water=M::fleet.boats[j].cabins;
   M::Hull::Cabin::approach(water,v,s.anchor,M::Hull::Frame(damage,s.anchor.x).undo(M::relative(*boat,wish)));
   M::Hull::Cabin::panels(water,v,[&](int,V pos,V h,bool,int){add(pos,h);});

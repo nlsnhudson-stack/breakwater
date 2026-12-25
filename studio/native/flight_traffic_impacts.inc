@@ -156,7 +156,7 @@ struct Pass {
   M::Hull::each(d,v,[&](const M::Hull::Piece& cell){
    int k=M::Hull::parted(d)&&cell.p.x>=d.seam;
    V arm=M::xyz(b,frames[k].at(cell.p));
-   panel(h,b.m.p+arm,cell.h,axes[k],drift+cross(rotation,arm),k,cell.mat&255u);
+   panel(h,b.m.p+arm,M::Hull::span(cell),axes[k],drift+cross(rotation,arm),k,cell.mat&255u);
   });
   if(!h.found)return false;
   V site=h.point-b.m.p-drift*h.t;

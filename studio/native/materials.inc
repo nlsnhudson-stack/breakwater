@@ -42,6 +42,7 @@ constexpr Break breaks[]={
  {.60f, .80f,1.00f,.05f}   // foliage
 };
 constexpr const Break& ways(unsigned flags){const unsigned id=flags&255u;return breaks[id<=Foliage?id:Concrete];}
+constexpr double furthest=1.34; // the longest reach in the table
 constexpr const Profile& get(unsigned flags){
  unsigned id=flags&255u;
  return table[id<=Foliage?id:Concrete];

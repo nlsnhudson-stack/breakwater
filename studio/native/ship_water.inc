@@ -1,14 +1,16 @@
-// Inside Hull. Water aboard a ship drawn in Studio. Every room, and each of the
-// three stretches below the main deck, is a vessel in one connected system.
+// Inside Hull. Water aboard a ship drawn in Studio. Every room, and each
+// compartment below the main deck, is a vessel in one connected system. Port and
+// starboard compartments are apart, so a ship holed on one side leans that way.
 // Water moves through each opening in turn and the two levels are updated at
 // once, so places that are open to each other come to the same level and stay
 // there. A place that is full passes the pressure on, up the stairs too.
 namespace ShipWater {
-constexpr int seaNode=-1,bays3=3,nodes=Cabin::limit*2+bays3,holdNode=Cabin::limit*2,linkLimit=3600;
+constexpr int seaNode=-1,holdNode=Cabin::holdBase,nodes=holdNode+mostCells,linkLimit=3600;
 struct Link {int a,b;Breach hole;short door;B flat,wide;float rate;};
 struct Node {Sounding g;float cap,fill,level,area,foot;Node():g({},{},Frame(Damage{})){}};
 struct Work {
- const Cabin::Water* of;int vessel;U cuts;bool split,turn;int links;float over[bays3];
+ G::Curve curve[mostCells]; // how full each hold is at every height, as the ship lies now
+ const Cabin::Water* of;int vessel;U cuts;bool split,turn;int links,seen;float over[mostCells];
  Link link[linkLimit];Node node[nodes];
 };
 static Work* works[24];static int nextWork;
@@ -18,17 +20,26 @@ static Work* workFor(const Cabin::Water& w,bool create){
  auto*& k=works[nextWork++%24];if(!k)k=make<Work>(1);
  k->of=&w;k->vessel=-1;k->cuts=0;k->links=0;for(float& q:k->over)q=0;return k;
 }
-constexpr int pairs[bays3][2]={{0,2},{4,5},{1,3}};
-static int bayOf(int cell){return cell==0||cell==2?0:cell>=4?1:2;}
+// The most a shut door bears before it bursts, in metres of water, and the crack
+// round its edges. A steel door below decks stands far more than one of glass.
+// The gates in the walls between holds stand up to one flooded hold, with the
+// ship still near her marks. When she has gone well down they give as well.
+static bool gateway(int v,int door){return U(door)>=MarineKit::design(v).head->doors;}
+static float bears(int v,int door){
+ if(gateway(v,door))return (1.25f*MarineKit::design(v).head->spec[6]+1.3f)*(.94f+.16f*random01(door*7+3));
+ constexpr float by[]={.78f,.62f,2.1f,.85f,1.1f,.95f};const U look=MarineKit::design(v).doors[door].style&255;
+ return by[look<6?look:0]*(.86f+.28f*random01(door*7+3));
+}
+static float crack(int v,int door){return gateway(v,door)?.0012f:(MarineKit::design(v).doors[door].style&255)==2?.005f:.012f;}
 // The openings only change when the ship is cut.
 static void connect(Work& k,const Damage& d,int v,const Skin& m){
- const auto& plan=Cabin::plan(v);k.links=0;k.vessel=v;k.cuts=d.count;k.split=parted(d);
- auto node=[&](int room,float x){return room<0?seaNode:room+(Cabin::bowRoom(d,plan,room,x)?Cabin::limit:0);};
+ const auto& plan=Cabin::plan(v);k.links=0;k.vessel=v;k.cuts=d.count;k.split=parted(d);k.seen=m.leaks+m.hatches;
+ auto node=[&](int room,float x){return room<0?seaNode:room>=holdNode?room:room+(Cabin::bowRoom(d,plan,room,x)?Cabin::limit:0);};
  auto add=[&](int a,int b,const Breach& hole,int door,bool flat,bool wide){
   if(a==b||k.links>=linkLimit)return;
   k.link[k.links++]={a,b,hole,short(door),B(flat),B(wide),0};
  };
- for(int i=0;i<plan.doors;i++){auto& p=plan.ports[i];float x=p.aperture.sill.x;add(node(p.room,x),node(p.other,x),p.aperture,i,false,Cabin::passage(v,i)&&p.aperture.width>1.5f);}
+ for(int i=0;i<plan.total;i++){auto& p=plan.ports[i];float x=p.aperture.sill.x;if(i>=plan.doors&&parted(d)&&plan.across[i]&&ab(x-d.seam)<.2f)continue;add(node(p.room,x),node(p.other,x),p.aperture,i,false,Cabin::passage(v,i)&&p.aperture.width>1.5f);}
  static const Cabin::Water shut={};
  Cabin::openings(plan,d,v,shut,[&](const Cabin::Port& p){
   for(int i=0;i<plan.doors;i++){auto& q=plan.ports[i];if(q.room==p.room&&q.other==p.other&&!memcmp(&q.aperture.sill,&p.aperture.sill,sizeof(V)))return;}
@@ -45,35 +56,41 @@ static void connect(Work& k,const Damage& d,int v,const Skin& m){
   for(int j=1;j<plan.levels;j++){float y=plan.storeys[j].lo.y;if(p.y+r<=y||p.y-r>=y-.16f)continue;well({p.x,y,p.z},mn(1.38f*r,3.f),2*r,y-p.y+r);}
  }
  // Below the main deck.
- auto same=[&](float x,int bay){return !parted(d)||(x>=d.seam)==(.5f*(startX(MarineKit::craft(v).type,pairs[bay][0])+endX(MarineKit::craft(v).type,pairs[bay][0]))>=d.seam);};
- for(int i=0;i<m.leaks;i++)add(seaNode,holdNode+bayOf(m.leak[i].cell),m.leak[i],-1,false,false);
- for(int n=0;n<6+m.hatches;n++){
-  const Breach* h=n>=6?&m.hatch[n-6]:nullptr;int cell=h?h->cell:n;V lip=h?h->sill:stairHatch(v,cell);
-  if(!same(lip.x,bayOf(cell)))continue;
-  add(node(plan.find(lip),lip.x),holdNode+bayOf(cell),h?*h:Breach{lip,1.6f,stairWidth(v,cell),cell},-1,true,false);
+ U type=MarineKit::craft(v).type;auto& model=G::profile(v);
+ auto same=[&](float x,int cell){return !parted(d)||(x>=d.seam)==(model.hold[cell].centroid.x>=d.seam);};
+ for(int i=0;i<m.leaks;i++)add(seaNode,holdNode+m.leak[i].cell,m.leak[i],-1,false,false);
+ for(int i=0;i<m.hatches;i++){auto& h=m.hatch[i];if(same(h.sill.x,h.cell))add(node(plan.find(h.sill),h.sill.x),holdNode+h.cell,h,-1,true,false);}
+ auto& head=*MarineKit::design(v).head;
+ for(U n=0;n<head.hatches;n++){
+  V lip=head.hatch[n].lip;const int cell=bayAt(type,lip);
+  if(same(lip.x,cell))add(node(plan.find(lip),lip.x),holdNode+cell,Breach{lip,1.6f,head.hatch[n].width,cell},-1,true,false);
  }
- U type=MarineKit::craft(v).type;
- for(int i=0;i<m.paths;i++){int wall=m.path[i].wall;if(longitudinal(wall))continue;int a=bayOf(firstBay(wall,type)),b=bayOf(nextBay(wall,type));if(same(m.path[i].hole.sill.x-.1f,a)&&same(m.path[i].hole.sill.x+.1f,b))add(holdNode+a,holdNode+b,m.path[i].hole,-1,false,false);}
- auto& h=*MarineKit::design(v).head;float pass=h.hold[2]+(h.deck-h.hold[2])*.62f;
- for(int j=0;j<2;j++){
-  float x=j?h.foreWall:h.aftWall;
-  if(parted(d)&&ab(x-d.seam)<.1f){
-   for(int b=j;b<=j+1;b++){auto r=G::profile(v).hold[pairs[b][0]].bounds,o=G::profile(v).hold[pairs[b][1]].bounds;
-    add(seaNode,holdNode+b,Breach{{x,r.lo.y,0},r.hi.y-r.lo.y,o.hi.z-r.lo.z,pairs[b][0]},-1,false,false);}
-  }else add(holdNode+j,holdNode+j+1,Breach{{x,pass,0},h.beam*.1f,h.beam*.1f,0},-1,false,false);
+ // Every hold breathes through pipes that stand above the deck. Once those are
+ // under, or she has rolled right over, the last of the air goes and so does she.
+ for(int c=0;c<bays(type);c++){
+  auto& h=model.hold[c];if(h.capacity<=0)continue;const float roof=h.bounds.hi.y,area=h.capacity/900;
+  V lip={h.centroid.x,roof+.045f*mx(0,MarineKit::height[type]-roof),h.centroid.z};const float side=__builtin_sqrtf(area);
+  add(seaNode,holdNode+c,Breach{lip,side,side,c},-1,true,false);
+ }
+ // The bilge of a small boat is open from side to side under the floor.
+ if(MarineKit::length[type]<8)for(int c=0;c+1<bays(type);c+=2){auto& r=model.hold[c].bounds;add(holdNode+c,holdNode+c+1,Breach{{(r.lo.x+r.hi.x)*.5f,r.lo.y+.04f,0},.16f,.3f,c},-1,false,false);}
+ // Holes through the walls between compartments.
+ for(int i=0;i<m.paths;i++){int wall=m.path[i].wall,x=firstBay(wall,type),y=nextBay(wall,type);if(longitudinal(wall,type)||!parted(d)||ab(m.path[i].hole.sill.x-d.seam)>.2f)add(holdNode+x,holdNode+y,m.path[i].hole,-1,false,false);}
+ if(parted(d))for(int j=0;j<joints(type);j++)if(ab(joint(type,j)-d.seam)<.1f)for(int k=2*j;k<2*j+4;k++){
+  auto r=model.hold[k].bounds;add(seaNode,holdNode+k,Breach{{joint(type,j),r.lo.y,(r.lo.z+r.hi.z)*.5f},r.hi.y-r.lo.y,r.hi.z-r.lo.z,k},-1,false,false);
  }
 }
 static Cabin::Load flow(Damage& d,int v,Cabin::Water& w,const Skin& m,float sea,float dt){
  Work& k=*workFor(w,true);const auto& plan=Cabin::plan(v);auto& model=G::profile(v);
- if(k.vessel!=v||k.cuts!=d.count||k.split!=parted(d))connect(k,d,v,m);
+ if(k.vessel!=v||k.cuts!=d.count||k.split!=parted(d)||k.seen!=m.leaks+m.hatches)connect(k,d,v,m);
  const Frame frame[]={Frame(d,-100),Frame(d,100)};const bool split=parted(d);
  auto frameAt=[&](float x)->const Frame&{return frame[split&&x>=d.seam];};
  Cabin::Load load={};
- // Volumes below a level. A bay is its port and starboard cells together.
+ const int cells=bays(MarineKit::craft(v).type);
+ // Volumes below a level.
  auto part=[&](int n,float y){
   if(n<holdNode)return k.node[n].g.fraction(y);
-  auto& p=pairs[n-holdNode];auto& a=model.hold[p[0]];auto& b=model.hold[p[1]];const Frame& f=frameAt(a.centroid.x);
-  return clamp((G::volume(a,f,y)+G::volume(b,f,y))/k.node[n].cap,0,1);
+  return clamp(k.curve[n-holdNode].below(y)/k.node[n].cap,0,1);
  };
  auto top=[&](int n){auto& q=k.node[n];return q.g.mid+q.g.span();};
  auto bottom=[&](int n){auto& q=k.node[n];return q.g.mid-q.g.span();};
@@ -82,6 +99,7 @@ static Cabin::Load flow(Damage& d,int v,Cabin::Water& w,const Skin& m,float sea,
   auto& q=k.node[n];
   if(q.fill<=0){q.fill=0;q.level=bottom(n);q.area=slot(n);return;}
   if(q.fill>=1){q.area=slot(n);q.level=top(n)+(q.fill-1)*q.cap/q.area;return;}
+  if(n>=holdNode){float wide;q.level=k.curve[n-holdNode].height(q.fill*q.cap,&wide);q.area=mx(slot(n),wide);return;}
   float lo=bottom(n),hi=top(n),y=q.level>lo&&q.level<hi?q.level:lo+(hi-lo)*q.fill;
   for(int i=0;i<24;i++){
    float off=part(n,y)-q.fill;
@@ -100,11 +118,10 @@ static Cabin::Load flow(Damage& d,int v,Cabin::Water& w,const Skin& m,float sea,
   Room a=two?Cabin::section(d,r,r.lo.x):r;set(i,a,frameAt(a.lo.x),Cabin::size(a),w.fill[i]);
   if(two){Room b=Cabin::section(d,r,r.hi.x);set(i+Cabin::limit,b,frame[1],Cabin::size(b),w.bow[i]);}
  }
- for(int b=0;b<bays3;b++){
-  auto& p=model.hold[pairs[b][0]];auto& s=model.hold[pairs[b][1]];Room r=p.bounds;r.lo=minimum(r.lo,s.bounds.lo);r.hi=maximum(r.hi,s.bounds.hi);
-  float cap=p.capacity+s.capacity,q=(p.capacity*d.water[pairs[b][0]]+s.capacity*d.water[pairs[b][1]])/cap;
-  if(q>.99999f)q=1+k.over[b];
-  set(holdNode+b,r,frameAt(p.centroid.x),cap,q);
+ for(int c=0;c<cells;c++){
+  auto& p=model.hold[c];float q=d.water[c];if(q>.99999f)q=1+k.over[c];
+  k.curve[c].build(p,frameAt(p.centroid.x));
+  set(holdNode+c,p.bounds,frameAt(p.centroid.x),p.capacity,q);
  }
  k.turn=!k.turn;
  for(int at=0;at<k.links;at++){
@@ -112,15 +129,15 @@ static Cabin::Load flow(Damage& d,int v,Cabin::Water& w,const Skin& m,float sea,
   Node* a=l.a<0?nullptr:&k.node[l.a];Node* b=l.b<0?nullptr:&k.node[l.b];
   if((!a||a->fill<=0)&&(!b||b->fill<=0)&&a&&b)continue;
   const Frame& f=frameAt(l.hole.sill.x);Breach hole=l.hole;
-  float ya=a?a->level:sea,yb=b?b->level:sea,sill=l.flat?f.at(hole.sill).y:lowerLip(hole,f);
+  float shut=0,ya=a?a->level:sea,yb=b?b->level:sea,sill=l.flat?f.at(hole.sill).y:lowerLip(hole,f);
   if((!a&&sea<=sill&&b->fill<=0)||(!b&&sea<=sill&&a->fill<=0))continue;
   if(l.door>=0&&!Cabin::passage(v,l.door)){
    B& latch=w.latch[l.door];
    // Water piled against one side bursts a door. The same depth on both
-   // sides does not.
-   if(!latch&&ab(mx(ya,sill)-mx(yb,sill))>(l.a<0||l.b<0?1.15f:.72f))latch=129;
-   if(latch)hole.width*=Cabin::travel(latch);else if(l.a>=0&&l.b>=0)hole.height=.012f;else continue;
-   if(hole.width<=0)continue;
+   // sides does not. Until then it only finds the crack round the edges.
+   if(!latch&&ab(mx(ya,sill)-mx(yb,sill))>(l.a<0||l.b<0?mx(1.15f,bears(v,l.door)):bears(v,l.door)))latch=129;
+   if(latch){hole.width*=Cabin::travel(latch);if(hole.width<=0)continue;}
+   else shut=l.a<0||l.b<0?.003f:crack(v,l.door);
   }
   int from=l.a,to=l.b;float high=ya,low=yb;bool down=true;
   if(low>high){from=l.b;to=l.a;float t=high;high=low;low=t;down=false;}
@@ -130,6 +147,8 @@ static Cabin::Load flow(Damage& d,int v,Cabin::Water& w,const Skin& m,float sea,
   if(l.flat){
    float head=high-mx(low,sill);if(head<=0)continue;
    rate=.61f*hole.width*(down?mn(hole.height,mx(head,mn(high-sill,hole.height))):hole.height)*__builtin_sqrtf(19.62f*head);
+  }else if(shut>0){
+   Breach foot=hole;foot.height=shut;hole.width=2*shut;rate=ab(discharge(foot,f,high,low))+ab(discharge(hole,f,high,low));
   }else rate=ab(discharge(hole,f,high,low))*(l.wide?4.f:1.f);
   float move=rate*dt,bed=mx(low,sill);
   // Never past the level at which both would stand still.
@@ -148,16 +167,7 @@ static Cabin::Load flow(Damage& d,int v,Cabin::Water& w,const Skin& m,float sea,
   auto& r=plan.rooms[i];auto& q=k.node[i];w.fill[i]=clamp(q.fill,0,1.9f);if(q.fill>0)tally(q,r);
   if(split&&r.lo.x<d.seam&&r.hi.x>d.seam){auto& o=k.node[i+Cabin::limit];w.bow[i]=clamp(o.fill,0,1.9f);if(o.fill>0)tally(o,r);}
  }
- for(int b=0;b<bays3;b++){
-  auto& q=k.node[holdNode+b];auto& p=model.hold[pairs[b][0]];auto& s=model.hold[pairs[b][1]];
-  float& x=d.water[pairs[b][0]];float& y=d.water[pairs[b][1]];k.over[b]=mx(0,q.fill-1);
-  if(q.fill>=1){x=y=1;continue;}
-  if(q.fill<=0){x=y=0;continue;}
-  const Frame& f=frameAt(p.centroid.x);x=G::fraction(p,f,q.level);y=G::fraction(s,f,q.level);
-  // Keep exactly what flowed in.
-  float held=x*p.capacity+y*s.capacity,want=q.fill*q.cap;
-  if(held>0){x=clamp(x*want/held,0,1);y=clamp((want-x*p.capacity)/s.capacity,0,1);}else x=y=q.fill;
- }
+ for(int c=0;c<cells;c++){float q=k.node[holdNode+c].fill;k.over[c]=mx(0,q-1);d.water[c]=clamp(q,0,1);}
  return load;
 }
 }

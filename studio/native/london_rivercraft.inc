@@ -14,6 +14,21 @@ static U angle(U mat,U axis,float radians){
 static U tilt(U mat,float radians){return angle(mat,1,radians);}
 static U yaw(U mat,float radians){return angle(mat,2,radians);}
 static U roll(U mat,float radians){return angle(mat,3,radians);}
+// The three axes of a fitting that is turned. The fifth kind is a plate of a
+// hull's side: how far it runs outwards for each metre forward and upward.
+struct Facing {V f,u,r;};
+static Facing facing(U mat){
+ const U kind=mat>>28;
+ if(kind==5){
+  float x=(int((mat>>18)&1023)-512)*(1.f/256),y=(int((mat>>8)&1023)-512)*(1.f/256);
+  V r=norm(V{-x,-y,1}),f=norm(V{1,0,x});return {f,cross(r,f),r};
+ }
+ float a=(int((mat>>15)&8191)-4096)*(1.f/1024),c=cosf(a),s=sinf(a);
+ if(kind==1)return {{c,s,0},{-s,c,0},{0,0,1}};
+ if(kind==2)return {{c,0,-s},{0,1,0},{s,0,c}};
+ if(kind==3)return {{1,0,0},{0,c,s},{0,-s,c}};
+ return {{1,0,0},{0,1,0},{0,0,1}};
+}
 template<class P,class Frame>static void shaped(const P& p,V at,float heading,const Frame& frame){
  U kind=p.mat>>28,mat=p.mat&255,paint=p.rgb|0x08000000u;
  float trim=frame.trim,bank=frame.roll;
@@ -21,6 +36,9 @@ template<class P,class Frame>static void shaped(const P& p,V at,float heading,co
   U q=(p.mat>>16)&255;
   paint|=0x80000000u|((q&3)<<24)|((p.mat&0x01000000u)<<4);
   mat|=0xc000u|((q>>2)<<8);
+ }else if(kind==5){
+  auto s=facing(p.mat);V f=frame.turn(s.f),u=frame.turn(s.u),r=frame.turn(s.r);
+  heading+=atan2f(-f.z,f.x);trim=atan2f(f.y,__builtin_sqrtf(f.x*f.x+f.z*f.z));bank=atan2f(-r.y,u.y);
  }else{
   float a=(int((p.mat>>15)&8191)-4096)*(1.f/1024);
   if(kind==3)bank+=a;

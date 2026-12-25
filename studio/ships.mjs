@@ -11,7 +11,7 @@ export const ships={
  'Harbour tug':{long:19,wide:7.1,high:6.8,speed:5},'Freight barge':{long:44,wide:10.6,high:7.2,speed:4},'Cruise liner':{long:142,wide:24.2,high:29.2,speed:6},'Cargo ship':{long:120,wide:20.1,high:20.2,speed:5.5},'Fishing trawler':{long:28,wide:7.5,high:8.6,speed:5},'Ocean liner':{long:142,wide:24.2,high:29.2,speed:7}
 }
 // Ships drawn in Studio (shipdesigns.mjs). The file says which of them it carries.
-Object.assign(ships,{'Grand liner':{long:196,wide:31,high:41,speed:6,drawn:true,draft:7},'Container ship':{long:180,wide:29,high:34,speed:5,drawn:true,draft:6.6},'Trawler':{long:26,wide:7.8,high:11.2,speed:4,drawn:true,draft:3.2},'Motor boat':{long:9.6,wide:3.3,high:4.4,speed:6,drawn:true,draft:.8},'River ferry':{long:30,wide:7.6,high:6.6,speed:7,drawn:true,draft:1.5},'Red trawler':{long:26,wide:7.8,high:11.2,speed:4,drawn:true,draft:3.2},'Teal motor boat':{long:9.6,wide:3.3,high:4.4,speed:6,drawn:true,draft:.8}})
+Object.assign(ships,{'Grand liner':{long:159,wide:28.8,high:39,speed:6,drawn:true,draft:6.6},'Container ship':{long:147,wide:31.4,high:33.4,speed:5,drawn:true,draft:6.6},'Trawler':{long:26.4,wide:8.1,high:11.2,speed:4,drawn:true,draft:3.2},'Motor boat':{long:10,wide:3.5,high:4.7,speed:6,drawn:true,draft:.8},'River ferry':{long:30.6,wide:8.8,high:6.8,speed:7,drawn:true,draft:1.75},'Red trawler':{long:26.4,wide:8.1,high:11.2,speed:4,drawn:true,draft:3.2},'Teal motor boat':{long:10,wide:3.5,high:4.7,speed:6,drawn:true,draft:.8}})
 export const shipNames=Object.keys(ships)
 const builtIn=10
 export function shipTable(map,water){

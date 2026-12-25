@@ -9,7 +9,7 @@ import {newMap} from '../maps.mjs'
 
 // The numbers at the front of a ship's data, in the order shipyard.mjs puts them.
 const read=k=>{const d=shipData(k).data,u=i=>d.readUInt32LE(4*i),f=i=>d.readFloatLE(4*i),posts=u(11)>>>12,n=['plates','chunks','solids','rooms','storeys','doors','leaves','wells'].map((k,i)=>[k,u(3+i)])
- return {data:d,...Object.fromEntries(n),flights:u(11)&4095,posts,name:d.toString('latin1',48,72).split('\0')[0],tonnes:f(18),ahead:f(19),thrust:f(21),draft:f(24),half:f(25),beam:f(26),deck:f(29)}}
+ return {data:d,...Object.fromEntries(n),flights:u(11)&4095,posts,name:d.toString('latin1',48,72).split('\0')[0],walls:u(18),engines:u(21),tonnes:f(22),ahead:f(23),thrust:f(25),draft:f(28),half:f(29),beam:f(30),deck:f(33)}}
 const volume=d=>1.025*d.half*2*d.beam*2*d.draft
 
 test('every ship on offer is drawn whole and fits what the engine can hold',()=>{
@@ -22,7 +22,10 @@ test('a ship weighs what it would and has the engine to move it',()=>{
 })
 test('a ship has people aboard, and ways up for them',()=>{
  for(const k of Object.keys(designs)){const d=read(k);assert.ok(d.posts>0,k);if(d.half>12)assert.ok(d.flights>1,k)}
- assert.ok(read('Grand liner').rooms>200);assert.ok(read('Container ship').rooms>60)
+ assert.ok(read('Grand liner').rooms>180);assert.ok(read('Container ship').rooms>60)
+})
+test('every hull has six holds, three a side, and knows which its engines are in',()=>{
+ for(const k of Object.keys(designs)){const d=read(k);assert.equal(d.walls,2,k);assert.ok(d.engines>0&&d.engines<64,k)}
 })
 test('level ground is laid in few pieces, with no gaps and no overlaps',()=>{
  const m=newMap('Ground');m.ways=[{id:'r1',kind:'Side street',pts:[{x:-90,z:-60},{x:20,z:14},{x:95,z:70}]}];m.next=2

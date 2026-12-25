@@ -3,7 +3,7 @@
 namespace Cabin {
 // Every cabin is a room of its own, with its own door. A Studio liner has
 // hundreds, so the rooms of a large plan are kept in order of deck.
-constexpr int limit=1000,gates=1400;
+constexpr int limit=1000,gates=1400,holdBase=2*limit;
 struct Water {float fill[limit];B latch[gates];float bow[limit];U separated;};
 struct Load {float volume,roll,pitch;};
 struct Port {int room,other;Breach aperture;};
@@ -12,7 +12,8 @@ struct Plan {
  Port ports[gates];
  struct Floor {float y,top;int first,last;};
  Floor floors[16];int nFloors; // only for a ship drawn in Studio
- int count,levels,doors;
+ // Ports from `doors` up to `total` join two compartments below the main deck.
+ int count,levels,doors,total;B across[gates];
  struct Well {V lip;float width,length;};
  Well wells[40];int nWells;
  void well(V lip,float width,float length){
@@ -69,10 +70,10 @@ struct Plan {
  }
  // A ship drawn in Studio brings its own rooms, doors and stair wells.
  void drawn(const MarineKit::Own::Design& d){
-  auto& h=*d.head;count=h.rooms;levels=h.storeys;doors=h.doors;
+  auto& h=*d.head;count=h.rooms;levels=h.storeys;doors=h.doors;total=h.doors+h.gates;
   for(int i=0;i<count;i++)rooms[i]={d.rooms[i].lo,d.rooms[i].hi};
   for(int i=0;i<levels;i++)storeys[i]={d.storeys[i].lo,d.storeys[i].hi};
-  for(int i=0;i<doors;i++){auto& q=d.doors[i];ports[i]={q.room,q.other,{q.sill,q.height,q.width}};}
+  for(int i=0;i<total;i++){auto& q=d.doors[i];ports[i]={q.room,q.other,{q.sill,q.height,q.width}};if(i>=doors){ports[i].room+=holdBase;ports[i].other+=holdBase;across[i]=q.style>>8&1;}else across[i]=ab(q.sill.x-rooms[q.room].lo.x)<.01f||ab(q.sill.x-rooms[q.room].hi.x)<.01f;}
   for(U i=0;i<h.wells;i++)well(d.wells[i].lip,d.wells[i].width,d.wells[i].length);
   for(int i=0;i<count;i++){
    if(!nFloors||ab(floors[nFloors-1].y-rooms[i].lo.y)>.01f){if(nFloors==16)fail("Ship design decks");floors[nFloors++]={rooms[i].lo.y,rooms[i].hi.y,i,i};}
@@ -124,11 +125,13 @@ static const Plan& plan(int v){
 // Door leaves slide into the jambs. 1..127 is the travel of a manual
 // opening, 128..255 is a failed latch. Both stay open after release.
 static bool endDoor(const Room& r,V p){return ab(p.x-r.lo.x)<.01f||ab(p.x-r.hi.x)<.01f;}
+static int swinging(int v,const Plan& p){return MarineKit::own(v)?p.total:p.doors;}
+static bool ends(int v,const Plan& p,int i){return MarineKit::own(v)?p.across[i]:endDoor(p.rooms[p.ports[i].room],p.ports[i].aperture.sill);}
 static float travel(B b){return float(b&127)/127.f;}
 // Cabin doors on ships drawn in Studio. There are too many to flood one by
 // one, so the water takes a whole passage of cabins as one room and these only
 // open and shut. How far each has gone is not saved.
-constexpr int openAlways=255,leafIds=1000;
+constexpr int openAlways=255,leafIds=4000;
 struct Ajar {const Water* of;B open[1500];};
 static Ajar ajar[12];static int nextAjar;
 static Ajar* ajarFor(const Water& w,bool make=false){
@@ -137,7 +140,13 @@ static Ajar* ajarFor(const Water& w,bool make=false){
  auto& a=ajar[nextAjar++%12];memset(&a,0,sizeof a);a.of=&w;return &a;
 }
 static bool passage(int v,int i){return MarineKit::own(v)&&MarineKit::design(v).doors[i].style==U(openAlways);}
-static void approach(Water& w,int v,V foot,V motion){
+// The ship's own people never open a watertight door with water behind it.
+static bool wetGate(const Damage* d,int v,const Plan& layout,int i){
+ if(!d||!d->count||!MarineKit::own(v)||i<layout.doors)return false;
+ const int a=layout.ports[i].room-holdBase,b=layout.ports[i].other-holdBase;
+ return (a>=0&&a<mostCells&&d->water[a]>.004f)||(b>=0&&b<mostCells&&d->water[b]>.004f);
+}
+static void approach(Water& w,int v,V foot,V motion,const Damage* folk=nullptr){
  if(v<MarineKit::first||v==MarineKit::first+2||dot(motion,motion)<.001f)return;
  auto& layout=plan(v);
  if(MarineKit::own(v)){
@@ -148,23 +157,23 @@ static void approach(Water& w,int v,V foot,V motion){
    if(ab(along)<1.05f&&ab(across)<q.width*.5f+.14f&&vel*along>.001f){if(!a)a=ajarFor(w,true);if(!a->open[i])a->open[i]=1;}
   }
  }
- for(int i=0;i<layout.doors;i++){
+ for(int i=0;i<swinging(v,layout);i++){
   auto& port=layout.ports[i];auto& a=port.aperture;
   V d=a.sill-foot;
   if(w.latch[i]||passage(v,i)||d.y>.15f||d.y< -2.32f)continue;
-  bool end=endDoor(layout.rooms[port.room],a.sill);
+  bool end=ends(v,layout,i);
   float along=end?d.x:d.z,across=end?d.z:d.x,vel=end?motion.x:motion.z;
-  if(ab(along)<1.16f&&ab(across)<a.width*.5f+.12f&&vel*along>.001f)w.latch[i]=1;
+  if(ab(along)<1.16f&&ab(across)<a.width*.5f+.12f&&vel*along>.001f&&!wetGate(folk,v,layout,i))w.latch[i]=1;
  }
 }
 template<class F>static void panels(const Water& w,int v,F visit){
  if(v<MarineKit::first||v==MarineKit::first+2)return;
  auto& layout=plan(v);
- for(int i=0;i<layout.doors;i++){
+ for(int i=0;i<swinging(v,layout);i++){
   auto& port=layout.ports[i];auto& a=port.aperture;
   if(passage(v,i))continue;
   float t=travel(w.latch[i]);if(t>=1)continue;const float tall=MarineKit::own(v)?a.height*.5f:1.155f;
-  bool end=endDoor(layout.rooms[port.room],a.sill);
+  bool end=ends(v,layout,i);
   for(int sign=-1;sign<=1;sign+=2){
    float half=a.width*.25f*(1-t),off=sign*(a.width*.5f-half);
    V p=a.sill+V{end?0:off,tall,end?off:0};
@@ -308,7 +317,7 @@ static Load advance(Water& water,const Damage& d,int v,float sea,float dt){
  if(MarineKit::own(v))if(Ajar* a=ajarFor(water))for(U i=0;i<MarineKit::design(v).head->leaves;i++){
   B& q=a->open[i];if(!q||(q&127)==127)continue;int n=(q&127)+int(mx(1,dt*420+.5f));q=B((q&128)|(n>=127?127:n));
  }
- for(int i=0;i<layout.doors;i++){
+ for(int i=0;i<swinging(v,layout);i++){
   auto& latch=water.latch[i];
   if(!latch||(latch&127)==127)continue;
   int n=(latch&127)+int(mx(1,dt*(latch>=128?1260:395)+.5f));

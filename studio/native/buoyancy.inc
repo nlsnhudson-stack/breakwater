@@ -18,7 +18,7 @@ static float aboard(const Damage& d,int vessel,const Cabin::Water& w){
  if(!d.count)return 0;
  auto& profile=MarineGeometry::profile(vessel);auto& plan=Cabin::plan(vessel);
  float result=0;
- for(int i=0;i<6;i++)result+=d.water[i]*profile.hold[i].capacity;
+ for(int i=0;i<bays(t);i++)result+=d.water[i]*profile.hold[i].capacity;
  for(int i=0;i<plan.count;i++){
   auto r=plan.rooms[i];result+=Cabin::size(Cabin::section(d,r,r.lo.x))*mn(1.f,w.fill[i]);
   if(Cabin::bowRoom(d,plan,i,r.hi.x))result+=Cabin::size(Cabin::section(d,r,r.hi.x))*Cabin::fraction(w,d,plan,i,r.hi.x);
@@ -68,22 +68,22 @@ static void transfer(Damage& d,U type,const Skin& m,const Frame& f,float dt){
 // The visible fracture and the pressure apertures share a jagged seam.
 static V fault(U type,int wall,float t){
  auto& h=holds[type];int i=firstBay(wall,type);
- bool centre=longitudinal(wall);
+ bool centre=longitudinal(wall,type);
  float middle=.5f*(startX(type,i)+endX(type,i));
  float span=centre?endX(type,i)-startX(type,i):h.outer-h.inner;
- float side=(starboard(i)?1.f:-1.f)*.5f*(h.outer+h.inner);
+ float side=(starboard(i,type)?1.f:-1.f)*.5f*(h.outer+h.inner);
  float along=(t-3)*mn(.58f,span*.097f);
  float meander=.21f*sinf(3.4f*t+wall)+.067f*sinf(t*7.43f);
  float y=h.floor+(h.roof-h.floor)*(.27f+.034f*t+meander*.12f);
  return {centre?middle+along:endX(type,i),y,centre?0:side+along};
 }
 static void pressure(Damage& d,int vessel,const Frame& f,const Skin& m,U type,float dt=1.f/30,const float* measured=nullptr){
- if(d.count>=maxCuts)return;
  auto& h=holds[type];float height=h.roof-h.floor;
- float y[6];
+ float y[mostCells];
+ int gone=0;for(int i=0;i<bays(type);i++)gone+=d.water[i]>.84f;
  for(int i=0;i<bays(type);i++)y[i]=measured?measured[i]:room(d,type,i).level(f,d.water[i]);
  for(int wall=0;wall<walls(type);wall++){
-  bool centre=longitudinal(wall);
+  bool centre=longitudinal(wall,type);
   if(centre&&h.inner>0)continue;
   int a=firstBay(wall,type),b=nextBay(wall,type);
   if(mx(d.water[a],d.water[b])<.26f||d.crack[wall]>=7)continue;
@@ -105,7 +105,11 @@ static void pressure(Damage& d,int vessel,const Frame& f,const Skin& m,U type,fl
   // Integrate the difference between both sides. Only overload can
   // puncture a wall. Equalising the levels stops further progression.
   float loss=clamp(m.missing[wall]/area,0,1);
-  float rating=mx(1.38f,.5f*height*(centre?.59f:.72f));
+  // The walls of a ship drawn in Studio hold a flooded compartment back for as
+  // long as she floats near her marks. Only once she is well down does the
+  // weight of water above the deck break through to the next.
+  // With two holds gone the whole hull works and strains, and they start to weep.
+  float rating=drawn(type)?(.5f*height+(centre?.6f:.9f))*(gone<2?1.f:gone<3?.58f:.5f):mx(1.38f,.5f*height*(centre?.59f:.72f));
   float stress=net/(3*height*rating*(1-.8f*loss));
   float& crack=d.crack[wall];
   if(stress<1){
@@ -193,8 +197,8 @@ static void stairFlow(Damage& d,int v,Cabin::Water& w,float sea,float dt,Cabin::
 }
 static void floodHolds(Damage& d,int vessel,const Skin& m,float dt,float sea){
  auto& model=G::profile(vessel);U type=MarineKit::craft(vessel).type;
- float y[6];
- for(int i=0;i<6;i++){
+ float y[mostCells];
+ for(int i=0;i<bays(type);i++){
   const auto& s=model.hold[i];Frame f(d,s.centroid.x);
   y[i]=G::level(s,f,d.water[i]);
   if(MarineKit::own(vessel))continue; // ship_water.inc has moved it already

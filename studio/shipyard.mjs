@@ -18,14 +18,18 @@ const angle=(axis,r)=>((axis<<28)|((Math.round(clamp(r,-3.15,3.15)*1024)+4096)<<
 // Turned about the line fore and aft (`roll`), up and down (`yaw`) or across (`tilt`).
 export const tilt=(m,r)=>(m|angle(1,r))>>>0,yaw=(m,r)=>(m|angle(2,r))>>>0,roll=(m,r)=>(m|angle(3,r))>>>0
 export const taper=(m,aft,fore)=>{const wide=Math.max(aft,fore),q=wide>0?Math.floor(clamp(Math.abs(aft-fore)/wide*255,0,254)):0;return q?(m|0x40000000|(aft<fore?0x01000000:0)|q<<16)>>>0:m}
+// A plate of the hull's side, by how far it runs outwards for each metre forward
+// and each metre up. The engine draws, cuts and walks on exactly this shape.
+export const slant=(m,ahead,up)=>{const q=v=>Math.round(clamp(v,-1.99,1.99)*256)+512;return ((m&255)|0x50000000|q(ahead)<<18|q(up)<<8)>>>0}
+export const slope=m=>[((m>>>18&1023)-512)/256,((m>>>8&1023)-512)/256]
 export const always=255,doorStyles=['Cabin','Glass','Watertight','White','Lift','Panelled']
-export const shipLimits={plates:400000,rooms:1000,storeys:16,doors:1400,leaves:1500,wells:40,solids:4000,flights:120,posts:6000}
+export const shipLimits={plates:400000,rooms:1000,storeys:16,doors:1400,leaves:1500,wells:40,solids:4000,flights:120,posts:6000,hatches:16}
 // What the people aboard do. A post belongs to one of these.
 export const jobs={guest:0,steward:1,chef:2,officer:3,engineer:4,nurse:5,performer:6,sailor:7}
 const library=new Map()
 export class Yard{
  constructor(form){
-  this.form=form;this.plates=[];this.rooms=[];this.storeys=[];this.doors=[];this.leaves=[];this.wells=[];this.storeyed=0;this.holes=[];this.slabs=[];this.hatches=[];this.stops=[];this.solids=[];this.lamps=[];this.tags=0;this.flights=[];this.posts=[];this.job=0;this.own=false
+  this.form=form;this.plates=[];this.rooms=[];this.storeys=[];this.doors=[];this.leaves=[];this.wells=[];this.storeyed=0;this.holes=[];this.slabs=[];this.hatches=[];this.basins=[];this.stops=[];this.solids=[];this.lamps=[];this.tags=0;this.flights=[];this.gates=[];this.engines=0;this.posts=[];this.job=0;this.own=false
  }
  // Everything drawn by `fn` is indoors: the engine leaves it out from afar.
  inside(fn){const t=this.tags;this.tags|=8;try{fn()}finally{this.tags=t}}
@@ -58,6 +62,12 @@ export class Yard{
    let [a,c]=[b.p[0],b.p[2]],[l,w]=[b.s[0],b.s[2]];for(let i=0;i<(turn&3);i++){[a,c]=[c,-a];[l,w]=[w,l]}
    this.b(x+a,y+b.p[1]-b.s[1]/2,z+c,l,b.s[1],w,rgb,mat)
   }
+  return this
+ }
+ // A name along both bows, each letter standing on the plating behind it.
+ title(word,x,y,size,rgb,{out=.05}={}){
+  const {at}=this.form,step=size*1.19,w=size*.56
+  for(const s of [-1,1])[...word].forEach((c,i)=>{if(c===' ')return;const u=x+s*(i-(word.length-1)/2)*step;this.sign(c,u,y,s*(Math.max(at(u-w,y+size),at(u+w,y+size))+out),size,rgb,s>0?0:2,M.metal)})
   return this
  }
  // A view along one side: `a` along the ship, `d` away from a wall at z in the
@@ -95,6 +105,16 @@ export class Yard{
  door(room,other,x,z,w,style=1,h=2.1,y){const r=this.rooms[room];if(!r)throw Error('A door needs a room');this.doors.push({room,other,x,y:y??r.y,z,w,h,style});return this}
  // A small room with its own door off a passage: a cabin, a shop, a store.
  cell(name,hall,x0,x1,z0,z1,y,h,door){const i=this.room(name,Math.min(x0,x1),Math.max(x0,x1),Math.min(z0,z1),Math.max(z0,z1),y,h);if(door)this.door(i,hall,door.x,door.z,door.w,door.style??0,door.h??2.03);return i}
+ // ---- Compartments. The hull below its main deck is divided by the bulkheads in
+ // `form.walls` and by the wall down the middle. Each part floods by itself.
+ compartment(x,z){let k=0;while(k<this.form.walls.length&&x>=this.form.walls[k])k++;return 2*k+(z>=0?1:0)}
+ // A steel door through one of those walls, at x and z with its sill at y. It holds
+ // until the water on one side stands far above the other.
+ gate(x,z,y,w=1,{h=2.05,style=2}={}){const across=this.form.walls.some(v=>Math.abs(v-x)<.02),a=across?this.compartment(x-.1,z):this.compartment(x,-.1),b=across?this.compartment(x+.1,z):this.compartment(x,.1);if(!across&&Math.abs(z)>.02)throw Error('A watertight door belongs in a wall between two compartments');this.gates.push({room:a,other:b,x,y,z,w,h,style:style|(across?256:0),across});return this}
+ // The inside of a swimming pool. The game fills it with water that moves.
+ basin(x0,x1,y0,y1,z0,z1){this.basins.push([x0,y0,z0,x1,y1,z1]);return this}
+ // Where the engines stand. The ship loses power as the water reaches them.
+ machinery(...at){for(const [x,z] of at)this.engines|=1<<this.compartment(x,z);return this}
  // An inner door that lets water by, for places a hold's own level covers.
  leaf(x,y,z,w,style=0,across=false,h=2.03){this.leaves.push({x,y,z,w,h,style:style|(across?256:0)});return this}
  // Where the walk around the ship stops, in order. The last is the bridge.
@@ -113,7 +133,8 @@ export class Yard{
   // Two metres of headroom under the edge of the deck above.
   const from=x+dir*Math.max(0,(y1-y0-2.35)/rise-1)*going,a=Math.min(from,head),b=Math.max(from,head);this.hole(a,b,z-w/2-.05,z+w/2+.05,y1)
   if(hatch!==undefined)this.hatches[hatch]={x:(a+b)/2,y:y1,z,w:Math.min(w,1.6)};else this.wells.push({x:(a+b)/2,y:y1,z,w:w+.1,l:b-a})
-  if(guard){for(const s of [-1,1])this.rail(a,z+s*(w/2+.09),b,z+s*(w/2+.09),y1,rail,rgb);this.rail(from-dir*.04,z-w/2-.09,from-dir*.04,z+w/2+.09,y1,rail,rgb)}
+  // With another flight straight above, its treads cover the end of the opening where they are low.
+  if(guard){for(const s of [-1,1])this.rail(a,z+s*(w/2+.09),b,z+s*(w/2+.09),y1,rail,rgb);if(guard!=='sides'||Math.abs(from-x)/going*rise>1.25)this.rail(from-dir*.04,z-w/2-.09,from-dir*.04,z+w/2+.09,y1,rail,rgb)}
   return {head,from,foot:x,n,run}
  }
  rail(x0,z0,x1,z1,y,top=C.teak,rgb=C.white,{h=1.02,glass=false,bars=2,every=1.6,topMat}={}){
@@ -124,47 +145,71 @@ export class Yard{
   if(glass)put(L/2,.09,L-.04,h-.14,.02,C.glass,M.glass);else for(let i=1;i<=bars;i++)put(L/2,h*i/(bars+1),L,.03,.03,rgb,M.metal)
   return this
  }
+ // One plate between four points on a curved side, `s` being the side of the ship.
+ // The points are half-widths: aft low, fore low, aft high, fore high. Plates that
+ // share an edge meet along it, with no gap to see or fall through.
+ skin(a,b,y0,y1,[al,fl,ah,fh],s,t,rgb,mat=M.metal,tag=0,lap=.006){
+  const L=b-a,H=y1-y0,mid=(al+fl+ah+fh)/4,m=slant(mat,s*((fl+fh)-(al+ah))/2/L,s*((ah+fh)-(al+fl))/2/H),[kx,ky]=slope(m)
+  let n=Math.hypot(kx,ky,1);const r=[-kx/n,-ky/n,1/n];n=Math.hypot(1,kx);const f=[1/n,0,kx/n],u=[r[1]*f[2]-r[2]*f[1],r[2]*f[0]-r[0]*f[2],r[0]*f[1]-r[1]*f[0]]
+  if(Math.abs(kx)>1.99||Math.abs(ky)>1.99)throw Error('The side of this hull is too steep at '+((a+b)/2).toFixed(1)+', '+((y0+y1)/2).toFixed(1)+' ('+kx.toFixed(2)+', '+ky.toFixed(2)+')')
+  let l=0,h=0;for(const i of [-1,1])for(const j of [-1,1]){const p=[i*L/2,j*H/2,kx*i*L/2+ky*j*H/2];l=Math.max(l,Math.abs(p[0]*f[0]+p[1]*f[1]+p[2]*f[2]));h=Math.max(h,Math.abs(p[0]*u[0]+p[1]*u[1]+p[2]*u[2]))}
+  // The outer face lies on the line of the hull, the thickness inside it.
+  const k=-s*t/2;this.plates.push({x:(a+b)/2+r[0]*k,y:(y0+y1)/2+r[1]*k,z:s*mid+r[2]*k,l:2*l+lap,h:2*h+lap,w:t,rgb:rgb&0x70ffffff,mat:m,tags:this.tags|tag});return this
+ }
  // ---- The hull. `form.at(x,y)` is half its width.
  hull({colour,boot=C.black,under=0x8e3a30,deckRgb=0x9c6b45,deckMat=M.wood,step=4,fine=1,rows,ribs=true,top,spine=true,shell:T=.13,floor=.22,band=[.35,.8]}){
   const {half,draft,deck,fineFrom,at}=this.form,stations=[]
   for(let x=-half;x<half-.01;){const l=Math.min(half-x,Math.abs(x+step/2)>fineFrom?fine:step);stations.push([x,x+l]);x+=l}
   const ys=rows??[];if(!rows){const n=Math.max(3,Math.round((draft+deck)/1.25));for(let i=0;i<=n;i++)ys.push(-draft+(draft+deck)*i/n)}
   const paint=y=>y<band[0]?under:y<band[1]?boot:colour,shell=4
-  const run=(a,b,y0,y1,tag,c,previous)=>{
-   const y=(y0+y1)/2,w0=Math.max(.05,at(a,y)),w1=Math.max(.05,at(b,y)),l=Math.hypot(b-a,w1-w0),w=(w0+w1)/2;if(w<.12)return w
-   for(const s of [-1,1]){
-    this.b((a+b)/2,y0,s*(w-T/2),l+.01,y1-y0,T,c,Math.abs(w1-w0)>.02?yaw(M.metal,-s*Math.atan2(w1-w0,b-a)):M.metal,tag)
-    if(previous!==undefined&&w-previous>.04)this.b((a+b)/2,y0,s*(previous+(w-previous)/2-T/2),b-a,.05,w-previous+T,shade(c,-14),M.metal)
-   }
-   return w
+  const run=(a,b,y0,y1,tag,c)=>{
+   const w=[at(a,y0),at(b,y0),at(a,y1),at(b,y1)].map(v=>Math.max(.03,v));if(Math.max(...w)<.06)return
+   for(const s of [-1,1])this.skin(a,b,y0,y1,w,s,T,c,M.metal,tag)
   }
   for(const [a,b] of stations){
-   let last
-   for(let i=0;i<ys.length-1;i++)last=run(a,b,ys[i],ys[i+1],shell,paint((ys[i]+ys[i+1])/2),last)
+   for(let i=0;i<ys.length-1;i++)run(a,b,ys[i],ys[i+1],shell,paint((ys[i]+ys[i+1])/2))
    const w0=at(a,-draft),w1=at(b,-draft);if(Math.max(w0,w1)>.1)this.b((a+b)/2,-draft-.12,0,b-a,.14,2*Math.max(w0,w1),under,taper(M.metal,w0,w1),shell)
-   const d0=at(a,deck),d1=at(b,deck),flat=Math.abs(d0-d1)<.02;
-   if(flat)for(const [u,v] of [[-1,-.34],[-.34,.34],[.34,1]])this.deck(a,b,u*d0,v*d0,deck,floor,deckRgb,deckMat,shell)
-   else this.b((a+b)/2,deck-floor,0,b-a,floor,2*Math.max(d0,d1),deckRgb,taper(deckMat,d0,d1),shell)
    // Frames and stringers, seen from inside the holds.
    if(ribs&&b-a>ribs*1.5-.01)this.inside(()=>{for(const s of [-1,1])for(let i=0;i<ys.length-1;i++){const y=(ys[i]+ys[i+1])/2,w=at((a+b)/2,y);this.b(a+.3,ys[i],s*(w-.3),.1,ys[i+1]-ys[i],.34,shade(C.steel,-28));if(i%2)this.b((a+b)/2,ys[i],s*(w-.24),b-a,.09,.22,shade(C.steel,-40))}})
    // Above the main deck the same side carries on up, without being part of the hold.
-   if(top){const n=Math.max(1,Math.round((top.y-deck)/1.2));let w=at((a+b)/2,deck);for(let i=0;i<n;i++){const y0=deck+(top.y-deck)*i/n,y1=deck+(top.y-deck)*(i+1)/n;if(!top.skip?.(a,b,y0,y1))run(a,b,y0,y1,0,top.paint?.(y0,a)??colour,undefined)}}
+   if(top){const n=Math.max(1,Math.round((top.y-deck)/1.2));let w=at((a+b)/2,deck);for(let i=0;i<n;i++){const y0=deck+(top.y-deck)*i/n,y1=deck+(top.y-deck)*(i+1)/n;if(!top.skip?.(a,b,y0,y1))run(a,b,y0,y1,0,top.paint?.(y0,a)??colour)}}
   }
+  this.floor(-half,half,deck,floor,deckRgb,deckMat,{inset:T*.6,step,fine,tag:shell});
   // Stem, transom and the bulkheads that divide the holds.
   for(const s of [-1,1]){const x=s*half;for(let i=0;i<ys.length-1;i++){const w=at(x-s*.05,(ys[i]+ys[i+1])/2);if(w>.12)this.b(x-s*T/2,ys[i],0,T,ys[i+1]-ys[i],2*w,paint((ys[i]+ys[i+1])/2),M.metal,shell)}}
-  const {aftWall,foreWall}=this.form,lid=deck-floor,grey=0xb9bfb4
+  if(top&&top.stern!==false){const n=Math.max(1,Math.round((top.y-deck)/1.2));for(let i=0;i<n;i++){const y0=deck+(top.y-deck)*i/n,y1=deck+(top.y-deck)*(i+1)/n,w=at(-half+.05,(y0+y1)/2);if(w>.12&&!top.skip?.(-half,-half+fine,y0,y1))this.b(-half+T/2,y0,0,T,y1-y0,2*w,top.paint?.(y0,-half)??colour)}}
+  this.divide=()=>this.bulkheads(ys,deck-floor,T,spine,stations)
+  return this
+ }
+ // The walls between compartments, drawn last so that the doors in them are known.
+ bulkheads(ys,lid,T,spine,stations){
+  const {at,draft,walls}=this.form,grey=0xb9bfb4,trim=0xd2a23a
   for(let i=0;i<ys.length-1;i++){
    const y0=ys[i],y1=Math.min(lid,ys[i+1]);if(y1-y0<.05)continue
-   for(const x of [aftWall,foreWall])for(const s of [-1,1]){const w=at(x,(y0+y1)/2)-T;this.b(x,y0,s*w/2,.084,y1-y0,w,grey,M.metal,2)}
+   for(const x of walls)for(const s of [-1,1]){
+    const w=at(x,(y0+y1)/2)-T*.6;if(w<.06)continue;let list=[[0,w,y0,y1]]
+    for(const g of this.gates)if(g.across&&Math.abs(g.x-x)<.02&&g.z*s>0)list=list.flatMap(q=>cut(q,Math.abs(g.z)-g.w/2,Math.abs(g.z)+g.w/2,g.y,g.y+g.h))
+    for(const [a,b,c,d] of list)this.b(x,c,s*(a+b)/2,.084,d-c,b-a,grey,M.metal,2)
+   }
   }
   // The wall down the middle. Small boats go without.
-  if(spine)for(const [a,b] of stations)if(at((a+b)/2,0)>.3)this.b((a+b)/2,-draft+.02,0,b-a,lid+draft-.02,.084,grey,M.metal,1)
+  if(spine)for(const [a,b] of stations)if(at((a+b)/2,0)>.3){
+   let list=[[a,b,-draft+.02,lid]];for(const g of this.gates)if(!g.across)list=list.flatMap(q=>cut(q,g.x-g.w/2,g.x+g.w/2,g.y,g.y+g.h))
+   for(const [p,q,c,d] of list)this.b((p+q)/2,c,0,q-p,d-c,.084,grey,M.metal,1)
+  }
+  this.inside(()=>{for(const g of this.gates){const put=(u,y,l,h)=>g.across?this.b(g.x,g.y+y,g.z+u,.2,h,l,trim):this.b(g.x+u,g.y+y,0,l,h,.2,trim);for(const s of [-1,1])put(s*(g.w/2+.05),0,.1,g.h+.1);put(0,g.h,g.w,.1);put(0,-.02,g.w,.03)}})
   return this
  }
  // A floor that follows the sides of the hull, between two places along it.
- platform(x0,x1,y,rgb,mat=M.metal,{t=.1,gap=.2,step=3,mid=.05}={}){
-  const n=Math.max(1,Math.round((x1-x0)/step))
-  for(let i=0;i<n;i++){const a=x0+(x1-x0)*i/n,b=x0+(x1-x0)*(i+1)/n,w=Math.min(this.form.at(a,y-t),this.form.at(b,y-t))-gap;if(w>.3)for(const s of [-1,1])this.deck(a,b,s>0?mid:-w,s>0?w:-mid,y,t,rgb,mat)}
+ platform(x0,x1,y,rgb,mat=M.metal,{t=.1,inset=.1,step=4}={}){return this.floor(x0,x1,y,t,rgb,mat,{inset,step})}
+ // A whole deck, following the hull right to its sides so there is no gap to fall
+ // through. `inset` is how far short of the outer face it stops.
+ floor(x0,x1,y,t,rgb,mat=M.metal,{inset=.08,step=4,fine=1,tag=0,most=Infinity}={}){
+  const {at,fineFrom}=this.form,w=x=>Math.max(.05,Math.min(most,at(x,y)-inset))
+  for(let x=x0;x<x1-.01;){let l=Math.min(x1-x,Math.abs(x+step/2)>fineFrom?fine:step);if(l>fine&&Math.abs(w(x)-w(x+l))>.02)l=Math.min(fine,x1-x);const a=x,b=x+l,p=w(a),q=w(b)
+   if(Math.abs(p-q)<.02)for(const [u,v] of [[-1,-.34],[-.34,.34],[.34,1]])this.deck(a,b,u*p,v*p,y,t,rgb,mat,tag)
+   else this.slabs.push({x0:a,x1:b,z0:-Math.max(p,q),z1:Math.max(p,q),y,t,rgb,mat,tags:this.tags|tag,ends:[p,q]})
+   x+=l}
   return this
  }
  // Panels along the inside of the hull, with a batten at each joint.
@@ -174,13 +219,30 @@ export class Yard{
    for(const s of [-1,1]){this.b((a+b)/2,y,s*(p+q)/2,Math.hypot(b-a,q-p)+.01,ys[k+1]-y,.03,rgb,yaw(mat,-s*Math.atan2(q-p,b-a)));if(i%3===0)this.b(a,y,s*(p-.03),.07,ys[k+1]-y,.05,batten,mat);if(k){const o=(this.form.at(a,ys[k-1])+this.form.at(b,ys[k-1]))/2-gap,w=(p+q)/2;if(o>.1&&w-o>.02)this.b((a+b)/2,y-.02,s*(o+w)/2,b-a+.01,.03,w-o+.04,shade(rgb,8),mat)}}}
   return this
  }
+ // A rail along both sides, following the edge of the deck at y.
+ edge(x0,x1,y,{inset=.15,step=1.5,top=C.teak,rgb=C.white,h=1.02,bars=3,sides=[-1,1],skip}={}){
+  const n=Math.max(1,Math.round((x1-x0)/step)),w=x=>this.form.at(clamp(x,-this.form.half,this.form.half),y)-inset
+  for(let i=0;i<n;i++){const a=x0+(x1-x0)*i/n,b=x0+(x1-x0)*(i+1)/n,p=w(a),q=w(b);if(Math.max(p,q)<.15)continue
+   for(const s of sides){if(skip?.((a+b)/2,s))continue;const t=-s*Math.atan2(q-p,b-a),l=Math.hypot(b-a,q-p)+.03,z=s*(p+q)/2;for(let k=1;k<=bars;k++)this.b((a+b)/2,y+h*k/(bars+1),z,l,.03,.03,rgb,yaw(M.metal,t));this.b((a+b)/2,y+h,z,l,.06,.09,top,yaw(top===C.teak?M.wood:M.metal,t));this.b(a,y,s*Math.max(.05,p),.05,h,.05,rgb)}}
+  return this
+ }
+ // The solid side that stands up round a bow, `tall` giving its height along it.
+ bulwark(x0,x1,y,tall,rgb,{cap=C.teak,step=1,t=.1}={}){
+  const n=Math.max(1,Math.round((x1-x0)/step)),up=typeof tall==='function'?tall:()=>tall,{at}=this.form
+  for(let i=0;i<n;i++){const a=x0+(x1-x0)*i/n,b=x0+(x1-x0)*(i+1)/n,h=Math.min(up(a),up(b)),p=Math.max(.05,at(a,y)),q=Math.max(.05,at(b,y));for(const s of [-1,1]){this.skin(a,b,y,y+h,[p,q,p+.08,q+.08],s,t,rgb);this.b((a+b)/2,y+h-.03,s*((p+q)/2+.04),Math.hypot(b-a,q-p)+.06,.1,t+.12,cap,yaw(cap===C.teak?M.wood:M.metal,-s*Math.atan2(q-p,b-a)))}}
+  return this
+ }
  // What the ship touches quays, bridges and other ships with.
  solid(x0,x1,y0,y1,z){this.solids.push([(x0+x1)/2,(y0+y1)/2,0,(x1-x0)/2,(y1-y0)/2,z]);return this}
  // ---- Everything the engine needs, as one block of data.
  finish(){
-  const f=this.form
+  const f=this.form;this.divide?.()
   for(const s of this.slabs){
    let list=[[s.x0,s.x1,s.z0,s.z1]]
+   if(s.ends){
+    if(!this.holes.some(h=>s.y<h.y+.06&&s.y>h.y-.62&&h.x1>s.x0&&h.x0<s.x1)){this.plates.push({x:(s.x0+s.x1)/2,y:s.y-s.t/2,z:0,l:s.x1-s.x0,h:s.t,w:s.z1-s.z0,rgb:s.rgb,mat:taper(s.mat,...s.ends),tags:s.tags});continue}
+    const w=Math.min(...s.ends);list=[[s.x0,s.x1,-w,w]]
+   }
    for(const h of this.holes)if(s.y<h.y+.06&&s.y>h.y-.62)list=list.flatMap(([a,b,c,d])=>{
     const x0=Math.max(a,h.x0),x1=Math.min(b,h.x1),z0=Math.max(c,h.z0),z1=Math.min(d,h.z1);if(x1-x0<.002||z1-z0<.002)return [[a,b,c,d]]
     return [[a,x0,c,d],[x1,b,c,d],[x0,x1,c,z0],[x0,x1,z1,d]].filter(([p,q,r,t])=>q-p>.01&&t-r>.01)
@@ -198,14 +260,17 @@ export class Yard{
   // Rooms go in order of deck, so the engine can look at one deck at a time.
   {const order=this.rooms.map((_,i)=>i).sort((a,b)=>this.rooms[a].y-this.rooms[b].y||a-b),place=[];order.forEach((i,k)=>place[i]=k);this.rooms=order.map(i=>this.rooms[i]);for(const d of this.doors){d.room=place[d.room];if(d.other>=0)d.other=place[d.other]}}
   if(!this.solids.length)throw Error('This ship has no outline')
-  while(this.stops.length&&this.stops.length<6)this.stops.unshift(this.stops[0]);if(this.stops.length!==6)throw Error('A ship needs six stops on the walk around it');if([0,1,2,3,4,5].some(i=>!this.hatches[i]))throw Error('Each of the six holds needs a way down')
+  while(this.stops.length&&this.stops.length<6)this.stops.unshift(this.stops[0]);if(this.stops.length!==6)throw Error('A ship needs six stops on the walk around it');this.hatches=this.hatches.filter(Boolean);if(this.hatches.length>shipLimits.hatches)throw Error('A ship has at most sixteen ways down to its holds');if(!(f.walls?.length>0&&f.walls.length<=7))throw Error('A hull needs one to seven bulkheads')
   const over=Object.entries({plates:rows.length,rooms:this.rooms.length,storeys:this.storeys.length,doors:this.doors.length,leaves:this.leaves.length,wells:this.wells.length,flights:this.flights.length,posts:this.posts.length,solids:this.solids.length}).find(([k,n])=>n>shipLimits[k]);if(over)throw Error(`This ship has ${over[1].toLocaleString('en-GB')} ${over[0]}. The most is ${shipLimits[over[0]].toLocaleString('en-GB')}`)
   const words=[],F=v=>words.push([1,v]),U=v=>words.push([0,v]),S=(t,n)=>{const b=Buffer.alloc(n);b.write(t.slice(0,n-1),'latin1');for(let i=0;i<n;i+=4)U(b.readUInt32LE(i))}
-  const levels=[-f.draft,Math.min(0,f.deck/2),f.deck],hold=[-f.half+.3,f.half-.3,-f.draft+.05,f.deck-.22,0,f.at(0,0)-.2]
-  U(0x50494853);U(2);U(0);[rows.length,chunks.length,this.solids.length,this.rooms.length,this.storeys.length,this.doors.length,this.leaves.length,this.wells.length,this.flights.length|this.posts.length<<12].forEach(U);S(f.name,24)
-  ;[f.tonnes,f.ahead,f.astern,f.thrust,f.turn,f.lag,f.draft,f.half,f.beam,f.height??max[1]+.1,f.bob??clamp(Math.sqrt(f.tonnes)*.075,.5,12),f.deck,f.aftWall,f.foreWall,f.centre,...hold].forEach(F)
+  const levels=[0,.08,.2,.4,.6,.8,1].map(k=>-f.draft+(f.draft+f.deck)*k),hold=[-f.half+.3,f.half-.3,-f.draft+.05,f.deck-.22,0,f.at(0,0)-.2]
+  U(0x50494853);U(4);U(0);[rows.length,chunks.length,this.solids.length,this.rooms.length,this.storeys.length,this.doors.length,this.leaves.length,this.wells.length,this.flights.length|this.posts.length<<12].forEach(U);S(f.name,24)
+  ;[f.walls.length,this.gates.length,this.hatches.length,this.engines].forEach(U)
+  ;[f.tonnes,f.ahead,f.astern,f.thrust,f.turn,f.lag,f.draft,f.half,f.beam,f.height??max[1]+.1,f.bob??clamp(Math.sqrt(f.tonnes)*.075,.5,12),f.deck,f.centre,...hold].forEach(F)
   let volume=0;for(let i=0;i<60;i++)for(let j=0;j<8;j++)volume+=2*Math.max(0,f.at(-f.half+f.half*2*(i+.5)/60,-f.draft+(f.draft+f.deck)*(j+.5)/8))*(f.half/30)*((f.draft+f.deck)/8);F(volume)
-  ;[...f.eye,...f.wheel].forEach(F);for(const h of this.hatches)[h.x,h.y,h.z,h.w].forEach(F)
+  ;for(let i=0;i<7;i++)F(f.walls[i]??0)
+  ;[...f.eye,...f.wheel].forEach(F);for(let i=0;i<16;i++){const h=this.hatches[i]??{x:0,y:0,z:0,w:0};[h.x,h.y,h.z,h.w].forEach(F)}
+  if(this.basins.length>4)throw Error('A ship can have four pools');U(this.basins.length);for(let i=0;i<4;i++)(this.basins[i]??[0,0,0,0,0,0]).forEach(F)
   levels.forEach(F);for(const y of levels)for(let i=0;i<32;i++)F(Math.max(0,f.at((i/31*2-1)*f.half,y)))
   for(const s of this.stops){S(s.name,24);[s.x,s.y,s.z,s.yaw,s.pitch].forEach(F)}
   for(const {p} of rows){;[p.x,p.y,p.z,p.l/2,p.h/2,p.w/2].forEach(F);U(p.rgb);U(p.mat>>>0);U(p.tags)}
@@ -213,6 +278,7 @@ export class Yard{
   for(const s of this.solids)s.forEach(F)
   for(const r of [...this.rooms,...this.storeys]){;[r.x0,r.y,r.z0,r.x1,r.y+r.h,r.z1].forEach(F)}
   for(const d of this.doors){U(d.room);U(d.other>>>0);[d.x,d.y,d.z,d.h,d.w].forEach(F);U(d.style)}
+  for(const d of this.gates){U(d.room);U(d.other);[d.x,d.y,d.z,d.h,d.w].forEach(F);U(d.style)}
   for(const l of this.leaves){;[l.x,l.y,l.z,l.w,l.h].forEach(F);U(l.style)}
   for(const w of this.wells)[w.x,w.y,w.z,w.w,w.l].forEach(F)
   for(const f of this.flights)f.forEach(F)
@@ -221,16 +287,18 @@ export class Yard{
   return {data,name:f.name,long:f.half*2,wide:f.beam*2,high:max[1],deep:-min[1],plates:rows.length,rooms:this.rooms.length,cabins:this.leaves.length,posts:this.posts.length,volume}
  }
 }
+// What is left of a panel (a..b by c..d) round an opening in it.
+const cut=([a,b,c,d],p,q,u,v)=>{const x0=Math.max(a,p),x1=Math.min(b,q),y0=Math.max(c,u),y1=Math.min(d,v);return x1-x0<.002||y1-y0<.002?[[a,b,c,d]]:[[a,x0,c,d],[x1,b,c,d],[x0,x1,c,y0],[x0,x1,y1,d]].filter(([p,q,r,s])=>q-p>.004&&s-r>.004)}
 // The outline of a hull: how full the bow and stern are, and how far the deck
-// spreads beyond the waterline towards the bow.
-export function hullForm({half,beam,draft,deck,bow=.5,stern=.82,bowPower=2,deckBow=.68,transom=.72,flat=.74,round=2.4,rake=.05,...rest}){
+// spreads beyond the waterline towards the bow, which it goes on doing up to `flare`.
+export function hullForm({half,beam,draft,deck,bow=.5,stern=.82,bowPower=2,deckBow=.68,transom=.72,flat=.74,round=2.4,rake=.05,flare=deck,...rest}){
  const curve=(u,from,p)=>{const f=Math.max(0,(u-from)/(1-from));return 1-f**p}
  const at=(x,y)=>{
-  const u=clamp(x/half,-1,1),t=clamp(y/deck,0,1),k=y<0?clamp((y+draft)/Math.min(draft,round),0,1):1,a=Math.max(0,(-u-stern)/(1-stern))
+  const u=clamp(x/half,-1,1),t=clamp(y/flare,0,1),k=y<0?clamp((y+draft)/Math.min(draft,round),0,1):1,a=Math.max(0,(-u-stern)/(1-stern))
   const water=u>1-rake?curve(Math.min(1,u/(1-rake)),bow,bowPower):curve(u/(1-rake),bow,bowPower),wide=curve(u,deckBow,bowPower+.7),fore=Math.max(0,water)*(1-t**1.25)+Math.max(0,wide)*t**1.25
   // The stern lifts clear of the water below, and squares off above.
   const lift=y<0?a*clamp(-y/draft,0,1)*.75:0,aft=1-(1-transom)*a**2-lift
   return beam*Math.max(0,fore)*aft*(1-(1-flat)*(1-k)**2)
  }
- return {half,beam,draft,deck,at,fineFrom:half*Math.min(bow,.6),...rest}
+ return {half,beam,draft,deck,flare,at,fineFrom:half*Math.min(bow,.6),...rest}
 }

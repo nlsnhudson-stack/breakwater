@@ -17,7 +17,8 @@ struct Shape {
  V axes[3],extent;
  explicit Shape(Panel source):p(source),axes{{1,0,0},{0,1,0},{0,0,1}},extent(source.half){
   U kind=p.mat>>28;
-  if(kind<1||kind>3)return;
+  if(kind==5){auto f=Passage::Rivercraft::facing(p.mat);axes[0]=f.f;axes[1]=f.u;axes[2]=f.r;}
+  if((kind<1||kind>3)&&kind!=5)return;
   float a=(int((p.mat>>15)&8191)-4096)*(1.f/1024);
   float c=cosf(a),s=sinf(a);
   if(kind==1){axes[0]={c,s,0};axes[1]={-s,c,0};}
@@ -67,11 +68,15 @@ struct Slice {
  float capacity;
  V centroid;
  Room bounds;
+ float share; // of it that water can take: the rest is engines, tanks and cargo
 };
+// What a hull weighs when it floats level, and what each side of a joint carries.
+struct Ballast {float v;V m;};
 struct Profile {
  Room* wet;
  int count;
- Slice hold[6];
+ Slice hold[mostCells];
+ mutable Ballast hull,ahead[mostCells];mutable bool weighed;
 };
 static Room clipped(Room r,float xmin,float xmax){
  r.lo.x=mx(r.lo.x,xmin);r.hi.x=mn(r.hi.x,xmax);return r;
@@ -84,22 +89,48 @@ static bool contains(const Slice& slice,V p){
 static float volume(const Slice& slice,const Frame& frame,float y,float xmin=-1e6f,float xmax=1e6f){
  float sum=0;
  for(int i=0;i<slice.count;i++){
-  Room r=clipped(slice.wet[i],xmin,xmax);float size=measure(r);
+  Room r=clipped(slice.wet[i],xmin,xmax);float size=measure(r)*slice.share;
   if(size>0)sum+=r.sounding(frame).fraction(y)*size;
  }
  return sum;
 }
+// How much of a space lies below each of many heights, worked out in one go for
+// one attitude of the ship. Every question about its water then asks this.
+struct Curve {
+ static constexpr int steps=48;
+ float lo,each,v[steps+1];
+ void build(const Slice& slice,const Frame& frame,float xmin=-1e6f,float xmax=1e6f){
+  const bool whole=xmin<=slice.bounds.lo.x&&xmax>=slice.bounds.hi.x;
+  auto extent=(whole?slice.bounds:clipped(slice.bounds,xmin,xmax)).sounding(frame);
+  lo=extent.mid-extent.span();each=mx(.0001f,2*extent.span()/steps);float full[steps+2];for(int i=0;i<=steps;i++)v[i]=full[i]=0;full[steps+1]=0;
+  for(int i=0;i<slice.count;i++){
+   Room r=whole?slice.wet[i]:clipped(slice.wet[i],xmin,xmax);const float size=measure(r)*slice.share;if(size<=0)continue;
+   auto g=r.sounding(frame);const float s=g.span();int a=int(clamp((g.mid-s-lo)/each,0,float(steps))),b=int(clamp((g.mid+s-lo)/each,0,float(steps)))+1;
+   for(int k=a;k<=steps&&k<=b;k++)v[k]+=size*g.fraction(lo+each*k);
+   if(b+1<=steps)full[b+1]+=size;
+  }
+  for(int i=1;i<=steps;i++){full[i]+=full[i-1];v[i]+=full[i];}
+ }
+ float below(float y)const{float t=(y-lo)/each;if(t<=0)return 0;if(t>=steps)return v[steps];int i=int(t);return v[i]+(v[i+1]-v[i])*(t-i);}
+ // The height that much water comes up to, and how wide its surface is there.
+ float height(float amount,float* area=nullptr)const{
+  int a=0,b=steps;while(b-a>1){int c=(a+b)/2;if(v[c]<=amount)a=c;else b=c;}
+  const float step=mx(.00001f,v[a+1]-v[a]);if(area)*area=step/each;
+  return lo+each*(a+clamp((amount-v[a])/step,0,1));
+ }
+};
 static float volume(const Slice& slice,float xmin,float xmax){
  if(xmin<=slice.bounds.lo.x&&xmax>=slice.bounds.hi.x)return slice.capacity;
  float sum=0;
  for(int i=0;i<slice.count;i++)sum+=measure(clipped(slice.wet[i],xmin,xmax));
- return sum;
+ return sum*slice.share;
 }
 static float fraction(const Slice& slice,const Frame& frame,float y,float xmin=-1e6f,float xmax=1e6f){
  float capacity=volume(slice,xmin,xmax);
  return capacity>0?clamp(volume(slice,frame,y,xmin,xmax)/capacity,0,1):0;
 }
 static float level(const Slice& slice,const Frame& frame,float fill,float xmin=-1e6f,float xmax=1e6f){
+ if(slice.count>24&&fill>0){Curve c;c.build(slice,frame,xmin,xmax);return c.height(clamp(fill,0,1)*c.v[Curve::steps]);}
  float target=fill*volume(slice,xmin,xmax);
  if(target<=0){auto g=slice.bounds.sounding(frame);return g.mid-g.span();}
  Sounding extent=clipped(slice.bounds,xmin,xmax).sounding(frame);
@@ -193,9 +224,12 @@ static Profile buildProfile(int vessel){
    if(ab(s.p.centre.x-x)>s.extent.x+.0001f)continue;
    local[nearby++]=i;
    floor=mn(floor,s.p.centre.y-s.extent.y);
+   if(drawn(type))continue;
    addHeight(heights,n,mn(deck[type],s.p.centre.y-s.extent.y));
    addHeight(heights,n,mn(deck[type],s.p.centre.y+s.extent.y));
   }
+  // The plates of a drawn hull lean every way. Take even slices of it instead.
+  if(drawn(type)&&nearby){const float base=-plans(type).spec[6];for(;n<=9;n++)heights[n]=base+.03f+(deck[type]-base-.03f)*n/9;}
   if(n<2)continue;
   int groups=0;
   for(int i=0;i<nearby;i++){
@@ -223,8 +257,9 @@ static Profile buildProfile(int vessel){
       for(int bay=0;bay<bays(type);bay++){
        float stopA=bay>=4?stern(type):bay&1?(large(type)?stem(type):0):xmin;
        float stopB=bay>=4?stem(type):bay&1?xmax:large(type)?stern(type):0;
-       float left=starboard(bay)?mx(0,innerHi):innerHi;
-       float right=starboard(bay)?lo:mn(0,lo);
+       if(drawn(type)){stopA=bay<2?xmin:startX(type,bay);stopB=bay>=bays(type)-2?xmax:endX(type,bay);}
+       float left=starboard(bay,type)?mx(0,innerHi):innerHi;
+       float right=starboard(bay,type)?lo:mn(0,lo);
        append(result.hold[bay],{{mx(a,stopA),y0,left},{mn(b,stopB),y1,right}},budget);
       }
      }
@@ -241,9 +276,9 @@ static Profile buildProfile(int vessel){
    // An old solid model can still carry its original authored bay.
    Damage intact={};append(hold,room(intact,type,i),budget);
   }
-  cacheSlice(hold);
+  cacheSlice(hold);hold.share=!drawn(type)?1.f:MarineKit::length[type]>30?.62f:.86f;hold.capacity*=hold.share;
  }
- cacheSlice(envelope);result.wet=envelope.wet;result.count=envelope.count;
+ cacheSlice(envelope);envelope.share=1;result.wet=envelope.wet;result.count=envelope.count;
  return result;
 }
 static const Profile& profile(int vessel){
