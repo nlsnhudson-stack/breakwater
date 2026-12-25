@@ -187,7 +187,7 @@ static void helpMap(int x,int y,int w){
  text(x,y+146,"ON FOOT AND ON THE ROAD",16,peach,MONO);text(x+484,y+146,"FLYING",16,peach,MONO);
  column(left,11,x);column(right,11,x+484);quad(x+484,y+446,446,1,0x314858);
  quad(x,y+624,w,1,0x314858);
- text(x,y+692,"Boats: W / S throttle, A / D steer, C view. F leaves the wheel, and takes it again. Triangle / Y does the same.",20,paper,BODY,0,w-190);
+ text(x,y+692,"Boats: W / S throttle, A / D steer, C view, F or Triangle leaves the wheel and takes it.",20,paper,BODY,0,w-190);
  text(x,y+660,"Explosives: plant as many as you like, stand well back, then set them all off.",20,paper,BODY,0,w-190);
 }
 // Weapon, and what it is doing right now.

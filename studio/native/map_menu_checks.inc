@@ -72,6 +72,8 @@ static void all(){
   home();Menu::act(Menu::MENU_DRIVE+i);tick();++cars;bool ok=!Menu::page&&user.mode==2&&motorChoice==Road::choices+i;good+=ok;if(!ok)logline("MAPMENU CAR %d mode=%d choice=%d",i,user.mode,motorChoice);
  }
  logline("MAPMENU cars %d of %d",good,cars);test(cars>8&&good==cars,"start in every vehicle");shotPlay("drive");
+ // Boats. Each start is sailed in the --map-boats check.
+ home();Menu::act(Menu::MENU_HARBOUR);test(Menu::page==Menu::HARBOUR&&clean(),"boat page");press(27);test(Menu::page==Menu::HOME,"Esc goes back from the boats");
  // The pages used while playing.
  home();Menu::act(Menu::GO);tick();
  const int pages[]={Menu::PAUSE,Menu::KIT,Menu::MAP,Menu::HELP,Menu::SETTINGS,Menu::CONFIRM};const char* names[]={"pause","sandbox","vehicles","controls","settings","confirm"};

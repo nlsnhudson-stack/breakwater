@@ -33,7 +33,6 @@ static void all(){
   double t0=now();Menu::act(Menu::MENU_SAIL+i);t0=now()-t0;tick();++at;
   sprintf(s,"start on the %s",M::Boats::name(i));if(!test(!Menu::page&&M::active()&&!M::fleet.seat.walk.deck&&M::vessel(M::pilot())==M::Kit::first+4+i,s))continue;
   const int j=M::pilot(),t=M::type(j);auto& b=M::fleet.boats[j];const V p0=b.m.p,f0=b.m.dir;shoal=1e9f;slip=0;const V place=p0-streetOrigin;
-  {Camera c=getCamera();V d=c.eye-b.m.p;float g=300;V n;V aim=b.m.p+V{0,M::Kit::height[t]*.48f,0};ray(aim,norm(c.eye-aim),g,n);logline("MAPBOATS camera %.1f back, %.1f up, dir y %.2f, ray %.1f, wheel d.x/y/z %.2f/%.2f/%.2f",-dot(d,b.m.dir),d.y,c.dir.y,g,M::bridgeWheel(M::vessel(j)).x-M::OnDeck::stops[M::vessel(j)-M::Kit::first][5].foot.x,M::bridgeWheel(M::vessel(j)).y-M::OnDeck::stops[M::vessel(j)-M::Kit::first][5].foot.y,M::bridgeWheel(M::vessel(j)).z-M::OnDeck::stops[M::vessel(j)-M::Kit::first][5].foot.z);}
   float run=0;while(run<1500&&World::depthAt(p0+f0*run)>M::Helm::hulls[t].draft+1)run+=10;
   test(run>200,"open water ahead");sprintf(s,"%d-start",i);picture(s);
   press('C');test(M::fleet.seat.inside,"C goes to the view from the bridge");sail(2,"");sprintf(s,"%d-bridge",i);picture(s);press('C');test(!M::fleet.seat.inside,"and back outside");
@@ -45,17 +44,35 @@ static void all(){
   const float before=b.m.speed;sail(300,"S");test(b.m.speed<before-.3f,"S slows it");
   // Off the wheel, about the deck and back.
   press('F');auto& w=M::fleet.seat.walk;if(!test(M::active()&&w.deck>0,"F leaves the wheel for the deck"))continue;
-  logline("MAPBOATS on deck at %.2f/%.2f/%.2f",w.foot.x,w.foot.y,w.foot.z);  sail(2,"");sprintf(s,"%d-deck",i);picture(s);test(M::byWheel(),"the wheel is in reach from there");const V foot=w.foot;const float yaw=w.yaw;float far=0;
+    sail(2,"");sprintf(s,"%d-deck",i);picture(s);test(M::byWheel(),"the wheel is in reach from there");const V foot=w.foot;const float yaw=w.yaw;float far=0;
   for(int k=0;k<4&&far<1.2f;k++){w.yaw=yaw+3.14159265f+k*.9f;for(int n=0;n<90;n++){sail(1,"W");if(!M::active())break;far=mx(far,len(w.foot-foot));}}
   logline("MAPBOATS walked %.2f m, on deck %d",far,w.deck);if(!test(M::active()&&w.deck&&far>.7f,"you can walk about"))continue;
   int k=0;for(;k<600&&!M::byWheel();k++){V d=foot-w.foot;w.yaw=atan2f(d.z,d.x);sail(1,"W");}
   if(!M::byWheel())press('C');
-  press('F');test(M::active()&&!w.deck,"F by the wheel takes it again");const float v0=b.m.speed;sail(180,"W");test(b.m.speed>v0,"and the engine answers");
+  press('F');test(M::active()&&!w.deck,"F by the wheel takes it again");const float v0=b.m.speed;// One that ran up the bank while it was let go has to back off it.
+  sail(180,b.damage.count?"S":"W");test(b.damage.count?b.m.speed<-.3f:b.m.speed>v0,b.damage.count?"and it backs off the bank":"and the engine answers");
   // The same again: the first stays where it is.
   const V left=b.m.p;int same=0;for(int q=0;q<M::total();q++)same+=M::vessel(q)==M::Kit::first+4+i;
   circleRespawn06(0);tick();const bool on=M::active()&&M::vessel(M::pilot())==M::Kit::first+4+i;test(on&&!M::fleet.seat.walk.deck,"the restart key gives another start on the same sort");
   if(on&&same>1){test(M::pilot()!=j&&b.freeHull&&len(b.m.p-left)<20,"the first one stays where it was left");}
   if(on){auto& c=M::fleet.boats[M::pilot()];const V q=c.m.p;sail(180,"W");test(len(c.m.p-q)>.5f,"the new one sails");}
+ }
+ // From the quay to the wheel of a moored ship, and back to the quay.
+ {
+  numEdits=0;clearWorld();if(split)toggleSplit();int tried=0,on=0,off=0;
+  for(int j=0;j<M::total();j++){
+   if(World::ships[j].route>=0)continue;M::release();M::sync(simTick);auto& b=M::fleet.boats[j];const int t=M::type(j);
+   // Somewhere to stand beside it.
+   bool stood=false;for(int side=-1;side<2&&!stood;side+=2)for(int u=-4;u<5&&!stood;u++)for(int k=0;k<6&&!stood;k++){
+    V p=b.m.p+b.m.dir*(u*.2f*M::Kit::length[t])+M::Helm::right(b.m.dir)*(side*(M::Kit::beam[t]+.7f+k*.6f));const float y=level(p+V{0,4.3f,0},4);
+    if(y<M::Helm::waterline()+.43f||overlap({p.x,y+.97f,p.z},{.32f,.93f,.32f}))continue;V to=b.m.p-p;user={{p.x,y+1.69f,p.z},atan2f(to.x,-to.z),0,0,0,1,true};stood=true;
+   }
+   if(!stood)continue;++tried;press('V');const bool a=M::active()&&M::pilot()==j&&!M::fleet.seat.walk.deck;on+=a;if(!a)continue;
+   sail(2,"");press('F');if(!M::active()||!M::fleet.seat.walk.deck)continue;
+   auto& w=M::fleet.seat.walk;for(int turn=0;turn<6&&M::byWheel();turn++){w.yaw+=1.0471976f;for(int n=0;n<60&&M::active()&&M::byWheel();n++)sail(1,"W");}
+   if(!M::active())continue;press('V');off+=!M::active()&&user.mode==1&&user.grounded;
+  }
+  logline("MAPBOATS from the quay: %d ships beside a quay, %d wheels taken, %d times back ashore",tried,on,off);test(tried>3&&on==tried,"V beside a moored ship takes its wheel");test(off>=tried-1,"and V on deck steps ashore again");M::release();
  }
  // Two players: the second comes along, and the picture holds.
  {
