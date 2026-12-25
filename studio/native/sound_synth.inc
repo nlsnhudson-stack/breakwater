@@ -29,10 +29,10 @@ struct JetType {float shaft,blades,fan,buzz,roar,roarHz,crackle,hull;};
 static constexpr JetType jets[8]={{0},{123,22,.045f,.03f,.30f,620,0,.9f},{87,36,.04f,.07f,.32f,480,0,1.f},{},{},
  {165,24,.03f,.05f,.50f,430,.5f,1.25f},{108,31,.025f,.03f,.52f,360,.4f,1.15f},{48,24,.045f,.10f,.36f,300,0,.8f}};
 struct Jet {
- Noise n;Turn shaftA,shaftB,bladeA,bladeB;Svf roarL,roarR,core,whirl,layerL,layerR,vent,shellL,shellR,floorL,floorR;
+ Noise n,o;Svf ventR;Turn shaftA,shaftB,bladeA,bladeB;Svf roarL,roarR,core,whirl,layerL,layerR,vent,shellL,shellR,floorL,floorR;
  float n1,air,in,lvl,flut,note,wide;
  void fill(float* l,float* r,int type,float rpm,float speed,float inside,float gain,float pitch,int count){
-  if(!note)note=1;const JetType& t=jets[type];if(!n.s)n.s=0x51f3a7c1u;
+  if(!note)note=1;const JetType& t=jets[type];if(!n.s){n.s=0x51f3a7c1u;o.s=0xa3c59ac3u;}
   // Nothing is set at a block edge: coefficients every 32 samples from smoothed controls.
   for(int at=0;at<count;at+=32){
    n1+=(rpm-n1)*(rpm>n1?.0009f:.0006f);air+=(clamp(speed/170,0,1.3f)-air)*.004f;in+=(inside-in)*.006f;lvl+=(gain-lvl)*.006f;
@@ -41,23 +41,23 @@ struct Jet {
    float gr=gOf(t.roarHz*(.55f+.6f*p)),gc=gOf(170+190*p),gl=gOf(700+1500*air),gv=gOf(2600),gb=gOf(bpf);
    float open=1-in,gs=gOf(17000*open*open+1500),gf=gOf(48+42*in);
    float fan=t.fan*p*(.35f+.65f*open)*(open>.5f?1:.35f+1.3f*open),buzz=t.buzz*clamp((p-.72f)*4,0,1)*(1-.45f*in);
-   float roar=t.roar*jet*(1-.62f*in),rumble=.16f*(.15f+p)*(1-.35f*in),skin=(.10f+.26f*in)*t.hull*q,duct=.055f*in;
+   float roar=t.roar*jet*(1-.62f*in),rumble=.16f*(.15f+p)*(1-.35f*in),skin=(.10f+.26f*in)*t.hull*q,duct=(.040f+.055f*q)*in;
    for(int i=at;i<at+32;i++){
-    float a=n.pink(),b=n.pink(),m=.7f*(a+b),c=n.white();
-    roarL.run(a+.5f*b,gr,1.3f);roarR.run(b+.5f*a,gr,1.3f);core.run(m,gc,1.5f);
-    layerL.run(a,gl,1.4f);layerR.run(b,gl,1.4f);vent.run(c,gv,1.8f);whirl.run(c,gb,.6f);
+    float a=n.pink(),b=o.pink(),m=.7f*(a+b),c=n.white(),e=o.white();
+    roarL.run(a+.25f*b,gr,1.3f);roarR.run(b+.25f*a,gr,1.3f);core.run(m,gc,1.5f);
+    layerL.run(a,gl,1.4f);layerR.run(b,gl,1.4f);vent.run(c,gv,1.8f);ventR.run(e,gv,1.8f);whirl.run(c,gb,.6f);
     float x1=.45f*roarL.lp+.8f*roarL.bp,x2=.45f*roarR.lp+.8f*roarR.bp;
     x1+=t.crackle*jet*mx(0,x1)*x1*3;x2+=t.crackle*jet*mx(0,x2)*x2*3;
     float s1=saw[0].at(shaftA.step(hz)),s2=saw[1].at(shaftB.step(hz*1.0031f));
     float f1=sine.at(bladeA.step(bpf)),f2=sine.at(bladeB.step(bpf*1.0031f));
     flut+=(c-flut)*.0008f;float am=1+flut*9;
-    float mid=rumble*core.bp+duct*vent.bp+.9f*fan*whirl.bp;
+    float mid=rumble*core.bp+.9f*fan*whirl.bp;
     wide+=(c-wide)*.35f;const float wing=.05f*in*q*(c-wide);float L=mid+wing+roar*x1+buzz*(s1+.35f*s2)+fan*am*(f1+.3f*f2)+skin*layerL.lp;
     float R=mid-wing+roar*x2+buzz*(s2+.35f*s1)+fan*am*(f2+.3f*f1)+skin*layerR.lp;
     shellL.run(L,gs,1.3f);shellR.run(R,gs,1.3f);
     float hL=shellL.lp+.22f*in*(L-shellL.lp),hR=shellR.lp+.22f*in*(R-shellR.lp);
     floorL.run(hL,gf,1.41f);floorR.run(hR,gf,1.41f);
-    l[i]+=lvl*floorL.hp;r[i]+=lvl*floorR.hp;
+    l[i]+=lvl*(floorL.hp+duct*(vent.bp+.5f*vent.hp));r[i]+=lvl*(floorR.hp+duct*(ventR.bp+.5f*ventR.hp)); // air from the vents comes from inside
    }}}
 };
 struct Blast {

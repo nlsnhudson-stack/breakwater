@@ -126,7 +126,7 @@ struct Air { // wind, leaves, sea, rain and the hum of a town
    for(int i=at;i<at+32;i++){
     const float x=a.pink(),y=b.pink(),u=a.white(),v=b.white();hush(w,s.wind,.00005f);hush(le,s.leaves,.00005f);hush(ci,s.city,.00005f);hush(se,s.sea,.00005f);hush(ra,s.rain,.00008f);hush(ro,s.roof,.00008f);
     windL.run(x,kw,1.1f);windR.run(y,kw,1.1f);leafL.run(u,kl,1.5f);leafR.run(v,kl,1.5f);humL.run(x,kh,1.f);humR.run(y,kh,1.f);washL.run(x,kv,1.6f);washR.run(y,kv,1.6f);seaL.run(x,ks,1.2f);seaR.run(y,kt,1.2f);
-    float L=.34f*w*g*windL.bp+.021f*le*g*leafL.bp+ci*(.085f*humL.lp+.030f*washL.bp)+.30f*se*sa*seaL.lp,R=.34f*w*h*windR.bp+.021f*le*h*leafR.bp+ci*(.085f*humR.lp+.030f*washR.bp)+.30f*se*sb*seaR.lp;
+    float L=.34f*w*g*windL.bp+.021f*le*g*leafL.bp+ci*(.050f*humL.bp+.026f*washL.bp)+.30f*se*sa*(.5f*seaL.lp+.6f*seaL.bp),R=.34f*w*h*windR.bp+.021f*le*h*leafR.bp+ci*(.050f*humR.bp+.026f*washR.bp)+.30f*se*sb*(.5f*seaR.lp+.6f*seaR.bp);
     if(ra+ro>.001f){rainL.run(u,kr,1.3f);rainR.run(v,kr,1.3f);roofL.run(x,ko,1.1f);roofR.run(y,ko,1.1f);if(a.white()>.9987f){drop=1;dropPan=b.white();}drop*=.990f;dropA.run(u*drop,kd,.3f);dropB.run(v*drop,kd,.3f);
      L+=ra*.050f*rainL.bp+ro*.17f*roofL.bp+(ra+ro)*.10f*(1-dropPan)*dropA.bp;R+=ra*.050f*rainR.bp+ro*.17f*roofR.bp+(ra+ro)*.10f*(1+dropPan)*dropB.bp;}
     l[i]+=L;r[i]+=R;}
@@ -134,7 +134,7 @@ struct Air { // wind, leaves, sea, rain and the hum of a town
   }
  }
 };
-static JetVoice jets[4];static Traffic cars[8];static Train trains[2];static Knock knocks[14];static Blast blasts[6];static bool blastOn[6];static Singer singers[4];static Talker talkers[7];static Air air;static Hall hall;static Limiter limiter;static Motor own;static Svf ownL,ownR,muffL,muffR;
+static JetVoice jets[4];static Traffic cars[8];static Train trains[2];static Knock knocks[14];static Blast blasts[6];static bool blastOn[6];static Singer singers[4];static Talker talkers[7];static Air air;static Hall hall;static Limiter limiter;static Motor own;static Svf ownL,ownR,muffL,muffR,floorL,floorR;
 static float duck,muffle,level=1,rumbleGain;static Svf rumble;static Noise quake;static bool ready;static int blastCount;static V lastBlast;static int lastBlastAt;static int clockBlock;
 static void silence(){
  for(auto& x:jets)x={};for(auto& x:cars)x={};for(auto& x:trains)x={};for(auto& x:knocks)x={};for(bool& x:blastOn)x=false;for(auto& x:singers)x={};for(auto& x:talkers)x={};memset((void*)&hall,0,sizeof hall);own={};scene={};duck=0;
@@ -147,40 +147,5 @@ static void boom(V at,float power){
 static void take(const Scene& s){
  scene=s;for(int i=0;i<s.tapN;i++){auto& t=s.taps[i];int k=0;for(int j=0;j<14;j++){if(!knocks[j].on){k=j;break;}if(knocks[j].t>knocks[k].t)k=j;}knocks[k].start(t,rng+i*977u);roll();}
 }
-static void mix(int16_t* target){
- if(!ready){ready=true;prepare();}++clockBlock;
- static float l[N],r[N],x[N],y[N],m[N],q[N];for(auto* b:{l,r,x,y,m,q})memset(b,0,sizeof l);
- for(int& c:cooldown)if(c>0)--c;
- StreetImpact::step();receive();
- // What is struck.
- Rubble::run(l,r);StreetImpact::friction.fill(l,r);
- for(int k=0;k<6;k++)if(blastOn[k])blastOn[k]=blasts[k].fill(l,r,N);
- for(auto& k:knocks)if(k.on)k.fill(l,r);
- hall.add(l,r,l,r,clamp(scene.size,.12f,1),mx(.12f,scene.decay),.55f,scene.wet,N);
- cabinWind.fill(l,r);
- // What goes on outside, behind whatever stands in between.
- for(int k=0;k<8;k++)cars[k].fill(scene.cars[k],x,y);for(int k=0;k<2;k++)trains[k].fill(scene.trains[k],x,y);
- for(int k=1;k<4;k++)jets[k].fill(scene.jets[k],x,y);
- const float indoors=clamp(scene.muffle,0,1),bird=1-indoors;
- for(int k=0;k<4;k++){const bool gull=scene.gulls>scene.birds?k<3:k==3&&scene.gulls>.1f;singers[k].fill(x,y,.055f*(gull?scene.gulls:scene.birds),gull,scene.night>.5f,(gull?scene.gulls:scene.birds)*(scene.night>.5f?.2f:1)*(1-scene.rain*.8f));}
- for(int k=0;k<7;k++)talkers[k].fill(indoors>.3f?m:x,indoors>.3f?q:y,.13f*scene.murmur,.20f*scene.panic,U(k+3));
- air.fill(x,y,scene);
- for(int at=0;at<N;at+=32){hush(muffle,indoors,.03f);const float g=gOf(17000*(1-muffle)*(1-muffle)+620),v=1-.55f*muffle;for(int i=at;i<at+32;i++){muffL.run(x[i],g,1.41f);muffR.run(y[i],g,1.41f);m[i]+=v*muffL.lp;q[i]+=v*muffR.lp;}}
- (void)bird;
- // What the player is in.
- jets[0].fill(scene.jets[0],m,q);
- const bool on=road.life>0;memset(x,0,sizeof x);memset(y,0,sizeof y);drivetrain.fill(x,y);
- {const float mass=__builtin_sqrtf(mx(.5f,road.mass));own.fill(x,y,mx(620,drivetrain.note*30),drivetrain.load,on&&!road.state.disabled?.21f:0,clamp(210-70*mass,70,190),N);
-  const float g=gOf(road.state.inside?1250.f:15000.f);for(int i=0;i<N;i++){ownL.run(x[i],g,1.3f);ownR.run(y[i],g,1.3f);const float k=road.state.inside?.2f:0;m[i]+=ownL.lp+k*(x[i]-ownL.lp);q[i]+=ownR.lp+k*(y[i]-ownR.lp);}}
- harbour.fill(m,q);
- // The ground itself, under a building coming down.
- const float shake=activity*nearby;nearby=nearby>1.e-6f?nearby*.987f:0;if(!quake.s)quake.s=0x2545f491u;
- for(int i=0;i<N;i++){hush(rumbleGain,shake,shake>rumbleGain?.0004f:.00005f);if(rumbleGain>.0005f){rumble.run(quake.pink(),.0052f,.9f);const float s=rumbleGain*1.5f*rumble.bp;m[i]+=s;q[i]+=s;}}
- for(int i=0;i<N;i++){
-  const float e=mx(ab(l[i]),ab(r[i]));duck+=(e-duck)*(e>duck?.0042f:.00005f);const float k=1/(1+3*mn(1.5f,duck));hush(level,scene.volume,.0006f);
-  l[i]=level*(l[i]+k*m[i]);r[i]=level*(r[i]+k*q[i]);
- }
- for(int at=0;at<N;at+=16)limiter.chunk(l+at,r+at);
- for(int i=0;i<N;i++){target[2*i]=int16_t(32000*clamp(l[i],-1,1));target[2*i+1]=int16_t(32000*clamp(r[i],-1,1));}
-}
+static void mix(int16_t* target);
 }

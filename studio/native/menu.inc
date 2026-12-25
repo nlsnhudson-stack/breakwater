@@ -2,7 +2,7 @@ namespace Live::Menu {
 using namespace Type;
 #include "shops.inc"
 enum Page {NONE,HOME,PAUSE,KIT,HELP,SETTINGS,MAP,SHOPS,CONFIRM,WHEEL,DIRECTORY,ARRIVALS,LONDON_STARTS,SHIPS,HANGAR,GARAGE};
-enum Action {GO=1,PREV,NEXT,TOGGLE,OPTIONS,GUIDE,EXIT,BACK,RESUME,SANDBOX,ATLAS,SAVE,LOAD,REPLAY,RESET,TITLE,DAY,SUNSET,NIGHT,FULL,HUD,INVERT,SENSE,WEATHER,SLOW,ACCEPT,VISIT,UP,DOWN,DEMO,BOARD1,BOARD2,PILOT1,PILOT2,SANTA,FLYBY,PLAYER1,PLAYER2,TRAFFIC,FORMATION,ORIGIN1,NEAR1,AIR1,ORIGIN2,NEAR2,AIR2,MERGE_T,LAYERS_T,GPUCULL_T,STREAM_T,LIFE_T,FIRE_T,CARS_T,SAVE_T,BELL,WINTERBOURNE,FIELD,FUN_CAR_T,START=60,WEAPON=70,CAR=90,FLY=100,PLACE=110,SHOP=200,YORK=1000000,HAVEN=1000010,CATALOGUE,TABGROUP=1000020,LESSPAGE=1000030,MOREPAGE,DEST=1000100,START_HAVEN=1000250,CHOOSE_HAVEN,ARRIVE=1000260,CHOOSE_LONDON=1000300,LONDON_LOT,THAMES_HELM=1000310,SHIP_LIST=1000330,SHIP_START=1000340,MAP_CAR=1000400,MAP_MADE=1000500,MENU_HANGAR=1000600,MENU_GARAGE,MENU_FLY=1000610,MENU_DRIVE=1000700,PICTURE=1000800,PICTURE_LINES=1000810,PICTURE_SHADOWS,PICTURE_DISTANCE,PICTURE_PLANTS,PICTURE_LIGHT,PICTURE_SYNC,ENGINE_LIST};
+enum Action {GO=1,PREV,NEXT,TOGGLE,OPTIONS,GUIDE,EXIT,BACK,RESUME,SANDBOX,ATLAS,SAVE,LOAD,REPLAY,RESET,TITLE,DAY,SUNSET,NIGHT,FULL,HUD,INVERT,SENSE,WEATHER,SLOW,ACCEPT,VISIT,UP,DOWN,DEMO,BOARD1,BOARD2,PILOT1,PILOT2,SANTA,FLYBY,PLAYER1,PLAYER2,TRAFFIC,FORMATION,ORIGIN1,NEAR1,AIR1,ORIGIN2,NEAR2,AIR2,MERGE_T,LAYERS_T,GPUCULL_T,STREAM_T,LIFE_T,FIRE_T,CARS_T,SAVE_T,BELL,WINTERBOURNE,FIELD,FUN_CAR_T,START=60,WEAPON=70,CAR=90,FLY=100,PLACE=110,SHOP=200,YORK=1000000,HAVEN=1000010,CATALOGUE,TABGROUP=1000020,LESSPAGE=1000030,MOREPAGE,DEST=1000100,START_HAVEN=1000250,CHOOSE_HAVEN,ARRIVE=1000260,CHOOSE_LONDON=1000300,LONDON_LOT,THAMES_HELM=1000310,SHIP_LIST=1000330,SHIP_START=1000340,MAP_CAR=1000400,MAP_MADE=1000500,MENU_HANGAR=1000600,MENU_GARAGE,MENU_FLY=1000610,MENU_DRIVE=1000700,PICTURE=1000800,PICTURE_LINES=1000810,PICTURE_SHADOWS,PICTURE_DISTANCE,PICTURE_PLANTS,PICTURE_LIGHT,PICTURE_SYNC,SOUND_LEVEL,ENGINE_LIST};
 static bool engineList;static const char* pictureNote="";
 static_assert(FUN_CAR_T<START);
 int page,stack[8],depth,choice=2,start=0,question,offset;
@@ -185,6 +185,7 @@ void act(int id){
  case PICTURE_DISTANCE:nextLevel(Quality::picks.distance);return;
  case PICTURE_PLANTS:nextLevel(Quality::picks.plants);return;
  case PICTURE_LIGHT:nextLevel(Quality::picks.light);return;
+ case SOUND_LEVEL:Quality::picks.sound=Quality::picks.sound>=10?0:Quality::picks.sound+1;keepPicture();return;
  case PICTURE_SYNC:Quality::picks.sync=!Quality::picks.sync;Quality::applySync();keepPicture();return;
  case ENGINE_LIST:engineList=!engineList;return;
  }
@@ -637,6 +638,7 @@ void panel(){
   for(int i=0;i<3;i++)button(DAY+i,x+i*(third+8),y+244,third,46,times[i],timeId()==i,false,18);
   const char* sky[]={"Bright spells","Low cloud","River drizzle","After rain"};
   row(WEATHER,x,y+298,"Weather",sky[Render::weather]);
+  if(mapMode&&!engineList){char loud[16];sprintf(loud,Quality::picks.sound?"%d of 10":"Off",Quality::picks.sound);row(SOUND_LEVEL,engine,y+622,"Sound volume",loud);}
   text(x,y+383,"DISPLAY & CONTROLS",18,peach,MONO);
   row(FULL,x,y+398,"Display",fullScreen?"Fullscreen":"Windowed");
   row(HUD,x,y+452,"HUD",nullptr,hud);
@@ -657,7 +659,7 @@ void panel(){
    row(PICTURE_PLANTS,engine,y+460,"Grass",Quality::names[chosenPicks.plants]);
    row(PICTURE_LIGHT,engine,y+514,"Light, clouds and reflections",Quality::names[chosenPicks.light]);
    row(PICTURE_SYNC,engine,y+568,"Match the screen's refresh rate",nullptr,chosenPicks.sync);
-   text(engine,y+650,*pictureNote?pictureNote:"Low and a smaller resolution run fastest.",16,*pictureNote?peach:pale);
+   if(!mapMode||*pictureNote)text(engine,y+(mapMode?704:650),*pictureNote?pictureNote:"Low and a smaller resolution run fastest.",16,*pictureNote?peach:pale);
   }else{
   const int ids[]={MERGE_T,LAYERS_T,GPUCULL_T,STREAM_T,LIFE_T,FIRE_T,CARS_T,SAVE_T};
   const char* labels[]={"Merge adjacent surfaces","Building layers","GPU culling","Tile streaming",

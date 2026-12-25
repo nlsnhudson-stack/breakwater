@@ -10,7 +10,7 @@ enum Pose:B {Stand,Sit,Type,Serve,Wait,Browse,Lounge,Toil,Sweep,Chat,Fish,Drive,
 enum State:B {Stroll,AtPost,Going,Startled,Flee,Cower,Gaze,Fall,Down,Rise,Surrender,Attend,Leave,states};
 struct Place {V p;U key;B dir,pose,wear,chance;bool room;};
 struct Soul {
- bool far;V p,was,f,go,threat,v,goal;float stride,pace,speed,fear,floor,seat,turn,tilt;State state;B pose,job,open,hurt,kin;bool stuck,left;U seed,key,since,until,alert,aimed;int post,helped,incident;
+ bool far;V p,was,f,go,threat,v,goal;float stride,pace,speed,fear,floor,seat,turn,tilt;State state;B pose,job,open,hurt,kin;bool stuck,left;U trod,seed,key,since,until,alert,aimed;int post,helped,incident;
  StreetLife::Route route;bool back;float side;F::Look look;F::Stance now;float drawn;
 };
 constexpr int most=600,strollers=320,seated=250;
@@ -160,7 +160,7 @@ static void footing(Soul& s){
  s.p.y+=(s.floor-s.p.y)*.28f;
 }
 static bool carsNear(V p,V to){
- const V mid=(p+to)*.5f;for(int j=0;j<Actors::streetCars;j++){auto& a=Actors::states[Actors::nRoad+j];if(a.hidden||a.parked||!a.moving||flat2(a.p-mid)>26*26)continue;V d=mid-a.p;V f=a.dir*float(a.sign);if(dot(d,f)>-3)return true;}
+ const V mid=(p+to)*.5f;for(int j=0;j<Actors::streetCars;j++){auto& a=Actors::states[Actors::nRoad+j];if(a.hidden||!a.committed||a.speed<.4f||flat2(a.p-mid)>26*26)continue;V d=mid-a.p;V f=a.dir*float(a.sign);if(dot(d,f)>-3)return true;}
  return user.mode==2&&ab(user.v)>2&&flat2(user.eye-mid)<26*26;
 }
 // The next stretch of footway: on round the corner or over the road.
@@ -227,7 +227,7 @@ static void traffic(V p,V f,float l,float w,float v,bool wild){
  });
 }
 static void hazards(){
- for(int j=0;j<Actors::streetCars;j++){const int i=Actors::nRoad+j;auto& a=Actors::states[i];if(a.hidden||a.parked||!a.moving||away(a.p)>170)continue;traffic(a.p,a.dir*float(a.sign),Actors::halfLength(Actors::seeds[i].kind),Actors::halfWidth(Actors::seeds[i].kind),a.speed,false);}
+ for(int j=0;j<Actors::streetCars;j++){const int i=Actors::nRoad+j;auto& a=Actors::states[i];if(a.hidden||!a.committed||a.speed<1||away(a.p)>170)continue;traffic(a.p,a.dir*float(a.sign),Actors::halfLength(Actors::seeds[i].kind),Actors::halfWidth(Actors::seeds[i].kind),a.speed,false);}
  for(int i=0;i<1+int(split);i++){auto& u=i?guest:user;if(u.mode==2){V h=motorHalf();traffic(u.eye-V{0,1.12f,0},forward(u.yaw),mx(h.x,h.z),mn(h.x,h.z),u.v,true);if(ab(u.v)>17&&simTick%12==0)around(u.eye,11,[&](Soul& s){if(s.state==Stroll||s.state==AtPost){s.threat=u.eye;s.fear=mx(s.fear,.3f);if(s.alert<=simTick)s.alert=simTick+3;}});}}
  if(Phys::moving)for(int i=0;i<Phys::bodies.n;i++){auto& b=Phys::bodies[i];if(b.asleep||b.mass<6)continue;const float v=len(b.v);if(v<2.4f)continue;const float r=mx(b.ext.x,b.ext.z)+.3f;
   around(b.p,r+.3f,[&](Soul& s){if(s.state==Down&&simTick-s.since<20)return;V d=Phys::mag(s.p+V{0,.9f,0}-b.p);if(d.x>b.ext.x+.26f||d.z>b.ext.z+.26f||d.y>b.ext.y+.85f)return;throwDown(s,V{b.v.x*.5f,mx(0,b.v.y*.1f),b.v.z*.5f}+level(s.p-b.p)*1.4f,v*mn(1.6f,.5f+b.mass*.01f));});}

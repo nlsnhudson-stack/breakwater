@@ -15,7 +15,7 @@ bool mapMode;
 inline bool cityFleet(){return merseyMode||mapMode;}
 constexpr V merseyOrigin={0,0,11264},skiptonOrigin={0,0,-13312};
 namespace Figures{static void begin();}
-namespace Live{namespace Crowd{void alarm(V p,float r,int kind);void blast(V p,float r);void shot(V from,V to);void swing(V eye,V dir);void step();static void clearAll();}}
+namespace Live{namespace SoundScene{void tap(int kind,V p,float gain,float tone);}namespace Crowd{void alarm(V p,float r,int kind);void blast(V p,float r);void shot(V from,V to);void swing(V eye,V dir);void step();static void clearAll();}}
 #include "city.inc"
 #if __has_include("streets.inc")
 #include "streets.inc"
@@ -105,6 +105,7 @@ void Render::GPU::carLighting(Frame& data){
 }
 void render(Camera,bool,float,float);
 #include "menu.inc"
+#include "sound_scene.inc"
 using namespace Live;
 #include "tests.inc"
 #include "flight_checks.inc"
@@ -221,6 +222,7 @@ void render(Camera cam,bool showHud,float fps,float dt){
  double soundStart=now();Monitor06::frame.scene=(soundStart-afterCollect-otherCull06)*1000;
  #endif
  if(!isTest){windMix06();Marine::sounds(cam);}
+ if(!isTest&&mapMode)SoundScene::gather(cam,dt);
  if(!isTest)Audio::update(cam,events,eventCount,Phys::moving,Flight::active()?Flight::plane.rpm*39:user.mode==2?ab(user.v):0.f,dt);
  #ifdef TEST_NATIVE06
  Monitor06::frame.sound=(now()-soundStart)*1000;
@@ -695,6 +697,7 @@ void play(){
 #include "door_checks.inc"
 #include "studio_view.inc"
 #include "world_checks.inc"
+#include "sound_scene_checks.inc"
 #include "own_ship_checks.inc"
 #include "water_checks.inc"
 #include "blast_checks.inc"
@@ -825,6 +828,7 @@ extern "C" void mainCRTStartup(){
  else if(opt("--map-drive"))BellQA::mapDrive();
  else if(opt("--map-air"))BellQA::mapAir();
  else if(opt("--map-crash"))BellQA::mapCrash();
+ else if(opt("--map-sound"))SoundQA::all();
  else if(opt("--map-people"))BellQA::mapPeople();
    else if(opt("--map-planes"))BellQA::mapPlanes();
  else if(opt("--map-rail"))BellQA::mapRail();

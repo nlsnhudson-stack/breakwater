@@ -98,6 +98,7 @@ struct Update {
  Puff hits[18];
 };
 static Update frames[QUEUE];
+static float roll01();
 static int underruns;
 static Header headers[BUFFERS];
 static int16_t output[BUFFERS][2*N];
@@ -106,6 +107,7 @@ static float roll(){
  rng^=rng<<13;rng^=rng>>17;rng^=rng<<5;
  return (rng>>8)*(1.f/16777216.f);
 }
+static float roll01(){static U s=0x6a09e667u;s^=s<<13;s^=s>>17;s^=s<<5;return (s>>8)*(1.f/16777216.f);}
 static float noise(){return roll()*2.f-1.f;}
 static float approach(float& old,float target,float coeff){
  old+=(target-old)*coeff;
@@ -445,6 +447,7 @@ static void resetBus(){
  if(mapMode)World3::silence();
 }
 static int16_t limit(float x){return int16_t(27200.f*x/__builtin_sqrtf(1.f+x*x));}
+#include "sound_mix.inc"
 static void mixBlock(int16_t* target){
  if(mapMode){World3::mix(target);return;}
  float l[N]={},r[N]={};

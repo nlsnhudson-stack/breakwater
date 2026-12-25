@@ -20,7 +20,7 @@ static int apply(const Command& c,bool remember){
  }
  d.now=shut;d.began=simTick;busy[nBusy++]=c.mode;
  Phys::dirty=true;stir(d.hinge);
- Audio::cue(Audio::Settle,d.hinge,.16f);
+ if(mapMode)SoundScene::tap(6,d.hinge,.35f,shut?.95f:1.1f);else Audio::cue(Audio::Settle,d.hinge,.16f);
  if(remember)edits[numEdits++]=c;
  return 1;
 }
@@ -28,7 +28,7 @@ static void step(){
  for(int i=nBusy;i--;){
   const Door& d=all[busy[i]];
   if(simTick-d.began<duration(d))continue;
-  if(d.now)Audio::cue(Audio::StreetContact,d.mid,.13f);
+  if(mapMode){if(d.now)SoundScene::tap(5,d.mid,.55f,.8f);}else if(d.now)Audio::cue(Audio::StreetContact,d.mid,.13f);
   V at=d.hinge;settle(i);stir(at);
  }
 }

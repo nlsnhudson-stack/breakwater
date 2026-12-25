@@ -6,6 +6,7 @@ constexpr const char* names[]={"Low","Medium","High","Ultra"};
 struct Picks {
  int shadows=HIGH,distance=HIGH,plants=HIGH,light=HIGH;
  int lines=0;   // height of the picture; 0 is the same as the window
+ int sound=9;    // of ten; 0 is silent
  bool sync=true; // wait for the screen, so frames never tear
 };
 static Picks picks;
@@ -31,10 +32,10 @@ static const char* file(bool temp=false){
  if(isTest)return temp?"Picture-check.cfg.tmp":"Picture-check.cfg";
  return temp?"Picture.cfg.tmp":"Picture.cfg";
 }
-// Six digits: shadows, distance, plants, light, sync and then the lines.
+// Five digits: shadows, distance, plants, light and sync; the lines; the volume.
 static bool write(){
  if(isTest&&!opt("--picture-settings"))return true;
- char s[32];const int n=sprintf(s,"picture=%d%d%d%d%d %04d\r\n",picks.shadows,picks.distance,picks.plants,picks.light,int(picks.sync),picks.lines);
+ char s[32];const int n=sprintf(s,"picture=%d%d%d%d%d %04d %02d\r\n",picks.shadows,picks.distance,picks.plants,picks.light,int(picks.sync),picks.lines,picks.sound);
  H f=openf(file(true),true);if(!valid(f))return false;
  const bool ok=put(f,s,U(n))&&FlushFileBuffers(f);closef(f);
  return ok&&MoveFileExA(file(true),file(),1|8);
@@ -44,12 +45,13 @@ static void read(){
  picks.lines=option("--picture=",0);
  if(isTest&&!opt("--picture-settings"))return;
  H f=openf(file());if(!valid(f))return;
- char s[20]={};const bool whole=GetFileSize(f,nullptr)==20&&get(f,s,20)&&!memcmp(s,"picture=",8);closef(f);
+ char s[24]={};const U size=GetFileSize(f,nullptr);const bool whole=(size==20||size==23)&&get(f,s,int(size))&&!memcmp(s,"picture=",8);closef(f);
  if(!whole)return;
  auto digit=[&](int i,int most){const int v=s[i]-'0';return v<0||v>most?-1:v;};
  Picks p;p.shadows=digit(8,3);p.distance=digit(9,3);p.plants=digit(10,3);p.light=digit(11,3);
  const int sync=digit(12,1);int high=0;for(int i=14;i<18;i++){const int d=digit(i,9);if(d<0)return;high=high*10+d;}
  if(p.shadows<0||p.distance<0||p.plants<0||p.light<0||sync<0||s[13]!=' ')return;
+ if(size==23){const int a=digit(19,9),b=digit(20,9);if(a>=0&&b>=0&&a*10+b<=10)p.sound=a*10+b;}
  p.sync=sync;p.lines=high<360||high>4320?0:high;picks=p;
 }
 static void applySync(){if(swapInterval)swapInterval(isTest||opt("--uncapped")||!picks.sync?0:1);}
