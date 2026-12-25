@@ -138,10 +138,10 @@ static void stairs(){
   auto& l=World::railLines[n];if(!l.closed||(rank++&1))continue;
   for(U i=0;i<l.stops;i++){auto& stop=World::stops[l.stop+i];const V p=Rail::at(l,stop.s),f=norm(Rail::at(l,stop.s+.6f)-Rail::at(l,stop.s-.6f)),mid=p+V{-f.z,0,f.x}*(5.f*stop.side);int out=0;
    for(int e=-1;e<2;e+=2){
-    const V d=f*float(e),from=mid+d*14.6f+V{0,.79f,0};numEdits=0;replay=false;clearWorld();consume();hold(0);user.mode=1;user.eye=from+V{0,1.692f,0};user.yaw=atan2f(d.x,-d.z);user.pitch=0;user.v=user.vy=0;user.grounded=true;
+    const V d=f*float(e),from=mid+d*15.8f+V{0,.79f,0};numEdits=0;replay=false;clearWorld();consume();hold(0);user.mode=1;user.eye=from+V{0,1.692f,0};user.yaw=atan2f(d.x,-d.z);user.pitch=0;user.v=user.vy=0;user.grounded=true;
     for(int k=0;k<12;k++)step();const float low=user.eye.y;hold(1);for(int k=0;k<600&&dot(user.eye-mid,d)<33.f;k++)step();hold(0);for(int k=0;k<20;k++)step();const float high=user.eye.y,gone=dot(user.eye-mid,d);
     if(high-low<4.f||gone<31.f){logline("WALK STAIRS %s end %d: no way up, reached %.1f m along and %.1f m up",stop.name,e,gone,high-low);continue;}
-    user.yaw=atan2f(-d.x,d.z);hold(1);for(int k=0;k<600&&dot(user.eye-mid,d)>14.8f;k++)step();hold(0);for(int k=0;k<20;k++)step();
+    user.yaw=atan2f(-d.x,d.z);hold(1);for(int k=0;k<600&&dot(user.eye-mid,d)>16.f;k++)step();hold(0);for(int k=0;k<20;k++)step();
     if(ab(user.eye.y-low)>.1f){lost++;logline("WALK STAIRS %s end %d: down again to %.2f, not %.2f",stop.name,e,user.eye.y,low);continue;}out++;ways++;}
    if(!out)none++;}
  }

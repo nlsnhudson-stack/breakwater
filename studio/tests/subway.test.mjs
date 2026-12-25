@@ -9,6 +9,7 @@ import {netOf,addWay} from '../wayedit.mjs'
 import {cut} from '../maptools.mjs'
 import {layLand,UNSEEN} from '../lay.mjs'
 import {roomOf} from '../dressing.mjs'
+import {masterOf} from '../masters.mjs'
 import {tubeStations,tubeHoles,tubeLandings,tubeLine,tubeRail,tubeFloor,railLines,checkRails} from '../railway.mjs'
 const E=30,m=process.env.MAP_JSON?JSON.parse((await import('node:fs')).readFileSync(process.env.MAP_JSON)):region(),net=netOf(m)
 const meets=(a,b,r=0)=>a.x1>b.x0-r&&a.x0<b.x1+r&&a.z1>b.z0-r&&a.z0<b.z1+r
@@ -20,6 +21,7 @@ function around(map,t,k){
  for(const q of free.chunks)for(const b of q.blocks)add(q.x+b.p[0],b.p[1],q.z+b.p[2],b.s,b.pose)
  for(const l of free.lines)for(const b of l.blocks)add(l.x+b.p[0],l.y+b.p[1],l.z+b.p[2],b.s,0,l.name)
  const things=[...c.objects.filter(o=>o.y===undefined),...free.furniture,...free.things].filter(o=>!/^Underground|^Station roundel|^Platform/.test(o.master)&&(o.y===undefined||o.y>-1.5))
+ for(const o of free.things)assert.ok(masterOf(o.master),'no master called '+o.master)
  for(const o of things){const r=roomOf(o.master,o.own,o.turn);if(r[0]<r[2])out.push({x0:o.x+r[0],x1:o.x+r[2],z0:o.z+r[1],z1:o.z+r[3],lo:o.y??0,hi:(o.y??0)+1.9,what:o.master})}
  return {out,free}
 }

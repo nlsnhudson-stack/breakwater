@@ -6,7 +6,8 @@ import {pub,office,hotel,cell} from './city.mjs'
 import {lockups} from './city-estates.mjs'
 import {netOf} from '../wayedit.mjs'
 import {footprint} from '../maps.mjs'
-import {tubeLandings,isRail} from '../railway.mjs'
+import {tubeLandings,tubeHoles,tubeStations,isRail} from '../railway.mjs'
+import {roomOf} from '../dressing.mjs'
 import {hash} from '../bell-frame.mjs'
 const X=-1000 // where the line runs through the city
 export function railway(m){
@@ -34,7 +35,10 @@ export function railway(m){
   {name:'Priory line',x0:-869.625,z0:541.875,x1:-239.625,z1:936.375,r:70,deep:9,speed:19,trains:1,stations:[
    {name:'University',x:-869.625,z:653.25},{name:'Royal Hospital',x:-492.75,z:541.875},{name:'South Road',x:-369,z:936.375},{name:'Priory Park',x:-549,z:936.375}]},
   {name:'Western line',x0:-1440.375,z0:-470.625,x1:-1132.875,z1:680.625,r:70,deep:9,speed:20,trains:1,stations:[
-   {name:'Western Gate',x:-1440.375,z:72.75},{name:'Canal Street',x:-1132.875,z:-306},{name:'Victoria Road',x:-1132.875,z:102},{name:'Stadium',x:-1132.875,z:566.25}]}]
+   {name:'Western Gate',x:-1440.375,z:72.75,doors:[1]},{name:'Canal Street',x:-1132.875,z:-306},{name:'Victoria Road',x:-1132.875,z:102},{name:'Stadium',x:-1132.875,z:566.25}]}]
+ // Western Gate, by the roundabout where the avenue comes into the city.
+ rect('Park',-1470,99,-1410,140,{edge:'Hedge',pitch:13,name:'Western Gate'});rect('Square',-1456,96,-1425,122,{open:true,edge:'None',name:'Western Gate'})
+ for(const s of [-1,1]){for(const z of [101,109,117]){thing('Street tree',-1440.375+s*13,z);thing('Avenue lamp',-1440.375+s*9.4,z+3.6)}for(const z of [104,112])thing('Street bench',-1440.375+s*10.6,z,s>0?1:3)}thing('Fountain',-1440.4,116);thing('Coffee cart',-1449,99.6,1,{seed:2});thing('Town map',-1432.4,99.4);thing('Cycle stand',-1431,120,0);thing('Cycle stand',-1450,120,0);thing('Litter bin',-1446.4,108.4)
  // ---- Ashworth station, at the end of Mill Road
  rect('Yard',-2280.5,-2556,-2170,-2533.6,{name:'Ashworth station',open:true,edge:'None'});rect('Square',-2280.5,-2562,-2262,-2528,{open:true,edge:'None'});mine(house('Country station',-2280.5,-2545,3,{title:'Ashworth',width:18}))
  rect('Car park',-2280.5,-2590,-2196,-2562,{name:'Station car park',edge:'Hedge'});rect('Allotments',-2262,-2532,-2198,-2502);for(const z of [-2558,-2531])thing('Planter',-2278,z,0,{seed:3});thing('Telephone box',-2279,-2560.4,3);thing('Cycle stand',-2270,-2531,0);thing('Cycle stand',-2266,-2531,0);thing('Post box',-2279,-2529.6,3)
@@ -81,6 +85,17 @@ export function railway(m){
 export function clearStairs(m){
  const land=tubeLandings(m),on=(x,z,r)=>land.some(l=>x>l.x0-r&&x<l.x1+r&&z>l.z0-r&&z<l.z1+r),n=m.objects.length
  m.objects=m.objects.filter(o=>o.y!==undefined||!on(o.x,o.z,/tree|Cherry|birch|Oak|Lime|Poplar|Willow|shelter/i.test(o.master)?1.6:.6));m.spots=(m.spots??[]).filter(s=>!on(s.x,s.z,2.4));m.cars=m.cars.filter(s=>!on(s.x,s.z,2.4));return n-m.objects.length
+}
+// A few things beside each way down: somewhere to sit, to lock a bicycle, to
+// put litter. They keep off the road, the way in and whatever is there.
+export function dressStairs(m){
+ const net=netOf(m),F=m.buildings.map(footprint),holes=tubeHoles(m);let n=0
+ for(const t of m.tubes??[])for(const k of tubeStations(t))for(const e of k.doors)[[-3.55,24.4],[3.55,24.4],[-3.55,28],[3.55,28]].forEach(([v,u],i)=>{
+  const [x,z]=k.at(e*u,v),[ox,oz]=k.at(e*u,v*2),turn=Math.abs(ox-x)>Math.abs(oz-z)?(ox>x?3:1):(oz>z?2:0),master=['Street bench','Planter','Litter bin','Cycle stand','Telephone box','Newspaper stand'][(i+hash(Math.round(k.x+k.z*3+e*7))%6)%6],own=/Planter|Newspaper/.test(master)?{seed:1+i}:undefined,r=roomOf(master,own,turn),b={x0:x+r[0]-.35,x1:x+r[2]+.35,z0:z+r[1]-.35,z1:z+r[3]+.35},hits=q=>b.x1>q.x0&&b.x0<q.x1&&b.z1>q.z0&&b.z0<q.z1
+  if(F.some(hits)||holes.some(hits)||m.objects.some(o=>o.y===undefined&&Math.hypot(o.x-x,o.z-z)<2))return
+  for(const [a,c] of [[b.x0,b.z0],[b.x1,b.z0],[b.x0,b.z1],[b.x1,b.z1]]){const o=net.look(a,c);if(o.top&&o.d<o.top.r.t.band||net.water&&!net.water.dry(a,c,1,net.land(a,c)))return}
+  m.objects.push({id:'o'+m.next++,master,x:+x.toFixed(2),z:+z.toFixed(2),turn,...(own?{own}:{})});n++})
+ return n
 }
 // Whatever stands where the line or a way down to it has to be is taken away.
 export function clearRail(m,{keep}){

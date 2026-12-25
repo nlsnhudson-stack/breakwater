@@ -20,7 +20,7 @@ import {airport,roads as airportRoads} from './airport.mjs'
 import {tidy,furnishGreens,finishEnds,dressStreets,plantSquares,closeGaps,clearRoads,clearLines,fillYards} from '../dressing.mjs'
 import {lanes,villages,farms} from './rural.mjs'
 import {specOf,masterOf} from '../masters.mjs'
-import {railway,clearRail,clearStairs} from './railway.mjs'
+import {railway,clearRail,clearStairs,dressStairs} from './railway.mjs'
 import {poles,pylons} from '../wires.mjs'
 import {fashions} from '../facades.mjs'
 import {shipTable,shipClashes} from '../ships.mjs'
@@ -84,7 +84,7 @@ export function region(){
  road('Country lane','Holly Lane',of('east','e'),{x:2500,z:190},{x:3100,z:20},{x:3740,z:-300},{x:3800,z:-800},{x:3900,z:-1205});road('Country lane','Orchard Lane',{x:3740,z:-300},{x:3640,z:250},{x:3450,z:705})
  airportRoads(m,of('west','w'));shoppingRoads(m,cityN)
  lanes(m,road,{market,seaside,of});sandhavenRoads(m);harrowbyRoads(m);cityRoads(m);growthRoads(m);country(m);farms(m);villages(m);ashworth(m);sandhaven(m);harrowby(m);centre(m);districts(m);const E=estates(m);airport(m);shopping(m);const N=growth(m);if(process.env.SHOW)console.log([...E,...N].map(([n,c,l])=>n+' '+c+' homes, spare '+l.length+': '+l.slice(0,9).map(r=>r.map(Math.round).join(' ')).join(' | ')).join('\n'));port(m,{ring:docks});beach(m);ships(m);const R=railway(m)
- joinUp(m);const C=clearRoads(m),K=clearRail(m,R);closeGaps(m);const P=plantSquares(m),V=furnishGreens(m);if(process.env.SHOW)console.log('greens',V);const F=finishEnds(m),D=dressStreets(m),Y=fillYards(m),W=poles(m),G=pylons(m,{along:'x',at:-1640,from:-4200,to:4200})+pylons(m,{along:'z',at:1700,from:-1520,to:1980}),L=clearLines(m),U=clearStairs(m);tidy(m);if(process.env.SHOW)console.log('dressing',JSON.stringify({ends:F,cleared:C,rail:K,...P,...D,yards:Y,wires:W,pylons:G,corners:L,stairs:U}))
+ joinUp(m);const C=clearRoads(m),K=clearRail(m,R);closeGaps(m);const P=plantSquares(m),V=furnishGreens(m);if(process.env.SHOW)console.log('greens',V);const F=finishEnds(m),D=dressStreets(m),Y=fillYards(m),W=poles(m),G=pylons(m,{along:'x',at:-1640,from:-4200,to:4200})+pylons(m,{along:'z',at:1700,from:-1520,to:1980}),L=clearLines(m),U=clearStairs(m)-dressStairs(m);tidy(m);if(process.env.SHOW)console.log('dressing',JSON.stringify({ends:F,cleared:C,rail:K,...P,...D,yards:Y,wires:W,pylons:G,corners:L,stairs:U}))
  m.start={x:-86,z:49,yaw:0}
  // A few designs of each house are enough beside their colours and coats; more
  // would only make the map file bigger. The numbers are those in facades.mjs.
