@@ -35,7 +35,8 @@ const kerb={
  work:[['Parcel lockers',260,4.2],['Coffee cart',210,4.2],['Drinking fountain',280,3],['Street tree',15,3],['Bollard',11,2],['Planter',30,3],['Street bench',34,3],['Litter bin',52,2],['Cycle stand',56,3],['Flower post',40,3],['Camera pole',130,3],['Hire bikes',150,4],['Advert panel',92,4.2],['Road sign',66,2],['Parking meter',80,2],['Town map',230,4],['Bus stop',250,3],['Telephone box',310,3],['Newspaper stand',330,4.2]],
  open:[['Drinking fountain',230,3],['Public toilet',520,4.2],['Coffee cart',360,4.2],['Street tree',18,3],['Street bench',26,3],['Litter bin',48,2],['Road sign',72,2],['Cycle stand',95,3],['Bollard',24,2],['Grit bin',240,2],['Bus stop',300,3],['Notice board',210,3],['Town map',340,4],['Recycling banks',380,4.2]]}
 const plainThings=new Set(['Street tree','Litter bin','Cycle stand','Parking meter','Street bench','Bollard','Hire bikes','Telephone box','Post box','Car charger','Grit bin','Town map','Camera pole','Notice board'])
-export function dressStreets(map){
+export function dressStreets(map,only){
+ const here=(x,z)=>!only||x>=only.x0&&x<=only.x1&&z>=only.z0&&z<=only.z1
  const net=netOf(map),land=areaIndex(map),built=ground(20),things=ground(12),cars=ground(12),n0=map.objects.length;map.spots??=[]
  for(const b of map.buildings){const f=footprint(b);built.add([f.x0,f.z0,f.x1,f.z1],b)}
  for(const o of map.objects){const r=roomOf(o.master,o.own,o.turn);things.add([o.x+r[0],o.z+r[1],o.x+r[2],o.z+r[3]],o)}
@@ -47,7 +48,7 @@ export function dressStreets(map){
   if(!masterOf(master))throw Error('There is no '+master);const r=roomOf(master,own,turn),b=[x+r[0],z+r[1],x+r[2],z+r[3]]
   if(!force){if(built.hit(b,.05)||things.hit(b,gap))return false
    for(const u of [b[0],(b[0]+b[2])/2,b[2]])for(const v of [b[1],(b[1]+b[3])/2,b[3]]){const o=net.look(u,v);if(o.top&&o.d<road||net.near(u,v,24).some(o=>o.d<Math.min(road,.05)))return false}}
-  things.add(b);map.objects.push({id:'o'+map.next++,master,x:+x.toFixed(3),z:+z.toFixed(3),turn,...(own?{own}:{})});return true}
+  things.add(b);if(!here(x,z))return false;map.objects.push({id:'o'+map.next++,master,x:+x.toFixed(3),z:+z.toFixed(3),turn,...(own?{own}:{}),dress:1});return true}
  const rnd=(...v)=>hash(v.reduce((a,b)=>Math.imul(a,31)+Math.round(b*10),7))>>>3
  const doorOf=b=>{const s=masterOf(b.master)?.spec;return s?.door==='Left'?-(widthOf(b)/2-1.256):s?.door==='Right'?widthOf(b)/2-1.256:0}
  let bins=0
@@ -62,7 +63,8 @@ export function dressStreets(map){
    const last={},done=new Set();let next=5,nextCar=9,zone='open'
    for(let s=3.5;s<r.length-3;s+=.75){
     if(deck(s))continue
-    const p=along(r,s),nx=side*p.tz,nz=-side*p.tx,at=o=>[p.x+nx*o,p.z+nz*o],edge=t.half+t.band,k=rnd(r.n,s,side)
+    const p=along(r,s);if(!here(p.x,p.z))continue
+    const nx=side*p.tz,nz=-side*p.tx,at=o=>[p.x+nx*o,p.z+nz*o],edge=t.half+t.band,k=rnd(r.n,s,side)
     // What is behind the pavement here.
     const back=at(edge+3.2),b=built.hit([back[0]-.6,back[1]-.6,back[0]+.6,back[1]+.6])||built.hit([...at(edge+6.5),...at(edge+6.5)].map((v,i)=>v+(i<2?-.4:.4))),drive=[-1.5,0,1.5].some(d=>['Drive','Car park','Yard'].includes(useAt(...((q)=>[q.x+(q.tz*side)*(edge+.8),q.z-(q.tx*side)*(edge+.8)])(along(r,s+d)))))
     zone=!b?'open':shops.test(b.master)?'shop':homes.test(b.master)?'home':'work'
@@ -104,26 +106,26 @@ export function dressStreets(map){
      const [cx,cz]=at(t.half),like={shop:52,home:66,work:46,open:34}[zone]
      if(t.half<4&&side<0||(k>>4)%100>=like||cars.hit([cx-2.4,cz-2.4,cx+2.4,cz+2.4])){nextCar=s+3+(k>>7)%4;continue}
      const f=[p.tx*side,p.tz*side],small=t.half<4,kinds=zone==='shop'?[0,1,5,24,3,0,7,2,5,1,24,0]:everyday,design=kinds[(k>>11)%kinds.length]
-     map.spots.push({x:+cx.toFixed(2),z:+cz.toFixed(2),yaw:+Math.atan2(f[0],f[1]).toFixed(4),design:small&&design>4&&design<16?0:design});cars.add([cx-2.4,cz-2.4,cx+2.4,cz+2.4]);nextCar=s+5.7+((k>>15)%5===0?6:0)+(k>>17)%2*.7
+     map.spots.push({x:+cx.toFixed(2),z:+cz.toFixed(2),yaw:+Math.atan2(f[0],f[1]).toFixed(4),design:small&&design>4&&design<16?0:design,dress:1});cars.add([cx-2.4,cz-2.4,cx+2.4,cz+2.4]);nextCar=s+5.7+((k>>15)%5===0?6:0)+(k>>17)%2*.7
     }
    }}
  }
  function scaffold(b,h,w,front,wall){const box=[wall(-w/2,front-2.2),wall(w/2,front)],b0=[Math.min(box[0][0],box[1][0]),Math.min(box[0][1],box[1][1]),Math.max(box[0][0],box[1][0]),Math.max(box[0][1],box[1][1])];map.objects=map.objects.filter(o=>o.x<b0[0]||o.x>b0[2]||o.z<b0[1]||o.z>b0[3]);put('Scaffolding',...wall(0,front-.75),b.turn,{seed:h%3,w:Math.min(12,Math.max(4,Math.round(w-.6)))},{force:true})}
  // Signs, cameras and stops beside a road in the country.
  function country(r,near,deck){const main=r.w.type==='Main road';for(const side of [1,-1]){let sign=40+rnd(r.n,side)%60,cam=300+rnd(r.n,side,2)%500,grit=120+rnd(r.n,side,3)%200,stop=150+rnd(r.n,side,4)%150,ad=260+rnd(r.n,side,5)%400
-  for(let s=14;s<r.length-14;s+=4){if(deck(s,6)||near(s,9))continue;const p=along(r,s),nx=side*p.tz,nz=-side*p.tx,at=o=>[p.x+nx*o,p.z+nz*o],k=rnd(r.n,s,side,9),on=toward(-p.tx*side,-p.tz*side),v=t=>t.half+.85
+  for(let s=14;s<r.length-14;s+=4){if(deck(s,6)||near(s,9))continue;const p=along(r,s);if(!here(p.x,p.z))continue;const nx=side*p.tz,nz=-side*p.tx,at=o=>[p.x+nx*o,p.z+nz*o],k=rnd(r.n,s,side,9),on=toward(-p.tx*side,-p.tz*side),v=t=>t.half+.85
    if(s>sign&&put('Road sign',...at(v(r.t)),on,{seed:[2,1,6,1][k%4]}))sign=s+(main?170:340)+k%90
    else if(main&&s>cam&&put('Speed camera',...at(v(r.t)+.2),on))cam=s+1100
    else if(s>grit&&put('Grit bin',...at(v(r.t)+.1),toward(-nx,-nz)))grit=s+(main?460:620)
    else if(s>stop&&built.hit([at(18)[0]-14,at(18)[1]-14,at(18)[0]+14,at(18)[1]+14])&&put('Bus stop',...at(v(r.t)),on,{seed:k%8+1}))stop=s+330
    else if(main&&s>ad&&put('Billboard',...at(r.t.half+r.t.band+4.6),on,{seed:k%5+1},{gap:3}))ad=s+760}}}
  // Cars on drives; now and then a skip instead.
- const plots=new Map(map.buildings.map(b=>[b.id,b]));for(const a of map.areas)if(a.plot&&a.use==='Drive'){const h=rnd(a.pts[0].x,a.pts[0].z,2);if(h%100>=62)continue
+ const plots=new Map(map.buildings.map(b=>[b.id,b]));for(const a of map.areas)if(a.plot&&a.use==='Drive'&&here(a.pts[0].x,a.pts[0].z)){const h=rnd(a.pts[0].x,a.pts[0].z,2);if(h%100>=62)continue
   // The first two corners are at the back, the next two by the road.
   const m=(i,j)=>({x:(a.pts[i].x+a.pts[j].x)/2,z:(a.pts[i].z+a.pts[j].z)/2}),b=plots.get(a.plot);if(!b)continue
   const [fx,fz]=fronts[b.turn],c={x:a.pts.reduce((s,p)=>s+p.x,0)/a.pts.length,z:a.pts.reduce((s,p)=>s+p.z,0)/a.pts.length},out=Math.max(...a.pts.map(p=>p.x*fx+p.z*fz)),lat=(m(0,1).x*fz-m(0,1).z*fx),deep=Math.max(...a.pts.map(p=>p.x*-fx-p.z*fz))+out;if(deep<5.6)continue
   const v=out-3.1,x=fx*v+fz*lat,z=fz*v-fx*lat;if(h%53===0){put('Skip',x,z,(b.turn+1)&3,{seed:h%4+1},{road:.3});continue}
-  map.spots.push({x:+x.toFixed(2),z:+z.toFixed(2),yaw:+(Math.atan2(fx,fz)+(h>>8&1?Math.PI:0)).toFixed(4),mid:true,design:everyday[(h>>>9)%everyday.length]})}
+  map.spots.push({x:+x.toFixed(2),z:+z.toFixed(2),yaw:+(Math.atan2(fx,fz)+(h>>8&1?Math.PI:0)).toFixed(4),mid:true,design:everyday[(h>>>9)%everyday.length],dress:1})}
  return {things:map.objects.length-n0,cars:map.spots.length,bins}
 }
 // Nothing may stand in a road. Homes there go, garden and all, and the end of

@@ -13,7 +13,6 @@ import {axes,xyz,add,sub,bounds,check,project,transact,materials,vector} from '.
 import {swung,turnBlock,doorGroups,bellDoors,hingeBell} from './doors.mjs'
 import {learn,masters,masterOf,fold,unfold} from './masters.mjs'
 import {checkMap,starting,bounds as bounds2,testDrive,mapVehicle,setMade} from './maps.mjs'
-import {packMap} from './mappack.mjs'
 const data=fs.readFileSync('assets/bell.bwpack'),count=data.readUInt32LE(),groups=new Map(),owners=[],keys=[],base=4+36*count
 for(let i=0;i<count;i++){
  const owner=Math.floor(data.readUInt32LE(32+36*i)/100)
@@ -204,10 +203,15 @@ export function saveMap(m){
 // Drive a vehicle as it is on screen now, saved or not.
 export const driveVehicle=d=>{setMade(madeList());return playMap(testDrive(d.made!==undefined?d.name:d.slot-mapVehicle),d)}
 // Play a map. It loads alone, with no other town in memory.
+async function packed(m){
+ const from='native/run/studio-map.json',to='native/run/map.bwworld';fs.writeFileSync(from,JSON.stringify(m))
+ try{const {stdout}=await promisify(execFile)(process.execPath,['packjob.mjs',from,to],{env:{...process.env,ELECTRON_RUN_AS_NODE:'1'},maxBuffer:1e8,windowsHide:true});return JSON.parse(stdout.slice(stdout.lastIndexOf('REPORT ')+7))}
+ catch(e){throw Error(/^\s*(?:Error: )(.+)$/m.exec(e.stderr??'')?.[1]??e.message)}finally{fs.rmSync(from,{force:true})}
+}
 export async function playMap(m,vehicle){
  const lock='native/run/studio.lock',f=fs.openSync(lock,'wx')
  try{
-  setMade(madeList());const {data,report}=packMap(m);fs.writeFileSync('native/run/map.bwworld',data);placeVehicles('native/run',undefined,vehicle)
+  checkMap(m);const report=await packed(m);placeVehicles('native/run',undefined,vehicle)
   await promisify(execFile)(path.resolve('native/run/StudioFleet06.exe'),['--map'],{cwd:path.resolve('native/run')})
   return report
  }finally{fs.closeSync(f);fs.unlinkSync(lock)}
@@ -216,9 +220,9 @@ export async function playMap(m,vehicle){
 export async function lookMap(m,tag='map'){
  const lock='native/run/studio.lock',f=fs.openSync(lock,'wx')
  try{
-  setMade(madeList());const {data,report}=packMap(m),dir='review/'+slug(tag)+'-'+Date.now();fs.mkdirSync(dir)
-  const b=bounds2(m),r=Math.min(150,Math.max(b.x1-b.x0,b.z1-b.z0)/2+10),[x,z]=[(b.x0+b.x1)/2,(b.z0+b.z1)/2],s=starting(m),h=1.7
-  fs.writeFileSync('native/run/map.bwworld',data);placeVehicles('native/run')
+  checkMap(m);const report=await packed(m),dir='review/'+slug(tag)+'-'+Date.now();fs.mkdirSync(dir)
+  const b=m.clip??bounds2(m),r=Math.min(150,Math.max(b.x1-b.x0,b.z1-b.z0)/2+10),[x,z]=[(b.x0+b.x1)/2,(b.z0+b.z1)/2],s=starting(m),h=1.7
+  placeVehicles('native/run')
   fs.writeFileSync('native/run/map.views',`map-above 0 ${x-r*.55} ${r*.75} ${z+r*.95} ${x} 0 ${z} .6\nmap-street 0 ${s.x} ${h} ${s.z} ${s.x+Math.sin(s.yaw)*20} ${h+1} ${s.z-Math.cos(s.yaw)*20} .6\n`)
   await promisify(execFile)('powershell.exe',['-NoProfile','-ExecutionPolicy','Bypass','-File',path.resolve('native/Test-Native.ps1'),'-Name','StudioFleet06','-Label','studio','-Options','--map --map-shots','-Width','1600','-Height','900'],{windowsHide:true,timeout:200000})
   const pics=['above','street'].map(k=>{png('map-'+k,dir+'/'+k+'.png');return dir+'/'+k+'.png'})

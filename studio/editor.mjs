@@ -5,7 +5,7 @@ import {builderPanel} from './builder-panel.mjs'
 import {learn,newMaster,openMaster,masterFrom,outdated} from './masters.mjs'
 import {floorPlan} from './plan.mjs'
 import {mapMaker} from './mapmaker.mjs'
-import {newMap,drawRoad} from './maps.mjs'
+import {newMap,drawRoad,checkMap} from './maps.mjs'
 import {vehiclePanel} from './vehicle-panel.mjs'
 import {setMade,madeVehicles,mapVehicle} from './maps.mjs'
 import {inspect,calibration} from './quality.mjs'
@@ -538,12 +538,27 @@ async function mapSmoke(){
   maker.choose('Area');const lots=()=>maker.map.areas,use=n=>[...body.querySelectorAll('#stock button')].find(b=>b.textContent===n).click()
   use('Wheat');line([-90,20],[-20,20],[-20,60],[-90,60]);use('Car park');line([-20,60],[-20,95],[-90,95],[-90,60]);if(lots()?.length!==2||lots()[0].use!=='Wheat'||lots()[1].pts.length!==4)throw Error('Draw areas')
   maker.choose('Select');drag([-20,60],[-14,64]);if(lots().filter(a=>a.pts.some(p=>p.x===-14&&p.z===64)).length!==2)throw Error('Move a shared corner');press('mapSpare');if(!body.querySelector('#planmsg').textContent.includes('no use'))throw Error('Unused land');press('mapSpare')
+  // Homes, a crossing, a stop, water with a bridge and a boat, a railway with two stations.
+  {const stock=n=>{const b=[...body.querySelectorAll('#stock button')].find(b=>b.textContent===n);if(!b)throw Error('No '+n+' in the list');b.click()},said=()=>body.querySelector('#planmsg').textContent,m=()=>maker.map,was=m().buildings.length
+   maker.choose('Road');stock('Street');line([-120,190],[110,190]);maker.choose('Homes');stock('Village lane');click(24,190);if(m().buildings.length<was+2||!m().areas.some(a=>a.plot))throw Error('Homes along a road: '+said());const built=m().buildings.length;press('mapUndo');if(m().buildings.length!==was)throw Error('Undo homes');press('mapRedo');if(m().buildings.length!==built)throw Error('Redo homes')
+   maker.choose('Crossing');click(-66,190);if(!m().ways.some(w=>w.zebra?.length))throw Error('Zebra crossing: '+said());maker.choose('Bus stop');click(-30,195);if(!m().objects.some(o=>o.master==='Bus stop'))throw Error('Bus stop: '+said())
+   maker.choose('Water');stock('River');line([-230,-190],[-60,-170],[230,-190]);if(m().waters?.length!==1)throw Error('Draw a river: '+said());maker.choose('Road');stock('Main road');line([-160,-330],[-160,-60]);maker.choose('Select');click(-160,-100)
+   const set=(label,v)=>{const l=[...body.querySelectorAll('#mapFields label')].find(l=>l.textContent.startsWith(label));if(!l)throw Error('No setting '+label+' in '+body.querySelector('#mapFields').textContent.slice(0,200));const f=l.querySelector('input,select');f.value=v;f.onchange()}
+   set('Bridge','Stone');if(!m().ways.at(-1).bridge)throw Error('Bridge: '+said());click(60,-172);if(!body.querySelector('#mapFields h3')?.textContent.includes('River'))throw Error('Select a river');set('Width / m',72);if(m().waters[0].pts[0].w!==72)throw Error('River width')
+   maker.choose('Ship');stock('Motor boat');line([-90,-172],[180,-184]);if(m().ships?.length!==1)throw Error('Sail a boat: '+said())
+   maker.choose('Road');stock('Railway');line([-300,-380],[0,-380],[300,-380]);maker.choose('Station');click(-280,-380);click(240,-380);if(m().ways.at(-1).stations?.length!==2||!m().ways.at(-1).trains)throw Error('Stations: '+said());maker.choose('Select')
+   press('dress');if(!m().objects.some(o=>o.dress))throw Error('Street furniture: '+said());checkMap(m())}
   maker.fit();await sleep(60);await capture('Map-roads')
   if(body.querySelector('#mapPlay').disabled)throw Error('Play a map of free roads')}
+ // The whole region: opened, drawn, changed and undone in reasonable time.
+ if((await api('maps')).includes('British map')){const t0=performance.now(),big=await api('load-map','British map');maker.use(big);const open=performance.now()-t0;await sleep(300);await capture('Map-region');const wheel=n=>{for(let i=0;i<n;i++){const [clientX,clientY]=maker.at(-84,60);board.onwheel({clientX,clientY,deltaY:-600,preventDefault(){}})}};wheel(4);await sleep(300);await capture('Map-city')
+  const n=big.buildings.length,b=big.buildings[4000],t1=performance.now();maker.choose('Select');go('down',b.x,b.z);go('up',b.x,b.z);press('mapUndo');const pick=performance.now()-t1,t2=performance.now();maker.choose('Object');go('down',-84,60);go('up',-84,60);const put=performance.now()-t2,t3=performance.now();press('mapUndo');const back=performance.now()-t3;if(big.buildings.length!==n)throw Error('Region undo')
+  results.push({name:'region',open:Math.round(open),pick:Math.round(pick),put:Math.round(put),undo:Math.round(back)});console.warn('REGION '+JSON.stringify(results.at(-1)));if(Math.max(put,back)>1500)throw Error('The region is slow to change')
+  maker.use(newMap('Empty'))}
  {const m=newMap('Squares');drawRoad(m,[[0,0],[1,0]]);maker.use(m);maker.choose('Road')}
  drag([-51,0],[51,0]);drag([0,-51],[0,51]);maker.fit()
  if(Object.keys(maker.map.roads).length!==13||maker.map.roads['0,0'].links!==15)throw Error('Map maker roads')
- maker.choose('Building');go('move',-20,-12);go('down',-20,-12);go('up',-20,-12);if(maker.map.buildings.length!==1)throw Error('Map maker building')
+ maker.choose('Building');go('move',-20,-12);go('down',-20,-12);go('up',-20,-12);if(maker.map.buildings.length!==1)throw Error('Map maker building: '+maker.map.buildings.length+' '+body.querySelector('#planmsg').textContent)
  press('fill');const full=maker.map.buildings.length;if(full<15)throw Error('Map maker filling')
  press('mapUndo');if(maker.map.buildings.length!==1)throw Error('Map maker undo');press('mapRedo');if(maker.map.buildings.length!==full)throw Error('Map maker redo')
  maker.choose('Vehicle');go('down',-30,4);go('up',-30,4);maker.choose('Crossing');go('down',34,0);go('up',34,0);maker.choose('Bus stop');go('down',0,34);go('up',0,34)
