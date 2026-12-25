@@ -158,6 +158,9 @@ static bool blocked(V p,V f,int vessel,Contact& hit,V travel={},Plates plates={}
  }
  // Water is a map-local mask. Sample the perimeter, including both ends
  // of the longest hull, even where a destructible quay has been removed.
+ // Damage swells the box around what is left. Measured by that, a ship with
+ // its bow on the bank would stand inside the bank for good.
+ if(mapMode&&plates.leaves){l=mn(l,MarineKit::length[type]);w=mn(w,MarineKit::beam[type]);}
  const float draught=mapMode?hulls[type].draft+.3f:0;
  auto navigable=[&](float x,float z){return mapMode?World::depthAt({merseyOrigin.x+x,0,merseyOrigin.z+z})>draught:HighStreet::Haven::Lines::navigable(x,z);};
  auto dry=[&](float x,float z){

@@ -27,7 +27,10 @@ static bool nearWheel(int j,const Walker& w){
  // wheelhouse share a continuous deck, and either approach should work.
  if(d.y<.65f||d.y>1.45f||d.x<-.18f||d.x*d.x+d.z*d.z>1.68f*1.68f)return false;
  auto& damage=fleet.boats[j].damage;
- return !damage.count||Hull::solid(damage,v,centre);
+ if(!damage.count||Hull::solid(damage,v,centre))return true;
+ // The middle of a spoked wheel is mostly air. What is left close by will do.
+ bool left=false;if(Kit::own(v))Hull::near(damage,v,centre,.3f,[&](const Hull::Piece& q){V d=centre-q.p;left|=ab(d.x)<q.h.x+.3f&&ab(d.y)<q.h.y+.3f&&ab(d.z)<q.h.z+.3f;});
+ return left;
 }
 static bool byWheel(){
  return active()&&!ShipGuest::driving(pilot())&&nearWheel(pilot(),fleet.seat.walk);
@@ -38,7 +41,13 @@ static bool bridgeLanding(int j,Walker& w){
  const auto& stop=OnDeck::stops[v-Kit::first][OnDeck::count-1];
  V d=bridgeWheel(v)-stop.foot-V{0,1.61f,0};
  w={OnDeck::count,stop.foot,atan2f(d.z,d.x),atan2f(d.y,__builtin_sqrtf(d.x*d.x+d.z*d.z))};
- return walkDeck(w,v,fleet.boats[j].damage,0,0,0,false,-1,&fleet.boats[j].cabins);
+ const Walker there=w;auto& b=fleet.boats[j];
+ if(walkDeck(w,v,b.damage,0,0,0,false,-1,&b.cabins))return true;
+ // A small boat has a thinner floor and a tighter cockpit. Any floor under
+ // the feet with room to stand will do.
+ if(!Kit::own(v)||Hull::sunk(b.damage)||Hull::Cabin::blocked(b.cabins,v,there.foot)||!OnDeck::room(v,b.damage,&b.cabins,there.foot))return false;
+ for(int i=0;i<OnDeck::nearby.n;i++){auto& q=OnDeck::nearby.v[i];V d=there.foot-q.p;if(ab(d.x)<=q.h.x&&ab(d.z)<=q.h.z&&ab(d.y-q.h.y)<.05f){w=there;return true;}}
+ return false;
 }
 // Only used to step away from the helm when its usual landing is missing.
 static bool recoverFooting(int j,Walker& w){
@@ -72,6 +81,7 @@ static bool startBridge(int j){
  notice("Bridge    /    Walk to the wheel    /    Triangle or Y to steer");
  return true;
 }
+#include "map_boats.inc"
 static int select(int kind){
  sync(simTick);int best=-1;float range=1.e9f;
  for(int j=0;j<total();j++){
@@ -122,6 +132,8 @@ static bool wantsBoard(){
  }
  if(j<0||station(j).y<Helm::waterline()-.17f||(thamesHere()&&!Thames::canPilot(j)))return false;
  if(thamesHere()&&afloat()&&j>=Thames::first&&user.mode==1)return false;
+ // Like getting into a car: straight to the wheel.
+ if(mapMode){if(ShipGuest::driving(j)){if(!startBridge(j))notice("P2 is at the wheel");}else board(j);return true;}
  if(afloat()&&ocean(j)&&(tap(32768)||ShipGuest::driving(j))){
   // A small open boat has no bridge to walk on: take the wheel.
   if(!startBridge(j)){if(mapMode)board(j);else notice("Bridge unavailable");}
@@ -156,6 +168,7 @@ static bool controls(float dt){
  if(!active())return wantsBoard();
  if(Flight::active()||user.mode!=0||watching||len(user.eye-station(pilot()))>1.25f){release();return false;}
  auto& seat=fleet.seat;int j=pilot();auto& b=fleet.boats[j];
+ if(mapMode&&!exitPad06()&&Boats::swap())return true;
  if(pressed['F']||exitPad06()){depart(true);return true;}
  if(pressed['V']||tap(32768)){
   if(seat.walk.deck){

@@ -1,8 +1,8 @@
 namespace Live::Menu {
 using namespace Type;
 #include "shops.inc"
-enum Page {NONE,HOME,PAUSE,KIT,HELP,SETTINGS,MAP,SHOPS,CONFIRM,WHEEL,DIRECTORY,ARRIVALS,LONDON_STARTS,SHIPS,HANGAR,GARAGE};
-enum Action {GO=1,PREV,NEXT,TOGGLE,OPTIONS,GUIDE,EXIT,BACK,RESUME,SANDBOX,ATLAS,SAVE,LOAD,REPLAY,RESET,TITLE,DAY,SUNSET,NIGHT,FULL,HUD,INVERT,SENSE,WEATHER,SLOW,ACCEPT,VISIT,UP,DOWN,DEMO,BOARD1,BOARD2,PILOT1,PILOT2,SANTA,FLYBY,PLAYER1,PLAYER2,TRAFFIC,FORMATION,ORIGIN1,NEAR1,AIR1,ORIGIN2,NEAR2,AIR2,MERGE_T,LAYERS_T,GPUCULL_T,STREAM_T,LIFE_T,FIRE_T,CARS_T,SAVE_T,BELL,WINTERBOURNE,FIELD,FUN_CAR_T,START=60,WEAPON=70,CAR=90,FLY=100,PLACE=110,SHOP=200,YORK=1000000,HAVEN=1000010,CATALOGUE,TABGROUP=1000020,LESSPAGE=1000030,MOREPAGE,DEST=1000100,START_HAVEN=1000250,CHOOSE_HAVEN,ARRIVE=1000260,CHOOSE_LONDON=1000300,LONDON_LOT,THAMES_HELM=1000310,SHIP_LIST=1000330,SHIP_START=1000340,MAP_CAR=1000400,MAP_MADE=1000500,MENU_HANGAR=1000600,MENU_GARAGE,MENU_FLY=1000610,MENU_DRIVE=1000700,PICTURE=1000800,PICTURE_LINES=1000810,PICTURE_SHADOWS,PICTURE_DISTANCE,PICTURE_PLANTS,PICTURE_LIGHT,PICTURE_SYNC,SOUND_LEVEL,ENGINE_LIST};
+enum Page {NONE,HOME,PAUSE,KIT,HELP,SETTINGS,MAP,SHOPS,CONFIRM,WHEEL,DIRECTORY,ARRIVALS,LONDON_STARTS,SHIPS,HANGAR,GARAGE,HARBOUR};
+enum Action {GO=1,PREV,NEXT,TOGGLE,OPTIONS,GUIDE,EXIT,BACK,RESUME,SANDBOX,ATLAS,SAVE,LOAD,REPLAY,RESET,TITLE,DAY,SUNSET,NIGHT,FULL,HUD,INVERT,SENSE,WEATHER,SLOW,ACCEPT,VISIT,UP,DOWN,DEMO,BOARD1,BOARD2,PILOT1,PILOT2,SANTA,FLYBY,PLAYER1,PLAYER2,TRAFFIC,FORMATION,ORIGIN1,NEAR1,AIR1,ORIGIN2,NEAR2,AIR2,MERGE_T,LAYERS_T,GPUCULL_T,STREAM_T,LIFE_T,FIRE_T,CARS_T,SAVE_T,BELL,WINTERBOURNE,FIELD,FUN_CAR_T,START=60,WEAPON=70,CAR=90,FLY=100,PLACE=110,SHOP=200,YORK=1000000,HAVEN=1000010,CATALOGUE,TABGROUP=1000020,LESSPAGE=1000030,MOREPAGE,DEST=1000100,START_HAVEN=1000250,CHOOSE_HAVEN,ARRIVE=1000260,CHOOSE_LONDON=1000300,LONDON_LOT,THAMES_HELM=1000310,SHIP_LIST=1000330,SHIP_START=1000340,MAP_CAR=1000400,MAP_MADE=1000500,MENU_HANGAR=1000600,MENU_GARAGE,MENU_HARBOUR,MENU_FLY=1000610,MENU_SAIL=1000620,MENU_DRIVE=1000700,PICTURE=1000800,PICTURE_LINES=1000810,PICTURE_SHADOWS,PICTURE_DISTANCE,PICTURE_PLANTS,PICTURE_LIGHT,PICTURE_SYNC,SOUND_LEVEL,ENGINE_LIST};
 static bool engineList;static const char* pictureNote="";
 static_assert(FUN_CAR_T<START);
 int page,stack[8],depth,choice=2,start=0,question,offset;
@@ -689,7 +689,7 @@ void panel(){
 }
 void paint(){
  paintingMenu=true;project();count=0;
- if(page==HOME)home();else if(page==HANGAR)hangarMap();else if(page==GARAGE)garageMap();else if(page==WHEEL){if(mapMode)wheelMap();else wheelPaint();}else panel();
+ if(page==HOME)home();else if(page==HANGAR)hangarMap();else if(page==GARAGE)garageMap();else if(page==HARBOUR)harbourMap();else if(page==WHEEL){if(mapMode)wheelMap();else wheelPaint();}else panel();
  paintingMenu=false;glDisable(0xbe2);glDisable(0xc11);glViewport(0,0,W,Ht);
 }
 // Keep both lines in the existing 53-unit strip. Each seat reads its
@@ -805,7 +805,7 @@ void hudPaint(float fps){
   auto& w=Marine::fleet.seat.walk;int t=Marine::type(j);
   vesselDetails=vesselReadout(j,w.deck,45,h-36,line);
   quad(26,h-117,548,35,ink,.84f);
-  text(44,h-94,w.deck&&!streetMode?(Marine::byWheel()?"Triangle / Y   Take helm      Cross / A   Jump      F   Leave":"Cross / A  Jump    Square / X  Bridge    RT  Use"):w.deck?"WASD  Walk    G  Next deck    V  Helm    F  Leave":
+  text(44,h-94,mapMode?(!w.deck?"W S / RT LT  Throttle   A D  Steer   C  View   F  Walk about":Marine::byWheel()?"F / Triangle  Take the wheel   Q  Weapons   Space  Jump":"C  Go to the wheel   V  Step ashore   Space  Jump"):w.deck&&!streetMode?(Marine::byWheel()?"Triangle / Y   Take helm      Cross / A   Jump      F   Leave":"Cross / A  Jump    Square / X  Bridge    RT  Use"):w.deck?"WASD  Walk    G  Next deck    V  Helm    F  Leave":
     t>=6&&!streetMode?"RT / LT  Drive    Square / X  View    Triangle / Y  Walk":t>=6?"RT / LT  Drive    Square / X  View    Y  Exit":"WASD  Drive    Space  Brake    C  View    V  Exit",16,pale,MONO,0,510);
  }else if(user.mode==2)sprintf(line,"%s   %d km/h    %d%% hull    %s    V   Exit",cityFleet()&&motorChoice>=9?merseyCarName(motorChoice-9):streetMode&&motorChoice==3?"Pickup":streetMode&&motorChoice==5?"Hatchback":cars[motorChoice],int(len(V{user.v,wheelState.tyres.lateral,0})*3.6f),int(100.5f-100*wheelState.panel.wear),wheelState.panel.disabled?"ENGINE OUT":"S   Brake / reverse    Space   Handbrake");
  else if(Swim::current(0,user))sprintf(line,"%s    LT / L2   Dive    Cross / A   Rise    RT   Use    RB   Wheel",Toy::names[Toy::selected]);
