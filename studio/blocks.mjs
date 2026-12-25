@@ -59,13 +59,13 @@ export function storeys(f,o,report){
   box(F,w,d,H,G,{front:front?.(level,row)??row(0),back:back?.(level,row)??row(1).filter(q=>level||q.x<xs-1),left:sides?wins([-d*.27,d*.27],Math.min(v.w,1.6),v.sill,v.h):[],right:sides?wins([-d*.27],Math.min(v.w,1.2),v.sill,v.h):[],paint,dress:(W,holes)=>skin?.(W,level,H,holes)})
   if(interior!=='Empty')recipe('interior',false,()=>{
    if(floors>1){dogleg(F.sub(st.x,0,st.z),sw,sl,H+.18,level+1<floors||hatch,level>0);const a=P.draw?st.z-.05:zc+cw;F.b(xs+.06,0,(a+d-T)/2,.12,H,d-T-a,0xe1d9c9|0x40000000)}
-   if(P.draw){if(hatch&&floors>1){lift(F.sub(w/2-T-.05,0,zc-.05,3));for(const [t,z,W,c] of [['LIFT',zc-.05,1,0x35495d],['STAIRS',st.z-1.1,1.3,0x1d6b45]]){const K=F.sub(w/2-T-.04,0,z,3);K.b(0,2.55,0,W,.36,.05,c,metal);sign(K,t,0,2.63,.2,0xf6f1e2,W-.16,-.05)}}P.draw(F,{x0,x1:xs,z0:T+.03,z1:d-T-.03,H,G,level,st});return}
+   if(P.draw){if(hatch&&floors>1){for(let i=0;i<4;i++)F.b(x0+(i+.5)*(xs-x0)/4,H-.034,d/2,(xs-x0)/4-.02,.03,d-2*T-.1,0xf0ede4);lift(F.sub(w/2-T-.05,0,zc-.05,1));for(const [t,z,W,c] of [['LIFT',zc-.05,1,0x35495d],['STAIRS',st.z-1.1,1.3,0x1d6b45]]){const K=F.sub(w/2-T-.04,0,z,1);K.b(0,2.55,0,W,.36,.05,c,metal);sign(K,t,0,2.63,.2,0xf6f1e2,W-.16,-.05)}}P.draw(F,{x0,x1:xs,z0:T+.03,z1:d-T-.03,H,G,level,st});return}
    const split=l=>l.map((_,i)=>x0+(xs-x0)*i/l.length)
    for(const [side,list,za,zb] of [[1,P.front??[],T+.03,zc-cw],[-1,P.back??[],zc+cw,d-T-.03]]){if(!list.length)continue
     const cuts=split(list),W=(xs-x0)/list.length,at=side>0?zc-cw:zc+cw,doors=cuts.map(x=>x+W*.5+(W>2.6?W*.22:0));stud(F,'x',at,x0,xs,H,doors,seed+level*3+side)
     list.forEach((t,i)=>{const a=cuts[i]+(i?.07:0),b=cuts[i]+W-.07,s=seed+level*11+i*5+(side>0?0:3);if(i)stud(F,'z',cuts[i],side>0?-(at-.07):-zb,side>0?-za:-(at+.07),H,[],s);const za2=side>0?za:at+.07,dd=(side>0?at-.07:zb)-za2
      if(suites[t])suites[t](F,a,za2,b-a,dd,side>0?-1:1,s);else room(F,G,report,t,a,za2,b-a,dd,[{side:side>0?2:0,at:doors[i]-a,width:1}],[])})}
-   stud(F,'z',xs,-(zc-cw),-(T+.03),H,[],seed);lift(F.sub(w/2-T-.05,0,zc-.05,3));if(P.lobby)P.lobby(F,{x0,xs,zc,H,G,level})
+   stud(F,'z',xs,-(zc-cw),-(T+.03),H,[],seed);lift(F.sub(w/2-T-.05,0,zc-.05,1));if(P.lobby)P.lobby(F,{x0,xs,zc,H,G,level})
    else{bell.carpet(F.sub((x0+xs)/2,.013,zc),xs-x0-.2,1.3,o.carpet??0x4a5560);for(let i=0;i<Math.max(1,Math.round((xs-x0)/6));i++)strip(F,x0+(i+.5)*(xs-x0)/Math.max(1,Math.round((xs-x0)/6)),H,zc,1,.3)}
   })()
   y+=H+.18
