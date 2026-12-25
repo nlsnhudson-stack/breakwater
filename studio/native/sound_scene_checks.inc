@@ -1,18 +1,21 @@
 // --map-sound: a few seconds at each kind of place, kept as WAV files.
 namespace SoundQA {
 using namespace BellQA;
+static void hushed(){auto& s=Audio::Mixer::requestedScene;s.panic=s.murmur=0;for(auto& c:s.calls)c.gain=0;} // the same without voices, to compare
+static void heard(int k){static U last;for(auto& c:Audio::Mixer::requestedScene.calls)if(c.gain>0&&c.id>last){last=c.id;logline("SOUND call %u at %.2f s kind=%d pitch=%.0f size=%.2f away=%.1f m side=%.2f level=%.3f",c.id,float(k/60.),c.kind,c.hz,c.size,c.dist,c.pan,c.gain);}if(k%60==0)logline("SOUND panic tick=%d fright=%.2f murmur=%.2f",k,Audio::Mixer::requestedScene.panic,Audio::Mixer::requestedScene.murmur);}
 static void all(){
  BellQA::mapStart();const int only=option("--sound=",-1);char name[60];int bad=0;
  struct Take {const char* name;V p,to;int model;bool inside;int light;};
  static const Take takes[]={{"a320-cabin",{0,320,0},{100,320,0},2,true,0},{"a380-cabin",{0,320,0},{100,320,0},7,true,0},{"f35-cockpit",{0,320,0},{100,320,0},5,true,0},{"concorde-outside",{0,320,0},{100,320,0},6,false,0},
-  {"high-street",{-262,1.7f,58},{-230,2,71},0,false,0},{"park",{-740,1.7f,300},{-700,1.7f,320},0,false,0},{"market-blast",{2641,1.7f,-2580},{2650,1,-2612},0,false,0},{"airport",{-3200,2,-60},{-3300,2,-160},0,false,0},{"rain",{-262,1.7f,58},{-230,2,71},0,false,2},{"car",{0,0,0},{0,0,0},-1,false,0}};
+  {"high-street",{-262,1.7f,58},{-230,2,71},0,false,0},{"park",{-740,1.7f,300},{-700,1.7f,320},0,false,0},{"market-blast",{2641,1.7f,-2580},{2650,1,-2612},0,false,0},{"airport",{-3200,2,-60},{-3300,2,-160},0,false,0},{"rain",{-262,1.7f,58},{-230,2,71},0,false,2},{"car",{0,0,0},{0,0,0},-1,false,0},
+  {"panic",{2641,1.7f,-2580},{2650,1,-2612},-2,false,0},{"panic-street",{-262,1.7f,58},{-230,2,71},-2,false,0},{"panic-quiet",{2641,1.7f,-2580},{2650,1,-2612},-2,false,0}};
  for(int i=0;i<int(sizeof takes/sizeof *takes);i++){
-  if(only>=0&&only!=i)continue;auto& t=takes[i];clearWorld();visitStreet();consume();Render::weather=t.light;const int ticks=420;const V eye=streetOrigin+t.p,to=streetOrigin+t.to;
-  if(t.model>0){Flight::launch06(0,t.model,false);auto& a=Flight::plane;a.p=eye;a.v=norm(to-eye)*130;a.throttle=.9f;a.rpm=.9f;a.cockpit=t.inside;}else{user.mode=0;V e=eye;const float g=floorY(e+V{0,6,0},14);if(g>-900)e.y=g+1.7f;user.eye=e;const V f=norm(to-eye);user.yaw=atan2f(-f.z,f.x);user.pitch=0;if(t.model<0){check(WorldTraffic::bring(0),"Room for a car");StreetMotor::board(0);}}
+  if(only>=0&&only!=i)continue;auto& t=takes[i];clearWorld();visitStreet();consume();Render::weather=t.light;const bool panic=t.model==-2;const int ticks=panic?720:420;const V eye=streetOrigin+t.p,to=streetOrigin+t.to;
+  if(t.model>0){Flight::launch06(0,t.model,false);auto& a=Flight::plane;a.p=eye;a.v=norm(to-eye)*130;a.throttle=.9f;a.rpm=.9f;a.cockpit=t.inside;}else{user.mode=0;V e=eye;const float g=floorY(e+V{0,6,0},14);if(g>-900)e.y=g+1.7f;user.eye=e;const V f=norm(to-eye);user.yaw=atan2f(-f.z,f.x);user.pitch=0;if(t.model==-1){check(WorldTraffic::bring(0),"Room for a car");StreetMotor::board(0);}}
   for(int k=0;k<60;k++){tick();eventCount=0;}
   if(!Audio::beginReel(ticks))fail("sound check");const V at=user.eye;
-  for(int k=0;k<ticks;k++){if(t.model<=0&&t.model>-1){user.mode=0;user.eye=at;}if(t.model<0){keys['W']=k>60&&k<330;keys['S']=0;}if(t.model<0){const float v=k<60?0.f:k<300?(k-60)*.13f:mx(0,31-(k-300)*.4f);Audio::streetTyres(v,k>360?4.f:0,k>60&&k<300?.9f:0,k>300?.8f:0,1,{false,false,false,false,bool(k>200)});}
-   if(i==6&&k==120)Arsenal::explode(at+forward(user.yaw)*26.f+V{0,.5f,0},{0,1,0},3.2f,0);if(i==6&&k==280)Audio::cue(Audio::BigBlast,at+V{900,0,300},1);tick();SoundScene::gather(getCamera(),1.f/60);Audio::reelTick(getCamera(),events,eventCount);eventCount=0;}
+  for(int k=0;k<ticks;k++){if(!t.model||panic){user.mode=0;user.eye=at;}if(t.model==-1){keys['W']=k>60&&k<330;keys['S']=0;}if(t.model==-1){const float v=k<60?0.f:k<300?(k-60)*.13f:mx(0,31-(k-300)*.4f);Audio::streetTyres(v,k>360?4.f:0,k>60&&k<300?.9f:0,k>300?.8f:0,1,{false,false,false,false,bool(k>200)});}
+   if(i==6&&k==120)Arsenal::explode(at+forward(user.yaw)*26.f+V{0,.5f,0},{0,1,0},3.2f,0);if(i==6&&k==280)Audio::cue(Audio::BigBlast,at+V{900,0,300},1);if(panic&&k==120)Arsenal::explode(at+forward(user.yaw)*26.f+V{0,.5f,0},{0,1,0},3.2f,0);tick();SoundScene::gather(getCamera(),1.f/60);if(i==12||option("--sound-quiet=",0))hushed();if(option("--sound-shut=",0))Audio::Mixer::requestedScene.muffle=.8f;if(panic)heard(k);Audio::reelTick(getCamera(),events,eventCount);eventCount=0;}
   {static int16_t spare[2*Audio::Mixer::N];const double t0=now();for(int k=0;k<100;k++)Audio::Mixer::mixBlock(spare);const float ms=float(10*(now()-t0));logline("SOUND %s cost=%.3f ms for each 10 ms",takes[i].name,ms);if(ms>1.5f)++bad;}
   auto& s=Audio::Mixer::requestedScene;logline("SOUND %s city=%.2f leaves=%.2f sea=%.2f wind=%.2f birds=%.2f gulls=%.2f people=%.2f size=%.2f wet=%.2f muffle=%.2f jet=%.2f/%d cars=%.2f %.2f %.2f train=%.2f",t.name,s.city,s.leaves,s.sea,s.wind,s.birds,s.gulls,s.murmur,s.size,s.wet,s.muffle,s.jets[0].gain,s.jets[1].id,s.cars[0].gain,s.cars[1].gain,s.cars[2].gain,s.trains[0].gain);
   sprintf(name,"sound-%s.wav",t.name);if(!Audio::endReel(name))++bad;keys['W']=0;Render::weather=0;
