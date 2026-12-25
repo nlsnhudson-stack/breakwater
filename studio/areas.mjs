@@ -16,6 +16,7 @@ export const uses={
  Park:{group:'Town',soil:0x6f8a51,edge:'None',plan:'#5f8a4a'},'Playing field':{group:'Town',soil:0x6c8a4d,edge:'None',plan:'#699149'},Churchyard:{group:'Town',soil:0x6d824d,edge:'Stone wall',plan:'#64804f'},
  Allotments:{group:'Town',soil:0x74603f,edge:'Hedge',plan:'#7a6a48'},Gardens:{group:'Town',soil:0x6f8a4e,edge:'None',plan:'#71894f'},
  'Car park':{group:'Town',soil:0x5a5d61,edge:'None',plan:'#565a60',paved:[0x565a5f,2]},Square:{group:'Town',soil:0xb0a998,edge:'None',plan:'#a8a291',paved:[0xb3ac9c,0]},Path:{group:'Town',soil:0x9a958a,edge:'None',plan:'#b4aea0',paved:[0xaaa497,0]},Drive:{group:'Town',soil:0x74706a,edge:'None',plan:'#7d7973',paved:[0x7c7871,2],tones:[[0x7c7871,2],[0x9c6a55,3],[0xa9a395,0],[0x55585c,2]]},
+ Gravel:{group:'Town',soil:0xb7a67e,edge:'None',plan:'#c4b48c',paved:[0xc3b189,1]},
  Yard:{group:'Town',soil:0x8d8a82,edge:'None',plan:'#85827a',paved:[0x918e86,0]},
  Runway:{group:'Airport',soil:0x4d5054,edge:'None',plan:'#44474b',paved:[0x474a4e,2]},Taxiway:{group:'Airport',soil:0x5a5d61,edge:'None',plan:'#565a60',paved:[0x595c60,2]},Apron:{group:'Airport',soil:0x9b9a93,edge:'None',plan:'#96958e',paved:[0xa19f97,0]}
 }

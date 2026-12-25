@@ -91,63 +91,6 @@ function school(f,{w,floors,seed,C,interior,title},report){
  }
  const R=f.owner(0,floors).sub(0,y-.18,d/2);pitched(R,w,d,d*.34,{tile:0x4d545b,hip:true,seed});R.b(0,d*.34-.2,0,1.3,1.5,1.3,chalk,wood);slope(R,0,d*.34+1.3,0,1.8,1.1,1.8,.1,.1,0x4d545b);for(let t=0;t<4;t++)R.sub(0,0,0,t).b(0,d*.34+.3,-.66,.9,.8,.04,ink,wood)
 }
-// ---- The castle --------------------------------------------------------------
-const deck=(f,w,d,y,c=0x6f5236,hole)=>{const n=Math.max(1,Math.round(d/3));for(let i=0;i<n;i++){const z=(i+.5)*d/n;if(!hole||z+d/n/2<hole.z0||z-d/n/2>hole.z1){f.b(0,y,z,w,.18,d/n-.004,tint(c,(i%2)*5),wood);continue}for(const [a,b] of [[-w/2,hole.x0],[hole.x1,w/2]])if(b-a>.05)f.b((a+b)/2,y,z,b-a,.18,d/n-.004,tint(c,(i%2)*5),wood)}}
-const slit=(x,sill=1.5)=>({x,w:.22,sill,h:1.4}),step=(f,x,z0,dir,h,w,c,run=.3)=>{const n=Math.round(h/.2);for(let i=0;i<n;i++)f.b(x+dir*(i*run),0,z0,run+.01,(i+1)*h/n,w,tint(c,(i%3)*4))}
-function curtain(f,{w,seed,C}){
- const d=3.6,H=4.2,c=C.wall,F=f.owner(0,0),U=f.owner(0,1).sub(0,H,0),slits=k=>spread(w,Math.max(1,Math.round(w/5.5))).map(x=>slit(x,k))
- for(const [K,l] of [[F,0],[U,1]]){ashlar(K,w,H,.95,slits(1.4),c,{seed:seed+l});const back=l?spread(w,Math.max(1,Math.round(w/7))).map(x=>({x,w:1,sill:1.1,h:1.4})):[{x:-w/2+1.7,w:1.3,sill:0,h:2.3}];ashlar(K.sub(0,0,d,2),w,H,.7,back.map(v=>({...v,x:-v.x})),c,{seed:seed+l+4});if(l)K.b(0,-.02,d/2+.1,w,.2,d-1.6,0x7d776a);for(const x of spread(w,Math.max(1,Math.round(w/8))))torch(K.sub(x,0,d-.72,0))}
- // Footings, and a sloping foot to the outside.
- repeat(w,3,(x,i,n)=>slope(F,x,-1.2,-.3,w/n-.004,2.2,.7,w/n-.004,.06,tint(c,-10+(i%2)*5)));F.b(0,-1.2,d/2,w,1.2,d,tint(c,-14))
- const top=f.owner(0,2).sub(0,2*H,0);repeat(w,3.5,(x,i,n)=>top.b(x,-.02,d/2,w/n-.004,.24,d+.3,tint(0x8a8374,(i%2)*5)));const P=top.sub(0,.2,-.15);battlement(P,w,c);repeat(w,1.4,x=>top.b(x,-.45,-.1,.3,.45,.4,tint(c,-6)));top.b(0,.22,d-.02,w,.85,.3,c)
- // A long wall has steps up to the walk.
- if(w>=19){const n=42,h=2*H+.2;for(let i=0;i<n;i++)F.b(-6+i*.29,0,d+.85,.3,(i+1)*h/n,1.6,tint(c,(i%3)*4-6));top.b(6.9,-.02,d+.85,1.8,.24,1.7,0x8a8374);F.b(6.9,0,d+.85,1.6,h-.3,1.5,tint(c,-6))}
-}
-function roundTower(f,{w,floors,seed,C}){
- const r=w/2,H=4.2,cz=r,c=C.wall;for(let l=0;l<floors;l++){const F=f.owner(0,l).sub(0,l*H,cz),gate=l<2?[{side:2,w:1.4}]:l===2?[{side:2,w:1.4},{side:3,w:1.4}]:[],loop=[{side:0,w:.24},{side:1,w:.24}]
-  if(!l){F.b(0,-1.2,0,w+.6,1.2,w+.6,tint(c,-14));disc(F,r-.9,.1,-.02,.1,0x7d776a)}else disc(F,r-.8,2.05,-.12,.2,0x6f5236,wood)
-  for(let k=0;k<5;k++)ring(F,r-(l?0:.0),1.05,H/5,tint(c,(k%2)*4-4),post,{y:k*H/5,shade:k,gaps:[...(k<3?gate:[]),...(k===2?loop:[])]})
-  spiral(F,2,H,0x8a8374,{from:l*.4});for(const q of [1,3])torch(F.sub(q===1?r-1.12:-r+1.12,0,1.3,q===1?1:3));if(l===1)for(let i=0;i<4;i++)barrel(F.sub(-r+1.9+i*.1,0,-1.2+i*.75));if(l===2)put(F,'chest',-r+2,-.4,3);if(l===0)for(let i=0;i<3;i++)crate(F.sub(r-2.1,0,-1.4+i*.0+i*1.05),.85,.8,0x7c5b38)}
- const A=f.owner(0,floors).sub(0,floors*H,cz);disc(A,r+.35,2.05,-.05,.26,0x8a8374);const m=Math.round(r*2.2);ring(A,r+.35,.5,.95,c,0,{y:.2});for(let i=0;i<m;i++){const a=(i+.5)/m*Math.PI*2;A.b(Math.sin(a)*(r+.1),1.15,Math.cos(a)*(r+.1),.72+.3*Math.abs(Math.cos(a)),.85,.72+.3*Math.abs(Math.sin(a)),tint(c,(i%2)*6))}
- if(seed%2){for(let i=0;i<8;i++){const a=i/8*Math.PI*2+.39;A.b(Math.sin(a)*(r-.5),.2,Math.cos(a)*(r-.5),.22,2.9,.22,dark,wood|post)}cone(A.sub(0,3,0),r+.5,r*1.7,0x4a5563)}
- A.b(0,.2,0,.12,seed%2?3+r*1.7+3:6,.12,dark,wood);const y=seed%2?3+r*1.7+1.6:4.6;for(let i=0;i<5;i++)A.b(.24+i*.36,y+.04*(i%2),.03*(i%2),.36,1.2-i*.14,.04,i%2?0x24428a:0xb3262a,wood)
-}
-const banner=(f,x,y,z,c,turn=0)=>{const a=f.sub(x,y,z,turn);a.b(0,0,0,1.2,.08,.08,dark,wood);a.b(0,-2.4,0,1,2.4,.03,c,wood);a.b(0,-1.7,-.025,.5,.5,.02,0xe0b94a,wood);a.b(0,-1.95,-.025,.16,1,.02,0xe0b94a,wood)}
-const table=recipe('long table',true,(f,l)=>{f.b(0,.72,0,l,.08,1.05,oak,wood);for(const x of [-l/2+.4,0,l/2-.4])f.b(x,0,0,.12,.72,.8,dark,wood);for(let i=0;i<Math.floor(l/.8);i++)both(s=>{const x=(i+.5)*.8-l/2-.1;f.b(x,.8,s*.34,.24,.025,.24,0xb9b1a0,metal);f.b(x+.24,.8,s*.3,.08,.14,.08,0xd5a456,metal)});f.b(0,.8,0,.6,.16,.36,0xb98a4e,wood)})
-const formBench=recipe('form',true,(f,l)=>{f.b(0,.4,0,l,.07,.34,oak,wood);both(s=>f.b(s*(l/2-.3),0,0,.1,.4,.3,dark,wood))})
-const arms=recipe('weapon rack',true,(f,seed)=>{f.b(0,0,0,2.2,.12,.5,dark,wood);f.b(0,1.1,.14,2.2,.1,.08,dark,wood);both(s=>f.b(s*1.05,0,.14,.1,1.7,.1,dark,wood));for(let i=0;i<7;i++){const x=(i-3)*.29,k=(i+seed)%3;f.b(x,.12,.06,.05,k===0?2.1:1.1,.05,k===0?oak:steel,k===0?wood:metal);if(k===0){f.b(x,2.2,.06,.1,.3,.03,steel,metal)}else f.b(x,.95,.06,.24,.06,.06,0xd5a456,metal)}})
-function keep(f,{w,floors,seed,C,interior},report){
- const d=w*.86,H=4.6,c=C.wall,t=1.3,st={x:w/2-t-.76,z:t+.6},ix=w/2-t;let y=0
- for(let l=0;l<floors;l++){const F=f.owner(0,l).sub(0,y,0),W4=[[0,0,0,w],[0,d,2,w],[w/2,d/2,3,d-2*t],[-w/2,d/2,1,d-2*t]]
-  if(!l){F.b(0,-1.6,d/2,w+1,1.6,d+1,tint(c,-14));F.b(0,-.02,d/2,w-2*t,.05,d-2*t,0x7d776a)}else deck(F.sub(0,0,t),w-2*t,d-2*t,-.18,0x6f5236,{x0:st.x-.7,x1:ix+.01,z0:st.z-t-.05,z1:st.z-t+4.45})
-  W4.forEach(([x,z,turn,len],k)=>{const K=F.sub(x,0,z,turn),big=l>0,hs=big?spread(len,k<2?3:2,2.4).map(x=>({x,w:l===1?1.1:.8,sill:1.2,h:l===1?2.4:1.7})):k===0?[{x:0,w:2.2,sill:0,h:3},slit(-w*.27),slit(w*.27)]:spread(len,2,2).map(x=>slit(x,1.9));ashlar(K,len,H,t,hs,c,{seed:seed+l*5+k});for(const v of hs)if(v.w>.3){dressed(K.sub(v.x,0,0),v.w,v.h,t,C.stone,v.sill);if(v.sill){for(let i=0;i<3;i++)K.b(v.x+(i-1)*v.w*.3,v.sill,t*.6,.03,v.h,.03,iron,metal);K.b(v.x,v.sill,t*.7,v.w,v.h,.02,lightGlass(6),pane)}}})
-  if(!l){both(s=>F.leaf(s*.55,.5,1.06,{face:.06,right:s>0,side:false,way:false},L=>{for(let i=0;i<4;i++)L.b((i-1.5)*.262,.02,0,.255,2.9,.12,tint(dark,(i%2)*8),wood);for(const q of [.5,1.5,2.5])L.b(0,q,-.08,1,.12,.04,iron,metal)}));for(let i=0;i<4;i++)F.b(0,-.8+i*.2,-1.5+i*.35,4.4-i*.4,.2,2-i*.35,tint(c,6+(i%2)*4));both(s=>torch(F.sub(s*1.7,0,-.04)))}
-  // Corner turrets climb above the roof.
-  for(const [sx,z] of [[-1,0],[1,0],[-1,d],[1,d]]){const K=F.sub(sx*w/2,0,z);const e=.55;for(let k=0;k<4;k++){K.b(sx*(e/2-.0)-0,k*H/4,(z?1:-1)*(e/2),e+0,H/4-.004,e,tint(c,(k%2)*5));K.b(-sx*1.3,k*H/4,(z?1:-1)*e/2,2.6,H/4-.004,e,tint(c,((k+1)%2)*5));K.b(sx*e/2,k*H/4,(z?-1:1)*1.3,e,H/4-.004,2.6,tint(c,((k+1)%2)*5))}}
-  if(interior!=='Empty')recipe('interior',false,()=>{
-   flight(F,st.x,st.z,H,l+1<floors,l>0);if(w>18)for(const x of [-w*.17,w*.12])for(const z of [d*.36,d*.64]){F.b(x,0,z,.7,.3,.7,C.stone);F.b(x,.3,z,.5,H-.8,.5,c,post);F.b(x,H-.5,z,.8,.32,.8,C.stone)}
-   both(s=>{for(const z of [d*.3,d*.7])if(s<0||z>st.z+5)torch(F.sub(s*(ix-.03),0,z,s>0?1:3))});const G={C,seed,mat:0,level:l,h:H}
-   if(!l){for(let i=0;i<9;i++)barrel(F.sub(-ix+.7+i*.66,0,d-t-.5));for(let i=0;i<6;i++)crate(F.sub(-ix+1+(i%3)*1.2,0,d-t-2.4-(i>2?1.3:0)),1,.8+.1*(i%3),0x7c5b38);const K=F.sub(-ix+.02,0,d*.32,1);K.b(0,0,.5,3.4,2.2,1,C.stone);K.b(0,0,.95,2.2,1.3,.2,ink);K.b(0,.05,1.1,1.6,.24,.4,0xff8a2c,lamp);K.b(0,2.2,.4,2.6,H-2.2,.8,c);table(F.sub(-w*.02,0,d*.8),5);for(let i=0;i<4;i++)arms(F.sub(-1.5+i*2.6+(i>1?.6:0),0,d-t-.32,0),i)}
-   if(l===1){const z=d*.5;bell.carpet(F.sub(-w*.03,.013,z),2.2,d-2*t-3,0x7b2f3a);both(s=>{const X=-w*.03+s*w*.24;if(X<st.x-1.2){const K=F.sub(X,.013,z+1.4,1);table(K,6);both(q=>formBench(K.sub(0,0,q*.85),5.6))}});F.b(-w*.03,0,d-t-1.4,7,.3,2.8,0x7d776a);const K=F.sub(-w*.03,.3,d-t-.9);K.b(0,0,0,1.1,.5,.8,dark,wood);K.b(0,.5,.36,1.1,1.9,.12,dark,wood);K.b(0,.55,-.02,.86,.12,.7,0x9c2f36,wood);K.b(0,.9,.28,.8,1.2,.06,0x9c2f36,wood);both(s=>{K.b(s*.5,.5,0,.12,.4,.8,0xd5a456,wood);banner(F,-w*.03+s*2.6,H-.5,d-t-.06,s>0?0x24428a:0x8a2f36)});for(let i=0;i<3;i++)banner(F,-ix+.06,H-.5,t+3+i*(d-2*t-5)/2.2,[0x8a2f36,0x24428a,0x2f6b4a][i],3);const L=F.sub(-w*.03,H-1.9,z);L.b(0,.3,0,2,.08,.12,iron,metal);L.b(0,.3,0,.12,.08,2,iron,metal);L.b(0,.3,0,.04,1.6,.04,iron,metal);for(let i=0;i<4;i++){const q=i*Math.PI/2;L.b(Math.sin(q)*.94,.38,Math.cos(q)*.94,.12,.22,.12,ember,lamp)}}
-   if(l===2){stud(F,'x',d*.52,-ix,st.x-1,H,[-w*.2,w*.1],seed);const a=F.sub(-w*.2,.013,d-t-1.3);put(F,'bed',-w*.2,d-t-1.1,0,{w:1.8});both(s=>F.b(-w*.2+s*1.1,0,d-t-2,.12,2.6,.12,dark,wood));F.b(-w*.2,2.6,d-t-1.2,2.5,.14,2.3,0x7b2f3a,wood);put(F,'wardrobe',w*.12,d-t-.35,0);put(F,'fireplace',-ix+.2,d*.72,3);put(F,'chest',w*.02,d*.52+.4,2);bell.carpet(F.sub(-w*.2,.013,d*.66),3,2,0x24464a);put(F,'desk',-w*.25,t+1,2);put(F,'bookcase',-w*.05,t+.2,2,{w:2.4});put(F,'bookcase',-ix+.2,t+3,3,{w:2});put(F,'armchair',-w*.12,d*.36,1);put(F,'piano',w*.08,d*.52-.5,0)}
-   if(l===3){for(let i=0;i<5;i++)arms(F.sub(-ix+1.6+i*2.7,0,d-t-.35,0),i+1);for(let i=0;i<6;i++)barrel(F.sub(-ix+.5,0,t+1+i*.7));table(F.sub(-w*.1,0,d*.45),4)}
-  })()
-  y+=H
- }
- const A=f.owner(0,floors).sub(0,y,0);repeat(d,3,(z,i,n)=>A.b(0,-.02,d/2+z,w+.3,.24,d/n-.004,tint(0x7d776a,(i%2)*5)));for(const [x,z,t2,len] of [[0,0,0,w],[0,d,2,w],[w/2,d/2,3,d],[-w/2,d/2,1,d]])battlement(A.sub(x,.2,z,t2),len,c)
- for(const [sx,z] of [[-1,0],[1,0],[-1,d],[1,d]]){const K=A.sub(sx*(w/2-1.1),.2,z?d-1.1:1.1);for(const [x,q,t2] of [[0,-1.65,0],[0,1.65,2],[1.65,0,3],[-1.65,0,1]])ashlar(K.sub(x,0,q,t2),t2%2?2.3:3.3,3,.5,[slit(0,1)],c,{seed:seed+t2+sx});K.b(0,3,0,3.6,.2,3.6,0x7d776a);for(const [x,q,t2] of [[0,-1.8,0],[0,1.8,2],[1.8,0,3],[-1.8,0,1]])battlement(K.sub(x,3.2,q,t2),t2%2?2.6:3.6,c,{t:.4,h:.6})}
- A.b(0,.2,d/2,.14,9,.14,dark,wood);for(let i=0;i<7;i++)A.b(.3+i*.42,7.2+.05*(i%2),d/2+.04*(i%2),.42,1.7,.05,i<3?0xb3262a:0xe0b94a,wood)
-}
-function gatehouse(f,{w,seed,C}){
- const d=11,H=4.4,c=C.wall,g=4.6,tw=(w-g)/2,X=(w+g)/4;for(let l=0;l<3;l++){const F=f.owner(0,l).sub(0,l*H,0);if(!l){F.b(0,-1.4,d/2,w+.6,1.4,d+.6,tint(c,-14));F.b(0,-.02,d/2,g,.06,d,0x7d776a)}
-  both(s=>{const K=F.sub(s*X,0,0),h=[0,1,2,3];for(const k of h){const [x,z,t]=[[0,-1.4,0],[0,d,2],[tw/2,d/2-.7,3],[-tw/2,d/2-.7,1]][k],len=k<2?tw:d+1.4-1.8,inner=k===(s>0?3:2),hs=!l&&inner?[{x:s*2.2,w:1.2,sill:0,h:2.3}]:l&&k===1?[{x:0,w:.9,sill:1.2,h:1.6}]:l===2&&k>1?[]:[slit(0)];ashlar(K.sub(x,0,z,t),len,H,.9,hs,c,{seed:seed+l*7+k+s})}
-   if(l)deck(K.sub(0,0,-.5),tw-1.8,d,-.18,0x6f5236,{x0:-.85,x1:.85,z0:4.4,z1:8});if(l<2)spiral(K.sub(0,0,6),.95,H,0x8a8374,{newel:.24,n:20});torch(K.sub(0,0,-1.45))})
-  if(!l){for(const z of [.2,d-1.1]){const K=F.sub(0,0,z);for(let i=0;i<5;i++)both(s=>K.b(s*(g/2-.12-.18*i*(i>3?1.2:1)),H-1.7+i*.34,.45,.26+.36*i,.34,.9,tint(C.stone,(i%2)*5)))}const K=F.sub(0,0,1.5);for(let i=0;i<9;i++)K.b((i-4)*.5,2.7,0,.1,1.7,.1,iron,metal);for(const y of [2.9,3.5,4.1])K.b(0,y,0,g-.2,.1,.08,iron,metal);for(let i=0;i<9;i++)K.b((i-4)*.5,2.45,0,.05,.26,.05,iron,metal)
-   both(s=>{const L=F.sub(s*(g/2-.1),0,3.4,1);for(let i=0;i<5;i++)L.b((i-2)*.42,.03,0,.41,3,.14,tint(dark,(i%2)*8),wood);for(const y of [.5,1.6,2.6])L.b(0,y,-s*.09,2,.12,.05,iron,metal)});F.b(0,-.12,-3.2,g-.2,.16,4.6,oak,wood);both(s=>{for(let i=0;i<22;i++)F.b(s*(g/2-.2),.04+i*.2,-5.2+i*.235,i%2?.05:.12,.24,.26,iron,metal)})}
-  if(l===1){for(const [z,t] of [[0,0],[d,2]])ashlar(F.sub(0,0,z,t),g,H,.9,[{x:0,w:1.2,sill:1.2,h:2}],c,{seed:seed+20+t});deck(F,g,d,-.18);F.b(0,.4,1.6,3,.7,.7,dark,wood);both(s=>F.b(s*1.2,0,1.6,.3,1.2,.9,dark,wood));table(F.sub(0,0,6.5),3);const S=F.sub(0,0,-.05);S.b(0,3.3,-.08,1.6,.9,.12,C.stone);S.b(0,3.4,-.16,.9,.7,.05,0x9c3034);S.b(0,3.6,-.2,.5,.2,.04,0xe0b94a)}
-  if(l===2){F.b(0,-.02,d/2,g,.24,d,0x8a8374);for(const [z,t] of [[0,0],[d,2]])battlement(F.sub(0,.2,z,t),g,c)}}
- const A=f.owner(0,3).sub(0,3*H,0);both(s=>{const K=A.sub(s*X,0,d/2-.7);K.b(0,-.02,0,tw+.3,.24,d+1.7,0x7d776a);for(const [x,z,t,l] of [[0,-(d+1.4)/2-.1,0,tw+.2],[0,(d+1.4)/2+.1,2,tw+.2],[tw/2+.1,0,3,d+.6],[-tw/2-.1,0,1,d+.6]])battlement(K.sub(x,.2,z,t),l,c);K.b(0,.2,0,.12,6,.12,dark,wood);for(let i=0;i<5;i++)K.b(.24+i*.36,4.8+.04*(i%2),.03*(i%2),.36,1.1,.04,s>0?0xb3262a:0x24428a,wood)})
-}
 // Broken walls and arches of a priory.
 function ruins(f,{w,seed,C}){
  const d=30,c=C.wall,F=f.owner(0,0);F.b(0,-.16,d/2,w,.18,d,0x7f8a5e,1);const broke=(K,len,seedy,hs)=>{const n=Math.round(len/2.6);for(let i=0;i<n;i++){const h=1.2+roll(seedy,i,9)*.75,x=(i+.5)*len/n-len/2;ashlar(K.sub(x,-.5,0),len/n,h+.5,.8,hs&&h>4?[{x:0,w:1,sill:1.7,h:Math.min(2.4,h-2.2)}]:[],c,{seed:seedy+i})}}
@@ -161,9 +104,5 @@ export const countryside={
  Windmill:{width:[8.4,8.4],w:8.4,depth:8.4,floors:4,most:6,scheme:10,note:'white tower, winding stair and four sails',draw:windmill,C:{wall:0xeae5d8,door:0x3d5a4a}},
  'Village hall':{width:[9,15],w:11,depth:17,floors:1,scheme:21,title:'Village Hall',note:'a stage, a piano and rows of chairs',draw:hall,C:{wall:0x8f5a48,relief:0x6d4335,stone:0xcabfa8}},
  School:{width:[19,44],w:28,depth:11.4,floors:2,most:3,scheme:4,title:'Primary School',note:'classrooms along a corridor',draw:school,C:{wall:0x96604a,relief:0x744735,stone:0xd2c7ae,door:0x24428a}},
- 'Castle wall':{width:[6,30],w:20,depth:3.6,floors:2,scheme:5,note:'a passage inside and a walk along the top',draw:curtain,C:{wall:0x9a9382,stone:0xb5ad9a}},
- 'Castle tower':{width:[9,13],w:10.6,depth:10.6,floors:4,most:6,scheme:5,note:'round, with a winding stair',draw:roundTower,C:{wall:0x969080,stone:0xb5ad9a}},
- 'Castle gatehouse':{width:[14,20],w:17,depth:11,floors:3,scheme:5,note:'a portcullis between two towers',draw:gatehouse,C:{wall:0x9a9382,stone:0xb8b09d}},
- 'Castle keep':{width:[20,28],w:24,depth:24,floors:4,scheme:5,note:'great hall, throne, chambers and armoury',draw:keep,C:{wall:0x9d9685,stone:0xbab2a0}},
  'Priory ruins':{width:[12,20],w:15,depth:30,floors:1,scheme:5,note:'broken arches on the grass',draw:ruins,C:{wall:0xa09a88,stone:0xbab2a0}}
 }

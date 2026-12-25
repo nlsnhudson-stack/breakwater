@@ -13,7 +13,7 @@ const dye=[[0,0],[0xc9b39c,4],[0xd2c2ae,7],[0x3a3532,4],[0x2e2a29,7],[0xa8442c,7
 const worn=(c,w)=>[16,8,0].map(k=>((c>>k&255)*(16-dye[w][1])+(dye[w][0]>>k&255)*dye[w][1])/16)
 const old=[0,1,3,5,7,24,17,1,2],any=[0,1,2,3,4,5,6,7,8,9,10,17,18,21,24,25],painted=[11,12,13,15,16,14],grand=[0,1,3,8,9,22,10,24]
 const sets=[
- [/Castle|Priory|Windmill|terminal|Control tower|Cathedral/,[0],[0],[0]],
+ [/Castle|State apartments|Priory|Windmill|terminal|Control tower|Cathedral/,[0],[0],[0]],
  [/Parish church|Town hall|Library|School|College|Hospital|Museum|Theatre/,[0,1,3,9,24,22],[0,1,2,3],[0,1,2,5]],
  [/warehouse|Power station|Brewery/i,[0,1,2,4,5,6,8,8,9,10,11,14,17,18,21,22,22,23,25,12],[0,1,2,3,4,6,7],[0,1,2,4,6,5]],
  [/Industrial|Transit|Retail|Hangar|Barn|Cowshed|Bus depot|shed/,[0,26,27,28,29,30,31,1,3],[0,1,2,3,4,6,7],[0,1,2,6,7,5]],
