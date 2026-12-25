@@ -117,6 +117,8 @@ static void draw(){
 static void walker(const Route& r){
  {
   Actors::State a={};
+  // Most of the people of a map are far away: rule those out first.
+  if(mapMode){const V span=r.b-r.a,mid=(r.a+r.b)*.5f-camera.eye;const float room=130+.5f*(ab(span.x)+ab(span.z));if(sq2(mid)>room*room)return;}
   float t=Actors::clockTime*(.95f+.43f*Phys::noise(r.seed))+37*Phys::noise(r.seed+1);
   float path=len(r.b-r.a),leg=path+2.f;float at=t-2*leg*fl(t/(2*leg));
   if(mapMode&&sq2(r.a+r.f*(path*.5f)-camera.eye)>(path*.5f+130)*(path*.5f+130))return;

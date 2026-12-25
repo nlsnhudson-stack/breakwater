@@ -434,35 +434,52 @@ static bool ahead(V d,float r){
  float z=dot(d,camera.dir),v=z*camera.tanHalfY;
  return z>-r&&ab(dot(d,camera.right))<=v*camera.aspect+2.f*r&&ab(dot(d,camera.up))<=v+2.f*r;
 }
-static void lawns(){
- constexpr int side=256;constexpr float step=.5f;
- if(!turf){turf=make<Tuft>(side*side);for(int i=0;i<side*side;i++)turf[i].cuts=-2;}
- if(camera.eye.y>42&&!mapMode)return;
+constexpr int turfSide=256,turfReach=104;constexpr float turfStep=.5f;
+static int turfTurn,turfX,turfZ;
+static V tuftAt(int x,int z,U key){return {(x+.2f+.6f*((key>>3)&255)/255.f)*turfStep,0,(z+.2f+.6f*((key>>11)&255)/255.f)*turfStep};}
+static U tuftKey(int x,int z){return Phys::mix(U(x)*73856093u^U(z)*19349663u);}
+// The height of the ground at each clump that has just come into reach. Rows of
+// clumps are shared out among the workers. Something broken somewhere is no
+// reason to measure every lawn again at once: a few rows are looked at again
+// each frame, all of them within a second.
+static void measure(int from,int end){
  const float deep=mapMode?26.f:0.f; // a hill may be well above or below
- static int turn;++turn;
- int budget=9000,cx=int(fl(camera.eye.x/step)),cz=int(fl(camera.eye.z/step));
- for(int dz=-104;dz<=104;dz++)for(int dx=-104;dx<=104;dx++){
-  int x=cx+dx,z=cz+dz;U key=Phys::mix(U(x)*73856093u^U(z)*19349663u);
-  float far2=(dx*dx+dz*dz)*step*step;
-  if(far2>52*52||(far2>30*30&&(key&1)))continue;
-  V p={(x+.2f+.6f*((key>>3)&255)/255.f)*step,0,(z+.2f+.6f*((key>>11)&255)/255.f)*step};
-  V v=p-camera.eye;v.y=mapMode?0.f:.2f-camera.eye.y;float sq=dot(v,v);
-  if(!mapMode&&!ahead(v,1.2f))continue;
-  Tuft& t=turf[(z&(side-1))*side+(x&(side-1))];
-  // Something broken somewhere is no reason to measure every lawn again at
-  // once. A few rows are looked at again each frame, all of them in a second.
-  if(t.x!=x||t.z!=z||t.cuts<0||(t.cuts!=Phys::carvings&&((z+turn)&63)==0)){
-   if(!budget)continue;
-   --budget;t={x,z,Phys::carvings,-1000,0};
-   float top=-1000;int row=-1;
-   query({p.x,mapMode?camera.eye.y:1.1f,p.z},{.03f,2.4f+deep,.03f},[&](int r){float y=mapMode?World::topAt(r,p.x,p.z):boxes[r].p.y+.5f*boxes[r].s.y;if(y>top){top=y;row=r;}});
-   if(row>=0&&(top<1.6f||mapMode)){
-    U c=boxes[row].rgb;int red=(c>>16)&255,green=(c>>8)&255;
-    const bool field=mapMode&&(boxes[row].flags&4096u);t.kind=field?crop(c&0xffffffu):0;
-    if((boxes[row].flags&255)==1&&(t.kind||(green>red&&green>(int(c)&255)&&(!field||(c&1)))))t.y=top;
+ for(int row=from;row<end;row++){
+  const int dz=row-turfReach,z=turfZ+dz;const bool again=((z+turfTurn)&63)==0;
+  for(int dx=-turfReach;dx<=turfReach;dx++){
+   if((dx*dx+dz*dz)*turfStep*turfStep>52*52)continue;
+   const int x=turfX+dx;Tuft& t=turf[(z&(turfSide-1))*turfSide+(x&(turfSide-1))];
+   if(t.x==x&&t.z==z&&t.cuts>=0&&(t.cuts==Phys::carvings||!again))continue;
+   const V p=tuftAt(x,z,tuftKey(x,z));t={x,z,Phys::carvings,-1000,0};
+   float top=-1000;int found=-1;
+   query({p.x,mapMode?camera.eye.y:1.1f,p.z},{.03f,2.4f+deep,.03f},[&](int r){float y=mapMode?World::topAt(r,p.x,p.z):boxes[r].p.y+.5f*boxes[r].s.y;if(y>top){top=y;found=r;}});
+   if(found>=0&&(top<1.6f||mapMode)){
+    U c=boxes[found].rgb;int red=(c>>16)&255,green=(c>>8)&255;
+    const bool field=mapMode&&(boxes[found].flags&4096u);t.kind=field?crop(c&0xffffffu):0;
+    if((boxes[found].flags&255)==1&&(t.kind||(green>red&&green>(int(c)&255)&&(!field||(c&1)))))t.y=top;
    }
   }
-  if(t.y<-900)continue;
+ }
+}
+static void lawns(){
+ if(!turf){turf=make<Tuft>(turfSide*turfSide);for(int i=0;i<turfSide*turfSide;i++)turf[i].cuts=-2;}
+ if(camera.eye.y>42&&!mapMode)return;
+ if(mapMode){
+  // From high up there is no blade to be seen. Ask the sections in view.
+  using namespace Visibility06;bool near=false;
+  for(int k=0;k<taskN&&!near;k++){const auto& q=pages[tasks[k].key];const V d=Phys::most(Phys::most(q.lo-camera.eye,camera.eye-q.hi),V{});near=dot(d,d)<52*52;}
+  if(!near)return;
+ }
+ ++turfTurn;turfX=int(fl(camera.eye.x/turfStep));turfZ=int(fl(camera.eye.z/turfStep));
+ parallel(2*turfReach+1,8,measure);
+ for(int dz=-turfReach;dz<=turfReach;dz++)for(int dx=-turfReach;dx<=turfReach;dx++){
+  const int x=turfX+dx,z=turfZ+dz;const Tuft& t=turf[(z&(turfSide-1))*turfSide+(x&(turfSide-1))];
+  if(t.y<-900)continue; // paving, most often
+  float far2=(dx*dx+dz*dz)*turfStep*turfStep;if(far2>52*52||t.x!=x||t.z!=z)continue;
+  const U key=tuftKey(x,z);if(far2>30*30&&(key&1))continue;
+  V p=tuftAt(x,z,key);
+  V v=p-camera.eye;v.y=mapMode?0.f:.2f-camera.eye.y;float sq=dot(v,v);
+  if(!mapMode&&!ahead(v,1.2f))continue;
   p.y=t.y;if(mapMode){v.y=t.y-camera.eye.y;sq=dot(v,v);if(sq>52*52||!ahead(v,1.2f))continue;}
   if(layers.n&&altered[patchKey(p)]){
    p.y=floor({p.x,t.y+.32f,p.z},1.3f,-1000);

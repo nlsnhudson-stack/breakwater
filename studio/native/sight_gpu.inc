@@ -11,12 +11,12 @@ layout(std430,binding=0) writeonly buffer Out{float furthest[];};
 uniform uint across,down,wide,high;
 void main(){
  uvec2 at=gl_GlobalInvocationID.xy;if(at.x>=across||at.y>=down)return;
- float least=1.;
+ float least=1.,most=0.;
  for(int y=0;y<16;y++)for(int x=0;x<16;x++){
   ivec2 p=ivec2(at*16u)+ivec2(x,y);if(p.x>=int(wide)||p.y>=int(high))continue;
-  least=min(least,texelFetch(depthPicture,p,0).r);
+  float v=texelFetch(depthPicture,p,0).r;least=min(least,v);most=max(most,v);
  }
- furthest[at.y*across+at.x]=least;
+ furthest[2u*(at.y*across+at.x)]=least;furthest[2u*(at.y*across+at.x)+1u]=most;
 }
 )LONDON";
 struct Pending {U buffer;H fence;Grid view;int channel;U made;};
@@ -31,15 +31,15 @@ static bool prepare(){
  // Without it everything is simply drawn, as before.
  if(!ok||!fenceSync||!waitSync||!deleteSync||!readBuffer){broken=true;enabled=false;logline("SIGHT unavailable");return false;}
  uAcross=GetUniformLocation(program06,"across");uDown=GetUniformLocation(program06,"down");uWide=GetUniformLocation(program06,"wide");uHigh=GetUniformLocation(program06,"high");
- for(auto& p:ring){GenBuffers(1,&p.buffer);BindBuffer(0x90d2,p.buffer);BufferData(0x90d2,most*4,nullptr,0x88e9);}
- for(auto& g:grids)g.far=make<float>(most);
+ for(auto& p:ring){GenBuffers(1,&p.buffer);BindBuffer(0x90d2,p.buffer);BufferData(0x90d2,most*8,nullptr,0x88e9);}
+ for(auto& g:grids)g.far=make<float>(most*2);
  BindBuffer(0x90d2,0);return true;
 }
 static void collectReady(){
  while(count){
   auto& p=ring[head];if(made-p.made<U(late))return;U state=waitSync(p.fence,0,0);if(state!=0x911a&&state!=0x911c)return;
   deleteSync(p.fence);p.fence=nullptr;Grid& g=grids[p.channel];float* keep=g.far;g=p.view;g.far=keep;
-  BindBuffer(0x90d2,p.buffer);readBuffer(0x90d2,0,size_t(g.w)*g.h*4,g.far);BindBuffer(0x90d2,0);g.ready=true;
+  BindBuffer(0x90d2,p.buffer);readBuffer(0x90d2,0,size_t(g.w)*g.h*8,g.far);BindBuffer(0x90d2,0);g.ready=true;
   head=(head+1)%6;--count;
  }
 }

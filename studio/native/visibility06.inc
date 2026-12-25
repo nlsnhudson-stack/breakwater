@@ -15,7 +15,10 @@ static B* rowRank;
 constexpr int groupSide=8, groups=RC/groupSide, layers=12;
 struct Group { V center;float radius;int first,end; };
 struct Tile { V center;float radius;int key;U head; };
-struct Task { int key,count,start; int band; bool cached; int base; };
+struct Task { int key,count,start; int band; bool cached; int base; int roofs,roofN; };
+// Sloping roofs among the rows sent this frame. They are drawn on their own, and
+// the workers note where they are, so nobody has to go through every row again.
+static int* roofAt;static int roofTotal;
 struct History { V eye,dir,velocity,turn;int tick;U frame; };
 struct Demand { int count[2]; U frame[2]; };
 struct View {
@@ -242,6 +245,12 @@ static bool hiddenByRoof(const Page& p){
  int stop=fl((z0-54)/480)+1;
  return z1<stop*480+30;
 }
+// A section in reach, before it is known whether something stands in front of it.
+struct Candidate {int tile;float depth,closest;bool caster,veiled;};
+static Candidate* candidates;static int candidateN,candidateRoom;
+static void veil(int from,int end){
+ for(int k=from;k<end;k++){auto& c=candidates[k];if(c.caster||c.closest<=34.f)continue;const Page& p=pages[tiles[c.tile].key];c.veiled=Sight::hidden(p.lo,p.hi);}
+}
 static void gather(){
  bool bell=streetView(camera.eye);
  bool underground=portalCull&&merseyMode&&!Live::numEdits&&camera.eye.y< -2.8f&&camera.eye.y> -7.4f&&
@@ -249,6 +258,8 @@ static void gather(){
  Sight::begin(view.channel);
  StreetPages::trim();++StreetPages::stamp;taskN=0;Stream06::detailedTiles=Stream06::silhouetteTiles=0;
  float scale=view.focal*1.16f;
+ if(candidateRoom<tileN){candidateRoom=tileN;candidates=make<Candidate>(tileN);}
+ candidateN=0;
  for(int k=0;k<regionN;k++){
   const Group& group=region[k];V g=group.center-camera.eye;
   if(districtAt(group.center.z)!=activeDistrict())continue;
@@ -270,8 +281,19 @@ static void gather(){
    if(mapMode)reachScale*=eased(closest);
    if(closest*closest>reach2[tile.head]*reachScale*reachScale)continue;
    bool caster=closest>76&&!frustum(d,r,depth);
+   candidates[candidateN++]={i,depth,closest,caster,false};
+  }
+ }
+ if(Sight::ready())parallel(candidateN,64,veil);
+ int veiled=0;for(int k=0;k<candidateN;k++)veiled+=candidates[k].veiled;
+ Sight::told(candidateN,veiled);
+ const float lead=235.f+view.altitude*525.f;
+ {
+  for(int q=0;q<candidateN;q++){
+   const auto& it=candidates[q];const Tile& tile=tiles[it.tile];const V d=tile.center-camera.eye;
+   const float r=tile.radius,sq=dot(d,d),closest=it.closest,depth=it.depth;const bool caster=it.caster;
    // Lamps within 30 m light the street whether they are in sight or not.
-   if(!caster&&closest>34.f&&Sight::hidden(pages[tile.key].lo,pages[tile.key].hi)){
+   if(it.veiled){
     if(bell&&Stream06::enabled&&closest<=138.f)StreetPages::later(tile.key,closest);
     if(closest<=view.casterDistance&&castsIntoView(d,r,pages[tile.key].hi.y))tasks[taskN++]={tile.key,-3,0,layer(closest),false,0};
     continue;
@@ -398,7 +420,7 @@ static void mergeTasks(int from,int end){
 }
 static void submit(int from,int end){
  for(int k=from;k<end;k++){
-  Task& t=tasks[k];int read=t.base;
+  Task& t=tasks[k];int read=t.base;t.roofN=0;
   if(t.cached){
    int n=t.start+t.count>MAX_DRAW?MAX_DRAW-t.start:t.count;
    // The rest is on the graphics card already.
@@ -423,6 +445,10 @@ static void submit(int from,int end){
    #endif
    visible[t.start+i]={b.p,b.s*.5f,r>=streetFirst||r<4143488||r>=londonLots?facadeInk(b):b.rgb,flags,0,0};
   }
+  const int last=mn(t.start+t.count,MAX_DRAW);int roofs=0;for(int i=t.start;i<last;i++)roofs+=(visible[i].mat&49152u)==49152u;
+  if(!roofs)continue;
+  int at=__atomic_fetch_add(&roofTotal,roofs,__ATOMIC_RELAXED);t.roofs=at;t.roofN=roofs;
+  for(int i=t.start;i<last;i++)if((visible[i].mat&49152u)==49152u)roofAt[at++]=i;
  }
 }
 static double other[6]; // extras, sun and lights, window scan, sending, casting, rest
@@ -458,6 +484,8 @@ static void resolve(int channel){
   if(shadowEnd>submitted)shadowEnd=submitted;
  }
  staticCount=submitted;
+ if(!roofAt)roofAt=make<int>(MAX_DRAW);
+ roofTotal=0;
  double t3=now();parallel(taskN,10,submit);
  spent[0]+=t1-t0;spent[1]+=t2-t1;spent[2]+=t3-t2;spent[3]+=now()-t3;spent[4]+=1;
 }

@@ -2695,7 +2695,12 @@ static void collect(Frame&data,const Draw*list,int count){
   for(int i=count-1;i>=::staticCount;--i)look(list[i]);
   for(int k=taskN-1;k>=0;k--){
    const Task& t=tasks[k];const int n=t.start+t.count>count?count-t.start:t.count;
-   if(!t.cached){for(int i=n-1;i>=0;i--)look(list[t.start+i]);continue;}
+   if(!t.cached){
+    // Panes matter within 136 m and lamps within 30. Beyond that, only roofs.
+    const auto& page=pages[t.key];const float room=page.radius+146;const V d=page.center-data.eye;
+    if(dot(d,d)>room*room){for(int i=t.roofN-1;i>=0;i--)if(roofAt[t.roofs+i]<count)look(list[roofAt[t.roofs+i]]);continue;}
+    for(int i=n-1;i>=0;i--)look(list[t.start+i]);continue;
+   }
    auto& c=StreetPages::table[t.key];for(int i=c.specials-1;i>=0;i--)if(c.special[i]<n)look(c.stream[c.special[i]]);
   }
  }else for(int i=count-1;i>=0;--i)look(list[i]);
