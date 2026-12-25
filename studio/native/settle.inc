@@ -99,7 +99,8 @@ void main(){
  vec2 from=mover?coord+self.xy:earlier(ray*sign(z)+was[0]);float fast=length((from-coord)/pixel);
  vec3 past=split(old(from));bool lost=any(greaterThan(abs(from-.5),vec2(.5)));
  // Ground uncovered by something that moved on has no past here.
- float then=textureLod(kept,from,0.).a;if(!mover&&then<0.&&z>-then*1.02+.12)lost=true;
+ vec4 around=textureGather(kept,from,3);
+ for(int k=0;k<4;k++)if(!mover&&around[k]<0.&&z>-around[k]*1.02+.12)lost=true;
  if(!mover&&!lost&&z<how.y){
   // The cabin around the viewer, or the vehicle in front of the camera.
   vec2 turned=earlier(ray);
