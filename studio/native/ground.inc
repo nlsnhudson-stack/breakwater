@@ -53,6 +53,9 @@ void gTurf(vec2 p,float px,float dist,vec3 soil,inout vec3 dye,inout vec3 n,inou
   float cover=bare*mix(.52,.72*(1.-.55*high)+.25,near);grass=mix(grass,earth,cover);slope=mix(slope,clod.yz*.35*gHold(.11,px),cover);}
  // Two passes of the mower.
  if(mown>.5)grass*=1.+.10*sin(p.x*.63)*gHold(3.,px)*smoothstep(-.2,.2,sin(p.x*.63+.4));
+ // Seen from afar, turf shows more of its thatch and less of its green.
+ grass=mix(grass,vec3(dot(grass,vec3(.3,.6,.1)))*vec3(1.08,1.02,.74),.30*hidden)*mix(1.,.80,hidden);
+ grass*=1.+hidden*(.34*(noise(p*.026+11.)-.5)+.22*(patchy-.5));
  dye=grass;
  vec3 swell=rdStone(p*1.7);slope+=swell.yz*.055*gHold(.6,px);
  n=normalize(n+vec3(slope.x,0.,slope.y)*.52);
