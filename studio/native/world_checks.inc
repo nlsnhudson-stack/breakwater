@@ -33,25 +33,27 @@ static void mapRide(){
  for(int inside=0;inside<2;inside++){clearWorld();visitStreet();consume();user.mode=0;user.eye=local({-262,1.7f,60});user.yaw=0;check(WorldTraffic::bring(0),"Room");StreetMotor::board(0);third06[0]=!inside;carCab06=inside;
   keys['W']=true;for(int k=0;k<150;k++){keys['A']=k>120;tick();render(getCamera(),false,0,0);SwapBuffers(dc);eventCount=0;}keys['W']=keys['A']=false;sprintf(name,"ride-car%d",inside);frame(getCamera(),name);}
 }
-// How much the picture flickers while the view glides along: what each point does
-// between frames beyond a steady change, over the views in map.views.
+// How much the picture flickers, standing still, creeping (where nearly all of it
+// is flicker and not true movement) and gliding along: what each point does between frames beyond a steady change. --level= and --lines= choose
+// the settings, --shot= one view, and --keep saves pictures with the flicker in red.
+static void saveTga(const char* name,const B* p,int w,int h){B head[18]={};head[2]=2;head[12]=B(w);head[13]=B(w>>8);head[14]=B(h);head[15]=B(h>>8);head[16]=24;H f=openf(name,true);put(f,head,18);put(f,p,U(w*h*3));closef(f);}
 static void mapShimmer(){
- mapStart();H f=openf("map.views");if(!valid(f))fail("map.views missing");static char text[8000];U n=mn(7999u,U(GetFileSize(f,nullptr)));get(f,text,n);closef(f);text[n]=0;
- const int w=W&~3,bytes=w*Ht;static B* pic[3];for(auto& p:pic)p=make<B>(bytes);
- for(char* q=text;*q;){
-  char name[40];int light;float v[7];
-  if(sscanf(q,"%39s %d %f %f %f %f %f %f %f",name,&light,v,v+1,v+2,v+3,v+4,v+5,v+6)==9){
-   Menu::act(light==2?Menu::NIGHT:light==1?Menu::SUNSET:Menu::DAY);user.mode=0;user.eye=local({v[0],mx(v[1],1.7f),v[2]});for(int k=0;k<4;k++)tick();eventCount=0;
-   for(int move=0;move<2;move++){
-    double sum=0,bad=0,made=0;const V at=local({v[0],v[1],v[2]}),to=local({v[3],v[4],v[5]}),go=norm(to-at)*(move?.02f+.0006f*v[1]:0);
-    for(int k=0;k<44;k++){
-     Camera c=look(at+go*k,to+go*k);c.tanHalfY=v[6];render(c,false,0,0);glReadPixels(0,0,w,Ht,0x1903,0x1401,pic[k%3]);SwapBuffers(dc);if(k<22)continue;
-     const B *a=pic[k%3],*b=pic[(k+2)%3],*d=pic[(k+1)%3];U s=0,big=0;for(int i=0;i<bytes;i++){const int x=int(a[i])-2*int(b[i])+int(d[i]),y=x<0?-x:x;s+=U(y);big+=y>40;}sum+=s;bad+=big;made+=bytes;}
-    logline("SHIMMER %-12s %s mean=%.3f points=%.3f%%",name,move?"gliding":"still  ",sum/made,100*bad/made);
-   }
+ mapStart();Quality::choose(option("--level=",3));Quality::picks.lines=option("--lines=",1440);
+ const int w=W&~3,bytes=w*Ht,only=option("--shot=",-1);static B* pic[3];for(auto& p:pic)p=make<B>(bytes);B* heat=make<B>(bytes*3);B* seen=make<B>(bytes*3);
+ struct Look {const char* name;V at,to;int light;};
+ const Look views[]={{"high-street",{-262,6,62},{-180,2,62},0},{"rooftops",{0,40,60},{-300,2,66},0},{"flying",{0,150,700},{200,20,-200},0},{"road",{0,1.7f,60},{60,2,60},0},{"night",{0,40,60},{-300,2,66},2}};
+ logline("SHIMMER level=%d window=%dx%d lines=%d smoothing=%d",option("--level=",3),W,Ht,Quality::lines(),int(Render::GPU::Settle::on()));
+ for(int i=0;i<5;i++)if(only<0||only==i)for(int move=0;move<3;move++){
+  auto& v=views[i];Menu::act(v.light==2?Menu::NIGHT:Menu::DAY);user.mode=0;user.eye=local(v.at);for(int k=0;k<4;k++)tick();eventCount=0;memset(heat,0,bytes*3);
+  double sum=0,bad=0,made=0;const V at=local(v.at),to=local(v.to),go=norm(to-at)*(move?(.03f+.002f*v.at.y)*(move==1?.07f:1.f):0);
+  for(int k=0;k<40;k++){
+   Camera c=look(at+go*k,to+go*k);c.tanHalfY=.6f;render(c,false,0,0);glReadPixels(0,0,w,Ht,0x1903,0x1401,pic[k%3]);if(k==39)glReadPixels(0,0,w,Ht,0x80e0,0x1401,seen);SwapBuffers(dc);if(k<22)continue;
+   const B *a=pic[k%3],*b=pic[(k+2)%3],*d=pic[(k+1)%3];U s=0,big=0;for(int j=0;j<bytes;j++){const int x=int(a[j])-2*int(b[j])+int(d[j]),y=x<0?-x:x;s+=U(y);big+=y>40;if(y>24)heat[j*3+2]=B(mn(255,heat[j*3+2]+y));}sum+=s;bad+=big;made+=bytes;
   }
-  while(*q&&*q!='\n')++q;if(*q)++q;
+  logline("SHIMMER %-12s %s mean=%.3f points=%.3f%%",v.name,move?move==1?"creeping":"gliding ":"still   ",sum/made,100*bad/made);
+  if(opt("--keep")){char name[70];sprintf(name,"shim-%s-%d.tga",v.name,move);saveTga(name,seen,w,Ht);for(int j=0;j<bytes*3;j++){const int q=seen[j]/3+(j%3==2?heat[j]:0);seen[j]=B(q>255?255:q);}sprintf(name,"shim-%s-%d-heat.tga",v.name,move);saveTga(name,seen,w,Ht);}
  }
+ Menu::act(Menu::DAY);
 }
 // How far one vehicle's body reaches into another's.
 static float mapOverlap(const Actors::State& a,U ka,const Actors::State& b,U kb){

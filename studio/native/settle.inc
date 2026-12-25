@@ -2,9 +2,10 @@
 // pixel, and what was seen before is carried along with the moving view, so a
 // wire, a railing or a far roof edge keeps its shade instead of flickering.
 namespace Settle {
-static U image[2][2],target[2][2],shader;static int wide[2],high[2],turn[2];static U beat;
+static U image[2][2],shade[2][2],target[2][2],shader;static int wide[2],high[2],turn[2];static U beat;
 struct Before {Camera cam;bool known;};static Before before[2];
 static V shake; // of the picture, in parts of its half width and height
+static int quiet[2]; // frames since the view last changed
 static float held; // things nearer than this may ride along with the viewer
 static bool on(){static int v=-1;if(v<0)v=mapMode&&!opt("--no-taa")&&(!isTest||opt("--taa"));return v&&shader;}
 // Everything that moves by itself says where it is as it is drawn. A box round
@@ -55,8 +56,10 @@ layout(binding=2) uniform sampler2D zBuffer;
 layout(binding=3) uniform sampler2D kept;
 layout(binding=4) uniform sampler2D moves;
 layout(location=31) uniform vec3 was[5]; // moved, right, up, aim, then its two tangents
-layout(location=36) uniform vec3 how;    // 0 copy, 1 start again, 2 carry on; reach of what rides along
-out vec4 result;
+layout(binding=15) uniform sampler2D keptShade;
+layout(location=36) uniform vec3 how;    // 0 copy, 1 start again, 2 carry on; reach of what rides along; frames at rest
+layout(location=0) out vec4 result;
+layout(location=1) out vec4 shading; // contact darkening, share of open sky, one over the distance
 vec3 squeeze(vec3 c){return c/(1.+max(c.r,max(c.g,c.b)));}
 vec3 release(vec3 c){return c/max(.002,1.-max(c.r,max(c.g,c.b)));}
 vec3 split(vec3 c){return vec3(dot(c,vec3(.25,.5,.25)),dot(c,vec3(.5,0.,-.5)),dot(c,vec3(-.25,.5,-.25)));}
@@ -69,10 +72,14 @@ vec3 old(vec2 at){ // sharp enough that repeated carrying does not blur
   +vec4(textureLod(kept,mid,0.).rgb,1.)*(m.x*m.y)+vec4(textureLod(kept,vec2(hi.x,mid.y),0.).rgb,1.)*(e.x*m.y)+vec4(textureLod(kept,vec2(mid.x,hi.y),0.).rgb,1.)*(m.x*e.y);
  return max(vec3(0.),s.rgb/s.a);
 }
+float surface(vec2 p){return nearZ/max(.000001,textureLod(zBuffer,p,0.).r);}
+)LONDON"
+#include "crease.inc"
+R"LONDON(
 vec2 earlier(vec3 d){float w=dot(d,was[3]);return w<nearZ?vec2(-1.):.5+.5*vec2(dot(d,was[1])/was[4].x,dot(d,was[2])/was[4].y)/w;}
 void main(){
  ivec2 at=ivec2(gl_FragCoord.xy);
- if(how.x<.5){result=vec4(texelFetch(kept,at,0).rgb,1.);return;}
+ if(how.x<.5){result=vec4(release(texelFetch(kept,at,0).rgb),1.);return;}
  ivec2 last=textureSize(fresh,0)-1;vec2 slip=shake.xy*.5/pixel;
  vec3 sum=vec3(0.),mean=vec3(0.),square=vec3(0.),low=vec3(9.),high=vec3(-9.);float total=0.,front=0.;ivec2 nearest=at;
  for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++){
@@ -82,30 +89,40 @@ void main(){
   float one=texelFetch(zBuffer,q,0).r;if(one>front){front=one;nearest=q;}
  }
  vec3 now=sum/total;float z=nearZ/max(.0000012,front);
+ float own=surface(coord);vec4 fall=vec4(creases(own),smoothstep(18000.,52000.,own),1./own,1.);
  vec4 self=texelFetch(moves,nearest,0);bool mover=self.z>.5;
  if(mover)z=-z; // remembered with the picture
- if(how.x<1.5){result=vec4(release(join(now)),z);return;}
+ shading=fall;
+ if(how.x<1.5){result=vec4(join(now),z);return;}
  mean/=9.;vec3 spread=sqrt(max(vec3(0.),square/9.-mean*mean));
  vec2 n=coord*2.-1.;vec3 ray=(aim+camX*(tanX*n.x)+camY*(tanY*n.y))*z;
  vec2 from=mover?coord+self.xy:earlier(ray*sign(z)+was[0]);float fast=length((from-coord)/pixel);
- vec3 past=split(squeeze(old(from)));bool lost=any(greaterThan(abs(from-.5),vec2(.5)));
+ vec3 past=split(old(from));bool lost=any(greaterThan(abs(from-.5),vec2(.5)));
  // Ground uncovered by something that moved on has no past here.
- float then=textureLod(kept,from,0.).a;if(!mover&&then<0.&&z>-then*1.02+.12)lost=true;
+ vec4 around=textureGather(kept,from,3);
+ for(int k=0;k<4;k++)if(!mover&&around[k]<0.&&z>-around[k]*1.02+.12)lost=true;
  if(!mover&&!lost&&z<how.y){
   // The cabin around the viewer, or the vehicle in front of the camera.
   vec2 turned=earlier(ray);
-  for(int k=0;k<2;k++){vec2 t=k==0?coord:turned;if(any(greaterThan(abs(t-.5),vec2(.5))))continue;vec3 c=split(squeeze(old(t)));
-   if(lost||dot(abs(c-mean),vec3(1.))<dot(abs(past-mean),vec3(1.))*.8-.002){past=c;fast=length((t-coord)/pixel);lost=false;}}
+  for(int k=0;k<2;k++){vec2 t=k==0?coord:turned;if(any(greaterThan(abs(t-.5),vec2(.5))))continue;vec3 c=split(old(t));
+   if(lost||dot(abs(c-mean),vec3(1.))<dot(abs(past-mean),vec3(1.))*.8-.002){past=c;fast=length((t-coord)/pixel);from=t;lost=false;}}
  }
- if(lost){result=vec4(release(join(now)),z);return;}
+ if(lost){result=vec4(join(now),z);return;}
  float moving=smoothstep(.15,6.,fast);
  vec3 room=spread*mix(1.5,1.05,moving)+.0015;vec3 lo=min(mean-room,mix(low,mean,moving)),hi=max(mean+room,mix(high,mean,moving));
- vec3 held=clamp(past,lo,hi);float over=abs(past.x-held.x)+.5*(abs(past.y-held.y)+abs(past.z-held.z));
- // A thin thing missed by this frame is still there; a changed scene is not.
- held=mix(held,past,mix(.88,.45,moving)*(1.-smoothstep(.035,.16,over)));
- float rate=mix(.075,.13,moving);
- float a=rate/(1.+3.*max(0.,now.x-held.x)); // sparkles come in gently
- result=vec4(max(vec3(0.),release(join(mix(held,now,a)))),z);
+ vec3 held=clamp(past,lo,hi);
+ // A thin thing missed by this frame is still there: around it the picture is
+ // as bright as before. Where a shadow or a car has passed, it is not.
+ vec3 round_=vec3(0.),rough=vec3(0.);
+ for(int k=0;k<4;k++){vec3 c=split(textureLod(kept,from+(vec2(k&1,k>>1)-.5)*1.3333*pixel,0.).rgb);round_+=c*.25;rough+=c*c*.25;}
+ rough=sqrt(max(vec3(0.),rough-round_*round_));
+ vec3 apart=abs(round_-mean)-.62*max(spread,rough*1.5);
+ float same=1.-smoothstep(.004,.03,max(apart.x,.7*max(apart.y,apart.z)));
+ held=mix(held,past,same*mix(1.,.72,moving));
+ float rate=mix(.09,mix(max(.035,1./(13.+how.z)),.10,moving),same);if(mover)rate=.12;
+ result=vec4(max(vec3(0.),join(mix(held,now,rate))),z);
+ vec4 before=textureLod(keptShade,from,0.);float step_=mover?.3:rate;
+ shading=mix(before,fall,step_);
 }
 )LONDON";
 static float halton(U i,U base){float f=1,r=0;while(i){f/=base;r+=f*float(i%base);i/=base;}return r;}
@@ -120,12 +137,14 @@ static void resolve(Camera cam,int eye,int w,int h){
  if(!on())return;
  if(wide[eye]!=w||high[eye]!=h){
    wide[eye]=w;high[eye]=h;before[eye].known=false;ActiveTexture(T0+3);
-  for(int k=0;k<2;k++){if(!image[eye][k]){GenTextures(1,&image[eye][k]);GenFramebuffers(1,&target[eye][k]);}
-   texture(image[eye][k],0x881a,w,h,0x2601);BindFramebuffer(FB,target[eye][k]);FramebufferTexture2D(FB,COLOR,TEX,image[eye][k],0);DrawBuffer(COLOR);if(!complete("steady picture"))fail("steady picture");}
+  for(int k=0;k<2;k++){if(!image[eye][k]){GenTextures(1,&image[eye][k]);GenTextures(1,&shade[eye][k]);GenFramebuffers(1,&target[eye][k]);}
+   texture(image[eye][k],0x881a,w,h,0x2601);BindFramebuffer(FB,target[eye][k]);FramebufferTexture2D(FB,COLOR,TEX,image[eye][k],0);
+   texture(shade[eye][k],0x881a,w,h,0x2601);FramebufferTexture2D(FB,COLOR+1,TEX,shade[eye][k],0);const U both[]={COLOR,COLOR+1};DrawBuffers(2,both);if(!complete("steady picture"))fail("steady picture");}
   if(!moves[eye]){GenTextures(1,&moves[eye]);GenFramebuffers(1,&moveFbo[eye]);}
   texture(moves[eye],0x881a,w,h,0x2600);BindFramebuffer(FB,moveFbo[eye]);FramebufferTexture2D(FB,COLOR,TEX,moves[eye],0);DrawBuffer(COLOR);if(!complete("movement"))fail("movement");
  }
  auto& b=before[eye];const bool fresh=!b.known||cut(cam,b.cam);const int to=turn[eye]^=1;
+ {const V e=cam.eye-b.cam.eye,f=cam.dir-b.cam.dir;quiet[eye]=!fresh&&dot(e,e)<1e-8f&&dot(f,f)<1e-10f&&cam.tanHalfY==b.cam.tanHalfY?mn(99,quiet[eye]+1):0;}
  Disable(DEPTH_TEST);Disable(BLEND);BindVertexArray(emptyVao);const V d=cam.eye-b.cam.eye;
  auto prior=[&](){Uniform3f(31,d.x,d.y,d.z);Uniform3f(32,b.cam.right.x,b.cam.right.y,b.cam.right.z);Uniform3f(33,b.cam.up.x,b.cam.up.y,b.cam.up.z);Uniform3f(34,b.cam.dir.x,b.cam.dir.y,b.cam.dir.z);Uniform3f(35,b.cam.tanHalfY*b.cam.aspect,b.cam.tanHalfY,0);};
  BindFramebuffer(FB,moveFbo[eye]);Viewport(0,0,w,h);Clear(0x4000);
@@ -135,10 +154,10 @@ static void resolve(Camera cam,int eye,int w,int h){
  }
  listed=0;UseProgram(shader);prior();ActiveTexture(T0+4);BindTexture(TEX,moves[eye]);
  ActiveTexture(T0+1);BindTexture(TEX,colourTex);ActiveTexture(T0+2);BindTexture(TEX,zTex);ActiveTexture(T0+3);BindTexture(TEX,image[eye][!to]);
- Uniform3f(36,fresh?1.f:2.f,mx(2.5f,held),0);
+ Uniform3f(36,fresh?1.f:2.f,mx(2.5f,held),float(quiet[eye]));ActiveTexture(T0+15);BindTexture(TEX,shade[eye][!to]);ActiveTexture(T0+3);
  BindFramebuffer(FB,target[eye][to]);Viewport(0,0,w,h);DrawArrays(TRIS,0,3);
  // Back into the frame, for whatever is quick and bright and comes on top.
- BindFramebuffer(FB,frameFbo);ActiveTexture(T0+3);BindTexture(TEX,image[eye][to]);Uniform3f(36,0,0,0);DrawArrays(TRIS,0,3);
+ BindFramebuffer(FB,frameFbo);ActiveTexture(T0+3);BindTexture(TEX,image[eye][to]);Uniform3f(36,0,0,0);DrawArrays(TRIS,0,3);ActiveTexture(T0+15);BindTexture(TEX,shade[eye][to]);ActiveTexture(T0+3);
  BindTexture(TEX,landTex);ActiveTexture(T0+4);BindTexture(TEX,exposureTex);ActiveTexture(T0);Enable(DEPTH_TEST);b={cam,true};
 }
 }

@@ -187,9 +187,9 @@ static U vehiclesNear(V p,float reach){
 // Boxes round whatever moves, for the steady picture.
 static void movers(V eye,bool guest){
  using Render::GPU::Settle::mover;if(!guest)++Render::GPU::Settle::frameNo;
- for(int j=0;j<Actors::nRoad+Actors::parkCount;j++){
+ for(int j=Actors::firstCar(),first=j-700;j<Actors::endCars();j++){
   const auto& a=Actors::states[j];if(a.hidden)continue;const V d=a.p-eye;if(d.x*d.x+d.z*d.z>420*420)continue;
-  const int kind=int(Actors::seeds[j].kind);const float h=Actors::shellHeight(kind)*.5f+.2f;mover(700+j,a.p+V{0,h+.04f,0},{Actors::halfLength(kind)+.25f,h,Actors::halfWidth(kind)+.3f},a.dir);
+  const int kind=int(Actors::seeds[j].kind);const float h=Actors::shellHeight(kind)*.5f+.2f;mover(j-first,a.p+V{0,h+.04f,0},{Actors::halfLength(kind)+.25f,h,Actors::halfWidth(kind)+.3f},a.dir);
  }
  if(user.mode==2)mover(4020,user.eye+V{0,-.2f,0},{3.4f,.92f,3.4f},{cosf(user.yaw),0,-sinf(user.yaw)});
  static float drawn[2];const float at=drawTime(),step=clamp(at-drawn[guest],0,.1f);drawn[guest]=at;
