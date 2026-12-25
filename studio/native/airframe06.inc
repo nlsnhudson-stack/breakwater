@@ -29,7 +29,8 @@ static void finishes(const Model& m,B* data,U n){
  }
 }
 static void classify(const Model& m,B* data){
- finishes(m,data,m.spec.vertices);
+ // The newer fleet carries its finishes in the file.
+ if(!ownFleet)finishes(m,data,m.spec.vertices);
  auto v=(Vertex*)data;
  // The exterior pass submits the interior only when the cabin is revealed.
  // Tag the whole interior index span, including lights, rails and ceilings.
@@ -44,7 +45,7 @@ static Section sections[count][2][stations+1];
 static void profile(Model& m,int id,B* data,int k){
  auto v=(Vertex*)data;
  auto ix=(U*)(data+m.spec.vertices*32);
- U paint=id==4?0xbdc8ce:id==5?0x253756:0xe7eaed;
+ U paint=wingPaint[id];
  auto* rows=sections[id][k-2];float half=span(id)*.5f;
  for(int j=0;j<=stations;j++)rows[j]={999,-999,999,-999};
  for(U i=0;i<m.spec.sections[0]+m.spec.sections[1];i+=3){
@@ -224,13 +225,14 @@ static void build(Model& m,int id,B* data){
  record(mesh.all,[&](){
   for(int k=2;k<=3;k++){
    profile(m,id,data,k);
-   record(mesh.wing[k-2],[&](){skin(id,k);});
+   record(mesh.wing[k-2],[&](){if(!ownFleet)skin(id,k);});
   }
+  if(ownFleet)return;
   for(int k=4;k<=5;k++)engine(id,k,m);
   for(U j=0;j<m.spec.joints;j++)if(m.joint[j].role==1)gear(id,j,m,(Vertex*)data);
  });
  record(mesh.interior,[&](){
-  for(U j=0;j<chairs[id].n;j++)record(mesh.seat[j],[&](){furniture(id,j);});
+  if(!ownFleet)for(U j=0;j<chairs[id].n;j++)record(mesh.seat[j],[&](){furniture(id,j);});
  });
  GenVertexArrays(1,&mesh.vao);BindVertexArray(mesh.vao);
  GenBuffers(1,&mesh.buffer);BindBuffer(ARRAY,mesh.buffer);

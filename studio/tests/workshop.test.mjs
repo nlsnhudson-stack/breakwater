@@ -43,7 +43,7 @@ test('Detail generation works on every face and rejects unsupported topology',()
   assert.ok(d.blocks.length>1)
   assert.ok(bounds(d.blocks).s.some((s,i)=>s>sample.blocks[0].s[i]))
  }
- assert.throws(()=>change(openFleet(12),{op:'detail',face:'Front',pattern:'Louvres',where:{}}))
+ assert.throws(()=>change(openFleet(13),{op:'detail',face:'Front',pattern:'Louvres',where:{}}))
 })
 test('Reference transform corrects rotation, scale and off-centre picks',()=>{
  const {angle,x,y,scale}=alignment([[50,20],[50,60]],[100,100],[200,200],160)

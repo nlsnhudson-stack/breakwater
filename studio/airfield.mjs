@@ -5,8 +5,11 @@
 // far south the taxiway lies. A jet lands, taxis to its own stand, waits there,
 // taxis back round and takes off again. `side` is the way it turns after
 // take-off: -1 north, 1 south.
-export const planes=['Biplane','Island twin','Airbus','Heavy jet','Regional jet','Fighter','Concorde','Jumbo jet']
-export const planeSize=[[12,9.8],[19.6,20],[35.8,37.8],[63.6,65.4],[41.2,42.6],[15.4,18.4],[25.8,60.8],[79.5,78.48]] // span, length
+// The five aircraft of planes.mjs keep the numbers of the old fleet. A map that
+// still names one of the three that are gone gets the nearest of these instead.
+export const planes=[,'Private jet','Airbus A320',,,'F-35 Lightning','Concorde','Airbus A380']
+const instead=[1,1,2,7,2,5,6,7],sizes={1:[20.4,21.2],2:[35.8,37.6],5:[10.7,15.7],6:[25.6,61.7],7:[79.5,72.8]} // span, length
+export const planeSize=instead.map(i=>sizes[i]),inService=i=>instead[i]
 const hyp=Math.hypot,ground=275,line=24 // seconds: when a jet reaches the taxiway, and from the hold to the roll
 export const dayOf=air=>({hold:ground+(air.turnround??215),period:ground+(air.turnround??215)+line})
 // The way a jet goes on the ground, from leaving the runway to waiting for it
@@ -51,8 +54,8 @@ export function checkAir(air){
  const bad=t=>{throw Error('The airport cannot be used: '+t)},num=v=>Number.isFinite(v)&&Math.abs(v)<5000
  if(!num(air.x)||!num(air.z)||!(air.half>=560&&air.half<2500)||!(air.taxi>=60&&air.taxi<200))bad('its runway is damaged')
  if((air.jets??[]).length>4)bad('it has more than four jets flying');if((air.stands??[]).length>12)bad('it has more than twelve planes standing')
- for(const j of air.jets??[])if(!planes[j.model]||!num(j.stand?.x)||!num(j.stand?.z)||Math.abs(j.stand.x-air.x)>380)bad('a jet has no stand it can reach')
- for(const s of air.stands??[])if(!planes[s.model]||!num(s.x)||!num(s.z)||![0,1,2,3].includes(s.turn??0))bad('a plane has no place')
+ for(const j of air.jets??[])if(!planes[inService(j.model)]||!num(j.stand?.x)||!num(j.stand?.z)||Math.abs(j.stand.x-air.x)>380)bad('a jet has no stand it can reach')
+ for(const s of air.stands??[])if(!planes[inService(s.model)]||!num(s.x)||!num(s.z)||![0,1,2,3].includes(s.turn??0))bad('a plane has no place')
  return air
 }
 // The table the engine reads. `height` gives the ground under a plane.
@@ -61,7 +64,7 @@ export function airTable(map,height=()=>0){
  const jets=air.jets??[],stands=air.stands??[],lists=jets.map(j=>flightKeys(air,j)),{hold,period}=dayOf(air),n=lists.reduce((a,l)=>a+l.length,0),out=Buffer.alloc(32+jets.length*16+n*28+stands.length*20);let o=0,first=0
  const u=v=>{o=out.writeUInt32LE(v,o)},f=v=>{o=out.writeFloatLE(v,o)}
  u(n);u(jets.length);u(stands.length);f(period);f(hold);f(air.x);f(air.z);f(air.half)
- jets.forEach((j,i)=>{u(j.model);u(first);u(lists[i].length);f(((j.start??0)%period+period)%period);first+=lists[i].length});for(const l of lists)for(const k of l)k.forEach(f)
- for(const s of stands){u(s.model);f(s.x);f(height(s.x,s.z));f(s.z);f([Math.PI,Math.PI/2,0,-Math.PI/2][s.turn??0])}
+ jets.forEach((j,i)=>{u(inService(j.model));u(first);u(lists[i].length);f(((j.start??0)%period+period)%period);first+=lists[i].length});for(const l of lists)for(const k of l)k.forEach(f)
+ for(const s of stands){u(inService(s.model));f(s.x);f(height(s.x,s.z));f(s.z);f([Math.PI,Math.PI/2,0,-Math.PI/2][s.turn??0])}
  return out
 }

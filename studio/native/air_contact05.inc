@@ -9,7 +9,7 @@ struct PairContact {
 static PairContact lastPair;
 namespace AirPair {
 constexpr float dt=1.f/60.f;
-constexpr float tyre[]={.233f,.319f,.536f,.684f,.533f,.334f,.569f,.8208f};
+static float* const tyre=tyreSize;
 struct Bounds {
  V lo,hi;
  void begin(){lo={1.e8f,1.e8f,1.e8f};hi=-lo;}

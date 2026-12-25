@@ -34,11 +34,11 @@ static void all(){
  Menu::act(Menu::GO);tick();test(!Menu::page&&!Menu::titleMode&&user.mode==1&&user.grounded,"start on foot");shotPlay("foot");
  // Aircraft.
  home();Menu::act(Menu::MENU_HANGAR);test(Menu::page==Menu::HANGAR&&clean(),"plane page");shot("hangar");
- press(40);press(40);Menu::paint();test(Menu::choice==Menu::focus,"moving the choice changes the aircraft");shot("hangar-2");
- Menu::focus=7;Menu::act(Menu::NIGHT);shot("hangar-night");Menu::act(Menu::DAY);
+ press(40);press(40);Menu::paint();test(Menu::choice==6,"moving the choice changes the aircraft");shot("hangar-2");
+ Menu::focus=4;Menu::act(Menu::NIGHT);shot("hangar-night");Menu::act(Menu::DAY);
  press(27);test(Menu::page==Menu::HOME&&Menu::titleMode,"Esc goes back to the start page");
- for(int i=0;i<Flight::count;i++){
-  home();Menu::act(Menu::MENU_HANGAR);Menu::focus=i;Menu::paint();press(13);tick();auto& a=Flight::plane;
+ for(int i=0,row=0;i<Flight::count;i++)if(Flight::offered(i)){
+  home();Menu::act(Menu::MENU_HANGAR);Menu::focus=row++;Menu::paint();press(13);tick();auto& a=Flight::plane;
   V to=streetOrigin+World::head.start-a.p;to.y=0;bool ok=!Menu::page&&Flight::active()&&a.exists&&a.model==i&&a.pilot==1&&a.p.y>40&&dot(norm(to),norm(a.v))>.9f;
   for(int k=0;k<120;k++)tick();ok=ok&&!a.crashed&&a.p.y>25;
   if(!ok)logline("MAPMENU PLANE %d active=%d model=%d y=%.1f crashed=%d",i,int(Flight::active()),a.model,a.p.y,int(a.crashed));

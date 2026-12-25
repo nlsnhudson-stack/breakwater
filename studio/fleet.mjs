@@ -1,4 +1,4 @@
-import {aircraft,openAir,packAir} from './air.mjs'
+import {aircraft,openAir,packAir,saveAir,resetAir,placeAircraft} from './air.mjs'
 import fs from 'node:fs'
 import {check,project,xyz,materials} from './model.mjs'
 import {vehicles,mapVehicle,madeLimit} from './maps.mjs'
@@ -7,7 +7,7 @@ import {shapeBlocks,checkShape} from './vehicle-shapes.mjs'
 import {trainDocs,carriages} from './trains.mjs'
 const cars=[10,12,17,11,9,13,14,15],names=['London taxi','Double-decker bus','Police car','Hatchback','Estate','Delivery van','Sports car','Pickup','Ocean liner','Freighter','Trawler','Meridian']
 export const fleet=names.map((label,i)=>({label,file:i<8?'vehicle-'+cars[i]:'vessel-'+(i-8),slot:i,car:i<8}))
-fleet.push(...aircraft.map((label,i)=>({label,slot:i+12,file:'air'+i,air:true})))
+fleet.push(...aircraft.map((label,i)=>({label:label??'',slot:i+12,file:'air'+i,air:true,...(label?{}:{gone:true})})))
 // The vehicles on the maps. There is one of each, and every copy on every map
 // is that one. A changed vehicle is kept on the shelf and used from then on.
 export const shelf=(process.env.STUDIO_VEHICLES??'library/vehicles')+'/'
@@ -42,12 +42,14 @@ function writeVehicle(d,f){
 }
 export const changedVehicles=()=>vehicles.map((v,i)=>i).filter(i=>fs.existsSync(shelf+vehicles[i]+'.json'))
 export function saveVehicle(d){
+ if(fleet[d.slot]?.air)return saveAir(check(d))
  const name=vehicles[d.slot-mapVehicle];if(!name)throw Error('This is not a map vehicle')
  if(d.made!==undefined){const now=madeList().find(v=>v.name===d.name);if(now?.number!==d.made)throw Error('This vehicle was removed. Make it again under a new name');return writeVehicle(d,madeFile(d.name))}
  return writeVehicle({...d,name},shelf+name+'.json')
 }
 // Put the original back. The changed one stays in the history folder.
 export function resetVehicle(slot){
+ if(fleet[slot]?.air)return resetAir(slot-12)
  const name=vehicles[slot-mapVehicle],f=shelf+name+'.json';if(!name)throw Error('This is not a map vehicle')
  if(fs.existsSync(f)){fs.mkdirSync(shelf+'history',{recursive:true});fs.renameSync(f,shelf+'history/'+name+'-'+Date.now()+'.json')}
  return openFleet(slot)
@@ -57,6 +59,7 @@ let railway;const trains=()=>railway??=trainDocs({mapVehicle,first:madeLimit,che
 // The shapes go in map-vehicle-N.dat and the way they drive in map-cars.bin.
 // One on screen that is not saved yet can stand in for its saved self.
 export function placeVehicles(dir,only,now){
+ if(!only)placeAircraft(dir)
  const docs=new Map((only??changedVehicles()).map(i=>[i,openFleet(mapVehicle+i)]))
  if(!only)for(const v of madeList())docs.set(vehicles.length+v.number,openMade(v.name))
  for(const d of trains())docs.set(vehicles.length+d.made,d)
@@ -74,7 +77,7 @@ function nearestZone(b,rows){
 }
 const zones=['Boot','Cabin','Rear left','Rear right','Left door','Right door','Floor','Roof','Bonnet','Engine','Rear glass','Windscreen','Left window','Right window','Left pane','Right pane','16','17','18','19','Front left wheel','Front right wheel','Rear left wheel','Rear right wheel']
 export function openFleet(i,original=false,first=false){
- if(i>=12&&i<mapVehicle)return openAir(i-12)
+ if(i>=12&&i<mapVehicle)return openAir(i-12,original)
  if(!fleet[i])throw Error('Unknown vehicle')
  if(i>=mapVehicle&&!original&&fs.existsSync(shelf+fleet[i].label+'.json'))return check(JSON.parse(fs.readFileSync(shelf+fleet[i].label+'.json','utf8')))
  const m=fleet[i],fine=m.fine&&!first,data=fs.readFileSync('assets/'+(fine?m.fine:m.file)+'.dat'),d=project(m.label),stride=m.car?60:32

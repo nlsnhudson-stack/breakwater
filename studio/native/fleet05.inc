@@ -18,7 +18,7 @@ void reset(){
  feed06[0]=feed06[1]={};book={};plane={};second={};pending=-1;contacts={};Airline::reset();
  // Planes left at the airport of a map, with their engines off.
  if(mapMode)for(U i=0;i<World::air.stands;i++){
-  auto& s=World::stands[i];auto& a=book.retired[book.count++];a={};a.model=int(s.model);a.exists=1;
+  auto& s=World::stands[i];auto& a=book.retired[book.count++];a={};a.model=inService(int(s.model));a.exists=1;
   for(auto& k:a.spar){k.health=k.area=k.moment=1;k.reach=span(a.model)*.5f;}
   a.yaw=s.yaw;a.gear=1;a.gearDown=a.grounded=a.braking=1;a.livery=int(i&1);
   a.p=streetOrigin+s.p+V{0,fleet[a.model].spec.height+.03f,0};
@@ -32,6 +32,13 @@ static constexpr U aircraftPayload=0x7fc24111u;
 bool writeState(H f){
  contacts.blocked=Apron::blocked;
  return put(f,&aircraftPayload,sizeof aircraftPayload)&&put(f,&plane,sizeof plane)&&put(f,&second,sizeof second)&&put(f,&Airline::live,sizeof Airline::live)&&put(f,&contacts,sizeof contacts)&&put(f,&book,sizeof book);
+}
+// A plane saved before the fleet was redrawn has other seats and other wings.
+static void modernise(State& a){
+ if(!ownFleet||!a.exists||U(a.model)>=U(count))return;
+ bool swapped=!offered(a.model);a.model=inService(a.model);
+ for(int i=0;i<a.looseCount&&i<10;i++)if(a.fittings[i].item>=chairs[a.model].n)a.looseCount=i;
+ if(swapped){a.looseCount=a.tears=0;for(auto& k:a.spar)k.reach=span(a.model)*.5f;for(auto& w:a.walkers)w={};}
 }
 static bool validateAir(const State& a){
  if(streetMode){
@@ -80,6 +87,7 @@ bool readState(H f,bool legacy){
   for(auto& a:savedBook.retired)if(!legacyPlane07(f,a,legacy))return false;
   if(!get(f,&savedBook.count,sizeof(FlightBook)-__builtin_offsetof(FlightBook,count)))return false;
  }else if(!get(f,&snapshot,sizeof snapshot)||!get(f,&savedSecond,sizeof savedSecond)||!get(f,&Airline::saved,sizeof Airline::saved)||!get(f,&savedContacts,sizeof savedContacts)||!get(f,&savedBook,sizeof savedBook))return false;
+ if(ownFleet){modernise(snapshot);modernise(savedSecond);for(auto& a:Airline::saved.jets)modernise(a);for(int i=0;i<mn(int(retained),savedBook.count);i++)modernise(savedBook.retired[i]);}
  if(U(savedBook.count)>retained||U(savedBook.parked)>1)return false;
  if(savedBook.parked&&(!(len(savedBook.car.eye)<16000&&ab(savedBook.car.yaw)<1e6f)||U(savedBook.carState.choice)>=Road::choiceCount()||!motorValid(savedBook.carState.panel)))return false;
  for(int i=0;i<2;i++)if(!originValid(savedBook.start[i])||!originValid(savedBook.approach[i])||(savedBook.approach[i].valid&&savedBook.approach[i].mode>=4))return false;
@@ -188,7 +196,7 @@ int findTraffic(){
 void renderAircraft(bool shadow){
  using namespace Render::GPU;
  if(!AirportMesh::submit){if(pending>=0)renderSingle(shadow);return;}
- if(!mapMode)AirportMesh::pass(shadow);else if(!shadow)AirportMesh::submit=false;
+ if(!ownFleet)AirportMesh::pass(shadow);else if(!shadow)AirportMesh::submit=false;
  constexpr U paint[]={0xffac2e,0x08c9da,0xea2822,0x55b6bd,0x8c49c6,0x62ad52};
  int focus=-1;
  for(int j=0;j<2;j++){auto& a=at(j);if(a.exists&&a.cockpit&&len(::camera.eye-a.p-a.orient().rotate(fleet[a.model].spec.eye))<.15f)focus=j;}

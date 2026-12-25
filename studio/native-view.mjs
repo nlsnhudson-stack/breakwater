@@ -9,6 +9,7 @@ import {spawn} from 'node:child_process'
 import {randomInt} from 'node:crypto'
 import {streetData,streetDelta,rigData,rigDelta} from './native-delta.mjs'
 import {vector} from './model.mjs'
+import {placeAircraft} from './air.mjs'
 
 export function validateView({width,height,light,from,to,lens}){
  if(![width,height].every(n=>Number.isInteger(n)&&n>=64&&n<=3840)||
@@ -72,6 +73,7 @@ export class NativeView{
  finally{this.busy=false}
  }
  start(pack,width,height){
+  if(!fs.existsSync('native/run/new-planes.bin'))placeAircraft('native/run')
  const token=randomInt(1,2147483647),pipe='\\\\.\\pipe\\bwstudio-'+process.pid+'-'+token
  const file=path.join(folder,'studio-view-'+process.pid+'-'+token+'.bwpack')
  const exe=path.join(folder,'StudioViewport07.exe')

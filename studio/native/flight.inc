@@ -2,15 +2,20 @@
 // converted by planes.cjs. Only the joint palette changes during flight.
 namespace Flight {
 constexpr int count=8;
-const char* name(int i){const char* names[count]={"Kestrel 6","Vector 22","Atlas 90","Meridian 360","Porter 72","Swift 7","Concorde","Sovereign 800"};return names[i];}
-float span(int i){constexpr float a[]={12,19.6f,35.8f,63.6f,41.2f,15.4f,25.8f,79.5f};return a[i];}
-float length(int i){constexpr float a[]={9.8f,20,37.8f,65.4f,42.6f,18.4f,60.8f,78.48f};return a[i];}
-float speed(int i){constexpr float a[]={56,84,107,130,94,158,232,126};return a[i];}
+// The tables below describe the original fleet. new_planes.inc writes over them.
+static const char* names[count]={"Kestrel 6","Vector 22","Atlas 90","Meridian 360","Porter 72","Swift 7","Concorde","Sovereign 800"};
+static float spans[]={12,19.6f,35.8f,63.6f,41.2f,15.4f,25.8f,79.5f};
+static float lengths[]={9.8f,20,37.8f,65.4f,42.6f,18.4f,60.8f,78.48f};
+static float speeds[]={56,84,107,130,94,158,232,126};
+const char* name(int i){return names[i];}
+float span(int i){return spans[i];}
+float length(int i){return lengths[i];}
+float speed(int i){return speeds[i];}
 struct Joint {V pivot,axis;float pitch,bank,yaw,flap;int parent,role;};
 struct Probe {V p;float r;int part;};
 struct Spec {U vertices,indices,joints,samples;float radius,height,rate,track,axle,impact;V eye;U sections[4];};
 struct Model {
- Spec spec;Joint joint[24];Probe probe[128];U vao,vertex,index;
+ Spec spec;Joint joint[24];Probe probe[200];U vao,vertex,index;
  Probe samples[768];int n;U trim[3],faces[3]; // hull and two wing index lists
 };
 static_assert(sizeof(Spec)==68&&sizeof(Joint)==48&&sizeof(Probe)==20);
@@ -27,13 +32,18 @@ Attitude basis(float yaw,float pitch,float roll){
 }
 // Values in the original fleet JSON. Mass units and airframe penetration
 // allowance match the structural contact solver in the 1.9.3 game.
-constexpr float dryMass[]={1.45f,9.6f,46.f,151.f,71.8f,8.45f,108.f,263.f};
-constexpr int patchBudget[]={11,19,29,37,32,18,33,45};
-constexpr float response[]={1,1,1,.83f,.91f,1.24f,.79f,.75f};
-constexpr float taper[]={.23f,.756f,.756f,.802f,.533f,.819f,.945f,.802f};
-constexpr float cabinEnd[]={1.47f,3.8f,9.15f,15.53f,11.06f,2.61f,17.42f,18.64f};
-constexpr float entryZ[]={1.17f,3.39f,8.25f,14.43f,10.07f,1.92f,16.51f,17.32f};
-constexpr float wingRadius[]={.23f,.295f,.36f,.51f,.43f,.28f,.356f,.63f};
+static float dryMass[]={1.45f,9.6f,46.f,151.f,71.8f,8.45f,108.f,263.f};
+static int patchBudget[]={11,19,29,37,32,18,33,45};
+static float response[]={1,1,1,.83f,.91f,1.24f,.79f,.75f};
+static float taper[]={.23f,.756f,.756f,.802f,.533f,.819f,.945f,.802f};
+static float cabinEnd[]={1.47f,3.8f,9.15f,15.53f,11.06f,2.61f,17.42f,18.64f};
+static float entryZ[]={1.17f,3.39f,8.25f,14.43f,10.07f,1.92f,16.51f,17.32f};
+static float wingRadius[]={.23f,.295f,.36f,.51f,.43f,.28f,.356f,.63f};
+static float wingRoot[]={-.29f,.94f,1.14f,.72f,.36f,.54f,-.55f,.864f};
+static float wingRake[]={-.006f,.178f,.30f,.345f,.088f,.323f,.987f,.3312f};
+static float tyreSize[]={.233f,.319f,.536f,.684f,.533f,.334f,.569f,.8208f};
+static int seatCap[]={2,4,6,10,8,4,7,10};
+static U wingPaint[]={0xe7eaed,0xe7eaed,0xe7eaed,0xe7eaed,0xbdc8ce,0x253756,0xe7eaed,0xe7eaed};
 // Six primary bodies, five severable panels per wing, one aft skin bay.
 constexpr int oldPieces=10,wingEnd=16,aftBay=wingEnd,fragmentCount=aftBay+1;
 #include "contact06_state.inc"
@@ -104,6 +114,7 @@ int startMode;
 #include "flight_deck.inc"
 float bed(V p,float depth);
 #include "flight_chairs.inc"
+#include "new_planes.inc"
 static constexpr char vsrc[]=R"AIR(
 layout(std140,binding=2) uniform Palette {mat4 pose[40];};
 layout(location=0) in vec3 pos;
@@ -131,6 +142,13 @@ void main(){
   float a=pose[21][3].w;
   mat2 spin=mat2(cos(a),sin(a),-sin(a),cos(a));
   vec2 shaft=vec2(sign(pos.x)*26.1,-1.65);
+  raw.xy=shaft+spin*(pos.xy-shaft);
+  localNormal.xy=spin*localNormal.xy;
+ }else if(((paint.y>>8)&255u)==7u){
+  // The fans of the newer fleet turn inside their own pod.
+  float a=pos.x<0.?pose[20][3].x:pose[20][3].y;
+  mat2 spin=mat2(cos(a),sin(a),-sin(a),cos(a));
+  vec2 shaft=vec2(sign(pos.x)*pose[20][2].x,pose[20][2].y);
   raw.xy=shaft+spin*(pos.xy-shaft);
   localNormal.xy=spin*localNormal.xy;
  }
@@ -533,21 +551,33 @@ static void renderSingle(bool shadow){
 }
 bool init(){
  using namespace Render::GPU;
- H f=openf(opt("--studio-air=")?"studio-planes.bin":"planes.bin");U hdr[2];
- if(!valid(f)||!get(f,hdr,8)||hdr[0]!=0x34465742||hdr[1]!=count){closef(f);return false;}
+ ownFleet=mapMode||opt("--studio-air=")||opt("--studio-live=");
+ H f=openf(opt("--studio-air=")?ownFleet?"studio-new-planes.bin":"studio-planes.bin":ownFleet?"new-planes.bin":"planes.bin");U hdr[2];
+ if(!valid(f)||!get(f,hdr,8)||hdr[0]!=(ownFleet?0x354e4c50u:0x34465742u)||hdr[1]!=count){closef(f);return false;}
  shade=program("fleet",vsrc,fsrc,"",shadowing,damageFS);depth=program("fleet shadow",vsrc,airDepthFS,"#define SUN_PASS 1\n","",damageFS);
  instruments=program("flight display",panelVS,panelFS);
  if(!shade||!depth||!instruments){closef(f);return false;}
  GenBuffers(1,&palette);U tris=0;
  for(auto&m:fleet){
-  auto&s=m.spec;
-  if(!get(f,&s,sizeof s)||s.vertices>500000||s.indices>1200000||s.joints<6||s.joints>16||s.samples>128||
+  auto&s=m.spec;const int id=int(&m-fleet);
+  if(ownFleet){
+   U here;if(!get(f,&here,4)){closef(f);return false;}
+   if(!(fitted[id]=here!=0))continue;
+   if(!get(f,&traits[id],sizeof(Traits))){closef(f);return false;}
+   adopt(id,traits[id]);
+  }
+  if(!get(f,&s,sizeof s)||s.vertices>500000||s.indices>1200000||s.joints<6||s.joints>16||s.samples>200||
      !get(f,m.joint,sizeof(Joint)*s.joints)||!get(f,m.probe,sizeof(Probe)*s.samples)){closef(f);return false;}
   if(Q(s.sections[0])+s.sections[1]+s.sections[2]+s.sections[3]!=s.indices){closef(f);return false;}
   for(U i=0;i<s.joints;i++)if(U(m.joint[i].parent)>=6){closef(f);return false;}
   for(U i=0;i<s.samples;i++)if(U(m.probe[i].part)>=6){closef(f);return false;}
   U bytes=s.vertices*32+s.indices*4;B* data=make<B>(bytes);
   if(!get(f,data,bytes)){dealloc(data);closef(f);return false;}
+  if(ownFleet){
+   auto& list=chairs[id];U n[3];
+   if(!get(f,n,12)||n[2]>640||!get(f,list.first,n[2]*4)){dealloc(data);closef(f);return false;}
+   list.groupSize=n[0];list.indices=n[1];list.n=n[2];
+  }
   AirFit::classify(m,data);
   Systems::measure(m,int(&m-fleet),data);
   GenVertexArrays(1,&m.vao);BindVertexArray(m.vao);
@@ -555,7 +585,7 @@ bool init(){
   attribute(0,3,32,0);attribute(1,3,32,12);attribute(2,2,32,24,true);
   for(int i=0;i<3;i++)VertexAttribDivisor(i,0);
   GenBuffers(1,&m.index);BindBuffer(ELEMENTS,m.index);BufferData(ELEMENTS,s.indices*4,data+s.vertices*32,0x88e4);
-  if(!mapMode&&&m==&fleet[2]&&!AirportMesh::init(m,data)){dealloc(data);closef(f);return false;}
+  if(!ownFleet&&&m==&fleet[2]&&!AirportMesh::init(m,data)){dealloc(data);closef(f);return false;}
   makeEnvelope(m,int(&m-fleet),data);
   mapSurfaces(m,int(&m-fleet),data);
   mapSeats(m,int(&m-fleet),data);
@@ -576,6 +606,11 @@ void schedule(const State& a){
   // Burn duration is already part of the engine state on the save tape.
   // Keep soot on a burnt-out engine after the active glow has subsided.
   matrices[20].y={clamp(a.spar[4].station*.27f,0,1),clamp(a.spar[5].station*.27f,0,1),float(a.model==0)};
+ }
+ if(ownFleet){
+  V pod=fleet[a.model].joint[5].pivot;matrices[20].z={pod.x,pod.y,0};
+  auto turn=[&](int k){return a.piece[k].away||a.spar[k].health<=0?0.f:a.phase;};
+  matrices[20].p={turn(4),turn(5),0};
  }
  // All maps use the same fuselage profile, including exterior crash views.
  for(int j=0;j<4;j++){
@@ -672,7 +707,7 @@ static void queueBody(){
  }
 }
 // A Studio map has aircraft but no London airport.
-void draw(){if(!mapMode)Apron::terminal();AirportMesh::submit=true;}
+void draw(){if(!ownFleet)Apron::terminal();AirportMesh::submit=true;}
 bool active(){return aboard(0)!=nullptr;}
 V sound(){
  auto* craft=aboard(0);if(!craft)craft=aboard(1);
@@ -756,9 +791,10 @@ void leave(){
  if((a.grounded||(a.crashed&&len(a.v)<4.f))&&!groundUser(door,1))user.eye.y+=1.5f;
  notice("Left aircraft");
 }
+void weapons(State& a,int who,bool gun,bool shot);
 static void startBody(int index){
  currentAir()={};pending=-1;
- State& a=currentAir();a.model=U(index)<count?index:0;a.exists=a.pilot=a.engine=1;
+ State& a=currentAir();a.model=ownFleet?inService(index):U(index)<count?index:0;a.exists=a.pilot=a.engine=1;
  a.throttle=.72f;a.rpm=.8f;
  auto& s=fleet[a.model].spec;
  for(auto& piece:a.spar){piece.health=piece.area=piece.moment=1;piece.reach=span(a.model)*.5f;}
@@ -780,7 +816,7 @@ static void startBody(int index){
    if(startMode==2)a.yaw=-1.57079633f;
   }else a.p=startMode==2?V{1392,112,-233}:V{0,55,1510};
   a.v=forward(a.yaw)*speed(a.model);
-  notice("Flight    /    Pull back to climb    Triangle to walk");
+  notice(single[a.model]?"Flight    /    Click for the cannon    X for a missile":"Flight    /    Pull back to climb    Triangle to walk");
  }
  }
 void parkTest(int kind){
@@ -867,6 +903,7 @@ void controls(float dt){
  if(exitPad06()||(a.crashed&&pressed['F'])){leave();return;}
  if(pressed['V']||tap(32768)){
   if(a.walkers[0].inside){if(tap(32768)&&a.pilot)notice("Pilot seat occupied");else pilot(0);}
+  else if(single[a.model]&&!a.crashed){if(pressed['V'])notice("One seat only    /    F to get out");else weapons(a,0,false,true);}
   else if(!enter(0))notice("No intact cabin floor");
   return;
  }
@@ -891,7 +928,8 @@ void controls(float dt){
  a.bankStick=clamp(keys['D']-keys['A']+axisPad(pad.lx),-1,1);
  a.rudder=clamp(keys['E']-keys['Q']+!!(pad.buttons&512)-!!(pad.buttons&256),-1,1);
  a.thrust=clamp(keys['W']-keys['S']+(int(pad.rt)-int(pad.lt))/255.f,-1,1);
- a.braking=keys[32]||!!(pad.buttons&(4096|1));
+ a.braking=keys[32]||!!(pad.buttons&(single[a.model]&&!a.grounded?1:4096|1));
+ if(single[a.model])weapons(a,0,mouseFiring||keys[13]||(pad.buttons&4096),bigClick||pressed['X']);
  if(a.assist&&(a.braking||ab(a.pitchStick)+ab(a.bankStick)+ab(a.rudder)+ab(a.thrust)>.07f)){
   a.assist=0;notice("Manual control");
  }

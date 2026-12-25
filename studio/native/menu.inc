@@ -22,6 +22,7 @@ const char* havenScenes[]={"Follow the estuary into Kingshaven","Take off from K
 const char* places[]={"Gatwick Airport","Estate walk","Parliament Square","Five towers","Westminster","Live collapse","Eastern City","Cedar House","London bus","Park drive","Waterloo","Borough High Street"};
 const char* kinds[]={"SINGLE PROP","TWIN JET","AIRLINER","WIDEBODY","CARGO","FAST JET","SUPERSONIC","DOUBLE DECKER"};
 static_assert(sizeof(kinds)/sizeof(*kinds)==Flight::count);
+const char* kindOf(int i){return Flight::kind(i,kinds[i]);}
 int timeId(){return Render::daylight>.75f?0:Render::daylight>.1f?1:2;}
 struct Button {int id,x,y,w,h;};
 Button list[90];int count,focus,lastX,lastY;bool keyboard;
@@ -262,7 +263,7 @@ void act(int id){
  case TRAFFIC:{int i=Flight::findTraffic();if(i<0)notice("No airborne services    /    R opens reset options");else Flight::followService(launchFor,choice,i);open(NONE);break;}
  case SANTA:Holiday::find();open(NONE);break;
  case FLYBY:Holiday::flyby();open(NONE);break;
- case PREV:case NEXT:choice=(choice+(id==PREV?Flight::count-1:1))%Flight::count;break;
+ case PREV:case NEXT:choice=Flight::nextOffered(choice,id==PREV?-1:1);break;
  case ORIGIN1:case NEAR1:case AIR1:case ORIGIN2:case NEAR2:case AIR2:
   if(!replay){recover06(id>=ORIGIN2,(id-ORIGIN1)%3);open(NONE);}break;
  case BELL:case WINTERBOURNE:case FIELD:visitStreet(id-BELL);open(NONE);break;
@@ -768,6 +769,20 @@ void hudPaint(float fps){
   quad(x-1,y-1,3,3,who||a?paper:focusOwner?fire:paper);
  };
  crosshair(0,m,n);if(split)crosshair(1,w*3/4,n);
+ // Where the fighter's nose is pointing, and a box round what it can lock on to.
+ auto gunsight=[&](int who,int x0,int y0){
+  auto* a=Flight::aboard(who);if(!a||a->walkers[who].inside||!Arsenal::fighter(*a)||a->grounded)return;
+  Camera c=Flight::view(who);int x,y;const int left=who?w/2:0,right=split&&!who?w/2:w;
+  auto place=[&](V p){V d=p-c.eye;float z=dot(c.dir,d);if(z<1)return false;float s=h*.5f/(z*c.tanHalfY);x=x0+int(s*dot(c.right,d));y=y0-int(s*dot(c.up,d));return x>left+30&&x<right-30&&y>30&&y<h-30;};
+  if(place(a->p-a->orient().z*900.f)){
+   for(int j=-1;j<=1;j+=2){quad(x+j*17-6,y-1,12,3,0x7dffb0,.95f);quad(x-1,y+j*17-6,3,12,0x7dffb0,.95f);}quad(x-1,y-1,3,3,0x7dffb0);
+   for(int k=0;k<2;k++)quad(x-15+k*17,y+31,13,4,Arsenal::loaded(*a,k)?0x7dffb0:0x7a5040,.95f);
+  }
+  int t=Arsenal::lock(*a);if(t<0||!place(Flight::at(t).p))return;
+  for(int i=-1;i<=1;i+=2)for(int j=-1;j<=1;j+=2){quad(x+i*24-(i>0?12:0),y+j*24-1,12,3,0xff5a3c,.95f);quad(x+i*24-1,y+j*24-(j>0?12:0),3,12,0xff5a3c,.95f);}
+  char gap[24];sprintf(gap,"%d m",int(len(Flight::at(t).p-a->p)));text(x+32,y+6,gap,15,0xff8a70,MONO);
+ };
+ if(mapMode&&!replay){gunsight(0,m,n);if(split)gunsight(1,w*3/4,n);}
  for(int i=0;i<=int(split);i++)if(!replay)if(int d=Live::Doors::facing(i?guest:user);d>=0){
   int x=i?w*3/4:m;sprintf(line,"%s   %s door",i?"; / X":"E / X",::Doors::all[d].now?"Open":"Shut");
   quad(x-86,n+34,172,32,ink,.8f);quad(x-86,n+34,3,32,fire);text(x-68,n+56,line,18,paper,BODY,0,150);
@@ -777,7 +792,7 @@ void hudPaint(float fps){
  if(Flight::active()){
   auto& a=Flight::forSeat(0);
   sprintf(line,"%s    %d km/h    %d m    %d%%    %s",Flight::name(a.model),int(len(a.v)*3.6f),int(a.p.y),int(a.throttle*100),a.crashed?"DAMAGED":a.assist?"AUTO":a.gear>.5f?"GEAR DOWN":"GEAR UP");
-  quad(26,h-117,548,35,ink,.84f);text(44,h-94,Flight::forSeat(0).walkers[0].inside?"R1 / F5   Kit    R2 / Click   Use    Triangle / V   Pilot":"Triangle / V   Cabin    Square / C   View    R3 / G   Gear",16,pale,MONO,0,506);
+  quad(26,h-117,548,35,ink,.84f);text(44,h-94,Flight::forSeat(0).walkers[0].inside?"R1 / F5   Kit    R2 / Click   Use    Triangle / V   Pilot":Flight::single[a.model]?"Cross / Click   Cannon    Triangle / X   Missile    C   View    G   Gear":"Triangle / V   Cabin    Square / C   View    R3 / G   Gear",16,pale,MONO,0,506);
  }else if(Marine::active()){
   int j=Marine::pilot();
   auto& w=Marine::fleet.seat.walk;int t=Marine::type(j);

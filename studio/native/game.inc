@@ -574,6 +574,7 @@ void travel(float dt,float fwd,float side,bool boost,bool jump,int who){
 #include "elves.inc"
 #include "toys.inc"
 #include "arsenal.inc"
+#include "strike.inc"
 #include "arsenal_mesh.inc"
 #include "arsenal_models.inc"
 #include "arsenal_draw.inc"

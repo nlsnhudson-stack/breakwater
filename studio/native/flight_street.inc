@@ -88,7 +88,7 @@ static bool breakSurface(State& a,int parent,V local,float force){
  auto& b=fleet[a.model].joint[j];
  V p=a.p+a.orient().rotate(controlSite(a,j));
  puff({p,.38f,0xb7bcc5,4,a.v});Audio::cue(Audio::Tear,p,.48f);
- if(a.pilot)notice(b.yaw!=0?"Rudder lost":b.bank!=0?(b.pitch!=0?"Elevon lost":"Aileron lost"):"Elevator lost");
+ if(a.pilot)notice(b.yaw!=0?"Rudder lost":b.bank!=0?(ab(b.pitch)>.1f?"Elevon lost":"Aileron lost"):b.pitch!=0?"Elevator lost":"Flap lost");
  return true;
 }
 static void ignite(State& a,int k){

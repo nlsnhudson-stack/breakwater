@@ -3,6 +3,7 @@
 // Every hit goes through the shared journal, so saves and replays keep working.
 // Tool slots reuse four existing numbers. Aircraft cabins already know them.
 Camera guestView();
+namespace Flight {void reloadRails();}
 namespace Arsenal {
 enum {Sledge=0,Launcher=2,Explosives=7,Gun=15};
 constexpr int kinds=4,order[kinds]={Gun,Launcher,Explosives,Sledge};
@@ -16,7 +17,8 @@ static int& held(int who){return who?Toy::guestSelected:Toy::selected;}
 
 struct Seat {int fired,used,shots,swing,picked,signal;float heat;bool struck;};
 static Seat seats[2];
-struct Rocket {V p,dir;float speed;int born,owner;const Flight::State* skip;bool live;};
+struct Rocket {V p,dir;float speed;int born,owner;const Flight::State* skip;bool live,guided;int target;V aim;};
+static void steer(Rocket& r);
 static Rocket rockets[12];
 struct Charge {
  enum Base {World,Vehicle,Boat,Aircraft,Falling};
@@ -152,7 +154,7 @@ static void launch(int who,const Camera& cam,const Flight::State* skip){
  Meet m=trace(cam.eye,cam.dir,420,skip);
  V from=muzzle(cam,.8f,.15f,.09f);if(m.dist<2.2f)from=cam.eye;
  V dir=m.dist<2.2f?cam.dir:norm(m.p-from);
- rockets[slot]={from+dir*mn(.75f,mx(0,m.dist-2)),dir,34,simTick,who,skip,true};
+ rockets[slot]={from+dir*mn(.75f,mx(0,m.dist-2)),dir,34,simTick,who,skip,true,false,-1,{}};
  // Back blast out of the venturi, flash and smoke at the mouth.
  for(int i=0;i<3;i++)puff({muzzle(cam,-.8f-.5f*i,.2f,.05f),.4f,0xb9b4aa,PuffVisualOnly|257u,cam.dir*(-9.f-3.f*i)+V{0,.6f,0}});
  puff({from+dir*.4f,.34f,0xffa04a,PuffVisualOnly|4u,dir*4.f});
@@ -273,15 +275,18 @@ static void step(){
  if(replay)return;
  for(auto& r:rockets)if(r.live){
   float age=float(simTick-r.born);
-  r.speed=mn(98,r.speed+1.7f);r.dir=norm(r.dir+V{0,-.00035f,0});
+  if(r.guided){r.speed=mn(340,r.speed+3.4f);if(age>10)steer(r);}
+  else{r.speed=mn(98,r.speed+1.7f);r.dir=norm(r.dir+V{0,-.00035f,0});}
   float go=r.speed/60;Meet m=trace(r.p,r.dir,go+.05f,age<45?r.skip:nullptr);
   if(m.row!=-1||age>300||r.p.y<-20){
    r.live=false;V at=m.row!=-1?m.p+r.dir*.28f:r.p;
-   explode(at,r.dir,3.5f,r.owner);continue;
+   explode(at,r.dir,r.guided?5.2f:3.5f,r.owner);continue;
   }
   r.p+=r.dir*go;
-  if(int(age)%2==0)puff({r.p-r.dir*.7f,.17f+.05f*dice(U(simTick),U(r.born)),0xb7b2aa,PuffVisualOnly|257u,r.dir*(-2.5f)+V{0,.4f,0}});
+  if(r.guided)for(int k=0;k<2;k++)puff({r.p-r.dir*(1.2f+go*.5f*k),.34f+.1f*dice(U(simTick+k),U(r.born)),0xd3d0ca,PuffVisualOnly|257u,r.dir*(-3.f)+V{0,.3f,0}});
+  else if(int(age)%2==0)puff({r.p-r.dir*.7f,.17f+.05f*dice(U(simTick),U(r.born)),0xb7b2aa,PuffVisualOnly|257u,r.dir*(-2.5f)+V{0,.4f,0}});
  }
+ Flight::reloadRails();
  for(auto& c:charges)if(c.live){
   follow(c);if(!c.live)continue;
   if(c.fuse&&simTick>=c.fuse){c.live=false;explode(c.p+c.n*.05f,-c.n,3.1f,c.owner);}

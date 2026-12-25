@@ -9,7 +9,7 @@ constexpr float initial[n]={361,119,217,21.7f};
 constexpr float turnoff=269.f;
 // A map's own airport has a longer day: its jets stop at the terminal.
 static float holdLine=377.f,period=401.f;
-static int modelOf(int i){return mapMode&&U(i)<World::air.jets?int(World::jets[i].model):models[i];}
+static int modelOf(int i){return mapMode&&U(i)<World::air.jets?inService(int(World::jets[i].model)):models[i];}
 static bool flies(int i){return !mapMode||U(i)<World::air.jets;}
 struct Plan {
  double phase,elapsed;

@@ -27,12 +27,12 @@ export function airport(m){
  for(const x of [-580,-400,400,520])rect('Taxiway',x-11,84,x+11,108)
  // ---- The terminal: three halls in a row, and a bridge to every gate
  const halls=[[-123,'Arrivals'],[-13,'Albion Airport'],[97,'Departures']];for(const [x,title] of halls)house('Airport terminal',x,front,0,{title,width:110})
- const jets=[2,4,2,4].map((model,i)=>({model,stand:{x:X+at[i],z:Z+stand},side:i%2?1:-1,wide:[1,1.1,1.25,1][i],high:[0,70,35,110][i]}))
+ const jets=[6,1,2,2].map((model,i)=>({model,stand:{x:X+at[i],z:Z+stand},side:i%2?1:-1,wide:[1,1.1,1.25,1][i],high:[0,70,35,110][i]}))
  m.air={x:X,z:Z,half,taxi,turnround:401,jets:jets.map((j,i)=>({...j,start:i*175}))}
  for(const x of at){thing('Air bridge',x-13,gate,2,{len:22});thing('Baggage train',x+14,stand+18,1,{seed:1+(x+200)%5});thing('Barrier cones',x+24,stand+24,0);thing('Taxiway sign',x+30,gate-3,0,{title:String(at.indexOf(x)+1)})}
  for(const x of [-108,0,108])thing('Air stairs',x,gate-6,1)
  // ---- Planes standing about, for anyone who wants one
- const stands=[[7,-400,146,2],[3,-486,146,2],[1,-552,146,2],[0,-590,150,2],[0,-612,150,2],[6,352,144,2],[3,424,146,2],[4,500,146,2],[5,330,197,2],[1,470,199,2],[0,400,197,2]]
+ const stands=[[7,-412,146,2],[2,-478,146,2],[2,-522,146,2],[1,-560,148,2],[1,-586,148,2],[6,352,144,2],[7,430,146,2],[2,498,146,2],[5,326,199,2],[5,342,199,2],[5,358,199,2],[1,482,199,2]]
  m.air.stands=stands.map(([model,x,z,turn])=>({model,x:X+x,z:Z+z,turn}))
  // ---- Hangars east, cargo west, and the airport's own fire engines
  for(const [x,title,seed] of [[330,'Albion Air',3],[400,'British Airways',5],[470,'EasyJet',8]])house('Hangar',x,180,2,{title})

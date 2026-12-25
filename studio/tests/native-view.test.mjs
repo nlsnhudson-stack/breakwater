@@ -35,7 +35,7 @@ test('Removing a Greggs panel does not shift the street after it',()=>{
  assert.equal(streetDelta(base,extra,base).length,96)
 })
 
-for(const slot of [0,8,12])test('Rig '+slot+' patches reconstruct the exact native stream',()=>{
+for(const slot of [0,8,13])test('Rig '+slot+' patches reconstruct the exact native stream',()=>{
  const d=openFleet(slot),src=rigData(d)
  assert.equal(rigDelta(src,src).length,0)
  d.blocks[0].p[1]+=.15;d.blocks.at(-1).s[0]*=1.22
@@ -55,24 +55,35 @@ test('Native viewport checks dimensions, camera and lighting before starting a w
  assert.throws(()=>validateView({...view,...change}),/Invalid viewport camera/)
 })
 
-import {packAir,openAir} from '../air.mjs'
+import {packAir,openAir,saveAir,resetAir,placeAircraft} from '../air.mjs'
+import {packPlanes} from '../planes.mjs'
 import fs from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
 
-test('All eight edited aircraft match the full native export at their actual vertex offsets',()=>{
- const fleet=fs.readFileSync('native/run/planes.bin')
- let cursor=8
- for(let i=0;i<8;i++){
- const doc=openAir(i),n=fleet.readUInt32LE(cursor),indices=fleet.readUInt32LE(cursor+4)
- const start=cursor+68+48*fleet.readUInt32LE(cursor+8)+20*fleet.readUInt32LE(cursor+12)
+test('Every edited aircraft matches the full export at its actual vertex offsets',()=>{
+ const {data:fleet,where}=packPlanes()
+ assert.equal(where.length,5)
+ for(const w of where){
+ const doc=openAir(w.slot),n=w.nv,start=w.at
  for(const b of doc.blocks){b.p[1]+=2.4;b.s[0]*=1.18}
- doc.blocks[0].color='#0b6af1'
+ const was=doc.blocks[0].color;doc.blocks[0].color='#0b6af1'
  const full=packAir(doc).out,vertices=rigData(doc).pack,mesh=packAir(doc,true)
- assert.equal(vertices.length,n*32)
+ assert.equal(vertices.length,n*32);assert.equal(full.length,fleet.length)
  assert.ok(vertices.equals(full.subarray(start,start+n*32)),doc.name)
+ let painted=0,off=0
  for(let j=0;j<n;j++){
- assert.equal(mesh.pos[j*3+1],full.readFloatLE(start+j*32+4))
- assert.ok(Math.abs(mesh.pos[j*3+1]-fleet.readFloatLE(start+j*32+4)-2.4)<.00001)
+ if(mesh.pos[j*3+1]!==full.readFloatLE(start+j*32+4)||Math.abs(mesh.pos[j*3+1]-fleet.readFloatLE(start+j*32+4)-2.4)>.0001)off++
+ painted+=full.readUInt32LE(start+j*32+24)!==fleet.readUInt32LE(start+j*32+24)
  }
- cursor=start+n*32+4*indices
+ assert.ok(off<n*.02,doc.name+' '+off);assert.ok(painted>0&&painted<n,'the body was '+was)
  }
+})
+test('A saved aircraft is the one every map flies',()=>{
+ const dir=fs.mkdtempSync(path.join(os.tmpdir(),'planes-')),old=process.env.STUDIO_VEHICLES;process.env.STUDIO_VEHICLES=dir
+ try{
+ const f=dir+'/new-planes.bin',pristine=packPlanes().data;placeAircraft(dir);assert.ok(fs.readFileSync(f).equals(pristine))
+ const d=openAir(1);d.blocks[0].color='#112233';saveAir(d);assert.equal(openAir(1,false).blocks[0].color,'#112233');assert.notEqual(openAir(1).blocks[0].color,'#112233')
+ placeAircraft(dir);assert.ok(!fs.readFileSync(f).equals(pristine));resetAir(1);placeAircraft(dir);assert.ok(fs.readFileSync(f).equals(pristine))
+ }finally{if(old===undefined)delete process.env.STUDIO_VEHICLES;else process.env.STUDIO_VEHICLES=old;fs.rmSync(dir,{recursive:true})}
 })

@@ -80,7 +80,7 @@ static void mapMenus(){
   user.mode=0;clearWorld();visitStreet();consume();open(MAP);HavenQA::clickMenu(MAP_CAR+c);
   check(page==NONE&&user.mode==2&&motorChoice==Road::choices+c,"Get into every vehicle");
  }
- for(int c=0;c<Flight::count;c++){
+ for(int c=0;c<Flight::count;c++)if(Flight::offered(c)){
   user.mode=0;clearWorld();visitStreet();consume();open(KIT);HavenQA::clickMenu(FLY+c);bool up=Flight::aboard(0);V a=Flight::aboard(0)?Flight::aboard(0)->p:V{};
   for(int k=0;k<60;k++){tick();eventCount=0;}
   V b=up?Flight::aboard(0)->p:V{};logline("MAP FLY %s up=%d at %.0f %.0f %.0f then %.0f %.0f %.0f street=%d",Flight::name(c),int(up),a.x,a.y,a.z-streetOrigin.z,b.x,b.y,b.z-streetOrigin.z,int(streetMode));
@@ -156,6 +156,45 @@ static Ram ram(int slot,V at,V dir,float speed,int ticks,const char* shot=nullpt
 static float roadGone,roadFrom;
 static float rampRoad(V p){float x=roadGone+p.x-roadFrom;return x>6&&x<13?mn(1.3f,(x-6)*.2f):0;}
 static float debrisRoad(V p){float x=roadGone+p.x-roadFrom;if(x<3)return 0;x-=3;int i=int(x/1.3f);x-=1.3f*i;return x<.32f?.07f+.05f*(i*7%5):0;}
+// Every aircraft in the air: it holds level, turns both ways, its cabin can be
+// walked and its seats are where they were drawn. Then the fighter's weapons.
+static void mapPlanes(){
+ using namespace Flight;mapStart();const V over=streetOrigin+World::middle+V{0,420,0};char name[40];int bad=0;auto test=[&](bool ok,const char* what){if(!ok){++bad;logline("FAIL %s",what);}return ok;};
+ auto fly=[&](int t){for(int k=0;k<t;k++){tick();eventCount=0;}Phys::blend=1;};
+ for(int c=0;c<count;c++)if(offered(c)){
+  user.mode=0;clearWorld();visitStreet();consume();launch06(0,c,false);auto& a=plane;if(!test(active()&&a.model==c,"Every aircraft takes off"))continue;
+  a.p=over;a.yaw=.6f;a.v=forward(.6f)*speed(c);a.gear=a.gearDown=0;a.throttle=.8f;const float high=a.p.y;fly(180);
+  logline("PLANE %s level=%.1f speed=%.0f of %.0f pitch=%.2f bank=%.2f points=%d",Flight::name(c),a.p.y-high,len(a.v),speed(c),a.pitch,a.bank,fleet[c].n);
+  test(ab(a.p.y-high)<60&&!a.crashed&&len(a.v)>speed(c)*.5f,"An aircraft left alone flies level");
+  float way[2];for(int s=0;s<2;s++){a.bank=0;a.bankStick=s?1:-1;const float was=a.yaw;for(int k=0;k<90;k++){a.bankStick=s?1:-1;fly(1);}a.bankStick=0;way[s]=a.yaw-was;if(s==1){auto q=a.orient();Camera v=look(a.p+q.rotate(V{length(c)*.75f,length(c)*.3f,-length(c)*.85f}),a.p);v.tanHalfY=.55f;sprintf(name,"plane%d-turn",c);frame(v,name);}fly(80);}
+  test(way[0]*way[1]<0&&ab(way[0])>.05f,"An aircraft turns the way it is asked");
+  a.pitch=a.bank=0;a.cockpit=1;a.viewYaw=a.viewPitch=0;fly(1);sprintf(name,"plane%d-deck",c);frame(Flight::view(0),name);
+  a.viewYaw=.7f;a.viewPitch=-.5f;sprintf(name,"plane%d-side",c);frame(Flight::view(0),name);a.cockpit=0;a.viewYaw=a.viewPitch=0;fly(1);sprintf(name,"plane%d-chase",c);frame(Flight::view(0),name);
+  if(single[c]){test(!enter(0),"A single seat has no cabin");continue;}
+  if(!test(enter(0),"The cabin can be entered"))continue;auto& w=a.walkers[0];w.yaw=0;w.pitch=-.12f;w.local.z=cabinEnd[c]-2.2f;fly(1);sprintf(name,"plane%d-cabin",c);frame(Flight::view(0),name);
+  w.yaw=3.14159f;w.local.z=cabin[c].z0+2.2f;fly(1);sprintf(name,"plane%d-aft",c);frame(Flight::view(0),name);
+  if(c==7){w.local={1.05f,.4f,-20};w.yaw=3.5f;fly(1);frame(Flight::view(0),"plane7-upper");w.local={0,-2.4f,8.4f};w.yaw=3.14159f;w.pitch=.1f;fly(1);frame(Flight::view(0),"plane7-stairs");}
+  // Down the aisle from one end to the other without being pushed out of it.
+  w.local={0,cabin[c].floor,cabinEnd[c]-1.6f};w.yaw=0;w.pitch=0;const float from=w.local.z;for(int k=0;k<200;k++){walk(0,1,0,0,0);fly(1);}
+  logline("PLANE %s walked %.1f inside=%d x=%.2f",Flight::name(c),from-w.local.z,w.inside,w.local.x);test(w.inside&&!w.outside&&from-w.local.z>4,"The aisle is clear");
+ }
+ // The fighter: a missile at a building, a missile at another plane, the cannon.
+ if(offered(5)){
+  V at{};float best=0;for(U i=0;i<World::head.places;i++)if(Phys::StreetBreak::building(World::ownerAt(i))){V p=streetOrigin+World::places[i].p;V n;float down=160;if(ray(p+V{0,150,0},{0,-1,0},down,n)<0)continue;float h=150-down;if(h>best&&h<60){best=h;at=p+V{0,h-.6f,0};}}
+  user.mode=0;clearWorld();visitStreet();consume();launch06(0,5,false);auto& a=plane;a.gear=a.gearDown=0;
+  logline("PLANE target at %.0f %.0f %.0f",at.x-streetOrigin.x,at.y,at.z-streetOrigin.z);V d=norm(V{.8f,.16f,.6f});a.p=at+d*620;V f=-d;a.yaw=atan2f(f.x,-f.z);a.pitch=atan2f(f.y,len(V{f.x,0,f.z}));a.bank=0;a.v=f*speed(5);
+  const int before=numEdits;weapons(a,0,false,true);for(auto& r:Arsenal::rockets)if(r.live){logline("PLANE missile aim %.1f m off, lock %d",len(r.aim-at),r.target);r.target=-1;at=r.aim;}int j=Arsenal::railJoint(a,0);test(Systems::lost(a,U(j)),"The missile has left its rail");fly(24);{auto q=a.orient();Camera v=look(a.p+q.rotate(V{9,4,16}),a.p+f*40);v.tanHalfY=.6f;frame(v,"plane5-missile");}
+  a.p=at+d*620+V{0,160,0};a.pitch=0;a.v=V{f.x,0,f.z}*speed(5);int t=0;while(t<600&&numEdits==before){fly(1);++t;}{V h=Arsenal::blasts[(Arsenal::blastAt+11)%12].p;logline("PLANE missile struck %.1f m from its mark",len(h-at));for(int k=0;k<45;k++)tick();Phys::blend=1;frame(look(h+V{d.x*45,14,d.z*45},h),"plane5-strike");eventCount=0;}
+  logline("PLANE missile hit after %d ticks edits=%d rails=%d",t,numEdits-before,int(Systems::lost(a,U(j))));test(numEdits>before&&len(Arsenal::blasts[(Arsenal::blastAt+11)%12].p-at)<16,"A missile hits what it was aimed at");
+  fly(220);test(!Systems::lost(a,U(j)),"The rail is loaded again");
+  a.p=over;a.pitch=a.bank=0;a.yaw=0;a.v=forward(0)*speed(5);State b=a;b.model=6;b.p=a.p+V{40,20,-600};b.pilot=0;b.v=forward(.2f)*90;for(auto& k:b.spar){k={};k.health=k.area=k.moment=1;k.reach=span(6)*.5f;}second=b;
+  const int hits=second.impacts;weapons(a,0,false,true);t=0;while(t<500&&second.impacts==hits&&!second.tears&&!second.crashed){fly(1);++t;}logline("PLANE missile at Concorde ticks=%d impacts=%d tears=%d crashed=%d",t,second.impacts,second.tears,second.crashed);
+  test(second.impacts>hits||second.tears||second.crashed,"A missile follows another plane");fly(3);frame(look(second.p+V{60,20,60},second.p),"plane5-air");second={};
+  user.mode=0;clearWorld();visitStreet();consume();launch06(0,5,false);a.p=at+d*420;a.yaw=atan2f(f.x,-f.z);a.pitch=atan2f(f.y,len(V{f.x,0,f.z}));a.bank=0;a.v=f*speed(5)*.6f;a.gear=a.gearDown=0;const int cuts=numEdits;double t0=now();
+  for(int k=0;k<70;k++){weapons(a,0,true,false);fly(1);if(k==30)frame(Flight::view(0),"plane5-cannon");}logline("PLANE cannon edits=%d worst avg %.2fms",numEdits-cuts,1000*(now()-t0)/70);test(numEdits>cuts,"The cannon marks a building");
+ }
+ if(bad)fail("The aircraft are not right");logline("MAP PLANES DONE");
+}
 // Two whole days at the airport: every jet lands, stops at its own gate, leaves
 // again and takes off, and every plane left standing can be got into.
 static void mapAir(){
@@ -176,7 +215,7 @@ static void mapAir(){
  for(U i=0;i<World::air.stands;i++){
   user.mode=0;clearWorld();visitStreet();consume();auto& s=World::stands[i];user.mode=0;user.eye=streetOrigin+s.p+V{0,1.7f,0};bool in=climbIn();
   for(int k=0;k<30;k++){tick();eventCount=0;}auto* a=aboard(0);logline("MAP STAND %u model=%u in=%d moved=%.2f high=%.2f",i,s.model,int(in&&a),a?len(a->p-streetOrigin-s.p):-1.f,a?a->p.y-s.p.y:0);
-  check(in&&a&&a->model==int(s.model)&&!a->crashed,"A standing plane can be flown");if(active())leave();
+  check(in&&a&&a->model==Flight::inService(int(s.model))&&!a->crashed,"A standing plane can be flown");if(active())leave();
  }
  logline("MAP AIR DONE");
 }

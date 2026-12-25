@@ -59,7 +59,7 @@ static void mapSurfaces(Model& m,int id,B* data){
 }
 struct Cabin {float floor,z0,half,aisle,eyes,ceiling;};
 // Source cabin.floorY, minZ, halfWidth, halfAisle, eyeHeight, height.
-constexpr Cabin cabin[]={
+static Cabin cabin[]={
  {-.59f,-2.01f,.708f,.216f,1.075f,1.306f},
  {-.78f,-7.55f,1.09f,.32f,1.52f,1.86f},
  {-.81f,-14.4f,1.87f,.364f,1.63f,2.306f},

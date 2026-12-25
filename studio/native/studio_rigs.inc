@@ -23,6 +23,10 @@ struct AirCopy {
  void begin(int slot){
   using namespace Render::GPU;
   auto& m=Flight::fleet[slot];auto& kit=Flight::AirFit::meshes[slot];
+  if(!body&&Flight::ownFleet){
+   body=make<AirVertex>(m.spec.vertices);
+   BindBuffer(ARRAY,m.vertex);GetBufferSubData(ARRAY,0,32*m.spec.vertices,body);
+  }
   if(!body){
    count=kit.interior.start+kit.interior.n;
    trim=make<AirVertex>(count);scratch=make<AirVertex>(count);
@@ -35,15 +39,16 @@ struct AirCopy {
  }
  void update(int slot,U row,U n,B* src){
   using namespace Render::GPU;
-  Flight::AirFit::finishes(Flight::fleet[slot],src,n);
+  if(!Flight::ownFleet)Flight::AirFit::finishes(Flight::fleet[slot],src,n);
   auto v=(AirVertex*)src;
   for(U j=0;j<n;j++){
-   v[j].tag|=body[row+j].tag&0x01000000u;
+   if(!Flight::ownFleet)v[j].tag|=body[row+j].tag&0x01000000u;
    body[row+j]=v[j];
   }
   BufferSubData(ARRAY,row*32,n*32,src);
  }
  void fit(int slot){
+  if(!count)return;
   using namespace Render::GPU;
   JointBounds now[16];measure(Flight::fleet[slot],now);
   for(U i=0;i<count;i++){

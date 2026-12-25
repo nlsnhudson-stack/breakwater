@@ -68,7 +68,7 @@ static void detach(int k){
  if(k==1&&a.crashed&&!a.snapped){
   // A failed tail mount during the initial pass takes the aft skin with it.
   a.snapped=1;
-  a.seam=(a.model==1||a.model==5)?m.joint[4].pivot.z+.76f:cabinEnd[a.model]+m.spec.radius*.14f;
+  a.seam=ownSeam[a.model]>0?ownSeam[a.model]:(a.model==1||a.model==5)?m.joint[4].pivot.z+.76f:cabinEnd[a.model]+m.spec.radius*.14f;
  }
  if(wing(k)){
   s.area=s.moment=0;a.gearLost=1;a.gear=a.gearDown=0;
@@ -185,7 +185,7 @@ static void strain(float dt){
  }
  if(!a.piece[1].away&&a.load>.61f&&a.crashAge*dt>.34f+.18f/a.load){
   a.snapped=1;
-  a.seam=(a.model==1||a.model==5)?m.joint[4].pivot.z+.76f:cabinEnd[a.model]+r*.14f;
+  a.seam=ownSeam[a.model]>0?ownSeam[a.model]:(a.model==1||a.model==5)?m.joint[4].pivot.z+.76f:cabinEnd[a.model]+r*.14f;
   V pivot={0,r*.38f,(m.joint[1].pivot.z+a.seam)*.5f};
   freed(1,pivot,massFor(1));a.spar[1].due=0;
   auto& d=a.piece[1];float side=float(a.opened);

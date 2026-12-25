@@ -50,7 +50,7 @@ const vp=viewport($('stage'),(b,shift,point,normal)=>{
 },(by,resize)=>apply({op:resize?'scale':'move',where:q(),by}))
 async function sources(i=source){
  source=i;tabs('sources',['Street','Fleet','Kits','Saved'],i,j=>{$('search').value='';sources(j)})
- library=[initial.catalog,[...initial.fleet,...madeVehicles().map(v=>({label:v.name,made:true,map:true,slot:mapVehicle+v.base}))],kits.map((label,id)=>({label,id})),[]][i]
+ library=[initial.catalog,[...initial.fleet.filter(m=>!m.gone),...madeVehicles().map(v=>({label:v.name,made:true,map:true,slot:mapVehicle+v.base}))],kits.map((label,id)=>({label,id})),[]][i]
  if(i===3)library=(await api('list')).map(label=>({id:label,label}))
  showList()
 }
@@ -147,7 +147,7 @@ async function saveMaster(){
 }
 async function save(){
  if(doc.masterFor)return saveMaster()
- if(doc.slot>=20){await api('save-vehicle',doc);dirty(false);if(doc.made!==undefined)await shelfOfVehicles();status(doc.made!==undefined?'Saved '+doc.name+'. It is in the list on every map':'Saved. Every '+doc.name+' on every map is this one now');return true}
+ if(doc.slot>=12){await api('save-vehicle',doc);dirty(false);if(doc.made!==undefined)await shelfOfVehicles();status(doc.made!==undefined?'Saved '+doc.name+'. It is in the list on every map':'Saved. Every '+doc.name+' on every map is this one now');return true}
  doc.name=$('name').value.trim();let f=await api('save',doc);dirty(false);status('Saved '+f);if(source===3)sources();return true
 }
 // The shaper runs beside the files it needs. The new body is one undo step.
@@ -314,12 +314,13 @@ function tests(a){
  })
  selectionButton.id='selection-check'
  hr();title('Native engine')
- line((doc.slot>=12&&doc.slot<20)?'Aircraft node preview over Bell Street. Flight probes and joints retain their original positions.':doc.slot>=20?(doc.made!==undefined?doc.name+' is one of your own vehicles.':'There is one '+doc.name+'. Every copy on every map is this one.')+' Weight, power and wheels are in the Make tab.':doc.slot<8?'Test the selected vehicle in Bell Street.':(doc.slot>=8&&doc.slot<20)?'Inspect this vessel on its native water route.':'Compile a private Bell Street copy with this asset in place.')
+ line((doc.slot>=12&&doc.slot<20)?'There is one '+doc.name+'. Every copy on every map is this one. Its contact points and moving joints stay where they were made.':doc.slot>=20?(doc.made!==undefined?doc.name+' is one of your own vehicles.':'There is one '+doc.name+'. Every copy on every map is this one.')+' Weight, power and wheels are in the Make tab.':doc.slot<8?'Test the selected vehicle in Bell Street.':(doc.slot>=8&&doc.slot<20)?'Inspect this vessel on its native water route.':'Compile a private Bell Street copy with this asset in place.')
  if(doc.slot>=20){
  const go=btn('Drive it',()=>native('play'),a,true);go.id='driveVehicle';const keep=btn('Save for every map',()=>save());keep.id='saveVehicle'
  if(doc.made===undefined)btn('Put the original back',async()=>{if(await mayLeave()){open(await api('reset-vehicle',doc.slot));status('The original '+doc.name+' is back on every map')}})
  line('Drive it opens a short test street with this vehicle at the kerb, saved or not.');return
  }
+ if(doc.slot>=12&&doc.slot<20){const keep=btn('Save for every map',()=>save());keep.id='saveVehicle';btn('Put the original back',async()=>{if(await mayLeave()){open(await api('reset-vehicle',doc.slot));status('The original '+doc.name+' is back on every map')}})}
  const select=el('select','');select.className='wide';select.innerHTML=[1280,1600,1920,3840].map(n=>'<option value="'+n+'">'+n+' × '+n*9/16+'</option>').join('');select.value=width;select.onchange=()=>width=+select.value;a.append(select)
  if(doc.slot==null){
  let r=row(),input=el('input','');input.type='checkbox';input.checked=camMode;input.onchange=()=>camMode=input.checked;input.style.flex='none';input.style.width='auto';r.append(input,el('label','Use viewport perspective'))

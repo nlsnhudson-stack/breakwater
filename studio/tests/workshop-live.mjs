@@ -51,9 +51,9 @@ try{
  const cam={from:[-22.6,5.76,-5.4],to:[-24.7,5.29,-8.83],lens:.49}
  const front=await view.draw({doc:greggs,width:1280,height:720,light:0,...cam})
  capture('Greggs',front)
- for(const slot of [0,10,12]){
+ for(const slot of [0,10,13]){
   const d=openFleet(slot),{c,s}=bounds(d.blocks),radius=Math.max(...s)
-  const camera={width:960,height:540,light:0,from:add(c,mul(slot===12?[.8,.5,-.94]:[.66,.38,1.02],radius)),to:c,lens:slot===12?.525:.372}
+  const camera={width:960,height:540,light:0,from:add(c,mul(slot===13?[.8,.5,-.94]:[.66,.38,1.02],radius)),to:c,lens:slot===13?.525:.372}
   const k=slot===10?'Ship hull':'Steel'
   const painted=finish(d,{mat:4},k,'#195a84')
   const a=await view.draw({...camera,doc:painted})
@@ -63,7 +63,7 @@ try{
   console.log({slot,pixels,bytes:b.bytes})
   assert.equal(b.bytes,0);assert.ok(pixels>300)
   capture('Wear-'+slot,b)
-  if(slot===12){
+  if(slot===13){
    const glass=await view.draw({...camera,doc:finish(d,{},'Glass','#57abda')})
    assert.ok(compare(glass.rgba,b.rgba)>500)
    capture('Aircraft-glass',glass)

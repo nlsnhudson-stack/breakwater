@@ -21,7 +21,7 @@ static Camera cabinCamera(int who){
 }
 Camera camera(int who){return cabinCamera(who==1?1:0);}
 bool enter(int who,bool teleport){
- auto& a=currentAir();if(U(who)>1||!a.exists)return false;
+ auto& a=currentAir();if(U(who)>1||!a.exists||single[a.model])return false;
  auto& c=cabin[a.model];auto& s=currentAir().walkers[who];
  if(s.inside&&!teleport)return true;
  float near=a.model==7?7.15f:who?entryZ[a.model]:(c.z0+.88f);
@@ -80,6 +80,7 @@ bool pilot(int who){
 }
 void guestControls(float dt){
  auto& a=currentAir();if(a.pilot!=2||replay||pause||help)return;
+ if(tap(32768)&&single[a.model]&&!a.crashed){weapons(a,1,false,true);return;}
  if(pressed['M']||tap(32768)){if(!enter(1))notice("No intact cabin floor");return;}
  if(pressed['O']||exitPad06()){
   a.pilot=0;a.pitchStick=a.bankStick=a.rudder=a.thrust=0;
@@ -96,7 +97,8 @@ void guestControls(float dt){
  a.pitchStick=clamp(keys[40]-keys[38]-axisPad(pad.ly),-1,1);
  a.rudder=clamp(keys[39]-keys[37]+!!(pad.buttons&512)-!!(pad.buttons&256),-1,1);
  a.thrust=clamp(keys['I']-keys['K']+(int(pad.rt)-int(pad.lt))/255.f,-1,1);
- a.braking=keys['K']||!!(pad.buttons&(4096|1));
+ a.braking=keys['K']||!!(pad.buttons&(single[a.model]&&!a.grounded?1:4096|1));
+ if(single[a.model])weapons(a,1,pad.buttons&4096,false);
  if(a.braking||ab(a.pitchStick)+ab(a.bankStick)+ab(a.rudder)+ab(a.thrust)>.07f)a.assist=0;
 }
 void walk(int who,float f,float side,float dx,float dy){

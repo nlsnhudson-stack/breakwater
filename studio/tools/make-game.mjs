@@ -21,7 +21,7 @@ const from='native/run',to='game',names=listMaps(),name=process.argv[2]??(names.
 if(!names.includes(name))throw Error('No map called '+name+'. There is: '+names.join(', '))
 const engine=path.join(from,'StudioFleet06.exe')
 // Shared shapes and textures. London, Kingshaven and Skipton are not here.
-const data=['actors.bin','coach.bin','life.bin','planes.bin','streets.bin','terrain.bin','weather.bin']
+const data=['actors.bin','coach.bin','life.bin','streets.bin','terrain.bin','weather.bin']
 const fonts=fs.readdirSync(path.join(from,'fonts')).map(f=>'fonts/'+f)
 for(const f of ['StudioFleet06.exe',...data])if(!fs.existsSync(path.join(from,f)))throw Error('Missing '+path.join(from,f))
 fs.mkdirSync(path.join(to,'fonts'),{recursive:true})

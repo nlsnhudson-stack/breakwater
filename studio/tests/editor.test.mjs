@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import {compile,loadBell,catalog,slug} from '../store.mjs'
+import {packPlanes} from '../planes.mjs'
 import {fleet,openFleet,packFleet} from '../fleet.mjs'
 import {transact,find,audit,project,bounds} from '../model.mjs'
 import {kits,kit} from '../kits.mjs'
@@ -10,9 +11,10 @@ test('185 distinct owners preserve every byte',()=>{
  assert.equal(catalog.length,185)
  for(const c of catalog)assert.equal(compile(loadBell(c.owner)).equals(base),true,c.label)
 })
+const planes=packPlanes().data
 test('every vehicle, vessel and aircraft keeps pristine geometry and metadata',()=>{
- assert.equal(fleet.length,48)
- for(const m of fleet)assert.equal(packFleet(openFleet(m.slot,true,true)).out.equals(fs.readFileSync(m.air?'native/run/planes.bin':'assets/'+m.file+'.dat')),true,m.label)
+ assert.equal(fleet.length,48);assert.equal(fleet.filter(m=>m.air&&!m.gone).length,5)
+ for(const m of fleet.filter(m=>!m.gone))assert.equal(packFleet(openFleet(m.slot,true,true)).out.equals(m.air?planes:fs.readFileSync('assets/'+m.file+'.dat')),true,m.label)
 })
 test('authored change maps to only its colour bytes',()=>{
  const v=transact(bench,[{op:'set',where:{id:bench.blocks[0].id},color:'#abcdef'}]).doc

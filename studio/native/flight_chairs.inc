@@ -19,8 +19,7 @@ static void mapSeats(Model& m,int id,B* data){
 }
 static void loosenSeat(V point,V velocity){
  auto& a=currentAir();
- constexpr int cap[]={2,4,6,10,8,4,7,10};
- if(a.looseCount>=cap[a.model])return;
+ if(a.looseCount>=seatCap[a.model])return;
  float distance=64.f;int item=-1;
  for(U i=0;i<chairs[a.model].n;i++){
   V delta=centreOfSeat[a.model][i]-point;float d=dot(delta,delta);

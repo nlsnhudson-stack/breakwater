@@ -71,13 +71,13 @@ void hangarMap(){
  int w=int(widthUI),y=int(heightUI-900)/2,x=94;backdrop();
  heading(x,y+82,worldName,"CHOOSE A PLANE",84);
  int top=y+206,lit=-1;char s[120];
- for(int i=0;i<Flight::count;i++){
-  if(line(MENU_FLY+i,x,top,470,58,Flight::name(i),kinds[i],29))lit=i;top+=64;
+ for(int i=0;i<Flight::count;i++)if(Flight::offered(i)){
+  if(line(MENU_FLY+i,x,top,470,66,Flight::name(i),kindOf(i),29))lit=i;top+=76;
  }
  if(lit>=0)choice=lit;
  button(BACK,x,y+746,200,48,"Back");
  sprintf(s,"%d km/h        %.0f m wingspan        %.0f m long",int(Flight::speed(choice)*3.6f+.5f),Flight::span(choice),Flight::length(choice));
- card(w-72,y+674,kinds[choice],Flight::name(choice),s);skyPicker(w-72,y+812);
+ card(w-72,y+674,kindOf(choice),Flight::name(choice),s);text(x,y+646,Flight::blurb(choice),20,pale,BODY,0,560);skyPicker(w-72,y+812);
  hintBar(x,y+863,"Cross / A / Enter    Take off        Circle / B / Esc    Back");
 }
 static int shownCar=-1;
@@ -105,7 +105,7 @@ static void begun(){open(NONE);if(split&&!Flight::aboard(1))startCompanion06();}
 static bool mapAct(int id){
  if(id==MENU_HANGAR||id==MENU_GARAGE){
   open(id==MENU_HANGAR?HANGAR:GARAGE,true);
-  if(id==MENU_HANGAR)focus=choice;
+  if(id==MENU_HANGAR){choice=Flight::inService(choice);focus=0;for(int i=0;i<choice;i++)focus+=Flight::offered(i);}
   return true;
  }
  if(id>=MENU_FLY&&id<MENU_FLY+Flight::count){
@@ -137,7 +137,7 @@ static void kitMap(int x,int y,int w){
   for(int i=0;i<8;i++)button(MAP_CAR+most[i],x+i%4*188,y+277+i/4*50,179,43,carLabel(most[i]),user.mode==2&&motorChoice==Road::choices+most[i]);
  }
  text(x,y+416,"AIRCRAFT",16,peach,MONO);
- for(int i=0;i<Flight::count;i++)button(FLY+i,x+i%4*188,y+431+50*(i/4),179,43,Flight::name(i),false);
+ int plane=0;for(int i=0;i<Flight::count;i++)if(Flight::offered(i)){button(FLY+i,x+plane%4*188,y+431+50*(plane/4),179,43,Flight::name(i),false);++plane;}
  text(x,y+572,"FLOWN BY",16,peach,MONO);
  button(PLAYER1,x,y+587,179,43,"Player 1",launchFor==0);button(PLAYER2,x+188,y+587,179,43,"Player 2",launchFor==1);
  button(ATLAS,x+376,y+587,179,43,"All vehicles");button(FORMATION,x+564,y+587,179,43,"P2 alongside");

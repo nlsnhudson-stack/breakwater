@@ -3,7 +3,7 @@
 const fs=require('fs');
 module.exports=function writeChairs(models){
 let output='// Generated from the Passenger seat nodes by chair_indices.cjs.\n';
-output+='constexpr ChairList chairs[]={\n';
+output+='static ChairList chairs[]={\n';
 for(let id=0;id<models.length;++id){
  const m=models[id];
  let offset=0,indices=0,rows=[];

@@ -1,5 +1,5 @@
 import {NativeView} from '../native-view.mjs'
-import {openFleet} from '../fleet.mjs'
+import {fleet,openFleet} from '../fleet.mjs'
 import {bounds,add,mul} from '../model.mjs'
 import fs from 'node:fs'
 import {PNG} from 'pngjs'
@@ -18,7 +18,7 @@ function changed(a,b){
  return count
 }
 try{
- for(let slot=0;slot<20;slot++){
+ for(const slot of fleet.filter(m=>m.slot<20&&!m.gone).map(m=>m.slot)){
  const doc=openFleet(slot),{c,s}=bounds(doc.blocks),r=Math.max(...s)
  const opts={width:960,height:540,light:0,from:add(c,mul(slot>=12?[.8,.5,-.94]:[.66,.38,1.02],r)),to:c,lens:slot>=12?.525:.372}
  const original=await view.draw({...opts,doc})
