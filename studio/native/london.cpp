@@ -723,6 +723,7 @@ void play(){
 #include "water_checks.inc"
 #include "blast_checks.inc"
 #include "walk_checks.inc"
+#include "lift_checks.inc"
 #include "arsenal_checks.inc"
 #include "map_menu_checks.inc"
 #include "city_checks.inc"
@@ -859,6 +860,7 @@ extern "C" void mainCRTStartup(){
    else if(opt("--map-exit"))BellQA::mapExit();
  else if(opt("--map-rail"))BellQA::mapRail();
  else if(opt("--map-walk"))WalkQA::map();
+ else if(opt("--map-lift"))LiftQA::all();
  else if(opt("--map-arms"))ArsenalQA::all();
  else if(opt("--map-menu"))MapMenuQA::all();
  else if(opt("--walk06"))WalkQA::world();

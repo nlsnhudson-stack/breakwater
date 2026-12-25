@@ -789,6 +789,7 @@ void hudPaint(float fps){
   int x=i?w*3/4:m;sprintf(line,"%s   %s door",i?"; / X":"E / X",::Doors::all[d].now?"Open":"Shut");
   quad(x-86,n+34,172,32,ink,.8f);quad(x-86,n+34,3,32,fire);text(x-68,n+56,line,18,paper,BODY,0,150);
  }
+ if(mapMode&&!replay)for(int i=0;i<=int(split);i++)if(!Lifts::riding(i)&&Lifts::facing(i?guest:user)>=0){const int x=i?w*3/4:m;sprintf(line,"%s   Lift",i?"; / X":"E / X");quad(x-86,n+34,172,32,ink,.8f);quad(x-86,n+34,3,32,fire);text(x-68,n+56,line,18,paper,BODY,0,150);}
  if(mapMode&&!replay)if(auto* a=Flight::aboard(0);a?a->walkers[0].inside&&Flight::nearDoor(*a,a->walkers[0]):Flight::doorInReach(user)){
   const bool open=a?a->door:Flight::doorPlane(Flight::doorFrom(user.eye)).door;
   sprintf(line,"E / X   %s",!open?"Open door":a?"Shut door":"Climb aboard");

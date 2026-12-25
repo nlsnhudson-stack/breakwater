@@ -514,6 +514,7 @@ void collect(Camera cam,int eye=0){
  Visibility06::resolve(eye);
  Phys::draw();
  Doors::draw(Live::simTick,[](int r){return Visibility06::StreetPages::table[pageOf(boxes[r].p)].seen==Visibility06::StreetPages::stamp;});
+ if(drawLifts)drawLifts();
  #ifdef STREET_KIT
  if(!mapMode)Streets::draw();
  #endif

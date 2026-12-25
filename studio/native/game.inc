@@ -440,6 +440,7 @@ void replayCommands(){
 }
 void travel(float,float,float,bool,bool,int who=0);
 namespace Rail {static void rideTick();}
+namespace Lifts {static void step();static bool use(int);}
 void walkMotion06(int,float,float,bool,float);
 float throttleInput,steeringInput;bool boostInput,brakeInput;
 // Milliseconds spent on movement, physics, traffic, fires and doors, then people.
@@ -471,7 +472,7 @@ void tick(){
  #ifdef TEST_NATIVE06
  Monitor06::frame.traffic+=1000*(now()-afterPhysics);
  #endif
- serviceTick();++simTick;if(merseyMode&&live)HavenLife::rideTick();if(mapMode&&live){Rail::rideTick();ShipPeople::step();}lap(4);if(mapMode)Crowd::step();lap(5);Tape::after(live);
+ serviceTick();++simTick;if(merseyMode&&live)HavenLife::rideTick();if(mapMode&&live){Rail::rideTick();ShipPeople::step();Lifts::step();}lap(4);if(mapMode)Crowd::step();lap(5);Tape::after(live);
 }
 struct Pad{U serial;unsigned short buttons;B lt,rt;short lx,ly,rx,ry;};
 #include "sony06.inc"
@@ -749,6 +750,7 @@ void joinSplit06(){
 #include "mersey_controls.inc"
 #include "london_ship_guest.inc"
 #include "map_rail_ride.inc"
+#include "lifts.inc"
 void inputGuest(float dt){
  if(!split)return;
  auto&g=guest;
@@ -782,7 +784,7 @@ void inputGuest(float dt){
   g.eye+=add*(dt*((keys[16]||pad.buttons&64)?77:15));g.eye.y=clamp(g.eye.y,-4,680);
  }
  Actors::guest=g.eye;
- if((pressed[186]||tap(16384))&&!pause&&!help)Doors::use(g);
+ if((pressed[186]||tap(16384))&&!pause&&!help&&!Lifts::use(1))Doors::use(g);
  if(!pause&&!help&&(pressed['N']||pressed['B']&&keys[17]||kitPress06(1))){
   pointCamera(guestView(),false,true);
   if(keys[17])bringDown(focusOwner);else {
@@ -878,7 +880,7 @@ void inputSample06(float dt){
  }
  if(Marine::enabled()&&!pause&&!help&&Marine::controls(dt)){consume();return;}
  if(merseyMode&&HavenLife::rideInput(dt)){consume();return;}
- if(mapMode&&!pause&&!help&&!Flight::active()&&!Marine::active()&&Rail::rideInput(dt)){consume();return;}
+ if(mapMode&&!pause&&!help&&!Flight::active()&&!Marine::active()&&(Lifts::input(dt)||Rail::rideInput(dt))){consume();return;}
  if(!streetMode&&user.mode==1&&!serviceBusy()&&tap(32768)&&londonVehicleToggle(false)){
   throttleInput=steeringInput=0;boostInput=brakeInput=false;consume();return;
  }
@@ -907,7 +909,7 @@ void inputSample06(float dt){
   }
   spot(3);scenario(5);notice("Five towers   /   Live collapse");
  }
- if((pressed['E']||tap(16384))&&!pause&&!help&&!Swim::current(0,user)&&!Flight::boardDoor(user))Doors::use(user);
+ if((pressed['E']||tap(16384))&&!pause&&!help&&!Swim::current(0,user)&&!Flight::boardDoor(user)&&!Lifts::use(0))Doors::use(user);
  if(pressed['F']||exitPad06()){
   if(user.mode==2)streetParkCar();
   if(user.mode==0){if(!groundUser(user.eye,1))notice("No safe footing");}

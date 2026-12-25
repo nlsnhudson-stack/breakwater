@@ -59,7 +59,7 @@ export function storeys(f,o,report){
   box(F,w,d,H,G,{front:front?.(level,row)??row(0),back:back?.(level,row)??row(1).filter(q=>level||q.x<xs-1),left:sides?wins([-d*.27,d*.27],Math.min(v.w,1.6),v.sill,v.h):[],right:sides?wins([-d*.27],Math.min(v.w,1.2),v.sill,v.h):[],paint,dress:(W,holes)=>skin?.(W,level,H,holes)})
   if(interior!=='Empty')recipe('interior',false,()=>{
    if(floors>1){dogleg(F.sub(st.x,0,st.z),sw,sl,H+.18,level+1<floors||hatch,level>0);const a=P.draw?st.z-.05:zc+cw;F.b(xs+.06,0,(a+d-T)/2,.12,H,d-T-a,0xe1d9c9|0x40000000)}
-   if(P.draw){P.draw(F,{x0,x1:xs,z0:T+.03,z1:d-T-.03,H,G,level,st});return}
+   if(P.draw){if(hatch&&floors>1){lift(F.sub(w/2-T-.05,0,zc-.05,3));for(const [t,z,W,c] of [['LIFT',zc-.05,1,0x35495d],['STAIRS',st.z-1.1,1.3,0x1d6b45]]){const K=F.sub(w/2-T-.04,0,z,3);K.b(0,2.55,0,W,.36,.05,c,metal);sign(K,t,0,2.63,.2,0xf6f1e2,W-.16,-.05)}}P.draw(F,{x0,x1:xs,z0:T+.03,z1:d-T-.03,H,G,level,st});return}
    const split=l=>l.map((_,i)=>x0+(xs-x0)*i/l.length)
    for(const [side,list,za,zb] of [[1,P.front??[],T+.03,zc-cw],[-1,P.back??[],zc+cw,d-T-.03]]){if(!list.length)continue
     const cuts=split(list),W=(xs-x0)/list.length,at=side>0?zc-cw:zc+cw,doors=cuts.map(x=>x+W*.5+(W>2.6?W*.22:0));stud(F,'x',at,x0,xs,H,doors,seed+level*3+side)
