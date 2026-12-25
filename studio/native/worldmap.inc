@@ -99,7 +99,7 @@ static void open(){
  }
  rails={};
  if(head.version>4){
-  rails=*(const Rails*)take(1,sizeof(Rails));if(rails.lines>16||rails.trains>16||rails.stops>200||rails.points>200000)fail("Map railway");
+  rails=*(const Rails*)take(1,sizeof(Rails));if(rails.lines>16||rails.trains>24||rails.stops>200||rails.points>200000)fail("Map railway");
   railLines=(const RailLine*)take(rails.lines,sizeof(RailLine));railPoints=(const V*)take(rails.points,sizeof(V));stops=(const Stop*)take(rails.stops,sizeof(Stop));trains=(const Train*)take(rails.trains,sizeof(Train));
   for(U i=0;i<rails.lines;i++){auto& l=railLines[i];if(l.count<3||Q(l.first)+l.count>rails.points||!(l.length>60)||!l.stops||Q(l.stop)+l.stops>rails.stops)fail("Map railway line");}
   for(U i=0;i<rails.stops;i++)if((stops[i].side!=1&&stops[i].side!=-1)||stops[i].name[23]||!(stops[i].s>=0))fail("Map railway stop");

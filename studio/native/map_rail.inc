@@ -9,7 +9,7 @@
 // door panels that are slid away, so that a door shot off stays off.
 namespace Rail {
 using namespace Cars06;
-constexpr int most=16,longest=8;
+constexpr int most=24,longest=8;
 static int slots[most][longest],count;
 static float halted[most];
 static bool mine(int role){return role<=Role;}

@@ -26,7 +26,15 @@ export function railway(m){
  for(const e of [-1,1])thing('Buffer stop',-976+e*2.1,-258,2,undefined,7.1)
  // ---- Under the centre: six stations round the middle of the city
  m.tubes=[...(m.tubes??[]),{name:'Circle line',x0:-935.625,z0:-245.625,x1:224.625,z1:340.125,r:70,deep:9,speed:17,trains:2,stations:[
-  {name:'Albion Central',x:-935.625,z:-40.5,doors:[1]},{name:'Sloane Square',x:-400.5,z:-245.625},{name:'Bank',x:-84,z:-245.625},{name:'Threadneedle',x:224.625,z:-115.5,doors:[1]},{name:'Temple',x:-84,z:340.125},{name:'Royal Park',x:-700.5,z:340.125}]}]
+  {name:'Albion Central',x:-935.625,z:-40.5,doors:[1]},{name:'Sloane Square',x:-400.5,z:-245.625},{name:'Bank',x:-84,z:-245.625},{name:'Threadneedle',x:224.625,z:-115.5,doors:[1]},{name:'Temple',x:-84,z:340.125},{name:'Royal Park',x:-700.5,z:340.125}]},
+  // Three more loops beside it, none of them crossing another: the towers and
+  // the eastern estates, the university and Priory Park, and Victoria Road.
+  {name:'Docklands line',x0:870.375,z0:-620.625,x1:1188.375,z1:612.375,r:70,deep:9,speed:20,trains:1,stations:[
+   {name:'Basin Point',x:870.375,z:-222},{name:'Eastgate',x:870.375,z:198},{name:'Weavers Fields',x:1038.75,z:612.375},{name:'Docklands',x:1188.375,z:237},{name:'Exchange',x:1188.375,z:-180}]},
+  {name:'Priory line',x0:-869.625,z0:541.875,x1:-239.625,z1:936.375,r:70,deep:9,speed:19,trains:1,stations:[
+   {name:'University',x:-869.625,z:653.25},{name:'Royal Hospital',x:-492.75,z:541.875},{name:'South Road',x:-369,z:936.375},{name:'Priory Park',x:-549,z:936.375}]},
+  {name:'Western line',x0:-1440.375,z0:-470.625,x1:-1132.875,z1:680.625,r:70,deep:9,speed:20,trains:1,stations:[
+   {name:'Western Gate',x:-1440.375,z:72.75},{name:'Canal Street',x:-1132.875,z:-306},{name:'Victoria Road',x:-1132.875,z:102},{name:'Stadium',x:-1132.875,z:566.25}]}]
  // ---- Ashworth station, at the end of Mill Road
  rect('Yard',-2280.5,-2556,-2170,-2533.6,{name:'Ashworth station',open:true,edge:'None'});rect('Square',-2280.5,-2562,-2262,-2528,{open:true,edge:'None'});mine(house('Country station',-2280.5,-2545,3,{title:'Ashworth',width:18}))
  rect('Car park',-2280.5,-2590,-2196,-2562,{name:'Station car park',edge:'Hedge'});rect('Allotments',-2262,-2532,-2198,-2502);for(const z of [-2558,-2531])thing('Planter',-2278,z,0,{seed:3});thing('Telephone box',-2279,-2560.4,3);thing('Cycle stand',-2270,-2531,0);thing('Cycle stand',-2266,-2531,0);thing('Post box',-2279,-2529.6,3)
