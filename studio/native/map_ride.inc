@@ -50,7 +50,10 @@ static float step(float dt,float y,const float* height,const float* support,floa
  impact=0;
  if(!user.grounded){
   ++air;user.vy=mx(-42.f,user.vy-fall*dt);
-  float to=y+user.vy*dt,floor=n>1?mx(sum/n,top-travel*.94f):-3.85f;
+  // In deep water a car goes down slowly, to the river bed.
+  const V low={user.eye.x,y,user.eye.z};const float in=World::under(low,1.3f),deep=World::depthAt(low);
+  if(in>0)user.vy+=(-1.9f-user.vy)*(1-expf(-4.f*in*dt));
+  float to=y+user.vy*dt,floor=n>1?mx(sum/n,top-travel*.94f):deep>0?-4.f-deep:-3.85f;
   if(user.vy<=0&&to<=floor){
    // The tyres stop and the body carries on down against the springs.
    impact=-user.vy;user.vy=0;user.grounded=true;climb=0;air=0;

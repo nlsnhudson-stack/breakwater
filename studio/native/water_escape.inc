@@ -187,6 +187,34 @@ static bool supportStroke(int seat,Swimmer& s,const WetFooting& contact,float dt
  lastFallEye06[seat]=user.eye;fallMotion06[seat]={};walkEase06[seat]=0;s={};
  return true;
 }
+// Swim up against a quay or a lock wall and keep going: hand over hand up the
+// stones, over any railing, and onto the top. Letting go drops back in.
+static bool scale(int seat,Swimmer& s,V wish,float dt){
+ V d={wish.x,0,wish.z};const float r=swimRadius;
+ if(!mapMode||s.hull||s.jumping||len(d)<.5f){s.climbing=false;return false;}
+ d=norm(d);
+ if(!s.climbing){
+  if(user.eye.y<datum()-.25f||!overlap(user.eye+d*.16f,{r,r,r}))return false;
+  bool found=false;
+  for(float far=.5f;far<1.75f&&!found;far+=.2f){
+   V q=user.eye+d*far;const float top=level({q.x,datum()+6.6f,q.z},6.4f);
+   if(top<datum()+.35f||overlap({q.x,top+.912f,q.z},{soleWidth,.866f,soleWidth}))continue;
+   const float up=(top+walkEye-user.eye.y)*.5f;if(up<=0||overlap(user.eye+V{0,up,0},{r-.02f,up,r-.02f}))continue;
+   s.ledge={q.x,top+walkEye,q.z};found=true;
+  }
+  if(!found)return false;
+  s.climbing=true;notice("Climbing out");
+ }
+ V to=s.ledge-user.eye;to.y=0;
+ if(dot(to,d)<-.1f||user.eye.y>s.ledge.y+1.7f){s.climbing=false;return false;}
+ const float go=mn(len(to),2.2f*dt);V q=user.eye+norm(to)*go;
+ if(user.eye.y<s.ledge.y+.01f||overlap(q-V{0,.76f,0},{r,.84f,r}))user.eye.y+=1.75f*dt;
+ else user.eye=q;
+ s.velocity={};s.kick=s.launch=s.stance=0;s.submerged=false;user.v=user.vy=0;user.grounded=false;fallMotion06[seat]={};
+ s.eye=lastFallEye06[seat]=user.eye;
+ to=s.ledge-user.eye;to.y=0;if(len(to)<.03f){s={};walkEase06[seat]=0;}
+ return true;
+}
 static bool stroke(int seat,float dt,V wish,bool fast,bool jump,float kick){
  auto& s=bath[seat];
  float dive=clamp(diveAxis(seat),-1,1);

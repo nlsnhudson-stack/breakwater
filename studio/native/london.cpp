@@ -690,6 +690,7 @@ void play(){
 #include "studio_view.inc"
 #include "world_checks.inc"
 #include "own_ship_checks.inc"
+#include "water_checks.inc"
 #include "blast_checks.inc"
 #include "walk_checks.inc"
 #include "arsenal_checks.inc"
@@ -824,6 +825,7 @@ extern "C" void mainCRTStartup(){
  else if(opt("--walk06"))WalkQA::world();
  else if(opt("--walk-hull"))WalkQA::hulls();
  else if(opt("--map-ships"))ShipQA::all();
+ else if(opt("--map-water"))WaterQA::all();
  else if(opt("--map-blast"))BlastQA::all();
  else if(opt("--map-shots"))BellQA::mapShots();
  else if(opt("--studio-tour")){

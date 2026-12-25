@@ -53,6 +53,8 @@ static float depthAt(V p){
  const int i=int(clamp((p.x-water.x0)/water.cell,0,float(water.w-1))),j=int(clamp((p.z-water.z0)/water.cell,0,float(water.h-1)));
  return depths[U(j)*water.w+U(i)]*.25f;
 }
+// How much of something this tall is under water, from its lowest point up.
+static float under(V low,float tall){return !wet||low.y>-4.f||depthAt(low)<=0?0.f:clamp((-4.f-low.y)/tall,0,1);}
 // Where the open sea begins, for its colour. Rivers above it stay brown.
 static float coast=1e9f;
 // The deepest water on this map, below town level.

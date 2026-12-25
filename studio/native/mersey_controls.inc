@@ -123,7 +123,8 @@ static bool wantsBoard(){
  if(j<0||station(j).y<Helm::waterline()-.17f||(thamesHere()&&!Thames::canPilot(j)))return false;
  if(thamesHere()&&afloat()&&j>=Thames::first&&user.mode==1)return false;
  if(afloat()&&ocean(j)&&(tap(32768)||ShipGuest::driving(j))){
-  if(!startBridge(j))notice("Bridge unavailable");
+  // A small open boat has no bridge to walk on: take the wheel.
+  if(!startBridge(j)){if(mapMode)board(j);else notice("Bridge unavailable");}
   return true;
  }
  board(j);return true;

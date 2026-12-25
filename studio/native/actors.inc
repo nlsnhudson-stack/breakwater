@@ -865,8 +865,11 @@ void update(float dt,V player){
     float ground=Terrain::floor(q,48,mx(floorY(q,48),Phys::floor(q,48,streetMode)));
     if(ground<a.p.y-.065f){
      damage.disabled=true;damage.drop+=15.5f*elapsed;
-     a.p.y=mx(mx(-5,ground),a.p.y-damage.drop*elapsed);
-     if(a.p.y<=-5){damage.drop=0;damage.check=false;}
+     // Pushed into deep water it sinks slowly to the bed.
+     const float deep=mapMode?World::depthAt(a.p):0,bed=deep>1?-4.f-deep:-5.f;
+     if(deep>1&&a.p.y<-4.6f)damage.drop=mn(damage.drop,1.8f);
+     a.p.y=mx(mx(bed,ground),a.p.y-damage.drop*elapsed);
+     if(a.p.y<=bed){damage.drop=0;damage.check=false;}
     }else{
      if(ground>a.p.y-.065f)a.p.y=ground;
      damage.drop=0;damage.check=false;

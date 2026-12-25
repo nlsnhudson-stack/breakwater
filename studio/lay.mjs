@@ -221,7 +221,8 @@ export function layLand(map,{soil=0x738755,edge,pads=[]}={}){
     put(x+w/2,mid+soilTop-under-thick/2,z+w/2,[w+over,thick,w+over],color,1,flat?0:poseWord(0,Math.atan(gx)),flat?0:-Math.atan(gz));return
    }}
   }
-  if(w<=1.6&&wall){const cx=x+w/2,cz=z+w/2,h=wall.d>.85?net.land(cx,cz):net.ground(cx,cz,v[4]);put(cx,h+soilTop-.45,cz,[w,.9,w],wall.d>.85?plain(cx,cz,1,true):shore.bed&~1,1);return}
+  // Fine enough at the edge that no soil shows through the face of the wall.
+  if(w<=1.6&&wall&&!(w>.8&&Math.abs(wall.d)<1.4)){if(wall.d>-.4&&wall.d<=.85)return;const cx=x+w/2,cz=z+w/2,h=wall.d>.85?net.land(cx,cz):net.ground(cx,cz,v[4]);put(cx,h+soilTop-.45,cz,[w,.9,w],wall.d>.85?plain(cx,cz,1,true):shore.bed&~1,1);return}
   const s=w/2;for(const [a,b] of [[0,0],[s,0],[0,s],[s,s]])sheet(x+a,z+b,s)
  }
  for(let i=Math.floor(B.x0/size);i<Math.ceil(B.x1/size);i++)for(let j=Math.floor(B.z0/size);j<Math.ceil(B.z1/size);j++)for(const [a,b] of [[0,0],[1,0],[0,1],[1,1]].map(([a,b])=>[a*24,b*24])){

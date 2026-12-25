@@ -42,18 +42,22 @@ Masters are kept in `library/masters`, with older versions in its `history` fold
 
 ## Maps
 
-**Map maker** draws a new town from masters. It has nothing to do with the old London: a map loads by itself.
+**Map maker** draws and changes maps made from masters. **British map** is the whole region: a city, a port, a seaside town, a market town, villages, farms, a castle, an airport, railways and a river. It opens in about a second.
 
-- **Road** is drawn square by square, 17 m a side. Bends, junctions, crossroads and dead ends join up by themselves. **Crossing** and **Bus stop** go on straight squares.
-- **Building** places a master along the road. **Fill every free plot** does a whole street from the masters you tick. **Object** places street furniture and **Vehicle** parks one at the kerb.
-- **Select** changes one copy (colours, name, front) or opens its master. Change the master and every copy on every map follows.
-- Traffic and people follow whatever roads you draw. Nothing has to be set up.
-- **Play this map** starts it. **Show it in 3D** takes a picture from above and one from the street.
-- In play, **M** lists all 28 vehicles: pick one to get in. **Z** has the weapons, vehicles and aircraft. Aircraft start in the air on the way in to the town. Each map has its own saved game.
-- **The new game.** Maps have their own start page (on foot, in a plane, in a vehicle) and four weapons of their own: machine gun, rocket launcher, explosives you plant one after another and set off together, and a sledgehammer. Keys **1** to **4** or the mouse wheel change weapon, and **G** sets off the explosives. The old tools are not on maps.
-- `node tools/make-game.mjs "First crossroads"` puts the game in `game`, a folder that runs by itself without the old towns. Run it again after changing the map, a vehicle or the engine. A changed map starts a new save.
+- **Roads** are drawn freely, from country lanes to motorways, with curves, junctions, roundabouts and slip roads. Where two meet, the junction is made for you. **Bridge** carries a road over water or another road, in seven styles.
+- **Water** draws rivers, docks, lakes and sea, with a bank, a beach or a quay wall.
+- **Building** places a master beside a road, and **Homes** builds down both sides of one: pick the kind of street, and it mixes the houses, follows the bends and lays the gardens and drives. A building can have its own colours, name, front, weathering and garden.
+- **Station** puts a halt on a straight piece of railway and starts the trains. **Crossing**, **Bus stop** and **Traffic lights** go on roads. Bus stops keep 90 m apart.
+- **Ship** places one afloat, moored or on a route, and says if it would run aground or meet another.
+- **Object** places street, garden, farm, park, beach and castle pieces, and **Vehicle** parks one. **Street furniture** dresses the roads in view with lamps, bins, benches and signs, and can take them away again.
+- **Undo** and **Redo** cover everything, on a map of any size.
+- **Play what is in view** and the 3D look build only the piece on screen, in about ten seconds. **Play this map** builds all of it: about two minutes the first time, less after that.
+- In play, **M** lists the vehicles. Maps have their own weapons: machine gun, rocket launcher, planted explosives and a sledgehammer. Keys **1** to **4** or the wheel change weapon and **G** sets off the explosives. Each map has its own saved game.
+- `node tools/make-game.mjs "British map"` puts the game in `game`, a folder that runs by itself without the old towns.
 
-Maps are kept in `maps`, with older versions in its `history` folder. A map can be 9 km across, with up to 24,999 buildings and 100 million blocks. Copies of a building share memory until one is damaged. A generated town of 59 million blocks loads in about a second and uses 1.8 GB. Maps are flat for now, with no hills or water. [LARGE-MAP-PLAN.md](LARGE-MAP-PLAN.md) sets out what a London-sized map needs.
+Maps are kept in `maps`, with older versions in its `history` folder. A map can be 9 km across, with up to 24,999 buildings and 100 million blocks.
+
+The British map is also written out as code, one file for each place, in `tools`: `british-map.mjs` calls the city, towns, villages, castle, airport and railway. Running it makes the map afresh, so **changes made to it by hand in Map maker are lost if it is run again**. To keep both, save your own copy under another name.
 
 ## Vehicles on maps
 
@@ -102,7 +106,8 @@ Bell Street keeps its own, heavier handling.
 - Anything up to about 52 degrees is a floor. As a ship rolls, its walls and then its hull become places to stand.
 - A jump keeps the speed you had. One pressed just before landing, or just after an edge, still counts.
 - Where there is no headroom you crouch, and you stand again when there is room.
-- Swimmers climb out onto stairs, sills and hull plates. Keep swimming at the edge until you are up.
+- Swimmers climb out onto stairs, sills and hull plates. Keep swimming at the edge until you are up. On a Studio map the same climbs you up a quay wall.
+- On a Studio map a car that goes into deep water sinks and its engine stops. Press **V** to get out, then **Space** to swim up.
 - Tapping jump twice quickly still switches to free flight.
 - **`--map --map-walk`** checks the streets, **`--walk06`** checks aircraft and ships, and **`--walk-hull`** checks ships only.
 

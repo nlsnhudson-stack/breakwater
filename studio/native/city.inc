@@ -16,7 +16,7 @@ extern bool mapMode;
 inline bool afloat(){return !streetMode||(mapMode&&World::wet);}
 inline bool thamesHere(){return !merseyMode&&!mapMode;}
 // A sheet of land lies tilted on its hill. Its box is only roughly where it is.
-static bool onLand(int r,V p,V h){const float e=World::topAt(r,p.x,p.z);return p.y-h.y<=e+.0002f&&p.y+h.y>=e-1.1f;}
+static bool onLand(int r,V p,V h){const float e=World::topAt(r,p.x,p.z);return p.y-h.y<=e+.0002f&&p.y+h.y>=e-mx(1.1f,boxes[r].s.y);}
 template<class F> void query(V p,V h,F fn){
  int x0=cell(p.x-h.x),z0=cellZ(p.z-h.z),x1=cell(p.x+h.x),z1=cellZ(p.z+h.z);
  for(int z=z0;z<=z1;z++)for(int x=x0;x<=x1;x++){

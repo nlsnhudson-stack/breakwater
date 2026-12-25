@@ -11,6 +11,7 @@ struct Swimmer {
  bool submerged;
  bool jumping,riding;
  float launch,kick,stance;
+ bool climbing;V ledge;
 };
 static Swimmer bath[2];
 static void reset(){bath[0]=bath[1]={};}
@@ -143,6 +144,7 @@ static bool move(int seat,float dt,V wish,bool fast,bool jump){
  s.phase+=(2.15f+s.pace*(fast?4.2f:2.65f))*dt;
  if(s.phase>M::Helm::tau)s.phase-=M::Helm::tau;
  float kick=1+.095f*sinf(s.phase*2);
+ if(scale(seat,s,wish,dt))return true;
  return stroke(seat,dt,wish,fast,jump,kick);
 }
 static bool overboard(int j){

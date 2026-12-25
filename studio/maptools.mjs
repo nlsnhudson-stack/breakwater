@@ -26,7 +26,7 @@ export function homesAlong(map,way,street='Thirties suburb',{seed=map.next,sides
  const r=roadOf(map,way),s=streets[street],n=map.buildings.length;if(!s)throw Error('There is no kind of street called '+street)
  if(typeOf(way).side!=='pavement'&&!['Country lane','Main road'].includes(way.type)||way.closed)throw Error('Homes go on streets, avenues and lanes')
  map.areas??=[];const xs=r.line.map(p=>p.x),zs=r.line.map(p=>p.z),near=[Math.min(...xs)-60,Math.min(...zs)-60,Math.max(...xs)+60,Math.max(...zs)+60]
- const e=estate(map,near);e.homes(r.w,{list:s.list.map(k=>kinds[k]).filter(k=>masterOf(k.m)),sides,seed})
+ const e=estate(map,near);e.homes(r.w,{list:s.list.map(k=>kinds[k]).filter(k=>masterOf(k.m)),sides,seed,plain:true})
  if(map.buildings.length===n)throw Error('There is no room for homes along this road. A garden and a house need about 25 metres')
  return map.buildings.length-n
 }

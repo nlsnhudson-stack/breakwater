@@ -120,7 +120,7 @@ function crane(f,{w,seed,C,title}){
  for(let i=0;i<4;i++)both(s=>D.b(s*3.1,.0,1.2+i*(d-2.4)/3,.1,.1,.1,grey,metal));D.b(0,0,1.2,w-1,.9,.9,c,metal);D.b(0,0,d-1.2,w-1,.9,.9,c,metal)
  both(s=>{for(let i=0;i<5;i++)D.b(s*(1.7-.12*i),1.5+i*2.1,1.2+i*.12,.6,2.15,.7,c,metal)});D.b(0,11.6,1.8,3,.7,.9,c,metal);for(const [z1,n] of [[-reach+4,14],[d+back-3,12]])both(s=>{for(let i=0;i<n;i++){const t=(i+.5)/n;D.b(s*1.2,11.6-t*10,1.8+(z1-1.8)*t,.14,10/n+.14,Math.abs(z1-1.8)/n+.05,grey,metal)}})
  D.b(0,1.5,d+5.4,5,3.2,7,0xe4e6e2,metal);D.b(0,4.7,d+5.4,5.3,.16,7.3,grey,metal);both(s=>{for(let i=0;i<3;i++)D.b(s*2.51,2.6,d+3+i*2.2,.05,1,1.2,lightGlass(8),pane)});const t=(title||'Breakwater').toUpperCase();both(s=>D.sub(0,0,-8,s>0?3:1).text(t,0,.32,-2.02,.85,chalk,1.1))
- const tz=-9;D.b(0,-.5,tz,3,.6,3,grey,metal);D.b(1.9,-2.6,tz+2.6,1.9,2.1,2.1,0xe4e6e2,metal);D.b(1.9,-2.5,tz+1.53,1.6,1.5,.05,lightGlass(12),pane);both(s=>D.b(1.9+s*.96,-2.3,tz+2.6,.04,1.3,1.6,lightGlass(12),pane));D.b(1.9,-.6,tz+2.6,.4,.6,.4,grey,metal)
+ const tz=8;D.b(0,-.5,tz,3,.6,3,grey,metal);D.b(1.9,-2.6,tz+2.6,1.9,2.1,2.1,0xe4e6e2,metal);D.b(1.9,-2.5,tz+1.53,1.6,1.5,.05,lightGlass(12),pane);both(s=>D.b(1.9+s*.96,-2.3,tz+2.6,.04,1.3,1.6,lightGlass(12),pane));D.b(1.9,-.6,tz+2.6,.4,.6,.4,grey,metal)
  both(s=>both(q=>D.b(s*1.6,-9,tz+q*.8,.06,8.6,.06,iron,metal)));D.b(0,-9.5,tz,5.8,.5,1.2,0xe3bd35,metal);box20(D.sub(0,-12.1,tz),6.06,seed)
  for(const z of [-reach,-6,d+back])D.b(0,1.6,z+.3,.3,.4,.3,0xd8322c,lamp);for(const z of [-20,-8,4,14])both(s=>{D.b(s*1.7,-.16,z,.6,.16,.6,ink,metal);D.b(s*1.7,-.2,z,.5,.05,.5,ember,lamp)})
 }

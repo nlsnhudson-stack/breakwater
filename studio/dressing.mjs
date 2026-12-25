@@ -130,6 +130,51 @@ export function dressStreets(map,only){
 }
 // Nothing may stand in a road. Homes there go, garden and all, and the end of
 // the row is finished off; anything bigger is moved back until it is clear.
+// Bare lawns in parks and between gardens get something to walk to: a pond, a
+// bandstand, a maze, play things, flower gardens, tables, with paths and seats.
+export function furnishGreens(map,{box}={}){
+ const net=netOf(map),land=areaIndex(map),solid=ground(16),done={big:0,middling:0,small:0,edge:0}
+ for(const b of map.buildings){const f=footprint(b);solid.add([f.x0-3,f.z0-3,f.x1+3,f.z1+3])}for(const o of map.objects){const r=roomOf(o.master,o.own,o.turn);solid.add([o.x+r[0]-1.2,o.z+r[1]-1.2,o.x+r[2]+1.2,o.z+r[3]+1.2])}
+ const thing=(master,x,z,turn=0,own)=>{const o={id:'o'+map.next++,master,x:+x.toFixed(2),z:+z.toFixed(2),turn,...(own?{own}:{})};map.objects.push(o);const r=roomOf(master,o.own,turn);solid.add([x+r[0]-.6,z+r[1]-.6,x+r[2]+.6,z+r[3]+.6])}
+ for(const v of [...land.list]){
+  const s=size(v.a);if(v.a.plot||!['Park','Gardens','Playing field'].includes(v.a.use)||s<500||s>90000||/Castle|Tournament|Wood/i.test(v.a.name??'')||(v.a.pitch??19)<10||box&&!(v.x0<box[2]&&v.x1>box[0]&&v.z0<box[3]&&v.z1>box[1]))continue
+  const q=2,nx=Math.ceil((v.x1-v.x0)/q),nz=Math.ceil((v.z1-v.z0)/q),open=(x,z,gap=2)=>land.at(x,z)===v&&!net.near(x,z,30).some(o=>o.d<o.r.t.band+gap)&&(!net.water||net.water.dry(x,z,4,0))&&!solid.hit([x-1,z-1,x+1,z+1])
+  if(v.a.use==='Playing field'){
+   // Round a pitch: seats, bins and lights along the edge.
+   const p=v.a.pts;let k=hash(Math.round(v.x0+v.z0))>>>3;for(let i=0;i<p.length;i++){const a=p[i],b=p[(i+1)%p.length],l=Math.hypot(b.x-a.x,b.z-a.z),tx=(b.x-a.x)/l,tz=(b.z-a.z)/l;for(let u=9;u<l-6;u+=19){k++;for(const s of [1,-1]){const x=a.x+tx*u-tz*s*1.9,z=a.z+tz*u+tx*s*1.9;if(!open(x,z,1.4))continue;const n=['Street bench','Litter bin','Avenue lamp','Street bench','Notice board'][k%5];thing(n,x,z,toward(-tz*s,tx*s));done.edge++;break}}}
+   continue}
+  const grid=new Uint8Array(nx*nz);for(let j=0;j<nz;j++)for(let i=0;i<nx;i++)grid[j*nx+i]=open(v.x0+(i+.5)*q,v.z0+(j+.5)*q)?1:0
+  const l=clearings(grid,nx,nz,q,v.x0,v.z0,{least:12,most:44,count:16});let n=0;for(const [a,b,c,d] of l){
+   const W=c-a,H=d-b,x=(a+c)/2,z=(b+d)/2,k=hash(Math.round(a*3+b*7))>>>2,low=Math.min(W,H),flat=W>=H,at=(u,w)=>flat?[x+u,z+w]:[x+w,z+u],turn=t=>flat?t:(t+1)&3,L=Math.max(W,H),park=v.a.use==='Park';n++
+   // Big parks keep some open lawn.
+   if(s>9000&&n%4===0)continue
+   const path=(u0,w0,u1,w1)=>{const [p,r]=at(u0,w0),[t,m]=at(u1,w1);addArea(map,'Path',[{x:Math.min(p,t),z:Math.min(r,m)},{x:Math.max(p,t),z:Math.min(r,m)},{x:Math.max(p,t),z:Math.max(r,m)},{x:Math.min(p,t),z:Math.max(r,m)}],{edge:'None'})},put=(m,u,w,t=0,own)=>thing(m,...at(u,w),turn(t),own),seat=(u,w,t)=>put('Street bench',u,w,t),beds=(u,w,i)=>put('Flower bed',u,w,0,{seed:(k+i)%5+1})
+   if(low>=26){done.big++;const kind=(k+n)%6
+    if(kind===0){put('Duck pond',0,0,0,{size:+Math.min(1.4,low/19).toFixed(1)});put('Ducks',2,1);put('Ducks',-2,-1,1,{seed:3});for(const e of [-1,1]){seat(e*(L/2-3),0,e>0?1:3);put('Weeping willow',e*(L/2-4.5),e*(low/2-4))}put('Litter bin',L/2-3,2.4)}
+    else if(kind===1){path(-L/2+1,-1.3,L/2-1,1.3);path(-1.3,-low/2+1,1.3,low/2-1);put('Bandstand',0,0);for(const e of [-1,1])for(const w of [-1,1]){seat(e*6,w*6.5,w>0?0:2);beds(e*(L/2-4),w*3,e+w+2);put('Cherry',e*(L/2-5),w*(low/2-4))}}
+    else if(kind===2){put('Hedge maze',0,0,0,{size:9});for(const e of [-1,1]){seat(e*(L/2-2.5),2,e>0?1:3);put('Bush',e*(L/2-3),-4,0,{seed:2})}put('Notice board',3,low/2-2,0,{title:'Hedge maze'})}
+    else if(kind===3){for(const [m,u,w] of [['Swings',-7,-5],['Climbing frame',1,-5],['Slide',8,-4.5],['Seesaw',-7,3],['Roundabout',0,3.5],['Sandpit',7.5,4],['Climbing net',-1,9]])put(m,u,w);for(const e of [-1,1]){seat(e*4,low/2-1.5,2);seat(e*(L/2-2),0,e>0?1:3)}put('Litter bin',0,low/2-1.5)}
+    else if(kind===4){path(-L/2+1,-1.3,L/2-1,1.3);path(-1.3,-low/2+1,1.3,low/2-1);put(['Fountain','Statue','Sculpture'][k%3],0,0,0,k%3?{seed:k%7+1}:undefined);for(const e of [-1,1])for(const w of [-1,1]){for(let i=0;i<3;i++)beds(e*(4+i*4),w*3,i+e+2);seat(e*5.5,w*5.2,w>0?0:2);put(['Topiary','Cherry'][k&1],e*(L/2-3.5),w*4.5,0,k&1?undefined:{seed:3})}}
+    else{put('Bowling green',0,0,0,{w:20,l:20});for(const e of [-1,1]){seat(e*5,12.2,2);seat(e*5,-12.2,0)}put('Garden shed',L/2-3,-low/2+3);put('Litter bin',0,12.2)}
+   }else if(low>=16){done.middling++;const kind=(k+n)%6
+    if(kind===0){for(let i=-1;i<2;i++){put('Picnic table',i*5,-2,i&1);put('Picnic table',i*5+2.5,3)}put('Litter bin',0,.5);put('Cherry',-L/2+3,low/2-3);put('Barbecue',L/2-2.5,-low/2+2.5)}
+    else if(kind===1&&park){put('Outdoor gym',0,0);seat(-3,low/2-1.5,2);put('Litter bin',2,low/2-1.5)}
+    else if(kind===2){put('Pergola',0,-3);seat(0,-3.2,0);for(let i=-1;i<2;i++){beds(i*4,2,i+1);beds(i*4,5,i+3)}put('Bird bath',0,-.2);put('Bush',L/2-2.5,-low/2+2.5)}
+    else if(kind===3){for(const e of [-1,1]){put('Chess table',e*3,0);put('Planter',e*7,0,0,{seed:k%5+1});seat(e*4,4,0)}put('Drinking fountain',0,-3.5);put('Silver birch',-L/2+3,-low/2+3)}
+    else if(kind===4){put('Swings',-4,-2);put('Slide',2.5,-1);put('Seesaw',0,4);seat(-4,low/2-1.4,2);put('Litter bin',-1.6,low/2-1.4)}
+    else{path(-L/2+.8,-1,L/2-.8,1);for(let u=-L/2+3,i=0;u<L/2-2;u+=4.4,i++){beds(u,2,i);if(i%2)seat(u,-1.9,2);else beds(u,-2.2,i+2);if(i%3===1)put('Cherry',u,5)}}
+   }else{done.small++;for(let u=-L/2+2.5,i=0;u<L/2-2;u+=5,i++){const m=['Flower bed','Cherry','Street bench','Bush','Raised beds','Apple tree','Rockery'][(k+i)%7];put(m,u,(i%2?1:-1)*Math.min(2,low/8),0,/bench|Cherry|Apple/.test(m)?undefined:{seed:(k+i)%3+1})}}
+  }}
+ return done
+}
+// Two of the same thing in one spot become one, and bus stops and shelters turn
+// to face the road they stand by.
+export function tidy(map){
+ const net=netOf(map),seen=new Set(),F=[[0,1],[1,0],[0,-1],[-1,0]];let twins=0,turned=0
+ map.objects=map.objects.filter(o=>{const k=[o.master,o.x.toFixed(1),o.z.toFixed(1),o.y??''].join();if(seen.has(k)){twins++;return false}seen.add(k);return true})
+ for(const o of map.objects)if(o.master==='Bus shelter'||o.master==='Bus stop'){const at=t=>{const v=net.look(o.x+F[t][0]*3,o.z+F[t][1]*3);return v.top?v.d:99},b=(o.turn+2)&3;if(at(b)<at(o.turn)-1){o.turn=b;turned++}}
+ return {twins,turned}
+}
 export function clearRoads(map){
  const net=netOf(map),over=(x,z)=>Math.min(9,...net.near(x,z,30).filter(o=>!onDeck(o)).map(o=>o.d-o.r.t.band)),worst=f=>{let m=9;for(let i=0;i<=6;i++)for(let j=0;j<=6;j++)m=Math.min(m,over(f.x0+(f.x1-f.x0)*i/6,f.z0+(f.z1-f.z0)*j/6));return m},gone=new Set(),moved=[]
  for(const b of map.buildings){if(worst(footprint(b))>-.9)continue

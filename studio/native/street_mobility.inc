@@ -140,6 +140,10 @@ void streetVehicleToggle(){
    if(y<q.y-2.5f||y>q.y-.34f||overlap({q.x,y+.91f,q.z},{.273f,.86f,.273f}))continue;
    user={{q.x,y+1.692f,q.z},user.yaw,-.13f,0,0,1,true};return;
   }
+  // Out of a sunk car the driver swims.
+  if(mapMode&&World::under(user.eye-V{0,1.13f,0},1.3f)>.3f){
+   for(int j=0;j<5;j++){V q=user.eye+(j<4?r*(j%2?-w:w)+f*(j>=2?.95f:0.f):V{0,1.9f,0});if(overlap(q,{.25f,.25f,.25f}))continue;user={q,user.yaw,0,0,0,1,false};return;}
+  }
   user.mode=0;user.eye.y+=2;return;
  }
  auto& a=Flight::plane;

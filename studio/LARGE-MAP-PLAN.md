@@ -1,121 +1,79 @@
-# Building the big map: what Studio needs
+# The British map: where it stands
 
-The goal is one new map about the size of old London, made entirely from Studio
-masters, with the new weapons, vehicles, aircraft, ships and graphics in it.
-When it is ready the old maps go. Until then they stay as they are and get no
-new work.
+The big map is built. It is made only from Studio masters, with the new
+weapons, vehicles, aircraft, ships and graphics in it. London, Kingshaven,
+Skipton and Bell Street are still there, get no new work, and are removed only
+when the owner says so.
 
-## Where we are
+## What is on it
 
-**Stage 1 is done.** Measured on 24 December 2026, on this computer, with a
-generated 9 km town of 59 million blocks.
+About 8 by 7 km, and 52 million blocks.
 
-| | 1920 x 1080 | 3840 x 2160 |
+- **The city:** towers, shops with high street names, offices, a town hall, a
+  museum, police, fire and hospital buildings, a rail terminus, a bus station,
+  an underground railway, a stadium, parks and squares.
+- **Around it:** housing estates with mixed houses on curving roads, each with
+  gardens, drives and fences.
+- **Towns and villages:** a market town, a seaside town with a beach and a pier,
+  smaller villages, farms, fields and woods.
+- **The coast and river:** a port with cranes and container ships, a river with
+  bridges that ships pass through, quays, docks and a lighthouse.
+- **The castle:** a great tower, gatehouse, great hall, chapel, state apartments,
+  kitchens and stables on its own hill.
+- **The airport:** jets that take off and land, and planes to fly.
+- **Ships:** a cruise liner, a container ship, two trawlers, two motor boats and
+  a ferry, all drawn in the ship designer, with rooms, machinery and people.
+
+| | |
+|---|---|
+| Buildings | 6,621, from 77 kinds |
+| Objects, from bins to trees | 77,000, from 189 kinds |
+| Roads and railways | 233 |
+| Ships | 34 |
+| Game file | 825 MB |
+
+## How fast it runs
+
+Average frames a second, measured on this computer.
+
+| | 1280 x 720 | 3840 x 2160 |
 |---|---|---|
-| On foot | 112 frames a second | 75 |
-| Driving | 165 | 103 |
-| Flying at 60 m | 73 | 69 |
-| Flying at 250 m | 190 | 131 |
-| Flying at 900 m | 747 | 448 |
+| On foot | 150 | 89 |
+| Driving | 191 | 116 |
+| Flying at 60 m | 95 | 93 |
+| Flying at 250 m | 106 | 89 |
+| Flying at 900 m | 139 | 104 |
 
-- Loading takes about 1 second.
-- Memory in use peaks at 1.8 GB. Windows sets aside 4.8 GB.
-- Damage 4.6 km apart is kept, and comes back the same from a saved game.
-- These are averages. The slowest 1 frame in 100 takes about 40 ms on foot and
-  flying low, so short hitches remain. That is the next speed job, once there is
-  a real district to measure.
+The slowest frames on foot take about 27 ms, and the first view after jumping
+to a far place takes up to 40 ms.
 
-What is still missing is in Studio: the drawing tools are slow and basic, every
-road is one width on a square grid, and there is no water, hills or bridges.
+## How it is made
 
-## The plan
+- Every place is designed by hand in its own file in `tools`. Nothing fills in
+  a district by itself, because that looks the same everywhere.
+- `node tools/british-map.mjs` makes the map afresh, so it replaces changes made
+  in the Map maker. Change either the code or the drawn map, not both.
+- `node tools/make-game.mjs "British map"` makes the game in `game`.
 
-Each stage ends with something you can play. Later stages rely on earlier ones,
-except where noted.
+## Checks
 
-### Stage 1. Make room for a big map (done)
+- `node --test tests/*.test.mjs` tests Studio. `tests/region.test.mjs` tests the
+  whole map: nothing overlapping, doubled, facing the wrong way or in the road.
+- The engine has its own checks, run as `--map` with one of these:
+  `--map-check`, `--map-sight`, `--map-city`, `--map-water`, `--map-ships`,
+  `--map-air`, `--map-rail`, `--map-drive`, `--map-menu` and `--map-blast`.
+- `--map-cars`, `--map-made`, `--map-arms` and `--map-walk` need a plain straight
+  street at the start, so run those on **First crossroads**.
 
-- Copies of a building share one set of blocks until one is damaged.
-- Ground is laid as large sheets.
-- Limits are now 9 km across, 24,999 buildings and 100 million blocks.
-- Buildings and streets hidden behind others are not drawn. Detail is unchanged.
+## Known limits
 
-### Stage 2. Build streets by hand, faster
+- The liner rolls about 30 degrees late in a sinking before it goes down.
+- Cutting into a ship can take 10 to 15 ms for one frame.
+- At most eight ship designs can be on one map. Seven are used.
+- The map looks best at walking height. From far up, distant towns are simpler.
 
-No automatic filling. A map that fills itself in looks the same everywhere, so
-every street is designed by a person. Studio's job is to take the slow parts out
-of that.
+## What could come next
 
-- **Trace a real place.** Lay a street plan or photo under the map and draw over
-  it, so roads and plots come out as uneven as real ones.
-- **Real road shapes.** Wide roads, dual carriageways, curves and roundabouts.
-  Today every road is one width and runs along a square grid.
-- **Build along a street.** Pick each building in turn and it snaps to its
-  neighbour. Undo, copy, turn and mirror for anything placed.
-- **One-off touches.** Give a single building its own sign, extension, garden,
-  boarded windows or missing wall, without changing its master.
-- **Special places.** Mark the spots that make an area memorable, such as a
-  market, a building site or an estate courtyard, and design those first.
-- **Sameness check.** Studio points out where the same building or front is
-  repeated too close together.
-
-**Done when** two streets built this way look like different parts of a city.
-
-### Stage 3. Water, bridges and ships
-
-- Paint rivers, docks and sea, with banks and quay walls.
-- Bridges that carry traffic and can be destroyed.
-- The existing ships, sailing and sinking on the new map, with moorings and
-  routes. They currently only know the old maps' water.
-- "Start on a ship" added to the menu. It is one more row in the menu's list.
-
-### Stage 4. Shape and variety
-
-- Gentle hills and slopes, with roads and buildings that sit properly on them.
-- Railway lines and stations, and an airfield so planes can land and take off.
-- Parks, railings, car parks and yards to fill the gaps between buildings.
-
-Hills affect roads, ground and water, so settle whether we want them before
-Stage 3 starts. A flat map is simpler and faster to finish.
-
-### Stage 5. More buildings
-
-This can run alongside every other stage. There are 10 building masters now. A
-city needs about 25 to 30 so it does not look repeated:
-
-- a school, church, hospital, police and fire station, supermarket, warehouse,
-  factory, petrol station, hotel, cinema, station, modern flats and glass offices
-- 5 to 8 landmarks, each built once
-- more fronts for each existing master, sharing the same interior
-
-Each needs a block budget. The test town averages about 6,000 blocks for each
-building, street included, and that is what the estimate above depends on.
-
-### Stage 6. Build the real map
-
-Lay out the river and main roads, then districts, then landmarks, then details.
-Play each district as it is finished. Add things to do, such as targets to
-demolish, once there is enough town for them.
-
-### Stage 7. Retire the old maps
-
-Only when you say so. List what the new game still borrows from them, move it
-across, keep a tagged copy on GitHub, then remove London, Kingshaven, Skipton
-and Bell Street with their weapons and menus.
-
-## Decisions for you
-
-1. **Flat or hilly?** Recommended: flat with raised banks and bridges first, and
-   hills later if you miss them.
-2. **Real London or our own city?** Recommended: our own city that feels like
-   London, with a river and a few landmarks. Copying real streets is slower and
-   gives less freedom.
-3. **How big to begin with?** Recommended: finish one 1 km district to a high
-   standard before drawing the other 80 square kilometres.
-
-## Known problems to fix on the way
-
-- A lorry driven into a house still stops dead after about 9 metres, when it
-  should push through.
-- The horizon is a painted skyline with bare grass in front of it. It will need
-  replacing with real outskirts.
+1. Things to do: targets to demolish, deliveries, getaways.
+2. Retiring the old maps. List what the game still borrows from them, move it
+   across, keep a tagged copy on GitHub, then remove them.

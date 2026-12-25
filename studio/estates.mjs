@@ -14,10 +14,13 @@ import {housePlot} from './plots.mjs'
 const faces=[[0,1],[1,0],[0,-1],[-1,0]],edges=['Brick wall','Hedge','Picket fence','Brick wall','Hedge','Railings','None']
 export const kinds={
  semi:{m:'Interwar semi',n:2,drive:3.4,front:5,back:14,schemes:[27,1,16,26,14,9]},villa:{m:'Edwardian villa',n:1,drive:4,front:6.5,back:17,schemes:[26,4,32,7,15,21]},villas:{m:'Edwardian villa',n:2,drive:3.6,front:5.5,back:15,schemes:[26,4,32,7]},
- modern:{m:'Modern house',n:1,drive:3.5,front:5,back:11,schemes:[27,25,33,1,17,21]},starter:{m:'Modern terrace',n:3,front:4.2,back:9,schemes:[33,27,25,1]},bungalow:{m:'Bungalow',n:1,drive:3.6,front:6,back:12,schemes:[32,17,27,9]},
- terrace:{m:'Victorian terrace',n:6,front:1.8,back:9,edge:['Brick wall','Railings'],schemes:[21,25,8,15,26,1]},council:{m:'Council flats',n:2,front:5,back:9,edge:['None','Hedge'],schemes:[8,19,30],own:{floors:3}},rows:{m:'Modern terrace',n:4,front:3.4,back:9,edge:['None','Hedge','Picket fence'],schemes:[8,19,33,17]},
+ modern:{m:'Modern house',n:1,drive:3.5,front:5,back:11,schemes:[27,25,33,1,17,21]},starter:{m:'Modern terrace',n:3,front:4.2,back:9,schemes:[33,27,25,1,17,14]},bungalow:{m:'Bungalow',n:1,drive:3.6,front:6,back:12,schemes:[32,17,27,9]},
+ terrace:{m:'Victorian terrace',n:6,front:1.8,back:9,edge:['Brick wall','Railings'],schemes:[21,25,8,15,26,1]},council:{m:'Council flats',n:2,front:5,back:9,edge:['None','Hedge'],schemes:[8,19,30,17,25,4,21],own:{floors:3}},rows:{m:'Modern terrace',n:4,front:3.4,back:9,edge:['None','Hedge','Picket fence'],schemes:[8,19,33,17,27,25,1,14]},
  cottages:{m:'Cottage',n:3,front:3,back:11,edge:['Stone wall','Picket fence'],schemes:[9,14,33]},town:{m:'Georgian townhouse',n:5,front:1.6,back:11,edge:['Railings'],schemes:[9,10,5,21],own:{floors:3}}
 }
+// What else is found on a road of each kind: plots sold off, gaps filled later.
+const among={'Interwar semi':[kinds.bungalow,kinds.villas,kinds.modern],'Modern house':[kinds.starter,kinds.semi,kinds.bungalow],'Modern terrace':[kinds.modern,kinds.semi],Bungalow:[kinds.semi,kinds.modern],'Edwardian villa':[kinds.semi,kinds.modern,kinds.town],'Victorian terrace':[kinds.rows,kinds.villas],'Council flats':[kinds.rows,kinds.bungalow],'Georgian townhouse':[kinds.villas]}
+const other=(kind,k,seed)=>{const l=among[kind.m]?.filter(k=>masterOf(k.m)),h=hash(seed*71+k*29);return !l?.length||kind.front===0||h%(kind.n>3?6:3)?kind:l[(h>>>5)%l.length]}
 export function estate(map,[x0,z0,x1,z1]=[-1e5,-1e5,1e5,1e5]){
  const net=netOf(map),taken=[],kept=[],hit=(a,b)=>a[0]<b[2]&&a[2]>b[0]&&a[1]<b[3]&&a[3]>b[1]
  const near=(x,z,r=60)=>x>x0-r&&x<x1+r&&z>z0-r&&z<z1+r
@@ -40,10 +43,10 @@ export function estate(map,[x0,z0,x1,z1]=[-1e5,-1e5,1e5,1e5]){
  const e={net,taken,kept,count:0,
   // Land that is spoken for: a green, a church, a row of garages.
   keep(pts){kept.push(pts.map(([x,z])=>({x,z})));return e},box(a,b,c,d){taken.push([Math.min(a,c),Math.min(b,d),Math.max(a,c),Math.max(b,d)]);return e},
-  homes(name,{list=[kinds.semi],sides=[-1,1],from=0,to=1e9,seed=1,order}={}){
+  homes(name,{list=[kinds.semi],sides=[-1,1],from=0,to=1e9,seed=1,order,plain}={}){
    for(const r of road(name))for(const side of sides){let s=Math.max(from,2),k=hash(seed*31+side)%97;const end=Math.min(to,r.length-2)
     while(s<end){
-     const kind=list[(order?order[k%order.length]:hash(seed*131+k*17))%list.length],half=((kind.w??widthOf({master:kind.m,own:kind.own??{}}))*kind.n+(kind.drive??0)*(kind.n===1?1:2)+(kind.n===1?1.6:0))/2
+     const first=list[(order?order[k%order.length]:hash(seed*131+k*17))%list.length],kind=order||plain?first:other(first,k,seed),half=((kind.w??widthOf({master:kind.m,own:kind.own??{}}))*kind.n+(kind.drive??0)*(kind.n===1?1:2)+(kind.n===1?1.6:0))/2
      let put=null,use=kind;for(let c=s+half*.9;c<Math.min(end,s+half*.9+3.1);c+=.5){put=fit(r,c,side,kind,k);if(put){s=c;break}}
      // A shorter row where a long one will not go round the bend.
      if(!put&&kind.n>1)for(let n=kind.n-1;n>0&&!put;n--){const h=half*n/kind.n;for(let c=s+h*.9;c<s+h*.9+3.1;c+=.5){put=fit(r,c,side,{...kind,n},k);if(put){use={...kind,n};s=c;break}}}

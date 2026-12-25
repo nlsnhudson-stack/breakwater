@@ -348,7 +348,7 @@ void save(){
  if(ok)ok=Save06::appendFooter(tmp);
  if(ok)ok=Save06::install(tmp,bin,bak);
  if(ok)logline("SAVE tag=BWC8 edits=%d tick=%d fire=%d crc=footer backup=kept",numEdits,simTick,Fire06::nCells);
- notice(!ok?"Save unavailable":merseyMode?"Saved Kingshaven":skiptonMode?"Saved Skipton":streetMode?"Saved Bell Street":"Saved London damage and player");
+ notice(!ok?"Save unavailable":mapMode?"Game saved":merseyMode?"Saved Kingshaven":skiptonMode?"Saved Skipton":streetMode?"Saved Bell Street":"Saved London damage and player");
 }
 void replayStart(bool load,bool fast){
  if(replay)return;
@@ -467,6 +467,8 @@ void travel(float dt,float fwd,float side,bool boost,bool jump,int who){
  if(dt<=0)return;
  float h=user.mode==1?1.68f:1.12f;
  V dir=forward(user.yaw),right={-dir.z,0,dir.x};
+ // Water stops a car, and its engine once the bonnet is under.
+ if(user.mode==2&&mapMode){const float in=World::under(user.eye-V{0,1.13f,0},1.3f);if(in>0){user.v*=expf(-2.2f*in*dt);if(in>.6f){if(fwd&&simTick%300==0)notice("Engine flooded    /    V   Get out");fwd=side=0;boost=jump=false;}}}
  if(user.mode==0){
   V d=forward(user.yaw,user.pitch)*fwd+right*side+V{0,float(keys['E']-keys['Q']+!!(pad.buttons&512)-!!(pad.buttons&256)),0};
   user.eye+=d*(dt*(boost?77:15));user.eye.y=clamp(user.eye.y,mapMode?-30.f:merseyMode?-9.f:-4.f,680);return;
