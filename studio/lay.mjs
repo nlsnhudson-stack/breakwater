@@ -9,7 +9,7 @@ import {areaIndex,layAreas,uses,farm,soilOf} from './areas.mjs'
 import {boundaries} from './plants.mjs'
 import {layWater,colours as shore} from './water.mjs'
 import {layDeck} from './bridges.mjs'
-import {layRail,layTubes,tubeHoles} from './railway.mjs'
+import {layRail,layTubes,tubeHoles,tubeLandings} from './railway.mjs'
 export const chunk=48,soilTop=.11
 const hyp=Math.hypot,white=0xe1ded0,yellow=0xe2b547,tarmac=0x53575c,paving=0xb5afa4,kerbstone=0xa6a49d
 export const surfaces={asphalt:[tarmac,2],gravel:[0x9a8d76,1],ballast:[0x857f76,0]}
@@ -23,9 +23,19 @@ export function layLand(map,{soil=0x738755,edge,pads=[]}={}){
   const i=Math.floor(x/chunk),j=Math.floor(z/chunk),k=i+','+j;let c=chunks.get(k);if(!c)chunks.set(k,c={i,j,x:(i+.5)*chunk,z:(j+.5)*chunk,blocks:[]})
   c.blocks.push({p:[x-c.x,y,z-c.z],s,rgb:color,mat,pose,lean,land})
  }
+ // The stairs down to the Underground stay open: a road, kerb or pavement laid
+ // across one is cut finer and finer, and the pieces over the hole left out.
+ const holes=tubeHoles(map);net.holes=holes;let roads=true
+ const inHole=(x,z,r=0)=>holes.some(h=>x>h.x0-r&&x<h.x1+r&&z>h.z0-r&&z<h.z1+r)
  // A strip from one point to another: `top` is its upper face.
  const strip=(ax,ay,az,bx,by,bz,w,thick,color,mat,over=0,land=true)=>{
   const dx=bx-ax,dz=bz-az,run=hyp(dx,dz),l=hyp(run,by-ay);if(l<.02)return
+  if(roads&&holes.length){const L=run/2+over/2,tx=dx/(run||1),tz=dz/(run||1),ex=Math.abs(tx)*L+Math.abs(tz)*w/2,ez=Math.abs(tz)*L+Math.abs(tx)*w/2,cx=(ax+bx)/2,cz=(az+bz)/2
+   if(holes.some(h=>cx+ex>h.x0&&cx-ex<h.x1&&cz+ez>h.z0&&cz-ez<h.z1)){
+    if(Math.max(run,w)<.4)return
+    if(run>=w){const my=(ay+by)/2;strip(ax,ay,az,cx,my,cz,w,thick,color,mat,over/2,land);strip(cx,my,cz,bx,by,bz,w,thick,color,mat,over/2,land)}
+    else for(const e of [-1,1])strip(ax-tz*e*w/4,ay,az+tx*e*w/4,bx-tz*e*w/4,by,bz+tx*e*w/4,w/2,thick,color,mat,over,land)
+    return}}
   put((ax+bx)/2,(ay+by)/2-thick/2,(az+bz)/2,[l+over,thick,w],color,mat,poseWord(Math.atan2(-dz,dx),Math.atan2(by-ay,run),UNTOUCHED),0,land)
  }
  const solid=(x0,x1,z0,z1,top,thick=.4,mat=2)=>put((x0+x1)/2,top-thick/2,(z0+z1)/2,[x1-x0,thick,z1-z0],0x808080,mat,poseWord(0,0,UNSEEN))
@@ -174,9 +184,10 @@ export function layLand(map,{soil=0x738755,edge,pads=[]}={}){
  }
 
  // ---- Tracks, platforms and tunnels
- const railThings=[],railThing=(master,x,y,z,turn=0,own)=>railThings.push({master,x,y,z,turn,own}),holes=tubeHoles(map);net.holes=holes
+ roads=false
+ const railThings=[],railThing=(master,x,y,z,turn=0,own)=>railThings.push({master,x,y,z,turn,own}),landings=tubeLandings(map)
  layRail({net,strip,put,solid,poseWord,UNTOUCHED,stations,walks:decksWalks,thing:railThing});layTubes({map,strip,put,solid,poseWord,UNTOUCHED,ground:(x,z)=>net.ground(x,z),walks:decksWalks,thing:railThing})
- for(let i=furniture.length;i--;)if(net.near(furniture[i].x,furniture[i].z,12).some(o=>o.r.t.marks==='rail'&&o.d<1.5))furniture.splice(i,1)
+ for(let i=furniture.length;i--;)if(net.near(furniture[i].x,furniture[i].z,12).some(o=>o.r.t.marks==='rail'&&o.d<1.5)||landings.some(l=>furniture[i].x>l.x0-.4&&furniture[i].x<l.x1+.4&&furniture[i].z>l.z0-.4&&furniture[i].z<l.z1+.4))furniture.splice(i,1)
 
  // ---- The ground
  const B=edge??extent(net),size=chunk,open=(x,z)=>{const v=look(x,z);return v.d-(v.top?.r.t.band??0)}
@@ -240,7 +251,7 @@ export function layLand(map,{soil=0x738755,edge,pads=[]}={}){
    if(blocks.length)lines.push({name:kind,blocks,x:c.x,y:c.y,z:c.z})}})
  things.push(...banks.filter(b=>!pads.some(p=>b.x>p.x0-3&&b.x<p.x1+3&&b.z>p.z0-3&&b.z<p.z1+3)))
  // What you stand on beside and on the road, in half metre squares joined up.
- const q=.5,floor=new Map(),mark=(x,z)=>{const i=Math.floor(x/q),j=Math.floor(z/q),k=i*262144+j;if(floor.has(k))return;const v=look((i+.5)*q,(j+.5)*q);if(!v.top){floor.set(k,null);return}
+ const q=.5,floor=new Map(),mark=(x,z)=>{const i=Math.floor(x/q),j=Math.floor(z/q),k=i*262144+j;if(floor.has(k))return;const v=look((i+.5)*q,(j+.5)*q);if(!v.top||inHole((i+.5)*q,(j+.5)*q,.24)){floor.set(k,null);return}
   const band=v.top.r.t.band;floor.set(k,v.d>band+.5?null:{i,j,y:v.y+(v.d<=.08?0:v.top.r.t.side==='pavement'?.14:.1)})}
  for(const r of net.roads)for(let s=-4;s<=r.length+4;s+=.33){if(r.w.closed&&(s<0||s>r.length)||!level(r,s))continue;const c=clamp(s,0,r.length),p=along(r,c),w=r.t.half+r.t.band+.6;p.x+=p.tx*(s-c);p.z+=p.tz*(s-c);for(let o=-w;o<=w;o+=.33)mark(p.x+p.tz*o,p.z-p.tx*o)}
  for(const g of segs){const n=Math.ceil(g.l/.33);for(let k=0;k<=n;k++)for(let o=-2.4;o<g.r.t.band+.6;o+=.33)mark(g.a.x+(g.b.x-g.a.x)*k/n+g.nx*o,g.a.z+(g.b.z-g.a.z)*k/n+g.nz*o)}

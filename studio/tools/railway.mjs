@@ -69,6 +69,11 @@ export function railway(m){
  homes(3,e,dz+24,2166,['Victorian terrace'],{front:1.8,back:12,frontEdge:'Railings',seed:61});rect('Allotments',e+26,dz+30,e+70,2166);rect('Park',-1160,2211,-820,2263,{pitch:15,edge:'None',name:'Dockside'});rect('Path',-1002,2222,-998,2326,{edge:'None',open:true})
  return {keep}
 }
+// Anything put out since on the paving round a way down goes again.
+export function clearStairs(m){
+ const land=tubeLandings(m),on=(x,z,r)=>land.some(l=>x>l.x0-r&&x<l.x1+r&&z>l.z0-r&&z<l.z1+r),n=m.objects.length
+ m.objects=m.objects.filter(o=>o.y!==undefined||!on(o.x,o.z,/tree|Cherry|birch|Oak|Lime|Poplar|Willow|shelter/i.test(o.master)?1.6:.6));m.spots=(m.spots??[]).filter(s=>!on(s.x,s.z,2.4));m.cars=m.cars.filter(s=>!on(s.x,s.z,2.4));return n-m.objects.length
+}
 // Whatever stands where the line or a way down to it has to be is taken away.
 export function clearRail(m,{keep}){
  const net=netOf(m),rail=net.roads.filter(isRail),wide=o=>(o.r.halts?.some(h=>o.s>h.a-1&&o.s<h.b+1)?Math.max(...o.r.halts.map(h=>o.s>h.a-1&&o.s<h.b+1?h.half:0)):o.r.t.half+.6),gap=(x,z)=>{let d=99;for(const o of net.near(x,z,30))if(rail.includes(o.r))d=Math.min(d,o.dist-wide(o));return d},land=tubeLandings(m),inland=(x,z,r=0)=>land.some(l=>x>l.x0-r&&x<l.x1+r&&z>l.z0-r&&z<l.z1+r)
