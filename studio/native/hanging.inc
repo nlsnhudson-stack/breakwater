@@ -106,7 +106,7 @@ static int drop(){
  return n;
 }
 static void fall(){
- if(!drop())return;
+ const int going=drop();if(!going)return;
  auto& a=owners[owner-firstOwner];const int first=a.first;const V point=a.point;
  V middle{};float bulk=0;int low=levels;
  for(int i=0;i<items.n;i++)if(lost(items[i])){auto& q=items[i];middle+=q.p*(q.bulk+1e-5f);bulk+=q.bulk+1e-5f;low=mn(low,int(boxes[q.row].group%100));}
@@ -119,7 +119,10 @@ static void fall(){
   topple(q.row,id<0?boxes[q.row].p:q.p,id<0?boxes[q.row].s*.5f:q.h,id,mix(q.row*211u+i*37u));++loosened;
  }
  heaped();a.first=first;a.point=point;
- invalidate();updateCounts();
+ // Contacts pass over a missing wall by themselves. Listing them all afresh
+ // is only worth its time when a great many have gone.
+ if(going>3000)invalidate();
+ updateCounts();
 }
 static void step(){
  if(!owner){

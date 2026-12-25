@@ -664,7 +664,8 @@ void react(V p,float radius){
     float reach=clamp(radius-9,1,14);
     // The reaction radius alerts passers-by. A small cut into a loose
     // fragment must not also remove a whole panel from a nearby vehicle.
-    if((!streetMode||radius>=10.f)&&sq(q-panel)<reach*reach)trafficHit(i,panel,mn(8,reach));
+    // A building brought down on a map hits cars with what falls on them.
+    if((!streetMode||radius>=10.f)&&!(mapMode&&radius>40.f)&&sq(q-panel)<reach*reach)trafficHit(i,panel,mn(8,reach));
     else if(sq(d)<900)dents[i].check=true;
    }
   }

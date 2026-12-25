@@ -87,6 +87,7 @@ static void invalidate();
 static void resetCuts();
 static void recordLoss(int row,V hit,float removedVolume,V dir);
 static void resetStructure();
+static void clearSpare();
 void stepStructure();
 int queuedStructure();
 void structureShock(int owner,int story,float energy);
@@ -102,7 +103,7 @@ int activeOwners;
 static U ownerStamp[OWNER_MAX],stamp;
 #include "sleep06.inc"
 void reset(){
- RoomPower::reset();
+ RoomPower::reset();clearSpare();
  invalidate();resetCuts();resetStructure();
  __builtin_memset(landings,0,sizeof landings);
  bodies.n=parts.n=fronts.n=answers.n=npending=frame=0;
@@ -220,6 +221,7 @@ int impact(V point,float radius,V velocity,float energy,int mode){
   }
   changes+=Patch::gatherRigid(i++,a);
  }
+ if(mapMode&&mode==2){const float g=radius*blastGlass;reach=most(reach,{g,g,g});}
  query(point,reach,[&](int row){
   const auto& s=boxes[row];
   if(ram&&s.s.y<.61f&&s.p.y+.5f*s.s.y<point.y-.25f)return;
@@ -265,6 +267,7 @@ int impact(V point,float radius,V velocity,float energy,int mode){
 }
 int hit(V point,float radius,V direction){return impact(point,radius,direction,.5f,0);}
 #include "street_bearings.inc"
+static void clearSpare(){StreetBreak::spare.n=StreetBreak::spareSeen=0;StreetBreak::brokenAt=StreetBreak::dustedAt=-1;for(auto& b:StreetBreak::bruises)b={};}
 #include "hanging.inc"
 #include "physics_contact.inc"
 }

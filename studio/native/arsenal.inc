@@ -116,6 +116,12 @@ static void explode(V p,V dir,float r,int owner){
   puff({p+out*(r*.22f),.78f,i&1?0x4a4541u:0x8b8177u,PuffVisualOnly|(i&1?257u:7u),out*(5.f+4.f*dice(U(simTick),U(i+9)))});
  }
  puff({p+V{0,r*.3f,0},.9f,0x3a3633,PuffVisualOnly|524288u|257u,{0,2.2f,0}});
+ if(mapMode){
+  // The flash on the street, a skirt of dust along the ground, and a column.
+  Render::GPU::glare(p-dir*.5f+V{0,.5f,0},r,(simTick-1+Phys::blend)/60.f);
+  for(int i=0;i<5;i++){float a=i*1.2566f+2*dice(U(simTick),U(i+61));puff({p+V{cosf(a)*r*.3f,.25f,sinf(a)*r*.3f},.36f+.05f*r,0x9d9384,PuffVisualOnly|1048576u|3u,V{cosf(a),.04f,sinf(a)}*(r*(2.5f+1.4f*dice(U(i),U(simTick+3))))});}
+  for(int i=0;i<4;i++)puff({p+V{(dice(U(i),U(simTick+5))-.5f)*r*.4f,.4f+i*r*.17f,(dice(U(i+4),U(simTick+5))-.5f)*r*.4f},.4f+.06f*r+.05f*i,0x2b2825,PuffVisualOnly|1048576u|1u,{0,r*(.7f+.55f*i),0}});
+ }
  Audio::cue(Audio::Burst,p,1);Audio::cue(Audio::BigBlast,p,1);
  jolt(p,r,1);(void)owner;
 }

@@ -119,7 +119,8 @@ struct Bound {V center,extent;};
 static Pool<Bound> transformed;
 static void transform(int i){
  const Rigid& b=bodies[i];
- for(int k=b.first;k>=0;k=parts[k].next){
+ int left=b.lane>=StreetBreak::sectionLane&&!b.pinned?StreetBreak::bearers:1<<30;
+ for(int k=b.first;k>=0&&left--;k=parts[k].next){
   const Part& p=parts[k];transformed[k]={world(b,p),b.r.extent(p.h)};
  }
 }
@@ -146,7 +147,14 @@ static bool intersect(V d,const Basis& a,V h,const Basis& r,V k,V& n,float& dept
  for(int i=0;i<3;i++)for(int j=0;j<3;j++)if(!test(cross(a.col(i),r.col(j))))return false;
  return true;
 }
+// Sections and lumps of a fallen building meet through their largest parts.
+static int bearing(const Rigid& b){return b.lane>=StreetBreak::sectionLane&&!b.pinned?StreetBreak::bearers:1<<30;}
 static void constrain(const Rigid& b,Answer& a,V n,float depth,int other,int row,V at,V extent){
+ // A section still bound to its neighbours is let go only by what it falls on.
+ if(b.core&&b.lane>=StreetBreak::sectionLane){
+  const float closing=dot((other<0||bodies[other].asleep?V{}:bodies[other].v)-b.v,n);
+  if(n.y<.45f||closing<mx(2.4f,-.62f*b.v.y))return;
+ }
  // Tiny intersections are common at the fracture seam. A projecting
  // trim edge on its own cannot arrest a whole storey pulling away.
  if(b.core&&fronts[b.group].eccentric){
@@ -200,7 +208,8 @@ template<bool Cache>static void solveContacts(int start,int end){
   V scan=b.p-step*.5f,bounds=b.ext+mag(step)*.5f;
   auto staticContact=[&](int row,const Box& s){
    V h=s.s*.5f;
-   for(int k=b.first;k>=0;k=parts[k].next){
+   int left=bearing(b);
+   for(int k=b.first;k>=0&&left--;k=parts[k].next){
     auto& m=parts[k];auto box=Broadphase::bounds<Cache>(k,b,m);
     V d=box.center-s.p,e=box.extent+h,n;float depth;
     if(ab(d.x)>=e.x||ab(d.z)>=e.z)continue;
@@ -261,11 +270,13 @@ template<bool Cache>static void solveContacts(int start,int end){
     if(!b.core&&b.age<b.freeAt&&removed[b.base]==2&&(b.base==t.base||(!t.pinned&&b.age==t.age&&t.freeAt==b.freeAt&&removed[t.base]==2)))return;
     if((b.core&&t.core&&b.group==t.group)||!together(b.p-t.p,b.ext+t.ext))return;
     float deepest=0;V direction{},surface{},size{};
-    for(int k=b.first;k>=0;k=parts[k].next){
+    int left=bearing(b);const int others=bearing(t);
+    for(int k=b.first;k>=0&&left--;k=parts[k].next){
      auto& m=parts[k];auto box=Broadphase::bounds<Cache>(k,b,m);
      V p=box.center,h=box.extent;
      if(!together(p-t.p,h+t.ext))continue;
-     for(int q=t.first;q>=0;q=parts[q].next){
+     int more=others;
+     for(int q=t.first;q>=0&&more--;q=parts[q].next){
       auto& u=parts[q];auto other=t.asleep?Broadphase::bounds<false>(q,t,u):Broadphase::bounds<Cache>(q,t,u);
       V d=p-other.center,n;float depth;
       if(together(d,h+other.extent)&&intersect(d,b.r,m.h,t.r,u.h,n,depth))
@@ -517,7 +528,7 @@ void tick(float dt){
    }
    b.anchor=a.support;b.rest+=2;
    bool tipping=local&&StreetBreak::tip(b,a);
-   if(!tipping&&((b.rest>=20&&dot(b.v,b.v)<.14f)||(b.rest>72&&dot(b.v,b.v)<1.f)||b.quiet>=25)&&rooted(b,i)){
+   if(!tipping&&((b.rest>=20&&dot(b.v,b.v)<.14f)||(b.rest>72&&dot(b.v,b.v)<1.f)||b.quiet>=25)&&rooted(b,i)&&!(mapMode&&StreetBreak::lodged(b))){
     b.asleep=true;b.v={};b.spinPitch=b.spin=b.roll=0;
     if(b.anchor>=0)b.restPoint=bodies[b.anchor].p;
     if(local){
@@ -550,13 +561,13 @@ void tick(float dt){
     const float power=clamp(.2f+.05f*__builtin_sqrtf(landed),.24f,3.1f);
     for(int q=0;q<(power>1.5f?3:power>.85f?2:1);q++){
      V out{landAt[q].x-landFrom[q].x,0,landAt[q].z-landFrom[q].z};out=norm(out+V{noise(U(frame)+q*3u)*2-1,0,noise(U(frame)+7u+q*3u)*2-1}*mx(1.f,.45f*len(out)));
-     puff({landAt[q]+V{0,.35f,0},power,0x9d9384,PuffVisualOnly|1048576u|3u,out*(3.5f+9.5f*mn(power,1.7f))});
+     puff({landAt[q]+V{0,.35f,0},power,0x8b8072,PuffVisualOnly|1048576u|3u,out*(3.5f+9.5f*mn(power,1.7f))});
     }
    }
    landed=0;
   }
   if(frame%8==3){
-   if(falling>60){const float power=clamp(.12f+.012f*__builtin_sqrtf(falling),.2f,2.2f);for(int q=0;q<(power>1?2:1);q++)puff({fallAt[q],power,0xa79d8c,PuffVisualOnly|1048576u|3u,V{fallBy[q].x*.5f,fallBy[q].y*.34f,fallBy[q].z*.5f}});}
+   if(falling>60){const float power=clamp(.12f+.012f*__builtin_sqrtf(falling),.2f,2.2f);for(int q=0;q<(power>1?2:1);q++)puff({fallAt[q],power,0x94897a,PuffVisualOnly|1048576u|3u,V{fallBy[q].x*.5f,fallBy[q].y*.34f,fallBy[q].z*.5f}});}
    falling=0;
   }
  }
@@ -588,7 +599,10 @@ void tick(float dt){
   float energy=mn(b.mass,12.f)*a.force*a.force;
   if(energy<resistance*175.f)continue;
   float radius=clamp(.28f+.024f*__builtin_sqrtf(energy/mx(.14f,resistance)),.33f,1.46f);
-  if(breakRow(row,a.impact,-a.normal*mn(10.f,.34f*a.force),radius,pin)){
+  if(mapMode&&other!=b.owner&&StreetBreak::building(other)&&materialOf(row)!=5&&StreetBreak::spared(other,a.normal.y<.6f))continue;
+  const bool broke=breakRow(row,a.impact,-a.normal*mn(10.f,.34f*a.force),radius,pin);
+  if(StreetBreak::grazed){StreetBreak::grazed=false;breaks+=broke;continue;}
+  if(broke){
    ++breaks;structureShock(other,storey,clamp(energy*.00067f,.12f,.92f));
   }
  }
@@ -596,6 +610,7 @@ void tick(float dt){
  int chips=0;
  for(int ix=0;ix<count;ix++){int i=live06[ix];
   auto& a=answers[i];
+  if(mapMode&&bodies[i].lane>=StreetBreak::sectionLane&&(StreetBreak::unhook(i,a)||StreetBreak::shatter(i,a)||moving>2600))continue;
   if(a.force>3.8f&&StreetBreak::building(bodies[i].owner)&&StreetBreak::crush(i,a))continue;
   if(a.force<8)continue;
   auto& b=bodies[i];
@@ -662,6 +677,8 @@ static void transforms(int lo,int hi){
    pitch=b.oldPitch+(b.pitch-b.oldPitch)*blend;r=rotation(yaw,tilt,pitch);
   }
   int previous=-1;
+  // Walls keep their square edges until the section they are in breaks up.
+  const bool whole=b.lane==StreetBreak::sectionLane&&b.core;
   for(int k=b.first;k>=0;k=parts[k].next){
    #ifdef LONDON_PLUS
    if(streetMode||StreetBreak::active){
@@ -675,14 +692,14 @@ static void transforms(int lo,int hi){
    U bare=src.rgb;if(!a.paint)RoomPower::debris(src,a.h,b.pinned,bare,flags);
    #ifdef LONDON_PLUS
    if(!a.paint&&a.src<detailRows)flags|=Details::tapers[a.src];
-   if(!a.paint&&((londonBase&&a.src>=londonBase&&a.src<streetFirst)||(b.pinned&&StreetBreak::building(b.owner))))flags|=HighStreet::taper(a.src);
+   if(!a.paint&&((londonBase&&a.src>=londonBase&&a.src<streetFirst)||((b.pinned||whole)&&StreetBreak::building(b.owner))))flags|=HighStreet::taper(a.src);
    if(!a.paint&&Details::rotated(a.src)&&ab(a.h.x-.5f*src.s.x)<.001f&&ab(a.h.z-.5f*src.s.z)<.001f){
     auto& q=Details::pose(a.src);
     models[k]={p+r.turn(a.at-b.center),q.h,(bare&0xffffffu)|(b.pinned?0x03000000u:0x01000000u),flags,yaw+q.yaw,tilt+q.tilt};continue;
    }
    #endif
    U tint=(a.paint?a.paint&0xffffffu:bare!=src.rgb?bare:facadeInk(src)&~RoomPower::cutBits)|(b.pinned?0x03000000u:0x01000000u)|(b.chip?0x04000000u:0);
-   if(!b.pinned&&StreetBreak::building(b.owner)&&((flags&255)==0||(flags&255)==3))tint|=0x04000000u;
+   if(!b.pinned&&!whole&&StreetBreak::building(b.owner)&&((flags&255)==0||(flags&255)==3))tint|=0x04000000u;
    if(pitch!=0&&!(flags>>16)&&(flags&49152u)!=49152u){
     float angle=pitch-6.28318531f*fl((pitch+3.14159265f)/6.28318531f);
     tint|=0x08000000u;flags|=U(int(angle*8192.f))<<16;
@@ -734,6 +751,7 @@ static void drawEdges06(){
 }
 void draw(){
  models.need(parts.n);models.n=parts.n;paint06.n=0;
+ for(auto& k=StreetBreak::spareSeen;k<StreetBreak::spare.n;k++)models[StreetBreak::spare[k]].h={};
  for(int p=0;p<pages.n;p++){
   auto& pg=pages[p];U mask=pg.paint|pg.awake;
   for(;mask;mask&=mask-1)paint06.add(32*p+__builtin_ctz(mask));

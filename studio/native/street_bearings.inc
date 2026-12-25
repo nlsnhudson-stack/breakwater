@@ -67,12 +67,13 @@ static void markFixture(int owner){
  int& at=fixtureDue[owner-63100];
  if(!at){at=frame+2;fixtures.add(owner);}
 }
+static bool grazed; // the hole being cut now is a bruise, and carries no load away
 static void wound(int row,V hit,float amount){
  active=true;
  const auto& b=boxes[row];
  Hanging::touch(b.group/100);
  if(int key=furnitureKey(row)){markFurniture(key);return;}
- if(!(b.flags&256))return;
+ if(!(b.flags&256)||grazed)return;
  auto& a=owners[b.group/100-firstOwner];
  int level=int(b.group%100);
  if(!a.due){
@@ -249,7 +250,8 @@ static void piece(int row,V p,V h,int& slot,U seed,int depth=0){
 struct Heap {U key;int id,n;};
 static Heap heap[8192];static Pool<int> bundled;
 static void heaps(){__builtin_memset(heap,0,sizeof heap);bundled.n=0;}
-static void heaped(){for(int i=0;i<bundled.n;i++)seal(bundled[i]);bundled.n=0;}
+static void heaviestFirst(int id);
+static void heaped(){for(int i=0;i<bundled.n;i++){seal(bundled[i]);if(bodies[bundled[i]].lane==64)heaviestFirst(bundled[i]);}bundled.n=0;}
 static void topple(int row,V p,V h,int slot,U seed){
  if(!mapMode||slot>=0||wave<0||longest(h)>.8f*grain||volume(h)>.0055f*grain){piece(row,p,h,slot,seed);return;}
  const int level=boxes[row].group%100;const float s=.92f*grain;
@@ -264,6 +266,8 @@ static void topple(int row,V p,V h,int slot,U seed){
  }
  ++b.n;attach(b.id,p,h,row);current->volume+=8*volume(h);
 }
+static float grainOf(int owner){return clamp(__builtin_sqrtf((ownerStart[owner+1]-ownerStart[owner])/9000.f),1,1.9f);}
+#include "sections.inc"
 // A mathematical bearing contour is not a visible cut. At a newly exposed
 // face, strip the last few courses independently. Keep the complementary
 // stepped edge on the retained part, including its collision and recuts.
@@ -387,7 +391,9 @@ static void split(int row,V p,V h,int slot){
  }
  for(int i=0;i<strips.n;i++){
   auto& s=strips[i];if(!s.fall)continue;
-  topple(row,s.p,s.h,slot,mix(row*109u+i*37u+frame*413u));if(slot>=0)slot=-1;
+  const U seed=mix(row*109u+i*37u+frame*413u);
+  if(inSections&&slot<0){section(row,s.p,s.h,seed);continue;}
+  topple(row,s.p,s.h,slot,seed);if(slot>=0)slot=-1;
  }
  ++worldEdits;removed[row]=anchored[row]>.000001f?2:1;
 }
@@ -459,6 +465,8 @@ static bool inspect(int owner,Damage& a){
  if(!a.broken)return false;
  current=&a;wave=-1;heaps();
  grain=mapMode?clamp(__builtin_sqrtf((end-start)/9000.f),1,1.9f):1;
+ inSections=mapMode&&top>0&&end-start>1500&&!opt("--old-collapse");
+ if(inSections){const float w=clamp((hi.y-lo.y)*.075f,3.6f,6.4f);sectionsX=int(clamp(fl((hi.x-lo.x)/w+.5f),1,60));sectionsZ=int(clamp(fl((hi.z-lo.z)/w+.5f),1,60));}
  // Snapshot the inputs before any new pinned remnants are added.
  for(int i=0;i<pins.n;i++){
   int id=pins[i].id;const auto& b=bodies[id];
@@ -557,6 +565,8 @@ static void step(){
  furniture.n=keep;
  for(int i=firstDue;queued&&i<=lastDue;i++){
   auto& a=owners[i];if(!a.due||a.due>frame)continue;
+  // The stump of a fallen building is looked at again once the dust is settling.
+  if(mapMode&&a.waves&&moving>2600&&frame-a.due<300)continue;
   a.due=0;--queued;changed|=inspect(firstOwner+i,a);
  }
  if(changed)updateCounts();

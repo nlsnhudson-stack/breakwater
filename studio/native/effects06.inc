@@ -8,6 +8,7 @@ flat out vec4 tone;
 flat out vec2 life;
 flat out int style;
 flat out vec2 turned;
+flat out vec4 soft;
 void main(){
  const int corners[6]=int[6](0,1,2,2,1,3);
  int k=corners[gl_VertexID%6],j=gl_VertexID/6;
@@ -30,6 +31,7 @@ void main(){
  bool soot=ink.y==257u;
  bool pane=kind==5u;
  if(!cloud&&!soot&&j>=2&&j>int(13.+37.*sqrt(power))){gl_Position=vec4(2.,2.,2.,1.);return;}
+ soft=vec4(0.);
  style=j<2?0:((kind==4u||kind==5u)?2:1);
  if(style==0&&j==1&&(ink.y&524288u)==0u)age=max(0.,age-(.067+.26*b));
  life=vec2(age,c);
@@ -51,7 +53,10 @@ void main(){
   extent=vec2(width,width*(.78+.2*a));
   float near=smoothstep(.6,2.5+width*.7,dot(p-eye,aim));
   vec3 color=mix(vec3(.47,.43,.375),base,.24)*(.86+.22*b);
-  tone=vec4(color,smoothstep(0.,.35,age)*(1.-smoothstep(.34,1.,t))*(.34+.3*min(power,1.1))*near);
+  // The black column a blast leaves: it climbs on its own heat and leans away.
+  bool column=kind==1u;
+  if(column){color=base*(.8+.5*b);p.y+=age*(.5+.6*c);p.xz+=windState.xy*age*.22;}
+  tone=vec4(color,smoothstep(0.,.35,age)*(1.-smoothstep(.34,1.,t))*(.34+.3*min(power,1.1))*(column?1.35:1.)*near);
   life=vec2(age,c);
  }else if((ink.y&524288u)!=0u){
   // Fire. Smoke, radiance, flames and embers are born at one point.
@@ -219,6 +224,17 @@ void main(){
  }
  if(tone.w<.002){gl_Position=vec4(2.,2.,2.,1.);return;}
  turned=vec2(cos(spin),sin(spin));
+#ifdef ROOF_AT
+ // Dust thins out where it meets a wall or the street, and takes the light of
+ // a blast close by.
+ if(style==0||style==5||style==6||style==8){
+  soft.w=clamp(extent.x*.42,.06,2.6);
+  for(int q=0;q<int(wideData.z);q++)if(flashes[q].w<0.){
+   vec3 d=flashes[q].xyz-p;float d2=dot(d,d);
+   if(d2<3600.)soft.rgb+=vec3(1.,.50,.19)*-flashes[q].w*sq(1.-d2/3600.)/(30.+d2)*(style==5?.10:.34);
+  }
+ }
+#endif
  vec2 offset=mat2(turned.x,turned.y,-turned.y,turned.x)*(extent*uv);
  gl_Position=camera(p+camX*offset.x+camY*offset.y);
 }
@@ -238,6 +254,10 @@ flat in vec4 tone;
 flat in vec2 life;
 flat in int style;
 flat in vec2 turned;
+flat in vec4 soft;
+#ifdef ROOF_AT
+layout(binding=2) uniform sampler2D standing;
+#endif
 out vec4 outColour;
 // How a round puff takes the light: bright towards the sun, shaded beneath.
 vec3 puffLight(vec2 q,float rough){
@@ -248,6 +268,13 @@ vec3 puffLight(vec2 q,float rough){
 }
 void main(){
  float opacity=tone.a;vec3 color=tone.rgb;
+#ifdef ROOF_AT
+ if(soft.w>0.){
+  float wall=texelFetch(standing,ivec2(gl_FragCoord.xy),0).r;
+  opacity*=smoothstep(0.,soft.w,nearZ/max(wall,1.e-7)-nearZ/gl_FragCoord.z);
+  if(opacity<.003)discard;
+ }
+#endif
  if(style==4){
   // Distort two ascending noise octaves with a lower frequency eddy.
   // A stepped contour keeps the torn tips in scale with the voxel world.
@@ -272,7 +299,7 @@ void main(){
   float density=1.-r+.83*(billow-.66);
   opacity*=smoothstep(.0,.82,density)*(1.-smoothstep(.73,.99,r));
   color*=.55+.66*billow+.29*uv.y;
-  color+=vec3(.077,.073,.071)*skyLight()*smoothstep(.43,.96,r)*billow;
+  color+=vec3(.077,.073,.071)*skyLight()*smoothstep(.43,.96,r)*billow+soft.rgb*.2*billow;
  }else if(style==6){
   opacity*=sq(max(0.,1.-dot(uv,uv)));
  }else if(style==7){
@@ -285,7 +312,7 @@ void main(){
   // Eaten away from the rim inward by its own swirls, never a clean disc.
   float body=edge*1.25+1.5*(f-.56);
   opacity*=smoothstep(.04,.95,body)*smoothstep(0.,.3,edge);
-  color*=puffLight(uv*.94,(f-.5)*1.7)*(.7+.55*f);
+  color*=(puffLight(uv*.94,(f-.5)*1.7)+soft.rgb)*(.7+.55*f);
  }else if(style==8){
   float edge=1.-dot(uv,uv);
   if(edge<=.01)discard;
@@ -294,7 +321,7 @@ void main(){
   float f=.5*dustNoise(p)+.29*dustNoise(p*2.3+3.1)+.14*dustNoise(p*5.1)+.07*dustNoise(p*11.);
   float body=edge*1.2+1.75*(f-.6);
   opacity*=smoothstep(.0,1.05,body)*smoothstep(0.,.36,edge);
-  color*=puffLight(uv*.95,(f-.5)*2.6)*(.6+.72*f);
+  color*=(puffLight(uv*.95,(f-.5)*2.6)+soft.rgb)*(.6+.72*f);
  }else if(style!=3){
   // One ray through a box that has turned by two angles.
   float c1=cos(life.x),s1=sin(life.x),q2=life.x*.61+life.y*19.,c2=cos(q2),s2=sin(q2);

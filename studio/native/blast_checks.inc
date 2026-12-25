@@ -29,7 +29,8 @@ static void all(){
     else{Render::GPU::impacts(events,eventCount,drawTime());eventCount=0;}
     if(k%90==89){logline("BLAST %s t=%d mean=%.2f worst=%.2f over8=%d draw=%.1f bodies=%d parts=%d moving=%d bursts=%d",name,k+1,sum/90,most,over,pics,Phys::bodies.n,Phys::parts.n,Phys::moving,bursts);most=sum=pics=0;over=bursts=0;}
    }
-   int loose=Phys::StreetBreak::Hanging::count(owner);logline("BLAST %s hanging=%d",name,loose);BellQA::check(!loose,"Nothing is left hanging after a collapse");
+   int loose=Phys::StreetBreak::Hanging::count(owner),lodged=0;for(int i=0;i<Phys::bodies.n;i++){auto& b=Phys::bodies[i];lodged+=b.first>=0&&!b.pinned&&Phys::longest(b.half)>.3f&&Phys::StreetBreak::lodged(b);}
+   logline("BLAST %s hanging=%d lodged=%d",name,loose,lodged);BellQA::check(!loose,"Nothing is left hanging after a collapse");BellQA::check(lodged<4,"No rubble clings to the buildings next door");
   }
   while(*q&&*q!='\n')++q;if(*q)++q;
  }

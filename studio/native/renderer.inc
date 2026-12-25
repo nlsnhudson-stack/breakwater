@@ -1500,6 +1500,14 @@ void main(){
  for(int j=0;j<int(wideData.z);j++){
   vec3 d=flashes[j].xyz-world;
   float d2=dot(d,d);
+  // A blast lights the whole street for a moment.
+  if(flashes[j].w<0.){
+   if(d2>=3600.)continue;
+   vec3 l=d*inversesqrt(max(d2,.005));
+   vec3 flux=vec3(1.,.56,.23)*-flashes[j].w*sq(1.-d2/3600.)/(16.+d2);
+   c+=flux*(dye*(.10+.90*max(0.,dot(n,l)))+(.10+.5*metal+.5*window+wetFilm)*pow(max(0.,dot(reflection,l)),26.));
+   continue;
+  }
   if(d2<81.){
    vec3 flux=vec3(1.,.48,.185)*flashes[j].w*sq(1.-d2/81.)/(1.+d2);
    vec3 l=d*inversesqrt(max(d2,.005));
@@ -1676,6 +1684,10 @@ void main(){
   if(gain<.002)continue;
   vec2 fall=lampShadow(j/2,point,vec3(0.,1.,0.));
   light+=lamps[j+1].rgb*lamps[j+1].rgb*gain*mix(.45,.08+.92*fall.x,fall.y)*(.42+.4*abs(ray.y)*inversesqrt(max(.01,d2)));
+ }
+ for(int j=0;j<int(wideData.z);j++)if(flashes[j].w<0.){
+  vec3 ray=flashes[j].xyz-point;float d2=dot(ray,ray);
+  if(d2<3600.)light+=vec3(1.,.56,.23)*-flashes[j].w*sq(1.-d2/3600.)/(16.+d2)*.5;
  }
  outColour=vec4(haze(dye*light,v,d),1.);
  #endif
@@ -2984,6 +2996,8 @@ static void collect(Frame&data,const Draw*list,int count){
   panes[w++]=*links[i-1].row;
 }
 static Frame lighting;
+struct Glare {V p;float r,born;};static Glare glares[8];static int glareAt;
+static void glare(V p,float r,float clock){glares[glareAt]={p,r,clock};glareAt=(glareAt+1)%8;}
 // Group recent pulses into broad fire lights before drawing opaque surfaces.
 // A car's light travels with the engine. Older smoke no longer emits light.
 // These are ordinary area lights, including occlusion and wet reflections.
@@ -3097,6 +3111,13 @@ static void constants(Camera c,int w,int h,float clock,const Draw*list,int count
   data.flashes[j]={b.p,gain};merit[j]=q;
   if(keep<FLASH)++keep;
  }
+ // Blasts come first, and are seen from much farther away.
+ for(auto& g:glares){
+  const float age=clock-g.born;if(g.r<=0||age<0||age>1.1f)continue;
+  const V d=c.eye-g.p;if(dot(d,d)>320.f*320.f)continue;
+  const int j=keep<FLASH?keep++:FLASH-1;for(int k=j;k;k--)data.flashes[k]=data.flashes[k-1];
+  data.flashes[0]={g.p,-62.f*g.r*g.r*__builtin_expf(-4.4f*age)*(1-age/1.1f)};
+ }
  data.wideData.xyz.z=float(keep);
  lighting=data;upload(true);
 }
@@ -3165,7 +3186,9 @@ static void renderBursts(Camera cam,float t){
   dustAt[slot]={dot(d,cam.right),dot(d,cam.up),z};dustShape[slot]={shape.x,shape.y,worth};
  }
  if(!visibleBursts)return;
- ActiveTexture(T0+10);BindTexture(TEX,lattice);ActiveTexture(T0);
+ ActiveTexture(T0+10);BindTexture(TEX,lattice);
+ // Nothing here writes depth, so the same picture can be read while testing.
+ ActiveTexture(T0+2);BindTexture(TEX,zTex);ActiveTexture(T0);
  Enable(BLEND);BlendFunc(0x0302,0x0303);BindVertexArray(effectVao);
  BindBuffer(ARRAY,effectStream);UseProgram(effectProgram);
  if(clouds){
@@ -3192,7 +3215,7 @@ static void renderBursts(Camera cam,float t){
 
 void reset(){
  StreetLight::reset();LampShadow::reset();
- GPU::previous=0;GPU::seed=0;GPU::used=0;
+ GPU::previous=0;GPU::seed=0;GPU::used=0;for(auto& g:GPU::glares)g.r=0;
 }
 bool init(){
  using namespace GPU;

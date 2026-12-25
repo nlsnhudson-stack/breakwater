@@ -31,6 +31,7 @@ static float snapCell(float a,float q){return fl(a/q+.5f)*q;}
 static int ceilCut(float a){return -fl(-a);}
 static float longest(V v){return mx(v.x,mx(v.y,v.z));}
 static bool isPunch(V v,float r,int mode){return !mode&&dot(v,v)>108.f&&ab(v.y)<len(v)*.79f&&r>.59f;}
+constexpr float blastGlass=2.9f;
 static double affectedRadius(int row,float radius,int mode){
  // Building layers: glazing/interior bite wider, structure narrower.
  float layerBite=Layers06::policyForRow(boxes[row]).bite;
@@ -39,6 +40,8 @@ static double affectedRadius(int row,float radius,int mode){
  // A rounded radius can flip a half-course tie in the staggered joints.
  auto& profile=Materials::get(materialOf(row));
  double r=double(radius)*profile.reach*profile.blast;
+ // The shock takes the windows out well beyond the hole.
+ if(mapMode&&materialOf(row)==5&&boxes[row].s.x*boxes[row].s.y+boxes[row].s.z*boxes[row].s.y>.12f)r=mx(float(r),radius*blastGlass);
  return (boxes[row].flags&256?r*.8:r)*layerBite;
 }
 // Two-pass material partition. Worker callbacks only read immutable part
