@@ -288,7 +288,7 @@ int execute(Command cmd,bool remember){
   return 1;
  }
  if(cmd.id==-1||cmd.id==-5){
-  float drag=cmd.id==-5?Terrain::airTouch(cmd.d,cmd.p,cmd.strength):Terrain::touch(cmd.d,cmd.p,cmd.strength,0);
+  float drag=cmd.id==-1&&cmd.mode?Terrain::press06(cmd.d,cmd.p,cmd.strength,cmd.energy,cmd.mode):cmd.id==-5?Terrain::airTouch(cmd.d,cmd.p,cmd.strength):Terrain::touch(cmd.d,cmd.p,cmd.strength,0);
   if(drag>0&&remember){edits[numEdits++]=cmd;user.v*=clamp(1-drag,.4f,1);}
   return drag>0;
  }

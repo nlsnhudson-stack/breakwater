@@ -153,7 +153,7 @@ static U taper(int row){const auto& c=Copies::of(row);const U q=c.roof?c.roof[ro
 // Ground can stand at any angle. Its word holds a heading and a gradient. A
 // smooth kerb is only for show, and what you stand on is drawn by something
 // else: bit 30 marks a block nobody sees, bit 29 one nobody can touch.
-constexpr U Posed=0x80000000u,Unseen=0x40000000u,Untouched=0x20000000u;
+constexpr U Posed=0x80000000u;
 static U poseOf(const Copies::Copy& c,int k){const U q=!c.add&&c.roof?c.roof[k]:0;return q>>31?q:0;}
 static U pose(int row){const auto& c=Copies::of(row);return poseOf(c,row-c.first);}
 // The top of a sheet of land at one spot on it: sheets are tilted to the hill.

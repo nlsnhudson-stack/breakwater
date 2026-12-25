@@ -26,6 +26,27 @@ static void landing06(int row,V point,float energy){
           clamp(.043f+.0027f*force,.12f,.48f),row);
 }
 
+// A vehicle on a hard surface. Mode 1 comes down on it, mode 2 rolls over it.
+static float press06(V before,V p,float strength,float load,int mode){
+ if(!header||spans.n>750000)return 0;
+ int row=-1;float best=-1e6f;
+ query(p,{.002f,1.f,.002f},[&](int i){
+  const Box& b=boxes[i];if(removed[i]||(!paved06(b)&&!eligible(b)))return;
+  if(ab(p.x-b.p.x)>b.s.x*.5f||ab(p.z-b.p.z)>b.s.z*.5f)return;
+  const float y=topAt(i,p);if(y>best&&y<=p.y+.3f&&y>p.y-.4f){best=y;row=i;}
+ });
+ if(row<0)return 0;p.y=best;
+ if(mode==1)return indent06(p,p,80,true,clamp(.55f+.055f*strength,.7f,1.5f),clamp(.012f*(strength-2),.02f,.13f),row);
+ // Slabs bed down under any car, tarmac only under a lorry.
+ const bool slab=(boxes[row].flags&255)<2;if((!slab&&load<4)||spans.n>120000)return 0;
+ before.y=best;if(len(before-p)>4||len(before-p)<.02f)return 0;
+ bool changed=false;const float depth=clamp((slab?.014f:.008f)+.0011f*strength+.0015f*load,.012f,.042f);
+ const V path=p-before,mid=before+path*.5f,h=Phys::mag(path)*.5f+V{1.4f,1.2f,1.4f};
+ query(mid,h,[&](int i){const Box& b=boxes[i];if(removed[i]||!paved06(b)||ab(b.p.y+.5f*b.s.y-boxes[row].p.y-.5f*boxes[row].s.y)>.03f)return;
+  if(grade(i,before,path,depth,false,true))changed=grade(i,before,path,depth,true,true)||changed;});
+ if(changed){indexDirty06=true;creaseAll(before,path,depth,0);}return changed?.0015f:0;
+}
+
 // Consecutive spans follow the quarter-metre cutting grid. Refit coarse
 // runs once on the owner thread before launching contact workers, keeping
 // the original narrow-phase visitation order and therefore replay results.

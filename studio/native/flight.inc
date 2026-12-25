@@ -68,6 +68,7 @@ struct State {
  int model,exists,pilot,gearDown,engine,grounded,crashed,skid,braking,assist,cockpit,age,cooldown,impacts,park;
  Debris piece[fragmentCount];
  Spar spar[6];V omega;
+ float bored; // metres of building gone through
  int carrying,budget,lastContact,crashAge,opened,snapped,cutCount,perforations,breaks,gearLost,nextRoof;
  int impactTick,impactMat,restTicks;float impactSpeed,crush;V impactSite,impactV;
  int braceCount,brace[24],nextShear,tears;

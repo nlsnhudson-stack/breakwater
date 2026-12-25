@@ -9,7 +9,7 @@ Page *pages;U *renderRows;int renderCount;
 inline int rc(float p){int v=fl(p/32.f)+RC/2;return v<0?0:v>=RC?RC-1:v;}
 inline int pageOf(V p){return int(clamp(fl(p.z/32.f)+RZ/2,0,RZ-1))*RC+rc(p.x);}
 inline V ext(Box b){V h=b.s*.5f;float k=(int(b.flags)>>16)*(1.f/4096.f);if(k>=2)h.x+=ab(k-4)*h.z;else h.z+=ab(k)*h.x;return h;}
-namespace World {static float topAt(int row,float x,float z);static bool wet;}
+namespace World {static float topAt(int row,float x,float z);static U pose(int row);constexpr U Unseen=0x40000000u,Untouched=0x20000000u;static float yawOf(U q);static float tiltOf(U q);static bool wet;}
 extern bool mapMode;
 // Ships, swimming and everything else on water: London's river, or a map with
 // water of its own. `thamesHere` is London's river alone.

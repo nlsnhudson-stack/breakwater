@@ -36,10 +36,11 @@ static bool contains(const Span& a,V p){return p.x>=a.x&&p.x<a.X&&p.z>=a.z&&p.z<
 static V center(const Span& a){return {(a.x+a.X)*.5f,(a.top+a.bottom)*.5f,(a.z+a.Z)*.5f};}
 static V half(const Span& a){return {(a.X-a.x)*.5f,(a.top-a.bottom)*.5f,(a.Z-a.z)*.5f};}
 static bool region(const Layer& l,V p,V h){return p.x+h.x>=l.left&&p.x-h.x<l.right&&p.z+h.z>=l.front&&p.z-h.z<l.back;}
+static void clearSheets();
 void reset(){
  if(layers.n)memset(altered,0,sizeof altered);
  ++worldEdits;if(cut)for(int i=0;i<layers.n;i++)cut[layers[i].source>>3]=0;
- layers.n=spans.n=strikes=0;gradeHash=0;
+ clearSheets();layers.n=spans.n=strikes=0;gradeHash=0;
  indexDirty06=true;
 }
 void init(){
@@ -171,7 +172,58 @@ static float ease(float x){x=clamp(x,0,1);return x*x*(3.f-2.f*x);}
 // Strength beyond ordinary motoring represents a heavy fuselage strike.
 // The graded surface, floor probes, rays and broadphase all share the spans.
 static float scaleFor(float depth){return depth>.31f?1.72f+(depth-.42f)*1.35f:1.f;}
+// How far the ground moves at one place in a rut or crater, and its new colour.
+// Broken ground lies in lumps, not in rows of squares.
+static float lump(float x,float z){return Phys::noise(U(int(fl(x*8)))*92837111u^U(int(fl(z*8)))*689287499u);}
+static float liftAt(float d,float scale,float depth,float grain,float radial,float before){
+ const float lief=1-.15f*grain;
+ // Twin wheel channels and a shallower strip from the vehicle belly.
+ float groove=1.f-ease((ab(d-.73f)-.12f)/.24f);
+ float lift=d<1.05f?-depth*lief*(.23f+.77f*groove)*(1-ease((d-.91f)/.14f)):
+   depth*.31f*lief*mx(0.f,1.f-ab(d-1.17f)*8.f);
+ if(scale>1.f){
+  float trench=1.f-ease((d-.35f)/.76f);
+  float bank=mx(0.f,1.f-ab(d-1.17f)*7.4f);
+  lift=depth*lief*(.34f*bank-trench*(.94f+.06f*groove));
+ }
+ if(radial>0){
+  // Same footprint in every overlapping layer, including road paint.
+  // A fractured rim rises locally. The core compacts with further hits.
+  float r=d*(.94f+.14f*grain);
+  float edge=mx(0.f,1.f-ab(r-1.045f)*6.8f);
+  float hollow=(1-ease((r-.16f)/.80f))*(.81f+.19f*grain);
+  lift=depth*(edge*(.08f+.23f*grain)-hollow);
+  if(hollow>0)lift=mx(-.86f,lift+mn(0.f,before)*.62f*hollow);
+ }
+ return lift;
+}
+static U broken(const Box& b,float lift,float grain,float depth,bool pavement=true){
+ U rgb=0;
+ rgb=lift<0?(grain<.35f?0x60402a:grain<.75f?0x805638:0x896543):(grain>.4f?0x8d864c:0x878848);
+ // Broken road is mostly its own colour, darker in the hollow, with the odd pale
+ // face of a fresh break, and earth right at the bottom.
+ auto mixed=[](U a,U c,float k){U o=0;for(int q=16;q>=0;q-=8)o|=U(clamp(((a>>q)&255)*(1-k)+((c>>q)&255)*k,0,255))<<q;return o;};
+ if(mapMode&&pavement&&depth>=.15f){
+  const U mat=b.flags&255;const float deep=clamp(-lift/.34f,0,1);
+  const U fresh=mat==2?(grain>.82f?0x77746eu:0x47474au):mat==0?(grain>.8f?0xbdb4a2u:0x8f887cu):(grain<.5f?0x5f4731u:0x6f5338u);
+  return mixed(mixed(b.rgb,fresh,mat==1?.85f:.55f),grain<.5f?0x5a4b3cu:0x665543u,mat==1?0.f:deep*deep*.9f);
+ }
+ if(pavement&&depth<.15f){
+  // Only pressed in: the same surface, crazed, with a little loose at the edge.
+  const float shade=lift<0?.74f+.17f*grain:1.02f+.08f*grain;U tone=0;for(int q=16;q>=0;q-=8)tone|=U(clamp(((b.rgb>>q)&255)*shade,0,255))<<q;rgb=tone;
+ }else if(pavement){
+  // Chipped tarmac exposes aggregate at the edge and subsoil at depth.
+  if((b.flags&255)==2)rgb=lift<-.24f?(grain<.48f?0x514b44:0x695845):
+   (grain<.19f?0x828280:grain<.61f?0x363638:0x555459);
+  else if((b.flags&255)==0)rgb=lift<-.32f?(grain<.49f?0x74604e:0x625549):
+   (grain<.25f?0x80786c:grain<.7f?0x999387:0xc5bba7);
+  else rgb=grain<.36f?0x554233:0x73563e;
+ }
+ return rgb;
+}
 static bool grade(int row,V from,V path,float depth,bool apply,bool pavement=false,float radial=0){
+ // A turned or sloping piece of road keeps its shape.
+ if(mapMode&&(World::pose(row)&0x3fffffffu))return false;
  const auto& b=boxes[row];float datum=b.p.y+b.s.y*.5f;
  V to=from+path;float scale=radial>0?radial:scaleFor(depth),reach=1.39f*scale;
  float x=fl((mn(from.x,to.x)-reach)*4)*.25f,z=fl((mn(from.z,to.z)-reach)*4)*.25f;
@@ -207,39 +259,13 @@ static bool grade(int row,V from,V path,float depth,bool apply,bool pavement=fal
     V mid{.5f*(u+right),from.y,.5f*(v+back)},offset=mid-from;
     float d=len(offset-path*clamp(dot(offset,path)*inv,0,1))/scale;
     U k=U(fl(u*4))*92837111u^U(fl(v*4))*689287499u;
-    float grain=Phys::noise(k),lief=1-.15f*grain;
-    // Twin wheel channels and a shallower strip from the vehicle belly.
-    float groove=1.f-ease((ab(d-.73f)-.12f)/.24f);
-    float lift=d<1.05f?-depth*lief*(.23f+.77f*groove)*(1-ease((d-.91f)/.14f)):
-      depth*.31f*lief*mx(0.f,1.f-ab(d-1.17f)*8.f);
-    if(scale>1.f){
-     float trench=1.f-ease((d-.35f)/.76f);
-     float bank=mx(0.f,1.f-ab(d-1.17f)*7.4f);
-     lift=depth*lief*(.34f*bank-trench*(.94f+.06f*groove));
-    }
-    if(radial>0){
-     // Same footprint in every overlapping layer, including road paint.
-     // A fractured rim rises locally. The core compacts with further hits.
-     float r=d*(.94f+.14f*grain);
-     float edge=mx(0.f,1.f-ab(r-1.045f)*6.8f);
-     float hollow=(1-ease((r-.16f)/.80f))*(.81f+.19f*grain);
-     lift=depth*(edge*(.08f+.23f*grain)-hollow);
-     if(hollow>0)lift=mx(-.86f,lift+mn(0.f,old.top-datum)*.62f*hollow);
-    }
-    float before=old.top-datum;
+    float grain=Phys::noise(k);
+    const float before=old.top-datum,lift=liftAt(d,scale,depth,grain,radial,before);
     if((lift<before-.005f||(before>=0&&lift>before+.005f))&&(pavement||b.rgb!=0x7a9451||lawn(mid))){
      if(!apply)return true;
      s.top=datum+lift;
      if(b.s.y<.55f||s.bottom>s.top-.08f)s.bottom=s.top-b.s.y;
-     s.rgb=lift<0?(grain<.35f?0x60402a:grain<.75f?0x805638:0x896543):(grain>.4f?0x8d864c:0x878848);
-     if(pavement){
-      // Chipped tarmac exposes aggregate at the edge and subsoil at depth.
-      if((b.flags&255)==2)s.rgb=lift<-.24f?(grain<.48f?0x514b44:0x695845):
-       (grain<.19f?0x828280:grain<.61f?0x363638:0x555459);
-      else if((b.flags&255)==0)s.rgb=lift<-.32f?(grain<.49f?0x74604e:0x625549):
-       (grain<.25f?0x80786c:grain<.7f?0x999387:0xc5bba7);
-      else s.rgb=grain<.36f?0x554233:0x73563e;
-     }
+     s.rgb=broken(b,lift,grain,depth,pavement);
      altered[patchKey(mid)]=1;
      gradeHash=Phys::mix(gradeHash^U(row)^k^U(fl(s.top*10000.f)));
      changed=true;
@@ -254,6 +280,7 @@ static bool grade(int row,V from,V path,float depth,bool apply,bool pavement=fal
  }
  return changed;
 }
+#include "ground_sheets.inc"
 static float indent06(V previous,V current,float energy,bool aircraft,float radial=0,float penetration=0,int source=-1){
  if(!header||energy<10.f||spans.n>750000)return 0;
  int ground=source>=0?source:surface(current);bool pavement=source>=0&&paved06(boxes[source]);
@@ -284,7 +311,7 @@ static float indent06(V previous,V current,float energy,bool aircraft,float radi
    changed=grade(row,previous,path,depth,true,hard,radial)||changed;
  });
  if(!changed)return 0;
- indexDirty06=true;
+ indexDirty06=true;creaseAll(previous,path,depth,radial);
  // Support can disappear beneath already sleeping rubble. Only wake
  // bodies at the actual edited strip, outside the parallel solver.
  bool woke06=false;
@@ -506,10 +533,16 @@ void draw(){
  float time=Phys::frame/60.f;
  treesDraw(time);cover(time);
  if(streetView(camera.eye))lawns();
+ drawSheets();
  for(int j=0;j<layers.n;j++){
-  auto& l=layers[j];const auto& src=boxes[l.source];
+  auto& l=layers[j];const auto& src=boxes[l.source];if(mapMode){
+   if(World::pose(l.source)&World::Unseen)continue;
+   const int far=sheetSeen(src.p,.5f*(src.s.x+src.s.z)+1);if(far<0)continue;if(far){emit({src.p,src.s*.5f,src.rgb,src.flags&4351u,0,0});continue;}
+  }
   for(int k=l.head;k>=0;k=spans[k].next){
-   auto& a=spans[k];emit({center(a),half(a),a.rgb,src.flags&255,0,0});
+   auto& a=spans[k];
+   if(mapMode&&a.X-a.x<.3f&&a.Z-a.z<.3f&&a.top<src.p.y+.5f*src.s.y-.09f){const float g=lump(a.x,a.z);emit({center(a),half(a)+V{.04f,0,.04f},a.rgb,src.flags&4351u,(g-.5f)*.9f,(lump(a.z,a.x)-.5f)*.22f});continue;}
+   emit({center(a),half(a),a.rgb,src.flags&(mapMode?4351u:255u),0,0});
   }
  }
  detailRows=submitted-count+visibleGrasses+sprays[0].n+sprays[1].n+sprays[2].n;

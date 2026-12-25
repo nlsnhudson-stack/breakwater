@@ -6,6 +6,15 @@
 // tip inwards. Below ploughing speed the ordinary contacts take over.
 namespace Plough {
 constexpr float tonne=1.f,slowest=9;
+// Films take a liberty here and so does this. An aircraft with its speed up goes
+// clean through an ordinary building, floors, rooms and all, and only one that is
+// nearly solid holds it. The strength it has for that is used up on the way, so a
+// second building along the street costs it what it really weighs.
+static float tunnelMass,tunnelSize; // for the crash report
+static float give(State& a,float v,float dense){
+ const float quick=clamp((v/speed(a.model)-.2f)/.35f,0,1),solid=clamp((dense-.3f)/.5f,0,1),tired=clamp((a.bored-75-.5f*length(a.model))/70,0,1);
+ return 1-quick*(1-solid)*(1-tired)*.84f;
+}
 static bool under(const State& a){return mapMode&&a.carrying==2;}
 static float tip(int id){
  static float z[count];if(z[id]==0){auto& m=fleet[id];for(int i=0;i<m.n;i++)if(!m.samples[i].part)z[id]=mn(z[id],m.samples[i].p.z-m.samples[i].r*.4f);}
@@ -39,8 +48,9 @@ static bool nose(State& a,V before,V& next){
   ++a.cutCount;int got=execute({simTick,0,at,a.v,r,clamp(.25f+.5f*v/speed(a.model),.25f,.9f),0},true);
   if(!got||Phys::lastDamage.rows<=0)continue;
   any=true;a.impacts+=got;++a.perforations;a.lastContact=a.age;a.carrying=2;
-  const float mass=massFor(0),load=Phys::lastDamage.lostMass*tonne,slower=v*mass/(mass+load);
-  v=__builtin_sqrtf(mx(0,slower*slower-Phys::lastDamage.work*Materials::workPerVolume/mass));a.v=aim*v;
+  const float mass=massFor(0),cut=3.1416f*r*r*leg,kept=give(a,v,Phys::lastDamage.lostMass/mx(.1f,cut)),load=Phys::lastDamage.lostMass*tonne*kept,slower=v*mass/(mass+load);
+  a.bored+=leg;tunnelMass+=Phys::lastDamage.lostMass;tunnelSize+=cut;
+  v=__builtin_sqrtf(mx(0,slower*slower-kept*Phys::lastDamage.work*Materials::workPerVolume/mass));a.v=aim*v;
   if(a.age>=a.cooldown){a.cooldown=a.age+3;puff({at,clamp(.3f+r*.16f,.3f,1),0xa79f92,257,aim*(v*.3f)});puff({at-aim*r,.6f,0xf5ab54,PuffVisualOnly|4u,aim*(v*-.1f)});}
  }
  if(any||under(a))next=before+aim*done;
@@ -68,7 +78,7 @@ static void wing(State& a,int k,const Contact& h,V before,V next){
  // What it can take grows with the aircraft; the far end gives way first.
  const float mass=massFor(0),half=.5f*span(a.model),reach=s.reach/half,most=.16f*__builtin_sqrtf(dryMass[a.model])*(1.35f-.55f*reach);
  const float share=got?work/most:.5f;s.strain+=share;s.health=mx(.02f,s.health-.2f*mn(1,share));
- const float loss=mn(v*.09f,v*load/(mass+load)*.7f);
+ const float loss=mn(v*.09f,v*load/(mass+load)*.7f)*give(a,v,.3f);
  if(loss>0){a.v-=aim*loss;V arm=(p0+p1)*.5f-base;const float w=span(a.model),l=length(a.model);V spin=cross(arm,aim*-loss)/(.055f*l*l+.03f*w*w);if(a.crashed)a.omega=limit(a.omega+limit(spin,.12f),.7f);}
  auto& flex=a.wings[k-2];if(!flex.tick||a.age-flex.tick>4)flex.scar=h.local;flex.material=h.flags;flex.tick=a.age;flex.work+=work;
  flex.rate=limit(flex.rate+V{0,half*.12f,half*1.5f}*mn(1,share),half*2.3f);flex.depth=mn(1,flex.depth+.3f*share);++flex.patches;

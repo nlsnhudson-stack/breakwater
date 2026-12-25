@@ -850,6 +850,7 @@ extern "C" void mainCRTStartup(){
  else if(opt("--map-air"))BellQA::mapAir();
  else if(opt("--map-crash"))BellQA::mapCrash();
  else if(opt("--map-shimmer"))BellQA::mapShimmer();
+ else if(opt("--map-dent"))BellQA::mapDent();
  else if(opt("--map-ride"))BellQA::mapRide();
  else if(opt("--map-sound"))SoundQA::all();
  else if(opt("--map-people"))BellQA::mapPeople();
