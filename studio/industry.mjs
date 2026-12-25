@@ -76,12 +76,14 @@ function shed(f,{w,seed,C,interior,title},report,d,H,use){
 }
 // ---- Dock warehouse ---------------------------------------------------------
 function warehouse(f,{w,floors,seed,C,interior,title},report){
- const d=18,H=3.35,G={C,seed,mat:brick,head:'Segmental arch',win:{kind:'Metal strip'}},st={x:w/2-T-.72,z:4.6};let y=0
+ // Six ways to build one: gables or a parapet, arches or lintels, one hoist
+ // or three, corner stones, piers or bands of darker brick.
+ const kind=(seed+5)%6,d=18,H=3.35,G={C,seed,mat:brick,head:['Segmental arch','Stone lintel','Gauged brick','Soldier course','Segmental arch','Concrete'][kind],win:{kind:kind===2||kind===4?'Casement':'Metal strip',cols:3,rows:3}},st={x:w/2-T-.72,z:4.6};let y=0
  for(let level=0;level<floors;level++){
-  const F=f.owner(0,level).sub(0,y,0),g={...G,level,h:H},n=Math.max(4,Math.round(w/3.6)),xs=spread(w,n,.5),mid=[n*.25|0,n-1-(n*.25|0)]
+  const F=f.owner(0,level).sub(0,y,0),g={...G,level,h:H},n=Math.max(4,Math.round(w/3.6)),xs=spread(w,n,.5),mid=kind===1||kind===4?[n>>1]:kind===5&&n>6?[1,n>>1,n-2]:[n*.25|0,n-1-(n*.25|0)]
   slab(F,w,d,level?stairSpace(st.x,st.z):null,level?0x8a6844:0x8f8b80)
-  const load=mid.map(i=>({x:xs[i],w:2,sill:0,h:2.5,open:true})),front=level?[...load,...wins(xs.filter((_,i)=>!mid.includes(i)),1.05,1,1.5)]:[{x:0,door:'Canopy'},...load.map(v=>({...v,w:2.6,h:2.8})),...wins(xs.filter((x,i)=>!mid.includes(i)&&Math.abs(x)>1.5),1.05,1.1,1.5)]
-  box(F,w,d,H,g,{front,back:[...wins(xs,1.05,1,1.5)],left:wins(spread(d-2*T,4),1.05,1,1.5),right:wins(level?spread(d-2*T,4).filter((_,i)=>i>1):spread(d-2*T,4).slice(2),1.05,1,1.5),paint:0,dress:W=>{proud(W,0,H-.2,w,.2,.07,C.stone);both(s=>{for(let i=0;i<8;i++)proud(W,s*(w/2-.25+.06*(i%2)),i*.41,.5-.12*(i%2),.4,.05,tint(C.wall,-10),brick)})}})
+  const load=mid.map(i=>({x:xs[i],w:2,sill:0,h:2.5,open:true})),front=level?[...load,...wins(xs.filter((_,i)=>!mid.includes(i)),1.05,1,1.5)]:[{x:mid.length%2?xs[Math.max(0,mid[mid.length>>1]-1)]-.2:0,door:'Canopy'},...load.map(v=>({...v,w:2.6,h:2.8})),...wins(xs.filter((x,i)=>!mid.includes(i)&&Math.abs(x-(mid.length%2?xs[Math.max(0,mid[mid.length>>1]-1)]-.2:0))>1.5),1.05,1.1,1.5)]
+  box(F,w,d,H,g,{front,back:[...wins(xs,1.05,1,1.5)],left:wins(spread(d-2*T,4),1.05,1,1.5),right:wins(level?spread(d-2*T,4).filter((_,i)=>i>1):spread(d-2*T,4).slice(2),1.05,1,1.5),paint:0,dress:W=>{proud(W,0,H-.2,w,.2,.07,C.stone);if(kind===0||kind===3)both(s=>{for(let i=0;i<8;i++)proud(W,s*(w/2-.25+.06*(i%2)),i*.41,.5-.12*(i%2),.4,.05,kind?C.stone:tint(C.wall,-10),kind?0:brick)});else if(kind===2||kind===5)for(const x of spread(w,n+1,.12))proud(W,x,0,.42,H,.1,tint(C.wall,-6),brick);if(kind===3||kind===4)for(const y of [.35,.95])proud(W,0,y,w,.16,.03,C.relief,brick)}})
   for(const v of load){const h=level?2.5:2.8,W=level?1:1.3;both(s=>{const a=F.sub(v.x+s*(W+.07),0,-.03);a.b(s*W*.5,.05,-.05,W-.02,h-.08,.07,tint(C.door,(level%2)*6),wood);for(const k of [.4,h-.5])a.b(s*W*.5,k,-.1,W-.1,.1,.04,iron,metal)});if(level){F.b(v.x,-.06,-.32,2.2,.1,.7,0x6b4a2c,wood);both(s=>F.b(v.x+s*1.02,.9,.1,.05,.08,.05,iron,metal));F.b(v.x,.95,.1,2,.05,.05,iron,metal)}}
   if(level===floors-1)for(const i of mid){const a=F.sub(xs[i],H-.28,0);a.b(0,0,-.9,.22,.28,2,iron,metal);a.b(0,-.24,-1.6,.34,.26,.34,iron,metal);a.b(0,-3.2,-1.6,.035,3,.035,iron,metal);a.b(0,-3.4,-1.6,.18,.24,.1,iron,metal)}
   if(level===1||floors===1){const t=(title||'Albert Warehouse').toUpperCase();proud(F,0,H-.92,w*.42,.62,.03,0xe2dac5);sign(F,t,0,H-.82,.42,0x26333a,w*.4,-.045)}
@@ -93,8 +95,14 @@ function warehouse(f,{w,floors,seed,C,interior,title},report){
   })()
   y+=H+.18
  }
- const R=f.owner(0,floors).sub(0,y,0),k=Math.max(1,Math.round(w/12)),W=w/k;R.b(0,-.18,d/2,w,.16,d,0x8a6844,wood)
- for(let i=0;i<k;i++)pitched(R.sub((i+.5)*W-w/2,-.04,d/2,1),d,W,W*.3,{tile:0x4d545b,over:.02,end:{c:C.wall,mat:brick,ridge:0x6b6f72},seed:seed+i,n:Math.max(6,Math.round(W/1.3))})
+ const R=f.owner(0,floors).sub(0,y,0),k=kind===4?1:Math.max(1,Math.round(w/12)),W=w/k;R.b(0,-.18,d/2,w,.16,d,0x8a6844,wood)
+ if(kind===1||kind===5){
+  // A flat roof behind a parapet, with roof lights and a water tank.
+  const P=(x,z,a,b)=>{R.b(x,-.04,z,a,1.15,b,C.wall,brick);R.b(x,1.11,z,a+.12,.14,b+.12,C.stone)};P(0,.15,w,.3);P(0,d-.15,w,.3);both(s=>P(s*(w/2-.15),d/2,.3,d-.6));R.b(0,-.04,d/2,w-.6,.06,d-.6,0x5a5c5c)
+  if(kind===5){R.b(0,1.25,.15,w*.34,.9,.3,C.wall,brick);R.b(0,2.15,.15,w*.36,.14,.42,C.stone)}for(const x of spread(w-6,3))for(const z of [5,12]){R.b(x,.02,z,1.8,.3,2.4,0x767c80,metal);R.b(x,.32,z,1.6,.05,2.2,lightGlass(3),pane)}
+  const q=R.sub(w*.3,0,d*.72);both(s=>{for(const v of [-.9,.9])q.b(s*.9,.02,v,.14,1.5,.14,0x4b5357,metal|post)});q.b(0,1.52,0,2.4,.1,2.4,0x6b4a2c,wood);q.b(0,1.62,0,2.2,1.5,2.2,0x77604a,wood);q.b(0,3.12,0,2.4,.12,2.4,0x4b5357,metal);return
+ }
+ for(let i=0;i<k;i++)pitched(R.sub((i+.5)*W-w/2,-.04,d/2,1),d,W,W*(kind===4?.2:.3),{tile:[0x4d545b,0x4d545b,0x6a4a3c,0x565b52,0x5d5f63,0x4d545b][kind],over:.02,end:{c:C.wall,mat:brick,ridge:0x6b6f72},seed:seed+i,n:Math.max(6,Math.round(W/1.3))})
  for(let i=0;i<k;i++){const a=R.sub((i+.5)*W-w/2,0,0);a.b(0,.7,-.03,1.1,1.1,.06,C.stone);a.b(0,.8,-.07,.9,.9,.03,lightGlass(6),pane)}
 }
 // ---- Container crane --------------------------------------------------------

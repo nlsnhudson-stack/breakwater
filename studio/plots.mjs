@@ -23,10 +23,10 @@ export function housePlot(map,b,{back=12,left=0,right=0,drive,frontEdge='Brick w
  if(!extras)return P
  if(back>6){
   quad('Path',-w+.3,w-.3,front+deep-.2,front+deep+2.4,{edge:'None'})
-  const s=k(1)%2?1:-1;put('Garden shed',s*(w-1.2),end-2.9,0);const kind=k(2)%5
+  const s=k(1)%2?1:-1;put('Garden shed',s*(w-1.2),end-2.9,0);const kind=k(2)%8
   if(kind===0)put('Greenhouse',-s*(w-1.4),end-3.4,0);else if(kind===1){put('Vegetable row',-s*(w-1.3),end-2,0,{seed:1+k(4)%5});put('Vegetable row',-s*(w-1.3),end-3.2,0,{seed:1+k(5)%5})}else if(kind===2)put('Apple tree',-s*(w-1.8),end-3,k(6)%4,{seed:1+k(7)%3})
-  else if(kind===3){put('Cherry',-s*(w-1.8),end-3,k(6)%4,{seed:1+k(7)%3})}else put('Bush',-s*(w-1.2),end-1.6,k(6)%4,{seed:1+k(7)%3})
-  if(k(8)%3&&back>8)put('Washing line',0,front+deep+4.6,0,{seed:1+k(9)%6});put('Flower bed',-s*(w-1.6),front+deep+3,0,{seed:1+k(10)%5});if(k(11)%3===0)put('Picnic table',s*.8,front+deep+1.3)
+  else if(kind===5&&w>2.95&&back>9)put('Trampoline',-s*(w-2.05),end-2.4);else if(kind===6)put(k(4)%2?'Compost bins':'Log store',-s*(w-1.7),end-1.4,k(4)%2?0:2);else if(kind===7&&w>2.6)put('Rockery',-s*(w-2.2),end-1.9,0,{seed:1+k(5)%5});else if(kind===3){put('Cherry',-s*(w-1.8),end-3,k(6)%4,{seed:1+k(7)%3})}else put('Bush',-s*(w-1.2),end-1.6,k(6)%4,{seed:1+k(7)%3})
+  if(k(8)%3&&back>8)put('Washing line',0,front+deep+4.6,0,{seed:1+k(9)%6});put('Flower bed',-s*(w-1.6),front+deep+3,0,{seed:1+k(10)%5});const seat=k(11)%6;if(seat<2)put('Garden table',s*(w-1.6),front+deep+1.75,0,{seed:1+k(15)%6});else if(seat===2)put('Picnic table',s*.8,front+deep+1.3);if(k(16)%4===0)put('Barbecue',-s*(w-1.2),front+deep+.9,2,{seed:k(16)%2});if(k(17)%7===0&&back>9)put('Bird bath',-s*.6,front+deep+6.6,0,{seed:k(17)%2})
  }
  if(front>2.5){const s=D>0?-1:1;put('Flower bed',s*w*.45,front-.75,0,{seed:1+k(12)%5});if(k(13)%3===0)put('Bush',s*(w-.9),1.4,k(6)%4,{seed:1+k(14)%3})}
  if(front>1.6)put('Refuse bins',D+(D>0?-1.45:1.45),front-.45)

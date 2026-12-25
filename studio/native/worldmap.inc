@@ -54,7 +54,9 @@ static float depthAt(V p){
 // Where the open sea begins, for its colour. Rivers above it stay brown.
 static float coast=1e9f;
 static float bed(){return -13.1f;}
-static int ownerAt(U i){return int(places[i].owner&0x3fffffff);}
+// An owner number, then eleven bits for the coat it wears, then its turn.
+constexpr U ownerBits=0x7ffffu;static_assert(OWNER_MAX<=int(ownerBits)+1);
+static int ownerAt(U i){return int(places[i].owner&ownerBits);}
 static void open(){
  H f=openf("map.bwworld");if(!valid(f))fail("map.bwworld missing");
  size=GetFileSize(f,nullptr);
@@ -110,7 +112,7 @@ static void open(){
   auto& a=places[i];if(a.part>=head.parts)fail("Map place");
   low={mn(low.x,a.p.x),0,mn(low.z,a.p.z)};high={mx(high.x,a.p.x),0,mx(high.z,a.p.z)};
   auto& p=parts[a.part];rows+=p.rows;doors+=p.doors;pairs+=p.pairs;
-  U owner=a.owner&0x3fffffff;if(p.owners&&(owner<63000||owner+p.owners>U(OWNER_MAX)))fail("Map owner");
+  U owner=a.owner&ownerBits;if(p.owners&&(owner<63000||owner+p.owners>U(OWNER_MAX)))fail("Map owner");
  }
  middle=(low+high)*.5f;reach=mx(high.x-low.x,high.z-low.z)*.5f+40;
  if(rows!=head.rows||doors!=head.doors||pairs!=head.pairs)fail("Map totals");
@@ -122,7 +124,7 @@ static void open(){
 }
 // Lay out the town. Each different building is turned to face each way it is
 // used, once. Every copy after that is only a place to stand.
-constexpr int blank=64,indoorBit=0x40000000;
+constexpr int blank=64,indoorBit=0x40000000,itemBits=0x07ffffff;
 struct Turned {const Box* src;const U* roof;float low,high;};
 static Turned* turnedParts; // four for each building
 static void span(int i,float& low,float& high){
@@ -149,7 +151,7 @@ static V poseReach(const Box& b,U q){
  const V h=b.s*.5f;const float y=yawOf(q),t=tiltOf(q),cy=ab(cosf(y)),sy=ab(sinf(y)),ct=ab(cosf(t)),st=ab(sinf(t)),lean=b.rgb&0x08000000u?ab(float(int(b.flags)>>16))*(1.f/8192.f):0;
  const float z=h.z+lean*h.y,up=h.y+lean*h.z;return {cy*(ct*h.x+st*up)+sy*z,st*h.x+ct*up,sy*(ct*h.x+st*up)+cy*z};
 }
-static int item(int row){const auto& c=Copies::of(row);if(!c.key)return 0;int k=c.key[row-c.first]&~indoorBit;return k>0?k-1+c.first:0;}
+static int item(int row){const auto& c=Copies::of(row);if(!c.key)return 0;int k=c.key[row-c.first]&itemBits;return k>0?k-1+c.first:0;}
 // Out of sight from the street, unless through a window or a hole.
 static bool indoors(int row){const auto& c=Copies::of(row);return c.key&&(c.key[row-c.first]&indoorBit);}
 static const Turned& turnPart(U part,U turn){
@@ -159,7 +161,7 @@ static const Turned& turnPart(U part,U turn){
  for(U k=0;k<t.rows;k++){
   Box& b=out[k];b=src[k];if(turn){b.p=turned(b.p,turn);if(turn&1){float w=b.s.x;b.s.x=b.s.z;b.s.z=w;}}
   if(!(b.s.x>0&&b.s.y>0&&b.s.z>0))fail("Map block");
-  if((b.group>=100)!=(t.owners!=0)||(key[k]&~indoorBit)>int(t.rows))fail("Map block owner");
+  if((b.group>=100)!=(t.owners!=0)||(key[k]&itemBits)>int(t.rows))fail("Map block owner");
   if(U q=roof[k];q&&!t.owners&&q>>31){
    if(turn)fail("Map ground turned");
    if(!caps)caps=make<U>(t.rows);caps[k]=q;const V h=poseReach(b,q);v.low=mn(v.low,b.p.z-h.z);v.high=mx(v.high,b.p.z+h.z);
@@ -173,14 +175,14 @@ static void expand(int first){
  static Box empty[blank];for(auto& b:empty)b={{0,-900,0},{.01f,.01f,.01f},0,0,16384};
  turnedParts=make<Turned>(int(4*head.parts));
  Copies::n=int(head.places)+1;Copies::list=make<Copies::Copy>(Copies::n+1);
- Copies::list[0]={0,blank,0,empty,nullptr,nullptr,{},nullptr};
+ Copies::list[0]={0,blank,0,empty,nullptr,nullptr,{},nullptr,0};
  int row=0,door=0,pair=0;U before=0;
  for(U i=0;i<head.places;i++){
-  auto& a=places[i];auto& t=parts[a.part];V move=streetOrigin+a.p;const U turn=a.owner>>30,owner=a.owner&0x3fffffff;
+  auto& a=places[i];auto& t=parts[a.part];V move=streetOrigin+a.p;const U turn=a.owner>>30,owner=a.owner&ownerBits;
   if(t.owners?owner<=before:before!=0)fail("Map order");
   if(t.owners)before=owner;
   auto& v=turnPart(a.part,turn);auto* key=(const int*)(data+t.offset+Q(t.rows)*40);
-  Copies::list[i+1]={first+row,int(t.rows),t.owners?(owner-1)*100:0,v.src,v.roof,t.owners?key:nullptr,move,nullptr};
+  Copies::list[i+1]={first+row,int(t.rows),t.owners?(owner-1)*100:0,v.src,v.roof,t.owners?key:nullptr,move,nullptr,(a.owner>>19)&2047u};
   auto* raw=(const B*)(key+t.rows);
   for(U k=0;k<t.doors;k++){
    auto& e=Doors::all[door+k];memcpy(&e,raw+32*k,32);

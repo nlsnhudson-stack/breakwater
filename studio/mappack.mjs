@@ -13,12 +13,13 @@ import {waterOf,waterGrid} from './water.mjs'
 import {airTable} from './airfield.mjs'
 import {railTable} from './railway.mjs'
 import {shipTable} from './ships.mjs'
+import {coatsOf,roleOf,paletteOf} from './coats.mjs'
 export const packLimits={rows:100000000,buildings:24999,fixtures:424998}
 const plain=mat=>mat===0||mat===6||mat===7
 const color=b=>b.color!==undefined?parseInt(b.color.slice(1),16):b.rgb
 
 // One part: blocks about their own origin. The engine turns each copy.
-function encode(blocks,kind,name){
+function encode(blocks,kind,name,own){
  const rows=blocks.slice(),pairs=[],doors=[],building=kind==='building'
  const at=new Map(blocks.map((b,i)=>[b,i]))
  for(const list of doorGroups(blocks).values()){
@@ -47,6 +48,8 @@ function encode(blocks,kind,name){
  })
  // Bit 30 marks a block indoors. The engine leaves those out from afar.
  if(building)indoors(rows).forEach((v,i)=>{if(v)out.writeInt32LE(out.readInt32LE(40*n+4*i)|0x40000000,40*n+4*i)})
+ // Bits 27 to 29 say which part of the building's coat a block outside wears.
+ if(building){const C=paletteOf(name,own);rows.forEach((b,i)=>{const k=out.readInt32LE(40*n+4*i),r=k&0x40000000?0:roleOf(b,C);if(r)out.writeInt32LE(k|r<<27,40*n+4*i)})}
  let o=44*n
  for(const d of doors){;[...d.hinge,d.swing].forEach((v,i)=>out.writeFloatLE(v,o+4*i));[d.first,d.count,+d.shut,1].forEach((v,i)=>out.writeInt32LE(v,o+16+4*i));o+=32}
  for(const [a,b] of pairs){out.writeInt32LE(a,o);out.writeInt32LE(b,o+4);o+=8}
@@ -61,9 +64,9 @@ export function packMap(map,{cache}={}){
  // A vehicle that was removed from Studio leaves its space empty.
  const cars=map.cars.filter(c=>M.modelOf(c.design)!==undefined)
  const parts=[],index=new Map(),places=[]
- const part=(key,make,kind,name)=>{if(!index.has(key)){
-  const what=cache&&kind!=='ground'?key+'|'+JSON.stringify(masterOf(name)):null;let p=what?cache.get(what):undefined
-  if(!p){const blocks=make();if(!blocks.length)throw Error(name+' is empty');p=encode(blocks,kind,name);if(what)cache.put(what,p)}
+ const part=(key,make,kind,name,own)=>{if(!index.has(key)){
+  const what=cache&&kind!=='ground'?key+(kind==='building'?'|coat 1|':'|')+JSON.stringify(masterOf(name)):null;let p=what?cache.get(what):undefined
+  if(!p){const blocks=make();if(!blocks.length)throw Error(name+' is empty');p=encode(blocks,kind,name,own);if(what)cache.put(what,p)}
   index.set(key,parts.push({...p,name})-1)}return index.get(key)}
  const known=name=>{if(!masterOf(name))throw Error('There is no master called '+name);return name}
  const blocks=(name,own)=>()=>pieces({master:name,own})
@@ -94,11 +97,11 @@ export function packMap(map,{cache}={}){
    fixture(f.master,undefined,(f.turn+c.turn)&3,[c.x+x,.14,c.z+z])
   }
  }
- let house=70000
+ let house=70000;const coats=coatsOf(map)
  for(const b of map.buildings){
   if(house>=70000+packLimits.buildings)throw Error('This map has too many buildings')
   const [fx,fz]=[[0,1],[1,0],[0,-1],[-1,0]][b.turn],back=b.setback??0
-  places.push({part:part('b|'+b.master+JSON.stringify(b.own??0),blocks(known(b.master),b.own),'building',b.master),turn:b.turn,p:[b.x-fx*back,.18+(b.y??(free?free.net.padOf(b)?.y??0:0)),b.z-fz*back],owner:house++})
+  places.push({part:part('b|'+b.master+JSON.stringify(b.own??0),blocks(known(b.master),b.own),'building',b.master,b.own),coat:coats.get(b),turn:b.turn,p:[b.x-fx*back,.18+(b.y??(free?free.net.padOf(b)?.y??0:0)),b.z-fz*back],owner:house++})
  }
  if(free){for(const f of [...free.furniture,...free.things])if(masterOf(f.master))fixture(f.master,f.own,f.turn,[f.x,f.y,f.z])
   for(const l of free.lines){if(owner>=95001+packLimits.fixtures)throw Error('This map has too many objects');places.push({part:parts.push({name:l.name,...encode(l.blocks,'fixture',l.name)})-1,p:[l.x,l.y,l.z],owner:owner++})}}
@@ -129,7 +132,7 @@ export function packMap(map,{cache}={}){
  const offsets=parts.map(p=>{const o=at;at+=p.data.length;return o});let first=0
  return {data:Buffer.concat([head,
   table(parts.length,20,(b,o,i)=>[parts[i].rows,parts[i].doors,parts[i].pairs,parts[i].owners,offsets[i]].forEach((v,k)=>b.writeUInt32LE(v,o+4*k))),
-  table(places.length,20,(b,o,i)=>{const p=places[i];b.writeUInt32LE(p.part,o);f3(b,o+4,p.p);b.writeUInt32LE((p.owner+(p.turn??0)*1073741824)>>>0,o+16)}),
+  table(places.length,20,(b,o,i)=>{const p=places[i];b.writeUInt32LE(p.part,o);f3(b,o+4,p.p);b.writeUInt32LE((p.owner+(p.coat??0)*524288+(p.turn??0)*1073741824)>>>0,o+16)}),
   table(net.lanes.length,40,(b,o,i)=>{const l=net.lanes[i];b.writeUInt32LE(first,o);b.writeUInt32LE(l.points.length,o+4);b.writeFloatLE(l.length,o+8);b.writeFloatLE(l.speed,o+12);b.writeInt32LE(l.junction,o+16);b.writeInt32LE((l.index??0)|(l.major?32:0)|(l.signal?64+128*l.group:0),o+20);b.writeUInt32LE(l.conflicts??0,o+24);for(let k=0;k<3;k++)b.writeInt32LE(l.ids[k]??-1,o+28+4*k);first+=l.points.length}),
   Buffer.concat(net.lanes.map(l=>table(l.points.length,12,(b,o,i)=>f3(b,o,[l.points[i][0],l.points[i][2]??0,l.points[i][1]])))),
   table(cars.length,32,(b,o,i)=>{const c=cars[i],[x,z]=Number.isFinite(c.yaw)?[Math.sin(c.yaw),Math.cos(c.yaw)]:[[0,1],[1,0],[0,-1],[-1,0]][c.turn];const q=c.mid?.6:0 // The engine measures from the kerb on the near side.

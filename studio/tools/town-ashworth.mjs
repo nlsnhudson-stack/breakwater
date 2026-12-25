@@ -6,6 +6,7 @@ import {along} from '../ways.mjs'
 import {addCar} from '../maps.mjs'
 import {row,housePlot} from '../plots.mjs'
 import {hash} from '../bell-frame.mjs'
+import {middle} from './middles.mjs'
 export const origin=[-2480,-2650]
 export function ashworth(m){
  const [X,Z]=origin,P=(x,z)=>({x:X+x,z:Z+z}),poly=(use,pts,o={})=>addArea(m,use,pts.map(([x,z])=>P(x,z)),o),rect=(use,x0,z0,x1,z1,o)=>poly(use,[[x0,z0],[x1,z0],[x1,z1],[x0,z1]],o)
@@ -40,6 +41,7 @@ export function ashworth(m){
  // ---- Church
  rect('Churchyard',-146,-88,-62,-10.4,{name:"St Mary's"});rect('Path',-105.3,-38,-102.7,-9.4);rect('Path',-111.5,-40,-96.5,-35.6);house('Parish church',-104,-38,0);thing('Lych gate',-104,-11.4,0);thing('Notice board',-99,-10,0,{title:"St Marys"});thing('Street bench',-109,-22,1);thing('Street bench',-99,-27,3)
  rect('Park',-144.5,-149,-35.5,-89.5,{name:'Church Green',edge:'Railings',pitch:17});thing('Swings',-120,-104);thing('Slide',-110,-104);thing('Climbing frame',-101,-105);thing('Bandstand',-68,-118);for(const [x,z,t] of [[-124,-110,0],[-104,-111,0],[-78,-112,3],[-58,-112,1]])thing('Street bench',x,z,t);thing('Picnic table',-90,-108);thing('Picnic table',-86,-101);thing('Litter bin',-114,-111)
+ const T={rect,thing,house,homes};for(const [m,x,z,t,o] of [['Outdoor gym',-52,-140,0],['Seesaw',-124,-136,0],['Roundabout',-112,-136,0],['Sandpit',-100,-136,0],['Chess table',-80,-134],['Chess table',-76,-134],['Pergola',-134,-122,1,{w:8}],['Coffee cart',-44,-100,3,{seed:2}],['Drinking fountain',-50,-98]])thing(m,x,z,t,o)
  // ---- Homes: terraces by the centre, pairs with drives further out
  homes(1,-7.55,-30,-146,['Victorian terrace'],{front:2.2,back:12,frontEdge:['Railings','Brick wall'],seed:20});homes(3,7.55,-30,-112,['Victorian terrace'],{front:2.2,back:11,frontEdge:['Railings','Brick wall'],seed:21});homes(3,7.55,-124,-146,['Victorian terrace'],{front:2.2,back:11,frontEdge:'Railings',seed:22})
  homes(2,-177.45,-138,-14,['Edwardian villa','Edwardian villa','Interwar semi'],{front:4.5,back:12,drive:3.4,frontEdge:walls,seed:23});homes(2,-177.45,14,146,['Interwar semi'],{front:4.5,back:12,drive:3.4,frontEdge:walls,seed:24})
@@ -52,7 +54,7 @@ export function ashworth(m){
  poly('Allotments',[[-143,64],[tithe(64)-12,64],[tithe(122)-12,122],[-143,122]]);
  // ---- The park and the football pitch between the lanes
  poly('Park',[[tithe(40)+9,40],[28,50],[abbey(120)*.55,112],[tithe(112)+9,112]],{pitch:18,name:'Memorial Park'})
- poly('Playing field',[[tithe(118)+9,118],[128,118],[170,190],[150,228],[tithe(228)+9,228]],{name:'Recreation Ground'})
+ poly('Playing field',[[tithe(118)+9,118],[128,118],[170,190],[150,228],[tithe(228)+9,228]],{name:'Recreation Ground'});middle(['cricket','bowls'],'Ashworth Cricket',323).draw([-14,124,128,184],0,0,T);thing('Bandstand',30,80);thing('Climbing net',10,92);thing('Outdoor gym',44,96);thing('Seesaw',22,96);thing('Rockery',0,72,0,{seed:3});thing('Coffee cart',40,66,0,{seed:4})
  // ---- Petrol station
  rect('Yard',60,10.2,107,48);house('Garage shop',84,35,2,{title:'Shell'});thing('Forecourt canopy',84,22.6,2);for(const x of [79.75,88.25])thing('Petrol pumps',x,22.6);thing('Price sign',64,13.6,0);thing('Litter bin',93,33.5);thing('Bollard',76,33.8);thing('Bollard',92,33.8)
  // ---- Supermarket

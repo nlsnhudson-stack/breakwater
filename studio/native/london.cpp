@@ -30,6 +30,7 @@ static inline U facadeInk(const Box& b){
     return b.rgb|(U(1+p.pattern)<<28);
   }
  }
+ if((b.flags&255)==3&&(b.rgb&0x70000000u))return b.rgb;
  if(owner>=70000&&owner<95000&&(b.flags&255)==3)return b.rgb|(U(1+HighStreet::hash(owner)%6)<<28);
  U i=owner-63000u;
  return (b.flags&255)==3 && i<sizeof(HighStreet::masonry)/sizeof(HighStreet::masonry[0])

@@ -19,6 +19,8 @@ import {dressStreets,plantSquares,closeGaps,clearRoads,clearLines,fillYards} fro
 import {lanes,villages,farms} from './rural.mjs'
 import {specOf,masterOf} from '../masters.mjs'
 import {railway,clearRail} from './railway.mjs'
+import {poles,pylons} from '../wires.mjs'
+import {fashions} from '../facades.mjs'
 import {shipTable} from '../ships.mjs'
 import {waterOf} from '../water.mjs'
 import {addBridge,joinUp} from '../wayedit.mjs'
@@ -80,11 +82,11 @@ export function region(){
  road('Country lane','Holly Lane',of('east','e'),{x:2500,z:190},{x:3100,z:20},{x:3740,z:-300},{x:3800,z:-800},{x:3900,z:-1205});road('Country lane','Orchard Lane',{x:3740,z:-300},{x:3640,z:250},{x:3450,z:705})
  airportRoads(m,of('west','w'))
  lanes(m,road,{market,seaside,of});sandhavenRoads(m);harrowbyRoads(m);cityRoads(m);country(m);farms(m);villages(m);ashworth(m);sandhaven(m);harrowby(m);centre(m);districts(m);const E=estates(m);airport(m);if(process.env.SHOW)console.log(E.map(([n,c,l])=>n+' '+c+' homes, spare '+l.length+': '+l.slice(0,9).map(r=>r.map(Math.round).join(' ')).join(' | ')).join('\n'));port(m,{ring:docks});beach(m);ships(m);const R=railway(m)
- joinUp(m);const C=clearRoads(m),K=clearRail(m,R);closeGaps(m);const P=plantSquares(m),D=dressStreets(m),Y=fillYards(m),L=clearLines(m);if(process.env.SHOW)console.log('dressing',JSON.stringify({cleared:C,rail:K,...P,...D,yards:Y,corners:L}))
+ joinUp(m);const C=clearRoads(m),K=clearRail(m,R);closeGaps(m);const P=plantSquares(m),D=dressStreets(m),Y=fillYards(m),W=poles(m),G=pylons(m,{along:'x',at:-1640,from:-4200,to:4200})+pylons(m,{along:'z',at:1700,from:-1520,to:1980}),L=clearLines(m);if(process.env.SHOW)console.log('dressing',JSON.stringify({cleared:C,rail:K,...P,...D,yards:Y,wires:W,pylons:G,corners:L}))
  m.start={x:-86,z:49,yaw:0}
- // Two versions of every house are enough beside their colours and heights; more
- // would only make the map file bigger.
- for(const b of m.buildings)if(b.own?.seed!==undefined&&/terrace|semi|villa|townhouse|house$|Bungalow|Cottage|cottage|Council flats|Barn|Cowshed|Shop parade|Mansion block/i.test(b.master))b.own.seed=1+b.own.seed%2
+ // A few designs of each house are enough beside their colours and coats; more
+ // would only make the map file bigger. The numbers are those in facades.mjs.
+ for(const b of m.buildings){const n=fashions[b.master]?.length??(/thatched|Barn|Cowshed/i.test(b.master)?2:0);if(n&&b.own?.seed!==undefined)b.own.seed=1+hash(b.own.seed*131+Math.round(b.x*1.7)+Math.round(b.z*2.3))%n}
  return m
 }
 if(process.argv[1]?.endsWith('british-map.mjs')){

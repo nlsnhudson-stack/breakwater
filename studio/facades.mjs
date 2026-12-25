@@ -373,8 +373,27 @@ export const styles={
  'Office block':{pitch:2.4,win:{kind:'Metal strip'},w:2.05,h:1.9,sill:.62,head:'Concrete',cornice:'Coping',fins:true,shop:true,course:false,scheme:3}
 }
 
+// No two builders worked alike. The seed picks one of these over the style's own
+// front: other window heads, panes, cornices, doors and bays. Seed 7, the one a
+// new building starts with, always has the front exactly as listed above.
+const sash=(cols,rows)=>({kind:'Box sash',cols,rows}),casement=(cols,rows)=>({kind:'Casement',cols,rows})
+export const fashions={
+ 'Victorian terrace':[{},{head:'Gauged brick',win:sash(1,1),cornice:'Dentil',bay:'Parapet'},{head:'Stone lintel',bay:null,door:'Arched',quoins:true,cornice:'Eaves'},{head:'Hood mould',win:sash(2,2),bays:2,cornice:'Modillion',apron:false},{head:'Soldier course',win:sash(3,2),bay:null,course:false,w:.95,pitch:1.6,cornice:'Coping'},{head:'Segmental arch',win:casement(2,1),door:'Porch',bay:'Parapet',bays:2,apron:false}],
+ 'Georgian townhouse':[{},{head:'Stone lintel',win:sash(2,2),balcony:false,cornice:'Dentil'},{head:'Gauged brick',win:sash(2,1),rustic:false,quoins:true,cornice:'Coping'},{head:'Hood mould',win:sash(3,2),balcony:false,cornice:'Modillion',w:1.02,pitch:1.8},{head:'Segmental arch',win:sash(3,2),rustic:false,course:false,balcony:true,cornice:'Coping'},{head:'Stone lintel',win:sash(3,1),quoins:true,door:'Victorian',balcony:false,cornice:'Corbel table'}],
+ 'Edwardian villa':[{},{head:'Segmental arch',bay:'Hipped',bays:1,cornice:'Corbel table',quoins:false},{head:'Soldier course',win:casement(3,2),bays:1,door:'Arched'},{head:'Hood mould',win:sash(2,1),bay:'Hipped',door:'Victorian',cornice:'Dentil'}],
+ 'Interwar semi':[{},{head:'Oak beam',win:casement(3,2),bay:'Parapet',bays:1,panel:null},{head:'Concrete',win:casement(3,1),bays:1,door:'Porch',panel:'Tiles'},{head:'Stone lintel',win:casement(2,2),bay:'Parapet',bays:2,panel:null,quoins:true}],
+ Cottage:[{},{shutters:false,head:'Stone lintel',win:sash(2,2)},{quoins:false,win:casement(2,2),door:'Arched'},{shutters:false,quoins:false,head:'Segmental arch',win:casement(3,2),w:1.25}],
+ Farmhouse:[{},{head:'Segmental arch',win:casement(2,3),cornice:'Eaves'},{head:'Oak beam',shutters:true,cornice:'Eaves'}],
+ 'Modern house':[{},{head:'Concrete',win:casement(3,1),w:1.8,bay:null,panel:'Tiles'},{head:'Stone lintel',win:casement(2,2),quoins:true,bay:'Parapet'},{head:'Segmental arch',win:casement(1,1),w:1.05,h:1.25,bays:2}],
+ 'Modern terrace':[{},{head:'Concrete',win:casement(3,1),w:1.9,quoins:false,course:false},{head:'Segmental arch',win:casement(2,2),apron:false,door:'Canopy',quoins:false},{head:'Stone lintel',win:casement(1,1),w:1.1,panel:null,course:false}],
+ Bungalow:[{},{head:'Concrete',win:casement(2,2),bay:'Parapet'},{head:'Stone lintel',win:casement(3,2),door:'Arched',quoins:true}],
+ 'Mansion block':[{},{head:'Stone lintel',win:sash(3,2),bay:'Hipped',cornice:'Dentil'},{head:'Segmental arch',bay:null,quoins:false,cornice:'Corbel table'},{head:'Gauged brick',win:sash(2,2),bays:3,balcony:false,cornice:'Coping'}],
+ 'Council flats':[{},{win:casement(2,1),head:'Soldier course',w:1.6},{win:casement(3,1),w:2,course:true},{decks:false,course:true,win:casement(2,1),head:'Concrete',quoins:true}],
+ 'Shop parade':[{},{head:'Gauged brick',win:sash(3,2),cornice:'Modillion',apron:false},{head:'Stone lintel',win:sash(1,1),quoins:false,cornice:'Corbel table'},{head:'Hood mould',win:sash(2,2),pitch:1.8,w:1,cornice:'Dentil'},{head:'Soldier course',win:casement(2,2),w:1.5,pitch:2.7,apron:false,cornice:'Coping'},{head:'Pediment',win:sash(2,1),quoins:false,cornice:'Modillion'}]
+}
+export const styleOf=(style,seed=7)=>{const F=fashions[style],S=styles[style];if(!F||!S)return S;const n=F.length;return {...S,...F[((Math.round(seed)-7)%n+n)%n]}}
 export const front=recipe('street front',false,function(f,{style,w,h,level,levels,C,seed,shop,door:side},plan={}){
- const S=styles[style],mat=S.wallMat??brick,last=level===levels-1,hasShop=!level&&(shop??S.shop)
+ const S=styleOf(style,seed),mat=S.wallMat??brick,last=level===levels-1,hasShop=!level&&(shop??S.shop)
  if(hasShop){shopfront(f,w,h,C,typeof shop==='object'?shop:{},seed);plan.shop=true;return}
  const holes=[];let doorAt=null
  const wide=2.56,bays=S.bay&&level<(S.bays??1)&&w>=4.9

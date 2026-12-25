@@ -39,11 +39,24 @@ struct Puff{V p;float strength;U rgb,mat;V velocity;}; // immediate impact, stre
 // building and moved into place when somebody asks for it, so ten thousand
 // buildings cost no more memory than one of each.
 namespace Copies {
-struct Copy {int first,rows;U add;const Box* src;const U* roof;const int* key;V move;U* tint;};
+struct Copy {int first,rows;U add;const Box* src;const U* roof;const int* key;V move;U* tint;U coat;};
+// Coats: a colour, how far towards it out of 16, and the brickwork (see
+// street_masonry.inc). The names are in coats.mjs.
+struct Coat {U rgb,far,bond;};
+inline constexpr Coat wallCoats[32]={{0,0,0},{0xc9b39c,4,0},{0xd2c2ae,7,0},{0x3a3532,4,0},{0x2e2a29,7,4},{0xa8442c,7,2},{0xc0703c,7,2},{0x6b4634,7,1},
+ {0xc4a566,9,1},{0x9b958a,8,1},{0x6a3a3e,7,2},{0xece6d8,13,6},{0xe7d7b0,12,6},{0xa8bfca,12,6},{0x454b50,12,6},{0xd9b3a2,11,6},
+ {0xa9b89c,11,6},{0xb5694c,8,2},{0x5a2c2a,9,4},{0x4f6b58,10,3},{0x6a2326,10,3},{0x8a6b4a,9,5},{0xc8bda2,10,5},{0x3b4149,10,4},
+ {0xb0806a,7,2},{0xc9a24a,8,1},{0x5f7f69,10,0},{0x4f6f8c,10,0},{0xa2674a,8,0},{0xdedfda,10,0},{0x7d868b,10,0},{0xc8b893,10,0}};
+inline constexpr Coat paintCoats[8]={{0,0,0},{0x1e3450,14,0},{0x20483c,14,0},{0x6d2230,14,0},{0x20262a,14,0},{0xe6dcc4,14,0},{0xb98a2f,13,0},{0x2e6b70,14,0}};
+inline constexpr Coat roofCoats[8]={{0,0,0},{0x78808a,6,0},{0x2f3439,8,0},{0xa0553c,11,0},{0x5f4636,10,0},{0x5d6b48,6,0},{0x8a5a45,8,0},{0x9a958c,7,0}};
+inline U wear(U rgb,U part,U coat,bool brick){
+ const Coat& c=part==2?paintCoats[(coat>>5)&7]:part==3?roofCoats[coat>>8]:wallCoats[coat&31];const U q=part==4?c.far/2:c.far;if(!c.far)return rgb;
+ U v=rgb&0xff000000u;for(U k=0;k<24;k+=8)v|=((((rgb>>k)&255)*(16-q)+((c.rgb>>k)&255)*q)>>4)<<k;return brick?v|c.bond<<28:v;
+}
 inline Copy* list;inline U* hint;inline int n;
 // The copy a row belongs to. The hint is where to begin for every 64 rows.
 __attribute__((always_inline)) inline const Copy& of(int r){const Copy* c=list+hint[r>>6];while(c->first+c->rows<=r)++c;return *c;}
-__attribute__((always_inline)) inline Box at(const Copy& c,int k){Box b=c.src[k];b.p.x+=c.move.x;b.p.y+=c.move.y;b.p.z+=c.move.z;b.group+=c.add;if(__builtin_expect(c.tint!=nullptr,0))b.rgb|=c.tint[k];return b;}
+__attribute__((always_inline)) inline Box at(const Copy& c,int k){Box b=c.src[k];b.p.x+=c.move.x;b.p.y+=c.move.y;b.p.z+=c.move.z;b.group+=c.add;if(c.coat){const U part=(U(c.key[k])>>27)&7u;if(part)b.rgb=wear(b.rgb,part,c.coat,(b.flags&255)==3);}if(__builtin_expect(c.tint!=nullptr,0))b.rgb|=c.tint[k];return b;}
 // The one thing a standing block can change is its shade: a window whose light
 // is broken. Only a building with such a window keeps a list.
 inline void shade(int r,U bits){Copy& c=const_cast<Copy&>(of(r));if(!c.tint){if(!bits)return;c.tint=(U*)alloc(size_t(c.rows)*4);}c.tint[r-c.first]=bits;}

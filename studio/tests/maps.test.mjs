@@ -148,9 +148,17 @@ test('a vehicle of your own is kept, packed and parked by name',()=>{
 test('a map lies in the file in the order the engine reads it',()=>{
  const m=cross();M.fillPlots(m,[M.varied('Victorian terrace')],{seed:3});const {data,report}=packMap(m)
  assert.equal(data.readUInt32LE(4),3,'the third kind of map file')
- const at=i=>104+20*report.different+20*i,owner=i=>data.readUInt32LE(at(i)+16)&0x3fffffff
+ const at=i=>104+20*report.different+20*i,owner=i=>data.readUInt32LE(at(i)+16)&0x7ffff
  let last=-1,ground=0;for(let i=0;i<report.places;i++){const o=owner(i);if(!o)ground++;assert.ok(o>=last,'ground first, then one building after another');last=o}
  assert.ok(ground>0&&ground<200,'grass is laid in sheets, not square by square')
+})
+test('a row of houses from one master does not look like one house repeated',async()=>{
+ const {coatsOf,roleOf,walls,paints,roofs}=await import('../coats.mjs'),{fashions,styles}=await import('../facades.mjs'),{pieces}=await import('../masters.mjs')
+ assert.deepEqual([walls.length,paints.length,roofs.length],[32,8,8]);const m=cross();for(let i=0;i<12;i++)m.buildings.push({id:'t'+i,master:'Victorian terrace',x:i*5.5,z:0,turn:0,own:{seed:1}})
+ const list=m.buildings.filter(b=>b.id[0]==='t'),coats=coatsOf(m),c=list.map(b=>coats.get(b));assert.ok(c.every(v=>v>=0&&v<2048));for(let i=1;i<12;i++)assert.notEqual(c[i],c[i-1],'neighbours '+i)
+ assert.ok(new Set(c).size>7);assert.equal(coatsOf({...m,buildings:[{...list[0],coat:77}]}).values().next().value,77,'a coat picked by hand is kept')
+ assert.deepEqual([roleOf({mat:3,rgb:0x123456},{}),roleOf({mat:5,rgb:0x123456},{wall:0x123456}),roleOf({mat:6,rgb:0x204d42},{door:0x204d42})],[1,0,2])
+ for(const k in fashions){assert.ok(styles[k],k);assert.deepEqual(fashions[k][0],{},k+' keeps its own front');const looks=new Set(fashions[k].map((_,i)=>JSON.stringify(pieces({master:k,own:{seed:i+1}}).map(b=>[b.p,b.s]))));assert.equal(looks.size,fashions[k].length,k)}
 })
 test('a big town packs, and one that is too big is refused',()=>{
  assert.ok(packLimits.buildings>=10000&&packLimits.fixtures>=M.mapLimits.objects);assert.ok(M.mapLimits.span*tile*2>9000,'nine kilometres across')
