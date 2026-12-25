@@ -32,7 +32,7 @@ namespace GPU {
  X(void,DrawArrays,(U,int,int)) X(void,DrawArraysInstanced,(U,int,int,int)) \
  X(void,DrawElementsInstanced,(U,int,U,const void*,int)) X(void,DrawElementsInstancedBaseInstance,(U,int,U,const void*,int,U)) \
  X(void,GenFramebuffers,(int,U*)) X(void,BindFramebuffer,(U,U)) X(U,CheckFramebufferStatus,(U)) \
- X(void,FramebufferTextureLayer,(U,U,U,int,int)) X(void,FramebufferTexture2D,(U,U,U,U,int)) X(void,DrawBuffer,(U)) X(void,ReadBuffer,(U)) \
+ X(void,FramebufferTextureLayer,(U,U,U,int,int)) X(void,FramebufferTexture2D,(U,U,U,U,int)) X(void,DrawBuffer,(U)) X(void,DrawBuffers,(int,const U*)) X(void,ReadBuffer,(U)) \
  X(void,GenerateMipmap,(U)) X(void,GenTextures,(int,U*)) X(void,BindTexture,(U,U)) X(void,ActiveTexture,(U)) \
  X(void,TexParameteri,(U,U,int)) X(void,TexImage2D,(U,int,int,int,int,int,U,U,const void*)) \
  X(void,TexImage3D,(U,int,int,int,int,int,int,U,U,const void*)) X(void,TexSubImage3D,(U,int,int,int,int,int,int,int,U,U,const void*)) \
@@ -2349,6 +2349,7 @@ in vec2 coord;
 layout(binding=1) uniform sampler2D frameRGB;
 layout(binding=2) uniform sampler2D zBuffer;
 layout(binding=3) uniform sampler2D londonScatter;
+layout(binding=15) uniform sampler2D settledShade; // see settle.inc
 layout(location=31) uniform uint londonFilm;
 layout(location=32) uniform float swimmerDepth;
 layout(location=30) uniform uint priorEdges;
@@ -2380,14 +2381,9 @@ float throughDust(float z){
  }
  return clear;
 }
-float crease(float z,float scale,vec2 offset){
- float a=z-surface(coord+offset),b=z-surface(coord-offset);
- // Opposite taps cancel a slope. Reject the long silhouette of a distant
- // object cast across the sky, keeping only short-range contact darkening.
- float delta=max(0.,max(a,b));
- float band=1.-smoothstep(.6*scale,2.25*scale,delta);
- return band*smoothstep(.018*scale,.45*scale,a+b);
-}
+)LONDON"
+#include "crease.inc"
+R"LONDON(
 // Trace the reflection against this eye's current reverse-Z depth buffer.
 // Missing or off-screen rays retain the material's environment term. Colour
 // comes from the actual opaque and transparent passes, never a prior frame.
@@ -2471,7 +2467,8 @@ void main(){
  float yc=luma(center),yw=luma(w),ye=luma(e),yn=luma(n),ys=luma(s);
  float hi=max(yc,max(max(yw,ye),max(yn,ys))),lo=min(yc,min(min(yw,ye),min(yn,ys)));
  float z=surface(coord);
- float farPixels=smoothstep(132.,1080.,z);
+ vec4 steady=shake.z>.5?textureLod(settledShade,coord,0.):vec4(0.);
+ float farPixels=smoothstep(132.,1080.,shake.z>.5?1./max(.000001,steady.z):z);
  vec3 c=center;
  if(priorEdges==0u)c=resolveSceneEdge(center,w,e,n,s);
  if(hi-lo>max(.024,hi*.157)*(1.-farPixels*.56)){
@@ -2501,27 +2498,11 @@ void main(){
   c=clamp(c+(c-(w+e+n+s)*.25)*quality.w,least,most);
  }
  if(z<300.&&quality.x>.5)c=reflectedScene(c,z);
-#ifdef ROOF_AT
- const float creased=900.;
-#else
- const float creased=185.;
-#endif
- if(z<creased){
-  float scale=clamp(.098+.024*z,.18,1.52+max(0.,z-60.)*(creased>200.?.0085:0.));
-  float radius=clamp(.36*scale/(pixel.y*tanY*z),2.,35.);
-  vec2 a=pixel*radius;
-  float occ=crease(z,scale,a*vec2(.81,.35))+crease(z,scale,a*vec2(-.35,.81));
-  if(quality.x>.5)occ+=crease(z,scale,a*vec2(.41,-.16))+crease(z,scale,a*vec2(.16,.41));else occ*=1.6;
-  occ+=.65*crease(z,scale*.46,a*vec2(.178,.107));
-  occ+=.65*crease(z,scale*.46,a*vec2(-.107,.178));
-  // A second, smaller contact radius anchors feet, kerbs and loose glass.
-  float ao=clamp(occ*.106*(1.-smoothstep(creased*.4,creased,z)),0.,.46)*throughDust(z);
-  c*=1.-ao*vec3(1.04,1.,.93);
- }
+ float ao=shake.z>.5?steady.x:creases(z);if(ao>0.)c*=1.-ao*throughDust(z)*vec3(1.04,1.,.93);
  if(londonFilm!=0u){
   // Meter by weather and sun elevation. No exposure pumping when a
   // bright window crosses the centre of the view or a second seat joins.
-  float night=skyState.w,sky=smoothstep(18000.,52000.,z);
+  float night=skyState.w,sky=shake.z>.5?steady.y:smoothstep(18000.,52000.,z);
   float exposure=.955+.16*night+.048*weatherState.y;
 #ifdef ROOF_AT
   // Eyes open up indoors. The change follows the doorway, not the clock.
