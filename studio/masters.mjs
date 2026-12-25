@@ -13,7 +13,7 @@ export const masterOf=name=>known.get(name)
 // What each copy may choose for itself. Everything else belongs to the master.
 export function ownKeys(spec){
  if(spec.kind==='Facade')return ['scheme',...(styles[spec.style].shop?['title']:[])]
- if(spec.kind==='Object')return ['seed',...Object.keys(objects[spec.object]?.range??{}).filter(k=>k!=='seed'),...(objects[spec.object]?.colour?['c']:[]),...(spec.title!==undefined?['title']:[])] // and any size it has
+ if(spec.kind==='Object')return ['seed',...Object.keys(objects[spec.object]?.range??{}).filter(k=>k!=='seed'),...(objects[spec.object]?.colour?['c']:[]),...(spec.title!==undefined?['title']:[]),...['line','stops'].filter(k=>objects[spec.object]?.options?.[k]!==undefined)] // and any size it has
  if(spec.kind!=='Building')return []
  if(spec.style===flats)return ['look','scheme','title','floors']
  return ['scheme','floors','width','seed',...(endable(spec)?['ends']:[]),...(titled(spec.style)?['title']:[])]

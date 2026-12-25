@@ -9,7 +9,7 @@ import {netOf,addWay} from '../wayedit.mjs'
 import {cut} from '../maptools.mjs'
 import {layLand,UNSEEN} from '../lay.mjs'
 import {roomOf} from '../dressing.mjs'
-import {masterOf} from '../masters.mjs'
+import {masterOf,specOf} from '../masters.mjs'
 import {tubeStations,tubeHoles,tubeLandings,tubeLine,tubeRail,tubeFloor,railLines,checkRails} from '../railway.mjs'
 const E=30,m=process.env.MAP_JSON?JSON.parse((await import('node:fs')).readFileSync(process.env.MAP_JSON)):region(),net=netOf(m)
 const meets=(a,b,r=0)=>a.x1>b.x0-r&&a.x0<b.x1+r&&a.z1>b.z0-r&&a.z0<b.z1+r
@@ -44,6 +44,7 @@ test('a person can walk from the street down to every platform',()=>{
  const bad=[];for(const t of m.tubes)for(const k of tubeStations(t))for(const e of k.doors){const l=walkDown(m,t,k,e);if(l.length)bad.push(t.name+', '+k.name+' '+e+': '+[...new Set(l)].slice(0,4).join('; '))}
  assert.deepEqual(bad,[])
 })
+test('a sign shows its own line, not the one it was drawn with',()=>{for(const master of ['Line map','Underground entrance'])assert.equal(specOf({master,own:{title:'Eastgate',line:'Docklands line',stops:'Basin Point|Eastgate',metro:0}}).line,'Docklands line')})
 test('tunnels never meet, and each has ground over it',()=>{
  const lines=m.tubes.flatMap(t=>[5,-5].map(off=>({t,p:tubeLine(t,off,4)}))),seg=(a,b,c,d)=>{const o=(p,q,r)=>(q[0]-p[0])*(r[2]-p[2])-(q[2]-p[2])*(r[0]-p[0]);return o(a,b,c)*o(a,b,d)<0&&o(c,d,a)*o(c,d,b)<0}
  lines.forEach((a,i)=>lines.slice(i+1).forEach(b=>{if(a.t!==b.t)for(let j=1;j<a.p.length;j++)for(let k=1;k<b.p.length;k++)assert.ok(!seg(a.p[j-1],a.p[j],b.p[k-1],b.p[k]),a.t.name+' meets '+b.t.name)}))
