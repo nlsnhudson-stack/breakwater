@@ -184,12 +184,31 @@ static U vehiclesNear(V p,float reach){
  }
  return h;
 }
+// Boxes round whatever moves, for the steady picture.
+static void movers(V eye,bool guest){
+ using Render::GPU::Settle::mover;if(!guest)++Render::GPU::Settle::frameNo;
+ for(int j=0;j<Actors::nRoad+Actors::parkCount;j++){
+  const auto& a=Actors::states[j];if(a.hidden)continue;const V d=a.p-eye;if(d.x*d.x+d.z*d.z>420*420)continue;
+  const int kind=int(Actors::seeds[j].kind);const float h=Actors::shellHeight(kind)*.5f+.2f;mover(700+j,a.p+V{0,h+.04f,0},{Actors::halfLength(kind)+.25f,h,Actors::halfWidth(kind)+.3f},a.dir);
+ }
+ if(user.mode==2)mover(4020,user.eye+V{0,-.2f,0},{3.4f,.92f,3.4f},{cosf(user.yaw),0,-sinf(user.yaw)});
+ static float drawn[2];const float at=drawTime(),step=clamp(at-drawn[guest],0,.1f);drawn[guest]=at;
+ for(int i=0;i<Phys::bodies.n&&step>0;i++){
+  const auto& b=Phys::bodies[i];if(b.first<0||b.pinned||dot(b.v,b.v)<.5f)continue;const float r=mx(b.half.x,mx(b.half.y,b.half.z));if(r<.22f)continue;
+  const V d=b.p-eye;const float far=dot(d,d);if(far>260*260||far>r*r*90000)continue;const float w=r+.1f;Render::GPU::Settle::moving(b.p,{w,w,w},b.v*step);
+ }
+ auto plane=[&](int name,const Flight::State& a){if(!a.exists)return;const auto q=a.orient();const V f=q.rotate({0,0,-1});const float s=Flight::span(a.model)*.56f;mover(name,a.p,{s*1.25f,mx(3.f,s*.42f),s*1.1f},f);};
+ for(U i=0;i<World::air.jets&&i<4;i++)plane(4000+int(i),Flight::Airline::live.jets[i]);
+ for(int k=0;k<2;k++)if(Flight::aboard(guest)!=(k?&Flight::second:&Flight::plane)||third06[guest])plane(4010+k,k?Flight::second:Flight::plane);
+}
 void scene(Camera cam){
  Render::vehicleMotion=vehiclesNear;
  Render::crewHook=Models06::draw;Render::damageHook=Flight::Feed06::renderFeed;
  otherCull06=0;Flight::windCount06=0;
  StudioView::appendChanges();
  Render::viewLeft=0;
+ if(mapMode)movers(cam.eye,false);
+ if(mapMode)Render::GPU::Settle::held=Flight::aboard(0)?90.f:user.mode==2?14.f:2.5f;
  Render::frame(cam,split?W/2:W,Ht,visible,submitted,events,eventCount,drawTime());
  if(split){
   Camera other=guestView();if(mapMode)other=Arsenal::shaken(other,1);
@@ -198,6 +217,8 @@ void scene(Camera cam){
   otherCull06=now()-startCull;
   if(isTest&&overflowCount)fail("second view submission limit");
   Render::viewLeft=W/2;
+  if(mapMode)movers(other.eye,true);
+  if(mapMode)Render::GPU::Settle::held=Flight::aboard(1)?90.f:2.5f;
   Render::frame(other,W/2,Ht,visible,submitted,events,0,drawTime());
   Render::viewLeft=0;
   submitted+=first;staticCount+=base;Actors::vehicles+=car;Actors::people+=ped;
@@ -828,6 +849,8 @@ extern "C" void mainCRTStartup(){
  else if(opt("--map-drive"))BellQA::mapDrive();
  else if(opt("--map-air"))BellQA::mapAir();
  else if(opt("--map-crash"))BellQA::mapCrash();
+ else if(opt("--map-shimmer"))BellQA::mapShimmer();
+ else if(opt("--map-ride"))BellQA::mapRide();
  else if(opt("--map-sound"))SoundQA::all();
  else if(opt("--map-people"))BellQA::mapPeople();
    else if(opt("--map-planes"))BellQA::mapPlanes();

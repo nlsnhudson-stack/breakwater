@@ -41,7 +41,7 @@ namespace GPU {
  X(void,DeleteShader,(U)) X(U,CreateProgram,()) X(void,AttachShader,(U,U)) X(void,LinkProgram,(U)) \
  X(void,GetProgramiv,(U,U,int*)) X(void,GetProgramInfoLog,(U,int,int*,char*)) \
  X(void,UseProgram,(U)) X(void,DispatchCompute,(U,U,U)) X(void,MemoryBarrier,(U)) \
- X(void,DrawElementsIndirect,(U,U,const void*)) X(int,GetUniformLocation,(U,const char*)) \
+ X(void,MultiDrawElementsIndirect,(U,U,const void*,int,int)) X(int,GetUniformLocation,(U,const char*)) \
  X(void,Uniform3f,(int,float,float,float)) X(void,Uniform1f,(int,float)) X(void,Uniform1ui,(int,U))
 #define LONDON_DECLARE(ret,name,params) static ret (*name)params;
 LONDON_GL(LONDON_DECLARE)
@@ -113,10 +113,11 @@ struct Frame {
  // Light level, one texel of each sun shadow map, and how much to sharpen a
  // picture drawn smaller than the window. Then shadow level and detail reach.
  Scaled quality,quality2;
+ Scaled shake; // see settle.inc
  // xyz position and w irradiance, sorted by camera-relative radiance.
 };
 static void carLighting(Frame&);
-static_assert(sizeof(Frame)==1680&&sizeof(Draw)==40);
+static_assert(sizeof(Frame)==1696&&sizeof(Draw)==40);
 struct Burst {V p;float strength;U rgb,mat;float birth,salt;V velocity;};
 static_assert(sizeof(Burst)==44);
 constexpr int CAP=32768; // dust-masking: 4x burst history
@@ -143,6 +144,7 @@ layout(std140,binding=0) uniform Lens {
  vec4 streetCar[16],fixtureGrid;
  vec4 lampTile[16],lampView;
  vec4 quality,quality2;
+ vec4 shake;
 };
 vec3 sunlight(){
  return windState.z*mix(vec3(.122,.165,.325),mix(vec3(4.28,1.84,.77),vec3(4.08,3.62,3.11),skyState.y),skyState.z);
@@ -152,7 +154,8 @@ vec3 skyLight(){
 }
 vec4 camera(vec3 p){
  vec3 d=p-eye;
- return vec4(dot(d,camX)/tanX,dot(d,camY)/tanY,nearZ,dot(d,aim));
+ float w=dot(d,aim);
+ return vec4(dot(d,camX)/tanX+shake.x*w,dot(d,camY)/tanY+shake.y*w,nearZ,w);
 }
 vec3 fringe(vec3 p){
  return vec3((dot(sunX,p)-wideGrid.x)/wideGrid.w,(dot(sunY,p)-wideGrid.y)/wideGrid.w,
@@ -2406,7 +2409,7 @@ void main(){
   directional=mix(directional,neighbours,farPixels*(.215+.115*thin));
   // Preserve tangent filtering across diagonal markings and fine foliage.
   float diagonal=min(abs(tangent.x),abs(tangent.y));
-  float share=mix(.15+.21*farPixels,.96,smoothstep(.02,.41,diagonal));
+  float share=mix(.15+.21*farPixels,.96,smoothstep(.02,.41,diagonal))*(1.-.72*shake.z);
   c=priorEdges!=0u?directional:mix(c,directional,share);
  }
  // Fewer lines than the window has: bring back the bite that scaling takes.
@@ -2599,8 +2602,7 @@ static void setupStreams(){
   BindBuffer(ELEMENTS,indices);
   GenBuffers(1,&GpuCull06::argsBuffer[eye]);
   BindBuffer(0x8f3f,GpuCull06::argsBuffer[eye]);
-  GpuCull06::IndirectArgs args{18,0,0,0,0};
-  BufferData(0x8f3f,sizeof(args),&args,STREAM);
+  BufferData(0x8f3f,size_t(MAX_DRAW+255)/256*sizeof(GpuCull06::IndirectArgs),nullptr,STREAM);
  }
  BindVertexArray(0);BindBuffer(ARRAY,0);BindBuffer(0x8f3f,0);
  GenBuffers(1,&params);
@@ -2629,7 +2631,7 @@ static void texture(U textureID,U kind,int width,int height,int filter){
  BindTexture(TEX,textureID);
  TexParameteri(TEX,0x2800,filter);TexParameteri(TEX,0x2801,filter);
  TexParameteri(TEX,0x2802,0x812f);TexParameteri(TEX,0x2803,0x812f);
- bool color=kind==0x8c3a;
+ bool color=kind==0x8c3a||kind==0x881a;
  TexImage2D(TEX,0,kind,width,height,0,color?0x1907:0x1902,kind==0x81a6?UINT32:FLOAT32,nullptr);
 }
 static bool complete(const char* name){
@@ -3044,6 +3046,7 @@ static void upload(bool wide){
  BufferData(UBO,sizeof lighting,&lighting,STREAM);
  BindBufferBase(UBO,0,params);
 }
+#include "settle.inc"
 static void constants(Camera c,int w,int h,float clock,const Draw*list,int count){
  float day=clamp(daylight,0.f,1.f),warm=clamp((day-.32f)/.68f,0.f,1.f),bright=clamp(day/.32f,0.f,1.f);
  V sun=norm({-.684f,.162f+(streetView(c.eye)?.395f:.58f)*warm+.46f*(1.f-bright),.434f});
@@ -3053,6 +3056,10 @@ static void constants(Camera c,int w,int h,float clock,const Draw*list,int count
  // centred independently and snapped to its own shadow lattice.
  float above=mx(0,c.eye.y-16);
  float radius=48.f+mn(above*.43f,124.f),wide=222.f+mn(above*1.14f,538.f);
+ if(mapMode){ // In steps, held a while, or every shadow crawls as the view climbs.
+  static float steps[2]={-1,-1};float& s=steps[viewLeft?1:0];const float want=__builtin_logf(1+above/40.f)/.174f;if(s<0||want>s+.62f||want<s-.62f)s=float(int(want+.5f));
+  above=40*(__builtin_expf(s*.174f)-1);radius=48.f+mn(above*.43f,124.f);wide=222.f+mn(above*1.14f,538.f);
+ }
  V mid=c.eye+c.dir*(radius*.39f),farMid=c.eye+c.dir*(wide*.43f);
  farMid.y-=clamp(farMid.y-14.f,0.f,wide*.55f);
  float step=2*wide/WIDE_SHADOW;
@@ -3079,6 +3086,7 @@ static void constants(Camera c,int w,int h,float clock,const Draw*list,int count
  const auto& chosenPicks=Quality::picks;const float reach=Quality::reach[chosenPicks.distance];
  data.quality={{float(chosenPicks.light),1.f/SHADOW,1.f/WIDE_SHADOW},clamp((1.f/Quality::scale()-1.f)*.55f,0.f,.5f)};
  data.quality2={{float(chosenPicks.shadows),reach,mn(1.f,reach)},0};
+ data.shake={Settle::place(w,h,viewLeft?1:0),0};if(Settle::on())data.quality.w=mx(data.quality.w,.24f);
  carLighting(data);
  collect(data,list,count);
  collectFire(data);
@@ -3144,11 +3152,12 @@ static void impacts(Puff* next,int n,float clock){
   history[used++]={p.p,clamp(p.strength,.1f,p.mat&1048576u?3.4f:1.f),p.rgb,p.mat,clock,float((++seed)&8191),p.velocity};
  }
 }
+static int sparks,tongues;static Burst plumes[CAP];
 static V dustAt[16],dustShape[16];static int dustN;
 // Coarse per-eye culling on the CPU. The view-independent event ring is
 // retained for the other camera. Expired chips cost only two dust quads.
 static void renderBursts(Camera cam,float t){
- static Burst plumes[CAP],great[240];
+ static Burst great[240];sparks=tongues=0;
  int fires=0,clouds=0;
  int live=0,smoke=0;activeFlakes=0;
  float tx=cam.aspect*cam.tanHalfY,ty=cam.tanHalfY;
@@ -3199,13 +3208,21 @@ static void renderBursts(Camera cam,float t){
   BufferData(ARRAY,sizeof(Burst)*size_t(smoke),seen+CAP-smoke,STREAM);
   DrawArraysInstanced(TRIS,0,12,smoke);
  }
- if(live){
-  BufferData(ARRAY,sizeof(Burst)*size_t(live),seen,STREAM);
-  DrawArraysInstanced(TRIS,0,300,live);
+ sparks=live;tongues=fires;
+ Disable(BLEND);
+}
+// Quick bright things are drawn over the steady picture, not into it.
+static void renderSparks(){
+ if(!sparks&&!tongues)return;
+ ActiveTexture(T0+10);BindTexture(TEX,lattice);ActiveTexture(T0+2);BindTexture(TEX,zTex);ActiveTexture(T0);
+ Enable(BLEND);BlendFunc(0x0302,0x0303);BindVertexArray(effectVao);BindBuffer(ARRAY,effectStream);UseProgram(effectProgram);
+ if(sparks){
+  BufferData(ARRAY,sizeof(Burst)*size_t(sparks),seen,STREAM);
+  DrawArraysInstanced(TRIS,0,300,sparks);
  }
- if(fires){
-  BufferData(ARRAY,sizeof(Burst)*size_t(fires),plumes,STREAM);
-  DrawArraysInstanced(TRIS,0,132,fires);
+ if(tongues){
+  BufferData(ARRAY,sizeof(Burst)*size_t(tongues),plumes,STREAM);
+  DrawArraysInstanced(TRIS,0,132,tongues);
  }
  Disable(BLEND);
 }
@@ -3229,6 +3246,7 @@ bool init(){
  if(!(skyProgram=program("sky",screenVS,skyFS)))return false;
  if(!(rainProgram=program("London drizzle",rainVS,rainFS)))return false;
  if(!(effectProgram=program("impacts",burstVS,burstFS)))return false;
+ if(mapMode&&(!(Settle::shader=program("steady picture",screenVS,Settle::text))||!(Settle::moveProgram=program("movement",Settle::moveVS,Settle::moveFS))))return false;
  if(!(finishProgram=program("film",screenVS,finishFS)))return false;
  // Leave the original film pass available on a shader compile failure.
  scatterProgram=program("London scatter",screenVS,scatterFS);
@@ -3293,9 +3311,7 @@ static bool gpuCullDraw(Camera cam,int count,U inputStream,U inputVao){
  if(!GpuCull06::enabled||!GpuCull06::ready||!cullProgram||count<=0)return false;
  int eye=viewLeft?1:0;
  constexpr U SSBO=0x90d2,INDIRECT=0x8f3f;
- GpuCull06::IndirectArgs args{18,0,0,0,0};
- BindBuffer(INDIRECT,GpuCull06::argsBuffer[eye]);
- BufferSubData(INDIRECT,0,sizeof(args),&args);
+ const int groups=(count+255)/256;
  UseProgram(cullProgram);
  Uniform3f(cullEye,cam.eye.x,cam.eye.y,cam.eye.z);
  Uniform3f(cullDir,cam.dir.x,cam.dir.y,cam.dir.z);
@@ -3307,12 +3323,12 @@ static bool gpuCullDraw(Camera cam,int count,U inputStream,U inputVao){
  BindBufferBase(SSBO,1,GpuCull06::outBuffer[eye]);
  BindBufferBase(SSBO,2,GpuCull06::argsBuffer[eye]);
  MemoryBarrier(0x2000|0x40); // shader-storage | command
- DispatchCompute(U((count+255)/256),1,1);
+ DispatchCompute(U(groups),1,1);
  MemoryBarrier(0x2000|0x40|0x1); // + vertex-attrib-array
  UseProgram(solidProgram);
  BindVertexArray(GpuCull06::vao[eye]);
  BindBuffer(INDIRECT,GpuCull06::argsBuffer[eye]);
- DrawElementsIndirect(TRIS,0x1401,nullptr);
+ MultiDrawElementsIndirect(TRIS,0x1401,nullptr,groups,sizeof(GpuCull06::IndirectArgs));
  BindBuffer(INDIRECT,0);
  BindBufferBase(SSBO,0,0);BindBufferBase(SSBO,1,0);BindBufferBase(SSBO,2,0);
  BindVertexArray(inputVao);
@@ -3544,12 +3560,16 @@ void frame(Camera cam,int width,int height,Draw*list,int count,Puff*events,int n
   DrawArraysInstanced(TRIS,0,300,1);Disable(BLEND);
  }
  renderBursts(cam,simTime);
+ if(damageHook&&Settle::on())damageHook(cam,viewLeft?1:0,width,height);
+ Settle::resolve(cam,viewLeft?1:0,width,height);
+ if(Settle::on()){lighting.shake.xyz=V{0,0,1};upload(false);}
+ renderSparks();
  if(weather==2||rain>.0001f){
   Enable(BLEND);BlendFunc(0x0302,0x0303);
   BindVertexArray(emptyVao);UseProgram(rainProgram);DrawArraysInstanced(TRIS,0,6,18600);
   Disable(BLEND);
  }
- if(damageHook)damageHook(cam,viewLeft?1:0,width,height);
+ if(damageHook&&!Settle::on())damageHook(cam,viewLeft?1:0,width,height);
  Passes::end(Passes::REST);
  Disable(DEPTH_TEST);DepthMask(1);
  bool film=!streetMode&&londonBloom(width,height);

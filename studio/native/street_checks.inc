@@ -430,9 +430,9 @@ static void benchmark(){
    MemoryBarrier(0x200); // GL_BUFFER_UPDATE_BARRIER_BIT, outside timer
    U drawn[2]={};
    for(int e=0;e<=int(split);e++){
-    GpuCull06::IndirectArgs args{};
+    static GpuCull06::IndirectArgs all[MAX_DRAW/256+1];const int groups=(submitted+255)/256;
     BindBuffer(0x8f3f,GpuCull06::argsBuffer[e]);
-    GetBufferSubData(0x8f3f,0,sizeof(args),&args);drawn[e]=args.instanceCount;
+    GetBufferSubData(0x8f3f,0,sizeof *all*size_t(groups),all);for(int g=0;g<groups;g++)drawn[e]+=all[g].instanceCount;const auto& args=all[0];
     if(!drawn[e]||args.count!=18||drawn[e]>U(submitted))
      logline("BELL CULL invalid stage=%s eye=%d count=%u drawn=%u submitted=%d",stages[part],e,args.count,drawn[e],submitted);
     check(args.count==18&&drawn[e]>0&&drawn[e]<=U(submitted),"GPU cull result");

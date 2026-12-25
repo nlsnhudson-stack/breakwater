@@ -338,6 +338,7 @@ static void draw(){
   if(s.state==AtPost&&s.pose==Swing){const float a=.62f*sinf(t*2.2f+s.seed%53);const V hang=p+V{0,2.3f,0};up=norm(V{-f.x*sinf(a),cosf(a),-f.z*sinf(a)});p=hang-up*2.3f;f=norm(cross(cross(up,s.f),up));}
   const float dt=clamp(t-s.drawn,0,.2f);s.drawn=t;s.now=dt>=.19f?k:F::mix(s.now,k,mn(1,dt*(quick?9.f:26.f)));
   F::add(p,f,up,s.look,s.now,s.open);++Actors::people;
+  if(dist<90*90)Render::GPU::Settle::mover(i,p+up*.93f,{.55f,.92f,.55f},f);
  }
 }
 }

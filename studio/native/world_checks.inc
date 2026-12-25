@@ -18,7 +18,37 @@ static void mapShots(){
   char name[40];int light;float v[7];
   if(sscanf(q,"%39s %d %f %f %f %f %f %f %f",name,&light,v,v+1,v+2,v+3,v+4,v+5,v+6)==9){
    Menu::act(light==2?Menu::NIGHT:light==1?Menu::SUNSET:Menu::DAY);Render::weather=light==3?2:0;Render::rain=light==3?1.f:0.f;user.mode=0;user.eye=local({v[0],mx(v[1],1.7f),v[2]});user.yaw=atan2f(v[3]-v[0],v[2]-v[5]);for(int k=0;k<12;k++){user.eye=local({v[0],mx(v[1],1.7f),v[2]});tick();}
-   Camera c=look(local({v[0],v[1],v[2]}),local({v[3],v[4],v[5]}));c.tanHalfY=v[6];for(int k=0;k<6;k++){render(c,false,0,0);SwapBuffers(dc);}frame(c,name);
+   Camera c=look(local({v[0],v[1],v[2]}),local({v[3],v[4],v[5]}));c.tanHalfY=v[6];for(int k=0,most=opt("--taa")?40:6;k<most;k++){if(opt("--live")){tick();Phys::blend=1;eventCount=0;}render(c,false,0,0);SwapBuffers(dc);}frame(c,name);
+  }
+  while(*q&&*q!='\n')++q;if(*q)++q;
+ }
+}
+// Pictures taken in the middle of moving: flying, turning and driving.
+static void mapRide(){
+ mapStart();char name[40];
+ constexpr int models[]={2,5};for(int m:models){
+  clearWorld();visitStreet();consume();Flight::launch06(0,m,false);auto& a=Flight::plane;a.p=local({-900,150,500});a.yaw=2.3f;a.pitch=0;const auto q=a.orient();a.v=q.rotate({0,0,-1})*95;a.throttle=.7f;a.rpm=.7f;a.grounded=0;
+  for(int inside=0;inside<2;inside++){a.cockpit=inside;third06[0]=!inside;for(int k=0;k<40;k++){keys['A']=true;tick();render(getCamera(),false,0,0);SwapBuffers(dc);eventCount=0;}keys['A']=false;sprintf(name,"ride%d-%s",m,inside?"in":"out");frame(getCamera(),name);}
+ }
+ for(int inside=0;inside<2;inside++){clearWorld();visitStreet();consume();user.mode=0;user.eye=local({-262,1.7f,60});user.yaw=0;check(WorldTraffic::bring(0),"Room");StreetMotor::board(0);third06[0]=!inside;carCab06=inside;
+  keys['W']=true;for(int k=0;k<150;k++){keys['A']=k>120;tick();render(getCamera(),false,0,0);SwapBuffers(dc);eventCount=0;}keys['W']=keys['A']=false;sprintf(name,"ride-car%d",inside);frame(getCamera(),name);}
+}
+// How much the picture flickers while the view glides along: what each point does
+// between frames beyond a steady change, over the views in map.views.
+static void mapShimmer(){
+ mapStart();H f=openf("map.views");if(!valid(f))fail("map.views missing");static char text[8000];U n=mn(7999u,U(GetFileSize(f,nullptr)));get(f,text,n);closef(f);text[n]=0;
+ const int w=W&~3,bytes=w*Ht;static B* pic[3];for(auto& p:pic)p=make<B>(bytes);
+ for(char* q=text;*q;){
+  char name[40];int light;float v[7];
+  if(sscanf(q,"%39s %d %f %f %f %f %f %f %f",name,&light,v,v+1,v+2,v+3,v+4,v+5,v+6)==9){
+   Menu::act(light==2?Menu::NIGHT:light==1?Menu::SUNSET:Menu::DAY);user.mode=0;user.eye=local({v[0],mx(v[1],1.7f),v[2]});for(int k=0;k<4;k++)tick();eventCount=0;
+   for(int move=0;move<2;move++){
+    double sum=0,bad=0,made=0;const V at=local({v[0],v[1],v[2]}),to=local({v[3],v[4],v[5]}),go=norm(to-at)*(move?.02f+.0006f*v[1]:0);
+    for(int k=0;k<44;k++){
+     Camera c=look(at+go*k,to+go*k);c.tanHalfY=v[6];render(c,false,0,0);glReadPixels(0,0,w,Ht,0x1903,0x1401,pic[k%3]);SwapBuffers(dc);if(k<22)continue;
+     const B *a=pic[k%3],*b=pic[(k+2)%3],*d=pic[(k+1)%3];U s=0,big=0;for(int i=0;i<bytes;i++){const int x=int(a[i])-2*int(b[i])+int(d[i]),y=x<0?-x:x;s+=U(y);big+=y>40;}sum+=s;bad+=big;made+=bytes;}
+    logline("SHIMMER %-12s %s mean=%.3f points=%.3f%%",name,move?"gliding":"still  ",sum/made,100*bad/made);
+   }
   }
   while(*q&&*q!='\n')++q;if(*q)++q;
  }
