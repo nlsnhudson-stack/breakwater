@@ -2353,6 +2353,7 @@ layout(binding=15) uniform sampler2D settledShade; // see settle.inc
 layout(location=31) uniform uint londonFilm;
 layout(location=32) uniform float swimmerDepth;
 layout(location=30) uniform uint priorEdges;
+layout(location=33) uniform vec3 slip; // how far this frame's depth stands from the settled picture
 layout(binding=4) uniform sampler2D roadExposure;
 #ifndef ROOFS_KNOWN
 #define ROOFS_KNOWN
@@ -2364,7 +2365,7 @@ float luma(vec3 c){return dot(c,vec3(.265,.66,.075));}
 )LONDON"
 #include "edge_resolve.inc"
 R"LONDON(
-float surface(vec2 p){return nearZ/max(.000001,textureLod(zBuffer,p,0.).r);}
+float surface(vec2 p){return nearZ/max(.000001,textureLod(zBuffer,p+slip.xy,0.).r);}
 // Contact darkening is worked out from what is solid. Where a cloud of dust
 // stands in front of it, none may show through.
 layout(location=40) uniform uint cloudCount;
@@ -2396,7 +2397,11 @@ const float RIVER_SHOWS=.09;
 const float RIVER_SHOWS=.34;
 #endif
 vec3 reflectedScene(vec3 original,float z){
- vec3 start=vec3((coord*2.-1.)*vec2(tanX,tanY),1.)*z;
+ // The depth belongs to the middle of its own point. Carry it along the level
+ // surface to here, or a picture with fewer lines than the window has stripes.
+ vec3 start=vec3((((floor((coord+slip.xy)/pixel)+.5)*pixel-slip.xy)*2.-1.)*vec2(tanX,tanY),1.)*z,lift=vec3(camX.y,camY.y,aim.y);
+ float level=dot(start,lift);start=vec3((coord*2.-1.)*vec2(tanX,tanY),1.);
+ start*=dot(start,lift)*level>0.?clamp(level/dot(start,lift),z*.93,z*1.07):z;
  vec3 hit=eye+camX*start.x+camY*start.y+aim*start.z;
  bool river=abs(hit.y+(eye.z>HAVEN_Z?1.19:4.))<.27&&eye.y>-3.95;
  float pool=0.;
@@ -3693,7 +3698,7 @@ void frame(Camera cam,int width,int height,Draw*list,int count,Puff*events,int n
  Uniform1f(32,Live::Swim::depthForView(viewLeft?1:0,cam.eye));
 #endif
  Uniform1ui(40,U(dustN));for(int i=0;i<dustN;i++){Uniform3f(41+i,dustAt[i].x,dustAt[i].y,dustAt[i].z);Uniform3f(57+i,dustShape[i].x,dustShape[i].y,0);}
- Uniform1ui(31,film?1u:0u);DrawArrays(TRIS,0,3);
+ Uniform1ui(31,film?1u:0u);Uniform3f(33,Settle::shake.x*.5f,Settle::shake.y*.5f,0);DrawArrays(TRIS,0,3);
  Passes::end(Passes::FINISH);
  // Return to compatibility conventions for the owner's HUD and capture.
  UseProgram(0);BindVertexArray(0);BindBuffer(ARRAY,0);BindBufferBase(UBO,0,0);
