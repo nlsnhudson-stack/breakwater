@@ -11,6 +11,7 @@ import {hash} from './bell-frame.mjs'
 import {wayLanes} from './ways.mjs'
 import {waterOf,waterGrid} from './water.mjs'
 import {airTable} from './airfield.mjs'
+import {railTable} from './railway.mjs'
 import {shipTable} from './ships.mjs'
 export const packLimits={rows:100000000,buildings:24999,fixtures:424998}
 const plain=mat=>mat===0||mat===6||mat===7
@@ -113,8 +114,8 @@ export function packMap(map,{cache}={}){
  // Where the water is, and the ships on it.
  const water=free?.water,W=water?waterGrid(water,free.edge):{x0:0,z0:0,cell:8,w:0,h:0,data:Buffer.alloc(0)},fleet=shipTable(map,water),pad=Buffer.alloc((4-W.data.length%4)%4)
  const wet=Buffer.alloc(36);[W.x0,W.z0,W.cell].forEach((v,i)=>wet.writeFloatLE(v,4*i));[W.w,W.h,W.data.length+pad.length,fleet.ships.length,fleet.routes.length,fleet.points.length].forEach((v,i)=>wet.writeUInt32LE(v,12+4*i))
- const air=airTable(map,(x,z)=>free?standing(free,x,z):0),head=Buffer.alloc(104)
- ;[0x31575742,map.air?4:3,rows,parts.length,places.length,net.lanes.length,points,cars.length,walks.length,net.junctions,places.reduce((a,p)=>a+parts[p.part].doors,0),places.reduce((a,p)=>a+parts[p.part].pairs,0)].forEach((v,i)=>head.writeUInt32LE(v,4*i))
+ const rails=railTable(map,free?.net),flights=airTable(map,(x,z)=>free?standing(free,x,z):0),air=Buffer.concat([flights.length||!rails.length?flights:Buffer.alloc(32),rails]),head=Buffer.alloc(104)
+ ;[0x31575742,rails.length?5:map.air?4:3,rows,parts.length,places.length,net.lanes.length,points,cars.length,walks.length,net.junctions,places.reduce((a,p)=>a+parts[p.part].doors,0),places.reduce((a,p)=>a+parts[p.part].pairs,0)].forEach((v,i)=>head.writeUInt32LE(v,4*i))
  ;[start.x,1.69+startY,start.z,start.yaw].forEach((v,i)=>head.writeFloatLE(v,48+4*i));head.writeUInt32LE(map.traffic,64);head.writeUInt32LE(owner,68);head.write(map.name.slice(0,31),72,'latin1')
  const table=(n,size,fill)=>{const b=Buffer.alloc(n*size);for(let i=0;i<n;i++)fill(b,i*size,i);return b}
  const f3=(b,o,v)=>v.forEach((x,i)=>b.writeFloatLE(x,o+4*i))

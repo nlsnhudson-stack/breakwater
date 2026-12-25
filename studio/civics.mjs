@@ -8,6 +8,7 @@ import {towers} from './towers.mjs'
 import {landmarks} from './landmarks.mjs'
 import {works} from './cityworks.mjs'
 import {flying} from './airport.mjs'
-export const civics={...town,...industry,...countryside,...seaside,...towers,...landmarks,...works,...flying}
+import {railways} from './stations.mjs'
+export const civics={...town,...industry,...countryside,...seaside,...towers,...landmarks,...works,...flying,...railways}
 export const civicNames=Object.keys(civics)
 export function civic(spec,C,report=[]){const K=civics[spec.style];return draw(f=>K.draw(f,{w:spec.width,floors:spec.floors,seed:spec.seed,scheme:spec.scheme,interior:spec.interior,title:spec.title,C},report))}

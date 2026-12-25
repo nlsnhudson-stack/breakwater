@@ -14,6 +14,7 @@ import {waterKinds,waterEdges} from './water.mjs'
 import {bridgeStyles} from './bridges.mjs'
 import {shipNames} from './ships.mjs'
 import {checkAir} from './airfield.mjs'
+import {checkRails} from './railway.mjs'
 export const directions=[[1,0],[0,-1],[-1,0],[0,1]],opposite=d=>(d+2)&3
 // The vehicles the engine has, in its order. One design serves every copy.
 export const vehicles=['Hatchback','Saloon','Estate','SUV','Pickup','Van','Minibus','Taxi','London bus','Single-deck bus','Coach','Police car','Ambulance','Fire engine','Sports car','Supercar','Classic car','Convertible','Four by four','Lorry','Tractor','Caravan','Motorhome','Ice cream van','Delivery van','Motorbike','Scooter','Bicycle']
@@ -21,7 +22,8 @@ export const vehicles=['Hatchback','Saloon','Estate','SUV','Pickup','Van','Minib
 export const mapVehicle=20,vehiclePaint=['#ffb331','#92304c','#1b775e','#38649b','#c35125','#dcd9c8','#1b849b','#171c24','#c81537','#057b82','#f3e8cb','#f2f6fb','#e4e852','#d92d27','#0a9eaa','#fce234','#5e8f8d','#d94036','#496643','#284692','#419749','#f5efda','#edebe0','#ffdedf','#f69d25','#b82337','#8cced0','#e27a26']
 // Vehicles made in Studio. Each has a name and a number that never changes, and
 // stands after the built-in ones. The shelf is filled in by whoever has files.
-export const madeLimit=40
+// The engine has room for forty; its last four are the carriages of trains.
+export const madeLimit=36
 let made=[]
 export const setMade=list=>{made=list}
 export const madeVehicles=()=>made
@@ -337,6 +339,7 @@ export function checkMap(m){
  if((m.ships??[]).length>60)bad('there are more than 60 ships')
  for(const s of m.ships??[]){if(!shipNames.includes(s.kind)||!Array.isArray(s.pts)||!s.pts.length||s.pts.some(p=>!num(p.x)||!num(p.z)))bad('a ship is damaged');if(ids.has(s.id))bad('two things share a number');ids.add(s.id)}
  if(m.air)checkAir(m.air)
+ checkRails(m)
  for(const c of m.spots??[])if(!num(c.x)||!num(c.z)||!Number.isFinite(c.yaw)||modelOf(c.design)===undefined)bad('a place to park is damaged')
  for(const c of m.cars)if(!(vehicles[c.design]||typeof c.design==='string'&&c.design))bad('a parked vehicle has no design')
  for(const b of [...m.buildings,...m.objects,...m.cars]){if(!num(b.x)||!num(b.z)||![0,1,2,3].includes(b.turn))bad('something has no place');if(ids.has(b.id))bad('two things share a number');ids.add(b.id)}

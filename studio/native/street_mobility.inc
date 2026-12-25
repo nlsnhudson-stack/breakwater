@@ -81,6 +81,7 @@ void streetVehicleReset(){
   }
   states[i].stamp=clockTime;neighbours[nNear++]=i;
  }
+ if(mapMode&&!stored)for(int k=0;k<Rail::count;k++)Rail::place(k);
  streetInstalled=true;
  auto& a=Flight::plane;
  if(mapMode)a={};
@@ -114,7 +115,7 @@ static const char* merseyCarName(int slot){
  return Coach::Street::merseyTune(Cars06::merseyFirst+slot).name;
 }
 static void merseySelectCar(int index){
- if(!cityFleet()||!Actors::streetInstalled||U(index)>=U(Cars06::merseyModels+(mapMode?Cars06::maxMade:0))||(mapMode&&!Cars06::known[index]))return;
+ if(!cityFleet()||!Actors::streetInstalled||U(index)>=U(mapMode?Cars06::offered:Cars06::merseyModels)||(mapMode&&!Cars06::known[index]))return;
  if(mapMode){
   if(user.mode==2)streetParkCar();
   if(!WorldTraffic::bring(index)){notice("No room for that vehicle here");return;}
@@ -153,7 +154,7 @@ void streetVehicleToggle(){
  int choice=-1;float nearest=4.15f;
  for(int j=0;j<streetCars;j++){
   int i=nRoad+j;auto& s=states[i];
-  if(s.hidden||dents[i].disabled||(cityFleet()&&s.committed&&s.speed>2.5f))continue;
+  if(s.hidden||dents[i].disabled||(mapMode&&Rail::mine(WorldTraffic::role[j]))||(cityFleet()&&s.committed&&s.speed>2.5f))continue;
   auto& p=Coach::Street::plan(seeds[i].kind);V q=localHit(i,user.eye);
   float range=__builtin_sqrtf(Phys::dist2(q,{0,p.roof*.5f,0},{p.l,p.roof*.5f,p.w}));
   V delta=s.p-user.eye;

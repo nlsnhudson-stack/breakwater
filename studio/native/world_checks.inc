@@ -1,5 +1,7 @@
 // Checks for a map drawn in Studio, and pictures of one for the editor.
 namespace BellQA {
+// A carriage is a vehicle, but not one of the road's.
+static bool onRoad(int slot){return !Rail::mine(WorldTraffic::role[slot]);}
 static void mapStart(){
  if(split)toggleSplit();
  check(mapMode,"No map is loaded");check(funCarMode,"Vehicles do not go through things on a map");visitStreet();Menu::open(Menu::NONE);
@@ -37,27 +39,27 @@ static void mapTraffic(){
  user.mode=0;user.eye=local({0,60,0});
  int first=nRoad,last=nRoad+streetCars,cars=0;
  static float went[Cars06::merseySlots];static V was[Cars06::merseySlots];static int stuck[Cars06::merseySlots],worst[Cars06::merseySlots];
- for(int i=first;i<last;i++){cars+=!states[i].hidden&&states[i].committed;was[i-first]=states[i].p;}
+ for(int i=first;i<last;i++){cars+=onRoad(i-first)&&!states[i].hidden&&states[i].committed;was[i-first]=states[i].p;}
  int hits=0,joined=0;float deep=0,jump=0,turn=0;double time=0,slow=0;
  constexpr int ticks=60*60;
  for(int t=0;t<ticks;t++){
   static V dir[Cars06::merseySlots];for(int i=first;i<last;i++)dir[i-first]=states[i].dir;
   double s=now();tick();s=1000*(now()-s);time+=s;slow=mx(float(slow),float(s));eventCount=0;
   for(int i=first;i<last;i++){
-   auto& a=states[i];int k=i-first;if(a.hidden||!a.committed)continue;
+   auto& a=states[i];int k=i-first;if(a.hidden||!a.committed||!onRoad(k))continue;
    float d=len(a.p-was[k]);was[k]=a.p;
    // In a big town the ones left far behind join a road nearer the player.
    if(d>20&&World::reach>=520){++joined;check(len(a.p-user.eye)>230,"Nobody appears close by");stuck[k]=0;continue;}
    went[k]+=d;jump=mx(jump,d);turn=mx(turn,1-dot(dir[k],a.dir));
    stuck[k]=d<.001f?stuck[k]+1:0;if(stuck[k]==900)logline("MAP WAIT slot %d kind %d lane %d j=%d t=%.1f/%.1f bay=%d pull=%.2f at %.1f %.1f cause=%d by %d gap=%.2f want=%.2f",k,Cars06::design(seeds[i].kind),a.light,World::lanes[a.light].junction,a.t,World::lanes[a.light].length,a.bay,a.panic,a.p.x-streetOrigin.x,a.p.z-streetOrigin.z,WorldTraffic::why[k].cause,WorldTraffic::why[k].other,WorldTraffic::why[k].gap,WorldTraffic::why[k].pull);worst[k]=mx(worst[k],stuck[k]);
   }
-  if(t%10==0)for(int i=first;i<last;i++)if(!states[i].hidden)for(int j=i+1;j<last;j++)if(!states[j].hidden&&(states[i].committed||states[j].committed)&&sq(states[i].p-states[j].p)<400&&ab(states[i].p.y-states[j].p.y)<3){ // not one on a bridge and one under it
+  if(t%10==0)for(int i=first;i<last;i++)if(!states[i].hidden&&onRoad(i-first))for(int j=i+1;j<last;j++)if(!states[j].hidden&&onRoad(j-first)&&(states[i].committed||states[j].committed)&&sq(states[i].p-states[j].p)<400&&ab(states[i].p.y-states[j].p.y)<3){ // not one on a bridge and one under it
    float o=mapOverlap(states[i],seeds[i].kind,states[j],seeds[j].kind);
    if(o>.06f){if(!hits)logline("MAP CLASH t=%d slots %d %d by %.2f at %.1f %.1f  lanes %u/%d %u/%d t %.1f %.1f speed %.1f %.1f pull %.2f %.2f along %.2f kinds %d %d",t,i-first,j-first,o,states[i].p.x-streetOrigin.x,states[i].p.z-streetOrigin.z,states[i].light,World::lanes[states[i].light].junction,states[j].light,World::lanes[states[j].light].junction,states[i].t,states[j].t,states[i].speed,states[j].speed,states[i].panic,states[j].panic,dot(states[i].dir,states[j].dir),Cars06::design(seeds[i].kind),Cars06::design(seeds[j].kind));++hits;deep=mx(deep,o);}
   }
  }
  float least=1e9f,sum=0;int wait=0;
- for(int i=first;i<last;i++)if(!states[i].hidden&&states[i].committed){least=mn(least,went[i-first]);sum+=went[i-first];wait=mx(wait,worst[i-first]);}
+ for(int i=first;i<last;i++)if(!states[i].hidden&&states[i].committed&&onRoad(i-first)){least=mn(least,went[i-first]);sum+=went[i-first];wait=mx(wait,worst[i-first]);}
  logline("MAP TRAFFIC cars=%d mean=%.0fm least=%.0fm longest_wait=%.1fs clashes=%d deepest=%.2f step=%.2fm turn=%.4f tick=%.2f/%.2fms joined=%d",cars,sum/mx(1,float(cars)),least,wait/60.f,hits,deep,jump,turn,time/ticks,slow,joined);
  check(cars==int(World::head.traffic),"Every vehicle is on the road");
  if(cars){check(!hits,"Traffic runs into itself");check(least>60,"Traffic gets stuck");check(jump<.4f&&turn<.02f,"Traffic jumps");}
@@ -88,6 +90,7 @@ static void mapMenus(){
  for(int k=0;k<20;k++){tick();eventCount=0;}
  U hash=stateHash();int count=numEdits;act(SAVE);clearWorld();numEdits=0;visitStreet();act(LOAD);
  for(int k=0;k<20000&&replay;k++){tick();eventCount=0;}
+ logline("MAP SAVED cuts=%d>%d>%d hash=%08x/%08x replay=%d at %.1f %.1f %.1f",before,count,numEdits,hash,stateHash(),int(replay),p.x-streetOrigin.x,p.y,p.z-streetOrigin.z);
  check((count>before||p.y==0)&&numEdits==count&&stateHash()==hash,"A saved map comes back");
  open(NONE);numEdits=0;replay=false;user.mode=0;clearWorld();visitStreet();consume();
  logline("MAP MENUS PASS save=%s name=%s identity=%08x",names.bin,worldName,worldHash);
@@ -175,11 +178,48 @@ static void mapAir(){
  }
  logline("MAP AIR DONE");
 }
+// The railway: a clear line with a floor all the way, a platform at every door,
+// trains that call at every stop, and a ride on each kind of train.
+static void mapRail(){
+ using namespace Rail;mapStart();check(count>0,"The map has trains");int bad=0;
+ auto where=[&](const char* what,V p){if(++bad<16)logline("MAP RAIL ERROR %s at %.1f %.1f %.1f",what,p.x-streetOrigin.x,p.y,p.z-streetOrigin.z);};
+ for(int k=0;k<count;k++){auto& t=World::trains[k];auto& l=lineOf(k);if(k&&World::trains[k-1].line==t.line)continue;
+  for(float s=2;s<l.length-2;s+=2){const V p=at(l,s);if(floorY(p+V{0,.5f,0},1.7f)<p.y-1.1f)where("no floor",p);const V top=p+V{0,t.kind?1.75f:2.2f,0},h={1.f,t.kind?1.f:1.4f,1.f};if(overlap(top,h))where("something on the line",p);}
+  const float w=Coach::Street::plan(merseyFirst+slots[k][0]).w;
+  for(U i=0;i<l.stops;i++)for(int c=0;c<int(t.cars);c++)for(int e=-1;e<2;e+=2){const float s=stopOf(k,int(i)).s+span(k)*.5f-pitch(k)*c+e*doorOf(k);const V p=at(l,s),f=norm(at(l,s+.5f)-at(l,s-.5f)),q=p+V{-f.z,0,f.x}*(float(stopOf(k,int(i)).side)*(w+.62f));const float y=footing(q+V{0,floorOf(k)+.45f,0},1.4f);
+   if(ab(y-p.y-floorOf(k))>.16f)where("no platform at a door",q);else if(overlap(V{q.x,y+.93f,q.z},{.25f,.86f,.25f}))where("a door is blocked",q);}
+  logline("MAP LINE %u length=%.0f stops=%u closed=%u first=%s",t.line,l.length,l.stops,l.closed,stopOf(k,0).name);
+ }
+ // Twelve minutes of trains.
+ static int calls[most];static U seen[most];static float held[most],fast[most];static bool stood[most];double time=now();const int ticks=60*720;
+ for(int j=0;j<ticks;j++){user.mode=0;Rail::step(1/60.f);++simTick;
+  for(int k=0;k<count;k++){auto& a=Actors::states[Actors::nRoad+slots[k][0]];const bool at=a.cruise>0;if(at&&!stood[k]){calls[k]++;seen[k]|=1u<<target(a.bay);}stood[k]=at;if(!at&&ab(a.speed)<.05f)held[k]+=1/60.f;fast[k]=mx(fast[k],ab(a.speed));}}
+ for(int k=0;k<count;k++){logline("MAP TRAIN %d line=%u kind=%u calls=%d stops=%x/%u waited=%.1fs top=%.1f",k,World::trains[k].line,World::trains[k].kind,calls[k],seen[k],lineOf(k).stops,held[k],fast[k]);check(calls[k]>2&&seen[k]==(1u<<lineOf(k).stops)-1&&held[k]<20,"Every train calls at every stop");}
+ logline("MAP RAIL tick=%.3fms",1000*(now()-time)/ticks);
+ // One ride on each kind.
+ for(int kind=0;kind<2;kind++)for(int k=0;k<count;k++){if(int(World::trains[k].kind)!=kind)continue;
+  auto& a=Actors::states[Actors::nRoad+slots[k][0]];auto turn=[&](){tick();eventCount=0;Phys::blend=1;};
+  auto shot=[&](const char* n,int c,float along,float out,float up,float tan){auto& v=Actors::states[Actors::nRoad+slots[k][c]];const int side=stopOf(k,target(a.bay)).side*(c&&c+1==int(World::trains[k].cars)?-1:1);const V r={-v.dir.z*side,0,v.dir.x*side};Camera cam=look(v.p+v.dir*along+r*out+V{0,up,0},v.p-v.dir*4.f+V{0,floorOf(k)+1.f,0});cam.tanHalfY=tan;char name[40];sprintf(name,"rail-%s-%d",n,kind);frame(cam,name);};
+  int j=0;user.mode=0;user.eye=a.p+V{0,6,0};for(;j<60*200&&!open(k);j++)turn();check(open(k),"A train opens its doors");
+  const int c=1,stop=target(a.bay);auto& v=Actors::states[Actors::nRoad+slots[k][c]];const int side=stopOf(k,stop).side*(c+1==int(World::trains[k].cars)?-1:1);const float w=Coach::Street::plan(merseyFirst+slots[k][c]).w;const V r={-v.dir.z*side,0,v.dir.x*side};
+  shot("stop",0,11,5.2f,3.f,.75f);shot("near",0,-1.5f,2.9f,2.6f,.9f);
+  const V door=v.p+v.dir*doorOf(k);V p=door+r*(w+1.5f);p.y=footing(p+V{0,floorOf(k)+.6f,0},1.6f)+1.696f;user.eye=p;user.mode=1;user.grounded=true;user.v=user.vy=0;user.yaw=atan2f(-r.x,r.z);turn();
+  check(user.mode==1&&ab(user.eye.y-p.y)<.1f,"Standing on the platform");for(j=0;j<60&&!rider.on;j++){user.eye=user.eye-r*.04f;turn();}
+  check(rider.on&&rider.train==k&&rider.car==c,"Walking in through an open door");rider.z*=.2f;
+  for(j=0;j<60*200&&open(k);j++)turn();for(j=0;j<240;j++)turn();check(rider.on&&ab(a.speed)>1,"Carried off by the train");{Camera cam=getCamera();frame(cam,kind?"rail-ride-1":"rail-ride-0");}
+  const V from=user.eye;for(;j<60*300&&!open(k);j++)turn();check(rider.on&&open(k)&&len(user.eye-from)>60,"Carried to the next stop");
+  const int now=target(a.bay);rider.x=doorOf(k);const int out=stopOf(k,now).side*(c+1==int(World::trains[k].cars)?-1:1);check(leave(float(out))&&user.mode==1,"Out onto the platform");for(j=0;j<40;j++)turn();
+  logline("MAP RIDE kind=%d from=%s to=%s y=%.2f grounded=%d",kind,stopOf(k,stop).name,stopOf(k,now).name,user.eye.y,int(user.grounded));check(user.grounded&&user.mode==1,"Standing after the ride");
+  {V eye=user.eye;user.mode=0;shot("there",int(World::trains[k].cars)-1,3,3.2f,2.7f,.85f);user.eye=eye;}
+  break;
+ }
+ logline("MAP RAIL %s errors=%d",bad?"FAIL":"PASS",bad);
+}
 // How each vehicle drives, in numbers. The road runs under a car that stays
 // put, so any street will do.
 static void mapDrive(){
  mapStart();int errors=0;
- for(int c=0;c<Cars06::merseyModels+Cars06::maxMade;c++){
+ for(int c=0;c<Cars06::offered;c++){
   if(!Cars06::known[c])continue;
   auto& a=wheelState.tyres;V at=streetOrigin;
   auto fresh=[&](float v,float up=0){
@@ -242,7 +282,7 @@ static void mapMade(){
   check(user.mode==2&&motorChoice==Road::choices+c,"Made vehicle driver");user.eye=p+V{0,1.132f,0};user.yaw=atan2f(dir.x,-dir.z);user.v=v;tick();eventCount=0;};
  frame(getCamera(),"made-street");
  madePage=1;open(MAP);HavenQA::menuShot("made-page");
- for(int c=0;c<Cars06::merseyModels+Cars06::maxMade;c++){
+ for(int c=0;c<Cars06::offered;c++){
   if(!Cars06::known[c]||(c<Cars06::merseyModels&&c!=0&&c!=7&&c<25))continue;
   ++tried;const auto& t=Coach::Street::merseyTune(Cars06::merseyFirst+c);auto& p=Coach::Street::plan(Cars06::merseyFirst+c);bool bike=Cars06::bike(Cars06::merseyFirst+c);
   user.mode=0;clearWorld();visitStreet();consume();madePage=c>=Cars06::merseyModels;open(MAP);HavenQA::clickMenu(MAP_CAR+c);bool picked=page==NONE&&user.mode==2&&motorChoice==Road::choices+c;

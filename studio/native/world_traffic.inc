@@ -12,18 +12,23 @@ enum {Free=-1,Moving=-2};
 static int role[merseySlots],moving;static bool assigned;
 }
 namespace MapVehicles {static float length(int design);static bool traffic[Cars06::merseyModels+Cars06::maxMade];}
+namespace Rail {static void assign(int (&)[Cars06::merseySlots]);static bool mine(int);static void place(int);constexpr int Role=-100000;}
 namespace WorldTraffic {
 // A big map marks far more places to park than there are cars. The nearest
 // ones are kept filled, and a car left far behind is used again ahead.
 constexpr U standing=120;
 static bool kerbs;static B* filled;
 static bool usable(int d){return d!=Tractor&&d!=Caravan&&d!=Bicycle;}
+constexpr U heavy=9;
+static bool big(U i){const U d=World::parked[i].design;return d<U(merseyModels+maxMade)&&MapVehicles::length(int(d))>3.4f;}
+// A bus waits in a bus bay and a lorry in a lorry bay.
+static bool omnibus(int d){d=d>=0&&d<merseyModels+maxMade?modelBase[d]:0;return d>=DoubleDeck&&d<=CoachBus;}
 static void assign(){
  if(assigned)return;
  assigned=true;for(int& r:role)r=Free;
  // One of each design stands first. They are the ones in the car picker.
  int unplaced=0,made=0,list[maxMade];
- for(int m=merseyModels;m<merseyModels+maxMade;m++)if(known[m]&&MapVehicles::traffic[m])list[made++]=m;
+ for(int m=merseyModels;m<railModel;m++)if(known[m]&&MapVehicles::traffic[m])list[made++]=m;
  kerbs=World::head.parked>standing;if(kerbs&&!filled)filled=make<B>(World::head.parked);
  for(U i=0;i<(kerbs?0u:World::head.parked);i++){
   int want=int(World::parked[i].design),at=-1;if(U(want)>=U(merseyModels+maxMade)||!known[want]){++unplaced;continue;}
@@ -32,6 +37,7 @@ static void assign(){
   for(int s=merseySlots-1;s>=merseyModels+maxMade&&at<0;s--)if(role[s]==Free){at=s;slotModel[s]=want;}
   if(at<0)++unplaced;else role[at]=int(i);
  }
+ if(World::rails.trains)Rail::assign(role);
  for(int s=merseyModels;s<merseySlots&&moving<int(World::head.traffic);s++){
   if(role[s]!=Free||(slotModel[s]==s))continue;
   // Every fifth one on the road is a made vehicle, if any are for traffic.
@@ -41,6 +47,14 @@ static void assign(){
  }
  // What is left stands at the kerb, in the mix of kinds the map asks for.
  int pool=0;if(kerbs){
+  // Buses and lorries first: a long bay is never filled with a small car.
+  U longs[2]={};for(U i=0;i<World::head.parked;i++)if(big(i))++longs[omnibus(int(World::parked[i].design))];
+  for(int kind=0;kind<2;kind++)for(U j=0,n=0,i=0,step=mx(1,int(longs[kind]/heavy));i<World::head.parked&&n<heavy;i++){
+   if(!big(i)||omnibus(int(World::parked[i].design))!=(kind==1)||j++%step)continue;const int want=int(World::parked[i].design);if(!known[want])continue;
+   int at=-1;for(int s=merseyModels;s<merseySlots&&at<0;s++)if(role[s]==Free&&slotModel[s]==want&&s!=want)at=s;
+   for(int s=merseySlots-1;s>=merseyModels&&at<0;s--)if(role[s]==Free&&slotModel[s]!=s){at=s;slotModel[s]=want;}
+   if(at>=0){role[at]=int(i);filled[i]=1;++pool;++n;}
+  }
   int spare=0;for(int s=merseyModels;s<merseySlots;s++)spare+=role[s]==Free&&slotModel[s]!=s;
   for(int j=0;j<spare;j++){
    const U i=U(Q(j)*World::head.parked/U(spare));int want=int(World::parked[i].design),at=-1;if(U(want)>=U(merseyModels+maxMade)||!known[want]||filled[i])continue;
@@ -71,6 +85,7 @@ static U choice(int slot,int lane,float stride){return HighStreet::hash(U(slot)*
 static void place(int slot,Actors::State& a){
  assign();a={};a.sign=1;a.parked=true;
  int r=role[slot];
+ if(Rail::mine(r)){a.committed=a.moving=true;a.p=streetOrigin+V{0,-500,0};a.dir={1,0,0};return;}
  if(r>=0){
   // The map marks a point on the kerb. Two wheels stand up on it, as they do
   // in a narrow street, which leaves room for others to pass.
@@ -122,7 +137,7 @@ static void company(){
  // Not more than the roads here have room for.
  int here=0,stray=-1;const int start=int(HighStreet::hash(U(simTick))%merseySlots);
  for(int k=0;k<merseySlots;k++){
-  const int s=(start+k)%merseySlots;auto& a=states[nRoad+s];if(a.hidden||!a.committed||role[s]>Moving)continue;
+  const int s=(start+k)%merseySlots;auto& a=states[nRoad+s];if(a.hidden||!a.committed||role[s]>Moving||Rail::mine(role[s]))continue;
   const float x=a.p.x-eye.x,z=a.p.z-eye.z,q=x*x+z*z;const bool lost=idle[s]>40&&q>90*90;if(q<leftBehind*leftBehind&&!lost){++here;continue;}
   if(secondView&&sq(a.p-Actors::guest)<leftBehind*leftBehind)continue;
   if(dents[nRoad+s].disabled||dents[nRoad+s].missing||dents[nRoad+s].drop>0)continue;
@@ -174,12 +189,13 @@ static void kerbside(){
   for(int s=0;s<merseySlots&&!taken;s++){
    auto& a=states[nRoad+s];if(a.hidden)continue;if(sq(a.p-at)<(a.committed?22*22:5.2f*5.2f)){taken=true;break;}
    if(role[s]<0||a.committed||s<merseyModels)continue;
-   if(Coach::Street::plan(merseyFirst+s).l>room)continue;
+   if(Coach::Street::plan(merseyFirst+s).l>room||(big(U(want))&&(Coach::Street::plan(merseyFirst+s).l<3.2f||omnibus(slotModel[s])!=omnibus(int(World::parked[want].design)))))continue;
    if(secondView&&sq(a.p-Actors::guest)<around*around)continue;
    const float x=a.p.x-eye.x,z=a.p.z-eye.z,q=x*x+z*z;const float worth=q*(slotModel[s]==int(World::parked[want].design)?1.6f:1.f);
    if(worth>far&&(q>around*around||__builtin_sqrtf(q)>1.3f*__builtin_sqrtf(least)+45)&&(jumped||q>150*150||x*f.x+z*f.z<0)){far=worth;best=s;}
   }
   if(taken){filled[want]=2;continue;}
+  if(best<0&&big(U(want))){filled[want]=2;continue;}
   if(best<0)return;
   if(role[best]>=0)filled[role[best]]=0;
   role[best]=want;filled[want]=1;dents[nRoad+best]={};place(best,states[nRoad+best]);
@@ -207,7 +223,7 @@ static void step(float dt){
  int cars[merseySlots],n=0,still[merseySlots],stills=0;
  for(int s=0;s<merseySlots;s++){
   auto& a=states[nRoad+s];
-  if(a.hidden)continue;
+  if(a.hidden||(Rail::mine(role[s])&&a.committed))continue;
   if(!a.committed){a.panic=0;if(!(dents[nRoad+s].missing&(1u<<Coach::Street::Floor)))still[stills++]=nRoad+s;continue;}
   if(a.light>=World::head.lanes){a.committed=false;a.cruise=0;continue;}
   cars[n++]=s;
@@ -291,15 +307,15 @@ static void step(float dt){
   constexpr float reachOut=1.96f;
   // A long one steers out gently: its front corner swings wider than its path.
   const float steer=mn(.24f,.93f/car.l),runUp=mx(5.4f,1.15f/steer);
-  auto oncoming=[&](float ahead,float out){
+  auto oncoming=[&](float ahead,float out,bool leaning=false){
    out=mx(reachOut,out+car.l*steer);
    for(int j=0;j<n;j++)if(j!=c){
-    auto& o=states[nRoad+cars[j]];V rel=o.p-line;float f=dot(rel,along),s=dot(rel,side);
+    auto& o=states[nRoad+cars[j]];if(leaning&&o.panic<.1f)continue;V rel=o.p-line;float f=dot(rel,along),s=dot(rel,side);
     // Anyone coming round a turning head will be oncoming in a moment.
     auto& way=World::lanes[o.light];if(way.speed<4&&o.t>way.length*.35f&&f>-4&&f<ahead&&s<9)return true;
     // Two drivers waiting for each other: one of them goes first.
     if(o.speed<.2f&&o.panic<.1f&&slot<cars[j])continue;
-    if(dot(o.dir,along)<-.7f&&f>-4&&f<ahead&&s>1&&s<6.5f&&s-out-Coach::Street::plan(seeds[nRoad+cars[j]].kind).w-car.w<.12f+(o.panic>.1f?o.panic:0))return true;
+    if(dot(o.dir,along)<-.7f&&f>-4&&f<ahead+o.speed*(leaning?5.f:1.5f)&&s>1&&s<6.5f&&s-out-Coach::Street::plan(seeds[nRoad+cars[j]].kind).w-car.w<.12f+(o.panic>.1f?o.panic:0))return true;
    }
    return false;
   };
@@ -313,7 +329,7 @@ static void step(float dt){
     if(f<-(car.l+deep+1.2f))continue;
     if(f>16+a.speed*1.1f+car.l)continue;
     // Start only with room to get right past, so nobody stops halfway.
-    float past=f+deep+car.l+2.5f;bool room=a.panic>need-.25f||f<deep||need<2.15f-car.w;
+    float past=f+deep+car.l+2.5f;bool room=a.panic>need-.25f||f<deep||(need<2.15f-car.w&&!oncoming(f+34+a.speed*2,need,true));
     if(!room){
      room=!oncoming(f+34+a.speed*2,need);
      for(int q=0;q<n&&room;q++)if(q!=c){

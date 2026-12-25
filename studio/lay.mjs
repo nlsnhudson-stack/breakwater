@@ -9,9 +9,10 @@ import {areaIndex,layAreas,uses,farm} from './areas.mjs'
 import {boundaries} from './plants.mjs'
 import {layWater,colours as shore} from './water.mjs'
 import {layDeck} from './bridges.mjs'
+import {layRail,layTubes,tubeHoles} from './railway.mjs'
 export const chunk=48,soilTop=.11
 const hyp=Math.hypot,white=0xe1ded0,yellow=0xe2b547,tarmac=0x53575c,paving=0xb5afa4,kerbstone=0xa6a49d
-export const surfaces={asphalt:[tarmac,2],gravel:[0x9a8d76,1]}
+export const surfaces={asphalt:[tarmac,2],gravel:[0x9a8d76,1],ballast:[0x857f76,0]}
 // A block's heading, gradient and side slope, packed for the engine.
 export const UNSEEN=0x40000000,UNTOUCHED=0x20000000
 export function poseWord(yaw,tilt,bits=0){const y=Math.round(yaw/(2*Math.PI)*16384)&16383,t=Math.round(tilt*8192)&32767;return (0x80000000|bits|t<<14|y)>>>0}
@@ -170,6 +171,11 @@ export function layLand(map,{soil=0x738755,edge,pads=[]}={}){
   layDeck(r,a,b,{net,strip,put,solid,poseWord,UNTOUCHED,stations,walks:decksWalks})
  }
 
+ // ---- Tracks, platforms and tunnels
+ const railThings=[],railThing=(master,x,y,z,turn=0,own)=>railThings.push({master,x,y,z,turn,own}),holes=tubeHoles(map);net.holes=holes
+ layRail({net,strip,put,solid,poseWord,UNTOUCHED,stations,walks:decksWalks,thing:railThing});layTubes({map,strip,put,solid,poseWord,UNTOUCHED,ground:(x,z)=>net.ground(x,z),walks:decksWalks,thing:railThing})
+ for(let i=furniture.length;i--;)if(net.near(furniture[i].x,furniture[i].z,12).some(o=>o.r.t.marks==='rail'&&o.d<1.5))furniture.splice(i,1)
+
  // ---- The ground
  const B=edge??extent(net),size=chunk,open=(x,z)=>{const v=look(x,z);return v.d-(v.top?.r.t.band??0)}
  const G=(x,z)=>net.ground(x,z,look(x,z))
@@ -177,6 +183,7 @@ export function layLand(map,{soil=0x738755,edge,pads=[]}={}){
  const banks=[],bare=(x,z,c)=>{const o=water?.at(x,z);if(!o)return c;if(o.edge==='Beach'){const B=water.slope(o,net.land(x,z));return o.d<-14?shore.bed&~1:o.d<9?shore.wet&~1:o.d<B*.94?shore.sand&~1:c}return o.d<-7?shore.bed&~1:o.edge==='Bank'&&o.d<1.4?shore.mud&~1:o.d<0?shore.mud&~1:c}
  // Sheets as large as the slope allows, none of them reaching a road.
  const sheet=(x,z,w)=>{
+  const gone=holes.find(h=>x<h.x1&&x+w>h.x0&&z<h.z1&&z+w>h.z0);if(gone){if(w>.76){const s=w/2;for(const [a,b] of [[0,0],[s,0],[0,s],[s,s]])sheet(x+a,z+b,s)}return}
   const c=[[x,z],[x+w,z],[x+w,z+w],[x,z+w],[x+w/2,z+w/2]],v=c.map(([a,b])=>look(a,b)),gap=v.map(o=>o.top?o.d-(o.top.r.t.side==='pavement'?.15:0):99),least=Math.min(...gap)
   // Sand and mud end in a line, not in big steps.
   const seam=water&&w>1.6?water.at(x+w/2,z+w/2):null,split=seam&&seam.edge!=='Wall'&&seam.d>-16-w&&(seam.edge==='Beach'?[-14,9,water.slope(seam,net.land(x+w/2,z+w/2))*.94]:[-7,1.4]).some(e=>Math.abs(seam.d-e)<w*.7)
@@ -202,7 +209,7 @@ export function layLand(map,{soil=0x738755,edge,pads=[]}={}){
  }
  if(water)layWater(water,{strip,solid,ground:(x,z)=>net.land(x,z),open:(x,z)=>open(x,z)>.3,thing:(master,x,y,z,turn,own)=>banks.push({master,x,y,z,turn,own})})
  // ---- What the land is used for
- const things=[],lines=[];net.along=along
+ const things=[...railThings],lines=[];net.along=along
  if(index.list.length)layAreas(map,{net,index,strip,G,top:soilTop,pads,
   thing:(master,x,y,z,turn=0,own)=>things.push({master,x,y,z,turn,own}),
   line:(kind,pts,seed)=>{const c=pts[pts.length>>1],base=Math.min(...pts.map(p=>p.y))-c.y-.15,blocks=[]

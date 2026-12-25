@@ -1274,7 +1274,7 @@ bool motorRead(H file){
   bool water=entry.id>=Actors::Passage::berth;
   bool traffic=cityFleet()&&entry.id>=Actors::nRoad&&entry.id<Actors::nRoad+Actors::streetCars;
   float limit=traffic&&mapMode?20000.f:traffic?HavenTraffic::travelLimit(entry.id-Actors::nRoad):water?Actors::Passage::lanes[Actors::Passage::boats[entry.id-Actors::Passage::berth].lane].length:Actors::routes[route].duration;
-  if(!(((mapMode&&traffic&&a.light<=World::head.lanes&&a.bay<8)||(a.light<=l.nLights&&a.bay<=(water?3u:l.nBays)))&&a.t>=0&&a.t<=limit&&Actors::sq(a.p)<2.8e8f&&
+  if(!(((mapMode&&traffic&&a.light<=World::head.lanes&&a.bay<(Rail::mine(WorldTraffic::role[entry.id-Actors::nRoad])?256u:8u))||(a.light<=l.nLights&&a.bay<=(water?3u:l.nBays)))&&a.t>=0&&a.t<=limit&&Actors::sq(a.p)<2.8e8f&&
        Actors::sq(a.dir)<1.01f&&a.sign==1&&ab(a.speed)<200&&ab(a.cruise)<200&&ab(a.stamp)<110000&&ab(a.hold)<110000&&
        ab(a.check)<110000&&ab(a.dwell)<110000&&ab(a.stride)<1.e7f))return false;
  }

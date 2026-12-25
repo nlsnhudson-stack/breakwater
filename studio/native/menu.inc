@@ -11,7 +11,7 @@ static void dialMap();static void wheelMap();static void lookForSave();static bo
 bool localPanel(){return split&&page&&!titleMode&&!replay;}
 bool blocks(int seat){return page&&(!localPanel()||seat==owner);}
 constexpr U paper=0xfff8e9,pale=0xc7dbeb,fire=0xff6a30,peach=0xff995e,ink=0x0b1925;
-static int madePage;static bool anyMade(){for(int i=0;i<Cars06::maxMade;i++)if(Cars06::known[Cars06::merseyModels+i])return true;return false;}
+static int madePage;static bool anyMade(){for(int i=Cars06::merseyModels;i<Cars06::offered;i++)if(Cars06::known[i])return true;return false;}
 static const char* carLabel(int i){return i==Cars06::DoubleDeck?"London bus":Coach::Street::merseyTune(Cars06::merseyFirst+i).name;}
 const char* cars[]={"Sports","Black cab","Estate","SUV","Saloon","Coupe","Van","Police","Bus"};
 const char* starts[]={"Approach","Runway","City flyby","Landing","On foot","Drive"};
@@ -176,7 +176,7 @@ static int homeAction(){
 void act(int id){
  if(mapMode&&mapAct(id))return;
  // A Studio map has one town and no way to the old ones.
- if(mapMode&&id>=MAP_CAR&&id<MAP_CAR+Cars06::merseyModels+Cars06::maxMade){if(localPanel()&&owner)return;streetSelectCar(id-MAP_CAR);open(NONE);return;}
+ if(mapMode&&id>=MAP_CAR&&id<MAP_CAR+Cars06::offered){if(localPanel()&&owner)return;streetSelectCar(id-MAP_CAR);open(NONE);return;}
  if(mapMode&&id==MAP_MADE){madePage=!madePage;return;}
  if(mapMode&&(id==VISIT||id==CATALOGUE||id==SHIP_LIST||id==CHOOSE_LONDON||id==LONDON_LOT||id==GO||id==START_HAVEN||id==CHOOSE_HAVEN||id==HAVEN||id==BELL||id==WINTERBOURNE||id==FIELD||
    (id>=SHIP_START&&id<SHIP_START+6)||(id>=THAMES_HELM&&id<THAMES_HELM+9)||(id>=ARRIVE&&id<ARRIVE+nArrivals)||
@@ -538,7 +538,7 @@ void panel(){
  }else if(page==MAP&&mapMode){
   text(x,y+150,"01   /   GET INTO A VEHICLE",16,peach,MONO);
   bool mine=madePage&&anyMade();int cell=0;
-  for(int i=mine?Cars06::merseyModels:0;i<(mine?Cars06::merseyModels+Cars06::maxMade:Cars06::merseyModels);i++)if(Cars06::known[i]){
+  for(int i=mine?Cars06::merseyModels:0;i<(mine?Cars06::offered:Cars06::merseyModels);i++)if(Cars06::known[i]){
    const int at=cell++,tall=mine?39:55;button(MAP_CAR+i,x+(at%4)*188,y+173+at/4*tall,180,tall-7,carLabel(i),motorChoice==Road::choices+i,false,19);
   }
   button(BELL,x,y+584,242,46,"Back to the start");

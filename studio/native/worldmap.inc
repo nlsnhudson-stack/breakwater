@@ -22,6 +22,13 @@ struct Air {U keys,jets,stands;float period,hold,x,z,half;};
 struct Jet {U model,first,count;float start;};
 struct Key {float t;V p,v;};
 struct Stand {U model;V p;float yaw;};
+// Railways: lines, where their trains stop, and the trains. `side` is 1 when the
+// platform is on the right of the way the line is drawn.
+struct Rails {U lines,points,stops,trains;};
+struct RailLine {U first,count;float length;U closed,stop,stops;};
+struct Stop {float s;int side;char name[24];};
+struct Train {U line,kind,cars;float start,speed;};
+static Rails rails;static const RailLine* railLines;static const V* railPoints;static const Stop* stops;static const Train* trains;
 static Air air;static const Jet* jets;static const Key* keys;static const Stand* stands;
 static Water water;static const B* depths;static const Ship* ships;static const Route* routes;static const V* courses;
 static_assert(sizeof(Head)==104&&sizeof(Lane)==40&&sizeof(Parked)==32);
@@ -50,7 +57,7 @@ static void open(){
  if(size<sizeof(Head)||size>1500000000u)fail("Map size");
  data=make<B>(size);if(!get(f,data,size))fail("Read map");closef(f);
  head=*(const Head*)data;
- if(head.magic!=magic||(head.version!=3&&head.version!=4)||!head.rows||head.rows>most||!head.places||head.places>600000||head.parts>head.places||
+ if(head.magic!=magic||((head.version<3||head.version>5))||!head.rows||head.rows>most||!head.places||head.places>600000||head.parts>head.places||
     head.lanes>100000||head.points>10000000||head.parked>60000||head.walks>200000)fail("Map header");
  head.name[31]=0;memcpy(worldName,head.name,32);worldHash=2166136261u;
  for(U i=0;i+4<=size;i+=4)worldHash=(worldHash^*(const U*)(data+i))*16777619u;
@@ -74,6 +81,14 @@ static void open(){
    for(U k=1;k<j.count;k++)if(!(keys[j.first+k].t>keys[j.first+k-1].t))fail("Map flight");
   }
   for(U i=0;i<air.stands;i++)if(stands[i].model>7)fail("Map aircraft stand");
+ }
+ rails={};
+ if(head.version>4){
+  rails=*(const Rails*)take(1,sizeof(Rails));if(rails.lines>16||rails.trains>12||rails.stops>200||rails.points>200000)fail("Map railway");
+  railLines=(const RailLine*)take(rails.lines,sizeof(RailLine));railPoints=(const V*)take(rails.points,sizeof(V));stops=(const Stop*)take(rails.stops,sizeof(Stop));trains=(const Train*)take(rails.trains,sizeof(Train));
+  for(U i=0;i<rails.lines;i++){auto& l=railLines[i];if(l.count<3||Q(l.first)+l.count>rails.points||!(l.length>60)||!l.stops||Q(l.stop)+l.stops>rails.stops)fail("Map railway line");}
+  for(U i=0;i<rails.stops;i++)if((stops[i].side!=1&&stops[i].side!=-1)||stops[i].name[23]||!(stops[i].s>=0))fail("Map railway stop");
+  for(U i=0;i<rails.trains;i++){auto& t=trains[i];if(t.line>=rails.lines||t.kind>1||t.cars<1||t.cars>8||!(t.speed>1&&t.speed<60)||!(t.start>=0))fail("Map train");}
  }
  for(U i=0;i<water.ships;i++)if(ships[i].kind>9||ships[i].route>=int(water.routes))fail("Map ship");
  for(U i=0;i<water.routes;i++)if(routes[i].count<3||Q(routes[i].first)+routes[i].count>water.points||!(routes[i].length>1))fail("Map ship route");

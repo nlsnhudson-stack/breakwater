@@ -50,7 +50,7 @@ export function areaIndex(map){
 // `strip` draws a surface, `thing` stands an object from a master, `line` adds a
 // stretch of hedge or wall as one object of its own.
 export function layAreas(map,{net,index,strip,G,top,thing,line,pads=[]}){
- const clear=(x,z,m)=>{const v=net.look(x,z);return (!v.top||v.d>v.top.r.t.band+m)&&(!net.water||net.water.dry(x,z,m,net.land(x,z)))},height=(x,z)=>G(x,z)+top
+ const clear=(x,z,m)=>{if(m>=2&&net.near(x,z,14).some(o=>o.r.t.marks==='rail'&&o.d<m+1))return false;if(net.holes?.some(h=>x>h.x0-m&&x<h.x1+m&&z>h.z0-m&&z<h.z1+m))return false;const v=net.look(x,z);return (!v.top||v.d>v.top.r.t.band+m)&&(!net.water||net.water.dry(x,z,m,net.land(x,z)))},height=(x,z)=>G(x,z)+top
  const free=(x,z,m)=>clear(x,z,m)&&!pads.some(p=>x>p.x0-m&&x<p.x1+m&&z>p.z0-m&&z<p.z1+m)
  // The area turned so that its longest side runs along u.
  const frame=a=>{let best=0,tx=1,tz=0;a.pts.forEach((p,i)=>{const q=a.pts[(i+1)%a.pts.length],l=hyp(q.x-p.x,q.z-p.z);if(l>best){best=l;tx=(q.x-p.x)/l;tz=(q.z-p.z)/l}});const o=a.pts[0],to=p=>({u:(p.x-o.x)*tx+(p.z-o.z)*tz,v:-(p.x-o.x)*tz+(p.z-o.z)*tx}),pts=a.pts.map(to)
@@ -61,7 +61,7 @@ export function layAreas(map,{net,index,strip,G,top,thing,line,pads=[]}){
   if(ok&&from===null)from=i?edge():u;if((!ok||i===n)&&from!==null){const end=ok?u:edge();if(end-from>.4)out.push([from,end]);from=null}}return out}
  const lay=(f,v,a,b,w,thick,lift,color,mat,most=12)=>{const n=Math.max(1,Math.ceil((b-a)/most));for(let i=0;i<n;i++){const p=f.at(a+(b-a)*i/n,v),q=f.at(a+(b-a)*(i+1)/n,v);strip(p.x,height(p.x,p.z)+lift,p.z,q.x,height(q.x,q.z)+lift,q.z,w,thick,color,mat,n>1?.012:0)}}
  function pave(w,f,color,mat,lift,vary=0){
-  const cuts=[...new Set(f.pts.map(p=>+p.v.toFixed(3)))].sort((a,b)=>a-b)
+  const cuts=[...new Set([...f.pts,...(net.holes??[]).filter(h=>inside(w.a.pts,(h.x0+h.x1)/2,(h.z0+h.z1)/2)).flatMap(h=>[[h.x0,h.z0],[h.x1,h.z1],[h.x0,h.z1],[h.x1,h.z0]].map(([x,z])=>({v:-(x-w.a.pts[0].x)*f.tz+(z-w.a.pts[0].z)*f.tx})))].map(p=>+p.v.toFixed(3)))].sort((a,b)=>a-b)
   for(let c=0;c+1<cuts.length;c++){
    const a=cuts[c],b=cuts[c+1];if(b-a<.02)continue
    const s0=f.spans(a+.001),s1=f.spans(b-.001),square=s0.length===s1.length&&s0.every((s,i)=>Math.abs(s[0]-s1[i][0])<.05&&Math.abs(s[1]-s1[i][1])<.05),n=Math.ceil((b-a)/(square?4:.6))

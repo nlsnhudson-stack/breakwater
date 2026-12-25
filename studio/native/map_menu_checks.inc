@@ -68,7 +68,7 @@ static void all(){
  for(int i:showing){Menu::focus=i;Menu::paint();char n[20];sprintf(n,"garage-%d",i);shot(n);}
  {auto& a=Actors::states[Actors::nRoad+8];test(len(a.p-before.p)<.001f&&a.hidden==before.hidden,"looking at a vehicle does not move it");}
  int cars=0,good=0;
- for(int i=0;i<Cars06::merseyModels+Cars06::maxMade;i++)if(Cars06::known[i]){
+ for(int i=0;i<Cars06::offered;i++)if(Cars06::known[i]){
   home();Menu::act(Menu::MENU_DRIVE+i);tick();++cars;bool ok=!Menu::page&&user.mode==2&&motorChoice==Road::choices+i;good+=ok;if(!ok)logline("MAPMENU CAR %d mode=%d choice=%d",i,user.mode,motorChoice);
  }
  logline("MAPMENU cars %d of %d",good,cars);test(cars>8&&good==cars,"start in every vehicle");shotPlay("drive");

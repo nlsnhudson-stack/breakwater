@@ -68,6 +68,8 @@ constexpr int stock(unsigned kind){
 // A Studio map can change the 28 vehicles and add up to 40 of its own. Each
 // made vehicle behaves like the built-in one it grew from. See map_vehicles.inc.
 constexpr int maxMade=40;
+// The last four of those are the carriages of trains. Nobody drives them.
+constexpr int railModel=merseyModels+maxMade-4,offered=railModel;
 static bool drawn,known[merseyModels+maxMade];
 static unsigned char slotModel[merseySlots],modelBase[merseyModels+maxMade];
 static float steer[merseyModels+maxMade],rearWheel[merseyModels+maxMade],seatLift[merseyModels+maxMade];

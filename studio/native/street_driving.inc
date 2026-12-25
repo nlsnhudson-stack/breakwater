@@ -60,10 +60,11 @@ static void transfer(V velocity,V after,V arm){
 #include "mersey_cars_routes.inc"
 #include "world_traffic.inc"
 #include "map_vehicles.inc"
+#include "map_rail.inc"
 static void makeWay(int id,V step,float force,int depth=0);
 static void streetSlideCars(float dt){
  if(merseyMode)HavenTraffic::step(dt);
- if(mapMode)WorldTraffic::step(dt);
+ if(mapMode){WorldTraffic::step(dt);Rail::step(dt);}
  using namespace Road;
  for(int i=Actors::nRoad;i<Actors::nRoad+Actors::streetCars;i++){
   auto& a=Actors::states[i];

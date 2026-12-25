@@ -84,11 +84,11 @@ static int shownCar=-1;
 void garageMap(){
  int w=int(widthUI),y=int(heightUI-900)/2,x=94;backdrop();
  heading(x,y+82,worldName,"CHOOSE A VEHICLE",84);
- int n=0,lit=-1;for(int i=0;i<Cars06::merseyModels+Cars06::maxMade;i++)n+=Cars06::known[i];
+ int n=0,lit=-1;for(int i=0;i<Cars06::offered;i++)n+=Cars06::known[i];
  // One column while it fits, and the player's own vehicles come first.
  int columns=n>18?3:2,each=(columns==3?640:560)/columns,tall=mn(50,540/((n+columns-1)/columns)),cell=0;
  for(int pass=0;pass<2;pass++)
-  for(int i=pass?0:Cars06::merseyModels;i<(pass?Cars06::merseyModels:Cars06::merseyModels+Cars06::maxMade);i++)if(Cars06::known[i]&&count<int(sizeof(list)/sizeof(*list))-8){
+  for(int i=pass?0:Cars06::merseyModels;i<(pass?Cars06::merseyModels:Cars06::offered);i++)if(Cars06::known[i]&&count<int(sizeof(list)/sizeof(*list))-8){
    if(line(MENU_DRIVE+i,x+cell%columns*(each+8),y+206+cell/columns*tall,each,tall-5,carLabel(i),nullptr,mn(25,tall*.55f)))lit=i;++cell;
   }
  if(lit>=0)shownCar=lit;else if(shownCar<0||!Cars06::known[shownCar])for(int i=0;i<Cars06::merseyModels;i++)if(Cars06::known[i]){shownCar=i;break;}
@@ -113,7 +113,7 @@ static bool mapAct(int id){
   if(Flight::launch06(0,choice,false))Flight::book.start[0]=Flight::book.approach[0];else notice("No room for that aircraft");
   begun();return true;
  }
- if(id>=MENU_DRIVE&&id<MENU_DRIVE+Cars06::merseyModels+Cars06::maxMade){
+ if(id>=MENU_DRIVE&&id<MENU_DRIVE+Cars06::offered){
   begin();streetSelectCar(id-MENU_DRIVE);Flight::storeGround(0);begun();return true;
  }
  if(id>=WEAPON&&id<WEAPON+Arsenal::kinds){Arsenal::pick(split&&launchFor,Arsenal::order[id-WEAPON]);open(NONE);return true;}

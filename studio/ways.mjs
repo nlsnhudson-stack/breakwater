@@ -17,6 +17,7 @@ export const wayTypes={
  'Country lane':{half:2.9,lanes:[1.45],speed:9,side:'verge',band:1.9,corner:4,rank:1,marks:'none'},
  'Slip road':{half:2.9,lanes:[0],oneway:true,speed:13,side:'verge',band:2,corner:1,rank:1.5,marks:'slip'},
  Roundabout:{half:4.6,lanes:[0],oneway:true,speed:7,side:'pavement',band:2.6,corner:6,rank:7,marks:'ring',light:'none'},
+ Railway:{half:4.9,lanes:[],speed:0,side:'verge',band:1.2,corner:0,rank:.4,marks:'rail',surface:'ballast'},
  Track:{half:1.7,lanes:[],speed:0,side:'verge',band:1.8,corner:2,rank:.5,marks:'none',surface:'gravel'}
 }
 export const typeOf=w=>wayTypes[w.type]??wayTypes.Street
@@ -67,6 +68,7 @@ function inOrder(w){
  return {...w,pts:[...w.pts].sort((a,b)=>at(a)-at(b))}
 }
 import {waterOf} from './water.mjs'
+import {haltsOf} from './railway.mjs'
 const none=[],cell=24,key=(i,j)=>i*65536+j
 // Everything worked out from the roads and hills of one map.
 // The same few points are asked about over and over, by whatever stands or
@@ -122,9 +124,10 @@ export function network(map){
  joints(net)
  // Decks: stretches carried over another road or over water. They are built by
  // themselves and leave the ground below alone.
- for(const r of roads){r.decks=[];let from=null
+ for(const r of roads){r.decks=[];if(r.w.stations)r.halts=haltsOf(r);let from=null
   for(let s=0;s<=r.length;s+=1){const p=along(r,s),deck=p.up>.95&&(r.w.viaduct||r.w.bridge||(water?.at(p.x,p.z)?.d??1)<0)||p.up>3.2&&near(p.x,p.z).some(o=>o.r!==r&&p.y-o.y>3.2&&o.d<3+(p.y-o.y)*1.4)
    if(deck&&from===null)from=s;if(!deck&&from!==null){r.decks.push([from-1,s+1]);from=null}}
+  if(from!==null)r.decks.push([from-1,r.length+1])
  }
  const onDeck=o=>o.r.decks.some(([a,b])=>o.s>a&&o.s<b)
  // A road that ends at a roundabout never reaches over the island inside it.
@@ -160,7 +163,7 @@ export function network(map){
    const lat=Math.max(0,o.d-o.r.t.band)
    if(!onDeck(o)){pull(o.y,lat/(7+Math.abs(o.y-g)*3.2));continue}
    // Under a bridge the bank slopes down from each end of the deck.
-   for(const [a,b] of o.r.decks)if(o.s>a&&o.s<b)for(const s of [a,b]){const h=along(o.r,s).y,dy=Math.max(.5,Math.abs(h-g));pull(h,hyp((o.s-s)/(1.25*dy),lat/(7+dy*3.2)))}
+   for(const [a,b] of o.r.decks)if(o.s>a&&o.s<b)for(const s of [a,b]){if((s<=0||s>=o.r.length)&&along(o.r,s).up>2)continue;const h=along(o.r,s).y,dy=Math.max(.5,Math.abs(h-g));pull(h,hyp((o.s-s)/(1.25*dy),lat/(7+dy*3.2)))}
   }
   return sum?y/sum+(g-y/sum)*free:g
  }

@@ -174,7 +174,7 @@ export function addShip(map,kind,pts,extra){const s={id:'s'+map.next++,kind,...e
 // Join every road to the ones it runs into or crosses, by giving both a point
 // at the same spot. Roads that pass over or under each other are left alone.
 export function joinUp(map){
- const roads=network(map).roads.filter(r=>!r.t.oneway&&!r.w.closed&&r.w.type!=='Motorway'),bins=new Map(),adds=new Map(),size=40;let made=0
+ const roads=network(map).roads.filter(r=>!r.t.oneway&&!r.w.closed&&r.w.type!=='Motorway'&&r.w.type!=='Railway'),bins=new Map(),adds=new Map(),size=40;let made=0
  const pieces=roads.map(r=>{const n=Math.max(1,Math.ceil(r.length/4)),l=[];let a={...along(r,0),s:0};for(let i=1;i<=n;i++){const s=r.length*i/n,b={...along(r,s),s};l.push({r,a,b});a=b}return l}).flat()
  for(const g of pieces)for(const k of new Set([[g.a.x,g.a.z],[g.b.x,g.b.z]].map(([x,z])=>Math.floor(x/size)+','+Math.floor(z/size)))){if(!bins.has(k))bins.set(k,[]);bins.get(k).push(g)}
  const add=(r,s,x,z)=>{const own=r.w.pts.findIndex((p,i)=>Math.abs(r.at[i]-s)<2.2);if(own>=0){const p=r.w.pts[own];return {x:p.x,z:p.z,had:true}}const l=adds.get(r)??[];adds.set(r,l);const was=l.find(v=>Math.abs(v.s-s)<2.2);if(was)return was;const v={s,x:tidy(x),z:tidy(z),up:along(r,s).up};l.push(v);return v}

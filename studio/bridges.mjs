@@ -8,7 +8,7 @@ const stone=0xa9a08c,concrete=0x9d9a91,paving=0xb5afa4,kerb=0xa6a49d,both=fn=>{f
 export function layDeck(r,a,b,{net,strip,put,solid,poseWord,UNTOUCHED,stations,walks}){
  const W=net.water,t=r.t,own=r.w.bridge??{},style=own.style??(W&&wetSpan()?'Beam':'Plain'),paint=own.color,pave=t.side==='pavement',half=t.half+(pave?t.band:.6),w=2*half,from=Math.max(0,a),to=Math.min(r.length,b)
  function wetSpan(){let u0=null,u1=null;for(let s=Math.max(0,a);s<=Math.min(r.length,b);s+=1){const p=along(r,s),o=W?.at(p.x,p.z);if(o&&o.d<0){u0??=s;u1=s}}return u0===null?null:[u0,u1]}
- const wet=wetSpan(),low=(x,z)=>W?W.carve(x,z,net.land(x,z)):net.land(x,z),at=stations(r,0,from,to,5),masonry=style==='Stone'||style==='Viaduct',body=masonry?(own.color??(style==='Viaduct'?0x9b6a52:stone)):concrete,mat=style==='Viaduct'?3:0
+ const wet=wetSpan(),low=(x,z)=>W?W.carve(x,z,net.land(x,z)):net.land(x,z),halts=r.halts??[],at=(c=>c.slice(1).flatMap((v,i)=>stations(r,0,c[i],v,5).slice(i?1:0)))([from,...halts.flatMap(h=>[h.a,h.b]).filter(s=>s>from+.2&&s<to-.2).sort((x,y)=>x-y),to]),haltAt=s=>halts.find(h=>s>h.a&&s<h.b),halfAt=s=>haltAt(s)?.half??half,masonry=style==='Stone'||style==='Viaduct',body=masonry?(own.color??(style==='Viaduct'?0x9b6a52:stone)):concrete,mat=style==='Viaduct'?3:0
  const heading=p=>Math.atan2(-p.tz,p.tx)
  // A support across the road: seen as one turned block, felt as a row of small ones.
  const pier=(s,long,wide,top,color=body,m=mat,off=0)=>{const p=along(r,s,off),y0=low(p.x,p.z)-.8;if(top-y0<.3)return;put(p.x,(top+y0)/2,p.z,[long,top-y0,wide],color,m,poseWord(heading(p),0,UNTOUCHED));const n=Math.max(1,Math.ceil(wide/1.4));for(let k=0;k<n;k++){const q=along(r,s,off-wide/2+(k+.5)*wide/n);solid(q.x-.7,q.x+.7,q.z-.7,q.z+.7,top,top-y0,0)}}
@@ -20,14 +20,15 @@ export function layDeck(r,a,b,{net,strip,put,solid,poseWord,UNTOUCHED,stations,w
  // ---- The deck, its pavements, sides and what holds you up
  for(let i=1;i<at.length;i++){
   const u=at[i-1],v=at[i],p=along(r,u),q=along(r,v),g=Math.min(low(p.x,p.z),low(q.x,q.z)),up=Math.max(p.y,q.y)-g,ends=up<3.4&&!(wet&&v>wet[0]&&u<wet[1]),thick=ends?up+.7:style==='Suspension'||style==='Cable stayed'||style==='Tower'?1.5:.85
-  strip(p.x,p.y-.02,p.z,q.x,q.y-.02,q.z,w,thick,ends?body:masonry?body:concrete,ends?mat:masonry?mat:0,.05)
+  strip(p.x,p.y-.02,p.z,q.x,q.y-.02,q.z,2*halfAt((u+v)/2),thick,ends?body:masonry?body:concrete,ends?mat:masonry?mat:0,.05)
   both(s=>{
    if(pave){beam(u,v,s*(t.half+.073),p.y+.15,q.y+.15,.146,.3,kerb,0);beam(u,v,s*(t.half+t.band/2+.05),p.y+.14,q.y+.14,t.band-.1,.3,paving,0)}
+   if(haltAt((u+v)/2))return
    const e=s*(half-.16);if(style==='Truss'||style==='Suspension'||style==='Cable stayed'||style==='Tower'){beam(u,v,e,p.y+.36,q.y+.36,.34,.7,concrete,0);for(const [y,h] of [[1.16,.09],[.86,.05],[.62,.05]])beam(u,v,e,p.y+y,q.y+y,.08,h,paint??0x4d6a62,4);const n=Math.max(1,Math.round((v-u)/2.4));for(let k=0;k<n;k++){const c=along(r,u+(v-u)*(k+.5)/n,e);put(c.x,c.y+.72,c.z,[.09,.8,.09],paint??0x4d6a62,4,poseWord(heading(c),0,UNTOUCHED))}}
    else{beam(u,v,e,p.y+1.05,q.y+1.05,.32,masonry?1.25:1.1,masonry?tint(body,6):0xb3b0a6,mat,.03);beam(u,v,e,p.y+1.14,q.y+1.14,.46,.1,masonry?0xc9c1ae:0xc4c1b7,0,.03)}
   })
  }
- for(let s=from;s<to;s+=1){const m=Math.min(to,s+.5),p=along(r,m),n=Math.ceil(w/1.1);for(let k=0;k<n;k++){const o=-half+(k+.5)*w/n,q=along(r,m,o),edge=k===0||k===n-1,step=pave&&Math.abs(o)>t.half?.14:0;solid(q.x-.75,q.x+.75,q.z-.75,q.z+.75,p.y+(edge?1.05:step),edge?1.8:.8,0)}}
+ for(let s=from;s<to;s+=1){const m=Math.min(to,s+.5),p=along(r,m),half=halfAt(m),w=2*half,n=Math.ceil(w/1.1);for(let k=0;k<n;k++){const o=-half+(k+.5)*w/n,q=along(r,m,o),edge=!haltAt(m)&&(k===0||k===n-1),step=pave&&Math.abs(o)>t.half?.14:0;solid(q.x-.75,q.x+.75,q.z-.75,q.z+.75,p.y+(edge?1.05:step),edge?1.8:.8,0)}}
  if(pave)both(s=>{const o=s*(t.half+Math.min(1.5,t.band/2)),line=stations(r,0,from,to,60);for(let i=1;i<line.length;i++){const p=along(r,line[i-1],o),q=along(r,line[i],o);if(Math.hypot(q.x-p.x,q.z-p.z)>3)walks.push([[p.x,p.z,p.y],[q.x,q.z,q.y]])}})
 
  // ---- What holds it up
@@ -43,9 +44,11 @@ export function layDeck(r,a,b,{net,strip,put,solid,poseWord,UNTOUCHED,stations,w
  const land=[];for(const [s0,d] of edges)for(let s=s0+(wet?d*inland:d>0?inland/2:-inland/2);s>from+1&&s<to-1;s+=d*inland)if(tall(s))land.push(s)
  const supports=[...mids,...land].sort((x,y)=>x-y)
  for(const s of supports){if(busy(s))continue;const deep=mids.includes(s)
-  if(masonry)pier(s,deep?2.6:1.7,w-.1,Y(s)-.75);else if(deep){pier(s,1.5,w*.8,Y(s)-.7);pier(s,3,w*.92,W?-3.1:0,tint(concrete,-14),0)}else both(o=>pier(s,1,1.2,Y(s)-.75,concrete,0,o*half*.6))}
+  if(masonry)pier(s,deep?2.6:1.7,2*halfAt(s)-.1,Y(s)-.75);else if(deep){pier(s,1.5,w*.8,Y(s)-.7);pier(s,3,w*.92,W?-3.1:0,tint(concrete,-14),0)}else both(o=>pier(s,1,1.2,Y(s)-.75,concrete,0,o*half*.6))}
  if(masonry)for(let i=1;i<supports.length;i++){
-  const u=supports[i-1]+(mids.includes(supports[i-1])?1.3:.85),v=supports[i]-(mids.includes(supports[i])?1.3:.85),L=v-u;if(L<3||L>pitch+12)continue
+  const u=supports[i-1]+(mids.includes(supports[i-1])?1.3:.85),v=supports[i]-(mids.includes(supports[i])?1.3:.85),L=v-u,half=halfAt((u+v)/2),w=2*half;if(L<3||L>pitch+12&&t.marks!=='rail')continue
+  // Iron girders where the railway goes over a street.
+  if(t.marks==='rail'&&L>pitch+3){const n=Math.ceil(L/5);both(o=>{for(let k=0;k<n;k++){const a0=u-.6+(L+1.2)*k/n,a1=u-.6+(L+1.2)*(k+1)/n;beam(a0,a1,o*(half-.05),Y(a0)+.35,Y(a1)+.35,.3,1.9,0x3d5f52,4,.02);beam(a0,a1,o*(half-.05),Y(a0)-1.45,Y(a1)-1.45,.7,.14,0x36554a,4,.02);const p=along(r,a1,o*(half+.12));put(p.x,p.y-.55,p.z,[.12,1.7,.12],0x36554a,4,poseWord(heading(p),0,UNTOUCHED))}});continue}
   const crown=Math.min(Y(u),Y(v))-1.25,mid=along(r,(u+v)/2),floor=low(mid.x,mid.z),spring=Math.max(crown-L*.46,floor<-4?-3.6:floor+1),n=L>14?14:10,arc=k=>spring+(crown-spring)*Math.sqrt(Math.max(0,1-((k/n)*2-1)**2));if(crown-spring<.8)continue
   for(let k=0;k<n;k++){const s0=u+L*k/n,s1=u+L*(k+1)/n,y0=arc(k),y1=arc(k+1);const p=along(r,s0),q=along(r,s1);strip(p.x,y0+.45,p.z,q.x,y1+.45,q.z,w-.2,.45,tint(body,-10),mat,.2,false)
    both(o=>{const m=(s0+s1)/2,c=along(r,m,o*(half-.22)),top=Y(m)-.6,base=Math.max(y0,y1)+.02;if(top-base>.05)put(c.x,(top+base)/2,c.z,[L/n+.02,top-base,.42],body,mat,poseWord(heading(c),0,UNTOUCHED));beam(s0,s1,o*(half-.12),y0+.5,y1+.5,.34,.52,tint(style==='Viaduct'?0xc3b79c:0xc2b9a3,k%2*6),0,.12)})}

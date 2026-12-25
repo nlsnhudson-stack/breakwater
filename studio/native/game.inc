@@ -423,6 +423,7 @@ void replayCommands(){
  }
 }
 void travel(float,float,float,bool,bool,int who=0);
+namespace Rail {static void rideTick();}
 void walkMotion06(int,float,float,bool,float);
 float throttleInput,steeringInput;bool boostInput,brakeInput;
 void tick(){
@@ -450,7 +451,7 @@ void tick(){
  #ifdef TEST_NATIVE06
  Monitor06::frame.traffic+=1000*(now()-afterPhysics);
  #endif
- serviceTick();++simTick;if(merseyMode&&live)HavenLife::rideTick();Tape::after(live);
+ serviceTick();++simTick;if(merseyMode&&live)HavenLife::rideTick();if(mapMode&&live)Rail::rideTick();Tape::after(live);
 }
 struct Pad{U serial;unsigned short buttons;B lt,rt;short lx,ly,rx,ry;};
 #include "sony06.inc"
@@ -712,6 +713,7 @@ void joinSplit06(){
 #include "playPad06.inc"
 #include "mersey_controls.inc"
 #include "london_ship_guest.inc"
+#include "map_rail_ride.inc"
 void inputGuest(float dt){
  if(!split)return;
  auto&g=guest;
@@ -841,6 +843,7 @@ void inputSample06(float dt){
  }
  if(Marine::enabled()&&!pause&&!help&&Marine::controls(dt)){consume();return;}
  if(merseyMode&&HavenLife::rideInput(dt)){consume();return;}
+ if(mapMode&&!pause&&!help&&!Flight::active()&&!Marine::active()&&Rail::rideInput(dt)){consume();return;}
  if(!streetMode&&user.mode==1&&!serviceBusy()&&tap(32768)&&londonVehicleToggle(false)){
   throttleInput=steeringInput=0;boostInput=brakeInput=false;consume();return;
  }
