@@ -121,7 +121,7 @@ function interiors(f,{style,r,level,levels,seed,shop,h},holes,report){
  const L=-r+.309,R=r-1.73,W=R-L,kind=carcass[style],flat=kind==='Flat',zMax=depth-.333
  const facing=(plan,x0,w,flipX)=>(plan.holes??[]).filter(v=>!v.door).map(v=>({at:(flipX?-v.x:v.x)-x0,width:v.w,sill:v.sill})).filter(v=>v.at>.2&&v.at<w-.2)
  const add=(type,x0,z0,w,d,doors,windows=[],finishes=true)=>{
-  const spec={type,w,d,h,seed:hash(seed*7+level*31+Math.round(z0*10))%997,finishes}
+  const spec={type,w,d,h,seed:hash(seed*7+level*31+Math.round(z0*10))%997,finishes,...(shop&&!level&&shop.color!==undefined?{brand:{band:shop.color,ink:shop.lettering,name:shop.title}}:{})}
   let plan=arrange({...spec,doors,windows})
   // Too small for a bed: a box room makes a better study.
   if(plan.lacks.includes('bed')){type=spec.type='Study';plan=arrange({...spec,doors,windows})}

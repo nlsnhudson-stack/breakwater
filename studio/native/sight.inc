@@ -13,12 +13,17 @@ static int passed,tested,late;static U made;
 // Over open ground, or from the air, hardly anything is hidden: look only now and then.
 static int idle[2],eyeNow;static bool asking;
 static float moved,turned;static const Grid* now06;
+static bool enters[4]; // left, right, bottom, top
 // Before the pages of a frame are chosen.
 static void begin(int channel){
  eyeNow=channel&1;passed=tested=0;now06=nullptr;const Grid& g=grids[channel];
  if(!enabled||!mapMode||!g.ready)return;
  moved=len(camera.eye-g.eye);if(moved>7.f)return;
  turned=len(camera.dir-g.dir);now06=&g;
+ // Which sides of the last picture near things slide in from. A wall that ran
+ // off such a side may end just beyond it, so it is not trusted there.
+ const V m=camera.eye-g.eye;const float r=dot(m,g.right),u=dot(m,g.up),f=dot(m,g.dir)-.01f;
+ enters[0]=-r>g.tx*f;enters[1]=r>g.tx*f;enters[2]=-u>g.ty*f;enters[3]=u>g.ty*f;
 }
 // Whether everything in a part of the picture stands nearer than z: 1 if so, 0
 // if not, -1 if something in it is nearer than allowed for (depth over `close`).
@@ -26,7 +31,7 @@ static int covered(const Grid& g,float x0,float x1,float y0,float y1,float z,flo
  x0-=pad/g.tx;x1+=pad/g.tx;y0-=pad/g.ty;y1+=pad/g.ty;
  if(x0<-1||x1>1||y0<-1||y1>1){
   // Nothing is known beyond the edge of the last picture.
-  if(turned>.004f)return 0;
+  if(turned>.004f||x0<-1&&enters[0]||x1>1&&enters[1]||y0<-1&&enters[2]||y1>1&&enters[3])return 0;
   x0=mx(x0,-1);x1=mn(x1,1);y0=mx(y0,-1);y1=mn(y1,1);if(x0>=x1||y0>=y1)return 0;
  }
  const int a=int(clamp((x0*.5f+.5f)*g.w-1,0,g.w-1)),b=int(clamp((x1*.5f+.5f)*g.w+1,0,g.w-1)),c=int(clamp((y0*.5f+.5f)*g.h-1,0,g.h-1)),e=int(clamp((y1*.5f+.5f)*g.h+1,0,g.h-1));

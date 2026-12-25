@@ -10,7 +10,9 @@ import {grounds} from './cityworks.mjs'
 import {airside} from './airport.mjs'
 import {platformThings} from './stations.mjs'
 import {clutter} from './streetthings.mjs'
+import {frontage} from './frontage.mjs'
 import {park} from './parkthings.mjs'
+import {shopping,trades,shopWall} from './shopkit.mjs'
 import {recipe,hash,draw,Frame} from './bell-frame.mjs'
 import {recipes as bell,tint,accent,woven,glazed,plastered,enamel,satin,leather} from './bell-recipes.mjs'
 const metal=4,pane=5,wood=6,lit=7,lamp=32775
@@ -212,11 +214,11 @@ export const objects={
  bins:O('Street','Wheelie bin',(f,o)=>bell.refuse(f,true,o.c??0x365444),{},'centre'),cycles:O('Street','Cycle stand',f=>bell.cycles(f),{},'centre'),
  shelter:O('Street','Bus shelter',f=>bell.shelter(f),{},'centre'),beacon:O('Street','Belisha beacon',beacon,{},'centre'),litter:O('Street','Litter bin',f=>bell.refuse(f,false,0),{},'centre'),tree:O('Street','Street tree',(f,o)=>bell.tree(f,o.seed??1,1),{},'centre')
 }
-Object.assign(objects,outdoor,town,coast,farm,fair,city,grounds,airside,platformThings,clutter,park)
+Object.assign(objects,outdoor,town,coast,farm,fair,city,grounds,airside,platformThings,clutter,park,shopping,frontage)
 const sizes=new Map()
 export function extent(key,o={}){
  const def=objects[key];if(!def)throw Error('Unknown object '+key)
- const id=key+JSON.stringify({...o,seed:0,c:0})
+ const id=key+JSON.stringify({...o,seed:0,c:0,ink:0})
  if(!sizes.has(id)){
   const lo=[1e9,1e9,1e9],hi=[-1e9,-1e9,-1e9]
   for(const b of draw(f=>def.draw(f,{...def.options,...o})))for(let i=0;i<3;i++){lo[i]=Math.min(lo[i],b.p[i]-b.s[i]/2);hi[i]=Math.max(hi[i],b.p[i]+b.s[i]/2)}
@@ -243,6 +245,7 @@ export const rooms={
  Cafe:{floor:0x9b7a55,wall:0xd6c7a8,list:[R('till',{w:2.4,c:0x6d2430},{wallish:true,alt:[{w:1.6,c:0x6d2430}]}),R('cafe'),R('cafe'),R('cafe'),R('cafe'),R('cafe',{},{min:26}),R('cafe',{},{min:32}),R('shelves',{wide:6}),R('plant',{size:.5}),R('lamp'),R('picture',{w:1.2}),R('picture',{w:.8}),R('clock')]},
  'Corner shop':{floor:0xb8b2a4,wall:0xe4e0d4,tiles:true,list:[R('till',{w:1.8},{wallish:true}),R('shelves',{wide:12,levels:5}),R('shelves',{wide:12,levels:5}),R('shelves',{wide:9,levels:5}),R('shelves',{wide:9,levels:4}),R('shelves',{wide:6,levels:4}),R('fridge'),R('clock')]}
 }
+Object.assign(rooms,trades)
 export const materialsFor=o=>({floor:o.floor,wall:o.wall})
 
 const overlap=(a,b,g=0)=>a.x0<b.x1-g&&a.x1>b.x0+g&&a.z0<b.z1-g&&a.z1>b.z0+g&&(a.y0??0)<(b.y1??9)-g&&(a.y1??9)>(b.y0??0)+g
@@ -261,7 +264,8 @@ export function arrange(input){
  return best
 }
 const needs={'Living room':['sofa'],'Retro lounge':['sofa','bar'],'Kitchen diner':['units','fridge'],Kitchen:['units','fridge'],'Dining room':['dining'],Bedroom:['bed'],"Child's bedroom":['bed'],Nursery:['cot'],Bathroom:['bath','toilet','basin'],Study:['desk'],Office:['desk'],Cafe:['till','cafe'],'Corner shop':['till','shelves']}
-function attempt({type,w,d,h=2.6,seed=1,doors=[{side:2,at:null}],windows=[]},shift){
+for(const [k,v] of Object.entries(trades))needs[k]=[v.list[0].key]
+function attempt({type,w,d,h=2.6,seed=1,brand,doors=[{side:2,at:null}],windows=[]},shift){
  const plan=rooms[type]
  if(!plan)throw Error('Unknown room type '+type)
  if(![w,d,h].every(Number.isFinite)||w<1.5||d<1.5||w>30||d>30||h<2.1||h>6)throw Error('Rooms need sides of 1.5 to 30 m and a height of 2.1 to 6 m')
@@ -299,13 +303,14 @@ function attempt({type,w,d,h=2.6,seed=1,doors=[{side:2,at:null}],windows=[]},shi
   return [cx-ox,cz-oz]
  }
  const clear=(c,front)=>{if(!front)return null;const b=c.box,f=front;return {y0:0,y1:1.8,...(c.turn===2?{x0:b.x0,x1:b.x1,z0:b.z1,z1:b.z1+f}:c.turn===0?{x0:b.x0,x1:b.x1,z0:b.z0-f,z1:b.z0}:c.turn===1?{x0:b.x0-f,x1:b.x0,z0:b.z0,z1:b.z1}:{x0:b.x1,x1:b.x1+f,z0:b.z0,z1:b.z1})}}
- for(const [index,entry] of plan.list.entries()){
+ const extra=plan.list.length,all=plan.more&&w*d>26?[...plan.list,...Array.from({length:Math.min(5,Math.max(1,Math.round(w*d/42)))},()=>plan.more).flat()]:plan.list // a big shop has more of everything
+ for(const [index,entry] of all.entries()){
   if(entry.min&&w*d<entry.min)continue
   const def=objects[entry.key];let done=null
   // Later tries start from the small sizes, so one big item cannot crowd out the rest.
   const choices=[entry.o??{},...(entry.alt??[])];if(shift%3===2)choices.reverse()
   for(const extra of choices){
-   const o={...def.options,...extra,seed:hash(seed*17+index*7)%997},e=extent(entry.key,o)
+   const o={...def.options,...extra,seed:hash(seed*17+index*7)%997,...(brand&&def.tone&&extra.c===undefined?{c:brand.band,ink:brand.ink}:{})},e=extent(entry.key,o)
    if(e.h>h-.02)continue
    const hung=def.place==='hang',list=[],place=entry.wallish?'wall':def.place
    const mate=placed.find(p=>p.index===(entry.face??entry.beside??entry.opposite))
@@ -353,12 +358,12 @@ function attempt({type,w,d,h=2.6,seed=1,doors=[{side:2,at:null}],windows=[]},shi
    }
    if(done)break
   }
-  if(done)placed.push(done);else missing.push(objects[entry.key].label)
+  if(done)placed.push(done);else if(index<extra)missing.push(objects[entry.key].label)
  }
  return {placed,missing,lacks:(needs[type]??[]).filter(k=>!placed.some(p=>p.key===k)),doors,windows,keep,reachable:reachable(placed)}
 }
 
-const finishRoom=recipe('room finishes',false,function(f,{type,w,d,h,seed,lining},plan){
+const finishRoom=recipe('room finishes',false,function(f,{type,w,d,h,seed,lining,brand},plan){
  const def=rooms[type],trim=0xe9e3d3
  // Skirting, coving and dado run around the room and stop at each opening.
  for(let side=0;side<4;side++){
@@ -384,6 +389,8 @@ const finishRoom=recipe('room finishes',false,function(f,{type,w,d,h,seed,lining
    const x=dir*(v.at-L/2);both(s=>W.b(x+s*(v.width/2+.035),0,-.014,.07,2.13,.028,trim,wood));W.b(x,2.1,-.014,v.width+.16,.08,.034,trim,wood)
    const sx=x+(v.width/2+.2);if(Math.abs(sx)<L/2-.06){W.b(sx,1.14,-.006,.085,.085,.012,0xf4f1e8,wood);W.b(sx,1.165,-.014,.018,.035,.01,0xd9d5c9,wood)}
   }
+  // A shop has its colours, its name and its posters round the walls.
+  if(def.window&&side&&!solid.length){const colours=brand??{band:0x35524a,ink:0xf0e6cf};shopWall(W,L,h,(x,wide,y0,y1)=>{if(Math.abs(x)+wide/2>L/2-.05||cuts.some(([a,b])=>x+wide/2>a-.08&&x-wide/2<b+.08)||plan.windows.some(v=>v.side===side&&Math.abs(dir*(v.at-L/2)-x)<(v.width+wide)/2+.1))return false;const c=dir*x+L/2;return !plan.placed.some(p=>{const b=p.box,[lo,hi,near]=side%2?[b.z0,b.z1,side===1?w-b.x1:b.x0]:[b.x0,b.x1,d-b.z1];return near<.5&&hi>c-wide/2-.04&&lo<c+wide/2+.04&&b.y1>y0&&b.y0<y1})},{name:'',...colours},seed+side*7,cuts)}
   if(side!==0)for(const s of [-1,1]){const x=s*L*.32;if(cuts.every(([a,b])=>x<a-.1||x>b+.1)){W.b(x,.28,-.006,.15,.085,.012,0xf4f1e8,wood);both(q=>W.b(x+q*.036,.31,-.0125,.022,.028,.004,0x55565a,wood))}}
  }
  if(def.tiles){
@@ -395,6 +402,8 @@ const finishRoom=recipe('room finishes',false,function(f,{type,w,d,h,seed,lining
  }
  const cx=w/2,cz=d/2
  f.b(cx,h-.014,cz,w,.014,d,0xefece2|plastered)
+ // A shop is lit by rows of tubes, a room by its pendant.
+ if(def.bright){const n=Math.max(2,Math.round(w/2)),m=Math.max(2,Math.round(d/2.4));for(let i=0;i<n;i++)for(let k=0;k<m;k++){const x=(i+.5)*w/n,z=(k+.5)*d/m;f.b(x,h-.05,z,.22,.036,1.3,trim,metal);f.b(x,h-.062,z,.14,.014,1.2,0xf1f6f4,(i+k)%2?lit:lamp)}return}
  f.b(cx,h-.034,cz,.34,.022,.34,trim);f.b(cx,h-.049,cz,.2,.015,.2,tint(trim,-8));f.b(cx,h-.42,cz,.016,.38,.016,ink,metal)
  f.b(cx,h-.5,cz,.17,.09,.17,ember,lamp);f.b(cx,h-.47,cz,.34,.05,.34,accent(seed+2),metal);f.b(cx,h-.42,cz,.2,.05,.2,accent(seed+2),metal)
  // One more lamp for a long room, clear of the first.

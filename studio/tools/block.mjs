@@ -12,14 +12,22 @@ import {masterOf} from '../masters.mjs'
 import {endable} from '../construct.mjs'
 import {widthOf,depthOfBuilding} from '../maps.mjs'
 const shopSchemes=[1,4,7,16,21,25,26,30]
+// Three or four shops in the middle of a long row stand back from the rest,
+// which leaves a paved court in front of them for tables and trees.
+const stepBack=(T,list,seed,k)=>{
+ const shop=v=>typeof v==='string',out=[...list];let i=0
+ while(i<out.length){let j=i;while(j<out.length&&shop(out[j]))j++;const len=j-i,h=hash(seed*53+k*17+i*5);if(len>=6&&h%6<5){const n=len>6?3+(h>>>4)%2:3,at=i+1+(h>>>7)%Math.max(1,len-n-1),t=[2,1,0,3][k],d=t<2?-1:1;for(let q=at;q<at+n;q++)out[q]={b:'Shop parade',own:{title:out[q]},set:2.6,yard:'Square',deep:2.6,...(q===at||q===at+n-1?{with:(a,b,l)=>{const u=q===at?a+.75:b-.75;t%2?T.thing('Planter',l+d*1.2,u,1,{seed:h%5+1}):T.thing('Planter',u,l+d*1.2,0,{seed:h%5+1})}}:{})}}i=j+1}
+ return out
+}
 export function block(T,[x0,z0,x1,z1],{n=[],e=[],s=[],w=[],mid,base='Yard',seed=1,floors=2}={}){
+ [n,e,s,w]=[n,e,s,w].map((l,k)=>stepBack(T,l,seed,k))
  T.rect(base,x0-.35,z0-.35,x1+.35,z1+.35,{seed,edge:'None'})
  const deepOf=list=>Math.max(0,...list.map(it=>typeof it==='string'?depthOfBuilding({master:'Shop parade',turn:0}):it.b||it.fill?depthOfBuilding({master:it.b??it.fill,own:it.own,turn:0})+(it.set??0):it.homes?Math.max(...it.homes.map(m=>depthOfBuilding({master:m,turn:0})))+(it.front??0)+(it.back??12):0))
  const dn=deepOf(n),ds=deepOf(s),de=deepOf(e),dw=deepOf(w)
  const side=(list,turn,line,from,to,k)=>{
   if(!list.length)return;const along=turn%2,sgn=turn===0||turn===3?1:-1
   const cut=list.findIndex(v=>typeof v.at==='number');if(cut>=0){const v=list[cut],a=v.at-v.gap/2,b=v.at+v.gap/2;side(list.slice(0,cut),turn,line,from,a,k);side(list.slice(cut+1),turn,line,b,to,k+4);return}
-  let items=list.map((it,i)=>{if(typeof it==='string')it={b:'Shop parade',own:{title:it}};const h=hash(seed*131+k*37+i*7);if(it.b){const M=masterOf(it.b);if(!M)throw Error('No master called '+it.b);const own={...it.own};if(it.b==='Shop parade'){own.floors??=floors+h%2;own.scheme??=shopSchemes[h>>>3&7]}const b={master:it.b,turn,own};return {...it,own,len:widthOf(b)+(it.pad??(endable(M.spec)?0:.4)),joins:endable(M.spec)&&!it.pad,h}}return {...it,len:it.gap??it.len,h}})
+  let items=list.map((it,i)=>{if(typeof it==='string')it={b:'Shop parade',own:{title:it}};const h=hash(seed*131+k*37+i*7);if(it.b){const M=masterOf(it.b);if(!M)throw Error('No master called '+it.b);const own={...it.own};if(it.b==='Shop parade'){own.floors??=Math.min(6,Math.max(2,floors+[0,1,0,-1,1,0,2,0,1,-1][(h>>>6)%10]));own.scheme??=shopSchemes[h>>>3&7]}const b={master:it.b,turn,own};return {...it,own,len:widthOf(b)+(it.pad??(endable(M.spec)?0:.4)),joins:endable(M.spec)&&!it.pad,h}}return {...it,len:it.gap??it.len,h}})
   const used=items.reduce((a,v)=>a+(v.len??0),0),open=items.filter(v=>v.grow),flex=items.filter(v=>v.len===undefined),rest=to-from-used;if(rest<-.05)throw Error(`Block side ${'nesw'[k&3]} at ${x0},${z0} is ${(-rest).toFixed(1)} m too short`)
   // A few set widths only, so that the same building can be used many times.
   items=items.flatMap(v=>{if(!v.fill)return [v];const room=rest/flex.length,n=Math.max(1,Math.round(room/36)),w=[40,36,32,28,24].find(q=>q<=room/n-.8);if(!w){v.use='Square';return [v]}return Array.from({length:n},(_,i)=>{const f=v.floors??[7,9,6];return {b:v.fill,own:{width:w,floors:f[(seed+k+i)%f.length],seed:(seed+i)%3,scheme:[3,4,16,25,21][(seed*3+k+i*2)%5]},len:room/n}})})

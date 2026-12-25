@@ -1,6 +1,7 @@
 // Facades with real depth. Everything is an ordinary destructible block in
 // Bell Street's frontage space: x to the right, y up, z INTO the building.
 // The wall runs from z 0 to .32, so anything below zero stands proud of it.
+import {display,trades} from './shopkit.mjs'
 import {recipe,slope,hash} from './bell-frame.mjs'
 import {recipes as bell,tint,accent,woven,plastered} from './bell-recipes.mjs'
 const brick=3,metal=4,pane=5,wood=6,lit=7,leaf=8,lamp=32775,post=256
@@ -328,9 +329,8 @@ export const shopfront=recipe('shopfront',false,function(f,w,h,C,o,seed){
   repeat(W,1.05,(u,i,n)=>{if(i)f.b(x+u-W/n/2,.64,.1,.055,2.3,.11,band,wood)})
   f.b(x,2.3,.1,W,.055,.12,band,wood)
   repeat(W,.34,(u,i,n)=>{if(i)f.b(x+u-W/n/2,2.355,.1,.026,.56,.07,band,wood)})
-  // Stepped display platform with goods behind the glass.
-  f.b(x,.0,.62,W,.5,.62,0xb99c74,wood);f.b(x,.5,.75,W,.18,.34,0xcdb48c,wood)
-  repeat(W-.2,.36,(u,i)=>{const c=accent(seed+i*3),H=.12+.05*(hash(seed+i)%4);f.b(x+u,.5,.45,.19,H,.17,c,wood);f.b(x+u,.5+H,.45,.12,.05,.1,tint(c,30),wood);f.b(x+u+.08,.68,.74,.16,H+.1,.15,accent(seed+i*5+1),wood)})
+  // What the shop sells, behind the glass.
+  display(f,x,W-.04,trades[o.kind]?.window,{c:band,ink:o.lettering??cream,seed:seed+Math.round(a)})
  }
  // Recessed doorway with a tiled floor and an open leaf.
  f.b(door,2.94-.62,.2,D,.5,.03,glass,pane);f.b(door,2.24,.17,D,.08,.2,band,wood)

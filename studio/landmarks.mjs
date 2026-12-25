@@ -1,9 +1,11 @@
 // The big public buildings of the city: cathedral, museum, city hall, theatre,
 // clock tower, shopping mall, department store and multi-storey car park.
 import {recipe,slope,hash} from './bell-frame.mjs'
-import {recipes as bell,tint,accent} from './bell-recipes.mjs'
+import {recipes as bell,tint,accent,plastered} from './bell-recipes.mjs'
 import {lightGlass,cornice,course,railing} from './facades.mjs'
 import {brandOf} from './brands.mjs'
+import {arrange,furnished} from './furnish.mjs'
+import {tradeOf,trades,display} from './shopkit.mjs'
 import {parts} from './civic.mjs'
 import {ashlar,dressed,ring,both,roll,repeat,cone} from './stone.mjs'
 import {storeys,counter,seats,machine,lift} from './blocks.mjs'
@@ -63,9 +65,15 @@ const rackOf=recipe('clothes rail',true,(f,s)=>{both(q=>{f.b(q*.75,0,0,.05,1.45,
 const mannequin=recipe('mannequin',true,(f,s)=>{f.b(0,0,0,.5,.05,.5,steel,metal);both(q=>f.b(q*.1,.05,0,.14,.85,.16,accent(s+2),wood));f.b(0,.9,0,.42,.6,.24,accent(s),wood);both(q=>f.b(q*.27,.9,0,.11,.56,.14,accent(s),wood));f.b(0,1.5,0,.1,.08,.1,0xe6d6c4);f.b(0,1.58,0,.2,.26,.22,0xe6d6c4)})
 const shelfUnit=recipe('display shelves',true,(f,s,w=2)=>{f.b(0,0,0,w,.1,.5,ink,wood);both(q=>f.b(q*(w/2-.03),.1,0,.06,1.7,.5,0xd9d2c2,wood));f.b(0,.1,.23,w,1.7,.04,0xe6e0d2,wood);for(let k=0;k<4;k++){f.b(0,.45+k*.42,0,w-.1,.04,.46,0xd9d2c2,wood);for(let i=0;i<Math.round(w/.4);i++)f.b((i+.5)*.4-w/2,.49+k*.42,-.02,.32,.18+.1*((i+k+s)%2),.34,accent(s+i*2+k),wood)}})
 const escalator=recipe('escalator',false,(f,rise,run,c=steel)=>{const n=Math.round(rise/.22);for(let i=0;i<n;i++){f.b(0,(i+1)*rise/n-.34,i*run/n,1.3,.34,run/n+.02,tint(0x5d666a,(i%2)*12),metal);both(s=>f.b(s*.75,(i+1)*rise/n-.3,i*run/n,.18,1.2,run/n+.01,i%3?0x9fc6cc:c,i%3?pane:metal))}})
-const stores=[['Boots','Next','Argos','JD Sports','Clarks','Waterstones','Superdrug','Currys','HMV','Lego','River Island','Schuh','Greggs','Costa'],['Primark','Zara','Lush','Claires','Game','Body Shop','Smiggle','Specsavers','Hotel Chocolat','H Samuel','Paperchase','Pandora','Subway','Dominos']]
+const stores=[['Boots','Next','Argos','JD Sports','Clarks','Waterstones','Superdrug','Currys','HMV','Lego','River Island','Schuh','Greggs','Costa','EE','Hamleys','Lakeland','Timpson','Wagamama','Halifax'],['Primark','Zara','Lush','Claires','Game','Body Shop','Smiggle','Specsavers','Hotel Chocolat','H Samuel','Paperchase','Pandora','Subway','Dominos','Uniqlo','Foot Locker','Apple Store','Starbucks','Nandos','Holland & Barrett']]
 // One unit of the mall: `turn` faces the walkway.
-const unit=recipe('mall shop',false,(F,x,z,t,w,d,H,title,s,upper)=>{const K=F.sub(x,0,z,t),B=brandOf(title)??{band:0x35495d,ink:chalk,room:'Corner shop'};shopGlass(K,w-.3,3,{doors:true,c:0x3b4449},{});proud(K,0,3,w-.3,.95,.2,B.band,metal);sign(K,title,0,3.2,.5,B.ink,w-1.4,-.23);floorTiles(K,-w/2+.15,w/2-.15,.4,d-.1,0xcfc8b8,0xc2baa8,2.2);if(B.room==='Cafe'){for(let i=0;i<3;i++)for(let k=0;k<3;k++)put(K,'cafe',(i-1)*w*.28,3+k*2.6);counter(K.sub(0,.012,d-3),w-3,B.band,B.ink)}else{const nx=Math.max(2,Math.floor(w/2.8)),nz=Math.floor((d-6)/2.4);for(let i=0;i<nx;i++)for(let k=0;k<nz;k++)(s%3===0?rackOf:shelfUnit)(K.sub((i+.5)*(w-1.4)/nx-(w-1.4)/2,.012,3.4+k*2.4,s%3?k%2*2:0),s+i*3+k,...(s%3?[2]:[]));mannequin(K.sub(-w*.32,.012,1.2),s);mannequin(K.sub(w*.32,.012,1.2),s+3);counter(K.sub(w*.2,.012,d-1.8),2.4,B.band,0xe6e0d2)}for(let i=0;i<3;i++)strip(K,0,H-.18,2.4+i*(d-4)/2.4,w*.6,.3)})
+const unit=recipe('mall shop',false,(F,x,z,t,w,d,H,title,s,upper)=>{const K=F.sub(x,0,z,t),B=brandOf(title)??{band:0x35495d,ink:chalk,room:'Corner shop'};shopGlass(K,w-.3,3,{doors:true,c:0x3b4449},{});proud(K,0,3,w-.3,.95,.2,B.band,metal);sign(K,title,0,3.2,.5,B.ink,w-1.4,-.23);floorTiles(K,-w/2+.15,w/2-.15,.4,d-.1,0xcfc8b8,0xc2baa8,2.2);{
+ // The shop itself, dressed for what it sells, and its stock room behind.
+ const type=tradeOf(title),W=w-.3,D=Math.min(d-5,12.5),h=H-.24,brand={band:B.band,ink:B.ink,name:title},spec={type,w:W,d:D,h,seed:s%997,finishes:true,brand},plan=arrange({...spec,doors:[{side:0,at:W/2,width:2.3,deep:1.8,open:true},{side:2,at:1,width:1.1}]});furnished(K.sub(-W/2,.014,.62),spec,plan)
+ display(K,-W*.33,W*.28,trades[type].window,{c:B.band,ink:B.ink,seed:s});display(K,W*.33,W*.28,trades[type].window,{c:B.band,ink:B.ink,seed:s+4})
+ const z=D+.76;K.b(.5*1.6-.0,0,z,W-1.6,h,.12,0xe0dbcc|plastered);K.b(-W/2+.225,0,z,.45,h,.12,0xe0dbcc|plastered);K.b(-W/2+1.025,2.12,z,1.15,h-2.12,.12,0xe0dbcc|plastered)
+ for(let k=0;k<Math.floor((d-z-1.6)/2.6);k++)for(const x of [-W*.24,W*.24])shelfUnit(K.sub(x,.012,z+2+k*2.6,k%2*2),s+k,W*.42)
+ strip(K,0,H-.18,(D+d)/2+.4,w*.5,.3)}})
 function mall(f,{w,seed,C,interior,title}){
  const d=66,H=5.2,za=27,zb=39,F=f.owner(0,0),U=f.owner(0,1).sub(0,H,0),R=f.owner(0,2).sub(0,2*H,0),n=Math.floor((w-14)/20),uw=(w/2-7-.6)/n,name=stores[seed%2];
  plates(F,-w/2,w/2,0,d,-.18,.18,0xa9a498);plates(U,-w/2,w/2,0,za+2.6,-.18,.18,0xa9a498);plates(U,-w/2,w/2,zb-2.6,d,-.18,.18,0xa9a498);for(const x of [-w/2+5,0,w/2-5])plates(U,x-3,x+3,za+2.6,zb-2.6,-.18,.18,0xa9a498)

@@ -12,6 +12,9 @@ import {footprint,widthOf,setback} from './maps.mjs'
 import {masterOf,pieces} from './masters.mjs'
 import {everyday} from './mappack.mjs'
 import {endable} from './construct.mjs'
+import {tradeOf} from './shopkit.mjs'
+// What each trade puts outside its door, and the least pavement it needs.
+const sitting=/^(Coffee|Tea|Restaurant|Diner|Bakery|Takeaway|Fish and|Delicatessen)/,wares={Bookshop:['Book barrow',2.8],Hardware:['Hardware display',2.8],'Motor shop':['Hardware display',2.8],Newsagent:['Paper rack',2],'Post office':['Paper rack',2],Clothes:['Sale rail',2.8],Antiques:['Book barrow',2.8],'Toy shop':['Coin ride',2.8],Supermarket:['Coin ride',2.8],Florist:['Flower buckets',2.8],Cards:['Paper rack',2],Greengrocer:['Fruit stand',3]}
 const fronts=[[0,1],[1,0],[0,-1],[-1,0]],toward=(x,z)=>fronts.reduce((m,f,i)=>f[0]*x+f[1]*z>fronts[m][0]*x+fronts[m][1]*z+1e-6?i:m,0)
 const onDeck=o=>o.r.decks.some(([a,b])=>o.s>a-2&&o.s<b+2)
 const boxes=new Map()
@@ -35,6 +38,17 @@ const kerb={
  work:[['Parcel lockers',260,4.2],['Coffee cart',210,4.2],['Drinking fountain',280,3],['Street tree',15,3],['Bollard',11,2],['Planter',30,3],['Street bench',34,3],['Litter bin',52,2],['Cycle stand',56,3],['Flower post',40,3],['Camera pole',130,3],['Hire bikes',150,4],['Advert panel',92,4.2],['Road sign',66,2],['Parking meter',80,2],['Town map',230,4],['Bus stop',250,3],['Telephone box',310,3],['Newspaper stand',330,4.2]],
  open:[['Drinking fountain',230,3],['Public toilet',520,4.2],['Coffee cart',360,4.2],['Street tree',18,3],['Street bench',26,3],['Litter bin',48,2],['Road sign',72,2],['Cycle stand',95,3],['Bollard',24,2],['Grit bin',240,2],['Bus stop',300,3],['Notice board',210,3],['Town map',340,4],['Recycling banks',380,4.2]]}
 const plainThings=new Set(['Street tree','Litter bin','Cycle stand','Parking meter','Street bench','Bollard','Hire bikes','Telephone box','Post box','Car charger','Grit bin','Town map','Camera pole','Notice board'])
+// Whoever stands at the end of a row shows a finished side wall, with windows,
+// a painted advert or ivy, wherever nothing is built against it.
+export function finishEnds(map){
+ const built=ground(20);let n=0;for(const b of map.buildings){const f=footprint(b);built.add([f.x0,f.z0,f.x1,f.z1],b)}
+ for(const b of map.buildings){const M=masterOf(b.master);if(!M||!endable(M.spec))continue
+  const f=footprint(b),w=widthOf(b),along=b.turn%2,up=b.turn===0||b.turn===3,open=low=>[.2,.5,.8].every(t=>{const u=low?(along?f.z0:f.x0)-.7:(along?f.z1:f.x1)+.7,v=along?f.x0+(f.x1-f.x0)*t:f.z0+(f.z1-f.z0)*t,p=along?[v,u,v,u]:[u,v,u,v];return !built.hit(p)})
+  const old=b.own?.ends??'',L=/Left|Both/.test(old)||open(up),R=/Right|Both/.test(old)||open(!up),ends=L&&R?'Both':L?'Left':R?'Right':''
+  if(ends&&ends!==old){b.own={...b.own,ends};n++}
+ }
+ return n
+}
 export function dressStreets(map,only){
  const here=(x,z)=>!only||x>=only.x0&&x<=only.x1&&z>=only.z0&&z<=only.z1
  const net=netOf(map),land=areaIndex(map),built=ground(20),things=ground(12),cars=ground(12),n0=map.objects.length;map.spots??=[]
@@ -76,7 +90,11 @@ export function dressStreets(map,only){
       const free=[-1,1].map(q=>q*(w/2-1.3)).filter(U=>Math.abs(U-door)>1.7),U=free[h%Math.max(1,free.length)]
       if(zone==='shop'&&U!==undefined&&b.master!=='Shopping mall'){done.add(b.id)
        const x=(v,U2=U)=>wall(U2,-v),tangent=toward(p.tx,p.tz)
-       if(fruit.test(title)&&t.band>3)put('Fruit stand',...x(1.02),b.turn,{seed:h%5+1})
+       const trade=b.master==='Shop parade'?tradeOf(title):b.master==='Corner pub'?'Pub bar':'',room=(b.x-p.x)*nx+(b.z-p.z)*nz-t.half+Math.max(0,front),W=w-(door?3.6:1.4),side0=door?-Math.sign(door)*1.2:U*.6
+       if(sitting.test(trade)&&room>=2.8&&((h%5<2&&room>=4.2&&put('Pavement cafe',...x(1.35,side0),b.turn,{seed:h%5+1}))||(room>=4.2&&h%5<4&&put('Screened tables',...x(1.1,side0),b.turn,{seed:h%6+1,w:5}))||put('Bistro tables',...x(.72,side0),b.turn,{seed:h%6+1,w:Math.max(2.5,Math.min(5.5,Math.floor(W*2)/2))})||put('Bistro tables',...x(.72,side0),b.turn,{seed:h%6+1,w:2.5})));
+       else if(trade==='Pub bar'&&room>=2.8&&(put('Barrel tables',...x(.78,side0),b.turn,{seed:h%6+1,w:4})||put('Barrel tables',...x(.78,U),b.turn,{seed:h%6+1,w:2})));
+       else if(wares[trade]&&room>=wares[trade][1]&&h%4&&put(wares[trade][0],...x(.8),b.turn,{seed:h%5+1}));
+       else if(fruit.test(title)&&room>3)put('Fruit stand',...x(1.02),b.turn,{seed:h%5+1})
        else if(big.test(title)&&h%3)put('Delivery cages',...x(.75),b.turn,{seed:h%4+1})
        else if(eats.test(title+b.master)&&t.band>=4.2&&h%4)put('Pavement cafe',...x(1.35,U*.6),b.turn,{seed:h%5+1})
        else if(h%7<2)put('Bin bags',...x(.6),b.turn,{seed:h%5+1})
