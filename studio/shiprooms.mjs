@@ -190,3 +190,8 @@ export function winch(Y,x,y,z,seed=0){Y.b(x,y,z,1.8,.25,2.6,C.dark);both(s=>Y.b(
 export function bollards(Y,x,y,z){Y.b(x,y,z,1.4,.08,.6,C.dark);both(s=>{Y.b(x+s*.4,y+.08,z,.34,.55,.34,C.ink);Y.b(x+s*.4,y+.63,z,.44,.08,.44,0xd9b23c)})}
 export function windlass(Y,x,y,z,s){Y.b(x,y,z,2.4,.3,2.2,C.dark);Y.b(x,y+.3,z,.9,1,1.8,0x4a7a62);Y.b(x+.2,y+.5,z+s*.5,1.1,.9,.4,C.steel);for(let i=0;i<14;i++)Y.b(x+1+i*.3,y+.3-.02*i,z+s*.5,.24,i%2?.08:.16,i%2?.2:.09,0x5a6066);Y.b(x+5.4,y,z+s*.5,.9,.16,.9,C.ink)}
 export {sign as plaque}
+// A ship's wheel facing aft, .6 across, with the bottom of its rim at y.
+export function helm(Y,x,y){
+ for(let i=0;i<20;i++){const a=i*Math.PI/10;Y.b(x,y+.27+.27*Math.sin(a),.27*Math.cos(a),.05,.06+.04*Math.abs(Math.cos(a)),.06+.04*Math.abs(Math.sin(a)),C.brass)}
+ Y.b(x,y+.05,0,.03,.5,.03,C.walnut,M.wood);Y.b(x,y+.285,0,.03,.03,.5,C.walnut,M.wood);Y.b(x-.02,y+.25,0,.07,.1,.1,C.brass)
+}

@@ -281,5 +281,6 @@ template<class F>void nearStatics06(F fn);
 #include "merge06.inc"
 #include "gpu_cull06.inc"
 #include "sight.inc"
+static void (*drawLifts)();
 #include "visibility06.inc"
 
