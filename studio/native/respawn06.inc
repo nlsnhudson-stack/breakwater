@@ -1,10 +1,12 @@
 // Caller never rewinds the simulation. Validate placement before changing the
 // selected seat, so a blocked attempt leaves both players exactly as they were.
+namespace Marine {namespace Boats {static bool start(int);static int startedOn(const Flight::Origin&);}}
 bool recover06(int who,int action){
  if(replay||(who&&!split))return false;
  auto& book=Flight::book;
  auto origin=action==2?book.approach[who]:book.start[who];
  auto& actor=who?guest:user;
+ if(!who&&!action&&Marine::Boats::startedOn(origin)>=0){if(Marine::Boats::start(Marine::Boats::startedOn(origin)))return true;notice("No room on the water");return false;}
  if(!origin.valid&&action==2){
   auto* old=Flight::aboard(who);
   int model=old?old->model:2;

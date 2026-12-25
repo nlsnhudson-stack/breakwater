@@ -41,7 +41,7 @@ static void reboard(int j,const M::Walker& walk){
 static void recover(){
  reset();
  if(!split||!afloat()||passengerCar||Flight::aboard(1)||guest.grounded||guest.mode>1)return;
- for(int j=Thames::first;j<M::total();j++){
+ for(int j=mapMode?0:Thames::first;j<M::total();j++){
   auto& b=M::fleet.boats[j];int v=M::vessel(j);
   if(!b.freeHull||(M::Hull::sunk(b.damage)&&(!guest.mode||!M::wreck(j)))||!M::OnDeck::ocean(v))continue;
   V p=M::Hull::local(b.damage,M::relative(b,guest.eye-b.m.p));
@@ -119,7 +119,7 @@ static bool join(int who){
   notice("No space beside swimmer");return true;
  }
  int j=who?M::pilot():slot();
- if(j<Thames::first||(!who&&!active())||(who&&!M::active()))return false;
+ if(j<(mapMode?0:Thames::first)||(!who&&!active())||(who&&!M::active()))return false;
  M::sync(simTick);
  M::Walker w={};
  if(!beside(j,who?M::fleet.seat.walk:rider.walk,w)){

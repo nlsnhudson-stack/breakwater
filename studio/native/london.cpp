@@ -725,6 +725,7 @@ void play(){
 #include "walk_checks.inc"
 #include "arsenal_checks.inc"
 #include "map_menu_checks.inc"
+#include "boat_checks.inc"
 #include "city_checks.inc"
 #include "sight_checks.inc"
 extern "C" void mainCRTStartup(){
@@ -861,6 +862,7 @@ extern "C" void mainCRTStartup(){
  else if(opt("--map-walk"))WalkQA::map();
  else if(opt("--map-arms"))ArsenalQA::all();
  else if(opt("--map-menu"))MapMenuQA::all();
+ else if(opt("--map-boats"))BoatQA::all();
  else if(opt("--walk06"))WalkQA::world();
  else if(opt("--walk-hull"))WalkQA::hulls();
  else if(opt("--map-ships"))ShipQA::all();

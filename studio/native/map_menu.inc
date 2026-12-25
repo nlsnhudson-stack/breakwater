@@ -3,6 +3,7 @@
 // a new way to play is one more row and one more case in mapAct.
 static bool haveSave;static float slideUI;
 static void lookForSave(){H f=openf(saveNames().bin);haveSave=valid(f);if(haveSave)closef(f);}
+static bool anyBoat(){for(int i=0;i<Marine::Kit::Own::count;i++)if(Marine::Boats::offered(i))return true;return false;}
 struct Row {int id;const char* title;const char* detail;bool (*shown)();};
 static bool always(){return true;}
 static constexpr Row front[]={
@@ -10,6 +11,7 @@ static constexpr Row front[]={
  {GO,"Start on foot","Walk out into the middle of town",always},
  {MENU_HANGAR,"Start in a plane","Pick an aircraft and begin in the air, heading for town",always},
  {MENU_GARAGE,"Start in a vehicle","Pick a car, van, bus or bike and drive off",always},
+ {MENU_HARBOUR,"Start on a boat","Take the wheel of a liner, a container ship, a trawler, a ferry or a launch",[]{return anyBoat();}},
  {TOGGLE,"Split screen","Two players. The second player uses a controller",always},
  {OPTIONS,"Settings","Weather, display, look speed and driving feel",always},
  {GUIDE,"Controls","Keyboard, mouse and controller",always},
@@ -55,7 +57,7 @@ void homeMap(){
  quad(x,y+82,50,3,fire);text(x+64,y+89,worldName,17,peach,MONO,0,560);
  text(x-6,y+204,"BREAKWATER",139,paper,HEAD,0,665);
  const Row* at=nullptr;int rows=0;for(auto& r:front)rows+=r.shown();
- int pitch=66,top=y+262;
+ int pitch=rows>8?62:66,top=y+262;
  for(auto& r:front)if(r.shown()){
   const char* side=r.id==TOGGLE?(split?"On":"Off"):nullptr;
   if(line(r.id,x,top,470,pitch-6,r.title,side))at=&r;top+=pitch;
@@ -98,6 +100,24 @@ void garageMap(){
  card(w-72,y+674,shownCar>=Cars06::merseyModels?"MADE IN STUDIO":"VEHICLE",carLabel(shownCar),s);skyPicker(w-72,y+812);
  hintBar(x,y+863,"Cross / A / Enter    Drive        Circle / B / Esc    Back");
 }
+static int shownBoat=-1;
+static float knots(int i){return Marine::Helm::hulls[Marine::Kit::Own::firstType+i].ahead*1.94384f;}
+void harbourMap(){
+ int w=int(widthUI),y=int(heightUI-900)/2,x=94;backdrop();
+ heading(x,y+82,worldName,"CHOOSE A BOAT",84);
+ int top=y+206,lit=-1;char s[120];
+ // Smallest first.
+ for(int size=0;size<5;size++)for(int i=0;i<Marine::Kit::Own::count;i++)if(Marine::Boats::offered(i)&&Marine::Boats::sort(i)==size){
+  if(line(MENU_SAIL+i,x,top,470,56,Marine::Boats::name(i),Marine::Boats::kind(i),28))lit=i;top+=62;
+ }
+ if(lit>=0)shownBoat=lit;else if(!Marine::Boats::offered(shownBoat))for(int i=0;i<Marine::Kit::Own::count;i++)if(Marine::Boats::offered(i)){shownBoat=i;break;}
+ button(BACK,x,y+772,200,48,"Back");
+ if(!Marine::Boats::offered(shownBoat))return;
+ auto& h=Marine::Boats::head(shownBoat);
+ sprintf(s,"%d knots        %.0f m long        %.0f tonnes",int(knots(shownBoat)+.5f),h.half*2,h.spec[0]);
+ card(w-72,y+674,Marine::Boats::kind(shownBoat),h.name,s);text(x,y+738,Marine::Boats::about(shownBoat),20,pale,BODY,0,560);skyPicker(w-72,y+812);
+ hintBar(x,y+863,"Cross / A / Enter    Set sail        Circle / B / Esc    Back");
+}
 static void begin(){
  visitStreet();third06[0]=third06[1]=carCab06=false;Flight::book.approach[0]={};
 }
@@ -107,6 +127,11 @@ static bool mapAct(int id){
   open(id==MENU_HANGAR?HANGAR:GARAGE,true);
   if(id==MENU_HANGAR){choice=Flight::inService(choice);focus=0;for(int i=0;i<choice;i++)focus+=Flight::offered(i);}
   return true;
+ }
+ if(id==MENU_HARBOUR){open(HARBOUR,true);return true;}
+ if(id>=MENU_SAIL&&id<MENU_SAIL+Marine::Kit::Own::count){
+  begin();if(!Marine::Boats::start(id-MENU_SAIL))notice("No room on the water for that ship");
+  begun();return true;
  }
  if(id>=MENU_FLY&&id<MENU_FLY+Flight::count){
   begin();choice=id-MENU_FLY;Flight::startMode=2;
@@ -162,6 +187,7 @@ static void helpMap(int x,int y,int w){
  text(x,y+146,"ON FOOT AND ON THE ROAD",16,peach,MONO);text(x+484,y+146,"FLYING",16,peach,MONO);
  column(left,11,x);column(right,11,x+484);quad(x+484,y+446,446,1,0x314858);
  quad(x,y+624,w,1,0x314858);
+ text(x,y+692,"Boats: W / S throttle, A / D steer, C view. F leaves the wheel, and takes it again. Triangle / Y does the same.",20,paper,BODY,0,w-190);
  text(x,y+660,"Explosives: plant as many as you like, stand well back, then set them all off.",20,paper,BODY,0,w-190);
 }
 // Weapon, and what it is doing right now.
@@ -245,6 +271,21 @@ static Camera titleMap(){
    }
    best.tanHalfY=.52f;V shift=best.right*(-p.l*.62f);best.eye+=shift;return best;
   }
+ }
+ if(page==HARBOUR&&Marine::Boats::offered(shownBoat)){
+  // The first of its sort out on the water, seen off the bow.
+  static int j,at=-1;static float turn;const auto& h=Marine::Boats::head(shownBoat);const float r=h.half*3.1f+3;
+  auto from=[&](int k,float q){auto& b=Marine::fleet.boats[k];return norm((b.m.dir*cosf(q)+Marine::Helm::right(b.m.dir)*sinf(q))*r+V{0,h.height*.55f+1,0});};
+  if(at!=shownBoat){
+   // The one, and the side of it, with the clearest view over water.
+   at=shownBoat;float most=-1;
+   for(int k=0;k<Marine::total();k++)if(Marine::vessel(k)==Marine::Kit::first+4+shownBoat)for(int i=0;i<4;i++){
+    const float q=(i%2?-1:1)*(i<2?.72f:2.3f);V c=Marine::fleet.boats[k].m.p+V{0,h.height*.30f,0};float score=0;
+    for(int s=-1;s<2;s++){V d=from(k,q+s*.2f),n;float reach=r*1.2f;ray(c,d,reach,n);score+=reach/r+(World::depthAt(c+d*r)>0?.5f:0)+(World::depthAt(c+d*(r*.5f))>0?.5f:0);}
+    if(World::ships[k].route<0)score-=1;score-=i*.02f;if(score>most){most=score;j=k;turn=q;}
+   }
+  }
+  V c=Marine::fleet.boats[j].m.p+V{0,h.height*.30f,0};Camera v=look(c+from(j,turn+.16f*sinf(t*.09f))*r,c);v.tanHalfY=.52f;V shift=v.right*(-h.half*.85f);v.eye+=shift;return v;
  }
  bool sky=page==HANGAR;
  float a=.62f+.20f*sinf(t*.055f),r=sky?150.f:58.f;

@@ -573,7 +573,8 @@ static void board(int j){
  sync(simTick);if(U(j)>=U(total())||Hull::sunk(fleet.boats[j].damage))return;
  alight();release();watching=false;third06[0]=false;
  fleet.seat.driver=j+1;fleet.seat.pitch=-.072f;fleet.boats[j].freeHull=1;
- follow();notice(thamesHere()&&j<Thames::first?"Thames   /   WASD helm   G deck   C view   V leave":
+ follow();if(mapMode){notice("W / S   Throttle      A / D   Steer      C   View      F   Walk about");return;}
+ notice(thamesHere()&&j<Thames::first?"Thames   /   WASD helm   G deck   C view   V leave":
   type(j)>=6?"WASD   Helm     G   Explore decks     C   View     V   Leave":"WASD   Helm     Space   Brake     C   View     V   Leave");
 }
 static void depart(bool freeView){
