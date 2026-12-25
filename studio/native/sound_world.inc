@@ -3,9 +3,10 @@
 #include "sound_synth.inc"
 struct Audible {int id,type;float p1,p2,inside,gain,pan,dist,pitch;};
 struct Tap {int kind;float gain,pan,tone;};
+struct Call {U id,seed;int kind;float gain,pan,dist,hz,size,push,slow;bool within;}; // one short cry from one person
 enum TapKind {TapStone,TapSoft,TapWood,TapMetal,TapWater,TapLatch,TapHinge,TapTyre,tapKinds};
 struct Scene {
- Audible jets[4],cars[8],trains[2];Tap taps[12];int tapN;
+ Audible jets[4],cars[8],trains[2];Tap taps[12];int tapN;Call calls[3];
  float city,leaves,sea,wind,rain,roof,birds,gulls,murmur,panic,night; // how much of each is about
  float size,decay,wet,muffle,volume;                                  // the place, and what stands between
 };
@@ -98,20 +99,75 @@ struct Singer {
   return true;
  }
 };
-// Somebody talking too far off to make out, or crying out.
+// A person's voice: a pulse of air at every opening of the throat, never two
+// quite alike, with breath over it, through five resonances that move from one
+// vowel to the next.
+struct Mouth {float f1,f2,f3,voice,breath,lasts;}; // lasts 0 ends the word
+struct Throat {
+ Noise n;Svf f[5],air,top;float ph,open,wander,shake,hold,tilt,voiced,breathy,now[3];
+ // hz: pitch, size: 1 for a man, more for shorter throats, push: how hard, 0 to 1.
+ void fill(float* out,const Mouth& m,float hz,float size,float push,int count){
+  const float to[]={m.f1,m.f2,m.f3};for(int k=0;k<3;k++){if(!now[k])now[k]=to[k];hush(now[k],to[k],.055f);}
+  const float hzs[]={now[0]*size*(1+.10f*push),now[1]*size,now[2]*size,3450*size,4400*size},wide[]={110+90*push+420*mx(0,breathy-voiced),120,190,290,380};float g[5],k[5];
+  for(int j=0;j<5;j++){g[j]=gOf(mn(hzs[j],15000));k[j]=wide[j]*size/hzs[j]+.012f;}
+  const float quotient=.70f-.18f*push,soft=.11f+.42f*push,ga=gOf(4700*size),gt=gOf(2300);wander+=(n.white()-wander)*.035f;
+  for(int i=0;i<count;i++){
+   const float step=hz*(1+shake+.10f*wander)/SR;ph+=step;if(ph>=1){ph-=1;shake=.016f*n.white();hold=1+.09f*n.white();open=quotient*(1+.03f*n.white());}
+   const float q=open>0?open:quotient,u=ph/q;float s=u<1?u*(2-3*u):0,d=(ph-q)/step;if(d>=-1&&d<0)s+=.5f*(1+d)*(1+d);else if(d>=0&&d<1)s-=.5f*(1-d)*(1-d);
+   hush(voiced,m.voice,.0035f);hush(breathy,m.breath,.0030f);hush(tilt,s*hold,soft);
+   const float w=n.white(),flow=u<1?1.f:.45f;float x=voiced*tilt+(breathy*(1-.55f*voiced*(1-flow))+.035f*voiced*flow)*w*.42f;air.run(w,ga,1.7f);
+   for(int j=0;j<5;j++){f[j].run(x,g[j],k[j]);x=f[j].lp+(j>1?.5f*f[j].bp:0);}
+   top.run(x,gt,1.2f);out[i]=.34f*(x+(.5f+2.2f*push)*top.bp+(.8f+2.4f*push)*top.hp)+.24f*breathy*air.bp;}
+ }
+};
+// What frightened people nearby let out: mostly breath, now and then a word.
+struct Calling {
+ Throat throat;Far far;Call now;float t,word,lvl,start,up,fall,crest;int part;bool on;
+ static constexpr int words=6;
+ static const Mouth* script(int k){
+  static const Mouth said[words][8]={
+   {{560,1650,2600,0,.10f,.05f},{640,1750,2650,0,.55f,.13f},{720,1850,2750,0,1.f,.10f},{600,1500,2500,0,.0f,.10f},{560,1350,2450,0,.45f,.16f}},          // a sharp breath in, and out
+   {{620,1500,2500,0,.7f,.11f},{500,1450,2450,0,.05f,.15f},{640,1500,2500,0,.6f,.12f},{500,1450,2450,0,.05f,.17f},{620,1450,2450,0,.5f,.14f}},              // out of breath
+   {{600,1700,2600,0,.5f,.07f},{700,1800,2700,0,1.f,.09f},{560,1300,2500,.0f,.05f,.05f},{640,1150,2450,.70f,.12f,.10f},{520,1100,2400,.22f,.30f,.09f}},      // a gasp that catches
+   {{560,1750,2500,0,.75f,.05f},{560,1800,2500,1.f,.07f,.15f},{420,2050,2600,.75f,.06f,.09f},{360,2150,2700,.2f,.2f,.06f}},                                // hey
+   {{560,900,2450,.1f,.45f,.035f},{610,940,2450,1.f,.16f,.15f},{430,850,2350,.6f,.14f,.10f},{380,850,2300,.15f,.15f,.05f}},                               // oh
+   {{700,1300,2500,0,.55f,.04f},{760,1280,2550,1.f,.10f,.11f},{620,1350,2500,.45f,.20f,.10f}}};                                                       // ah
+  return said[k];
+ }
+ static float even(int k){static constexpr float by[words]={1.25f,1.45f,1.25f,.68f,.75f,.80f};return by[k];} // no word louder than another
+ void begin(const Call& c){*this={};now=c;now.gain=c.gain;throat.n.s=c.seed*2654435761u|1u;on=true;for(int k=0;k<8&&script(c.kind)[k].lasts>0;k++)word+=script(c.kind)[k].lasts;word*=c.slow;
+  auto u=[&]{return .5f+.5f*throat.n.white();};u();u();up=.18f+.22f*u();fall=.34f+.30f*u();crest=2.6f+2.6f*u();}
+ void fill(const Call& want,float* outL,float* outR,float* inL,float* inR){
+  if(want.id!=now.id&&want.gain>0&&!on)begin(want);else if(want.id==now.id){now.gain=want.gain;now.pan=want.pan;now.dist=want.dist;}else if(on)now.gain=0;
+  if(!on)return;static float x[N];float *l=now.within?inL:outL,*r=now.within?inR:outR;const Mouth* m=script(now.kind);
+  for(int at=0;at<N;at+=32){
+   Mouth a={m[0].f1,m[0].f2,m[0].f3,0,0,0};if(part<8&&m[part].lasts>0)a=m[part];else {a=m[part>0?part-1:0];a.voice=a.breath=0;}
+   const float u=mn(1,t/word),rise=mn(1,u*crest),bend=rise*(2-rise)*up-u*u*fall; // up quickly, then away
+   const float push=now.push*(.55f+.45f*(1-u));throat.fill(x+at,a,now.hz*(.88f+bend),now.size,push,32);
+   t+=32*SEC;start+=32*SEC;if(part<8&&m[part].lasts>0&&start>=m[part].lasts*now.slow){start=0;++part;}}
+  const float loud=now.gain*even(now.kind)/(.45f+.55f*now.size*now.size);for(int i=0;i<N;i++){hush(lvl,loud,.002f);x[i]*=lvl;}
+  far.add(x,x,l,r,now.pan,now.dist*3.5f,N);if(t>word+.12f||(!now.gain&&lvl<.0002f&&t>.05f))on=false;
+ }
+};
+// A street full of people too far off to make out. Frightened, they lose their
+// voices and only the breath and bustle of it is left.
 struct Talker {
- Noise n;Turn f;Svf one,two;float base,pitch,t,length,gap,f1,f2,a1,a2,pan,env,far;int left;bool cry;
- void say(bool shout){
-  auto u=[&]{return .5f+.5f*n.white();};cry=shout;t=0;length=shout?.55f+.8f*u():.09f+.16f*u();gap=shout?.5f+2.5f*u():u()<.12f?.4f+1.3f*u():.02f+.05f*u();
-  a1=shout?850+250*u():300+500*u();a2=shout?1500+600*u():850+1350*u();if(--left<0||shout){left=6+int(u()*18);base=(u()<.5f?108:196)*(.88f+.3f*u());pan=u()*1.7f-.85f;far=.35f+.65f*u();}pitch=shout?base*(base>160?3.1f:4.2f):base*(.92f+.24f*u());
+ Throat throat;Noise n;Svf dull;Mouth m;float base,size,pitch,t,length,gap,pan,env,far,ease;int left;
+ void say(){
+  auto u=[&]{return .5f+.5f*n.white();};t=0;length=.09f+.13f*u();gap=u()<.13f?.35f+1.2f*u():.015f+.05f*u();
+  if(--left<0){left=5+int(u()*14);const bool low=u()<.5f;base=(low?104:182)*(.88f+.28f*u());size=low?1.f:1.15f;pan=u()*1.7f-.85f;far=.35f+.65f*u();gap+=.4f+1.5f*u();}
+  m={300+380*u(),850+1250*u(),2350+350*u(),1,.18f,0};pitch=base*(.93f+.20f*u());
  }
  void fill(float* l,float* r,float talk,float panic,U seed){
-  if(!n.s){n.s=seed*2654435761u|1u;say(false);}if(talk+panic<.0005f&&env<.0005f)return;float p,q;pans(pan,p,q);
-  for(int at=0;at<N;at+=32){hush(f1,a1,.10f);hush(f2,a2,.10f);const float g1=gOf(f1),g2=gOf(f2);
-   for(int i=at;i<at+32;i++){t+=SEC;if(t>length+gap)say(panic>.02f&&n.white()>.2f-panic);const float u=t/length,to=u<1?(cry?panic*2.4f:talk)*far*sinf(3.1416f*mn(1,u))*(cry?1:.7f+.3f*sinf(u*9)):0;hush(env,to,.004f);
-    const float hz=cry?pitch*(1.12f-.42f*u)*(1+.03f*sinf(t*38)):pitch*(1.05f-.13f*u);const float s=voice.at(f.step(hz))+n.white()*(cry?.22f:.07f);one.run(s,g1,.24f);two.run(s,g2,.24f);
-    const float y=env*(.30f*one.bp+.17f*two.bp);l[i]+=1.41f*p*y;r[i]+=1.41f*q*y;}}
+  if(!n.s){n.s=seed*2654435761u|1u;throat.n.s=seed*7919u|1u;say();}if(talk+panic<.0005f&&env<.0003f)return;float p,q,x[32];pans(pan,p,q);const float g=gOf(1150);
+  for(int at=0;at<N;at+=32){hush(ease,panic/(talk+panic+.0001f),.004f);t+=32*SEC*(1+.35f*ease);if(t>length+gap)say();const float u=t/length,to=u<1?(talk+panic)*far*sinf(3.1416f*u):0;
+   Mouth now=m;now.voice=1-.93f*ease;now.breath=.18f+.55f*ease;throat.fill(x,now,pitch*(1.05f-.12f*mn(1,u)),size,.12f,32);
+   for(int i=0;i<32;i++){hush(env,to,.003f);dull.run(x[i],g,1.3f);const float y=env*dull.lp;l[at+i]+=1.41f*p*y;r[at+i]+=1.41f*q*y;}}
  }
+};
+struct Echo { // a voice in a street comes back off the fronts opposite
+ float held[4096];Svf a,b;int at;float much;
+ void fill(float* l,float* r,float wet){const float g=gOf(2300);for(int i=0;i<N;i++){hush(much,mn(.34f,wet*2.4f),.0002f);held[at&4095]=l[i]+r[i];a.run(held[(at-1390)&4095],g,1.41f);b.run(held[(at-2570)&4095],g,1.41f);++at;l[i]+=much*(.62f*a.lp+.18f*b.lp);r[i]+=much*(.12f*a.lp+.48f*b.lp);}}
 };
 struct Air { // wind, leaves, sea, rain and the hum of a town
  Noise a,b;Svf windL,windR,leafL,leafR,humL,humR,washL,washR,seaL,seaR,rainL,rainR,dropA,dropB,roofL,roofR;
@@ -134,10 +190,10 @@ struct Air { // wind, leaves, sea, rain and the hum of a town
   }
  }
 };
-static JetVoice jets[4];static Traffic cars[8];static Train trains[2];static Knock knocks[14];static Blast blasts[6];static bool blastOn[6];static Singer singers[4];static Talker talkers[7];static Air air;static Hall hall;static Limiter limiter;static Motor own;static Svf ownL,ownR,muffL,muffR,floorL,floorR;
+static JetVoice jets[4];static Traffic cars[8];static Train trains[2];static Knock knocks[14];static Blast blasts[6];static bool blastOn[6];static Singer singers[4];static Talker talkers[7];static Calling callers[3];static Echo echo;static Air air;static Hall hall;static Limiter limiter;static Motor own;static Svf ownL,ownR,muffL,muffR,floorL,floorR;
 static float duck,muffle,level=1,rumbleGain;static Svf rumble;static Noise quake;static bool ready;static int blastCount;static V lastBlast;static int lastBlastAt;static int clockBlock;
 static void silence(){
- for(auto& x:jets)x={};for(auto& x:cars)x={};for(auto& x:trains)x={};for(auto& x:knocks)x={};for(bool& x:blastOn)x=false;for(auto& x:singers)x={};for(auto& x:talkers)x={};memset((void*)&hall,0,sizeof hall);own={};scene={};duck=0;
+ for(auto& x:jets)x={};for(auto& x:cars)x={};for(auto& x:trains)x={};for(auto& x:knocks)x={};for(bool& x:blastOn)x=false;for(auto& x:singers)x={};for(auto& x:talkers)x={};for(auto& x:callers)x={};memset((void*)&echo,0,sizeof echo);memset((void*)&hall,0,sizeof hall);own={};scene={};duck=0;
 }
 static void boom(V at,float power){
  V d=at-view.eye;const float far=len(d);if(far>4200)return;if(clockBlock-lastBlastAt<9&&len(at-lastBlast)<5)return;lastBlastAt=clockBlock;lastBlast=at;

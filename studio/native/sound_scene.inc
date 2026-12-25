@@ -38,6 +38,26 @@ static void survey(Camera cam){
  int g=0,w=0;for(float s:spots){g+=s==1;w+=s==2;}green=g/16.f;water=w/16.f;
  V n;if(turn%4==0){float d=16;ceiling=ray(e,{0,1,0},d,n)!=-1?d:99;}else if(turn%4==2){const int s=turn/4&3;float d=45;const float b=.4f+s*1.5708f;walls[s]=ray(e,{cosf(b),0,sinf(b)},d,n)!=-1?d:60;}
 }
+// The frightened within thirty metres: each lets out one short gasp or cry and
+// then nothing for a good while, and never more than three are heard at once.
+struct Spoken {U key,at,rest;};static Spoken spoken[32];static int spokenN;static U callers[3],calledAt[3],lastCall,callGap,callId;
+static void outcry(Camera cam,bool still,bool roofed){
+ auto& s=requestedScene;const U now=U(simTick);const V e=cam.eye;auto r=[&](U k){return Phys::noise(callId*131u+now*17u+k);};
+ auto put=[&](Call& c,const Crowd::Soul& a){const V to=a.p+V{0,1.5f*a.look.tall,0}-e;const float d=mx(.5f,len(to));c.pan=.85f*clamp(dot(to,cam.right)/d,-1,1)*clamp(d*.3f,0,1);c.dist=d;return .42f/(1+d*.16f)*clamp((36-d)*.12f,0,1);};
+ static float shade[3];int free=-1;
+ for(int k=0;k<3;k++){auto& c=s.calls[k];if(!callers[k]){free=k;continue;}const Crowd::Soul* a=nullptr;for(int i=0;i<Crowd::count;i++)if(Crowd::souls[i].key==callers[k]){a=Crowd::souls+i;break;}
+  if(!a||still||a->state==Crowd::Down||now-calledAt[k]>75){c.gain=0;callers[k]=0;continue;}c.gain=shade[k]*put(c,*a);}
+ if(still||free<0||now-lastCall<callGap)return;
+ int best=-1;float top=0;for(int i=0;i<Crowd::count;i++){auto& a=Crowd::souls[i];if(a.state!=Crowd::Startled&&a.state!=Crowd::Flee)continue;const V to=a.p-e;const float d=len(to);if(d>30||ab(to.y)>7)continue;
+  bool quiet=false;for(auto& q:spoken)quiet|=q.key==a.key&&now-q.at<q.rest;if(quiet)continue;const float w=r(U(i)*7u+3)/(1+d*.05f)*(a.state==Crowd::Startled?1.6f:1.f);if(w>top){top=w;best=i;}}
+ if(best<0)return;auto& a=Crowd::souls[best];const U age=now-a.since;lastCall=now;callGap=22+U(75*r(1))+mn(140u,age/4);spoken[spokenN++&31]={a.key,now,480+U(420*r(2))};
+ if(a.seed%3==0||r(4)<mn(.6f,age*.0012f))return; // plenty say nothing at all
+ auto& c=s.calls[free];const bool child=a.look.tall<.86f,woman=a.look.woman>.5f;const float d=len(a.p-e),own=Phys::noise(a.seed+77),x=r(5);
+ // Words only from grown people a little way off; children and those close by are heard to breathe.
+ const bool word=!child&&d>5&&x<.42f;c={++callId,Phys::mix(a.seed+callId*977u),word?3+int(r(6)*2.99f):a.state==Crowd::Startled?(x>.7f?2:0):age>150||x>.75f?1:x>.6f?0:2,0,0,d,(child?300.f:woman?232.f:148.f)*(.88f+.28f*own),child?1.28f:woman?1.10f+.09f*own:.96f+.09f*own,.55f+.35f*r(7),.90f+.25f*r(8),roofed&&!a.open&&ab(a.p.y+1.6f-e.y)<3};
+ V n;const V to=a.p+V{0,1.5f,0}-e;float reach=len(to)-.6f;shade[free]=(!c.within&&!a.open?.45f:1.f)*(reach>1&&ray(e,to/len(to),reach,n)!=-1?.4f:1.f);
+ callers[free]=a.key;calledAt[free]=now;c.gain=shade[free]*put(c,a);
+}
 static void gather(Camera cam,float dt){
  auto& s=requestedScene;due=0;const V e=cam.eye;dt=clamp(dt,.001f,.1f);V moving=(e-before)/dt;if(len(moving)>700)moving={};before=e;const bool still=pause;
  // Aircraft. Whatever the player sits in has the first voice to itself.
@@ -65,7 +85,7 @@ static void gather(Camera cam,float dt){
  const float fall=user.mode==1&&!user.grounded?clamp((ab(user.vy)-7)*.035f,0,1.5f):0;const bool out=!cabin&&!car;
  s.city=(.25f+town)/(1+high*.012f)*(.5f+.5f*day);s.leaves=green*low*(out?1.f:.5f);s.sea=clamp(water*1.6f,0,1)*low;s.wind=(.10f+.28f*water+.10f*green+clamp(high*.004f,0,.8f))*(own?.0f:1.f)+fall;
  s.rain=drizzle*(roofed||cabin||car?0.f:1.f);s.roof=drizzle*(roofed?clamp(1.1f-ceiling*.05f,.2f,.8f):car?.7f:0.f);s.birds=clamp(green*1.5f,0,1)*low*mx(.0f,day>.35f?1.f:.22f);s.gulls=clamp(water*1.8f,0,1)*(day>.3f)/(1+high*.012f);s.night=1-day;
- s.murmur=out?crowd:0;s.panic=out?fright:0;
+ s.murmur=out?crowd*(1-.85f*fright):0;s.panic=out?fright*mn(1,.3f+crowd):0;outcry(cam,still,roofed);
  if(still){s.murmur=s.panic=s.birds=s.gulls=0;for(auto& a:s.cars)a.gain=0;for(auto& a:s.trains)a.gain=0;for(auto& a:s.jets)a.gain=0;}
  // Feet: the player's by distance walked, everybody else's by their stride.
  auto say=[&](int kind,V p,float gain,float tone){if(s.tapN>=12)return;const V to=p-e;const float d=mx(.4f,len(to));s.taps[s.tapN++]={kind,gain/(1+d*.22f+d*d*.004f),clamp(dot(to,cam.right)/d,-1,1)*clamp(d*.3f,0,1),tone};};
