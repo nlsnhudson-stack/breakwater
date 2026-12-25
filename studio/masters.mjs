@@ -31,7 +31,7 @@ export function specOf(r){
 // Blocks have no lasting names, so an edit is kept as what went and what came.
 const near=v=>Math.round(v*1e4+.137)
 const place=b=>[...b.p,...b.s].map(near).join()+'|'+b.mat+'|'+(b.level??0)
-const skip=new Set(['id','p','s','owner','instance'])
+const skip=new Set(['id','p','s','owner','instance','who'])
 const same=b=>place(b)+JSON.stringify(Object.keys(b).filter(k=>!skip.has(k)&&b[k]!==undefined&&b[k]!==0&&b[k]!==false).sort().map(k=>[k,k==='door'?[b.door.id,b.door.swing,b.door.shut,...b.door.h.map(near)]:k==='item'?String(b[k]):b[k]]))
 export function difference(base,now,spec){
  const left=new Map(),made=[],gone=[]

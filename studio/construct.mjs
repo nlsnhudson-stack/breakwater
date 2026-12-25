@@ -273,7 +273,7 @@ export function construct(input){
  const blocks=rows.map(b=>{
   const names=b.trail.filter(t=>t!=='building').slice(0,3).map(label)
   const v={part:(spec.kind==='Building'||many?'Level '+b.level+' / ':'')+(names.join(' / ')||'Structure'),p:b.p,s:b.s,mat:b.mat,color:'#'+b.rgb.toString(16).padStart(6,'0'),level:b.level,floor:b.level}
-  if(b.skin)v.skin=b.skin;if(b.taper)v.taper=b.taper;if(b.post)v.post=true;if(b.lamp)v.lamp=true;if(b.item)v.item=b.item;if(b.door)v.door=b.door
+  if(b.skin)v.skin=b.skin;if(b.taper)v.taper=b.taper;if(b.post)v.post=true;if(b.lamp)v.lamp=true;if(b.item)v.item=b.item;if(b.door)v.door=b.door;if(b.who)v.who=b.who
   return v
  })
  return {spec,blocks,rooms:report,doors:hung.report}

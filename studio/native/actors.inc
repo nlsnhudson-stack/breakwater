@@ -1065,7 +1065,23 @@ struct Model {
 #include "mersey_shipyard.inc"
 #include "mersey_helm.inc"
 #include "mersey_hull.inc"
+// On a Studio map everybody has the rounded body, whoever asks for them.
+static void person(const Model& m,const Seed& src,const State& a,int kind,bool staffAway,float open){
+ namespace F=Figures;const bool vest=kind&256,sit=(kind&512)&&!staffAway;kind&=255;
+ const bool seated=!staffAway&&((kind>=5&&kind<=10)||kind==13||kind==15||sit);
+ static const B job[]={F::Civilian,F::Smart,F::Civilian,F::Civilian,F::Worker,F::Civilian,F::Civilian,F::Civilian,F::Smart,F::Smart,F::Smart,F::Guard,F::Barista,F::Civilian,F::Smart,F::Guard,F::Steward,F::Chef,F::Officer,F::Engineer,F::Nurse,F::Guest,F::Singer,F::Sailor};
+ F::Look look=F::dress(src.seed,kind<24?job[kind]:F::Civilian);if(vest){look.kit|=F::bit(F::LifeVest);look.colour[F::Trim]=0xf0622a;}
+ const float t=clockTime+float(src.seed%77);V foot=m.p,up={0,1,0},f=m.f;const bool panic=a.panic>clockTime;F::Stance pose;
+ if(Casualties::down(a)){
+  const float left=1-clamp(a.t/.48f,0,1),tilt=1.5708f*(1-left*left),s=sinf(tilt),c=cosf(tilt);up={-f.x*s,c,-f.z*s};foot=a.p+f*(.84f*s)+V{0,.13f*s,0};
+  pose=F::stand(0,src.seed);pose.yaw=.6f*(src.seed%3-1.f)*s;pose.wide[0]=.5f*s;pose.wide[1]=(.25f+.1f*(src.seed%5))*s;pose.knee[src.seed&1]=.7f*s;pose.thigh[src.seed&1]=.35f*s;pose.sink=0;f={f.x*c,s,f.z*c};
+ }else if(seated)pose=F::sit(t,src.seed);
+ else if(a.moving)pose=F::walk(a.stride,panic?3.4f:1.35f,.85f+.3f*(src.seed%7)/7);
+ else pose=F::stand(t,src.seed);
+ F::add(foot,f,up,look,pose,open);
+}
 void walkModel(Model m,const Seed& src,const State& a,bool detail,int kind=0,int look=0,bool staffAway=false){
+ if(mapMode){person(m,src,a,kind,staffAway,1);return;}
  static const U skin[]={0xf3c39c,0x935738,0xe2a47f,0x684235,0xd09062,0xdbae89,0xf1c5ab,0xb6754d,0xefb48d,0x804b35,0xf5cda9};
  static const U hair[]={0x342620,0x221e22,0x281e21,0x663e2d,0x47352a,0xbc864e,0x995337,0x352523,0xe2c496,0xb3b1aa,0x1f1b1a};
  static const U coats[]={0x385976,0x243651,0x45736d,0x9e5041,0x2c343d,0xc58a34,0x6e5168,0x92988d,0xb7a28c,0x3b4941,0x2b6484,0x8f314a,0x6e8c97,0x262838,0x675549,0x2f443e,0x4f545e,0xaf6742};

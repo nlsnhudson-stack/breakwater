@@ -11,7 +11,7 @@ enum Kind { Burst,CarCrash,PlaneCrash,Tear,Scrape,Collapse,Flyby,Tinkle,Bend,Set
  GunShot,RocketFire,ChargeSet,HammerSwing,HammerHit,BigBlast,ShipAlarm,KindCount };
 namespace Mixer {
 struct Signal {V p,v;float power;int material;};
-constexpr int RATE=48000, N=480, BUFFERS=4, VOICES=52, QUEUE=128;
+constexpr int RATE=48000, N=480, BUFFERS=5, VOICES=52, QUEUE=128;
 constexpr float SEC=1.f/RATE, TAU=6.28318530718f;
 #pragma pack(push,1)
 struct Format {
@@ -82,6 +82,7 @@ struct MarinePair {BoatSound boat[2];};
 static MarinePair requestedBoats,boats;
 static int boatAge;
 static U sceneId,busId;
+struct Scene;
 struct Update {
  U scene;
  Signal accents[KindCount];
@@ -97,6 +98,7 @@ struct Update {
  Puff hits[18];
 };
 static Update frames[QUEUE];
+static int underruns;
 static Header headers[BUFFERS];
 static int16_t output[BUFFERS][2*N];
 static U rng;
@@ -165,9 +167,11 @@ static Signal pending[KindCount][optionsPerKind];
 static V previousEar;
 static float relevance(const Signal& s,V eye){
  if(s.power<=0)return 0;
- float dist=len(s.p-eye);return dist>490?0:s.power/(1+.026f*dist);
+ float dist=len(s.p-eye);return dist>(mapMode?4200:490)?0:s.power/(1+.026f*dist);
 }
 static void resetBus();
+#include "sound_world.inc"
+static Scene scenes[QUEUE];
 static void receive(){
  U index=__atomic_load_n(&readAt,__ATOMIC_RELAXED);
  U end=__atomic_load_n(&writeAt,__ATOMIC_ACQUIRE);
@@ -191,6 +195,7 @@ static void receive(){
   boats=msg.marine;boatAge=0;
   if(road.life>0)speed=0;
   for(auto& s:msg.falls)if(s.count){Rubble::take(s);nearby=mx(nearby,mn(1.f,s.energy/2500.f)/(1+.031f*len(s.at-view.eye)));}
+  if(mapMode)World3::take(scenes[index&(QUEUE-1)]);
   cabinWind.goal=msg.opening;cabinWind.stale=0;
   for(int i=0;i<18;i++)if(msg.strength[i]>chosen[i].rank)chosen[i]={msg.hits[i],msg.strength[i]};
   index++;
@@ -204,6 +209,7 @@ static void receive(){
  }
  for(int j=0;j<KindCount;j++){
   if((j==Settle||j==CarCrash)&&StreetImpact::covered(cues[j].p))continue;
+  if(mapMode&&cues[j].power>0&&(j==BigBlast||j==Burst||j==PlaneCrash))World3::boom(cues[j].p,cues[j].power*(j==BigBlast?1.f:j==Burst?.75f:.62f));
   accent(Kind(j),cues[j]);
  }
  for(auto& hit:chosen)if(hit.rank>0&&StreetImpact::covered(hit.hit.p)){
@@ -436,9 +442,11 @@ static void resetBus(){
  memset(&room,0,sizeof room);memset(&ambience,0,sizeof ambience);
  ambience.interval=3.f;ambience.pass=9.f;ambience.crossing=16.2f;
  nearby=activity=speed=enclosure=0;airframe={};vehicleAge=0;cabinWind={};
+ if(mapMode)World3::silence();
 }
 static int16_t limit(float x){return int16_t(27200.f*x/__builtin_sqrtf(1.f+x*x));}
 static void mixBlock(int16_t* target){
+ if(mapMode){World3::mix(target);return;}
  float l[N]={},r[N]={};
  for(int& c:cooldown)if(c>0)--c;
  StreetImpact::step();
@@ -479,6 +487,7 @@ static int stream(WinMM& api){
     continue;
    }
    mixBlock(block.data);
+   if(primed==BUFFERS){int left=0;for(auto& h:headers)left+=!(h.flags&1u);if(left==BUFFERS)++underruns;}
    if(api.write(api.device,&block,sizeof block)){result=-4;break;}
    index=(index+1)%BUFFERS;
    if(primed<BUFFERS&&++primed==BUFFERS)__atomic_store_n(&status,1,__ATOMIC_RELEASE);
@@ -490,6 +499,8 @@ static int stream(WinMM& api){
  return result;
 }
 static U run(H){
+ // Never wait behind the game for a turn: a late block is a click.
+ {auto kernel=GetModuleHandleA("kernel32.dll");auto rank=(int(*)(H,int))GetProcAddress(kernel,"SetThreadPriority");auto me=(H(*)())GetProcAddress(kernel,"GetCurrentThread");if(rank&&me)rank(me(),15);}
  WinMM api={};
  int result=stream(api);
  if(api.library&&api.unload)api.unload(api.library);
@@ -550,7 +561,7 @@ static void listen(Camera cam){
  if(best>=0){lastBody=best;avoidTicks=18;}
 }
 static void clear(){
- stopping=readAt=writeAt=0;status=0;reported=false;elapsed=.01f;
+ underruns=0;stopping=readAt=writeAt=0;status=0;reported=false;elapsed=.01f;
  rng=0xf224e4d7;
  Rubble::prepare();Rubble::reset();sceneId=busId=0;previousEar={};
  memset(Phys::landings,0,sizeof Phys::landings);Phys::trackLandings=true;
@@ -606,7 +617,7 @@ void streetCarImpact(V at,float normalMS,float slideMS,U flags,float effectiveMa
 }
 void streetTyres(float speedMS,float slipMS,float throttle,float brake,float mass,CarState state={}){
  Mixer::requestedDrive={clamp(ab(speedMS),0,95),clamp(ab(slipMS),0,55),
-  clamp(ab(throttle),0,1),clamp(ab(brake),0,1),clamp(mass,.48f,8),.083f,state};
+  clamp(ab(throttle),0,1),clamp(ab(brake),0,1),clamp(mass,.48f,8),mapMode?.4f:.083f,state};
 }
 // Transients travel in the event queue, independently of the two
 // loudest motors. Payload x is the vessel displacement in tonnes.
@@ -665,7 +676,7 @@ static void submit(Camera camera,Puff* events,int count,int moving,float speed,f
  msg.opening=requestedWind;msg.drive=drive;
  msg.marine=requestedBoats;requestedBoats={};
  memcpy(msg.falls,Phys::landings,sizeof msg.falls);memset(Phys::landings,0,sizeof Phys::landings);
- msg.scene=sceneId;
+ msg.scene=sceneId;scenes[slot&(QUEUE-1)]=requestedScene;requestedScene.tapN=0;
  for(int j=0;j<KindCount;++j){
   float best=0;msg.accents[j]={};
   for(auto& s:pending[j]){

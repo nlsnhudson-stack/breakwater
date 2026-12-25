@@ -5,12 +5,12 @@
 // or two for a door that folds right back against the wall. Its sign is the way.
 export const turnBlock=(b,n=1)=>{
  // Quarter turns about the vertical axis, exactly as buildings are turned.
- let {p,s,taper=0,door}=b;p=[...p];s=[...s];let h=door&&[...door.h]
+ let {p,s,taper=0,door,who}=b;p=[...p];s=[...s];let h=door&&[...door.h]
  for(let i=0;i<(n&3);i++){
-  p=[p[2],p[1],-p[0]];s=[s[2],s[1],s[0]];if(h)h=[h[1],-h[0]]
+  p=[p[2],p[1],-p[0]];s=[s[2],s[1],s[0]];if(h)h=[h[1],-h[0]];if(who)who=who.map(([q,x,y,z,a,c,...r])=>[q,z,y,-x,c,-a,...r])
   if(taper)taper=((taper&65535)|((taper>>>24)<<16)|((taper&16711680)<<8))>>>0
  }
- return {...b,p,s,...(taper?{taper}:{}),...(door?{door:{...door,h}}:{})}
+ return {...b,p,s,...(who?{who}:{}),...(taper?{taper}:{}),...(door?{door:{...door,h}}:{})}
 }
 // The same block in the door's other position.
 export function swung(b){

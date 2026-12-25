@@ -36,7 +36,7 @@ static void clear(){
  memset(rockets,0,sizeof rockets);memset(charges,0,sizeof charges);
  memset(tracers,0,sizeof tracers);memset(shells,0,sizeof shells);memset(blasts,0,sizeof blasts);
  for(auto& s:seats){s={};s.fired=s.used=s.swing=s.picked=s.signal=-10000;s.struck=true;}
- shake[0]=shake[1]=0;tracerAt=shellAt=blastAt=0;
+ shake[0]=shake[1]=0;tracerAt=shellAt=blastAt=0;if(mapMode)Crowd::clearAll();
 }
 static void start(){
  for(int i=0;i<kinds;i++){Toy::names[order[i]]=titles[i];Toy::palette[order[i]]=colours[i];}
@@ -111,7 +111,7 @@ static void fireball(V p,V dir,float r){
 static void explode(V p,V dir,float r,int owner){
  blasts[blastAt]={p,r,simTick};blastAt=(blastAt+1)%12;
  execute({simTick,0,p,dir,r,.92f,2},true);
- Marine::blast(p,r);
+ Marine::blast(p,r);Crowd::blast(p,r);
  execute({simTick,-7,p,dir,r*.82f},true);
  for(int i=Actors::nRoad;i<Actors::nRoad+Actors::streetCars;i++){
   auto& a=Actors::states[i];if(a.hidden)continue;
@@ -142,7 +142,7 @@ static void shoot(int who,const Camera& cam,const Flight::State* skip){
  tracers[tracerAt]={from,m.p,simTick};tracerAt=(tracerAt+1)%24;
  V side=norm(cam.right+cam.up*.45f+cam.dir*(-.12f+.2f*dice(U(s.shots),3)));
  shells[shellAt]={cam.eye+cam.dir*.42f+cam.right*.23f-cam.up*.15f,side*(2.1f+.9f*dice(U(s.shots),5)),dice(U(s.shots),8)*6,floorY(cam.eye,2.6f)+.02f,simTick};shellAt=(shellAt+1)%36;
- Audio::cue(Audio::GunShot,from,.82f);
+ Audio::cue(Audio::GunShot,from,.82f);Crowd::shot(from,m.p);
  puff({from+dir*.25f,.07f,0xffb04a,PuffVisualOnly|4u,dir*3.f});
  jolt(cam.eye,1,.10f);
  if(m.row==-1)return;
@@ -209,7 +209,7 @@ static bool detonate(int who){
 }
 static void swing(int who){auto& s=seats[who];s.swing=simTick;s.struck=false;Audio::cue(Audio::HammerSwing,(who?guest:user).eye,.6f);}
 static void land(int who){
- auto& s=seats[who];s.struck=true;
+ auto& s=seats[who];s.struck=true;Crowd::swing((who?guest:user).eye,forward((who?guest:user).yaw));
  if(Flight::aboard(who)&&!Flight::aboard(who)->walkers[who].inside)return;
  Camera cam=who?guestView():getCamera();V eye=(who?guest:user).eye;
  Meet m=trace(cam.eye,cam.dir,2.9f+len(cam.eye-eye));

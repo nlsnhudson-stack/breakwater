@@ -378,6 +378,7 @@ static void draw(){
    Actors::Seed src={0,4,0,p.seed,0};Actors::Model model={foot,f,{-f.z,0,f.x},atan2f(-f.z,f.x)};int begin=submitted;
    constexpr int look[]={21,16,17,18,19,20,22,23};
    Actors::walkModel(model,src,s,dist<47*47,look[p.job&7]|(p.vest?256:0)|(p.seat?512:0));++Actors::people;
+   if(auto who=Figures::latest()){if(!out)who->open=0;if(loose)continue;H::Frame q(b.damage,p.foot.x);if(q.trim||q.roll)who->up=norm(V{0,.62f,0}+M::xyz(b,q.turn({0,1,0}))*.38f);continue;}
    if(loose)continue;
    H::Frame frame(b.damage,p.foot.x);if(!frame.trim&&!frame.roll){for(int l=begin;l<submitted&&l<MAX_DRAW;l++)visible[l].rgb|=0x08000000u;continue;}
    auto turn=[&](V q){return M::xyz(b,frame.turn(M::relative(b,q)));};

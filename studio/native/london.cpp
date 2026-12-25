@@ -14,6 +14,8 @@ bool streetMode,merseyMode,skiptonMode;
 bool mapMode;
 inline bool cityFleet(){return merseyMode||mapMode;}
 constexpr V merseyOrigin={0,0,11264},skiptonOrigin={0,0,-13312};
+namespace Figures{static void begin();}
+namespace Live{namespace Crowd{void alarm(V p,float r,int kind);void blast(V p,float r);void shot(V from,V to);void swing(V eye,V dir);void step();static void clearAll();}}
 #include "city.inc"
 #if __has_include("streets.inc")
 #include "streets.inc"
@@ -51,6 +53,7 @@ namespace StudioView {
  }
 }
 #include "renderer.inc"
+#include "figures.inc"
 #include "furniture.inc"
 #include "clutter_houses.inc"
 #include "london_boroughs.inc"
@@ -822,6 +825,7 @@ extern "C" void mainCRTStartup(){
  else if(opt("--map-drive"))BellQA::mapDrive();
  else if(opt("--map-air"))BellQA::mapAir();
  else if(opt("--map-crash"))BellQA::mapCrash();
+ else if(opt("--map-people"))BellQA::mapPeople();
    else if(opt("--map-planes"))BellQA::mapPlanes();
  else if(opt("--map-rail"))BellQA::mapRail();
  else if(opt("--map-walk"))WalkQA::map();

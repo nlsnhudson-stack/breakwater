@@ -1,5 +1,6 @@
 // Reuse London's walk rig. Find continuous, unobstructed lengths of actual
 // footway so a newly placed shelter, hedge or cafe never clips a walk cycle.
+namespace Crowd{static void draw();}
 namespace StreetLife {
 struct Route {V a,b,f;int role;U seed;};
 static Route routes[2048];static int count;
@@ -108,10 +109,22 @@ static void prepare(){
  logline("BELL LIFE pavement=%d staff=%d",walkers,count-walkers);
 }
 static void walker(const Route& r);
+// Everyone the wardrobe can dress, stood in rows before the camera.
+static void parade(){
+ namespace F=Figures;const V f=norm(V{camera.dir.x,0,camera.dir.z}),r={-f.z,0,f.x};const float t=Actors::clockTime;
+ for(int row=0;row<4;row++)for(int i=0;i<13;i++){
+  const U seed=Phys::mix(U(row*31+i*7+5));V p=camera.eye+f*(3.2f+row*1.5f)+r*((i-6+.5f*(row&1))*.82f);p.y=floorY(p,3.f);
+  const U job=row==0?U(F::Civilian):row==1?U(i)+1:row==2?U(i)+13:U(F::Civilian);
+  F::Look look=F::dress(seed,job<U(F::jobs)?job:F::Civilian);const bool moves=opt("--parade-walk");const bool go=moves?row<2:row==3;
+  F::Stance s=go?F::walk(i*.5f,(moves?row==0:i<7)?1.4f:3.8f,1):moves&&row==2?F::sit(t+i,seed):F::stand(t+i*3,seed);
+  F::add(p,go?r:-f,{0,1,0},look,s,1);
+ }
+}
 static void draw(){
  if(!streetView(camera.eye))return;
+ if(isTest&&opt("--parade")){parade();return;}
  prepare();
- if(mapMode){for(int k=0;k<towns;k++)for(int i=0;i<town[k].n;i++)walker(town[k].r[i]);return;}
+ if(mapMode){Crowd::draw();return;for(int k=0;k<towns;k++)for(int i=0;i<town[k].n;i++)walker(town[k].r[i]);return;}
  for(int i=0;i<count;i++)walker(routes[i]);
 }
 static void walker(const Route& r){

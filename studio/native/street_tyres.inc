@@ -82,7 +82,7 @@ struct StreetDrive {
    float breathing=throat.ring(valve,state.sport?.112f:.078f-.027f*weight,.46f);
    float engine=(.59f*order+.36f*pulse+(state.sport?.4f:.23f)*rasp+burn*3.16f+body*(.87f+.79f*weight)
       +.25f*weight*cam+1.64f*intake+breathing*(.41f+.71f*pedal))
-       *(.009f+.028f*pedal+.014f*tyre+.016f*blipGain)*shift*live;
+       *(.009f+.028f*pedal+.014f*tyre+.016f*blipGain)*shift*live*(mapMode?.34f:1.f);
    // Torque lift and downshifts excite a short driveline knock. Expansion
    // joints arrive by distance travelled, not at a looping time interval.
    float before=coast;approach(coast,pedal,.00017f);

@@ -15,6 +15,7 @@ import {railTable} from './railway.mjs'
 import {shipTable} from './ships.mjs'
 import {shipData} from './shipdesigns.mjs'
 import {coatsOf,roleOf,paletteOf} from './coats.mjs'
+import {postTable} from './posts.mjs'
 export const packLimits={rows:100000000,buildings:24999,fixtures:424998}
 const plain=mat=>mat===0||mat===6||mat===7
 const color=b=>b.color!==undefined?parseInt(b.color.slice(1),16):b.rgb
@@ -54,7 +55,7 @@ function encode(blocks,kind,name,own){
  let o=44*n
  for(const d of doors){;[...d.hinge,d.swing].forEach((v,i)=>out.writeFloatLE(v,o+4*i));[d.first,d.count,+d.shut,1].forEach((v,i)=>out.writeInt32LE(v,o+16+4*i));o+=32}
  for(const [a,b] of pairs){out.writeInt32LE(a,o);out.writeInt32LE(b,o+4);o+=8}
- return {data:out,rows:n,doors:doors.length,pairs:pairs.length,owners:kind==='ground'?0:1}
+ return {data:out,posts:kind==='ground'?'':postTable(blocks,masterOf(name)?.spec?.style??'',building).toString('base64'),rows:n,doors:doors.length,pairs:pairs.length,owners:kind==='ground'?0:1}
 }
 // What people drive: mostly small cars, and now and then something else.
 export const everyday=[0,1,2,3,0,1,0,2,3,5,0,1,17,16,0,3,2,1,4,14,18,0,1,2,5,0,3,24,1,0,2,15]
@@ -131,6 +132,9 @@ export function packMap(map,{cache}={}){
  const f3=(b,o,v)=>v.forEach((x,i)=>b.writeFloatLE(x,o+4*i))
  let at=104+parts.length*20+places.length*20+net.lanes.length*40+points*12+cars.length*32+walks.length*24+wet.length+W.data.length+pad.length+fleet.ships.length*32+fleet.routes.length*12+fleet.points.length*12+air.length
  const offsets=parts.map(p=>{const o=at;at+=p.data.length;return o});let first=0
+ // Who belongs where goes last, found from the end of the file: ten bytes for
+ // each person, then where each part's people begin, then a tag.
+ const crowd=parts.map(p=>Buffer.from(p.posts??'','base64')),folk=crowd.reduce((a,b)=>a+b.length/10,0),people=Buffer.alloc(Math.ceil(folk*10/4)*4+4*(parts.length+1)+12);{let n=0;const from=people.length-12-4*(parts.length+1);crowd.forEach((b,i)=>{people.writeUInt32LE(n,from+4*i);b.copy(people,n*10);n+=b.length/10});people.writeUInt32LE(n,from+4*parts.length);people.writeUInt32LE(0x54534f50,people.length-12);people.writeUInt32LE(n,people.length-8);people.writeUInt32LE(at,people.length-4)}
  return {data:Buffer.concat([head,
   table(parts.length,20,(b,o,i)=>[parts[i].rows,parts[i].doors,parts[i].pairs,parts[i].owners,offsets[i]].forEach((v,k)=>b.writeUInt32LE(v,o+4*k))),
   table(places.length,20,(b,o,i)=>{const p=places[i];b.writeUInt32LE(p.part,o);f3(b,o+4,p.p);b.writeUInt32LE((p.owner+(p.coat??0)*524288+(p.turn??0)*1073741824)>>>0,o+16)}),
@@ -143,8 +147,8 @@ export function packMap(map,{cache}={}){
   table(fleet.ships.length,32,(b,o,i)=>{const s=fleet.ships[i];b.writeUInt32LE(s.vessel,o);b.writeInt32LE(s.route,o+4);f3(b,o+8,[s.offset,s.speed,s.x,s.z,s.dx,s.dz])}),
   table(fleet.routes.length,12,(b,o,i)=>{const r=fleet.routes[i];b.writeUInt32LE(r.first,o);b.writeUInt32LE(r.count,o+4);b.writeFloatLE(r.length,o+8)}),
   table(fleet.points.length,12,(b,o,i)=>f3(b,o,fleet.points[i])),air,
-  ...parts.map(p=>p.data)]),
-  report:{rows,different:parts.length,places:places.length,buildings:map.buildings.length,stored:parts.reduce((a,p)=>a+p.rows,0),lanes:net.lanes.length,...(fleet.ships.length?{ships:fleet.ships.length}:{}),...(signals.length?{signals:signals.length}:{}),...(map.air?{planes:(map.air.jets?.length??0)+(map.air.stands?.length??0)}:{})}}
+  ...parts.map(p=>p.data),people]),
+  report:{rows,...(folk?{posts:places.reduce((a,p)=>a+crowd[p.part].length/10,0)}:{}),different:parts.length,places:places.length,buildings:map.buildings.length,stored:parts.reduce((a,p)=>a+p.rows,0),lanes:net.lanes.length,...(fleet.ships.length?{ships:fleet.ships.length}:{}),...(signals.length?{signals:signals.length}:{}),...(map.air?{planes:(map.air.jets?.length??0)+(map.air.stands?.length??0)}:{})}}
 }
 // The height of whatever is underfoot on free roads and open land.
 export function standing(free,x,z){

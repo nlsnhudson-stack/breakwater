@@ -34,6 +34,9 @@ struct Signal {V p;U turn,owner,junction,group;};
 static U signalCount;static const Signal* signals;
 // Ships drawn in Studio, each a block of data the fleet reads (own_ships.inc).
 static U yardCount;static const B* yards[8];static U yardBytes[8];
+// Where people belong: at tills, desks, tables, stalls and machines.
+struct Post {short x,y,z;B dir,pose,wear,chance;};static_assert(sizeof(Post)==10);
+static const Post* posts;static const U* postFrom;static U postCount;
 static Rails rails;static const RailLine* railLines;static const V* railPoints;static const Stop* stops;static const Train* trains;
 static Air air;static const Jet* jets;static const Key* keys;static const Stand* stands;
 static Water water;static const B* depths;static const Ship* ships;static const Route* routes;static const V* courses;
@@ -117,6 +120,10 @@ static void open(){
  for(U i=0;i<head.parts;i++){
   auto& p=parts[i];Q end=Q(p.offset)+Q(p.rows)*44+Q(p.doors)*32+Q(p.pairs)*8;
   if((p.offset&3)||p.offset<U(at-data)||end>size||!p.rows)fail("Map building");
+ }
+ if(size>12&&*(const U*)(data+size-12)==0x54534f50u){
+  const U n=*(const U*)(data+size-8),at=*(const U*)(data+size-4),table=size-12-4*(head.parts+1);if(at>table||Q(n)*sizeof(Post)>table-at)fail("Map people");
+  posts=(const Post*)(data+at);postFrom=(const U*)(data+table);postCount=n;for(U i=0;i<head.parts;i++)if(postFrom[i]>postFrom[i+1])fail("Map people");if(postFrom[head.parts]!=n)fail("Map people");
  }
  U rows=0,doors=0,pairs=0;V low=head.start,high=head.start;
  for(U i=0;i<head.places;i++){

@@ -1,5 +1,6 @@
 // The drawing surface behind Bell Street's recipes. Positions are measured
 // inside a frontage: metres to the right, up, and into the building.
+import {posts} from './posts.mjs'
 const letters=['EHHVHHH','UHHUHHU','FGGGGGF','UHHHHHU','VGGUGGV','VGGUGGG','FGGNHHE','HHHVHHH','E44444E','71111HE',
  'HIKOKIH','GGGGGGV','HRLLHHH','HPNLJHH','EHHHHHE','UHHUGGG','EHHHLID','UHHUKIH','FGGE11U','V444444',
  'HHHHHHE','HHHHHA4','HHHLLLA','HHA4AHH','HHA4444','V1248GV',
@@ -23,6 +24,11 @@ export class Frame{
  }
  owner(_,level=0){return new Frame(this.o,this.dx,this.dz,level)}
  item(){return this}
+ // Somebody belongs here (see posts.mjs). It goes with the last block drawn.
+ who(pose,x=0,y=0,z=0,turn=0,{as,p=1}={}){
+  const b=rows.at(-1);if(!b)return
+  const g=this.sub(x,y,z,turn),d=g.at(0,0,1);(b.who??=[]).push([pose,...g.o.map((v,i)=>v-b.p[i]),d[0]-g.o[0],d[2]-g.o[2],as,p])
+ }
  b(x,y,z,w,h,d,rgb,flags=0){
   // Finish number above the paint (woven, pile and so on in bell-recipes).
   // Material in the low byte, 256 bearing masonry, 32768 working lamp.
@@ -70,7 +76,7 @@ export function recipe(name,item,draw){
  return function(...args){
   const start=rows.length
   trail.push(name)
-  try{draw(...args)}finally{trail.pop()}
+  try{draw(...args);if(args[0] instanceof Frame)posts[name]?.(...args)}finally{trail.pop()}
   if(!item)return
   // An item is one loose object: it falls and breaks separately from the
   // room. Chairs tucked under a table keep their own identity.

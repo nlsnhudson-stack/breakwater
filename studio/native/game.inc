@@ -287,6 +287,7 @@ int execute(Command cmd,bool remember){
  else if(!cmd.id)n=Phys::impact(cmd.p,cmd.strength,cmd.d,cmd.energy,cmd.mode)+(cmd.energy<=0?Flight::airportHit(cmd.p,cmd.strength):0);
  if(!cmd.id&&(cmd.mode==2||(cmd.mode==1&&cmd.energy>=.7f)))n+=Terrain::burst06(cmd.p,cmd.strength);
  if(!cmd.id)n+=People::impact(cmd);
+ if(mapMode&&!cmd.id&&cmd.strength>.3f)Crowd::alarm(cmd.p,18+7*mn(6,cmd.strength),cmd.mode==2?1:3);
  if(n){
   if(remember)edits[numEdits++]=cmd;
   toolHits+=n;
@@ -452,7 +453,7 @@ void tick(){
  #ifdef TEST_NATIVE06
  Monitor06::frame.traffic+=1000*(now()-afterPhysics);
  #endif
- serviceTick();++simTick;if(merseyMode&&live)HavenLife::rideTick();if(mapMode&&live){Rail::rideTick();ShipPeople::step();}Tape::after(live);
+ serviceTick();++simTick;if(merseyMode&&live)HavenLife::rideTick();if(mapMode&&live){Rail::rideTick();ShipPeople::step();}if(mapMode)Crowd::step();Tape::after(live);
 }
 struct Pad{U serial;unsigned short buttons;B lt,rt;short lx,ly,rx,ry;};
 #include "sony06.inc"
@@ -582,6 +583,7 @@ void travel(float dt,float fwd,float side,bool boost,bool jump,int who){
 #include "ship_people.inc"
 #include "models06.inc"
 #include "street_life.inc"
+#include "crowd.inc"
 #include "mersey_life.inc"
 #include "skipton_life.inc"
 void carDraw(){if(merseyMode)HavenLife::draw();else if(!skiptonMode)StreetLife::draw();

@@ -58,6 +58,7 @@ static bool prepare(){
  return true;
 }
 static void draw(Camera cam,int viewer,bool shadow){
+ if(mapMode)Figures::flush(cam.eye,shadow);
  count=heldCount=bodyCount[0]=bodyCount[1]=0;foreground=false;
  if(Menu::blocks(viewer))return;
  bool kit=false;

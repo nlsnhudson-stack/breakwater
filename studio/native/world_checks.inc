@@ -236,6 +236,50 @@ static void mapCrash(){
  if(only<0){check(reach[1]>reach[0]&&reach[0]>reach[3],"A heavier aircraft goes further in");check(reach[2]>reach[0]&&reach[0]>reach[17],"A faster aircraft goes further in");}
  logline("MAP CRASH DONE");
 }
+// The people of the map: that they are where they belong, get about without
+// walking into things, run when something goes off, and cost next to nothing.
+// --people=N does one place, --people-shots takes pictures.
+static void mapPeople(){
+ namespace C=Live::Crowd;mapStart();char name[60];
+ struct Spot {const char* name;V p,to;bool bang;};
+ static const Spot spots[]={
+  {"harrowby",{-2244,1.7f,-2612},{-2270,1,-2640},true},{"station",{-957,1.7f,10},{-957,2,40},false},{"market",{2641,1.7f,-2580},{2650,1,-2612},true},
+  {"museum",{-126,1.7f,30},{-100,2,-10},false},{"shops",{-262,1.7f,58},{-230,2,71},true},{"hospital",{-465,1.7f,530},{-440,2,556},false},
+  {"school",{2030,1.7f,2360},{2040,2,2389},false},{"offices",{205,1.7f,20},{262,6,50},true},{"suburb",{3431,1.7f,850},{3440,2,900},false},{"depot",{453,1.7f,-985},{440,2,-1010},false}};
+ const int only=option("--people=",-1),n=int(sizeof spots/sizeof *spots);const bool shots=opt("--people-shots");int busiest=0;
+ static const char* titles[]={"stroll","post","going","startled","flee","cower","gaze","fall","down","rise","hands","attend","leave"};
+ for(int i=0;i<n;i++){
+  if(only>=0&&i!=only)continue;auto& q=spots[i];clearWorld();visitStreet();consume();user.mode=0;V eye=streetOrigin+q.p,to=streetOrigin+q.to;const float g=floorY(eye+V{0,6,0},12);if(g>-900)eye.y=g+1.7f;user.eye=eye;V f=norm(to-eye);user.yaw=atan2f(-f.z,f.x);user.pitch=0;
+  auto tell=[&](const char* when){int s[C::states]={};int in=0,wall=0;for(int k=0;k<C::count;k++){auto& a=C::souls[k];++s[a.state];in+=!a.open;if(a.state!=C::AtPost&&a.state!=C::Down&&a.state!=C::Rise&&!C::body(a.p))++wall;}char b[300];int at=0;for(int k=0;k<C::states;k++)if(s[k])at+=sprintf(b+at," %s=%d",titles[k],s[k]);b[at]=0;logline("PEOPLE %s %s all=%d indoors=%d in_walls=%d%s",q.name,when,C::count,in,wall,b);return wall;};
+  auto photo=[&](const char* tag,Camera v){if(!shots)return;Phys::blend=1;v.tanHalfY=.62f;sprintf(name,"people-%s-%s",q.name,tag);BellQA::frame(v,name);};
+  auto run=[&](int ticks){for(int k=0;k<ticks;k++){user.eye=eye;tick();if(shots)Render::GPU::impacts(events,eventCount,drawTime());eventCount=0;}};
+  camera=look(eye,to);run(100);const int first=C::count;tell("start");photo("a",look(eye,to));photo("b",look(eye,eye*2-to));
+  if(opt("--people-who")){
+   // One close picture of everybody with a job, wherever there is room to stand back.
+   static bool done[Figures::jobs][C::poses];static int shot=0;
+   for(int k=0;k<C::count&&shot<60;k++){
+    auto& a=C::souls[k];if(a.state!=C::AtPost||done[a.job][a.pose])continue;const V c=a.p+V{0,1.0f,0};V from{};float far=1.5f;
+    for(int j=-3;j<4;j++){const V d=C::aim(C::yawOf(a.f)+j*.5f);V n;float r=5;const bool met=::ray(c+V{0,.45f,0},d,r,n)!=-1;const float l=mn(3.4f,(met?r:5)-.3f);if(l>far){far=l;from=c+V{0,.45f,0}+d*l;}}
+    if(far<1.7f)continue;done[a.job][a.pose]=true;user.eye=eye;Phys::blend=1;Camera v=look(from,c-V{0,.1f,0});v.tanHalfY=.62f;sprintf(name,"who-%02d-%d-%d",shot++,a.job,a.pose);BellQA::frame(v,name);
+    if(opt("--people-cars"))for(int j=0;j<Actors::nRoad+Actors::streetCars;j++){auto& o=Actors::states[j];if(!o.hidden&&len(o.p-a.p)<6)logline("NEAR %s car %d of %d kind=%d parked=%d at %.1f %.1f",name,j,Actors::nRoad,Actors::seeds[j].kind,o.parked,o.p.x-streetOrigin.x,o.p.z-streetOrigin.z);}
+   }
+   continue;
+  }
+  C::spent=0;C::worst=0;for(auto& x:C::share)x=0;run(480);const int walls=tell("after 8s");const float each=float(C::spent/480),peak=C::worst;photo("c",look(eye+V{0,6,0},to));busiest=mx(busiest,first);
+  logline("PEOPLE %s cost=%.3fms worst=%.2fms who=%.3f hazards=%.3f moving=%.3f",q.name,each,peak,C::share[0]/480,C::share[1]/480,C::share[2]/480);
+  if(!shots){check(walls<=2,"People keep out of the walls");check(each<1.2f,"People cost next to nothing");}
+  if(!q.bang||C::count<8)continue;
+  // Something goes off in the middle of them.
+  V at={};float best=1e9f;for(int k=0;k<C::count;k++){auto& a=C::souls[k];if(!a.open||a.state==C::AtPost)continue;const float d=len(a.p-(eye+f*24));if(d<best){best=d;at=a.p+V{2.2f,.6f,1.f};}}
+  static V was[C::most];static U keys[C::most];int m=0;for(int k=0;k<C::count;k++)if(len(C::souls[k].p-at)<45&&C::souls[k].open){was[m]=C::souls[k].p;keys[m++]=C::souls[k].key;}
+  Arsenal::explode(at,{0,1,0},3.2f,0);run(24);tell("blast");photo("d",look(eye+V{0,3,0},at));run(70);tell("1.5s");photo("e",look(eye+V{0,3,0},at));run(330);tell("7s");photo("f",look(eye+V{0,5,0},at));
+  int moved=0,there=0;for(int j=0;j<m;j++)for(int k=0;k<C::count;k++)if(C::souls[k].key==keys[j]){++there;auto& a=C::souls[k];moved+=a.state==C::Down||a.state==C::Cower||a.state==C::Gaze||len(a.p-at)>len(was[j]-at)+4;}
+  logline("PEOPLE %s near the blast=%d still about=%d got away or down=%d",q.name,m,there,moved);if(!shots)check(m<4||moved>=there*.7f,"People run from an explosion");
+  run(1500);tell("32s");photo("g",look(eye+V{0,3,0},at));
+  if(!shots&&(only>=0||i==0)){U hash=stateHash();const int ticks=simTick,count=numEdits;save();replayStart(true,true);const bool began=replay;for(int j=0;j<=ticks+1&&replay;j++){tick();eventCount=0;}logline("PEOPLE replay began=%d same=%d edits=%d/%d",began,int(stateHash()==hash),numEdits,count);check(began&&stateHash()==hash,"People never change a replay");}
+ }
+ if(only<0)check(busiest>60,"The busiest place is full of people");logline("MAP PEOPLE PASS busiest=%d",busiest);
+}
 // Two whole days at the airport: every jet lands, stops at its own gate, leaves
 // again and takes off, and every plane left standing can be got into.
 static void mapAir(){
