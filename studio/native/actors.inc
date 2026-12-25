@@ -8,6 +8,7 @@
 namespace Live { static void release06(V ground,V f,float speed,U mesh,U mask,U rgb); }
 namespace Live::Thames {static bool loose(int j);static void draw(int j,float d2);}
 namespace Live::Marine {static void draw();}
+namespace Live::WorldTraffic {static void lamps();}
 namespace Actors {
 struct Route { U first,count;float duration,radius;V centre; };
 struct PointKey { V pos;float t; };
@@ -1925,6 +1926,7 @@ void draw(){
    vehicles++;
   }
  }
+ if(mapMode)Live::WorldTraffic::lamps();
  if(afloat())Live::Marine::draw(); // outer Thames moorings, or a map's own ships
 }
 }

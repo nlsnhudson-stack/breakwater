@@ -40,13 +40,14 @@ static void mapTraffic(){
  int first=nRoad,last=nRoad+streetCars,cars=0;
  static float went[Cars06::merseySlots];static V was[Cars06::merseySlots];static int stuck[Cars06::merseySlots],worst[Cars06::merseySlots];
  for(int i=first;i<last;i++){cars+=onRoad(i-first)&&!states[i].hidden&&states[i].committed;was[i-first]=states[i].p;}
- int hits=0,joined=0;float deep=0,jump=0,turn=0;double time=0,slow=0;
+ int hits=0,joined=0,crossed=0,onRed=0;static U lane[Cars06::merseySlots];for(int i=first;i<last;i++)lane[i-first]=states[i].light;float deep=0,jump=0,turn=0;double time=0,slow=0;
  constexpr int ticks=60*60;
  for(int t=0;t<ticks;t++){
   static V dir[Cars06::merseySlots];for(int i=first;i<last;i++)dir[i-first]=states[i].dir;
   double s=now();tick();s=1000*(now()-s);time+=s;slow=mx(float(slow),float(s));eventCount=0;
   for(int i=first;i<last;i++){
    auto& a=states[i];int k=i-first;if(a.hidden||!a.committed||!onRoad(k))continue;
+   if(a.light!=lane[k]&&a.light<World::head.lanes){const auto& l=World::lanes[a.light];if(l.junction>=0&&WorldTraffic::signalled(l)&&len(a.p-was[k])<3){++crossed;onRed+=WorldTraffic::aspect(U(l.junction),l.index>>7&1u)==0;}}lane[k]=a.light;
    float d=len(a.p-was[k]);was[k]=a.p;
    // In a big town the ones left far behind join a road nearer the player.
    if(d>20&&World::reach>=520){++joined;check(len(a.p-user.eye)>230,"Nobody appears close by");stuck[k]=0;continue;}
@@ -60,6 +61,7 @@ static void mapTraffic(){
  }
  float least=1e9f,sum=0;int wait=0;
  for(int i=first;i<last;i++)if(!states[i].hidden&&states[i].committed&&onRoad(i-first)){least=mn(least,went[i-first]);sum+=went[i-first];wait=mx(wait,worst[i-first]);}
+ logline("MAP LIGHTS poles=%u crossed=%d on_red=%d",World::signalCount,crossed,onRed);check(onRed*20<=crossed,"Drivers go through red lights");
  logline("MAP TRAFFIC cars=%d mean=%.0fm least=%.0fm longest_wait=%.1fs clashes=%d deepest=%.2f step=%.2fm turn=%.4f tick=%.2f/%.2fms joined=%d",cars,sum/mx(1,float(cars)),least,wait/60.f,hits,deep,jump,turn,time/ticks,slow,joined);
  check(cars==int(World::head.traffic),"Every vehicle is on the road");
  if(cars){check(!hits,"Traffic runs into itself");check(least>60,"Traffic gets stuck");check(jump<.4f&&turn<.02f,"Traffic jumps");}

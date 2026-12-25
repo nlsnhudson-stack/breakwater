@@ -28,6 +28,10 @@ struct Rails {U lines,points,stops,trains;};
 struct RailLine {U first,count;float length;U closed,stop,stops;};
 struct Stop {float s;int side;char name[24];};
 struct Train {U line,kind,cars;float start,speed;};
+// Traffic lights: where one stands, the object it is, its junction and which of
+// the two turns there it shows.
+struct Signal {V p;U turn,owner,junction,group;};
+static U signalCount;static const Signal* signals;
 static Rails rails;static const RailLine* railLines;static const V* railPoints;static const Stop* stops;static const Train* trains;
 static Air air;static const Jet* jets;static const Key* keys;static const Stand* stands;
 static Water water;static const B* depths;static const Ship* ships;static const Route* routes;static const V* courses;
@@ -57,7 +61,7 @@ static void open(){
  if(size<sizeof(Head)||size>1500000000u)fail("Map size");
  data=make<B>(size);if(!get(f,data,size))fail("Read map");closef(f);
  head=*(const Head*)data;
- if(head.magic!=magic||((head.version<3||head.version>5))||!head.rows||head.rows>most||!head.places||head.places>600000||head.parts>head.places||
+ if(head.magic!=magic||((head.version<3||head.version>6))||!head.rows||head.rows>most||!head.places||head.places>600000||head.parts>head.places||
     head.lanes>100000||head.points>10000000||head.parked>60000||head.walks>200000)fail("Map header");
  head.name[31]=0;memcpy(worldName,head.name,32);worldHash=2166136261u;
  for(U i=0;i+4<=size;i+=4)worldHash=(worldHash^*(const U*)(data+i))*16777619u;
@@ -90,6 +94,11 @@ static void open(){
   for(U i=0;i<rails.stops;i++)if((stops[i].side!=1&&stops[i].side!=-1)||stops[i].name[23]||!(stops[i].s>=0))fail("Map railway stop");
   for(U i=0;i<rails.trains;i++){auto& t=trains[i];if(t.line>=rails.lines||t.kind>1||t.cars<1||t.cars>8||!(t.speed>1&&t.speed<60)||!(t.start>=0))fail("Map train");}
  }
+ signalCount=0;
+ if(head.version>5){
+  signalCount=*(const U*)take(1,4);if(signalCount>4000)fail("Map traffic lights");signals=(const Signal*)take(signalCount,sizeof(Signal));
+  for(U i=0;i<signalCount;i++)if(signals[i].turn>3||signals[i].group>1||signals[i].junction>=head.junctions||signals[i].owner>=U(OWNER_MAX))fail("Map traffic light");
+ }
  for(U i=0;i<water.ships;i++)if(ships[i].kind>9||ships[i].route>=int(water.routes))fail("Map ship");
  for(U i=0;i<water.routes;i++)if(routes[i].count<3||Q(routes[i].first)+routes[i].count>water.points||!(routes[i].length>1))fail("Map ship route");
  for(U i=0;i<head.parts;i++){
@@ -107,7 +116,7 @@ static void open(){
  if(rows!=head.rows||doors!=head.doors||pairs!=head.pairs)fail("Map totals");
  for(U i=0;i<head.lanes;i++){
   auto& l=lanes[i];
-  if(l.count<2||Q(l.first)+l.count>head.points||!(l.length>.1f&&l.length<20000)||l.index>63||l.junction>=int(head.junctions))fail("Map lane");
+  if(l.count<2||Q(l.first)+l.count>head.points||!(l.length>.1f&&l.length<20000)||l.index>255||l.junction>=int(head.junctions))fail("Map lane");
   for(int n:l.next)if(n>=int(head.lanes))fail("Map lane link");
  }
 }

@@ -239,7 +239,11 @@ export function drivingLines(net,list=wayLanes(net).lanes){
  return (x,z,y)=>{let m=99;const i=Math.floor(x/cell),j=Math.floor(z/cell);for(let u=-1;u<2;u++)for(let v=-1;v<2;v++)for(const p of grid.get(key(i+u,j+v))??[])if(y===undefined||Math.abs(p[2]-y)<3)m=Math.min(m,hyp(p[0]-x,p[1]-z));return m}
 }
 // The lanes of every road and every way through its junctions.
-export function wayLanes(net){
+// `lights` are the places where traffic lights stand. A junction with one is
+// worked in two turns: the biggest road through it, then whatever crosses.
+export const lit=(n,lights)=>!n.plain&&lights.some(p=>hyp(p.x-n.x,p.z-n.z)<17)
+export const turnOf=(n,x,z)=>{const rank=w=>w.r.t.rank+(w.end?0:.25),w=[...n.ways].sort((a,b)=>rank(b)-rank(a))[0],o=along(w.r,w.s);return Math.abs(x*o.tx+z*o.tz)/(hyp(x,z)||1)>.707?0:1}
+export function wayLanes(net,lights=[]){
  const list=[],arms=new Map();let junctions=0
  const arm=(n,r,dir)=>{const k=r.n+'|'+dir;if(!arms.has(n))arms.set(n,new Map());const m=arms.get(n);if(!m.has(k))m.set(k,{r,dir,in:[],out:[]});return m.get(k)}
  for(const r of net.roads){
@@ -280,11 +284,13 @@ export function wayLanes(net){
    const speed=n.plain?l.speed:Math.min(l.speed,g.speed,cos>.94?12.5:cos>.86?9.5:left?5:6.2),v=add(l,to,id,b.r===a.r?Math.min(l.speed,a.r.t.median?20:12.5):speed,bend(l,to));v.of=a.r;v.to=b.r;made.push(v)
   }
   if(n.plain)continue
+  n.id=id
   if(made.length>32)made.length=32
   made.forEach((a,i)=>{a.index=i;a.conflicts=0})
   // Whoever stays on the biggest road here has the right of way.
   const rank=w=>w.r.t.rank+(w.end?0:.25),top=Math.max(...n.ways.map(rank));for(const a of made)a.major=n.ways.some(w=>w.r===a.of&&w.r===a.to&&rank(w)===top)
   for(const a of made)for(const b of made)if(a!==b&&a.points.some(p=>b.points.some(q=>hyp(p[0]-q[0],p[1]-q[1])<2.9)))a.conflicts=(a.conflicts|1<<b.index)>>>0
+  if(lit(n,lights))for(const a of all)for(const l of a.in){const g=turnOf(n,l.h1.tx,l.h1.tz);for(const v of l.next)if(v.junction===id){v.signal=true;v.group=g}}
  }
  // Round and back at a dead end. A motorway carries on off the map instead.
  for(const r of net.roads)for(const side of [0,1]){

@@ -90,7 +90,7 @@ export function dress(T,axis,at,half,from,to,skip,seed=1,{trees=true,step=17}={}
   const h=hash(k*31+s*7+seed*101)%12,o=s*(half+1.15),x=axis==='x'?v:at+o,z=axis==='x'?at+o:v,turn=axis==='x'?(s>0?0:2):(s>0?1:3),back=(turn+2)%4
   const kind=(trees&&(k+(s>0?1:0))%2)?'Street tree':['Litter bin','Street bench','Planter','Newspaper stand','Telephone box','Cycle stand','Post box','Litter bin','Street clock','Bus shelter','Street bench','Planter'][h];if(kind==='Newspaper stand'||kind==='Bus shelter')T.thing(kind,axis==='x'?x:x+s*.5,axis==='x'?z+s*.5:z,back,{seed:k%5+1});else T.thing(kind,x,z,back)}
 }
-export const lights=(T,x,z,hx,hz)=>{for(const [sx,sz,t] of [[-1,-1,2],[1,-1,3],[1,1,0],[-1,1,1]])T.thing('Traffic light',x+sx*(hx+1.7),z+sz*(hz+1.7),t)}
+export const lights=(T,x,z,hx,hz)=>{for(const [sx,sz,t] of [[-1,1,0],[1,-1,2],[-1,-1,3],[1,1,1]])T.thing('Traffic light',x+sx*(hx+1.7),z+sz*(hz+1.7),t)}
 export function centre(m){
  const T=layout(m),{thing,rect,poly,house}=T,B=cityBlock(T)
  poly('Square',[[-600,-530],[-531,-492],[-426,-442],[-271,-392],[-81,-342],[189,-292],[284,-242],[364,-192],[424,-142],[469,-92],[499,-42],[514,8],[524,60],[524,150],[514,200],[499,250],[469,300],[414,350],[339,400],[254,450],[169,500],[54,550],[-41,592],[-96,640],[-600,640]],{edge:'None',name:'City centre'})

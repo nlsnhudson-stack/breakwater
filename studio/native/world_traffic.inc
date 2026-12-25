@@ -209,6 +209,33 @@ static bool blocked(int lane,float t,float h,float w){
  h=mn(h,3.4f);const float low=.27f+rise*1.5f;V half={ab(b.f.x)*1.12f+ab(b.f.z)*w,mx(.1f,(h-low)*.5f),ab(b.f.z)*1.12f+ab(b.f.x)*w};
  return overlap(p+V{0,low+half.y,0},half);
 }
+// Traffic lights. Bit 6 of a lane's index says that its junction has them and
+// bit 7 whose turn it goes in. 0 red, 1 red and amber, 2 green, 3 amber.
+constexpr float half=20,round=2*half;
+static int aspect(U junction,U group){
+ float t=Actors::clockTime+float(junction%7)*5.7f+(group?half:0);t-=round*float(int(t/round));
+ return t<14.5f?2:t<17.5f?3:t>round-1.4f?1:0;
+}
+static bool signalled(const World::Lane& l){return l.index&64u;}
+static bool halted(const World::Lane& l){return signalled(l)&&aspect(U(l.junction),l.index>>7&1u)!=2;}
+// The lamps. One that has been knocked about stays dark.
+static void lamps(){
+ static B dark[4000];static U next;
+ for(U n=0;n<24&&World::signalCount;n++){
+  const U i=next++%World::signalCount;const int o=int(World::signals[i].owner);dark[i]=0;
+  for(int k=ownerStart[o];k<ownerStart[o+1]&&!dark[i];k++)dark[i]=removed[ownerRows[k]]!=0;
+ }
+ for(U i=0;i<World::signalCount;i++){
+  auto& s=World::signals[i];const V p=streetOrigin+s.p,d=p-camera.eye;const float far=Actors::sq(d);
+  if(dark[i]||far>300*300||!inView(d,4,far))continue;
+  const int c=aspect(s.junction,s.group);
+  for(int face=0;face<2;face++){
+   const float yaw=float(s.turn+2*U(face))*1.5707963f;const V f={sinf(yaw),0,cosf(yaw)};if(dot(f,d)>0)continue;
+   Actors::Model m{p,f,{-f.z,0,f.x},atan2f(-f.z,f.x)};
+   for(int j=0;j<3;j++)if(j==0?c<2:j==1?(c&1):c==2)m.part(.222f,2.92f-.36f*j,0,.02f,.2f,.2f,j==0?0xff2012u:j==1?0xffa510u:0x16fa71u,Actors::lamp);
+  }
+ }
+}
 static float reach(int slot){return Coach::Street::plan(merseyFirst+slot).l;}
 static void step(float dt){
  using namespace Actors;
@@ -255,6 +282,8 @@ static void step(float dt){
    target=mn(target,__builtin_sqrtf(ahead.speed*ahead.speed+6.2f*mx(0,left-1)));
    if(lane.junction<0&&ahead.junction>=0&&!(a.bay&4)&&left<3+a.speed*a.speed*.16f+car.l){
     bool clear=ahead.junction<junctions;
+    // Red means stop, and so does amber if there is still room to.
+    if(halted(ahead)&&!(aspect(U(ahead.junction),ahead.index>>7&1u)==3&&left-car.l<a.speed*a.speed*.13f))clear=false;
     // Only the first in the queue may ask.
     for(int j=0;j<n&&clear;j++)if(j!=c&&states[nRoad+cars[j]].light==a.light&&states[nRoad+cars[j]].t>a.t)clear=false;
     if(clear)for(int j=0;j<32;j++)if((ahead.conflicts>>j&1u)&&busy[ahead.junction][j]){clear=false;break;}
@@ -274,12 +303,13 @@ static void step(float dt){
     if(clear&&!major)for(int j=0;j<n&&clear;j++)if(j!=c){
      auto& o=states[nRoad+cars[j]];if(World::lanes[o.light].junction>=0||o.speed<.6f)continue;
      const int way=follow(o.light,o.bay&3);if(way<0||World::lanes[way].junction!=ahead.junction||!(World::lanes[way].index&32u))continue;
+     if(halted(World::lanes[way]))continue;
      if((ahead.conflicts>>(World::lanes[way].index&31u)&1u)&&World::lanes[o.light].length-o.t<5+o.speed*(1.1f+ahead.length/mx(4.f,ahead.speed)))clear=false;
     }
     // Whoever has waited much longer goes first, if there is room for them.
     if(clear)for(int j=0;j<n;j++){
      auto& o=states[nRoad+cars[j]];if(j==c||o.cruise<a.cruise+(major?25:5)||(o.bay&4))continue;
-     int way=follow(o.light,o.bay&3);if(way<0||World::lanes[way].junction!=ahead.junction)continue;
+     int way=follow(o.light,o.bay&3);if(way<0||World::lanes[way].junction!=ahead.junction||halted(World::lanes[way]))continue;
      if((ahead.conflicts>>(World::lanes[way].index&31u)&1u)&&room(cars[j],way)){clear=false;break;}
     }
     if(clear){a.bay|=4;a.cruise=0;++busy[ahead.junction][ahead.index&31u];held[holds++]=ahead.junction;}

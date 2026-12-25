@@ -2,7 +2,7 @@
 // kerbs, pavements and lines are turned to follow the road, and sheets of
 // ground are tilted to the hills. What you stand on is a second, unseen set of
 // upright blocks with the same heights.
-import {network,along,typeOf,clamp,drivingLines} from './ways.mjs'
+import {network,along,typeOf,clamp,drivingLines,lit} from './ways.mjs'
 import {hash} from './bell-frame.mjs'
 import {tint} from './bell-recipes.mjs'
 import {areaIndex,layAreas,uses,farm} from './areas.mjs'
@@ -18,7 +18,7 @@ export const UNSEEN=0x40000000,UNTOUCHED=0x20000000
 export function poseWord(yaw,tilt,bits=0){const y=Math.round(yaw/(2*Math.PI)*16384)&16383,t=Math.round(tilt*8192)&32767;return (0x80000000|bits|t<<14|y)>>>0}
 
 export function layLand(map,{soil=0x738755,edge,pads=[]}={}){
- const net=network(map),water=net.water,decksWalks=[];net.addPads(pads);const chunks=new Map(),near=[]
+ const net=network(map),water=net.water,lights=(map.objects??[]).filter(o=>o.master==='Traffic light'),decksWalks=[];net.addPads(pads);const chunks=new Map(),near=[]
  const put=(x,y,z,s,color,mat,pose=0,lean=0,land=true)=>{
   const i=Math.floor(x/chunk),j=Math.floor(z/chunk),k=i+','+j;let c=chunks.get(k);if(!c)chunks.set(k,c={i,j,x:(i+.5)*chunk,z:(j+.5)*chunk,blocks:[]})
   c.blocks.push({p:[x-c.x,y,z-c.z],s,rgb:color,mat,pose,lean,land})
@@ -138,11 +138,13 @@ export function layLand(map,{soil=0x738755,edge,pads=[]}={}){
     const n=Math.ceil((at[i]-at[i-1])/1.2);for(let k=0;k<n;k++){const p=along(r,at[i-1]+(k+.5)*(at[i]-at[i-1])/n);solid(p.x-.62,p.x+.62,p.z-.62,p.z+.62,p.y+.9,.9,0)}
    }}
   // Give way where this road ends on a bigger one, on the side coming in.
+  // Where there are traffic lights every road has a line to stop at instead.
   if(t.lanes.length&&!t.median)for(const {n,s} of r.nodes){
-   if(n.plain)continue;const mine=n.ways.find(w=>w.r===r&&w.s===s),big=n.ways.filter(w=>w.r!==r).some(w=>w.r.t.rank>t.rank||w.r.t.rank===t.rank&&(!w.end||mine?.end===false&&w.r.n<r.n));if(!big||n.ways.some(w=>w.r!==r&&w.r.t.median&&t.oneway))continue
+   if(n.plain)continue;const stop=lit(n,lights),mine=n.ways.find(w=>w.r===r&&w.s===s),big=n.ways.filter(w=>w.r!==r).some(w=>w.r.t.rank>t.rank||w.r.t.rank===t.rank&&(!w.end||mine?.end===false&&w.r.n<r.n));if(!stop&&(!big||n.ways.some(w=>w.r!==r&&w.r.t.median&&t.oneway)))continue
    for(const dir of [-1,1]){
     if(r.w.closed||s+dir*3<0||s+dir*3>r.length)continue;let k=0;while(k<40){const p=along(r,s+dir*k);if(others(r,p.x,p.z).every(o=>o.d>.15))break;k+=.25}
     if(k>=40)continue;const p=along(r,s+dir*(k+.35)),hx=-dir*p.tx,hz=-dir*p.tz,lx=hz,lz=-hx // left of a driver coming in
+    if(stop){const a=along(r,s+dir*(k+1.1)),e=t.half-.35,m=.16;strip(a.x+lx*m,a.y+.01,a.z+lz*m,a.x+lx*e,a.y+.01,a.z+lz*e,.3,.012,white,2);continue}
     for(let row=0;row<2;row++)for(let u=.35;u<t.half-.45;u+=.95){const q=[p.x+lx*(u+.31)-hx*row*.32,p.z+lz*(u+.31)-hz*row*.32];strip(q[0]-lx*.31,p.y+.01,q[1]-lz*.31,q[0]+lx*.31,p.y+.01,q[1]+lz*.31,.13,.012,white,2)}
    }}
   // Zebra crossings, wherever the road has been given one.
