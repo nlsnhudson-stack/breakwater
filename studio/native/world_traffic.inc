@@ -280,6 +280,8 @@ static void step(float dt){
   else{
    auto& ahead=World::lanes[next];
    target=mn(target,__builtin_sqrtf(ahead.speed*ahead.speed+6.2f*mx(0,left-1)));
+   // Held up on the way to the line, and now it is red: leave to go has lapsed.
+   if(lane.junction<0&&ahead.junction>=0&&(a.bay&4)&&halted(ahead)&&left-car.l>.6f+a.speed*a.speed*(aspect(U(ahead.junction),ahead.index>>7&1u)==3?.13f:.09f))a.bay&=~4;
    if(lane.junction<0&&ahead.junction>=0&&!(a.bay&4)&&left<3+a.speed*a.speed*.16f+car.l){
     bool clear=ahead.junction<junctions;
     // Red means stop, and so does amber if there is still room to.

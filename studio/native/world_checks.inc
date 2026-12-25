@@ -47,7 +47,7 @@ static void mapTraffic(){
   double s=now();tick();s=1000*(now()-s);time+=s;slow=mx(float(slow),float(s));eventCount=0;
   for(int i=first;i<last;i++){
    auto& a=states[i];int k=i-first;if(a.hidden||!a.committed||!onRoad(k))continue;
-   if(a.light!=lane[k]&&a.light<World::head.lanes){const auto& l=World::lanes[a.light];if(l.junction>=0&&WorldTraffic::signalled(l)&&len(a.p-was[k])<3){++crossed;onRed+=WorldTraffic::aspect(U(l.junction),l.index>>7&1u)==0;}}lane[k]=a.light;
+   if(a.light!=lane[k]&&a.light<World::head.lanes){const auto& l=World::lanes[a.light];if(l.junction>=0&&WorldTraffic::signalled(l)&&len(a.p-was[k])<3){++crossed;if(WorldTraffic::aspect(U(l.junction),l.index>>7&1u)==0){++onRed;logline("MAP RED slot %d t=%d junction=%d group=%u speed=%.2f at %.1f %.1f from lane %u length %.1f red for %.2f",k,t,l.junction,l.index>>7&1u,a.speed,a.p.x-streetOrigin.x,a.p.z-streetOrigin.z,lane[k],halfLength(seeds[i].kind),[&]{float q=clockTime+float(U(l.junction)%7)*5.7f+(l.index>>7&1u?20.f:0.f);q-=40*float(int(q/40));return q-17.5f;}());}}}lane[k]=a.light;
    float d=len(a.p-was[k]);was[k]=a.p;
    // In a big town the ones left far behind join a road nearer the player.
    if(d>20&&World::reach>=520){++joined;check(len(a.p-user.eye)>230,"Nobody appears close by");stuck[k]=0;continue;}

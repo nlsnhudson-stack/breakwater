@@ -439,6 +439,7 @@ static void lawns(){
  if(!turf){turf=make<Tuft>(side*side);for(int i=0;i<side*side;i++)turf[i].cuts=-2;}
  if(camera.eye.y>42&&!mapMode)return;
  const float deep=mapMode?26.f:0.f; // a hill may be well above or below
+ static int turn;++turn;
  int budget=9000,cx=int(fl(camera.eye.x/step)),cz=int(fl(camera.eye.z/step));
  for(int dz=-104;dz<=104;dz++)for(int dx=-104;dx<=104;dx++){
   int x=cx+dx,z=cz+dz;U key=Phys::mix(U(x)*73856093u^U(z)*19349663u);
@@ -448,7 +449,9 @@ static void lawns(){
   V v=p-camera.eye;v.y=mapMode?0.f:.2f-camera.eye.y;float sq=dot(v,v);
   if(!mapMode&&!ahead(v,1.2f))continue;
   Tuft& t=turf[(z&(side-1))*side+(x&(side-1))];
-  if(t.x!=x||t.z!=z||t.cuts!=Phys::carvings){
+  // Something broken somewhere is no reason to measure every lawn again at
+  // once. A few rows are looked at again each frame, all of them in a second.
+  if(t.x!=x||t.z!=z||t.cuts<0||(t.cuts!=Phys::carvings&&((z+turn)&63)==0)){
    if(!budget)continue;
    --budget;t={x,z,Phys::carvings,-1000,0};
    float top=-1000;int row=-1;

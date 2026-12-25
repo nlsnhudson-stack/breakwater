@@ -96,7 +96,7 @@ struct Crowd {
  const M::Boat* of;int vessel;Person people[most];int count;U cuts;bool split,alarm;U since;
  B* up;uint16_t* away;B* busy;int phase;U renewed;B shutting[H::Cabin::gates];
 };
-static Crowd* crowds[6];
+static Crowd* crowds[40]; // a marina and a busy river have many boats close together
 static int working=-1,head_,tail_;static uint16_t* fresh;static int freshSize; // one map of the way out is drawn at a time
 static float surfaceOf[H::Cabin::limit],below[3];
 static void reset(){for(auto*& c:crowds)if(c){if(c->up)dealloc(c->up);if(c->away)dealloc(c->away);if(c->busy)dealloc(c->busy);dealloc(c);c=nullptr;}working=-1;}
@@ -105,9 +105,11 @@ static float sea(){return M::Helm::waterline();}
 static bool taken(const Crowd& c,int post){for(int i=0;i<c.count;i++)if(c.people[i].to==post&&c.people[i].state<Sliding)return true;return false;}
 static void populate(Crowd& c,const Nav& n,const K::Own::Design& s){
  // Crew first, one in each working post they can cover, then the guests spread evenly.
+ // A working ship sails with a handful of people, whatever room there is.
+ bool guests=false;for(U i=0;i<s.posts;i++)guests|=!(s.post[i].code>>4&15);
  for(int pass=0;pass<2;pass++){
   U total=0,seen=0;for(U i=0;i<s.posts;i++)total+=(((s.post[i].code>>4&15)!=0)==!pass)&&n.reach[i]>=0;
-  const float want=pass?mn(float(most-c.count),mx(1,total*.21f)):mn(150.f,mx(1,total*.55f));
+  const float want=pass?mn(float(most-c.count),mx(1,total*.21f)):guests?mn(150.f,mx(1,total*.55f)):mn(total>60?34.f:float(total),mx(1,total*.7f));
   for(U i=0;i<s.posts&&c.count<most;i++){
    auto& q=s.post[i];const int job=q.code>>4&15;if((job!=0)!=!pass||n.reach[i]<0)continue;
    ++seen;U h=(i*2654435761u)^(i>>3);h^=h>>15;if(float((h*2246822519u)>>8)*(1/16777216.f)>=want/total)continue;
@@ -125,6 +127,7 @@ static Crowd* crowdFor(const M::Boat& b,int v,bool create){
  }
  return nullptr;
 }
+static void leave(Crowd* c,int j){for(auto*& q:crowds)if(q==c){dealloc(q->up);dealloc(q->away);dealloc(q->busy);dealloc(q);q=nullptr;}if(working==j)working=-1;}
 static bool open(const Crowd& c,int a,int b){return c.up[a]!=shut&&c.up[b]!=shut&&ab(float(c.up[a])-float(c.up[b]))<=climb*100;}
 // The next places on foot from one, eight ways, never across a corner.
 template<class F>static void around(const Crowd& c,const Nav& n,int i,F f){
@@ -209,6 +212,10 @@ static void act(int j,Crowd& c,const Nav& n,const K::Own::Design& s,Person& p,in
  }
  H::Frame f(d,p.foot.x);
  if(p.state==Dead||p.state==Lost)return;
+ // The sea has closed over an open deck, or over all of a small boat: swim for it.
+ if(d.count&&p.state!=Stairs&&(n.outdoors(p.cell)||(K::design(c.vessel).head->half<16&&p.seed%4))){
+  V w=M::at(b,p.foot);if(w.y+1.1f<sea()&&Swim::water(w)){overboard(p,b,{});p.world.y=mx(w.y,sea()-2.4f);p.knows=true;p.state=Afloat;return;}
+ }
  const float depth=d.count?depthAt(j,p):-1;
  if(depth>.05f&&!p.knows){p.knows=true;p.wait=short(p.seed%20);}
  // Deep water lifts them. With no air left under the ceiling they go under.
@@ -246,7 +253,7 @@ static void act(int j,Crowd& c,const Nav& n,const K::Own::Design& s,Person& p,in
   if(p.wait>0){p.wait=short(mx(0,p.wait-ticks));return;}
   if(p.knows){
    // The captain keeps the bridge until it is wet.
-   if(p.job==3&&(s.post[p.post].code>>4&15)==3&&p.foot.y>K::design(c.vessel).head->deck+4&&depth<.05f&&d.depth<9){p.wait=120;return;}
+   if(p.job==3&&(s.post[p.post].code>>4&15)==3&&ab(p.foot.y+1.65f-K::design(c.vessel).head->eye.y)<.8f&&depth<.05f&&d.depth<9){p.wait=120;return;}
    p.state=Rising;p.seat=false;return;
   }
   if((s.post[p.post].code&512)&&p.seed%5){p.wait=2000;return;} // happy in their own cabin
@@ -328,10 +335,13 @@ static void step(){
   const int v=M::vessel(j);if(!K::own(v)||!K::design(v).posts)continue;
   auto& b=M::fleet.boats[j];auto& d=b.damage;const float range=M::reach(j)+190;
   const bool here=M::pilot()==j||guestNear(b.m.p,range);Crowd* found=crowdFor(b,v,false);
-  if(!here&&!found)continue;if(!here&&!d.count)continue;
+  if(!here&&!found)continue;
+  // Out of sight of an unharmed ship: its people make way for another's.
+  if(!here&&!d.count){if(!guestNear(b.m.p,range+60))leave(found,j);continue;}
   if(!found&&H::sunk(d))continue;
-  Crowd& c=found?*found:*crowdFor(b,v,true);auto& n=nav(v);auto& s=K::design(v);
-  if(d.count<c.cuts||(!d.count&&c.alarm)){auto* old=&c;for(auto*& q:crowds)if(q==old){dealloc(q->up);dealloc(q->away);dealloc(q->busy);dealloc(q);q=nullptr;}if(working==j)working=-1;continue;}
+  if(!found)found=crowdFor(b,v,true);if(!found)continue;
+  Crowd& c=*found;auto& n=nav(v);auto& s=K::design(v);
+  if(d.count<c.cuts||(!d.count&&c.alarm)){leave(&c,j);continue;}
   if(d.count!=c.cuts||H::parted(d)!=c.split)damage(j,c,n);
   const bool wet=d.count&&(H::flood(d,M::type(j))>.0004f||H::parted(d));
   if(wet&&!c.alarm){c.alarm=true;c.since=simTick;for(int i=0;i<c.count;i++){auto& p=c.people[i];U when=simTick+(p.job?150:420)+p.seed%600;if(!p.knows&&(!p.learn||when<p.learn))p.learn=when;}}
@@ -380,6 +390,6 @@ static void draw(){
   }
  }
 }
-static void where(int j,int state){Crowd* c=crowdFor(M::fleet.boats[j],M::vessel(j),false);if(!c)return;auto& n=nav(M::vessel(j));int m=0;for(int i=0;i<c->count&&m<4;i++){auto& p=c->people[i];if(p.state==state){++m;logline("SHIP WHO %d state=%d at %.1f %.1f %.1f deck=%d away=%d link=%d back=%d stuck=%d lift=%.2f",i,state,p.foot.x,p.foot.y,p.foot.z,p.cell/n.area,int(c->away[p.cell]),int(p.link),int(p.back),int(p.stuck),p.lift);}}}
+static void where(int j,int state){Crowd* c=crowdFor(M::fleet.boats[j],M::vessel(j),false);if(!c)return;auto& n=nav(M::vessel(j));int m=0;for(int i=0;i<c->count&&m<(state?4:24);i++){auto& p=c->people[i];if(p.state==state){++m;logline("SHIP WHO %d state=%d at %.1f %.1f %.1f deck=%d away=%d link=%d back=%d stuck=%d lift=%.2f",i,state,p.foot.x,p.foot.y,p.foot.z,p.cell/n.area,int(c->away[p.cell]),int(p.link),int(p.back),int(p.stuck),p.lift);}}}
 static int tally(int j,int state){Crowd* c=crowdFor(M::fleet.boats[j],M::vessel(j),false);int n=0;if(c)for(int i=0;i<c->count;i++)n+=state<0?c->people[i].knows:c->people[i].state==state;return n;}
 }

@@ -7,12 +7,14 @@ out vec2 uv;
 flat out vec4 tone;
 flat out vec2 life;
 flat out int style;
+flat out vec2 turned;
 void main(){
  const int corners[6]=int[6](0,1,2,2,1,3);
  int k=corners[gl_VertexID%6],j=gl_VertexID/6;
  uv=vec2(k&1,k>>1)*2.-1.;
  float age=max(0.,seconds-stamp.x);
- if(j>=2&&age>1.22&&((ink.y&255u)!=7u||j%5!=0)){gl_Position=vec4(2.,2.,2.,1.);return;}
+ bool cloud=(ink.y&1048576u)!=0u;
+ if(!cloud&&j>=2&&age>1.22&&((ink.y&255u)!=7u||j%5!=0)){gl_Position=vec4(2.,2.,2.,1.);return;}
  vec2 key=vec2(stamp.y,float(j)+.22);
  float a=hash(key+3.7),b=hash(key.yx+.1),c=hash(key);
  float theta=a*6.2831853;
@@ -27,13 +29,31 @@ void main(){
  bool mortar=(ink.y&262144u)!=0u;
  bool soot=ink.y==257u;
  bool pane=kind==5u;
- if(!soot&&j>=2&&j>int(13.+37.*sqrt(power))){gl_Position=vec4(2.,2.,2.,1.);return;}
+ if(!cloud&&!soot&&j>=2&&j>int(13.+37.*sqrt(power))){gl_Position=vec4(2.,2.,2.,1.);return;}
  style=j<2?0:((kind==4u||kind==5u)?2:1);
  if(style==0&&j==1&&(ink.y&524288u)==0u)age=max(0.,age-(.067+.26*b));
  life=vec2(age,c);
  vec2 extent;
  float spin;
- if((ink.y&524288u)!=0u){
+ if(cloud){
+  // The great slow cloud of a falling building. It bursts out low along the
+  // ground, climbs as it loses its push, and thins from the edges inward.
+  if(j>4){gl_Position=vec4(2.,2.,2.,1.);return;}
+  style=8;
+  float ttl=(4.6+3.6*min(power,1.15))*(.74+.4*c),t=age/ttl;
+  if(t>=1.){gl_Position=vec4(2.,2.,2.,1.);return;}
+  float push=(1.-exp(-1.15*age))/1.15,grow=1.-exp(-.92*age);
+  float width=(1.5+power*3.1)*(.36+.86*grow+.34*t)*(.72+.5*a);
+  p+=(impulse+dir*(1.2+3.1*b)*power)*push;
+  p.xz+=windState.xy*(age-push)*.5+vec2(sin(age*.7+theta),cos(age*.6+theta))*.35*grow;
+  p.y+=width*(.3+.42*b)+grow*power*(.8+2.3*c)+age*.16;
+  spin=theta+age*(.13-.26*c);
+  extent=vec2(width,width*(.78+.2*a));
+  float near=smoothstep(.6,2.5+width*.7,dot(p-eye,aim));
+  vec3 color=mix(vec3(.47,.43,.375),base,.24)*(.86+.22*b);
+  tone=vec4(color,smoothstep(0.,.35,age)*(1.-smoothstep(.34,1.,t))*(.34+.3*min(power,1.1))*near);
+  life=vec2(age,c);
+ }else if((ink.y&524288u)!=0u){
   // Fire. Smoke, radiance, flames and embers are born at one point.
   // Exponential drag lets the hot base follow a moving engine, leaving
   // a slower turbulent wake which gradually catches the prevailing wind.
@@ -155,8 +175,7 @@ void main(){
   if(mortar)color=mix(color,vec3(.47,.407,.322),.37);
   if(soot)color=mix(color,base,.65);
   float close=smoothstep(.4,2.2+size*.45,dot(p-eye,aim));
-  color*=skyLight()+.22*sunlight()*max(0.,dot(sun,-aim));
-  tone=vec4(color,(low?.18:.27)*fade*(.26+power)*(roller?1.91:pane?.25:soot?1.27:1.)*close);
+  tone=vec4(color,(low?.2:.3)*fade*(.26+power)*(roller?1.91:pane?.25:soot?1.27:1.)*close);
   if(mortar)tone.a*=roller?.84:.68;
  }else{
   bool paper=kind==7u&&j%5==0;
@@ -179,28 +198,28 @@ void main(){
    p.y+=.08+power*t*(3.75-1.83*t)+.18*sin(t*8.+theta);
    p.xz+=.23*vec2(cos(t*6.+theta),sin(t*4.2+theta));size=.079+.061*a;
   }
-  spin=theta+age*(13.+26.*b);
-  extent=vec2(size,size*((kind==6u||kind==5u)?.16+.22*c:.32+.47*c));
-  float spark=pow(max(0.,cos(spin*1.36)),15.);
-  vec3 tint=style==2?mix(vec3(.114,.257,.335),(kind==5u?vec3(3.12,3.61,3.92):vec3(3.38,2.24,1.41)),spark):base*(.52+.81*b);
-  tone=vec4(tint*mix(skyLight(),vec3(1.),style==2?spark:0.),1.-smoothstep(.44,1.22,age));
+  spin=0.;
+  extent=vec2(size*1.12);
+  // A small solid piece, turning over as it flies. The fragment stage
+  // finds which of its faces is seen and lights that one.
+  life=vec2(age*(5.+11.*b)+theta,c);
+  tone=vec4(kind==5u?vec3(.2,.31,.35):base*(.7+.5*b),1.-smoothstep(.86,1.22,age));
   if(pane){
-   // Thin slivers rotate edge-on and catch direct sunlight briefly.
-   extent*=vec2(1.05+.82*c,.12+.83*abs(cos(spin)));
-   tone.a*=.38+.61*abs(cos(spin));
-   tone.rgb+=sunlight()*spark*1.12;
+   extent*=1.15+.5*c;tone.a*=.74;
   }
   if(kind==4u&&j%5==0){
    // A grinding metal contact throws a few brief incandescent streaks.
    float hot=1.-smoothstep(.04,.43,age);
-   spin=atan(dot(launch,camY)+y-9.81*t,dot(launch,camX)+.0001);
-   extent*=vec2(1.+(1.79+pressure*2.)*hot,.54);
-   tone.rgb+=hot*vec3(4.12,1.88,.43);
+   if(hot<=.01){gl_Position=vec4(2.,2.,2.,1.);return;}
+   style=7;spin=atan(dot(launch,camY)+y-9.81*t,dot(launch,camX)+.0001);
+   extent=size*vec2(.6+(1.3+pressure*1.6)*hot,.16);
+   tone=vec4(vec3(5.2,2.3,.5),hot);
   }
   if(paper){spin=theta+t*4.3;extent=vec2(size,size*(.17+.65*abs(sin(theta+5.*t))));tone=vec4(.94,.88,.78,1.-smoothstep(1.5,2.26,age));style=3;}
  }
  if(tone.w<.002){gl_Position=vec4(2.,2.,2.,1.);return;}
- vec2 offset=mat2(cos(spin),sin(spin),-sin(spin),cos(spin))*(extent*uv);
+ turned=vec2(cos(spin),sin(spin));
+ vec2 offset=mat2(turned.x,turned.y,-turned.y,turned.x)*(extent*uv);
  gl_Position=camera(p+camX*offset.x+camY*offset.y);
 }
 )LONDON";
@@ -218,7 +237,15 @@ in vec2 uv;
 flat in vec4 tone;
 flat in vec2 life;
 flat in int style;
+flat in vec2 turned;
 out vec4 outColour;
+// How a round puff takes the light: bright towards the sun, shaded beneath.
+vec3 puffLight(vec2 q,float rough){
+ vec2 v=vec2(turned.x*q.x-turned.y*q.y,turned.y*q.x+turned.x*q.y);
+ vec3 n=normalize(camX*v.x+camY*v.y-aim*(.35+.75*sqrt(max(0.,1.-dot(v,v))))+vec3(0.,rough,0.));
+ float lit=clamp(dot(n,sun)*.62+.38,0.,1.);
+ return skyLight()*(.62+.3*n.y)+sunlight()*(.05+.34*lit*lit);
+}
 void main(){
  float opacity=tone.a;vec3 color=tone.rgb;
  if(style==4){
@@ -252,15 +279,36 @@ void main(){
   opacity*=1.-smoothstep(.27,1.,dot(uv,uv));
  }else if(style==0){
   float edge=1.-dot(uv,uv);
-  if(edge<=0.)discard;
+  if(edge<=.01)discard;
   vec2 p=uv*2.65+life.y*24.+life.x*vec2(.38,-.51);
   float f=.59*dustNoise(p)+.29*dustNoise(p*3.4)+.12*dustNoise(p*8.3-life.x);
-  edge=max(0.,edge-.29+.55*f);
-  opacity*=min(1.,edge*edge)*smoothstep(.13,.71,f);
-  color*=.68+.44*f+.16*uv.y;
+  // Eaten away from the rim inward by its own swirls, never a clean disc.
+  float body=edge*1.25+1.5*(f-.56);
+  opacity*=smoothstep(.04,.95,body)*smoothstep(0.,.3,edge);
+  color*=puffLight(uv*.94,(f-.5)*1.7)*(.7+.55*f);
+ }else if(style==8){
+  float edge=1.-dot(uv,uv);
+  if(edge<=.01)discard;
+  vec2 p=uv*1.9+life.y*57.+life.x*vec2(.05,-.09);
+  float w=dustNoise(p*.7+life.x*.06);p+=vec2(w,-w)*.8;
+  float f=.5*dustNoise(p)+.29*dustNoise(p*2.3+3.1)+.14*dustNoise(p*5.1)+.07*dustNoise(p*11.);
+  float body=edge*1.2+1.75*(f-.6);
+  opacity*=smoothstep(.0,1.05,body)*smoothstep(0.,.36,edge);
+  color*=puffLight(uv*.95,(f-.5)*2.6)*(.6+.72*f);
  }else if(style!=3){
-  if(abs(uv.x-(life.y-.5)*uv.y)+abs(uv.y)>.98)discard;
-  color*=.74+.47*step(.11*uv.x,uv.y);
+  // One ray through a box that has turned by two angles.
+  float c1=cos(life.x),s1=sin(life.x),q2=life.x*.61+life.y*19.,c2=cos(q2),s2=sin(q2);
+  mat3 r=mat3(c1,s1,0.,-s1*c2,c1*c2,s2,s1*s2,-c1*s2,c2);
+  vec3 h=style==2?vec3(.78,.5,.05):vec3(.62,.34+.2*life.y,.3+.22*fract(life.y*7.3));
+  vec3 o=vec3(uv,2.)*r,d=vec3(0.,0.,-1.)*r;
+  d=mix(d,vec3(.0001),lessThan(abs(d),vec3(.0001)));
+  vec3 k1=(-h*sign(d)-o)/d,k2=(h*sign(d)-o)/d;
+  float near=max(max(k1.x,k1.y),k1.z);
+  if(near>min(min(k2.x,k2.y),k2.z))discard;
+  vec3 n=r*(-sign(d)*step(k1.yzx,k1.xyz)*step(k1.zxy,k1.xyz));
+  n=normalize(camX*n.x+camY*n.y-aim*n.z);
+  color*=skyLight()*(.66+.34*n.y)+sunlight()*(.62*max(0.,dot(n,sun)));
+  if(style==2)color+=sunlight()*1.7*pow(max(0.,dot(reflect(aim,n),sun)),18.)+skyLight()*.18;
  }else{
   color*=skyLight()*(.82+.17*sin(life.x*7.+2.1*uv.y));
  }

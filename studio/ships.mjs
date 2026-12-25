@@ -11,7 +11,7 @@ export const ships={
  'Harbour tug':{long:19,wide:7.1,high:6.8,speed:5},'Freight barge':{long:44,wide:10.6,high:7.2,speed:4},'Cruise liner':{long:142,wide:24.2,high:29.2,speed:6},'Cargo ship':{long:120,wide:20.1,high:20.2,speed:5.5},'Fishing trawler':{long:28,wide:7.5,high:8.6,speed:5},'Ocean liner':{long:142,wide:24.2,high:29.2,speed:7}
 }
 // Ships drawn in Studio (shipdesigns.mjs). The file says which of them it carries.
-Object.assign(ships,{'Grand liner':{long:196,wide:31,high:41,speed:6,drawn:true,draft:7}})
+Object.assign(ships,{'Grand liner':{long:196,wide:31,high:41,speed:6,drawn:true,draft:7},'Container ship':{long:180,wide:29,high:34,speed:5,drawn:true,draft:6.6},'Trawler':{long:26,wide:7.8,high:11.2,speed:4,drawn:true,draft:3.2},'Motor boat':{long:9.6,wide:3.3,high:4.4,speed:6,drawn:true,draft:.8},'River ferry':{long:30,wide:7.6,high:6.6,speed:7,drawn:true,draft:1.5},'Red trawler':{long:26,wide:7.8,high:11.2,speed:4,drawn:true,draft:3.2},'Teal motor boat':{long:9.6,wide:3.3,high:4.4,speed:6,drawn:true,draft:.8}})
 export const shipNames=Object.keys(ships)
 const builtIn=10
 export function shipTable(map,water){
@@ -32,4 +32,20 @@ export function shipTable(map,water){
   routes.push({first,count:n+1,length:l});list.push({vessel:number(s.kind),route:routes.length-1,offset:(s.start??0)%1*l,speed:s.speed??k.speed,x:soft[0][0],z:soft[0][1],dx:1,dz:0})
  }
  return {ships:list,routes,points,drawn}
+}
+// Ships that could ever meet: those sharing a course too closely spaced, and
+// those whose courses, or moorings, come within reach of one another.
+export function shipClashes(table){
+ const kind=v=>v<builtIn?shipNames[v]:table.drawn[v-builtIn],size=s=>ships[kind(s.vessel)],out=[],same=new Map()
+ const path=s=>{if(s.route<0){const k=size(s),n=Math.ceil(k.long/3),l=[];for(let i=0;i<=n;i++){const d=(i/n-.5)*(k.long-k.wide);l.push([s.x+s.dx*d,s.z+s.dz*d])}return l}const r=table.routes[s.route];return table.points.slice(r.first,r.first+r.count).map(p=>[p[0],p[2]])}
+ const names=(a,b,why)=>out.push(`${kind(a.vessel)} and ${kind(b.vessel)} ${why}`),paths=table.ships.map(path)
+ const key=i=>{const s=table.ships[i];return s.route<0?'at '+i:s.speed+':'+paths[i].map(p=>p[0].toFixed(1)+','+p[1].toFixed(1)).join(' ')},keys=table.ships.map((_,i)=>key(i))
+ for(let i=0;i<table.ships.length;i++)for(let j=i+1;j<table.ships.length;j++){
+  const a=table.ships[i],b=table.ships[j],A=size(a),B=size(b)
+  if(keys[i]===keys[j]){const L=table.routes[a.route].length,d=Math.abs(a.offset-b.offset)%L;if(Math.min(d,L-d)<(A.long+B.long)/2+12)names(a,b,'sail inside one another');continue}
+  const reach=(A.wide+B.wide)/2+1,cells=new Map();for(const p of paths[i])cells.set(Math.floor(p[0]/reach)+','+Math.floor(p[1]/reach),[...cells.get(Math.floor(p[0]/reach)+','+Math.floor(p[1]/reach))??[],p])
+  const hit=paths[j].find(p=>{const x=Math.floor(p[0]/reach),z=Math.floor(p[1]/reach);for(let u=-1;u<2;u++)for(let v=-1;v<2;v++)for(const q of cells.get((x+u)+','+(z+v))??[])if(hyp(q[0]-p[0],q[1]-p[1])<reach)return true})
+  if(hit)names(a,b,`can run into each other at ${Math.round(hit[0])}, ${Math.round(hit[1])}`)
+ }
+ return out
 }

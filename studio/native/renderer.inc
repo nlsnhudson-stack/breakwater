@@ -2045,6 +2045,22 @@ float luma(vec3 c){return dot(c,vec3(.265,.66,.075));}
 #include "edge_resolve.inc"
 R"LONDON(
 float surface(vec2 p){return nearZ/max(.000001,textureLod(zBuffer,p,0.).r);}
+// Contact darkening is worked out from what is solid. Where a cloud of dust
+// stands in front of it, none may show through.
+layout(location=40) uniform uint cloudCount;
+layout(location=41) uniform vec3 cloudAt[16];
+layout(location=57) uniform vec3 cloudShape[16];
+float throughDust(float z){
+ if(cloudCount==0u)return 1.;
+ vec3 way=vec3((coord*2.-1.)*vec2(tanX,tanY),1.);
+ float far=z*length(way),clear=1.;way=normalize(way);
+ for(uint i=0u;i<cloudCount;i++){
+  float along=dot(cloudAt[i],way),r=cloudShape[i].x;
+  float miss=length(cloudAt[i]-way*along)/r,front=smoothstep(-.7*r,.5*r,far-along);
+  clear*=1.-front*cloudShape[i].y*(1.-smoothstep(.45,1.1,miss));
+ }
+ return clear;
+}
 float crease(float z,float scale,vec2 offset){
  float a=z-surface(coord+offset),b=z-surface(coord-offset);
  // Opposite taps cancel a slope. Reject the long silhouette of a distant
@@ -2157,7 +2173,7 @@ void main(){
   occ+=.65*crease(z,scale*.46,a*vec2(.178,.107));
   occ+=.65*crease(z,scale*.46,a*vec2(-.107,.178));
   // A second, smaller contact radius anchors feet, kerbs and loose glass.
-  float ao=clamp(occ*.106*(1.-smoothstep(74.,185.,z)),0.,.46);
+  float ao=clamp(occ*.106*(1.-smoothstep(74.,185.,z)),0.,.46)*throughDust(z);
   c*=1.-ao*vec3(1.04,1.,.93);
  }
  if(londonFilm!=0u){
@@ -2811,7 +2827,7 @@ static void impacts(Puff* next,int n,float clock){
  int accept=n<CAP?n:CAP;
  for(int i=0;i<used;i++){
   Burst& b=history[i];
-  if(clock-b.birth<(streetMode?4.62f:2.98f)){
+  if(clock-b.birth<(b.mat&1048576u?9.4f:streetMode?4.62f:2.98f)){
    if(i!=kept)history[kept]=b;
    ++kept;
   }
@@ -2824,21 +2840,23 @@ static void impacts(Puff* next,int n,float clock){
  used=kept;
  for(int i=n-accept;i<n;i++){
   const Puff& p=next[i];
-  history[used++]={p.p,clamp(p.strength,.1f,1.f),p.rgb,p.mat,clock,float((++seed)&8191),p.velocity};
+  history[used++]={p.p,clamp(p.strength,.1f,p.mat&1048576u?3.4f:1.f),p.rgb,p.mat,clock,float((++seed)&8191),p.velocity};
  }
 }
+static V dustAt[16],dustShape[16];static int dustN;
 // Coarse per-eye culling on the CPU. The view-independent event ring is
 // retained for the other camera. Expired chips cost only two dust quads.
 static void renderBursts(Camera cam,float t){
- static Burst plumes[CAP];
- int fires=0;
+ static Burst plumes[CAP],great[240];
+ int fires=0,clouds=0;
  int live=0,smoke=0;activeFlakes=0;
  float tx=cam.aspect*cam.tanHalfY,ty=cam.tanHalfY;
  for(int i=0;i<used;i++){
   const Burst& b=history[i];V delta=b.p-cam.eye;
-  float z=dot(cam.dir,delta),pad=15.f+11.f*b.strength;
+  float z=dot(cam.dir,delta),pad=(b.mat&1048576u?24.f:15.f)+11.f*b.strength;
   if(z<-pad||ab(dot(delta,cam.right))>tx*z+pad*(1.f+tx)||ab(dot(delta,cam.up))>ty*z+pad*(1.f+ty))continue;
   float age=t-b.birth;
+  if(b.mat&1048576u){if(clouds<240)great[clouds++]=b;continue;}
   if(b.mat&524288u){
    // 1 smoke billow + glow + 10 hot tongues + 10 independent sparks.
    // Skip expired fire geometry, allowing the smoke to finish dissipating.
@@ -2853,11 +2871,27 @@ static void renderBursts(Camera cam,float t){
    activeFlakes+=age<=1.22f?48:9;
   }else if(age<1.22f+3.4f*b.strength)seen[CAP-1-smoke++]=b; // dust lingers to mask falling chunks/rubble swap
  }
- visibleBursts=live+smoke+fires;
+ visibleBursts=live+smoke+fires+clouds;
+ dustN=0;
+ for(int i=0;i<clouds;i++){
+  const Burst& b=great[i];const float age=t-b.birth,w=b.strength,whole=(4.6f+3.6f*mn(w,1.15f))*.95f;if(age<.12f||age>whole)continue;
+  const float push=(1-__builtin_expf(-1.15f*age))/1.15f,grow=1-__builtin_expf(-.92f*age),width=(1.5f+w*3.1f)*(.36f+.86f*grow+.34f*age/whole);
+  const V d=b.p+b.velocity*push+V{0,width*.5f+grow*w*1.9f+age*.16f,0}-cam.eye;
+  const float z=dot(d,cam.dir);if(z<-width*2)continue;
+  const V shape{width*1.3f+2.6f*w*push,mn(.94f,age*2.4f)*(1-clamp((age/whole-.5f)/.5f,0,1)),0};
+  // The sixteen that hide the most of the view.
+  const float worth=shape.x*shape.y/mx(6.f,z);int slot=dustN;
+  if(dustN==16){slot=0;for(int q=1;q<16;q++)if(dustShape[q].z<dustShape[slot].z)slot=q;if(dustShape[slot].z>=worth)continue;}else ++dustN;
+  dustAt[slot]={dot(d,cam.right),dot(d,cam.up),z};dustShape[slot]={shape.x,shape.y,worth};
+ }
  if(!visibleBursts)return;
  ActiveTexture(T0+10);BindTexture(TEX,lattice);ActiveTexture(T0);
  Enable(BLEND);BlendFunc(0x0302,0x0303);BindVertexArray(effectVao);
  BindBuffer(ARRAY,effectStream);UseProgram(effectProgram);
+ if(clouds){
+  BufferData(ARRAY,sizeof(Burst)*size_t(clouds),great,STREAM);
+  DrawArraysInstanced(TRIS,0,30,clouds);
+ }
  if(smoke){
   BufferData(ARRAY,sizeof(Burst)*size_t(smoke),seen+CAP-smoke,STREAM);
   DrawArraysInstanced(TRIS,0,12,smoke);
@@ -3182,6 +3216,7 @@ void frame(Camera cam,int width,int height,Draw*list,int count,Puff*events,int n
 #ifdef LONDON_PLUS
  Uniform1f(32,Live::Swim::depthForView(viewLeft?1:0,cam.eye));
 #endif
+ Uniform1ui(40,U(dustN));for(int i=0;i<dustN;i++){Uniform3f(41+i,dustAt[i].x,dustAt[i].y,dustAt[i].z);Uniform3f(57+i,dustShape[i].x,dustShape[i].y,0);}
  Uniform1ui(31,film?1u:0u);DrawArrays(TRIS,0,3);
  // Return to compatibility conventions for the owner's HUD and capture.
  UseProgram(0);BindVertexArray(0);BindBuffer(ARRAY,0);BindBufferBase(UBO,0,0);

@@ -4,7 +4,7 @@ namespace ShipQA {
 namespace M=Live::Marine;
 static void say(int j,const char* when){
  auto& b=M::fleet.boats[j];auto& d=b.damage;const int t=M::type(j);
- logline("SHIP %d %s %s down=%.2f trim=%.4f list=%.4f flood=%.2f holds=%.2f/%.2f/%.2f/%.2f/%.2f/%.2f cuts=%d parted=%d gone=%d y=%.2f",j,M::names[t],when,d.down,d.trim,d.list,
+ logline("SHIP %d %s %s depth=%.2f sinking=%.2f trim=%.4f list=%.4f flood=%.2f holds=%.2f/%.2f/%.2f/%.2f/%.2f/%.2f cuts=%d parted=%d gone=%d y=%.2f",j,M::names[t],when,d.depth,d.down,d.trim,d.list,
   Actors::Hull::flood(d,t),d.water[0],d.water[1],d.water[2],d.water[3],d.water[4],d.water[5],int(d.count),int(Actors::Hull::parted(d)),int(d.gone),b.m.p.y);
 }
 // How far apart the water stands on two sides of an opening it can pass freely,
@@ -46,14 +46,21 @@ static void all(){
  BellQA::mapStart();const bool pictures=opt("--pictures");
  for(int j=0;j<M::total();j++){
   const int v=M::vessel(j);if(!M::Kit::own(v))continue;
+  // One of each kind is enough where a map has many.
+  bool had=false;for(int k=0;k<j;k++)had|=M::vessel(k)==v;if(had||(opt("--afloat")&&World::ships[j].route<0))continue;
   auto& b=M::fleet.boats[j];auto& s=M::Kit::design(v);const float L=s.head->half;
   user.mode=0;user.eye=b.m.p+V{0,L*.3f+4,L*1.4f};
   double t=now();auto& skin=Actors::Hull::skin(b.damage,v);logline("SHIP SKIN %d leaks=%d first=%.1f ms",j,skin.leaks,1000*(now()-t));
-  M::sync(simTick);b.freeHull=1;run(600);say(j,"afloat");people(j);
+  M::sync(simTick);b.freeHull=1;b.m.speed=b.m.sway=b.m.yaw=0;run(600);say(j,"afloat");people(j);
   BellQA::check(ab(b.damage.list)<.02f&&ab(b.damage.trim)<.02f&&ab(b.damage.down)<.35f,"A new ship floats level at its waterline");
+  if(opt("--afloat")){
+   // Left lying in its own fairway, it is not run down by the rest.
+   run(60*150);say(j,"left");BellQA::check(!b.damage.count,"Other ships wait for one that lies in their way");continue;
+  }
   // Three holes along one side, below the water.
-  const V hits[]={{-L*.5f,-1.5f,0},{0,-1.5f,0},{L*.45f,-1.5f,0}};
-  for(int k=0;k<3;k++){V q=hits[k];q.z=s.breadth(q.x,q.y);t=now();const bool hit=M::cut(j,q,clamp(L*.03f,.5f,3.f));logline("SHIP HOLE %d %d hit=%d %.1f ms",j,k,int(hit),1000*(now()-t));t=now();Actors::Hull::skin(b.damage,v);logline("SHIP RESKIN %.1f ms",1000*(now()-t));}
+  const float deep=-mn(1.5f,M::Helm::hulls[M::type(j)].draft*.45f);
+  const V hits[]={{-L*.5f,deep,0},{0,deep,0},{L*.45f,deep,0}};
+  for(int k=0;k<3;k++){V q=hits[k];q.z=s.breadth(q.x,q.y);t=now();const bool hit=M::cut(j,q,clamp(L*.03f,.5f,3.f));BellQA::check(hit,"A new ship can be holed below the water");logline("SHIP HOLE %d %d hit=%d %.1f ms",j,k,int(hit),1000*(now()-t));t=now();Actors::Hull::skin(b.damage,v);logline("SHIP RESKIN %.1f ms",1000*(now()-t));}
   char name[40];if(pictures){for(int k=0;k<4;k++)tick();sprintf(name,"ship%d-0",j);shot(j,name,1,.35f,1);}
   for(int k=1;k<=32;k++){watch=j;gap=jump=0;run(900);watch=-1;logline("SHIP LEVELS gap=%.3f at %d jump=%.3f at %d",gap,gapAt,jump,jumpAt);char when[24];sprintf(when,"after %d s",k*15);say(j,when);people(j);if(pictures&&(k==2||k==5||k==10||k==20||k==30)){sprintf(name,"ship%d-%d",j,k);shot(j,name,1,.35f,1);}if(pictures&&(k==9||k==13||k==17)){sprintf(name,"in%d-%d",j,k);indoors(j,name);}if(pictures&&L>90&&k==1){aboard(j,"run-hall",{-47.5f,6.7f,6.6f},{-43,6.2f,0});aboard(j,"run-atrium",{-6,6.9f,2.6f},{6,5.6f,-1});aboard(j,"run-boats",{-40.5f,10.4f,12.9f},{-70,9,11.8f});}if(pictures&&L>90&&(k==4||k==14)){aboard(j,k==4?"run-deck4":"run-deck14",{-14,24.2f,5.6f},{-40,21.6f,8.6f});}if(b.damage.gone){if(pictures){sprintf(name,"sea%d",j);shot(j,name,.3f,.09f,1);}break;}}
  }

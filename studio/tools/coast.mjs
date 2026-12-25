@@ -10,6 +10,8 @@ export function water(m){
  addWater(m,'River',course.map(([x,z,w])=>({x,z,w,edge:z>-1000&&z<1500?'Wall':'Bank'})))
  addWater(m,'Sea',[{x:-4400,z:2700},{x:-3500,z:2640},{x:-2600,z:2700},{x:-1960,z:2560,edge:'Wall'},{x:-690,z:2560},{x:-300,z:2600},{x:500,z:2690},{x:1400,z:2610,edge:'Beach'},{x:1900,z:2650},{x:2500,z:2660},{x:3100,z:2640},{x:3600,z:2660},{x:4400,z:2720},{x:4400,z:4600},{x:-4400,z:4600}])
  addWater(m,'Dock',[{x:-1240,z:2400,edge:'Wall'},{x:-1060,z:2400,edge:'Wall'},{x:-1060,z:2580,edge:'Wall'},{x:-1240,z:2580,edge:'Wall'}],{deep:7})
+ // The sea bed falls away offshore: room for the largest ship to go right under.
+ addWater(m,'Deep',[{x:-4300,z:2940},{x:4300,z:2960},{x:4300,z:4560},{x:-4300,z:4560}],{deep:45})
 }
 export const portLand=[[-1980,2140],[-1500,2160],[-1200,2150],[-640,2140],[-620,2620],[-1980,2620]],beachLand=[[1360,2480],[3700,2480],[3700,2720],[1360,2720]]
 export function port(m,{ring,coast}){
@@ -19,7 +21,7 @@ export function port(m,{ring,coast}){
  road('Street','Albert Dock',[-1262,2336],[-1262,2540]);road('Street','Marine Parade',[-1010,2336],[-1010,2540])
  // ---- Container terminal
  rect('Yard',-1955,2341,-690,2557.5,{name:'Docks'});rect('Yard',-1955,2341,-1262,2557.5,{name:'Container terminal'})
- for(const x of [-1830,-1770,-1705,-1640])house('Dock crane',x,2557,0,{seed:Math.abs(x)%17});for(let i=0;i<48;i++)for(let k=0;k<6;k++)if((i%8)!==7&&h(i*9+k)>.06)thing('Container stack',-1938+i*13.4,2420+k*18,0,{seed:1+Math.floor(h(i*5+k,3)*12),rows:4,high:4})
+ for(const x of [-1830,-1770,-1705,-1640,-1575,-1500])house('Dock crane',x,2557,0,{seed:Math.abs(x)%17});for(let i=0;i<48;i++)for(let k=0;k<6;k++)if((i%8)!==7&&h(i*9+k)>.06)thing('Container stack',-1938+i*13.4,2420+k*18,0,{seed:1+Math.floor(h(i*5+k,3)*12),rows:4,high:4})
  house('Transit shed',-1905,2347,2,{title:'Port Freight'});house('Transit shed',-1868,2347,2,{title:'Albion Cargo'});house('Transit shed',-1831,2347,2,{title:'North Sea Lines'});house('Transit shed',-1700,2347,2,{title:'Orion Shipping'});house('Transit shed',-1663,2347,2,{title:'Customs'});house('Office block',-1755,2347,2,{title:'Port Office',floors:5,ends:'Both'})
  house('Transit shed',-1480,2347,2,{title:'Meridian'});house('Transit shed',-1443,2347,2,{title:'Atlas Freight'});house('Transit shed',-1406,2347,2,{title:'Harbour Stores'});rect('Car park',-1575,2349,-1515,2395,{name:'Port car park'})
  for(let x=-1930;x<-1280;x+=22)thing('Mooring bollard',x,2558.6);for(let x=-1920;x<-1280;x+=80){thing('Dock light',x,2534,0,{h:20});thing('Dock light',x,2409,0,{h:20})}for(let i=0;i<14;i++){thing('Forklift',-1920+i*45+h(i)*12,2531+h(i,2)*6,Math.floor(h(i,4)*4));thing('Loaded pallets',-1900+i*45+h(i,5)*10,2398+h(i,6)*6,0,{seed:1+i%5})}
@@ -50,10 +52,19 @@ export function ships(m){
  const line=waterOf(m).list.find(v=>v.w.kind==='River').w.line,near=i=>line.reduce((b,p,k)=>Math.hypot(p.x-course[i][0],p.z-course[i][1])<Math.hypot(line[b].x-course[i][0],line[b].z-course[i][1])?k:b,0)
  // Down the middle of the river, between two points of its course.
  const along=(a,b)=>line.slice(near(a),near(b)+1).filter((p,i,l)=>i%3===0||i===l.length-1).map(p=>({x:+p.x.toFixed(1),z:+p.z.toFixed(1)})),at=z=>course.findIndex(p=>p[1]===z)
- addShip(m,'Cargo ship',[{x:-1735,z:2572}],{turn:0});addShip(m,'Cargo ship',[{x:-1560,z:2572}],{turn:180});addShip(m,'Cruise liner',[{x:-905,z:2574}],{turn:0});addShip(m,'Fishing trawler',[{x:-1010,z:2565}],{turn:0});addShip(m,'Harbour tug',[{x:-770,z:2565}],{turn:0});addShip(m,'Harbour tug',[{x:-745,z:2565}],{turn:0})
- addShip(m,'Cargo ship',[{x:-3000,z:3150},{x:-1000,z:3000},{x:1500,z:3150},{x:3300,z:3300}]);addShip(m,'Ocean liner',[{x:3000,z:3700},{x:0,z:3500},{x:-3200,z:3750}]);addShip(m,'Cruise liner',[{x:-2800,z:2950},{x:-600,z:2860},{x:2600,z:2900}],{start:900})
- for(const [i,s] of [[0,0],[1,900],[2,2100]].entries())addShip(m,'Fishing trawler',[{x:-1500+i*900,z:2850+i*60},{x:300+i*500,z:3000+i*90},{x:2300,z:2850+i*130}],{start:s[1]})
- const top=at(-1355),city=at(-430),mouth=at(2400);addShip(m,'River clipper',along(top,mouth));addShip(m,'River clipper',along(top,mouth),{start:1800});addShip(m,'River clipper',along(city,mouth),{start:900});addShip(m,'Tour boat',along(city,at(1700)));addShip(m,'Tour boat',along(top,at(960)),{start:1200})
- addShip(m,'Freight barge',along(top,mouth),{start:700});addShip(m,'Freight barge',along(top,mouth),{start:2900});addShip(m,'Harbour tug',along(at(1200),mouth),{start:300});addShip(m,'Motor cruiser',along(at(-3950),top));addShip(m,'Motor cruiser',along(at(-3060),at(-600)),{start:800});addShip(m,'Open launch',along(at(-3400),at(-2200)));addShip(m,'Motor cruiser',along(at(-430),at(1900)),{start:500})
+ const lie=(kind,x,z,turn=0)=>addShip(m,kind,[{x,z}],{turn}),sail=(kind,pts,start=0,more={})=>addShip(m,kind,pts,{...start?{start}:{},...more})
+ // In port: box ships under the cranes, the liner at the terminal, the fishing fleet and the marina.
+ lie('Container ship',-1735,2573.8);lie('Container ship',-1530,2573.8,180);lie('Grand liner',-905,2574.8);lie('Red trawler',-1029,2564.5);lie('Trawler',-772,2564.5);lie('Red trawler',-738,2564.5,180)
+ for(const [i,z] of [2444,2474,2504,2534].entries()){lie(i%2?'Motor boat':'Teal motor boat',-1207,z,90);lie(i%2?'Teal motor boat':'Motor boat',-1093,z,270)}
+ // Out at sea.
+ sail('Container ship',[{x:-3000,z:3250},{x:-1000,z:3120},{x:1500,z:3250},{x:3300,z:3400}]);sail('Grand liner',[{x:3000,z:3800},{x:0,z:3620},{x:-3200,z:3850}])
+ // Everything keeps to water of its own, side by side, so nothing is ever run down.
+ for(let i=0;i<3;i++)sail(i%2?'Red trawler':'Trawler',[{x:-1500+i*300,z:2872+i*62},{x:300,z:2892+i*62},{x:2300,z:2866+i*62}],i*.3)
+ for(let i=0;i<4;i++)sail(i%2?'Teal motor boat':'Motor boat',[{x:-400+i*140,z:2742+i*24},{x:900,z:2750+i*24},{x:1900+i*120,z:2742+i*24}],i*.23)
+ // Up and down the river. Ferries and small boats follow one another round one
+ // course at one speed, evenly spaced; above the ferries' top landing the small boats have it to themselves.
+ const top=at(-1355),mouth=at(2400),one={aside:11,speed:7}
+ for(let i=0;i<4;i++){sail('River ferry',along(top,mouth),i*.25,one);sail(i%2?'Teal motor boat':'Motor boat',along(top,mouth),i*.25+[.1,.14,.09,.16][i],one)}
+ for(let i=0;i<3;i++)sail(i%2?'Teal motor boat':'Motor boat',along(at(-3950),at(-2200)),i*.35,one)
 }
 export {addBridge}

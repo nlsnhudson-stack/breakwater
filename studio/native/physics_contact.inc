@@ -446,7 +446,12 @@ void tick(float dt){
  parallel(count,64,advance);indexBodies();Dense06::prepare();parallel(count,12,solve);
 #endif
  const int load=StreetBreak::active?0:moving>12000?2:moving>3600?1:0;
- int dust=0,plumes=0;
+ int dust=0,plumes=0,trails=0;
+ // On a map one great cloud stands for what lands and what comes down, and only
+ // a fair sample of the pieces raise a puff of their own.
+ static float landed,falling;static V landAt[3],landFrom[3],fallAt[2],fallBy[2];
+ const float share=mapMode&&count>260?260.f/count:1.f;
+ auto sampled=[&](int i,U salt){return share>=1||noise(U(i)*173u+U(frame)*37u+salt)<share;};
  #ifdef STREET_KIT
  int hardRow=-1;V hardPoint{};float hardEnergy=1200.f;
  #endif
@@ -460,7 +465,9 @@ void tick(float dt){
     if(b.owner>=70000)StreetBreak::partSeam(b);
     #endif
     StreetBreak::signal(StreetBreak::Descending,b.p,b.material,clamp(-b.v.y*.047f+b.mass*.28f,.11f,.97f),b.v);
-    if((frame+i*3)%11==0){
+    if(mapMode){const float w=b.mass*-b.v.y;falling+=w;for(int q=0;q<2;q++)if(noise(U(i)*61u+U(frame)*29u+q*7u)*falling<w){fallAt[q]=b.p;fallBy[q]=b.v;}}
+    if((frame+i*3)%11==0&&trails<16&&sampled(i,3)){
+     ++trails;
      puff({b.p,.22f+.19f*noise(i),boxes[b.base].rgb,PuffVisualOnly|262144u|U(b.material),b.v*.59f});
      ++StreetBreak::trail;
     }
@@ -520,7 +527,8 @@ void tick(float dt){
    }
   }else if(a.count&&b.rest>0&&dot(b.v,b.v)<1.f)b.rest--;
   else b.rest=0;
-  if(a.floor&&a.force>9&&b.mass>(local?.42f:1.2f)&&(streetMode||plumes<3)){
+  if(mapMode&&local&&a.floor&&a.force>5){const float w=b.mass*a.force;landed+=w;for(int q=0;q<3;q++)if(noise(U(i)*31u+U(frame)*17u+q*5u)*landed<w){landAt[q]=a.impact;landFrom[q]=b.group>=0&&b.group<fronts.n?fronts[b.group].pivot:b.p-b.v;}}
+  if(a.floor&&a.force>9&&b.mass>(local?.42f:1.2f)&&(mapMode?plumes<6&&sampled(i,1):streetMode||plumes<3)){
    // Pressure rolls out along the ground, following the landing's tangent.
    V sweep=b.v-a.normal*dot(a.normal,b.v);
    if(len(sweep)<1)sweep={noise(i)*2-1,0,noise(i+5)*2-1};
@@ -528,11 +536,28 @@ void tick(float dt){
    puff({a.impact,power,boxes[b.base].rgb,U(b.material)|PuffVisualOnly|131072u|(local?262144u:0u),norm(sweep)*(16*power)});
    ++plumes;
   }
-  if(a.force>5.f&&(streetMode||dust<16-3*load)){
+  if(a.force>5.f&&(mapMode?dust<18&&sampled(i,2):streetMode||dust<16-3*load)){
    const auto& src=boxes[b.base];
    puff({a.impact,mn(1.f,a.force*.056f),src.rgb,(src.flags&255)|PuffVisualOnly|(local?262144u:0u),b.v*.41f+a.normal*mn(8.f,a.force*.24f)});
    if(local)++StreetBreak::contacts;
    dust++;
+  }
+ }
+ if(mapMode){
+  if(frame%5==0){
+   if(landed>9){
+    // A house raises one cloud at a time, a tower three, and larger ones.
+    const float power=clamp(.2f+.05f*__builtin_sqrtf(landed),.24f,3.1f);
+    for(int q=0;q<(power>1.5f?3:power>.85f?2:1);q++){
+     V out{landAt[q].x-landFrom[q].x,0,landAt[q].z-landFrom[q].z};out=norm(out+V{noise(U(frame)+q*3u)*2-1,0,noise(U(frame)+7u+q*3u)*2-1}*mx(1.f,.45f*len(out)));
+     puff({landAt[q]+V{0,.35f,0},power,0x9d9384,PuffVisualOnly|1048576u|3u,out*(3.5f+9.5f*mn(power,1.7f))});
+    }
+   }
+   landed=0;
+  }
+  if(frame%8==3){
+   if(falling>60){const float power=clamp(.12f+.012f*__builtin_sqrtf(falling),.2f,2.2f);for(int q=0;q<(power>1?2:1);q++)puff({fallAt[q],power,0xa79d8c,PuffVisualOnly|1048576u|3u,V{fallBy[q].x*.5f,fallBy[q].y*.34f,fallBy[q].z*.5f}});}
+   falling=0;
   }
  }
  // Wake only after every velocity has committed. Traversal order never

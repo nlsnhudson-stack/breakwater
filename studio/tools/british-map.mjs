@@ -21,7 +21,7 @@ import {specOf,masterOf} from '../masters.mjs'
 import {railway,clearRail} from './railway.mjs'
 import {poles,pylons} from '../wires.mjs'
 import {fashions} from '../facades.mjs'
-import {shipTable} from '../ships.mjs'
+import {shipTable,shipClashes} from '../ships.mjs'
 import {waterOf} from '../water.mjs'
 import {addBridge,joinUp} from '../wayedit.mjs'
 // Where a town stands or will stand. Farmland stops at its edge.
@@ -92,6 +92,6 @@ export function region(){
 if(process.argv[1]?.endsWith('british-map.mjs')){
  const m=region(),n=netOf(m);console.log(m.ways.length,'roads',(n.roads.reduce((a,r)=>a+r.length,0)/1000).toFixed(1)+' km','joins',n.nodes.length,'loose ends',n.ends.map(e=>(e.r.w.name??e.r.w.type)+' '+Math.round(e.x)+','+Math.round(e.z)).join('; '))
  const wrong=new Set();for(const b of [...m.buildings,...m.objects])try{if(!masterOf(b.master))throw Error('no such master');specOf(b)}catch(e){wrong.add(b.master+' '+JSON.stringify(b.own)+': '+e.message)}if(wrong.size){console.log([...wrong].join('\n'));process.exit(1)}
- shipTable(m,waterOf(m)) // stops here if a ship would run aground
+ const meet=shipClashes(shipTable(m,waterOf(m)));if(meet.length)throw Error(meet.join('; ')) // stops here if a ship would run aground, or into another
  if(process.argv[2])fs.writeFileSync(process.argv[2],JSON.stringify(m))
 }

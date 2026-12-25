@@ -68,6 +68,7 @@ struct Fleet {Seat seat;Boat boats[capacity];};
 static Fleet fleet,checkpoint;
 struct SleepState {int ticks,quiet;bool sleeping;float bed;U cuts;};
 static SleepState sleepState[capacity];
+static float late[capacity],held[capacity]; // see giveWay
 // The gone flag retires steering, shipping traffic and wakes. Keep the
 // cut geometry in its final pose for a diver without creating a new hull.
 static bool wreck(int j){
@@ -106,7 +107,10 @@ static void reset(){
  // The non-marine maps borrow London's storage without owning it.
  if(enabled())fleet={};
  stamp=-1;Hull::clear();memset(sleepState,0,sizeof sleepState);
+ for(int j=0;j<capacity;j++)late[j]=held[j]=0;
 }
+// How long a ship has waited for something lying in its way, in ticks, and how
+// far it is slowed down at present. Nobody runs a stopped or sinking boat down.
 // A ship on a Studio map: at its mooring, or somewhere along its round trip.
 static Helm::Motion sailing(int j,int tick){
  const auto& s=World::ships[j];int v=vessel(j);
@@ -116,8 +120,8 @@ static Helm::Motion sailing(int j,int tick){
  // Whole laps are taken off in ticks, so a long session loses no precision.
  const int lap=mx(1,int(r.length/s.speed*60));const float speed=r.length*60/lap;
  auto at=[&](float d){d=Actors::wrap(d,r.length);int i=int(clamp(d/r.length*(n-1),0,float(n-2)));while(i&&p[i].y>d)--i;while(i<n-2&&p[i+1].y<=d)++i;float t=(d-p[i].y)/mx(.001f,p[i+1].y-p[i].y);V q=p[i]+(p[i+1]-p[i])*t;q.y=0;return q;};
- const float d=s.offset+speed*(tick%lap)/60.f;V a=at(d-4),b=at(d+4),c=at(d);const V f=norm(b-a),g=norm(at(d+6)-at(d+2)),h=norm(at(d-2)-at(d-6));
- return {streetOrigin+c+V{0,y,0},f,speed,0,(h.x*g.z-h.z*g.x)*speed/8,phase};
+ const float d=s.offset+speed*(tick%lap-late[j])/60.f;V a=at(d-4),b=at(d+4),c=at(d);const V f=norm(b-a),g=norm(at(d+6)-at(d+2)),h=norm(at(d-2)-at(d-6));
+ return {streetOrigin+c+V{0,y,0},f,speed*(1-held[j]),0,(h.x*g.z-h.z*g.x)*speed*(1-held[j])/8,phase};
 }
 static Helm::Motion scheduled(int j,int tick){
  if(mapMode)return sailing(j,tick);
@@ -137,6 +141,22 @@ static Helm::Motion scheduled(int j,int tick){
  V p=s<leg?V{s-leg*.5f,0,-r}:V{leg*.5f+r*sinf(a),0,-r*cosf(a)};
  V f=s<leg?V{1,0,0}:V{cosf(a),0,sinf(a)};
  return {merseyOrigin+V{k<2?-2250.f:2250.f,-1.19f+.036f*sinf(t*.92f+j),4730}+p*sign,f*sign,speed};
+}
+static void giveWay(){
+ for(int j=0;j<total();j++){
+  auto& a=fleet.boats[j];const auto& s=World::ships[j];if(a.freeHull||s.route<0){held[j]=0;continue;}
+  const float l=Kit::length[type(j)],w=Kit::beam[type(j)];bool stop=false;
+  for(int k=0;k<total()&&!stop;k++){
+   auto& b=fleet.boats[k];if(k==j||wreck(k)||(!b.freeHull&&World::ships[k].route<0))continue;
+   const V d=b.m.p-a.m.p;const float room=l+Kit::length[type(k)]+16+s.speed*4,ahead=dot(d,a.m.dir);if(ahead<=0||ahead>room)continue;
+   // One that sails the other way on its own side is no hindrance.
+   if(!b.freeHull&&dot(a.m.dir,b.m.dir)<.3f)continue;
+   const float across=ab(dot(Helm::right(a.m.dir),d)),turned=ab(dot(Helm::right(a.m.dir),b.m.dir));
+   stop=across<w+Kit::beam[type(k)]+turned*Kit::length[type(k)]+2;
+  }
+  held[j]=clamp(held[j]+(stop?1.f:-1.f)/150,0,1);late[j]+=held[j];
+  const float lap=mx(1.f,float(int(World::routes[s.route].length/s.speed*60)));if(late[j]>lap)late[j]-=lap;
+ }
 }
 static void sync(int tick){
  if(stamp==tick)return;
@@ -498,6 +518,7 @@ static void advance(){
  if(active()&&(user.mode!=0||Flight::active()||watching||len(user.eye-station(pilot()))>1.25f))release();
  Helm::Motion before[capacity];
  for(int j=0;j<total();j++)before[j]=fleet.boats[j].m;
+ if(mapMode)giveWay();
  sync(simTick+1);
  MarineJobs::schedule();
  for(int j=0;j<total();j++){

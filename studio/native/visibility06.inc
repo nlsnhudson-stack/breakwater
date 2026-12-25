@@ -62,12 +62,18 @@ static U rank(int r){
  if(!room&&!street&&!(b.flags&2048)){
   // Every original ground edge, including banks and small islands, cuts the
   // existing dynamic Thames surface. Never replace it with a distant plane.
+  // The bed of a river or the sea is only ever seen from close by.
+  if(mapMode&&!building&&mat==1&&b.p.y+.5f*h< -6.5f)return 75;
   if(!building&&(mat==1||(mat==2&&d>=2.f)||(w>44&&d>1)))return 255;
   if(building){
    float top=b.p.y+.5f*h;
    bool wall=mat==3||mat==5||mat==0||mat==4;
    if((wall&&h>.42f&&w*h>18.f)||(h>8&&w>.45f)||
-      (top>4&&w*d>55&&h>.08f&&mat!=7)||(top>34&&wall&&w*h>4.6f))return 255;
+      (top>4&&w*d>55&&h>.08f&&mat!=7)||(top>34&&wall&&w*h>4.6f)){
+    // A map is many miles across: a house wall goes once it is two or three
+    // pixels in the haze, and a tower stays on the skyline from anywhere.
+    if(mapMode){const float size=__builtin_sqrtf(a*second)*.925f+a*.075f,range=1100.f+330.f*size+(top>34?2500.f:0);if(range<8000)return U(__builtin_sqrtf(range*8.f)+.5f);}
+    return 255;}
   }
  }
  float face=__builtin_sqrtf(a*second);
@@ -205,6 +211,11 @@ static inline bool fullTile(V delta,float radius,float z){
         ab(dot(delta,camera.up))+radius*view.ny<=z*view.ty;
 }
 constexpr int casterBand=4;
+// In a very wide view, things beyond a hundred metres are simplified a little
+// sooner, so there is always room for what moves: ships, cars and people.
+constexpr int roomy=1750000;constexpr float untouched=110;
+static float easing[8]={1,1,1,1,1,1,1,1};
+static float eased(float closest){return closest>untouched?easing[view.channel&7]:1.f;}
 static inline int layer(float dist){
  // Coarse front-to-back order reduces fragments shaded through solid blocks.
  // Unlike a draw limit, crossing these boundaries never retires geometry.
@@ -256,6 +267,7 @@ static void gather(){
    float reachScale=scale;
    if(Stream06::enabled&&closest>420.f&&tile.head<255)reachScale*=.72f;
    if(Stream06::enabled){if(closest<=420.f)++Stream06::detailedTiles;else ++Stream06::silhouetteTiles;}
+   if(mapMode)reachScale*=eased(closest);
    if(closest*closest>reach2[tile.head]*reachScale*reachScale)continue;
    bool caster=closest>76&&!frustum(d,r,depth);
    // Lamps within 30 m light the street whether they are in sight or not.
@@ -293,7 +305,7 @@ static void gather(){
 // eligible at the preceding frame in this view. Stale page bits cannot keep
 // a removed row, a hidden glyph, tree or altered road alive.
 static void selectRows(int from,int end){
- float focal2=view.focal*view.focal;
+ const float whole=view.focal*view.focal;
  int channel=view.channel;B mask=B(1<<channel);
  for(int k=from;k<end;k++){
   Task& t=tasks[k];if(t.cached)continue;const Page& p=pages[t.key];Demand& old=visits[t.key];
@@ -302,6 +314,7 @@ static void selectRows(int from,int end){
   int n=0,at=0;
   float centerDist=len(p.center-camera.eye);
   float nearD=mx(0,centerDist-p.radius);
+  const float ease=mapMode?eased(nearD):1,focal2=whole*ease*ease;
   float lo=nearD*nearD/(focal2*1.16f*1.16f);
   float hi=(centerDist+p.radius)*(centerDist+p.radius)/focal2;
   for(;at<p.n;at++){
@@ -415,12 +428,21 @@ static void submit(int from,int end){
 static double other[6]; // extras, sun and lights, window scan, sending, casting, rest
 static double spent[5]; // choosing pages, rows, merging, copying; frames
 static void resolve(int channel){
- double t0=now();predict(channel);gather();
+ double t0=now(),t1,t2;predict(channel);
+ for(int go=0;;go++){
+ gather();
  Q chosen=0;for(int k=0;k<taskN;k++)if(!tasks[k].cached){tasks[k].base=int(chosen);chosen+=pages[tasks[k].key].n;}
  needScratch(chosen);
- double t1=now();parallel(taskN,10,selectRows);
- double t2=now();
+ t1=now();parallel(taskN,10,selectRows);
+ t2=now();
  parallel(taskN,10,mergeTasks);
+ if(!mapMode)break;
+ Q rows=0;for(int k=0;k<taskN;k++)rows+=tasks[k].count;
+ float& ease=easing[channel&7];
+ if(rows>roomy&&ease>.3f&&go<4){ease*=mx(.6f,__builtin_sqrtf(.94f*roomy/float(rows)));continue;}
+ if(rows<roomy*.84f&&ease<1)ease=mn(1,ease*1.006f);
+ break;
+ }
  int offset[layers+1]={};
  for(int k=0;k<taskN;k++)offset[tasks[k].band]+=tasks[k].count;
  submitted=prefix(offset,layers);

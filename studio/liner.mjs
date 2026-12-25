@@ -8,7 +8,7 @@ const D4=5,D5=8.6,D6=12.2,D7=15.1,D9=18,D10=21,D11=24.6,T=-5.6,B=-2.2,A=1.4,next
 const W=0xf3f2ec,navy=0x1b3553,teal=0x2d7f8a
 const clear=y=>next[y]-y-.22
 export function liner({name='Albion Star',seed=3}={}){
- const form=hullForm({name,half:98,beam:14,draft:6.8,deck:D4,bow:.38,bowPower:1.75,deckBow:.64,transom:.74,aftWall:-34,foreWall:34,tonnes:15500,ahead:10,astern:3.4,thrust:.16,turn:.03,lag:5,centre:1.7,eye:[70.6,D9+1.65,0],wheel:[71.6,D9+1,0]})
+ const form=hullForm({name,half:98,beam:14,draft:6.8,deck:D4,bow:.38,bowPower:1.75,deckBow:.64,transom:.74,aftWall:-34,foreWall:34,tonnes:15500,ahead:10,astern:3.4,thrust:7700,turn:.062,lag:2.4,centre:1.7,eye:[70.6,D9+1.65,0],wheel:[71.6,D9+1,0]})
  let show;const Y=new Yard(form),at=(x,y=D4)=>form.at(x,y)
  // ---- Hull, with the main deck's big windows cut into the side above it.
  const gang=[-43.5,43.5],windows=(a,b,y)=>y>6&&y<7.3&&a>=-86.1&&b<=74.1

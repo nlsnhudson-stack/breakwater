@@ -31,6 +31,10 @@ template<bool Raw=false>static int restingSurface(int k,Draw* pieces){
  float length=axis(m.h,u)*2,width=axis(m.h,v)*2,depth=axis(m.h,w)*2;
  int rows=int(clamp(width/(wood?.088f:brick?.127f:.21f),1,5));
  int cols=int(clamp(length/(wood?.66f:brick?.235f:.31f)+.84f,1,6));
+ // Concrete breaks where it likes: a few lumps of all sizes, never a grid.
+ const bool lump=mapMode&&mat==0;
+ if(lump){rows=int(clamp(width/.62f+.5f,1,3));cols=int(clamp(length/.78f+.6f,1,4));}
+ auto cut=[&](int j){return !lump||j==0||j==rows?width*j/rows:width*(j+.62f*(noise(k*31u+j*7u)-.5f))/rows;};
  int count=0;
  auto submit=[&](const Draw& piece){
   if constexpr(Raw){
@@ -42,12 +46,12 @@ template<bool Raw=false>static int restingSurface(int k,Draw* pieces){
   float x0=0;
   for(int i=0;i<cols;i++){
    U seed=mix(k*947u+j*97u+i*13u);
-   float shift=brick?(j%2?.24f:-.24f):.41f*(noise(seed)-.5f);
+   float shift=lump?.8f*(noise(seed)-.5f):brick?(j%2?.24f:-.24f):.41f*(noise(seed)-.5f);
    float x1=i==cols-1?length:(i+1+shift)*length/cols;
    float h=mx(.002f,.5f*depth-(glass?0:mn(depth*.17f,.027f)*noise(seed+1)));
-   float y=width/rows;
-   V local=flat.col(u)*(.5f*(x0+x1-length))+flat.col(v)*((j+.5f)*y-.5f*width);
-   V ext=flat.col(u)*((x1-x0)*.487f)+flat.col(v)*(y*.485f)+flat.col(w)*h;
+   const float y0=cut(j),y=cut(j+1)-y0;
+   V local=flat.col(u)*(.5f*(x0+x1-length))+flat.col(v)*(y0+.5f*y-.5f*width);
+   V ext=flat.col(u)*((x1-x0)*(lump?.496f:.487f))+flat.col(v)*(y*(lump?.494f:.485f))+flat.col(w)*h;
    Draw piece=m;piece.p=m.p+basis.turn(local);piece.h=ext;
    piece.rgb=tone(m.rgb,.81f+.31f*noise(seed+2));
    submit(piece);
@@ -76,10 +80,13 @@ static void drawResting(int batches){
     detailed+=restingSurface<true>(k,visible+b.start+i);
     continue;
    }
+   // Splits a hand wide mean nothing far off. A big heap is dressed only near by.
+   if(mapMode){const auto& m=models[k];const V d=m.p-camera.eye;const float reach=mn(66.f,20.f+62.f*longest(m.h));if(dot(d,d)>reach*reach)continue;}
    auto& run=finish[k];
    Draw scratch[finishMax];
    if(run.count<0)continue;
    if(!run.count){
+    if(mapMode&&rubble.n+finishMax>finishCapacity){const int had=finish.n;clearFinish();finish.need(had);finish.n=had;for(int q=0;q<had;q++)finish[q]={};}
     bool keep=rubble.n+finishMax<=finishCapacity;
     if(keep&&!rubble.cap)rubble.need(finishCapacity);
     int n=restingSurface(k,keep?rubble.v+rubble.n:scratch);

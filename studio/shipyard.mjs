@@ -125,11 +125,11 @@ export class Yard{
   return this
  }
  // ---- The hull. `form.at(x,y)` is half its width.
- hull({colour,boot=C.black,under=0x8e3a30,deckRgb=0x9c6b45,deckMat=M.wood,step=4,fine=1,rows,ribs=true,top}){
-  const {half,draft,deck,fineFrom,at}=this.form,T=.13,stations=[]
+ hull({colour,boot=C.black,under=0x8e3a30,deckRgb=0x9c6b45,deckMat=M.wood,step=4,fine=1,rows,ribs=true,top,spine=true,shell:T=.13,floor=.22,band=[.35,.8]}){
+  const {half,draft,deck,fineFrom,at}=this.form,stations=[]
   for(let x=-half;x<half-.01;){const l=Math.min(half-x,Math.abs(x+step/2)>fineFrom?fine:step);stations.push([x,x+l]);x+=l}
   const ys=rows??[];if(!rows){const n=Math.max(3,Math.round((draft+deck)/1.25));for(let i=0;i<=n;i++)ys.push(-draft+(draft+deck)*i/n)}
-  const paint=y=>y<.35?under:y<.8?boot:colour,shell=4
+  const paint=y=>y<band[0]?under:y<band[1]?boot:colour,shell=4
   const run=(a,b,y0,y1,tag,c,previous)=>{
    const y=(y0+y1)/2,w0=Math.max(.05,at(a,y)),w1=Math.max(.05,at(b,y)),l=Math.hypot(b-a,w1-w0),w=(w0+w1)/2;if(w<.12)return w
    for(const s of [-1,1]){
@@ -143,27 +143,35 @@ export class Yard{
    for(let i=0;i<ys.length-1;i++)last=run(a,b,ys[i],ys[i+1],shell,paint((ys[i]+ys[i+1])/2),last)
    const w0=at(a,-draft),w1=at(b,-draft);if(Math.max(w0,w1)>.1)this.b((a+b)/2,-draft-.12,0,b-a,.14,2*Math.max(w0,w1),under,taper(M.metal,w0,w1),shell)
    const d0=at(a,deck),d1=at(b,deck),flat=Math.abs(d0-d1)<.02;
-   if(flat)for(const [u,v] of [[-1,-.34],[-.34,.34],[.34,1]])this.deck(a,b,u*d0,v*d0,deck,.22,deckRgb,deckMat,shell)
-   else this.b((a+b)/2,deck-.22,0,b-a,.22,2*Math.max(d0,d1),deckRgb,taper(deckMat,d0,d1),shell)
+   if(flat)for(const [u,v] of [[-1,-.34],[-.34,.34],[.34,1]])this.deck(a,b,u*d0,v*d0,deck,floor,deckRgb,deckMat,shell)
+   else this.b((a+b)/2,deck-floor,0,b-a,floor,2*Math.max(d0,d1),deckRgb,taper(deckMat,d0,d1),shell)
    // Frames and stringers, seen from inside the holds.
-   if(ribs&&b-a>2)this.inside(()=>{for(const s of [-1,1])for(let i=0;i<ys.length-1;i++){const y=(ys[i]+ys[i+1])/2,w=at((a+b)/2,y);this.b(a+.3,ys[i],s*(w-.3),.1,ys[i+1]-ys[i],.34,shade(C.steel,-28));if(i%2)this.b((a+b)/2,ys[i],s*(w-.24),b-a,.09,.22,shade(C.steel,-40))}})
+   if(ribs&&b-a>ribs*1.5-.01)this.inside(()=>{for(const s of [-1,1])for(let i=0;i<ys.length-1;i++){const y=(ys[i]+ys[i+1])/2,w=at((a+b)/2,y);this.b(a+.3,ys[i],s*(w-.3),.1,ys[i+1]-ys[i],.34,shade(C.steel,-28));if(i%2)this.b((a+b)/2,ys[i],s*(w-.24),b-a,.09,.22,shade(C.steel,-40))}})
    // Above the main deck the same side carries on up, without being part of the hold.
    if(top){const n=Math.max(1,Math.round((top.y-deck)/1.2));let w=at((a+b)/2,deck);for(let i=0;i<n;i++){const y0=deck+(top.y-deck)*i/n,y1=deck+(top.y-deck)*(i+1)/n;if(!top.skip?.(a,b,y0,y1))run(a,b,y0,y1,0,top.paint?.(y0,a)??colour,undefined)}}
   }
   // Stem, transom and the bulkheads that divide the holds.
   for(const s of [-1,1]){const x=s*half;for(let i=0;i<ys.length-1;i++){const w=at(x-s*.05,(ys[i]+ys[i+1])/2);if(w>.12)this.b(x-s*T/2,ys[i],0,T,ys[i+1]-ys[i],2*w,paint((ys[i]+ys[i+1])/2),M.metal,shell)}}
-  const {aftWall,foreWall}=this.form,lid=deck-.22,grey=0xb9bfb4
+  const {aftWall,foreWall}=this.form,lid=deck-floor,grey=0xb9bfb4
   for(let i=0;i<ys.length-1;i++){
    const y0=ys[i],y1=Math.min(lid,ys[i+1]);if(y1-y0<.05)continue
    for(const x of [aftWall,foreWall])for(const s of [-1,1]){const w=at(x,(y0+y1)/2)-T;this.b(x,y0,s*w/2,.084,y1-y0,w,grey,M.metal,2)}
   }
-  for(const [a,b] of stations)if(at((a+b)/2,0)>.3)this.b((a+b)/2,-draft+.02,0,b-a,lid+draft-.02,.084,grey,M.metal,1)
+  // The wall down the middle. Small boats go without.
+  if(spine)for(const [a,b] of stations)if(at((a+b)/2,0)>.3)this.b((a+b)/2,-draft+.02,0,b-a,lid+draft-.02,.084,grey,M.metal,1)
   return this
  }
  // A floor that follows the sides of the hull, between two places along it.
- platform(x0,x1,y,rgb,mat=M.metal,{t=.1,gap=.2,step=3}={}){
+ platform(x0,x1,y,rgb,mat=M.metal,{t=.1,gap=.2,step=3,mid=.05}={}){
   const n=Math.max(1,Math.round((x1-x0)/step))
-  for(let i=0;i<n;i++){const a=x0+(x1-x0)*i/n,b=x0+(x1-x0)*(i+1)/n,w=Math.min(this.form.at(a,y-t),this.form.at(b,y-t))-gap;if(w>.3)for(const s of [-1,1])this.deck(a,b,s>0?.05:-w,s>0?w:-.05,y,t,rgb,mat)}
+  for(let i=0;i<n;i++){const a=x0+(x1-x0)*i/n,b=x0+(x1-x0)*(i+1)/n,w=Math.min(this.form.at(a,y-t),this.form.at(b,y-t))-gap;if(w>.3)for(const s of [-1,1])this.deck(a,b,s>0?mid:-w,s>0?w:-mid,y,t,rgb,mat)}
+  return this
+ }
+ // Panels along the inside of the hull, with a batten at each joint.
+ lining(x0,x1,ys,rgb,mat=M.wood,{gap=.16,step=.5,batten=shade(rgb,-26)}={}){
+  const n=Math.max(1,Math.round((x1-x0)/step))
+  for(let i=0;i<n;i++)for(let k=0;k<ys.length-1;k++){const a=x0+(x1-x0)*i/n,b=x0+(x1-x0)*(i+1)/n,y=ys[k],p=this.form.at(a,y)-gap,q=this.form.at(b,y)-gap;if(p<.1||q<.1)continue
+   for(const s of [-1,1]){this.b((a+b)/2,y,s*(p+q)/2,Math.hypot(b-a,q-p)+.01,ys[k+1]-y,.03,rgb,yaw(mat,-s*Math.atan2(q-p,b-a)));if(i%3===0)this.b(a,y,s*(p-.03),.07,ys[k+1]-y,.05,batten,mat);if(k){const o=(this.form.at(a,ys[k-1])+this.form.at(b,ys[k-1]))/2-gap,w=(p+q)/2;if(o>.1&&w-o>.02)this.b((a+b)/2,y-.02,s*(o+w)/2,b-a+.01,.03,w-o+.04,shade(rgb,8),mat)}}}
   return this
  }
  // What the ship touches quays, bridges and other ships with.

@@ -265,5 +265,6 @@ int impact(V point,float radius,V velocity,float energy,int mode){
 }
 int hit(V point,float radius,V direction){return impact(point,radius,direction,.5f,0);}
 #include "street_bearings.inc"
+#include "hanging.inc"
 #include "physics_contact.inc"
 }

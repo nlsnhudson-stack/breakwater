@@ -40,7 +40,9 @@ static int seamDust,seamSounds;
 #else
 static constexpr bool rawRubble=false;
 #endif
+namespace Hanging {static void touch(int owner);static void step();static void reset();static int waiting();}
 static void reset(){
+ Hanging::reset();
  #ifdef LONDON_PLUS
  clearFinish();
  // Pair the same executable, map and input journal with and without
@@ -59,7 +61,7 @@ static void reset(){
  furniture.n=fixtures.n=looseFixtures=0;
  queued=vents=trail=contacts=settles=secondary=tears=0;
 }
-static int pendingCount(){return queued+fixtures.n+furniture.n;}
+static int pendingCount(){return queued+fixtures.n+furniture.n+Hanging::waiting();}
 static void markFixture(int owner){
  active=true;
  int& at=fixtureDue[owner-63100];
@@ -68,6 +70,7 @@ static void markFixture(int owner){
 static void wound(int row,V hit,float amount){
  active=true;
  const auto& b=boxes[row];
+ Hanging::touch(b.group/100);
  if(int key=furnitureKey(row)){markFurniture(key);return;}
  if(!(b.flags&256))return;
  auto& a=owners[b.group/100-firstOwner];
@@ -204,12 +207,14 @@ struct Span {V p,h;bool fall;};
 static Pool<Span> strips;
 static int wave;
 static Damage* current;
+static float grain=1; // a big building breaks into bigger slabs
 static void piece(int row,V p,V h,int& slot,U seed,int depth=0){
  int m=materialOf(row);
  V limit={1.38f,m==3?.90f:1.16f,1.38f};
  if(m==0&&h.y<.19f)limit={1.08f,.42f,1.08f};
  if(m==5)limit={.8f,.96f,.8f};
  if(m==4||m==6)setAxis(limit,majorAxis(h),2.12f);
+ if(grain>1){limit=limit*grain;}
  V scale={2*h.x/limit.x,2*h.y/limit.y,2*h.z/limit.z};
  if(longest(scale)>1&&depth<16){
   int k=majorAxis(scale);float t=.36f+.28f*noise(seed);
@@ -234,11 +239,30 @@ static void piece(int row,V p,V h,int& slot,U seed,int depth=0){
  current->volume+=8*volume(h);current->releases++;
  if(level>current->highest)current->highest=level;
  current->largest=mx(current->largest,2*longest(h));
- if(volume(h)>.008f){
+ if(volume(h)>.008f&&(!mapMode||(noise(seed+61)<.16f/(grain*grain)&&Structure::jets06.n<700))){
   V dir=fronts[wave].lean;
   Structure::jets06.add({frame+1+int(delay*60),p,dir*(4+9*noise(seed+2)),.26f+.24f*noise(seed+3)});
   ++vents;
  }
+}
+// Small things from one spot fall as one handful, not as hundreds of bodies.
+struct Heap {U key;int id,n;};
+static Heap heap[8192];static Pool<int> bundled;
+static void heaps(){__builtin_memset(heap,0,sizeof heap);bundled.n=0;}
+static void heaped(){for(int i=0;i<bundled.n;i++)seal(bundled[i]);bundled.n=0;}
+static void topple(int row,V p,V h,int slot,U seed){
+ if(!mapMode||slot>=0||wave<0||longest(h)>.8f*grain||volume(h)>.0055f*grain){piece(row,p,h,slot,seed);return;}
+ const int level=boxes[row].group%100;const float s=.92f*grain;
+ // Crumbs of a large building go up in the dust.
+ if(grain>1.15f&&longest(h)<.075f*grain){current->volume+=8*volume(h);return;}
+ const U key=(mix(U(fl(p.x/s))*7211u+U(fl(p.y/s))*937u+U(fl(p.z/s))*131u+U(level)*65537u)|1u);
+ auto& b=heap[key&8191];
+ if(b.key!=key||b.n>=int(14*grain)){
+  b={key,body(row,false),0};bundled.add(b.id);
+  const float delay=.094f*mx(0,level-current->first)+.046f*noise(seed+34);Structure::startMotion(b.id,wave,0,delay);bodies[b.id].freeAt=delay+.19f+.26f*noise(seed+21);
+  ++current->releases;
+ }
+ ++b.n;attach(b.id,p,h,row);current->volume+=8*volume(h);
 }
 // A mathematical bearing contour is not a visible cut. At a newly exposed
 // face, strip the last few courses independently. Keep the complementary
@@ -363,7 +387,7 @@ static void split(int row,V p,V h,int slot){
  }
  for(int i=0;i<strips.n;i++){
   auto& s=strips[i];if(!s.fall)continue;
-  piece(row,s.p,s.h,slot,mix(row*109u+i*37u+frame*413u));
+  topple(row,s.p,s.h,slot,mix(row*109u+i*37u+frame*413u));if(slot>=0)slot=-1;
  }
  ++worldEdits;removed[row]=anchored[row]>.000001f?2:1;
 }
@@ -433,7 +457,8 @@ static bool inspect(int owner,Damage& a){
  }
  for(int k=0;k<=top;k++)resolve(k,top,a);
  if(!a.broken)return false;
- current=&a;wave=-1;
+ current=&a;wave=-1;heaps();
+ grain=mapMode?clamp(__builtin_sqrtf((end-start)/9000.f),1,1.9f):1;
  // Snapshot the inputs before any new pinned remnants are added.
  for(int i=0;i<pins.n;i++){
   int id=pins[i].id;const auto& b=bodies[id];
@@ -443,6 +468,7 @@ static bool inspect(int owner,Damage& a){
   int row=ownerRows[k];const auto& b=boxes[row];
   if(!removed[row]&&!(b.flags&Structure::fixedFlags))split(row,b.p,b.s*.5f,-1);
  }
+ heaped();Hanging::touch(owner);
  if(wave<0)return false;
  #ifdef LONDON_PLUS
  if(owner>=70000)openSeam(a);
@@ -513,6 +539,7 @@ static bool freeFixture(int owner,int key=0){
 }
 static void step(){
  if(!pendingCount())return;
+ Hanging::step();
  bool changed=false;
  int keep=0;
  for(int j=0;j<fixtures.n;j++){
@@ -595,13 +622,16 @@ static void crushPart(V p,V h,const Rigid& parent,int& reuse,float force,U seed,
  b.roll+=(noise(seed+3)-.5f)*3.1f;
  b.spinPitch+=(noise(seed+4)-.5f)*3.4f;
 }
+static int crushed,crushedAt;
 static bool crush(int i,const Answer& a){
+ // Only so many can break again in one tick, and fewer once much is moving.
+ if(mapMode){if(crushedAt!=frame){crushedAt=frame;crushed=0;}if(crushed>=(moving>9000?3:moving>3000?10:28))return false;}
  Rigid parent=bodies[i];int m=parent.material;
  if(!building(parent.owner)||!a.floor||parent.core||parent.chip||parent.asleep||parent.pinned||
    parent.age<.22f||!parent.freeAt||parts[parent.first].next>=0||!Materials::get(m).crushSpeed)return false;
  float span=2*longest(parent.half);
  if(span<(m==5?.43f:.70f)||a.force<Materials::get(m).crushSpeed)return false;
- int reuse=i;crushPart(parent.center,parent.half,parent,reuse,a.force,mix(i*193u+frame*19u));
+ ++crushed;int reuse=i;crushPart(parent.center,parent.half,parent,reuse,a.force,mix(i*193u+frame*19u));
  ++secondary;
  puff({a.impact,clamp(a.force*.043f,.24f,.79f),boxes[parent.base].rgb,U(m)|PuffVisualOnly|262144u,parent.v});
  signal(Scattering,a.impact,m,mn(.99f,.071f*a.force));

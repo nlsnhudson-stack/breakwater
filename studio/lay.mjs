@@ -183,6 +183,22 @@ export function layLand(map,{soil=0x738755,edge,pads=[]}={}){
  const G=(x,z)=>net.ground(x,z,look(x,z))
  const index=areaIndex(map),plain=(x,z,need,paved,w)=>{const a=index.at(x,z)?.a,u=a&&uses[a.use];return !need?u?.soil??soil:paved?(u?.paved&&w&&[[-1,-1],[1,-1],[1,1],[-1,1]].every(([a,b])=>uses[index.at(x+a*w*.49,z+b*w*.49)?.a.use]?.paved)?u.soil:soil&~1):u&&!farm(a)?u.soil:soil}
  const banks=[],bare=(x,z,c)=>{const o=water?.at(x,z);if(!o)return c;if(o.edge==='Beach'){const B=water.slope(o,net.land(x,z));return o.d<-14?shore.bed&~1:o.d<9?shore.wet&~1:o.d<B*.94?shore.sand&~1:c}return o.d<-7?shore.bed&~1:o.edge==='Bank'&&o.d<1.4?shore.mud&~1:o.d<0?shore.mud&~1:c}
+ // Level ground is gathered first, then laid in the fewest pieces that cover it.
+ const level0=new Map(),cell=.75,per0=size/cell
+ const gather=(x,y,z,w,thick,color)=>{
+  const i=Math.floor((x+w/2)/size),j=Math.floor((z+w/2)/size),k=i+','+j;let c=level0.get(k);if(!c)level0.set(k,c={i,j,sorts:new Map()})
+  const n=color+','+y.toFixed(3)+','+thick;let g=c.sorts.get(n);if(!g)c.sorts.set(n,g={y,thick,color,on:new Uint8Array(per0*per0)})
+  const a=Math.round((x-i*size)/cell),b=Math.round((z-j*size)/cell),m=Math.round(w/cell);for(let q=b;q<b+m;q++)g.on.fill(1,q*per0+a,q*per0+a+m)
+ }
+ const layLevel=()=>{for(const c of level0.values())for(const {y,thick,color,on} of c.sorts.values())for(let b=0;b<per0;b++)for(let a=0;a<per0;a++){
+  if(!on[b*per0+a])continue
+  // Try it lengthways and then crossways, and keep the larger. A piece stays within 24 metres.
+  const endA=(a<32?32:64),endB=(b<32?32:64),row=(q,n)=>{for(let i=a;i<a+n;i++)if(!on[q*per0+i])return false;return true},col=(q,n)=>{for(let i=b;i<b+n;i++)if(!on[i*per0+q])return false;return true}
+  let w=1,d=1,w2=1,d2=1;while(a+w<endA&&on[b*per0+a+w])w++;while(b+d<endB&&row(b+d,w))d++;while(b+d2<endB&&on[(b+d2)*per0+a])d2++;while(a+w2<endA&&col(a+w2,d2))w2++
+  if(w2*d2>w*d){w=w2;d=d2}
+  for(let q=b;q<b+d;q++)on.fill(0,q*per0+a,q*per0+a+w)
+  put(c.i*size+(a+w/2)*cell,y,c.j*size+(b+d/2)*cell,[w*cell,thick,d*cell],color,1)
+ }}
  // Sheets as large as the slope allows, none of them reaching a road.
  const sheet=(x,z,w)=>{
   const gone=holes.find(h=>x<h.x1&&x+w>h.x0&&z<h.z1&&z+w>h.z0);if(gone){if(w>.76){const s=w/2;for(const [a,b] of [[0,0],[s,0],[0,s],[s,s]])sheet(x+a,z+b,s)}return}
@@ -195,11 +211,14 @@ export function layLand(map,{soil=0x738755,edge,pads=[]}={}){
    if(w<=1.6&&least<.05)return
    if(!wall){
    const h=c.map(([a,b],i)=>net.ground(a,b,v[i])),gx=(h[1]+h[2]-h[0]-h[3])/(2*w),gz=(h[2]+h[3]-h[0]-h[1])/(2*w),mid=(h[0]+h[1]+h[2]+h[3])/4,off=Math.max(...h.slice(0,4).map((y,i)=>Math.abs(y-mid-gx*(i===1||i===2?w/2:-w/2)-gz*(i>1?w/2:-w/2))),Math.abs(h[4]-mid))
+   // Far under water, nobody can tell a coarser bed.
+   const down=Math.max(0,-8-Math.max(...h)),loose=.075+Math.min(1.1,down*.07)
    const step=Math.max(Math.abs(gx),Math.abs(gz))*w,{need,paved}=index.crossed(x,z,w)
-   if(w<=1.6||!(split&&w>(seam.edge==='Beach'?1.6:3.1))&&off<.075&&step<.7&&(!need||w<=need*1.01)){
-    const thick=.9,tilted=Math.max(Math.abs(gx),Math.abs(gz)),flat=Math.abs(gx)<1e-4&&Math.abs(gz)<1e-4,over=flat?0:.03+Math.min(.16,tilted*.3)
+   if(w<=1.6||!(split&&w>(seam.edge==='Beach'?1.6:3.1))&&off<loose&&step<.7+down&&(!need||w<=need*1.01)){
+    const thick=.9+(down?loose*1.5:0),tilted=Math.max(Math.abs(gx),Math.abs(gz)),flat=Math.abs(gx)<1e-4&&Math.abs(gz)<1e-4,over=flat?0:.03+Math.min(.16,tilted*.3)
     const under=v.some(o=>o.top?.r.t.side==='pavement'&&o.d<o.top.r.t.band)?.07:0 // tucked under a pavement
-    put(x+w/2,mid+soilTop-under-thick/2,z+w/2,[w+over,thick,w+over],bare(x+w/2,z+w/2,plain(x+w/2,z+w/2,need,paved,w)),1,flat?0:poseWord(0,Math.atan(gx)),flat?0:-Math.atan(gz));return
+    const color=bare(x+w/2,z+w/2,plain(x+w/2,z+w/2,need,paved,w));if(flat){gather(x,mid+soilTop-under-thick/2,z,w,thick,color);return}
+    put(x+w/2,mid+soilTop-under-thick/2,z+w/2,[w+over,thick,w+over],color,1,flat?0:poseWord(0,Math.atan(gx)),flat?0:-Math.atan(gz));return
    }}
   }
   if(w<=1.6&&wall){const cx=x+w/2,cz=z+w/2,h=wall.d>.85?net.land(cx,cz):net.ground(cx,cz,v[4]);put(cx,h+soilTop-.45,cz,[w,.9,w],wall.d>.85?plain(cx,cz,1,true):shore.bed&~1,1);return}
@@ -209,6 +228,7 @@ export function layLand(map,{soil=0x738755,edge,pads=[]}={}){
   // 24 metres halves to 1.5 and .75; the smallest squares hug the verge.
   sheet(i*size+a,j*size+b,24)
  }
+ layLevel()
  if(water)layWater(water,{strip,solid,ground:(x,z)=>net.land(x,z),open:(x,z)=>open(x,z)>.3,thing:(master,x,y,z,turn,own)=>banks.push({master,x,y,z,turn,own})})
  // ---- What the land is used for
  const things=[...railThings],lines=[];net.along=along
