@@ -5,6 +5,7 @@
 //   {b:'Cinema', own:{…}}         any building master
 //   {homes:[…], len?, …}          a row of houses, filling what is left
 //   {gap:7, use:'Drive'}          a way through to the middle
+//   {fill:'City offices', floors:[7,9]}  as many of a building as there is room for
 import {hash} from '../bell-frame.mjs'
 import {masterOf} from '../masters.mjs'
 import {endable} from '../construct.mjs'
@@ -12,12 +13,14 @@ import {widthOf,depthOfBuilding} from '../maps.mjs'
 const shopSchemes=[1,4,7,16,21,25,26,30]
 export function block(T,[x0,z0,x1,z1],{n=[],e=[],s=[],w=[],mid,base='Yard',seed=1,floors=2}={}){
  T.rect(base,x0-.35,z0-.35,x1+.35,z1+.35,{seed,edge:'None'})
- const deepOf=list=>Math.max(0,...list.map(it=>typeof it==='string'?depthOfBuilding({master:'Shop parade',turn:0}):it.b?depthOfBuilding({master:it.b,own:it.own,turn:0})+(it.set??0):it.homes?Math.max(...it.homes.map(m=>depthOfBuilding({master:m,turn:0})))+(it.front??0)+(it.back??12):0))
+ const deepOf=list=>Math.max(0,...list.map(it=>typeof it==='string'?depthOfBuilding({master:'Shop parade',turn:0}):it.b||it.fill?depthOfBuilding({master:it.b??it.fill,own:it.own,turn:0})+(it.set??0):it.homes?Math.max(...it.homes.map(m=>depthOfBuilding({master:m,turn:0})))+(it.front??0)+(it.back??12):0))
  const dn=deepOf(n),ds=deepOf(s),de=deepOf(e),dw=deepOf(w)
  const side=(list,turn,line,from,to,k)=>{
   if(!list.length)return;const along=turn%2,sgn=turn===0||turn===3?1:-1
-  const items=list.map((it,i)=>{if(typeof it==='string')it={b:'Shop parade',own:{title:it}};const h=hash(seed*131+k*37+i*7);if(it.b){const M=masterOf(it.b);if(!M)throw Error('No master called '+it.b);const own={...it.own};if(it.b==='Shop parade'){own.floors??=floors+h%2;own.scheme??=shopSchemes[h>>>3&7]}const b={master:it.b,turn,own};return {...it,own,len:widthOf(b)+(it.pad??(endable(M.spec)?0:.4)),joins:endable(M.spec)&&!it.pad,h}}return {...it,len:it.gap??it.len,h}})
+  let items=list.map((it,i)=>{if(typeof it==='string')it={b:'Shop parade',own:{title:it}};const h=hash(seed*131+k*37+i*7);if(it.b){const M=masterOf(it.b);if(!M)throw Error('No master called '+it.b);const own={...it.own};if(it.b==='Shop parade'){own.floors??=floors+h%2;own.scheme??=shopSchemes[h>>>3&7]}const b={master:it.b,turn,own};return {...it,own,len:widthOf(b)+(it.pad??(endable(M.spec)?0:.4)),joins:endable(M.spec)&&!it.pad,h}}return {...it,len:it.gap??it.len,h}})
   const used=items.reduce((a,v)=>a+(v.len??0),0),open=items.filter(v=>v.grow),flex=items.filter(v=>v.len===undefined),rest=to-from-used;if(rest<-.05)throw Error(`Block side ${'nesw'[k]} at ${x0},${z0} is ${(-rest).toFixed(1)} m too short`)
+  // A few set widths only, so that the same building can be used many times.
+  items=items.flatMap(v=>{if(!v.fill)return [v];const room=rest/flex.length,n=Math.max(1,Math.round(room/36)),w=[40,36,32,28,24].find(q=>q<=room/n-.8);if(!w){v.use='Square';return [v]}return Array.from({length:n},(_,i)=>{const f=v.floors??[7,9,6];return {b:v.fill,own:{width:w,floors:f[(seed+k+i)%f.length],seed:(seed+i)%3,scheme:[3,4,16,25,21][(seed*3+k+i*2)%5]},len:room/n}})})
   for(const v of flex)v.len=rest/flex.length;if(!flex.length)for(const v of open)v.len+=rest/open.length;let at=from+(flex.length||open.length?0:rest/2)
   // Spare ground at a corner beside a shop is paved and planted.
   const spare=flex.length||open.length?0:rest/2;if(!along&&spare>2&&list.length)for(const [p,q] of [[from,from+spare],[to-spare,to]]){const d=turn?1:-1;T.rect('Square',p-.35,Math.min(line,line+d*11),q+.35,Math.max(line,line+d*11),{edge:'None'});for(let v=p+1.6,j=0;v<q-1;v+=4.4,j++){T.thing(j%2?'Planter':'Street tree',v,line+d*2.4,0,j%2?{seed:(seed+j)%5+1}:undefined);T.thing(j%2?'Street tree':'Street bench',v,line+d*7.6,0)}}
