@@ -85,9 +85,11 @@ function lining(P,H,o){
     const N=16,O=(t,k,off)=>{const c=cos(t),d=sin(t),e=.62,z=w+ww*k*Math.sign(c)*abs(c)**e,y=wy+wh*k*Math.sign(d)*abs(d)**e;return [s*(max(.2,H.side(1,z,y,-off)[0])),y,z]},R=t=>{const c=cos(t),d=sin(t),q=1/max(abs(c),abs(d)),z=w+c*q*pitch/2,y=wy+d*q*(wh+.12);return [s*X(z,y),y,z]}
     P.sheet(1,N,(i,j)=>{const t=2*PI*j/N+PI/4;return i?O(t,1.12,inset-.006):R(t)},wall,F.paint);P.sheet(1,N,(i,j)=>O(2*PI*j/N+PI/4,i?1:1.12,i?.02:inset-.006),0xd9dcdb,F.paint)}
    if(from<z1)bandAt(s,wy-wh-.12,wy+wh+.12,wall,F.paint,from,z1,2)
-   if(bins){const bx=z=>X(z,top-.3),prof=[[0,-.5],[-.16,-.56],[-.5,-.44],[-.56,-.26],[-.5,-.03],[-.42,0]];P.sheet(n,prof.length-1,(i,j)=>{const z=mix(z0+.6,z1-.6,i/n);return [s*(bx(z)+prof[j][0]*(o.binW??1)),top+prof[j][1],z]},binC,F.panel);for(const z of [z0+.6,z1-.6])P.face(prof.map(p=>[s*(bx(z)+p[0]*(o.binW??1)),top+p[1],z]),binC,F.panel)
-    for(let z=z0+1;z<z1-1;z+=.84){const x=bx(z)-.38*(o.binW??1);P.box(s*x,top-.522,z,.16,.02,.34,0xc6cccd,F.panel);P.box(s*x,top-.534,z-.06,.05,.008,.05,(round(z*7)%5)?0xfff2cf:0x9fd8ff,F.glow);P.box(s*(bx(z)-.545*(o.binW??1)),top-.36,z,.012,.03,.12,0x9aa4a9,F.metal)}
-    P.sheet(n,1,(i,j)=>{const z=mix(z0+.6,z1-.6,i/n);return [s*(bx(z)-(.44+.06*j)*(o.binW??1)),top-.004-.03*j,z]},mood,F.glow)}
+   // Lockers keep clear of the way out
+   const bz=s<0&&P.t.door&&abs(P.t.door[2]-fl)<.3?P.t.door[0]+P.t.door[1]+.12:z0+.6
+   if(bins){const bx=z=>X(z,top-.3),prof=[[0,-.5],[-.16,-.56],[-.5,-.44],[-.56,-.26],[-.5,-.03],[-.42,0]];P.sheet(n,prof.length-1,(i,j)=>{const z=mix(bz,z1-.6,i/n);return [s*(bx(z)+prof[j][0]*(o.binW??1)),top+prof[j][1],z]},binC,F.panel);for(const z of [bz,z1-.6])P.face(prof.map(p=>[s*(bx(z)+p[0]*(o.binW??1)),top+p[1],z]),binC,F.panel)
+    for(let z=bz+.4;z<z1-1;z+=.84){const x=bx(z)-.38*(o.binW??1);P.box(s*x,top-.522,z,.16,.02,.34,0xc6cccd,F.panel);P.box(s*x,top-.534,z-.06,.05,.008,.05,(round(z*7)%5)?0xfff2cf:0x9fd8ff,F.glow);P.box(s*(bx(z)-.545*(o.binW??1)),top-.36,z,.012,.03,.12,0x9aa4a9,F.metal)}
+    P.sheet(n,1,(i,j)=>{const z=mix(bz,z1-.6,i/n);return [s*(bx(z)-(.44+.06*j)*(o.binW??1)),top-.004-.03*j,z]},mood,F.glow)}
    P.sheet(n,1,(i,j)=>{const z=mix(z0,z1,i/n);return [s*(X(z,wy+wh+.3)-.012),wy+wh+.22+.035*j,z]},glow,F.glow)
   }
   // Floor, carpet edge lights and the ceiling
@@ -104,6 +106,34 @@ const wallAcross=(P,H,fl,ceil,z,c,{door=0,fin=F.panel,inset=.1,thick=.06,x0=null
 function galley(P,H,s,fl,z,len,{h=1.95,deep=.72,c=0xdfe2e0}={}){const x=s*(H.side(1,z,fl+h*.55,-.12)[0]-deep/2);P.as({name:'Galley'},()=>{P.box(x,fl+h/2,z,deep,h,len,c,F.panel);const f=x-s*(deep/2+.01),n=max(1,floor(len/.34));for(let k=0;k<n;k++){const u=z-len/2+(k+.5)*len/n;P.box(f,fl+.42,u,.02,.8,len/n-.03,0xb7c0c4,F.metal);P.box(f-s*.015,fl+.72,u,.02,.03,len/n-.12,0x59646b,F.metal);P.box(f,fl+1.52,u,.02,.36,len/n-.03,k%2?0x2b3338:0xc6cdd0,k%2?F.glass:F.metal);P.box(f-s*.012,fl+1.28,u,.014,.03,.1,k%2?0xffb34d:0x59d98a,F.glow);P.box(f,fl+1.8,u,.02,.16,len/n-.03,0xcfd5d6,F.panel)}P.box(f-s*.06,fl+.88,z,.18,.03,len,0x8e989d,F.metal);P.tube([f-s*.05,fl+.9,z],[f-s*.05,fl+1.06,z],.012,0xe1e5e6,F.metal);for(let k=0;k<3;k++)P.tube([f-s*.08,fl+.895,z-len*.3+k*.09],[f-s*.08,fl+1.0,z-len*.3+k*.09],.03,[0xd8402f,0xf2f2ee,0x4a7fb0][k],F.panel)})}
 function lavatory(P,H,s,fl,z,len,{h=1.98,wide=.9,c=0xe4e7e5}={}){const out=H.side(1,z,fl+h*.55,-.12)[0],x=s*(out-wide/2);P.as({name:'Lavatory'},()=>{P.box(x,fl+h/2,z,wide,h,len,c,F.panel);const f=x-s*(wide/2+.008);P.box(f,fl+.98,z,.014,1.86,min(.6,len*.8),0xced4d5,F.panel);P.box(f-s*.01,fl+1.0,z+.22,.014,.05,.07,0x7f8a90,F.metal);P.box(f-s*.01,fl+1.62,z,.012,.07,.16,(z*10|0)%2?0x57d684:0xe04a3a,F.glow);P.box(f-s*.01,fl+.3,z,.012,.18,.3,0xb5bdc0,F.metal)})}
 const exitSign=(P,x,y,z)=>{P.box(x,y,z,.34,.13,.03,0x0f7a3d,F.glow);P.box(x-.05,y,z+.017,.14,.025,.004,0xffffff,F.glow);P.box(x+.08,y,z+.017,.04,.07,.004,0xffffff,F.glow);P.box(x-.05,y,z-.017,.14,.025,.004,0xffffff,F.glow);P.box(x+.08,y,z-.017,.04,.07,.004,0xffffff,F.glow)}
+
+// ---- The door you walk out of
+// It is on the port side. Bone 40 is the door itself and bone 41 the slide that
+// blows up under it. w and h are the opening, y its sill, c the paint by height.
+// 'steps' folds down on its sill with treads inside, 'slide' moves out and forward.
+function wayOut(P,H,{z,w,y,h,kind,c=white,deep=.1,trim=0x87929a,inner=0xdfe3e1,window=true,wallX}){
+ const s=-1,t=P.t,ground=-t.ground,X=(v,u)=>abs(H.side(s,v,u)[0]),top=y+h,at=(v,u,off)=>{const p=H.side(s,v,u,off);return p},paint=typeof c==='function'?c:()=>c
+ const sill=X(z,y),drop=y-ground,run=kind==='steps'?sqrt(max(.04,h*h-drop*drop)):drop*1.45
+ t.door=[z,w/2,y,h,run,kind==='steps'?1:2,sill,deep]
+ P.as({bone:40,group:G.out,name:'Door'},()=>{const e=.012,n=10,m=4
+  P.sheet(n,m,(i,j)=>at(mix(z-w/2+e,z+w/2-e,j/m),mix(y+e,top-e,i/n),.014),(i)=>paint(mix(y,top,(i+.5)/n)),F.skin)
+  P.sheet(n,m,(i,j)=>at(mix(z+w/2-e,z-w/2+e,j/m),mix(y+e,top-e,i/n),-deep*.8),inner,F.panel)
+  const rim=[[...Array(n+1).keys()].map(i=>[z-w/2+e,mix(y+e,top-e,i/n)]),[...Array(m+1).keys()].map(i=>[mix(z-w/2+e,z+w/2-e,i/m),top-e]),[...Array(n+1).keys()].map(i=>[z+w/2-e,mix(top-e,y+e,i/n)]),[...Array(m+1).keys()].map(i=>[mix(z+w/2-e,z-w/2+e,i/m),y+e])]
+  for(const r of rim)P.sheet(r.length-1,1,(i,j)=>at(r[i][0],r[i][1],j?-deep*.8:.014),0xaab3b8,F.metal)
+  outline(P,H,s,z-w/2+.004,y+.004,z+w/2-.004,top-.004,trim,.014,.02)
+  if(window){porthole(P,H,s,z,y+h*.7,.09,.13)}
+  patch(P,H,s,[[z-w*.32,y+h*.42],[z-w*.05,y+h*.42],[z-w*.05,y+h*.46],[z-w*.32,y+h*.46]],0x7e8990,F.metal,.024,1,1)
+  const lever=at(z+w*.22,y+h*.5,-deep*.8-.03);P.box(lever[0],lever[1],lever[2],.03,.05,.24,0xd6382c,F.panel)
+  if(kind==='steps'){const n=5;for(let k=0;k<n;k++){const u=y+h*(k+.75)/(n+.35),p=at(z,u,-deep*.8-.075);P.box(p[0],p[1],z,.15,.035,w*.8,0x59636b,F.metal);P.box(p[0]+.076,p[1],z,.008,.03,w*.8,0xffd98a,F.glow)}for(const e of [-1,1]){const q=[...Array(7).keys()].map(i=>{const v=z+e*w*.43,p=at(v,mix(y+.04,top-.05,i/6),-deep*.8-.16*sin(PI*i/6)**.5);return p});for(let i=0;i<6;i++)P.tube(q[i],q[i+1],.012,0xc9d0d4,F.metal,{n:5,cap:false})}}
+ })
+ // The frame between the lining and the skin
+ P.as({group:G.cabin,mat:2,name:'Door frame'},()=>{const g=.012,f=(v,u,j)=>{const p=at(v,u,j?.004:0);return j?p:[-min(abs(p[0])-.02,wallX?wallX(v,u):X(v,u)-deep-.02),u,v]};for(const q of [[z-w/2-g,1],[z+w/2+g,-1]])P.sheet(8,1,(i,j)=>f(q[0],mix(y-g,top+g,i/8),j),0xc7cdcf,F.panel);for(const u of [y-g,top+g])P.sheet(4,1,(i,j)=>f(mix(z-w/2-g,z+w/2+g,i/4),u,j),u<y?0x3a434a:0xc7cdcf,u<y?F.metal:F.panel)
+  P.box(-(sill-deep-.25),y+.004,z,.4,.006,w*.9,0xffc83d,F.paint)})
+ if(kind==='slide')P.as({bone:41,group:G.out,name:'Escape slide'},()=>{const W=w*.62,n=16,p=(u,o,lift)=>[-(sill+.02+u*run),mix(y-.06,ground+.12,u)+lift+.16*sin(PI*u)*.0,z+o]
+  P.sheet(n,4,(i,j)=>{const k=j/2-1;return p(i/n,k*W,-.07*(1-k*k))},(i)=>i%4?0xe7b83a:0xd9a326,F.cloth);P.sheet(n,4,(i,j)=>{const k=j/2-1;return p(i/n,-k*W,-.12*(1-k*k)-.02)},0xc79425,F.cloth)
+  for(const e of [-1,1]){for(let k=0;k<n;k++)P.tube(p(k/n,e*W,.05),p((k+1)/n,e*W,.05),.15,k%4===3?0xcf9c2a:0xf0c549,F.cloth,{n:9,cap:false});P.soft(...p(1,e*W,.03),.36,.3,.3,.12,0xf0c549,F.cloth)}for(const u of [0,.35,.7])P.tube(p(u,-W,-.02),p(u,W,-.02),.12,0xf0c549,F.cloth,{n:9});for(const e of [-1,1])for(let k=0;k<6;k++)P.box(...p(.08+k*.17,e*W*.55,-.03),.05,.01,.05,0xfff2c2,F.glow)
+ })
+}
 
 // ---- Tail colours
 // The rippling Union flag on the British Airways fin, by height and chord.
@@ -145,7 +175,7 @@ const lamp=(P,bone,p,c,r=.07)=>P.as({bone,group:G.out,mat:3},()=>P.turned(p,'z',
 const antennas=(P,H,zs,c=white)=>{for(const [z,h] of zs){const up=h>0,p=H.at(z,(up?90:-90)*PI/180);P.sheet(1,1,(i,j)=>[.012*(i?1:-1),p[1]+(j?h:-.03*Math.sign(h)),z+(j?.5:0)*abs(h)],c,F.paint);for(const s of [-1,1])P.face([[s*.016,p[1]-.03*Math.sign(h),z-.22*abs(h)*1.5],[s*.016,p[1]-.03*Math.sign(h),z+.5*abs(h)],[s*.006,p[1]+h,z+.75*abs(h)],[s*.006,p[1]+h,z+.35*abs(h)]],c,F.paint)}}
 // The belly where wing meets body, a smooth lump.
 const fairing=(P,H,z0,z1,w,low,c,{y1=-.35,bone=0}={})=>P.sheet(22,12,(i,j)=>{const t=i/22,z=mix(z0,z1,t),k=smooth(0,.28,t)*smooth(1,.62,t),a=PI+PI*j/12,X=max(.02,mix(H.W(z)*.82,w,k)),yt=mix(H.mid(z)-.25*(H.T(z)-H.mid(z)),y1*(H.T(z)-H.mid(z))+H.mid(z),k),yb=mix(H.B(z)+.06,low,k);return [X*cos(a),yt+(yt-yb)*sin(a)*(1),z]},c,F.skin)
-const doorSet=(P,H,list,{c=white,line=0x87929a}={})=>{for(const [z,y,w,h,s0] of list)for(const s of s0?[s0]:[-1,1]){outline(P,H,s,z-w/2,y,z+w/2,y+h,line,.02);porthole(P,H,s,z,y+h*.72,.075,.11);patch(P,H,s,[[z-w*.32,y+h*.42],[z-w*.05,y+h*.42],[z-w*.05,y+h*.46],[z-w*.32,y+h*.46]],0x7e8990,F.metal,.02,1,1)}}
+const doorSet=(P,H,list,{c=white,line=0x87929a}={})=>{list.forEach(([z,y,w,h,s0],k)=>{for(const s of s0?[s0]:[-1,1]){if(!k&&s<0)continue;outline(P,H,s,z-w/2,y,z+w/2,y+h,line,.02);porthole(P,H,s,z,y+h*.72,.075,.11);patch(P,H,s,[[z-w*.32,y+h*.42],[z-w*.05,y+h*.42],[z-w*.05,y+h*.46],[z-w*.32,y+h*.46]],0x7e8990,F.metal,.02,1,1)}})}
 
 // ======== The smaller airliner ========
 function airbus(){
@@ -175,11 +205,12 @@ function airbus(){
  gear(P,[0,-1.55,-13.5],{h:3.42,r:.38,w:.22,gap:.5,n:2,door:[.42,.55,1.5],nose:true});for(const s of [-1,1])gear(P,[s*3.8,-.95,1.75],{h:3.42,r:.56,w:.42,gap:.93,n:2,lean:0,parent:s<0?2:3,door:[.62,1.15,.95],doors:[s]})
  lamp(P,2,[-17.05,.35,2.2],0xff3322);lamp(P,3,[17.05,.35,2.2],0x33ff77);lamp(P,0,[0,1.25,18.95],0xffffff,.09);beacon(P,H,[[-2,90],[1,-90]])
  bodyProbes(P,H,1.7);flightDeck(P,H,t.eye,joints,{stick:'side',half:1.36,levers:2,roof:.6})
+ wayOut(P,H,{z:-13.7,w:.86,y:-.81,h:1.84,kind:'slide'})
  const [fl,z0,,,,ce]=t.cabin,z1=t.cabinEnd+.15
  P.as({group:G.cabin,mat:2},()=>{
   lining(P,H,{floor:fl,ceil:ce,z0,z1,windows:t.windows,wy:.44,carpet:0x3a4148,mood:0xffa25c,aisle:.3})
   wallAcross(P,H,fl,ce,z0,0xdfe3e2);P.box(0,fl+.98,z0+.045,.6,1.86,.03,0xc4cbcd,F.panel);P.box(.2,fl+1.05,z0+.066,.08,.12,.01,0x2b3238,F.panel);exitSign(P,0,fl+ce-.13,z0+.08)
-  galley(P,H,1,fl,z0+.62,.95);lavatory(P,H,-1,fl,z0+.62,1.0);wallAcross(P,H,fl,ce,-12.85,0xe8eae8,{door:.82});wallAcross(P,H,fl,ce,z1,0xdfe3e2);galley(P,H,1,fl,z1-.42,.72);galley(P,H,-1,fl,z1-.42,.72);exitSign(P,0,fl+ce-.13,-12.8);exitSign(P,0,fl+ce-.13,z1-.9)
+  galley(P,H,1,fl,z0+.62,.95);wallAcross(P,H,fl,ce,-12.85,0xe8eae8,{door:.82});wallAcross(P,H,fl,ce,z1,0xdfe3e2);galley(P,H,1,fl,z1-.42,.72);lavatory(P,H,-1,fl,z1-.45,.82);exitSign(P,0,fl+ce-.13,-12.8);exitSign(P,0,fl+ce-.13,z1-.9)
   for(let k=0;k<26;k++){const z=-12.05+k*.785;if(z>7.9)break;for(const s of [-1,1])for(let i=0;i<3;i++)seat(P,s*(.57+i*.475),fl,z,{w:.415,c:0x3d4247,head:orange,shell:0xd9dddd,trim:0x6b747a,screen:0x3c454c,h:.98})}
  })
  return P
@@ -216,10 +247,11 @@ function doubleDecker(){
  for(const s of [-1,1]){gear(P,[s*6.3,-2.5,3.2],{h:6.336,r:.72,w:.5,gap:1.35,n:2,axles:[-.85,.85],parent:0,door:[1.05,1.9,1.9],doors:[s]});const b=P.bones.length-1,was=P.joint;P.joint=()=>b;gear(P,[s*2.6,-2.5,3.2],{h:6.336,r:.72,w:.5,gap:1.5,n:2,axles:[1.6,3.25,4.9],parent:0});P.joint=was}
  lamp(P,2,[-39.1,1.1,8.5],0xff3322,.12);lamp(P,3,[39.1,1.1,8.5],0x33ff77,.12);lamp(P,0,[0,2.5,36.6],0xffffff,.12);beacon(P,H,[[-4,90],[-2,-90]],.14)
  bodyProbes(P,H,3.1,1.07);flightDeck(P,H,t.eye,joints,{stick:'side',half:1.75,levers:4,roof:.72})
+ wayOut(P,H,{z:-29.2,w:1.08,y:-2.4,h:1.98,kind:'slide',c:u=>u<-2.25?0xc9d0d4:white,deep:.14})
  P.as({group:G.cabin,mat:2},()=>{
   const z0=-29.77,z1=18.79,ce=2.58,stair=[10,15,.67]
   lining(P,H,{floor:-2.4,ceil:ce,z0,z1,windows:t.windows,wy:-1.28,ww:.15,wh:.21,carpet:0x1d2c49,mood:0x6f9dff,aisle:.52,roofHole:stair,inset:.14});lining(P,H,{floor:.4,ceil:2.44,z0:z0+2,z1,windows:t.windows,wy:1.52,ww:.15,wh:.21,carpet:0x23324f,mood:0xffb069,aisle:.52,hole:stair,inset:.14,binW:.8,wall:0xefece4,low:0xd8d2c4,binC:0xf4f1ea})
-  for(const [fl,h,c,a] of [[-2.4,ce,0xdfe3e2,z0],[.4,2.44,0xe9e3d6,z0+2]]){wallAcross(P,H,fl,h,a,c,{inset:.14});P.box(0,fl+1,a+.045,.7,1.9,.03,0xb9a98a,F.panel);wallAcross(P,H,fl,h,z1,c,{inset:.14});for(const z of [-14.6,1.9])wallAcross(P,H,fl,h,z,c,{door:1.24,inset:.14});for(const s of [-1,1]){galley(P,H,s,fl,z1-.6,1.0);lavatory(P,H,s,fl,a+.7,1.1);galley(P,H,s,fl,a+1.85,1.0)}for(const z of [a+2.6,-14.5,2,z1-1.3])exitSign(P,0,fl+h-.16,z)}
+  for(const [fl,h,c,a] of [[-2.4,ce,0xdfe3e2,z0],[.4,2.44,0xe9e3d6,z0+2]]){wallAcross(P,H,fl,h,a,c,{inset:.14});P.box(0,fl+1,a+.045,.7,1.9,.03,0xb9a98a,F.panel);wallAcross(P,H,fl,h,z1,c,{inset:.14});for(const z of [-14.6,1.9])wallAcross(P,H,fl,h,z,c,{door:1.24,inset:.14});for(const s of [-1,1]){galley(P,H,s,fl,z1-.6,1.0);if(s>0||fl>0)lavatory(P,H,s,fl,a+.7,1.1);galley(P,H,s,fl,a+1.85,1.0)}for(const z of [a+2.6,-14.5,2,z1-1.3])exitSign(P,0,fl+h-.16,z)}
   // A bar at the front of the upper deck, before the seats
   P.as({name:'Upper deck bar'},()=>{for(const s of [-1,1]){P.soft(s*1.9,.4+.52,-23.3,.6,1.04,2,.08,0x5a3a26,F.panel,2);P.box(s*1.9,.4+1.07,-23.3,.74,.05,2.1,0x20242a,F.metal);P.box(s*1.58,.4+.25,-23.3,.02,.03,1.9,0xffb35a,F.glow);for(let k=0;k<4;k++){P.tube([s*1.2,.4,-24+k*.48],[s*1.2,.4+.62,-24+k*.48],.03,0xc4a468,F.metal);P.soft(s*1.2,.4+.68,-24+k*.48,.34,.1,.34,.04,0x7a2433,F.cloth)}for(let k=0;k<9;k++)P.tube([s*2.45,.4+1.1,-24.2+k*.22],[s*2.45,.4+1.36,-24.2+k*.22],.035,[0x3f7d4c,0xc98b34,0x9ed0e6,0x7b1f2b][k%4],F.glass,{n:6})}})
   for(let row=0;row<52;row++){const z=-26.3+row*.86;if(z>16.9)break;if(abs(z+14.6)<.75||abs(z-1.9)<.75)continue
@@ -274,11 +306,12 @@ function concorde(){
  gear(P,[0,-1.4,-13.2],{h:4.5,r:.4,w:.26,gap:.55,n:2,door:[.45,.7,1.8],nose:true});for(const s of [-1,1])gear(P,[s*3.86,-1.15,6.6],{h:4.5,r:.6,w:.4,gap:.68,n:2,axles:[-.78,.78],parent:s<0?2:3,door:[.55,1.4,2.2],doors:[-s]})
  lamp(P,2,[-12.75,-.95,12.6],0xff3322);lamp(P,3,[12.75,-.95,12.6],0x33ff77);lamp(P,0,[0,.82,31.1],0xffffff);beacon(P,H,[[2,90],[2,-90]])
  bodyProbes(P,H,1.75);flightDeck(P,H,t.eye,joints,{stick:'yoke',half:.96,pair:.42,levers:4,roof:.62})
+ wayOut(P,H,{z:-19.7,w:.8,y:-.77,h:1.62,kind:'slide',deep:.07})
  const [fl,z0,,,,ce]=t.cabin,z1=t.cabinEnd+.15
  P.as({group:G.cabin,mat:2},()=>{lining(P,H,{floor:fl,ceil:ce,z0,z1,windows:t.windows,wy:.36,ww:.085,wh:.115,carpet:0x2d3a55,mood:0xffd9a0,aisle:.3,inset:.07,binW:.72,wall:0xefeeea,low:0xc9ced4});wallAcross(P,H,fl,ce,z0,0xe2e3df,{inset:.07});P.box(0,fl+.95,z0+.045,.55,1.8,.03,0xc9c4b6,F.panel)
   // The famous speed readout
   P.box(.0,fl+ce-.16,z0+.08,.62,.16,.03,0x101418,F.rubber);letters(P,(u,v)=>[-.25+u,fl+ce-.2+v,z0+.1],'2-0',.08,0xffb21f,{fin:F.glow});letters(P,(u,v)=>[.0+u,fl+ce-.2+v,z0+.1],'MACH',.06,0xffb21f,{fin:F.glow})
-  galley(P,H,1,fl,z0+.6,.9,{deep:.55});lavatory(P,H,-1,fl,z0+.6,.9,{wide:.6});wallAcross(P,H,fl,ce,-2.2,0xe2e3df,{door:.72,inset:.07});wallAcross(P,H,fl,ce,z1,0xe2e3df,{inset:.07});galley(P,H,1,fl,z1-.45,.75,{deep:.55});galley(P,H,-1,fl,z1-.45,.75,{deep:.55});for(const z of [-18.9,-2.1,16.2])exitSign(P,0,fl+ce-.13+(z<-18?-.22:0),z)
+  galley(P,H,1,fl,z0+.6,.9,{deep:.55});wallAcross(P,H,fl,ce,-2.2,0xe2e3df,{door:.72,inset:.07});wallAcross(P,H,fl,ce,z1,0xe2e3df,{inset:.07});galley(P,H,1,fl,z1-.45,.75,{deep:.55});lavatory(P,H,-1,fl,z1-.45,.75,{wide:.6});for(const z of [-18.9,-2.1,16.2])exitSign(P,0,fl+ce-.13+(z<-18?-.22:0),z)
   for(let k=0;k<40;k++){const z=-18.4+k*.95;if(z>15.8)break;if(abs(z+2.2)<.62)continue;for(const s of [-1,1])for(let i=0;i<2;i++)seat(P,s*(.54+i*.46),fl,z,{w:.4,c:0x23355c,head:0xe9e6da,shell:0x9fa9b4,trim:0x55606d,h:.94})}})
  return P
 }
@@ -294,7 +327,7 @@ function privateJet(){
   const l=z=>-34+16*smooth(-10,-2,z)*0+46*smooth(2,9.8,z)
   drawHull(P,H,z=>{const a=l(z),k=5*smooth(-10.4,-8,z)+.01;return [[a,0x1a2433],[a+k*.55,gold],[a+k*.55+k*.3,white],[a+k*.55+k*.75,gold],[90,white]]},{steps:10,zs:[[-10.6,5],[-9.9,8],[-7.6,6],[-5.4,9],[3,14],[9.7,3],[10.1,0]]})
   t.windows=[-4.85,-3.75,-2.65,-1.55,-.45,.65,1.75,2.85];for(const s of [-1,1])for(const z of t.windows)porthole(P,H,s,z,.3,.3,.215,{rim:0xdfe3e4})
-  outline(P,H,-1,-6.55,-.72,-5.8,.98,0x8b959b,.018);outline(P,H,1,4.0,-.5,4.7,.5,0x8b959b,.016);sideText(P,H,'G-ALBN',5.7,.5,.3,0x1a2433,{thick:.14});for(const s of [-1,1])patch(P,H,s,[[-9.62,-.6],[-9.6,-.6],[-9.6,.1],[-9.62,.1]],0x9ba4a9,F.metal,.008,1,5)
+  outline(P,H,1,4.0,-.5,4.7,.5,0x8b959b,.016);sideText(P,H,'G-ALBN',5.7,.5,.3,0x1a2433,{thick:.14});for(const s of [-1,1])patch(P,H,s,[[-9.62,-.6],[-9.6,-.6],[-9.6,.1],[-9.62,.1]],0x9ba4a9,F.metal,.008,1,5)
  })
  windscreen(P,H,joints,{surround:0x10151a})
  P.as({group:G.out,name:'Details'},()=>{fairing(P,H,-2.6,4.6,1.18,-1.42,0x1a2433);antennas(P,H,[[-3,.24],[1.5,.24],[-2.8,-.2]]);P.turned([0,.69,10.1],'z',[[-.1,.17],[.12,.14],[.13,.02]],0x2a3036,F.metal,14)})
@@ -307,9 +340,10 @@ function privateJet(){
  gear(P,[0,-.9,-7.0],{h:2.05,r:.23,w:.14,gap:.28,n:2,door:[.24,.34,.9],nose:true});for(const s of [-1,1])gear(P,[s*2.1,-.74,1.75],{h:2.05,r:.34,w:.22,gap:.44,n:2,parent:s<0?2:3,door:[.32,.62,.55],doors:[s]})
  lamp(P,2,[-9.8,-.2,3.4],0xff3322,.05);lamp(P,3,[9.8,-.2,3.4],0x33ff77,.05);lamp(P,1,[0,4.62,11.45],0xffffff,.05);beacon(P,H,[[-1,90],[0,-90]],.06)
  bodyProbes(P,H,1.05);flightDeck(P,H,t.eye,joints,{stick:'yoke',half:.86,levers:2,roof:.42})
+ wayOut(P,H,{z:-6.12,w:.82,y:-.78,h:1.66,kind:'steps',deep:.07,inner:0xe7dcc6,c:u=>u<-.72?0x1a2433:u<-.66?gold:white})
  const [fl,z0,,,,ce]=t.cabin,z1=t.cabinEnd+.12,cream=0xe7dcc6,wood=0x5e3a22
  P.as({group:G.cabin,mat:2},()=>{lining(P,H,{floor:fl,ceil:ce,z0,z1,windows:t.windows,wy:.3,ww:.31,wh:.225,carpet:0xb9ab93,low:0xe3d8c3,wall:0xf3eee2,bins:false,aisle:.27,inset:.07,glow:0xffe6ba,edge:0xffdf9e});wallAcross(P,H,fl,ce,z0,wood,{inset:.07,door:0});wallAcross(P,H,fl,ce,-5.45,wood,{inset:.07,door:.68});wallAcross(P,H,fl,ce,z1,wood,{inset:.07})
-  galley(P,H,1,fl,-6.05,.95,{deep:.5,h:1.7,c:wood});P.as({name:'Wardrobe'},()=>P.soft(-.78,fl+.85,-6.05,.42,1.7,.9,.04,wood,F.panel))
+  galley(P,H,1,fl,-6.05,.95,{deep:.5,h:1.7,c:wood});
   // Four pairs of armchairs over polished tables, then a sofa facing a sideboard and screen
   for(const z of [-4.3,-1.95])for(const s of [-1,1]){for(const turn of [1,-1])seat(P,s*.72,fl,z+turn*.62+.05,{w:.54,c:cream,head:0xf4ecdb,shell:0xd9ccb2,trim:wood,arm:wood,turn,screen:0x1b2226,h:.98});P.as({name:'Table'},()=>{P.soft(s*.76,fl+.68,z,.54,.035,.52,.015,wood,F.panel);P.tube([s*.82,fl,z],[s*.82,fl+.67,z],.04,gold,F.metal);P.tube([s*.68,fl+.7,z-.1],[s*.68,fl+.8,z-.1],.028,0xcfe4ec,F.glass);P.box(s*.8,fl+.705,z+.1,.2,.012,.14,0xf4f4f0,F.paint)})}
   P.as({name:'Sofa'},()=>{P.soft(-.76,fl+.3,1.35,.6,.34,2.3,.08,cream,F.cloth,2);P.soft(-1.0,fl+.66,1.35,.17,.56,2.3,.07,cream,F.cloth,2);for(const z of [.2,2.5])P.soft(-.76,fl+.45,z,.6,.42,.16,.06,cream,F.cloth);for(const [z,c] of [[.45,0x1a2433],[2.2,gold]])P.soft(-.86,fl+.6,z,.14,.32,.32,.06,c,F.cloth)})
@@ -320,11 +354,11 @@ function privateJet(){
 
 // ======== The F-35 ========
 function lightning(){
- const skin=0x757e85,light=0x868f95,darkG=0x59626a,t={slot:5,name:'F-35 Lightning',kind:'STEALTH FIGHTER',span:10.7,length:15.7,speed:172,mass:13.2,budget:20,response:1.3,taper:.74,cabinEnd:1.2,entry:.6,wingR:.22,tyre:.36,seatsLoose:0,
-  r:1.05,ground:1.95,rate:1.55,gearX:1.75,gearZ:1.5,impact:1.9,eye:[0,1.12,-3.72],cabin:[-.35,-1.2,.6,.2,1.1,1.2],wingPaint:skin,tailR:.3,belly:skin,oneSeat:1,
-  parts:[[0,0,0],[0,.7,5.6],[-3,.05,1.4],[3,.05,1.4],[-1.35,-.12,-1.2],[1.35,-.12,-1.2]],blurb:'Missiles under the wings, a cannon, and an afterburner'}
+ const skin=0x757e85,light=0x868f95,darkG=0x59626a,t={slot:5,name:'F-35 Lightning',kind:'STEALTH FIGHTER',span:10.7,length:15.7,speed:172,mass:13.2,budget:20,response:1.3,taper:.74,cabinEnd:.95,entry:.3,wingR:.22,tyre:.36,seatsLoose:0,
+  r:1.05,ground:1.95,rate:1.55,gearX:1.75,gearZ:1.5,impact:1.9,eye:[0,1.12,-3.72],cabin:[-.78,-2.68,.98,.28,1.5,1.8],wingPaint:skin,tailR:.3,belly:skin,oneSeat:1,
+  parts:[[0,0,0],[0,.7,5.6],[-3,.05,1.4],[3,.05,1.4],[-1.35,-.12,-1.2],[1.35,-.12,-1.2]],blurb:'Missiles, a cannon, an afterburner and a crew cabin behind the seat'}
  const P=new Plane(t),H=hull([[-7.85,.01,-.1,-.12,2],[-7.5,.16,.05,-.26,2],[-6.6,.38,.24,-.45,2],[-5.6,.58,.42,-.6,2.1],[-4.6,.78,.56,-.7,2.3],[-3.6,1.0,.68,-.8,2.7],[-2.4,1.28,.78,-.9,3],[-1,1.42,.86,-.98,3.2],[1.5,1.46,.86,-1.0,3.2],[3.6,1.38,.78,-.9,3],[5.2,1.08,.66,-.72,2.6],[6.3,.76,.6,-.58,2]])
- const C=hull([[-5.35,.02,.5,.42],[-5.0,.27,.82,.4],[-4.4,.44,1.18,.42],[-3.7,.52,1.42,.46],[-3.0,.52,1.44,.5],[-2.2,.44,1.32,.55],[-1.2,.3,1.12,.6],[.2,.12,.94,.65]])
+ const C=hull([[-5.35,.02,.5,.42],[-5.0,.27,.82,.4],[-4.4,.44,1.18,.42],[-3.7,.52,1.42,.46],[-3.0,.52,1.44,.5],[-2.2,.56,1.36,.55],[-1.2,.55,1.28,.6],[.2,.5,1.17,.62],[1.2,.38,1.03,.64],[2.6,.14,.86,.68]])
  P.as({group:G.skin,mat:1,name:'Body'},()=>{drawHull(P,H,z=>z<-6.6?[[90,darkG]]:[[90,skin]],{steps:14,zs:[[-7.85,6],[-6.6,16],[-1,8],[1.5,14],[6.3,0]],fin:F.skin})
   // Panel seams in the pale edge tape of a stealth skin
   for(const s of [-1,1]){for(const z of [-6.6,-5.2,-2.4,-.6,1.4,3.2,4.8])for(const [a,b] of [[8,80],[-80,-14]]){const n=12;P.sheet(n,1,(i,j)=>{const q=i/n,zig=.13*(1-abs(2*((q*3)%1)-1)),k=mix(a,b,q)*PI/180;return H.at(z+zig+(j?.035:0),s>0?k:PI-k,.006)},light,F.paint)}ribbon(P,H,s,[...Array(24).keys()].map(i=>{const z=mix(-6.6,5.8,i/23);return [z,-1.5,1.5]}),light,{off:.007})}
@@ -334,12 +368,12 @@ function lightning(){
   P.sheet(10,6,(i,j)=>{const u=i/10,a=PI*j/6,R=.17*sin(PI*min(1,u*.9+.08))**.6,p=H.at(mix(-1.2,2.4,u),PI-.95);return [p[0]+R*cos(a+.6),p[1]+R*sin(a)*.8,p[2]]},skin,F.skin);P.turned([-1.03,.86,-1.25],'z',[[0,.06],[-.12,.05],[-.13,.03],[.1,.03]],0x1a1f24,F.metal,10)
   for(let k=0;k<4;k++)pane(P,H,k<2?-1:1,[[-6.25+.0,-90+(k%2)*22],[-6.0,-90+(k%2)*22],[-5.55,-90+(k%2+1)*24],[-5.95,-90+(k%2+1)*22]],0x3b4a35,F.glass,.02,2,2)
  })
- P.as({group:G.skin,mat:1,name:'Canopy'},()=>{drawHull(P,C,z=>[[0,skin,F.skin],[90,z>-1.95?skin:0x4a4227,z>-1.95?F.skin:F.glass]],{steps:14,zs:[[-5.35,10],[-3.7,12],[-1.95,8],[.2,0]]});for(const s of [-1,1]){ribbon(P,C,s,[...Array(24).keys()].map(i=>[mix(-5.3,-1.95,i/23),0,7]),darkG,{off:.012});ribbon(P,C,s,[[-1.98,0,90],[-1.9,0,90]].map(r=>r),darkG,{off:.012,n:12})}ribbon(P,C,1,[[-4.36,0,90],[-4.28,0,90]],0x33391f,{off:.01,n:12});ribbon(P,C,-1,[[-4.36,0,90],[-4.28,0,90]],0x33391f,{off:.01,n:12})})
+ P.as({group:G.skin,mat:1,name:'Canopy'},()=>{drawHull(P,C,z=>[[0,skin,F.skin],[90,z>-2.6?skin:0x4a4227,z>-2.6?F.skin:F.glass]],{steps:14,zs:[[-5.35,10],[-3.7,9],[-2.6,16],[2.6,0]]});for(const s of [-1,1]){ribbon(P,C,s,[...Array(24).keys()].map(i=>[mix(-5.3,-2.6,i/23),0,7]),darkG,{off:.012});ribbon(P,C,s,[[-2.64,0,90],[-2.56,0,90]].map(r=>r),darkG,{off:.012,n:12})}ribbon(P,C,1,[[-4.36,0,90],[-4.28,0,90]],0x33391f,{off:.01,n:12});ribbon(P,C,-1,[[-4.36,0,90],[-4.28,0,90]],0x33391f,{off:.01,n:12})})
  // Intakes: a bump and a raked mouth each side, then trunks blending to the body
  for(const k of [4,5]){const s=k===4?-1:1;P.as({bone:k,group:G.out,name:s<0?'Port intake':'Starboard intake'},()=>{
-  const ring=(z,x0,x1,y0,y1,e)=>[...Array(17).keys()].map(i=>{const a=2*PI*i/16,c=cos(a),d=sin(a),q=2/e;return [s*(mix(x0,x1,.5)+(x1-x0)/2*Math.sign(c)*abs(c)**q),mix(y0,y1,.5)+(y1-y0)/2*Math.sign(d)*abs(d)**q,z+.42*(d<0?1:-.0)*abs(d)*.7]}),rows=[ring(-2.75,.98,1.62,-.74,.5,3.4),ring(-2.2,.95,1.72,-.82,.56,3.2),ring(-1,.9,1.84,-.92,.6,3),ring(.8,.8,1.78,-.92,.58,3),ring(2.6,.7,1.5,-.8,.5,3)]
-  P.sheet(4,16,(i,j)=>rows[i][j],skin,F.skin);const mouth=ring(-2.72,1.02,1.57,-.69,.45,3.4),deep=ring(-1.4,1.05,1.45,-.55,.3,3);P.sheet(1,16,(i,j)=>i?deep[j]:mouth[j],0x4a5258,F.metal);P.sheet(1,16,(i,j)=>i?mouth[j]:rows[0][j],light,F.metal);P.face(deep.slice(0,16),0x07090b,F.metal)
-  P.sheet(10,6,(i,j)=>{const u=i/10,a=PI*(j/6-.5),R=.2*sin(PI*min(1,u*.95+.03));return [s*(1.0+R*cos(a)*.9),-.1+R*1.9*sin(a),mix(-3.7,-1.9,u)]},skin,F.skin)});for(const z of [-1,.4,1.6])P.probes.push([[s*1.38,-.12,-1.2+z],.5,k])}
+  const ring=(z,x0,x1,y0,y1,e)=>[...Array(17).keys()].map(i=>{const a=2*PI*i/16,c=cos(a),d=sin(a),q=2/e;return [s*(mix(x0,x1,.5)+(x1-x0)/2*Math.sign(c)*abs(c)**q),mix(y0,y1,.5)+(y1-y0)/2*Math.sign(d)*abs(d)**q,z+.42*(d<0?1:-.0)*abs(d)*.7]}),rows=[ring(-1.6,.98,1.66,-.76,.5,3.4),ring(-1.15,.95,1.75,-.84,.56,3.2),ring(-.4,.9,1.84,-.92,.6,3),ring(.8,.8,1.78,-.92,.58,3),ring(2.6,.7,1.5,-.8,.5,3)]
+  P.sheet(4,16,(i,j)=>rows[i][j],skin,F.skin);const mouth=ring(-1.57,1.02,1.61,-.71,.45,3.4),deep=ring(-.3,1.05,1.45,-.55,.3,3);P.sheet(1,16,(i,j)=>i?deep[j]:mouth[j],0x4a5258,F.metal);P.sheet(1,16,(i,j)=>i?mouth[j]:rows[0][j],light,F.metal);P.face(deep.slice(0,16),0x07090b,F.metal)
+  P.sheet(10,6,(i,j)=>{const u=i/10,a=PI*(j/6-.5),R=.2*sin(PI*min(1,u*.95+.03));return [s*(1.0+R*cos(a)*.9),-.1+R*1.9*sin(a),mix(-1.72,-.7,u)]},skin,F.skin)});for(const z of [-.1,.7,1.7])P.probes.push([[s*1.38,-.12,-1.2+z],.5,k])}
  const W=[[1.35,.12,-1.3,5.5,.05],[2.2,.1,-.7,4.45,.048],[5.35,.02,1.55,1.42,.045]]
  for(const [k,s] of [[2,-1],[3,1]]){const w=wing(W,s,{camber:.004});P.as({bone:k,group:G.out,name:s<0?'Port wing':'Starboard wing'},()=>{skinWing(P,w,1.35,5.35,0,.76,skin,{ns:14,nc:9,ends:[0,1]});skinWing(P,w,1.35,1.75,.76,1,skin,{ns:2,nc:3,ends:[1,1]});skinWing(P,w,5.0,5.35,.76,1,skin,{ns:1,nc:3,ends:[1,1]})
    for(const top of [1,-1]){for(const c of [.12,.745])P.sheet(12,1,(i,j)=>{const x=mix(1.6,5.3,i/12),p=w.at(x,c+(j?.03/w.row(x)[3]:0),top);return [p[0],p[1]+top*.006,p[2]]},light,F.paint);P.sheet(1,8,(i,j)=>{const p=w.at(5.18+(i?.03:0),j/8*.98+.01,top);return [p[0],p[1]+top*.006,p[2]]},light,F.paint)}
@@ -365,7 +399,29 @@ function lightning(){
  P.as({group:G.deck,mat:2,name:'Fighter cockpit'},()=>{const e=t.eye,face=e[2]-.955
   P.sheet(24,1,(i,j)=>{const a=(12+156*i/24)*PI/180,p=C.at(-4.32+(j?.09:0),a,-.03);return p},0x2a3128,F.panel);for(const s of [-1,1]){P.sheet(12,1,(i,j)=>{const z=mix(-4.6,-2.2,i/12),p=C.at(z,(s>0?1:-1)*.12+(s>0?0:PI),-.02);return [p[0]*(j?.86:1),p[1]-(j?.07:0),z]},0x2d343a,F.panel);P.sheet(10,3,(i,j)=>{const z=mix(-4.66,-2.1,i/10);return [s*(j?H.W(z)*.96:C.W(z)*.98),[C.mid(z)+.02,H.mid(z)+.25,H.mid(z)-.1,e[1]-1.2][j],z]},0x59626a,F.skin);const q=[s*.41,e[1]-.52,face+.62];P.soft(q[0],q[1]-.08,q[2],.17,.12,.5,.03,deckGrey,F.panel,2);if(s>0){P.tube(q,add(q,[0,.12,0]),.02,0x15191c,F.rubber);P.soft(q[0],q[1]+.15,q[2],.05,.08,.06,.02,0x15191c,F.rubber);P.box(q[0],q[1]+.2,q[2]-.01,.016,.012,.016,0xd6382c,F.panel)}else P.soft(q[0],q[1]+.03,q[2]-.05,.07,.1,.15,.025,0x15191c,F.rubber)}
   P.sheet(6,4,(i,j)=>{const z=mix(-7,-5.25,i/6),a=(35+110*j/4)*PI/180;return H.at(z,a,.0)},skin,F.skin)})
- P.as({group:G.cabin,mat:2,name:'Bay'},()=>P.box(0,-.4,0,.5,.1,1,0x59626a,F.metal))
+ // A small crew cabin behind the seat, up under the spine, with its own steps
+ const fl=-.78,z0=-2.68,z1=1.07,grey=0x8a939a,pale=0xb9c0c3
+ const wall=(v,u)=>{const k=min(H.W(v),1.36)/1.36,P=[[-.78,.86],[-.5,1.12],[0,1.2],[.3,1.12],[.55,.9],[.7,.6],[.78,.47],[1.0,.36],[1.04,0]];let i=0;while(i<P.length-2&&u>P[i+1][0])i++;return k*mix(P[i][1],P[i+1][1],clamp((u-P[i][0])/(P[i+1][0]-P[i][0]),0,1))}
+ wayOut(P,H,{z:-2.14,w:.8,y:fl,h:1.34,kind:'steps',c:skin,trim:light,inner:pale,window:false,deep:.1,wallX:wall})
+ P.as({group:G.cabin,mat:2},()=>{P.as({name:'Cabin lining'},()=>{const U=[-.78,-.5,0,.3,.55,.7,.78,1.0,1.04]
+   for(const s of [-1,1])for(let k=0;k<U.length-1;k++)P.sheet(10,1,(i,j)=>{const v=mix(z0,z1,i/10),u=U[k+j];return [s*wall(v,u),u-(u>.9?.05*smooth(-.4,1.07,v):0),v]},k<2?grey:k<7?pale:0xd6dadb,F.panel)
+   P.sheet(8,2,(i,j)=>[(j-1)*wall(mix(z0,z1,i/8),fl),fl,mix(z0,z1,i/8)],0x2c3338,F.carpet);P.sheet(8,2,(i,j)=>[(j-1)*wall(mix(z0,z1,i/8),fl),fl-.1,mix(z0,z1,i/8)],0x4d555b,F.metal)
+   for(let z=z0+.35;z<z1;z+=.62)for(const s of [-1,1])if(!(s<0&&z>-2.6&&z<-1.7)){const n=8;for(let i=0;i<n;i++){const a=mix(fl,.72,i/n),b=mix(fl,.72,(i+1)/n);P.tube([s*(wall(z,a)-.012),a,z],[s*(wall(z,b)-.012),b,z],.028,0x6d767d,F.metal,{n:6,cap:false})}}
+   for(const s of [-1,1]){P.sheet(8,1,(i,j)=>{const v=mix(z0+.1,z1-.1,i/8);return [s*(wall(v,.64)-.02-j*.03),.62+j*.02,v]},0xffe6bd,F.glow);P.tube([s*.4,.86,z0+.2],[s*.4,.8,z1-.2],.018,0xffc83d,F.metal,{n:6});for(let z=z0+.2;z<z1-.1;z+=.5)P.box(s*.3,fl+.005,z,.03,.008,.22,0x7fd4ff,F.glow)}
+   P.tube([.62,.66,z0+.05],[.62,.62,z1-.05],.03,0xb06a3a,F.metal,{n:7});P.tube([.7,.6,z0+.05],[.7,.56,z1-.05],.022,0x394147,F.rubber,{n:6})})
+  // The way through to the seat, and the instruments at the back
+  P.as({name:'Bulkheads'},()=>{for(const [z,d] of [[z0,1],[z1,-1]]){const U=[-.78,-.5,0,.3,.55,.7,.78,1.0];for(const s of [-1,1])for(let k=0;k<U.length-1;k++)P.sheet(1,1,(i,j)=>[s*(i?wall(z,U[k+j]):(d>0&&U[k+j]<.71?.3:0)),U[k+j],z+d*.01],0x747d84,F.panel)}
+   P.box(.36,.0,z0+.05,.09,1.3,.05,0x5b646a,F.metal);P.box(-.36,.0,z0+.05,.09,1.3,.05,0x5b646a,F.metal);P.sheet(1,1,(i,j)=>[i?.3:-.3,j?.7:-.78,z0-.05],0x20262b,F.cloth);exitSign(P,0,.84,z0+.05)
+   P.box(0,-.2,z1-.14,1.3,1.1,.24,0x4a535a,F.panel);for(const [x,y,w,h,c] of [[-.36,.1,.5,.34,0x123b2a],[.3,.1,.56,.34,0x10314f],[-.36,-.3,.5,.26,0x3a2712],[.3,-.3,.56,.26,0x14181c]]){P.box(x,y,z1-.27,w+.04,h+.04,.02,0x111518,F.rubber);P.box(x,y,z1-.283,w,h,.006,c,F.screen);for(let k=0;k<5;k++)P.box(x-w*.18+.03*(k%3),y+h*.32-k*h*.16,z1-.288,w*(.5-.06*(k%3)),.012,.002,[0x6ff0a8,0x7fd4ff,0xffc46a,0xff7a66][(k+round(x*9)&3)],F.glow)}
+   for(let k=0;k<12;k++)P.box(-.55+k*.1,-.52,z1-.27,.05,.04,.03,k%4?0x2a3238:0xff9a3c,k%4?F.panel:F.glow);P.box(0,-.62,z1-.34,1.24,.04,.34,0x6d767d,F.metal)})
+  seat(P,.68,fl,-1.72,{w:.44,c:0x3c4a3a,head:0x55654f,shell:0x6d767d,trim:0x2e353a,h:.86});seat(P,.68,fl,-.72,{w:.44,c:0x3c4a3a,head:0x55654f,shell:0x6d767d,trim:0x2e353a,h:.86});seat(P,-.68,fl,-.72,{w:.44,c:0x3c4a3a,head:0x55654f,shell:0x6d767d,trim:0x2e353a,h:.86})
+  // Parachutes, helmets, a first aid box and strapped crates
+  P.as({name:'Kit'},()=>{for(const s of [-1,1]){P.soft(s*.74,fl+.24,.22,.42,.46,.62,.03,s<0?0x4c5a3a:0x59626a,F.panel,2);for(const e of [-.2,.2])P.box(s*.74,fl+.24,.22+e,.44,.48,.035,0x20262b,F.rubber);P.box(s*.526,fl+.3,.22,.01,.1,.2,0xe7e3d2,F.paint)}
+   for(let k=0;k<2;k++){const z=.06+k*.32;P.soft(-.78,fl+.62,z,.3,.27,.24,.07,0x394a31,F.cloth);P.box(-.62,fl+.62,z,.012,.2,.05,0xd9832e,F.cloth)}
+   for(let k=0;k<2;k++){const o=[.76,fl+.6,.06+k*.32];P.turned(o,'z',[[-.13,.02],[-.11,.08],[-.05,.125],[.04,.13],[.1,.1],[.13,.03]],0xd4d8d6,F.paint,14);P.box(o[0]-.1,o[1]-.01,o[2]-.02,.06,.09,.15,0x1c2126,F.glass)}
+   P.soft(-1.02,.12,.2,.1,.28,.34,.02,0xf2f3f0,F.panel);P.box(-.965,.12,.2,.012,.16,.05,0xd21f2b,F.paint);P.box(-.965,.12,.2,.012,.05,.16,0xd21f2b,F.paint);P.tube([1.0,-.05,-1.25],[1.0,.3,-1.25],.055,0xc8202c,F.paint,{n:10});P.box(1.0,.34,-1.25,.05,.06,.05,0x20262b,F.metal)
+   for(let k=0;k<3;k++)P.tube([-.95,.5,-.5+k*.2],[-.93,.22,-.5+k*.2],.012,0xffc83d,F.cloth,{n:5})})
+ })
  return P
 }
 // A guided missile lying along the plane, nose at p, with its own fins.
@@ -376,12 +432,12 @@ export const planeNames={1:'Gulfstream',2:'Airbus A320',5:'F-35 Lightning',6:'Co
 // The file the engine reads: for each of its eight places a plane or nothing.
 export function packPlanes(list=makers.map(f=>f())){
  const out=[],u=(...a)=>out.push(Buffer.from(Uint32Array.from(a).buffer)),fl=(...a)=>out.push(Buffer.from(Float32Array.from(a).buffer)),word=(s,n)=>{const b=Buffer.alloc(n);b.write(s,0,n-1,'latin1');out.push(b)},where=[]
- u(0x354e4c50,8);for(let slot=0;slot<8;slot++){const P=list.find(p=>p.t.slot===slot);u(P?1:0);if(!P)continue
+ u(0x364e4c50,8);for(let slot=0;slot<8;slot++){const P=list.find(p=>p.t.slot===slot);u(P?1:0);if(!P)continue
   const t=P.t,nv=P.v.length/3,L=P.lists,ni=L.reduce((a,l)=>a+l.length,0),w=P.w??[2,3].map(b=>P.bones[b])
   if(P.probes.length>200)throw Error(t.name+' has '+P.probes.length+' contact points')
   // Where the middle of the wing runs, for bending it
   const mids=P.probes.filter(p=>p[2]===3).map(p=>p[0]).sort((a,b)=>a[0]-b[0]),by=new Map();for(const m of mids){const k=m[0].toFixed(2);by.set(k,[...(by.get(k)??[]),m[2]])}const pts=[...by].map(([x,z])=>[+x,(min(...z)+max(...z))/2]),mx=pts.reduce((a,p)=>a+p[0],0)/pts.length,mz=pts.reduce((a,p)=>a+p[1],0)/pts.length,rake=pts.reduce((a,p)=>a+(p[0]-mx)*(p[1]-mz),0)/pts.reduce((a,p)=>a+(p[0]-mx)**2,0)
-  word(t.name,24);word(t.kind,24);word(t.blurb,96);fl(t.span,t.length,t.speed,t.mass,t.response,t.taper,t.cabinEnd,t.entry,t.wingR,mz-rake*mx,rake,t.tyre,...t.cabin);u(t.budget,t.seatsLoose,t.wingPaint,t.oneSeat??0)
+  word(t.name,24);word(t.kind,24);word(t.blurb,96);fl(t.span,t.length,t.speed,t.mass,t.response,t.taper,t.cabinEnd,t.entry,t.wingR,mz-rake*mx,rake,t.tyre,...t.cabin);u(t.budget,t.seatsLoose,t.wingPaint,t.oneSeat??0);fl(...(t.door??[0,0,0,0,0,0,0,0]))
   u(nv,ni,P.bones.length,P.probes.length);fl(t.r,t.ground,t.rate,t.gearX,t.gearZ,t.impact,...t.eye);u(...L.map(l=>l.length))
   for(const b of P.bones){fl(...b.p,...b.axis,...b.k);u(b.parent,b.role)}
   for(const [p,r,k] of P.probes){fl(...p,r);u(k)}

@@ -28,7 +28,7 @@ void remember(){savedBook=book;snapshot=plane;savedSecond=second;Airline::saved=
 void restore(){book=savedBook;plane=snapshot;second=savedSecond;Airline::live=Airline::saved;contacts=savedContacts;Apron::blocked=contacts.blocked;}
 // Start of an aircraft payload was previously the finite float plane.p.x.
 // A quiet NaN tag cannot be the start of a valid old payload.
-static constexpr U aircraftPayload=0x7fc24111u;
+static constexpr U aircraftPayload=0x7fc24112u,beforeDoors=0x7fc24111u;
 bool writeState(H f){
  contacts.blocked=Apron::blocked;
  return put(f,&aircraftPayload,sizeof aircraftPayload)&&put(f,&plane,sizeof plane)&&put(f,&second,sizeof second)&&put(f,&Airline::live,sizeof Airline::live)&&put(f,&contacts,sizeof contacts)&&put(f,&book,sizeof book);
@@ -47,7 +47,7 @@ static bool validateAir(const State& a){
   for(int k=4;k<=5;k++)if(!(a.spar[k].station>=0&&a.spar[k].station<=14))return false;
  }
  if(U(a.model)>=count||U(a.exists)>1||U(a.pilot)>2u*U(a.exists)||!(len(a.p)<17000&&len(a.v)<780&&ab(a.pitch)<2&&ab(a.yaw)<1e6f&&ab(a.bank)<8&&ab(a.gear)<=1&&ab(a.throttle)<=1))return false;
- if(U(a.livery)>1)return false;
+ if(U(a.livery)>1||U(a.door)>1||!(a.swing>=0&&a.swing<=1))return false;
  for(auto& w:a.wings)if(!(len(w.bend)<100&&len(w.rate)<1000&&len(w.set)<100&&len(w.scar)<200&&w.depth>=0&&w.depth<=1))return false;
  for(auto& b:a.piece)if(U(b.away)>2||(b.away&&!(len(b.p)<18000&&len(b.v)<980&&len(b.omega)<100&&len(b.pivot)<100&&b.mass>0&&b.mass<500)))return false;
  if(a.piece[0].away||(a.snapped&&!a.piece[1].away)||U(a.looseCount)>10)return false;
@@ -64,6 +64,8 @@ static bool validateAir(const State& a){
  for(auto& s:a.walkers)if(U(s.inside)>1||!(len(s.local)<160&&len(s.v)<780&&ab(s.pitch)<2&&ab(s.yaw)<1.e6f))return false;
  return !(a.pilot&&a.walkers[a.pilot-1].inside);
 }
+// The same, before the aircraft had doors.
+static bool doorless(H f,State& a){a={};return get(f,&a,__builtin_offsetof(State,door));}
 // Before the extra fracture slots, every airframe stored ten Debris
 // entries. The oldest records also had only ten cabin tears.
 static bool legacyPlane07(H f,State& a,bool legacy,const U* first=nullptr){
@@ -74,12 +76,19 @@ static bool legacyPlane07(H f,State& a,bool legacy,const U* first=nullptr){
  int end=legacy?__builtin_offsetof(State,hole)+10*sizeof(Tear):tail;
  if(first)memcpy(&a,first,sizeof(U));
  int used=first?sizeof(U):0;
- return get(f,(B*)&a+used,head-used)&&get(f,&a.spar,end-spar)&&get(f,&a.walkers,sizeof(State)-tail)&&
+ return get(f,(B*)&a+used,head-used)&&get(f,&a.spar,end-spar)&&get(f,&a.walkers,__builtin_offsetof(State,door)-tail)&&
         U(a.tears)<=U(legacy?10:skinSlots07);
 }
 bool readState(H f,bool legacy){
  U first;if(!get(f,&first,sizeof first))return false;
- if(legacy||first!=aircraftPayload){
+ if(!legacy&&first==beforeDoors){
+  if(!doorless(f,snapshot)||!doorless(f,savedSecond))return false;
+  for(auto& a:Airline::saved.jets)if(!doorless(f,a))return false;
+  if(!get(f,&Airline::saved.route,sizeof(Airline::Fleet)-__builtin_offsetof(Airline::Fleet,route))||
+     !get(f,&savedContacts,sizeof savedContacts)||!get(f,&savedBook,__builtin_offsetof(FlightBook,retired)))return false;
+  for(auto& a:savedBook.retired)if(!doorless(f,a))return false;
+  if(!get(f,&savedBook.count,sizeof(FlightBook)-__builtin_offsetof(FlightBook,count)))return false;
+ }else if(legacy||first!=aircraftPayload){
   if(!legacyPlane07(f,snapshot,legacy,&first)||!legacyPlane07(f,savedSecond,legacy))return false;
   for(auto& a:Airline::saved.jets)if(!legacyPlane07(f,a,legacy))return false;
   if(!get(f,&Airline::saved.route,sizeof(Airline::Fleet)-__builtin_offsetof(Airline::Fleet,route))||
@@ -153,6 +162,7 @@ a.livery=(&slot==&second);
  return true;
 }
 // Get into a plane that is standing about. The one you had is left where it is.
+static bool take(int who,int best);
 bool climbIn(){
  int best=-1;float nearest=1e9f;
  for(int k=0;k<book.count;k++){
@@ -160,17 +170,22 @@ bool climbIn(){
   const V l=b.orient().inverse(user.eye-b.p);const float side=mx(0,ab(l.x)-fleet[b.model].spec.radius),along=mx(0,ab(l.z)-length(b.model)*.5f);
   const float d=side+along;if(ab(l.y)>12||d>7||d>=nearest)continue;nearest=d;best=k;
  }
- if(best<0)return false;
- if(aboard(1)==&plane)return false;
- static State take;take=book.retired[best];
- if(plane.exists)book.retired[best]=plane;else{book.retired[best]=book.retired[book.count-1];--book.count;}
- for(int j=0;j<capacity06;j++)for(int k=planes;k<capacity06;k++)book.hold[j][k]=0;
- for(int j=0;j<planes;j++)contacts.cooldown[0][j]=0;
- alight();watching=passengerCar=false;plane=take;plane.pilot=1;plane.braking=0;plane.engine=1;plane.livery=0;
+ if(best<0||!take(0,best))return false;
+ plane.pilot=1;plane.braking=0;plane.engine=1;plane.livery=0;
  user={plane.p,plane.yaw,plane.pitch,0,0,0,bool(plane.grounded)};storeAir(0,plane);
  notice("W   Throttle    Down arrow   Lift off    A/D   Roll    F   Exit");
  return true;
 }
+// Brings a standing aircraft into the player's own place and puts theirs in its stead.
+static bool take(int who,int best){
+ if(aboard(1)==&plane)return false;
+ static State kept;kept=book.retired[best];
+ if(plane.exists)book.retired[best]=plane;else{book.retired[best]=book.retired[book.count-1];--book.count;}
+ for(int j=0;j<capacity06;j++)for(int k=planes;k<capacity06;k++)book.hold[j][k]=0;
+ for(int j=0;j<planes;j++)contacts.cooldown[0][j]=0;
+ alight();watching=passengerCar=false;plane=kept;plane.livery=0;return true;
+}
+#include "plane_board.inc"
 void launch(int who,int model,bool alongside){launch06(who,model,alongside);}
 void spawn(int index){launch(0,index);}
 void followService(int who,int model,int service){

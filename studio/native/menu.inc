@@ -789,12 +789,17 @@ void hudPaint(float fps){
   int x=i?w*3/4:m;sprintf(line,"%s   %s door",i?"; / X":"E / X",::Doors::all[d].now?"Open":"Shut");
   quad(x-86,n+34,172,32,ink,.8f);quad(x-86,n+34,3,32,fire);text(x-68,n+56,line,18,paper,BODY,0,150);
  }
+ if(mapMode&&!replay)if(auto* a=Flight::aboard(0);a?a->walkers[0].inside&&Flight::nearDoor(*a,a->walkers[0]):Flight::doorInReach(user)){
+  const bool open=a?a->door:Flight::doorPlane(Flight::doorFrom(user.eye)).door;
+  sprintf(line,"E / X   %s",!open?"Open door":a?"Shut door":"Climb aboard");
+  quad(m-86,n+34,172,32,ink,.8f);quad(m-86,n+34,3,32,fire);text(m-68,n+56,line,18,paper,BODY,0,150);
+ }
  bool vesselDetails=false;
  quad(26,h-80,548,53,ink,.9f);quad(26,h-80,4,53,Flight::active()?fire:Toy::palette[Toy::selected]);
  if(Flight::active()){
   auto& a=Flight::forSeat(0);
   sprintf(line,"%s    %d km/h    %d m    %d%%    %s",Flight::name(a.model),int(len(a.v)*3.6f),int(a.p.y),int(a.throttle*100),a.crashed?"DAMAGED":a.assist?"AUTO":a.gear>.5f?"GEAR DOWN":"GEAR UP");
-  quad(26,h-117,548,35,ink,.84f);text(44,h-94,Flight::forSeat(0).walkers[0].inside?"R1 / F5   Kit    R2 / Click   Use    Triangle / V   Pilot":Flight::single[a.model]?"Cross / Click   Cannon    Triangle / X   Missile    C   View    G   Gear":"Triangle / V   Cabin    Square / C   View    R3 / G   Gear",16,pale,MONO,0,506);
+  quad(26,h-117,548,35,ink,.84f);text(44,h-94,Flight::forSeat(0).walkers[0].inside?"R1 / F5   Kit    R2 / Click   Use    Triangle / V   Pilot":Flight::single[a.model]?"Cross / Click   Cannon    Triangle / X   Missile    V   Cabin    C   View    G   Gear":"Triangle / V   Cabin    Square / C   View    R3 / G   Gear",16,pale,MONO,0,506);
  }else if(Marine::active()){
   int j=Marine::pilot();
   auto& w=Marine::fleet.seat.walk;int t=Marine::type(j);

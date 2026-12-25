@@ -21,7 +21,7 @@ static Camera cabinCamera(int who){
 }
 Camera camera(int who){return cabinCamera(who==1?1:0);}
 bool enter(int who,bool teleport){
- auto& a=currentAir();if(U(who)>1||!a.exists||single[a.model])return false;
+ auto& a=currentAir();if(U(who)>1||!a.exists)return false;
  auto& c=cabin[a.model];auto& s=currentAir().walkers[who];
  if(s.inside&&!teleport)return true;
  float near=a.model==7?7.15f:who?entryZ[a.model]:(c.z0+.88f);
@@ -80,7 +80,7 @@ bool pilot(int who){
 }
 void guestControls(float dt){
  auto& a=currentAir();if(a.pilot!=2||replay||pause||help)return;
- if(tap(32768)&&single[a.model]&&!a.crashed){weapons(a,1,false,true);return;}
+ if(tap(32768)&&single[a.model]&&!a.crashed&&!a.grounded&&!(pad.buttons&32)){weapons(a,1,false,true);return;}
  if(pressed['M']||tap(32768)){if(!enter(1))notice("No intact cabin floor");return;}
  if(pressed['O']||exitPad06()){
   a.pilot=0;a.pitchStick=a.bankStick=a.rudder=a.thrust=0;
@@ -173,6 +173,7 @@ static void moveSeat(int who,float dt){
   return true;
  };
  auto passage=[&](V foot){
+  if(foot.y<.12f+cabin[a.model].floor+1&&inDoorway(a,foot,.1f))return true;
   float x=foot.x<0?-c.half:c.half;
   return clear({x,c.floor+.16f,foot.z-width},{x,c.floor+height,foot.z+width},0);
  };
@@ -240,7 +241,7 @@ static void moveSeat(int who,float dt){
  }
  float support=-1000;
  bool inDeck=p.z>=c.z0&&p.z<=end&&ab(p.x)<=c.half+.06f;
- if(inDeck&&!s.outside&&oldY>=c.floor-.12f&&!hatch(c.floor))support=c.floor;
+ if(inDeck&&!s.outside&&oldY>=c.floor-(stepsDown(a)&&inDoorway(a,p,-.04f)?.4f:.12f)&&!hatch(c.floor))support=c.floor;
  // Keep the wing root reachable when a side cut also clips the
  // last strip of cabin floor.
  if(!s.outside&&inDeck&&support<-999&&ab(p.x)>c.aisle&&passage(p)&&wingHere(p)){
@@ -248,6 +249,8 @@ static void moveSeat(int who,float dt){
   if(wing<=stepY+.48f)support=wing;
  }
  if(jumbo&&inDeck&&!s.outside&&support<-999&&oldY>=-2.52f&&!hatch(-2.4f))support=-2.4f;
+ // The top step, where the hull curves in below the floor.
+ if(!s.outside&&support<-999&&stepsAt(a,p)>-999&&oldY>=stepsAt(a,p)-.45f)support=stepsAt(a,p);
  if(s.outside){
   float wing=skin.sample(p,false),roof=skin.sample(p,true);
   // Step over a low wing root while passing the threshold. High-mounted
@@ -255,13 +258,21 @@ static void moveSeat(int who,float dt){
   float step=stepY>oldY||(unboarding&&grounded)?.74f:.48f;
   if(wingHere(p)&&wing<=stepY+step)support=wing;
   if(roofHere({p.x,roof,p.z})&&roof<=oldY+.35f)support=mx(support,roof);
+  const float tread=stepsAt(a,p);if(tread>-999&&oldY<=tread+.5f&&oldY>=tread-.45f){support=tread;if(doorway[a.model].kind==2)s.v.x=mn(s.v.x,-3.4f);}
  }
  s.support=0;
- if(p.y<=support+(boarding&&grounded?.79f:jumbo&&grounded?.085f:.035f)&&s.v.y<=.01f&&q.y.y>.055f){
+ const bool treads=stepsAt(a,p)>-999&&support==stepsAt(a,p);
+ if(p.y<=support+(treads?.32f:boarding&&grounded?.79f:jumbo&&grounded?.085f:.035f)&&s.v.y<=.01f&&q.y.y>.055f){
   p.y=support;s.v.y=0;s.support=1;
   if(ab(p.x)>c.half||support>above-.15f)s.outside=1;
  }
  s.local=p;
+ // The foot of the steps: the feet are on the ground, so carry on walking there.
+ if(treads&&s.support&&a.grounded&&-p.x-doorway[a.model].edge>doorway[a.model].run*.985f&&s.v.x<=0){
+  leaveSeat(who);auto& player=who?guest:user;float ground=bed(player.eye,3.f);
+  if(ab(ground-(player.eye.y-1.68f))<.9f){player.eye.y=ground+1.692f;lastFallEye06[who]=s.exit=player.eye;player.grounded=true;player.vy=0;}
+  return;
+ }
  // Release an unsupported walker to world gravity as soon as they clear
  // the wreck. Waiting for the belly can put feet below the street.
  if(a.crashed&&support<-999&&(s.outside||p.y<c.floor-.14f)){
@@ -277,8 +288,8 @@ static void moveSeat(int who,float dt){
    return;
   }
  }
- if((s.outside&&(q.y.y<.34f||p.y<-radius-.42f||ab(p.x)>span(a.model)*.5f+.35f))||
-     p.y<-radius-.6f||p.y>radius+5.f||ab(p.z)>length(a.model)*.52f){
+ if(!(treads&&s.support)&&(s.outside&&(q.y.y<.34f||p.y<-radius-.42f||ab(p.x)>span(a.model)*.5f+.35f))||
+     (p.y<-radius-.6f&&!(treads&&s.support))||p.y>radius+5.f||ab(p.z)>length(a.model)*.52f){
   // Wrecks already supply their angular momentum in leaveSeat. Include
   // the tangential velocity of a rotating, still flying wing as well.
   if(!a.crashed)s.v+=cross({a.pitchRate,-a.yawRate,-a.rollRate},s.local);

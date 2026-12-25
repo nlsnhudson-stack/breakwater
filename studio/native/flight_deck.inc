@@ -32,7 +32,7 @@ static void mapSurfaces(Model& m,int id,B* data){
  auto& spec=m.spec;
  U* ix=(U*)(data+spec.vertices*32);
  for(U i=0;i<spec.sections[0]+spec.sections[1];i+=3){
-  U owner=((U*)data)[8*ix[i]+7]&255;
+  U owner=((U*)data)[8*ix[i]+7]&255;if(owner>=40)continue; // the door and its slide
   int k=m.joint[owner].parent;
   if(!wing(k)&&(k||i<spec.sections[0]))continue;
   V a=*(V*)(data+32*ix[i]),b=*(V*)(data+32*ix[i+1]),c=*(V*)(data+32*ix[i+2]);

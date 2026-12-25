@@ -76,6 +76,7 @@ struct State {
  Tear hole[skinSlots07];Seat walkers[2];
  Fitting fittings[10];int looseCount;
  WingFlex wings[2];int livery;
+ int door;float swing; // the door is asked to be open; how far it has got
  Attitude orient()const{return basis(yaw,pitch,bank);}
 };
 static bool scheduled07(const State&);
@@ -109,6 +110,7 @@ void renderAircraft(bool);
 static Camera cabinCamera(int who);
 static V localEyes(const Seat& s);static V worldUp(const Attitude& q);
 static void seatTick(float dt);
+static bool nearDoor(const State&,const Seat&);
 bool enter(int who,bool teleport=false);
 bool pilot(int who);
 V leaveSeat(int who);
@@ -120,14 +122,16 @@ int startMode;
 float bed(V p,float depth);
 #include "flight_chairs.inc"
 #include "new_planes.inc"
+#include "plane_door.inc"
 static constexpr char vsrc[]=R"AIR(
-layout(std140,binding=2) uniform Palette {mat4 pose[40];};
+layout(std140,binding=2) uniform Palette {mat4 pose[43];};
 layout(location=0) in vec3 pos;
 layout(location=1) in vec3 dir;
 layout(location=2) in uvec2 paint;
 flat out uint studioInk;
 out vec3 original;
 flat out int wounds;
+flat out float aperture;
 flat out vec2 panelEnds;
 #ifndef SUN_PASS
 out vec3 at;
@@ -178,6 +182,7 @@ void main(){
  float lo=m[1].w,hi=m[2].w;
  panelEnds=hi>0.?vec2(lo,hi):vec2(-100.,100.);
  wounds=hi<0.?int(pose[21][0].w):0;
+ aperture=(paint.y&255u)==0u?pose[42][1].x:0.;
  gl_ClipDistance[0]=hi>0.?abs(pos.x)-lo:hi<0.&&lo!=0.?abs(lo)-pos.z*sign(lo):1.;
  if(hi<0.&&lo<0.)gl_ClipDistance[0]=pos.z+lo;
  gl_ClipDistance[1]=hi>0.?hi-abs(pos.x):hi< -1.5?-hi-pos.z:1.;
@@ -201,10 +206,11 @@ void main(){
 }
 )AIR";
 static constexpr char damageFS[]=R"AIR(
-layout(std140,binding=2) uniform Palette {mat4 pose[40];};
+layout(std140,binding=2) uniform Palette {mat4 pose[43];};
 flat in uint studioInk;
 in vec3 original;
 flat in int wounds;
+flat in float aperture;
 flat in vec2 panelEnds;
 float exposedEdge(){
  float x=abs(original.x);
@@ -216,6 +222,10 @@ float exposedEdge(){
   if(edge<0.)discard;
  }
  return smoothstep(0.,.34,edge);
+}
+// The clean opening the door fills when it is shut.
+void doorOpening(){
+ if(aperture>0.&&original.x< -aperture&&abs(original.z-pose[42][0].x)<pose[42][0].y&&original.y>pose[42][0].z&&original.y<pose[42][0].w)discard;
 }
 float tornSkin(){
  float edge=1.;
@@ -238,7 +248,7 @@ float tornSkin(){
 }
 )AIR";
 static constexpr char airDepthFS[]=R"AIR(
-void main(){int i=coatingIndex(studioInk);if(i>=0&&finishes[i].tint.w==5.)discard;if(wounds>0)tornSkin();if(panelEnds.y<90.)exposedEdge();}
+void main(){int i=coatingIndex(studioInk);if(i>=0&&finishes[i].tint.w==5.)discard;doorOpening();if(wounds>0)tornSkin();if(panelEnds.y<90.)exposedEdge();}
 )AIR";
 static constexpr char fsrc[]=R"AIR(
 layout(location=50) uniform uint panePass;
@@ -263,6 +273,7 @@ void main(){
  int coating=coatingIndex(studioInk);
  bool pane=coating>=0&&finishes[coating].tint.w==5.;
  if(pane!=(panePass==1u))discard;
+ doorOpening();
  float rim=wounds>0?tornSkin():panelEnds.y<90.?exposedEdge():1.;
  uint surface=(style>>8)&255u,material=style&255u;
  if(pose[21][3].z>0.&&pose[23][3].w<.5&&(style&65536u)!=0u){
@@ -415,12 +426,12 @@ void main(){
 )AIR";
 struct Transform {V x;float damage;V y;float b;V z;float c;V p;float show;};
 static_assert(sizeof(Transform)==64);
-Transform matrices[40];
+Transform matrices[43];
 static_assert(skinSlots07==32);
 // The panel sits on the authored coaming rather than the HUD. The second
 // camera sees only the exterior, even with the pilot using the instruments.
 static constexpr char panelVS[]=R"AIR(
-layout(std140,binding=2) uniform Palette {mat4 pose[40];};
+layout(std140,binding=2) uniform Palette {mat4 pose[43];};
 out vec2 board;
 flat out vec4 motion;
 flat out vec4 readout;
@@ -485,7 +496,7 @@ static U shade,depth,palette,instruments;
 #include "airframe06.inc"
 #include "airport_mesh.inc"
 static int pending=-1;static bool panelView,cabinView;
-struct Slice {Transform pose[40];int side;};
+struct Slice {Transform pose[43];int side;};
 static Slice slices[fragmentCount-5];static int nslices;
 static Fitting onScreen[10];static int nFittings;
 static void renderSingle(bool shadow){
@@ -531,7 +542,7 @@ static void renderSingle(bool shadow){
  }
  if(nFittings){
   BindBuffer(UBO,palette);
-  Transform pose[40]={};
+  Transform pose[43]={};
   for(int i=0;i<nFittings;i++){
    const auto& f=onScreen[i];auto& b=f.body;auto q=b.orient();
    pose[0]={q.x,.27f,q.y,0,q.z,0,b.p-q.rotate(b.pivot),1};
@@ -558,7 +569,7 @@ bool init(){
  using namespace Render::GPU;
  ownFleet=mapMode||opt("--studio-air=")||opt("--studio-live=");
  H f=openf(opt("--studio-air=")?ownFleet?"studio-new-planes.bin":"studio-planes.bin":ownFleet?"new-planes.bin":"planes.bin");U hdr[2];
- if(!valid(f)||!get(f,hdr,8)||hdr[0]!=(ownFleet?0x354e4c50u:0x34465742u)||hdr[1]!=count){closef(f);return false;}
+ if(!valid(f)||!get(f,hdr,8)||hdr[0]!=(ownFleet?0x364e4c50u:0x34465742u)||hdr[1]!=count){closef(f);return false;}
  shade=program("fleet",vsrc,fsrc,"",shadowing,damageFS);depth=program("fleet shadow",vsrc,airDepthFS,"#define SUN_PASS 1\n","",damageFS);
  instruments=program("flight display",panelVS,panelFS);
  if(!shade||!depth||!instruments){closef(f);return false;}
@@ -658,10 +669,32 @@ void schedule(const State& a){
   if(flex&&!ceiling)ceiling=100;
   matrices[k]={q.x,wear,q.y,flex?-1.f:j.parent==0&&a.snapped?a.seam:0,q.z,ceiling,anchor,show};
  }
+ {
+  auto& d=doorway[a.model];matrices[40]={};matrices[41]={};matrices[42]={};
+  if(d.kind){
+   auto q=a.orient();const float s=a.swing,t=s*s*(3-2*s);V hinge{-d.edge,d.sill,d.z};
+   matrices[42].x={d.z,d.half,d.sill+.02f};matrices[42].damage=d.sill+d.height;matrices[42].y.x=mx(.3f,d.edge-d.deep-.35f);
+   Attitude leaf=q;V anchor=a.p;
+   if(d.kind==1){
+    const float angle=t*atan2f(d.run,-doorDrop(a.model)),c=cosf(angle),n=sinf(angle);
+    leaf={q.x*c+q.y*n,q.y*c-q.x*n,q.z};anchor=a.p+q.rotate(hinge)-leaf.rotate(hinge);
+   }else{
+    const float out=mn(1,t*3.2f),along=mx(0,(t-.3f)/.7f);
+    anchor+=q.rotate({-(.17f+d.deep)*out,.02f*out,-(2*d.half+.22f)*along});
+   }
+   bool gone=a.snapped&&d.z>a.seam;for(int i=0;i<a.tears;i++)gone|=roundedOpening({-d.edge,d.sill+d.height*.5f,d.z},a.hole[i]);
+   matrices[40]={leaf.x,a.crashed?.42f:0.f,leaf.y,0,leaf.z,0,anchor,gone?0.f:1.f};
+   if(d.kind==2&&stepsDown(a)||(d.kind==2&&a.swing>.35f&&a.grounded&&!a.crashed&&len(a.v)<6)){
+    const float k=clamp((a.swing-.35f)/.62f,.02f,1);V top{-d.edge,d.sill-.06f,d.z};
+    anchor=a.p+q.rotate(top)-(q.x*(top.x*k)+q.y*(top.y*k)+q.z*(top.z));
+    matrices[41]={q.x*k,0,q.y*k,0,q.z,0,anchor,1};
+   }
+  }
+ }
  auto slice=[&](const Debris& bit,int part,float lo,float hi){
   auto& t=slices[nslices++];t.side=part?part-1:0;
   Attitude q=bit.orient();V anchor=bit.p-q.rotate(bit.pivot);
-  for(int k=0;k<40;k++)t.pose[k]=matrices[k];
+  for(int k=0;k<43;k++)t.pose[k]=matrices[k];
   for(U k=0;k<m.spec.joints;k++)if(m.joint[k].parent==part)
    t.pose[k]={q.x,.81f,q.y,lo,q.z,hi,anchor,matrices[k].show};
  };
@@ -696,7 +729,7 @@ static void queueBody(){
  schedule(a);
  auto& spec=fleet[a.model].spec;
  panelView=a.pilot&&a.cockpit&&len(camera.eye-a.p-a.orient().rotate(spec.eye))<.15f;
- cabinView=(a.crashed||currentAir().walkers[0].inside||currentAir().walkers[1].inside||a.tears)&&len(d)<length(a.model)+65.f;
+ cabinView=(a.crashed||currentAir().walkers[0].inside||currentAir().walkers[1].inside||a.tears||a.swing>0)&&len(d)<length(a.model)+65.f;
  if(cabinView&&!panelView){
   // Evaluate each camera separately, including split screen and the
   // third-person aisle camera. Never apply this to detached sections.
@@ -931,13 +964,14 @@ void controls(float dt){
  if(exitPad06()||(a.crashed&&pressed['F'])){leave();return;}
  if(pressed['V']||tap(32768)){
   if(a.walkers[0].inside){if(tap(32768)&&a.pilot)notice("Pilot seat occupied");else pilot(0);}
-  else if(single[a.model]&&!a.crashed){if(pressed['V'])notice("One seat only    /    F to get out");else weapons(a,0,false,true);}
+  else if(single[a.model]&&!a.crashed&&!a.grounded&&!pressed['V']&&!(pad.buttons&32))weapons(a,0,false,true);
   else if(!enter(0))notice("No intact cabin floor");
   return;
  }
  float dx=dragX*.004f*sensitivity+dt*axisPad(pad.rx)*2.68f;
  float dy=(-dragY*.004f*sensitivity+dt*axisPad(pad.ry)*2.68f)*(invertLook?-1.f:1.f);
  if(currentAir().walkers[0].inside){
+  if((pressed['E']||tap(16384))&&nearDoor(a,a.walkers[0]))useDoor(0);
   walk(0,keys['W']-keys['S']+axisPad(pad.ly),keys['D']-keys['A']+axisPad(pad.lx),
     dx,dy);
   return;
@@ -1025,7 +1059,7 @@ static void dynamics(State& a,const Spec& s,float dt){
 static void bodyStep(float dt){
  State& a=currentAir();if(!a.exists)return;
  auto& m=fleet[a.model];auto& s=m.spec;
- ++a.age;
+ ++a.age;doorTick(a,dt);
  if(streetMode)Systems::advance(a,dt);
  a.cutCount=0;
  strain(dt);crumple(a);

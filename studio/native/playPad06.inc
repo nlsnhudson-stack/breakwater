@@ -55,7 +55,9 @@ bool control06(int who){
   pad.buttons|=34; // Square and Triangle leave free camera.
  }
  if(tap(16384)&&(who||!Marine::active())){
-  if(walking)third06[who]=!third06[who];
+  if(a&&a->walkers[who].inside&&Flight::nearDoor(*a,a->walkers[who])){} // Square works the door there
+  else if(walking&&!a&&!who&&Flight::doorInReach(u)){}
+  else if(walking)third06[who]=!third06[who];
   else if(!a&&!who&&user.mode==2)carCab06=!carCab06;
  }
  if((pad.buttons&32)&&tap(4))slow=!slow;

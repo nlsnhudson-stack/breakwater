@@ -18,7 +18,7 @@ struct AirCopy {
  U count;
  void measure(const Flight::Model& m,JointBounds* bounds){
   for(int k=0;k<16;k++)bounds[k].clear();
-  for(U i=0;i<m.spec.vertices;i++)bounds[body[i].tag&255].grow(body[i].p);
+  for(U i=0;i<m.spec.vertices;i++)if((body[i].tag&255)<16)bounds[body[i].tag&255].grow(body[i].p);
  }
  void begin(int slot){
   using namespace Render::GPU;

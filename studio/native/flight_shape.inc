@@ -105,7 +105,7 @@ static void makeEnvelope(Model& m,int id,B* data){
   if(n>=64)fail("Aircraft edge probe count");
   for(int j=0;j<=n;j++)edge[j]={start+(half-start)*j/n,0,10000};
   for(U i=0;i<s.sections[0]+s.sections[1];i+=3){
-   auto& joint=m.joint[((U*)data)[8*index[i]+7]&255u];
+   U slot=((U*)data)[8*index[i]+7]&255u;if(slot>=40)continue;auto& joint=m.joint[slot];
    if(joint.parent!=part||joint.role==1)continue;
    for(int j=0;j<3;j++){
     V p=*(V*)(data+32*index[i+j]),q=*(V*)(data+32*index[i+(j+1)%3]);
@@ -143,6 +143,7 @@ static void makeEnvelope(Model& m,int id,B* data){
    // instruments have separate visibility and loose-object submissions.
    if(side==0&&i>=s.sections[0]+s.sections[1])break;
    U slot=((U*)data)[8*index[i]+7]&255u;
+   if(slot>=40)continue;
    if(slot>=s.joints)fail("Aircraft joint index");
    if(m.joint[slot].parent!=(side?side+1:0))continue;
    subset[n++]=index[i];subset[n++]=index[i+1];subset[n++]=index[i+2];

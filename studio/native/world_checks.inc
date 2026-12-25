@@ -201,13 +201,12 @@ static void mapPlanes(){
   test(way[0]*way[1]<0&&ab(way[0])>.05f,"An aircraft turns the way it is asked");
   a.pitch=a.bank=0;a.cockpit=1;a.viewYaw=a.viewPitch=0;fly(1);sprintf(name,"plane%d-deck",c);frame(Flight::view(0),name);
   a.viewYaw=.7f;a.viewPitch=-.5f;sprintf(name,"plane%d-side",c);frame(Flight::view(0),name);a.cockpit=0;a.viewYaw=a.viewPitch=0;fly(1);sprintf(name,"plane%d-chase",c);frame(Flight::view(0),name);
-  if(single[c]){test(!enter(0),"A single seat has no cabin");continue;}
-  if(!test(enter(0),"The cabin can be entered"))continue;auto& w=a.walkers[0];w.yaw=0;w.pitch=-.12f;w.local.z=cabinEnd[c]-2.2f;fly(1);sprintf(name,"plane%d-cabin",c);frame(Flight::view(0),name);
-  w.yaw=3.14159f;w.local.z=cabin[c].z0+2.2f;fly(1);sprintf(name,"plane%d-aft",c);frame(Flight::view(0),name);
+  if(!test(enter(0),"The cabin can be entered"))continue;auto& w=a.walkers[0];w.yaw=0;w.pitch=-.12f;w.local.z=mx(cabinEnd[c]-2.2f,cabin[c].z0+.3f);fly(1);sprintf(name,"plane%d-cabin",c);frame(Flight::view(0),name);
+  w.yaw=3.14159f;w.local.z=mn(cabin[c].z0+2.2f,cabinEnd[c]-.2f);fly(1);sprintf(name,"plane%d-aft",c);frame(Flight::view(0),name);
   if(c==7){w.local={1.05f,.4f,-20};w.yaw=3.5f;fly(1);frame(Flight::view(0),"plane7-upper");w.local={0,-2.4f,8.4f};w.yaw=3.14159f;w.pitch=.1f;fly(1);frame(Flight::view(0),"plane7-stairs");}
   // Down the aisle from one end to the other without being pushed out of it.
-  w.local={0,cabin[c].floor,cabinEnd[c]-1.6f};w.yaw=0;w.pitch=0;const float from=w.local.z;for(int k=0;k<200;k++){walk(0,1,0,0,0);fly(1);}
-  logline("PLANE %s walked %.1f inside=%d x=%.2f",Flight::name(c),from-w.local.z,w.inside,w.local.x);test(w.inside&&!w.outside&&from-w.local.z>4,"The aisle is clear");
+  w.local={0,cabin[c].floor,cabinEnd[c]-(single[c]?.2f:1.6f)};w.yaw=0;w.pitch=0;const float from=w.local.z;for(int k=0;k<200;k++){walk(0,1,0,0,0);fly(1);}
+  logline("PLANE %s walked %.1f inside=%d x=%.2f",Flight::name(c),from-w.local.z,w.inside,w.local.x);test(w.inside&&!w.outside&&from-w.local.z>(single[c]?3:4),"The aisle is clear");
  }
  // The fighter: a missile at a building, a missile at another plane, the cannon.
  if(offered(5)){
@@ -226,6 +225,7 @@ static void mapPlanes(){
  }
  if(bad)fail("The aircraft are not right");logline("MAP PLANES DONE");
 }
+#include "exit_checks.inc"
 // Flies aircraft into buildings: head on, low into a terrace and with one wing
 // tip. It says how far each gets, what it loses and what a tick costs.
 // --crash=N does one, --crash-shots takes pictures.

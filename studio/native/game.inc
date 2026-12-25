@@ -907,7 +907,7 @@ void inputSample06(float dt){
   }
   spot(3);scenario(5);notice("Five towers   /   Live collapse");
  }
- if((pressed['E']||tap(16384))&&!pause&&!help&&!Swim::current(0,user))Doors::use(user);
+ if((pressed['E']||tap(16384))&&!pause&&!help&&!Swim::current(0,user)&&!Flight::boardDoor(user))Doors::use(user);
  if(pressed['F']||exitPad06()){
   if(user.mode==2)streetParkCar();
   if(user.mode==0){if(!groundUser(user.eye,1))notice("No safe footing");}
@@ -932,6 +932,8 @@ void inputSample06(float dt){
  if(user.mode==2)forwardInput+=(int(pad.rt)-int(pad.lt))/255.f;
  throttleInput=clamp(forwardInput,-1,1);steeringInput=clamp(keys['D']-keys['A']+axisPad(pad.lx),-1,1);
  boostInput=boost;brakeInput=keys[32]||(pad.buttons&4096);
+ if(user.mode==1&&step>0)Flight::climbSteps(user,throttleInput);
+ if(Flight::aboard(0)){consume();return;}
  if(user.mode==1)walkMotion06(0,throttleInput,steeringInput,boost,step);
  if(user.mode!=2)travel(step,throttleInput,steeringInput,boost,pressed[32]||tap(4096));
  if(!pause&&!help&&(!split||mouseX<W/2||(!hitClick&&!bigClick))&&(hitClick||bigClick||pressed['T']||pressed['X']||(kitPress06(0)&&user.mode!=2))){
