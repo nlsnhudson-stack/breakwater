@@ -21,8 +21,8 @@ export const doorset=recipe('glass doors',false,(f,w,h,{c=0x3b4449,pairs=1,glass
 export const plate=(f,t,x,y,z,w,c=0x1d6b45,h=.3)=>{f.b(x,y,z+.03,w,h+.16,.06,c,metal);sign(f,t,x,y+.08,h,0xf6f1e2,w-.16,z-.02)}
 const gates=(F,z)=>{for(let i=0;i<6;i++){const x=-3+i*1.2;F.b(x,0,z,.2,1,1.3,steel,metal);F.b(x,.9,z,.24,.12,1.3,ink,metal);F.b(x,1.02,z-.45,.12,.02,.2,0x4fd08a,lamp);if(i<5)both(s=>F.b(x+.6+s*.36,.35,z,.2,.55,.03,0x9fd4dc,pane))}both(s=>{F.b(s*4.15,0,z,1.9,.95,.05,0x9fc6cc,pane);F.b(s*4.15,.95,z,1.9,.05,.08,steel,metal)})}
 const table=(F,x,z,c)=>{F.b(x,.01,z,.5,.03,.5,ink,metal);F.b(x,.04,z,.07,.7,.07,steel,metal);F.b(x,.74,z,.85,.04,.85,chalk,wood);for(let t=0;t<4;t++){const a=F.sub(x,0,z,t);a.b(0,.43,-.75,.42,.05,.42,c,wood);a.b(0,.48,-.94,.42,.42,.04,c,wood);both(s=>a.b(s*.17,.0,-.75,.04,.43,.38,steel,metal))}}
-const lounge=(F,x,z,turn,c)=>{const f=F.sub(x,.013,z,turn);f.b(0,0,0,4,.012,3.2,tint(c,-26),wood);both(s=>{f.b(0,.12,s*1.15,2.3,.3,.8,c,wood);f.b(0,.42,s*1.45,2.3,.42,.2,c,wood);both(q=>f.b(q*1.15,.12,s*1.15,.2,.5,.8,tint(c,-8),wood))});f.b(0,.02,0,1.3,.34,.7,0x4a2e20,wood);f.b(.2,.36,0,.3,.03,.22,0xb3262a,wood)}
-const trough=(F,x,z,l,along=true,k=0)=>{const f=F.sub(x,0,z,along?0:1);f.b(0,0,0,l,.55,.7,[0x4a4438,0x5d666a,0xd6cfbf][k%3]);f.b(0,.5,0,l-.12,.08,.58,0x3b2c20);repeat(l-.2,.5,(u,i)=>f.b(u,.58,0,.42,.45+.22*((i*7+k)%3),.46,[0x4f7d3c,0x5f8a42,0x3f6b38][(i+k)%3],leaf))}
+export const lounge=(F,x,z,turn,c)=>{const f=F.sub(x,.013,z,turn);f.b(0,0,0,4,.012,3.2,tint(c,-26),wood);both(s=>{f.b(0,.12,s*1.15,2.3,.3,.8,c,wood);f.b(0,.42,s*1.45,2.3,.42,.2,c,wood);both(q=>f.b(q*1.15,.12,s*1.15,.2,.5,.8,tint(c,-8),wood))});f.b(0,.02,0,1.3,.34,.7,0x4a2e20,wood);f.b(.2,.36,0,.3,.03,.22,0xb3262a,wood)}
+export const trough=(F,x,z,l,along=true,k=0)=>{const f=F.sub(x,0,z,along?0:1);f.b(0,0,0,l,.55,.7,[0x4a4438,0x5d666a,0xd6cfbf][k%3]);f.b(0,.5,0,l-.12,.08,.58,0x3b2c20);repeat(l-.2,.5,(u,i)=>f.b(u,.58,0,.42,.45+.22*((i*7+k)%3),.46,[0x4f7d3c,0x5f8a42,0x3f6b38][(i+k)%3],leaf))}
 const pendant=(F,x,H,z,drop,r,c=brass)=>{F.b(x,H-.18-drop,z,.04,drop,.04,ink,metal);for(let t=0;t<2;t++)F.sub(x,0,z,t).b(0,H-.3-drop,0,r,.14,.18,ember,lamp);F.b(x,H-.16-drop,z,r*.7,.05,r*.7,c,metal)}
 const desk=(F,x,z,turn,w,c,top,title)=>{const f=F.sub(x,.012,z,turn);counter(f,w,c,top);f.b(0,0,.95,w-.6,.012,1.1,0x33383a,wood);f.b(0,1.4,1.75,w+.4,1.5,.1,c,wood);both(s=>f.b(s*(w/2),0,1.75,.12,1.4,.1,ink,metal));sign(f,title,0,1.95,.36,ember,w,1.66);both(s=>{f.b(s*w*.24,.42,.85,.46,.08,.46,ink,wood);f.b(s*w*.24,.5,1.06,.46,.5,.06,ink,wood);f.b(s*w*.24,0,.85,.08,.42,.08,steel,metal)})}
 const kinds=[
@@ -64,15 +64,19 @@ const kinds=[
   for(let k=0;k<2;k++)for(let i=0;i<5;i++){const x=(i-2)*1.7,q=z-1.9-k*1.1;F.b(x,0,q,.3,.04,.3,brass,metal);F.b(x,.04,q,.05,.92,.05,brass,metal);if(i<4)F.b(x+.85,.78,q,1.65,.06,.03,0x7b2430,wood)}
   both(s=>{for(let i=0;i<3;i++){const K=F.sub(s*4.66,0,(i-1)*1.5,s>0?1:3);K.b(0,.25,0,1,1.7,.3,green,metal);K.b(0,1.25,-.17,.5,.36,.02,0x7fc4e8,lamp);K.b(0,.95,-.2,.5,.1,.14,steel,metal);K.b(0,1.75,-.17,.8,.16,.02,ember,lamp)}
    const x=s*(w/2-3);for(let i=0;i<2;i++){const q=zf+(i-.5)*Math.min(4.2,Df*.45);put(F,'desk',x,q,s>0?3:1);F.b(x-s*1.5,0,q,.05,1.5,2,0x9fd4dc,pane);F.b(x-s*1.5,1.5,q,.07,.05,2,brass,metal)}put(F,'plant',s*(w/2-1.3),-d/2+1.4,0,{size:.8});seats(F.sub(s*(w/2-1.2),.013,1,s>0?1:3),4,green);for(let i=0;i<2;i++)strip(F,s*w*(.12+i*.2),H-.18,zr,2.2,.4)})
+  for(const t of [0,2])counter(F.sub(0,.02,zf-.2+(t?.3:-.3),t),2.2,green,0xd9d2c0);
   // The vault, its round door standing open beside the core.
   const V=F.sub(0,0,cd/2+.02,2);V.b(0,0,-.1,4,3.6,.2,0x8f8a7e);for(let i=0;i<9;i++){const u=(i-4)*.34,k=2*Math.sqrt(Math.max(.02,1.6*1.6-u*u));V.b(0,1.75+u-.17,-.24,k,.345,.12,i%2?0xb9c0c2:0xaab1b4,metal)}for(let t=0;t<4;t++)V.b(t%2?0:(t-1)*1.1,t%2?1.75+(t-2)*1.1-.1:1.65,-.34,.2,.2,.1,brass,metal);V.b(0,1.68,-.36,1.1,.14,.08,brass,metal);V.b(0,1.2,-.36,.14,1.1,.08,brass,metal)
   desk(F,w*.27,zf-Df*.05,2,3,green,0xd9d2c0,'Welcome');for(let i=-1;i<2;i++)pendant(F,i*w*.27,H,zf,1.5,2.6)
  }
 ]
-function tables(F,x0,x1,z,n,c){for(let i=0;i<n;i++)table(F,x0+(i+.5)*(x1-x0)/n,z+(i%2-.5)*.5,c)}
+export function tables(F,x0,x1,z,n,c){for(let i=0;i<n;i++)table(F,x0+(i+.5)*(x1-x0)/n,z+(i%2-.5)*.5,c)}
 export const lobbyKinds=kinds.length
 export const lobby=recipe('interior',false,(F,w,d,H,seed,title,C,report,kind=seed%kinds.length)=>{
  const Df=d/2-cd/2,zf=-(d/2+cd/2)/2,g={w,d,H,seed,title,C,Df,zf,zr:-zf};if(Df>7.4)gates(F,-cd/2-3.1)
  plate(F,'Lifts',1.55,2.62,-cd/2-.24,4,0x35495d,.34);plate(F,'Stairs',-2.65,2.3,-cd/2-.24,1.6);F.b(-2.65,.0,-cd/2-.8,1.6,.016,1,0x33383a,wood)
+ // A pale ceiling, mats from the doors to the lifts, and planting beside the way in.
+ for(const [x,z,W,D] of [[0,zf,w-1,Df-.7],[0,-zf,w-1,Df-.7],[-(w+cw)/4,0,(w-cw)/2-1,cd],[(w+cw)/4,0,(w-cw)/2-1,cd]]){const n=Math.max(1,Math.round(W/9));for(let i=0;i<n;i++)F.b(x+((i+.5)/n-.5)*W,H-.21,z,W/n-.02,.035,D,0xf0ede4)}
+ const rug=[0x35495d,0x6b2f36,0x3f5a4a,0x4a4438][seed%4],l=Df-4.2;if(l>1.5){both(s=>F.b(s*1.6,.013,-d/2+1.7+l/2-.2,1.8,.012,l,rug,wood));both(s=>{for(let z=-d/2+2.6,i=0;z<-cd/2-4.4;z+=2.9,i++)i%2?F.b(s*5.4,.012,z,.55,.44,1.7,0x4a5560,wood):trough(F,s*5.4,z,2,false,seed+i)})}
  kinds[kind](F,g,report)
 })

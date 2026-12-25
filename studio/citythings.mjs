@@ -3,6 +3,7 @@ import {recipe,slope,hash} from './bell-frame.mjs'
 import {tint,accent} from './bell-recipes.mjs'
 import {both,repeat,roll,O} from './outdoors.mjs'
 import {ring,cone} from './stone.mjs'
+import {plaza} from './plazathings.mjs'
 const metal=4,pane=5,wood=6,lit=7,leaf=8,lamp=32775,iron=0x25333b,steel=0x89969d,ink=0x18232a,chalk=0xefe9d8,bronze=0x5f6f5a,stone=0xc9bfa8,ember=0xffdb99
 const figure=(f,c)=>{both(s=>f.b(s*.24,0,0,.36,1.5,.4,c,metal));f.b(0,1.5,0,1,1.5,.6,c,metal);both(s=>f.b(s*.64,1.7,-.05,.28,1.3,.36,c,metal));f.b(0,3,0,.5,.62,.5,c,metal);f.b(0,3.6,0,.86,.26,.4,c,metal);f.b(.7,.2,-.5,.1,1.7,.1,c,metal);f.b(0,1.4,.36,1.2,1.7,.16,tint(c,-8),metal)}
 const lion=(f,c)=>{f.b(0,0,0,1.7,1.3,3.8,stone);f.b(0,1.3,.2,1,.9,2.6,c,metal);f.b(0,1.9,-1.2,1.3,1.3,1,c,metal);f.b(0,2,-1.8,.6,.6,.4,c,metal);both(s=>f.b(s*.36,1.3,-1.6,.34,.4,1,c,metal))}
@@ -24,6 +25,6 @@ const signals=recipe('traffic light',false,f=>{// The same on both faces. The en
  f.b(0,-.3,0,.13,2.3,.13,0x8d9599,metal);f.b(0,2,0,.36,1.15,.34,ink,metal);both(s=>f.b(s*.24,1.96,0,.12,1.24,.04,ink,metal));both(s=>[0x5c211c,0x64481c,0x1f4a2e].forEach((c,i)=>{f.b(0,2.8-i*.36,s*.19,.24,.24,.04,c,wood);f.b(0,3.05-i*.36,s*.25,.26,.03,.16,ink,metal)}));f.b(0,1,-.1,.18,.3,.1,0xf0b429,metal)})
 const booths=recipe('barrier',true,f=>{f.b(0,.05,0,2.4,1,.05,steel,metal);both(s=>f.b(s*1,0,0,.06,.1,.7,steel,metal))})
 const towerCrane=recipe('tower crane',false,(f,{h=30}={})=>{const c=0xf0b429;f.b(0,-.3,0,5,1,5,0x8f8b80);const n=Math.round(h/2);for(let i=0;i<n;i++){both(s=>both(q=>f.b(s*.8,.7+i*h/n,q*.8,.2,h/n,.2,c,metal)));for(let t=0;t<4;t++)f.sub(0,.7+i*h/n,0,t).b(0,0,-.8,1.6,.12,.12,c,metal)}f.b(0,h+.7,0,2.2,1.6,2.2,c,metal);f.b(1.3,h+.4,-.6,1.4,1.7,1.4,0x9fc6cc,pane);for(let i=0;i<9;i++){f.b(0,h+2.3,-1-i*2.2,1.3,.2,2.2,c,metal);f.b(0,h+3.5,-1-i*2.2,.2,.2,2.2,c,metal);both(s=>f.b(s*.5,h+2.5,-1-i*2.2,.12,1.1,.14,c,metal))}for(let i=0;i<4;i++)f.b(0,h+2.3,1.4+i*2,1.4,.3,2,c,metal);f.b(0,h+.9,7.6,2,2.2,2,0x8f8b80);f.b(0,h+2.3,0,.4,5,.4,c,metal);f.b(0,h-9,-16,.08,11.4,.08,ink,metal);f.b(0,h-10,-16,1.8,1,1.8,0xa8603f,3);f.b(0,h+7.3,0,.3,.3,.3,0xff4a3a,lamp)})
-export const city={
+export const city={...plaza,
  monument:O('Monuments','Monument',nelson),statue:O('Monuments','Statue',statue),sculpture:O('Monuments','Sculpture',sculpture),bigScreen:O('City','Big screen',screen,{w:12,h:7},{range:{w:[6,18,1],h:[4,10,1]}}),pavementCafe:O('City','Pavement cafe',tables),newsstand:O('City','Newspaper stand',news),streetClock:O('City','Street clock',clock),roadWorks:O('City','Road works',works),taxiSign:O('City','Taxi rank sign',taxi),avenueLamp:O('City','Avenue lamp',lampBig),tennisCourt:O('City','Tennis court',court),basketballCourt:O('City','Basketball court',(f,o)=>court(f,{...o,basket:true})),trafficLight:O('City','Traffic light',signals),crowdBarrier:O('City','Crowd barrier',booths),towerCrane:O('City','Tower crane',towerCrane,{h:22},{range:{h:[14,23,1]}})
 }

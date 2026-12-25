@@ -282,3 +282,56 @@ export function plantSquares(map,{least=700}={}){
   }}
  return {lawns,rows}
 }
+// The squares between the tall buildings. Each clear piece of paving is given a
+// use: the one that fits and has been used least near by, so that no two
+// neighbours match and nothing is left as an empty floor.
+//   citySquares(map, [x0,z0,x1,z1], [[x,z,radius], …])   ground to leave alone
+export function citySquares(map,[X0,Z0,X1,Z1]=[-30,-300,920,430],keep=[]){
+ const net=netOf(map),land=areaIndex(map),solid=ground(16),placed=[],count={}
+ for(const b of map.buildings){const f=footprint(b);if(f.x1>X0-20&&f.x0<X1+20&&f.z1>Z0-20&&f.z0<Z1+20)solid.add([f.x0-2.2,f.z0-2.2,f.x1+2.2,f.z1+2.2]);
+  // The way to a tower's front door, and the one behind, stays open.
+  if(/^(Glass|Stepped|Round|Spire) tower$/.test(b.master)){const x=(f.x0+f.x1)/2,z=(f.z0+f.z1)/2;solid.add(b.turn%2?[f.x0-7,z-4,f.x1+7,z+4]:[x-4,f.z0-7,x+4,f.z1+7])}}
+ for(const o of map.objects){if(o.x<X0-20||o.x>X1+20||o.z<Z0-20||o.z>Z1+20)continue;const r=roomOf(o.master,o.own,o.turn);solid.add([o.x+r[0]-.6,o.z+r[1]-.6,o.x+r[2]+.6,o.z+r[3]+.6])}
+ for(const [x,z,r] of keep)solid.add([x-r,z-r,x+r,z+r])
+ const thing=(master,x,z,turn=0,own)=>{if(!masterOf(master))throw Error('No master called '+master);map.objects.push({id:'o'+map.next++,master,x:+x.toFixed(2),z:+z.toFixed(2),turn,...(own?{own}:{})})}
+ // One rectangle, seen along its length: `set` puts a thing where there is room.
+ const frame=([a,b,c,d],k)=>{const W=c-a,H=d-b,flat=W>=H,L=flat?W:H,D=flat?H:W,taken=[],q=(u,w)=>flat?[a+u,b+w]:[a+w,d-u],T=t=>flat?t&3:(t+1)&3
+  const set=(m,u,w,t=0,own,gap=.25)=>{const [x,z]=q(u,w),r=roomOf(m,own,T(t)),v=[x+r[0],z+r[1],x+r[2],z+r[3]];if(v[0]<a-.05||v[1]<b-.05||v[2]>c+.05||v[3]>d+.05||taken.some(o=>v[0]<o[2]+gap&&v[2]>o[0]-gap&&v[1]<o[3]+gap&&v[3]>o[1]-gap))return false;taken.push(v);thing(m,x,z,T(t),own);if(m==='Parcel lockers'){const n=T(t),deep=n%2?r[2]-r[0]:r[3]-r[1],e=[[0,1],[1,0],[0,-1],[-1,0]][n];thing(m,x+e[0]*deep,z+e[1]*deep,(n+2)&3,own);taken.push(v.map((q,i)=>q+e[i%2]*deep))}return true}
+  const area=(use,u0,w0,u1,w1,o)=>{const [x,z]=q(u0,w0),[X,Z]=q(u1,w1);addArea(map,use,[{x:Math.min(x,X),z:Math.min(z,Z)},{x:Math.max(x,X),z:Math.min(z,Z)},{x:Math.max(x,X),z:Math.max(z,Z)},{x:Math.min(x,X),z:Math.max(z,Z)}],{edge:'None',...o})}
+  // Lamps, bins and seats round the rim, once the main thing is in.
+  const rim=(l=['Street bench','Tree planter','Avenue lamp','Street bench','Litter bin'],step=3.4)=>{for(let u=1.8,i=0;u<L-1;u+=step,i++)for(const s of [0,1]){const m=l[(i+s*2+k)%l.length];if(m)set(m,u,s?D-1.6:1.6,s?0:2,m==='Tree planter'?{seed:(k+i)%6+1}:undefined)}}
+  const ends=(...l)=>{for(const [i,u] of [2,L-2].entries())set(l[(k+i)%l.length],u,D/2,i?3:1)}
+  return {W,H,L,D,q,T,k,set,area,rim,ends,flat}}
+ const uses={
+  // [least depth, least length, how it is laid out]
+  garden:[14,18,g=>{const {L,D,k,set,area}=g,m=2.4;area('Gardens',m,m,L-m,D-m,{edge:['Hedge','Railings','None'][k%3],gates:[0,1,2,3].map(side=>({side,at:((side%2===(g.flat?0:1)?L:D)-2*m)/2,wide:4}))});if(D>18)area('Path',m-.2,D/2-1.3,L-m+.2,D/2+1.3);set(['Fountain','Statue','Rockery','Bird bath'][k%4],L/2,D/2,0,k%4?{seed:k%5+1}:undefined);for(let u=m+2,i=0;u<L-m-1;u+=3.6,i++)for(const w of [m+1.6,D-m-1.6])set(i%3===1?'Flower bed':i%3?'Bush':['Cherry','Silver birch','Beech'][(k+i)%3],u,w,0,{seed:(k+i)%3+1});for(let u=6,i=0;u<L-5;u+=6.5,i++){set('Street bench',u,D/2-2,0);set(i%2?'Avenue lamp':'Street bench',u+1.5,D/2+2,2)}}],
+  water:[9,14,g=>{const {L,D,k,set}=g,l=Math.min(24,Math.floor(L-5)),w=D>15?5:3.5;set('Water steps',L/2,D/2,0,{l,w,seed:k%5+1});g.rim(['Tree planter','Street bench','Street bench','Avenue lamp']);g.ends('Coffee cart','Sculpture','Drinking fountain')}],
+  market:[9,14,g=>{const {L,D,k,set}=g,rows=D>16?[3,D/2-1.7,D/2+1.7,D-3]:[D/2-1.6,D/2+1.6];for(let u=2.6,i=0;u<L-2;u+=3.9,i++)rows.forEach((w,j)=>set((i*2+j+k)%7===5?'Flower stall':(i+j+k)%6===4?'Fruit stand':'Market stall',u,w,j%2?0:2,{seed:(k+i*3+j)%5+1}));g.rim(['Litter bin','Street bench',null,'Street tree','Cycle stand'],4.4)}],
+  stage:[15,15,g=>{const {L,D,k,set}=g,r=Math.min(11,Math.floor(Math.min(D*.62,L/2)*2-1)/2);set('Amphitheatre',L/2,r*.62+.8,0,{r,seed:k%3+1})||set('Amphitheatre',L/2,D*.45,0,{r:Math.min(r,7),seed:k%3+1});set('Glass cafe',4,D-3,0,{seed:k%6+1});set('Glass cafe',L-4,D-3,0,{seed:k%6+2});g.rim(['Tree planter','Avenue lamp','Street bench'],4)}],
+  walk:[8,14,g=>{const {L,D,k,set}=g;set('Covered walk',L/2,D/2,0,{l:Math.min(30,Math.floor(L-2)),seed:k%3+1});g.rim(D>12?['Chess table','Tree planter','Pavement cafe','Tree planter']:['Flower bed','Street bench','Advert panel','Tree planter'],4)}],
+  art:[9,9,g=>{const {L,D,k,set}=g;for(let u=L>26?L/4:L/2,i=0;u<L;u+=L/2,i++){set('Sculpture',u,D/2,0,{seed:(k+i*3)%7+1});if(L<=26)break}if(L>26)set('Big screen',L/2,D/2,k%2*2,{seed:k%4+1,w:Math.min(10,Math.floor(L/4)),h:5});for(let u=2.4;u<L-1.5;u+=5)set('Chess table',u,D/2,1);g.rim(['Tree planter','Street bench','Avenue lamp','Tree planter','Bistro tables'])}],
+  taxis:[8,16,g=>{const {L,D,k,set,q,flat}=g;for(let u=4.5,i=0;u<L-3;u+=5.8,i++){const [x,z]=q(u,2.6);map.spots??=[];map.spots.push({x:+x.toFixed(2),z:+z.toFixed(2),yaw:flat?1.5708:0,mid:true,design:0})}set('Taxi rank sign',1.4,4.4,0);for(let u=3,i=0;u<L-2;u+=4.4,i++)set(['Bus shelter','Street bench','Newspaper stand','Tree planter','Telephone box'][(k+i)%5],u,6.4,2,(k+i)%5>1&&(k+i)%5<4?{seed:i%3+1}:undefined);if(D>10)for(let u=2.4,i=0;u<L-1.5;u+=4,i++)set(['Tree planter','Pavement cafe','Tree planter','Parcel lockers'][(k+i)%4],u,D-1.8,0,(k+i)%4<3?{seed:(k+i)%5+1}:undefined)}],
+  bikes:[7,10,g=>{const {L,D,k,set}=g;for(let u=2.2,i=0;u<L-1.6;u+=i%3?2.6:4.2,i++)set(i%3?'Cycle stand':'Hire bikes',u,1.9,i%3?1:0);set('Town map',L/2,D/2,0);set('Parcel lockers',L*.25,D-1.4,0);set('Drinking fountain',L*.6,D/2,0);for(let u=2.4,i=0;u<L-1.5;u+=3.6,i++)set(['Tree planter','Street bench','Coffee cart'][(k+i)%3],u,D-1.8,0,(k+i)%3!==1?{seed:(k+i)%5+1}:undefined)}],
+  kiosks:[8,10,g=>{const {L,D,k,set}=g,l=['Glass cafe','Newspaper stand','Flower stall','Ice cream kiosk','Coffee cart','Glass cafe','Telephone box'];for(let u=4,i=0;u<L-2;u+=7.4,i++)set(l[(k+i)%7],u,3,0,(k+i)%7===6||(k+i)%7===3?undefined:{seed:(k+i)%6+1});for(let u=2,i=0;u<L-1.4;u+=4.2,i++)set(['Pavement cafe','Tree planter','Bistro tables','Pavement cafe'][(k+i)%4],u,D-1.9,0,{seed:(k+i)%5+1});for(let u=4;u<L-2;u+=6)set('Garden table',u,D/2+1,0,{seed:k%5+1})}],
+  court:[17,28,g=>{const {L,D,k,set}=g;set(k%2?'Basketball court':'Tennis court',L/2,D/2,1,{seed:k%3+1});set('Outdoor gym',4,D/2,0);set('Climbing net',L-4,D/2,0);g.rim(['Street bench','Tree planter','Litter bin','Tree planter'])}],
+  orchard:[10,12,g=>{const {L,D,k,set}=g;set('Pergola',L/2,D/2,0,{w:Math.min(10,Math.floor(L*.4)),seed:k%2+1});for(let u=2.4,i=0;u<L-2;u+=3.7,i++)for(const w of [2,D-2])set(['Raised beds','Tree planter','Garden table','Tree planter','Flower bed'][(k+i+(w>2?2:0))%5],u,w,0,{seed:(k+i)%5+1});g.ends('Notice board','Bird bath')}]
+ }
+ // Room for a building: small offices or a food hall in the largest gaps.
+ let houses=0;const lots=[['City offices',18,6],['Corner pub',0,0],['City offices',22,8],['City offices',20,5]]
+ const strips=[['Tree planter','Street bench','Flower bed','Street bench'],['Cycle stand','Tree planter','Hire bikes','Advert panel'],['Flower bed','Avenue lamp','Tree planter','Chess table'],['Pavement cafe','Tree planter','Coffee cart','Bistro tables'],['Water steps','Street bench','Tree planter'],['Covered walk','Tree planter','Street bench'],['Newspaper stand','Street tree','Parcel lockers','Tree planter','Drinking fountain'],['Sculpture','Tree planter','Street bench']]
+ const names=Object.keys(uses),most={stage:5,court:7,taxis:9,art:16,water:16,market:16};let nth=0
+ for(const v of [...land.list]){
+  if(v.a.use!=='Square'||v.a.open||v.x1<X0||v.x0>X1||v.z1<Z0||v.z0>Z1)continue
+  const q=1.5,x0=Math.max(X0,v.x0),z0=Math.max(Z0,v.z0),nx=Math.ceil((Math.min(X1,v.x1)-x0)/q),nz=Math.ceil((Math.min(Z1,v.z1)-z0)/q);if(nx<3||nz<3)continue;const grid=new Uint8Array(nx*nz)
+  for(let j=0;j<nz;j++)for(let i=0;i<nx;i++){const x=x0+(i+.5)*q,z=z0+(j+.5)*q;grid[j*nx+i]=land.at(x,z)===v&&!net.near(x,z,30).some(o=>o.d<o.r.t.band+(o.r.w.bridge?3:1.2))&&(!net.water||net.water.dry(x,z,2.4,0))&&!solid.hit([x-.7,z-.7,x+.7,z+.7])?1:0}
+  for(const c of clearings(grid,nx,nz,q,x0,z0,{least:4.5,most:33,count:120})){
+   // A walk is left along each side.
+   const r=[c[0]+.7,c[1]+.7,c[2]-.7,c[3]-.7],k=hash(Math.round(r[0]*3+r[1]*7))>>>2,g=frame(r,k),X=(r[0]+r[2])/2,Z=(r[1]+r[3])/2;if(g.W*g.H<14)continue
+   if(g.D>=19&&g.L>=26&&houses<14&&houses*5<=nth){const [m,w,fl]=lots[houses%lots.length],turn=g.flat?(k%2?0:2):(k%2?1:3),b={master:m,x:0,z:0,turn,own:w?{width:w,floors:fl,seed:k%3,scheme:[3,4,16,25,21][k%5],title:['Marine House','Cornhill','Ledger','Gresham','Old Mint','Fenchurch','Trinity'][houses%7]}:{title:['The Ledger','The Jamaica','The Counting House','The Ship'][houses%4]}},f=footprint(b);if(f.x1-f.x0<g.W-5&&f.z1-f.z0<g.H-3){b.x=+(X-(f.x0+f.x1)/2).toFixed(2);b.z=+(Z-(f.z0+f.z1)/2).toFixed(2);b.id='b'+map.next++;map.buildings.push(b);houses++;nth++;const e=footprint(b);for(const s of g.flat?[[r[0],r[1],e.x0-1,r[3]],[e.x1+1,r[1],r[2],r[3]]]:[[r[0],r[1],r[2],e.z0-1],[r[0],e.z1+1,r[2],r[3]]])if(s[2]-s[0]>3&&s[3]-s[1]>3)line(frame(s,k+3),k);continue}}
+   const fits=names.filter(n=>g.D>=uses[n][0]&&g.L>=uses[n][1]&&!(count[n]>=most[n])),score=n=>(count[n]??0)*30+placed.reduce((a,p)=>a+(p.n===n?Math.max(0,170-Math.hypot(p.x-X,p.z-Z)):0),0)+(hash(k+n.length*31)%9)-(uses[n][0]>=14?25:0)
+   if(!fits.length){line(g,k+nth++);continue}
+   const n=fits.reduce((a,b)=>score(b)<score(a)?b:a);uses[n][2](g);count[n]=(count[n]??0)+1;placed.push({n,x:X,z:Z});nth++
+  }}
+ function line(g,k){const l=strips[k%strips.length],{L,D,set}=g;for(let u=1.6,i=0;u<L-1;i++){const m=l[i%l.length],own=m==='Water steps'?{l:Math.max(6,Math.min(12,Math.floor(L/2))),w:3,seed:k%5+1}:m==='Covered walk'?{l:Math.max(6,Math.min(18,Math.floor(L/2))),seed:k%3+1}:/planter|Flower|cafe|cart|tables|stand|Sculpt/.test(m)&&m!=='Cycle stand'?{seed:(k+i)%5+1}:undefined,b=roomOf(m,own,g.T(0)),wide=g.flat?b[2]-b[0]:b[3]-b[1];set(m,u+wide/2-.9,D/2,m==='Street bench'?(i&2):0,own);u+=wide+(m==='Tree planter'?.7:1.1)}}
+ return {...count,houses,lines:nth-placed.length-houses,placed}
+}
