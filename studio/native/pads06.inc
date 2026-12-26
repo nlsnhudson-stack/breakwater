@@ -27,6 +27,15 @@ bool kitPress06(int who){
  return pad.rt>=74&&tool<=2&&simTick-kitTick06[who]>=(tool==2?30:28);
 }
 bool exitPad06(){return tap(2)&&!!(pad.buttons&32);}
+// The British map has one layout for a controller, the same on foot and in
+// everything that moves: Circle crouches, R3 changes the view, Square opens
+// and works things, Triangle gets in and out, L1 is the weapon wheel, R1 the
+// next weapon, L2 aims, R2 fires, Select starts again. The old maps keep theirs.
+static bool viewPad(){return tap(mapMode?128:16384)&&!(mapMode&&(pad.buttons&32));}
+static bool gearPad(){return tap(mapMode?16384:128)&&!(pad.buttons&32);}
+
+// How slowly the view turns while looking down the sights.
+static float steady06(int who){return 1-.45f*aim06[who];}
 struct Seats06 {
  int id[2];bool dual;int joining;
  void assign(U mask,bool duo){

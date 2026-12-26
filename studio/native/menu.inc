@@ -2,8 +2,8 @@ namespace Live::Menu {
 using namespace Type;
 #include "shops.inc"
 enum Page {NONE,HOME,PAUSE,KIT,HELP,SETTINGS,MAP,SHOPS,CONFIRM,WHEEL,DIRECTORY,ARRIVALS,LONDON_STARTS,SHIPS,HANGAR,GARAGE,HARBOUR};
-enum Action {GO=1,PREV,NEXT,TOGGLE,OPTIONS,GUIDE,EXIT,BACK,RESUME,SANDBOX,ATLAS,SAVE,LOAD,REPLAY,RESET,TITLE,DAY,SUNSET,NIGHT,FULL,HUD,INVERT,SENSE,WEATHER,SLOW,ACCEPT,VISIT,UP,DOWN,DEMO,BOARD1,BOARD2,PILOT1,PILOT2,SANTA,FLYBY,PLAYER1,PLAYER2,TRAFFIC,FORMATION,ORIGIN1,NEAR1,AIR1,ORIGIN2,NEAR2,AIR2,MERGE_T,LAYERS_T,GPUCULL_T,STREAM_T,LIFE_T,FIRE_T,CARS_T,SAVE_T,BELL,WINTERBOURNE,FIELD,FUN_CAR_T,START=60,WEAPON=70,CAR=90,FLY=100,PLACE=110,SHOP=200,YORK=1000000,HAVEN=1000010,CATALOGUE,TABGROUP=1000020,LESSPAGE=1000030,MOREPAGE,DEST=1000100,START_HAVEN=1000250,CHOOSE_HAVEN,ARRIVE=1000260,CHOOSE_LONDON=1000300,LONDON_LOT,THAMES_HELM=1000310,SHIP_LIST=1000330,SHIP_START=1000340,MAP_CAR=1000400,MAP_MADE=1000500,MENU_HANGAR=1000600,MENU_GARAGE,MENU_HARBOUR,MENU_AIRPORT,MENU_ALOFT,MENU_FLY=1000610,MENU_SAIL=1000620,MENU_DRIVE=1000700,PICTURE=1000800,PICTURE_LINES=1000810,PICTURE_SHADOWS,PICTURE_DISTANCE,PICTURE_PLANTS,PICTURE_LIGHT,PICTURE_SYNC,SOUND_LEVEL,ENGINE_LIST};
-static bool engineList;static const char* pictureNote="";
+enum Action {GO=1,PREV,NEXT,TOGGLE,OPTIONS,GUIDE,EXIT,BACK,RESUME,SANDBOX,ATLAS,SAVE,LOAD,REPLAY,RESET,TITLE,DAY,SUNSET,NIGHT,FULL,HUD,INVERT,SENSE,WEATHER,SLOW,ACCEPT,VISIT,UP,DOWN,DEMO,BOARD1,BOARD2,PILOT1,PILOT2,SANTA,FLYBY,PLAYER1,PLAYER2,TRAFFIC,FORMATION,ORIGIN1,NEAR1,AIR1,ORIGIN2,NEAR2,AIR2,MERGE_T,LAYERS_T,GPUCULL_T,STREAM_T,LIFE_T,FIRE_T,CARS_T,SAVE_T,BELL,WINTERBOURNE,FIELD,FUN_CAR_T,START=60,WEAPON=70,CAR=90,FLY=100,PLACE=110,SHOP=200,YORK=1000000,HAVEN=1000010,CATALOGUE,TABGROUP=1000020,LESSPAGE=1000030,MOREPAGE,DEST=1000100,START_HAVEN=1000250,CHOOSE_HAVEN,ARRIVE=1000260,CHOOSE_LONDON=1000300,LONDON_LOT,THAMES_HELM=1000310,SHIP_LIST=1000330,SHIP_START=1000340,MAP_CAR=1000400,MAP_MADE=1000500,MENU_HANGAR=1000600,MENU_GARAGE,MENU_HARBOUR,MENU_AIRPORT,MENU_ALOFT,MENU_FLY=1000610,MENU_SAIL=1000620,MENU_DRIVE=1000700,PICTURE=1000800,PICTURE_CLOUDS=1000830,PICTURE_MIRRORS,PICTURE_CREASE,PICTURE_GLOW,PICTURE_SMOKE,PICTURE_LINES=1000810,PICTURE_SHADOWS,PICTURE_DISTANCE,PICTURE_PLANTS,PICTURE_LIGHT,PICTURE_SYNC,SOUND_LEVEL,ENGINE_LIST};
+static int engineList;static const char* pictureNote="";
 static_assert(FUN_CAR_T<START);
 int page,stack[8],depth,choice=2,start=0,question,offset;
 bool titleMode,guestMap06;int launchFor;
@@ -176,18 +176,23 @@ static int homeAction(){
  return merseyMode?START_HAVEN:GO;
 }
 static void keepPicture(){pictureNote=Quality::write()?"":"Could not save the graphics settings.";}
-static void nextLevel(int& level){level=(level+1)%4;keepPicture();}
+static void nextLevel(int& level,int of=4){level=(level+1)%of;keepPicture();}
 void act(int id){
  if(id>=PICTURE&&id<PICTURE+4){Quality::choose(id-PICTURE);keepPicture();return;}
  switch(id){
  case PICTURE_LINES:Quality::nextLines();keepPicture();return;
- case PICTURE_SHADOWS:nextLevel(Quality::picks.shadows);return;
+ case PICTURE_SHADOWS:nextLevel(Quality::picks.shadows,5);return;
  case PICTURE_DISTANCE:nextLevel(Quality::picks.distance);return;
- case PICTURE_PLANTS:nextLevel(Quality::picks.plants);return;
+ case PICTURE_PLANTS:nextLevel(Quality::picks.plants,5);return;
  case PICTURE_LIGHT:nextLevel(Quality::picks.light);return;
  case SOUND_LEVEL:Quality::picks.sound=Quality::picks.sound>=10?0:Quality::picks.sound+1;keepPicture();return;
+ case PICTURE_CLOUDS:Quality::picks.clouds=!Quality::picks.clouds;keepPicture();return;
+ case PICTURE_MIRRORS:Quality::picks.mirrors=!Quality::picks.mirrors;keepPicture();return;
+ case PICTURE_CREASE:Quality::picks.crease=!Quality::picks.crease;keepPicture();return;
+ case PICTURE_GLOW:Quality::picks.glow=!Quality::picks.glow;keepPicture();return;
+ case PICTURE_SMOKE:nextLevel(Quality::picks.smoke,3);return;
  case PICTURE_SYNC:Quality::picks.sync=!Quality::picks.sync;Quality::applySync();keepPicture();return;
- case ENGINE_LIST:engineList=!engineList;return;
+ case ENGINE_LIST:engineList=(engineList+1)%3;return;
  }
  if(mapMode&&mapAct(id))return;
  // A Studio map has one town and no way to the old ones.
@@ -325,7 +330,7 @@ bool hostInput06(){
   // explicit request to open the other seat's menu.
   auto wants=[](Pad p,Pad old){
    int edge=p.buttons&~old.buttons;
-   return (edge&16)||((p.buttons&32)?(edge&(8|512)):(edge&(1|4|512)));
+   return (edge&16)||((p.buttons&32)?(edge&(8|512)):(edge&(mapMode?1|256:1|4|512)));
   };
   if(wants(host06,hostPrior06))return true;
   if(wants(pad,prior))return false;
@@ -343,11 +348,11 @@ bool handle(){
   if(split&&pressed[117]){chooseWheel(1);return true;}
   auto a=Flight::aboard(who);
   bool free=!a&&(who?guest:user).mode==0&&!(!who&&Marine::active()&&Marine::fleet.seat.walk.deck);
-  if(canKit06(who)&&!(pad.buttons&32)&&(tap(4)||(!free&&tap(512)))){
+  if(canKit06(who)&&!(pad.buttons&32)&&(mapMode?!free&&tap(256):tap(4)||(!free&&tap(512)))){
    chooseWheel(who);return true;
   }
   if((pad.buttons&32)&&tap(8)){open(PAUSE);return true;}
-  if(canKit06(who)&&!a&&(!(pad.buttons&32)&&(tap(1)||(!split&&tap(2)))||((pad.buttons&32)&&tap(512)))){open(MAP);guestMap06=who;return true;}
+  if(canKit06(who)&&!a&&!(mapMode&&Lifts::waiting(who))&&(!(pad.buttons&32)&&(tap(1)||(!split&&!mapMode&&tap(2)))||((pad.buttons&32)&&tap(512)))){open(MAP);guestMap06=who;return true;}
  }
  bool esc=pressed[27]||tap(8192);
  if(!page){
@@ -646,8 +651,8 @@ void panel(){
   row(TOGGLE,x,y+560,"Split screen",nullptr,split);
   char s[32];sprintf(s,"%.2fx",sensitivity);
   row(SENSE,x,y+614,"Look sensitivity",s);
-  text(engine,y+228,engineList?"ENGINE":"GRAPHICS",18,peach,MONO);
-  button(ENGINE_LIST,engine+column-190,y+206,190,30,engineList?"Show graphics":"Show engine",false,false,17);
+  text(engine,y+228,engineList==2?"ENGINE":engineList?"MORE GRAPHICS":"GRAPHICS",18,peach,MONO);
+  button(ENGINE_LIST,engine+column-190,y+206,190,30,engineList==2?"Back to graphics":engineList?"Show engine":"More graphics",false,false,17);
   if(!engineList){
    const auto& chosenPicks=Quality::picks;const int four=(column-24)/4,chosen=Quality::preset();
    for(int i=0;i<4;i++)button(PICTURE+i,engine+i*(four+8),y+244,four,46,Quality::names[i],chosen==i,false,20);
@@ -657,9 +662,18 @@ void panel(){
    row(PICTURE_SHADOWS,engine,y+352,"Shadows",Quality::names[chosenPicks.shadows]);
    row(PICTURE_DISTANCE,engine,y+406,"Detail in the distance",Quality::names[chosenPicks.distance]);
    row(PICTURE_PLANTS,engine,y+460,"Grass",Quality::names[chosenPicks.plants]);
-   row(PICTURE_LIGHT,engine,y+514,"Light, clouds and reflections",Quality::names[chosenPicks.light]);
+   row(PICTURE_LIGHT,engine,y+514,"Light and shade",Quality::names[chosenPicks.light]);
    row(PICTURE_SYNC,engine,y+568,"Match the screen's refresh rate",nullptr,chosenPicks.sync);
    if(!mapMode||*pictureNote)text(engine,y+(mapMode?704:650),*pictureNote?pictureNote:"Low and a smaller resolution run fastest.",16,*pictureNote?peach:pale);
+  }else if(engineList==1){
+   const auto& p=Quality::picks;const char* much[]={"Least","Half","Full"};
+   row(PICTURE_CLOUDS,engine,y+244,"Clouds",nullptr,p.clouds);
+   row(PICTURE_MIRRORS,engine,y+298,"Reflections",nullptr,p.mirrors);
+   row(PICTURE_CREASE,engine,y+352,"Shading in corners",nullptr,p.crease);
+   row(PICTURE_GLOW,engine,y+406,"Glow and sun rays",nullptr,p.glow);
+   row(PICTURE_SMOKE,engine,y+460,"Smoke and dust",much[p.smoke]);
+   text(engine,y+540,"Turn these off for more speed. The biggest gains:",17,pale);
+   text(engine,y+566,"less detail in the distance, no shadows, fewer lines.",17,pale);
   }else{
   const int ids[]={MERGE_T,LAYERS_T,GPUCULL_T,STREAM_T,LIFE_T,FIRE_T,CARS_T,SAVE_T};
   const char* labels[]={"Merge adjacent surfaces","Building layers","GPU culling","Tile streaming",
@@ -726,6 +740,12 @@ static bool vesselReadout(int j,int deck,int x,int y,char* title){
  text(x,y,detail,16,reserve<25?peach:pale,MONO,0,511);
  return true;
 }
+// What the buttons do just now, for whichever of the two is in player 1's hands.
+static const char* hint(int kind){
+ static constexpr const char* pads[]={"","L1  Weapons    R2  Use    Triangle  Pilot's seat","Triangle  Cabin    R3  View    Square  Gear    Hold Circle  Jump out","Cross  Cannon    Triangle  Missile    R3  View    Square  Gear","R2 / L2  Throttle    Stick  Steer    R3  View    Triangle  Walk about","Triangle  Take the wheel    L1  Weapons    Cross  Jump","Square  Go to the wheel    Triangle  Step ashore    Cross  Jump"};
+ static constexpr const char* board[]={"","Q  Weapons    Click  Use    V  Pilot's seat","V  Cabin    C  View    G  Gear    F  Jump out","Click  Cannon    X  Missile    C  View    G  Gear    F  Jump out","W S  Throttle    A D  Steer    C  View    F  Walk about","F  Take the wheel    Q  Weapons    Space  Jump","C  Go to the wheel    V  Step ashore    Space  Jump"};
+ return hasController07[0]?pads[kind]:board[kind];
+}
 void hudPaint(float fps){
  project();if(!hud){glDisable(0xbe2);return;}
  if(localPanel()){glEnable(0xc11);glScissor((1-owner)*(W/2),0,W/2,Ht);}
@@ -738,7 +758,7 @@ void hudPaint(float fps){
  else sprintf(line,"%s    %d moving",mode,Phys::moving);
  text(45,85,line,16,pale,MONO,0,296);
  int m=split?w/4:w/2,n=h/2;
- if(split){quad(w/2-1,0,2,h,ink);quad(w/2+22,26,284,38,ink,.85f);text(w/2+38,51,ShipGuest::active()?(ShipGuest::driving(-1)?"P2   RT / LT   Drive    Y   Walk":"P2   Down Join   Y Helm   A Jump   RB Kit"):Flight::forSeat(1).pilot==2?"P2   Triangle  Cabin    Square  View":Flight::forSeat(1).walkers[1].inside?"P2   R1  Kit   R2  Use   Cross  Jump":"P2   R1  Kit   Square  View   Down  Join",16,pale,MONO,0,256);}
+ if(split){quad(w/2-1,0,2,h,ink);quad(w/2+22,26,284,38,ink,.85f);text(w/2+38,51,mapMode?(ShipGuest::active()?(ShipGuest::driving(-1)?"P2   R2 / L2  Drive   Triangle  Walk":"P2   Triangle  Wheel   L1  Weapons"):Flight::forSeat(1).pilot==2?"P2   Triangle  Cabin   R3  View":Flight::forSeat(1).walkers[1].inside?"P2   L1  Weapons   Triangle  Pilot":"P2   L1  Weapons   Down  Join P1"):ShipGuest::active()?(ShipGuest::driving(-1)?"P2   RT / LT   Drive    Y   Walk":"P2   Down Join   Y Helm   A Jump   RB Kit"):Flight::forSeat(1).pilot==2?"P2   Triangle  Cabin    Square  View":Flight::forSeat(1).walkers[1].inside?"P2   R1  Kit   R2  Use   Cross  Jump":"P2   R1  Kit   Square  View   Down  Join",16,pale,MONO,0,256);}
  if(split&&Flight::aboard(1)){
   auto& b=Flight::forSeat(1);
   sprintf(line,"%s    %d km/h    %d m    %d%%    %s",Flight::name(b.model),int(len(b.v)*3.6f),int(b.p.y),int(b.throttle*100),b.crashed?"DAMAGED":b.assist?"AUTO":b.gear>.5f?"GEAR DOWN":"GEAR UP");
@@ -816,16 +836,16 @@ void hudPaint(float fps){
  if(Flight::active()){
   auto& a=Flight::forSeat(0);
   sprintf(line,"%s    %d km/h    %d m    %d%%    %s",Flight::name(a.model),int(len(a.v)*3.6f),int(a.p.y),int(a.throttle*100),a.crashed?"DAMAGED":a.assist?"AUTO":a.gear>.5f?"GEAR DOWN":"GEAR UP");
-  quad(26,h-117,548,35,ink,.84f);text(44,h-94,Flight::forSeat(0).walkers[0].inside?"R1 / F5   Kit    R2 / Click   Use    Triangle / V   Pilot":Flight::single[a.model]?"Cross / Click   Cannon    Triangle / X   Missile    V   Cabin    C   View    G   Gear":"Triangle / V   Cabin    Square / C   View    R3 / G   Gear",16,pale,MONO,0,506);
+  quad(26,h-117,548,35,ink,.84f);text(44,h-94,mapMode?hint(Flight::forSeat(0).walkers[0].inside?1:Flight::single[a.model]?3:2):Flight::forSeat(0).walkers[0].inside?"R1 / F5   Kit    R2 / Click   Use    Triangle / V   Pilot":Flight::single[a.model]?"Cross / Click   Cannon    Triangle / X   Missile    V   Cabin    C   View    G   Gear":"Triangle / V   Cabin    Square / C   View    R3 / G   Gear",16,pale,MONO,0,506);
  }else if(Marine::active()){
   int j=Marine::pilot();
   auto& w=Marine::fleet.seat.walk;int t=Marine::type(j);
   vesselDetails=vesselReadout(j,w.deck,45,h-36,line);
   quad(26,h-117,548,35,ink,.84f);
-  text(44,h-94,mapMode?(!w.deck?"W S / RT LT  Throttle   A D  Steer   C  View   F  Walk about":Marine::byWheel()?"F / Triangle  Take the wheel   Q  Weapons   Space  Jump":"C  Go to the wheel   V  Step ashore   Space  Jump"):w.deck&&!streetMode?(Marine::byWheel()?"Triangle / Y   Take helm      Cross / A   Jump      F   Leave":"Cross / A  Jump    Square / X  Bridge    RT  Use"):w.deck?"WASD  Walk    G  Next deck    V  Helm    F  Leave":
+  text(44,h-94,mapMode?hint(!w.deck?4:Marine::byWheel()?5:6):w.deck&&!streetMode?(Marine::byWheel()?"Triangle / Y   Take helm      Cross / A   Jump      F   Leave":"Cross / A  Jump    Square / X  Bridge    RT  Use"):w.deck?"WASD  Walk    G  Next deck    V  Helm    F  Leave":
     t>=6&&!streetMode?"RT / LT  Drive    Square / X  View    Triangle / Y  Walk":t>=6?"RT / LT  Drive    Square / X  View    Y  Exit":"WASD  Drive    Space  Brake    C  View    V  Exit",16,pale,MONO,0,510);
- }else if(user.mode==2)sprintf(line,"%s   %d km/h    %d%% hull    %s    V   Exit",cityFleet()&&motorChoice>=9?merseyCarName(motorChoice-9):streetMode&&motorChoice==3?"Pickup":streetMode&&motorChoice==5?"Hatchback":cars[motorChoice],int(len(V{user.v,wheelState.tyres.lateral,0})*3.6f),int(100.5f-100*wheelState.panel.wear),wheelState.panel.disabled?"ENGINE OUT":"S   Brake / reverse    Space   Handbrake");
- else if(Swim::current(0,user))sprintf(line,"%s    LT / L2   Dive    Cross / A   Rise    RT   Use    RB   Wheel",Toy::names[Toy::selected]);
+ }else if(user.mode==2)sprintf(line,"%s   %d km/h    %d%% hull    %s    %s   Exit",cityFleet()&&motorChoice>=9?merseyCarName(motorChoice-9):streetMode&&motorChoice==3?"Pickup":streetMode&&motorChoice==5?"Hatchback":cars[motorChoice],int(len(V{user.v,wheelState.tyres.lateral,0})*3.6f),int(100.5f-100*wheelState.panel.wear),wheelState.panel.disabled?"ENGINE OUT":mapMode&&hasController07[0]?"L2   Brake / reverse    Cross   Handbrake":"S   Brake / reverse    Space   Handbrake",mapMode&&hasController07[0]?"Triangle":"V");
+ else if(Swim::current(0,user))sprintf(line,mapMode?"%s    L2 / Ctrl   Dive    Cross / Space   Rise    R2   Use":"%s    LT / L2   Dive    Cross / A   Rise    RT   Use    RB   Wheel",Toy::names[Toy::selected]);
  else if(mapMode)sprintf(line,"%s",armed(0));
  else sprintf(line,"%s    %d%%    R2 / RT   Use    R1 / RB   Wheel    Triangle / Y   Enter",Toy::names[Toy::selected],Toy::power(0,Toy::selected));
  text(45,h-(vesselDetails?58:47),line,19,paper,BODY,0,511);

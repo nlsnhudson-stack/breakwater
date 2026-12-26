@@ -570,6 +570,7 @@ float roofShadow(vec3 p){
 }
 #endif
 float shadowAt(vec3 p,vec3 n,float incidence){
+ if(quality2.x>3.5)return 1.; // sun shadows are off
  float nearTexel=quality.y,farTexel=quality.z;
  if(wideData.w<.5)return citySun(p,n,nearTexel,farTexel);
  float nl=clamp(incidence,0.,1.);
@@ -1423,7 +1424,7 @@ void main(){
  vec3 reflection=reflect(-v,n);
  vec3 env=mix(vec3(.078,.097,.112)*skyLight(),air(reflection),smoothstep(-.10,.11,reflection.y));
  float fresnel=fifth(1.-nv);
- if(wideData.w>.5&&((window>.05&&dist<280.)||wetFilm>.17)){
+ if((int(quality2.w)&2)==0&&wideData.w>.5&&((window>.05&&dist<280.)||wetFilm>.17)){
   // Bell Street is beyond the London roof atlas. Trace into its live volume
   // instead so openings and removed shop fronts also change reflected sky.
   vec3 origin=volumePos(world)+normalV*1.38;
@@ -1487,7 +1488,7 @@ void main(){
  }
  // Paint, chrome and polished stone show the street round them: buildings up
  // to their real roofs, the sky above, and the road below.
- if(quality.x>.5&&roughness<.52&&window<=.05&&wetFilm<=.17&&dist<110.&&material!=5){
+ if((int(quality2.w)&2)==0&&roughness<.52&&window<=.05&&wetFilm<=.17&&dist<110.&&material!=5){
   vec2 out2=reflection.xz/max(.12,length(reflection.xz));float rise=reflection.y/max(.12,length(reflection.xz));
   float wall=0.,tall=0.;
   for(int i=0;i<3;i++){float go=i==0?6.:i==1?14.:30.;float up=(roofTop(world.xz+out2*go,.6+.6*float(i))-world.y)/go;tall=max(tall,up);}
@@ -1844,7 +1845,7 @@ void main(){
  vec3 sky=air(ray)+.32*sunlight()*(.09*pow(s,6.)+.27*pow(s,47.)+.7*pow(s,260.));
  sky+=mix(vec3(.91,1.04,1.42),vec3(4.3,3.8,2.7),skyState.z)*smoothstep(.99987,.99996,s);
 #ifdef ROOF_AT
- if(ray.y>.004){
+ if(ray.y>.004&&(int(quality2.w)&1)==0){
   const float R=52000.;
   float hang=R*ray.y;
   vec2 drift=seconds*vec2(-8.1,2.8);
@@ -2550,8 +2551,8 @@ void main(){
   vec3 least=min(min(min(w,e),min(n,s)),center),most=max(max(max(w,e),max(n,s)),center);
   c=clamp(c+(c-(w+e+n+s)*.25)*quality.w,least,most);
  }
- if(z<300.&&quality.x>.5)c=reflectedScene(c,z);
- float ao=shake.z>.5?steady.x:creases(z);if(ao>0.)c*=1.-ao*throughDust(z)*vec3(1.04,1.,.93);
+ if(z<300.&&(int(quality2.w)&2)==0)c=reflectedScene(c,z);
+ float ao=(int(quality2.w)&4)!=0?0.:shake.z>.5?steady.x:creases(z);if(ao>0.)c*=1.-ao*throughDust(z)*vec3(1.04,1.,.93);
  if(londonFilm!=0u){
   // Meter by weather and sun elevation. No exposure pumping when a
   // bright window crosses the centre of the view or a second seat joins.
@@ -2564,7 +2565,7 @@ void main(){
   exposure*=1.+.30*under*(1.-night);
   // Light scattered by the air between things that stand in the sun's way.
   float ahead=dot(sun,aim);
-  if(ahead>.12&&skyState.z>.02&&quality.x>.5){
+  if(ahead>.12&&skyState.z>.02&&(int(quality2.w)&8)==0){
    vec2 disc=.5+.5*vec2(dot(sun,camX)/tanX,dot(sun,camY)/tanY)/ahead,toSun=disc-coord;
    float reach=length(toSun*vec2(tanX/tanY,1.)),glow=exp(-reach*2.1)*smoothstep(.12,.5,ahead);
    if(glow>.01){
@@ -3235,7 +3236,7 @@ static void constants(Camera c,int w,int h,float clock,const Draw*list,int count
  }
  const auto& chosenPicks=Quality::picks;const float reach=Quality::reach[chosenPicks.distance];
  data.quality={{float(chosenPicks.light),1.f/SHADOW,1.f/WIDE_SHADOW},clamp((1.f/Quality::scale()-1.f)*.55f,0.f,.5f)};
- data.quality2={{float(chosenPicks.shadows),reach,mn(1.f,reach)},0};
+ data.quality2={{float(chosenPicks.shadows),reach,mn(1.f,reach)},Quality::without()};
  data.shake={Settle::place(w,h,viewLeft?1:0),0};if(Settle::on())data.quality.w=mx(data.quality.w,.24f);
  carLighting(data);
  collect(data,list,count);
@@ -3341,7 +3342,7 @@ static void renderBursts(Camera cam,float t,int width,int height){
   float z=dot(cam.dir,delta),pad=(b.mat&1048576u?16.f+15.f*b.strength:15.f+11.f*b.strength)+len(b.velocity)*(b.mat&1048576u?1.35f:.4f);
   if(z<-pad||ab(dot(delta,cam.right))>tx*z+pad*(1.f+tx)||ab(dot(delta,cam.up))>ty*z+pad*(1.f+ty))continue;
   float age=t-b.birth;
-  if(b.mat&1048576u){if((b.mat&255u)==4u){if(flung<96&&age<3)thrown[flung++]=b;}else if(clouds<cloudMost)great[clouds++]=b;continue;}
+  if(b.mat&1048576u){if((b.mat&255u)==4u){if(flung<96&&age<3)thrown[flung++]=b;}else if(clouds<Quality::cloudsAtOnce[Quality::picks.smoke])great[clouds++]=b;continue;}
   if(b.mat&524288u){
    // 1 smoke billow + glow + 10 hot tongues + 10 independent sparks.
    // Skip expired fire geometry, allowing the smoke to finish dissipating.
@@ -3617,7 +3618,7 @@ void frame(Camera cam,int width,int height,Draw*list,int count,Puff*events,int n
  LampShadow::render(cam,list,count,list==::visible&&::staticCount<=count);
  upload(true);
  auto sunPass=[&](U target,int edge,bool wide){
-  BindFramebuffer(FB,target);Viewport(0,0,edge,edge);Clear(0x0100);
+  BindFramebuffer(FB,target);Viewport(0,0,edge,edge);Clear(0x0100);if(Quality::picks.shadows==Quality::OFF)return;
   UseProgram(depthProgram);BindVertexArray(activeVao);
   // Ranges are front-to-back and include whole tile bounds. All dynamic
   // geometry (wrecks, foliage, rubble, services and occupants) follows.
@@ -3783,7 +3784,7 @@ void frame(Camera cam,int width,int height,Draw*list,int count,Puff*events,int n
  if(damageHook&&!Settle::on())damageHook(cam,viewLeft?1:0,width,height);
  Passes::end(Passes::REST);
  Disable(DEPTH_TEST);DepthMask(1);
- bool film=(mapMode||!streetMode)&&londonBloom(width,height);
+ bool film=(mapMode||!streetMode)&&Quality::picks.glow&&londonBloom(width,height);
  BindFramebuffer(FB,0);DrawBuffer(0x0405);Viewport(viewLeft,0,windowW,windowH);
  ActiveTexture(T0+1);BindTexture(TEX,colourTex);
  ActiveTexture(T0+2);BindTexture(TEX,zTex);

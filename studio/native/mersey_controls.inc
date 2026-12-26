@@ -190,7 +190,7 @@ static bool controls(float dt){
   }else depart(false);
   return true;
  }
- if(pressed['C']||tap(16384)){
+ if(pressed['C']||(mapMode&&!seat.walk.deck?viewPad():tap(16384))){
   if(afloat()&&seat.walk.deck){
    Walker landing={};
    if(bridgeLanding(j,landing)){

@@ -29,7 +29,8 @@ static void stopTrigger06(int who){
 }
 void Gait::ask(int who){
  auto& b=body[who];
- if(tap(128)&&!(pad.buttons&32)){b.latched=!b.latched;if(b.latched)b.fresh=true;}
+ if(tap(mapMode?8192:128)&&!(pad.buttons&32)){b.latched=!b.latched;if(b.latched)b.fresh=true;}
+ if(mapMode&&b.latched&&tap(64))b.latched=false; // starting to run stands up
  if(!who&&pressed[17])b.fresh=true;
 }
 void walkMotion06(int who,float forward,float side,bool fast,float dt){
@@ -49,29 +50,36 @@ bool control06(int who){
  // Select is also the modifier for the exit, pause, map and join chords.
  // Travel only on a clean release, never when a chord has been consumed.
  if((prior.buttons&32)&&!(pad.buttons&32)&&viewTap06[who]){
-  viewTap06[who]=false;nextLondon06(who);return true;
+  viewTap06[who]=false;if(mapMode)circleRespawn06(who);else nextLondon06(who);return true;
+ }
+ if(mapMode&&Lifts::waiting(who))return false; // the d-pad chooses the floor
+ if(mapMode&&a&&a->pilot==who+1){
+  static int held[2];if(tap(8192)){held[who]=simTick;notice("Hold Circle to jump out");}
+  if((pad.buttons&8192)&&held[who]&&simTick-held[who]>30){held[who]=0;pad.buttons|=34;prior.buttons&=~2;return false;}
+  if(!(pad.buttons&8192))held[who]=0;
  }
  if(tap(2)&&!(pad.buttons&32)){
   if(split)joinVehicle(who);
-  else if(a)notice("Triangle   Cabin     Create + Down   Exit");
+  else if(a)notice(mapMode?"Triangle   Cabin     Hold Circle   Jump out":"Triangle   Cabin     Create + Down   Exit");
   return true;
  }
  if(!a&&free&&!(!who&&(Marine::active()||(tap(32768)&&(merseyMode||Thames::inRange()||(!streetMode&&londonCarInRange())))))&&(tap(16384)||tap(32768))){
   pad.buttons&=~(16384|32768);
   pad.buttons|=34; // Square and Triangle leave free camera.
  }
- if(tap(16384)&&(who||!Marine::active())){
-  if(a&&a->walkers[who].inside&&Flight::nearDoor(*a,a->walkers[who])){} // Square works the door there
-  else if(walking&&!a&&!who&&Flight::doorInReach(u)){}
+ if(viewPad()&&(who||!Marine::active())){
+  if(!mapMode&&a&&a->walkers[who].inside&&Flight::nearDoor(*a,a->walkers[who])){} // Square works the door there
+  else if(!mapMode&&walking&&!a&&!who&&Flight::doorInReach(u)){}
   else if(walking)third06[who]=!third06[who];
   else if(!a&&!who&&user.mode==2)carCab06=!carCab06;
  }
  if((pad.buttons&32)&&tap(4))slow=!slow;
- else if(tap(4)&&!walking)slow=!slow;
+ else if(tap(4)&&(mapMode||!walking))slow=!slow;
  if(a&&a->pilot==who+1&&tap(64)&&!a->cockpit)zoom06[who]=(zoom06[who]+1)%3;
- if(walking&&!free&&(tap(256)||(pad.lt>=128&&prior.lt<128&&!Swim::current(who,u)))){
+ if(mapMode&&walking&&Arsenal::planted(who)&&Arsenal::held(who)==Arsenal::Explosives&&pad.lt>=128&&prior.lt<128){Arsenal::detonate(who);return true;}
+ if(mapMode){if(walking&&!free&&tap(512)){pad.rt=0;Arsenal::pick(who,Arsenal::next(Arsenal::held(who),1));return false;}}
+ else if(walking&&!free&&(tap(256)||(pad.lt>=128&&prior.lt<128&&!Swim::current(who,u)))){
   auto& tool=who?Toy::guestSelected:Toy::selected;
-  if(mapMode){pad.rt=0;Arsenal::pick(who,Arsenal::next(tool,tap(256)?-1:1));return false;}
   tool=(tool+(tap(256)?Toy::size-1:1))%Toy::size;pad.rt=0;kitTick06[who]=simTick;notice(Toy::names[tool]);
  }
  // Keyboard-only seats emulate D-pad Right without borrowing a partner's pad.
@@ -82,6 +90,7 @@ bool control06(int who){
   if(ready)return true;
   if(keyboardRight)return false;
   if(Menu::page)return false;
+  if(mapMode){if(walking)notice("No explosives planted");return true;}
   if(walking)Menu::wheelFor06(who);
   else if(!replay&&Tape::ready())replayStart(false,false);
   return Menu::page||replay;

@@ -39,7 +39,7 @@ void main(){
  bool soot=ink.y==257u;
  bool pane=kind==5u;
 #ifdef ROOF_AT
- int flecks=int(4.+11.*power);if((ink.y&8388608u)!=0u)flecks=int(8.+41.*power);
+ int flecks=int(4.+11.*power);if((ink.y&8388608u)!=0u)flecks=int(8.+41.*power);if(quality2.w>15.5)flecks=flecks*(int(quality2.w)>31?35:65)/100;
 #else
  int flecks=int(13.+37.*sqrt(power));
 #endif

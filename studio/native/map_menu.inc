@@ -176,26 +176,26 @@ static void kitMap(int x,int y,int w){
  text(x,y+572,"FLOWN BY",16,peach,MONO);
  button(PLAYER1,x,y+587,179,43,"Player 1",launchFor==0);button(PLAYER2,x+188,y+587,179,43,"Player 2",launchFor==1);
  button(ATLAS,x+376,y+587,179,43,"All vehicles");button(FORMATION,x+564,y+587,179,43,"P2 alongside");
- text(x,y+674,"1 to 6   or   mouse wheel   or   L1 / R1 on the wheel    change weapon",17,pale,BODY,0,w-190);
+ text(x,y+674,"1 to 6   or   mouse wheel   or   R1    change weapon      L1    weapon wheel",17,pale,BODY,0,w-190);
 }
 static void helpMap(int x,int y,int w){
  struct Key {const char* key;const char* what;const char* pad;};
  static constexpr Key left[]={
-  {"W A S D","Move or drive","Left stick"},{"Mouse","Look","Right stick"},{"Shift","Run","L3"},{"Space","Jump / climb / brake","Cross / A"},{"Ctrl","Crouch, slide at a run","R3"},
-  {"V","Get in or out","Triangle / Y"},{"E","Open or shut a door","Square / X"},{"F / C","Fly around / change view",""},
-  {"Left click","Use weapon","R2 / RT"},{"1 to 6","Pick a weapon","R1 / RB"},{"G","Set off explosives","D-pad Right"}};
+  {"W A S D","Move or drive","Left stick"},{"Mouse","Look","Right stick"},{"Shift","Run","L3"},{"Space","Jump / climb / handbrake","Cross / A"},{"Ctrl","Crouch, slide at a run","Circle / B"},
+  {"V","Get in or out","Triangle / Y"},{"E","Doors and lifts","Square / X"},{"C","Change view","R3"},
+  {"Left click","Use weapon","R2 / RT"},{"Right click","Aim","L2 / LT"},{"1 to 6","Next weapon","R1 / RB"},{"Q","Weapon wheel","L1 / LB"},{"G","Set off explosives","L2"}};
  static constexpr Key right[]={
-  {"W / S","Throttle",""},{"Up / Down","Climb / dive","Left stick"},{"A / D","Bank","Left stick"},{"Q / E","Steer","L1 / R1"},{"G","Wheels up or down","R3"},
-  {"V","Leave the pilot's seat","Triangle / Y"},{"F","Jump out",""},
-  {"Z / M","Sandbox / vehicles",""},{"Ctrl F5 / F9","Save / load",""},{"B / P","Slow motion / pause","Start"},{"F2","Split screen",""}};
+  {"W / S","Throttle","R2 / L2"},{"Arrows","Climb / dive","Left stick"},{"A / D","Bank","Left stick"},{"Q / E","Steer","L1 / R1"},{"G","Wheels up or down","Square / X"},
+  {"V","Leave the pilot's seat","Triangle / Y"},{"F","Jump out","Hold Circle"},
+  {"R","Reset  /  start again","Select"},{"Z / M","Sandbox / vehicles","D-pad Up"},{"B / P","Slow motion / pause","Left / Start"},{"F2","Split screen","Select + Start"},{"Y","P2 joins P1","D-pad Down"},{"F5 / F9","Save / load with Ctrl",""}};
  auto column=[&](const Key* k,int n,int col){
   for(int i=0;i<n;i++){
-   int top=y+183+i*40+(col>x&&i>6?14:0);
+   int top=y+180+i*34+(col>x&&i>6?14:0);
    text(col,top,k[i].key,17,peach,MONO,0,124);text(col+132,top,k[i].what,20,paper,BODY,0,196);text(col+446,top,k[i].pad,17,pale,BODY,2,112);
   }
  };
  text(x,y+146,"ON FOOT AND ON THE ROAD",16,peach,MONO);text(x+484,y+146,"FLYING",16,peach,MONO);
- column(left,11,x);column(right,11,x+484);quad(x+484,y+446,446,1,0x314858);
+ column(left,13,x);column(right,13,x+484);quad(x+484,y+404,446,1,0x314858);
  quad(x,y+624,w,1,0x314858);
  text(x,y+692,"Boats: W / S throttle, A / D steer, C view, F or Triangle leaves the wheel and takes it.",20,paper,BODY,0,w-190);
  text(x,y+660,"Explosives: plant as many as you like, stand well back, then set them all off.",20,paper,BODY,0,w-190);
@@ -204,7 +204,7 @@ static void helpMap(int x,int y,int w){
 static const char* armed(int who){
  static char s[2][120];int k=Arsenal::held(who),n=Arsenal::planted(who);auto& seat=Arsenal::seats[who];char state[60];
  if(Arsenal::guiding(who)){sprintf(s[who],"Guided missile    Fire again to set it off    Shift / Cross  faster    S / L2  slower");return s[who];}
- if(k==Arsenal::Explosives){if(n)sprintf(state,"%d planted    /    G  or  D-pad Right  to detonate",n);else sprintf(state,"Click or R2 to plant");}
+ if(k==Arsenal::Explosives){if(n)sprintf(state,"%d planted    /    G  or  L2  to detonate",n);else sprintf(state,"Click or R2 to plant");}
  else if(k==Arsenal::Launcher||k==Arsenal::Guided)sprintf(state,simTick-seat.fired<Arsenal::wait[Arsenal::index(k)]?"Reloading":"Loaded");
  else sprintf(state,"%s",k==Arsenal::Sledge?"Hold to swing":"Hold to fire");
  sprintf(s[who],"%s    %s",Arsenal::titles[Arsenal::index(k)],state);return s[who];
@@ -221,7 +221,7 @@ static void dialMap(){
  if(pressed[38]||tap(1))sector=0;if(pressed[40]||tap(2))sector=n/2;if(pressed[39]||tap(8))sector=(sector+1)%n;if(pressed[37]||tap(4))sector=(sector+n-1)%n;
  for(int i=0;i<n;i++)if(pressed['1'+i])sector=i;
  sector=(sector-wheelTicks+n*100)%n;
- if((hitClick&&inside)||pressed[13]||tap(4096)||tap(512)||pressed[wheelOwner?117:116]||pressed['Q']||pressed['1']||pressed['2']||pressed['3']||pressed['4']||pressed['5']||pressed['6']){
+ if((hitClick&&inside)||pressed[13]||tap(4096)||tap(512)||tap(256)||pressed[wheelOwner?117:116]||pressed['Q']||pressed['1']||pressed['2']||pressed['3']||pressed['4']||pressed['5']||pressed['6']){
   Arsenal::pick(wheelOwner,Arsenal::order[sector]);open(NONE);
  }
 }

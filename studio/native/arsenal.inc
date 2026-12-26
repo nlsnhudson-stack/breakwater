@@ -151,7 +151,7 @@ static void explode(V p,V dir,float r,int owner){
 static V muzzle(const Camera& c,float out,float side,float down){return c.eye+c.dir*out+c.right*side-c.up*down;}
 static void shoot(int who,const Camera& cam,const Flight::State* skip){
  auto& s=seats[who];++s.shots;
- float spread=.0016f+.0125f*s.heat*s.heat,a=6.2831853f*dice(U(s.shots),U(simTick)),b=spread*__builtin_sqrtf(dice(U(simTick),U(s.shots+77)));
+ float spread=(.0016f+.0125f*s.heat*s.heat)*(1-.55f*aim06[who]),a=6.2831853f*dice(U(s.shots),U(simTick)),b=spread*__builtin_sqrtf(dice(U(simTick),U(s.shots+77)));
  s.heat=mn(1,s.heat+.085f);
  V dir=norm(cam.dir+cam.right*(cosf(a)*b)+cam.up*(sinf(a)*b));
  Meet m=trace(cam.eye,dir,420,skip);
@@ -216,7 +216,7 @@ static bool plant(int who,const Camera& cam,const Flight::State* skip){
  }
  Audio::cue(Audio::ChargeSet,c->p,.7f);
  char line[90];int count=planted(who);
- sprintf(line,"%d charge%s planted    /    G or D-pad Right to detonate",count,count==1?"":"s");notice(line);
+ sprintf(line,"%d charge%s planted    /    G or L2 to detonate",count,count==1?"":"s");notice(line);
  return true;
 }
 static bool detonate(int who){

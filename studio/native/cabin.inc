@@ -87,11 +87,11 @@ void guestControls(float dt){
   guest={a.p+a.orient().x*(fleet[a.model].spec.radius+1.3f),a.yaw,-.2f,0,a.v.y,1,false};
   return;
  }
- if(pressed['N']||tap(16384)){a.cockpit=!a.cockpit;a.viewYaw=a.viewPitch=0;}
+ if(pressed['N']||viewPad()){a.cockpit=!a.cockpit;a.viewYaw=a.viewPitch=0;}
  manualLook06(a,dt*(axisPad(pad.rx)*2.68f+(a.crashed?1.9f*(keys[39]-keys[37]):0.f)),
   dt*(axisPad(pad.ry)*2.68f*(invertLook?-1.f:1.f)+(a.crashed?1.65f*(keys[38]-keys[40]):0.f)));
  if(a.crashed)return;
- if((pressed['U']||(tap(128)&&!(pad.buttons&32)))&&!a.grounded&&!a.gearLost){a.gearDown=!a.gearDown;a.assist=0;}
+ if((pressed['U']||gearPad())&&!a.grounded&&!a.gearLost){a.gearDown=!a.gearDown;a.assist=0;}
  
  a.bankStick=clamp(keys['L']-keys['J']+axisPad(pad.lx),-1,1);
  a.pitchStick=clamp(keys[40]-keys[38]-axisPad(pad.ly),-1,1);

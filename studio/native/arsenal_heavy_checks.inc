@@ -15,8 +15,8 @@ static void missileFlight(){
  {const V at=guides[0].p;hitClick=true;frame(1);test(guides[0].over,"fire sets it off");frame(5);shot("guide-bang");frame(30);shot("guide-bang2");(void)at;}
  frame(70);test(!guiding(0)&&user.mode==1&&len(user.eye-home)<1.f,"and the player is back where they stood");
  // Straight at the ground: it skims along and never goes under.
- seats[0].fired=-1000;fire();float low=1e9f;for(int i=0;i<200&&guiding(0)&&!guides[0].over;i++){guides[0].pitch=-.6f;frame(1);V m;float d=4;if(ray(guides[0].p+V{0,1.4f,0},{0,-1,0},d,m)==-3)low=mn(low,d-1.4f);}
- logline("HEAVY missile held down: %.2f m over the ground, alive %d",low,int(guiding(0)&&!guides[0].over));test(low>.05f,"it cannot be flown under the ground");
+ seats[0].fired=-1000;fire();float low=1e9f,street=0;int over=0;for(int i=0;i<200&&guiding(0)&&!guides[0].over;i++){guides[0].pitch=-.6f;frame(1);if(!over)street=Flight::bed(guides[0].p,60.f);++over;low=mn(low,guides[0].p.y-street);}
+ logline("HEAVY missile held down: %.2f m over the street at the lowest of %d places, alive %d",low,over,int(guiding(0)&&!guides[0].over));test(over>150&&low>.05f&&low<3,"it cannot be flown under the ground");
  if(guiding(0)){guideBang(0);frame(100);}
  // Left alone it runs out.
  seats[0].fired=-1000;fire();guides[0].fuel=.02f;guides[0].pitch=.8f;frame(70);test(!guiding(0)||guides[0].over,"it goes off by itself when the fuel is gone");frame(100);test(!guiding(0)&&user.mode==1,"and gives the player back");

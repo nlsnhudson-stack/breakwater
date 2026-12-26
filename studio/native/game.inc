@@ -221,6 +221,7 @@ Camera walkView06(Camera eye,int who,float range=3.05f){
  if(range>.77f)eye.eye+=d*(range-.14f);
  return eye;
 }
+static float aim06[2]; // how far each player has the sights up
 Camera getCamera(){
  if(Flight::active())return Flight::view();
  if(mapMode&&Arsenal::guiding(0))return Arsenal::guideView(0);
@@ -228,7 +229,7 @@ Camera getCamera(){
  if(Marine::active())return Marine::view();
  if(Actors::riding>=0)return passenger();
  V aim=forward(user.yaw,user.pitch);
- if(user.mode!=2)return walkView06(look(user.eye,user.eye+aim),0);
+ if(user.mode!=2){Camera c=walkView06(look(user.eye,user.eye+aim),0);c.tanHalfY*=1-.42f*aim06[0];return c;}
  float heading=user.yaw+driveLookYaw;
  if(carCab06)return streetCarCamera(heading);
  return streetChase(heading);
@@ -451,7 +452,7 @@ void replayCommands(){
 }
 void travel(float,float,float,bool,bool,int who=0);
 namespace Rail {static void rideTick();}
-namespace Lifts {static void step();static bool use(int);}
+namespace Lifts {static void step();static bool use(int);static bool input(float,int);static bool waiting(int);}
 // The world moves sixty times a second and the picture whenever it is ready. A
 // driven car is drawn part of the way between its last two places, so the road
 // goes by evenly at any frame rate. Nothing but the picture sees this.
@@ -703,7 +704,7 @@ Camera guestView(){
   guest.eye=from;
   return look(from,from+forward(driver.yaw+guest.yaw,guest.pitch));
  }
- return walkView06(look(guest.eye,guest.eye+forward(guest.yaw,guest.pitch)),1);
+ Camera c=walkView06(look(guest.eye,guest.eye+forward(guest.yaw,guest.pitch)),1);c.tanHalfY*=1-.42f*aim06[1];return c;
 }
 #include "teleport06.inc"
 // Bell Street is a separate destination in the same world. Travel preserves
@@ -829,7 +830,7 @@ static void steerMissile(int who,float dt){
  const float kx=own?2.f*(keys['D']-keys['A']+(!split)*(keys[39]-keys[37])):2.f*(keys[39]-keys[37]),ky=own?(!split)*1.7f*(keys[38]-keys[40]):1.7f*(keys[38]-keys[40]);
  Arsenal::guideInput(who,(own?dragX*.0036f*sensitivity:0)+dt*(x+kx),(own?-dragY*.0036f*sensitivity*back:0)+dt*(y+ky),
   own&&(keys[16]||keys['W'])||(pad.buttons&(4096|64|512)),own&&keys['S']||pad.lt>90,
-  own&&(hitClick||bigClick||pressed['G'])||!own&&pressed['N']||(pad.rt>=74&&prior.rt<74)||tap(8192),own&&pressed['C']||tap(16384));
+  own&&(hitClick||bigClick||pressed['G'])||!own&&pressed['N']||(pad.rt>=74&&prior.rt<74)||tap(8192),own&&pressed['C']||viewPad());
 }
 void inputGuest(float dt){
  if(!split)return;
@@ -849,9 +850,10 @@ void inputGuest(float dt){
    dt*(2.f*(keys[39]-keys[37])+2.68f*axisPad(pad.rx)),dt*(1.67f*(keys[38]-keys[40])+2.68f*axisPad(pad.ry)*(invertLook?-1.f:1.f)));
   done();return;
  }
+ if(mapMode&&Lifts::input(dt,1)){done();return;}
  if(tap(32768)&&!passengerCar){joinVehicle(1);done();return;}
- g.yaw+=dt*(2.f*(keys[39]-keys[37])+2.68f*axisPad(pad.rx));
- g.pitch=clamp(g.pitch+dt*(1.67f*(keys[38]-keys[40])+2.68f*axisPad(pad.ry)*(invertLook?-1.f:1.f)),-1.53f,1.53f);
+ g.yaw+=steady06(1)*dt*(2.f*(keys[39]-keys[37])+2.68f*axisPad(pad.rx));
+ g.pitch=clamp(g.pitch+steady06(1)*dt*(1.67f*(keys[38]-keys[40])+2.68f*axisPad(pad.ry)*(invertLook?-1.f:1.f)),-1.53f,1.53f);
  if(passengerCar){
   if((user.mode!=2&&!Flight::book.parked)||pressed['M']||tap(32768)){passengerCar=false;guest.eye+=forward((Flight::book.parked?Flight::book.car.yaw:user.yaw)+1.5708f)*1.7f;Flight::book.parked=0;}
   else guestView();
@@ -910,7 +912,7 @@ void inputSample06(float dt){
    viewTap06[0]=false;throttleInput=steeringInput=0;boostInput=brakeInput=false;
    Marine::throttle=Marine::rudder=0;Marine::brake=false;
    bool held[256];memcpy(held,keys,sizeof keys);memset(keys,0,sizeof keys);
-   if(tap(8192))circleRespawn06(1);else inputGuest(dt);
+   if(!mapMode&&tap(8192))circleRespawn06(1);else inputGuest(dt);
    memcpy(keys,held,sizeof keys);
    consume();return;
   }
@@ -919,7 +921,7 @@ void inputSample06(float dt){
  if(!Menu::blocks(0)&&mouseFiring&&!pause&&!replay&&(mapMode?Toy::selected!=7&&Toy::selected!=4&&Arsenal::ready(0):Toy::selected==15&&simTick-kitTick06[0]>=5))hitClick=true;
  if(pause&&!replay){if(tap(4096)||tap(128)||((host06.buttons&~hostPrior06.buttons)&(4096|128)))pause=false;consume();return;}
  if(mapMode&&!split&&!replay&&!pause&&Arsenal::guiding(0)){steerMissile(0,dt);if(pressed['H'])hud=!hud;consume();return;}
- bool recovered=!replay&&tap(8192)&&!(mapMode&&Arsenal::guiding(split?1:0));
+ bool recovered=!replay&&!mapMode&&tap(8192);
  if(recovered){viewTap06[split?1:0]=false;circleRespawn06(split?1:0);}
  if(recovered){if(!split){consume();return;}pad=prior={};}
  if(pressed[118]&&!replay&&!recovered){
@@ -931,7 +933,7 @@ void inputSample06(float dt){
  if(split){pad=host06;prior=hostPrior06;}
  if(Menu::blocks(0)){consume();return;}
  if(mapMode&&split&&!replay&&!pause&&Arsenal::guiding(0)){steerMissile(0,dt);consume();return;}
- if(split&&!replay&&tap(8192)){viewTap06[0]=false;circleRespawn06(0);consume();return;}
+ if(split&&!mapMode&&!replay&&tap(8192)){viewTap06[0]=false;circleRespawn06(0);consume();return;}
  if(!replay&&control06(0)){consume();return;}
  if(pressed['C']&&Flight::forSeat(0).walkers[0].inside)third06[0]=!third06[0];
  if(pressed['C']&&!Flight::active()&&!Marine::active()){if(user.mode==2)carCab06=!carCab06;else third06[0]=!third06[0];}
@@ -963,7 +965,7 @@ void inputSample06(float dt){
  }
  if(Marine::enabled()&&!pause&&!help&&Marine::controls(dt)){consume();return;}
  if(merseyMode&&HavenLife::rideInput(dt)){consume();return;}
- if(mapMode&&!pause&&!help&&!Flight::active()&&!Marine::active()&&(Lifts::input(dt)||Rail::rideInput(dt))){consume();return;}
+ if(mapMode&&!pause&&!help&&!Flight::active()&&!Marine::active()&&(Lifts::input(dt,0)||Rail::rideInput(dt))){consume();return;}
  if(!streetMode&&user.mode==1&&!serviceBusy()&&tap(32768)&&londonVehicleToggle(false)){
   throttleInput=steeringInput=0;boostInput=brakeInput=false;consume();return;
  }
@@ -1005,8 +1007,9 @@ void inputSample06(float dt){
  }
  float step=(pause||help)&&user.mode!=0?0:dt;
  if(user.mode!=2){
-  user.yaw+=dragX*.0036f*sensitivity+step*(2.f*(!split)*(keys[39]-keys[37])+2.68f*axisPad(pad.rx));
-  user.pitch=clamp(user.pitch-dragY*.0036f*sensitivity*(invertLook?-1.f:1.f)+step*(1.67f*(!split)*(keys[38]-keys[40])+2.68f*axisPad(pad.ry)*(invertLook?-1.f:1.f)),-1.53f,1.53f);
+  const float still=steady06(0);
+  user.yaw+=still*(dragX*.0036f*sensitivity)+still*step*(2.f*(!split)*(keys[39]-keys[37])+2.68f*axisPad(pad.rx));
+  user.pitch=clamp(user.pitch-still*dragY*.0036f*sensitivity*(invertLook?-1.f:1.f)+still*step*(1.67f*(!split)*(keys[38]-keys[40])+2.68f*axisPad(pad.ry)*(invertLook?-1.f:1.f)),-1.53f,1.53f);
  }else{
   driveLookYaw+=dragX*.0036f*sensitivity+step*axisPad(pad.rx)*2.68f;
   driveLookPitch=clamp(driveLookPitch+(-dragY*.0036f*sensitivity+step*axisPad(pad.ry)*2.68f)*(invertLook?-1.f:1.f),-.98f,.52f);
@@ -1031,8 +1034,27 @@ void inputSample06(float dt){
  }
  dragX=dragY=wheelTicks=0;hitClick=bigClick=false;memset(pressed,0,sizeof pressed);
 }
+// L2 or the right mouse button looks down the sights.
+static void aiming06(float dt){
+ for(int who=0;who<2;who++){
+  const Pad& p=who||!split?pad:host06;const int tool=Arsenal::held(who);
+  const bool on=mapMode&&(who?split:true)&&!Menu::page&&!pause&&!replay&&canKit06(who)&&!Flight::aboard(who)&&!Arsenal::guiding(who)&&!Swim::current(who,who?guest:user)&&
+   tool!=Arsenal::Explosives&&tool!=Arsenal::Sledge&&(p.lt>90||(!who&&captured06&&dragging));
+  aim06[who]+=((on?1.f:0.f)-aim06[who])*mn(1.f,dt*13);if(aim06[who]<.002f)aim06[who]=0;
+ }
+}
+// While playing, the mouse looks about by itself: no button to hold, and the
+// pointer stays out of the way until a menu opens.
+static void mouseLook06(){
+ static bool settled;const bool want=mapMode&&!isTest&&win&&!quitFlag&&GetForegroundWindow()==win&&!Menu::page&&!pause;
+ if(want!=captured06){captured06=want;settled=false;ShowCursor(!want);if(want)dragX=dragY=0;}
+ if(!captured06)return;
+ Point at,mid={W/2,Ht/2};ClientToScreen(win,&mid);
+ if(GetCursorPos(&at)){if(settled){dragX+=at.x-mid.x;dragY+=at.y-mid.y;}settled=true;if(at.x!=mid.x||at.y!=mid.y)SetCursorPos(mid.x,mid.y);}
+ mouseX=split?W/4:W/2;mouseY=Ht/2;
+}
 void input(float dt){
- getInput();
+ getInput();mouseLook06();aiming06(dt);
  inputSample06(dt);
 }
 }

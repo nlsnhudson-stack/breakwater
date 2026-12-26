@@ -1015,7 +1015,7 @@ void controls(float dt){
   return;
  }
  if(pressed['F']){leave();return;}
- if(pressed['C']||tap(16384)){a.cockpit=!a.cockpit;a.viewPitch=a.viewYaw=0;}
+ if(pressed['C']||viewPad()){a.cockpit=!a.cockpit;a.viewPitch=a.viewYaw=0;}
  if(a.crashed&&!split){dx+=dt*2.f*(keys[39]-keys[37]);dy+=dt*1.67f*(keys[38]-keys[40]);}
  manualLook06(a,dx,dy);
  if(a.crashed)return;
@@ -1023,7 +1023,7 @@ void controls(float dt){
   if(streetMode&&Systems::thrust(a)<=0)notice("Engine failure");
   else{a.engine=!a.engine;a.assist=0;notice(a.engine?"Engine running":"Engine off");}
  }
- if((pressed['G']||(tap(128)&&!(pad.buttons&32)))&&!a.grounded&&!a.gearLost){a.gearDown=!a.gearDown;a.assist=0;notice(a.gearDown?"Gear lowering":"Gear retracting");}
+ if((pressed['G']||gearPad())&&!a.grounded&&!a.gearLost){a.gearDown=!a.gearDown;a.assist=0;notice(a.gearDown?"Gear lowering":"Gear retracting");}
  a.pitchStick=clamp(keys[33]-keys[34]+(!split)*(keys[40]-keys[38])-axisPad(pad.ly),-1,1);
  a.bankStick=clamp(keys['D']-keys['A']+axisPad(pad.lx),-1,1);
  a.rudder=clamp(keys['E']-keys['Q']+!!(pad.buttons&512)-!!(pad.buttons&256),-1,1);

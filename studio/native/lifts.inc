@@ -35,7 +35,7 @@ static bool find(const User& u,Ride& a){
  for(int i=0;i<a.n;i++)if(ab(a.base[i]-mine)<.05f)a.here=i;a.aim=a.here?0:a.n-1;return true;
 }
 static void name(int k,char* s){if(k)sprintf(s,"%d",k);else sprintf(s,"G");}
-static void tell(const Ride& a){char from[8],to[8],s[96];name(a.here,from);name(a.aim,to);sprintf(s,"Lift   %s > %s     Up / Down to choose     E to go",from,to);notice(s);}
+static void tell(const Ride& a){char from[8],to[8],s[96];name(a.here,from);name(a.aim,to);sprintf(s,"Lift   %s > %s     Up / Down to choose     E or Square to go",from,to);notice(s);}
 static bool use(int who){
  Ride& a=rides[who];User& u=who?guest:user;
  if(a.stage>1)return true;
@@ -52,14 +52,15 @@ static bool riding(int who){return rides[who].stage>0;}
 // Up and down choose the floor; a longer press runs through them.
 static void choose(int who,int step){Ride& a=rides[who];if(a.stage!=1||!step)return;a.aim=int(clamp(float(a.aim+step),0,float(a.n-1)));tell(a);}
 // Whoever is in a lift neither walks nor flies, but can look about.
-static bool input(float dt){
- Ride& a=rides[0];if(!a.stage)return false;if(user.mode){a={};return false;}
+static bool waiting(int who){return rides[who].stage!=0;}
+static bool input(float dt,int who){
+ Ride& a=rides[who];User& u=who?guest:user;if(!a.stage)return false;if(u.mode){a={};return false;}
  if(a.stage==1){
-  const int now=int(keys[38]||keys[33]||(pad.buttons&1))-int(keys[40]||keys[34]||(pad.buttons&2));
-  a.held=now?a.held+1:0;if(a.held==1||(a.held>18&&a.held%4==0))choose(0,now);
-  if(pressed['F']){a.stage=0;user.mode=1;return true;}
- }else if(a.t>44){user.yaw+=dragX*.0036f*sensitivity+dt*2.68f*axisPad(pad.rx);user.pitch=clamp(user.pitch-dragY*.0036f*sensitivity+dt*2.68f*axisPad(pad.ry),-1.2f,1.2f);}
- if((pressed['E']||tap(16384)||pressed[13]))use(0);
+  const int now=int((!who&&(keys[38]||keys[33]))||(who&&keys['I'])||(pad.buttons&1)||pad.ly>16000)-int((!who&&(keys[40]||keys[34]))||(who&&keys['K'])||(pad.buttons&2)||pad.ly<-16000);
+  a.held=now?a.held+1:0;if(a.held==1||(a.held>18&&a.held%4==0))choose(who,now);
+  if((!who&&pressed['F'])||tap(8192|32768)){a.stage=0;u.mode=1;return true;}
+ }else if(a.t>44){u.yaw+=(who?0:dragX*.0036f*sensitivity)+dt*2.68f*axisPad(pad.rx);u.pitch=clamp(u.pitch-(who?0:dragY*.0036f*sensitivity)+dt*2.68f*axisPad(pad.ry),-1.2f,1.2f);}
+ if((!who&&(pressed['E']||pressed[13]))||(who&&pressed[186])||tap(16384|4096))use(who);
  return true;
 }
 static V inside(const Ride& a,int k){return V{a.door.x-a.out.x*1.95f,a.base[k]+1.7f,a.door.z-a.out.z*1.95f};}

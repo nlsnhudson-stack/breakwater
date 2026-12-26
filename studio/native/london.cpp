@@ -728,6 +728,7 @@ void play(){
 #include "arsenal_checks.inc"
 #include "arsenal_heavy_checks.inc"
 #include "boom_review.inc"
+#include "pad_map_checks.inc"
 #include "map_menu_checks.inc"
 #include "boat_checks.inc"
 #include "city_checks.inc"
@@ -875,6 +876,8 @@ extern "C" void mainCRTStartup(){
  else if(opt("--map-ships"))ShipQA::all();
  else if(opt("--ship-cases"))ShipQA::cases();
  else if(opt("--boom-review"))ArsenalQA::review();
+ else if(opt("--look-costs"))MapMenuQA::costs();
+ else if(opt("--controller-map"))PadMapQA::all();
  else if(opt("--heavy-arms"))ArsenalQA::heavy();
  else if(opt("--map-water"))WaterQA::all();
  else if(opt("--map-blast"))BlastQA::all();

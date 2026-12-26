@@ -48,6 +48,7 @@ SYS H LoadCursorA(H,const char*);
 SYS int PeekMessageA(Msg*,H,U,U,U),TranslateMessage(Msg*),GetClientRect(H,Rect*);
 SYS L DispatchMessageA(Msg*);
 SYS short GetAsyncKeyState(int),GetKeyState(int);
+SYS int ShowCursor(int),SetCursorPos(int,int),ClientToScreen(H,Point*);
 SYS int GetCursorPos(Point*),ScreenToClient(H,Point*),SetProcessDPIAware(),SetWindowTextA(H,const char*);
 SYS L SetWindowLongPtrA(H,int,L);
 SYS int SetWindowPos(H,H,int,int,int,int,U),AdjustWindowRect(Rect*,U,int);
