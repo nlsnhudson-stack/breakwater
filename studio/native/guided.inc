@@ -97,7 +97,9 @@ static void guideStep(int who){
   g.p+=g.dir*leg;
  }
  // Never into the ground, however hard it is pushed.
- {V n;float d=1.9f;const int row=ray(g.p+V{0,1.4f,0},{0,-1,0},d,n);if(row!=-1&&d<1.75f&&(row==-3||!cut||(row!=-2&&g.p.y<1.2f))&&g.dir.y<.05f){g.p.y+=1.75f-d;if(g.dir.y<-.02f)glance(g,V{0,1,0});}}
+ {V n;float d=1.9f;const int row=ray(g.p+V{0,1.4f,0},{0,-1,0},d,n);if(row!=-1&&d<1.75f&&(row==-3||!cut)&&g.dir.y<.05f){g.p.y+=1.75f-d;if(g.dir.y<-.02f)glance(g,V{0,1,0});}}
+ // Rubble lying on the street must not hide the street, nor a cut kerb let it through.
+ if(g.p.y<1.4f){const float top=floorY(g.p+V{0,1.4f,0},2.2f);if(top>-900&&top<.9f&&g.p.y<top+.35f){g.p.y=top+.35f;if(g.dir.y<-.02f)glance(g,V{0,1,0});}}
  if(g.p.y>900)g.p.y=900;
  u.eye=g.p;u.yaw=g.yaw;u.pitch=g.pitch;u.v=u.vy=0;u.mode=0;
  if(simTick-g.sang>34){g.sang=simTick;Audio::cue(Audio::MissileRun,g.p,g.boost?.9f:.6f);}
