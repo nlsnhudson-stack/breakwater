@@ -94,10 +94,11 @@ function flightDeck(P,H,e,joints,{stick='yoke',half=1.1,levers=2,seats=true,roof
 // One seat, facing the nose. Every seat of a plane has the same faces in it.
 function seat(P,x,y,z,o){
  const {w=.44,c=0x2c3f58,head=0xe8e6df,shell=0xd3d8da,trim=0x596670,turn=1,arm=0x2a3036,h=1}=o,b=t=>z+t*turn
- P.as({name:'Passenger seat'},()=>{
+ P.as({name:'Passenger seat'},()=>{const list=P.lists[P.now.group],from=list.length
   P.box(x,y+.17,b(.02),w*.62,.05,.3,0x7c878e,F.gear);for(const s of [-1,1])P.box(x+s*w*.27,y+.1,b(.02),.04,.2,.34,0x8d979d,F.gear)
-  P.soft(x,y+.4,b(-.04),w,.15,.47,.055,c,F.cloth,0);P.soft(x,y+.72*h,b(.2),w*.97,.62*h,.13,.05,c,F.cloth,0,-.13*turn);P.soft(x,y+1.02*h,b(.225),w*.7,.24,.13,.05,head,F.head,0,-.13*turn)
+  P.soft(x,y+.4,b(-.04),w,.15,.47,.055,c,F.cloth,0);const low=list.length-from;P.soft(x,y+.72*h,b(.2),w*.97,.62*h,.13,.05,c,F.cloth,0,-.13*turn);P.soft(x,y+1.02*h,b(.225),w*.7,.24,.13,.05,head,F.head,0,-.13*turn)
   P.box(x,y+.7*h,b(.285),w*.93,.72*h,.03,shell,F.panel);P.box(x,y+.86*h,b(.303),w*.62,.2,.012,0x0b141c,F.rubber);P.box(x,y+.86*h,b(.311),w*.55,.165,.004,o.screen??0x19537d,F.screen);P.box(x,y+.6*h,b(.306),w*.74,.16,.02,trim,F.panel);P.box(x-w*.1,y+.84*h,b(.314),w*.28,.012,.002,0x8fe0ff,F.glow)
+  P.t.seatCut=[low,list.length-from] // where the back begins and ends, for a seat that breaks in two
   for(const s of [-1,1]){P.soft(x+s*(w/2+.022),y+.62,b(.03),.045,.05,.4,.018,arm,F.rubber,2);P.box(x+s*(w/2+.022),y+.48,b(.06),.03,.24,.3,shell,F.panel)}
  })
 }
@@ -478,7 +479,7 @@ export const planeNames={1:'Gulfstream',2:'Airbus A320',5:'F-35 Lightning',6:'Co
 // The file the engine reads: for each of its eight places a plane or nothing.
 export function packPlanes(list=makers.map(f=>f())){
  const out=[],u=(...a)=>out.push(Buffer.from(Uint32Array.from(a).buffer)),fl=(...a)=>out.push(Buffer.from(Float32Array.from(a).buffer)),word=(s,n)=>{const b=Buffer.alloc(n);b.write(s,0,n-1,'latin1');out.push(b)},where=[]
- u(0x374e4c50,8);for(let slot=0;slot<8;slot++){const P=list.find(p=>p.t.slot===slot);u(P?1:0);if(!P)continue
+ u(0x384e4c50,8);for(let slot=0;slot<8;slot++){const P=list.find(p=>p.t.slot===slot);u(P?1:0);if(!P)continue
   const t=P.t,nv=P.v.length/3,L=P.lists,ni=L.reduce((a,l)=>a+l.length,0),w=P.w??[2,3].map(b=>P.bones[b])
   if(P.probes.length>200)throw Error(t.name+' has '+P.probes.length+' contact points')
   // Where the middle of the wing runs, for bending it
@@ -490,6 +491,6 @@ export function packPlanes(list=makers.map(f=>f())){
   const at=out.reduce((a,b)=>a+b.length,0),v=Buffer.alloc(nv*32),f=new Float32Array(v.buffer,v.byteOffset,nv*8),q=new Uint32Array(v.buffer,v.byteOffset,nv*8)
   for(let i=0;i<nv;i++){for(let k=0;k<3;k++){f[i*8+k]=P.v[i*3+k];f[i*8+3+k]=P.n[i*3+k]}q[i*8+6]=P.c[i];q[i*8+7]=P.tag[i]}out.push(v);for(const l of L)out.push(Buffer.from(Uint32Array.from(l).buffer))
   const seats=P.names.filter(n=>n.name==='Passenger seat'),size=seats[0]?.count??0;if(seats.some(s=>s.count!==size))throw Error('Seats of '+t.name+' differ');if(seats.length>640)throw Error('Too many seats in '+t.name)
-  u(L[3].length,size,seats.length,...seats.map(s=>s.start));u(P.solids.length);for(const q of P.solids)fl(...q);fl(...(t.forward??Array(12).fill(0)));where.push({slot,name:t.name,at,nv,ni,tris:ni/3,bones:P.bones.length,probes:P.probes.length,seats:seats.length,names:P.names})}
+  u(L[3].length,size,seats.length,...seats.map(s=>s.start));u(P.solids.length);for(const q of P.solids)fl(...q);fl(...(t.forward??Array(12).fill(0)));u(...(t.seatCut??[0,0]));where.push({slot,name:t.name,at,nv,ni,tris:ni/3,bones:P.bones.length,probes:P.probes.length,seats:seats.length,names:P.names})}
  return {data:Buffer.concat(out),where}
 }

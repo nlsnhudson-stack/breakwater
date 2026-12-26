@@ -53,7 +53,8 @@ struct Debris {
  int away,quiet,cutTick;V cutPoint;float cutRadius;
  Attitude orient()const{return basis(yaw,pitch,bank);}
 };
-struct Fitting {Debris body;U item;};
+struct Fitting {Debris body;U item,part;}; // part: 0 all of it, 1 the base, 2 the back
+constexpr int fittingRoom=40;
 struct Spar {float health,strain,reach,area,moment,station;int due,next,strikes;};
 struct Tear {V p,h;};
 constexpr int skinSlots07=32,serviceSlots07=10;
@@ -74,7 +75,7 @@ struct State {
  int braceCount,brace[24],nextShear,tears;
  float startSpeed,load,seam;
  Tear hole[skinSlots07];Seat walkers[2];
- Fitting fittings[10];int looseCount;
+ Fitting fittings[fittingRoom];int looseCount;
  WingFlex wings[2];int livery;
  int door;float swing; // the door is asked to be open; how far it has got
  Attitude orient()const{return basis(yaw,pitch,bank);}
@@ -108,7 +109,7 @@ void crashTrail(const State&);void crashFlash(V,V,float,int);void wreckDetail(co
 void renderAircraft(bool);
 
 static Camera cabinCamera(int who);
-static V localEyes(const Seat& s);static V worldUp(const Attitude& q);static V stanceUp(const State&,int);
+Debris fittingBody(const State& a,int i);static void tendSeats(State& a,float dt);static void blastSeats(State& a,V p,V half);static V localEyes(const Seat& s);static V worldUp(const Attitude& q);static V stanceUp(const State&,int);
 static void seatTick(float dt);
 static bool nearDoor(const State&,const Seat&);
 bool enter(int who,bool teleport=false);
@@ -531,7 +532,7 @@ static bool drawAll;  // the whole fleet still has to be drawn this frame
 static int pending=-1;static bool panelView,cabinView,deckView,backView;static U tornHull;
 struct Slice {Transform pose[43];int side;};
 static Slice slices[fragmentCount-5];static int nslices;
-static Fitting onScreen[10];static int nFittings;
+static Fitting onScreen[fittingRoom];static int nFittings;
 static void renderSingle(bool shadow){
  using namespace Render::GPU;
  if(pending<0)return;
@@ -551,13 +552,13 @@ static void renderSingle(bool shadow){
  U interior=m.spec.indices-group[3];auto& chair=chairs[pending];
  if(!shadow&&cabinView&&(!panelView||backView)){
   U first=0;
-  for(int i=0;i<nFittings;i++){
+  for(int i=0;i<nFittings;i++){if(i&&onScreen[i].item==onScreen[i-1].item)continue;
    U start=chair.first[onScreen[i].item];
    submit(interior+first,start-first);first=start+chair.indices;
   }
   submit(interior+first,group[3]-first);
   int start=kit.interior.start;
-  for(int i=0;i<nFittings;i++){
+  for(int i=0;i<nFittings;i++){if(i&&onScreen[i].item==onScreen[i-1].item)continue;
    auto range=kit.seat[onScreen[i].item];AirFit::submit(kit,{start,range.start-start},m);
    start=range.start+range.n;
   }
@@ -580,8 +581,8 @@ static void renderSingle(bool shadow){
    const auto& f=onScreen[i];auto& b=f.body;auto q=b.orient();
    pose[0]={q.x,.27f,q.y,0,q.z,0,b.p-q.rotate(b.pivot),1};
    BufferData(UBO,sizeof pose,pose,STREAM);
-   submit(interior+chair.first[f.item],chair.indices);
-   AirFit::submit(kit,kit.seat[f.item],m);
+   const U s0=interior+chair.first[f.item],*cut=fore[pending].cut;if(!f.part)submit(s0,chair.indices);else if(f.part==2)submit(s0+cut[0],cut[1]-cut[0]);else{submit(s0,cut[0]);submit(s0+cut[1],chair.indices-cut[1]);}
+   if(f.part!=1)AirFit::submit(kit,kit.seat[f.item],m);
   }
   if(panelView)BufferData(UBO,sizeof matrices,matrices,STREAM);
  }
@@ -602,7 +603,7 @@ static void renderSingle(bool shadow){
 bool init(){
  using namespace Render::GPU;
  H f=openf(opt("--studio-air=")?"studio-new-planes.bin":"new-planes.bin");U hdr[2];
- if(!valid(f)||!get(f,hdr,8)||hdr[0]!=0x374e4c50u||hdr[1]!=count){closef(f);return false;}
+ if(!valid(f)||!get(f,hdr,8)||hdr[0]!=0x384e4c50u||hdr[1]!=count){closef(f);return false;}
  shade=program("fleet",vsrc,fsrc,"",shadowing,damageFS);depth=program("fleet shadow",vsrc,airDepthFS,"#define SUN_PASS 1\n","",damageFS);
  instruments=program("flight display",panelVS,panelFS);
  if(!shade||!depth||!instruments){closef(f);return false;}
@@ -659,7 +660,7 @@ void schedule(const State& a){
   matrices[16+j]={p[0],0,p[1],0,p[2],0,p[3],0};
  }
  nFittings=a.looseCount;
- for(int i=0;i<nFittings;i++)onScreen[i]=a.fittings[i];
+ for(int i=0;i<nFittings;i++){onScreen[i]=a.fittings[i];onScreen[i].body=fittingBody(a,i);}
  matrices[22]={};matrices[22].y={a.crush,length(a.model)*.13f,1.f/(length(a.model)*.37f)};matrices[21]={a.wings[0].bend,float(a.tears),a.wings[1].bend,0,wingGuide(a.model),0,{},0};
  matrices[21].p={fleet[a.model].spec.radius,span(a.model),length(a.model)};
  matrices[21].b=-cabin[a.model].floor;matrices[21].show=a.phase;
@@ -747,7 +748,7 @@ static void queueBody(){
   if(inView(delta,span(a.model)*.45f,dot(delta,delta))){visible=true;break;}
  }
  if(!visible)for(int j=0;j<a.looseCount;j++){
-  V delta=a.fittings[j].body.p-camera.eye;
+  V delta=fittingBody(a,j).p-camera.eye;
   if(inView(delta,1,dot(delta,delta))){visible=true;break;}
  }
  if(!visible)return;
@@ -816,7 +817,7 @@ static const Hulk* hulk(){
   if(!(k&7)){lo={1e8f,1e8f,1e8f};hi=-lo;}
   if(!out){lo=Phys::least(lo,w.p[k]-half);hi=Phys::most(hi,w.p[k]+half);w.low=Phys::least(w.low,lo);w.high=Phys::most(w.high,hi);}
  }
- const V chair{.33f,.33f,.33f};for(int i=0;i<a.looseCount;i++){w.low=Phys::least(w.low,a.fittings[i].body.p-chair);w.high=Phys::most(w.high,a.fittings[i].body.p+chair);}
+ const V chair{.33f,.33f,.33f};for(int i=0;i<a.looseCount;i++)if(a.fittings[i].body.away!=3){w.low=Phys::least(w.low,a.fittings[i].body.p-chair);w.high=Phys::most(w.high,a.fittings[i].body.p+chair);}
  return &w;
 }
 // The same, if it has been worked out in this step. Nothing is changed by asking.
@@ -827,7 +828,7 @@ static const Hulk* known(const State& a){
 // Several cores may ask at once about a wreck that has been placed in this step.
 static bool bodyOverlap(State& a,V p,V h){
  if(!a.exists)return false;
- for(int i=0;i<a.looseCount;i++)if(Phys::dist2(a.fittings[i].body.p,p,h)<.328f*.328f)return true;
+ for(int i=0;i<a.looseCount;i++)if(a.fittings[i].body.away!=3&&Phys::dist2(a.fittings[i].body.p,p,h)<.328f*.328f)return true;
  auto&m=fleet[a.model];
  const Hulk* w=known(a);
  if(!w){Bind use(a);w=hulk();}
@@ -849,6 +850,7 @@ static float bodyFloor(V p,float down){
  float top=-1000;
  if(!currentAir().exists)return top;
  for(int i=0;i<currentAir().looseCount;i++){
+  if(currentAir().fittings[i].body.away==3)continue;
   V d=currentAir().fittings[i].body.p-p;float q=.328f*.328f-d.x*d.x-d.z*d.z;
   if(q<0)continue;
   float y=d.y+__builtin_sqrtf(q);if(y<=.0001f&&y>=-down)top=mx(top,p.y+y);
@@ -1126,7 +1128,7 @@ struct Nap {V p;float yaw,pitch,bank;int ticks,impacts,tears,breaks;int trial,br
 static bool looks(int i){return naps[i].trial>0||(simTick+i*7)%30==0;}
 static bool parts(const State& a){ // all lie still
  for(int j=1;j<fragmentCount;j++)if(a.piece[j].away==1)return false;
- for(int j=0;j<a.looseCount;j++)if(a.fittings[j].body.away!=2)return false;
+ for(int j=0;j<a.looseCount;j++)if(a.fittings[j].body.away!=2&&!(a.fittings[j].body.away==3&&a.fittings[j].body.quiet>50))return false;
  return true;
 }
 static bool stirless(const State& a){
@@ -1153,7 +1155,7 @@ static void bodyStep(float dt){
  // A wreck that has come to rest is only felt for now and then, in case what
  // it lies on has gone. Whoever is inside can still walk about.
  if(lying()){
-  if(!parts(a)){loose(dt);for(int j=0;j<a.looseCount;j++)tumbleChair(a.fittings[j].body,dt);}
+  if(!parts(a)){loose(dt);tendSeats(a,dt);}
   if(a.pilot){auto& who=a.pilot==2?guest:user;who.eye=a.p;who.yaw=a.yaw;who.pitch=a.pitch;who.grounded=a.grounded;}
   seatTick(dt);return;
  }
@@ -1180,7 +1182,7 @@ static void bodyStep(float dt){
  // work its way up the building it is in.
  if(mapMode&&a.crashed){a.v.y=mn(a.v.y,rising);next.y=mn(next.y,before.y+rising*dt+.001f);}
  loose(dt);
- for(int j=0;j<a.looseCount;j++)tumbleChair(a.fittings[j].body,dt);
+ tendSeats(a,dt);
  if(!groundStrike(a,before,next,dt)){
  float horizontal=__builtin_sqrtf(a.v.x*a.v.x+a.v.z*a.v.z);
  float down=mx(0,-a.v.y);

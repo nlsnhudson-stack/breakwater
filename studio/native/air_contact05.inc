@@ -27,7 +27,7 @@ static Bounds envelope(const State& a,V previous){
  if(a.breaks)for(auto& b:a.piece)if(b.away)
   box.add(b.p,cube(2*r)+Phys::mag(b.v)*dt);
  for(int i=0;i<a.looseCount;i++){
-  auto& b=a.fittings[i].body;
+  auto& b=a.fittings[i].body;if(b.away==3)continue;
   box.add(b.p,cube(.34f)+Phys::mag(b.v)*dt);
  }
  return box;
@@ -97,7 +97,7 @@ struct Set {
    }
   }
   for(int i=0;i<a.looseCount;i++){
-   const auto& b=a.fittings[i].body;
+   const auto& b=a.fittings[i].body;if(b.away==3)continue;
    detached(b,b.pivot,.328f,9,fragmentCount+i);
   }
  }

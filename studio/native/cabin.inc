@@ -121,6 +121,8 @@ void walk(int who,float f,float side,float dx,float dy){
 // Opening volumes use the same airframe-space boxes as impact tears, so
 // the cut affects the actual skin, fittings, its shadow and the walkable deck.
 #include "cabinKit06.inc"
+#include "cabin_air.inc"
+#include "seat_loads.inc"
 #include "cabin_upright.inc"
 // Between two rows of seats a person can leave the aisle and walk to the
 // window. The seats stop them, until one has been blown or knocked out.
@@ -160,11 +162,9 @@ static void moveSeat(int who,float dt){
  float grip=clamp((q.y.y-.55f)*3.35f,0,1);
  if(grounded&&!a.crashed){g.x*=1-grip;g.z*=1-grip;}
  float traction=grounded?grip:.16f;
- // For a moment after the skin goes, the rush of air drags people towards the hole.
- if(mapMode&&a.tears&&!a.crashed&&!a.grounded&&!s.outside){
-  const int t=CabinRush::since(a);
-  if(t>=0&&t<84&&len(a.v)>40){V d=a.hole[a.tears-1].p-s.local;d.y=0;const float l=len(d);if(l>.01f)wish+=d*(2.9f*(1-t/84.f)*clamp((l-1.1f)*.7f,0,1)*clamp(1.4f-l*.12f,0,1)/l);}
- }
+ // The air going out takes people with it. Feet hold against so much of it, lower down against more.
+ const V blow=s.outside?V{}:airPull(a,s.local+up*.9f)*(1-.45f*gait.low);const float gale=len(blow);
+ if(gale>.5f){const float hold=grounded?mx(0,1-5.5f/gale):1.f;g+=blow*hold;traction*=clamp(1.15f-gale/16,.05f,1);}
  s.v.x=approach(s.v.x,wish.x,dt*18*traction);
  s.v.z=approach(s.v.z,wish.z,dt*18*traction);
  s.v+=g*dt;

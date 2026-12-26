@@ -1,5 +1,6 @@
 // Cabin effects live on the airframe, not a world-space cursor. A saved
 // Star on a moving door stays on that door, even across a seat transfer.
+static int looseHit(const State& a,V eye,V d,float& reach);static void knockSeat(State& a,int slot,V dir,V at,float gain);static bool strainSeat(State& a,int item,float by,V along);
 namespace CabinKit06 {
 struct Pattern {float size;int delay,n,stride;};
 constexpr Pattern kits[]={
@@ -182,13 +183,15 @@ static bool target(const State& a,const Seat& s,Mark& m,int& seat,V& point){
  auto q=a.orient();V eye=s.local+stanceUp(a,&s==&a.walkers[1])*(cabin[a.model].eyes*stature(s)),d=q.inverse(-headOf(a,s,s.pitch).z);
  float reach;
  bool panel=aim(a,eye,d,m,reach);
- seat=m.kind==0?seatHit(a,eye,d,reach):-1;
+ seat=m.kind==0||mapMode?seatHit(a,eye,d,reach):-1;{const int l=looseHit(a,eye,d,reach);if(l>=0)seat=1000+l;}
  if(!panel&&seat<0)return false;
  point=eye+d*reach;
  if(seat>=0||m.face<6)point=deformed(a,point);
  return true;
 }
-static bool tapSeat(State& a,int item,V dir,float gain){
+static bool tapSeat(State& a,int item,V dir,float gain,V at={},int tool=0){
+ if(item>=1000){const auto q=a.orient();(void)q;knockSeat(a,item-1000,dir,at,gain*(tool==15?.8f:1.7f));return true;}
+ if(mapMode){Aboard::hit(a,centreOfSeat[a.model][item],.3f);if(!strainSeat(a,item,tool==15?.26f*gain:.62f*gain,dir*(tool==15?3.f:6.f)+V{0,1.2f,0})){const V w=a.p+a.orient().rotate(at);puff({w,.10f,0x8494a7,4,a.v});Audio::cue(Audio::Bend,w,.22f);}return true;}
  V p=centreOfSeat[a.model][item];auto q=a.orient();Aboard::hit(a,p,.3f);
  int before=a.looseCount;
  loosenSeat(p,a.v+q.rotate(dir)*(11.f*gain));
@@ -396,7 +399,7 @@ static bool cutFromSeat(Seat& s){
   return k==1||k==2;
  }
  if(mapMode)Arsenal::spent(who);
- if(item>=0)return tapSeat(a,item,-head.z,gain);
+ if(item>=0&&(!mapMode||k==0||k==15))return tapSeat(a,item,-head.z,gain,point,k);
  int accepted=0;
  // How long it takes to get there.
  const int flight=mapMode&&k==2?int(clamp(len(point-localEyes(s))*.75f,2,26)):0;

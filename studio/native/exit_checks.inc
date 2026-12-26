@@ -36,18 +36,18 @@ static void mapExit(){
  }
  // Keeping and bringing back: today's form with a door open, and the form from before there were doors.
  {
-  user.mode=0;clearWorld();visitStreet();consume();Flight::reset();book.retired[1].door=1;book.retired[1].swing=1;const int n=book.count;const V p1=book.retired[1].p;const float yaw=book.retired[2].yaw;const int model=book.retired[n-1].model;
-  for(int old=0;old<2;old++){
-   constexpr int size=__builtin_offsetof(State,door);const char* file="exit-check.tmp";H f=openf(file,true);bool ok=valid(f);
+  static H f_;user.mode=0;clearWorld();visitStreet();consume();Flight::reset();book.retired[1].door=1;book.retired[1].swing=1;const int n=book.count;const V p1=book.retired[1].p;const float yaw=book.retired[2].yaw;const int model=book.retired[n-1].model;
+  for(int old=0;old<3;old++){ // 1 before the doors, 2 before there was room for more than ten loose seats
+   auto put_=[&](const State& j){constexpr int from=__builtin_offsetof(State,looseCount);const int end=old==2?sizeof(State):__builtin_offsetof(State,door);bool ok=put(f_,&j,__builtin_offsetof(State,fittings));for(int i=0;i<10;i++)ok=ok&&put(f_,&j.fittings[i],__builtin_offsetof(Fitting,part));return ok&&put(f_,(const B*)&j+from,end-from);};const char* file="exit-check.tmp";H f=openf(file,true);f_=f;bool ok=valid(f);
    if(!old)ok=ok&&writeState(f);
    else{
-    ok=ok&&put(f,&beforeDoors,4)&&put(f,&plane,size)&&put(f,&second,size);for(auto& j:Airline::live.jets)ok=ok&&put(f,&j,size);
+    ok=ok&&put(f,old==2?&beforeSeats:&beforeDoors,4)&&put_(plane)&&put_(second);for(auto& j:Airline::live.jets)ok=ok&&put_(j);
     ok=ok&&put(f,&Airline::live.route,sizeof(Airline::Fleet)-__builtin_offsetof(Airline::Fleet,route))&&put(f,&contacts,sizeof contacts)&&put(f,&book,__builtin_offsetof(FlightBook,retired));
-    for(auto& j:book.retired)ok=ok&&put(f,&j,size);ok=ok&&put(f,&book.count,sizeof(FlightBook)-__builtin_offsetof(FlightBook,count));
+    for(auto& j:book.retired)ok=ok&&put_(j);ok=ok&&put(f,&book.count,sizeof(FlightBook)-__builtin_offsetof(FlightBook,count));
    }
    const U mark=0x5afe5afe;ok=ok&&put(f,&mark,4);closef(f);f=openf(file);U got=0;ok=ok&&readState(f,false)&&get(f,&got,4);closef(f);
    auto& k=savedBook;logline("EXIT saved form %d read=%d end=%d count=%d of %d door=%d",old,int(ok),int(got==mark),k.count,n,k.retired[1].door);
-   test(ok&&got==mark&&k.count==n&&len(k.retired[1].p-p1)<.001f&&k.retired[2].yaw==yaw&&k.retired[n-1].model==model&&k.retired[1].door==(old?0:1),old?"A game saved before the doors still loads":"An open door is saved with the game");
+   test(ok&&got==mark&&k.count==n&&len(k.retired[1].p-p1)<.001f&&k.retired[2].yaw==yaw&&k.retired[n-1].model==model&&k.retired[1].door==(old==1?0:1),old==2?"A game saved before the seats came loose still loads":old?"A game saved before the doors still loads":"An open door is saved with the game");
   }
  }
  if(bad)fail("The way out of an aircraft is not right");logline("MAP EXIT PASS");

@@ -28,7 +28,7 @@ void remember(){savedBook=book;snapshot=plane;savedSecond=second;Airline::saved=
 void restore(){book=savedBook;plane=snapshot;second=savedSecond;Airline::live=Airline::saved;contacts=savedContacts;Apron::blocked=contacts.blocked;}
 // Start of an aircraft payload was previously the finite float plane.p.x.
 // A quiet NaN tag cannot be the start of a valid old payload.
-static constexpr U aircraftPayload=0x7fc24112u,beforeDoors=0x7fc24111u;
+static constexpr U aircraftPayload=0x7fc24113u,beforeSeats=0x7fc24112u,beforeDoors=0x7fc24111u;
 bool writeState(H f){
  contacts.blocked=Apron::blocked;
  return put(f,&aircraftPayload,sizeof aircraftPayload)&&put(f,&plane,sizeof plane)&&put(f,&second,sizeof second)&&put(f,&Airline::live,sizeof Airline::live)&&put(f,&contacts,sizeof contacts)&&put(f,&book,sizeof book);
@@ -37,7 +37,7 @@ bool writeState(H f){
 static void modernise(State& a){
  if(!a.exists||U(a.model)>=U(count))return;
  bool swapped=!offered(a.model);a.model=inService(a.model);
- for(int i=0;i<a.looseCount&&i<10;i++)if(a.fittings[i].item>=chairs[a.model].n)a.looseCount=i;
+ for(int i=0;i<a.looseCount&&i<fittingRoom;i++)if(a.fittings[i].item>=chairs[a.model].n)a.looseCount=i;
  if(swapped){a.looseCount=a.tears=0;for(auto& k:a.spar)k.reach=span(a.model)*.5f;for(auto& w:a.walkers)w={};}
 }
 static bool validateAir(const State& a){
@@ -48,7 +48,7 @@ static bool validateAir(const State& a){
  if(U(a.livery)>1||U(a.door)>1||!(a.swing>=0&&a.swing<=1))return false;
  for(auto& w:a.wings)if(!(len(w.bend)<100&&len(w.rate)<1000&&len(w.set)<100&&len(w.scar)<200&&w.depth>=0&&w.depth<=1))return false;
  for(auto& b:a.piece)if(U(b.away)>2||(b.away&&!(len(b.p)<18000&&len(b.v)<980&&len(b.omega)<100&&len(b.pivot)<100&&b.mass>0&&b.mass<500)))return false;
- if(a.piece[0].away||(a.snapped&&!a.piece[1].away)||U(a.looseCount)>10)return false;
+ if(a.piece[0].away||(a.snapped&&!a.piece[1].away)||U(a.looseCount)>fittingRoom)return false;
  for(int i=6;i<wingEnd;i++)if(a.piece[i].away){
   auto& p=a.piece[i];
   if(!(p.lo>0&&p.lo<p.hi&&p.hi<=.561f*span(a.model))||(i>=8&&!a.piece[i-2].away))return false;
@@ -56,14 +56,20 @@ static bool validateAir(const State& a){
  auto& bay=a.piece[aftBay];
  if(bay.away&&!(a.snapped&&bay.lo==a.seam&&bay.lo>0&&bay.hi>bay.lo&&bay.hi<length(a.model)*.5f))return false;
  for(int i=0;i<a.looseCount;i++){
-  auto& f=a.fittings[i];if(f.item>=chairs[a.model].n||!(len(f.body.p)<18000&&len(f.body.v)<960)||(i&&f.item<=a.fittings[i-1].item))return false;
+  auto& f=a.fittings[i];if(f.item>=chairs[a.model].n||!(len(f.body.p)<18000&&len(f.body.v)<960)||f.part>2||(i&&(f.item<a.fittings[i-1].item||(f.item==a.fittings[i-1].item&&f.part<=a.fittings[i-1].part))))return false;
  }
  if(U(a.tears)>skinSlots07||U(a.braceCount)>24||!(len(a.omega)<100&&a.crush>=0&&a.crush<14&&len(a.impactV)<820&&len(a.impactSite)<18000))return false;
  for(auto& s:a.walkers)if(U(s.inside)>1||!(len(s.local)<160&&len(s.v)<780&&ab(s.pitch)<2&&ab(s.yaw)<1.e6f))return false;
  return !(a.pilot&&a.walkers[a.pilot-1].inside);
 }
+// There used to be room for ten loose seats, and all of them were out in the world.
+static bool tenSeats(H f,State& a,int end){
+ struct {Debris body;U item;} old[10];if(!get(f,old,sizeof old))return false;for(int i=0;i<10;i++){a.fittings[i].body=old[i].body;a.fittings[i].item=old[i].item;}
+ constexpr int from=__builtin_offsetof(State,looseCount);return get(f,(B*)&a+from,end-from);
+}
+static bool fewSeats(H f,State& a){a={};return get(f,&a,__builtin_offsetof(State,fittings))&&tenSeats(f,a,sizeof(State));}
 // The same, before the aircraft had doors.
-static bool doorless(H f,State& a){a={};return get(f,&a,__builtin_offsetof(State,door));}
+static bool doorless(H f,State& a){a={};return get(f,&a,__builtin_offsetof(State,fittings))&&tenSeats(f,a,__builtin_offsetof(State,door));}
 // Before the extra fracture slots, every airframe stored ten Debris
 // entries. The oldest records also had only ten cabin tears.
 static bool legacyPlane07(H f,State& a,bool legacy,const U* first=nullptr){
@@ -74,17 +80,18 @@ static bool legacyPlane07(H f,State& a,bool legacy,const U* first=nullptr){
  int end=legacy?__builtin_offsetof(State,hole)+10*sizeof(Tear):tail;
  if(first)memcpy(&a,first,sizeof(U));
  int used=first?sizeof(U):0;
- return get(f,(B*)&a+used,head-used)&&get(f,&a.spar,end-spar)&&get(f,&a.walkers,__builtin_offsetof(State,door)-tail)&&
+ return get(f,(B*)&a+used,head-used)&&get(f,&a.spar,end-spar)&&get(f,&a.walkers,__builtin_offsetof(State,fittings)-tail)&&tenSeats(f,a,__builtin_offsetof(State,door))&&
         U(a.tears)<=U(legacy?10:skinSlots07);
 }
 bool readState(H f,bool legacy){
  U first;if(!get(f,&first,sizeof first))return false;
- if(!legacy&&first==beforeDoors){
-  if(!doorless(f,snapshot)||!doorless(f,savedSecond))return false;
-  for(auto& a:Airline::saved.jets)if(!doorless(f,a))return false;
+ if(!legacy&&(first==beforeDoors||first==beforeSeats)){
+  auto one=[&](State& a){return first==beforeSeats?fewSeats(f,a):doorless(f,a);};
+  if(!one(snapshot)||!one(savedSecond))return false;
+  for(auto& a:Airline::saved.jets)if(!one(a))return false;
   if(!get(f,&Airline::saved.route,sizeof(Airline::Fleet)-__builtin_offsetof(Airline::Fleet,route))||
      !get(f,&savedContacts,sizeof savedContacts)||!get(f,&savedBook,__builtin_offsetof(FlightBook,retired)))return false;
-  for(auto& a:savedBook.retired)if(!doorless(f,a))return false;
+  for(auto& a:savedBook.retired)if(!one(a))return false;
   if(!get(f,&savedBook.count,sizeof(FlightBook)-__builtin_offsetof(FlightBook,count)))return false;
  }else if(legacy||first!=aircraftPayload){
   if(!legacyPlane07(f,snapshot,legacy,&first)||!legacyPlane07(f,savedSecond,legacy))return false;
@@ -240,12 +247,12 @@ static bool closeTo(State& a,V p,float r){
   if(!meets(w->low,w->high))return false;
   // Parts lie far apart: near one of them, not just somewhere in between.
   for(int k=0;k<(w->n+7)>>3;k++)if(meets(w->lo[k],w->hi[k]))return true;
-  for(int j=0;j<a.looseCount;j++)if(len(a.fittings[j].body.p-p)<r+1)return true;
+  for(int j=0;j<a.looseCount;j++)if(a.fittings[j].body.away!=3&&len(a.fittings[j].body.p-p)<r+1)return true;
   return false;
  }
  if(len(a.p-p)<r+mx(length(a.model),span(a.model)))return true;
  if(a.breaks)for(auto& d:a.piece)if(d.away&&len(d.p-p)<r+length(a.model))return true;
- for(int j=0;j<a.looseCount;j++)if(len(a.fittings[j].body.p-p)<r+1)return true;
+ for(int j=0;j<a.looseCount;j++)if(a.fittings[j].body.away!=3&&len(a.fittings[j].body.p-p)<r+1)return true;
  return false;
 }
 // Work out where every wreck lies, before many ask at once.

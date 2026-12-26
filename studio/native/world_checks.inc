@@ -229,6 +229,7 @@ static void mapPlanes(){
 }
 #include "deck_checks.inc"
 #include "harm_checks.inc"
+#include "loose_checks.inc"
 #include "exit_checks.inc"
 #include "rest_checks.inc"
 // Flies aircraft into buildings: head on, low into a terrace and with one wing

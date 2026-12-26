@@ -10,24 +10,24 @@ constexpr int capacity=2123; // 35.37 seconds at the fixed simulation rate
 // Scheduled aircraft have no walkers. Allocate a debris track for a
 // particular service only if it actually sheds a part. Each frame
 // independently marks its track as active, including after ring wrap.
-struct Parts {Flight::Debris d[Flight::fragmentCount-1];};
+struct Parts {Flight::Debris d[Flight::fragmentCount-1];Flight::Fitting seat[Flight::fittingRoom];};
 static Parts* parts[Flight::Airline::n];
 struct Service07 {
  using State=Flight::State;
  static constexpr int prefix=__builtin_offsetof(State,piece)+sizeof(Flight::Debris);
  static constexpr int mid=__builtin_offsetof(State,hole)+Flight::serviceSlots07*sizeof(Flight::Tear)-__builtin_offsetof(State,spar);
- static constexpr int tail=sizeof(State)-__builtin_offsetof(State,fittings);
+ static constexpr int tail=sizeof(State)-__builtin_offsetof(State,looseCount);
  B head[prefix],core[mid],rest[tail],loose;
  void record(const State& a,int i){
-  memcpy(head,&a,prefix);memcpy(core,&a.spar,mid);memcpy(rest,&a.fittings,tail);
-  loose=a.breaks!=0;
+  memcpy(head,&a,prefix);memcpy(core,&a.spar,mid);memcpy(rest,&a.looseCount,tail);
+  loose=a.breaks!=0||a.looseCount;
   if(!loose)return;
   if(!parts[i])parts[i]=make<Parts>(capacity);
-  memcpy(parts[i][simTick%capacity].d,a.piece+1,sizeof(Parts));
+  auto& t=parts[i][simTick%capacity];memcpy(t.d,a.piece+1,sizeof t.d);memcpy(t.seat,a.fittings,sizeof t.seat);
  }
  void restore(State& a,int i)const{
-  a={};memcpy(&a,head,prefix);memcpy(&a.spar,core,mid);memcpy(&a.fittings,rest,tail);
-  if(loose)memcpy(a.piece+1,parts[i][simTick%capacity].d,sizeof(Parts));
+  a={};memcpy(&a,head,prefix);memcpy(&a.spar,core,mid);memcpy(&a.looseCount,rest,tail);
+  if(loose){const auto& t=parts[i][simTick%capacity];memcpy(a.piece+1,t.d,sizeof t.d);memcpy(a.fittings,t.seat,sizeof t.seat);}
  }
 };
 struct Frame {
@@ -41,7 +41,7 @@ struct Frame {
  Flash flash[flashes];
 };
 constexpr int bytes=capacity*sizeof(Frame);
-static_assert(capacity>=2101&&bytes<45*1024*1024,"flight tape budget");
+static_assert(capacity>=2101&&bytes<64*1024*1024,"flight tape budget");
 #include "mersey_motor_tape.inc"
 static Marine::TapeTrack<capacity> water;
 static Frame* ring;

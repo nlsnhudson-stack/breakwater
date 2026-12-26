@@ -393,6 +393,7 @@ extern "C" void mainCRTStartup(){
    else if(opt("--map-exit"))BellQA::mapExit();
    else if(opt("--map-deck"))BellQA::mapDeck();
    else if(opt("--map-harm"))BellQA::mapHarm();
+   else if(opt("--map-loose"))BellQA::mapLoose();
    else if(opt("--map-rest"))BellQA::mapRest();
  else if(opt("--map-rail"))BellQA::mapRail();
  else if(opt("--map-fares"))BellQA::mapFares();

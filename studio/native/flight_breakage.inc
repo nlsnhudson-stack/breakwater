@@ -119,7 +119,7 @@ static bool mergeHoles(State& a){
 }
 static void wound(V centre,V half){
  auto& a=currentAir();if(mapMode&&a.tears>=(scheduled07(a)?serviceSlots07:skinSlots07))mergeHoles(a);if(a.tears>=skinSlots07||(a.tears>=serviceSlots07&&scheduled07(a)))return;
- a.hole[a.tears++]={centre,half};a.nextShear=a.age+2;
+ a.hole[a.tears++]={centre,half};a.nextShear=a.age+2;if(half.y>.3f)blastSeats(a,centre,half);
 }
 static void tear(int k,const Contact& h,V incoming){
  auto& a=currentAir();auto& m=fleet[a.model];auto& s=a.spar[k];

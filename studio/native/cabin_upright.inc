@@ -42,6 +42,7 @@ static void moveTilted(int who,V wish,float dt){
  // Thrown right over, the body turns about its middle, not its feet.
  {V& was=lastUp07[who];if(dot(was,shape.up)<.97f&&dot(was,was)>.5f)b.foot+=(was-shape.up)*(.5f*tall);was=shape.up;}
  V shock={};if(a.crashed)shock=-q.inverse(limit((a.v-s.lastVelocity)/dt,34.f));
+ {const V blow=airPull(a,s.local+shape.up*.9f)*(1-.45f*Gait::body[who].low);const float gale=len(blow);if(gale>.5f)shock+=blow*(s.support?mx(0,1-5.5f/gale):1.f);}
  s.lastVelocity=a.v;
  Upright::move(w,shape,b,q.inverse(wish),dt,s.jump!=0,shock);s.jump=0;
  s.local=b.foot;s.v=b.v;s.support=b.grounded;

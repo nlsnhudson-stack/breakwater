@@ -26,7 +26,7 @@ static void adoptDoor(int i,const Traits& t);
 static void adopt(int i,const Traits& t){
  names[i]=t.title;kindText[i]=t.kind;spans[i]=t.span;lengths[i]=t.length;speeds[i]=t.speed;
  dryMass[i]=t.mass;patchBudget[i]=int(t.budget);response[i]=t.response;taper[i]=t.taper;cabinEnd[i]=t.cabinEnd;entryZ[i]=t.entry;
- wingRadius[i]=t.wingR;wingRoot[i]=t.root;wingRake[i]=t.rake;tyreSize[i]=t.tyre;seatCap[i]=int(t.seats);wingPaint[i]=t.paint;
+ wingRadius[i]=t.wingR;wingRoot[i]=t.root;wingRake[i]=t.rake;tyreSize[i]=t.tyre;seatCap[i]=t.single?int(t.seats):fittingRoom;wingPaint[i]=t.paint;
  cabin[i]={t.cabin[0],t.cabin[1],t.cabin[2],t.cabin[3],t.cabin[4],t.cabin[5]};single[i]=t.single!=0;
  ownSeam[i]=t.single?4.1f:0;adoptDoor(i,t);
 }

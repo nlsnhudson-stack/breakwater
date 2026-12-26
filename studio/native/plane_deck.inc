@@ -1,13 +1,13 @@
 // The cockpit and the way to it. planes.mjs lists what is solid there: floors,
 // steps, seats, consoles, walls, the door folded back. Beyond a line across the
 // cabin whoever walks is moved among those by Upright, tilted or not.
-struct Fore {float near,wide,above,tall,stand,floor;V lo,hi;int n;struct Box {V lo,hi;} box[96];};
+struct Fore {float near,wide,above,tall,stand,floor;V lo,hi;U cut[2];int n;struct Box {V lo,hi;} box[96];};
 static Fore fore[count];
 static bool readFore(H f,int id){
- U n;auto& r=fore[id];r={};if(!get(f,&n,4)||n>96||!get(f,r.box,n*sizeof(Fore::Box))||!get(f,&r,48))return false;
+ U n;auto& r=fore[id];r={};if(!get(f,&n,4)||n>96||!get(f,r.box,n*sizeof(Fore::Box))||!get(f,&r,56))return false;
  r.n=int(n);return true;
 }
-static_assert(__builtin_offsetof(Fore,n)==48);
+static_assert(__builtin_offsetof(Fore,n)==56);
 // How far forward anybody can stand: up against the panel.
 static float deckFront(int model){return fleet[model].spec.eye.z-.95f;}
 static bool inFore(int model,V p){
