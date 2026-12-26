@@ -19,6 +19,50 @@ static void mapHandling(){
   }
   logline("HANDLING HEDGE %s tried %d (rows %d leaf %d low course %d right size %d in a run %d on ground %d)",bad?"FAIL":"PASS",done,seen[0],seen[1],seen[2],seen[3],seen[4],seen[5]);return;
  }
+ if(opt("--drive-fleet")){
+  // Every vehicle from the front and from the back, for looking at.
+  const V at=streetOrigin+V{float(option("--x=",-436)),0,float(option("--z=",179))};const int lo=only<0?0:only,hi=only<0?Cars06::merseyModels:only+1;
+  for(int c=lo;c<hi;c++){
+   numEdits=0;user.mode=0;clearWorld();visitStreet();consume();user.eye=at+V{0,1.7f,0};user.yaw=1.5707963f;if(!WorldTraffic::bring(c)){logline("HANDLING no room for %d",c);continue;}
+   auto& a=Actors::states[Actors::nRoad+c];a.p=at+V{0,a.p.y-streetOrigin.y,0};a.dir={1,0,0};for(int i=0;i<Cars06::merseySlots;i++)if(i!=c)Actors::states[Actors::nRoad+i].hidden=true;
+   const auto& q=Coach::Street::plan(Cars06::merseyFirst+c);const float d=q.l*1.35f+q.w*1.3f+.7f;const V mid=a.p+V{0,q.roof*.46f,0};char n[20];
+   for(int k=0;k<3;k++){const V e=k==2?V{0,.18f,1}:k?V{-.72f,.36f,.72f}:V{.72f,.30f,.72f};Camera s=look(mid+e*d,mid);s.tanHalfY=.40f;sprintf(n,"fl-%02d%c",c,"abc"[k]);frame(s,n);}
+  }
+  logline("HANDLING FLEET PASS");return;
+ }
+ if(opt("--drive-plough")){
+  // Through a row of houses and out of the other side. What is left of it?
+  const V at=streetOrigin+V{float(option("--x=",-436)),0,float(option("--z=",176))};const int c=only<0?0:only;
+  const bool was=funCarMode;
+  for(int j=0;j<4;j++){
+   const float v[]={10,18,28,28};funCarMode=j<3;numEdits=0;user.mode=0;clearWorld();visitStreet();consume();for(int i=0;i<Cars06::merseySlots;i++)Actors::states[Actors::nRoad+i].hidden=true;
+   const float yaw=float(option("--yaw=",0))*.0174533f;const V way=forward(yaw);user.eye=at+V{0,1.7f,0};user.yaw=yaw;check(WorldTraffic::bring(c),"Room for a car");StreetMotor::board(c);user.eye=at+V{0,1.132f,0};user.yaw=yaw;user.v=v[j];float low=100;
+   for(int k=0;k<560;k++){travel(1.f/60,k<300?1.f:0.f,0,false,k>300);tick();Phys::blend=1;Render::GPU::impacts(events,eventCount,drawTime());eventCount=0;low=mn(low,user.v);
+    if(k==60||k==299||k==559){char n[20];sprintf(n,"hp-%d%c",j,k==60?'a':k==299?'b':'c');const V r{-way.z,0,way.x};Camera cam=look(user.eye+way*(k==60?-4.5f:3.5f)+r*(k==60?3.4f:-2.3f)+V{0,k==60?1.5f:.7f,0},user.eye+way*(k==60?0.f:.4f)+V{0,-.4f,0});if(k!=60)cam.tanHalfY=.62f;if(k==559){const V m=at+way*22.f;cam=look(m+r*-26.f+V{0,9,0},m+V{0,5,0});}frame(cam,n);}}
+   auto& d=wheelState.panel;int off=0;for(U m=d.missing;m;m&=m-1)++off;auto& a=CarCuts::past[Coach::streetType(Road::spec(motorChoice).mesh)];
+   logline("HANDLING PLOUGH fun %d at %.0f m/s: went %.0f m, slowest %.1f, now %.1f, wear %.2f engine %.2f fire %.2f lost %06x (%d), wheels %.2f %.2f %.2f %.2f, stopped %d, edits %d",int(funCarMode),v[j],dot(user.eye-at,way),low,user.v,d.wear,a.engine,d.fire,d.missing,off,a.mount[0],a.mount[1],a.mount[2],a.mount[3],int(d.disabled),numEdits);
+  }
+  funCarMode=was;return;
+ }
+ if(opt("--drive-wrecks")){
+  // A standing vehicle hit in the side, beside a blast, and burnt out.
+  const V at=streetOrigin+V{float(option("--x=",-318)),0,float(option("--z=",419))}+V{0,0,.3f};const int c=only<0?0:only;
+  for(int j=0;j<4;j++){
+   numEdits=0;user.mode=0;clearWorld();visitStreet();consume();for(int i=0;i<Cars06::merseySlots;i++)Actors::states[Actors::nRoad+i].hidden=true;
+   user.eye=at+V{0,1.7f,0};user.yaw=1.5707963f;check(WorldTraffic::bring(c),"Room for a standing vehicle");const int id=Actors::nRoad+c;auto& a=Actors::states[id];a.p=at+V{0,a.p.y-at.y,0};a.dir=j?V{1,0,0}:V{0,0,1};
+   const int other=c==7?14:7;
+   if(!j){user.eye=at+V{-13,1.7f,0};check(WorldTraffic::bring(other),"Room for a car");StreetMotor::board(other);user.eye=at+V{-13,1.132f,0};user.yaw=1.5707963f;user.v=20;}else user.eye=at+V{-9,1.7f,3};
+   if(j==1)execute({simTick,0,at+V{.8f,.6f,-2.2f},{},2.2f,1,2},true);
+   if(j==2)execute({simTick,0,at+V{1.6f,.5f,-.2f},{},2.2f,1,2},true);
+   if(j==3){auto& d=Actors::dents[id];d.wear=1;d.fire=1;d.fuel=1;d.crumple[1]=.8f;d.count=5;d.disabled=true;}
+   for(int k=0;k<(j==3?1500:240);k++){if(!j)travel(1.f/60,k<30?1.f:0.f,0,false,k>50);tick();Phys::blend=1;Render::GPU::impacts(events,eventCount,drawTime());eventCount=0;
+    if(j==3&&Actors::dents[id].exploded){for(int q=0;q<500;q++){tick();Phys::blend=1;Render::GPU::impacts(events,eventCount,drawTime());eventCount=0;}break;}}
+   const auto& q=Coach::Street::plan(Cars06::merseyFirst+c);const float far=q.l*1.35f+q.w*1.3f+1.2f;const V mid=a.p+V{0,q.roof*.4f,0};char n[20];
+   for(int k=0;k<2;k++){Camera s=look(mid+(k?V{-.62f,.42f,-.72f}:V{.62f,.42f,-.72f})*far,mid);s.tanHalfY=.45f;sprintf(n,"wk-%d%c",j,"ab"[k]);frame(s,n);}
+   auto& d=Actors::dents[id];logline("HANDLING WRECK %d: lost %06x wear %.2f fire %.2f moved %.1f",j,d.missing,d.wear,d.fire,len(a.p-at));
+  }
+  return;
+ }
  if(opt("--drive-shots")){
   // What the driver sees: standing, pulling away, a bend, a slide, a fast road.
   const V at=streetOrigin+V{float(option("--x=",-436)),0,float(option("--z=",176))};const float yaw=float(option("--yaw=",85))*.0174533f;const int c=only<0?0:only;
@@ -33,7 +77,7 @@ static void mapHandling(){
    const float v[]={2,4,6,9,13,18,26};numEdits=0;user.mode=0;clearWorld();visitStreet();consume();for(int i=0;i<Cars06::merseySlots;i++)Actors::states[Actors::nRoad+i].hidden=true;
    const V p=at,dir={1,0,0};user.eye=p+dir*12.f+V{0,1.7f,0};user.yaw=1.5707963f;check(WorldTraffic::bring(1),"Room for a standing car");auto& a=Actors::states[Actors::nRoad+1];a.p=p+dir*12.f+V{0,a.p.y-p.y,0};a.dir=dir;
    user.eye=p+V{0,1.7f,0};check(WorldTraffic::bring(c),"Room for a car");StreetMotor::board(c);user.eye=p+V{0,1.132f,0};user.yaw=1.5707963f;user.v=v[j];float low=100;
-   for(int k=0;k<200;k++){travel(1.f/60,k<12*60/v[j]?.05f:0,0,false,false);tick();Phys::blend=1;Render::GPU::impacts(events,eventCount,drawTime());eventCount=0;low=mn(low,user.v);if(j==5&&k<60&&opt("--trace"))logline("BUMPT k=%d x=%.2f v=%.2f car=%d row=%d mat=%d up=%.2f",k,user.eye.x-p.x,user.v,Road::sweep.car,Road::sweep.row,Road::sweep.row>=0?int(boxes[Road::sweep.row].flags&2047):-1,uproar);if(k==int(700/v[j])+14||k==199){char n[20];sprintf(n,"hb-%d%c",j,k==199?'b':'a');Camera cam=look(user.eye+V{2.5f,1.6f,7.5f},user.eye+V{3.5f,-.5f,0});frame(cam,n);}}
+   for(int k=0;k<200;k++){travel(1.f/60,k<12*60/v[j]?.05f:0,0,false,false);tick();Phys::blend=1;Render::GPU::impacts(events,eventCount,drawTime());eventCount=0;low=mn(low,user.v);if(j==5&&k<60&&opt("--trace"))logline("BUMPT k=%d x=%.2f v=%.2f car=%d row=%d mat=%d up=%.2f",k,user.eye.x-p.x,user.v,Road::sweep.car,Road::sweep.row,Road::sweep.row>=0?int(boxes[Road::sweep.row].flags&2047):-1,uproar);if(k==int(700/v[j])+14||k==199){char n[20];sprintf(n,"hb-%d%c",j,k==199?'b':'a');Camera cam=look(user.eye+V{2.2f,1.3f,-5.2f},user.eye+V{2.6f,-.6f,0});frame(cam,n);}}
    auto& d=Actors::dents[Actors::nRoad+1];int off=0,own=0;for(U m=d.missing;m;m&=m-1)++off;for(U m=wheelState.panel.missing;m;m&=m-1)++own;
    logline("HANDLING BUMP at %.0f m/s (%.0f mph): theirs lost %d parts wear %.2f crumple %.2f, ours lost %d wear %.2f, went on at %.1f, moved it %.1f m",v[j],v[j]*2.237f,off,d.wear,d.crumple[1],own,wheelState.panel.wear,low,a.p.x-p.x-12);
   }

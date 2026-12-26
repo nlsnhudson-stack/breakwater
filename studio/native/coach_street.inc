@@ -38,6 +38,8 @@ static_assert(sizeof(Vertex)==56);
 static Phys::Pool<Vertex> stream;
 static Phys::Pool<U> solid,panes;
 static V mesh(V p){return {p.z,p.y,-p.x};}
+extern "C" __declspec(dllimport) U SetFilePointer(H,long,long*,U);
+#include "crush.inc"
 #include "street_cells.inc"
 struct Builder {
  const Plan& t;
@@ -478,8 +480,13 @@ void Cells::prepare(int type){
     // A vehicle changed in Studio. Every copy on the map shares it.
     sprintf(name,"map-vehicle-%d.dat",type-18);H f=openf(name);
     if(valid(f)){
-     int n=GetFileSize(f,nullptr)/60;if(n<=0||n>8192)fail("Car size");items.need(n);items.n=n;
-     if(!get(f,items.v,60*n))fail("Vehicle import");closef(f);
+     // Sixty bytes for each block. Then, if its corners are shaped, 76 more for
+     // each block, how many there are and a mark.
+     const int size=GetFileSize(f,nullptr);int n=size/60;auto& bend=bank[type].bend;bend.n=0;
+     U tail[2]={};if(size>8){SetFilePointer(f,size-8,nullptr,0);if(!get(f,tail,8))fail("Vehicle import");SetFilePointer(f,0,nullptr,0);if(tail[1]==0x444e4542u&&size==int(tail[0])*136+8)n=tail[0];else tail[1]=0;}
+     if(n<=0||n>8192)fail("Car size");items.need(n);items.n=n;
+     if(!get(f,items.v,60*n))fail("Vehicle import");
+     if(tail[1]){bend.need(n);bend.n=n;if(!get(f,bend.v,76*n))fail("Vehicle import");}closef(f);
      auto& shell=shells[type];shell.available=0;for(auto& zone:shell.zone)zone.n=0;
      for(int i=0;i<n;i++){auto& s=items[i];if(U(s.zone)>=24)fail("Car zone");
       shell.zone[s.zone].add({s.p,s.bounds(),s.ink});shell.available|=1u<<s.zone;}
@@ -492,7 +499,7 @@ void Cells::prepare(int type){
    // Identical cars share the immutable source only. Each gets its own
    // list of remaining blocks and can diverge on the very first cut.
    prepare(base);shells[type]=shells[base];
-   bank[type].source=bank[base].source;bank[type].original=bank[base].original;
+   bank[type].source=bank[base].source;bank[type].original=bank[base].original;bank[type].bend=bank[base].bend;
   }
   restore(bank[type]);return;
  }

@@ -10,6 +10,11 @@ struct Source {
  int first;
  V bounds() const{return h+V{ab(rake)*h.y,0,0};}
 };
+// How a block is drawn when its corners are not square: how far each corner is
+// moved, in tenths of a millimetre, and which way the true surface faces there.
+// Everything that hits or cuts a vehicle still works with the plain block.
+struct Bend {short c[24];signed char n[24];unsigned char kind,skip,spare[2];}; // kind 0 square, 1 part of a sheet, 2 on its own
+static_assert(sizeof(Bend)==76);
 // Keep the actual boundary planes instead of repeatedly rounding centre/extent.
 // The source also retains the two inclined planes of a raked windscreen.
 struct Piece {
@@ -25,18 +30,42 @@ struct Car {
  Shell06 shell;
  Vertex* original;
  bool changed,dirty;
+ Phys::Pool<Bend> bend; // one for each source block, or none at all
+ Shell06 hull; // the same shape in fewer, larger blocks, for touching things
  Phys::Pool<unsigned char> hide; // faces that touch a neighbour, while undamaged
 };
 static Car bank[modelCount];
 static void prepare(int type);
+static void outline(Car& car);
 static void index(Car& car){
  auto& shell=car.shell;
  shell.available=0;
  for(auto& zone:shell.zone)zone.n=0;
  for(int j=0;j<car.pieces.n;j++){
   auto& c=car.pieces[j];auto& s=car.source[c.src];
-  shell.zone[s.zone].add({c.intact?s.p:c.centre(),c.intact?s.bounds():c.half(),s.ink});
+  V at=c.intact?s.p:c.centre();if(Crush::count&&s.zone<Wheel&&&car>=bank&&&car<bank+modelCount)at+=Crush::shift(int(&car-bank),at);
+  shell.zone[s.zone].add({at,c.intact?s.bounds():c.half(),s.ink});
   shell.available|=1u<<s.zone;
+ }
+ outline(car);
+}
+// Bodywork is made of thousands of small plates. What a vehicle bumps into only
+// needs to know where they are to within a hand's breadth, so plates of one part
+// that lie together count as one block, never larger than the space they fill.
+static void outline(Car& car){
+ constexpr float cell=.17f;constexpr int slots=1024;static int key[slots],at[slots];
+ auto& hull=car.hull;hull.available=car.shell.available;
+ for(int z=0;z<24;z++){
+  auto& from=car.shell.zone[z];auto& to=hull.zone[z];to.n=0;if(from.n<40){for(int i=0;i<from.n;i++)to.add(from[i]);continue;}
+  for(int& k:key)k=0;
+  for(int i=0;i<from.n;i++){
+   const auto& b=from[i];if(mx(b.h.x,mx(b.h.y,b.h.z))>cell){to.add(b);continue;}
+   const int x=int(b.p.x/cell+64),y=int(b.p.y/cell+64),c=int(b.p.z/cell+64),k=1+x+y*128+c*16384;U s=(U(k)*2654435761u)>>22;int tries=0;
+   while(key[s]&&key[s]!=k&&++tries<slots)s=(s+1)&(slots-1);
+   if(tries>=slots){to.add(b);continue;}
+   if(!key[s]){key[s]=k;at[s]=to.n;to.add(b);continue;}
+   auto& q=to[at[s]];const V lo=Phys::least(q.p-q.h,b.p-b.h),hi=Phys::most(q.p+q.h,b.p+b.h);q.p=(lo+hi)*.5f;q.h=(hi-lo)*.5f;
+  }
  }
 }
 static void restore(Car& car){
@@ -45,6 +74,7 @@ static void restore(Car& car){
   auto& s=car.source[j];V h=s.bounds();
   car.pieces.add({s.p-h,s.p+h,j,true});
  }
+ if(&car>=bank&&&car<bank+modelCount)Crush::clear(int(&car-bank));
  index(car);car.changed=false;car.dirty=true;
 }
 static bool volume(V lo,V hi){
@@ -110,11 +140,11 @@ static void cover(Car& car){
  for(int gap=n/2;gap;gap/=2)for(int i=gap;i<n;i++){int k=row[i],j=i;for(;j>=gap&&car.source[row[j-gap]].p.x>car.source[k].p.x;j-=gap)row[j]=row[j-gap];row[j]=k;}
  struct Rect{float a,b,c,d;};
  for(int i=0;i<n;i++){
-  int k=row[i];auto& s=car.source[k];if(s.finish==8||s.rake)continue;
+  int k=row[i];auto& s=car.source[k];if(car.bend.n&&car.bend[k].kind==2){car.hide[k]=car.bend[k].skip;continue;}if(s.finish==8||s.rake)continue;
   V lo=s.p-s.h,hi=s.p+s.h;Rect left[6][40];int count[6];
   for(int f=0;f<6;f++){int u=(f/2+1)%3,v=(f/2+2)%3;left[f][0]={Phys::axis(lo,u),Phys::axis(hi,u),Phys::axis(lo,v),Phys::axis(hi,v)};count[f]=1;}
   auto test=[&](int q){
-   auto& o=car.source[q];if(o.zone!=s.zone||o.finish==8||o.rake)return;
+   auto& o=car.source[q];if(o.zone!=s.zone||o.finish==8||o.rake||car.bend.n&&car.bend[q].kind==2)return;
    V a=o.p-o.h,b=o.p+o.h;constexpr float e=.0004f;
    if(a.x>hi.x+e||b.x<lo.x-e||a.y>hi.y+e||b.y<lo.y-e||a.z>hi.z+e||b.z<lo.z-e)return;
    for(int f=0;f<6;f++){
@@ -139,7 +169,37 @@ static void cover(Car& car){
  }
 }
 static constexpr U order[]={0,1,3,3,2,0};
-static void emit(const Source& s,V at,V h,float rake,bool split,int hidden=0){
+static void emitBent(const Source& s,const Bend& q,V at,V h,int hidden){
+ auto& indices=s.finish==8?panes:solid;
+ for(int d=0;d<3;d++)for(int sign=-1;sign<=1;sign+=2){
+  if(s.finish==8&&(d!=(s.zone<=Windshield||s.zone>=18?0:2)||sign<0))continue;
+  const int a=(d+1)%3,b=(d+2)%3;V p[4],m[4];
+  for(int i=0;i<4;i++){
+   float k[3]={};k[d]=s.finish==8?0.f:float(sign);k[a]=i&1?1.f:-1.f;k[b]=i&2?1.f:-1.f;
+   // Sheets overlap by a hair, so no daylight shows where a long block meets
+   // several short ones.
+   const V o{at.x+k[0]*h.x,at.y+k[1]*h.y,at.z+k[2]*h.z};float more[3]={};if(q.kind==1){more[a]=k[a]*.0012f;more[b]=k[b]*.0012f;}
+   // Where that is in the block as it was made decides how far it moves.
+   const float x=clamp((o.x-s.p.x)/s.h.x*.5f+.5f,0,1),y=clamp((o.y-s.p.y)/s.h.y*.5f+.5f,0,1),z=clamp((o.z-s.p.z)/s.h.z*.5f+.5f,0,1);
+   V move{},face{};
+   for(int c=0;c<8;c++){const float w=(c&1?x:1-x)*(c&2?y:1-y)*(c&4?z:1-z);if(w<=0)continue;
+    move+=V{float(q.c[3*c]),float(q.c[3*c+1]),float(q.c[3*c+2])}*(w*.0001f);face+=V{float(q.n[3*c]),float(q.n[3*c+1]),float(q.n[3*c+2])}*w;}
+   p[i]=o+move+V{more[0],more[1],more[2]};m[i]=face;
+  }
+  V flat{d==0?float(sign):0,d==1?float(sign):0,d==2?float(sign):0};
+  const V g=cross(p[3]-p[0],p[2]-p[1])*float(sign);const float size=dot(g,g);
+  if(size>1.e-14f)flat=g*(1/__builtin_sqrtf(size));
+  const U start=U(stream.n);
+  for(int i=0;i<4;i++){
+   const float l=dot(m[i],m[i]);V shine=flat;
+   if(l>100){const V e=m[i]*(1/__builtin_sqrtf(l));if(q.kind==1||s.finish==8||size<1.e-11f||dot(e,flat)>.5f)shine=e;}
+   stream.add({mesh(p[i]),mesh(shine),float((s.zone+2)*16+s.finish),float(s.ink&0xffffffu),s.hub,s.radius,0,0});
+  }
+  if(!(hidden>>(2*d+(sign>0))&1))for(U offset:order)indices.add(start+offset);
+ }
+}
+static void emit(const Source& s,V at,V h,float rake,bool split,int hidden=0,const Bend* bend=nullptr){
+ if(bend&&bend->kind){emitBent(s,*bend,at,h,hidden);return;}
  auto& indices=s.finish==8?panes:solid;
  // Original vertex layout, shading and UVs. Each new solid also has faces
  // on its exposed edges. Glass uses only one two-sided layer of tint.
@@ -176,11 +236,12 @@ static void bake(int type){
  // A mask per block, only while the whole vehicle is as it was built.
  bool whole=!car.changed&&car.hide.n&&car.hide.n==car.source.n;
  auto hidden=[&](int src){return whole?int(car.hide[src]):0;};
+ auto bent=[&](int src)->const Bend*{return car.bend.n?&car.bend[src]:nullptr;};
  for(int i=0;i<car.pieces.n;i++){
   auto& c=car.pieces[i];auto& s=car.source[c.src];
   if(c.intact){
    if(!car.original){
-    s.first=stream.n;emit(s,s.p,s.h,s.rake,false,hidden(c.src));
+    s.first=stream.n;emit(s,s.p,s.h,s.rake,false,hidden(c.src),bent(c.src));
    }else{
     // Move unchanged runs as one copy, without re-evaluating their hubs,
     // normals or vertex positions. Index order is still solid then glass.
@@ -202,7 +263,7 @@ static void bake(int type){
    continue;
   }
   V p=c.centre(),h=c.half();
-  if(!s.rake){emit(s,p,h,0,true);continue;}
+  if(!s.rake){emit(s,p,h,0,true,0,bent(c.src));continue;}
   // Join the centres of the surviving glass cross-sections, so a cut made
   // along X stops exactly at its boundary even on steeply inclined glazing.
   auto mid=[&](float y){
@@ -229,9 +290,60 @@ static Shell06& live(int type){
  if(type<9)return shells[type];
  Cells::prepare(type);return Cells::bank[type].shell;
 }
+static Shell06& outline(int type){
+ if(type<18||type>=modelCount)return live(type);
+ Cells::prepare(type);return Cells::bank[type].hull;
+}
 static bool cutAway(int type){return type>=9&&type<modelCount&&Cells::bank[type].changed;}
 static void resetCuts(){
- for(auto& car:Cells::bank)if(car.changed)Cells::restore(car);
+ for(auto& car:Cells::bank)if(car.changed||Crush::field(int(&car-Cells::bank)))Cells::restore(car);
+}
+// The net for one vehicle, made the first time it is struck, with the hinges
+// of what can swing open: bonnet, boot and the two front doors.
+static Crush::Field* bendable(int type){
+ if(type<9||type>=modelCount)return nullptr;
+ if(auto* f=Crush::field(type))return f;
+ Cells::prepare(type);auto& car=Cells::bank[type];if(!car.source.n)return nullptr;
+ if(!Crush::bank[type])Crush::bank[type]=make<Crush::Field>(1);
+ auto& f=*Crush::bank[type];memset(&f,0,sizeof f);f.on=f.dirty=true;++Crush::count;
+ V lo{1e9f,1e9f,1e9f},hi=-lo;V a[4],b[4];constexpr int part[]={Bonnet,Boot,DoorL,DoorR};for(int i=0;i<4;i++){a[i]=lo;b[i]=hi;}
+ for(int j=0;j<car.source.n;j++){auto& s=car.source[j];const V h=s.bounds();if(s.zone<Wheel){lo=Phys::least(lo,s.p-h);hi=Phys::most(hi,s.p+h);}
+  for(int i=0;i<4;i++)if(s.zone==part[i]){a[i]=Phys::least(a[i],s.p-h);b[i]=Phys::most(b[i],s.p+h);}}
+ f.lo=lo-V{.05f,.05f,.05f};f.hi=hi+V{.05f,.05f,.05f};f.size=f.hi-f.lo;
+ f.hinge[0]={a[0].x,b[0].y-.03f,0,0};f.hinge[1]={b[1].x,b[1].y-.03f,0,0};
+ f.hinge[2]={b[2].x,0,a[2].z+.04f,0};f.hinge[3]={b[3].x,0,b[3].z-.04f,0};
+ return &f;
+}
+// Panels that have come off are drawn just as they looked on the vehicle, bent
+// corners and all, and fall as a handful of plain blocks.
+struct Loose {int body;Phys::Pool<Vertex> v;Phys::Pool<U> ix;int solid;U vao,vertex,index,colour;bool ready,burnt;};
+constexpr int mostLoose=144;static Loose loose[mostLoose];static int nextLoose;
+static bool holds(int slot){const int id=loose[slot].body-1;return id>=0&&id<Phys::bodies.n&&Phys::bodies[id].lane==-100-slot&&Phys::bodies[id].first>=0;}
+static int shed(int type,U zones,V lo,V hi,U paint){
+ Cells::prepare(type);auto& car=Cells::bank[type];
+ static Phys::Pool<Cells::Piece> take;take.n=0;
+ for(int j=0;j<car.pieces.n;j++){auto& c=car.pieces[j];auto& s=car.source[c.src];if(!(zones>>s.zone&1))continue;Cells::Piece bite;
+  if(c.lo.x>=lo.x&&c.lo.y>=lo.y&&c.lo.z>=lo.z&&c.hi.x<=hi.x&&c.hi.y<=hi.y&&c.hi.z<=hi.z)take.add(c);
+  else if(s.zone<Wheel&&Cells::overlap(s,c,lo,hi,bite))take.add(bite);}
+ if(take.n<2)return -1;
+ const int slot=nextLoose;nextLoose=(nextLoose+1)%mostLoose;auto& piece=loose[slot];
+ if(holds(slot)){auto& old=Phys::bodies[piece.body-1];old.lane=0;Phys::changed06(piece.body-1);}
+ // The shape.
+ stream.n=solid.n=panes.n=0;V a{1e9f,1e9f,1e9f},b=-a;
+ for(int j=0;j<take.n;j++){auto& c=take[j];auto& s=car.source[c.src];if(s.finish==8)continue;Cells::emit(s,c.intact?s.p:c.centre(),c.intact?s.h:c.half(),s.rake,!c.intact,0,car.bend.n?&car.bend[c.src]:nullptr);}
+ for(int j=0;j<stream.n;j++){auto& v=stream[j];V p{-v.p.z,v.p.y,v.p.x};if(!(zones>>Wheel))p+=Crush::shift(type,p);v.p=p;v.n=V{-v.n.z,v.n.y,v.n.x};a=Phys::least(a,p);b=Phys::most(b,p);}
+ if(!stream.n)return -1;
+ // The blocks it falls as: one for each part of a coarse grid it passes through.
+ const V span=b-a;const float cell=mx(.22f,mx(span.x,mx(span.y,span.z))/6.f);struct Box3{V lo,hi;};static Box3 box[7*7*7];static bool used[7*7*7];memset(used,0,sizeof used);
+ for(int j=0;j<stream.n;j+=2){const V p=stream[j].p;const int x=int(mn(6,(p.x-a.x)/cell)),y=int(mn(6,(p.y-a.y)/cell)),z=int(mn(6,(p.z-a.z)/cell)),n=(z*7+y)*7+x;
+  if(!used[n]){used[n]=true;box[n]={p,p};}else{box[n].lo=Phys::least(box[n].lo,p);box[n].hi=Phys::most(box[n].hi,p);}}
+ const int id=Phys::body(0,false);Phys::changed06(id);{auto& r=Phys::bodies[id];r={};r.first=r.anchor=-1;}
+ float mass=0;for(int n=0;n<7*7*7;n++)if(used[n]){const V h=Phys::most((box[n].hi-box[n].lo)*.5f,{.012f,.012f,.012f}),c=(box[n].hi+box[n].lo)*.5f;auto& r=Phys::bodies[id];r.first=Phys::parts.add({c,h,0,r.first,(paint&0xffffffu)|(4u<<24)|(paint&0xffffffu?0u:1u)});mass+=8*h.x*h.y*h.z;}
+ auto& r=Phys::bodies[id];r.center=(a+b)*.5f;r.half=(b-a)*.5f;r.lane=-100-slot;r.vehicle=r.chip=true;r.material=4;r.mass=clamp(mass*.055f,.02f,.5f);
+ for(int j=0;j<stream.n;j++)stream[j].p=stream[j].p-r.center;
+ piece.v.n=piece.ix.n=0;piece.v.need(stream.n);piece.v.n=stream.n;memcpy(piece.v.v,stream.v,sizeof(Vertex)*stream.n);
+ piece.ix.need(solid.n);piece.ix.n=solid.n;memcpy(piece.ix.v,solid.v,4*solid.n);piece.colour=paint;piece.burnt=Crush::field(type)&&Crush::field(type)->burnt;piece.body=id+1;piece.ready=false;
+ return id;
 }
 static void visitRemoved(int type,V lo,V hi,void (*visit)(int zone,V p,V h,U colour)){
  if(!visit||type<9||type>=modelCount||!Cells::volume(lo,hi))return;

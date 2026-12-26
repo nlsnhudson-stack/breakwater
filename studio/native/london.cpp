@@ -59,7 +59,7 @@ namespace StudioView {
 #include "london_boroughs.inc"
 #include "coach.inc"
 namespace Audio {void parkedFlash(V);}
-namespace Live {extern int motorChoice;}
+namespace Live {extern int motorChoice;namespace CarCuts {static void buckle(U,V,V,float);}}
 #include "actors.inc"
 // Tell the water shader the outline of each ship drawn in Studio.
 static void Render::GPU::hullOutlines(){

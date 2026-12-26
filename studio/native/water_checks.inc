@@ -79,7 +79,7 @@ static void ships(){
   }
   M::release();user.mode=0;M::board(j);sprintf(what,"the wheel of the %s can be taken",M::names[t]);test(M::active()&&M::pilot()==j,what);if(!M::active())continue;
   // Out in open water, along the clearest line.
-  V p;if(deep(p,M::Kit::length[t]*1.1f+10,M::Helm::hulls[t].draft+1)){float best=0;for(int k=0;k<24;k++){V d=forward(k*.2618f);float r=0;while(r<700&&World::depthAt(p+d*r)>M::Helm::hulls[t].draft+1)r+=10;if(r>best){best=r;b.m.dir=d;}}b.m.p=p;b.m.speed=b.m.sway=b.m.yaw=0;b.freeHull=1;M::follow();}else logline("MAPWATER no open water for the %s",M::names[t]);
+  V p;if(deep(p,mx(60.f,M::Kit::length[t]*1.1f+10),M::Helm::hulls[t].draft+1)){float best=0;for(int k=0;k<24;k++){V d=forward(k*.2618f);float r=0;while(r<700&&World::depthAt(p+d*r)>M::Helm::hulls[t].draft+1)r+=10;if(r>best){best=r;b.m.dir=d;}}b.m.p=p;b.m.speed=b.m.sway=b.m.yaw=0;b.freeHull=1;M::follow();}else logline("MAPWATER no open water for the %s",M::names[t]);
   V a=b.m.p,f=b.m.dir;float fast=0,turned=0;int held=0;
   for(int i=0;i<60*24;i++){keys['W']=true;keys['D']=i>60*8;held+=M::controls(1.f/60);keys['W']=keys['D']=false;tick();consume();eventCount=0;fast=mx(fast,ab(b.m.speed));turned=mx(turned,ab(atan2f(cross(f,b.m.dir).y,dot(f,b.m.dir))));if(!M::active())break;}
   logline("MAPWATER %s steered %.1f s: %.1f m/s, went %.0f m, turned %.2f rad, afloat y %.2f",M::names[t],held/60.f,fast,len(b.m.p-a),turned,b.m.p.y-Swim::datum());

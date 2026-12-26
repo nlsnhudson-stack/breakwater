@@ -270,6 +270,6 @@ export function liner({name='Albion Star',seed=3}={}){
  })
  // ---- What it touches the quay with.
  for(let x=-78;x<78;x+=6){const b=Math.min(78,x+6),w=Math.max(.6,(at(x,2)+at(b,2))/2);Y.solid(x,b,-6.4,D1+.9,w)}Y.solid(-60,54,D1+.9,DT,12.95);Y.solid(-54,50,DT,DT+1,12.95);Y.solid(36,52,DT,TT,7.6);Y.solid(46.4,50.6,TB-.2,TB+1.2,14.2);for(const x of [-14.5,13.5,27])Y.solid(x-4,x+4,DT,DT+11,2.6)
- Y.stop('Third class',-46,D3,3,.2).stop('Britannia restaurant',-6.4,DR,0,3.14).stop('Starlight ballroom',11,DR,4.6,-.6).stop('Empire theatre',7,DE,0,0).stop('Sun deck',-19.8,DT,0,3.14).stop('Bridge',48.6,TB,0,0)
+ Y.stop('Third class',-46,D3,3,.2).stop('Britannia restaurant',-6.4,DR,0,3.14).stop('Starlight ballroom',11,DR,4.6,-.6).stop('Empire theatre',7,DE,0,0).stop('Sun deck',-19.8,DT,0,3.14).stop('Bridge',49.05,TB,0,0)
  return Y.finish()
 }

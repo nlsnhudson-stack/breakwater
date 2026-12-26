@@ -30,6 +30,7 @@ layout(location=8) in vec4 scars[5];
 layout(location=13) in vec4 travel;
 layout(location=14) in vec4 offsets;
 layout(location=15) in vec4 bank;
+layout(std430,binding=9) readonly buffer Folds{vec4 folds[];};
 out vec3 panelCoord;flat out int broken;flat out int wheelZone;
 #ifndef SUN_PASS
 out vec3 world,axisN,colour;
@@ -41,11 +42,39 @@ flat out float charring;
 flat out float burning;
 #endif
 mat2 rotate2(float a){float c=cos(a),s=sin(a);return mat2(c,s,-s,c);}
+// The net a struck vehicle is bent by (see crush.inc), in its own axes.
+int net;vec3 netLo,netSize;
+vec4 bent(vec3 q){
+ vec3 g=clamp((q-netLo)/netSize,0.,.9999)*vec3(16.,5.,7.);ivec3 i=ivec3(g);vec3 f=g-vec3(i);
+ int n=net+8+(i.z*6+i.y)*17+i.x;
+ return mix(mix(mix(folds[n],folds[n+1],f.x),mix(folds[n+17],folds[n+18],f.x),f.y),mix(mix(folds[n+102],folds[n+103],f.x),mix(folds[n+119],folds[n+120],f.x),f.y),f.z);
+}
+float ridge(float t){return abs(fract(t)-.5)*4.-1.;}
+vec3 folded(vec3 q){
+ vec4 d=bent(q);
+ // Where the sheet was squeezed it breaks into sharp folds.
+ float k=d.w*(1.-.35*d.w);
+ float a=ridge(q.x*2.9+q.z*1.3+.35*sin(q.y*5.1+q.z*2.)),b=ridge(q.y*3.7-q.z*2.3+q.x*1.1+.3*sin(q.x*4.3));
+ vec3 away=normalize(vec3(.25*(q.x-netLo.x-.5*netSize.x)/netSize.x,q.y-.62,q.z)+vec3(.0001));
+ return q+d.xyz+away*k*(.052*a+.034*b);
+}
 void main(){
+ // A panel lying loose: placed by the body it fell as.
+ if(int(swatch.x)>=32&&bank.w<-1.1&&bank.w>-1.4){
+  vec3 loc=origin.xyz+scars[0].xyz*pos.x+scars[1].xyz*pos.y+scars[2].xyz*pos.z;
+  broken=0;panelCoord=vec3(-pos.x,pos.y,pos.z);wheelZone=(int(swatch.x)>>4)-2;
+ #ifdef SUN_PASS
+  gl_Position=casterSpace(loc);
+ #else
+  gl_Position=camera(loc);world=loc;axisN=scars[0].xyz*normal.x+scars[1].xyz*normal.y+scars[2].xyz*normal.z;
+  colour=rgb(uint(swatch.y==0.?style.y:swatch.y));uv=panel;coat=(int(swatch.x)&15)+16;stopLight=-1.;damage=.32;charring=bank.w<-1.28?1.:0.;burning=0.;
+ #endif
+  return;
+ }
  vec3 p=pos,n=normal;
  broken=int(bank.y);
  panelCoord=vec3(-pos.z/max(.1,bank.z)+2.5,pos.y-bank.w,pos.x);
- wheelZone=-1;
+ wheelZone=-1;net=-1;
  // Glass (coat 8) clips with its bay's window zone, matching the shell
  // bake, even where a raked windscreen crosses below the belt line.
  // London coat values occupy both low nibbles (0..30).
@@ -70,7 +99,27 @@ void main(){
   vec3 delta=(pos-scars[i].xyz)/max(.01,scars[i].w);
   stress=max(stress,1.-dot(delta,delta));
  }
- if(stress>0.&&(!street||axle.w<=0.)){
+ if(street&&bank.w<-1.5){
+  net=(int(-bank.w+.5)-2)*824;netLo=folds[net].xyz;netSize=folds[net+1].xyz;stress=0.;
+  panelCoord.y=pos.y-.8;
+  if(axle.w<=0.){
+   vec3 q=vec3(-p.z,p.y,p.x),m=vec3(-n.z,n.y,n.x);
+   stress=bent(q).w;
+   vec3 t=normalize(abs(m.y)<.8?cross(m,vec3(0.,1.,0.)):cross(m,vec3(1.,0.,0.))),s=cross(m,t);
+   vec3 at=folded(q),u=folded(q+t*.03)-at,v=folded(q+s*.03)-at,c=cross(u,v);
+   m=dot(c,c)>1e-12?normalize(c):m;if(dot(m,vec3(-n.z,n.y,n.x))<-.2)m=-m;
+   // What hangs by its hinges: bonnet, boot and doors.
+   int part=wheelZone==8?0:wheelZone==0?1:wheelZone==4||wheelZone==14?2:wheelZone==5||wheelZone==15?3:-1;
+   if(part>=0){
+    vec4 h=folds[net+2+part];
+    if(h.w!=0.){vec3 o=h.xyz+bent(h.xyz).xyz;mat2 swing=rotate2(h.w);at-=o;if(part<2){at.xy=swing*at.xy;m.xy=swing*m.xy;}else{at.xz=swing*at.xz;m.xz=swing*m.xz;}at+=o;}
+   }
+   p=vec3(at.z,at.y,-at.x);n=vec3(m.z,m.y,-m.x);
+  }else{
+   vec4 d=bent(vec3(-axle.z,axle.y,axle.x));float tilt=folds[net+6][(axle.z<0.?0:2)+(axle.x>0.?1:0)];
+   p-=axle.xyz;mat2 camber=rotate2(tilt);p.xy=camber*p.xy;n.xy=camber*n.xy;p+=axle.xyz+vec3(d.z,.35*max(0.,d.y),-d.x)*.7;
+  }
+ }else if(stress>0.&&(!street||axle.w<=0.)){
   p.xz*=vec2(1.)-vec2(.29,.195)*stress;
   p.y-=.22*stress*smoothstep(.18,.64,p.y);
   n=normalize(n+vec3(.5,-.4,.29)*stress);
@@ -80,7 +129,7 @@ void main(){
  // (right, up, -forward), so the nose is at negative z. Each end folds
  // toward the cabin, pinches in and drops; sides cave in and twist the
  // roofline. Wheels (axle.w>0) keep their shape until they detach.
- if(axle.w<=0.){
+ if(axle.w<=0.&&net<0){
   int crumple=int(style.w+.5);
   float cF=float(crumple&63)/63.,cR=float((crumple>>6)&63)/63.;
   float cL=float((crumple>>12)&63)/63.,cRt=float((crumple>>18)&63)/63.;
@@ -119,7 +168,7 @@ void main(){
  }
  // Once the solid geometry has been cut, use its true position for
  // rendering and shadows. Preserve local scratches, charring and normals.
- if(street&&bank.w<0.&&axle.w<=0.)p=pos;
+ if(street&&bank.w<0.&&net<0&&axle.w<=0.)p=pos;
  float x=origin.w,z=style.x,lean=bank.x;
  // Two wheels in line tip over about the road instead of rising on one side.
  if(lean>4.){lean-=8.;mat2 tip=rotate2(lean);p.xy=tip*p.xy;n.xy=tip*n.xy;lean=0.;}
@@ -177,7 +226,15 @@ void main(){
   }else if(mat==8){
    alpha=.21+.28*fresnel;
    light=albedo*.28*skyLight()+air(r)*(.62+.2*fresnel)+sunlight()*vis*shine;
-  }else if(mat==4||mat==0){
+  }else if(mat==0||mat==4&&wheelZone<20){
+   // Lacquer over paint. It mirrors what stands round a car in a street: the
+   // road below, a ragged line of roofs, and the sky.
+   float turn=atan(r.x,r.z),roofs=.10+.09*noise(vec2(turn*4.3+world.x*.06,world.z*.06))+.05*noise(vec2(turn*17.,2.));
+   vec3 lit=skyLight()+.30*sunlight(),road=vec3(.060,.062,.068)*lit,walls=vec3(.155,.138,.125)*lit;
+   vec3 round=mix(mix(road,walls,smoothstep(-.10,.015,r.y)),air(r),smoothstep(roofs-.025,roofs+.045,r.y));
+   float glaze=mat==4?.42+.5*fresnel:.055+.72*fresnel;
+   light=light*(mat==4?.62:1.)+round*glaze+sunlight()*vis*((mat==4?.5:.62)*shine+(mat==4?.05:.045*inc)*pow(max(dot(sun,r),0.),14.));
+  }else if(mat==4){
    vec3 sky=mix(vec3(.10,.11,.13)*skyLight(),air(r),smoothstep(-.11,.23,r.y));
    light+=sky*((mat==4?.32:.071)+.21*fresnel)+sunlight()*vis*(.36*shine+.035*rim);
   }else if(mat==1||mat==2||mat==5||mat==9){
@@ -186,16 +243,27 @@ void main(){
    float phase=mod(seconds*3.,2.);
    if((phase<1.)==(mat==11))light+=albedo*2.8;
   }
-  light=mix(light,vec3(.036,.027,.021)*skyLight(),min(.86,damage*.67+charring*.49));
+  if(mat==8&&damage>.05&&d<60.){
+   // Laminated glass crazes before it falls out.
+   vec2 g=vec2(panelCoord.x+panelCoord.z*.7,panelCoord.y)*12.;vec2 id=floor(g),f=g-id;float one=9.,two=9.;
+   for(int j=-1;j<2;j++)for(int i=-1;i<2;i++){vec2 o=vec2(i,j);float h=noise((id+o)*7.31),k=noise((id+o)*3.77+19.);float l=length(o+vec2(h,k)-f);if(l<one){two=one;one=l;}else two=min(two,l);}
+   float crack=(1.-smoothstep(.02,.07,two-one))*smoothstep(.05,.22,damage);
+   light=mix(light,vec3(.62,.68,.70)*(indoors+.3*sunlight()*vis),crack*.8);alpha=max(alpha,crack*.75+.18*smoothstep(.1,.5,damage));
+  }
+  // Once it has burnt out there is no paint left: soot, and rust coming through.
+  float soot=smoothstep(.95,1.,charring);
+  light=mix(light,vec3(.036,.027,.021)*skyLight(),min(.86,damage*.10+charring*.42*(1.-soot)));
+  if(soot>0.){vec2 q=vec2(panelCoord.x+panelCoord.z*.6,panelCoord.y);float n1=noise(q*3.1),n2=noise(q*17.);
+   light=mix(light,mix(vec3(.018,.016,.015),vec3(.105,.052,.028),smoothstep(.52,.80,n1*.7+n2*.3))*(indoors+.42*sunlight()*vis*inc),soot*(.88+.10*n2));}
   if(damage>.08&&wheelZone<20&&(mat==0||mat==4)&&d<28.){
    // Abrasion follows each crumpled panel in its undeformed coordinates.
    // Long paint scrapes expose a thin pale metal edge above the gouge.
    vec2 sheet=vec2(panelCoord.x+panelCoord.z*.61,panelCoord.y+panelCoord.z*.032);
    float grain=noise(sheet*vec2(7.1,92.));
    float scrape=noise(sheet*vec2(2.58,19.))*.65+grain*.35;
-   float flake=smoothstep(.77,.92,scrape+damage*.27+.19*rim);
-   float bare=flake*smoothstep(.12,.82,damage)*(1.-smoothstep(18.,28.,d));
-   vec3 scratch=mix(vec3(.065,.046,.031),vec3(.46,.483,.49),smoothstep(.37,.68,grain));
+   float flake=smoothstep(.72,.84,scrape+damage*.23);
+   float bare=flake*smoothstep(.06,.45,damage)*(1.-smoothstep(18.,28.,d))*(1.-soot);
+   vec3 scratch=mix(vec3(.065,.046,.031),vec3(.31,.325,.33),smoothstep(.37,.68,grain));
    light=mix(light,scratch*(indoors+.37*sunlight()*vis*inc),bare);
   }
   // Firelight falls on the exposed faces of the engine bay and glances
@@ -246,7 +314,7 @@ void begin(){submittedCars=0;Render::GPU::beamN=0;for(auto& c:cars)for(auto& b:c
 void pass(bool shadow){
  using namespace Render::GPU;
  if(!submittedCars)return;
- if(streetMode)Street::flushCuts();
+ if(streetMode){Street::flushCuts();Street::Crush::upload(modelCount);}
  Disable(CULL);UseProgram(shadow?depth:shade);
  BindBuffer(ARRAY,instances);
  for(auto& c:cars){
@@ -273,7 +341,7 @@ void pass(bool shadow){
    first+=c.count[j];
   }
  }
- if(mapMode)Street::farPass(shadow);
+ if(mapMode){Street::farPass(shadow);Street::loosePass();}
  BindVertexArray(boxVao);Enable(CULL);
 }
 void init(){

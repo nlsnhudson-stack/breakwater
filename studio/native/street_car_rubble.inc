@@ -97,7 +97,7 @@ static float streetPlough(const Command& cmd,bool* pushed,float& damage,V& point
    if(chipped||pass){
     // Find metal only where the damaged body still exists. An open bay
     // lets a brick fall into the cabin or through a torn-off corner.
-    auto& shell=Coach::Street::live(type);
+    auto& shell=Coach::Street::outline(type);
     top=-1.f;
     bool touches=false;
     for(U mask=shell.available&~gone;mask;mask&=mask-1){
@@ -165,7 +165,7 @@ static float streetPlough(const Command& cmd,bool* pushed,float& damage,V& point
    if(exact||!confirmed){
     bool contact=pass||tyre||(ride&&rider);
     if(!contact){
-     auto& shell=Coach::Street::live(type);
+     auto& shell=Coach::Street::outline(type);
      for(U mask=shell.available&~gone;mask&&!contact;mask&=mask-1){
       auto& cells=shell.zone[__builtin_ctz(mask)];
       for(int j=0;j<cells.n;j++){

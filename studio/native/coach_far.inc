@@ -15,7 +15,7 @@ static void farMesh(int design,int step){
  if(!step){
   // Where the headlamps are: pale lit pieces low on the front.
   V sum{};float n=0;for(int i=0;i<source.n;i++){auto& s=source[i];const U c=s.ink&0xffffffu;
-   if(s.finish==9&&s.p.x>hi.x-.7f&&s.p.y<1.5f&&ab(s.p.z)>hi.z*.3f&&(c>>16)>200&&((c>>8)&255)>190){sum+=V{0,s.p.y,ab(s.p.z)};++n;}}
+   if((s.finish==9||s.finish==1)&&s.p.x>hi.x-.7f&&s.p.y<1.5f&&ab(s.p.z)>hi.z*.3f&&(c>>16)>200&&((c>>8)&255)>190){sum+=V{0,s.p.y,ab(s.p.z)};++n;}}
   lampAt[design]=n?V{hi.x,sum.y/n,sum.z/n}:V{hi.x,.68f,hi.z*.68f};
  }
  const float cell=step?mx(.36f,(hi.x-lo.x)/14):mx(.13f,(hi.x-lo.x)/60);
@@ -72,6 +72,25 @@ static void farPass(bool shadow){
   DrawElementsInstanced(TRIS,m.count,UINT32,nullptr,m.batch.n);
  }
 }
+// Doors, bumpers and wheels lying about, each with a small mesh of its own.
+static void loosePass(){
+ using namespace Render::GPU;
+ for(int i=0;i<mostLoose;i++){
+  if(!holds(i))continue;auto& m=loose[i];auto& b=Phys::bodies[m.body-1];
+  V p=b.p;Phys::Basis r=b.r;
+  if(!b.asleep&&Phys::blend<1){const float t=Phys::blend;p=b.prev+(b.p-b.prev)*t;r=Phys::rotation(b.oldYaw+(b.yaw-b.oldYaw)*t,b.oldTilt+(b.tilt-b.oldTilt)*t,b.oldPitch+(b.pitch-b.oldPitch)*t);}
+  const V d=p-camera.eye;const float l=dot(d,d);if(l>150.f*150||!inView(d,2.5f,l))continue;
+  if(!m.ready){
+   m.ready=true;const bool first=!m.vao;if(first){GenVertexArrays(1,&m.vao);GenBuffers(1,&m.vertex);GenBuffers(1,&m.index);}
+   BindVertexArray(m.vao);BindBuffer(ARRAY,m.vertex);BufferData(ARRAY,sizeof(Vertex)*m.v.n,m.v.v,0x88e4);
+   if(first){attribute(0,3,56,0);attribute(1,3,56,12);attribute(2,2,56,24);attribute(3,4,56,32);attribute(4,2,56,48);for(int a=0;a<5;a++)VertexAttribDivisor(a,0);
+    BindBuffer(ARRAY,instances);for(int a=0;a<11;a++)attribute(5+a,4,sizeof(Instance),16*a);}
+   BindBuffer(ELEMENTS,m.index);BufferData(ELEMENTS,4*m.ix.n,m.ix.v,0x88e4);
+  }
+  Instance q{p,1,0,float(m.colour&0xffffffu)};q.hits[0].hit=r.x;q.hits[1].hit=r.y;q.hits[2].hit=r.z;q.pad[1]=1;q.pad[2]=m.burnt?-1.31f:-1.25f;
+  BindVertexArray(m.vao);BindBuffer(ARRAY,instances);BufferData(ARRAY,sizeof(Instance),&q,STREAM);DrawElementsInstanced(TRIS,m.ix.n,UINT32,nullptr,1);
+ }
+}
 // Another design in the same slot. What had been cut off it belonged to the
 // vehicle that stood here before.
 static void refit(int slot,int design,U paint){
@@ -79,8 +98,8 @@ static void refit(int slot,int design,U paint){
  auto& shape=MerseyCars::city.cars[slot];
  if(Cars06::slotModel[slot]!=design){
   Cells::prepare(base);Cars06::slotModel[slot]=(unsigned char)design;shape=MerseyCars::tunes[design].shape;shape.kind=slot+Cars06::merseyFirst;
-  shells[type]=shells[base];car.source=Cells::bank[base].source;car.original=Cells::bank[base].original;car.changed=true;
+  shells[type]=shells[base];car.source=Cells::bank[base].source;car.original=Cells::bank[base].original;car.bend=Cells::bank[base].bend;car.changed=true;
  }
- if(car.changed){Cells::restore(car);car.dirty=cars[type].vao!=0;}
+ if(car.changed||Crush::field(type)){const bool cut=car.changed;Cells::restore(car);car.dirty=cut&&cars[type].vao!=0;}
  shape.colour=paint?paint:MerseyCars::tunes[design].shape.colour;
 }

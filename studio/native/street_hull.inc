@@ -36,7 +36,8 @@ static float hullSpan,hullLip;
 static void hitHull(const HullHit& hit,float speed){
  hullZone=hit.zone;hullLocal=hit.local;hullOverhead=hit.overhead;
  hullSpan=hit.span;hullLip=hit.lip;
- motorImpact(hit.contact.point,speed);
+ CarCuts::narrow=hit.contact.car<0&&(hit.contact.flags&(256|1024));
+ motorImpact(hit.contact.point,speed);CarCuts::narrow=false;
  hullZone=-1;hullOverhead=false;hullSpan=hullLip=0;
 }
 static float scoreLintel(const HullHit& hit,V velocity,float closing,float weight){
@@ -144,7 +145,7 @@ struct HullSweep {
  void object(V p,const Phys::Basis& r,V k,Contact hit){
   V ext=r.extent(k);
   if(!Phys::together(p-centre,extent+ext))return;
-  auto& body=Coach::Street::live(Coach::streetType(kind));
+  auto& body=Coach::Street::outline(Coach::streetType(kind));
   V lower=p-ext,upper=p+ext;
   // Reject zones in local space before testing the individual cells.
   V local=to.b.back(p-to.foot),reach=Phys::mag(to.b.back(to.foot-from.foot));
@@ -165,9 +166,12 @@ struct HullSweep {
   }
  }
  void fixed(float step,bool* loose){
+  // A ceiling lining or a carpet met edge on tears; it never holds a vehicle.
+  const bool sheet=!placement&&ploughing();
   query(centre,extent,[&](int row){
    const auto& b=boxes[row];
    if((b.flags&16384)||(b.flags&255u)==8||Terrain::ignore(row)||b.p.y+b.s.y*.5f<=step)return;
+   if(sheet&&b.s.y<.03f&&(b.flags&255u)!=5u)return;
    object(b.p,Phys::flat,b.s*.5f,{{},{},-1,row,b.flags});
   });
   Phys::soilQuery(centre,extent,[&](int row,const Box& b){
@@ -187,6 +191,7 @@ struct HullSweep {
    for(int i=b.first;i>=0;i=Phys::parts[i].next){
     auto& cell=Phys::parts[i];V p=Phys::world(b,cell);
     if(p.y+b.r.extent(cell.h).y<=step)continue;
+    if(sheet&&b.pinned&&cell.h.y<.015f&&(flags&255u)!=5u)continue;
     object(p,b.r,cell.h,{{},{},-1,row,flags});
    }
    return false;
@@ -207,14 +212,15 @@ struct HullSweep {
    float reach=Coach::Street::plan(kind).l+ab(dot(axis,pose.b.x))*t.l+ab(dot(axis,pose.b.z))*t.w;
    if(along*offset<0&&ab(along)>.998f*len(travel)&&ab(offset)>reach-.19f)return;
   }
-  auto& body=Coach::Street::live(Coach::type06(mesh));
+  auto& body=Coach::Street::outline(Coach::type06(mesh));
   Contact hit={{},{},id,-1,65536u|4u};
   for(U mask=body.available&~absent;mask;mask&=mask-1){
    int zone=__builtin_ctz(mask);auto& cells=body.zone[zone];
    for(int j=0;j<cells.n;j++){
     auto& block=cells[j];V half=block.h;
     half.y+=ab(pose.pitch)*half.x+ab(pose.lean)*half.z;
-    object(pose.at(block.p,zone),pose.b,half,hit);
+    const V p=pose.at(block.p,zone);if(!Phys::together(p-centre,extent+pose.b.extent(half)))continue;
+    object(p,pose.b,half,hit);
    }
   }
  }
@@ -245,7 +251,7 @@ static bool streetBlocked(V foot,float yaw,bool placement,bool* loose){
  // broad query against the actual cells so a torn-off bay stays clear.
  auto overlaps=[](V p,V h){return Flight::wreckOverlap(p,h);};
  if(overlaps(scan.centre,scan.extent)){
-  auto& body=Coach::Street::live(Coach::type06(t.mesh));
+  auto& body=Coach::Street::outline(Coach::type06(t.mesh));
   for(U mask=body.available&~scan.missing;mask;mask&=mask-1){
    int zone=__builtin_ctz(mask);auto& cells=body.zone[zone];
    for(int j=0;j<cells.n;j++){

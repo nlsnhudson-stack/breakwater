@@ -894,6 +894,7 @@ void update(float dt,V player){
      enginePlume(a.p,a.dir,velocity,seed.kind,damage,tickPhase+i);
     }
     if(event==Cars06::FireExploded||event==Cars06::FireBurnedOut){
+     if(event==Cars06::FireExploded)Live::CarCuts::buckle(seed.kind,a.p,a.dir,1);
      U mask;
 #ifdef LONDON_BOROUGHS
      if(!streetMode&&LondonTraffic::road(seed.kind))
@@ -1302,7 +1303,7 @@ bool sculpture(Model m,const Seed& src,const State& a,U body){
   m.pitch,float(a.brake),float(a.parked&&!a.committed)};
  instance.bank=m.r.y+(mapMode&&Cars06::bike(k)?8.f:0.f);
  instance.pad[0]=m.damage?float(m.damage->missing):0;
- instance.pad[1]=Coach::bay06(type);instance.pad[2]=streetMode&&Coach::Street::cutAway(type)?-1.f:Coach::belt06(type);
+ instance.pad[1]=Coach::bay06(type);instance.pad[2]=streetMode&&m.damage&&Coach::Street::Crush::field(type)?-2.f-type:streetMode&&Coach::Street::cutAway(type)?-1.f:Coach::belt06(type);
  // Visible interior / engine / chassis core. Drawn when panels are missing
  // (revealed by destruction) and when close, so the cabin reads through
  // shattered glass and in the driving view. It sits inside the shell, so
@@ -1400,7 +1401,7 @@ bool sculpture(Model m,const Seed& src,const State& a,U body){
  for(int w=0;w<4;w++){instance.paths[w]=m.travel?m.travel[w]:streetMode&&a.parked?a.stride:float(a.t);instance.offsets[w]=m.offset?m.offset[w]:0;}
  if(m.damage){
   int n=m.damage->count;if(n>5)n=5;
-  instance.count=float(n+16*int(m.damage->wear*15.f+.5f)+
+  instance.count=float(n+16*(m.damage->exploded?15:int(mn(14.f,m.damage->wear*15.f+.5f)))+
                        256*int(m.damage->fire*15.f+.5f));
   for(int j=0;j<n;j++){
    auto& hit=m.damage->dent[j];auto v=hit.centre;
@@ -1420,7 +1421,7 @@ bool sculpture(Model m,const Seed& src,const State& a,U body){
    instance.turn=a.check;instance.tilt+=m.f.y;
    if(d<108*108)havenDriver(m,k,a.stride);
   }
-  if(mapMode&&d>Coach::Street::farFrom*Coach::Street::farFrom&&!instance.pad[0]&&!Coach::Street::cutAway(Coach::streetType(k)))Coach::Street::distant[d>Coach::Street::farther*Coach::Street::farther][Cars06::model(k)].batch.add(instance);
+  if(mapMode&&d>Coach::Street::farFrom*Coach::Street::farFrom&&!instance.pad[0]&&instance.pad[2]>=0)Coach::Street::distant[d>Coach::Street::farther*Coach::Street::farther][Cars06::model(k)].batch.add(instance);
   else Coach::cars[Coach::Street::drawType(k)].batch[0].add(instance);
   ++Coach::submittedCars;
   return true;

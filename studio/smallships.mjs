@@ -78,7 +78,7 @@ export function trawler({name='Margaret Ann',port='SANDHAVEN',number='SV 214',se
  })
  })
  for(let x=-13;x<13;x+=2){const b=x+2;Y.solid(x,b,-3,x>=-2?E+.8:K+1.1,Math.max(.35,(at(x,1)+at(b-.01,1))/2))}Y.solid(-11.9,-7.4,K+1.1,6.4,2.8);Y.solid(.2,6.2,E,Wh+.3,2.8)
- Y.stop('Working deck',-9,K,-2.2,0).stop('Gutting room',-1.4,K,0,0).stop('Galley',3.4,K,-.6,0).stop('Fish hold',-1.6,T,0,0).stop('Bunks',4.8,F,.1,0).stop('Wheelhouse',4.2,E,0,0)
+ Y.stop('Working deck',-9,K,-2.2,0).stop('Gutting room',-1.4,K,0,0).stop('Galley',3.4,K,-.6,0).stop('Fish hold',-1.6,T,0,0).stop('Bunks',4.8,F,.1,0).stop('Wheelhouse',3.65,E,0,0)
  return Y.finish()
 }
 

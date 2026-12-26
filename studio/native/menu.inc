@@ -631,7 +631,7 @@ void panel(){
   };
   button(FUN_CAR_T,x,y+113,w,76,"");
   text(x+18,y+144,"Fun Car Mode",24,paper);
-  text(x+18,y+171,"Harder hits in forward and reverse, less damage to your car and the same top speed.",19,pale,BODY,0,w-152);
+  text(x+18,y+171,"Your car crumples like any other but keeps going: drive it through walls.",19,pale,BODY,0,w-152);
   state(x+w-18,y+151,funCarMode);
   text(x,y+228,"TIME & WEATHER",18,peach,MONO);
   int third=(column-16)/3;

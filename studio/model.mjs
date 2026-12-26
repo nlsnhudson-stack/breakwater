@@ -36,6 +36,7 @@ export function check(d){
  if(b.surface!==undefined)validateSurface(b)
  if(b.skin!==undefined&&!skins[b.skin])throw Error('Invalid built-in finish')
  if(b.coat!==undefined&&!(Number.isInteger(b.coat)&&b.coat>=0&&b.coat<13)||b.n!==undefined&&!vector(b.n))throw Error('Invalid vehicle finish '+b.id)
+ if(b.c!==undefined&&!(Array.isArray(b.c)&&b.c.length===24&&b.c.every(v=>Number.isInteger(v)&&Math.abs(v)<32768)&&Array.isArray(b.cn)&&b.cn.length===24&&b.cn.every(v=>Number.isInteger(v)&&Math.abs(v)<128)))throw Error('Invalid vehicle corners '+b.id)
  ids.add(b.id)
  }
  return d
@@ -151,7 +152,7 @@ export function transact(src,commands){
  const seen=new Set(),bad=new Set()
  for(const b of rows){
  if(!b.id.startsWith('u'))continue
- const k=JSON.stringify([b.p,b.s,b.mat,b.color,b.part,b.owner,b.key,b.instance,b.zone,b.coat,b.n,b.tag,b.rake,b.taper,b.floor,b.finish,b.surface,b.skin])
+ const k=JSON.stringify([b.p,b.s,b.mat,b.color,b.part,b.owner,b.key,b.instance,b.zone,b.coat,b.n,b.tag,b.c,b.rake,b.taper,b.floor,b.finish,b.surface,b.skin])
  if(seen.has(k))bad.add(b);else seen.add(k)
  }
  d.blocks=d.blocks.filter(b=>!bad.has(b));last=rows.filter(b=>!bad.has(b)).map(b=>b.id);continue

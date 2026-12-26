@@ -471,7 +471,7 @@ static bool commit(const Request& w,Leaf* src,int n,Impact& a){
  }
  // A bumper at town speed is not a bomb. What it breaks comes apart in a few
  // large pieces, with little dust; the faster it goes the more it shatters.
- const float gentle=mapMode&&a.mode==5?1-clamp((len(a.v)-10)*.045f,0,1):0;
+ const float gentle=mapMode&&a.mode==5?1-clamp((len(a.v)-13)*.017f,0,.45f):0;
  target*=1+1.35f*gentle;
  // On large contacts more splinters travel together, retaining independent
  // shape records. Successive contacts can still reach each physical part.
@@ -488,6 +488,9 @@ static bool commit(const Request& w,Leaf* src,int n,Impact& a){
     auto& b=bodies[w.rigid];b.first=parts.add({leaf.p,leaf.h,row,b.first});
    }
   }else{
+   // Rounding can leave a skin a few millimetres thick on a wall or a joist. It
+   // holds nothing up, too thin to be cut again, yet it would stop a bus.
+   if(mapMode&&mn(leaf.h.x,mn(leaf.h.y,leaf.h.z))<.006f&&mn(boxes[row].s.x,mn(boxes[row].s.y,boxes[row].s.z))>.04f)continue;
    int id=insertSingle(row,leaf.p,leaf.h,true,reuse);
    if(a.mode!=1)traceEdge(bodies[id].first,src,n,j,a.details);
   }

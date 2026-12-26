@@ -363,6 +363,8 @@ static void split(int row,V p,V h,int slot){
   }
  }
  if(!any)return;
+ // A skin a few millimetres thick left standing where the rest fell goes with it.
+ if(mapMode)for(int i=0;i<strips.n;i++)if(mn(strips[i].h.x,mn(strips[i].h.y,strips[i].h.z))<.006f&&2*mn(h.x,mn(h.y,h.z))>.04f)strips[i].fall=true;
  ragged(row);
  if(slot<0){dropSupport06(-2-row);anchored[row]=0;}
  else anchored[row]=mx(0,anchored[row]-8*volume(h));

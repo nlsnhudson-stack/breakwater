@@ -65,7 +65,7 @@ test('a changed vehicle is handed to the engine and an unchanged one is not',()=
  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'bw-')),f=i=>dir+'/map-vehicle-'+i+'.dat'
  fs.writeFileSync(f(3),'old');fs.writeFileSync(f(40),'old');placeVehicles(dir,[8]);const d=fs.readFileSync(dir+'/map-cars.bin');assert.equal(d.readUInt32LE(8),7,'the one that changed and the six carriages');assert.equal(d.readInt32LE(16),8);assert.ok(!fs.existsSync(f(40)))
  for(let i=0;i<28;i++)assert.ok(fs.readFileSync(f(i)).equals(fs.readFileSync('assets/car-'+i+'.dat')),'the standard shape is always there')
- assert.equal(fs.statSync(f(8)).size%60,0);fs.rmSync(dir,{recursive:true})
+ assert.equal((fs.statSync(f(8)).size-8)%136,0);fs.rmSync(dir,{recursive:true})
 })
 test('the test drive street works for every vehicle',()=>{
  for(let d=0;d<28;d++){const m=M.testDrive(d);assert.equal(m.cars[0].design,d);M.checkMap(m)}
@@ -106,7 +106,7 @@ test('wheel arches clear the body and keep the rest',()=>{
 })
 test('the standard shapes are what the shaper makes, and stay within a vehicle',()=>{
  for(let i=0;i<28;i++){const d=openFleet(20+i,true),raw=fs.readFileSync('assets/car-'+i+'.dat');assert.ok(packFleet(F.shapeVehicle(d)).out.equals(raw),d.name+': run node studio.mjs vehicles')
-  assert.ok(d.blocks.length<3600,d.name);for(const z of i>=25?[20,22]:[20,21,22,23])assert.ok(d.blocks.some(b=>b.zone===z),d.name+' wheel '+z);assert.ok(Math.min(...d.blocks.map(b=>b.p[1]-b.s[1]/2))>-.03,d.name+' stands on the road')}
+  assert.ok(d.blocks.length<7600,d.name);for(const z of i>=25?[20,22]:[20,21,22,23])assert.ok(d.blocks.some(b=>b.zone===z),d.name+' wheel '+z);assert.ok(Math.min(...d.blocks.map(b=>b.p[1]-b.s[1]/2))>-.03,d.name+' stands on the road')}
 })
 test('a new body keeps the wheels, the driver and blocks added by hand in place',()=>{
  let d=drive(openFleet(20,true),{size:.8,sizeBack:.8,rise:.1});d=transact(d,[{op:'add',p:[0,2,0],s:[.3,.2,.5],color:'#ff0000',mat:4,part:'Flag'}]).doc
@@ -120,7 +120,7 @@ test('a new body keeps the wheels, the driver and blocks added by hand in place'
 })
 test('blocks can be added to a map vehicle and join the nearest part',()=>{
  const d=openFleet(20,true),out=transact(d,[{op:'add',p:[1.4,1.05,0],s:[.3,.2,.5],color:'#ff0000',mat:4,part:'Scoop'}]).doc,raw=packFleet(out).out
- assert.equal(raw.length,60*(d.blocks.length+1));assert.equal(raw.readInt32LE(60*d.blocks.length+44),8,'a scoop on the bonnet leaves with the bonnet')
+ assert.equal(raw.length,136*(d.blocks.length+1)+8);assert.equal(raw.readInt32LE(60*d.blocks.length+44),8,'a scoop on the bonnet leaves with the bonnet')
 })
 test('springs, bounce, lean and drift reach the engine',()=>{
  const d=openFleet(20,true),ride=d=>{const b=V.driveRecord(d,openFleet(20,true));assert.equal(b.length,144);return [0,1,2,3].map(k=>+b.readFloatLE(128+4*k).toFixed(3))}

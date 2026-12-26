@@ -82,14 +82,17 @@ export function openFleet(i,original=false,first=false){
  if(i>=mapVehicle&&!original&&fs.existsSync(shelf+fleet[i].label+'.json'))return check(JSON.parse(fs.readFileSync(shelf+fleet[i].label+'.json','utf8')))
  const m=fleet[i],fine=m.fine&&!first,data=fs.readFileSync('assets/'+(fine?m.fine:m.file)+'.dat'),d=project(m.label),stride=m.car?60:32
  if(fine)d.look=2
+ // Shaped corners follow the blocks: see packFleet.
+ const shaped=m.car&&data.length>8&&data.readUInt32LE(data.length-4)===0x444e4542?data.readUInt32LE(data.length-8):0,end=shaped?60*shaped:data.length
  d.slot=i;d.origin=[0,0,0]
- for(let j=0;j<data.length;j+=stride){
+ for(let j=0;j<end;j+=stride){
  let p=xyz(k=>data.readFloatLE(j+4*k)),s=xyz(k=>data.readFloatLE(j+12+4*k)*(m.car?2:1)),v=data.readUInt32LE(j+(m.car?52:24)),mat=m.car?((v>>>24)&15):data[j+28]
  let color='#'+(v&0xffffff).toString(16).padStart(6,'0')
  const zone=m.car?data[j+44]:0
  let part=m.car?zones[zone]:'Y '+(Math.floor(p[1]/3)*3)+' m / '+materials[mat]
  const b={id:(fine?'c':'f')+j/stride,p,s,part,color,mat,zone,rake:m.car?data.readFloatLE(j+40):0}
- if(fine){b.coat=data.readInt32LE(j+48);if(data[j+55]&128)b.tag=1;const n=xyz(k=>data.readFloatLE(j+24+4*k));if(zone<20&&n.some(v=>v))b.n=n}
+ if(fine){b.coat=data.readInt32LE(j+48);if(data[j+55]&128)b.tag=1;const n=xyz(k=>data.readFloatLE(j+24+4*k));if(zone<20&&n.some(v=>v))b.n=n
+ const o=end+j/stride*76,kind=shaped?data[o+72]:0;if(kind){b.c=[...Array(24)].map((_,k)=>data.readInt16LE(o+2*k));b.cn=[...Array(24)].map((_,k)=>data.readInt8(o+48+k));if(kind===2)b.loose=1;if(data[o+73])b.skip=data[o+73]}}
  d.blocks.push(b)
  }
  return check(d)
@@ -142,6 +145,12 @@ export function packFleet(d){
  else if(out[o+48]===8||from===-1&&(b.coat===undefined||b.coat===8))out.writeInt32LE(3,o+48)
  }else{out.writeUInt32LE(c+out[o+27]*16777216,o+24);out[o+28]=b.mat;if(d.ship&&b.shell)out[o+29]|=8}
  })
+ // How each block's corners are shaped, for the engine (Bend in street_cells.inc).
+ if(m.map&&d.blocks.some(b=>b.c)){
+ const n=d.blocks.length,more=Buffer.alloc(76*n+8);more.writeUInt32LE(n,76*n);more.writeUInt32LE(0x444e4542,76*n+4)
+ d.blocks.forEach((b,i)=>{if(!b.c)return;const o=76*i;b.c.forEach((v,k)=>more.writeInt16LE(v,o+2*k));b.cn.forEach((v,k)=>more.writeInt8(v,o+48+k));more[o+72]=b.loose?2:1;more[o+73]=b.skip??0})
+ return {out:Buffer.concat([out,more]),filename:'vehicle.dat',options:''}
+ }
  return {out,filename:m.car?'vehicle.dat':'vessel.dat',options:m.map?'':m.car?' --studio-car='+cars[d.slot]+' --studio-slot='+d.slot:' --studio-ship='+(d.slot-8)}
 }
 

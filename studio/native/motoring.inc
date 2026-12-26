@@ -538,6 +538,7 @@ V motorDrive(float dt,float throttle,float side,bool boost,bool parking){
    puff({p-f*Actors::halfLength(t.mesh)*.82f+V{0,.16f,0},.13f,0x191b12,
          PuffVisualOnly|4u,f*user.v*.25f});
   if(event==Cars06::FireExploded||event==Cars06::FireBurnedOut){
+   if(event==Cars06::FireExploded)CarCuts::buckle(t.mesh,p,f,1);
    U mask=event==Cars06::FireExploded?Actors::explode06(state.panel,t.mesh)
                                       :Actors::burnOut06(state.panel,t.mesh);
    if(streetMode)release06(p,f,event==Cars06::FireExploded?17.f:3.f,t.mesh,mask,t.rgb);
@@ -1177,7 +1178,7 @@ void motorBody(int choice,V ground,float yaw,DriveState* d){
    inst.pad[0]=float(panel.missing);inst.crumple=Cars06::packCrumple(panel.crumple);
    for(int i=0;i<4;i++){inst.paths[i]=a.travel[i];inst.offsets[i]=a.offset[i];}
    int n=panel.count<5?panel.count:5;
-   inst.count=float(n+16*int(panel.wear*15.f+.5f)+256*int(panel.fire*15.f+.5f));
+   inst.count=float(n+16*(panel.exploded?15:int(mn(14.f,panel.wear*15.f+.5f)))+256*int(panel.fire*15.f+.5f));
    for(int i=0;i<n;i++){
     auto& hit=panel.dent[i];V q=hit.centre;
     inst.hits[i]={{q.z,q.y,-q.x},hit.radius};

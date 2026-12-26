@@ -45,7 +45,7 @@ void main(){
 #endif
  // A knock throws a few bits and that is all. Brick and stone give a short puff.
  bool crisp=(ink.y&2097152u)!=0u;
- if(crisp){flecks=int(3.+11.*power);if(j<2&&(j==1||(kind!=0u&&kind!=3u))){gl_Position=vec4(2.,2.,2.,1.);return;}}
+ if(crisp){flecks=int(3.+3.5*power);if(j<2&&(j==1||(kind!=0u&&kind!=3u))){gl_Position=vec4(2.,2.,2.,1.);return;}}
  if(!cloud&&!soot&&j>=2&&j>flecks){gl_Position=vec4(2.,2.,2.,1.);return;}
  soft=vec4(0.);
  style=j<2?0:((kind==4u||kind==5u)?2:1);
@@ -259,6 +259,7 @@ void main(){
   if(kind==8u)p.xz+=vec2(sin(5.*t+theta),cos(6.*t+theta))*t*.38;
   p.y+=.036+lift;
   float size=(.025+.115*power)*(.28+.8*a)*(j>12?.53:1.);
+  if(crisp){size=min(size,.045);base=mix(base,vec3(dot(base,vec3(.33))),.45);}
   if(paper){
    p=event.xyz+dir*(.45+1.6*power)*(1.-exp(-2.3*t))+breeze*.59*t;
    p.y+=.08+power*t*(3.75-1.83*t)+.18*sin(t*8.+theta);

@@ -10,7 +10,8 @@ static V sideOf(V f){return {-f.z,0,f.x};}
 // On a Studio map a vehicle goes through what it hits. It pays for what it
 // breaks with some of its speed, and while the engine pulls it keeps at least
 // a crawl. Heavy vehicles crawl faster. Bell Street keeps its own handling.
-static float crawl(float weight){return clamp(2.4f+.62f*__builtin_sqrtf(weight),3.f,6.2f);}
+// Fun Car Mode is built for this: it charges on at a good road speed.
+static float crawl(float weight){const float v=clamp(2.4f+.62f*__builtin_sqrtf(weight),3.f,6.2f);return funCarMode?v*1.7f:v;}
 // A parked actor has no route or dwell clock. Keep longitudinal, lateral
 // and spin velocities in its existing snapshot, including during a save.
 static V parkedVelocity(const Actors::State& a){return a.dir*a.speed+sideOf(a.dir)*a.cruise;}
@@ -182,6 +183,7 @@ static bool streetDriveStep(V& dx,float dt){
      // feels it more than a bus. No single hit takes more than about a quarter.
      float cost=(.8f+1.7f*work+1.6f*posts)/__builtin_sqrtf(weight);
      cost=mn(cost,impact*(light?.07f:clamp(.44f/__builtin_sqrtf(weight),.09f,.27f)));
+     if(funCarMode)cost*=.45f;
      float speed=mx(impact-cost,mn(impact,least));
      V next=slide+n*speed;
      float hurt=(light?.45f:1.5f)*impact;
