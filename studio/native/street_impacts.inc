@@ -103,6 +103,13 @@ static void contact(Signal s){
   previous.wait=13+int(9*body);previous.peak=normal;
   ++accepted[StreetContact];
   float punch=clamp(body+.055f,0,1);
+  if(mapMode&&!pane&&!yielding&&normal>5){
+   float crush=clamp((normal-5)*.085f,0,1);
+   Sound material=post||vehicle?CrushMetal:m==3?CrushBrick:CrushConcrete;
+   play(material,s.p,1.42f*strength*crush,0,.96f+.09f*(tune-1),true);
+   punch*=1-.61f*crush;
+   strength*=1-.46f*crush;
+  }
   play(Fender,s.p,(.24f+1.13f*strength)*(1-.84f*strength)*(pane?.35f:1.f),0,tune,true);
   if(normal>2.24f)play(Chassis,s.p,(post||yielding?.91f:1.32f)*punch,.003f,tune,true);
   float fold=clamp((normal-4.45f)/14.f,0,1);

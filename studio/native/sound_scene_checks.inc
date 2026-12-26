@@ -11,7 +11,8 @@ static void all(){
   {"panic",{2641,1.7f,-2580},{2650,1,-2612},-2,false,0},{"panic-street",{-262,1.7f,58},{-230,2,71},-2,false,0},{"panic-quiet",{2641,1.7f,-2580},{2650,1,-2612},-2,false,0},{"siren",{-262,1.7f,58},{-230,2,71},0,false,0},{"materials",{-262,1.7f,58},{-230,2,71},0,false,0},
   {"footsteps",{0,2,0},{0,2,-8},0,false,0},{"crash-surfaces",{0,2,0},{0,2,-8},0,false,0},
   {"flight-wind",{0,2,0},{0,2,-8},0,false,0},{"motors",{0,2,0},{0,2,-8},0,false,0},
-  {"quay-rail",{0,2,0},{0,2,-8},0,false,0}};
+  {"quay-rail",{0,2,0},{0,2,-8},0,false,0},{"coast-fire",{0,2,0},{0,2,-8},0,false,0},
+  {"window",{0,2,0},{0,2,-8},0,false,0},{"shelter",{0,2,0},{0,2,-8},0,false,0}};
  for(int i=0;i<int(sizeof takes/sizeof *takes);i++){
   if(only>=0&&only!=i)continue;auto& t=takes[i];clearWorld();visitStreet();consume();Render::weather=t.light;const bool panic=t.model==-2;const int ticks=i==15?960:i>=15?720:panic?720:i==6?660:420;const V eye=streetOrigin+t.p,to=streetOrigin+t.to;
   if(t.model>0){Flight::launch06(0,t.model,false);auto& a=Flight::plane;a.p=eye;a.v=norm(to-eye)*130;a.throttle=.9f;a.rpm=.9f;a.cockpit=t.inside;}else{user.mode=0;V e=eye;const float g=floorY(e+V{0,6,0},14);if(g>-900)e.y=g+1.7f;user.eye=e;const V f=norm(to-eye);user.yaw=atan2f(-f.z,f.x);user.pitch=0;if(t.model==-1){check(WorldTraffic::bring(0),"Room for a car");StreetMotor::board(0);}}
@@ -49,6 +50,9 @@ static void all(){
      Audio::streetTyres(clamp((n-15)*.22f,0,31),n>145?5.f:0.f,n>15&&n<143?.91f:0,0,1.4f,
        {false,false,k/180==1,false,false,k/180==2,k/180==3});
     }
+    if(i==20){s.sea=.93f;s.wind=.53f;s.leaves=.52f;s.flame=clamp((k-275)*.015f,0,1);s.firePan=.79f;}
+    if(i==21){s.jets[0]={1,2,.68f,163,1,.77f,0,0,1};Audio::wind06(k>=130&&k<540?.86f:0,k<360?-.89f:.89f);}
+    if(i==22){s.rain=k<320?1:0;s.roof=k>=320?.8f:0;s.roomTone=k>=320?1:0;s.muffle=k>=320?.7f:0;s.city=.53f;}
     if(i==19){
      if(k<360)Audio::marine(8,.86f,750,0,0,.8f,-.4f,1);
      else s.trains[0]={1001,0,mx(0,22-(k-360)*.063f),0,0,.62f,.32f,9,1};
@@ -61,6 +65,10 @@ static void all(){
    if(Audio::Mixer::World3::blastCount<2||!arrived)++bad;
   }
   if(i==16&&(Audio::Mixer::accepted[Audio::StreetContact]!=8||Audio::Mixer::StreetImpact::acceptedGlass!=1||!Audio::Mixer::Rubble::started[Audio::Mixer::Rubble::Brush]))++bad;
+  if(i==16){
+   using namespace Audio::Mixer::Rubble;
+   if(!started[CrushBrick]||!started[CrushMetal]||!started[CrushConcrete])++bad;
+  }
   if(i==14&&(!Audio::Mixer::Rubble::slams||!Audio::Mixer::accepted[Audio::Tinkle]))++bad;
   {static int16_t spare[2*Audio::Mixer::N];const double t0=now();for(int k=0;k<100;k++){
    // Keep snapshots fresh while benchmarking a sustained scene.

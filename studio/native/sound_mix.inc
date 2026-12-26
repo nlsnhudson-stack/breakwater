@@ -22,6 +22,7 @@ static void mix(int16_t* target){
   const float to=clamp((indoors-.3f)*8,0,1)*(1-clamp(scene.panic*3,0,1));for(int i=0;i<N;i++){hush(within,to,.0003f);x[i]+=(1-within)*hl[i];y[i]+=(1-within)*hr[i];m[i]+=within*hl[i];q[i]+=within*hr[i];}} // company indoors, or a crowd in the street
  air.fill(x,y,scene);
  for(int at=0;at<N;at+=32){hush(muffle,indoors,.03f);const float g=gOf(17000*(1-muffle)*(1-muffle)+620),v=1-.55f*muffle;for(int i=at;i<at+32;i++){muffL.run(x[i],g,1.41f);muffR.run(y[i],g,1.41f);m[i]+=v*muffL.lp;q[i]+=v*muffR.lp;}}
+ air.interior(m,q,scene);
  // What the player is in.
  jets[0].fill(scene.jets[0],m,q);
  drivetrain.fill(m,q);

@@ -8,7 +8,7 @@ enum TapKind {TapStone,TapSoft,TapWood,TapMetal,TapWater,TapLatch,TapHinge,TapTy
 struct Scene {
  Audible jets[4],cars[8],trains[2];Tap taps[12];int tapN;Call calls[3];
  float city,leaves,sea,wind,rain,roof,birds,gulls,murmur,panic,night; // how much of each is about
- float size,decay,wet,muffle,volume,wallL,wallR;                                  // the place, and what stands between
+ float size,decay,wet,muffle,volume,wallL,wallR,flame,firePan,roomTone;                                  // the place, and what stands between
 };
 static Scene requestedScene,scene;
 namespace World3 {
@@ -24,36 +24,54 @@ struct Far { // distance takes the treble first
 };
 struct JetVoice {
  Jet jet;Far far;Audible now;
+ BedAudio::Layer turbine,cabin,slip,gearRush;
  void fill(const Audible& want,float* l,float* r){
   if(want.id!=now.id){if(jet.lvl>.0015f&&now.id){now.gain=0;}else{jet={};now=want;}}else now=want;
   if(!now.id||(!now.gain&&jet.lvl<.0002f)){jet.lvl=0;return;}
-  static float x[N],y[N];memset(x,0,sizeof x);memset(y,0,sizeof y);jet.fill(x,y,now.type,now.p1,now.p2,now.inside,now.gain,now.pitch,N,now.id,now.gear,now.slip,now.aspect);far.add(x,y,l,r,now.pan,now.dist,N);
+  static float x[N],y[N];memset(x,0,sizeof x);memset(y,0,sizeof y);jet.fill(x,y,now.type,now.p1,now.p2,now.inside,now.gain,now.pitch,N,now.id,now.gear,now.slip,now.aspect);
+  float p=clamp(jet.n1,0,1.1f),q=jet.air*jet.air,level=jet.lvl,in=jet.in;
+  for(int i=0;i<N;i++){x[i]*=.63f;y[i]*=.63f;}
+  turbine.fill(x,y,BedAudio::Turbine,level*p*p*(.52f-.38f*in)*(1+.33f*jet.aspect),
+    (.54f+.55f*p)*jet.note*(now.type==5?1.17f:now.type==7?.83f:1),.23f);
+  if(now.id<=2){
+   cabin.fill(x,y,BedAudio::Cab,level*in*(.29f*p+.15f*q),.74f+.28f*p,.52f);
+   float flutter=clamp(1+jet.gust*5,.64f,1.42f);
+   slip.fill(x,y,BedAudio::Slip,level*q*flutter*(.29f-.18f*in),.63f+.39f*jet.air,.71f,jet.side*.63f);
+   gearRush.fill(x,y,BedAudio::Gust,level*q*jet.gear*.19f,.84f+.74f*jet.air,.64f);
+  }
+  far.add(x,y,l,r,now.pan,now.dist,N);
  }
 };
 // The two tones of a siren, one long and one quick, from a small horn on a roof.
 struct Siren {
- Turn cry,sway;Svf box;float lvl,quick,hz;
+ BedAudio::Loop wail,yelp;float lvl,quick,rate;
  void fill(float* x,float* y,float gain,float fast,float pitch,float size){
-  if(!hz)hz=700;
-  for(int at=0;at<N;at+=16){hush(quick,fast,.004f);const float beat=quick>.5f?3.4f:.235f;sway.p+=beat*16/SR;sway.p-=int(sway.p);const float u=quick>.5f?1-sway.p:sway.p<.62f?sway.p/.62f:(1-sway.p)/.38f;hush(hz,(590+930*u*(2-u))*size,quick>.5f?.12f:.03f);const float g=gOf(1750);
-   for(int i=at;i<at+16;i++){hush(lvl,gain,.0004f);box.run(horn.at(cry.step(hz*pitch)),g,.9f);const float s=lvl*(.9f*box.bp+.18f*box.lp);x[i]+=s;y[i]+=s;}}
+  if(!rate)rate=pitch*size;
+  for(int i=0;i<N;i++){
+   hush(rate,pitch*size,.001f);hush(quick,fast,.00048f);hush(lvl,gain,.0004f);
+   float a=wail.next(BedAudio::Wail,rate),b=yelp.next(BedAudio::Yelp,rate);
+   float signal=1.48f*lvl*(a+(b-a)*quick);
+   x[i]+=signal;y[i]+=signal;
+  }
  }
 };
 struct Traffic {
- Siren siren;Motor motor;Far far;Noise n;Svf tread,hiss;Audible now;float roll;
+ BedAudio::Loop drive;Siren siren;Motor motor;Far far;Noise n;Svf tread,hiss;Audible now;float roll;
  void fill(const Audible& want,float* l,float* r){
-  if(want.id!=now.id){if((motor.lvl>.0015f||siren.lvl>.0015f)&&now.id)now.gain=0;else{*this={};now=want;motor.rpm=900;motor.n.s=U(want.id)*2654435761u|1u;motor.cyc.p=(want.id%31)/31.f;}}else now=want;
+  if(want.id!=now.id){if((motor.lvl>.0015f||siren.lvl>.0015f)&&now.id)now.gain=0;else{*this={};now=want;drive.pos=float((U(want.id)*7919u)%101003);motor.rpm=900;motor.n.s=U(want.id)*2654435761u|1u;motor.cyc.p=(want.id%31)/31.f;}}else now=want;
   if(!now.id||(!now.gain&&motor.lvl<.0002f&&siren.lvl<.0002f)){motor.lvl=siren.lvl=0;return;}
   static float x[N],y[N];memset(x,0,sizeof x);memset(y,0,sizeof y);
   if(now.type==2){siren.fill(x,y,now.gain*.30f,now.p1,now.pitch,now.p2);far.add(x,y,l,r,now.pan,now.dist*.35f,N);return;}
   const bool heavy=now.type;const float v=now.p1,top=heavy?6.f:8.5f;float gear=v;while(gear>top*1.3f)gear-=top*.8f; // up through the box
   const float rpm=(heavy?620.f:880.f)+gear/top*(heavy?1050.f:1900.f);motor.fill(x,y,rpm*now.pitch,now.p2,now.gain*(heavy?.23f:.103f),heavy?84.f:140.f+(now.id%7)*9,N);
   const float g=gOf(760+v*24),h=gOf(2900),loud=now.gain*mn(1,v*v*.0045f);if(!n.s)n.s=0x1d872b41u^U(now.id)*7919;
-  for(int i=0;i<N;i++){hush(roll,loud,.0008f);tread.run(n.pink(),g,1.2f);hiss.run(n.white(),h,1.1f);const float s=roll*(.37f*tread.bp+.031f*hiss.bp);x[i]+=s;y[i]+=s;}
+  for(int i=0;i<N;i++){hush(roll,loud,.0008f);tread.run(n.pink(),g,1.2f);hiss.run(n.white(),h,1.1f);const float s=roll*(.31f*tread.bp+.03f*hiss.bp)+motor.lvl*.61f*
+    drive.next(heavy?BedAudio::Diesel:BedAudio::Drive,.57f+motor.rpm*.00023f);x[i]+=s;y[i]+=s;}
   far.add(x,y,l,r,now.pan,now.dist*.6f,N);
  }
 };
 struct Train {
+ BedAudio::Loop track;
  Noise n;Svf roll,sing,body;Turn whine,whineB,squealA;Far far;Audible now;float lvl,way,speed,knock,screech,joint;int beat;
  void fill(const Audible& want,float* l,float* r){
   if(want.id!=now.id){if(lvl>.0015f&&now.id)now.gain=0;else{*this={};now=want;}}else now=want;
@@ -67,15 +85,21 @@ struct Train {
     knock*=.9991f;hush(joint,knock,.033f);const float w=n.pink(),e=n.white();roll.run(w,g,1.f);sing.run(e,k,.35f);body.run(w*joint*joint*1.65f,b,.5f);
     const float power=clamp(v*.2f,0,1)*clamp((30-v)*.06f,.25f,1);const float tone=.030f*power*(sine.at(whine.step(hz))+.5f*sine.at(whineB.step(hz*2.02f)));
     hush(screech,brake,.0002f);const float cry=screech*.016f*sine.at(squealA.step(2320+260*sing.bp*4));
-    const float s=lvl*(loud*(.52f*roll.bp+.055f*sing.bp)+1.09f*body.bp+.032f*joint*roll.hp+.059f*joint*sing.bp+tone+cry);x[i]=y[i]=s;}
+    const float s=lvl*(.34f*clamp(v*.12f,0,1)*track.next(BedAudio::Rail,clamp(.38f+.032f*v,.36f,1.55f)*now.pitch)+loud*(.52f*roll.bp+.055f*sing.bp)+1.09f*body.bp+.032f*joint*roll.hp+.059f*joint*sing.bp+tone+cry);x[i]=y[i]=s;}
   }
   far.add(x,y,l,r,now.pan,now.dist*.7f,N);
  }
 };
 // A shoe, a latch, a tyre: two quick knocks shaped by what was struck.
 struct Knock {
- Noise n;Svf a,b,sole,grain;Turn low;int t;Tap tap;float p,q,heelTime,soleLevel;bool on;
- void start(const Tap& v,U seed){*this={};tap=v;n.s=seed|1u;heelTime=.086f+.022f*n.white();soleLevel=.85f+.25f*n.white();pans(v.pan,p,q);on=true;}
+ Noise n;Svf a,b,sole,grain;Turn low;int stepId;int t;Tap tap;float p,q,heelTime,soleLevel;bool on;
+ void start(const Tap& v,U seed){*this={};tap=v;n.s=seed|1u;
+  int base=v.kind==TapSoft?BedAudio::Grass0:v.kind==TapWood?BedAudio::Deck0:
+   v.kind==TapMetal?BedAudio::Steel0:v.kind==TapWater?BedAudio::Wet0:BedAudio::Pave0;
+  static int previous[tapKinds];
+  int variant=int((seed>>9)%6);if(variant==previous[v.kind])variant=(variant+1)%6;
+  previous[v.kind]=variant;stepId=base+variant;
+  heelTime=.086f+.022f*n.white();soleLevel=.85f+.25f*n.white();pans(v.pan,p,q);on=true;}
  static float puffed(float s,float up,float fall){return s<0?0:s<up?s/up:powf(2.718f,-(s-up)/fall);}
  void fill(float* l,float* r){
   if(tap.kind<=TapWater||tap.kind>=TapBrick){
@@ -101,6 +125,9 @@ struct Knock {
      grain.run(chip>.986f?w*rub:0,k,.16f);
      float y=tap.gain*(1.36f*a.bp*__builtin_sqrtf(v.damp)+.52f*b.bp+
        v.grit*1.7f*grain.bp+v.heel*(2*sole.bp+.62f*press*sine.at(low.step((82+65*hit)*tone))));
+     float pos=t*(2.f/3)*tone;
+     float shoe=pos<BedAudio::entries[stepId].frames?BedAudio::read(stepId,pos):0;
+     y=y*(tap.kind==TapGlass?.69f:.36f)+tap.gain*shoe*(tap.kind==TapGlass?.32f:.81f);
      l[i]+=1.41f*p*y;r[i]+=1.41f*q*y;
     }
    }
@@ -220,6 +247,11 @@ struct Echo { // a voice in a street comes back off the fronts opposite
  void fill(float* l,float* r,float wet){const float g=gOf(2300);for(int i=0;i<N;i++){hush(much,mn(.34f,wet*2.4f),.0002f);held[at&4095]=l[i]+r[i];a.run(held[(at-1390)&4095],g,1.41f);b.run(held[(at-2570)&4095],g,1.41f);++at;l[i]+=much*(.62f*a.lp+.18f*b.lp);r[i]+=much*(.12f*a.lp+.48f*b.lp);}}
 };
 struct Air { // wind, leaves, sea, rain and the hum of a town
+ BedAudio::Layer breeze,trees,coast,street,rain,roof,room,fire;
+ void interior(float* l,float* r,const Scene& s){
+  room.fill(l,r,BedAudio::Hum,.045f*s.roomTone,.94f,.36f);
+  roof.fill(l,r,BedAudio::Roof,.26f*s.roof,.91f,.78f);
+ }
  Noise a,b;Svf windL,windR,leafL,leafR,humL,humR,washL,washR,seaL,seaR,rainL,rainR,dropA,dropB,roofL,roofR;
  float gust,gustB,wave,waveB,w,le,ci,se,ra,ro,drop,dropPan,dropHz;
  void fill(float* l,float* r,const Scene& s){
@@ -235,9 +267,16 @@ struct Air { // wind, leaves, sea, rain and the hum of a town
     float L=.23f*w*g*windL.bp+.021f*le*g*leafL.bp+ci*(.050f*humL.bp+.026f*washL.bp)+.19f*se*sa*(.5f*seaL.lp+.6f*seaL.bp),R=.23f*w*h*windR.bp+.021f*le*h*leafR.bp+ci*(.050f*humR.bp+.026f*washR.bp)+.19f*se*sb*(.5f*seaR.lp+.6f*seaR.bp);
     if(ra+ro>.001f){rainL.run(u,kr,1.3f);rainR.run(v,kr,1.3f);roofL.run(x,ko,1.1f);roofR.run(y,ko,1.1f);if(a.white()>.9993f){drop=.55f+.45f*b.white();dropPan=b.white();}drop*=.990f;dropA.run(u*drop,kd,.3f);dropB.run(v*drop,kd,.3f);
      L+=ra*.050f*rainL.bp+ro*.17f*roofL.bp+(ra+ro)*.10f*(1-dropPan)*dropA.bp;R+=ra*.050f*rainR.bp+ro*.17f*roofR.bp+(ra+ro)*.10f*(1+dropPan)*dropB.bp;}
-    l[i]+=L;r[i]+=R;}
+    l[i]+=.49f*L;r[i]+=.49f*R;}
    if(drop<.02f)dropHz=1500+2600*(.5f+.5f*a.white());
   }
+  float strength=clamp(1+gust*7,.62f,1.55f);
+  breeze.fill(l,r,BedAudio::Gust,.18f*w*strength,.68f+.49f*w,.73f);
+  trees.fill(l,r,BedAudio::Leaf,.19f*le*strength,.84f+.25f*w,.79f);
+  coast.fill(l,r,BedAudio::Surf,.17f*se,.9f+.12f*w,.62f);
+  street.fill(l,r,BedAudio::Town,.079f*ci,.98f,.54f);
+  rain.fill(l,r,BedAudio::Rain,.125f*ra+.054f*ro,.96f,.81f);
+  fire.fill(l,r,BedAudio::Flame,s.flame*.89f,.88f+.13f*s.flame,.21f,s.firePan);
  }
 };
 // Read both old and new taps during a block to avoid jumping a delay head.
@@ -266,6 +305,7 @@ static FacadePair facades;
 static JetVoice jets[4];static Traffic cars[8];static Train trains[2];static Knock knocks[14];static Blast blasts[6];static bool blastOn[6];static Singer singers[4];static Talker talkers[7];static Calling callers[3];static Echo echo;static Air air;static Hall hall;static Limiter limiter;static Svf muffL,muffR,floorL,floorR;
 static float duck,muffle,level=1,rumbleGain;static Svf rumble;static Noise quake;static bool ready;static int blastCount;static V lastBlast;static int lastBlastAt;static int clockBlock;
 static void silence(){
+ BedAudio::layerSeed=0x94d1253u;
  for(auto& x:jets)x={};for(auto& x:cars)x={};for(auto& x:trains)x={};for(auto& x:knocks)x={};for(bool& x:blastOn)x=false;for(auto& x:singers)x={};for(auto& x:talkers)x={};for(auto& x:callers)x={};memset((void*)&echo,0,sizeof echo);memset((void*)&hall,0,sizeof hall);scene={};duck=0;blastCount=0;memset(&facades,0,sizeof facades);air={};limiter={};muffle=rumbleGain=0;
  muffL=muffR=floorL=floorR=rumble={};quake={};
 }

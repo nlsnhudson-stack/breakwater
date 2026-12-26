@@ -121,11 +121,13 @@ static Camera view;
 static float speed,activity,nearby,enclosure;static V airframe;
 static int vehicleAge;
 #include "hybrid.inc"
+#include "sound_bank.inc"
 #include "destruction06.inc"
 struct Candidate {Puff hit;float rank;};
 // The moving cabin's rush has its own random stream. Opening a window never
 // changes which pitch, timing or material the next impact voice receives.
 struct CabinWind {
+  BedAudio::Loop opening;
  WindRequest goal;
  int stale;
  U seed;
@@ -155,6 +157,7 @@ struct CabinWind {
    float body=approach(core,fast,.028f+flow*.024f);
    float buffeting=body-approach(deep,body,.0067f);
    float jet=(.31f*buffeting+.097f*(fast-body))*(1+ripple);
+   if(mapMode)jet=.8f*jet+.28f*opening.next(BedAudio::Breach,.73f+.31f*flow)*(1+ripple);
    float high=approach(air,y,.215f);
    float width=.024f*(high-approach(whisper,high,.072f));
    // Only the new layer yields to a nearby crash. Never scale the impact,
@@ -576,6 +579,7 @@ static void listen(Camera cam){
 static void clear(){
  underruns=0;stopping=readAt=writeAt=0;status=0;reported=false;elapsed=.01f;
  rng=0xf224e4d7;
+ if(mapMode)BedAudio::prepare();
  Rubble::prepare();Rubble::reset();sceneId=busId=0;previousEar={};
  memset(Phys::landings,0,sizeof Phys::landings);Phys::trackLandings=true;
  memset(headers,0,sizeof headers);memset(accepted,0,sizeof accepted);

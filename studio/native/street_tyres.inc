@@ -2,6 +2,8 @@
 // impact variation or the existing city engine and environmental mix.
 static int tyreBlocks;
 struct StreetDrive {
+ BedAudio::Loop idle,drive,tyres;
+ float rollingRate;
  struct Casing {
   float low,band;
   float ring(float input,float k,float damp){
@@ -107,7 +109,13 @@ struct StreetDrive {
    lift=lift>.00001f?lift*.99946f:0;
    float engine;
    if(mapMode){
-    engine=strokes(hz,mono,pedal,mx(0,coast-pedal),weight,state)*shift*live;
+    float loadTone=clamp((hz-30)/65+.44f*pedal,0,1);
+    int voice=state.diesel?BedAudio::Diesel:state.sport||state.bike?BedAudio::Sport:BedAudio::Drive;
+    float idleSound=idle.next(BedAudio::Idle,.75f+.008f*mn(85,hz));
+    float powerSound=drive.next(voice,clamp(.38f+hz*(state.diesel?.0065f:state.sport?.0047f:.0059f),.5f,1.73f));
+    float motor=idleSound*(1-loadTone)*.17f+powerSound*loadTone*(.16f+.28f*pedal);
+    engine=(.39f*strokes(hz,mono,pedal,mx(0,coast-pedal),weight,state)+motor)*shift*live;
+    engine+=tyres.next(BedAudio::Tyres,approach(rollingRate,.57f+.73f*tyre,.00039f))*.145f*tyre;
    }else{
    float order=fire.step(hz),pulse=crank.step(hz*.5f);
    float rasp=manifold.step(hz*2.f)+.47f*high.step(hz*3.f);

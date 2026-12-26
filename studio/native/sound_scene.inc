@@ -119,6 +119,15 @@ static void gather(Camera cam,float dt){
  const float fall=user.mode==1&&!user.grounded?clamp((ab(user.vy)-7)*.035f,0,1.5f):0;const bool out=!cabin&&!car;
  s.city=(.13f+.64f*town)/(1+high*.012f)*(.5f+.5f*day);s.leaves=green*low*(out?1.f:.5f);s.sea=clamp(water*1.6f,0,1)*low*low;s.wind=(.10f+.28f*water+.10f*green+clamp(high*.004f,0,.8f))*(own?.0f:1.f)+fall;
  s.rain=drizzle*(roofed||cabin||car?0.f:1.f);s.roof=drizzle*(roofed?clamp(1.1f-ceiling*.05f,.2f,.8f):car?.7f:0.f);s.birds=clamp(green*1.5f,0,1)*low*mx(.0f,day>.35f?1.f:.22f);s.gulls=clamp(water*1.8f,0,1)*(day>.3f)/(1+high*.012f);s.night=1-day;
+ // The nearest strong flame gets a continuous, positioned crackle.
+ s.flame=s.firePan=0;
+ s.roomTone=roofed&&out?indoor:0;
+ if(!still&&Fire06::enabled)for(int i=0;i<Fire06::nCells;i++){
+  auto& cell=Fire06::cells[i];if(cell.row<0||cell.row>=nbox||removed[cell.row])continue;
+  V path=boxes[cell.row].p-e;float d=mx(.5f,len(path));
+  float level=cell.heat*clamp((55-d)*.08f,0,1)/(1+.13f*d);
+  if(level>s.flame){s.flame=level;s.firePan=clamp(dot(path,cam.right)/d,-1,1);}
+ }
  // Default crowd reactions are breath and foot movement. Speech is opt-in.
  const bool talk=opt("--voices");s.murmur=talk&&out?crowd*(1-.85f*fright):0;s.panic=out?fright*mn(1,.23f+crowd)*(talk?1.f:.32f):0;
  s.birds*=1-.97f*fright;s.gulls*=1-.86f*fright;

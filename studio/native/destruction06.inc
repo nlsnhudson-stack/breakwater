@@ -5,9 +5,9 @@ namespace Rubble {
 enum Sound { Stone,Brick,Earth,Wood,Metal,Pane,Slab,Shock,Strain,Rip,Grind,Flurry,Pass,Shards,Roll,Crackle,
  Mortar,Joists,AirRush,Gravel,Fender,Chassis,Pleat,Glazing,Bonnet,Rail,Kerb,Splinter,
  Plating,BreakingSea,Keel,WakeAir,Thump,Deluge,AirframeFold,Afterfall,
- Shot,Motor,Tone,Whirl,Boom,Horn,LongHorn,Brush,Count };
+ Shot,Motor,Tone,Whirl,Boom,Horn,LongHorn,Brush,CrushBrick,CrushMetal,CrushConcrete,Count };
 constexpr int versions=6;
-struct Sample {float* wave;int frames;};
+struct Sample {float* wave;int frames,clip;};
 static Sample bank[Count][versions];
 static U state;
 static float random01(){
@@ -302,6 +302,11 @@ static void prepare(){
   .68f,.97f,1.05f,.93f,.39f,.72f,.82f,1.28f,.97f,1.04f,.49f,.82f,
   1.34f,1.83f,2.42f,.54f,1.21f,2.23f,1.42f,3.27f,.42f,1.62f,.22f,.38f,2.9f,.95f,4.1f,.66f};
  for(int i=0;i<Count;i++)for(auto& sample:bank[i]){
+  if(i>=CrushBrick){
+   sample.clip=BedAudio::HitBrick+i-CrushBrick;
+   sample.frames=BedAudio::entries[sample.clip].frames;
+   continue;
+  }
   sample.frames=int(lengths[i]*RATE);sample.wave=make<float>(sample.frames+1);
   Build{sample.wave,sample.frames}.create(Sound(i));
   if(mapMode){
@@ -332,7 +337,7 @@ struct Channel {
   sample=&bank[type][int(roll()*versions)];pos=at;motion=velocity;
   index=filter=left=right=0;
   wait=int((len(view.eye-at)/343.f+after)*RATE);
-  blocked=obstruct;gain=amplitude*(blocked?.54f:1.f);ratio=pitch*(.888f+.224f*roll());priority=score;heavy=large;
+  blocked=obstruct;gain=amplitude*(blocked?.54f:1.f);ratio=pitch*(.888f+.224f*roll())*(sample->wave?1.f:2.f/3);priority=score;heavy=large;
  }
  void render(float* l,float* r){
   if(!sample)return;
@@ -353,8 +358,9 @@ struct Channel {
   for(int j=wait;j<N;j++){
    int i=int(index);
    if(i>=sample->frames){sample=nullptr;break;}
-   const float* x=sample->wave+i;
-   float y=approach(filter,x[0]+(index-i)*(x[1]-x[0]),smooth);
+   const float* x=sample->wave;
+   float input=x?x[i]+(index-i)*(x[i+1]-x[i]):BedAudio::read(sample->clip,index);
+   float y=approach(filter,input,smooth);
    l[j]+=y*left;r[j]+=y*right;left+=dl;right+=dr;index+=step;
   }
   pos+=motion*((N-wait)*SEC);wait=0;priority*=.941f;
@@ -590,7 +596,7 @@ static void accent(Kind kind,const Signal& s){
    if(layered)emit(Shards,.16f,.03f,1.4f,1.2f);
    break;
   case Fire:
-   emit(Crackle,.62f,0,.92f,0,false);
+   emit(Crackle,mapMode?.28f:.62f,0,.92f,0,false);
    if(layered)emit(Wood,.14f,.12f,.8f,2.2f);
    break;
   case BearingCrack:case BeamShear:{

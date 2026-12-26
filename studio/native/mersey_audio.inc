@@ -27,6 +27,7 @@ struct Harbour {
   }
  };
  struct Voice {
+  BedAudio::Loop diesel;
   BoatSound last;
   Water port,starboard;
   Mode exhaust,mount,screw,pipe,keel,plate,seam,reverse,shaftCase;
@@ -101,6 +102,7 @@ struct Harbour {
     float gravel=approach(bubbleAir,y,.29f)-approach(shaftLoad,y,.021f);
     float shaftNoise=shaftCase.excite(z*(.74f+.26f*turn),.018f-.008f*size,.36f);
     motor+=.066f*backing*cav+churn*(.013f*gravel+.084f*shaftNoise);
+    if(mapMode)motor=.74f*motor+(.083f+.19f*pedal)*diesel.next(BedAudio::Diesel,.86f-.19f*size+.45f*pedal);
     motor*=1-clamp(sink*3.65f,0,1);
     float wash=speedWash*(1-.81f*sink);
     float a=port.lap(x,wash,size,.5f+.5f*z);
