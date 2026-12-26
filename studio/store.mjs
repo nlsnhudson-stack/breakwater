@@ -204,6 +204,8 @@ export function saveMap(m){
 export const driveVehicle=d=>{setMade(madeList());return playMap(testDrive(d.made!==undefined?d.name:d.slot-mapVehicle),d)}
 // Play a map. It loads alone, with no other town in memory.
 async function packed(m){
+ // The people of the town are drawn from code too, and only again when that changes.
+ await promisify(execFile)(process.execPath,['people/bake.mjs','native/run/people.bin'],{env:{...process.env,ELECTRON_RUN_AS_NODE:'1'},maxBuffer:1e7,windowsHide:true})
  const from='native/run/studio-map.json',to='native/run/map.bwworld';fs.writeFileSync(from,JSON.stringify(m))
  try{const {stdout}=await promisify(execFile)(process.execPath,['packjob.mjs',from,to],{env:{...process.env,ELECTRON_RUN_AS_NODE:'1'},maxBuffer:1e8,windowsHide:true});return JSON.parse(stdout.slice(stdout.lastIndexOf('REPORT ')+7))}
  catch(e){throw Error(/^\s*(?:Error: )(.+)$/m.exec(e.stderr??'')?.[1]??e.message)}finally{fs.rmSync(from,{force:true})}

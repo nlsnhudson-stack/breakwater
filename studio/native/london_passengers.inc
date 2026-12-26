@@ -211,7 +211,7 @@ static void walk(Deck& a,Person& p,const H::Damage& d,bool alarm,int j){
   p.n=0;p.wait=8+int(p.seed%9);return;
  }
  V turn=p.dir*.7f+dir*.3f;p.dir=dot(p.dir,dir)<-.95f?dir:turn/len(turn);
- p.foot=q;p.travel+=move;p.stride+=move*(alarm?5.4f:6.3f);p.moving=true;
+ p.foot=q;p.travel+=move;p.stride+=move*Figures::perMetre(alarm?3.2f:1.05f);p.moving=true;
  if(distance<=move&&!--p.n)p.wait=alarm?32+int(p.seed%31):47+int(p.random%140);
 }
 // The same surviving panels and two moving frames used by Swim::escape.

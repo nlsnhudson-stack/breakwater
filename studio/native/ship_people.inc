@@ -190,7 +190,7 @@ static bool visit(Crowd& c,const Nav& n,const K::Own::Design& s,Person& p){
 }
 static float depthAt(int j,const Person& p){auto& b=M::fleet.boats[j];return M::waterAt(j,p.foot+V{0,.05f,0})-M::at(b,p.foot).y;}
 static void turnTo(Person& p,V dir){float l=__builtin_sqrtf(dir.x*dir.x+dir.z*dir.z);if(l<.0001f)return;V q=V{dir.x/l,0,dir.z/l},t=p.dir*.72f+q*.28f;float m=__builtin_sqrtf(t.x*t.x+t.z*t.z);p.dir=m<.05f?q:V{t.x/m,0,t.z/m};}
-static bool toward(Person& p,V goal,float move){V d=goal-p.foot;float l=len(d);if(l<=move){p.foot=goal;return true;}p.foot+=d*(move/l);turnTo(p,d);p.stride+=move*5.8f;p.moving=true;return false;}
+static bool toward(Person& p,V goal,float move){V d=goal-p.foot;float l=len(d);if(l<=move){p.foot=goal;return true;}p.foot+=d*(move/l);turnTo(p,d);p.stride+=move*Figures::perMetre(p.knows?3.2f:1.05f);p.moving=true;return false;}
 static void overboard(Person& p,const M::Boat& b,V push){p.world=M::at(b,p.foot);p.speed=push;p.dir=M::xyz(b,p.dir);p.state=Falling;p.moving=false;p.seat=false;}
 static void moveTo(Crowd& c,Person& p,int cell){if(cell==p.cell||cell<0)return;if(c.busy[p.cell])--c.busy[p.cell];p.cell=cell;if(c.busy[cell]<200)++c.busy[cell];}
 static void act(int j,Crowd& c,const Nav& n,const K::Own::Design& s,Person& p,int ticks){
@@ -298,7 +298,7 @@ static void act(int j,Crowd& c,const Nav& n,const K::Own::Design& s,Person& p,in
  if(e<0||(e!=p.cell&&!open(c,p.cell,e))){// slipped off the line: back to the middle of this place first
   if(toward(p,n.point(p.cell),pace*dt)&&++p.stuck>40){p.n=0;p.stuck=0;p.state=p.knows?Walking:Rising;p.wait=30;if(!p.knows)p.to=p.post;}return;}
  if(e!=p.cell&&c.busy[e]&&p.stuck<(p.knows?5:22)){p.stuck=short(p.stuck+ticks);return;}
- p.stuck=0;p.foot.x=q.x;p.foot.z=q.z;float y=n.point(e).y;p.foot.y+=(y-p.foot.y)*mn(1,.25f*ticks);moveTo(c,p,e);turnTo(p,dir);p.stride+=move*(p.knows?5.2f:6.3f);p.moving=true;
+ p.stuck=0;p.foot.x=q.x;p.foot.z=q.z;float y=n.point(e).y;p.foot.y+=(y-p.foot.y)*mn(1,.25f*ticks);moveTo(c,p,e);turnTo(p,dir);p.stride+=move*Figures::perMetre(p.knows?3.2f:1.05f);p.moving=true;
 }
 static void damage(int j,Crowd& c,const Nav& n){
  auto& d=M::fleet.boats[j].damage;

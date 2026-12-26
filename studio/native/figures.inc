@@ -1,199 +1,43 @@
-// The people of a Studio map: one jointed, rounded body for everyone in the
-// street, on the trains and aboard the ships. It is modelled once at start in
-// three weights of mesh. A frame only sends thirteen joints and a wardrobe for
-// each person in view. x points the way they face, y up, z to their right.
+// The people of a Studio map: sculpted heads, bodies and clothes, all hung on
+// one skeleton of twenty four joints. people/bake.mjs makes them once, each at
+// four distances, into people.bin. A frame only sends the joints and a wardrobe
+// for each person in view. x points the way they face, y up, z to their right.
 namespace Figures {
-enum Slot:U {Skin,Hair,Top,Bottom,Shoe,Trim,White,Iris,Shirt,Prop,Lip,Hat,slots};
-enum Bone:U {Pelvis,Chest,Head,ArmL,ArmR,ForeL,ForeR,ThighL,ThighR,ShinL,ShinR,FootL,FootR,bones};
-// What is worn over the body is drawn on by the shader where it can be.
-enum Wear:U {Jacket=1,Tie=2,HiVis=4,Apron=8,Zip=16,Hood=32,Stripes=64,Check=128,Tunic=256,Badge=512,Stubble=1024,Glasses=2048,Lipstick=4096,Coat=8192,Whites=16384,Vest=32768,Overalls=65536};
-enum Piece {Torso,LongSleeve,ShortSleeve,Hands,HeadShape,Trousers,Shorts,Skirt,Tail,Shoes,
- Crop,Side,Long,Bun,Curls,Fringe,Beard,PonyTail,
- Cap,Beanie,HardHat,Peaked,Helmet,ChefHat,SunHat,FireHelmet,Bag,Rucksack,Phone,Cup,Broom,Clip,Shopping,Specs,LifeVest,HoodUp,Fall,pieces};
-constexpr int levels=3,most=640;
-struct Vert {V p,n;U code,index;float w;};
-struct Range {int first,count;};
-static Vert* verts;static U* order;static int nv,ni,rooms,roomi;
-static Range parts[levels][pieces];static int level;
-constexpr V rest[bones]={{0,.96f,0},{0,1.10f,0},{-.006f,1.475f,0},{-.01f,1.405f,-.182f},{-.01f,1.405f,.182f},{-.014f,1.13f,-.215f},{-.014f,1.13f,.215f},
- {0,.925f,-.088f},{0,.925f,.088f},{.004f,.50f,-.096f},{.004f,.50f,.096f},{-.012f,.085f,-.098f},{-.012f,.085f,.098f}};
-struct Ring {V c;float f,b,s;U a=0,o=0;float w=0;float tilt=0,power=2.3f;};
-static float power(float v,float e){return v<0?-powf(-v,e):powf(v,e);}
-static int put(V p,U slot,U a,U b,float w){
- if(nv>=rooms)fail("figure mesh room");
- verts[nv]={p,{},a|(b<<8)|(slot<<16),0,w};return nv++;
-}
-static void tri(int a,int b,int c){if(ni+3>roomi)fail("figure index room");order[ni++]=U(a);order[ni++]=U(b);order[ni++]=U(c);}
-// Smooth normals over one grid, seam included.
-static void smooth(int from,int rows,int cols){
- for(int j=0;j<rows;j++)for(int i=0;i<=cols;i++){
-  auto at=[&](int r,int c){r=r<0?0:r>=rows?rows-1:r;c=(c+cols)%cols;return verts[from+r*(cols+1)+c].p;};
-  V along=at(j+1,i)-at(j-1,i),round=at(j,i+1)-at(j,i-1);
-  if(dot(round,round)<1e-10f){along={};round={};for(int k=0;k<cols;k++)round+=at(j,k)*(1.f/cols);V other={};int q=j?j-1:j+1;for(int k=0;k<cols;k++)other+=at(q,k)*(1.f/cols);verts[from+j*(cols+1)+i].n=norm(round-other);continue;}
-  V n=cross(along,round);verts[from+j*(cols+1)+i].n=dot(n,n)>1e-14f?norm(n):V{0,1,0};
- }
-}
-static void skinGrid(int from,int rows,int cols){
- for(int j=0;j+1<rows;j++)for(int i=0;i<cols;i++){int a=from+j*(cols+1)+i,b=a+1,c=a+cols+1,d=c+1;tri(a,c,b);tri(b,c,d);}
- smooth(from,rows,cols);
-}
-// A soft tube through rings laid level (or tipped by `tilt`), going up or down.
-static void loft(const Ring* r,int n,int cols,U slot){
- const int from=nv;const bool down=r[n-1].c.y<r[0].c.y;
- for(int j=0;j<n;j++)for(int i=0;i<=cols;i++){
-  float t=6.2831853f*(down?-i:i)/cols,c=cosf(t),s=sinf(t),e=2/r[j].power,x=power(c,e),z=power(s,e);x*=x>0?r[j].f:r[j].b;z*=r[j].s;
-  put(r[j].c+V{x,x*r[j].tilt,z},slot,r[j].a,r[j].o,r[j].w);
- }
- skinGrid(from,n,cols);
-}
-static void ball(V c,V h,int cols,U slot,U bone){
- const int rows=cols/2+1,from=nv;
- for(int j=0;j<rows;j++)for(int i=0;i<=cols;i++){float a=6.2831853f*i/cols,b=3.14159265f*j/(rows-1);put(c+V{h.x*sinf(b)*cosf(a),-h.y*cosf(b),h.z*sinf(b)*sinf(a)},slot,bone,bone,0);}
- skinGrid(from,rows,cols);
-}
-// A bar between two points with rounded ends.
-static void rod(V a,V b,float ra,float rb,int cols,U slot,U bone){
- V d=norm(b-a),x=norm(cross(ab(d.y)>.9f?V{1,0,0}:V{0,1,0},d)),y=cross(d,x);const float l=len(b-a);const int from=nv;
- const float s[6][2]={{-.6f*ra,0},{-.3f*ra,.75f*ra},{.25f*ra,ra},{l-.25f*rb,rb},{l+.3f*rb,.75f*rb},{l+.6f*rb,0}};
- for(auto& q:s)for(int i=0;i<=cols;i++){float t=-6.2831853f*i/cols;put(a+d*q[0]+(x*cosf(t)+y*sinf(t))*q[1],slot,bone,bone,0);}
- skinGrid(from,6,cols);
-}
-static void slab(V c,V h,U slot,U bone,float tip=0){
- // A flat thing with slightly rounded sides.
- Ring r[6]={{{0,-h.y,0},0,0,0},{{0,-h.y,0},h.x*.9f,h.x*.9f,h.z*.96f},{{0,-h.y*.94f,0},h.x,h.x,h.z},{{0,h.y*.94f,0},h.x,h.x,h.z},{{0,h.y,0},h.x*.9f,h.x*.9f,h.z*.96f},{{0,h.y,0},0,0,0}};
- for(auto& q:r){q.c.x+=q.c.y*tip;q.c+=c;q.a=q.o=bone;q.power=7;}loft(r,6,12,slot);
-}
-// The skull: distance out at a height, front, back and side.
-struct Skull {float y,x,f,b,s;};
-constexpr Skull skull[]={{1.40f,-.022f,.060f,.060f,.064f},{1.46f,-.014f,.052f,.054f,.056f},{1.492f,-.002f,.056f,.056f,.055f},{1.503f,.012f,.066f,.062f,.050f},{1.516f,.018f,.076f,.070f,.050f},{1.535f,.014f,.084f,.078f,.057f},{1.56f,.009f,.086f,.087f,.0645f},
- {1.59f,.005f,.087f,.094f,.071f},{1.62f,.003f,.085f,.099f,.0745f},{1.65f,.002f,.089f,.102f,.0765f},{1.68f,.0f,.086f,.100f,.0755f},{1.705f,-.003f,.077f,.092f,.069f},{1.725f,-.006f,.063f,.078f,.058f},{1.74f,-.009f,.043f,.056f,.041f},{1.7485f,-.012f,.02f,.026f,.02f},{1.7505f,-.013f,0,0,0}};
-static V headAt(float y,float t,float out=0){
- constexpr int n=sizeof skull/sizeof*skull;int k=0;while(k+2<n&&skull[k+1].y<y)++k;
- auto &a=skull[k],&b=skull[k+1];const float u=clamp((y-a.y)/(b.y-a.y),0,1),c=cosf(t),s=sinf(t);auto m=[&](float p,float q){return p+(q-p)*u;};
- const float f=m(a.f,b.f),g=m(a.b,b.b),e=m(a.s,b.s);
- return {m(a.x,b.x)+power(c,.92f)*((c>0?f:g)+out),y,power(s,.92f)*(e+out)};
-}
-// Hair lies on the skull from the hairline up. `line` says how low it comes.
-template<class L> static void hair(L&& line,float thick,int cols,int rows,U slot,float wave=0,float lift=1){
- const int from=nv;
- for(int j=0;j<=rows;j++)for(int i=0;i<=cols;i++){
-  const float t=6.2831853f*i/cols,low=line(t),u=j/float(rows),y=low+(1.7505f-low)*sinf(u*1.5708f),full=j?mn(1,.55f+u*2.2f):.02f;
-  const float bump=wave*(sinf(t*9+j*2.1f)+.7f*sinf(t*5-j*3.3f));V p=headAt(y,t,(thick+bump)*full);p.y+=thick*lift*u*(j?1:0)+bump*u;
-  if(j==rows)p={-.013f,1.7505f+thick*lift,0};put(p,slot,Head,Head,0);
- }
- skinGrid(from,rows+1,cols);
-}
-static float bell(float x,float c,float w){x=(x-c)/w;return powf(2.7182818f,-x*x);}
-// How far the hairline drops, by the angle from straight ahead.
-static float around(float t){if(t<0)t+=6.2831853f;return t>3.14159265f?6.2831853f-t:t;}
-static void limb(const Ring* r,int n,int cols,U slot){for(int s=0;s<2;s++){Ring q[20];for(int i=0;i<n;i++){q[i]=r[i];if(!s)q[i].c.z=-q[i].c.z;else{q[i].a+=q[i].a>Head;q[i].o+=q[i].o>Head;}}loft(q,n,cols,slot);}}
-static void model(int l){
- level=l;const int big=l==0?20:l==1?12:7,mid=l==0?14:l==1?9:6,small=l==0?10:l==1?6:4;const bool fine=l==0,some=l<2;
- auto piece=[&](Piece k,auto&& make){const int a=ni;make();parts[l][k]={a,ni-a};};
- piece(Torso,[&]{
-  Ring r[]={{{0,.925f,0},.108f,.112f,.166f,Pelvis,Pelvis,0},{{0,.945f,0},.118f,.120f,.173f,Pelvis,Pelvis,0},{{0,1.00f,0},.117f,.112f,.168f,Pelvis,Chest,.15f},{{0,1.07f,0},.114f,.101f,.157f,Pelvis,Chest,.5f},{{0,1.13f,0},.115f,.099f,.153f,Pelvis,Chest,.85f},
-   {{.002f,1.20f,0},.121f,.106f,.160f,Chest,Chest,0},{{.003f,1.28f,0},.127f,.114f,.172f,Chest,Chest,0},{{0,1.345f,0},.120f,.117f,.182f,Chest,Chest,0},{{-.006f,1.392f,0},.104f,.110f,.172f,Chest,Chest,0},{{-.012f,1.426f,0},.083f,.092f,.134f,Chest,Chest,0},{{-.017f,1.446f,0},.069f,.075f,.095f,Chest,Chest,0},{{-.019f,1.464f,0},.064f,.067f,.073f,Chest,Chest,0},{{-.018f,1.466f,0},.055f,.058f,.063f,Chest,Chest,0}};
-  loft(r,13,big,Top);});
- const Ring arm[]={{{-.01f,1.424f,.138f},.02f,.02f,.02f,ArmL,Chest,.6f},{{-.01f,1.421f,.150f},.040f,.040f,.034f,ArmL,Chest,.5f},{{-.01f,1.403f,.172f},.054f,.055f,.046f,ArmL,Chest,.25f},{{-.01f,1.365f,.190f},.0570f,.0575f,.049f,ArmL,ArmL,0},{{-.011f,1.30f,.201f},.053f,.053f,.047f,ArmL,ArmL,0},
-  {{-.013f,1.20f,.211f},.049f,.049f,.044f,ArmL,ForeL,.05f},{{-.014f,1.15f,.214f},.046f,.047f,.043f,ArmL,ForeL,.3f},{{-.014f,1.11f,.216f},.046f,.047f,.043f,ArmL,ForeL,.7f},{{-.013f,1.06f,.218f},.046f,.045f,.042f,ForeL,ForeL,0},{{-.012f,.97f,.221f},.041f,.040f,.038f,ForeL,ForeL,0},{{-.012f,.895f,.223f},.037f,.036f,.034f,ForeL,ForeL,0},{{-.012f,.882f,.223f},.036f,.035f,.033f,ForeL,ForeL,0},{{-.012f,.884f,.223f},.025f,.024f,.021f,ForeL,ForeL,0}};
- piece(LongSleeve,[&]{limb(arm,13,mid,Top);});
- piece(ShortSleeve,[&]{Ring r[7];for(int i=0;i<5;i++)r[i]=arm[i];r[5]={{-.012f,1.235f,.209f},.058f,.058f,.052f,ArmL,ArmL,0};r[6]={{-.012f,1.238f,.209f},.040f,.040f,.036f,ArmL,ArmL,0};limb(r,7,mid,Top);
-  Ring b[8];for(int i=0;i<7;i++){b[i]=arm[i+4];b[i].f*=.80f;b[i].b*=.80f;b[i].s*=.80f;}b[7]={{-.012f,.88f,.223f},.022f,.022f,.019f,ForeL,ForeL,0};limb(b,8,mid,Skin);});
- piece(Hands,[&]{
-  Ring r[]={{{-.012f,.905f,.223f},.022f,.021f,.018f,ForeL,ForeL,0},{{-.010f,.872f,.223f},.028f,.026f,.0165f,ForeL,ForeL,0},{{-.004f,.836f,.222f},.036f,.034f,.0175f,ForeL,ForeL,0},{{.0f,.80f,.220f},.037f,.035f,.0155f,ForeL,ForeL,0},{{.004f,.765f,.215f},.034f,.032f,.0135f,ForeL,ForeL,0},{{.007f,.735f,.208f},.028f,.026f,.0115f,ForeL,ForeL,0},{{.009f,.722f,.204f},.012f,.012f,.006f,ForeL,ForeL,0},{{.009f,.721f,.204f},0,0,0,ForeL,ForeL,0}};
-  limb(r,8,small,Skin);if(some)for(int s=-1;s<2;s+=2)rod({.020f,.848f,s*.214f},{.044f,.796f,s*.205f},.0125f,.0095f,small,Skin,s<0?ForeL:ForeR);});
- piece(HeadShape,[&]{
-  constexpr int n=sizeof skull/sizeof*skull;Ring r[n];int k=0;
-  for(int i=0;i<n;i++){if(l==2&&(i==1||i==3||i==5||i==7||i==9||i==11||i==13))continue;auto& q=skull[i];r[k++]={{q.x,q.y,0},q.f,q.b,q.s,i<2?U(Chest):U(Head),Head,i<2?(i?.6f:.15f):0,0,2.17f};}
-  loft(r,k,big,Skin);if(!some)return;
-  // Nose, ears, eyes under brows, and a mouth.
-  Ring nose[]={{{.083f,1.640f,0},.004f,.02f,.0085f,Head,Head,0},{{.086f,1.625f,0},.009f,.02f,.0085f,Head,Head,0},{{.092f,1.600f,0},.0135f,.02f,.0115f,Head,Head,0},{{.095f,1.588f,0},.016f,.02f,.0160f,Head,Head,0},{{.092f,1.579f,0},.012f,.02f,.0130f,Head,Head,0},{{.088f,1.577f,0},0,.01f,0,Head,Head,0}};
-  loft(nose,6,fine?10:6,Skin);
-  for(int s=-1;s<2;s+=2){
-   ball({-.004f,1.606f,s*.078f},{.0165f,.027f,.0085f},fine?10:6,Skin,Head);
-   ball({.0700f,1.6215f,s*.0305f},{.0125f,.0083f,.0150f},fine?10:6,White,Head);ball({.0777f,1.6215f,s*.0300f},{.0060f,.0068f,.0070f},fine?8:6,Iris,Head);
-   if(fine){rod({.0862f,1.6485f,s*.0170f},{.0775f,1.6462f,s*.0470f},.0044f,.0030f,6,Hair,Head);ball({.0755f,1.6300f,s*.0305f},{.0095f,.0046f,.0165f},8,Skin,Head);}
-  }
-  ball({.0905f,1.5530f,0},{.0070f,.0046f,.0215f},fine?10:6,Lip,Head);if(fine)ball({.0900f,1.5465f,0},{.0074f,.0046f,.0175f},8,Lip,Head);});
- const Ring leg[]={{{0,.965f,.060f},.096f,.100f,.090f,Pelvis,ThighL,.15f},{{0,.915f,.080f},.103f,.108f,.090f,Pelvis,ThighL,.55f},{{0,.85f,.090f},.094f,.099f,.084f,ThighL,ThighL,0},{{.001f,.74f,.094f},.081f,.083f,.074f,ThighL,ThighL,0},{{.003f,.62f,.096f},.069f,.069f,.064f,ThighL,ThighL,0},{{.004f,.545f,.096f},.0635f,.061f,.059f,ThighL,ShinL,.2f},{{.005f,.495f,.097f},.061f,.058f,.057f,ThighL,ShinL,.6f},{{.002f,.44f,.098f},.057f,.060f,.056f,ShinL,ShinL,0},{{-.004f,.36f,.099f},.053f,.062f,.055f,ShinL,ShinL,0},{{-.008f,.24f,.099f},.048f,.054f,.050f,ShinL,ShinL,0},{{-.008f,.13f,.100f},.050f,.054f,.050f,ShinL,ShinL,0},{{-.006f,.078f,.100f},.053f,.056f,.052f,ShinL,FootL,.3f},{{-.006f,.084f,.100f},.036f,.036f,.036f,ShinL,FootL,.3f}};
- auto seat=[&](U slot){Ring r[]={{{0,1.055f,0},.104f,.092f,.148f,Pelvis,Chest,.45f},{{0,1.00f,0},.110f,.106f,.160f,Pelvis,Chest,.12f},{{0,.93f,0},.110f,.120f,.170f,Pelvis,Pelvis,0},{{0,.87f,0},.098f,.112f,.155f,Pelvis,Pelvis,0},{{0,.825f,0},.055f,.066f,.08f,Pelvis,Pelvis,0},{{0,.815f,0},0,0,0,Pelvis,Pelvis,0}};loft(r,6,big,slot);};
- piece(Trousers,[&]{seat(Bottom);limb(leg,13,mid,Bottom);});
- auto bare=[&](int from){Ring b[13];int n=0;for(int i=from;i<11;i++){b[n]=leg[i];const float k=i<7?.86f:.80f;b[n].f*=k;b[n].b*=k;b[n].s*=k;++n;}b[n++]={{-.012f,.07f,.099f},.034f,.036f,.031f,ShinL,FootL,.4f};limb(b,n,mid,Skin);};
- piece(Shorts,[&]{seat(Bottom);Ring r[8];for(int i=0;i<5;i++)r[i]=leg[i];r[3].f*=1.05f;r[3].b*=1.05f;r[4]={{.003f,.60f,.098f},.079f,.080f,.074f,ThighL,ThighL,0};r[5]={{.003f,.575f,.098f},.080f,.081f,.075f,ThighL,ThighL,0};r[6]={{.003f,.58f,.098f},.05f,.05f,.05f,ThighL,ThighL,0};limb(r,7,mid,Bottom);bare(4);});
- auto drape=[&](U slot,float top,float low,float flare){const int cols=big+4,rows=l==2?5:9,from=nv;
-  for(int j=0;j<=rows+1;j++)for(int i=0;i<=cols;i++){float t=-6.2831853f*i/cols,u=mn(1,j/float(rows)),y=top+(low-top)*u+(j>rows?.012f:0),in=j>rows?.8f:1.f,c=cosf(t),s=sinf(t);
-   const float pleat=1+.05f*u*sinf(t*8),x=(c>0?.112f:.118f)*(1+flare*u*.62f)*pleat*in*power(c,.9f),z=(.158f+.02f*mn(1,u*5))*(1+flare*u*.34f)*pleat*in*power(s,.9f);
-   const float w=clamp(u*1.35f-.06f,0,.82f)*clamp(ab(z)/.05f,.35f,1);put({x,y,z},slot,Pelvis,z<0?ThighL:ThighR,w);}
-  skinGrid(from,rows+2,cols);};
- piece(Skirt,[&]{seat(Bottom);drape(Bottom,1.05f,.53f,1.f);bare(3);});
- piece(Tail,[&]{drape(Top,1.0f,.62f,.55f);});
- piece(Shoes,[&]{for(int s=0;s<2;s++){const float z0=s?.100f:-.100f,o=s?1.f:-1.f;const int cols=mid,from=nv;
-  const float q[][5]={{-.086f,.045f,0,0,0},{-.084f,.045f,.034f,.026f,0},{-.066f,.052f,.052f,.036f,0},{-.02f,.058f,.058f,.039f,.002f},{.035f,.047f,.047f,.044f,.004f},{.09f,.037f,.037f,.047f,.004f},{.135f,.030f,.030f,.041f,.001f},{.162f,.025f,.022f,.027f,-.003f},{.170f,.022f,0,0,-.004f}};
-  for(auto& r:q)for(int i=0;i<=cols;i++){float t=-6.2831853f*i/cols,c=cosf(t),n=sinf(t);float y=r[1]+power(c,.8f)*r[2];put({r[0],mx(.001f,y),z0+o*r[4]+power(n,.8f)*r[3]},Shoe,s?FootR:FootL,s?FootR:FootL,0);}
-  skinGrid(from,9,cols);}});
- // Hair. Angles run from straight ahead (0) round to the back (pi).
- const int hc=l==0?28:l==1?16:9,hr=l==0?8:l==1?5:3;
- auto cropLine=[](float t){t=around(t);return 1.694f-.028f*bell(t,.95f,.35f)-.092f*clamp((t-1.05f)/.32f,0,1)-.055f*clamp((t-1.8f)/.8f,0,1);};
- piece(Crop,[&]{hair(cropLine,.0085f,hc,hr,Hair);});
- piece(Side,[&]{hair([&](float t){return cropLine(t)-.004f;},.017f,hc,hr,Hair,.0016f,1.25f);if(some)rod({.066f,1.722f,-.044f},{.060f,1.735f,.046f},.017f,.024f,small,Hair,Head);});
- piece(Fringe,[&]{hair([](float t){t=around(t);return 1.668f-.03f*bell(t,.9f,.3f)-.10f*clamp((t-1.05f)/.3f,0,1)-.075f*clamp((t-1.9f)/.6f,0,1);},.019f,hc,hr,Hair,.002f,1.1f);});
- piece(Curls,[&]{hair([](float t){t=around(t);return 1.680f-.025f*bell(t,.95f,.35f)-.085f*clamp((t-1.05f)/.3f,0,1)-.06f*clamp((t-1.9f)/.6f,0,1);},.036f,hc,hr+1,Hair,.0042f,1.05f);});
- piece(Bun,[&]{hair(cropLine,.012f,hc,hr,Hair,.0008f);ball({-.108f,1.700f,0},{.040f,.039f,.041f},small+2,Hair,Head);});
- piece(PonyTail,[&]{hair(cropLine,.0125f,hc,hr,Hair,.0008f);Ring r[]={{{-.100f,1.690f,0},.012f,.018f,.014f,Head,Head,0},{{-.124f,1.672f,0},.022f,.026f,.024f,Head,Head,0},{{-.138f,1.620f,0},.022f,.026f,.028f,Head,Head,0},{{-.136f,1.55f,0},.020f,.023f,.026f,Head,Chest,.3f},{{-.132f,1.47f,0},.014f,.016f,.019f,Head,Chest,.6f},{{-.130f,1.42f,0},0,0,0,Head,Chest,.75f}};loft(r,6,small,Hair);});
- piece(Long,[&]{hair([](float t){t=around(t);return 1.690f-.02f*bell(t,.8f,.3f)-.10f*clamp((t-.95f)/.25f,0,1)-.06f*clamp((t-1.6f)/.5f,0,1);},.018f,hc,hr,Hair,.0016f,1.1f);});
- piece(Fall,[&]{
-  // A curtain round the sides and back, open at the face, down to the shoulders.
-  const int cols=l==0?18:l==1?10:6,rows=l==0?7:4,from=nv;
-  for(int face=0;face<2;face++)for(int j=0;j<=rows;j++)for(int i=0;i<=cols;i++){
-   const float t=1.16f+(6.2831853f-2.32f)*i/cols,u=j/float(rows),y=1.665f-(1.665f-1.375f)*u;V p=headAt(mx(1.60f,y),t,(face?.004f:.019f)+.022f*u);p.y=y;p.x-=.018f*u*u;p.z*=1+.10f*u;p.x+=.0022f*sinf(i*2.6f)*u;
-   put(p,Hair,Head,Chest,y<1.49f?.45f*(1.49f-y)/.115f:0);}
-  for(int face=0;face<2;face++){const int a0=from+face*(rows+1)*(cols+1);
-   for(int j=0;j<rows;j++)for(int i=0;i<cols;i++){int a=a0+j*(cols+1)+i,b=a+1,c=a+cols+1,d=c+1;if(face){tri(a,c,b);tri(b,c,d);}else{tri(a,b,c);tri(b,d,c);}}
-   for(int j=0;j<=rows;j++)for(int i=0;i<=cols;i++){float t=1.16f+(6.2831853f-2.32f)*i/cols;verts[a0+j*(cols+1)+i].n=norm(V{cosf(t),.12f,sinf(t)})*(face?-1.f:1.f);}}});
- piece(Beard,[&]{const int cols=l==0?14:8,rows=l==0?5:3,from=nv;
-  for(int j=0;j<=rows;j++)for(int i=0;i<=cols;i++){const float t=-1.45f+2.9f*i/cols,u=j/float(rows),y0=1.497f,y1=1.572f+.02f*ab(t)-.022f*bell(t,0,.32f);const float y=y0+(y1-y0)*u;put(headAt(y,t,u>0&&u<1&&i&&i<cols?.0095f:-.003f),Hair,Head,Head,0);}
-  for(int j=0;j<rows;j++)for(int i=0;i<cols;i++){int a=from+j*(cols+1)+i,b=a+1,c=a+cols+1,d=c+1;tri(a,c,b);tri(b,c,d);}
-  for(int j=0;j<=rows;j++)for(int i=0;i<=cols;i++){const float t=-1.45f+2.9f*i/cols;verts[from+j*(cols+1)+i].n=norm(V{cosf(t),(j-rows*.5f)*.25f/rows,sinf(t)});}});
- // Hats sit on the same skull.
- auto level_=[](float y){return [y](float){return y;};};
- auto brim=[&](float y,float reach,float drop,U slot,float only=9){const int cols=l==0?16:10,from=nv;for(int face=0;face<2;face++)for(int j=0;j<2;j++)for(int i=0;i<=cols;i++){const float t=only>3.1f?6.2831853f*i/cols:-only+2*only*i/cols,edge=only>3.1f?1.f:mx(0,1-powf(ab(t)/only,4));V p=headAt(y,t,j?.012f+reach*edge:.004f);p.y=y-(j?drop:0)-face*.006f;put(p,slot,Head,Head,0);}
-  for(int face=0;face<2;face++)for(int i=0;i<cols;i++){int a=from+face*2*(cols+1)+i,b=a+1,c=a+cols+1,d=c+1;if(face){tri(a,c,b);tri(b,c,d);}else{tri(a,b,c);tri(b,d,c);}const int all[]={a,b,c,d};for(int q:all)verts[q].n={0,face?-1.f:1.f,0};}};
- piece(Cap,[&]{hair(level_(1.668f),.019f,hc,hr,Hat,0,1.15f);brim(1.672f,.075f,.014f,Hat,1.15f);});
- piece(Beanie,[&]{hair([](float t){return 1.652f-.02f*(around(t)>1.3f);},.021f,hc,hr,Hat,.001f,1.5f);if(some)ball({-.02f,1.795f,0},{.022f,.020f,.022f},small,Hat,Head);});
- piece(HardHat,[&]{hair(level_(1.672f),.034f,hc,hr,Hat,0,1.05f);brim(1.674f,.046f,.008f,Hat,1.5f);brim(1.673f,.024f,.004f,Hat);if(fine)for(int i=-1;i<2;i++)rod({.055f,1.775f,i*.026f},{-.075f,1.778f,i*.026f},.006f,.006f,5,Hat,Head);});
- piece(Peaked,[&]{hair(level_(1.678f),.014f,hc,hr,Prop,0,.6f);const int cols=hc,from=nv;const float q[][3]={{1.700f,.016f,0},{1.725f,.034f,.006f},{1.742f,.050f,.012f},{1.752f,.038f,.010f},{1.756f,-.05f,0}};
-  for(auto& r:q)for(int i=0;i<=cols;i++){const float t=6.2831853f*i/cols;V p=headAt(1.69f,t,r[1]);p.y=r[0]+r[2]*cosf(t);put(p,Hat,Head,Head,0);}skinGrid(from,5,cols);
-  if(some){Ring b[]={{{0,1.690f,0},.103f,.115f,.092f,Head,Head,0},{{0,1.705f,0},.103f,.115f,.092f,Head,Head,0}};loft(b,2,hc,Trim);}brim(1.690f,.055f,.020f,Prop,1.0f);});
- piece(Helmet,[&]{hair(level_(1.665f),.030f,hc,hr,Hat,0,2.6f);brim(1.668f,.030f,.010f,Hat);if(some)ball({.093f,1.735f,0},{.008f,.018f,.016f},small,Trim,Head);});
- piece(FireHelmet,[&]{hair(level_(1.650f),.036f,hc,hr,Hat,0,1.1f);brim(1.655f,.035f,.012f,Hat);if(some){rod({.075f,1.785f,0},{-.10f,1.775f,0},.012f,.012f,6,Trim,Head);rod({.11f,1.67f,-.075f},{.11f,1.67f,.075f},.020f,.020f,6,Prop,Head);}});
- piece(ChefHat,[&]{hair(level_(1.685f),.010f,hc,hr,White,0,.4f);const int from=nv;const float q[][2]={{1.690f,.010f},{1.76f,.012f},{1.80f,.044f},{1.85f,.052f},{1.885f,.030f},{1.892f,-.07f}};for(auto& r:q)for(int i=0;i<=hc;i++){const float t=6.2831853f*i/hc;V p=headAt(1.69f,t,r[1]*(1+.13f*sinf(t*7)));p.y=r[0];put(p,White,Head,Head,0);}skinGrid(from,6,hc);});
- piece(SunHat,[&]{hair(level_(1.684f),.018f,hc,hr,Hat,0,1.7f);brim(1.688f,.100f,.020f,Hat);});
- piece(HoodUp,[&]{hair([](float t){t=around(t);return 1.69f-.13f*clamp((t-.75f)/.35f,0,1)-.09f*clamp((t-1.5f)/.5f,0,1);},.030f,hc,hr,Top,.001f,1.1f);});
- // Things carried.
- piece(Bag,[&]{slab({-.01f,.985f,-.268f},{.135f,.095f,.045f},Trim,Pelvis);if(some){rod({.05f,1.07f,-.262f},{-.005f,1.440f,-.110f},.0085f,.0085f,5,Trim,Chest);rod({-.07f,1.07f,-.262f},{-.03f,1.440f,-.110f},.0085f,.0085f,5,Trim,Chest);}});
- piece(Rucksack,[&]{Ring r[]={{{-.150f,1.03f,0},0,0,0,Chest,Chest,0},{{-.155f,1.035f,0},.05f,.062f,.122f,Chest,Chest,0},{{-.160f,1.12f,0},.06f,.082f,.140f,Chest,Chest,0},{{-.158f,1.30f,0},.055f,.074f,.136f,Chest,Chest,0},{{-.148f,1.40f,0},.045f,.048f,.105f,Chest,Chest,0},{{-.140f,1.425f,0},0,0,0,Chest,Chest,0}};for(auto& q:r)q.power=3.2f;loft(r,6,mid,Trim);if(some)for(int s=-1;s<2;s+=2){rod({.112f,1.18f,s*.112f},{.104f,1.36f,s*.108f},.013f,.013f,5,Trim,Chest);rod({.104f,1.36f,s*.108f},{-.04f,1.452f,s*.098f},.013f,.013f,5,Trim,Chest);}});
- piece(Phone,[&]{slab({.034f,.765f,.206f},{.038f,.0055f,.074f},Prop,ForeR);if(some)slab({.034f,.7588f,.206f},{.033f,.0010f,.067f},Iris,ForeR);});
- piece(Cup,[&]{Ring r[]={{{.048f,.795f,.206f},0,0,0,ForeR,ForeR,0},{{.048f,.795f,.206f},.05f,.05f,.028f,ForeR,ForeR,0},{{.048f,.795f,.206f},.05f,.05f,.036f,ForeR,ForeR,0}};(void)r;rod({.008f,.790f,.212f},{.105f,.790f,.212f},.030f,.037f,small,White,ForeR);});
- piece(Broom,[&]{rod({.020f,.775f,.20f},{.62f,.775f,.10f},.0125f,.0125f,6,Trim,ForeR);rod({.020f,.775f,.20f},{-.66f,.775f,.30f},.0125f,.0125f,6,Trim,ForeR);slab({.66f,.775f,.094f},{.040f,.05f,.17f},Prop,ForeR);});
- piece(Clip,[&]{slab({.065f,.835f,-.150f},{.115f,.0055f,.080f},Trim,ForeL);if(some)slab({.065f,.8285f,-.150f},{.105f,.0012f,.072f},White,ForeL);});
- piece(Shopping,[&]{slab({.0f,.545f,-.232f},{.135f,.150f,.060f},Trim,ForeL);if(some)for(int s=-1;s<2;s+=2)rod({s*.05f,.69f,-.232f},{s*.012f,.79f,-.216f},.0045f,.0045f,4,Trim,ForeL);});
- piece(Specs,[&]{if(!some)return;const int c=fine?12:7;for(int s=-1;s<2;s+=2){V prev={};for(int i=0;i<=c;i++){float t=6.2831853f*i/c;V p={.0975f-.004f*ab(sinf(t)),1.6205f+.0165f*sinf(t),s*.0325f+.0205f*cosf(t)};if(i)rod(prev,p,.0021f,.0021f,4,Prop,Head);prev=p;}rod({.093f,1.624f,s*.053f},{.0f,1.622f,s*.0815f},.0022f,.0022f,4,Prop,Head);}rod({.098f,1.625f,-.012f},{.098f,1.625f,.012f},.0021f,.0021f,4,Prop,Head);});
- piece(LifeVest,[&]{for(int s=-1;s<2;s+=2){Ring r[]={{{.105f,1.06f,s*.085f},0,0,0,Chest,Chest,0},{{.110f,1.065f,s*.085f},.042f,.04f,.070f,Chest,Chest,0},{{.120f,1.20f,s*.086f},.050f,.04f,.076f,Chest,Chest,0},{{.112f,1.34f,s*.082f},.046f,.04f,.066f,Chest,Chest,0},{{.07f,1.44f,s*.080f},.038f,.04f,.046f,Chest,Chest,0},{{.05f,1.455f,s*.08f},0,0,0,Chest,Chest,0}};for(auto& q:r)q.power=3;loft(r,6,mid,Trim);}slab({-.125f,1.24f,0},{.032f,.17f,.135f},Trim,Chest);if(some)slab({-.07f,1.475f,0},{.035f,.045f,.11f},Trim,Chest);});
-}
-static void build(){
- if(verts)return;rooms=90000;roomi=400000;verts=make<Vert>(rooms);order=make<U>(roomi);
- for(int l=0;l<levels;l++)model(l);
- logline("FIGURES vertices=%d triangles=%d,%d near person",nv,ni/3,(parts[0][Torso].count+parts[0][LongSleeve].count+parts[0][Hands].count+parts[0][HeadShape].count+parts[0][Trousers].count+parts[0][Shoes].count+parts[0][Side].count)/3);
+enum Slot:U {Skin,Hair,Top,Bottom,Shoe,Trim,White,Eye,Under,Prop,Sole,Hat,Screen,slots,room=16};
+enum Bone:U {Pelvis,Waist,Chest,Neck,Head,ArmL,ArmR,ForeL,ForeR,HandL,HandR,FingersL,FingersR,ThighL,ThighR,ShinL,ShinR,FootL,FootR,ToeL,ToeR,Lids,ClavicleL,ClavicleR,bones};
+// Weaves, markings and make-up, which the shader draws on.
+enum Wear:U {Stripes=1,Check=2,Denim=4,Knit=8,Nylon=16,Wool=32,Tape=64,Badge=128,Stubble=256,Makeup=512,FireTape=1024,Whites=2048,Leather=4096,Patches=8192,Cargo=16384,Grey=32768};
+#define PEOPLE_PIECES(X) X(HeadA) X(HeadB) X(HeadC) X(HeadD) X(HeadE) X(HeadF) X(Eyes) X(Buzz) X(Crop) X(Side) X(Quiff) X(Receding) X(Curls) X(Long) X(Wavy) X(Bob) X(Bun) X(PonyTail) X(Beard) X(Cap) X(Beanie) X(HardHat) X(Peaked) X(Helmet) X(FireHelmet) X(ChefHat) X(SunHat) X(HoodUp) \
+ X(Tee) X(Jumper) X(Shirt) X(Hoodie) X(Blazer) X(Jacket) X(Puffer) X(Coat) X(Tunic) X(Dress) X(Bunker) X(HiVis) X(StabVest) X(Apron) X(LifeVest) X(Tie) X(Trousers) X(Jeans) X(Shorts) X(Skirt) X(BareLegs) X(BareArms) X(Hands) X(Trainers) X(Smart) X(Boots) X(Phone) X(Cup) X(Broom) X(Clip) X(Shopping) X(MedBag) X(Hose) X(Bag) X(Rucksack) X(Specs)
+#define X(n) n,
+enum Piece {PEOPLE_PIECES(X) pieces};
+#undef X
+#define X(n) #n,
+static const char* const pieceNames[]={PEOPLE_PIECES(X)};
+#undef X
+static_assert(pieces==64);
+constexpr int levels=4,most=640;
+struct Vert {short p[4],n[2];B bone[3],slot,w[2],shade,tone;};static_assert(sizeof(Vert)==20);
+struct Range {U first,count;};
+static Vert* verts;static U* order;static U nv,ni;static Range parts[2][levels][pieces];static V rest[2][bones];
+static bool build(){
+ if(verts)return true;H f=openf("people.bin");U h[8];char name[16];if(!valid(f))return false;
+ bool ok=get(f,h,32)&&h[0]==0x4b4c4f46u&&h[1]==2&&h[5]==U(levels)&&h[6]==U(pieces)&&h[7]==U(bones)&&h[3]<4000000&&h[4]<20000000;
+ for(int i=0;ok&&i<pieces;i++){ok=get(f,name,16);for(int k=0;ok&&pieceNames[i][k];k++)ok=name[k]==pieceNames[i][k];}
+ ok=ok&&get(f,rest,sizeof rest)&&get(f,parts,sizeof parts);if(ok){nv=h[3];ni=h[4];verts=make<Vert>(nv);order=make<U>(ni);ok=get(f,verts,nv*sizeof(Vert))&&get(f,order,ni*4);}
+ closef(f);if(!ok){if(isTest)fail("people.bin does not match this game");verts=nullptr;return false;}
+ logline("FIGURES vertices=%u triangles=%u",nv,ni/3);return true;
 }
 // ---- Poses -------------------------------------------------------------------
 // Angles in radians. Legs and arms swing forward with plus; knees and elbows only
 // bend the way they can. 0 is left, 1 right.
 struct Stance {
  float sink=0,lean=0,twist=0,sway=0,yaw=0,nod=0,cock=0; // body, then head
- float thigh[2]={},knee[2]={},foot[2]={},arm[2]={},bend[2]={.12f,.12f},wide[2]={.06f,.06f},splay[2]={.02f,.02f},cross[2]={}; // cross: the forearm turns in over the chest
+ float thigh[2]={},knee[2]={},foot[2]={},arm[2]={},bend[2]={.16f,.16f},wide[2]={.10f,.10f},splay[2]={.02f,.02f},cross[2]={}; // cross: the forearm turns in over the chest
+ float toe[2]={},out[2]={.12f,.12f},curl[2]={.15f,.15f},palm[2]={},wrist[2]={},shrug[2]={},hips=0,shift=0,lids=0; // palm: the hand turned down over; lids: shut
 };
 static Stance mix(const Stance& a,const Stance& b,float t){Stance r;const float *p=(const float*)&a,*q=(const float*)&b;float* o=(float*)&r;for(U i=0;i<sizeof(Stance)/4;i++)o[i]=p[i]+(q[i]-p[i])*t;return r;}
-struct Look {U colour[slots];U wear;float tall=1,girth=1,belly=0,woman=0,head=1;U seed=0;uint64_t kit=0;};
+struct Look {U colour[room]={};U wear=0;float tall=1,girth=1,belly=0,woman=0,head=1;U seed=0,text=0;uint64_t kit=0;};
 static uint64_t bit(Piece k){return uint64_t(1)<<int(k);}
 struct Axes {V x,y,z;V turn(V p)const{return x*p.x+y*p.y+z*p.z;}};
 static Axes about(const Axes& m,int axis,float a){
@@ -202,253 +46,359 @@ static Axes about(const Axes& m,int axis,float a){
  if(axis==0)return {m.x,m.y*c+m.z*s,m.z*c-m.y*s}; // sideways
  return {m.x*c-m.z*s,m.y,m.z*c+m.x*s};
 }
-struct Entry {float joint[bones*12];U colour[slots];float shape[4];U word[4];};
-static_assert(sizeof(Entry)==624+48+32);
+struct Entry {float joint[bones*12];U colour[room];float shape[4];U word[4];};
+static_assert(sizeof(Entry)==1152+64+32);
 struct Seen {V foot,f,up;Look look;Stance stance;float open,sort;bool lies;V eyeAt;};
 static Seen seen[most];static int count;
-static Entry* sent;static int packed;static int total;
+static Entry* sent;static int total;
 static void add(V foot,V f,V up,const Look& l,const Stance& s,float open=1){
  if(count>=most)return;++total;seen[count++]={foot,f,up,l,s,open,0,false,{}};
 }
 static Seen* latest(){return count?seen+count-1:nullptr;}
+constexpr float spread=.42f; // the arms are modelled this far out
+static float ramp(float a,float b,float x){x=clamp((x-a)/(b-a),0,1);return x*x*(3-2*x);}
 static void solve(const Seen& q,Entry& e,V eye){
- const auto& s=q.stance;const float k=q.look.tall;V f=norm(q.f),up=norm(q.up),r=norm(cross(f,up));f=cross(up,r);
- const Axes root={f*k,up*k,r*k};V at[bones];Axes turn[bones];
- auto joint=[&](U b,U parent,const Axes& m){at[b]=at[parent]+turn[parent].turn(rest[b]-rest[parent]);turn[b]=m;};
- // The body leans from the hips, so the pelvis takes part of it.
- turn[Pelvis]=about(about(about(root,2,-s.lean*.35f),0,s.sway),1,s.twist*-.4f);at[Pelvis]=q.foot-eye+root.y*(rest[Pelvis].y-s.sink);
- joint(Chest,Pelvis,about(about(turn[Pelvis],2,-s.lean*.65f),1,s.twist));
- joint(Head,Chest,about(about(about(about(turn[Chest],2,s.lean*.62f),1,s.yaw),2,-s.nod),0,s.cock));
- if(q.look.head!=1){auto& h=turn[Head];h={h.x*q.look.head,h.y*q.look.head,h.z*q.look.head};}
- for(int i=0;i<2;i++){const float o=i?1.f:-1.f;
-  joint(ArmL+i,Chest,about(about(turn[Chest],2,s.arm[i]),0,-o*s.wide[i]));
-  joint(ForeL+i,ArmL+i,about(about(turn[ArmL+i],1,o*s.cross[i]),2,s.bend[i]));
-  joint(ThighL+i,Pelvis,about(about(about(turn[Pelvis],2,s.lean*.35f+s.thigh[i]),0,-o*s.splay[i]),0,-s.sway));
-  joint(ShinL+i,ThighL+i,about(turn[ThighL+i],2,-s.knee[i]));
-  joint(FootL+i,ShinL+i,about(turn[ShinL+i],2,s.foot[i]));
+ const auto& s=q.stance;const auto& R=rest[q.look.woman>.5f];const float k=q.look.tall;V f=norm(q.f),up=norm(q.up),r=norm(cross(f,up));f=cross(up,r);
+ const Axes root={f*k,up*k,r*k};V at[bones];Axes turn[bones],drawn[bones];
+ const float wide=1+(q.look.girth-1)*.75f,deep=q.look.girth,limb=1+(q.look.girth-1)*.8f;
+ auto joint=[&](U b,U parent,const Axes& m,float across=1){V d=R[b]-R[parent];d.z*=across;at[b]=at[parent]+turn[parent].turn(d);turn[b]=drawn[b]=m;};
+ // The body leans from the hips up, a share in every part of the back.
+ const float lean=-s.lean;turn[Pelvis]=about(about(about(root,2,lean*.35f),0,s.sway),1,s.hips);at[Pelvis]=q.foot-eye+root.y*(R[Pelvis].y-s.sink)+root.z*s.shift;drawn[Pelvis]=turn[Pelvis];
+ joint(Waist,Pelvis,about(about(about(turn[Pelvis],1,s.twist*.4f-s.hips*.8f),0,-s.sway*.9f),2,lean*.30f));
+ joint(Chest,Waist,about(about(about(turn[Waist],1,s.twist*.6f-s.hips*.9f),0,-s.sway*.5f),2,lean*.35f));
+ const float look=s.yaw-s.twist*.75f+s.hips*.7f,level_=s.lean*.62f-s.nod;
+ joint(Neck,Chest,about(about(about(turn[Chest],2,level_*.45f),1,look*.42f),0,s.cock*.4f+s.sway*.2f));
+ joint(Head,Neck,about(about(about(turn[Neck],1,look*.58f),2,level_*.55f),0,s.cock*.6f+s.sway*.2f));
+ if(q.look.head!=1){auto& h=turn[Head];const float g=q.look.head;h={h.x*g,h.y*g,h.z*g};drawn[Head]=h;auto& n=drawn[Neck];n={n.x*1.05f,n.y,n.z*1.05f};}
+ joint(Lids,Head,about(turn[Head],2,-1.02f*s.lids));
+ for(int i=0;i<2;i++){const float o=i?1.f:-1.f,lift=s.shrug[i]+.28f*mx(0,s.arm[i]-.9f)+.35f*mx(0,s.wide[i]-.8f);
+  joint(ClavicleL+i,Chest,about(about(turn[Chest],0,-o*lift*.5f),1,-o*.18f*clamp(s.arm[i]-.5f,-.8f,1)),wide);
+  // Straight down, forward, then out; and back to how it was modelled.
+  auto as=[&](const Axes& m){return about(m,0,o*spread);};auto plain=[&](const Axes& m){return about(m,0,-o*spread);};auto thick=[&](const Axes& m){Axes c=plain(m);c.x=c.x*limb;c.z=c.z*limb;return as(c);};
+  joint(ArmL+i,ClavicleL+i,as(about(about(turn[Chest],2,s.arm[i]),0,-o*s.wide[i])),wide);drawn[ArmL+i]=thick(turn[ArmL+i]);
+  joint(ForeL+i,ArmL+i,as(about(about(plain(turn[ArmL+i]),1,o*s.cross[i]),2,s.bend[i])));drawn[ForeL+i]=thick(turn[ForeL+i]);
+  const Axes h=about(plain(turn[ForeL+i]),1,o*s.palm[i]);joint(HandL+i,ForeL+i,as(about(h,0,o*s.wrist[i])));
+  joint(FingersL+i,HandL+i,as(about(plain(turn[HandL+i]),0,o*s.curl[i])));
+  joint(ThighL+i,Pelvis,about(about(about(root,2,s.thigh[i]),0,-o*s.splay[i]),1,-o*s.out[i]),wide);
+  joint(ShinL+i,ThighL+i,about(turn[ThighL+i],2,-s.knee[i]));joint(FootL+i,ShinL+i,about(turn[ShinL+i],2,s.foot[i]));joint(ToeL+i,FootL+i,about(turn[FootL+i],2,s.toe[i]));
+  for(int j=0;j<2;j++){auto& m=drawn[(j?ShinL:ThighL)+i];m.x=m.x*limb;m.z=m.z*limb;}
  }
- for(U b=0;b<bones;b++){auto& m=turn[b];V o=at[b]-m.turn(rest[b]);float* p=e.joint+b*12;for(int i=0;i<3;i++){p[i*4]=(&m.x.x)[i];p[i*4+1]=(&m.y.x)[i];p[i*4+2]=(&m.z.x)[i];p[i*4+3]=(&o.x)[i];}}
- memcpy(e.colour,q.look.colour,sizeof e.colour);e.shape[0]=q.look.girth;e.shape[1]=q.look.belly;e.shape[2]=q.look.woman;e.shape[3]=q.open;e.word[0]=q.look.wear;e.word[1]=q.look.seed;e.word[2]=e.word[3]=0;
+ constexpr U trunk[]={Pelvis,Waist,Chest,ClavicleL,ClavicleR};for(U b:trunk){auto& m=drawn[b];m.x=m.x*deep;m.z=m.z*wide;}
+ for(U b=0;b<bones;b++){auto& m=drawn[b];V o=at[b]-m.turn(R[b]);float* p=e.joint+b*12;for(int i=0;i<3;i++){p[i*4]=(&m.x.x)[i];p[i*4+1]=(&m.y.x)[i];p[i*4+2]=(&m.z.x)[i];p[i*4+3]=(&o.x)[i];}}
+ memcpy(e.colour,q.look.colour,sizeof e.colour);e.shape[0]=q.look.girth;e.shape[1]=q.look.belly;e.shape[2]=q.look.woman;e.shape[3]=q.open;e.word[0]=q.look.wear;e.word[1]=q.look.seed;e.word[2]=q.look.text;e.word[3]=0;
 }
-// Walking and running from how far they have gone. The lower foot is always on
-// the ground, whatever the legs are doing.
+// ---- Legs that reach the ground ------------------------------------------------
+constexpr float hipHigh=.915f,thighLong=.425f,shinLong=.410f,ankleHigh=.080f,stretch=.8335f;
+// Put an ankle where it has to be, `x` ahead of the hip and `y` over the ground.
+static void leg(Stance& s,int i,float x,float y,float hip,float pitch,float toe=0){
+ const float down=hip-y,d=clamp(__builtin_sqrtf(x*x+down*down),.12f,stretch+.005f),a=thighLong,b=shinLong,u=clamp((a*a+d*d-b*b)/(2*a*d),-1,1),v=clamp((a*a+b*b-d*d)/(2*a*b),-1,1);
+ s.thigh[i]=atan2f(x,down)+atan2f(__builtin_sqrtf(1-u*u),u);s.knee[i]=3.14159265f-atan2f(__builtin_sqrtf(1-v*v),v);s.foot[i]=pitch-s.thigh[i]+s.knee[i];s.toe[i]=toe;
+}
+// The lowest part of either shoe is on the ground, whatever the legs are doing.
 static void ground(Stance& s){
- float low=1e9f;for(int i=0;i<2;i++){const float a=s.thigh[i],b=a-s.knee[i];low=mn(low,.925f-.425f*cosf(a)*cosf(s.splay[i])-.415f*cosf(b)-.085f-(ab(b+s.foot[i])*.03f));}
- s.sink=low;
+ float high=0;for(int i=0;i<2;i++){const float a=s.thigh[i],b=a-s.knee[i],p=b+s.foot[i],c=cosf(p),n=sinf(p);
+  const float under=mx(.063f*n+.08f*c,mx(-.130f*n+.08f*c,-.130f*n+.08f*c-.075f*sinf(p+s.toe[i])));high=mx(high,(thighLong*cosf(a)+shinLong*cosf(b))*cosf(s.splay[i])+under);}
+ s.sink=hipHigh-high;
 }
-static Stance walk(float phase,float pace,float style){
- Stance s;const float run=clamp((pace-2.1f)/1.9f,0,1),A=.30f+.10f*clamp(pace/1.6f,0,1)+.34f*run;
- for(int i=0;i<2;i++){const float t=phase+i*3.14159265f,c=cosf(t),n=sinf(t);
-  s.thigh[i]=A*n+.03f+.20f*run;s.knee[i]=.09f+(.62f+.95f*run)*mx(0,c)*(1-.35f*mx(0,n))+.22f*run;
-  s.foot[i]=-(s.thigh[i]-s.knee[i])*(c>0?.75f:.62f)-(c<=0&&n<-.2f?.35f*(-n-.2f):0);
-  s.arm[i]=-(.34f+.40f*run)*n*style-.04f;s.bend[i]=.22f+.10f*mx(0,-n)+1.22f*run;s.wide[i]=.055f+.05f*run;s.cross[i]=.35f*run;}
- s.lean=.03f+.15f*run;s.twist=.09f*sinf(phase)*(1+run);s.sway=.022f*cosf(phase);ground(s);s.sink-=.03f*run;return s;
+// Put a wrist at a place given on the standing body, elbow hanging or out to the side.
+static void reach(Stance& s,int i,V to,float out=.25f,float palm=0,float curl=.3f){
+ const float o=i?1.f:-1.f;const V from={-.006f,1.42f,.172f};V d=to-from;const float a=.285f,b=.255f,l=clamp(len(d),.10f,a+b-.003f);V n=norm(d);
+ V hint=norm(V{-.25f,-1,out*2.2f});hint=norm(hint-n*dot(hint,n));const float u=clamp((a*a+l*l-b*b)/(2*a*l),-1,1);const V up=n*u+hint*__builtin_sqrtf(1-u*u),fore=norm(from+n*l-(from+up*a));
+ // All of this is for a right arm; the left is its reflection.
+ const float w=atan2f(up.z,__builtin_sqrtf(mx(0,1-up.z*up.z))),r=atan2f(up.x,-up.y);s.arm[i]=r;s.wide[i]=w;(void)o;
+ const Axes m=about(about(Axes{{1,0,0},{0,1,0},{0,0,1}},2,r),0,-w);const V q={dot(fore,m.x),dot(fore,m.y),dot(fore,m.z)};
+ s.bend[i]=atan2f(__builtin_sqrtf(mx(0,1-q.y*q.y)),-q.y);s.cross[i]=atan2f(-q.z,q.x);s.palm[i]=palm;s.curl[i]=curl;
 }
+// ---- Walking and running ---------------------------------------------------------
+// One turn of the phase is two steps, and covers just this much ground, so a
+// foot that is down never slides.
+static float running(float pace){return ramp(2.0f,2.7f,pace);}
+static float cover(float pace){const float r=running(pace);return (.80f+.42f*pace)*(1-r)+(1.02f+.42f*pace)*r;}
+static float perMetre(float pace){return 6.2831853f/cover(mx(.3f,pace));}
+struct Step {float x,y,pitch,toe;};
+static Step planted(float u,float at,float run){ // a foot on the ground, u from landing to leaving
+ const float land=(.34f*(1-run)+.10f*run)*(1-ramp(0,.17f,u)),off=-(1.42f*(1-run)+1.08f*run)*ramp(.43f+.09f*run,1.09f-.03f*run,u),p=land+off,c=cosf(p),n=sinf(p);
+ if(p>=0)return {at-.063f+.063f*c-.08f*n,.063f*n+.08f*c,p,0};
+ return {at+.130f-.130f*c-.058f*n,.022f-.130f*n+.058f*c,p,mn(1.0f,-p)};
+}
+static Step stepAt(float t,float pace){
+ t-=fl(t);const float run=running(pace),L=cover(pace),D=.585f*(1-run)+(.40f-.015f*mn(6,pace))*run,front=(.160f+.074f*mn(1.8f,pace))*(1-run)+(.20f+.045f*mn(6,pace))*run;
+ if(t<D)return planted(t/D,front-L*t,run);
+ // Through the air: away the way it left, down the way it lands.
+ const Step a=planted(1,front-L*D,run),b=planted(0,front,run);const float w=(t-D)/(1-D),w2=w*w,w3=w2*w,go=-L*(1-D)*(.45f-.15f*run);
+ Step s;s.x=a.x*(2*w3-3*w2+1)+go*(w3-2*w2+w)+b.x*(3*w2-2*w3)+go*(w3-w2);
+ const float mid=sinf(3.14159265f*w),early=sinf(3.14159265f*__builtin_sqrtf(w));s.y=a.y+(b.y-a.y)*w2*(3-2*w)+(1-run)*(.025f*mid)+run*(.06f+.055f*mn(5,pace))*early*early;
+ s.pitch=a.pitch*(1-ramp(0,.62f,w))+b.pitch*ramp(.45f,1,w)-run*.35f*mid;s.toe=a.toe*(1-ramp(0,.3f,w));return s;
+}
+// How much further on in the step after going `move` metres.
+static float stride(float move,float pace,float tall=1){return move/tall*perMetre(pace/tall);}
+static Stance walk(float phase,float pace,float style,U seed=1,bool woman=false){
+ Stance s;pace=mx(.3f,pace);const float run=running(pace),turn=phase/6.2831853f,own=(seed>>5&7)/7.f,other=(seed>>9&7)/7.f;Step feet[2]={stepAt(turn,pace),stepAt(turn+.5f,pace)};
+ // The hips ride as high as both legs allow, and no higher.
+ float top=(.9130f-.0025f*own)*(1-run)+(.868f-.030f*cosf(2*phase-(.40f)*6.2831853f))*run;
+ for(auto& q:feet){const float ax=mn(.8f,ab(q.x)),lim=q.y+__builtin_sqrtf(stretch*stretch-ax*ax),d=lim-top,k=.012f;if(d<k&&(run<.5f||q.y<.2f)){const float h=d>-k?(k-d)*(k-d)/(4*k):-d;top-=h;}}
+ for(int i=0;i<2;i++)leg(s,i,feet[i].x,feet[i].y,top,feet[i].pitch,feet[i].toe);
+ s.sink=hipHigh-top;const float right=cosf(phase+3.14159265f),bear=cosf(phase+3.14159265f-6.2831853f*.29f*(1-run*.5f)),full=mn(1,pace/1.3f);
+ s.hips=(.10f+(woman?.03f:0))*right*full*(1+.6f*run);s.sway=-(woman?.060f:.040f)*bear*full*(1-.3f*run);s.shift=(woman?.020f:.016f)*bear*(1-.6f*run);
+ for(int i=0;i<2;i++){const float o=i?1.f:-1.f,t=phase+i*3.14159265f,c=cosf(t+.12f),late=cosf(t-.35f);s.splay[i]=((woman?.044f:.058f)-.088f-.02f*run-o*s.shift)/.82f;s.out[i]=(.07f+.13f*other)*(1-run*.7f);
+  const float A=((.22f+.13f*own)*style*full)*(1-run)+(.50f+.045f*mn(6,pace))*run;s.arm[i]=(.03f-.10f*run)-A*c;s.bend[i]=(.20f+.10f*other+.22f*full*mx(0,-late))*(1-run)+(1.62f-.28f*late)*run;s.wide[i]=.088f+.03f*other+.07f*run;s.cross[i]=.12f+.34f*run-.16f*c*run;s.palm[i]=.15f*(1-run);s.curl[i]=.35f+.65f*run;s.shrug[i]=.05f*run;}
+ s.twist=-.05f*right*full*(1+1.2f*run);s.lean=.015f+.03f*full*own+.155f*run;s.nod=.02f+.015f*cosf(2*phase)+.05f*(own-.5f)-.04f*run;return s;
+}
+// Weight on one leg, the other knee soft; then, after a while, the other way about.
 static Stance stand(float t,U seed){
- Stance s;const float u=t*.31f+seed%97,q=sinf(u),hip=.5f+.5f*clamp(q*3,-1,1);
- s.thigh[0]=.02f+.05f*hip;s.thigh[1]=.07f-.05f*hip;s.knee[0]=.02f+.10f*hip;s.knee[1]=.12f-.10f*hip;s.foot[0]=s.knee[0]-s.thigh[0];s.foot[1]=s.knee[1]-s.thigh[1];s.sway=.025f*(hip-.5f);
- s.arm[0]=-.03f+.02f*sinf(t*1.3f+seed);s.arm[1]=-.02f-.02f*sinf(t*1.1f+seed);s.bend[0]=s.bend[1]=.18f;s.lean=.01f+.008f*sinf(t*1.7f+seed);
- s.yaw=.42f*sinf(t*.43f+seed%31)*(.4f+.6f*mx(0,sinf(t*.17f+seed%13)));s.nod=.05f*sinf(t*.37f+seed%7);ground(s);return s;
+ Stance s;const float u=t*(.13f+.05f*(seed%5)*.25f)+seed%97,hip=ramp(-.28f,.28f,sinf(u)),side=2*hip-1,b=sinf(t*1.55f+seed%17);const float base=.075f+.016f*(seed>>4&3);
+ s.shift=.026f*side;s.sway=-.032f*side;const float top=.9115f;
+ for(int i=0;i<2;i++){const float o=i?1.f:-1.f,free=i?1-hip:hip;leg(s,i,(i?.015f:-.01f)+free*(.045f+.02f*(seed>>7&3)),ankleHigh,top-.006f*free,0);s.splay[i]=(base+.03f*free-.088f-o*s.shift)/.82f;s.out[i]=.14f+.16f*free;
+  s.arm[i]=.02f+.012f*sinf(t*.9f+seed+i*2)+.03f*free;s.bend[i]=.20f+.05f*free;s.wide[i]=.092f+.02f*free;s.cross[i]=.18f;s.palm[i]=.35f;s.curl[i]=.32f;s.shrug[i]=.010f*b;}
+ s.sink=hipHigh-top;s.lean=.006f*b+.01f;const float g=t*.23f+seed%31,glance=sinf(g)+.45f*sinf(g*2.7f+1);s.yaw=.42f*ramp(.25f,.95f,ab(glance))*(glance<0?-1:1);s.twist=s.yaw*.18f;s.nod=.05f+.05f*sinf(t*.37f+seed%7);s.cock=.03f*side;return s;
 }
 static Stance sit(float t,U seed,float seat=.46f){
- Stance s;s.sink=.96f-seat-.105f;const float reach=clamp((seat-.40f)*1.4f,-.25f,.5f);
- for(int i=0;i<2;i++){s.thigh[i]=1.50f-reach;s.knee[i]=1.46f-reach+.12f*float((seed>>(i*3))&3)*.33f;s.foot[i]=s.knee[i]-s.thigh[i];s.splay[i]=.06f+.03f*((seed>>(4+i))&3);s.arm[i]=.42f;s.bend[i]=.85f;s.cross[i]=.35f;}
- s.lean=-.05f+.02f*sinf(t*.6f+seed);s.yaw=.5f*sinf(t*.31f+seed%29)*mx(0,sinf(t*.13f+seed%11));s.nod=.08f;return s;
+ Stance s;const float hip=seat+.100f,b=sinf(t*1.45f+seed%17);const U way=(seed>>3)%4;s.sink=hipHigh-hip;
+ for(int i=0;i<2;i++){float x=.40f+.03f*((seed>>(5+i))&3);if(way==1)x+=i?.14f:.0f;if(way==2)x-=.06f;x=mn(x,__builtin_sqrtf(mx(.01f,stretch*stretch-(hip-ankleHigh)*(hip-ankleHigh))));leg(s,i,x,ankleHigh,hip,0);s.splay[i]=way==3?.02f:.05f+.05f*((seed>>(9+i))&1);s.out[i]=.10f;
+  reach(s,i,{.235f+.05f*((seed>>(11+i))&1),1.055f,way==2&&i?.03f:.125f},.35f,1.25f,.35f);s.shrug[i]=.010f*b;}
+ s.lean=(seed>>13&1?-.10f:.06f)+.006f*b;const float g=t*.21f+seed%29,glance=sinf(g)+.4f*sinf(g*2.3f+2);s.yaw=.5f*ramp(.3f,.95f,ab(glance))*(glance<0?-1:1);s.nod=.08f+.04f*sinf(t*.3f+seed%5);return s;
+}
+// What anyone does with their hands while they wait.
+static void idle(Stance& s,U seed,float t,bool full){
+ const float b=.006f*sinf(t*1.5f+seed%9);const U way=full?9:(seed>>6)%8;
+ if(way==0||way==1){reach(s,1,{.165f,1.215f+b,-.070f},.75f,.6f,.45f);reach(s,0,{.205f,1.180f+b,-.060f},.75f,.6f,.45f);} // arms folded
+ else if(way==2)for(int i=0;i<2;i++)reach(s,i,{.115f,1.035f+b,.165f},.55f,.5f,.6f); // in the jacket pockets
+ else if(way==3){reach(s,1,{.030f,1.045f+b,.205f},1.1f,1.2f,.6f);} // hand on hip
+ else if(way==4){for(int i=0;i<2;i++)reach(s,i,{.195f,.990f+b,.045f},.35f,.7f,.6f);} // clasped in front
+ else if(way==5)for(int i=0;i<2;i++){reach(s,i,{-.130f,1.000f+b,.075f},.45f,-.6f,.6f);} // behind the back
 }
 // ---- What people wear ---------------------------------------------------------
-enum Job:U {Civilian,Worker,Smart,Police,Fire,Medic,Trader,Barista,Chef,Farmer,Docker,Postie,Shop,Nurse,Jogger,Child,Sailor,Steward,Officer,Engineer,Guest,Singer,Railway,Santa_,Lifeguard,Guard,jobs};
+enum Job:U {Civilian,Worker,Smartly,Police,Fire,Medic,Trader,Barista,Chef,Farmer,Docker,Postie,Shop,Nurse,Jogger,Child,Sailor,Steward,Officer,Engineer,Guest,Singer,Railway,Santa_,Lifeguard,Guard,jobs};
+enum Words:U {NoWords,PoliceWords,FireWords,MedicWords,SecurityWords,RailWords};
 static Look dress(U seed,U job){
- static const U skins[]={0xf0c3a2,0x8a5638,0xe0a783,0x5f3d2c,0xc98d63,0xdcb08e,0xeec3a9,0xa96f49,0xeab38f,0x75482f,0xf3cbae},hairs[]={0x2b211c,0x1b181a,0x46301f,0x663c25,0x3a2b22,0xb08345,0x8b4a2c,0x2c2422,0xd4b57e,0xa6a39c,0x141214,0x5a402c};
- static const U tops[]={0x385976,0x243651,0x3f6d68,0x9e5041,0x2c343d,0xb98235,0x6e5168,0x868c82,0xb7a28c,0x3b4941,0x2b6484,0x8f314a,0x6e8c97,0x262838,0x675549,0x2f443e,0x4f545e,0xaf6742,0xd8d3c6,0x7a2f35},shirts[]={0xeef0ee,0xd9e2ea,0xc9d6c6,0xe8ddc8,0x36404c,0x9fb4c8,0xd8b9b4,0x20262e,0xd9a441,0x5c7f8f},
-  bottoms[]={0x242c3a,0x333a4c,0x3f5270,0x2d3338,0x4a5670,0x55555b,0x5f5344,0x8a7d70,0x23262a,0x6b7480},accents[]={0xd8b451,0x9b3446,0x14898b,0xe6d8c0,0x315887,0xcf4a3e,0x5f7d4a,0x7c5480,0x6b4a33,0x23262d},shoes[]={0x1e1c1e,0x3a2a20,0xe4e2de,0x22262c,0x5a3a26,0xc9c5bd};
- const U h=seed*2654435761u,q=h^(h>>13)*0x9e37u;auto of=[&](const U* a,int n,int k){return a[((q>>k)^(h>>(k/2+3)))%U(n)];};
- Look l;l.seed=seed;l.wear=0;const bool woman=(q>>4)&1;l.woman=woman?1.f:0.f;l.tall=(woman?.945f:1.005f)+.075f*(((q>>9)&255)/255.f-.5f);l.girth=.95f+.20f*powf(((q>>17)&255)/255.f,2.2f);l.belly=mx(0,l.girth-1.02f)*.42f;
- auto& c=l.colour;c[Skin]=of(skins,11,5);c[Hair]=of(hairs,12,8);if(c[Skin]==0x5f3d2c||c[Skin]==0x75482f||c[Skin]==0x8a5638)c[Hair]=hairs[(q>>7)%3];c[Top]=of(tops,20,11);c[Bottom]=of(bottoms,10,14);c[Shoe]=of(shoes,6,19);c[Trim]=of(accents,10,16);c[White]=0xeeece6;c[Iris]=(q>>21)%4==0?0x3f6078:(q>>21)%4==1?0x4a5d3a:0x33241a;c[Shirt]=of(shirts,10,13);c[Prop]=0x191c21;c[Lip]=woman?0xb0605a:0xa8685a;c[Hat]=of(accents,10,18);
- const int age=(q>>23)%9;if(age==0)c[Hair]=0xcfcdc8;else if(age==1)c[Hair]=0x8f8b86;
- uint64_t kit=bit(Torso)|bit(Hands)|bit(HeadShape)|bit(Shoes);
- const Piece his[]={Crop,Side,Crop,Side,Curls,Fringe,Crop,Side},hers[]={Long,Bun,PonyTail,Long,Fringe,Long,Curls,PonyTail};Piece top=woman?hers[(q>>26)&7]:his[(q>>26)&7];if(!woman&&(q>>20)%11==0)top=pieces;
- if(!woman){if((q>>12)%5==0)kit|=bit(Beard);else if((q>>12)%3==0)l.wear|=Stubble;}else l.wear|=Lipstick;
- if((q>>15)%6==0||(age<2&&(q>>15)&1)){kit|=bit(Specs);}
- bool sleeves=true;Piece legs=Trousers,hat=pieces;
- const U style=(q>>6)%8;
+ static const U skins[]={0xe6b698,0x7d4c33,0xd29d7c,0x54362a,0xb88058,0xd6aa8c,0xe9bfa6,0x99623f,0xdfa98a,0x68412c,0xecc6b0},hairs[]={0x241b17,0x161413,0x3a2819,0x463026,0x2f231d,0x86694a,0x5f3f2c,0x221c19,0xa08c66,0x8f8b84,0x100f0f,0x47331f};
+ // Britain mostly wears navy, black, grey, green and tan, with something brighter here and there.
+ static const U tops[]={0x26303f,0x1d2026,0x3c4148,0x46503f,0x5a4a3c,0x6f7276,0x1f2c44,0x2f3b36,0x7d6f5c,0x8c8e8c,0x34465a,0x5c2a30,0x9a8a72,0x25272b,0x4c5c66,0x6b3a34,0x2f5552,0xa9a59a,0xb5862f,0x7e3b3b},knits[]={0x2a3444,0x6d6a64,0xb9ae9a,0x5a2f33,0x3a4a3c,0x86796a,0x8a5a3a,0x31343a,0x4f6474,0xc8c0b0},shirts[]={0xe8eaea,0xc7d4e0,0xb7c2b2,0xd9cdb8,0x2f3844,0x8ea6bd,0xcfaea8,0x1c2127,0xdad6cc,0x56707c},
+  bottoms[]={0x23262d,0x2c313c,0x4b4a48,0x5f574a,0x1c1e22,0x8a7e6a,0x39404a,0x3e3a34},denims[]={0x343c4a,0x47525f,0x23272f,0x66717c,0x26282c,0x3b4452},accents[]={0x6b4a33,0x7b2f38,0x23555a,0xb8a88c,0x2b4a6b,0x3a3a3c,0x4d5a3c,0x5d4464,0x23262d,0x9a7b3a},shoes[]={0x1a1a1c,0x33261d,0xd2d0ca,0x202328,0x4a3222,0x8c8a86},eyes[]={0x4a6f88,0x5a6a48,0x3a281c,0x4c3422,0x6d8794,0x2e2018};
+ const U h=seed*2654435761u,q=h^(h>>13)*0x9e37u,z=Phys::mix(seed^0x51ed27u);auto of=[&](const U* a,int n,int k){return a[((q>>k)^(h>>(k/2+3)))%U(n)];};auto roll=[&](int k,U n){return (z>>k&255u)%n;};
+ Look l;l.seed=seed;bool woman=(q>>4)&1;if(job==Fire||job==Docker||job==Worker)woman=roll(3,8)==0;l.woman=woman?1.f:0.f;l.tall=(woman?.935f:1.012f)+.085f*(((q>>9)&255)/255.f-.5f);const float full=((q>>17)&255)/255.f;l.girth=.955f+.20f*powf(full,2.4f);l.belly=mx(0,l.girth-1.02f)*.42f;
+ auto& c=l.colour;c[Skin]=of(skins,11,5);const bool dark=c[Skin]==0x54362a||c[Skin]==0x68412c||c[Skin]==0x7d4c33;c[Hair]=dark?hairs[(q>>7)%2*10]:of(hairs,12,8);c[Top]=of(tops,20,11);c[Bottom]=of(bottoms,8,14);c[Shoe]=of(shoes,6,19);c[Trim]=of(accents,10,16);c[White]=0xe4e2dc;c[Eye]=dark?eyes[5]:eyes[(q>>21)%6];c[Under]=of(shirts,10,13);c[Prop]=0x17191d;c[Sole]=c[Shoe]==0xd2d0ca||roll(5,3)==0?0xd6d4ce:0x1c1c1e;c[Hat]=of(accents,10,18);c[Screen]=0x86b4dc;
+ const int age=(q>>23)%9;if(age==0){c[Hair]=0xb9b7b2;l.wear|=Grey;}else if(age==1){c[Hair]=0x77736e;l.wear|=Grey;}
+ uint64_t kit=bit(Hands)|bit(Eyes)|bit(Piece((woman?HeadD:HeadA)+(l.wear&Grey&&!woman?2:roll(9,3))));
+ const Piece his[]={Crop,Side,Crop,Side,Curls,Quiff,Buzz,Crop},hers[]={Long,Bun,PonyTail,Wavy,Bob,Long,Wavy,PonyTail};Piece locks=woman?hers[(q>>26)&7]:his[(q>>26)&7];if(!woman&&(l.wear&Grey)&&roll(1,2))locks=Receding;if(!woman&&roll(12,14)==0)locks=pieces;if(dark)locks=woman?(roll(2,2)?Curls:Bun):(roll(2,3)?Buzz:Curls);
+ if(!woman){if((q>>12)%5==0)kit|=bit(Beard);else if((q>>12)%3==0)l.wear|=Stubble;}else if(roll(14,3))l.wear|=Makeup;
+ if((q>>15)%7==0||(age<2&&(q>>15)&1))kit|=bit(Specs);
+ Piece top=Jumper,legs=roll(6,5)<3?Jeans:Trousers,feet=roll(7,5)<3?Trainers:roll(8,2)?Smart:Boots,hat=pieces;bool sleeves=true;
+ auto outfit=[&]{ // everyday clothes
+  switch(roll(4,16)){
+   case 0:case 1:top=Jacket;l.wear|=Nylon;break;case 2:case 3:top=Puffer;l.wear|=Nylon;break;case 4:case 5:top=Coat;l.wear|=Wool;if(roll(10,2))feet=Smart;break;
+   case 6:case 7:top=Hoodie;c[White]=roll(11,2)?0xd8d6d0:c[Top];break;case 8:case 9:top=Jumper;l.wear|=Knit;c[Top]=of(knits,10,11);if(roll(10,4)==0)l.wear|=Stripes;break;
+   case 10:top=Shirt;c[Top]=of(shirts,10,13);if(roll(10,3)==0){l.wear|=Check;}break;case 11:top=Tee;sleeves=false;c[Top]=roll(10,2)?of(shirts,10,13):c[Top];break;
+   case 12:top=Blazer;l.wear|=Wool;feet=Smart;legs=roll(10,2)?Trousers:Jeans;break;case 13:top=Jacket;l.wear|=Leather;c[Top]=roll(10,2)?0x18181a:0x3a2719;break;case 14:top=Jacket;l.wear|=Wool;break;default:top=Hoodie;l.wear|=Nylon;c[White]=0xd8d6d0;break;}
+ };
  switch(job){
   case Civilian:case Guest:case Jogger:case Child:{
-   if(style<2){l.wear|=Jacket;if(style==0)l.wear|=Zip;}else if(style==2){l.wear|=Coat|Jacket;kit|=bit(Tail);}else if(style==3)l.wear|=Hood|((q>>3)&1?Zip:0);else if(style==4)l.wear|=Stripes;else if(style==5)l.wear|=Check;else if(style==6){sleeves=false;}
-   if(woman&&(q>>10)%4==0){legs=Skirt;}else if(job==Guest&&(q>>10)%3==0)legs=Shorts;
-   if(job==Guest){static const U holiday[]={0xf4f1ea,0x4fa6c4,0xe8a23a,0xd9596a,0x5f9f6a,0xf0d06a,0x7a6fc0,0xe57f4a,0x2f6f9a,0xc9b48c,0xb0487a,0x3f8f86};c[Top]=holiday[(q>>5)%12];l.wear&=~(Coat|Jacket|Zip|Hood);kit&=~bit(Tail);sleeves=(q>>2)&1;if((q>>18)%5==0){hat=SunHat;c[Hat]=0xe4d3a8;}}
-   if(job==Civilian){if((q>>18)%9==0)hat=Beanie;else if((q>>18)%9==1)hat=Cap;if(woman?(q>>13)%2==0:false)kit|=bit(Bag);else if((q>>13)%5==0)kit|=bit(Rucksack);}
-   if(job==Jogger){static const U neon[]={0xe8483a,0x2f9fd0,0xc8e03a,0xf08a2a,0x2b2f38};c[Top]=neon[(q>>5)%5];c[Bottom]=0x1c2027;legs=(q>>3)&1?Shorts:Trousers;sleeves=(q>>2)&1;l.wear=Zip;c[Shoe]=0xe9e9e6;l.girth=.96f;l.belly=0;}
-   if(job==Child){static const U bright[]={0xe4553f,0x3f8fd0,0xf0b73a,0x5fa85a,0x8f5fb0,0xe57fa4};c[Top]=bright[(q>>5)%6];l.tall=.62f+.16f*((q>>9)&7)/7;l.head=1.24f;l.girth=.98f;l.belly=0;l.wear&=~(Coat|Stubble|Tie|Jacket);kit&=~(bit(Tail)|bit(Beard)|bit(Specs)|bit(Bag)|bit(Rucksack));if(c[Hair]==0xcfcdc8||c[Hair]==0x8f8b86)c[Hair]=0x4a3423;hat=(q>>18)%6==0?Cap:pieces;}
+   outfit();
+   if(woman&&job!=Child&&roll(13,6)==0){if(roll(10,2)&&(top==Jumper||top==Shirt||top==Jacket)){legs=Skirt;}else if(top==Tee||top==Shirt||top==Jumper){top=Dress;sleeves=false;l.wear&=~(Knit|Stripes|Check);c[Top]=of(accents,10,11);}if(legs==Skirt||top==Dress)feet=roll(8,2)?Smart:Trainers;}
+   if(job==Guest){static const U holiday[]={0xe4e0d6,0x4c8fa8,0xb98237,0xb05560,0x5f8a68,0xd0b468,0x6a6498,0xb8704a,0x2f5f82,0xb6a584,0x8f4668,0x3f7a72};top=roll(4,3)==0?Shirt:Tee;sleeves=top==Shirt;l.wear&=~(Nylon|Wool|Knit|Leather);c[Top]=holiday[(q>>5)%12];if((q>>10)%3==0)legs=Shorts;if(woman&&roll(10,4)==0){top=Dress;sleeves=false;}if((q>>18)%5==0){hat=SunHat;c[Hat]=0xc9b68c;}}
+   if(job==Civilian){const U on=(q>>18)%12;if(on==0){hat=Beanie;c[Hat]=(const U[]){0x23262b,0x3a4a5c,0x6b2f33,0x6f7274,0x8a7440,0x2f4a3c}[roll(17,6)];}else if(on==1){hat=Cap;}else if(on==2&&top==Hoodie)hat=HoodUp;if(woman?roll(15,5)<2:false)kit|=bit(Bag);else if(roll(15,6)==0)kit|=bit(Rucksack);else if(roll(16,9)==0)kit|=bit(Shopping);}
+   if(job==Jogger){static const U neon[]={0xc23a30,0x2a7fa8,0xb8cc3a,0xd07426,0x24272d};top=(q>>2)&1?Jacket:Tee;sleeves=top==Jacket;c[Top]=neon[(q>>5)%5];c[Bottom]=0x15181d;legs=(q>>3)&1?Shorts:Jeans;l.wear=(l.wear&(Stubble|Makeup|Grey))|Nylon;feet=Trainers;c[Shoe]=0xd9d8d4;c[Sole]=0xe2e1dc;l.girth=.955f;l.belly=0;kit&=~bit(Bag);}
+   if(job==Child){static const U bright[]={0xb8463a,0x3a7aa8,0xc89a3a,0x4f8a52,0x74528f,0xc06f8a,0x2a3a5a};c[Top]=bright[(q>>5)%7];l.tall=.62f+.16f*((q>>9)&7)/7;l.head=1.24f;l.girth=.97f;l.belly=0;l.wear&=~(Stubble|Makeup|Leather|Grey);if(top==Blazer||top==Coat||top==Dress)top=Hoodie;sleeves=top!=Tee;feet=Trainers;kit&=~(bit(Beard)|bit(Bag)|bit(HeadA)|bit(HeadB)|bit(HeadC));kit|=bit(woman?HeadE:HeadF);kit&=~(woman?bit(HeadD)|bit(HeadF):bit(HeadD)|bit(HeadE));if(age<2)c[Hair]=0x3a2819;if(locks==Receding||locks==pieces)locks=Crop;hat=(q>>18)%6==0?Beanie:pieces;}
   }break;
-  case Smart:l.wear|=Jacket;if(!woman||(q&1))l.wear|=Tie;c[Top]=(const U[]){0x232a38,0x2f3239,0x3a4252,0x1e2024,0x4a4a52}[(q>>5)%5];c[Bottom]=c[Top];c[Shirt]=(const U[]){0xf1f3f3,0xd5e2ee,0xf1f3f3,0xe9dfe0}[(q>>3)&3];c[Shoe]=0x1b191a;if(woman&&(q>>10)%2)legs=Skirt;if((q>>13)%3==0)kit|=bit(Bag);break;
-  case Worker:case Docker:c[Top]=job==Docker?0x2c3a52:0x46525c;c[Bottom]=job==Docker?0x2a3448:0x3a4048;l.wear=HiVis;c[Shirt]=job==Docker?0xf0622a:(q>>3)%3?0xd4ef3a:0xf0702a;hat=HardHat;c[Hat]=(const U[]){0xf1c030,0xf4f4f0,0xe8682a,0x2f6fb8}[(q>>7)&3];c[Shoe]=0x7a5a34;break;
-  case Police:c[Top]=0x141c2b;c[Bottom]=0x141a26;l.wear=Vest|Badge;c[Shirt]=(q>>3)&1?0xd4ef3a:0x141c2b;if((q>>3)&1)l.wear|=HiVis;c[Shoe]=0x141416;c[Trim]=0xf0f2f2;hat=woman?Peaked:(q>>7)%3?Peaked:Helmet;c[Hat]=0x121a2a;if(hat==Helmet)c[Trim]=0xc9ced2;break;
-  case Guard:c[Top]=0x1b2740;c[Bottom]=0x1b2740;l.wear=Jacket|Tie|Badge;c[Shirt]=0xf0f2f2;hat=Peaked;c[Hat]=0x1b2740;c[Trim]=0xb8202a;break;
-  case Fire:c[Top]=0x8d7448;c[Bottom]=0x8d7448;l.wear=HiVis|Tunic|Coat;c[Shirt]=0x8d7448;hat=FireHelmet;c[Hat]=0xf1d23a;c[Trim]=0xc0272d;c[Shoe]=0x18181a;kit|=bit(Tail);break;
-  case Medic:c[Top]=0x1f5a43;c[Bottom]=0x1c4a39;l.wear=HiVis|Badge;c[Shirt]=0x2a7a58;kit|=bit(Rucksack);c[Trim]=0x1f8f5a;c[Shoe]=0x18181a;break;
-  case Nurse:c[Top]=(q&1)?0x3f7fb4:0x4fa6a0;c[Bottom]=c[Top];sleeves=false;l.wear=Tunic|Badge;break;
-  case Trader:case Shop:case Barista:sleeves=job==Trader;l.wear=Apron|(job==Trader&&(q&1)?Check:0);c[Trim]=(const U[]){0x25503f,0x2a3448,0x7a2f2c,0x3a2c24}[(q>>3)&3];if(job==Shop){l.wear=Badge;c[Top]=(const U[]){0x24508f,0xb5283a,0x2f7f5a,0x3a3f48}[(q>>3)&3];c[Bottom]=0x24272d;}if(job==Barista){c[Top]=0x23262b;c[Trim]=0x2a5a44;if((q>>7)&1){hat=Cap;c[Hat]=0x23262b;}}if(job==Trader&&(q>>7)%2){hat=Cap;c[Hat]=0x5d5348;}break;
-  case Chef:c[Top]=0xf4f3ee;c[Bottom]=0x4b525c;l.wear=Tunic|Whites;hat=ChefHat;break;
-  case Farmer:c[Top]=(const U[]){0x6d7247,0x8a4a3a,0x4f6a80}[(q>>3)%3];l.wear=Check;c[Bottom]=0x4d4636;c[Shoe]=0x2f4a30;hat=Cap;c[Hat]=0x6a6248;break;
-  case Postie:c[Top]=0xb52028;c[Bottom]=0x232a38;legs=(q&1)?Shorts:Trousers;l.wear=Zip|Badge;kit|=bit(Bag);c[Trim]=0xb52028;c[Shoe]=0x22262c;break;
-  case Railway:c[Top]=0x26324c;c[Bottom]=0x26324c;l.wear=HiVis;c[Shirt]=0xf0702a;break;
-  case Lifeguard:c[Top]=0xe8c12a;c[Bottom]=0xc9252d;legs=Shorts;sleeves=false;hat=Cap;c[Hat]=0xc9252d;break;
-  case Sailor:c[Top]=0x24405e;c[Bottom]=0xe9e9e6;l.wear=Stripes;hat=Cap;c[Hat]=0xf4f4f0;break;
-  case Steward:c[Top]=0xf2efe8;c[Bottom]=0x20262e;l.wear=Tie|Badge;c[Trim]=0x20262e;c[Shirt]=0xf2efe8;break;
-  case Officer:c[Top]=0xf6f6f2;c[Bottom]=0xe9e9e6;l.wear=Tunic|Badge|Tie;hat=Peaked;c[Hat]=0xf6f6f2;c[Trim]=0xd2a552;c[Shirt]=0xf6f6f2;break;
-  case Engineer:c[Top]=0x33557a;c[Bottom]=0x33557a;l.wear=Overalls|Zip;hat=HardHat;c[Hat]=0xf1c030;break;
-  case Singer:c[Top]=(q&1)?0xb02a48:0x2a2a34;l.wear=woman?0:Jacket|Tie;if(woman)legs=Skirt;c[Bottom]=c[Top];break;
+  case Smartly:top=roll(4,4)==0&&!woman?Coat:Blazer;l.wear|=Wool;if(!woman||(q&1))kit|=top==Blazer?bit(Tie):0;c[Top]=(const U[]){0x1d2331,0x26282d,0x2c3342,0x18191d,0x3a3a40}[(q>>5)%5];c[Bottom]=c[Top];c[Under]=(const U[]){0xe6e8e8,0xc7d5e2,0xe6e8e8,0xdccfd0}[(q>>3)&3];c[Shoe]=0x161415;c[Sole]=0x111112;legs=woman&&(q>>10)%2?Skirt:Trousers;feet=Smart;if((q>>13)%3==0)kit|=bit(Bag);break;
+  case Worker:case Docker:top=job==Docker?Jacket:roll(4,2)?Hoodie:Jumper;c[Top]=job==Docker?0x232c3e:0x34393f;c[Bottom]=job==Docker?0x232a38:0x32363b;legs=Trousers;l.wear|=Tape|Cargo;kit|=bit(HiVis);c[Under]=job==Docker?0xe65a22:(q>>3)%3?0xc6e02e:0xe8662a;hat=HardHat;c[Hat]=(const U[]){0xe0ac24,0xe6e5e0,0xd05a24,0x2a5f9c}[(q>>7)&3];c[Shoe]=0x6b4c2c;feet=Boots;c[Sole]=0x1c1a18;break;
+  case Police:top=Shirt;c[Top]=0x12161f;c[Bottom]=0x12151c;legs=Trousers;l.wear|=Patches|Cargo;kit|=bit((q>>3)&1?HiVis:StabVest);if((q>>3)&1){l.wear|=Tape;c[Under]=0xc6e02e;}else c[Under]=0x12151c;l.text=PoliceWords;feet=Boots;c[Shoe]=0x121213;c[Sole]=0x101010;c[Trim]=0xc4c8cc;hat=woman?Peaked:(q>>7)%3?Peaked:Helmet;c[Hat]=0x10151f;break;
+  case Guard:top=Jacket;l.wear|=Nylon|Badge;c[Top]=0x141a28;c[Bottom]=0x161a22;legs=Trousers;l.text=SecurityWords;hat=Peaked;c[Hat]=0x161c2c;c[Trim]=0xb9bdc2;feet=Boots;c[Shoe]=0x121213;break;
+  case Fire:top=Bunker;c[Top]=0x7a6238;c[Bottom]=0x75602f;legs=Trousers;l.wear|=FireTape;l.text=FireWords;hat=FireHelmet;c[Hat]=0xdcc12e;c[Trim]=0xa82228;c[Shoe]=0x141415;feet=Boots;break;
+  case Medic:top=Shirt;c[Top]=0x174534;c[Bottom]=0x173a2e;legs=Trousers;l.wear|=Tape|Cargo;kit|=bit(HiVis)|bit(MedBag);c[Under]=0xc6e02e;l.text=MedicWords;c[Trim]=0x1b6b48;c[Shoe]=0x141415;feet=Boots;break;
+  case Nurse:top=Tunic;c[Top]=(q&1)?0x35689a:0x3f8580;c[Bottom]=(q&1)?0x1c2736:c[Top];legs=Trousers;sleeves=false;l.wear|=Badge;feet=Trainers;break;
+  case Trader:top=roll(4,2)?Jumper:Shirt;l.wear|=top==Shirt?Check:Knit;kit|=bit(Apron);c[Trim]=(const U[]){0x1f4335,0x232c3e,0x66282a,0x32271f}[(q>>3)&3];if((q>>7)%2){hat=Cap;c[Hat]=0x4a4238;}break;
+  case Barista:top=Tee;sleeves=false;kit|=bit(Apron);c[Top]=0x1d1f23;c[Trim]=0x3a3026;if((q>>7)&1){hat=Cap;c[Hat]=0x1d1f23;}break;
+  case Shop:top=Shirt;l.wear|=Badge;c[Top]=(const U[]){0x1f4478,0x9c2432,0x286a4c,0x31353d}[(q>>3)&3];c[Bottom]=0x1f2227;legs=Trousers;break;
+  case Chef:top=Tunic;c[Top]=0xe6e4de;c[Bottom]=0x3a4048;legs=Trousers;l.wear|=Whites;sleeves=false;kit|=bit(Apron);c[Trim]=0xdedcd6;hat=ChefHat;break;
+  case Farmer:top=roll(4,2)?Shirt:Jacket;c[Top]=(const U[]){0x5a5e3c,0x74402f,0x445c6e}[(q>>3)%3];l.wear|=top==Shirt?Check:Wool;c[Bottom]=0x453f31;legs=Jeans;c[Shoe]=0x27391f;feet=Boots;hat=Cap;c[Hat]=0x5a5340;break;
+  case Postie:top=Jacket;c[Top]=0x9a1d25;c[Bottom]=0x1e2430;legs=(q&1)?Shorts:Trousers;l.wear|=Nylon|Badge;kit|=bit(Bag);c[Trim]=0x9a1d25;c[Shoe]=0x1c1f24;break;
+  case Railway:top=Jacket;c[Top]=0x1f2a40;c[Bottom]=0x1f2636;legs=Trousers;l.wear|=Tape;kit|=bit(HiVis);c[Under]=0xe8662a;feet=Boots;l.text=RailWords;break;
+  case Lifeguard:top=Tee;c[Top]=0xd0ac24;c[Bottom]=0xa91f26;legs=Shorts;sleeves=false;hat=Cap;c[Hat]=0xa91f26;break;
+  case Sailor:top=Jumper;l.wear|=Knit;c[Top]=0x1e3048;c[Bottom]=0x1c2430;hat=Beanie;c[Hat]=0x1c2430;feet=Boots;break;
+  case Steward:top=Shirt;c[Top]=0xe6e3da;c[Bottom]=0x1a1e24;legs=Trousers;l.wear|=Badge;kit|=bit(Tie);c[Trim]=0x1a1e24;feet=Smart;c[Shoe]=0x141415;break;
+  case Officer:top=Blazer;c[Top]=0x141b2a;c[Bottom]=0x141b2a;legs=Trousers;kit|=bit(Tie);l.wear|=Badge|Wool;hat=Peaked;c[Hat]=0xe6e5e0;c[Trim]=0x101318;c[Under]=0xe8e8e4;feet=Smart;c[Shoe]=0x121213;break;
+  case Engineer:top=Jacket;c[Top]=0x2c4866;c[Bottom]=0x2c4866;legs=Trousers;l.wear|=Cargo;hat=HardHat;c[Hat]=0xe0ac24;feet=Boots;break;
+  case Singer:c[Top]=(q&1)?0x8c2038:0x1f1f27;c[Bottom]=c[Top];if(woman){top=Dress;sleeves=false;}else{top=Blazer;legs=Trousers;kit|=bit(Tie);}feet=Smart;break;
  }
- kit|=bit(legs)|bit(sleeves?LongSleeve:ShortSleeve);if(top==Long)kit|=bit(Fall);if(top<pieces&&!(top==Long&&hat<pieces)&&hat!=Beanie&&hat!=ChefHat)kit|=bit(top);if(hat<pieces){kit|=bit(hat);if(kit&bit(Curls)){kit&=~bit(Curls);kit|=bit(Crop);}}
- l.kit=kit;return l;
+ // Trousers go with denim or cloth; short sleeves need arms, and a dress needs legs.
+ if(legs==Jeans&&job!=Farmer&&job!=Jogger){c[Bottom]=of(denims,6,14);l.wear|=Denim;}
+ kit|=bit(top)|bit(feet);if(top==Dress)kit|=bit(BareLegs);else kit|=bit(legs);if(!sleeves)kit|=bit(BareArms);
+ if(hat<pieces){kit|=bit(hat);if(locks==Curls||locks==Quiff||locks==Side)locks=woman?Bun:Crop;if(hat==HoodUp||hat==FireHelmet||hat==ChefHat||hat==Helmet)locks=woman&&hat!=HoodUp?Bun:Buzz;else if(hat==Beanie&&(locks==Bun||locks==Bob))locks=Long;}
+ if(locks<pieces)kit|=bit(locks);l.kit=kit;return l;
 }
 // ---- Drawing -----------------------------------------------------------------
 constexpr char figureVS[]=R"GLSL(
-struct Person {vec4 joint[39];uint colour[12];vec4 shape;uvec4 word;};
+struct Person {vec4 joint[72];uint colour[16];vec4 shape;uvec4 word;};
 layout(std430,binding=6) readonly buffer Crowd {Person people[];};
 layout(std430,binding=7) readonly buffer Roll {uint roll[];};
-layout(location=0) in vec3 xyz;layout(location=1) in vec3 normal;layout(location=2) in uint code;layout(location=3) in float weight;
+layout(location=0) in vec3 xyz;layout(location=1) in vec2 folded;layout(location=2) in uint code;layout(location=3) in vec4 extra;
 layout(location=60) uniform float start;
 #ifndef SUN_PASS
-out vec3 pos,nrm,q;flat out uint slot,wear,grain;flat out vec3 dye,second,third;flat out float open;flat out float woman;
+out vec3 pos,nrm,q,rn,flow;flat out uint slot,wear,grain,text;flat out vec3 dye,second,hairs;flat out float open;flat out float woman;out vec3 vary;
 #endif
-const vec2 axis[13]=vec2[13](vec2(0),vec2(0),vec2(0),vec2(-.01,-.2),vec2(-.01,.2),vec2(-.012,-.22),vec2(-.012,.22),vec2(0,-.092),vec2(0,.092),vec2(-.003,-.098),vec2(-.003,.098),vec2(0),vec2(0));
 void main(){
- uint who=roll[uint(start)+uint(gl_InstanceID)];
- uint a=code&255u,b=(code>>8)&255u,s=(code>>16)&255u;vec3 p=xyz;
- float girth=people[who].shape.x,belly=people[who].shape.y,w=people[who].shape.z;
- if(a!=2u&&a<11u){
-  vec2 c=axis[a];float g=a<2u?girth:mix(1.,girth,.75);p.xz=c+(p.xz-c)*g;
-  if(a<2u||a==7u||a==8u)p.x+=belly*exp(-pow((p.y-1.06)/.13,2.))*smoothstep(-.02,.09,xyz.x)*.55;
-  if(w>0.){
-   // A narrower waist and shoulders, wider hips and a bust.
-   if(a<2u||a==7u||a==8u){float bust=exp(-pow((xyz.y-1.285)/.062,2.))*smoothstep(.02,.10,xyz.x);p.x+=.034*w*bust*(.62+.38*smoothstep(.0,.075,abs(xyz.z))*(1.-smoothstep(.09,.15,abs(xyz.z))));
-    p.z*=1.-.075*w*exp(-pow((xyz.y-1.11)/.07,2.))-.075*w*smoothstep(1.27,1.36,xyz.y)*(1.-smoothstep(1.41,1.45,xyz.y))+.05*w*exp(-pow((xyz.y-.93)/.08,2.));}
-   else if(a>=3u&&a<=6u)p.z-=sign(p.z)*.014*w;
-   if(a>=3u&&a<=6u){vec2 k=axis[a];p.xz=k+(p.xz-k)*(1.-.10*w);}
-  }
- }
- vec4 h=vec4(p,1.);
- mat3x4 m=mat3x4(people[who].joint[a*3u],people[who].joint[a*3u+1u],people[who].joint[a*3u+2u]);
- if(weight>0.)m=m*(1.-weight)+mat3x4(people[who].joint[b*3u],people[who].joint[b*3u+1u],people[who].joint[b*3u+2u])*weight;
- vec3 at=h*m;
+ uint who=roll[uint(start)+uint(gl_InstanceID)];uvec3 b=uvec3(code&255u,(code>>8)&255u,(code>>16)&255u)*3u;uint s=code>>24;vec3 p=xyz/16000.;
+ vec3 n=vec3(folded.x,1.-abs(folded.x)-abs(folded.y),folded.y);if(n.y<0.)n.xz=(1.-abs(n.zx))*vec2(n.x<0.?-1.:1.,n.z<0.?-1.:1.);n=normalize(n);
+ vec3 at0=p;float belly=people[who].shape.y;if(belly>0.)p.x+=belly*exp(-pow((p.y-1.06)/.13,2.))*smoothstep(-.02,.09,p.x)*.55*(1.-smoothstep(.17,.21,abs(p.z)));
+ vec2 w=extra.xy;float w0=1.-w.x-w.y;
+ mat3x4 m=mat3x4(people[who].joint[b.x],people[who].joint[b.x+1u],people[who].joint[b.x+2u])*w0;
+ if(w.x>0.)m+=mat3x4(people[who].joint[b.y],people[who].joint[b.y+1u],people[who].joint[b.y+2u])*w.x;
+ if(w.y>0.)m+=mat3x4(people[who].joint[b.z],people[who].joint[b.z+1u],people[who].joint[b.z+2u])*w.y;
+ vec3 at=vec4(p,1.)*m;
 #ifdef SUN_PASS
  gl_Position=casterSpace(at+eye);
 #else
- pos=at;q=xyz;nrm=vec4(normal,0.)*m;slot=s;wear=people[who].word.x;grain=people[who].word.y;open=people[who].shape.w;woman=w;
- dye=linearPaint(rgb(people[who].colour[s]));second=linearPaint(rgb(people[who].colour[8]));third=linearPaint(rgb(people[who].colour[5]));
+ bvec3 onArm=bvec3(b.x>=15u&&b.x<33u,b.y>=15u&&b.y<33u,b.z>=15u&&b.z<33u);
+ pos=at;q=at0;rn=n;nrm=vec4(n,0.)*m;vec3 t=vec3(0.,-1.,0.);t-=n*dot(t,n);flow=vec4(t,0.)*m;slot=s;wear=people[who].word.x;grain=people[who].word.y;text=people[who].word.z;open=people[who].shape.w;woman=people[who].shape.z;
+ vary=vec3(extra.z,extra.w,(onArm.x?w0:0.)+(onArm.y?w.x:0.)+(onArm.z?w.y:0.));
+ dye=linearPaint(rgb(people[who].colour[s]));second=linearPaint(rgb(people[who].colour[8]));hairs=linearPaint(rgb(people[who].colour[1]));
  gl_Position=camera(at+eye);
 #endif
 }
 )GLSL";
 constexpr char figureFS[]=R"GLSL(
-in vec3 pos,nrm,q;flat in uint slot,wear,grain;flat in vec3 dye,second,third;flat in float open;flat in float woman;
+in vec3 pos,nrm,q,rn,flow;flat in uint slot,wear,grain,text;flat in vec3 dye,second,hairs;flat in float open;flat in float woman;in vec3 vary;
 layout(location=0) out vec4 result;
 float cell3(vec3 p){p=fract(p*vec3(.1031,.11369,.13787));p+=dot(p,p.yzx+19.19);return fract((p.x+p.y)*p.z);}
 float n3(vec3 x){vec3 i=floor(x),f=fract(x);f=f*f*(3.-2.*f);
  return mix(mix(mix(cell3(i),cell3(i+vec3(1,0,0)),f.x),mix(cell3(i+vec3(0,1,0)),cell3(i+vec3(1,1,0)),f.x),f.y),mix(mix(cell3(i+vec3(0,0,1)),cell3(i+vec3(1,0,1)),f.x),mix(cell3(i+vec3(0,1,1)),cell3(i+vec3(1,1,1)),f.x),f.y),f.z);}
 bool on(uint k){return (wear&k)!=0u;}
+float blob(vec2 p,vec2 c,vec2 r){p=(p-c)/r;return exp(-dot(p,p));}
+// Five by five letters: enough to read a back across the street.
+const uint letters[19]=uint[19](0u,15269425u,32045630u,16269839u,33061407u,33061392u,18415153u,14815374u,17318431u,18732593u,18667121u,15255086u,32045584u,32045649u,16267326u,32641156u,18400814u,18157700u,32032318u);
+// A1 B2 C3 E4 F5 H6 I7 L8 M9 N10 O11 P12 R13 S14 T15 U16 Y17 D18
+const uint said[60]=uint[60](0u,0u,0u,0u,0u,0u,0u,0u,0u,0u, 12u,11u,8u,7u,3u,4u,0u,0u,0u,0u, 5u,7u,13u,4u,0u,0u,0u,0u,0u,0u, 1u,9u,2u,16u,8u,1u,10u,3u,4u,0u, 14u,4u,3u,16u,13u,7u,15u,17u,0u,0u, 13u,1u,7u,8u,0u,0u,0u,0u,0u,0u);
+const float long_[6]=float[6](1.,6.,4.,9.,8.,4.);
+float write(vec2 p){if(p.x<0.||p.x>=1.||p.y<0.||p.y>=1.)return 0.;float n=long_[min(text,5u)],x=p.x*n;uint c=said[text*10u+uint(x)];vec2 g=vec2(fract(x)*6.2-.6,p.y*5.);if(g.x<0.||g.x>=5.)return 0.;uint k=uint(g.y)*5u+(4u-uint(g.x));return float((letters[c]>>k)&1u);}
 void main(){
  vec3 n=normalize(nrm),v=normalize(-pos);float d=length(pos);if(!gl_FrontFacing&&dot(n,v)<0.)n=-n;vec3 face=n;
- vec3 a=dye;float rough=.86,sheen=0.,shine=0.,glow=0.,through=0.;
- float side=abs(q.z),s0=float(grain%89u);bool front=q.x>.0;
- if(slot==0u){ // skin: warmer at the cheeks, nose and ears, a shadow where a beard grows
-  rough=.52;through=1.;float cheek=exp(-dot(vec2(side-.048,q.y-1.585),vec2(side-.048,q.y-1.585))/.0006)*step(1.45,q.y);
-  a=mix(a,a*vec3(1.12,.80,.76),.45*cheek+.35*step(.079,side)*step(1.5,q.y));
-  if(on(1024u)&&q.y>1.49&&q.y<1.575&&front)a*=mix(1.,.70,smoothstep(.0,.03,1.575-q.y));
-  if(q.y>1.45&&q.y<1.512)a*=.86;
- }else if(slot==1u){ // hair, combed down and round
-  float strand=n3(vec3(q.x*70.,q.y*18.,q.z*70.)+s0);a*=.62+.72*strand;rough=.44;shine=.45;
- }else if(slot==2u){
-  // Everything on the chest: open jackets, ties, zips, stripes, checks, vests.
-  bool body=side<.18&&q.y>.6;float low=smoothstep(1.02,1.44,q.y);
-  if(on(64u)&&fract(q.y*13.+.2)<.42)a=second;
-  if(on(128u)){float u=step(.5,fract((q.x+q.z)*11.)),t=step(.5,fract(q.y*11.));a*=1.-.24*u-.24*t;if(fract((q.x+q.z)*11.+.25)<.07||fract(q.y*11.+.25)<.07)a=mix(a,third,.55);}
-  if(on(1u)&&body&&front){
-   float gap=.012+.062*smoothstep(1.06,1.42,q.y)+(on(8192u)?0.:.018*smoothstep(1.10,.94,q.y));
-   if(side<gap&&q.y>1.0){a=second;if(on(2u)&&side<.012+.010*smoothstep(1.40,1.05,q.y)&&q.y<1.435)a=third*(.9+.2*step(.5,fract((q.y+q.z)*30.)));else if(side<.0035)a*=.7;}
-   else if(side<gap+.028*smoothstep(1.12,1.36,q.y)+.004)a*=.74; // lapel
-   else if(side>.055&&side<.115&&abs(q.y-1.02)<.006)a*=.6; // pockets
+ vec3 a=dye;float rough=.86,sheen=0.,shine=0.,glow=0.,through=0.,ao=vary.x*vary.x,tone=vary.y,sleeve=vary.z,wet=0.;
+ float side=abs(q.z),s0=float(grain%89u);bool front=q.x>.0;vec2 fz=vec2(side,q.y);float fine=1.-smoothstep(5.,16.,d);
+ // How far down the sleeve, or up the body.
+ float along=side>.17&&sleeve>.5?dot(vec2(q.y-1.42,side-.176),vec2(-.913,.408)):1.44-q.y;
+ if(slot==0u){
+  rough=.50;through=1.;float light=clamp(dot(a,vec3(.33))*2.2,.25,1.);vec3 red=mix(vec3(1.05,.86,.84),vec3(1.10,.74,.68),light);
+  if(q.y>1.47&&side<.12){
+   float cheek=blob(fz,vec2(.043,1.597),vec2(.020,.017))*step(.03,q.x),nose=blob(fz,vec2(0.,1.603),vec2(.016,.013))*step(.09,q.x),ear=smoothstep(.074,.082,side)*step(q.x,.03);
+   a*=mix(vec3(1.),red,min(1.,.24*cheek+.30*nose+.42*ear+(on(512u)?.30*cheek:0.)));
+   if(q.x>.04){
+    // Under the eyes, the lids, the lips, the brows.
+    a*=1.-.14*blob(fz,vec2(.032,1.6235),vec2(.015,.006));vec3 e=vec3(q.x-.0708,q.y-1.6375,side-.0318);float r=length(e);
+    a*=mix(vec3(1.),vec3(.80,.66,.62),smoothstep(.0185,.0135,r)*.55);if(q.y>1.638)a*=1.-(woman>.5?.72:.45)*smoothstep(.0148,.0130,r);
+    float w=side/.0248,lip=smoothstep(1.,.80,abs(q.y-1.5665)/(.0082*(1.-w*w)+.0004))*step(w,1.)*step(.070,q.x);vec3 lips=mix(vec3(.36,.125,.105),a*vec3(.86,.55,.52),on(512u)?.25:.80);a=mix(a,lips,lip*.85);rough=mix(rough,.34,lip);
+    a*=1.-.55*smoothstep(.0016,.0002,abs(q.y-1.5665+.0010*cos(side*180.)))*step(w,.98)*step(.066,q.x);
+    float arch=1.6570+(woman>.5?.0035:.0012)*sin(clamp((side-.012)/.036,0.,1.)*2.3),thick=(woman>.5?.0019:.0032)*smoothstep(.055,.040,side)*(.55+.45*smoothstep(.011,.020,side));
+    float brow=smoothstep(thick+.0014,thick*.55,abs(q.y-arch))*smoothstep(.0105,.0135,side)*smoothstep(.0555,.050,side);brow*=.72+.28*n3(vec3(q.z*900.+q.y*500.,q.y*260.,s0));a=mix(a,mix(hairs*.75,a*.35,.25),brow*.88);
+   }
+   if(on(256u)||(on(32768u)&&woman<.5)){float beard=smoothstep(1.592,1.572,q.y-max(0.,side-.035)*.95)*smoothstep(1.492,1.512,q.y)*step(.0,q.x);a=mix(a,mix(a*.55,hairs,.35),beard*(on(256u)?.52:.18)*(.72+.45*n3(q*1500.)*fine));}
+  }else if(q.y<1.){a*=mix(vec3(1.),red,.30*smoothstep(.55,.75,n3(q*38.)));}
+  a*=.955+.09*n3(q*95.+s0);if(d<6.)a*=.965+.07*n3(q*520.+s0);ao=mix(vary.x,1.,.10+.38*step(1.52,q.y)*step(.02,q.x));
+  if(on(32768u)&&d<9.){float line=n3(vec3(q.x*30.,q.y*230.,q.z*30.));a*=1.-.10*smoothstep(.62,.80,line);}
+ }else if(slot==1u){ // hair, combed the way it grows
+  float r=atan(q.z,q.x+.045),strand=n3(vec3(r*62.,q.y*16.,q.x*11.)+s0),thin=n3(vec3(r*190.,q.y*24.,q.x*30.)+s0);a*=(.50+.62*strand+.36*thin*fine)*(.72+.5*tone);if(on(32768u))a*=.82+.4*thin;rough=.42;shine=.6;
+ }else if(slot==2u||slot==8u||slot==3u){
+  bool cloth=slot!=3u,body=sleeve<.5;float turned=atan(q.x,(side-.176)*.913+(q.y-1.42)*.408)*.05;float grainy=0.;
+  if(slot==2u){
+   if(on(1u)&&fract(along*17.+.2)<.38)a=mix(a,second,.9);
+   if(on(2u)){float across=body?q.z:turned,u=step(.5,fract(across*13.)),t=step(.5,fract(along*13.));a*=1.-.30*u-.30*t;if(fract(across*13.+.25)<.08||fract(along*13.+.25)<.08)a=mix(a,second,.45);}
+   if(on(2048u)&&body&&front&&(abs(q.z-.042)<.007||abs(q.z+.042)<.007)&&fract(q.y*14.)<.17)a=vec3(.05);
+   if(on(128u)&&body&&front&&abs(q.z+.080)<.028&&abs(q.y-1.300)<.008)a=vec3(.78);
+   if(on(8192u)&&!body&&along>.11&&along<.135)a=vec3(.62,.64,.66);
+   if(text==4u&&body&&q.x<-.02&&abs(q.y-1.30)<.030&&side<.125){float ink=write(vec2((q.z+.115)/.23,(q.y-1.283)/.034));a=mix(a,vec3(.80),ink);}
+   if(on(1024u)){float bands=min(min(abs(q.y-1.06),abs(q.y-.86)),abs(q.y-1.27));bool band=body?bands<.030:abs(along-.36)<.028||abs(along-.50)<.028;if(band){bool mid=body?bands<.013:abs(along-.36)<.012||abs(along-.50)<.012;a=mid?vec3(.62,.64,.66):vec3(.60,.66,.10);glow=mid?.9:.35;}
+    if(body&&q.x<-.02&&abs(q.y-1.355)<.036&&side<.105){float ink=write(vec2((q.z+.09)/.18,(q.y-1.335)/.044));a=mix(a,vec3(.62,.66,.12),ink);}}
+   grainy=on(8u)?1.:on(16u)?.15:.6;
+  }else if(slot==8u){
+   if(on(64u)){float bands=min(abs(q.y-1.005),abs(q.y-1.125)),strap=q.y>1.125?abs(side-.098):1.;if(min(bands,strap)<.024){a=vec3(.60,.62,.64);glow=.9;}else a*=1.12;
+    if(text!=0u&&q.x<-.02&&abs(q.y-1.262)<.040&&side<.125){a=text==3u?vec3(.020,.10,.045):vec3(.015,.02,.055);glow=0.;float wide=text==1u||text==5u?.088:.112;float ink=write(vec2((q.z+wide)/(2.*wide),(q.y-1.240)/.044));a=mix(a,vec3(.78),ink);if(ink>.5)glow=.6;}
+   }else if(on(8192u)){ // a stab vest, POLICE back and front
+    if(q.x<-.02&&abs(q.y-1.300)<.0265&&side<.0955){float ink=write(vec2((q.z+.088)/.176,(q.y-1.2815)/.037));a=mix(vec3(.02,.025,.06),vec3(.80),ink);glow=.5*ink;}
+    if(front&&abs(q.y-1.335)<.0145&&abs(q.z-.085)<.0365){float ink=write(vec2((.119-q.z)/.068,(q.y-1.3255)/.019));a=mix(vec3(.02,.025,.06),vec3(.80),ink);glow=.5*ink;}
+   }grainy=.5;
+  }else{
+   if(on(4u)){a*=.80+.55*tone;a=mix(a,a*1.35+.012,.35*n3(q*vec3(60.,26.,60.)));grainy=.9;float seam=abs(side-.200+(.95-q.y)*.12);if(seam<.0022&&d<7.)a*=.62;}
+   else grainy=.5;
+   if(on(16384u)&&abs(q.y-.62)<.075&&q.x<.055&&q.x>-.075&&side>.13){float edge=max(abs(q.y-.62)-.070,abs(q.x+.01)-.060);if(edge>-.004||abs(q.y-.665)<.003)a*=.6;}
+   if(on(1024u)&&abs(q.y-.22)<.030){bool mid=abs(q.y-.22)<.013;a=mid?vec3(.62,.64,.66):vec3(.60,.66,.10);glow=mid?.9:.35;}
+   if(on(64u)&&!on(8192u)&&text!=3u&&abs(q.y-.30)<.022){a=vec3(.60,.62,.64);glow=.9;}
+   if(q.y>1.008&&q.y<1.05&&!on(4u))a*=.55;
   }
-  if(on(16u)&&!on(1u)&&body&&front&&side<.0055&&q.y>.94)a=vec3(.33);
-  if(on(16u)&&on(1u)&&body&&front&&q.y<1.30&&side<.012)a=vec3(.13);
-  if(on(32u)&&q.y>1.40&&q.x<.05)a*=.82;
-  if(on(32u)&&body&&front&&q.y>.99&&q.y<1.10&&side<.105&&(abs(q.y-1.10)<.006||abs(side-(.105-.02*(q.y-.99)*9.))<.005))a*=.7;
-  if(on(256u)&&body&&front&&abs(q.z-.055)<.004)a*=.62;
-  if(on(256u)&&body&&front&&(abs(q.z-.045)<.008||abs(q.z+.045)<.008)&&fract(q.y*14.)<.22&&on(16384u))a=vec3(.05);
-  if(on(8u)&&front&&body&&(q.y<1.17||side<.075)&&q.y<1.36)a=third;
-  if(on(32768u)&&body&&q.y>1.04&&q.y<1.41){a=vec3(.018,.022,.032);if(front&&(abs(q.y-1.13)<.03||abs(q.y-1.25)<.022)&&side>.04&&side<.13)a*=1.9;if(q.x<-.03&&abs(q.y-1.29)<.028&&side<.09)a=vec3(.62,.64,.66);if(front&&abs(q.y-1.335)<.012&&abs(q.z-.075)<.034)a=vec3(.62,.64,.66);}
-  if(on(4u)){
-   bool cloth=q.y>.93&&q.y<1.46&&side<.185;if(cloth&&!(front&&side<.010)&&!on(256u))a=second*1.15;
-   if(on(256u)){if((abs(q.y-1.06)<.024||abs(q.y-.72)<.022||abs(q.y-1.30)<.022)){a=vec3(.72,.74,.68);glow=.5;}else if(side>.2&&abs(q.y-1.02)<.02){a=vec3(.78,.76,.30);glow=.5;}}
-   else if(cloth&&(abs(q.y-1.07)<.025||abs(q.y-1.20)<.0225||(side>.075&&side<.115&&q.y>1.20))){a=vec3(.62,.64,.66);glow=.9;}
-  }
-  if(on(512u)&&front&&length(vec2(q.z+.078,(q.y-1.315)*1.2))<.017)a=vec3(.66,.60,.42);
-  if(q.y>1.448)a*=.8;
- }else if(slot==3u){if(q.y>1.0)a*=.62;else if(q.y>.985&&front&&side<.018)a=vec3(.42,.38,.26);if(abs(fract(atan(q.x,side-.095)*.31831)-.5)>.492&&q.y<.86)a*=.8;if(on(256u)&&on(4u)&&abs(q.y-.24)<.03){a=vec3(.72,.74,.68);glow=.5;}}
- else if(slot==4u){rough=.42;shine=.22;if(q.y<.017)a=a*.45+.02;}
- else if(slot==5u||slot==9u||slot==11u){rough=.5;shine=.18;}
- else if(slot==6u){rough=.35;shine=.2;}
- else if(slot==7u){rough=.08;shine=1.;if(q.y>1.5&&length(vec2(q.y-1.6215,abs(q.z)-.0300))<.0034)a=vec3(.004);else if(q.y<1.){a=vec3(.32,.55,.75);glow=1.1;}}
- else if(slot==10u){rough=.42;if(!on(4096u))a=mix(a,vec3(.36,.18,.14),.25);}
- // Folds gather at the elbows, the waist and behind the knees.
- if((slot==2u||slot==3u)&&d<26.){
-  float soft=slot==3u?.75:1.;vec3 k=q*vec3(17.,8.5,17.)+s0;float f0=n3(k),fold=.55+1.1*exp(-pow((q.y-1.12)/.07,2.))+.9*exp(-pow((q.y-.5)/.07,2.))+.5*exp(-pow((q.y-.12)/.05,2.));
-  vec3 g=vec3(n3(k+vec3(.35,0,0)),n3(k+vec3(0,.35,0)),n3(k+vec3(0,0,.35)))-f0;g-=n*dot(g,n);n=normalize(n-g*fold*soft*.62*(1.-smoothstep(14.,26.,d)));
-  a*=1.-.20*fold*soft*smoothstep(.55,.2,f0);
-  if(d<5.)a*=.93+.14*n3(q*vec3(420.));sheen=.05;
- }
+  bool slick=slot==2u&&on(16u),hide=slot==2u&&on(4096u);rough=slick?.50:hide?.36:.90;shine=slick?.12:hide?.35:0.;sheen=slick||hide?0.:.07;
+  // Small creases on top of the modelled folds, and the weave itself close to.
+  if(d<22.){float soft=(slot==2u&&on(8u)?.35:slick?1.1:.8)*(1.-smoothstep(12.,22.,d));vec3 k=q*vec3(24.,13.,24.)+s0;float f0=n3(k);vec3 g=vec3(n3(k+vec3(.3,0,0)),n3(k+vec3(0,.3,0)),n3(k+vec3(0,0,.3)))-f0;g-=n*dot(g,n);n=normalize(n-g*soft*.55);a*=1.-.10*soft*smoothstep(.5,.2,f0);}
+  if(d<7.&&grainy>0.){float near=1.-smoothstep(2.5,7.,d);
+   if(slot==2u&&on(8u)){float across=body?atan(q.z,q.x)*.14:turned,row=along*150.,rib=abs(fract(across*170.+.5*abs(fract(row*.5)-.5))-.5);a*=1.-near*.30*smoothstep(.30,.5,rib);}
+   a*=1.+near*grainy*.16*(n3(q*vec3(760.,760.,760.))-.5);}
+ }else if(slot==4u){rough=.45;shine=.25;a*=.9+.2*n3(q*60.+s0);if(q.y<.03)a*=.8;}
+ else if(slot==10u){rough=.8;a*=.72+.30*n3(q*30.+s0)*(q.y<.012?.6:1.);if(d<8.&&fract(q.x*110.)<.18)a*=.7;}
+ else if(slot==5u||slot==9u||slot==11u){rough=slot==11u?.55:.62;shine=.12;if(slot==11u&&(text==1u)&&abs(q.y-1.700)<.012){float k=step(.5,fract(atan(q.z,q.x)*8.+step(1.700,q.y)*.5));a=mix(vec3(.02),vec3(.75),k);}if(d<9.)a*=.94+.12*n3(q*140.);}
+ else if(slot==6u){rough=.5;shine=.1;}
+ else if(slot==7u){ // eyes
+  vec2 e=vec2(side-.0318,q.y-1.6375);float r=length(e),ang=atan(e.y,e.x);vec3 white=vec3(.60,.565,.54)*(1.-.18*smoothstep(.004,.012,abs(e.x)));vec3 iris=dye*(.65+.9*n3(vec3(ang*9.,r*900.,s0)))*(1.+.7*smoothstep(.0035,.0022,abs(r-.0035)+.0012));
+  a=mix(iris,white,smoothstep(.0055,.0062,r));a*=1.-.75*smoothstep(.0009,.0,abs(r-.0057));a=mix(vec3(.004),a,smoothstep(.0021,.0025,r));a*=.35+.65*smoothstep(.0125,.004,e.y+.004);rough=.06;shine=1.;wet=1.;ao=max(ao,.55);
+ }else if(slot==12u){rough=.08;shine=.7;a*=.6;glow=2.4;}
  if(dot(n,v)<.04)n=normalize(n+v*(.05-dot(n,v)));
- // Darker under the chin, the arms and between the legs, where little sky gets in.
- float shut=1.;if(slot==0u&&q.y<1.50&&q.y>1.38)shut=.72;if(side<.05&&q.y<.86&&slot==3u)shut=.70;if(slot==2u&&side>.135&&side<.18&&q.y<1.34)shut=.80;shut*=mix(.80,1.,smoothstep(0.,.5,q.y));
+ float shut=ao*mix(.80,1.,smoothstep(0.,.5,q.y));
  vec3 l=sun,key=sunlight();float lit=dot(n,l),vis=lightAt(eye+pos,face,dot(face,l)),nl=max(0.,lit);
- vec3 wrap=through>0.?vec3(max(0.,(lit+.34)/1.34),max(0.,(lit+.12)/1.12),max(0.,(lit+.06)/1.06)):vec3(nl);
- vec3 c=key*vis*a*.42*mix(vec3(nl),wrap,through);
- float up=.5+.5*n.y;vec3 ambient=mix(vec3(.20,.175,.15),vec3(.47,.55,.66),up)*skyLight()*open*shut;c+=a*ambient;
+ // Skin lets light round the corner, the red furthest.
+ vec3 wrap=through>0.?vec3(max(0.,(lit+.36)/1.36),max(0.,(lit+.11)/1.11),max(0.,(lit+.05)/1.05)):vec3(nl);
+ vec3 c=key*vis*a*.42*mix(vec3(nl),wrap,through)*mix(1.,shut,.35);
+ float up=.5+.5*n.y;vec3 ambient=mix(vec3(.20,.175,.15),vec3(.47,.55,.66),up)*skyLight()*open*shut;if(through>0.)ambient=mix(ambient,ambient*vec3(1.15,.97,.92),1.-shut);c+=a*ambient;
  vec3 h=normalize(l+v);float nh=max(0.,dot(n,h)),nv=max(.04,dot(n,v));
- c+=key*vis*nl*pow(nh,mix(70.,7.,rough))*mix(.30,.012,rough)*(.35+shine);
- c+=air(reflect(-v,n))*(.02+.9*fifth(1.-nv)*(1.-rough))*open*(.2+shine);
- c+=(sheen+.03*through)*pow(1.-nv,3.)*skyLight()*open;c+=a*glow*.10*skyLight()*open;
+ if(slot==1u){ // two bands of light across the strands
+  vec3 t=normalize(flow+n*(n3(vec3(atan(q.z,q.x+.045)*40.,q.y*9.,s0))-.5)*.35);float th=dot(t,h),sn=sqrt(max(0.,1.-th*th)),dir=smoothstep(-1.,0.,th);c+=key*vis*(nl*.7+.3*max(0.,lit+.3))*dir*(vec3(.10)*pow(sn,90.)+(a*1.6+.01)*pow(sn,22.))*shut;c+=a*skyLight()*open*.35*pow(1.-abs(dot(t,v)),2.)*up*shut;
+ }else{
+  c+=key*vis*nl*pow(nh,mix(70.,7.,rough))*mix(.30,.012,rough)*(.35+shine)*shut;if(through>0.)c+=key*vis*nl*.045*pow(nh,34.)*shut;
+  c+=air(reflect(-v,n))*(.02+.9*fifth(1.-nv)*(1.-rough))*open*(.2+shine)*shut;
+ }
+ if(wet>0.){c+=key*vis*pow(nh,420.)*2.2;c+=skyLight()*open*.55*smoothstep(.955,.985,dot(reflect(-v,n),normalize(vec3(.35,.80,.25)+v*.9)));}
+ c+=(sheen+.03*through)*pow(1.-nv,3.)*skyLight()*open*shut;c+=a*glow*.10*skyLight()*open;
  // Rooms are lit; nobody indoors is a silhouette.
- c+=a*(1.-open)*vec3(.40,.36,.31)*(.55+.45*up)*shut;
+ c+=a*(1.-open)*vec3(.40,.36,.31)*(.55+.45*up)*shut;if(slot==12u)c+=a*.5;
  for(int j=0;j<32;j+=2){vec4 lamp=lamps[j];if(lamp.w==0.)break;vec3 ray=lamp.xyz-eye-pos;float d2=dot(ray,ray),reach=lamps[j+1].w>1.5?168.:lamps[j+1].w>.5?70.:36.;if(d2>=reach)continue;
-  ray*=inversesqrt(max(.0001,d2));float gain=lamp.w*(1.+skyState.w*2.2)*sq(1.-d2/reach)/(.8+.47*d2);c+=lamps[j+1].rgb*lamps[j+1].rgb*gain*a*(max(0.,dot(n,ray))*.9+.06+glow*1.6*max(0.,dot(v,ray)));}
+  ray*=inversesqrt(max(.0001,d2));float gain=lamp.w*(1.+skyState.w*2.2)*sq(1.-d2/reach)/(.8+.47*d2);c+=lamps[j+1].rgb*lamps[j+1].rgb*gain*a*(max(0.,dot(n,ray))*.9+.06+glow*1.6*max(0.,dot(v,ray)))*mix(1.,shut,.5);}
  for(int j=0;j<4;j++){vec3 ray=flashes[j].xyz-eye-pos;float d2=dot(ray,ray);ray*=inversesqrt(max(.0001,d2));c+=vec3(1.,.47,.16)*min(1.6,max(0.,flashes[j].w)/(1.4+d2))*a*(.12+.88*max(0.,dot(n,ray)));}
  result=vec4(haze(c,v,d),1.);
 }
 )GLSL";
-static U vao,vbo,ebo,people,roll,shader,shadowShader;static U* rolls;static float reaching[levels]={13,42,1e9f};
-static int drawn,triangles;
+static U vao,vbo,ebo,people,roll,shader,shadowShader;static U* rolls;static float reaching[levels]={6.5f,19,52,1e9f};
+static int drawn,triangles;static bool missing;
 static bool prepareGpu(){
- using namespace Render::GPU;if(shader&&shadowShader)return true;
- build();shadowShader=program("People shadows",figureVS,sunFS,"#define SUN_PASS 1\n");shader=program("People",figureVS,figureFS,"","",shadowing);
+ using namespace Render::GPU;if(shader&&shadowShader)return true;if(missing)return false;
+ if(!build()){missing=true;if(isTest)fail("people.bin is missing");return false;}
+ shadowShader=program("People shadows",figureVS,sunFS,"#define SUN_PASS 1\n");shader=program("People",figureVS,figureFS,"","",shadowing);
  if(!shader||!shadowShader){if(isTest)fail("people program");return false;}
  GenVertexArrays(1,&vao);GenBuffers(1,&vbo);GenBuffers(1,&ebo);GenBuffers(1,&people);GenBuffers(1,&roll);
- BindVertexArray(vao);BindBuffer(ARRAY,vbo);BufferData(ARRAY,size_t(nv)*sizeof(Vert),verts,STREAM);
- EnableVertexAttribArray(0);VertexAttribPointer(0,3,FLOAT32,0,sizeof(Vert),nullptr);EnableVertexAttribArray(1);VertexAttribPointer(1,3,FLOAT32,0,sizeof(Vert),(void*)12);
- EnableVertexAttribArray(2);VertexAttribIPointer(2,1,UINT32,sizeof(Vert),(void*)24);EnableVertexAttribArray(3);VertexAttribPointer(3,1,FLOAT32,0,sizeof(Vert),(void*)32);
- BindBuffer(ELEMENTS,ebo);BufferData(ELEMENTS,size_t(ni)*4,order,STREAM);BindVertexArray(0);
- sent=make<Entry>(most);rolls=make<U>(most*pieces*2);return true;
+ BindVertexArray(vao);BindBuffer(ARRAY,vbo);BufferData(ARRAY,size_t(nv)*sizeof(Vert),verts,0x88e4);
+ EnableVertexAttribArray(0);VertexAttribPointer(0,3,0x1402,0,sizeof(Vert),nullptr);EnableVertexAttribArray(1);VertexAttribPointer(1,2,0x1402,1,sizeof(Vert),(void*)8);
+ EnableVertexAttribArray(2);VertexAttribIPointer(2,1,UINT32,sizeof(Vert),(void*)12);EnableVertexAttribArray(3);VertexAttribPointer(3,4,0x1401,1,sizeof(Vert),(void*)16);
+ BindBuffer(ELEMENTS,ebo);BufferData(ELEMENTS,size_t(ni)*4,order,0x88e4);BindVertexArray(0);
+ sent=make<Entry>(most);rolls=make<U>(most*40);return true;
 }
-struct Batch {Range part;int first,n;};static Batch batches[2][levels*pieces];static int nb[2];
+struct Batch {Range part;int first,n;};static Batch batches[2][2*levels*pieces];static int nb[2];
 static V packedEye{1e9f,0,0};static int packedCount=-1,packedTotal=-1;
 // One list for the picture and one, of those near enough to cast a shadow worth
 // having, for the sun. Everyone wearing the same thing is one draw.
 static void pack(V eye){
  using namespace Render::GPU;
  static B lod[most];int fill=0;nb[0]=nb[1]=0;
- for(int i=0;i<count;i++){V d=seen[i].foot-eye;const float l=len(d);seen[i].sort=l;lod[i]=l<reaching[0]?0:l<reaching[1]?1:2;solve(seen[i],sent[i],eye);}
- for(int pass=0;pass<2;pass++)for(int l=0;l<levels;l++)for(int k=0;k<pieces;k++){
-  if(!parts[l][k].count)continue;const int first=fill;for(int i=0;i<count;i++)if(lod[i]==l&&(seen[i].look.kit>>k&1)&&(!pass||seen[i].sort<70))rolls[fill++]=U(i);
-  if(fill>first)batches[pass][nb[pass]++]={parts[l][k],first,fill-first};}
+ for(int i=0;i<count;i++){V d=seen[i].foot+V{0,1,0}-eye;const float l=len(d);seen[i].sort=l;lod[i]=l<reaching[0]?0:l<reaching[1]?1:l<reaching[2]?2:3;}
+ parallel(count,16,[](int from,int to){for(int i=from;i<to;i++)solve(seen[i],sent[i],packedEye);});
+ for(int pass=0;pass<2;pass++){
+  static int n[2*levels][pieces];memset(n,0,sizeof n);
+  for(int turn=0;turn<2;turn++){
+   for(int i=0;i<count;i++){if(pass&&seen[i].sort>=70)continue;const int l=pass?mn(levels-1,lod[i]+1):lod[i],w=seen[i].look.woman>.5f,g=w*levels+l;for(uint64_t k=seen[i].look.kit;k;k&=k-1){const int p=__builtin_ctzll(k);if(!parts[w][l][p].count)continue;if(!turn)++n[g][p];else if(n[g][p]>=0)rolls[n[g][p]++]=U(i);}}
+   if(!turn)for(int g=0;g<2*levels;g++)for(int p=0;p<pieces;p++){const int m=n[g][p];n[g][p]=fill;if(!m)continue;if(fill+m>most*40){n[g][p]=-1;continue;}batches[pass][nb[pass]++]={parts[g/levels][g%levels][p],fill,m};fill+=m;}}
+ }
  BindBuffer(0x90d2,people);BufferData(0x90d2,size_t(count)*sizeof(Entry),sent,STREAM);BindBuffer(0x90d2,roll);BufferData(0x90d2,size_t(fill)*4,rolls,STREAM);
- packedEye=eye;packedCount=count;packedTotal=total;
+ packedCount=count;packedTotal=total;
 }
 static void flush(V eye,bool shadow){
  if(!count||!prepareGpu())return;using namespace Render::GPU;
- if(packedCount!=count||packedTotal!=total||len(packedEye-eye)>1e-4f)pack(eye);
+ if(packedCount!=count||packedTotal!=total||len(packedEye-eye)>1e-4f){packedEye=eye;pack(eye);}
  BindVertexArray(vao);BindBufferBase(0x90d2,6,people);BindBufferBase(0x90d2,7,roll);UseProgram(shadow?shadowShader:shader);Disable(CULL);const int p=shadow;if(!shadow){drawn=count;triangles=0;}
- for(int i=0;i<nb[p];i++){auto& b=batches[p][i];Uniform1f(60,float(b.first));DrawElementsInstanced(TRIS,b.part.count,UINT32,(const void*)(size_t(b.part.first)*4),b.n);if(!shadow)triangles+=b.part.count/3*b.n;}
+ for(int i=0;i<nb[p];i++){auto& b=batches[p][i];Uniform1f(60,float(b.first));DrawElementsInstanced(TRIS,int(b.part.count),UINT32,(const void*)(size_t(b.part.first)*4),b.n);if(!shadow)triangles+=int(b.part.count)/3*b.n;}
  Enable(CULL);BindBufferBase(0x90d2,6,0);BindBufferBase(0x90d2,7,0);BindVertexArray(shadow?boxVao:0);
 }
 static void begin(){count=0;}

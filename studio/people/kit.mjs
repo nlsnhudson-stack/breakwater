@@ -1,0 +1,22 @@
+// Things in the hand and on the back.
+import {clamp,mix,ramp,bell,join,both,cut,ball,egg,rod,box,curve,section,noise,crease} from './clay.mjs'
+import {joints,inArm,top,neck} from './body.mjs'
+const {abs,max,min,sqrt,hypot}=Math
+const o=[0,0]
+// f is given in the hand: along the fingers from the wrist, towards the thumb, and out of the back of the hand.
+const held=(side,f)=>w=>(x,y,z)=>{if(z*side<0)return .3;inArm(y,abs(z),w,o);return f((o[0]-.540)*(w?.955:1),x,o[1])}
+const place=(w,side,r)=>{const h=joints[w].hand;return[[h[0]-r[0],h[1]-r[1],(side>0?h[2]:-h[2])-r[2]],[h[0]+r[0],h[1]+r[1]*.5,(side>0?h[2]:-h[2])+r[2]]]}
+export const kit={
+ Phone:w=>[{f:held(1,(u,a,b)=>box(u,a,b,.088,.004,-.026,.076,.037,.0045,.004))(w),b:place(w,1,[.10,.20,.14]),step:.0024,n:[200,70,24,0],slot:'Prop'},{f:held(1,(u,a,b)=>box(u,a,b,.088,.004,-.0308,.071,.033,.0008))(w),b:place(w,1,[.10,.20,.14]),step:.0020,n:[60,30,12,0],slot:'Screen'}],
+ Cup:w=>[{f:held(1,(u,a,b)=>{const r=hypot(u-.088,b+.046);return max(r-(.034+a*.09),abs(a-.012)-.052)-.001})(w),b:place(w,1,[.12,.20,.16]),step:.0026,n:[260,90,24,0],slot:'White'},{f:held(1,(u,a,b)=>{const r=hypot(u-.088,b+.046);return max(r-.0405,abs(a-.067)-.006)-.001})(w),b:place(w,1,[.12,.20,.16]),step:.0024,n:[160,60,0,0],slot:'Prop'}],
+ Broom:w=>[{f:held(1,(u,a,b)=>rod(u,a,b,[.082,-.95,-.020],[.082,.55,-.020],.0125))(w),b:place(w,1,[1.0,.22,.16]).map((p,i)=>i?[.60,p[1],p[2]]:p),step:.0046,n:[160,60,24,8],slot:'Trim'},{f:held(1,(u,a,b)=>max(box(u,a,b,.082,-.985,-.020,.17,.060,.032,.004),-9))(w),b:place(w,1,[1.1,.30,.22]).map((p,i)=>i?[-.85,p[1],p[2]]:p),step:.0050,n:[120,60,24,12],slot:'Prop'}],
+ Clip:w=>[{f:held(-1,(u,a,b)=>box(u,a,b,.115,.045,-.034,.150,.108,.0030,.002))(w),b:place(w,-1,[.20,.32,.22]),step:.0036,n:[120,50,20,12],slot:'Trim'},{f:held(-1,(u,a,b)=>box(u,a,b,.120,.045,-.0385,.135,.096,.0010))(w),b:place(w,-1,[.20,.32,.22]),step:.0036,n:[60,30,12,0],slot:'White'}],
+ Shopping:w=>[{f:held(-1,(u,a,b)=>{const q=u-.235,e=.0045*(noise(u*22,a*22,b*22));return min(box(u,a,b,.250,0,-.012,.155,.135-.012*ramp(.2,.1,u),.058,.012)-e,rod(u,abs(a),b,[.082,.012,-.012],[.115,.060,-.012],.0040),0*q+9)})(w),b:place(w,-1,[.20,.48,.26]),step:.0050,n:[500,180,60,24],slot:'Trim'}],
+ MedBag:w=>[{f:held(-1,(u,a,b)=>min(box(u,a,b,.235,0,-.010,.110,.190,.085,.030),box(u,a,b,.235,0,.078,.070,.120,.014,.008),max(abs(hypot(u-.125,a*.55)-.040)-.007,abs(b+.010)-.012,u-.13)))(w),b:place(w,-1,[.24,.42,.28]),step:.0050,n:[600,200,70,24],slot:'Trim'}],
+ Hose:w=>[{f:held(1,(u,a,b)=>min(rod(u,a,b,[.082,-.34,-.020],[.082,.10,-.020],.026),rod(u,a,b,[.082,.10,-.020],[.082,.30,-.020],.030,.018),max(rod(u,a,b,[.082,.30,-.020],[.082,.34,-.020],.026),-rod(u,a,b,[.082,.30,-.020],[.082,.40,-.020],.017))))(w),b:place(w,1,[.42,.22,.18]),step:.0042,n:[500,180,60,24],slot:'Prop'}],
+ Bag:w=>{const t=top(w,{hem:.86,ease:[.034,.038,.036],sleeve:0,fold:0,seed:1,neckGap:.012,drape:.6});return[{f:(x,y,z)=>{const g=.0040*crease(x*18,y*18,z*18);return min(box(x,y,z,-.005,.945,.248,.150,.105,.046,.026)-g,box(x,y,z,-.005,1.005,.296,.146,.046,.006,.005))},b:[[-.18,.82,.17],[.17,1.07,.32]],step:.0044,n:[700,240,80,30],slot:'Trim'},
+   {f:(x,y,z)=>{const p=(y-1.03)*.52-(-z+.21)*.854;return max(abs(t(x,y,z))-.0035,abs(p)-.014,1.02-y)},b:[[-.20,1.00,-.24],[.20,1.52,.25]],step:.0036,n:[420,150,50,0],slot:'Trim'}]},
+ Rucksack:w=>{const t=top(w,{hem:.90,ease:[.030,.036,.034],sleeve:0,fold:0,seed:1,neckGap:.014,drape:.6}),bx=-.150+w*.012;return[{f:(x,y,z)=>{const s=abs(z);let d=box(x,y,z,bx-.075,1.225,0,.075,.215,.145,.060)-.0030*crease(x*14,y*14,z*14);d=min(d,box(x,y,z,bx-.150,1.130,0,.028,.095,.108,.024));d+=.0025*bell(y-1.345,0,.004)*ramp(.02,-.02,x-bx+.02);return min(d,max(abs(hypot(x-bx+.02,(z)*.8)-.030)-.006,abs(y-1.445)-.012))},b:[[-.35,.98,-.18],[-.05,1.48,.18]],step:.0050,n:[1100,360,120,40],slot:'Trim'},
+   {f:(x,y,z)=>{const s=abs(z);return max(abs(t(x,y,z))-.005,abs(s-.098+.020*ramp(1.30,1.44,y))-.021,1.09-y)},b:[[-.22,1.07,-.16],[.21,1.52,.16]],step:.0040,n:[700,240,70,20],slot:'Trim'}]},
+ Specs:()=>[{f:(x,y,z)=>{const s=abs(z),px=.0935-.35*max(0,s-.030)*max(0,s-.030)*12,r=hypot((y-1.6350)*1.18,s-.0325);let d=max(abs(r-.0205)-.0011,abs(x-px)-.0014);d=min(d,max(abs(y-1.641)-.0013,s-.0125,abs(x-.0960)-.0014));d=min(d,rod(x,y,s,[.0905,1.6425,.0535],[.000,1.6420,.0800],.0012));return min(d,rod(x,y,s,[.000,1.6420,.0800],[-.018,1.627,.0800],.0012))-.0004},b:[[-.03,1.61,-.09],[.105,1.665,.09]],step:.0013,n:[1100,340,0,0],slot:'Prop'}],
+}

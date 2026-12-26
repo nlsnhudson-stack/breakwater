@@ -285,7 +285,7 @@ static void mapCrash(){
 // walking into things, run when something goes off, and cost next to nothing.
 // --people=N does one place, --people-shots takes pictures.
 static void mapPeople(){
- namespace C=Live::Crowd;mapStart();char name[60];
+ namespace C=Live::Crowd;namespace F_=Figures;mapStart();char name[60];
  struct Spot {const char* name;V p,to;bool bang;};
  static const Spot spots[]={
   {"harrowby",{-2244,1.7f,-2612},{-2270,1,-2640},true},{"station",{-957,1.7f,10},{-957,2,40},false},{"market",{2641,1.7f,-2580},{2650,1,-2612},true},
@@ -298,6 +298,13 @@ static void mapPeople(){
   auto tell=[&](const char* when){int s[C::states]={};int in=0,wall=0;for(int k=0;k<C::count;k++){auto& a=C::souls[k];++s[a.state];in+=!a.open;if(a.state!=C::AtPost&&a.state!=C::Down&&a.state!=C::Rise&&!C::body(a.p))++wall;}char b[300];int at=0;for(int k=0;k<C::states;k++)if(s[k])at+=sprintf(b+at," %s=%d",titles[k],s[k]);b[at]=0;logline("PEOPLE %s %s all=%d indoors=%d in_walls=%d%s",q.name,when,C::count,in,wall,b);return wall;};
   auto photo=[&](const char* tag,Camera v){if(!shots)return;Phys::blend=1;v.tanHalfY=.62f;sprintf(name,"people-%s-%s",q.name,tag);BellQA::frame(v,name);};
   auto run=[&](int ticks){for(int k=0;k<ticks;k++){user.eye=eye;tick();if(shots)Render::GPU::impacts(events,eventCount,drawTime());eventCount=0;}};
+  if(opt("--people-poses")){if(opt("--late"))Menu::act(Menu::NIGHT); // everything anybody does, in rows, seen from the front and from one side
+   camera=look(eye,to);run(20);const V ahead=C::level(to-eye),right={-ahead.z,0,ahead.x};static const C::State states_[]={C::AtPost,C::Stroll,C::Flee,C::Cower,C::Startled,C::Surrender,C::Fall,C::Down,C::Down,C::Down,C::Rise,C::Rise};
+   for(int side=0;side<2;side++){C::count=0;for(int k=0;k<C::poses+11;k++){const int row=k/12,col=k%12;V p=eye+ahead*(4.6f+row*2.3f)+right*((col-5.5f)*1.05f+(row&1)*.5f);p.y=floorY(p+V{0,1,0},4);auto* s=C::born(p,side?right:-ahead,Phys::mix(k*77u+5u),k==C::Drive?F_::Civilian:k==C::Toil||k==C::Spray?F_::Fire:k==C::Hold||k==C::Guard?F_::Police:k==C::Cook?F_::Chef:F_::Civilian);if(!s)break;s->state=C::AtPost;s->pose=C::Stand;s->seat=.46f;s->drawn=-9;s->was=s->p;
+     if(k<C::poses){s->pose=B(k);C::carry(*s);}else{const int j=k-C::poses+1;s->state=states_[j];s->since=simTick-30;if(s->state==C::Stroll||s->state==C::Flee){s->pace=j==1?1.3f:4;s->stride=2;}s->tilt=j==7?.3f:j==8?.6f:j==9?1:j==10?.7f:.35f;if(s->state==C::Fall)s->p.y+=.5f,s->was=s->p;}}
+    Phys::blend=1;for(int half=0;half<2;half++){Camera v=look(eye+V{0,1.1f,0}+right*(half?2.7f:-2.7f)+ahead*.6f,eye+ahead*7.5f+right*(half?3.f:-3.f)-V{0,1.1f,0});v.tanHalfY=.42f;sprintf(name,"people-poses-%d",side*2+half);BellQA::frame(v,name);}}
+   logline("MAP PEOPLE PASS poses");return;}
+  if(opt("--parade")){camera=look(eye,to);run(20);photo("a",look(eye,to));for(int k=0;k<8;k++){Camera v=look(eye-V{0,.05f,0},eye-V{0,k<6?.06f:.5f,0}+C::aim(C::yawOf(C::level(to-eye))+(k<6?.62f-k*.25f:k==6?.4f:-.4f)));Phys::blend=1;v.tanHalfY=k<6?.115f:.30f;sprintf(name,"people-near-%d",k);BellQA::frame(v,name);}logline("MAP PEOPLE PASS parade");return;}
   camera=look(eye,to);run(100);const int first=C::count;tell("start");photo("a",look(eye,to));photo("b",look(eye,eye*2-to));
   if(opt("--people-who")){
    // One close picture of everybody with a job, wherever there is room to stand back.

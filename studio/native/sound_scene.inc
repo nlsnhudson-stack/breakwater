@@ -85,7 +85,8 @@ static void gather(Camera cam,float dt){
  const float fall=user.mode==1&&!user.grounded?clamp((ab(user.vy)-7)*.035f,0,1.5f):0;const bool out=!cabin&&!car;
  s.city=(.25f+town)/(1+high*.012f)*(.5f+.5f*day);s.leaves=green*low*(out?1.f:.5f);s.sea=clamp(water*1.6f,0,1)*low;s.wind=(.10f+.28f*water+.10f*green+clamp(high*.004f,0,.8f))*(own?.0f:1.f)+fall;
  s.rain=drizzle*(roofed||cabin||car?0.f:1.f);s.roof=drizzle*(roofed?clamp(1.1f-ceiling*.05f,.2f,.8f):car?.7f:0.f);s.birds=clamp(green*1.5f,0,1)*low*mx(.0f,day>.35f?1.f:.22f);s.gulls=clamp(water*1.8f,0,1)*(day>.3f)/(1+high*.012f);s.night=1-day;
- s.murmur=out?crowd*(1-.85f*fright):0;s.panic=out?fright*mn(1,.3f+crowd):0;outcry(cam,still,roofed);
+ // People keep quiet for now: the made-up voices were not good enough. --voices brings them back.
+ const bool talk=opt("--voices");s.murmur=talk&&out?crowd*(1-.85f*fright):0;s.panic=talk&&out?fright*mn(1,.3f+crowd):0;if(talk)outcry(cam,still,roofed);else for(auto& c:s.calls)c.gain=0;
  if(still){s.murmur=s.panic=s.birds=s.gulls=0;for(auto& a:s.cars)a.gain=0;for(auto& a:s.trains)a.gain=0;for(auto& a:s.jets)a.gain=0;}
  // Feet: the player's by distance walked, everybody else's by their stride.
  auto say=[&](int kind,V p,float gain,float tone){if(s.tapN>=12)return;const V to=p-e;const float d=mx(.4f,len(to));s.taps[s.tapN++]={kind,gain/(1+d*.22f+d*d*.004f),clamp(dot(to,cam.right)/d,-1,1)*clamp(d*.3f,0,1),tone};};

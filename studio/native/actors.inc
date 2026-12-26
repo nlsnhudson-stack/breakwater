@@ -1073,15 +1073,16 @@ struct Model {
 static void person(const Model& m,const Seed& src,const State& a,int kind,bool staffAway,float open){
  namespace F=Figures;const bool vest=kind&256,sit=(kind&512)&&!staffAway;kind&=255;
  const bool seated=!staffAway&&((kind>=5&&kind<=10)||kind==13||kind==15||sit);
- static const B job[]={F::Civilian,F::Smart,F::Civilian,F::Civilian,F::Worker,F::Civilian,F::Civilian,F::Civilian,F::Smart,F::Smart,F::Smart,F::Guard,F::Barista,F::Civilian,F::Smart,F::Guard,F::Steward,F::Chef,F::Officer,F::Engineer,F::Nurse,F::Guest,F::Singer,F::Sailor};
- F::Look look=F::dress(src.seed,kind<24?job[kind]:F::Civilian);if(vest){look.kit|=F::bit(F::LifeVest);look.colour[F::Trim]=0xf0622a;}
+ static const B job[]={F::Civilian,F::Smartly,F::Civilian,F::Civilian,F::Worker,F::Civilian,F::Civilian,F::Civilian,F::Smartly,F::Smartly,F::Smartly,F::Guard,F::Barista,F::Civilian,F::Smartly,F::Guard,F::Steward,F::Chef,F::Officer,F::Engineer,F::Nurse,F::Guest,F::Singer,F::Sailor};
+ F::Look look=F::dress(src.seed,kind<24?job[kind]:F::Civilian);if(vest){look.kit&=~(F::bit(F::Bag)|F::bit(F::Rucksack));look.kit|=F::bit(F::LifeVest);look.colour[F::Trim]=0xf0622a;}
  const float t=clockTime+float(src.seed%77);V foot=m.p,up={0,1,0},f=m.f;const bool panic=a.panic>clockTime;F::Stance pose;
  if(Casualties::down(a)){
   const float left=1-clamp(a.t/.48f,0,1),tilt=1.5708f*(1-left*left),s=sinf(tilt),c=cosf(tilt);up={-f.x*s,c,-f.z*s};foot=a.p+f*(.84f*s)+V{0,.13f*s,0};
-  pose=F::stand(0,src.seed);pose.yaw=.6f*(src.seed%3-1.f)*s;pose.wide[0]=.5f*s;pose.wide[1]=(.25f+.1f*(src.seed%5))*s;pose.knee[src.seed&1]=.7f*s;pose.thigh[src.seed&1]=.35f*s;pose.sink=0;f={f.x*c,s,f.z*c};
+  pose=F::stand(0,src.seed);pose.yaw=.6f*(src.seed%3-1.f)*s;pose.wide[0]=.5f*s;pose.wide[1]=(.25f+.1f*(src.seed%5))*s;pose.knee[src.seed&1]=.7f*s;pose.thigh[src.seed&1]=.35f*s;pose.sink=0;pose.lids=1;f={f.x*c,s,f.z*c};
  }else if(seated)pose=F::sit(t,src.seed);
- else if(a.moving)pose=F::walk(a.stride,panic?3.4f:1.35f,.85f+.3f*(src.seed%7)/7);
- else pose=F::stand(t,src.seed);
+ else if(a.moving)pose=F::walk(a.stride/look.tall,panic?3.2f:1.05f,.85f+.3f*(src.seed%7)/7,src.seed,look.woman>.5f);
+ else{pose=F::stand(t,src.seed);if(!vest)F::idle(pose,src.seed,t,false);}
+ if((U(clockTime*60)+src.seed*7u)%(170u+src.seed%130u)<8u)pose.lids=1;
  F::add(foot,f,up,look,pose,open);
 }
 void walkModel(Model m,const Seed& src,const State& a,bool detail,int kind=0,int look=0,bool staffAway=false){

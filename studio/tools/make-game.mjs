@@ -13,6 +13,7 @@ import {partCache} from '../partcache.mjs'
 import {setMade} from '../maps.mjs'
 import {placeVehicles,madeList} from '../fleet.mjs'
 import {listMaps,loadMap} from '../store.mjs'
+import {bake} from '../people/bake.mjs'
 
 // A whole region needs more room than Node allows by default, so ask for it.
 if(v8.getHeapStatistics().heap_size_limit<9e9){const r=spawnSync(process.execPath,['--max-old-space-size=12000','--max-semi-space-size=128',fileURLToPath(import.meta.url),...process.argv.slice(2)],{stdio:'inherit'});process.exit(r.status??1)}
@@ -32,7 +33,8 @@ const put=(source,target)=>{
  fs.copyFileSync(source,target+'.partial');fs.renameSync(target+'.partial',target)
 }
 put(engine,path.join(to,'Breakwater.exe'))
-for(const f of [...data,...fonts])put(path.join(from,f),path.join(to,f))
+await bake(path.join(from,'people.bin'),console.log) // only when the people have changed
+for(const f of [...data,'people.bin',...fonts])put(path.join(from,f),path.join(to,f))
 const kept=partCache();setMade(madeList());const {data:world,report}=packMap(loadMap(name),{cache:kept});kept.close()
 fs.writeFileSync(path.join(to,'map.bwworld.partial'),world);fs.renameSync(path.join(to,'map.bwworld.partial'),path.join(to,'map.bwworld'));bytes+=world.length
 placeVehicles(to)
