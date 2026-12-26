@@ -2,6 +2,9 @@
 // easyJet colours, a British Airways double-decker, Concorde, a private jet and
 // an RAF F-35 with missiles. planekit.mjs has the tools.
 import {Plane,F,G,hull,drawHull,patch,pane,porthole,sideText,letters,wordWidth,wing,skinWing,hinge,wingProbes,engine,pylon,gear,ribbon,outline,bodyProbes,clamp,mix,smooth,add,sub,mul,norm} from './planekit.mjs'
+import {picture,seat,galley,lavatory,exitSign,lining,wallAcross,staircase,facing,jumpSeat,handset,extinguisher,rack,tone,PIC} from './cabins.mjs'
+import {flightDeck,forward,deckGrey} from './cockpit.mjs'
+import {packThings} from './cabin_things.mjs'
 const {sin,cos,PI,abs,min,max,sqrt,hypot,round,floor}=Math
 const white=0xf4f6f7,navy=0x0c2450,red=0xc8102e,orange=0xff6600,steel=0xb9c3ca,dark=0x23292f,glass=0x132e40,seal=0x1b2126
 
@@ -15,129 +18,9 @@ function windscreen(P,H,joints,{surround=seal,gap=.06}={}){
   const q=(e,o)=>paneAt(a,b,e,o),out=q(-.03,-.09),mid=q(g,.07);for(let k=0;k<4;k++)pane(P,H,s,[out[k],out[(k+1)%4],mid[(k+1)%4],mid[k]],surround,F.panel,.008,k%2?6:6,2)
   P.as({mat:7},()=>pane(P,H,s,q(g,.07),glass,F.glass,.018,6,6))}})
 }
-const deckGrey=0x4a5560,deckDark=0x20262c
-// Where the cabin ends and the way to the cockpit begins: from there on people
-// walk among the solid things listed with P.solid. near is the place along the
-// plane, wide half its width, above the lowest it reaches; also is one more box.
-// Somebody who gets up from the controls stands at z.
-function forward(t,{near,wide,tall,z,above=-9,also=[0,0,0,0,0,0]}){t.forward=[near,wide,above,tall,z,t.deckFloor,...also]}
-// What a pilot sees: the glareshield, screens, levers, seats and the window posts.
-// room says how it joins the cabin: back is the wall between them, low the cabin
-// floor, high its ceiling and way half the width of the doorway, which stands open.
-function flightDeck(P,H,e,joints,{stick='yoke',half=1.1,levers=2,seats=true,roof=.62,room}={}){
- P.as({group:G.deck,mat:2,name:'Flight deck'},()=>{
-  const face=e[2]-.955,top=e[1]-.285,back=room.back,fl=P.t.deckFloor=room.floor??e[1]-1.2
-  // Glareshield, with a lip over the screens
-  P.sheet(16,5,(i,j)=>{const u=i/8-1,x=u*half,b=.05*(1-u*u);return [x,top+b-.012*j*(j<5?1:3),face+.11-j*.12-.16*u*u]},0x15191d,F.cloth)
-  P.sheet(16,1,(i,j)=>{const u=i/8-1;return [u*half,top+.05*(1-u*u)-(j?.05:0),face+.112-.16*u*u]},0x101316,F.rubber)
-  P.sheet(16,3,(i,j)=>{const u=i/8-1;return [u*half,top-.02-j*.27,face-.012-.16*u*u*(j?1:1)+(j>1?(j-1)*.09:0)]},deckGrey,F.panel)
-  const screen=(x,y,w,h,c,fn)=>{const z=face+.004-.16*(x/half)**2;P.box(x,y,z-.006,w+.03,h+.03,.02,0x0d1013,F.rubber);P.box(x,y,z+.006,w,h,.004,c,F.screen);fn?.(x,y,z+.009)}
-  const bar=(x,y,z,w,h,c)=>P.box(x,y,z,w,h,.002,c,F.glow),X=e[0]
-  const map=(x,y,z)=>{for(let k=0;k<7;k++)bar(x-.09+k*.03,y-.05+.03*sin(k*1.3+x),z,.026,.005,k%3?0x35d07f:0xe85bd0);bar(x,y-.07,z,.012,.03,0xffd34d);for(let k=1;k<3;k++)bar(x,y-.07+k*.055,z,.2-.03*k,.0025,0x6f7e88)}
-  const eng=(x,y,z)=>{for(let k=0;k<levers;k++){const u=x-.1+.2*(levers>1?k/(levers-1):.5);bar(u,y+.045,z,.03,.05,0x35d07f);bar(u,y-.02,z,.03,.03,0x9fe3ff);bar(u,y-.06,z,.035,.012,0xffb84d)}}
-  for(const s of [-1,1]){const x=X+s*.585;if(abs(x)<half-.12)screen(x,top-.155,.27,.21,0x0a1622,s<0?map:eng)}
-  if(X){const x=-X;screen(x,top-.155,.27,.21,0x0c2a45,(u,y,z)=>{bar(u,y-.035,z,.2,.07,0x6b4526);bar(u,y,z,.12,.006,0xffd34d)});if(half>1)screen(x+.3,top-.155,.24,.21,0x0a1622,map)}
-  screen(0,top-.42,.26,.17,0x0a1622,eng);screen(X+(X?.0:.3),top-.42,.22,.14,0x0d1a14,(u,y,z)=>{for(let k=0;k<5;k++)bar(u-.02,y+.045-k*.022,z,.14-.02*(k%3),.006,0x7ee2a0)})
-  // Knobs, gauges and guarded switches along the panel edge
-  for(let k=0;k<14;k++){const x=mix(-half*.8,half*.8,k/13),z=face+.115-.16*(x/half)**2;P.box(x,top+.018+.05*(1-(x/half)**2),z-.02,.05,.028,.03,k%3?0x2c343b:0x394750,F.panel);P.tube([x,top+.02+.05*(1-(x/half)**2),z-.004],[x,top+.02+.05*(1-(x/half)**2),z+.012],.009,k%4?0xc9d0d4:0xff9a3c,k%4?F.metal:F.glow,{n:6})}
-  // Between the seats, or beside a single one: throttles, flap and brake levers, radios
-  const px=X?0:.47,pw=X?.3:.2;P.soft(px,e[1]-.79,face+.62,pw,.34,.95,.05,deckGrey,F.panel,2);P.box(px,e[1]-.612,face+.62,pw-.03,.012,.9,deckDark,F.panel)
-  for(let k=0;k<levers;k++){const x=px+(k-(levers-1)/2)*min(.06,pw/(levers+1)),b=[x,e[1]-.61,face+.45],t=[x,e[1]-.45,face+.36];P.tube(b,t,.007,0xaeb6bb,F.metal,{n:6});P.soft(t[0],t[1],t[2],min(.05,pw/(levers+1.2)),.035,.045,.012,k%2?0xf0f0ea:0xdfe3e4,F.panel)}
-  for(const [dx,dz,c] of [[-.09,.72,0xf2f2ee],[.09,.72,0xd6382c],[.09,.36,0xe9e2c8]])if(pw>.25||dx>0){const x=px+dx*pw/.3;P.tube([x,e[1]-.61,face+dz],[x,e[1]-.53,face+dz-.03],.006,0x9aa3a8,F.metal,{n:5});P.box(x,e[1]-.525,face+dz-.032,.04,.022,.03,c,F.panel)}
-  for(let r=0;r<4;r++)for(let k=0;k<(pw>.25?6:4);k++)P.box(px-pw*.38+k*pw*.76/(pw>.25?5:3),e[1]-.602,face+.86+r*.045,.026,.012,.026,(r+k)%5?0x313a41:(r+k)%2?0x37d67a:0xffb040,(r+k)%5?F.panel:F.glow)
-  // Controls in front of each seat
-  for(const x of X&&seats?[X,-X]:[X]){if(stick==='yoke'){const y=e[1]-.6,z=face+.32;P.tube([x,y-.35,z-.1],[x,y,z],.026,0x20262b,F.panel,{n:8});P.tube([x,y,z-.05],[x,y,z+.02],.05,0x20262b,F.panel);P.box(x,y+.03,z+.01,.2,.05,.04,0x262d33,F.panel);for(const s of [-1,1]){P.tube([x+s*.1,y+.03,z+.01],[x+s*.165,y+.1,z+.02],.02,0x262d33,F.rubber);P.tube([x+s*.165,y+.1,z+.02],[x+s*.17,y+.19,z+.035],.018,0x262d33,F.rubber);P.box(x+s*.168,y+.2,z+.035,.022,.02,.02,s<0?0xd6382c:0xe8e8e8,F.panel)}}
-   else{const s=x<0?-1:1,q=[x+s*.42,e[1]-.62,face+.52];P.soft(q[0],q[1]-.1,q[2],.16,.16,.42,.04,deckGrey,F.panel,2);P.tube(q,add(q,[0,.13,-.02]),.02,0x15191c,F.rubber);P.soft(q[0],q[1]+.16,q[2]-.02,.045,.07,.055,.018,0x15191c,F.rubber);P.box(q[0],q[1]+.2,q[2]-.03,.014,.01,.014,0xd6382c,F.panel)}
-   for(const s of [-1,1])P.box(x+s*.13,e[1]-1.02,face+.12,.1,.12,.025,0x858f95,F.metal)}
-  if(seats)for(const x of X?[X,-X]:[X]){const z=e[2]+.1;P.soft(x,e[1]-.78,z-.02,.46,.13,.5,.05,0x39444d,F.cloth,2);P.soft(x,e[1]-.38,z+.27,.44,.74,.12,.05,0x39444d,F.cloth,0,-.1);P.soft(x,e[1]+.08,z+.34,.27,.2,.1,.04,0x5a646c,F.cloth);P.box(x,e[1]-.36,z+.345,.36,.62,.02,0x23292e,F.panel);P.solid(x-.24,fl,z-.2,x+.24,e[1]-.7,z+.3);P.solid(x-.22,fl,z+.2,x+.22,e[1]+.12,z+.36);for(const s of [-1,1]){P.soft(x+s*.25,e[1]-.56,z+.04,.05,.05,.36,.02,0x2a3238,F.rubber,2);P.box(x+s*.11,e[1]-.34,z+.2,.045,.6,.012,0xc9452e,F.cloth)}P.box(x,(e[1]-.84+fl)/2,z+.02,.34,e[1]-.84-fl,.4,0x5f6a72,F.gear)}
-  // Floor and side consoles
-  const broad=max(half,H.W(back))+.06,cons=joints?back-.62:back;P.sheet(2,1,(i,j)=>[(i-1)*broad,fl,j?back:face-.4],0x2b3238,F.carpet);P.solid(-broad,fl-.16,face-.4,broad,fl,back)
-  for(const s of [-1,1]){const x=s*(half-.12);P.soft(x,e[1]-.75,(face+cons)/2+.05,.3,.22,cons-face-.1,.05,deckGrey,F.panel,2);P.box(x+s*.02,(e[1]-.86+fl)/2,(face+cons)/2+.05,.2,e[1]-.86-fl,cons-face-.16,0x3c464f,F.panel);for(let k=0;k<6;k++)P.box(x-s*.06,e[1]-.636,face+.35+k*.16,.05,.012,.05,k%3?0x2d353c:0x3a90c8,k%3?F.panel:F.glow);P.solid(min(x-.15,x+.15),fl,face,max(x-.15,x+.15),e[1]-.64,cons+.05)}
-  P.solid(-broad,fl,face-.8,broad,top+.04,face+.1);P.solid(px-pw/2,fl,face+.1,px+pw/2,e[1]-.6,face+1.1)
-  if(!joints)return
-  // The lining, cut out for the windows, and the posts between them
-  const ceilAt=z=>mix(e[1]+roof,min(room.high,H.T(back)-.09),smooth(e[2]+.4,e[2]+.75,z))
-  const N=joints.length,at=(k,t,s,off)=>{const j=joints[k];return H.at(mix(j[0],j[2],t),(s>0?mix(j[1],j[3],t):180-mix(j[1],j[3],t))*PI/180,off)}
-  const sill=(s,z)=>{const a=joints.map((_,k)=>at(k,-.04,s,-.03));if(z<=a[0][2])return a[0][1];for(let k=0;k<N-1;k++)if(z<=a[k+1][2])return mix(a[k][1],a[k+1][1],(z-a[k][2])/max(.001,a[k+1][2]-a[k][2]));return a[N-1][1]}
-  const wallAt=(s,z,y)=>[s*max(half+.02,y>H.mid(z)?abs(H.side(s,z,y,-.035)[0]):H.W(z)-.035),y,z]
-  for(const s of [-1,1]){
-   for(let k=0;k<N;k++){const w=k?.045:.05;P.sheet(6,2,(i,j)=>{const t=i/6*1.16-.08,p=at(k,t,s,-.035),q=k?sub(at(min(N-1,k+1),t,s,-.035),at(k-1,t,s,-.035)):[s,0,0],d=norm(q);return add(add(p,mul(d,(j-1)*w*(k?1:.5)+(k?0:s*w*.0))),[0,j===1?-.03:0,j===1?.035:0])},0x5b6670,F.panel)}
-   for(let k=0;k<N-1;k++){P.sheet(4,3,(i,j)=>{const u=i/4,a=at(k,-.04,s,-.03),b=at(k+1,-.04,s,-.03),p=[0,1,2].map(n=>mix(a[n],b[n],u)),t=j/3;return [p[0],mix(p[1],min(p[1],top)-.1,t),min(p[2],face-.02)]},0x56616b,F.panel)
-    // Behind the panel the side wall runs from the sill down to the floor
-    {const a=at(k,-.04,s,-.03),b=at(k+1,-.04,s,-.03),from=clamp((face-.2-a[2])/(b[2]-a[2]),0,1);if(from<.98)P.sheet(8,7,(i,j)=>{const u=mix(from,1,i/8),q=[0,1,2].map(n=>mix(a[n],b[n],u));const w=j?wallAt(s,q[2],mix(q[1],fl,(j-1)/6)):q,near=smooth(face+.34,face+.06,q[2]);return [s*max(abs(w[0]),(half+.012)*near),w[1],w[2]]},0x56616b,F.panel)};P.sheet(4,3,(i,j)=>{const u=i/4,a=at(k,1.04,s,-.03),b=at(k+1,1.04,s,-.03),p=[0,1,2].map(n=>mix(a[n],b[n],u)),t=j/3;return [mix(p[0],p[0]*.55,t),mix(p[1],e[1]+roof,t),mix(p[2],max(p[2],e[2]-.35)+.15,t)]},0x6b7680,F.panel)}
-   P.sheet(4,14,(i,j)=>{const a=at(N-1,1.08,s,-.03),b=at(N-1,-.06,s,-.03),y=j<4?mix(a[1],b[1],j/3):mix(b[1],fl,(j-3)/5),z0=j<4?mix(a[2],b[2],j/3):b[2]
-    if(j<9){const z=mix(z0-.01,back,i/4);return j<4?H.side(s,z,y,-.035):wallAt(s,z,y)}return [s*max(half,H.W(back))*1.02,fl,back]},0x65707a,F.panel)
-   // Above the last window the lining follows the hull up and over to the middle
-   P.sheet(8,10,(i,j)=>{const a=at(N-1,1.08,s,-.03),z=mix(a[2]-.01,back,i/8),cy=ceilAt(z),y=mix(min(a[1],cy)-(j?0:.05),cy,min(1,j/5)),side=H.side(s,z,min(y,H.T(z)-.02),-.045);return j<=5?[side[0],y,z]:[mix(side[0],0,(j-5)/5),cy,z]},0x6b7680,F.panel)
-   // From the end of the panel out to the wall, no higher than the sill of the window beside it
-   P.sheet(3,3,(i,j)=>{const z=face-.175+(j>1?.11:0),y=[top+.01,top-.3,top-.56,fl][j],x=i?mix(half,max(half+.02,H.W(z)+.05),i/3):half*.985;return [s*x,j?y:mix(y,min(y,sill(s,z)+.02),i/3),z]},0x4a5560,F.panel)
-   P.sheet(3,1,(i,j)=>{const z=j?face-.42:face-.17,x=mix(half*.985,max(half+.02,H.W(z)+.05),i/3);return [s*x,mix(top+.008,min(top+.008,sill(s,z)+.018),i/3),z]},0x15191d,F.cloth)}
-  // The overhead panel, and the ceiling from there back to the last window
-  {const z1=at(N-1,1.08,1,-.03)[2];P.sheet(6,2,(i,j)=>{const z=mix(e[2]-.3,max(z1,e[2]+.4),i/6);return [(j-1)*max(half*.78,z>z1-.05?abs(H.side(1,z,ceilAt(z)-.02,-.045)[0]):0),ceilAt(z)+.012,z]},0x6b7680,F.panel)}
-  P.box(0,e[1]+roof-.012,e[2]+.06,.62,.03,.62,deckDark,F.panel)
-  for(let r=0;r<7;r++)for(let k=0;k<9;k++){const lit=(r*5+k*3)%7===0;P.box(-.26+k*.065,e[1]+roof-.034,e[2]-.2+r*.085,lit?.034:.022,.018,lit?.02:.028,lit?((r+k)%2?0x55d98a:0xffb347):0xaab4ba,lit?F.glow:F.metal)}
-  // The wall behind, with the way through to the cabin and its door folded back against it
-  const w=room.way,cy=ceilAt(back),lintel=min(cy-.03,room.high-.02,fl+2.02),side=y=>abs(H.side(1,back,clamp(y,H.B(back)+.05,H.T(back)-.05),-.045)[0]),zw=back-.045
-  for(const s of [-1,1]){P.sheet(1,8,(i,j)=>{const y=mix(fl,cy,j/8);return [s*(i?max(w+.02,y<H.mid(back)?max(half,side(y)):side(y)):w),y,zw]},0x59646d,F.panel);P.sheet(1,1,(i,j)=>[s*w,j?lintel:fl,i?back+.035:zw],0x8b969d,F.metal);P.box(s*(w+.02),(fl+lintel)/2,zw-.012,.04,lintel-fl,.03,0x8b969d,F.metal)
-   P.solid(s<0?-broad-.3:w,room.low-.1,back-.05,s<0?-w:broad+.3,room.high+.5,back+.03);P.solid(s<0?-broad-.4:half-.02,fl,face-.4,s<0?-half+.02:broad+.4,cy+.3,back)}
-  P.box(0,(lintel+cy+.1)/2,back-.005,2*w,cy+.1-lintel,.08,0x59646d,F.panel);P.solid(-w,lintel,back-.05,w,room.high+.5,back+.03);P.solid(-broad,e[1]+roof,face-.4,broad,e[1]+roof+.4,e[2]+.4);P.solid(-broad,cy,e[2]+.4,broad,cy+.4,back)
-  {const d=min(2*w,side(fl+.5)-w-.05),x=w+.05+d/2,h=lintel-fl-.03;P.box(x,fl+.015+h/2,zw-.05,d,h,.035,0x707b84,F.panel);P.box(x,fl+.015+h*.5,zw-.07,d*.8,h*.86,.006,0x7f8a92,F.panel);P.box(x+d*.36,fl+h*.52,zw-.085,.03,.16,.03,0xc9d0d4,F.metal);P.box(x+d*.36,fl+h*.62,zw-.077,.05,.05,.01,0x1d2328,F.rubber);P.turned([x-d*.1,fl+h*.86,zw-.074],'z',[[0,.022],[-.008,.016,0x9fd8ff,F.glow],[-.009,.002]],0x23292e,F.metal,10);for(const y of [.18,.5,.82])P.tube([w+.035,fl+h*y-.05,zw-.045],[w+.035,fl+h*y+.05,zw-.045],.016,0xc9d0d4,F.metal,{n:6});P.solid(w+.02,fl,zw-.075,w+.05+d,lintel,zw)}
-  // On the port side of the wall: breakers, a fire bottle and a hook for the jackets
-  {const x0=-w-.09,wide=min(.62,side(fl+1.1)-w-.2);P.box(x0-wide/2,fl+1.18,zw-.012,wide,.5,.02,deckDark,F.panel);for(let r=0;r<5;r++)for(let k=0;k<floor(wide/.06);k++)P.box(x0-.04-k*.06,fl+1.0+r*.09,zw-.028,.016,.022,.02,(r*7+k*3)%11?0xc3cacd:0xff9a3c,(r*7+k*3)%11?F.metal:F.glow);P.tube([x0-.1,fl+.2,zw-.08],[x0-.1,fl+.58,zw-.08],.055,0xc8202c,F.paint,{n:10});P.box(x0-.1,fl+.62,zw-.08,.05,.07,.05,0x20262b,F.metal);P.soft(x0-.34,fl+.3,zw-.1,.24,.34,.16,.03,0x23282d,F.cloth)}
-  // Up from the cabin
-  const rise=fl-room.low,steps=round(rise/.17)-1;for(let k=0;k<max(0,steps);k++){const y=room.low+rise*(k+1)/(steps+1),z=back+.03+.19*(steps-k),wide=2*w+.08;P.box(0,(room.low+y)/2,(back+z)/2+.01,wide,y-room.low,z-back,0x39434b,F.panel);P.box(0,y+.003,z-.02,wide,.008,.035,0xffd98a,F.glow);P.solid(-wide/2,room.low,back,wide/2,y,z)}
-  P.sheet(1,1,(i,j)=>[(i?1:-1)*w,j?fl:room.low,back+.035],0x39434b,F.panel);P.box(0,fl+.002,back+.02,2*w,.008,.03,0xffd98a,F.glow)
-  P.t.stairs=max(0,steps)*.19
- })
-}
-// ---- Cabins
-// One seat, facing the nose. Every seat of a plane has the same faces in it.
-function seat(P,x,y,z,o){
- const {w=.44,c=0x2c3f58,head=0xe8e6df,shell=0xd3d8da,trim=0x596670,turn=1,arm=0x2a3036,h=1}=o,b=t=>z+t*turn
- P.as({name:'Passenger seat'},()=>{const list=P.lists[P.now.group],from=list.length
-  P.box(x,y+.17,b(.02),w*.62,.05,.3,0x7c878e,F.gear);for(const s of [-1,1])P.box(x+s*w*.27,y+.1,b(.02),.04,.2,.34,0x8d979d,F.gear)
-  P.soft(x,y+.4,b(-.04),w,.15,.47,.055,c,F.cloth,0);const low=list.length-from;P.soft(x,y+.72*h,b(.2),w*.97,.62*h,.13,.05,c,F.cloth,0,-.13*turn);P.soft(x,y+1.02*h,b(.225),w*.7,.24,.13,.05,head,F.head,0,-.13*turn)
-  P.box(x,y+.7*h,b(.285),w*.93,.72*h,.03,shell,F.panel);P.box(x,y+.86*h,b(.303),w*.62,.2,.012,0x0b141c,F.rubber);P.box(x,y+.86*h,b(.311),w*.55,.165,.004,o.screen??0x19537d,F.screen);P.box(x,y+.6*h,b(.306),w*.74,.16,.02,trim,F.panel);P.box(x-w*.1,y+.84*h,b(.314),w*.28,.012,.002,0x8fe0ff,F.glow)
-  P.t.seatCut=[low,list.length-from] // where the back begins and ends, for a seat that breaks in two
-  for(const s of [-1,1]){P.soft(x+s*(w/2+.022),y+.62,b(.03),.045,.05,.4,.018,arm,F.rubber,2);P.box(x+s*(w/2+.022),y+.48,b(.06),.03,.24,.3,shell,F.panel)}
- })
-}
-// The lining of one deck between z0 and z1, with an opening at every window.
-function lining(P,H,o){
- const {floor:fl,ceil,z0,z1,windows,wy,ww=.13,wh=.19,wall=0xe9ebe8,low=0xcfd3d2,carpet=0x253950,edge=0xf4efe0,bins=true,glow=0xfff3dd,mood=0x7fb6ff,inset=.1,binC=0xf3f3ef,aisle=.36,gapFrom,hole,pit,shaft}=o,top=fl+ceil
- const X=(z,y)=>max(.2,H.side(1,z,y,-inset)[0]),pitch=windows.length>1?windows[1]-windows[0]:.6,cut=(a,b)=>(hole&&a<hole[1]&&b>hole[0])
- P.as({name:'Cabin lining'},()=>{
-  const n=max(2,round((z1-z0)/1.2)),bandAt=(s,y0,y1,c,fin,a=z0,b=z1,m=2,k=max(1,round((b-a)/1.6)))=>P.sheet(k,m,(i,j)=>{const z=mix(a,b,i/k),y=mix(y0,y1,j/m);return [s*X(z,y),y,z]},c,fin)
-  for(const s of [-1,1]){
-   bandAt(s,fl,fl+.12,0x6d777d,F.metal,z0,z1,1);bandAt(s,fl+.12,wy-wh-.12,low,F.paint);bandAt(s,wy+wh+.12,top+.012,wall,F.paint,z0,z1,3)
-   // Between the first and last windows, a panel with a rounded hole for each
-   const ws=windows.filter(z=>z-pitch/2>z0&&z+pitch/2<z1);let from=z0
-   for(const w of ws){if(w-pitch/2>from+.01)bandAt(s,wy-wh-.12,wy+wh+.12,wall,F.paint,from,w-pitch/2,2);from=w+pitch/2
-    const N=16,O=(t,k,off)=>{const c=cos(t),d=sin(t),e=.62,z=w+ww*k*Math.sign(c)*abs(c)**e,y=wy+wh*k*Math.sign(d)*abs(d)**e;return [s*(max(.2,H.side(1,z,y,-off)[0])),y,z]},R=t=>{const c=cos(t),d=sin(t),q=1/max(abs(c),abs(d)),z=w+c*q*pitch/2,y=wy+d*q*(wh+.12);return [s*X(z,y),y,z]}
-    P.sheet(1,N,(i,j)=>{const t=2*PI*j/N+PI/4;return i?O(t,1.12,inset-.006):R(t)},wall,F.paint);P.sheet(1,N,(i,j)=>O(2*PI*j/N+PI/4,i?1:1.12,i?.02:inset-.006),0xd9dcdb,F.paint)}
-   if(from<z1)bandAt(s,wy-wh-.12,wy+wh+.12,wall,F.paint,from,z1,2)
-   // Lockers keep clear of the way out
-   const bz=s<0&&P.t.door&&abs(P.t.door[2]-fl)<.3?P.t.door[0]+P.t.door[1]+.12:z0+.6
-   if(bins){const bx=z=>X(z,top-.3),prof=[[0,-.5],[-.16,-.56],[-.5,-.44],[-.56,-.26],[-.5,-.03],[-.42,0]];P.sheet(n,prof.length-1,(i,j)=>{const z=mix(bz,z1-.6,i/n);return [s*(bx(z)+prof[j][0]*(o.binW??1)),top+prof[j][1],z]},binC,F.panel);for(const z of [bz,z1-.6])P.face(prof.map(p=>[s*(bx(z)+p[0]*(o.binW??1)),top+p[1],z]),binC,F.panel)
-    for(let z=bz+.4;z<z1-1;z+=.84){const x=bx(z)-.38*(o.binW??1);P.box(s*x,top-.522,z,.16,.02,.34,0xc6cccd,F.panel);P.box(s*x,top-.534,z-.06,.05,.008,.05,(round(z*7)%5)?0xfff2cf:0x9fd8ff,F.glow);P.box(s*(bx(z)-.545*(o.binW??1)),top-.36,z,.012,.03,.12,0x9aa4a9,F.metal)}
-    P.sheet(n,1,(i,j)=>{const z=mix(bz,z1-.6,i/n);return [s*(bx(z)-(.44+.06*j)*(o.binW??1)),top-.004-.03*j,z]},mood,F.glow)}
-   P.sheet(n,1,(i,j)=>{const z=mix(z0,z1,i/n);return [s*(X(z,wy+wh+.3)-.012),wy+wh+.22+.035*j,z]},glow,F.glow)
-  }
-  // Floor, carpet edge lights and the ceiling
-  const slab=(a,b,x0,x1)=>{const k=max(1,round((b-a)/2));P.sheet(k,1,(i,j)=>{const z=mix(a,b,i/k);return [j?(x1??X(z,fl)):(x0??-X(z,fl)),fl,z]},carpet,F.carpet);P.sheet(k,1,(i,j)=>{const z=mix(a,b,i/k);return [j?(x1??X(z,fl)):(x0??-X(z,fl)),fl-.12,z]},0x5d676e,F.metal)}
-  if(pit){slab(z0,pit[0]);slab(pit[0],pit[1],null,pit[2]);slab(pit[0],pit[1],pit[3]);slab(pit[1],z1)}else if(hole){slab(z0,hole[0]);slab(hole[0],hole[1],hole[2]);slab(hole[0],hole[1],null,-hole[2]);slab(hole[1],z1)}else slab(z0,z1)
-  for(const s of [-1,1])for(let z=z0+.3;z<z1-.3;z+=.5)if(!cut(z,z+.1))P.box(s*aisle,fl+.004,z,.022,.008,.2,edge,F.glow)
-  const up=o.roofHole,z9=shaft?shaft[1]:z0;const lid=(a,b,x0,x1)=>{const k=max(1,round((b-a)/2));P.sheet(k,6,(i,j)=>{const z=mix(a,b,i/k),L=x0??-X(z,top-.02),R=x1??X(z,top-.02),x=mix(L,R,j/6);return [x,top+.05*(1-(x/max(.4,R))**2)*(x0==null&&x1==null?1:0),z]},0xf2f3f0,F.paint)}
-  if(shaft){if(shaft[0]>z0)lid(z0,shaft[0]);lid(shaft[0],shaft[1],null,shaft[2]);lid(shaft[0],shaft[1],shaft[3])}if(up){lid(z9,up[0]);lid(up[0],up[1],up[2]);lid(up[0],up[1],null,-up[2]);lid(up[1],z1)}else lid(z0,z1)
-  if(!up||true)for(let z=z0+1.2;z<z1-1.2;z+=2.4)if(!(up&&z>up[0]-.6&&z<up[1]+.6)&&!(shaft&&z<shaft[1]+.4))P.box(0,top+.03,z,.34,.012,1.5,glow,F.glow)
- })
-}
-const wallAcross=(P,H,fl,ceil,z,c,{door=0,fin=F.panel,inset=.1,thick=.06,x0=null,skip=0}={})=>{const X=y=>max(.2,H.side(1,z,y,-inset)[0]);for(const s of [-1,1]){if(x0!=null&&s<0)continue;P.sheet(1,6,(i,j)=>{const y=mix(fl,fl+ceil,j/6);return [s*(i?X(y):door/2),y,z-thick/2]},c,fin);P.sheet(1,6,(i,j)=>{const y=mix(fl,fl+ceil,j/6);return [s*(i?X(y):door/2),y,z+thick/2]},c,fin);if(door)P.sheet(1,1,(i,j)=>[s*door/2,fl+(j?ceil:0),z+(i?1:-1)*thick/2],0xb3bcc0,F.metal)}for(const s of [-1,1])if(x0==null||s>0)P.sheet(1,1,(i,j)=>[s*(i?X(fl+ceil)*.97:0),fl+ceil+(j?.16:-.02),z+thick/2],c,fin);if(door)P.box(0,fl+ceil-.06,z,door,.12,thick,c,fin);if(!skip)for(const s of [-1,1])P.solid(s<0?-9:door/2,fl,z-thick/2,s<0?-door/2:9,fl+ceil,z+thick/2)}
-// A galley: ovens, trolleys, taps and lockers, on side s against the wall.
-function galley(P,H,s,fl,z,len,{h=1.95,deep=.72,c=0xdfe2e0}={}){const x=s*(H.side(1,z,fl+h*.55,-.12)[0]-deep/2);P.solid(x-deep/2,fl,z-len/2,x+deep/2,fl+h,z+len/2);P.as({name:'Galley'},()=>{P.box(x,fl+h/2,z,deep,h,len,c,F.panel);const f=x-s*(deep/2+.01),n=max(1,floor(len/.34));for(let k=0;k<n;k++){const u=z-len/2+(k+.5)*len/n;P.box(f,fl+.42,u,.02,.8,len/n-.03,0xb7c0c4,F.metal);P.box(f-s*.015,fl+.72,u,.02,.03,len/n-.12,0x59646b,F.metal);P.box(f,fl+1.52,u,.02,.36,len/n-.03,k%2?0x2b3338:0xc6cdd0,k%2?F.glass:F.metal);P.box(f-s*.012,fl+1.28,u,.014,.03,.1,k%2?0xffb34d:0x59d98a,F.glow);P.box(f,fl+1.8,u,.02,.16,len/n-.03,0xcfd5d6,F.panel)}P.box(f-s*.06,fl+.88,z,.18,.03,len,0x8e989d,F.metal);P.tube([f-s*.05,fl+.9,z],[f-s*.05,fl+1.06,z],.012,0xe1e5e6,F.metal);for(let k=0;k<3;k++)P.tube([f-s*.08,fl+.895,z-len*.3+k*.09],[f-s*.08,fl+1.0,z-len*.3+k*.09],.03,[0xd8402f,0xf2f2ee,0x4a7fb0][k],F.panel)})}
-function lavatory(P,H,s,fl,z,len,{h=1.98,wide=.9,c=0xe4e7e5}={}){const out=H.side(1,z,fl+h*.55,-.12)[0],x=s*(out-wide/2);P.solid(x-wide/2,fl,z-len/2,x+wide/2,fl+h,z+len/2);P.as({name:'Lavatory'},()=>{P.box(x,fl+h/2,z,wide,h,len,c,F.panel);const f=x-s*(wide/2+.008);P.box(f,fl+.98,z,.014,1.86,min(.6,len*.8),0xced4d5,F.panel);P.box(f-s*.01,fl+1.0,z+.22,.014,.05,.07,0x7f8a90,F.metal);P.box(f-s*.01,fl+1.62,z,.012,.07,.16,(z*10|0)%2?0x57d684:0xe04a3a,F.glow);P.box(f-s*.01,fl+.3,z,.012,.18,.3,0xb5bdc0,F.metal)})}
-const exitSign=(P,x,y,z)=>{P.box(x,y,z,.34,.13,.03,0x0f7a3d,F.glow);P.box(x-.05,y,z+.017,.14,.025,.004,0xffffff,F.glow);P.box(x+.08,y,z+.017,.04,.07,.004,0xffffff,F.glow);P.box(x-.05,y,z-.017,.14,.025,.004,0xffffff,F.glow);P.box(x+.08,y,z-.017,.04,.07,.004,0xffffff,F.glow)}
-
+// A wing goes right through the body. Where it would show above the cabin floor
+// it starts at the wall instead, just under the skin.
+function tuckWing(P,H,fl,z0,z1){for(let i=0;i<P.v.length/3;i++){const b=P.tag[i]&255,v=P.v.slice(i*3,i*3+3);if((b!==2&&b!==3)||v[1]<fl-.6||v[1]>fl+2.6||v[2]<z0||v[2]>z1)continue;const w=abs(H.side(1,v[2],v[1],-.03)[0]);if(abs(v[0])<w)P.v[i*3]=(b===2?-1:1)*w}}
 // ---- The door you walk out of
 // It is on the port side. Bone 40 is the door itself and bone 41 the slide that
 // blows up under it. w and h are the opening, y its sill, c the paint by height.
@@ -148,13 +31,19 @@ function wayOut(P,H,{z,w,y,h,kind,c=white,deep=.1,trim=0x87929a,inner=0xdfe3e1,w
  t.door=[z,w/2,y,h,run,kind==='steps'?1:2,sill,deep]
  P.as({bone:40,group:G.out,name:'Door'},()=>{const e=.012,n=10,m=4
   P.sheet(n,m,(i,j)=>at(mix(z-w/2+e,z+w/2-e,j/m),mix(y+e,top-e,i/n),.014),(i)=>paint(mix(y,top,(i+.5)/n)),F.skin)
-  P.sheet(n,m,(i,j)=>at(mix(z+w/2-e,z-w/2+e,j/m),mix(y+e,top-e,i/n),-deep*.8),inner,F.panel)
+  P.as({mat:2},()=>P.sheet(n,m,(i,j)=>at(mix(z+w/2-e,z-w/2+e,j/m),mix(y+e,top-e,i/n),-deep*.8),inner,F.panel))
   const rim=[[...Array(n+1).keys()].map(i=>[z-w/2+e,mix(y+e,top-e,i/n)]),[...Array(m+1).keys()].map(i=>[mix(z-w/2+e,z+w/2-e,i/m),top-e]),[...Array(n+1).keys()].map(i=>[z+w/2-e,mix(top-e,y+e,i/n)]),[...Array(m+1).keys()].map(i=>[mix(z+w/2-e,z-w/2+e,i/m),y+e])]
   for(const r of rim)P.sheet(r.length-1,1,(i,j)=>at(r[i][0],r[i][1],j?-deep*.8:.014),0xaab3b8,F.metal)
   outline(P,H,s,z-w/2+.004,y+.004,z+w/2-.004,top-.004,trim,.014,.02)
   if(window){porthole(P,H,s,z,y+h*.7,.09,.13)}
   patch(P,H,s,[[z-w*.32,y+h*.42],[z-w*.05,y+h*.42],[z-w*.05,y+h*.46],[z-w*.32,y+h*.46]],0x7e8990,F.metal,.024,1,1)
-  const lever=at(z+w*.22,y+h*.5,-deep*.8-.03);P.box(lever[0],lever[1],lever[2],.03,.05,.24,0xd6382c,F.panel)
+  P.as({mat:2},()=>{const inside=u=>at(z,u,-deep*.8),q=facing(P,{x:inside(y+h*.52)[0],z,s}),bow=u=>inside(u)[0]-inside(y+h*.52)[0]
+   // A sunk panel, the big lever with its arrow, a peep hole's frame, a handle to hold on to
+   for(const [u0,u1] of [[.09,.44],[.56,.9]])for(const [g,o,c] of [[0,.004,tone(inner,.62)],[.012,.007,tone(inner,1.02)]])P.sheet(4,2,(i,j)=>{const p=at(mix(z-w*.36+g,z+w*.36-g,j/2),mix(y+h*u0+g,y+h*u1-g,i/4),-deep*.8-o);return p},c,F.panel)
+   if(kind!=='steps'){q.box(w*.0,y+h*.5,.012+bow(y+h*.5),w*.6,.12,.012,0x59636a,F.panel);q.tube([-w*.2,y+h*.5,.02],[-w*.2,y+h*.5,.06],.022,0xc3cacd,F.metal);q.soft(-w*.03,y+h*.5,.068,w*.42,.04,.024,.01,0xd6382c,F.panel,'x');q.pic(w*.0,y+h*.565,.016+bow(y+h*.565),w*.42,.035,PIC.exit);q.soft(0,y+.27,.075+bow(y+.27),w*.84,.44,.15,.05,tone(inner,.94),F.panel,'x');q.pic(-w*.16,y+.32,.152+bow(y+.27),w*.36,.14,PIC.safety);q.box(w*.24,y+.32,.152+bow(y+.27),.07,.07,.006,0xdfe3e1,F.metal);q.pic(w*.24,y+.32,.156+bow(y+.27),.05,.05,PIC.control);q.box(0,y+.055,.1+bow(y+.055),w*.7,.02,.02,0xd6382c,F.panel)}
+   else{q.soft(-w*.3,y+h*.5,.03+bow(y+h*.5),.05,.24,.03,.01,0xd6382c,F.panel)}
+   if(window)for(const e of [0,1])P.sheet(1,12,(i,j)=>{const t=2*PI*j/12,k=(i?1.05:1.5)+(e?0:.12),p=at(z+.09*k*cos(t),y+h*.7+.13*k*sin(t),-deep*.8-(e?.012:.009));return p},e?0xeceeec:0x7f898e,F.panel)
+  })
   if(kind==='steps'){const n=5;for(let k=0;k<n;k++){const u=y+h*(k+.75)/(n+.35),p=at(z,u,-deep*.8-.075);P.box(p[0],p[1],z,.15,.035,w*.8,0x59636b,F.metal);P.box(p[0]+.076,p[1],z,.008,.03,w*.8,0xffd98a,F.glow)}for(const e of [-1,1]){const q=[...Array(7).keys()].map(i=>{const v=z+e*w*.43,p=at(v,mix(y+.04,top-.05,i/6),-deep*.8-.16*sin(PI*i/6)**.5);return p});for(let i=0;i<6;i++)P.tube(q[i],q[i+1],.012,0xc9d0d4,F.metal,{n:5,cap:false})}}
  })
  // The frame between the lining and the skin
@@ -239,11 +128,13 @@ function airbus(){
  wayOut(P,H,{z:-13.7,w:.86,y:-.81,h:1.84,kind:'slide'})
  const [fl,z0,,,,ce]=t.cabin,z1=t.cabinEnd+.15
  P.as({group:G.cabin,mat:2},()=>{
-  lining(P,H,{floor:fl,ceil:ce,z0,z1,windows:t.windows,wy:.44,carpet:0x3a4148,mood:0xffa25c,aisle:.3})
+  const rows=[...Array(18).keys()].map(k=>[-12.05+k*1.12,k+1]);lining(P,H,{floor:fl,ceil:ce,z0,z1,rows,windows:t.windows,wy:.44,ww:.112,wh:.166,carpet:0x3a4148,mood:0xffa25c,aisle:.3,clear:[[1,z0,-12.8],[-1,z0,-12.8],[1,z1-.8,z1],[-1,z1-.88,z1]]})
   wallAcross(P,H,fl,ce,z0,0xdfe3e2,{door:.66,skip:1})
-  galley(P,H,1,fl,z0+.68,.95);wallAcross(P,H,fl,ce,-12.85,0xe8eae8,{door:.82});wallAcross(P,H,fl,ce,z1,0xdfe3e2);galley(P,H,1,fl,z1-.42,.72);lavatory(P,H,-1,fl,z1-.45,.82);exitSign(P,0,fl+ce-.13,-12.8);exitSign(P,0,fl+ce-.13,z1-.9)
+  galley(P,H,1,fl,z0+.68,.95);wallAcross(P,H,fl,ce,-12.85,0xe8eae8,{door:.82});wallAcross(P,H,fl,ce,z1,0xdfe3e2);galley(P,H,1,fl,z1-.42,.72);lavatory(P,H,-1,fl,z1-.45,.82,{ends:[1,0]});exitSign(P,0,fl+ce-.24,-12.74);exitSign(P,0,fl+ce-.2,z1-.9)
+  {const a=facing(P,{x:-1.12,z:-12.88,d:-1});jumpSeat(a,0,fl);handset(a,.4,fl+1.3);const b=facing(P,{x:-.86,z:z0+.03,d:1});rack(b,0,fl+1.28,.3);b.box(.33,fl+1.35,.01,.26,.2,.02,0x23292e,F.panel);b.pic(.33,fl+1.35,.021,.23,.17,PIC.menu);const e=facing(P,{z:z1-.03,d:-1});jumpSeat(e,-.27,fl);jumpSeat(e,.27,fl);extinguisher(e,.66,fl+.75);handset(e,.66,fl+1.3);for(const s of [-1,1]){const c=facing(P,{x:s*1.05,z:-12.82,d:1});c.pic(0,fl+1.42,.012,.2,.13,PIC.safety)}}
   for(let k=0;k<26;k++){const z=-12.05+k*1.12;if(z>7.9)break;for(const s of [-1,1])for(let i=0;i<3;i++)seat(P,s*(.57+i*.475),fl,z,{w:.415,c:0x3d4247,head:orange,shell:0xd9dddd,trim:0x6b747a,screen:0x3c454c,h:.98})}
  })
+ tuckWing(P,H,fl,z0,z1)
  return P
 }
 
@@ -251,8 +142,8 @@ function airbus(){
 // From the main deck up to the crew's own passage behind the cockpit.
 function frontStairs(P,H){
  const foot=-27.1,n=14,rise=.2,go=.207,x0=.78,x1=1.78,low=-2.4,top=.4,rail=0x6b4a2e,xc=(x0+x1)/2,yAt=k=>low+rise*k,zAt=k=>foot-go*k
- P.as({name:'Front stairs'},()=>{for(let k=1;k<=n;k++){const y=yAt(k),z=zAt(k-.5);P.box(xc,y-.1,z,x1-x0,.2,go+.004,0x23324f,F.carpet);P.box(xc,y+.003,z+go/2-.02,x1-x0,.008,.022,0xffe2a8,F.glow);P.solid(x0,k<4?low:y-.75,z-go/2,x1,y,z+go/2);if(k%2)for(const x of [x0,x1])P.tube([x,y,z],[x,y+.92,z],.014,0xc9d0d4,F.metal,{n:5})}
-  for(const x of [x0,x1]){P.tube([x,yAt(1)+.92,zAt(.5)],[x,yAt(n)+.92,zAt(n-.5)],.028,rail,F.panel);P.sheet(1,1,(i,j)=>[x,j?(i?yAt(n)-.02:yAt(1)-.02):low,i?zAt(n):zAt(0)],0xd9d2c4,F.panel);P.solid(x-.03,low,zAt(n),x+.03,low+1,zAt(5));
+ P.as({name:'Front stairs'},()=>{staircase(P,{x0,x1,foot,dir:-1,go,rise,n,low,rail});for(let k=1;k<=n;k++){const y=yAt(k),z=zAt(k-.5);P.solid(x0,k<4?low:y-.75,z-go/2,x1,y,z+go/2)}
+  for(const x of [x0,x1]){P.sheet(1,1,(i,j)=>[x,j?(i?yAt(n)-.02:yAt(1)-.02):low,i?zAt(n):zAt(0)],0xd9d2c4,F.panel);P.solid(x-.03,low,zAt(n),x+.03,low+1,zAt(5));
    // Rails round the well upstairs, open at the landing
    for(let z=zAt(n)+.05;z<-27.8;z+=.36)P.tube([x+(x<xc?-.05:.05),top,z],[x+(x<xc?-.05:.05),top+.98,z],.014,0xc9d0d4,F.metal,{n:5});P.tube([x+(x<xc?-.05:.05),top+.98,zAt(n)+.05],[x+(x<xc?-.05:.05),top+.98,-27.8],.03,rail,F.panel);P.solid(x+(x<xc?-.09:.01),top-.2,zAt(n),x+(x<xc?-.01:.09),top+1,-27.8)
    P.sheet(1,1,(i,j)=>[x<xc?.74:1.82,j?top:.17,i?zAt(n):-27.8],0xc9c2b2,F.panel)}
@@ -273,7 +164,8 @@ function doubleDecker(){
   drawHull(P,H,z=>[[line(z)-.01,navy],[min(90,line(z)+3.2),0xc9d0d4],[90,white]],{cut:glazed(joints),steps:12,zs:[[-36.38,5],[-35.4,10],[-31.2,9],[-24,14],[14,16],[33,8],[36.4,0]]})
   const rows=[-2.4+1.12,.4+1.12],windows=[];for(let z=-27.6;z<18;z+=.8)windows.push(z);t.windows=windows
   const doors=[[-29.2,-2.4],[-15.4,-2.4],[2,-2.4],[18.6,-2.4],[-24.8,.4],[-6,.4],[13.4,.4]]
-  for(const s of [-1,1])for(const [r,y] of rows.entries())for(const z of windows)if(!doors.some(d=>abs(d[0]-z)<.75&&abs(d[1]+1.12-y)<.1))porthole(P,H,s,z,y,.14,.2)
+  const byDoor=(z,y)=>doors.some(d=>abs(d[0]-z)<.75&&abs(d[1]+1.12-y)<.1);t.rows=rows.map(y=>windows.filter(z=>!byDoor(z,y)))
+  for(const s of [-1,1])for(const [r,y] of rows.entries())for(const z of t.rows[r])porthole(P,H,s,z,y,.14,.2)
   doorSet(P,H,doors.map(([z,y])=>[z,y,1.08,1.98]));for(const z of [-20,9])outline(P,H,1,z-1.6,-4.05,z+1.6,-2.75,0x5d6c86,.026)
   sideText(P,H,'BRITISH AIRWAYS',-26.4,2.52,1.12,navy,{thick:.17,gap:.2});sideText(P,H,'G-XLEB',20.2,1.6,.62,0x2f3942,{thick:.14})
   P.face([...Array(14).keys()].map(k=>H.at(36.4,2*PI*k/14)),0x2a3036,F.metal)
@@ -295,16 +187,19 @@ function doubleDecker(){
  wayOut(P,H,{z:-29.2,w:1.08,y:-2.4,h:1.98,kind:'slide',c:u=>u<-2.25?0xc9d0d4:white,deep:.14})
  P.as({group:G.cabin,mat:2},()=>{
   const z0=-29.77,z1=18.79,ce=2.58,stair=[10,15,.67]
-  lining(P,H,{floor:-2.4,ceil:ce,z0,z1,windows:t.windows,wy:-1.28,ww:.15,wh:.21,carpet:0x1d2c49,mood:0x6f9dff,aisle:.52,roofHole:stair,shaft:[-29.77,-27.8,.74,1.82],inset:.14});lining(P,H,{floor:.4,ceil:2.44,z0:z0+2,z1,windows:t.windows,wy:1.52,ww:.15,wh:.21,carpet:0x23324f,mood:0xffb069,aisle:.52,hole:stair,inset:.14,binW:.8,wall:0xefece4,low:0xd8d2c4,binC:0xf4f1ea})
-  for(const [fl,h,c,a] of [[-2.4,ce,0xdfe3e2,z0],[.4,2.44,0xe9e3d6,z0+2]]){if(fl<0){wallAcross(P,H,fl,h,a,c,{inset:.14});P.box(0,fl+1,a+.045,.7,1.9,.03,0xb9a98a,F.panel)}else wallAcross(P,H,fl,h,a,c,{door:1.1,inset:.14});wallAcross(P,H,fl,h,z1,c,{inset:.14});for(const z of [-14.6,1.9])wallAcross(P,H,fl,h,z,c,{door:1.24,inset:.14});for(const s of [-1,1]){galley(P,H,s,fl,z1-.6,1.0);if(fl>0)lavatory(P,H,s,fl,a+.7,1.1);if(s<0||fl>0)galley(P,H,s,fl,a+1.85,1.0)}for(const z of [a+2.6,-14.5,2,z1-1.3])exitSign(P,0,fl+h-.16,z)}
+  lining(P,H,{floor:-2.4,ceil:ce,z0,z1,windows:t.rows[0],pitch:.8,rows:[...Array(37).keys()].map(k=>[-26.3+k*1.18,k+20]).filter(([z])=>z<16.9),wy:-1.28,ww:.137,wh:.196,carpet:0x1d2c49,mood:0x6f9dff,aisle:.52,clear:[[-1,z0+1.35,z0+2.35],[1,z1-1.1,z1],[-1,z1-1.1,z1]],roofHole:stair,shaft:[-29.77,-27.8,.74,1.82],inset:.14});lining(P,H,{floor:.4,ceil:2.44,z0:z0+2,z1,windows:t.rows[1],pitch:.8,clear:[1,-1].flatMap(s=>[[s,z0+2,z0+4.35],[s,z1-1.1,z1]]),rows:[...Array(27).keys()].map(k=>[-21.2+k*1.4,k+1]).filter(([z])=>z<16.6),wy:1.52,ww:.137,wh:.196,carpet:0x23324f,mood:0xffb069,aisle:.52,hole:stair,inset:.14,binW:.8,wall:0xefece4,low:0xd8d2c4,binC:0xf4f1ea})
+  for(const [fl,h,c,a] of [[-2.4,ce,0xdfe3e2,z0],[.4,2.44,0xe9e3d6,z0+2]]){if(fl<0){wallAcross(P,H,fl,h,a,c,{inset:.14});const q=facing(P,{z:a+.03,d:1});q.door(-.55,fl+1.0,.74,1.94,{c:0xb9a98a,fin:F.wood,latch:'knob',metal:0xc4a468});for(const e of [-1,1])q.box(-.55+e*.395,fl+1.0,.012,.04,2.0,.03,0x9ba5aa,F.metal);q.box(-.55,fl+2.0,.012,.83,.04,.03,0x9ba5aa,F.metal);q.pic(-.55,fl+1.6,.034,.24,.08,PIC.label);jumpSeat(q,-1.35,fl);jumpSeat(q,-1.88,fl);handset(q,-1.02+.0,fl+1.32);extinguisher(q,.08,fl+.8);rack(q,.38,fl+1.3,.3)}else{wallAcross(P,H,fl,h,a,c,{door:1.1,inset:.14});for(const s of [-1,1]){const q=facing(P,{x:s*1.25,z:a+.03,d:1});q.soft(0,fl+1.45,.02,.86,.56,.03,.01,0x3a2a1c,F.wood);q.pic(0,fl+1.45,.037,.78,.48,PIC.art)}}wallAcross(P,H,fl,h,z1,c,{inset:.14});{const q=facing(P,{z:z1-.03,d:-1});q.door(0,fl+1.0,.74,1.94,{c:tone(c,.92),latch:'knob'});for(const e of [-1,1]){q.box(e*.395,fl+1.0,.012,.04,2.0,.03,0x9ba5aa,F.metal);jumpSeat(q,e*.95,fl);jumpSeat(q,e*1.48,fl);(e<0?handset:extinguisher)(q,e*.6,fl+(e<0?1.3:.8))}q.box(0,fl+2.0,.012,.83,.04,.03,0x9ba5aa,F.metal);q.pic(0,fl+1.6,.032,.24,.08,PIC.label)}for(const z of [-14.6,1.9])wallAcross(P,H,fl,h,z,c,{door:1.24,inset:.14});for(const s of [-1,1]){galley(P,H,s,fl,z1-.6,1.0);if(fl>0)lavatory(P,H,s,fl,a+.7,1.1);if(s<0||fl>0)galley(P,H,s,fl,a+1.85,1.0)}for(const z of [a+2.6,-14.5,2,z1-1.3])exitSign(P,0,fl+h-.2,z+(z===-14.5||z===2?.05:0))}
   frontStairs(P,H)
   // A bar at the front of the upper deck, before the seats
-  P.as({name:'Upper deck bar'},()=>{for(const s of [-1,1]){P.solid(s*1.55,.4,-24.35,s*2.27,1.49,-22.25);P.soft(s*1.9,.4+.52,-23.3,.6,1.04,2,.08,0x5a3a26,F.panel,2);P.box(s*1.9,.4+1.07,-23.3,.74,.05,2.1,0x20242a,F.metal);P.box(s*1.58,.4+.25,-23.3,.02,.03,1.9,0xffb35a,F.glow);for(let k=0;k<4;k++){P.tube([s*1.2,.4,-24+k*.48],[s*1.2,.4+.62,-24+k*.48],.03,0xc4a468,F.metal);P.soft(s*1.2,.4+.68,-24+k*.48,.34,.1,.34,.04,0x7a2433,F.cloth)}for(let k=0;k<9;k++)P.tube([s*2.45,.4+1.1,-24.2+k*.22],[s*2.45,.4+1.36,-24.2+k*.22],.035,[0x3f7d4c,0xc98b34,0x9ed0e6,0x7b1f2b][k%4],F.glass,{n:6})}})
+  P.as({name:'Upper deck bar'},()=>{for(const s of [-1,1]){P.solid(s*1.55,.4,-24.35,s*2.27,1.49,-22.25);P.soft(s*1.9,.4+.52,-23.3,.6,1.04,2,.08,0x7a4c2e,F.wood,2);P.soft(s*1.88,.4+1.065,-23.3,.8,.05,2.16,.02,0x20242a,F.steel,2);P.box(s*1.592,.4+.1,-23.3,.02,.1,1.9,0xb08d4a,F.metal);P.tube([s*1.52,.4+.2,-24.2],[s*1.52,.4+.2,-22.4],.018,0xc4a468,F.metal);{const q=facing(P,{x:s*1.6,z:-23.3,s});for(let k=0;k<4;k++){const u=-.72+k*.48;q.box(u,.4+.6,.004,.42,.66,.006,0x2e1b10,F.wood);q.soft(u,.4+.6,.012,.38,.62,.016,.006,0x84553a,F.wood)}q.box(0,.4+1.0,.014,1.86,.016,.012,0xffb35a,F.glow)}
+   {const q=facing(P,{x:s*2.72,z:-23.3,s});P.solid(s*2.7,.4,-24.35,s*3.3,1.3,-22.25);for(let k=0;k<4;k++)q.door(-.75+k*.5,.4+.44,.48,.8,{c:0x7a4c2e,fin:F.wood,metal:0xc4a468});P.box(s*2.99,.4+.44,-23.3,.54,.84,2.04,0x5a3a26,F.wood);P.soft(s*2.97,.4+.875,-23.3,.6,.035,2.1,.012,0x20242a,F.steel,2);for(let k=0;k<6;k++)for(let r=0;r<2;r++)q.tube([-.82+k*.09,.4+.895,-.12-r*.12],[-.82+k*.09,.4+1.0,-.12-r*.12],.03,0xdfeef2,F.glass,{n:8,r2:.036});q.box(.1,.4+1.0,-.2,.3,.2,.24,0x3b444a,F.metal);q.pic(.1,.4+1.05,-.079,.26,.07,PIC.control)}
+   for(let k=0;k<4;k++){const z=-24+k*.48;P.tube([s*1.2,.4,z],[s*1.2,.42,z],.17,0xc4a468,F.metal,{n:14,r2:.15});P.tube([s*1.2,.42,z],[s*1.2,.4+.62,z],.028,0xc4a468,F.metal);P.tube([s*1.2,.4+.24,z],[s*1.2,.4+.255,z],.13,0xc4a468,F.metal,{n:12});P.tube([s*1.2,.4+.62,z],[s*1.2,.4+.68,z],.16,0x5a1a26,F.leather,{n:14,r2:.18});P.tube([s*1.2,.4+.68,z],[s*1.2,.4+.72,z],.18,0x7a2433,F.leather,{n:14,r2:.15})}for(let k=0;k<9;k++){const z=-22.95+k*.07,b=[0x3f7d4c,0xc98b34,0x9ed0e6,0x7b1f2b][k%4],x=s*(2.86+.1*(k%2));P.tube([x,1.29,z],[x,1.47,z],.03,b,F.glass,{n:8});P.tube([x,1.47,z],[x,1.52,z],.03,b,F.glass,{n:8,r2:.012,cap:false});P.tube([x,1.52,z],[x,1.57,z],.012,0xe8dcc0,F.panel,{n:6});P.box(x-s*.0295,1.38,z,.004,.07,.034,0xf0ead8,F.paint)}}})
   for(let row=0;row<52;row++){const z=-26.3+row*1.18;if(z>16.9)break;if(abs(z+14.6)<.75||abs(z-1.9)<.75)continue
    for(const s of [-1,1]){for(let j=0;j<4;j++)seat(P,s*(.84+j*.57),-2.4,z,{w:.48,c:j%2?0x1f3560:0x24406f,head:0xd9dfe6,shell:0xcfd5d8,trim:0x44546b})}}
   for(let row=0;row<34;row++){const z=-21.2+row*1.4;if(z>16.6)break;if(abs(z+14.6)<.85||abs(z-1.9)<.85)continue;for(const s of [-1,1])for(let j=0;j<3;j++){if(s>0&&j<2&&z>7.4&&z<18)continue;if(z>9.2&&z<15.9&&s<0&&j<1)continue;seat(P,s*(.95+j*.76),.4,z,{w:.62,c:0x3a2f3c,head:0xb99a63,shell:0x6a5442,trim:0x2c2a2c,screen:0x1d5c8c,h:1.02})}}
-  P.as({name:'Stairs'},()=>{for(let k=0;k<16;k++){const h=-2.4+(k+1)*.175,z=10+(k+.5)*.3125;P.box(0,h-.092,z,1.34,.184,.313,0x23324f,F.carpet);P.box(0,h+.002,z-.145,1.34,.01,.022,0xffe2a8,F.glow);for(const s of [-1,1])P.tube([s*.65,h,z],[s*.65,h+.95,z],.016,0xc9d0d4,F.metal,{n:5})}for(const s of [-1,1])P.tube([s*.65,-1.42,10],[s*.65,1.38,15],.03,0x6b4a2e,F.panel);for(const s of [-1,1]){P.box(s*.68,.4+.5,12.5,.03,1,5,0x8fb2c4,F.glass);P.box(s*.68,.4+1.02,12.5,.07,.05,5.1,0x6b4a2e,F.panel)}})
+  P.as({name:'Stairs'},()=>{staircase(P,{x0:-.67,x1:.67,foot:10,dir:1,go:.3125,rise:.175,n:16,low:-2.4});{const low=-2.4,line=z=>low+.175*(z-10)/.3125-.26,c=0xd9d2c4;for(const x of [-.7,.7]){const e=x<0?-1:1;P.sheet(8,1,(i,j)=>{const z=mix(10.5,14,i/8);return [x+e*.004,j?line(z):low,z]},c,F.panel);P.box(x+e*.006,low+.08,12.25,.012,.16,3.4,0x9aa4a9,F.metal);const q=facing(P,{x:x+e*.004,z:0,s:-e});for(const [z,h] of [[12.9,.93],[13.6,1.33]])q.door(-e*z,low+.2+h/2,.62,h,{c,latch:'knob'})}const q=facing(P,{z:14,d:1});q.box(0,low+.99,-.02,1.4,1.98,.04,c,F.panel);for(const u of [-.34,.34])q.door(u,low+1.02,.62,1.84,{c,latch:'knob',side:u<0?1:-1});q.pic(0,low+1.86,.03,.3,.09,PIC.label);P.solid(-.7,low,13.96,.7,low+1.98,14.03)}for(const s of [-1,1]){for(let k=0;k<4;k++){P.box(s*.74,.4+.52,10.62+k*1.25,.02,.8,1.17,0xb7cdd6,F.panel);for(const e of [-.6,.6])P.box(s*.74,.4+.5,10.62+k*1.25+e,.045,1,.03,0xc9d0d4,F.metal)}P.soft(s*.74,.4+1.02,12.5,.08,.055,5.1,.02,0x6b4a2e,F.wood,2)}})
  })
+ tuckWing(P,H,-2.4,-29.77,18.79)
  return P
 }
 
@@ -317,7 +212,7 @@ function concorde(){
  const joints=[[-23.3,90,-21.95,90],[-23.14,52,-21.82,64],[-22.62,24,-21.42,48],[-21.7,14,-21.05,35]]
  P.as({group:G.skin,mat:1,name:'Body'},()=>{
   drawHull(P,H,z=>[[-61,0xe3e7e9],[90,white]],{cut:glazed(joints),steps:13,zs:[[-30.85,8],[-25,8],[-21.4,8],[-16.5,14],[13,6],[17,12],[28.6,5],[30.85,0]]})
-  const windows=[];for(let z=-18.6;z<17;z+=.5)windows.push(z);t.windows=windows;for(const s of [-1,1])for(const z of windows)if(abs(z+2.2)>.55)porthole(P,H,s,z,.36,.075,.105)
+  const windows=[];for(let z=-18.6;z<17;z+=.5)if(abs(z+2.2)>.55)windows.push(z);t.windows=windows;for(const s of [-1,1])for(const z of windows)porthole(P,H,s,z,.36,.075,.105)
   doorSet(P,H,[[-19.7,-.8,.72,1.62],[-2.2,-.8,.72,1.62],[18.2,-.76,.72,1.6]]);sideText(P,H,'BRITISH AIRWAYS',-17.6,.68,.56,navy,{thick:.17,gap:.2});sideText(P,H,'G-BOAC',20,.56,.42,0x2f3942,{thick:.14})
   for(const s of [-1,1])patch(P,H,s,[[-25.15,-1.2],[-25.09,-1.2],[-25.09,-.02],[-25.15,-.02]],0x7c878d,F.metal,.008,1,6)
  })
@@ -354,11 +249,13 @@ function concorde(){
  bodyProbes(P,H,1.75);flightDeck(P,H,t.eye,joints,{stick:'yoke',half:.96,levers:4,roof:.60,room:{back:-20.3,low:-.77,high:1.23,way:.30}});forward(t,{near:-20.0,wide:.62,tall:1.56,z:-20.72})
  wayOut(P,H,{z:-19.7,w:.8,y:-.77,h:1.62,kind:'slide',deep:.07})
  const [fl,z0,,,,ce]=t.cabin,z1=t.cabinEnd+.15
- P.as({group:G.cabin,mat:2},()=>{lining(P,H,{floor:fl,ceil:ce,z0,z1,windows:t.windows,wy:.36,ww:.085,wh:.115,carpet:0x2d3a55,mood:0xffd9a0,aisle:.3,inset:.07,binW:.72,wall:0xefeeea,low:0xc9ced4});wallAcross(P,H,fl,ce,z0,0xe2e3df,{inset:.07,door:.6,skip:1})
+ P.as({group:G.cabin,mat:2},()=>{lining(P,H,{floor:fl,ceil:ce,z0,z1,windows:t.windows,rows:[...Array(30).keys()].map(k=>[-18.4+k*1.14,k+1]),wy:.36,ww:.073,wh:.102,carpet:0x2d3a55,mood:0xffd9a0,aisle:.3,inset:.07,binW:.72,flat:true,clear:[[1,z0,z0+1.19],[1,z1-.84,z1],[-1,z1-.84,z1]],wall:0xefeeea,low:0xc9ced4});wallAcross(P,H,fl,ce,z0,0xe2e3df,{inset:.07,door:.6,skip:1})
   // The famous speed readout
-  P.box(.63,fl+1.72,z0+.05,.56,.16,.03,0x101418,F.rubber);letters(P,(u,v)=>[.40+u,fl+1.68+v,z0+.07],'2-0',.08,0xffb21f,{fin:F.glow});letters(P,(u,v)=>[.62+u,fl+1.68+v,z0+.07],'MACH',.06,0xffb21f,{fin:F.glow})
+  P.box(-.62,fl+1.66,z0+.05,.5,.16,.03,0x101418,F.rubber);letters(P,(u,v)=>[-.835+u,fl+1.62+v,z0+.07],'2-0',.07,0xffb21f,{fin:F.glow});letters(P,(u,v)=>[-.65+u,fl+1.62+v,z0+.07],'MACH',.05,0xffb21f,{fin:F.glow})
   galley(P,H,1,fl,z0+.72,.9,{deep:.55});wallAcross(P,H,fl,ce,-2.2,0xe2e3df,{door:.72,inset:.07});wallAcross(P,H,fl,ce,z1,0xe2e3df,{inset:.07});galley(P,H,1,fl,z1-.45,.75,{deep:.55});lavatory(P,H,-1,fl,z1-.45,.75,{wide:.6});for(const z of [-18.9,-2.1,16.2])exitSign(P,0,fl+ce-.13+(z<-18?-.22:0),z)
-  for(let k=0;k<40;k++){const z=-18.4+k*1.14;if(z>15.8)break;if(abs(z+2.2)<.62)continue;for(const s of [-1,1])for(let i=0;i<2;i++)seat(P,s*(.54+i*.46),fl,z,{w:.4,c:0x23355c,head:0xe9e6da,shell:0x9fa9b4,trim:0x55606d,h:.94})}})
+  {const a=facing(P,{x:-.68,z:z0+.03,d:1});rack(a,0,fl+1.12,.26);const e=facing(P,{z:z1-.03,d:-1});jumpSeat(e,0,fl);handset(e,.36,fl+1.25);extinguisher(e,-.36,fl+.7)}
+  for(let k=0;k<40;k++){const z=-18.4+k*1.14;if(z>15.8)break;if(abs(z+2.2)<.62)continue;for(const s of [-1,1])for(let i=0;i<2;i++)seat(P,s*(.54+i*.46),fl,z,{w:.4,fin:F.leather,c:0x2b4070,head:0xe9e6da,shell:0x9fa9b4,trim:0x55606d,h:.94})}})
+ tuckWing(P,H,fl,z0,z1)
  return P
 }
 
@@ -387,15 +284,16 @@ function privateJet(){
  lamp(P,2,[-9.8,-.2,3.4],0xff3322,.05);lamp(P,3,[9.8,-.2,3.4],0x33ff77,.05);lamp(P,1,[0,4.62,11.45],0xffffff,.05);beacon(P,H,[[-1,90],[0,-90]],.06)
  bodyProbes(P,H,1.05);flightDeck(P,H,t.eye,joints,{stick:'yoke',half:.86,levers:2,roof:.42,room:{back:-6.58,low:-.78,high:1.08,way:.29}});forward(t,{near:-6.46,wide:.6,tall:1.54,z:-6.86})
  wayOut(P,H,{z:-6.12,w:.82,y:-.78,h:1.66,kind:'steps',deep:.07,inner:0xe7dcc6,c:u=>u<-.72?0x1a2433:u<-.66?gold:white})
- const [fl,z0,,,,ce]=t.cabin,z1=t.cabinEnd+.12,cream=0xe7dcc6,wood=0x5e3a22
- P.as({group:G.cabin,mat:2},()=>{lining(P,H,{floor:fl,ceil:ce,z0,z1,windows:t.windows,wy:.3,ww:.31,wh:.225,carpet:0xb9ab93,low:0xe3d8c3,wall:0xf3eee2,bins:false,aisle:.27,inset:.07,glow:0xffe6ba,edge:0xffdf9e});wallAcross(P,H,fl,ce,z0,wood,{inset:.07,door:.58,skip:1});wallAcross(P,H,fl,ce,-5.45,wood,{inset:.07,door:.68});wallAcross(P,H,fl,ce,z1,wood,{inset:.07})
-  galley(P,H,1,fl,-6.05,.95,{deep:.5,h:1.7,c:wood});
+ const [fl,z0,,,,ce]=t.cabin,z1=t.cabinEnd+.12,cream=0xe2d3b6,wood=0x8a5a36
+ P.as({group:G.cabin,mat:2},()=>{lining(P,H,{floor:fl,ceil:ce,z0,z1,windows:t.windows,wy:.3,ww:.293,wh:.21,carpet:0xb9ab93,low:0xe3d8c3,wall:0xf3eee2,bins:false,aisle:.27,inset:.07,glow:0xffe6ba,edge:0xffdf9e});wallAcross(P,H,fl,ce,z0,wood,{fin:F.wood,inset:.07,door:.58,skip:1});wallAcross(P,H,fl,ce,-5.45,wood,{fin:F.wood,inset:.07,door:.68});wallAcross(P,H,fl,ce,z1,wood,{fin:F.wood,inset:.07});{for(const s of [-1,1]){const q=facing(P,{x:s*.66,z:-5.42,d:1});q.soft(0,fl+1.2,.02,.34,.42,.024,.008,gold,F.metal);q.pic(0,fl+1.2,.033,.29,.37,PIC.art)}const e=facing(P,{z:z1-.03,d:-1});e.soft(.26,fl+1.2,.02,.6,.44,.024,.008,gold,F.metal);e.pic(.26,fl+1.2,.033,.54,.38,PIC.art);rack(e,.26,fl+.6,.34)}
+  galley(P,H,1,fl,-6.05,.95,{deep:.5,h:1.7,c:wood,fin:F.wood,smart:true});
   // Four pairs of armchairs over polished tables, then a sofa facing a sideboard and screen
-  for(const z of [-4.3,-1.95])for(const s of [-1,1]){for(const turn of [1,-1])seat(P,s*.72,fl,z+turn*.62+.05,{w:.54,c:cream,head:0xf4ecdb,shell:0xd9ccb2,trim:wood,arm:wood,turn,screen:0x1b2226,h:.98});P.as({name:'Table'},()=>{P.soft(s*.76,fl+.68,z,.54,.035,.52,.015,wood,F.panel);P.tube([s*.82,fl,z],[s*.82,fl+.67,z],.04,gold,F.metal);P.tube([s*.68,fl+.7,z-.1],[s*.68,fl+.8,z-.1],.028,0xcfe4ec,F.glass);P.box(s*.8,fl+.705,z+.1,.2,.012,.14,0xf4f4f0,F.paint)})}
+  for(const z of [-4.3,-1.95])for(const s of [-1,1]){for(const turn of [1,-1])seat(P,s*.72,fl,z+turn*.62+.05,{w:.54,c:cream,head:0xf4ecdb,shell:0xcdbd9c,trim:0x6b4426,arm:0x6b4426,fin:F.leather,turn,screen:0x1b2226,h:.98});P.as({name:'Table'},()=>{P.soft(s*.76,fl+.68,z,.54,.035,.52,.015,wood,F.wood,1);P.box(s*.76,fl+.6985,z,.44,.002,.42,0x3a2415,F.wood);P.box(s*.76,fl+.6995,z,.425,.002,.405,0x9a6a42,F.wood);P.tube([s*.82,fl+.02,z],[s*.82,fl+.67,z],.034,gold,F.metal);P.tube([s*.82,fl,z],[s*.82,fl+.02,z],.13,gold,F.metal,{n:14,r2:.11});P.tube([s*.82,fl+.63,z],[s*.82,fl+.665,z],.05,gold,F.metal,{n:12,r2:.1});P.tube([s*.68,fl+.7,z-.1],[s*.68,fl+.8,z-.1],.028,0xcfe4ec,F.glass);P.box(s*.8,fl+.705,z+.1,.2,.008,.27,0x2a2622,F.paint);{const y=fl+.7095,e=s;P.t;const q=[[s*.8-.1*e,y,z+.1+.13*e],[s*.8-.1*e,y,z+.1-.13*e],[s*.8+.1*e,y,z+.1-.13*e],[s*.8+.1*e,y,z+.1+.13*e]];picture(P,q,PIC.cover+(s>0?3:6))}})}
   P.solid(-1.2,fl,.2,-.46,fl+.46,2.5);P.solid(-1.2,fl,.2,-.92,fl+.94,2.5);P.solid(.6,fl,.25,1.2,fl+.75,2.45);for(const z of [-4.3,-1.95])for(const s of [-1,1])P.solid(s*.5,fl+.6,z-.26,s*1.03,fl+.7,z+.26)
-  P.as({name:'Sofa'},()=>{P.soft(-.76,fl+.3,1.35,.6,.34,2.3,.08,cream,F.cloth,2);P.soft(-1.0,fl+.66,1.35,.17,.56,2.3,.07,cream,F.cloth,2);for(const z of [.2,2.5])P.soft(-.76,fl+.45,z,.6,.42,.16,.06,cream,F.cloth);for(const [z,c] of [[.45,0x1a2433],[2.2,gold]])P.soft(-.86,fl+.6,z,.14,.32,.32,.06,c,F.cloth)})
-  P.as({name:'Sideboard'},()=>{P.soft(.82,fl+.36,1.35,.42,.72,2.2,.03,wood,F.panel,2);P.box(.8,fl+.735,1.35,.46,.025,2.26,0x2a2622,F.metal);for(let k=0;k<3;k++)P.box(.605,fl+.4,.65+k*.7,.012,.03,.18,gold,F.metal);P.box(.98,fl+1.22,1.35,.03,.52,.95,0x0b0f12,F.rubber);P.box(.963,fl+1.22,1.35,.006,.46,.87,0x215f8e,F.screen);for(let k=0;k<4;k++)P.tube([.82,fl+.75,2.0+k*.1],[.82,fl+.98-.03*(k%2),2.0+k*.1],.03,[0x9c6a22,0xd7e6ea,0x3b6b45,0x7b1f2b][k],F.glass,{n:7})})
-  lavatory(P,H,1,fl,3.2,.95,{wide:.62,h:1.75,c:wood});for(const z of [-5.35,3.85])exitSign(P,0,fl+ce-.12,z)})
+  P.as({name:'Sofa'},()=>{P.box(-.78,fl+.08,1.35,.52,.16,2.24,0x6b4426,F.wood);P.soft(-.77,fl+.22,1.35,.58,.14,2.3,.04,tone(cream,.9),F.leather,2);for(let k=0;k<3;k++){const z=.62+k*.73;P.soft(-.745,fl+.375,z,.55,.17,.715,.055,cream,F.leather,2);P.soft(-1.0,fl+.67,z,.17,.5,.705,.06,cream,F.leather,2);for(const e of [-.2,.2])P.tube([-.918,fl+.7,z+e],[-.911,fl+.7,z+e],.012,tone(cream,.7),F.leather,{n:6})}for(const z of [.2,2.5])P.soft(-.76,fl+.42,z,.6,.46,.16,.06,cream,F.leather);for(const [z,c] of [[.45,0x1a2433],[2.2,gold]])P.soft(-.86,fl+.6,z,.14,.32,.32,.06,c,F.cloth)})
+  P.as({name:'Sideboard'},()=>{P.box(.82,fl+.36,1.35,.42,.72,2.2,wood,F.wood);P.soft(.8,fl+.735,1.35,.48,.03,2.28,.012,0x2a2622,F.steel,2);{const q=facing(P,{x:.61,z:1.35,s:1});for(let k=0;k<3;k++){const u=(k-1)*.73;if(k===1){for(let r=0;r<3;r++)q.door(u,fl+.18+r*.21,.72,.2,{c:wood,fin:F.wood,latch:'bar',at:.12,metal:gold})}else q.door(u,fl+.39,.72,.62,{c:wood,fin:F.wood,latch:'bar',metal:gold})}q.box(0,fl+.04,.0,2.16,.08,.012,0x2a1a10,F.wood)}P.soft(.985,fl+1.22,1.35,.035,.58,1.02,.012,0x0b0f12,F.rubber,1);facing(P,{x:.964,z:1.35,s:1}).pic(0,fl+1.22,.0,.95,.52,PIC.map);for(let k=0;k<4;k++)P.tube([.82,fl+.75,2.0+k*.1],[.82,fl+.98-.03*(k%2),2.0+k*.1],.03,[0x9c6a22,0xd7e6ea,0x3b6b45,0x7b1f2b][k],F.glass,{n:7})})
+  lavatory(P,H,1,fl,3.2,.95,{wide:.62,h:1.75,c:wood,fin:F.wood,ends:[1,0]});for(const z of [-5.35,3.85])exitSign(P,0,fl+ce-.12,z)})
+ tuckWing(P,H,fl,z0,z1)
  return P
 }
 
@@ -456,17 +354,19 @@ function lightning(){
    for(let z=z0+.35;z<z1;z+=.62)for(const s of [-1,1])if(!(s<0&&z>-2.6&&z<-1.7)){const n=8;for(let i=0;i<n;i++){const a=mix(fl,.72,i/n),b=mix(fl,.72,(i+1)/n);P.tube([s*(wall(z,a)-.012),a,z],[s*(wall(z,b)-.012),b,z],.028,0x6d767d,F.metal,{n:6,cap:false})}}
    for(const s of [-1,1]){P.sheet(8,1,(i,j)=>{const v=mix(z0+.1,z1-.1,i/8);return [s*(wall(v,.64)-.02-j*.03),.62+j*.02,v]},0xffe6bd,F.glow);P.tube([s*.4,.86,z0+.2],[s*.4,.8,z1-.2],.018,0xffc83d,F.metal,{n:6});for(let z=z0+.2;z<z1-.1;z+=.5)P.box(s*.3,fl+.005,z,.03,.008,.22,0x7fd4ff,F.glow)}
    P.tube([.62,.66,z0+.05],[.62,.62,z1-.05],.03,0xb06a3a,F.metal,{n:7});P.tube([.7,.6,z0+.05],[.7,.56,z1-.05],.022,0x394147,F.rubber,{n:6})})
+  // Behind the seat the canopy ends against a wall that stands on the cabin roof
+  P.sheet(1,16,(i,j)=>{const p=C.at(-2.24,(4+172*j/16)*PI/180,.0),q=H.at(-2.24,(4+172*j/16)*PI/180,.0),o=p[1]>q[1]?p:q;return [i?o[0]:clamp(o[0],-.46,.46),i?max(.9,o[1]):.98,-2.24]},0x4d555b,F.panel);P.box(0,1.16,-2.26,.3,.14,.03,0x59636a,F.vents)
   // The way through to the seat, and the instruments at the back
   P.as({name:'Bulkheads'},()=>{for(const [z,d] of [[z0,1],[z1,-1]]){const U=[-.78,-.5,0,.3,.55,.7,.78,1.0];for(const s of [-1,1])for(let k=0;k<U.length-1;k++)P.sheet(1,1,(i,j)=>[s*(i?wall(z,U[k+j]):(d>0?.3:0)),U[k+j],z+d*.01],0x747d84,F.panel)}
    P.box(.36,.0,z0+.05,.09,1.3,.05,0x5b646a,F.metal);P.box(-.36,.0,z0+.05,.09,1.3,.05,0x5b646a,F.metal);for(const [y,z] of [[-.545,-2.34],[-.31,-2.51]]){P.box(0,(y-.78)/2,(z0+z)/2-.01,.58,y+.78,z-z0+.02,0x4d555b,F.metal);P.box(0,y+.003,z-.02,.58,.008,.03,0xffc83d,F.glow);P.solid(-.3,-.78,z0-.05,.3,y,z)}P.sheet(1,1,(i,j)=>[i?.3:-.3,j?-.08:-.32,z0+.005],0x4d555b,F.metal);P.solid(-1.4,-.78,z0-.05,-.3,1.5,z0+.03);P.solid(.3,-.78,z0-.05,1.4,1.5,z0+.03);P.tube([-.27,.93,z0+.06],[.27,.93,z0+.06],.045,0x4c5a3a,F.cloth,{n:8});for(const s of [-1,1])P.solid(s*.5,-.08,-4.7,s*1.6,1.9,z0);P.solid(-1,1.36,-4.7,1,1.9,z0);P.solid(-1.4,1.02,z0-.02,1.4,1.5,z1)
-   P.box(0,-.2,z1-.14,1.3,1.1,.24,0x4a535a,F.panel);for(const [x,y,w,h,c] of [[-.36,.1,.5,.34,0x123b2a],[.3,.1,.56,.34,0x10314f],[-.36,-.3,.5,.26,0x3a2712],[.3,-.3,.56,.26,0x14181c]]){P.box(x,y,z1-.27,w+.04,h+.04,.02,0x111518,F.rubber);P.box(x,y,z1-.283,w,h,.006,c,F.screen);for(let k=0;k<5;k++)P.box(x-w*.18+.03*(k%3),y+h*.32-k*h*.16,z1-.288,w*(.5-.06*(k%3)),.012,.002,[0x6ff0a8,0x7fd4ff,0xffc46a,0xff7a66][(k+round(x*9)&3)],F.glow)}
+   P.box(0,-.2,z1-.14,1.3,1.1,.24,0x4a535a,F.panel);for(const [x,y,w,h,c] of [[-.36,.1,.5,.34,0x123b2a],[.3,.1,.56,.34,0x10314f],[-.36,-.3,.5,.26,0x3a2712],[.3,-.3,.56,.26,0x14181c]]){P.box(x,y,z1-.27,w+.04,h+.04,.02,0x111518,F.rubber);facing(P,{x,z:z1-.2815,d:-1}).pic(0,y,0,w,h,y>0?(x<0?PIC.route:PIC.map):x<0?PIC.engines:PIC.systems)}
    for(let k=0;k<12;k++)P.box(-.55+k*.1,-.52,z1-.27,.05,.04,.03,k%4?0x2a3238:0xff9a3c,k%4?F.panel:F.glow);P.box(0,-.62,z1-.34,1.24,.04,.34,0x6d767d,F.metal)})
-  seat(P,.68,fl,-1.72,{w:.44,c:0x3c4a3a,head:0x55654f,shell:0x6d767d,trim:0x2e353a,h:.86});seat(P,.68,fl,-.72,{w:.44,c:0x3c4a3a,head:0x55654f,shell:0x6d767d,trim:0x2e353a,h:.86});seat(P,-.68,fl,-.72,{w:.44,c:0x3c4a3a,head:0x55654f,shell:0x6d767d,trim:0x2e353a,h:.86})
+  seat(P,.68,fl,-1.72,{w:.44,c:0x3c4a3a,head:0x55654f,shell:0x6d767d,trim:0x2e353a,h:.86,table:false});seat(P,.68,fl,-.72,{w:.44,c:0x3c4a3a,head:0x55654f,shell:0x6d767d,trim:0x2e353a,h:.86,table:false});seat(P,-.68,fl,-.72,{w:.44,c:0x3c4a3a,head:0x55654f,shell:0x6d767d,trim:0x2e353a,h:.86,table:false})
   // Parachutes, helmets, a first aid box and strapped crates
   P.as({name:'Kit'},()=>{for(const s of [-1,1]){P.soft(s*.74,fl+.24,.22,.42,.46,.62,.03,s<0?0x4c5a3a:0x59626a,F.panel,2);for(const e of [-.2,.2])P.box(s*.74,fl+.24,.22+e,.44,.48,.035,0x20262b,F.rubber);P.box(s*.526,fl+.3,.22,.01,.1,.2,0xe7e3d2,F.paint)}
    for(let k=0;k<2;k++){const z=.06+k*.32;P.soft(-.78,fl+.62,z,.3,.27,.24,.07,0x394a31,F.cloth);P.box(-.62,fl+.62,z,.012,.2,.05,0xd9832e,F.cloth)}
-   for(let k=0;k<2;k++){const o=[.76,fl+.6,.06+k*.32];P.turned(o,'z',[[-.13,.02],[-.11,.08],[-.05,.125],[.04,.13],[.1,.1],[.13,.03]],0xd4d8d6,F.paint,14);P.box(o[0]-.1,o[1]-.01,o[2]-.02,.06,.09,.15,0x1c2126,F.glass)}
-   P.soft(-1.02,.12,.2,.1,.28,.34,.02,0xf2f3f0,F.panel);P.box(-.965,.12,.2,.012,.16,.05,0xd21f2b,F.paint);P.box(-.965,.12,.2,.012,.05,.16,0xd21f2b,F.paint);P.tube([1.0,-.05,-1.25],[1.0,.3,-1.25],.055,0xc8202c,F.paint,{n:10});P.box(1.0,.34,-1.25,.05,.06,.05,0x20262b,F.metal)
+   for(let k=0;k<2;k++){const o=[.76,fl+.6,.06+k*.32];P.turned(o,'z',[[-.135,.05,0x59636a,F.panel],[-.125,.1],[-.06,.13],[.0,.135],[.05,.13],[.1,.1],[.13,.03]],0x59636a,F.panel,16);P.soft(o[0],o[1]+.035,o[2]-.06,.2,.12,.17,.05,0x1a1f24,F.glass);P.box(o[0],o[1]+.132,o[2]+.02,.03,.014,.2,0xd9832e,F.panel);for(const e of [-1,1])P.tube([o[0]+e*.12,o[1]-.02,o[2]],[o[0]+e*.145,o[1]-.02,o[2]],.045,0x20262b,F.rubber,{n:10});P.soft(o[0],o[1]-.07,o[2]-.13,.13,.1,.09,.035,0x2f363b,F.rubber);let a=[o[0],o[1]-.09,o[2]-.17];for(let m=1;m<=6;m++){const b=[o[0]-.03*m,o[1]-.09-.012*m*(7-m)*.3,o[2]-.17+.012*m];P.tube(a,b,.016,0x3a4248,F.rubber,{n:6,cap:false});a=b}}
+   P.soft(-1.02,.12,.2,.1,.28,.34,.02,0xf2f3f0,F.panel);P.box(-.965,.12,.2,.012,.16,.05,0xd21f2b,F.paint);P.box(-.965,.12,.2,.012,.05,.16,0xd21f2b,F.paint);extinguisher(facing(P,{x:1.06,z:-1.25,s:1}),0,.12)
    for(let k=0;k<3;k++)P.tube([-.95,.5,-.5+k*.2],[-.93,.22,-.5+k*.2],.012,0xffc83d,F.cloth,{n:5})})
  })
  return P
@@ -476,6 +376,16 @@ function missile(P,p,l,r,span){P.turned(p,'z',[[0,.004,0x2b3035,F.glass],[l*.03,
 
 export const makers=[privateJet,airbus,lightning,concorde,doubleDecker]
 export const planeNames={1:'Gulfstream',2:'Airbus A320',5:'F-35 Lightning',6:'Concorde',7:'Airbus A380'}
+// The parts of a plane as Studio lists them, in order and with nothing left out:
+// what was made between two named parts gets a name as well.
+function everyPart(P,nv){
+ const all=[],inside=P.names.findIndex(n=>n.name==='Door'),from=inside<0?Infinity:P.names[inside].v;let at=0
+ for(const n of [...P.names.filter(n=>n.verts).sort((a,b)=>a.v-b.v),{v:nv,end:true}]){
+  if(n.v>at)all.push({name:at>=from?'Cabin fittings':/engine|fan/i.test(all.at(-1)?.name??'')?'Pylon':n.name==='Beacon'?'Lights':'Fittings',v:at,verts:n.v-at})
+  if(n.end)break;all.push(n);at=max(at,n.v+n.verts)
+ }
+ return all
+}
 // The file the engine reads: for each of its eight places a plane or nothing.
 export function packPlanes(list=makers.map(f=>f())){
  const out=[],u=(...a)=>out.push(Buffer.from(Uint32Array.from(a).buffer)),fl=(...a)=>out.push(Buffer.from(Float32Array.from(a).buffer)),word=(s,n)=>{const b=Buffer.alloc(n);b.write(s,0,n-1,'latin1');out.push(b)},where=[]
@@ -491,6 +401,7 @@ export function packPlanes(list=makers.map(f=>f())){
   const at=out.reduce((a,b)=>a+b.length,0),v=Buffer.alloc(nv*32),f=new Float32Array(v.buffer,v.byteOffset,nv*8),q=new Uint32Array(v.buffer,v.byteOffset,nv*8)
   for(let i=0;i<nv;i++){for(let k=0;k<3;k++){f[i*8+k]=P.v[i*3+k];f[i*8+3+k]=P.n[i*3+k]}q[i*8+6]=P.c[i];q[i*8+7]=P.tag[i]}out.push(v);for(const l of L)out.push(Buffer.from(Uint32Array.from(l).buffer))
   const seats=P.names.filter(n=>n.name==='Passenger seat'),size=seats[0]?.count??0;if(seats.some(s=>s.count!==size))throw Error('Seats of '+t.name+' differ');if(seats.length>640)throw Error('Too many seats in '+t.name)
-  u(L[3].length,size,seats.length,...seats.map(s=>s.start));u(P.solids.length);for(const q of P.solids)fl(...q);fl(...(t.forward??Array(12).fill(0)));u(...(t.seatCut??[0,0]));where.push({slot,name:t.name,at,nv,ni,tris:ni/3,bones:P.bones.length,probes:P.probes.length,seats:seats.length,names:P.names})}
+  u(L[3].length,size,seats.length,...seats.map(s=>s.start));u(P.solids.length);for(const q of P.solids)fl(...q);fl(...(t.forward??Array(12).fill(0)));u(...(t.seatCut??[0,0]));{const k=P.lockers??[];if(k.length>240)throw Error('Too many lockers in '+t.name);u(k.length);for(const q of k)fl(...q)}where.push({slot,name:t.name,at,nv,ni,tris:ni/3,bones:P.bones.length,probes:P.probes.length,seats:seats.length,names:everyPart(P,nv)})}
+ out.push(packThings())
  return {data:Buffer.concat(out),where}
 }

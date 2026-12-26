@@ -196,6 +196,7 @@ static bool take(int who,int best){
  watching=passengerCar=false;plane=kept;plane.livery=0;return true;
 }
 #include "plane_board.inc"
+#include "wreck_ways.inc"
 void launch(int who,int model,bool alongside){launch06(who,model,alongside);}
 void spawn(int index){launch(0,index);}
 void followService(int who,int model,int service){
@@ -218,6 +219,7 @@ int findTraffic(){
 }
 #include "hull_pieces.inc"
 #include "flight_harm.inc"
+#include "wing_life.inc"
 constexpr U liveries[]={0xffac2e,0x08c9da,0xea2822,0x55b6bd,0x8c49c6,0x62ad52};
 // Collect once per view. The mesh pass uploads a separate skin palette
 // for each visible body. The camera's own instruments are always last.
@@ -238,6 +240,7 @@ void renderAircraft(bool shadow){
   renderSingle(shadow);
  }
  HullSkin::draw(shadow,liveries);
+ if(!shadow)drawThings();
  Enable(CULL);BindVertexArray(boxVao);BindBufferBase(UBO,2,0);pending=-1;
 }
 static bool closeTo(State& a,V p,float r){

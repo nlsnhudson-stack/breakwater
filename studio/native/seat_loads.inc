@@ -17,8 +17,9 @@ static Attitude together(const Attitude& a,const Attitude& b){return {a.rotate(b
 Debris fittingBody(const State& a,int i){
  Debris b=a.fittings[i].body;if(b.away!=inCabin)return b;const auto q=a.orient();const auto o=together(q,b.orient());b.p=a.p+q.rotate(b.p);b.v=a.v+q.rotate(b.v);turned(b,o);return b;
 }
+static int kept_=0; // room left for the ones somebody will want out of the way
 static Fitting* spare(State& a,U item,U part){
- if(a.looseCount>=seatCap[a.model])return nullptr;int slot=a.looseCount++;while(slot&&(a.fittings[slot-1].item>item||(a.fittings[slot-1].item==item&&a.fittings[slot-1].part>part))){a.fittings[slot]=a.fittings[slot-1];--slot;}
+ if(a.looseCount>=seatCap[a.model]-kept_)return nullptr;int slot=a.looseCount++;while(slot&&(a.fittings[slot-1].item>item||(a.fittings[slot-1].item==item&&a.fittings[slot-1].part>part))){a.fittings[slot]=a.fittings[slot-1];--slot;}
  auto& f=a.fittings[slot];f={};f.item=item;f.part=part;return &f;
 }
 // Off its mountings, at this speed through the cabin.
@@ -32,7 +33,7 @@ static bool strainSeat(State& a,int item,float by,V along){auto& w=wearOf(a);if(
 static void loosenSeat(V point,V velocity){
  auto& a=currentAir();float distance=64;int item=-1;for(U i=0;i<chairs[a.model].n;i++){const V d=centreOfSeat[a.model][i]-point;const float l=dot(d,d);if(l<distance&&CabinKit06::mounted(a,i)){distance=l;item=int(i);}}
  V from=a.v;if(a.impactTick&&a.age-a.impactTick<16)from+=(a.impactV-a.v)*clamp(.5f-.04f*float(a.age-a.impactTick),0,.5f);const V way=a.orient().inverse(velocity-a.v);(void)from;
- seatComesOff(a,item,norm(way+V{0,.2f,0})*mn(len(way)*.6f,11.f));
+ kept_=mapMode&&!single[a.model]?10:0;seatComesOff(a,item,norm(way+V{0,.2f,0})*mn(len(way)*.6f,11.f));kept_=0;
 }
 // A blast in the cabin: near enough it takes them off, further away it only weakens them.
 static void blastSeats(State& a,V p,V half){
@@ -85,6 +86,6 @@ static void tendSeats(State& a,float dt){
  for(int j=0;j<a.looseCount;j++){auto& f=a.fittings[j];if(f.body.away==inCabin){if(a.snapped&&f.body.p.z>a.seam+.3f&&f.body.pivot.z>a.seam)f.body.v.z+=dt*4;tumbleInside(a,j,felt,dt);}else tumbleChair(f.body,dt);}
  if(!near_)return;
  // A stop hard enough tears rows of them up, not all at once and not the same ones every time.
- const float hard=len(felt)/9.81f;if(hard>13&&a.looseCount<seatCap[a.model]-4){int freed_=0;const V way=-felt/mx(.1f,len(felt));for(U i=0;i<chairs[a.model].n&&freed_<4;i++){const float n=Phys::noise(i*97u+U(a.livery)*31u+11u),row=Phys::noise(U(int(centreOfSeat[a.model][i].z*1.3f)+200)*53u);if(n*.5f+row*.5f<.30f)continue;if(strainSeat(a,int(i),mn(.5f,(hard-13)*.007f)*(.4f+1.1f*row*n),way*mn(9.f,hard*.22f)))++freed_;}}
+ const float hard=len(felt)/9.81f;if(hard>13&&a.looseCount<seatCap[a.model]-14){int freed_=0;const V way=-felt/mx(.1f,len(felt));for(U i=0;i<chairs[a.model].n&&freed_<4;i++){const float n=Phys::noise(i*97u+U(a.livery)*31u+11u),row=Phys::noise(U(int(centreOfSeat[a.model][i].z*1.3f)+200)*53u);if(n*.5f+row*.5f<.30f)continue;if(strainSeat(a,int(i),mn(.5f,(hard-13)*.007f)*(.4f+1.1f*row*n),way*mn(9.f,hard*.22f)))++freed_;}}
  if(open&&(a.age&3)==0)if(const CabinAir* k=airOf(a);k&&(k->left>.05f||len(a.v)>60))for(U i=0;i<chairs[a.model].n;i++){const V c=centreOfSeat[a.model][i];bool by=false;for(int g=0;g<k->n&&!by;g++)by=ab(k->gate[g].z-c.z)<1.6f+.4f*k->size[g];if(!by)continue;const V p=airPull(a,c);const float l=len(p);if(l>24)strainSeat(a,int(i),(l-24)*.0035f,p*.10f);}
 }

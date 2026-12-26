@@ -66,11 +66,11 @@ static void seatPanic(Stance& k,float t,U seed,float fear,float bump){
  for(int j=0;j<2;j++){reach(g,j,{.20f,1.045f,.235f},.55f,1.3f,1.0f);g.shrug[j]=.18f;}g.lean=-.06f; // both arm rests
  k=mix(k,g,f);if(wild<=0){feel(k,fear>.3f?Scared:Curious,t,seed,ramp(.05f,.3f,fear));return;}
  g=k;const float q=a*9.5f;
- if(way==0||way==1||way==6)for(int j=0;j<2;j++){const float u=q*(1+.12f*j)+j*2.1f;reach(g,j,{.16f+.14f*sinf(u*.8f),1.70f+.12f*sinf(u),.25f+.15f*cosf(u*1.15f)},.95f,.7f*sinf(u*.9f),.05f);g.shrug[j]=.25f;g.lean=-.05f+.08f*sinf(q*.4f);}  // flailing
+ if(way==0||way==1||way==6)for(int j=0;j<2;j++){const float u=q*(1+.12f*j)+j*2.1f;reach(g,j,{.13f+.09f*sinf(u*.8f),1.70f+.12f*sinf(u),.25f+.15f*cosf(u*1.15f)},.95f,.7f*sinf(u*.9f),.05f);g.shrug[j]=.25f;g.lean=-.05f+.08f*sinf(q*.4f);}  // flailing
  else if(way==2||way==7){for(int j=0;j<2;j++)reach(g,j,{.130f,1.700f,.095f},.5f,.4f,.7f);g.lean=.95f;g.nod=.55f;}                                 // braced, head down
  else if(way==3){for(int j=0;j<2;j++)reach(g,j,{.070f,1.690f,.165f},.95f,.3f,.45f);g.nod=-.10f;g.lean=.10f*sinf(q*.35f);}                       // hands on the head
  else if(way==4){for(int j=0;j<2;j++){reach(g,j,{.235f,1.395f,.012f},.5f,.1f,.15f);}g.nod=.22f;g.above=.8f;g.lean=.05f*sinf(a*3);}               // praying
- else{reach(g,1,{.10f,1.50f,.34f},.9f,.3f,.2f);reach(g,0,{.36f,1.52f+.08f*sinf(q),.22f},.7f,.6f*sinf(q),.05f);g.yaw=.8f*(seed&16?1:-1);}        // clinging to whoever is next door
+ else{reach(g,1,{.10f,1.50f,.34f},.9f,.3f,.2f);reach(g,0,{.29f,1.52f+.08f*sinf(q),.24f},.7f,.6f*sinf(q),.05f);g.yaw=.8f*(seed&16?1:-1);}        // clinging to whoever is next door
  k=mix(k,g,wild);feel(k,way==4&&fear<.9f?Sad:Scared,t,seed);if(way==2||way==7)k.lids=wild;
  k.sway+=bump*.10f*sinf(a*21);k.lean+=bump*.10f*sinf(a*17+1);k.nod+=bump*.12f*sinf(a*19+2);
 }

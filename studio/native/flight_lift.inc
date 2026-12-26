@@ -28,6 +28,7 @@ static float breachLoad06(const State& a){
 }
 struct Shake {float yaw,pitch,roll,bias;};
 static Shake shaken(const State& a,float pace);
+static void bump(State& a,float dt);
 static void airborne(State& a,const Spec& s,float dt){
  float v=len(a.v),cruise=speed(a.model),rate=s.rate;
  auto& lw=a.spar[2];auto& rw=a.spar[3];
@@ -117,4 +118,5 @@ static void airborne(State& a,const Spec& s,float dt){
  a.sink=approach(a.sink,descent,1-powf(2.71828183f,-dt*1.18f));
  a.v+=(f*v-V{0,a.sink,0}-a.v)*(1-powf(2.71828183f,-dt*6.42f*rate));
  if(a.sink<.01f)a.v=norm(a.v)*v;
+ if(mapMode)bump(a,dt);
 }

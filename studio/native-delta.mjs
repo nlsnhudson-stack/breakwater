@@ -59,12 +59,19 @@ export function rigData(doc){
  if(!Number.isInteger(slot)||slot<0||slot>=48)throw Error('Unknown rig')
  check(doc)
  const road=slot>=20,pack=slot>=12&&!road?packAir(doc,'vertices'):packFleet(road?painted(doc):doc).out,stride=slot<8||road?60:32
- return {slot:road?0:slot,stride,pack,n:pack.length/stride,floor:bounds(doc.blocks).lo[1]}
+ // A vehicle with shaped corners: 60 bytes a block, then 76 more for each, their
+ // number and a mark. The preview takes the two halves of a block together.
+ const m=pack.length-8,n=road&&m>0&&pack.readUInt32LE(m+4)===0x444e4542?pack.readUInt32LE(m):0,floor=bounds(doc.blocks).lo[1]
+ if(n&&m===n*136){
+ const both=Buffer.alloc(m);for(let i=0;i<n;i++){pack.copy(both,i*136,i*60,i*60+60);pack.copy(both,i*136+60,n*60+i*76,n*60+i*76+76)}
+ return {slot:0,stride:136,pack:both,n,shaped:true,floor}
+ }
+ return {slot:road?0:slot,stride,pack,n:pack.length/stride,floor}
 }
 // Coalesce adjacent changes so large wing nodes need one vertex-buffer write.
 export function rigDelta(prev,next){
  const {slot,stride,n,pack}=next
- const all=!prev||prev.slot!==slot||prev.n!==n
+ const all=!prev||prev.slot!==slot||prev.n!==n||prev.stride!==stride
  if(!all&&prev.pack.equals(pack))return Buffer.alloc(0)
  const chunks=[]
  const equal=i=>pack.compare(prev.pack,i*stride,(i+1)*stride,i*stride,(i+1)*stride)===0

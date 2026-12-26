@@ -42,7 +42,10 @@ static void study(const State& a,Torn& w){
   const Tear& h=a.hole[j];if(ab(h.p.z)>length(a.model)*.47f)continue;
   // Frames run round the shell every half metre.
   const float gap=.53f,lo=h.p.z-h.h.z,hi=h.p.z+h.h.z;
+  // Where holes run into each other the one before has seen to that frame.
+  auto seen=[&](float z){for(int i=0;i<j;i++)if(ab(z-a.hole[i].p.z)<a.hole[i].h.z)return true;return false;};
   for(float z=gap*fl(lo/gap+1);z<hi;z+=gap){
+   if(seen(z))continue;
    bool was=true;float last=0;
    for(int k=0;k<=120;k++){
     const float t=k*.05235988f-3.14159265f,r=skin(a.model,z,t);if(r<.3f){was=true;last=t;continue;}
@@ -65,6 +68,9 @@ static void study(const State& a,Torn& w){
     float z=h.p.z;const float r0=skin(a.model,z,t);if(r0<.3f||!emptySkinOf(a,radial(t)*r0+V{0,0,z}))break;
     while(ab(z-h.p.z)<h.h.z+.1f&&emptySkinOf(a,radial(t)*skin(a.model,z,t)+V{0,0,z}))z+=e*.04f;
     const float r=skin(a.model,z,t);if(r<.3f)continue;
+    // Nothing hangs from skin that is not there, and nothing hangs there twice.
+    if(emptySkinOf(a,radial(t)*r+V{0,0,z})||emptySkinOf(a,radial(t)*r+V{0,0,z+e*.10f}))continue;
+    {bool twice=false;const V edge_=radial(t)*(r-.045f)+V{0,0,z+e*.32f};for(int i=0;i<w.n&&!twice;i++){const V q_=w.bit[i].a-edge_;twice=w.bit[i].kind==0&&dot(q_,q_)<.01f;}if(twice)continue;}
     const U key=U(j*577+k*13+(e>0)*7+a.model);const float q=Phys::noise(key),l=.09f+.34f*q*q;
     const V n=radial(t),root=n*(r-.045f)+V{0,0,z+e*.32f},tip=n*(r-.045f+.16f*Phys::noise(key+1)-.03f)+V{0,-.05f*q,z-e*l};
     add(w,root,tip,.012f,k%3?primer:bright,0,0);
@@ -75,6 +81,7 @@ static void study(const State& a,Torn& w){
   const float floors[2]={c.floor,.4f};
   for(int d=0;d<(a.model==7?2:1);d++){
    for(float z=gap*fl(lo/gap+1);z<hi;z+=gap){
+    if(seen(z))continue;
     float from=99,to=-99;for(float x=-c.half;x<=c.half;x+=.06f)if(emptySkinOf(a,{x,floors[d],z})){from=mn(from,x);to=mx(to,x);}
     if(to<from+.1f)continue;
     add(w,{from-.15f,floors[d]-.10f,z},{to+.12f,floors[d]-.10f,z},.042f,primer,0,0);
@@ -115,34 +122,6 @@ static void draw(const State& a){
    }
    if(s.kind==1&&since(a)<900&&Phys::noise(U(a.age/3)*131+U(i)*17)>.982f)CrashFX::strut(was,was+(q.rotate(out)+V{0,-.6f,0})*.12f,.012f,0xffe3a0,CrashFX::hot);
   }
- }
- const int t=since(a);const Tear* h=mouth(a);if(!h||a.crashed)return;
- const Cabin c=cabinAt07(a.model,h->p);const V gate={h->p.x,h->p.y,h->p.z};const bool flying=!a.grounded&&len(a.v)>30;
- // Masks drop from the lockers all along the cabin.
- if(flying&&chairs[a.model].n>=20&&reach<length(a.model)*.6f+14)for(U j=0;j<chairs[a.model].n;j++){
-  const V seat=centreOfSeat[a.model][j];if(ab(seat.z-h->p.z)>16||ab(seat.y-h->p.y)>1.9f)continue;
-  const V local={seat.x,(seat.y>.4f&&a.model==7?.4f+2.44f:c.floor+c.ceiling)-.60f,seat.z-.18f};const V top=a.p+q.rotate(local);const float away=len(top-eye);if(away>11||emptySkinOf(a,local))continue;
-  const float n=Phys::noise(j*37+5),u=(t-22-n*34)/60.f;if(u<0)continue;
-  const float fall=u<.32f?u*u/.1024f:1-.22f*ab(sinf((u-.32f)*9))*expf(-(u-.32f)*3.5f),swing=.10f+.55f*expf(-u*.55f);
-  const float side=clamp((h->p.z-seat.z)*.3f,-1,1)*swing*.8f,wave=sinf(clock*(3.1f+n)+n*6.28f)*swing*.35f;
-  V d=norm(down+V{wave,0,side+wave*.6f});const V end=top+q.rotate(d)*(.46f*fall);
-  CrashFX::strut(top,end,.0045f,0xe9ecec,0);::emit({end,{.031f,.030f,.031f},0xe6b81c,0,a.yaw,a.pitch});::emit({end-V{0,.075f,0},{.028f,.045f,.012f},0xe4e9ea,0,a.yaw,a.pitch});
- }
- // Paper, cups and blankets fly the length of the cabin and out.
- if(flying&&t<620&&reach<length(a.model)*.6f+40)for(int i=0;i<54;i++){
-  const U key=U(i*71+a.tears*131);const float n=Phys::noise(key),life=.75f+.75f*Phys::noise(key+1),time=t/60.f-n*1.5f;if(time<0)continue;
-  const int lap=int(time/life);if(lap>(i<14?6:i<34?1:0))continue;const float u=time/life-lap;const U k2=key+U(lap)*997;
-  const float z=h->p.z+(Phys::noise(k2+2)-.5f)*(i%3?9.f:17.f);
-  V from={(Phys::noise(k2+3)*2-1)*c.half*.72f,c.floor+.35f+1.25f*Phys::noise(k2+4),clamp(z,cabin[a.model].z0+.5f,cabinEnd[a.model]-.5f)},p;
-  const V out=norm(V{h->p.x,h->p.y-c.floor-1,0}+V{0,.001f,0});
-  constexpr float door=.70f;
-  if(u<door){const float s=u/door;p=from+(gate-from)*(s*s*(1.35f-.35f*s));p.y+=.16f*sinf(s*9+n*6);p.x+=.13f*sinf(s*11+n*9)*(1-s);}
-  else{const float s=(u-door)*life;p=gate+out*(s*(7+5*n))+V{0,1.5f*s*(n-.3f),len(a.v)*s*s*1.6f+4*s};}
-  if(u<door&&p.y<c.floor+.05f)p.y=c.floor+.05f;
-  const V at=a.p+q.rotate(p);if(len(at-eye)<(i%9==8?1.6f:.6f))continue;
-  const int what=i%9;V size=what<5?V{.105f,.0025f,.074f}:what<7?V{.036f,.045f,.036f}:what<8?V{.11f,.014f,.08f}:V{.26f,.02f,.19f};
-  const U rgb=what<4?0xf1f2ee:what<5?0xdfe7f2:what<7?0xf6f6f4:what<8?0x31455f:a.model==2?0xd86a25:0x4a64a0;
-  ::emit({at,size,rgb,0,angle(n*6.28f+time*(5+7*n)),angle(n*3+time*(7+9*Phys::noise(k2+6)))});
  }
 }
 }

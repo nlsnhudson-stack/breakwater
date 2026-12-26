@@ -18,6 +18,7 @@ static void run(){
   for(int j=-1;j<2;j++)execute({simTick,0,mid+s.dir*(j*9.f)-V{0,.6f,0},{0,-1,0},7.f},true);
   double worst=0,sum=0;
   for(int k=0;k<900;k++){const double t=now();tick();travel(1.f/60,0,0,false,false);const double ms=1000*(now()-t);worst=mx(worst,ms);sum+=ms;Render::GPU::impacts(events,eventCount,drawTime());eventCount=0;if(k==90)shot("b");}
+  logline("SPAN saves %d %d %d %d kept %d eye %.1f %.1f %.1f mode %d",Safety::saves[0],Safety::saves[1],Safety::saves[2],Safety::saves[3],Safety::kept[0],user.eye.x-mid.x,user.eye.y-mid.y,user.eye.z-mid.z,int(user.mode));
   shot("c");
   // Nobody waits in the air. A car may stand on rubble, or be afloat or under.
   int hanging=0,down=0;for(int i=Actors::nRoad;i<Actors::nRoad+Actors::streetCars;i++)if(near(i,60)){auto& a=Actors::states[i];if(WorldTraffic::onRails(i))continue;down+=a.p.y<mid.y-2.5f;

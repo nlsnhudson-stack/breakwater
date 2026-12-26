@@ -25,8 +25,11 @@ function pristine(id){
  })
  return opened[id]=check(d)
 }
+// One saved from an aircraft that has since been rebuilt out of other parts fits
+// nothing any more. Its file is left alone and the aircraft opens as it is now.
+const fits=(id,d)=>{const now=pristine(id).blocks;return d.blocks.length===now.length&&d.blocks.every((b,i)=>b.id===now[i].id&&b.part===now[i].part)}
 export function openAir(id,original=true){
- if(!original&&aircraft[id]&&fs.existsSync(shelved(id)))return check(JSON.parse(fs.readFileSync(shelved(id),'utf8')))
+ if(!original&&aircraft[id]&&fs.existsSync(shelved(id))){const d=check(JSON.parse(fs.readFileSync(shelved(id),'utf8')));if(fits(id,d))return d}
  return structuredClone(pristine(id))
 }
 export function saveAir(d){const id=d.slot-12;packAir(d,'vertices');fs.mkdirSync(shelf(),{recursive:true});fs.writeFileSync(shelved(id),JSON.stringify(d));return d}

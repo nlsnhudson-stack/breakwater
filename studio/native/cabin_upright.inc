@@ -14,11 +14,14 @@ struct Shell {
   if(d>0&&out>.01f&&out<reach+.05f&&c.z>round-.1f&&c.z<end+.1f){
    a={-c.x/out,-c.y/out,0};V p={-a.x*reach,-a.y*reach,c.z};
    {auto& m=currentAir();auto& e=doorway[m.model];if(inDoorway(m,p,.12f)&&p.y>e.sill-.15f&&p.y<e.sill+e.height+.25f)return;}
+   // The strip between the floor and a hole somebody fits through is stepped over.
+   if(currentAir().tears&&ab(p.x)>.4f*reach){const float deck=currentAir().model==7&&p.y>.2f?.4f:cabin[currentAir().model].floor,x=p.x<0?-reach:reach;if(p.y<deck+.6f){int open=0;for(int k=0;k<4;k++)open+=emptySkin({x,deck+.4f+.35f*k,p.z});if(open==4)return;}}
    if(!(currentAir().tears&&emptySkin(p)&&emptySkin(p+V{0,0,.14f})&&emptySkin(p-V{0,0,.14f})))f(a,d);
   }
  }
  void add(V lo,V hi,int skin=0){if(n<160&&hi.x>lo.x&&hi.z>lo.z)slab[n++]={(lo+hi)*.5f,(hi-lo)*.5f,skin};}
 };
+static bool tellShell; // the checks ask what holds somebody
 static void moveTilted(int who,V wish,float dt){
  auto& a=currentAir();auto& s=a.walkers[who];auto& c=cabin[a.model];auto q=a.orient();
  auto& front=fore[a.model];const bool ahead=inFore(a.model,s.local);
@@ -34,7 +37,9 @@ static void moveTilted(int who,V wish,float dt){
  }
  for(U j=0;j<chairs[a.model].n;j++){V p=centreOfSeat[a.model][j],e=extentOfSeat[a.model][j];if(ab(p.z-s.local.z)>e.z+2.6f||ab(p.y-s.local.y)>4.f||!CabinKit06::mounted(a,j))continue;
   // Seat bases are solid. Backs give way, or nobody could lean along a tilted aisle.
-  w.add(p-e,{p.x+e.x,p.y+e.y*.1f,p.z+e.z});}
+  w.add(p-e,{p.x+e.x,p.y+e.y*.1f,p.z+e.z});
+  // Hanging from the floor over somebody on the roof, or nearly upright, the backs hold as well.
+  if(ab(q.y.y)>.6f)w.add({p.x-e.x*.9f,p.y,p.z},{p.x+e.x*.9f,p.y+e.y,p.z+e.z});}
  if(front.n)w.z0=deckFront(a.model);
  float tall=mn(c.ceiling-.04f,c.eyes*1.12f);if(ahead)tall=mn(tall,front.tall);
  Upright::Shape shape={stanceUp(a,who),mn(.23f,.145f*c.eyes),Gait::body[who].down?tall*.6f:tall,mn(.62f,.5f*tall),.3f*c.eyes,0,weight07[who]-1};
@@ -45,6 +50,8 @@ static void moveTilted(int who,V wish,float dt){
  {const V blow=airPull(a,s.local+shape.up*.9f)*(1-.45f*Gait::body[who].low);const float gale=len(blow);if(gale>.5f)shock+=blow*(s.support?mx(0,1-5.5f/gale):1.f);}
  s.lastVelocity=a.v;
  Upright::move(w,shape,b,q.inverse(wish),dt,s.jump!=0,shock);s.jump=0;
+ if(tellShell){tellShell=false;const V d=norm(q.inverse(wish)+V{.0001f,0,0});logline("HOLD tall %.2f of %.2f grounded %d wish %.2f %.2f %.2f reach %.2f",b.tall,shape.tall,b.grounded,d.x,d.y,d.z,w.reach);
+  for(int k=0;k<5;k++){const V p=b.foot+shape.up*(shape.radius+k*.35f)+d*.12f;for(int i=0;i<w.n;i++){Shell one=w;one.n=1;one.slab[0]=w.slab[i];one.reach=99;one.each(p,shape.radius,[&](V n,float g){logline("HOLD  %d slab %.2f %.2f %.2f half %.2f %.2f %.2f tag %d n %.2f %.2f %.2f deep %.3f",k,w.slab[i].p.x,w.slab[i].p.y,w.slab[i].p.z,w.slab[i].h.x,w.slab[i].h.y,w.slab[i].h.z,w.slab[i].tag,n.x,n.y,n.z,g);});}Shell one=w;one.n=0;one.each(p,shape.radius,[&](V n,float g){logline("HOLD  %d round n %.2f %.2f deep %.3f",k,n.x,n.y,g);});}}
  s.local=b.foot;s.v=b.v;s.support=b.grounded;
  V mid=b.foot+shape.up*(b.tall*.5f);
  float out=__builtin_sqrtf(mid.x*mid.x+mid.y*mid.y);

@@ -24,6 +24,7 @@ static V podOffset(const State& a,int part){
  if(part<4||part>5||!pylons(a.model))return {};
  return flexOffset(wingGuide(a.model),a.wings[part-4].bend,fleet[a.model].joint[part].pivot);
 }
+static V wingBow(const State& a,int k);static float wingSpring(const State& a);static float wingDamping(const State& a);
 #include "flight_street.inc"
 static V probeLocal(const State& a,const Probe& p){
  if(!p.part)return deformed(a,p.p);

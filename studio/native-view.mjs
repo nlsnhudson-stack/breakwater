@@ -58,7 +58,7 @@ export class NativeView{
  head.writeUInt32LE(delta.length,48)
  if(s.rig){
  head.writeUInt32LE(s.previous.slot+1,52)
- head.writeUInt32LE(s.previous.n,56)
+ head.writeUInt32LE((s.previous.n|(s.previous.shaped?0x80000000:0))>>>0,56)
  head.writeFloatLE(s.previous.floor,60)
  }
  const reply=await new Promise((resolve,reject)=>{

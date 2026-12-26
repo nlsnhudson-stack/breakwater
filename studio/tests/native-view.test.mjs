@@ -76,7 +76,7 @@ test('Every edited aircraft matches the full export at its actual vertex offsets
  if(mesh.pos[j*3+1]!==full.readFloatLE(start+j*32+4)||Math.abs(mesh.pos[j*3+1]-fleet.readFloatLE(start+j*32+4)-2.4)>.0001)off++
  painted+=full.readUInt32LE(start+j*32+24)!==fleet.readUInt32LE(start+j*32+24)
  }
- assert.ok(off<n*.02,doc.name+' '+off);assert.ok(painted>0&&painted<n,'the body was '+was)
+ assert.equal(off,0,doc.name);assert.ok(painted>0&&painted<n,'the body was '+was)
  }
 })
 test('A saved aircraft is the one every map flies',()=>{
@@ -85,5 +85,12 @@ test('A saved aircraft is the one every map flies',()=>{
  const f=dir+'/new-planes.bin',pristine=packPlanes().data;placeAircraft(dir);assert.ok(fs.readFileSync(f).equals(pristine))
  const d=openAir(1);d.blocks[0].color='#112233';saveAir(d);assert.equal(openAir(1,false).blocks[0].color,'#112233');assert.notEqual(openAir(1).blocks[0].color,'#112233')
  placeAircraft(dir);assert.ok(!fs.readFileSync(f).equals(pristine));resetAir(1);placeAircraft(dir);assert.ok(fs.readFileSync(f).equals(pristine))
+  const old_=openAir(1);old_.blocks.pop();fs.mkdirSync(dir+'/planes',{recursive:true});fs.writeFileSync(dir+'/planes/Gulfstream.json',JSON.stringify(old_));placeAircraft(dir);assert.ok(fs.readFileSync(f).equals(pristine))
  }finally{if(old===undefined)delete process.env.STUDIO_VEHICLES;else process.env.STUDIO_VEHICLES=old;fs.rmSync(dir,{recursive:true})}
+})
+test('A map vehicle goes to the preview with its shaped corners, and a repaint sends little',()=>{
+ for(const slot of [20,28,35]){
+  const doc=openFleet(slot),a=rigData(doc);assert.ok(a.shaped,doc.name);assert.equal(a.pack.length,a.n*136);assert.equal(a.n,doc.blocks.length);assert.ok(a.n<=8192)
+  doc.blocks[0].color='#0b6af1';const d=rigDelta(a,rigData(doc));assert.ok(d.length>0&&d.length<=8+136)
+ }
 })

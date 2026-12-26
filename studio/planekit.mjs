@@ -6,7 +6,7 @@ export const clamp=(v,a,b)=>min(b,max(a,v)),mix=(a,b,t)=>a+(b-a)*t,smooth=(a,b,v
 export const add=(a,b)=>[a[0]+b[0],a[1]+b[1],a[2]+b[2]],sub=(a,b)=>[a[0]-b[0],a[1]-b[1],a[2]-b[2]],mul=(a,k)=>[a[0]*k,a[1]*k,a[2]*k],cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]],norm=a=>{const l=hypot(...a)||1;return [a[0]/l,a[1]/l,a[2]/l]}
 const lerp3=(a,b,t)=>[mix(a[0],b[0],t),mix(a[1],b[1],t),mix(a[2],b[2],t)]
 // What the engine makes of a face. The number is kept with every corner.
-export const F={paint:0,wing:1,skin:2,glass:3,pod:4,hot:5,metal:6,rubber:7,cloth:8,head:9,carpet:10,glow:11,panel:12,gear:13,screen:14}
+export const F={paint:0,wing:1,skin:2,glass:3,pod:4,hot:5,metal:6,rubber:7,cloth:8,head:9,carpet:10,glow:11,panel:12,gear:13,screen:14,wood:15,leather:16,steel:17,vents:18,picture:19,lining:20}
 // Which list a face goes in: outside, body skin, flight deck or cabin.
 export const G={out:0,skin:1,deck:2,cabin:3}
 
@@ -65,7 +65,10 @@ export function drawHull(P,H,bands,{steps=6,zs,fin=F.skin,cut}={}){
   for(const s of [-1,1])for(let b=0;b<count;b++){const at=(i,j)=>{const z=mix(z0,z1,i/n),L=bands(clamp(z,z0+1e-6,z1-1e-6),k),lo=b?L[b-1][0]:-90,hi=L[b][0];let a=mix(lo,hi,j/steps)*PI/180;if(s<0)a=PI-a;return H.at(z,a)};if(B[b][1]==null)continue
    const put=s>0?(i,j)=>at(i,steps-j):at,open=(i,j)=>{const z=mix(z0,z1,i/n),L=bands(clamp(z,z0+1e-6,z1-1e-6),k),J=s>0?steps-j:j;return cut(z,mix(b?L[b-1][0]:-90,L[b][0],J/steps))}
    if(!cut){P.sheet(n,steps,put,B[b][1],B[b][2]??fin);continue}
-   const M=12,torn=new Set();for(let i=0;i<n;i++)for(let j=0;j<steps;j++){let hit=0;for(let u=0;u<=M;u++)for(let v=0;v<=M;v++)hit+=open(i+u/M,j+v/M);if(hit){torn.add(i*99+j);if(hit<(M+1)**2)P.sheet(M,M,(u,v)=>put(i+u/M,j+v/M),(u,v)=>open(i+(u+.5)/M,j+(v+.5)/M)?null:B[b][1],B[b][2]??fin)}}
+   const M=12,torn=new Set(),cells=[];for(let i=0;i<n;i++)for(let j=0;j<steps;j++){let hit=0;for(let u=0;u<=M;u++)for(let v=0;v<=M;v++)hit+=open(i+u/M,j+v/M);if(hit){torn.add(i*99+j);if(hit<(M+1)**2)cells.push([i,j])}}
+   // Where a finely cut cell meets a plain one its edge is straight, as the plain one's is: no slits between them
+   const has=(i,j)=>i>=0&&i<n&&j>=0&&j<steps&&torn.has(i*99+j),flat=(a,b,t)=>a.map((v,k)=>mix(v,b[k],t))
+   for(const [i,j] of cells){const edge=(u,v)=>{if((v===0&&!has(i,j-1))||(v===M&&!has(i,j+1)))return flat(put(i,j+v/M),put(i+1,j+v/M),u/M);if((u===0&&!has(i-1,j))||(u===M&&!has(i+1,j)))return flat(put(i+u/M,j),put(i+u/M,j+1),v/M);return put(i+u/M,j+v/M)};P.sheet(M,M,edge,(u,v)=>open(i+(u+.5)/M,j+(v+.5)/M)?null:B[b][1],B[b][2]??fin)}
    P.sheet(n,steps,put,torn.size?(i,j)=>torn.has(i*99+j)?null:B[b][1]:B[b][1],B[b][2]??fin)}}
 }
 // A patch on the body between corners [z, y] on side s.

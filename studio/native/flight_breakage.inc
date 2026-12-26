@@ -162,11 +162,11 @@ static void strain(float dt){
   if(a.piece[k].away)continue;
   flex.prior=flex.bend;
   if(!s.due&&a.age-flex.tick>2&& !a.crashed)s.strain*=1-4.5f*dt;
-  float spring=s.due?68.f:245.f;
+  float spring=s.due?68.f:mapMode?wingSpring(a):245.f;
   V target=flex.set;
   target+=Systems::turnBend(a,k);
   flex.rate+=(target-flex.bend)*(spring*dt);
-  flex.rate=flex.rate/(1+dt*(s.due?5.6f:13.f));
+  flex.rate=flex.rate/(1+dt*(s.due?5.6f:mapMode?wingDamping(a):13.f));
   flex.bend=limit(flex.bend+flex.rate*dt,span(a.model)*.111f);
   flex.bend.x=clamp(flex.bend.x,-.32f,.32f);
   if(dot(flex.rate,flex.rate)+dot(flex.bend-target,flex.bend-target)<1.e-8f){

@@ -45,7 +45,7 @@ namespace Holiday {void reset(bool);void step();void find();bool write(H);bool r
 namespace Menu {bool blocks(int);bool localPanel();void wheelFor06(int);bool hostInput06();bool handle();extern int page;}
 namespace Toy {int power(int who,int tool);extern int selected,guestSelected;extern U palette[];extern const char* names[];void clear();bool use(float,User* who=nullptr,const Camera* source=nullptr);void step();void draw();}
 // Weapons of the Studio maps, which carry none of the old toys.
-namespace Aboard {static void hit(const Flight::State& a,V p,float size);static int ableToFly(const Flight::State& a);}
+namespace Aboard {static void hit(const Flight::State& a,V p,float size);static int ableToFly(const Flight::State& a);static void noticed(const Flight::State& a);}
 namespace Arsenal {
 static bool ready(int who);static bool use(User* who,const Camera* source);static bool detonate(int who);static int planted(int who);
 static void cabinRocket(const Flight::State& a,int who,V from,V to,int ticks);static void cabinBlast(const Flight::State& a,V at,V out);static int cabinTool(int tool);static void pick(int who,int tool);static int next(int tool,int step);static bool trigger(int who);static void spent(int who);
@@ -417,6 +417,7 @@ void replayCommands(){
 void travel(float,float,float,bool,bool,int who=0);
 namespace Rail {static void rideTick();}
 namespace Lifts {static void step();static bool use(int);static User outside(int);static bool input(float,int);static bool waiting(int);}
+namespace Safety {static void step();}
 namespace Between {static void before();static void after();}
 void walkMotion06(int,float,float,bool,float);
 float throttleInput,steeringInput;bool boostInput,brakeInput;
@@ -448,7 +449,7 @@ void tick(){
  #ifdef TEST_NATIVE06
  Monitor06::frame.traffic+=1000*(now()-afterPhysics);
  #endif
- ++simTick;if(mapMode&&live){Rail::rideTick();ShipPeople::step();Lifts::step();}lap(4);if(mapMode)Crowd::step();lap(5);if(live)Between::after();Tape::after(live);
+ ++simTick;if(mapMode&&live){Rail::rideTick();ShipPeople::step();Lifts::step();}lap(4);if(mapMode)Crowd::step();lap(5);if(live){Safety::step();Between::after();}Tape::after(live);
 }
 struct Pad{U serial;unsigned short buttons;B lt,rt;short lx,ly,rx,ry;};
 #include "sony06.inc"
@@ -635,6 +636,7 @@ static bool inPlane06(int who){return Flight::aboard(who)!=nullptr;}
 #include "crowd.inc"
 #include "map_rail_people.inc"
 #include "passengers.inc"
+#include "solid_ground.inc"
 #include "emergency.inc"
 void carDraw(){StreetLife::draw();
  if(Marine::enabled())Marine::draw();if(mapMode&&afloat())ShipPeople::draw();
@@ -744,8 +746,9 @@ void inputGuest(float dt){
  if(Flight::currentAir().walkers[1].inside){
   if(pressed['M']||tap(32768)){if(tap(32768)&&Flight::currentAir().pilot)notice("Pilot seat occupied");else Flight::pilot(1);}
   else if(pressed['O']||exitPad06())Flight::leaveSeat(1);
-  else Flight::walk(1,keys['I']-keys['K']+axisPad(pad.ly),keys['L']-keys['J']+axisPad(pad.lx),
-   dt*(2.f*(keys[39]-keys[37])+2.68f*axisPad(pad.rx)),dt*(1.67f*(keys[38]-keys[40])+2.68f*axisPad(pad.ry)*(invertLook?-1.f:1.f)));
+  else {if(split&&tap(16384)){if(Flight::nearDoor(Flight::currentAir(),Flight::currentAir().walkers[1])&&!Flight::currentAir().crashed)Flight::useDoor(1);else Flight::kickPanel(1);}
+   Flight::walk(1,keys['I']-keys['K']+axisPad(pad.ly),keys['L']-keys['J']+axisPad(pad.lx),
+   dt*(2.f*(keys[39]-keys[37])+2.68f*axisPad(pad.rx)),dt*(1.67f*(keys[38]-keys[40])+2.68f*axisPad(pad.ry)*(invertLook?-1.f:1.f)));}
   done();return;
  }
  if(mapMode&&Lifts::input(dt,1)){done();return;}
@@ -878,7 +881,7 @@ void inputSample06(float dt){
   notice("Bell Street    /    Three shopfronts");
   consume();return;
  }
- if((pressed['E']||tap(16384))&&!pause&&!help&&!Swim::current(0,user)&&!Flight::boardDoor(user)&&!Lifts::use(0))Doors::use(user);
+ if((pressed['E']||tap(16384))&&!pause&&!help&&!Swim::current(0,user)&&!Flight::boardDoor(user)&&!Flight::crawlIn(user,0)&&!Lifts::use(0))Doors::use(user);
  if(pressed['F']||exitPad06()){
   if(user.mode==2)streetParkCar();
   if(user.mode==0){if(!groundUser(user.eye,1))notice("No safe footing");}

@@ -126,6 +126,7 @@ static void advance(State& a,float dt){
  }
 }
 static V turnBend(const State& a,int k){
+ if(mapMode)return wingBow(a,k);
  if(a.grounded||a.crashed)return {};
  float v=clamp(len(a.v)/speed(a.model),0,1.35f);
  float bank=ab(sinf(a.bank)),side=k==2?-1.f:1.f;

@@ -1,7 +1,9 @@
 // Every aircraft: up from the controls, out through the cockpit door to the
 // cabin and back again, level and in a banked turn. --map --map-deck [--deck=N]
 // [--deck-shots]. The second player sees the first at the controls.
+static void cabinTour();
 static void mapDeck(){
+ if(opt("--deck-tour"))return cabinTour();
  using namespace Flight;mapStart();const V over=streetOrigin+World::middle+V{0,420,0};char name[60];int bad=0;const int only=option("--deck=",-1);const bool shots=opt("--deck-shots");
  auto test=[&](bool ok,const char* what,int c){if(!ok){++bad;logline("FAIL %s: %s",Flight::name(c),what);}return ok;};
  auto fly=[&](int t){for(int k=0;k<t;k++){tick();eventCount=0;}Phys::blend=1;};
@@ -39,4 +41,16 @@ static void mapDeck(){
   {const auto q=a.orient();Camera v=look(a.p+q.rotate(V{4.5f*cabin[c].half,fleet[c].spec.eye.y+1.2f,fleet[c].spec.eye.z-3.f}),a.p+q.rotate(V{0,fleet[c].spec.eye.y-.4f,fleet[c].spec.eye.z+.3f}));v.tanHalfY=.4f;shot("holed2",c,v);}
  }
  if(bad)fail("The way to the cockpit");logline("MAP DECK PASS");
+}
+// Pictures from all over the inside of every aircraft, on the ground with its
+// passengers in. --map --map-deck --deck-tour [--deck=N]
+static void cabinTour(){
+ using namespace Flight;mapStart();const V over=streetOrigin+World::middle+V{0,420,0};char name[60];const int only=option("--deck=",-1);
+ for(int c=0;c<count;c++)if(offered(c)&&(only<0||only==c)){
+  user.mode=0;clearWorld();visitStreet();consume();launch06(0,c,false);auto& a=plane;a.p=over;a.yaw=.6f;a.v=forward(.6f)*speed(c);a.gear=a.gearDown=0;a.throttle=.8f;for(int k=0;k<30;k++){tick();eventCount=0;}
+  if(!enter(0))continue;auto& w=a.walkers[0];const auto& k=cabin[c];const float fl=k.floor,z0=k.z0,z1=cabinEnd[c];third06[0]=false;
+  struct At {float x,y,z,yaw,pitch;const char* what;};At list[]={{0,fl,z0+.9f,3.1416f,-.12f,"front"},{0,fl,z0+1.1f,1.2f,-.2f,"starboard"},{0,fl,z0+1.1f,-1.2f,-.2f,"port"},{0,fl,z0+2.6f,0,-.1f,"nose"},{0,fl,(z0+(z1-z0)*.42f),3.1416f,-.15f,"middle"},{0,fl,(z0+(z1-z0)*.42f),1.35f,-.35f,"seats"},{0,fl,(z0+(z1-z0)*.42f),1.35f,.55f,"above"},{0,fl,(z0+(z1-z0)*.6f),0,-.5f,"floor"},{0,fl,z1-2.4f,3.1416f,-.1f,"tail"},{0,fl,z1-.9f,0,-.1f,"back"},{0,.4f,-20.f,3.1416f,-.12f,"upper"},{0,.4f,-26.5f,3.1416f,-.12f,"bar"},{0,.4f,8.5f,0,-.15f,"upperback"}};
+  for(int i=0;i<(c==7?13:10);i++){auto& t=list[i];if(single[c]&&(t.z>z1-.2f||t.z<z0+.2f))continue;w.local={t.x,t.y,t.z};w.yaw=t.yaw;w.pitch=t.pitch;w.support=true;tick();eventCount=0;w.local={t.x,w.local.y,t.z};w.yaw=t.yaw;w.pitch=t.pitch;Phys::blend=1;sprintf(name,"tour%d-%s",c,t.what);frame(Flight::view(0),name);}
+ }
+ logline("MAP DECK PASS");
 }

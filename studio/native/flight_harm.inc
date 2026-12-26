@@ -7,18 +7,18 @@ struct Harm {
  const State* of;int model,tears,snapped;V first,last;
  float side,high,spoil,gone;  // drag to the right, to the top, lift lost to the right, most skin missing round any ring
  float weak,at;               // how much of the strength is left where it is weakest, and where that is
- Ride ride;float g;           // the load on it now, in weights
+ Ride ride;float g,steady;           // the load on it now, in weights
  int torn;bool flew;
 };
 static Harm harms[24];static int harmAt;
 static float breachSize(const State& a){auto& c=cabin[a.model];return mx(4,(cabinEnd[a.model]-c.z0)*c.ceiling*.30f);}
 static Harm& harmOf(const State& a){
  Harm* h=nullptr;for(auto& k:harms)if(k.of==&a){h=&k;break;}
- if(!h){h=&harms[harmAt];harmAt=(harmAt+1)%int(sizeof harms/sizeof *harms);*h={};h->of=&a;h->tears=-1;h->g=1;}
- if(h->torn>a.age){h->torn=0;h->g=1;}
+ if(!h){h=&harms[harmAt];harmAt=(harmAt+1)%int(sizeof harms/sizeof *harms);*h={};h->of=&a;h->tears=-1;h->g=h->steady=1;}
+ if(h->torn>a.age){h->torn=0;h->g=h->steady=1;}
  auto same=[](V x,V y){const V d=x-y;return dot(d,d)<1e-8f;};const V first=a.tears?a.hole[0].p:V{},last=a.tears?a.hole[a.tears-1].p:V{};
  if(h->tears==a.tears&&h->model==a.model&&h->snapped==a.snapped&&same(h->first,first)&&same(h->last,last))return *h;
- if(h->model!=a.model)h->g=1;h->model=a.model;h->tears=a.tears;h->snapped=a.snapped;h->first=first;h->last=last;h->side=h->high=h->spoil=h->gone=0;h->weak=1;h->at=0;if(!a.tears)return *h;
+ if(h->model!=a.model)h->g=h->steady=1;h->model=a.model;h->tears=a.tears;h->snapped=a.snapped;h->first=first;h->last=last;h->side=h->high=h->spoil=h->gone=0;h->weak=1;h->at=0;if(!a.tears)return *h;
  const float r=fleet[a.model].spec.radius,l=length(a.model),size=breachSize(a);float lo=1e9f,hi=-1e9f;
  for(int i=0;i<a.tears;i++){auto& c=a.hole[i];const float face=openArea06(a,i);if(face<=0)continue;const float x=clamp(c.p.x/r,-1,1);h->side+=face*x;h->high+=face*clamp(c.p.y/r,-1,1);h->spoil+=face*x*clamp(1.6f-ab(c.p.z)/(.14f*l),0,1);lo=mn(lo,c.p.z-c.h.z);hi=mx(hi,c.p.z+c.h.z);}
  h->side/=size;h->high/=size;h->spoil/=size;
@@ -46,14 +46,15 @@ static bool rip(State& a,float z,float size){
 // Every tick in the air, and once at the moment the wheels meet the ground.
 static void suffer(State& a){
  if(!mapMode||a.crashed||a.snapped)return;auto& h=harmOf(a);const float v=len(a.v),pace=v/speed(a.model);
- const V felt=specific(a,h.ride);const float was=h.g;h.g+=(clamp(felt.y/9.81f,-4,6)-h.g)*.25f;(void)was;
+ const V felt=specific(a,h.ride);const float was=h.g;h.g+=(clamp(felt.y/9.81f,-4,6)-h.g)*.25f;h.steady+=(h.g-h.steady)*.05f;(void)was;
  if(a.grounded){h.flew=false;return;}h.flew=true;
  // A wing that has been shot about does not stand much of a pull.
  for(int k=2;k<=3;k++){auto& s=a.spar[k];if(a.piece[k].away||s.due||s.health>.7f)continue;const float over=(ab(h.g)-1)*(1-s.health/mx(.2f,s.area));if(over>.95f){s.station=s.reach*(.38f+.2f*Phys::noise(U(a.age)));s.due=a.age+3;Audio::cue(Audio::Bend,a.p,1);}}
  if(!a.tears)return;
- const float bend=ab(h.g)/(5.2f*mx(.02f,h.weak)),air=pace*pace*h.gone,ease=.62f-.20f*clamp((ab(h.g)-1.1f)*2,0,1);
+ // A bump in the air is over before a tear has begun to run; a pull is not.
+ const float bend=mn(ab(h.g),ab(h.steady)+.35f)/(5.2f*mx(.02f,h.weak)),held=ab(h.steady)/(5.2f*mx(.02f,h.weak)),air=pace*pace*pace*pace*h.gone,ease=.62f-.20f*clamp((ab(h.g)-1.1f)*2,0,1);
  if(bend>1&&h.at>.05f*length(a.model)){if(a.pilot)notice("The tail has broken off");HullSkin::sever(a,h.at);return;}
- if((bend>ease||air>.31f)&&a.age-h.torn>=int(clamp(80-90*mx(bend-ease,air-.31f),14,80))){h.torn=a.age;if(rip(a,h.at,.34f*fleet[a.model].spec.radius/2+.12f)&&a.pilot)notice(bend>ease?"The hull is tearing    /    Ease off":"The hull is tearing    /    Slow down");}
+ if((held>ease||air>.32f)&&a.age-h.torn>=int(clamp(80-90*mx(held-ease,air-.32f),14,80))){h.torn=a.age;if(rip(a,h.at,.34f*fleet[a.model].spec.radius/2+.12f)&&a.pilot)notice(held>ease?"The hull is tearing    /    Ease off":"The hull is tearing    /    Slow down");}
 }
 static void sufferLanding(State& a,float down){
  if(!mapMode||a.crashed||a.snapped||!a.tears)return;auto& h=harmOf(a);if((1+.42f*down)/(5.2f*mx(.02f,h.weak))>1&&h.at>.05f*length(a.model))HullSkin::sever(a,h.at);

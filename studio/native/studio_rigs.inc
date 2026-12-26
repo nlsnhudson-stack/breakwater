@@ -68,8 +68,10 @@ static AirCopy air[8];
 static void patchRig(const Request& cmd,B* src){
  using namespace Render::GPU;
  const int slot=cmd.rig-1;
- const U n=cmd.rows;
- U stride=slot<8?60:32;
+ // A vehicle whose corners are shaped brings the shape along with every block.
+ const bool shaped=slot<8&&cmd.rows>>31;static B* rows_;
+ const U n=cmd.rows&0x7fffffffu;
+ U stride=shaped?136:slot<8?60:32;
  if(!n||(slot<8?n>8192:slot<12?n>Kit::limit:n!=Flight::fleet[slot-12].spec.vertices))
   fail("Rig size");
  if(!cmd.bytes){if(activeRig!=cmd.rig)fail("Missing rig");return;}
@@ -79,7 +81,8 @@ static void patchRig(const Request& cmd,B* src){
   car=Coach::streetType(Road::fleet[slot].kind);
   auto& body=Road::Cells::bank[car];
   body.source.need(n);body.source.n=n;
-  target=(B*)body.source.v;
+  if(shaped&&!rows_)rows_=make<B>(136*8192);
+  target=shaped?rows_:(B*)body.source.v;
  }else if(slot<12){
   auto k=slot-8;
   Kit::craft(Kit::first+k);
@@ -99,9 +102,11 @@ static void patchRig(const Request& cmd,B* src){
  }
  if(slot<8){
   auto& body=Road::Cells::bank[car];
+  body.bend.n=0;if(shaped){body.bend.need(n);body.bend.n=n;for(U j=0;j<n;j++){memcpy((B*)body.source.v+60*j,rows_+136*j,60);memcpy((B*)body.bend.v+76*j,rows_+136*j+60,76);}}
   for(int j=0;j<body.source.n;j++)if(U(body.source[j].zone)>=24)fail("Car zone");
   // A restore reuses the baked vertices unless explicitly invalidated.
   dealloc(body.original);body.original=nullptr;
+  if(shaped)Road::Cells::cover(body);
   Road::Cells::restore(body);
  }else if(slot>=12){
   air[slot-12].fit(slot-12);

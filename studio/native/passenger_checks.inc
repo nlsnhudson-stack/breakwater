@@ -19,7 +19,7 @@ static void riders(){
   for(int k=0;k<e.ticks;k++){
    if(e.kind==1&&k>30&&k<260){a.bankStick=k<130?1.f:-1.f;a.pitchStick=k&64?1.f:-.6f;}
    if(k==60&&e.kind==2){const float z=zAt-1.5f;const V m=F::CabinRush::skin(a.model,z,-.05f)*V{cosf(-.05f),sinf(-.05f),0}+V{0,0,z};explode(a.p+a.orient().rotate(m*1.02f),a.orient().rotate({-1,0,0}),3.5f,0);}
-   if(e.kind==7&&k>10&&!a.crashed){a.gearDown=0;a.pitch=mx(-.10f,a.pitch-.01f);a.v=forward(a.yaw,a.pitch)*mn(66,len(a.v));}
+   if(e.kind==7&&k>10&&!a.crashed){a.gearDown=0;a.pitch=mx(-.10f,a.pitch-.01f);a.v=forward(a.yaw,a.pitch)*mn(66,len(a.v));}if(only>=0&&down&&k%150==0){const P::Load* l=P::of(a);const auto q=a.orient();logline("BELLY %d v %.2f rest %.2f tears %d snapped %d out %d up %.2f %.2f %.2f ground under side %.2f %.2f",k,len(a.v),l?l->rest:-1.f,a.tears,a.snapped,P::gotOut,q.x.y,q.y.y,q.z.y,a.p.y-floorY(a.p+q.x*8.f+V{0,4,0},30),a.p.y-floorY(a.p-q.x*8.f+V{0,4,0},30));}
    if((e.kind==3||e.kind==6)&&k>20&&!a.crashed){a.pitch=mx(-.62f,a.pitch-.02f);a.v=forward(a.yaw,a.pitch)*len(a.v);}
    if(e.kind==4&&(k==60||k==90||k==120)){F::Bind use(a);int best=0;float d=1e9f;for(U j=0;j<F::chairs[a.model].n;j++){const float w=ab(F::centreOfSeat[a.model][j].z-zAt+k*.02f)+Phys::noise(j+U(k));if(w<d&&F::CabinKit06::mounted(a,j))d=w,best=int(j);}F::CabinKit06::tapSeat(a,best,{0,.3f,1},2);}
    if(ground&&k==30){if(P::Load* l=P::of(a))l->flown=true;F::Bind use(a);if(!a.door)F::moveDoor(a);}
@@ -27,7 +27,10 @@ static void riders(){
    const P::Load* l=P::of(a);if(!l)continue;after(down?k-since:-1);int n=0;float sum=0;dolls=0;hurt=0;for(int i=0;i<l->n+l->crew;i++){auto& r=l->r[i];if(r.how==P::Nobody)continue;++n;sum+=r.fear;dolls+=r.doll!=0;hurt+=r.hurt;flung=flung||r.how==P::Flung;}if(k==5)start=n;if(n)sum/=n;if(k==40)first=sum;scared=mx(scared,sum);most=mx(most,dolls);left=n;photo(k);}
   const bool whole=D::longGap<.06f&&D::longBend<.2f&&!D::broke;bool good=start>(e.model==7?200:80)&&whole;
   if(e.kind==0)good=good&&scared<.12f&&left==start;if(e.kind==1)good=good&&scared>.25f;if(e.kind==2)good=good&&scared>.75f;if(e.kind==3||e.kind>5)good=good&&down&&most>12&&scared>.8f&&(P::gotOut+P::thrownOut)>0;if(e.kind==4)good=good&&flung;if(e.kind==5)good=good&&P::gotOut>8&&scared<.2f;
-  logline("RIDER %-7s %s aboard=%d left=%d fear %.2f to %.2f dolls=%d hurt=%d thrown=%d out=%d gap=%.3f stays=%.3f bend=%.2f stays=%.2f deep=%.3f stays=%.3f broke=%d seen=%d down at %d cost=%.3f ms worst step=%.1f ms",e.name,good?"PASS":"FAIL",start,left,first,scared,most,hurt,P::thrownOut,P::gotOut,D::worstGap,D::longGap,D::worstBend,D::longBend,D::worstDeep,D::longDeep,D::broke,P::worn_,down?since:-1,P::cost/e.ticks,slow);failed+=!good;
+  // Flown into the ground nobody is left to walk away, nor does anybody get up again; put down on its belly nearly all of them do.
+  int risen=0,dead=0;for(int i=0;i<Crowd::count;i++){auto& s=Crowd::souls[i];dead+=s.dead!=0;risen+=s.dead&&s.state!=Crowd::Down;}
+  if(e.kind==3||e.kind==6)good=good&&hurt==left&&!P::gotOut&&!risen;if(e.kind==7)good=good&&hurt<left/5&&P::gotOut>5;if(e.kind==1)good=good&&!hurt;
+  logline("RIDER %-7s %s aboard=%d left=%d fear %.2f to %.2f dolls=%d hurt=%d thrown=%d dead on the ground=%d risen=%d out=%d gap=%.3f stays=%.3f bend=%.2f stays=%.2f deep=%.3f stays=%.3f broke=%d seen=%d down at %d cost=%.3f ms worst step=%.1f ms",e.name,good?"PASS":"FAIL",start,left,first,scared,most,hurt,P::thrownOut,dead,risen,P::gotOut,D::worstGap,D::longGap,D::worstBend,D::longBend,D::worstDeep,D::longDeep,D::broke,P::worn_,down?since:-1,P::cost/e.ticks,slow);failed+=!good;
  }
  logline("MAP RIDERS %s failed=%d",failed?"FAIL":"DONE",failed);
 }

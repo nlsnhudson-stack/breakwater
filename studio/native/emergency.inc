@@ -132,13 +132,14 @@ static void work(Soul& s){
  case Leader:{const V d=C::level(c.p-a->p);if(go(s,a->p+d*4.5f+rightOf(d)*4.6f,1.f,1.8f))stand(s,(simTick/300+s.seed)%2?C::Point:C::Look,c.p);return;}
  case Medic:{
   Soul* hurt=find(s.patient);if(!hurt||hurt->state!=C::Down||hurt->carried){hurt=nullptr;s.patient=0;}
-  if(!hurt&&(simTick+s.seed)%20==0){float best=95*95;for(int i=0;i<C::count;i++){auto& o=C::souls[i];if(o.state!=C::Down||simTick-o.since<90||o.carried||C::flat2(o.p-c.p)>46*46||ab(o.p.y-s.p.y)>2.5f)continue;bool other=false;for(int j=0;j<C::count;j++)other|=C::souls+j!=&s&&C::souls[j].patient==o.key;const float d=C::flat2(o.p-s.p);if(!other&&d<best){best=d;hurt=&o;}}if(hurt){s.patient=hurt->key;s.goal=hurt->p;}s.since=simTick;}
+  if(!hurt&&(simTick+s.seed)%20==0){float best=95*95;for(int i=0;i<C::count;i++){auto& o=C::souls[i];if(o.state!=C::Down||o.dead>1||simTick-o.since<90||o.carried||C::flat2(o.p-c.p)>46*46||ab(o.p.y-s.p.y)>2.5f)continue;bool other=false;for(int j=0;j<C::count;j++)other|=C::souls+j!=&s&&C::souls[j].patient==o.key;const float d=C::flat2(o.p-s.p);if(!other&&d<best){best=d;hurt=&o;}}if(hurt){s.patient=hurt->key;s.goal=hurt->p;}s.since=simTick;}
   if(!hurt){if(go(s,a->p-a->dir*4.6f+rightOf(a->dir)*(s.turnNo?.9f:-.9f),.8f,1.6f))stand(s,s.turnNo?C::Look:C::Clip,c.p);return;}
   if(simTick-s.since<60*60&&!s.near&&!go(s,hurt->p,1.05f,s.speed)&&C::flat2(hurt->p-s.p)>2.4f){if(s.pose!=C::Stand){s.pose=C::Stand;C::carry(s);}return;}
   if(!s.near){s.near=true;s.since=simTick;}stand(s,C::Kneel,hurt->p);if(simTick-s.since<60*8)return;
   // Bad enough for hospital: one takes each end. The rest get up again.
   Soul* mate=nullptr;for(int i=0;i<C::count;i++){auto& o=C::souls[i];if(&o!=&s&&o.unit==s.unit&&o.part==Medic&&o.state==C::Attend)mate=&o;}
-  s.near=false;s.pose=C::Stand;C::carry(s);if(hurt->hurt&&!u.loaded&&mate&&C::flat2(s.p-a->p)<60*60){hurt->carried=1;hurt->since=simTick;u.loaded=true;s.part=Bearer;s.since=simTick;mate->part=Mate;mate->patient=s.patient;mate->since=simTick;mate->near=false;mate->pose=C::Stand;C::carry(*mate);}
+  s.near=false;s.pose=C::Stand;C::carry(s);if(hurt->dead){hurt->dead=2;s.patient=0;}
+  else if(hurt->hurt&&!u.loaded&&mate&&C::flat2(s.p-a->p)<60*60){hurt->carried=1;hurt->since=simTick;u.loaded=true;s.part=Bearer;s.since=simTick;mate->part=Mate;mate->patient=s.patient;mate->since=simTick;mate->near=false;mate->pose=C::Stand;C::carry(*mate);}
   else{hurt->state=C::Rise;hurt->hurt=0;hurt->since=simTick;++C::healed;s.patient=0;}return;}
  case Bearer:{
   Soul* hurt=find(s.patient);Soul* mate=nullptr;for(int i=0;i<C::count;i++){auto& o=C::souls[i];if(o.unit==s.unit&&o.part==Mate&&o.state==C::Attend)mate=&o;}
@@ -200,7 +201,7 @@ static void step(){
   if(!c.closing&&c.due<sentN&&age>sent[c.due].after&&simTick%10==0){const auto& s=sent[c.due];bool wait=false;if(s.design==Cars06::Police&&!s.side&&age<60*45)for(auto& u:T::units)wait|=u.stage==T::Driving&&u.scene==k&&!u.side;
    if((s.big&&q.score<4.5f)||(!wait&&(send(k,c.due)||age>sent[c.due].after+60*20)))++c.due;}
   int busy=0,there=0,waiting=0;for(auto& u:T::units)if(u.stage&&u.scene==k&&u.stage!=T::Homeward){++busy;there+=u.stage==T::Standing;}
-  for(int i=0;i<C::count;i++){auto& o=C::souls[i];waiting+=o.part==Bearer||(o.state==C::Down&&o.hurt&&!o.carried&&C::flat2(o.p-c.p)<40*40);}
+  for(int i=0;i<C::count;i++){auto& o=C::souls[i];waiting+=o.part==Bearer||(o.state==C::Down&&o.hurt&&!o.dead&&!o.carried&&C::flat2(o.p-c.p)<40*40);}
   V fire;const bool burning=target(c,c.p,fire);bool more=false;for(auto& o:C::incidents)more|=o.score>0&&simTick-o.last<60*20&&C::flat2(o.p-c.p)<80*80;if(burning||(waiting&&there)||more||!there)c.quiet=simTick;
   if(!c.closing&&((there&&simTick-c.quiet>60*38)||age>60*240||(!busy&&c.due>=sentN)||C::away(c.p)>420)){c.closing=true;for(int j=0;j<T::cordonN;)if(T::cordons[j].scene==k)T::cordons[j]=T::cordons[--T::cordonN];else ++j;for(int j=0;j<2;j++)if(c.lane[j]>=0)T::shutLane[c.lane[j]]=0;for(auto& u:T::units)if(u.scene==k&&u.lane>=0&&u.stage)T::shutLane[u.lane]=0;}
   if(c.closing&&!busy){c.on=false;if(c.came)for(auto& o:C::incidents)if(C::flat2(o.p-c.p)<80*80)o.score=0;if(!c.came)q.sent=1;}

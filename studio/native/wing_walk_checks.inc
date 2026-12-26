@@ -44,6 +44,7 @@ static void one(int c,int state){
   // Thrown about by the crash: back to the aisle, then along it to the hole.
   if(state==2)for(int k=0;k<900&&s.inside&&!s.outside&&(ab(s.local.z-z)>.12f||ab(s.local.x)>cabin[c].aisle);k++){s.yaw=side*1.5707963f;const bool aisle=ab(s.local.x)<cabin[c].aisle*.8f;walking(1,ab(s.local.z-z)<.12f||aisle?0:-clamp(s.local.x*side*4,-1,1),aisle||ab(s.local.z-z)<.12f?clamp((z-s.local.z)*side*3,-1,1):0);if(k%60==0)logline("WINGWALK back %.2f %.2f %.2f",s.local.x,s.local.y,s.local.z);}
   // Out and along the wing.
+  if(state==2){sprintf(n,"wreckhole-%s",name);const V at=a.p+V{9,6,9};BellQA::frame(look(at,a.p),n);}
   V was=s.local;float leap=0,far=0;int t=0,out=-1,stood=0,stuck=0;
   for(;t<420&&s.inside;t++){
    // Keep heading for the hole while still inside.
@@ -51,8 +52,11 @@ static void one(int c,int state){
    const float step=len(s.local-was);leap=mx(leap,step);stuck=step<.002f?stuck+1:0;was=s.local;
    if(s.outside&&out<0)out=t;if(s.outside&&s.support&&ab(s.local.x)>cabin[c].half+.6f)++stood;
    far=mx(far,ab(s.local.x));if(state<2&&stood==40){sprintf(n,"wing-%s",name);shot(n);third06[0]=true;go(1);sprintf(n,"wing3-%s",name);shot(n);third06[0]=false;}
+   if(state==2&&t%40==39)logline("WINGWALK at %.2f %.2f %.2f v %.1f %.1f %.1f support %d wall %d %d",s.local.x,s.local.y,s.local.z,s.v.x,s.v.y,s.v.z,s.support,emptySkin({side*cabin[c].half,s.local.y+.3f,s.local.z}),emptySkin({side*cabin[c].half,s.local.y+.9f,s.local.z}));
+   if(state==2&&!s.outside&&t%30==29){pad.buttons=4096;prior={};go(1);if(!s.inside)break;} // up over the edge, when it lies on its side
    if(stuck>90&&s.support)break;
   }
+  if(state==2&&out<0&&s.inside){for(int i=0;i<a.tears;i++)logline("WINGWALK hole %d %.2f %.2f %.2f half %.2f %.2f %.2f",i,a.hole[i].p.x,a.hole[i].p.y,a.hole[i].p.z,a.hole[i].h.x,a.hole[i].h.y,a.hole[i].h.z);}
   logline("WINGWALK %s z=%.1f rise=%.2f tears=%d out at %d, stood %d ticks, reached %.1f of %.1f, biggest step %.2f, inside=%d outside=%d y=%.2f stuck=%d up=%.2f",who,z,rise,a.tears,out,stood,far,span(c)*.5f,leap,s.inside,s.outside,s.local.y,stuck,a.orient().y.y);
   if(s.inside&&out<0){logline("WINGWALK stuck at %.2f %.2f %.2f want z %.2f hole %.2f %.2f %.2f half %.2f %.2f %.2f empty wall %d %d %d",s.local.x,s.local.y,s.local.z,z,a.hole[0].p.x,a.hole[0].p.y,a.hole[0].p.z,a.hole[0].h.x,a.hole[0].h.y,a.hole[0].h.z,emptySkin({side*cabin[c].half,s.local.y+.3f,s.local.z}),emptySkin({side*cabin[c].half,s.local.y+.9f,s.local.z}),emptySkin({side*cabin[c].half,s.local.y+1.5f,s.local.z}));for(U j=0;j<chairs[c].n;j++){V q=centreOfSeat[c][j]-s.local,e=extentOfSeat[c][j];if(ab(q.x)<e.x+.35f&&ab(q.z)<e.z+.35f&&ab(q.y)<1.4f)logline("WINGWALK  seat %u at %.2f %.2f %.2f size %.2f %.2f %.2f mounted %d",j,q.x,q.y,q.z,e.x,e.y,e.z,CabinKit06::mounted(a,j));}}
   test(out>=0||!s.inside,"out through the hole",who);if(state<2)test(stood>(state==1?15:30)&&far>cabin[c].half+3,"and along the wing",who);

@@ -9,6 +9,8 @@ static bool readFore(H f,int id){
 }
 static_assert(__builtin_offsetof(Fore,n)==56);
 // How far forward anybody can stand: up against the panel.
+// How far back the inside of the skin is drawn round somebody in the cockpit.
+static float frameEnd(int model){return single[model]?-2.2f:cabin[model].z0;}
 static float deckFront(int model){return fleet[model].spec.eye.z-.95f;}
 static bool inFore(int model,V p){
  auto& f=fore[model];if(!f.n)return false;

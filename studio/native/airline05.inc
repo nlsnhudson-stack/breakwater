@@ -2,6 +2,7 @@
 // is the 401 s timetable from gatwick_service.gd. Keep a private clock per
 // service so a queue, diversion or broken airframe cannot move another one.
 bool extraRunway();
+static void wingsOnRound(State& a,float dt,float down);
 namespace Airline {
 constexpr int n=4;
 constexpr int models[n]={2,3,1,4};
@@ -122,6 +123,7 @@ static void place(int i,float dt,bool initialPose){
   a.pitch+=clamp(pitch-a.pitch,-.32f*dt,.32f*dt);
   a.rollRate=(a.bank-oldBank)/dt;a.pitchRate=(a.pitch-oldPitch)/dt;
  }
+ if(mapMode){const bool met=down&&!a.grounded&&!initialPose;a.grounded=down;wingsOnRound(a,mx(dt,1/240.f),met?1.6f:0.f);}
  a.grounded=down;
  a.gear=1-ease(21,89,p.y);a.gearDown=a.gear>.5f;
  a.braking=r.hold||(!r.duration&&t>=234&&t<255);

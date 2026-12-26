@@ -16,6 +16,8 @@ struct Soul {
  B unit,part,turnNo,carried;bool near;int held;U patient;float water;V jet,lead;
  // Fallen: which loose body is theirs, how much of the pose is still its own, and which way up they landed.
  int doll;float loose;bool prone;
+ // Past helping, and then once somebody has made sure of it.
+ B dead;
 };
 }
 namespace Emergency {static void work(Crowd::Soul& s);static bool inside(V p);static V middle(V p);static void step();static void spray();static void draw();static void reset();static void blast(V p,float r);static bool following(const Crowd::Soul& s);static bool holding(const Crowd::Soul& s);}
@@ -222,10 +224,10 @@ static void attend(Soul& s){
  if(s.unit){Emergency::work(s);return;}
  // A paramedic goes to whoever is down; the others take their places.
  if(s.job==F::Medic){
-  if(s.helped>=count||(s.helped>=0&&souls[s.helped].state!=Down))s.helped=-1;
-  if(s.helped<0&&(simTick+s.seed)%24==0){float best=45*45;for(int i=0;i<count;i++){auto& o=souls[i];if(o.state!=Down||simTick-o.since<90)continue;bool other=false;for(int j=0;j<count;j++)other|=souls+j!=&s&&souls[j].state==Attend&&souls[j].helped==i;const float d=flat2(o.p-s.p);if(!other&&ab(o.p.y-s.p.y)<2.5f&&d<best){best=d;s.helped=i;}}s.since=simTick;}
+  if(s.helped>=count||(s.helped>=0&&(souls[s.helped].state!=Down||souls[s.helped].dead>1)))s.helped=-1;
+  if(s.helped<0&&(simTick+s.seed)%24==0){float best=45*45;for(int i=0;i<count;i++){auto& o=souls[i];if(o.state!=Down||o.dead>1||simTick-o.since<90)continue;bool other=false;for(int j=0;j<count;j++)other|=souls+j!=&s&&souls[j].state==Attend&&souls[j].helped==i;const float d=flat2(o.p-s.p);if(!other&&ab(o.p.y-s.p.y)<2.5f&&d<best){best=d;s.helped=i;}}s.since=simTick;}
   if(s.helped>=0){auto& o=souls[s.helped];V d=o.p-s.p;if(flat2(d)>1.0f){if(steer(s,level(d),s.speed)||flat2(d)<3){s.since=simTick;s.pose=Stand;}if(flat2(d)<2.2f)goto tend;footing(s);return;}
-   tend:s.pace=0;s.f=level(s.f+(level(d)-s.f)*.2f);s.pose=Kneel;if(simTick-s.since>60*9){o.state=Rise;o.hurt=0;o.since=simTick;++healed;s.helped=-1;s.pose=Stand;}footing(s);return;}
+   tend:s.pace=0;s.f=level(s.f+(level(d)-s.f)*.2f);s.pose=Kneel;if(simTick-s.since>60*9){if(o.dead)o.dead=2;else{o.state=Rise;o.hurt=0;o.since=simTick;++healed;}s.helped=-1;s.pose=Stand;}footing(s);return;}
  }
  V d=s.goal-s.p;d.y=0;const bool there=flat2(d)<1.4f*1.4f||(s.stuck&&simTick-s.since>90);
  if(!there&&simTick-s.since<60*40){if(!steer(s,level(d),s.speed)&&(simTick-s.since)>240)s.goal=s.p;footing(s);return;}

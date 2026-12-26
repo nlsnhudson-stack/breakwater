@@ -109,7 +109,7 @@ void crashTrail(const State&);void crashFlash(V,V,float,int);void wreckDetail(co
 void renderAircraft(bool);
 
 static Camera cabinCamera(int who);
-Debris fittingBody(const State& a,int i);static void tendSeats(State& a,float dt);static void blastSeats(State& a,V p,V half);static V localEyes(const Seat& s);static V worldUp(const Attitude& q);static V stanceUp(const State&,int);
+static bool kickPanel(int who);static void openPanel(State& a,V at);static float wallAt(const State& a,V p);Debris fittingBody(const State& a,int i);static void tendSeats(State& a,float dt);static void blastSeats(State& a,V p,V half);static V localEyes(const Seat& s);static V worldUp(const Attitude& q);static V stanceUp(const State&,int);
 static void seatTick(float dt);
 static bool nearDoor(const State&,const Seat&);
 bool enter(int who,bool teleport=false);
@@ -148,7 +148,7 @@ flat out float scuff;
 #endif
 void main(){
  studioInk=paint.x;
- mat4 m=pose[paint.y&255u];
+ mat4 m=pose[(paint.y&255u)+uint(gl_InstanceID)];
  vec3 raw=pos;
  vec3 localNormal=dir;
  if(((paint.y>>8)&255u)==5u){
@@ -159,7 +159,7 @@ void main(){
   vec2 shaft=vec2(sign(pos.x)*26.1,-1.65);
   raw.xy=shaft+spin*(pos.xy-shaft);
   localNormal.xy=spin*localNormal.xy;
- }else if(((paint.y>>8)&255u)==7u){
+ }else if(((paint.y>>8)&255u)==7u&&(paint.y&255u)>=4u){ // on the body it is the windscreen, and stays put
   // The fans of the newer fleet turn inside their own pod.
   float a=pos.x<0.?pose[20][3].x:pose[20][3].y;
   mat2 spin=mat2(cos(a),sin(a),-sin(a),cos(a));
@@ -200,7 +200,7 @@ void main(){
  n.z-=twist*n.y;
  n.x-=dot(n.yz,tilt);
  if(pose[22][0].w>.5)n/=vec3(1.063*1.063,1.273*1.273,.984*.984);
- normal=mat3(m)*n;albedo=rgb(paint.x);style=paint.y>>8;
+ normal=mat3(m)*n;albedo=rgb(paint.x);style=paint.y>>8;if((paint.y&255u)>=4u)style|=0x40000000u;
  if(pose[22][0].w!=0.){
   if(paint.x==0xf99428u||paint.x==0xffb428u)albedo=pose[22][0].xyz;
   if(paint.x==0x1f3f70u)albedo=vec3(.079,.176,.345);
@@ -275,7 +275,9 @@ float tornSkin(){
 static constexpr char airDepthFS[]=R"AIR(
 void main(){int i=coatingIndex(studioInk);if(i>=0&&finishes[i].tint.w==5.)discard;doorOpening();tornOff();if(wounds>0)tornSkin();if(panelEnds.y<90.)exposedEdge();}
 )AIR";
-static constexpr char fsrc[]=R"AIR(
+static constexpr char fsrc[]=
+#include "cabin_finish.inc"
+R"AIR(
 layout(location=50) uniform uint panePass;
 in vec3 at;
 in vec3 normal;
@@ -297,7 +299,7 @@ float aircraftBolt(vec2 p){
 void main(){
  int coating=coatingIndex(studioInk);
  // The windscreen can be seen through from near by.
- bool screen=(style&255u)==7u&&pose[23][2].w>.5;
+ bool screen=(style&255u)==7u&&(style&0x40000000u)==0u&&pose[23][2].w>.5;
  bool pane=screen||(coating>=0&&finishes[coating].tint.w==5.);
  if(pane!=(panePass==1u))discard;
  doorOpening();
@@ -315,19 +317,23 @@ void main(){
  // Inside, the cabin liner and windscreen posts already define the
  // apertures. Only omit the opaque outer skin behind them. The door,
  // wings, furnishings and damage masks remain separate geometry.
- if((material==1u||material==7u)&&pose[23][3].w>0.)discard;
+ // Round the cockpit the skin itself is open behind its glass, so there it
+ // stays: the frames seen from inside are the frames seen from outside.
+ bool within=pose[23][3].w>0.&&material==1u&&original.z<pose[23][3].z;
+ if((material==1u||material==7u)&&pose[23][3].w>0.&&!within)discard;
  vec3 t=eye-at;
  float d=max(.001,length(t));
  vec3 v=t/d,n=normalize(normal);
  bool behind=dot(n,v)<0.;if(behind)n=-n;
  vec3 p=original;
- vec3 base=linearPaint(albedo);
+ vec3 base=linearPaint(within&&behind?vec3(.337,.38,.42):albedo);
  float rough=.35,metal=.035,ao=1.,clearcoat=.09;
  float scale=max(.46,pose[21][3].x*.5);
  vec3 glow=vec3(0.);
  float fire=0.;
  float alpha=1.,gloss=1.;
- if(coating>=0){
+ if(within&&behind){rough=.72;metal=.02;clearcoat=0.;}
+ else if(coating>=0){
   studioFinish(coating,p,normal,n,base,rough,metal,alpha,gloss);
   clearcoat=pane?gloss:0.;
  }else if(surface==1u||surface==2u){
@@ -412,6 +418,7 @@ void main(){
  }else if(surface==12u){
   rough=.53;base*=1.-.21*aircraftJoint(p.z,.84,.004);
  }
+ if(coating<0&&surface>=15u){if(surface==19u)base=albedo;cabinFinish(surface,p,normalize(normal),base,rough,metal,glow,clearcoat);}
  if(coating<0&&surface==14u){
   // Recessed monitor with a horizontal flight path, live route cursor
   // and a small row of backlit status indicators.
@@ -437,17 +444,21 @@ void main(){
  vec3 f0=mix(vec3(.036),base,metal);
  vec3 incoming=sunlight()*ndl*occ;
  vec3 ambient=mix(vec3(.089,.081,.073),vec3(.38,.47,.59),n.y*.5+.5)*skyLight();
- if(material==2u){
+ bool indoors=material==2u||(within&&behind);
+ if(indoors){
+  ambient=mix(vec3(.155,.15,.146),vec3(.36,.35,.33),n.y*.5+.5)*(.35+.65*skyState.z);
   // Window spill, overhead strip and under-seat contact shading.
   float aisle=clamp(1.-abs(p.x)/max(.51,pose[21][3].x),0.,1.);
   float pool=.5+.5*cos(p.z*6.1);
   float height=clamp((p.y+pose[21][1].w)*.77,0.,1.);
-  ambient+=vec3(.31,.267,.19)*(.47+.36*pool+.12*aisle+.46*height);
-  ambient+=vec3(.081,.117,.16)*(1.-aisle)*skyState.z;
+  ambient+=vec3(.27,.245,.2)*(.36+.24*pool*aisle+.12*aisle+.38*height);
+  ambient+=vec3(.1,.125,.15)*(1.-aisle)*skyState.z*(.6+.4*abs(n.x));
   ao*=.63+.37*height;incoming*=.37;
  }
  vec3 env=mix(vec3(.071,.071,.068)*skyLight(),air(r),smoothstep(-.13,.12,r.y));
  if(r.y>0.&&surface==3u)env+=.38*skyLight()*smoothstep(.38,.64,noise(r.xz/max(.1,r.y)*3.));
+ // Indoors a shiny thing shows the cabin and its strip of lights, not the sky.
+ if(indoors)env=vec3(.30,.29,.27)*mix(.3,1.,smoothstep(-.5,.8,r.y))*(.4+.6*skyState.z)+vec3(.75,.7,.6)*smoothstep(.16,.05,abs(r.x))*smoothstep(.25,.6,r.y);
  vec3 fres=mix(f0,vec3(1.),edge);
  vec3 c=base*(ambient*ao+.318*(1.-metal)*incoming)+incoming*min(7.,D*vis)*fres;
  c+=env*(fres+clearcoat*(.27+.73*edge))*(1.-rough*.63)*ao;
@@ -462,72 +473,9 @@ struct Transform {V x;float damage;V y;float b;V z;float c;V p;float show;};
 static_assert(sizeof(Transform)==64);
 Transform matrices[43];
 static_assert(skinSlots07==32);
-// The panel sits on the authored coaming rather than the HUD. The second
-// camera sees only the exterior, even with the pilot using the instruments.
-static constexpr char panelVS[]=R"AIR(
-layout(std140,binding=2) uniform Palette {mat4 pose[43];};
-out vec2 board;
-flat out vec4 motion;
-flat out vec4 readout;
-void main(){
- vec2 corner[6]=vec2[](vec2(-1,-1),vec2(1,-1),vec2(-1,1),vec2(-1,1),vec2(1,-1),vec2(1,1));
- vec2 a=corner[gl_VertexID];
- vec3 p=pose[23][0].xyz+vec3(a*vec2(.412,.1025),0.);
- gl_Position=camera(mat3(pose[0])*p+pose[0][3].xyz);
- board=a*vec2(2.,.5);
- motion=pose[23][1];readout=pose[23][2];
-}
-)AIR";
-static constexpr char panelFS[]=R"AIR(
-in vec2 board;
-flat in vec4 motion;
-flat in vec4 readout;
-out vec4 outColour;
-float segment(vec2 p,vec2 ext){vec2 d=abs(p)-ext;return 1.-smoothstep(.005,.033,max(d.x,d.y));}
-float digit(vec2 p,int x){
- if(abs(p.x)>.32||abs(p.y)>.56)return 0.;
- const int bits[10]=int[](63,6,91,79,102,109,125,7,127,111);
- int m=bits[clamp(x,0,9)];
- float glow=0.;
- for(int i=0;i<3;i++){
-  if((m&(i==0?1:i==1?64:8))!=0)glow+=segment(p-vec2(0.,.44-float(i)*.44),vec2(.19,.039));
- }
- if((m&(p.y>0.?2:4))!=0)glow+=segment(vec2(p.x-.225,abs(p.y)-.22),vec2(.037,.164));
- if((m&(p.y>0.?32:16))!=0)glow+=segment(vec2(p.x+.225,abs(p.y)-.22),vec2(.037,.164));
- return glow;
-}
-float number(vec2 p,float n,int size){
- int x=max(int(n+.5),0);
- float f=0.;
- for(int i=0;i<size;i++){
-  if(i==0||x>0||size==3)f+=digit(p-vec2((float(size-1)*.5-float(i))*.75,0.),x%10);
-  x/=10;
- }
- return f;
-}
-void main(){
- vec2 p=board;
- vec3 c=vec3(.005,.012,.022);
- vec3 cyan=vec3(.30,.94,1.16);
- if(abs(p.x)<.79){
-  float h=dot(p,vec2(sin(motion.y),cos(motion.y)))+motion.x*.88;
-  c=h>0.?vec3(.038,.25,.40):vec3(.33,.13,.051);
-  if(abs(h)<.009||(abs(p.x)<.14&&abs(fract(h*6.)-.5)<.029))c=vec3(.82,.89,.83);
-  if(abs(p.y)<.018&&abs(p.x)<.41&&(abs(p.x)>.091||abs(p.x)<.024))c=vec3(1.,.52,.09);
-  if(p.y>.286&&abs(p.x)<.33)c=.013+number((p-vec2(0.,.386))/.125,motion.z,3)*cyan;
- }else{
-  p.x-=sign(p.x)*1.39;
-  bool left=board.x<0.;
-  c+=number(p/.247,left?readout.x:readout.y,4)*vec3(.89,1.,1.);
-  if(abs(p.x)<.48&&abs(p.y-.302)<.031)c=left?cyan:vec3(.94,.70,.25);
-  if(left&&abs(p.x)<.48&&abs(p.y+.316)<.05)c=p.x+.48<motion.w*.96?cyan:vec3(.041,.074,.083);
-  if(!left&&length(vec2(mod(p.x+.177,.354)-.177,p.y+.316))<.068)c=readout.z>.97?vec3(.14,.98,.30):readout.z>.01?vec3(1.,.59,.08):vec3(.04,.06,.07);
- }
- outColour=vec4(c,1.);
-}
-)AIR";
-static U shade,depth,palette,instruments;
+static U shade,depth,palette;
 #include "airframe06.inc"
+#include "thing_kit.inc"
 static bool drawAll;  // the whole fleet still has to be drawn this frame
 static int pending=-1;static bool panelView,cabinView,deckView,backView;static U tornHull;
 struct Slice {Transform pose[43];int side;};
@@ -596,7 +544,7 @@ static void renderSingle(bool shadow){
   DepthMask(1);Disable(BLEND);Uniform1ui(50,0);
  }
  if(tornHull){UseProgram(shadow?depth:shade);Uniform1ui(51,0);tornHull=0;}
- if(!shadow&&panelView){UseProgram(instruments);BindVertexArray(emptyVao);DrawArrays(TRIS,0,6);}
+ 
  Enable(CULL);BindVertexArray(boxVao);
  if(!shadow){BindBufferBase(UBO,2,0);pending=-1;}
 }
@@ -605,8 +553,7 @@ bool init(){
  H f=openf(opt("--studio-air=")?"studio-new-planes.bin":"new-planes.bin");U hdr[2];
  if(!valid(f)||!get(f,hdr,8)||hdr[0]!=0x384e4c50u||hdr[1]!=count){closef(f);return false;}
  shade=program("fleet",vsrc,fsrc,"",shadowing,damageFS);depth=program("fleet shadow",vsrc,airDepthFS,"#define SUN_PASS 1\n","",damageFS);
- instruments=program("flight display",panelVS,panelFS);
- if(!shade||!depth||!instruments){closef(f);return false;}
+ if(!shade||!depth){closef(f);return false;}
  GenBuffers(1,&palette);U tris=0;
  for(auto&m:fleet){
   auto&s=m.spec;const int id=int(&m-fleet);
@@ -614,7 +561,7 @@ bool init(){
   if(!(fitted[id]=here!=0))continue;
   if(!get(f,&traits[id],sizeof(Traits))){closef(f);return false;}
   adopt(id,traits[id]);
-  if(!get(f,&s,sizeof s)||s.vertices>500000||s.indices>1200000||s.joints<6||s.joints>16||s.samples>200||
+  if(!get(f,&s,sizeof s)||s.vertices>1000000||s.indices>2400000||s.joints<6||s.joints>16||s.samples>200||
      !get(f,m.joint,sizeof(Joint)*s.joints)||!get(f,m.probe,sizeof(Probe)*s.samples)){closef(f);return false;}
   if(Q(s.sections[0])+s.sections[1]+s.sections[2]+s.sections[3]!=s.indices){closef(f);return false;}
   for(U i=0;i<s.joints;i++)if(U(m.joint[i].parent)>=6){closef(f);return false;}
@@ -624,7 +571,7 @@ bool init(){
   auto& list=chairs[id];U n[3];
   if(!get(f,n,12)||n[2]>640||!get(f,list.first,n[2]*4)){dealloc(data);closef(f);return false;}
   list.groupSize=n[0];list.indices=n[1];list.n=n[2];
-  if(!readFore(f,id)){dealloc(data);closef(f);return false;}
+  if(!readFore(f,id)||!readLockers(f,id)){dealloc(data);closef(f);return false;}
   AirFit::classify(m,data);
   Systems::measure(m,int(&m-fleet),data);
   GenVertexArrays(1,&m.vao);BindVertexArray(m.vao);
@@ -638,6 +585,7 @@ bool init(){
   AirFit::build(m,int(&m-fleet),data);
   dealloc(data);tris+=s.indices/3;
  }
+ if(!readThings(f)){closef(f);return false;}
  BindVertexArray(0);BindBuffer(ARRAY,0);closef(f);
  Render::aircraftHook=renderAircraft;
  logline("FLEET models=%d triangles=%u",count,tris);
@@ -766,11 +714,12 @@ static void queueBody(){
      eye.z>=c.z0-.1f&&eye.z<=cabinEnd[a.model]+.1f&&(!a.snapped||eye.z<a.seam))
    matrices[23].show=1;
   if(inDeck(a.model,eye))matrices[23].show=1;
+  matrices[23].p.z=frameEnd(a.model);
  }
+ // What the screens in the cockpit read.
+ {float heading=a.yaw*57.29578f;heading-=360.f*fl(heading/360.f);auto& m=matrices[23];m.y={a.pitch,a.bank,heading};m.b=a.throttle;m.z={3.6f*len(a.v),a.p.y-spec.height,a.gear};}
  if(panelView){
-  float heading=a.yaw*57.29578f;heading-=360.f*fl(heading/360.f);
-  matrices[23]={spec.eye+V{0,-.433f,-.941f},0,{a.pitch,a.bank,heading},a.throttle,
-    {3.6f*len(a.v),a.p.y-spec.height,a.gear},0,{},1};
+  auto& m=matrices[23];m.c=0;m.p={0,0,frameEnd(a.model)};m.show=1;
  }
 }
 // A Studio map has aircraft but no city airport.
@@ -1037,7 +986,7 @@ void controls(float dt){
  float dx=dragX*.004f*sensitivity+dt*axisPad(pad.rx)*2.68f;
  float dy=(-dragY*.004f*sensitivity+dt*axisPad(pad.ry)*2.68f)*(invertLook?-1.f:1.f);
  if(currentAir().walkers[0].inside){
-  if((pressed['E']||tap(16384))&&nearDoor(a,a.walkers[0]))useDoor(0);
+  if(pressed['E']||tap(16384)){if(nearDoor(a,a.walkers[0])&&(!a.crashed||!a.door))useDoor(0);else kickPanel(0);}
   walk(0,keys['W']-keys['S']+axisPad(pad.ly),keys['D']-keys['A']+axisPad(pad.lx),
     dx,dy);
   return;
@@ -1071,6 +1020,7 @@ static float approach(float current,float target,float gain){
  return current+(target-current)*clamp(gain,0,1);
 }
  static void suffer(State&);static void sufferLanding(State&,float);
+ static void wingsLand(State&,float);
  #include "flight_lift.inc"
 static void dynamics(State& a,const Spec& s,float dt){
  float cruise=speed(a.model);
@@ -1135,7 +1085,7 @@ static bool stirless(const State& a){
  if(!mapMode||(a.impactTick&&a.age-a.impactTick<280))return false;
  // Wedged somewhere it would shiver for ever; what matters is that it gets nowhere.
  if(a.crashed)return dot(a.v,a.v)<2&&dot(a.omega,a.omega)<.4f;
- return dot(a.v,a.v)==0&&dot(a.omega,a.omega)==0&&a.grounded&&!a.pilot&&!a.engine&&!a.door&&a.swing<=0&&a.rpm<.001f&&a.throttle<=0&&a.pitch==0&&a.bank==0;
+ return dot(a.wings[0].rate,a.wings[0].rate)+dot(a.wings[1].rate,a.wings[1].rate)<1e-5f&&dot(a.v,a.v)==0&&dot(a.omega,a.omega)==0&&a.grounded&&!a.pilot&&!a.engine&&!a.door&&a.swing<=0&&a.rpm<.001f&&a.throttle<=0&&a.pitch==0&&a.bank==0;
 }
 static void noteRest(const State& a,int i){
  auto& n=naps[i];
@@ -1236,7 +1186,7 @@ static void bodyStep(float dt){
    if(horizontal<.3f){a.skid=0;a.v={};}
    clearance=s.radius*.92f;
   }else if(!a.grounded){
-   sufferLanding(a,down);
+   sufferLanding(a,down);wingsLand(a,down);
    if(down>2)puff({{next.x,floor,next.z},.24f,0x7f7f80,7});
    notice("Touchdown    /    Space to brake");
   }

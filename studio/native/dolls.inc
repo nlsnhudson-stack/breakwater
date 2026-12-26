@@ -56,6 +56,11 @@ static void twist(Doll& d,int i,V r){auto& q=d.q[i];const Spin e=Spin{r.x*.5f,r.
 static V reached(const Doll& d,int i,V l){return d.at[i]+turned(d.q[i],l);}
 // The pose a body is in, as eleven parts.
 static void posed(const F::Seen& q,V& hips,Spin* out){V at[F::bones];F::Axes t[F::bones],s[F::bones];F::place(q,{},at,t,s,out);hips=at[F::Pelvis];}
+// Where the round parts of a body in that pose are, and how big.
+static void ballsOf(const F::Look& look,V hips,const Spin* q,V* c,float* r){
+ prepare();const Build& b=build_[look.woman>.5f];const float k=look.tall,girth=mn(1.35f,look.girth);V at[limbs];at[0]=hips+turned(q[0],b.com[0])*k;for(auto& j:b.joint)at[j.b]=at[j.a]+(turned(q[j.a],j.pa)-turned(q[j.b],j.pb))*k;
+ for(int i=0;i<ballN;i++){auto& a=b.ball[i];r[i]=a.r*k*(a.part<2?girth:1+(girth-1)*.5f);c[i]=at[a.part]+turned(q[a.part],{a.p.x*k,a.p.y*k,a.p.z*k*(a.part<2?girth:1.f)});}
+}
 static bool alive(int i){return i>0&&i<=most&&doll[i-1].used;}
 static void drop(int i){if(alive(i))doll[i-1].used=false;}
 // A loose body in the pose it was last seen in. Zero if there is no room for one more.
@@ -106,7 +111,11 @@ static void run(Doll& d){
  for(U i=0;i<limbs;i++)going=mx(going,len(d.v[i])+.3f*len(d.w[i]));
  for(int i=0;i<ballN;i++){auto& a=b.ball[i];const float fat=a.part<2?d.girth:1+(d.girth-1)*.5f;r[i]=a.r*k*fat;c[i]=reached(d,a.part,{a.p.x*k,a.p.y*k,a.p.z*k*(a.part<2?d.girth:1.f)});lo=Phys::least(lo,c[i]-V{r[i],r[i],r[i]});hi=Phys::most(hi,c[i]+V{r[i],r[i],r[i]});}
  const float slackness=.03f+going*dt*1.1f;const V mid=(lo+hi)*.5f+d.base,half=(hi-lo)*.5f+V{1,1,1}*slackness;const int n=d.about?d.about(d,mid,half,box,160):gather(d,mid,half,box,160);int m=0;for(int j=0;j<n;j++)box[j].c-=d.base;
- for(int j=0;j<n;j++){auto& a=box[j];const float move=len(a.v)*dt;for(int i=0;i<ballN&&m<900;i++){V l=c[i]-a.c;if(!a.square)l=a.r.back(l);const V gap=Phys::mag(l)-a.half;const float reach=r[i]+slackness+move;if(gap.x>reach||gap.y>reach||gap.z>reach)continue;int ax=0;if(gap.y>gap.x)ax=1;if(gap.z>Phys::axis(gap,ax))ax=2;float side=Phys::axis(l,ax)<0?-1.f:1.f;const int u=order.up[i];if(u>=0){V o=c[u]-a.c;if(!a.square)o=a.r.back(o);entry(o,l,a.half,ax,side);}touch[m++]={short(i),short(j),B(ax),side};}}
+ V torso={};{float k_=0;for(int i=0;i<ballN;i++)if(b.ball[i].part<3){torso+=c[i];k_+=1;}torso=torso/k_;}
+ for(int j=0;j<n;j++){auto& a=box[j];const float move=len(a.v)*dt;for(int i=0;i<ballN&&m<900;i++){V l=c[i]-a.c;if(!a.square)l=a.r.back(l);const V gap=Phys::mag(l)-a.half;const float reach=r[i]+slackness+move;if(gap.x>reach||gap.y>reach||gap.z>reach)continue;int ax=0;if(gap.y>gap.x)ax=1;if(gap.z>Phys::axis(gap,ax))ax=2;float side=Phys::axis(l,ax)<0?-1.f:1.f;const int u=order.up[i];if(u>=0){V o=c[u]-a.c;if(!a.square)o=a.r.back(o);entry(o,l,a.half,ax,side);}
+  // Half of the back one side of something thin and half the other: all of it goes the way most of it is.
+  if(d.owner&&b.ball[i].part<3&&gap.x<0&&gap.y<0&&gap.z<0){V o=torso-a.c;if(!a.square)o=a.r.back(o);const V e=Phys::mag(o)-a.half;ax=0;if(e.y>e.x)ax=1;if(e.z>Phys::axis(e,ax))ax=2;side=Phys::axis(o,ax)<0?-1.f:1.f;}
+  touch[m++]={short(i),short(j),B(ax),side};}}
  // The ground itself, wherever it is not made of blocks: grass, slopes, dents.
  float floor_[ballN];V lie[ballN];const bool town=!d.owner;int land[24],lands=0;if(town&&mapMode)query(mid,half+V{0,.45f,0},[&](int q){if(boxes[q].flags&4096u&&lands<24&&!Terrain::ignore(q))land[lands++]=q;});
  if(town)for(int i=0;i<ballN;i++){
