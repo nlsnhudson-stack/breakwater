@@ -14,7 +14,6 @@ static float fade(float q){const float t=1-mn(1,q);return t*t;}
 static Field* field(int type){return U(type)<256&&bank[type]&&bank[type]->on?bank[type]:nullptr;}
 static int count; // vehicles that are bent at all
 static void clear(int type){auto* f=field(type);if(f){f->on=false;--count;}}
-static void clear(){for(int i=0;i<256;i++)clear(i);}
 static Node sample(const Field& f,V p){
  const float x=clamp((p.x-f.lo.x)/f.size.x,0,.9999f)*(NX-1),y=clamp((p.y-f.lo.y)/f.size.y,0,.9999f)*(NY-1),z=clamp((p.z-f.lo.z)/f.size.z,0,.9999f)*(NZ-1);
  const int i=int(x),j=int(y),k=int(z);const float u=x-i,v=y-j,w=z-k;Node r{};

@@ -11,7 +11,7 @@ static V inSheet(const Sheet& s,V p){const V d=p-boxes[s.row].p;return {d.x*s.cy
 static Sheet sheetOf(int row){
  const Box& b=boxes[row];const U q=World::pose(row);Sheet s{row,-1,World::yawOf(q),World::tiltOf(q),1,0,0,0,0};
  const float lean=b.rgb&0x08000000u?float(int(b.flags)>>16)*(1.f/8192.f):0.f;
- s.cy=cosf(s.yaw);s.sy=sinf(s.yaw);s.rise=sinf(s.tilt)/cosf(s.tilt);s.fall=sinf(lean)/cosf(lean);s.reach=.5f*(b.s.x+b.s.z)+1;return s;
+ s.cy=cosf(s.yaw);s.sy=sinf(s.yaw);s.rise=sinf(s.tilt)/cosf(s.tilt);s.fall=sinf(lean)/(cosf(lean)*cosf(s.tilt));s.reach=.5f*(b.s.x+b.s.z)+1;return s;
 }
 static bool crease(int row,V from,V path,float depth,float radial,bool apply){
  const Box& b=boxes[row];int n=-1;for(int i=0;i<sheets.n;i++)if(sheets[i].row==row)n=i;

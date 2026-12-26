@@ -56,6 +56,16 @@ static void run(){
   path("walk-night",105,[&](int f){V e=p+along*(f*.09f);return look(e,e+along*10.f+out*2.f);});
  }
  Sight::late=0;
+ // What is kept on the graphics card of the country far off must be what stands.
+ {
+  namespace F=Visibility06::FarBlocks;const V o=streetOrigin,tower=o+V{263,40,60};
+  auto wrong=[&](const char* when){int bad=0,seen=0,rows=0;static int upTo[256],roofsTo[256];for(int k=0;k<F::n;k++){auto& b=F::all[k];if(b.dirty)continue;++seen;Draw* out=make<Draw>(b.room+1);Draw* roofs=nullptr;const int n=F::write(b,out,upTo,roofs,roofsTo);bad+=memcmp(upTo,b.upTo,sizeof upTo)||memcmp(roofsTo,b.roofsTo,sizeof roofsTo);rows+=n;dealloc(out);if(roofs)dealloc(roofs);}
+   logline("SIGHT far blocks %s: %d of %d looked at, %d rows, %d wrong",when,seen,F::n,rows,bad);failed+=bad;return rows;};
+  auto watch=[&](int n){const V e=tower+V{0,160,1100};user.mode=0;user.eye=e;for(int k=0;k<n;k++){tick();eventCount=0;render(look(e,tower),false,0,0);SwapBuffers(dc);}};
+  clearWorld();watch(130);const int before=wrong("whole");
+  for(int k=0;k<5;k++)execute({simTick,0,tower+V{0,k*14.f-20,0},{0,0,-1},9.f},true);watch(60);const int after=wrong("with a tower blown open");
+  clearWorld();watch(130);const int again=wrong("put right");if(after>=before||again!=before){logline("SIGHT far blocks do not follow what is broken");++failed;}
+ }
  logline("SIGHT shots=%d worst=%.3f%% %s",shots,worstShare,failed||!skipped?"FAIL":"PASS");
 }
 }

@@ -18,7 +18,7 @@ export const UNSEEN=0x40000000,UNTOUCHED=0x20000000
 export function poseWord(yaw,tilt,bits=0){const y=Math.round(yaw/(2*Math.PI)*16384)&16383,t=Math.round(tilt*8192)&32767;return (0x80000000|bits|t<<14|y)>>>0}
 
 export function layLand(map,{soil=0x738755,edge,pads=[]}={}){
- const net=network(map),water=net.water,lights=(map.objects??[]).filter(o=>o.master==='Traffic light'),decksWalks=[];net.addPads(pads);const chunks=new Map(),near=[]
+ const net=network(map),water=net.water,lights=(map.objects??[]).filter(o=>o.master==='Traffic light'),decksWalks=[],bridges=[];net.addPads(pads);const chunks=new Map(),near=[]
  const put=(x,y,z,s,color,mat,pose=0,lean=0,land=true)=>{
   const i=Math.floor(x/chunk),j=Math.floor(z/chunk),k=i+','+j;let c=chunks.get(k);if(!c)chunks.set(k,c={i,j,x:(i+.5)*chunk,z:(j+.5)*chunk,blocks:[]})
   c.blocks.push({p:[x-c.x,y,z-c.z],s,rgb:color,mat,pose,lean,land})
@@ -28,17 +28,17 @@ export function layLand(map,{soil=0x738755,edge,pads=[]}={}){
  const holes=tubeHoles(map);net.holes=holes;let roads=true
  const inHole=(x,z,r=0)=>holes.some(h=>x>h.x0-r&&x<h.x1+r&&z>h.z0-r&&z<h.z1+r)
  // A strip from one point to another: `top` is its upper face.
- const strip=(ax,ay,az,bx,by,bz,w,thick,color,mat,over=0,land=true)=>{
+ const strip=(ax,ay,az,bx,by,bz,w,thick,color,mat,over=0,land=true,lean=0)=>{
   const dx=bx-ax,dz=bz-az,run=hyp(dx,dz),l=hyp(run,by-ay);if(l<.02)return
   if(roads&&holes.length){const L=run/2+over/2,tx=dx/(run||1),tz=dz/(run||1),ex=Math.abs(tx)*L+Math.abs(tz)*w/2,ez=Math.abs(tz)*L+Math.abs(tx)*w/2,cx=(ax+bx)/2,cz=(az+bz)/2
    if(holes.some(h=>cx+ex>h.x0&&cx-ex<h.x1&&cz+ez>h.z0&&cz-ez<h.z1)){
     if(Math.max(run,w)<.4)return
-    if(run>=w){const my=(ay+by)/2;strip(ax,ay,az,cx,my,cz,w,thick,color,mat,over/2,land);strip(cx,my,cz,bx,by,bz,w,thick,color,mat,over/2,land)}
-    else for(const e of [-1,1])strip(ax-tz*e*w/4,ay,az+tx*e*w/4,bx-tz*e*w/4,by,bz+tx*e*w/4,w/2,thick,color,mat,over,land)
+    if(run>=w){const my=(ay+by)/2;strip(ax,ay,az,cx,my,cz,w,thick,color,mat,over/2,land,lean);strip(cx,my,cz,bx,by,bz,w,thick,color,mat,over/2,land,lean)}
+    else for(const e of [-1,1])strip(ax-tz*e*w/4,ay,az+tx*e*w/4,bx-tz*e*w/4,by,bz+tx*e*w/4,w/2,thick,color,mat,over,land,lean)
     return}}
-  put((ax+bx)/2,(ay+by)/2-thick/2,(az+bz)/2,[l+over,thick,w],color,mat,poseWord(Math.atan2(-dz,dx),Math.atan2(by-ay,run),UNTOUCHED),0,land)
+  put((ax+bx)/2,(ay+by)/2-thick/2,(az+bz)/2,[l+over,thick,w],color,mat,poseWord(Math.atan2(-dz,dx),Math.atan2(by-ay,run),UNTOUCHED),lean,land)
  }
- const solid=(x0,x1,z0,z1,top,thick=.4,mat=2)=>put((x0+x1)/2,top-thick/2,(z0+z1)/2,[x1-x0,thick,z1-z0],0x808080,mat,poseWord(0,0,UNSEEN))
+ const solid=(x0,x1,z0,z1,top,thick=.4,mat=2)=>put((x0+x1)/2,top-thick/2,(z0+z1)/2,[x1-x0,thick,z1-z0],mat===1?soil|1:0x808080,mat,poseWord(0,0,UNSEEN))
  // How far along a road two points can be and still look like one straight.
  const stations=(r,off,from=0,to=r.length,most=9)=>{const l=r.line,out=[from];for(let i=1;i<l.length;i++)if(l[i].s>from+.05&&l[i].s<to-.05)out.push(l[i].s);out.push(to)
   const fine=[out[0]];for(let i=1;i<out.length;i++){const a=fine.at(-1),n=Math.max(1,Math.ceil((out[i]-a)/most));for(let k=1;k<=n;k++)fine.push(a+(out[i]-a)*k/n)}return fine}
@@ -99,13 +99,18 @@ export function layLand(map,{soil=0x738755,edge,pads=[]}={}){
    out.push(b);a=b}
   for(let i=1;i<out.length;i++){const p=pts[out[i-1]],q=pts[out[i]],l=hyp(q.x-p.x,q.z-p.z);if(l<.05)continue;segs.push({a:p,b:q,l,tx:(q.x-p.x)/l,tz:(q.z-p.z)/l,r:p.r,i})}
  }
+ // Where a deck takes over, the edge would turn and run across the road.
+ {const over=(x,z,y)=>net.near(x,z,30).some(o=>o.d<-.25&&Math.abs(o.y-y)<.9&&o.r.decks.some(([a,b])=>o.s>a-1.6&&o.s<b+1.6));for(let i=segs.length;i--;){const g=segs[i];if(over((g.a.x+g.b.x)/2,(g.a.z+g.b.z)/2,(g.a.y+g.b.y)/2))segs.splice(i,1)}}
  for(let i=0;i<segs.length;i++){const g=segs[i],o=segs[i+1];if(o&&o.a===g.b){const t=Math.abs(Math.atan2(g.tx*o.tz-g.tz*o.tx,g.tx*o.tx+g.tz*o.tz));g.bend=Math.max(g.bend??0,t);o.bend=t}}
  // The road is on one known side of every piece; check it once per piece.
+ for(const g of segs){const mx=(g.a.x+g.b.x)/2,mz=(g.a.z+g.b.z)/2;let nx=g.tz,nz=-g.tx;if(look(mx+nx*.25,mz+nz*.25).d<look(mx-nx*.25,mz-nz*.25).d){nx=-nx;nz=-nz}g.nx=nx;g.nz=nz}
+ // Only the outside of a bend has a gap to close; reaching further on the
+ // inside would stick out past the next piece.
+ for(let i=0;i+1<segs.length;i++){const g=segs[i],o=segs[i+1];if(o.a!==g.b)continue;const t=g.nx*o.tx+g.nz*o.tz;if(t<0)g.out=o.out=Math.max(g.out??0,o.out??0,g.bend);else if(t>0)g.inn=o.inn=Math.max(g.inn??0,o.inn??0,g.bend)}
  for(const g of segs){
-  const mx=(g.a.x+g.b.x)/2,mz=(g.a.z+g.b.z)/2;let nx=g.tz,nz=-g.tx;if(look(mx+nx*.25,mz+nz*.25).d<look(mx-nx*.25,mz-nz*.25).d){nx=-nx;nz=-nz}
-  g.nx=nx;g.nz=nz;const t=g.r.t,lift=(g.i&1)*.0015
+  const mx=(g.a.x+g.b.x)/2,mz=(g.a.z+g.b.z)/2,{nx,nz}=g;const t=g.r.t,lift=(g.i&1)*.0015
   // The road's own surface, filling rounded corners right up to the edge.
-  const under=(w,off,top,color,mat,over=.1,thick=.2)=>strip(g.a.x+nx*off,g.a.y+top,g.a.z+nz*off,g.b.x+nx*off,g.b.y+top,g.b.z+nz*off,w,thick,color,mat,over+Math.min(1.2,Math.tan(Math.min(1,(g.bend??0)/2))*2*(Math.max(0,off)+w/2)))
+  const under=(w,off,top,color,mat,over=.1,thick=.2)=>strip(g.a.x+nx*off,g.a.y+top,g.a.z+nz*off,g.b.x+nx*off,g.b.y+top,g.b.z+nz*off,w,thick,color,mat,over*(t.side==='verge'&&off>0&&(g.inn??0)>.1&&!((g.out??0)>.1)?.2:1)+Math.min(1.2,Math.tan(Math.min(1,((off>0?g.out:g.inn)??0)/2))*2*(Math.abs(off)+w/2)))
   const [rc,rm]=surfaces[t.surface??'asphalt'];under(2.6,-1.2,-.011-lift,rc,rm,.3)
   if(t.side==='pavement'){
    const n=Math.max(1,Math.round(g.l/.95))
@@ -170,7 +175,7 @@ export function layLand(map,{soil=0x738755,edge,pads=[]}={}){
  for(const r of net.roads){
   const t=r.t;if(!t.light||t.light==='none')continue
   for(let s=t.gap/2+(t.median?17:0),k=0;s<r.length-(t.median?20:3);s+=t.gap/(t.light==='kerb'?2:1),k++){
-   const side=k&1?1:-1,p=along(r,s,t.light==='kerb'?side*(t.half+(t.half<4?t.band-.35:.42)):0);if(!clear(r,p.x,p.z,1.2)||r.nodes.some(n=>!n.n.plain&&Math.abs(n.s-s)<5))continue
+   const side=k&1?1:-1,p=along(r,s,t.light==='kerb'?side*(t.half+(t.half<4?t.band-.35:.42)):0);if(!clear(r,p.x,p.z,1.2)||r.nodes.some(n=>!n.n.plain&&Math.abs(n.s-s)<5)||net.near(p.x,p.z,24).some(q=>q.r!==r&&q.d<2.2&&q.y-p.y>1.5&&q.y-p.y<8.5))continue
    // An arm reaches over the road from whichever side it stands on.
    const ox=-side*p.tz,oz=side*p.tx;furniture.push({master:'Street lantern',x:p.x,z:p.z,y:p.y+(t.light==='kerb'?.14:.9),turn:Math.abs(ox)>Math.abs(oz)?(ox>0?1:3):(oz>0?0:2)})
   }
@@ -180,7 +185,7 @@ export function layLand(map,{soil=0x738755,edge,pads=[]}={}){
 
  // ---- Decks: roads carried over something
  for(const r of net.roads)for(const [a,b] of r.decks){
-  layDeck(r,a,b,{net,strip,put,solid,poseWord,UNTOUCHED,stations,walks:decksWalks})
+  layDeck(r,a,b,{net,strip,put,solid,poseWord,UNTOUCHED,stations,walks:decksWalks,bridges})
  }
 
  // ---- Tracks, platforms and tunnels
@@ -192,7 +197,10 @@ export function layLand(map,{soil=0x738755,edge,pads=[]}={}){
  // ---- The ground
  const B=edge??extent(net),size=chunk,open=(x,z)=>{const v=look(x,z);return v.d-(v.top?.r.t.band??0)}
  const G=(x,z)=>net.ground(x,z,look(x,z))
- const index=areaIndex(map),plain=(x,z,need,paved,w)=>{const a=index.at(x,z)?.a,u=a&&uses[a.use];return !need?(a?soilOf(a):undefined)??soil:paved?(u?.paved&&w&&[[-1,-1],[1,-1],[1,1],[-1,1]].every(([a,b])=>uses[index.at(x+a*w*.49,z+b*w*.49)?.a.use]?.paved)?u.soil:soil&~1):u&&!farm(a)?u.soil:soil}
+ const index=areaIndex(map),
+  // Nothing is sown between a road and the hedge beside it.
+  sown=(x,z)=>{const u=uses[index.at(x,z)?.a.use];return !!(u?.lines||u?.furrows)},side=v=>v.top&&v.top.r.t.side==='verge'&&v.d<v.top.r.t.band+1.3,
+  plain=(x,z,need,paved,w)=>{const a=index.at(x,z)?.a,u=a&&uses[a.use];if(w<=1.6&&(u?.lines||u?.furrows)&&side(look(x,z)))return soil;return !need?(a?soilOf(a):undefined)??soil:paved?(u?.paved&&w&&[[-1,-1],[1,-1],[1,1],[-1,1]].every(([a,b])=>uses[index.at(x+a*w*.49,z+b*w*.49)?.a.use]?.paved)?u.soil:soil&~1):u&&!farm(a)?u.soil:soil}
  const banks=[],bare=(x,z,c)=>{const o=water?.at(x,z);if(!o)return c;if(o.edge==='Beach'){const B=water.slope(o,net.land(x,z));return o.d<-14?shore.bed&~1:o.d<9?shore.wet&~1:o.d<B*.94?shore.sand&~1:c}return o.d<-7?shore.bed&~1:o.edge==='Bank'&&o.d<1.4?shore.mud&~1:o.d<0?shore.mud&~1:c}
  // Level ground is gathered first, then laid in the fewest pieces that cover it.
  const level0=new Map(),cell=.75,per0=size/cell
@@ -224,12 +232,15 @@ export function layLand(map,{soil=0x738755,edge,pads=[]}={}){
    const h=c.map(([a,b],i)=>net.ground(a,b,v[i])),gx=(h[1]+h[2]-h[0]-h[3])/(2*w),gz=(h[2]+h[3]-h[0]-h[1])/(2*w),mid=(h[0]+h[1]+h[2]+h[3])/4,off=Math.max(...h.slice(0,4).map((y,i)=>Math.abs(y-mid-gx*(i===1||i===2?w/2:-w/2)-gz*(i>1?w/2:-w/2))),Math.abs(h[4]-mid))
    // Far under water, nobody can tell a coarser bed.
    const down=Math.max(0,-8-Math.max(...h)),loose=.075+Math.min(1.1,down*.07)
-   const step=Math.max(Math.abs(gx),Math.abs(gz))*w,{need,paved}=index.crossed(x,z,w)
-   if(w<=1.6||!(split&&w>(seam.edge==='Beach'?1.6:3.1))&&off<loose&&step<.7+down&&(!need||w<=need*1.01)){
+   const step=Math.max(Math.abs(gx),Math.abs(gz))*w,{need,paved}=index.crossed(x,z,w),laid=c.some(([a,b])=>uses[index.at(a,b)?.a.use]?.paved)
+   if(w<=1.6||!(least<3.3&&v.some((o,i)=>side(o)&&(sown(...c[i])||sown(x+w/2,z+w/2))))&&!(split&&w>(seam.edge==='Beach'?1.6:3.1))&&off<(laid?.011:loose)&&step<.7+down&&(!need||w<=need*1.01)){
     const thick=.9+(down?loose*1.5:0),tilted=Math.max(Math.abs(gx),Math.abs(gz)),flat=Math.abs(gx)<1e-4&&Math.abs(gz)<1e-4,over=flat?0:.03+Math.min(.16,tilted*.3)
     const under=v.some(o=>o.top?.r.t.side==='pavement'&&o.d<o.top.r.t.band)?.07:0 // tucked under a pavement
     const color=bare(x+w/2,z+w/2,plain(x+w/2,z+w/2,need,paved,w));if(flat){gather(x,mid+soilTop-under-thick/2,z,w,thick,color);return}
-    put(x+w/2,mid+soilTop-under-thick/2,z+w/2,[w+over,thick,w+over],color,1,flat?0:poseWord(0,Math.atan(gx)),flat?0:-Math.atan(gz));return
+    // It tilts along x first, then turns about its own length. So the second
+    // angle is a little less, and one side swings out where both are steep.
+    const a=Math.atan(gx),b=Math.atan(gz*Math.cos(a)),d=w/Math.cos(b)
+    put(x+w/2,mid+soilTop-under-thick/2*Math.hypot(1,gx,gz),z+w/2,[(w+Math.abs(Math.sin(a)*Math.sin(b))*d)/Math.cos(a)+over,thick,d+over],color,1,flat?0:poseWord(0,a),flat?0:-b);return
    }}
   }
   // Fine enough at the edge that no soil shows through the face of the wall.
@@ -249,27 +260,29 @@ export function layLand(map,{soil=0x738755,edge,pads=[]}={}){
   line:(kind,pts,seed)=>{const c=pts[pts.length>>1],base=Math.min(...pts.map(p=>p.y))-c.y-.15,blocks=[]
    for(let i=1;i<pts.length;i+=3){const a=pts[i-1],b=pts[Math.min(pts.length-1,i+2)];boundaries[kind]((p,s,rgb,mat,foot)=>{const q=[p[0]-c.x,p[1]-c.y,p[2]-c.z],t=[...s];if(foot){const hi=q[1]+t[1]/2;t[1]=hi-base;q[1]=(hi+base)/2}blocks.push({p:q,s:t,rgb,mat})},a,b,seed+i)}
    if(blocks.length)lines.push({name:kind,blocks,x:c.x,y:c.y,z:c.z})}})
+ // No tree grows up through a bridge.
+ const treeish=/tree|Oak|Beech|birch|Cherry|Lime|Poplar|Willow|Pine|Maple|Chestnut|wood/i;for(let i=things.length;i--;){const o=things[i];if(treeish.test(o.master)&&net.near(o.x,o.z,24).some(q=>q.y-o.y<11&&q.y-o.y>-1&&q.d-q.r.t.band<1.9&&q.r.decks.some(([a,b])=>q.s>a-3&&q.s<b+3)))things.splice(i,1)}
  things.push(...banks.filter(b=>!pads.some(p=>b.x>p.x0-3&&b.x<p.x1+3&&b.z>p.z0-3&&b.z<p.z1+3)))
  // What you stand on beside and on the road, in half metre squares joined up.
  const q=.5,floor=new Map(),mark=(x,z)=>{const i=Math.floor(x/q),j=Math.floor(z/q),k=i*262144+j;if(floor.has(k))return;const v=look((i+.5)*q,(j+.5)*q);if(!v.top||inHole((i+.5)*q,(j+.5)*q,.24)){floor.set(k,null);return}
-  const band=v.top.r.t.band;floor.set(k,v.d>band+.5?null:{i,j,y:v.y+(v.d<=.08?0:v.top.r.t.side==='pavement'?.14:.1)})}
+  const band=v.top.r.t.band;floor.set(k,v.d>band+.5?null:{i,j,y:v.y+(v.d<=.08?0:v.top.r.t.side==='pavement'?.14:.1),mat:v.d>.34&&v.top.r.t.side==='verge'?1:2})}
  for(const r of net.roads)for(let s=-4;s<=r.length+4;s+=.33){if(r.w.closed&&(s<0||s>r.length)||!level(r,s))continue;const c=clamp(s,0,r.length),p=along(r,c),w=r.t.half+r.t.band+.6;p.x+=p.tx*(s-c);p.z+=p.tz*(s-c);for(let o=-w;o<=w;o+=.33)mark(p.x+p.tz*o,p.z-p.tx*o)}
  for(const g of segs){const n=Math.ceil(g.l/.33);for(let k=0;k<=n;k++)for(let o=-2.4;o<g.r.t.band+.6;o+=.33)mark(g.a.x+(g.b.x-g.a.x)*k/n+g.nx*o,g.a.z+(g.b.z-g.a.z)*k/n+g.nz*o)}
  for(const e of net.ends)if(e.r.t.lanes.length){const p=e,w=e.R+3.4;for(let x=-w;x<=w;x+=.45)for(let z=-w;z<=w;z+=.45)mark(p.x+x,p.z+z)}
- const taken=new Set(),same=(a,b)=>b&&Math.abs(a.y-b.y)<.03,per=chunk/q
+ const taken=new Set(),same=(a,b)=>b&&a.mat===b.mat&&Math.abs(a.y-b.y)<.03,per=chunk/q
  for(const [k,v] of [...floor].sort((a,b)=>a[0]-b[0])){
   if(!v||taken.has(k))continue;let w=1,d=1;const edgeI=(Math.floor(v.i/per)+1)*per,edgeJ=(Math.floor(v.j/per)+1)*per
   const get=(i,j)=>{const n=i*262144+j;return taken.has(n)?null:floor.get(n)}
   while(v.j+d<edgeJ&&same(v,get(v.i,v.j+d)))d++
   while(v.i+w<edgeI){let ok=true;for(let n=0;n<d&&ok;n++)ok=same(v,get(v.i+w,v.j+n));if(!ok)break;w++}
   for(let a=0;a<w;a++)for(let b=0;b<d;b++)taken.add((v.i+a)*262144+v.j+b)
-  solid(v.i*q,(v.i+w)*q,v.j*q,(v.j+d)*q,v.y)
+  solid(v.i*q,(v.i+w)*q,v.j*q,(v.j+d)*q,v.y,.4,v.mat)
  }
  // People keep to the pavements, along pieces long enough to walk.
  const walks=[];for(const g of segs)if(g.r.t.side==='pavement'&&g.r.t.lanes.length&&!g.r.w.closed){const o=1.5,a=[g.a.x+g.nx*o,g.a.z+g.nz*o,g.a.y],b=[g.b.x+g.nx*o,g.b.z+g.nz*o,g.b.y],l=walks.at(-1);const v=l&&[l[1][0]-l[0][0],l[1][1]-l[0][1]],w=[b[0]-a[0],b[1]-a[1]]
   if(l&&hyp(l[1][0]-a[0],l[1][1]-a[1])<.6&&Math.abs(v[0]*w[1]-v[1]*w[0])<.12*hyp(...v)*hyp(...w))l[1]=b;else walks.push([a,b])}
  walks.push(...decksWalks)
- return {net,water,edge:B,furniture,things,lines,index,walks:walks.filter(([a,b])=>hyp(a[0]-b[0],a[1]-b[1])>6),chunks:[...chunks.values()],edges:segs,look,ground:G,open}
+ return {net,water,bridges,edge:B,furniture,things,lines,index,walks:walks.filter(([a,b])=>hyp(a[0]-b[0],a[1]-b[1])>6),chunks:[...chunks.values()],edges:segs,look,ground:G,open}
 }
 export function extent(net,margin=60){
  let x0=1e9,x1=-1e9,z0=1e9,z1=-1e9;const add=(x,z,m)=>{x0=Math.min(x0,x-m);x1=Math.max(x1,x+m);z0=Math.min(z0,z-m);z1=Math.max(z1,z+m)}

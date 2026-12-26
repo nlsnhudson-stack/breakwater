@@ -63,7 +63,12 @@ export function layAreas(map,{net,index,strip,G,top,thing,line,pads=[]}){
  // Where a run along u stays on this area and off the roads.
  const runs=(w,f,v,a,b,step=3,m=.2)=>{const out=[];let from=null;const n=Math.max(1,Math.ceil((b-a)/step));for(let i=0;i<=n;i++){const u=a+(b-a)*i/n,good=u=>{const p=f.at(u,v);return clear(p.x,p.z,m)&&!index.above(w,p.x,p.z)},ok=good(u),edge=()=>{let lo=u-(b-a)/n,hi=u;for(let k=0;k<6;k++){const c=(lo+hi)/2;if(good(c)===!ok)lo=c;else hi=c}return ok?hi:lo} // right up to the edge
   if(ok&&from===null)from=i?edge():u;if((!ok||i===n)&&from!==null){const end=ok?u:edge();if(end-from>.4)out.push([from,end]);from=null}}return out}
- const lay=(f,v,a,b,w,thick,lift,color,mat,most=12)=>{const n=Math.max(1,Math.ceil((b-a)/most));for(let i=0;i<n;i++){const p=f.at(a+(b-a)*i/n,v),q=f.at(a+(b-a)*(i+1)/n,v);strip(p.x,height(p.x,p.z)+lift,p.z,q.x,height(q.x,q.z)+lift,q.z,w,thick,color,mat,n>1?.012:0)}}
+ // Short enough pieces to follow the ground, which must not show through them.
+ const lay=(f,v,a,b,w,thick,lift,color,mat,most=12)=>{
+  const G=(u,v)=>{const p=f.at(u,v);return height(p.x,p.z)}
+  // A wide piece leans with the hill, and is halved where the hill is round.
+  if(w>1){for(const t of [0,.5,1]){const u=a+(b-a)*t;if(Math.abs((G(u,v-w/2)+G(u,v+w/2))/2-G(u,v))>.009||Math.abs((G(u,v+w/2)-G(u,v-w/2))-(G(a,v+w/2)-G(a,v-w/2)))>.03&&b-a<1.5){lay(f,v-w/4,a,b,w/2+.004,thick,lift,color,mat,most);lay(f,v+w/4,a,b,w/2+.004,thick,lift+.0008,color,mat,most);return}}}
+  let n=Math.max(1,Math.ceil((b-a)/most));const Y=u=>{const p=f.at(u,v);return height(p.x,p.z)};for(let k=0;k<4&&(b-a)/n>1.4;k++){let bad=false;for(let i=0;i<n&&!bad;i++){const p=a+(b-a)*i/n,q=a+(b-a)*(i+1)/n,s=Y(p),e=Y(q);for(const t of [.25,.5,.75])if(Math.abs(Y(p+(q-p)*t)-s-(e-s)*t)>.009)bad=true}if(!bad)break;n*=2}for(let i=0;i<n;i++){const p=f.at(a+(b-a)*i/n,v),q=f.at(a+(b-a)*(i+1)/n,v);const u=a+(b-a)*(i+.5)/n,s=w>.3?(G(u,v+w/2)-G(u,v-w/2))/w:0;strip(p.x,height(p.x,p.z)+lift,p.z,q.x,height(q.x,q.z)+lift,q.z,w,thick,color,mat,n>1?.012:0,true,Math.abs(s)>.0015?-Math.atan(s):0)}}
  function pave(w,f,color,mat,lift,vary=0){
   const cuts=[...new Set([...f.pts,...(net.holes??[]).filter(h=>inside(w.a.pts,(h.x0+h.x1)/2,(h.z0+h.z1)/2)).flatMap(h=>[[h.x0,h.z0],[h.x1,h.z1],[h.x0,h.z1],[h.x1,h.z0]].map(([x,z])=>({v:-(x-w.a.pts[0].x)*f.tz+(z-w.a.pts[0].z)*f.tx})))].map(p=>+p.v.toFixed(3)))].sort((a,b)=>a-b)
   for(let c=0;c+1<cuts.length;c++){
@@ -120,7 +125,9 @@ export function layAreas(map,{net,index,strip,G,top,thing,line,pads=[]}){
  function slabs(w,f){for(let v=f.v0+3;v<f.v1-1;v+=6)for(const [a,b] of f.spans(v))for(const [p,q] of runs(w,f,v,a+.4,b-.4,1,.1))lay(f,v,p,q,.42,.05,.0265,0x8f897c,0)
   for(let u=f.u0+3;u<f.u1-1;u+=6){const P=f.at(u,f.v0);let from=null;for(let v=f.v0+.4;v<=f.v1-.3;v+=.5){const p=f.at(u,v),ok=inside(w.a.pts,p.x,p.z)&&clear(p.x,p.z,.1)&&!index.above(w,p.x,p.z);if(ok&&from===null)from=v;if((!ok||v+.5>f.v1-.3)&&from!==null){const s=f.at(u,from),e=f.at(u,v);if(v-from>1)strip(s.x,height(s.x,s.z)+.0275,s.z,e.x,height(e.x,e.z)+.0275,e.z,.42,.05,0x8f897c,0);from=null}}}}
  function pitch(w,f){
-  const c=[(f.u0+f.u1)/2,(f.v0+f.v1)/2],L=Math.min(100,f.u1-f.u0-8),W=Math.min(64,f.v1-f.v0-8,L*.66);if(L<40||W<26)return
+  const c=[(f.u0+f.u1)/2,(f.v0+f.v1)/2];let L=Math.min(100,f.u1-f.u0-8),W=Math.min(64,f.v1-f.v0-8,L*.66)
+  // Smaller where a road or its turning circle cuts into the field.
+  const cut=()=>{for(const s of [-1,1])for(let i=-6;i<=6;i++){const p=f.at(c[0]+s*(L/2+1.5),c[1]+i/6*W/2),q=f.at(c[0]+i/6*L/2,c[1]+s*W/2);if(!clear(p.x,p.z,.8)||!clear(q.x,q.z,.8))return true}return false};while(L>=40&&W>=26&&cut()){L-=4;W=Math.min(W,L*.66)}if(L<40||W<26)return
   const mark=(u0,v0,u1,v1)=>{const l=hyp(u1-u0,v1-v0),n=Math.ceil(l/12);for(let i=0;i<n;i++){const p=f.at(c[0]+u0+(u1-u0)*i/n,c[1]+v0+(v1-v0)*i/n),q=f.at(c[0]+u0+(u1-u0)*(i+1)/n,c[1]+v0+(v1-v0)*(i+1)/n);strip(p.x,height(p.x,p.z)+.014,p.z,q.x,height(q.x,q.z)+.014,q.z,.12,.03,0xe9e8dc,2,.06)}},x=L/2,y=W/2
   for(let i=0;i<Math.floor(L/8);i+=2){const u=-x+(i+.5)*L/Math.floor(L/8),p=f.at(c[0]+u,c[1]-y),q=f.at(c[0]+u,c[1]+y);strip(p.x,height(p.x,p.z)+.006,p.z,q.x,height(q.x,q.z)+.006,q.z,L/Math.floor(L/8),.04,0x7b9857,1)}
   mark(-x,-y,x,-y);mark(-x,y,x,y);mark(-x,-y,-x,y);mark(x,-y,x,y);mark(0,-y,0,y)

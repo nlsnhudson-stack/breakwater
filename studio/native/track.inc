@@ -5,7 +5,8 @@ struct Snap {V p;float r;};
 struct Doubt {V p;float r;int until;};
 static Phys::Pool<Snap> snaps;
 static Doubt doubts[24];static int doubtAt;
-static void clearTrack(){snaps.n=doubtAt=0;for(auto& d:doubts)d={};}
+namespace Bridges {static void clear();}
+static void clearTrack(){Bridges::clear();snaps.n=doubtAt=0;for(auto& d:doubts)d={};}
 // 1 a rail, 2 a sleeper.
 static int trackPart(int row){
  const Box& b=boxes[row];const U m=b.flags&255u;if(b.group||(b.flags&4096u)||removed[row]||b.s.y<.15f||b.s.y>.18f)return 0;
@@ -82,14 +83,16 @@ static int breach(V p,float r,bool walls){
  Phys::updateCounts();++strikes;gradeHash=Phys::mix(gradeHash^U(n)*7919u^U(m)*104729u);Phys::lastDamage.work=mx(Phys::lastDamage.work,walls?1.1f:3.f);
  return n;
 }
+#include "bridges.inc"
 // A hit on the world, and what it does to a line near it.
 static int trackHit(V p,float strength,int mode,float push){
- if(mode==5)return push>8&&strength>1.2f?breach(p,strength*.9f,true):0;if(strength<.9f)return 0;const int holed=strength>1.9f?breach(p,mn(5.f,strength*.72f),false):0;const float r=mode==2?strength*1.05f:strength*.8f+.25f;const int n=tear(p,r,mn(4.f,strength));
+ if(mode==5)return push>8&&strength>1.2f?breach(p,strength*.9f,true):0;if(strength<.9f)return 0;const int holed=(strength>1.9f?breach(p,mn(5.f,strength*.72f),false):0)+Bridges::hit(p,strength,mode);const float r=mode==2?strength*1.05f:strength*.8f+.25f;const int n=tear(p,r,mn(4.f,strength));
  bool near=n||holed;if(!near&&strength>1.5f)eachTrack(p,strength*2+9,[&](int,int){near=true;});
  if(near)doubts[doubtAt++%24]={p,strength*2+9,Live::simTick+720};return n+holed;
 }
 // Steel does not hang in the air once the bridge under it has gone.
 static void trackTick(){
+ Bridges::step();
  if(!mapMode||!doubtAt)return;
  // Nor does a length of it stand on end.
  bool fresh=false;for(auto& d:doubts)fresh|=d.until>Live::simTick;

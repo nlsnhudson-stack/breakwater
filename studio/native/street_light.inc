@@ -58,8 +58,23 @@ static U update(Camera cam,float time){
    for(int x=x0;x<x1;x++)if(dst[x]<density)dst[x]=density;
   }
  };
+ // Land on a hill follows its slope. As upright blocks it would be a flight of
+ // steps that shade each other in bands.
+ auto hill=[&](int r){
+  const auto& b=boxes[r];const U q=World::pose(r);if(!(q>>31)||(q&16383u))return false;
+  const V low=box-span;const V a=(b.p-b.s*.5f-low)*4,c=(b.p+b.s*.5f-low)*4;
+  const int x0=int(clamp(a.x+.5f,0,nx)),x1=int(clamp(c.x+.5f,0,nx)),z0=int(clamp(a.z+.5f,0,nz)),z1=int(clamp(c.z+.5f,0,nz));
+  if(x1<=x0||z1<=z0)return true;
+  // One plane: its height at the first cell, and the climb to the next ones.
+  const float X0=b.p.x,Z0=b.p.z,y0=World::topAt(r,X0,Z0),ax=(World::topAt(r,X0+.5f*b.s.x,Z0)-y0)/(.5f*b.s.x),az=(World::topAt(r,X0,Z0+.5f*b.s.z)-y0)/(.5f*b.s.z);
+  for(int z=z0;z<z1;z++)for(int x=x0;x<x1;x++){
+   const float top=(y0+ax*(low.x+.25f*x+.125f-X0)+az*(low.z+.25f*z+.125f-Z0)-low.y)*4;const int hi=int(fl(top));
+   for(int y=mx(0,hi-3);y<=hi&&y<ny;y++){B& d=cells[(z*ny+y)*nx+x];const B density=y<hi?B(255):B(255.f*(top-hi));if(d<density)d=density;}
+  }
+  return true;
+ };
  query(box,span,[&](int r){
-  const auto& b=boxes[r];if(!Terrain::ignore(r))add(b.p,ext(b),b.flags);
+  const auto& b=boxes[r];if(Terrain::ignore(r)||(mapMode&&(b.flags&255u)==1u&&hill(r)))return;add(b.p,ext(b),b.flags);
  });
  for(int i=0;i<StudioView::changed;i++){
   auto& d=StudioView::changes[i];add(d.p,d.h,d.mat);

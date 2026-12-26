@@ -163,6 +163,9 @@ static void take(){
 }
 }
 // The last change to each page. Only those are looked over again.
+}
+namespace FarBlocks {static void touch(int);static void touchAll();}
+namespace StreetPages {
 static U* changedAt;static U told,everywhere=1;
 // Which storeys have something knocked out of them. From far off only those are
 // left open to look through, not the whole of the building.
@@ -175,8 +178,8 @@ static bool holed(U g){for(U i=mixRow(g)&(gapedRoom-1);gaped[i];i=(i+1)&(gapedRo
 static bool closed(U group){return !gapedAll&&(!gapedN||(!holed(group)&&!holed(group-1)&&!holed(group+1)));}
 static void spread(){
  if(!changedAt)changedAt=make<U>(RP);
- if(worldEdits-told>16384u){everywhere=worldEdits;gapedAll=true;}
- else for(U e=told;e!=worldEdits;e++){const int row=editRows[e&16383];if(row<0){everywhere=worldEdits;if(gapedN)memset(gaped,0,size_t(gapedRoom)*4);gapedN=0;gapedAll=false;}else{changedAt[pageOf(boxes[row].p)]=worldEdits;gape(row);}}
+ if(worldEdits-told>16384u){everywhere=worldEdits;gapedAll=true;FarBlocks::touchAll();}
+ else for(U e=told;e!=worldEdits;e++){const int row=editRows[e&16383];if(row<0){everywhere=worldEdits;FarBlocks::touchAll();if(gapedN)memset(gaped,0,size_t(gapedRoom)*4);gapedN=0;gapedAll=false;}else{const int key=pageOf(boxes[row].p);changedAt[key]=worldEdits;FarBlocks::touch(key);gape(row);}}
  told=worldEdits;
 }
 static bool stale(int key,const Resident& c){return !c.checked||!changedAt||int(changedAt[key]-c.checked)>0||int(everywhere-c.checked)>0;}

@@ -37,7 +37,7 @@ static void build(){
    int i0=int((b.p.x-half.x-ax)/fine+.5f),i1=int((b.p.x+half.x-ax)/fine+.5f),j0=int((b.p.z-half.z-az)/fine+.5f),j1=int((b.p.z+half.z-az)/fine+.5f);
    i0=mx(i0,0);j0=mx(j0,0);i1=mn(i1,w);j1=mn(j1,h);if(i1<=i0||j1<=j0)continue;
    const float y=b.p.y+.5f*b.s.y;float along=0,over=0;
-   if(q){const float t=World::tiltOf(q),lean=b.rgb&0x08000000u?float(int(b.flags)>>16)*(1.f/8192.f):0.f;if(!(q&16383u)){along=sinf(t)/cosf(t);over=sinf(lean)/cosf(lean);}}
+   if(q){const float t=World::tiltOf(q),lean=b.rgb&0x08000000u?float(int(b.flags)>>16)*(1.f/8192.f):0.f;if(!(q&16383u)){along=sinf(t)/cosf(t);over=sinf(lean)/(cosf(lean)*cosf(t));}}
    for(int j=j0;j<j1;j++)for(int i=i0;i<i1;i++){
     const float at=q?y+(ax+(i+.5f)*fine-b.p.x)*along-(az+(j+.5f)*fine-b.p.z)*over:y;
     float& c=top[j*w+i];if(at>c)c=at;

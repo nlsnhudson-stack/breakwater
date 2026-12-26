@@ -114,7 +114,7 @@ export function network(map){
    let o;for(const b of best)if(b.r===g.r){o=b;break}
    if(!o)best.push({r:g.r,q,g,t});else if(q<o.q){o.q=q;o.g=g;o.t=t}
   }
-  return !best?none:best.map(({r,q,g,t})=>{const dist=Math.sqrt(q);return {r,dist,s:g.a.s+t,cap:!r.w.closed&&(g.a.s+t<.01||g.a.s+t>r.length-.01),off:(x-g.a.x)*g.tz-(z-g.a.z)*g.tx,y:g.a.y+(g.b.y-g.a.y)*t/g.l,up:g.a.up+(g.b.up-g.a.up)*t/g.l,tx:g.tx,tz:g.tz,d:dist-r.t.half}})
+  return !best?none:best.map(({r,q,g,t})=>{const dist=Math.sqrt(q);return {r,dist,nx:x-g.a.x-g.tx*t,nz:z-g.a.z-g.tz*t,s:g.a.s+t,cap:!r.w.closed&&(g.a.s+t<.01||g.a.s+t>r.length-.01),off:(x-g.a.x)*g.tz-(z-g.a.z)*g.tx,y:g.a.y+(g.b.y-g.a.y)*t/g.l,up:g.a.up+(g.b.up-g.a.up)*t/g.l,tx:g.tx,tz:g.tz,d:dist-r.t.half}})
  }
  const net={map,roads,land,near,water}
  // Buildings stand on level ground, at the height of their own front.
@@ -139,13 +139,12 @@ export function network(map){
  net.look=(x,z,within=reach)=>{
   const list=near(x,z,within).filter(o=>!onDeck(o)&&!island(o,x,z));if(!list.length)return {d:1e3,y:land(x,z),list}
   let d=1e3,top=null,sum=0,y=0
-  for(const o of list){
-   if(o.d<d||!top){top=o}
-   const c=o.r.t.corner;let e=d
-   // A road that ends here rounds its corners, not the far side it runs up to.
-   if(d<1e3){const last=list.reduce((m,v)=>v===o||v.d>1e2||v.cap||o.cap?m:Math.max(m,joined(net,v.r,o.r)?Math.min(v.r.t.corner,c):0),0);e=last&&d<last&&o.d<last?Math.min(d,o.d,last-hyp(last-d,last-o.d)):Math.min(d,o.d)}else e=o.d
-   d=e
-  }
+  // Each pair of roads that meets at a corner rounds it. Where one runs into
+  // the other almost alongside there is hardly a corner to round, and a road that
+  // ends here rounds its corners, not the far side it runs up to.
+  for(const o of list)if(o.d<d||!top){top=o;d=o.d}
+  for(let i=1;i<list.length;i++)for(let j=0;j<i;j++){const a=list[i],b=list[j];if(a.cap||b.cap||!joined(net,a.r,b.r))continue;const c=Math.min(a.r.t.corner,b.r.t.corner),A=c-a.d,B=c-b.d;if(A<=0||B<=0)continue
+   const k=Math.max(0,(a.nx*b.nx+a.nz*b.nz)/Math.max(1e-6,a.dist*b.dist));if(k<.999&&A>B*k&&B>A*k)d=Math.min(d,c-Math.sqrt((A*A+B*B-2*A*B*k)/(1-k*k)))}
   for(const o of list)if(o===top||joined(net,o.r,top.r)&&Math.abs(o.y-top.y)<2.5){const w=1/Math.max(.05,o.dist-o.r.t.half*.5)**3;sum+=w;y+=w*o.y}
   for(const e of net.endBins.get(key(Math.floor(x/48),Math.floor(z/48)))??[]){const v=hyp(x-e.x,z-e.z)-e.R;if(v<d){d=v;top={...e,dist:v+e.R,d:v};y=e.y;sum=1}}
   return {d,top,y:y/sum,list}
@@ -156,16 +155,17 @@ export function network(map){
   if(!seen.top)return g
   if(seen.d<=seen.top.r.t.band)return seen.y
   // Every road close by pulls the ground to its own height, the nearest most.
-  let sum=0,y=0,free=1;const pull=(at,u)=>{const w=1-smooth(u);if(w<=0)return;const k=w/Math.max(1e-6,1-w);sum+=k;y+=k*at;free*=1-w}
+  let sum=0,y=0,free=1,lid=1e9;const pull=(at,u)=>{const w=1-smooth(u);if(w<=0)return;const k=w/Math.max(1e-6,1-w);sum+=k;y+=k*at;free*=1-w}
   pull(seen.y,(seen.d-seen.top.r.t.band)/(7+Math.abs(seen.y-g)*3.2))
   for(const o of near(x,z)){
    if(o.r===seen.top.r||joined(net,o.r,seen.top.r)&&!onDeck(o))continue
    const lat=Math.max(0,o.d-o.r.t.band)
    if(!onDeck(o)){pull(o.y,lat/(7+Math.abs(o.y-g)*3.2));continue}
-   // Under a bridge the bank slopes down from each end of the deck.
+   // Under a bridge the bank slopes down from each end of the deck, and stays below it.
+   if(o.r.decks.some(([a,b])=>o.s>a+.1&&o.s<b-.1))lid=Math.min(lid,o.y-1.05+Math.max(0,lat-.5)*1.3)
    for(const [a,b] of o.r.decks)if(o.s>a&&o.s<b)for(const s of [a,b]){if((s<=0||s>=o.r.length)&&along(o.r,s).up>2)continue;const h=along(o.r,s).y,dy=Math.max(.5,Math.abs(h-g));pull(h,hyp((o.s-s)/(1.25*dy),lat/(7+dy*3.2)))}
   }
-  return sum?y/sum+(g-y/sum)*free:g
+  return Math.min(Math.max(lid,g-.4),sum?y/sum+(g-y/sum)*free:g)
  }
  net.ground=(x,z,seen=net.look(x,z))=>{const g=dry(x,z,seen);if(!water)return g;const o=water.at(x,z);return !o||o.d>0&&seen.top&&seen.d<seen.top.r.t.band+1?g:water.carve(x,z,g,o)}
  // The height of the road itself: shared where roads meet, its own on a deck.
@@ -251,7 +251,8 @@ export function wayLanes(net,lights=[]){
   const stops=r.nodes.map(({n,s})=>({n,s})).sort((a,b)=>a.s-b.s);if(!r.w.closed){if(!stops.length||stops[0].s>.01)stops.unshift({s:0});if(stops.at(-1).s<r.length-.01)stops.push({s:r.length})}
   const spans=r.w.closed?stops.map((a,i)=>[a,i+1<stops.length?stops[i+1]:{...stops[0],s:stops[0].s+r.length}]):stops.slice(1).map((b,i)=>[stops[i],b])
   for(const [a,b] of spans){
-   const ca=!a.n?0:a.n.plain?gentle(a.n):clearOf(net,a.n,r,a.s,1,r.w.closed?.8:2.3),cb=!b.n?0:b.n.plain?gentle(b.n):clearOf(net,b.n,r,b.s%(r.w.closed?r.length:Infinity),-1,r.w.closed?.8:2.3);let s0=a.s+ca,s1=b.s-cb
+   // A lane stops short of a dead end, so that turning round fits in its circle.
+   const room=!r.t.median&&!r.w.closed&&r.length>16?6:0,ca=!a.n?room:a.n.plain?gentle(a.n):clearOf(net,a.n,r,a.s,1,r.w.closed?.8:2.3),cb=!b.n?room:b.n.plain?gentle(b.n):clearOf(net,b.n,r,b.s%(r.w.closed?r.length:Infinity),-1,r.w.closed?.8:2.3);let s0=a.s+ca,s1=b.s-cb
    // Two junctions almost on top of each other still need a lane between.
    if(s1-s0<2){const m=clamp((s0+s1)/2,a.s+.6,b.s-.6);s0=m-.5;s1=m+.5}
    for(const way of r.t.oneway?[1]:[1,-1])r.t.lanes.forEach((off,index)=>{
@@ -297,8 +298,8 @@ export function wayLanes(net,lights=[]){
   const e=(r.ends??[]).filter(v=>v[1]===side),into=e.filter(v=>v[0]==='in').map(v=>v[2]),back=e.filter(v=>v[0]==='out').map(v=>v[2])
   for(const a of into){const b=back.find(o=>o.lane===a.lane);if(!b)continue;if(r.t.median){const p=a.points.at(-1),q=b.points[0],c=[(p[0]+q[0])/2,(p[1]+q[1])/2],h=[a.h1.tx*a.way,a.h1.tz*a.way],u=[p[0]-c[0],p[1]-c[1]],R=hyp(...u),pts=[];for(let i=0;i<=12;i++){const w=Math.PI*i/12;pts.push([c[0]+u[0]*Math.cos(w)+h[0]*R*Math.sin(w),c[1]+u[1]*Math.cos(w)+h[1]*R*Math.sin(w),p[2]])}add(a,b,-1,a.lane?7:3.9,pts)}else{
    const h=[a.h1.tx*a.way,a.h1.tz*a.way],p=a.points.at(-1),c=[p[0]-h[1]*-r.t.lanes[0],p[1]+h[0]*-r.t.lanes[0]]
-   const pts=[[0,-r.t.lanes[0]],[2.4,-2.7],[5.2,-4],[8.2,-4.3],[11.2,-3],[12.4,0],[11.2,3],[8.2,4.3],[5.2,4],[2.4,2.7],[0,r.t.lanes[0]]].map(([u,v])=>[u-6,v])
-   const m=back[0].points[0],mx=(p[0]+m[0])/2,mz=(p[1]+m[1])/2;const knots=[{x:p[0]-h[0]*2,z:p[1]-h[1]*2},{x:p[0],z:p[1]},...pts.slice(1,-1).map(([u,v])=>({x:mx+h[0]*(u+6)-h[1]*v,z:mz+h[1]*(u+6)+h[0]*v})),{x:m[0],z:m[1]},{x:m[0]-h[0]*2,z:m[1]-h[1]*2}],way=curve(knots,false),from=way.knots[1],to=way.knots.at(-2);add(a,b,-1,3.9,way.out.slice(from,to+1).map(q=>[q.x,q.z,p[2]]))}}
+   const pts=[[0,-r.t.lanes[0]],[2.4,-2.6],[5.1,-3.9],[7.9,-4.15],[10.2,-2.9],[11.2,0],[10.2,2.9],[7.9,4.15],[5.1,3.9],[2.4,2.6],[0,r.t.lanes[0]]].map(([u,v])=>[u-6,v])
+   const m=back[0].points[0],mx=(p[0]+m[0])/2,mz=(p[1]+m[1])/2;const knots=[{x:p[0]-h[0]*2,z:p[1]-h[1]*2},{x:p[0],z:p[1]},...pts.slice(1,-1).map(([u,v])=>({x:mx+h[0]*(u+6)-h[1]*v,z:mz+h[1]*(u+6)+h[0]*v})),{x:m[0],z:m[1]},{x:m[0]-h[0]*2,z:m[1]-h[1]*2}],way=curve(knots,false),from=way.knots[1],to=way.knots.at(-2);add(a,b,-1,3.9,way.out.slice(from,to+1).map(q=>[q.x,q.z,net.look(q.x,q.z).y]))}}
   if(side)delete r.ends
  }
  // Lanes with nowhere to go would hold everyone up behind them.

@@ -505,8 +505,12 @@ static void measure(int from,int end){
    if(t.x==x&&t.z==z&&t.cuts>=0&&(t.cuts==Phys::carvings||!again||(mapMode&&t.y<-900)))continue;
    const V p=tuftAt(x,z,tuftKey(x,z));t={x,z,Phys::carvings,-1000,0};
    float top=-1000;int found=-1;
-   query({p.x,mapMode?camera.eye.y:1.1f,p.z},{.03f,2.4f+deep,.03f},[&](int r){float y=mapMode?World::topAt(r,p.x,p.z):boxes[r].p.y+.5f*boxes[r].s.y;if(y>top){top=y;found=r;}});
-   if(found>=0&&(top<1.6f||mapMode)){
+   // On a map the land itself counts, whatever hangs over it: grass grows under
+   // a tree, though not under a floor, a trunk or a hedge.
+   float over[24][2];int covers=0;
+   query({p.x,mapMode?camera.eye.y:1.1f,p.z},{.03f,2.4f+deep,.03f},[&](int r){const Box& b=boxes[r];if(mapMode&&!(b.flags&4096u)){if(covers<24){over[covers][0]=b.p.y-.5f*b.s.y;over[covers++][1]=b.p.y+.5f*b.s.y;}return;}float y=mapMode?World::topAt(r,p.x,p.z):b.p.y+.5f*b.s.y;if(y>top){top=y;found=r;}});
+   bool shut=false;for(int k=0;k<covers;k++)shut|=over[k][0]<top+.45f&&over[k][1]>top-.02f;
+   if(found>=0&&!shut&&(top<1.6f||mapMode)){
     U c=boxes[found].rgb;int red=(c>>16)&255,green=(c>>8)&255;
     const bool field=mapMode&&(boxes[found].flags&4096u);t.kind=field?crop(c&0xffffffu):0;
     if((boxes[found].flags&255)==1&&(t.kind||(green>red&&green>(int(c)&255)&&(!field||(c&1)))))t.y=top;

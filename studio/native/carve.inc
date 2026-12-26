@@ -27,7 +27,6 @@ static int majorAxis(V s){return s.x<s.y?(s.y<s.z?2:1):(s.x<s.z?2:0);}
 static int minorAxis(V s){return s.x<s.y?(s.x<s.z?0:2):(s.y<s.z?1:2);}
 static void setAxis(V& s,int i,float value){if(i==0)s.x=value;else if(i==1)s.y=value;else s.z=value;}
 static float gridRound(float a){return a<0?-fl(.5f-a):fl(a+.5f);}
-static float snapCell(float a,float q){return fl(a/q+.5f)*q;}
 static int ceilCut(float a){return -fl(-a);}
 static float longest(V v){return mx(v.x,mx(v.y,v.z));}
 static bool isPunch(V v,float r,int mode){return !mode&&dot(v,v)>108.f&&ab(v.y)<len(v)*.79f&&r>.59f;}

@@ -106,7 +106,7 @@ static void step(){
 static void draw(){
  shown=0;if(!Rail::count||!ready)return;const float t=Actors::clockTime;
  for(int k=0;k<Rail::count;k++){const bool wild=Rail::adrift(k)||fright[k]>U(simTick);for(int c=0;c<int(World::trains[k].cars);c++){
-  auto& a=cab(k,c);V d=a.p+V{0,1.8f,0}-camera.eye;const float dist=dot(d,d);if(!a.committed||dist>58*58||!inView(d,9.f,dist))continue;const int id=idOf(k,c);const V o=inWorld(k,c,{0,0,0}),X=inWorld(k,c,{1,0,0})-o,Y=inWorld(k,c,{0,1,0})-o,Z=inWorld(k,c,{0,0,1})-o;auto& p=planFor(k,c);
+  auto& a=cab(k,c);V d=a.p+V{0,1.8f,0}-camera.eye;const float dist=dot(d,d);if(!a.committed||dist>58*58||!inView(d,9.f,dist))continue;const V o=inWorld(k,c,{0,0,0}),X=inWorld(k,c,{1,0,0})-o,Y=inWorld(k,c,{0,1,0})-o,Z=inWorld(k,c,{0,0,1})-o;auto& p=planFor(k,c);
   for(int i=0;i<p.n;i++){auto& f=fares[k][c][i];if(f.how!=1)continue;auto& s=p.s[i];const V q=o+X*s.x+Y*level_(k)+Z*s.z,e=q+Y*.95f-camera.eye;const float far=dot(e,e);if(far>55*55||far<.4f*.4f||!inView(e,1.2f,far))continue;auto& look_=dressed[k][c][i];F::Stance g;
    const float tm=t+float(f.who%61);if(s.stands){g=F::stand(t,f.who);if(!wild){const int h=s.z>0;F::reach(g,h,{.06f+.01f*sinf(tm*1.7f),1.70f,.20f},.7f,.4f,1.2f);g.lean=.02f*sinf(tm*1.1f);}}
    else{one.seed=f.who;one.look=look_;one.pose=Sit;one.seat=World::trains[k].kind?.47f:.49f;one.post=0;one.job=F::Civilian;g=F::sit(t,f.who,one.seat);const U how=f.who>>7&7;if(how<3){F::reach(g,1,{.285f,1.165f,.035f},.30f,-1.15f,.9f);F::reach(g,0,{.27f,1.15f,.05f},.35f,-.8f,.7f);g.nod=.42f;g.yaw=0;}else if(how==3){g.lids=1;g.nod=.30f;g.cock=.16f;g.yaw=0;}}

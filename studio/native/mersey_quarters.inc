@@ -116,7 +116,6 @@ static void neighbourhoods(){
  for(int i=0;i<4;i++){
   float x=i==0?-540:i==1?540:i==2?300:-780;
   float z=i==0?195:i==1?49:i==2?-187:446;
-  float sign=i==1?1:-1;
   for(int s=-1;s<=1;s+=2){
    float xx=x+s*47;
    block(xx,-.08f,z,28,.141f,58,0xb7aea0,0);

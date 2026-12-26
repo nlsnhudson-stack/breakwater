@@ -91,7 +91,7 @@ void londonAsphalt(inout vec3 dye,inout vec3 n,inout float roughness,int materia
  vec2 weathering=vec2(binder,noise(q*1.38+vec2(6.81,2.7)));
  vec3 stones=rdFacet(q*4.47+weathering*1.27);
  float tooth=(stones.x-.5)*coarse;
- vec2 slope=transpose(turn)*stones.yz*(.078*coarse);
+ vec2 slope=transpose(turn)*stones.yz*((ON_MAP?.02:.078)*coarse);
  float eroded=smoothstep(.24,.81,binder+.34*tooth);
  // Stagger service cuts by row. Each excavation owns its ragged edge,
  // binder seal, chipped rim and a sometimes narrower second trench.
@@ -150,8 +150,8 @@ void londonAsphalt(inout vec3 dye,inout vec3 n,inout float roughness,int materia
  // Embed angular stone in the binder. Increase exposed aggregate on
  // broken edges and suppress it under fresh infill and smooth tar.
  float exposed=(1.+.45*verge+.58*rim+.75*ravelling)*(1.-.48*infill*fresh)*(1.-.64*seal);
- dye*=1.+tooth*(.393*exposed);
- if(nearStone>.001){
+ dye*=1.+tooth*((ON_MAP?.13:.393)*exposed);
+ if(!ON_MAP&&nearStone>.001){
   vec3 rock=rdStone(p*12.4+vec2(14.2,37.9));
   vec3 flint=rdFacet(q*16.65+vec2(rock.x,stones.x)*.59);
   float height=.41*rock.x+.59*flint.x;

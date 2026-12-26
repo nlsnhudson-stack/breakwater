@@ -94,17 +94,6 @@ static int direct(V p,V velocity,float severity){
  alarm(p,12);
  return Casualties::hit(states[best],p,velocity,severity,Casualties::Direct);
 }
-static int debris(V p,V velocity,float radius){
- float speed=len(velocity);
- if(speed<4||radius<0)return 0;
- int hits=0;
- nearby(p,radius+2.08f,[&](State& a,int){
-  if(sq(p-bodyPoint(a,p))<(radius+.262f)*(radius+.262f))
-   hits+=Casualties::hit(a,p,velocity,speed,Casualties::Debris);
- });
- if(hits)alarm(p,9);
- return hits;
-}
 template<class Visible>static int blast(V p,float radius,float strength,Visible visible){
  if(!(radius>0&&strength>0))return 0;
  int hits=0;

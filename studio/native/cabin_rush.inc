@@ -93,7 +93,7 @@ static void slat(V first,V last,float thin,float wide,U rgb){
  ::emit({(first+last)*.5f,{l*.5f,thin,wide},rgb,0,atan2f(-d.z,d.x),atan2f(d.y,__builtin_sqrtf(d.x*d.x+d.z*d.z))});
 }
 static void draw(const State& a){
- const V eye=::camera.eye;const float r=fleet[a.model].spec.radius;
+ const V eye=::camera.eye;
  if(!a.exists||!a.tears)return;
  const float reach=len(a.p-eye);if(reach>length(a.model)*.6f+70)return;
  Torn* w=nullptr;for(auto& t:torn)if(t.of==&a&&t.model==a.model&&t.tears==a.tears&&near(t.first,a.hole[0].p)&&near(t.last,mouth(a)->p))w=&t;

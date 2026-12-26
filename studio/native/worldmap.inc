@@ -160,7 +160,7 @@ static U pose(int row){const auto& c=Copies::of(row);return poseOf(c,row-c.first
 static float topAt(int row,float x,float z){
  const auto b=boxes[row];const float top=b.p.y+.5f*b.s.y;const U q=pose(row);if(!(q>>31)||(q&16383u))return top;
  const float t=float(int(((q>>14)&32767u)<<17)>>17)*(1.f/8192.f),lean=b.rgb&0x08000000u?float(int(b.flags)>>16)*(1.f/8192.f):0.f;
- return top+clamp(x-b.p.x,-.5f*b.s.x,.5f*b.s.x)*(sinf(t)/cosf(t))-clamp(z-b.p.z,-.5f*b.s.z,.5f*b.s.z)*(sinf(lean)/cosf(lean));
+ const float ct=cosf(t),cl=cosf(lean);return top+.5f*b.s.y*(1/(ct*cl)-1)+clamp(x-b.p.x,-.5f*b.s.x,.5f*b.s.x)*(sinf(t)/ct)-clamp(z-b.p.z,-.5f*b.s.z,.5f*b.s.z)*(sinf(lean)/(cl*ct));
 }
 static float yawOf(U q){return float(q&16383u)*(6.2831853f/16384.f);}
 static float tiltOf(U q){return float(int(((q>>14)&32767u)<<17)>>17)*(1.f/8192.f);}

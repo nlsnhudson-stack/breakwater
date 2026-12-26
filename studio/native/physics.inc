@@ -36,6 +36,9 @@ struct Basis {
  V extent(V h)const{return mag(x)*h.x+mag(y)*h.y+mag(z)*h.z;}
  V col(int j)const{return j==0?x:j==1?y:z;}
 };
+// Lengths of one bridge slip past each other, and past what they were joined
+// to, as they start to fall. Otherwise they would hold each other up.
+static constexpr int slipping=1<<20;
 static constexpr Basis flat{{1,0,0},{0,1,0},{0,0,1}};
 static Basis rotation(float yaw,float angle,float pitch=0){
  float c=cosf(yaw),s=sinf(yaw),u=cosf(angle),v=sinf(angle);

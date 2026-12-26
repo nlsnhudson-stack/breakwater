@@ -363,6 +363,7 @@ static constexpr SlotNames districtSaves[]={
  {"Skipton-player.bin","Skipton-player.bak","Skipton-player.tmp"},
  {"native-check.bin","native-check.bak","native-check.tmp"}
 };
+namespace Lifts {static bool waiting(int);static User outside(int);}
 // Every map has a save file of its own, found by the map's name.
 static SlotNames mapSave(){
  static char names[3][24];U h=2166136261u;for(const char* c=worldName;*c;c++)h=(h^B(*c))*16777619u;
@@ -374,7 +375,7 @@ void save(){
  if(replay)return;
  // BWC8: BWC7 payload + fire section + CRC footer (Save06). Installed
  // atomically with the previous save kept as .bak for recovery.
- Record data={0x42574338,mapIdentity(),U(numEdits),U(simTick),mapMode?Arsenal::standing(0):user,stateHash(),mapMode?Arsenal::standing(1):guest,int(split),int(passengerCar)};
+ Record data={0x42574338,mapIdentity(),U(numEdits),U(simTick),mapMode?Lifts::waiting(0)?Lifts::outside(0):Arsenal::standing(0):user,stateHash(),mapMode?Lifts::waiting(1)?Lifts::outside(1):Arsenal::standing(1):guest,int(split),int(passengerCar)};
  auto files=saveNames();const char *tmp=files.tmp,*bin=files.bin,*bak=files.bak;
  H f=openf(tmp,true);
  bool ok=valid(f)&&put(f,&data,sizeof data)&&put(f,edits,numEdits*sizeof(Command))&&Flight::writeState(f)&&motorWrite(f)&&Holiday::write(f)&&Fire06::write(f)&&People::write(f)&&(!mapMode||WorldTraffic::write(f))&&Marine::write(f)&&FlushFileBuffers(f);
@@ -460,20 +461,8 @@ void replayCommands(){
 }
 void travel(float,float,float,bool,bool,int who=0);
 namespace Rail {static void rideTick();}
-namespace Lifts {static void step();static bool use(int);static bool input(float,int);static bool waiting(int);}
-// The world moves sixty times a second and the picture whenever it is ready. A
-// driven car is drawn part of the way between its last two places, so the road
-// goes by evenly at any frame rate. Nothing but the picture sees this.
-namespace Between {
-static User from,real;static int at=-1;static bool on;
-static void enter(){
- on=mapMode&&user.mode==2&&from.mode==2&&!replay&&!pause&&at==simTick-1&&!Flight::active();if(!on)return;
- V d=user.eye-from.eye;if(dot(d,d)>9){on=false;return;}
- real=user;const float t=clamp(Phys::blend,0,1);float turn=user.yaw-from.yaw;while(turn>3.14159265f)turn-=6.2831853f;while(turn<-3.14159265f)turn+=6.2831853f;
- user.eye=from.eye+d*t;user.yaw=from.yaw+turn*t;
-}
-static void leave(){if(on)user=real;on=false;}
-}
+namespace Lifts {static void step();static bool use(int);static User outside(int);static bool input(float,int);static bool waiting(int);}
+namespace Between {static void before();static void after();}
 void walkMotion06(int,float,float,bool,float);
 float throttleInput,steeringInput;bool boostInput,brakeInput;
 // Milliseconds spent on movement, physics, traffic, fires and doors, then people.
@@ -482,7 +471,7 @@ void tick(){
  double clock=now();auto lap=[&](int k){const double t=now();stepSpent[k]+=1000*(t-clock);clock=t;};
  bool live=!replay;replayCommands();if(!live&&!replay)return;
  if(live){
-  Tape::before();Between::from=user;Between::at=simTick;
+  Tape::before();Between::before();
   if(!isTest&&user.mode==2&&!Flight::active()&&!serviceBusy())travel(1.f/60,throttleInput,steeringInput,boostInput,brakeInput);
   if(streetMode)streetSlideCars(1.f/60);else londonSlideCars(1.f/60);
   Flight::step(1.f/60);Toy::step();if(merseyMode||(mapMode&&World::wet))Marine::advance();
@@ -506,7 +495,7 @@ void tick(){
  #ifdef TEST_NATIVE06
  Monitor06::frame.traffic+=1000*(now()-afterPhysics);
  #endif
- serviceTick();++simTick;if(merseyMode&&live)HavenLife::rideTick();if(mapMode&&live){Rail::rideTick();ShipPeople::step();Lifts::step();}lap(4);if(mapMode)Crowd::step();lap(5);Tape::after(live);
+ serviceTick();++simTick;if(merseyMode&&live)HavenLife::rideTick();if(mapMode&&live){Rail::rideTick();ShipPeople::step();Lifts::step();}lap(4);if(mapMode)Crowd::step();lap(5);if(live)Between::after();Tape::after(live);
 }
 struct Pad{U serial;unsigned short buttons;B lt,rt;short lx,ly,rx,ry;};
 #include "sony06.inc"
@@ -834,6 +823,7 @@ void joinSplit06(){
 #include "london_ship_guest.inc"
 #include "map_rail_ride.inc"
 #include "lifts.inc"
+#include "between.inc"
 // Both sticks, or the mouse, fly the missile.
 static void steerMissile(int who,float dt){
  if(pause||help)return;const bool own=!who;const float back=invertLook?-1.f:1.f;

@@ -29,7 +29,7 @@ static void climb(const char* name,int owner){
  for(int side=0;side<4;side++){
   const V f=side==0?V{1,0,0}:side==1?V{0,0,1}:side==2?V{-1,0,0}:V{0,0,-1};const float out=.5f*ab(dot(hi-lo,f))+15;
   if(!groundUser(V{mid.x,lo.y+.3f,mid.z}-f*out,1)){logline("CLIMB %s side=%d no ground",name,side);continue;}
-  user.yaw=atan2f(f.x,-f.z);user.pitch=-.12f;V from=user.eye;int stuck=0,held=0,dodge=0;float up=0,rough=0,last=0,most=user.eye.y,jump=0;int k=0;
+  user.yaw=atan2f(f.x,-f.z);user.pitch=-.12f;V from=user.eye;int stuck=0,held=0,dodge=0;float up=0,rough=0,last=0,jump=0;int k=0;
   for(;k<60*24&&dot(user.eye-from,f)<2*out;k++){
    const V was=user.eye;const float seen=user.eye.y+walkEase06[0];double t=now();user.mode=1;user.yaw=atan2f(f.x,-f.z);travel(1.f/60,dodge>0?.35f:1.f,dodge>0?(k/170%2?-1.f:1.f):0,false,false);t=1000*(now()-t);if(t>worst)worst=t;++simTick;
    const float dy=user.eye.y+walkEase06[0]-seen;stuck+=V{user.eye.x-was.x,0,user.eye.z-was.z}.x*f.x+(user.eye.z-was.z)*f.z<.004f;{const bool still=dot(user.eye-was,f)<.004f&&dodge<=0;held=still?held+1:0;if(held>12)dodge=26,held=0;else --dodge;}if(k){rough+=ab(dy-last);jump=mx(jump,ab(dy-last));}last=dy;up=mx(up,user.eye.y-from.y);

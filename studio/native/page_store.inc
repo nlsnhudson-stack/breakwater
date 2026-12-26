@@ -25,9 +25,17 @@ static void transfer(const Draw* list,int count,U& vao,U& buffer){
  vao=l.vao;buffer=l.buffer;BindVertexArray(0);BindBuffer(TO,buffer);
  if(count>l.room){l.room=(count+262143)&~262143;BufferData(TO,l.room*each,nullptr,0x88e8);}
  auto send=[&](int a,int b){if(b>count)b=count;if(b>a){BufferSubData(TO,a*each,(b-a)*each,list+a);StreetStream::uploaded+=(b-a)*each;++StreetStream::calls;}};
+ namespace F=FarBlocks;static U store;
+ if(F::usable()){
+  if(!store){GenBuffers(1,&store);BindBuffer(FROM,store);BufferData(FROM,size_t(F::total+1)*each,nullptr,0x88e4);}
+  if(F::stage){BindBuffer(FROM,store);BufferSubData(FROM,0,size_t(F::total)*each,F::stage);dealloc(F::stage);F::stage=nullptr;}
+  if(F::freshN){BindBuffer(FROM,store);for(int i=0;i<F::freshN;i++){auto& f=F::fresh[i];if(f.count){BufferSubData(FROM,F::all[f.block].start*each,f.count*each,f.rows);StreetStream::uploaded+=f.count*each;}dealloc(f.rows);}F::freshN=0;}
+  BindBuffer(FROM,store);
+  for(int k=0;k<taskN;k++){const Task& t=tasks[k];if(!t.block||t.start>=count)continue;const int n=t.start+t.count>count?count-t.start:t.count;if(n>0)copyBuffer(FROM,TO,F::all[t.block-1].start*each,size_t(t.start)*each,size_t(n)*each);}
+ }
  struct Run {int a,b;};Run open[layers]={};
  for(int k=0;k<taskN;k++){
-  const Task& t=tasks[k];if(t.count<=0||t.start>=count)continue;
+  const Task& t=tasks[k];if(t.count<=0||t.start>=count||t.block)continue;
   if(!t.cached){Run& r=open[t.band];if(r.b!=t.start){send(r.a,r.b);r.a=t.start;}r.b=t.start+t.count;continue;}
   auto& c=StreetPages::table[t.key];
   if(!c.buffer){if(spares)c.buffer=spare[--spares];else GenBuffers(1,&c.buffer);c.fresh=true;}

@@ -153,7 +153,7 @@ struct Builder {
   if(design==Cars06::Tractor){tractor();return;}
   if(design==Cars06::Caravan){caravan();return;}
   const bool bus=Cars06::bus(t.kind),cab=k==2,van=k==3,sport=k==7,pickup=k==8&&design!=Cars06::FourByFour,police=k==9,estate=k==10;
-  const float l=t.l,w=t.w,h=t.roof,b=t.belt,r=t.radius;
+  const float l=t.l,w=t.w,b=t.belt,r=t.radius;
   float floor=pickup?.39f:sport?.17f:.265f,arch=r+.069f;
   box(Floor,0,floor+.044f,0,2*l-.34f,.119f,w*1.44f,trim,3);
   box(Floor,0,floor-.022f,0,l*1.37f,.106f,w*1.24f,black,3);

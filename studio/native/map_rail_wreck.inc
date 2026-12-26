@@ -95,7 +95,8 @@ static void wreckStep(int k,float dt){
  // The weight of each on what is under it.
  static float grip[longest];
  for(int i=0;i<cars;i++)if(h[i].off){
-  auto& a=carAt(k,i);auto& d=dents[nRoad+slots[k][i]];const bool lying=ab(h[i].roll)>1.2f;grip[i]=0;const float n=sinf(clamp(a.dir.y,-1,1));h[i].v-=h[i].f*(a.dir.y*8*dt*(ab(n)>.12f));
+  auto& a=carAt(k,i);auto& d=dents[nRoad+slots[k][i]];const bool lying=ab(h[i].roll)>1.2f;grip[i]=0;const float n=sinf(clamp(a.dir.y,-1,1));// Nose down off a deck it slides, until it is all but still: then it has bitten.
+  h[i].v-=h[i].f*(a.dir.y*8*dt*(ab(n)>.12f&&(ab(n)<.25f||len(h[i].v)>.7f||d.drop>0)));
   if(d.drop<=.6f)for(int e=-1;e<2;e+=2){const V arm=h[i].f*(e*5.6f);const V v=speedAt(h[i],arm);const float along=dot(v,h[i].f),across=dot(v,h[i].r);V j;
    if(lying){const float u=len(v);j=u>.001f?v*(-mn(1.f,3.7f*dt/u)):V{};}else{const float g=clamp(across,-7.6f*dt,7.6f*dt);grip[i]-=.5f*g/dt;j=h[i].f*-clamp(along,-1.7f*dt,1.7f*dt)-h[i].r*g;}
    shove(h[i],arm,j*.5f);}

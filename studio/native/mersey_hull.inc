@@ -61,7 +61,6 @@ struct Damage {
 };
 static_assert(sizeof(Damage)<=4400);
 static bool parted(const Damage& d){return d.age>0;}
-static float drop(const Damage& d){return d.depth;}
 static bool sunk(const Damage& d){return d.gone!=0;}
 static float flood(const Damage&,U type);
 static float power(const Damage& d,U type){

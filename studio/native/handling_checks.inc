@@ -63,6 +63,18 @@ static void mapHandling(){
   }
   return;
  }
+ if(opt("--drive-shunt")){
+  // Into another car off centre: square behind, one corner, its side, and head on.
+  const V at=streetOrigin+V{float(option("--x=",-436)),0,float(option("--z=",176))};const int c=only<0?0:only;static const char* names[]={"square behind","rear corner","rear wing from the side","corner to corner head on"};
+  for(int j=0;j<4;j++){
+   numEdits=0;user.mode=0;clearWorld();visitStreet();consume();for(int i=0;i<Cars06::merseySlots;i++)Actors::states[Actors::nRoad+i].hidden=true;
+   const V other=j==2?V{12,0,-1.55f}:V{12,0,j==1?1.15f:j==3?1.0f:0};user.eye=at+other+V{0,1.7f,0};user.yaw=1.5707963f;check(WorldTraffic::bring(1),"Room for a standing car");auto& b=Actors::states[Actors::nRoad+1];b.p=at+other+V{0,b.p.y-at.y,0};b.dir=j==2?V{0,0,-1}:j==3?V{-1,0,0}:V{1,0,0};
+   user.eye=at+V{0,1.7f,0};check(WorldTraffic::bring(c),"Room for a car");StreetMotor::board(c);user.eye=at+V{0,1.132f,0};user.yaw=1.5707963f;user.v=16;const float yaw0=user.yaw;const V dir0=b.dir;float spin=0,mine=0;
+   for(int k=0;k<200;k++){for(int i=0;i<Cars06::merseySlots;i++)if(i!=1&&i!=c)Actors::states[Actors::nRoad+i].hidden=true;travel(1.f/60,k<60?.15f:0,0,false,false);tick();Phys::blend=1;Render::GPU::impacts(events,eventCount,drawTime());eventCount=0;if(opt("--trace")&&k%6==0)logline("  k=%d v=%.1f x=%.1f gap=%.1f theirs v=%.1f across=%.1f turn=%.2f rate=%.2f",k,user.v,user.eye.x-at.x,b.p.x-user.eye.x,b.speed,b.cruise,b.dwell*100,wheelState.tyres.rate);spin=mx(spin,ab(b.dwell));mine=mx(mine,ab(wheelState.tyres.rate));if(k==70){char n[20];sprintf(n,"sh-%d",j);Camera cam=look(user.eye+V{-7,5.f,.5f},(user.eye+b.p)*.5f);frame(cam,n);}}
+   logline("HANDLING SHUNT %-24s theirs turned %.0f deg and went %.1f m, ours turned %.0f deg, now doing %.1f",names[j],57.3f*atan2f(b.dir.x*dir0.z-b.dir.z*dir0.x,dot(b.dir,dir0)),len(b.p-at-other),57.3f*(user.yaw-yaw0),user.v);
+  }
+  return;
+ }
  if(opt("--drive-shots")){
   // What the driver sees: standing, pulling away, a bend, a slide, a fast road.
   const V at=streetOrigin+V{float(option("--x=",-436)),0,float(option("--z=",176))};const float yaw=float(option("--yaw=",85))*.0174533f;const int c=only<0?0:only;
@@ -116,6 +128,10 @@ static void mapHandling(){
   float out=user.v;
   // Flat out through a bend: does it hold a line, and does the tail step out?
   fresh(mn(14.f,fast*.6f));float power=0,hold=0;for(int k=0;k<120;k++){go(1,1,false);power=mx(power,ab(slip()));}for(int k=0;k<120;k++){go(1,.15f,false);hold=ab(slip());}
+  // Thrown sideways on the handbrake and kept there on the throttle; then braking into a bend.
+  fresh(mn(20.f,fast*.6f));for(int k=0;k<140;k++){if(k<30)go(0,1,true);else go(1,.8f,false);if(only>=0&&k%5==0)logline("  k=%d u=%.1f v=%.1f slip=%.0f rate=%.2f hand=%.2f lock=%.2f",k,user.v,a.lateral,slip()*57.3f,a.rate,a.hand,wheelState.steer);}const float drift=ab(slip()),pace=user.v;int gathered=0;for(;gathered<150;gathered++){go(.6f,0,false);if(ab(slip())<.05f&&ab(a.rate)<.1f)break;}
+  fresh(mn(24.f,fast*.8f));float nose=0;for(int k=0;k<60;k++){go(-.7f,1,false);nose=mx(nose,ab(slip()));}
+  logline("HANDLING SLIDE %-17s held at %.0f deg doing %.0f, gathered in %.1fs, braking into a bend slides %.0f",name,drift*57.3f,pace,gathered/60.f,nose*57.3f);
   logline("HANDLING %-17s 30mph %.1fs 60mph %.1fs top %.0f mph stop %.0fm %.1fs reverse %.0f | turn at 20/40/63 mph: answers %.2f %.2f %.2f s, radius %.0f %.0f %.0f m, %.1f %.1f %.1f g, keeps %.2f %.2f %.2f, straight in %.2f %.2f %.2f s, tap %.1f %.1f %.1f deg, slides %.0f | handbrake %.0f deg slides %.0f keeps %.0f of %.0f, caught %.1fs at %.0f | power slide %.0f, 2s after %.0f",
    name,t30,t60,fast*2.237f,stop,still/60.f,-back*2.237f,answer[0],answer[1],answer[2],radius[0],radius[1],radius[2],g[0],g[1],g[2],kept[0],kept[1],kept[2],after[0],after[1],after[2],tap[0],tap[1],tap[2],most*57.3f,round,wide*57.3f,left,v,caught/60.f,out,power*57.3f,hold*57.3f);
   (void)top;

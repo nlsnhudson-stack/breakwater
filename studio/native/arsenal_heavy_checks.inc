@@ -1,6 +1,5 @@
 // The anti-aircraft gun and the guided missile, used as a player uses them.
 namespace ArsenalQA {
-static void press(U key,bool on=true){keys[key]=on;}
 static void frame(int n){for(int i=0;i<n;i++){inputSample06(1.f/60);tick();Render::GPU::impacts(events,eventCount,drawTime());eventCount=0;}}
 static void shot(const char* name){snap(name,getCamera());if(pictures){render(getCamera(),true,0,0);char p[80];sprintf(p,"bell-arms-%s-hud.tga",name);capture(p);SwapBuffers(dc);}}
 static void missileFlight(){

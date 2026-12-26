@@ -295,7 +295,7 @@ static void mapPeople(){
  static const char* titles[]={"stroll","post","going","startled","flee","cower","gaze","fall","down","rise","hands","attend","leave"};
  for(int i=0;i<n;i++){
   if(only>=0&&i!=only)continue;auto& q=spots[i];clearWorld();visitStreet();consume();user.mode=0;V eye=streetOrigin+q.p,to=streetOrigin+q.to;const float g=floorY(eye+V{0,6,0},12);if(g>-900)eye.y=g+1.7f;user.eye=eye;V f=norm(to-eye);user.yaw=atan2f(-f.z,f.x);user.pitch=0;
-  auto tell=[&](const char* when){int s[C::states]={};int in=0,wall=0;for(int k=0;k<C::count;k++){auto& a=C::souls[k];++s[a.state];in+=!a.open;if(a.state!=C::AtPost&&a.state!=C::Down&&a.state!=C::Rise&&!C::body(a.p))++wall;}char b[300];int at=0;for(int k=0;k<C::states;k++)if(s[k])at+=sprintf(b+at," %s=%d",titles[k],s[k]);b[at]=0;logline("PEOPLE %s %s all=%d indoors=%d in_walls=%d%s",q.name,when,C::count,in,wall,b);return wall;};
+  auto tell=[&](const char* when){int s[C::states]={};int in=0,wall=0;for(int k=0;k<C::count;k++){auto& a=C::souls[k];++s[a.state];in+=!a.open;if(a.state!=C::AtPost&&a.state!=C::Down&&a.state!=C::Rise&&overlap(a.p+V{0,1.04f,0},{.13f,.66f,.13f})){++wall;int row=-1;query(a.p+V{0,1.04f,0},{.2f,.66f,.2f},[&](int r){const Box& b=boxes[r];const V d=b.p-a.p-V{0,1.04f,0},h=b.s*.5f+V{.2f,.66f,.2f};if(!Terrain::ignore(r)&&ab(d.x)<h.x&&ab(d.y)<h.y&&ab(d.z)<h.z)row=r;});const Box b=boxes[row<0?0:row];logline("PEOPLE wall: %s at %.2f %.2f %.2f, row %d of %u at %.2f %.2f %.2f size %.2f %.2f %.2f flags %x",titles[a.state],a.p.x-streetOrigin.x,a.p.y,a.p.z-streetOrigin.z,row,b.group,b.p.x-streetOrigin.x,b.p.y,b.p.z-streetOrigin.z,b.s.x,b.s.y,b.s.z,b.flags);}}char b[300];int at=0;for(int k=0;k<C::states;k++)if(s[k])at+=sprintf(b+at," %s=%d",titles[k],s[k]);b[at]=0;logline("PEOPLE %s %s all=%d indoors=%d in_walls=%d%s",q.name,when,C::count,in,wall,b);return wall;};
   auto photo=[&](const char* tag,Camera v){if(!shots)return;Phys::blend=1;v.tanHalfY=.62f;sprintf(name,"people-%s-%s",q.name,tag);BellQA::frame(v,name);};
   auto run=[&](int ticks){for(int k=0;k<ticks;k++){user.eye=eye;tick();if(shots)Render::GPU::impacts(events,eventCount,drawTime());eventCount=0;}};
   if(opt("--people-poses")){if(opt("--late"))Menu::act(Menu::NIGHT); // everything anybody does, in rows, seen from the front and from one side
@@ -360,8 +360,8 @@ static void mapRescue(){
   for(int k=0;k<3;k++)Arsenal::explode(at+V{k*1.5f,.6f,k*1.f},{0,1,0},2.6f,0);
   // A few of them badly.
   for(int j=0,m=0;j<C::count&&m<3;j++){auto& a=C::souls[j];if(a.state!=C::Down&&a.open&&a.state!=C::AtPost&&len(a.p-at)<34&&ab(a.p.y-at.y)<2){C::throwDown(a,{0,1,0},9);++m;}}
-  const V back=eye+V{0,7,0};const U born=simTick;int first=0,taped=0,crew=0,waters=0,shots_=0,slow=0;double spent=0;float worst=0;bool walked=false,drove=false,rode=false;
-  for(int k=0;k<60*230;k++){
+  const V back=eye+V{0,7,0};const U born=simTick;int first=0,taped=0,crew=0,waters=0;double spent=0;float worst=0;bool walked=false,drove=false,rode=false;
+  for(int k=0;k<60*270;k++){
    const double z=now();run(1);const float ms=float(1000*(now()-z));spent+=ms;worst=mx(worst,ms);
    const int s=k/60;int there=0;for(auto& u:T::units)there+=u.stage==T::Standing;if(there&&!first)first=s;
    int people=0,wet=0;for(int j=0;j<C::count;j++){auto& a=C::souls[j];people+=a.unit&&a.part!=E::Gone;wet+=a.unit&&a.part==E::Nozzle&&a.water>.8f;}crew=mx(crew,people);waters=mx(waters,wet);if(!taped&&T::cordonN)taped=s;

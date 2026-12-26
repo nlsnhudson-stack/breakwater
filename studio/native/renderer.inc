@@ -295,9 +295,18 @@ void main(){
  float signV=v[axis]>=0.?1.:-1.;
  if(gl_VertexID>=12)signV=-signV;
  vec3 q;
- q[axis]=signV*extent[axis];
- q[i]=(float(gl_VertexID&1)*2.-1.)*extent[i];
- q[j]=(float((gl_VertexID>>1)&1)*2.-1.)*extent[j]*signV;
+ vec3 half3=extent;
+ #if defined(ROOF_AT)&&!defined(SUN_PASS)
+ // A wire a long way off is thinner than a pixel and would break into dashes.
+ // It is drawn as thick as most of one instead.
+ if((ink.y&255u)==4u&&!roof&&!station){
+  float most=max(extent.x,max(extent.y,extent.z)),middle=extent.x+extent.y+extent.z-most-min(extent.x,min(extent.y,extent.z));
+  if(middle<.075&&most>.24)half3=max(extent,vec3(min(.3,distance(eye,position)*tanY*.00058)));
+ }
+ #endif
+ q[axis]=signV*half3[axis];
+ q[i]=(float(gl_VertexID&1)*2.-1.)*half3[i];
+ q[j]=(float((gl_VertexID>>1)&1)*2.-1.)*half3[j]*signV;
  // Original roofline ratios affect both the silhouette and its sun caster.
  vec2 slope=vec2(0.);
  if(station){
@@ -631,6 +640,8 @@ float gridRay(vec3 o,vec3 d){
 }
 float streetAO(vec3 p,vec3 n,vec3 t){
  vec3 o=volumePos(p)+n*1.04;
+ // Even so a slope is a little uneven in cells, so look from just above it.
+ o.y+=.7*smoothstep(.0004,.02,1.-n.y)*step(.6,n.y);
  vec3 edge=min(o,cells-o);
  float fade=smoothstep(10.,19.,min(edge.x,min(edge.y,edge.z)));
  if(fade<=0.)return 1.;
@@ -1014,6 +1025,9 @@ void main(){
    ivec3 ink=ivec3(colour*255.+.5);
    if(ink.r==0x6e&&(ink.g&254)==0x54&&(ink.b>>4)==3)gFurrows(p,footprint,(ink.g&1)*16+(ink.b&15),dye,n);
   }
+  // The hair of a side that shows where one sheet of turf meets the next is
+  // turf as well, or it draws a pale line along every verge.
+  else if((code&4096u)!=0u&&colour.g>colour.r*1.01){vec3 up=vec3(0.,1.,0.);gTurf(p,footprint,dist,colour,dye,up,roughness);}
   else dye*=1.+detail*.5*(noise(vec2(p.x+p.y,world.y*2.)*9.)-.5);
  }else if(material==1){
   vec2 p=world.xz;
@@ -1102,7 +1116,7 @@ void main(){
   if(wideData.w<.5||(normalV.y>.94&&(world.y<.42||(ON_MAP&&(code&4096u)!=0u)))){
    londonAsphalt(dye,n,roughness,material,footprint,dist);
 #ifdef ROOF_AT
-   if(max(colour.r,colour.b)<.5)gRoad(world.xz,footprint,dist,dye,roughness);
+   if(max(colour.r,colour.b)<.5)gRoad(world.xz,footprint,dist,dye,n,roughness);
 #endif
    // Bell Street is a quieter side road: keep the wear, soften the stone.
    if(wideData.w>.5){dye=mix(calmDye,dye,ON_MAP?.70:.62);n=normalize(mix(calmN,n,ON_MAP?.72:.42));if(ON_MAP)dye*=mix(vec3(.94,.90,.84),vec3(1.62,1.56,1.47),skyState.y*skyState.z);roughness=mix(calmRough,roughness,.6);}
@@ -1716,8 +1730,8 @@ void main(){
  if(species.y>5.5){ // standing corn, barley and rape
   bool rape=species.y>7.5;
   vec3 stalk=rape?vec3(.16,.25,.07):species.y>6.5?vec3(.42,.38,.17):vec3(.47,.33,.12);
-  vec3 ear=rape?vec3(.86,.72,.05):species.y>6.5?vec3(.66,.60,.31):vec3(.74,.53,.21);
-  pigment=mix(stalk,ear,rape?smoothstep(.5,.9,tip):smoothstep(.3,.95,tip))*(.7+.42*c);
+  vec3 ear=rape?vec3(.74,.62,.09):species.y>6.5?vec3(.66,.60,.31):vec3(.74,.53,.21);
+  pigment=mix(stalk,ear,rape?smoothstep(.58,.98,tip)*(.72+.28*fract(root.w*37.)):smoothstep(.3,.95,tip))*(.7+.42*c);
  }
  if(flower){
   float turn=angle+float(i)*2.0944;
@@ -2456,7 +2470,7 @@ vec3 reflectedScene(vec3 original,float z){
  float pool=0.;
 #ifdef ROOF_AT
  // The last puddles of a dry day mirror the street like wet roads do.
- if(!river&&weatherState.z<.16&&z<70.&&hit.y>-.03&&hit.y<.065){
+ if(!river&&weatherState.z<.16&&z<70.&&hit.y>-.03&&hit.y<.03){
   float low=.62*noise(hit.xz*.17)+.38*noise(hit.xz*.83);pool=smoothstep(.585,.65,low)+.40*smoothstep(.36,.60,low);pool=min(1.,pool);if(pool<.05)return original;
  }
 #endif
@@ -3132,6 +3146,7 @@ static void collect(Frame&data,const Draw*list,int count){
   parallel(near.n,8,[](int a,int b){for(int j=a;j<b;j++){const Task& t=tasks[near[j]];const int n=t.start+t.count>whole?whole-t.start:t.count;nearN[near[j]]=n>0?Pick::run(t.start,t.start+n):0;}});
   for(int k=taskN-1;k>=0;k--){
    const Task& t=tasks[k];const int n=t.start+t.count>count?count-t.start:t.count;
+   if(t.block){const auto& b=FarBlocks::all[t.block-1];const int c=b.roofsTo[t.base];if(c){reserve(roofs,roofCapacity,roofCount+c,roofCount);memcpy(roofs+roofCount,b.roofs,sizeof(Draw)*size_t(c));roofCount+=c;}continue;}
    if(!t.cached){
     // Panes matter within 136 m and lamps within 30. Beyond that, only roofs.
     const auto& page=pages[t.key];const float room=page.radius+146;const V d=page.center-data.eye;
@@ -3564,10 +3579,10 @@ static void wideCasters(int keep){
  const auto& f=GPU::lighting;
  for(int i=0;i<C::taskN;i++){
   auto& t=C::tasks[i];if(t.count<=0||t.start>=keep)continue;
-  auto& p=pages[t.key];
-  float edge=f.wideGrid.w+p.radius+1;
-  if(ab(dot(p.center,f.sunX)-f.wideGrid.xyz.x)>edge||
-     ab(dot(p.center,f.sunY)-f.wideGrid.xyz.y)>edge)continue;
+  auto& p=pages[t.key];const V middle=t.block?C::FarBlocks::all[t.block-1].center:p.center;
+  float edge=f.wideGrid.w+(t.block?C::FarBlocks::all[t.block-1].radius:p.radius)+1;
+  if(ab(dot(middle,f.sunX)-f.wideGrid.xyz.x)>edge||
+     ab(dot(middle,f.sunY)-f.wideGrid.xyz.y)>edge)continue;
   Run& r=bands[t.band];
   if(r.end&&t.start-r.end>2048&&cuts<20){draw(r);++cuts;}
   if(!r.end)r.first=t.start;

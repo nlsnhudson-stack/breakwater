@@ -281,6 +281,7 @@ template<bool Cache>static void solveContacts(int start,int end){
    }
   };
   localQuery(scan,bounds,[&](int row){
+   if(b.group>=slipping&&b.age<.4f)return;
 #ifdef LONDON_PLUS
    if(Terrain::ignore(row))return;
 #endif
@@ -312,6 +313,7 @@ template<bool Cache>static void solveContacts(int start,int end){
     if((r.lo.x<c.x&&lo.x<c.x)||(r.lo.y<c.y&&lo.y<c.y)||(r.lo.z<c.z&&lo.z<c.z))return;
     auto& t=bodies[j];
     if(!b.core&&b.age<b.freeAt&&removed[b.base]==2&&(b.base==t.base||(!t.pinned&&b.age==t.age&&t.freeAt==b.freeAt&&removed[t.base]==2)))return;
+    if(b.group>=slipping&&b.group==t.group&&!t.asleep&&b.age<b.freeAt)return;
     if((b.core&&t.core&&b.group==t.group)||!together(b.p-t.p,b.ext+t.ext))return;
     float deepest=0;V direction{},surface{},size{};
     int left=bearing(b);const int others=bearing(t);

@@ -193,6 +193,16 @@ export function tidy(map){
  for(const o of map.objects)if(o.master==='Bus shelter'||o.master==='Bus stop'){const at=t=>{const v=net.look(o.x+F[t][0]*3,o.z+F[t][1]*3);return v.top?v.d:99},b=(o.turn+2)&3;if(at(b)<at(o.turn)-1){o.turn=b;turned++}}
  return {twins,turned}
 }
+// Last of all: nothing tall stands up through a bridge, and no car is parked
+// inside something that was built round it later.
+export function clearLast(map){
+ const net=netOf(map),tall=/tree|Oak|Beech|birch|Cherry|Lime|Poplar|Willow|Pine|Plane|Maple|Chestnut|Palm|Scots/i,post=/lantern|lamp|light|pole|flood|sign|beacon|charger/i,n=map.objects.length,was=(map.cars?.length??0)+(map.spots?.length??0)
+ map.objects=map.objects.filter(o=>{if(o.y!==undefined)return true;if(/goal|bench|table|hedge|fence/i.test(o.master)){const r=roomOf(o.master,o.own,o.turn);if(net.ends.some(e=>e.r.t.lanes.length&&Math.hypot(Math.max(o.x+r[0]-e.x,0,e.x-o.x-r[2]),Math.max(o.z+r[1]-e.z,0,e.z-o.z-r[3]))<e.R-.3))return false}const tree=tall.test(o.master),up=post.test(o.master);if(!tree&&!up)return true;const g=net.ground(o.x,o.z);return !net.near(o.x,o.z,24).some(q=>onDeck(q)&&q.y-g<(tree?11:7.5)&&q.d-q.r.t.band<(tree?1.9:.2))})
+ const cells=new Map(),key=(x,z)=>Math.floor(x/40)+','+Math.floor(z/40);for(const o of map.objects){if(!/court|green|pool|square|park$|pitch|frame|pond|bandstand/i.test(o.master)||/Car park|Parking/.test(o.master))continue;const r=roomOf(o.master,o.own,o.turn),k=key(o.x,o.z);if(!cells.has(k))cells.set(k,[]);cells.get(k).push([o.x+r[0]-1,o.z+r[1]-1,o.x+r[2]+1,o.z+r[3]+1,o.master])}
+ const free=s=>{for(let i=-1;i<2;i++)for(let j=-1;j<2;j++)for(const b of cells.get(key(s.x+i*40,s.z+j*40))??[])if(s.x>b[0]&&s.x<b[2]&&s.z>b[1]&&s.z<b[3]){if(process.env.WHY)console.log('car in',b[4],s.x,s.z);return false}return true}
+ const land=areaIndex(map),lawn=/^(Gardens|Park|Path|Playing field|Churchyard|Allotments)$/;if(map.cars)map.cars=map.cars.filter(s=>free(s)&&!lawn.test(land.at(s.x,s.z)?.a.use??""));if(map.spots)map.spots=map.spots.filter(free)
+ return {underBridges:n-map.objects.length,cars:was-(map.cars?.length??0)-(map.spots?.length??0)}
+}
 export function clearRoads(map){
  const net=netOf(map),over=(x,z)=>Math.min(9,...net.near(x,z,30).filter(o=>!onDeck(o)).map(o=>o.d-o.r.t.band)),worst=f=>{let m=9;for(let i=0;i<=6;i++)for(let j=0;j<=6;j++)m=Math.min(m,over(f.x0+(f.x1-f.x0)*i/6,f.z0+(f.z1-f.z0)*j/6));return m},gone=new Set(),moved=[]
  for(const b of map.buildings){if(worst(footprint(b))>-.9)continue
@@ -219,7 +229,7 @@ const freight=/Industrial|Warehouse|warehouse|shed|Hangar|Power station|crane|Re
 export function fillYards(map,{least=260}={}){
  const net=netOf(map),land=areaIndex(map),solid=ground(16),near=ground(48),done={freight:0,court:0,farm:0,strip:0};map.spots??=[]
  for(const b of map.buildings){const f=footprint(b);solid.add([f.x0-3,f.z0-3,f.x1+3,f.z1+3]);near.add([f.x0-34,f.z0-34,f.x1+34,f.z1+34],b)}
- for(const o of map.objects){const r=roomOf(o.master,o.own,o.turn);solid.add([o.x+r[0]-1,o.z+r[1]-1,o.x+r[2]+1,o.z+r[3]+1])}
+ for(const o of map.objects){const r=roomOf(o.master,o.own,o.turn);solid.add([o.x+r[0]-1,o.z+r[1]-1,o.x+r[2]+1,o.z+r[3]+1,o.master])}
  for(const s of map.spots)solid.add([s.x-3,s.z-3,s.x+3,s.z+3]);for(const s of map.air?.stands??[])solid.add([s.x-34,s.z-34,s.x+34,s.z+34])
  const thing=(master,x,z,turn=0,own)=>map.objects.push({id:'o'+map.next++,master,x:+x.toFixed(2),z:+z.toFixed(2),turn,...(own?{own}:{})})
  const lorries=[19,5,24,19,4,5,19,18],van=(x,z,flat,k,list=everyday)=>map.spots.push({x:+x.toFixed(2),z:+z.toFixed(2),yaw:+((flat?Math.PI/2:0)+(k&1?Math.PI:0)).toFixed(4),mid:true,design:list[k%list.length]})

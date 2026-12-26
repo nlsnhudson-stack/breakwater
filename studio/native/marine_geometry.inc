@@ -81,11 +81,6 @@ struct Profile {
 static Room clipped(Room r,float xmin,float xmax){
  r.lo.x=mx(r.lo.x,xmin);r.hi.x=mn(r.hi.x,xmax);return r;
 }
-static bool contains(const Slice& slice,V p){
- if(!inside(slice.bounds,p))return false;
- for(int i=0;i<slice.count;i++)if(inside(slice.wet[i],p))return true;
- return false;
-}
 static float volume(const Slice& slice,const Frame& frame,float y,float xmin=-1e6f,float xmax=1e6f){
  float sum=0;
  for(int i=0;i<slice.count;i++){

@@ -100,12 +100,6 @@ static void leg(Stance& s,int i,float x,float y,float hip,float pitch,float toe=
  const float down=hip-y,d=clamp(__builtin_sqrtf(x*x+down*down),.12f,stretch+.005f),a=thighLong,b=shinLong,u=clamp((a*a+d*d-b*b)/(2*a*d),-1,1),v=clamp((a*a+b*b-d*d)/(2*a*b),-1,1);
  s.thigh[i]=atan2f(x,down)+atan2f(__builtin_sqrtf(1-u*u),u);s.knee[i]=3.14159265f-atan2f(__builtin_sqrtf(1-v*v),v);s.foot[i]=pitch-s.thigh[i]+s.knee[i];s.toe[i]=toe;
 }
-// The lowest part of either shoe is on the ground, whatever the legs are doing.
-static void ground(Stance& s){
- float high=0;for(int i=0;i<2;i++){const float a=s.thigh[i],b=a-s.knee[i],p=b+s.foot[i],c=cosf(p),n=sinf(p);
-  const float under=mx(.063f*n+.08f*c,mx(-.130f*n+.08f*c,-.130f*n+.08f*c-.075f*sinf(p+s.toe[i])));high=mx(high,(thighLong*cosf(a)+shinLong*cosf(b))*cosf(s.splay[i])+under);}
- s.sink=hipHigh-high;
-}
 // Put a wrist at a place given on the standing body, elbow hanging or out to the side.
 static void reach(Stance& s,int i,V to,float out=.25f,float palm=0,float curl=.3f){
  const float o=i?1.f:-1.f;const V from={-.006f,1.42f,.172f};V d=to-from;const float a=.285f,b=.255f,l=clamp(len(d),.10f,a+b-.003f);V n=norm(d);

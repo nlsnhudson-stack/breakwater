@@ -77,6 +77,13 @@ void gSoil(vec2 p,float px,vec3 soil,inout vec3 dye,inout vec3 n,inout float rou
  vec2 slope=lump.yz*.30*a+clod.yz*.30*b+crumb.yz*.22*c;
  n=normalize(n+vec3(slope.x,0.,slope.y));roughness=.94-.10*(1.-wash);
 }
+// Chippings rolled into tar or clay: the stone (a chance number), how far into the
+// gap beside it, and which way its face leans.
+vec4 gChips(vec2 q){
+ vec2 i=floor(q),f=fract(q);float near=9.,second=9.;vec2 way=vec2(0.),id=i;
+ for(int y=-1;y<2;y++)for(int x=-1;x<2;x++){vec2 g=vec2(x,y),o=vec2(hash(i+g),hash(i+g+31.7)),d=g+o-f;float r=dot(d,d);if(r<near){second=near;near=r;way=d;id=i+g;}else if(r<second)second=r;}
+ return vec4(hash(id+2.),1.-smoothstep(.03,.30,sqrt(second)-sqrt(near)),way);
+}
 // Loose stone: every pebble has its own colour and catches its own light.
 void gGravel(vec2 p,float px,inout vec3 dye,inout vec3 n,inout float roughness){
  float broad=noise(p*.17),tracks=noise(p*.9+broad);dye*=.84+.20*broad+.14*tracks;
@@ -142,9 +149,9 @@ void gPaving(vec2 p,float px,float dist,vec3 paint,inout vec3 dye,inout vec3 n,i
  // Where the gas main went in: tarmac let into the slabs.
  vec2 dug=p/vec2(17.3,13.1);vec2 di=floor(dug);float lot=hash(di+61.);
  float patchy=0.;if(!path&&lot>.72){vec2 d=(fract(dug)-.5)*vec2(17.3,13.1)-(vec2(hash(di+5.),hash(di+6.))-.5)*vec2(9.,7.);vec2 s=vec2(.55+1.5*hash(di+7.),.38+.5*hash(di+8.));if(lot>.86)d=d.yx;float e=max(abs(d.x)-s.x,abs(d.y)-s.y);patchy=1.-smoothstep(-.01-px,.01+px,e);seam=mix(seam,(1.-smoothstep(.01,.03+px,abs(e)))*.7,step(-.04-px,e)*step(e,.04+px));}
- if(path||patchy>0.){float amount=path?1.:patchy;vec3 stones=rdFacet(p*31.);float hold=gHold(.032,px);
-  vec3 black=(path?vec3(.255,.235,.20):vec3(.082,.083,.086))*(1.+hold*.9*(stones.x-.5))*(.88+.24*sand);
-  base=mix(base,black,amount);tint=mix(tint,vec3(1.),amount);seam*=1.-.8*(path?1.:patchy*.6);moss*=1.-amount;slope=mix(slope,stones.yz*.22*hold,amount);}
+ if(path||patchy>0.){float amount=path?1.:patchy;float scale=path?46.:85.,hold=gHold(1./scale,px);vec4 chip=hold>.01?gChips(p*scale):vec4(.5,.35,0.,0.);
+  vec3 black=(path?vec3(.255,.235,.20):vec3(.082,.083,.086))*(1.+hold*(path?.62:.5)*(chip.x-.5)-hold*(.36*chip.y-.12))*(path?mix(vec3(1.06,.99,.90),vec3(.95,.99,1.04),chip.x):vec3(1.))*(.90+.20*sand)*(.90+.20*broad);
+  base=mix(base,black,amount);tint=mix(tint,vec3(1.),amount);seam*=1.-.8*(path?1.:patchy*.6);moss*=1.-amount;slope=mix(slope,-chip.zw*.34*hold,amount);}
  dye=base*tint*(.80+.40*trodden)*(.90+.12*grit+.09*sand);
  // Dirt settles in the joints, moss where nobody walks.
  dye*=1.-.60*seam;
@@ -158,7 +165,7 @@ void gPaving(vec2 p,float px,float dist,vec3 paint,inout vec3 dye,inout vec3 n,i
  roughness=.86-.16*spill-.08*(kind==0?tone:0.)-.10*patchy;
 }
 // What a road gathers over the years, on top of its stone and tar.
-void gRoad(vec2 p,float px,float dist,inout vec3 dye,inout float roughness){
+void gRoad(vec2 p,float px,float dist,inout vec3 dye,inout vec3 n,inout float roughness){
  // Each length was laid in a different year, by a different gang.
  vec2 block=floor(p/vec2(46.,46.)+.35*noise(p*.03));float laid=hash(block+91.);
  dye*=mix(vec3(.86,.88,.92),vec3(1.20,1.13,1.03),laid);
@@ -167,6 +174,11 @@ void gRoad(vec2 p,float px,float dist,inout vec3 dye,inout float roughness){
  // Sealed cracks: glossy black snakes of bitumen.
  float hold=gHold(.35,px);if(hold>.01&&laid>.34){vec2 w=p+.9*vec2(noise(p*.41),noise(p*.41+9.));vec3 plate=rdFacet(w*.33+40.);float line=(plate.x-.5)/max(.12,.33*length(plate.yz));
   float tar=(1.-smoothstep(.020,.034+px*.7,abs(line)))*smoothstep(.40,.62,noise(p*.13+14.))*hold;dye=mix(dye,vec3(.020,.021,.024),.78*tar);roughness=mix(roughness,.36,tar);}
+ // The stone in it: grey, brown and a little pale flint, worn flush.
+ for(int k=0;k<2;k++){float scale=k==0?58.:118.,keep=gHold(1./scale,px)*(k==0?1.:.7);if(keep<.01)continue;
+  vec4 chip=gChips(p*scale+float(k)*5.7);float pale=smoothstep(.80,.97,chip.x);
+  dye*=1.+keep*(.55*(chip.x-.5)-.62*chip.y+.20);dye+=vec3(.052,.049,.044)*pale*keep*(1.-chip.y);
+  vec2 lean=-chip.zw*keep*.30;n=normalize(n+vec3(lean.x,0.,lean.y));}
  // Drips of oil where cars wait.
  float oil=smoothstep(.76,.86,.55*noise(p*.61+77.)+.45*noise(p*2.3));dye*=1.-.36*oil;roughness-=.16*oil;
 }

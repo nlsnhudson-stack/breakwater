@@ -21,11 +21,6 @@ static F site(float x,float z,int turn=0,float y=0){
 static void block(float x,float y,float z,float w,float h,float d,U c,U mat=1){
  site(x,z).b(0,y,0,w,h,d,c,mat);
 }
-static float hill(float x,float z){
- float q=mx(ab(x-3520)-60,ab(z+3280)-60);
- float p=mx(ab(x+1740)-60,ab(z-1500)-60);
- return mx(0,mx(86-.274f*mx(0,q),26-.2f*mx(0,p)));
-}
 #include "mersey_curves.inc"
 #include "mersey_ribbons.inc"
 #include "mersey_land.inc"

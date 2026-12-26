@@ -108,11 +108,11 @@ static void populate(Crowd& c,const Nav& n,const K::Own::Design& s){
  // A working ship sails with a handful of people, whatever room there is.
  bool guests=false;for(U i=0;i<s.posts;i++)guests|=!(s.post[i].code>>4&15);
  for(int pass=0;pass<2;pass++){
-  U total=0,seen=0;for(U i=0;i<s.posts;i++)total+=(((s.post[i].code>>4&15)!=0)==!pass)&&n.reach[i]>=0;
+  U total=0;for(U i=0;i<s.posts;i++)total+=(((s.post[i].code>>4&15)!=0)==!pass)&&n.reach[i]>=0;
   const float want=pass?mn(float(most-c.count),mx(1,total*.21f)):guests?mn(150.f,mx(1,total*.55f)):mn(total>60?34.f:float(total),mx(1,total*.7f));
   for(U i=0;i<s.posts&&c.count<most;i++){
    auto& q=s.post[i];const int job=q.code>>4&15;if((job!=0)!=!pass||n.reach[i]<0)continue;
-   ++seen;U h=(i*2654435761u)^(i>>3);h^=h>>15;if(float((h*2246822519u)>>8)*(1/16777216.f)>=want/total)continue;
+   U h=(i*2654435761u)^(i>>3);h^=h>>15;if(float((h*2246822519u)>>8)*(1/16777216.f)>=want/total)continue;
    Person& p=c.people[c.count++];p={};p.seed=(i+1)*2654435761u;p.random=p.seed^0x5bd1e995;p.job=B(job);p.post=p.to=int(i);p.cell=n.reach[i];p.foot=q.p;p.seat=q.code&256;
    constexpr V face[]={{0,0,1},{1,0,0},{0,0,-1},{-1,0,0}};p.dir=face[q.code&3];p.wait=short(120+p.seed%2600);
   }

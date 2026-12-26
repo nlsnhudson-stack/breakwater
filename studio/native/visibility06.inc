@@ -2,7 +2,7 @@
 // projection of the London rows has no eviction and never substitutes a solid
 // block for an open facade. The renderer still receives exact source poses.
 #ifdef LONDON_PLUS
-namespace Live { extern int simTick,numEdits; extern bool split; }
+namespace Live { extern int simTick,numEdits; extern bool split; static void lostRoad(V p,float r); }
 namespace Render { extern float daylight; }
 #endif
 namespace Phys {static bool broken(int owner);}
@@ -17,7 +17,7 @@ static B* rowRank;
 constexpr int groupSide=8, groups=RC/groupSide, layers=12;
 struct Group { V center;float radius;int first,end; };
 struct Tile { V center;float radius;int key;U head; };
-struct Task { int key,count,start; int band; bool cached; int base; int roofs,roofN; };
+struct Task { int key,count,start; int band; bool cached; int base; int roofs,roofN; int block; };
 // Sloping roofs among the rows sent this frame. They are drawn on their own, and
 // the workers note where they are, so nobody has to go through every row again.
 static int* roofAt;static int roofTotal;
@@ -84,6 +84,8 @@ static U rank(int r){
  float face=__builtin_sqrtf(a*second);
  if(mapMode&&World::indoors(r))return U(__builtin_sqrtf(8.f*clamp(15.f+450.f*(face*.925f+a*.075f),30.f,240.f))+.5f);
  float size=face*.925f+a*.075f;
+ // The pieces of one wire come and go together, or it hangs in the air in bits.
+ if(mapMode&&street&&mat==4&&(b.rgb&0xffffffu)==0x18232au&&d<.075f&&h<.15f&&w>.45f)return U(__builtin_sqrtf(8.f*(d>.04f?1300.f:260.f))+.5f);
  float range;
  if(room){
   // The pane shader reaches full opacity at 119m. Screen out small furniture
@@ -124,7 +126,20 @@ static void order(int from,int end){
  }
  dealloc(hold);
 }
+static float eased(float);
+// One block as it is drawn.
+static inline Draw drawn(int r){
+ const Box& b=boxes[r];U flags=b.flags;
+ #ifdef LONDON_PLUS
+ if(Details::rotated(r)){auto& q=Details::pose(r);return {b.p,q.h,b.rgb,flags,q.yaw,q.tilt};}
+ if(mapMode)if(const U q=World::pose(r))return {b.p,b.s*.5f,facadeInk(b),flags,World::yawOf(q),World::tiltOf(q)};
+ if(r<detailRows)flags|=Details::tapers[r];
+ else if(r>=streetFirst||(londonBase&&r>=londonBase))flags|=HighStreet::taper(r);
+ #endif
+ return {b.p,b.s*.5f,r>=streetFirst||r<4143488||r>=londonLots?facadeInk(b):b.rgb,flags,0,0};
+}
 #include "street_pages.inc"
+#include "far_blocks.inc"
 void prepare(){
  if(tiles)return;
  if(nbox>int(RowMask))fail("London rows exceed render key");
@@ -140,7 +155,8 @@ void prepare(){
  for(int gz=0;gz<RZ/groupSide;gz++)for(int gx=0;gx<groups;gx++){
   int first=tileN;
   V low{1.e7f,1.e7f,1.e7f},high=-low;
-  for(int z=0;z<groupSide;z++)for(int x=0;x<groupSide;x++){
+  for(int zz=0;zz<groupSide;zz+=FarBlocks::side)for(int xx=0;xx<groupSide;xx+=FarBlocks::side)
+  for(int z=zz;z<zz+FarBlocks::side;z++)for(int x=xx;x<xx+FarBlocks::side;x++){
    int key=(gz*groupSide+z)*RC+gx*groupSide+x;
    const Page& p=pages[key];if(!p.n)continue;
    tiles[tileN++]={p.center,p.radius,key,0};
@@ -152,7 +168,7 @@ void prepare(){
   if(first!=tileN)region[regionN++]={(low+high)*.5f,.5f*len(high-low),first,tileN};
  }
  parallel(tileN,16,order);
- StreetPages::prepare();
+ StreetPages::prepare();FarBlocks::prepare();
  if(!mapMode)Merge06::analyse(renderRows,renderCount);
  logline("VIS06 prepare regions=%d pages=%d rows=%d permanent=%d ms=%.2f",
    regionN,tileN,renderCount,skylineCount,(now()-start)*1000);
@@ -254,24 +270,29 @@ static bool hiddenByRoof(const Page& p){
  return z1<stop*480+30;
 }
 // A section in reach, before it is known whether something stands in front of it.
-struct Candidate {int tile;float depth,closest;bool caster,veiled,casts,full;};
+struct Candidate {int tile;float depth,closest;bool caster,veiled,casts,full;int block;};
 static Candidate* candidates;static int candidateN,candidateRoom;
 static void veil(int from,int end){
- for(int k=from;k<end;k++){auto& c=candidates[k];if(c.caster||c.closest<=34.f)continue;const Page& p=pages[tiles[c.tile].key];c.veiled=Sight::hidden(p.lo,p.hi);}
+ for(int k=from;k<end;k++){auto& c=candidates[k];if(c.caster||c.closest<=34.f)continue;if(c.block){const auto& b=FarBlocks::all[c.block-1];c.veiled=Sight::hidden(b.lo,b.hi);continue;}const Page& p=pages[tiles[c.tile].key];c.veiled=Sight::hidden(p.lo,p.hi);}
 }
 // What else has to be known of each: does it throw a shadow into view, and is
 // all of it in view.
 static void weigh(int from,int end){
- for(int k=from;k<end;k++){auto& c=candidates[k];const Tile& t=tiles[c.tile];const V d=t.center-camera.eye;const float r=t.radius;
+ for(int k=from;k<end;k++){auto& c=candidates[k];if(c.block){const auto& b=FarBlocks::all[c.block-1];c.casts=(c.veiled||c.caster)&&c.closest<=view.casterDistance&&castsIntoView(b.center-camera.eye,b.radius,b.hi.y);continue;}const Tile& t=tiles[c.tile];const V d=t.center-camera.eye;const float r=t.radius;
   c.casts=(c.veiled||c.caster)&&c.closest<=view.casterDistance&&castsIntoView(d,r,pages[t.key].hi.y);
   c.full=!c.veiled&&!c.caster&&(fullTile(d,r,c.depth)||(dot(d,d)<(76-r)*(76-r)&&r<=76));}
 }
 // Groups of blocks in reach, and where each may put what it finds.
 struct Reach {int group,at,n,close,far;};static Reach* reaches;static int reachN,reachRoom;static float reachScale06;
 static void seek(int from,int end){
+ const bool blocks=FarBlocks::usable();const float farFrom=FarBlocks::from();
  for(int q=from;q<end;q++){
   Reach& out=reaches[q];const Group& group=region[out.group];out.n=out.close=out.far=0;
   for(int i=group.first;i<group.end;i++){
+   if(blocks){const int key=tiles[i].key,k=FarBlocks::at[key/RC/FarBlocks::side*FarBlocks::across+key%RC/FarBlocks::side];const auto& b=FarBlocks::all[k];
+    if(b.first==i){const V d=b.center-camera.eye;const float away=len(d)-b.radius;
+     if(away>farFrom){i=b.end-1;out.far+=b.end-b.first;if(!b.upTo[FarBlocks::band(b,away)])continue;const float depth=dot(d,camera.dir);
+      candidates[out.at+out.n++]={b.first,depth,away,!frustum(d,b.radius,depth),false,false,false,k+1};continue;}}}
    const Tile& tile=tiles[i];V d=tile.center-camera.eye;
    float depth=dot(d,camera.dir),r=tile.radius;
    float sq=dot(d,d),closest=mx(0,__builtin_sqrtf(sq)-r);
@@ -285,7 +306,7 @@ static void seek(int from,int end){
    if(mapMode)reachScale*=eased(closest);
    if(closest*closest>reach2[tile.head]*reachScale*reachScale)continue;
    bool caster=closest>76&&!frustum(d,r,depth);
-   candidates[out.at+out.n++]={i,depth,closest,caster,false,false,false};
+   candidates[out.at+out.n++]={i,depth,closest,caster,false,false,false,0};
   }
  }
 }
@@ -315,9 +336,17 @@ static void gather(){
  int veiled=0;for(int k=0;k<candidateN;k++)veiled+=candidates[k].veiled;
  Sight::told(candidateN,veiled);
  const float lead=235.f+view.altitude*525.f;
+ if(FarBlocks::usable()){for(int q=0;q<candidateN;q++)if(const int k=candidates[q].block)FarBlocks::want(k-1);FarBlocks::refresh();}
  {
   for(int q=0;q<candidateN;q++){
-   const auto& it=candidates[q];const Tile& tile=tiles[it.tile];const V d=tile.center-camera.eye;
+   const auto& it=candidates[q];
+   if(it.block){
+    if((it.veiled||it.caster)&&!it.casts)continue;
+    const auto& b=FarBlocks::all[it.block-1];const int k=FarBlocks::band(b,it.closest),n=b.upTo[k];
+    if(n)tasks[taskN++]={tiles[b.first].key,n,0,layer(it.closest),true,k,0,0,it.block};
+    continue;
+   }
+   const Tile& tile=tiles[it.tile];
    const float r=tile.radius,closest=it.closest;const bool caster=it.caster;
    // Lamps within 30 m light the street whether they are in sight or not.
    if(it.veiled){
@@ -454,6 +483,7 @@ static void mergeTasks(int from,int end){
 static void submit(int from,int end){
  for(int k=from;k<end;k++){
   Task& t=tasks[k];int read=t.base;t.roofN=0;
+  if(t.block)continue; // on the graphics card already
   if(t.cached){
    int n=t.start+t.count>MAX_DRAW?MAX_DRAW-t.start:t.count;
    // The rest is on the graphics card already.
@@ -468,16 +498,7 @@ static void submit(int from,int end){
     const Box& b=Merge06::runs[Merge06::markerRun(entry)].merged;
     visible[t.start+i]={b.p,b.s*.5f,facadeInk(b),b.flags,0,0};continue;
    }
-   int r=int(entry);const Box& b=boxes[r];U flags=b.flags;
-   #ifdef LONDON_PLUS
-   if(Details::rotated(r)){
-    auto& q=Details::pose(r);visible[t.start+i]={b.p,q.h,b.rgb,flags,q.yaw,q.tilt};continue;
-   }
-   if(mapMode)if(const U q=World::pose(r)){visible[t.start+i]={b.p,b.s*.5f,facadeInk(b),flags,World::yawOf(q),World::tiltOf(q)};continue;}
-   if(r<detailRows)flags|=Details::tapers[r];
-   else if(r>=streetFirst||(londonBase&&r>=londonBase))flags|=HighStreet::taper(r);
-   #endif
-   visible[t.start+i]={b.p,b.s*.5f,r>=streetFirst||r<4143488||r>=londonLots?facadeInk(b):b.rgb,flags,0,0};
+   visible[t.start+i]=drawn(int(entry));
   }
   const int last=mn(t.start+t.count,MAX_DRAW);int roofs=0;for(int i=t.start;i<last;i++)roofs+=(visible[i].mat&49152u)==49152u;
   if(!roofs)continue;

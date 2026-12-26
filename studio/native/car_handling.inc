@@ -64,12 +64,19 @@ static Out drive(Axles& a,const Type& t,const Feel& f,const In& in,float& u,floa
  const float sliding=smooth(.12f,.30f,ab(beta));
  // Driven wheels keep something back for the bend, unless the car is one that
  // likes to step out and the driver keeps his foot in it.
- const float loose=f.rearDrive*f.tail*smooth(.72f,.96f,in.command)*((.12f+1.05f*f.power)*smooth(.35f,.85f,ab(a.steering))*smooth(3.f,8.f,speed)*(1-.75f*smooth(17.f,30.f,speed))+(.35f+.25f*f.power)*sliding);
+ const float stepped=f.rearDrive*f.tail*smooth(.72f,.96f,in.command)*((.12f+1.05f*f.power)*smooth(.35f,.85f,ab(a.steering))*smooth(3.f,8.f,speed)*(1-.75f*smooth(17.f,30.f,speed))+(.35f+.25f*f.power)*sliding);
+ // Any car thrown sideways stays there while the wheel is kept over and the foot
+ // down, and gathers itself up as soon as either is let go.
+ const float held=in.heavy||in.bike?0.f:sliding*smooth(.55f,.85f,in.command)*smooth(5.f,9.f,speed)*smooth(.15f,.6f,ab(in.side))*(in.side*v<0?1.f:0.f);
+ const float hung=(f.rearDrive>0?.46f:.36f)*(.55f+.45f*ab(in.side)); // how far out it is held
+ const float loose=mx(stepped,.75f*held);
  const float driven=f.rearDrive>0?cr:cap,spin=mx(0,pull/mx(.5f,driven)-.86f);
  pull=clamp(pull,-.8f*driven,(.86f+.10f*mn(1,loose))*driven);
  const float use=ab(pull)/mx(.5f,driven),brake=a.pedal*.94f;
  float fg=cf*__builtin_sqrtf(1-.55f*brake*brake-(f.rearDrive>0?0.f:.30f*use*use));
  float rg=cr*__builtin_sqrtf(1-.62f*brake*brake-(f.rearDrive>0?.42f:.30f)*use*use)*(1-.56f*mn(1.f,loose));
+ // Braking into a bend lightens the tail, and brings the nose round.
+ if(!in.heavy)rg*=1-.24f*a.pedal*ab(a.steering)*smooth(9.f,17.f,speed);
  Out o{};o.lock=lock;o.spin=clamp(spin*2.2f+(loose>.4f?.35f*loose:0),0,1)*smooth(.5f,1.f,in.command)*(1-smooth(6.f,17.f,speed)*(1-sliding));
  const float k2=lf*lr*(in.heavy?1.55f:1.22f)+.12f;
  const float before=u;float across=0;
@@ -91,12 +98,14 @@ static Out drive(Axles& a,const Type& t,const Feel& f,const In& in,float& u,floa
   // never keeps spinning. The handbrake and a foot hard down let it hang.
   const float hang=mn(1.f,loose+.85f*a.hand);
   if(u>3){
-   turn-=a.rate*(.9f+3.4f*sliding*(1-hang)+(in.side*v>0?1.6f*sliding:0));
+   const float plain=turn;turn-=a.rate*(.9f+3.4f*sliding*(1-hang)+(in.side*v>0?1.6f*sliding:0));
    turn+=beta*7.f*sliding*(1-hang);
    turn+=a.steering*a.hand*smooth(5,11,speed)*(in.heavy?.5f:2.2f);
    const float most=in.heavy?1.1f:2.5f;turn-=9.f*(a.rate-clamp(a.rate,-most,most));
    // On the throttle alone a slide settles at about twenty-five degrees.
    const float wide=mx(0,ab(beta)-(in.heavy?.45f:.36f+.59f*a.hand));turn+=(beta<0?-1.f:1.f)*wide*(14.f+16.f*a.hand);
+   // Held out, it turns as fast as its path does, and the wheel sets how far.
+   if(held>0){const float to=in.side<0?-1.f:1.f,path=across/mx(5.f,motion)+to*clamp((hung-ab(beta))*2.6f,-1.f,1.f);turn+=(plain*.25f+(path-a.rate)*9.f-turn)*held;}
   }else turn-=a.rate*.9f;
   // Walking pace is rolling, not sliding.
   const float rolled=u*tanf(clamp(lock,-.75f,.75f))/base;

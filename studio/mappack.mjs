@@ -125,13 +125,14 @@ export function packMap(map,{cache}={}){
  const wet=Buffer.alloc(36);[W.x0,W.z0,W.cell].forEach((v,i)=>wet.writeFloatLE(v,4*i));[W.w,W.h,W.data.length+pad.length,fleet.ships.length,fleet.routes.length,fleet.points.length].forEach((v,i)=>wet.writeUInt32LE(v,12+4*i))
  const hyp=Math.hypot,spot=new Map(places.map(p=>[p.owner,p.p])),signals=lights.flatMap(l=>{const n=free.net.nodes.filter(n=>n.id!==undefined).sort((a,b)=>hyp(a.x-l.x,a.z-l.z)-hyp(b.x-l.x,b.z-l.z))[0];if(!n||!lit(n,[l]))return [];return [{p:spot.get(l.owner),turn:l.turn&3,owner:l.owner,junction:n.id,group:turnOf(n,l.turn&1,l.turn&1?0:1)}]}),lamps=Buffer.alloc(signals.length?4+28*signals.length:0)
  if(signals.length){lamps.writeUInt32LE(signals.length,0);signals.forEach((s,i)=>{const o=4+28*i;s.p.forEach((v,k)=>lamps.writeFloatLE(v,o+4*k));[s.turn,s.owner,s.junction,s.group].forEach((v,k)=>lamps.writeUInt32LE(v,o+12+4*k))})}
- const railway=railTable(map,free?.net),rails=signals.length?Buffer.concat([railway.length?railway:Buffer.alloc(16),lamps]):railway,flights=airTable(map,(x,z)=>free?standing(free,x,z):0),yard=fleet.drawn.map(k=>shipData(k).data),yards=Buffer.concat(yard.length?[Buffer.from(Uint32Array.of(yard.length).buffer),...yard.flatMap(d=>[Buffer.from(Uint32Array.of(d.length).buffer),d])]:[]),air=yard.length?Buffer.concat([flights.length?flights:Buffer.alloc(32),rails.length?rails:Buffer.alloc(16),...(signals.length?[]:[Buffer.alloc(4)]),yards]):Buffer.concat([flights.length||!rails.length?flights:Buffer.alloc(32),rails]),head=Buffer.alloc(104)
+ const railway=railTable(map,free?.net),rails=signals.length?Buffer.concat([railway.length?railway:Buffer.alloc(16),lamps]):railway,flights=airTable(map,(x,z)=>free?standing(free,x,z):0),yard=fleet.drawn.map(k=>shipData(k).data),yards=Buffer.concat(yard.length?[Buffer.from(Uint32Array.of(yard.length).buffer),...yard.flatMap(d=>[Buffer.from(Uint32Array.of(d.length).buffer),d])]:[]),air=yard.length?Buffer.concat([flights.length?flights:Buffer.alloc(32),rails.length?rails:Buffer.alloc(16),...(signals.length?[]:[Buffer.alloc(4)]),yards]):Buffer.concat([flights.length||!rails.length?flights:Buffer.alloc(32),rails]),head=Buffer.alloc(104),spans=bridgeTable(free?.bridges??[])
  ;[0x31575742,yard.length?7:signals.length?6:rails.length?5:map.air?4:3,rows,parts.length,places.length,net.lanes.length,points,cars.length,walks.length,net.junctions,places.reduce((a,p)=>a+parts[p.part].doors,0),places.reduce((a,p)=>a+parts[p.part].pairs,0)].forEach((v,i)=>head.writeUInt32LE(v,4*i))
  ;[start.x,1.69+startY,start.z,start.yaw].forEach((v,i)=>head.writeFloatLE(v,48+4*i));head.writeUInt32LE(map.traffic,64);head.writeUInt32LE(owner,68);head.write(map.name.slice(0,31),72,'latin1')
  const table=(n,size,fill)=>{const b=Buffer.alloc(n*size);for(let i=0;i<n;i++)fill(b,i*size,i);return b}
  const f3=(b,o,v)=>v.forEach((x,i)=>b.writeFloatLE(x,o+4*i))
  let at=104+parts.length*20+places.length*20+net.lanes.length*40+points*12+cars.length*32+walks.length*24+wet.length+W.data.length+pad.length+fleet.ships.length*32+fleet.routes.length*12+fleet.points.length*12+air.length
  const offsets=parts.map(p=>{const o=at;at+=p.data.length;return o});let first=0
+ at+=spans.length
  // Who belongs where goes last, found from the end of the file: ten bytes for
  // each person, then where each part's people begin, then a tag.
  const crowd=parts.map(p=>Buffer.from(p.posts??'','base64')),folk=crowd.reduce((a,b)=>a+b.length/10,0),people=Buffer.alloc(Math.ceil(folk*10/4)*4+4*(parts.length+1)+12);{let n=0;const from=people.length-12-4*(parts.length+1);crowd.forEach((b,i)=>{people.writeUInt32LE(n,from+4*i);b.copy(people,n*10);n+=b.length/10});people.writeUInt32LE(n,from+4*parts.length);people.writeUInt32LE(0x54534f50,people.length-12);people.writeUInt32LE(n,people.length-8);people.writeUInt32LE(at,people.length-4)}
@@ -147,8 +148,19 @@ export function packMap(map,{cache}={}){
   table(fleet.ships.length,32,(b,o,i)=>{const s=fleet.ships[i];b.writeUInt32LE(s.vessel,o);b.writeInt32LE(s.route,o+4);f3(b,o+8,[s.offset,s.speed,s.x,s.z,s.dx,s.dz])}),
   table(fleet.routes.length,12,(b,o,i)=>{const r=fleet.routes[i];b.writeUInt32LE(r.first,o);b.writeUInt32LE(r.count,o+4);b.writeFloatLE(r.length,o+8)}),
   table(fleet.points.length,12,(b,o,i)=>f3(b,o,fleet.points[i])),air,
-  ...parts.map(p=>p.data),people]),
+  ...parts.map(p=>p.data),spans,people]),
   report:{rows,...(folk?{posts:places.reduce((a,p)=>a+crowd[p.part].length/10,0)}:{}),different:parts.length,places:places.length,buildings:map.buildings.length,stored:parts.reduce((a,p)=>a+p.rows,0),lanes:net.lanes.length,...(fleet.ships.length?{ships:fleet.ships.length}:{}),...(signals.length?{signals:signals.length}:{}),...(map.air?{planes:(map.air.jets?.length??0)+(map.air.stands?.length??0)}:{})}}
+}
+// What holds each bridge up, for the engine to bring it down by. Found from the
+// front of the table of people: its length in bytes, then a tag.
+function bridgeTable(bridges){
+ const out=[Buffer.from(Uint32Array.of(bridges.length).buffer)]
+ for(const b of bridges){
+  const h=Buffer.alloc(16+20*b.line.length+24*b.holds.length);[b.line.length,b.holds.length,b.style].forEach((v,i)=>h.writeUInt32LE(v,4*i));h.writeFloatLE(b.step,12);let o=16
+  for(const [x,y,z,half,bank] of b.line){[x,y,z,half].forEach((v,i)=>h.writeFloatLE(v,o+4*i));h.writeUInt32LE(bank,o+16);o+=20}
+  for(const s of b.holds){[(s.s-b.from)/b.step,s.long,s.wide,s.y0,s.top].forEach((v,i)=>h.writeFloatLE(v,o+4*i));o+=24}
+  out.push(h)}
+ const all=Buffer.concat(out);return Buffer.concat([all,Buffer.from(Uint32Array.of(all.length,0x53445242).buffer)])
 }
 // The height of whatever is underfoot on free roads and open land.
 export function standing(free,x,z){

@@ -59,7 +59,7 @@ static void repaint(int row,bool dark){
  else{U& ink=boxes.plain[row].rgb;ink=(ink&~cutBits)|(dark?darkPane:0u);}
  // Rebuild only the resident page which holds this pane.
  using namespace Visibility06::StreetPages;
- if(table){auto& c=table[pageOf(boxes[row].p)];c.merge=!Merge06::enabled;}
+ if(table){auto& c=table[pageOf(boxes[row].p)];c.merge=!Merge06::enabled;Visibility06::FarBlocks::touch(pageOf(boxes[row].p));}
 }
 static void update(){
  // When a tower comes down hundreds go at once. On a map they go out over the
