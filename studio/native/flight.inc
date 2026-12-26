@@ -108,7 +108,7 @@ void crashTrail(const State&);void crashFlash(V,V,float,int);void wreckDetail(co
 void renderAircraft(bool);
 
 static Camera cabinCamera(int who);
-static V localEyes(const Seat& s);static V worldUp(const Attitude& q);
+static V localEyes(const Seat& s);static V worldUp(const Attitude& q);static V stanceUp(const State&,int);
 static void seatTick(float dt);
 static bool nearDoor(const State&,const Seat&);
 bool enter(int who,bool teleport=false);
@@ -127,6 +127,7 @@ namespace CabinRush {static void measure(const Model&,int,const B*);static void 
 #include "flight_chairs.inc"
 #include "new_planes.inc"
 #include "plane_door.inc"
+#include "plane_deck.inc"
 static constexpr char vsrc[]=R"AIR(
 layout(std140,binding=2) uniform Palette {mat4 pose[43];};
 layout(location=0) in vec3 pos;
@@ -294,7 +295,9 @@ float aircraftBolt(vec2 p){
 }
 void main(){
  int coating=coatingIndex(studioInk);
- bool pane=coating>=0&&finishes[coating].tint.w==5.;
+ // The windscreen can be seen through from near by.
+ bool screen=(style&255u)==7u&&pose[23][2].w>.5;
+ bool pane=screen||(coating>=0&&finishes[coating].tint.w==5.);
  if(pane!=(panePass==1u))discard;
  doorOpening();
  float rim=min(tornOff(),wounds>0?tornSkin():panelEnds.y<90.?exposedEdge():1.);
@@ -311,7 +314,7 @@ void main(){
  // Inside, the cabin liner and windscreen posts already define the
  // apertures. Only omit the opaque outer skin behind them. The door,
  // wings, furnishings and damage masks remain separate geometry.
- if(material==1u&&pose[23][3].w>0.)discard;
+ if((material==1u||material==7u)&&pose[23][3].w>0.)discard;
  vec3 t=eye-at;
  float d=max(.001,length(t));
  vec3 v=t/d,n=normalize(normal);
@@ -449,7 +452,8 @@ void main(){
  c+=env*(fres+clearcoat*(.27+.73*edge))*(1.-rough*.63)*ao;
  c+=glow+fire*vec3(.85,.173,.032);
  if(coating<0&&(material==3u||(material==4u&&mod(seconds,1.4)<.18)))c=base*2.9;
- if(pane)c=base*ambient+env*gloss*(.85+.15*edge);
+ if(screen){float far=smoothstep(32.,62.,d);alpha=mix(clamp(.20+.75*edge+.7*lip+.4*scuff,0.,.97),1.,far);c=mix(base*ambient+env*(.22+.7*edge)+incoming*min(7.,D*vis)*fres,c,far);}
+ else if(pane)c=base*ambient+env*gloss*(.85+.15*edge);
  outColour=vec4(haze(c,v,d),alpha);
 }
 )AIR";
@@ -524,7 +528,7 @@ void main(){
 static U shade,depth,palette,instruments;
 #include "airframe06.inc"
 static bool drawAll;  // the whole fleet still has to be drawn this frame
-static int pending=-1;static bool panelView,cabinView;static U tornHull;
+static int pending=-1;static bool panelView,cabinView,deckView,backView;static U tornHull;
 struct Slice {Transform pose[43];int side;};
 static Slice slices[fragmentCount-5];static int nslices;
 static Fitting onScreen[10];static int nFittings;
@@ -540,12 +544,12 @@ static void renderSingle(bool shadow){
  auto* group=m.spec.sections;
  auto submit=[](U first,U n){if(n)DrawElementsInstanced(TRIS,n,UINT32,(const void*)(size_t(first)*4),1);};
  if(!shadow&&panelView){submit(0,group[0]);submit(group[0]+group[1],group[2]);}
- else submit(0,group[0]+group[1]);
+ else {submit(0,group[0]+group[1]);if(!shadow&&(cabinView||deckView))submit(group[0]+group[1],group[2]);}
  auto& kit=AirFit::meshes[pending];
  bool close=nslices||panelView||len(matrices[0].p-::camera.eye)<165;
  if(close)AirFit::submit(kit,kit.all,m);
  U interior=m.spec.indices-group[3];auto& chair=chairs[pending];
- if(!shadow&&cabinView&&!panelView){
+ if(!shadow&&cabinView&&(!panelView||backView)){
   U first=0;
   for(int i=0;i<nFittings;i++){
    U start=chair.first[onScreen[i].item];
@@ -581,13 +585,13 @@ static void renderSingle(bool shadow){
   }
   if(panelView)BufferData(UBO,sizeof matrices,matrices,STREAM);
  }
- if(!shadow&&StudioSurface::glazing){
+ if(!shadow&&(StudioSurface::glazing||(deckView&&!panelView))){
   // The original aircraft pass is opaque. Draw Workshop glazing after solids.
   BindVertexArray(m.vao);UseProgram(shade);Uniform1ui(50,1);
   Enable(BLEND);BlendFunc(0x0302,0x0303);DepthMask(0);
   if(panelView){submit(0,group[0]);submit(group[0]+group[1],group[2]);}
   else submit(0,group[0]+group[1]);
-  if(cabinView&&!panelView)submit(interior,group[3]);
+  if(cabinView&&!panelView&&StudioSurface::glazing)submit(interior,group[3]);
   DepthMask(1);Disable(BLEND);Uniform1ui(50,0);
  }
  if(tornHull){UseProgram(shadow?depth:shade);Uniform1ui(51,0);tornHull=0;}
@@ -598,7 +602,7 @@ static void renderSingle(bool shadow){
 bool init(){
  using namespace Render::GPU;
  H f=openf(opt("--studio-air=")?"studio-new-planes.bin":"new-planes.bin");U hdr[2];
- if(!valid(f)||!get(f,hdr,8)||hdr[0]!=(0x364e4c50u)||hdr[1]!=count){closef(f);return false;}
+ if(!valid(f)||!get(f,hdr,8)||hdr[0]!=0x374e4c50u||hdr[1]!=count){closef(f);return false;}
  shade=program("fleet",vsrc,fsrc,"",shadowing,damageFS);depth=program("fleet shadow",vsrc,airDepthFS,"#define SUN_PASS 1\n","",damageFS);
  instruments=program("flight display",panelVS,panelFS);
  if(!shade||!depth||!instruments){closef(f);return false;}
@@ -619,6 +623,7 @@ bool init(){
   auto& list=chairs[id];U n[3];
   if(!get(f,n,12)||n[2]>640||!get(f,list.first,n[2]*4)){dealloc(data);closef(f);return false;}
   list.groupSize=n[0];list.indices=n[1];list.n=n[2];
+  if(!readFore(f,id)){dealloc(data);closef(f);return false;}
   AirFit::classify(m,data);
   Systems::measure(m,int(&m-fleet),data);
   GenVertexArrays(1,&m.vao);BindVertexArray(m.vao);
@@ -638,7 +643,7 @@ bool init(){
  return true;
 }
 void schedule(const State& a){
- pending=a.model;panelView=cabinView=false;nslices=0;tornHull=mapMode?HullSkin::hull(a):0;
+ pending=a.model;panelView=cabinView=deckView=backView=false;nslices=0;tornHull=mapMode?HullSkin::hull(a):0;
  matrices[23]={};
  matrices[20]={};
  matrices[20].x={1,Systems::intensity(a,4),Systems::intensity(a,5)};
@@ -750,6 +755,8 @@ static void queueBody(){
  auto& spec=fleet[a.model].spec;
  panelView=a.pilot&&a.cockpit&&len(camera.eye-a.p-a.orient().rotate(spec.eye))<.15f;
  cabinView=(a.crashed||currentAir().walkers[0].inside||currentAir().walkers[1].inside||a.tears||a.swing>0)&&len(d)<length(a.model)+65.f;
+ deckView=len(camera.eye-a.p-a.orient().rotate(spec.eye))<62;if(deckView)matrices[23].c=1;
+ if(panelView){backView=dot(camera.dir,a.orient().z)>-.55f;cabinView=backView;}
  if(cabinView&&!panelView){
   // Evaluate each camera separately, including split screen and the
   // third-person aisle camera. Never apply this to detached sections.
@@ -757,11 +764,12 @@ static void queueBody(){
   if(ab(eye.x)<c.half&&eye.y>=c.floor&&eye.y<c.floor+c.ceiling+(a.model==7?2.8f:0.f)&&
      eye.z>=c.z0-.1f&&eye.z<=cabinEnd[a.model]+.1f&&(!a.snapped||eye.z<a.seam))
    matrices[23].show=1;
+  if(inDeck(a.model,eye))matrices[23].show=1;
  }
  if(panelView){
   float heading=a.yaw*57.29578f;heading-=360.f*fl(heading/360.f);
   matrices[23]={spec.eye+V{0,-.433f,-.941f},0,{a.pitch,a.bank,heading},a.throttle,
-    {3.6f*len(a.v),a.p.y-spec.height,a.gear},0,{},0};
+    {3.6f*len(a.v),a.p.y-spec.height,a.gear},0,{},1};
  }
 }
 // A Studio map has aircraft but no city airport.
@@ -956,9 +964,9 @@ Camera view(int who){
   // Keep the camera above the aisle and inside the same moving shell.
   V d=norm(-c.dir+c.right*.127f+c.up*.064f);
   V v=a.orient().inverse(d),p=localEyes(s);float last=0;
-  if(worldUp(a.orient()).y<.97f){
+  if(stanceUp(a,who).y<.97f||inFore(a.model,s.local)){
    auto shell=cabin[a.model];
-   for(float t=.05f;t<2.35f;t+=.05f){V next=p+v*t;if(next.x*next.x+next.y*next.y>(shell.half-.14f)*(shell.half-.14f)||next.y<shell.floor+.14f||next.y>(a.model==7?2.98f:shell.floor+shell.ceiling)-.12f||next.z<shell.z0+.2f||next.z>cabinEnd[a.model]-.12f||(a.model==7&&ab(next.y-.29f)<.24f))break;last=t;}
+   for(float t=.05f;t<2.35f;t+=.05f){V next=p+v*t;if(next.x*next.x+next.y*next.y>(shell.half-.14f)*(shell.half-.14f)||next.y<shell.floor+.14f||next.y>(a.model==7?2.98f:shell.floor+shell.ceiling)-.12f||next.z<(fore[a.model].n?deckFront(a.model)+.2f:shell.z0+.2f)||next.z>cabinEnd[a.model]-.12f||(a.model==7&&!inFore(7,next)&&ab(next.y-.29f)<.24f)||inWay(a.model,next,.13f))break;last=t;}
    if(last>.6f)c.eye+=d*last;
    return c;
   }

@@ -29,3 +29,11 @@ Each goal is finished, checked, committed and pushed before the next one starts.
 17. **The old towns put away** - done, 26 December 2026.
    - London, Kingshaven and Skipton, and everything only they used, are on the branch `old/london-and-skipton`. The new map, Studio and one engine are what is left.
    - The engine is 5 MB instead of 10. Its shared pictures and shapes are 3 MB in the repository instead of over 400, and one script builds it.
+18. **Aircraft you can live and die in** - in progress. Nothing here is a scripted event: people, seats and loose things are moved by forces worked out from the aircraft, its holes and the air.
+   - *Walk-in cockpits.* Every aircraft has a modelled flight deck behind an always-open door: seats, screens, steps up where the floor is higher, and on the double-decker a staircase from the lower deck. Whoever is flying can be seen at the controls by the other player. A co-pilot sits in the other seat. Standing up from the controls leaves you beside your seat.
+   - *Handling follows damage.* Each hole drags where it is, so one side pulls. Lost skin weakens the fuselage at that place, and a hard pull or a hard landing breaks it there. Lost wing, tail, fin or engine keep their own effects. With nobody fit to fly in the cockpit, the aircraft no longer holds itself level.
+   - *Air.* The cabin holds pressure that grows with height. A hole lets it out as fast as its size allows; after that the slipstream goes on pulling. The flow drags whoever is standing, players too, stronger the nearer they are, and takes them out through the hole if it is big enough. A door opened in flight does the same.
+   - *Gravity.* Whoever stands is thrown about as soon as the floor stops holding them, onto the walls or the roof. Whoever is belted in hangs, arms flailing.
+   - *Seats* have a strength. Bullets, blasts and hard stops use it up; then the seat comes away with whoever is in it, and a broken one comes to bits.
+   - *Getting out.* Emergency exits over the wings can be pushed out from inside a wreck. Torn ends and holes can be walked through both ways. The tail can be walked in after it has come off.
+   - *Never below the map.* Everybody who leaves, falls out of or is squeezed out of an aircraft ends up on top of the ground. Checked by thousands of tries.

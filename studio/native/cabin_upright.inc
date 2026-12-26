@@ -2,7 +2,7 @@
 // shell and the seats still bolted in are all solid, and whichever of them is
 // underneath is the ground. A hole cut through any of them is a way out.
 struct Shell {
- Upright::Slab slab[96];int n;float reach,z0,end;
+ Upright::Slab slab[160];int n;float reach,z0,end,round;
  template<class F>void each(V c,float r,F f){
   V a;float d;
   for(int i=0;i<n;i++){
@@ -11,28 +11,33 @@ struct Shell {
    f(a,d);
   }
   float out=__builtin_sqrtf(c.x*c.x+c.y*c.y);d=out+r-reach;
-  if(d>0&&out>.01f&&out<reach+.05f&&c.z>z0-.1f&&c.z<end+.1f){
+  if(d>0&&out>.01f&&out<reach+.05f&&c.z>round-.1f&&c.z<end+.1f){
    a={-c.x/out,-c.y/out,0};V p={-a.x*reach,-a.y*reach,c.z};
+   {auto& m=currentAir();auto& e=doorway[m.model];if(inDoorway(m,p,.12f)&&p.y>e.sill-.15f&&p.y<e.sill+e.height+.25f)return;}
    if(!(currentAir().tears&&emptySkin(p)&&emptySkin(p+V{0,0,.14f})&&emptySkin(p-V{0,0,.14f})))f(a,d);
   }
  }
- void add(V lo,V hi,int skin=0){if(n<96&&hi.x>lo.x&&hi.z>lo.z)slab[n++]={(lo+hi)*.5f,(hi-lo)*.5f,skin};}
+ void add(V lo,V hi,int skin=0){if(n<160&&hi.x>lo.x&&hi.z>lo.z)slab[n++]={(lo+hi)*.5f,(hi-lo)*.5f,skin};}
 };
 static void moveTilted(int who,V wish,float dt){
  auto& a=currentAir();auto& s=a.walkers[who];auto& c=cabin[a.model];auto q=a.orient();
- static Shell w;w.n=0;w.z0=c.z0;w.end=a.snapped?mn(a.seam,cabinEnd[a.model]):cabinEnd[a.model];w.reach=c.half;
+ auto& front=fore[a.model];const bool ahead=inFore(a.model,s.local);
+ static Shell w;w.n=0;w.z0=w.round=c.z0;w.end=a.snapped?mn(a.seam,cabinEnd[a.model]):cabinEnd[a.model];w.reach=c.half;
  bool jumbo=a.model==7;float h=c.half,top=jumbo?2.98f:c.floor+c.ceiling;
  w.add({-h,c.floor-.4f,w.z0},{h,c.floor,w.end},1);w.add({-h,top,w.z0},{h,top+.4f,w.end},1);
- w.add({-h,-h,w.z0-.4f},{h,h,w.z0},1);if(!a.snapped||w.end<a.seam)w.add({-h,-h,w.end},{h,h,w.end+.4f},1);
+ if(front.n)for(int i=0;i<front.n;i++){auto& b=front.box[i];if(b.lo.z<s.local.z+3.2f&&b.hi.z>s.local.z-3.2f&&b.lo.z<w.end)w.add(b.lo,b.hi,1);}
+ else w.add({-h,-h,w.z0-.4f},{h,h,w.z0},1);
+ if(!a.snapped||w.end<a.seam)w.add({-h,-h,w.end},{h,h,w.end+.4f},1);
  if(jumbo){
-  w.add({-h,.18f,w.z0},{h,.4f,mn(10.f,w.end)},1);w.add({.67f,.18f,10},{h,.4f,mn(15.f,w.end)},1);w.add({-h,.18f,15},{h,.4f,w.end},1);
+  w.add({-h,.18f,w.z0+(front.n?2.f:0.f)},{h,.4f,mn(10.f,w.end)},1);w.add({.67f,.18f,10},{h,.4f,mn(15.f,w.end)},1);w.add({-h,.18f,15},{h,.4f,w.end},1);
   for(int i=0;i<14;i++)w.add({-h,-2.4f+.2f*i,10+.357f*i},{.67f,-2.2f+.2f*i,mn(w.end,10.36f+.357f*i)});
  }
  for(U j=0;j<chairs[a.model].n;j++){V p=centreOfSeat[a.model][j],e=extentOfSeat[a.model][j];if(ab(p.z-s.local.z)>e.z+2.6f||ab(p.y-s.local.y)>4.f||!CabinKit06::mounted(a,j))continue;
   // Seat bases are solid. Backs give way, or nobody could lean along a tilted aisle.
   w.add(p-e,{p.x+e.x,p.y+e.y*.1f,p.z+e.z});}
- float tall=mn(c.ceiling-.04f,c.eyes*1.12f);
- Upright::Shape shape={worldUp(q),mn(.23f,.145f*c.eyes),Gait::body[who].down?tall*.6f:tall,mn(.62f,.5f*tall),.3f*c.eyes};
+ if(front.n)w.z0=deckFront(a.model);
+ float tall=mn(c.ceiling-.04f,c.eyes*1.12f);if(ahead)tall=mn(tall,front.tall);
+ Upright::Shape shape={stanceUp(a,who),mn(.23f,.145f*c.eyes),Gait::body[who].down?tall*.6f:tall,mn(.62f,.5f*tall),.3f*c.eyes,0,weight07[who]-1};
  auto& b=standing07[who];b.foot=s.local;b.v=s.v;b.grounded=s.support!=0;
  // Thrown right over, the body turns about its middle, not its feet.
  {V& was=lastUp07[who];if(dot(was,shape.up)<.97f&&dot(was,was)>.5f)b.foot+=(was-shape.up)*(.5f*tall);was=shape.up;}

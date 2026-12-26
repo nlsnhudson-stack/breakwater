@@ -11,9 +11,11 @@ export const F={paint:0,wing:1,skin:2,glass:3,pod:4,hot:5,metal:6,rubber:7,cloth
 export const G={out:0,skin:1,deck:2,cabin:3}
 
 export class Plane{
- constructor(t){this.t=t;this.v=[];this.n=[];this.c=[];this.tag=[];this.lists=[[],[],[],[]];this.names=[];this.bones=[];this.probes=[];this.seats=[];this.now={bone:0,group:0,mat:0,fin:0}
+ constructor(t){this.t=t;this.v=[];this.n=[];this.c=[];this.tag=[];this.lists=[[],[],[],[]];this.names=[];this.bones=[];this.probes=[];this.seats=[];this.solids=[];this.now={bone:0,group:0,mat:0,fin:0}
   for(const p of t.parts)this.bones.push({p,axis:[0,0,0],k:[0,0,0,0],parent:this.bones.length,role:0})}
  joint(p,axis,k,parent,role){if(this.bones.length>=16)throw Error('Too many moving parts');this.bones.push({p,axis:norm(axis),k,parent,role});return this.bones.length-1}
+ // Something people walk round, or stand on: a box between two corners.
+ solid(...q){this.solids.push([min(q[0],q[3]),min(q[1],q[4]),min(q[2],q[5]),max(q[0],q[3]),max(q[1],q[4]),max(q[2],q[5])])}
  // Everything drawn inside fn belongs to one named piece.
  as(o,fn){const was=this.now;this.now={...was,...o};const start=this.lists[this.now.group].length;if(o.name)this.names.push({name:o.name,group:this.now.group,start,v:this.v.length/3});fn();if(o.name){const e=this.names.findLast(e=>e.name===o.name&&e.start===start);e.count=this.lists[this.now.group].length-start;e.verts=this.v.length/3-e.v}this.now=was}
  dot(p,n,c,fin){const s=this.now;this.v.push(...p);this.n.push(...n);this.c.push(c);this.tag.push((s.bone|s.mat<<8|(fin??s.fin)<<16)>>>0);return this.v.length/3-1}
@@ -57,9 +59,14 @@ export function hull(rows){
 }
 // The skin, in bands of colour. bands(z) gives [[top angle, colour]...] from the
 // keel (-90) up to the crown (90), so an edge between two colours can sweep.
-export function drawHull(P,H,bands,{steps=6,zs,fin=F.skin}={}){
+// cut(z,angle) is true where there is an opening, a windscreen for one.
+export function drawHull(P,H,bands,{steps=6,zs,fin=F.skin,cut}={}){
  for(let k=0;k<zs.length-1;k++){const z0=zs[k][0],z1=zs[k+1][0],n=zs[k][1],B=bands(z0+1e-6,k),count=B.length
-  for(const s of [-1,1])for(let b=0;b<count;b++){const at=(i,j)=>{const z=mix(z0,z1,i/n),L=bands(clamp(z,z0+1e-6,z1-1e-6),k),lo=b?L[b-1][0]:-90,hi=L[b][0];let a=mix(lo,hi,j/steps)*PI/180;if(s<0)a=PI-a;return H.at(z,a)};if(B[b][1]!=null)P.sheet(n,steps,s>0?(i,j)=>at(i,steps-j):at,B[b][1],B[b][2]??fin)}}
+  for(const s of [-1,1])for(let b=0;b<count;b++){const at=(i,j)=>{const z=mix(z0,z1,i/n),L=bands(clamp(z,z0+1e-6,z1-1e-6),k),lo=b?L[b-1][0]:-90,hi=L[b][0];let a=mix(lo,hi,j/steps)*PI/180;if(s<0)a=PI-a;return H.at(z,a)};if(B[b][1]==null)continue
+   const put=s>0?(i,j)=>at(i,steps-j):at,open=(i,j)=>{const z=mix(z0,z1,i/n),L=bands(clamp(z,z0+1e-6,z1-1e-6),k),J=s>0?steps-j:j;return cut(z,mix(b?L[b-1][0]:-90,L[b][0],J/steps))}
+   if(!cut){P.sheet(n,steps,put,B[b][1],B[b][2]??fin);continue}
+   const M=12,torn=new Set();for(let i=0;i<n;i++)for(let j=0;j<steps;j++){let hit=0;for(let u=0;u<=M;u++)for(let v=0;v<=M;v++)hit+=open(i+u/M,j+v/M);if(hit){torn.add(i*99+j);if(hit<(M+1)**2)P.sheet(M,M,(u,v)=>put(i+u/M,j+v/M),(u,v)=>open(i+(u+.5)/M,j+(v+.5)/M)?null:B[b][1],B[b][2]??fin)}}
+   P.sheet(n,steps,put,torn.size?(i,j)=>torn.has(i*99+j)?null:B[b][1]:B[b][1],B[b][2]??fin)}}
 }
 // A patch on the body between corners [z, y] on side s.
 export function patch(P,H,s,q,c,fin,off=.012,nu=3,nv=3){const f=(i,j)=>{const u=i/nu,v=j/nv,z=mix(mix(q[0][0],q[1][0],u),mix(q[3][0],q[2][0],u),v),y=mix(mix(q[0][1],q[1][1],u),mix(q[3][1],q[2][1],u),v);return H.side(s,z,y,off)};P.sheet(nu,nv,s>0?(i,j)=>f(i,nv-j):f,c,fin)}

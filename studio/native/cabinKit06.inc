@@ -72,9 +72,9 @@ static bool aim(const State& a,V eye,V d,Mark& out,float& best){
  V lo={-c.half,c.floor,c.z0},hi={c.half,c.floor+c.ceiling,cabinEnd[a.model]};
  best=out.kind==0?3.35f:length(a.model)+2;
  int face=-1;
- auto shell=[&](V low,V high){
+ auto shell=[&](V low,V high,int open=-1){
  for(int j=0;j<6;j++){
-  int k=j/2;float v=Phys::axis(d,k);
+  int k=j/2;if(j==open)continue;float v=Phys::axis(d,k);
   if(ab(v)<.00001f)continue;
   float t=(Phys::axis(j&1?high:low,k)-Phys::axis(eye,k))/v;
   V p=eye+d*t;
@@ -83,7 +83,19 @@ static bool aim(const State& a,V eye,V d,Mark& out,float& best){
   face=j;out.p=p;best=t;
  }
  };
- shell(lo,hi);
+ // The cockpit: its walls, consoles, seats and floor, and the doorway that
+ // stands open between it and the cabin. The windscreen lets a shot out.
+ const auto& front=fore[a.model];const bool ahead=front.n&&inDeck(a.model,eye);
+ if(front.n){
+  for(int i=0;i<front.n;i++){auto& b=front.box[i];V n;float t=best;if(!rayBox(eye,d,(b.lo+b.hi)*.5f,(b.hi-b.lo)*.5f,t,n)||t<.05f)continue;const V p=eye+d*t;
+   if(ab(p.x)>c.half*1.05f||(a.snapped&&p.z>=a.seam)||cutOut(a,{p,0,0}))continue;face=n.x<-.5f?1:n.x>.5f?0:n.y<-.5f?3:n.y>.5f?2:n.z<-.5f?5:4;out.p=p;best=t;}
+  if(ahead||eye.z<c.z0+9){
+   const int was=face;const float far=best,glass=model.spec.eye.y-.28f,w=mn(c.half,mx(.5f,CabinRush::skin(a.model,model.spec.eye.z,0)-.12f));const V at=out.p;
+   shell({-w,front.floor,deckFront(a.model)-.1f},{w,front.floor+2.05f,c.z0},5);
+   if(best<far&&out.p.y>glass&&(face==4||(face<2&&out.p.z<model.spec.eye.z+.3f))){face=was;best=far;out.p=at;}
+  }
+ }
+ shell(lo,hi,front.n?4:-1);
  // A hole in the divider reaches the neighbouring cabin first. Trace
  // the other deck as well before allowing a shot out into city.
  if(a.model==7&&!stair07(eye)){
@@ -125,6 +137,7 @@ static Tear opening(const State& a,const Mark& m){
   if(a.model==7&&m.p.y>-.04f&&m.p.y<.6f)edge=m.face==2?.12f:.4f;
   h.x=mn(size,c.half);h.y=.5f*ab(edge-p.y)+.28f;p.y=.5f*(p.y+edge);
  }else{
+  if(m.p.z<cabin[a.model].z0-.2f)return {p,{mn(c.half,size),mn(size,.8f),mn(size,.7f)}}; // a panel or a bulkhead, not the whole nose
   float edge=normal(m.face).z*.5f*length(a.model);
   h.x=mn(c.half,size);h.z=.5f*ab(edge-p.z)+.23f;p.z=.5f*(p.z+edge);
   if(size>=.86f){h.z*=1.52f;h.y=c.ceiling*.77f;p.y=c.floor+c.ceiling*.5f;}
@@ -166,7 +179,7 @@ static int seatHit(const State& a,V eye,V d,float& reach){
 // Both the HUD projection and the fixed tick use this exact local ray.
 // No dependence on the last bound plane or the orbit camera's position.
 static bool target(const State& a,const Seat& s,Mark& m,int& seat,V& point){
- auto q=a.orient();V eye=s.local+worldUp(q)*(cabin[a.model].eyes*stature(s)),d=q.inverse(forward(a.yaw+s.yaw,s.pitch));
+ auto q=a.orient();V eye=s.local+stanceUp(a,&s==&a.walkers[1])*(cabin[a.model].eyes*stature(s)),d=q.inverse(-headOf(a,s,s.pitch).z);
  float reach;
  bool panel=aim(a,eye,d,m,reach);
  seat=m.kind==0?seatHit(a,eye,d,reach):-1;
@@ -354,7 +367,7 @@ static bool cutFromSeat(Seat& s){
  if(equipped==12){notice("Leave the aircraft to use Plane run");return false;}
  int k=equipped==8?7:equipped;
  float gain=Toy::power(who,equipped)/100.f;
- auto world=basis(a.yaw+s.yaw,s.pitch,0),frame=a.orient();
+ auto world=headOf(a,s,s.pitch),frame=a.orient();
  Attitude head={frame.inverse(world.x),frame.inverse(world.y),frame.inverse(world.z)};
  auto& pattern=kits[k];
  // Store the effective panel size in the reservation itself. It survives
@@ -387,7 +400,7 @@ static bool cutFromSeat(Seat& s){
  int accepted=0;
  // How long it takes to get there.
  const int flight=mapMode&&k==2?int(clamp(len(point-localEyes(s))*.75f,2,26)):0;
- if(flight)Arsenal::cabinRocket(a,who,localEyes(s)+frame.inverse(forward(a.yaw+s.yaw,s.pitch))*.7f,point,flight);
+ if(flight)Arsenal::cabinRocket(a,who,localEyes(s)-head.z*.7f,point,flight);
  for(int i=0;i<pattern.n;i++){
   Mark m=centre;
   if(k==17&&i==6)m.size*=1.5f;

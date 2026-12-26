@@ -4,7 +4,7 @@
 // of spheres pushed out of whatever surfaces are near.
 namespace Upright {
 struct Slab {V p,h;int tag;bool angled;V x,y,z;}; // the last three are its own axes, where it lies at an angle
-struct Shape {V up;float radius,tall,crawl,step,reach;}; // reach: the ledge a jump can be pulled up onto
+struct Shape {V up;float radius,tall,crawl,step,reach,heavy;}; // heavy: how much more than their own weight they feel // reach: the ledge a jump can be pulled up onto
 struct Body {V foot,v,ground;float tall,coyote,want,hang;bool grounded;V jam;float ease;};
 static V most(V v,float size){float s=len(v);return s>size?v*(size/s):v;}
 constexpr float walkSlope=.61f; // about 52 degrees, so a floor or its wall always holds
@@ -145,7 +145,7 @@ template<class W>static void move(W& w,const Shape& s,Body& b,V wish,float dt,bo
    V flat=b.v-s.up*dot(b.v,s.up);
    if(speed>.0001f)b.v+=most(dir*mx(speed,dot(flat,dir))-flat,30*h);
    bool falling=dot(b.v,s.up)<=.02f,landed=false;
-   b.foot+=(b.v-s.up*(.5f*gravity06*h))*h;b.v-=s.up*(gravity06*h);
+   {const float g=gravity06*(1+s.heavy);b.foot+=(b.v-s.up*(.5f*g*h))*h;b.v-=s.up*(g*h);}
    bool knocked=false;if(!clear(w,s,b,false,&landed,&knocked))free(w,s,b);touched|=knocked;
    if(knocked&&!landed&&s.reach>0&&speed>.5f&&dot(b.v,s.up)<5.2f&&haul(w,s,b,dir)){b.v={};break;}
    if(landed&&falling){b.grounded=true;b.v={};}

@@ -7,6 +7,7 @@ static Upright::Body standing07[2];static V lastUp07[2];
 // Where the feet last stood, so a narrow gap at a sill does not count as a fall.
 static float sill07[2],sillAge07[2];
 static V worldUp(const Attitude& q){return q.inverse({0,1,0});}
+#include "felt.inc"
 static float stature(const Seat& s){
  auto& a=currentAir();auto& b=standing07[&s==&a.walkers[1]];float full=mn(cabin[a.model].ceiling-.04f,cabin[a.model].eyes*1.12f);
  if(b.tall>0&&b.tall<full)return b.tall/full;
@@ -14,11 +15,11 @@ static float stature(const Seat& s){
  const float under=clamp((ab(s.local.x)-cabin[a.model].half+1.f)*2.6f,0,1);return 1-.10f*under*under*(3-2*under);
 }
 static V localEyes(const Seat& s){
- auto& a=currentAir();return s.local+worldUp(a.orient())*(cabin[a.model].eyes*stature(s)*(standing07[&s==&a.walkers[1]].tall>0?1.f:1-.42f*Gait::body[&s==&a.walkers[1]].low)+standing07[&s==&a.walkers[1]].ease);
+ auto& a=currentAir();return s.local+stanceUp(a,&s==&a.walkers[1])*(cabin[a.model].eyes*stature(s)*(standing07[&s==&a.walkers[1]].tall>0?1.f:1-.42f*Gait::body[&s==&a.walkers[1]].low)+standing07[&s==&a.walkers[1]].ease);
 }
 static Camera cabinCamera(int who){
  auto& a=currentAir();auto& s=currentAir().walkers[who];
- auto q=a.orient(),head=basis(a.yaw+s.yaw,s.pitch,0);
+ auto q=a.orient(),head=headOf(a,s,s.pitch);
  return {a.p+q.rotate(localEyes(s)),-head.z,head.x,head.y,.67f,(split?W/2:W)/float(Ht)};
 }
 Camera camera(int who){return cabinCamera(who==1?1:0);}
@@ -40,10 +41,14 @@ bool enter(int who,bool teleport){
      (host.inside&&!host.outside&&ab(z-host.local.z)<.75f)))continue;
   safe=z;found=true;break;
  }
- if(!found)return false;
- s={};sillAge07[who]=9;standing07[who]={};lastUp07[who]=worldUp(a.orient());s.inside=s.support=1;
+ // Up from the controls: beside the seat, facing the way it was.
+ const bool rose=!teleport&&a.pilot==who+1&&fore[a.model].n&&!emptySkin({0,fore[a.model].floor+.05f,fore[a.model].stand});
+ if(rose){safe=fore[a.model].stand;deckY=fore[a.model].floor;}
+ else if(!found)return false;
+ s={};sillAge07[who]=9;standing07[who]={};stance07[who]={};ride07[who].of=nullptr;weight07[who]=1;lastUp07[who]=worldUp(a.orient());s.inside=s.support=1;
  s.local={0,deckY,safe};s.yaw=teleport&&host.inside?(safe>host.local.z?0:3.14159265f):who?0:3.14159265f;
  if(a.model==7&&!upper)s.yaw=3.14159265f;
+ if(rose)s.yaw=0;
  s.lastVelocity=a.v;
  if(a.pilot==who+1){
   a.pilot=0;a.pitchStick=a.bankStick=a.rudder=a.thrust=0;a.braking=0;
@@ -52,7 +57,7 @@ bool enter(int who,bool teleport){
  auto& out=who?guest:user;
  out.eye=a.p+a.orient().rotate(localEyes(s));out.v=out.vy=0;
  if(!who){
-  notice(a.model==7?"Stairs ahead    /    Upper aisle beside the stair rail":"Cabin    /    R1 kit    R2 use    Triangle to pilot");
+  notice(rose?"Cockpit    /    V or Triangle   Take the controls again":a.model==7?"Stairs ahead    /    Upper aisle beside the stair rail":"Cabin    /    R1 kit    R2 use    Triangle to pilot");
  }
  return true;
 }
@@ -139,15 +144,16 @@ static void moveSeat(int who,float dt){
  auto& a=currentAir();auto& skin=deck[a.model];
  if(s.cut){cutFromSeat(s);s.cut=0;}
  auto q=a.orient();
- V wish=limit(forward(a.yaw+s.yaw)*s.fwd+forward(a.yaw+s.yaw+1.57079633f)*s.side,1)*Gait::pace(who,s.fast!=0);
- V up=worldUp(q);auto& gait=Gait::body[who];gait.down=Gait::wants(who);gait.fresh=false;gait.slide=0;
+ feelStance(a,s,who,dt);
+ const auto facing=headOf(a,s,0);V wish=limit(facing.x*s.side-facing.z*s.fwd,1)*Gait::pace(who,s.fast!=0);
+ V up=stanceUp(a,who);auto& gait=Gait::body[who];gait.down=Gait::wants(who);gait.fresh=false;gait.slide=0;
  Gait::feel(who,dt,s.support?__builtin_sqrtf(s.v.x*s.v.x+s.v.z*s.v.z):0,s.side,s.support!=0);
- if(!s.outside&&up.y<.97f){moveTilted(who,wish,dt);return;}
+ if(!s.outside&&(up.y<.97f||inFore(a.model,s.local))){moveTilted(who,wish,dt);return;}
  standing07[who]={};lastUp07[who]=up;
  {V flat=q.inverse(wish);flat.y=0;float size=len(flat);wish=size>.001f?flat*(len(wish)/size):V{};}
  // Stay in the moving frame, including during throttle changes, trim
  // and jumps. Only a wreck can impart an inertial shock to the rider.
- V g=up*-gravity06;
+ V g=up*(-gravity06*weight07[who]);
  if(a.crashed)g-=q.inverse(limit((a.v-s.lastVelocity)/dt,23.f));
  s.lastVelocity=a.v;
  bool grounded=s.support!=0;

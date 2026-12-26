@@ -71,10 +71,10 @@ static void draw(Camera cam,int viewer,bool shadow){
   if(a){
    Flight::Bind use(*a);auto q=a->orient();auto& s=a->walkers[i];
    if(s.inside){
-    f=forward(a->yaw+s.yaw);foot=a->p+q.rotate(s.local);
+    {const auto h=Flight::headOf(*a,s,0);up=h.y;f=-h.z;}foot=a->p+q.rotate(s.local);
     eye=a->p+q.rotate(Flight::localEyes(s));scale=Flight::cabin[a->model].eyes/1.68f;
    }else{
-    if(self)continue;
+    if(self&&len(cam.eye-a->p-q.rotate(Flight::fleet[a->model].spec.eye))<1.f)continue;
     up=q.y;f=-q.z;eye=a->p+q.rotate(Flight::fleet[a->model].spec.eye);
     foot=eye-up*1.68f;seated=true;
    }
