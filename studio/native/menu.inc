@@ -573,7 +573,7 @@ void hudPaint(float fps){
   sprintf(line,"E / X   %s",!open?"Open door":a?"Shut door":"Climb aboard");
   quad(m-86,n+34,172,32,ink,.8f);quad(m-86,n+34,3,32,fire);text(m-68,n+56,line,18,paper,BODY,0,150);
  }
- if(mapMode&&!replay){auto* a=Flight::aboard(0);V at;const char* t=nullptr;if(a){Flight::Bind use(*a);if(a->walkers[0].inside&&!(Flight::nearDoor(*a,a->walkers[0])&&!a->crashed)&&Flight::wallFaced(*a,a->walkers[0],at)&&!Flight::openThere(*a,at))t="Kick the panel out";}else if(!Flight::doorInReach(user)&&Flight::canClimbIn(user))t="Climb in";
+ if(mapMode&&!replay){auto* a=Flight::aboard(0);V at;const char* t=nullptr;if(a){Flight::Bind use(*a);Flight::InPiece in(*a,Flight::pieceOf(*a,0));if(a->walkers[0].inside&&!(Flight::nearDoor(*a,a->walkers[0])&&!a->crashed)&&Flight::wallFaced(*a,a->walkers[0],at)&&!Flight::openThere(*a,at))t="Kick the panel out";}else if(!Flight::doorInReach(user)&&Flight::canClimbIn(user))t="Climb in";
   if(t){sprintf(line,"E / X   %s",t);quad(m-86,n+34,190,32,ink,.8f);quad(m-86,n+34,3,32,fire);text(m-68,n+56,line,18,paper,BODY,0,168);}}
  bool vesselDetails=false;
  quad(26,h-80,548,53,ink,.9f);quad(26,h-80,4,53,Flight::active()?fire:Toy::palette[Toy::selected]);

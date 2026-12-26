@@ -93,6 +93,8 @@ static void study(State& a,Mask& m,int had,bool live){
  }
  // The thin strips between holes go with whichever side is nearer.
  {int n=0,k=0;for(int c=lo*an;c<(hi+1)*an;c++)if(tag[c]>=0)queue_[n++]=c;while(k<n){const int c=queue_[k++],z=c/an,i=c%an;const int next[4]={z*an+((i+1)&(an-1)),z*an+((i+an-1)&(an-1)),z<hi?c+an:-1,z>lo?c-an:-1};for(int q:next)if(q>=0&&state[q]==Web&&tag[q]<0){tag[q]=tag[c];queue_[n++]=q;}}}
+ // And where two holes have met there is nothing on either side of a strip to hold it.
+ for(int c=lo*an;c<(hi+1)*an;c++)if(state[c]==Web&&tag[c]<0)m.gone[c]=255,m.isles=1;
  bool front=false,back=false,through=false;for(int s=0;s<sheets;s++){front|=ends[s]&1;back|=(ends[s]&2)!=0;through|=(ends[s]&3)==3||((ends[s]&4)&&ends[s]&3&&!(ends[s]&2));}
  // Wings hold the middle together even where the skin beside them is gone.
  if(front&&back&&!through){bool roof=false;for(int s=0;s<sheets;s++)roof|=(ends[s]&6)==6;if(!roof&&live){float z=0;for(int j=0;j<a.tears;j++)z=mx(z,a.hole[j].p.z);if(z>length(id)*.05f)sever(a,z);}}
@@ -177,5 +179,6 @@ static void bones(){
  if(!pieces)return;for(int i=0;i<most;i++){auto& p=pieces[i];if(!p.live||len(p.b.p-::camera.eye)>70)continue;const auto q=p.b.orient();for(int k=0;k<p.ribs;k++){auto& r=p.rib[k];CrashFX::strut(p.b.p+q.rotate(r.a-p.b.pivot),p.b.p+q.rotate(r.b-p.b.pivot),r.w,r.rgb,4);}}
 }
 }
-void dropPieces(){HullSkin::clear();}
+namespace PlaneDents {static void clear();}
+void dropPieces(){HullSkin::clear();PlaneDents::clear();}
 static bool fallenOut(const State& a,V p){return HullSkin::fell(a,p);}

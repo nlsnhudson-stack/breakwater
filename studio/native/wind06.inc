@@ -217,7 +217,7 @@ void wind06(const State& a,V eye){
  // Nine air filaments per opening plus at most four short-lived wisps
  // on the newest cut. Invalid or uncommitted reservations are never sampled.
  Strand list[skinSlots07*9+6];int n=0;
- for(int j=0;j<a.tears&&j<skinSlots07;j++){
+ for(int j=mx(0,a.tears-24);j<a.tears&&j<skinSlots07;j++){
   const auto& h=a.hole[j].h;
   if(!(h.x>0&&h.y>0&&h.z>0))continue;
   float area=mn(9.f,4*mx(h.x*h.y,mx(h.x*h.z,h.y*h.z)));

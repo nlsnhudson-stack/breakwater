@@ -98,7 +98,8 @@ static bool groundStrike(State& a,V prev,V& next,float dt){
  float l=length(a.model),r=m.spec.radius;
  // Stay on the normal gear path until a hard, tilted part actually arrives.
  if(!a.impactTick&&ab(q.z.y)<.147f&&ab(q.x.y)<.21f&&q.y.y>.86f)return false;
- if(a.impactTick&&a.restTicks<0)return false;
+ // One that has slid in flat stays on the simple path, unless an end of it has dug in since.
+ if(a.impactTick&&a.restTicks<0){if(!mapMode||(ab(q.z.y)<.05f&&ab(q.x.y)<.12f)||a.age-a.impactTick<40||dot(a.v,a.v)>81)return false;a.restTicks=0;}
  if(next.y>mx(l,span(a.model))*.67f+4)return false;
  GroundPoint g[128];int n=0;float deepest=-100;int first=0;
  for(U i=0;i<m.spec.samples;i++){

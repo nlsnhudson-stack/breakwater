@@ -24,7 +24,7 @@ void kitMotion06(int who){kitTick06[who]=simTick;if(mapMode)Arsenal::motion(who)
 double feedbackUntil;
 char message[160];
 struct Command{int tick,id;V p,d;float strength,energy;int mode;};
-namespace Flight { namespace LooseAir { int applyChipKick(const Command&,bool); } }
+namespace Flight { namespace LooseAir { int applyChipKick(const Command&,bool); } namespace SolidHull { static int apply(const Command&,bool); } }
 struct Record {U tag,hash,count,ticks;User user;U digest;User guest;int dual,riding;};
 // A town takes many more knocks than one street does.
 Command edits[65536];inline int maxEdits(){return mapMode?65536:8192;}int numEdits,replayIndex,stopTick;bool replay;
@@ -37,7 +37,7 @@ Camera look(V from,V to){
  V f=norm(to-from),r=norm(cross(f,{0,1,0}));return {from,f,r,cross(r,f),.615f,(split?W/2:W)/float(Ht)};
 }
 namespace Tape {void reset();bool ready();void begin(bool load,bool fast);void before();void after(bool live);void flash(V,V,float,int);int limit(int target);void cue();}
-namespace Flight {struct State;void dropPieces();bool airportRay(V,V,float&,V&,const State* skip=nullptr);int airportHit(V,float);bool wreckOverlap(V,V);float wreckFloor(V,float);extern int startMode;bool active(); Camera view(); void reset();void step(float);void draw();void leave();void spawn(int);void controls(float);bool writeState(H);bool readState(H,bool);void remember();void restore();}
+namespace Flight {struct State;static bool dentAt(V,V);void dropPieces();bool airportRay(V,V,float&,V&,const State* skip=nullptr);int airportHit(V,float);bool wreckOverlap(V,V);float wreckFloor(V,float);extern int startMode;bool active(); Camera view(); void reset();void step(float);void draw();void leave();void spawn(int);void controls(float);bool writeState(H);bool readState(H,bool);void remember();void restore();}
 bool watching;
 namespace Rail {bool lost(int);Phys::Basis lying(int);bool struckBy(int,V,float);}
 namespace Sleigh {bool overlap(V,V);float floor(V,float);bool ray(V,V,float&,V&);int hit(V,V,float);Camera chase(bool);}
@@ -252,6 +252,7 @@ int execute(Command cmd,bool remember){
  int n=0;
  if(cmd.id==-14)return Doors::apply(cmd,remember);
  if(cmd.id==-15)return Greenery::apply(cmd,remember);
+ if(cmd.id==-16)return Flight::SolidHull::apply(cmd,remember);
  if(cmd.id==-9){detached06(cmd);return 1;}
  if(cmd.id==-10||cmd.id==-11){CarCuts::apply(cmd);return 1;}
  if(cmd.id<=-100&&((remember)||cmd.mode==6||cmd.mode==7)){
@@ -369,7 +370,8 @@ void replayStart(bool load,bool fast){
    for(U i=0;ok&&i<data.count;i++){
     auto& e=temp[i];
     ok=(e.id>=-1||e.id==-8||e.id==-7||e.id==-6||e.id==-3||e.id==-4||e.id==-5||(e.id<=-100&&e.id> -100-Actors::nCars))&&e.id<OWNER_MAX&&e.tick>=0&&U(e.tick)<=data.ticks&&(i==0||e.tick>=temp[i-1].tick)&&ab(e.p.x)<15000&&ab(e.p.y)<15000&&ab(e.p.z)<(17000)&&e.strength>=0&&e.strength<=((e.id==-5||e.id==-4)?1000:100)&&((e.mode>=0&&e.mode<=2)||(e.id==-8&&(e.mode==5||e.mode==9||((e.mode==3||e.mode==4||e.mode>=6&&e.mode<=8)&&(mapMode||e.p.z>4992.f))))||(!e.id&&(e.mode==4||(mapMode&&e.mode>=8&&e.mode<72))&&e.strength<=1.0f&&e.energy>0)||(!e.id&&e.mode==5&&e.strength<=4&&e.energy>0))&&e.energy>=0&&e.energy<1e6f&&(e.id==-4?(e.d.x>0&&e.d.x<OWNER_MAX*100.f&&e.d.y>=0&&e.d.y<=700):len(e.d)<=(e.id<0?17000.f:mapMode&&e.mode>=8?6000.f:1000.f));
-    if(e.id==-15)ok=mapMode&&e.tick>=0&&U(e.tick)<=data.ticks&&(!i||e.tick>=temp[i-1].tick);
+    if(e.id==-16)ok=mapMode&&e.tick>=0&&U(e.tick)<=data.ticks&&(!i||e.tick>=temp[i-1].tick)&&e.strength>.2f&&e.strength<6&&len(e.d)<8&&e.energy>=0&&e.energy<=1;
+    else if(e.id==-15)ok=mapMode&&e.tick>=0&&U(e.tick)<=data.ticks&&(!i||e.tick>=temp[i-1].tick);
     if(e.id==-14)ok=e.tick>=0&&U(e.tick)<=data.ticks&&(!i||e.tick>=temp[i-1].tick)&&Doors::valid(e);
     if(e.id==-10||e.id==-11)ok=e.tick>=0&&U(e.tick)<=data.ticks&&(!i||e.tick>=temp[i-1].tick)&&CarCuts::valid(e);
     if(e.id<=-100&&(e.mode==6||e.mode==7))ok=e.tick>=0&&U(e.tick)<=data.ticks&&(!i||e.tick>=temp[i-1].tick)&&

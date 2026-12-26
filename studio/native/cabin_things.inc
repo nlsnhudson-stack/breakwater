@@ -124,10 +124,11 @@ static void wearMask(const Load& l,int j,const F::Seen& q,const A::Attitude& Q,V
 }
 static void drawThings_(){
  A::nThingsShown=0;if(!things)return;const V eye=camera.eye;const float mixing=clamp(Phys::blend,0,1);(void)mixing;
- for(int i=0;i<loads;i++){auto& l=load[i];if(!l.of||!l.of->exists||!l.part[0].known)continue;const auto& a=*l.of;if(len(a.p-eye)>A::length(l.model)*.5f+45)continue;const A::CrashFX::Frame f(a,0);
+ for(int i=0;i<loads;i++){auto& l=load[i];if(!l.of||!l.of->exists||!l.part[0].known)continue;const auto& a=*l.of;if(A::awayFrom(a,eye)>A::length(l.model)*.5f+45)continue;const A::CrashFX::Frame f(a,0),f1(a,1),f2(a,A::aftBay);
+  auto of_=[&](float z)->const A::CrashFX::Frame&{const int k=partOf(a,z);return k==0?f:k==1?f1:f2;};
   for(int k=0;k<thingsMost;k++){const auto& t=things[k];if(!t.used||t.away||t.load!=i)continue;const V p=f.offset+f.q.rotate(t.p),d=p-eye;const float far=dot(d,d);if(far>(t.kind>=A::RedCase?50.f*50:24.f*24)||!inView(d,.6f,far))continue;A::showThing(t.kind,A::together(f.q,t.q),p);}
   const V in=f.q.inverse(eye-f.offset);if(in.x*in.x+in.y*in.y>A::cabin[l.model].half*A::cabin[l.model].half*1.3f&&!a.tears&&!a.snapped)continue;
-  for(int k=0;k<A::lockerN[l.model];k++)if(l.open[k]==1){const auto& e=A::lockers[l.model][k];if(ab(e.p.z-in.z)>26||A::emptySkinOf(a,e.p))continue;const float s=e.p.x<0?-1.f:1.f;A::showThing(A::OpenLocker,A::together(f.q,{{s,0,0},{0,1,0},{0,0,s}}),f.offset+f.q.rotate(e.p-V{s*.004f,0,0}));}
+  for(int k=0;k<A::lockerN[l.model];k++)if(l.open[k]==1){const auto& e=A::lockers[l.model][k];const auto& g=of_(e.p.z);if(ab(e.p.z-g.q.inverse(eye-g.offset).z)>26||A::emptySkinOf(a,e.p))continue;const float s=e.p.x<0?-1.f:1.f;A::showThing(A::OpenLocker,A::together(g.q,{{s,0,0},{0,1,0},{0,0,s}}),g.offset+g.q.rotate(e.p-V{s*.004f,0,0}));}
   if(l.trolley==1&&!(a.snapped&&l.cart.z>a.seam))A::showThing(A::Trolley,f.q,f.offset+f.q.rotate(l.cart));
   if(l.masks)for(int j=0;j<l.n;j++){const V top=maskTop(l.model,j);if(ab(top.z-in.z)>15||(l.r[j].how==Belted&&masked(l,l.r[j],j))||!l.firm[j]&&A::emptySkinOf(a,top))continue;if(a.snapped&&top.z>a.seam||A::emptySkinOf(a,top))continue;
    const float n=rnd(U(j)*37u+5u),u=(float(simTick-l.masks)-n*40)/60.f;if(u<0)continue;const float w=(top.z-A::cabin[l.model].z0)/(A::cabinEnd[l.model]-A::cabin[l.model].z0)*24-.5f;const int b=int(clamp(w,0,22));const auto &p=l.mask[b],&q=l.mask[b+1];const V d0=p.d+(q.d-p.d)*clamp(w-b,0,1);const V d=norm(d0+V{(n-.5f)*.06f,0,(rnd(U(j)*91u)-.5f)*.06f})*(.46f*mn(1,u*3.4f));

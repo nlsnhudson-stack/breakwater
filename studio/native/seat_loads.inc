@@ -4,18 +4,18 @@
 // roof and the other seats, until it lies still or finds a hole. Hit it again and
 // the back breaks off the base.
 constexpr int inCabin=3; // Debris::away: everything about it is in the frame of the aircraft
-struct SeatWear {const State* of;int model,age,stamp,shaken;V last;float used[640];};
+struct SeatWear {const State* of;int model,age,stamp,shaken,off;V last,lastOff[2];float used[640];};
 static SeatWear seatWears[8];
 static SeatWear& wearOf(const State& a){
  SeatWear* k=nullptr;for(auto& q:seatWears)if(q.of==&a)k=&q;if(!k){k=seatWears;for(auto& q:seatWears){if(!q.of){k=&q;break;}if(q.stamp<k->stamp)k=&q;}k->of=nullptr;}
- if(k->of!=&a||k->model!=a.model||a.age<k->age){k->of=&a;k->model=a.model;k->shaken=0;k->last=a.v;memset(k->used,0,sizeof k->used);}k->age=a.age;k->stamp=simTick;return *k;
+ if(k->of!=&a||k->model!=a.model||a.age<k->age){k->of=&a;k->model=a.model;k->shaken=k->off=0;k->last=a.v;memset(k->used,0,sizeof k->used);}k->age=a.age;k->stamp=simTick;return *k;
 }
 static V seatHalf(const State& a,const Fitting& f){V e=extentOfSeat[a.model][f.item];if(f.part==1)e.y*=.45f;if(f.part==2){e.y*=.55f;e.z=mn(e.z,.16f);}return e;}
 static void turned(Debris& b,const Attitude& q){b.pitch=atan2f(-q.z.y,__builtin_sqrtf(q.z.x*q.z.x+q.z.z*q.z.z));b.yaw=atan2f(-q.z.x,q.z.z);const auto level=basis(b.yaw,b.pitch,0);b.bank=atan2f(-dot(q.x,level.y),dot(q.x,level.x));}
 static Attitude together(const Attitude& a,const Attitude& b){return {a.rotate(b.x),a.rotate(b.y),a.rotate(b.z)};}
 // Where a loose seat is in the world, wherever it is tumbling.
 Debris fittingBody(const State& a,int i){
- Debris b=a.fittings[i].body;if(b.away!=inCabin)return b;const auto q=a.orient();const auto o=together(q,b.orient());b.p=a.p+q.rotate(b.p);b.v=a.v+q.rotate(b.v);turned(b,o);return b;
+ Debris b=a.fittings[i].body;if(b.away!=inCabin)return b;InPiece in(a,shellOwner(a,b.pivot.z));const auto q=a.orient();const auto o=together(q,b.orient());b.p=a.p+q.rotate(b.p);b.v=a.v+q.rotate(b.v);turned(b,o);return b;
 }
 static int kept_=0; // room left for the ones somebody will want out of the way
 static Fitting* spare(State& a,U item,U part){
@@ -48,7 +48,7 @@ static bool splitSeat(State& a,int slot){
  return true;
 }
 static int looseHit(const State& a,V eye,V d,float& reach){
- int slot=-1;for(int i=0;i<a.looseCount;i++){auto& f=a.fittings[i];if(f.body.away!=inCabin)continue;const auto q=f.body.orient();V n;float t=reach;if(rayBox(q.inverse(eye-f.body.p),q.inverse(d),{},seatHalf(a,f),t,n)){slot=i;reach=t;}}return slot;
+ int slot=-1;for(int i=0;i<a.looseCount;i++){auto& f=a.fittings[i];if(f.body.away!=inCabin||elsewhere(a,f.body.pivot.z))continue;const auto q=f.body.orient();V n;float t=reach;if(rayBox(q.inverse(eye-f.body.p),q.inverse(d),{},seatHalf(a,f),t,n)){slot=i;reach=t;}}return slot;
 }
 static void knockSeat(State& a,int slot,V dir,V at,float gain){
  auto& f=a.fittings[slot];auto& b=f.body;b.v+=dir*(5.f*gain);b.omega=limit(b.omega+cross(at-b.p,dir)*(7.f*gain),11);b.quiet=0;auto& u=wearOf(a).used[f.item];u+=.45f*gain;const V p=a.p+a.orient().rotate(at);Audio::cue(Audio::Bend,p,.3f);puff({p,.12f,0x8494a7,4,a.v});if(u>1.9f)splitSeat(a,slot);
@@ -58,7 +58,7 @@ static void tumbleInside(State& a,int slot,V felt,float dt){
  auto& f=a.fittings[slot];auto& b=f.body;const auto& c=cabin[a.model];const V e=seatHalf(a,f);V pull=airPull(a,b.p)*.8f;b.v+=(pull-felt)*dt;if(len(pull)>3)b.quiet=0;
  if(b.quiet>50&&len(felt-b.cutPoint)<2.5f&&!(a.tears&&emptySkinOf(a,{b.p.x,c.floor,b.p.z}))){b.v=b.omega={};return;}
  b.v=b.v/(1+dt*.12f);b.omega=b.omega/(1+dt*.7f);tumble(b.yaw,b.pitch,b.bank,b.omega,dt);b.p+=b.v*dt;const auto q=b.orient();
- const bool jumbo=a.model==7;const float end=a.snapped?mn(a.seam,cabinEnd[a.model]):cabinEnd[a.model];float low=c.floor,high=c.floor+c.ceiling;if(jumbo){if(b.p.y>.29f&&b.pivot.y>.3f){low=.4f;high=2.98f;}else high=.18f;}
+ const bool jumbo=a.model==7;float from,end;reachOf(a,pieceNow,from,end);float low=c.floor,high=c.floor+c.ceiling;if(jumbo){if(b.p.y>.29f&&b.pivot.y>.3f){low=.4f;high=2.98f;}else high=.18f;}
  const float inertia=1/(.36f*(e.x*e.x+e.y*e.y+e.z*e.z));int touched=0;V fix={};
  auto meet=[&](V arm,V n,float deep){if(deep<=0)return;++touched;if(deep>dot(fix,n))fix+=n*mn(.05f,deep-dot(fix,n));const V u=b.v+cross(b.omega,arm);const float in=-dot(u,n);if(in<=0)return;const V r=cross(arm,n);const float j=in*(in>2?1.22f:1.f)/(1+dot(r,r)*inertia);b.v+=n*j;b.omega+=r*(j*inertia);
   V s=b.v+cross(b.omega,arm);s-=n*dot(s,n);const float l=len(s);if(l<1e-4f)return;const V t=s/l,w=cross(arm,t);const float g=mn(l/(1+dot(w,w)*inertia),.55f*j);b.v-=t*g;b.omega-=w*(g*inertia);if(in>3.5f)Audio::cue(Audio::Bend,a.p+a.orient().rotate(b.p),clamp(in*.03f,.08f,.4f));};
@@ -66,24 +66,26 @@ static void tumbleInside(State& a,int slot,V felt,float dt){
   const V arm=q.rotate({k&1?e.x:-e.x,k&2?e.y:-e.y,k&4?e.z:-e.z}),p=b.p+arm;const bool gone=a.tears>0;
   if(!(gone&&emptySkinOf(a,{p.x,low,p.z})))meet(arm,{0,1,0},p.y<low-.6f?0:low-p.y);if(!(gone&&emptySkinOf(a,{p.x,high,p.z})))meet(arm,{0,-1,0},p.y>high+.6f?0:p.y-high);
   const float r=__builtin_sqrtf(p.x*p.x+p.y*p.y);if(r>c.half){const float side=wallAt(a,p),k_=(side+.1f)/r;if(r>side&&r<side+.7f&&!(gone&&emptySkinOf(a,{p.x*k_,p.y*k_,p.z})))meet(arm,{-p.x/r,-p.y/r,0},r-side);}
-  if(p.z<c.z0&&p.z>c.z0-.7f)meet(arm,{0,0,1},c.z0-p.z);if(p.z>end&&!a.snapped)meet(arm,{0,0,-1},p.z-end);
+  if(!pieceNow&&p.z<from&&p.z>from-.7f)meet(arm,{0,0,1},from-p.z);if(p.z>end&&(!a.snapped||pieceNow==1))meet(arm,{0,0,-1},p.z-end);
   // The ones still bolted down stop it, unless it is going too hard for them.
   if(k<4||!(k&3))for(U j=0;j<chairs[a.model].n;j++){const V o=p-centreOfSeat[a.model][j],h=extentOfSeat[a.model][j];if(ab(o.z)>=h.z||ab(o.x)>=h.x||ab(o.y)>=h.y||j==f.item||!CabinKit06::mounted(a,j))continue;const float dz=h.z-ab(o.z),dy=h.y-o.y;const float hit=len(b.v);if(hit>7&&strainSeat(a,int(j),(hit-5)*.09f,b.v*.4f))break;if(dy<dz)meet(arm,{0,1,0},dy);else meet(arm,{0,0,o.z<0?-1.f:1.f},dz);break;}
  }
- for(int who=0;who<2;who++){auto& u=a.walkers[who];if(!u.inside||u.outside)continue;const V up=stanceUp(a,who),m=u.local+up*clamp(dot(b.p-u.local,up),.1f,1.5f);V o=b.p-m;const float l=len(o),want=.24f+.5f*(e.x+e.z);if(l<want&&l>.01f){o=o/l;b.v+=o*mx(0,1.2f+dot(u.v-b.v,o))*.5f;b.p+=o*mn(.03f,want-l);b.quiet=0;}}
+ for(int who=0;who<2;who++){auto& u=a.walkers[who];if(!u.inside||u.outside||pieceOf(a,who)!=pieceNow)continue;const V up=stanceUp(a,who),m=u.local+up*clamp(dot(b.p-u.local,up),.1f,1.5f);V o=b.p-m;const float l=len(o),want=.24f+.5f*(e.x+e.z);if(l<want&&l>.01f){o=o/l;b.v+=o*mx(0,1.2f+dot(u.v-b.v,o))*.5f;b.p+=o*mn(.03f,want-l);b.quiet=0;}}
  b.p+=fix;b.omega=limit(b.omega,12);if(touched&&len(b.v)<.55f&&len(b.omega)<1.1f){b.v=b.v*.8f;b.omega=b.omega*.75f;if(!b.quiet)b.cutPoint=felt;++b.quiet;}else if(len(b.v)>.8f)b.quiet=0;
  // Out through the side, the roof, or the torn end.
- const float r=__builtin_sqrtf(b.p.x*b.p.x+b.p.y*b.p.y);if(r<wallAt(a,b.p)+.35f&&b.p.y>low-.75f&&b.p.z<end+(a.snapped?.3f:2.f)&&b.p.z>c.z0-1.5f)return;
+ const float r=__builtin_sqrtf(b.p.x*b.p.x+b.p.y*b.p.y);if(r<wallAt(a,b.p)+.35f&&b.p.y>low-.75f&&b.p.z<end+(a.snapped&&pieceNow!=1?.3f:2.f)&&b.p.z>from-(pieceNow?.3f:1.5f))return;
  const auto body=a.orient();const V arm=body.rotate(b.p);const V spin=a.crashed?a.omega:body.rotate({a.pitchRate,-a.yawRate,-a.rollRate});const Attitude o=together(body,q);b.p=a.p+arm;b.v=a.v*(a.grounded||a.crashed?1.f:.97f)+body.rotate(b.v)+cross(spin,arm);b.omega=spin+body.rotate(b.omega);turned(b,o);b.away=1;b.quiet=0;
 }
 // All of them, and what the aircraft's own motion does to the ones that hold.
 static void tendSeats(State& a,float dt){
  if(!mapMode||single[a.model]||!chairs[a.model].n){for(int j=0;j<a.looseCount;j++)if(a.fittings[j].body.away!=inCabin)tumbleChair(a.fittings[j].body,dt);return;}
- const bool open=a.tears||a.snapped||a.swing>0;const float away_=mn(len(a.p-user.eye),split?len(a.p-guest.eye):1e9f);const bool near_=away_<length(a.model)+180;
+ const bool open=a.tears||a.snapped||a.swing>0;const float away_=mn(awayFrom(a,user.eye),split?awayFrom(a,guest.eye):1e9f);const bool near_=away_<length(a.model)+180;
  if(near_||open)breathe(a,dt);if(!a.looseCount&&!near_)return;
  const auto q=a.orient();auto& w=wearOf(a);static Ride rides[8];Ride& ride=rides[&w-seatWears];V felt;
  if(a.crashed||a.grounded){V acc=(a.v-w.last)*(1/dt);const float l=len(acc);if(l>420)acc=acc*(420/l);felt=q.inverse(acc+V{0,9.81f,0});ride.of=nullptr;}else felt=specific(a,ride,dt);w.last=a.v;
- for(int j=0;j<a.looseCount;j++){auto& f=a.fittings[j];if(f.body.away==inCabin){if(a.snapped&&f.body.p.z>a.seam+.3f&&f.body.pivot.z>a.seam)f.body.v.z+=dt*4;tumbleInside(a,j,felt,dt);}else tumbleChair(f.body,dt);}
+ // What came off carries its own loose seats, and feels its own bumps.
+ V off[2]={felt,felt};for(int k=0;k<2;k++){const auto& b=a.piece[k?int(aftBay):1];const bool there=a.snapped&&b.away;if(there&&w.off>>k&1){V acc=(b.v-w.lastOff[k])*(1/dt);const float l=len(acc);if(l>420)acc=acc*(420/l);off[k]=b.orient().inverse(acc+V{0,9.81f,0});}w.lastOff[k]=b.v;w.off=(w.off&~(1<<k))|int(there)<<k;}
+ for(int j=0;j<a.looseCount;j++){auto& f=a.fittings[j];if(f.body.away==inCabin){const int part=shellOwner(a,f.body.pivot.z);InPiece in(a,part);tumbleInside(a,j,!part?felt:off[part==aftBay],dt);}else tumbleChair(f.body,dt);}
  if(!near_)return;
  // A stop hard enough tears rows of them up, not all at once and not the same ones every time.
  const float hard=len(felt)/9.81f;if(hard>13&&a.looseCount<seatCap[a.model]-14){int freed_=0;const V way=-felt/mx(.1f,len(felt));for(U i=0;i<chairs[a.model].n&&freed_<4;i++){const float n=Phys::noise(i*97u+U(a.livery)*31u+11u),row=Phys::noise(U(int(centreOfSeat[a.model][i].z*1.3f)+200)*53u);if(n*.5f+row*.5f<.30f)continue;if(strainSeat(a,int(i),mn(.5f,(hard-13)*.007f)*(.4f+1.1f*row*n),way*mn(9.f,hard*.22f)))++freed_;}}

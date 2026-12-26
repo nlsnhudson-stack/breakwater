@@ -23,7 +23,7 @@ struct Rocket {V p,dir;float speed;int born,owner;const Flight::State* skip;bool
 static void steer(Rocket& r);
 static Rocket rockets[12];
 // One fired inside an aircraft flies in the aircraft, not in the town.
-struct Dart {const Flight::State* of;V from,to;int born,ticks;};static Dart darts[4];static int dartAt;
+struct Dart {const Flight::State* of;V from,to;int born,ticks,part;};static Dart darts[4];static int dartAt;
 struct Charge {
  enum Base {World,Vehicle,Boat,Aircraft,Falling};
  V p,n,up,a,b;float drop;int base,id,born,fuse,owner;bool live;
@@ -165,7 +165,8 @@ static void shoot(int who,const Camera& cam,const Flight::State* skip){
  if(m.row==-1)return;
  U mat=stuff(m);
  // A round chips stone, bores timber and shatters a pane.
- strike(m,mat==5?.34f:mat==6?.15f:mat==4?.09f:.17f,.24f,1,.085f);
+ // An aircraft it only dents.
+ if(mapMode&&m.row==-4)Flight::dentAt(m.p,dir);else strike(m,mat==5?.34f:mat==6?.15f:mat==4?.09f:.17f,.24f,1,.085f);
  bool metal=mat==4;
  if(m.row!=-13)puff({m.p+m.n*.03f,metal?.16f:.06f,metal?0xffc861u:paint(m),PuffVisualOnly|(metal?4u|PuffSpark:mat),m.n*(metal?5.f:3.4f)+dir*-1.2f});
 }
@@ -252,7 +253,7 @@ static void land(int who){
  Audio::cue(Audio::HammerHit,m.p,mat==4?.7f:.95f);jolt(eye,1,.34f);
 }
 static void cabinRocket(const Flight::State& a,int who,V from,V to,int ticks){
- darts[dartAt]={&a,from,to,simTick,ticks};dartAt=(dartAt+1)&3;const auto q=a.orient();const V p=a.p+q.rotate(from),d=norm(q.rotate(to-from));
+ darts[dartAt]={&a,from,to,simTick,ticks,Flight::pieceNow};dartAt=(dartAt+1)&3;const auto q=a.orient();const V p=a.p+q.rotate(from),d=norm(q.rotate(to-from));
  Render::GPU::glare(p+d*.4f,1.1f,(simTick-1+Phys::blend)/60.f,2);
  for(int i=0;i<3;i++)puff({p+d*(.3f+.6f*i),.12f+.05f*i,0xb6b0a6,PuffVisualOnly|257u,a.v+d*(8.f-2.f*i)});
  for(int i=0;i<3;i++)puff({p-d*(.9f+.8f*i),.16f+.06f*i,0x9c958a,PuffVisualOnly|1048576u|3u,a.v-d*(9.f-2.f*i)});

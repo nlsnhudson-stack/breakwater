@@ -38,7 +38,12 @@ static void add(Torn& w,V a,V b,float size,U rgb,int kind,float phase){if(w.n<42
 static void study(const State& a,Torn& w){
  w={&a,a.model,a.tears,a.hole[0].p,mouth(a)->p,0,{}};
  constexpr U primer=0x6d7455,bright=0x9aa1a4;const Cabin& c=cabin[a.model];
- for(int j=0;j<a.tears&&j<8;j++){
+ // Something can only hang where there is a good piece of skin behind it: not from
+ // the point that is left between two holes.
+ auto firm=[&](float t,float z,float back,float dz){
+  for(int k=1;k<4;k++)for(int s=-1;s<2;s++){const float u=t+back*k*.16f+(dz!=0?s*.16f:0),y=z+dz*k*.16f+(dz!=0?0:s*.20f),r=skin(a.model,y,u);if(r>.3f&&emptySkinOf(a,radial(u)*(r-.05f)+V{0,0,y}))return false;}
+  return true;};
+ for(int j=mx(0,a.tears-14);j<a.tears;j++){
   const Tear& h=a.hole[j];if(ab(h.p.z)>length(a.model)*.47f)continue;
   // Frames run round the shell every half metre.
   const float gap=.53f,lo=h.p.z-h.h.z,hi=h.p.z+h.h.z;
@@ -50,7 +55,7 @@ static void study(const State& a,Torn& w){
    for(int k=0;k<=120;k++){
     const float t=k*.05235988f-3.14159265f,r=skin(a.model,z,t);if(r<.3f){was=true;last=t;continue;}
     const V p=radial(t)*(r-.07f)+V{0,0,z};const bool gone=emptySkinOf(a,p);
-    if(k&&gone!=was){
+    if(k&&gone!=was&&firm(gone?last:t,z,(gone?-1.f:1.f)/mx(.5f,r),0)){
      const float way=gone?1.f:-1.f,edge=gone?last:t;const U key=U(j*977+k*31+int(z*53)+a.model*7);const float q=Phys::noise(key);
      const float at=edge,bend=(.10f+.34f*q)/mx(.5f,r)*way;
      const V root=radial(at-way*.30f/r)*(skin(a.model,z,at)-.07f)+V{0,0,z},mid=radial(at+bend*.55f)*(r-.06f)+V{0,0,z+.05f*(q-.5f)},tip=radial(at+bend)*(r-.05f+.22f*Phys::noise(key+1))+V{0,0,z+.24f*(Phys::noise(key+2)-.4f)};
@@ -69,7 +74,7 @@ static void study(const State& a,Torn& w){
     while(ab(z-h.p.z)<h.h.z+.1f&&emptySkinOf(a,radial(t)*skin(a.model,z,t)+V{0,0,z}))z+=e*.04f;
     const float r=skin(a.model,z,t);if(r<.3f)continue;
     // Nothing hangs from skin that is not there, and nothing hangs there twice.
-    if(emptySkinOf(a,radial(t)*r+V{0,0,z})||emptySkinOf(a,radial(t)*r+V{0,0,z+e*.10f}))continue;
+    if(emptySkinOf(a,radial(t)*r+V{0,0,z})||emptySkinOf(a,radial(t)*r+V{0,0,z+e*.10f})||!firm(t,z+e*.04f,0,float(e)))continue;
     {bool twice=false;const V edge_=radial(t)*(r-.045f)+V{0,0,z+e*.32f};for(int i=0;i<w.n&&!twice;i++){const V q_=w.bit[i].a-edge_;twice=w.bit[i].kind==0&&dot(q_,q_)<.01f;}if(twice)continue;}
     const U key=U(j*577+k*13+(e>0)*7+a.model);const float q=Phys::noise(key),l=.09f+.34f*q*q;
     const V n=radial(t),root=n*(r-.045f)+V{0,0,z+e*.32f},tip=n*(r-.045f+.16f*Phys::noise(key+1)-.03f)+V{0,-.05f*q,z-e*l};

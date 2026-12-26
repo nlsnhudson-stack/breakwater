@@ -57,7 +57,7 @@ struct Fitting {Debris body;U item,part;}; // part: 0 all of it, 1 the base, 2 t
 constexpr int fittingRoom=40;
 struct Spar {float health,strain,reach,area,moment,station;int due,next,strikes;};
 struct Tear {V p,h;};
-constexpr int skinSlots07=32,serviceSlots07=10;
+constexpr int skinSlots07=96,serviceSlots07=48;
 struct Seat {
  V local,v,lastVelocity,exit,exitVelocity;
  float yaw,pitch,fwd,side;
@@ -80,7 +80,7 @@ struct State {
  int door;float swing; // the door is asked to be open; how far it has got
  Attitude orient()const{return basis(yaw,pitch,bank);}
 };
-static bool scheduled07(const State&);
+static bool scheduled07(const State&);namespace PlaneDents {static void keep(const Model&,int,const B*);static U show(const State&);}static void dentInside(State&,V,V);static bool mergeHoles(State&);
 State plane,snapshot;
 Seat (&rider)[2]=plane.walkers;
 // The stable airframe addresses own deformation, occupants and velocity.
@@ -109,7 +109,7 @@ void crashTrail(const State&);void crashFlash(V,V,float,int);void wreckDetail(co
 void renderAircraft(bool);
 
 static Camera cabinCamera(int who);
-static bool kickPanel(int who);static void openPanel(State& a,V at);static float wallAt(const State& a,V p);Debris fittingBody(const State& a,int i);static void tendSeats(State& a,float dt);static void blastSeats(State& a,V p,V half);static V localEyes(const Seat& s);static V worldUp(const Attitude& q);static V stanceUp(const State&,int);
+static bool kickPanel(int who);static void openPanel(State& a,V at,const V* feet=nullptr);static float wallAt(const State& a,V p);Debris fittingBody(const State& a,int i);static void tendSeats(State& a,float dt);static void blastSeats(State& a,V p,V half);static V localEyes(const Seat& s);static V worldUp(const Attitude& q);static V stanceUp(const State&,int);
 static void seatTick(float dt);
 static bool nearDoor(const State&,const Seat&);
 bool enter(int who,bool teleport=false);
@@ -129,6 +129,7 @@ namespace CabinRush {static void measure(const Model&,int,const B*);static void 
 #include "new_planes.inc"
 #include "plane_door.inc"
 #include "plane_deck.inc"
+#include "tail_ride.inc"
 static constexpr char vsrc[]=R"AIR(
 layout(std140,binding=2) uniform Palette {mat4 pose[43];};
 layout(location=0) in vec3 pos;
@@ -213,6 +214,7 @@ void main(){
 )AIR";
 static constexpr char damageFS[]=R"AIR(
 layout(std140,binding=2) uniform Palette {mat4 pose[43];};
+layout(std140,binding=3) uniform Openings {vec4 opening[192];};
 flat in uint studioInk;
 in vec3 original;
 flat in int wounds;
@@ -250,14 +252,15 @@ float tornOff(){
  float edge=tornMode==1u?.5-s:s-.5;if(edge<0.)discard;
  return smoothstep(0.,.42,edge);
 }
+float nearHole=99.; // metres to the nearest opening
 float tornSkin(){
  float edge=1.;
  for(int i=0;i<wounds;++i){
-  mat4 cut=pose[24+(i%16)];
-   vec3 halfCut=max(vec3(.001),i<16?cut[1].xyz:cut[3].xyz);
-   vec3 q=original-(i<16?cut[0].xyz:cut[2].xyz);
+   vec3 halfCut=max(vec3(.001),opening[2*i+1].xyz);
+   vec3 q=original-opening[2*i].xyz;
    vec3 u=q/halfCut;
    float d=length(u)-1.;
+   nearHole=min(nearHole,d*min(halfCut.x,min(halfCut.y,halfCut.z)));
    if(d<.64){
     // Smooth 3-D noise follows the skin through every seam and every
     // shadow view. Small curled slivers replace square clip-cell edges.
@@ -279,6 +282,10 @@ static constexpr char fsrc[]=
 #include "cabin_finish.inc"
 R"AIR(
 layout(location=50) uniform uint panePass;
+// Bullet marks: round the fuselage and along it, on the skin and on what is inside.
+layout(binding=17) uniform sampler2D dentMap;
+layout(location=52) uniform uint dentMode;
+float dentAt(vec2 at,bool inner,float r){vec4 t=textureLod(dentMap,at,0.);vec2 s=inner?t.zw:t.xy;return s.x*(1.-smoothstep(.09,.17,abs(s.y*5.-r)));}
 in vec3 at;
 in vec3 normal;
 in vec3 albedo;
@@ -320,6 +327,8 @@ void main(){
  // Round the cockpit the skin itself is open behind its glass, so there it
  // stays: the frames seen from inside are the frames seen from outside.
  bool within=pose[23][3].w>0.&&material==1u&&original.z<pose[23][3].z;
+ // And round a hole, or the torn frames would hang from nothing.
+ if(material==1u&&nearHole<.75&&surface!=3u)within=true;
  if((material==1u||material==7u)&&pose[23][3].w>0.&&!within)discard;
  vec3 t=eye-at;
  float d=max(.001,length(t));
@@ -424,6 +433,23 @@ void main(){
   // and a small row of backlit status indicators.
   glow+=base*.58;
  }
+ if(dentMode==1u){
+  bool inner=material==2u||behind;float r=length(p.xy);
+  vec2 uv=vec2(atan(p.y,p.x)/6.2831853+.5,p.z/(pose[21][3].z*1.04)+.5),ux=dFdx(uv),uy=dFdy(uv);ux.x-=round(ux.x);uy.x-=round(uy.x);
+  float fine=1.-smoothstep(.012,.05,length(fwidth(p))),h=dentAt(uv,inner,r);
+  if(fine>0.){
+   // How it slopes round the body and along it, taken over a texel each way so that it is smooth.
+   vec2 e=vec2(1./1024.,1./4096.);vec2 rise=.5*vec2(dentAt(uv+vec2(e.x,0.),inner,r)-dentAt(uv-vec2(e.x,0.),inner,r),dentAt(uv+vec2(0.,e.y),inner,r)-dentAt(uv-vec2(0.,e.y),inner,r))/e;
+   vec3 px=dFdx(at),py=dFdy(at),r1=cross(py,n),r2=cross(n,px);float det=dot(px,r1);
+   vec3 slope=-sign(det)*(dot(rise,ux)*r1+dot(rise,uy)*r2)*.024*(surface==3u?0.:fine);
+   // Next to a torn edge the neighbouring pixels may not be there to measure from.
+   vec3 bent=normalize(abs(det)*n-slope);if(abs(det)>1e-12&&dot(bent,bent)>.9&&dot(bent,bent)<1.1)n=bent;
+  }
+  ao*=1.-.42*h;
+  if(surface==3u){float frost=smoothstep(.12,.75,h);base=mix(base,vec3(.52,.57,.60),.7*frost);metal*=1.-frost;clearcoat*=1.-frost;rough=mix(rough,.85,frost);}
+  else if(!inner){float bare=smoothstep(.58,.92,h);base=mix(base,vec3(.40,.41,.42),.75*bare);metal=mix(metal,.7,bare);rough=mix(rough,.5,h);}
+  else base*=1.-.38*smoothstep(.2,.95,h);
+ }
  float lip=1.-rim;
  base=mix(base,vec3(.045,.032,.025)+vec3(.21,.22,.23)*smoothstep(.58,.96,lip),lip);
  if(tornMode==2u&&behind){
@@ -472,7 +498,7 @@ void main(){
 struct Transform {V x;float damage;V y;float b;V z;float c;V p;float show;};
 static_assert(sizeof(Transform)==64);
 Transform matrices[43];
-static_assert(skinSlots07==32);
+static_assert(skinSlots07==96);static float openings[skinSlots07*8];static U openingsAt,dented;
 static U shade,depth,palette;
 #include "airframe06.inc"
 #include "thing_kit.inc"
@@ -487,8 +513,9 @@ static void renderSingle(bool shadow){
  auto&m=fleet[pending];
  {
   BindBuffer(UBO,palette);BufferData(UBO,sizeof matrices,matrices,STREAM);BindBufferBase(UBO,2,palette);
+  if(!openingsAt)GenBuffers(1,&openingsAt);BindBuffer(UBO,openingsAt);BufferData(UBO,sizeof openings,openings,STREAM);BindBufferBase(UBO,3,openingsAt);BindBuffer(UBO,palette);
  }
- UseProgram(shadow?depth:shade);BindVertexArray(m.vao);Disable(CULL);if(mapMode)Uniform1ui(51,tornHull);
+ UseProgram(shadow?depth:shade);BindVertexArray(m.vao);Disable(CULL);if(mapMode)Uniform1ui(51,tornHull);if(mapMode&&!shadow)Uniform1ui(52,dented);
  if(nslices){Enable(0x3000);Enable(0x3001);} // GL_CLIP_DISTANCE0, 1
  auto* group=m.spec.sections;
  auto submit=[](U first,U n){if(n)DrawElementsInstanced(TRIS,n,UINT32,(const void*)(size_t(first)*4),1);};
@@ -498,13 +525,17 @@ static void renderSingle(bool shadow){
  bool close=nslices||panelView||len(matrices[0].p-::camera.eye)<165;
  if(close)AirFit::submit(kit,kit.all,m);
  U interior=m.spec.indices-group[3];auto& chair=chairs[pending];
- if(!shadow&&cabinView&&(!panelView||backView)){
+ // The cabin, but for the seats that have come loose.
+ auto rooms=[&]{
   U first=0;
   for(int i=0;i<nFittings;i++){if(i&&onScreen[i].item==onScreen[i-1].item)continue;
    U start=chair.first[onScreen[i].item];
    submit(interior+first,start-first);first=start+chair.indices;
   }
   submit(interior+first,group[3]-first);
+ };
+ if(!shadow&&cabinView&&(!panelView||backView)){
+  rooms();
   int start=kit.interior.start;
   for(int i=0;i<nFittings;i++){if(i&&onScreen[i].item==onScreen[i-1].item)continue;
    auto range=kit.seat[onScreen[i].item];AirFit::submit(kit,{start,range.start-start},m);
@@ -518,6 +549,7 @@ static void renderSingle(bool shadow){
    BufferData(UBO,sizeof s.pose,s.pose,STREAM);
    BindBuffer(ELEMENTS,m.trim[s.side]);submit(0,m.faces[s.side]);
    if(s.side)AirFit::submit(kit,kit.wing[s.side-1],m);
+   else if(mapMode&&!shadow&&cabinView){BindBuffer(ELEMENTS,m.index);rooms();} // its seats and lining went with it
   }
   BindBuffer(ELEMENTS,m.index);Disable(0x3000);Disable(0x3001);
   if(panelView)BufferData(UBO,sizeof matrices,matrices,STREAM);
@@ -544,6 +576,7 @@ static void renderSingle(bool shadow){
   DepthMask(1);Disable(BLEND);Uniform1ui(50,0);
  }
  if(tornHull){UseProgram(shadow?depth:shade);Uniform1ui(51,0);tornHull=0;}
+ if(dented&&!shadow){UseProgram(shade);Uniform1ui(52,0);dented=0;}
  
  Enable(CULL);BindVertexArray(boxVao);
  if(!shadow){BindBufferBase(UBO,2,0);pending=-1;}
@@ -580,7 +613,7 @@ bool init(){
   for(int i=0;i<3;i++)VertexAttribDivisor(i,0);
   GenBuffers(1,&m.index);BindBuffer(ELEMENTS,m.index);BufferData(ELEMENTS,s.indices*4,data+s.vertices*32,0x88e4);
   makeEnvelope(m,int(&m-fleet),data);
-  mapSurfaces(m,int(&m-fleet),data);if(mapMode){CabinRush::measure(m,int(&m-fleet),data);HullSkin::keep(m,int(&m-fleet),data);}
+  mapSurfaces(m,int(&m-fleet),data);if(mapMode){CabinRush::measure(m,int(&m-fleet),data);HullSkin::keep(m,int(&m-fleet),data);PlaneDents::keep(m,int(&m-fleet),data);}
   mapSeats(m,int(&m-fleet),data);
   AirFit::build(m,int(&m-fleet),data);
   dealloc(data);tris+=s.indices/3;
@@ -592,7 +625,7 @@ bool init(){
  return true;
 }
 void schedule(const State& a){
- pending=a.model;panelView=cabinView=deckView=backView=false;nslices=0;tornHull=mapMode?HullSkin::hull(a):0;
+ pending=a.model;panelView=cabinView=deckView=backView=false;nslices=0;tornHull=mapMode?HullSkin::hull(a):0;dented=PlaneDents::show(a);
  matrices[23]={};
  matrices[20]={};
  matrices[20].x={1,Systems::intensity(a,4),Systems::intensity(a,5)};
@@ -615,9 +648,7 @@ void schedule(const State& a){
  matrices[22].z=a.wings[0].scar;matrices[22].c=a.wings[0].depth;
  matrices[22].p=a.wings[1].scar;matrices[22].show=a.wings[1].depth;
  for(int i=0;i<a.tears;i++){
-  auto& t=matrices[24+i%16];
-  if(i<16){t.x=a.hole[i].p;t.y=a.hole[i].h;}
-  else {t.z=a.hole[i].p;t.p=a.hole[i].h;}
+  const auto& h=a.hole[i];const float w[8]={h.p.x,h.p.y,h.p.z,0,h.h.x,h.h.y,h.h.z,0};memcpy(openings+8*i,w,sizeof w);
  }
  auto& m=fleet[a.model];
  for(U k=0;k<m.spec.joints;k++){
@@ -703,7 +734,7 @@ static void queueBody(){
  schedule(a);
  auto& spec=fleet[a.model].spec;
  panelView=a.pilot&&a.cockpit&&len(camera.eye-a.p-a.orient().rotate(spec.eye))<.15f;
- cabinView=(a.crashed||currentAir().walkers[0].inside||currentAir().walkers[1].inside||a.tears||a.swing>0)&&len(d)<length(a.model)+65.f;
+ cabinView=(a.crashed||currentAir().walkers[0].inside||currentAir().walkers[1].inside||a.tears||a.swing>0)&&awayFrom(a,camera.eye)<length(a.model)+65.f;
  deckView=len(camera.eye-a.p-a.orient().rotate(spec.eye))<62;if(deckView)matrices[23].c=1;
  if(panelView){backView=dot(camera.dir,a.orient().z)>-.55f;cabinView=backView;}
  if(cabinView&&!panelView){
@@ -715,6 +746,12 @@ static void queueBody(){
    matrices[23].show=1;
   if(inDeck(a.model,eye))matrices[23].show=1;
   matrices[23].p.z=frameEnd(a.model);
+  // The same for somebody in the part that came off.
+  if(a.snapped&&nslices)for(int k=0;k<(a.piece[aftBay].away?2:1);k++){
+   const int part=k?aftBay:1;const auto& b=a.piece[part];if(!b.away)continue;float lo,hi;reachOf(a,part,lo,hi);
+   const V at=b.orient().inverse(camera.eye-b.p)+b.pivot;auto& m=slices[k].pose[23];m.p.z=matrices[23].p.z;
+   if(at.x*at.x+at.y*at.y<c.half*c.half*1.1f&&at.z>lo-.1f&&at.z<hi+.1f){m.show=1;if(!pieceNow&&eye.z>=a.seam)matrices[23].show=0;}
+  }
  }
  // What the screens in the cockpit read.
  {float heading=a.yaw*57.29578f;heading-=360.f*fl(heading/360.f);auto& m=matrices[23];m.y={a.pitch,a.bank,heading};m.b=a.throttle;m.z={3.6f*len(a.v),a.p.y-spec.height,a.gear};}
@@ -825,7 +862,7 @@ void leave(){
  Bind use(forSeat(0));
  State& a=currentAir();if(!active())return;
  if(a.walkers[0].inside){
-  V eye=leaveSeat(0);
+  InPiece in(a,pieceOf(a,0));V eye=leaveSeat(0);
   // An explicit exit from a settled wreck should not leave a world
   // walker inside the solid fuselage probes. Prefer the nearer side.
   if(a.crashed&&len(a.v)<4.f){
@@ -908,7 +945,7 @@ static Aftermath aftermath[2];
 Camera view(int who){
  Bind body(forSeat(who));
  if(currentAir().walkers[who].inside){
-  Camera c=cabinCamera(who);if(!replay)c=Gait::lens(c,who,false);
+  InPiece in(currentAir(),pieceOf(currentAir(),who));Camera c=cabinCamera(who);if(!replay)c=Gait::lens(c,who,false);
   if(!third06[who])return c;
   auto& a=currentAir();auto& s=a.walkers[who];auto deck=cabinAt07(a.model,s.local);
   if(s.outside)return walkView06(c,who,2.1f);
@@ -916,8 +953,8 @@ Camera view(int who){
   V d=norm(-c.dir+c.right*.127f+c.up*.064f);
   V v=a.orient().inverse(d),p=localEyes(s);float last=0;
   if(stanceUp(a,who).y<.97f||inFore(a.model,s.local)){
-   auto shell=cabin[a.model];
-   for(float t=.05f;t<2.35f;t+=.05f){V next=p+v*t;if(next.x*next.x+next.y*next.y>(shell.half-.14f)*(shell.half-.14f)||next.y<shell.floor+.14f||next.y>(a.model==7?2.98f:shell.floor+shell.ceiling)-.12f||next.z<(fore[a.model].n?deckFront(a.model)+.2f:shell.z0+.2f)||next.z>cabinEnd[a.model]-.12f||(a.model==7&&!inFore(7,next)&&ab(next.y-.29f)<.24f)||inWay(a.model,next,.13f))break;last=t;}
+   auto shell=cabin[a.model];float lo,hi;reachOf(a,pieceNow,lo,hi);
+   for(float t=.05f;t<2.35f;t+=.05f){V next=p+v*t;if(next.x*next.x+next.y*next.y>(shell.half-.14f)*(shell.half-.14f)||next.y<shell.floor+.14f||next.y>(a.model==7?2.98f:shell.floor+shell.ceiling)-.12f||next.z<(fore[a.model].n?deckFront(a.model)+.2f:shell.z0+.2f)||next.z>cabinEnd[a.model]-.12f||(pieceNow&&(next.z<lo+.1f||next.z>hi-.1f))||(a.model==7&&!inFore(7,next)&&ab(next.y-.29f)<.24f)||inWay(a.model,next,.13f))break;last=t;}
    if(last>.6f)c.eye+=d*last;
    return c;
   }
@@ -951,14 +988,15 @@ Camera view(int who){
  float range=mx(length(a.model)*.96f,span(a.model)*(split?1.59f:.99f))+4;
  V n;
  if(wrecked){
-  const float usual=range;float open=range;ray(centre,behind,open,n);float want=open;
+  // Closer than in flight: it glides in once the aircraft is down.
+  const float usual=range,close=range*.70f;float open=close;ray(centre,behind,open,n);float want=open;
   // In among rooms: go back through wall after wall until there is open air.
   float over=40;const bool roofed=ray(centre,{0,1,0},over,n)&&over<39;
   if(roofed||len(a.p-after.entry)>1){
    float last=0,at=0;for(int k=0;k<40&&at<130;k++){float far=15;if(!ray(centre+behind*at,behind,far,n)||far>=15)break;last=at+far;at=last+.45f;}
-   if(roofed&&last>0)want=mx(usual,last+7);
+   if(roofed&&last>0)want=mx(close,last+4.5f);
    // Never further in than where it went in, seen along the way it came.
-   const float back=dot(after.entry-centre,behind);if(back>.6f*len(after.entry-centre))want=mx(want,back+.45f*l+mx(9.f,24-.45f*l));
+   const float back=dot(after.entry-centre,behind);if(back>.6f*len(after.entry-centre))want=mx(want,back+.28f*l+mx(5.f,14-.28f*l));
   }
   if(!after.on){after.on=true;after.range=mx(usual,want);after.tick=simTick;}
   for(int k=0;after.tick<simTick&&k<30;++after.tick,++k)after.range+=(want-after.range)*(want>after.range?.16f:.045f);
@@ -1096,12 +1134,13 @@ static void noteRest(const State& a,int i){
 static bool lying(){return U(steppingPlane)<U(mostPlanes)&&naps[steppingPlane].ticks>=40&&!looks(steppingPlane);}
 // Nothing about it needs doing at all.
 static bool asleep(const State& a,int i){return naps[i].ticks>=40&&!a.pilot&&!a.walkers[0].inside&&!a.walkers[1].inside&&parts(a)&&stirless(a)&&!looks(i);}
+namespace SolidHull {static void step(State&);}
 static void bodyStep(float dt){
  State& a=currentAir();if(!a.exists)return;
  auto& m=fleet[a.model];auto& s=m.spec;
  ++a.age;doorTick(a,dt);
  Systems::advance(a,dt);
- a.cutCount=0;
+ a.cutCount=0;SolidHull::step(a);
  // A wreck that has come to rest is only felt for now and then, in case what
  // it lies on has gone. Whoever is inside can still walk about.
  if(lying()){

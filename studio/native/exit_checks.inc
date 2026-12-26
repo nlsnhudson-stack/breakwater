@@ -38,7 +38,7 @@ static void mapExit(){
  {
   static H f_;user.mode=0;clearWorld();visitStreet();consume();Flight::reset();book.retired[1].door=1;book.retired[1].swing=1;const int n=book.count;const V p1=book.retired[1].p;const float yaw=book.retired[2].yaw;const int model=book.retired[n-1].model;
   for(int old=0;old<3;old++){ // 1 before the doors, 2 before there was room for more than ten loose seats
-   auto put_=[&](const State& j){constexpr int from=__builtin_offsetof(State,looseCount);const int end=old==2?sizeof(State):__builtin_offsetof(State,door);bool ok=put(f_,&j,__builtin_offsetof(State,fittings));for(int i=0;i<10;i++)ok=ok&&put(f_,&j.fittings[i],__builtin_offsetof(Fitting,part));return ok&&put(f_,(const B*)&j+from,end-from);};const char* file="exit-check.tmp";H f=openf(file,true);f_=f;bool ok=valid(f);
+   auto put_=[&](const State& j){constexpr int from=__builtin_offsetof(State,looseCount);const int end=old==2?sizeof(State):__builtin_offsetof(State,door);bool ok=put(f_,&j,holes32)&&put(f_,&j.walkers,__builtin_offsetof(State,fittings)-pastHoles);for(int i=0;i<10;i++)ok=ok&&put(f_,&j.fittings[i],__builtin_offsetof(Fitting,part));return ok&&put(f_,(const B*)&j+from,end-from);};const char* file="exit-check.tmp";H f=openf(file,true);f_=f;bool ok=valid(f);
    if(!old)ok=ok&&writeState(f);
    else{
     ok=ok&&put(f,old==2?&beforeSeats:&beforeDoors,4)&&put_(plane)&&put_(second);for(auto& j:Airline::live.jets)ok=ok&&put_(j);

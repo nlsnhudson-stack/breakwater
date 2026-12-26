@@ -28,7 +28,7 @@ void remember(){savedBook=book;snapshot=plane;savedSecond=second;Airline::saved=
 void restore(){book=savedBook;plane=snapshot;second=savedSecond;Airline::live=Airline::saved;contacts=savedContacts;Apron::blocked=contacts.blocked;}
 // Start of an aircraft payload was previously the finite float plane.p.x.
 // A quiet NaN tag cannot be the start of a valid old payload.
-static constexpr U aircraftPayload=0x7fc24113u,beforeSeats=0x7fc24112u,beforeDoors=0x7fc24111u;
+static constexpr U aircraftPayload=0x7fc24114u,beforeHoles=0x7fc24113u,beforeSeats=0x7fc24112u,beforeDoors=0x7fc24111u;
 bool writeState(H f){
  contacts.blocked=Apron::blocked;
  return put(f,&aircraftPayload,sizeof aircraftPayload)&&put(f,&plane,sizeof plane)&&put(f,&second,sizeof second)&&put(f,&Airline::live,sizeof Airline::live)&&put(f,&contacts,sizeof contacts)&&put(f,&book,sizeof book);
@@ -67,9 +67,14 @@ static bool tenSeats(H f,State& a,int end){
  struct {Debris body;U item;} old[10];if(!get(f,old,sizeof old))return false;for(int i=0;i<10;i++){a.fittings[i].body=old[i].body;a.fittings[i].item=old[i].item;}
  constexpr int from=__builtin_offsetof(State,looseCount);return get(f,(B*)&a+from,end-from);
 }
-static bool fewSeats(H f,State& a){a={};return get(f,&a,__builtin_offsetof(State,fittings))&&tenSeats(f,a,sizeof(State));}
+// And there was room for only thirty two holes.
+constexpr int holes32=__builtin_offsetof(State,hole)+32*sizeof(Tear),pastHoles=__builtin_offsetof(State,walkers);
+static_assert(pastHoles==__builtin_offsetof(State,hole)+sizeof(State::hole));
+static bool oldHead(H f,State& a,int end){return get(f,&a,holes32)&&get(f,(B*)&a+pastHoles,end-pastHoles);}
+static bool fewHoles(H f,State& a){a={};return oldHead(f,a,sizeof(State));}
+static bool fewSeats(H f,State& a){a={};return oldHead(f,a,__builtin_offsetof(State,fittings))&&tenSeats(f,a,sizeof(State));}
 // The same, before the aircraft had doors.
-static bool doorless(H f,State& a){a={};return get(f,&a,__builtin_offsetof(State,fittings))&&tenSeats(f,a,__builtin_offsetof(State,door));}
+static bool doorless(H f,State& a){a={};return oldHead(f,a,__builtin_offsetof(State,fittings))&&tenSeats(f,a,__builtin_offsetof(State,door));}
 // Before the extra fracture slots, every airframe stored ten Debris
 // entries. The oldest records also had only ten cabin tears.
 static bool legacyPlane07(H f,State& a,bool legacy,const U* first=nullptr){
@@ -77,16 +82,16 @@ static bool legacyPlane07(H f,State& a,bool legacy,const U* first=nullptr){
  constexpr int head=__builtin_offsetof(State,piece)+oldPieces*sizeof(Debris);
  constexpr int spar=__builtin_offsetof(State,spar);
  constexpr int tail=__builtin_offsetof(State,walkers);
- int end=legacy?__builtin_offsetof(State,hole)+10*sizeof(Tear):tail;
+ int end=legacy?__builtin_offsetof(State,hole)+10*sizeof(Tear):holes32;
  if(first)memcpy(&a,first,sizeof(U));
  int used=first?sizeof(U):0;
  return get(f,(B*)&a+used,head-used)&&get(f,&a.spar,end-spar)&&get(f,&a.walkers,__builtin_offsetof(State,fittings)-tail)&&tenSeats(f,a,__builtin_offsetof(State,door))&&
-        U(a.tears)<=U(legacy?10:skinSlots07);
+        U(a.tears)<=U(legacy?10:32);
 }
 bool readState(H f,bool legacy){
  U first;if(!get(f,&first,sizeof first))return false;
- if(!legacy&&(first==beforeDoors||first==beforeSeats)){
-  auto one=[&](State& a){return first==beforeSeats?fewSeats(f,a):doorless(f,a);};
+ if(!legacy&&(first==beforeDoors||first==beforeSeats||first==beforeHoles)){
+  auto one=[&](State& a){return first==beforeHoles?fewHoles(f,a):first==beforeSeats?fewSeats(f,a):doorless(f,a);};
   if(!one(snapshot)||!one(savedSecond))return false;
   for(auto& a:Airline::saved.jets)if(!one(a))return false;
   if(!get(f,&Airline::saved.route,sizeof(Airline::Fleet)-__builtin_offsetof(Airline::Fleet,route))||
@@ -218,6 +223,8 @@ int findTraffic(){
  return best;
 }
 #include "hull_pieces.inc"
+#include "plane_dents.inc"
+#include "solid_hull.inc"
 #include "flight_harm.inc"
 #include "wing_life.inc"
 constexpr U liveries[]={0xffac2e,0x08c9da,0xea2822,0x55b6bd,0x8c49c6,0x62ad52};

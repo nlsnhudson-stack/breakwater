@@ -118,7 +118,10 @@ static bool mergeHoles(State& a){
  p={(lo+hi)*.5f,(hi-lo)*.56f};for(int k=r;k+1<a.tears;k++)a.hole[k]=a.hole[k+1];a.hole[--a.tears]={};return true;
 }
 static void wound(V centre,V half){
- auto& a=currentAir();if(mapMode&&a.tears>=(scheduled07(a)?serviceSlots07:skinSlots07))mergeHoles(a);if(a.tears>=skinSlots07||(a.tears>=serviceSlots07&&scheduled07(a)))return;
+ auto& a=currentAir();
+ // Nothing is left there to make a hole in.
+ if(mapMode)for(int i=0;i<a.tears;i++){const auto& h=a.hole[i];const V o=Phys::mag(centre-h.p);const V u{(o.x+half.x)/mx(.001f,h.h.x),(o.y+half.y)/mx(.001f,h.h.y),(o.z+half.z)/mx(.001f,h.h.z)};if(dot(u,u)<1)return;}
+if(mapMode&&a.tears>=(scheduled07(a)?serviceSlots07:skinSlots07))mergeHoles(a);if(a.tears>=skinSlots07||(a.tears>=serviceSlots07&&scheduled07(a)))return;
  a.hole[a.tears++]={centre,half};a.nextShear=a.age+2;if(half.y>.3f)blastSeats(a,centre,half);
 }
 static void tear(int k,const Contact& h,V incoming){
@@ -167,7 +170,7 @@ static void strain(float dt){
   target+=Systems::turnBend(a,k);
   flex.rate+=(target-flex.bend)*(spring*dt);
   flex.rate=flex.rate/(1+dt*(s.due?5.6f:mapMode?wingDamping(a):13.f));
-  flex.bend=limit(flex.bend+flex.rate*dt,span(a.model)*.111f);
+  flex.bend=limit(flex.bend+flex.rate*dt,span(a.model)*(mapMode?.045f:.111f));
   flex.bend.x=clamp(flex.bend.x,-.32f,.32f);
   if(dot(flex.rate,flex.rate)+dot(flex.bend-target,flex.bend-target)<1.e-8f){
    flex.bend=target;flex.rate={};

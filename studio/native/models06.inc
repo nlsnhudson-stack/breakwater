@@ -69,7 +69,7 @@ static void draw(Camera cam,int viewer,bool shadow){
   bool seated=false;
   V up={0,1,0},f=forward(u.yaw),foot=u.eye-up*1.68f,eye=u.eye;float scale=1;
   if(a){
-   Flight::Bind use(*a);auto q=a->orient();auto& s=a->walkers[i];
+   Flight::Bind use(*a);Flight::InPiece in(*a,Flight::pieceOf(*a,i));auto q=a->orient();auto& s=a->walkers[i];
    if(s.inside){
     {const auto h=Flight::headOf(*a,s,0);up=h.y;f=-h.z;}foot=a->p+q.rotate(s.local);
     eye=a->p+q.rotate(Flight::localEyes(s));scale=Flight::cabin[a->model].eyes/1.68f;

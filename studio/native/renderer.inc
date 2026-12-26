@@ -32,7 +32,7 @@ namespace GPU {
  X(void,FramebufferTextureLayer,(U,U,U,int,int)) X(void,FramebufferTexture2D,(U,U,U,U,int)) X(void,DrawBuffer,(U)) X(void,DrawBuffers,(int,const U*)) X(void,ReadBuffer,(U)) \
  X(void,GenerateMipmap,(U)) X(void,GenTextures,(int,U*)) X(void,BindTexture,(U,U)) X(void,ActiveTexture,(U)) \
  X(void,TexParameteri,(U,U,int)) X(void,TexImage2D,(U,int,int,int,int,int,U,U,const void*)) \
- X(void,TexImage3D,(U,int,int,int,int,int,int,U,U,const void*)) X(void,TexSubImage3D,(U,int,int,int,int,int,int,int,U,U,const void*)) \
+ X(void,TexSubImage2D,(U,int,int,int,int,int,U,U,const void*)) X(void,TexImage3D,(U,int,int,int,int,int,int,U,U,const void*)) X(void,TexSubImage3D,(U,int,int,int,int,int,int,int,U,U,const void*)) \
  X(U,CreateShader,(U)) X(void,ShaderSource,(U,int,const char*const*,const int*)) \
  X(void,CompileShader,(U)) X(void,GetShaderiv,(U,U,int*)) X(void,GetShaderInfoLog,(U,int,int*,char*)) \
  X(void,DeleteShader,(U)) X(U,CreateProgram,()) X(void,AttachShader,(U,U)) X(void,LinkProgram,(U)) \

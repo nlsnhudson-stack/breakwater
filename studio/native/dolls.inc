@@ -192,7 +192,9 @@ static void run(Doll& d){
  if(d.swift>0&&!d.held)d.swift=landed?0:d.swift*.985f;d.age+=dt;d.air=landed||deep>0?0:d.air+dt;d.knock=mx(d.knock,hard);// Still is when nothing has got anywhere for half a second, whatever it is trembling with.
  bool gone=!landed;for(U i=0;i<limbs&&!gone;i++)gone=len(d.at[i]-d.lay[i])>.028f+.022f*mx(0,mn(5,d.age-4));if(gone){d.quiet=0;for(U i=0;i<limbs;i++)d.lay[i]=d.at[i];}else d.quiet=B(mn(250,d.quiet+1));(void)quick;
  if(d.quiet>27&&!d.held&&!deep){d.asleep=true;for(U i=0;i<limbs;i++){d.v[i]=d.w[i]={};d.was[i]=d.p[i];d.wasQ[i]=d.q[i];}}
- d.jammed=gapWorst>.05f?d.jammed+1:0;if(d.freeFor>0)--d.freeFor;if(d.owner&&(bendWorst>.18f||gapWorst>.05f||deepWorst>.16f)&&d.freeFor<=0){const int j=b.joint[bent].b;d.slack_=1<<j;for(auto& k:b.joint)if(k.a==j)d.slack_|=1<<k.b;if(bendWorst<.1f)d.slack_=0x7f8;d.freeFor=9;}
+ d.jammed=gapWorst>.05f?d.jammed+1:0;if(d.freeFor>0)--d.freeFor;const int caught=b.joint[bent].b;const bool also=bendWorst>.12f&&d.freeFor>0&&!(d.slack_>>caught&1); // one more has caught while the first slips past
+ if(d.owner&&bendWorst>.12f&&d.freeFor>0&&d.freeFor<8&&(d.slack_>>caught&1)){d.slack_|=1<<b.joint[bent].a;if(d.freeFor<6)d.freeFor=6;} // and what it hangs from, if that is what is caught
+ if(d.owner&&(also||((bendWorst>.18f||gapWorst>.05f||deepWorst>.16f)&&d.freeFor<=0))){d.slack_=(also?d.slack_:0)|1<<caught;for(auto& k:b.joint)if(k.a==caught)d.slack_|=1<<k.b;if(bendWorst<.1f)d.slack_=0x7f8;d.freeFor=12;}
  d.jam=d.held&&(gapWorst>.05f||bendWorst>.2f||deepWorst>.12f)?d.jam+1:d.jam>0?d.jam-1:0;
  if(isTest){if(gapWorst>worstGap)worstGap=gapWorst;if(bendWorst>worstBend){worstBend=bendWorst;bentAt=bent;}if(deepWorst>worstDeep)worstDeep=deepWorst;
   // A knock may give for a few frames. What anyone would see is what stays.

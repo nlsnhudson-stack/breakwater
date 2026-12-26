@@ -18,7 +18,7 @@ static V localEyes(const Seat& s){
  auto& a=currentAir();return s.local+stanceUp(a,&s==&a.walkers[1])*(cabin[a.model].eyes*stature(s)*(standing07[&s==&a.walkers[1]].tall>0?1.f:1-.42f*Gait::body[&s==&a.walkers[1]].low)+standing07[&s==&a.walkers[1]].ease);
 }
 static Camera cabinCamera(int who){
- auto& a=currentAir();auto& s=currentAir().walkers[who];
+ auto& a=currentAir();auto& s=currentAir().walkers[who];InPiece in(a,pieceOf(a,who));
  auto q=a.orient(),head=headOf(a,s,s.pitch);
  return {a.p+q.rotate(localEyes(s)),-head.z,head.x,head.y,.67f,(split?W/2:W)/float(Ht)};
 }
@@ -26,7 +26,7 @@ Camera camera(int who){return cabinCamera(who==1?1:0);}
 bool enter(int who,bool teleport){
  auto& a=currentAir();if(U(who)>1||!a.exists)return false;
  auto& c=cabin[a.model];auto& s=currentAir().walkers[who];
- if(s.inside&&!teleport)return true;
+ if(s.inside&&!teleport)return true;berth[who]={};
  float near=a.model==7?7.15f:who?entryZ[a.model]:(c.z0+.88f);
  bool upper=a.model==7&&teleport&&a.walkers[1-who].inside&&!a.walkers[1-who].outside&&a.walkers[1-who].local.y>=.3f;
  float deckY=upper?.4f:c.floor;
@@ -64,6 +64,7 @@ bool enter(int who,bool teleport){
 V leaveSeat(int who){
  auto& a=currentAir();auto& s=currentAir().walkers[who==1?1:0];
  if(!s.inside)return s.exit;
+ InPiece in(a,pieceOf(a,who));
  auto q=a.orient();auto cam=cabinCamera(who==1?1:0);
  s.exit=cam.eye;s.exitVelocity=a.v+q.rotate(s.v)+cross(a.omega,q.rotate(s.local));
  s.inside=s.jump=s.cut=0;
@@ -77,6 +78,7 @@ V leaveSeat(int who){
 }
 bool pilot(int who){
  auto& a=currentAir();if(!a.exists||U(who)>1)return false;
+ if(a.walkers[who].inside&&pieceOf(a,who)){notice("The cockpit went the other way");return false;}
  if(a.pilot&&a.pilot!=who+1&&!enter(a.pilot-1))return false;
  currentAir().walkers[who]={};a.pilot=who+1;
  a.viewYaw=a.viewPitch=a.pitchStick=a.bankStick=a.rudder=a.thrust=0;a.braking=0;
@@ -150,7 +152,7 @@ static void moveSeat(int who,float dt){
  const auto facing=headOf(a,s,0);V wish=limit(facing.x*s.side-facing.z*s.fwd,1)*Gait::pace(who,s.fast!=0);
  V up=stanceUp(a,who);auto& gait=Gait::body[who];gait.down=Gait::wants(who);gait.fresh=false;gait.slide=0;
  Gait::feel(who,dt,s.support?__builtin_sqrtf(s.v.x*s.v.x+s.v.z*s.v.z):0,s.side,s.support!=0);
- if(!s.outside&&(up.y<.97f||inFore(a.model,s.local))){moveTilted(who,wish,dt);return;}
+ if(!s.outside&&(up.y<.97f||pieceNow||(a.snapped&&a.crashed&&(len(a.v)>2.5f||hands[who].on))||inFore(a.model,s.local))){moveTilted(who,wish,dt);return;}
  standing07[who]={};lastUp07[who]=up;
  {V flat=q.inverse(wish);flat.y=0;float size=len(flat);wish=size>.001f?flat*(len(wish)/size):V{};}
  // Stay in the moving frame, including during throttle changes, trim
@@ -346,5 +348,5 @@ static void moveSeat(int who,float dt){
 }
 static void seatTick(float dt){
  cabinKitStep06(currentAir());
- for(int i=0;i<2;i++)if(currentAir().walkers[i].inside)moveSeat(i,dt);
+ for(int i=0;i<2;i++)if(currentAir().walkers[i].inside){auto& a=currentAir();takeSides(a,i);InPiece in(a,pieceOf(a,i));moveSeat(i,dt);}
 }

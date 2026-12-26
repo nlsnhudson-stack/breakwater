@@ -22,9 +22,11 @@ static bool read(const Tear& t,Mark& m){
  m={t.p,id/11,id%11,t.h.z};
  return -t.h.x==float(id+1)&&t.h.y==int(t.h.y)&&kits[m.kind].n>0&&(t.h.y>=0||m.kind==7);
 }
-static int room(const State& a){
- Mark m;
- for(int i=skinSlots07-1;i>=a.tears;--i)if(!read(a.hole[i],m))return i;
+static int room(State& a){
+ Mark m;const int all=mapMode&&scheduled07(a)?serviceSlots07:skinSlots07;
+ for(int i=all-1;i>=a.tears;--i)if(!read(a.hole[i],m))return i;
+ // There is always room for one more: the two that lie closest become one.
+ if(mapMode&&a.tears>8&&mergeHoles(a))return a.tears;
  return -1;
 }
 // Reclaim a slot only when the union is still exactly one box. No
@@ -49,7 +51,7 @@ static V normal(int face){
  return face<2?V{sign,0,0}:face<4?V{0,sign,0}:V{0,0,sign};
 }
 static bool attached(const State& a,const Mark& m){
- if(m.face<6)return !(a.snapped&&m.p.z>=a.seam);
+ if(m.face<6)return true;
  int k=m.face-5;
  return !a.piece[k].away&&(!wing(k)||ab(m.p.x)<a.spar[k].reach);
 }
@@ -80,7 +82,7 @@ static bool aim(const State& a,V eye,V d,Mark& out,float& best){
   float t=(Phys::axis(j&1?high:low,k)-Phys::axis(eye,k))/v;
   V p=eye+d*t;
   if(t<.005f||t>=best||!Phys::together(p-(low+high)*.5f,(high-low)*.5f+V{.02f,.02f,.02f}))continue;
-  if((a.snapped&&p.z>=a.seam)||(cutOut(a,{p,0,0})&&!rim(a,p,j,out.kind)))continue;
+  if(elsewhere(a,p.z)||(cutOut(a,{p,0,0})&&!rim(a,p,j,out.kind)))continue;
   face=j;out.p=p;best=t;
  }
  };
@@ -89,7 +91,7 @@ static bool aim(const State& a,V eye,V d,Mark& out,float& best){
  const auto& front=fore[a.model];const bool ahead=front.n&&inDeck(a.model,eye);
  if(front.n){
   for(int i=0;i<front.n;i++){auto& b=front.box[i];V n;float t=best;if(!rayBox(eye,d,(b.lo+b.hi)*.5f,(b.hi-b.lo)*.5f,t,n)||t<.05f)continue;const V p=eye+d*t;
-   if(ab(p.x)>c.half*1.05f||(a.snapped&&p.z>=a.seam)||cutOut(a,{p,0,0}))continue;face=n.x<-.5f?1:n.x>.5f?0:n.y<-.5f?3:n.y>.5f?2:n.z<-.5f?5:4;out.p=p;best=t;}
+   if(ab(p.x)>c.half*1.05f||elsewhere(a,p.z)||cutOut(a,{p,0,0}))continue;face=n.x<-.5f?1:n.x>.5f?0:n.y<-.5f?3:n.y>.5f?2:n.z<-.5f?5:4;out.p=p;best=t;}
   if(ahead||eye.z<c.z0+9){
    const int was=face;const float far=best,glass=model.spec.eye.y-.28f,w=mn(c.half,mx(.5f,CabinRush::skin(a.model,model.spec.eye.z,0)-.12f));const V at=out.p;
    shell({-w,front.floor,deckFront(a.model)-.1f},{w,front.floor+2.05f,c.z0},5);
@@ -163,7 +165,7 @@ static void hitPart(State& a,int part,V p,float load){
 // Never detach an item already loose, cut away or on a separated section.
 static bool mounted(const State& a,U id){
  V p=centreOfSeat[a.model][id];
- if((a.snapped&&p.z>=a.seam)||cutOut(a,{p,0,0}))return false;
+ if(elsewhere(a,p.z)||cutOut(a,{p,0,0}))return false;
  for(int t=0;t<a.looseCount;t++)if(a.fittings[t].item==id)return false;
  return true;
 }
@@ -211,14 +213,14 @@ static bool tapSeat(State& a,int item,V dir,float gain,V at={},int tool=0){
  return false;
 }
 static void apply(State& a,const Mark& m){
- if(!attached(a,m))return;if(m.face<6)Aboard::hit(a,m.p,m.size);
+ if(!attached(a,m))return;InPiece in(a,m.face<6?shellOwner(a,m.p.z):0);if(m.face<6)Aboard::hit(a,m.p,m.size);
  auto& model=fleet[a.model];auto q=a.orient();
  V world=site(a,m);float size=m.size;
  V n=m.face<6?normal(m.face):norm(m.p);
  float force=clamp(size*.69f,.1f,1.6f);
  bool glass=false;
  if(m.face<6){
-  if(a.tears>=skinSlots07||(emptySkin(m.p)&&!rim(a,m.p,m.face,m.kind)))return;
+  if((a.tears>=skinSlots07&&!(mapMode&&mergeHoles(a)))||(emptySkin(m.p)&&!rim(a,m.p,m.face,m.kind)))return;
   // Pending effects in the next physical slot keep their remaining
   // lifetime. A released batch already vacated enough slots for itself.
   Mark pending;
@@ -281,7 +283,7 @@ static bool cabinKitTarget06(const State& a,int who,V& world){
  if(!a.exists||U(who)>1||!a.walkers[who].inside)return false;
  int k=who?Toy::guestSelected:Toy::selected;
  if(U(k)>=CabinKit06::kitCount||k==12)return false;
- CabinKit06::Mark m={{},k,-1,0};int seat;V p;
+ CabinKit06::Mark m={{},k,-1,0};int seat;V p;InPiece in(a,pieceOf(a,who));
  if(!CabinKit06::target(a,a.walkers[who],m,seat,p))return false;
  world=a.p+a.orient().rotate(p);
  return true;
@@ -400,6 +402,8 @@ static bool cutFromSeat(Seat& s){
  }
  if(mapMode)Arsenal::spent(who);
  if(item>=0&&(!mapMode||k==0||k==15))return tapSeat(a,item,-head.z,gain,point,k);
+ // A bullet only marks what it hits in here.
+ if(mapMode&&(k==0||k==15)){dentInside(a,localEyes(s),-head.z);return true;}
  int accepted=0;
  // How long it takes to get there.
  const int flight=mapMode&&k==2?int(clamp(len(point-localEyes(s))*.75f,2,26)):0;

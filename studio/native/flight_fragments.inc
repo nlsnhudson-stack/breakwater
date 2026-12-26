@@ -422,6 +422,46 @@ static void simulate(Debris& b,int body,int seat,float dt,int slot=0){
  }
 }
 } // namespace LooseAir
+// A wing or an engine that has come off does not swing back through the aircraft: the
+// body, and the tail if that has gone its own way, are as hard to it as a wall.
+namespace CrashFX {static V section(const Model&,float);}
+static float tailFrom(const State& a){return a.piece[aftBay].away?mx(a.seam,a.piece[aftBay].hi):a.seam;}
+// `own` is what asks: a tail is not kept out of itself, and where two broken ends
+// meet it is the ends that part, not the sides.
+static float insideBody(const State& a,V at,float r,V& out,V& speed,int own=0){
+ float most=0;const float l=length(a.model)*.5f;const bool ends=own==1||own==aftBay;
+ for(int k=0;k<(a.snapped&&a.piece[1].away?2:1);k++){if(k&&own==1)continue;
+  const Attitude q=k?a.piece[1].orient():a.orient();const V from=k?a.piece[1].p-q.rotate(a.piece[1].pivot):a.p;const V p=q.inverse(at-from);
+  if(k?p.z<tailFrom(a):p.z>(a.snapped?a.seam:l*.9f))continue;if(p.z<-l*.92f+a.crush||p.z>l*.9f)continue;
+  const V s=CrashFX::section(fleet[a.model],p.z);V d{p.x-s.x,p.y-s.y,0};const float far=len(d);if(s.z<.3f||far>s.z+r)continue;
+  // Under the floor there is some give: that is where the wings were fixed.
+  const float hard=p.y<cabin[a.model].floor?s.z*.72f:s.z*.97f;float in=hard+r-far;if(in<=most)continue;out=q.rotate(far>.05f?d/far:V{at.x<a.p.x?-1.f:1.f,0,0});
+  if(ends){const float end=k?p.z-tailFrom(a):a.seam-p.z;if(end<in){in=end;if(in<=most)continue;out=q.z*(k?-1.f:1.f);}}
+  most=in;speed=k?a.piece[1].v+cross(a.piece[1].omega,at-a.piece[1].p):a.v;
+ }
+ return most;
+}
+static void offTheBody(int k,float dt){
+ auto& a=currentAir();auto& b=a.piece[k];if(b.away==2&&(a.age+k)%16)return;
+ if(a.impactTick&&a.age-a.impactTick>1500)return; // whatever is still wedged by then stays
+ LooseAir::Shape shape;LooseAir::build(shape,b,k,0);const Attitude q=b.orient();V shift={};bool met=false;
+ for(int pass=0;pass<3;pass++){
+  float most=.02f;V n={},arm={},speed={};
+  for(int i=0;i<shape.n;i++){const V at=q.rotate(shape.pad[i].arm);V o,v;const float in=insideBody(a,b.p+shift+at,k==1||k==aftBay?0:mn(.25f,shape.pad[i].radius*.5f),o,v,k);if(in>most){most=in;n=o;arm=at;speed=v;}}
+  // And the broken end of what it came off, which may have gone into it.
+  if((k==1||k==aftBay)&&a.impactTick){
+   const auto fq=a.orient();const float z1=k==1?length(a.model)*.40f:b.hi,z0=k==1?tailFrom(a):a.seam;
+   for(int i=0;i<11;i++)for(int j=0;j<12;j++){
+    const float z=a.seam-.1f-i*.9f;if(z<-length(a.model)*.45f+a.crush)break;const V m=CrashFX::section(fleet[a.model],z);const float an=j*.5235988f;const V p=a.p+fq.rotate({m.x+cosf(an)*m.z*.95f,m.y+sinf(an)*m.z*.95f,z});
+    const V l=q.inverse(p-b.p-shift)+b.pivot;if(l.z<z0||l.z>z1)continue;const V s=CrashFX::section(fleet[a.model],l.z);V d{l.x-s.x,l.y-s.y,0};const float far=len(d);float in=s.z*.97f-far;if(in<=most)continue;
+    V o=q.rotate(far>.05f?d/far:V{0,1,0});if(l.z-z0<in){in=l.z-z0;if(in<=most)continue;o=q.z*-1.f;}
+    most=in;n=o*-1.f;arm=p-b.p-shift;speed=a.v;}}
+  if(most<=.02f)break;met=true;
+  shift+=n*mn(.07f,(most-.02f)*.35f);const float into=-dot(n,b.v+cross(b.omega,arm)-speed);
+  if(into>0){const V turn=shape.turn(q,cross(arm,n));const float j=1.05f*into/(1+dot(turn,cross(arm,n)));b.v+=n*j;b.omega=limit(b.omega+turn*j,5.f);}
+ }
+ if(!met||dot(shift,shift)<1e-6f)return;b.p+=shift;if(b.away==2&&dot(shift,shift)>.0004f){b.away=1;b.quiet=0;}(void)dt;
+}
 static void loose(float dt){
  auto& a=currentAir();
  // A child born at the end of this step has already travelled with
@@ -430,6 +470,9 @@ static void loose(float dt){
  for(int j=1;j<fragmentCount;j++)if(a.piece[j].away)active|=1u<<j;
  for(int j=1;j<fragmentCount;j++)if(active&(1u<<j))
   LooseAir::simulate(a.piece[j],j,0,dt,j);
+ if(mapMode)for(int j=2;j<wingEnd;j++)if(active&(1u<<j))offTheBody(j,dt);
+ // Nor does the tail end up standing through the rest of it.
+ if(mapMode&&a.snapped&&!opt("--tail-through"))for(int j=1;j<=aftBay;j+=aftBay-1)if(active&(1u<<j))offTheBody(j,dt);
 }
 static void tumbleChair(Debris& b,float dt){
  auto& a=currentAir();
