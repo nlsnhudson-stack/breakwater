@@ -122,6 +122,7 @@ constexpr int mostPlanes=64;
 #include "flight_shape.inc"
 #include "flight_deck.inc"
 float bed(V p,float depth);
+namespace CabinRush {static void measure(const Model&,int,const B*);static void draw(const State&);static int since(const State&);}
 #include "flight_chairs.inc"
 #include "new_planes.inc"
 #include "plane_door.inc"
@@ -605,7 +606,7 @@ bool init(){
   GenBuffers(1,&m.index);BindBuffer(ELEMENTS,m.index);BufferData(ELEMENTS,s.indices*4,data+s.vertices*32,0x88e4);
   if(!ownFleet&&&m==&fleet[2]&&!AirportMesh::init(m,data)){dealloc(data);closef(f);return false;}
   makeEnvelope(m,int(&m-fleet),data);
-  mapSurfaces(m,int(&m-fleet),data);
+  mapSurfaces(m,int(&m-fleet),data);if(mapMode)CabinRush::measure(m,int(&m-fleet),data);
   mapSeats(m,int(&m-fleet),data);
   AirFit::build(m,int(&m-fleet),data);
   dealloc(data);tris+=s.indices/3;
@@ -1040,6 +1041,7 @@ void controls(float dt){
 #else
 void wreckDetail(const State&){}void crashFlash(V,V,float,int){}void crashTrail(const State&){}
 #endif
+#include "cabin_rush.inc"
 #include "impact05.inc"
 
 static float approach(float current,float target,float gain){

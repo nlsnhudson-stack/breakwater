@@ -409,6 +409,7 @@ void wreckDetail(const State& a){
   CrashFX::ribs(a,a.seam,0,bay.away?aftBay:1);
   if(bay.away)CrashFX::ribs(a,bay.hi,aftBay,1);
  }
+ if(a.tears&&mapMode)CabinRush::draw(a);
  if(a.tears&&!streetMode)CrashFX::tornEdges(a);
  if(!a.impactTick){CrashFX::airFragments(a);return;}
  int tick=a.age-a.impactTick;

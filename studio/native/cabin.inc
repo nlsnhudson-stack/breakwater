@@ -9,7 +9,9 @@ static float sill07[2],sillAge07[2];
 static V worldUp(const Attitude& q){return q.inverse({0,1,0});}
 static float stature(const Seat& s){
  auto& a=currentAir();auto& b=standing07[&s==&a.walkers[1]];float full=mn(cabin[a.model].ceiling-.04f,cabin[a.model].eyes*1.12f);
- return b.tall>0&&b.tall<full?b.tall/full:1.f;
+ if(b.tall>0&&b.tall<full)return b.tall/full;
+ if(s.outside||chairs[a.model].n<20)return 1;
+ const float under=clamp((ab(s.local.x)-cabin[a.model].half+1.f)*2.6f,0,1);return 1-.10f*under*under*(3-2*under);
 }
 static V localEyes(const Seat& s){
  auto& a=currentAir();return s.local+worldUp(a.orient())*(cabin[a.model].eyes*stature(s)*(standing07[&s==&a.walkers[1]].tall>0?1.f:1-.42f*Gait::body[&s==&a.walkers[1]].low)+standing07[&s==&a.walkers[1]].ease);
@@ -115,6 +117,23 @@ void walk(int who,float f,float side,float dx,float dy){
 // the cut affects the actual skin, fittings, its shadow and the walkable deck.
 #include "cabinKit06.inc"
 #include "cabin_upright.inc"
+// Between two rows of seats a person can leave the aisle and walk to the
+// window. The seats stop them, until one has been blown or knocked out.
+static bool seatInWay(const State& a,V p,float r=.15f){
+ for(U j=0;j<chairs[a.model].n;j++){
+  V c=centreOfSeat[a.model][j],e=extentOfSeat[a.model][j];
+  if(ab(p.x-c.x)<e.x+r-.06f&&ab(p.z-c.z)<e.z+r-.04f&&p.y>c.y-e.y-.6f&&p.y<c.y+e.y*.6f&&CabinKit06::mounted(a,j))return true;
+ }
+ return false;
+}
+static bool inRows(const State& a,V p){
+ if(chairs[a.model].n<20)return false; // club seats face each other across a table
+ for(U j=0;j<chairs[a.model].n;j++){
+  V c=centreOfSeat[a.model][j],e=extentOfSeat[a.model][j];
+  if(c.x*p.x>0&&ab(p.z-c.z)<e.z+.47f&&ab(p.x)<ab(c.x)+e.x+.03f&&p.y>c.y-e.y-.6f&&p.y<c.y+e.y)return true;
+ }
+ return false;
+}
 static void moveSeat(int who,float dt){
  auto& s=currentAir().walkers[who];if(!s.inside)return;
  auto& a=currentAir();auto& skin=deck[a.model];
@@ -135,6 +154,11 @@ static void moveSeat(int who,float dt){
  float grip=clamp((q.y.y-.55f)*3.35f,0,1);
  if(grounded&&!a.crashed){g.x*=1-grip;g.z*=1-grip;}
  float traction=grounded?grip:.16f;
+ // For a moment after the skin goes, the rush of air drags people towards the hole.
+ if(mapMode&&a.tears&&!a.crashed&&!a.grounded&&!s.outside){
+  const int t=CabinRush::since(a);
+  if(t>=0&&t<84&&len(a.v)>40){V d=a.hole[a.tears-1].p-s.local;d.y=0;const float l=len(d);if(l>.01f)wish+=d*(2.9f*(1-t/84.f)*clamp((l-1.1f)*.7f,0,1)*clamp(1.4f-l*.12f,0,1)/l);}
+ }
  s.v.x=approach(s.v.x,wish.x,dt*18*traction);
  s.v.z=approach(s.v.z,wish.z,dt*18*traction);
  s.v+=g*dt;
@@ -216,7 +240,17 @@ static void moveSeat(int who,float dt){
   if(!side&&ab(p.x)>c.aisle&&ab(s.local.x)>c.aisle&&passage(s.local)){
    p.z=s.local.z;s.v.z=0;side=true;
   }
-  float limitX=side?radius+.45f:c.aisle;
+  // Off the aisle: in among the rows, past whatever seats are still there.
+  auto clearSpot=[&](V q){return ab(q.x)<=c.aisle||(!seatInWay(a,q)&&(passage(q)||(ab(q.x)<c.half-.27f&&inRows(a,q))));};
+  bool rows=false;
+  if(ab(p.x)>c.aisle&&(chairs[a.model].n>=20)){
+   if(clearSpot(p))rows=true;
+   else if(clearSpot({p.x,p.y,s.local.z})){p.z=s.local.z;s.v.z=0;rows=true;}
+   else if(clearSpot({s.local.x,p.y,p.z})){p.x=s.local.x;s.v.x=0;rows=true;}
+   else if(clearSpot(s.local)){p.x=s.local.x;p.z=s.local.z;s.v.x=s.v.z=0;rows=true;}
+   side=ab(p.x)>c.aisle&&passage(p);
+  }
+  float limitX=side?radius+.45f:rows?mx(c.aisle,ab(p.x)):c.aisle;
   float right=jumbo&&c.floor>.3f&&p.z>=8.39f&&p.z<=17.21f&&!side?1.70f:limitX;
   // Off the seats and back into the aisle at a walk, not in one step.
   if(ab(p.x)>limitX&&p.x<0||p.x>right){float in=mx(0,ab(s.local.x)-(p.x<0?limitX:right)-3.4f*dt);p.x=clamp(p.x,-limitX-in,right+in);s.v.x=0;}
@@ -248,6 +282,11 @@ static void moveSeat(int who,float dt){
  if(!s.outside&&inDeck&&support<-999&&ab(p.x)>c.aisle&&passage(p)&&wingHere(p)){
   float wing=skin.sample(p,false);
   if(wing<=stepY+.48f)support=wing;
+ }
+ // A blast by the wing takes the floor panels and leaves the beams under them.
+ if(!s.outside&&inDeck&&support<-999&&ab(p.x)>c.aisle*.5f&&oldY>=c.floor-.12f){
+  V root={(p.x<0?-1.f:1.f)*(c.half+.35f),c.floor,p.z};const float wing=wingHere(root)?skin.sample(root,false):-1000.f;
+  if(wing>c.floor-.9f&&wing<c.floor+1.3f)support=c.floor;
  }
  if(jumbo&&inDeck&&!s.outside&&support<-999&&oldY>=-2.52f&&!hatch(-2.4f))support=-2.4f;
  // The top step, where the hull curves in below the floor.

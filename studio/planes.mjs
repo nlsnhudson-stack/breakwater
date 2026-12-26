@@ -181,7 +181,7 @@ const doorSet=(P,H,list,{c=white,line=0x87929a}={})=>{list.forEach(([z,y,w,h,s0]
 function airbus(){
  const t={slot:2,name:'Airbus A320',kind:'AIRLINER',span:35.8,length:37.6,speed:107,mass:46,budget:29,response:1,taper:.75,cabinEnd:9.15,entry:8.25,wingR:.36,tyre:.56,seatsLoose:6,
   r:2.0,ground:3.42,rate:.77,gearX:3.8,gearZ:1.75,impact:2.94,eye:[-.52,.86,-15.55],cabin:[-.81,-14.4,1.80,.30,1.62,2.16],wingPaint:0xdfe4e7,tailR:.62,belly:0xd9dfe2,
-  parts:[[0,0,0],[0,1.9,15.2],[-7.9,-.6,-.4],[7.9,-.6,-.4],[-5.75,-1.62,-5.5],[5.75,-1.62,-5.5]],blurb:'One hundred and thirty seats to anywhere in Europe'}
+  parts:[[0,0,0],[0,1.9,15.2],[-7.9,-.6,-.4],[7.9,-.6,-.4],[-5.75,-1.62,-5.5],[5.75,-1.62,-5.5]],blurb:'A hundred seats and room to stretch your legs'}
  const P=new Plane(t),H=hull([[-18.79,.02,-.6,-.64],[-18.6,.44,-.2,-1.02],[-18.1,.84,.18,-1.4],[-17.3,1.22,.62,-1.7],[-16.4,1.5,1.28,-1.9],[-15.5,1.71,1.76,-2.0],[-14.3,1.88,2.0,-2.06],[-12.8,1.975,2.07,-2.07],[7.5,1.975,2.07,-2.07],[10,1.93,2.07,-1.92],[13,1.6,2.03,-1.2],[15.5,1.12,1.93,-.28],[17.4,.62,1.74,.55],[18.5,.3,1.52,1.0],[18.8,.13,1.38,1.12]])
  const joints=[[-17.02,90,-16.12,90],[-16.86,47,-15.98,60],[-16.3,17,-15.42,42],[-15.45,13,-15.06,34]]
  P.as({group:G.skin,mat:1,name:'Body'},()=>{
@@ -211,7 +211,7 @@ function airbus(){
   lining(P,H,{floor:fl,ceil:ce,z0,z1,windows:t.windows,wy:.44,carpet:0x3a4148,mood:0xffa25c,aisle:.3})
   wallAcross(P,H,fl,ce,z0,0xdfe3e2);P.box(0,fl+.98,z0+.045,.6,1.86,.03,0xc4cbcd,F.panel);P.box(.2,fl+1.05,z0+.066,.08,.12,.01,0x2b3238,F.panel);exitSign(P,0,fl+ce-.13,z0+.08)
   galley(P,H,1,fl,z0+.62,.95);wallAcross(P,H,fl,ce,-12.85,0xe8eae8,{door:.82});wallAcross(P,H,fl,ce,z1,0xdfe3e2);galley(P,H,1,fl,z1-.42,.72);lavatory(P,H,-1,fl,z1-.45,.82);exitSign(P,0,fl+ce-.13,-12.8);exitSign(P,0,fl+ce-.13,z1-.9)
-  for(let k=0;k<26;k++){const z=-12.05+k*.785;if(z>7.9)break;for(const s of [-1,1])for(let i=0;i<3;i++)seat(P,s*(.57+i*.475),fl,z,{w:.415,c:0x3d4247,head:orange,shell:0xd9dddd,trim:0x6b747a,screen:0x3c454c,h:.98})}
+  for(let k=0;k<26;k++){const z=-12.05+k*1.12;if(z>7.9)break;for(const s of [-1,1])for(let i=0;i<3;i++)seat(P,s*(.57+i*.475),fl,z,{w:.415,c:0x3d4247,head:orange,shell:0xd9dddd,trim:0x6b747a,screen:0x3c454c,h:.98})}
  })
  return P
 }
@@ -254,9 +254,9 @@ function doubleDecker(){
   for(const [fl,h,c,a] of [[-2.4,ce,0xdfe3e2,z0],[.4,2.44,0xe9e3d6,z0+2]]){wallAcross(P,H,fl,h,a,c,{inset:.14});P.box(0,fl+1,a+.045,.7,1.9,.03,0xb9a98a,F.panel);wallAcross(P,H,fl,h,z1,c,{inset:.14});for(const z of [-14.6,1.9])wallAcross(P,H,fl,h,z,c,{door:1.24,inset:.14});for(const s of [-1,1]){galley(P,H,s,fl,z1-.6,1.0);if(s>0||fl>0)lavatory(P,H,s,fl,a+.7,1.1);galley(P,H,s,fl,a+1.85,1.0)}for(const z of [a+2.6,-14.5,2,z1-1.3])exitSign(P,0,fl+h-.16,z)}
   // A bar at the front of the upper deck, before the seats
   P.as({name:'Upper deck bar'},()=>{for(const s of [-1,1]){P.soft(s*1.9,.4+.52,-23.3,.6,1.04,2,.08,0x5a3a26,F.panel,2);P.box(s*1.9,.4+1.07,-23.3,.74,.05,2.1,0x20242a,F.metal);P.box(s*1.58,.4+.25,-23.3,.02,.03,1.9,0xffb35a,F.glow);for(let k=0;k<4;k++){P.tube([s*1.2,.4,-24+k*.48],[s*1.2,.4+.62,-24+k*.48],.03,0xc4a468,F.metal);P.soft(s*1.2,.4+.68,-24+k*.48,.34,.1,.34,.04,0x7a2433,F.cloth)}for(let k=0;k<9;k++)P.tube([s*2.45,.4+1.1,-24.2+k*.22],[s*2.45,.4+1.36,-24.2+k*.22],.035,[0x3f7d4c,0xc98b34,0x9ed0e6,0x7b1f2b][k%4],F.glass,{n:6})}})
-  for(let row=0;row<52;row++){const z=-26.3+row*.86;if(z>16.9)break;if(abs(z+14.6)<.75||abs(z-1.9)<.75)continue
+  for(let row=0;row<52;row++){const z=-26.3+row*1.18;if(z>16.9)break;if(abs(z+14.6)<.75||abs(z-1.9)<.75)continue
    for(const s of [-1,1]){for(let j=0;j<4;j++)seat(P,s*(.84+j*.57),-2.4,z,{w:.48,c:j%2?0x1f3560:0x24406f,head:0xd9dfe6,shell:0xcfd5d8,trim:0x44546b})}}
-  for(let row=0;row<34;row++){const z=-21.2+row*1.18;if(z>16.6)break;if(abs(z+14.6)<.85||abs(z-1.9)<.85)continue;for(const s of [-1,1])for(let j=0;j<3;j++){if(s>0&&j<2&&z>7.4&&z<18)continue;if(z>9.2&&z<15.9&&s<0&&j<1)continue;seat(P,s*(.95+j*.76),.4,z,{w:.62,c:0x3a2f3c,head:0xb99a63,shell:0x6a5442,trim:0x2c2a2c,screen:0x1d5c8c,h:1.02})}}
+  for(let row=0;row<34;row++){const z=-21.2+row*1.4;if(z>16.6)break;if(abs(z+14.6)<.85||abs(z-1.9)<.85)continue;for(const s of [-1,1])for(let j=0;j<3;j++){if(s>0&&j<2&&z>7.4&&z<18)continue;if(z>9.2&&z<15.9&&s<0&&j<1)continue;seat(P,s*(.95+j*.76),.4,z,{w:.62,c:0x3a2f3c,head:0xb99a63,shell:0x6a5442,trim:0x2c2a2c,screen:0x1d5c8c,h:1.02})}}
   P.as({name:'Stairs'},()=>{for(let k=0;k<16;k++){const h=-2.4+(k+1)*.175,z=10+(k+.5)*.3125;P.box(0,h-.092,z,1.34,.184,.313,0x23324f,F.carpet);P.box(0,h+.002,z-.145,1.34,.01,.022,0xffe2a8,F.glow);for(const s of [-1,1])P.tube([s*.65,h,z],[s*.65,h+.95,z],.016,0xc9d0d4,F.metal,{n:5})}for(const s of [-1,1])P.tube([s*.65,-1.42,10],[s*.65,1.38,15],.03,0x6b4a2e,F.panel);for(const s of [-1,1]){P.box(s*.68,.4+.5,12.5,.03,1,5,0x8fb2c4,F.glass);P.box(s*.68,.4+1.02,12.5,.07,.05,5.1,0x6b4a2e,F.panel)}})
  })
  return P
@@ -312,7 +312,7 @@ function concorde(){
   // The famous speed readout
   P.box(.0,fl+ce-.16,z0+.08,.62,.16,.03,0x101418,F.rubber);letters(P,(u,v)=>[-.25+u,fl+ce-.2+v,z0+.1],'2-0',.08,0xffb21f,{fin:F.glow});letters(P,(u,v)=>[.0+u,fl+ce-.2+v,z0+.1],'MACH',.06,0xffb21f,{fin:F.glow})
   galley(P,H,1,fl,z0+.6,.9,{deep:.55});wallAcross(P,H,fl,ce,-2.2,0xe2e3df,{door:.72,inset:.07});wallAcross(P,H,fl,ce,z1,0xe2e3df,{inset:.07});galley(P,H,1,fl,z1-.45,.75,{deep:.55});lavatory(P,H,-1,fl,z1-.45,.75,{wide:.6});for(const z of [-18.9,-2.1,16.2])exitSign(P,0,fl+ce-.13+(z<-18?-.22:0),z)
-  for(let k=0;k<40;k++){const z=-18.4+k*.95;if(z>15.8)break;if(abs(z+2.2)<.62)continue;for(const s of [-1,1])for(let i=0;i<2;i++)seat(P,s*(.54+i*.46),fl,z,{w:.4,c:0x23355c,head:0xe9e6da,shell:0x9fa9b4,trim:0x55606d,h:.94})}})
+  for(let k=0;k<40;k++){const z=-18.4+k*1.14;if(z>15.8)break;if(abs(z+2.2)<.62)continue;for(const s of [-1,1])for(let i=0;i<2;i++)seat(P,s*(.54+i*.46),fl,z,{w:.4,c:0x23355c,head:0xe9e6da,shell:0x9fa9b4,trim:0x55606d,h:.94})}})
  return P
 }
 
