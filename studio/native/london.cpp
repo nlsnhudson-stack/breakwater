@@ -709,7 +709,7 @@ void play(){
    for(int i=0;!pause&&i<catchUp06&&debt>=1./60;i++){tick();debt-=1./60;}
   }
   Phys::blend=clamp(float(debt*60),0,1);
-  Camera cam=getCamera();pointCamera(cam,false);render(cam,true,fps,float(delta));SwapBuffers(dc);
+  Between::enter();Camera cam=getCamera();pointCamera(cam,false);render(cam,true,fps,float(delta));Between::leave();SwapBuffers(dc);
   n++;sum+=delta;if(sum>.36){fps=n/float(sum);sum=0;n=0;}
  }
 }
@@ -850,6 +850,7 @@ extern "C" void mainCRTStartup(){
  else if(opt("--map-cars"))BellQA::mapCars();
  else if(opt("--map-made"))BellQA::mapMade();
  else if(opt("--map-drive"))BellQA::mapDrive();
+ else if(opt("--map-handling"))BellQA::mapHandling();
  else if(opt("--map-air"))BellQA::mapAir();
  else if(opt("--map-crash"))BellQA::mapCrash();
  else if(opt("--map-shimmer"))BellQA::mapShimmer();

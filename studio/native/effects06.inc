@@ -11,6 +11,11 @@ flat out vec2 turned;
 flat out vec4 soft;
 // Smoke thins as one comes up to it, by how far off it is and not by where one
 // looks. Only what is level with the eye itself is kept from filling the view.
+#ifdef ROOF_AT
+#define DUSTY(p) (.03+1.12*(p))
+#else
+#define DUSTY(p) (.26+(p))
+#endif
 float beside(vec3 p,float from,float to){vec3 d=p-eye;return smoothstep(from,to,length(d))*smoothstep(.15,.6+to*.12,dot(d,aim));}
 void main(){
  const int corners[6]=int[6](0,1,2,2,1,3);
@@ -33,7 +38,15 @@ void main(){
  bool mortar=(ink.y&262144u)!=0u;
  bool soot=ink.y==257u;
  bool pane=kind==5u;
- if(!cloud&&!soot&&j>=2&&j>int(13.+37.*sqrt(power))){gl_Position=vec4(2.,2.,2.,1.);return;}
+#ifdef ROOF_AT
+ int flecks=int(4.+46.*power);
+#else
+ int flecks=int(13.+37.*sqrt(power));
+#endif
+ // A knock throws a few bits and that is all. Brick and stone give a short puff.
+ bool crisp=(ink.y&2097152u)!=0u;
+ if(crisp){flecks=int(3.+11.*power);if(j<2&&(j==1||(kind!=0u&&kind!=3u))){gl_Position=vec4(2.,2.,2.,1.);return;}}
+ if(!cloud&&!soot&&j>=2&&j>flecks){gl_Position=vec4(2.,2.,2.,1.);return;}
  soft=vec4(0.);
  style=j<2?0:((kind==4u||kind==5u)?2:1);
  if(style==0&&j==1&&(ink.y&524288u)==0u)age=max(0.,age-(.067+.26*b));
@@ -219,8 +232,13 @@ void main(){
   if(mortar)color=mix(color,vec3(.47,.407,.322),.37);
   if(soot)color=mix(color,base,.65);
   float close=beside(p,.4,2.2+size*.45);
-  tone=vec4(color,(low?.2:.3)*fade*(.26+power)*(roller?1.91:pane?.25:soot?1.27:1.)*close);
+  tone=vec4(color,(low?.2:.3)*fade*DUSTY(power)*(roller?1.91:pane?.25:soot?1.27:1.)*close);
   if(mortar)tone.a*=roller?.84:.68;
+#ifdef ROOF_AT
+  // Torn metal and glass give off a wisp of grey, not a cloud of paint.
+  if(crisp){extent*=.42;tone.a*=.5*(1.-smoothstep(.35,1.3,age));}
+  if((kind==4u||kind==5u)&&!soot){extent*=.55;tone.rgb=mix(tone.rgb,vec3(.36,.35,.34),.8);tone.a*=.30;}
+#endif
  }else{
   bool paper=kind==7u&&j%5==0;
 #ifdef ROOF_AT

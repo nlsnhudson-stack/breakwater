@@ -469,6 +469,10 @@ static bool commit(const Request& w,Leaf* src,int n,Impact& a){
   if(a.r>1.1f)target=mx(target,clamp(.38f+.22f*a.r,.56f,1.85f));
   if(loaded)target=mx(target*1.48f,.83f);
  }
+ // A bumper at town speed is not a bomb. What it breaks comes apart in a few
+ // large pieces, with little dust; the faster it goes the more it shatters.
+ const float gentle=mapMode&&a.mode==5?1-clamp((len(a.v)-10)*.045f,0,1):0;
+ target*=1+1.35f*gentle;
  // On large contacts more splinters travel together, retaining independent
  // shape records. Successive contacts can still reach each physical part.
  for(int j=0;j<n;j++){
@@ -507,6 +511,7 @@ static bool commit(const Request& w,Leaf* src,int n,Impact& a){
     continue;
    }
   }
+  if(gentle>0&&reuse<0&&longest(q.h)<.17f&&noise(mix(U(row)*77u+U(j)*13u+U(frame)*5u))<.92f*gentle)continue;
   int id=insertSingle(row,q.p,q.h,false,reuse);reuse=-1;
   if(pack>1){
    V lo=q.p-q.h,hi=q.p+q.h;
@@ -527,12 +532,12 @@ static bool commit(const Request& w,Leaf* src,int n,Impact& a){
   }
   a.pieces+=j-at;
  }
- if(a.rows<14){
+ if(a.rows<(gentle>0?14-int(12*gentle):14)){
   V local=least(most(w.hit,w.lo),w.lo+w.s);
   V point=w.detached?parent.p+parent.r.turn(local-parent.center):local;
   V outgoing=norm(a.v)*mn(24.f,len(a.v)*(a.mode==4?.17f:.14f));
   // On a map the dust is in keeping with the hole: a round leaves a wisp.
-  puff({point,clamp(.27f+a.energy*.51f,.12f,.98f)*(mapMode?clamp(a.r*.95f,.18f,1):1.f),boxes[row].rgb,U(m),outgoing*(mapMode?clamp(a.r*1.4f,.3f,1):1.f)});
+  puff({point,clamp(.27f+a.energy*.51f,.12f,.98f)*(mapMode?clamp(a.r*.95f,.18f,1)*(1-.66f*gentle):1.f),boxes[row].rgb,U(m),outgoing*(mapMode?clamp(a.r*1.4f,.3f,1):1.f)});
  }
  ++a.rows;return true;
 }

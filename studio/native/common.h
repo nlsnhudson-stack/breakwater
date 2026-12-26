@@ -89,6 +89,10 @@ float floorY(V p,float down=6.f); // highest static top <=p.y within down at xz,
 bool rayBox(V o,V dir,V center,V half,float &distance,V &normal); // updates only if nearer, normalized dir
 void emit(Draw d); // owner only, I handle culling. dynamic visible list
 void puff(Puff p); // owner only
+// How much is going on: 1 for a bomb or a building on its way down, next to
+// nothing for a car against a bin. Only the former raises clouds of dust. This
+// is for the picture alone and never steers what happens.
+inline float uproar;inline int puffClock;constexpr U PuffCrisp=1u<<21,PuffBare=1u<<22; // broken bits only, no haze
 namespace Phys{
  void init();void reset(); // I clear removed[] before reset
  int hit(V point,float radius,V direction); // incl repeat impact; returns changed count. radius 1..20m

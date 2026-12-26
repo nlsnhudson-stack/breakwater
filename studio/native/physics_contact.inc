@@ -545,7 +545,7 @@ void tick(float dt){
   // black smoke where something burnt. Small ones are only seen to fly.
   if(mapMode&&b.chip&&!a.count&&tails<9&&b.age<3.2f&&(frame+i*5)%(b.mass>.7f?3:6)==0){
    const float quick=dot(b.v,b.v),wide=longest(b.half);
-   if(quick>42&&wide>.22f&&sampled(i,9)){
+   if(quick>42&&wide>.22f&&uproar>.3f&&sampled(i,9)){
     const float dusty=Materials::ways(b.material).dust;const bool fiery=Structure::burnt(b.p);
     if(dusty>.1f||fiery){++tails;puff({b.p,clamp(.16f+.42f*wide,.18f,.85f)*(fiery?1.f:.5f+.5f*dusty),fiery?0x2f2a26:boxes[b.base].rgb,PuffVisualOnly|1048576u|(fiery?1u:3u),b.v*.16f+V{0,.4f,0}});}
    }
@@ -623,8 +623,10 @@ void tick(float dt){
   }
  }
  if(mapMode){
+  {puffClock=frame;const float stir=landed*.2f+falling*.12f;uproar=mx(uproar*.985f,clamp((stir-40)/160.f,0,1));
+  }
   if(frame%5==0){
-   if(landed>9){
+   if(landed>9&&uproar>.12f){
     // A house raises one cloud at a time, a tower three, and larger ones.
     const float power=clamp(.2f+.05f*__builtin_sqrtf(landed),.24f,3.1f);if(power>.4f)Live::Crowd::alarm(landAt[0],22+26*power,2);if(power>1.3f){slammed=power;slamAt=landAt[0];}
     for(int q=0;q<(power>1.5f?3:power>.85f?2:1);q++){
@@ -635,7 +637,7 @@ void tick(float dt){
    landed=0;
   }
   if(frame%8==3){
-   if(falling>60){const float power=clamp(.14f+.016f*__builtin_sqrtf(falling),.2f,2.7f);if(power>.7f){rushing=power;rushAt=fallAt[0];}for(int q=0;q<(power>1?2:1);q++)puff({fallAt[q],power,0x94897a,PuffVisualOnly|1048576u|3u,V{fallBy[q].x*.5f,fallBy[q].y*.34f,fallBy[q].z*.5f}});}
+   if(falling>60&&uproar>.12f){const float power=clamp(.14f+.016f*__builtin_sqrtf(falling),.2f,2.7f);if(power>.7f){rushing=power;rushAt=fallAt[0];}for(int q=0;q<(power>1?2:1);q++)puff({fallAt[q],power,0x94897a,PuffVisualOnly|1048576u|3u,V{fallBy[q].x*.5f,fallBy[q].y*.34f,fallBy[q].z*.5f}});}
    falling=0;
   }
  }

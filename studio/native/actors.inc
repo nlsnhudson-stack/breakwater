@@ -1414,6 +1414,7 @@ bool sculpture(Model m,const Seed& src,const State& a,U body){
    for(int w=0;w<4;w++)instance.offsets[w]=ride.offset[w];
   }
   instance.pad[1]=halfLength(k)/2.35f;
+  if(mapMode&&!a.parked&&!m.offset)instance.p-=a.dir*(a.speed*(1-clamp(Phys::blend,0,1))/60);
   instance.rgb=float(Coach::Street::plan(k).colour);
   if(Cars06::mersey(k)&&a.committed){
    instance.turn=a.check;instance.tilt+=m.f.y;

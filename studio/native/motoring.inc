@@ -162,9 +162,12 @@ struct DriveState {
  Road::Axles tyres;
 };
 DriveState wheelState,returnCar;
+namespace Road {
+#include "car_handling.inc"
+}
 void motorReset(){
  if(!streetMode)CarCuts::replaceLondon(Road::spec(motorChoice).mesh);
- driveLookYaw=driveLookPitch=0;Road::Ride::clear();
+ driveLookYaw=driveLookPitch=0;Road::Ride::clear();Road::Handling::chase={};
  wheelState={};wheelState.choice=motorChoice;
  Road::clear();
 }
@@ -580,6 +583,7 @@ V motorDrive(float dt,float throttle,float side,bool boost,bool parking){
   a.shift=mx(0,a.shift);
  }
  if(!boost&&throttle>0)throttle*=1-.23f*smooth(21,37,speed);
+ constexpr float gravity=9.81f;
  float base=t.front+t.rear;
  // Use a short reverse gear when the car has debris under or beside it.
  // Keep a deliberate stop between forward and reverse, even on a slope.
@@ -598,6 +602,35 @@ V motorDrive(float dt,float throttle,float side,bool boost,bool parking){
  a.hand=approach(a.hand,parking?1.f:0.f,dt*(parking?11.f:6.8f));
  a.pedal=approach(a.pedal,braking?ab(throttle):0,dt*16.f);
  float command=braking||parking?0:throttle;
+ float front=0,back=0,lock=0,prior=a.rate,spinning=0;
+ if(mapMode){
+  float power=state.panel.disabled?0.f:(1-.72f*smooth(.25f,1,state.panel.wear))*(1-.47f*CarCuts::past[Coach::streetType(t.mesh)].engine)*(1-.55f*state.panel.fire);
+  if(state.panel.fuel>.45f)power*=.84f+.16f*sinf(simTick*.9f);
+  int gone=0;for(int i=0;i<4;i++)if(Cars06::wheelMask(t.mesh,state.panel.missing)&(1u<<(20+i))){++gone;a.grip[i]*=.35f;}
+  // Bent bodywork and a lost front wheel drag the steering to one side.
+  float bend=(state.panel.crumple[3]-state.panel.crumple[2])*.03f;
+  if(state.panel.missing&(1u<<21))bend+=.035f;
+  if(state.panel.missing&(1u<<20))bend-=.035f;
+  bend*=smooth(2.f,9.f,speed);
+  a.rough+=.28f*(state.panel.crumple[0]*.35f+state.panel.crumple[1]*.2f+gone*.5f);
+  // Against rubble or a wall the engine has far more to give than on the road:
+  // held back, the wheels dig in with no speed floor.
+  const float resisted=(command>0?state.previous:-state.previous)-speed;
+  const float load=command!=0?smooth(.7f*dt,12.f*dt,resisted)*(1-smooth(5.f,19.f,speed)):0;
+  const bool haul=bus||mass(t.mesh)>1.65f;
+  float shove=0;
+  if(command>0)shove=load*command*power*mn(t.power,.9f*t.mu*gravity)*(funCarMode?1.9f:1.f)*(haul?1.84f:1.61f);
+  else if(command<0)shove=load*command*power*7.f+command*recovery*3.f;
+  const auto f2=Handling::feel(t,feel,bus,rearDrive);
+  if(user.grounded){
+   const auto o=Handling::drive(a,t,f2,{dt,throttle,side,command,shove,boost,parking,braking,Cars06::bike(t.mesh),bus},u,v,power,bend);
+   front=o.front;back=o.back;lock=o.lock;spinning=o.spin;state.steer=lock;
+  }else{
+   // Off the ground the wheel still turns the car a little, as a cat turns.
+   a.steering=approach(a.steering,clamp(side,-1,1),dt*4);a.rate+=dt*2.6f*a.steering;a.rate-=a.rate*mn(1.f,.7f*dt);a.rate=clamp(a.rate,-1.7f,1.7f);
+   lock=state.steer=a.steering*t.lock*.7f;
+  }
+ }else{
  // Arcade throttle curve: strong initial punch, same full-throttle power.
  if(Cars06::enabled&&command>0)command*=1.22f-.22f*command;
  float high=smooth(23,40,speed);
@@ -626,7 +659,6 @@ V motorDrive(float dt,float throttle,float side,bool boost,bool parking){
  }
  // Weight transfer and per-wheel grip allow kerbs, wet surfaces and
  // one-sided grass to influence braking and the available lateral force.
- constexpr float gravity=9.81f;
  float balance=clamp(t.weight-a.accel*t.height/(base*gravity),.245f,.76f);
  a.transfer=clamp(a.sideAccel*t.height/(t.track*gravity),-.73f,.73f);
  float left=.5f+.5f*a.transfer,mu=t.mu*gravity*(1-.105f*a.transfer*a.transfer)*(1+.073f*high)*(1+.42f*sharp*ab(a.steering));
@@ -659,8 +691,8 @@ V motorDrive(float dt,float throttle,float side,bool boost,bool parking){
  }
  cf*=__builtin_sqrtf(mx(.083f,1-frontUse*frontUse));
  cr*=__builtin_sqrtf(mx(.083f,1-rearUse*rearUse))*(1-.91f*a.hand);
- float lf=base*(1-t.weight),lr=base*t.weight,norm=mx(4.2f,speed),lock=state.steer;
- float front=lock*clamp(u/4.2f,-1,1)-atan2f(v+lf*a.rate,norm),back=-atan2f(tail,norm);
+ float lf=base*(1-t.weight),lr=base*t.weight,norm=mx(4.2f,speed);lock=state.steer;
+ front=lock*clamp(u/4.2f,-1,1)-atan2f(v+lf*a.rate,norm);back=-atan2f(tail,norm);
  float fy=tyre(front,cf,(sport?11.2f:9.8f)*(1+.23f*high));
  // Arcade drift: rear-drive power oversteer and handbrake break the rear
  // loose progressively instead of as an on/off grip cliff.
@@ -703,7 +735,7 @@ V motorDrive(float dt,float throttle,float side,bool boost,bool parking){
  }
  turn+=a.pedal*(1-a.hand)*(beta*4.5f*sign-a.rate*.85f);
  turn-=a.rate*(.66f+.95f*a.pedal+.49f*smooth(17,37,speed));
- float prior=a.rate,previous=u;
+ float previous=u;
  if(user.grounded&&cap>.001f){
   a.rate+=dt*turn;
   float kinematic=1-smooth(2.2f,6.2f,motion),target=u*tanf(lock)/base;
@@ -747,6 +779,7 @@ V motorDrive(float dt,float throttle,float side,bool boost,bool parking){
   a.accel+=((u-previous)/dt-a.accel)*mn(1,dt*10);a.sideAccel+=(lateral-a.sideAccel)*mn(1,dt*10);
  }
  if(previous>=minimum)u=mx(minimum,u);u=mn(u,t.limit);
+ }
  float delta=(a.rate+prior)*.5f*dt;
  if(ab(delta)>.000001f&&motorSideContact(user.eye-V{0,1.12f,0},user.yaw+delta)){
   // Stop only the obstructed part of a turn, not the straight motion.
@@ -762,6 +795,11 @@ V motorDrive(float dt,float throttle,float side,bool boost,bool parking){
  user.v=u*cosf(delta)+v*sinf(delta);a.lateral=v*cosf(delta)-u*sinf(delta);
  a.skid[0]=smooth(.13f,.33f,ab(front))*smooth(2.7f,7,motion);
  a.skid[1]=mx(a.hand,smooth(.092f,.285f,ab(back)))*smooth(2.7f,7,motion);
+ if(mapMode){
+  // Grip is at its best near .15, so rubber only shows past that.
+  a.skid[0]=mx(smooth(.17f,.40f,ab(front)),.8f*smooth(.8f,1.f,a.pedal)*smooth(9,16,motion))*smooth(3,8,motion);
+  a.skid[1]=mx(mx(a.hand*smooth(2.7f,7,motion),smooth(.17f,.38f,ab(back))*smooth(3,8,motion)),spinning);
+ }
  marks(a,bus);
  // streetRide resolves all four mounts at the final swept pose.
  for(int i=0;i<4;i++){
@@ -776,6 +814,7 @@ V motorDrive(float dt,float throttle,float side,bool boost,bool parking){
  if(design!=Cars06::Bicycle)Audio::streetTyres(motion,mx(ab(a.lateral),a.skid[1]*speed*.57f),
       state.panel.disabled?0:ab(command),mx(a.pedal,a.hand),mass(t.mesh),
       {bool(state.panel.disabled),user.v<-.24f,sport,!user.grounded,carCab06&&!Cars06::bike(t.mesh)});
+ if(mapMode)Handling::follow(dt);
  f=forward(user.yaw);return f*user.v+V{-f.z,0,f.x}*a.lateral;
 }
 
@@ -808,8 +847,10 @@ void motorImpact(V p,float speed){
  else if(panel.disabled&&!disabled)notice("Engine out   V to leave");
  V impact=user.eye+f*at.x+r*at.z+V{0,at.y-1.12f,0};
  if(!streetMode)Audio::streetCarImpact(impact,ab(speed),ab(wheelState.tyres.lateral),Road::barrier06,Road::mass(spec.mesh));
- puff({impact,clamp(.028f*ab(speed),.32f,1),0xb1b8be,4});
- if(ab(speed)>16)puff({impact-f*(speed>0?.63f:-.63f)+V{0,.41f,0},.52f,0x85afc8,5});
+ // On a map one blow throws its bits once, however many steps it lasts.
+ static int thrown;const bool fresh=!mapMode||simTick<thrown||simTick-thrown>14;if(fresh)thrown=simTick;
+ if(fresh)puff({impact,clamp(.028f*ab(speed),.32f,1),0xb1b8be,4});
+ if(fresh&&ab(speed)>16)puff({impact-f*(speed>0?.63f:-.63f)+V{0,.41f,0},.52f,0x85afc8,5});
  if(loss&0xffc00u)puff({impact,.46f,0x9fc4d4,5});   // window glass went
 }
 #include "street_driving.inc"
@@ -1174,6 +1215,16 @@ Camera streetChase(float heading){
   bus=clamp(mx((car.l-2.48f)*.31f,(car.roof-1.81f)*.41f),0,1.15f);
  }
  V centre=user.eye+V{0,a.heave*.67f,0};
+ auto& follow=Road::Handling::chase;
+ if(mapMode&&simTick-follow.tick<=2&&simTick>=follow.tick&&follow.tick){
+  const float t=clamp(Phys::blend,0,1),yaw=follow.was+(follow.yaw-follow.was)*t+heading-user.yaw,back=follow.backWas+(follow.back-follow.backWas)*t;
+  const V pivot=centre+V{0,.62f+2.05f*bus,0},dir=-forward(yaw,driveLookPitch-.262f-.05f*bus+.03f*speed);
+  float range=6.75f+8.93f*bus+.55f*speed+back;V normal;ray(pivot,dir,range,normal);
+  // In at once when something is in the way, out again gently.
+  range=mx(.5f,range-.28f);follow.room=range=mn(range,follow.room+.10f);
+  Camera c=look(pivot+dir*range,centre+V{0,.30f,0}+forward(yaw)*(3.8f+speed*2.6f));
+  c.tanHalfY=.570f+.135f*speed;return c;
+ }
  V pivot=centre+V{0,.59f+2.11f*bus,0};
  V dir=-forward(trail,driveLookPitch-.374f+.035f*speed);
  float range=7.07f+8.93f*bus+.42f*speed;V normal;

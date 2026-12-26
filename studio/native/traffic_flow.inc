@@ -227,7 +227,7 @@ static void drawRest(){
  for(int f=0;f<flows;f++){
   auto& g=flow[f];if(g.slot>=0||g.lane<0)continue;const V v=g.p-camera.eye;const float q=Actors::sq(v);
   if(q>away*away||!inView(v,5,q))continue;
-  const At at=sample(g.lane,g.t);shape(at.p,at.f,g.design,g.paint,0,g.stride,false,g.speed<.2f,q);lights(at.p,at.f,g.design,g.speed<.2f);
+  At at=sample(g.lane,g.t);at.p-=at.f*(g.speed*(1-clamp(Phys::blend,0,1))/60);shape(at.p,at.f,g.design,g.paint,0,g.stride,false,g.speed<.2f,q);lights(at.p,at.f,g.design,g.speed<.2f);
  }
  for(U i=0;i<World::head.parked;i++){
   if(filled[i])continue;const V v=spot[i].p-camera.eye;const float q=Actors::sq(v);

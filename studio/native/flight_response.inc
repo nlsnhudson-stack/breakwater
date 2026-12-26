@@ -154,7 +154,16 @@ static void resolve(const Contact& h,int body,int part,V p,V& next,V& v,V& w){
 }
 #include "contact06.inc"
 #include "plough.inc"
+// Leaves and twigs give way to a plane as well. They cost it a little speed.
+static void rustle(V before,Attitude q){
+ auto& a=currentAir();const float v=len(a.v);if(!mapMode||replay||v<4||before.y>70)return;
+ const float l=length(a.model)*.5f,s=span(a.model)*.5f,r=fleet[a.model].spec.radius;
+ const Greenery::Shape parts[2]={{{0,0,0},{l,r*.9f,r*.9f}},{{0,-.2f*r,0},{mx(1.1f,l*.18f),mx(.35f,r*.3f),s*.97f}}};
+ const float felt=Greenery::brush(before,q.rotate({0,0,-1}),q.rotate({1,0,0}),q.rotate({0,1,0}),parts,2,a.v,mx(l,s)+2,16);
+ if(felt>0)a.v=a.v*(1-mn(.05f,.006f*felt/__builtin_sqrtf(mx(.5f,massFor(0)*.1f))));
+}
 static void sweep(V before,Attitude previous,V& next,Attitude after){
+ rustle(before,previous);
  if(Plough::step(before,previous,next,after))return;
  auto& a=currentAir();Contact h[6]={};survey(h,0,before,previous,next,after,{});
  for(int j=0;j<6;++j){

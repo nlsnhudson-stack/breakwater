@@ -267,12 +267,15 @@ void clearWorld(bool restoring=false){
 #include "street_damage.inc"
 #include "london_parked.inc"
 #include "door_use.inc"
+int execute(Command cmd,bool remember);
+#include "greenery.inc"
 int execute(Command cmd,bool remember){
  if(remember&&(numEdits>=maxEdits()||replay)){notice("Reset or exit replay to edit");return 0;}
  double at=now();
  int n=0;
  if(cmd.id==-12||cmd.id==-13)return LondonParked::apply(cmd,remember);
  if(cmd.id==-14)return Doors::apply(cmd,remember);
+ if(cmd.id==-15)return Greenery::apply(cmd,remember);
  if(cmd.id==-9){detached06(cmd);return 1;}
  if(cmd.id==-10||cmd.id==-11){CarCuts::apply(cmd);return 1;}
  if(cmd.id<=-100&&((remember&&streetMode)||cmd.mode==6||cmd.mode==7)){
@@ -296,6 +299,7 @@ int execute(Command cmd,bool remember){
   if(drag>0&&remember){edits[numEdits++]=cmd;user.v*=clamp(1-drag,.4f,1);}
   return drag>0;
  }
+ if(mapMode&&!cmd.id&&(cmd.mode==5?0:cmd.mode==4?cmd.strength:cmd.strength*(cmd.mode==2?2.f:1.f))>1.1f)uproar=1;
  if(mapMode&&!cmd.id&&cmd.strength>.25f)WorldTraffic::attend(cmd.p,mn(16,1.5f+2.6f*cmd.strength));
  if(cmd.id==-7)n=Flight::airportHit(cmd.p,cmd.strength);
  else if(cmd.id==-6)n=Sleigh::hit(cmd.p,cmd.d,cmd.strength);
@@ -308,7 +312,8 @@ int execute(Command cmd,bool remember){
  if(n){
   if(remember)edits[numEdits++]=cmd;
   toolHits+=n;
-  if(cmd.id>-100)Actors::react(cmd.p,cmd.id?56:cmd.strength+9);
+  // A bumper breaking a fence is not a blast: it does not tear at the cars around.
+  if(cmd.id>-100)Actors::react(cmd.p,cmd.id?56:mapMode&&cmd.mode==5?mn(9.9f,cmd.strength+9):cmd.strength+9);
   if(remember)for(int j=0;j<Actors::shed06.n;j++){
    auto& s=Actors::shed06[j];release06(s.p,s.dir,s.speed,s.kind,s.mask,s.colour);
   }
@@ -395,8 +400,9 @@ void replayStart(bool load,bool fast){
    for(U i=0;ok&&i<data.count;i++){
     auto& e=temp[i];
     if(Actors::oldPopulation&&e.id<=-100-Actors::reserveStart()&&e.id> -100-(Actors::nCars-Actors::reserveCars))e.id-=Actors::reserveCars;
-    ok=(e.id>=-1||e.id==-8||e.id==-7||e.id==-6||e.id==-3||e.id==-4||e.id==-5||(e.id<=-100&&e.id> -100-Actors::nCars))&&e.id<OWNER_MAX&&e.tick>=0&&U(e.tick)<=data.ticks&&(i==0||e.tick>=temp[i-1].tick)&&ab(e.p.x)<15000&&ab(e.p.y)<15000&&ab(e.p.z)<(skiptonMode?21000:17000)&&e.strength>=0&&e.strength<=((e.id==-5||e.id==-4)?1000:100)&&((e.mode>=0&&e.mode<=2)||(e.id==-8&&(e.mode==5||e.mode==9||((e.mode==3||e.mode==4||e.mode>=6&&e.mode<=8)&&e.p.z>4992.f)))||(!e.id&&(e.mode==4||(mapMode&&e.mode>=8&&e.mode<72))&&e.strength<=1.0f&&e.energy>0)||(!e.id&&e.mode==5&&e.strength<=4&&e.energy>0))&&e.energy>=0&&e.energy<1e6f&&(e.id==-4?(e.d.x>0&&e.d.x<OWNER_MAX*100.f&&e.d.y>=0&&e.d.y<=700):len(e.d)<=(e.id<0?17000.f:mapMode&&e.mode>=8?6000.f:1000.f));
-    if(e.id==-12||e.id==-13)ok=e.tick>=0&&U(e.tick)<=data.ticks&&(!i||e.tick>=temp[i-1].tick)&&LondonParked::valid(e);
+    ok=(e.id>=-1||e.id==-8||e.id==-7||e.id==-6||e.id==-3||e.id==-4||e.id==-5||(e.id<=-100&&e.id> -100-Actors::nCars))&&e.id<OWNER_MAX&&e.tick>=0&&U(e.tick)<=data.ticks&&(i==0||e.tick>=temp[i-1].tick)&&ab(e.p.x)<15000&&ab(e.p.y)<15000&&ab(e.p.z)<(skiptonMode?21000:17000)&&e.strength>=0&&e.strength<=((e.id==-5||e.id==-4)?1000:100)&&((e.mode>=0&&e.mode<=2)||(e.id==-8&&(e.mode==5||e.mode==9||((e.mode==3||e.mode==4||e.mode>=6&&e.mode<=8)&&(mapMode||e.p.z>4992.f))))||(!e.id&&(e.mode==4||(mapMode&&e.mode>=8&&e.mode<72))&&e.strength<=1.0f&&e.energy>0)||(!e.id&&e.mode==5&&e.strength<=4&&e.energy>0))&&e.energy>=0&&e.energy<1e6f&&(e.id==-4?(e.d.x>0&&e.d.x<OWNER_MAX*100.f&&e.d.y>=0&&e.d.y<=700):len(e.d)<=(e.id<0?17000.f:mapMode&&e.mode>=8?6000.f:1000.f));
+    if(e.id==-15)ok=mapMode&&e.tick>=0&&U(e.tick)<=data.ticks&&(!i||e.tick>=temp[i-1].tick);
+    else if(e.id==-12||e.id==-13)ok=e.tick>=0&&U(e.tick)<=data.ticks&&(!i||e.tick>=temp[i-1].tick)&&LondonParked::valid(e);
     if(e.id==-14)ok=e.tick>=0&&U(e.tick)<=data.ticks&&(!i||e.tick>=temp[i-1].tick)&&Doors::valid(e);
     if(e.id==-10||e.id==-11)ok=e.tick>=0&&U(e.tick)<=data.ticks&&(!i||e.tick>=temp[i-1].tick)&&CarCuts::valid(e);
     if(e.id<=-100&&(e.mode==6||e.mode==7))ok=e.tick>=0&&U(e.tick)<=data.ticks&&(!i||e.tick>=temp[i-1].tick)&&
@@ -444,6 +450,19 @@ void replayCommands(){
 void travel(float,float,float,bool,bool,int who=0);
 namespace Rail {static void rideTick();}
 namespace Lifts {static void step();static bool use(int);}
+// The world moves sixty times a second and the picture whenever it is ready. A
+// driven car is drawn part of the way between its last two places, so the road
+// goes by evenly at any frame rate. Nothing but the picture sees this.
+namespace Between {
+static User from,real;static int at=-1;static bool on;
+static void enter(){
+ on=mapMode&&user.mode==2&&from.mode==2&&!replay&&!pause&&at==simTick-1&&!Flight::active();if(!on)return;
+ V d=user.eye-from.eye;if(dot(d,d)>9){on=false;return;}
+ real=user;const float t=clamp(Phys::blend,0,1);float turn=user.yaw-from.yaw;while(turn>3.14159265f)turn-=6.2831853f;while(turn<-3.14159265f)turn+=6.2831853f;
+ user.eye=from.eye+d*t;user.yaw=from.yaw+turn*t;
+}
+static void leave(){if(on)user=real;on=false;}
+}
 void walkMotion06(int,float,float,bool,float);
 float throttleInput,steeringInput;bool boostInput,brakeInput;
 // Milliseconds spent on movement, physics, traffic, fires and doors, then people.
@@ -452,7 +471,7 @@ void tick(){
  double clock=now();auto lap=[&](int k){const double t=now();stepSpent[k]+=1000*(t-clock);clock=t;};
  bool live=!replay;replayCommands();if(!live&&!replay)return;
  if(live){
-  Tape::before();
+  Tape::before();Between::from=user;Between::at=simTick;
   if(!isTest&&user.mode==2&&!Flight::active()&&!serviceBusy())travel(1.f/60,throttleInput,steeringInput,boostInput,brakeInput);
   if(streetMode)streetSlideCars(1.f/60);else londonSlideCars(1.f/60);
   Flight::step(1.f/60);Toy::step();if(merseyMode||(mapMode&&World::wet))Marine::advance();
@@ -535,6 +554,7 @@ void travel(float dt,float fwd,float side,bool boost,bool jump,int who){
  }
  V pace=dir*fwd+right*side;pace=pace*((car?walkSpeed06:Gait::pace(who,boost))/mx(1,len(pace)));
  V motion=car?motorDrive(dt,fwd,side,boost,keys[32]||jump):V{};
+ if(car&&mapMode)Greenery::car(dt);
  // A departing rider inherits the moving deck's horizontal velocity.
  // A teleport cannot carry that momentum to a different spawn.
  auto& drift=fallMotion06[who];

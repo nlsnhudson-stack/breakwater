@@ -70,7 +70,7 @@ static void scan(const Scan& q,int share,Contact& best){
  if(!share){
   query(c,h,[&](int row){
    const Box& box=boxes[row];
-   if(Terrain::ignore(row)||box.p.y+box.s.y*.5f<.28f)return;
+   if(Terrain::ignore(row)||box.p.y+box.s.y*.5f<.28f||(mapMode&&(box.flags&255u)==8u))return;
    visit(row,box.p,box.s*.5f,Phys::flat,{});
   });
   return;

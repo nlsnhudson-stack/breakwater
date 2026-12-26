@@ -258,7 +258,15 @@ Draw *visible;int submitted,staticCount,overflowCount;
 constexpr int MAX_EVENTS=32768;
 Puff events[MAX_EVENTS];int eventCount;U totalEvents;
 Camera camera;
-void puff(Puff p){if(eventCount<MAX_EVENTS)events[eventCount++]=p;++totalEvents;}
+void puff(Puff p){
+ if(mapMode&&!(p.mat&(1048576u|524288u))&&p.mat!=257u&&(p.mat&255u)!=8u&&uproar<.3f){
+  // A scrape along a wall says the same thing forty times over. Once will do.
+  static struct {V p;int tick;U kind;} last[12];static int at;
+  p.mat|=PuffCrisp;const U kind=p.mat&255u;
+  if(p.mat&PuffVisualOnly||p.strength>.2f)for(auto& l:last)if(l.kind==kind+1&&puffClock>=l.tick&&puffClock-l.tick<9&&dot(l.p-p.p,l.p-p.p)<2.2f)p.mat|=PuffBare;
+  if(!(p.mat&PuffBare)){last[at].p=p.p;last[at].tick=puffClock;last[at].kind=kind+1;at=(at+1)%12;}
+ }
+ if(eventCount<MAX_EVENTS)events[eventCount++]=p;++totalEvents;}
 inline bool inView(V d,float r,float sq){
  if(sq<75*75)return true;
  float z=dot(d,camera.dir);

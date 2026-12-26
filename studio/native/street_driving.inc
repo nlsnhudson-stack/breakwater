@@ -17,7 +17,7 @@ static V parkedVelocity(const Actors::State& a){return a.dir*a.speed+sideOf(a.di
 static void giveVelocity(Actors::State& a,V v){
  a.speed=dot(a.dir,v);a.cruise=dot(sideOf(a.dir),v);
 }
-static bool coastFits(int id,V p,V f){
+static bool coastFits(int id,V p,V f,bool cars=true){
  using namespace Actors;
  auto& t=Coach::Street::plan(seeds[id].kind);
  auto& old=states[id];
@@ -27,13 +27,13 @@ static bool coastFits(int id,V p,V f){
  Phys::Basis r=scan.to.b;
  V h={t.l,(t.roof-.19f)*.5f,t.w},c=p+V{0,.19f+h.y,0},ext=r.extent(h);
  if(scan.best.zone>=0||Terrain::overlap(c,ext)||Flight::wreckOverlap(c,ext))return false;
- for(int j=nRoad;j<nRoad+streetCars;j++){
+ for(int j=nRoad;cars&&j<nRoad+streetCars;j++){
   if(j==id||states[j].hidden)continue;
   auto& a=states[j];U k=seeds[j].kind,lost=dents[j].missing;
   scan.other(parkedPose(a.p,a.dir,k,lost),k,lost,j);
   if(scan.best.zone>=0)return false;
  }
- if(user.mode==2){
+ if(user.mode==2&&cars){
   scan.other(drivePose(user.eye-V{0,1.12f,0},user.yaw),spec(motorChoice).mesh,wheelState.panel.missing,id);
  }
  return scan.best.zone<0;
@@ -101,7 +101,8 @@ static void makeWay(int id,V step,float force,int depth){
   auto& u=Coach::Street::plan(Actors::seeds[j].kind);V gap=b.p-a.p;
   if(ab(gap.y)<2&&len(gap)<t.l+u.l+.4f){if(cityFleet()){if(mapMode&&b.committed)b.cruise=0;b.committed=false;}makeWay(j,step,force*.8f,depth+1);}
  }
- if(!coastFits(id,a.p+step,a.dir)&&!replay&&force>1.5f&&numEdits<maxEdits()-6){
+ // Only a wall is broken open. In a row of cars they just push one another.
+ if(!coastFits(id,a.p+step,a.dir,false)&&!replay&&force>1.5f&&numEdits<maxEdits()-6){
   auto r=axes(atan2f(a.dir.x,-a.dir.z));float reach=ab(dot(r.x,dir))*t.l+ab(dot(r.z,dir))*t.w;
   execute({simTick,0,a.p+dir*(reach+.15f)+V{0,.95f,0},dir*mx(4.f,force),clamp(t.w+.35f,1.1f,1.7f),.62f,5},true);
  }
@@ -165,7 +166,7 @@ static bool streetDriveStep(V& dx,float dt){
   if(ploughing()&&h.car<0&&!replay&&numEdits<maxEdits()-3&&dot(n,dir)>.42f&&(h.row<0||!Phys::Patch::immune(h.row))){
    U mat=h.flags&255;bool post=h.flags&256,fixture=h.flags&1024,glass=mat==5,light=h.row>=0&&(fixture||glass||mat==6||mat==7||mat==8);
    float least=pulling?crawl(weight):0,force=mx(impact,least),heft=clamp(__builtin_sqrtf(weight),1.2f,3.2f);
-   if(force>(light?1.2f:post?4.f:2.6f)){
+   if(force>(light?1.2f:post&&!pulling?4.f:2.6f)){
     // Open a hole the size of the vehicle, not a scratch in the wall. What is
     // struck high up only has to clear the roof.
     auto& body=Coach::Street::plan(specNow.mesh);
@@ -318,4 +319,14 @@ static bool streetDriveStep(V& dx,float dt){
   if(iteration&&len(velocity-after)<.0001f)break;
  }
  return false;
+}
+namespace Greenery {
+// A car clears what its body goes through, not the crown over its roof.
+static void car(float dt){
+ if(user.mode!=2||ab(user.v)<2.2f)return;
+ const auto& body=Coach::Street::plan(Road::spec(motorChoice).mesh);const V f=forward(user.yaw),r{-f.z,0,f.x};
+ const float up=(body.roof-.35f)*.5f;const Shape s{{(user.v>0?.12f:-.12f)*body.l+user.v*dt,.35f+up-1.12f,0},{body.l*.9f,up*.8f,body.w*.95f}};
+ const float felt=brush(user.eye,f,r,{0,1,0},&s,1,f*user.v,body.l+3.2f,10);
+ if(felt>0){const float k=1-mn(.025f,.0035f*felt/__builtin_sqrtf(mx(.3f,Road::mass(Road::spec(motorChoice).mesh))));user.v*=k;wheelState.previous*=k;}
+}
 }

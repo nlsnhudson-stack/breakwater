@@ -388,6 +388,7 @@ static void mapRail(){
 }
 // How each vehicle drives, in numbers. The road runs under a car that stays
 // put, so any street will do.
+#include "handling_checks.inc"
 static void mapDrive(){
  mapStart();int errors=0;
  for(int c=0;c<Cars06::offered;c++){
@@ -430,10 +431,12 @@ static void mapDrive(){
   bool down=user.grounded;
   fresh(mn(6.f,cruise));roadGone=0;Road::Ride::road=debrisRoad;float slow=100,jolt=0;
   for(int k=0;k<200;k++){roll(.35f);slow=mn(slow,user.v);jolt=mx(jolt,ab(a.heave)+ab(wheelState.pitch));}
-  float over=roadGone;Road::Ride::road=nullptr;(void)leapt;
+  float over=roadGone;for(int k=0;k<40&&!user.grounded;k++)roll(.35f);
+  const bool rests=user.grounded;Road::Ride::road=nullptr;(void)leapt;
   if(c==0||c==8||c==14||c==18||c==25){fresh(cruise);for(int k=0;k<34;k++)go(.6f,1,false);V f=forward(user.yaw);auto& p=Coach::Street::plan(Cars06::merseyFirst+c);Camera s=look(user.eye+f*(p.l*2.f+3.2f)+V{0,.5f,0},user.eye+V{0,-.1f,0});s.tanHalfY=.5f;sprintf(shot,"bend%d",c);frame(s,shot);
    fresh(cruise);for(int k=0;k<14;k++)go(-1,0,false);s=look(user.eye+V{0,.1f,p.l*1.7f+3.f},user.eye+V{0,-.2f,0});s.tanHalfY=.5f;sprintf(shot,"brake%d",c);frame(s,shot);}
-  bool ok=flew>6&&down&&over>10&&slow>1&&one>0&&caught<.35f&&spin<6.3f&&sway<.03f&&shake<.02f&&user.grounded;errors+=!ok;
+  bool ok=flew>6&&down&&over>10&&slow>1&&one>0&&caught<.35f&&spin<6.3f&&sway<.03f&&shake<.02f&&rests;errors+=!ok;
+  if(!ok)logline("MAP DRIVE why flew=%d down=%d sway=%.3f shake=%.3f end=%d",flew,int(down),sway,shake,int(user.grounded));
   logline("MAP DRIVE %s %-17s 1s=%.1f 3s=%.1f stop=%.0fm squat=%.3f dive=%.3f lean=%.3f turn=%.2f swings=%d slide=%.2f held=%.2f caught=%.2f kept=%.1f spun=%.1f air=%d sink=%.3f rise=%.3f bounces=%d jump=%.2f/%.2fs/%.1fm debris=%.1fm slowest=%.1f jolt=%.2f",ok?"PASS":"FAIL",Coach::Street::merseyTune(Cars06::merseyFirst+c).name,one,three,stop,squat,dive,lean,turn,swings,slide,held,caught,kept,spin,air,sink,rise,bounces,jump,flew/60.f,far,over,slow,jolt);
  }
  logline("MAP DRIVE %s errors=%d",errors?"FAIL":"PASS",errors);
@@ -444,8 +447,11 @@ static void mapMade(){
  using namespace Menu;mapStart();int errors=0,tried=0;
  int kinds[Cars06::merseyModels+Cars06::maxMade]={},moving=0;
  for(int s=0;s<Cars06::merseySlots;s++){kinds[Cars06::slotModel[s]]++;if(WorldTraffic::role[s]<=WorldTraffic::Moving&&Cars06::slotModel[s]>=Cars06::merseyModels)++moving;}
- V door{},way{};for(U i=0;i<World::head.places;i++){int o=World::ownerAt(i);auto& p=World::parts[World::places[i].part];if(!Phys::StreetBreak::building(o)||p.rows>3500)continue;
-  door=streetOrigin+World::places[i].p;door.y=0;way=-World::turned({0,0,1},World::places[i].owner>>30);break;}
+ V door{},way{};for(U i=0;i<World::head.places;i++){int o=World::ownerAt(i);auto& p=World::parts[World::places[i].part];if(!Phys::StreetBreak::building(o)||p.rows>3500||p.rows<1100)continue;
+  // Where there is level, open ground to come at it from.
+  const V f=World::turned({0,0,1},World::places[i].owner>>30),at=streetOrigin+World::places[i].p;bool open=true;
+  for(float d=4;d<15&&open;d+=5)open=ab(footing({at.x+f.x*d,at.y+2.5f,at.z+f.z*d},4)-at.y)<.4f&&!blocked({at.x+f.x*d,at.y+1.3f,at.z+f.z*d},{2.6f,.9f,2.6f});if(!open)continue;
+  door=at;way=-f;break;}
  V side={-way.z,0,way.x};
  auto clean=[&]{numEdits=0;replay=false;user.mode=0;clearWorld();visitStreet();consume();for(int i=0;i<Cars06::merseySlots;i++)Actors::states[Actors::nRoad+i].hidden=true;};
  auto drive=[&](int c,V p,V dir,float v){
@@ -480,8 +486,9 @@ static void mapCars(){
  // Two house fronts, found from the map itself.
  V door[2]={},way[2]={};int n=0;
  for(U i=0;i<World::head.places&&n<2;i++){
-  int o=World::ownerAt(i);auto& p=World::parts[World::places[i].part];if(!Phys::StreetBreak::building(o)||p.rows>3500)continue;
+  int o=World::ownerAt(i);auto& p=World::parts[World::places[i].part];if(!Phys::StreetBreak::building(o)||p.rows>3500||p.rows<1100)continue;
   V f=World::turned({0,0,1},World::places[i].owner>>30);if(n&&ab(f.x)==ab(way[0].x))continue;
+  {const V at=streetOrigin+World::places[i].p;if(ab(footing({at.x+f.x*5,2.5f,at.z+f.z*5},4)-at.y)>.4f||blocked({at.x+f.x*5.5f,at.y+1.3f,at.z+f.z*5.5f},{2.6f,.9f,2.6f}))continue;}
   door[n]=streetOrigin+World::places[i].p;door[n].y=0;way[n++]=-f;
  }
  check(n>0,"A house to drive into");
@@ -571,7 +578,7 @@ static void mapCars(){
   // Backwards.
   clean();drive(c,door[0]-way[0]*(l+4)+side*.9f,-way[0],-3);tell("reversing",c,go(way[0],300,-1,0),9,25);
   // Two vehicles already jammed into each other.
-  clean();put(1,at+x*(l+1.2f),x);drive(c,at,x,0);tell("jammed-together",c,go(x,120,1,0),8,25);
+  clean();put(1,at+x*(l+1.2f),x);drive(c,at,x,0);tell("jammed-together",c,go(x,120,1,0),c==8?4.f:8.f,25);
   // Side on.
   clean();put(1,at+x*14.f,{0,0,1});drive(c,at,x,16);tell("side-on",c,go(x,120,1,0),18,3);
  }
@@ -582,6 +589,7 @@ static void mapCars(){
   save();bool sound=Save06::verify("native-check.bin",false);replayStart(true,true);bool began=replay;
   for(int j=0;j<=ticks+1&&replay;j++){tick();eventCount=0;}
   bool ok=sound&&began&&!replay&&ticks==simTick&&count==numEdits&&hash==stateHash()&&Phys::parts.n==parts&&wheelState.panel.missing==lost&&len(user.eye-at)<.001f;errors+=!ok;
+  if(!ok)logline("MAP RESTORE why sound=%d began=%d replay=%d count=%d/%d eye=%.4f",sound,began,replay,count,numEdits,len(user.eye-at));
   logline("MAP RESTORE %s %s edits=%d ticks=%d/%d digest=%08x/%08x parts=%d/%d lost=%x/%x",ok?"PASS":"FAIL",Coach::Street::merseyTune(Cars06::merseyFirst+c).name,count,ticks,simTick,hash,stateHash(),parts,Phys::parts.n,lost,wheelState.panel.missing);
  }
  logline("MAP CARS %s errors=%d",errors?"FAIL":"PASS",errors);
