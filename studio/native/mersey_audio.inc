@@ -31,7 +31,7 @@ struct Harbour {
   Water port,starboard;
   Mode exhaust,mount,screw,pipe,keel,plate,seam,reverse,shaftCase;
   float bubbleAir,cavitation,astern,shaftLoad;
-  Osc fire,shaft,ring,glug,aux;
+  Osc fire,shaft,ring,glug,aux,blade;Mode washMode;
   U seed;
   int bubble,flex;
   float pitch,load,flow,leak,submerge,master,left,right,muffleL,muffleR,width;
@@ -88,7 +88,10 @@ struct Harbour {
     float pair=aux.step(hz*3.015f);
     float motor=(.43f*stroke+.25f*turn+(.17f+.15f*size)*order+.26f*size*pair+.44f*seat+2.7f*burn)
        *(.019f+.058f*pedal+.015f*speedWash);
-    motor+=prop*(.13f*pedal+.16f*speedWash);
+    float passage=blade.step(hz*(.64f+.27f*size));
+    float wakeBody=washMode.excite(both*(1+.62f*passage),.031f-.018f*size,.64f);
+    motor+=prop*(.13f*pedal+.16f*speedWash)+wakeBody*.17f*speedWash;
+    motor+=.018f*passage*speedWash*pedal;
     // Reversing under way loads the shaft before the wake can reverse.
     // Cavitation is strongest when the prop is turning faster than the
     // vessel is moving. A dry idle has neither hiss nor reversing whine.

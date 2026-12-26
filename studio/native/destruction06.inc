@@ -5,7 +5,7 @@ namespace Rubble {
 enum Sound { Stone,Brick,Earth,Wood,Metal,Pane,Slab,Shock,Strain,Rip,Grind,Flurry,Pass,Shards,Roll,Crackle,
  Mortar,Joists,AirRush,Gravel,Fender,Chassis,Pleat,Glazing,Bonnet,Rail,Kerb,Splinter,
  Plating,BreakingSea,Keel,WakeAir,Thump,Deluge,AirframeFold,Afterfall,
- Shot,Motor,Tone,Whirl,Boom,Horn,LongHorn,Count };
+ Shot,Motor,Tone,Whirl,Boom,Horn,LongHorn,Brush,Count };
 constexpr int versions=6;
 struct Sample {float* wave;int frames;};
 static Sample bank[Count][versions];
@@ -264,6 +264,14 @@ struct Build {
     packet(.16f,.09f,.62f,80,720,1.0f,1.1f);packet(.38f,.16f,.7f,36,300,.9f,.9f);
     for(int i=0;i<4;i++)body(range(.01f,.3f),range(1.1f,1.9f),range(.3f,.7f));
     bits(Stone,46,.18f,1.7f,.34f);break;
+   case Brush:
+    packet(0,.016f,.104f,250,1900,.67f,.91f);
+    for(int j=0;j<43;j++){
+     float t=range(0,.31f);
+     packet(t,.002f,.019f,1100,range(3400,10400),range(.19f,.68f)*(1-2*t),.74f);
+     if(j%11==0)chip(Wood,t,range(1.7f,3.2f),.24f);
+    }
+    break;
    case Horn:case LongHorn:{
     // A ship's whistle: three reeds a little out of tune, with air in it.
     const float on=type==Horn?.72f:3.7f;const int n=int(RATE*on);constexpr float reeds[]={138.6f,174.6f,207.7f};
@@ -292,7 +300,7 @@ static void prepare(){
  state=0x16b86a79u;
  constexpr float lengths[Count]={.73f,.71f,.76f,.68f,.84f,.86f,1.63f,2.32f,1.55f,.94f,1.14f,1.26f,.46f,.75f,2.55f,1.9f,
   .68f,.97f,1.05f,.93f,.39f,.72f,.82f,1.28f,.97f,1.04f,.49f,.82f,
-  1.34f,1.83f,2.42f,.54f,1.21f,2.23f,1.42f,3.27f,.42f,1.62f,.22f,.38f,2.9f,.95f,4.1f};
+  1.34f,1.83f,2.42f,.54f,1.21f,2.23f,1.42f,3.27f,.42f,1.62f,.22f,.38f,2.9f,.95f,4.1f,.66f};
  for(int i=0;i<Count;i++)for(auto& sample:bank[i]){
   sample.frames=int(lengths[i]*RATE);sample.wave=make<float>(sample.frames+1);
   Build{sample.wave,sample.frames}.create(Sound(i));

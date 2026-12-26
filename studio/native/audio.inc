@@ -5,7 +5,7 @@
 namespace Live {namespace Flight {V sound();}}
 namespace Audio {
 // Copy only the audible controls. The worker never reads live vehicle data.
-struct CarState {bool disabled,reverse,sport,airborne,inside;};
+struct CarState {bool disabled,reverse,sport,airborne,inside,diesel,bike;};
 enum Kind { Burst,CarCrash,PlaneCrash,Tear,Scrape,Collapse,Flyby,Tinkle,Bend,Settle,Fire,
  BearingCrack,BeamShear,FallRush,RubbleTail,StreetContact,HullImpact,HullSplit,
  GunShot,RocketFire,ChargeSet,HammerSwing,HammerHit,BigBlast,ShipAlarm,FlakShot,MissileRun,TrainHorn,KindCount };
@@ -184,7 +184,12 @@ static void receive(){
  if(index==end){
   // Pausing publication must not leave the last aircraft or road motor
   // at full power. Their normal envelopes take care of the release.
-  if(vehicleAge<28&&++vehicleAge==28){airframe={};speed=0;}
+  if(vehicleAge<28&&++vehicleAge==28){
+    airframe={};speed=0;
+    for(auto& a:scene.jets)a.gain=0;
+    for(auto& a:scene.cars)a.gain=0;
+    for(auto& a:scene.trains)a.gain=0;
+   }
   return;
  }
  vehicleAge=0;

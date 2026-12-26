@@ -27,34 +27,81 @@ static void prepare(){
 }
 struct JetType {float shaft,blades,fan,buzz,roar,roarHz,crackle,hull;};
 //               N1 rev/s blades fan  buzz roar  Hz crackle cabin noise
-static constexpr JetType jets[8]={{0},{123,22,.045f,.03f,.30f,620,0,.9f},{87,36,.04f,.07f,.32f,480,0,1.f},{},{},
+static constexpr JetType jets[8]={{0},{123,22,.045f,.03f,.30f,620,0,.9f},{87,36,.04f,.07f,.32f,480,0,1.f},
+ {73,30,.043f,.08f,.38f,415,.05f,1.14f},{68,26,.04f,.09f,.41f,385,.12f,1.2f},
  {165,24,.03f,.05f,.50f,430,.5f,1.25f},{108,31,.025f,.03f,.52f,360,.4f,1.15f},{48,24,.045f,.10f,.36f,300,0,.8f}};
 struct Jet {
  Noise n,o;Svf ventR;Turn shaftA,shaftB,bladeA,bladeB;Svf roarL,roarR,core,whirl,layerL,layerR,vent,shellL,shellR,floorL,floorR;
- float n1,air,in,lvl,flut,note,wide;
- void fill(float* l,float* r,int type,float rpm,float speed,float inside,float gain,float pitch,int count){
-  if(!note)note=1;const JetType& t=jets[type];if(!n.s){n.s=0x51f3a7c1u;o.s=0xa3c59ac3u;}
+ float n1,air,in,lvl,flut,note;
+ Noise weather;Svf buffet,frame,edgeL,edgeR,gearBay,combustor;
+ Turn compressor,spool,caseA,caseB;
+ float gust,eddy,load,gear,side,aspect,beating;
+ Turn shaftOrder,auxFan;Svf bypass;
+ void fill(float* l,float* r,int type,float rpm,float speed,float inside,float gain,float pitch,int count,int id,float gearGoal,float slip,float facing){
+  if(!note)note=1;const JetType& t=jets[type];if(!n.s){n.s=(0x51f3a7c1u^U(id)*2654435761u)|1u;
+   o.s=(0xa3c59ac3u^U(id)*7919u)|1u;weather.s=n.s^0x88448220u;
+   caseB.p=(id%13)*.071f;in=inside;air=clamp(speed/170,0,1.3f);n1=load=rpm;}
   // Nothing is set at a block edge: coefficients every 32 samples from smoothed controls.
   for(int at=0;at<count;at+=32){
-   n1+=(rpm-n1)*(rpm>n1?.0009f:.0006f);air+=(clamp(speed/170,0,1.3f)-air)*.004f;in+=(inside-in)*.006f;lvl+=(gain-lvl)*.006f;
+   n1+=(rpm-n1)*(rpm>n1?.0038f:.0027f);air+=(clamp(speed/170,0,1.3f)-air)*.004f;in+=(inside-in)*.006f;lvl+=(gain-lvl)*.006f;
    float p=clamp(n1,0,1.1f),jet=p*p*p,q=air*air;
+   load+=(rpm-load)*.009f;side+=(slip-side)*.013f;gear+=(gearGoal-gear)*.009f;
+   aspect+=(facing-aspect)*.01f;
+   gust+=(weather.white()-gust)*.0014f;eddy+=(weather.white()-eddy)*.009f;
+   beating+=(weather.white()-beating)*.0007f;
+   float gusts=clamp(1+gust*6+eddy*1.3f,.55f,1.6f);
+   float order=type==5?3:type==6?4:type==7?5:2;
+   float gfan=gOf(note*(type==5?1780:type==7?370:680)*(.38f+.68f*p));
+   float wash=q*gusts*(1+.45f*ab(side));
+   float gfuselage=gOf(72+47*air+32*gear),gframe=gOf(type==7?49:type==5?133:86);
+   float gedge=gOf(1240+air*2100+430*side),ggear=gOf(300+350*air),gfire=gOf(72+73*load);
    note+=(pitch-note)*.02f;float hz=note*t.shaft*(.22f+.78f*p),bpf=mn(hz*t.blades,9000);
    float gr=gOf(t.roarHz*(.55f+.6f*p)),gc=gOf(170+190*p),gl=gOf(700+1500*air),gv=gOf(2600),gb=gOf(bpf);
-   float open=1-in,gs=gOf(17000*open*open+1500),gf=gOf(48+42*in);
-   float fan=t.fan*p*(.35f+.65f*open)*(open>.5f?1:.35f+1.3f*open),buzz=t.buzz*clamp((p-.72f)*4,0,1)*(1-.45f*in);
-   float roar=t.roar*jet*(1-.62f*in),rumble=.16f*(.15f+p)*(1-.35f*in),skin=(.10f+.26f*in)*t.hull*q,duct=(.040f+.055f*q)*in;
+   float open=1-in,gs=gOf(17000*open*open+1500),gf=gOf(38+11*in);
+   float fan=t.fan*p*(.23f+.58f*open)*(1-.52f*aspect);
+   float buzz=t.buzz*clamp((p-.48f)*2,0,1)*(1-.45f*in);
+   float spread=type==5?0:clamp(.003f+.049f*beating,.0005f,.006f);
+   float hot=note*(320+load*(type==5?1580:840));
+   float whistleGain=(.007f+.014f*load)*(1-.55f*in)*(1-.4f*aspect);
+   float thrust=(.13f+.24f*jet)*(1+.44f*aspect);
+   float roar=t.roar*jet*(1-.60f*in)*(1+.53f*aspect),rumble=.18f*(.15f+p);
+   float skin=(.076f+.057f*in)*t.hull*wash,duct=(.015f+.011f*q)*in;
    for(int i=at;i<at+32;i++){
     float a=n.pink(),b=o.pink(),m=.7f*(a+b),c=n.white(),e=o.white();
     roarL.run(a+.25f*b,gr,1.3f);roarR.run(b+.25f*a,gr,1.3f);core.run(m,gc,1.5f);
     layerL.run(a,gl,1.4f);layerR.run(b,gl,1.4f);vent.run(c,gv,1.8f);ventR.run(e,gv,1.8f);whirl.run(c,gb,.6f);
     float x1=.45f*roarL.lp+.8f*roarL.bp,x2=.45f*roarR.lp+.8f*roarR.bp;
     x1+=t.crackle*jet*mx(0,x1)*x1*3;x2+=t.crackle*jet*mx(0,x2)*x2*3;
-    float s1=saw[0].at(shaftA.step(hz)),s2=saw[1].at(shaftB.step(hz*1.0031f));
-    float f1=sine.at(bladeA.step(bpf)),f2=sine.at(bladeB.step(bpf*1.0031f));
+    float s1=saw[0].at(shaftA.step(hz)),s2=saw[1].at(shaftB.step(hz*(1+spread)));
+    float f1=sine.at(bladeA.step(bpf)),f2=sine.at(bladeB.step(bpf*(1+spread)));
     flut+=(c-flut)*.0008f;float am=1+flut*9;
-    float mid=rumble*core.bp+.9f*fan*whirl.bp;
-    wide+=(c-wide)*.35f;const float wing=.05f*in*q*(c-wide);float L=mid+wing+roar*x1+buzz*(s1+.35f*s2)+fan*am*(f1+.3f*f2)+skin*layerL.lp;
-    float R=mid-wing+roar*x2+buzz*(s2+.35f*s1)+fan*am*(f2+.3f*f1)+skin*layerR.lp;
+    // Exhaust pulses, shaft orders conducted through the mounts, and
+    // compressor whine have distinct response times and directionality.
+    float phase=caseA.step(hz),twin=caseB.step(hz*(1+spread));
+    float shafts=sine.at(phase)+(type==5?0:.72f*sine.at(twin));
+    float turbine=sine.at(compressor.step(hot))+.37f*sine.at(spool.step(hot*1.973f));
+    combustor.run(m*(1+.15f*shafts),gfire,.91f);
+    float mid=rumble*core.bp+.8f*fan*whirl.bp+thrust*p*combustor.bp
+              +p*(.017f+.015f*in)*shafts+whistleGain*load*turbine;
+    // The gearbox order moves with shaft speed, the bypass duct
+    // resonance stays broad. The fighter canopy transmits more whine.
+    float gearbox=sine.at(shaftOrder.step(order*hz*(1+.006f*eddy)));
+    float beat=sine.at(auxFan.step((order+1)*hz*(1+spread)));
+    bypass.run(m*(1+.28f*gearbox),gfan,.53f);
+    mid+=p*((type==5?.038f:.014f)*gearbox+.009f*beat
+         +(type==7?.15f:type==5?.085f:.11f)*bypass.bp);
+    float windL=0,windR=0;
+    if(id<=2){
+     buffet.run(m,gfuselage,.89f);frame.run(m,gframe,.43f);
+     gearBay.run(a-b,ggear,.78f);
+     edgeL.run(c,gedge,.92f);edgeR.run(e,gedge,.92f);
+     float buff=wash*((type==5?.115f:.157f)*buffet.bp+in*(type==7?.137f:.058f)*frame.bp+gear*.17f*gearBay.bp);
+     float slipstream=wash*(.069f-(type==5?.018f:.044f)*in);
+     windL=buff+slipstream*(1-.52f*side)*edgeL.bp;
+     windR=buff+slipstream*(1+.52f*side)*edgeR.bp;
+    }
+    float L=mid+windL+roar*x1+buzz*(s1+.35f*s2)+fan*am*(f1+.3f*f2)+skin*layerL.lp;
+    float R=mid+windR+roar*x2+buzz*(s2+.35f*s1)+fan*am*(f2+.3f*f1)+skin*layerR.lp;
     shellL.run(L,gs,1.3f);shellR.run(R,gs,1.3f);
     float hL=shellL.lp+.22f*in*(L-shellL.lp),hR=shellR.lp+.22f*in*(R-shellR.lp);
     floorL.run(hL,gf,1.41f);floorR.run(hR,gf,1.41f);

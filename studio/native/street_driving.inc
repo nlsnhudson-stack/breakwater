@@ -228,7 +228,7 @@ static bool streetDriveStep(V& dx,float dt){
    hitHull(strike,impact*(user.v<0?-1.f:1.f));
    float cost=(.74f+.037f*impact+chip)/__builtin_sqrtf(weight);
    V next=velocity-n*mn(impact,cost);
-   Audio::streetCarImpact(h.point,impact,tangential,4u,weight);
+   Audio::streetCarImpact(h.point,impact,tangential,h.flags,weight);
    transfer(velocity,next,h.point-user.eye);
    setMotion(next);dx=next*dt;
    continue;

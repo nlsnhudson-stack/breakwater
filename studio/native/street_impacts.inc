@@ -30,7 +30,7 @@ struct Friction {
  void touch(V point,float speed,bool steel,bool soft){
   p=point;hold=8;
   amount=speed*(soft?.079f:.19f);
-  metal=steel?1.f:.48f;rate=.73f+.48f*speed;
+  metal=steel?1.f:soft?.025f:.13f;rate=(steel?.83f:soft?.39f:.55f)+.41f*speed;
  }
  void fill(float* l,float* r){
   if(!hold&&left<.00001f&&right<.00001f)return;
@@ -52,7 +52,7 @@ struct Friction {
    float burr=edge.tick(y,.118f*k,.053f);
    float scrape=ring.tick(x,.182f*k,.035f);
    float whine=wire.tick(y,.274f*k,.067f);
-   float body=(.52f*sheet+.54f*burr+metal*(.51f*scrape+.25f*whine))*force;
+   float body=(.52f*sheet+(.14f+.40f*metal)*burr+metal*(.51f*scrape+.25f*whine))*force;
    float signal=body+1.04f*dust+.41f*texture;
    l[i]+=signal*approach(left,a,a>left?.0013f:.00024f);
    r[i]+=signal*approach(right,b,b>right?.0013f:.00024f);
@@ -81,12 +81,13 @@ static void contact(Signal s){
  const auto flags=U(s.material);
  int m=int(flags&255u);
  bool vehicle=flags&65536u,pane=m==5,post=m==4&&!vehicle;
- bool yielding=m==6||m==7||m==8,rigid=flags&(256u|4096u);
+ bool soil=m==1,leaves=m==8;
+ bool yielding=m==6||m==7||soil||leaves,rigid=flags&(256u|4096u);
  float speed=s.v.x,drag=s.v.y,mass=s.v.z;
  float weight=__builtin_sqrtf(mass);
  float normal=speed*(.34f+.66f*weight),slide=drag/(drag+8.f);
  float strength=normal/(normal+10.f);
- float body=strength*(pane?.36f:yielding?.52f:post?.76f:rigid?1.12f:1.f);
+ float body=strength*(pane?.23f:leaves?.10f:soil?.32f:yielding?.46f:post?.76f:rigid?1.12f:1.f);
  float tune=clamp(1.23f-.26f*strength-.122f*(weight-1),.72f,1.26f);
  bool same=near(s.p,6.f);
  bool brushing=speed<4.4f&&drag>speed*2.55f;
@@ -109,14 +110,29 @@ static void contact(Signal s){
   if(vehicle&&normal>6){
    play(Chassis,s.p-across*1.2f,.69f*strength,.079f+.039f*roll(),tune*.79f);
    play(Bonnet,s.p-across*.7f,1.35f*strength,.024f,tune*.94f);
-  }else if(post)play(Rail,s.p,1.36f*strength,0,flags&1024u?1.06f:.9f);
-  else if(yielding)play(m==8?Earth:Splinter,s.p,1.36f*strength,.003f,1.05f);
+  }else if(post){
+   play(Rail,s.p,.69f*strength,0,flags&1024u?.97f:.76f);
+   if(normal>6)play(Rip,s.p,.67f*strength,.016f,.91f);
+  }
+  else if(leaves){
+   // A bumper pushes through the hedge before individual branches snap.
+   play(Brush,s.p,1.1f*strength,0,1.12f);
+   if(normal>9)play(Splinter,s.p+across*.6f,.29f*strength,.074f,1.39f);
+  }else if(yielding){
+   play(soil?Earth:Splinter,s.p,1.55f*strength,.003f,soil?.72f:1.08f);
+   if(normal>7)play(soil?Gravel:Wood,s.p+across*.8f,.68f*strength,.061f,soil?.59f:.79f);
+   if(!soil&&normal>11)play(Joists,s.p-across,.47f*strength,.047f,1.31f);
+  }
   else if(!pane){
-   play(Kerb,s.p,(m==3?.94f:.77f)*strength,0,tune);
+   play(Kerb,s.p,(m==3?.54f:m==2?.69f:.96f)*strength,0,tune);
+   if(normal>4)play(m==3?Brick:Stone,s.p,1.04f*strength,.009f,m==3?1.14f:m==2?.59f:.76f);
    if(normal>6.6f)play(m==3?Mortar:Gravel,s.p+across*.81f,.84f*strength,.036f+.02f*roll(),1.16f);
   }
+  if(normal>14&&!pane&&!yielding&&!vehicle&&!post){
+   play(m==3?Flurry:Grind,s.p+across,.48f*strength,.083f,m==3?1.22f:.81f);
+  }
   if(normal>11.5f&&!pane&&!yielding){
-   play(m==3?Brick:Metal,s.p-across*1.47f,(m==3?.43f:.217f)*strength,.126f+.08f*roll(),m==3?1.07f:1.73f);
+   play(m==3?Brick:post||vehicle?Metal:Stone,s.p-across*1.47f,.38f*strength,.126f+.08f*roll(),m==3?1.07f:.94f);
    play(m==3?Gravel:Shards,s.p+across*2.08f,(m==3?.59f:.255f)*strength,.194f+.12f*roll(),1.16f);
   }
  }

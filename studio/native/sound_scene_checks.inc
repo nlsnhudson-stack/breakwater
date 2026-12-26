@@ -8,9 +8,12 @@ static void all(){
  struct Take {const char* name;V p,to;int model;bool inside;int light;};
  static const Take takes[]={{"a320-cabin",{0,320,0},{100,320,0},2,true,0},{"a380-cabin",{0,320,0},{100,320,0},7,true,0},{"f35-cockpit",{0,320,0},{100,320,0},5,true,0},{"concorde-outside",{0,320,0},{100,320,0},6,false,0},
   {"high-street",{-262,1.7f,58},{-230,2,71},0,false,0},{"park",{-740,1.7f,300},{-700,1.7f,320},0,false,0},{"market-blast",{2641,1.7f,-2580},{2650,1,-2612},0,false,0},{"airport",{-3200,2,-60},{-3300,2,-160},0,false,0},{"rain",{-262,1.7f,58},{-230,2,71},0,false,2},{"car",{0,0,0},{0,0,0},-1,false,0},
-  {"panic",{2641,1.7f,-2580},{2650,1,-2612},-2,false,0},{"panic-street",{-262,1.7f,58},{-230,2,71},-2,false,0},{"panic-quiet",{2641,1.7f,-2580},{2650,1,-2612},-2,false,0},{"siren",{-262,1.7f,58},{-230,2,71},0,false,0},{"materials",{-262,1.7f,58},{-230,2,71},0,false,0}};
+  {"panic",{2641,1.7f,-2580},{2650,1,-2612},-2,false,0},{"panic-street",{-262,1.7f,58},{-230,2,71},-2,false,0},{"panic-quiet",{2641,1.7f,-2580},{2650,1,-2612},-2,false,0},{"siren",{-262,1.7f,58},{-230,2,71},0,false,0},{"materials",{-262,1.7f,58},{-230,2,71},0,false,0},
+  {"footsteps",{0,2,0},{0,2,-8},0,false,0},{"crash-surfaces",{0,2,0},{0,2,-8},0,false,0},
+  {"flight-wind",{0,2,0},{0,2,-8},0,false,0},{"motors",{0,2,0},{0,2,-8},0,false,0},
+  {"quay-rail",{0,2,0},{0,2,-8},0,false,0}};
  for(int i=0;i<int(sizeof takes/sizeof *takes);i++){
-  if(only>=0&&only!=i)continue;auto& t=takes[i];clearWorld();visitStreet();consume();Render::weather=t.light;const bool panic=t.model==-2;const int ticks=panic?720:i==6?660:420;const V eye=streetOrigin+t.p,to=streetOrigin+t.to;
+  if(only>=0&&only!=i)continue;auto& t=takes[i];clearWorld();visitStreet();consume();Render::weather=t.light;const bool panic=t.model==-2;const int ticks=i==15?960:i>=15?720:panic?720:i==6?660:420;const V eye=streetOrigin+t.p,to=streetOrigin+t.to;
   if(t.model>0){Flight::launch06(0,t.model,false);auto& a=Flight::plane;a.p=eye;a.v=norm(to-eye)*130;a.throttle=.9f;a.rpm=.9f;a.cockpit=t.inside;}else{user.mode=0;V e=eye;const float g=floorY(e+V{0,6,0},14);if(g>-900)e.y=g+1.7f;user.eye=e;const V f=norm(to-eye);user.yaw=atan2f(-f.z,f.x);user.pitch=0;if(t.model==-1){check(WorldTraffic::bring(0),"Room for a car");StreetMotor::board(0);}}
   for(int k=0;k<60;k++){tick();eventCount=0;}
   if(!Audio::beginReel(ticks))fail("sound check");const V at=user.eye;
@@ -24,14 +27,46 @@ static void all(){
      Phys::landings[0]={point,5100,1200,3,19};
     }
    }
-   if(i==6&&k==120)Arsenal::explode(at+forward(user.yaw)*26.f+V{0,.5f,0},{0,1,0},3.2f,0);if(i==6&&k==280)Audio::cue(Audio::BigBlast,at+V{900,0,300},1);if(panic&&k==120)Arsenal::explode(at+forward(user.yaw)*26.f+V{0,.5f,0},{0,1,0},3.2f,0);tick();SoundScene::gather(getCamera(),1.f/60);if(i==12||option("--sound-quiet=",0))hushed();if(i==13){const float x=(k-240)*.27f,d=__builtin_sqrtf(x*x+36);Audio::Mixer::requestedScene.cars[0]={3000,2,k>280?1.f:0.f,1,0,1.25f/(1+d*.022f)*(k<390),clamp(x/d,-1,1),d,x<0?1.05f:.96f};}if(option("--sound-shut=",0))Audio::Mixer::requestedScene.muffle=.8f;if(panic)heard(k);Audio::reelTick(getCamera(),events,eventCount);eventCount=0;}
+   if(i==6&&k==120)Arsenal::explode(at+forward(user.yaw)*26.f+V{0,.5f,0},{0,1,0},3.2f,0);if(i==6&&k==280)Audio::cue(Audio::BigBlast,at+V{900,0,300},1);if(panic&&k==120)Arsenal::explode(at+forward(user.yaw)*26.f+V{0,.5f,0},{0,1,0},3.2f,0);tick();SoundScene::gather(getCamera(),1.f/60);if(i==12||option("--sound-quiet=",0))hushed();if(i==13){const float x=(k-240)*.27f,d=__builtin_sqrtf(x*x+36);Audio::Mixer::requestedScene.cars[0]={3000,2,k>280?1.f:0.f,1,0,1.25f/(1+d*.022f)*(k<390),clamp(x/d,-1,1),d,x<0?1.05f:.96f};}if(option("--sound-shut=",0))Audio::Mixer::requestedScene.muffle=.8f;if(panic)heard(k);
+   if(i>=15){
+    using namespace Audio::Mixer;
+    auto& s=requestedScene;s={};s.volume=1;s.size=1;s.decay=.75f;s.wet=.07f;
+    if(i==15&&(k%120<60?k%30==6:k%15==6)){
+     constexpr int surface[]={TapStone,TapSoft,TapWood,TapMetal,TapBrick,TapGlass,TapAsphalt,TapWater};
+     bool run=k%120>=60;
+     s.taps[s.tapN++]={surface[k/120],run?.43f:.29f,(k/(run?15:30))%2?.16f:-.16f,.92f+.03f*((k/15)%5)};
+    }
+    if(i==16&&k%90==12){
+     constexpr U material[]={0,3,4,5,6,1,65540,8};
+     Audio::streetCarImpact(at+V{0,0,-4},19,2,material[k/90],1.25f);
+    }
+    if(i==17){
+     float v=clamp((k-60)*.49f,0,220);
+     s.jets[0]={1,2,k<360?.84f:.25f,v,k<570?1.f:0.f,.8f,0,0,1,k<240?1.f:0.f,k>360?.6f:0.f,0};
+    }
+    if(i==18){
+     int n=k%180;
+     Audio::streetTyres(clamp((n-15)*.22f,0,31),n>145?5.f:0.f,n>15&&n<143?.91f:0,0,1.4f,
+       {false,false,k/180==1,false,false,k/180==2,k/180==3});
+    }
+    if(i==19){
+     if(k<360)Audio::marine(8,.86f,750,0,0,.8f,-.4f,1);
+     else s.trains[0]={1001,0,mx(0,22-(k-360)*.063f),0,0,.62f,.32f,9,1};
+    }
+   }
+   Audio::reelTick(getCamera(),events,eventCount);eventCount=0;}
   if(i==6){
    int arrived=0;
    for(auto& blast:Audio::Mixer::World3::blasts)if(blast.t>0&&len(blast.origin-at)>900)++arrived;
    if(Audio::Mixer::World3::blastCount<2||!arrived)++bad;
   }
+  if(i==16&&(Audio::Mixer::accepted[Audio::StreetContact]!=8||Audio::Mixer::StreetImpact::acceptedGlass!=1||!Audio::Mixer::Rubble::started[Audio::Mixer::Rubble::Brush]))++bad;
   if(i==14&&(!Audio::Mixer::Rubble::slams||!Audio::Mixer::accepted[Audio::Tinkle]))++bad;
-  {static int16_t spare[2*Audio::Mixer::N];const double t0=now();for(int k=0;k<100;k++)Audio::Mixer::mixBlock(spare);const float ms=float(10*(now()-t0));logline("SOUND %s cost=%.3f ms for each 10 ms",takes[i].name,ms);if(ms>1.5f)++bad;}
+  {static int16_t spare[2*Audio::Mixer::N];const double t0=now();for(int k=0;k<100;k++){
+   // Keep snapshots fresh while benchmarking a sustained scene.
+   Audio::Mixer::vehicleAge=0;
+   Audio::Mixer::mixBlock(spare);
+  }const float ms=float(10*(now()-t0));logline("SOUND %s cost=%.3f ms for each 10 ms",takes[i].name,ms);if(ms>1.5f)++bad;}
   auto& s=Audio::Mixer::requestedScene;logline("SOUND %s city=%.2f leaves=%.2f sea=%.2f wind=%.2f birds=%.2f gulls=%.2f people=%.2f size=%.2f wet=%.2f muffle=%.2f jet=%.2f/%d cars=%.2f %.2f %.2f train=%.2f",t.name,s.city,s.leaves,s.sea,s.wind,s.birds,s.gulls,s.murmur,s.size,s.wet,s.muffle,s.jets[0].gain,s.jets[1].id,s.cars[0].gain,s.cars[1].gain,s.cars[2].gain,s.trains[0].gain);
   sprintf(name,"sound-%s.wav",t.name);if(!Audio::endReel(name))++bad;keys['W']=0;Render::weather=0;
  }
