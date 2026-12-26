@@ -9,6 +9,7 @@ static void mix(int16_t* target){
  Rubble::run(l,r);StreetImpact::friction.fill(l,r);
  for(int k=0;k<6;k++)if(blastOn[k])blastOn[k]=blasts[k].fill(l,r,N);
  for(auto& k:knocks)if(k.on)k.fill(l,r);
+ facades.add(l,r);
  hall.add(l,r,l,r,clamp(scene.size,.12f,1),mx(.12f,scene.decay),.55f,scene.wet,N);
  cabinWind.fill(l,r);
  // What goes on outside, behind whatever stands in between.
@@ -33,7 +34,7 @@ static void mix(int16_t* target){
  const float shake=activity*nearby;nearby=nearby>1.e-6f?nearby*.987f:0;if(!quake.s)quake.s=0x2545f491u;
  for(int i=0;i<N;i++){hush(rumbleGain,shake,shake>rumbleGain?.0004f:.00005f);if(rumbleGain>.0005f){rumble.run(quake.pink(),.0052f,.9f);const float s=rumbleGain*1.5f*rumble.bp;m[i]+=s;q[i]+=s;}}
  for(int i=0;i<N;i++){
-  const float e=mx(ab(l[i]),ab(r[i]));duck+=(e-duck)*(e>duck?.0042f:.00005f);const float k=1/(1+3*mn(1.5f,duck));hush(level,scene.volume,.0006f);
+  const float e=mx(ab(l[i]),ab(r[i]));duck+=(e-duck)*(e>duck?.0042f:.00005f);const float k=1/(1+1.35f*mn(.85f,duck));hush(level,scene.volume,.0006f);
   l[i]=level*(l[i]+k*m[i]);r[i]=level*(r[i]+k*q[i]);
  }
  for(int at=0;at<N;at+=16)limiter.chunk(l+at,r+at);

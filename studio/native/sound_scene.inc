@@ -1,6 +1,12 @@
 // What there is to hear on a Studio map, listed once a frame for the mixer:
 // the nearest aircraft, traffic and trains, footsteps, the weather, birds, the
 // sea, voices, and how large and hard the place is that the listener is in.
+static bool Audio::Mixer::obstructed(V eye,V source){
+ V path=source-eye,n;float d=len(path);
+ if(d<2)return false;
+ float limit=mn(90.f,d-.75f);
+ return Live::ray(eye,path/d,limit,n)!=-1;
+}
 namespace Live {namespace SoundScene {
 using Audio::Mixer::Scene;using Audio::Mixer::Audible;using namespace Audio::Mixer;
 struct Due {int id,type;V p,v;float p1,p2,loud,reach;};
@@ -50,11 +56,15 @@ static void outcry(Camera cam,bool still,bool roofed){
  if(still||free<0||now-lastCall<callGap)return;
  int best=-1;float top=0;for(int i=0;i<Crowd::count+Aboard::heardN;i++){auto& a=at(i);if(a.state!=Crowd::Startled&&a.state!=Crowd::Flee)continue;const V to=a.p-e;const float d=len(to);if(d>30||ab(to.y)>7)continue;
   bool quiet=false;for(auto& q:spoken)quiet|=q.key==a.key&&now-q.at<q.rest;if(quiet)continue;const float w=r(U(i)*7u+3)/(1+d*.05f)*(a.state==Crowd::Startled?1.6f:1.f);if(w>top){top=w;best=i;}}
- if(best<0)return;auto& a=at(best);const U age=now-a.since;lastCall=now;callGap=22+U(75*r(1))+mn(140u,age/4);spoken[spokenN++&31]={a.key,now,480+U(420*r(2))};
+ if(best<0)return;auto& a=at(best);const U age=now-a.since;lastCall=now;callGap=(opt("--voices")?22u:59u)+U(75*r(1))+mn(140u,age/4);spoken[spokenN++&31]={a.key,now,480+U(420*r(2))};
  if(a.seed%3==0||r(4)<mn(.6f,age*.0012f))return; // plenty say nothing at all
  auto& c=s.calls[free];const bool child=a.look.tall<.86f,woman=a.look.woman>.5f;const float d=len(a.p-e),own=Phys::noise(a.seed+77),x=r(5);
  // Words only from grown people a little way off; children and those close by are heard to breathe.
- const bool word=!child&&d>5&&x<.42f;c={++callId,Phys::mix(a.seed+callId*977u),word?3+int(r(6)*2.99f):a.state==Crowd::Startled?(x>.7f?2:0):age>150||x>.75f?1:x>.6f?0:2,0,0,d,(child?300.f:woman?232.f:148.f)*(.88f+.28f*own),child?1.28f:woman?1.10f+.09f*own:.96f+.09f*own,.55f+.35f*r(7),.90f+.25f*r(8),roofed&&!a.open&&ab(a.p.y+1.6f-e.y)<3};
+ const bool speech=opt("--voices"),word=speech&&!child&&d>5&&x<.42f;
+ int phrase=int(x>.55f);
+ if(word)phrase=3+int(r(6)*2.99f);
+ else if(speech)phrase=a.state==Crowd::Startled?(x>.7f?2:0):age>150||x>.75f?1:x>.6f?0:2;
+ c={++callId,Phys::mix(a.seed+callId*977u),phrase,0,0,d,(child?300.f:woman?232.f:148.f)*(.88f+.28f*own),child?1.28f:woman?1.10f+.09f*own:.96f+.09f*own,.55f+.35f*r(7),.90f+.25f*r(8),roofed&&!a.open&&ab(a.p.y+1.6f-e.y)<3};
  V n;const V to=a.p+V{0,1.5f,0}-e;float reach=len(to)-.6f;shade[free]=(!c.within&&!a.open?.45f:1.f)*(reach>1&&ray(e,to/len(to),reach,n)!=-1?.4f:1.f);
  callers[free]=a.key;calledAt[free]=now;c.gain=shade[free]*put(c,a);
 }
@@ -79,6 +89,14 @@ static void gather(Camera cam,float dt){
  indoor+=((roofed?1.f:0.f)-indoor)*mn(1,dt*5);float room=0,close=0;for(float w:walls){room+=mn(w,40)*.25f;close+=w<28;}
  if(cabin){s.size=.16f;s.decay=.16f;s.wet=.20f;s.muffle=.86f;}else if(car){s.size=.13f;s.decay=.12f;s.wet=.10f;s.muffle=.55f;}
  else if(roofed){s.size=clamp((room+ceiling)/26,.16f,1);s.decay=.25f+1.9f*s.size*s.size;s.wet=.34f;s.muffle=clamp(.80f-room*.011f,.25f,.8f);}else{s.size=1;s.decay=.7f+.1f*close;s.wet=.035f*close;s.muffle=0;}
+ // Two-way travel to the nearest facade on each side.
+ s.wallL=s.wallR=60;
+ for(int j=0;j<4;j++){
+  float az=.4f+j*1.5708f;
+  float& side=dot(cam.right,V{cosf(az),0,sinf(az)})<0?s.wallL:s.wallR;
+  side=mn(side,walls[j]);
+ }
+ if(car||cabin)s.wallL=s.wallR=60;
  // What the place is made of.
  int people=0,scared=0;for(int k=0;k<Crowd::count;k++){auto& a=Crowd::souls[k];const float d=len(a.p-e);if(d<26&&ab(a.p.y-e.y)<5&&a.state!=Crowd::Down)++people;if(d<75&&(a.state==Crowd::Flee||a.state==Crowd::Startled||a.state==Crowd::Fall))++scared;}
  const float ease=mn(1,dt*1.2f),high=mx(0,e.y-6),low=1/(1+high*.03f);const float day=Render::daylight;const float drizzle=Render::weather==2?1.f:0.f;
@@ -86,8 +104,10 @@ static void gather(Camera cam,float dt){
  const float fall=user.mode==1&&!user.grounded?clamp((ab(user.vy)-7)*.035f,0,1.5f):0;const bool out=!cabin&&!car;
  s.city=(.25f+town)/(1+high*.012f)*(.5f+.5f*day);s.leaves=green*low*(out?1.f:.5f);s.sea=clamp(water*1.6f,0,1)*low;s.wind=(.10f+.28f*water+.10f*green+clamp(high*.004f,0,.8f))*(own?.0f:1.f)+fall;
  s.rain=drizzle*(roofed||cabin||car?0.f:1.f);s.roof=drizzle*(roofed?clamp(1.1f-ceiling*.05f,.2f,.8f):car?.7f:0.f);s.birds=clamp(green*1.5f,0,1)*low*mx(.0f,day>.35f?1.f:.22f);s.gulls=clamp(water*1.8f,0,1)*(day>.3f)/(1+high*.012f);s.night=1-day;
- // People keep quiet for now: the made-up voices were not good enough. --voices brings them back.
- const bool talk=opt("--voices");s.murmur=talk&&out?crowd*(1-.85f*fright):0;s.panic=talk&&out?fright*mn(1,.3f+crowd):0;if(talk)outcry(cam,still,roofed);else for(auto& c:s.calls)c.gain=0;
+ // Default crowd reactions are breath and foot movement. Speech is opt-in.
+ const bool talk=opt("--voices");s.murmur=talk&&out?crowd*(1-.85f*fright):0;s.panic=talk&&out?fright*mn(1,.3f+crowd):0;
+ s.birds*=1-.97f*fright;s.gulls*=1-.86f*fright;
+ if(talk||out)outcry(cam,still,roofed);else for(auto& c:s.calls)c.gain=0;
  if(still){s.murmur=s.panic=s.birds=s.gulls=0;for(auto& a:s.cars)a.gain=0;for(auto& a:s.trains)a.gain=0;for(auto& a:s.jets)a.gain=0;}
  // Feet: the player's by distance walked, everybody else's by their stride.
  auto say=[&](int kind,V p,float gain,float tone){if(s.tapN>=12)return;const V to=p-e;const float d=mx(.4f,len(to));s.taps[s.tapN++]={kind,gain/(1+d*.22f+d*d*.004f),clamp(dot(to,cam.right)/d,-1,1)*clamp(d*.3f,0,1),tone};};

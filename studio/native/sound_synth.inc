@@ -62,25 +62,34 @@ struct Jet {
    }}}
 };
 struct Blast {
- Noise n;Svf crack,body,tail,airA,floor;Turn sub;int t,wait;float near,amp,left,right,dist;
- void start(float d,float power,float pan){*this={};n.s=0x9e3779b9u^U(d*77+1);wait=int(SR*d/343);dist=d;near=1/(1+d/45);amp=power/(1+d*.012f);left=__builtin_sqrtf(.5f-.4f*pan);right=__builtin_sqrtf(.5f+.4f*pan);t=0;}
- static float env(float s,float up,float fall){return s<0?0:s<up?s/up:expo(-(s-up)/fall);}
- static float expo(float x){return x<-14?0:powf(2.7182818f,x);}
+ V origin;Svf airA;Turn sub;
+ int t,wait;float power,rate,left,right,loud;bool blocked;
+ void start(V pos,float d,float strength,bool wall){
+  *this={};origin=pos;blocked=wall;wait=int(SR*d/343);power=strength;
+  rate=1.23f-.30f*power+.17f*(roll()-.5f);
+ }
  bool fill(float* l,float* r,int count){
-  float ga=gOf(mx(700,19000/(1+dist/70)));
-  for(int at=0;at<count;at+=16){
-   if(wait>=16){wait-=16;continue;}
-   float s=t/SR;if(s>4.5f)return false;
-   float eC=near*env(s,.0004f,.010f),eB=env(s,.003f,.16f),eS=env(s,.006f,.30f),eT=env(s-.03f,.09f,.75f)+.5f*env(s-.31f,.05f,.5f)+.35f*env(s-.62f,.08f,.8f);
-   float gb=gOf(110+2600*expo(-s/.06f)),gt=gOf(120+500*expo(-s/.6f)),f=34+46*expo(-s/.08f);
-   for(int i=at;i<at+16;i++,t++){
-    float w=n.white(),p=n.pink();
-    crack.run(w,.18f,1.2f);body.run(p,gb,1.1f);tail.run(p,gt,1.2f);
-    float y=2.6f*eC*crack.hp+3.2f*eB*(.5f*body.lp+body.bp)+.75f*eS*sine.at(sub.step(f))+1.9f*eT*(.4f*tail.lp+tail.bp);
-    y=y*1.5f;y=y/__builtin_sqrtf(1+.55f*y*y);
-    floor.run(y,.00196f,1.41f);airA.run(floor.hp,ga,1.41f);l[i]+=amp*left*airA.lp;r[i]+=amp*right*airA.lp;
-   }}
-  return true;}
+  if(wait>=count){wait-=count;return true;}
+  V delta=origin-view.eye;float d=mx(.5f,len(delta));
+  float pan=clamp(dot(delta,view.right)/d,-1,1);
+  float a=__builtin_sqrtf(.5f-.42f*pan),b=__builtin_sqrtf(.5f+.42f*pan);
+  float gain=(blocked?.78f:1.46f)*power/(1+.006f*d);
+  if(!t){left=a;right=b;loud=gain;}
+  const float ga=gOf(blocked?970:mx(520,18500/(1+d/65)));
+  // One pressure front with a short, size-dependent bass component.
+  for(int i=wait;i<count;i++,t++){
+   float u=t/SR;
+   if(t*rate>=Hybrid::blast.size())return false;
+   float body=0;
+   if(u<.68f){
+    float tail=1-u/.68f;
+    body=.29f*mn(1,u*160)*tail*tail*tail*sine.at(sub.step(58-21*power+43*tail*tail*tail));
+   }
+   airA.run(Hybrid::blast.at(t*rate)+body,ga,1.41f);
+   left+=(a-left)*.003f;right+=(b-right)*.003f;loud+=(gain-loud)*.002f;
+   l[i]+=loud*left*airA.lp;r[i]+=loud*right*airA.lp;
+  }
+  wait=0;return true;}
 };
 struct Motor {
  Noise n;Turn cyc;Svf pipe,intake,out;float rpm,load,lvl;

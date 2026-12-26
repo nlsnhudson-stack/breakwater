@@ -10,7 +10,8 @@ enum Kind { Burst,CarCrash,PlaneCrash,Tear,Scrape,Collapse,Flyby,Tinkle,Bend,Set
  BearingCrack,BeamShear,FallRush,RubbleTail,StreetContact,HullImpact,HullSplit,
  GunShot,RocketFire,ChargeSet,HammerSwing,HammerHit,BigBlast,ShipAlarm,FlakShot,MissileRun,TrainHorn,KindCount };
 namespace Mixer {
-struct Signal {V p,v;float power;int material;};
+struct Signal {V p,v;float power;int material;bool blocked;};
+static bool obstructed(V eye,V source);
 constexpr int RATE=48000, N=480, BUFFERS=5, VOICES=52, QUEUE=128;
 constexpr float SEC=1.f/RATE, TAU=6.28318530718f;
 #pragma pack(push,1)
@@ -119,6 +120,7 @@ static bool inAircraftCabin(V flight){return ab(flight.z)>.1f&&ab(flight.z)<.78f
 static Camera view;
 static float speed,activity,nearby,enclosure;static V airframe;
 static int vehicleAge;
+#include "hybrid.inc"
 #include "destruction06.inc"
 struct Candidate {Puff hit;float rank;};
 // The moving cabin's rush has its own random stream. Opening a window never
@@ -211,7 +213,12 @@ static void receive(){
  }
  for(int j=0;j<KindCount;j++){
   if((j==Settle||j==CarCrash)&&StreetImpact::covered(cues[j].p))continue;
-  if(mapMode&&cues[j].power>0&&(j==BigBlast||j==Burst||j==PlaneCrash))World3::boom(cues[j].p,cues[j].power*(j==BigBlast?1.f:j==Burst?.75f:.62f));
+  if(mapMode&&cues[j].power>0&&j==BigBlast){
+   World3::boom(cues[j].p,cues[j].power,cues[j].blocked);
+   continue;
+  }
+  if(mapMode&&cues[j].power>0&&(j==Burst||j==PlaneCrash)&&len(cues[j].p-view.eye)>490)
+   World3::boom(cues[j].p,cues[j].power*.65f,cues[j].blocked);
   accent(Kind(j),cues[j]);
  }
  for(auto& hit:chosen)if(hit.rank>0&&StreetImpact::covered(hit.hit.p)){
@@ -683,6 +690,18 @@ static void submit(Camera camera,Puff* events,int count,int moving,float speed,f
    if(!s.power)break;
    float score=relevance(s,camera.eye);
    if(score>best){best=score;msg.accents[j]=s;}
+  }
+ }
+ if(mapMode&&game){
+  // Bound geometry work on the game thread. No live world access while mixing.
+  constexpr Kind obstructionKinds[]={BigBlast,Burst,PlaneCrash,HammerHit,GunShot,Tinkle};
+  for(Kind kind: obstructionKinds){
+   auto& cue=msg.accents[kind];
+   if(cue.power)cue.blocked=obstructed(camera.eye,cue.p);
+  }
+  int budget=3;
+  for(auto& f:msg.falls)if(f.count&&f.energy>60&&budget>0){
+   f.blocked=obstructed(camera.eye,f.at);--budget;
   }
  }
  memset(pending,0,sizeof pending);

@@ -8,7 +8,7 @@ enum TapKind {TapStone,TapSoft,TapWood,TapMetal,TapWater,TapLatch,TapHinge,TapTy
 struct Scene {
  Audible jets[4],cars[8],trains[2];Tap taps[12];int tapN;Call calls[3];
  float city,leaves,sea,wind,rain,roof,birds,gulls,murmur,panic,night; // how much of each is about
- float size,decay,wet,muffle,volume;                                  // the place, and what stands between
+ float size,decay,wet,muffle,volume,wallL,wallR;                                  // the place, and what stands between
 };
 static Scene requestedScene,scene;
 namespace World3 {
@@ -132,7 +132,7 @@ struct Throat {
 };
 // What frightened people nearby let out: mostly breath, now and then a word.
 struct Calling {
- Throat throat;Far far;Call now;float t,word,lvl,start,up,fall,crest;int part;bool on;
+ Throat throat;Far far;Svf chest,mouth;float breath;Call now;float t,word,lvl,start,up,fall,crest;int part;bool on;
  static constexpr int words=6;
  static const Mouth* script(int k){
   static const Mouth said[words][8]={
@@ -153,7 +153,17 @@ struct Calling {
   for(int at=0;at<N;at+=32){
    Mouth a={m[0].f1,m[0].f2,m[0].f3,0,0,0};if(part<8&&m[part].lasts>0)a=m[part];else {a=m[part>0?part-1:0];a.voice=a.breath=0;}
    const float u=mn(1,t/word),rise=mn(1,u*crest),bend=rise*(2-rise)*up-u*u*fall; // up quickly, then away
-   const float push=now.push*(.55f+.45f*(1-u));throat.fill(x+at,a,now.hz*(.88f+bend),now.size,push,32);
+   const float push=now.push*(.55f+.45f*(1-u));
+   if(now.kind<2){
+    // Unvoiced air, with broad moving bands instead of pitched vowels.
+    float g=gOf((730+500*rise)*now.size),h=gOf((1950+1050*(1-u))*now.size);
+    for(int i=0;i<32;i++){
+     float v=throat.n.white();
+     chest.run(v,g,1.1f);mouth.run(v,h,1.45f);
+     hush(breath,a.breath,breath<a.breath?.0014f:.0007f);
+     x[at+i]=breath*(.26f*chest.bp+.10f*mouth.bp+.008f*v);
+    }
+   }else throat.fill(x+at,a,now.hz*(.88f+bend),now.size,push,32);
    t+=32*SEC;start+=32*SEC;if(part<8&&m[part].lasts>0&&start>=m[part].lasts*now.slow){start=0;++part;}}
   const float loud=now.gain*even(now.kind)/(.45f+.55f*now.size*now.size);for(int i=0;i<N;i++){hush(lvl,loud,.002f);x[i]*=lvl;}
   far.add(x,x,l,r,now.pan,now.dist*3.5f,N);if(t>word+.12f||(!now.gain&&lvl<.0002f&&t>.05f))on=false;
@@ -200,15 +210,39 @@ struct Air { // wind, leaves, sea, rain and the hum of a town
   }
  }
 };
+// Read both old and new taps during a block to avoid jumping a delay head.
+struct FacadePair {
+ float history[16384],gain[2],low[2];int delay[2];U head;
+ void add(float* l,float* r){
+  float ranges[]={scene.wallL,scene.wallR};
+  int next[2];float target[2];
+  for(int j=0;j<2;j++){
+   float d=ranges[j];next[j]=int(clamp(d*2*SR/343,144,16000));
+   target[j]=d>0&&d<45?.24f/(1+d*.083f):0;
+  }
+  for(int i=0;i<N;i++,head++){
+   history[head&16383]=.5f*(l[i]+r[i]);
+   float u=float(i+1)/N;
+   for(int j=0;j<2;j++){
+    float a=history[(head-delay[j])&16383],b=history[(head-next[j])&16383];
+    float bounce=hush(low[j],a+(b-a)*u,.43f)*hush(gain[j],target[j],.001f);
+    (j?r:l)[i]+=bounce;
+   }
+  }
+  delay[0]=next[0];delay[1]=next[1];
+ }
+};
+static FacadePair facades;
 static JetVoice jets[4];static Traffic cars[8];static Train trains[2];static Knock knocks[14];static Blast blasts[6];static bool blastOn[6];static Singer singers[4];static Talker talkers[7];static Calling callers[3];static Echo echo;static Air air;static Hall hall;static Limiter limiter;static Motor own;static Svf ownL,ownR,muffL,muffR,floorL,floorR;
 static float duck,muffle,level=1,rumbleGain;static Svf rumble;static Noise quake;static bool ready;static int blastCount;static V lastBlast;static int lastBlastAt;static int clockBlock;
 static void silence(){
- for(auto& x:jets)x={};for(auto& x:cars)x={};for(auto& x:trains)x={};for(auto& x:knocks)x={};for(bool& x:blastOn)x=false;for(auto& x:singers)x={};for(auto& x:talkers)x={};for(auto& x:callers)x={};memset((void*)&echo,0,sizeof echo);memset((void*)&hall,0,sizeof hall);own={};scene={};duck=0;
+ for(auto& x:jets)x={};for(auto& x:cars)x={};for(auto& x:trains)x={};for(auto& x:knocks)x={};for(bool& x:blastOn)x=false;for(auto& x:singers)x={};for(auto& x:talkers)x={};for(auto& x:callers)x={};memset((void*)&echo,0,sizeof echo);memset((void*)&hall,0,sizeof hall);own={};scene={};duck=0;blastCount=0;memset(&facades,0,sizeof facades);air={};limiter={};muffle=rumbleGain=0;
+ ownL=ownR=muffL=muffR=floorL=floorR=rumble={};quake={};
 }
-static void boom(V at,float power){
- V d=at-view.eye;const float far=len(d);if(far>4200)return;if(clockBlock-lastBlastAt<9&&len(at-lastBlast)<5)return;lastBlastAt=clockBlock;lastBlast=at;
+static void boom(V at,float power,bool blocked=false){
+ V d=at-view.eye;const float far=len(d);if(far>4200)return;if(blastCount&&clockBlock-lastBlastAt<9&&len(at-lastBlast)<5)return;lastBlastAt=clockBlock;lastBlast=at;
  int k=0;for(int i=0;i<6;i++){if(!blastOn[i]){k=i;break;}if(blasts[i].t>blasts[k].t)k=i;}
- blasts[k].start(far,power,far>.5f?clamp(dot(d,view.right)/far,-1,1):0);blastOn[k]=true;++blastCount;
+ blasts[k].start(at,far,power,blocked);blastOn[k]=true;++blastCount;
 }
 static void take(const Scene& s){
  scene=s;for(int i=0;i<s.tapN;i++){auto& t=s.taps[i];int k=0;for(int j=0;j<14;j++){if(!knocks[j].on){k=j;break;}if(knocks[j].t>knocks[k].t)k=j;}knocks[k].start(t,rng+i*977u);roll();}

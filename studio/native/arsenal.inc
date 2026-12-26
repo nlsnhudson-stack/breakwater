@@ -118,7 +118,8 @@ static void fireball(V p,V dir,float r){
   for(int i=0;i<6;i++){float a=i*1.0472f+2*dice(U(simTick),U(i+61));puff({p+V{cosf(a)*r*.3f,.2f,sinf(a)*r*.3f},.20f+.045f*r,0x8a8072,PuffVisualOnly|1048576u|3u,V{cosf(a),.02f,sinf(a)}*(r*(3.0f+1.8f*dice(U(i),U(simTick+3))))});}
   for(int i=0;i<4;i++)puff({p+V{(dice(U(i),U(simTick+5))-.5f)*r*.5f,.4f+i*r*.24f,(dice(U(i+4),U(simTick+5))-.5f)*r*.5f},.16f+.085f*r+.04f*i,0x4a443e,PuffVisualOnly|1048576u|1u,{0,r*(.35f+.5f*i),0}});
  }
- Audio::cue(Audio::Burst,p,1);Audio::cue(Audio::BigBlast,p,1);
+ if(mapMode)Audio::cue(Audio::BigBlast,p,clamp(.36f+.19f*r,.38f,1.f));
+ else {Audio::cue(Audio::Burst,p,1);Audio::cue(Audio::BigBlast,p,1);}
  jolt(p,r,1);
 }
 static void explode(V p,V dir,float r,int owner){
@@ -250,7 +251,7 @@ static void land(int who){
   Audio::cue(Audio::CarCrash,m.p,.5f);
  }
  if(m.row!=-13)for(int i=0;i<2;i++)puff({m.p+m.n*.05f,.3f,mat==4?0xffc861u:paint(m),PuffVisualOnly|mat,m.n*(3.f+i*2.f)+V{0,.8f,0}});
- Audio::cue(Audio::HammerHit,m.p,mat==4?.7f:.95f);jolt(eye,1,.34f);
+ Audio::Mixer::send(Audio::HammerHit,m.p,mat==4?.7f:.95f,{},int(mat));jolt(eye,1,.34f);
 }
 static void cabinRocket(const Flight::State& a,int who,V from,V to,int ticks){
  darts[dartAt]={&a,from,to,simTick,ticks,Flight::pieceNow};dartAt=(dartAt+1)&3;const auto q=a.orient();const V p=a.p+q.rotate(from),d=norm(q.rotate(to-from));

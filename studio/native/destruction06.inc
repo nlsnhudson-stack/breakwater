@@ -296,22 +296,35 @@ static void prepare(){
  for(int i=0;i<Count;i++)for(auto& sample:bank[i]){
   sample.frames=int(lengths[i]*RATE);sample.wave=make<float>(sample.frames+1);
   Build{sample.wave,sample.frames}.create(Sound(i));
+  if(mapMode){
+   int variant=int(&sample-bank[i]);
+   if(i==Pane||i==Glazing)Hybrid::blend(sample.wave,sample.frames,Hybrid::glass,variant,.42f,.91f);
+   if(i==Slab)Hybrid::blend(sample.wave,sample.frames,Hybrid::fall,variant,.52f,.83f);
+   if(i==Afterfall)Hybrid::blend(sample.wave,sample.frames,Hybrid::fall,variant,.38f,.38f);
+  }
  }
 }
 // Dedicated heavy slots mean a shower of small fragments can never hide
 // the first structural failure, a floor arriving or an aircraft impact.
+// Scope obstruction to layers originating from this one event.
+static bool obstruct;
+struct SourcePath {
+ bool old;
+ SourcePath(bool wall):old(obstruct){obstruct=wall;}
+ ~SourcePath(){obstruct=old;}
+};
 struct Channel {
  const Sample* sample;
  V pos,motion;
  float index,ratio,gain,left,right,filter,priority,spliceL,spliceR;
  int wait;
- bool heavy;
+ bool heavy,blocked;
  void start(Sound type,V at,float amplitude,float after,float pitch,float score,bool large,V velocity){
   if(sample){spliceL+=filter*left;spliceR+=filter*right;}
   sample=&bank[type][int(roll()*versions)];pos=at;motion=velocity;
   index=filter=left=right=0;
-  wait=int((mn(1.15f,len(view.eye-at)/343.f)+after)*RATE);
-  gain=amplitude;ratio=pitch*(.888f+.224f*roll());priority=score;heavy=large;
+  wait=int((len(view.eye-at)/343.f+after)*RATE);
+  blocked=obstruct;gain=amplitude*(blocked?.54f:1.f);ratio=pitch*(.888f+.224f*roll());priority=score;heavy=large;
  }
  void render(float* l,float* r){
   if(!sample)return;
@@ -327,7 +340,7 @@ struct Channel {
   float a=amp*__builtin_sqrtf(.5f-.424f*pan),b=amp*__builtin_sqrtf(.5f+.424f*pan);
   if(index==0){left=a;right=b;}
   float dl=(a-left)/(N-wait),dr=(b-right)/(N-wait);
-  float smooth=1.f/(1.06f+.024f*distance+1.22f*back);
+  float smooth=1.f/(1.06f+.024f*distance+1.22f*back+(blocked?6.f:0));
   float step=ratio*clamp(1-dot(motion,v)/(distance*343.f),.71f,1.29f);
   for(int j=wait;j<N;j++){
    int i=int(index);
@@ -389,6 +402,7 @@ struct Arrival {
  void advance(){
   if(hold>0){--hold;return;}
   if(!loud.count)return;
+  SourcePath path(loud.blocked);
   V p=loud.at;
   float energy=loud.energy;
   bool heavy=energy>820.f||loud.peak>490.f;
@@ -399,6 +413,7 @@ struct Arrival {
   if(!rolling&&masonry&&energy>600.f&&loud.count>8){
    play(Roll,p,.49f+.61f*size,0,tune,true);
    rolling=24+int(roll()*22);
+   if(mapMode&&heavy&&layered&&loud.count>12)play(Afterfall,p,.32f*size,.19f,tune);
   }
   if(heavy){
    // Reserve concrete slab impacts for actual masonry. Heavy objects
@@ -430,17 +445,19 @@ struct Arrival {
      level*intensity*layer.gain,(heavy?.018f:0)+layer.delay,
      (1.2f-.35f*intensity)*layer.pitch);
   }
-  hold=(heavy?14:6)+int(roll()*(heavy?25:12));
+  hold=mapMode?(heavy?7:4)+int(roll()*6):(heavy?14:6)+int(roll()*(heavy?25:12));
   loud={};score=0;
  }
 };
-static Arrival impacts[2];
+static Arrival impacts[8];
 static void take(const Phys::LandingSound& s){
  V v=s.at-view.eye;float d=len(v);
  if(d>440)return;
  dropCount+=s.count;if(s.count>largest)largest=s.count;
  peakEnergy=mx(peakEnergy,s.energy);
- impacts[dot(v,view.right)<0?0:1].offer(s,d);
+ int sector=dot(v,view.right)<0?0:1;
+ if(mapMode)sector+=(dot(v,view.dir)<0?2:0)+(d>36?4:0);
+ impacts[sector].offer(s,d);
 }
 static void silence(){
  memset(channels,0,sizeof channels);rolling=0;
@@ -461,7 +478,8 @@ static int cooldown[KindCount],accepted[KindCount];
 #include "street_impacts.inc"
 static void accent(Kind kind,const Signal& s){
  using namespace Rubble;
- static constexpr int spacing[KindCount]={9,23,27,13,18,24,12,35,21,27,54,11,26,18,15,0,11,74,4,14,7,12,8,6,20};
+ SourcePath path(s.blocked);
+  static constexpr int spacing[KindCount]={9,23,27,13,18,24,12,35,21,27,54,11,26,18,15,0,11,74,4,14,7,12,8,6,20};
  if(kind==StreetContact){if(s.power>0)StreetImpact::contact(s);return;}
  float d=len(view.eye-s.p);
  if(s.power<=0||cooldown[kind]>0||d>490)return;
@@ -498,7 +516,11 @@ static void accent(Kind kind,const Signal& s){
   case TrainHorn:starts+=play(Horn,s.p,1.2f*strength,0,2.02f,true);starts+=play(Horn,s.p,1.2f*strength,.33f,1.6f,true);break;
   case ShipAlarm:starts+=play(s.material?LongHorn:Horn,s.p,1.3f*strength,0,1,true);break;
   case HammerSwing:starts+=play(Whirl,s.p,.8f*strength,0,.92f+.16f*roll());break;
-  case HammerHit:emit(Thump,.72f,0,1.16f,0,true);emit(Shards,.42f,.012f,1.2f,.8f);break;
+  case HammerHit:{
+   Sound face=surface(s.material);
+   emit(Thump,face==Pane?.12f:.33f,0,1.16f,0,true);
+   emit(face,face==Pane?.48f:.81f,.002f,1.17f);
+   break;}
   case BigBlast:starts+=play(Boom,s.p,1.9f*strength,0,.93f+.14f*roll(),true);starts+=play(Flurry,s.p,.6f,.34f,.9f);break;
   case Burst:
    emit(Shock,1.02f,0,1.14f,0,true);
@@ -527,6 +549,12 @@ static void accent(Kind kind,const Signal& s){
   case Tear:emit(Rip,.74f);emit(Metal,.31f,.026f,.75f,2);emit(Pleat,.18f,.095f,.83f,-1.27f);break;
   case Scrape:emit(Grind,.53f,0,.88f);emit(Rail,.19f,.053f,1.04f,.78f);break;
   case Collapse:{
+   if(mapMode){
+    // A release is not a landing. The solver schedules the heavy impact.
+    emit(AirRush,.58f,0,.91f);
+    emit(Mortar,.32f,.024f,1.07f,1.3f);
+    break;
+   }
    // The support lets go first. Separate the floor strike from the
    // strain, then let lighter material settle across the site.
    float spread=1.8f+4.3f*strength,drop=.093f+.126f*strength;

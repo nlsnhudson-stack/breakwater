@@ -71,7 +71,7 @@ static Pool<Answer> answers;
 // snapshot is published. No body pointers or solver state escape the tick.
 struct LandingSound {
  V at;float energy,peak;int material,count;
- float secondPeak;int secondMaterial;
+ float secondPeak;int secondMaterial;bool blocked;
  // One mapping for aggregation and playback. Codes 0/2, 1/8 and
  // 6/7 each share a sample family in the destruction mixer.
  static int family(int material){
