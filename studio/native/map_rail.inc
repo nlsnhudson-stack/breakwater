@@ -66,7 +66,7 @@ static bool blocked(int k,float ahead,int dir){
  auto& l=lineOf(k);auto& a=Actors::states[Actors::nRoad+slots[k][0]];const float nose=dir>0?a.t+reach(k):a.t-span(k)-reach(k);
  for(float d=1.2f;d<ahead;d+=2.4f){
   const float s=nose+dir*d;if(!l.closed&&(s<.5f||s>l.length-.5f))break;const V p=at(l,s);
-  if(floorY(p+V{0,.5f,0},1.7f)<p.y-1.1f)return true;
+  if(groundY(p+V{0,.5f,0},1.7f)<p.y-1.1f)return true;
   if(overlap(p+V{0,1.55f,0},{.8f,.8f,.8f}))return true;
  }
  return false;
@@ -83,7 +83,7 @@ static void step(float dt){
    // A wreck in the train stops all of it. What stands on nothing then falls.
    speed=mx(0,speed-dt*7);lead.t+=dirOf(lead.bay)*speed*dt;run=speed;lead.cruise=0;
    for(U i=0;i<t.cars;i++){auto& a=states[nRoad+slots[k][i]];if(!a.committed)continue;a.speed=speed;a.moving=speed>.03f;a.brake=true;
-    if(broken(slots[k][i])||(close&&(simTick+i)%20==0&&floorY(a.p+V{0,.5f,0},1.9f)<a.p.y-1.3f)){a.committed=false;a.speed=speed*(a.dir.x*(at(l,lead.t+1)-at(l,lead.t)).x+a.dir.z*(at(l,lead.t+1)-at(l,lead.t)).z>0?1.f:-1.f)*dirOf(lead.bay);a.cruise=0;a.dwell=0;dents[nRoad+slots[k][i]].check=true;}}
+    if(broken(slots[k][i])||(close&&(simTick+i)%20==0&&groundY(a.p+V{0,.5f,0},1.9f)<a.p.y-1.3f)){a.committed=false;a.speed=speed*(a.dir.x*(at(l,lead.t+1)-at(l,lead.t)).x+a.dir.z*(at(l,lead.t+1)-at(l,lead.t)).z>0?1.f:-1.f)*dirOf(lead.bay);a.cruise=0;a.dwell=0;dents[nRoad+slots[k][i]].check=true;}}
    pose(k);continue;
   }
   int dir=dirOf(lead.bay);const int stop=target(lead.bay);

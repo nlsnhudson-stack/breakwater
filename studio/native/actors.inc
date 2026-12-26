@@ -988,7 +988,7 @@ void update(float dt,V player){
     float amount=((seed.seed+trial)&1)?1.01f:-1.01f;
     V alternative=target+side*(amount-a.speed);
     if(sq(delta-side*(amount-a.speed))<1.1f||obstructed(i,alternative,f,half,width))continue;
-    float surface=floorY(alternative+V{0,.23f,0},.57f);
+    float surface=groundY(alternative+V{0,.23f,0},.57f);
     if(surface<alternative.y-.23f)continue;
     V across=norm(alternative-target);
     if(obstructed(i,target,across,.22f,.22f))continue;
@@ -1958,7 +1958,7 @@ void draw(){
   // The instant the player returns, re-evaluate against current structures.
   if(pedestrian&&a.p.y>1.f&&Phys::pieces&&!Casualties::down(a)){
    V floorProbe=a.p+V{0,.22f,0};
-   if(floorY(floorProbe,1.f)<a.p.y-.77f)continue;
+   if(groundY(floorProbe,1.f)<a.p.y-.77f)continue;
   }
   if(pedestrian){walkModel(m,src,a,d<75*75,Passage::patterns[i-nFleet]);people++;}
   else{

@@ -30,12 +30,22 @@ struct JetVoice {
   static float x[N],y[N];memset(x,0,sizeof x);memset(y,0,sizeof y);jet.fill(x,y,now.type,now.p1,now.p2,now.inside,now.gain,now.pitch,N);far.add(x,y,l,r,now.pan,now.dist,N);
  }
 };
+// The two tones of a siren, one long and one quick, from a small horn on a roof.
+struct Siren {
+ Turn cry,sway;Svf box;float lvl,quick,hz;
+ void fill(float* x,float* y,float gain,float fast,float pitch,float size){
+  if(!hz)hz=700;
+  for(int at=0;at<N;at+=16){hush(quick,fast,.004f);const float beat=quick>.5f?3.4f:.235f;sway.p+=beat*16/SR;sway.p-=int(sway.p);const float u=quick>.5f?1-sway.p:sway.p<.62f?sway.p/.62f:(1-sway.p)/.38f;hush(hz,(590+930*u*(2-u))*size,quick>.5f?.12f:.03f);const float g=gOf(1750);
+   for(int i=at;i<at+16;i++){hush(lvl,gain,.0004f);box.run(horn.at(cry.step(hz*pitch)),g,.9f);const float s=lvl*(.9f*box.bp+.18f*box.lp);x[i]+=s;y[i]+=s;}}
+ }
+};
 struct Traffic {
- Motor motor;Far far;Noise n;Svf tread,hiss;Audible now;float roll;
+ Siren siren;Motor motor;Far far;Noise n;Svf tread,hiss;Audible now;float roll;
  void fill(const Audible& want,float* l,float* r){
-  if(want.id!=now.id){if(motor.lvl>.0015f&&now.id)now.gain=0;else{*this={};now=want;motor.rpm=900;}}else now=want;
-  if(!now.id||(!now.gain&&motor.lvl<.0002f)){motor.lvl=0;return;}
+  if(want.id!=now.id){if((motor.lvl>.0015f||siren.lvl>.0015f)&&now.id)now.gain=0;else{*this={};now=want;motor.rpm=900;}}else now=want;
+  if(!now.id||(!now.gain&&motor.lvl<.0002f&&siren.lvl<.0002f)){motor.lvl=siren.lvl=0;return;}
   static float x[N],y[N];memset(x,0,sizeof x);memset(y,0,sizeof y);
+  if(now.type==2){siren.fill(x,y,now.gain*.30f,now.p1,now.pitch,now.p2);far.add(x,y,l,r,now.pan,now.dist*.35f,N);return;}
   const bool heavy=now.type;const float v=now.p1,top=heavy?6.f:8.5f;float gear=v;while(gear>top*1.3f)gear-=top*.8f; // up through the box
   const float rpm=(heavy?620.f:880.f)+gear/top*(heavy?1050.f:1900.f);motor.fill(x,y,rpm*now.pitch,now.p2,now.gain*(heavy?.34f:.17f),heavy?84.f:140.f+(now.id%7)*9,N);
   const float g=gOf(760+v*24),h=gOf(2900),loud=now.gain*mn(1,v*v*.0045f);if(!n.s)n.s=0x1d872b41u^U(now.id)*7919;

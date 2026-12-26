@@ -43,6 +43,9 @@ static inline U facadeInk(const Box& b){
 #endif
 #include "physics.inc"
 #include "terrain.inc"
+// The ground as it is now, craters and all. floorY knows nothing of a road that
+// has been dug up: all of that slab counts as gone.
+static float groundY(V p,float down){return Terrain::floor(p,down,floorY(p,down));}
 namespace StudioView {
  // Items moved outside their original visibility tiles need a separate list.
  static Draw* changes;
@@ -863,6 +866,8 @@ extern "C" void mainCRTStartup(){
  else if(opt("--map-ride"))BellQA::mapRide();
  else if(opt("--map-sound"))SoundQA::all();
  else if(opt("--map-people"))BellQA::mapPeople();
+ else if(opt("--map-rescue"))BellQA::mapRescue();
+ else if(opt("--map-lanes"))BellQA::mapLanes();
    else if(opt("--map-planes"))BellQA::mapPlanes();
    else if(opt("--map-exit"))BellQA::mapExit();
    else if(opt("--map-rest"))BellQA::mapRest();

@@ -12,6 +12,7 @@ import {head,faces,eye,eyeSize,headBounds,headCare} from './head.mjs'
 import {tops,layers,lower,shoes,hands,bareArms,joints,torso,arm,inArm} from './body.mjs'
 import {hair,hats} from './hair.mjs'
 import {kit} from './kit.mjs'
+import {street} from './street.mjs'
 const {abs,min,max,hypot}=Math
 export const bones=['pelvis','waist','chest','neck','head','armL','armR','foreL','foreR','handL','handR','fingersL','fingersR','thighL','thighR','shinL','shinR','footL','footR','toeL','toeR','lids','clavicleL','clavicleR']
 export const slots=['Skin','Hair','Top','Bottom','Shoe','Trim','White','Eye','Shirt','Prop','Sole','Hat','Screen']
@@ -32,6 +33,7 @@ const pairs={
  grip:(x,y,z)=>[[z>0?B.handR:B.handL,1]],
  bag:(x,y)=>{const c=ramp(1.10,1.24,y);return[[B.pelvis,1-c],[B.chest,c]]},
  chest:()=>[[B.chest,1]],
+ still:()=>[[B.pelvis,1]],
 }
 // name -> parts, and how it hangs on the skeleton. Every one is made for a man and a woman unless the two are alike.
 const eyes=()=>[1,-1].map(s=>({f:(x,y,z)=>hypot(x-eye[0],y-eye[1],z-eye[2]*s)-eyeSize,b:[[eye[0]-.016,eye[1]-.016,eye[2]*s-.016],[eye[0]+.016,eye[1]+.016,eye[2]*s+.016]],step:.0014,n:[150,50,0,0],slot:'Eye'}))
@@ -47,6 +49,7 @@ for(const n in lower)add(n,lower[n],n==='Skirt'?'skirt':n==='BareLegs'?'bare':'l
 add('BareArms',bareArms,'top');add('Hands',hands,'hand')
 for(const n in shoes)add(n,shoes[n],'shoe')
 for(const n in kit)add(n,kit[n],n==='Bag'?'bag':n==='Rucksack'?'chest':n==='Specs'?'hat':'grip',n!=='Specs')
+for(const n in street)add(n,street[n],'still',false)
 const weigh=(how,p,x,y,z,w)=>{let r=how==='topSkirt'?pairs.top(x,y,z,w,1):how==='skirt'?p.slot==='Skin'?pairs.bare(x,y,z,w):pairs.lower(x,y,z,w,1):how==='lower'&&p.slot==='Skin'?pairs.bare(x,y,z,w):pairs[how](x,y,z,w);r=r.filter(q=>q[1]>.004).sort((a,b)=>b[1]-a[1]).slice(0,3);const s=r.reduce((a,b)=>a+b[1],0);r=r.map(q=>[q[0],q[1]/s]);while(r.length<3)r.push([r[0][0],0]);return r}
 function make(i,w){
  const {name,make,how}=pieces[i],out=[];const parts=make(w).map(p=>({...p,full:mesh(p.f,...p.b,p.step)}))

@@ -8,14 +8,16 @@ enum Bone:U {Pelvis,Waist,Chest,Neck,Head,ArmL,ArmR,ForeL,ForeR,HandL,HandR,Fing
 // Weaves, markings and make-up, which the shader draws on.
 enum Wear:U {Stripes=1,Check=2,Denim=4,Knit=8,Nylon=16,Wool=32,Tape=64,Badge=128,Stubble=256,Makeup=512,FireTape=1024,Whites=2048,Leather=4096,Patches=8192,Cargo=16384,Grey=32768};
 #define PEOPLE_PIECES(X) X(HeadA) X(HeadB) X(HeadC) X(HeadD) X(HeadE) X(HeadF) X(Eyes) X(Buzz) X(Crop) X(Side) X(Quiff) X(Receding) X(Curls) X(Long) X(Wavy) X(Bob) X(Bun) X(PonyTail) X(Beard) X(Cap) X(Beanie) X(HardHat) X(Peaked) X(Helmet) X(FireHelmet) X(ChefHat) X(SunHat) X(HoodUp) \
- X(Tee) X(Jumper) X(Shirt) X(Hoodie) X(Blazer) X(Jacket) X(Puffer) X(Coat) X(Tunic) X(Dress) X(Bunker) X(HiVis) X(StabVest) X(Apron) X(LifeVest) X(Tie) X(Trousers) X(Jeans) X(Shorts) X(Skirt) X(BareLegs) X(BareArms) X(Hands) X(Trainers) X(Smart) X(Boots) X(Phone) X(Cup) X(Broom) X(Clip) X(Shopping) X(MedBag) X(Hose) X(Bag) X(Rucksack) X(Specs)
+ X(Tee) X(Jumper) X(Shirt) X(Hoodie) X(Blazer) X(Jacket) X(Puffer) X(Coat) X(Tunic) X(Dress) X(Bunker) X(HiVis) X(StabVest) X(Apron) X(LifeVest) X(Tie) X(Trousers) X(Jeans) X(Shorts) X(Skirt) X(BareLegs) X(BareArms) X(Hands) X(Trainers) X(Smart) X(Boots) X(Phone) X(Cup) X(Broom) X(Clip) X(Shopping) X(MedBag) X(Hose) X(Bag) X(Rucksack) X(Specs) \
+ X(Cone) X(TapePost) X(Stretcher)
 #define X(n) n,
 enum Piece {PEOPLE_PIECES(X) pieces};
 #undef X
 #define X(n) #n,
 static const char* const pieceNames[]={PEOPLE_PIECES(X)};
 #undef X
-static_assert(pieces==64);
+constexpr int worn=64; // what a person can have on; the rest are things in the street
+static_assert(pieces==worn+3);
 constexpr int levels=4,most=640;
 struct Vert {short p[4],n[2];B bone[3],slot,w[2],shade,tone;};static_assert(sizeof(Vert)==20);
 struct Range {U first,count;};
@@ -48,11 +50,15 @@ static Axes about(const Axes& m,int axis,float a){
 }
 struct Entry {float joint[bones*12];U colour[room];float shape[4];U word[4];};
 static_assert(sizeof(Entry)==1152+64+32);
-struct Seen {V foot,f,up;Look look;Stance stance;float open,sort;bool lies;V eyeAt;};
+struct Seen {V foot,f,up;Look look;Stance stance;float open,sort;bool lies;V eyeAt;int thing;};
 static Seen seen[most];static int count;
 static Entry* sent;static int total;
 static void add(V foot,V f,V up,const Look& l,const Stance& s,float open=1){
  if(count>=most)return;++total;seen[count++]={foot,f,up,l,s,open,0,false,{}};
+}
+// Something standing in the street, not a person at all.
+static void addObject(Piece k,V foot,V f,V up,const U* colours){
+ if(count>=most)return;++total;Look l;memcpy(l.colour,colours,sizeof l.colour);l.wear=Tape;Stance s;seen[count++]={foot,f,up,l,s,1,0,false,{},int(k)};
 }
 static Seen* latest(){return count?seen+count-1:nullptr;}
 constexpr float spread=.42f; // the arms are modelled this far out
@@ -333,7 +339,7 @@ void main(){
  }else if(slot==4u){rough=.45;shine=.25;a*=.9+.2*n3(q*60.+s0);if(q.y<.03)a*=.8;}
  else if(slot==10u){rough=.8;a*=.72+.30*n3(q*30.+s0)*(q.y<.012?.6:1.);if(d<8.&&fract(q.x*110.)<.18)a*=.7;}
  else if(slot==5u||slot==9u||slot==11u){rough=slot==11u?.55:.62;shine=.12;if(slot==11u&&(text==1u)&&abs(q.y-1.700)<.012){float k=step(.5,fract(atan(q.z,q.x)*8.+step(1.700,q.y)*.5));a=mix(vec3(.02),vec3(.75),k);}if(d<9.)a*=.94+.12*n3(q*140.);}
- else if(slot==6u){rough=.5;shine=.1;}
+ else if(slot==6u){rough=.5;shine=.1;if(on(64u)&&!on(8192u)&&text==0u)glow=.7;}
  else if(slot==7u){ // eyes
   vec2 e=vec2(side-.0318,q.y-1.6375);float r=length(e),ang=atan(e.y,e.x);vec3 white=vec3(.60,.565,.54)*(1.-.18*smoothstep(.004,.012,abs(e.x)));vec3 iris=dye*(.65+.9*n3(vec3(ang*9.,r*900.,s0)))*(1.+.7*smoothstep(.0035,.0022,abs(r-.0035)+.0012));
   a=mix(iris,white,smoothstep(.0055,.0062,r));a*=1.-.75*smoothstep(.0009,.0,abs(r-.0057));a=mix(vec3(.004),a,smoothstep(.0021,.0025,r));a*=.35+.65*smoothstep(.0125,.004,e.y+.004);rough=.06;shine=1.;wet=1.;ao=max(ao,.55);
@@ -388,7 +394,7 @@ static void pack(V eye){
  for(int pass=0;pass<2;pass++){
   static int n[2*levels][pieces];memset(n,0,sizeof n);
   for(int turn=0;turn<2;turn++){
-   for(int i=0;i<count;i++){if(pass&&seen[i].sort>=70)continue;const int l=pass?mn(levels-1,lod[i]+1):lod[i],w=seen[i].look.woman>.5f,g=w*levels+l;for(uint64_t k=seen[i].look.kit;k;k&=k-1){const int p=__builtin_ctzll(k);if(!parts[w][l][p].count)continue;if(!turn)++n[g][p];else if(n[g][p]>=0)rolls[n[g][p]++]=U(i);}}
+   for(int i=0;i<count;i++){if(pass&&seen[i].sort>=70)continue;const int l=pass?mn(levels-1,lod[i]+1):lod[i],w=seen[i].look.woman>.5f,g=w*levels+l;const int thing=seen[i].thing;for(uint64_t k=thing?1:seen[i].look.kit;k;k&=k-1){const int p=thing?thing:__builtin_ctzll(k);if(!parts[w][l][p].count)continue;if(!turn)++n[g][p];else if(n[g][p]>=0)rolls[n[g][p]++]=U(i);}}
    if(!turn)for(int g=0;g<2*levels;g++)for(int p=0;p<pieces;p++){const int m=n[g][p];n[g][p]=fill;if(!m)continue;if(fill+m>most*40){n[g][p]=-1;continue;}batches[pass][nb[pass]++]={parts[g/levels][g%levels][p],fill,m};fill+=m;}}
  }
  BindBuffer(0x90d2,people);BufferData(0x90d2,size_t(count)*sizeof(Entry),sent,STREAM);BindBuffer(0x90d2,roll);BufferData(0x90d2,size_t(fill)*4,rolls,STREAM);

@@ -31,7 +31,9 @@ static V spotAt(int lane,float t){
  auto& l=World::lanes[lane];const V* p=World::points+l.first;const float step=l.length/(l.count-1);t=clamp(t,0,l.length);
  const int i=int(mn(t/step,float(l.count-2)));return streetOrigin+p[i]+(p[i+1]-p[i])*(t/step-i);
 }
+#include "emergency_traffic.inc"
 static void populate(){
+ memset((void*)units,0,sizeof units);cordonN=0;if(shutLane)memset(shutLane,0,World::head.lanes);
  const int lanes=int(World::head.lanes),junctions=int(World::head.junctions);
  if(!flow){
   flow=make<Flow>(mostFlow);tail=make<int>(lanes);held=make<U>(junctions+1);holding=make<U>(junctions+1);
@@ -176,7 +178,7 @@ static void flowing(float dt){
  const int junctions=int(World::head.junctions);
  {U* was=held;held=holding;holding=was;memset(holding,0,4*size_t(junctions+1));}
  for(int f=0;f<flows;f++){
-  auto& g=flow[f];
+  auto& g=flow[f];Unit* const u=unitOf(f);const bool blue=called(u);
   if(g.slot>=0){
    auto& a=Actors::states[Actors::nRoad+g.slot];if(!a.committed||a.light>=World::head.lanes){g.lane=-1;g.p=a.p;continue;}
    if(g.lane!=int(a.light))enter(f,int(a.light));g.t=a.t;g.speed=a.speed;g.p=a.p;
@@ -185,10 +187,11 @@ static void flowing(float dt){
   }
   if(g.lane<0){if((f+simTick)%240==0){const U h=HighStreet::hash(U(simTick)+U(f)*977u);for(U k=0;k<40&&g.lane<0;k++){const int i=int((h+k*37u)%World::head.lanes);auto& l=World::lanes[i];const V p=streetOrigin+World::points[l.first];const int o=tail[i];if(l.junction>=0||l.length<40||(o>=0&&flow[o].lane==i&&flow[o].t<16)||Actors::sq(p-user.eye)<700*700)continue;g.t=0;g.speed=0;g.given=0;g.p=p;enter(f,i);}}continue;}
   const auto& l=World::lanes[g.lane];float left=l.length-g.t;const int next=follow(g.lane,g.way);const float length=MapVehicles::length(g.design);
-  float target=l.speed*(.90f+.02f*float(f&7)),gap=ahead(f,next,left);
+  float target=blue?mx(14,l.speed*1.5f):l.speed*(.90f+.02f*float(f&7)),gap=blue?1e9f:ahead(f,next,left);if(blue&&g.lane==u->lane)gap=mn(gap,mx(0,u->stop-g.t));
   if(next<0)gap=mn(gap,left-1);
   else{
-   auto& n=World::lanes[next];target=mn(target,__builtin_sqrtf(n.speed*n.speed+6.2f*mx(0,left-1)));
+   auto& n=World::lanes[next];target=mn(target,__builtin_sqrtf(n.speed*n.speed*(blue?1.6f:1.f)+6.2f*mx(0,left-1)));
+   if(blue)g.given=1;
    if(l.junction<0&&n.junction>=0&&n.junction<junctions&&!g.given&&left<3+g.speed*g.speed*.16f+length){
     bool clear=goes(n,left-length,g.speed);
     if(clear&&g.wait<14&&((held[n.junction]|holding[n.junction])&n.conflicts))clear=false;
@@ -202,7 +205,7 @@ static void flowing(float dt){
   g.t+=g.speed*dt;g.stride+=g.speed*dt;
   if(g.t>=l.length){
    if(next<0){g.t=l.length;g.speed=0;g.wait+=dt;if(g.wait>4&&Actors::sq(g.p-user.eye)>300*300)g.lane=-1;}
-   else{g.t-=l.length;enter(f,next);g.given=0;g.wait=0;g.way=choice(f&1023,next,g.stride);}
+   else{g.t-=l.length;enter(f,next);g.given=0;g.wait=0;g.way=turning(f,next,choice(f&1023,next,g.stride));}
   }
   if(g.lane>=0)g.p=spotAt(g.lane,g.t);
  }
@@ -250,6 +253,7 @@ static void remember(){
 static void rewind(){
  if(!vast()||!flow)return;
  paused=true;if(keep.tag!=keepTag)return;
+ memset((void*)units,0,sizeof units);cordonN=0;if(shutLane)memset(shutLane,0,World::head.lanes);
  for(int s=merseyModels;s<merseySlots;s++)if(pooled(s)&&!Rail::mine(keep.role[s])){role[s]=keep.role[s];refit(s,keep.design[s],keep.paint[s]);}
  memcpy(flow,keptFlow,sizeof(Flow)*flows);memcpy(filled,keptSpots,World::head.parked);
  for(U i=0;i<World::head.lanes;i++)tail[i]=-1;
@@ -264,6 +268,8 @@ static void restored(){
  for(int gap=n/2;gap;gap/=2)for(int i=gap;i<n;i++){const int k=order[i];int j=i;for(;j>=gap&&flow[order[j-gap]].t<flow[k].t;j-=gap)order[j]=order[j-gap];order[j]=k;}
  for(U i=0;i<World::head.lanes;i++)tail[i]=-1;
  for(int i=0;i<n;i++)enter(order[i],flow[order[i]].lane);
+ // A crew that was at work when the game was saved has gone home.
+ for(int s=merseyModels;s<merseySlots;s++){auto& a=Actors::states[Actors::nRoad+s];const int d=slotModel[s];if(role[s]<=Moving&&!Rail::mine(role[s])&&!a.hidden&&!a.committed&&whole(s)&&(d==Police||d==Ambulance||d==FireEngine)&&Live::motorChoice-Road::choices!=s)leave(s);}
 }
 static bool write(H file){
  if(!vast()||keep.tag!=keepTag)return true;

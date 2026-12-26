@@ -205,12 +205,16 @@ static void kerbside(){
  }
 }
 // Something solid ahead, or nothing to drive on. A hill is neither.
-static bool blocked(int lane,float t,float h,float w){
+static bool blocked(int lane,float t,float h,float w,float over=0){
  const At a=sample(lane,t),b=sample(lane,t+1.15f);V p=b.p;const float run=mx(.3f,len(V{b.p.x-a.p.x,0,b.p.z-a.p.z})),rise=mn(.45f,ab(b.p.y-a.p.y)/run);
- if(floorY(p+V{0,.27f+rise,0},.68f+rise)<p.y-.19f-rise*.5f)return true;
+ if(groundY(p+V{0,.27f+rise,0},.68f+rise+over)<p.y-.19f-rise*.5f-over)return true;
  // Nobody brakes for the leaves of a tree over the road.
- h=mn(h,3.4f);const float low=.27f+rise*1.5f;V half={ab(b.f.x)*1.12f+ab(b.f.z)*w,mx(.1f,(h-low)*.5f),ab(b.f.z)*1.12f+ab(b.f.x)*w};
- return overlap(p+V{0,low+half.y,0},half);
+ h=mn(h,3.4f);const float low=.27f+rise*1.5f+over;const float x=ab(b.f.x),z=ab(b.f.z),tall=mx(.1f,(h-low)*.5f);V half={x*1.12f+z*w,tall,z*1.12f+x*w};
+ if(!barred(p+V{0,low+half.y,0},half))return false;if(mn(x,z)<.12f)return true;
+ // Round a bend that box takes in the corners too, and with them the posts at
+ // the kerb. Look again in small ones that follow the turn.
+ const V f=norm(V{b.f.x,0,b.f.z}),r={-f.z,0,f.x};const float c=w/3;for(int i=-1;i<2;i++)for(int j=-1;j<2;j++){const V q=p+f*(j*.74f)+r*(i*c*2*.92f);if(barred(q+V{0,low+tall,0},{c*.8f,tall,c*.8f}))return true;}
+ return false;
 }
 // Traffic lights. Bit 6 of a lane's index says that its junction has them and
 // bit 7 whose turn it goes in. 0 red, 1 red and amber, 2 green, 3 amber.
@@ -284,46 +288,48 @@ static void step(float dt){
  for(int c=0;c<n;c++){
   int slot=cars[c],id=nRoad+slot;auto& a=states[id];auto& d=dents[id];U k=seeds[id].kind;
   if(d.disabled||d.drop>0||d.missing||d.fire>0){a.committed=false;a.brake=true;a.check=a.cruise=0;continue;}
-  auto& car=Coach::Street::plan(k);const auto& lane=World::lanes[a.light];
+  auto& car=Coach::Street::plan(k);const auto& lane=World::lanes[a.light];Unit* const unit=vast()?unitIn(slot):nullptr;const bool blue=called(unit);
   float left=lane.length-a.t,brisk=.92f+.02f*((slot*7)%8);
   float target=lane.speed*brisk*(bus(k)?.86f:1.f),gap=100;auto& reason=why[slot];reason={};
   auto limit=[&](float g,int cause,int other){if(g<gap){gap=g;reason.cause=cause;reason.other=other;}};
+  if(blue)target=mx(target,mn(24,lane.speed*(lane.junction<0?1.65f:1.25f)));
   int next=follow(a.light,a.bay&3);
+  if(blue&&int(a.light)==unit->lane)gap=mx(.3f,unit->stop-a.t+1.2f);
   // Slow down in time for the bend ahead, or stop at the line for others.
   if(next<0)gap=mn(gap,left);
   else{
    auto& ahead=World::lanes[next];
-   target=mn(target,__builtin_sqrtf(ahead.speed*ahead.speed+6.2f*mx(0,left-1)));
+   target=mn(target,__builtin_sqrtf(ahead.speed*ahead.speed*(blue?1.5f:1.f)+6.2f*mx(0,left-1)));
    // Held up on the way to the line, and now it is red: leave to go has lapsed.
-   if(lane.junction<0&&ahead.junction>=0&&(a.bay&4)&&!goes(ahead,left-car.l,a.speed)&&left-car.l>.6f+a.speed*a.speed*.09f)a.bay&=~4;
+   if(lane.junction<0&&ahead.junction>=0&&(a.bay&4)&&!blue&&!goes(ahead,left-car.l,a.speed)&&left-car.l>.6f+a.speed*a.speed*.09f)a.bay&=~4;
    if(lane.junction<0&&ahead.junction>=0&&!(a.bay&4)&&left<3+a.speed*a.speed*.16f+car.l){
     bool clear=ahead.junction<junctions;
     // Red means stop, and so does amber if there is still room to.
-    if(!goes(ahead,left-car.l,a.speed))clear=false;
+    if(!blue&&!goes(ahead,left-car.l,a.speed))clear=false;
     // Only the first in the queue may ask.
-    for(int j=0;j<n&&clear;j++)if(j!=c&&states[nRoad+cars[j]].light==a.light&&states[nRoad+cars[j]].t>a.t)clear=false;
-    if(clear)for(int j=0;j<32;j++)if((ahead.conflicts>>j&1u)&&busy[ahead.junction][j]){clear=false;break;}
+    if(!blue)for(int j=0;j<n&&clear;j++)if(j!=c&&states[nRoad+cars[j]].light==a.light&&states[nRoad+cars[j]].t>a.t)clear=false;
+    if(clear)for(int j=0;j<32;j++)if((ahead.conflicts>>j&1u)&&busy[ahead.junction][j]&&!(blue&&a.cruise>1.5f)){clear=false;break;}
     // A bus or lorry swings wide on a turn and needs the junction to itself.
     auto swings=[&](int s,const World::Lane& l){return l.speed<9&&reach(s)>4.4f;};
-    if(clear){
+    if(clear&&!blue){
      const bool wide=swings(slot,ahead);
      for(int j=0;j<n&&clear;j++)if(j!=c){
       auto& o=states[nRoad+cars[j]];const int in=World::lanes[o.light].junction>=0?int(o.light):(o.bay&4)?follow(o.light,o.bay&3):-1;
       if(in>=0&&World::lanes[in].junction==ahead.junction&&(wide||swings(cars[j],World::lanes[in])))clear=false;
      }
     }
-    clear=clear&&room(slot,next);
+    clear=clear&&(blue||room(slot,next));
     // Bit 5 of the index marks the road with the right of way: the main road,
     // or traffic already going round. Everyone else looks along it first.
     const bool major=ahead.index&32u;
-    if(clear&&!major)for(int j=0;j<n&&clear;j++)if(j!=c){
+    if(clear&&!major&&!blue)for(int j=0;j<n&&clear;j++)if(j!=c){
      auto& o=states[nRoad+cars[j]];if(World::lanes[o.light].junction>=0||o.speed<.6f)continue;
      const int way=follow(o.light,o.bay&3);if(way<0||World::lanes[way].junction!=ahead.junction||!(World::lanes[way].index&32u))continue;
      if(halted(World::lanes[way]))continue;
      if((ahead.conflicts>>(World::lanes[way].index&31u)&1u)&&World::lanes[o.light].length-o.t<5+o.speed*(1.1f+ahead.length/mx(4.f,ahead.speed)))clear=false;
     }
     // Whoever has waited much longer goes first, if there is room for them.
-    if(clear)for(int j=0;j<n;j++){
+    if(clear&&!blue)for(int j=0;j<n;j++){
      auto& o=states[nRoad+cars[j]];if(j==c||o.cruise<a.cruise+(major?25:5)||(o.bay&4))continue;
      int way=follow(o.light,o.bay&3);if(way<0||World::lanes[way].junction!=ahead.junction||halted(World::lanes[way]))continue;
      if((ahead.conflicts>>(World::lanes[way].index&31u)&1u)&&room(cars[j],way)){clear=false;break;}
@@ -332,16 +338,23 @@ static void step(float dt){
     else{limit(left-car.l-.4f,1,ahead.junction);if(a.speed<.3f)a.cruise=mn(a.cruise+dt,190);}
    }
   }
-  // The vehicle in front, on this lane or the next.
+  // The vehicle in front, on this lane or the next. With the siren on they are
+  // passed down the middle, slowly while they move over.
+  float past=0,outMost=2.05f;
+  if(blue){ // between two rows of parked cars nobody gets by: everyone drives on ahead instead
+   const V along=sample(a.light,a.t).f,side={-along.z,0,along.x},line=a.p-side*a.panic;
+   for(int j=0;j<stills;j++){auto& o=states[still[j]];const V rel=o.p-line;if(sq(rel)>40*40)continue;auto& t=Coach::Street::plan(seeds[still[j]].kind);const float f=dot(rel,along),s=dot(rel,side),same=ab(dot(o.dir,along)),wide=same*t.w+(1-same)*t.l,deep=same*t.l+(1-same)*t.w;if(s>1.2f&&f>-(car.l+deep+1)&&f<34)outMost=mn(outMost,s-wide-car.w-.2f);}
+   unit->narrow=outMost<1.45f;}
   for(int j=0;j<n;j++){
    if(j==c)continue;
    auto& o=states[nRoad+cars[j]];
    float to=o.light==a.light?o.t-a.t:int(o.light)==next?left+o.t:-1;
+   if(blue&&!unit->narrow&&!called(unitIn(cars[j]))&&(lane.junction>=0||o.panic<.6f)){if(to>-8&&to<46){past=outMost;if(to<18)target=mn(target,9+.3f*mx(0,to));}continue;}
    if(to>0||(to==0&&cars[j]>slot))limit(to-car.l-reach(cars[j])-(lane.speed<4||World::lanes[o.light].speed<4?.2f+.5f*mx(car.l,reach(cars[j])):0.f),2,cars[j]);
   }
-  if(vast()&&role[slot]<=Moving&&!paused){const float g=ahead(Moving-role[slot],next,left);if(g<1e8f)limit(g,2,-3);}
+  if(vast()&&role[slot]<=Moving&&!paused&&!blue){const float g=ahead(Moving-role[slot],next,left);if(g<1e8f)limit(g,2,-3);}
   // Look along the lane, not along a body that is leaning to pull out.
-  V along=sample(a.light,a.t).f,side={-along.z,0,along.x},line=a.p-side*a.panic;float pull=0;
+  V along=sample(a.light,a.t).f,side={-along.z,0,along.x},line=a.p-side*a.panic;float pull=past;
   auto obstacle=[&](V q,V f,float l,float w,int other){
    V rel=q-a.p;float ahead=dot(rel,along);
    if(ahead<=0||ahead>41||ab(rel.y)>car.roof+1.83f)return;
@@ -349,6 +362,7 @@ static void step(float dt){
    if(across>=car.w+parallel*w+cross*l+.126f)return;
    limit(ahead-car.l-parallel*l-cross*w,3,other);
   };
+  if(!blue)for(int q=0;q<cordonN;q++)obstacle(cordons[q].p,cordons[q].f,.35f,cordons[q].w,-4);
   // Pull out round anything standing at the kerb, if that leaves the other
   // side of the road free. Otherwise wait behind it.
   constexpr float reachOut=1.96f;
@@ -372,6 +386,7 @@ static void step(float dt){
    float f=dot(rel,along),s=dot(rel,side),same=ab(dot(o.dir,along)),wide=same*t.w+(1-same)*t.l,deep=same*t.l+(1-same)*t.w;
    float need=s+wide+car.w+.2f;
    if(s<0&&need<=0)continue; // well clear at the kerb
+   if(blue&&need<2.6f&&f<34){pull=mx(pull,need);if(a.panic>need-.35f)continue;}
    if(s<.4f&&need<=reachOut&&lane.junction<0&&lane.speed>7&&same>.9f){
     if(f<-(car.l+deep+1.2f))continue;
     if(f>16+a.speed*1.1f+car.l)continue;
@@ -396,6 +411,11 @@ static void step(float dt){
    V rel=o.p-line;float f=dot(rel,along),s=dot(rel,side);auto& t=Coach::Street::plan(seeds[nRoad+cars[j]].kind);
    if(f>0&&f<45&&dot(o.dir,along)<-.7f&&s>0&&s<car.w+t.w+.15f)limit(mx(.3f,f-car.l-t.l-9),4,cars[j]);
   }
+  // Somebody is coming through: over to the left and nearly stop.
+  if(!blue&&vast())for(auto& u:units)if(u.stage==Driving&&!u.narrow&&flow[u.flow].slot>=0){
+   auto& o=states[nRoad+flow[u.flow].slot];const V rel=o.p-a.p;const float f=dot(rel,along),s=ab(dot(rel,side));if(s>7||f>60||f<-52||ab(rel.y)>4)continue;
+   if(dot(o.dir,along)>.6f?f<6:f>-6&&dot(o.dir,along)<-.6f){target=mn(target,lane.junction>=0?6.f:f<-26||f>32?5.f:2.2f);if(pull<=0&&lane.junction<0)pull=-.62f;}
+  }
   if(user.mode==2){
    auto& driver=Coach::Street::plan(Road::spec(motorChoice).mesh);
    obstacle(user.eye-V{0,1.12f,0},forward(user.yaw),driver.l,driver.w,-1);
@@ -403,7 +423,8 @@ static void step(float dt){
   if(secondView)obstacle(Actors::guest-V{0,1.65f,0},a.dir,.39f,.38f,-2);
   if((simTick+slot)%8==0){
    float ahead=car.l+.22f+mn(2.1f,a.speed*.155f);
-   if(ahead<left||next<0?blocked(int(a.light),a.t+ahead,car.roof,car.w*.82f):blocked(next,ahead-left,car.roof,car.w*.82f))a.hold=clockTime+.32f;
+   const float over=unit?.42f:0; // they take what is strewn about in their stride
+   if(ahead<left||next<0?blocked(int(a.light),a.t+ahead,car.roof,car.w*.82f,over):blocked(next,ahead-left,car.roof,car.w*.82f,over))a.hold=clockTime+.32f;
   }
   if(a.hold>clockTime)target=0;
   reason.gap=gap;reason.pull=pull;
@@ -415,7 +436,7 @@ static void step(float dt){
   a.t+=speed*dt;a.stride+=speed*dt;
   if(a.t>=lane.length){
    if(next<0){a.t=lane.length;a.speed=0;}
-   else{a.t-=lane.length;a.light=U(next);a.bay=choice(slot,next,a.stride);}
+   else{a.t-=lane.length;a.light=U(next);a.bay=vast()&&role[slot]<=Moving?turning(Moving-role[slot],U(next),choice(slot,next,a.stride)):choice(slot,next,a.stride);}
   }
   auto to=sample(a.light,a.t);
   // Steer out and back over a car's length or two, never on the spot.

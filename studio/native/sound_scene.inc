@@ -69,6 +69,7 @@ static void gather(Camera cam,float dt){
  // Traffic and trains.
  for(int j=0;j<Actors::streetCars;j++){auto& a=Actors::states[Actors::nRoad+j];if(a.hidden||!a.committed||Actors::seeds[Actors::nRoad+j].kind<0)continue;bool rail=false;for(int k=0;k<Rail::count&&!rail;k++)for(U i=0;i<World::trains[k].cars;i++)rail|=Rail::slots[k][i]==j;if(rail)continue;const float d=len(a.p-e);if(d>150)continue;const float l=Actors::halfLength(Actors::seeds[Actors::nRoad+j].kind);
   offer(100+j,l>3.1f,a.p,a.dir*(a.speed*a.sign),a.speed,clamp(.2f+(a.cruise-a.speed)*.12f,.12f,.8f)*(a.speed>.4f||a.cruise>1?1:.3f),(l>3.1f?1.2f:.8f)/(1+d*.085f+d*d*.0007f),150);}
+ Emergency::sirens();
  place(s.cars,cam,moving,0);due=0;
  for(int k=0;k<Rail::count;k++){float best=1e9f;V p={},v={};float speed=0;for(U i=0;i<World::trains[k].cars;i++){auto& a=Actors::states[Actors::nRoad+Rail::slots[k][i]];if(!a.committed)continue;const float d=len(a.p-e);if(d<best){best=d;p=a.p;v=a.dir;}}
   auto& lead=Actors::states[Actors::nRoad+Rail::slots[k][0]];speed=ab(lead.speed);if(best<260)offer(1000+k,0,p,v*speed,speed,0,1.15f/(1+best*.05f+best*best*.0003f)*(p.y<e.y-5||p.y>e.y+7?.25f:1.f),260);}

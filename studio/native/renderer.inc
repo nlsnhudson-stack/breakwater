@@ -2942,6 +2942,7 @@ struct LampBank {
  U rgb;
  int count;
 };
+static LampBank blues[12];static int blueN; // the lights of the police, fire and ambulance vehicles
 static void addLampBank(Frame& data,float* score,const LampBank& b){
  V centre=(b.lo+b.hi)*.5f,half=(b.hi-b.lo)*.5f;
  V delta=centre-data.eye;
@@ -3141,6 +3142,7 @@ static void collect(Frame&data,const Draw*list,int count){
   }
  }else for(int i=count-1;i>=0;--i)look(list[i]);
  for(int k=0;k<bankCount;k++)addLampBank(data,score,banks[k]);
+ for(int k=0;k<blueN;k++)addLampBank(data,score,blues[k]);
  if(londonWindows)londonOpenings(data,frontage);
  reserve(panes,paneCapacity,nearPanes,0);
  int w=0;

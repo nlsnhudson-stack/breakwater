@@ -147,7 +147,7 @@ static void walker(const Route& r){
   float dist=clamp(at,0,path);
   V p=r.a+r.f*(reverse?path-dist:dist),v=p-camera.eye;
   if(!inView(v,2,dot(v,v)))return;
-  if(Phys::pieces&&(!clear(p)||floorY(p+V{0,.13f,0},.53f)<p.y-.15f))return;
+  if(Phys::pieces&&(!clear(p)||groundY(p+V{0,.13f,0},.53f)<p.y-.15f))return;
   if(len(p-user.eye)<.56f||len(p-camera.eye)<.49f)return;
   float angle=atan2f(-r.f.z,r.f.x);
   if(path>0){

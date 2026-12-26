@@ -15,10 +15,11 @@ struct Table {float w[2049];
  void level(float rms){double e=0;for(int i=0;i<2048;i++)e+=w[i]*w[i];float g=rms/__builtin_sqrtf(float(e/2048)+1e-12f);for(float&x:w)x*=g;}
  float at(float p)const{float x=p*2048;int i=int(x);return w[i]+(x-i)*(w[i+1]-w[i]);}};
 struct Turn {float p;float step(float hz){p+=hz/SR;p-=int(p);return p;}};
-static Table sine,saw[3],crank4[2],voice;
+static Table sine,saw[3],crank4[2],voice,horn;
 static Noise build={0x7135a9u};
 static void prepare(){
  sine.add(1,1,0);
+ for(int h=1;h<13;h++)horn.add(h,(h==2||h==3?1.15f:1.f)/(1+.32f*h),h*.17f);horn.level(.33f);
  for(auto& t:saw){for(int h=3;h<27;h++)t.add(h,(.35f+.65f*ab(build.white()))/(1+.07f*h),build.white());t.level(.33f);}
  for(int h=1;h<36;h++)voice.add(h,1.f/(1+h*.55f),build.white()*.1f);voice.level(.33f);
  // Four strokes per two turns, never quite equal; [0] shut throttle, [1] open.

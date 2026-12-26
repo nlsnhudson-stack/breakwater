@@ -310,7 +310,7 @@ void main(){
  outColour=vec4(haze(light,v,d),1.);
 }
 )COACH";
-void begin(){submittedCars=0;Render::GPU::beamN=0;for(auto& c:cars)for(auto& b:c.batch)b.n=0;for(auto& step:Street::distant)for(auto& m:step)m.batch.n=0;}
+void begin(){submittedCars=0;Render::GPU::beamN=Render::GPU::blueN=0;for(auto& c:cars)for(auto& b:c.batch)b.n=0;for(auto& step:Street::distant)for(auto& m:step)m.batch.n=0;}
 void pass(bool shadow){
  using namespace Render::GPU;
  if(!submittedCars)return;

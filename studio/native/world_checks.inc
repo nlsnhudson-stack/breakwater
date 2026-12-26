@@ -332,6 +332,61 @@ static void mapPeople(){
  }
  if(only<0)check(busiest>60,"The busiest place is full of people");logline("MAP PEOPLE PASS busiest=%d",busiest);
 }
+// Every lane on the map, end to end: is there anything standing in it, or no road?
+static void mapLanes(){
+ namespace T=Live::WorldTraffic;mapStart();int bad=0,looked=0;
+ for(U i=0;i<World::head.lanes;i++){auto& l=World::lanes[i];int n=0;float first=-1,last=0;for(float t=.2f;t<l.length;t+=1.4f){++looked;if(T::blocked(int(i),t,2.9f,.98f)){++n;if(n<9){const T::At q=T::sample(int(i),t+1.15f);const V f=norm(V{q.f.x,0,q.f.z}),r={-f.z,0,f.x};int told=0;query(q.p+V{0,1.6f,0},{1.7f,1.25f,1.7f},[&](int k){if(told>1||removed[k])return;auto& b=boxes[k];const V d=b.p-q.p;const float s=dot(d,r),x=dot(d,f),hs=.5f*(b.s.x*ab(r.x)+b.s.z*ab(r.z)),hx=.5f*(b.s.x*ab(f.x)+b.s.z*ab(f.z));if(ab(s)-hs>1.0f||ab(x)-hx>1.2f||b.p.y+b.s.y*.5f<q.p.y+.35f)return;++told;logline("  lane %u at %.1f %.1f: side=%.2f+-%.2f up=%.2f..%.2f size %.2f %.2f %.2f rgb=%06x flags=%x group=%u",i,q.p.x-streetOrigin.x,q.p.z-streetOrigin.z,s,hs,b.p.y-b.s.y*.5f-q.p.y,b.p.y+b.s.y*.5f-q.p.y,b.s.x,b.s.y,b.s.z,b.rgb,b.flags,b.group);});if(!told)logline("  lane %u at %.1f %.1f: nothing, floor=%.2f road=%.2f",i,q.p.x-streetOrigin.x,q.p.z-streetOrigin.z,groundY(q.p+V{0,.5f,0},1.2f),q.p.y);}if(first<0)first=t;last=t;}}
+  if(!n)continue;++bad;const V a=T::spotAt(int(i),first+1.15f)-streetOrigin,b=T::spotAt(int(i),last+1.15f)-streetOrigin;logline("LANE %u junction=%d speed=%.1f length=%.1f blocked=%d from %.1f %.1f to %.1f %.1f y=%.2f floor=%.2f",i,l.junction,l.speed,l.length,n,a.x,a.z,b.x,b.z,a.y,groundY(streetOrigin+a+V{0,.5f,0},1.2f));}
+ logline("MAP LANES looked=%d blocked=%d of %u",looked,bad,World::head.lanes);
+}
+// The emergency services: they drive there, close the road, see to the hurt and
+// the fire, and go home again, while the rest of the traffic finds a way round.
+// --rescue=N does one place, --rescue-shots takes pictures.
+static void mapRescue(){
+ namespace C=Live::Crowd;namespace E=Live::Emergency;namespace T=Live::WorldTraffic;mapStart();char name[60];
+ struct Spot {const char* name;V p,to;};
+ static const Spot spots[]={{"harrowby",{-2244,1.7f,-2612},{-2270,1,-2640}},{"shops",{-262,1.7f,58},{-230,2,71}},{"offices",{205,1.7f,20},{262,6,50}},{"suburb",{3431,1.7f,850},{3440,2,900}},{"market",{2641,1.7f,-2580},{2650,1,-2612}}};
+ const int only=option("--rescue=",-1),n=int(sizeof spots/sizeof *spots);const bool shots=opt("--rescue-shots");if(opt("--late"))Menu::act(Menu::NIGHT);
+ static const char* stages[]={"off","driving","turning","standing","home"};
+ for(int i=0;i<n;i++){
+  if(only>=0&&i!=only)continue;auto& q=spots[i];clearWorld();visitStreet();consume();user.mode=0;V eye=streetOrigin+q.p,to=streetOrigin+q.to;const float g=floorY(eye+V{0,6,0},12);if(g>-900)eye.y=g+1.7f;const V f=norm(to-eye);user.eye=eye;user.yaw=atan2f(-f.z,f.x);user.pitch=0;camera=look(eye,to);
+  auto run=[&](int ticks){for(int k=0;k<ticks;k++){user.eye=eye;tick();if(shots)Render::GPU::impacts(events,eventCount,drawTime());eventCount=0;}};
+  auto photo=[&](const char* tag,V from,V at,float wide=.62f){if(!shots)return;Phys::blend=1;Camera v=look(from,at);v.tanHalfY=wide;sprintf(name,"rescue-%s-%s",q.name,tag);BellQA::frame(v,name);};
+  auto car=[&](const T::Unit& u)->Actors::State*{const int s=u.stage?T::flow[u.flow].slot:-1;return s<0?nullptr:Actors::states+Actors::nRoad+s;};
+  run(100);E::answered=E::arrived=E::loaded=E::left_=E::lost=0;C::healed=0;const int flows=T::flows;
+  // In the road, among whoever is about.
+  V at=eye+f*22;float best=1e9f;for(U k=0;k<World::head.lanes;k++){auto& l=World::lanes[k];if(l.junction>=0||l.length<26)continue;for(float t=2;t<l.length;t+=2){const V p=T::spotAt(int(k),t);const float d=len(p-(eye+f*24))+(len(p-eye)<11?50:0);if(d<best){best=d;at=p;}}}
+  int crowd=0;for(int k=0;k<C::count;k++)crowd+=len(C::souls[k].p-at)<30;
+  for(int k=0;k<3;k++)Arsenal::explode(at+V{k*1.5f,.6f,k*1.f},{0,1,0},2.6f,0);
+  // A few of them badly.
+  for(int j=0,m=0;j<C::count&&m<3;j++){auto& a=C::souls[j];if(a.state!=C::Down&&a.open&&a.state!=C::AtPost&&len(a.p-at)<34&&ab(a.p.y-at.y)<2){C::throwDown(a,{0,1,0},9);++m;}}
+  const V back=eye+V{0,7,0};const U born=simTick;int first=0,taped=0,crew=0,waters=0,shots_=0,slow=0;double spent=0;float worst=0;bool walked=false,drove=false,rode=false;
+  for(int k=0;k<60*230;k++){
+   const double z=now();run(1);const float ms=float(1000*(now()-z));spent+=ms;worst=mx(worst,ms);
+   const int s=k/60;int there=0;for(auto& u:T::units)there+=u.stage==T::Standing;if(there&&!first)first=s;
+   int people=0,wet=0;for(int j=0;j<C::count;j++){auto& a=C::souls[j];people+=a.unit&&a.part!=E::Gone;wet+=a.unit&&a.part==E::Nozzle&&a.water>.8f;}crew=mx(crew,people);waters=mx(waters,wet);if(!taped&&T::cordonN)taped=s;
+   if(k%600==0){char b[400];int m=0;b[0]=0;for(auto& u:T::units)if(u.stage){auto* a=car(u);auto& g_=T::flow[u.flow];const V p=a?a->p:g_.p;m+=sprintf(b+m," [%s%d %s %.0fm%s v=%.0f]",u.design==Cars06::Police?"police":u.design==Cars06::Ambulance?"medic":"fire",u.side,stages[u.stage],len(p-at),a?"":"*",a?a->speed:g_.speed);}int down=0;for(int j=0;j<C::count;j++)down+=C::souls[j].state==C::Down;logline("RESCUE %s %ds crew=%d water=%d props=%d down=%d healed=%d loaded=%d%s",q.name,s,people,wet,E::propN,down,C::healed,E::loaded,b);}
+   // Pictures when there is something to see.
+   if(shots)for(auto& u:T::units){auto* a=car(u);if(a&&u.stage==T::Driving&&u.still==90&&len(a->p-at)<90){char tag[20];sprintf(tag,"stuck%d",int(&u-T::units));photo(tag,a->p-a->dir*11+V{0,7.f,0},a->p+a->dir*9);}}
+   if(!drove)for(auto& u:T::units){auto* a=car(u);if(u.stage==T::Driving&&a&&len(a->p-at)<85&&a->speed>8){const V r={-a->dir.z,0,a->dir.x};photo("a",a->p+a->dir*13-r*3.f+V{0,1.8f,0},a->p+V{0,1.1f,0});drove=true;break;}}
+   if(k==60*75)photo("b",back,at);if(k==60*78)for(auto& u:T::units){auto* a=car(u);if(a&&u.stage==T::Standing&&u.design==Cars06::Police){const V out=C::level(a->p-at),r={-out.z,0,out.x};photo(u.side?"c":"d",a->p+out*13+r*2.f+V{0,2.0f,0},at+V{0,1,0});}}
+   if(k==60*80)for(auto& u:T::units){auto* a=car(u);if(a&&u.stage==T::Standing&&u.design==Cars06::FireEngine&&!u.side){const V r={-a->dir.z,0,a->dir.x};photo("e",a->p+a->dir*15+r*7.f+V{0,3.4f,0},a->p+a->dir*3.f+V{0,1,0});}}
+   if(!walked)for(int j=0;j<C::count;j++){auto& s_=C::souls[j];if(s_.part==E::Bearer&&s_.near&&s_.pace>.5f&&simTick-s_.since>120){const V r={-s_.lead.z,0,s_.lead.x};photo("f",s_.p+r*3.6f+s_.lead*1.6f+V{0,1.7f,0},s_.p-s_.lead*1.2f+V{0,.9f,0});walked=true;break;}}
+   if(!rode&&E::left_>1){photo("g",back,at);rode=true;}
+   if(opt("--rescue-save")&&k==60*75){ // saved with everybody at work, then played on from there
+    int there=0;for(auto& u:T::units)there+=u.stage==T::Standing;const U hash=stateHash();const int ticks=simTick;save();replayStart(true,true);const bool began=replay;for(int j=0;j<=ticks+1&&replay;j++){tick();eventCount=0;}
+    int out=0;for(auto& u:T::units)out+=u.stage!=0;const bool same=stateHash()==hash;run(1);int left=0;for(int s=Cars06::merseyModels;s<Cars06::merseySlots;s++){auto& a=Actors::states[Actors::nRoad+s];const int d=Cars06::slotModel[s];left+=T::role[s]<=T::Moving&&!Rail::mine(T::role[s])&&!a.hidden&&!a.committed&&T::whole(s)&&(d==Cars06::Police||d==Cars06::Ambulance||d==Cars06::FireEngine);}
+    run(600);logline("RESCUE saved with %d there: began=%d same=%d units=%d left standing=%d tapes=%d props=%d flows=%d",there,began,same,out,left,T::cordonN,E::propN,T::flows);check(there>1&&began&&same&&!left&&T::flows==flows,"A game saved during a callout loads clean");break;}
+   bool busy=false;for(auto& c:E::calls)busy|=c.on;if(k>60*60&&!busy)break;
+  }
+  if(opt("--rescue-save"))continue;
+  const float took=(simTick-born)/60.f;run(600);int stuck=0,moving=0;for(int j=0;j<Actors::streetCars;j++){auto& a=Actors::states[Actors::nRoad+j];if(a.hidden||!a.committed)continue;moving+=a.speed>1;stuck+=a.speed<.1f;}
+  int shut=0;for(U k=0;k<World::head.lanes;k++)shut+=T::shutLane&&T::shutLane[k];
+  logline("RESCUE %s near=%d sent=%d arrived=%d first=%ds taped=%ds crew=%d water=%d healed=%d loaded=%d left=%d lost=%d took=%.0fs after: moving=%d still=%d shut=%d tapes=%d flows=%d/%d tick=%.2f/%.1fms",q.name,crowd,E::answered,E::arrived,first,taped,crew,waters,C::healed,E::loaded,E::left_,E::lost,took,moving,stuck,shut,T::cordonN,flows,T::flows,spent/(took*60),worst);
+  if(!shots){check(E::arrived>=3,"The emergency services arrive");check(crew>=6&&taped,"The crews get to work and close the road");check(E::left_>=E::arrived-1-E::lost,"They go home again");check(!shut&&!T::cordonN&&flows==T::flows,"The road opens again");}
+ }
+ logline("MAP RESCUE PASS");
+}
 // Two whole days at the airport: every jet lands, stops at its own gate, leaves
 // again and takes off, and every plane left standing can be got into.
 static void mapAir(){

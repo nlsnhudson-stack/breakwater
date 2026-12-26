@@ -104,6 +104,12 @@ bool overlap(V p,V h){
  query(p,h,[&](int i){if(Terrain::ignore(i))return;const auto& b=boxes[i];if(ab(b.p.y-p.y)+.001f<b.s.y*.5f+h.y&&ab(b.p.x-p.x)+.001f<b.s.x*.5f+h.x&&ab(b.p.z-p.z)+.001f<b.s.z*.5f+h.z)found=true;});
  return found||Terrain::overlap(p,h)||Phys::overlap(p,h)||Flight::wreckOverlap(p,h)||Sleigh::overlap(p,h);
 }
+// What stops a vehicle: everything but leaves, which it brushes aside.
+static bool barred(V p,V h){
+ bool found=false;
+ query(p,h,[&](int i){const auto& b=boxes[i];if((b.flags&255u)==8||Terrain::ignore(i))return;if(ab(b.p.y-p.y)+.001f<b.s.y*.5f+h.y&&ab(b.p.x-p.x)+.001f<b.s.x*.5f+h.x&&ab(b.p.z-p.z)+.001f<b.s.z*.5f+h.z)found=true;});
+ return found||Terrain::overlap(p,h)||Phys::overlap(p,h)||Flight::wreckOverlap(p,h)||Sleigh::overlap(p,h);
+}
 // What a person on foot runs into: all that stands, and of loose rubble only what
 // is chest high. The rest is climbed.
 static bool caught; // in among loose pieces already: they give way
@@ -684,6 +690,7 @@ static bool inPlane06(int who){return Flight::aboard(who)!=nullptr;}
 #include "models06.inc"
 #include "street_life.inc"
 #include "crowd.inc"
+#include "emergency.inc"
 #include "mersey_life.inc"
 #include "skipton_life.inc"
 void carDraw(){if(merseyMode)HavenLife::draw();else if(!skiptonMode)StreetLife::draw();
