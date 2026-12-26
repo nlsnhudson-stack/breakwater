@@ -105,9 +105,13 @@ export function builderPanel(root,{doc,chosen,plots,apply,build,status,library})
   number('Width in metres','makeWidth',spec.width,[1.5,20],v=>change({width:v}));number('Depth in metres','makeDepth',spec.depth,[1.5,20],v=>change({depth:v}));number('Height in metres','makeHeight',spec.height,[2.3,5],v=>change({height:v}))
   select('Door wall','makeDoor',sides,spec.doorSide,v=>change({doorSide:v}));select('Window wall','makeWindow',[...sides,'None'],spec.windowSide,v=>change({windowSide:v}))
   select('Walls','makeShell',[['yes','Build the walls and floor'],['no','Furniture and finishes only']],spec.shell?'yes':'no',v=>change({shell:v==='yes'}))
- }else for(const [k,range] of Object.entries(objects[spec.object].range??{}))number(labels[k]??k,'make-'+k,spec[k],range,v=>change({[k]:v}))
+ }else {const def=objects[spec.object]
+  for(const [k,list] of Object.entries(def.choices??{}))select(def.names?.[k]??k,'make-'+k,list,spec[k],v=>change({[k]:v}))
+  for(const [k,range] of Object.entries(def.range??{}))number(def.names?.[k]??labels[k]??k,'make-'+k,spec[k],range,v=>change({[k]:v}))
+  if(def.note)line(def.note)
+ }
  if(!link){const mix=el('div');mix.className='row';const seed=Object.assign(el('input'),{type:'number',id:'makeSeed',min:0,max:9999,step:1,value:spec.seed});seed.onchange=()=>change({seed:seed.valueAsNumber})
- const next=el('button','Try another');next.id='makeNext';next.onclick=()=>change({seed:(spec.seed+1)%10000});mix.append(seed,next);root.append(el('label',spec.kind==='Road'?'Variation   /   kerb stones and covers':'Variation   /   windows, curtains, furniture and layout'),mix)}
+ const next=el('button','Try another');next.id='makeNext';next.onclick=()=>change({seed:(spec.seed+1)%10000});mix.append(seed,next);root.append(el('label',spec.kind==='Road'?'Variation   /   kerb stones and covers':spec.object==='person'?'Which person   /   face, build, hair and clothes':'Variation   /   windows, curtains, furniture and layout'),mix)}
  if(current&&!link&&!master)keep('Save as a master','Copies of a master follow it when it changes, and take almost no room in a saved project.',{instance:current.instance})
  if(current)button('Make something else','makeAnother',()=>{active=undefined;apply(null)})
  if(current)return measure(root,{doc,chosen,line,title,button})

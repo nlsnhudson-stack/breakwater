@@ -4,7 +4,7 @@
 import * as M from './maps.mjs'
 import {masters,masterOf,ownKeys,specOf} from './masters.mjs'
 import {tile,half,kerbAt} from './roads.mjs'
-import {schemeNames,looks} from './construct.mjs'
+import {schemeNames,looks,objects} from './construct.mjs'
 import * as Free from './wayedit.mjs'
 import {uses,useNames,edgeNames} from './areas.mjs'
 import {mapHistory} from './maphistory.mjs'
@@ -12,14 +12,17 @@ import * as Work from './maptools.mjs'
 import {waterKinds,waterEdges} from './water.mjs'
 import {bridgeStyles} from './bridges.mjs'
 import {walls,paints,roofs,coat} from './coats.mjs'
+import {seated} from './people/looks.mjs'
 const areaTool=['Area','Choose what the land is for, then click its corners. Click the first corner again, double click or press Enter to finish. Later areas lie on top of earlier ones.']
 const freeTools=[areaTool,['Road','Choose a type, then click along the way it goes. It joins any road it touches. Double click or Enter finishes it, Escape gives up.'],['Roundabout','Click where it goes. Roads running through that place join the ring by themselves.'],['Hill','Press where the top is and drag outwards. Roads and buildings follow the slope.'],
  ['Water','Choose a kind. A river: click along its middle. The rest: click round the edge. Double click or Enter finishes.'],['Station','Click a straight piece of railway. Two stations on a line set the trains running.'],['Crossing','Click a street to add or remove a zebra crossing.'],['Bus stop','Click the side of the street it stands on.'],['Traffic lights','Click a junction to add or remove its lights.'],
  ['Homes','Choose a kind of street, then click a road. Homes with gardens and drives go down both sides, wherever there is room.'],['Ship','Choose a ship. Click once and press Enter to moor it, or click along the way it sails and double click.']]
-const tools=[['Select','Click anything to change it. Drag a building along the street. Delete removes it.'],['Road','Drag from square to square. Corners and junctions make themselves.'],['Erase','Click or drag over roads, buildings, objects or vehicles.'],['Building','Choose a master, then click beside a road. It snaps to the nearest free plot.'],['Object','Choose a master, then click where it stands. R turns it.'],['Vehicle','Choose a vehicle, then click the side of a straight road.'],['Crossing','Click a straight piece of road to add or remove a zebra crossing.'],['Bus stop','Click a straight piece of road. Click again to move the shelter across, then to remove it.'],['Start','Click where the player begins.']]
+const tools=[['Select','Click anything to change it. Drag a building along the street. Delete removes it.'],['Road','Drag from square to square. Corners and junctions make themselves.'],['Erase','Click or drag over roads, buildings, objects or vehicles.'],['Building','Choose a master, then click beside a road. It snaps to the nearest free plot.'],['Object','Choose a master, then click where it stands. R turns it.'],['Person','Choose somebody, then click where they are to be. R turns them. Change who they are and what they are doing on the right.'],['Vehicle','Choose a vehicle, then click the side of a straight road.'],['Crossing','Click a straight piece of road to add or remove a zebra crossing.'],['Bus stop','Click a straight piece of road. Click again to move the shelter across, then to remove it.'],['Start','Click where the player begins.']]
 const grounds={Grass:'#3d4f35',Paving:'#5a5852',Earth:'#54483a'}
 const tint=name=>{let h=7;for(const c of name)h=(h*31+c.charCodeAt(0))>>>0;return h%360}
 export const isBuilding=m=>m.spec.kind==='Building'
+export const isPerson=m=>m.spec.object==='person'
+const isThing=m=>(m.spec.kind==='Object'||m.spec.kind==='Handmade')&&!isPerson(m)
 export function mapMaker(root,{api,status,openMaster,openVehicle,first}){
  const modal=root.closest('dialog');modal.classList.add('architect','mapping')
  root.innerHTML=`<div class="draught">
@@ -37,7 +40,7 @@ export function mapMaker(root,{api,status,openMaster,openVehicle,first}){
  <div class="planfoot"><span id="coords"></span><span id="scale"></span><span>Wheel to zoom　·　Right drag to pan</span></div></div>`
  const $=id=>root.querySelector('#'+id),canvas=$('drawing'),ctx=canvas.getContext('2d'),el=(t,x)=>{const e=document.createElement(t);if(x!==undefined)e.textContent=x;return e}
  let spare,map=first??M.newMap('New map'),tool='Road',centre=[0,0],zoom=5,W=1,H=1,pan,drag,hover,ghost,selected,turn=0,saved=JSON.stringify(map),past=mapHistory(map),busy=false
- const pick={Road:'Street',Area:'Wheat',Water:'River',Homes:'Thirties suburb',Ship:'River ferry',Building:(masterOf('Victorian terrace')??masters().find(isBuilding))?.name,Object:'Telephone box',Vehicle:0},ticked=new Set(['Victorian terrace','Georgian townhouse','Shop parade'].filter(masterOf))
+ const pick={Road:'Street',Area:'Wheat',Water:'River',Homes:'Thirties suburb',Ship:'River ferry',Building:(masterOf('Victorian terrace')??masters().find(isBuilding))?.name,Object:'Telephone box',Person:masters().find(isPerson)?.name,Vehicle:0},ticked=new Set(['Victorian terrace','Georgian townhouse','Shop parade'].filter(masterOf))
  if(M.modelOf(pick.Vehicle)===undefined)pick.Vehicle=0
  const asDesign=v=>/^\d+$/.test(v)?+v:v
  const say=t=>{$('planmsg').textContent=t;status(t)}
@@ -226,14 +229,16 @@ export function mapMaker(root,{api,status,openMaster,openVehicle,first}){
    box.append(el('p',M.modelOf(it.design)===undefined?it.design+' was removed from Studio. Its space stays empty. Choose another.':'There is one '+M.vehicleName(it.design)+'. Change it and every copy on every map changes.'));const e=el('button','Edit this vehicle');e.className='wide';e.id='mapEditVehicle';e.disabled=M.modelOf(it.design)===undefined;e.onclick=()=>openVehicle(typeof it.design==='string'?it.design:M.mapVehicle+it.design);box.append(e)}
   else{
    const m=masterOf(it.master),building=map.buildings.includes(it);box.append(el('h3',it.master))
-   field('Master',chooser(masters().filter(v=>building?isBuilding(v):v.spec.kind==='Object'||v.spec.kind==='Handmade').map(v=>v.name),it.master,v=>change(b=>{const old={...b};b.master=v;delete b.own;if(building){const p=free()?Free.plotBeside(map,b,old.x,old.z,16):M.plotNear(map,b,old.x,old.z,12);if(!p)throw Error('There is no room for that here');Object.assign(b,p)}})))
+   field('Master',chooser(masters().filter(v=>building?isBuilding(v):isPerson(m??{spec:{}})?isPerson(v):isThing(v)).map(v=>v.name),it.master,v=>change(b=>{const old={...b};b.master=v;delete b.own;if(building){const p=free()?Free.plotBeside(map,b,old.x,old.z,16):M.plotNear(map,b,old.x,old.z,12);if(!p)throw Error('There is no room for that here');Object.assign(b,p)}})))
    if(m){
     const own=ownKeys(m.spec),spec=specOf({master:it.master,own:it.own,spec:m.spec}),set=(k,v)=>change(b=>{b.own={...b.own,[k]:v};specOf({master:b.master,own:b.own,spec:m.spec})})
     if(own.includes('look'))field('Front',chooser(Object.keys(looks),spec.look,v=>set('look',v)))
     if(own.includes('scheme'))field('Colours',chooser(schemeNames.map((v,i)=>[i,v]),spec.scheme,v=>set('scheme',+v)))
     if(own.includes('floors')){const i=el('input');Object.assign(i,{type:'number',min:1,max:40,value:spec.floors});i.onchange=()=>set('floors',i.valueAsNumber);field('Floors',i)}
     if(own.includes('title')){const i=el('input');i.maxLength=18;i.value=spec.title??'';i.onchange=()=>set('title',i.value.toUpperCase());field('Name over the door',i)}
-    if(own.includes('seed')){const i=el('input');Object.assign(i,{type:'number',min:1,max:60,value:spec.seed??1});i.onchange=()=>set('seed',Math.round(i.valueAsNumber));field('Variation',i)}
+    if(own.includes('seed')){const i=el('input');Object.assign(i,{type:'number',min:isPerson(m)?0:1,max:isPerson(m)?2047:60,value:spec.seed??1});i.onchange=()=>set('seed',Math.round(i.valueAsNumber));field(isPerson(m)?'Which person':'Variation',i)}
+    if(m.spec.kind==='Object'){const def=objects[m.spec.object];for(const [k,list] of Object.entries(def.choices??{}))field(def.names?.[k]??k,chooser(list,spec[k],v=>set(k,v)))
+     if(isPerson(m)&&seated.includes(spec.pose)){const [lo,hi]=def.range.seat,i=el('input');Object.assign(i,{type:'number',min:lo,max:hi,step:.01,value:spec.seat});i.onchange=()=>set('seat',i.valueAsNumber);field(def.names.seat,i)}}
     if(building){const c=it.coat,lay=[['Walls',walls,c&31],['Paint',paints,c>>5&7],['Roof',roofs,c>>8&7]];field('Weathering',chooser([['auto','Chosen to differ from its neighbours'],['own','My own choice']],Number.isInteger(c)?'own':'auto',v=>change(b=>{if(v==='auto')delete b.coat;else b.coat=0})))
      if(Number.isInteger(c))for(const [n,[name,list,at]] of lay.entries())field(name,chooser(list.map((v,i)=>[i,v]),at,v=>change(b=>{const k=lay.map(l=>l[2]);k[n]=+v;b.coat=coat(...k)})))
      const has=Work.gardenOf(map,it),g=el('button',has?'Remove its garden':'Give it a garden and drive');g.className='wide';g.id='mapGarden';g.onclick=()=>change(b=>has?Work.removeGarden(map,b):Work.giveGarden(map,b));if(free())box.append(g)}
@@ -247,9 +252,9 @@ export function mapMaker(root,{api,status,openMaster,openVehicle,first}){
  const remove=()=>{const id=selected?.id;for(const [k,l] of [['water','waters'],['ship','ships']])if(selected?.[k]){const v=selected[k];selected=undefined;attempt(()=>{map[l]=map[l].filter(o=>o.id!==v)});return}if(selected?.area){const a=selected.area;selected=undefined;attempt(()=>{map.areas=map.areas.filter(v=>v.id!==a)});return}if(selected?.way){const k=selected;selected=undefined;attempt(()=>k.point===undefined?Free.removeWay(map,k.way):Free.removePoint(map,k.way,k.point));return}if(!id)return;if(map.hills?.some(h=>h.id===id)){selected=undefined;attempt(()=>{map.hills=map.hills.filter(h=>h.id!==id)});return}attempt(()=>{const b=map.buildings.find(b=>b.id===id);if(b&&map.areas)Work.removeGarden(map,b);for(const k of ['buildings','objects','cars'])map[k]=map[k].filter(v=>v.id!==id)});selected=undefined;refresh()}
  function stock(){
   const list=$('stock');list.replaceChildren();$('filling').hidden=tool!=='Building'||free();$('dressing').hidden=!free()||!['Select','Object'].includes(tool)
-  const show=tool==='Road'&&free()?Free.wayNames.filter(n=>n!=='Roundabout').map(n=>[n,n]):tool==='Area'?useNames.map(n=>[n,n]):tool==='Water'?waterKinds.map(n=>[n,n]):tool==='Homes'?Object.keys(Work.streets).map(n=>[n,n]):tool==='Ship'?Work.shipNames.map(n=>[n,n]):tool==='Vehicle'?[...M.madeVehicles().map(v=>[v.name,v.name]),...M.vehicles.map((t,i)=>[i,t])]:masters().filter(m=>tool==='Building'?isBuilding(m):tool==='Object'&&(m.spec.kind==='Object'||m.spec.kind==='Handmade')).map(m=>[m.name,m.name])
-  $('stockTitle').textContent=tool==='Water'?'Kinds of water':tool==='Homes'?'Kinds of street':tool==='Ship'?'Ships':tool==='Area'?'What it is for':tool==='Road'&&free()?'Road types':['Building','Object','Vehicle'].includes(tool)?(tool==='Vehicle'?'Vehicles':'Masters'):''
-  if(['Building','Object','Vehicle','Area','Water','Homes','Ship'].includes(tool)||tool==='Road'&&free())for(const [k,t] of show){
+  const show=tool==='Road'&&free()?Free.wayNames.filter(n=>n!=='Roundabout').map(n=>[n,n]):tool==='Area'?useNames.map(n=>[n,n]):tool==='Water'?waterKinds.map(n=>[n,n]):tool==='Homes'?Object.keys(Work.streets).map(n=>[n,n]):tool==='Ship'?Work.shipNames.map(n=>[n,n]):tool==='Vehicle'?[...M.madeVehicles().map(v=>[v.name,v.name]),...M.vehicles.map((t,i)=>[i,t])]:masters().filter(m=>tool==='Building'?isBuilding(m):tool==='Person'?isPerson(m):tool==='Object'&&isThing(m)).map(m=>[m.name,m.name])
+  $('stockTitle').textContent=tool==='Water'?'Kinds of water':tool==='Homes'?'Kinds of street':tool==='Ship'?'Ships':tool==='Area'?'What it is for':tool==='Road'&&free()?'Road types':['Building','Object','Person','Vehicle'].includes(tool)?(tool==='Vehicle'?'Vehicles':tool==='Person'?'People':'Masters'):''
+  if(['Building','Object','Person','Vehicle','Area','Water','Homes','Ship'].includes(tool)||tool==='Road'&&free())for(const [k,t] of show){
    const b=el('button'),dot=el('span');b.append(dot);dot.className='dot';dot.style.background=tool==='Area'?uses[k].plan:tool==='Water'?wet[k]:tool==='Vehicle'?'#d9a441':`hsl(${tint(t)} 34% 52%)`;b.append(el('span',t));if(tool==='Homes')b.title=Work.streets[k].about;b.classList.toggle('on',pick[tool]===k);b.onclick=()=>{pick[tool]=k;drag=undefined;stock();draw()}
    if(tool==='Building'){const c=el('input');c.type='checkbox';c.checked=ticked.has(k);c.title='Use when filling';c.onclick=e=>{e.stopPropagation();c.checked?ticked.add(k):ticked.delete(k)};b.append(c)}
    list.append(b)
@@ -277,7 +282,7 @@ export function mapMaker(root,{api,status,openMaster,openVehicle,first}){
   if(tool==='Building'&&pick.Building){const p=plot({master:pick.Building},x,z);if(p)ghost={master:pick.Building,...p}}
   if(tool==='Vehicle'){const p=kerb(x,z);if(p)ghost={design:pick.Vehicle,...p}}
   if(tool==='Roundabout'){const p=joined(x,z);ghost={ring:true,x:p.x,z:p.z}}
-  if(tool==='Object')ghost={object:true,master:pick.Object,x,z,turn}
+  if((tool==='Object'||tool==='Person')&&pick[tool])ghost={object:true,master:pick[tool],x,z,turn}
  }
  const wipe=(x,z)=>{const v=under(x,z);attempt(()=>{if(v)for(const k of ['buildings','objects','cars'])map[k]=map[k].filter(o=>o.id!==v.id);else if(free()){const w=Free.wayAt(map,x,z),h=!w&&Free.hillAt(map,x,z);const s=!w&&Free.areaAt(map,x,z);if(w)Free.removeWay(map,w.id);else if(s){if(!drag?.wiped)map.areas=map.areas.filter(v=>v!==s)}else if(h&&!drag?.wiped)map.hills=map.hills.filter(v=>v!==h);if(drag)drag.wiped=true}else M.eraseRoad(map,...M.cellAt(x,z))},true)}
  canvas.oncontextmenu=e=>e.preventDefault()
@@ -308,7 +313,7 @@ export function mapMaker(root,{api,status,openMaster,openVehicle,first}){
   else if(tool==='Erase')drag={wipe:true},wipe(x,z)
   else if(tool==='Select'){selected=under(x,z)??(map.roads[cell.join()]?{road:cell.join()}:undefined);if(selected?.id)drag={move:selected.id,from:[x,z]};refresh()}
   else if(tool==='Building')attempt(()=>{selected=free()?M.placeBuilding(map,{master:pick.Building},plot({master:pick.Building},x,z)):M.addBuilding(map,{master:pick.Building},x,z)})
-  else if(tool==='Object')attempt(()=>{selected=M.addObject(map,pick.Object,x,z,turn)})
+  else if(tool==='Object'||tool==='Person')attempt(()=>{selected=M.addObject(map,pick[tool],x,z,turn)})
   else if(tool==='Vehicle')attempt(()=>{selected=M.addCar(map,pick.Vehicle,x,z,free()?kerb(x,z)??null:undefined)})
   else if(tool==='Crossing')attempt(()=>{M.setPiece(map,...cell,map.roads[cell.join()]?.piece==='Zebra crossing'?'Straight':'Zebra crossing')})
   else if(tool==='Bus stop')attempt(()=>{const r=map.roads[cell.join()];if(r?.piece!=='Bus stop'){M.setPiece(map,...cell,'Bus stop');delete r.flip}else if(!r.flip)r.flip=true;else{delete r.flip;M.setPiece(map,...cell,'Straight')}})

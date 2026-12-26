@@ -8,7 +8,8 @@ namespace Crowd {
 namespace F=Figures;
 enum Pose:B {Stand,Sit,Type,Serve,Wait,Browse,Lounge,Toil,Sweep,Chat,Fish,Drive,Train,Swing,Kneel,Look,Clip,Guard,Phone,Cook,Dance,Play,Film,Hold,Spray,Point,poses};
 enum State:B {Stroll,AtPost,Going,Startled,Flee,Cower,Gaze,Fall,Down,Rise,Surrender,Attend,Leave,Board,states};
-struct Place {V p;U key;B dir,pose,wear,chance;bool room;};
+// look: which of the 2048 people in their line of work, plus one, if Studio chose them.
+struct Place {V p;U key;B dir,pose,wear,chance;bool room;unsigned short look;};
 struct Soul {
  bool far;V p,was,f,go,threat,v,goal;U nextLook,nextFoot;float stride,pace,speed,fear,floor,seat,turn,tilt;State state;B pose,job,open,hurt,kin;bool stuck,left;U trod,seed,key,since,until,alert,aimed;int post,helped,incident;
  StreetLife::Route route;bool back;float side;F::Look look;F::Stance now,from;float drawn,fade;U doing;
@@ -44,9 +45,10 @@ static void survey(){
  if(few)for(U i=0;i<World::head.places;i++){
   auto& a=World::places[i];const U turn=a.owner>>30;const int owner=World::ownerAt(i);
   for(U k=World::postFrom[a.part];k<World::postFrom[a.part+1];k++){
-   auto& q=World::posts[k];if(q.pose>=poses||q.wear>=F::jobs)continue;const U key=0x80000000u|(Phys::mix(U(owner)*331u+(k-World::postFrom[a.part])*7u)&0x7fffffffu);
+   auto q=World::posts[k];unsigned short look=0;if(q.wear&128){look=(unsigned short)(1+q.chance+(q.pose>>5)*256);q.pose&=31;q.wear&=127;q.chance=255;}
+   if(q.pose>=poses||q.wear>=F::jobs)continue;const U key=0x80000000u|(Phys::mix(U(owner)*331u+(k-World::postFrom[a.part])*7u)&0x7fffffffu);
    if(rnd(key)*255>q.chance)continue; // the same few chairs stay empty
-   V p=streetOrigin+a.p+World::turned({q.x*.02f,q.y*.02f,q.z*.02f},turn);loose[placeN++]={p,key,B(q.dir+turn*64),q.pose,q.wear,q.chance,owner>=70000&&owner<95001};
+   V p=streetOrigin+a.p+World::turned({q.x*.02f,q.y*.02f,q.z*.02f},turn);loose[placeN++]={p,key,B(q.dir+turn*64),q.pose,q.wear,q.chance,owner>=70000&&owner<95001,look};
    low={mn(low.x,p.x),0,mn(low.z,p.z)};high={mx(high.x,p.x),0,mx(high.z,p.z)};
   }}
  if(!placeN){corner={};cellsX=cellsZ=1;}else{corner=low;cellsX=int((high.x-low.x)/cell)+1;cellsZ=int((high.z-low.z)/cell)+1;}
@@ -114,7 +116,7 @@ static void manage(){
  near(eye,112,[&](int i){auto& a=places[i];const float d=len(a.p-eye);if(d>(a.room?50.f:110.f)||n>=4096)return;if(a.room&&ab(a.p.y+1.4f-eye.y)>6.5f)return;if(live[slot(a.key)]||(!start&&d<(a.room?34.f:80.f)&&seen(a.p)))return;picks[n++]={d,i};});
  int budget=start?90:14;while(budget>0&&n&&placed<seated&&count<most-20){
   int b=0;for(int j=1;j<n;j++)if(picks[j].d<picks[b].d)b=j;const auto k=picks[b];picks[b]=picks[--n];auto& a=places[k.i];const U h=slot(a.key);--budget;if(live[h]||taken(a.key))continue;V p;if(!fits(a,p))continue;bool scared=false;for(auto& q:incidents)scared|=q.score>0&&simTick-q.last<60*80&&len(q.p-p)<70;if(scared)continue;
-  Soul* s=born(p,{1,0,0},a.key,a.wear);if(!s)break;settle(*s,a,k.i);if(!seatPose(a.pose)){s->p.y=s->was.y=s->floor=p.y;}live[h]=a.key;++placed;
+  Soul* s=born(p,{1,0,0},a.key,a.wear);if(!s)break;if(a.look)s->look=F::dress(Phys::mix((a.look-1u)*7u+3u),a.wear);settle(*s,a,k.i);if(!seatPose(a.pose)){s->p.y=s->was.y=s->floor=p.y;}live[h]=a.key;++placed;
  }
  int more=start?300:10;
  for(int ring=0;ring<2;ring++)for(int k=0;k<StreetLife::towns&&more>0;k++)for(int j=0;j<StreetLife::town[k].n&&more>0;j++){

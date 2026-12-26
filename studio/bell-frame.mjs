@@ -25,9 +25,9 @@ export class Frame{
  owner(_,level=0){return new Frame(this.o,this.dx,this.dz,level)}
  item(){return this}
  // Somebody belongs here (see posts.mjs). It goes with the last block drawn.
- who(pose,x=0,y=0,z=0,turn=0,{as,p=1}={}){
+ who(pose,x=0,y=0,z=0,turn=0,{as,p=1,look}={}){
   const b=rows.at(-1);if(!b)return
-  const g=this.sub(x,y,z,turn),d=g.at(0,0,1);(b.who??=[]).push([pose,...g.o.map((v,i)=>v-b.p[i]),d[0]-g.o[0],d[2]-g.o[2],as,p])
+  const g=this.sub(x,y,z,turn),d=g.at(0,0,1);(b.who??=[]).push([pose,...g.o.map((v,i)=>v-b.p[i]),d[0]-g.o[0],d[2]-g.o[2],as,p,...(look===undefined?[]:[look])])
  }
  b(x,y,z,w,h,d,rgb,flags=0){
   // Finish number above the paint (woven, pile and so on in bell-recipes).
