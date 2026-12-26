@@ -99,6 +99,23 @@ A vehicle you saved before these bodies came in keeps the shape you saved, until
 
 Bell Street keeps its own, heavier handling.
 
+## People, carriages and ships
+
+**People** are in the library with the other masters. Pick who they are, what they are doing and which person, or press **Try another**. The **Person** tool in Map maker places them. Studio shows a model. In play the game puts its own person there, with the same build, hair and clothes.
+
+**Train carriages** are in **Fleet**, marked TRAIN. A saved change reaches every train on every map. The six **Standing** masters are carriages on their own; in Map maker they snap to the nearest straight, level track.
+
+**Ships** are in **Fleet**, marked MAP SHIP: the seven ships drawn for the maps.
+
+- Paint, move, copy, add and delete blocks, then **Make → Save for every map**. **Put the original back** undoes it. Older versions go to `library/vehicles/history`.
+- Select a block and **Paint everything of this colour** to repaint a hull at once.
+- Plates that slope or curve with the hull can be moved, copied, painted or deleted, but not cut, turned or resized.
+- **Copy this one** makes a new ship, marked YOURS and listed in Map maker under **Ship**. A map can have eight kinds of these ships.
+- Size in the water, rooms, doors, stairs, flooding and crew stay as they were drawn.
+- To see a ship on the water, put it on a map and press Play. There is no native preview for these ships.
+
+`npm run smoke:shelves` opens, changes, saves and restores one of each in a hidden window.
+
 ## Moving on foot
 
 - Walking, sprinting and jumping are the same on streets, on ships and in aircraft: 5 m/s walking, 9.8 m/s sprinting, and a jump of 1.33 m.

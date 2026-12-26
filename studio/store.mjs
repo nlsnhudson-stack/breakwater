@@ -1,8 +1,9 @@
 import {shipPacket} from './ship.mjs'
 import {renderCopy} from './surface-pack.mjs'
 import {excavate,tourData} from './ground.mjs'
-import {fillShelves,openTrain,packFleet,placeVehicles,saveVehicle,resetVehicle,reshape,newVehicle,removeVehicle,madeList,openMade} from './fleet.mjs'
-export {fillShelves,openTrain,saveVehicle,resetVehicle,reshape,newVehicle,removeVehicle,madeList,openMade}
+import {fillShelves,shipShelf,openShip,saveShip,resetShip,newShip,removeShip} from './shipshelf.mjs'
+import {openTrain,packFleet,placeVehicles,saveVehicle,resetVehicle,reshape,newVehicle,removeVehicle,madeList,openMade} from './fleet.mjs'
+export {fillShelves,shipShelf,openShip,saveShip,resetShip,newShip,removeShip,openTrain,saveVehicle,resetVehicle,reshape,newVehicle,removeVehicle,madeList,openMade}
 import fs from 'node:fs'
 import path from 'node:path'
 import {execFile} from 'node:child_process'

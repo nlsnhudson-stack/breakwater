@@ -67,6 +67,8 @@ export function transact(src,commands){
  let rows=where==='last'?find(d,{ids:last}):where?find(d,where):[]
  if(rows.length){const own=new Map(rows.map(b=>[b,{...b,p:[...b.p],s:[...b.s]}]));swap(own);rows=rows.map(b=>own.get(b))}
  last=[];entry=d.next
+ // Plates that slope or curve are made for their place in the hull.
+ if(d.sails&&rows.some(b=>b.bent)&&!['set','skin','move','delete','copy','group','ungroup'].includes(op))throw Error('Some of these plates slope or curve with the hull. They can be moved, copied, painted or deleted, but not cut, turned or resized')
  const block=(p,s)=>put({p,s,mat:cmd.mat??4,color:cmd.color??palette[cmd.mat??4],part:cmd.part||'Structure',owner:cmd.owner,...(cmd.lamp?{lamp:true}:{}),...(Number.isInteger(cmd.floor)?{level:cmd.floor,floor:Math.max(0,cmd.floor)}:{})})
  if(d.slot>=12&&d.slot<20&&!['move','set','scale','surface'].includes(op))throw Error('Aircraft topology is fixed')
  if(op==='drive'){const next=setDrive(d,cmd.set);d.drive=next.drive;d.blocks=next.blocks;continue}
@@ -166,7 +168,7 @@ export function transact(src,commands){
  continue
  }
  if(op==='add')block(p,s)
- else if(op==='insert')for(const b of cmd.blocks)put({owner:cmd.owner,zone:cmd.zone,rake:b.rake,floor:b.floor,level:b.level,lamp:b.lamp,excavate:b.excavate,finish:b.finish,...(b.skin?{skin:b.skin}:{}),shell:b.shell,surface:b.surface,wear:b.wear,seed:b.seed,...(b.post?{post:true}:{}),...(b.item?{item:b.item+'/i'+entry}:{}),...(b.door?{door:{...b.door,id:b.door.id+'/i'+entry}}:{}),p:add(b.p,by||[0,0,0]),s:b.s,mat:b.mat,color:b.color,part:cmd.part?cmd.part+'/'+b.part:b.part,taper:b.taper})
+ else if(op==='insert')for(const b of cmd.blocks)put({owner:cmd.owner,zone:cmd.zone,rake:b.rake,floor:b.floor,level:b.level,lamp:b.lamp,excavate:b.excavate,finish:b.finish,...(b.skin?{skin:b.skin}:{}),shell:b.shell,surface:b.surface,wear:b.wear,seed:b.seed,...(b.post?{post:true}:{}),...(b.bent&&d.sails?{bent:b.bent}:{}),...(b.tags&&d.sails?{tags:b.tags}:{}),...(b.item?{item:b.item+'/i'+entry}:{}),...(b.door?{door:{...b.door,id:b.door.id+'/i'+entry}}:{}),p:add(b.p,by||[0,0,0]),s:b.s,mat:b.mat,color:b.color,part:cmd.part?cmd.part+'/'+b.part:b.part,taper:b.taper})
  else if(op==='line'||op==='array')for(let i=0;i<n;i++)block(add(p,mul(by,i)),s)
  else if(op==='shell')for(let i of axes)for(let sign of [-1,1]){
  const a=p.slice(),size=s.slice();size[i]=cmd.t;a[i]+=sign*(s[i]-cmd.t)/2;for(let k=0;k<i;k++)size[k]-=2*cmd.t

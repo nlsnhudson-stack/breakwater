@@ -46,9 +46,12 @@ export const changedVehicles=()=>vehicles.map((v,i)=>i).filter(i=>fs.existsSync(
 // The carriages of trains. Every train on every map is made of these six.
 const trainShelf=shelf+'trains/'
 let railway;const plainTrains=()=>railway??=trainDocs({mapVehicle,first:madeLimit,check})
+// Parts of a carriage by name, where the car names would be wrong.
+const carriageParts={0:'Back end',1:'Body',2:'Rear left doors',3:'Rear right doors',4:'Front left doors',5:'Front right doors',8:'Front end',9:'Nose',12:'Left windows',13:'Right windows',20:'Front left wheels',21:'Front right wheels',22:'Rear left wheels',23:'Rear right wheels'}
+const named=d=>{for(const b of d.blocks)if(/^\d+$/.test(b.part))b.part=carriageParts[b.part]??zones[b.part]??'Body';return d}
 export function openTrain(name,original=false){
  const i=carriages.indexOf(name);if(i<0)throw Error('There is no carriage called '+name)
- const f=trainShelf+name+'.json';return !original&&fs.existsSync(f)?check(JSON.parse(fs.readFileSync(f,'utf8'))):structuredClone(plainTrains()[i])
+ const f=trainShelf+name+'.json';return !original&&fs.existsSync(f)?named(check(JSON.parse(fs.readFileSync(f,'utf8')))):named(structuredClone(plainTrains()[i]))
 }
 export const changedTrains=()=>carriages.filter(n=>fs.existsSync(trainShelf+n+'.json')).map(n=>openTrain(n))
 export function resetTrain(name){

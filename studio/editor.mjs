@@ -7,6 +7,8 @@ import {floorPlan} from './plan.mjs'
 import {mapMaker} from './mapmaker.mjs'
 import {newMap,drawRoad,checkMap} from './maps.mjs'
 import {vehiclePanel} from './vehicle-panel.mjs'
+import {shipPanel} from './ship-panel.mjs'
+import {setOwnShips} from './ships.mjs'
 import {setMade,madeVehicles,mapVehicle,madeLimit} from './maps.mjs'
 import {carriages,setCarriages} from './trains.mjs'
 import {inspect,calibration} from './quality.mjs'
@@ -51,17 +53,17 @@ const vp=viewport($('stage'),(b,shift,point,normal)=>{
 },(by,resize)=>apply({op:resize?'scale':'move',where:q(),by}))
 async function sources(i=source){
  source=i;tabs('sources',['Street','Fleet','Kits','Saved'],i,j=>{$('search').value='';sources(j)})
- library=[initial.catalog,[...initial.fleet.filter(m=>!m.gone),...madeVehicles().map(v=>({label:v.name,made:true,map:true,slot:mapVehicle+v.base})),...carriages.map(label=>({label,train:true}))],kits.map((label,id)=>({label,id})),[]][i]
+ library=[initial.catalog,[...initial.fleet.filter(m=>!m.gone),...madeVehicles().map(v=>({label:v.name,made:true,map:true,slot:mapVehicle+v.base})),...carriages.map(label=>({label,train:true})),...initial.ships.map(s=>({label:s.name,sails:true,own:!!s.base}))],kits.map((label,id)=>({label,id})),[]][i]
  if(i===3)library=(await api('list')).map(label=>({id:label,label}))
  showList()
 }
 function showList(){
  $('assets').replaceChildren()
  for(let a of library.filter(a=>a.label.toLowerCase().includes($('search').value.toLowerCase()))){
- let current=source===0?a.owner===doc.owner:source===1?a.train||a.made?a.label===doc.name&&doc.made!==undefined:a.slot===doc.slot&&doc.made===undefined:a.label===doc.name
- list('assets',a.label,a.count?.toLocaleString()||(['','', '＋','↗'][source]|| (a.air?'AIR':a.train?'TRAIN':a.made?'YOURS':a.map?'MAP':a.car?'CAR':'SHIP')),async()=>{
+ let current=source===0?a.owner===doc.owner:source===1?a.sails?a.label===doc.sails:a.train||a.made?a.label===doc.name&&doc.made!==undefined:a.slot!==undefined&&a.slot===doc.slot&&doc.made===undefined:a.label===doc.name
+ list('assets',a.label,a.count?.toLocaleString()||(['','', '＋','↗'][source]|| (a.air?'AIR':a.train?'TRAIN':a.sails?a.own?'YOURS':'MAP SHIP':a.made?'YOURS':a.map?'MAP':a.car?'CAR':'SHIP')),async()=>{
  if(!(await mayLeave()))return
- open(source===2?kit(a.id):await api('load',{type:a.train?'train':['bell','fleet','kit','saved'][source],id:a.made||a.train?a.label:a.owner??a.slot??a.id}))
+ open(source===2?kit(a.id):await api('load',{type:a.train?'train':a.sails?'ship':['bell','fleet','kit','saved'][source],id:a.made||a.train||a.sails?a.label:a.owner??a.slot??a.id}))
  },current,current?'#84e7c8':source===0?'#b99372':source===1?'#88aac5':'#8c91a5')
  }
  if(source===3)btn('Compose Bell Street scene',async()=>{
@@ -108,9 +110,9 @@ function tree(){
 }
 function dirty(v=true){changed=v;$('dirty').textContent=v?'●':''}
 function open(d){
- doc=check(d);$('vessel').hidden=!d.ship;$('reference').style.cssText='';$('plan').disabled=d.slot!=null||!!d.scene;$('name').value=d.name;$('name').disabled=!!d.masterFor||d.slot>=20;undo=[];redo=[];hidden.clear();sel.clear();mode=0;dirty(false);$('view').value='Orbit';$('slice').value=100;section=false;$('cutview').classList.remove('on');$('reference').hidden=true
+ doc=check(d);$('vessel').hidden=!d.ship;$('reference').style.cssText='';$('plan').disabled=d.slot!=null||!!d.scene||!!d.sails;$('name').value=d.name;$('name').disabled=!!d.masterFor||!!d.sails||d.slot>=20;undo=[];redo=[];hidden.clear();sel.clear();mode=0;dirty(false);$('view').value='Orbit';$('slice').value=100;section=false;$('cutview').classList.remove('on');$('reference').hidden=true
  if(tool!=='select')$('select').click()
- const useNative=!initial.smoke
+ const useNative=!initial.smoke&&!d.sails
  $('style').value=useNative?'Native':'Lit'
  $('grid').classList.toggle('on',!useNative)
  vp.initialMode($('style').value)
@@ -119,7 +121,7 @@ function open(d){
 const carriage=()=>doc.made>=madeLimit
 function redraw(fit=false){
  vp.draw(doc,sel,hidden,fit);tree();detail()
- $('title').replaceChildren(el('b',doc.name),document.createTextNode(doc.scene?'Street scene   /   '+doc.scene.length+' owners':doc.masterFor?'Studio  /  Master':doc.plot?'Bell Street  /  Plot '+(doc.plot-62999):doc.owner?'Bell Street  /  '+doc.owner:doc.slot!=null?(carriage()?'Every map  /  Train':doc.made!==undefined?'Yours  /  Vehicle':doc.slot>=20?'Every map  /  Vehicle':doc.slot<8?'Bell Street  /  Road':(doc.slot>=12&&doc.slot<20)?'Aircraft  /  Mesh nodes':'Marine  /  Shipyard'):'Studio  /  Custom asset'))
+ $('title').replaceChildren(el('b',doc.name),document.createTextNode(doc.scene?'Street scene   /   '+doc.scene.length+' owners':doc.masterFor?'Studio  /  Master':doc.sails?(doc.base?'Yours  /  Ship':'Every map  /  Ship'):doc.plot?'Bell Street  /  Plot '+(doc.plot-62999):doc.owner?'Bell Street  /  '+doc.owner:doc.slot!=null?(carriage()?'Every map  /  Train':doc.made!==undefined?'Yours  /  Vehicle':doc.slot>=20?'Every map  /  Vehicle':doc.slot<8?'Bell Street  /  Road':(doc.slot>=12&&doc.slot<20)?'Aircraft  /  Mesh nodes':'Marine  /  Shipyard'):'Studio  /  Custom asset'))
  $('info').textContent=doc.blocks.length.toLocaleString()+' blocks　·　'+sel.size.toLocaleString()+' selected　·　'+hidden.size+' hidden　·　'+vp.stats().triangles.toLocaleString()+' triangles'
  $('undo').disabled=!undo.length;$('redo').disabled=!redo.length
 }
@@ -149,6 +151,7 @@ async function saveMaster(){
 }
 async function save(){
  if(doc.masterFor)return saveMaster()
+ if(doc.sails){const r=await api('save-ship',doc);dirty(false);await shelfOfShips();status('Saved. '+(r.gone+r.made?'Every '+doc.sails+' on every map is this one now':doc.sails+' is just as it was first drawn'));return true}
  if(doc.slot>=12){await api('save-vehicle',doc);dirty(false);if(carriage()){setCarriages(await api('changed-trains'));learn(await api('masters'));status('Saved. Every '+doc.name.toLowerCase()+' on every map is this one now');return true}if(doc.made!==undefined)await shelfOfVehicles();status(doc.made!==undefined?'Saved '+doc.name+'. It is in the list on every map':'Saved. Every '+doc.name+' on every map is this one now');return true}
  doc.name=$('name').value.trim();let f=await api('save',doc);dirty(false);status('Saved '+f);if(source===3)sources();return true
 }
@@ -156,6 +159,14 @@ async function save(){
 async function reshapeVehicle(shape){
  const from=doc,next=check(await api('shape-vehicle',{doc,shape}));if(doc!==from)return status('The vehicle changed while its body was being made. Try again')
  undo.push(doc);if(undo.length>(doc.blocks.length>5000?10:50))undo.shift();redo=[];doc=next;sel.clear();dirty();redraw();status('New body, '+doc.blocks.length.toLocaleString()+' blocks')
+}
+async function shelfOfShips(){initial.ships=await api('ships');setOwnShips(initial.ships);if(source===1)await sources()}
+const shipYard={
+ create:async name=>{const d=await api('new-ship',{doc,name});await shelfOfShips();open(d);mode=6;detail();status(d.name+' is ready. It is in the Ship tool on every map')},
+ reset:async()=>{if(!(await mayLeave()))return;open(await api('reset-ship',doc.sails));await shelfOfShips();mode=6;detail();status(doc.sails+' is back as it was first drawn')},
+ remove:async()=>{const name=doc.sails,base=doc.base;if(!initial.smoke&&!confirm('Remove '+name+'? A copy stays in the history folder.'))return;await api('remove-ship',name);await shelfOfShips();open(await api('load',{type:'ship',id:base}));status('Removed '+name)},
+ paint:(like,color)=>apply({op:'set',where:{color:like.color,mat:like.mat},color}),
+ save:()=>save()
 }
 async function shelfOfVehicles(){setMade(await api('made-vehicles'));if(source===1)await sources()}
 async function createVehicle(name,bare){
@@ -169,7 +180,7 @@ async function dropVehicle(){
  const name=doc.name;if(!initial.smoke&&!confirm('Remove '+name+'? Maps leave its space empty. A copy stays in the history folder.'))return
  setMade(await api('remove-vehicle',name));open(await api('load',{type:'fleet',id:doc.slot}));if(source===1)await sources();status('Removed '+name)
 }
-async function mayLeave(){if(!changed)return true;let a=await api('dialog');return a===0?save():a===1}
+async function mayLeave(){if(!changed||initial.shelvesOnly)return true;let a=await api('dialog');return a===0?save():a===1}
 function modal(title){
  $('heading').textContent=title;$('body').replaceChildren();$('modal').showModal();return $('body')
 }
@@ -189,6 +200,7 @@ function detail(){
  tabs('modes',['Inspect','Make','Build','Shape','Finish','Test','Codex'],order.indexOf(mode),i=>{mode=order[i];detail();$('detail').scrollTop=0})
  let a=$('detail');a.replaceChildren()
  const chosen=picked(),b=chosen[0],set=sel.size?chosen:doc.blocks,box=bounds(set),where=q()
+ if(mode===6&&doc.sails){shipPanel(a,{doc,chosen,status,...shipYard});return}
  if(mode===6&&doc.slot>=20){vehiclePanel(a,{doc,chosen,made:madeVehicles(),status,apply:c=>{const keep=sel;apply(c);if(c.op!=='set'){sel=new Set([...keep].filter(id=>doc.blocks.some(b=>b.id===id)));redraw()}},carriage:carriage(),reset:()=>resetCarriage(),reshape:reshapeVehicle,create:createVehicle,remove:dropVehicle,drive:()=>native('play'),save:()=>save()});return}
  if(mode===6){
   builderPanel(a,{doc,chosen,plots:initial.plots,status,apply:(op,plain)=>{if(op)apply(op);if(plain||!op){sel.clear();redraw()}return doc},library:masterShelf,build:async(plot,spec,link)=>{try{if(!(await mayLeave()))return;open(await api('build',{plot,spec,link}));mode=6;dirty();detail()}catch(e){status(e.message)}}})
@@ -303,6 +315,7 @@ function detail(){
 }
 let width=1600,camMode=false,lastReport
 function tests(a){
+ if(doc.sails){title('Every map');btn('Save for every map',()=>save(),a,true).id='saveShip';line('To see it on the water, put it on a map with the Ship tool in the map maker and press Play.');title('Geometry check');btn('Analyse the selection',()=>{const chosen=picked();if(!chosen.length||chosen.length>20000)return status('Select up to 20,000 blocks first');const v=audit({...doc,blocks:chosen});modal('Geometry report').append(el('pre',v.blocks+' blocks   ·   '+v.contacts+' contacts   ·   '+v.overlap+' intersecting pairs'))});return}
  title('Verification')
  btn('Inspect surfaces up close',inspectSurfaces,a,true).id='closeups'
  if(doc.tour)btn('Walk & photograph property',()=>native('tour'),a,true)
@@ -432,7 +445,7 @@ window.onkeydown=e=>{
  }else vp.walk(k)
 }
 async function init(){
- initial=await api('init');learn(initial.masters);setMade(initial.made);setCarriages(initial.trains);open(initial.doc);await sources()
+ initial=await api('init');learn(initial.masters);setMade(initial.made);setCarriages(initial.trains);setOwnShips(initial.ships);open(initial.doc);await sources()
  if(!initial.hidden){
  window.onbeforeunload=e=>{if(changed){e.returnValue=false;mayLeave().then(ok=>{if(ok){dirty(false);window.close()}})}}
  return
@@ -602,9 +615,25 @@ async function mapSmoke(){
  for(let i=0;i<20&&$('modal').classList.contains('mapping');i++)await sleep(50)
  if($('modal').classList.contains('mapping'))throw Error('Map maker closing')
 }
-if(initial.smoke&&initial.mapsOnly){await mapSmoke();await api('complete',{maps:true,results})}
+// People, carriages and ships: open each from its shelf, change it, save it and put it back.
+async function shelfSmoke(){
+ const need=(ok,what)=>{if(!ok)throw Error('Shelves: '+what)},press=id=>{const b=$(id);need(b&&!b.disabled,'no button '+id);b.click()},pick=async name=>{await sources(1);const b=[...$('assets').children].find(b=>b.title===name&&b.lastChild.textContent!=='SHIP');need(b,name+' is not on the shelf');await b.onclick();need(doc.name===name,name+' did not open');mode=6;detail()}
+ const until=async(fn,what)=>{for(let i=0;i<100&&!fn();i++)await sleep(50);need(fn(),what)}
+ for(const name of ['Police officer','Nurse']){open(openMaster(name));mode=6;detail();vp.frame(doc.blocks,'Orbit');await capture('Shelf-'+name)}
+ const f=$('make-pose');need(f,'nobody can be told what to do');f.value='sit';f.onchange();need(doc.blocks.length>20,'the seated person is gone');await capture('Shelf-Nurse-sitting')
+ await pick('Train cab car');vp.frame(doc.blocks,'Orbit');await capture('Shelf-Train');let n=doc.blocks.length
+ apply({op:'add',p:[0,4.2,0],s:[1,.4,1],color:'#ff0000',mat:4,part:'Roof'});mode=6;detail();press('driveSave');await until(()=>!changed,'the carriage did not save');press('trainReset');await until(()=>doc.blocks.length===n&&$('status').textContent.includes('back'),'the carriage did not come back')
+ for(const name of ['Trawler','Grand liner']){const t=performance.now();await pick(name);vp.frame(doc.blocks,'Orbit');results.push(name+' '+doc.blocks.length+' '+Math.round(performance.now()-t)+' ms');await capture('Shelf-'+name)}
+ await pick('Trawler');n=doc.blocks.length;const b=doc.blocks.find(b=>b.part.startsWith('Hull'));sel=new Set([b.id]);redraw();mode=6;detail();const c=$('shipPaint');c.value='#1f7a4a';c.onchange();mode=6;detail();await capture('Shelf-Trawler-green')
+ $('shipName').value='Green Lady';press('shipCopy');await until(()=>doc.name==='Green Lady','no new ship');need(doc.blocks.length===n&&$('shipRemove'),'the new ship is not whole')
+ press('shipSave');await until(()=>$('status').textContent.startsWith('Saved'),'the ship did not save');press('shipRemove');await until(()=>doc.name==='Trawler','the ship was not removed')
+ await sources(0)
+}
+if(initial.smoke&&initial.shelvesOnly){await shelfSmoke();await api('complete',{shelves:true,results})}
+else if(initial.smoke&&initial.mapsOnly){await mapSmoke();await api('complete',{maps:true,results})}
 else if(initial.smoke){
  await mapSmoke()
+ await shelfSmoke()
  // Make tab: build, change, undo, swap a flat wall, furnish and measure.
  const press=id=>{const b=$(id);if(!b||b.disabled)throw Error('Make tab: '+id);b.click()},choose=(id,v)=>{const f=$(id);if(!f)throw Error('Make tab: '+id);f.value=v;f.onchange()}
  const showMake=()=>{sel.clear();mode=6;redraw();$('view').value='Orbit';vp.frame(doc.blocks,'Orbit')},kind=n=>{if($('makeAnother'))$('makeAnother').click();$('makeKind').children[n].click()}
