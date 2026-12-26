@@ -178,7 +178,7 @@ static bool target(const State& a,const Seat& s,Mark& m,int& seat,V& point){
  return true;
 }
 static bool tapSeat(State& a,int item,V dir,float gain){
- V p=centreOfSeat[a.model][item];auto q=a.orient();
+ V p=centreOfSeat[a.model][item];auto q=a.orient();Aboard::hit(a,p,.3f);
  int before=a.looseCount;
  loosenSeat(p,a.v+q.rotate(dir)*(11.f*gain));
  if(a.looseCount==before){notice("No more loose fittings available");return false;}
@@ -197,7 +197,7 @@ static bool tapSeat(State& a,int item,V dir,float gain){
  return false;
 }
 static void apply(State& a,const Mark& m){
- if(!attached(a,m))return;
+ if(!attached(a,m))return;if(m.face<6)Aboard::hit(a,m.p,m.size);
  auto& model=fleet[a.model];auto q=a.orient();
  V world=site(a,m);float size=m.size;
  V n=m.face<6?normal(m.face):norm(m.p);
@@ -254,7 +254,8 @@ static void apply(State& a,const Mark& m){
  Audio::cue(glass?Audio::Tinkle:Audio::Tear,world,clamp(.11f+force*.61f,.12f,.87f));
  if(size>.8f)Audio::cue(Audio::Bend,world,.37f*force);
  puff({world,.13f+force*.24f,glass?0xbcdfeau:0xbdc9cfu,glass?5u:4u,a.v+q.rotate(n)*4.f});
- int count=m.kind==6?12:1;
+ if(mapMode&&(m.kind==2||m.kind==7))Arsenal::cabinBlast(a,world,q.rotate(n));
+ int count=mapMode?0:m.kind==6?12:1;
  for(int i=0;i<count;i++){
   V scatter=q.rotate({sinf(i*2.4f),cosf(i*2.4f),0});
   puff({world,.12f+force*.12f,Toy::palette[count>1?i:m.kind],PuffVisualOnly|7u,a.v+scatter*3.f});
@@ -311,11 +312,10 @@ static void cabinKitStep06(State& a){
 }
 static void cabinKitDraw06(const State& a){
  using namespace CabinKit06;
- if(!a.exists||!CrashFX::nearby(a.p,100+length(a.model)))return;
+ if(mapMode||!a.exists||!CrashFX::nearby(a.p,100+length(a.model)))return; // a real charge or rocket is drawn instead of a sign
  for(int i=a.tears;i<skinSlots07;i++){
   auto& t=a.hole[i];Mark m;
   if(!read(t,m)||!attached(a,m))continue;
-  if(mapMode&&m.kind==7)continue; // drawn as a real charge
   V n=m.face<6?normal(m.face):norm(m.p);
   auto q=a.orient();V x=norm(cross(n,ab(n.y)>.9f?V{0,0,1}:V{0,1,0})),y=cross(n,x);
   V p=site(a,m)-q.rotate(n)*.19f;
@@ -373,7 +373,7 @@ static bool cutFromSeat(Seat& s){
   Audio::cue(mapMode?Audio::RocketFire:Audio::Burst,launch,mapMode?.8f:k==1?.16f:.23f);
   // Show the start of a pulse even when the view beyond a hole is sky.
   float range=hit?mn(5.f,len(point-localEyes(s))):5.f;
-  for(int i=0;i<6;i++){
+  for(int i=0;i<(mapMode?0:6);i++){
    float t=(i+1)/7.f;
    puff({launch+(c.eye+c.dir*range-launch)*t,.044f+.018f*t,Toy::palette[k],
          PuffVisualOnly|7u,a.v+c.dir*6.f});
@@ -387,6 +387,9 @@ static bool cutFromSeat(Seat& s){
  if(mapMode)Arsenal::spent(who);
  if(item>=0)return tapSeat(a,item,-head.z,gain);
  int accepted=0;
+ // How long it takes to get there.
+ const int flight=mapMode&&k==2?int(clamp(len(point-localEyes(s))*.75f,2,26)):0;
+ if(flight)Arsenal::cabinRocket(a,who,localEyes(s)+frame.inverse(forward(a.yaw+s.yaw,s.pitch))*.7f,point,flight);
  for(int i=0;i<pattern.n;i++){
   Mark m=centre;
   if(k==17&&i==6)m.size*=1.5f;
@@ -422,7 +425,7 @@ static bool cutFromSeat(Seat& s){
   if(pattern.delay==0){
    apply(a,m);
   }else{
-   a.hole[slot]={m.p,{-float(1+k*11+m.face),k==7&&who?-2.f:float(pattern.delay+i*pattern.stride),m.size}};
+   a.hole[slot]={m.p,{-float(1+k*11+m.face),k==7&&who?-2.f:float((flight?flight:pattern.delay)+i*pattern.stride),m.size}};
   }
   ++accepted;
  }

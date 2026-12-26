@@ -42,7 +42,7 @@ Camera look(V from,V to){
  V f=norm(to-from),r=norm(cross(f,{0,1,0}));return {from,f,r,cross(r,f),.615f,(split?W/2:W)/float(Ht)};
 }
 namespace Tape {void reset();bool ready();void begin(bool load,bool fast);void before();void after(bool live);void flash(V,V,float,int);int limit(int target);void cue();}
-namespace Flight {struct State;bool airportRay(V,V,float&,V&,const State* skip=nullptr);int airportHit(V,float);bool wreckOverlap(V,V);float wreckFloor(V,float);extern int startMode;bool active(); Camera view(); void reset();void step(float);void draw();void leave();void spawn(int);void controls(float);bool writeState(H);bool readState(H,bool);void remember();void restore();}
+namespace Flight {struct State;void dropPieces();bool airportRay(V,V,float&,V&,const State* skip=nullptr);int airportHit(V,float);bool wreckOverlap(V,V);float wreckFloor(V,float);extern int startMode;bool active(); Camera view(); void reset();void step(float);void draw();void leave();void spawn(int);void controls(float);bool writeState(H);bool readState(H,bool);void remember();void restore();}
 bool watching;
 namespace Rail {bool lost(int);Phys::Basis lying(int);bool struckBy(int,V,float);}
 namespace Sleigh {bool overlap(V,V);float floor(V,float);bool ray(V,V,float&,V&);int hit(V,V,float);Camera chase(bool);}
@@ -50,9 +50,10 @@ namespace Holiday {void reset(bool);void step();void find();bool write(H);bool r
 namespace Menu {bool blocks(int);bool localPanel();void wheelFor06(int);bool hostInput06();bool handle();extern int page;}
 namespace Toy {int power(int who,int tool);extern int selected,guestSelected;extern U palette[];extern const char* names[];void clear();bool use(float,User* who=nullptr,const Camera* source=nullptr);void step();void draw();}
 // Weapons of the Studio maps, which carry none of the old toys.
+namespace Aboard {static void hit(const Flight::State& a,V p,float size);}
 namespace Arsenal {
 static bool ready(int who);static bool use(User* who,const Camera* source);static bool detonate(int who);static int planted(int who);
-static int cabinTool(int tool);static void pick(int who,int tool);static int next(int tool,int step);static bool trigger(int who);static void spent(int who);
+static void cabinRocket(const Flight::State& a,int who,V from,V to,int ticks);static void cabinBlast(const Flight::State& a,V at,V out);static int cabinTool(int tool);static void pick(int who,int tool);static int next(int tool,int step);static bool trigger(int who);static void spent(int who);
 static void start();static void clear();static void step();static void draw();static Camera shaken(Camera c,int who);
 static bool guiding(int who);static Camera guideView(int who);static const User& standing(int who);static void guideInput(int who,float dx,float dy,bool boost,bool brake,bool fire,bool swap);static void homeward(int who);
 }
@@ -681,8 +682,10 @@ static bool inPlane06(int who){return Flight::aboard(who)!=nullptr;}
 #include "ship_people.inc"
 #include "models06.inc"
 #include "street_life.inc"
+#include "dolls.inc"
 #include "crowd.inc"
 #include "map_rail_people.inc"
+#include "passengers.inc"
 #include "emergency.inc"
 #include "mersey_life.inc"
 #include "skipton_life.inc"

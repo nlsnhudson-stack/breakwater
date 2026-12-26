@@ -17,8 +17,11 @@ static float stepsAt(const State& a,V p){
  float out=(-p.x-d.edge)/d.run;if(-p.x<cabin[a.model].half-.12f||out>1.04f)return -1000;
  out=clamp(out,0,1);return d.sill-doorDrop(a.model)*out;
 }
+static void moveDoor(State& a);
 static void doorTick(State& a,float dt){
  if(!a.exists||!doorway[a.model].kind)return;
+ // Down, still, and in one piece: the crew get the door open.
+ if(mapMode&&a.crashed&&!a.snapped&&!a.door&&chairs[a.model].n>=20&&a.crashAge>200&&len(a.v)<.5f&&a.orient().y.y>.8f)moveDoor(a);
  float to=a.door?1.f:0.f;a.swing+=clamp(to-a.swing,-dt*.85f,dt*.85f);
 }
 static bool nearDoor(const State& a,const Seat& s){

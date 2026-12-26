@@ -1,11 +1,12 @@
 // Things in the hand and on the back.
 import {clamp,mix,ramp,bell,join,both,cut,ball,egg,rod,box,curve,section,noise,crease} from './clay.mjs'
 import {joints,inArm,top,neck} from './body.mjs'
+import {eye,eyeSize} from './head.mjs'
 const {abs,max,min,sqrt,hypot}=Math
 const o=[0,0]
 // f is given in the hand: along the fingers from the wrist, towards the thumb, and out of the back of the hand.
-const held=(side,f)=>w=>(x,y,z)=>{if(z*side<0)return .3;inArm(y,abs(z),w,o);return f((o[0]-.540)*(w?.955:1),x,o[1])}
-const place=(w,side,r)=>{const h=joints[w].hand;return[[h[0]-r[0],h[1]-r[1],(side>0?h[2]:-h[2])-r[2]],[h[0]+r[0],h[1]+r[1]*.5,(side>0?h[2]:-h[2])+r[2]]]}
+const held=(side,f)=>w=>(x,y,z)=>{if(z*side<0)return .3;inArm(y,abs(z),w,o);const g=w?1.10:1.26;return f((o[0]-.540)*(w?.955:1)/g,x/g,o[1]/g)*g}
+const place=(w,side,q)=>{const r=q.map(v=>v*1.26);const h=joints[w].hand;return[[h[0]-r[0],h[1]-r[1],(side>0?h[2]:-h[2])-r[2]],[h[0]+r[0],h[1]+r[1]*.5,(side>0?h[2]:-h[2])+r[2]]]}
 export const kit={
  Phone:w=>[{f:held(1,(u,a,b)=>box(u,a,b,.088,.004,-.026,.076,.037,.0045,.004))(w),b:place(w,1,[.10,.20,.14]),step:.0024,n:[200,70,24,0],slot:'Prop'},{f:held(1,(u,a,b)=>box(u,a,b,.088,.004,-.0308,.071,.033,.0008))(w),b:place(w,1,[.10,.20,.14]),step:.0020,n:[60,30,12,0],slot:'Screen'}],
  Cup:w=>[{f:held(1,(u,a,b)=>{const r=hypot(u-.088,b+.046);return max(r-(.034+a*.09),abs(a-.012)-.052)-.001})(w),b:place(w,1,[.12,.20,.16]),step:.0026,n:[260,90,24,0],slot:'White'},{f:held(1,(u,a,b)=>{const r=hypot(u-.088,b+.046);return max(r-.0405,abs(a-.067)-.006)-.001})(w),b:place(w,1,[.12,.20,.16]),step:.0024,n:[160,60,0,0],slot:'Prop'}],
@@ -18,5 +19,10 @@ export const kit={
    {f:(x,y,z)=>{const p=(y-1.03)*.52-(-z+.21)*.854;return max(abs(t(x,y,z))-.0035,abs(p)-.014,1.02-y)},b:[[-.20,1.00,-.24],[.20,1.52,.25]],step:.0036,n:[420,150,50,0],slot:'Trim'}]},
  Rucksack:w=>{const t=top(w,{hem:.90,ease:[.030,.036,.034],sleeve:0,fold:0,seed:1,neckGap:.014,drape:.6}),bx=-.150+w*.012;return[{f:(x,y,z)=>{const s=abs(z);let d=box(x,y,z,bx-.075,1.225,0,.075,.215,.145,.060)-.0030*crease(x*14,y*14,z*14);d=min(d,box(x,y,z,bx-.150,1.130,0,.028,.095,.108,.024));d+=.0025*bell(y-1.345,0,.004)*ramp(.02,-.02,x-bx+.02);return min(d,max(abs(hypot(x-bx+.02,(z)*.8)-.030)-.006,abs(y-1.445)-.012))},b:[[-.35,.98,-.18],[-.05,1.48,.18]],step:.0050,n:[1100,360,120,40],slot:'Trim'},
    {f:(x,y,z)=>{const s=abs(z);return max(abs(t(x,y,z))-.005,abs(s-.098+.020*ramp(1.30,1.44,y))-.021,1.09-y)},b:[[-.22,1.07,-.16],[.21,1.52,.16]],step:.0040,n:[700,240,70,20],slot:'Trim'}]},
- Specs:()=>[{f:(x,y,z)=>{const s=abs(z),px=.0935-.35*max(0,s-.030)*max(0,s-.030)*12,r=hypot((y-1.6350)*1.18,s-.0325);let d=max(abs(r-.0205)-.0011,abs(x-px)-.0014);d=min(d,max(abs(y-1.641)-.0013,s-.0125,abs(x-.0960)-.0014));d=min(d,rod(x,y,s,[.0905,1.6425,.0535],[.000,1.6420,.0800],.0012));return min(d,rod(x,y,s,[.000,1.6420,.0800],[-.018,1.627,.0800],.0012))-.0004},b:[[-.03,1.61,-.09],[.105,1.665,.09]],step:.0013,n:[1100,340,0,0],slot:'Prop'}],
+ // Seen in the hand: a wire basket with something in it, a paper, and a sandwich.
+ Basket:w=>[{f:held(-1,(u,a,b)=>{const t=1+max(0,.30-u)*.35,p=abs(a)/t,q=abs(b+.012)/t,wall=max(p-.150,q-.095),shell=max(abs(wall)-.0045,.165-u,u-.300);let d=min(shell,max(wall,abs(u-.297)-.005),max(abs(wall)-.010,abs(u-.165)-.010));return min(d,rod(u,abs(a),b,[.082,.055,-.012],[.165,.150,-.012],.0065),rod(u,a,b,[.082,-.056,-.012],[.082,.056,-.012],.0110))})(w),b:place(w,-1,[.30,.44,.30]),step:.0055,n:[700,260,90,30],slot:'Trim'},
+  {f:held(-1,(u,a,b)=>min(box(u,a,b,.215,.060,-.030,.075,.045,.032,.008),egg(u,a,b,.240,-.050,.018,.050,.050,.050)))(w),b:place(w,-1,[.30,.44,.30]),step:.0055,n:[180,80,30,0],slot:'White'}],
+ Paper:w=>[{f:held(-1,(u,a,b)=>{const open=abs(b+.150)*.35;return max(abs(a-.040-open)-.0035,abs(u-.100)-.150,abs(b+.150)-.185)})(w),b:place(w,-1,[.42,.34,.42]),step:.0050,n:[120,60,24,8],slot:'White'}],
+ Snack:w=>[{f:held(1,(u,a,b)=>max(egg(u,a,b,.090,.022,-.030,.042,.058,.030),-9))(w),b:place(w,1,[.14,.14,.14]),step:.0040,n:[140,60,16,0],slot:'White'}],
+ Specs:()=>[{f:(x,y,z)=>{const s=abs(z),px=.1245-.9*max(0,s-.045)**1.5,r=hypot((y-eye[1])*1.10,s-eye[2]-.001);let d=max(abs(r-.0390)-.0036,abs(x-px)-.0036);d=min(d,max(abs(y-eye[1]-.010)-.0036,s-.0110,abs(x-.1230)-.0036));return min(d,rod(x,y,s,[.1140,eye[1]+.010,.0840],[.0040,eye[1]+.008,.1190],.0034),rod(x,y,s,[.0040,eye[1]+.008,.1190],[-.030,eye[1]-.010,.1190],.0034))},b:[[-.045,1.63,-.135],[.140,1.77,.135]],step:.0024,n:[700,260,60,0],slot:'Prop'}],
 }

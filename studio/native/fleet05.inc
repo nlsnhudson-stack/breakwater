@@ -212,13 +212,14 @@ int findTraffic(){
  }
  return best;
 }
+#include "hull_pieces.inc"
+constexpr U liveries[]={0xffac2e,0x08c9da,0xea2822,0x55b6bd,0x8c49c6,0x62ad52};
 // Collect once per view. The mesh pass uploads a separate skin palette
 // for each visible body. The camera's own instruments are always last.
 void renderAircraft(bool shadow){
  using namespace Render::GPU;
  if(!AirportMesh::submit){if(pending>=0)renderSingle(shadow);return;}
  if(!ownFleet)AirportMesh::pass(shadow);else if(!shadow)AirportMesh::submit=false;
- constexpr U paint[]={0xffac2e,0x08c9da,0xea2822,0x55b6bd,0x8c49c6,0x62ad52};
  int focus=-1;
  for(int j=0;j<2;j++){auto& a=at(j);if(a.exists&&a.cockpit&&len(::camera.eye-a.p-a.orient().rotate(fleet[a.model].spec.eye))<.15f)focus=j;}
  for(int j=totalPlanes()-1;j>=-1;j--){
@@ -226,11 +227,12 @@ void renderAircraft(bool shadow){
   int i=j==-1?focus:j;auto& a=at(i);
   if(!a.exists||(!a.breaks&&len(a.p-::camera.eye)>(shadow?370:2450)))continue;
   Bind use(a);pending=-1;queueBody();if(pending<0)continue;
-  int colour=i<planes?i:a.livery;if(colour){U c=paint[colour];matrices[22].x={float(c>>16)/255.f,float(c>>8&255)/255.f,float(c&255)/255.f};matrices[22].damage=-1;
+  int colour=i<planes?i:a.livery;if(colour){U c=liveries[colour];matrices[22].x={float(c>>16)/255.f,float(c>>8&255)/255.f,float(c&255)/255.f};matrices[22].damage=-1;
    for(int t=0;t<nslices;++t)slices[t].pose[22]=matrices[22];
   }
   renderSingle(shadow);
  }
+ HullSkin::draw(shadow,liveries);
  Enable(CULL);BindVertexArray(boxVao);BindBufferBase(UBO,2,0);pending=-1;
 }
 static bool closeTo(State& a,V p,float r){
@@ -265,6 +267,20 @@ float wreckFloor(V p,float down){
  for(int i=0;i<totalPlanes();i++){auto& a=at(i);if(!closeTo(a,p,down))continue;Bind use(a);top=mx(top,bodyFloor(p,down));}
  return top;
 }
+static float skinRay(const State& a,V eye,V dir,float reach,V& normal){
+ const float R=fleet[a.model].spec.radius*1.45f,L=length(a.model)*.5f;
+ // The stretch of the line that lies within a tube round the fuselage.
+ const float A=dir.x*dir.x+dir.y*dir.y,B_=eye.x*dir.x+eye.y*dir.y,C=eye.x*eye.x+eye.y*eye.y-R*R;float t0=0,t1=reach;
+ if(A<1e-9f){if(C>0)return reach;}else{const float D=B_*B_-A*C;if(D<=0)return reach;const float s=__builtin_sqrtf(D);t0=mx(t0,(-B_-s)/A);t1=mn(t1,(-B_+s)/A);}
+ if(ab(dir.z)>1e-6f){const float u=(-L-eye.z)/dir.z,v=(L-eye.z)/dir.z;t0=mx(t0,mn(u,v));t1=mn(t1,mx(u,v));}else if(ab(eye.z)>L)return reach;
+ if(t1<=t0)return reach;
+ auto out=[&](float t){V p=eye+dir*t;const float r=CabinRush::skin(a.model,p.z,atan2f(p.y,p.x));return r<.12f?1.f:__builtin_sqrtf(p.x*p.x+p.y*p.y)-r;};
+ float was=out(t0),at=t0;const float step=mx(.07f,(t1-t0)/420);
+ for(float t=t0+step;;t+=step){const bool end=t>=t1;if(end)t=t1;const float now_=out(t);
+  if((was>0)!=(now_>0)){float lo=at,hi=t;for(int k=0;k<9;k++){const float m=(lo+hi)*.5f;if((out(m)>0)==(was>0))lo=m;else hi=m;}const V p=eye+dir*lo;
+   if(!(a.snapped&&p.z>=a.seam)&&!emptySkinOf(a,p)){normal=norm(V{p.x,p.y,0});if(was<=0)normal=-normal;return lo;}}
+  if(end)return reach;was=now_;at=t;}
+}
 bool airportRay(V o,V d,float& reach,V& normal,const State* skip){
  bool seen=false;
  for(int j=0;j<totalPlanes();j++){
@@ -283,8 +299,10 @@ bool airportRay(V o,V d,float& reach,V& normal,const State* skip){
     if(rayBox(eye,dir,centre,s.h,reach,n)){seen=true;normal=basis.rotate(n);}
    }
   }
+  // The fuselage is met where its skin is, not where a row of balls would put it.
+  if(mapMode){const auto basis=a.orient();const V eye=basis.inverse(o-a.p),dir=basis.inverse(d);V n;const float t=skinRay(a,eye,dir,reach,n);if(t<reach){reach=t;normal=basis.rotate(n);seen=true;}}
   for(int k=0;k<m.n;k++){
-   auto& p=m.samples[k];if(cutOut(a,p))continue;
+   auto& p=m.samples[k];if(cutOut(a,p)||(mapMode&&!p.part&&!a.piece[fragment(a,p)].away))continue;
    V delta=probeWorld(p)-o;float mid=dot(delta,d);
    float radius=wreckRadius(p),discr=radius*radius-dot(delta-d*mid,delta-d*mid);
    if(discr<0||mid<=0)continue;
@@ -310,6 +328,8 @@ static void streetAirHit(State& a,int part,V local,V point,float radius){
   // Limit penetration depth. A side hit may open the cabin without
   // also deleting the intact opposite wall, seats or neighbouring wing.
   float r=m.spec.radius,size=clamp(.185f+.273f*radius,.2f,2.08f*r);
+  // The middle of a hole is in the skin itself.
+  if(mapMode){const float s=CabinRush::skin(a.model,local.z,atan2f(local.y,local.x)),l=__builtin_sqrtf(local.x*local.x+local.y*local.y);if(s>.3f&&l>.1f&&ab(l-s)<.8f){local.x*=s/l;local.y*=s/l;}}
   V ext={size,size*.89f,size*1.16f};
   if(ab(local.x)>r*.56f)ext.x=clamp(size,.36f,r*.91f);
   else if(ab(local.y)>r*.56f)ext.y=clamp(size,.36f,r*.91f);
@@ -345,6 +365,8 @@ int airportHit(V p,float r){
   V local=a.orient().inverse(p-a.p);
   if(streetMode){
    int control=Systems::closest(a,-1,local,.26f);
+   // A shot at the skin counts, however far off the nearest ball is.
+   if(id<0&&control<0&&mapMode){const float s=CabinRush::skin(a.model,local.z,atan2f(local.y,local.x));if(s>.3f&&ab(__builtin_sqrtf(local.x*local.x+local.y*local.y)-s)<r+.12f&&!emptySkinOf(a,local))for(int j=0;j<m.n&&id<0;j++)if(!m.samples[j].part)id=j;}
    if(id<0&&control<0)continue;
    int part=control>=0?m.joint[control].parent:m.samples[id].part;
    if(i>=2&&i<planes)Airline::release(i-2);
@@ -368,7 +390,7 @@ void step(float dt){
  for(int i=0;i<totalPlanes();i++){auto& a=at(i);prior[i]=a.p;pose[i]=a.orient();}
  Airline::advance(dt,plane,second);
  for(int i=0;i<totalPlanes();i++){
-  auto& a=at(i);if(!a.exists||(i>=2&&i<planes&&!Airline::released(i-2)))continue;
+  auto& a=at(i);if(a.exists&&a.tears){Bind use(a);HullSkin::settle(a);}if(!a.exists||(i>=2&&i<planes&&!Airline::released(i-2)))continue;
   noteRest(a,i);if(a.crashed&&naps[i].ticks==40)a.v=a.omega={};if(asleep(a,i))continue;
   Bind use(a);steppingPlane=i;const bool beat=a.crashed&&naps[i].ticks>=40;auto& nap=naps[i];
   if(beat&&!nap.trial){nap.at=a.p;nap.lay={a.yaw,a.pitch,a.bank};const int broken=worldEdits+Phys::carvings;nap.trial=1;
@@ -381,6 +403,7 @@ void step(float dt){
   steppingPlane=-1;
   if(a.impactTick)crashTrail(a);
  }
+ if(mapMode)HullSkin::step(dt);
  TrafficImpact::step(prior,pose);
  for(int i=0;i<totalPlanes();i++)for(int j=i+1;j<totalPlanes();j++){
   auto& a=at(i);auto& b=at(j);
@@ -400,6 +423,7 @@ void step(float dt){
  if(split)Actors::guest=guest.eye;
 }
 void details(){
+ if(mapMode)HullSkin::bones();
  for(int i=0;i<totalPlanes();i++){
   auto& a=at(i);if(a.exists)cabinKitDraw06(a);if(!a.exists||(!a.crashed&&!a.tears&&!a.breaks&&!a.wings[0].tick&&!a.wings[1].tick))continue;
   Bind use(a);wreckDetail(a);

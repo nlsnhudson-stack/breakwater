@@ -85,7 +85,7 @@ static bool emptySkinOf(const State& a,V p,V ext={}){
   auto& h=a.hole[i];
   if(roundedOpening(p,{h.p,h.h+ext}))return true;
  }
- return false;
+ return a.tears&&fallenOut(a,p);
 }
 static bool emptySkin(V p,V ext={}){return emptySkinOf(currentAir(),p,ext);}
 static bool wingHere(V p){

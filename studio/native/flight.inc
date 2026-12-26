@@ -122,6 +122,7 @@ constexpr int mostPlanes=64;
 #include "flight_shape.inc"
 #include "flight_deck.inc"
 float bed(V p,float depth);
+namespace HullSkin {static void keep(const Model&,int,const B*);static U hull(const State&);}
 namespace CabinRush {static void measure(const Model&,int,const B*);static void draw(const State&);static int since(const State&);}
 #include "flight_chairs.inc"
 #include "new_planes.inc"
@@ -230,6 +231,23 @@ float exposedEdge(){
 void doorOpening(){
  if(aperture>0.&&original.x< -aperture&&abs(original.z-pose[42][0].x)<pose[42][0].y&&original.y>pose[42][0].z&&original.y<pose[42][0].w)discard;
 }
+// Skin that is not there any more, and pieces of it that are somewhere else. The
+// map runs round the fuselage and along it: how much is gone, and how far out the skin lies.
+layout(binding=16) uniform sampler2D tornMap;
+layout(location=51) uniform uint tornMode;
+float soot=0.;
+float tornOff(){
+ if(tornMode==0u)return 1.;
+ float r=length(original.xy);
+ vec2 at=vec2(atan(original.y,original.x)/6.2831853+.5,original.z*.0125+.5);
+ vec2 smooth_=textureLod(tornMap,at,0.).rg;float skin=smooth_.g*5.;
+ if(tornMode==1u&&(r<skin-.5||r>skin+.45))return 1.;
+ if(tornMode==2u&&(r<skin-.34||r>skin+.45))discard;
+ vec2 rough_=vec2(noise(original.zy*8.+original.x*5.),noise(original.xy*9.+original.z*7.))-.5;
+ float s=textureLod(tornMap,at+rough_*vec2(1.5/128.,1.5/640.),0.).r;
+ float edge=tornMode==1u?.5-s:s-.5;if(edge<0.)discard;
+ return smoothstep(0.,.42,edge);
+}
 float tornSkin(){
  float edge=1.;
  for(int i=0;i<wounds;++i){
@@ -245,13 +263,15 @@ float tornSkin(){
     float scale=clamp(min(halfCut.x,min(halfCut.y,halfCut.z)),.15,1.18);
     edge=min(edge,(d-wave)*scale*1.7);
    }
+   // A blast leaves the paint round its hole burnt.
+   if(tornMode<3u&&halfCut.y>.62&&d<1.3)soot=max(soot,(1.-smoothstep(.05,1.25,d+.5*noise(q.zy*3.)-.25))*.82);
  }
  if(edge<0.)discard;
  return smoothstep(0.,.38,edge);
 }
 )AIR";
 static constexpr char airDepthFS[]=R"AIR(
-void main(){int i=coatingIndex(studioInk);if(i>=0&&finishes[i].tint.w==5.)discard;doorOpening();if(wounds>0)tornSkin();if(panelEnds.y<90.)exposedEdge();}
+void main(){int i=coatingIndex(studioInk);if(i>=0&&finishes[i].tint.w==5.)discard;doorOpening();tornOff();if(wounds>0)tornSkin();if(panelEnds.y<90.)exposedEdge();}
 )AIR";
 static constexpr char fsrc[]=R"AIR(
 layout(location=50) uniform uint panePass;
@@ -277,7 +297,7 @@ void main(){
  bool pane=coating>=0&&finishes[coating].tint.w==5.;
  if(pane!=(panePass==1u))discard;
  doorOpening();
- float rim=wounds>0?tornSkin():panelEnds.y<90.?exposedEdge():1.;
+ float rim=min(tornOff(),wounds>0?tornSkin():panelEnds.y<90.?exposedEdge():1.);
  uint surface=(style>>8)&255u,material=style&255u;
  if(pose[21][3].z>0.&&pose[23][3].w<.5&&(style&65536u)!=0u){
   // A box-shaped liner can project through an intact curved skin when
@@ -295,7 +315,7 @@ void main(){
  vec3 t=eye-at;
  float d=max(.001,length(t));
  vec3 v=t/d,n=normalize(normal);
- if(dot(n,v)<0.)n=-n;
+ bool behind=dot(n,v)<0.;if(behind)n=-n;
  vec3 p=original;
  vec3 base=linearPaint(albedo);
  float rough=.35,metal=.035,ao=1.,clearcoat=.09;
@@ -395,6 +415,12 @@ void main(){
  }
  float lip=1.-rim;
  base=mix(base,vec3(.045,.032,.025)+vec3(.21,.22,.23)*smoothstep(.58,.96,lip),lip);
+ if(tornMode==2u&&behind){
+  // The back of a loose piece: primer, with the lines of rivets.
+  float line=aircraftJoint(p.z,.53,.012)+aircraftJoint(atan(p.y,p.x)*2.6,.34,.008);
+  base=vec3(.155,.175,.085)*(.8+.4*noise(p.zy*6.+p.x*4.))*(1.-.45*min(1.,line));metal=.1;rough=.7;clearcoat=0.;glow=vec3(0.);
+ }
+ base*=1.-soot*(.7+.3*noise(p.zy*11.+p.x*7.));metal*=1.-.8*soot;clearcoat*=1.-soot;
  base*=1.-scuff*(.28+.52*noise(p.xz*vec2(1.7,3.8)+p.y));
  rough=clamp(rough+.18*scuff+.29*lip,.13,.94);
  float ndl=max(0.,dot(n,sun)),occ=lightAt(at,n,ndl);
@@ -498,7 +524,7 @@ void main(){
 static U shade,depth,palette,instruments;
 #include "airframe06.inc"
 #include "airport_mesh.inc"
-static int pending=-1;static bool panelView,cabinView;
+static int pending=-1;static bool panelView,cabinView;static U tornHull;
 struct Slice {Transform pose[43];int side;};
 static Slice slices[fragmentCount-5];static int nslices;
 static Fitting onScreen[10];static int nFittings;
@@ -509,7 +535,7 @@ static void renderSingle(bool shadow){
  {
   BindBuffer(UBO,palette);BufferData(UBO,sizeof matrices,matrices,STREAM);BindBufferBase(UBO,2,palette);
  }
- UseProgram(shadow?depth:shade);BindVertexArray(m.vao);Disable(CULL);
+ UseProgram(shadow?depth:shade);BindVertexArray(m.vao);Disable(CULL);if(mapMode)Uniform1ui(51,tornHull);
  if(nslices){Enable(0x3000);Enable(0x3001);} // GL_CLIP_DISTANCE0, 1
  auto* group=m.spec.sections;
  auto submit=[](U first,U n){if(n)DrawElementsInstanced(TRIS,n,UINT32,(const void*)(size_t(first)*4),1);};
@@ -564,6 +590,7 @@ static void renderSingle(bool shadow){
   if(cabinView&&!panelView)submit(interior,group[3]);
   DepthMask(1);Disable(BLEND);Uniform1ui(50,0);
  }
+ if(tornHull){UseProgram(shadow?depth:shade);Uniform1ui(51,0);tornHull=0;}
  if(!shadow&&panelView){UseProgram(instruments);BindVertexArray(emptyVao);DrawArrays(TRIS,0,6);}
  Enable(CULL);BindVertexArray(boxVao);
  if(!shadow){BindBufferBase(UBO,2,0);pending=-1;}
@@ -606,7 +633,7 @@ bool init(){
   GenBuffers(1,&m.index);BindBuffer(ELEMENTS,m.index);BufferData(ELEMENTS,s.indices*4,data+s.vertices*32,0x88e4);
   if(!ownFleet&&&m==&fleet[2]&&!AirportMesh::init(m,data)){dealloc(data);closef(f);return false;}
   makeEnvelope(m,int(&m-fleet),data);
-  mapSurfaces(m,int(&m-fleet),data);if(mapMode)CabinRush::measure(m,int(&m-fleet),data);
+  mapSurfaces(m,int(&m-fleet),data);if(mapMode){CabinRush::measure(m,int(&m-fleet),data);HullSkin::keep(m,int(&m-fleet),data);}
   mapSeats(m,int(&m-fleet),data);
   AirFit::build(m,int(&m-fleet),data);
   dealloc(data);tris+=s.indices/3;
@@ -617,7 +644,7 @@ bool init(){
  return true;
 }
 void schedule(const State& a){
- pending=a.model;panelView=cabinView=false;nslices=0;
+ pending=a.model;panelView=cabinView=false;nslices=0;tornHull=mapMode?HullSkin::hull(a):0;
  matrices[23]={};
  matrices[20]={};
  if(streetMode){

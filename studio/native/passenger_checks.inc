@@ -1,0 +1,34 @@
+// Passengers: calm while it is calm, uneasy in a steep turn, out of their minds when
+// a hole is blown beside them, thrown about in their belts in a crash, and out of the
+// wreck as soon as there is a way. --rider-shots takes pictures from the aisle.
+namespace ArsenalQA {
+static void riders(){
+ BellQA::mapStart();pictures=true;const bool shots=opt("--rider-shots");const int only=option("--rider=",-1);int failed=0;namespace F=Flight;namespace P=Aboard;namespace D=Dolls;
+ static constexpr struct {const char* name;int model,kind,ticks;} cases[]={{"calm",2,0,240},{"turn",2,1,420},{"hole",2,2,420},{"crash",2,3,1500},{"jumbo",7,2,300},{"ditch",7,3,900},{"seat",2,4,300},{"arrive",2,5,1500},{"field",2,6,1800},{"belly",2,7,1800}};
+ for(int c=0;c<int(sizeof cases/sizeof *cases);c++){
+  if(only>=0&&c!=only)continue;const auto& e=cases[c];clean();F::HullSkin::clear();P::clear();const bool ground=e.kind==5;
+  const bool field=e.kind>5;F::startMode=ground||field?1:0;F::launch06(0,e.model,false);F::startMode=2;auto& a=F::forSeat(0);if(!a.exists){logline("RIDER no plane %d",e.model);++failed;continue;}
+  if(field){a.p.y+=e.kind==6?110:16;a.grounded=0;a.gearDown=0;a.throttle=.6f;a.v=forward(a.yaw,0)*(e.kind==6?80.f:62.f);}else if(!ground)a.p.y=mx(a.p.y,e.kind==3?170:420);if(!F::enter(0)){logline("RIDER no way in");++failed;}
+  D::worstGap=D::worstBend=D::worstDeep=D::longBend=D::longDeep=0;D::broke=0;P::cost=0;P::worn_=0;P::thrownOut=P::gotOut=0;const float zAt=-.10f*F::length(a.model);
+  auto aisle=[&](float ahead,float up){const auto q=a.orient();const float fl_=F::cabinAt07(a.model,{0,0,zAt}).floor;const V eye=a.p+q.rotate({0,fl_+up,zAt+ahead}),to=a.p+q.rotate({0,fl_+.95f,zAt+ahead-4});Camera v=look(eye,to);v.right=q.x;v.up=norm(cross(v.right,v.dir));v.tanHalfY=.62f;return v;};
+  // Looking back at their faces.
+  auto faces=[&](float at){const auto q=a.orient();const float fl_=F::cabinAt07(a.model,{0,0,zAt}).floor;const V eye=a.p+q.rotate({0,fl_+1.45f,zAt+at}),to=a.p+q.rotate({0,fl_+1.0f,zAt+at+3.2f});Camera v=look(eye,to);v.right=-q.x;v.up=norm(cross(v.right,v.dir));v.tanHalfY=.60f;return v;};
+  auto outside=[&]{const V m=a.p,g={m.x,mx(m.y,floorY(m+V{0,30,0},90)+1),m.z};const auto q=a.orient();Camera v=look(g+Crowd::level(q.x)*21.f+V{0,7,0}+Crowd::level(q.z)*-6.f,g);v.tanHalfY=.55f;return v;};
+  int pic=0;auto photo=[&](int k){if(!shots||k%(e.ticks/6))return;char n[40];sprintf(n,"rider-%d-%d",c,pic);const bool wreck=a.crashed&&pic>=4;snap(n,wreck?outside():pic&1?aisle(3,1.5f):faces(-3));++pic;};auto after=[&](int k){if(!shots||e.kind<6||k<0||k%75!=20||k>75*11)return;char n[40];sprintf(n,"after-%d-%d",c,k/75);const auto q=a.orient();const float z=a.snapped?a.seam:F::doorway[a.model].z;const V m=a.p+q.rotate({0,0,z});V side=Crowd::level(q.x)*-1.f;const V g=m+side*13.f+Crowd::level(q.z)*(a.snapped?5.f:-3.f);const float y=floorY({g.x,m.y+20,g.z},60);Camera v=look({g.x,y+3.4f,g.z},m+side*2.f+V{0,-1.2f,0});v.tanHalfY=.58f;snap(n,v);};
+  float scared=0,first=0;int most=0,dolls=0,start=0,hurt=0,left=0;double slow=0;bool down=false;int since=0;
+  for(int k=0;k<e.ticks;k++){
+   if(e.kind==1&&k>30&&k<260){a.bankStick=k<130?1.f:-1.f;a.pitchStick=k&64?1.f:-.6f;}
+   if(k==60&&e.kind==2){const float z=zAt-1.5f;const V m=F::CabinRush::skin(a.model,z,-.05f)*V{cosf(-.05f),sinf(-.05f),0}+V{0,0,z};explode(a.p+a.orient().rotate(m*1.02f),a.orient().rotate({-1,0,0}),3.5f,0);}
+   if(e.kind==7&&k>10&&!a.crashed){a.gearDown=0;a.pitch=mx(-.10f,a.pitch-.01f);a.v=forward(a.yaw,a.pitch)*mn(66,len(a.v));}
+   if((e.kind==3||e.kind==6)&&k>20&&!a.crashed){a.pitch=mx(-.62f,a.pitch-.02f);a.v=forward(a.yaw,a.pitch)*len(a.v);}
+   if(e.kind==4&&(k==60||k==90||k==120)){F::Bind use(a);int best=0;float d=1e9f;for(U j=0;j<F::chairs[a.model].n;j++){const float w=ab(F::centreOfSeat[a.model][j].z-zAt+k*.02f)+Phys::noise(j+U(k));if(w<d&&F::CabinKit06::mounted(a,j))d=w,best=int(j);}F::CabinKit06::tapSeat(a,best,{0,.3f,1},1);}
+   if(ground&&k==30){if(P::Load* l=P::of(a))l->flown=true;F::Bind use(a);if(!a.door)F::moveDoor(a);}
+   double t=now();tick();t=1000*(now()-t);slow=mx(float(slow),float(t));eventCount=0;if(a.crashed&&!down){down=true;since=k;}
+   const P::Load* l=P::of(a);if(!l)continue;after(down?k-since:-1);int n=0;float sum=0;dolls=0;hurt=0;for(int i=0;i<l->n+l->crew;i++){auto& r=l->r[i];if(r.how==P::Nobody)continue;++n;sum+=r.fear;dolls+=r.doll!=0;hurt+=r.hurt;}if(k==5)start=n;if(n)sum/=n;if(k==40)first=sum;scared=mx(scared,sum);most=mx(most,dolls);left=n;photo(k);}
+  const bool whole=D::worstGap<.06f&&D::longBend<.2f&&!D::broke;bool good=start>(e.model==7?200:80)&&whole;
+  if(e.kind==0)good=good&&scared<.12f&&left==start;if(e.kind==1)good=good&&scared>.25f;if(e.kind==2)good=good&&scared>.75f;if(e.kind==3||e.kind>5)good=good&&down&&most>12&&scared>.8f&&(P::gotOut+P::thrownOut)>0;if(e.kind==4)good=good&&P::thrownOut>0;if(e.kind==5)good=good&&P::gotOut>8&&scared<.2f;
+  logline("RIDER %-7s %s aboard=%d left=%d fear %.2f to %.2f dolls=%d hurt=%d thrown=%d out=%d gap=%.3f bend=%.2f stays=%.2f deep=%.3f stays=%.3f broke=%d seen=%d down at %d cost=%.3f ms worst step=%.1f ms",e.name,good?"PASS":"FAIL",start,left,first,scared,most,hurt,P::thrownOut,P::gotOut,D::worstGap,D::worstBend,D::longBend,D::worstDeep,D::longDeep,D::broke,P::worn_,down?since:-1,P::cost/e.ticks,slow);failed+=!good;
+ }
+ logline("MAP RIDERS %s failed=%d",failed?"FAIL":"DONE",failed);
+}
+}

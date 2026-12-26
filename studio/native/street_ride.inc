@@ -136,12 +136,11 @@ static void streetRide(float dt,V prior){
   V hit={p.x,ground,p.z};
   execute({simTick,-1,hit,prior,ab(user.v)},true);
  }
- // Slabs and tarmac give a little too: under a car that comes down on them, a
- // heavy one at speed, and anything taken fast over the pavement.
- if(mapMode&&user.grounded&&!replay&&!a.grass){
+ // Paving and tarmac take cars all day. Only one that comes down from a good
+ // five metres up cracks them.
+ if(mapMode&&user.grounded&&!replay&&!a.grass&&Ride::impact>9.5f){
   const V hit={p.x,ground,p.z};
-  if(Ride::impact>3.2f)execute({simTick,-1,hit,prior,Ride::impact*clamp(.8f+.14f*mass(t.mesh),.8f,2.f),0,1},true);
-  else if(ab(user.v)>7&&simTick%2==0)execute({simTick,-1,hit,prior,ab(user.v),mass(t.mesh),2},true);
+  execute({simTick,-1,hit,prior,Ride::impact*clamp(.8f+.14f*mass(t.mesh),.8f,2.f),0,1},true);
  }
  user.eye.y=ground+1.132f;
  if(streetMode&&(state.panel.missing&(1u<<Coach::Street::Floor))&&state.panel.disabled){

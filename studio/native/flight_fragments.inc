@@ -61,7 +61,9 @@ struct Shape {
   return rim;
  }
 };
+static const Shape* given; // a piece of skin brings its own shape, and never pushes the town about
 static void build(Shape& shape,const Debris& b,int body,int seat){
+ if(given){shape=*given;return;}
  auto& a=currentAir();auto& m=fleet[a.model];shape.n=0;
  if(!body){
   // Rounded corners of the actual seat box, measured from its vertices.
@@ -160,14 +162,10 @@ struct Ground {
   });
   // Traverse the grouped rigid index once, rather than performing an
   // independent floor query for each end of the same wing.
-  for(int i=0;i<Phys::bodies.n;i++){
-   if(i%Phys::spanSize==0&&i/Phys::spanSize<Phys::spans.n){
-    auto& span=Phys::spans[i/Phys::spanSize];
-    if(!Phys::together(span.p-mid,span.h+h)){i+=Phys::spanSize-1;continue;}
-   }
+  auto touch=[&](int i){
    const auto& slab=Phys::bodies[i];
-   if(!Phys::together(slab.p-mid,slab.ext+h))continue;
-   if(!slab.pinned&&!slab.core&&!slab.asleep&&(slab.chip||slab.mass<.14f))continue;
+   if(!Phys::together(slab.p-mid,slab.ext+h))return;
+   if(!slab.pinned&&!slab.core&&!slab.asleep&&(slab.chip||slab.mass<.14f))return;
    V spin={};
    if(!slab.asleep&&!slab.pinned){
     // Phys::rotation composes yaw, local Z tilt, then local X pitch.
@@ -181,6 +179,14 @@ struct Ground {
     if(!Phys::together(loc-mid,slab.r.extent(member.h)+h))continue;
     test(loc,member.h,slab.r,slab.asleep||slab.pinned?V{}:slab.v,boxes[member.src].flags&255,spin,slab.p,i);
    }
+  };
+  if(mapMode){Phys::near06(mid,h,[&](int i){touch(i);return false;});return;}
+  for(int i=0;i<Phys::bodies.n;i++){
+   if(i%Phys::spanSize==0&&i/Phys::spanSize<Phys::spans.n){
+    auto& span=Phys::spans[i/Phys::spanSize];
+    if(!Phys::together(span.p-mid,span.h+h)){i+=Phys::spanSize-1;continue;}
+   }
+   touch(i);
   }
  }
 };
@@ -238,7 +244,7 @@ static bool stable(const Ground& ground,V p,int quiet){
 struct Track {V p,z;int tick;};static Track tracks[mostPlanes][fragmentCount+10];
 constexpr int laid=200;
 static bool lies(V p,const Attitude& q,int slot){
- if(!mapMode||U(steppingPlane)>=U(mostPlanes))return false;
+ if(!mapMode||given||U(steppingPlane)>=U(mostPlanes))return false;
  auto& t=tracks[steppingPlane][slot];const int gone=simTick-t.tick;
  if(gone>=0&&gone<60)return false;
  const bool here=gone==60&&len(p-t.p)<.12f&&dot(q.z,t.z)>.997f;
@@ -284,7 +290,7 @@ static void simulate(Debris& b,int body,int seat,float dt,int slot=0){
  }
  if(h.found){
   int part=body==aftBay?1:body<6?body:2+(body&1);
-  if(displace(h,b.mass,b.v,dest)){
+  if(!given&&displace(h,b.mass,b.v,dest)){
    pierced=h.row;
   }else if(!chair&&breach(h,body,part,before,b.mass,b.v,b.omega)){
    // The part has paid for this opening. Continue at its reduced speed
@@ -332,7 +338,7 @@ static void simulate(Debris& b,int body,int seat,float dt,int slot=0){
       V angular=shape.turn(q,cross(arm,f.n));
       float inertia=1+dot(angular,cross(arm,f.n));
       float kick=mn(8,into/(1+ratio*inertia));
-      if(chip.asleep&&kick>.38f&&execute({simTick,-3,dest+arm,-f.n*kick,0,float(f.rigid),lightChip(chip)?1:2},true)){
+      if(!given&&chip.asleep&&kick>.38f&&execute({simTick,-3,dest+arm,-f.n*kick,0,float(f.rigid),lightChip(chip)?1:2},true)){
        b.v+=f.n*(kick*ratio);b.omega+=angular*(kick*ratio);
        continue;
       }

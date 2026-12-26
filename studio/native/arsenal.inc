@@ -22,6 +22,8 @@ static Seat seats[2];
 struct Rocket {V p,dir;float speed;int born,owner;const Flight::State* skip;bool live,guided;int target;V aim;};
 static void steer(Rocket& r);
 static Rocket rockets[12];
+// One fired inside an aircraft flies in the aircraft, not in the town.
+struct Dart {const Flight::State* of;V from,to;int born,ticks;};static Dart darts[4];static int dartAt;
 struct Charge {
  enum Base {World,Vehicle,Boat,Aircraft,Falling};
  V p,n,up,a,b;float drop;int base,id,born,fuse,owner;bool live;
@@ -41,7 +43,7 @@ static void clear(){
  memset(rockets,0,sizeof rockets);dropAll();memset(charges,0,sizeof charges);
  memset(tracers,0,sizeof tracers);memset(shells,0,sizeof shells);memset(blasts,0,sizeof blasts);
  for(auto& s:seats){s={};s.fired=s.used=s.swing=s.picked=s.signal=-10000;s.struck=true;}
- shake[0]=shake[1]=0;tracerAt=shellAt=blastAt=0;if(mapMode)Crowd::clearAll();
+ shake[0]=shake[1]=0;tracerAt=shellAt=blastAt=0;if(mapMode){Crowd::clearAll();Flight::dropPieces();memset(darts,0,sizeof darts);}
 }
 static void start(){
  for(int i=0;i<kinds;i++){Toy::names[order[i]]=titles[i];Toy::palette[order[i]]=colours[i];}
@@ -249,6 +251,19 @@ static void land(int who){
  }
  if(m.row!=-13)for(int i=0;i<2;i++)puff({m.p+m.n*.05f,.3f,mat==4?0xffc861u:paint(m),PuffVisualOnly|mat,m.n*(3.f+i*2.f)+V{0,.8f,0}});
  Audio::cue(Audio::HammerHit,m.p,mat==4?.7f:.95f);jolt(eye,1,.34f);
+}
+static void cabinRocket(const Flight::State& a,int who,V from,V to,int ticks){
+ darts[dartAt]={&a,from,to,simTick,ticks};dartAt=(dartAt+1)&3;const auto q=a.orient();const V p=a.p+q.rotate(from),d=norm(q.rotate(to-from));
+ Render::GPU::glare(p+d*.4f,1.1f,(simTick-1+Phys::blend)/60.f,2);
+ for(int i=0;i<3;i++)puff({p+d*(.3f+.6f*i),.12f+.05f*i,0xb6b0a6,PuffVisualOnly|257u,a.v+d*(8.f-2.f*i)});
+ for(int i=0;i<3;i++)puff({p-d*(.9f+.8f*i),.16f+.06f*i,0x9c958a,PuffVisualOnly|1048576u|3u,a.v-d*(9.f-2.f*i)});
+ jolt((who?guest:user).eye,1,.62f);
+}
+static void cabinBlast(const Flight::State& a,V at,V out){
+ Render::GPU::glare(at-out*.4f,2.4f,(simTick-1+Phys::blend)/60.f);
+ for(int i=0;i<2;i++)puff({at+out*(.4f*i),.9f,0xffb45a,PuffVisualOnly|PuffSpark|4u,a.v+out*(12.f-16.f*i)+V{0,2,0}});
+ for(int i=0;i<4;i++){const float t=i*1.5708f+6.2831853f*dice(U(simTick),U(i));V s=norm(cross(out,ab(out.y)<.9f?V{0,1,0}:V{1,0,0})),u=cross(out,s);const V d=norm(s*cosf(t)+u*sinf(t)+out*.8f);puff({at+d*.3f,.34f+.12f*dice(U(i),U(simTick)),0x332b25,PuffVisualOnly|1048576u|2u,a.v+d*(5.f+3.f*dice(U(simTick),U(i+5)))});}
+ Audio::cue(Audio::Burst,at,1);jolt(at,2.4f,1);
 }
 #include "guided.inc"
 #include "flak.inc"

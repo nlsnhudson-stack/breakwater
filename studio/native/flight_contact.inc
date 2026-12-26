@@ -75,6 +75,20 @@ static void scan(const Scan& q,int share,Contact& best){
   });
   return;
  }
+ auto loose=[&](int i){
+  auto& b=Phys::bodies[i];
+  // A moving chip already received its impulse in Phys::impact. It must
+  // not charge for a second patch as it flies alongside the aircraft.
+  if(!b.pinned&&!b.core&&((b.chip&&!b.asleep)||b.age<.145f||b.mass<.14f))return;
+  V drift=b.v*(1.f/60.f);
+  if(!Phys::together(b.p-c,b.ext+h+Phys::mag(drift)))return;
+  for(int k=b.first;k>=0;k=Phys::parts[k].next){
+   auto& item=Phys::parts[k];V p=Phys::world(b,item);
+   if(Phys::together(p-c,b.r.extent(item.h)+h+Phys::mag(drift)))visit(item.src,p,item.h,b.r,drift,i+1);
+  }
+ };
+ // Something small asks the grid for what is near it.
+ if(share<0){Phys::near06(c,h,[&](int i){loose(i);return false;});return;}
  const int groups=(Phys::bodies.n+Phys::spanSize-1)/Phys::spanSize;
  const int first=int(Q(groups)*(share-1)/scanShares)*Phys::spanSize,last=mn(int(Q(groups)*share/scanShares)*Phys::spanSize,Phys::bodies.n);
  for(int i=first;i<last;i++){
@@ -82,20 +96,11 @@ static void scan(const Scan& q,int share,Contact& best){
    auto& group=Phys::spans[i/Phys::spanSize];
    if(!Phys::together(group.p-c,group.h+h+V{2,2,2})){i+=Phys::spanSize-1;continue;}
   }
-  auto& b=Phys::bodies[i];
-  // A moving chip already received its impulse in Phys::impact. It must
-  // not charge for a second patch as it flies alongside the aircraft.
-  if(!b.pinned&&!b.core&&((b.chip&&!b.asleep)||b.age<.145f||b.mass<.14f))continue;
-  V drift=b.v*(1.f/60.f);
-  if(!Phys::together(b.p-c,b.ext+h+Phys::mag(drift)))continue;
-  for(int k=b.first;k>=0;k=Phys::parts[k].next){
-   auto& item=Phys::parts[k];V p=Phys::world(b,item);
-   if(Phys::together(p-c,b.r.extent(item.h)+h+Phys::mag(drift)))visit(item.src,p,item.h,b.r,drift,i+1);
-  }
+  loose(i);
  }
 }
 static void scanPart(Contact& best,const Sweep* sweeps,int n,V low,V high){
- const Scan q{sweeps,n,(low+high)*.5f,(high-low)*.5f,0};for(int k=0;k<=scanShares;k++)scan(q,k,best);
+ const Scan q{sweeps,n,(low+high)*.5f,(high-low)*.5f,0};if(mapMode){scan(q,0,best);scan(q,-1,best);return;}for(int k=0;k<=scanShares;k++)scan(q,k,best);
 }
 // All parts of an aircraft at once. What each share found is weighed in the same
 // order every time, whichever thread had it.

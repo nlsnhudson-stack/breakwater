@@ -1,73 +1,59 @@
-// Heads: six faces on one plan. Eyes, mouth and ears stay where they are from
-// one face to the next, so paint, glasses and hats fit everyone.
+// Heads: six cartoon faces on one plan. Eyes, mouth and ears stay where they
+// are from one face to the next, so paint, glasses and hats fit everyone. The
+// engine stretches each head, nose and jaw a little further its own way.
 import {clamp,mix,ramp,bell,join,both,cut,ball,egg,rod,curve,section,noise,crease,spin} from './clay.mjs'
-const {abs,max,min,sqrt}=Math
-export const eye=[.0708,1.6375,.0318],eyeSize=.0122
-const plain={skull:1,jaw:0,chin:0,nose:0,noseWide:0,noseLong:0,bridge:0,cheek:0,brow:0,lips:0,mouth:0,gaunt:0,lid:0,neck:1,woman:0,full:0}
+const {abs,max,min,sqrt,atan2,hypot}=Math
+export const eye=[.0880,1.7000,.0465],eyeSize=.0345,mouthAt=[.110,1.5860]
+// Hair and hats were drawn round a smaller skull; this takes a point back to it.
+export const big=[1.30,1.24,1.55],from=1.6375,to=1.7000
+export const small=(x,y,z)=>[x/big[0],(y-to)/big[1]+from,z/big[2]]
+export const grown=f=>(x,y,z,...r)=>f(x/big[0],(y-to)/big[1]+from,z/big[2],...r)*big[1]
+export const grownBox=([a,b])=>[a,b].map(p=>[p[0]*big[0],(p[1]-from)*big[1]+to,p[2]*big[2]])
+export const skull=grown((x,y,z)=>join(egg(x,y,z,-.0150,1.6640,0,.0955,.0790,.0760),egg(x,y,z,-.004,1.6880,0,.0870,.0640,.0690),.030))
+const plain={jaw:0,chin:0,long:0,cheek:0,brow:0,nose:1,noseLong:0,noseDrop:0,noseWide:1,bridge:0,gaunt:0,neck:1,woman:0}
 export const faces={
- HeadA:{...plain,jaw:.1,brow:.4},                                             // an ordinary man
- HeadB:{...plain,jaw:.75,chin:.4,noseWide:.55,brow:.9,neck:1.08,lips:.25,full:.4}, // broad
- HeadC:{...plain,gaunt:1,nose:.7,noseLong:.5,bridge:.6,cheek:.5,brow:.6,lid:.5,neck:.95,lips:-.3}, // older, lean
- HeadD:{...plain,woman:1,neck:.86,lips:.45,cheek:.35},                        // an ordinary woman
- HeadE:{...plain,woman:1,neck:.87,full:.7,noseWide:.45,lips:.9,jaw:.15},      // rounder
- HeadF:{...plain,woman:1,neck:.85,jaw:-.2,nose:.35,bridge:.3,cheek:.7,gaunt:.35,lips:.2,lid:.25}, // finer
+ HeadA:{...plain,jaw:.25,brow:.5,nose:1.05,cheek:.2},                                  // an ordinary man
+ HeadB:{...plain,jaw:1,chin:.9,brow:1,nose:1.22,noseWide:1.15,neck:1.12},                // broad, lantern jaw
+ HeadC:{...plain,jaw:-.35,long:.7,chin:.5,gaunt:1,brow:.7,nose:1.06,noseLong:1,noseDrop:.6,bridge:1,neck:.9}, // older, lean, all nose
+ HeadD:{...plain,woman:1,jaw:-.45,chin:.1,nose:.70,neck:.82,cheek:.4},                    // an ordinary woman
+ HeadE:{...plain,woman:1,jaw:.25,cheek:1,nose:.80,noseWide:1.1,neck:.86},                 // round
+ HeadF:{...plain,woman:1,jaw:-.95,chin:.5,long:.3,nose:.66,noseLong:.7,noseDrop:-.5,bridge:.4,neck:.78}, // pointed chin, turned-up nose
 }
-const faceRows=(k)=>{const w=k.woman,j=k.jaw*.0055-w*.0050+k.full*.0035-k.gaunt*.002,c=k.chin*.004-w*.003;return curve([
- [1.514-c*.4,.050,.020,.020,.014],[1.522-c*.4,.047,.038+c,.030,.026+j*.5],[1.533,.043,.0455+c,.040,.0315+j-w*.002],[1.548,.038,.0475,.050,.0400+j*1.25],[1.566,.032,.0525,.058,.0470+j*1.1],[1.585,.027,.0545,.060,.0535+j*.6],
- [1.610,.022,.0585,.062,.0605+k.full*.0015],[1.640,.018,.0650,.064,.0640],[1.665,.013,.0715,.066,.0670],[1.690,.004,.0720,.068,.0630],[1.720,-.004,.0640,.060,.0500]],200)}
+const rows=k=>{const j=k.jaw,c=k.chin*.008,l=k.long*.012,w=k.woman;return curve([
+ [1.517-l,.030,.026,.020,.022+j*.008],[1.523-l,.030,.045+c,.036,.038+j*.016],[1.538-l*.8,.026,.062+c,.052,.058+j*.018],[1.560-l*.5,.019,.077+c*.8,.066,.077+j*.017],
+ [1.590,.013,.092,.080,.094+j*.012+k.cheek*.007-k.gaunt*.008],[1.625,.007,.104,.092,.107+j*.005+k.cheek*.008-k.gaunt*.006],[1.665,.001,.1110,.100,.1145],[1.705,-.003,.1110,.106,.1165],[1.750,-.008,.1010,.100,.1080],[1.780,-.012,.0850,.090,.0940]],260)}
+export const noseTip=k=>[.1300+(k.nose-1)*.030+k.noseLong*.016,1.6500-k.noseDrop*.014,0]
 export function head(k){
- const w=k.woman,F=faceRows(k),nw=1+k.noseWide*.24-w*.17,nl=k.noseLong*.004-w*.0025,np=k.nose*.0045-w*.0058,lip=1+k.lips*.32+w*.12,small=1-w*.12
- const nk=k.neck,neck=curve([[1.395,-.022,.088-w*.012,.080-w*.012,.120-w*.014],[1.43,-.022,.076-w*.008,.076-w*.008,.100-w*.012],[1.455,-.019,.066*nk,.070*nk,.080*nk],[1.480,-.013,.058*nk,.062*nk,.0615*nk],[1.505,-.008,.0520*nk,.059*nk,.0545*nk],[1.535,-.005,.0500*nk,.059*nk,.0530*nk],[1.565,-.006,.052*nk,.0605*nk,.0540*nk],[1.600,-.012,.05,.052,.053]],200)
- const tip=[.1010+np,1.5945-nl,0]
- return (x,y,z)=>{
-  const s=abs(z)
-  let d=join(egg(x,y,z,-.0150,1.6640,0,.0955,.0790,.0760-w*.0012),egg(x,y,z,-.004,1.6880,0,.0870,.0640,.0690),.030)
-  const back=x<F.at(y,0)-.03?.02:0
-  let f=section(x-F.at(y,0),z,F.at(y,1),F.at(y,2),F.at(y,3),2.25+.25*(1-w)*ramp(1.60,1.54,y));f=both(max(f,F.lo-y),y-1.695,.03);d=join(d,f,.022)
-  // The corner of the jaw, up to below the ear.
-  d=join(d,rod(x,y,s,[.052,1.5315,.020],[.004,1.5560+w*.004,.0465+k.jaw*.004+k.full*.003-w*.0025],.0125,.0115),.020)
-  d=join(d,rod(x,y,s,[.004,1.5560+w*.004,.0465+k.jaw*.004+k.full*.003-w*.0025],[-.004,1.600,.0585],.0115,.0125),.020)
-  d=join(d,egg(x,y,s,.046,1.6130,.0420,.0260,.0140,.0190+k.cheek*.0026),.034)
-  d=join(d,egg(x,y,s,.0625,1.5960,.0200,.0190,.0230,.0200),.020) // cheekbones
-  // Cheeks: how much flesh there is under the bone.
-  const flesh=clamp(.55+.35*w+k.full*.6-k.gaunt*.9);if(flesh>0)d=join(d,egg(x,y,s,.0480,1.5830,.0330,.0230,.0230,.0125+.0085*flesh),.026)
-  if(k.gaunt)d+=.0042*k.gaunt*bell(y,1.578,.016)*bell(s,.044,.011)*ramp(.0,.03,x)
-  d=join(d,egg(x,y,s,.0745-w*.0022,1.6590,.0260,.0120+.0022*k.brow*(1-w),.0075,.0230),.014) // brows
-  d=join(d,egg(x,y,z,.0655,1.5660,0,.0215,.0230,.0300),.018) // the front of the mouth
-  d=join(d,egg(x,y,z,.0770+k.chin*.002-w*.0015,1.5340,0,.0130,.0115,.0165+k.jaw*.003-w*.003),.014)
-  // Eye sockets, then the ball and its lids.
-  d=cut(d,egg(x,y,s,.0980,1.6385,.0325,.0225,.0130,.0190),.013)
-  d=cut(d,egg(x,y,s,.0900,1.6460,.0190,.0110,.0080,.0065),.010)
-  const ex=x-eye[0],ey=y-eye[1],ez=s-eye[2],lids=sqrt(ex*ex+ey*ey+ez*ez)-(eyeSize+.0021)
-  const u=clamp(ez/.0158,-1,1),slant=.0009*ez/.015,open=1-u*u,high=(.0049+.0007*w-.0012*k.lid)*Math.pow(open,.62)+slant,low=-(.0048-.0004*k.lid)*Math.pow(open,.8)+slant
-  let l=join(lids,egg(x,y,s,.0755,1.6455-.0006*k.lid,.0325,.0090,.0040+.0008*k.lid,.0165),.004);d=join(d,l,.0050)
-  const slit=max(ey-high,low-ey,-ex+.001,abs(ez)-.0158,-(sqrt(ex*ex+ey*ey+ez*ez)-(eyeSize-.0012)));d=cut(d,slit,.0008)
-  d=join(d,ball(x,y,s,.0790,1.6360,.0172,.0028),.004) // inner corner
-  // Nose: bridge, tip, wings and nostrils.
-  let n=rod(x,y,z,[.0795+k.bridge*.0035-w*.0015,1.6480,0],[tip[0]-.006,tip[1]+.006,0],.0070-w*.0012,.0088*small)
-  n=join(n,egg(x,y,z,tip[0]-.0006,tip[1],0,.0096*small,.0086*small,.0104*nw),.010)
-  n=join(n,egg(x,y,s,.0895,1.5900-nl,.0105*nw,.0108,.0068*small,.0062*nw),.009)
-  n=cut(n,egg(x,y,s,.0935+np*.6,1.5808-nl,.0060*nw,.0068,.0054,.0034*nw),.0022)
-  d=join(d,n,.0135)
-  // Lips either side of a line that turns up a little at the corners.
-  const line=1.5664+.0010*(z/.022)**2-.0008*bell(z,0,.005),mw=.0232+k.mouth*.002+k.lips*.001-w*.0008
-  if(k.gaunt)d+=.0016*k.gaunt*bell(s-.030-(1.590-y)*.45,0,.0026)*ramp(1.553,1.565,y)*ramp(1.597,1.585,y)
-  const bow=.0012*bell(s,.0052,.005)
-  let lu=egg(x,y,z,.0838,line+.0036*lip+bow,0,.0082,.0044*lip,mw),ll=egg(x,y,z,.0830,line-.0044*lip,0,.0088,.0052*lip,mw*.86)
-  d=join(d,lu,.0045);d=join(d,ll,.0045)
-  d=cut(d,egg(x,y,z,.0935,line,0,.0090,.0006,mw*1.02),.0030)
-  d+=.0010*bell(z,0,.0032)*ramp(1.5715,1.576,y)*ramp(1.5865,1.581,y)*ramp(.07,.08,x) // under the nose
-  // Ears lean back and stand off a little.
-  if(s>.055){let[a,b]=spin(x,y,-.004,1.616,-.22);const e0=s-.0765-.10*(-.004-a+.01),o=egg(a,b,e0,-.004,1.6175,0,.0160,.0285,.0062),lobe=egg(a,b,e0,.0015,1.5905,-.001,.0085,.0095,.0045)
-   let e=join(o,lobe,.008);const inner=egg(a,b,e0,-.0010,1.6165,.0062,.0112,.0225,.0062);e=cut(e,inner,.0022)
-   e=join(e,egg(a,b,e0,-.0020,1.6210,-.0008,.0065,.0150,.0040),.003);e=cut(e,egg(a,b,e0,.0035,1.6110,.0030,.0062,.0080,.0062),.0025);e=join(e,egg(a,b,e0,.0105,1.6105,.0005,.0032,.0052,.0034),.003);d=join(d,e,.0045)}
-  // Neck: the two cords from behind the ears to the breastbone, and the windpipe.
-  let c=section(x-neck.at(y,0),z,neck.at(y,1),neck.at(y,2),neck.at(y,3),2.1);c=max(c,1.397-y,-9);c=both(c,y-1.598,.03)
-  c=join(c,rod(x,y,s,[-.022,1.588,.0520*nk],[.042,1.4640,.0130],.0085-w*.0015,.0060-w*.0012),.020+w*.008)
-  if(!w)c=join(c,egg(x,y,z,.0445*nk,1.5200,0,.0085,.0120,.0080),.010)
-  d=join(d,c,.018)
-  return d}
+ const R=rows(k),w=k.woman,n=noseTip(k),r=.0260*k.nose
+ return(x,y,z)=>{
+  const s=abs(z);let d=skull(x,y,z)
+  let f=section(x-R.at(y,0),z,R.at(y,1),R.at(y,2),R.at(y,3),2.35);f=both(max(f,R.lo-y),y-1.785,.05);d=join(d,f,.040)
+  d=join(d,egg(x,y,s,.066,1.6320,.060,.040,.034,.036+.005*k.cheek),.040)            // cheeks
+  if(k.chin>.3)d=join(d,egg(x,y,z,.090+k.chin*.008,1.5370-k.long*.010,0,.018,.018,.026+k.jaw*.005),.022)
+  if(k.gaunt)d+=.006*k.gaunt*bell(y,1.602,.020)*bell(s,.074,.018)*ramp(.0,.04,x)
+  if(!w)d=join(d,egg(x,y,s,.096,1.7360,.042,.015+.004*k.brow,.011,.036),.026)          // brow ridge
+  // The rim under each eye; the lid above it moves.
+  const ex=x-eye[0],ey=y-eye[1],ez=s-eye[2],e=hypot(ex,ey,ez),up=atan2(ey,ex)
+  d=join(d,max(e-eyeSize-.0030,(up+.72)*.034,-(e-eyeSize+.004)),.006)
+  // Nose.
+  let q=egg(x,y,z,n[0],n[1],0,r*(1+.25*k.noseLong),r*.94,r*1.06*k.noseWide)
+  q=join(q,rod(x,y,z,[.100+k.bridge*.010,1.7050,0],[n[0]-r*.35,n[1]+r*.25,0],.0115+.002*k.bridge,r*.62),.016)
+  q=join(q,egg(x,y,s,n[0]-r*.62,n[1]-r*.20,r*.80*k.noseWide,r*.52,r*.46,r*.44),.010)
+  q=cut(q,egg(x,y,s,n[0]-r*.30,n[1]-r*.98,r*.46,r*.34,r*.22,r*.22),.004)
+  d=join(d,q,.012)
+  // Ears stand well out.
+  if(s>.080){const[a,b]=spin(x,y,-.006,1.676,-.16),c=s-.1235-.18*(-.006-a);let o=egg(a,b,c,-.006,1.678,0,.0250,.0370,.0120);o=join(o,egg(a,b,c,.000,1.6440,-.002,.0125,.0140,.0085),.012);o=cut(o,egg(a,b,c,.000,1.6800,.0115,.0165,.0265,.0100),.005);d=join(d,o,.010)}
+  // Neck.
+  let c=section(x+.012-(y-1.45)*.12,z,.058*k.neck,.062*k.neck,.060*k.neck,2.1);c=both(max(c,1.397-y),y-1.600,.03);if(!w)c=join(c,egg(x,y,z,.044*k.neck,1.492,0,.010,.013,.010),.012)
+  return join(d,c,.014)}
 }
 // How much a place matters when the mesh is thinned.
-export const headCare=(x,y,z)=>{const s=abs(z);if(y<1.5)return .5;const f=ramp(.05,.075,x);let c=1+f*7*ramp(1.52,1.55,y)*ramp(1.70,1.66,y);if(f>.3){c+=70*bell(y,1.638,.010)*bell(s,.032,.016)+40*bell(y,1.566,.008)*bell(s,0,.022)+25*bell(y,1.592,.010)*bell(s,0,.014)}if(s>.07&&y>1.57&&y<1.66)c+=6;if(y>1.69&&x<.06)c=.3;return c}
-export const headBounds=[[-.125,1.392,-.150],[.125,1.768,.150]]
+export const headCare=(x,y,z)=>{const s=abs(z);if(y<1.5)return .6;const f=ramp(.04,.08,x);let c=1+f*3;if(f>.3)c+=14*bell(y,1.650,.030)*bell(s,0,.035)+7*bell(y,1.586,.022)*bell(s,0,.045)+9*bell(hypot(x-eye[0],y-eye[1],s-eye[2]),.036,.006);if(s>.112)c+=5;if(y>1.78&&x<.06)c=.3;return c}
+export const headBounds=[[-.170,1.392,-.165],[.200,1.875,.165]]
+// What moves on a face: the lids on their own joint, the brows wherever the mood puts them.
+export const lids=w=>[1,-1].flatMap(g=>{const lid=(x,y,z)=>{const ex=x-eye[0],ey=y-eye[1],e=hypot(ex,ey,z*g-eye[2]);let a=atan2(ey,ex);if(a<-1.9)a+=Math.PI*2;return[e,a]}
+ const b=[[eye[0]-.042,eye[1]-.042,g*eye[2]-.042],[eye[0]+.046,eye[1]+.046,g*eye[2]+.042]]
+ const out=[{f:(x,y,z)=>{const[e,a]=lid(x,y,z);return max(abs(e-eyeSize-.0017)-.0012,(.62-a)*.034,(a-3.6)*.034)},b,step:.0019,n:[420,150,44,0],slot:'Skin',lid:1}]
+ if(w)out.push({f:(x,y,z)=>{const[e,a]=lid(x,y,z),o=z*g-eye[2];return max(abs(e-eyeSize-.0028-.0045*ramp(-.012,.030,o))-.0021-.0025*ramp(-.01,.03,o),abs(a-.60)*.034-.0026,abs(o)-.0320)},b,step:.0016,n:[220,70,20,0],slot:'Prop',lid:1})
+ return out})
+export const brows=w=>[1,-1].map(g=>({f:(x,y,z)=>{const s=z*g,t=clamp((s-.014)/.066),cy=1.7490+(w?.0060:.0025)*Math.sin(t*2.6)-(w?.004:.002)*t,k=(w?.0046:.0082)*(.72+.6*bell(t,.35,.45))*ramp(1.08,.75,t);const face=skull(x,y,z);const u=max(.011-s,s-.082);return max(egg(x,y,s,mix(.1195,.0960,t*t),cy,clamp(s,.014,.079),.0085+k*.35,k,.010),u)},b:[[.060,1.722,g>0?.004:-.090],[.142,1.778,g>0?.090:-.004]],step:.0021,n:[260,90,30,0],slot:'Brow',brow:1}))

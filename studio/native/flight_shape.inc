@@ -45,13 +45,14 @@ static int fragment(const State& a,const Probe& p){
  if(!p.part&&a.snapped)return shellOwner(a,p.p.z);
  return p.part;
 }
+static bool fallenOut(const State&,V);
 static bool cutOut(const State& a,const Probe& p){
  if(p.part)return false;
  for(int i=0;i<a.tears;i++){
   auto& t=a.hole[i];
   if(roundedOpening(p.p,t,.36f*p.r))return true;
  }
- return false;
+ return a.tears&&fallenOut(a,p.p);
 }
 static void makeEnvelope(Model& m,int id,B* data){
  using namespace Render::GPU;

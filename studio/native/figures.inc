@@ -3,12 +3,12 @@
 // four distances, into people.bin. A frame only sends the joints and a wardrobe
 // for each person in view. x points the way they face, y up, z to their right.
 namespace Figures {
-enum Slot:U {Skin,Hair,Top,Bottom,Shoe,Trim,White,Eye,Under,Prop,Sole,Hat,Screen,slots,room=16};
+enum Slot:U {Skin,Hair,Top,Bottom,Shoe,Trim,White,Eye,Under,Prop,Sole,Hat,Screen,Brow,slots,room=16};
 enum Bone:U {Pelvis,Waist,Chest,Neck,Head,ArmL,ArmR,ForeL,ForeR,HandL,HandR,FingersL,FingersR,ThighL,ThighR,ShinL,ShinR,FootL,FootR,ToeL,ToeR,Lids,ClavicleL,ClavicleR,bones};
 // Weaves, markings and make-up, which the shader draws on.
-enum Wear:U {Stripes=1,Check=2,Denim=4,Knit=8,Nylon=16,Wool=32,Tape=64,Badge=128,Stubble=256,Makeup=512,FireTape=1024,Whites=2048,Leather=4096,Patches=8192,Cargo=16384,Grey=32768};
-#define PEOPLE_PIECES(X) X(HeadA) X(HeadB) X(HeadC) X(HeadD) X(HeadE) X(HeadF) X(Eyes) X(Buzz) X(Crop) X(Side) X(Quiff) X(Receding) X(Curls) X(Long) X(Wavy) X(Bob) X(Bun) X(PonyTail) X(Beard) X(Cap) X(Beanie) X(HardHat) X(Peaked) X(Helmet) X(FireHelmet) X(ChefHat) X(SunHat) X(HoodUp) \
- X(Tee) X(Jumper) X(Shirt) X(Hoodie) X(Blazer) X(Jacket) X(Puffer) X(Coat) X(Tunic) X(Dress) X(Bunker) X(HiVis) X(StabVest) X(Apron) X(LifeVest) X(Tie) X(Trousers) X(Jeans) X(Shorts) X(Skirt) X(BareLegs) X(BareArms) X(Hands) X(Trainers) X(Smart) X(Boots) X(Phone) X(Cup) X(Broom) X(Clip) X(Shopping) X(MedBag) X(Hose) X(Bag) X(Rucksack) X(Specs) \
+enum Wear:U {Stripes=1,Check=2,Denim=4,Knit=8,Nylon=16,Wool=32,Tape=64,Badge=128,Stubble=256,Makeup=512,FireTape=1024,Whites=2048,Leather=4096,Patches=8192,Cargo=16384,Grey=32768,SoftHat=65536};
+#define PEOPLE_PIECES(X) X(HeadA) X(HeadB) X(HeadC) X(HeadD) X(HeadE) X(HeadF) X(Eyes) X(Buzz) X(Crop) X(Side) X(Quiff) X(Receding) X(Curls) X(Long) X(Wavy) X(Bob) X(Bun) X(PonyTail) X(Afro) X(Mohawk) X(Beard) X(Moustache) X(Cap) X(Beanie) X(HardHat) X(Peaked) X(Helmet) X(FireHelmet) X(ChefHat) X(SunHat) X(HoodUp) \
+ X(Tee) X(Jumper) X(Shirt) X(Hoodie) X(Blazer) X(Jacket) X(Puffer) X(Coat) X(Tunic) X(Dress) X(Bunker) X(HiVis) X(StabVest) X(Apron) X(LifeVest) X(Tie) X(Trousers) X(Jeans) X(Shorts) X(Skirt) X(BareLegs) X(BareArms) X(Hands) X(Trainers) X(Smart) X(Boots) X(Phone) X(Cup) X(Broom) X(Clip) X(Shopping) X(MedBag) X(Hose) X(Bag) X(Rucksack) X(Basket) X(Paper) X(Snack) X(Specs) \
  X(Cone) X(TapePost) X(Stretcher)
 #define X(n) n,
 enum Piece {PEOPLE_PIECES(X) pieces};
@@ -16,7 +16,7 @@ enum Piece {PEOPLE_PIECES(X) pieces};
 #define X(n) #n,
 static const char* const pieceNames[]={PEOPLE_PIECES(X)};
 #undef X
-constexpr int worn=64; // what a person can have on; the rest are things in the street
+constexpr int worn=70; // what a person can have on; the rest are things in the street
 static_assert(pieces==worn+3);
 constexpr int levels=4,most=640;
 struct Vert {short p[4],n[2];B bone[3],slot,w[2],shade,tone;};static_assert(sizeof(Vert)==20);
@@ -36,11 +36,13 @@ static bool build(){
 struct Stance {
  float sink=0,lean=0,twist=0,sway=0,yaw=0,nod=0,cock=0; // body, then head
  float thigh[2]={},knee[2]={},foot[2]={},arm[2]={},bend[2]={.16f,.16f},wide[2]={.10f,.10f},splay[2]={.02f,.02f},cross[2]={}; // cross: the forearm turns in over the chest
+ float mouth=0,smile=0,brow=0,slant=0,gaze=0,above=0; // the face: open, corners up, brows up, brows worried (or cross), and where the eyes are turned
  float toe[2]={},out[2]={.12f,.12f},curl[2]={.15f,.15f},palm[2]={},wrist[2]={},shrug[2]={},hips=0,shift=0,lids=0; // palm: the hand turned down over; lids: shut
 };
 static Stance mix(const Stance& a,const Stance& b,float t){Stance r;const float *p=(const float*)&a,*q=(const float*)&b;float* o=(float*)&r;for(U i=0;i<sizeof(Stance)/4;i++)o[i]=p[i]+(q[i]-p[i])*t;return r;}
-struct Look {U colour[room]={};U wear=0;float tall=1,girth=1,belly=0,woman=0,head=1;U seed=0,text=0;uint64_t kit=0;};
-static uint64_t bit(Piece k){return uint64_t(1)<<int(k);}
+using Kit=unsigned __int128;
+struct Look {U colour[room]={};U wear=0;float tall=1,girth=1,belly=0,woman=0,head=1,high=1,across=1,nose=0,jaw=0,cheer=.2f,heavy=.2f;U seed=0,text=0;Kit kit=0;};
+static Kit bit(Piece k){return Kit(1)<<int(k);}
 struct Axes {V x,y,z;V turn(V p)const{return x*p.x+y*p.y+z*p.z;}};
 static Axes about(const Axes& m,int axis,float a){
  if(a==0)return m;const float c=cosf(a),s=sinf(a);
@@ -48,50 +50,80 @@ static Axes about(const Axes& m,int axis,float a){
  if(axis==0)return {m.x,m.y*c+m.z*s,m.z*c-m.y*s}; // sideways
  return {m.x*c-m.z*s,m.y,m.z*c+m.x*s};
 }
-struct Entry {float joint[bones*12];U colour[room];float shape[4];U word[4];};
-static_assert(sizeof(Entry)==1152+64+32);
-struct Seen {V foot,f,up;Look look;Stance stance;float open,sort;bool lies;V eyeAt;int thing;};
+// ---- Loose bodies --------------------------------------------------------------
+// A turn in space, and the eleven parts a falling body is made of. How they fall
+// is worked out in dolls.inc; here a pose is only drawn towards what it is given.
+struct Spin {float x=0,y=0,z=0,w=1;};
+static Spin operator*(Spin a,Spin b){return {a.w*b.x+a.x*b.w+a.y*b.z-a.z*b.y,a.w*b.y-a.x*b.z+a.y*b.w+a.z*b.x,a.w*b.z+a.x*b.y-a.y*b.x+a.z*b.w,a.w*b.w-a.x*b.x-a.y*b.y-a.z*b.z};}
+static Spin back(Spin a){return {-a.x,-a.y,-a.z,a.w};}
+static Spin unit(Spin a){const float l=1/__builtin_sqrtf(a.x*a.x+a.y*a.y+a.z*a.z+a.w*a.w);return {a.x*l,a.y*l,a.z*l,a.w*l};}
+static V turned(Spin q,V v){const V u={q.x,q.y,q.z},t=cross(u,v)*2;return v+t*q.w+cross(u,t);}
+static Axes axesOf(Spin q){return {turned(q,{1,0,0}),turned(q,{0,1,0}),turned(q,{0,0,1})};}
+static Spin spinOf(const Axes& m){ // of a pure turn
+ const float t=m.x.x+m.y.y+m.z.z;Spin q;if(t>0){const float s=__builtin_sqrtf(t+1)*2;q={(m.y.z-m.z.y)/s,(m.z.x-m.x.z)/s,(m.x.y-m.y.x)/s,.25f*s};}
+ else if(m.x.x>m.y.y&&m.x.x>m.z.z){const float s=__builtin_sqrtf(1+m.x.x-m.y.y-m.z.z)*2;q={.25f*s,(m.y.x+m.x.y)/s,(m.z.x+m.x.z)/s,(m.y.z-m.z.y)/s};}
+ else if(m.y.y>m.z.z){const float s=__builtin_sqrtf(1+m.y.y-m.x.x-m.z.z)*2;q={(m.y.x+m.x.y)/s,.25f*s,(m.z.y+m.y.z)/s,(m.z.x-m.x.z)/s};}
+ else{const float s=__builtin_sqrtf(1+m.z.z-m.x.x-m.y.y)*2;q={(m.z.x+m.x.z)/s,(m.z.y+m.y.z)/s,.25f*s,(m.x.y-m.y.x)/s};}
+ return unit(q);
+}
+static Spin between(Spin a,Spin b,float t){if(a.x*b.x+a.y*b.y+a.z*b.z+a.w*b.w<0)b={-b.x,-b.y,-b.z,-b.w};return unit({a.x+(b.x-a.x)*t,a.y+(b.y-a.y)*t,a.z+(b.z-a.z)*t,a.w+(b.w-a.w)*t});}
+enum Limb:U {Hips,Trunk,Skull,UpperL,UpperR,LowerL,LowerR,LegL,LegR,CalfL,CalfR,limbs};
+struct Limp {V hips;Spin q[limbs];float w;};
+struct Entry {float joint[bones*12];U colour[room];float shape[4];U word[4];float face[4],mood[4];};
+static_assert(sizeof(Entry)==1152+64+64);
+struct Seen {V foot,f,up;Look look;Stance stance;float open,sort;const Limp* limp;V eyeAt;int thing;};
+static Limp limps[most];static int limpN;
 static Seen seen[most];static int count;
 static Entry* sent;static int total;
 static void add(V foot,V f,V up,const Look& l,const Stance& s,float open=1){
- if(count>=most)return;++total;seen[count++]={foot,f,up,l,s,open,0,false,{}};
+ if(count>=most)return;++total;seen[count++]={foot,f,up,l,s,open,0,nullptr,{}};
 }
 // Something standing in the street, not a person at all.
 static void addObject(Piece k,V foot,V f,V up,const U* colours){
- if(count>=most)return;++total;Look l;memcpy(l.colour,colours,sizeof l.colour);l.wear=Tape;Stance s;seen[count++]={foot,f,up,l,s,1,0,false,{},int(k)};
+ if(count>=most)return;++total;Look l;memcpy(l.colour,colours,sizeof l.colour);l.wear=Tape;Stance s;seen[count++]={foot,f,up,l,s,1,0,nullptr,{},int(k)};
 }
 static Seen* latest(){return count?seen+count-1:nullptr;}
 constexpr float spread=.42f; // the arms are modelled this far out
 static float ramp(float a,float b,float x){x=clamp((x-a)/(b-a),0,1);return x*x*(3-2*x);}
-static void solve(const Seen& q,Entry& e,V eye){
+// Where every joint goes. `parts` is told how the loose body for this pose would lie.
+static void place(const Seen& q,V eye,V* at,Axes* turn,Axes* drawn,Spin* parts_=nullptr){
  const auto& s=q.stance;const auto& R=rest[q.look.woman>.5f];const float k=q.look.tall;V f=norm(q.f),up=norm(q.up),r=norm(cross(f,up));f=cross(up,r);
- const Axes root={f*k,up*k,r*k};V at[bones];Axes turn[bones],drawn[bones];
+ const Axes root={f*k,up*k,r*k};const Limp* const limp=q.limp;const float loose=limp?limp->w:0;
+ // What the pose asks for, or as much of what the fall has made of it.
+ auto give=[&](U part,const Axes& m){if(!limp&&!parts_)return m;const Spin a=spinOf({m.x/k,m.y/k,m.z/k});if(parts_)parts_[part]=a;if(!limp)return m;const Axes b=axesOf(loose>=1?limp->q[part]:between(a,limp->q[part],loose));return Axes{b.x*k,b.y*k,b.z*k};};
  const float wide=1+(q.look.girth-1)*.75f,deep=q.look.girth,limb=1+(q.look.girth-1)*.8f;
  auto joint=[&](U b,U parent,const Axes& m,float across=1){V d=R[b]-R[parent];d.z*=across;at[b]=at[parent]+turn[parent].turn(d);turn[b]=drawn[b]=m;};
  // The body leans from the hips up, a share in every part of the back.
- const float lean=-s.lean;turn[Pelvis]=about(about(about(root,2,lean*.35f),0,s.sway),1,s.hips);at[Pelvis]=q.foot-eye+root.y*(R[Pelvis].y-s.sink)+root.z*s.shift;drawn[Pelvis]=turn[Pelvis];
- joint(Waist,Pelvis,about(about(about(turn[Pelvis],1,s.twist*.4f-s.hips*.8f),0,-s.sway*.9f),2,lean*.30f));
- joint(Chest,Waist,about(about(about(turn[Waist],1,s.twist*.6f-s.hips*.9f),0,-s.sway*.5f),2,lean*.35f));
+ const float lean=-s.lean;turn[Pelvis]=give(Hips,about(about(about(root,2,lean*.35f),0,s.sway),1,s.hips));at[Pelvis]=q.foot-eye+root.y*(R[Pelvis].y-s.sink)+root.z*s.shift;if(limp)at[Pelvis]=at[Pelvis]*(1-loose)+(limp->hips-eye)*loose;drawn[Pelvis]=turn[Pelvis];
+ // Of two parts of a fallen body, what is between them takes half the bend.
+ auto midway=[&](const Axes& a,const Axes& b,float t){const Axes m=axesOf(between(spinOf({a.x/k,a.y/k,a.z/k}),spinOf({b.x/k,b.y/k,b.z/k}),t));return Axes{m.x*k,m.y*k,m.z*k};};
+ Axes waist=about(about(about(turn[Pelvis],1,s.twist*.4f-s.hips*.8f),0,-s.sway*.9f),2,lean*.30f);const Axes chest=give(Trunk,about(about(about(waist,1,s.twist*.6f-s.hips*.9f),0,-s.sway*.5f),2,lean*.35f));
+ if(limp)waist=midway(turn[Pelvis],chest,.5f);joint(Waist,Pelvis,waist);joint(Chest,Waist,chest);
  const float look=s.yaw-s.twist*.75f+s.hips*.7f,level_=s.lean*.62f-s.nod;
- joint(Neck,Chest,about(about(about(turn[Chest],2,level_*.45f),1,look*.42f),0,s.cock*.4f+s.sway*.2f));
- joint(Head,Neck,about(about(about(turn[Neck],1,look*.58f),2,level_*.55f),0,s.cock*.6f+s.sway*.2f));
- if(q.look.head!=1){auto& h=turn[Head];const float g=q.look.head;h={h.x*g,h.y*g,h.z*g};drawn[Head]=h;auto& n=drawn[Neck];n={n.x*1.05f,n.y,n.z*1.05f};}
- joint(Lids,Head,about(turn[Head],2,-1.02f*s.lids));
- for(int i=0;i<2;i++){const float o=i?1.f:-1.f,lift=s.shrug[i]+.28f*mx(0,s.arm[i]-.9f)+.35f*mx(0,s.wide[i]-.8f);
+ Axes neck=about(about(about(turn[Chest],2,level_*.45f),1,look*.42f),0,s.cock*.4f+s.sway*.2f);const Axes skull=give(Skull,about(about(about(neck,1,look*.58f),2,level_*.55f),0,s.cock*.6f+s.sway*.2f));
+ if(limp)neck=midway(turn[Chest],skull,.5f);joint(Neck,Chest,neck);joint(Head,Neck,skull);
+ {auto& h=turn[Head];const float g=q.look.head;h={h.x*g,h.y*(g*q.look.high),h.z*(g*q.look.across)};drawn[Head]=h;}
+ joint(Lids,Head,about(turn[Head],2,-1.36f*(q.look.heavy*(1-s.lids)+s.lids)));
+ for(int i=0;i<2;i++){const float o=i?1.f:-1.f;Axes upper=about(about(turn[Chest],2,s.arm[i]),0,-o*s.wide[i]);float turn_=o*s.cross[i];if(limp||parts_){upper=give(UpperL+i,about(upper,1,turn_));turn_=0;}
+  float lift=s.shrug[i]+.28f*mx(0,s.arm[i]-.9f)+.35f*mx(0,s.wide[i]-.8f);if(limp)lift=lift*(1-loose)+loose*.32f*mx(0,-dot(upper.y,turn[Chest].y)/(k*k)+.25f);
   joint(ClavicleL+i,Chest,about(about(turn[Chest],0,-o*lift*.5f),1,-o*.18f*clamp(s.arm[i]-.5f,-.8f,1)),wide);
   // Straight down, forward, then out; and back to how it was modelled.
   auto as=[&](const Axes& m){return about(m,0,o*spread);};auto plain=[&](const Axes& m){return about(m,0,-o*spread);};auto thick=[&](const Axes& m){Axes c=plain(m);c.x=c.x*limb;c.z=c.z*limb;return as(c);};
-  joint(ArmL+i,ClavicleL+i,as(about(about(turn[Chest],2,s.arm[i]),0,-o*s.wide[i])),wide);drawn[ArmL+i]=thick(turn[ArmL+i]);
-  joint(ForeL+i,ArmL+i,as(about(about(plain(turn[ArmL+i]),1,o*s.cross[i]),2,s.bend[i])));drawn[ForeL+i]=thick(turn[ForeL+i]);
+  joint(ArmL+i,ClavicleL+i,as(upper),wide);drawn[ArmL+i]=thick(turn[ArmL+i]);
+  joint(ForeL+i,ArmL+i,as(give(LowerL+i,about(about(upper,1,turn_),2,s.bend[i]))));drawn[ForeL+i]=thick(turn[ForeL+i]);
   const Axes h=about(plain(turn[ForeL+i]),1,o*s.palm[i]);joint(HandL+i,ForeL+i,as(about(h,0,o*s.wrist[i])));
   joint(FingersL+i,HandL+i,as(about(plain(turn[HandL+i]),0,o*s.curl[i])));
-  joint(ThighL+i,Pelvis,about(about(about(root,2,s.thigh[i]),0,-o*s.splay[i]),1,-o*s.out[i]),wide);
-  joint(ShinL+i,ThighL+i,about(turn[ThighL+i],2,-s.knee[i]));joint(FootL+i,ShinL+i,about(turn[ShinL+i],2,s.foot[i]));joint(ToeL+i,FootL+i,about(turn[FootL+i],2,s.toe[i]));
+  joint(ThighL+i,Pelvis,give(LegL+i,about(about(about(root,2,s.thigh[i]),0,-o*s.splay[i]),1,-o*s.out[i])),wide);
+  joint(ShinL+i,ThighL+i,give(CalfL+i,about(turn[ThighL+i],2,-s.knee[i])));joint(FootL+i,ShinL+i,about(turn[ShinL+i],2,s.foot[i]));joint(ToeL+i,FootL+i,about(turn[FootL+i],2,s.toe[i]));
   for(int j=0;j<2;j++){auto& m=drawn[(j?ShinL:ThighL)+i];m.x=m.x*limb;m.z=m.z*limb;}
  }
  constexpr U trunk[]={Pelvis,Waist,Chest,ClavicleL,ClavicleR};for(U b:trunk){auto& m=drawn[b];m.x=m.x*deep;m.z=m.z*wide;}
+}
+static void solve(const Seen& q,Entry& e,V eye){
+ const auto& s=q.stance;const auto& R=rest[q.look.woman>.5f];V at[bones];Axes turn[bones],drawn[bones];place(q,eye,at,turn,drawn);
  for(U b=0;b<bones;b++){auto& m=drawn[b];V o=at[b]-m.turn(R[b]);float* p=e.joint+b*12;for(int i=0;i<3;i++){p[i*4]=(&m.x.x)[i];p[i*4+1]=(&m.y.x)[i];p[i*4+2]=(&m.z.x)[i];p[i*4+3]=(&o.x)[i];}}
  memcpy(e.colour,q.look.colour,sizeof e.colour);e.shape[0]=q.look.girth;e.shape[1]=q.look.belly;e.shape[2]=q.look.woman;e.shape[3]=q.open;e.word[0]=q.look.wear;e.word[1]=q.look.seed;e.word[2]=q.look.text;e.word[3]=0;
+ e.face[0]=s.mouth;e.face[1]=clamp(s.smile+q.look.cheer*(1-mn(1,ab(s.smile)*1.3f+s.mouth)),-1,1);e.face[2]=s.brow;e.face[3]=s.slant;e.mood[0]=s.gaze;e.mood[1]=s.above;e.mood[2]=q.look.nose;e.mood[3]=q.look.jaw;
 }
 // ---- Legs that reach the ground ------------------------------------------------
 constexpr float hipHigh=.915f,thighLong=.425f,shinLong=.410f,ankleHigh=.080f,stretch=.8335f;
@@ -132,7 +164,7 @@ static Step stepAt(float t,float pace){
 }
 // How much further on in the step after going `move` metres.
 static float stride(float move,float pace,float tall=1){return move/tall*perMetre(pace/tall);}
-static Stance walk(float phase,float pace,float style,U seed=1,bool woman=false){
+static Stance walk(float phase,float pace,float style,U seed=1,bool woman=false,float heavy=0){
  Stance s;pace=mx(.3f,pace);const float run=running(pace),turn=phase/6.2831853f,own=(seed>>5&7)/7.f,other=(seed>>9&7)/7.f;Step feet[2]={stepAt(turn,pace),stepAt(turn+.5f,pace)};
  // The hips ride as high as both legs allow, and no higher.
  float top=(.9130f-.0025f*own)*(1-run)+(.868f-.030f*cosf(2*phase-(.40f)*6.2831853f))*run;
@@ -142,7 +174,14 @@ static Stance walk(float phase,float pace,float style,U seed=1,bool woman=false)
  s.hips=(.10f+(woman?.03f:0))*right*full*(1+.6f*run);s.sway=-(woman?.060f:.040f)*bear*full*(1-.3f*run);s.shift=(woman?.020f:.016f)*bear*(1-.6f*run);
  for(int i=0;i<2;i++){const float o=i?1.f:-1.f,t=phase+i*3.14159265f,c=cosf(t+.12f),late=cosf(t-.35f);s.splay[i]=((woman?.044f:.058f)-.088f-.02f*run-o*s.shift)/.82f;s.out[i]=(.07f+.13f*other)*(1-run*.7f);
   const float A=((.22f+.13f*own)*style*full)*(1-run)+(.50f+.045f*mn(6,pace))*run;s.arm[i]=(.03f-.10f*run)-A*c;s.bend[i]=(.20f+.10f*other+.22f*full*mx(0,-late))*(1-run)+(1.62f-.28f*late)*run;s.wide[i]=.088f+.03f*other+.07f*run;s.cross[i]=.12f+.34f*run-.16f*c*run;s.palm[i]=.15f*(1-run);s.curl[i]=.35f+.65f*run;s.shrug[i]=.05f*run;}
- s.twist=-.05f*right*full*(1+1.2f*run);s.lean=.015f+.03f*full*own+.155f*run;s.nod=.02f+.015f*cosf(2*phase)+.05f*(own-.5f)-.04f*run;return s;
+ s.twist=-(.09f+.03f*style)*right*full*(1+.9f*run);s.lean=.015f+.03f*full*own+.175f*run;s.nod=.02f+.030f*cosf(2*phase+.6f)+.05f*(own-.5f)-.06f*run;s.cock=.035f*bear*full;
+ const float calm=full*(1-run);const U kind=heavy>.10f?4:(seed>>13)%6;
+ if(kind==1){s.lean-=.075f*calm;s.nod-=.07f*calm;for(int i=0;i<2;i++){s.arm[i]*=1+.45f*calm;s.wide[i]+=.09f*calm;}s.twist*=1+.6f*calm;}                    // chest out
+ else if(kind==2){s.lean+=.10f*calm;s.nod+=.12f*calm;for(int i=0;i<2;i++){s.arm[i]=s.arm[i]*(1-.55f*calm)+.10f*calm;s.shrug[i]+=.10f*calm;}}              // the weight of the world
+ else if(kind==3){for(int i=0;i<2;i++){s.arm[i]*=1+.30f*calm;s.bend[i]+=.35f*calm;s.shrug[i]+=.06f*calm*mx(0,cosf(2*phase));}s.nod-=.05f*calm*cosf(2*phase);s.cock*=1+1.6f*calm;} // a spring in the step
+ else if(kind==4){const float h=mn(1,.4f+heavy*3.f);s.sway-=.075f*bear*calm*h;s.cock+=.06f*bear*calm*h;for(int i=0;i<2;i++){s.wide[i]+=(.12f+.12f*h)*calm;s.arm[i]*=1-.25f*calm;}s.lean-=.05f*calm*h;} // a roll from side to side
+ else if(kind==5){for(int i=0;i<2;i++)s.bend[i]+=.85f*calm;s.lean+=.045f*calm;s.twist*=1+.5f*calm;}                                                         // places to be
+ return s;
 }
 // Weight on one leg, the other knee soft; then, after a while, the other way about.
 static Stance stand(float t,U seed){
@@ -150,13 +189,13 @@ static Stance stand(float t,U seed){
  s.shift=.026f*side;s.sway=-.032f*side;const float top=.9115f;
  for(int i=0;i<2;i++){const float o=i?1.f:-1.f,free=i?1-hip:hip;leg(s,i,(i?.015f:-.01f)+free*(.045f+.02f*(seed>>7&3)),ankleHigh,top-.006f*free,0);s.splay[i]=(base+.03f*free-.088f-o*s.shift)/.82f;s.out[i]=.14f+.16f*free;
   s.arm[i]=.02f+.012f*sinf(t*.9f+seed+i*2)+.03f*free;s.bend[i]=.20f+.05f*free;s.wide[i]=.092f+.02f*free;s.cross[i]=.18f;s.palm[i]=.35f;s.curl[i]=.32f;s.shrug[i]=.010f*b;}
- s.sink=hipHigh-top;s.lean=.006f*b+.01f;const float g=t*.23f+seed%31,glance=sinf(g)+.45f*sinf(g*2.7f+1);s.yaw=.42f*ramp(.25f,.95f,ab(glance))*(glance<0?-1:1);s.twist=s.yaw*.18f;s.nod=.05f+.05f*sinf(t*.37f+seed%7);s.cock=.03f*side;return s;
+ s.sink=hipHigh-top;s.lean=.006f*b+.01f;const float g=t*.23f+seed%31,glance=sinf(g)+.45f*sinf(g*2.7f+1);s.yaw=.42f*ramp(.25f,.95f,ab(glance))*(glance<0?-1:1);s.gaze=.9f*ramp(.10f,.60f,ab(glance))*(glance<0?-1:1);s.twist=s.yaw*.18f;s.nod=.05f+.05f*sinf(t*.37f+seed%7);s.cock=.03f*side;return s;
 }
 static Stance sit(float t,U seed,float seat=.46f){
  Stance s;const float hip=seat+.100f,b=sinf(t*1.45f+seed%17);const U way=(seed>>3)%4;s.sink=hipHigh-hip;
  for(int i=0;i<2;i++){float x=.40f+.03f*((seed>>(5+i))&3);if(way==1)x+=i?.14f:.0f;if(way==2)x-=.06f;x=mn(x,__builtin_sqrtf(mx(.01f,stretch*stretch-(hip-ankleHigh)*(hip-ankleHigh))));leg(s,i,x,ankleHigh,hip,0);s.splay[i]=way==3?.02f:.05f+.05f*((seed>>(9+i))&1);s.out[i]=.10f;
   reach(s,i,{.235f+.05f*((seed>>(11+i))&1),1.055f,way==2&&i?.03f:.125f},.35f,1.25f,.35f);s.shrug[i]=.010f*b;}
- s.lean=(seed>>13&1?-.10f:.06f)+.006f*b;const float g=t*.21f+seed%29,glance=sinf(g)+.4f*sinf(g*2.3f+2);s.yaw=.5f*ramp(.3f,.95f,ab(glance))*(glance<0?-1:1);s.nod=.08f+.04f*sinf(t*.3f+seed%5);return s;
+ s.lean=(seed>>13&1?-.10f:.06f)+.006f*b;const float g=t*.21f+seed%29,glance=sinf(g)+.4f*sinf(g*2.3f+2);s.yaw=.5f*ramp(.3f,.95f,ab(glance))*(glance<0?-1:1);s.gaze=.9f*ramp(.12f,.60f,ab(glance))*(glance<0?-1:1);s.nod=.08f+.04f*sinf(t*.3f+seed%5);return s;
 }
 // What anyone does with their hands while they wait.
 static void idle(Stance& s,U seed,float t,bool full){
@@ -171,17 +210,18 @@ static void idle(Stance& s,U seed,float t,bool full){
 enum Job:U {Civilian,Worker,Smartly,Police,Fire,Medic,Trader,Barista,Chef,Farmer,Docker,Postie,Shop,Nurse,Jogger,Child,Sailor,Steward,Officer,Engineer,Guest,Singer,Railway,Santa_,Lifeguard,Guard,jobs};
 enum Words:U {NoWords,PoliceWords,FireWords,MedicWords,SecurityWords,RailWords};
 static Look dress(U seed,U job){
- static const U skins[]={0xe6b698,0x7d4c33,0xd29d7c,0x54362a,0xb88058,0xd6aa8c,0xe9bfa6,0x99623f,0xdfa98a,0x68412c,0xecc6b0},hairs[]={0x241b17,0x161413,0x3a2819,0x463026,0x2f231d,0x86694a,0x5f3f2c,0x221c19,0xa08c66,0x8f8b84,0x100f0f,0x47331f};
- // Britain mostly wears navy, black, grey, green and tan, with something brighter here and there.
- static const U tops[]={0x26303f,0x1d2026,0x3c4148,0x46503f,0x5a4a3c,0x6f7276,0x1f2c44,0x2f3b36,0x7d6f5c,0x8c8e8c,0x34465a,0x5c2a30,0x9a8a72,0x25272b,0x4c5c66,0x6b3a34,0x2f5552,0xa9a59a,0xb5862f,0x7e3b3b},knits[]={0x2a3444,0x6d6a64,0xb9ae9a,0x5a2f33,0x3a4a3c,0x86796a,0x8a5a3a,0x31343a,0x4f6474,0xc8c0b0},shirts[]={0xe8eaea,0xc7d4e0,0xb7c2b2,0xd9cdb8,0x2f3844,0x8ea6bd,0xcfaea8,0x1c2127,0xdad6cc,0x56707c},
-  bottoms[]={0x23262d,0x2c313c,0x4b4a48,0x5f574a,0x1c1e22,0x8a7e6a,0x39404a,0x3e3a34},denims[]={0x343c4a,0x47525f,0x23272f,0x66717c,0x26282c,0x3b4452},accents[]={0x6b4a33,0x7b2f38,0x23555a,0xb8a88c,0x2b4a6b,0x3a3a3c,0x4d5a3c,0x5d4464,0x23262d,0x9a7b3a},shoes[]={0x1a1a1c,0x33261d,0xd2d0ca,0x202328,0x4a3222,0x8c8a86},eyes[]={0x4a6f88,0x5a6a48,0x3a281c,0x4c3422,0x6d8794,0x2e2018};
+ static const U skins[]={0xf2bd97,0x8a5232,0xdfa076,0x5e3a28,0xc48a5a,0xe8b28c,0xf4c8a8,0xa86a3e,0xeaa880,0x70452c,0xf6cfb4},hairs[]={0x2c1e18,0x171416,0x4a2d1a,0x5e3a22,0xb8562a,0xd8ac58,0x7a4c2a,0x241c1a,0xe0c078,0x9a9690,0x100f12,0x8a3c1e};
+ // Plain strong colours: half of them dark enough for a British winter.
+ static const U tops[]={0x27375c,0xc4442f,0x23262d,0x2f7f56,0x8c4a28,0x7d848c,0x2c62a8,0x3a4148,0xdc9a2a,0x6b4696,0x2a8f96,0x9c2c3c,0xe2d2b0,0x30333a,0x5b9ccc,0xb23a5c,0x4f6430,0xd2693a,0x34508a,0xd6849c},knits[]={0x2a4878,0x9a948a,0xe0cfa8,0x9a2f3a,0x3a7a50,0xc88a34,0xb0552e,0x3a3f48,0x5a90b0,0xe6ded0},shirts[]={0xf0f2f2,0xbcd6ee,0xbcd8b4,0xf0dcb0,0x2f4468,0x7aaad8,0xeab4b0,0x20242c,0xe8e4da,0x4f86a0},
+  bottoms[]={0x262a34,0x36405a,0x5c5e62,0x8a7450,0x1e2128,0xb89c70,0x46525e,0x57483c},denims[]={0x34508a,0x4a6fa8,0x25304c,0x7c9cc8,0x2a2d36,0x3c5c94},accents[]={0x9a5a30,0xb03040,0x2a7a80,0xe0c890,0x3470b0,0x3a3c42,0x5c7a3a,0x7a4c9a,0x262a34,0xd8a030},shoes[]={0x1c1c20,0x5a3820,0xe6e6e2,0x23262e,0x7a4a26,0xc83c34},eyes[]={0x3a88c4,0x58a052,0x6e3e1c,0x8a5a24,0x5aa4c0,0x4a2a16};
  const U h=seed*2654435761u,q=h^(h>>13)*0x9e37u,z=Phys::mix(seed^0x51ed27u);auto of=[&](const U* a,int n,int k){return a[((q>>k)^(h>>(k/2+3)))%U(n)];};auto roll=[&](int k,U n){return (z>>k&255u)%n;};
- Look l;l.seed=seed;bool woman=(q>>4)&1;if(job==Fire||job==Docker||job==Worker)woman=roll(3,8)==0;l.woman=woman?1.f:0.f;l.tall=(woman?.935f:1.012f)+.085f*(((q>>9)&255)/255.f-.5f);const float full=((q>>17)&255)/255.f;l.girth=.955f+.20f*powf(full,2.4f);l.belly=mx(0,l.girth-1.02f)*.42f;
- auto& c=l.colour;c[Skin]=of(skins,11,5);const bool dark=c[Skin]==0x54362a||c[Skin]==0x68412c||c[Skin]==0x7d4c33;c[Hair]=dark?hairs[(q>>7)%2*10]:of(hairs,12,8);c[Top]=of(tops,20,11);c[Bottom]=of(bottoms,8,14);c[Shoe]=of(shoes,6,19);c[Trim]=of(accents,10,16);c[White]=0xe4e2dc;c[Eye]=dark?eyes[5]:eyes[(q>>21)%6];c[Under]=of(shirts,10,13);c[Prop]=0x17191d;c[Sole]=c[Shoe]==0xd2d0ca||roll(5,3)==0?0xd6d4ce:0x1c1c1e;c[Hat]=of(accents,10,18);c[Screen]=0x86b4dc;
- const int age=(q>>23)%9;if(age==0){c[Hair]=0xb9b7b2;l.wear|=Grey;}else if(age==1){c[Hair]=0x77736e;l.wear|=Grey;}
- uint64_t kit=bit(Hands)|bit(Eyes)|bit(Piece((woman?HeadD:HeadA)+(l.wear&Grey&&!woman?2:roll(9,3))));
- const Piece his[]={Crop,Side,Crop,Side,Curls,Quiff,Buzz,Crop},hers[]={Long,Bun,PonyTail,Wavy,Bob,Long,Wavy,PonyTail};Piece locks=woman?hers[(q>>26)&7]:his[(q>>26)&7];if(!woman&&(l.wear&Grey)&&roll(1,2))locks=Receding;if(!woman&&roll(12,14)==0)locks=pieces;if(dark)locks=woman?(roll(2,2)?Curls:Bun):(roll(2,3)?Buzz:Curls);
- if(!woman){if((q>>12)%5==0)kit|=bit(Beard);else if((q>>12)%3==0)l.wear|=Stubble;}else if(roll(14,3))l.wear|=Makeup;
+ Look l;l.seed=seed;bool woman=(q>>4)&1;if(job==Fire||job==Docker||job==Worker)woman=roll(3,8)==0;l.woman=woman?1.f:0.f;l.tall=(woman?.905f:.980f)+.105f*(((q>>9)&255)/255.f-.5f);const float full=((q>>17)&255)/255.f;l.girth=.90f+.50f*powf(full,1.9f);l.belly=mx(0,l.girth-1.f)*(woman?.24f:.62f);
+ const float own[]={roll(18,256)/255.f,roll(20,256)/255.f,roll(21,256)/255.f,roll(22,256)/255.f};l.high=.95f+.12f*own[0];l.across=.93f+.13f*own[1]+.10f*(l.girth-1);l.nose=woman?-.20f+.45f*own[2]:-.18f+.85f*own[2]*own[2];l.jaw=(woman?-.12f:-.08f)+.18f*own[3]+.35f*mx(0,l.girth-1);l.cheer=-.22f+.75f*roll(23,256)/255.f;l.heavy=.04f+.22f*own[0]*own[2]+(woman?0:.05f);
+ auto& c=l.colour;c[Skin]=of(skins,11,5);const bool dark=c[Skin]==0x8a5232||c[Skin]==0x5e3a28||c[Skin]==0x70452c||c[Skin]==0xa86a3e;c[Hair]=dark?hairs[(const B[]){1,10,0}[(q>>7)%3]]:of(hairs,12,8);c[Top]=of(tops,20,11);c[Bottom]=of(bottoms,8,14);c[Shoe]=of(shoes,6,19);c[Trim]=of(accents,10,16);c[White]=0xe4e2dc;c[Eye]=dark?eyes[(q>>21)%3?5:2]:eyes[(q>>21)%6];c[Under]=of(shirts,10,13);c[Prop]=0x17191d;c[Sole]=c[Shoe]==0xd2d0ca||roll(5,3)==0?0xd6d4ce:0x1c1c1e;c[Hat]=of(accents,10,18);c[Screen]=0x86b4dc;c[Brow]=c[Hair];
+ const int age=(q>>23)%9;if(age==0){c[Hair]=0xdedcd8;l.wear|=Grey;}else if(age==1){c[Hair]=0x8e8c8a;l.wear|=Grey;}
+ Kit kit=bit(Hands)|bit(Eyes)|bit(Piece((woman?HeadD:HeadA)+(l.wear&Grey&&!woman?2:roll(9,3))));
+ c[Brow]=c[Hair];const Piece his[]={Crop,Side,Quiff,Side,Curls,Quiff,Buzz,Crop},hers[]={Long,Bun,PonyTail,Wavy,Bob,Long,Wavy,PonyTail};Piece locks=woman?hers[(q>>26)&7]:his[(q>>26)&7];if(!woman&&(l.wear&Grey)&&roll(1,2))locks=Receding;if(!woman&&roll(12,9)==0)locks=pieces;else if(!woman&&!(l.wear&Grey)&&roll(12,40)==1){locks=Mohawk;c[Hair]=(const U[]){0x38b04a,0xd0365c,0x3a78d8,0xe08a28}[roll(3,4)];}else if(dark)locks=woman?(const Piece[]){Afro,Bun,Curls,PonyTail}[roll(2,4)]:(const Piece[]){Buzz,Curls,Afro,Buzz}[roll(2,4)];
+ if(!woman){if((q>>12)%5==0)kit|=bit(Beard);else if((q>>12)%5==1)kit|=bit(Moustache);else if((q>>12)%3==0)l.wear|=Stubble;}else if(roll(14,3))l.wear|=Makeup;
  if((q>>15)%7==0||(age<2&&(q>>15)&1))kit|=bit(Specs);
  Piece top=Jumper,legs=roll(6,5)<3?Jeans:Trousers,feet=roll(7,5)<3?Trainers:roll(8,2)?Smart:Boots,hat=pieces;bool sleeves=true;
  auto outfit=[&]{ // everyday clothes
@@ -197,10 +237,10 @@ static Look dress(U seed,U job){
    if(woman&&job!=Child&&roll(13,6)==0){if(roll(10,2)&&(top==Jumper||top==Shirt||top==Jacket)){legs=Skirt;}else if(top==Tee||top==Shirt||top==Jumper){top=Dress;sleeves=false;l.wear&=~(Knit|Stripes|Check);c[Top]=of(accents,10,11);}if(legs==Skirt||top==Dress)feet=roll(8,2)?Smart:Trainers;}
    if(job==Guest){static const U holiday[]={0xe4e0d6,0x4c8fa8,0xb98237,0xb05560,0x5f8a68,0xd0b468,0x6a6498,0xb8704a,0x2f5f82,0xb6a584,0x8f4668,0x3f7a72};top=roll(4,3)==0?Shirt:Tee;sleeves=top==Shirt;l.wear&=~(Nylon|Wool|Knit|Leather);c[Top]=holiday[(q>>5)%12];if((q>>10)%3==0)legs=Shorts;if(woman&&roll(10,4)==0){top=Dress;sleeves=false;}if((q>>18)%5==0){hat=SunHat;c[Hat]=0xc9b68c;}}
    if(job==Civilian){const U on=(q>>18)%12;if(on==0){hat=Beanie;c[Hat]=(const U[]){0x23262b,0x3a4a5c,0x6b2f33,0x6f7274,0x8a7440,0x2f4a3c}[roll(17,6)];}else if(on==1){hat=Cap;}else if(on==2&&top==Hoodie)hat=HoodUp;if(woman?roll(15,5)<2:false)kit|=bit(Bag);else if(roll(15,6)==0)kit|=bit(Rucksack);else if(roll(16,9)==0)kit|=bit(Shopping);}
-   if(job==Jogger){static const U neon[]={0xc23a30,0x2a7fa8,0xb8cc3a,0xd07426,0x24272d};top=(q>>2)&1?Jacket:Tee;sleeves=top==Jacket;c[Top]=neon[(q>>5)%5];c[Bottom]=0x15181d;legs=(q>>3)&1?Shorts:Jeans;l.wear=(l.wear&(Stubble|Makeup|Grey))|Nylon;feet=Trainers;c[Shoe]=0xd9d8d4;c[Sole]=0xe2e1dc;l.girth=.955f;l.belly=0;kit&=~bit(Bag);}
-   if(job==Child){static const U bright[]={0xb8463a,0x3a7aa8,0xc89a3a,0x4f8a52,0x74528f,0xc06f8a,0x2a3a5a};c[Top]=bright[(q>>5)%7];l.tall=.62f+.16f*((q>>9)&7)/7;l.head=1.24f;l.girth=.97f;l.belly=0;l.wear&=~(Stubble|Makeup|Leather|Grey);if(top==Blazer||top==Coat||top==Dress)top=Hoodie;sleeves=top!=Tee;feet=Trainers;kit&=~(bit(Beard)|bit(Bag)|bit(HeadA)|bit(HeadB)|bit(HeadC));kit|=bit(woman?HeadE:HeadF);kit&=~(woman?bit(HeadD)|bit(HeadF):bit(HeadD)|bit(HeadE));if(age<2)c[Hair]=0x3a2819;if(locks==Receding||locks==pieces)locks=Crop;hat=(q>>18)%6==0?Beanie:pieces;}
+   if(job==Jogger){static const U neon[]={0xc23a30,0x2a7fa8,0xb8cc3a,0xd07426,0x24272d};top=(q>>2)&1?Jacket:Tee;sleeves=top==Jacket;c[Top]=neon[(q>>5)%5];c[Bottom]=0x15181d;legs=(q>>3)&1?Shorts:Jeans;l.wear=(l.wear&(Stubble|Makeup|Grey))|Nylon;feet=Trainers;c[Shoe]=0xd9d8d4;c[Sole]=0xe2e1dc;l.girth=.93f;l.belly=0;l.jaw=0;kit&=~bit(Bag);}
+   if(job==Child){static const U bright[]={0xb8463a,0x3a7aa8,0xc89a3a,0x4f8a52,0x74528f,0xc06f8a,0x2a3a5a};c[Top]=bright[(q>>5)%7];l.tall=.62f+.16f*((q>>9)&7)/7;l.head=1.13f;l.girth=.97f;l.belly=0;l.nose=-.30f;l.jaw=-.02f;l.cheer=.45f;c[Brow]=c[Hair];l.wear&=~(Stubble|Makeup|Leather|Grey);if(top==Blazer||top==Coat||top==Dress)top=Hoodie;sleeves=top!=Tee;feet=Trainers;kit&=~(bit(Beard)|bit(Moustache)|bit(Bag)|bit(HeadA)|bit(HeadB)|bit(HeadC));kit|=bit(woman?HeadE:HeadF);kit&=~(woman?bit(HeadD)|bit(HeadF):bit(HeadD)|bit(HeadE));if(age<2)c[Hair]=c[Brow]=0x5e3a22;if(locks==Receding||locks==pieces)locks=Crop;hat=(q>>18)%6==0?Beanie:pieces;}
   }break;
-  case Smartly:top=roll(4,4)==0&&!woman?Coat:Blazer;l.wear|=Wool;if(!woman||(q&1))kit|=top==Blazer?bit(Tie):0;c[Top]=(const U[]){0x1d2331,0x26282d,0x2c3342,0x18191d,0x3a3a40}[(q>>5)%5];c[Bottom]=c[Top];c[Under]=(const U[]){0xe6e8e8,0xc7d5e2,0xe6e8e8,0xdccfd0}[(q>>3)&3];c[Shoe]=0x161415;c[Sole]=0x111112;legs=woman&&(q>>10)%2?Skirt:Trousers;feet=Smart;if((q>>13)%3==0)kit|=bit(Bag);break;
+  case Smartly:top=roll(4,4)==0&&!woman?Coat:Blazer;l.wear|=Wool;if(!woman||(q&1))kit|=top==Blazer?bit(Tie):0;c[Top]=(const U[]){0x1d2331,0x30343c,0x2f4068,0x1b1c22,0x5a6070}[(q>>5)%5];c[Bottom]=c[Top];c[Under]=(const U[]){0xe6e8e8,0xc7d5e2,0xe6e8e8,0xdccfd0}[(q>>3)&3];c[Shoe]=0x161415;c[Sole]=0x111112;legs=woman&&(q>>10)%2?Skirt:Trousers;feet=Smart;if((q>>13)%3==0)kit|=bit(Bag);break;
   case Worker:case Docker:top=job==Docker?Jacket:roll(4,2)?Hoodie:Jumper;c[Top]=job==Docker?0x232c3e:0x34393f;c[Bottom]=job==Docker?0x232a38:0x32363b;legs=Trousers;l.wear|=Tape|Cargo;kit|=bit(HiVis);c[Under]=job==Docker?0xe65a22:(q>>3)%3?0xc6e02e:0xe8662a;hat=HardHat;c[Hat]=(const U[]){0xe0ac24,0xe6e5e0,0xd05a24,0x2a5f9c}[(q>>7)&3];c[Shoe]=0x6b4c2c;feet=Boots;c[Sole]=0x1c1a18;break;
   case Police:top=Shirt;c[Top]=0x12161f;c[Bottom]=0x12151c;legs=Trousers;l.wear|=Patches|Cargo;kit|=bit((q>>3)&1?HiVis:StabVest);if((q>>3)&1){l.wear|=Tape;c[Under]=0xc6e02e;}else c[Under]=0x12151c;l.text=PoliceWords;feet=Boots;c[Shoe]=0x121213;c[Sole]=0x101010;c[Trim]=0xc4c8cc;hat=woman?Peaked:(q>>7)%3?Peaked:Helmet;c[Hat]=0x10151f;break;
   case Guard:top=Jacket;l.wear|=Nylon|Badge;c[Top]=0x141a28;c[Bottom]=0x161a22;legs=Trousers;l.text=SecurityWords;hat=Peaked;c[Hat]=0x161c2c;c[Trim]=0xb9bdc2;feet=Boots;c[Shoe]=0x121213;break;
@@ -224,23 +264,30 @@ static Look dress(U seed,U job){
  // Trousers go with denim or cloth; short sleeves need arms, and a dress needs legs.
  if(legs==Jeans&&job!=Farmer&&job!=Jogger){c[Bottom]=of(denims,6,14);l.wear|=Denim;}
  kit|=bit(top)|bit(feet);if(top==Dress)kit|=bit(BareLegs);else kit|=bit(legs);if(!sleeves)kit|=bit(BareArms);
- if(hat<pieces){kit|=bit(hat);if(locks==Curls||locks==Quiff||locks==Side)locks=woman?Bun:Crop;if(hat==HoodUp||hat==FireHelmet||hat==ChefHat||hat==Helmet)locks=woman&&hat!=HoodUp?Bun:Buzz;else if(hat==Beanie&&(locks==Bun||locks==Bob))locks=Long;}
+ if(hat<pieces){kit|=bit(hat);if(hat==Beanie||hat==Cap||hat==SunHat||hat==ChefHat)l.wear|=SoftHat;if(locks==Curls||locks==Quiff||locks==Side||locks==Afro||locks==Mohawk)locks=woman?Bun:Crop;if(hat==HoodUp||hat==FireHelmet||hat==ChefHat||hat==Helmet)locks=woman&&hat!=HoodUp?Bun:Buzz;else if(hat==Beanie&&(locks==Bun||locks==Bob))locks=Long;}
  if(locks<pieces)kit|=bit(locks);l.kit=kit;return l;
 }
 // ---- Drawing -----------------------------------------------------------------
 constexpr char figureVS[]=R"GLSL(
-struct Person {vec4 joint[72];uint colour[16];vec4 shape;uvec4 word;};
+struct Person {vec4 joint[72];uint colour[16];vec4 shape;uvec4 word;vec4 face,mood;};
 layout(std430,binding=6) readonly buffer Crowd {Person people[];};
 layout(std430,binding=7) readonly buffer Roll {uint roll[];};
 layout(location=0) in vec3 xyz;layout(location=1) in vec2 folded;layout(location=2) in uint code;layout(location=3) in vec4 extra;
 layout(location=60) uniform float start;
 #ifndef SUN_PASS
-out vec3 pos,nrm,q,rn,flow;flat out uint slot,wear,grain,text;flat out vec3 dye,second,hairs;flat out float open;flat out float woman;out vec3 vary;
+out vec3 pos,nrm,q,rn,flow;flat out uint slot,wear,grain,text;flat out vec3 dye,second,hairs;flat out float open;flat out float woman;flat out vec4 face,mood;out vec3 vary;
 #endif
 void main(){
  uint who=roll[uint(start)+uint(gl_InstanceID)];uvec3 b=uvec3(code&255u,(code>>8)&255u,(code>>16)&255u)*3u;uint s=code>>24;vec3 p=xyz/16000.;
  vec3 n=vec3(folded.x,1.-abs(folded.x)-abs(folded.y),folded.y);if(n.y<0.)n.xz=(1.-abs(n.zx))*vec2(n.x<0.?-1.:1.,n.z<0.?-1.:1.);n=normalize(n);
  vec3 at0=p;float belly=people[who].shape.y;if(belly>0.)p.x+=belly*exp(-pow((p.y-1.06)/.13,2.))*smoothstep(-.02,.09,p.x)*.55*(1.-smoothstep(.17,.21,abs(p.z)));
+ // Faces: noses and jaws of every size, a mouth that opens, brows that move.
+ if(p.y>1.49&&p.x>-.03&&(s<2u||s==13u)){vec4 f=people[who].face,g=people[who].mood;float side=abs(p.z);
+  if(s==0u){vec3 c=p-vec3(.102,1.655,0.);p+=c*vec3(1.,.8,1.)*g.z*exp(-dot(c,c)/.0019);}
+  p.z*=1.+g.w*smoothstep(1.665,1.570,p.y)*(s==13u?0.:1.);
+  if(s==13u)p.y+=f.z*.024-f.w*(side-.045)*.62;
+  else{float low=smoothstep(1.594,1.556,p.y)*smoothstep(.030,.066,p.x)*smoothstep(1.492,1.510,p.y);p.y-=f.x*.036*low;p.x-=f.x*.007*low;
+   float cheek=exp(-(pow((side-.070)/.030,2.)+pow((p.y-1.625)/.026,2.)))*smoothstep(.02,.07,p.x);p+=vec3(.007,.005,0.)*max(0.,f.y)*cheek;}}
  vec2 w=extra.xy;float w0=1.-w.x-w.y;
  mat3x4 m=mat3x4(people[who].joint[b.x],people[who].joint[b.x+1u],people[who].joint[b.x+2u])*w0;
  if(w.x>0.)m+=mat3x4(people[who].joint[b.y],people[who].joint[b.y+1u],people[who].joint[b.y+2u])*w.x;
@@ -250,7 +297,7 @@ void main(){
  gl_Position=casterSpace(at+eye);
 #else
  bvec3 onArm=bvec3(b.x>=15u&&b.x<33u,b.y>=15u&&b.y<33u,b.z>=15u&&b.z<33u);
- pos=at;q=at0;rn=n;nrm=vec4(n,0.)*m;vec3 t=vec3(0.,-1.,0.);t-=n*dot(t,n);flow=vec4(t,0.)*m;slot=s;wear=people[who].word.x;grain=people[who].word.y;text=people[who].word.z;open=people[who].shape.w;woman=people[who].shape.z;
+ pos=at;q=at0;rn=n;nrm=vec4(n,0.)*m;vec3 t=vec3(0.,-1.,0.);t-=n*dot(t,n);flow=vec4(t,0.)*m;slot=s;wear=people[who].word.x;grain=people[who].word.y;text=people[who].word.z;open=people[who].shape.w;woman=people[who].shape.z;face=people[who].face;mood=people[who].mood;
  vary=vec3(extra.z,extra.w,(onArm.x?w0:0.)+(onArm.y?w.x:0.)+(onArm.z?w.y:0.));
  dye=linearPaint(rgb(people[who].colour[s]));second=linearPaint(rgb(people[who].colour[8]));hairs=linearPaint(rgb(people[who].colour[1]));
  gl_Position=camera(at+eye);
@@ -258,7 +305,7 @@ void main(){
 }
 )GLSL";
 constexpr char figureFS[]=R"GLSL(
-in vec3 pos,nrm,q,rn,flow;flat in uint slot,wear,grain,text;flat in vec3 dye,second,hairs;flat in float open;flat in float woman;in vec3 vary;
+in vec3 pos,nrm,q,rn,flow;flat in uint slot,wear,grain,text;flat in vec3 dye,second,hairs;flat in float open;flat in float woman;flat in vec4 face,mood;in vec3 vary;
 layout(location=0) out vec4 result;
 float cell3(vec3 p){p=fract(p*vec3(.1031,.11369,.13787));p+=dot(p,p.yzx+19.19);return fract((p.x+p.y)*p.z);}
 float n3(vec3 x){vec3 i=floor(x),f=fract(x);f=f*f*(3.-2.*f);
@@ -272,88 +319,84 @@ const uint said[60]=uint[60](0u,0u,0u,0u,0u,0u,0u,0u,0u,0u, 12u,11u,8u,7u,3u,4u,
 const float long_[6]=float[6](1.,6.,4.,9.,8.,4.);
 float write(vec2 p){if(p.x<0.||p.x>=1.||p.y<0.||p.y>=1.)return 0.;float n=long_[min(text,5u)],x=p.x*n;uint c=said[text*10u+uint(x)];vec2 g=vec2(fract(x)*6.2-.6,p.y*5.);if(g.x<0.||g.x>=5.)return 0.;uint k=uint(g.y)*5u+(4u-uint(g.x));return float((letters[c]>>k)&1u);}
 void main(){
- vec3 n=normalize(nrm),v=normalize(-pos);float d=length(pos);if(!gl_FrontFacing&&dot(n,v)<0.)n=-n;vec3 face=n;
- vec3 a=dye;float rough=.86,sheen=0.,shine=0.,glow=0.,through=0.,ao=vary.x*vary.x,tone=vary.y,sleeve=vary.z,wet=0.;
- float side=abs(q.z),s0=float(grain%89u);bool front=q.x>.0;vec2 fz=vec2(side,q.y);float fine=1.-smoothstep(5.,16.,d);
+ vec3 n=normalize(nrm),v=normalize(-pos);float d=length(pos);if(!gl_FrontFacing&&dot(n,v)<0.)n=-n;vec3 flat_=n;
+ vec3 a=dye;float rough=.80,sheen=0.,shine=0.,glow=0.,through=0.,ao=vary.x,tone=vary.y,sleeve=vary.z,wet=0.;
+ float side=abs(q.z),s0=float(grain%89u);bool front=q.x>.0;vec2 fz=vec2(side,q.y);float px=max(.0004,length(vec2(length(dFdx(q)),length(dFdy(q))))*.6);
  // How far down the sleeve, or up the body.
  float along=side>.17&&sleeve>.5?dot(vec2(q.y-1.42,side-.176),vec2(-.913,.408)):1.44-q.y;
  if(slot==0u){
-  rough=.50;through=1.;float light=clamp(dot(a,vec3(.33))*2.2,.25,1.);vec3 red=mix(vec3(1.05,.86,.84),vec3(1.10,.74,.68),light);
-  if(q.y>1.47&&side<.12){
-   float cheek=blob(fz,vec2(.043,1.597),vec2(.020,.017))*step(.03,q.x),nose=blob(fz,vec2(0.,1.603),vec2(.016,.013))*step(.09,q.x),ear=smoothstep(.074,.082,side)*step(q.x,.03);
-   a*=mix(vec3(1.),red,min(1.,.24*cheek+.30*nose+.42*ear+(on(512u)?.30*cheek:0.)));
-   if(q.x>.04){
-    // Under the eyes, the lids, the lips, the brows.
-    a*=1.-.14*blob(fz,vec2(.032,1.6235),vec2(.015,.006));vec3 e=vec3(q.x-.0708,q.y-1.6375,side-.0318);float r=length(e);
-    a*=mix(vec3(1.),vec3(.80,.66,.62),smoothstep(.0185,.0135,r)*.55);if(q.y>1.638)a*=1.-(woman>.5?.72:.45)*smoothstep(.0148,.0130,r);
-    float w=side/.0248,lip=smoothstep(1.,.80,abs(q.y-1.5665)/(.0082*(1.-w*w)+.0004))*step(w,1.)*step(.070,q.x);vec3 lips=mix(vec3(.36,.125,.105),a*vec3(.86,.55,.52),on(512u)?.25:.80);a=mix(a,lips,lip*.85);rough=mix(rough,.34,lip);
-    a*=1.-.55*smoothstep(.0016,.0002,abs(q.y-1.5665+.0010*cos(side*180.)))*step(w,.98)*step(.066,q.x);
-    float arch=1.6570+(woman>.5?.0035:.0012)*sin(clamp((side-.012)/.036,0.,1.)*2.3),thick=(woman>.5?.0019:.0032)*smoothstep(.055,.040,side)*(.55+.45*smoothstep(.011,.020,side));
-    float brow=smoothstep(thick+.0014,thick*.55,abs(q.y-arch))*smoothstep(.0105,.0135,side)*smoothstep(.0555,.050,side);brow*=.72+.28*n3(vec3(q.z*900.+q.y*500.,q.y*260.,s0));a=mix(a,mix(hairs*.75,a*.35,.25),brow*.88);
+  rough=.55;through=1.;float light=clamp(dot(a,vec3(.33))*2.2,.25,1.);vec3 red=mix(vec3(1.10,.74,.70),vec3(1.12,.56,.50),light);
+  if(q.y>1.50&&side<.18){
+   float cheek=blob(fz,vec2(.072,1.634),vec2(.026,.022))*step(.03,q.x),nose=blob(vec2(side,q.y),vec2(0.,1.648),vec2(.030,.026))*smoothstep(.108,.130,q.x),ear=smoothstep(.118,.130,side)*step(q.x,.03);
+   a*=mix(vec3(1.),red,min(1.,(on(512u)?.62:.42)*cheek+.34*nose+.45*ear));
+   if(on(256u)||(on(32768u)&&woman<.5)){float beard=smoothstep(1.625,1.590,q.y-max(0.,side-.050)*.9)*smoothstep(1.500,1.522,q.y)*smoothstep(-.02,.02,q.x);a=mix(a,mix(a*.62,hairs,.40),beard*(on(256u)?.42:.14));}
+   if(q.x>.045){
+    // The mouth: a line, a grin or a shout.
+    float open_=max(0.,face.x),w=(woman>.5?.034:.040)+.010*max(0.,face.y)+.004*open_-.010*clamp(open_*1.4-.5-face.y,0.,1.),u=q.z/w,k=1.-u*u,y0=1.5850+face.y*.0165*(u*u-.42);
+    if(k>-.35){float kk=max(0.,k),upper=y0+open_*.0065*kk,lower=y0-open_*.0400*sqrt(kk),in_=min(upper-q.y,q.y-lower);
+     float lips=on(512u)?1.:woman>.5?.45:.0,edge=smoothstep(-.0068-px,-.0050,in_)*smoothstep(-.06,.10,k);a=mix(a,on(512u)?vec3(.50,.055,.07):a*vec3(.90,.48,.46),edge*lips);
+     vec3 hole=vec3(.060,.010,.014);float tongue=smoothstep(1.,.75,length(vec2(q.z/(w*.62),(q.y-lower-.002)/(.0165*open_+.0001))));hole=mix(hole,vec3(.52,.10,.10),tongue*step(.25,open_));
+     float teeth=smoothstep(.0098+px,.0098-px,upper-q.y)*smoothstep(.12,.30,open_)*smoothstep(.0,.12,k);hole=mix(hole,vec3(.80,.77,.70),teeth);
+     a=mix(a,hole,smoothstep(-px,px,in_)*smoothstep(.02,.10,open_));
+     float line=smoothstep(.0024+px,.0024-px*.4,abs(q.y-y0))*smoothstep(-.02,.10,k)*(1.-smoothstep(.03,.12,open_));a=mix(a,a*vec3(.26,.14,.13),line*min(1.,.0032/px));
+    }
+    a*=mix(vec3(1.),vec3(.88,.72,.70),.55*smoothstep(.050,.036,length(vec2(side-.0465,q.y-1.7000)))); // round the eyes
    }
-   if(on(256u)||(on(32768u)&&woman<.5)){float beard=smoothstep(1.592,1.572,q.y-max(0.,side-.035)*.95)*smoothstep(1.492,1.512,q.y)*step(.0,q.x);a=mix(a,mix(a*.55,hairs,.35),beard*(on(256u)?.52:.18)*(.72+.45*n3(q*1500.)*fine));}
-  }else if(q.y<1.){a*=mix(vec3(1.),red,.30*smoothstep(.55,.75,n3(q*38.)));}
-  a*=.955+.09*n3(q*95.+s0);if(d<6.)a*=.965+.07*n3(q*520.+s0);ao=mix(vary.x,1.,.10+.38*step(1.52,q.y)*step(.02,q.x));
-  if(on(32768u)&&d<9.){float line=n3(vec3(q.x*30.,q.y*230.,q.z*30.));a*=1.-.10*smoothstep(.62,.80,line);}
- }else if(slot==1u){ // hair, combed the way it grows
-  float r=atan(q.z,q.x+.045),strand=n3(vec3(r*62.,q.y*16.,q.x*11.)+s0),thin=n3(vec3(r*190.,q.y*24.,q.x*30.)+s0);a*=(.50+.62*strand+.36*thin*fine)*(.72+.5*tone);if(on(32768u))a*=.82+.4*thin;rough=.42;shine=.6;
+  }
+ }else if(slot==1u||slot==13u){ // hair, in broad locks
+  float r=atan(q.z,q.x+.045),strand=n3(vec3(r*15.,q.y*9.,q.x*8.)+s0);a*=(.74+.34*strand)*(.80+.36*tone);if(slot==13u)a*=.80;rough=.46;shine=.45;
  }else if(slot==2u||slot==8u||slot==3u){
-  bool cloth=slot!=3u,body=sleeve<.5;float turned=atan(q.x,(side-.176)*.913+(q.y-1.42)*.408)*.05;float grainy=0.;
+  bool body=sleeve<.5;float turned=atan(q.x,(side-.176)*.913+(q.y-1.42)*.408)*.05;
   if(slot==2u){
-   if(on(1u)&&fract(along*17.+.2)<.38)a=mix(a,second,.9);
-   if(on(2u)){float across=body?q.z:turned,u=step(.5,fract(across*13.)),t=step(.5,fract(along*13.));a*=1.-.30*u-.30*t;if(fract(across*13.+.25)<.08||fract(along*13.+.25)<.08)a=mix(a,second,.45);}
-   if(on(2048u)&&body&&front&&(abs(q.z-.042)<.007||abs(q.z+.042)<.007)&&fract(q.y*14.)<.17)a=vec3(.05);
-   if(on(128u)&&body&&front&&abs(q.z+.080)<.028&&abs(q.y-1.300)<.008)a=vec3(.78);
-   if(on(8192u)&&!body&&along>.11&&along<.135)a=vec3(.62,.64,.66);
+   if(on(1u)&&fract(along*10.+.2)<.42)a=mix(a,second,.92);
+   if(on(2u)){float across=body?q.z:turned,u=step(.5,fract(across*8.5)),t=step(.5,fract(along*8.5));a*=1.-.34*u-.34*t;if(fract(across*8.5+.25)<.09||fract(along*8.5+.25)<.09)a=mix(a,second,.50);}
+   if(on(2048u)&&body&&front&&(abs(q.z-.045)<.010||abs(q.z+.045)<.010)&&fract(q.y*11.)<.22)a=vec3(.05);
+   if(on(128u)&&body&&front&&abs(q.z+.080)<.034&&abs(q.y-1.300)<.013)a=vec3(.82);
+   if(on(8192u)&&!body&&along>.11&&along<.145)a=vec3(.62,.64,.66);
    if(text==4u&&body&&q.x<-.02&&abs(q.y-1.30)<.030&&side<.125){float ink=write(vec2((q.z+.115)/.23,(q.y-1.283)/.034));a=mix(a,vec3(.80),ink);}
-   if(on(1024u)){float bands=min(min(abs(q.y-1.06),abs(q.y-.86)),abs(q.y-1.27));bool band=body?bands<.030:abs(along-.36)<.028||abs(along-.50)<.028;if(band){bool mid=body?bands<.013:abs(along-.36)<.012||abs(along-.50)<.012;a=mid?vec3(.62,.64,.66):vec3(.60,.66,.10);glow=mid?.9:.35;}
+   if(on(1024u)){float bands=min(min(abs(q.y-1.06),abs(q.y-.86)),abs(q.y-1.27));bool band=body?bands<.032:abs(along-.36)<.030||abs(along-.50)<.030;if(band){bool mid=body?bands<.014:abs(along-.36)<.013||abs(along-.50)<.013;a=mid?vec3(.66,.68,.70):vec3(.64,.72,.06);glow=mid?.9:.35;}
     if(body&&q.x<-.02&&abs(q.y-1.355)<.036&&side<.105){float ink=write(vec2((q.z+.09)/.18,(q.y-1.335)/.044));a=mix(a,vec3(.62,.66,.12),ink);}}
-   grainy=on(8u)?1.:on(16u)?.15:.6;
+   if(on(8u)){float rib=.5+.5*cos((body?atan(q.z,q.x)*.14:turned)*340.);a*=1.-.13*rib*(1.-smoothstep(4.,14.,d));}
   }else if(slot==8u){
-   if(on(64u)){float bands=min(abs(q.y-1.005),abs(q.y-1.125)),strap=q.y>1.125?abs(side-.098):1.;if(min(bands,strap)<.024){a=vec3(.60,.62,.64);glow=.9;}else a*=1.12;
+   if(on(64u)){float bands=min(abs(q.y-1.005),abs(q.y-1.125)),strap=q.y>1.125?abs(side-.098):1.;if(min(bands,strap)<.026){a=vec3(.68,.70,.72);glow=.9;}
     if(text!=0u&&q.x<-.02&&abs(q.y-1.262)<.040&&side<.125){a=text==3u?vec3(.020,.10,.045):vec3(.015,.02,.055);glow=0.;float wide=text==1u||text==5u?.088:.112;float ink=write(vec2((q.z+wide)/(2.*wide),(q.y-1.240)/.044));a=mix(a,vec3(.78),ink);if(ink>.5)glow=.6;}
    }else if(on(8192u)){ // a stab vest, POLICE back and front
     if(q.x<-.02&&abs(q.y-1.300)<.0265&&side<.0955){float ink=write(vec2((q.z+.088)/.176,(q.y-1.2815)/.037));a=mix(vec3(.02,.025,.06),vec3(.80),ink);glow=.5*ink;}
     if(front&&abs(q.y-1.335)<.0145&&abs(q.z-.085)<.0365){float ink=write(vec2((.119-q.z)/.068,(q.y-1.3255)/.019));a=mix(vec3(.02,.025,.06),vec3(.80),ink);glow=.5*ink;}
-   }grainy=.5;
+   }
   }else{
-   if(on(4u)){a*=.80+.55*tone;a=mix(a,a*1.35+.012,.35*n3(q*vec3(60.,26.,60.)));grainy=.9;float seam=abs(side-.200+(.95-q.y)*.12);if(seam<.0022&&d<7.)a*=.62;}
-   else grainy=.5;
-   if(on(16384u)&&abs(q.y-.62)<.075&&q.x<.055&&q.x>-.075&&side>.13){float edge=max(abs(q.y-.62)-.070,abs(q.x+.01)-.060);if(edge>-.004||abs(q.y-.665)<.003)a*=.6;}
-   if(on(1024u)&&abs(q.y-.22)<.030){bool mid=abs(q.y-.22)<.013;a=mid?vec3(.62,.64,.66):vec3(.60,.66,.10);glow=mid?.9:.35;}
-   if(on(64u)&&!on(8192u)&&text!=3u&&abs(q.y-.30)<.022){a=vec3(.60,.62,.64);glow=.9;}
-   if(q.y>1.008&&q.y<1.05&&!on(4u))a*=.55;
+   if(on(4u)){a*=.88+.34*tone;float seam=abs(side-.200+(.95-q.y)*.12);if(seam<.0032&&d<12.)a*=.70;if(q.y<.105&&q.y>.030)a=mix(a,a*1.5+.02,.45);}
+   if(on(16384u)&&abs(q.y-.62)<.075&&q.x<.055&&q.x>-.075&&side>.13){float edge=max(abs(q.y-.62)-.070,abs(q.x+.01)-.060);if(edge>-.006||abs(q.y-.665)<.004)a*=.66;}
+   if(on(1024u)&&abs(q.y-.22)<.032){bool mid=abs(q.y-.22)<.014;a=mid?vec3(.66,.68,.70):vec3(.64,.72,.06);glow=mid?.9:.35;}
+   if(on(64u)&&!on(8192u)&&text!=3u&&abs(q.y-.30)<.024){a=vec3(.68,.70,.72);glow=.9;}
+   if(q.y>1.008&&q.y<1.05&&!on(4u))a*=.50;
   }
-  bool slick=slot==2u&&on(16u),hide=slot==2u&&on(4096u);rough=slick?.50:hide?.36:.90;shine=slick?.12:hide?.35:0.;sheen=slick||hide?0.:.07;
-  // Small creases on top of the modelled folds, and the weave itself close to.
-  if(d<22.){float soft=(slot==2u&&on(8u)?.35:slick?1.1:.8)*(1.-smoothstep(12.,22.,d));vec3 k=q*vec3(24.,13.,24.)+s0;float f0=n3(k);vec3 g=vec3(n3(k+vec3(.3,0,0)),n3(k+vec3(0,.3,0)),n3(k+vec3(0,0,.3)))-f0;g-=n*dot(g,n);n=normalize(n-g*soft*.55);a*=1.-.10*soft*smoothstep(.5,.2,f0);}
-  if(d<7.&&grainy>0.){float near=1.-smoothstep(2.5,7.,d);
-   if(slot==2u&&on(8u)){float across=body?atan(q.z,q.x)*.14:turned,row=along*150.,rib=abs(fract(across*170.+.5*abs(fract(row*.5)-.5))-.5);a*=1.-near*.30*smoothstep(.30,.5,rib);}
-   a*=1.+near*grainy*.16*(n3(q*vec3(760.,760.,760.))-.5);}
- }else if(slot==4u){rough=.45;shine=.25;a*=.9+.2*n3(q*60.+s0);if(q.y<.03)a*=.8;}
- else if(slot==10u){rough=.8;a*=.72+.30*n3(q*30.+s0)*(q.y<.012?.6:1.);if(d<8.&&fract(q.x*110.)<.18)a*=.7;}
- else if(slot==5u||slot==9u||slot==11u){rough=slot==11u?.55:.62;shine=.12;if(slot==11u&&(text==1u)&&abs(q.y-1.700)<.012){float k=step(.5,fract(atan(q.z,q.x)*8.+step(1.700,q.y)*.5));a=mix(vec3(.02),vec3(.75),k);}if(d<9.)a*=.94+.12*n3(q*140.);}
+  bool slick=slot==2u&&on(16u),hide=slot==2u&&on(4096u);rough=slick?.46:hide?.34:.86;shine=slick?.16:hide?.35:0.;sheen=slick||hide?.03:.085;
+ }else if(slot==4u){rough=.40;shine=.30;if(q.y<.03)a*=.8;}
+ else if(slot==10u){rough=.7;if(q.y<.012)a*=.6;}
+ else if(slot==5u||slot==9u||slot==11u){bool wool=slot==11u&&on(65536u);rough=wool?.92:slot==11u?.42:.52;shine=wool?0.:.18;sheen=wool?.08:0.;if(slot==11u&&(text==1u)&&abs(q.y-1.7775)<.015){float k=step(.5,fract(atan(q.z,q.x)*8.+step(1.7775,q.y)*.5));a=mix(vec3(.02),vec3(.75),k);}}
  else if(slot==6u){rough=.5;shine=.1;if(on(64u)&&!on(8192u)&&text==0u)glow=.7;}
- else if(slot==7u){ // eyes
-  vec2 e=vec2(side-.0318,q.y-1.6375);float r=length(e),ang=atan(e.y,e.x);vec3 white=vec3(.60,.565,.54)*(1.-.18*smoothstep(.004,.012,abs(e.x)));vec3 iris=dye*(.65+.9*n3(vec3(ang*9.,r*900.,s0)))*(1.+.7*smoothstep(.0035,.0022,abs(r-.0035)+.0012));
-  a=mix(iris,white,smoothstep(.0055,.0062,r));a*=1.-.75*smoothstep(.0009,.0,abs(r-.0057));a=mix(vec3(.004),a,smoothstep(.0021,.0025,r));a*=.35+.65*smoothstep(.0125,.004,e.y+.004);rough=.06;shine=1.;wet=1.;ao=max(ao,.55);
+ else if(slot==7u){ // eyes: white, a good big iris and a dark pupil
+  float g=q.z<0.?-1.:1.;vec2 e=vec2(q.z-g*.0445-mood.x*.0145,q.y-1.7000-mood.y*.0120);float r=length(e),big=.0145,hole=.0074*(1.-.35*clamp(face.z,0.,1.));
+  vec3 iris=dye*(.75+.9*smoothstep(.004,.013,r));iris*=1.-.65*smoothstep(big-.0030,big-.0008,r);a=mix(iris,vec3(.80,.79,.77),smoothstep(big-px,big+px,r));a=mix(vec3(.006),a,smoothstep(hole-px,hole+px,r));
+  a=mix(a,vec3(1.5),smoothstep(.0036+px,.0036-px,length(e-vec2(.0050,.0062)))*min(1.,.004/px));rough=.10;shine=.9;wet=1.;ao=mix(ao,1.,.35);
  }else if(slot==12u){rough=.08;shine=.7;a*=.6;glow=2.4;}
  if(dot(n,v)<.04)n=normalize(n+v*(.05-dot(n,v)));
  float shut=ao*mix(.80,1.,smoothstep(0.,.5,q.y));
- vec3 l=sun,key=sunlight();float lit=dot(n,l),vis=lightAt(eye+pos,face,dot(face,l)),nl=max(0.,lit);
+ vec3 l=sun,key=sunlight();float lit=dot(n,l),vis=lightAt(eye+pos,flat_,dot(flat_,l)),nl=max(0.,lit);
  // Skin lets light round the corner, the red furthest.
  vec3 wrap=through>0.?vec3(max(0.,(lit+.36)/1.36),max(0.,(lit+.11)/1.11),max(0.,(lit+.05)/1.05)):vec3(nl);
  vec3 c=key*vis*a*.42*mix(vec3(nl),wrap,through)*mix(1.,shut,.35);
  float up=.5+.5*n.y;vec3 ambient=mix(vec3(.20,.175,.15),vec3(.47,.55,.66),up)*skyLight()*open*shut;if(through>0.)ambient=mix(ambient,ambient*vec3(1.15,.97,.92),1.-shut);c+=a*ambient;
  vec3 h=normalize(l+v);float nh=max(0.,dot(n,h)),nv=max(.04,dot(n,v));
- if(slot==1u){ // two bands of light across the strands
-  vec3 t=normalize(flow+n*(n3(vec3(atan(q.z,q.x+.045)*40.,q.y*9.,s0))-.5)*.35);float th=dot(t,h),sn=sqrt(max(0.,1.-th*th)),dir=smoothstep(-1.,0.,th);c+=key*vis*(nl*.7+.3*max(0.,lit+.3))*dir*(vec3(.10)*pow(sn,90.)+(a*1.6+.01)*pow(sn,22.))*shut;c+=a*skyLight()*open*.35*pow(1.-abs(dot(t,v)),2.)*up*shut;
+ if(slot==1u||slot==13u){ // two bands of light across the strands
+  vec3 t=normalize(flow+n*(n3(vec3(atan(q.z,q.x+.045)*12.,q.y*6.,s0))-.5)*.30);float th=dot(t,h),sn=sqrt(max(0.,1.-th*th)),dir=smoothstep(-1.,0.,th);c+=key*vis*(nl*.7+.3*max(0.,lit+.3))*dir*(vec3(.10)*pow(sn,90.)+(a*1.6+.01)*pow(sn,22.))*shut;c+=a*skyLight()*open*.35*pow(1.-abs(dot(t,v)),2.)*up*shut;
  }else{
   c+=key*vis*nl*pow(nh,mix(70.,7.,rough))*mix(.30,.012,rough)*(.35+shine)*shut;if(through>0.)c+=key*vis*nl*.045*pow(nh,34.)*shut;
   c+=air(reflect(-v,n))*(.02+.9*fifth(1.-nv)*(1.-rough))*open*(.2+shine)*shut;
  }
  if(wet>0.){c+=key*vis*pow(nh,420.)*2.2;c+=skyLight()*open*.55*smoothstep(.955,.985,dot(reflect(-v,n),normalize(vec3(.35,.80,.25)+v*.9)));}
- c+=(sheen+.03*through)*pow(1.-nv,3.)*skyLight()*open*shut;c+=a*glow*.10*skyLight()*open;
+ c+=(sheen*(.35+a*1.6)+.05*through)*pow(1.-nv,2.5)*skyLight()*open*shut;c+=a*glow*.10*skyLight()*open;
  // Rooms are lit; nobody indoors is a silhouette.
  c+=a*(1.-open)*vec3(.40,.36,.31)*(.55+.45*up)*shut;if(slot==12u)c+=a*.5;
  for(int j=0;j<32;j+=2){vec4 lamp=lamps[j];if(lamp.w==0.)break;vec3 ray=lamp.xyz-eye-pos;float d2=dot(ray,ray),reach=lamps[j+1].w>1.5?168.:lamps[j+1].w>.5?70.:36.;if(d2>=reach)continue;
@@ -388,7 +431,7 @@ static void pack(V eye){
  for(int pass=0;pass<2;pass++){
   static int n[2*levels][pieces];memset(n,0,sizeof n);
   for(int turn=0;turn<2;turn++){
-   for(int i=0;i<count;i++){if(pass&&seen[i].sort>=70)continue;const int l=pass?mn(levels-1,lod[i]+1):lod[i],w=seen[i].look.woman>.5f,g=w*levels+l;const int thing=seen[i].thing;for(uint64_t k=thing?1:seen[i].look.kit;k;k&=k-1){const int p=thing?thing:__builtin_ctzll(k);if(!parts[w][l][p].count)continue;if(!turn)++n[g][p];else if(n[g][p]>=0)rolls[n[g][p]++]=U(i);}}
+   for(int i=0;i<count;i++){if(pass&&seen[i].sort>=70)continue;const int l=pass?mn(levels-1,lod[i]+1):lod[i],w=seen[i].look.woman>.5f,g=w*levels+l;const int thing=seen[i].thing;for(Kit k=thing?Kit(1):seen[i].look.kit;k;k&=k-1){const int p=thing?thing:uint64_t(k)?__builtin_ctzll(uint64_t(k)):64+__builtin_ctzll(uint64_t(k>>64));if(!parts[w][l][p].count)continue;if(!turn)++n[g][p];else if(n[g][p]>=0)rolls[n[g][p]++]=U(i);}}
    if(!turn)for(int g=0;g<2*levels;g++)for(int p=0;p<pieces;p++){const int m=n[g][p];n[g][p]=fill;if(!m)continue;if(fill+m>most*40){n[g][p]=-1;continue;}batches[pass][nb[pass]++]={parts[g/levels][g%levels][p],fill,m};fill+=m;}}
  }
  BindBuffer(0x90d2,people);BufferData(0x90d2,size_t(count)*sizeof(Entry),sent,STREAM);BindBuffer(0x90d2,roll);BufferData(0x90d2,size_t(fill)*4,rolls,STREAM);
@@ -401,5 +444,7 @@ static void flush(V eye,bool shadow){
  for(int i=0;i<nb[p];i++){auto& b=batches[p][i];Uniform1f(60,float(b.first));DrawElementsInstanced(TRIS,int(b.part.count),UINT32,(const void*)(size_t(b.part.first)*4),b.n);if(!shadow)triangles+=int(b.part.count)/3*b.n;}
  Enable(CULL);BindBufferBase(0x90d2,6,0);BindBufferBase(0x90d2,7,0);BindVertexArray(shadow?boxVao:0);
 }
-static void begin(){count=0;}
+static void begin(){count=limpN=0;}
+// Whoever was added last hangs as loose as this.
+static void slack(const Limp& l){if(count&&limpN<most){limps[limpN]=l;seen[count-1].limp=limps+limpN++;}}
 }

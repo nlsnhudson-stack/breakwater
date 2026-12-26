@@ -23,5 +23,13 @@ static void mapDent(){
  const V p=local({-150,.14f,51.5f});user.eye=p+V{0,1.132f,0};user.yaw=1.5708f;for(int k=0;k<20;k++)travel(1.f/60,0,0,false,false),++simTick;user.eye=p+V{0,5.1f,0};user.v=14;user.grounded=false;const int had=Terrain::strikes,sp=Terrain::spans.n;double worst=0;for(int k=0;k<150;k++){double t=now();travel(1.f/60,.6f,0,false,false);tick();worst=mx(worst,1000*(now()-t));eventCount=0;}
  logline("DENT car dropped then driven 2.5 s: strikes=%d spans=%d flakes=%d sheets=%d edits=%d worst tick=%.2f ms at %.1f/%.2f/%.1f",Terrain::strikes-had,Terrain::spans.n-sp,Terrain::flakes.n,Terrain::sheets.n,numEdits,worst,user.eye.x-p.x,user.eye.y,user.eye.z-p.z);
  {Camera c=look(p+V{-6,3.2f,6.5f},p+V{3,0,0});c.tanHalfY=.7f;for(int k=0;k<24;k++)render(c,false,0,0);frame(c,"dent-car");}
+ // Driven up over the kerb and along the slabs, at a crawl and flat out, in the lightest and the heaviest.
+ for(int kind=0;kind<2;kind++)for(int fast=0;fast<3;fast++){
+  clearWorld();visitStreet();consume();user.mode=0;user.eye=local({-262,1.7f,60});user.yaw=0;for(int k=0;k<3;k++)tick();check(WorldTraffic::bring(kind?5:0),"Room");StreetMotor::board(0);
+  user.eye=local({-215,.14f,56.5f})+V{0,1.132f,0};user.yaw=1.42f;user.v=0;for(int k=0;k<20;k++)travel(1.f/60,0,0,false,false),++simTick;user.v=fast==2?24.f:fast?14.f:7.f;const int had=Terrain::strikes,sp=Terrain::spans.n,ed=numEdits,fl_=Terrain::flakes.n;int on=0;
+  for(int k=0;k<150;k++){travel(1.f/60,.8f,0,false,false);tick();const V q=user.eye-streetOrigin;on+=q.z<53.5f;eventCount=0;}
+  int hurt=0;for(int k=ed;k<numEdits;k++)hurt+=edits[k].id==-1;logline("DENT driven %s at %.0f: on the pavement %d ticks, ground strikes=%d spans=%d flakes=%d edits=%d of ground=%d ends %.1f %.1f",kind?"van":"car",fast==2?24.f:fast?14.f:7.f,on,Terrain::strikes-had,Terrain::spans.n-sp,Terrain::flakes.n-fl_,numEdits-ed,hurt,user.eye.x-streetOrigin.x,user.eye.z-streetOrigin.z);
+  check(Terrain::strikes==had&&!hurt,"A car leaves the pavement as it found it");
+ }
  logline("MAP DENT DONE");
 }

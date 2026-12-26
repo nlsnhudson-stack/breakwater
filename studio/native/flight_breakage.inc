@@ -109,8 +109,17 @@ static void divideWing(int k){
  if(streetMode&&Systems::thrust(a)<=0)a.engine=0;
  if(a.pilot)notice(k==2?"Port wing sheared":"Starboard wing sheared");
 }
+// There is room for so many holes. When it runs out, the two that lie closest
+// become one that covers both, and there is room for the next.
+static bool mergeHoles(State& a){
+ int l=-1,r=-1;float least=1e9f;for(int i=0;i<a.tears;i++)for(int j=i+1;j<a.tears;j++){
+  const auto& p=a.hole[i];const auto& q=a.hole[j];const V lo=Phys::least(p.p-p.h,q.p-q.h),hi=Phys::most(p.p+p.h,q.p+q.h),h=(hi-lo)*.5f;
+  const float cost=h.y*h.z+h.x*h.z-(p.h.y*p.h.z+p.h.x*p.h.z+q.h.y*q.h.z+q.h.x*q.h.z)*.5f;if(cost<least)least=cost,l=i,r=j;}
+ if(l<0)return false;auto& p=a.hole[l];const auto& q=a.hole[r];const V lo=Phys::least(p.p-p.h,q.p-q.h),hi=Phys::most(p.p+p.h,q.p+q.h);
+ p={(lo+hi)*.5f,(hi-lo)*.56f};for(int k=r;k+1<a.tears;k++)a.hole[k]=a.hole[k+1];a.hole[--a.tears]={};return true;
+}
 static void wound(V centre,V half){
- auto& a=currentAir();if(a.tears>=skinSlots07||(a.tears>=serviceSlots07&&scheduled07(a)))return;
+ auto& a=currentAir();if(mapMode&&a.tears>=(scheduled07(a)?serviceSlots07:skinSlots07))mergeHoles(a);if(a.tears>=skinSlots07||(a.tears>=serviceSlots07&&scheduled07(a)))return;
  a.hole[a.tears++]={centre,half};a.nextShear=a.age+2;
 }
 static void tear(int k,const Contact& h,V incoming){

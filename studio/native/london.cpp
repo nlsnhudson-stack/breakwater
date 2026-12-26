@@ -58,6 +58,7 @@ namespace StudioView {
 }
 #include "renderer.inc"
 #include "figures.inc"
+#include "gestures.inc"
 #include "furniture.inc"
 #include "clutter_houses.inc"
 #include "london_boroughs.inc"
@@ -741,6 +742,9 @@ void play(){
 #include "between_checks.inc"
 #include "span_checks.inc"
 #include "odds_checks.inc"
+#include "doll_checks.inc"
+#include "hull_checks.inc"
+#include "passenger_checks.inc"
 extern "C" void mainCRTStartup(){
  initApp();double load=now();isTest=opt("--test")!=nullptr;
  StudioSurface::load();StudioShip::load();Jobs::init();screen();Quality::read();Quality::applySync();mapMode=ownGame();funCarMode=mapMode;loadCity();if(mapMode){Live::Marine::launch();Live::MapVehicles::open();Live::Arsenal::start();}Details::setup();if(!mapMode)ClutterHouses::prepare();Visibility06::prepare();Terrain::init();Phys::init();Actors::init();if(!Render::init())fail("renderer");Type::init();Coach::init();Coach::Street::init();Live::Road::streetSetup();Live::londonCarSeeds();if(!Flight::init())fail("Aircraft data");Audio::init();Flight::reset();Holiday::reset(false);
@@ -869,6 +873,9 @@ extern "C" void mainCRTStartup(){
  else if(opt("--map-crash"))BellQA::mapCrash();
  else if(opt("--map-shimmer"))BellQA::mapShimmer();
  else if(opt("--map-dent"))BellQA::mapDent();
+ else if(opt("--map-dolls"))DollChecks::run();
+ else if(opt("--map-riders"))ArsenalQA::riders();
+ else if(opt("--map-hull"))ArsenalQA::hulls();
  else if(opt("--map-traffic"))BellQA::trafficCheck();
  else if(opt("--map-ride"))BellQA::mapRide();
  else if(opt("--map-sound"))SoundQA::all();

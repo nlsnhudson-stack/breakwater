@@ -195,6 +195,11 @@ static void world(Camera cam,bool shadow){
    if(!shadow){sleeveTint=red;put(chargeLamp,p,(simTick%52)<9?9.f:.25f);sleeveTint={-1,0,0};}
   }
  }
+ for(auto& d:Arsenal::darts)if(d.of&&simTick-d.born<=d.ticks){
+  build();const auto q=d.of->orient();const float age=simTick-d.born+Phys::blend;const V way=norm(q.rotate(d.to-d.from)),p=d.of->p+q.rotate(d.from+(d.to-d.from)*clamp((age-1)/mx(1,d.ticks),0,1))-way*.45f;
+  if(!near(p,200))continue;Pose z=standing(p,-way,ab(way.y)<.95f?V{0,1,0}:V{1,0,0},.01f).roll(age*.21f);put(rocketNose,z);put(rocketBody,z);
+  if(!shadow){const float l=.8f+.25f*sinf(age*2.9f);flame(1,z.at({0,0,58}),z.turn({0,0,150*l}),.15f,1.9f,age*.37f);flame(2,z.at({0,0,64}),{},.26f,1.1f,age*.61f);}
+ }
  for(auto& r:Arsenal::rockets)if(r.live&&near(r.p,420)){
   build();float age=simTick-r.born+Phys::blend;
   V p=r.p-r.dir*(r.speed/60*(1-Phys::blend));Pose q=standing(p,-r.dir,ab(r.dir.y)<.95f?V{0,1,0}:V{1,0,0},.01f).roll(age*.21f);

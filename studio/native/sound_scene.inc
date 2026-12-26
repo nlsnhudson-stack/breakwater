@@ -44,13 +44,13 @@ struct Spoken {U key,at,rest;};static Spoken spoken[32];static int spokenN;stati
 static void outcry(Camera cam,bool still,bool roofed){
  auto& s=requestedScene;const U now=U(simTick);const V e=cam.eye;auto r=[&](U k){return Phys::noise(callId*131u+now*17u+k);};
  auto put=[&](Call& c,const Crowd::Soul& a){const V to=a.p+V{0,1.5f*a.look.tall,0}-e;const float d=mx(.5f,len(to));c.pan=.85f*clamp(dot(to,cam.right)/d,-1,1)*clamp(d*.3f,0,1);c.dist=d;return .42f/(1+d*.16f)*clamp((36-d)*.12f,0,1);};
- static float shade[3];int free=-1;
- for(int k=0;k<3;k++){auto& c=s.calls[k];if(!callers[k]){free=k;continue;}const Crowd::Soul* a=nullptr;for(int i=0;i<Crowd::count;i++)if(Crowd::souls[i].key==callers[k]){a=Crowd::souls+i;break;}
+ auto at=[](int i)->const Crowd::Soul&{return i<Crowd::count?Crowd::souls[i]:Aboard::heard[i-Crowd::count];};static float shade[3];int free=-1;
+ for(int k=0;k<3;k++){auto& c=s.calls[k];if(!callers[k]){free=k;continue;}const Crowd::Soul* a=nullptr;for(int i=0;i<Crowd::count+Aboard::heardN;i++)if(at(i).key==callers[k]){a=&at(i);break;}
   if(!a||still||a->state==Crowd::Down||now-calledAt[k]>75){c.gain=0;callers[k]=0;continue;}c.gain=shade[k]*put(c,*a);}
  if(still||free<0||now-lastCall<callGap)return;
- int best=-1;float top=0;for(int i=0;i<Crowd::count;i++){auto& a=Crowd::souls[i];if(a.state!=Crowd::Startled&&a.state!=Crowd::Flee)continue;const V to=a.p-e;const float d=len(to);if(d>30||ab(to.y)>7)continue;
+ int best=-1;float top=0;for(int i=0;i<Crowd::count+Aboard::heardN;i++){auto& a=at(i);if(a.state!=Crowd::Startled&&a.state!=Crowd::Flee)continue;const V to=a.p-e;const float d=len(to);if(d>30||ab(to.y)>7)continue;
   bool quiet=false;for(auto& q:spoken)quiet|=q.key==a.key&&now-q.at<q.rest;if(quiet)continue;const float w=r(U(i)*7u+3)/(1+d*.05f)*(a.state==Crowd::Startled?1.6f:1.f);if(w>top){top=w;best=i;}}
- if(best<0)return;auto& a=Crowd::souls[best];const U age=now-a.since;lastCall=now;callGap=22+U(75*r(1))+mn(140u,age/4);spoken[spokenN++&31]={a.key,now,480+U(420*r(2))};
+ if(best<0)return;auto& a=at(best);const U age=now-a.since;lastCall=now;callGap=22+U(75*r(1))+mn(140u,age/4);spoken[spokenN++&31]={a.key,now,480+U(420*r(2))};
  if(a.seed%3==0||r(4)<mn(.6f,age*.0012f))return; // plenty say nothing at all
  auto& c=s.calls[free];const bool child=a.look.tall<.86f,woman=a.look.woman>.5f;const float d=len(a.p-e),own=Phys::noise(a.seed+77),x=r(5);
  // Words only from grown people a little way off; children and those close by are heard to breathe.
