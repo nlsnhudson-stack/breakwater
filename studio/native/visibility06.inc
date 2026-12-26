@@ -525,6 +525,7 @@ static void resolve(int channel){
 }
 }
 #include "room_power.inc"
+#include "rooms.inc"
 void collect(Camera cam,int eye=0){
  Figures::begin();
  Visibility06::prepare();

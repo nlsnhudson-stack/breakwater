@@ -39,7 +39,14 @@ struct Puff{V p;float strength;U rgb,mat;V velocity;}; // immediate impact, stre
 // building and moved into place when somebody asks for it, so ten thousand
 // buildings cost no more memory than one of each.
 namespace Copies {
-struct Copy {int first,rows;U add;const Box* src;const U* roof;const int* key;V move;U* tint;U coat;};
+struct Copy {int first,rows;U add;const Box* src;const U* roof;const int* key;V move;U* tint;U coat;U dark;};
+// Which rooms have their lights off differs from one copy to the next. A pane
+// and the lamp behind it carry the same number, 1 to 15, in the last bits of
+// their colour (rooms.inc); `dark` has a bit for each number that is out.
+__attribute__((noinline)) inline U switchedOff(U rgb,U flags,U dark){
+ if((flags&255u)==5u)return (rgb&0xfffff0u)==0x92bbc0u&&(dark>>(rgb&15u)&1u)?rgb&~15u:rgb;
+ return (rgb&0xff0000u)==0xfd0000u&&(dark>>(rgb&15u)&1u)?(rgb&0xff000000u)|0x6e6a62u:rgb;
+}
 // Coats: a colour, how far towards it out of 16, and the brickwork (see
 // street_masonry.inc). The names are in coats.mjs.
 struct Coat {U rgb,far,bond;};
@@ -56,7 +63,7 @@ inline U wear(U rgb,U part,U coat,bool brick){
 inline Copy* list;inline U* hint;inline int n;
 // The copy a row belongs to. The hint is where to begin for every 64 rows.
 __attribute__((always_inline)) inline const Copy& of(int r){const Copy* c=list+hint[r>>6];while(c->first+c->rows<=r)++c;return *c;}
-__attribute__((always_inline)) inline Box at(const Copy& c,int k){Box b=c.src[k];b.p.x+=c.move.x;b.p.y+=c.move.y;b.p.z+=c.move.z;b.group+=c.add;if(c.coat){const U part=(U(c.key[k])>>27)&7u;if(part)b.rgb=wear(b.rgb,part,c.coat,(b.flags&255)==3);}if(__builtin_expect(c.tint!=nullptr,0))b.rgb|=c.tint[k];return b;}
+__attribute__((always_inline)) inline Box at(const Copy& c,int k){Box b=c.src[k];b.p.x+=c.move.x;b.p.y+=c.move.y;b.p.z+=c.move.z;b.group+=c.add;if(c.coat){const U part=(U(c.key[k])>>27)&7u;if(part)b.rgb=wear(b.rgb,part,c.coat,(b.flags&255)==3);}if(__builtin_expect((b.flags&0xfdu)==5u,0)&&c.dark){const U q=switchedOff(b.rgb,b.flags,c.dark);if(q!=b.rgb){b.rgb=q;b.flags&=~32768u;}}if(__builtin_expect(c.tint!=nullptr,0))b.rgb|=c.tint[k];return b;}
 // The one thing a standing block can change is its shade: a window whose light
 // is broken. Only a building with such a window keeps a list.
 inline void shade(int r,U bits){Copy& c=const_cast<Copy&>(of(r));if(!c.tint){if(!bits)return;c.tint=(U*)alloc(size_t(c.rows)*4);}c.tint[r-c.first]=bits;}

@@ -192,7 +192,8 @@ static const Turned& turnPart(U part,U turn){
 // behind them, and a tower would look like a stack of trays. So every storey has
 // a plain block just inside its walls, in their colour. It is only drawn from
 // far off, where windows are solid, and never in a building that is broken.
-struct Backing {int row;V p,h;U rgb,coat;};
+struct Backing {int row;V p,h;U rgb,coat;bool glazed;};
+static bool glazing(const Box&);
 struct Backings {Backing* all;int n;};
 static Backings* backings;
 static void backPart(int part){
@@ -215,7 +216,8 @@ static void backPart(int part){
   const float tall=bottom-low;if(tall>8)continue;
   // The walls round its edge: how much of it they close, their colour, and how
   // far in they reach on each side.
-  float in[4]={.1f,.1f,.1f,.1f},closed=0,sum=0,tone[3]={},share[8]={};
+  float in[4]={.1f,.1f,.1f,.1f},closed=0,sum=0,tone[3]={},share[8]={},glass=0;
+  for(int k=0;k<rows;k++){const Box& g=src[k];if(glazing(g)&&g.p.y>low&&g.p.y<bottom&&g.group/100==f.group/100)glass+=mx(g.s.x,g.s.z);}
   for(int w=0;w<walls;w++){
    const Box& b=src[wall[w]];if(b.group/100!=f.group/100)continue;const float up=mn(bottom,b.p.y+.5f*b.s.y)-mx(low,b.p.y-.5f*b.s.y);if(up<=.05f)continue;
    for(int axis=0;axis<2;axis++){
@@ -229,7 +231,7 @@ static void backPart(int part){
   if(closed<.3f*tall*2*(f.s.x+f.s.z)||sum<=0)continue;
   const float x0=f.p.x-.5f*f.s.x+in[0],x1=f.p.x+.5f*f.s.x-in[1],z0=f.p.z-.5f*f.s.z+in[2],z1=f.p.z+.5f*f.s.z-in[3];if(x1-x0<1.5f||z1-z0<1.5f)continue;
   int most=0;for(int c=1;c<8;c++)if(share[c]>share[most])most=c;U rgb=0;for(int c=0;c<3;c++)rgb=rgb<<8|U(clamp(tone[c]/sum,0,255));
-  out[made++]={slab[i],{.5f*(x0+x1),.5f*(low+bottom),.5f*(z0+z1)},{.5f*(x1-x0),.5f*tall+.02f,.5f*(z1-z0)},rgb,U(most)};
+  out[made++]={slab[i],{.5f*(x0+x1),.5f*(low+bottom),.5f*(z0+z1)},{.5f*(x1-x0),.5f*tall+.02f,.5f*(z1-z0)},rgb,U(most),glass*6>2*(f.s.x+f.s.z)};
  }
  dealloc(slab);dealloc(wall);
  if(!made){dealloc(out);return;}
@@ -248,9 +250,11 @@ static bool backed(int row){const auto& c=Copies::of(row);return backing(c,row-c
 static Draw backingOf(int row){
  const auto& c=Copies::of(row);const auto& q=*backing(c,row-c.first);const U turn=places[int(&c-Copies::list)-1].owner>>30;
  V p=turn?turned(q.p,turn):q.p,h=q.h;if(turn&1){const float w=h.x;h.x=h.z;h.z=w;}
- return {p+c.move,h,(c.coat&&q.coat?Copies::wear(q.rgb,q.coat,c.coat,false):q.rgb)&0xffffffu,0,0,0};
+ return {p+c.move,h,(c.coat&&q.coat?Copies::wear(q.rgb,q.coat,c.coat,false):q.rgb)&0xffffffu,q.glazed?8192u:0u,0,0};
 }
+static U outTonight(U);static void furnishAll();
 static void expand(int first){
+ furnishAll();
  Doors::adopt(int(head.doors),int(head.pairs),first,int(head.rows));
  static Box empty[blank];for(auto& b:empty)b={{0,-900,0},{.01f,.01f,.01f},0,0,16384};
  turnedParts=make<Turned>(int(4*head.parts));
@@ -262,7 +266,7 @@ static void expand(int first){
   if(t.owners?owner<=before:before!=0)fail("Map order");
   if(t.owners)before=owner;
   auto& v=turnPart(a.part,turn);auto* key=(const int*)(data+t.offset+Q(t.rows)*40);
-  Copies::list[i+1]={first+row,int(t.rows),t.owners?(owner-1)*100:0,v.src,v.roof,t.owners?key:nullptr,move,nullptr,(a.owner>>19)&2047u};
+  Copies::list[i+1]={first+row,int(t.rows),t.owners?(owner-1)*100:0,v.src,v.roof,t.owners?key:nullptr,move,nullptr,(a.owner>>19)&2047u,t.owners?outTonight(U(row)*7u+i):0u};
   auto* raw=(const B*)(key+t.rows);
   for(U k=0;k<t.doors;k++){
    auto& e=Doors::all[door+k];memcpy(&e,raw+32*k,32);

@@ -207,7 +207,7 @@ vec3 air(vec3 ray){
   zenith=mix(zenith,vec3(.022,.052,.146),blueHour);
  }
 #ifdef ROOF_AT
- horizon*=mix(vec3(1.),vec3(.80,.89,.98),skyState.y*skyState.z);
+ horizon*=mix(vec3(1.),vec3(.60,.80,1.02),skyState.y*skyState.z);
 #endif
  vec3 c=mix(horizon,zenith,1.-exp(-max(0.,ray.y)*4.1));
  return mix(c,skyLight()*vec3(.32,.399,.475),weatherState.y*.57);
@@ -544,15 +544,11 @@ float citySun(vec3 p,vec3 n,float nearTexel,float farTexel){
  return mix(local,distant,blend);
 }
 #ifdef ROOF_AT
-float cloudField(vec2 p){
- mat2 m=mat2(1.57,1.25,-1.25,1.57);
- float d=.52*noise(p);p=m*p;d+=.27*noise(p);p=m*p;return d+.15*noise(p)+.05;
-}
 // The same drifting clouds as in the sky, followed down the sunbeam.
 float cloudShade(vec3 p){
- vec2 at=(p.xz+sun.xz*(1930.-p.y)/max(.12,sun.y)+seconds*vec2(-8.1,2.8))*.0016;
- float d=cloudField(at*.57+.055+.11*(cloudField(at*.48)-.5));
- return 1.-.62*skyState.z*smoothstep(.50,.63,d+.12*weatherState.y);
+ vec2 q=p.xz+sun.xz/max(.28,sun.y)*(1600.-p.y)+seconds*vec2(-8.1,2.8);
+ float d=noise(q*.00042+3.)*.60+noise(q*.00103+17.)*.40+.06*noise(q*.0037)-CLOUD_NEED+.27*weatherState.y+.20*weatherState.z-.05;
+ return 1.-.66*skyState.z*smoothstep(-.03,.05,d);
 }
 #else
 float cloudShade(vec3 p){return 1.;}
@@ -792,6 +788,7 @@ out vec4 outColour;
 #include "london_paving.inc"
 #include "london_earth.inc"
 #include "surface_skin.inc"
+#include "drawn_room.inc"
 R"LONDON(
 void main(){
  vec3 v=eye-world;
@@ -866,6 +863,21 @@ void main(){
   uvec3 tintBits=uvec3(colour*255.+.5);
   if(tintBits.r==0x92u&&tintBits.g==0xbbu&&(tintBits.b>>4u)==12u){
    float home=float(tintBits.b&15u)/15.;
+#ifdef ROOF_AT
+   // Close up the real room shows, with its own lamps. Further off than they
+   // reach, the drawn one takes over: sooner at night, when it is all one sees.
+   if(sizing.w!=1.&&(code&0x03000000u)==0u){
+    float night=smoothstep(.1,.8,skyState.w),far=mix(smoothstep(48.,92.,dist),abs(eye.y-1.6-anchor.y+halfFace.y+float((code>>28)&7u)*.25)<2.2?smoothstep(13.,23.,dist):smoothstep(6.,11.,dist),night);
+    if(far>0.){
+     vec3 side=sizing.w==2.?along.xyz:cross(normalV,along.xyz)*along.w;
+     float sill=float((code>>28)&7u)*.25,foot=anchor.y-halfFace.y-sill;
+     vec3 room=drawnRoom(dot(world,side),world.y-foot,floor(foot/2.7+.5),vec3(dot(-v,side),-v.y,dot(v,normalV)),halfFace,home,night,footprint);
+     emission=room*(1.-.75*rim)*far*(1./2.15);
+     alpha=mix(alpha,1.,far);dye*=1.-.8*far;
+    }
+    emission+=roomLight(0.,home)*home*night*.02*(1.-far)*smoothstep(4.,12.,dist);
+   }
+#else
    if(home>0.&&sizing.w!=1.){
     vec3 roomTint=mix(vec3(.92,.458,.193),vec3(.39,.55,.68),step(.99,home));
     // Close up the real room shows. Further off, where its lamps are no longer
@@ -874,6 +886,7 @@ void main(){
     emission=roomTint*(.2+.5*home)*skyState.w*mix(.12,1.,away);
     alpha=mix(alpha,1.,.8*away*skyState.w);
    }
+#endif
   }else if(halfFace.x>.32&&halfFace.y>.4&&sizing.z<.36&&sizing.w!=1.){
    float panes=max(1.,round(halfFace.x*.94));
    float width=2.*halfFace.x/panes;
@@ -922,6 +935,7 @@ void main(){
    dye+=vec3(.23,.207,.166)*blind*slat;
    dye*=1.-.48*reveal;
    dye=mix(dye,(sash?vec3(.497,.472,.414):vec3(.034,.048,.059))*(.89+.32*lip),edge);
+#ifndef ROOF_AT
    if(h>.83)emission=vec3(.106,.069,.039)*(.34+.66*blind)*(1.-edge)*closing;
    if(home>.426||anchor.y<3.25){
     vec3 roomTint=mix(vec3(.92,.458,.193),vec3(.39,.55,.68),step(.91,home));
@@ -930,9 +944,12 @@ void main(){
     float light=glow+blind*.29+closing*(1.-.54*blind-glow);
     emission+=roomTint*roomLight*light;
    }
+#endif
    alpha=mix(alpha,1.,max(edge,.44*blind));
    float unresolved=smoothstep(.32,1.54,footprint);
+#ifndef ROOF_AT
    emission=mix(emission,vec3(.129,.074,.041)*skyState.w,unresolved);
+#endif
    window*=1.-.94*edge;roughness+=edge*(sash?.39:.25)+.24*unresolved;
   }
  }else if(!streetLamp&&(code&49152u)==49152u&&wideData.w<.5&&normalV.y>.12&&sizing.w!=1.){
@@ -945,7 +962,21 @@ void main(){
   float seam=1.-smoothstep(.008,.054+footprint,min(joint.x,joint.y));
   dye*=1.+resolve*(.26*(hash(floor(st))-.5)-.32*seam+.09*smoothstep(.87,.97,fract(st.y)));
   roughness=.77;
- }else if(material==4){
+ }
+#ifdef ROOF_AT
+ else if((code&8192u)!=0u&&material==0&&sizing.w!=1.){
+  // The plain block behind a wall, all that is drawn of a building from far
+  // off. Its windows are marked on it, and some of them are lit.
+  vec3 side=sizing.w==2.?along.xyz:cross(normalV,along.xyz)*along.w;
+  float s=dot(world,side)/2.7;vec2 key=vec2(floor(s),floor(anchor.y*.7)+floor(dot(anchor,normalV)));
+  vec2 g=abs(vec2(fract(s)-.5,uv.y/(2.*halfFace.y)));float soft2=footprint/2.7;
+  float hole=smoothstep(.27+soft2,.27-soft2,g.x)*smoothstep(.26+soft2,.26-soft2,g.y),plain=smoothstep(.5,2.2,footprint);
+  float home=hash(key),night=smoothstep(.1,.8,skyState.w);
+  dye=mix(dye,dye*.35+vec3(.02,.03,.04),mix(hole*.8,.22,plain));
+  emission=roomLight(key.x*3.+key.y,home>.93?1.:.5)*night*mix(hole*step(.6,home)*(.25+.7*hash(key+3.)),.085,plain);
+ }
+#endif
+ else if(material==4){
   metal=.69;roughness=.36;
   // White and cream enamel over steel: fridges, washers, radiators.
   bool stoved=min(colour.r,min(colour.g,colour.b))>.82;
@@ -1073,7 +1104,7 @@ void main(){
    if(max(colour.r,colour.b)<.5)gRoad(world.xz,footprint,dist,dye,roughness);
 #endif
    // Bell Street is a quieter side road: keep the wear, soften the stone.
-   if(wideData.w>.5){dye=mix(calmDye,dye,ON_MAP?.94:.62);n=normalize(mix(calmN,n,ON_MAP?.72:.42));if(ON_MAP)dye*=vec3(.94,.90,.84);roughness=mix(calmRough,roughness,.6);}
+   if(wideData.w>.5){dye=mix(calmDye,dye,ON_MAP?.70:.62);n=normalize(mix(calmN,n,ON_MAP?.72:.42));if(ON_MAP)dye*=mix(vec3(.94,.90,.84),vec3(1.62,1.56,1.47),skyState.y*skyState.z);roughness=mix(calmRough,roughness,.6);}
   }else{
   float wear=noise(world.xz*.113);
   dye*=.88+.19*wear;
@@ -1203,8 +1234,8 @@ void main(){
 #ifdef ROOF_AT
  if(material==2&&normalV.y>.97&&dist<90.&&skyState.y>.3&&weatherState.z<.3){
   float low=.62*noise(world.xz*.17)+.38*noise(world.xz*.83);
-  float pool=smoothstep(.735,.785,low)*(1.-smoothstep(60.,90.,dist)),damp=smoothstep(.60,.74,low);
-  dye*=1.-.34*damp;roughness=mix(roughness,.10,pool);wetFilm=.34*pool;n=normalize(mix(n,vec3(0.,1.,0.),pool*.9));
+  float pool=smoothstep(.585,.65,low)*(1.-smoothstep(60.,90.,dist)),damp=smoothstep(.36,.60,low);
+  dye*=1.-.46*damp;roughness=mix(mix(roughness,.34,damp),.07,pool);wetFilm=max(.30*damp,.62*pool);n=normalize(mix(n,vec3(0.,1.,0.),pool*.9));
  }
 #endif
  if(weatherState.z>.001&&dist<145.&&world.y>-.005&&world.y<.51&&normalV.y>.93&&material<=2){
@@ -1228,7 +1259,7 @@ void main(){
    }
   }
  }
- if(fine>.001&&material!=5)dye*=1.+(hash(floor(uv*74.))-.5)*.16*fine;
+ if(fine>.001&&material!=5)dye*=1.+(hash(floor(uv*74.))-.5)*(ON_MAP&&material==2?.05:.16)*fine;
  if(material>=21&&material<=24){
   bool keys=material==24;
   if((keys&&sizing.w==1.)||(!keys&&sizing.w==2.)){
@@ -1347,8 +1378,8 @@ void main(){
   // Walls are lit by the strip of sky over their own street and by the
   // sunny side across from them, so no two shaded faces look the same.
   vec3 open=openSky(world,normalV);
-  vec3 above=skyLight()*mix(vec3(.372,.512,.695),vec3(.330,.418,.535),smoothstep(.5,.9,normalV.y))*skyWeight*mix(.36,1.55,open.x);
-  vec3 across=sunlight()*(vec3(.215,.166,.112)*open.y+vec3(.030,.025,.018)*(1.-skyWeight)*open.x);
+  vec3 above=skyLight()*mix(vec3(.330,.490,.735),vec3(.330,.418,.535),smoothstep(.5,.9,normalV.y))*skyWeight*mix(.55,1.85,open.x);
+  vec3 across=sunlight()*(vec3(.350,.258,.160)*open.y+vec3(.030,.025,.018)*(1.-skyWeight)*open.x);
   ambient=mix(dye*(above+across+bounce*.5)*ao*(.8+.2*shade),ambient*1.22,open.z);
  }
 #endif
@@ -1363,7 +1394,7 @@ void main(){
  }
  if(wideData.w>.5){
   vec3 fill=mix(vec3(.735,.813,.93),vec3(1.02,.98,.93),skyState.w);
-  ambient=ambient*fill+dye*vec3(.066,.042,.024)*ao*(1.-nl*shade);
+  ambient=ambient*fill+dye*vec3(.066,.042,.024)*(ON_MAP?mix(1.,.45,skyState.y):1.)*ao*(1.-nl*shade);
   direct*=mix(SUNNY,vec3(.65,.63,.61),skyState.w);
  }
  if(material==5&&window>.1){
@@ -1372,11 +1403,13 @@ void main(){
   if(wideData.w>.5){
    // Some rooms are occupied at dusk. Use a stable address so adjacent
    // panes pick the same warm interior even as the camera moves.
+#ifndef ROOF_AT
    float home=hash(floor(vec2(anchor.x+anchor.z,anchor.y)*vec2(.26,.31))+vec2(18.,9.));
    float night=smoothstep(.23,.78,skyState.w);
    float lived=anchor.y<3.14?.52:step(.43,home)*(.63+.47*home);
    if(halfFace.y>.36&&halfFace.x>.21&&abs(normalV.y)<.12)
     emission+=vec3(1.,.478,.179)*night*lived*window*(.37+.33*home);
+#endif
    emission*=2.15;
   }else emission*=1.38;
   // Broken glass and windows of a room without power show only what
@@ -1407,6 +1440,10 @@ void main(){
    if(cover>.96)break;
   }
   vec3 reflectedWall=vec3(.073,.054,.043)*skyLight();
+#ifdef ROOF_AT
+  // The houses across the street, the sunny ones warm.
+  reflectedWall+=(vec3(.070,.064,.058)*skyLight()+vec3(.075,.054,.034)*sunlight()*max(0.,-dot(reflection.xz,sun.xz))*(.55+.9*noise(vec2(dot(world.xz,reflection.zx)*.4,world.y*.5+reflection.y*6.))))*skyState.y;
+#endif
   if(reflection.y>.07){
    vec2 cloud=(world.xz+reflection.xz*(1930.-world.y)/reflection.y+seconds*vec2(-8.1,2.8))*.0016;
    env+=skyLight()*vec3(.32,.27,.22)*smoothstep(.42,.68,noise(cloud))*smoothstep(.07,.21,reflection.y);
@@ -1824,7 +1861,7 @@ void main(){
    float h=(float(i)+jitter)*gap;vec2 q=eye.xz+ray.xz*mix(t0,t1,h)+drift;
    // Big heaps, each crowned with smaller ones.
    float base=noise(q*.00042+3.)*.60+noise(q*.00103+17.)*.40;
-   float need=.545-.27*weatherState.y-.20*weatherState.z+.26*h*h+.10*smoothstep(.22,0.,h);
+   float need=CLOUD_NEED-.27*weatherState.y-.20*weatherState.z+.26*h*h+.10*smoothstep(.22,0.,h);
    float d=base-need;if(d<-.11)continue;
    float puff=noise(q*.0037+vec2(0.,h*3.1))*.55+noise(q*.0091+vec2(h*5.7,0.))*.28+noise(q*.023+h*9.)*.17;
    d+=(puff-.52)*(.17+.10*h);if(d<=0.)continue;
@@ -1832,7 +1869,7 @@ void main(){
    float over=noise((q+sunward)*.00042+3.)*.60+noise((q+sunward)*.00103+17.)*.40-need-.05;
    float shadeIn=exp(-max(0.,over+.55*d)*(9.-5.*h));
    float powder=.62+.38*smoothstep(0.,.6,h+.4*puff);
-   vec3 tone=mix(vec3(.300,.372,.468),vec3(1.62,1.52,1.38),shadeIn*powder);
+   vec3 tone=mix(vec3(.290,.365,.470),vec3(1.36,1.29,1.20),shadeIn*powder);
    tone+=vec3(1.5,1.18,.68)*pow(s,14.)*(1.-thick)*.8;
    float a=thick*.84;sum+=clearness*a*tone;clearness*=1.-a;
   }
@@ -1897,6 +1934,8 @@ void main(){
    sky=mix(sky,tone,silhouette*strength);
   }
  }
+ // One point without a value would spread through the glow into a black square.
+ if(any(isnan(sky))||any(isinf(sky)))sky=air(ray);
  outColour=vec4(sky,1.);
 }
 )LONDON";
@@ -2417,7 +2456,7 @@ vec3 reflectedScene(vec3 original,float z){
 #ifdef ROOF_AT
  // The last puddles of a dry day mirror the street like wet roads do.
  if(!river&&weatherState.z<.16&&z<70.&&hit.y>-.03&&hit.y<.065){
-  pool=smoothstep(.735,.785,.62*noise(hit.xz*.17)+.38*noise(hit.xz*.83));if(pool<.05)return original;
+  float low=.62*noise(hit.xz*.17)+.38*noise(hit.xz*.83);pool=smoothstep(.585,.65,low)+.40*smoothstep(.36,.60,low);pool=min(1.,pool);if(pool<.05)return original;
  }
 #endif
  if(!river&&((weatherState.z<.16&&pool==0.)||hit.y<-.015||hit.y>.51||z>92.))return original;
@@ -2466,7 +2505,7 @@ vec3 reflectedScene(vec3 original,float z){
    colour+=.25*(textureLod(frameRGB,loc+spread,0.).rgb+textureLod(frameRGB,loc-spread,0.).rgb);
    float puddle=smoothstep(.28,.78,noise(hit.xz*vec2(.51,.89)));
    float amount=river?RIVER_SHOWS+(.86-RIVER_SHOWS)*fifth(1.-pitch):weatherState.z*(.34+.55*puddle)*(.55+.85*fifth(1.-pitch));
-   if(pool>0.)return mix(original,min(colour,vec3(2.6)),pool*fade*(.30+.62*fifth(1.-pitch)));
+   if(pool>0.)return mix(original,min(colour,vec3(2.6)),pool*fade*(.22+.70*fifth(1.-pitch)));
    if(wideData.w>.5&&!river)amount*=.46+.38*smoothstep(.25,.73,noise(hit.xz*.96));
    return mix(original,min(colour,vec3(2.6)),amount*fade);
   }
@@ -2542,13 +2581,14 @@ void main(){
   // while retaining the warm hue of the lights and the weather palette.
   float y=luma(c);
   float shade=(1.-smoothstep(.032,.23,y))*(1.-sky);
-  c*=mix(vec3(1.),vec3(.978,1.,1.029),shade);
+  c*=mix(vec3(1.),mix(vec3(.978,1.,1.029),vec3(.93,.99,1.09),ON_MAP?skyState.y*(1.-weatherState.y):0.),shade);
   c*=.934+.105*smoothstep(.015,.29,y);
 #ifdef ROOF_AT
   // Clear days are crisp: fuller colour, deeper shade and whites that reach white.
   float clear=skyState.y*(1.-.75*weatherState.y);
   c*=1.+.13*clear*smoothstep(.10,.55,y)-.10*clear*(1.-smoothstep(.02,.16,y));
-  c=max(vec3(0.),mix(vec3(luma(c)),c,1.045-.027*night+.05*clear));
+  c*=mix(1.,clamp(pow(max(luma(c),.002)/.22,.11),.62,1.18),clear*(1.-.6*sky));
+  c=max(vec3(0.),mix(vec3(luma(c)),c,1.045-.027*night+.11*clear));
 #else
   const float clear=0.;
   c=max(vec3(0.),mix(vec3(luma(c)),c,1.045-.027*night));
@@ -2600,7 +2640,7 @@ static char diagnostics[8192];
 static U compile(const char*label,U stage,const char*text,const char*prefix,const char*lib=""){
  U shader=CreateShader(stage);
  if(!shader)return 0;
- const char* source[]={"#version 430 core\n",mapMode&&World::wet?"#define MAP_SEA\n":"",mapMode?Roofs::source():"",mapMode?"#define SUNNY vec3(1.60,1.31,1.01)\n#define ON_MAP true\n#define GLASS mix(.235,.42,skyState.y)\n#define HAVEN_Z 1e9\n#define BELL_Z -1e9\n#define STREET_AIR mix(.00115,.00022,smoothstep(12.,95.,eye.y))\n":"#define SUNNY vec3(1.23,1.132,1.014)\n#define ON_MAP false\n#define GLASS .235\n#define HAVEN_Z 6020.\n#define BELL_Z 4928.\n#define STREET_AIR .00272\n",sharedCode,stage==0x8b30?workshopFS:"",prefix,lib,text};
+ const char* source[]={"#version 430 core\n",mapMode&&World::wet?"#define MAP_SEA\n":"",mapMode?Roofs::source():"",mapMode?"#define SUNNY vec3(1.84,1.30,.82)\n#define ON_MAP true\n#define CLOUD_NEED .572\n#define GLASS mix(.235,.56,skyState.y)\n#define HAVEN_Z 1e9\n#define BELL_Z -1e9\n#define STREET_AIR mix(.00115,.00022,smoothstep(12.,95.,eye.y))\n":"#define SUNNY vec3(1.23,1.132,1.014)\n#define ON_MAP false\n#define GLASS .235\n#define HAVEN_Z 6020.\n#define BELL_Z 4928.\n#define STREET_AIR .00272\n",sharedCode,stage==0x8b30?workshopFS:"",prefix,lib,text};
  ShaderSource(shader,9,source,nullptr);CompileShader(shader);
  int ok=0;GetShaderiv(shader,0x8b81,&ok);
  if(!ok){
@@ -2974,6 +3014,7 @@ static void collect(Frame&data,const Draw*list,int count){
   if(distance2>=900.f)return;
   if(kind==5&&daylight<.5f&&(d.rgb&RoomPower::cutBits));
   else if(kind==5&&londonWindows)londonPane(data,d,delta,frontage);
+  else if(kind==5&&(d.rgb&0xfffff0u)==0x92bbc0u&&!(d.rgb&15u)); // nobody in
   else if(kind==5&&daylight<.98f&&d.h.y>.55f&&d.p.y>.66f&&d.p.y<6.2f&&mx(d.h.x,d.h.z)>.52f){
    float level=mn(3.9f,d.h.y*mx(d.h.x,d.h.z));
    float merit=level/(8.f+distance2);
@@ -3157,7 +3198,7 @@ static void upload(bool wide){
 #include "settle.inc"
 static void constants(Camera c,int w,int h,float clock,const Draw*list,int count){
  float day=clamp(daylight,0.f,1.f),warm=clamp((day-.32f)/.68f,0.f,1.f),bright=clamp(day/.32f,0.f,1.f);
- V sun=norm({-.684f,.162f+(streetView(c.eye)?.395f:.58f)*warm+.46f*(1.f-bright),.434f});
+ V sun=norm({-.684f,.162f+(mapMode?.29f:streetView(c.eye)?.395f:.58f)*warm+.46f*(1.f-bright),.434f});
  V x=norm(cross(V{0,1,0},sun));
  V y=cross(sun,x);
  // Near coverage stays at ~3 cm per texel along streets. Each cascade is

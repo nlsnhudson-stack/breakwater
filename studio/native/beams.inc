@@ -47,7 +47,7 @@ out vec4 outColour;
 void main(){
  float a;
  if(tone.w>1.5){
-  float y=uv.y*.5+.5;
+  float y=clamp(uv.y*.5+.5,0.,1.); // an edge sample can lie just outside the card
   a=smoothstep(0.,.10,y)*pow(1.-y,1.6)*(exp(-3.4*(uv.x-.42)*(uv.x-.42)/.2)+exp(-3.4*(uv.x+.42)*(uv.x+.42)/.2)+.5)*(1.-smoothstep(.55,1.,abs(uv.x)));
  }else{
   float r=dot(uv,uv);if(r>1.)discard;

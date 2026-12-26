@@ -19,6 +19,7 @@ static void mapShots(){
   if(sscanf(q,"%39s %d %f %f %f %f %f %f %f",name,&light,v,v+1,v+2,v+3,v+4,v+5,v+6)==9){
    Menu::act(light==2?Menu::NIGHT:light==1?Menu::SUNSET:Menu::DAY);Render::weather=light==3?2:0;Render::rain=light==3?1.f:0.f;user.mode=0;user.eye=local({v[0],mx(v[1],1.7f),v[2]});user.yaw=atan2f(v[3]-v[0],v[2]-v[5]);for(int k=0;k<12;k++){user.eye=local({v[0],mx(v[1],1.7f),v[2]});tick();}
    Camera c=look(local({v[0],v[1],v[2]}),local({v[3],v[4],v[5]}));c.tanHalfY=v[6];for(int k=0,most=opt("--taa")?40:6;k<most;k++){if(opt("--live")){tick();Phys::blend=1;eventCount=0;}render(c,false,0,0);SwapBuffers(dc);}frame(c,name);
+   if(opt("--panes")){int shown=0;query(c.eye+c.dir*25,{25,12,25},[&](int r){const Box& b=boxes[r];if((b.flags&255)!=5||mx(b.s.x,b.s.z)<.3f||b.p.y<4||shown++>40)return;logline("PANE %s row=%d %.1f %.1f %.1f size=%.2f/%.2f/%.2f rgb=%08x owner=%u",name,r,b.p.x,b.p.y,b.p.z,b.s.x,b.s.y,b.s.z,b.rgb,b.group/100);});}
   }
   while(*q&&*q!='\n')++q;if(*q)++q;
  }
