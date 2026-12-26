@@ -1,9 +1,4 @@
-/native/obj/
-/native/run/
-/native/traces/
-/native/snapshots/
-/native/user-saves/
-/native/assets/**/*.bin
-/native/assets/coach.bin
+# Left over from the old towns
+/native/
 /outputs/
 *.partial

@@ -14,7 +14,7 @@ static bool guiding(int who){return guides[who].on;}
 static const User& standing(int who){return guides[who].on?guides[who].home:who?guest:user;}
 static bool canGuide(int who){
  if(replay||Flight::aboard(who)||(who?guest:user).mode!=1)return false;
- return who?!passengerCar&&!ShipGuest::active():!Marine::active()&&Actors::riding<0&&!watching;
+ return who?!passengerCar&&!ShipGuest::active():!Marine::active()&&!watching;
 }
 static void homeward(int who){
  auto& g=guides[who];if(!g.on)return;g.on=false;User& u=who?guest:user;

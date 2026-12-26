@@ -82,7 +82,7 @@ static void draw(Camera cam,int viewer,bool shadow){
    seated=i?ShipGuest::driving(-1):!Marine::fleet.seat.walk.deck;
    if(self&&seated)continue;
    foot=eye-up*Marine::OnDeck::eyeHeight(i);
-  }else if(u.mode!=1||(i?passengerCar:watching||Actors::riding>=0))continue;
+  }else if(u.mode!=1||(i?passengerCar:watching))continue;
   if(!a&&!(i?ShipGuest::active():Marine::active())&&!Swim::current(i,u))eye-=up*(Gait::drop*Gait::body[i].low);
   V r=norm(cross(f,up));bool first=!shadow&&self&&len(cam.eye-eye)<.22f;
   if(!self&&(len(cam.eye-eye)>85||dot(eye-cam.eye,cam.dir)<-2.f||len(cam.eye-eye)<.23f))continue;

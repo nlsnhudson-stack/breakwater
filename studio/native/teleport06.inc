@@ -26,8 +26,7 @@ static bool alongside06(const User& from,User& result){
 static void endRide06(int who){
  if(who){ShipGuest::reset();passengerCar=false;Flight::book.parked=0;}
  else{
-  if(!streetMode&&user.mode==2&&!Flight::book.parked)londonParkCar();
-  alight();watching=false;
+  watching=false;
   throttleInput=steeringInput=0;brakeInput=boostInput=false;
  }
 }
@@ -47,39 +46,6 @@ static constexpr Sight06 sights06[]={
 };
 constexpr int sightCount06=sizeof(sights06)/sizeof(sights06[0]);
 static int sightIndex06[2];
-static void nextLondon06(int who){
- if(replay||Menu::page||(who&&!split))return;
- User saved=user,other=who?user:guest;
- auto& actor=who?guest:user;
- for(int j=0;j<sightCount06;j++){
-  int i=(sightIndex06[who]+j)%sightCount06;
-  auto& s=sights06[i];V d=s.aim-s.eye;
-  if(len(actor.eye-s.eye)<2)continue;
-  User dest={s.eye,atan2f(d.x,-d.z),atan2f(d.y,__builtin_sqrtf(d.x*d.x+d.z*d.z))};
-  bool safe=false;
-  if(!s.aerial){
-   user=dest;safe=groundUser(s.eye,1);dest=user;user=saved;
-   if(safe)safe=Flight::trafficSpace(dest.eye-V{0,.8f,0},{.3f,.87f,.3f});
-  }else{
-   V half={.45f,.45f,.45f};
-   for(int k=0;k<20&&!safe;k++){
-    dest.eye=s.eye+V{0,k*2.f,0};
-    safe=!overlap(dest.eye,half)&&Flight::trafficSpace(dest.eye,half);
-   }
-  }
-  if(!safe)continue;
-  if(split&&len(dest.eye-other.eye)<1){
-   User beside;if(!alongside06(dest,beside))continue;dest=beside;
-  }
-  if(!who)Flight::keepPassenger();
-  Flight::releaseSeat(who);endRide06(who);actor=dest;
-  fallMotion06[who]={};walkEase06[who]=0;
-  if(who)Actors::guest=guest.eye;
-  sightIndex06[who]=(i+1)%sightCount06;
-  char line[100];sprintf(line,"P%d    /    %s    /    %d of %d",who+1,s.name,i+1,sightCount06);notice(line);return;
- }
- notice("No clear viewpoint    /    Position kept");
-}
 void joinVehicle(int who){
  if(!split||replay||U(who)>1)return;
  if(ShipGuest::join(who))return;
@@ -111,7 +77,7 @@ void joinVehicle(int who){
   return;
  }
  User from=who?user:guest,safe;
- if(who&&(serviceBusy()||watching)){from.eye=getCamera().eye;from.mode=0;}
+ if(who&&(watching)){from.eye=getCamera().eye;from.mode=0;}
  if(!alongside06(from,safe)){notice("No clear space nearby    /    Position kept");return;}
  Flight::releaseSeat(who);endRide06(who);to=safe;
  if(who)Actors::guest=guest.eye;

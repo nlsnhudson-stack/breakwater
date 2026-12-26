@@ -1,6 +1,6 @@
 // Surface finish is a render tag, preserved on fragments. Compute courses in
 // metres, not as a fraction of the procedural panels between window cuts.
-R"LONDON(
+R"GLSL(
 void streetBrick(inout vec3 dye,inout vec3 n,inout float roughness,
                  vec2 p,vec3 horizontal,vec3 vertical,int finish,float pixel,float detail,float level){
  bool stock=finish==1,red=finish==2,glaze=finish==3,clinker=finish==4,stone=finish==5,wash=finish==6;
@@ -68,4 +68,4 @@ void streetBrick(inout vec3 dye,inout vec3 n,inout float roughness,
  n=normalize(n+slope*(horizontal*(lip.x+(fired-.5)*.12)+vertical*(lip.y+grit*.3)));
  roughness=clamp(roughness+resolve*(.12*(oxide-.5)+seam*(glaze?.58:.097)),.08,.98);
 }
-)LONDON"
+)GLSL"

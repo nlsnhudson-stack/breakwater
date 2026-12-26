@@ -20,7 +20,7 @@ static void lights(){
  start();Menu::act(Menu::NIGHT);Render::weather=0;Render::rain=0;nightSteps(3);
  // Break an indoor lamp the way a tool does. Its light and its glow go.
  int rooms=0;V used[3]={},lastEye{},lastAim{};
- for(int i=streetFirst;i<havenFirstRow&&rooms<3;i++){
+ for(int i=streetFirst;i<streetEnd&&rooms<3;i++){
   const Box b=boxes[i];
   if(removed[i]||(b.flags&49152u)!=32768u||(b.flags&1024)||b.p.y<2||b.p.y>3.6f||b.s.x*b.s.y*b.s.z<.004f)continue;
   bool close=false;for(int k=0;k<rooms;k++)close|=len(used[k]-b.p)<9;if(close)continue;
@@ -71,7 +71,7 @@ static void lights(){
  };
  constexpr int house=63003,other=63017;V lo,hi;extent(house,lo,hi);
  float mine=front(house),theirs=front(other);int off=0;
- for(int i=streetFirst;i<havenFirstRow;i++){
+ for(int i=streetFirst;i<streetEnd;i++){
   const Box& b=boxes[i];U kind=b.flags&255;V h=b.s*.5f;
   bool lamp=(b.flags&49152u)==32768u||(kind==7&&h.y<.225f&&mx(h.x,h.z)>.605f&&b.p.y>2);
   if(!lamp||removed[i]||(b.flags&1024)||b.p.x<lo.x||b.p.x>hi.x||b.p.z<lo.z-.9f||b.p.z>hi.z+.9f)continue;
@@ -84,7 +84,7 @@ static void lights(){
  check(ab(theirsOff-theirs)<theirs*.03f,"Another house lost its lights");
  // Finishes travel in the paint of the blocks. Grass keeps to open ground.
  int kinds[8]={};
- for(int i=streetFirst;i<havenFirstRow;i++){U m=boxes[i].flags&255;if(m==0||m==6||m==7)++kinds[(boxes[i].rgb>>28)&7];}
+ for(int i=streetFirst;i<streetEnd;i++){U m=boxes[i].flags&255;if(m==0||m==6||m==7)++kinds[(boxes[i].rgb>>28)&7];}
  logline("BELL FINISH fabric=%d carpet=%d plaster=%d leather=%d enamel=%d",kinds[1],kinds[2],kinds[4],kinds[6],kinds[7]);
  check(kinds[1]>1000&&kinds[2]>300&&kinds[4]>300&&kinds[7]>300,"Street finishes");
  lightView(streetOrigin+V{0,1.2f,-70},streetOrigin+V{0,.3f,-80},.6f);int field=Terrain::visibleGrasses;

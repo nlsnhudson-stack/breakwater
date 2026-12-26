@@ -73,7 +73,7 @@ export class NativeView{
  finally{this.busy=false}
  }
  start(pack,width,height){
-  if(!fs.existsSync('native/run/new-planes.bin'))placeAircraft('native/run')
+  placeAircraft('native/run') // written only when it is missing, changed or of an older kind
  const token=randomInt(1,2147483647),pipe='\\\\.\\pipe\\bwstudio-'+process.pid+'-'+token
  const file=path.join(folder,'studio-view-'+process.pid+'-'+token+'.bwpack')
  const exe=path.join(folder,'StudioViewport07.exe')

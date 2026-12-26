@@ -43,7 +43,7 @@ static void all(){
  fresh();Flight::startMode=0;Flight::launch06(0,2,false);frame(3);{auto& a=Flight::forSeat(0);const bool was=a.cockpit,gear=a.gearDown;press(0,R3);test(a.cockpit!=was,"R3 changes the view in a plane");press(0,Square);test(a.gearDown!=gear,"Square works the wheels");
   press(0,Circle);test(Flight::active(),"a tap of Circle keeps you aboard");held[0].buttons=Circle;frame(45);held[0].buttons=0;frame();test(!Flight::active()&&user.mode!=2,"holding it jumps out");}
  // A lift.
- fresh();{bool done2=false;for(int r=streetFirst;r<havenFirstRow&&!done2;r++){bool across;if(!Lifts::doors(r,across))continue;const Box b=boxes[r];const V out=Lifts::front(r,across);if(dot(out,out)<.5f)continue;V p=b.p+out*1.3f;p.y=b.p.y-1.2f;const float y=footing(p+V{0,.45f,0},.8f);if(y<p.y-.3f)continue;
+ fresh();{bool done2=false;for(int r=streetFirst;r<streetEnd&&!done2;r++){bool across;if(!Lifts::doors(r,across))continue;const Box b=boxes[r];const V out=Lifts::front(r,across);if(dot(out,out)<.5f)continue;V p=b.p+out*1.3f;p.y=b.p.y-1.2f;const float y=footing(p+V{0,.45f,0},.8f);if(y<p.y-.3f)continue;
    user.mode=1;user.eye={p.x,y+1.696f,p.z};user.yaw=atan2f(-out.x,out.z);user.pitch=0;user.v=user.vy=0;user.grounded=true;frame(2);if(Lifts::facing(user)<0)continue;press(0,Square);auto& a=Lifts::rides[0];if(a.stage!=1)continue;done2=true;
    const int was=a.aim;press(0,a.aim>0?Down:Up);test(a.aim!=was&&!Menu::page,"the d-pad chooses the floor");const float want=a.base[a.aim];press(0,Square);test(a.stage==2,"Square sends the lift");int k=0;while(Lifts::riding(0)&&k++<900)frame();test(user.mode==1&&ab(user.eye.y-want-1.7f)<.5f,"and it arrives");
   }test(done2,"a lift was found");}

@@ -41,10 +41,10 @@ bool screen(){
  if(W<320||Ht<180||W>8192||Ht>8192)fail("screen dimensions");
  U style=fullScreen||isTest?0x80000000u:0xcf0000u;
  H inst=GetModuleHandleA(nullptr);
- WC wc={32,windowProc,0,0,inst,nullptr,LoadCursorA(nullptr,(const char*)32512),nullptr,nullptr,"BWNativeLondon"};
+ WC wc={32,windowProc,0,0,inst,nullptr,LoadCursorA(nullptr,(const char*)32512),nullptr,nullptr,"Breakwater"};
  if(!RegisterClassA(&wc))fail("window class");
  Rect q={0,0,W,Ht};AdjustWindowRect(&q,style,0);
- win=CreateWindowExA(0,wc.name,ownGame()?"Breakwater":"Breakwater    /    London     |     Native 0.7"
+ win=CreateWindowExA(0,wc.name,"Breakwater"
 #ifdef TEST_NATIVE06
  "    |    TEST recording"
 #endif

@@ -1,4 +1,4 @@
-// A map drawn in Studio. It stands alone: no London, Kingshaven or Skipton.
+// A map drawn in Studio. It stands alone.
 // The file holds each different building once, however many times it is used.
 // A place on the map is a building number, a position, a quarter turn and an
 // owner number. The turn is kept in the top two bits of the owner.

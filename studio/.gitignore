@@ -4,13 +4,12 @@
 /node_modules/
 /*.lnk
 /editor.log
+/baseline.log
 /native/obj/
 /native/run/
 /native/traces/
 /native/snapshots/
 /native/user-saves/
-/native/assets/**/*.bin
-/native/assets/coach.bin
 /projects/history/
 /maps/history/
 /library/masters/history/

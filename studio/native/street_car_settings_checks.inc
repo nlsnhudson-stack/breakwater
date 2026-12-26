@@ -2,7 +2,7 @@
 // Toggling during a game must not reset the vehicle or modify the save.
 static void carSettingsChecks(){
  check(isTest&&opt("--bell-car-settings")&&!funCarMode,"default fun driving off");
- spot(3);Menu::open(Menu::HOME);Menu::act(Menu::OPTIONS);
+ visitStreet();Menu::open(Menu::HOME);Menu::act(Menu::OPTIONS);
  Menu::renderMenu();
  check(Menu::page==Menu::SETTINGS&&Menu::count&&Menu::list[0].id==Menu::FUN_CAR_T,"title settings button");
  if(funCarMode)Menu::act(Menu::FUN_CAR_T);

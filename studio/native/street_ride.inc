@@ -4,7 +4,6 @@
 static void streetRide(float dt,V prior){
  using namespace Road;
  auto& state=wheelState;auto& a=state.tyres;const Type& t=spec(motorChoice);
- CarCuts::LondonShell owner(Coach::streetType(t.mesh),!streetMode);
  V p=user.eye-V{0,1.132f,0},f=forward(user.yaw),r={-f.z,0,f.x};
  HullPose before=drivePose(p+V{0,.012f,0},user.yaw);
  int row[4]={};V h={};
@@ -143,7 +142,7 @@ static void streetRide(float dt,V prior){
   execute({simTick,-1,hit,prior,Ride::impact*clamp(.8f+.14f*mass(t.mesh),.8f,2.f),0,1},true);
  }
  user.eye.y=ground+1.132f;
- if(streetMode&&(state.panel.missing&(1u<<Coach::Street::Floor))&&state.panel.disabled){
+ if((state.panel.missing&(1u<<Coach::Street::Floor))&&state.panel.disabled){
   streetVehicleToggle();notice("Chassis lost");
  }
 }

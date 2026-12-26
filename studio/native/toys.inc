@@ -63,7 +63,7 @@ bool use(float r,User* who,const Camera* source){
   r*=gain;
  }
  if(k==12){
-  if(Flight::active()||Flight::rider[1].inside||Flight::plane.pilot==2||Actors::riding>=0){notice("Leave the vehicle first");return false;}
+  if(Flight::active()||Flight::rider[1].inside||Flight::plane.pilot==2){notice("Leave the vehicle first");return false;}
   // A real unoccupied airframe follows the same step, sweep and debris path.
   // Uncrewed flyovers must not mutate a player's checkpoint or passenger.
   auto& book=Flight::book;

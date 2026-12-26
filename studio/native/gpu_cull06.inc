@@ -12,7 +12,7 @@ namespace GpuCull06 {
 struct IndirectArgs {U count,instanceCount,first,baseVertex,baseInstance;};
 static_assert(sizeof(Draw)==40&&sizeof(IndirectArgs)==20);
 static bool enabled=true;
-constexpr char cullCS[]=R"LONDON(
+constexpr char cullCS[]=R"GLSL(
 #version 430
 layout(local_size_x=256) in;
 layout(std430,binding=0) readonly buffer In{uint wordsIn[];};
@@ -65,7 +65,7 @@ void main(){
  uint slot=first+alive[me]-1u,base=i*10u;
  for(uint k=0u;k<10u;k++)wordsOut[slot*10u+k]=wordsIn[base+k];
 }
-)LONDON";
+)GLSL";
 // Per-eye (channel 0/1) persistent buffers, allocated by renderer init.
 static U outBuffer[2],argsBuffer[2],vao[2];
 static bool ready;

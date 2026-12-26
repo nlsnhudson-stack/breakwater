@@ -26,3 +26,6 @@ Each goal is finished, checked, committed and pushed before the next one starts.
    - Airliners carry passengers and crew. They lean with the aircraft, get uneasy, then panic; they are thrown about in their belts in a crash, go out with their seats if those are torn loose, and climb or run out when there is a way. Check: `--map-riders`, pictures with `--rider-shots`.
    - A ring of holes frees the piece of skin inside it, and it falls. A rocket leaves torn pieces with ribs on the back, not a blank. A cut all the way round takes the tail off. Check: `--map-hull`, pictures with `--hull-shots`.
    - Cars no longer tear up pavements. Check: `--map-dent`.
+17. **The old towns put away** - done, 26 December 2026.
+   - London, Kingshaven and Skipton, and everything only they used, are on the branch `old/london-and-skipton`. The new map, Studio and one engine are what is left.
+   - The engine is 5 MB instead of 10. Its shared pictures and shapes are 3 MB in the repository instead of over 400, and one script builds it.

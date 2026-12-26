@@ -12,7 +12,7 @@ constexpr int modelCount=18+Cars06::merseySlots;
 static Shell06 shells[modelCount];
 static int streetType(int k){return Cars06::mersey(k)?18+(k-Cars06::merseyFirst):9+(k==7?5:k==1?3:k==3?4:k==2?1:k==9?8:k==8?6:k==11?2:0);}
 static int type06(int k){
- if(streetMode)return streetType(k);
+ return streetType(k);
  return k==7?5:k==1?3:k==3?4:k==2||k==10?1:k==9?8:k==8?6:k==11?2:0;
 }
 static float bay06(int type){return type==3?2.25f:1.f;}

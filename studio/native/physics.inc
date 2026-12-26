@@ -1,9 +1,6 @@
 // All persistent references are row offsets. Arrays can grow on the owner thread
 // between barriers; jobs only access the immutable index and their own rows.
 namespace Phys {
-#ifndef LONDON_PLUS
-static constexpr bool streetMode=false;
-#endif
 int moving,sleeping,towers,pieces,contacts;
 template<class T> struct Pool {
  T* v;int n,cap;
@@ -164,20 +161,13 @@ static void damage(int owner){
 }
 namespace StreetBreak {
 // Travel can change the camera destination during a fall. Keep processing
-// already activated street rows until world reset, never London owners.
+// already activated street rows until world reset, never city owners.
 static bool active;
 static bool source(int row){
- #ifdef LONDON_PLUS
- #ifdef LONDON_BOROUGHS
- if(londonLots&&row>=londonLots&&row<streetFirst)return true;
- #endif
- return streetFirst>0&&row>=streetFirst&&row<skiptonFirst;
- #else
- return false;
- #endif
+ return streetFirst>0&&row>=streetFirst&&row<streetEnd;
 }
-static bool building(int owner){return (streetMode||active)&&((owner>=63000&&owner<63100)||(owner>=70000&&owner<95000));}
-static bool fixture(int owner){return (streetMode||active)&&((owner>63100&&owner<70000)||(owner>95000&&owner<(mapMode?OWNER_MAX:170000)));}
+static bool building(int owner){return ((owner>=63000&&owner<63100)||(owner>=70000&&owner<95000));}
+static bool fixture(int owner){return ((owner>63100&&owner<70000)||(owner>95000&&owner<(mapMode?OWNER_MAX:170000)));}
 static int takeDown(int owner);
 static void markFixture(int owner);
 static void reset();
@@ -243,21 +233,7 @@ int impact(V point,float radius,V velocity,float energy,int mode){
   ++changes;
   if(w.detached)continue;
   cutWall(w.row);Header::schedule(w,a);
-  #ifdef STREET_KIT
-  Streets::mark(w.row);
-  #endif
  }
- #ifdef STREET_KIT
- changes+=Streets::release(bodies,noPins06,[&](int row,int index){
-  if(index<0){
-   edited(row);dropSupport06(-2-row);removed[row]=1;anchored[row]=0;
-   const Box& b=boxes[row];index=body(row,false);
-   attach(index,b.p,b.s*.5f,row);seal(index);
-  }else anchored[row]=mx(0.f,anchored[row]-8.f*volume(bodies[index].half));
-  recordLoss(row,point,8.f*volume(bodies[index].half),velocity);
-  impulse(index,point,velocity,radius);
- });
- #endif
  changes+=freeMasonry(point,velocity);
  if(a.punch)Patch::breakthrough(a,previous);
  if(ram&&changes){

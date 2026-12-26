@@ -1,20 +1,8 @@
-// The converted London rows remain authoritative. Every detailed branch
-// refers to a collision proxy. Every rut physically replaces a source slab.
+// The ground: grass, leaves, ruts and craters. Every rut physically replaces
+// the slab it was pressed into.
 namespace Terrain {
-struct Header {U magic,treeFirst,trees,rootFirst,roots,kits,parts,pages;};
-struct Tree {V p;float scale;U kit,turn;};
-struct Kit {U first,far,mid,full;};
-struct Shape {Draw d;U proxy;};
-struct Patch {U key,first,count;};
-static_assert(sizeof(Tree)==24&&sizeof(Shape)==44);
-static Header *header;
-static Tree *trees;
-static Kit *kits;
-static Shape *shapes;
-static Patch *patches;
-static B *plants,*land,*cut;
-static int firstTree,firstRoot;
-static int nearbyTrees,visibleGrasses,detailRows;
+static B *cut;
+static int visibleGrasses;
 // Stream one instance per clump or spray. The GPU expands tapered curved
 // blades, petals and elliptical leaves; the source rows retain all ownership.
 struct Plant {V p;float h,seed,type;};
@@ -61,55 +49,9 @@ void reset(){
  clearSheets();clearTrack();layers.n=spans.n=strikes=0;gradeHash=0;
  indexDirty06=true;
 }
-void init(){
- H f=openf("terrain.bin");
- if(!valid(f))fail("terrain.bin missing");
- U bytes=GetFileSize(f,nullptr);
- if(bytes<16777216||bytes>33554432)fail("terrain size");
- header=(Header*)alloc(bytes);
- if(!get(f,header,bytes))fail("terrain read");
- closef(f);
- auto& h=*header;
- Q need=sizeof(Header)+24ull*h.trees+16ull*h.kits+44ull*h.parts+12ull*h.pages+2ull*h.roots+16777216;
- if(h.magic!=0x314e5254||need!=bytes||h.treeFirst+20ull*h.trees!=h.rootFirst||(!mapMode&&h.rootFirst+Q(h.roots)!=Q(sourceCount)))
-  fail("terrain mismatches map");
- trees=(Tree*)(header+1);kits=(Kit*)(trees+h.trees);shapes=(Shape*)(kits+h.kits);
- patches=(Patch*)(shapes+h.parts);plants=(B*)(patches+h.pages);land=plants+2*h.roots;
- firstTree=h.treeFirst;firstRoot=h.rootFirst;
- for(U i=0;i<h.trees;i++)if(trees[i].kit>=h.kits||trees[i].turn>3)fail("tree type");
- for(U i=0;i<h.kits;i++){
-  auto& k=kits[i];if(k.far>k.mid||k.mid>k.full||k.first+Q(k.full)>h.parts)fail("tree parts");
- }
- for(U i=0;i<h.parts;i++)if(shapes[i].proxy>=20)fail("branch proxy");
- for(U i=0;i<h.pages;i++)if(patches[i].first+Q(patches[i].count)>h.roots)fail("root page");
- // Keep the shapes of branches and leaves. None of the old trees or lawns.
- if(mapMode)h.trees=h.pages=h.roots=0;
- #ifdef LONDON_BOROUGHS
- if(LondonTrees::current){
-  if(firstTree!=LondonTrees::first||LondonTrees::current!=LondonTrees::count||
-     h.trees<=U(LondonTrees::moves[LondonTrees::count-1].tree))fail("London tree mapping");
-  for(auto& m:LondonTrees::moves)trees[m.tree].p+=m.shift;
-  if(isTest)LondonTrees::audit(h.trees);
- }
- #endif
- cut=make<B>((nbox+7)/8);reset();
- logline("TERRAIN trees=%u templates=%u details=%u roots=%u pages=%u bytes=%u",h.trees,h.kits,h.parts,h.roots,h.pages,bytes);
-}
+void init(){cut=make<B>((nbox+7)/8);reset();}
 U digest(){return gradeHash;}
 bool ignore(int row){return (layers.n||sheetCuts)&&row>=0&&(cut[row>>3]&(1u<<(row&7)));}
-static float range(const Tree& t){return 119.f+21.f*t.scale;}
-static float treeDist(V eye,const Tree& t){V d=eye-t.p;d.y-=4*t.scale;return dot(d,d);}
-bool hide(int row,V eye){
- if(!header||row<firstTree||row>=sourceCount)return ignore(row);
- if(row>=firstRoot)return true;
- auto& t=trees[(row-firstTree)/20];float r=range(t);
- return treeDist(eye,t)<r*r;
-}
-static bool lawn(V p){
- float x=clamp(2047.5f+p.x*.5f,0.f,4094.99f),z=clamp(2047.5f+p.z*.5f,0.f,4094.99f);
- int i=int(z)*4096+int(x);x-=int(x);z-=int(z);
- return ((1-x)*land[i]+x*land[i+1])*(1-z)+((1-x)*land[i+4096]+x*land[i+4097])*z>=11.f;
-}
 static bool eligible(const Box& b){
  U r=(b.rgb>>16)&255,g=(b.rgb>>8)&255,k=b.rgb&255;
  return (b.flags&255)==1&&!b.group&&!(b.flags>>16)&&g>r*1.01f&&g>k*1.13f&&b.p.y+b.s.y*.5f> -1;
@@ -175,7 +117,6 @@ static int surface(V p){
   if(y>top&&y<=p.y+1.f){top=y;row=i;}
  });
  if(row<0||top<p.y-.032f||top>p.y+.34f||!eligible(boxes[row]))return -1;
- if(boxes[row].rgb==0x7a9451&&!lawn(p))return -1;
  return row;
 }
 static void push(Layer& l,Span s,float x,float z,float X,float Z){
@@ -275,7 +216,7 @@ static bool grade(int row,V from,V path,float depth,bool apply,bool pavement=fal
     U k=U(fl(u*4))*92837111u^U(fl(v*4))*689287499u;
     float grain=Phys::noise(k);
     const float before=old.top-datum,lift=liftAt(d,scale,depth,grain,radial,before);
-    if((lift<before-.005f||(before>=0&&lift>before+.005f))&&(pavement||b.rgb!=0x7a9451||lawn(mid))){
+    if((lift<before-.005f||(before>=0&&lift>before+.005f))){
      if(!apply)return true;
      s.top=datum+lift;
      if(b.s.y<.55f||s.bottom>s.top-.08f)s.bottom=s.top-b.s.y;
@@ -297,7 +238,7 @@ static bool grade(int row,V from,V path,float depth,bool apply,bool pavement=fal
 #include "ground_sheets.inc"
 #include "track.inc"
 static float indent06(V previous,V current,float energy,bool aircraft,float radial=0,float penetration=0,int source=-1){
- if(!header||energy<10.f||spans.n>750000)return 0;
+ if(energy<10.f||spans.n>750000)return 0;
  int ground=source>=0?source:surface(current);bool pavement=source>=0&&paved06(boxes[source]);
  if(ground<0&&aircraft&&energy>=76){
   // Only excavate at the actual current surface, including earlier subsidence.
@@ -368,35 +309,6 @@ float touch(V previous,V current,float speed,float falling,bool aircraft=false){
 }
 #include "paving06.inc"
 float airTouch(V previous,V current,float energy){return touch(previous,current,energy,0,true);}
-static void drawTree(const Tree& tr,float t,U i,int proxy){
- float r=range(tr),sq=treeDist(camera.eye,tr);
- if(sq>=r*r||!inView(tr.p+V{0,4*tr.scale,0}-camera.eye,7*tr.scale,sq))return;
- ++nearbyTrees;
- auto& k=kits[tr.kit];float dist=__builtin_sqrtf(sq);
- float mid=1.f-ease((dist-68.f)/35.f),close=1.f-ease((dist-24.f)/26.f);
- U n=close>0?k.full:mid>0?k.mid:k.far;
- constexpr float cs[]={1,0,-1,0},sn[]={0,1,0,-1};
- float c=cs[tr.turn],s=sn[tr.turn],gust=sinf(t*1.49f+.47f*tr.p.x+.37f*tr.p.z);
- for(U j=0;j<n;j++){
-  auto& part=shapes[k.first+j];if(proxy>=0&&removed[proxy+part.proxy])continue;
-  Draw d=part.d;float weight=j<k.far?1.f:j<k.mid?mid:close;
-  d.p=tr.p+V{c*d.p.x+s*d.p.z,d.p.y,c*d.p.z-s*d.p.x}*tr.scale;
-  d.yaw+=1.570796327f*tr.turn;d.h=d.h*(weight*tr.scale);
-  if((d.mat&255)==8){
-   float sway=gust*(d.p.y-tr.p.y)*.006f;
-   d.p+=V{sway,0,-.46f*sway};d.tilt+=gust*(j>=k.mid?.105f:.027f);
-   int tier=dist<26?2:dist<58?1:0;
-   // Stable phase follows the template, independent of visibility ordering.
-   d.mat=Phys::mix(i*65537u+j)&65535u;
-   sprays[tier].add(d);leafCount+=leafCards[tier];
-   continue;
-  }
-  emit(d);
- }
-}
-static void treesDraw(float t){
- for(U i=0;i<header->trees;i++)drawTree(trees[i],t,i,firstTree+20*i);
-}
 // Street planting sits in the furniture kit, outside the park-tree table.
 // Keep each original collision proxy. Feather the coloured core into the
 // same wind-driven leaves as the park trees, including their sun casters.
@@ -443,36 +355,6 @@ void streetLeaves(const LeafRow* rows,int n){
   for(auto& q:own[k])q.n=0;cards[k]=0;
   for(int i=int(Q(leafN)*k/shares),end=int(Q(leafN)*(k+1)/shares);i<end;i++)leavesInto(leafRows[i].row,visible[leafRows[i].at],own[k],cards[k]);}});
  for(int k=0;k<shares;k++){leafCount+=cards[k];for(int tier=0;tier<3;tier++){auto& q=own[k][tier];auto& all=sprays[tier];if(!q.n)continue;all.need(all.n+q.n);memcpy(all.v+all.n,q.v,sizeof(Draw)*size_t(q.n));all.n+=q.n;}}
-}
-static void cover(float t){
- if(camera.eye.y>79.f)return;
- for(U j=0;j<header->pages;j++){
-  auto& page=patches[j];
-  V at{float((int(page.key%1024)-512)*24+12),0,float((int(page.key/1024)-512)*24+12)};
-  V d=at-camera.eye;float sq=dot(d,d);
-  if(sq>94*94||!inView(d,18,sq))continue;
-  for(U q=page.first;q<page.first+page.count;q++){
-   #ifdef LONDON_BOROUGHS
-   int original=firstRoot+q;
-   if(londonBuried&&(londonBuried[original/8]&(1<<(original%8))))continue;
-   #endif
-   const auto& b=boxes[firstRoot+q];V v=b.p-camera.eye;float dist=len(v);
-   if(dist>=74||!inView(v,.8f,dist*dist))continue;
-   float h=b.s.y;V p=b.p-V{0,h*.5f,0};
-   if(layers.n&&altered[patchKey(p)]){
-    float newTop=floor({p.x,p.y+.32f,p.z},1.3f,-1000);
-    if(newTop> -1000){
-     if(newTop<p.y-.003f)continue;
-     if(newTop>p.y+.01f)p.y=newTop-.007f;
-    }
-   }
-   ++visibleGrasses;
-   int type=plants[2*q];float seed=plants[2*q+1]*(1.f/255.f);
-   int tier=dist<27.f?2:dist<52.f?1:0;
-   roots[tier].add({p,h,seed,float(type)});
-   bladeCount+=grassBlades[tier];
-  }
- }
 }
 // Blades on any open green ground which has no baked clumps: Studio gardens,
 // verges and fields. The top surface decides, so paving, walls and craters
@@ -558,11 +440,8 @@ static void lawns(){
 void draw(){
  for(int i=0;i<3;++i)roots[i].n=sprays[i].n=0;
  bladeCount=leafCount=0;
- if(!header)return;
- int count=submitted;nearbyTrees=visibleGrasses=0;
- float time=Phys::frame/60.f;
- treesDraw(time);cover(time);
- if(streetView(camera.eye))lawns();
+ visibleGrasses=0;
+ lawns();
  drawSheets();
  for(int j=0;j<layers.n;j++){
   auto& l=layers[j];const auto& src=boxes[l.source];if(mapMode){
@@ -575,10 +454,8 @@ void draw(){
    emit({center(a),half(a),a.rgb,src.flags&(mapMode?4351u:255u),0,0});
   }
  }
- detailRows=submitted-count+visibleGrasses+sprays[0].n+sprays[1].n+sprays[2].n;
 }
 }
-#ifdef LONDON_PLUS
 namespace Phys {
 template<class F>static void soilQuery(V p,V h,F fn){
  if(!Terrain::layers.n)return;
@@ -607,4 +484,3 @@ template<class F>static void soilQuery(V p,V h,F fn){
  }
 }
 }
-#endif

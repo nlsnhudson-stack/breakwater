@@ -1,4 +1,4 @@
-// Gatwick service on the playable Flight::State airframes. Apron::sample
+// Airport service on the playable Flight::State airframes. Apron::sample
 // is the 401 s timetable from gatwick_service.gd. Keep a private clock per
 // service so a queue, diversion or broken airframe cannot move another one.
 bool extraRunway();
@@ -9,8 +9,8 @@ constexpr float initial[n]={361,119,217,21.7f};
 constexpr float turnoff=269.f;
 // A map's own airport has a longer day: its jets stop at the terminal.
 static float holdLine=377.f,period=401.f;
-static int modelOf(int i){return mapMode&&U(i)<World::air.jets?inService(int(World::jets[i].model)):models[i];}
-static bool flies(int i){return !mapMode||U(i)<World::air.jets;}
+static int modelOf(int i){return U(i)<World::air.jets?inService(int(World::jets[i].model)):models[i];}
+static bool flies(int i){return mapMode&&U(i)<World::air.jets;}
 struct Plan {
  double phase,elapsed;
  V origin,tangent;
@@ -48,12 +48,12 @@ static V path(int i,float t){
  V p=Apron::sample(t);
  if(merseyMode){
   // The same aircraft, independent reservations and actual damage model.
-  // Expand the airborne circuit over Kingshaven while retaining contact
+  // Expand the airborne circuit over harbour while retaining contact
   // speeds, taxi turns and rotation positions on the new 2.4 km strip.
   float w=cruise(t);
   p=merseyOrigin+V{p.x-2640+2150*w,p.y,-3000+(4005-p.z)*(t>=260?-1.f:1.f)};
  }
- // Different tracks over London. Blend them to a common centre line only
+ // Different tracks over city. Blend them to a common centre line only
  // outside the terminal area. Derivatives remain continuous at both ends.
  constexpr V offset[n]={{0,0,0},{-110,118,383},{92,-119,-341},{-73,-49,186}};
  return p+offset[i]*cruise(t);

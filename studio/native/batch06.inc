@@ -20,12 +20,8 @@ static void select06(int start,int end){
    const auto& m=models[k];V d=m.p-camera.eye;float dist=dot(d,d),size=dot(m.h,m.h);
    if(dist>10000&&size*360000<dist)continue;
    if(inView(d,__builtin_sqrtf(size),dist)){if(mapMode&&(m.mat&255)==8&&dist<105*105&&size>.004f)batch.green[batch.greens++]=B(batch.n);batch.slots[batch.n++]=B(k-begin);}
-   #ifdef LONDON_PLUS
    if(dist<155*155&&!(m.rgb&0x04000000u)&&!parts[k].paint){
-    int row=parts[k].src;
-    if(Details::Joinery06::roles&&row<Details::Joinery06::limit&&Details::Joinery06::roles[row])batch.dress[batch.details++]=B(k-begin);
    }
-   #endif
   }
  }
 }

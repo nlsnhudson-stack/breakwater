@@ -6,9 +6,6 @@ static float axis(V q,int i){return i==0?q.x:i==1?q.y:q.z;}
 static V unit(int i){return i==0?V{1,0,0}:i==1?V{0,1,0}:V{0,0,1};}
 static V low(V a,V b){return {mn(a.x,b.x),mn(a.y,b.y),mn(a.z,b.z)};}
 static V high(V a,V b){return {mx(a.x,b.x),mx(a.y,b.y),mx(a.z,b.z)};}
-static bool inside(Room r,V p){
- return p.x>=r.lo.x&&p.y>=r.lo.y&&p.z>=r.lo.z&&p.x<=r.hi.x&&p.y<=r.hi.y&&p.z<=r.hi.z;
-}
 static float measure(Room r){
  V s=r.hi-r.lo;return mx(0,s.x)*mx(0,s.y)*mx(0,s.z);
 }

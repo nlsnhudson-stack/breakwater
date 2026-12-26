@@ -15,7 +15,7 @@ static void blue(V p,float height,float strength){
  if(beamN<mostBeams)beams[beamN++]={p,2,{1,0,0},height,{strength,height,0},0};
  if(strength>.7f&&daylight<.6f&&blueN<12)blues[blueN++]={p-V{.1f,.05f,.1f},p+V{.1f,.05f,.1f},0x3058ff,1};
 }
-constexpr char beamVS[]=R"LONDON(
+constexpr char beamVS[]=R"GLSL(
 layout(location=0) in vec4 body;
 layout(location=1) in vec4 way;
 layout(location=2) in vec4 lamp;
@@ -48,8 +48,8 @@ void main(){
  }
  gl_Position=dot(tone.rgb,vec3(1.))<.004?vec4(3.,3.,0.,1.):camera(p);
 }
-)LONDON";
-constexpr char beamFS[]=R"LONDON(
+)GLSL";
+constexpr char beamFS[]=R"GLSL(
 in vec2 uv;
 flat in vec4 tone;
 out vec4 outColour;
@@ -65,7 +65,7 @@ void main(){
  }
  outColour=vec4(tone.rgb*a,0.);
 }
-)LONDON";
+)GLSL";
 static bool beamSetup(){
  if(!(beamProgram=program("vehicle lights",beamVS,beamFS)))return false;
  GenVertexArrays(1,&beamVao);BindVertexArray(beamVao);GenBuffers(1,&beamStream);BindBuffer(ARRAY,beamStream);

@@ -1,30 +1,36 @@
-# Breakwater London
+# Breakwater
 
-Source and downloads for Breakwater London, the standalone Windows x64 destruction sandbox.
+A destruction sandbox for Windows, and the studio its world is made in.
 
-## Download and play
+- **The game** is one British map, about 8 by 7 km: a city, a port, a river, a market town, a seaside town, villages, farms, a castle, an airport and a railway. Everything on it is made of small blocks and can be broken: buildings, vehicles, ships, trains and aircraft. The people in it walk, shop, work, travel and run for it.
+- **Breakwater Studio** is where all of it is designed: buildings with furnished rooms, vehicles, ships, objects, and maps made from them.
 
-1. Open [Releases](https://github.com/nlsnhudson-stack/breakwater/releases).
-2. Download `Breakwater-London-Native-0.7-Windows-x64.zip` from the release assets.
-3. Extract the entire ZIP into a writable folder.
-4. Open `Breakwater-London.exe`. Keep the nine `.bin` files and `fonts` folder beside it.
+There is no game engine underneath. The engine is C++ and OpenGL and is in [`studio/native`](studio/native/). Studio is an Electron app that draws its pictures with that same engine.
 
-The native engine is included; no separate Godot or development tools are needed. A graphics driver supporting OpenGL 4.3 is required. This preview has not been tested on other people's PCs.
+## Play it
 
-Read `Native07.txt` in the download for controls, controllers, local split screen, saving and replay. Saves are written beside the executable. `SHA256SUMS.txt` accompanies the download for integrity checks.
+It has to be built first. **[BUILD.md](BUILD.md)** has the steps, about ten minutes with the tools installed. The game ends up in `studio/game`, a folder that runs by itself: open `Breakwater.exe`.
 
-This repository and its release downloads are public. No GitHub sign-in is required to download the game.
+It needs 64-bit Windows, a graphics card with OpenGL 4.3 and about 8 GB of free memory. It has only been tried on one PC, with a Radeon RX 9070 XT. Pictures up to 4K, a controller, and two players on one screen all work.
 
-## Source and build
+The older downloads under [Releases](https://github.com/nlsnhudson-stack/breakwater/releases) are the first game, set in London. They still run, but have none of this in them.
 
-The complete native engine/game source is in [`native/`](native/), including the renderer and embedded GLSL shaders, destruction physics, vehicles, aircraft, audio, controls, save/replay systems, test code and asset converters.
+## What is where
 
-All asset build inputs are included in the checkout. Large binary inputs are losslessly compressed in Git and expanded automatically by the build. There are no Git LFS downloads or dependencies on another project folder.
+| | |
+|---|---|
+| [`studio/README.md`](studio/README.md) | How to use Studio: buildings, masters, vehicles, ships and maps |
+| [`studio/LARGE-MAP-PLAN.md`](studio/LARGE-MAP-PLAN.md) | What is on the British map, and how it was put together |
+| [`studio/PLAN.md`](studio/PLAN.md) | What has been done lately |
+| `studio/native` | The engine. `breakwater.cpp` pulls in all the `.inc` files |
+| `studio/tools` | The British map, written as code, one file for each place |
+| `studio/library/masters` | The buildings and objects that maps are made from |
+| `studio/people` | The people: bodies, faces, clothes and movements |
 
-Read **[BUILD.md](BUILD.md)** for tool installation, clean build commands, asset regeneration and verification. Start with **[ENGINE.md](ENGINE.md)** for a source map. The baseline matches the published Native 0.7 build from 14 December 2026; provenance and rebuild evidence are in [`provenance/`](provenance/).
+## The old towns
+
+London, Kingshaven and Skipton came before this map and are not part of it. They are kept, with everything needed to build them, on the branch [`old/london-and-skipton`](https://github.com/nlsnhudson-stack/breakwater/tree/old/london-and-skipton).
 
 ## Credits
 
-Contains OS data © Crown copyright and database right 2026, provided under the [Open Government Licence v3.0](https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/). The download includes `ROAD-SOURCES.md` with source details.
-
-Barlow and IBM Plex fonts are included with their copyright and licence notices in `fonts/`.
+The Barlow and IBM Plex fonts are under the SIL Open Font License. Their licences are in [`studio/native/assets/fonts`](studio/native/assets/fonts/) and go with every build.

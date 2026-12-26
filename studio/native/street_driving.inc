@@ -40,7 +40,7 @@ static bool coastFits(int id,V p,V f,bool cars=true){
  return scan.best.zone<0;
 }
 static void bump(Actors::State& a,V v,float yaw){
- if(cityFleet())a.committed=false;
+ if(mapMode)a.committed=false;
  const float most=mapMode?3.1f:1.48f;giveVelocity(a,v);a.dwell=clamp(a.dwell+yaw,-most,most);
  a.moving=true;a.brake=true;
 }
@@ -50,7 +50,7 @@ static void setMotion(V v){
 }
 static void transfer(V velocity,V after,V arm,bool car=false){
  auto basis=axes(user.yaw);auto& t=wheelState.tyres;
- V change=basis.back(after-velocity),r=basis.back(arm);float m=mass(spec(motorChoice).mesh)*(streetMode&&funCarMode?funMass:1.f);
+ V change=basis.back(after-velocity),r=basis.back(arm);float m=mass(spec(motorChoice).mesh)*(funCarMode?funMass:1.f);
  float lever=(r.x*change.z-r.z*change.x)/mx(1.6f,m*1.2f);
  // Caught on one corner by another car, the nose is pulled round.
  const float k=car&&mapMode?.55f:.058f,most=car&&mapMode?1.5f:.58f;
@@ -60,7 +60,6 @@ static void transfer(V velocity,V after,V arm,bool car=false){
  t.heaveRate=clamp(t.heaveRate-.032f*len(change),-.78f,.78f);
 }
 }
-#include "mersey_cars_routes.inc"
 #include "world_traffic.inc"
 #include "map_vehicles.inc"
 #include "map_rail.inc"
@@ -72,12 +71,11 @@ static void makeWay(int id,V step,float force,int depth=0);
 // The vehicles near a fallen length of bridge look again at what they stand on.
 static void lostRoad(V p,float r){for(int i=Actors::nRoad;i<Actors::nRoad+Actors::streetCars;i++){auto& a=Actors::states[i];const V d=a.p-p;if(!a.hidden&&ab(d.y)<9&&d.x*d.x+d.z*d.z<r*r)Actors::dents[i].check=true;}}
 static void streetSlideCars(float dt){
- if(merseyMode)HavenTraffic::step(dt);
  if(mapMode){WorldTraffic::step(dt);Rail::step(dt);}
  using namespace Road;
  for(int i=Actors::nRoad;i<Actors::nRoad+Actors::streetCars;i++){
   auto& a=Actors::states[i];
-  if(a.hidden||!a.parked||(mapMode&&WorldTraffic::onRails(i))||(cityFleet()&&a.committed)||(!a.speed&&!a.cruise&&!a.dwell))continue;
+  if(a.hidden||!a.parked||(mapMode&&WorldTraffic::onRails(i))||(mapMode&&a.committed)||(!a.speed&&!a.cruise&&!a.dwell))continue;
   V v=parkedVelocity(a);float speed=len(v),spin=a.dwell;
   int n=1+int((speed+ab(spin)*5.3f)*dt/.12f);
   for(int j=0;j<n;j++){
@@ -124,7 +122,7 @@ static void makeWay(int id,V step,float force,int depth){
  for(int j=Actors::nRoad;depth<3&&j<Actors::nRoad+Actors::streetCars;j++){
   auto& b=Actors::states[j];if(j==id||b.hidden||Actors::sq(b.p-a.p)>144||dot(b.p-a.p,dir)<.2f)continue;
   auto& u=Coach::Street::plan(Actors::seeds[j].kind);V gap=b.p-a.p;
-  if(ab(gap.y)<2&&len(gap)<t.l+u.l+.4f){if(cityFleet()){if(mapMode&&b.committed)b.cruise=0;b.committed=false;}shunted(j,id,dir,force);makeWay(j,step,force*.8f,depth+1);}
+  if(ab(gap.y)<2&&len(gap)<t.l+u.l+.4f){if(mapMode){if(mapMode&&b.committed)b.cruise=0;b.committed=false;}shunted(j,id,dir,force);makeWay(j,step,force*.8f,depth+1);}
  }
  // Only a wall is broken open. In a row of cars they just push one another.
  if(!coastFits(id,a.p+step,a.dir,false)&&!replay&&force>1.5f&&numEdits<maxEdits()-6){

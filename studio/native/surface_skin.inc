@@ -2,7 +2,7 @@ R"GLSL(
 // Finishes carried by the blocks themselves, in three spare paint bits.
 // They need no palette file, so a building keeps them in any map.
 // 1 fabric, 2 carpet, 3 glazed tile, 4 plaster, 5 painted timber,
-// 6 leather, 7 enamel. One function serves Studio, Bell Street and London.
+// 6 leather, 7 enamel. One function serves Studio, Bell Street and city.
 vec3 skStone(vec2 p){
  vec2 c=floor(p),f=fract(p),u=f*f*(3.-2.*f),s=6.*f*(1.-f);
  float a=hash(c),b=hash(c+vec2(1,0)),d=hash(c+vec2(0,1)),e=hash(c+1.);

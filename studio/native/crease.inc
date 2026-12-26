@@ -1,4 +1,4 @@
-R"LONDON(
+R"GLSL(
 // Contact darkening in creases, worked out from the depth of the picture.
 float crease(float z,float scale,vec2 offset){
  float a=z-surface(coord+offset),b=z-surface(coord-offset);
@@ -25,4 +25,4 @@ float creases(float z){
  // A second, smaller contact radius anchors feet, kerbs and loose glass.
  return clamp(occ*.106*(1.-smoothstep(creased*.4,creased,z)),0.,.46);
 }
-)LONDON"
+)GLSL"

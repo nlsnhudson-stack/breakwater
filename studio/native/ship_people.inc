@@ -361,6 +361,13 @@ static void step(){
   }
  }
 }
+// Somebody who has drowned or fallen, lying face up on the deck or afloat.
+static void lying(V centre,V dir,U seed){
+ V delta=centre-camera.eye;const float dist=dot(delta,delta);if(dist>145*145||!inView(delta,1.5f,dist)||dist<.18f)return;
+ Actors::State s={};s.dir=dir;s.sign=1;s.light=Actors::Casualties::tag|16u;s.p=centre-V{0,.166f,0};s.t=.48f;
+ Actors::Model model={s.p,dir,{-dir.z,0,dir.x},atan2f(-dir.z,dir.x)};const int begin=submitted;
+ Actors::walkModel(model,{0,4,0,seed,0},s,dist<47*47,0);for(int l=begin;l<submitted&&l<MAX_DRAW;l++)visible[l].rgb|=0x08000000u;++Actors::people;
+}
 static void draw(){
  if(!mapMode||!afloat())return;
  for(int j=0;j<M::total();j++){
@@ -372,7 +379,7 @@ static void draw(){
    const bool out=loose||n.outdoors(p.cell);if(dist>(out?210*210:inside?46*46:38*38)||!inView(to,2,dist)||Actors::sq(to+V{0,1.4f,0})<.3f)continue;
    if(!out&&inside&&ab(p.foot.y-eye.y+1.5f)>7)continue;
    if(p.state==Dead){
-    LondonPassengers::Person q={};q.seed=p.seed;q.job=0;q.body.tilt=1.5708f;q.body.dir=M::xyz(b,p.dir);float w=M::waterAt(j,p.foot+V{0,.05f,0})-.02f;V r=foot+V{0,.18f,0};r.y=mx(r.y,mn(w,r.y+2.2f));q.body.centre=r;LondonPassengers::drawBody(q);continue;
+    V dir=M::xyz(b,p.dir);float w=M::waterAt(j,p.foot+V{0,.05f,0})-.02f;V r=foot+V{0,.18f,0};r.y=mx(r.y,mn(w,r.y+2.2f));lying(r,dir,p.seed);continue;
    }
    V f=loose?p.dir:M::xyz(b,p.dir);Actors::State s={};s.p=foot;s.dir=f;s.moving=p.moving||p.lift>0;s.stride=p.lift>0?simTick*.12f+p.seed%9:p.stride;s.sign=1;s.panic=p.knows?Actors::clockTime+1:0;
    Actors::Seed src={0,4,0,p.seed,0};Actors::Model model={foot,f,{-f.z,0,f.x},atan2f(-f.z,f.x)};int begin=submitted;

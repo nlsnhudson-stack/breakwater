@@ -235,7 +235,7 @@ static bool streetBlocked(V foot,float yaw,bool placement,bool* loose){
  scan.fixed(placement?foot.y+.012f:foot.y-.012f+climbHeight(t),loose);
  for(int j=0;j<Actors::nNear;j++){
   int id=Actors::neighbours[j];auto& a=Actors::states[id];
-  if(a.hidden||Actors::riding==id)continue;
+  if(a.hidden)continue;
   U kind=Actors::seeds[id].kind;if(Cars06::ship(kind)||kind==4)continue;
   U gone=Actors::dents[id].missing;
   HullPose pose=parkedPose(a.p,a.dir,kind,gone);if(mapMode&&Rail::lost(id))pose.b=Rail::lying(id);scan.other(pose,kind,gone,id);

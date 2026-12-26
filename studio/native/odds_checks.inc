@@ -8,7 +8,7 @@ static void go(int n){for(int k=0;k<n;k++){tick();eventCount=0;Phys::blend=1;}}
 // Small houses near a place: brought down, looked over, driven across.
 static void houses(){
  int done=0;
- for(int r=streetFirst;r<havenFirstRow&&done<3;r+=48997){
+ for(int r=streetFirst;r<streetEnd&&done<3;r+=48997){
   const int id=boxes[r].group/100;if(!Phys::StreetBreak::building(id))continue;const int n=ownerStart[id+1]-ownerStart[id];if(n<250||n>2600)continue;
   V lo{1e9f,1e9f,1e9f},hi=-lo;for(int k=ownerStart[id];k<ownerStart[id+1];k++){const Box& b=boxes[ownerRows[k]];lo=Phys::least(lo,b.p-b.s*.5f);hi=Phys::most(hi,b.p+b.s*.5f);}
   if(hi.y-lo.y>10||hi.y-lo.y<5||hi.x-lo.x>14||hi.z-lo.z>14)continue;
@@ -38,7 +38,7 @@ static void saved(){
 }
 static void second(){
  numEdits=0;clearWorld();if(!split)toggleSplit();int rode=0,tried=0;
- for(int r=streetFirst;r<havenFirstRow&&rode<4&&tried<200;r++){
+ for(int r=streetFirst;r<streetEnd&&rode<4&&tried<200;r++){
   bool across;if(!Lifts::doors(r,across))continue;const Box b=boxes[r];const V out=Lifts::front(r,across);if(dot(out,out)<.5f)continue;V p=b.p+out*1.3f;p.y=b.p.y-1.2f;const float y=footing(p+V{0,.45f,0},.8f);if(y<p.y-.3f||overlap(V{p.x,y+.95f,p.z},{.24f,.84f,.24f}))continue;++tried;
   user.mode=0;user.eye=p+out*4+V{0,2,0};guest.mode=1;guest.eye={p.x,y+1.696f,p.z};guest.yaw=atan2f(-out.x,out.z);guest.pitch=0;guest.v=guest.vy=0;guest.grounded=true;go(2);
   if(!Lifts::use(1)||!Lifts::riding(1))continue;auto& a=Lifts::rides[1];const float want=a.base[a.aim];Lifts::use(1);if(a.stage!=2){a={};guest.mode=1;continue;}

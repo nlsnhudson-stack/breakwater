@@ -1,11 +1,8 @@
-// Native London. A single immutable instance stream feeds both depth and
+// The renderer. A single immutable instance stream feeds both depth and
 // material passes. No renderer state is needed for collision or persistence.
 #pragma once
-#define CASCADE06 1
 #include "common.h"
-#ifdef LONDON_PLUS
 namespace Live::Swim {static void waterUniforms(V);static float depthForView(int,V);}
-#endif
 namespace Render {
 int viewLeft;
 float daylight=1.f;
@@ -18,7 +15,7 @@ void (*damageHook)(Camera,int,int,int)=nullptr;
 // Digest of the vehicles near a lamp, zero when there are none.
 U (*vehicleMotion)(V,float)=nullptr;
 namespace GPU {
-#define LONDON_GL(X) \
+#define GL_LIST(X) \
  X(void,Enable,(U)) X(void,Disable,(U)) X(void,Viewport,(int,int,int,int)) \
  X(void,ClipControl,(U,U)) X(void,ClearDepth,(double)) X(void,Clear,(U)) \
  X(void,DepthFunc,(U)) X(void,DepthMask,(B)) X(void,BlendFunc,(U,U)) X(void,PolygonOffset,(float,float)) \
@@ -43,23 +40,23 @@ namespace GPU {
  X(void,UseProgram,(U)) X(void,DispatchCompute,(U,U,U)) X(void,MemoryBarrier,(U)) \
  X(void,MultiDrawElementsIndirect,(U,U,const void*,int,int)) X(int,GetUniformLocation,(U,const char*)) \
  X(void,Uniform3f,(int,float,float,float)) X(void,Uniform1f,(int,float)) X(void,Uniform1ui,(int,U))
-#define LONDON_DECLARE(ret,name,params) static ret (*name)params;
-LONDON_GL(LONDON_DECLARE)
-#undef LONDON_DECLARE
+#define GL_DECLARE(ret,name,params) static ret (*name)params;
+GL_LIST(GL_DECLARE)
+#undef GL_DECLARE
 static bool load(){
-#define LONDON_LOAD(ret,name,params) name=reinterpret_cast<decltype(name)>(glproc("gl" #name)); if(!name){logline("Missing OpenGL call gl" #name);return false;}
- LONDON_GL(LONDON_LOAD)
-#undef LONDON_LOAD
+#define GL_LOAD(ret,name,params) name=reinterpret_cast<decltype(name)>(glproc("gl" #name)); if(!name){logline("Missing OpenGL call gl" #name);return false;}
+ GL_LIST(GL_LOAD)
+#undef GL_LOAD
  return true;
 }
-#undef LONDON_GL
+#undef GL_LIST
 constexpr U ARRAY=0x8892,ELEMENTS=0x8893,STREAM=0x88e0,UBO=0x8a11,TEX=0x0de1,T0=0x84c0,
  FB=0x8d40,COLOR=0x8ce0,DEPTH=0x8d00,TRIS=4,FLOAT32=0x1406,UINT32=0x1405,
  DEPTH_TEST=0x0b71,CULL=0x0b44,BLEND=0x0be2,OFFSET=0x8037,LESS=0x0201,GREATER=0x0204,GEQUAL=0x0206;
 static int SHADOW=3072,WIDE_SHADOW=2560;
 static U wideShadowTex,wideFbo,occupancyTex; static V occupancyOrigin{1e9f,0,0}; static float occupancyClock=-99;
 static bool dustLookup=true;
-static U lattice,rawSun,rainProgram,exposureTex,shelterTex,decorTex,landTex,shadowFbo,frameFbo,shadowTex,colourTex,zTex,boxVao,boxStream,indices,params,effectVao,effectStream,emptyVao;
+static U lattice,rawSun,rainProgram,decorTex,shadowFbo,frameFbo,shadowTex,colourTex,zTex,boxVao,boxStream,indices,params,effectVao,effectStream,emptyVao;
 static U glassVao,glassStream,roofVao,roofStream,glassProgram;
 static U solidProgram,depthProgram,eyeProgram,waterProgram,skyProgram,effectProgram,finishProgram,cullProgram;
 // The opaque sea otherwise draws through the bilges and hides the actual
@@ -127,7 +124,7 @@ static int used;
 static U seed;
 static float previous;
 
-constexpr char sharedCode[]=R"LONDON(
+constexpr char sharedCode[]=R"GLSL(
 layout(std140,binding=0) uniform Lens {
  vec3 eye; float seconds;
  vec3 aim; float nearZ;
@@ -201,11 +198,9 @@ vec3 air(vec3 ray){
  vec3 horizon=mix(vec3(.427,.541,.629),vec3(.812,.695,.589),cosL*cosL);
  horizon=mix(vec3(.024,.043,.084),mix(mix(vec3(.535,.262,.207),vec3(1.43,.54,.18),cosL*cosL),horizon,skyState.y),skyState.z);
  vec3 zenith=mix(vec3(.003,.009,.023),mix(vec3(.047,.081,.183),vec3(.038,.135,.308),skyState.y),skyState.z);
- if(wideData.w>.5){
-  float blueHour=(1.-skyState.y)*skyState.z;
-  horizon=mix(horizon,mix(vec3(.28,.23,.29),vec3(1.16,.38,.115),cosL*cosL),blueHour);
-  zenith=mix(zenith,vec3(.022,.052,.146),blueHour);
- }
+ float blueHour=(1.-skyState.y)*skyState.z;
+ horizon=mix(horizon,mix(vec3(.28,.23,.29),vec3(1.16,.38,.115),cosL*cosL),blueHour);
+ zenith=mix(zenith,vec3(.022,.052,.146),blueHour);
 #ifdef ROOF_AT
  horizon*=mix(vec3(1.),vec3(.60,.80,1.02),skyState.y*skyState.z);
 #endif
@@ -213,13 +208,13 @@ vec3 air(vec3 ray){
  return mix(c,skyLight()*vec3(.32,.399,.475),weatherState.y*.57);
 }
 vec3 haze(vec3 c,vec3 toEye,float d){
- // Rayleigh-weighted transmission. Retain the actual London skyline in
+ // Rayleigh-weighted transmission. Retain the actual city skyline in
  // clear air while keeping the original weather-dependent aerosol density.
  float optical=(.000245+.000265*smoothstep(450.,3900.,d))*weatherState.w*d;
  // Height fog + rain volumetrics: denser low, sun-side glow.
  float heightFog=exp(-max(0.,eye.y)*.045)*weatherState.x*.0009*d;
  optical+=heightFog;
- if(wideData.w>.5)optical+=smoothstep(5.,85.,d)*min(7.,d*(eye.z>HAVEN_Z?mix(.00056,.00014,smoothstep(24.,135.,eye.y)):STREET_AIR));
+ optical+=smoothstep(5.,85.,d)*min(7.,d*(eye.z>HAVEN_Z?mix(.00056,.00014,smoothstep(24.,135.,eye.y)):STREET_AIR));
 #ifdef ROOF_AT
  // Clear days are clear: you can see across the county.
  optical*=mix(1.,.40,skyState.y*(1.-.8*weatherState.y));
@@ -228,11 +223,11 @@ vec3 haze(vec3 c,vec3 toEye,float d){
  vec3 trans=exp(-optical*mix(vec3(1.06,1.,.91),vec3(.84,1.,1.19),dusk));
  return mix(air(-toEye),c,trans);
 }
-)LONDON";
+)GLSL";
 
 // Three potentially visible sides per box. Inverse shear is applied to
 // the eye vector before choosing faces. Tangents use the forward matrix.
-constexpr char boxesVS[]=R"LONDON(
+constexpr char boxesVS[]=R"GLSL(
 layout(location=0) in vec3 position;
 layout(location=1) in vec3 extent;
 layout(location=2) in uvec2 ink;
@@ -378,11 +373,11 @@ void main(){
  code=station?(ink.y&255u)|0x80000000u:(ink.y&65535u)|(ink.x&((ink.x&0x80000000u)!=0u&&(roof||((ink.y&255u)!=3u&&(ink.y&255u)!=5u))?0x03000000u:0x73000000u));
  #endif
 }
-)LONDON";
-constexpr char sunFS[]=R"LONDON(
+)GLSL";
+constexpr char sunFS[]=R"GLSL(
 void main(){}
-)LONDON";
-constexpr char shadowing[]=R"LONDON(
+)GLSL";
+constexpr char shadowing[]=R"GLSL(
 #ifndef ROOFS_KNOWN
 #define ROOFS_KNOWN
 layout(binding=5) uniform sampler2D shelterMap;
@@ -470,7 +465,7 @@ float sunDisc(vec3 q,float texel,float nl){
  }
  return sum/float(taps);
 }
-// The London cascades encode orthographic depth in [0,1]. Reproject the
+// The city cascades encode orthographic depth in [0,1]. Reproject the
 // receiver onto each filter tap in the sun's basis. A single depth at the
 // centre darkens sloping walls as soon as a soft kernel crosses the plane.
 float cityFilter(sampler2DShadow depthMap,vec3 q,vec2 plane,float texel,float unit,float r){
@@ -581,14 +576,13 @@ float roofShadow(vec3 p){
 float shadowAt(vec3 p,vec3 n,float incidence){
  if(quality2.x>3.5)return 1.; // sun shadows are off
  float nearTexel=quality.y,farTexel=quality.z;
- if(wideData.w<.5)return citySun(p,n,nearTexel,farTexel);
  float nl=clamp(incidence,0.,1.);
  vec3 q=lightSpace(p+n*(nearTexel*halfWidth*.86));
  float rim=max(abs(q.x),abs(q.y));
  float close=1.;
  if(q.z<0.||q.z>1.)rim=1.;
  if(rim<.98){
-  close=wideData.w>.5&&quality2.x>.5?sunDisc(q,nearTexel,nl):pcf(occlusion,q,nearTexel,halfWidth,invDepth,nl);
+  close=quality2.x>.5?sunDisc(q,nearTexel,nl):pcf(occlusion,q,nearTexel,halfWidth,invDepth,nl);
   if(rim<.74)return close;
  }
  vec3 f=fringe(p+n*(farTexel*wideGrid.w*.71));
@@ -606,10 +600,8 @@ float shadowAt(vec3 p,vec3 n,float incidence){
 #endif
  return mix(close,dist,smoothstep(.74,.98,rim));
 }
-)LONDON";
-constexpr char boxesFS[]=R"LONDON(
-layout(binding=3) uniform sampler2D landMask;
-layout(binding=4) uniform sampler2D roadExposure;
+)GLSL";
+constexpr char boxesFS[]=R"GLSL(
 #ifndef ROOFS_KNOWN
 #define ROOFS_KNOWN
 layout(binding=5) uniform sampler2D shelterMap;
@@ -684,11 +676,11 @@ float areaVisibility(vec3 p,vec3 n,vec3 centre,float radius){
  }
  return mix(1.,.085+.915*exp(-optical*density),begin);
 }
-// London uses the existing coarse volume (48m cube,
+// city uses the existing coarse volume (48m cube,
 // 0.5m cells), hemisphere taps along normal/tangents, distance-faded.
 float occupancyAO(vec3 world,vec3 n,vec3 tangent){
- if(wideData.w>.5)return streetAO(world,n,tangent);
- // Coarse London volume, 0.5 m cells. The CPU snaps this origin down
+ return streetAO(world,n,tangent);
+ // Coarse city volume, 0.5 m cells. The CPU snaps this origin down
  // to a 24 m lattice, including for negative world coordinates.
  vec3 base=(world-floor(eye/24.)*24.)/48.+.5;
  vec3 margin=min(base,1.-base)*48.;
@@ -714,7 +706,7 @@ float occupancyAO(vec3 world,vec3 n,vec3 tangent){
  float skyLoss=min(.46,.079*enclosure+.194*overhang);
  return mix(1.,max(.36,(1.-nearLoss)*(1.-skyLoss)),fade);
 }
-// London has a 96^3 half-metre occupancy texture. Stay off the
+// city has a 96^3 half-metre occupancy texture. Stay off the
 // receiver and the light housing, whose voxels are conservative. Filter
 // partial blockers more broadly towards the emitter for softer penumbrae.
 float fixtureVisibility(vec3 p,vec3 geometric,vec3 source,float radius){
@@ -767,7 +759,7 @@ vec3 openSky(vec3 p,vec3 n){
  return vec3(seen/total,lit/total,smoothstep(1.2,3.4,over));
 }
 #endif
-vec2 londonRings(vec2 metres){
+vec2 cityRings(vec2 metres){
  vec2 p=metres*1.82;
  vec3 h=fract(floor(p).xyx*vec3(.1031,.11369,.13787));
  h+=dot(h,h.yzx+19.19);
@@ -779,10 +771,10 @@ vec2 londonRings(vec2 metres){
  float pulse=smoothstep(.0,.09,age)*(1.-smoothstep(.32,.96,age));
  return offset/max(.009,radius)*band*pulse;
 }
-)LONDON"
-#include "london_daylight.inc"
+)GLSL"
+#include "daylight.inc"
 #include "street_masonry.inc"
-R"LONDON(
+R"GLSL(
 layout(early_fragment_tests) in;
 in vec3 world;
 in vec2 plane;
@@ -794,14 +786,12 @@ flat in vec3 anchor;
 flat in uint code;
 layout(location=29) uniform uint priorBevel;
 out vec4 outColour;
-)LONDON"
-#include "london_asphalt.inc"
+)GLSL"
+#include "asphalt.inc"
 #include "ground.inc"
-#include "london_paving.inc"
-#include "london_earth.inc"
 #include "surface_skin.inc"
 #include "drawn_room.inc"
-R"LONDON(
+R"GLSL(
 void main(){
  vec3 v=eye-world;
  float dist=length(v);
@@ -820,18 +810,15 @@ void main(){
  // The same surface continues up bridge grades. Narrow strips here
  // approximate a slope, so their top faces must keep an upward normal
  // even when they are shorter than one screen pixel.
- bool gradeStrip=wideData.w<.5&&material==2&&abs(sizing.z-.096)<.0006&&
-                  min(halfBox.x,halfBox.y)<.16&&max(halfBox.x,halfBox.y)>5.;
- if(wideData.w<.5&&material==2&&normalV.y>.82&&(world.y<.42||gradeStrip))radius=0.;
  // Sheets of land and lengths of road on a map lie edge to edge.
- if(wideData.w>.5&&material<=2&&(code&4096u)!=0u)radius=0.;
+ if(material<=2&&(code&4096u)!=0u)radius=0.;
  float footprint=max(max(fwidth(uv.x),fwidth(uv.y)),.0001);
  float fine=1.-smoothstep(.011,.065,footprint);
  float detail=1.-smoothstep(81.*quality2.y,213.*quality2.y,dist);
  vec2 margin=max(halfBox-abs(plane),vec2(0.));
  vec2 bevelPixel=max(fwidth(plane),vec2(.0001));
  // A row boundary inside a pitched roof is not an exposed bevel.
- if(dist<140.&&radius>.00005&&((code&49152u)!=49152u||wideData.w>.5)){
+ if(dist<140.&&radius>.00005){
   vec2 edge=sign(plane)*(1.-smoothstep(vec2(0.),vec2(radius),margin));
   if(priorBevel==0u){
    // Subpixel bevels must not flash as the edge crosses a pixel centre.
@@ -964,16 +951,6 @@ void main(){
 #endif
    window*=1.-.94*edge;roughness+=edge*(sash?.39:.25)+.24*unresolved;
   }
- }else if(!streetLamp&&(code&49152u)==49152u&&wideData.w<.5&&normalV.y>.12&&sizing.w!=1.){
-  // Align slate courses in world metres across adjacent roof slices.
-  vec2 st=(code&0x03000000u)==0x01000000u?uv:(sizing.w==2.?world.xy:world.zy);
-  st*=vec2(3.12,8.6);
-  st.x+=.5*mod(floor(st.y),2.);
-  vec2 joint=.5-abs(fract(st)-.5);
-  float resolve=1.-smoothstep(.022,.13,footprint);
-  float seam=1.-smoothstep(.008,.054+footprint,min(joint.x,joint.y));
-  dye*=1.+resolve*(.26*(hash(floor(st))-.5)-.32*seam+.09*smoothstep(.87,.97,fract(st.y)));
-  roughness=.77;
  }
 #ifdef ROOF_AT
  else if((code&8192u)!=0u&&material==0&&sizing.w!=1.){
@@ -1035,22 +1012,16 @@ void main(){
   float broad=noise(p*.053);
   float greens=step(colour.r*1.01,colour.g);
   if(n.y>.64&&greens>.5){
-   float lawn=1.;
-   if(distance(colour,vec3(122.,148.,81.)/255.)<.002){
-    float land=textureLod(landMask,p/8192.+.5,clamp(log2(footprint*.5),0.,3.)).r;
-    lawn=smoothstep(.027,.044,land);
-    dye=mix(vec3(.313,.286,.255),dye,lawn);
-   }
    float roots=noise(p*.54+vec2(broad,1.7*broad));
    float swath=.5+.5*sin(p.x*1.08+p.y*.53+1.27*broad);
    vec3 grass=mix(vec3(.098,.184,.053),vec3(.237,.324,.092),smoothstep(.19,.84,broad+.21*(roots-.5)));
    grass*=.94+.091*swath+.19*(roots-.5);
-   dye=mix(dye,grass,lawn*.83);
+   dye=mix(dye,grass,.83);
    if(fine>.01){
     float blades=noise(p*vec2(35.,14.)+vec2(.31,.33)*roots);
     float hay=noise(p*vec2(10.1,28.6)+vec2(.16,1.)*broad);
-    dye*=1.+fine*lawn*(.44*(blades-.5)+.39*(hay-.5));
-    n=normalize(n+vec3(hay-.5,0.,blades-.5)*.34*fine*lawn);
+    dye*=1.+fine*(.44*(blades-.5)+.39*(hay-.5));
+    n=normalize(n+vec3(hay-.5,0.,blades-.5)*.34*fine);
    }
   }else if(detail>.01){
    // Exposed soil and rolled edges of wheel ruts.
@@ -1113,13 +1084,13 @@ void main(){
   roughness=mix(.44,.65,bare);
  }else if(material==2&&normalV.y>.82){
   vec3 calmDye=dye,calmN=n;float calmRough=roughness;
-  if(wideData.w<.5||(normalV.y>.94&&(world.y<.42||(ON_MAP&&(code&4096u)!=0u)))){
-   londonAsphalt(dye,n,roughness,material,footprint,dist);
+  if((normalV.y>.94&&(world.y<.42||(ON_MAP&&(code&4096u)!=0u)))){
+   cityAsphalt(dye,n,roughness,material,footprint,dist);
 #ifdef ROOF_AT
    if(max(colour.r,colour.b)<.5)gRoad(world.xz,footprint,dist,dye,n,roughness);
 #endif
    // Bell Street is a quieter side road: keep the wear, soften the stone.
-   if(wideData.w>.5){dye=mix(calmDye,dye,ON_MAP?.70:.62);n=normalize(mix(calmN,n,ON_MAP?.72:.42));if(ON_MAP)dye*=mix(vec3(.94,.90,.84),vec3(1.62,1.56,1.47),skyState.y*skyState.z);roughness=mix(calmRough,roughness,.6);}
+   dye=mix(calmDye,dye,ON_MAP?.70:.62);n=normalize(mix(calmN,n,ON_MAP?.72:.42));if(ON_MAP)dye*=mix(vec3(.94,.90,.84),vec3(1.62,1.56,1.47),skyState.y*skyState.z);roughness=mix(calmRough,roughness,.6);
   }else{
   float wear=noise(world.xz*.113);
   dye*=.88+.19*wear;
@@ -1139,7 +1110,7 @@ void main(){
   }
  }else if(material==0&&detail>.01){
   dye*=1.+detail*(noise(uv*.88)-.5)*.095;
-  bool timberFloor=wideData.w>.5&&normalV.y>.87&&colour.r>colour.b*1.36&&min(halfFace.x,halfFace.y)>.52;
+  bool timberFloor=normalV.y>.87&&colour.r>colour.b*1.36&&min(halfFace.x,halfFace.y)>.52;
   bool pavement=ON_MAP&&normalV.y>.87&&(code&4096u)!=0u;
   if(pavement){
 #ifdef ROOF_AT
@@ -1156,7 +1127,7 @@ void main(){
    dye*=vec3(1.03,.931,.82)*(1.+fine*(.28*tint-.55*seam+.24*(grain-.5)));
    roughness=.49+.1*grain+.21*seam;
    n=normalize(n+vec3(0.,0.,.063*(grain-.5)*fine));
-  }else if(!pavement&&wideData.w>.5&&normalV.y>.87&&world.y<1.&&min(halfFace.x,halfFace.y)>.53){
+  }else if(!pavement&&normalV.y>.87&&world.y<1.&&min(halfFace.x,halfFace.y)>.53){
    vec2 cells=world.xz*vec2(1.15,1.76);cells.x+=.5*mod(floor(cells.y),2.);
    vec2 slab=fract(cells);
    float change=hash(floor(cells))-.5;
@@ -1221,11 +1192,7 @@ void main(){
    dye+=vec3(.031,.045,.067)*wear;
   }else dye=mix(dye,raw,wear);
  }
- if(wideData.w<.5){
-  londonPaving(dye,n,roughness,material,footprint,dist);
-  londonEarth(dye,n,roughness,material,footprint,dist);
- }
- if(wideData.w<.5||ON_MAP){
+ if(ON_MAP){
   // Paint wears with the aggregate underneath it. Restrict this to
   // thin road markings and zebra bars, never doors, floors or vehicles.
   if((material==2||(material==7&&streetLamp))&&normalV.y>.96&&(ON_MAP||(world.y>.09&&world.y<.38))&&
@@ -1254,12 +1221,7 @@ void main(){
  }
 #endif
  if(weatherState.z>.001&&dist<145.&&world.y>-.005&&world.y<.51&&normalV.y>.93&&material<=2){
-  vec2 atlas=(world.xz+vec2(2304.,1792.))/4096.;
-  vec2 margin=min(atlas,1.-atlas);
-  float exposed=smoothstep(.0,.02,min(margin.x,margin.y))*smoothstep(.55,.99,textureLod(roadExposure,atlas,0.).r);
-  float cover=textureLod(shelterMap,(world.xz+vec2(4096.,3584.))/8192.,0.).r;
-  exposed=max(exposed,1.-smoothstep(.0,.008,cover));
-  if(wideData.w>.5)exposed=material==2?1.:smoothstep(.04,.12,world.y)*.18;
+  float exposed=material==2?1.:smoothstep(.04,.12,world.y)*.18;
   float wet=weatherState.z*exposed*(1.-smoothstep(80.,145.,dist));
   if(wet>.001){
    vec2 s=world.xz;
@@ -1269,7 +1231,7 @@ void main(){
    dye*=1.-wetFilm*(material==2?.56:.36);
    roughness=mix(roughness,.088+.071*pools,smoothstep(.0,.78,wetFilm));
    if(weatherState.x>.01&&dist<25.&&wetFilm>.22){
-    vec2 rings=londonRings(s);
+    vec2 rings=cityRings(s);
     n=normalize(n+vec3(rings.x,0.,rings.y)*(.19*weatherState.x*wetFilm));
    }
   }
@@ -1290,40 +1252,20 @@ void main(){
  }
  bool cutPart=(code&0x03000000u)!=0u;
  bool severed=cutPart&&((code&0x02000000u)==0u||max(halfFace.x,halfFace.y)<.24);
- if(wideData.w>.5&&material==7&&!lit&&!severed)emission+=dye*smoothstep(.62,.9,max(colour.r,max(colour.g,colour.b)))*(.13+1.24*skyState.w);
- bool cityFixtures=fixtureGrid.w>.5;
+ if(material==7&&!lit&&!severed)emission+=dye*smoothstep(.62,.9,max(colour.r,max(colour.g,colour.b)))*(.13+1.24*skyState.w);
  if(lit)emission+=dye*(streetLamp?.04+skyState.w*4.28:2.35);
- if(cityFixtures&&material==7&&!lit&&!severed&&!streetLamp&&(code&8192u)==0u&&anchor.y>1.18){
-  // Opal wall sconces and small hanging shades. Match opalShade on CPU.
-  vec3 size=sizing.w==0.?sizing.zxy:(sizing.w==1.?sizing.yzx:sizing.xyz);
-  if(size.y>.105&&size.y<.49&&min(size.x,size.z)>.063&&max(size.x,size.z)<.47){
-   uvec3 srgb=uvec3(colour*255.+.5);
-   uint paint=(srgb.r<<16)|(srgb.g<<8)|srgb.b;
-   if(paint==0xffe6a9u||paint==0xffedbdu||paint==0xffdfa0u||paint==0xffe9b0u||paint==0xffedb7u||paint==0xffefd5u){
-    emission+=dye*(1.39+.63*skyState.w)*(.72+.28*abs(dot(n,v)));
-    roughness=.34;
-   }
-  }
- }
- if(material==7&&(anchor.y>2.||cityFixtures)&&colour.r>.88&&colour.g>.8&&colour.b>.57){
+ if(material==7&&(anchor.y>2.)&&colour.r>.88&&colour.g>.8&&colour.b>.57){
   vec3 extent=sizing.w==0.?sizing.zxy:(sizing.w==1.?sizing.yzx:sizing.xyz);
   if(extent.y<.225&&max(extent.x,extent.z)>.605){
    uvec3 srgb=uvec3(colour*255.+.5);
    uint paint=(srgb.r<<16)|(srgb.g<<8)|srgb.b;
-   bool standard=cityFixtures&&paint==0xfff2bfu&&abs(extent.y-.115)<.006&&
-    abs(max(extent.x,extent.z)-.77)<.008&&abs(min(extent.x,extent.z)-.27)<.008;
-   if(standard){
-    if(!lit&&(code&0x01000000u)==0u)emission+=dye*skyState.w*4.28;
-   }else if(cityFixtures&&!lit&&paint==0xfff4ceu&&max(extent.x,extent.z)>3.)
-    emission+=dye*vec3(1.68,1.66,1.57);
-   else if(anchor.y>2.&&(!cityFixtures||(!lit&&paint!=0xf6eee0u&&paint!=0xf7efd8u)))
-    emission+=dye*vec3(1.86,1.58,1.24);
+   emission+=dye*vec3(1.86,1.58,1.24);
   }
  }
  // At glancing angles a painted return can cover far less than one
  // pixel, yet reflect the entire sky. Let the wider adjacent face
  // determine its lighting as coverage falls. Keep glass and water intact.
- if(priorBevel==0u&&material!=5&&!gradeStrip&&abs(dot(normalV,v))<.24){
+ if(priorBevel==0u&&material!=5&&abs(dot(normalV,v))<.24){
   vec2 facePx=2.*halfBox/bevelPixel;
   float sliver=(1.-smoothstep(.72,2.25,min(facePx.x,facePx.y)))*
                (1.-smoothstep(.055,.24,abs(dot(normalV,v))));
@@ -1333,10 +1275,6 @@ void main(){
  }
  // A wide specular lobe replaces unresolved glints from subpixel slats.
  float upExtent=sizing.w==0.?sizing.x:sizing.y;
- bool roadLip=wideData.w<.5&&material==2&&abs(normalV.y)<.02&&
-   world.y>.128&&((world.y<.245&&upExtent<.09)||
-   (abs(upExtent-.096)<.0006&&world.y<4.25))&&anchor.y+upExtent-world.y<.036&&colour.r<.55;
- if(roadLip)n=vec3(0.,1.,0.);
  float normalSpread=max(dot(dFdx(n),dFdx(n)),dot(dFdy(n),dFdy(n)));
  roughness=clamp(sqrt(roughness*roughness+min(.13,.23*normalSpread)),.075,.99);
  // Material palette: roughness/metallic/reflective/emissive per material id.
@@ -1360,10 +1298,10 @@ void main(){
  }
 #endif
  // The hairline steps between sheets of land are not cliffs.
- bool landLip=wideData.w>.5&&(code&4096u)!=0u&&abs(normalV.y)<.5;if(landLip)n=vec3(0.,1.,0.);
- vec3 baseNormal=roadLip||landLip?vec3(0.,1.,0.):normalV;
+ bool landLip=(code&4096u)!=0u&&abs(normalV.y)<.5;if(landLip)n=vec3(0.,1.,0.);
+ vec3 baseNormal=landLip?vec3(0.,1.,0.):normalV;
  float aoReach=quality.x<.5?.5:1.;
- float ao=dist<60.*aoReach?occupancyAO(world,baseNormal,roadLip?vec3(1.,0.,0.):along.xyz):1.;
+ float ao=dist<60.*aoReach?occupancyAO(world,baseNormal,along.xyz):1.;
  ao=mix(1.,ao,1.-smoothstep(38.*aoReach,60.*aoReach,dist));
  float nl=clamp(dot(n,sun),0.,1.);
  float nv=clamp(dot(n,v),.005,1.);
@@ -1377,9 +1315,9 @@ void main(){
  vec3 F=f0+(1.-f0)*fifth(1.-vh);
  float shade=nl>.0002?lightAt(world,baseNormal,nl):1.;
  vec3 incoming=sunlight();
- LondonSky daySky=LondonSky(0.,1.,0.,vec3(0.,1.,0.));
+ OpenSky daySky=OpenSky(0.,1.,0.,vec3(0.,1.,0.));
  if(shopWindows[0].w<0.&&dist<25.&&material!=5){
-  daySky=londonDaylight(world,normalV,dist,nl*shade*skyState.z);
+  daySky=cityDaylight(world,normalV,dist,nl*shade*skyState.z);
   incoming*=mix(vec3(.93,.973,1.),vec3(1.),daySky.transmit)*daySky.transmit;
  }
  vec3 direct=((1.-F)*dye*(1.-metal)*.31831+min(D*G*F,vec3(1.8)))*incoming*(nl*shade);
@@ -1407,26 +1345,22 @@ void main(){
   ambient+=dye*room*daySky.fill*(.63+.37*ao)*(1.-.55*metal);
   ambient+=dye*vec3(.047,.028,.016)*skyState.z*daySky.cover*ao;
  }
- if(wideData.w>.5){
-  vec3 fill=mix(vec3(.735,.813,.93),vec3(1.02,.98,.93),skyState.w);
-  ambient=ambient*fill+dye*vec3(.066,.042,.024)*(ON_MAP?mix(1.,.45,skyState.y):1.)*ao*(1.-nl*shade);
-  direct*=mix(SUNNY,vec3(.65,.63,.61),skyState.w);
- }
+ vec3 fill=mix(vec3(.735,.813,.93),vec3(1.02,.98,.93),skyState.w);
+ ambient=ambient*fill+dye*vec3(.066,.042,.024)*(ON_MAP?mix(1.,.45,skyState.y):1.)*ao*(1.-nl*shade);
+ direct*=mix(SUNNY,vec3(.65,.63,.61),skyState.w);
  if(material==5&&window>.1){
   // Cool smoked glazing with warm room light behind the actual openings.
   ambient*=vec3(.62,.74,.86);
-  if(wideData.w>.5){
-   // Some rooms are occupied at dusk. Use a stable address so adjacent
-   // panes pick the same warm interior even as the camera moves.
+  // Some rooms are occupied at dusk. Use a stable address so adjacent
+  // panes pick the same warm interior even as the camera moves.
 #ifndef ROOF_AT
-   float home=hash(floor(vec2(anchor.x+anchor.z,anchor.y)*vec2(.26,.31))+vec2(18.,9.));
-   float night=smoothstep(.23,.78,skyState.w);
-   float lived=anchor.y<3.14?.52:step(.43,home)*(.63+.47*home);
-   if(halfFace.y>.36&&halfFace.x>.21&&abs(normalV.y)<.12)
-    emission+=vec3(1.,.478,.179)*night*lived*window*(.37+.33*home);
+  float home=hash(floor(vec2(anchor.x+anchor.z,anchor.y)*vec2(.26,.31))+vec2(18.,9.));
+  float night=smoothstep(.23,.78,skyState.w);
+  float lived=anchor.y<3.14?.52:step(.43,home)*(.63+.47*home);
+  if(halfFace.y>.36&&halfFace.x>.21&&abs(normalV.y)<.12)
+   emission+=vec3(1.,.478,.179)*night*lived*window*(.37+.33*home);
 #endif
-   emission*=2.15;
-  }else emission*=1.38;
+  emission*=2.15;
   // Broken glass and windows of a room without power show only what
   // really lies behind them.
   if(cutPart)emission*=.02;
@@ -1438,8 +1372,8 @@ void main(){
  vec3 reflection=reflect(-v,n);
  vec3 env=mix(vec3(.078,.097,.112)*skyLight(),air(reflection),smoothstep(-.10,.11,reflection.y));
  float fresnel=fifth(1.-nv);
- if((int(quality2.w)&2)==0&&wideData.w>.5&&((window>.05&&dist<280.)||wetFilm>.17)){
-  // Bell Street is beyond the London roof atlas. Trace into its live volume
+ if((int(quality2.w)&2)==0&&((window>.05&&dist<280.)||wetFilm>.17)){
+  // Bell Street is beyond the city roof atlas. Trace into its live volume
   // instead so openings and removed shop fronts also change reflected sky.
   vec3 origin=volumePos(world)+normalV*1.38;
   float cover=0.;
@@ -1468,14 +1402,17 @@ void main(){
   float rise=reflection.y/max(.26,length(reflection.xz));
   float x=dot(world.xz,abs(reflection.zx))+34.*(reflection.x+reflection.z);
   float y=world.y+34.*rise;
-  // A reflected ray follows actual local London roof profiles. No
+  // A reflected ray follows the actual roofs nearby. No
   // random tower silhouettes or world-space drift from rotating the camera.
   vec2 dir=reflection.xz/max(.13,length(reflection.xz));
   float roof=0.,span=34.;
   for(int i=0;i<5;i++){
    float target=7.+float(i)*(4.5+float(i)*2.);
-   vec2 bank=(world.xz+dir*target+vec2(4096.,3584.))/8192.;
-   float skyline=textureLod(shelterMap,bank,0.).r*255.;
+#ifdef ROOF_AT
+   float skyline=roofTop(world.xz+dir*target,0.);
+#else
+   float skyline=0.;
+#endif
    if(skyline>world.y+target*rise+.2){roof=skyline;span=target;break;}
   }
   x=dot(world.xz+dir*span,abs(dir.yx));
@@ -1521,7 +1458,7 @@ void main(){
    specular+=daySky.fill*lobe*(1.-.82*roughness)*skyLight()*(f0+.061)*palette.z*ao;
   }
  }
- if((wideData.w>.5||streetCar[0].w>0.)&&world.y<3.8&&dist<65.){
+ if(world.y<3.8&&dist<65.){
   float shadeCar=1.;
   for(int i=0;i<16;i+=2){
    vec4 base=streetCar[i],axis=streetCar[i+1];
@@ -1556,61 +1493,27 @@ void main(){
   if(lamp.w==0.)break;
   // Area light: representative point on fixture disc, soft penumbra by distance.
   vec3 halfSize=lampShape[j/2].xyz;
-  vec3 fixture=wideData.w>.5||cityFixtures?lamp.xyz+clamp(world-lamp.xyz,-halfSize,halfSize):
-    lamp.xyz+vec3(sin(float(j)*2.4),0.,cos(float(j)*2.4))*.35;
+  vec3 fixture=lamp.xyz+clamp(world-lamp.xyz,-halfSize,halfSize);
   vec3 d=fixture-world;
   float d2=dot(d,d);
   vec4 ink=lamps[j+1];
-  if(cityFixtures&&ink.w>=0.){
-   // Project to the actual luminous rectangle. No list-index offset:
-   // switching priority between two lamps must not move either pool.
-   bool multi=ink.w>2.5;
-   bool street=ink.w>1.5&&!multi;
-   bool down=ink.w>.5&&!multi;
-   float spread=multi?lampShape[j/2].w:0.;
-   float range2=multi?sq(8.+6.6*spread):street?182.:down?92.:55.;
-   if(d2>=range2||d2<.0005)continue;
-   vec3 L=d*inversesqrt(d2);
-   float cone=down?mix(.049,1.,smoothstep(-.16,.55,L.y)):mix(.59,1.,smoothstep(-.7,.35,L.y));
-   float gain=lamp.w*cone*sq(1.-d2/range2)/(1.15+.46*d2+1.1*spread*spread);
-   gain*=street?3.31:multi?1.69+skyState.w*1.41:1.43+skyState.w*.78;
-   float cosine=max(0.,dot(n,L));
-   gain*=smoothstep(-.29,.035,dot(normalV,L));
-   if(gain<.002)continue;
-   float radius=lampShape[j/2].w;
-   vec2 fall=lampShadow(j/2,world,normalV);
-   float vis=fall.y<1.?fixtureVisibility(world,normalV,fixture,radius):1.;
-   vis=mix(vis,.045+.955*fall.x,fall.y);
-   float focus=d2/(d2+1.42*radius*radius);
-   float exponent=mix(7.,mix(76.,14.,roughness),focus);
-   float glint=pow(max(dot(L,reflection),0.),exponent)*focus;
-   // Warm diffuse light, plus the visible source reflected in panes,
-   // wet paving and polished fittings. Both lobes share the same blocker.
-   vec3 flux=ink.rgb*ink.rgb*gain*vis;
-   vec3 pool=dye*((multi?.138:.066)*ao+.78*cosine)*(1.-.47*metal);
-   float gloss=(.047+.46*metal+.72*window+.81*wetFilm)*glint;
-   c+=flux*(pool+gloss)*(1.-smoothstep(30.,37.,dist));
-   continue;
-  }
   float range2=ink.w>1.5?168.:ink.w>.5?70.:36.;
   if(d2>=range2)continue;
   // An opaque face cannot receive direct illumination from a source
   // entirely behind its plane. Keep transmission and soft area edges.
-  if(wideData.w>.5 && material!=5 && dot(normalV,lamp.xyz-world)<-dot(abs(normalV),halfSize)-.04)continue;
+  if( material!=5 && dot(normalV,lamp.xyz-world)<-dot(abs(normalV),halfSize)-.04)continue;
   vec3 L=d*inversesqrt(max(.001,d2));
   vec3 energy=ink.rgb*ink.rgb*lamp.w*(1.+skyState.w*3.2)*sq(1.-d2/range2)/(.63+.47*d2);
   energy*=mix(1.,smoothstep(-.23,.37,L.y),clamp(ink.w,0.,1.)); energy*=mix(.72,1.,clamp(sqrt(d2)/6.,0.,1.)); // penumbra softening near fixture
   // A broad fitting softens its own highlight and casts from the same
   // point as its diffuse light, including at a newly exposed doorway.
   float focus=1.;
-  if(wideData.w>.5){
-   float radius=lampShape[j/2].w;
-   if(max(energy.r,max(energy.g,energy.b))<.0012)continue;
-   vec2 fall=lampShadow(j/2,world,normalV);
-   float vis=fall.y<1.?areaVisibility(world,normalV,fixture,radius):1.;
-   energy*=mix(vis,.045+.955*fall.x,fall.y);
-   focus=clamp(d2/(d2+1.8*radius*radius),.36,1.);
-  }
+  float radius=lampShape[j/2].w;
+  if(max(energy.r,max(energy.g,energy.b))<.0012)continue;
+  vec2 fall=lampShadow(j/2,world,normalV);
+  float vis=fall.y<1.?areaVisibility(world,normalV,fixture,radius):1.;
+  energy*=mix(vis,.045+.955*fall.x,fall.y);
+  focus=clamp(d2/(d2+1.8*radius*radius),.36,1.);
   if(ink.w>.5)energy*=mix(vec3(1.),vec3(1.49,1.032,.746),skyState.w);
   c+=energy*(dye*(.16+.94*max(dot(n,L),0.))+
              (.16+.55*window+metal+1.43*wetFilm)*focus*pow(max(dot(L,reflection),0.),33.*focus));
@@ -1620,13 +1523,13 @@ void main(){
  if(dist<64.&&skyState.w>.015)for(int j=0;j<4;j++){
   vec4 emitter=shopWindows[j];
   if(emitter.w<=.0)break;
-  vec3 delta=emitter.xyz+(wideData.w>.5?vec3(0.):vec3(sin(float(j)*1.7)*1.2,0.,cos(float(j)*1.7)*1.2))-world; // rect area-light representative point
+  vec3 delta=emitter.xyz+(vec3(0.))-world; // rect area-light representative point
   float sqr=dot(delta,delta);
   if(sqr>=210.)continue;
   vec3 L=delta*inversesqrt(max(.001,sqr));
   float fade=sq(1.-sqr/210.)/(1.+sqr*.32);
   vec3 spill=vec3(1.,.47,.188)*emitter.w*(.25+skyState.w)*1.35*fade;
-  if(wideData.w>.5)spill*=areaVisibility(world,normalV,emitter.xyz,1.08);
+  spill*=areaVisibility(world,normalV,emitter.xyz,1.08);
   c+=spill*(dye*(.22+.78*max(dot(n,L),0.))+.45*wetFilm*pow(max(0.,dot(L,reflection)),16.));
  }
  for(int j=0;j<int(wideData.z);j++){
@@ -1648,11 +1551,11 @@ void main(){
  }
  outColour=vec4(haze(c,v,dist),alpha);
 }
-)LONDON";
+)GLSL";
 
 // The same tessellation, wind phase and distance fades are evaluated in
 // the colour and sun passes. Source clumps remain the unit of visibility.
-constexpr char plantVS[]=R"LONDON(
+constexpr char plantVS[]=R"GLSL(
 #ifdef CROWN
 layout(location=0) in vec3 place;
 layout(location=1) in vec3 halfSize;
@@ -1750,8 +1653,8 @@ void main(){
  gl_Position=camera(point);
  #endif
 }
-)LONDON";
-constexpr char plantFS[]=R"LONDON(
+)GLSL";
+constexpr char plantFS[]=R"GLSL(
 in vec3 point;
 in vec3 pigment;
 in vec2 uv;
@@ -1824,16 +1727,16 @@ void main(){
  outColour=vec4(haze(dye*light,v,d),1.);
  #endif
 }
-)LONDON";
+)GLSL";
 
-constexpr char screenVS[]=R"LONDON(
+constexpr char screenVS[]=R"GLSL(
 out vec2 coord;
 void main(){
  coord=vec2((gl_VertexID<<1)&2,gl_VertexID&2);
  gl_Position=vec4(coord*2.-1.,0.,1.);
 }
-)LONDON";
-constexpr char skyFS[]=R"LONDON(
+)GLSL";
+constexpr char skyFS[]=R"GLSL(
 layout(early_fragment_tests) in;
 in vec2 coord;
 out vec4 outColour;
@@ -1919,7 +1822,7 @@ void main(){
  }
  // A distant, atmospheric skyline beyond the playable field. Cylinders
  // around the district give the two layers real parallax when driving.
- if(HAVEN_Z<1e8&&wideData.w>.5&&ray.y<.31&&ray.y>-.004&&eye.y<126.){
+ if(HAVEN_Z<1e8&&ray.y<.31&&ray.y>-.004&&eye.y<126.){
   vec2 at=eye.xz-vec2(0.,5376.);
   vec2 dir=normalize(ray.xz);
   float b=dot(at,dir);
@@ -1953,8 +1856,8 @@ void main(){
  if(any(isnan(sky))||any(isinf(sky)))sky=air(ray);
  outColour=vec4(sky,1.);
 }
-)LONDON";
-constexpr char seaVS[]=R"LONDON(
+)GLSL";
+constexpr char seaVS[]=R"GLSL(
 out vec3 world;
 layout(location=75) uniform vec3 bilgeAxes[120];
 layout(location=195) uniform vec3 poolData;
@@ -2027,7 +1930,7 @@ void main(){
   lift+=water.x*fade*cos(2.7*ridge)*(1.-smoothstep(0.,2.,abs(ridge)));
  }
  swell+=.102*clamp(lift,-1.,1.)*smoothstep(.8,3.2,dist)*(1.-smoothstep(32.,88.,dist));
- world=vec3(p.x,wideData.w>.5&&eye.z>BELL_Z&&eye.z<HAVEN_Z?-.275:(eye.z>HAVEN_Z?-1.19:-4.)+swell*(1.-smoothstep(32.,105.,dist)),p.y);
+ world=vec3(p.x,eye.z>BELL_Z&&eye.z<HAVEN_Z?-.275:(eye.z>HAVEN_Z?-1.19:-4.)+swell*(1.-smoothstep(32.,105.,dist)),p.y);
 #ifdef MAP_SEA
  vec2 on=(p-seaLow.xy)/seaSize.xy;
  bool wetHere=textureLod(seaMap,on,0.).r>0.||(on==clamp(on,0.,1.));
@@ -2035,8 +1938,8 @@ void main(){
 #endif
  gl_Position=camera(world);
 }
-)LONDON";
-constexpr char seaFS[]=R"LONDON(
+)GLSL";
+constexpr char seaFS[]=R"GLSL(
 #ifdef MAP_SEA
 layout(binding=13) uniform sampler2D seaMap;
 layout(location=245) uniform vec3 seaLow;
@@ -2227,7 +2130,7 @@ void main(){
  vec2 p=world.xz;
  // The river is defined by the cut banks. Keep subsurface stations dry.
  if(eye.z>HAVEN_Z&&abs(p.x)>(p.y<9290.?540.:240.)&&p.y<14355.)discard;
- float seaDeep=0.;bool dryLand=wideData.w>.5&&eye.z>BELL_Z&&eye.z<HAVEN_Z;
+ float seaDeep=0.;bool dryLand=eye.z>BELL_Z&&eye.z<HAVEN_Z;
 #ifdef MAP_SEA
  vec2 on=(p-seaLow.xy)/seaSize.xy;
  seaDeep=textureLod(seaMap,on,0.).r*63.75;dryLand=seaDeep<=0.;
@@ -2315,8 +2218,8 @@ void main(){
  c+=sunlight()*.68*pow(max(dot(r,sun),0.),560.)*shade;
  outColour=vec4(haze(c,view,dist),1.);
 }
-)LONDON";
-constexpr char rainVS[]=R"LONDON(
+)GLSL";
+constexpr char rainVS[]=R"GLSL(
 #ifndef ROOFS_KNOWN
 #define ROOFS_KNOWN
 layout(binding=5) uniform sampler2D shelterMap;
@@ -2338,7 +2241,7 @@ void main(){
 #ifdef ROOF_AT
  float roof=textureLod(shelterMap,(centre.xz-ROOF_AT.xy)*ROOF_AT.z,0.).r*655.35-64.;
 #else
- float roof=textureLod(shelterMap,(centre.xz+vec2(4096.,3584.))/8192.,0.).r*255.;
+ float roof=0.;
 #endif
  float d=length(delta);
  float limit=(1.-smoothstep(12.,16.5,d))*(1.-smoothstep(7.2,10.3,abs(delta.y)));
@@ -2347,8 +2250,8 @@ void main(){
  vec3 p=centre+camX*uv.x*(.003+d*.00038)+uv.y*speed*(.0075+.0065*r.x);
  gl_Position=camera(p);
 }
-)LONDON";
-constexpr char rainFS[]=R"LONDON(
+)GLSL";
+constexpr char rainFS[]=R"GLSL(
 in vec2 uv;
 flat in float opacity;
 out vec4 outColour;
@@ -2356,12 +2259,12 @@ void main(){
  vec3 dye=mix(vec3(.6,.73,.85),vec3(.38,.47,.64),skyState.w);
  outColour=vec4(dye,opacity*(1.-abs(uv.x))*(1.-uv.y*uv.y)*.46);
 }
-)LONDON";
+)GLSL";
 #include "effects06.inc"
-// London lens scatter. Extract in scene-linear HDR before reducing the
+// city lens scatter. Extract in scene-linear HDR before reducing the
 // image. Each eye is reconstructed from its own current frame.
 static U scatterProgram;
-constexpr char scatterFS[]=R"LONDON(
+constexpr char scatterFS[]=R"GLSL(
 in vec2 coord;
 layout(binding=1) uniform sampler2D sourceRGB;
 layout(binding=2) uniform sampler2D sceneDepth;
@@ -2405,19 +2308,18 @@ void main(){
  }
  outColour=vec4(result,1.);
 }
-)LONDON";
+)GLSL";
 static bool compareOldEdges=false;
-constexpr char finishFS[]=R"LONDON(
+constexpr char finishFS[]=R"GLSL(
 in vec2 coord;
 layout(binding=1) uniform sampler2D frameRGB;
 layout(binding=2) uniform sampler2D zBuffer;
-layout(binding=3) uniform sampler2D londonScatter;
+layout(binding=3) uniform sampler2D cityScatter;
 layout(binding=15) uniform sampler2D settledShade; // see settle.inc
-layout(location=31) uniform uint londonFilm;
+layout(location=31) uniform uint cityFilm;
 layout(location=32) uniform float swimmerDepth;
 layout(location=30) uniform uint priorEdges;
 layout(location=33) uniform vec3 slip; // how far this frame's depth stands from the settled picture
-layout(binding=4) uniform sampler2D roadExposure;
 #ifndef ROOFS_KNOWN
 #define ROOFS_KNOWN
 layout(binding=5) uniform sampler2D shelterMap;
@@ -2425,9 +2327,9 @@ layout(binding=5) uniform sampler2D shelterMap;
 out vec4 outColour;
 vec3 readColour(vec2 d){return textureLod(frameRGB,coord+pixel*d,0.).rgb;}
 float luma(vec3 c){return dot(c,vec3(.265,.66,.075));}
-)LONDON"
+)GLSL"
 #include "edge_resolve.inc"
-R"LONDON(
+R"GLSL(
 float surface(vec2 p){return nearZ/max(.000001,textureLod(zBuffer,p+slip.xy,0.).r);}
 // Contact darkening is worked out from what is solid. Where a cloud of dust
 // stands in front of it, none may show through.
@@ -2445,9 +2347,9 @@ float throughDust(float z){
  }
  return clear;
 }
-)LONDON"
+)GLSL"
 #include "crease.inc"
-R"LONDON(
+R"GLSL(
 // Trace the reflection against this eye's current reverse-Z depth buffer.
 // Missing or off-screen rays retain the material's environment term. Colour
 // comes from the actual opaque and transparent passes, never a prior frame.
@@ -2475,12 +2377,7 @@ vec3 reflectedScene(vec3 original,float z){
  }
 #endif
  if(!river&&((weatherState.z<.16&&pool==0.)||hit.y<-.015||hit.y>.51||z>92.))return original;
- if(!river&&wideData.w>.5&&hit.y>.065)return original;
- if(!river&&wideData.w<.5){
-  vec2 atlas=(hit.xz+vec2(2304.,1792.))/4096.;
-  if(textureLod(roadExposure,atlas,0.).r<.33&&
-    textureLod(shelterMap,(hit.xz+vec2(4096.,3584.))/8192.,0.).r>.008)return original;
- }
+ if(!river&&hit.y>.065)return original;
  vec3 normal=vec3(camX.y,camY.y,aim.y);
  vec3 incident=normalize(start);
  float pitch=-dot(incident,normal);
@@ -2489,7 +2386,7 @@ vec3 reflectedScene(vec3 original,float z){
  if(river){
   normal=normalize(normal+vec3(ripple*.091,.0));
  }else{
-  vec2 grain=wideData.w>.5?(vec2(noise(hit.xz*vec2(2.3,.49)),noise(hit.xz*vec2(.55,3.26)))-.5)*.023:vec2(0.);
+  vec2 grain=(vec2(noise(hit.xz*vec2(2.3,.49)),noise(hit.xz*vec2(.55,3.26)))-.5)*.023;
   normal=normalize(normal+vec3(ripple*.006*weatherState.x+grain,.0));
  }
  vec3 ray=reflect(incident,normal);
@@ -2521,7 +2418,7 @@ vec3 reflectedScene(vec3 original,float z){
    float puddle=smoothstep(.28,.78,noise(hit.xz*vec2(.51,.89)));
    float amount=river?RIVER_SHOWS+(.86-RIVER_SHOWS)*fifth(1.-pitch):weatherState.z*(.34+.55*puddle)*(.55+.85*fifth(1.-pitch));
    if(pool>0.)return mix(original,min(colour,vec3(2.6)),pool*fade*(.22+.70*fifth(1.-pitch)));
-   if(wideData.w>.5&&!river)amount*=.46+.38*smoothstep(.25,.73,noise(hit.xz*.96));
+   if(!river)amount*=.46+.38*smoothstep(.25,.73,noise(hit.xz*.96));
    return mix(original,min(colour,vec3(2.6)),amount*fade);
   }
   previous=distance;
@@ -2567,7 +2464,7 @@ void main(){
  }
  if(z<300.&&(int(quality2.w)&2)==0)c=reflectedScene(c,z);
  float ao=(int(quality2.w)&4)!=0?0.:shake.z>.5?steady.x:creases(z);if(ao>0.)c*=1.-ao*throughDust(z)*vec3(1.04,1.,.93);
- if(londonFilm!=0u){
+ if(cityFilm!=0u){
   // Meter by weather and sun elevation. No exposure pumping when a
   // bright window crosses the centre of the view or a second seat joins.
   float night=skyState.w,sky=shake.z>.5?steady.y:smoothstep(18000.,52000.,z);
@@ -2589,7 +2486,7 @@ void main(){
    }
   }
 #endif
-  vec3 halo=textureLod(londonScatter,coord,0.).rgb;
+  vec3 halo=textureLod(cityScatter,coord,0.).rgb;
   c+=halo*(.088+.069*night)*(1.-.68*sky);
   c*=exposure*(1.-.112*sky);
   // Pivot around diffuse middle grey. Cool the unlit side slightly
@@ -2647,7 +2544,7 @@ void main(){
  c*=1.-.19*dot(zc,zc);
  outColour=vec4(c+(hash(gl_FragCoord.xy)-.5)*.00385,1.);
 }
-)LONDON";
+)GLSL";
 
 #include "studio_surface_gpu.inc"
 #include "roofs.inc"
@@ -2779,9 +2676,9 @@ static bool complete(const char* name){
  logline("Framebuffer %s incomplete 0x%x",name,result);return false;
 }
 // Four colour-only targets are shared by the two eyes in draw order.
-// Allocate on the first London view, keeping every full-resolution
+// Allocate on the first city view, keeping every full-resolution
 // target and the HUD out of the blur chain.
-static bool londonBloom(int width,int height){
+static bool cityBloom(int width,int height){
  static U image[4],target[4];
  static int lastW,lastH;
  static bool ready;
@@ -2798,7 +2695,7 @@ static bool londonBloom(int width,int height){
    BindFramebuffer(FB,target[i]);
    FramebufferTexture2D(FB,COLOR,TEX,image[i],0);
    DrawBuffer(COLOR);
-   if(!complete("London scatter"))return false;
+   if(!complete("scatter"))return false;
   }
   ready=true;
  }
@@ -2852,37 +2749,18 @@ static bool sunTargets(){
  return depthTarget(shadowTex,shadowFbo,a,"close sun")&&depthTarget(wideShadowTex,wideFbo,b,"wide sun");
 }
 static bool setupTargets(){
- H file=openf("weather.bin");
- constexpr U roads=2048*2048,roof=4096*4096,media=2048*1152*4,bytes=roads+roof+media;
- if(!valid(file)||GetFileSize(file,nullptr)!=bytes)fail("weather.bin missing or wrong London atlas");
- B *data=make<B>(bytes);
- if(!get(file,data,bytes))fail("weather atlas read");
- closef(file);
- auto atlas=[&](int slot,U& tex,int w,int h,U filter,const B* p,bool colour){
-  GenTextures(1,&tex);ActiveTexture(T0+slot);BindTexture(TEX,tex);
-  TexParameteri(TEX,0x2800,filter);TexParameteri(TEX,0x2801,colour?0x2703:filter);
-  TexParameteri(TEX,0x2802,0x812f);TexParameteri(TEX,0x2803,0x812f);
-  TexImage2D(TEX,0,colour?0x8c43:0x8229,w,h,0,colour?0x1908:0x1903,0x1401,p);
-  if(colour)GenerateMipmap(TEX);
-  BindTexture(TEX,0);
- };
- atlas(4,exposureTex,2048,2048,0x2601,data,false);
- atlas(5,shelterTex,4096,4096,0x2600,data+roads,false);
- atlas(6,decorTex,2048,1152,0x2601,data+roads+roof,true);
- dealloc(data);
+ H file=openf("screens.bin");constexpr U bytes=2048*1152*4;
+ if(!valid(file)||GetFileSize(file,nullptr)!=bytes)fail("screens.bin missing");
+ B *data=make<B>(bytes);if(!get(file,data,bytes))fail("screens read");closef(file);
+ GenTextures(1,&decorTex);ActiveTexture(T0+6);BindTexture(TEX,decorTex);
+ TexParameteri(TEX,0x2800,0x2601);TexParameteri(TEX,0x2801,0x2703);TexParameteri(TEX,0x2802,0x812f);TexParameteri(TEX,0x2803,0x812f);
+ TexImage2D(TEX,0,0x8c43,2048,1152,0,0x1908,0x1401,data);GenerateMipmap(TEX);BindTexture(TEX,0);dealloc(data);
  if(mapMode)Roofs::build();
  if(mapMode&&World::wet){
   static U seaTex;GenTextures(1,&seaTex);ActiveTexture(T0+13);BindTexture(TEX,seaTex);
   TexParameteri(TEX,0x2800,0x2601);TexParameteri(TEX,0x2801,0x2601);TexParameteri(TEX,0x2802,0x812f);TexParameteri(TEX,0x2803,0x812f);
   TexImage2D(TEX,0,0x8229,World::water.w,World::water.h,0,0x1903,0x1401,World::depths);
  }
- GenTextures(1,&landTex);
- ActiveTexture(T0+3);BindTexture(TEX,landTex);
- TexParameteri(TEX,0x2800,0x2601);TexParameteri(TEX,0x2801,0x2703);
- TexParameteri(TEX,0x2802,0x812f);TexParameteri(TEX,0x2803,0x812f);
- TexImage2D(TEX,0,0x8229,4096,4096,0,0x1903,0x1401,Terrain::land);
- GenerateMipmap(TEX);
- BindTexture(TEX,0);
  // Dust UVs cover [-2.65,2.65] plus [0,24] seed and lifetime drift.
  // With 8.3x highest octave, the whole footprint fits [-64,319].
  float* noiseMap=make<float>(384*384);
@@ -2939,16 +2817,7 @@ template<class T> static void reserve(T*&p,int&cap,int want,int usedCount){
  if(p)dealloc(p);
  p=fresh;
 }
-#include "london_daylight_cpu.inc"
-// Several original London opal shades use plain material 7. Identify
-// them by the baked colour and physical size, never by luminance alone:
-// the same material also occurs on stationery, lettering and lift buttons.
-static bool opalShade(const Draw& d){
- U c=d.rgb&0xffffffu;
- return (d.mat&255u)==7u&&!(d.mat&8192u)&&d.p.y>1.18f&&
-  d.h.y>.105f&&d.h.y<.49f&&mn(d.h.x,d.h.z)>.063f&&mx(d.h.x,d.h.z)<.47f&&
-  (c==0xffe6a9u||c==0xffedbdu||c==0xffdfa0u||c==0xffe9b0u||c==0xffedb7u||c==0xffefd5u);
-}
+#include "daylight_cpu.inc"
 // Accumulate upright bulbs at a common elevation as a single area
 // source. Bounds come exclusively from intact submitted lamp geometry.
 struct LampBank {
@@ -2985,11 +2854,8 @@ static void addLampBank(Frame& data,float* score,const LampBank& b){
  if(nearLamps<LAMPS)++nearLamps;
 }
 static void collect(Frame&data,const Draw*list,int count){
- const bool londonWindows=activeDistrict()==0&&data.wideData.w<.5f;
- if(londonWindows)data.shopWindows[0].w=-1.f;
  nearPanes=nearLamps=roofCount=0;
- bool london=activeDistrict()==0&&data.wideData.w<.5f;
- data.fixtureGrid={occupancyOrigin,london?1.f:0.f};
+ data.fixtureGrid={occupancyOrigin,0.f};
  const int limit=LAMPS;
  LampBank banks[48];
  int bankCount=0;
@@ -3005,9 +2871,7 @@ static void collect(Frame&data,const Draw*list,int count){
   bool powered=(d.mat&32768u)!=0;
   // Original road lanterns at the end of the 6.7m standards predate
   // the street marker. Use their measured envelope, including rotated rows.
-  bool standard=london&&kind==7&&(d.rgb&0xffffffu)==0xfff2bfu&&
-   ab(d.h.y-.115f)<.006f&&ab(mx(d.h.x,d.h.z)-.77f)<.008f&&ab(mn(d.h.x,d.h.z)-.27f)<.008f;
-  bool streetLamp=(powered&&(d.mat&1024u))||standard;
+  bool streetLamp=(powered&&(d.mat&1024u));
   if(streetLamp&&((d.rgb&0x01000000u)||daylight>.96f))return;
   if(kind!=5&&kind!=7&&!powered)return;
   V delta=d.p-data.eye;
@@ -3020,16 +2884,8 @@ static void collect(Frame&data,const Draw*list,int count){
   }
   // Recessed linear diffusers can be tens of metres long, including
   // below ground. Measure to the luminous segment rather than its centre.
-  bool strip=london&&kind==7&&(d.rgb&0xffffffu)==0xfff4ceu&&
-   mx(d.h.x,d.h.z)>3.f&&d.h.y<.11f&&mn(d.h.x,d.h.z)<.221f;
-  if(strip){
-   delta.x-=clamp(delta.x,-d.h.x,d.h.x);
-   delta.z-=clamp(delta.z,-d.h.z,d.h.z);
-   distance2=dot(delta,delta);
-  }
   if(distance2>=900.f)return;
   if(kind==5&&daylight<.5f&&(d.rgb&RoomPower::cutBits));
-  else if(kind==5&&londonWindows)londonPane(data,d,delta,frontage);
   else if(kind==5&&(d.rgb&0xfffff0u)==0x92bbc0u&&!(d.rgb&15u)); // nobody in
   else if(kind==5&&daylight<.98f&&d.h.y>.55f&&d.p.y>.66f&&d.p.y<6.2f&&mx(d.h.x,d.h.z)>.52f){
    float level=mn(3.9f,d.h.y*mx(d.h.x,d.h.z));
@@ -3038,7 +2894,7 @@ static void collect(Frame&data,const Draw*list,int count){
     int j=3;
     for(int i=0;i<4&&frontage[i]>0;i++){
      V q=d.p-data.shopWindows[i].xyz;
-     if(dot(q,q)<7.8f){j=data.wideData.w>.5f&&merit>frontage[i]?i:-1;break;}
+     if(dot(q,q)<7.8f){j=merit>frontage[i]?i:-1;break;}
     }
     if(j>=0){
      while(j>0&&merit>frontage[j-1]){
@@ -3050,50 +2906,15 @@ static void collect(Frame&data,const Draw*list,int count){
   }
   bool fixture=kind==7&&d.h.y<.225f&&mx(d.h.x,d.h.z)>.605f&&d.p.y>2.f
    &&((d.rgb>>16)&255)>224&&((d.rgb>>8)&255)>204&&(d.rgb&255)>145;
-  if(strip)fixture=true;
-  if(london&&powered&&!streetLamp&&kind==7&&d.h.y>.075f&&d.h.y<.392f&&
-     mn(d.h.x,d.h.z)>.043f&&mx(d.h.x,d.h.z)<.151f&&d.h.y>mx(d.h.x,d.h.z)){
-   int k=0;
-   for(;k<bankCount;k++){
-    auto& b=banks[k];
-    if(b.rgb!=d.rgb||ab(d.p.y-b.lo.y-d.h.y)>.095f)continue;
-    V lo=d.p-d.h,hi=d.p+d.h;
-    V low={mn(b.lo.x,lo.x),mn(b.lo.y,lo.y),mn(b.lo.z,lo.z)};
-    V high={mx(b.hi.x,hi.x),mx(b.hi.y,hi.y),mx(b.hi.z,hi.z)};
-    if(mx(high.x-low.x,high.z-low.z)>5.02f)continue;
-    b.lo=low;b.hi=high;++b.count;break;
-   }
-   if(k<bankCount)return;
-   if(bankCount<48){banks[bankCount++]={d.p-d.h,d.p+d.h,d.rgb,1};return;}
-  }
   // Pale quilt and paper rows otherwise pass the legacy strip-light test.
-  if(london&&!powered&&fixture&&((d.rgb&0xffffffu)==0xf6eee0u||(d.rgb&0xffffffu)==0xf7efd8u))fixture=false;
-  if(!powered&&!fixture&&!standard&&!(london&&opalShade(d)))return;
+  if(!powered&&!fixture)return;
   float strength=fixture?1.f:clamp((d.h.x+d.h.z)*1.9f,.25f,1.45f);
   if(streetLamp)strength*=4.6f*(1.f-daylight);
   float merit=strength/(1.f+distance2);
-  if(london){
-   float span=mx(d.h.x,d.h.z),narrow=mn(d.h.x,d.h.z);
-   // Sign strokes still glow, but are poor candidates for a room light.
-   bool stroke=narrow<.022f&&span<.23f&&d.h.y<.22f;
-   bool lantern=d.h.y>.085f&&narrow>.044f;
-   if(streetLamp)strength=(stroke?.28f:3.72f+2.35f*mn(1.f,span))*(1.f-daylight);
-   else if(strip)strength=.82f;
-   else if(fixture)strength=1.54f+mn(.92f,span*.52f);
-   else if(lantern)strength=1.12f+mn(.93f,(span+d.h.y)*1.33f);
-   else strength=stroke?.076f:clamp(.21f+span*1.11f,.24f,1.14f);
-   float front=dot(delta,data.forward);
-   float offAxis=mx(0.f,distance2-mx(0.f,front)*mx(0.f,front));
-   // Prefer the visible pool ahead, but let a fitting just behind the
-   // camera light the foreground. Penalise adjacent storeys.
-   float height=mx(0.f,ab(delta.y-1.23f)-(streetLamp?6.f:2.19f));
-   merit=strength/(4.5f+.42f*distance2+1.37f*offAxis+6.f*height*height);
-  }
   if(merit<=score[limit-1])return;
-  #ifdef LONDON_PLUS
   // A cellar lamp should not displace a visible room light through
   // an intact concrete deck. Query live rows so cut openings admit light.
-  if(HighStreet::cutCount&&powered&&streetMode&&data.eye.y*d.p.y<0.f&&distance2<900.f){
+  if(HighStreet::cutCount&&powered&&data.eye.y*d.p.y<0.f&&distance2<900.f){
    const V sample=data.eye+delta*((.09f-data.eye.y)/delta.y);
    bool blocked=false;
    query(sample,{.001f,.001f,.001f},[&](int row){
@@ -3102,16 +2923,15 @@ static void collect(Frame&data,const Draw*list,int count){
    });
    if(blocked)return;
   }
-  #endif
   int j=limit-1;
   // Keep the strongest bulb per nearby fitting. A single multi-bulb
   // shop fascia should not use every light slot along Bell Street.
   float role=streetLamp?2.f:fixture?1.f:0.f;
   bool replace=false;
-  if(london||data.wideData.w>.5f)for(int k=0;k<nearLamps;k++){
+  for(int k=0;k<nearLamps;k++){
    V q=d.p-data.lamps[k*2].xyz;
-   float cluster2=london?(streetLamp?6.25f:fixture?2.89f:4.84f):1.21f;
-   if(data.lamps[k*2+1].w!=role||dot(q,q)>cluster2||(london&&ab(q.y)>.93f))continue;
+   float cluster2=1.21f;
+   if(data.lamps[k*2+1].w!=role||dot(q,q)>cluster2)continue;
    replace=true;j=k;break;
   }
   if(merit<=score[j])return;
@@ -3124,7 +2944,6 @@ static void collect(Frame&data,const Draw*list,int count){
   V rgb={float((d.rgb>>16)&255),float((d.rgb>>8)&255),float(d.rgb&255)};
   data.lampShape[j]={d.h,clamp(len(d.h),.21f,1.55f)};
   float fade=1.f-distance2/900.f;
-  if(london)fade=mn(1.f,fade*1.63f);
   data.lamps[j*2]={d.p,strength*fade};
   data.lamps[j*2+1]={rgb/255.f,role};
   if(!replace&&nearLamps<limit)++nearLamps;
@@ -3158,7 +2977,6 @@ static void collect(Frame&data,const Draw*list,int count){
  }else for(int i=count-1;i>=0;--i)look(list[i]);
  for(int k=0;k<bankCount;k++)addLampBank(data,score,banks[k]);
  for(int k=0;k<blueN;k++)addLampBank(data,score,blues[k]);
- if(londonWindows)londonOpenings(data,frontage);
  reserve(panes,paneCapacity,nearPanes,0);
  int w=0;
  for(int j=2176;j>=0;--j)for(int i=bins[j];i;i=links[i-1].prior)
@@ -3217,7 +3035,7 @@ static void upload(bool wide){
 #include "settle.inc"
 static void constants(Camera c,int w,int h,float clock,const Draw*list,int count){
  float day=clamp(daylight,0.f,1.f),warm=clamp((day-.32f)/.68f,0.f,1.f),bright=clamp(day/.32f,0.f,1.f);
- V sun=norm({-.684f,.162f+(mapMode?.29f:streetView(c.eye)?.395f:.58f)*warm+.46f*(1.f-bright),.434f});
+ V sun=norm({-.684f,.162f+(mapMode?.29f:.395f)*warm+.46f*(1.f-bright),.434f});
  V x=norm(cross(V{0,1,0},sun));
  V y=cross(sun,x);
  // Near coverage stays at ~3 cm per texel along streets. Each cascade is
@@ -3234,7 +3052,7 @@ static void constants(Camera c,int w,int h,float clock,const Draw*list,int count
  float wideU=step*float(fl(dot(farMid,x)/step+.5f)),wideV=step*float(fl(dot(farMid,y)/step+.5f));
  float texel=2*radius/SHADOW;
  float u=texel*float(fl(dot(mid,x)/texel+.5f)),v=texel*float(fl(dot(mid,y)/texel+.5f));
- // Original London weather phases and shared wind vector.
+ // Original city weather phases and shared wind vector.
  constexpr float cloud[]={0,.73f,.94f,.28f},wet[]={0,.04f,.87f,.64f},haze[]={1,1.74f,3.35f,1.48f};
  constexpr float due[]={4.4f,6.2f,4.2f,7.8f},crosswind[]={1.3f,-1.4f,2.2f,1.4f};
  constexpr float key[]={1,.32f,.15f,.85f},fill[]={1,1.08f,.90f,1.02f};
@@ -3246,11 +3064,9 @@ static void constants(Camera c,int w,int h,float clock,const Draw*list,int count
   {{drops,phase(cloud),phase(wet)},phase(haze)},{{phase(due),phase(crosswind),phase(key)},phase(fill)}};
  data.wideGrid={{wideU,wideV,dot(farMid,sun)},wide};
  data.wideData={{.5f/(wide*1.73f+195.f),0.f,0.f},0.f};
- if(streetView(c.eye)){
-  data.wideData.w=dustLookup?1.f:2.f;
-  // After a shower the road retains a thin film through the evening.
-  data.weatherState.xyz.z=mx(data.weatherState.xyz.z,.87f*clamp((.92f-day)/.60f,0,1));
- }
+ data.wideData.w=dustLookup?1.f:2.f;
+ // After a shower the road retains a thin film through the evening.
+ data.weatherState.xyz.z=mx(data.weatherState.xyz.z,.87f*clamp((.92f-day)/.60f,0,1));
  const auto& chosenPicks=Quality::picks;const float reach=Quality::reach[chosenPicks.distance];
  data.quality={{float(chosenPicks.light),1.f/SHADOW,1.f/WIDE_SHADOW},clamp((1.f/Quality::scale()-1.f)*.55f,0.f,.5f)};
  data.quality2={{float(chosenPicks.shadows),reach,mn(1.f,reach)},Quality::without()};
@@ -3327,7 +3143,7 @@ static void impacts(Puff* next,int n,float clock){
  int accept=n<CAP?n:CAP;
  for(int i=0;i<used;i++){
   Burst& b=history[i];
-  if(clock-b.birth<(b.mat&1048576u?cloudLife(b.strength)*1.15f:streetMode?4.62f:2.98f)){
+  if(clock-b.birth<(b.mat&1048576u?cloudLife(b.strength)*1.15f:4.62f)){
    if(i!=kept)history[kept]=b;
    ++kept;
   }
@@ -3469,14 +3285,14 @@ bool init(){
  if(!(glassProgram=program("panes",boxesVS,boxesFS,"#define GLASS_PASS 1\n",shadowing)))return false;
  if(!(waterProgram=program("river",seaVS,seaFS,"",shadowing)))return false;
  if(!(skyProgram=program("sky",screenVS,skyFS)))return false;
- if(!(rainProgram=program("London drizzle",rainVS,rainFS)))return false;
+ if(!(rainProgram=program("drizzle",rainVS,rainFS)))return false;
  if(!(effectProgram=program("impacts",burstVS,burstFS)))return false;
  if(mapMode&&(!(Settle::shader=program("steady picture",screenVS,Settle::text))||!(Settle::moveProgram=program("movement",Settle::moveVS,Settle::moveFS))))return false;
  if(mapMode&&!(dustProgram=program("dust",screenVS,layFS)))return false;
  if(mapMode&&!beamSetup())return false;
  if(!(finishProgram=program("film",screenVS,finishFS)))return false;
  // Leave the original film pass available on a shader compile failure.
- scatterProgram=program("London scatter",screenVS,scatterFS);
+ scatterProgram=program("scatter",screenVS,scatterFS);
  const char *variants[]={"","#define SUN_PASS 1\n","#define CROWN 1\n","#define CROWN 1\n#define SUN_PASS 1\n"};
  for(int i=0;i<4;++i){
   plantPrograms[i]=program("foliage",plantVS,plantFS,variants[i],variants[i],(i&1)?"":shadowing);
@@ -3508,27 +3324,8 @@ bool init(){
  setupStreams();
  if(!setupTargets()||!LampShadow::init())return false;
  reset();
- logline("London GL HDR / reverse Z / snapped cascades %d + %d / contact shading / reflected impact light",SHADOW,WIDE_SHADOW);
+ logline("GL HDR / reverse Z / snapped cascades %d + %d / contact shading / reflected impact light",SHADOW,WIDE_SHADOW);
  return true;
-}
-static void updateOccupancy(Camera cam,float clock){
- using namespace GPU;
- V origin={float(fl(cam.eye.x/24.f))*24.f,float(fl(cam.eye.y/24.f))*24.f,float(fl(cam.eye.z/24.f))*24.f};
- if(dot(origin-occupancyOrigin,origin-occupancyOrigin)<1.f&&clock-occupancyClock<.5f)return;
- occupancyOrigin=origin;occupancyClock=clock;
- static B cells[96*96*96];
- for(int i=0;i<96*96*96;i++)cells[i]=0;
- // Rasterise submitted static boxes near camera into 0.5m occupancy cells.
- query(origin,V{24,24,24},[&](int row){
-  const Box& b=boxes[row]; if(removed[row])return;
-  int x0=int(clamp((b.p.x-b.s.x*.5f-origin.x+24.f)*2.f,0,95)),x1=int(clamp((b.p.x+b.s.x*.5f-origin.x+24.f)*2.f,0,95));
-  int y0=int(clamp((b.p.y-b.s.y*.5f-origin.y+24.f)*2.f,0,95)),y1=int(clamp((b.p.y+b.s.y*.5f-origin.y+24.f)*2.f,0,95));
-  int z0=int(clamp((b.p.z-b.s.z*.5f-origin.z+24.f)*2.f,0,95)),z1=int(clamp((b.p.z+b.s.z*.5f-origin.z+24.f)*2.f,0,95));
-  if((x1-x0)*(y1-y0)*(z1-z0)>200000)return;
-  for(int z=z0;z<=z1;z++)for(int y=y0;y<=y1;y++)for(int x=x0;x<=x1;x++)cells[(z*96+y)*96+x]=255;
- });
- ActiveTexture(T0+8);BindTexture(0x806f,occupancyTex);
- TexSubImage3D(0x806f,0,0,0,0,96,96,96,0x1903,0x1401,cells);GenerateMipmap(0x806f);
 }
 // GPU frustum cull + indirect draw for the colour pass. Input is the
 // already-uploaded boxStream; output is per-eye (split-screen channel).
@@ -3545,7 +3342,7 @@ static bool gpuCullDraw(Camera cam,int count,U inputStream,U inputVao){
  Uniform3f(cullRight,cam.right.x,cam.right.y,cam.right.z);
  Uniform3f(cullUp,cam.up.x,cam.up.y,cam.up.z);
  Uniform1f(cullTx,cam.tanHalfY*cam.aspect);Uniform1f(cullTy,cam.tanHalfY);
- Uniform1ui(cullStreet,streetView(cam.eye)?1u:0u);Uniform1f(cullReach,1.e7f);Uniform1ui(cullTotal,U(count));
+ Uniform1ui(cullStreet,1u);Uniform1f(cullReach,1.e7f);Uniform1ui(cullTotal,U(count));
  BindBufferBase(SSBO,0,inputStream);
  BindBufferBase(SSBO,1,GpuCull06::outBuffer[eye]);
  BindBufferBase(SSBO,2,GpuCull06::argsBuffer[eye]);
@@ -3615,8 +3412,7 @@ void frame(Camera cam,int width,int height,Draw*list,int count,Puff*events,int n
  Passes::begin();
  double t0=now();
  U occ=occupancyTex;
- if(streetView(cam.eye))occ=StreetLight::update(cam,simTime);
- else updateOccupancy(cam,simTime);
+ occ=StreetLight::update(cam,simTime);
  double t1=now();constants(cam,width,height,simTime,list,count);double t2=now();
  if(roofCount){
   BindBuffer(ARRAY,roofStream);
@@ -3624,7 +3420,7 @@ void frame(Camera cam,int width,int height,Draw*list,int count,Puff*events,int n
  }
  U activeVao=boxVao,activeStream=boxStream;
  if(mapMode&&list==::visible)PageStore::transfer(list,count,activeVao,activeStream);
- else StreetStream::transfer(streetView(cam.eye),list,count,activeVao,activeStream);
+ else StreetStream::transfer(true,list,count,activeVao,activeStream);
  double t3=now();
  Disable(0x0c11);Disable(0x8db9);Disable(BLEND);
  ClipControl(0x8ca1,0x935f);
@@ -3672,9 +3468,7 @@ void frame(Camera cam,int width,int height,Draw*list,int count,Puff*events,int n
  ActiveTexture(T0+8);BindTexture(0x806f,occ);
  ActiveTexture(T0+7);BindTexture(TEX,wideShadowTex);
  ActiveTexture(T0+6);BindTexture(TEX,decorTex);
- ActiveTexture(T0+5);BindTexture(TEX,mapMode?Roofs::texture:shelterTex);
- ActiveTexture(T0+4);BindTexture(TEX,exposureTex);
- ActiveTexture(T0+3);BindTexture(TEX,landTex);
+ if(mapMode){ActiveTexture(T0+5);BindTexture(TEX,Roofs::texture);}
  ActiveTexture(T0);BindTexture(TEX,shadowTex);
  Viewport(0,0,width,height);
  ClearDepth(0.);DepthFunc(GREATER);Clear(0x0100);
@@ -3713,9 +3507,7 @@ void frame(Camera cam,int width,int height,Draw*list,int count,Puff*events,int n
  if(cam.eye.y>-3.99f||flooded||rooms||flowCount){
   UseProgram(waterProgram);
   if(mapMode&&World::wet){auto& w=World::water;Uniform3f(245,streetOrigin.x+w.x0,streetOrigin.z+w.z0,streetOrigin.z+World::coast);Uniform3f(246,w.cell*w.w,w.cell*w.h,0);}
-#ifdef LONDON_PLUS
   Live::Swim::waterUniforms(cam.eye);
-#endif
   static bool shaped=false;if(!shaped){shaped=true;hullOutlines();}
   Uniform1ui(32,U(flooded));
   for(int i=0;i<flooded;i++)for(int j=0;j<4;j++){
@@ -3801,15 +3593,13 @@ void frame(Camera cam,int width,int height,Draw*list,int count,Puff*events,int n
  if(damageHook&&!Settle::on())damageHook(cam,viewLeft?1:0,width,height);
  Passes::end(Passes::REST);
  Disable(DEPTH_TEST);DepthMask(1);
- bool film=(mapMode||!streetMode)&&Quality::picks.glow&&londonBloom(width,height);
+ bool film=(mapMode)&&Quality::picks.glow&&cityBloom(width,height);
  BindFramebuffer(FB,0);DrawBuffer(0x0405);Viewport(viewLeft,0,windowW,windowH);
  ActiveTexture(T0+1);BindTexture(TEX,colourTex);
  ActiveTexture(T0+2);BindTexture(TEX,zTex);
  BindVertexArray(emptyVao);UseProgram(finishProgram);
  Uniform1ui(30,compareOldEdges?1u:0u);
-#ifdef LONDON_PLUS
  Uniform1f(32,Live::Swim::depthForView(viewLeft?1:0,cam.eye));
-#endif
  Uniform1ui(40,U(dustN));for(int i=0;i<dustN;i++){Uniform3f(41+i,dustAt[i].x,dustAt[i].y,dustAt[i].z);Uniform3f(57+i,dustShape[i].x,dustShape[i].y,0);}
  Uniform1ui(31,film?1u:0u);Uniform3f(33,Settle::shake.x*.5f,Settle::shake.y*.5f,0);DrawArrays(TRIS,0,3);
  Passes::end(Passes::FINISH);

@@ -75,7 +75,6 @@ static Meet trace(V from,V dir,float limit,const Flight::State* skip=nullptr){
  m.row=ray(from,dir,m.dist,m.n,skip);
  int car=Actors::trafficRay(from,dir,m.dist,m.n);if(car>=0)m.row=-100-car;
  int boat=Marine::trace(from,dir,m.dist,m.n);if(boat>=0)m.row=Marine::tag(boat);
- if(People::pick(from,dir,m.dist,m.n))m.row=-13;
  m.p=from+dir*m.dist;m.source=m.row==-2?Phys::raySource:m.row;
  return m;
 }

@@ -1,4 +1,4 @@
-constexpr char burstVS[]=R"LONDON(
+constexpr char burstVS[]=R"GLSL(
 layout(location=0) in vec4 event;
 layout(location=1) in uvec2 ink;
 layout(location=2) in vec2 stamp;
@@ -314,14 +314,14 @@ void main(){
  vec2 offset=mat2(turned.x,turned.y,-turned.y,turned.x)*(extent*uv);
  gl_Position=camera(p+camX*offset.x+camY*offset.y);
 }
-)LONDON";
-constexpr char burstFS[]=R"LONDON(
+)GLSL";
+constexpr char burstFS[]=R"GLSL(
 layout(early_fragment_tests) in;
 layout(binding=10) uniform sampler2D dustLattice;
 // The same integer-lattice corners and cubic interpolation as noise().
 // Texture filtering performs the two linear interpolations per octave.
 float dustNoise(vec2 p){
- if(wideData.w<.5||wideData.w>1.5)return noise(p);
+ if(wideData.w>1.5)return noise(p);
  vec2 i=floor(p),f=fract(p); f*=f*(3.-2.*f);
  return textureLod(dustLattice,(i+64.5+f)/384.,0.).r;
 }
@@ -442,10 +442,10 @@ void main(){
  }
  outColour=coarse>1.5?vec4(color*opacity,opacity):vec4(color,opacity);
 }
-)LONDON";
+)GLSL";
 // The dust is painted at half size and laid over the picture afterwards. Near an
 // edge it is taken from the half-size dots that see the same thing.
-constexpr char layFS[]=R"LONDON(
+constexpr char layFS[]=R"GLSL(
 layout(binding=1) uniform sampler2D dust;
 layout(binding=2) uniform sampler2D standing;
 out vec4 outColour;
@@ -461,4 +461,4 @@ void main(){
  }
  outColour=sum/all;
 }
-)LONDON";
+)GLSL";

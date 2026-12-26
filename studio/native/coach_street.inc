@@ -1,6 +1,6 @@
 // The high street uses a second model bank. Local axes are forward/up/right.
 // A single component list drives the instanced mesh, edit ray and released
-// rigid body. Model indices 9..17 do not alias London or its saved debris.
+// rigid body. Model indices 9..17 do not alias city or its saved debris.
 namespace Street {
 struct Plan {
  U kind,colour;
@@ -244,7 +244,7 @@ struct Builder {
 
 void Builder::face(float nose,float floor){
  const U k=styleKind(t.kind);
- float l=t.l,w=t.w;
+ float l=t.l;
  auto trimPiece=[&](float z,float y,float width,float height,U colour,int mat=3,float proud=.031f){
   box(Engine,l+proud,y,z,.036f,height,width,colour,mat);
  };
@@ -355,7 +355,7 @@ void Builder::windows(){
    box(Roof,0,2.393f,w*s,2*l-.34f,.557f,.087f);
    box(Roof,-.58f,2.396f,(w+.052f)*s,5.44f,.482f,.022f,0x183557,3);
    box(Roof,-.58f,2.622f,(w+.067f)*s,5.44f,.034f,.016f,white,3);
-   text(Roof,Cars06::mersey(t.kind)?(mapMode||opt("--studio-fleet")?"LONDON BUS":"HAVEN CITY"):"CITY EXPRESS",-.58f,2.39f,(w+.071f)*s,.066f,white,s);
+   text(Roof,Cars06::mersey(t.kind)?(mapMode||opt("--studio-fleet")?"LONDON BUS":"CITY BUS"):"CITY EXPRESS",-.58f,2.39f,(w+.071f)*s,.066f,white,s);
    box(Roof,0,3.89f,s*side,l*2-.157f,.327f,.122f);
   }
  }
@@ -549,7 +549,7 @@ static void farMeshes();
 static void init(){
  using namespace Render::GPU;
  for(auto& t:fleet)uploadModel(streetType(t.kind));
- if(cityFleet()){
+ if(mapMode){
   for(int i=0;i<Cars06::merseyModels;i++)uploadModel(18+i);
   if(Cars06::drawn)for(int i=Cars06::merseyModels;i<Cars06::merseyModels+Cars06::maxMade;i++)if(Cars06::known[i])uploadModel(18+i);
   for(int i=Cars06::merseyModels;i<Cars06::merseySlots;i++)Cells::prepare(18+i);

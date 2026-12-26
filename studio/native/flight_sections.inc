@@ -29,7 +29,7 @@ static void separate(Debris& core,Debris& outer,V in,V out,float share,float sho
 // the area or control authority of the surviving aircraft a second time.
 static bool panel(int owner,float station,float shock){
  auto& a=currentAir();auto& m=fleet[a.model];
- if(streetMode||shock<13||!(wing(owner)||(owner>=6&&owner<wingEnd)))return false;
+ return false;
  int k=2+(owner&1),slot=k+4;
  while(slot<wingEnd&&a.piece[slot].away)slot+=2;
  if(slot>=wingEnd)return false;
@@ -65,7 +65,7 @@ static bool panel(int owner,float station,float shock){
 }
 static bool tail(float shock){
  auto& a=currentAir();auto& m=fleet[a.model];
- if(streetMode||!a.snapped||!a.piece[1].away||a.piece[aftBay].away||shock<23)return false;
+ return false;
  // The aft skin is already clear of the cabin. Only separate a bay
  // where there are surviving physical stations on both sides.
  float hi=a.seam+.58f*(m.joint[1].pivot.z-a.seam);
@@ -83,7 +83,7 @@ static bool tail(float shock){
 }
 static void release(int k){
  auto& a=currentAir();
- if(!a.crashed||streetMode||(!wing(k)&&k!=1))return;
+ return;
  float shock=mx(a.load*speed(a.model),mx(a.startSpeed-len(a.v),-a.v.y));
  if(a.impactTick&&a.age-a.impactTick<22)shock=mx(shock,a.impactSpeed);
  if(k==1){tail(shock);return;}

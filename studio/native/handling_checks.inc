@@ -5,7 +5,7 @@ static void mapHandling(){
  if(opt("--drive-hedge")){
   // Through hedges in the fields, at walking pace, town speed and flat out.
   int seen[6]={};int done=0,bad=0;const int c=only<0?0:only;const float v[]={3,8,14,22};
-  for(int i=streetFirst;i<havenFirstRow&&done<8;i+=1){
+  for(int i=streetFirst;i<streetEnd&&done<8;i+=1){
    const auto b=boxes[i];seen[0]++;if((b.flags&255)==8)seen[1]++;if((b.flags&255)==8&&(b.flags&256))seen[2]++;if((b.flags&255)!=8||b.s.x*b.s.z<1.4f||b.s.y>1.4f||b.s.y<.7f||(U(i)*2654435761u>>8)%997)continue;
    // Where the lower course runs on both sides: a hedge, not a pot plant.
    V run=b.s.x>b.s.z?V{1,0,0}:V{0,0,1};int more=0;query(b.p,{3,.5f,3},[&](int j){more+=(boxes[j].flags&255)==8&&ab(boxes[j].s.y-b.s.y)<.03f;});seen[3]++;if(more<4)continue;seen[4]++;

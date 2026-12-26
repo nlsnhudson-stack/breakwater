@@ -1,5 +1,5 @@
 // Lights, the windows they fill and what happens to both when they break.
-// Works on source rows, so Bell Street, Studio buildings and London share it.
+// Works on source rows, so Bell Street, Studio buildings and city share it.
 // Nothing is prepared at load: a lost light looks for the panes it lit.
 namespace RoomPower {
 constexpr U darkPane=0x02000000u,cutBits=0x03000000u;
@@ -94,18 +94,12 @@ static int lampCasters(V p,float reach,float below,Draw* out,int cap){
  query(p+V{0,-.5f*reach,0},{reach,.5f*reach,reach},[&](int r){
   const Box& b=boxes[r];U kind=b.flags&255u;
   if(n>=cap||kind==5||kind==8||(b.flags&(16384u|32768u)))return;
-  #ifdef LONDON_PLUS
   if(Terrain::ignore(r)||Doors::veiled(r))return;
-  #endif
   if(b.p.y-.5f*b.s.y>p.y-below)return;
   // Small parts of the fitting itself never shade the bulb they carry.
   V d=b.p-p;if(d.x*d.x+d.z*d.z<.17f&&d.y>-.55f&&mx(b.s.x,mx(b.s.y,b.s.z))<.75f)return;
   Draw q={b.p,b.s*.5f,b.rgb,b.flags,0,0};
-  #ifdef LONDON_PLUS
-  if(Details::rotated(r)){auto& a=Details::pose(r);q.h=a.h;q.yaw=a.yaw;q.tilt=a.tilt;}
-  else if(r<detailRows)q.mat|=Details::tapers[r];
-  else if(r>=streetFirst||(londonBase&&r>=londonBase))q.mat|=HighStreet::taper(r);
-  #endif
+  if(r>=streetFirst)q.mat|=HighStreet::taper(r);
   q.rgb&=0xffffffu;out[n++]=q;
  });
  return n;

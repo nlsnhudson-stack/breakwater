@@ -82,23 +82,4 @@ static void run(){
 }
 // The same measurements on the old maps, for comparison: --old-speed
 namespace CityQA {
-static void view(const char* name,V eye,V to){
- user.eye=eye;Camera c=look(eye,to);c.tanHalfY=.6f;for(int k=0;k<8;k++)warm(c);
- double cpu=0,all=0;int n=60;for(int f=0;f<n;f++){double t=now();render(c,false,0,0);cpu+=now()-t;SwapBuffers(dc);glFinish();all+=now()-t;}
- int drawn=submitted,rows=0;query(eye,{100,60,100},[&](int){++rows;});
- double t=now();for(int f=0;f<120;f++){render(c,false,0,0);SwapBuffers(dc);}glFinish();
- Render::Passes::on=true;for(int f=0;f<10;f++){render(c,false,0,0);SwapBuffers(dc);}Render::Passes::on=false;Render::Passes::report(name);
- logline("SPEED %s size=%dx%d in_play_fps=%.0f one_at_a_time=%.1fms processor=%.1fms drawn=%d blocks_within_100m=%d",name,W,Ht,120/(now()-t),1000*all/n,1000*cpu/n,drawn,rows);
-}
-static void old(){
- user.mode=0;clearWorld();
- if(mapMode){
-  visitStreet();consume();U list[24];int n=buildings(list,24);
-  for(int i=0;i<n;i+=n/4+1){V out,p=outside(list[i],&out);char name[24];sprintf(name,"new-town-%d",i);view(name,p,p+V{out.z,0,-out.x}*10.f);}
-  return;
- }
- const V at[]={{-340,1.73f,-243},{904,1.78f,3458},{2650,1.7f,302},{-305,1.8f,44}};
- for(int i=0;i<4;i++){char name[24];sprintf(name,"old-london-%d",i);float y=floorY(at[i]+V{0,2,0},8);V p=at[i];if(y>-900)p.y=y+1.7f;view(name,p,p+V{0,0,-10});sprintf(name,"old-london-%db",i);view(name,p,p+V{10,0,0});}
- visitStreet();consume();V p=user.eye;view("bell-street",p,p+V{10,0,0});view("bell-street-b",p,p+V{-10,0,0});
-}
 }

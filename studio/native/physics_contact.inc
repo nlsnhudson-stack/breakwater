@@ -228,11 +228,9 @@ static void constrain(const Rigid& b,Answer& a,V n,float depth,int other,int row
  if(speed>1.5f||depth>.08f)a.release=true;
  a.offset+=n*(mn(depth,other>=0?.17f:.28f)*share);
 }
-#ifdef LONDON_PLUS
 // Defined after Terrain's storage in terrain.inc. The ordinary static
 // cache is immutable and continues to hold the original source row IDs.
 template<class F>static void soilQuery(V p,V h,F fn);
-#endif
 template<bool Cache>static void solveContacts(int start,int end){
  for(int ix=start;ix<end;ix++){int i=live06[ix];
   const auto& b=bodies[i];Answer& a=answers[i];a={};
@@ -252,7 +250,7 @@ template<bool Cache>static void solveContacts(int start,int end){
     if(!s.group&&(s.flags&255)==1&&e.y>d.y&&(d.y>=0||d.y-step.y>=e.y-.002f)){
      bool bearing=ab(d.x)+e.x-h.x<h.x&&ab(d.z)+e.z-h.z<h.z;
      if(!bearing&&s.s.y>.55f){
-      // A deep London soil row becomes adjacent narrow columns after a
+      // A deep city soil row becomes adjacent narrow columns after a
       // cut. A body wider than a column will never fit wholly inside one.
       // Its lowest oriented point still has a unique supporting surface.
       // Resolve vertically there before SAT can choose the buried side
@@ -282,16 +280,12 @@ template<bool Cache>static void solveContacts(int start,int end){
   };
   localQuery(scan,bounds,[&](int row){
    if(b.group>=slipping&&b.age<.4f)return;
-#ifdef LONDON_PLUS
    if(Terrain::ignore(row))return;
-#endif
    staticContact(row,boxes[row]);
   });
-#ifdef LONDON_PLUS
   // A raised lip or lowered thin turf can be outside the old box and
   // even outside its original grid cells. Query it independently.
   soilQuery(scan,bounds,staticContact);
-#endif
   if(Mound::count){
    int left=bearing(b);
    for(int k=b.first;k>=0&&left--;k=parts[k].next){
@@ -354,7 +348,6 @@ static void solve(int start,int end){
  if(Broadphase::cached)solveContacts<true>(start,end);
  else solveContacts<false>(start,end);
 }
-#ifdef LONDON_PLUS
 // A cut slab can be lower than the original box, or higher at a raised
 // rim. Only the rebuilt pieces can actually carry a resting body.
 static int terrainSupport06(const Rigid& b,int only){
@@ -371,7 +364,6 @@ static int terrainSupport06(const Rigid& b,int only){
  }
  return -1;
 }
-#endif
 // Do not let two falling pieces put each other to sleep. Verify the
 // final pose, including the last contact correction, and root the sleep
 // chain in an immobile support before committing to it.
@@ -380,9 +372,7 @@ static bool restingContact(const Rigid& b){
  V skin{.004f,.004f,.004f},n;float depth;
  if(b.anchor<-1){
   int row=-2-b.anchor;if(removed[row])return false;
-  #ifdef LONDON_PLUS
   if(Terrain::ignore(row))return terrainSupport06(b,row)>=0;
-  #endif
   const auto& s=boxes[row];
   for(int k=b.first;k>=0;k=parts[k].next){
    auto& a=parts[k];
@@ -409,17 +399,13 @@ static bool rooted(Rigid& b,int index){
  bool anchored=false;
  localQuery(b.p,b.ext+V{.02f,.02f,.02f},[&](int row){
   if(anchored||boxes[row].p.y>b.p.y)return;
-  #ifdef LONDON_PLUS
   if(Terrain::ignore(row))return;
-  #endif
   b.anchor=-2-row;anchored=restingContact(b);
  });
- #ifdef LONDON_PLUS
  if(!anchored&&b.p.y-b.ext.y<1.f){
   int row=terrainSupport06(b,-1);
   if(row>=0){b.anchor=-2-row;anchored=true;}
  }
- #endif
  if(!anchored)visit(ranges[index],[&](Cell c){
   for(int e=heads[address(c)];e&&!anchored;e=entries[e-1].next){
    int j=entries[e-1].body;auto& t=bodies[j];
@@ -496,9 +482,7 @@ void tick(float dt){
  lap(0);
  if(mapMode){Mound::step();Mound::review();}
  lap(5);
- #ifdef STREET_KIT
  Terrain::reindex06();
- #endif
  if(moving==0||dt<=0)return;
  delta=dt;int count=live06.n;
  answers.need(bodies.n);answers.n=bodies.n;
@@ -522,18 +506,14 @@ void tick(float dt){
  static float landed,falling;static V landAt[3],landFrom[3],fallAt[2],fallBy[2];
  const float share=mapMode&&count>260?260.f/count:1.f;
  auto sampled=[&](int i,U salt){return share>=1||noise(U(i)*173u+U(frame)*37u+salt)<share;};
- #ifdef STREET_KIT
  int hardRow=-1;V hardPoint{};float hardEnergy=1200.f;
- #endif
  for(int ix=0;ix<count;ix++){int i=live06[ix];
   auto& b=bodies[i];if(b.asleep)continue;
   auto& a=answers[i];contacts+=a.count;
   bool local=StreetBreak::building(b.owner);
   if(local&&b.freeAt>0&&!b.chip&&b.v.y<-3.f&&b.age<2.8f){
    if(b.mass>.14f&&b.v.y<-4.2f){
-    #ifdef LONDON_PLUS
     if(b.owner>=70000)StreetBreak::partSeam(b);
-    #endif
     StreetBreak::signal(StreetBreak::Descending,b.p,b.material,clamp(-b.v.y*.047f+b.mass*.28f,.11f,.97f),b.v);
     if(mapMode){const float w=b.mass*-b.v.y;falling+=w;for(int q=0;q<2;q++)if(noise(U(i)*61u+U(frame)*29u+q*7u)*falling<w){fallAt[q]=b.p;fallBy[q]=b.v;}}
     if((frame+i*3)%11==0&&trails<16&&sampled(i,3)){
@@ -553,7 +533,6 @@ void tick(float dt){
    }
   }
   if(trackLandings&&a.force>2.f)recordLanding(i,b,a);
-  #ifdef STREET_KIT
   // Use the strongest actual downward contact of this step. The normal
   // speed excludes fast lateral scraping and the mass gate rejects chips.
   if(a.struck>=0&&a.force>14.f&&a.normal.y>.8f&&!b.chip&&b.mass>=1.4f){
@@ -563,7 +542,6 @@ void tick(float dt){
     hardEnergy=energy;hardRow=a.struck;hardPoint=a.impact;
    }
   }
-  #endif
   if(a.count&&a.force<4.5f&&dot(a.velocity,a.velocity)<6.25f){
    ++b.friction;
    if(b.friction>=10){b.spinPitch*=.75f;b.roll*=.75f;b.spin*=.75f;}
@@ -609,7 +587,7 @@ void tick(float dt){
   }else if(a.count&&b.rest>0&&dot(b.v,b.v)<1.f)b.rest--;
   else b.rest=0;
   if(mapMode&&local&&a.floor&&a.force>5){const float w=b.mass*a.force;landed+=w;for(int q=0;q<3;q++)if(noise(U(i)*31u+U(frame)*17u+q*5u)*landed<w){landAt[q]=a.impact;landFrom[q]=b.group>=0&&b.group<fronts.n?fronts[b.group].pivot:b.p-b.v;}}
-  if(a.floor&&a.force>9&&b.mass>(local?.42f:1.2f)&&(mapMode?plumes<6&&sampled(i,1):streetMode||plumes<3)){
+  if(a.floor&&a.force>9&&b.mass>(local?.42f:1.2f)&&(mapMode?plumes<6&&sampled(i,1):true)){
    // Pressure rolls out along the ground, following the landing's tangent.
    V sweep=b.v-a.normal*dot(a.normal,b.v);
    if(len(sweep)<1)sweep={noise(i)*2-1,0,noise(i+5)*2-1};
@@ -617,7 +595,7 @@ void tick(float dt){
    puff({a.impact,power,boxes[b.base].rgb,U(b.material)|PuffVisualOnly|131072u|(local?262144u:0u),norm(sweep)*(16*power)});
    ++plumes;
   }
-  if(a.force>5.f&&(!mapMode||longest(b.half)>.09f)&&(mapMode?dust<18&&sampled(i,2):streetMode||dust<16-3*load)){
+  if(a.force>5.f&&(!mapMode||longest(b.half)>.09f)&&(mapMode?dust<18&&sampled(i,2):true)){
    const auto& src=boxes[b.base];
    puff({a.impact,mn(1.f,a.force*.056f)*(mapMode?clamp(longest(b.half)*2.2f,.25f,1):1.f),src.rgb,(src.flags&255)|PuffVisualOnly|(local?262144u:0u),b.v*.41f+a.normal*mn(8.f,a.force*.24f)});
    if(local)++StreetBreak::contacts;
@@ -693,53 +671,16 @@ void tick(float dt){
    if(fractureBody(i,pt,-a.normal*a.force,clamp(a.force*.023f,.23f,.94f)))++chips;
   }
  }
- #ifdef STREET_KIT
  // Terrain can wake sleepers and reallocate body storage. Commit only
  // after the last pass using live06 and answers, before refreshing links.
  if(hardRow>=0)Terrain::landing06(hardRow,hardPoint,hardEnergy);
- #endif
  lap(4);assess();updateCounts();lap(5);
 }
 float blend=1.f;
 static Pool<Draw> models;
 static bool dirty=true;
-#ifdef LONDON_PLUS
 #include "batch06.inc"
 #include "street_rubble.inc"
-#ifdef LONDON_BOROUGHS
-// Taper is measured on the original roof panel. A surviving strip in
-// the middle of that panel must not acquire another pair of sloped edges.
-// Refit at the bottom and top of the retained interval, in rest space.
-// Return a direction code for the shader only on asymmetric cuts.
-static U cutSlope(float radius,float& centre,float& half,float bottom,float top,U& ratio){
- if(ratio==255u)return 0;
- float loss=radius*(1.f-ratio/255.f);
- float base=radius-loss*bottom,cap=radius-loss*top;
- float left=mx(centre-half,-base),right=mn(centre+half,base);
- if(right-left<.002f){ratio=255u;return 0;}
- float low=mx(left,-cap),high=mn(right,cap);
- centre=(left+right)*.5f;half=(right-left)*.5f;
- ratio=U(clamp(.5f+255.f*(high-low)/(2*half),0,255));
- if(ratio==255u)return 0;
- if(left>=-cap)return 2; // right edge retreats
- if(right<=cap)return 1; // left edge retreats
- return 0;
-}
-static void cutRoof(Draw& draw,const Box& source,const Part& part,const Basis& axes){
- V original=source.s*.5f;
- if(part.h.x>=original.x-.001f&&part.h.z>=original.z-.001f&&part.h.y>=original.y-.001f)return;
- V offset=part.at-source.p,fitted=offset;
- float bottom=clamp((offset.y-part.h.y+original.y)/source.s.y,0,1);
- float top=clamp((offset.y+part.h.y+original.y)/source.s.y,0,1);
- U x=draw.mat>>16&255,z=draw.mat>>24;
- U side=cutSlope(original.x,fitted.x,draw.h.x,bottom,top,x);
- side+=3*cutSlope(original.z,fitted.z,draw.h.z,bottom,top,z);
- draw.p+=axes.turn(fitted-offset);
- draw.mat=(draw.mat&65535u)|(x<<16)|(z<<24);
- if(side)draw.rgb=(draw.rgb&0x0fffffffu)|((side+7u)<<28);
-}
-#endif
-#endif
 static void transforms(int lo,int hi){
  for(int ix=lo;ix<hi;ix++){int i=paint06[ix];
   auto& b=bodies[i];float yaw=b.yaw,tilt=b.tilt,pitch=b.pitch;V p=b.p;Basis r=b.r;
@@ -752,25 +693,14 @@ static void transforms(int lo,int hi){
   // Walls keep their square edges until the section they are in breaks up.
   const bool whole=b.lane==StreetBreak::sectionLane&&b.core;
   for(int k=b.first;k>=0;k=parts[k].next){
-   #ifdef LONDON_PLUS
-   if(streetMode||StreetBreak::active){
-    StreetBreak::dress[k]=B(b.asleep&&!b.pinned&&!b.vehicle&&StreetBreak::building(b.owner));
-    if(!StreetBreak::rawRubble)StreetBreak::finish[k]={};
-   }
+   StreetBreak::dress[k]=B(b.asleep&&!b.pinned&&!b.vehicle&&StreetBreak::building(b.owner));
+   if(!StreetBreak::rawRubble)StreetBreak::finish[k]={};
    if(previous!=k/256){previous=k/256;__atomic_store_n(&view06[previous].changed,1,__ATOMIC_RELAXED);}
-   #endif
    auto& a=parts[k];const auto& src=boxes[a.src];
    if(b.lane<=-100&&b.vehicle){models[k]={};continue;}
    U flags=a.paint?a.paint>>24:src.flags;
    U bare=src.rgb;if(!a.paint)RoomPower::debris(src,a.h,b.pinned,bare,flags);
-   #ifdef LONDON_PLUS
-   if(!a.paint&&a.src<detailRows)flags|=Details::tapers[a.src];
-   if(!a.paint&&((londonBase&&a.src>=londonBase&&a.src<streetFirst)||((b.pinned||whole)&&StreetBreak::building(b.owner))))flags|=HighStreet::taper(a.src);
-   if(!a.paint&&Details::rotated(a.src)&&ab(a.h.x-.5f*src.s.x)<.001f&&ab(a.h.z-.5f*src.s.z)<.001f){
-    auto& q=Details::pose(a.src);
-    models[k]={p+r.turn(a.at-b.center),q.h,(bare&0xffffffu)|(b.pinned?0x03000000u:0x01000000u),flags,yaw+q.yaw,tilt+q.tilt};continue;
-   }
-   #endif
+   if(!a.paint&&(((b.pinned||whole)&&StreetBreak::building(b.owner))))flags|=HighStreet::taper(a.src);
    U tint=(a.paint?a.paint&0xffffffu:bare!=src.rgb?bare:facadeInk(src)&~RoomPower::cutBits)|(b.pinned?0x03000000u:0x01000000u)|(b.chip?0x04000000u:0);
    if(!b.pinned&&!whole&&StreetBreak::building(b.owner)&&((flags&255)==0||(flags&255)==3))tint|=0x04000000u;
    if(pitch!=0&&!(flags>>16)&&(flags&49152u)!=49152u){
@@ -778,9 +708,6 @@ static void transforms(int lo,int hi){
     tint|=0x08000000u;flags|=U(int(angle*8192.f))<<16;
    }
    models[k]={p+r.turn(a.at-b.center),a.h,tint,flags,yaw,tilt};
-   #ifdef LONDON_BOROUGHS
-   if((flags&49152u)==49152u&&!a.paint&&a.src<streetFirst&&!b.chip)cutRoof(models[k],src,a,r);
-   #endif
   }
  }
 }
@@ -791,18 +718,14 @@ static void edges06(int share){
  for(int k=int(Q(Patch::seams.n)*share/edgeShares),last=int(Q(Patch::seams.n)*(share+1)/edgeShares);k<last;k++){
   const auto& e=Patch::seams[k];const Draw& m=models[e.part];
   V local=e.from-parts[e.part].at;
-  #ifdef LONDON_PLUS
   // Most are too far off to be seen, wherever on the piece they are.
   {const V d=m.p-camera.eye;const float most=(e.kind?105.f:64.f)+ab(local.x)+ab(local.y)+ab(local.z);if(dot(d,d)>most*most)continue;}
-  #endif
   if(!Patch::present(e))continue;
   float pitch=(m.rgb&0x08000000u)?(int(m.mat)>>16)/8192.f:0;
   auto basis=rotation(m.yaw,m.tilt,pitch);
   V p=m.p+basis.turn(local);
-  #ifdef LONDON_PLUS
   V d=p-camera.eye;float sq=dot(d,d);
   if(sq>(e.kind?105.f*105:64.f*64)||!inView(d,1,sq))continue;
-  #endif
   V run=basis.turn(e.run),bend=basis.turn(e.bend);
   float progress=clamp((frame-e.born+blend)*.13f,.08f,1);
   auto line=[&](V from,V to,float r,U colour,U material){
@@ -842,28 +765,18 @@ void draw(){
   for(;mask;mask&=mask-1)paint06.add(32*p+__builtin_ctz(mask));
   pg.paint=0;
  }
- #ifdef LONDON_PLUS
  int count=(parts.n+255)/256;
  view06.need(count);view06.n=count;
- if(streetMode||StreetBreak::active){
-  StreetBreak::dress.need(parts.n);StreetBreak::dress.n=parts.n;
-  if(!StreetBreak::rawRubble){StreetBreak::finish.need(parts.n);StreetBreak::finish.n=parts.n;}
- }
+ StreetBreak::dress.need(parts.n);StreetBreak::dress.n=parts.n;
+ if(!StreetBreak::rawRubble){StreetBreak::finish.need(parts.n);StreetBreak::finish.n=parts.n;}
  if(paint06.n)parallel(paint06.n,128,transforms);
  parallel(count,4,select06);
  for(int j=0;j<count;j++){auto& b=view06[j];b.start=submitted;submitted+=b.n;}
  if(submitted>MAX_DRAW){overflowCount+=submitted-MAX_DRAW;submitted=MAX_DRAW;}
  parallel(count,4,submit06);
  boughN=0;for(int j=0;j<count;j++){auto& b=view06[j];for(int i=0;i<b.greens&&boughN<600;i++)if(b.start+b.green[i]<submitted){boughRow[boughN]=256*j+b.slots[b.green[i]];boughs[boughN++]=b.start+b.green[i];}}
- if(streetMode)StreetBreak::drawResting(count);
+ StreetBreak::drawResting(count);
  if(mapMode)Mound::draw();
- for(int j=0;j<count;j++)for(int i=0;i<view06[j].details;i++){
-  int k=256*j+view06[j].dress[i];Details::Joinery06::fragments(parts[k].src,parts[k].at,models[k]);
- }
- #else
- parallel(paint06.n,128,transforms);
- for(int k=0;k<models.n;k++)emit(models[k]);
- #endif
  dirty=false;
  drawEdges06();
 }

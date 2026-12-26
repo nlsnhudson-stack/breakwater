@@ -85,7 +85,7 @@ static bool aim(const State& a,V eye,V d,Mark& out,float& best){
  };
  shell(lo,hi);
  // A hole in the divider reaches the neighbouring cabin first. Trace
- // the other deck as well before allowing a shot out into London.
+ // the other deck as well before allowing a shot out into city.
  if(a.model==7&&!stair07(eye)){
   auto other=cabin[7];if(c.floor<0)other.floor=.4f;
   shell({lo.x,other.floor,lo.z},{hi.x,other.floor+other.ceiling,hi.z});
@@ -134,16 +134,14 @@ static Tear opening(const State& a,const Mark& m){
 static void hitPart(State& a,int part,V p,float load){
  auto& s=a.spar[part];
  if(a.piece[part].away||load<=0)return;
- if(streetMode){
-  if(part>=4&&load>.12f)Systems::ignite(a,part);
-  if(part<4&&Systems::breakSurface(a,part,p,load))load*=.24f;
- }
+ if(part>=4&&load>.12f)Systems::ignite(a,part);
+ if(part<4&&Systems::breakSurface(a,part,p,load))load*=.24f;
  if(wing(part)){
   Contact h={};h.local=p;h.point=a.p+a.orient().rotate(bentWing(a,part,p));
   h.relative=a.v;h.flags=4;h.r=wingRadius[a.model];
   stressWing(a,part,h,a.orient().rotate({0,-.63f,1}),load,0,0);
  }else{
-  ++s.strikes;s.health=mx(streetMode&&part>=4?mn(s.health,.03f):.03f,s.health-load*.36f);s.strain+=load;
+  ++s.strikes;s.health=mx(part>=4?mn(s.health,.03f):.03f,s.health-load*.36f);s.strain+=load;
   if(!s.due&&s.strain>1.72f)s.due=a.age+4;
  }
 }

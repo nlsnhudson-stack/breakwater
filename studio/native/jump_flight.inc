@@ -14,7 +14,7 @@ static bool jumpFlight06(int who){
  auto& u=who?guest:user;
  if(pause||help||replay||Menu::blocks(who)||Flight::aboard(who)||!canKit06(who)||
     (u.mode!=0&&u.mode!=1)||Swim::current(who,u)||(pad.buttons&32)||
-    (who?ShipGuest::active():Marine::active()||serviceBusy()||(merseyMode&&HavenLife::rider.route))){
+    (who?ShipGuest::active():Marine::active())){
   jumpPair06[who]={};return false;
  }
  int source=tap(4096)?1:pressed[who?'U':32]?2:0;

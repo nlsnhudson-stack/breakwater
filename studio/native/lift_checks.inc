@@ -5,7 +5,7 @@ using BellQA::check;using BellQA::frame;
 static void go(int n){for(int k=0;k<n;k++){tick();eventCount=0;Phys::blend=1;}}
 static void all(){
  BellQA::mapStart();static V seen[4000];int banks=0,rode=0,bad=0,shy=0,split2=0;float highest=0;
- for(int r=streetFirst;r<havenFirstRow&&banks<4000;r++){
+ for(int r=streetFirst;r<streetEnd&&banks<4000;r++){
   bool across;if(!Lifts::doors(r,across))continue;const Box b=boxes[r];bool again=false;for(int k=0;k<banks&&!again;k++)again=ab(seen[k].x-b.p.x)<.05f&&ab(seen[k].z-b.p.z)<.05f;if(again)continue;seen[banks++]=b.p;
   {Lifts::Ride a{};a.door=b.p;query({b.p.x,b.p.y+199,b.p.z},{.04f,460,.04f},[&](int q){bool w;if(a.n<Lifts::MOST&&Lifts::doors(q,w)&&ab(boxes[q].p.x-b.p.x)<.03f&&ab(boxes[q].p.z-b.p.z)<.03f)a.base[a.n++]=boxes[q].p.y;});for(int i=1;i<a.n;i++)for(int j=i;j&&a.base[j]<a.base[j-1];j--){float t=a.base[j];a.base[j]=a.base[j-1];a.base[j-1]=t;}float g=1e9f,w=0;for(int i=1;i<a.n;i++){g=mn(g,a.base[i]-a.base[i-1]);w=mx(w,a.base[i]-a.base[i-1]);}if(a.n>1&&w>=g*1.9f){++split2;if(split2<6)logline("LIFT floors far apart at %.1f %.1f: %.2f and %.2f",b.p.x-streetOrigin.x,b.p.z-streetOrigin.z,g,w);}}
   if(rode>=40)continue;

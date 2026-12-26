@@ -22,7 +22,7 @@ static void mover(int name,V p,V half,V f){
 }
 // For what has no lasting name, such as falling masonry: how far it came is given.
 static void moving(V p,V half,V d){if(on()&&listed<movers)list[listed++]={p,0,half,0,d,0};}
-constexpr char moveVS[]=R"LONDON(
+constexpr char moveVS[]=R"GLSL(
 struct Mover {vec4 at,size,moved;};
 layout(std430,binding=3) readonly buffer Movers{Mover movers[];};
 flat out int which;
@@ -32,8 +32,8 @@ void main(){
  Mover m=movers[which=gl_InstanceID];c*=m.size.xyz;float a=m.moved.w;
  gl_Position=camera(m.at.xyz+vec3(c.x*cos(a)+c.z*sin(a),c.y,-c.x*sin(a)+c.z*cos(a)));
 }
-)LONDON";
-constexpr char moveFS[]=R"LONDON(
+)GLSL";
+constexpr char moveFS[]=R"GLSL(
 struct Mover {vec4 at,size,moved;};
 layout(std430,binding=3) readonly buffer Movers{Mover movers[];};
 layout(binding=2) uniform sampler2D zBuffer;
@@ -48,8 +48,8 @@ void main(){
  vec3 e=ray+was[0]+before;float w=dot(e,was[3]);if(w<nearZ)discard;
  step_=vec4(.5+.5*vec2(dot(e,was[1])/was[4].x,dot(e,was[2])/was[4].y)/w-(.5+.5*n),1.,0.);
 }
-)LONDON";
-constexpr char text[]=R"LONDON(
+)GLSL";
+constexpr char text[]=R"GLSL(
 in vec2 coord;
 layout(binding=1) uniform sampler2D fresh;
 layout(binding=2) uniform sampler2D zBuffer;
@@ -73,9 +73,9 @@ vec3 old(vec2 at){ // sharp enough that repeated carrying does not blur
  return max(vec3(0.),s.rgb/s.a);
 }
 float surface(vec2 p){return nearZ/max(.000001,textureLod(zBuffer,p,0.).r);}
-)LONDON"
+)GLSL"
 #include "crease.inc"
-R"LONDON(
+R"GLSL(
 vec2 earlier(vec3 d){float w=dot(d,was[3]);return w<nearZ?vec2(-1.):.5+.5*vec2(dot(d,was[1])/was[4].x,dot(d,was[2])/was[4].y)/w;}
 void main(){
  ivec2 at=ivec2(gl_FragCoord.xy);
@@ -124,7 +124,7 @@ void main(){
  vec4 before=textureLod(keptShade,from,0.);float step_=mover?.3:rate;
  shading=mix(before,fall,step_);
 }
-)LONDON";
+)GLSL";
 static float halton(U i,U base){float f=1,r=0;while(i){f/=base;r+=f*float(i%base);i/=base;}return r;}
 // Where this frame looks within its pixels.
 static V place(int w,int h,int eye){
@@ -158,6 +158,6 @@ static void resolve(Camera cam,int eye,int w,int h){
  BindFramebuffer(FB,target[eye][to]);Viewport(0,0,w,h);DrawArrays(TRIS,0,3);
  // Back into the frame, for whatever is quick and bright and comes on top.
  BindFramebuffer(FB,frameFbo);ActiveTexture(T0+3);BindTexture(TEX,image[eye][to]);Uniform3f(36,0,0,0);DrawArrays(TRIS,0,3);ActiveTexture(T0+15);BindTexture(TEX,shade[eye][to]);ActiveTexture(T0+3);
- BindTexture(TEX,landTex);ActiveTexture(T0+4);BindTexture(TEX,exposureTex);ActiveTexture(T0);Enable(DEPTH_TEST);b={cam,true};
+ ActiveTexture(T0);Enable(DEPTH_TEST);b={cam,true};
 }
 }

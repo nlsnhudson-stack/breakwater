@@ -1,4 +1,4 @@
-param([string]$Label="test",[string]$Name="Breakwater-London",[string]$Options="--bench",[int]$Width=3840,[int]$Height=2160,[string]$Dir="$PSScriptRoot\run")
+param([string]$Label="test",[string]$Name="StudioFleet06",[string]$Options="--bench",[int]$Width=3840,[int]$Height=2160,[string]$Dir="$PSScriptRoot\run")
 $ErrorActionPreference='Stop'
 Set-Location $PSScriptRoot
 if(-not ('BWDesktop' -as [type])){./Guard.ps1}

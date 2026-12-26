@@ -4,7 +4,7 @@ int execute(Command,bool);
 namespace Doors {
 using namespace ::Doors;
 static bool valid(const Command& c){
- return c.id==-14&&streetMode&&c.mode>=0&&c.mode<n&&(c.energy==0||c.energy==1)&&c.strength==0&&
+ return c.id==-14&&c.mode>=0&&c.mode<n&&(c.energy==0||c.energy==1)&&c.strength==0&&
   dot(c.d,c.d)==0&&len(c.p-all[c.mode].hinge)<4;
 }
 static int apply(const Command& c,bool remember){
@@ -48,7 +48,7 @@ static bool blocked(const Door& d,bool shut){
 static V leaf(const Door& d){return d.now?d.mid:turned(d,d.mid,d.swing*1.5707963f);}
 // The door someone is facing, close enough to reach.
 static int facing(const User& u){
- if(!streetMode||!n||u.mode!=1)return -1;
+ if(!n||u.mode!=1)return -1;
  V f=forward(u.yaw);int best=-1;float score=1e9f;
  near(u.eye,6,[&](int i){
   const Door& d=all[i];V v=d.hinge-u.eye;

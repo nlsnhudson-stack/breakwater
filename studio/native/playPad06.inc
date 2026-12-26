@@ -3,7 +3,7 @@ bool canKit06(int who){
  if(!who&&Marine::active())return Marine::fleet.seat.walk.deck!=0;
  auto* a=Flight::aboard(who);
  if(a)return a->walkers[who].inside;
- return who?!passengerCar:!watching&&user.mode!=2&&Actors::riding<0;
+ return who?!passengerCar:!watching&&user.mode!=2;
 }
 #include "jump_flight.inc"
 static bool viewTap06[2];
@@ -50,7 +50,7 @@ bool control06(int who){
  // Select is also the modifier for the exit, pause, map and join chords.
  // Travel only on a clean release, never when a chord has been consumed.
  if((prior.buttons&32)&&!(pad.buttons&32)&&viewTap06[who]){
-  viewTap06[who]=false;if(mapMode)circleRespawn06(who);else nextLondon06(who);return true;
+  viewTap06[who]=false;if(mapMode)circleRespawn06(who);return true;
  }
  if(mapMode&&Lifts::waiting(who))return false; // the d-pad chooses the floor
  if(mapMode&&a&&a->pilot==who+1){
@@ -63,7 +63,7 @@ bool control06(int who){
   else if(a)notice(mapMode?"Triangle   Cabin     Hold Circle   Jump out":"Triangle   Cabin     Create + Down   Exit");
   return true;
  }
- if(!a&&free&&!(!who&&(Marine::active()||(tap(32768)&&(merseyMode||Thames::inRange()||(!streetMode&&londonCarInRange())))))&&(tap(16384)||tap(32768))){
+ if(!a&&free&&!(!who&&(Marine::active()||(tap(32768)&&(merseyMode||Thames::inRange()))))&&(tap(16384)||tap(32768))){
   pad.buttons&=~(16384|32768);
   pad.buttons|=34; // Square and Triangle leave free camera.
  }

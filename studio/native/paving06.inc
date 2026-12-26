@@ -1,7 +1,7 @@
 // Included in Terrain. A blast reaches a physical wearing surface through
 // its radius, never a distant street beneath an upper-storey impact.
 int burst06(V point,float radius){
- if(radius<.55f||!header)return 0;
+ if(radius<.55f)return 0;
  float limit=mn(1.65f,.52f*radius),best=-1000.f;
  int row=-1;
  query(point,{.002f,limit+1.f,.002f},[&](int i){
@@ -19,7 +19,7 @@ int burst06(V point,float radius){
  return indent06(point,point,80,true,width,penetration,row)>0;
 }
 static void landing06(int row,V point,float energy){
- if(!header||removed[row]||(!paved06(boxes[row])&&!eligible(boxes[row])))return;
+ if(removed[row]||(!paved06(boxes[row])&&!eligible(boxes[row])))return;
  point.y=topAt(row,point);
  float force=__builtin_sqrtf(energy);
  indent06(point,point,80,true,clamp(.32f+.012f*force,.68f,1.75f),
@@ -28,7 +28,7 @@ static void landing06(int row,V point,float energy){
 
 // A vehicle on a hard surface. Mode 1 comes down on it, mode 2 rolls over it.
 static float press06(V before,V p,float strength,float load,int mode){
- if(!header||spans.n>750000)return 0;
+ if(spans.n>750000)return 0;
  int row=-1;float best=-1e6f;
  query(p,{.002f,1.f,.002f},[&](int i){
   const Box& b=boxes[i];if(removed[i]||(!paved06(b)&&!eligible(b)))return;

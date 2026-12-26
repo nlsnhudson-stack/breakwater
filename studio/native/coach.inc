@@ -1,4 +1,4 @@
-// Mesh sets baked from the same coachwork and London trim as the reference.
+// Mesh sets baked from the same coachwork and city trim as the reference.
 // Only changing instance records cross the graphics boundary each view.
 #include "cars06.inc"
 namespace Actors {unsigned displayRows(char);}
@@ -77,7 +77,7 @@ void main(){
  wheelZone=-1;net=-1;
  // Glass (coat 8) clips with its bay's window zone, matching the shell
  // bake, even where a raked windscreen crosses below the belt line.
- // London coat values occupy both low nibbles (0..30).
+ // city coat values occupy both low nibbles (0..30).
  bool street=int(swatch.x)>=32;
  if(street)wheelZone=(int(swatch.x)>>4)-2;
  else if((int(swatch.x)&15)==8)
@@ -315,7 +315,7 @@ void begin(){submittedCars=0;Render::GPU::beamN=Render::GPU::blueN=0;for(auto& c
 void pass(bool shadow){
  using namespace Render::GPU;
  if(!submittedCars)return;
- if(streetMode){Street::flushCuts();Street::Crush::upload(modelCount);}
+ Street::flushCuts();Street::Crush::upload(modelCount);
  Disable(CULL);UseProgram(shadow?depth:shade);
  BindBuffer(ARRAY,instances);
  for(auto& c:cars){

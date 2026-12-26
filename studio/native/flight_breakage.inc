@@ -12,7 +12,6 @@ static bool pylons(int i){return i==2||i==3||i==4||i==6||i==7;}
 // the extra momentum of this section on the surviving body as well.
 static void releaseFlex(int k,Debris& b){
  auto& a=currentAir();auto& flex=a.wings[k-2];
- if(!flex.tick&&!streetMode)return;
  auto q=a.orient();V p=b.pivot,g=wingGuide(a.model);
  V x=bentWing(a,k,p),arm=q.rotate(x);
  float shift=p.x<0?-.04f:.04f;
@@ -40,7 +39,7 @@ static void freed(int k,V pivot,float mass){
   V escape=norm(b.p-a.impactSite+arm*.3f);
   b.v=a.v+(a.impactV-a.v)*retain+limit(cross(a.omega,arm),12)+escape*mn(4.2f,a.impactSpeed*.065f);
  }
- if(streetMode&&k>=4&&k<=5&&pylons(a.model)){
+ if(k>=4&&k<=5&&pylons(a.model)){
   auto q=a.orient();
   b.v+=q.rotate(flexOffset(wingGuide(a.model),a.wings[k-4].rate,pivot));
  }
@@ -76,7 +75,7 @@ static void detach(int k){
  }
  Sections::release(k);
  bool outboard=a.model==7&&((!a.piece[2].away&&a.spar[2].reach>23.9f)||(!a.piece[3].away&&a.spar[3].reach>23.9f));
- if((!a.model&&k==4)||(a.piece[4].away&&a.piece[5].away&&!outboard)||(streetMode&&Systems::thrust(a)<=0))a.engine=0;
+ if((!a.model&&k==4)||(a.piece[4].away&&a.piece[5].away&&!outboard)||(Systems::thrust(a)<=0))a.engine=0;
 }
 static void divideWing(int k){
  auto& a=currentAir();auto& m=fleet[a.model];auto& s=a.spar[k];
@@ -106,7 +105,7 @@ static void divideWing(int k){
  s.area=area;s.moment=moment;s.reach=x;s.due=0;s.strain=0;s.station=0;s.next=a.age+7;s.health=mn(s.health,area);
  if(x<m.spec.track){a.gearLost=1;a.gear=a.gearDown=0;}
  if(pylons(a.model)&&x<=ab(m.joint[k+2].pivot.x))detach(k+2);
- if(streetMode&&Systems::thrust(a)<=0)a.engine=0;
+ if(Systems::thrust(a)<=0)a.engine=0;
  if(a.pilot)notice(k==2?"Port wing sheared":"Starboard wing sheared");
 }
 // There is room for so many holes. When it runs out, the two that lie closest
@@ -125,8 +124,8 @@ static void wound(V centre,V half){
 static void tear(int k,const Contact& h,V incoming){
  auto& a=currentAir();auto& m=fleet[a.model];auto& s=a.spar[k];
  float v=len(incoming),cruise=speed(a.model);
- if(streetMode&&k>=4&&v>9.5f)Systems::ignite(a,k);
- if(streetMode&&k&&k<4&&v>6)Systems::breakSurface(a,k,h.local,v/cruise);
+ if(k>=4&&v>9.5f)Systems::ignite(a,k);
+ if(k&&k<4&&v>6)Systems::breakSurface(a,k,h.local,v/cruise);
  ++s.strikes;
  if(!a.crashed&&wing(k)){
   float scale=clamp((.53f*h.incoming+.47f*v)/cruise,.04f,1.45f);
@@ -140,7 +139,7 @@ static void tear(int k,const Contact& h,V incoming){
   float force=clamp(v/cruise,.16f,1.36f);
   if(a.carrying&&k)force*=clamp(.24f+h.resistance*1.55f,.27f,1.03f);
   s.strain+=force*(.36f+.69f*h.resistance);
-  s.health=mx(streetMode&&k>=4?mn(s.health,.045f):.045f,s.health-force*(k?.47f:.12f));
+  s.health=mx(k>=4?mn(s.health,.045f):.045f,s.health-force*(k?.47f:.12f));
   if(!k&&a.age>=a.nextShear&&a.tears<4){
    float r=m.spec.radius;V q=a.orient().inverse(h.point-a.p);
    V size=V{1.23f,1.29f,1.67f}*(.32f+r*.94f);
@@ -160,12 +159,12 @@ static void strain(float dt){
  auto& a=currentAir();auto& m=fleet[a.model];
  for(int k=2;k<=3;k++){
   auto& flex=a.wings[k-2];auto& s=a.spar[k];
-  if((!flex.tick&&!streetMode)||a.piece[k].away)continue;
+  if(a.piece[k].away)continue;
   flex.prior=flex.bend;
   if(!s.due&&a.age-flex.tick>2&& !a.crashed)s.strain*=1-4.5f*dt;
   float spring=s.due?68.f:245.f;
   V target=flex.set;
-  if(streetMode)target+=Systems::turnBend(a,k);
+  target+=Systems::turnBend(a,k);
   flex.rate+=(target-flex.bend)*(spring*dt);
   flex.rate=flex.rate/(1+dt*(s.due?5.6f:13.f));
   flex.bend=limit(flex.bend+flex.rate*dt,span(a.model)*.111f);

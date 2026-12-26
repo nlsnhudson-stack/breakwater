@@ -1,7 +1,7 @@
 // From outside. The nearest standing aircraft whose door or steps are in reach.
 struct DoorFind {int kind,index;}; // 0 none, 1 plane or second, 2 standing about
 static DoorFind doorFrom(V eye){
- DoorFind best={};float nearest=2.6f;if(!ownFleet)return best;
+ DoorFind best={};float nearest=2.6f;
  auto test=[&](const State& a,int kind,int index){
   auto& d=doorway[a.model];if(!a.exists||!d.kind||a.crashed||a.snapped||!a.grounded||len(a.v)>2.f||len(a.p-eye)>length(a.model))return;
   V p=a.orient().inverse(eye-V{0,1.68f,0}-a.p);if(p.x>-.4f)return;
@@ -20,7 +20,7 @@ static State& doorPlane(DoorFind f){return f.kind==1?(f.index?second:plane):book
 static bool takePlane(DoorFind f,int who){
  if(f.kind==2){if(!take(who,f.index))return false;f={1,0};}
  State& a=doorPlane(f);Bind use(a);if(a.walkers[1-who].inside==0&&a.pilot==0)a.braking=1;
- alight();watching=passengerCar=false;return enter(who,true);
+ watching=passengerCar=false;return enter(who,true);
 }
 static bool boardDoor(const User& u){
  if(!mapMode||replay||u.mode!=1)return false;

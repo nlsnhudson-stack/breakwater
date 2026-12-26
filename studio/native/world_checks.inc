@@ -5,9 +5,8 @@ static bool onRoad(int slot){return !Rail::mine(WorldTraffic::role[slot]);}
 static void mapStart(){
  if(split)toggleSplit();
  check(mapMode,"No map is loaded");check(funCarMode,"Vehicles do not go through things on a map");visitStreet();Menu::open(Menu::NONE);
- check(streetMode&&user.mode==1&&user.grounded&&!Menu::page,"The map has nowhere to stand");
- check(streetView(user.eye),"Street view on a map");
- logline("MAP READY name=%s rows=%d player=%.2f/%.2f/%.2f",World::head.name,havenFirstRow-streetFirst,user.eye.x-streetOrigin.x,user.eye.y,user.eye.z-streetOrigin.z);
+ check(user.mode==1&&user.grounded&&!Menu::page,"The map has nowhere to stand");
+ logline("MAP READY name=%s rows=%d player=%.2f/%.2f/%.2f",World::head.name,streetEnd-streetFirst,user.eye.x-streetOrigin.x,user.eye.y,user.eye.z-streetOrigin.z);
  tick();Phys::blend=1;
 }
 // Views from map.views: name, light (0 day, 1 dusk, 2 night, 3 rain), eye, target, lens.
@@ -105,19 +104,19 @@ static void mapTraffic(){
 static void mapMenus(){
  using namespace Menu;check(mapIdentity()==worldHash&&worldHash&&worldHash!=streetHash,"A map knows itself");
  auto names=mapSave();check(names.bin[0]=='M'&&names.bin[3]=='-',"A map has its own save file");
- open(HOME);HavenQA::menuShot("map-home");paint();
+ open(HOME);MenuQA::menuShot("map-home");paint();
  for(int i=0;i<Menu::count;i++){int b=list[i].id;check(b==GO||b==LOAD||b==FULL||b==GUIDE||b==OPTIONS||b==EXIT||b==TOGGLE||b==MENU_HANGAR||b==MENU_GARAGE||b==MENU_HARBOUR||b==MENU_AIRPORT||(b>=DAY&&b<=NIGHT),"An old town on the start page");}
- HavenQA::clickMenu(GO);check(page==NONE&&streetMode&&user.mode==1,"Play this map");
- open(PAUSE);HavenQA::menuShot("map-pause");
- open(MAP);HavenQA::menuShot("map-travel");open(KIT);HavenQA::menuShot("map-kit");open(WHEEL);HavenQA::menuShot("map-wheel");open(DIRECTORY);HavenQA::menuShot("map-directory");open(NONE);
+ MenuQA::clickMenu(GO);check(page==NONE&&user.mode==1,"Play this map");
+ open(PAUSE);MenuQA::menuShot("map-pause");
+ open(MAP);MenuQA::menuShot("map-travel");open(KIT);MenuQA::menuShot("map-kit");open(WHEEL);MenuQA::menuShot("map-wheel");open(NONE);
  for(int c=0;c<Cars06::merseyModels;c++){
-  user.mode=0;clearWorld();visitStreet();consume();open(MAP);HavenQA::clickMenu(MAP_CAR+c);
+  user.mode=0;clearWorld();visitStreet();consume();open(MAP);MenuQA::clickMenu(MAP_CAR+c);
   check(page==NONE&&user.mode==2&&motorChoice==Road::choices+c,"Get into every vehicle");
  }
  for(int c=0;c<Flight::count;c++)if(Flight::offered(c)){
-  user.mode=0;clearWorld();visitStreet();consume();open(KIT);HavenQA::clickMenu(FLY+c);bool up=Flight::aboard(0);V a=Flight::aboard(0)?Flight::aboard(0)->p:V{};
+  user.mode=0;clearWorld();visitStreet();consume();open(KIT);MenuQA::clickMenu(FLY+c);bool up=Flight::aboard(0);V a=Flight::aboard(0)?Flight::aboard(0)->p:V{};
   for(int k=0;k<60;k++){tick();eventCount=0;}
-  V b=up?Flight::aboard(0)->p:V{};logline("MAP FLY %s up=%d at %.0f %.0f %.0f then %.0f %.0f %.0f street=%d",Flight::name(c),int(up),a.x,a.y,a.z-streetOrigin.z,b.x,b.y,b.z-streetOrigin.z,int(streetMode));
+  V b=up?Flight::aboard(0)->p:V{};logline("MAP FLY %s up=%d at %.0f %.0f %.0f then %.0f %.0f %.0f street=%d",Flight::name(c),int(up),a.x,a.y,a.z-streetOrigin.z,b.x,b.y,b.z-streetOrigin.z,int(true));
   if(c==2)BellQA::frame(getCamera(),"map-fly");if(Flight::active())Flight::leave();
  }
  user.mode=0;clearWorld();visitStreet();consume();
@@ -171,7 +170,7 @@ static Ram ram(int slot,V at,V dir,float speed,int ticks,const char* shot=nullpt
  check(user.mode==2&&motorChoice==Road::choices+slot,"Test driver");
  user.eye=at+V{0,1.132f,0};user.yaw=atan2f(dir.x,-dir.z);user.v=speed;tick();eventCount=0;
  Ram r={100,0,0,0,0,0,false,0,0,100};float far=0;V from=user.eye;int before=0;
- for(int i=streetFirst;i<havenFirstRow;i++)before+=removed[i]!=0;
+ for(int i=streetFirst;i<streetEnd;i++)before+=removed[i]!=0;
  for(int j=0;j<ticks;j++){
   double t=now();float was=user.v;travel(1.f/60,1,0,false,false);tick();r.worst=mx(float(r.worst),float(1000*(now()-t)));Phys::blend=1;
   Render::GPU::impacts(events,eventCount,drawTime());eventCount=0;
@@ -181,7 +180,7 @@ static Ram ram(int slot,V at,V dir,float speed,int ticks,const char* shot=nullpt
   if(shot&&j==ticks*2/5){Camera c=look(from-dir*7.f+V{-dir.z,0,dir.x}*7.f+V{0,6.5f,0},user.eye+V{0,1.5f,0});c.tanHalfY=.62f;frame(c,shot);}
  }
  if(shot){V f=forward(user.yaw);Camera c=look(user.eye+f*(Coach::Street::plan(Cars06::merseyFirst+slot).l+2.4f)+V{-f.z,0,f.x}*2.6f+V{0,.7f,0},user.eye-V{0,.35f,0});c.tanHalfY=.5f;char name[60];sprintf(name,"%s-after",shot);frame(c,name);}
- for(int i=streetFirst;i<havenFirstRow;i++)r.broken+=removed[i]!=0;
+ for(int i=streetFirst;i<streetEnd;i++)r.broken+=removed[i]!=0;
  r.broken-=before;r.dist=far;r.after=user.v;r.wear=wheelState.panel.wear;r.off=wheelState.panel.disabled;
  {int type=Coach::streetType(Cars06::merseyFirst+slot);r.body=bodyLeft(type);r.engine=CarCuts::past[type].engine;r.parts=__builtin_popcount(wheelState.panel.missing);}
  return r;
@@ -608,11 +607,11 @@ static void mapMade(){
   user.mode=0;user.eye=p+V{0,1.7f,0};user.yaw=atan2f(dir.x,-dir.z);check(WorldTraffic::bring(c),"Room for a made vehicle");StreetMotor::board(c);
   check(user.mode==2&&motorChoice==Road::choices+c,"Made vehicle driver");user.eye=p+V{0,1.132f,0};user.yaw=atan2f(dir.x,-dir.z);user.v=v;tick();eventCount=0;};
  frame(getCamera(),"made-street");
- madePage=1;open(MAP);HavenQA::menuShot("made-page");
+ madePage=1;open(MAP);MenuQA::menuShot("made-page");
  for(int c=0;c<Cars06::offered;c++){
   if(!Cars06::known[c]||(c<Cars06::merseyModels&&c!=0&&c!=7&&c<25))continue;
   ++tried;const auto& t=Coach::Street::merseyTune(Cars06::merseyFirst+c);auto& p=Coach::Street::plan(Cars06::merseyFirst+c);bool bike=Cars06::bike(Cars06::merseyFirst+c);
-  user.mode=0;clearWorld();visitStreet();consume();madePage=c>=Cars06::merseyModels;open(MAP);HavenQA::clickMenu(MAP_CAR+c);bool picked=page==NONE&&user.mode==2&&motorChoice==Road::choices+c;
+  user.mode=0;clearWorld();visitStreet();consume();madePage=c>=Cars06::merseyModels;open(MAP);MenuQA::clickMenu(MAP_CAR+c);bool picked=page==NONE&&user.mode==2&&motorChoice==Road::choices+c;
   // Two seconds flat out down the road, then a look from the side.
   clean();V at=streetOrigin+V{-46,0,2.1f},x={1,0,0};drive(c,at,x,0);double worst=0;float dip=0;
   for(int k=0;k<120;k++){double w=now();travel(1.f/60,1,0,false,false);tick();eventCount=0;worst=mx(float(worst),float(1000*(now()-w)));dip=mx(dip,ab(wheelState.tyres.heave));}
@@ -643,7 +642,7 @@ static void mapCars(){
  }
  check(n>0,"A house to drive into");
  V lamp{},lampWay{1,0,0};bool found=false;
- for(int i=streetFirst;i<havenFirstRow&&!found;i++)if((boxes[i].flags&49152u)==32768u&&boxes[i].group/100>=95001&&boxes[i].p.y>4&&ab(boxes[i].p.x-streetOrigin.x)<34&&ab(boxes[i].p.z-streetOrigin.z)<6){lamp=boxes[i].p;lamp.y=0;found=true;}
+ for(int i=streetFirst;i<streetEnd&&!found;i++)if((boxes[i].flags&49152u)==32768u&&boxes[i].group/100>=95001&&boxes[i].p.y>4&&ab(boxes[i].p.x-streetOrigin.x)<34&&ab(boxes[i].p.z-streetOrigin.z)<6){lamp=boxes[i].p;lamp.y=0;found=true;}
  auto say=[&](const char* name,int slot,float v,const Ram& r,float need,float floor){
   bool ok=r.back<.12f&&r.dist>=need&&r.after>=floor;errors+=!ok;
   logline("MAP RAM %s %s %s v=%.0f hit at %.1f down to %.1f went=%.1f after=%.1f back=%.2f broke=%d wear=%.2f stopped=%d body=%.0f%% engine=%.2f off=%d leap=%.2f worst=%.1fms",ok?"PASS":"FAIL",name,Coach::Street::merseyTune(Cars06::merseyFirst+slot).name,v,r.hit,r.low,r.dist,r.after,r.back,r.broken,r.wear,int(r.off),100*r.body,r.engine,r.parts,r.leap,r.worst);

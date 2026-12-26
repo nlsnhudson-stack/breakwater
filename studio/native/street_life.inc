@@ -1,4 +1,4 @@
-// Reuse London's walk rig. Find continuous, unobstructed lengths of actual
+// Reuse the old city's walk rig. Find continuous, unobstructed lengths of actual
 // footway so a newly placed shelter, hedge or cafe never clips a walk cycle.
 namespace Crowd{static void draw();}
 namespace StreetLife {
@@ -129,7 +129,6 @@ static void parade(){
  }
 }
 static void draw(){
- if(!streetView(camera.eye))return;
  if(isTest&&opt("--parade")){parade();return;}
  prepare();
  if(mapMode){Crowd::draw();return;for(int k=0;k<towns;k++)for(int i=0;i<town[k].n;i++)walker(town[k].r[i]);return;}

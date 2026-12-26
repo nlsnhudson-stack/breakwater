@@ -3,34 +3,8 @@
 namespace AirFit {
 struct Vertex {V p,n;U paint,tag;};
 static_assert(sizeof(Vertex)==32);
-static void finishes(const Model& m,B* data,U n){
- auto v=(Vertex*)data;
- for(U j=0;j<n;j++){
-  auto& a=v[j];auto& joint=m.joint[a.tag&255];
-  U k=joint.parent,c=a.paint,style=a.tag>>8,finish=0;
-  if(style==5||style==6)finish=style==5?5:4;
-  else if(style==2){
-   if(c==0x293e5d||c==0x1f3f70||c==0x303b47)finish=8;
-   else if(c==0xc3bdaf)finish=9;
-   else if(c==0x253950||c==0x40546b)finish=10;
-   else if(c==0x15384a||c==0x478399||c==0x07131b)finish=11;
-   else if(c==0xc5d0cd||c==0x8caaae)finish=6;
-   else finish=12;
-  }else if(joint.role==1){
-   finish=(c==0x111b24||c==0x20262b||c==0x1c2328||c==0x07131b)?7:13;
-  }else if(joint.role==2)finish=5;
-  else if(c==0x0b1a27||c==0x132e40||c==0x45687b||c==0x425465)finish=3;
-  else if(c==0x8caaae||c==0xa6b1b5||c==0x83939a||c==0xb9c3ca||c==0xd1dce4||c==0xc5d0cd)finish=6;
-  else if(k>=4)finish=4;
-  else if(wing(k))finish=1;
-  else if(style==1||k==1)finish=2;
-  else if(c==0x50f9de||c==0xffb334||c==0x07131b)finish=11;
-  a.tag|=finish<<16;
- }
-}
 static void classify(const Model& m,B* data){
  // The newer fleet carries its finishes in the file.
- if(!ownFleet)finishes(m,data,m.spec.vertices);
  auto v=(Vertex*)data;
  // The exterior pass submits the interior only when the cabin is revealed.
  // Tag the whole interior index span, including lights, rails and ceilings.
@@ -94,9 +68,6 @@ static void quad(V a,V b,V c,V d,U paint,U material=6,U style=0){
  U tag=bone|(style<<8)|(material<<16);
  auto push=[&](V p){vertices.add({p,n,paint,tag});};
  push(a);push(b);push(c);push(c);push(d);push(a);
-}
-static void face(V p,V x,V y,U ink,U material=6,U style=0){
- quad(p-x-y,p+x-y,p+x+y,p-x+y,ink,material,style);
 }
 static void line(V a,V b,float radius,U ink,U material=6){
  V d=norm(b-a);if(dot(d,d)<.5f)return;
@@ -168,54 +139,6 @@ static void gear(int id,int k,const Model& m,const Vertex* v){
   }
  }
 }
-static void skin(int id,int k){
- bone=k;
- float side=k==2?-1.f:1.f,half=.5f*span(id),root=fleet[id].spec.radius;
- float width=clamp(.0048f*half,.035f,.14f);
- auto pt=[&](float x,float lift,float aft){
-  auto s=section(id,k,x);
-  return V{x*side,(s.top+s.bottom)*.5f+(s.top-s.bottom)*lift,s.fore+aft*width};
- };
- int n=int(clamp(half*1.76f,16,50));
- for(int j=0;j<n;j++){
-  float x=root+(half-root)*j/n,y=root+(half-root)*(j+1)/n;
-  // Segmented polished anti-ice leading edge, with a narrow seal.
-  U ink=j%5==0?0xb8c6ce:0xd2dce3;
-  quad(pt(x,-.17f,.38f),pt(y,-.17f,.38f),pt(y,0,-.34f),pt(x,0,-.34f),0x8d9ba5);
-  quad(pt(x,0,-.34f),pt(y,0,-.34f),pt(y,.21f,.61f),pt(x,.21f,.61f),ink);
-  if(j%4==2){
-   V a=pt(x,0,-.374f),b=pt(x,.21f,.64f);
-   line(a,b,mn(.009f,width*.1f),0x495d6a);
-  }
- }
- auto s=section(id,k,half*.992f);
- V p={side*(half+.014f),.5f*(s.top+s.bottom),.72f*s.fore+.28f*s.aft};
- face(p,{0,width*.53f,0},{0,0,width*1.16f},k==2?0xff2b17:0x21ffa6,6,3);
- face(p+V{0,0,width*1.8f},{0,width*.39f,0},{0,0,width*.52f},0xf5fbff,6,4);
-}
-static void furniture(int id,int seat){
- auto h=extentOfSeat[id][seat];V p=centreOfSeat[id][seat];bone=0;
- // Recessed entertainment unit, route map and reading strip. The small
- // prop and cargo types use a lighter, unpowered seatback document pocket.
- p.y+=h.y*.41f;p.z+=h.z+.004f;
- V x={h.x*.663f,0,0},y={0,h.y*.167f,0},z={0,0,.0014f};
- face(p,x,y,0x122131,8,2);
- if(id!=0&&id!=4){
-  face(p+z,x*.931f,y*.87f,seat%5?0x235376:0x182d4b,14,2);
-  face(p+z*2-y*.65f,x*.88f,y*.052f,0x77cfeb,14,2);
-  face(p+z*3-x*.36f-y*.65f,x*.5f,y*.052f,0xffac45,14,2);
-  for(int j=0;j<4;j++){
-   V a=p+z*2+x*(.63f-.39f*j)+y*(.27f*sinf(1.53f*j));
-   V b=p+z*2+x*(.63f-.39f*(j+1))+y*(.27f*sinf(1.53f*(j+1)));
-   V d=y*.034f;
-   quad(a-d,a+d,b+d,b-d,0x9dcad1,14,2);
-  }
- }else face(p+z,x*.81f,y*.77f,0x33475d,8,2);
- p.y-=h.y*.58f;p.z-=.01f;
- face(p,x,y*1.15f,0x263444,8,2);
- face(p+z,x*.924f,y,0x74818a,12,2);
- face(p+z*2+y*.92f,x*.21f,y*.127f,0xd8d8c2,6,2);
-}
 static void build(Model& m,int id,B* data){
  using namespace Render::GPU;
  auto& mesh=meshes[id];vertices.n=0;
@@ -225,14 +148,13 @@ static void build(Model& m,int id,B* data){
  record(mesh.all,[&](){
   for(int k=2;k<=3;k++){
    profile(m,id,data,k);
-   record(mesh.wing[k-2],[&](){if(!ownFleet)skin(id,k);});
+   record(mesh.wing[k-2],[&](){});
   }
-  if(ownFleet)return;
+  return;
   for(int k=4;k<=5;k++)engine(id,k,m);
   for(U j=0;j<m.spec.joints;j++)if(m.joint[j].role==1)gear(id,j,m,(Vertex*)data);
  });
  record(mesh.interior,[&](){
-  if(!ownFleet)for(U j=0;j<chairs[id].n;j++)record(mesh.seat[j],[&](){furniture(id,j);});
  });
  GenVertexArrays(1,&mesh.vao);BindVertexArray(mesh.vao);
  GenBuffers(1,&mesh.buffer);BindBuffer(ARRAY,mesh.buffer);

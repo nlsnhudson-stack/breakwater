@@ -523,7 +523,7 @@ void main(){
 )AIR";
 static U shade,depth,palette,instruments;
 #include "airframe06.inc"
-#include "airport_mesh.inc"
+static bool drawAll;  // the whole fleet still has to be drawn this frame
 static int pending=-1;static bool panelView,cabinView;static U tornHull;
 struct Slice {Transform pose[43];int side;};
 static Slice slices[fragmentCount-5];static int nslices;
@@ -597,21 +597,18 @@ static void renderSingle(bool shadow){
 }
 bool init(){
  using namespace Render::GPU;
- ownFleet=mapMode||opt("--studio-air=")||opt("--studio-live=");
- H f=openf(opt("--studio-air=")?ownFleet?"studio-new-planes.bin":"studio-planes.bin":ownFleet?"new-planes.bin":"planes.bin");U hdr[2];
- if(!valid(f)||!get(f,hdr,8)||hdr[0]!=(ownFleet?0x364e4c50u:0x34465742u)||hdr[1]!=count){closef(f);return false;}
+ H f=openf(opt("--studio-air=")?"studio-new-planes.bin":"new-planes.bin");U hdr[2];
+ if(!valid(f)||!get(f,hdr,8)||hdr[0]!=(0x364e4c50u)||hdr[1]!=count){closef(f);return false;}
  shade=program("fleet",vsrc,fsrc,"",shadowing,damageFS);depth=program("fleet shadow",vsrc,airDepthFS,"#define SUN_PASS 1\n","",damageFS);
  instruments=program("flight display",panelVS,panelFS);
  if(!shade||!depth||!instruments){closef(f);return false;}
  GenBuffers(1,&palette);U tris=0;
  for(auto&m:fleet){
   auto&s=m.spec;const int id=int(&m-fleet);
-  if(ownFleet){
-   U here;if(!get(f,&here,4)){closef(f);return false;}
-   if(!(fitted[id]=here!=0))continue;
-   if(!get(f,&traits[id],sizeof(Traits))){closef(f);return false;}
-   adopt(id,traits[id]);
-  }
+  U here;if(!get(f,&here,4)){closef(f);return false;}
+  if(!(fitted[id]=here!=0))continue;
+  if(!get(f,&traits[id],sizeof(Traits))){closef(f);return false;}
+  adopt(id,traits[id]);
   if(!get(f,&s,sizeof s)||s.vertices>500000||s.indices>1200000||s.joints<6||s.joints>16||s.samples>200||
      !get(f,m.joint,sizeof(Joint)*s.joints)||!get(f,m.probe,sizeof(Probe)*s.samples)){closef(f);return false;}
   if(Q(s.sections[0])+s.sections[1]+s.sections[2]+s.sections[3]!=s.indices){closef(f);return false;}
@@ -619,11 +616,9 @@ bool init(){
   for(U i=0;i<s.samples;i++)if(U(m.probe[i].part)>=6){closef(f);return false;}
   U bytes=s.vertices*32+s.indices*4;B* data=make<B>(bytes);
   if(!get(f,data,bytes)){dealloc(data);closef(f);return false;}
-  if(ownFleet){
-   auto& list=chairs[id];U n[3];
-   if(!get(f,n,12)||n[2]>640||!get(f,list.first,n[2]*4)){dealloc(data);closef(f);return false;}
-   list.groupSize=n[0];list.indices=n[1];list.n=n[2];
-  }
+  auto& list=chairs[id];U n[3];
+  if(!get(f,n,12)||n[2]>640||!get(f,list.first,n[2]*4)){dealloc(data);closef(f);return false;}
+  list.groupSize=n[0];list.indices=n[1];list.n=n[2];
   AirFit::classify(m,data);
   Systems::measure(m,int(&m-fleet),data);
   GenVertexArrays(1,&m.vao);BindVertexArray(m.vao);
@@ -631,7 +626,6 @@ bool init(){
   attribute(0,3,32,0);attribute(1,3,32,12);attribute(2,2,32,24,true);
   for(int i=0;i<3;i++)VertexAttribDivisor(i,0);
   GenBuffers(1,&m.index);BindBuffer(ELEMENTS,m.index);BufferData(ELEMENTS,s.indices*4,data+s.vertices*32,0x88e4);
-  if(!ownFleet&&&m==&fleet[2]&&!AirportMesh::init(m,data)){dealloc(data);closef(f);return false;}
   makeEnvelope(m,int(&m-fleet),data);
   mapSurfaces(m,int(&m-fleet),data);if(mapMode){CabinRush::measure(m,int(&m-fleet),data);HullSkin::keep(m,int(&m-fleet),data);}
   mapSeats(m,int(&m-fleet),data);
@@ -647,17 +641,13 @@ void schedule(const State& a){
  pending=a.model;panelView=cabinView=false;nslices=0;tornHull=mapMode?HullSkin::hull(a):0;
  matrices[23]={};
  matrices[20]={};
- if(streetMode){
-  matrices[20].x={1,Systems::intensity(a,4),Systems::intensity(a,5)};
-  // Burn duration is already part of the engine state on the save tape.
-  // Keep soot on a burnt-out engine after the active glow has subsided.
-  matrices[20].y={clamp(a.spar[4].station*.27f,0,1),clamp(a.spar[5].station*.27f,0,1),float(a.model==0)};
- }
- if(ownFleet){
-  V pod=fleet[a.model].joint[5].pivot;matrices[20].z={pod.x,pod.y,0};
-  auto turn=[&](int k){return a.piece[k].away||a.spar[k].health<=0?0.f:a.phase;};
-  matrices[20].p={turn(4),turn(5),0};
- }
+ matrices[20].x={1,Systems::intensity(a,4),Systems::intensity(a,5)};
+ // Burn duration is already part of the engine state on the save tape.
+ // Keep soot on a burnt-out engine after the active glow has subsided.
+ matrices[20].y={clamp(a.spar[4].station*.27f,0,1),clamp(a.spar[5].station*.27f,0,1),float(a.model==0)};
+ V pod=fleet[a.model].joint[5].pivot;matrices[20].z={pod.x,pod.y,0};
+ auto turn=[&](int k){return a.piece[k].away||a.spar[k].health<=0?0.f:a.phase;};
+ matrices[20].p={turn(4),turn(5),0};
  // All maps use the same fuselage profile, including exterior crash views.
  for(int j=0;j<4;j++){
   auto* p=Systems::profile[a.model]+4*j;
@@ -686,7 +676,7 @@ void schedule(const State& a){
    if(j.role==1&&a.gear<.015f)show=0;
    float angle=j.role==1?1.49f*(1-a.gear):j.role==2?a.phase:
     j.pitch*a.pitchStick+j.bank*a.bankStick+j.yaw*a.rudder+j.flap*a.gear;
-   if(streetMode&&j.role==2&&j.parent>=4&&(bit.away||a.spar[j.parent].health<=0))angle=0;
+   if(j.role==2&&j.parent>=4&&(bit.away||a.spar[j.parent].health<=0))angle=0;
    float c=cosf(angle),s=sinf(angle);
    auto rot=[&](V v){return q.rotate(v*c+cross(j.axis,v)*s+j.axis*(dot(j.axis,v)*(1-c)));};
    V pivot=anchor+q.rotate(j.pivot);
@@ -774,8 +764,8 @@ static void queueBody(){
     {3.6f*len(a.v),a.p.y-spec.height,a.gear},0,{},0};
  }
 }
-// A Studio map has aircraft but no London airport.
-void draw(){if(!ownFleet)Apron::terminal();AirportMesh::submit=true;}
+// A Studio map has aircraft but no city airport.
+void draw(){drawAll=true;}
 bool active(){return aboard(0)!=nullptr;}
 V sound(){
  auto* craft=aboard(0);if(!craft)craft=aboard(1);
@@ -898,7 +888,7 @@ void leave(){
 void weapons(State& a,int who,bool gun,bool shot);
 static void startBody(int index){
  currentAir()={};pending=-1;
- State& a=currentAir();a.model=ownFleet?inService(index):U(index)<count?index:0;a.exists=a.pilot=a.engine=1;
+ State& a=currentAir();a.model=inService(index);a.exists=a.pilot=a.engine=1;
  a.throttle=.72f;a.rpm=.8f;
  auto& s=fleet[a.model].spec;
  for(auto& piece:a.spar){piece.health=piece.area=piece.moment=1;piece.reach=span(a.model)*.5f;}
@@ -907,11 +897,11 @@ static void startBody(int index){
   a.yaw=1.57079633f;a.gear=a.gearDown=1;
   if(startMode==1){
    a.p={merseyMode?-3400.f:-495.f,s.height+.07f,Apron::centreZ()};a.throttle=0;a.rpm=.19f;a.grounded=1;
-   notice(merseyMode?"Kingshaven    /    W throttle     Down to lift off":"Gatwick    /    W throttle     Down to lift off");
+   notice("W throttle     Down to lift off");
   }else{
    a.p={merseyMode?-3370.f:-800.f,24,Apron::centreZ()};a.assist=1;a.throttle=.35f;
    a.v={clamp(.61f*speed(a.model),40,84),-2.3f,0};
-   notice(merseyMode?"Kingshaven    /    Landing assist     Steer for manual":"Gatwick    /    Landing assist     Steer for manual");
+   notice("Landing assist     Steer for manual");
   }
  }else{
   if(merseyMode){
@@ -1048,7 +1038,7 @@ void controls(float dt){
  manualLook06(a,dx,dy);
  if(a.crashed)return;
  if(pressed['B']){
-  if(streetMode&&Systems::thrust(a)<=0)notice("Engine failure");
+  if(Systems::thrust(a)<=0)notice("Engine failure");
   else{a.engine=!a.engine;a.assist=0;notice(a.engine?"Engine running":"Engine off");}
  }
  if((pressed['G']||gearPad())&&!a.grounded&&!a.gearLost){a.gearDown=!a.gearDown;a.assist=0;notice(a.gearDown?"Gear lowering":"Gear retracting");}
@@ -1063,11 +1053,7 @@ void controls(float dt){
  }
 }
 #include "flight_contact.inc"
-#if __has_include("crash_fx05.inc")
 #include "crash_fx05.inc"
-#else
-void wreckDetail(const State&){}void crashFlash(V,V,float,int){}void crashTrail(const State&){}
-#endif
 #include "cabin_rush.inc"
 #include "impact05.inc"
 
@@ -1080,7 +1066,7 @@ static void dynamics(State& a,const Spec& s,float dt){
  a.throttle=clamp(a.throttle+a.thrust*(a.grounded?.58f:.53f*response[a.model])*dt,0,1);
  a.gear=clamp(a.gear+(a.gearDown?.69f:-.78f)*dt,0,1);
  float rpm=a.engine?.18f+.82f*a.throttle:0;
- if(streetMode)rpm*=Systems::thrust(a);
+ rpm*=Systems::thrust(a);
  a.rpm=approach(a.rpm,rpm,dt*2.8f);
  a.phase+=a.rpm*(a.model==0?47:8)*dt;
  if(a.phase>6.2831853f)a.phase-=6.2831853f;
@@ -1095,7 +1081,7 @@ static void dynamics(State& a,const Spec& s,float dt){
   if(a.grounded){
    a.throttle=0;a.braking=1;a.pitch=approach(a.pitch,0,dt*7.f);
    v=mx(0,v-7.15f*dt);
-   if(v<.01f){a.assist=0;a.braking=0;notice(merseyMode?"Kingshaven    /    Landed":"Gatwick    /    Landed");}
+   if(v<.01f){a.assist=0;a.braking=0;notice("Landed");}
    a.v={v,0,0};
   }else{
    float h=a.p.y-s.height-.064f;
@@ -1110,11 +1096,11 @@ static void dynamics(State& a,const Spec& s,float dt){
   a.yaw+=side*clamp(v*.105f,0,1)*dt*1.34f*s.rate/(1+.036f*v);
   a.bank=approach(a.bank,0,dt*8.f);a.rollRate=a.yawRate=0;
   float desired=a.engine?a.throttle*cruise*1.23f:0;
-  if(streetMode)desired*=Systems::thrust(a);
+  desired*=Systems::thrust(a);
   v=mx(0,v+dt*(clamp((desired-v)*.235f,-4,9.7f)-.29f-(a.braking?12.f:0.f)));
   float lift=clamp((v/cruise-.225f)*4.7f,0,1);
   a.pitch=approach(a.pitch,.19f*mx(0,a.pitchStick)*lift,dt*4);
-  if(a.pitch>.043f&&v>cruise*.357f&&(!streetMode||a.spar[2].area+a.spar[3].area>1.18f)){
+  if(a.pitch>.043f&&v>cruise*.357f&&(a.spar[2].area+a.spar[3].area>1.18f)){
    a.grounded=0;a.pitchRate=.095f;
    notice("Airborne    /    G to raise landing gear");
   }
@@ -1153,7 +1139,7 @@ static void bodyStep(float dt){
  State& a=currentAir();if(!a.exists)return;
  auto& m=fleet[a.model];auto& s=m.spec;
  ++a.age;doorTick(a,dt);
- if(streetMode)Systems::advance(a,dt);
+ Systems::advance(a,dt);
  a.cutCount=0;
  // A wreck that has come to rest is only felt for now and then, in case what
  // it lies on has gone. Whoever is inside can still walk about.
@@ -1264,10 +1250,10 @@ static void bodyStep(float dt){
   }
  }
  const float centreZ=merseyMode?merseyOrigin.z:0,limitZ=merseyMode?4880.f:5900.f;
- if(!mapMode&&(a.p.x< -5910||a.p.x>(streetMode?5910:10810)||ab(a.p.z-centreZ)>limitZ+10||a.p.y>1250)){
-  a.p.x=clamp(a.p.x,-5900,streetMode?5900.f:10800.f);a.p.z=clamp(a.p.z,centreZ-limitZ,centreZ+limitZ);a.p.y=mn(a.p.y,1245);
+ if(!mapMode&&(a.p.x< -5910||a.p.x>(5910)||ab(a.p.z-centreZ)>limitZ+10||a.p.y>1250)){
+  a.p.x=clamp(a.p.x,-5900,5900.f);a.p.z=clamp(a.p.z,centreZ-limitZ,centreZ+limitZ);a.p.y=mn(a.p.y,1245);
   a.yaw=atan2f(-a.p.x,a.p.z-centreZ);a.pitch=mn(0,a.pitch);a.v=forward(a.yaw,a.pitch)*len(a.v);
-  if(a.pilot)notice(merseyMode?"Kingshaven boundary    /    Turning back":"London boundary    /    Turning back");
+  if(a.pilot)notice("Edge of the map    /    Turning back");
  }
  if(a.pilot&&a.crashed&&!a.cockpit){
   a.viewYaw=heading-a.yaw;a.viewPitch=elevation-(a.pitch*.68f-.24f);

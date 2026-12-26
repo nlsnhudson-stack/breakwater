@@ -17,7 +17,7 @@ static float toughness06(U k){
 struct Shedding06 {V p,dir;float speed;U kind,mask,colour;};
 static Phys::Pool<Shedding06> shed06;
 static U colour06(const Seed& src){
- if(streetMode)return Coach::Street::plan(src.kind).colour;
+ return Coach::Street::plan(src.kind).colour;
  if(src.seed==~0u)return src.rgb&0xffffff; // explicit sandbox paint
  static const U vans[]={0xdce0df,0x36647e,0xeee6da,0xbfd1e0,0xddd9d1};
  static const U sports[]={0xbb1e37,0xff863a,0x21558b,0x214839,0xd8a540,0x277ca4};
@@ -37,12 +37,12 @@ static U tear06(Damage& d,U mesh,V q,float damage,bool collision=false,bool lega
  int type=Coach::type06(mesh);auto& shell=Coach::shells[type];
  float before=d.wear;
  const bool cars=Cars06::enabled;
- int target=streetMode?Coach::Street::nearest(type,d.missing,q):-1;
+ int target=Coach::Street::nearest(type,d.missing,q);
  auto hit=Cars06::assessHit(q.x,q.y,q.z,damage,toughness06(mesh),
                             d.wear,d.crumple[0],d.crumple[1],d.fuel);
  // Bell Street mode 1 commands from older saves must shed precisely the
  // same panels so that the rest of the recorded rubble keeps its IDs.
- collision=collision&&streetMode&&cars;
+ collision=collision&&cars;
  bool driving=collision&&!legacyCollision;
  if(driving){
   // Light transients can crease the skin without hurting the chassis as
@@ -64,11 +64,11 @@ static U tear06(Damage& d,U mesh,V q,float damage,bool collision=false,bool lega
  if(cars){
   for(int i=0;i<4;i++)d.crumple[i]=mn(1,d.crumple[i]+hit.crumpleAdd[i]);
   d.fuel=mn(1,d.fuel+hit.fuelAdd);
-  bool hardFront=streetMode&&target==Coach::Street::Engine&&damage>26;
+  bool hardFront=target==Coach::Street::Engine&&damage>26;
   bool ignite=hit.ignite||hardFront;
   if(driving)ignite=ignite&&before>=.75f&&damage>32.f&&d.count>=7;
   else if(collision)ignite=ignite&&before>=.55f&&d.count>=5;
-  else if(streetMode&&damage<55.f)ignite=ignite&&before>=.40f&&d.count>=4;
+  else if(damage<55.f)ignite=ignite&&before>=.40f&&d.count>=4;
   if(ignite&&!d.exploded)Cars06::ignite(d.fire);
  }
  int count=int(d.wear*14)-int(before*14);
@@ -80,15 +80,13 @@ static U tear06(Damage& d,U mesh,V q,float damage,bool collision=false,bool lega
  // A low hit out at a corner is a wheel hit, not a door hit.
  if(cars&&q.y<.58f&&ab(q.z)>.60f&&ab(q.x)>1.0f)
   primary=20+(q.x<0?2:0)+(q.z>0?1:0);
- if(streetMode){
-  primary=target;
-  // One direct strike removes the selected part, with spill into adjacent
-  // assemblies reserved for heavy contacts and a collapsing chassis.
-  count=primary>=0&&damage>=Cars06::detachDamage(Cars06::component(primary,true))?1:0;
-  if(damage>39)count+=int((damage-24)/21);
-  if(damage>=7&&d.wear>.68f)count++;
-  if(!count&&damage>1&&int(d.wear*12)>int(before*12))count=1;
- }
+ primary=target;
+ // One direct strike removes the selected part, with spill into adjacent
+ // assemblies reserved for heavy contacts and a collapsing chassis.
+ count=primary>=0&&damage>=Cars06::detachDamage(Cars06::component(primary,true))?1:0;
+ if(damage>39)count+=int((damage-24)/21);
+ if(damage>=7&&d.wear>.68f)count++;
+ if(!count&&damage>1&&int(d.wear*12)>int(before*12))count=1;
  if(primary>=0&&!(d.missing&(1u<<primary))&&(shell.available&(1u<<primary))&&
     damage>=Cars06::detachDamage(Cars06::partForZone(primary))&&count<1)
   count=1;
@@ -131,7 +129,7 @@ static U tear06(Damage& d,U mesh,V q,float damage,bool collision=false,bool lega
    }
    // Wheels stay on until the car is properly wrecked, then they can be
    // torn off by a hit near the corner like any other part.
-   if(j>=20&&d.wear<(cars?.38f:.56f)&&!(streetMode&&j==primary))continue;
+   if(j>=20&&d.wear<(cars?.38f:.56f)&&!(j==primary))continue;
    auto& parts=shell.zone[j];
    float distance=1.e9f;
    for(int k=0;k<parts.n;k++){
@@ -142,28 +140,26 @@ static U tear06(Damage& d,U mesh,V q,float damage,bool collision=false,bool lega
     float reach=1.45f+1.61f*d.wear;
     if(distance>reach*reach&&d.wear<.88f)continue;
    }else if(collision&&d.wear<.60f&&distance>2.25f)continue;
-   float s=distance*(cars?Cars06::partToughness(Cars06::component(j,streetMode)):1.f);
+   float s=distance*(cars?Cars06::partToughness(Cars06::component(j,true)):1.f);
    if(j>=20)s+=.23f;
    if(j==primary)s-=.85f;   // struck part first
    if(s<score){best=j;score=s;}
   }
   if(best<0)break;
   lost|=1u<<best;d.missing|=1u<<best;
-  if(streetMode){
-   if(best==Coach::Street::Engine||best==Coach::Street::Floor)d.disabled=true;
-   // Both windscreen pillars belong to the roof assembly. Once it tears
-   // loose, release the unsupported front and rear panes, and both decks
-   // of bus glazing. Other side windows stay with their doors.
-   if(driving&&best==Coach::Street::Roof){
-    U panes=mesh==1?0xffc00u:(1u<<Coach::Street::Windshield)|(1u<<Coach::Street::RearGlass);
-    U glass=panes&shell.available&~d.missing;
-    d.missing|=glass;lost|=glass;
-   }
-   // A detached door takes its pane. A direct glass hit leaves the door.
-   if(best>=2&&best<=5){
-    U glass=(1u<<(best+10))&shell.available&~d.missing;
-    d.missing|=glass;lost|=glass;
-   }
+  if(best==Coach::Street::Engine||best==Coach::Street::Floor)d.disabled=true;
+  // Both windscreen pillars belong to the roof assembly. Once it tears
+  // loose, release the unsupported front and rear panes, and both decks
+  // of bus glazing. Other side windows stay with their doors.
+  if(driving&&best==Coach::Street::Roof){
+   U panes=mesh==1?0xffc00u:(1u<<Coach::Street::Windshield)|(1u<<Coach::Street::RearGlass);
+   U glass=panes&shell.available&~d.missing;
+   d.missing|=glass;lost|=glass;
+  }
+  // A detached door takes its pane. A direct glass hit leaves the door.
+  if(best>=2&&best<=5){
+   U glass=(1u<<(best+10))&shell.available&~d.missing;
+   d.missing|=glass;lost|=glass;
   }
  }
  return lost;
@@ -190,7 +186,7 @@ static U burnOut06(Damage& d,U mesh){
 // caller owns world effects (debris, puffs, audio) for the terminal event.
 static int stepCarFire06(Damage& d,float dt){
  if(!Cars06::enabled)return Cars06::FireNone;
- if(streetMode&&d.fire>0&&!d.exploded){
+ if(d.fire>0&&!d.exploded){
   // A local fire can disable and scorch the car while leaving the shell
   // on its wheels. Only a substantial leak on a badly crushed wreck can
   // feed a fuel flash. Limit the feed even then, giving the driver time

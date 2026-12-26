@@ -1,10 +1,8 @@
 // All collision and damaged geometry remains resident. This separate, read-only
-// projection of the London rows has no eviction and never substitutes a solid
+// projection of the city rows has no eviction and never substitutes a solid
 // block for an open facade. The renderer still receives exact source poses.
-#ifdef LONDON_PLUS
 namespace Live { extern int simTick,numEdits; extern bool split; static void lostRoad(V p,float r); }
 namespace Render { extern float daylight; }
-#endif
 namespace Phys {static bool broken(int owner);}
 namespace Visibility06 {
 // Keep all eight projection bits without limiting a shared world to 16M rows.
@@ -61,9 +59,6 @@ static U rank(int r){
  float w=mx(s.x,s.z),h=s.y,d=mn(s.x,s.z),a=mx(w,h),second=mx(d,mn(h,w));
  int mat=b.flags&255;
  bool building=b.group>=100,room=b.flags&(512|8192),street=b.flags&1024;
- #ifdef LONDON_PLUS
- if(r<detailRows&&Details::tapers[r])return 255;
- #endif
  if(!room&&!street&&!(b.flags&2048)){
   // Every original ground edge, including banks and small islands, cuts the
   // existing dynamic Thames surface. Never replace it with a distant plane.
@@ -130,19 +125,15 @@ static float eased(float);
 // One block as it is drawn.
 static inline Draw drawn(int r){
  const Box& b=boxes[r];U flags=b.flags;
- #ifdef LONDON_PLUS
- if(Details::rotated(r)){auto& q=Details::pose(r);return {b.p,q.h,b.rgb,flags,q.yaw,q.tilt};}
  if(mapMode)if(const U q=World::pose(r))return {b.p,b.s*.5f,facadeInk(b),flags,World::yawOf(q),World::tiltOf(q)};
- if(r<detailRows)flags|=Details::tapers[r];
- else if(r>=streetFirst||(londonBase&&r>=londonBase))flags|=HighStreet::taper(r);
- #endif
- return {b.p,b.s*.5f,r>=streetFirst||r<4143488||r>=londonLots?facadeInk(b):b.rgb,flags,0,0};
+ if(r>=streetFirst)flags|=HighStreet::taper(r);
+ return {b.p,b.s*.5f,facadeInk(b),flags,0,0};
 }
 #include "street_pages.inc"
 #include "far_blocks.inc"
 void prepare(){
  if(tiles)return;
- if(nbox>int(RowMask))fail("London rows exceed render key");
+ if(nbox>int(RowMask))fail("Rows exceed render key");
  double start=now();
  for(int i=0;i<255;i++){float d=i*i*.125f;reach2[i]=d*d;}
  reach2[255]=1.e30f;
@@ -177,11 +168,7 @@ void prepare(){
 // frame. Existing rows already cover turns through 180 degrees at both eyes.
 static void predict(int channel){
  History& eye=eyes[channel];
- #ifdef LONDON_PLUS
  int tick=Live::simTick;float pixelScale=clamp(float(Quality::lines())/2160.f,.94f,1.28f);
- #else
- int tick=eye.tick+1;float pixelScale=1;
- #endif
  V delta=camera.eye-eye.eye;
  int step=tick-eye.tick;
  view.jumped=!eye.frame||step<0||step>12||dot(delta,delta)>45*45||dot(eye.dir,camera.dir)<.62f;
@@ -201,19 +188,13 @@ static void predict(int channel){
  view.nx=__builtin_sqrtf(1+view.tx*view.tx);view.ny=__builtin_sqrtf(1+view.ty*view.ty);
  view.altitude=clamp((camera.eye.y-14.f)/330.f,0.f,1.f);
  view.focal=clamp(.615f*pixelScale/camera.tanHalfY,.94f,1.6f)*(1+.10f*view.altitude);
- #ifdef LONDON_PLUS
  view.focal*=Quality::reach[Quality::picks.distance];
- #endif
  float day=1.f;
- #ifdef LONDON_PLUS
  day=Render::daylight;
- #endif
- float altitude=.162f+(streetView(camera.eye)?.395f:.58f)*clamp((day-.32f)/.68f,0,1)+.46f*(1-clamp(day/.32f,0,1));
+ float altitude=.162f+(.395f)*clamp((day-.32f)/.68f,0,1)+.46f*(1-clamp(day/.32f,0,1));
  view.shadowDrop={.684f/altitude,-1.f,-.434f/altitude};
  view.casterDistance=388.f+mn(760,view.altitude*760);
- #ifdef LONDON_PLUS
  view.casterDistance*=Quality::casters[Quality::picks.shadows];
- #endif
  view.prepareCount=0;
 }
 static inline bool frustum(V delta,float radius,float z){
@@ -311,7 +292,7 @@ static void seek(int from,int end){
  }
 }
 static void gather(){
- bool bell=streetView(camera.eye);
+
  bool underground=portalCull&&merseyMode&&!Live::numEdits&&camera.eye.y< -2.8f&&camera.eye.y> -7.4f&&
   ab(camera.eye.x+302.f)<9.8f&&ab(camera.eye.z-merseyOrigin.z-240)<2150;
  Sight::begin(view.channel);
@@ -350,7 +331,7 @@ static void gather(){
    const float r=tile.radius,closest=it.closest;const bool caster=it.caster;
    // Lamps within 30 m light the street whether they are in sight or not.
    if(it.veiled){
-    if(bell&&Stream06::enabled&&closest<=138.f)StreetPages::later(tile.key,closest);
+    if(Stream06::enabled&&closest<=138.f)StreetPages::later(tile.key,closest);
     if(it.casts)tasks[taskN++]={tile.key,-3,0,layer(closest),false,0};
     continue;
    }
@@ -373,7 +354,7 @@ static void gather(){
    Task& task=tasks[taskN++];task={tile.key,caster?-2:full?-1:0,0,band,false,0};
    // Always submit every near row. A fast vehicle can cross a page in
    // either direction with no missing frame while residency catches up.
-   if(bell&&Stream06::enabled&&closest<=138.f)StreetPages::want(taskN-1,closest);
+   if(Stream06::enabled&&closest<=138.f)StreetPages::want(taskN-1,closest);
   }
  }
  StreetPages::acquireAll();
@@ -384,9 +365,7 @@ static void gather(){
 static void selectRows(int from,int end){
  const float whole=view.focal*view.focal;
  float shut=glassShut;
- #ifdef LONDON_PLUS
  shut*=mn(1.f,Quality::reach[Quality::picks.distance]);
- #endif
  const float shut2=shut*shut;
  int channel=view.channel;B mask=B(1<<channel);
  for(int k=from;k<end;k++){
@@ -403,9 +382,7 @@ static void selectRows(int from,int end){
    int source=p.start+at;U entry=renderRows[source];int r=int(entry&RowMask);
    float threshold=reach2[rowRank[r]];if(threshold<lo)break;
    if(removed[r]||Doors::veiled(r))continue;
-   #ifdef LONDON_PLUS
-   if((r<detailRows&&Details::hidden[r])||Terrain::hide(r,camera.eye))continue;
-   #endif
+   if(Terrain::ignore(r))continue;
    const Box& b=boxes[r];
    if(entry&Indoors){V d=b.p-camera.eye;if(dot(d,d)>shut2&&!Phys::broken(int(b.group/100)))continue;}
    if(threshold<hi||!full||(b.flags&(512|8192))){
@@ -463,11 +440,9 @@ static void mergeTasks(int from,int end){
      for(int j=0;j<run.count&&merged;j++){
       int c=Merge06::constituent(run,renderRows,j);
       if(int(scratch[read+i+j])!=c||(boxes[c].rgb&0x03000000u))merged=false;
-      #ifdef LONDON_PLUS
-      else if(Details::rotated(c)||(c<detailRows&&Details::tapers[c])||
-              (c>=londonBase&&c<streetFirst&&londonBase&&HighStreet::taper(c)))merged=false;
-      else if(Details::Joinery06::roles&&c<Details::Joinery06::limit&&Details::Joinery06::roles[c])merged=false;
-      #endif
+      else if(
+              (c>=false))merged=false;
+      
      }
      if(merged){
       scratch[read+write++]=Merge06::markRun(runIdx);
@@ -552,17 +527,11 @@ void collect(Camera cam,int eye=0){
  Visibility06::prepare();
  RoomPower::update();
  camera=cam;
- #ifdef LONDON_PLUS
- Details::letters(cam);
- #endif
  submitted=overflowCount=0;
  Visibility06::resolve(eye);
  Phys::draw();
  Doors::draw(Live::simTick,[](int r){return Visibility06::StreetPages::table[pageOf(boxes[r].p)].seen==Visibility06::StreetPages::stamp;});
  if(drawLifts)drawLifts();
- #ifdef STREET_KIT
- if(!mapMode)Streets::draw();
- #endif
 }
 // Few sections hold a tree or a hedge, and none grows one: each is looked
 // through once for something that gets dressed, then left alone.

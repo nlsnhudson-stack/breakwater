@@ -21,7 +21,7 @@ static bool pylons(int);
 // The wing skin, hit samples, fire plume and release all use this transform.
 // The fuselage-mounted engines on the smaller jets stay on the body.
 static V podOffset(const State& a,int part){
- if(!streetMode||part<4||part>5||!pylons(a.model))return {};
+ if(part<4||part>5||!pylons(a.model))return {};
  return flexOffset(wingGuide(a.model),a.wings[part-4].bend,fleet[a.model].joint[part].pivot);
 }
 #include "flight_street.inc"

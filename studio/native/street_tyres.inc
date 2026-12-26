@@ -1,5 +1,5 @@
 // A private stochastic stream keeps steering and tyre slip from changing
-// impact variation or the existing London engine and environmental mix.
+// impact variation or the existing city engine and environmental mix.
 static int tyreBlocks;
 struct StreetDrive {
  struct Casing {

@@ -82,45 +82,17 @@ static bool startBridge(int j){
  return true;
 }
 #include "map_boats.inc"
-static int select(int kind){
- sync(simTick);int best=-1;float range=1.e9f;
- for(int j=0;j<total();j++){
-  auto& b=fleet.boats[j];if(type(j)!=kind||Hull::sunk(b.damage))continue;
-  if(thamesHere()&&!Thames::canPilot(j))continue;
-  float score=len(b.m.p-user.eye)+(b.damage.count?30000:0);
-  if(score<range){best=j;range=score;}
- }
- return best;
-}
-static void visit(int kind){
- if(replay||U(kind)>=9)return;
- if(!mapMode&&(!merseyMode||Flight::active()||user.mode==2))havenTravel();
- HavenLife::reset();
- int j=select(kind);
- if(j<0){notice("All lost    /    Reset city to restore the fleet");return;}
- board(j);
-}
 static bool wantsBoard(){
- if(active()||user.mode==2||Flight::active()||watching||(merseyMode&&HavenLife::rider.route))return false;
+ if(active()||user.mode==2||Flight::active()||watching)return false;
  if(afloat()&&Swim::current(0,user))return false;
  if(!pressed['V']&&!tap(32768))return false;
- if(Thames::onDeck()){
-  int j=Actors::riding-Actors::Passage::berth;sync(simTick);
-  if(Thames::canPilot(j))board(j);else notice("Helm unavailable");
-  return true;
- }
- if(serviceBusy())return false;
  // On foot a controller press belongs to the nearby car before a
  // distant ship. Keep the V shortcut for free-camera sightseeing.
  bool nearbyOnly=afloat()&&(tap(32768)||user.mode==1);
- if(nearbyOnly&&!streetMode&&londonCarInRange())return false;
  Camera c=getCamera();float d=nearbyOnly?4.65f:190.f;V n;
  ray(c.eye,c.dir,d,n);
  int j=trace(c.eye,c.dir,d,n);
- if(thamesHere()&&j<0){
-  int actor=Deck::nearest(user.eye,4.65f*4.65f);
-  j=actor>=0?actor-Actors::Passage::berth:Thames::alongside(user.eye);
- }else if(j<0){
+ if(j<0){
   float best=4.65f;
   for(int k=0;k<total();k++){
    auto& b=fleet.boats[k];if(Hull::sunk(b.damage))continue;
@@ -130,8 +102,7 @@ static bool wantsBoard(){
    if(len(delta)<best){best=len(delta);j=k;}
   }
  }
- if(j<0||station(j).y<Helm::waterline()-.17f||(thamesHere()&&!Thames::canPilot(j)))return false;
- if(thamesHere()&&afloat()&&j>=Thames::first&&user.mode==1)return false;
+ if(j<0||station(j).y<Helm::waterline()-.17f)return false;
  // Like getting into a car: straight to the wheel.
  if(mapMode){if(ShipGuest::driving(j)){if(!startBridge(j))notice("P2 is at the wheel");}else board(j);return true;}
  if(afloat()&&ocean(j)&&(tap(32768)||ShipGuest::driving(j))){
@@ -200,7 +171,6 @@ static bool controls(float dt){
   }
   seat.inside=!seat.inside;
  }
- if(thamesHere()&&j<Thames::first&&pressed['G']){Thames::walk(j);return true;}
  bool walkingBefore=seat.walk.deck!=0;
  bool next=type(j)>=6&&pressed['G'];
  float dx=dragX*.0036f*sensitivity+dt*(2.f*(!split)*(keys[39]-keys[37])+2.68f*axisPad(pad.rx));

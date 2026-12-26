@@ -1,4 +1,4 @@
-// Kingshaven and London vessels. Included within Actors after Passage and Model.
+// The hulls of ships and boats: panels, cuts and flooding. Included within Actors after Passage and Model.
 // The save contains cuts in the authored panel frame, never world-space mesh
 // data. Rendering, subsequent hits and ray casts use the same surviving boxes.
 namespace Hull {

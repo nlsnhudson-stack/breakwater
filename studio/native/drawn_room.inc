@@ -1,7 +1,7 @@
 // GLSL. What is behind a window that stands too far off for its real room to be
 // lit and shown: a room with depth, seen along the line of sight. It keeps its
 // place behind the wall as one walks past, unlike a painted pane.
-R"LONDON(
+R"GLSL(
 #ifdef ROOF_AT
 vec3 roomLight(float cell,float home){
  float c=hash(vec2(cell,41.7));
@@ -66,4 +66,4 @@ vec3 drawnRoom(float s,float up,float storey,vec3 d,vec2 size,float home,float n
  return mix(seen,mean,smoothstep(.08,.34,footprint));
 }
 #endif
-)LONDON"
+)GLSL"

@@ -37,7 +37,7 @@ static void exhaust06(){
  for(int i=0;i<jets06.n;i++){
   auto j=jets06[i];
   if(j.tick>frame){jets06[keep++]=j;continue;}
-  puff({j.p,j.power,0xab9c89,131072u|PuffVisualOnly|(streetMode?262144u:0u),j.velocity});
+  puff({j.p,j.power,0xab9c89,131072u|PuffVisualOnly|(262144u),j.velocity});
  }
  jets06.n=keep;
 }

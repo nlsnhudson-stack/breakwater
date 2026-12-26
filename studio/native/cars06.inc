@@ -26,7 +26,7 @@
 #pragma once
 namespace Cars06 {
 // A road actor owns one editable shell throughout its life. Kinds 12..19
-// stay reserved for London's waterways. The first 28 slots are the car
+// stay reserved for the old city's waterways. The first 28 slots are the car
 // picker, then independent vehicles on the city routes.
 enum MerseyModel {
  Hatch, Saloon, Estate, SUV, Pickup, Van, Minibus, Taxi, DoubleDeck, SingleDeck,

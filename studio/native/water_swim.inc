@@ -40,7 +40,7 @@ static bool region(V p){
  if(!M::enabled())return false;
  if(merseyMode){
   V q=p-merseyOrigin;
-  if(!M::Lines::navigable(q.x,q.z))return false;
+  if(!(ab(q.x)<M::Helm::seaWide&&q.z>M::Helm::seaNear&&q.z<M::Helm::seaFar))return false;
  }else if(!M::Helm::thames(p))return false;
  return true;
 }
@@ -159,7 +159,7 @@ static bool overboard(int j){
   V v={};bool occupied=false;
   contact(q,v,&occupied);
   if(occupied)continue;
-  alight();M::release();user.eye=q;user.mode=1;user.v=user.vy=0;user.grounded=false;
+  M::release();user.eye=q;user.mode=1;user.v=user.vy=0;user.grounded=false;
   bath[0]={};lastFallEye06[0]=q;fallMotion06[0]=M::velocity(b)*.47f;
   return true;
  }

@@ -23,11 +23,7 @@ static Pool<int> fixtures;
 struct ItemCheck {int first,due;};
 static Pool<ItemCheck> furniture;
 static int furnitureKey(int row){
- #ifdef LONDON_PLUS
  return HighStreet::furnitureKey(row);
- #else
- return 0;
- #endif
 }
 static void markFurniture(int key){
  for(int i=0;i<furniture.n;i++)if(furniture[i].first==key)return;
@@ -37,17 +33,12 @@ static void signal(Phase phase,V p,int m,float strength,V velocity={}){
  ++triggers[phase];auto& s=sounds[phase];
  if(strength>s.power)s={p,velocity,mn(1,strength),m};
 }
-#ifdef LONDON_PLUS
 static void clearFinish();
 static bool rawRubble,plainTransition;
 static int seamDust,seamSounds;
-#else
-static constexpr bool rawRubble=false;
-#endif
 namespace Hanging {static void touch(int owner);static void step();static void reset();static int waiting();}
 static void reset(){
  Hanging::reset();
- #ifdef LONDON_PLUS
  clearFinish();
  // Pair the same executable, map and input journal with and without
  // the two settling optimisations. Ignore the switch outside --test.
@@ -55,7 +46,6 @@ static void reset(){
  plainTransition=isTest&&opt("--plain-transition");
  seamDust=seamSounds=0;
  if(rawRubble)logline("RUBBLE TEST raw=1 cached_surfaces=0 trivial_support_skip=0");
- #endif
  active=false;
  for(int j=firstDue;j<=lastDue;j++)owners[j]={};
  firstDue=ownerCount;lastDue=-1;dueList.n=0;
@@ -404,7 +394,6 @@ static void split(int row,V p,V h,int slot){
  edited(row);removed[row]=anchored[row]>.000001f?2:1;
 }
 
-#ifdef LONDON_PLUS
 // A small, low discharge at the exposed bearing itself. The existing jets
 // follow the falling pieces higher up. Leave room for physical impacts.
 static void discharge(V p,V dir,float power){
@@ -440,7 +429,6 @@ static void partSeam(const Rigid& b){
  signal(Shearing,b.p,b.material,.56f);++seamSounds;
  discharge(b.p,fronts[b.group].lean*16.f,.39f);
 }
-#endif
 static bool inspect(int owner,Damage& a){
  ++a.checks;a.standing=a.broken=0;
  int start=ownerStart[owner],end=ownerStart[owner+1],top=0;
@@ -485,9 +473,7 @@ static bool inspect(int owner,Damage& a){
  }
  heaped();Hanging::touch(owner);
  if(wave<0)return false;
- #ifdef LONDON_PLUS
  if(owner>=70000)openSeam(a);
- #endif
  invalidate();return true;
 }
 // A lamp, bench or litter bin is supported through its feet, not by its
@@ -694,7 +680,7 @@ static int takeDown(int owner){
 // The repeatable scene uses the public cut path. No command releases a
 // building directly. Two intersecting breaches undercut a facade corner.
 static int trigger(int owner,V p){
- if(!streetMode||!building(owner))return 0;
+ if(!building(owner))return 0;
  float nearest=1.e8f;V corner{},center{};int n=0;
  for(int k=ownerStart[owner];k<ownerStart[owner+1];k++){
   const auto& b=boxes[ownerRows[k]];
@@ -716,7 +702,7 @@ static int trigger(int owner,V p){
 // their bays, and the result is decided by the normal inspection eight
 // fixed ticks later, even when several shopfronts are hit in one tick.
 template<class Hit>static int frontage(int owner,Hit cut){
- if(!streetMode||!building(owner))return 0;
+ if(!building(owner))return 0;
  float front=-1.e8f,left=1.e8f,right=-1.e8f;
  int begin=ownerStart[owner],end=ownerStart[owner+1],hits=0;
  for(int i=begin;i<end;i++){

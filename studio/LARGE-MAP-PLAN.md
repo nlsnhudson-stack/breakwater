@@ -1,9 +1,9 @@
 # The British map: where it stands
 
-The big map is built. It is made only from Studio masters, with the new
-weapons, vehicles, aircraft, ships and graphics in it. London, Kingshaven,
-Skipton and Bell Street are still there, get no new work, and are removed only
-when the owner says so.
+The big map is built and is the whole game. It is made only from Studio masters,
+with the new weapons, vehicles, aircraft, ships and graphics in it. London,
+Kingshaven and Skipton are kept on the branch `old/london-and-skipton`. Bell
+Street stays as Studio's test street.
 
 ## What is on it
 

@@ -2,10 +2,10 @@
 // split distance only on wings. The same per-part channel on a powerplant
 // records seconds since ignition, on the tail a bit mask of lost surfaces.
 // Keeping this in the airframe preserves seat transfers, snapshots and save
-// compatibility without allocating any data in the London flight path.
+// compatibility without allocating any data in the city flight path.
 namespace Systems {
 static float& burn(State& a,int engine){return a.spar[engine].station;}
-static U controls(const State& a){return streetMode?U(a.spar[1].station):0;}
+static U controls(const State& a){return U(a.spar[1].station);}
 static bool lost(const State& a,U joint){return (controls(a)&(1u<<joint))!=0;}
 static float power(const State& a,int k){
  if(a.piece[k].away)return 0;
@@ -81,7 +81,7 @@ static int closest(const State& a,int parent,V local,float margin){
  return hit;
 }
 static bool breakSurface(State& a,int parent,V local,float force){
- if(!streetMode||force<.16f)return false;
+ if(force<.16f)return false;
  int j=closest(a,parent,local,mn(.37f,.14f+force*.13f));
  if(j<0)return false;
  a.spar[1].station=float(controls(a)|(1u<<j));

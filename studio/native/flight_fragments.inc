@@ -407,14 +407,6 @@ static void simulate(Debris& b,int body,int seat,float dt,int slot=0){
  if(b.away==1&&support&&lies(b.p,q,slot)){b.v=b.omega={};b.away=2;b.quiet=laid;}
  // Use the actual contact point and relative approach speed. A sliding
  // or resting panel cannot simply disintegrate from its forward speed.
- if(!streetMode&&body&&b.away==1&&mx(h.incoming,hardest)>16){
-  float shock=mx(h.incoming,hardest);
-  if(body==1)Sections::tail(shock);
-  else{
-   V point=h.incoming>=hardest?h.local:b.pivot+q.inverse(strike-b.p);
-   Sections::panel(body,ab(point.x),shock);
-  }
- }
  if(isTest&&body&&b.away==1&&((a.impactTick&&(a.age-a.impactTick==410||a.age-a.impactTick==580)&&opt("--dives"))||
    (motor&&simTick>1500&&(simTick+1)%300==0&&opt("--diagnose")))){
   manifold.gather(shape,q,b.p,-1,motor||body>=6);

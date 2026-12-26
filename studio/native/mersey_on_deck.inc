@@ -48,10 +48,6 @@ static auto& stops=landings.rows;
 constexpr int count=int(sizeof(stops[0])/sizeof(Landing));
 static bool ocean(int vessel){return vessel>=Kit::first && vessel<Kit::first+int(sizeof(stops)/sizeof(stops[0]));}
 
-// Walking is continuous in panel space, standing along gravity. A deck number is a travel
-// bookmark, not a floor. Collect only nearby surviving panels, including
-// loose ends of split floors, for both lateral and vertical sweeps.
-static bool walkable(const Hull::Frame& f){return f.a*f.c>=.788011f /* 38 degrees */;}
 // drift is the velocity in the ship's frame, tall the height the space allows.
 struct Motion {V drift;bool grounded;V ground;float tall,coyote,want,hang;V jam;float ease;V pace;};
 static Motion motion[2];

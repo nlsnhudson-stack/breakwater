@@ -11,10 +11,8 @@ inline int pageOf(V p){return int(clamp(fl(p.z/32.f)+RZ/2,0,RZ-1))*RC+rc(p.x);}
 inline V ext(Box b){V h=b.s*.5f;float k=(int(b.flags)>>16)*(1.f/4096.f);if(k>=2)h.x+=ab(k-4)*h.z;else h.z+=ab(k)*h.x;return h;}
 namespace World {static float topAt(int row,float x,float z);static U pose(int row);constexpr U Unseen=0x40000000u,Untouched=0x20000000u;static float yawOf(U q);static float tiltOf(U q);static bool wet;}
 extern bool mapMode;
-// Ships, swimming and everything else on water: London's river, or a map with
-// water of its own. `thamesHere` is London's river alone.
-inline bool afloat(){return !streetMode||(mapMode&&World::wet);}
-inline bool thamesHere(){return !merseyMode&&!mapMode;}
+// Ships, swimming and everything else on water: a map with water of its own.
+inline bool afloat(){return mapMode&&World::wet;}
 // A sheet of land lies tilted on its hill. Its box is only roughly where it is.
 static bool onLand(int r,V p,V h){const float e=World::topAt(r,p.x,p.z);return p.y-h.y<=e+.0002f&&p.y+h.y>=e-mx(1.1f,boxes[r].s.y);}
 template<class F> void query(V p,V h,F fn){
@@ -34,9 +32,7 @@ template<class F> void query(V p,V h,F fn){
 }
 float floorY(V p,float down){
  float best=-1000;query({p.x,p.y-down*.5f,p.z},{.001f,.5f*down,.001f},[&](int i){
-  #ifdef LONDON_PLUS
   if(Terrain::ignore(i))return;
-  #endif
   const Box& b=boxes[i];float y=mapMode&&(b.flags&4096u)?World::topAt(i,p.x,p.z):b.p.y+.5f*b.s.y;if(y<=p.y+.0001f&&y>=p.y-down&&y>best)best=y;
  });return best;
 }
@@ -58,83 +54,41 @@ static int prefix(int* a,int n){
 int ownerCount;
 U cityHash;
 int sourceCount,streetFirst;
-// Rows below this have London's own roof shapes and signs.
-int detailRows=4143488;
-#ifdef LONDON_BOROUGHS
-constexpr int londonCapacity=8000000;
-int londonBase,londonRows,londonLots;
-B* londonBuried;
-U oldLondonHash,previousLondonHash;
-int londonOldEnd;
-namespace HighStreet {void appendLondon();}
-#include "london_trees.inc"
-#else
-constexpr int londonCapacity=0;
-#endif
-U streetHash,merseyHash,skiptonHash;
-int havenFirstRow,skiptonFirst;
+U streetHash;
+int streetEnd;  // one past the last street or map row
 // A save belongs to one map, exactly as it was drawn.
 static U worldHash;static char worldName[32];
-static U mapIdentity(){return mapMode?worldHash:merseyMode?merseyHash:skiptonMode?skiptonHash:streetMode?streetHash:cityHash;}
-static int districtAt(float z){return mapMode?1:z< -6000?3:z>6020?2:z>4900?1:0;}
-static int activeDistrict(){return merseyMode?2:skiptonMode?3:streetMode?1:0;}
+static U mapIdentity(){return mapMode?worldHash:streetHash;}
+// Studio keeps its open sea apart from its street.
+static int districtAt(float z){return !mapMode&&z>6020?2:1;}
+static int activeDistrict(){return merseyMode?2:1;}
 static inline U facadeInk(const Box&);
-namespace HighStreet {void repaint();U taper(int);int extra();void append(int,V);int countHaven();void addHaven(int);}
+namespace HighStreet {void repaint();U taper(int);int extra();void append(int,V);}
 namespace StreetField {int layout(Box*);}
-inline bool streetView(V eye){return streetMode&&(eye.z>4928.f||skiptonMode||mapMode);}
-#if defined(LONDON_PLUS) && __has_include("streets.inc")
-#define STREET_KIT 1
 namespace Streets {int extra();void append();void draw();}
 namespace ClutterHouses {int extra();void append();}
-#endif
 #include "doors.inc"
 #include "worldmap.inc"
 static void indexCity(double t),indexMap(double t);
 // Nothing but the map. A few unused rows first, so that row 0 means "none".
 static void loadMap(){
- double t=now();World::open();detailRows=0;
+ double t=now();World::open();
  constexpr int blank=64;const int rows=HighStreet::extra();
  static_assert(blank==World::blank);
- streetFirst=blank;nbox=havenFirstRow=skiptonFirst=blank+rows;
+ streetFirst=blank;nbox=streetEnd=blank+rows;
  HighStreet::append(streetFirst,streetOrigin);
  indexMap(t);
 }
+// Studio's own small world: Bell Street and its airfield, to look at one
+// building, vehicle or ship at a time. The game itself is always a map.
 void loadCity(){
  if(mapMode){loadMap();return;}
- double t=now();H file=openf("london.bin");if(!valid(file))fail("london.bin missing");
- U bytes=GetFileSize(file,nullptr);
- if(bytes<150000000||bytes%sizeof(Box)||bytes>380000000)fail("Invalid London data");
- sourceCount=nbox=int(bytes/sizeof(Box));
- #ifdef STREET_KIT
- nbox+=Streets::extra();
- #endif
- nbox+=ClutterHouses::extra();
- const int bellCount=HighStreet::extra(),apronCount=StreetField::layout(nullptr);
- const int havenCount=HighStreet::countHaven(),skipCount=117950148/sizeof(Box);
- boxes.plain=make<Box>(nbox+bellCount+apronCount+havenCount+skipCount+londonCapacity);if(!get(file,boxes.plain,bytes))fail("Read London");closef(file);
- #ifdef STREET_KIT
- Streets::append();
- #endif
- ClutterHouses::append();
- #ifdef LONDON_BOROUGHS
- HighStreet::appendLondon();
- LondonTrees::prepare();
- #endif
- streetFirst=nbox;nbox+=bellCount+apronCount;
+ double t=now();constexpr int blank=64;
+ const int rows=HighStreet::extra(),apron=StreetField::layout(nullptr);
+ streetFirst=blank;nbox=streetEnd=blank+rows+apron;
+ boxes.plain=make<Box>(nbox);for(int r=0;r<blank;r++){boxes.plain[r]={};boxes.plain[r].flags=16384;}
  HighStreet::append(streetFirst,streetOrigin);
- if(StreetField::layout(boxes+streetFirst+bellCount)!=apronCount)fail("airfield row count");
- havenFirstRow=nbox;nbox+=havenCount;HighStreet::addHaven(havenFirstRow);
- skiptonFirst=nbox;nbox+=skipCount;
- H sk=openf("skipton.bin");if(!valid(sk)||GetFileSize(sk,nullptr)!=skipCount*sizeof(Box)||!get(sk,boxes+skiptonFirst,skipCount*sizeof(Box)))fail("Skipton data");closef(sk);
- // Preserve the original assets, material bits and storeys. Allocate disjoint
- // owner numbers even for Skipton's landmarks, whose IDs overlap London.
- static U remap[70000];U last=170000;
- for(int r=skiptonFirst;r<nbox;r++){
-  Box& b=boxes.plain[r];b.p+=skiptonOrigin;U id=b.group/100;if(!id)continue;
-  if(id>=70000||last>=OWNER_MAX-1)fail("Skipton owner range");
-  if(!remap[id])remap[id]=++last;
-  b.group=remap[id]*100+b.group%100;
- }
+ if(StreetField::layout(boxes+streetFirst+rows)!=apron)fail("airfield row count");
  indexCity(t);
 }
 static void indexCity(double t){
@@ -142,22 +96,19 @@ static void indexCity(double t){
  ownerStart=make<int>(OWNER_MAX+1);gridStart=make<int>(GRID+1);pages=make<Page>(RP);
  int *temp=make<int>(GRID+1);
 
- merseyHash=skiptonHash=streetHash=cityHash=2166136261u;
+ streetHash=cityHash=2166136261u;
  for(int r=0;r<nbox;r++){
   const Box& b=boxes.plain[r];
   U id=b.group/100;
   if(id&&id<OWNER_MAX){ownerStart[id]++;if(ownerStart[id]==1)++ownerCount;}
-  U& digest=r<streetFirst?cityHash:r<havenFirstRow?streetHash:r<skiptonFirst?merseyHash:skiptonHash;
+  U& digest=r<streetFirst?cityHash:streetHash;
   // Finishes are looks only. Saves made before them still belong to this map.
   U kind=b.flags&255,ink=(kind==0||kind==6||kind==7)?b.rgb&0x0fffffffu:b.rgb;
   digest=(digest^b.group^b.flags^ink^U(int(b.p.x*10))) * 16777619u;
   if(r>=streetFirst){
-   if(!(b.s.x>0&&b.s.y>0&&b.s.z>0&&(mapMode||(r>=skiptonFirst?b.p.z< -6000:b.p.z>4992))&&id<OWNER_MAX))fail("invalid street row");
+   if(!(b.s.x>0&&b.s.y>0&&b.s.z>0&&(mapMode||b.p.z>4992)&&id<OWNER_MAX))fail("invalid street row");
    digest=(digest^U(int(b.p.z*100))^U(int(b.s.y*1000))) * 16777619u;
   }
-  #ifdef LONDON_BOROUGHS
-  if(r==LondonTrees::next)LondonTrees::publish(r);
-  #endif
   // Grass is expanded from Terrain::patches. Its source IDs stay intact.
   if(b.flags&16384)continue;
   Page& page=pages[pageOf(b.p)];
@@ -229,7 +180,7 @@ static void fill(int from,int end){for(int s=from;s<end;s++)members(s,true);}
 static void indexMap(double t){
  using namespace MapIndex;
  removed=make<B>(nbox);ownerStart=make<int>(OWNER_MAX+1);gridStart=make<int>(GRID+1);pages=make<Page>(RP);
- merseyHash=skiptonHash=streetHash=cityHash=2166136261u;
+ streetHash=cityHash=2166136261u;
  // Buildings and objects stand in the order of their numbers, so the rows of
  // each are found by counting.
  for(int i=0;i<Copies::n;i++)if(const auto& c=Copies::list[i];c.add){
@@ -279,11 +230,9 @@ void emit(Draw d){
  if(!inView(to,len(d.h),dot(to,to)))return;
  if(submitted<MAX_DRAW)visible[submitted++]=d;else ++overflowCount;
 }
-#ifdef LONDON_PLUS
 template<class F,class W>void nearStatics06(F fn,W wants);
 namespace Terrain {struct LeafRow;}static int leafRows06(Terrain::LeafRow* out,int room);
 #include "detail.inc"
-#endif
 #include "systems06.inc"
 #include "materials.inc"
 #include "layers06.inc"

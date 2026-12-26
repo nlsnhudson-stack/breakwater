@@ -18,7 +18,7 @@ struct Deck {
   if(i<0||height[i+nx*nz]<-999)return -1000;
   // A shed trailing edge can no longer carry a walker. Preserve support
   // wherever a fixed skin triangle is still present beneath the hinge.
-  if(streetMode&&support[i]&&support[i]!=255&&Systems::lost(a,support[i]-1))return -1000;
+  if(support[i]&&support[i]!=255&&Systems::lost(a,support[i]-1))return -1000;
   p.y=height[i+nx*nz];
   return bentWing(a,k,p).y;
  }

@@ -3,7 +3,7 @@
 namespace SightGpu {
 using namespace ::Sight;
 using namespace GPU;
-static const char sumCS[]=R"LONDON(
+static const char sumCS[]=R"GLSL(
 #version 430
 layout(local_size_x=8,local_size_y=8) in;
 layout(binding=2) uniform sampler2D depthPicture;
@@ -18,7 +18,7 @@ void main(){
  }
  furthest[2u*(at.y*across+at.x)]=least;furthest[2u*(at.y*across+at.x)+1u]=most;
 }
-)LONDON";
+)GLSL";
 struct Pending {U buffer;H fence;Grid view;int channel;U made;};
 static Pending ring[6];static int head,count;static U program06;static int uAcross,uDown,uWide,uHigh;static bool broken;
 static H (*fenceSync)(U,U);static U (*waitSync)(H,U,Q);static void (*deleteSync)(H);static void (*readBuffer)(U,size_t,size_t,void*);

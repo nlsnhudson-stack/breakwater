@@ -20,20 +20,17 @@ constexpr Crossing crossings[]={
  {first+1,1,1},{first,1,2}    // cargo and cruise at the river mouth
 };
 constexpr int count=sailing+int(sizeof(crossings)/sizeof(crossings[0]));
-static Actors::Helm::Motion scheduled(int j,int tick);
-static void publish();
 }
 namespace Marine {
-namespace Lines=HighStreet::Haven::Lines;
 namespace Kit=Actors::MarineKit;
 namespace Helm=Actors::Helm;
 namespace Hull=Actors::Hull;
 #include "mersey_on_deck.inc"
-constexpr int count=Lines::boats+4;
+constexpr int count=4; // one of each drawn ship, out at sea
 constexpr int capacity=count>Thames::count?count:Thames::count;
 static_assert(capacity<=80,"marine hit IDs must precede car IDs");
 static bool enabled(){return merseyMode||afloat();}
-static int total(){return mapMode?int(World::water.ships):merseyMode?count:Thames::count;}
+static int total(){return mapMode?int(World::water.ships):merseyMode?count:0;}
 static const char* names[17]={"Open launch","Motor cruiser","River clipper","Tour boat","Harbour tug","Freight barge","Cruise liner","Cargo ship","Fishing trawler"};
 static int vessel(int j){
  // A Studio map names the sort of ship. Take a different hull of that sort
@@ -44,13 +41,7 @@ static int vessel(int j){
   if(kind<6){int n=0;for(int k=0;k<Thames::first;k++)n+=Actors::Passage::boats[k].type==kind;if(!n)fail("Map ship kind");int want=j%n;for(int k=0;k<Thames::first;k++)if(Actors::Passage::boats[k].type==kind&&!want--){v=k;break;}}
   known[j]=(signed char)(v+1);return v;
  }
- if(!merseyMode){
-  if(j<Thames::first)return j;
-  if(j<Thames::sailing)return Thames::quay[j-Thames::first].vessel;
-  static_assert(Kit::oceanCount>=4,"London crossings require the classic liner");
-  return Thames::crossings[j-Thames::sailing].vessel;
- }
- return (j==21||j==24)?Kit::first+2:j<Lines::boats?Lines::vessel(j):Kit::first+(j>=Lines::boats+2);
+ return Kit::first+j;
 }
 static int type(int j){return Kit::craft(vessel(j)).type;}
 struct Boat {
@@ -110,7 +101,7 @@ static bool relevant(){
  return false;
 }
 static void release(){OnDeck::motion[0]={};fleet.seat={};throttle=rudder=0;brake=false;}
-// London and Kingshaven use different lane IDs. Store the inactive
+// city and harbour use different lane IDs. Store the inactive
 // fleet while travelling so no wreck or driver crosses a map boundary.
 static Fleet inactive;
 static bool inHaven;
@@ -121,7 +112,7 @@ static void region(bool haven){
 }
 static void reset(){
  release();
- // The non-marine maps borrow London's storage without owning it.
+ // The non-marine maps borrow the old city's storage without owning it.
  if(enabled())fleet={};
  stamp=-1;Hull::clear();memset(sleepState,0,sizeof sleepState);
  for(int j=0;j<capacity;j++)late[j]=held[j]=0;
@@ -142,22 +133,13 @@ static Helm::Motion sailing(int j,int tick){
 }
 static Helm::Motion scheduled(int j,int tick){
  if(mapMode)return sailing(j,tick);
- if(!merseyMode)return Thames::scheduled(j,tick);
- float t=tick/60.f;
- if(j<Lines::boats){
-  auto a=Lines::ship(j,t);
-  return {a.p+merseyOrigin,a.dir,Lines::shipSpeed(j)};
- }
- // Separate offshore lanes. Arc lengths include the semicircular turns.
- int k=j-Lines::boats;
- constexpr float r=208,leg=3600,half=leg+Lines::pi*r;
- float speed=k<2?9.7f:6.55f;
- float s=Lines::phase(speed*t+((k&1)?half:0)+(k<2?3270.f:330.f),half*2);
- float sign=1;if(s>=half){s-=half;sign=-1;}
- float a=(s-leg)/r;
- V p=s<leg?V{s-leg*.5f,0,-r}:V{leg*.5f+r*sinf(a),0,-r*cosf(a)};
- V f=s<leg?V{1,0,0}:V{cosf(a),0,sinf(a)};
- return {merseyOrigin+V{k<2?-2250.f:2250.f,-1.19f+.036f*sinf(t*.92f+j),4730}+p*sign,f*sign,speed};
+ // Studio's sea: long ovals, each ship on a lane of its own.
+ constexpr float r=208,leg=3600,half=leg+3.141592654f*r,speeds[]={9.7f,6.55f,6.55f,9.7f};
+ const float t=tick/60.f,speed=speeds[j];float s=Actors::wrap(speed*t+(j&1?half:0)+(j<2?3270.f:330.f),half*2),sign=1;
+ if(s>=half){s-=half;sign=-1;}
+ const float a=(s-leg)/r;
+ const V p=s<leg?V{s-leg*.5f,0,-r}:V{leg*.5f+r*sinf(a),0,-r*cosf(a)},f=s<leg?V{1,0,0}:V{cosf(a),0,sinf(a)};
+ return {merseyOrigin+V{j<2?-2250.f:2250.f,-1.19f+.036f*sinf(t*.92f+j),4730}+p*sign,f*sign,speed};
 }
 static void giveWay(){
  for(int j=0;j<total();j++){
@@ -199,14 +181,13 @@ static void draw(){
  Hull::Flotsam::draw();Hull::Wreckage::draw();
  // Passage craft use the actor density loop. Keep the big ships visible
  // across the full offshore run, including the approach from the quays.
- for(int j=!thamesHere()||camera.eye.y<Helm::waterline()?0:Thames::first;j<total();j++){
+ for(int j=0;j<total();j++){
   auto& b=fleet.boats[j];
   if(Hull::sunk(b.damage)){
    if(!wreck(j)||camera.eye.y>Helm::waterline()+.5f||dot(b.m.p-camera.eye,b.m.p-camera.eye)>280*280)continue;
    Hull::draw(b.damage,vessel(j),model(b),dot(b.m.p-camera.eye,b.m.p-camera.eye),0,true,&b.cabins);
    continue;
   }
-  if(thamesHere()&&j<Thames::first)continue;
   V p=b.m.p;float d=dot(p-camera.eye,p-camera.eye);
   float range=mapMode?(OnDeck::ocean(vessel(j))?4400.f:1500.f):!merseyMode&&j>=Thames::sailing?4400.f:3100.f;
   if(d>range*range||!inView(p-camera.eye,reach(j)+6,d))continue;
@@ -588,7 +569,6 @@ static void advance(){
   if(b.damage.count){Hull::Wreckage::take(b.damage,vessel(j),model(b),b.m.speed);if(Hull::Wreckage::count)Hull::Wreckage::over(b.damage,vessel(j),model(b),dt);}
   if(Hull::Flotsam::count&&!Hull::sunk(b.damage))Hull::Flotsam::wake(model(b),vessel(j),b.m.speed,dt);
  }
- if(thamesHere())Thames::publish();
  ShipGuest::advance();
  if(active()){
   int j=pilot();auto& b=fleet.boats[j];
@@ -601,11 +581,10 @@ static void advance(){
 }
 static void board(int j){
  sync(simTick);if(U(j)>=U(total())||Hull::sunk(fleet.boats[j].damage))return;
- alight();release();watching=false;third06[0]=false;
+ release();watching=false;third06[0]=false;
  fleet.seat.driver=j+1;fleet.seat.pitch=-.072f;fleet.boats[j].freeHull=1;
  follow();if(mapMode){notice("W / S   Throttle      A / D   Steer      C   View      F   Walk about");return;}
- notice(thamesHere()&&j<Thames::first?"Thames   /   WASD helm   G deck   C view   V leave":
-  type(j)>=6?"WASD   Helm     G   Explore decks     C   View     V   Leave":"WASD   Helm     Space   Brake     C   View     V   Leave");
+ notice(type(j)>=6?"WASD   Helm     G   Explore decks     C   View     V   Leave":"WASD   Helm     Space   Brake     C   View     V   Leave");
 }
 static void depart(bool freeView){
  int j=pilot();auto& b=fleet.boats[j];
@@ -658,7 +637,7 @@ static Camera view(){
 namespace Marine {
 // Optional BWC8 extension. Static ship models are never serialised.
 constexpr U signature=0x314e5641;
-// Only the active district's slots go on disk. Kingshaven's original
+// Only the active district's slots go on disk. The harbour's original
 // records retain their size even when Thames needs a larger live array.
 static U bytes(){return U(sizeof(Seat)+sizeof(Boat)*total());}
 static bool write(H f){
@@ -675,7 +654,7 @@ static bool read(H f,const char* path){
  // Older Thames snapshots end at the last route actor or the last quay.
  // The remaining slots start clean and follow the restored clock.
  U slots=header[2];
- bool legacy=thamesHere()&&(slots==Thames::first||slots==Thames::sailing);
+ bool legacy=false;
  if(slots!=U(total())&&!legacy)return false;
  // Four-hold snapshots predate both the crack history and middle pair.
  constexpr U extra=9*sizeof(float);
@@ -737,7 +716,7 @@ static bool read(H f,const char* path){
   for(float q:b.cabins.fill)if(!(q>=0&&q<=2))return false;
   if(U(b.freeHull)>1||U(b.delay)>20||!Hull::valid(b.damage,v))return false;
   if(!b.freeHull&&(s.driver==j+1||b.damage.count||Hull::sunk(b.damage)))return false;
-  // Original London saves can contain already disabled traffic below
+  // Original city saves can contain already disabled traffic below
   // the waterline. Scheduled actors come from Transit06 during restore.
   if((b.freeHull||merseyMode)&&!Helm::valid(b.m,v))return false;
   if(s.driver==j+1&&Hull::sunk(b.damage)&&(!s.walk.deck||!b.damage.count||merseyMode))return false;
@@ -747,7 +726,6 @@ static bool read(H f,const char* path){
 static void restore(){
  if(!enabled())return;
  OnDeck::motion[0]={};Hull::clear();fleet=checkpoint;stamp=-1;sync(simTick);
- if(thamesHere())Thames::publish();
  follow();
 }
 // The big ships, which have decks and a bridge to walk to.
@@ -776,7 +754,6 @@ template<int N>struct TapeTrack {
    else if(fleet.boats[j].freeHull)fleet.boats[j]={};
   }
   stamp=-1;sync(simTick);
-  if(thamesHere())Thames::publish();
  }
 };
 }

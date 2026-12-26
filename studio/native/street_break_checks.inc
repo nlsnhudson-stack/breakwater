@@ -26,7 +26,7 @@ static void streetBreakChecks(){
   replayStart(true,true);check(replay,"Bell Street save read");
   for(int i=0;i<=duration+1&&replay;i++)advance(1);
   logline("BELL RESTORE street=%d commands=%d tick=%d parts=%d before=%08x after=%08x",
-   int(streetMode),commands,duration,parts,before,stateHash());
+   int(true),commands,duration,parts,before,stateHash());
   check(!replay&&commands==numEdits&&duration==simTick&&before==stateHash()&&parts==Phys::parts.n,
     "Bell Street physical save replay");
  };
@@ -34,7 +34,7 @@ static void streetBreakChecks(){
  // Audit the unbroken graph first, then cut the four legs of one stool
  // independently. The nearby stools must stay attached throughout.
  int itemCount=0,looseBeforeHit=0,stool=-1,other=-1;
- for(int row=streetFirst;row<(opt("--studio-local")?havenFirstRow:nbox);row++){
+ for(int row=streetFirst;row<(opt("--studio-local")?streetEnd:nbox);row++){
   int key=HighStreet::furnitureKey(row);if(!key)continue;
   const auto& b=boxes[row];
   check(!(b.flags&256),"furniture has no bearing role");
@@ -104,8 +104,8 @@ static void streetBreakChecks(){
  check(Phys::StreetBreak::report(63000),"player partial collapse");
  restore();
  // Travel preserves the physical world. The same journal must reproduce
- // that world when the saved camera is at a London destination too.
- spot(3);advance(8);restore();
+ // that world when the saved camera is at a city destination too.
+ visitStreet();advance(8);restore();
  visitStreet();advance(386);
  check(Phys::sleeping>0&&Phys::StreetBreak::settles>0,"street settled rubble");
  restore();
@@ -118,7 +118,7 @@ static void streetBreakChecks(){
  check(edits[0].id==63000&&result.waves&&result.highest>=2&&result.largest<2.13f,"T uses real bearing cut");
  restore();
  fresh();pressed['5']=true;inputSample06(1.f/60);consume();advance(75);
- check(streetMode&&numEdits>6&&user.mode==0,"Bell Street 5 control");
+ check(numEdits>6&&user.mode==0,"Bell Street 5 control");
  for(int i=0;i<3;++i)check(Phys::StreetBreak::report(63000+i),"street input row");
  restore();
  logline("BELL INPUT PASS fixture trim pulse T disk replay travel 5");

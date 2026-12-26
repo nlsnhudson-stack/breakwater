@@ -16,8 +16,8 @@ static bool clean(){
  Menu::paint();
  for(int i=0;i<Menu::count;i++){
   int id=Menu::list[i].id;auto& b=Menu::list[i];
-  if(id==Menu::SANTA||id==Menu::FLYBY||id==Menu::TRAFFIC||id==Menu::SHIP_LIST||id==Menu::CATALOGUE||id==Menu::VISIT||id==Menu::START_HAVEN||id==Menu::CHOOSE_LONDON||
-     id==Menu::WINTERBOURNE||id==Menu::FIELD||(id>=Menu::YORK&&id<Menu::MAP_CAR)||(id>=Menu::PLACE&&id<Menu::YORK)||(id>=Menu::WEAPON+Arsenal::kinds&&id<Menu::FLY)||(id>=Menu::START&&id<Menu::WEAPON)){logline("MAPMENU OLD id=%d page=%d",id,Menu::page);return false;}
+  if(id==Menu::SANTA||id==Menu::FLYBY||id==Menu::TRAFFIC||
+     id==Menu::WINTERBOURNE||id==Menu::FIELD||(id>=Menu::FLY+Flight::count&&id<Menu::MAP_CAR)||(id>=Menu::WEAPON+Arsenal::kinds&&id<Menu::FLY)||(id>=Menu::START&&id<Menu::WEAPON)){logline("MAPMENU OLD id=%d page=%d",id,Menu::page);return false;}
   if(b.x<0||b.y<0||b.x+b.w>Menu::widthUI+1||b.y+b.h>Menu::heightUI+1){logline("MAPMENU OUTSIDE id=%d page=%d at %d/%d",id,Menu::page,b.x,b.y);return false;}
   for(int j=0;j<i;j++){auto& o=Menu::list[j];if(b.x<o.x+o.w&&o.x<b.x+b.w&&b.y<o.y+o.h&&o.y<b.y+b.h){logline("MAPMENU OVERLAP %d %d page=%d",id,o.id,Menu::page);return false;}}
  }

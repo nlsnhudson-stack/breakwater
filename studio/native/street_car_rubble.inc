@@ -35,7 +35,7 @@ static float streetPlough(const Command& cmd,bool* pushed,float& damage,V& point
  bool chipped=cmd.mode>=2&&(gone||Coach::Street::cutAway(type));
  bool parked=speed<.012f||dot(dir,dir)<.5f;
  // The first Bell journal stores mode 1. Keep its exact response when
- // loading, even across a return to London. New sweeps record whether
+ // loading, even across a return to city. New sweeps record whether
  // the engine is pulling in the direction of travel in the command.
  // The command, rather than the current menu setting, selects the extra
  // tractive effort. It is never active on a stationary or coasting sweep.

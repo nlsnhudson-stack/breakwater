@@ -1,6 +1,6 @@
 // How vehicles ride on a Studio map: softer springs, take-offs and landings,
 // slides that hold on the throttle, and a launch that suits the weight.
-// Bell Street, Haven and London never come here.
+// Bell Street, Haven and city never come here.
 namespace Ride {
 // roll is how firmly leaning settles: about 1 comes back without rocking.
 struct Feel {float spring,damp,lean,leanCap,dive,diveCap,launch,fade,drift,roll;};

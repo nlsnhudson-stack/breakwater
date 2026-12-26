@@ -180,66 +180,6 @@ static void ribs(const State& a,float seam,int fore,int aft){
   strut(f(centre+V{-.92f*r,-.29f*r,0}),f(centre+V{.92f*r,-.29f*r,0}),.044f*r,0x495364);
  }
 }
-static void tornEdges(const State& a){
- const auto& m=fleet[a.model];
- if(!nearby(a.p,108+length(a.model))&&
-    !(a.snapped&&nearby(a.piece[1].p,108+length(a.model))))return;
- for(int j=0;j<a.tears;j++){
-  const auto& h=a.hole[j];
-  for(int side=-1;side<=1;side+=2){
-   float z=h.p.z+side*h.h.z;
-   if(ab(z)>.49f*length(a.model))continue;
-   Frame f(a,shellOwner(a,z));
-   V c=section(m,z);float r=c.z;
-   // The opening is clipped against the original model coordinates.
-   // Deform only the surviving endpoints, as in the aircraft vertex pass.
-   for(int i=0;i<12;i++){
-    float t=i*.52359878f;
-    V radial={cosf(t),sinf(t),0};
-    V edge=V{c.x,c.y,z}+radial*r;
-    if(ab(edge.x-h.p.x)>h.h.x||ab(edge.y-h.p.y)>h.h.y)continue;
-    V p=f(deformed(a,edge));if(!nearby(p,108))break;
-    U key=U(43*j+7*i+side);
-    V dz={0,0,side*mn(.28f*r,.48f*h.h.z)};
-    V start=edge+dz*.42f;
-    V end=edge-dz*(.2f+1.24f*Phys::noise(key))+radial*((.31f*Phys::noise(key+1)-.085f)*r);
-    strut(f(deformed(a,start)),f(deformed(a,end)),(.026f+.033f*Phys::noise(key+2))*r,
-          i%3?(edge.y<-.44f*r?0x1d3658u:0xc0c6cdu):0x545761u);
-   }
-  }
-  // Along each longitudinal opening, find where the clipping planes
-  // intersect the tapered shell. Curl a few painted edges outwards while
-  // leaving a clear view of the cabin and the intact upper skin.
-  if(j>=4)continue;
-  for(int i=0;i<6;i++){
-   U key=U(73*j+31*i+a.model);
-   float z=h.p.z+h.h.z*((i+.17f+.66f*Phys::noise(key))*.3333333f-1);
-   if(ab(z)>.48f*length(a.model))continue;
-   Frame f(a,shellOwner(a,z));
-   V c=section(m,z);float r=c.z;c.z=z;
-   if(!nearby(f(deformed(a,c)),95))continue;
-   for(int n=0;n<8;n++){
-    int mode=(n+int(key))%8;
-    V normal=(mode&1)?V{1,0,0}:V{0,1,0};
-    V tangent={normal.y,normal.x,0};
-    float side=mode&2?-1.f:1.f;
-    float d=dot(h.p-c,normal)+side*dot(h.h,normal);
-    if(ab(d)>.975f*r)continue;
-    V radial=normal*d+tangent*((mode&4?-1.f:1.f)*__builtin_sqrtf(r*r-d*d));
-    V edge=c+radial;
-    if(ab(dot(edge-h.p,tangent))>=dot(h.h,tangent)-.03f)continue;
-    V along=norm(normal-radial*(d/(r*r)))*side;
-    V base=edge+along*(.093f*r);
-    if(cutOut(a,{base,0,0}))continue;
-    V tip=edge-along*(r*(.09f+.24f*Phys::noise(key+1)))+
-          radial*(.071f+.16f*Phys::noise(key+2))+V{0,0,r*(.19f*Phys::noise(key+3)-.1f)};
-    U rgb=i%3==1?0x858789u:edge.y<-.36f*r?0x25364du:0xc6c9c8u;
-    strut(f(deformed(a,base)),f(deformed(a,tip)),(.031f+.041f*Phys::noise(key+4))*r,rgb);
-    break;
-   }
-  }
- }
-}
 // Thin chips are visual only. Derive their colour from the fleet's belly
 // and upper skin finishes. The broad face catches sunlight briefly as
 // it tumbles, rather than glowing continuously in either camera.
@@ -410,7 +350,6 @@ void wreckDetail(const State& a){
   if(bay.away)CrashFX::ribs(a,bay.hi,aftBay,1);
  }
  if(a.tears&&mapMode)CabinRush::draw(a);
- if(a.tears&&!streetMode)CrashFX::tornEdges(a);
  if(!a.impactTick){CrashFX::airFragments(a);return;}
  int tick=a.age-a.impactTick;
  float power=CrashFX::severity(a);

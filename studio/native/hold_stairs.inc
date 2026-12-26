@@ -14,9 +14,6 @@ static float stairWidth(int vessel,int cell){
  if(vessel==MarineKit::first+1)return cell==0||cell==2?1.12f:.80f;
  return 1.36f;
 }
-static V stairTop(int vessel,int cell){
- return stairHatch(vessel,cell)+V{2.85f,0,0};
-}
 constexpr float stairGoing=.28f;
 static int stairTreads(int vessel){return vessel==MarineKit::first+1?33:38;}
 static V stairBase(int vessel,int cell){

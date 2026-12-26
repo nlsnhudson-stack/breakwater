@@ -240,7 +240,7 @@ export function png(name,to){
  }
  const buf=PNG.sync.write(p);fs.writeFileSync(to,buf);return buf
 }
-export const suites=['input','input --studio-local','rooms','lights','doors','motors','collapse','heavy','fire','sound','stream','crush','impacts','bench','bench --walk-only','bench --load-only']
+export const suites=['input','input --studio-local','rooms','lights','motors','collapse','heavy','fire','sound','stream','crush','impacts','bench','bench --walk-only','bench --load-only']
 export function exportAsset(doc){
  const {doc:d,table}=renderCopy(doc)
  const f='projects/'+slug(d.name)+(d.slot==null?'.bwpack':'.dat')

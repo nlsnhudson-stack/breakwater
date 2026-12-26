@@ -528,13 +528,11 @@ static void send(Kind kind,V point,float strength,V v={},int material=0){
  if(relevance(next,previousEar)>low)*weakest=next;
 }
 static void listen(Camera cam){
- if(streetMode||Phys::StreetBreak::active){
-  constexpr Kind stages[]={BearingCrack,BeamShear,FallRush,RubbleTail};
-  for(int k=0;k<Phys::StreetBreak::PhaseCount;k++){
-   auto& s=Phys::StreetBreak::sounds[k];
-   if(streetMode&&s.power)send(stages[k],s.p,s.power,s.v,s.material);
-   s={};
-  }
+ constexpr Kind stages[]={BearingCrack,BeamShear,FallRush,RubbleTail};
+ for(int k=0;k<Phys::StreetBreak::PhaseCount;k++){
+  auto& s=Phys::StreetBreak::sounds[k];
+  if(s.power)send(stages[k],s.p,s.power,s.v,s.material);
+  s={};
  }
  if(frontsSeen>Phys::fronts.n)frontsSeen=0;
  for(;frontsSeen<Phys::fronts.n;frontsSeen++){
@@ -611,7 +609,6 @@ void airImpact(V point,float strength,V velocity,int surface=0){
 // panel split. The snapshot queue coalesces simultaneous bumper contacts.
 void parkedFlash(V p){cue(Burst,p,1.f);}
 void streetCarImpact(V at,float normalMS,float slideMS,U flags,float effectiveMass){
- if(!streetMode)return;
  float n=clamp(ab(normalMS),0.f,95.f),s=clamp(ab(slideMS),0.f,95.f);
  if(n<.58f&&s<2.3f)return;
  float mass=clamp(effectiveMass,.48f,8.f);
@@ -754,8 +751,8 @@ static U measure(const char* label,int16_t* samples,int count){
  float rms=__builtin_sqrtf(float(sum/(count*2)));
  logline("AUDIO %s frames=%d rate=%d peak=%d RMS=%.1f stereoDelta=%.1f hash=%08x bursts=%d cars=%d aircraft=%d tears=%d scrapes=%d collapses=%d flybys=%d glass=%d bends=%d settle=%d fire=%d",label,count,RATE,peak,rms,__builtin_sqrtf(float(diff/count)),hash,accepted[Burst],accepted[CarCrash],accepted[PlaneCrash],accepted[Tear],accepted[Scrape],accepted[Collapse],accepted[Flyby],accepted[Tinkle],accepted[Bend],accepted[Settle],accepted[Fire]);
  if(accepted[HullImpact]||accepted[HullSplit])logline("MARINE AUDIO hits=%d splits=%d",accepted[HullImpact],accepted[HullSplit]);
- if(streetMode)logline("STREET AUDIO bearing=%d shear=%d air=%d gravel=%d",accepted[BearingCrack],accepted[BeamShear],accepted[FallRush],accepted[RubbleTail]);
- if(streetMode)logline("STREET MOTOR hits=%d scrapes=%d glass=%d duplicates=%d bumpers=%d hulls=%d folds=%d metal=%d masonry=%d tyreBlocks=%d",
+ logline("STREET AUDIO bearing=%d shear=%d air=%d gravel=%d",accepted[BearingCrack],accepted[BeamShear],accepted[FallRush],accepted[RubbleTail]);
+ logline("STREET MOTOR hits=%d scrapes=%d glass=%d duplicates=%d bumpers=%d hulls=%d folds=%d metal=%d masonry=%d tyreBlocks=%d",
  accepted[StreetContact],StreetImpact::acceptedSlides,StreetImpact::acceptedGlass,StreetImpact::suppressed,
  Rubble::started[Rubble::Fender],Rubble::started[Rubble::Chassis],Rubble::started[Rubble::Pleat],
  Rubble::started[Rubble::Rail],Rubble::started[Rubble::Kerb],tyreBlocks);
@@ -776,7 +773,7 @@ void reelTick(Camera cam,Puff* events,int count){
  update(cam,events,count,Phys::moving,0,1.f/60);
  offlineBlock(RATE/60);
 }
-bool endReel(const char* path="London-soundtrack.wav"){
+bool endReel(const char* path="soundtrack.wav"){
  using namespace Mixer;
  if(!offline)return false;
  int fade=at>480?480:at;
@@ -787,7 +784,7 @@ bool endReel(const char* path="London-soundtrack.wav"){
 // Isolated demonstration. Compare against the same motor, street, tear and
 // bend with the opening silenced. The residue tests the actual stereo mixer,
 // including queue publication and the limiter, without opening a sound device.
-bool windCheck06(const char* path="London-wind-check.wav"){
+bool windCheck06(const char* path="wind-check.wav"){
  using namespace Mixer;
  if(worker||offline)return false;
  constexpr int blocks=560,framesPerTake=blocks*N;
@@ -861,15 +858,13 @@ bool capture(){
    if(j==336){send(PlaneCrash,{9,6,-12},1);contact({8,5,-10},4,.85f);}
    if(j==362||j==398)send(Tear,{6,5,-8},.81f);
    if(j==466)send(Collapse,{0,5,-23},1);
-   if(streetMode){
-    if(j==716)streetCarImpact({-3,1,-5},17.f,3,65540u,1.37f);
-    if(j==817)marineHit({2,1,-6},.82f,82);
-    if(j==949)marineHit({-7,0,-12},1,14500,true);
-    if(j==443)send(BearingCrack,{0,2,-15},.75f,{},3);
-    if(j==466)send(BeamShear,{0,6,-15},.95f,{},6);
-    if(j==523)send(FallRush,{-1,6,-12},.72f,{0,-8,1},3);
-    if(j==665)send(RubbleTail,{1,1,-14},.6f,{},3);
-   }
+   if(j==716)streetCarImpact({-3,1,-5},17.f,3,65540u,1.37f);
+   if(j==817)marineHit({2,1,-6},.82f,82);
+   if(j==949)marineHit({-7,0,-12},1,14500,true);
+   if(j==443)send(BearingCrack,{0,2,-15},.75f,{},3);
+   if(j==466)send(BeamShear,{0,6,-15},.95f,{},6);
+   if(j==523)send(FallRush,{-1,6,-12},.72f,{0,-8,1},3);
+   if(j==665)send(RubbleTail,{1,1,-14},.6f,{},3);
    if(j>=487&&j<685&&j%13==0){
     int k=(j/13)%5;
     contact({float(5*k-10),4,-16},U(k==2?5:k==1?3:0),.54f+.08f*k);
@@ -881,10 +876,10 @@ bool capture(){
   offline=false;
   U hash=measure(take?"repeat":"demo",samples,framesPerTake);
   if(!hash||(take&&hash!=prior))ok=false;
-  for(int i=0;i<(streetMode?GunShot:BearingCrack);i++)if(!accepted[i])ok=false;
+  for(int i=0;i<(GunShot);i++)if(!accepted[i])ok=false;
   prior=hash;
  }
- if(ok)ok=writeWave("London-sound-check.wav",samples,framesPerTake);
+ if(ok)ok=writeWave("sound-check.wav",samples,framesPerTake);
  logline("AUDIO offline identical=%d doubleRenderMs=%.2f playback=0",ok,1000*(now()-t));
  dealloc(samples);return ok;
 }

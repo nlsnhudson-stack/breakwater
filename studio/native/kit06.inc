@@ -1,4 +1,4 @@
-// London souvenirs, gloves and sleeves. Local art coordinates are centimetres,
+// city souvenirs, gloves and sleeves. Local art coordinates are centimetres,
 // +Z towards the wearer, matching the original kit_art and arcade_art props.
 // The game owns selection, timing and actions. Drawing never advances state.
 namespace KitMesh {

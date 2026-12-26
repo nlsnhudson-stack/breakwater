@@ -64,7 +64,7 @@ static void trim(){
   auto& p=pages[k];
   bool near=false;
   for(int j=0;j<=int(Live::split);j++)if(eyes[j].frame&&len(eyes[j].eye-p.center)<p.radius+220.f)near=true;
-  if(streetMode&&Stream06::enabled&&near)continue;
+  if(Stream06::enabled&&near)continue;
   dealloc(c.ids);dealloc(c.stream);dealloc(c.leaves);dealloc(c.special);if(dropBuffer)dropBuffer(c.buffer);
   bytes-=sizeof(Leaf)*c.leafCapacity;c={};++evictions;bytes-=(sizeof(U)+sizeof(Draw))*p.n;held[i--]=held[--heldN];
  }

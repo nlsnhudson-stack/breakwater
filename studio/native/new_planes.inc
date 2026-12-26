@@ -5,7 +5,6 @@ static bool fitted[count]={true,true,true,true,true,true,true,true};
 static bool single[count];
 static float ownSeam[count];
 static const char* kindText[count];
-static bool ownFleet;
 struct Traits {
  char title[24],kind[24],blurb[96];
  float span,length,speed,mass,response,taper,cabinEnd,entry,wingR,root,rake,tyre,cabin[6];
@@ -22,7 +21,7 @@ int inService(int i){
 }
 int nextOffered(int i,int step){do i=(i+count+step)%count;while(!offered(i));return i;}
 const char* kind(int i,const char* old){return kindText[i]?kindText[i]:old;}
-const char* blurb(int i){return ownFleet?traits[i].blurb:"";}
+const char* blurb(int i){return traits[i].blurb;}
 static void adoptDoor(int i,const Traits& t);
 static void adopt(int i,const Traits& t){
  names[i]=t.title;kindText[i]=t.kind;spans[i]=t.span;lengths[i]=t.length;speeds[i]=t.speed;

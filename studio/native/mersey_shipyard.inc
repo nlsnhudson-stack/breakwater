@@ -1,4 +1,4 @@
-// Kingshaven's offshore vessels share the exact panel and local-axis
+// The harbour's offshore vessels share the exact panel and local-axis
 // convention of Passage. Positive X is forward and Z is starboard.
 // Deck heights are the top of the floor. Each ship room is built in 3D.
 namespace MarineKit {

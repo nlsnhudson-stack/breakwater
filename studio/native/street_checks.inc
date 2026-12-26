@@ -10,14 +10,14 @@ static void check(bool ok,const char* reason){if(!ok)fail(reason);}
 static void start(){
  if(split)toggleSplit();
  Menu::open(Menu::HOME);Menu::act(Menu::BELL);
- check(streetMode&&user.mode==1&&user.grounded&&!Menu::page,"Bell Street spawn");
- check(streetView(user.eye)&&len(user.eye-local({-20,1.692f,2.9f}))<.2f,"Bell Street entrance");
+ check(user.mode==1&&user.grounded&&!Menu::page,"Bell Street spawn");
+ check(len(user.eye-local({-20,1.692f,2.9f}))<.2f,"Bell Street entrance");
  check(GpuCull06::ready,"compute culling unavailable");
  Merge06::enabled=!opt("--unmerged");GpuCull06::enabled=!opt("--direct");
  Render::GPU::dustLookup=!opt("--math-noise");
  Stream06::enabled=!opt("--uncached");Render::StreetStream::enabled=!opt("--reupload");
  logline("BELL READY first=%d rows=%d hash=%08x player=%.2f/%.2f/%.2f particles=HIGH events=%d history=%d merge=%d compute=%d stream=%d persistent=%d",
-  streetFirst,havenFirstRow-streetFirst,streetHash,user.eye.x,user.eye.y,user.eye.z,MAX_EVENTS,Render::GPU::CAP,
+  streetFirst,streetEnd-streetFirst,streetHash,user.eye.x,user.eye.y,user.eye.z,MAX_EVENTS,Render::GPU::CAP,
   Merge06::enabled,GpuCull06::enabled,Stream06::enabled,Render::StreetStream::enabled);
  tick();Phys::blend=1;
 }
@@ -43,7 +43,7 @@ static void guestPose(float t){
  guest={p,atan2f(d.x,-d.z),atan2f(d.y,len({d.x,0,d.z})),0,0,1,true};Actors::guest=p;
 }
 static void gallery(){
- spot(3);Menu::open(Menu::HOME);Menu::renderMenu();capture("bell-menu.tga");SwapBuffers(dc);
+ visitStreet();Menu::open(Menu::HOME);Menu::renderMenu();capture("bell-menu.tga");SwapBuffers(dc);
  start();
  frame(getCamera(),"spawn");
  for(int dusk=0;dusk<2;dusk++){
@@ -68,9 +68,7 @@ static void gallery(){
  Menu::act(Menu::WINTERBOURNE);check(user.grounded,"residential entry");
  Menu::act(Menu::FIELD);check(user.grounded,"airfield entry");frame(getCamera(),"airfield");
  Menu::act(Menu::BELL);
- Menu::start=4;Menu::act(Menu::GO);check(!streetMode&&!streetView(user.eye)&&user.eye.z<400.f,"London return");
- Menu::act(Menu::BELL);check(streetMode&&user.grounded,"street return");
- logline("BELL MENU PASS entry travel split London reentry");
+ logline("BELL MENU PASS entry travel split reentry");
 }
 static void motors(){
  start();bool ok=streetVehicleChecks();
@@ -234,24 +232,13 @@ static ProcStats stats(){
  return {sys+app,m.resident};
 }
 static void benchmark(){
- bool haven=opt("--haven-bench")!=nullptr;
- bool london=opt("--borough-bench")!=nullptr;
- start();if(london){Menu::place(10);tick();eventCount=0;}
- if(haven){havenTravel();tick();eventCount=0;logline("HAVEN BENCH high=1 actors=%d",Actors::streetCars);}
+ start();
  trace=make<Measure>(100000);
  const double duration=clamp(float(option("--seconds=",5)),2,12);
  const char* stages[]={"day","dusk","split","homes","indoor","car","jet","collapse","fire","plough","crash","reverse","fun",
   "homes-outside","home-inside","retail","metro","airport","docks","seafront","bridge","forest","aerial","central","office","castle","mews","market","farm","cathedral","seaside-dusk","port-dusk","airport-dusk","dunley","langsett","crofts","village","exchange","freight","shopping"};
- bool districts=haven&&opt("--districts");
- bool corner=haven&&opt("--corner");
- auto localShop=HighStreet::Haven::sample[18];
- auto localPlan=HighStreet::MerseyKit::plot(18,localShop.owner,true);
- auto front=localShop.f.sub(0,0,localPlan.setback());float radius=localPlan.half();
- if(corner)stages[7]="corner";
  Visibility06::portalCull=!opt("--plain-tunnel");
- for(int part=districts?13:0;part<(districts?int(sizeof(stages)/sizeof(*stages)):13);++part){
-  if(districts&&opt("--metro-only")&&part!=16)continue;
-  if((haven||london)&&!districts&&part>2&&part!=7)continue;
+ for(int part=0;part<13;++part){
   bool backing=part==11;
   bool ram=part==10||part==12;
   if(opt("--reverse-only")&&!backing)continue;
@@ -259,9 +246,9 @@ static void benchmark(){
   funCarMode=part==12;
   if((opt("--load-only")&&part!=7)||(opt("--walk-only")&&part))continue;
   if(split!=(part==2))toggleSplit();
-  Menu::act(part==1||(part>=30&&part<=32)?Menu::SUNSET:Menu::DAY);
-  if(part>=5&&!districts){
-   numEdits=0;replay=false;clearWorld();user.mode=0;if(london)spot(3);else if(haven)havenTravel();else visitStreet(part==6?2:0);
+  Menu::act(part==1?Menu::SUNSET:Menu::DAY);
+  if(part>=5){
+   numEdits=0;replay=false;clearWorld();user.mode=0;visitStreet(part==6?2:0);
    if(ram){
     streetSelectCar(0);user.eye=local({-6.28f,1.132f,1.34f});user.yaw=0;user.v=38;
    }
@@ -290,51 +277,6 @@ static void benchmark(){
    tick();eventCount=0;
   }
   auto position=[&](float t){
-   if(london){
-    if(part==7)return look({543+18*t,58,1470},{546,19,1340});
-    return look({175-14*t,1.96f,302},{166-5*t,2.28f,286});
-   }
-   if(districts){
-    using namespace HighStreet::Haven;
-    auto path=[&](V a,V b,V delta){V u=merseyOrigin+delta*t;return look(u+a,u+b);};
-    if(part==14||part==15||part==24){
-     int n=part==14?3:part==15?14:26;
-     auto a=sample[n];float z=HighStreet::MerseyKit::plot(n,a.owner,true).setback();
-     return look(a.f.at(.3f*t,1.71f,z+.81f+2*t),a.f.at(.38f,1.39f,z+7));
-    }
-    switch(part){
-    case 13:return path({-1004,2.1f,723},{-1020,3.2f,710},{-15,0,0});
-    case 16:return path({-305.55f,-4.88f,42},{-300,-5,54},{0,0,5});
-    case 17:case 32:return path({-2740,39,-2777},{-2640,4,-2855},{65,-23,0});
-    case 18:case 31:return path({-857,20,3405},{-785,6,3461},{30,0,0});
-    case 19:case 30:return path({715,2,3447},{655,2.38f,3436},{-14,0,0});
-    case 20:return path({-65,5,23},{15,9,0},{21,1,1});
-    case 21:return look(forestSpot+V{5-3*t,3.4f,5},forestSpot+V{-4,5,-6});
-    case 22:return path({-484,128,530},{300,26,-150},{104,-13,-100});
-    case 23:return path({-786,2.1f,414},{-780,4,366},{0,0,-8});
-    case 25:return path({3528,96,-3182},{3520,90,-3275},{-9,-3,-28});
-    case 26:return path({-383,26,106},{-310,7,21},{63,-12,0});
-    case 27:return path({-492,2.1f,173},{-494,1.78f,217},{0,0,18});
-    case 28:return path({2672,4,317},{2651,5,297},{-14,0,0});
-    case 33:return path({1765,136,-3082},{1620,4,-3460},{-83,-34,-119});
-    case 34:return path({-3342,130,-3836},{-3144,3,-4095},{112,-33,-72});
-    case 35:return path({-4572,74,-3723},{-4506,5,-3892},{92,-18,-63});
-    case 36:return path({3947,49,2005},{3873,3,1933},{-25,-21,-30});
-    case 37:return path({-143,69,134},{346,19,-164},{23,-13,-41});
-    case 38:return path({-504,134,3268},{-833,5,3420},{-292,-65,-26});
-    case 39:return path({-546,45,413},{-541,7,174},{22,-13,-70});
-    default:return path({292,3,-231},{300,17,-198},{12,0,-6});
-    }
-   }
-   if(haven){
-    if(split){guest={merseyOrigin+V{-343+12*t,1.8f,-241.7f},1.93f,.06f,0,0,1,true};Actors::guest=guest.eye;}
-    if(part==7&&corner){
-     auto view=look(front.at(-radius-4.18f,3.718f,-11.424f),front.at(-.846f,3.52f,1.321f));
-     view.tanHalfY=.548f;return view;
-    }
-    if(part==7)return look(merseyOrigin+V{-380,4,8},merseyOrigin+V{-372,3.8f,-12});
-    float x=-383+19*t;return look(merseyOrigin+V{x,1.76f,.51f},merseyOrigin+V{x+15,2.77f,-9.13f+2.3f*sinf(t*5.65f)});
-   }
    if(split)guestPose(t);
    if(part==3)return view({1.04f,1.85f,-10.4f-19*t},{-5.6f,3.1f,-28.8f-19*t});
    if(part==4)return view({-16.84f+3*t,1.72f,-9.84f},{-13,1.45f,-15.7f});
@@ -354,15 +296,6 @@ static void benchmark(){
    float x=-21+16.7f*t;
    return view({x,1.73f+.024f*sinf(41*t),.12f},{x+13,2.78f,-5.7f+3.2f*sinf(t*5.65f)});
   };
-  if(london){
-   user.eye=position(0).eye;user.mode=0;
-   if(split){guest={{-158,49,316},-.59f,-.17f,0,0,0,false};Actors::guest=guest.eye;}
-   frame(position(0),part==0?"london-walk":part==1?"london-dusk":part==2?"london-split":"london-towers");
-  }
-  if(districts){user.eye=position(0).eye;user.mode=0;
-   for(int j=0;j<=10;j++){Camera pose=position(.1f*j);if(overlap(pose.eye,{.048f,.048f,.048f}))logline("HAVEN BLOCKED stage=%s step=%d",stages[part],j);}
-   if(part==16&&opt("--metro-only"))simTick=180;
-  }
   float startZ=user.eye.z;
   // Allocate targets, prime shader variants, then start the timed walk.
   for(int j=0;j<24;j++){render(position(0),true,0,0);SwapBuffers(dc);}
@@ -378,11 +311,7 @@ static void benchmark(){
    if(f-base>=8)drainQuery(f-8);
    double before=now(),clock=before-begin;
    if(part==7&&f==base){
-    if(corner){
-     auto f=front;float r=radius;
-     execute({simTick,0,f.at(-r+.728f,1.347f,.563f),f.at(.12f,.3f,8)-f.o,1.94f,.7f,0},true);
-     execute({simTick,0,f.at(-r+.187f,1.421f,2.932f),f.at(7,.08f,0)-f.o,1.62f,.64f,0},true);
-    }else if(london)scenario(5);else if(haven)havenStress();else stress();
+    stress();
    }
    int due=int(clock*60)+baseTick+1,steps=0,contacts=0;
    while(simTick<due&&steps<12){
@@ -401,7 +330,7 @@ static void benchmark(){
    Phys::blend=clamp(float(clock*60+baseTick-simTick+1),0,1);
    Camera cam=position(float(clock/duration));pointCamera(cam,false);
    double t1=now();
-   collect(cam);Terrain::draw();Details::draw();Furniture::draw();ClutterHouses::draw();Actors::draw();carDraw();
+   collect(cam);Terrain::draw();Details::draw();Actors::draw();carDraw();
    check(!overflowCount,"street overflow");
    double t2=now();
    startQ(0x88bf,timeQueries[f%8]);
@@ -461,10 +390,7 @@ static void benchmark(){
    logline("BELL TIMED CRASH cuts=%d engine=%.3f moving=%d",a.cuts,a.engine,moving);
    check(a.cuts>0&&moving>50,"timed car fracture");
   }
-  if(districts&&part==16&&opt("--metro-only")){int previous=simTick;simTick=180;frame(position(.5f),Visibility06::portalCull?"tube-culled":"tube-untrimmed");simTick=previous;}
-  if(haven&&part==7){check(moving>100,"haven bearing collapse");frame(position(1),corner?"corner-settled":"settled");}
-  if(london&&part==7){check(moving>100,"London tower collapse");frame(position(1),"london-collapse");}
-  if(!london&&!haven&&part==7)for(int i=0;i<3;++i)check(Phys::StreetBreak::report(63000+i),"benchmark partial collapse");
+  if(part==7)for(int i=0;i<3;++i)check(Phys::StreetBreak::report(63000+i),"benchmark partial collapse");
   if(part==5||part==6)frame(position(1),part==5?"drive":"departure");
   if(part==5)logline("BELL RUN car_x=%.3f speed=%.3f",user.eye.x,user.v);
   if(part==6){

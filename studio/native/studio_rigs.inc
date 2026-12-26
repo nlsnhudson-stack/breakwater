@@ -23,7 +23,7 @@ struct AirCopy {
  void begin(int slot){
   using namespace Render::GPU;
   auto& m=Flight::fleet[slot];auto& kit=Flight::AirFit::meshes[slot];
-  if(!body&&Flight::ownFleet){
+  if(!body){
    body=make<AirVertex>(m.spec.vertices);
    BindBuffer(ARRAY,m.vertex);GetBufferSubData(ARRAY,0,32*m.spec.vertices,body);
   }
@@ -39,10 +39,8 @@ struct AirCopy {
  }
  void update(int slot,U row,U n,B* src){
   using namespace Render::GPU;
-  if(!Flight::ownFleet)Flight::AirFit::finishes(Flight::fleet[slot],src,n);
   auto v=(AirVertex*)src;
   for(U j=0;j<n;j++){
-   if(!Flight::ownFleet)v[j].tag|=body[row+j].tag&0x01000000u;
    body[row+j]=v[j];
   }
   BufferSubData(ARRAY,row*32,n*32,src);
@@ -148,7 +146,7 @@ static void isolated(Camera c,const Request& cmd){
    Actors::Model hull={stage,{1,0,0},{0,0,1},0};
    Actors::Hull::draw(intact,Kit::first+slot-8,hull,0,0);
   }else{
-   Flight::AirportMesh::submit=false;Flight::pending=-1;Flight::queueBody();
+   Flight::drawAll=false;Flight::pending=-1;Flight::queueBody();
    Render::aircraftHook=aircraft;
   }
  }

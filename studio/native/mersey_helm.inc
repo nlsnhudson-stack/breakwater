@@ -1,4 +1,4 @@
-// Kingshaven and Thames boats. Coordinates follow Actors::Model, +X forward,
+// harbour and Thames boats. Coordinates follow Actors::Model, +X forward,
 // +Z starboard. Keep all momentum here so a tape restore resumes the turn.
 namespace Helm {
 struct Motion {V p,dir;float speed,sway,yaw,phase;};
@@ -25,6 +25,7 @@ static float waterline(){return merseyMode?merseyOrigin.y+waterY:-4.f;}
 // it the same sea plane continues, well clear of neighbouring maps.
 constexpr float west=-5960,mouth=6280,north=-320,south=800;
 constexpr float east=10800,offshore=2400;
+constexpr float seaWide=5280,seaNear=3480,seaFar=5350; // Studio's sea, from its own origin
 static bool thames(V p){
  if(mapMode)return World::depthAt(p)>0;
  return p.x>west&&p.x<east&&((p.z>north&&p.z<south)||(p.x>mouth&&ab(p.z)<offshore));
@@ -34,9 +35,7 @@ static float top(int vessel){return hulls[MarineKit::craft(vessel).type].ahead;}
 static bool valid(const Motion& m,int vessel){
  // Disk records can precede restoration of their own world edits.
  V at=m.p-merseyOrigin;
- namespace Lines=HighStreet::Haven::Lines;
- bool bounds=merseyMode?U(vessel)<MarineKit::first+3&&ab(at.x)<Lines::westEast&&
-   at.z> -Lines::northLimit&&at.z<Lines::southLimit:U(vessel)<MarineKit::first+MarineKit::oceanCount&&thames(m.p);
+ bool bounds=merseyMode?U(vessel)<MarineKit::first+3&&ab(at.x)<seaWide&&at.z>seaNear&&at.z<seaFar:U(vessel)<MarineKit::first+MarineKit::oceanCount&&thames(m.p);
  return bounds&&ab(m.p.y-waterline())<.08f&&
    ab(m.dir.y)<.001f&&ab(dot(m.dir,m.dir)-1)<.002f&&ab(m.speed)<=45&&ab(m.sway)<=20&&
    ab(m.yaw)<=3&&m.phase>=0&&m.phase<tau;
@@ -137,32 +136,13 @@ static bool blocked(V p,V f,int vessel,Contact& hit,V travel={},Plates plates={}
   }
  });
  if(hit.depth>0)return true;
- if(thamesHere()){
-  // The query above covers both banks, pilings and the underside of
-  // each bridge. At the open map edges test the entire rotated hull.
-  auto edge=[&](V n,float depth){
-   if(depth<0)return false;
-   auto arm=[](float d,float size){return d>0?-size:d<0?size:0.f;};
-   hit={n,{arm(dot(n,f),l),.16f,arm(dot(n,r),w)},depth};
-   return true;
-  };
-  if(edge({1,0,0},west+extent.x-p.x)||edge({-1,0,0},p.x+extent.x-east)||
-     edge({0,0,1},extent.z-p.z-offshore)||edge({0,0,-1},p.z+extent.z-offshore))return true;
-  // At a corner of the channel, resolve along the shallower face.
-  // Keep the entire envelope in bounds even when approaching from sea.
-  float x=mouth+extent.x-p.x;
-  float a=north+extent.z-p.z,b=p.z+extent.z-south;
-  if(x<0||mx(a,b)<0)return false;
-  if(x<mx(a,b))return edge({1,0,0},x);
-  return a>b?edge({0,0,1},a):edge({0,0,-1},b);
- }
  // Water is a map-local mask. Sample the perimeter, including both ends
  // of the longest hull, even where a destructible quay has been removed.
  // Damage swells the box around what is left. Measured by that, a ship with
  // its bow on the bank would stand inside the bank for good.
  if(mapMode&&plates.leaves){l=mn(l,MarineKit::length[type]);w=mn(w,MarineKit::beam[type]);}
  const float draught=mapMode?hulls[type].draft+.3f:0;
- auto navigable=[&](float x,float z){return mapMode?World::depthAt({merseyOrigin.x+x,0,merseyOrigin.z+z})>draught:HighStreet::Haven::Lines::navigable(x,z);};
+ auto navigable=[&](float x,float z){return mapMode?World::depthAt({merseyOrigin.x+x,0,merseyOrigin.z+z})>draught:ab(x)<seaWide&&z>seaNear&&z<seaFar;};
  auto dry=[&](float x,float z){
   V q=at+f*x+r*z;
   if(navigable(q.x,q.z))return false;

@@ -79,15 +79,8 @@ struct Pass {
   if(!Actors::kitDimensions(mesh))return false;
   auto& damage=driver?wheelState.panel:Actors::dents[id];
   auto pose=driver?Road::drivePose(foot,user.yaw):Road::parkedPose(foot,a.dir,mesh,damage.missing);
-#ifdef LONDON_BOROUGHS
-  if(!streetMode&&!driver){
-   auto ride=Actors::LondonTraffic::ride(Actors::seeds[id],a,damage);
-   pose.pitch=ride.pitch;pose.lean=ride.lean;pose.heave=ride.lift();
-   for(int w=0;w<4;w++)pose.wheel[w]=ride.support.offset[w];
-  }
-#endif
   V v=driver?pose.b.x*user.v+pose.b.z*wheelState.tyres.lateral:
-      streetMode?Road::parkedVelocity(a):londonVelocity(a);
+      Road::parkedVelocity(a);
   // Coasting cars and the driver have already advanced. Route traffic
   // advances after Flight::step, so its sweep starts at the current pose.
   V drift=v*AP::dt;
@@ -95,9 +88,8 @@ struct Pass {
   int type=Coach::streetType(mesh);
   Contact h={};
   {
-   CarCuts::LondonShell owner(type,driver&&!streetMode);
    Coach::Street::Cells::prepare(type);
-   auto& shell=driver||streetMode?Coach::Street::live(type):Coach::shells[type];
+   auto& shell=Coach::Street::live(type);
    // Every core tries some of the car's panels. The first touch of all counts,
    // chosen in the same order whoever found it.
    struct Cell {V p,h;int zone;};static Cell all[4096];static int allN;allN=0;
@@ -118,7 +110,7 @@ struct Pass {
   if(!h.found)return false;
   V at=h.point+offset-drift*h.t;
   V local=pose.b.back(at-foot);local.y-=pose.rise(local,h.group);
-  float mass=Road::mass(mesh)*(driver&&streetMode&&funCarMode?Road::funMass:1.f);
+  float mass=Road::mass(mesh)*(driver&&funCarMode?Road::funMass:1.f);
   V change=respond(h,mass);
   float severity=mn(h.incoming*1.25f,len(change)*1.65f);
   change.y=0;V after=limit(v+change,46.f);
@@ -129,15 +121,14 @@ struct Pass {
    if(numEdits<maxEdits()-7&&(severity>1.4f||!damage.count))
     execute({simTick,-100-id,local,-h.normal,clamp(.32f*severity,.1f,10),0,2},true);
    auto& target=Actors::states[id];
-   if(streetMode)Road::bump(target,after,dot(cross(at-foot,change),{0,-1,0})*.08f);
-   else londonCoast(target,after);
+   Road::bump(target,after,dot(cross(at-foot,change),{0,-1,0})*.08f);
    if(severity>3)Audio::streetCarImpact(at,severity,len(change),4u,mass);
   }
   return true;
  }
  bool ship(int j){
   auto& b=M::fleet.boats[j];auto& d=b.damage;
-  if(M::Hull::sunk(d)||(thamesHere()&&j<Thames::first&&Actors::states[Actors::Passage::berth+j].hidden))return false;
+  if(M::Hull::sunk(d))return false;
   int v=M::vessel(j),kind=M::type(j);
   float boundsRadius=M::Kit::length[kind]+M::Kit::height[kind]+M::Kit::beam[kind]+3;
   if(M::Hull::parted(d))boundsRadius+=boundsRadius+15;
@@ -202,7 +193,7 @@ static void step(const V* previous,const Attitude* pose){
   Pass pass={a,previous[i],pose[i],AP::envelope(a,previous[i])};
   bool hit=false;
   if(user.mode==2&&!active())hit=pass.car(-1);
-  int end=streetMode?Actors::endCars():Actors::Passage::berth;
+  int end=Actors::endCars();
   // What stands still beside something lying still has already touched it.
   const bool rests=mapMode&&naps[i].ticks>=20;
   // A wreck that has lost its speed feels for what stands still every other step,

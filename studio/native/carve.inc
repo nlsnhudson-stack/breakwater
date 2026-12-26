@@ -550,14 +550,10 @@ static bool immune(int row){
  // so small low props stay carvable as before.
  if(Layers06::enabled&&Layers06::classifyLayer(a)==Layers06::LayerPermanent)return true;
  if(a.flags&(4096|16384))return true;
- #ifdef LONDON_PLUS
  if(Terrain::ignore(row))return true;
- #endif
- #ifdef STREET_KIT
  // Small kerbs and paint strips must follow the same crater as the slab
  // beneath them. Never release a duplicate body for a height-field row.
  if(Terrain::paved06(a))return true;
- #endif
  return !a.group&&a.p.y-.5f*a.s.y<.4f&&(a.s.x*a.s.z>6.f||(a.flags&255)==1);
 }
 static void gather(int row,const Impact& a){

@@ -184,8 +184,8 @@ void flyby(){
  }else{
   if(merseyMode){
    a.yaw=a.bank=a.pitch=0;a.v=local.velocity;
-   Elves::live={};notice("Kingshaven    /    Keep an eye out");
-  }else{a.p={0,260,1740};notice("London    /    Keep an eye out");}
+   Elves::live={};notice("Keep an eye out");
+  }else{a.p={0,260,1740};notice("Keep an eye out");}
  }
  Flight::storeAir(0,a);if(first)Flight::book.start[0]=Flight::book.approach[0];
  user.eye=a.p;user.yaw=a.yaw;

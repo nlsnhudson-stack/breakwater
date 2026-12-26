@@ -1,5 +1,4 @@
-// Make the new game: a folder that runs by itself, with none of the old towns
-// in it. Run it again after changing the map, a vehicle or the engine.
+// Make the game: a folder that runs by itself. Run it again after changing the map, a vehicle or the engine.
 //   node tools/make-game.mjs ["Map name"]
 // Saved games stay in the folder. A save belongs to the exact map it was made
 // on, so a changed map starts afresh.
@@ -21,11 +20,13 @@ process.chdir(path.join(path.dirname(fileURLToPath(import.meta.url)),'..'))
 const from='native/run',to='game',names=listMaps(),name=process.argv[2]??(names.includes('First crossroads')?'First crossroads':names[0])
 if(!names.includes(name))throw Error('No map called '+name+'. There is: '+names.join(', '))
 const engine=path.join(from,'StudioFleet06.exe')
-// Shared shapes and textures. London, Kingshaven and Skipton are not here.
-const data=['actors.bin','coach.bin','life.bin','streets.bin','terrain.bin','weather.bin']
+// Shapes of boats and of the street's vehicles, and what is on screens.
+const data=['boats.bin','coach.bin','screens.bin']
 const fonts=fs.readdirSync(path.join(from,'fonts')).map(f=>'fonts/'+f)
-for(const f of ['StudioFleet06.exe',...data])if(!fs.existsSync(path.join(from,f)))throw Error('Missing '+path.join(from,f))
+for(const f of ['StudioFleet06.exe',...data])if(!fs.existsSync(path.join(from,f)))throw Error('Missing '+path.join(from,f)+'. Run native/build.ps1 first.')
 fs.mkdirSync(path.join(to,'fonts'),{recursive:true})
+// What earlier versions kept here and the game no longer opens.
+for(const f of ['actors.bin','life.bin','planes.bin','streets.bin','terrain.bin','weather.bin','London.log'])fs.rmSync(path.join(to,f),{force:true})
 let bytes=0
 const put=(source,target)=>{
  const a=fs.statSync(source),old=fs.existsSync(target)?fs.statSync(target):null;bytes+=a.size

@@ -35,17 +35,15 @@ bool writeState(H f){
 }
 // A plane saved before the fleet was redrawn has other seats and other wings.
 static void modernise(State& a){
- if(!ownFleet||!a.exists||U(a.model)>=U(count))return;
+ if(!a.exists||U(a.model)>=U(count))return;
  bool swapped=!offered(a.model);a.model=inService(a.model);
  for(int i=0;i<a.looseCount&&i<10;i++)if(a.fittings[i].item>=chairs[a.model].n)a.looseCount=i;
  if(swapped){a.looseCount=a.tears=0;for(auto& k:a.spar)k.reach=span(a.model)*.5f;for(auto& w:a.walkers)w={};}
 }
 static bool validateAir(const State& a){
- if(streetMode){
-  float mask=a.spar[1].station;
-  if(!(mask>=0&&mask<=65535&&mask==float(U(mask))))return false;
-  for(int k=4;k<=5;k++)if(!(a.spar[k].station>=0&&a.spar[k].station<=14))return false;
- }
+ float mask=a.spar[1].station;
+ if(!(mask>=0&&mask<=65535&&mask==float(U(mask))))return false;
+ for(int k=4;k<=5;k++)if(!(a.spar[k].station>=0&&a.spar[k].station<=14))return false;
  if(U(a.model)>=count||U(a.exists)>1||U(a.pilot)>2u*U(a.exists)||!(len(a.p)<17000&&len(a.v)<780&&ab(a.pitch)<2&&ab(a.yaw)<1e6f&&ab(a.bank)<8&&ab(a.gear)<=1&&ab(a.throttle)<=1))return false;
  if(U(a.livery)>1||U(a.door)>1||!(a.swing>=0&&a.swing<=1))return false;
  for(auto& w:a.wings)if(!(len(w.bend)<100&&len(w.rate)<1000&&len(w.set)<100&&len(w.scar)<200&&w.depth>=0&&w.depth<=1))return false;
@@ -96,7 +94,7 @@ bool readState(H f,bool legacy){
   for(auto& a:savedBook.retired)if(!legacyPlane07(f,a,legacy))return false;
   if(!get(f,&savedBook.count,sizeof(FlightBook)-__builtin_offsetof(FlightBook,count)))return false;
  }else if(!get(f,&snapshot,sizeof snapshot)||!get(f,&savedSecond,sizeof savedSecond)||!get(f,&Airline::saved,sizeof Airline::saved)||!get(f,&savedContacts,sizeof savedContacts)||!get(f,&savedBook,sizeof savedBook))return false;
- if(ownFleet){modernise(snapshot);modernise(savedSecond);for(auto& a:Airline::saved.jets)modernise(a);for(int i=0;i<mn(int(retained),savedBook.count);i++)modernise(savedBook.retired[i]);}
+ modernise(snapshot);modernise(savedSecond);for(auto& a:Airline::saved.jets)modernise(a);for(int i=0;i<mn(int(retained),savedBook.count);i++)modernise(savedBook.retired[i]);
  if(U(savedBook.count)>retained||U(savedBook.parked)>1)return false;
  if(savedBook.parked&&(!(len(savedBook.car.eye)<16000&&ab(savedBook.car.yaw)<1e6f)||U(savedBook.carState.choice)>=Road::choiceCount()||!motorValid(savedBook.carState.panel)))return false;
  for(int i=0;i<2;i++)if(!originValid(savedBook.start[i])||!originValid(savedBook.approach[i])||(savedBook.approach[i].valid&&savedBook.approach[i].mode>=4))return false;
@@ -151,10 +149,9 @@ a.livery=(&slot==&second);
   book.retired[book.count++]=slot;
   for(int j=0;j<index;j++)book.hold[j][index]=0;
  }
- if(!who){alight();watching=false;}
+ if(!who){watching=false;}
  if(!who){
   keepPassenger();
-  if(!streetMode&&!book.parked&&user.mode==2)londonParkCar();
  }else{ShipGuest::reset();passengerCar=false;book.parked=0;}
  slot=a;
  if(!target)storeAir(who,slot);
@@ -189,7 +186,7 @@ static bool take(int who,int best){
  if(plane.exists)book.retired[best]=plane;else{book.retired[best]=book.retired[book.count-1];--book.count;}
  for(int j=0;j<capacity06;j++)for(int k=planes;k<capacity06;k++)book.hold[j][k]=0;
  for(int j=0;j<planes;j++)contacts.cooldown[0][j]=0;
- alight();watching=passengerCar=false;plane=kept;plane.livery=0;return true;
+ watching=passengerCar=false;plane=kept;plane.livery=0;return true;
 }
 #include "plane_board.inc"
 void launch(int who,int model,bool alongside){launch06(who,model,alongside);}
@@ -218,8 +215,8 @@ constexpr U liveries[]={0xffac2e,0x08c9da,0xea2822,0x55b6bd,0x8c49c6,0x62ad52};
 // for each visible body. The camera's own instruments are always last.
 void renderAircraft(bool shadow){
  using namespace Render::GPU;
- if(!AirportMesh::submit){if(pending>=0)renderSingle(shadow);return;}
- if(!ownFleet)AirportMesh::pass(shadow);else if(!shadow)AirportMesh::submit=false;
+ if(!drawAll){if(pending>=0)renderSingle(shadow);return;}
+ if(!shadow)drawAll=false;
  int focus=-1;
  for(int j=0;j<2;j++){auto& a=at(j);if(a.exists&&a.cockpit&&len(::camera.eye-a.p-a.orient().rotate(fleet[a.model].spec.eye))<.15f)focus=j;}
  for(int j=totalPlanes()-1;j>=-1;j--){
@@ -287,17 +284,15 @@ bool airportRay(V o,V d,float& reach,V& normal,const State* skip){
   auto& a=at(j);if(&a==skip||!a.exists||(!a.breaks&&len(a.p-o-d*clamp(dot(d,a.p-o),0,reach))>length(a.model)))continue;
   if(len(o-a.p)<2*fleet[a.model].spec.radius&&a.pilot)continue;
   Bind use(a);auto& m=fleet[a.model];
-  if(streetMode){
-   auto basis=a.orient();
-   V eye=basis.inverse(o-a.p),dir=basis.inverse(d);
-   for(U k=0;k<m.spec.joints;k++){
-    auto& bone=m.joint[k];
-    if(bone.role!=3||a.piece[bone.parent].away||Systems::lost(a,k))continue;
-    auto& s=Systems::surfaces[a.model][k];
-    if(wing(bone.parent)&&ab(s.p.x)>a.spar[bone.parent].reach)continue;
-    V n,centre=wing(bone.parent)?bentWing(a,bone.parent,s.p):s.p;
-    if(rayBox(eye,dir,centre,s.h,reach,n)){seen=true;normal=basis.rotate(n);}
-   }
+  auto basis=a.orient();
+  V eye=basis.inverse(o-a.p),dir=basis.inverse(d);
+  for(U k=0;k<m.spec.joints;k++){
+   auto& bone=m.joint[k];
+   if(bone.role!=3||a.piece[bone.parent].away||Systems::lost(a,k))continue;
+   auto& s=Systems::surfaces[a.model][k];
+   if(wing(bone.parent)&&ab(s.p.x)>a.spar[bone.parent].reach)continue;
+   V n,centre=wing(bone.parent)?bentWing(a,bone.parent,s.p):s.p;
+   if(rayBox(eye,dir,centre,s.h,reach,n)){seen=true;normal=basis.rotate(n);}
   }
   // The fuselage is met where its skin is, not where a row of balls would put it.
   if(mapMode){const auto basis=a.orient();const V eye=basis.inverse(o-a.p),dir=basis.inverse(d);V n;const float t=skinRay(a,eye,dir,reach,n);if(t<reach){reach=t;normal=basis.rotate(n);seen=true;}}
@@ -307,7 +302,7 @@ bool airportRay(V o,V d,float& reach,V& normal,const State* skip){
    float radius=wreckRadius(p),discr=radius*radius-dot(delta-d*mid,delta-d*mid);
    if(discr<0||mid<=0)continue;
    float t=mid-__builtin_sqrtf(discr);
-   if(streetMode&&!p.part&&t>0&&t<reach&&emptySkin(a.orient().inverse(o+d*t-a.p)))continue;
+   if(!p.part&&t>0&&t<reach&&emptySkin(a.orient().inverse(o+d*t-a.p)))continue;
    if(t>0&&t<reach){reach=t;normal=norm(d*t-delta);seen=true;}
   }
  }
@@ -363,15 +358,13 @@ int airportHit(V p,float r){
    float d=len(probeWorld(b)-p)-b.r;if(d<=best){best=d;id=j;}
   }
   V local=a.orient().inverse(p-a.p);
-  if(streetMode){
-   int control=Systems::closest(a,-1,local,.26f);
-   // A shot at the skin counts, however far off the nearest ball is.
-   if(id<0&&control<0&&mapMode){const float s=CabinRush::skin(a.model,local.z,atan2f(local.y,local.x));if(s>.3f&&ab(__builtin_sqrtf(local.x*local.x+local.y*local.y)-s)<r+.12f&&!emptySkinOf(a,local))for(int j=0;j<m.n&&id<0;j++)if(!m.samples[j].part)id=j;}
-   if(id<0&&control<0)continue;
-   int part=control>=0?m.joint[control].parent:m.samples[id].part;
-   if(i>=2&&i<planes)Airline::release(i-2);
-   streetAirHit(a,part,local,p,r);++n;continue;
-  }
+  int control=Systems::closest(a,-1,local,.26f);
+  // A shot at the skin counts, however far off the nearest ball is.
+  if(id<0&&control<0&&mapMode){const float s=CabinRush::skin(a.model,local.z,atan2f(local.y,local.x));if(s>.3f&&ab(__builtin_sqrtf(local.x*local.x+local.y*local.y)-s)<r+.12f&&!emptySkinOf(a,local))for(int j=0;j<m.n&&id<0;j++)if(!m.samples[j].part)id=j;}
+  if(id<0&&control<0)continue;
+  int part=control>=0?m.joint[control].parent:m.samples[id].part;
+  if(i>=2&&i<planes)Airline::release(i-2);
+  streetAirHit(a,part,local,p,r);++n;continue;
   if(id<0)continue;
   auto& b=m.samples[id];
   if(i>=2)Airline::release(i-2);

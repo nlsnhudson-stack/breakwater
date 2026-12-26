@@ -1,6 +1,6 @@
-// Kingshaven uses the existing 96-byte escort record, including snapshots
+// harbour uses the existing 96-byte escort record, including snapshots
 // mid-flight. Entry, aim and escape store one arcade tracer and its step.
-// Leave the older London sleigh and the elves' contact pass intact.
+// Leave the older city sleigh and the elves' contact pass intact.
 namespace Noel {
 constexpr int parade=600,chase=714,turn=1020,leave=1180,beat=21,flight=12;
 static bool open(const Flight::State& a){
