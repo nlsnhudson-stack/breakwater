@@ -1621,7 +1621,7 @@ void main(){
   if(flashes[j].w<0.){
    if(d2>=3600.)continue;
    vec3 l=d*inversesqrt(max(d2,.005));
-   vec3 flux=vec3(1.,.56,.23)*-flashes[j].w*sq(1.-d2/3600.)/(16.+d2);
+   float glow=-flashes[j].w*sq(1.-d2/3600.)/(16.+d2);vec3 flux=vec3(1.,.58,.27)*(glow/(1.+.16*glow));
    c+=flux*(dye*(.10+.90*max(0.,dot(n,l)))+(.10+.5*metal+.5*window+wetFilm)*pow(max(0.,dot(reflection,l)),26.));
    continue;
   }
@@ -1804,7 +1804,7 @@ void main(){
  }
  for(int j=0;j<int(wideData.z);j++)if(flashes[j].w<0.){
   vec3 ray=flashes[j].xyz-point;float d2=dot(ray,ray);
-  if(d2<3600.)light+=vec3(1.,.56,.23)*-flashes[j].w*sq(1.-d2/3600.)/(16.+d2)*.5;
+  if(d2<3600.){float glow=-flashes[j].w*sq(1.-d2/3600.)/(16.+d2);light+=vec3(1.,.60,.34)*(glow/(1.+.45*glow))*.42;}
  }
  outColour=vec4(haze(dye*light,v,d),1.);
  #endif
@@ -3147,8 +3147,9 @@ static void collect(Frame&data,const Draw*list,int count){
   panes[w++]=*links[i-1].row;
 }
 static Frame lighting;
-struct Glare {V p;float r,born;};static Glare glares[8];static int glareAt;
-static void glare(V p,float r,float clock){glares[glareAt]={p,r,clock};glareAt=(glareAt+1)%8;}
+// Kind 0 is a blast, 1 the flash of a gun, 2 the launch of a rocket.
+struct Glare {V p;float r,born;int kind;};static Glare glares[10];static int glareAt;
+static void glare(V p,float r,float clock,int kind=0){int j=8+(glareAt&1);if(!kind){j=glareAt%8;}glareAt=(glareAt+1)%80;glares[j]={p,r,clock,kind};}
 // Group recent pulses into broad fire lights before drawing opaque surfaces.
 // A car's light travels with the engine. Older smoke no longer emits light.
 // These are ordinary area lights, including occlusion and wet reflections.
@@ -3246,7 +3247,7 @@ static void constants(Camera c,int w,int h,float clock,const Draw*list,int count
  for(int i=used-1;i>=0;--i){
   const Burst& b=history[i];float age=clock-b.birth;
   if(age>.34f)break;
-  if(b.strength<.61f||b.mat==257||(b.mat&524288u)||age<0)continue;
+  if(b.strength<.61f||b.mat==257||(b.mat&(524288u|PuffSpark))||age<0)continue;
   U kind=b.mat&255;
   if(kind==1||kind==8||kind==7)continue;
   float d2=dot(c.eye-b.p,c.eye-b.p);
@@ -3270,10 +3271,12 @@ static void constants(Camera c,int w,int h,float clock,const Draw*list,int count
  }
  // Blasts come first, and are seen from much farther away.
  for(auto& g:glares){
-  const float age=clock-g.born;if(g.r<=0||age<0||age>1.1f)continue;
+  const float age=clock-g.born;if(g.r<=0||age<0||age>(g.kind==1?.09f:1.1f))continue;
   const V d=c.eye-g.p;if(dot(d,d)>320.f*320.f)continue;
   const int j=keep<FLASH?keep++:FLASH-1;for(int k=j;k;k--)data.flashes[k]=data.flashes[k-1];
-  data.flashes[0]={g.p,-62.f*g.r*g.r*__builtin_expf(-4.4f*age)*(1-age/1.1f)};
+  // By day the sun leaves little for it to add. After dark it owns the street.
+  const float night=1-day,fast=g.kind==1?__builtin_expf(-30*age):g.kind==2?__builtin_expf(-12*age):.72f*__builtin_expf(-11*age)+.28f*__builtin_expf(-2.6f*age);
+  data.flashes[0]={g.p,-(17.f+27.f*night)*g.r*g.r*fast*(1-age/1.1f)};
  }
  data.wideData.xyz.z=float(keep);
  lighting=data;upload(true);
@@ -3319,7 +3322,7 @@ static void impacts(Puff* next,int n,float clock){
  used=kept;
  for(int i=n-accept;i<n;i++){
   const Puff& p=next[i];if(mapMode&&((p.mat&PuffBare)||gathered(p,clock)))continue;
-  history[used++]={p.p,clamp(p.strength,mapMode?.04f:.1f,p.mat&1048576u?3.4f:1.f),p.rgb,p.mat,clock,float((++seed)&8191),p.velocity};
+  history[used++]={p.p,clamp(p.strength,mapMode?.04f:.1f,p.mat&1048576u?3.4f:1.f),p.rgb,p.mat&~PuffVisualOnly,clock,float((++seed)&8191),p.velocity};
  }
 }
 static int sparks,tongues;static Burst plumes[CAP];

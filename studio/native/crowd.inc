@@ -296,7 +296,7 @@ void step(){if(!mapMode)return;const double t=now();stepAll();const float ms=flo
 static void stepAll(){
  hashed=false;double t=now(),u;auto lap=[&](int k){u=now();share[k]+=1000*(u-t);t=u;};if(simTick%8==0||simTick+1<fresh)manage();lap(0);if(!count)return;respond();hazards();lap(1);
  // A gun in the face.
- if(user.mode==1&&simTick%6==0&&Arsenal::ready(0)&&Arsenal::index(Toy::selected)<2){V d=forward(user.yaw,user.pitch);around(user.eye,9,[&](Soul& s){V q=s.p+V{0,1.2f,0}-user.eye;const float l=len(q);if((s.state==Stroll||s.state==AtPost||s.state==Gaze)&&dot(q,d)>.985f*l&&!seatPose(s.pose)){if(s.aimed>1000000)s.aimed=0;if(++s.aimed>4){s.aimed=0;s.post=-1;s.state=Surrender;s.pose=Stand;carry(s);s.since=simTick;s.until=simTick+60*(2+U(3*rnd(s.seed)));}}});}
+ if(user.mode==1&&simTick%6==0&&Arsenal::ready(0)&&Arsenal::index(Toy::selected)<4){V d=forward(user.yaw,user.pitch);around(user.eye,9,[&](Soul& s){V q=s.p+V{0,1.2f,0}-user.eye;const float l=len(q);if((s.state==Stroll||s.state==AtPost||s.state==Gaze)&&dot(q,d)>.985f*l&&!seatPose(s.pose)){if(s.aimed>1000000)s.aimed=0;if(++s.aimed>4){s.aimed=0;s.post=-1;s.state=Surrender;s.pose=Stand;carry(s);s.since=simTick;s.until=simTick+60*(2+U(3*rnd(s.seed)));}}});}
  looks=44;
  // Those who run or crouch touch nobody but themselves, so every core takes a
  // few. Anyone beside an aircraft in use, and all the rest, go one after another.

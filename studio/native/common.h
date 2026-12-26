@@ -92,7 +92,7 @@ void puff(Puff p); // owner only
 // How much is going on: 1 for a bomb or a building on its way down, next to
 // nothing for a car against a bin. Only the former raises clouds of dust. This
 // is for the picture alone and never steers what happens.
-inline float uproar;inline int puffClock;constexpr U PuffCrisp=1u<<21,PuffBare=1u<<22; // broken bits only, no haze
+inline float uproar;inline int puffClock;constexpr U PuffCrisp=1u<<21,PuffBare=1u<<22,PuffSpark=1u<<23; // sparks: thin bright streaks and nothing solid; // broken bits only, no haze
 namespace Phys{
  void init();void reset(); // I clear removed[] before reset
  int hit(V point,float radius,V direction); // incl repeat impact; returns changed count. radius 1..20m

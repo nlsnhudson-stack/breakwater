@@ -51,8 +51,9 @@ namespace Toy {int power(int who,int tool);extern int selected,guestSelected;ext
 // Weapons of the Studio maps, which carry none of the old toys.
 namespace Arsenal {
 static bool ready(int who);static bool use(User* who,const Camera* source);static bool detonate(int who);static int planted(int who);
-static void pick(int who,int tool);static int next(int tool,int step);static bool trigger(int who);static void spent(int who);
+static int cabinTool(int tool);static void pick(int who,int tool);static int next(int tool,int step);static bool trigger(int who);static void spent(int who);
 static void start();static void clear();static void step();static void draw();static Camera shaken(Camera c,int who);
+static bool guiding(int who);static Camera guideView(int who);static const User& standing(int who);static void guideInput(int who,float dx,float dy,bool boost,bool brake,bool fire,bool swap);static void homeward(int who);
 }
 int motorChoice=0;
 float driveLookYaw,driveLookPitch;
@@ -222,6 +223,7 @@ Camera walkView06(Camera eye,int who,float range=3.05f){
 }
 Camera getCamera(){
  if(Flight::active())return Flight::view();
+ if(mapMode&&Arsenal::guiding(0))return Arsenal::guideView(0);
  if(watching)return Sleigh::chase(true);
  if(Marine::active())return Marine::view();
  if(Actors::riding>=0)return passenger();
@@ -363,7 +365,7 @@ void save(){
  if(replay)return;
  // BWC8: BWC7 payload + fire section + CRC footer (Save06). Installed
  // atomically with the previous save kept as .bak for recovery.
- Record data={0x42574338,mapIdentity(),U(numEdits),U(simTick),user,stateHash(),guest,int(split),int(passengerCar)};
+ Record data={0x42574338,mapIdentity(),U(numEdits),U(simTick),mapMode?Arsenal::standing(0):user,stateHash(),mapMode?Arsenal::standing(1):guest,int(split),int(passengerCar)};
  auto files=saveNames();const char *tmp=files.tmp,*bin=files.bin,*bak=files.bak;
  H f=openf(tmp,true);
  bool ok=valid(f)&&put(f,&data,sizeof data)&&put(f,edits,numEdits*sizeof(Command))&&Flight::writeState(f)&&motorWrite(f)&&Holiday::write(f)&&Fire06::write(f)&&People::write(f)&&(!mapMode||WorldTraffic::write(f))&&Marine::write(f)&&FlushFileBuffers(f);
@@ -674,6 +676,7 @@ static bool inPlane06(int who){return Flight::aboard(who)!=nullptr;}
 #include "strike.inc"
 #include "arsenal_mesh.inc"
 #include "arsenal_models.inc"
+#include "arsenal_heavy.inc"
 #include "arsenal_draw.inc"
 #include "london_passengers.inc"
 #include "ship_people.inc"
@@ -692,6 +695,7 @@ void carDraw(){if(merseyMode)HavenLife::draw();else if(!skiptonMode)StreetLife::
 
 Camera guestView(){
  if(Flight::aboard(1))return Flight::view(1);
+ if(mapMode&&Arsenal::guiding(1))return Arsenal::guideView(1);
  if(ShipGuest::active())return ShipGuest::view();
  if(passengerCar&&(user.mode==2||Flight::book.parked)){
   auto& driver=Flight::book.parked?Flight::book.car:user;
@@ -818,11 +822,21 @@ void joinSplit06(){
 #include "london_ship_guest.inc"
 #include "map_rail_ride.inc"
 #include "lifts.inc"
+// Both sticks, or the mouse, fly the missile.
+static void steerMissile(int who,float dt){
+ if(pause||help)return;const bool own=!who;const float back=invertLook?-1.f:1.f;
+ const float x=2.1f*clamp(axisPad(pad.rx)+axisPad(pad.lx),-1,1),y=1.9f*clamp(axisPad(pad.ry)+axisPad(pad.ly),-1,1)*back;
+ const float kx=own?2.f*(keys['D']-keys['A']+(!split)*(keys[39]-keys[37])):2.f*(keys[39]-keys[37]),ky=own?(!split)*1.7f*(keys[38]-keys[40]):1.7f*(keys[38]-keys[40]);
+ Arsenal::guideInput(who,(own?dragX*.0036f*sensitivity:0)+dt*(x+kx),(own?-dragY*.0036f*sensitivity*back:0)+dt*(y+ky),
+  own&&(keys[16]||keys['W'])||(pad.buttons&(4096|64|512)),own&&keys['S']||pad.lt>90,
+  own&&(hitClick||bigClick||pressed['G'])||!own&&pressed['N']||(pad.rt>=74&&prior.rt<74)||tap(8192),own&&pressed['C']||tap(16384));
+}
 void inputGuest(float dt){
  if(!split)return;
  auto&g=guest;
  auto done=[](){Actors::guest=guest.eye;pad=prior={};};
  if(replay){done();return;}
+ if(mapMode&&Arsenal::guiding(1)){steerMissile(1,dt);done();return;}
  if(pressed['Y']){joinVehicle(1);done();return;}
  if((!ShipGuest::driving(-1)||tap(2))&&control06(1)){done();return;}
  if(ShipGuest::controls(dt)){done();return;}
@@ -902,9 +916,10 @@ void inputSample06(float dt){
   }
   viewTap06[1]=false;pad=prior={};
  }
- if(!Menu::blocks(0)&&mouseFiring&&!pause&&!replay&&(mapMode?Toy::selected!=7&&Arsenal::ready(0):Toy::selected==15&&simTick-kitTick06[0]>=5))hitClick=true;
+ if(!Menu::blocks(0)&&mouseFiring&&!pause&&!replay&&(mapMode?Toy::selected!=7&&Toy::selected!=4&&Arsenal::ready(0):Toy::selected==15&&simTick-kitTick06[0]>=5))hitClick=true;
  if(pause&&!replay){if(tap(4096)||tap(128)||((host06.buttons&~hostPrior06.buttons)&(4096|128)))pause=false;consume();return;}
- bool recovered=!replay&&tap(8192);
+ if(mapMode&&!split&&!replay&&!pause&&Arsenal::guiding(0)){steerMissile(0,dt);if(pressed['H'])hud=!hud;consume();return;}
+ bool recovered=!replay&&tap(8192)&&!(mapMode&&Arsenal::guiding(split?1:0));
  if(recovered){viewTap06[split?1:0]=false;circleRespawn06(split?1:0);}
  if(recovered){if(!split){consume();return;}pad=prior={};}
  if(pressed[118]&&!replay&&!recovered){
@@ -915,6 +930,7 @@ void inputSample06(float dt){
  if(split&&!replay&&!recovered&&!Menu::blocks(1))inputGuest(dt);
  if(split){pad=host06;prior=hostPrior06;}
  if(Menu::blocks(0)){consume();return;}
+ if(mapMode&&split&&!replay&&!pause&&Arsenal::guiding(0)){steerMissile(0,dt);consume();return;}
  if(split&&!replay&&tap(8192)){viewTap06[0]=false;circleRespawn06(0);consume();return;}
  if(!replay&&control06(0)){consume();return;}
  if(pressed['C']&&Flight::forSeat(0).walkers[0].inside)third06[0]=!third06[0];
@@ -930,12 +946,12 @@ void inputSample06(float dt){
   // One to four choose a weapon, the wheel steps through them.
   bool piloting=Flight::active()&&!Flight::forSeat(0).walkers[0].inside;
   if(!piloting&&user.mode!=2&&!pause&&!help){
-   constexpr int slots[]={15,2,7,0};
-   for(int i=0;i<4;i++)if(pressed['1'+i])Arsenal::pick(0,slots[i]);
+   constexpr int slots[]={15,3,2,4,7,0};
+   for(int i=0;i<6;i++)if(pressed['1'+i])Arsenal::pick(0,slots[i]);
    if(wheelTicks)Arsenal::pick(0,Arsenal::next(Toy::selected,wheelTicks>0?-1:1));
    if(pressed['G']&&Arsenal::planted(0)){Arsenal::detonate(0);pressed['G']=false;}
   }
-  for(int k='6';k<='9';k++)pressed[k]=false;
+  for(int k='5';k<='9';k++)pressed[k]=false;
   wheelTicks=0;pressed['1']=pressed['2']=pressed['3']=pressed['4']=pressed[219]=pressed[221]=false;
  }
  if(pressed['1'])spot(1);if(pressed['2'])spot(2);if(pressed['3'])spot(3);if(pressed['4'])spot(4);if(pressed['6'])spot(6);if(pressed['7'])spot(7);if(pressed['8'])spot(8);if(pressed['9'])spot(9);

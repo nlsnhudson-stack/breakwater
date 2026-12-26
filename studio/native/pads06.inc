@@ -19,7 +19,7 @@ bool joinBySpare06;
 bool kitPress06(int who){
  int tool=who?Toy::guestSelected:Toy::selected;
  if(pad.rt>=74&&prior.rt<74)return true;
- if(mapMode)return pad.rt>=74&&tool!=7&&Arsenal::ready(who);
+ if(mapMode)return pad.rt>=74&&tool!=7&&tool!=4&&Arsenal::ready(who);
  // The pixel stream repeats on the same simulation clock in either seat.
  if(tool==15)return pad.rt>=74&&simTick-kitTick06[who]>=5;
  // Held Pulse and Comet follow the same cadence in the cabin and outside.

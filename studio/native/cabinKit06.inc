@@ -350,7 +350,7 @@ static bool cutFromSeat(Seat& s){
  auto& a=currentAir();
  if(!s.inside||replay||pause||help)return false;
  int who=&s==&a.walkers[1];
- int equipped=who?Toy::guestSelected:Toy::selected;
+ int equipped=who?Toy::guestSelected:Toy::selected;if(mapMode)equipped=Arsenal::cabinTool(equipped);
  if(U(equipped)>=kitCount)return false;
  if(mapMode&&!Arsenal::trigger(who))return false;
  if(equipped==12){notice("Leave the aircraft to use Plane run");return false;}

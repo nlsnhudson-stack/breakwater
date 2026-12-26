@@ -8,6 +8,7 @@
 namespace Live { static void release06(V ground,V f,float speed,U mesh,U mask,U rgb); }
 namespace Live::Thames {static bool loose(int j);static void draw(int j,float d2);}
 namespace Live::Marine {static void draw();}
+namespace Live::Arsenal {static void fireball(V,V,float);}
 namespace Live::WorldTraffic {static void lamps();static void drawRest();static void meet(V,V,float);static bool vacant(int);}
 namespace Actors {
 struct Route { U first,count;float duration,radius;V centre; };
@@ -908,6 +909,7 @@ void update(float dt,V player){
      flushShed06();
      a.speed=0;a.brake=true;a.moving=false;
      if(event==Cars06::FireExploded){
+      if(mapMode){if(near)Live::Arsenal::fireball(a.p+V{0,.7f,0},{0,-1,0},2.1f+.10f*half);}else{
       engineFlash(a.p);
       if(streetMode)Audio::parkedFlash(a.p+V{0,.8f,0});
       puff({a.p+V{0,.8f,0},1.f,0xff8a2a,4u,V{0,5.f,0}});
@@ -917,7 +919,7 @@ void update(float dt,V player){
              .55f+.4f*((k*37)%10)*.1f,k%3?0xf07818u:0x35302a,
              PuffVisualOnly|4u,
              V{cosf(ang)*7.f,4.5f+(k%5),sinf(ang)*7.f}});
-      }
+      }}
       for(int n=0;n<nNear;n++){
        int j=neighbours[n];
        if(j==i||Cars06::ship(seeds[j].kind)||states[j].hidden)continue;

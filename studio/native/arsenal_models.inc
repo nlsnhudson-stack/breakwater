@@ -286,10 +286,11 @@ static void buildHand(){
   const float b[][2]={{.205f,4.95f},{.255f,5.05f}};p.with(Cloth,0xff8628).lathe({0,0,0},{0,0,1},b,2,24);
  });
 }
+static void buildFlak();static void buildGuide();
 static void build(){
  if(total)return;
  verts=make<Vert>(room);
- buildGun();buildTube();buildCharge();buildSledge();buildHand();
+ buildGun();buildTube();buildCharge();buildSledge();buildHand();buildFlak();buildGuide();
  logline("WEAPON MESH triangles=%d",total/3);
 }
 

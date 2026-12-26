@@ -784,7 +784,23 @@ void hudPaint(float fps){
   for(int i=-1;i<=1;i+=2)for(int j=-1;j<=1;j+=2){quad(x+i*24-(i>0?12:0),y+j*24-1,12,3,0xff5a3c,.95f);quad(x+i*24-1,y+j*24-(j>0?12:0),3,12,0xff5a3c,.95f);}
   char gap[24];sprintf(gap,"%d m",int(len(Flight::at(t).p-a->p)));text(x+32,y+6,gap,15,0xff8a70,MONO);
  };
- if(mapMode&&!replay){gunsight(0,m,n);if(split)gunsight(1,w*3/4,n);}
+ // Riding a missile: a wide open sight, how fast it goes and what fuel is left.
+ // Behind the anti-aircraft gun: a diamond where the shells and the aircraft meet.
+ auto heavySight=[&](int who,int x0,int y0){
+  if(Arsenal::guiding(who)){
+   auto& g=Arsenal::guides[who];if(g.over)return;
+   for(int j=-1;j<=1;j+=2)for(int k=-1;k<=1;k+=2){quad(x0+j*46-(j>0?18:0),y0+k*46-1,18,2,0xffffff,.85f);quad(x0+j*46-1,y0+k*46-(k>0?18:0),2,18,0xffffff,.85f);}
+   const int low=y0+h/2-196;quad(x0-130,low,260,9,ink,.75f);quad(x0-129,low+1,int(258*clamp(g.fuel,0,1)),7,g.fuel<.2f?0xff5a3c:0xffc247,.95f);
+   char s[64];sprintf(s,"%d km/h",int(g.speed*3.6f));text(x0,low-9,s,18,paper,MONO,1);return;
+  }
+  if(Arsenal::held(who)!=Arsenal::Flak||!canKit06(who)||Flight::aboard(who))return;
+  Camera c=who?guestView():getCamera();V at,target;if(!Arsenal::flakLead(who,c,at,target))return;
+  const int left=who?w/2:0,right=split&&!who?w/2:w;int x,y;
+  auto place=[&](V p){V d=p-c.eye;float z=dot(c.dir,d);if(z<1)return false;float s=h*.5f/(z*c.tanHalfY);x=x0+int(s*dot(c.right,d));y=y0-int(s*dot(c.up,d));return x>left+30&&x<right-30&&y>30&&y<h-30;};
+  if(place(target)){for(int i=-1;i<=1;i+=2)for(int j=-1;j<=1;j+=2){quad(x+i*20-(i>0?9:0),y+j*20-1,9,2,0xff8a5c,.8f);quad(x+i*20-1,y+j*20-(j>0?9:0),2,9,0xff8a5c,.8f);}char s[24];sprintf(s,"%d m",int(len(target-c.eye)));text(x+27,y+5,s,14,0xffa884,MONO);}
+  if(place(at))for(int i=-6;i<=6;i++){const int k=6-ab(i);quad(x+i-1,y-k-1,3,3,0xf4e06a,1);quad(x+i-1,y+k-1,3,3,0xf4e06a,1);}
+ };
+ if(mapMode&&!replay){gunsight(0,m,n);heavySight(0,m,n);if(split){gunsight(1,w*3/4,n);heavySight(1,w*3/4,n);}}
  for(int i=0;i<=int(split);i++)if(!replay)if(int d=Live::Doors::facing(i?guest:user);d>=0){
   int x=i?w*3/4:m;sprintf(line,"%s   %s door",i?"; / X":"E / X",::Doors::all[d].now?"Open":"Shut");
   quad(x-86,n+34,172,32,ink,.8f);quad(x-86,n+34,3,32,fire);text(x-68,n+56,line,18,paper,BODY,0,150);

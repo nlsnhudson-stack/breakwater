@@ -44,7 +44,7 @@ static void missile(Flight::State& a,int who){
  r.guided=true;r.target=target;r.aim=m.row!=-1?m.p:a.p+f*1800;
  a.spar[1].station=float(U(a.spar[1].station)|(1u<<j));rails[who].gone[side]=simTick;rails[who].side=side^1;
  for(int i=0;i<3;i++)puff({at-f*(1.6f+i),.5f,0xc9c5bd,PuffVisualOnly|257u,a.v*.6f-f*(8.f+3*i)});
- puff({at-f*1.4f,.4f,0xffa04a,PuffVisualOnly|4u,a.v-f*6.f});
+ puff({at-f*1.4f,.5f,0xffa04a,PuffVisualOnly|PuffSpark|4u,a.v-f*20.f});
  Audio::cue(Audio::RocketFire,at,1);jolt(a.p,6,.3f);
  char line[80];if(target>=0){sprintf(line,"Missile away    /    Locked on %s",Flight::name(Flight::at(target).model));notice(line);}else notice("Missile away");
 }
@@ -55,10 +55,10 @@ static void cannon(Flight::State& a,int who){
  V dir=norm(a.p+f*700-from);dir=norm(dir+q.x*(cosf(x)*b)+q.y*(sinf(x)*b));
  Meet m=trace(from,dir,1100,&a);
  tracers[tracerAt]={from,m.p,simTick};tracerAt=(tracerAt+1)%24;
- Audio::cue(Audio::GunShot,from,1);puff({from+dir*.5f,.16f,0xffb04a,PuffVisualOnly|4u,a.v+dir*6.f});
+ Audio::cue(Audio::GunShot,from,1);Render::GPU::glare(from+dir*.5f,.5f,(simTick-1+Phys::blend)/60.f,1);
  if(m.row==-1)return;
  strike(m,.62f,.5f,1,.4f);puff({m.p+m.n*.1f,.4f,m.row==-13?0x8b8177u:paint(m),PuffVisualOnly|stuff(m),m.n*6.f+dir*-2.f});
- puff({m.p+m.n*.1f,.16f,0xffc861u,PuffVisualOnly|4u,m.n*7.f});
+ puff({m.p+m.n*.1f,.4f,0xffc861u,PuffVisualOnly|PuffSpark|4u,m.n*7.f});
 }
 static void steer(Rocket& r){
  V to=r.aim;

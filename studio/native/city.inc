@@ -259,7 +259,7 @@ constexpr int MAX_EVENTS=32768;
 Puff events[MAX_EVENTS];int eventCount;U totalEvents;
 Camera camera;
 void puff(Puff p){
- if(mapMode&&!(p.mat&(1048576u|524288u))&&p.mat!=257u&&(p.mat&255u)!=8u&&uproar<.3f){
+ if(mapMode&&!(p.mat&(1048576u|524288u|PuffSpark))&&(p.mat&~PuffVisualOnly)!=257u&&(p.mat&255u)!=8u&&uproar<.3f){
   // A scrape along a wall says the same thing forty times over. Once will do.
   static struct {V p;int tick;U kind;} last[12];static int at;
   p.mat|=PuffCrisp;const U kind=p.mat&255u;

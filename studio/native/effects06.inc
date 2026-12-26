@@ -39,7 +39,7 @@ void main(){
  bool soot=ink.y==257u;
  bool pane=kind==5u;
 #ifdef ROOF_AT
- int flecks=int(4.+46.*power);
+ int flecks=int(4.+11.*power);if((ink.y&8388608u)!=0u)flecks=int(8.+41.*power);
 #else
  int flecks=int(13.+37.*sqrt(power));
 #endif
@@ -58,16 +58,17 @@ void main(){
   // ground, climbs as it loses its push, and thins from the edges inward.
   if(kind==4u){
    // Something burning thrown clear, and the smoke it draws through the air.
-   float gone=age-float(j)*(.028+.0012*float(j)),stay=age-gone,flight=.9+.8*c;
-   if(gone<0.||stay>1.9||j>23){gl_Position=vec4(2.,2.,2.,1.);return;}
+   float gone=age-float(j)*(.011+.0011*float(j)),stay=age-gone,flight=.9+.8*c;
+   if(gone<0.||stay>.95||j>23){gl_Position=vec4(2.,2.,2.,1.);return;}
    gone=min(gone,flight*1.6);
    float drag=(1.-exp(-.55*gone))/.55;
    p+=impulse*drag;p.y-=4.9*gone*gone;p.y=max(p.y,event.y-1.);
    p+=vec3(windState.x,.35,windState.y)*stay*.5+(vec3(hash(key+9.),hash(key+5.),hash(key+7.))-.5)*(.10+.55*stay)*power;
-   style=9;float hot=exp(-3.2*stay)*(1.-smoothstep(.5,1.5,age));
-   float width=power*(.20+1.25*sqrt(stay+.004));
-   extent=vec2(width*(.8+.5*a),width*(.7+.5*b));spin=theta+age*(.5-b);
-   tone=vec4(base*(.55+.4*b),(j==0?1.:.62*exp(-1.9*stay))*(1.-smoothstep(.45,1.8,stay))*(1.-smoothstep(1.5,2.9,age)));
+   style=9;float hot=exp(-9.*stay)*(1.-smoothstep(.5,1.4,age));
+   float width=power*(.13+1.15*sqrt(stay+.002));
+   vec3 along=impulse*exp(-.55*gone)-vec3(0.,9.8*gone,0.);vec2 flat2=vec2(dot(along,camX),dot(along,camY));
+   extent=vec2(width+length(flat2)*(.007+.0024*float(j)),width*(.8+.3*b));spin=atan(flat2.y,flat2.x+.0001);
+   tone=vec4(base*(.55+.4*b),(j==0?1.:.34*exp(-2.6*stay))*(1.-smoothstep(.3,.95,stay))*(1.-smoothstep(1.5,2.9,age)));
    life=vec2(age,c);soft=vec4(0.,0.,0.,hot);
   }else if(kind==2u){
    // A ball of fire. It bursts out, rolls over, and goes to soot as it climbs.
@@ -82,7 +83,7 @@ void main(){
    spin=theta+age*(1.1-2.2*c)*exp(-.8*age);extent=vec2(width,width*(.86+.2*b));
    float near=beside(p,.5,2.+width*.6);
    tone=vec4(base*(.8+.4*b),smoothstep(0.,.03,age)*(1.-smoothstep(.45,1.,t))*near);
-   life=vec2(age,c);soft=vec4(0.,0.,0.,exp(-(1.9-.5*min(power,1.6))*age)*(1.-.25*b));
+   life=vec2(age,c);soft=vec4(0.,0.,0.,exp(-(2.5-.62*min(power,1.6))*age)*(1.-.30*b));
   }else{
   if(j>4){gl_Position=vec4(2.,2.,2.,1.);return;}
   style=8;
@@ -185,6 +186,19 @@ void main(){
    tone=vec4(mix(vec3(7.,2.77,.31),vec3(2.31,.133,.008),t),
               (1.-smoothstep(.37,1.,t))*(.72+.25*sin(28.*age+theta)));
   }
+ }else if((ink.y&8388608u)!=0u){
+  // Sparks: white-hot, thrown hard, slowed by the air and pulled down.
+  float ttl=(.22+.95*b*b)*(.45+.6*power),t=age/ttl;
+  if(t>=1.||j<2){gl_Position=vec4(2.,2.,2.,1.);return;}
+  vec3 out3=normalize(dir+vec3(0.,1.5*hash(key+7.1)-.35,0.));
+  vec3 launch=out3*power*(5.+24.*c*c)+impulse*(.30+1.0*hash(key+2.3));
+  float drag=1.5+1.6*b,left=exp(-drag*age);
+  p+=launch*((1.-left)/drag)+vec3(0.,-4.2*age*age,0.);
+  vec3 v=launch*left-vec3(0.,8.4*age,0.);
+  style=7;spin=atan(dot(v,camY),dot(v,camX)+.0001);
+  float thin=(.006+.011*power*a)*(1.-.55*t);
+  extent=vec2(thin+min(.34,length(v)*.0085),thin);
+  tone=vec4(mix(vec3(9.,5.2,1.7),vec3(3.2,.42,.03),smoothstep(.05,.75,t)),1.-smoothstep(.55,1.,t));
  }else if(style==0){
   bool low=j==1;
   float ttl=(soot?1.17:.74)+(soot?1.75:1.45)*power*(.73+.31*c);
@@ -342,7 +356,7 @@ void main(){
   float edge=1.-dot(uv,uv);if(edge<=.01)discard;
   vec2 p=uv*1.7+life.y*71.+life.x*vec2(.10,-.22);
   float w=dustNoise(p*.8+life.x*.35);p+=vec2(w,-w)*.95;
-  float f=.52*dustNoise(p)+.29*dustNoise(p*2.4+3.1)+.19*dustNoise(p*5.6-life.x*.4);
+  float f=.47*dustNoise(p)+.28*dustNoise(p*2.4+3.1)+.16*dustNoise(p*5.6-life.x*.4)+.09*dustNoise(p*12.7+5.);
   vec2 up=vec2(dot(sun,camX),dot(sun,camY));up=vec2(turned.x*up.x+turned.y*up.y,-turned.y*up.x+turned.x*up.y)*.4;
   float billow=clamp(.5+2.3*(f-.6*dustNoise(p+up)-.4*dustNoise((p+up*.4)*2.4+3.1)),0.,1.);
   opacity*=smoothstep(.0,.62,edge*1.35+1.7*(f-.56))*smoothstep(0.,.22,edge);
@@ -352,11 +366,12 @@ void main(){
 #endif
   if(opacity<.003)discard;
   // Hottest in the folds, where the soot has not yet closed over it.
-  float heat=soft.w*1.55+(.52-f)*1.5*smoothstep(.02,.3,soft.w)+.12*edge-.10;
+  float heat=soft.w*1.22+(.50-f)*2.3*smoothstep(.02,.28,soft.w)+.10*edge-.10;
   color*=puffLight(uv*.95,(f-.5)*2.6)*(.45+.8*billow);
-  color=mix(color,vec3(2.1,.23,.012),smoothstep(.18,.50,heat)*.9);
-  color=mix(color,vec3(5.2,1.35,.10),smoothstep(.44,.86,heat));
-  color=mix(color,vec3(8.5,5.0,1.9),smoothstep(.86,1.45,heat));
+  color=mix(color,vec3(1.25,.095,.006),smoothstep(.16,.42,heat)*.9);
+  color=mix(color,vec3(3.4,.62,.030),smoothstep(.38,.78,heat));
+  color=mix(color,vec3(5.2,1.95,.26),smoothstep(.74,1.10,heat));
+  color=mix(color,vec3(7.6,5.4,3.1),smoothstep(1.12,1.75,heat));
  }else if(style==4){
   // Distort two ascending noise octaves with a lower frequency eddy.
   // A stepped contour keeps the torn tips in scale with the voxel world.

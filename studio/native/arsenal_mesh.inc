@@ -128,6 +128,56 @@ struct Pen {
 // Shaping ends with one call, so a part is the range between two marks.
 template<class F> static Part shape(F&& make){int from=total;make();return {from,total-from};}
 
+// Fire at a muzzle and behind a motor: soft, bright, and added to the picture.
+// Kind 0 is the star at the mouth, seen along the barrel, 1 a jet along a line,
+// 2 the round flash of a rocket leaving, 3 the dull glow of a hot barrel.
+struct Flame {V p,along;float width,power,seed;int kind;float hand;};
+static Flame flames[128];static int burning;static U flameShader;
+constexpr char flameVS[]=R"GLSL(
+layout(location=40) uniform vec3 at;
+layout(location=41) uniform vec3 along;
+layout(location=42) uniform vec3 how; // width, power, seed
+layout(location=43) uniform vec3 what; // kind, in the hand
+out vec2 uv;
+void main(){
+ const int corners[6]=int[6](0,1,2,2,1,3);int k=corners[gl_VertexID];uv=vec2(k&1,k>>1)*2.-1.;
+ vec3 p;
+ if(what.x==1.||what.x==3.){
+  vec3 mid=at+along*.5,side=normalize(cross(along,mid-eye)+vec3(1.e-5))*how.x;
+  float s=uv.x*.5+.5;p=at+along*s+side*uv.y;
+ }else p=at+along*.35+(camX*uv.x+camY*uv.y)*how.x;
+ gl_Position=camera(p);if(what.y>.5)gl_Position.z=.66*gl_Position.w+.0042;
+}
+)GLSL";
+constexpr char flameFS[]=R"GLSL(
+in vec2 uv;
+layout(location=0) out vec4 result;
+layout(location=42) uniform vec3 how;
+layout(location=43) uniform vec3 what;
+void main(){
+ float s=how.z,f=0.;vec3 c;
+ if(what.x==1.){
+  float t=uv.x*.5+.5,rough=.6*noise(vec2(t*5.-s*9.,uv.y*1.5+s*3.))+.4*noise(vec2(t*13.-s*21.,uv.y*3.7+s));
+  float wide=(.30+1.1*t)*(1.-t*t)*smoothstep(-.02,.10,t)+.03;
+  f=(1.-smoothstep(.15,1.,abs(uv.y)/max(.02,wide*1.25)))*(1.-smoothstep(.45,1.,t+.55*(rough-.5)));
+  f*=.55+.9*rough;
+ }else if(what.x==3.){f=.30*(1.-uv.y*uv.y)*smoothstep(1.,.2,uv.x)*smoothstep(-1.,-.8,uv.x);result=vec4(vec3(1.,.10,.008)*f*how.y,1.);return;}
+ else{
+  float r=length(uv),a=atan(uv.y,uv.x)*.15915494+.5;
+  // Uneven tongues round the mouth. The noise closes on itself at the seam.
+  float tongue=what.x==2.?.55+.45*noise(uv*2.6+s*17.):mix(noise(vec2(a*9.,s*13.)),noise(vec2((a-1.)*9.,s*13.)),smoothstep(.8,1.,a));
+  float reach=what.x==2.?.55+.45*tongue:.16+.90*tongue*tongue;
+  f=pow(max(0.,1.-r/max(.05,reach)),1.35);
+  f=f*(.75+.5*noise(uv*6.+s*29.))+.55*exp(-r*r*(what.x==2.?9.:34.));
+ }
+ c=mix(vec3(1.9,.24,.012),vec3(4.6,1.5,.16),smoothstep(.08,.45,f));c=mix(c,vec3(8.5,6.2,3.6),smoothstep(.42,1.,f));
+ result=vec4(c*f*how.y,1.);
+}
+)GLSL";
+static bool inHand;
+static void flame(int kind,V p,V along,float width,float power,float seed){
+ if(burning<128&&power>.01f)flames[burning++]={p,along,width,power,seed-float(int(seed)),kind,inHand?1.f:0.f};
+}
 static U vao,vbo,shader,shadowShader;static int uploaded;
 constexpr char armsVS[]=R"GLSL(
 layout(location=0) in vec3 xyz;
@@ -289,11 +339,18 @@ static bool prepareGpu(){
 }
 struct Item {Part part;Pose pose;float hand,glow;V tint;};
 static Item items[1400];static int queued;static float openSky=1;
-static bool inHand;static V sleeveTint={-1,0,0};
+static V sleeveTint={-1,0,0};
 static void put(Part p,Pose at,float glow=1){
  if(queued<1400&&p.count)items[queued++]={p,at,inHand?1.f:0.f,glow,sleeveTint};
 }
-static void flush(bool shadow){
+static void burn(){
+ using namespace Render::GPU;
+ if(!flameShader&&!(flameShader=program("Flames",flameVS,flameFS))){if(isTest)fail("flame program");burning=0;return;}
+ BindVertexArray(emptyVao);UseProgram(flameShader);Disable(CULL);Enable(BLEND);BlendFunc(1,1);DepthMask(0);
+ for(int i=0;i<burning;i++){auto& f=flames[i];Uniform3f(40,f.p.x,f.p.y,f.p.z);Uniform3f(41,f.along.x,f.along.y,f.along.z);Uniform3f(42,f.width,f.power,f.seed);Uniform3f(43,float(f.kind),f.hand,0);DrawArrays(TRIS,0,6);}
+ DepthMask(1);Disable(BLEND);Enable(CULL);burning=0;
+}
+static void flushParts(bool shadow){
  if(!queued)return;
  if(prepareGpu()){
   using namespace Render::GPU;
@@ -308,4 +365,5 @@ static void flush(bool shadow){
  }
  queued=0;
 }
+static void flush(bool shadow){flushParts(shadow);if(shadow)burning=0;else if(burning)burn();}
 }

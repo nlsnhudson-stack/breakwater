@@ -514,7 +514,7 @@ void tick(float dt){
  parallel(count,64,advance);lap(1);indexBodies();Dense06::prepare();lap(2);parallel(count,12,solve);lap(3);
 #endif
  const int load=StreetBreak::active?0:moving>12000?2:moving>3600?1:0;
- int dust=0,plumes=0,trails=0,tails=0;
+ int dust=0,plumes=0,trails=0,tails=0;bool smoky=false;
  // On a map one great cloud stands for what lands and what comes down, and only
  // a fair sample of the pieces raise a puff of their own.
  static float landed,falling;static V landAt[3],landFrom[3],fallAt[2],fallBy[2];
@@ -547,7 +547,7 @@ void tick(float dt){
    const float quick=dot(b.v,b.v),wide=longest(b.half);
    if(quick>42&&wide>.22f&&uproar>.3f&&sampled(i,9)){
     const float dusty=Materials::ways(b.material).dust;const bool fiery=Structure::burnt(b.p);
-    if(dusty>.1f||fiery){++tails;puff({b.p,clamp(.16f+.42f*wide,.18f,.85f)*(fiery?1.f:.5f+.5f*dusty),fiery?0x2f2a26:boxes[b.base].rgb,PuffVisualOnly|1048576u|(fiery?1u:3u),b.v*.16f+V{0,.4f,0}});}
+    if((dusty>.1f&&!fiery)||(fiery&&wide>.34f&&!smoky&&(frame+i)%4<2)){++tails;smoky|=fiery;puff({b.p,fiery?clamp(.08f+.12f*wide,.1f,.26f):clamp(.12f+.34f*wide,.15f,.7f)*(.5f+.5f*dusty),fiery?0x4b4640:boxes[b.base].rgb,PuffVisualOnly|1048576u|(fiery?1u:3u),b.v*.16f+V{0,.4f,0}});}
    }
   }
   if(trackLandings&&a.force>2.f)recordLanding(i,b,a);
@@ -628,7 +628,7 @@ void tick(float dt){
   if(frame%5==0){
    if(landed>9&&uproar>.12f){
     // A house raises one cloud at a time, a tower three, and larger ones.
-    const float power=clamp(.2f+.05f*__builtin_sqrtf(landed),.24f,3.1f);if(power>.4f)Live::Crowd::alarm(landAt[0],22+26*power,2);if(power>1.3f){slammed=power;slamAt=landAt[0];}
+    const float power=clamp(.10f+.047f*__builtin_sqrtf(landed),.16f,3.1f);if(power>.4f)Live::Crowd::alarm(landAt[0],22+26*power,2);if(power>1.3f){slammed=power;slamAt=landAt[0];}
     for(int q=0;q<(power>1.5f?3:power>.85f?2:1);q++){
      V out{landAt[q].x-landFrom[q].x,0,landAt[q].z-landFrom[q].z};out=norm(out+V{noise(U(frame)+q*3u)*2-1,0,noise(U(frame)+7u+q*3u)*2-1}*mx(1.f,.45f*len(out)));
      puff({landAt[q]+V{0,.35f,0},power,0x8b8072,PuffVisualOnly|1048576u|3u,out*(3.5f+9.5f*mn(power,1.7f))});
@@ -637,7 +637,7 @@ void tick(float dt){
    landed=0;
   }
   if(frame%8==3){
-   if(falling>60&&uproar>.12f){const float power=clamp(.14f+.016f*__builtin_sqrtf(falling),.2f,2.7f);if(power>.7f){rushing=power;rushAt=fallAt[0];}for(int q=0;q<(power>1?2:1);q++)puff({fallAt[q],power,0x94897a,PuffVisualOnly|1048576u|3u,V{fallBy[q].x*.5f,fallBy[q].y*.34f,fallBy[q].z*.5f}});}
+   if(falling>60&&uproar>.12f){const float power=clamp(.07f+.015f*__builtin_sqrtf(falling),.14f,2.7f);if(power>.7f){rushing=power;rushAt=fallAt[0];}for(int q=0;q<(power>1?2:1);q++)puff({fallAt[q],power,0x94897a,PuffVisualOnly|1048576u|3u,V{fallBy[q].x*.5f,fallBy[q].y*.34f,fallBy[q].z*.5f}});}
    falling=0;
   }
  }

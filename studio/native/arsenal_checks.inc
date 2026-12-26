@@ -14,6 +14,7 @@ static void run(int n){for(int i=0;i<n;i++){tick();Render::GPU::impacts(events,e
 static V townP,townN;
 // Stand a given distance from a house front, looking square at the wall.
 static bool wall(float away,float height=1.68f){
+ const bool broad=away<3;
  user.mode=1;user.pitch=0;
  for(U i=0;i<World::head.places;i++){
   int o=World::ownerAt(i);if(!Phys::StreetBreak::building(o))continue;
@@ -24,7 +25,10 @@ static bool wall(float away,float height=1.68f){
    int row=ray(from,-n,d,m);if(row<0||d<away||d>away+9||int(boxes[row].group/100)!=o||ab(boxes[row].s.y)<1.2f)continue;
    townP=from-n*d;townN=n;V eye=townP+n*away;eye.y=2;up=60;if(ray(eye,{0,1,0},up,m)!=-1)continue;
    user.eye=eye;user.yaw=atan2f(-n.x,n.z);user.grounded=false;if(!groundUser(eye,1)||len(V{user.eye.x-eye.x,0,user.eye.z-eye.z})>.2f)continue;
-   pointCamera(getCamera(),false,true);if(aimRow>=0&&ab(aimDist-away)<.4f)return true;
+   pointCamera(getCamera(),false,true);if(aimRow<0||ab(aimDist-away)>=.4f)continue;
+   // As much wall to either side as the four charges need.
+   if(broad){bool all=true;const float y=user.yaw;for(int q=-1;q<=1;q+=2){user.yaw=y+q*.62f;pointCamera(getCamera(),false,true);all&=aimRow>=0&&aimDist<away*1.6f;}user.yaw=y;if(!all)continue;}
+   return true;
   }
  }
  return false;
@@ -74,7 +78,7 @@ static void all(){
  }
  // Another player's view of each weapon, by day and at night.
  fresh(Gun,8);
- for(int k=0;k<4;k++){
+ for(int k=0;k<kinds;k++){
   Toy::selected=order[k];third06[0]=false;V f=forward(user.yaw),r=forward(user.yaw+1.5708f);run(1);
   V feet=user.eye-V{0,1.68f,0};Camera c=look(feet+f*1.9f+r*1.25f+V{0,1.5f,0},feet+V{0,1.15f,0}+f*.2f);c.tanHalfY=.5f;char n[20];sprintf(n,"figure%d",k);snap(n,c);
  }
@@ -87,7 +91,7 @@ static void all(){
   {Flight::Bind bind(a);(who?user:guest).eye=a.p;if(!Flight::enter(who)){test(false,"walk about the cabin");continue;}}
   auto& s=a.walkers[who];s.local.z=-5;s.yaw=1.57079633f;s.pitch=0;pick(who,tool);seats[who].picked=-1000;run(2);
   auto pull=[&](){(who?pad:host06).rt=202;inputSample06(1.f/60);pad=prior=host06=hostPrior06={};};
-  int before=seats[who].used;if(!who){char n[24];sprintf(n,"cabin%d",k/2);snap(n);}pull();run(3);if(k==2)snap("cabin-rocket");
+  int before=seats[who].used;if(!who){char n[24];sprintf(n,"cabin%d",k/2);snap(n);}pull();run(3);if(k==4)snap("cabin-rocket");
   if(tool==Explosives){bool waits=!a.tears;run(60);waits&=!a.tears;(who?pad:host06).buttons=8;inputSample06(1.f/60);pad=prior=host06=hostPrior06={};run(30);test(waits&&a.tears>0,"explosives wait, then open the cabin wall");if(!who)snap("cabin-hole");}
   else{run(45);char what[80];sprintf(what,"%s opens the cabin wall for player %d",titles[k/2],who+1);test(a.tears>0&&seats[who].used>before&&!numEdits,what);}
   if(Flight::active())Flight::leave();

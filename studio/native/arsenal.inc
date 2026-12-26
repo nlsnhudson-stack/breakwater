@@ -5,14 +5,16 @@
 Camera guestView();
 namespace Flight {void reloadRails();}
 namespace Arsenal {
-enum {Sledge=0,Launcher=2,Explosives=7,Gun=15};
-constexpr int kinds=4,order[kinds]={Gun,Launcher,Explosives,Sledge};
-static const char* titles[kinds]={"Machine gun","Rocket launcher","Explosives","Sledgehammer"};
-static const char* hints[kinds]={"Hold to fire","Fires a rocket    /    Reloads by itself","Plant as many as you like, then detonate","Up close    /    Hold to keep swinging"};
-constexpr U colours[kinds]={0xffc247,0xff6a3d,0x9fd356,0x6fc3ff};
-constexpr int wait[kinds]={5,84,15,34};
+enum {Sledge=0,Launcher=2,Flak=3,Guided=4,Explosives=7,Gun=15};
+constexpr int kinds=6,order[kinds]={Gun,Flak,Launcher,Guided,Explosives,Sledge};
+static const char* titles[kinds]={"Machine gun","Anti-aircraft gun","Rocket launcher","Guided missile","Explosives","Sledgehammer"};
+static const char* hints[kinds]={"Hold to fire","Hold to fire    /    Shells burst beside aircraft","Fires a rocket    /    Reloads by itself","Fire, steer it, and fire again to set it off","Plant as many as you like, then detonate","Up close    /    Hold to keep swinging"};
+constexpr U colours[kinds]={0xffc247,0xf4e06a,0xff6a3d,0xff4f7b,0x9fd356,0x6fc3ff};
+constexpr int wait[kinds]={5,9,84,100,15,34};
 static int index(int tool){for(int i=0;i<kinds;i++)if(order[i]==tool)return i;return 0;}
 static int next(int tool,int step){return order[(index(tool)+step+kinds)%kinds];}
+// Inside an aircraft's cabin the two new ones work as the two they are like.
+static int cabinTool(int tool){return tool==Flak?Gun:tool==Guided?Launcher:tool;}
 static int& held(int who){return who?Toy::guestSelected:Toy::selected;}
 
 struct Seat {int fired,used,shots,swing,picked,signal;float heat;bool struck;};
@@ -27,15 +29,16 @@ struct Charge {
 constexpr int most=80;
 static Charge charges[most];
 struct Tracer {V a,b;int born;};static Tracer tracers[24];static int tracerAt;
-struct Shell {V p,v;float spin,floor;int born;};static Shell shells[36];static int shellAt;
+struct Shell {V p,v;float spin,floor;int born;float size;};static Shell shells[36];static int shellAt;
 struct Blast {V p;float r;int born;};static Blast blasts[12];static int blastAt;
-static float shake[2];
+static float shake[2],punch[2];
 
 static float dice(U a,U b){U h=a*2654435761u^b*2246822519u;h^=h>>15;h*=3266489917u;h^=h>>13;return float(h>>8)*(1.f/16777216.f);}
 static V hazeAt;static int hazeTo;static float hazePower;
+static void dropAll();
 static void clear(){
  Phys::rushing=Phys::slammed=0;hazeTo=0;
- memset(rockets,0,sizeof rockets);memset(charges,0,sizeof charges);
+ memset(rockets,0,sizeof rockets);dropAll();memset(charges,0,sizeof charges);
  memset(tracers,0,sizeof tracers);memset(shells,0,sizeof shells);memset(blasts,0,sizeof blasts);
  for(auto& s:seats){s={};s.fired=s.used=s.swing=s.picked=s.signal=-10000;s.struck=true;}
  shake[0]=shake[1]=0;tracerAt=shellAt=blastAt=0;if(mapMode)Crowd::clearAll();
@@ -44,18 +47,20 @@ static void start(){
  for(int i=0;i<kinds;i++){Toy::names[order[i]]=titles[i];Toy::palette[order[i]]=colours[i];}
  Toy::selected=Toy::guestSelected=Gun;clear();
 }
+static bool guiding(int who);static void fireball(V p,V dir,float r);static void explode(V p,V dir,float r,int owner);
 static bool ready(int who){
- auto& s=seats[who];return simTick-s.fired>=wait[index(held(who))]&&simTick-s.picked>=8;
+ if(guiding(who))return false;auto& s=seats[who];return simTick-s.fired>=wait[index(held(who))]&&simTick-s.picked>=8;
 }
 static void motion(int who){if(ready(who))seats[who].fired=simTick;}
 // Inside an aircraft the cabin's own cuts do the damage.
 static bool trigger(int who){return simTick-seats[who].fired<2&&seats[who].used<seats[who].fired;}
 static void spent(int who){
  auto& s=seats[who];s.used=simTick;V p=(who?guest:user).eye;int k=held(who);
- if(k==Gun){++s.shots;s.heat=mn(1,s.heat+.085f);Audio::cue(Audio::GunShot,p,.82f);}
+ if(k==Gun||k==Flak){++s.shots;s.heat=mn(1,s.heat+.085f);Audio::cue(k==Flak?Audio::FlakShot:Audio::GunShot,p,.82f);}
  else if(k==Sledge)Audio::cue(Audio::HammerHit,p,.7f);else if(k==Explosives)Audio::cue(Audio::ChargeSet,p,.7f);
 }
 static void pick(int who,int tool){
+ if(guiding(who))return;
  if(held(who)!=tool)seats[who].picked=simTick;
  held(who)=tool;seats[who].fired=simTick-1000;seats[who].struck=true;notice(titles[index(tool)]);
 }
@@ -88,7 +93,8 @@ static void jolt(V p,float r,float amount){
 }
 static void fireball(V p,V dir,float r){
  // White core, rolling fire, soil and dust.
- puff({p,1.f,0xffb45a,PuffVisualOnly|4u,{0,3,0}});
+ puff({p,1.f,0xffb45a,PuffVisualOnly|(mapMode?PuffSpark:0u)|4u,{0,3,0}});
+ if(mapMode)puff({p+V{0,.2f*r,0},clamp(r*.3f,.6f,1.f),0xffb45a,PuffVisualOnly|PuffSpark|4u,V{0,9,0}-dir*6.f});
  if(!mapMode)puff({p,1.f,0xff7a22,PuffVisualOnly|524288u|3u,V{0,2.4f,0}-dir*1.5f});
  for(int i=0;i<(mapMode?0:6);i++){
   // Fire runs back out along the surface and curls up at its edge.
@@ -96,7 +102,7 @@ static void fireball(V p,V dir,float r){
   V out=norm(side*cosf(a)+over*sinf(a)-dir*.45f+V{0,.35f,0});
   puff({p+out*(r*(.18f+.14f*dice(U(i),U(simTick)))),1.f,0xff7a22,PuffVisualOnly|524288u|3u,out*(r*(2.1f+1.3f*dice(U(simTick),U(i))))});
  }
- for(int i=0;i<5;i++){
+ for(int i=0;i<(mapMode?0:5);i++){
   float a=i*1.2566f+dice(U(simTick),U(i));V out={cosf(a),.35f+.5f*dice(U(i),U(simTick)),sinf(a)};
   puff({p+out*(r*.22f),.78f,i&1?0x4a4541u:0x8b8177u,PuffVisualOnly|(i&1?257u:7u),out*(5.f+4.f*dice(U(simTick),U(i+9)))});
  }
@@ -105,11 +111,11 @@ static void fireball(V p,V dir,float r){
   auto die=[&](int i,int k){return dice(U(i*7+k),U(simTick+k*13));};
   for(int i=0;i<3;i++)puff({p+V{(die(i,1)-.5f)*r*.35f,r*(.10f+.13f*i),(die(i,2)-.5f)*r*.35f}-dir*(r*.12f),.34f+.205f*r,0x2c2622,PuffVisualOnly|1048576u|2u,V{0,r*(.35f+.3f*i),0}-dir*(r*.5f)});
   for(int i=0;i<6;i++){const float a=i*1.0472f+die(i,3);V out=norm(V{cosf(a),.18f+.7f*die(i,4),sinf(a)}-dir*.4f);puff({p+out*(r*.2f),.22f+.125f*r,0x332b25,PuffVisualOnly|1048576u|2u,out*(r*(1.7f+1.5f*die(i,5)))});}
-  for(int i=0;i<10;i++){const float a=i*.6283f+die(i,6)*.6f;V out=norm(V{cosf(a),.45f+1.1f*die(i,7),sinf(a)}-dir*.5f);puff({p+out*(r*.15f),.35f+.10f*r*die(i,8),0x4b443d,PuffVisualOnly|1048576u|4u,out*(7.f+r*2.2f*(.5f+die(i,9)))});}
+  for(int i=0;i<7;i++){const float a=i*.8976f+die(i,6)*.8f;V out=norm(V{cosf(a),.45f+1.1f*die(i,7),sinf(a)}-dir*.5f);puff({p+out*(r*.15f),.20f+.07f*r*die(i,8),0x4b443d,PuffVisualOnly|1048576u|4u,out*(7.f+r*2.2f*(.5f+die(i,9)))});}
   // The flash on the street, a skirt of dust along the ground, and a column.
   Render::GPU::glare(p-dir*.5f+V{0,.5f,0},r,(simTick-1+Phys::blend)/60.f);
-  for(int i=0;i<8;i++){float a=i*.7854f+2*dice(U(simTick),U(i+61));puff({p+V{cosf(a)*r*.3f,.2f,sinf(a)*r*.3f},.30f+.05f*r,0x8a8072,PuffVisualOnly|1048576u|3u,V{cosf(a),.02f,sinf(a)}*(r*(3.0f+1.8f*dice(U(i),U(simTick+3))))});}
-  for(int i=0;i<7;i++)puff({p+V{(dice(U(i),U(simTick+5))-.5f)*r*.5f,.4f+i*r*.15f,(dice(U(i+4),U(simTick+5))-.5f)*r*.5f},.5f+.10f*r+.06f*i,0x35302b,PuffVisualOnly|1048576u|1u,{0,r*(.35f+.34f*i),0}});
+  for(int i=0;i<6;i++){float a=i*1.0472f+2*dice(U(simTick),U(i+61));puff({p+V{cosf(a)*r*.3f,.2f,sinf(a)*r*.3f},.20f+.045f*r,0x8a8072,PuffVisualOnly|1048576u|3u,V{cosf(a),.02f,sinf(a)}*(r*(3.0f+1.8f*dice(U(i),U(simTick+3))))});}
+  for(int i=0;i<4;i++)puff({p+V{(dice(U(i),U(simTick+5))-.5f)*r*.5f,.4f+i*r*.24f,(dice(U(i+4),U(simTick+5))-.5f)*r*.5f},.16f+.085f*r+.04f*i,0x4a443e,PuffVisualOnly|1048576u|1u,{0,r*(.35f+.5f*i),0}});
  }
  Audio::cue(Audio::Burst,p,1);Audio::cue(Audio::BigBlast,p,1);
  jolt(p,r,1);
@@ -128,6 +134,10 @@ static void explode(V p,V dir,float r,int owner){
   V q=Actors::localHit(i,p);float w=Actors::halfWidth(Actors::seeds[i].kind);
   q={clamp(q.x,-size,size),clamp(q.y,.25f,1.5f),clamp(q.z,-w,w)};
   execute({simTick,-100-i,q,norm(V{d.x,0,d.z}),r*.42f*force,0,2},true);
+  // Close to a big charge the shell folds in and the tank goes a moment later.
+  if(mapMode&&!replay&&owner>=0&&r>2&&force>.62f&&Cars06::mersey(Actors::seeds[i].kind)&&Cars06::model(Actors::seeds[i].kind)<Cars06::railModel){
+   auto& hurt=Actors::dents[i];if(!hurt.exploded){CarCuts::buckle(Actors::seeds[i].kind,a.p,a.dir,.55f*force);hurt.wear=mx(hurt.wear,.8f);hurt.fuel=mx(hurt.fuel,.6f);hurt.fire=mx(hurt.fire,.86f+.05f*force);hurt.disabled=true;}
+  }
   if(a.parked&&!replay){
    V away=norm(V{d.x,0,d.z});float heavy=clamp(4.4f/mx(1,size*w),.25f,1.3f);
    Road::giveVelocity(a,Road::parkedVelocity(a)+away*(9.5f*force*heavy));
@@ -150,26 +160,34 @@ static void shoot(int who,const Camera& cam,const Flight::State* skip){
  V side=norm(cam.right+cam.up*.45f+cam.dir*(-.12f+.2f*dice(U(s.shots),3)));
  shells[shellAt]={cam.eye+cam.dir*.42f+cam.right*.23f-cam.up*.15f,side*(2.1f+.9f*dice(U(s.shots),5)),dice(U(s.shots),8)*6,floorY(cam.eye,2.6f)+.02f,simTick};shellAt=(shellAt+1)%36;
  Audio::cue(Audio::GunShot,from,.82f);Crowd::shot(from,m.p);
- puff({from+dir*.25f,.07f,0xffb04a,PuffVisualOnly|4u,dir*3.f});
- jolt(cam.eye,1,.10f);
+ Render::GPU::glare(from+dir*.3f,.42f,(simTick-1+Phys::blend)/60.f,1);punch[who]=mn(1.4f,punch[who]*.6f+.5f);jolt(cam.eye,1,.13f);
  if(m.row==-1)return;
  U mat=stuff(m);
  // A round chips stone, bores timber and shatters a pane.
  strike(m,mat==5?.34f:mat==6?.15f:mat==4?.09f:.17f,.24f,1,.085f);
  bool metal=mat==4;
- if(m.row!=-13)puff({m.p+m.n*.03f,metal?.07f:.06f,metal?0xffc861u:paint(m),PuffVisualOnly|(metal?4u:mat),m.n*(metal?5.f:3.4f)+dir*-1.2f});
+ if(m.row!=-13)puff({m.p+m.n*.03f,metal?.16f:.06f,metal?0xffc861u:paint(m),PuffVisualOnly|(metal?4u|PuffSpark:mat),m.n*(metal?5.f:3.4f)+dir*-1.2f});
 }
-static void launch(int who,const Camera& cam,const Flight::State* skip){
+// What leaves a tube when it is fired: a ball of fire at the mouth and sparks,
+// a jet out of the back three times as strong, and the dust it lifts behind.
+struct Back {V p,dir;int born;float size;};static Back backs[4];static int backAt;
+static void blow(int who,const Camera& cam,V from,V dir,float size){
+ (void)who;const V tail=muzzle(cam,-.55f,.2f,.03f);backs[backAt]={tail,-cam.dir,simTick,size};backAt=(backAt+1)%4;
+ Render::GPU::glare(from+dir*.5f,1.5f*size,(simTick-1+Phys::blend)/60.f,2);
+ puff({from+dir*.3f,.5f,0xffb45a,PuffVisualOnly|PuffSpark|4u,dir*22.f});puff({tail,.7f,0xffb45a,PuffVisualOnly|PuffSpark|4u,cam.dir*-26.f});
+ for(int i=0;i<3;i++)puff({from+dir*(.5f+.7f*i),.16f+.05f*i,0xb6b0a6,PuffVisualOnly|257u,dir*(12.f-3.f*i)+V{0,.5f,0}});
+ for(int i=0;i<4;i++)puff({tail-cam.dir*(.4f+.8f*i),(.18f+.07f*i)*size,0x9c958a,PuffVisualOnly|1048576u|3u,cam.dir*(-15.f+2.f*i)+V{0,.7f,0}});
+ V n;float d=4.5f;const V down=norm(-cam.dir*1.f+V{0,-1,0});if(ray(tail,down,d,n)!=-1)for(int i=0;i<4;i++){const float a=i*1.5708f+dice(U(simTick),U(i));puff({tail+down*(d-.15f),.24f*size,0x968a78,PuffVisualOnly|1048576u|3u,V{cosf(a)*6.f,.05f,sinf(a)*6.f}-V{cam.dir.x,0,cam.dir.z}*5.f});}
+}
+static void launch(int who,const Camera& cam,const Flight::State* skip,bool homing=false){
  int slot=0;for(int i=0;i<12;i++)if(!rockets[i].live){slot=i;break;}else if(rockets[i].born<rockets[slot].born)slot=i;
  Meet m=trace(cam.eye,cam.dir,420,skip);
  V from=muzzle(cam,.8f,.15f,.09f);if(m.dist<2.2f)from=cam.eye;
  V dir=m.dist<2.2f?cam.dir:norm(m.p-from);
- rockets[slot]={from+dir*mn(.75f,mx(0,m.dist-2)),dir,34,simTick,who,skip,true,false,-1,{}};
+ rockets[slot]={from+dir*mn(.75f,mx(0,m.dist-2)),dir,34,simTick,who,skip,true,homing,-1,m.p};
  // Back blast out of the venturi, flash and smoke at the mouth.
- for(int i=0;i<3;i++)puff({muzzle(cam,-.8f-.5f*i,.2f,.05f),.4f,0xb9b4aa,PuffVisualOnly|257u,cam.dir*(-9.f-3.f*i)+V{0,.6f,0}});
- puff({from+dir*.4f,.34f,0xffa04a,PuffVisualOnly|4u,dir*4.f});
- puff({from+dir*.5f,.3f,0xc4c0b8,PuffVisualOnly|257u,dir*5.f});
- Audio::cue(Audio::RocketFire,from,1);jolt(cam.eye,1,.42f);
+ blow(who,cam,from,dir,1);
+ Audio::cue(Audio::RocketFire,from,1);jolt(cam.eye,1,.62f);
 }
 static V level(V n){V v=V{0,1,0}-n*n.y;if(len(v)<.2f)v=ab(n.x)<.9f?V{1,0,0}-n*n.x:V{0,0,1}-n*n.z;return norm(v);}
 static bool plant(int who,const Camera& cam,const Flight::State* skip){
@@ -232,8 +250,11 @@ static void land(int who){
  if(m.row!=-13)for(int i=0;i<2;i++)puff({m.p+m.n*.05f,.3f,mat==4?0xffc861u:paint(m),PuffVisualOnly|mat,m.n*(3.f+i*2.f)+V{0,.8f,0}});
  Audio::cue(Audio::HammerHit,m.p,mat==4?.7f:.95f);jolt(eye,1,.34f);
 }
+#include "guided.inc"
+#include "flak.inc"
+static void dropAll(){memset(guides,0,sizeof guides);memset(flaks,0,sizeof flaks);memset(backs,0,sizeof backs);punch[0]=punch[1]=0;}
 static bool use(User* who,const Camera* source){
- int seat=who?1:0;auto& s=seats[seat];
+ int seat=who?1:0;auto& s=seats[seat];if(guiding(seat))return true;
  if(s.used==simTick)return true;
  if(s.fired!=simTick){if(!ready(seat))return true;s.fired=simTick;}
  s.used=simTick;
@@ -244,6 +265,8 @@ static bool use(User* who,const Camera* source){
  switch(held(seat)){
   case Gun:shoot(seat,cam,craft);break;
   case Launcher:launch(seat,cam,craft);break;
+  case Flak:flakFire(seat,cam,craft);break;
+  case Guided:if(canGuide(seat)){blow(seat,cam,muzzle(cam,.9f,.18f,.05f),cam.dir,1.1f);Audio::cue(Audio::RocketFire,cam.eye,1);jolt(cam.eye,1,.5f);guideAway(seat,cam);}else launch(seat,cam,craft,true);break;
   case Explosives:if(!plant(seat,cam,craft))s.fired=simTick-1000;break;
   default:swing(seat);
  }
@@ -309,7 +332,7 @@ static void airs(){
 static void step(){
  airs();
  for(int i=0;i<2;i++){
-  auto& s=seats[i];s.heat=mx(0,s.heat-.016f);shake[i]*=.90f;
+  auto& s=seats[i];s.heat=mx(0,s.heat-.016f);shake[i]*=.90f;punch[i]*=.80f;
   if(!s.struck&&simTick-s.swing>=11)land(i);
  }
  if(replay)return;
@@ -326,7 +349,7 @@ static void step(){
   if(r.guided)for(int k=0;k<2;k++)puff({r.p-r.dir*(1.2f+go*.5f*k),.34f+.1f*dice(U(simTick+k),U(r.born)),0xd3d0ca,PuffVisualOnly|257u,r.dir*(-3.f)+V{0,.3f,0}});
   else if(int(age)%2==0)puff({r.p-r.dir*.7f,.17f+.05f*dice(U(simTick),U(r.born)),0xb7b2aa,PuffVisualOnly|257u,r.dir*(-2.5f)+V{0,.4f,0}});
  }
- Flight::reloadRails();
+ Flight::reloadRails();for(int i=0;i<2;i++)guideStep(i);flakStep();
  for(auto& c:charges)if(c.live){
   follow(c);if(!c.live)continue;
   if(c.fuse&&simTick>=c.fuse){c.live=false;explode(c.p+c.n*.05f,-c.n,3.1f,c.owner);}
@@ -337,6 +360,7 @@ static void step(){
  }
 }
 static Camera shaken(Camera c,int who){
+ {const float up=punch[who]*.0055f;if(up>.0002f){c.dir=norm(c.dir+c.up*up);c.up=norm(c.up-c.dir*dot(c.up,c.dir));}}
  float k=shake[who];if(k<.004f)return c;
  float t=float(simTick)+Phys::blend;k*=.021f;
  V d=norm(c.dir+c.right*(k*sinf(t*1.93f))+c.up*(k*sinf(t*2.71f+1)));

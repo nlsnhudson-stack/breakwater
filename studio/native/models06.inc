@@ -64,7 +64,7 @@ static void draw(Camera cam,int viewer,bool shadow){
  bool kit=false;
  for(int i=0;i<1+int(split);i++){
   bool self=i==viewer;
-  auto& u=i?guest:user;
+  const User& u=mapMode?Arsenal::standing(i):i?guest:user;
   auto* a=Flight::aboard(i);
   bool seated=false;
   V up={0,1,0},f=forward(u.yaw),foot=u.eye-up*1.68f,eye=u.eye;float scale=1;

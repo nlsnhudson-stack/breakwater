@@ -90,9 +90,9 @@ static void all(){
  home();Menu::act(Menu::GO);tick();
  const int pages[]={Menu::PAUSE,Menu::KIT,Menu::MAP,Menu::HELP,Menu::SETTINGS,Menu::CONFIRM};const char* names[]={"pause","sandbox","vehicles","controls","settings","confirm"};
  for(int i=0;i<6;i++){Menu::question=Menu::RESET;Menu::open(pages[i]);char what[60];sprintf(what,"%s page",names[i]);test(clean(),what);shot(names[i]);Menu::open(Menu::NONE);}
- for(int i=0;i<Arsenal::kinds;i++){Menu::open(Menu::KIT);Menu::act(Menu::WEAPON+i);if(Toy::selected!=Arsenal::order[i]||Menu::page)break;if(i==3)test(true,"sandbox page picks each weapon");}
+ for(int i=0;i<Arsenal::kinds;i++){Menu::open(Menu::KIT);Menu::act(Menu::WEAPON+i);if(Toy::selected!=Arsenal::order[i]||Menu::page)break;if(i==Arsenal::kinds-1)test(true,"sandbox page picks each weapon");}
  bool wheel=true;
- for(int i=0;i<Arsenal::kinds;i++){const int key[]={38,39,40,37};Menu::chooseWheel(0);press(key[i]);wheel&=Menu::sector==i;if(i==1)shot("wheel");press(13);wheel&=!Menu::page&&Toy::selected==Arsenal::order[i];}
+ for(int i=0;i<Arsenal::kinds;i++){const int key[]={'1','2','3','4','5','6'};Menu::chooseWheel(0);press(key[i]);wheel&=Menu::sector==i;if(i==1)shot("wheel");press(13);wheel&=!Menu::page&&Toy::selected==Arsenal::order[i];}
  test(wheel,"weapon wheel picks each weapon");
  int edits=numEdits;V where=user.eye;
  const int old[]={Menu::SANTA,Menu::FLYBY,Menu::TRAFFIC,Menu::CAR+2};for(int id:old)Menu::act(id);
