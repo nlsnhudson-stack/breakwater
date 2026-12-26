@@ -228,6 +228,7 @@ static void mapPlanes(){
  if(bad)fail("The aircraft are not right");logline("MAP PLANES DONE");
 }
 #include "deck_checks.inc"
+#include "harm_checks.inc"
 #include "exit_checks.inc"
 #include "rest_checks.inc"
 // Flies aircraft into buildings: head on, low into a terrace and with one wing

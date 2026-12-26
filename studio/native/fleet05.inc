@@ -210,6 +210,7 @@ int findTraffic(){
  return best;
 }
 #include "hull_pieces.inc"
+#include "flight_harm.inc"
 constexpr U liveries[]={0xffac2e,0x08c9da,0xea2822,0x55b6bd,0x8c49c6,0x62ad52};
 // Collect once per view. The mesh pass uploads a separate skin palette
 // for each visible body. The camera's own instruments are always last.

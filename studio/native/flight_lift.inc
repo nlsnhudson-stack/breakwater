@@ -26,6 +26,8 @@ static float breachLoad06(const State& a){
  float area=mx(4,(cabinEnd[a.model]-c.z0)*c.ceiling*.30f);
  return clamp(.61f*(1-a.spar[0].health)+.62f*panel/(area+.32f*panel),0,1);
 }
+struct Shake {float yaw,pitch,roll,bias;};
+static Shake shaken(const State& a,float pace);
 static void airborne(State& a,const Spec& s,float dt){
  float v=len(a.v),cruise=speed(a.model),rate=s.rate;
  auto& lw=a.spar[2];auto& rw=a.spar[3];
@@ -88,9 +90,13 @@ static void airborne(State& a,const Spec& s,float dt){
   float fraction=pitchLost/pitchTotal;
   pitch=pitch*(1-.87f*fraction)-.078f*fraction;
  }
- float trim=balance*(1-.67f*ab(bias))*(1-.36f*breach);
+ // What the holes do, each where it is.
+ const Shake harm=mapMode?shaken(a,v/cruise):Shake{};pitch+=harm.pitch;yaw+=harm.yaw;bias=clamp(bias+harm.bias,-1.6f,1.6f);
+ if(mapMode&&inspecting&&!Aboard::ableToFly(a)){rollTrim=.42f*q.x.y+.05f;pitch-=.075f;} // nobody has hold of it
+ float trim=balance*(1-.67f*ab(bias))*(1-.36f*breach);if(mapMode&&inspecting)trim=1;
  float roll=-a.bankStick*(.925f+.935f*a.held.z)*authority*rate*ailerons+rollTrim*trim+
             bias*authority*(1.17f+.83f*ab(bias))*(.57f+.43f*rate);
+ roll+=harm.roll;
  float gain=1-powf(2.71828183f,-dt*8.2f*rate*(1-.42f*breach));
  a.pitchRate=approach(a.pitchRate,pitch,gain);
  a.rollRate=approach(a.rollRate,-roll,gain);

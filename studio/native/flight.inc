@@ -1068,6 +1068,7 @@ void controls(float dt){
 static float approach(float current,float target,float gain){
  return current+(target-current)*clamp(gain,0,1);
 }
+ static void suffer(State&);static void sufferLanding(State&,float);
  #include "flight_lift.inc"
 static void dynamics(State& a,const Spec& s,float dt){
  float cruise=speed(a.model);
@@ -1156,7 +1157,7 @@ static void bodyStep(float dt){
   if(a.pilot){auto& who=a.pilot==2?guest:user;who.eye=a.p;who.yaw=a.yaw;who.pitch=a.pitch;who.grounded=a.grounded;}
   seatTick(dt);return;
  }
- strain(dt);crumple(a);
+ strain(dt);crumple(a);suffer(a);
  V before=a.p;Attitude previous=a.orient();
  // Once a wreck tumbles, its orientation cannot steer the outside camera.
  // Keep the orbit in the recorded offsets so both save and tape retain it.
@@ -1233,6 +1234,7 @@ static void bodyStep(float dt){
    if(horizontal<.3f){a.skid=0;a.v={};}
    clearance=s.radius*.92f;
   }else if(!a.grounded){
+   sufferLanding(a,down);
    if(down>2)puff({{next.x,floor,next.z},.24f,0x7f7f80,7});
    notice("Touchdown    /    Space to brake");
   }
