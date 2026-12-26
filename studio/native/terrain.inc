@@ -32,6 +32,7 @@ struct Layer {int source,head;float left,front,right,back;};
 static Phys::Pool<Span> spans;
 static Phys::Pool<Layer> layers;
 static bool indexDirty06;
+static int sheetCuts;
 // Consecutive spans follow the quarter-metre cutting grid. Refit coarse
 // runs once on the owner thread before launching contact workers, keeping
 // the original narrow-phase visitation order and therefore replay results.
@@ -53,10 +54,11 @@ static V center(const Span& a){return {(a.x+a.X)*.5f,(a.top+a.bottom)*.5f,(a.z+a
 static V half(const Span& a){return {(a.X-a.x)*.5f,(a.top-a.bottom)*.5f,(a.Z-a.z)*.5f};}
 static bool region(const Layer& l,V p,V h){return p.x+h.x>=l.left&&p.x-h.x<l.right&&p.z+h.z>=l.front&&p.z-h.z<l.back;}
 static void clearSheets();
+static void clearTrack();
 void reset(){
  if(layers.n)memset(altered,0,sizeof altered);
  edited(-1);if(cut)for(int i=0;i<layers.n;i++)cut[layers[i].source>>3]=0;
- clearSheets();layers.n=spans.n=strikes=0;gradeHash=0;
+ clearSheets();clearTrack();layers.n=spans.n=strikes=0;gradeHash=0;
  indexDirty06=true;
 }
 void init(){
@@ -94,7 +96,7 @@ void init(){
  logline("TERRAIN trees=%u templates=%u details=%u roots=%u pages=%u bytes=%u",h.trees,h.kits,h.parts,h.roots,h.pages,bytes);
 }
 U digest(){return gradeHash;}
-bool ignore(int row){return layers.n&&row>=0&&(cut[row>>3]&(1u<<(row&7)));}
+bool ignore(int row){return (layers.n||sheetCuts)&&row>=0&&(cut[row>>3]&(1u<<(row&7)));}
 static float range(const Tree& t){return 119.f+21.f*t.scale;}
 static float treeDist(V eye,const Tree& t){V d=eye-t.p;d.y-=4*t.scale;return dot(d,d);}
 bool hide(int row,V eye){
@@ -293,6 +295,7 @@ static bool grade(int row,V from,V path,float depth,bool apply,bool pavement=fal
  return changed;
 }
 #include "ground_sheets.inc"
+#include "track.inc"
 static float indent06(V previous,V current,float energy,bool aircraft,float radial=0,float penetration=0,int source=-1){
  if(!header||energy<10.f||spans.n>750000)return 0;
  int ground=source>=0?source:surface(current);bool pavement=source>=0&&paved06(boxes[source]);

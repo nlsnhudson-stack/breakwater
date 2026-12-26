@@ -9,7 +9,8 @@ namespace Live { static void release06(V ground,V f,float speed,U mesh,U mask,U 
 namespace Live::Thames {static bool loose(int j);static void draw(int j,float d2);}
 namespace Live::Marine {static void draw();}
 namespace Live::Arsenal {static void fireball(V,V,float);}
-namespace Live::WorldTraffic {static void lamps();static void drawRest();static void meet(V,V,float);static bool vacant(int);}
+namespace Live::WorldTraffic {static void lamps();static void drawRest();static void meet(V,V,float);static bool vacant(int);static bool onRails(int);}
+namespace Live::Rail {bool lost(int);Phys::Basis lying(int);bool struckBy(int,V,float);}
 namespace Actors {
 struct Route { U first,count;float duration,radius;V centre; };
 struct PointKey { V pos;float t; };
@@ -554,6 +555,7 @@ static ParkRide06 parkRide06(U kind,U missing){
 #endif
 inline V localHit(int i,V p){
  if(U(i)>=U(nCars))return {};
+ if(mapMode&&Live::Rail::lost(i))return Live::Rail::lying(i).back(p-states[i].p);
  auto& a=states[i];V d=p-a.p;
  V q={dot(d,a.dir),d.y,d.z*a.dir.x-d.x*a.dir.z};
 #ifdef LONDON_BOROUGHS
@@ -600,13 +602,14 @@ int trafficRay(V origin,V dir,float& limit,V& normal){
 #endif
   auto ride=streetMode&&a.parked?parkRide06(k,dents[i].missing):ParkRide06{};
   if(ride.drop)v.y-=v.x*ride.pitch+v.z*ride.lean;
+  const bool over=mapMode&&Live::Rail::lost(i);Phys::Basis lie{};if(over){lie=Live::Rail::lying(i);v=lie.back(dir);}
   float belt=k==1||k==3?height:k==7?.85f:k==8?1.18f:1.04f;
   bool hit=streetMode?Coach::Street::ray(Coach::type06(k),dents[i].missing,p,v,best,n):
    rayBox(p,v,{0,(belt+.12f)*.5f,0},{length,(belt-.12f)*.5f,w},best,n);
   if(!streetMode&&k<12&&height>belt&&rayBox(p,v,{-.27f,(height+belt)*.5f,0},{1.61f,(height-belt)*.5f,w*.91f},best,n))hit=true;
   if(hit){
    if(ride.drop)n=norm({n.x-ride.pitch*n.y,n.y,n.z-ride.lean*n.y});
-   found=i;N=f*n.x+r*n.z+V{0,n.y,0};
+   found=i;N=over?lie.turn(n):f*n.x+r*n.z+V{0,n.y,0};
   }
  }
  if(found>=0){limit=best;normal=N;}
@@ -620,6 +623,7 @@ int trafficHit(int i,V q,float strength,bool collision=false,bool legacyCollisio
  d.add(q,clamp(.33f+strength*.169f,.38f,2.32f));
  U kind=seeds[i].kind;
  if(!Cars06::ship(kind)){
+  if(mapMode&&Live::Rail::struckBy(i,q,strength)){d.disabled=halted;const U off=tear06(d,kind,q,7.8f*strength,collision,legacyCollision);if(off)shed06.add({a.p,a.dir,mx(6.f,ab(a.speed)+strength*1.6f),kind,off,colour06(seeds[i])});return 1;}
   if(Cars06::mersey(kind))a.committed=false;
   d.disabled=halted;
   U mask;
@@ -863,7 +867,7 @@ void update(float dt,V player){
   bool alarm=a.panic>clockTime;
   if(i<nCars){
    auto& damage=dents[i];
-   if(damage.check||damage.drop>0){
+   if(mapMode&&Live::WorldTraffic::onRails(i)){}else if(damage.check||damage.drop>0){
     V q=a.p+V{0,.22f,0};
     float ground=Terrain::floor(q,48,mx(floorY(q,48),Phys::floor(q,48,streetMode)));
     if(ground<a.p.y-.065f){
@@ -1420,6 +1424,7 @@ bool sculpture(Model m,const Seed& src,const State& a,U body){
   instance.pad[1]=halfLength(k)/2.35f;
   if(mapMode&&!a.parked&&!m.offset)instance.p-=a.dir*(a.speed*(1-clamp(Phys::blend,0,1))/60);
   instance.rgb=float(Coach::Street::plan(k).colour);
+  if(mapMode&&Live::Rail::lost(int(&a-states))){const float up=clamp(a.dir.y,-.9f,.9f);instance.bank=a.panic||up?8.f+a.panic:0.f;instance.tilt=up/__builtin_sqrtf(1-up*up);if(ab(a.panic)<.003f)instance.bank=8.0001f;const float n=1/__builtin_sqrtf(1-up*up);instance.fx*=n;instance.fz*=n;}
   if(Cars06::mersey(k)&&a.committed){
    instance.turn=a.check;instance.tilt+=m.f.y;
    if(d<108*108)havenDriver(m,k,a.stride);

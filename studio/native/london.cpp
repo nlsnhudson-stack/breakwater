@@ -42,6 +42,7 @@ static inline U facadeInk(const Box& b){
 #include "street_airfield.inc"
 #endif
 #include "physics.inc"
+static float groundY(V p,float down);
 #include "terrain.inc"
 // The ground as it is now, craters and all. floorY knows nothing of a road that
 // has been dug up: all of that slab counts as gone.
@@ -872,6 +873,10 @@ extern "C" void mainCRTStartup(){
    else if(opt("--map-exit"))BellQA::mapExit();
    else if(opt("--map-rest"))BellQA::mapRest();
  else if(opt("--map-rail"))BellQA::mapRail();
+ else if(opt("--map-fares"))BellQA::mapFares();
+ else if(opt("--map-trains"))BellQA::mapTrains();
+ else if(opt("--map-derail"))BellQA::mapDerail();
+ else if(opt("--map-cab"))BellQA::mapCab();
  else if(opt("--map-walk"))WalkQA::map();
  else if(opt("--map-lift"))LiftQA::all();
  else if(opt("--map-arms"))ArsenalQA::all();

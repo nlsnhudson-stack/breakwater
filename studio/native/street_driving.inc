@@ -31,7 +31,7 @@ static bool coastFits(int id,V p,V f,bool cars=true){
  for(int j=nRoad;cars&&j<nRoad+streetCars;j++){
   if(j==id||states[j].hidden)continue;
   auto& a=states[j];U k=seeds[j].kind,lost=dents[j].missing;
-  scan.other(parkedPose(a.p,a.dir,k,lost),k,lost,j);
+  HullPose pose=parkedPose(a.p,a.dir,k,lost);if(mapMode&&Rail::lost(j))pose.b=Rail::lying(j);scan.other(pose,k,lost,j);
   if(scan.best.zone>=0)return false;
  }
  if(user.mode==2&&cars){
@@ -62,6 +62,7 @@ static void transfer(V velocity,V after,V arm){
 #include "world_traffic.inc"
 #include "map_vehicles.inc"
 #include "map_rail.inc"
+static bool WorldTraffic::onRails(int id){const int s=id-Actors::nRoad;return s>=0&&s<Cars06::merseySlots&&Rail::mine(role[s]);}
 static void makeWay(int id,V step,float force,int depth=0);
 static void streetSlideCars(float dt){
  if(merseyMode)HavenTraffic::step(dt);
@@ -69,7 +70,7 @@ static void streetSlideCars(float dt){
  using namespace Road;
  for(int i=Actors::nRoad;i<Actors::nRoad+Actors::streetCars;i++){
   auto& a=Actors::states[i];
-  if(a.hidden||!a.parked||(cityFleet()&&a.committed)||(!a.speed&&!a.cruise&&!a.dwell))continue;
+  if(a.hidden||!a.parked||(mapMode&&WorldTraffic::onRails(i))||(cityFleet()&&a.committed)||(!a.speed&&!a.cruise&&!a.dwell))continue;
   V v=parkedVelocity(a);float speed=len(v),spin=a.dwell;
   int n=1+int((speed+ab(spin)*5.3f)*dt/.12f);
   for(int j=0;j<n;j++){

@@ -495,6 +495,7 @@ static void accent(Kind kind,const Signal& s){
   case FlakShot:starts+=play(Shot,s.p,1.25f*strength,0,.58f+.04f*roll(),true);starts+=play(Thump,s.p,.62f*strength,.002f,1.5f,true);break;
   case MissileRun:starts+=play(Motor,s.p,.42f*strength,0,.62f+.05f*roll(),true);break;
   case ChargeSet:starts+=play(Tone,s.p,.5f*strength,0,1);break;
+  case TrainHorn:starts+=play(Horn,s.p,1.2f*strength,0,2.02f,true);starts+=play(Horn,s.p,1.2f*strength,.33f,1.6f,true);break;
   case ShipAlarm:starts+=play(s.material?LongHorn:Horn,s.p,1.3f*strength,0,1,true);break;
   case HammerSwing:starts+=play(Whirl,s.p,.8f*strength,0,.92f+.16f*roll());break;
   case HammerHit:emit(Thump,.72f,0,1.16f,0,true);emit(Shards,.42f,.012f,1.2f,.8f);break;

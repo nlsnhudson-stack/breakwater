@@ -1134,6 +1134,10 @@ bool motorContact(V mid,V half,bool car){
   V q=Actors::localHit(i,mid);
   float along=dot(motion,a.dir),across=motion.z*a.dir.x-motion.x*a.dir.z;
   float pad=half.x;
+  if(mapMode&&Rail::lost(i)){
+   // On its side: as wide as it was tall.
+   const float roll=a.panic,s=sinf(roll),c=ab(cosf(roll));const V f=norm(V{a.dir.x,0,a.dir.z});q={rel.x*f.x+rel.z*f.z,rel.y,rel.z*f.x-rel.x*f.z+h*.5f*s};w=w*c+h*.5f*ab(s);h=h*c+2*w*0+2*Actors::halfWidth(kind)*ab(s);if(rel.y-half.y>=h-Actors::halfWidth(kind)*ab(s))continue;
+  }
   float dx=ab(q.x)-l-pad-(car?ab(along)*.39f:0);
   float dz=ab(q.z)-w-pad-(car?ab(across)*.39f:0);
   if(dx>=0||dz>=0||(dx>dz?along*q.x:across*q.z)>=0)continue;

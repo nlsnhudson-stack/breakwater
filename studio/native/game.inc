@@ -44,6 +44,7 @@ Camera look(V from,V to){
 namespace Tape {void reset();bool ready();void begin(bool load,bool fast);void before();void after(bool live);void flash(V,V,float,int);int limit(int target);void cue();}
 namespace Flight {struct State;bool airportRay(V,V,float&,V&,const State* skip=nullptr);int airportHit(V,float);bool wreckOverlap(V,V);float wreckFloor(V,float);extern int startMode;bool active(); Camera view(); void reset();void step(float);void draw();void leave();void spawn(int);void controls(float);bool writeState(H);bool readState(H,bool);void remember();void restore();}
 bool watching;
+namespace Rail {bool lost(int);Phys::Basis lying(int);bool struckBy(int,V,float);}
 namespace Sleigh {bool overlap(V,V);float floor(V,float);bool ray(V,V,float&,V&);int hit(V,V,float);Camera chase(bool);}
 namespace Holiday {void reset(bool);void step();void find();bool write(H);bool read(H);void remember();void restore();}
 namespace Menu {bool blocks(int);bool localPanel();void wheelFor06(int);bool hostInput06();bool handle();extern int page;}
@@ -316,6 +317,7 @@ int execute(Command cmd,bool remember){
  else if(cmd.id>0&&cmd.id<OWNER_MAX)n=Phys::ownerHit(cmd.id);
  else if(!cmd.id)n=Phys::impact(cmd.p,cmd.strength,cmd.d,cmd.energy,cmd.mode)+(cmd.energy<=0?Flight::airportHit(cmd.p,cmd.strength):0);
  if(!cmd.id&&(cmd.mode==2||(cmd.mode==1&&cmd.energy>=.7f)))n+=Terrain::burst06(cmd.p,cmd.strength);
+ if(mapMode&&!cmd.id)n+=Terrain::trackHit(cmd.p,cmd.strength,cmd.mode,len(cmd.d));
  if(!cmd.id)n+=People::impact(cmd);
  if(mapMode&&!cmd.id&&cmd.strength>.3f)Crowd::alarm(cmd.p,18+7*mn(6,cmd.strength),cmd.mode==2?1:3);
  if(n){
@@ -486,6 +488,7 @@ void tick(){
   Flight::step(1.f/60);Toy::step();if(merseyMode||(mapMode&&World::wet))Marine::advance();
  }
  if(live||replay)Holiday::step();
+ if(live||replay)Terrain::trackTick();
  lap(0);
  #ifdef TEST_NATIVE06
  double beforePhysics=now();
@@ -690,6 +693,7 @@ static bool inPlane06(int who){return Flight::aboard(who)!=nullptr;}
 #include "models06.inc"
 #include "street_life.inc"
 #include "crowd.inc"
+#include "map_rail_people.inc"
 #include "emergency.inc"
 #include "mersey_life.inc"
 #include "skipton_life.inc"

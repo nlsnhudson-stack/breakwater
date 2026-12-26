@@ -136,7 +136,7 @@ export function layTubes({map,strip,put,solid,poseWord,UNTOUCHED,ground,walks,th
     // Tunnel wherever there is no station.
     let spans=[[0,l]];if(flat&&l>20)for(const k of halls){const [cx,cz]=k.at(0,0),s=(cx-ax)*tx+(cz-az)*tz,o=(cx-ax)*tz-(cz-az)*tx;if(Math.abs(o)>half+1)continue;spans=spans.flatMap(([a,b])=>[[a,Math.min(b,s-E)],[Math.max(a,s+E),b]].filter(([a,b])=>b-a>.05))}
     const cut=(a,b,most,fn)=>{const n=Math.max(1,Math.ceil((b-a)/most));for(let j=0;j<n;j++)fn(a+(b-a)*j/n,a+(b-a)*(j+1)/n,j)}
-    cut(0,l,12,(a,b)=>{bar(a,b,-2.1,2.1,R-.26,.4,ballast);both(e=>bar(a,b,e*gauge-.04,e*gauge+.04,R,.16,steel,metal));bar(a,b,1.32,1.42,R-.02,.1,0x77706a,metal)})
+    cut(0,l,12,(a,b)=>{bar(a,b,-2.1,2.1,R-.26,.4,ballast);both(e=>{const p=P(a,e*gauge),q=P(b,e*gauge);strip(p[0],R+rise*(a-l/2),p[1],q[0],R+rise*(b-l/2),q[1],.075,.16,steel,metal,.03,false)});bar(a,b,1.32,1.42,R-.02,.1,0x77706a,metal)})
     for(const [a,b] of spans)cut(a,b,6,(a,b,j)=>{const c=tint(0x6e6a63,((run+j)%2)*6);both(e=>{bar(a,b,e*1.95-.15+e*.15,e*1.95+.15+e*.15,R+3.5,3.95,c);bar(a,b,e*1.9-.03,e*1.9+.03,R+1.9,.09,0x22282b,metal);bar(a,b,e*1.9-.03,e*1.9+.03,R+1.65,.07,0x3b4247,metal)});bar(a,b,-2.25,2.25,R+3.8,.3,c)})
     if(!flat){run+=l;const [cx,cz]=P(l/2,0);solid(cx-1.7,cx+1.7,cz-1.7,cz+1.7,R-.26,.4,0);both(e=>{const n=Math.max(1,Math.round(l/.9));for(let j=0;j<n;j++){const [x,z]=P(l*(j+.5)/n,e*2.1);solid(x-.4,x+.4,z-.4,z+.4,R+3.5,3.9,0)}})}
     for(let s=(flat?.4:l*.25);s<l;s+=flat?.78:l/2){const [x,z]=P(s,0);put(x,R-.23,z,[.27,.16,2.5],tint(0x59544d,hash(Math.round(x*7+z*3))%8),wood,poseWord(yaw,0,UNTOUCHED),0,false)}

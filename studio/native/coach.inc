@@ -171,7 +171,8 @@ void main(){
  if(street&&bank.w<0.&&net<0&&axle.w<=0.)p=pos;
  float x=origin.w,z=style.x,lean=bank.x;
  // Two wheels in line tip over about the road instead of rising on one side.
- if(lean>4.){lean-=8.;mat2 tip=rotate2(lean);p.xy=tip*p.xy;n.xy=tip*n.xy;lean=0.;}
+ if(lean>4.){lean-=8.;mat2 tip=rotate2(lean);p.xy=tip*p.xy;n.xy=tip*n.xy;lean=0.;
+  if(ride.x!=0.){mat2 rear=rotate2(atan(ride.x));p.yz=rear*p.yz;n.yz=rear*n.yz;}}else
  p.y+=p.x*lean-p.z*ride.x;
  mat3 basis=mat3(-z,0.,x,0.,1.,0.,-x,0.,-z);
  vec3 loc=origin.xyz+basis*p;

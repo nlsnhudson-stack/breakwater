@@ -448,6 +448,94 @@ static void mapRail(){
  }
  logline("MAP RAIL %s errors=%d",bad?"FAIL":"PASS",bad);
 }
+// Passengers: some wait, some get on, some get off, and after a wreck they climb out.
+static void mapFares(){
+ using namespace Rail;namespace P=Live::Fares;namespace C=Live::Crowd;mapStart();int bad=0;auto want=[&](bool ok,const char* what){logline("  %s %s",ok?"PASS":"FAIL",what);bad+=!ok;};
+ for(int kind=0;kind<2;kind++){int k=0;while(k<count&&int(World::trains[k].kind)!=kind)k++;if(k>=count)continue;
+  user.mode=0;clearWorld();visitStreet();consume();user.mode=0;auto& a=carOf(k);auto& l=lineOf(k);const int stop=l.closed?1:int(l.stops)/2;const V mid=at(l,stopOf(k,stop).s),f=norm(at(l,stopOf(k,stop).s+1)-mid),r=V{-f.z,0,f.x}*float(stopOf(k,stop).side);
+  a.t=mark(k,stop)-(kind?120:200);if(l.closed&&a.t<0)a.t+=l.length;a.bay=aim(k,a.t,1);a.cruise=0;a.speed=0;halted[k]=0;Rail::pose(k);user.eye=mid+r*4.2f+V{0,floorOf(k)+1.7f,0}-f*13.f;P::boarded=P::alighted=P::escaped=0;
+  int waiting=0,most_=0,riding=0,j=0;double worst=0,sum=0;auto turn=[&](){user.mode=0;const double w=now();P::step();const double ms=1000*(now()-w);worst=mx(worst,ms);sum+=ms;tick();eventCount=0;Phys::blend=1;};
+  auto pic=[&](const char* n,V from,V to,float tan){char name[40];sprintf(name,"fares-%s-%d",n,kind);Camera cam=look(from,to);cam.tanHalfY=tan;frame(cam,name);};
+  for(;j<60*12;j++)turn();for(int i=0;i<C::count;i++)waiting+=C::souls[i].part==78;pic("wait",user.eye,mid+r*2.6f+V{0,floorOf(k)+1.f,0}+f*4.f,.7f);
+  for(;j<60*120&&!open(k);j++)turn();want(open(k),"A train comes in");int step_=0;for(;j<60*200&&open(k);j++,step_++){turn();most_=mx(most_,P::moverN);if(step_==110||step_==260||step_==430){char n[16];sprintf(n,"stop%d",step_);const V d=carAt(k,1).p+carAt(k,1).dir*doorOf(k);pic(n,d+r*4.6f+f*3.2f+V{0,floorOf(k)+1.9f,0},d+V{0,floorOf(k)+.9f,0},.75f);}}
+  for(int i=0;i<240;i++)turn();for(int c=0;c<int(World::trains[k].cars);c++)for(auto& q:P::fares[k][c])riding+=q.how==1;const int c=1,id=Actors::nRoad+slots[k][c];
+  pic("ride",inside(id,{-reach(k)+1.2f,floorOf(k)+1.62f,.2f}),inside(id,{reach(k),floorOf(k)+.9f,0}),.75f);pic("seat",inside(id,{-1.9f,floorOf(k)+1.62f,.3f}),inside(id,{.8f,floorOf(k)+.6f,-1.3f}),.75f);
+  logline("FARES kind=%d waiting=%d on=%d off=%d walking=%d riding=%d drawn=%d step=%.3fms worst=%.3fms",kind,waiting,P::boarded,P::alighted,most_,riding,P::shown,sum/j,worst);
+  want(waiting>2,"People wait on the platform");want(P::boarded>1,"Some get on");want(P::alighted>1,"Some get off");want(riding>20,"Most seats have somebody in them");
+  if(kind)continue;
+  // Off the rails, they climb out.
+  for(int i=0;i<60*25;i++)turn();a.speed=28;derail(k,0,28,.8f);for(int i=0;i<60*28;i++){user.eye=carAt(k,1).p+r*24.f+V{0,9,0};turn();if(i==60||i==60*20){const V q=carAt(k,0).p;pic(i==60?"wreck":"out",q+r*17.f+V{0,6,0}-f*6.f,q,.7f);}}
+  logline("FARES climbed out=%d",P::escaped);want(P::escaped>4,"They climb out of a wreck");
+ }
+ logline("MAP FARES %s bad=%d",bad?"FAIL":"PASS",bad);
+}
+// Each kind of carriage stood out in the open to be looked at.
+static void mapTrains(){
+ using namespace Rail;mapStart();user.mode=0;auto& l=lineOf(0);const V spot=at(l,1500);user.eye=spot+V{0,6,0};for(int i=0;i<20;i++){tick();eventCount=0;}Phys::blend=1;
+ for(int kind=0;kind<3;kind++)for(int k=0;k<count;k++){if(int(World::trains[k].kind)!=kind)continue;
+  using namespace Actors;for(int j=0;j<count;j++)for(U i=0;i<World::trains[j].cars;i++)states[nRoad+slots[j][i]].p.y=-300;
+  auto& a=states[nRoad+slots[k][0]];auto& b=states[nRoad+slots[k][1]];const float s=1500;auto put_=[&](State& v,int slot,float c){auto& car=Coach::Street::plan(merseyFirst+slot);const V p=at(l,c+car.front),q=at(l,c-car.rear);v.p=(p+q)*.5f;v.dir=norm(p-q);v.hidden=false;v.committed=true;};put_(a,slots[k][0],s);put_(b,slots[k][1],s-pitch(k));
+  const V f=a.dir,r={-f.z,0,f.x};const float fl=floorOf(k),len_=reach(k);auto pic=[&](const char* n,V from,V to,float tan){char name[40];sprintf(name,"train-%s-%d",n,kind);Camera cam=look(a.p+f*from.x+r*from.z+V{0,from.y,0},a.p+f*to.x+r*to.z+V{0,to.y,0});cam.tanHalfY=tan;frame(cam,name);};
+  pic("front",{len_+6.5f,2.2f,5.f},{len_-1.5f,1.7f,0},.42f);pic("side",{0,2.4f,13},{0,1.7f,0},.55f);pic("top",{len_+3,7.5f,-7},{2,2,0},.6f);pic("bogie",{-doorOf(k)-3.4f,1.7f,3.6f},{-doorOf(k),1.4f,0},.6f);pic("join",{-len_-2.5f,1.9f,4.6f},{-len_-.2f,1.8f,0},.5f);
+  pic("inside",{-len_+1.2f,fl+1.62f,.25f},{len_,fl+.9f,0},.75f);pic("cab",{len_-(kind?1.15f:1.65f),fl+(kind?1.32f:1.52f),0},{len_+30,fl+1.f,0},.75f);pic("seats",{-1.9f,fl+1.62f,.3f},{.8f,fl+.6f,-1.3f},.7f);break;}
+ logline("MAP TRAINS PASS");
+}
+// Trains thrown off the line in a few places and ways, one after another.
+static void mapDerail(){
+ using namespace Rail;mapStart();const int only=option("--derail=",-1);const bool shots=opt("--derail-shots");int bad=0;
+ {int gone=0,looked=0;for(int k=0;k<count;k++){auto& l=lineOf(k);if(k&&World::trains[k-1].line==World::trains[k].line)continue;int n=0;V first{};for(float s=1;s<l.length-1;s+=.7f){++looked;if(!railed(k,s)){if(!n++)first=at(l,s);}}if(n)logline("DERAIL line %u: %d of %.0f places without a rail, first %.1f %.1f %.1f",World::trains[k].line,n,l.length/.7f,first.x-streetOrigin.x,first.y,first.z-streetOrigin.z);gone+=n;}logline("DERAIL rails looked=%d missing=%d",looked,gone);if(gone)++bad;}
+ struct Case {const char* name;int train;float s;int way;};static const Case cases[]={{"country",0,1500,0},{"viaduct",0,2500,1},{"bridge",2,700,0},{"tube",9,-1,0},{"car",0,2400,2},{"rocket",1,1500,3}};
+ for(int c=0;c<int(sizeof cases/sizeof *cases);c++){
+  if(only>=0&&only!=c)continue;auto& q=cases[c];numEdits=0;user.mode=0;clearWorld();visitStreet();consume();user.mode=0;const int k=q.train,cars=int(World::trains[k].cars);auto& lead=carOf(k);auto& l=lineOf(k);
+  const float s0=q.s<0?mark(k,0)+150:q.s;lead.t=s0-(q.s<0?100:190);lead.bay=aim(k,lead.t,1);lead.cruise=0;lead.speed=World::trains[k].speed;halted[k]=lead.speed;Rail::pose(k);const V spot=at(l,s0),f=flatten(at(l,s0+1)-spot),r={-f.z,0,f.x};
+  user.eye=spot+r*20.f+V{0,7.f,0};for(int i=0;i<10;i++){tick();eventCount=0;}
+  if(q.way==0){for(int j=0;j<4&&railed(k,s0);j++)execute({simTick,0,spot+r*(j&1?.72f:-.72f)+V{0,-.05f,0},{0,-1,0},1.1f,0,2},true);}
+  if(q.way==1)for(int j=-2;j<3;j++)execute({simTick,0,at(l,s0+j*2.6f)+V{0,-.6f,0},{0,-1,0},4.4f,0,2},true);
+  if(q.way==2){check(WorldTraffic::bring(0),"A car for the line");int id=-1;float near=1e9f;for(int j=0;j<Cars06::merseySlots;j++){auto& a=Actors::states[Actors::nRoad+j];if(a.hidden||a.committed||mine(WorldTraffic::role[j]))continue;const float d=len(a.p-user.eye);if(d<near){near=d;id=Actors::nRoad+j;}}auto& a=Actors::states[id];a.p=spot;a.dir=r;a.committed=false;a.parked=true;}
+  logline("DERAIL %s rail there=%d edits=%d",q.name,int(railed(k,s0)),numEdits);
+  if(opt("--track-shot")){Arsenal::explode(at(l,s0-9)+V{0,.1f,0},{0,1,0},3.2f,0);Arsenal::explode(at(l,s0+12)+V{0,.1f,0},{0,1,0},1.2f,0);for(int i=0;i<150;i++){user.mode=0;Phys::tick(1/60.f);++simTick;eventCount=0;}logline("  sheets=%d flakes=%d snaps=%d",Terrain::sheets.n,Terrain::flakes.n,Terrain::snaps.n);Terrain::eachTrack(spot,8,[&](int row,int part){auto& b=boxes[row];if(part==1)logline("  rail %d at %.2f %.2f %.2f size %.2f %.3f %.3f pose=%x cut=%d",row,b.p.x-spot.x,b.p.y-spot.y,b.p.z-spot.z,b.s.x,b.s.y,b.s.z,World::pose(row),int(Terrain::cut[row>>3]>>(row&7)&1));});for(int i=0;i<Terrain::sheets.n;i++){auto& s=Terrain::sheets[i];auto& b=boxes[s.row];if(b.s.y<.15f||b.s.z>.09f)continue;logline("  sheet %d size %.2f at %.2f %.2f %.2f",s.row,b.s.x,b.p.x-spot.x,b.p.y-spot.y,b.p.z-spot.z);for(int k=s.head;k>=0;k=Terrain::flakes[k].next)logline("    %.2f..%.2f lift %.2f",Terrain::flakes[k].x,Terrain::flakes[k].X,Terrain::flakes[k].lift);}
+   
+char name[40];sprintf(name,"track-%s",q.name);Camera cam=look(spot+r*(k==9?2.f:9.f)-f*(k==9?14.f:4.f)+V{0,k==9?2.5f:6.f,0},spot);cam.tanHalfY=.75f;frame(cam,name);
+continue;}
+  float fastest=0,roll=0,wide=0;int off=0,first=-1,still=0;V top=spot;double cost=now(),worst=0;int t=0,pic=0;const float want[]={.35f,1.1f,2.2f,4.5f,99};
+  for(;t<60*40;t++){user.mode=0;const double w=now();tick();eventCount=0;worst=mx(worst,now()-w);
+   if(q.way==3&&t==60){const V aim_=carAt(k,1).p+V{0,.8f,0};Arsenal::explode(aim_+r*1.5f,-r,3.2f,0);}
+   int n=0;float quick=0;for(int i=0;i<cars;i++){auto& a=carAt(k,i);n+=!a.committed;roll=mx(roll,a.committed?0:ab(a.panic));const float v=a.committed?ab(a.speed):len(Road::parkedVelocity(a));quick=mx(quick,v);if(!a.committed){const V d=a.p-at(l,clamp(lead.t-pitch(k)*i,0,l.length));wide=mx(wide,ab(d.x*r.x+d.z*r.z));}if(!(len(a.p)<30000)||!(len(a.dir)<1.1f)){logline("DERAIL broke at %d car %d",t,i);++bad;t=1<<20;break;}}
+   if(n&&first<0){first=t;fastest=quick;top=carAt(k,0).p;}off=n;
+   if(first>=0&&shots&&pic<5&&(t-first)/60.f>=want[pic]){V mid{};for(int i=0;i<mn(4,cars);i++)mid+=carAt(k,i).p*(1.f/mn(4,cars));char name[40];sprintf(name,"derail-%s-%c",q.name,'a'+pic);Camera cam=look(mid+r*(pic&1?26.f:-24.f)+f*(pic<2?20.f:6.f)+V{0,q.way==0&&k==9?2.f:13.f,0},mid);if(k==9)cam=look(carAt(k,0).p+f*16.f+V{0,2.2f,0},carAt(k,0).p+V{0,1,0});cam.tanHalfY=.75f;frame(cam,name);++pic;}
+   if(first>=0&&(t-first)%180==179)logline("  after %.0fs quick=%.2f",(t-first)/60.f,quick);
+   if(first>=0&&quick<.1f){if(++still>90)break;}else still=0;if(first<0&&t>60*14)break;}
+  const float took=first<0?0:(t-first-90)/60.f;const V end=carAt(k,0).p;
+  if(shots&&first>=0){for(int i=0;i<240;i++){user.mode=0;tick();eventCount=0;}V mid{};for(int i=0;i<cars;i++)mid+=carAt(k,i).p*(1.f/cars);char name[40];sprintf(name,"derail-%s-f",q.name);Camera cam=look(mid+r*34.f+f*12.f+V{0,k==9?2.f:20.f,0},mid);if(k==9)cam=look(carAt(k,0).p+f*16.f+V{0,2.2f,0},carAt(k,0).p+V{0,1,0});cam.tanHalfY=.75f;frame(cam,name);}
+  for(int i=0;i<cars;i++){auto& a=carAt(k,i);const V d=a.p-spot;logline("  car %d off=%d along=%.1f across=%.1f y=%.2f floor=%.2f lean=%.2f nose=%.2f missing=%x crumple=%.2f",i,int(!a.committed),dot(d,f),dot(d,r),a.p.y,groundY(a.p+V{0,1.5f,0},60),a.committed?0:a.panic,a.dir.y,Actors::dents[Actors::nRoad+slots[k][i]].missing,Actors::dents[Actors::nRoad+slots[k][i]].crumple[0]);}
+  logline("DERAIL %s off=%d/%d at %.1f m/s, slid %.0f m in %.1fs, lean=%.2f wide=%.1f edits=%d mean=%.2fms worst=%.1fms",q.name,off,cars,fastest,first<0?0.f:len(end-top),took,roll,wide,numEdits,1000*(now()-cost)/mx(1,float(t)),1000*worst);
+  if((q.way!=2&&!off)||took>30)++bad;
+  // What is left comes back from a save the same, and nobody else runs into it.
+  if(q.way==0&&c==0){float put[8][3];for(int i=0;i<cars;i++){auto& a=carAt(k,i);put[i][0]=a.p.x;put[i][1]=a.p.y;put[i][2]=a.panic;}const U hash=stateHash();save();const int ticks=simTick;replayStart(true,true);for(int j=0;j<=ticks+1&&replay;j++){tick();eventCount=0;}float drift=0;for(int i=0;i<cars;i++){auto& a=carAt(k,i);drift=mx(drift,ab(put[i][0]-a.p.x)+ab(put[i][1]-a.p.y)+ab(put[i][2]-a.panic));}logline("DERAIL saved same=%d drift=%.3f",int(stateHash()==hash),drift);if(stateHash()!=hash||drift>.05f)++bad;}
+ }
+ logline("MAP DERAIL %s bad=%d",bad?"FAIL":"PASS",bad);if(bad)fail("map derail");
+}
+// Someone takes the handle: a stop at a station, the horn, a bend too fast, and what is in front.
+static void mapCab(){
+ using namespace Rail;mapStart();int bad=0;auto turn=[&]{rideInput(1/60.f);memset(pressed,0,sizeof pressed);tick();eventCount=0;};auto expect=[&](bool ok,const char* what){logline("CAB %s %s",ok?"PASS":"FAIL",what);if(!ok)++bad;};
+ for(int kind=0;kind<2;kind++){const int k=kind?9:0;numEdits=0;user.mode=0;clearWorld();visitStreet();consume();rider={};driver.train=-1;memset(keys,0,sizeof keys);auto& lead=carOf(k);
+  auto board=[&](float t,float speed){int n=0;for(int o=0;o<count;o++)if(o!=k&&World::trains[o].line==World::trains[k].line){auto& b=carOf(o);b.t=t-420*++n;if(b.t<0)b.t+=lineOf(k).length;b.bay=aim(o,b.t,1);b.cruise=0;Rail::pose(o);}lead.t=t;lead.bay=aim(k,t,1);lead.cruise=0;lead.speed=speed;halted[k]=speed;Rail::pose(k);const float l=Coach::Street::plan(merseyFirst+slots[k][0]).l;enter(k,0,l-(tube(k)?2.05f:2.65f),0);user.yaw=rider.yaw;pressed['V']=true;turn();};
+  board(mark(k,0)+40,5);expect(driver.train==k,"Taking the handle in the cab");keys['W']=1;for(int j=0;j<60*9;j++)turn();logline("CAB train %d speed %.1f limit %.1f",k,lead.speed,World::trains[k].speed);expect(lead.speed>9,"It pulls away");
+  {Camera cam=getCamera();frame(cam,kind?"cab-in-1":"cab-in-0");}pressed['C']=true;turn();{Camera cam=getCamera();frame(cam,kind?"cab-out-1":"cab-out-0");}pressed['C']=true;pressed['H']=true;turn();
+  // Bring it to rest at the next stop by hand.
+  float peak=0;bool stopped=false;for(int j=0;j<60*400&&!stopped;j++){const U bay=aim(k,lead.t,1);const float left=away(k,lead.t,mark(k,target(bay)),1),v=lead.speed;const bool brake=v*v>2*2.0f*mx(0,left-3.f)||v>World::trains[k].speed;keys['W']=!brake&&v<World::trains[k].speed-1;keys['S']=brake;if(v<.8f&&left>4&&left<900){keys['W']=1;keys['S']=0;}turn();peak=mx(peak,v);stopped=lead.cruise>0;if(adrift(k))break;}
+  keys['W']=keys['S']=0;logline("CAB stop t=%.1f speed=%.2f left=%.1f clear=%.1f adrift=%d hold=%.1f",lead.t,lead.speed,away(k,lead.t,mark(k,target(aim(k,lead.t,1))),1),clear(k,1),int(adrift(k)),lead.hold-Actors::clockTime);expect(stopped,"Stopped by hand at a platform");for(int j=0;j<150;j++)turn();expect(open(k),"Its doors open");keys['W']=1;for(int j=0;j<60*6;j++)turn();expect(!open(k)&&lead.speed>2,"Doors shut before it goes");
+  // Flat out, until something gives.
+  float top=0;int j=0;for(;j<60*240&&!adrift(k);j++){turn();top=mx(top,lead.speed);}logline("CAB flat out %.1f m/s, off the line=%d after %.0f s",top,int(adrift(k)),j/60.f);keys['W']=0;if(kind)expect(adrift(k),"A bend too fast throws it off");
+  if(adrift(k)){expect(rider.on&&driver.train<0,"Still aboard the wreck");for(int q=0;q<60;q++)turn();{Camera cam=getCamera();frame(cam,kind?"cab-wreck-1":"cab-wreck-0");}for(int q=0;q<60*30&&rider.calm<1;q++){turn();if(q%60==0)logline("CAB lie %d on=%d mode=%d eye=%.1f %.1f %.1f car=%.1f %.1f %.1f calm=%.1f v=%.2f %.2f",q/60,int(rider.on),user.mode,user.eye.x-streetOrigin.x,user.eye.y,user.eye.z-streetOrigin.z,carOf(k).p.x-streetOrigin.x,carOf(k).p.y,carOf(k).p.z-streetOrigin.z,rider.calm,carOf(k).speed,carOf(k).cruise);}const V p=carOf(k).p;pressed['V']=true;turn();for(int q=0;q<120;q++){turn();if(q%15==0)logline("CAB free %d mode=%d eye=%.1f %.2f %.1f",q,user.mode,user.eye.x-streetOrigin.x,user.eye.y,user.eye.z-streetOrigin.z);}
+   expect(user.mode==1&&!rider.on&&len(user.eye-p)<16,"Climbed out");logline("CAB out at %.1f %.1f %.1f from it, grounded=%d",user.eye.x-p.x,user.eye.y-p.y,user.eye.z-p.z,int(user.grounded));{Camera cam=getCamera();frame(cam,kind?"cab-free-1":"cab-free-0");}}
+ }
+ // Into the back of another train.
+ {numEdits=0;user.mode=0;clearWorld();visitStreet();consume();rider={};driver.train=-1;memset(keys,0,sizeof keys);const int k=9,o=10;if(World::trains[o].line==World::trains[k].line){auto& b=carOf(o);b.t=mark(o,1)+60;b.speed=0;b.cruise=60;halted[o]=0;Rail::pose(o);
+   auto& lead=carOf(k);lead.t=b.t-span(o)-reach(o)-reach(k)-90;lead.bay=aim(k,lead.t,1);lead.cruise=0;lead.speed=14;halted[k]=14;Rail::pose(k);enter(k,0,Coach::Street::plan(merseyFirst+slots[k][0]).l-2.05f,0);user.yaw=rider.yaw;pressed['V']=true;turn();keys['W']=1;int j=0;for(;j<60*20&&!adrift(k);j++)turn();keys['W']=0;for(int q=0;q<240;q++)turn();
+   expect(adrift(k)&&adrift(o),"Two trains wrecked together");for(int i=0;i<3;i++)logline("CAB crumple %.2f %.2f",Actors::dents[Actors::nRoad+slots[k][i]].crumple[0],Actors::dents[Actors::nRoad+slots[o][i]].crumple[0]);}}
+ logline("MAP CAB %s bad=%d",bad?"FAIL":"PASS",bad);if(bad)fail("map cab");
+}
 // How each vehicle drives, in numbers. The road runs under a car that stays
 // put, so any street will do.
 #include "handling_checks.inc"

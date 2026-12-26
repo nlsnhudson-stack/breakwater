@@ -200,7 +200,7 @@ struct HullSweep {
  void other(HullPose pose,U mesh,U absent,int id){
   auto& t=Coach::Street::plan(mesh);
   V h={t.l+.22f,t.roof*.5f+.44f,t.w+.23f};
-  V c=pose.foot+V{0,t.roof*.5f,0};
+  V c=pose.foot+pose.b.turn({0,t.roof*.5f,0});
   if(!Phys::together(c-centre,extent+pose.b.extent(h)))return;
   // The two bumpers may already overlap after a shove. Interior seams
   // of the opposite bumper must not catch the car on the way back out.
@@ -238,7 +238,7 @@ static bool streetBlocked(V foot,float yaw,bool placement,bool* loose){
   if(a.hidden||Actors::riding==id)continue;
   U kind=Actors::seeds[id].kind;if(Cars06::ship(kind)||kind==4)continue;
   U gone=Actors::dents[id].missing;
-  scan.other(parkedPose(a.p,a.dir,kind,gone),kind,gone,id);
+  HullPose pose=parkedPose(a.p,a.dir,kind,gone);if(mapMode&&Rail::lost(id))pose.b=Rail::lying(id);scan.other(pose,kind,gone,id);
  }
  if(scan.best.zone>=0){
   if(commit){

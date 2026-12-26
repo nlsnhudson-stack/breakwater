@@ -10,6 +10,7 @@ namespace WorldTraffic {
 using namespace Cars06;
 enum {Free=-1,Moving=-2};
 static int role[merseySlots],moving;static bool assigned;
+static bool onRails(int id);
 }
 namespace MapVehicles {static float length(int design);static bool traffic[Cars06::merseyModels+Cars06::maxMade];}
 namespace Rail {static void assign(int (&)[Cars06::merseySlots]);static bool mine(int);static void place(int);constexpr int Role=-100000;}
@@ -269,7 +270,7 @@ static void step(float dt){
  for(int s=0;s<merseySlots;s++){
   auto& a=states[nRoad+s];
   if(a.hidden||(Rail::mine(role[s])&&a.committed))continue;
-  if(!a.committed){a.panic=0;if(!(dents[nRoad+s].missing&(1u<<Coach::Street::Floor)))still[stills++]=nRoad+s;continue;}
+  if(!a.committed){if(!Rail::mine(role[s]))a.panic=0;if(!(dents[nRoad+s].missing&(1u<<Coach::Street::Floor)))still[stills++]=nRoad+s;continue;}
   if(a.light>=World::head.lanes){a.committed=false;a.cruise=0;continue;}
   cars[n++]=s;
   int hold=World::lanes[a.light].junction>=0?int(a.light):(a.bay&4)?follow(a.light,a.bay&3):-1;

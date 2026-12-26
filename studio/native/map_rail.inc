@@ -23,6 +23,7 @@ static void assign(int (&role)[merseySlots]){
   for(int s=merseySlots-1;s>=merseyModels+maxMade;s--)if(role[s]==-1&&slotModel[s]!=s){role[s]=Role-k*longest-int(i);slotModel[s]=design;slots[k][i]=s;break;}
  }
 }
+static Actors::State& carOf(int k){return Actors::states[Actors::nRoad+slots[k][0]];}
 static float reach(int k){return Coach::Street::plan(merseyFirst+slots[k][0]).l;}
 static float pitch(int k){return 2*reach(k)+.55f;}
 static float span(int k){return pitch(k)*float(World::trains[k].cars-1);}
@@ -60,39 +61,56 @@ static void place(int k){
  auto& a=states[nRoad+slots[k][0]];auto& l=lineOf(k);a.t=l.closed?t.start:clamp(t.start,span(k)+reach(k),l.length-reach(k));a.bay=aim(k,a.t,1);halted[k]=0;pose(k);
 }
 static void hush(int slot){auto& a=Actors::states[Actors::nRoad+slot];Actors::dents[Actors::nRoad+slot].missing&=~U(a.dwell);a.dwell=0;}
-static bool broken(int slot){auto& a=Actors::states[Actors::nRoad+slot];auto& d=Actors::dents[Actors::nRoad+slot];return !a.committed||d.disabled||d.drop>0||d.fire>0||d.exploded;}
+static bool broken(int slot){return !Actors::states[Actors::nRoad+slot].committed;}
+// Any vehicle on the track there, or a carriage lying across it.
+static bool others(int k,V p){
+ for(int j=0;j<merseySlots;j++){auto& a=Actors::states[Actors::nRoad+j];if(a.hidden||ab(a.p.y-p.y)>3)continue;const V d=p-a.p;if(d.x*d.x+d.z*d.z>13*13||(mine(WorldTraffic::role[j])&&a.committed))continue;
+  const V f=norm(V{a.dir.x,0,a.dir.z});auto& t=Coach::Street::plan(merseyFirst+j);const float lean=mine(WorldTraffic::role[j])?1.45f*sinf(a.panic):0.f;if(ab(dot(d,f))<t.l+1&&ab(d.z*f.x-d.x*f.z+lean)<t.w+1.2f+.4f*ab(lean))return true;}
+ return false;
+}
 // Something on the rails within stopping distance, or no rails.
+static bool railed(int k,float s);static bool standing(V,V);
 static bool blocked(int k,float ahead,int dir){
  auto& l=lineOf(k);auto& a=Actors::states[Actors::nRoad+slots[k][0]];const float nose=dir>0?a.t+reach(k):a.t-span(k)-reach(k);
  for(float d=1.2f;d<ahead;d+=2.4f){
   const float s=nose+dir*d;if(!l.closed&&(s<.5f||s>l.length-.5f))break;const V p=at(l,s);
   if(groundY(p+V{0,.5f,0},1.7f)<p.y-1.1f)return true;
-  if(overlap(p+V{0,1.55f,0},{.8f,.8f,.8f}))return true;
+  if(standing(p+V{0,1.55f,0},{.8f,.8f,.8f})&&barred(p+V{0,1.55f,0},{.8f,.8f,.8f}))return true;
+  // A broken rail is hard to see until it is close.
+  if(d<16&&numEdits&&!railed(k,s))return true;
+  if(others(k,p))return true;
  }
  return false;
 }
 static void struck(V side,V f,float speed);
+// The train someone is driving, and what they do with the handle.
+static struct {int train=-1,dir=1;float handle=0,served=-1e9f;} driver;
+// How far it is to the next train on the same line.
+static float clear(int k,int dir){
+ auto& l=lineOf(k);const float nose=dir>0?carOf(k).t+reach(k):carOf(k).t-span(k)-reach(k);float best=1e9f;
+ for(int o=0;o<count;o++)if(o!=k&&World::trains[o].line==World::trains[k].line){auto& a=carOf(o);for(float s=a.t+reach(o);s>a.t-span(o)-reach(o)-1;s-=6){float d=(s-nose)*dir;if(l.closed){d-=l.length*float(int(d/l.length));if(d<0)d+=l.length;}if(d>=0)best=mn(best,d);}}
+ return best;
+}
+}
+#include "map_rail_wreck.inc"
+namespace Rail {
 static void step(float dt){
  using namespace Actors;
  for(int k=0;k<count;k++){
   auto& t=World::trains[k];auto& l=lineOf(k);auto& lead=states[nRoad+slots[k][0]];auto& run=halted[k];
-  bool hurt=false;for(U i=0;i<t.cars;i++){const int s=slots[k][i];auto& a=states[nRoad+s];if(!a.committed&&a.dwell>=4){hush(s);a.dwell=0;}hurt|=broken(s);}
-  float speed=lead.committed?ab(lead.speed):mx(0,run-dt*7);
-  const V here=lead.p-user.eye;const bool close=here.x*here.x+here.z*here.z<900*900;
-  if(hurt){
-   // A wreck in the train stops all of it. What stands on nothing then falls.
-   speed=mx(0,speed-dt*7);lead.t+=dirOf(lead.bay)*speed*dt;run=speed;lead.cruise=0;
-   for(U i=0;i<t.cars;i++){auto& a=states[nRoad+slots[k][i]];if(!a.committed)continue;a.speed=speed;a.moving=speed>.03f;a.brake=true;
-    if(broken(slots[k][i])||(close&&(simTick+i)%20==0&&groundY(a.p+V{0,.5f,0},1.9f)<a.p.y-1.3f)){a.committed=false;a.speed=speed*(a.dir.x*(at(l,lead.t+1)-at(l,lead.t)).x+a.dir.z*(at(l,lead.t+1)-at(l,lead.t)).z>0?1.f:-1.f)*dirOf(lead.bay);a.cruise=0;a.dwell=0;dents[nRoad+slots[k][i]].check=true;}}
-   pose(k);continue;
-  }
+  if(adrift(k)){wreckStep(k,dt);continue;}
+  bool hurt=false;for(U i=0;i<t.cars;i++){auto& d=dents[nRoad+slots[k][i]];d.check=false;d.drop=0;hurt|=d.disabled||d.fire>0;}
+  float speed=ab(lead.speed);const V here=lead.p-user.eye;const bool close=here.x*here.x+here.z*here.z<900*900;
+  const bool hand=driver.train==k;if(hand&&lead.cruise<=0&&driver.dir!=dirOf(lead.bay)){if(speed<.15f){lead.bay=aim(k,lead.t,driver.dir);if(dirOf(lead.bay)!=driver.dir)lead.bay^=1u;speed=0;}}
   int dir=dirOf(lead.bay);const int stop=target(lead.bay);
   if(lead.cruise>0){
+   if(hand)lead.cruise=driver.handle>.1f?mn(lead.cruise,1.2f):mx(lead.cruise,1.4f);
    // Standing at a platform: doors out of the way, then shut before it goes.
    lead.cruise-=dt;lead.stride+=dt;speed=0;const bool wide=lead.cruise>1.2f&&lead.stride>1.1f;
    for(U i=0;i<t.cars;i++){const int s=slots[k][i];auto& a=states[nRoad+s];auto& d=dents[nRoad+s];
     if(wide&&!U(a.dwell)){const U m=U(doorsOf(k,int(i),stop))&~d.missing;d.missing|=m;a.dwell=float(m);}else if(!wide&&U(a.dwell))hush(s);}
-   if(lead.cruise<=0){lead.cruise=0;lead.stride=0;lead.bay=aim(k,lead.t,dir);dir=dirOf(lead.bay);}
+   if(lead.cruise<=0){lead.cruise=0;lead.stride=0;if(hand)driver.served=lead.t;lead.bay=aim(k,lead.t,hand?driver.dir:dir);dir=dirOf(lead.bay);}
+  }else if(hand){if(!drive(k,speed,dir,dt)){run=speed;continue;}
   }else{
    const float left=away(k,lead.t,mark(k,stop),dir),pull=t.kind?1.15f:.8f;
    float want=mn(t.speed,__builtin_sqrtf(2*pull*mx(0,left)));
@@ -101,10 +119,13 @@ static void step(float dt){
    const float nose=dir>0?lead.t+reach(k):lead.t-span(k)-reach(k);const V tip=at(l,nose),f=norm(at(l,nose+dir)-tip),d=user.eye-tip;
    if(user.mode==1){const float ahead=dot(d,f),across=d.z*f.x-d.x*f.z;
     if(ab(across)<1.75f&&ab(d.y-1.7f)<2.2f){if(ahead>0&&ahead<7+speed*speed*.12f)lead.hold=clockTime+.6f;if(ahead>-1.5f&&ahead<.55f&&speed>1.5f)struck(V{-f.z,0,f.x}*(across<0?-1.f:1.f),f,speed);}}
-   if(lead.hold>clockTime)want=0;
+   if(lead.hold>clockTime||hurt)want=0;
+   // The signals keep it off the train in front.
+   want=mn(want,__builtin_sqrtf(2*pull*mx(0,clear(k,dir)-14)));
    speed=speed<want?mn(want,speed+dt*pull):mx(want,speed-dt*(lead.hold>clockTime?4.2f:pull*1.5f));
    if(left<.07f&&speed<.5f){lead.t=mark(k,stop);if(l.closed&&lead.t>=l.length)lead.t-=l.length;speed=0;lead.stride=0;const bool end=!l.closed&&(aim(k,lead.t,dir)&1)!=(lead.bay&1);lead.cruise=t.kind?13.f:end?24.f:18.f;}
    else if(lead.hold<=clockTime&&speed<.22f&&left>=.07f)speed=.22f;
+   if(speed>.4f&&close)gap(k,speed,dir);if(adrift(k)){run=speed;continue;}
    lead.t+=dir*mn(speed*dt,mx(0,left));if(l.closed){if(lead.t>=l.length)lead.t-=l.length;if(lead.t<0)lead.t+=l.length;}
   }
   const bool brake=speed<ab(lead.speed)-.002f||speed<.05f;
