@@ -7,7 +7,8 @@ import {floorPlan} from './plan.mjs'
 import {mapMaker} from './mapmaker.mjs'
 import {newMap,drawRoad,checkMap} from './maps.mjs'
 import {vehiclePanel} from './vehicle-panel.mjs'
-import {setMade,madeVehicles,mapVehicle} from './maps.mjs'
+import {setMade,madeVehicles,mapVehicle,madeLimit} from './maps.mjs'
+import {carriages,setCarriages} from './trains.mjs'
 import {inspect,calibration} from './quality.mjs'
 import {presets,forms} from './craft.mjs'
 import {viewport} from './viewport.mjs'
@@ -50,17 +51,17 @@ const vp=viewport($('stage'),(b,shift,point,normal)=>{
 },(by,resize)=>apply({op:resize?'scale':'move',where:q(),by}))
 async function sources(i=source){
  source=i;tabs('sources',['Street','Fleet','Kits','Saved'],i,j=>{$('search').value='';sources(j)})
- library=[initial.catalog,[...initial.fleet.filter(m=>!m.gone),...madeVehicles().map(v=>({label:v.name,made:true,map:true,slot:mapVehicle+v.base}))],kits.map((label,id)=>({label,id})),[]][i]
+ library=[initial.catalog,[...initial.fleet.filter(m=>!m.gone),...madeVehicles().map(v=>({label:v.name,made:true,map:true,slot:mapVehicle+v.base})),...carriages.map(label=>({label,train:true}))],kits.map((label,id)=>({label,id})),[]][i]
  if(i===3)library=(await api('list')).map(label=>({id:label,label}))
  showList()
 }
 function showList(){
  $('assets').replaceChildren()
  for(let a of library.filter(a=>a.label.toLowerCase().includes($('search').value.toLowerCase()))){
- let current=source===0?a.owner===doc.owner:source===1?a.made?a.label===doc.name&&doc.made!==undefined:a.slot===doc.slot&&doc.made===undefined:a.label===doc.name
- list('assets',a.label,a.count?.toLocaleString()||(['','', '＋','↗'][source]|| (a.air?'AIR':a.made?'YOURS':a.map?'MAP':a.car?'CAR':'SHIP')),async()=>{
+ let current=source===0?a.owner===doc.owner:source===1?a.train||a.made?a.label===doc.name&&doc.made!==undefined:a.slot===doc.slot&&doc.made===undefined:a.label===doc.name
+ list('assets',a.label,a.count?.toLocaleString()||(['','', '＋','↗'][source]|| (a.air?'AIR':a.train?'TRAIN':a.made?'YOURS':a.map?'MAP':a.car?'CAR':'SHIP')),async()=>{
  if(!(await mayLeave()))return
- open(source===2?kit(a.id):await api('load',{type:['bell','fleet','kit','saved'][source],id:a.made?a.label:a.owner??a.slot??a.id}))
+ open(source===2?kit(a.id):await api('load',{type:a.train?'train':['bell','fleet','kit','saved'][source],id:a.made||a.train?a.label:a.owner??a.slot??a.id}))
  },current,current?'#84e7c8':source===0?'#b99372':source===1?'#88aac5':'#8c91a5')
  }
  if(source===3)btn('Compose Bell Street scene',async()=>{
@@ -115,9 +116,10 @@ function open(d){
  vp.initialMode($('style').value)
  redraw(true);vp.frame(doc.blocks,'Orbit');showList();const late=outdated(d);status(late?late+(late===1?' linked copy was':' linked copies were')+' brought up to date with the master. Save to keep it':'Ready')
 }
+const carriage=()=>doc.made>=madeLimit
 function redraw(fit=false){
  vp.draw(doc,sel,hidden,fit);tree();detail()
- $('title').replaceChildren(el('b',doc.name),document.createTextNode(doc.scene?'Street scene   /   '+doc.scene.length+' owners':doc.masterFor?'Studio  /  Master':doc.plot?'Bell Street  /  Plot '+(doc.plot-62999):doc.owner?'Bell Street  /  '+doc.owner:doc.slot!=null?(doc.made!==undefined?'Yours  /  Vehicle':doc.slot>=20?'Every map  /  Vehicle':doc.slot<8?'Bell Street  /  Road':(doc.slot>=12&&doc.slot<20)?'Aircraft  /  Mesh nodes':'Marine  /  Shipyard'):'Studio  /  Custom asset'))
+ $('title').replaceChildren(el('b',doc.name),document.createTextNode(doc.scene?'Street scene   /   '+doc.scene.length+' owners':doc.masterFor?'Studio  /  Master':doc.plot?'Bell Street  /  Plot '+(doc.plot-62999):doc.owner?'Bell Street  /  '+doc.owner:doc.slot!=null?(carriage()?'Every map  /  Train':doc.made!==undefined?'Yours  /  Vehicle':doc.slot>=20?'Every map  /  Vehicle':doc.slot<8?'Bell Street  /  Road':(doc.slot>=12&&doc.slot<20)?'Aircraft  /  Mesh nodes':'Marine  /  Shipyard'):'Studio  /  Custom asset'))
  $('info').textContent=doc.blocks.length.toLocaleString()+' blocks　·　'+sel.size.toLocaleString()+' selected　·　'+hidden.size+' hidden　·　'+vp.stats().triangles.toLocaleString()+' triangles'
  $('undo').disabled=!undo.length;$('redo').disabled=!redo.length
 }
@@ -147,7 +149,7 @@ async function saveMaster(){
 }
 async function save(){
  if(doc.masterFor)return saveMaster()
- if(doc.slot>=12){await api('save-vehicle',doc);dirty(false);if(doc.made!==undefined)await shelfOfVehicles();status(doc.made!==undefined?'Saved '+doc.name+'. It is in the list on every map':'Saved. Every '+doc.name+' on every map is this one now');return true}
+ if(doc.slot>=12){await api('save-vehicle',doc);dirty(false);if(carriage()){setCarriages(await api('changed-trains'));learn(await api('masters'));status('Saved. Every '+doc.name.toLowerCase()+' on every map is this one now');return true}if(doc.made!==undefined)await shelfOfVehicles();status(doc.made!==undefined?'Saved '+doc.name+'. It is in the list on every map':'Saved. Every '+doc.name+' on every map is this one now');return true}
  doc.name=$('name').value.trim();let f=await api('save',doc);dirty(false);status('Saved '+f);if(source===3)sources();return true
 }
 // The shaper runs beside the files it needs. The new body is one undo step.
@@ -158,6 +160,10 @@ async function reshapeVehicle(shape){
 async function shelfOfVehicles(){setMade(await api('made-vehicles'));if(source===1)await sources()}
 async function createVehicle(name,bare){
  const d=await api('new-vehicle',{doc,name,bare});await shelfOfVehicles();open(d);mode=6;detail();showList();status(d.name+' is ready. It is in the list of vehicles on every map')
+}
+async function resetCarriage(){
+ if(!(await mayLeave()))return
+ open(await api('reset-vehicle',doc.name));setCarriages(await api('changed-trains'));mode=6;detail();status('The original '+doc.name.toLowerCase()+' is back on every map')
 }
 async function dropVehicle(){
  const name=doc.name;if(!initial.smoke&&!confirm('Remove '+name+'? Maps leave its space empty. A copy stays in the history folder.'))return
@@ -183,7 +189,7 @@ function detail(){
  tabs('modes',['Inspect','Make','Build','Shape','Finish','Test','Codex'],order.indexOf(mode),i=>{mode=order[i];detail();$('detail').scrollTop=0})
  let a=$('detail');a.replaceChildren()
  const chosen=picked(),b=chosen[0],set=sel.size?chosen:doc.blocks,box=bounds(set),where=q()
- if(mode===6&&doc.slot>=20){vehiclePanel(a,{doc,chosen,made:madeVehicles(),status,apply:c=>{const keep=sel;apply(c);if(c.op!=='set'){sel=new Set([...keep].filter(id=>doc.blocks.some(b=>b.id===id)));redraw()}},reshape:reshapeVehicle,create:createVehicle,remove:dropVehicle,drive:()=>native('play'),save:()=>save()});return}
+ if(mode===6&&doc.slot>=20){vehiclePanel(a,{doc,chosen,made:madeVehicles(),status,apply:c=>{const keep=sel;apply(c);if(c.op!=='set'){sel=new Set([...keep].filter(id=>doc.blocks.some(b=>b.id===id)));redraw()}},carriage:carriage(),reset:()=>resetCarriage(),reshape:reshapeVehicle,create:createVehicle,remove:dropVehicle,drive:()=>native('play'),save:()=>save()});return}
  if(mode===6){
   builderPanel(a,{doc,chosen,plots:initial.plots,status,apply:(op,plain)=>{if(op)apply(op);if(plain||!op){sel.clear();redraw()}return doc},library:masterShelf,build:async(plot,spec,link)=>{try{if(!(await mayLeave()))return;open(await api('build',{plot,spec,link}));mode=6;dirty();detail()}catch(e){status(e.message)}}})
   return
@@ -314,7 +320,8 @@ function tests(a){
  })
  selectionButton.id='selection-check'
  hr();title('Native engine')
- line((doc.slot>=12&&doc.slot<20)?'There is one '+doc.name+'. Every copy on every map is this one. Its contact points and moving joints stay where they were made.':doc.slot>=20?(doc.made!==undefined?doc.name+' is one of your own vehicles.':'There is one '+doc.name+'. Every copy on every map is this one.')+' Weight, power and wheels are in the Make tab.':doc.slot<8?'Test the selected vehicle in Bell Street.':(doc.slot>=8&&doc.slot<20)?'Inspect this vessel on its native water route.':'Compile a private Bell Street copy with this asset in place.')
+ line((doc.slot>=12&&doc.slot<20)?'There is one '+doc.name+'. Every copy on every map is this one. Its contact points and moving joints stay where they were made.':doc.slot>=20?(carriage()?'Every '+doc.name.toLowerCase()+' on every map is this one.':doc.made!==undefined?doc.name+' is one of your own vehicles.':'There is one '+doc.name+'. Every copy on every map is this one.')+' Weight, power and wheels are in the Make tab.':doc.slot<8?'Test the selected vehicle in Bell Street.':(doc.slot>=8&&doc.slot<20)?'Inspect this vessel on its native water route.':'Compile a private Bell Street copy with this asset in place.')
+ if(carriage()){btn('Save for every map',()=>save(),a,true).id='saveVehicle';btn('Put the original back',resetCarriage);line('To see it run, open a map with a railway in the map maker and press Play.');return}
  if(doc.slot>=20){
  const go=btn('Drive it',()=>native('play'),a,true);go.id='driveVehicle';const keep=btn('Save for every map',()=>save());keep.id='saveVehicle'
  if(doc.made===undefined)btn('Put the original back',async()=>{if(await mayLeave()){open(await api('reset-vehicle',doc.slot));status('The original '+doc.name+' is back on every map')}})
@@ -425,7 +432,7 @@ window.onkeydown=e=>{
  }else vp.walk(k)
 }
 async function init(){
- initial=await api('init');learn(initial.masters);setMade(initial.made);open(initial.doc);await sources()
+ initial=await api('init');learn(initial.masters);setMade(initial.made);setCarriages(initial.trains);open(initial.doc);await sources()
  if(!initial.hidden){
  window.onbeforeunload=e=>{if(changed){e.returnValue=false;mayLeave().then(ok=>{if(ok){dirty(false);window.close()}})}}
  return

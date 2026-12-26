@@ -1,10 +1,10 @@
 import {aircraft,openAir,packAir,saveAir,resetAir,placeAircraft} from './air.mjs'
 import fs from 'node:fs'
 import {check,project,xyz,materials} from './model.mjs'
-import {vehicles,mapVehicle,madeLimit} from './maps.mjs'
+import {vehicles,mapVehicle,madeLimit,setMade} from './maps.mjs'
 import {driveRecord,driveOf,proportions,wheelHub,madeName,bareChassis,isWheel} from './vehicles.mjs'
 import {shapeBlocks,checkShape} from './vehicle-shapes.mjs'
-import {trainDocs,carriages} from './trains.mjs'
+import {trainDocs,carriages,setCarriages} from './trains.mjs'
 const cars=[10,12,17,11,9,13,14,15],names=['London taxi','Double-decker bus','Police car','Hatchback','Estate','Delivery van','Sports car','Pickup','Ocean liner','Freighter','Trawler','Meridian']
 export const fleet=names.map((label,i)=>({label,file:i<8?'vehicle-'+cars[i]:'vessel-'+(i-8),slot:i,car:i<8}))
 fleet.push(...aircraft.map((label,i)=>({label:label??'',slot:i+12,file:'air'+i,air:true,...(label?{}:{gone:true})})))
@@ -28,6 +28,8 @@ export function openMade(name){const f=madeFile(name);if(!fs.existsSync(f))throw
 export function newVehicle(from,name,bare){
  if(!(from?.slot>=mapVehicle))throw Error('Start from a map vehicle')
  const list=madeList();name=madeName(name,list.map(v=>v.name))
+ if(carriages.some(v=>v.toLowerCase()===name.toLowerCase()))throw Error('There is already a carriage called '+name)
+ if(from.made>=madeLimit)throw Error('A carriage runs on rails. Start from a map vehicle')
  const number=[...Array(madeLimit).keys()].find(n=>!list.some(v=>v.number===n));if(number===undefined)throw Error('There is room for '+madeLimit+' vehicles of your own')
  let d=structuredClone({...from,name,made:number});if(bare)d=bareChassis(d);writeVehicle(d,madeFile(name));return d
 }
@@ -41,7 +43,21 @@ function writeVehicle(d,f){
  fs.writeFileSync(f+'.tmp',JSON.stringify(d));fs.renameSync(f+'.tmp',f);return f
 }
 export const changedVehicles=()=>vehicles.map((v,i)=>i).filter(i=>fs.existsSync(shelf+vehicles[i]+'.json'))
+// The carriages of trains. Every train on every map is made of these six.
+const trainShelf=shelf+'trains/'
+let railway;const plainTrains=()=>railway??=trainDocs({mapVehicle,first:madeLimit,check})
+export function openTrain(name,original=false){
+ const i=carriages.indexOf(name);if(i<0)throw Error('There is no carriage called '+name)
+ const f=trainShelf+name+'.json';return !original&&fs.existsSync(f)?check(JSON.parse(fs.readFileSync(f,'utf8'))):structuredClone(plainTrains()[i])
+}
+export const changedTrains=()=>carriages.filter(n=>fs.existsSync(trainShelf+n+'.json')).map(n=>openTrain(n))
+export function resetTrain(name){
+ const d=openTrain(name,true),f=trainShelf+name+'.json';if(fs.existsSync(f)){fs.mkdirSync(shelf+'history',{recursive:true});fs.renameSync(f,shelf+'history/'+name+'-'+Date.now()+'.json');setCarriages(changedTrains())}return d
+}
+// Tell everything that draws a map what is on the shelves.
+export function fillShelves(){setMade(madeList());setCarriages(changedTrains())}
 export function saveVehicle(d){
+ if(d.made>=madeLimit){const name=carriages[d.made-madeLimit];if(!name||d.slot!==mapVehicle+10)throw Error('This is not a carriage');fs.mkdirSync(trainShelf,{recursive:true});const f=writeVehicle({...d,name},trainShelf+name+'.json');setCarriages(changedTrains());return f}
  if(fleet[d.slot]?.air)return saveAir(check(d))
  const name=vehicles[d.slot-mapVehicle];if(!name)throw Error('This is not a map vehicle')
  if(d.made!==undefined){const now=madeList().find(v=>v.name===d.name);if(now?.number!==d.made)throw Error('This vehicle was removed. Make it again under a new name');return writeVehicle(d,madeFile(d.name))}
@@ -49,12 +65,12 @@ export function saveVehicle(d){
 }
 // Put the original back. The changed one stays in the history folder.
 export function resetVehicle(slot){
+ if(typeof slot==='string')return resetTrain(slot)
  if(fleet[slot]?.air)return resetAir(slot-12)
  const name=vehicles[slot-mapVehicle],f=shelf+name+'.json';if(!name)throw Error('This is not a map vehicle')
  if(fs.existsSync(f)){fs.mkdirSync(shelf+'history',{recursive:true});fs.renameSync(f,shelf+'history/'+name+'-'+Date.now()+'.json')}
  return openFleet(slot)
 }
-let railway;const trains=()=>railway??=trainDocs({mapVehicle,first:madeLimit,check})
 // The files the engine reads when a map starts.
 // The shapes go in map-vehicle-N.dat and the way they drive in map-cars.bin.
 // One on screen that is not saved yet can stand in for its saved self.
@@ -62,7 +78,7 @@ export function placeVehicles(dir,only,now){
  if(!only)placeAircraft(dir)
  const docs=new Map((only??changedVehicles()).map(i=>[i,openFleet(mapVehicle+i)]))
  if(!only)for(const v of madeList())docs.set(vehicles.length+v.number,openMade(v.name))
- for(const d of trains())docs.set(vehicles.length+d.made,d)
+ for(const d of carriages.map(n=>openTrain(n)))docs.set(vehicles.length+d.made,d)
  if(now)docs.set(now.made!==undefined?vehicles.length+now.made:now.slot-mapVehicle,now)
  for(let i=0;i<vehicles.length+madeLimit+carriages.length;i++){const f=dir+'/map-vehicle-'+i+'.dat';if(docs.has(i))fs.writeFileSync(f,packFleet(docs.get(i)).out);else if(vehicles[i])fs.copyFileSync('assets/car-'+i+'.dat',f);else if(fs.existsSync(f))fs.unlinkSync(f)}
  const f=dir+'/map-cars.bin',head=Buffer.alloc(16);head.write('BWVS',0,'latin1');head.writeUInt32LE(2,4);head.writeUInt32LE(docs.size,8)
@@ -154,3 +170,4 @@ export function packFleet(d){
  return {out,filename:m.car?'vehicle.dat':'vessel.dat',options:m.map?'':m.car?' --studio-car='+cars[d.slot]+' --studio-slot='+d.slot:' --studio-ship='+(d.slot-8)}
 }
 
+setCarriages(changedTrains())

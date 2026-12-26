@@ -1,8 +1,8 @@
 import {shipPacket} from './ship.mjs'
 import {renderCopy} from './surface-pack.mjs'
 import {excavate,tourData} from './ground.mjs'
-import {packFleet,placeVehicles,saveVehicle,resetVehicle,reshape,newVehicle,removeVehicle,madeList,openMade} from './fleet.mjs'
-export {saveVehicle,resetVehicle,reshape,newVehicle,removeVehicle,madeList,openMade}
+import {fillShelves,openTrain,packFleet,placeVehicles,saveVehicle,resetVehicle,reshape,newVehicle,removeVehicle,madeList,openMade} from './fleet.mjs'
+export {fillShelves,openTrain,saveVehicle,resetVehicle,reshape,newVehicle,removeVehicle,madeList,openMade}
 import fs from 'node:fs'
 import path from 'node:path'
 import {execFile} from 'node:child_process'
@@ -12,7 +12,7 @@ import {lots} from './bell-recipes.mjs'
 import {axes,xyz,add,sub,bounds,check,project,transact,materials,vector} from './model.mjs'
 import {swung,turnBlock,doorGroups,bellDoors,hingeBell} from './doors.mjs'
 import {learn,masters,masterOf,fold,unfold} from './masters.mjs'
-import {checkMap,starting,bounds as bounds2,testDrive,mapVehicle,setMade} from './maps.mjs'
+import {checkMap,starting,bounds as bounds2,testDrive,mapVehicle} from './maps.mjs'
 const data=fs.readFileSync('assets/bell.bwpack'),count=data.readUInt32LE(),groups=new Map(),owners=[],keys=[],base=4+36*count
 for(let i=0;i<count;i++){
  const owner=Math.floor(data.readUInt32LE(32+36*i)/100)
@@ -201,7 +201,7 @@ export function saveMap(m){
  fs.writeFileSync(f+'.tmp',JSON.stringify(m));fs.renameSync(f+'.tmp',f);return f
 }
 // Drive a vehicle as it is on screen now, saved or not.
-export const driveVehicle=d=>{setMade(madeList());return playMap(testDrive(d.made!==undefined?d.name:d.slot-mapVehicle),d)}
+export const driveVehicle=d=>{fillShelves();return playMap(testDrive(d.made!==undefined?d.name:d.slot-mapVehicle),d)}
 // Play a map. It loads alone, with no other town in memory.
 async function packed(m){
  // The people of the town are drawn from code too, and only again when that changes.

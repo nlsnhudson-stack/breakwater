@@ -56,6 +56,8 @@ export function mapMaker(root,{api,status,openMaster,openVehicle,first}){
  }
  // Free roads are used on every new map. Maps drawn on squares keep their own tools.
  const free=()=>!Object.keys(map.roads).length,toolsNow=()=>free()?[tools[0],...freeTools,...tools.filter(t=>!['Select','Road','Crossing','Bus stop'].includes(t[0]))]:tools,shades=new Map(),shade=n=>{let v=shades.get(n);if(v===undefined)shades.set(n,v=tint(n));return v}
+ const isCarriage=name=>masterOf(name)?.spec.object==='carriage'
+ const onTrack=(name,x,z,back)=>free()&&isCarriage(name)?Free.trackBeside(map,x,z,back):undefined
  const plot=(b,x,z)=>free()?Free.plotBeside(map,b,x,z):M.plotNear(map,b,x,z),kerb=(x,z)=>free()?Free.kerbBeside(map,x,z):M.kerbNear(map,x,z)
  const lineTo=(a,b)=>{const out=[a];let [i,j]=a;while(i!==b[0]||j!==b[1]){if(Math.abs(b[0]-i)>=Math.abs(b[1]-j))i+=Math.sign(b[0]-i);else j+=Math.sign(b[1]-j);out.push([i,j])}return out}
 
@@ -282,7 +284,7 @@ export function mapMaker(root,{api,status,openMaster,openVehicle,first}){
   if(tool==='Building'&&pick.Building){const p=plot({master:pick.Building},x,z);if(p)ghost={master:pick.Building,...p}}
   if(tool==='Vehicle'){const p=kerb(x,z);if(p)ghost={design:pick.Vehicle,...p}}
   if(tool==='Roundabout'){const p=joined(x,z);ghost={ring:true,x:p.x,z:p.z}}
-  if((tool==='Object'||tool==='Person')&&pick[tool])ghost={object:true,master:pick[tool],x,z,turn}
+  if((tool==='Object'||tool==='Person')&&pick[tool]){let p;try{p=onTrack(pick[tool],x,z,turn>1)}catch{}ghost={object:true,master:pick[tool],x:p?.x??x,z:p?.z??z,turn:p?.turn??turn}}
  }
  const wipe=(x,z)=>{const v=under(x,z);attempt(()=>{if(v)for(const k of ['buildings','objects','cars'])map[k]=map[k].filter(o=>o.id!==v.id);else if(free()){const w=Free.wayAt(map,x,z),h=!w&&Free.hillAt(map,x,z);const s=!w&&Free.areaAt(map,x,z);if(w)Free.removeWay(map,w.id);else if(s){if(!drag?.wiped)map.areas=map.areas.filter(v=>v!==s)}else if(h&&!drag?.wiped)map.hills=map.hills.filter(v=>v!==h);if(drag)drag.wiped=true}else M.eraseRoad(map,...M.cellAt(x,z))},true)}
  canvas.oncontextmenu=e=>e.preventDefault()
@@ -313,7 +315,7 @@ export function mapMaker(root,{api,status,openMaster,openVehicle,first}){
   else if(tool==='Erase')drag={wipe:true},wipe(x,z)
   else if(tool==='Select'){selected=under(x,z)??(map.roads[cell.join()]?{road:cell.join()}:undefined);if(selected?.id)drag={move:selected.id,from:[x,z]};refresh()}
   else if(tool==='Building')attempt(()=>{selected=free()?M.placeBuilding(map,{master:pick.Building},plot({master:pick.Building},x,z)):M.addBuilding(map,{master:pick.Building},x,z)})
-  else if(tool==='Object'||tool==='Person')attempt(()=>{selected=M.addObject(map,pick[tool],x,z,turn)})
+  else if(tool==='Object'||tool==='Person')attempt(()=>{const p=onTrack(pick[tool],x,z,turn>1);selected=M.addObject(map,pick[tool],p?.x??x,p?.z??z,p?.turn??turn);if(p){selected.y=p.y;say(map.ways.find(w=>w.id===p.way)?.trains?'It stands on the track. Trains run on this line too, so it is in their way':'It stands on the track')}})
   else if(tool==='Vehicle')attempt(()=>{selected=M.addCar(map,pick.Vehicle,x,z,free()?kerb(x,z)??null:undefined)})
   else if(tool==='Crossing')attempt(()=>{M.setPiece(map,...cell,map.roads[cell.join()]?.piece==='Zebra crossing'?'Straight':'Zebra crossing')})
   else if(tool==='Bus stop')attempt(()=>{const r=map.roads[cell.join()];if(r?.piece!=='Bus stop'){M.setPiece(map,...cell,'Bus stop');delete r.flip}else if(!r.flip)r.flip=true;else{delete r.flip;M.setPiece(map,...cell,'Straight')}})
@@ -332,7 +334,7 @@ export function mapMaker(root,{api,status,openMaster,openVehicle,first}){
   else if(drag?.move&&Math.hypot(x-drag.from[0],z-drag.from[1])*zoom>5){
    const v=everything().find(v=>v.id===drag.move)
    drag.before=true
-   if(v)try{if(map.buildings.includes(v)){if(free()){const p=plot(v,x,z);if(p)Object.assign(v,p)}else M.moveBuilding(map,v.id,x,z)}else if(v.design!==undefined){const p=kerb(x,z);if(p)Object.assign(v,p)}else{v.x=+x.toFixed(2);v.z=+z.toFixed(2)}}catch{}
+   if(v)try{if(map.buildings.includes(v)){if(free()){const p=plot(v,x,z);if(p)Object.assign(v,p)}else M.moveBuilding(map,v.id,x,z)}else if(v.design!==undefined){const p=kerb(x,z);if(p)Object.assign(v,p)}else{const p=v.master&&onTrack(v.master,x,z,v.turn>1);if(p)Object.assign(v,{x:p.x,z:p.z,y:p.y,turn:p.turn});else{v.x=+x.toFixed(2);v.z=+z.toFixed(2);if(isCarriage(v.master))delete v.y}}}catch{}
   }else if(!drag)reach(x,z)
   draw()
  }

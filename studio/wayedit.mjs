@@ -3,6 +3,7 @@
 import {waterOf} from './water.mjs'
 import {network,along,wayTypes,typeOf,outline} from './ways.mjs'
 import {widthOf,setback,footprint,mapLimits} from './maps.mjs'
+import {isRail,trackAt,railTop} from './railway.mjs'
 import {uses,inside,edgeDistance,size as areaSize} from './areas.mjs'
 const hyp=Math.hypot,near=(p,x,z,d=.8)=>hyp(p.x-x,p.z-z)<d,tidy=v=>+v.toFixed(2)
 export const wayNames=Object.keys(wayTypes)
@@ -98,6 +99,16 @@ export function kerbBeside(map,x,z,range=9){
  if(o.r.nodes.some(n=>!n.n.plain&&Math.abs(n.s-o.s)<15)||o.s<6||o.s>o.r.length-6)return
  const side=o.off>=0?1:-1,p=along(o.r,o.s,side*o.r.t.half),hx=p.tx*side,hz=p.tz*side
  return {x:tidy(p.x),z:tidy(p.z),turn:Math.abs(hx)>Math.abs(hz)?(hx>0?1:3):(hz>0?2:0),yaw:+Math.atan2(hx,hz).toFixed(4)}
+}
+
+// On the nearest track of a railway. An object only turns by quarters, so the
+// track has to run nearly straight along or across the map under the whole of it.
+export function trackBeside(map,x,z,back=false,range=9){
+ const o=netOf(map).near(x,z).filter(o=>isRail(o.r)).sort((a,b)=>a.dist-b.dist)[0];if(!o||o.dist>range)return
+ const off=o.off>=0?trackAt:-trackAt,half=8.7,s=Math.max(half,Math.min(o.r.length-half,o.s)),p=along(o.r,s,off),flat=Math.abs(p.tx)>Math.abs(p.tz)
+ const at=flat?{x:tidy(p.x),z:tidy(p.z),turn:0}:{x:tidy(p.x),z:tidy(p.z),turn:1}
+ for(const k of [-half,-half/2,half/2,half]){const q=along(o.r,s+k,off);if(Math.abs(flat?q.z-p.z:q.x-p.x)>.12||Math.abs(q.y-p.y)>.12)throw Error('The track bends or slopes here. A carriage can only stand where it is level and runs straight along or across the map')}
+ return {...at,turn:at.turn+(back?2:0),y:tidy(p.y+railTop),way:o.r.w.id}
 }
 
 // ---- Land with no purpose --------------------------------------------------------
