@@ -54,13 +54,16 @@ const uniform=[[/Police/,{type:'police',serve:'police',clip:'police'}],[/Fire st
 // Those who work out in front, measured from the middle of the front.
 const outside=[[/Police/,[['chat',-1.6,-1.7,1,'police',1],['chat',-.8,-1.7,3,'police',.8],['guard',2.6,-1.2,2,'police',.8]]],[/Fire station/,[['clip',-3,-1.8,1,'fire',1],['toil',-1.9,-1.9,3,'fire',.9],['chat',2.6,-2,1,'fire',.8],['chat',3.4,-2,3,'fire',.7]]],[/Hospital|Health/,[['chat',-1.4,-1.8,1,'medic',.9],['chat',-.6,-1.8,3,'medic',.9],['phone',2.2,-1.5,2,'nurse',.6]]],[/School/,[['play',-2.4,-2,0,'child',.9],['play',-1.4,-2.8,2,'child',.9],['chat',.4,-2.2,3,'child',.8],['stand',1.6,-1.8,2,'smart',.9]]],[/hotel/,[['guard',1.5,-.8,2,'steward',.9]]],[/Bank|City offices|Office|tower/,[['phone',1.7,-1.2,2,'smart',.45],['chat',-1.7,-1.4,1,'smart',.35],['chat',-.95,-1.4,3,'smart',.35]]],[/pub/,[['chat',1.5,-1,1,'civilian',.5],['chat',2.25,-1,3,'civilian',.5]]],[/Barn|Farmhouse|Cowshed/,[['sweep',1.6,-1.8,1,'farmer',.7]]],[/warehouse|Transit|Industrial/,[['clip',1.8,-1.8,2,'docker',.7],['toil',-2.2,-2,1,'docker',.6]]],[/State apartments|Castle gatehouse|keep/,[['guard',-2.2,-.9,2,'guard',1],['guard',2.2,-.9,2,'guard',1]]],[/church|Cathedral|chapel/,[['chat',1.4,-1.8,3,'civilian',.4],['chat',.6,-1.8,1,'civilian',.4]]],[/Theatre|cinema|Museum/,[['wait',.5,-1.3,1,'civilian',.7],['wait',1.4,-1.3,1,'civilian',.6],['phone',2.3,-1.3,1,'civilian',.6]]]]
 // Everybody in one building or object: ten bytes each, two centimetres to the unit.
+// Somebody chosen on the People shelf is always there and always looks the same.
+// Bit 7 of what they wear says so, and which of the 2048 they are lies in the
+// last byte and above the pose (see survey in native/crowd.inc).
 export function postTable(blocks,style,building){
- const list=[],add=(pose,x,y,z,dx,dz,as,p)=>{if(p<=0)return
-  if(building){const u=uniform.find(v=>v[0].test(style));if(u?.[1][pose]&&(!as||as==='shop'||as==='civilian'))as=u[1][pose]}
+ const list=[],add=(pose,x,y,z,dx,dz,as,p,look)=>{if(p<=0)return
+  if(building&&look===undefined){const u=uniform.find(v=>v[0].test(style));if(u?.[1][pose]&&(!as||as==='shop'||as==='civilian'))as=u[1][pose]}
   // A desk speaks for the chair that is part of it.
-  const i=list.findIndex(q=>Math.hypot(q.x-x,q.z-z)<.32&&Math.abs(q.y-y)<.5),v={pose:poses.indexOf(pose),x,y,z,dir:Math.round(Math.atan2(-dz,dx)/Math.PI*128)&255,as:Math.max(0,wear.indexOf(as??'civilian')),p:Math.round(p*255)}
+  const i=list.findIndex(q=>Math.hypot(q.x-x,q.z-z)<.32&&Math.abs(q.y-y)<.5),v={pose:poses.indexOf(pose),x,y,z,dir:Math.round(Math.atan2(-dz,dx)/Math.PI*128)&255,as:Math.max(0,wear.indexOf(as??'civilian')),p:Math.round(p*255),look}
   if(v.pose<0)throw Error('No such pose: '+pose);if(i<0)list.push(v);else list[i]=v}
- for(const b of blocks)if(b.who)for(const [pose,x,y,z,dx,dz,as,p] of b.who)add(pose,b.p[0]+x,b.p[1]+y,b.p[2]+z,dx,dz,as,p)
+ for(const b of blocks)if(b.who)for(const [pose,x,y,z,dx,dz,as,p,look] of b.who)add(pose,b.p[0]+x,b.p[1]+y,b.p[2]+z,dx,dz,as,p,look)
  if(building)for(const [pose,x,z,turn,as,p] of outside.find(v=>v[0].test(style))?.[1]??[])add(pose,x,0,-z,[0,1,0,-1][turn],[-1,0,1,0][turn],as,p)
- const out=Buffer.alloc(list.length*10);list.forEach((v,i)=>{const o=10*i;[v.x,v.y,v.z].forEach((c,k)=>out.writeInt16LE(Math.max(-32767,Math.min(32767,Math.round(c*50))),o+2*k));out[o+6]=v.dir;out[o+7]=v.pose;out[o+8]=v.as;out[o+9]=v.p});return out
+ const out=Buffer.alloc(list.length*10);list.forEach((v,i)=>{const o=10*i;[v.x,v.y,v.z].forEach((c,k)=>out.writeInt16LE(Math.max(-32767,Math.min(32767,Math.round(c*50))),o+2*k));out[o+6]=v.dir;out[o+7]=v.pose;out[o+8]=v.as;out[o+9]=v.p;if(v.look!==undefined){out[o+7]|=v.look>>8<<5;out[o+8]|=128;out[o+9]=v.look&255}});return out
 }

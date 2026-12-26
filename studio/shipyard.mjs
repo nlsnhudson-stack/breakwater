@@ -27,6 +27,9 @@ export const shipLimits={plates:400000,rooms:1000,storeys:16,doors:1400,leaves:1
 // What the people aboard do. A post belongs to one of these.
 export const jobs={guest:0,steward:1,chef:2,officer:3,engineer:4,nurse:5,performer:6,sailor:7}
 const library=new Map()
+// While `fn` draws a ship, `change` may put other plates in place of its own.
+let rework,called
+export function reworked(change,name,fn){const was=[rework,called];rework=change;called=name;try{return fn()}finally{[rework,called]=was}}
 export class Yard{
  constructor(form){
   this.form=form;this.plates=[];this.rooms=[];this.storeys=[];this.doors=[];this.leaves=[];this.wells=[];this.storeyed=0;this.holes=[];this.slabs=[];this.hatches=[];this.basins=[];this.stops=[];this.solids=[];this.lamps=[];this.tags=0;this.flights=[];this.gates=[];this.engines=0;this.posts=[];this.job=0;this.own=false
@@ -251,7 +254,7 @@ export class Yard{
   }
   this.slabs=[]
   for(const l of this.lamps)if(!this.holes.some(h=>l.y<h.y+.06&&l.y>h.y-.62&&l.x+l.l/2>h.x0&&l.x-l.l/2<h.x1&&l.z+l.w/2>h.z0&&l.z-l.w/2<h.z1)){const t=this.tags;this.tags=8;this.b(l.x,l.y-l.drop-.03,l.z,l.l+.08,.035,l.w+.08,0xd9d6cc,M.metal);this.b(l.x,l.y-l.drop-.05,l.z,l.l,.03,l.w,l.rgb,M.lamp);this.tags=t}
-  this.lamps=[]
+  this.lamps=[];if(rework)this.plates=rework(this.plates)
   const cell=p=>[p.tags&8?1:0,Math.floor((p.y+40)/3.6),Math.floor((p.x+200)/8),Math.floor((p.z+100)/9)],key=p=>{const [a,b,c,d]=cell(p);return ((a*64+b)*64+c)*32+d}
   // Large plates go in groups of their own, so they do not stretch the others.
   const big=p=>Math.max(p.l,p.h,p.w)>10,rows=this.plates.map(p=>({p,k:key(p)+(big(p)?1e9:0)})).sort((a,b)=>a.k-b.k),chunks=[]
@@ -264,7 +267,7 @@ export class Yard{
   const over=Object.entries({plates:rows.length,rooms:this.rooms.length,storeys:this.storeys.length,doors:this.doors.length,leaves:this.leaves.length,wells:this.wells.length,flights:this.flights.length,posts:this.posts.length,solids:this.solids.length}).find(([k,n])=>n>shipLimits[k]);if(over)throw Error(`This ship has ${over[1].toLocaleString('en-GB')} ${over[0]}. The most is ${shipLimits[over[0]].toLocaleString('en-GB')}`)
   const words=[],F=v=>words.push([1,v]),U=v=>words.push([0,v]),S=(t,n)=>{const b=Buffer.alloc(n);b.write(t.slice(0,n-1),'latin1');for(let i=0;i<n;i+=4)U(b.readUInt32LE(i))}
   const levels=[0,.08,.2,.4,.6,.8,1].map(k=>-f.draft+(f.draft+f.deck)*k),hold=[-f.half+.3,f.half-.3,-f.draft+.05,f.deck-.22,0,f.at(0,0)-.2]
-  U(0x50494853);U(4);U(0);[rows.length,chunks.length,this.solids.length,this.rooms.length,this.storeys.length,this.doors.length,this.leaves.length,this.wells.length,this.flights.length|this.posts.length<<12].forEach(U);S(f.name,24)
+  U(0x50494853);U(4);U(0);[rows.length,chunks.length,this.solids.length,this.rooms.length,this.storeys.length,this.doors.length,this.leaves.length,this.wells.length,this.flights.length|this.posts.length<<12].forEach(U);S(called??f.name,24)
   ;[f.walls.length,this.gates.length,this.hatches.length,this.engines].forEach(U)
   ;[f.tonnes,f.ahead,f.astern,f.thrust,f.turn,f.lag,f.draft,f.half,f.beam,f.height??max[1]+.1,f.bob??clamp(Math.sqrt(f.tonnes)*.075,.5,12),f.deck,f.centre,...hold].forEach(F)
   let volume=0;for(let i=0;i<60;i++)for(let j=0;j<8;j++)volume+=2*Math.max(0,f.at(-f.half+f.half*2*(i+.5)/60,-f.draft+(f.draft+f.deck)*(j+.5)/8))*(f.half/30)*((f.draft+f.deck)/8);F(volume)
@@ -284,7 +287,7 @@ export class Yard{
   for(const f of this.flights)f.forEach(F)
   for(const p of this.posts){[p.x,p.y,p.z].forEach(F);U(p.code)}
   const data=Buffer.alloc(words.length*4);words.forEach(([real,v],i)=>real?data.writeFloatLE(v,4*i):data.writeUInt32LE(v>>>0,4*i));data.writeUInt32LE(data.length,8)
-  return {data,name:f.name,long:f.half*2,wide:f.beam*2,high:max[1],deep:-min[1],plates:rows.length,rooms:this.rooms.length,cabins:this.leaves.length,posts:this.posts.length,volume}
+  return {data,name:called??f.name,long:f.half*2,wide:f.beam*2,high:max[1],deep:-min[1],plates:rows.length,rooms:this.rooms.length,cabins:this.leaves.length,posts:this.posts.length,volume}
  }
 }
 // What is left of a panel (a..b by c..d) round an opening in it.

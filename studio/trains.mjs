@@ -137,6 +137,22 @@ export function carriage(kind,cab){
  return B.blocks
 }
 // The six as the engine takes them: a coach underneath, with its own body.
+// Carriages that were changed in Studio, by name. Whoever has files fills this in.
+let changed=new Map()
+const drawn=new Map()
+export const setCarriages=list=>{changed=new Map(list.map(d=>[d.name,d.blocks]))}
+export const changedCarriage=name=>changed.get(name)
+export function carriageBlocks(name){
+ if(changed.has(name))return changed.get(name)
+ const i=carriages.indexOf(name);if(i<0)throw Error('There is no carriage called '+name)
+ if(!drawn.has(name))drawn.set(name,carriage(['main','tube','metro'][i>>1],!(i&1)));return drawn.get(name)
+}
+// One that stands by itself: on a siding, in a yard or in a museum. It is an
+// object like any other, so it breaks like one and does not run along the line.
+export const railThings={carriage:{group:'Railway',label:'Standing carriage',place:'centre',options:{car:'Train coach'},choices:{car:carriages.map(n=>[n,n])},names:{car:'Which carriage'},
+ note:'It stands where you put it and does not run. Change the carriage itself on the Fleet shelf and this one changes too.',
+ draw(f,o){for(const b of carriageBlocks(o.car??'Train coach')){const glow=b.coat===C.glow,mat=b.mat===5?5:glow?7:b.color===trainCloth(o.car)?6:4;f.b(b.p[0],b.p[1]-b.s[1]/2,b.p[2],...b.s,parseInt(b.color.slice(1),16),mat)}}}}
+const trainCloth=name=>trainKinds[['main','tube','metro'][Math.max(0,carriages.indexOf(name))>>1]].cloth
 export function trainDocs({mapVehicle,first,check}){
  return carriages.map((name,i)=>{const kind=['main','tube','metro'][i>>1],t=trainKinds[kind];return check({name,format:1,origin:[0,0,0],next:1,slot:mapVehicle+10,made:first+i,look:2,
   drive:{front:t.bogie+axle,rear:t.bogie+axle,track:1.44,size:2*t.wheel,sizeBack:2*t.wheel,weight:i<2?24:18,power:900,top:75,strong:2.2,seat:5,paint:t.lower},

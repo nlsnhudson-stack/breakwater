@@ -231,6 +231,7 @@ export function normal(input){
  if(kind==='Facade'){number(s.width,'Width',4,30);number(s.floors,'Floors',1,12,true);number(s.height,'Storey height',2.6,4.5);number(s.ground,'Ground floor height',styles[s.style].shop?3.5:2.8,5)}
  if(kind==='Room'){number(s.width,'Width',1.5,20);number(s.depth,'Depth',1.5,20);number(s.height,'Height',2.3,5);choice(s.doorSide,'door wall',sides);choice(s.windowSide,'window wall',[...sides,'None'])}
  if(kind==='Object')for(const [k,[a,b]] of Object.entries(objects[s.object].range??{}))number(s[k],k,a,b)
+ if(kind==='Object')for(const [k,list] of Object.entries(objects[s.object].choices??{}))choice(s[k],objects[s.object].names?.[k]??k,list.map(v=>v[0]))
  if(kind==='Object'&&objects[s.object].colour&&s.c!==undefined)number(s.c,'Colour',0,0xffffff,true)
  return s
 }
@@ -270,10 +271,12 @@ export function construct(input){
  if(spec.interior==='Empty')for(const b of rows)if((b.rgb&0xfffff0)===lightGlass(0))b.rgb=lightGlass(0) // no lamps, no glow
  // Hang the doors last, once everything they must clear is in place.
  const hung=hang(rows);rows=hung.rows
+ // A model to look at while editing. It is left out of the game (see encode in mappack.mjs).
+ const model=spec.kind==='Object'&&objects[spec.object].model
  const blocks=rows.map(b=>{
   const names=b.trail.filter(t=>t!=='building').slice(0,3).map(label)
   const v={part:(spec.kind==='Building'||many?'Level '+b.level+' / ':'')+(names.join(' / ')||'Structure'),p:b.p,s:b.s,mat:b.mat,color:'#'+b.rgb.toString(16).padStart(6,'0'),level:b.level,floor:b.level}
-  if(b.skin)v.skin=b.skin;if(b.taper)v.taper=b.taper;if(b.post)v.post=true;if(b.lamp)v.lamp=true;if(b.item)v.item=b.item;if(b.door)v.door=b.door;if(b.who)v.who=b.who
+  if(b.skin)v.skin=b.skin;if(b.taper)v.taper=b.taper;if(b.post)v.post=true;if(b.lamp)v.lamp=true;if(b.item)v.item=b.item;if(b.door)v.door=b.door;if(b.who)v.who=b.who;else if(model)v.model=true
   return v
  })
  return {spec,blocks,rooms:report,doors:hung.report}

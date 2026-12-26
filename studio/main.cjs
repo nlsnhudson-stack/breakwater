@@ -8,7 +8,7 @@ app.setPath('userData',path.resolve(hidden?'cache/check':'cache/editor'))
 app.commandLine.appendSwitch('disable-background-timer-throttling')
 if(!hidden&&!app.requestSingleInstanceLock())app.quit()
 else app.whenReady().then(async()=>{
- const {openProject,loadMasters,saveMaster,usedBy,save,freshen,exportAsset,catalog,loadBell,slug,run,listMaps,loadMap,saveMap,playMap,lookMap,saveVehicle,resetVehicle,reshape,driveVehicle,newVehicle,removeVehicle,madeList,openMade,suites,plots,buildOn,originalOf}=await import('./store.mjs'),{openFleet,fleet,packFleet}=await import('./fleet.mjs')
+ const {openProject,loadMasters,saveMaster,usedBy,save,freshen,exportAsset,catalog,loadBell,slug,run,listMaps,loadMap,saveMap,playMap,lookMap,saveVehicle,resetVehicle,reshape,driveVehicle,newVehicle,removeVehicle,madeList,openMade,openTrain,shipShelf,openShip,saveShip,resetShip,newShip,removeShip,suites,plots,buildOn,originalOf}=await import('./store.mjs'),{openFleet,fleet,packFleet,changedTrains}=await import('./fleet.mjs')
  const {NativeView}=await import('./native-view.mjs'),live=new NativeView()
  app.on('before-quit',()=>live.close())
  let win=new BrowserWindow({width:1540,height:948,minWidth:1090,minHeight:710,show:false,backgroundColor:'#17191e',title:'Breakwater Studio',webPreferences:{preload:path.join(__dirname,'preload.cjs'),contextIsolation:true,nodeIntegration:false,sandbox:true,backgroundThrottling:false}})
@@ -42,8 +42,8 @@ else app.whenReady().then(async()=>{
  case 'masters':return loadMasters()
  case 'save-master':return saveMaster(arg.master,arg.fresh)
  case 'used-by':return usedBy(arg)
- case 'init':return {made:madeList(),masters:loadMasters(),livecheck,plots,catalog,fleet,suites,hidden,smoke:process.argv.includes('--smoke'),mapsOnly:process.argv.includes('--maps-only'),integration:process.argv.includes('--integration'),doc:docPath?openProject('projects/'+slug(docPath)+'.bwproject'):loadBell(livecheck?63001:63148)}
- case 'load':return arg.type==='bell'?loadBell(arg.id):arg.type==='fleet'?(typeof arg.id==='string'?openMade(arg.id):openFleet(arg.id)):openProject('projects/'+slug(arg.id)+'.bwproject')
+ case 'init':return {made:madeList(),trains:changedTrains(),ships:shipShelf(),masters:loadMasters(),livecheck,plots,catalog,fleet,suites,hidden,smoke:process.argv.includes('--smoke'),mapsOnly:process.argv.includes('--maps-only'),shelvesOnly:process.argv.includes('--shelves-only'),integration:process.argv.includes('--integration'),doc:docPath?openProject('projects/'+slug(docPath)+'.bwproject'):loadBell(livecheck?63001:63148)}
+ case 'load':return arg.type==='bell'?loadBell(arg.id):arg.type==='train'?openTrain(arg.id):arg.type==='ship'?openShip(arg.id):arg.type==='fleet'?(typeof arg.id==='string'?openMade(arg.id):openFleet(arg.id)):openProject('projects/'+slug(arg.id)+'.bwproject')
  case 'build':return buildOn(arg.plot,arg.spec,undefined,arg.link)
  case 'list':return fs.readdirSync('projects').filter(f=>f.endsWith('.bwproject')).map(f=>f.slice(0,-10))
  case 'save':return save(arg)
@@ -56,6 +56,12 @@ else app.whenReady().then(async()=>{
  case 'shape-vehicle':return reshape(arg.doc,arg.shape)
  case 'new-vehicle':return newVehicle(arg.doc,arg.name,arg.bare)
  case 'remove-vehicle':return removeVehicle(arg)
+ case 'ships':return shipShelf()
+ case 'save-ship':return saveShip(arg)
+ case 'reset-ship':return resetShip(arg)
+ case 'new-ship':return newShip(arg.doc,arg.name)
+ case 'remove-ship':return removeShip(arg)
+ case 'changed-trains':return changedTrains()
  case 'made-vehicles':return madeList()
  case 'drive-vehicle':return driveVehicle(arg)
  case 'look-map':{live.close();const r=await lookMap(arg.map);return {...r,pic:r.pics[0]+'?'+Date.now(),street:r.pics[1]}}
@@ -78,7 +84,7 @@ else app.whenReady().then(async()=>{
  case 'evaluate':return (await import('./inspect.mjs')).evaluate(arg.doc,arg.full?{steps:['bench']}:{camera:arg.cam})
  case 'run':{
  if(arg.mode==='compare'){
- const original=arg.doc.slot!=null?openFleet(arg.doc.slot):originalOf(arg.doc)
+ const original=arg.doc.made>=36?openTrain(arg.doc.name,true):arg.doc.slot!=null?openFleet(arg.doc.slot):originalOf(arg.doc)
  const before=await run(original,'view',arg.cam,'original',arg.width)
  const after=await run(arg.doc,'view',arg.cam,'edited',arg.width)
  const {diff}=await import('./inspect.mjs')
@@ -89,7 +95,7 @@ else app.whenReady().then(async()=>{
  return run(arg.doc,arg.mode,arg.cam,'editor',arg.width)}
  case 'capture':{
  const f='review/'+slug(arg)+'.png'
- if(hidden&&(/^Map-/.test(arg)||!process.argv.includes('--smoke'))){
+ if(hidden&&(/^(Map|Shelf)-/.test(arg)||!process.argv.includes('--smoke'))){
  // Wake the hidden compositor before reading the newly presented canvas.
  wc.invalidate()
  await wc.capturePage(undefined,{stayHidden:true,stayAwake:true})

@@ -13,6 +13,11 @@ export const ships={
 // Ships drawn in Studio (shipdesigns.mjs). The file says which of them it carries.
 Object.assign(ships,{'Grand liner':{long:159,wide:28.8,high:39,speed:6,drawn:true,draft:6.6},'Container ship':{long:147,wide:31.4,high:33.4,speed:5,drawn:true,draft:6.6},'Trawler':{long:26.4,wide:8.1,high:11.2,speed:4,drawn:true,draft:3.2},'Motor boat':{long:10,wide:3.5,high:4.7,speed:6,drawn:true,draft:.8},'River ferry':{long:30.6,wide:8.8,high:6.8,speed:7,drawn:true,draft:1.75},'Red trawler':{long:26.4,wide:8.1,high:11.2,speed:4,drawn:true,draft:3.2},'Teal motor boat':{long:10,wide:3.5,high:4.7,speed:6,drawn:true,draft:.8}})
 export const shipNames=Object.keys(ships)
+// Ships of your own, made in Studio from one of those drawn above.
+export function setOwnShips(list){
+ for(const n of shipNames.filter(n=>ships[n].own)){delete ships[n];shipNames.splice(shipNames.indexOf(n),1)}
+ for(const {name,base} of list)if(base&&ships[base]?.drawn&&!ships[name]){ships[name]={...ships[base],own:true};shipNames.push(name)}
+}
 const builtIn=10
 export function shipTable(map,water){
  const list=[],routes=[],points=[],drawn=[...new Set((map.ships??[]).map(s=>s.kind).filter(k=>ships[k]?.drawn))],number=k=>ships[k].drawn?builtIn+drawn.indexOf(k):shipNames.indexOf(k)

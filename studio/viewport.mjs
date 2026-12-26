@@ -6,6 +6,13 @@ import * as T from 'three'
 import {TransformControls} from 'three/addons/controls/TransformControls.js'
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js'
 import {bounds,palette,add,sub} from './model.mjs'
+import {axesOf,endsOf} from './shipplates.mjs'
+// Where a block stands, how large it is and which way it faces.
+function placed(b){
+ const m=new T.Matrix4().makeScale(...b.s);if(b.rake)m.elements[4]=b.rake*b.s[1]
+ if(b.bent){const [f,u,r]=axesOf(b.bent);m.premultiply(new T.Matrix4().makeBasis(new T.Vector3(...f),new T.Vector3(...u),new T.Vector3(...r)))}
+ return m.setPosition(...b.p)
+}
 export function viewport(el,choose,move){
  const gl=new T.WebGLRenderer({alpha:true,antialias:true,preserveDrawingBuffer:true})
  gl.setPixelRatio(Math.min(1.5,devicePixelRatio));gl.outputColorSpace=T.SRGBColorSpace;gl.shadowMap.enabled=true;gl.shadowMap.type=T.PCFShadowMap;gl.localClippingEnabled=true
@@ -36,9 +43,12 @@ export function viewport(el,choose,move){
  }
  function render(){
  if(!cam||!doc)return
+ // Something large is seen from far away. Without this its near and far sides
+ // would show through one another.
+ if(cam.isPerspectiveCamera){const near=Math.max(.002,Math.min(.5,cam.position.distanceTo(controls.target)*.005));if(Math.abs(near-cam.near)>near*.05){cam.near=near;cam.updateProjectionMatrix()}}
  present()
  if(!native()||el.closest('dialog')){live.off();return}
- const reason=!cam.isPerspectiveCamera?'Draft · elevation':slice<1?'Draft · section':hidden.size?'Draft · hidden parts':!doc.blocks.length?'Draft · empty':''
+ const reason=doc.sails?'Draft · ship':!cam.isPerspectiveCamera?'Draft · elevation':slice<1?'Draft · section':hidden.size?'Draft · hidden parts':!doc.blocks.length?'Draft · empty':''
  solo.hidden=!!doc.scene||!doc.owner
  vantage.hidden=doc.owner!==63001
  if(reason){live.off(reason);return}
@@ -108,9 +118,7 @@ export function viewport(el,choose,move){
    for(let j=0;j<m.count;j++){
     let b=changes.get(m.userData.rows[j].id);if(!b)continue
     if(native())b=displayBlock(b,doc.slot)
-    const a=new T.Matrix4().makeScale(...b.s)
-    if(b.rake)a.elements[4]=b.rake*b.s[1]
-    m.setMatrixAt(j,a.setPosition(...b.p))
+    m.setMatrixAt(j,placed(b))
    }
    m.instanceMatrix.needsUpdate=true;m.boundingSphere=null
   }
@@ -182,12 +190,13 @@ export function viewport(el,choose,move){
  fieldTexture=field?gridTexture(T,field):null
  const groups=new Map()
  for(let b of (d.slot>=12&&d.slot<20)?[]:rows){
- const key=[b.taper||0,b.mat,b.rake||0,b.finish||0,b.wear||0].join('/')
+ const key=[b.taper||0,b.mat,b.rake||0,b.finish||0,b.wear||0,b.bent>>>28===4?b.bent:0].join('/')
  if(!groups.has(key))groups.set(key,[])
  groups.get(key).push(b)
  }
  for(const list of groups.values()){
- const {taper,mat,rake}=list[0],geo=new T.BoxGeometry(),a=geo.attributes.position
+ const {taper,mat,rake,bent}=list[0],narrows=bent>>>28===4,geo=new T.BoxGeometry(),a=geo.attributes.position
+ if(narrows){const [aft,fore]=endsOf(bent);for(let j=0;j<a.count;j++)a.setZ(j,a.getZ(j)*(a.getX(j)<0?aft:fore));geo.computeVertexNormals()}
  if(taper||rake){for(let j=0;j<a.count;j++){
  let x=a.getX(j),z=a.getZ(j),y=a.getY(j)
  if(taper&&y>0){x*=((taper>>>16)&255)/255;z*=(taper>>>24)/255}
@@ -199,8 +208,7 @@ export function viewport(el,choose,move){
  mesh.castShadow=!glass;mesh.receiveShadow=true;mesh.userData.rows=list
  list.forEach((b,j)=>{
  const displayed=native()?displayBlock(b,d.slot):b
- const matrix=new T.Matrix4().makeScale(...displayed.s);if(b.rake)matrix.elements[4]=b.rake*b.s[1]
- matrix.setPosition(...displayed.p);mesh.setMatrixAt(j,matrix)
+ mesh.setMatrixAt(j,placed(displayed))
  let color=b.color==='#000000'&&(d.slot<8||d.slot>=20)?d.slot>=20?bodyPaint(d):['#242d39','#dc3040','#eeeeef','#33a1a5','#477bad','#d8ddd7','#f05b20','#637983'][d.slot]:b.color
  mesh.setColorAt(j,new T.Color(selected.has(b.id)?'#41ffcd':mode==='Material'?palette[mat]:color))
  })

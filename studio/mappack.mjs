@@ -20,8 +20,11 @@ export const packLimits={rows:100000000,buildings:24999,fixtures:424998}
 const plain=mat=>mat===0||mat===6||mat===7
 const color=b=>b.color!==undefined?parseInt(b.color.slice(1),16):b.rgb
 
+import {changedCarriage} from './trains.mjs'
+
 // One part: blocks about their own origin. The engine turns each copy.
 function encode(blocks,kind,name,own){
+ const posted=blocks;blocks=blocks.filter(b=>!b.model)
  const rows=blocks.slice(),pairs=[],doors=[],building=kind==='building'
  const at=new Map(blocks.map((b,i)=>[b,i]))
  for(const list of doorGroups(blocks).values()){
@@ -55,7 +58,7 @@ function encode(blocks,kind,name,own){
  let o=44*n
  for(const d of doors){;[...d.hinge,d.swing].forEach((v,i)=>out.writeFloatLE(v,o+4*i));[d.first,d.count,+d.shut,1].forEach((v,i)=>out.writeInt32LE(v,o+16+4*i));o+=32}
  for(const [a,b] of pairs){out.writeInt32LE(a,o);out.writeInt32LE(b,o+4);o+=8}
- return {data:out,posts:kind==='ground'?'':postTable(blocks,masterOf(name)?.spec?.style??'',building).toString('base64'),rows:n,doors:doors.length,pairs:pairs.length,owners:kind==='ground'?0:1}
+ return {data:out,posts:kind==='ground'?'':postTable(posted,masterOf(name)?.spec?.style??'',building).toString('base64'),rows:n,doors:doors.length,pairs:pairs.length,owners:kind==='ground'?0:1}
 }
 // What people drive: mostly small cars, and now and then something else.
 export const everyday=[0,1,2,3,0,1,0,2,3,5,0,1,17,16,0,3,2,1,4,14,18,0,1,2,5,0,3,24,1,0,2,15]
@@ -67,7 +70,7 @@ export function packMap(map,{cache}={}){
  const cars=map.cars.filter(c=>M.modelOf(c.design)!==undefined)
  const parts=[],index=new Map(),places=[]
  const part=(key,make,kind,name,own)=>{if(!index.has(key)){
-  const what=cache&&kind!=='ground'?key+(kind==='building'?'|coat 1|':'|')+JSON.stringify(masterOf(name)):null;let p=what?cache.get(what):undefined
+  const what=cache&&kind!=='ground'?key+(kind==='building'?'|coat 1|':'|')+JSON.stringify(masterOf(name))+(masterOf(name)?.spec?.object==='carriage'?JSON.stringify(changedCarriage(own?.car??masterOf(name).spec.car)??''):''):null;let p=what?cache.get(what):undefined
   if(!p){const blocks=make();if(!blocks.length)throw Error(name+' is empty');p=encode(blocks,kind,name,own);if(what)cache.put(what,p)}
   index.set(key,parts.push({...p,name})-1)}return index.get(key)}
  const known=name=>{if(!masterOf(name))throw Error('There is no master called '+name);return name}

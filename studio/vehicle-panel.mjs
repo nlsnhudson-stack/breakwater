@@ -12,7 +12,7 @@ const quick={
  'Racer':s=>({power:s.power*2.4,top:Math.min(290,s.top*1.4),grip:2.3,weight:Math.max(.05,s.weight*.8),steer:1.15,soft:.6,bounce:.6,lean:.6}),
  'Ram':s=>({weight:Math.min(40,s.weight*2.5),power:s.power*3.2,strong:4}),
  'Drifter':s=>({power:s.power*2,grip:.95,steer:1.6,drift:1.6,soft:.8})}
-export function vehiclePanel(root,{doc,chosen,made,apply,reshape,create,remove,status,drive,save}){
+export function vehiclePanel(root,{doc,chosen,made,apply,reshape,create,remove,status,drive,save,carriage,reset}){
  const v=driveOf(doc),s=standard(baseOf(doc)),line=t=>{const p=el('p',t);root.append(p);return p},title=t=>root.append(el('h3',t))
  const button=(t,id,fn,main,to=root)=>{const b=el('button',t);b.className='wide'+(main?' accent':'');b.id=id;b.onclick=async()=>{try{await fn()}catch(e){status(e.message)}};to.append(b);return b}
  const set=patch=>apply({op:'drive',set:patch})
@@ -22,6 +22,16 @@ export function vehiclePanel(root,{doc,chosen,made,apply,reshape,create,remove,s
   const l=el('label',label);l.htmlFor=i.id;hold.append(l,i);to.append(hold)
  }
  const pair=(...ks)=>{const r=el('div');r.className='row';root.append(r);for(const k of ks)box(k,r)}
+ const belongs=()=>{if(!chosen.length)return
+  title('Selected blocks');const p=el('select');p.className='wide';p.id='drivePart';p.append(el('option','Belong to…'),...Object.keys(parts).map(t=>el('option',t)));const now=chosen[0].zone,name=Object.keys(parts).find(k=>parts[k]===now);if(name&&chosen.every(b=>b.zone===now))p.value=name
+  p.onchange=()=>{if(p.value in parts)apply({op:'set',where:{ids:chosen.map(b=>b.id)},zone:parts[p.value],part:p.value})};root.append(p);line(carriage?'The part they come off with in a crash. Door blocks slide with the doors.':'The part they come off with in a crash. Wheel blocks turn with the wheel.')}
+ // A carriage keeps its measurements: the doors, seats and wheels must fit the line.
+ if(carriage){
+  title(doc.name);line('Every train on every map uses this carriage, and so does every one that stands by itself. Changes reach them all once saved.')
+  pair('weight','strong');line('More weight pushes harder in a crash. A stronger body bends and breaks later. How fast a train goes and how many carriages it has are set on its railway, in the map maker.')
+  line('Change how it looks with the Build, Shape and Finish tabs. Leave the doors, seats and wheels where they are.')
+  belongs();button('Save for every map','driveSave',save,true);button('Put the original back','trainReset',reset);return
+ }
  title(doc.made!==undefined?doc.name+'  /  Yours':'How it drives')
  line(doc.made!==undefined?'Started as a '+vehicles[baseOf(doc)].toLowerCase()+'. It sounds and is boarded like one.':'Changes reach every '+doc.name+' on every map once saved.')
  const r=el('div');r.className='row';const pick=el('select');pick.id='driveQuick';pick.append(...['Start from a style…',...Object.keys(quick)].map(t=>el('option',t)))
@@ -55,10 +65,7 @@ export function vehiclePanel(root,{doc,chosen,made,apply,reshape,create,remove,s
  }else if(!bike(doc))line('This one has a body of its own kind. Change it with the Build and Shape tabs.')
  title(kind?'Driver':'Body and driver');pair('rise');pair('seat','lift')
  const paint=el('div');paint.className='row';const c=el('input');c.type='color';c.id='drivePaint';c.value=v.paint;c.onchange=()=>set({paint:c.value});const pl=el('label','Body paint');pl.htmlFor=c.id;paint.append(pl,c);root.append(paint)
- if(chosen.length){
-  title('Selected blocks');const p=el('select');p.className='wide';p.id='drivePart';p.append(el('option','Belong to…'),...Object.keys(parts).map(t=>el('option',t)));const now=chosen[0].zone,name=Object.keys(parts).find(k=>parts[k]===now);if(name&&chosen.every(b=>b.zone===now))p.value=name
-  p.onchange=()=>{if(p.value in parts)apply({op:'set',where:{ids:chosen.map(b=>b.id)},zone:parts[p.value],part:p.value})};root.append(p);line('The part they come off with in a crash. Wheel blocks turn with the wheel.')
- }
+ belongs()
  title('Try it');button('Drive it','drivePlay',drive,true);button(doc.made!==undefined?'Save':'Save for every map','driveSave',save)
  title('Your own vehicles')
  const name=el('input');name.id='makeVehicleName';name.maxLength=28;name.placeholder='Name for a new vehicle';root.append(name)

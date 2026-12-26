@@ -6,7 +6,8 @@
   "scripts": {
     "test": "node --test tests/*.test.mjs",
     "start": "electron .",
-    "smoke": "electron . --smoke"
+    "smoke": "electron . --smoke",
+    "smoke:shelves": "electron . --smoke --shelves-only"
   },
   "keywords": [],
   "author": "",
