@@ -308,6 +308,26 @@ static void mapPeople(){
   auto tell=[&](const char* when){int s[C::states]={};int in=0,wall=0;for(int k=0;k<C::count;k++){auto& a=C::souls[k];++s[a.state];in+=!a.open;if(a.state!=C::AtPost&&a.state!=C::Down&&a.state!=C::Rise&&overlap(a.p+V{0,1.04f,0},{.13f,.66f,.13f})){++wall;int row=-1;query(a.p+V{0,1.04f,0},{.2f,.66f,.2f},[&](int r){const Box& b=boxes[r];const V d=b.p-a.p-V{0,1.04f,0},h=b.s*.5f+V{.2f,.66f,.2f};if(!Terrain::ignore(r)&&ab(d.x)<h.x&&ab(d.y)<h.y&&ab(d.z)<h.z)row=r;});const Box b=boxes[row<0?0:row];logline("PEOPLE wall: %s at %.2f %.2f %.2f, row %d of %u at %.2f %.2f %.2f size %.2f %.2f %.2f flags %x",titles[a.state],a.p.x-streetOrigin.x,a.p.y,a.p.z-streetOrigin.z,row,b.group,b.p.x-streetOrigin.x,b.p.y,b.p.z-streetOrigin.z,b.s.x,b.s.y,b.s.z,b.flags);}}char b[300];int at=0;for(int k=0;k<C::states;k++)if(s[k])at+=sprintf(b+at," %s=%d",titles[k],s[k]);b[at]=0;logline("PEOPLE %s %s all=%d indoors=%d in_walls=%d%s",q.name,when,C::count,in,wall,b);return wall;};
   auto photo=[&](const char* tag,Camera v){if(!shots)return;Phys::blend=1;v.tanHalfY=.62f;sprintf(name,"people-%s-%s",q.name,tag);BellQA::frame(v,name);};
   auto run=[&](int ticks){for(int k=0;k<ticks;k++){user.eye=eye;tick();if(shots)Render::GPU::impacts(events,eventCount,drawTime());eventCount=0;}};
+  if(opt("--people-faces")){
+   camera=look(eye,to);run(20);Phys::blend=1;
+   const V ahead=C::level(to-eye),right={-ahead.z,0,ahead.x};
+   const F_::Mood moods[]={F_::Calm,F_::Scared,F_::Hurt,F_::Shocked,F_::Cross,F_::Sad,F_::Happy,F_::Laughing};
+   for(int row=0;row<8;row++)for(int group=0;group<2;group++){
+    C::count=0;
+    for(int j=0;j<3;j++){
+     const int h=3*group+j;const U seed=F_::portraits[h].seed;
+     auto* s=C::born(eye+ahead*2+right*((j-1)*.435f)-V{0,1.67f,0},-ahead,h,F_::Civilian);
+     s->seed=seed;s->look=F_::dress(seed,F_::Civilian);s->look.tall=1;
+     check((s->look.kit&F_::bit(F_::Piece(F_::HeadA+h)))!=0,"Studio head matches the game");
+     if(opt("--faces-side"))s->f=norm(-ahead+right*.88f);
+     s->state=C::AtPost;s->pose=C::Stand;s->drawn=Actors::clockTime;
+     // Freeze the start of the crowd's transition for a reproducible close-up.
+     s->fade=0;s->from=F_::Stance{};F_::feel(s->from,moods[row],1,seed);s->now=s->from;
+    }
+    Camera v=look(eye,eye+ahead);v.tanHalfY=.18f;sprintf(name,"faces-%d-%d",row,group);BellQA::frame(v,name);
+   }
+   logline("MAP PEOPLE PASS faces");return;
+  }
   if(opt("--people-poses")){if(opt("--late"))Menu::act(Menu::NIGHT); // everything anybody does, in rows, seen from the front and from one side
    camera=look(eye,to);run(20);const V ahead=C::level(to-eye),right={-ahead.z,0,ahead.x};static const C::State states_[]={C::AtPost,C::Stroll,C::Flee,C::Cower,C::Startled,C::Surrender,C::Fall,C::Down,C::Down,C::Down,C::Rise,C::Rise};
    for(int side=0;side<2;side++){C::count=0;for(int k=0;k<C::poses+11;k++){const int row=k/12,col=k%12;V p=eye+ahead*(4.6f+row*2.3f)+right*((col-5.5f)*1.05f+(row&1)*.5f);p.y=floorY(p+V{0,1,0},4);auto* s=C::born(p,side?right:-ahead,Phys::mix(k*77u+5u),k==C::Drive?F_::Civilian:k==C::Toil||k==C::Spray?F_::Fire:k==C::Hold||k==C::Guard?F_::Police:k==C::Cook?F_::Chef:F_::Civilian);if(!s)break;s->state=C::AtPost;s->pose=C::Stand;s->seat=.46f;s->drawn=-9;s->was=s->p;

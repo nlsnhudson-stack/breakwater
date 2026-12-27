@@ -66,7 +66,7 @@ static float seconds(int move){return move<0||!row?1.f:row[move].seconds;}
 static void over(Stance& s,const Stance& a,Part part,float w){
  if(w<=0)return;const Stance m=F::mix(s,a,w);if(part==All){s=m;return;}
  if(part==Arms){for(int i=0;i<2;i++){s.arm[i]=m.arm[i];s.bend[i]=m.bend[i];s.wide[i]=m.wide[i];s.cross[i]=m.cross[i];s.curl[i]=m.curl[i];s.palm[i]=m.palm[i];s.wrist[i]=m.wrist[i];s.shrug[i]=m.shrug[i];}
-  s.lean=m.lean;s.twist=m.twist;s.yaw=m.yaw;s.nod=m.nod;s.cock=m.cock;s.mouth=m.mouth;s.smile=m.smile;s.brow=m.brow;s.slant=m.slant;s.gaze=m.gaze;s.above=m.above;s.lids=m.lids;return;}
+  s.lean=m.lean;s.twist=m.twist;s.yaw=m.yaw;s.nod=m.nod;s.cock=m.cock;s.mouth=m.mouth;s.smile=m.smile;s.brow=m.brow;s.slant=m.slant;s.gaze=m.gaze;s.above=m.above;s.lids=m.lids;s.twistFace=m.twistFace;s.clench=m.clench;return;}
  for(int i=0;i<2;i++){s.thigh[i]=m.thigh[i];s.knee[i]=m.knee[i];s.foot[i]=m.foot[i];s.toe[i]=m.toe[i];s.splay[i]=m.splay[i];s.out[i]=m.out[i];}s.sink=m.sink;s.hips=m.hips;s.shift=m.shift;s.sway=m.sway;
 }
 static void play(Stance& s,int move,float t,bool woman,float w=1,const Pins* pins=nullptr,bool flip=false){Stance a;if(w>0&&take(move,t,woman,a,pins,flip))over(s,a,Part(row[move].part),w);}

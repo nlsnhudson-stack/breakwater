@@ -39,6 +39,7 @@ struct Stance {
  float thigh[2]={},knee[2]={},foot[2]={},arm[2]={},bend[2]={.16f,.16f},wide[2]={.10f,.10f},splay[2]={.02f,.02f},cross[2]={}; // cross: the forearm turns in over the chest
  float mouth=0,smile=0,brow=0,slant=0,gaze=0,above=0; // the face: open, corners up, brows up, brows worried (or cross), and where the eyes are turned
  float toe[2]={},out[2]={.12f,.12f},curl[2]={.15f,.15f},palm[2]={},wrist[2]={},shrug[2]={},hips=0,shift=0,lids=0; // palm: the hand turned down over; lids: shut
+ float twistFace=0,clench=0;
 };
 static Stance mix(const Stance& a,const Stance& b,float t){Stance r;const float *p=(const float*)&a,*q=(const float*)&b;float* o=(float*)&r;for(U i=0;i<sizeof(Stance)/4;i++)o[i]=p[i]+(q[i]-p[i])*t;return r;}
 using Kit=unsigned __int128;
@@ -70,8 +71,15 @@ static Spin spinOf(const Axes& m){ // of a pure turn
 static Spin between(Spin a,Spin b,float t){if(a.x*b.x+a.y*b.y+a.z*b.z+a.w*b.w<0)b={-b.x,-b.y,-b.z,-b.w};return unit({a.x+(b.x-a.x)*t,a.y+(b.y-a.y)*t,a.z+(b.z-a.z)*t,a.w+(b.w-a.w)*t});}
 enum Limb:U {Hips,Trunk,Skull,UpperL,UpperR,LowerL,LowerR,LegL,LegR,CalfL,CalfR,limbs};
 struct Limp {V hips;Spin q[limbs];float w;};
-struct Entry {float joint[bones*12];U colour[room];float shape[4];U word[4];float face[4],mood[4],wound[4][4];};
-static_assert(sizeof(Entry)==1152+64+64+64);static bool bloodless;
+#include "face_rig.inc"
+// Use the civilian head selection for a stable acting style even in uniform.
+static U actingStyle(U seed){
+ const U h=seed*2654435761u,q=h^(h>>13)*0x9e37u;
+ const bool woman=(q>>4)&1;
+ return (woman?3u:0u)+(!woman&&(q>>23)%9<2?2u:(Phys::mix(seed^0x51ed27u)>>9&255u)%3u);
+}
+struct Entry {float joint[bones*12];U colour[room];float shape[4];U word[4];float face[4],mood[4],wound[4][4],profile[8],expression[4];};
+static_assert(sizeof(Entry)==1152+64+64+64+48);static bool bloodless;
 struct Seen {V foot,f,up;Look look;Stance stance;float open,sort;const Limp* limp;V eyeAt;int thing;};
 static Limp limps[most];static int limpN;
 static Seen seen[most];static int count;
@@ -124,7 +132,18 @@ static void solve(const Seen& q,Entry& e,V eye){
  const auto& s=q.stance;const auto& R=rest[q.look.woman>.5f];V at[bones];Axes turn[bones],drawn[bones];place(q,eye,at,turn,drawn);
  for(U b=0;b<bones;b++){auto& m=drawn[b];V o=at[b]-m.turn(R[b]);float* p=e.joint+b*12;for(int i=0;i<3;i++){p[i*4]=(&m.x.x)[i];p[i*4+1]=(&m.y.x)[i];p[i*4+2]=(&m.z.x)[i];p[i*4+3]=(&o.x)[i];}}
  memcpy(e.colour,q.look.colour,sizeof e.colour);e.shape[0]=q.look.girth;e.shape[1]=q.look.belly;e.shape[2]=q.look.woman;e.shape[3]=q.open;e.word[0]=q.look.wear;e.word[1]=q.look.seed;e.word[2]=q.look.text;e.word[3]=0;
- e.face[0]=s.mouth;e.face[1]=clamp(s.smile+q.look.cheer*(1-mn(1,ab(s.smile)*1.3f+s.mouth)),-1,1);e.face[2]=s.brow;e.face[3]=s.slant;e.mood[0]=s.gaze;e.mood[1]=s.above;e.mood[2]=q.look.nose;e.mood[3]=q.look.jaw;if(bloodless)memset(e.wound,0,sizeof e.wound);else memcpy(e.wound,q.look.wound,sizeof e.wound);
+ const auto& l=q.look;
+ U head=0;while(head<6&&!(l.kit&bit(Piece(HeadA+head))))++head;
+ const bool human=head<6;
+ memcpy(e.profile,portraits[human?head:0].shape,sizeof e.profile);
+ e.profile[0]=clamp(e.profile[0]+l.jaw,-1,1);
+ e.profile[2]=clamp(e.profile[2]+.45f*l.nose,-.8f,.8f);
+ if(l.head>1.1f)e.profile[7]=0;
+ e.expression[0]=clamp(s.lids+.35f*l.heavy*(1-ab(s.lids)),-.72f,1);
+ e.expression[1]=s.twistFace;e.expression[2]=s.clench;e.expression[3]=human?1.f:0.f;
+ e.face[0]=clamp(s.mouth,0,1);e.face[1]=clamp(s.smile+.32f*l.cheer*(1-mn(1,ab(s.smile)*1.3f+s.mouth)),-1,1);
+ e.face[2]=s.brow;e.face[3]=s.slant;e.mood[0]=s.gaze;e.mood[1]=s.above;e.mood[2]=e.mood[3]=0;
+ if(bloodless)memset(e.wound,0,sizeof e.wound);else memcpy(e.wound,q.look.wound,sizeof e.wound);
 }
 // ---- Legs that reach the ground ------------------------------------------------
 constexpr float hipHigh=.915f,thighLong=.425f,shinLong=.410f,ankleHigh=.080f,stretch=.8335f;
@@ -165,8 +184,13 @@ static Step stepAt(float t,float pace){
 }
 // How much further on in the step after going `move` metres.
 static float stride(float move,float pace,float tall=1){return move/tall*perMetre(pace/tall);}
+static Stance restingFace(U seed){
+ const auto& p=portraits[actingStyle(seed)].poses[PoseNormal];
+ Stance s;s.smile=p.smile;s.brow=p.brow;s.slant=p.slant;s.lids=p.lids;s.twistFace=p.twistFace;
+ return s;
+}
 static Stance walk(float phase,float pace,float style,U seed=1,bool woman=false,float heavy=0){
- Stance s;pace=mx(.3f,pace);const float run=running(pace),turn=phase/6.2831853f,own=(seed>>5&7)/7.f,other=(seed>>9&7)/7.f;Step feet[2]={stepAt(turn,pace),stepAt(turn+.5f,pace)};
+ Stance s=restingFace(seed);pace=mx(.3f,pace);const float run=running(pace),turn=phase/6.2831853f,own=(seed>>5&7)/7.f,other=(seed>>9&7)/7.f;Step feet[2]={stepAt(turn,pace),stepAt(turn+.5f,pace)};
  // The hips ride as high as both legs allow, and no higher.
  float top=(.9130f-.0025f*own)*(1-run)+(.868f-.030f*cosf(2*phase-(.40f)*6.2831853f))*run;
  for(auto& q:feet){const float ax=mn(.8f,ab(q.x)),lim=q.y+__builtin_sqrtf(stretch*stretch-ax*ax),d=lim-top,k=.012f;if(d<k&&(run<.5f||q.y<.2f)){const float h=d>-k?(k-d)*(k-d)/(4*k):-d;top-=h;}}
@@ -186,14 +210,14 @@ static Stance walk(float phase,float pace,float style,U seed=1,bool woman=false,
 }
 // Weight on one leg, the other knee soft; then, after a while, the other way about.
 static Stance stand(float t,U seed){
- Stance s;const float u=t*(.13f+.05f*(seed%5)*.25f)+seed%97,hip=ramp(-.28f,.28f,sinf(u)),side=2*hip-1,b=sinf(t*1.55f+seed%17);const float base=.075f+.016f*(seed>>4&3);
+ Stance s=restingFace(seed);const float u=t*(.13f+.05f*(seed%5)*.25f)+seed%97,hip=ramp(-.28f,.28f,sinf(u)),side=2*hip-1,b=sinf(t*1.55f+seed%17);const float base=.075f+.016f*(seed>>4&3);
  s.shift=.026f*side;s.sway=-.032f*side;const float top=.9115f;
  for(int i=0;i<2;i++){const float o=i?1.f:-1.f,free=i?1-hip:hip;leg(s,i,(i?.015f:-.01f)+free*(.045f+.02f*(seed>>7&3)),ankleHigh,top-.006f*free,0);s.splay[i]=(base+.03f*free-.088f-o*s.shift)/.82f;s.out[i]=.14f+.16f*free;
   s.arm[i]=.02f+.012f*sinf(t*.9f+seed+i*2)+.03f*free;s.bend[i]=.20f+.05f*free;s.wide[i]=.092f+.02f*free;s.cross[i]=.18f;s.palm[i]=.35f;s.curl[i]=.32f;s.shrug[i]=.010f*b;}
  s.sink=hipHigh-top;s.lean=.006f*b+.01f;const float g=t*.23f+seed%31,glance=sinf(g)+.45f*sinf(g*2.7f+1);s.yaw=.42f*ramp(.25f,.95f,ab(glance))*(glance<0?-1:1);s.gaze=.9f*ramp(.10f,.60f,ab(glance))*(glance<0?-1:1);s.twist=s.yaw*.18f;s.nod=.05f+.05f*sinf(t*.37f+seed%7);s.cock=.03f*side;return s;
 }
 static Stance sit(float t,U seed,float seat=.46f){
- Stance s;const float hip=seat+.100f,b=sinf(t*1.45f+seed%17);const U way=(seed>>3)%4;s.sink=hipHigh-hip;
+ Stance s=restingFace(seed);const float hip=seat+.100f,b=sinf(t*1.45f+seed%17);const U way=(seed>>3)%4;s.sink=hipHigh-hip;
  for(int i=0;i<2;i++){float x=.40f+.03f*((seed>>(5+i))&3);if(way==1)x+=i?.14f:.0f;if(way==2)x-=.06f;x=mn(x,__builtin_sqrtf(mx(.01f,stretch*stretch-(hip-ankleHigh)*(hip-ankleHigh))));leg(s,i,x,ankleHigh,hip,0);s.splay[i]=way==3?.02f:.05f+.05f*((seed>>(9+i))&1);s.out[i]=.10f;
   reach(s,i,{.235f+.05f*((seed>>(11+i))&1),1.055f,way==2&&i?.03f:.125f},.35f,1.25f,.35f);s.shrug[i]=.010f*b;}
  s.lean=(seed>>13&1?-.10f:.06f)+.006f*b;const float g=t*.21f+seed%29,glance=sinf(g)+.4f*sinf(g*2.3f+2);s.yaw=.5f*ramp(.3f,.95f,ab(glance))*(glance<0?-1:1);s.gaze=.9f*ramp(.12f,.60f,ab(glance))*(glance<0?-1:1);s.nod=.08f+.04f*sinf(t*.3f+seed%5);return s;
@@ -270,25 +294,26 @@ static Look dress(U seed,U job){
 }
 // ---- Drawing -----------------------------------------------------------------
 constexpr char figureVS[]=R"GLSL(
-struct Person {vec4 joint[72];uint colour[16];vec4 shape;uvec4 word;vec4 face,mood;vec4 wound[4];};
+struct Person {vec4 joint[72];uint colour[16];vec4 shape;uvec4 word;vec4 face,mood;vec4 wound[4],profileA,profileB,expressionA;};
 layout(std430,binding=6) readonly buffer Crowd {Person people[];};
 layout(std430,binding=7) readonly buffer Roll {uint roll[];};
 layout(location=0) in vec3 xyz;layout(location=1) in vec2 folded;layout(location=2) in uint code;layout(location=3) in vec4 extra;
 layout(location=60) uniform float start;
 #ifndef SUN_PASS
-out vec3 pos,nrm,q,rn,flow;flat out uint slot,wear,grain,text;flat out vec3 dye,second,hairs;flat out float open;flat out float woman;flat out vec4 face,mood;flat out vec4 wound[4];out vec3 vary;
+out vec3 pos,nrm,q,rn,flow;flat out uint slot,wear,grain,text;flat out vec3 dye,second,hairs;flat out float open;flat out float woman;flat out vec4 face,mood,detail,emotion;flat out vec3 skin;flat out vec4 wound[4];out vec3 vary;
 #endif
 void main(){
  uint who=roll[uint(start)+uint(gl_InstanceID)];uvec3 b=uvec3(code&255u,(code>>8)&255u,(code>>16)&255u)*3u;uint s=code>>24;vec3 p=xyz/16000.;
  vec3 n=vec3(folded.x,1.-abs(folded.x)-abs(folded.y),folded.y);if(n.y<0.)n.xz=(1.-abs(n.zx))*vec2(n.x<0.?-1.:1.,n.z<0.?-1.:1.);n=normalize(n);
  vec3 at0=p;float belly=people[who].shape.y;if(belly>0.)p.x+=belly*exp(-pow((p.y-1.06)/.13,2.))*smoothstep(-.02,.09,p.x)*.55*(1.-smoothstep(.17,.21,abs(p.z)));
- // Faces: noses and jaws of every size, a mouth that opens, brows that move.
- if(p.y>1.49&&p.x>-.03&&(s<2u||s==13u)){vec4 f=people[who].face,g=people[who].mood;float side=abs(p.z);
-  if(s==0u){vec3 c=p-vec3(.102,1.655,0.);p+=c*vec3(1.,.8,1.)*g.z*exp(-dot(c,c)/.0019);}
-  p.z*=1.+g.w*smoothstep(1.665,1.570,p.y)*(s==13u?0.:1.);
-  if(s==13u)p.y+=f.z*.024-f.w*(side-.045)*.62;
-  else{float low=smoothstep(1.594,1.556,p.y)*smoothstep(.030,.066,p.x)*smoothstep(1.492,1.510,p.y);p.y-=f.x*.036*low;p.x-=f.x*.007*low;
-   float cheek=exp(-(pow((side-.070)/.030,2.)+pow((p.y-1.625)/.026,2.)))*smoothstep(.02,.07,p.x);p+=vec3(.007,.005,0.)*max(0.,f.y)*cheek;}}
+ {
+  vec4 face=people[who].face,profileA=people[who].profileA,profileB=people[who].profileB,expressionA=people[who].expressionA;
+)GLSL"
+#define FACE_VERTEX
+#include "face_rig.inc"
+#undef FACE_VERTEX
+R"GLSL(
+ }
  // What has come down hard: the nose pushed in, the roof caved, dents all over and the skids flat under it.
  if((people[who].word.x&524288u)!=0u){float e=float(people[who].word.y&63u);vec3 c=normalize(vec3(0.,p.y-.62,p.z)+1e-5);float dent=sin(p.x*21.+e)*sin(p.y*27.+e*1.7)+sin(p.z*24.+e*.6)*sin(p.x*33.-e);
   p-=c*(.020*max(0.,dent+.35))*smoothstep(.0,.06,length(vec2(p.y-.62,p.z)));p.x-=.055*smoothstep(.34,.56,p.x)*(.7+.3*sin(p.z*37.+p.y*31.+e));p.y-=.038*smoothstep(.72,.90,p.y)*exp(-pow((p.x-.12)/.20,2.))*(.7+.3*sin(p.z*30.+e));
@@ -304,13 +329,14 @@ void main(){
  bvec3 onArm=bvec3(b.x>=15u&&b.x<33u,b.y>=15u&&b.y<33u,b.z>=15u&&b.z<33u);
  pos=at;q=at0;rn=n;nrm=vec4(n,0.)*m;vec3 t=vec3(0.,-1.,0.);t-=n*dot(t,n);flow=vec4(t,0.)*m;slot=s;wear=people[who].word.x;grain=people[who].word.y;text=people[who].word.z;open=people[who].shape.w;woman=people[who].shape.z;face=people[who].face;mood=people[who].mood;for(int i=0;i<4;i++)wound[i]=people[who].wound[i];
  vary=vec3(extra.z,extra.w,(onArm.x?w0:0.)+(onArm.y?w.x:0.)+(onArm.z?w.y:0.));
+ detail=people[who].profileB;emotion=people[who].expressionA;skin=linearPaint(rgb(people[who].colour[0]));
  dye=linearPaint(rgb(people[who].colour[s]));second=linearPaint(rgb(people[who].colour[8]));hairs=linearPaint(rgb(people[who].colour[1]));
  gl_Position=camera(at+eye);
 #endif
 }
 )GLSL";
 constexpr char figureFS[]=R"GLSL(
-in vec3 pos,nrm,q,rn,flow;flat in uint slot,wear,grain,text;flat in vec3 dye,second,hairs;flat in float open;flat in float woman;flat in vec4 face,mood;flat in vec4 wound[4];in vec3 vary;
+in vec3 pos,nrm,q,rn,flow;flat in uint slot,wear,grain,text;flat in vec3 dye,second,hairs;flat in float open;flat in float woman;flat in vec4 face,mood,detail,emotion;flat in vec3 skin;flat in vec4 wound[4];in vec3 vary;
 layout(location=0) out vec4 result;
 float cell3(vec3 p){p=fract(p*vec3(.1031,.11369,.13787));p+=dot(p,p.yzx+19.19);return fract((p.x+p.y)*p.z);}
 float n3(vec3 x){vec3 i=floor(x),f=fract(x);f=f*f*(3.-2.*f);
@@ -336,20 +362,8 @@ void main(){
   rough=.55;through=1.;float light=clamp(dot(a,vec3(.33))*2.2,.25,1.);vec3 red=mix(vec3(1.10,.74,.70),vec3(1.12,.56,.50),light);
   if(q.y>1.50&&side<.18){
    float cheek=blob(fz,vec2(.072,1.634),vec2(.026,.022))*step(.03,q.x),nose=blob(vec2(side,q.y),vec2(0.,1.648),vec2(.030,.026))*smoothstep(.108,.130,q.x),ear=smoothstep(.118,.130,side)*step(q.x,.03);
-   a*=mix(vec3(1.),red,min(1.,(on(512u)?.62:.42)*cheek+.34*nose+.45*ear));
+   a*=mix(vec3(1.),red,min(1.,(on(512u)?.36:.23)*cheek+.34*nose+.45*ear));
    if(on(256u)||(on(32768u)&&woman<.5)){float beard=smoothstep(1.625,1.590,q.y-max(0.,side-.050)*.9)*smoothstep(1.500,1.522,q.y)*smoothstep(-.02,.02,q.x);a=mix(a,mix(a*.62,hairs,.40),beard*(on(256u)?.42:.14));}
-   if(q.x>.045){
-    // The mouth: a line, a grin or a shout.
-    float open_=max(0.,face.x),w=(woman>.5?.034:.040)+.010*max(0.,face.y)+.004*open_-.010*clamp(open_*1.4-.5-face.y,0.,1.),u=q.z/w,k=1.-u*u,y0=1.5850+face.y*.0165*(u*u-.42);
-    if(k>-.35){float kk=max(0.,k),upper=y0+open_*.0065*kk,lower=y0-open_*.0400*sqrt(kk),in_=min(upper-q.y,q.y-lower);
-     float lips=on(512u)?1.:woman>.5?.45:.0,edge=smoothstep(-.0068-px,-.0050,in_)*smoothstep(-.06,.10,k);a=mix(a,on(512u)?vec3(.50,.055,.07):a*vec3(.90,.48,.46),edge*lips);
-     vec3 hole=vec3(.060,.010,.014);float tongue=smoothstep(1.,.75,length(vec2(q.z/(w*.62),(q.y-lower-.002)/(.0165*open_+.0001))));hole=mix(hole,vec3(.52,.10,.10),tongue*step(.25,open_));
-     float teeth=smoothstep(.0098+px,.0098-px,upper-q.y)*smoothstep(.12,.30,open_)*smoothstep(.0,.12,k);hole=mix(hole,vec3(.80,.77,.70),teeth);
-     a=mix(a,hole,smoothstep(-px,px,in_)*smoothstep(.02,.10,open_));
-     float line=smoothstep(.0024+px,.0024-px*.4,abs(q.y-y0))*smoothstep(-.02,.10,k)*(1.-smoothstep(.03,.12,open_));a=mix(a,a*vec3(.26,.14,.13),line*min(1.,.0032/px));
-    }
-    a*=mix(vec3(1.),vec3(.88,.72,.70),.55*smoothstep(.050,.036,length(vec2(side-.0465,q.y-1.7000)))); // round the eyes
-   }
   }
  }else if(slot==1u||slot==13u){ // hair, in broad locks
   float r=atan(q.z,q.x+.045),strand=n3(vec3(r*15.,q.y*9.,q.x*8.)+s0);a*=(.74+.34*strand)*(.80+.36*tone);if(slot==13u)a*=.80;rough=.46;shine=.45;
@@ -384,13 +398,19 @@ void main(){
  else if(slot==10u){rough=.7;if(q.y<.012)a*=.6;}
  else if(slot==5u||slot==9u||slot==11u){bool wool=slot==11u&&on(65536u);rough=wool?.92:slot==11u?.42:.52;shine=wool?0.:.18;sheen=wool?.08:0.;if(slot==11u&&(text==1u)&&abs(q.y-1.7775)<.015){float k=step(.5,fract(atan(q.z,q.x)*8.+step(1.7775,q.y)*.5));a=mix(vec3(.02),vec3(.75),k);}}
  else if(slot==6u){rough=.5;shine=.1;if(on(64u)&&!on(8192u)&&text==0u)glow=.7;}
- else if(slot==7u){ // eyes: white, a good big iris and a dark pupil
-  float g=q.z<0.?-1.:1.;vec2 e=vec2(q.z-g*.0445-mood.x*.0145,q.y-1.7000-mood.y*.0120);float r=length(e),big=.0145,hole=.0074*(1.-.35*clamp(face.z,0.,1.));
-  vec3 iris=dye*(.75+.9*smoothstep(.004,.013,r));iris*=1.-.65*smoothstep(big-.0030,big-.0008,r);a=mix(iris,vec3(.80,.79,.77),smoothstep(big-px,big+px,r));a=mix(vec3(.006),a,smoothstep(hole-px,hole+px,r));
-  a=mix(a,vec3(1.5),smoothstep(.0036+px,.0036-px,length(e-vec2(.0050,.0062)))*min(1.,.004/px));rough=.10;shine=.9;wet=1.;ao=mix(ao,1.,.35);
- }else if(slot==12u){rough=.08;shine=.7;a*=.6;glow=2.4;}
+ else if(slot==7u){rough=.42;through=.5;ao=mix(ao,1.,.35);}
+ else if(slot==12u){rough=.08;shine=.7;a*=.6;glow=2.4;}
  else if(slot==14u){ // foil: a sheet of small bright facets
   vec3 g=q*vec3(26.,17.,26.)+s0,h=q*vec3(70.,44.,70.);vec3 crease=vec3(n3(g),n3(g+17.3),n3(g+41.7))-.5+.55*(vec3(n3(h),n3(h+9.1),n3(h+23.9))-.5);n=normalize(n+crease*1.15);a=vec3(.70,.72,.75);rough=.16;shine=1.;ao=mix(ao,1.,.5);}
+ if(slot==0u||slot==7u){
+  vec4 expressionA=emotion,profileB=detail;
+)GLSL"
+#define FACE_FRAGMENT
+#include "face_rig.inc"
+#undef FACE_FRAGMENT
+R"GLSL(
+  if(slot==7u&&shine>0.){rough=.14;wet=1.;through=0.;}
+ }
  if(on(524288u)){float k=smoothstep(.36,.66,n3(q*15.+s0)*.55+n3(q*47.+s0)*.35+.32*smoothstep(.60,.86,q.y)*smoothstep(.35,-.1,q.x));a=mix(a,vec3(.013,.012,.011),k*.92);rough=mix(rough,.9,k);shine*=1.-k;n=normalize(n+(vec3(n3(q*38.),n3(q*38.+7.),n3(q*38.+13.))-.5)*.55);}
  if(on(262144u)&&slot==4u&&!gl_FrontFacing)discard;
  // Where they are hurt: soaked cloth with a ragged edge that runs down, and the hole itself.
@@ -405,9 +425,17 @@ void main(){
  vec3 wrap=through>0.?vec3(max(0.,(lit+.36)/1.36),max(0.,(lit+.11)/1.11),max(0.,(lit+.05)/1.05)):vec3(nl);
  vec3 c=key*vis*a*.42*mix(vec3(nl),wrap,through)*mix(1.,shut,.35);
  float up=.5+.5*n.y;vec3 ambient=mix(vec3(.20,.175,.15),vec3(.47,.55,.66),up)*skyLight()*open*shut;if(through>0.)ambient=mix(ambient,ambient*vec3(1.15,.97,.92),1.-shut);c+=a*ambient;
- vec3 h=normalize(l+v);float nh=max(0.,dot(n,h)),nv=max(.04,dot(n,v));
+ // Diffuse bounce from the sky keeps shaded skin legible. Scale with
+ // daylight and occlusion so the face still goes dark at night.
+ if(emotion.w>.5&&(slot==0u||slot==7u)){
+  float bounce=1.-smoothstep(.025,.28,dot(skin,vec3(.30,.59,.11)));
+  c+=a*skyLight()*open*shut*(.045+.28*bounce)*(.5+.5*up)*through;
+ }
+ vec3 h=normalize(l+v);float nh=max(0.,dot(n,h)),nv=clamp(dot(n,v),.04,1.);
+ // A head-on dot product can round above 1. Keep the fractional rim
+ // power finite so a single sample cannot contaminate the bloom buffer.
  if(slot==1u||slot==13u){ // two bands of light across the strands
-  vec3 t=normalize(flow+n*(n3(vec3(atan(q.z,q.x+.045)*12.,q.y*6.,s0))-.5)*.30);float th=dot(t,h),sn=sqrt(max(0.,1.-th*th)),dir=smoothstep(-1.,0.,th);c+=key*vis*(nl*.7+.3*max(0.,lit+.3))*dir*(vec3(.10)*pow(sn,90.)+(a*1.6+.01)*pow(sn,22.))*shut;c+=a*skyLight()*open*.35*pow(1.-abs(dot(t,v)),2.)*up*shut;
+  vec3 t=normalize(flow+n*(n3(vec3(atan(q.z,q.x+.045)*12.,q.y*6.,s0))-.5)*.30);float th=dot(t,h),sn=sqrt(max(0.,1.-th*th)),dir=smoothstep(-1.,0.,th);c+=key*vis*(nl*.7+.3*max(0.,lit+.3))*dir*(vec3(.10)*pow(sn,90.)+(a*1.6+.01)*pow(sn,22.))*shut;c+=a*skyLight()*open*.35*sq(1.-abs(dot(t,v)))*up*shut;
  }else{
   c+=key*vis*nl*pow(nh,mix(70.,7.,rough))*mix(.30,.012,rough)*(.35+shine)*shut;if(through>0.)c+=key*vis*nl*.045*pow(nh,34.)*shut;
   c+=air(reflect(-v,n))*(.02+.9*fifth(1.-nv)*(1.-rough))*open*(.2+shine)*shut;

@@ -6,6 +6,7 @@ import {learn,newMaster,openMaster,masterFrom,outdated} from './masters.mjs'
 import {floorPlan} from './plan.mjs'
 import {mapMaker} from './mapmaker.mjs'
 import {movePanel} from './move-panel.mjs'
+import {facePanel} from './face-panel.mjs'
 import {newMap,drawRoad,checkMap} from './maps.mjs'
 import {vehiclePanel} from './vehicle-panel.mjs'
 import {shipPanel} from './ship-panel.mjs'
@@ -381,6 +382,10 @@ let maker,mover
 click('maps',()=>{
  maker=mapMaker(modal('Map maker'),{api,status,first:maker?.map,openMaster:async name=>{$('modal').close();if(await mayLeave()){open(openMaster(name));mode=6;detail()}},openVehicle:async id=>{$('modal').close();if(await mayLeave())open(await api('load',{type:'fleet',id}))}})
 })
+click('faces',async()=>{
+ const root=modal('NPC faces')
+ try{await facePanel(root,{api})}catch(e){root.textContent=e.message}
+})
 click('moves',async()=>{const root=modal('Moves');status('Getting the people ready…');try{mover=await movePanel(root,{api,status,quiet:initial.smoke})}catch(e){root.textContent=e.message}})
 click('plan',()=>{
  const visibleBefore=new Set(hidden),selectionBefore=new Set(sel),oldView=$('view').value
@@ -640,7 +645,12 @@ async function moveSmoke(){
  const s=$('mvSeconds');s.value=1.5;s.onchange();mover.at(.62);$('mvAdd').click();need(mover.move.keys.length===9,'a pose was not added');$('mvCopy').click();await mover.save();need(mover.list().some(m=>m.name==='Shove copy'&&m.keys.length===9),'the copy was not saved: '+$('status').textContent);$('mvDrop').click();await until(()=>!mover.list().some(m=>m.name==='Shove copy'),'the copy was not removed')
  $('mvPlay').click();await sleep(300);$('mvPlay').click();$('modal').close();await until(()=>!$('modal').classList.contains('moving'),'closing')
 }
-if(initial.smoke&&initial.movesOnly){await moveSmoke();await api('complete',{moves:true,results})}
+if(initial.smoke&&initial.facesOnly){
+ const {checkFacePanel}=await import('./tests/face-panel.mjs')
+ await checkFacePanel({capture,sleep})
+ await api('complete',{faces:true,results})
+}
+else if(initial.smoke&&initial.movesOnly){await moveSmoke();await api('complete',{moves:true,results})}
 else if(initial.smoke&&initial.shelvesOnly){await shelfSmoke();await api('complete',{shelves:true,results})}
 else if(initial.smoke&&initial.mapsOnly){await mapSmoke();await api('complete',{maps:true,results})}
 else if(initial.smoke){

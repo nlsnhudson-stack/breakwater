@@ -94,3 +94,39 @@ canvas.holds{position:static;width:100%;margin-top:16px}
 .moving .planrail label{display:block}.moving .planrail select{width:100%}
 .moving .mvTick{display:flex!important;gap:8px;align-items:center}.moving .mvTick input{width:16px;margin:0;flex:none}
 .moving details{border-top:1px solid var(--line);margin-top:9px;padding-top:7px}.moving summary{cursor:pointer;color:#d6dee8}
+
+/* Head design and expression comparison */
+dialog.portraits{width:min(1360px,96vw);max-width:96vw;height:min(860px,94vh);max-height:94vh;overflow:hidden}
+.portraits #body{display:grid;height:calc(100% - 47px);grid-template-columns:minmax(0,1fr) 278px;gap:18px;padding:16px;background:#13171c}
+.fc-view{min-height:0;display:grid;grid-template-rows:auto 1fr auto auto;gap:12px}
+.fc-pair{display:grid;grid-template-columns:1fr 1fr;gap:8px;min-height:0}
+.fc-pair>div{position:relative;border-radius:8px;overflow:hidden}
+.fc-pair canvas{width:100%;height:100%;cursor:grab;touch-action:none}
+.fc-pair canvas:active{cursor:grabbing}
+.fc-pair b{position:absolute;top:12px;left:14px;font-size:13px;pointer-events:none;background:#111820bf;padding:6px 10px;border-radius:4px}
+#fc-name{color:var(--green)}
+.fc-bar{display:flex;align-items:center;gap:6px}
+.fc-fill{flex:1}
+.fc-edit{min-height:0;background:#1e232a;padding:14px;display:flex;flex-direction:column;border-radius:8px}
+.fc-edit .fc-bar:first-child button,.fc-moods button{flex:1}
+.fc-edit button,.fc-moods button{padding:8px 6px;white-space:nowrap}
+.fc-bar button[aria-pressed=true]{background:#22453e;border-color:#4d9e88;color:#aff7e1}
+#fc-design{width:200px}
+#fc-sliders{overflow:auto;flex:1;padding:2px 7px}
+#fc-sliders label{color:#c6d1da;margin:15px 0 4px}
+#fc-sliders output{float:right;color:var(--green);font:12px Consolas}
+#fc-sliders input{display:block;width:100%;margin:6px 0}
+.fc-low,#fc-state{color:var(--muted);font-size:12px}
+.fc-save{border-top:1px solid var(--line);padding-top:12px}
+#fc-title{width:60%;min-width:0}
+.fc-save .fc-bar+.fc-bar{margin-top:9px}
+@media(max-width:1210px){header button{padding-inline:4px;font-size:12px}header{gap:5px}header small{display:none}#name{width:12%}}
+
+.fc-looks,.fc-colours{display:flex;align-items:center;gap:8px;margin-top:10px}
+.fc-looks select{flex:1}
+.fc-looks button[aria-pressed=true]{color:var(--green);border-color:#499f88}
+#fc-sliders .fc-colours label{display:flex;align-items:center;gap:5px;margin:0}
+#fc-sliders .fc-colours input{width:27px;height:26px;margin:0}
+#fc-sliders input[type=range]{padding:0}
+.fc-low button{white-space:nowrap}
+@media(max-width:1140px){.fc-moods{flex-wrap:wrap}.fc-low span:first-child{font-size:11px}}

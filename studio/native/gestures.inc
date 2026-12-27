@@ -12,20 +12,29 @@ static void feel(Stance& s,Mood m,float t,U seed,float k=1){
  // Lips keep time with words, and stop between them.
  const float say=mx(0,wave(a,11.f+3*own)*.6f+wave(a,17.3f,own*6)*.5f)*ramp(-.35f,.15f,wave(a,1.7f)+.4f*wave(a,.63f,2));
  auto to=[&](float mouth,float smile,float brow,float slant,float lids){s.mouth+=(mouth-s.mouth)*k;s.smile+=(smile-s.smile)*k;s.brow+=(brow-s.brow)*k;s.slant+=(slant-s.slant)*k;s.lids+=(lids-s.lids)*k;};
+ s.twistFace*=1-k;s.clench*=1-k;
+ auto act=[&](FacePose id,float breath=0.f){
+  const auto& p=portraits[actingStyle(seed)].poses[id];
+  to(clamp(p.mouth+breath,0,1),p.smile,p.brow,p.slant,p.lids);
+  s.twistFace+=p.twistFace*k;s.clench+=p.clench*k;
+  // Preserve tracking and glances. Let eyes drift in the absence of a target.
+  s.gaze=clamp(s.gaze+p.gaze*k*(1-ab(s.gaze)),-1,1);
+  s.above=clamp(s.above+p.above*k*(1-ab(s.above)),-1,1);
+ };
  switch(m){
- case Happy:to(.10f+.10f*ramp(.3f,.9f,wave(a,.5f)),.85f,.25f,.10f,.05f);break;
+ case Happy:act(PoseRelief,.05f*wave(a,.5f));break;
  case Talking:to(.10f+.62f*say,.25f+.35f*wave(a,.7f,own*5),.20f+.35f*mx(0,wave(a,1.9f)),.15f*wave(a,.9f),0);break;
- case Laughing:to(.55f+.30f*ab(wave(a,9)),1,.45f,.15f,.55f);s.nod-=.14f*k;s.lean+=.05f*k*wave(a,9);for(auto& x:s.shrug)x+=.10f*k*ab(wave(a,9));break;
- case Scared:to(own<.35f?.18f+.12f*ab(wave(a,13)):.62f+.38f*ramp(-.5f,.4f,wave(a,2.3f+own)),-.75f,.95f,.55f,-.30f);break;
- case Shocked:to(.78f,-.10f,1.15f,.12f,-.38f);break;
- case Cross:to(.12f+.45f*say,-.70f,-.55f,-.75f,.14f);break;
- case Sad:to(0,-.80f,.10f,.75f,.30f);break;
- case Hurt:to(.32f+.12f*wave(a,2.1f),-.55f,-.10f,.70f,1);break;
+ case Laughing:act(PoseLaugh,.30f*(ab(wave(a,9))-.5f));s.nod-=.14f*k;s.lean+=.05f*k*wave(a,9);for(auto& x:s.shrug)x+=.10f*k*ab(wave(a,9));break;
+ case Scared:act(PoseFear,.10f*wave(a,2.3f+own)+.035f*wave(a,13));break;
+ case Shocked:act(PoseShock);break;
+ case Cross:act(PoseAnger,.45f*say);break;
+ case Sad:act(PoseGrief);break;
+ case Hurt:act(PoseHurt,.07f*wave(a,2.1f));break;
  case Straining:to(.14f,-.45f,-.45f,-.35f,.35f);break;
  case Chewing:to(.05f+.13f*ab(wave(a,6.5f)),.15f,.10f,0,.05f);break;
  case Curious:to(.10f,.05f,.75f,.10f,-.12f);break;
  case Asleep:to(.16f+.10f*ramp(0,1,wave(a,1.2f)),0,-.10f,.20f,1);break;
- default:to(0,0,0,0,0);break;}
+ default:act(PoseNormal);break;}
 }
 // The eyes get there before the head does.
 static void glance(Stance& s,float yaw,float nod,float eyes=1){s.yaw=yaw;s.nod=nod;s.gaze=clamp(yaw*1.3f,-1,1)*eyes;s.above=clamp(-nod*1.2f,-1,1)*eyes;}
