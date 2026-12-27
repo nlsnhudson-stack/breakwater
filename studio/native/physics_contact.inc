@@ -167,11 +167,11 @@ template<bool Cache>static Bound bounds(int index,const Rigid& b,const Part& p){
 }
 #include "grid06.inc"
 // Separating axis test including all nine pairs of box edges.
-static bool intersect(V d,const Basis& a,V h,const Basis& r,V k,V& n,float& depth){
+template<bool World=false> static bool intersect(V d,const Basis& a,V h,const Basis& r,V k,V& n,float& depth){
  depth=1.e8f;
  auto test=[&](V v){
   float length2=dot(v,v);if(length2<.000001f)return true;
-  float side=dot(d,v),dist=dot(mag(a.back(v)),h)+dot(mag(r.back(v)),k)-ab(side);
+  float side=dot(d,v),dist=dot(mag(a.back(v)),h)+dot(mag(World?v:r.back(v)),k)-ab(side);
   if(dist<=0)return false;
   if(dist*dist<depth*depth*length2){
    float inv=1.f/__builtin_sqrtf(length2);
@@ -232,6 +232,14 @@ static void constrain(const Rigid& b,Answer& a,V n,float depth,int other,int row
 // cache is immutable and continues to hold the original source row IDs.
 template<class F>static void soilQuery(V p,V h,F fn);
 template<bool Cache>static void solveContacts(int start,int end){
+ // Sleepers skip advance. Cache their transformed parts only during this
+ // read-only solve batch, so waking, splitting or recycling needs no invalidation.
+ int tags[32]={};Broadphase::Bound stationary[32];
+ auto sleeping=[&](int q,const Rigid& t,const Part& u){
+  const int slot=q&31;
+  if(tags[slot]!=q+1){stationary[slot]=Broadphase::bounds<false>(q,t,u);tags[slot]=q+1;}
+  return stationary[slot];
+ };
  for(int ix=start;ix<end;ix++){int i=live06[ix];
   const auto& b=bodies[i];Answer& a=answers[i];a={};
   if(b.asleep)continue;
@@ -267,12 +275,12 @@ template<bool Cache>static void solveContacts(int start,int end){
     if(step.y<-.08f&&d.y<e.y&&d.y-step.y>=e.y-.002f){
      // Include a fast sweep through thin floor plates.
      V probe=d;probe.y=e.y-.003f;
-     if(intersect(probe,b.r,m.h,flat,h,n,depth)&&n.y>.55f){
+     if(intersect<true>(probe,b.r,m.h,flat,h,n,depth)&&n.y>.55f){
       constrain(b,a,{0,1,0},e.y-d.y,-1,row,box.center,box.extent);
       if(e.y-d.y>minY){minY=e.y-d.y;foundation=-2-row;}continue;
      }
     }
-    if(ab(d.y)<e.y&&intersect(d,b.r,m.h,flat,h,n,depth)){
+    if(ab(d.y)<e.y&&intersect<true>(d,b.r,m.h,flat,h,n,depth)){
      constrain(b,a,n,depth,-1,row,box.center,box.extent);
      if(n.y>.99f&&depth>minY){minY=depth;foundation=-2-row;}
     }
@@ -317,7 +325,7 @@ template<bool Cache>static void solveContacts(int start,int end){
      if(!together(p-t.p,h+t.ext))continue;
      int more=others;
      for(int q=t.first;q>=0&&more--;q=parts[q].next){
-      auto& u=parts[q];auto other=t.asleep?Broadphase::bounds<false>(q,t,u):Broadphase::bounds<Cache>(q,t,u);
+      auto& u=parts[q];auto other=t.asleep?sleeping(q,t,u):Broadphase::bounds<Cache>(q,t,u);
       V d=p-other.center,n;float depth;
       if(together(d,h+other.extent)&&intersect(d,b.r,m.h,t.r,u.h,n,depth))
        if(depth>deepest){deepest=depth;direction=n;surface=p;size=h;}
