@@ -15,6 +15,44 @@ static void riders(){
   auto faces=[&](float at){const auto q=a.orient();const float fl_=F::cabinAt07(a.model,{0,0,zAt}).floor;const V eye=a.p+q.rotate({0,fl_+1.45f,zAt+at}),to=a.p+q.rotate({0,fl_+1.0f,zAt+at+3.2f});Camera v=look(eye,to);v.right=-q.x;v.up=norm(cross(v.right,v.dir));v.tanHalfY=.60f;return v;};
   auto outside=[&]{const V m=a.p,g={m.x,mx(m.y,floorY(m+V{0,30,0},90)+1),m.z};const auto q=a.orient();Camera v=look(g+Crowd::level(q.x)*21.f+V{0,7,0}+Crowd::level(q.z)*-6.f,g);v.tanHalfY=.55f;return v;};
   int pic=0;auto photo=[&](int k){if(!shots||k%(e.ticks/6))return;char n[40];sprintf(n,"rider-%d-%d",c,pic);const bool wreck=a.crashed&&pic>=4;snap(n,wreck?outside():pic&1?aisle(3,1.5f):faces(-3));++pic;};auto after=[&](int k){if(!shots||e.kind<6||k<0||k%75!=20||k>75*11)return;char n[40];sprintf(n,"after-%d-%d",c,k/75);const auto q=a.orient();const float z=a.snapped?a.seam:F::doorway[a.model].z;const V m=a.p+q.rotate({0,0,z});V side=Crowd::level(q.x)*-1.f;const V g=m+side*13.f+Crowd::level(q.z)*(a.snapped?5.f:-3.f);const float y=floorY({g.x,m.y+20,g.z},60);Camera v=look({g.x,y+3.4f,g.z},m+side*2.f+V{0,-1.2f,0});v.tanHalfY=.58f;snap(n,v);};
+  if(opt("--rider-fire")){
+   for(int k=0;k<40;k++){tick();eventCount=0;}
+   auto* l=P::of(a);if(!l)fail("No passengers");
+   auto& w=a.walkers[0];Toy::selected=Arsenal::Gun;
+   int tried=0,met=0;double worst=0;const V start=a.p;
+   for(int i=0;i<l->n&&tried<10;i++){
+    auto& r=l->r[i];if(r.how!=P::Belted||Crowd::spared(l->look[i])||ab(r.at.x)>1.1f)continue;
+    const auto q=a.orient();Figures::Seen pose{};Figures::Limp rag;
+    if(!P::riderPose(*l,i,q,pose,rag))continue;
+    V pos[Figures::bones];Figures::Axes t[Figures::bones],m[Figures::bones];
+    Figures::place(pose,{},pos,t,m);
+    const bool chest=tried%2!=0;
+    const V target=q.inverse(pos[chest?Figures::Chest:Figures::Head])+V{0,chest?.06f:.095f,0};
+    w.local={0,r.at.y,r.at.z+r.f.z*.51f};w.v={};w.support=1;
+    const V d=norm(target-F::localEyes(w));
+    w.yaw=atan2f(d.x,-d.z);w.pitch=atan2f(d.y,__builtin_sqrtf(d.x*d.x+d.z*d.z));
+    const int when=simTick;
+    const bool input=opt("--rider-input")!=nullptr;
+    if(tried==0&&P::roundHit(a,F::localEyes(w),d,.01f,0))fail("Shot behind cover");
+    const double before=now();
+    if(input){
+     hitClick=true;F::walk(0,0,0,0,0);hitClick=false;
+     tick();eventCount=0;
+    }else{
+     kitMotion06(0);F::cutFromSeat(w);
+    }
+    const double ms=1000*(now()-before);
+    if(ms>worst)worst=ms;
+    const bool direct=r.hurt&&r.since==U(when)&&l->look[i].wound[0][3]>0&&r.shot;
+    logline("RIDER round %d who=%d chest=%d immediate=%d ms=%.3f",tried,i,int(chest),int(direct),ms);
+    ++tried;met+=direct;
+    if(shots&&tried==1)snap("rider-hit",F::view(0));
+    for(int j=input?1:0;j<6;j++){tick();eventCount=0;}
+   }
+   logline("RIDER FIRE %s model=%d sameTick=%d/%d worst=%.3fms moved=%.2fm",opt("--rider-input")?"tick":"shot",a.model,met,tried,worst,len(a.p-start));
+   if(tried<2||met!=tried||len(a.p-start)<1)fail("Passenger hit timing");
+   return;
+  }
   float scared=0,first=0;int most=0,dolls=0,start=0,hurt=0,left=0,strapped=0;double slow=0;bool down=false,flung=false;int since=0;
   for(int k=0;k<e.ticks;k++){
    if(e.kind==1&&k>30&&k<260){a.bankStick=k<130?1.f:-1.f;a.pitchStick=k&64?1.f:-.6f;}

@@ -14,7 +14,7 @@ static void feel(Stance& s,Mood m,float t,U seed,float k=1){
  auto to=[&](float mouth,float smile,float brow,float slant,float lids){s.mouth+=(mouth-s.mouth)*k;s.smile+=(smile-s.smile)*k;s.brow+=(brow-s.brow)*k;s.slant+=(slant-s.slant)*k;s.lids+=(lids-s.lids)*k;};
  s.twistFace*=1-k;s.clench*=1-k;
  auto act=[&](FacePose id,float breath=0.f){
-  const auto& p=portraits[actingStyle(seed)].poses[id];
+  const auto& p=performance(actingStyle(seed),id);
   to(clamp(p.mouth+breath,0,1),p.smile,p.brow,p.slant,p.lids);
   s.twistFace+=p.twistFace*k;s.clench+=p.clench*k;
   // Preserve tracking and glances. Let eyes drift in the absence of a target.
@@ -42,15 +42,13 @@ static void glance(Stance& s,float yaw,float nod,float eyes=1){s.yaw=yaw;s.nod=n
 static void lookTo(Stance& s,float side,float up,float k){side=clamp(side,-1.25f,1.25f);up=clamp(up,-.6f,.7f);s.yaw+=(side*.80f-s.yaw)*k;s.nod+=(-up*.75f-s.nod)*k;s.gaze+=(clamp(side*.5f,-.7f,.7f)-s.gaze)*k;s.above+=(clamp(up,-.7f,.7f)-s.above)*k;}
 // ---- Out of their wits ---------------------------------------------------------
 // Running for it: five ways, all with the face to match.
-static void bolt(Stance& k,float t,U seed,float phase){
- const int way=seed%6;const float a=t+seed%53;
- if(way==0||way==5)for(int j=0;j<2;j++){const float u=a*(10.5f+j)+j*2.4f;reach(k,j,{.14f+.10f*sinf(u*.7f),1.72f+.09f*sinf(u),.24f+.13f*cosf(u*1.3f)},.9f,.5f*sinf(u),.05f);} // arms in the air, waving
- else if(way==1){for(int j=0;j<2;j++)reach(k,j,{.060f,1.690f,.170f},.9f,.3f,.45f);} // hands clamped to the head
- else if(way==2){for(int j=0;j<2;j++){const float u=phase+j*3.14159f;reach(k,j,{.44f+.05f*sinf(u),1.40f+.10f*cosf(u*2),.13f},.35f,1.2f,.05f);}k.lean+=.08f;} // hands out in front
- else if(way==3){k.arm[0]*=1.35f;k.arm[1]*=1.35f;k.lean+=.10f;} // head down, elbows pumping
- // Everybody looks round now and then, some hardly at anything else.
- const float turn=beat(a*(way==4?.42f:.20f),0,.08f,way==4?.22f:.10f,.10f);if(turn>0){const float o=seed&8?1.f:-1.f;k.yaw+=(1.15f*o-k.yaw)*turn;k.twist+=.30f*o*turn;k.gaze+=(o-k.gaze)*turn;}
- feel(k,Scared,t,seed);
+static void bolt(Stance& k,float t,U seed,float phase,bool woman=false){
+ // Keep authored arm drive in phase with the foot contacts of the live gait.
+ const float cycle=phase/6.2831853f;
+ Moves::play(k,Moves::escapeRun.get(),cycle-fl(cycle),woman,.78f);
+ const float a=t+seed%53,glance=beat(a*.195f,.12f,.072f,.047f,.097f),o=seed&8?1.f:-1.f;
+ k.yaw+=o*.69f*glance;k.twist+=o*.145f*glance;k.gaze=o*.82f*glance;
+ feel(k,Scared,t,seed,.78f);
 }
 // Standing and staring: `d` is how far off it is.
 static void stare(Stance& k,float t,U seed,float d,bool hands){

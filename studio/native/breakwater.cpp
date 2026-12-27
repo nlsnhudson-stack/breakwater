@@ -312,7 +312,7 @@ void play(){
 #include "speed_checks.inc"
 extern "C" void mainCRTStartup(){
  initApp();double load=now();isTest=opt("--test")!=nullptr;
- StudioSurface::load();StudioShip::load();Jobs::init();screen();Quality::read();Quality::applySync();mapMode=ownGame();funCarMode=mapMode;loadCity();if(mapMode){Live::Marine::launch();Live::MapVehicles::open();Live::Arsenal::start();}Visibility06::prepare();Terrain::init();Phys::init();Actors::init();if(!Render::init())fail("renderer");Type::init();Coach::init();Coach::Street::init();Live::Road::streetSetup();if(!Flight::init())fail("Aircraft data");Audio::init();Flight::reset();Holiday::reset(false);
+ StudioSurface::load();StudioShip::load();Jobs::init();screen();Quality::read();Quality::applySync();mapMode=ownGame();funCarMode=mapMode;loadCity();if(mapMode){Live::Marine::launch();Live::MapVehicles::open();Live::Arsenal::start();}Visibility06::prepare();Terrain::init();Phys::init();Actors::init();if(!Render::init())fail("renderer");if(mapMode){Live::Dolls::prepare();if(Live::Stain::much())Live::Stain::ready();}Type::init();Coach::init();Coach::Street::init();Live::Road::streetSetup();if(!Flight::init())fail("Aircraft data");Audio::init();Flight::reset();Holiday::reset(false);
  if(opt("--split"))toggleSplit();
  logline("READY load_ms %.2f",1000*(now()-load));
 #ifdef TEST_NATIVE06

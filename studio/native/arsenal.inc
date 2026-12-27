@@ -4,6 +4,7 @@
 // Tool slots reuse four existing numbers. Aircraft cabins already know them.
 Camera guestView();
 namespace Flight {void reloadRails();}
+namespace Crowd {static bool intercept(V,V,V&);}
 namespace Arsenal {
 enum {Sledge=0,Launcher=2,Flak=3,Guided=4,Explosives=7,Gun=15};
 constexpr int kinds=6,order[kinds]={Gun,Flak,Launcher,Guided,Explosives,Sledge};
@@ -58,7 +59,7 @@ static void motion(int who){if(ready(who))seats[who].fired=simTick;}
 static bool trigger(int who){return simTick-seats[who].fired<2&&seats[who].used<seats[who].fired;}
 static void spent(int who){
  auto& s=seats[who];s.used=simTick;V p=(who?guest:user).eye;int k=held(who);
- if(k==Gun||k==Flak){++s.shots;s.heat=mn(1,s.heat+.085f);Audio::cue(k==Flak?Audio::FlakShot:Audio::GunShot,p,.82f);}
+ if(k==Gun||k==Flak){punch[who]=mn(1.4f,punch[who]*.6f+.5f);++s.shots;s.heat=mn(1,s.heat+.085f);Audio::cue(k==Flak?Audio::FlakShot:Audio::GunShot,p,.82f);}
  else if(k==Sledge)Audio::cue(Audio::HammerHit,p,.7f);else if(k==Explosives)Audio::cue(Audio::ChargeSet,p,.7f);
 }
 static void pick(int who,int tool){
@@ -158,12 +159,13 @@ static void shoot(int who,const Camera& cam,const Flight::State* skip){
  V dir=norm(cam.dir+cam.right*(cosf(a)*b)+cam.up*(sinf(a)*b));
  Meet m=trace(cam.eye,dir,420,skip);
  V from=muzzle(cam,.95f,.17f,.13f);
+ const bool person=Crowd::intercept(cam.eye,m.p,m.p);
  tracers[tracerAt]={from,m.p,simTick};tracerAt=(tracerAt+1)%24;
  V side=norm(cam.right+cam.up*.45f+cam.dir*(-.12f+.2f*dice(U(s.shots),3)));
  shells[shellAt]={cam.eye+cam.dir*.42f+cam.right*.23f-cam.up*.15f,side*(2.1f+.9f*dice(U(s.shots),5)),dice(U(s.shots),8)*6,floorY(cam.eye,2.6f)+.02f,simTick};shellAt=(shellAt+1)%36;
- Audio::cue(Audio::GunShot,from,.82f);Crowd::shot(from,m.p);
+ Audio::cue(Audio::GunShot,from,.82f);
  Render::GPU::glare(from+dir*.3f,.42f,(simTick-1+Phys::blend)/60.f,1);punch[who]=mn(1.4f,punch[who]*.6f+.5f);jolt(cam.eye,1,.13f);
- if(m.row==-1)return;
+ if(person||m.row==-1)return;
  U mat=stuff(m);
  // A round chips stone, bores timber and shatters a pane.
  // An aircraft it only dents.

@@ -12,6 +12,7 @@ static V worldOf(const Aboard::Part& s,V p){return s.o+s.q.rotate(p);}
 static bool lies(const Aboard::Rider& r){return r.hurt&&(r.how==Aboard::Out||r.how==Aboard::Belted||r.how==Aboard::Loose||r.how==Aboard::Standing);}
 // Some of those who lie there still breathe, unless it was the kind of crash nobody walks away from.
 static bool breathes(const Rescue& r,U who){return r.mild&&C::rnd(who+17)<.6f;}
+static bool breathes(const Rescue& r,const Aboard::Rider& q){return q.shot?q.shot==1:breathes(r,q.who);}
 static int bayOf(int part){return part==2?Flight::aftBay:part;}
 static int refused[10];
 static bool offer(const Rescue& r,int part,V local,V out,Way& w){
@@ -52,7 +53,7 @@ static Aboard::Rider* riderOf(Rescue& r,U who){if(r.l&&who)for(int i=0;i<r.l->n+
 // Who is to be brought out through there next: whoever breathes first.
 static Aboard::Rider* nextOut(Rescue& r,const Way& w){
  Aboard::Rider* best=nullptr;float d=1e9f;auto& l=*r.l;for(int i=0;i<l.n+l.crew;i++){auto& q=l.r[i];if(!lies(q)||Aboard::partOf(*r.a,q.at.z)!=w.part||ab(q.at.y-w.local.y)>1.3f)continue;bool other=false;for(int j=0;j<C::count&&!other;j++)other=C::souls[j].task&&C::souls[j].rider==q.who;if(other)continue;
-  const float e=ab(q.at.z-w.local.z)+(breathes(r,q.who)?0:100);if(e<d){d=e;best=&q;}}return best;
+  const float e=ab(q.at.z-w.local.z)+(breathes(r,q)?0:100);if(e<d){d=e;best=&q;}}return best;
 }
 static bool workLeft(int k){
  auto& r=rescue[k];if(!r.a||!r.l||r.l->of!=r.a)return false;const U age=simTick-calls[k].born;if(age>60*400)return false;
@@ -102,7 +103,7 @@ static bool aloft(Soul& s){
   if(simTick-s.since>60*50)s.task=DownLadder,s.high=w.tall,s.since=simTick;return true;}
  case Lifting:{
   s.pace=0;s.p=worldOf(part,s.lead);Aboard::Rider* q=riderOf(r,s.rider);if(!q){s.task=Without;s.since=simTick;return true;}const V d=part.q.rotate(q->at-s.lead);if(C::flat2(d)>.01f)s.f=C::level(s.f+(C::level(d)-s.f)*.12f);
-  if(simTick-s.since<60*3)return true;const int i=int(q-r.l->r);const bool alive=breathes(r,q->who);
+  if(simTick-s.since<60*3)return true;const int i=int(q-r.l->r);const bool alive=breathes(r,*q);
   if(Soul* n=C::count<C::most-8?C::born(s.p,s.f,Phys::mix(q->who+simTick)&0x3fffffffu|0x20000000u,F::Civilian):nullptr){n->seed=q->who;n->look=r.l->look[i];n->state=C::Down;n->hurt=1;n->tilt=1;n->fear=1;n->threat=r.a->p;n->until=simTick+60*600;n->dead=!alive;n->carried=2;n->scene=B(k);s.patient=n->key;++r.brought;}
   Aboard::letGo(*q);q->how=Aboard::Nobody;s.rider=0;s.task=Without;s.since=simTick;return true;}
  default:return false;}

@@ -6,7 +6,7 @@ import {designs,emotions,expression,muscles,performancePose} from './face-rig.mj
 const features={width:'Head width',height:'Head length',jaw:'Jaw width',chin:'Chin length',nose:'Nose size',cheek:'Cheeks',brows:'Brow weight',eye:'Iris size',freckles:'Freckles',beard:'Stubble'}
 const labels=['Open mouth','Mouth corners','Brow height','Brow angle','Eyelids','Look across','Look up','Asymmetry','Clench']
 export const archive='breakwater.faces.v1'
-function fresh(name){
+export function fresh(name){
  const base=designs[name],ref=dress(seedOf(base.seed),'civilian')
  const shape={...base,width:0,height:0,hair:ref.locks,specs:ref.kit.has('Specs'),colours:{...ref.colour}}
  return {name,shape,poses:Object.fromEntries(emotions.map(e=>[e,performancePose(name,e)]))}
@@ -39,6 +39,7 @@ export async function facePanel(root,{api}){
   <div id="fc-sliders"></div>
   <div class="fc-save">
    <div class="fc-bar"><input aria-label="Design name" id="fc-title" maxlength="32"><button class="accent" id="fc-save">Save copy</button></div>
+   <div class="fc-bar"><button id="fc-publish" class="accent">Save to game</button><button id="fc-restore">Restore original</button></div>
    <div class="fc-bar"><button id="fc-reset">Reset</button><span id="fc-state"></span></div>
   </div>
  </aside>`
@@ -120,10 +121,30 @@ export async function facePanel(root,{api}){
    input.oninput=()=>{obj[key]=input.valueAsNumber/100;out.value=input.value;state.textContent='Unsaved changes';paint()}
   }
  }
+ function baseName(){return Object.keys(designs).find(n=>designs[n].seed===design.shape.seed)}
+ async function publish(restore){
+  const item=structuredClone(design)
+  item.name=title.value.trim()||baseName()
+  const buttons=[$('#fc-publish'),$('#fc-restore')]
+  buttons.forEach(b=>b.disabled=true)
+  state.textContent='Updating game…'
+  try{
+   const name=await api('publish-face',{design:item,restore})
+   if(!restore&&JSON.stringify(item)!==JSON.stringify(saved[0])){
+    if(!saveCopy(item)){state.textContent='In game, but Studio copy failed';return}
+   }
+   state.textContent=name+(restore?' restored in game':' saved to game')
+  }catch{state.textContent='Game save failed. Check the game folder.'}
+  finally{buttons.forEach(b=>b.disabled=false)}
+ }
+ $('#fc-publish').onclick=()=>publish(false)
+ $('#fc-restore').onclick=()=>publish(true)
  function update(){
   cancelAnimationFrame(frame);amount=1
   design=select.value.startsWith('@')?structuredClone(saved[+select.value.slice(1)]):fresh(select.value)
-  title.value=design.name;state.textContent='Studio preview only';sliders();paint()
+  $('#fc-publish').title='Update all '+baseName()+' NPCs in Breakwater'
+  $('#fc-restore').title='Restore the built-in '+baseName()+' head in Breakwater'
+  title.value=design.name;state.textContent='Editing '+baseName()+' NPCs';sliders();paint()
  }
  options();select.onchange=update;title.oninput=paint
  for(const e of emotions){
@@ -133,13 +154,18 @@ export async function facePanel(root,{api}){
  $('#fc-form').onclick=()=>{editingPose=false;sliders()}
  $('#fc-pose').onclick=()=>{editingPose=true;sliders()}
  $('#fc-reset').onclick=update
+ function saveCopy(item){
+  const list=[item,...saved]
+  try{localStorage.setItem(archive,JSON.stringify(list))}catch{return false}
+  saved=list;options();select.value='@0'
+  return true
+ }
  $('#fc-save').onclick=()=>{
   const name=title.value.trim()
   if(!name){state.textContent='Enter a name';return}
   const item=structuredClone(design);item.name=name
-  const list=[item,...saved]
-  try{localStorage.setItem(archive,JSON.stringify(list))}catch{state.textContent='Could not save';return}
-  saved=list;options();select.value='@0';update();state.textContent='Saved in Studio'
+  if(!saveCopy(item)){state.textContent='Could not save';return}
+  update();state.textContent='Saved in Studio'
  }
  for(const b of all('[data-angle]'))b.onclick=()=>{angle=+b.dataset.angle;pitch=.02;zoom=1;paint()}
  for(const c of canvases){

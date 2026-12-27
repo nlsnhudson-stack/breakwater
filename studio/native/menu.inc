@@ -396,7 +396,7 @@ void panel(){
   row(TOGGLE,x,y+560,"Split screen",nullptr,split);
   char s[32];sprintf(s,"%.2fx",sensitivity);
   row(SENSE,x,y+614,"Look sensitivity",s);
-  if(mapMode){static const char* const gore[]={"Off","Some","Full"};row(BLOOD,x,y+668,"Blood",gore[Quality::picks.blood]);}
+  if(mapMode){static const char* const gore[]={"Off","Some","Full"};row(BLOOD,x,y+668,"Gore",gore[Quality::picks.blood]);}
   text(engine,y+228,engineList==2?"ENGINE":engineList?"MORE GRAPHICS":"GRAPHICS",18,peach,MONO);
   button(ENGINE_LIST,engine+column-190,y+206,190,30,engineList==2?"Back to graphics":engineList?"Show engine":"More graphics",false,false,17);
   if(!engineList){

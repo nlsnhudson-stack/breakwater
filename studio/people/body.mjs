@@ -132,13 +132,13 @@ export const lower={
 }
 function bareLegs(w,top){const f=bare(w);return[{f:(x,y,z)=>max(f(x,y,z),y-top),b:[[-.09,.02,-.20],[.09,top+.02,.20]],step:.0040,n:[1800,600,220,80],slot:'Skin'}]}
 // ---- Hands and shoes ----------------------------------------------------------------
-// Big hands: three fat fingers and a thumb.
+// Big hands: four tapered fingers with a staggered resting curl and a thumb.
 const hand=w=>{const k=w?1.06:1.26,q=w?.955:1,base=.540
- const fingers=[[.0265,.066,.0142,.34],[-.0005,.074,.0148,.42],[-.0270,.060,.0136,.54]].map(([x,l,r,c])=>{const p=[[.078,x*.92,.001-abs(x)*.05]];let a=c*.55;for(const f of[.50,.50]){const z=p.at(-1);p.push([z[0]+cos(a)*l*f,z[1]+x*.05,z[2]-sin(a)*l*f]);a+=c}return{p,r}})
+ const fingers=[[.031,.069,.0107,.26],[.010,.076,.011,.37],[-.011,.071,.0103,.49],[-.030,.055,.009,.66]].map(([x,l,r,c])=>{const p=[[.078,x*.92,.001-abs(x)*.05]];let a=c*.55;for(const f of[.50,.50]){const z=p.at(-1);p.push([z[0]+cos(a)*l*f,z[1]+x*.05,z[2]-sin(a)*l*f]);a+=c}return{p,r}})
  return(x,y,z)=>{inArm(y,abs(z),w,o);const u=(o[0]*q-base*q)/k,a=(x+.002)/k,b=o[1]/k
   let d=box(u,a,b,.048,0,0,.040,.0385-.010*ramp(.04,.0,u),.0175,.0165);d=join(d,egg(u,a,b,.034,.024,-.008,.032,.020,.018),.014)
   const wr=max(section(a,b,.0255,.0255,.0205,2.1),-.055-u,u-.030);d=join(d,wr,.026)
-  let f=9;for(const g of fingers)for(let i=0;i<2;i++)f=min(f,rod(u,a,b,g.p[i],g.p[i+1],g.r,g.r-.0006*(i+1)));d=join(d,f,.0060)
+  let f=9;for(const g of fingers)for(let i=0;i<2;i++)f=min(f,rod(u,a,b,g.p[i],g.p[i+1],g.r,g.r-.0006*(i+1)));d=join(d,f,.0032)
   return join(d,min(rod(u,a,b,[.024,.032,-.006],[.056,.058,-.014],.0165,.0150),rod(u,a,b,[.056,.058,-.014],[.080,.066,-.020],.0150,.0135)),.012)*k}}
 export const bareArms=w=>[{f:(x,y,z)=>arm(x,y,z,w,.02,.565),b:[[-.07,.86,-.43],[.07,1.46,.43]],step:.0040,n:[1300,420,150,50],slot:'Skin'}]
 export const hands=w=>{const J=joints[w];return[1,-1].map(s=>({f:hand(w),b:[[-.070,J.hand[1]-.235,s>0?J.hand[2]-.055:-J.hand[2]-.145],[.105,J.hand[1]+.060,s>0?J.hand[2]+.145:-J.hand[2]+.055]],step:.0026,n:[900,280,80,20],slot:'Skin'}))}

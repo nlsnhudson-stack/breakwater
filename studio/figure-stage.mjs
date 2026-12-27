@@ -22,7 +22,7 @@ void main(){vec3 p=xyz/16000.,n=vec3(folded.x,1.-abs(folded.x)-abs(folded.y),fol
  mat3x4 m=mat3x4(0.);vec3 w=vec3(1.-extra.x-extra.y,extra.x,extra.y);for(int i=0;i<3;i++){int b=int(code[i])*3;m+=mat3x4(joint[b],joint[b+1],joint[b+2])*w[i];}
  pos=vec4(p,1.)*m;nrm=vec4(n,0.)*m;if(shadow){pos-=vec3(.55,1.,-.35)*pos.y;pos.y=.003;}ao=extra.z;slot=s;gl_Position=view*vec4(pos,1.);}`
 const FS=`#version 300 es
-precision highp float;in vec3 pos,nrm,q;in float ao;flat in uint slot;uniform vec3 colour[16];uniform vec4 face,mood;uniform vec3 eye;uniform uint wear;uniform bool shadow;uniform float ghost,woman;out vec4 o;
+precision highp float;in vec3 pos,nrm,q;in float ao;flat in uint slot;uniform vec3 colour[16];uniform vec4 face,mood;uniform vec3 eye;uniform uint wear;uniform bool shadow;uniform float ghost,woman;uniform vec4 injury;out vec4 o;
 ${uniforms}
 float h(vec3 p){p=fract(p*vec3(.1031,.11369,.13787));p+=dot(p,p.yzx+19.19);return fract((p.x+p.y)*p.z);}
 void main(){if(shadow){o=vec4(0.,0.,0.,.30);return;}vec3 n=normalize(nrm),v=normalize(eye-pos),a=colour[slot];if(!gl_FrontFacing)n=-n;float side=abs(q.z),shine=0.;
@@ -36,6 +36,11 @@ void main(){if(shadow){o=vec4(0.,0.,0.,.30);return;}vec3 n=normalize(nrm),v=norm
  if(slot==8u&&(wear&64u)!=0u&&(min(abs(q.y-1.005),abs(q.y-1.125))<.026||(q.y>1.125&&abs(side-.098)<.026)))a=vec3(.68,.70,.72);
  if(slot==3u&&(wear&1088u)!=0u&&(wear&8192u)==0u&&abs(q.y-.26)<.027)a=vec3(.66,.68,.70);
  if(slot==14u){vec3 c=floor(q*55.);n=normalize(n+(vec3(h(c),h(c+7.),h(c+13.))-.5)*1.1);vec3 r=reflect(-v,n);a=mix(vec3(.75,.62,.30),vec3(.80,.84,.88),step(.0,r.y))*(.35+.9*pow(max(0.,r.y*.5+.5),2.));shine=1.;}
+ if(injury.w!=0.&&(slot==0u||slot==2u||slot==3u||slot==8u)){
+  float radius=distance(q,injury.xyz)+h(floor(q*245.))*.006;
+  a=mix(a,a*vec3(.43,.08,.045)+vec3(.095,.003,.003),1.-smoothstep(.48,1.,radius/abs(injury.w)));
+  if(injury.w>0.)a=mix(a,vec3(.025,.001,.001),1.-smoothstep(.007,.017,radius));
+ }
  vec3 l=normalize(vec3(.55,1.,-.35));float d=dot(n,l),lit=slot==0u?max(0.,(d+.25)/1.25):max(0.,d);vec3 c=a*(lit*vec3(1.06,1.,.9)*1.05+mix(vec3(.24,.21,.20),vec3(.50,.58,.68),.5+.5*n.y)*mix(ao,1.,.25));
  c+=pow(max(0.,dot(n,normalize(l+v))),mix(18.,90.,shine))*(.04+shine*.6);c+=pow(1.-max(0.,dot(n,v)),3.)*.10*vec3(.7,.85,1.);o=vec4(pow(min(c,vec3(1.)),vec3(1./2.2)),ghost);}`
 const lineVS=`#version 300 es
@@ -59,14 +64,16 @@ export function figureStage(canvas,buf){
   view=times(P,V);cam={e,f,r,u,W,H,per:s*2/H}
  }
  const project=p=>{const q=[0,1,2,3].map(i=>view[i]*p[0]+view[4+i]*p[1]+view[8+i]*p[2]+view[12+i]);return [(q[0]/q[3]*.5+.5)*cam.W,(.5-q[1]/q[3]*.5)*cam.H]}
- function figure({stance,job='civilian',seed=0,at=[0,0,0],yaw=0,extra=[],drop=[],ghost=1,lying,design}){
-  const ref=look(job,seed)
+ function figure({stance,job='civilian',seed=0,at=[0,0,0],yaw=0,extra=[],drop=[],ghost=1,lying,design,fit,injury}){
+  const base=look(job,seed)
+  const ref=fit?{...base,tall:fit.tall||base.tall,girth:fit.girth||base.girth,belly:fit.girth?Math.max(0,fit.girth-1)*(base.woman?.24:.62):base.belly,colour:{...base.colour,...fit.colours}}:base
   const l=design?{...ref,across:1+.13*design.width,high:1+.09*design.height,colour:{...ref.colour,...design.colours}}:ref
   const w=l.woman?1:0,R=data.rest[w],g=K.place(R,stance,l),c=Math.cos(yaw),n=Math.sin(yaw),spin=p=>[p[0]*c-p[2]*n,p[1],p[0]*n+p[2]*c],M=new Float32Array(288)
   const lay=lying?p=>[p[1]*-1,p[0],p[2]]:p=>p,world=p=>K.add(spin(lay(p)),at)
   g.at.forEach((p,b)=>{const m=g.drawn[b].map(a=>spin(lay(a))),o=K.sub(world(p),K.turn(m,R[b]));for(let i=0;i<3;i++)M.set([m[0][i],m[1][i],m[2][i],o[i]],b*12+i*4)})
   gl.useProgram(people)
   const d=design
+  gl.uniform4fv(people.at('injury'),job==='child'||!injury?[0,0,0,0]:injury)
   gl.uniform4f(people.at('expressionA'),stance.lids,stance.twistFace??0,stance.clench??0,d?1:0)
   if(d){
    gl.uniform4f(people.at('profileA'),d.jaw,d.chin,d.nose,d.cheek)
@@ -91,7 +98,7 @@ export function figureStage(canvas,buf){
  }
  // A thing by itself: x, y and z are its own axes.
  function thing(name,at,axes,colours){
-  gl.useProgram(people);gl.uniform4f(people.at('expressionA'),0,0,0,0);const M=new Float32Array(288);for(let b=0;b<24;b++)for(let i=0;i<3;i++)M.set([axes[0][i],axes[1][i],axes[2][i],at[i]],b*12+i*4);gl.uniform4fv(people.at('joint'),M);gl.uniform4f(people.at('shape'),1,0,0,1);const col=new Float32Array(48).fill(.4);for(const [k,v] of Object.entries(colours))col.set(lin(v),slots.indexOf(k)*3);gl.uniform3fv(people.at('colour'),col);gl.uniform1ui(people.at('wear'),0);gl.uniform1f(people.at('ghost'),1);draw([name],0)
+  gl.useProgram(people);gl.uniform4f(people.at('injury'),0,0,0,0);gl.uniform4f(people.at('expressionA'),0,0,0,0);const M=new Float32Array(288);for(let b=0;b<24;b++)for(let i=0;i<3;i++)M.set([axes[0][i],axes[1][i],axes[2][i],at[i]],b*12+i*4);gl.uniform4fv(people.at('joint'),M);gl.uniform4f(people.at('shape'),1,0,0,1);const col=new Float32Array(48).fill(.4);for(const [k,v] of Object.entries(colours))col.set(lin(v),slots.indexOf(k)*3);gl.uniform3fv(people.at('colour'),col);gl.uniform1ui(people.at('wear'),0);gl.uniform1f(people.at('ghost'),1);draw([name],0)
  }
  function ink_(list,mode,dots=false){if(!list.length)return;gl.useProgram(pen);gl.bindVertexArray(lines);gl.bindBuffer(gl.ARRAY_BUFFER,ink);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(list.flat()),gl.DYNAMIC_DRAW);gl.uniformMatrix4fv(pen.at('view'),false,view);gl.uniform1i(pen.at('dots'),dots);gl.enable(gl.BLEND);gl.drawArrays(mode,0,list.length);gl.disable(gl.BLEND)}
  return {data,project,cam:()=>cam,

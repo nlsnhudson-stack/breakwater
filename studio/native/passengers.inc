@@ -9,10 +9,11 @@ namespace Aboard {
 using namespace Crowd;namespace A=Flight;using F::Spin;using F::limbs;using F::Kit;using F::bit;
 constexpr int loads=5,chairsMost=640,crewMost=6,flyers=2,room=chairsMost+crewMost,stills=320,walkersMost=26,looseMost=32;
 enum How:B {Nobody,Belted,Out,Standing,Loose,Flung,Going_}; // Out: slumped for good. Flung: gone, chair and all
-struct Rider {U who;B how,hurt,leg,fast,side,free;short still,doll;float fear,loose,wait,stride,pace,toss;U since;V at,f,hold,to,lay;Spin turn;int fitting;};
+struct Rider {U who;B how,hurt,leg,fast,side,free,shot;short still,doll;float fear,loose,wait,stride,pace,toss;U since;V at,f,hold,to,lay;Spin turn;int fitting;};
 struct Body {int doll,part;V p[3],v;Phys::Basis q[3];};
 struct Part {A::Attitude q;V o,v,acc,felt,spin,pull;bool known;float slam,worst;}; // the hull, the tail, and what lay between
-struct Load {const A::State* of;int model,age,n,tears,impacts,crew,forced;U last,jolted,hitAt,edge;bool flown;float fear,bump,jolt,rest,odd;V where;A::Ride ride;Part part[3];Rider r[room];F::Look look[room];Body body[looseMost+walkersMost+24];int bodies;
+struct CabinDrop {V at,v;float floor,size,seed,stop;U born;int part;};
+struct Load {CabinDrop spray[128];U nextDrop;const A::State* of;int model,age,n,tears,impacts,crew,forced;U last,jolted,hitAt,edge;bool flown;float fear,bump,jolt,rest,odd;V where;A::Ride ride;Part part[3];Rider r[room];F::Look look[room];Body body[looseMost+walkersMost+24];int bodies;
  B dropped[room],firm[chairsMost],open[240],trolley;float strain[240];U masks;struct Hang {V d,v;} mask[24];V cart;}; // what has come loose: cabin_things.inc
 struct Still {bool used;V hips;Spin q[limbs];};
 struct Owner {Load* l;int part;};
@@ -293,6 +294,9 @@ static void tend(Load& l,const A::State& a){
  meet(l,a);l.last=simTick;l.age=a.age;const bool changed=a.tears!=l.tears||a.snapped!=(l.part[1].known?1:0)||a.looseCount;feelIt(l,a);leave(l,a);const float t=Actors::clockTime;
  for(int i=0;i<l.n+l.crew;i++){
   auto& r=l.r[i];if(r.how==Nobody)continue;
+  if(r.hurt&&l.look[i].wound[0][3]!=0){
+   for(auto& w:l.look[i].wound)if(w[3]>0&&w[3]<.115f)w[3]=mn(.115f,w[3]+.00031f);
+  }
   if(r.how==Flung){ // still strapped to a chair that has gone its own way
    const A::Debris* b=nullptr;for(int k=0;k<a.looseCount;k++)if(a.fittings[k].item==U(i))b=&a.fittings[k].body;if(!b||!r.doll||!Dolls::alive(r.doll)){letGo(r);r.how=Nobody;continue;}
    auto& d=Dolls::doll[r.doll-1];Dolls::keep(r.doll);const auto q=b->orient();const float v=len(b->v);
@@ -409,7 +413,7 @@ static void posture(const Load& l,const Rider& r,int i,float t,F::Stance& k,Kit&
  if(masked(l,r,i)){const float s=clamp((simTick-l.masks-70-rnd(r.who+77)*330)/45.f,0,1),b=.006f*sinf(t*3+r.who%7);F::Stance g=k;F::reach(g,r.who&1,{.175f+b,1.60f,.075f},.55f,.9f,.75f);g.nod=.05f;g.lean=mn(g.lean,.12f);g.cock*=.3f;k=F::mix(k,g,F::ramp(0,1,s));}
  if(r.hurt){F::feel(k,F::Hurt,t,r.who);k.nod=.6f;k.lids=1;}
 }
-static void face(F::Stance& k,const Rider& r,float t){if(r.hurt){F::feel(k,F::Hurt,t,r.who);k.lids=1;k.mouth=.22f;}else{F::feel(k,F::Scared,t,r.who);k.mouth=mx(k.mouth,.6f);}}
+static void face(F::Stance& k,const Rider& r,float t){if(r.shot==1){F::feel(k,F::Hurt,t,r.who);k.lids=.52f+.28f*sinf(t*2+r.who%11);k.mouth=.24f+.10f*sinf(t*3);}else if(r.hurt){F::feel(k,F::Hurt,t,r.who);k.lids=1;k.mouth=.22f;}else{F::feel(k,F::Scared,t,r.who);k.mouth=mx(k.mouth,.6f);}}
 // Along a row, sideways, in small steps, a hand on the seat in front.
 static void sidle(F::Stance& k,const Rider& r,float t){
  k=F::stand(t,r.who);const bool left=(r.at.x<0)==(r.f.z<0)?false:true;const float u=sinf(r.stride),go=clamp(r.pace*2,0,1);for(int j=0;j<2;j++){const float lift=mx(0,j?u:-u)*go;F::leg(k,j,.02f+.05f*lift,F::ankleHigh+.07f*lift,.895f,.25f*lift);k.splay[j]=.02f+.09f*go*(.5f+.5f*(j?u:-u));k.out[j]=.05f;
@@ -435,7 +439,7 @@ static bool shape(Load& l,int i,const A::Attitude& Q,V at,float t,float mixing,V
     else if(r.leg==4&&r.pace<.1f){k=F::sit(t,r.who,.10f);k.lean=-.35f;for(int j=0;j<2;j++){F::reach(k,j,{.165f,1.22f,-.06f},.7f,.6f,.45f);k.thigh[j]=1.45f;k.knee[j]=.12f;k.foot[j]=.1f;}f=Q.rotate({-1,0,0});F::feel(k,F::Shocked,t,r.who);}
     else if(r.wait>0){posture(l,r,i,t,k,held);held=0;F::Stance g;if(r.side)sidle(g,r,t);else g=F::stand(t,r.who);k=F::mix(k,g,F::ramp(.6f,.05f,r.wait));}
     else if(r.leg==0&&r.side)sidle(k,r,t);
-    else{k=r.pace>.1f?F::walk(r.stride,r.pace,1.1f,r.who,l.look[i].woman>.5f):F::stand(t,r.who);if(r.fast){F::bolt(k,t,r.who,r.stride);F::feel(k,F::Scared,t,r.who);}}
+    else{k=r.pace>.1f?F::walk(r.stride,r.pace,1.1f,r.who,l.look[i].woman>.5f):F::stand(t,r.who);if(r.fast){F::bolt(k,t,r.who,r.stride,l.look[i].woman>.5f);F::feel(k,F::Scared,t,r.who);}}
    }else if(r.how==Standing&&r.wait>0){one.seed=r.who;one.look=l.look[i];one.prone=r.leg;one.f=r.f;V p=r.at,g=r.f,y={0,1,0};k=rising(one,1-r.wait,t,p,g,y);foot=at+Q.rotate(p);f=Q.rotate(g);up=Q.rotate(y);}
    else posture(l,r,i,t,k,held);
    if(r.doll&&Dolls::alive(r.doll)){w=Dolls::shown(r.doll,mixing,F::ramp(0,1,r.loose));w.hips+=at;hang=true;if(r.loose>.5f){face(k,r,t);held=0;}}
@@ -443,11 +447,13 @@ static bool shape(Load& l,int i,const A::Attitude& Q,V at,float t,float mixing,V
  if(!hang&&(r.how==Standing||(r.how==Going_&&r.leg<4&&r.wait<=0)))tuck(l,*l.of,r,l.look[i],k);
  return hang;
 }
+#include "passenger_hits.inc"
 static void draw(){
- shown=0;A::nThingsShown=0;if(!mapMode||!load)return;drawThings_();const float t=Actors::clockTime,mixing=clamp(Phys::blend,0,1);
+ Stain::cabinN=0;shown=0;A::nThingsShown=0;if(!mapMode||!load)return;drawThings_();const float t=Actors::clockTime,mixing=clamp(Phys::blend,0,1);
  for(int n=0;n<loads;n++){
   auto& l=load[n];if(!l.of||!l.of->exists)continue;const A::State& a=*l.of;const int m=l.model;const V eye=camera.eye;if(A::awayFrom(a,eye)>A::length(m)*.5f+75)continue;const bool open=a.tears||a.snapped||A::doorOpen(a);
   A::Attitude q[3];V o[3];bool in=false;for(int k=0;k<3;k++){if(!l.part[k].known)continue;const A::CrashFX::Frame f(a,k==0?0:k==1?1:A::aftBay);q[k]=f.q;o[k]=f.offset;const V e=q[k].inverse(eye-o[k]);in|=e.x*e.x+e.y*e.y<(A::cabin[m].half+.35f)*(A::cabin[m].half+.35f)&&e.z>(A::fore[m].n?A::deckFront(m)-.6f:A::cabin[m].z0-2.5f)&&e.z<A::cabinEnd[m]+.6f;}
+  drawSpray(l,q,o,eye,mixing);
   for(int i=0;i<l.n+l.crew;i++){
    auto& r=l.r[i];if(r.how==Nobody)continue;
    if(r.how==Flung){if(!r.doll||!Dolls::alive(r.doll))continue;F::Limp w=Dolls::shown(r.doll,mixing,1);if(Dolls::doll[r.doll-1].owner)w.hips+=o[0];const V d=w.hips-eye;const float far=dot(d,d);if(far>150*150||!inView(d,1.4f,far))continue;F::Stance k;face(k,r,t);F::add(w.hips-V{0,.9f,0},{1,0,0},{0,1,0},l.look[i],k,1);F::slack(w);++shown;continue;}

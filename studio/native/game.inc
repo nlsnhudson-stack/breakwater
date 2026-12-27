@@ -46,7 +46,7 @@ namespace Holiday {void reset(bool);void step();void find();bool write(H);bool r
 namespace Menu {bool blocks(int);bool localPanel();void wheelFor06(int);bool hostInput06();bool handle();extern int page;}
 namespace Toy {int power(int who,int tool);extern int selected,guestSelected;extern U palette[];extern const char* names[];void clear();bool use(float,User* who=nullptr,const Camera* source=nullptr);void step();void draw();}
 // Weapons of the Studio maps, which carry none of the old toys.
-namespace Aboard {static void hit(const Flight::State& a,V p,float size);static int ableToFly(const Flight::State& a);static void noticed(const Flight::State& a);}
+namespace Aboard {static bool roundHit(const Flight::State&,V,V,float,int);static void hit(const Flight::State& a,V p,float size);static int ableToFly(const Flight::State& a);static void noticed(const Flight::State& a);}
 namespace Arsenal {
 static bool ready(int who);static bool use(User* who,const Camera* source);static bool detonate(int who);static int planted(int who);
 static void cabinRocket(const Flight::State& a,int who,V from,V to,int ticks);static void cabinBlast(const Flight::State& a,V at,V out);static int cabinTool(int tool);static void pick(int who,int tool);static int next(int tool,int step);static bool trigger(int who);static void spent(int who);

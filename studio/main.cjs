@@ -49,6 +49,12 @@ else app.whenReady().then(async()=>{
  case 'list':return fs.readdirSync('projects').filter(f=>f.endsWith('.bwproject')).map(f=>f.slice(0,-10))
  case 'save':return save(arg)
  case 'people-file':return peopleFile()
+ case 'publish-face':{
+  const {publishFace}=await import('./face-bank.mjs')
+  const dir=hidden?'cache/check/face-game':'game'
+  if(hidden)fs.mkdirSync(dir,{recursive:true})
+  return publishFace(dir,arg)
+ }
  case 'moves':return loadMoves()
  case 'save-move':return saveMove(arg.move,arg.fresh)
  case 'remove-move':return removeMove(arg)

@@ -309,6 +309,7 @@ static void mapPeople(){
   auto photo=[&](const char* tag,Camera v){if(!shots)return;Phys::blend=1;v.tanHalfY=.62f;sprintf(name,"people-%s-%s",q.name,tag);BellQA::frame(v,name);};
   auto run=[&](int ticks){for(int k=0;k<ticks;k++){user.eye=eye;tick();if(shots)Render::GPU::impacts(events,eventCount,drawTime());eventCount=0;}};
   if(opt("--people-faces")){
+   F_::refreshFaces();
    camera=look(eye,to);run(20);Phys::blend=1;
    const V ahead=C::level(to-eye),right={-ahead.z,0,ahead.x};
    const F_::Mood moods[]={F_::Calm,F_::Scared,F_::Hurt,F_::Shocked,F_::Cross,F_::Sad,F_::Happy,F_::Laughing};

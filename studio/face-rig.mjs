@@ -119,7 +119,8 @@ export const paint=`
    float teeth=1.-smoothstep(tooth-.0007,tooth+.0007,hi-q.y);
    teeth=max(teeth,tight*(1.-smoothstep(.002,.004,q.y-lo)));
    teeth*=1.-.51*tight*exp(-abs(q.y-line+.002)*890.);
-   cavity=mix(cavity,vec3(.84,.77,.66)*(.62+.38*k),teeth);
+   float divide=1.-smoothstep(.0,.125,abs(fract(abs(q.z)*112.+.5)-.5));
+   cavity=mix(cavity,vec3(.84,.77,.66)*(.62+.38*k)*(1.-.17*divide),teeth);
    a=mix(a,cavity,border*smoothstep(-.0016,.0001,inner)*smoothstep(.0,.11,open));
    a=mix(a,vec3(.031,.006,.005),border*(1.-smoothstep(.0006,.002,abs(q.y-line)))*(1.-smoothstep(.005,.13,open)));
   }

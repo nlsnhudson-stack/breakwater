@@ -30,7 +30,7 @@ const pairs={
   const t=ramp(.965,.845,y+.055*(1-ramp(0,.10,s))-.02*ramp(0,.1,x)),q=y>.80?.5+.5*clamp(z/.018,-1,1):z>0?1:0,k=ramp(.545,.440,y),f=ramp(.105,.065,y)*.0;return[[B.waist,wa],[B.pelvis,(1-wa)*(1-t)],[B.thighL,(1-wa)*t*(1-k)*(1-q)],[B.thighR,(1-wa)*t*(1-k)*q],[B.shinL,t*k*(1-q)*(1-f)],[B.shinR,t*k*q*(1-f)]]},
  bare(x,y,z,w){const r=pairs.lower(x,y,z,w),f=ramp(.115,.065,y);if(!f)return r;const R=z>0?1:0;return[[B.shinL+R,1-f],[B.footL+R,f]]},
  shoe(x,y,z){const R=z>0?1:0,t=ramp(.095,.140,x),s=ramp(.095,.165,y);return[[B.toeL+R,t*(1-s)],[B.shinL+R,s],[B.footL+R,(1-t)*(1-s)]]},
- hand(x,y,z,w){const R=z>0?1:0;inArm(y,abs(z),w,o);const u=o[0]*(w?.955:1)-.540*(w?.955:1),h=ramp(-.030,.012,u),f=ramp(.092,.126,u)*(x>.052&&u<.150?0:1);return[[B.foreL+R,1-h],[B.handL+R,h*(1-f)],[B.fingersL+R,h*f]]},
+ hand(x,y,z,w){const R=z>0?1:0;inArm(y,abs(z),w,o);const u=o[0]*(w?.955:1)-.540*(w?.955:1),h=ramp(-.030,.012,u),f=ramp(.089+x*.12,.122+x*.20,u)*(x>.052&&u<.150?0:1);return[[B.foreL+R,1-h],[B.handL+R,h*(1-f)],[B.fingersL+R,h*f]]},
  grip:(x,y,z)=>[[z>0?B.handR:B.handL,1]],
  bag:(x,y)=>{const c=ramp(1.10,1.24,y);return[[B.pelvis,1-c],[B.chest,c]]},
  chest:()=>[[B.chest,1]],

@@ -13,7 +13,17 @@ export const blank=name=>({name,kind:'loop',part:'all',prop:'none',seconds:1.6,d
 export async function movePanel(root,{api,status,quiet=false}){
  const modal=root.closest('dialog');modal.classList.add('architect','moving')
  root.innerHTML=`<div class="draught"><div class="planbar"><b>Movement</b><input id="mvName" maxlength="23" aria-label="Name of the movement"><button id="mvNew">New</button><button id="mvCopy">Copy</button><button id="mvSave" class="accent">Save</button><button id="mvDrop">Remove</button><div class="grow"></div><span id="mvViews" class="mvViews"></span><button id="mvUndo" title="Undo Ctrl+Z">↶</button><button id="mvRedo" title="Redo Ctrl+Y">↷</button></div>
- <div class="planrail"><h3>Movements</h3><div id="mvList" class="list"></div><h3>Shown on</h3><label>Who<select id="mvWho">${Object.entries(lines).map(([k,v])=>`<option value="${k}">${v}`).join('')}</select></label><button class="wide" id="mvOther">Somebody else</button><label>With<select id="mvProp">${Object.entries(M.props).map(([k,v])=>`<option value="${k}">${v}`).join('')}</select></label></div>
+ <div class="planrail"><h3>Movements</h3><div id="mvList" class="list"></div><h3>Shown on</h3><label>Who<select id="mvWho">${Object.entries(lines).map(([k,v])=>`<option value="${k}">${v}`).join('')}</select></label><button class="wide" id="mvOther">Somebody else</button>
+ <details id="mvLab"><summary style="cursor:pointer;padding:10px 0">Reaction preview</summary>
+ <label>People<select id="mvGroup"><option>Solo</option><option>Group of five</option></select></label>
+ <label>Injury<select id="mvHit"><option value="auto">Follow move</option><option value="none">None</option><option value="arm">Left arm</option><option value="leg">Right leg</option></select></label>
+ <label>Gore<select id="mvGore"><option>Off</option><option>Some</option><option>Full</option></select></label>
+ <label>Height<input type="range" id="mvTall" min="85" max="105" value="96"></label>
+ <label>Build<input type="range" id="mvWidth" min="86" max="140" value="100"></label>
+ <label>Top<input type="color" id="mvTop" value="#476b80"></label>
+ <label>Legs<input type="color" id="mvBottom" value="#393d47"></label>
+ <button class="wide" id="mvReset">Reset preview</button>
+ <small>Preview only. Save stores the movement and expressions.</small></details><label>With<select id="mvProp">${Object.entries(M.props).map(([k,v])=>`<option value="${k}">${v}`).join('')}</select></label></div>
  <div class="mvStage"><canvas id="mvCanvas"></canvas><div class="mvTime"><button id="mvPlay">▶　Play</button><select id="mvSpeed" aria-label="Speed"><option value="1">Full speed</option><option value=".5">Half speed</option><option value=".25">Quarter speed</option></select><button id="mvBack" title="One frame back">‹</button><button id="mvFore" title="One frame on">›</button><canvas id="mvLine"></canvas><span id="mvClock"></span></div><p class="hint" id="mvHint">Drag a dot to move that part　·　Drag beside the person to look round　·　Wheel to zoom　·　Space to play</p></div>
  <div class="proof mapside"><div class="mapfields" id="mvAll"></div><div class="mapfields" id="mvKey"></div><div class="planread"><b>Check</b><div id="mvFaults"></div></div></div></div>`
  const $=id=>root.querySelector('#'+id),canvas=$('mvCanvas'),line=$('mvLine')
@@ -30,12 +40,21 @@ export async function movePanel(root,{api,status,quiet=false}){
  const leave=()=>quiet||!changed()||confirm('Leave '+move.name+' without saving it?')
  // ---- Drawing
  function poses(t){return M.poseAt(move,t,R())}
+ let fit={},cast
  function draw(){
-  if(closed)return;const p=playing?M.numbers(move,time):M.numbers(move,time),s=M.pose(p,R(),move),slide=move.kind==='walk'?time*move.ground:0;stage.begin({yaw,pitch,far,at:centre,flat:view!=='Free',slide})
-  const extra=tools[move.prop]??[],q=stage.figure({stance:s,job:who,seed,extra,drop:who==='medic'?[]:['MedBag']})
-  props(q,s)
+  if(closed)return;const p=playing?M.numbers(move,time):M.numbers(move,time),s=M.pose(p,R(),move),slide=move.kind==='walk'?time*move.ground:0;const group=$('mvGroup').selectedIndex
+  stage.begin({yaw,pitch,far:group?far*1.45:far,at:centre,flat:view!=='Free',slide})
+  const hit=$('mvHit').value==='auto'?({'Guard arm':'arm',Limp:'leg',Hobble:'leg'}[move.name]??'none'):$('mvHit').value
+  const size=[0,-.035,.048+.063*time][$('mvGore').selectedIndex]
+  const injury=hit==='none'?null:hit==='arm'?[.047,1.24,-.26,size]:[.062,.68,.10,size]
+  if(group)for(const i of [-2,-1,1,2]){
+   const offset=(move.kind==='loop'||move.kind==='walk')?(time+.23*i+1)%1:K.clamp(time-.08*i,0,1)
+   stage.figure({stance:poses(offset),job:who,seed:(seed+2048+i)%2048,at:[-.26*Math.abs(i),0,i*.94],injury})
+  }
+  const extra=tools[move.prop]??[],q=stage.figure({stance:s,job:who,seed,fit,injury,extra,drop:who==='medic'?[]:['MedBag']})
+  cast=q.g.at;props(q,s)
   if(!playing){ // the poses before and after, and the way the hands and feet go
-   const n=move.keys.length;if(n>1&&$('mvGhost')?.checked)for(const j of [at-1,at+1]){if(j<0||j>=n){if(move.kind!=='loop'&&move.kind!=='walk')continue}stage.figure({stance:poses(move.keys[(j+n)%n].t),job:who,seed,ghost:.16})}
+   const n=move.keys.length;if(n>1&&$('mvGhost')?.checked)for(const j of [at-1,at+1]){if(j<0||j>=n){if(move.kind!=='loop'&&move.kind!=='walk')continue}stage.figure({stance:poses(move.keys[(j+n)%n].t),job:who,seed,fit,ghost:.16})}
    for(const [b,c] of [[B.HandL,[.4,.75,1,.55]],[B.HandR,[1,.62,.3,.55]],[B.FootL,[.4,.75,1,.35]],[B.FootR,[1,.62,.3,.35]]]){if(n<2)break;const w=[];for(let i=0;i<=40;i++)w.push(K.place(R(),poses(i/40*(move.kind==='loop'||move.kind==='walk'?.9999:1))).at[b]);stage.path(w,c)}
    stage.marks(Object.keys(grips).map(g=>({p:q.world(q.g.at[B[g]]),c:g===(drag?.grip??over)?[1,1,.55,1]:/R$/.test(g)?[1,.62,.3,.95]:/L$/.test(g)?[.4,.75,1,.95]:[.5,.93,.82,.95]})))
   }
@@ -85,7 +104,7 @@ export async function movePanel(root,{api,status,quiet=false}){
  function all(){$('mvName').value=move.name;$('mvProp').value=move.prop;$('mvPlay').textContent=playing?'❚❚　Stop':'▶　Play';$('mvDrop').disabled=!!M.used[move.name];rail();side();checks();draw()}
  // ---- Hands on it
  const spot=e=>{const r=canvas.getBoundingClientRect();return [e.clientX-r.left,e.clientY-r.top]}
- const joints=()=>K.place(R(),M.pose(M.numbers(move,time),R(),move)).at
+ const joints=()=>cast??K.place(R(),M.pose(M.numbers(move,time),R(),move)).at
  const near=(x,y)=>{if(playing)return;const g=joints(),k=1;let best,d=16;for(const n in grips){const p=stage.project(K.mul(g[B[n]],k)),l=Math.hypot(p[0]-x,p[1]-y);if(l<d){d=l;best=n}}return best}
  canvas.onpointerdown=e=>{canvas.setPointerCapture(e.pointerId);const [x,y]=spot(e),grip=e.button===0?near(x,y):undefined;drag={x,y,grip};if(grip){if(Math.abs(key().t-time)>.002)add();note();drag.key=copy(key().pose);drag.from=joints()[B[grip]];drag.s=M.pose(key().pose,R(),{...move})}else drag.pan=e.button!==0;}
  canvas.onpointermove=e=>{const [x,y]=spot(e);if(!drag){const n=near(x,y);if(n!==over){over=n;canvas.style.cursor=n?'grab':'';canvas.title=n?grips[n]:'';if(!playing)draw()}return}
@@ -109,6 +128,14 @@ export async function movePanel(root,{api,status,quiet=false}){
  let hold=0;function tick(now){if(!playing||closed)return;const dt=last?Math.min(.1,(now-last)/1000):0;last=now;const loops=move.kind==='loop'||move.kind==='walk';if(!loops&&time>=1){hold+=dt;if(hold>.6){time=0;hold=0}}else{time+=dt*speed/move.seconds;if(loops)time%=1;else time=Math.min(1,time)}draw();requestAnimationFrame(tick)}
  const frame=d=>{playing=false;time=K.clamp(time+d/60/move.seconds,0,1);draw()}
  $('mvPlay').onclick=play;$('mvBack').onclick=()=>frame(-1);$('mvFore').onclick=()=>frame(1);$('mvSpeed').onchange=e=>{speed=+e.target.value}
+ $('mvLab').ontoggle=()=>{
+  $('mvList').style.maxHeight=$('mvLab').open?'16vh':''
+  if($('mvLab').open)$('mvLab').scrollIntoView({block:'nearest'})
+ }
+ for(const id of ['mvHit','mvGore','mvGroup'])$(id).onchange=draw
+ for(const [id,field] of [['mvTall','tall'],['mvWidth','girth']])$(id).oninput=e=>{fit[field]=+e.target.value/100;draw()}
+ for(const part of ['Top','Bottom'])$('mv'+part).oninput=e=>{(fit.colours??={})[part]=parseInt(e.target.value.slice(1),16);draw()}
+ $('mvReset').onclick=()=>{fit={};for(const e of $('mvLab').querySelectorAll('input,select'))if(e.tagName==='SELECT')e.selectedIndex=0;else e.value=e.defaultValue;draw()}
  $('mvWho').onchange=e=>{who=e.target.value;draw()};$('mvOther').onclick=()=>{seed=(seed+1)%2048;draw()};$('mvProp').onchange=e=>change(()=>{move.prop=e.target.value})
  $('mvUndo').onclick=()=>travel(undo,redo);$('mvRedo').onclick=()=>travel(redo,undo)
  const fresh=base=>{let n=base,i=2;while(list.some(m=>m.name===n))n=base.slice(0,20)+' '+i++;return n}
@@ -123,5 +150,5 @@ export async function movePanel(root,{api,status,quiet=false}){
  const end=()=>{if(closed)return;closed=true;playing=false;size.disconnect();document.removeEventListener('keydown',keys,true);modal.classList.remove('architect','moving');modal.removeEventListener('close',end);if(changed())say('The changes to '+move.name+' were not saved');stage.close()}
  modal.addEventListener('close',end)
  show(list[0]??blank('New movement'));say(list.length+' movements')
- return {show:n=>show(list.find(m=>m.name===n)),view:v=>{view=v;[yaw,pitch]=views[v];draw()},at:t=>{playing=false;time=t;draw()},get move(){return move},change,add,grab:(g,by)=>{note();const d={grip:g,key:copy(key().pose),from:joints()[B[g]],s:M.pose(key().pose,R(),move)};grab(d,by,0,0);move=M.checkMove(move);all()},undo:()=>travel(undo,redo),save,list:()=>list}
+ return {show:n=>show(list.find(m=>m.name===n)),view:v=>{view=v;[yaw,pitch]=views[v];rail();draw()},at:t=>{playing=false;time=t;draw()},get move(){return move},change,add,grab:(g,by)=>{note();const d={grip:g,key:copy(key().pose),from:joints()[B[g]],s:M.pose(key().pose,R(),move)};grab(d,by,0,0);move=M.checkMove(move);all()},undo:()=>travel(undo,redo),save,list:()=>list}
 }

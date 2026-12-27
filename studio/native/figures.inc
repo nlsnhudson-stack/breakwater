@@ -72,6 +72,7 @@ static Spin between(Spin a,Spin b,float t){if(a.x*b.x+a.y*b.y+a.z*b.z+a.w*b.w<0)
 enum Limb:U {Hips,Trunk,Skull,UpperL,UpperR,LowerL,LowerR,LegL,LegR,CalfL,CalfR,limbs};
 struct Limp {V hips;Spin q[limbs];float w;};
 #include "face_rig.inc"
+#include "face_overrides.inc"
 // Use the civilian head selection for a stable acting style even in uniform.
 static U actingStyle(U seed){
  const U h=seed*2654435761u,q=h^(h>>13)*0x9e37u;
@@ -79,8 +80,8 @@ static U actingStyle(U seed){
  return (woman?3u:0u)+(!woman&&(q>>23)%9<2?2u:(Phys::mix(seed^0x51ed27u)>>9&255u)%3u);
 }
 struct Entry {float joint[bones*12];U colour[room];float shape[4];U word[4];float face[4],mood[4],wound[4][4],profile[8],expression[4];};
-static_assert(sizeof(Entry)==1152+64+64+64+48);static bool bloodless;
-struct Seen {V foot,f,up;Look look;Stance stance;float open,sort;const Limp* limp;V eyeAt;int thing;};
+static_assert(sizeof(Entry)==1152+64+64+64+48);
+struct Seen {V foot,f,up;Look look;Stance stance;float open,sort;const Limp* limp;V eyeAt;int thing;V wristGoal[2];U planted;};
 static Limp limps[most];static int limpN;
 static Seen seen[most];static int count;
 static Entry* sent;static int total;
@@ -121,6 +122,25 @@ static void place(const Seen& q,V eye,V* at,Axes* turn,Axes* drawn,Spin* parts_=
   joint(ArmL+i,ClavicleL+i,as(upper),wide);drawn[ArmL+i]=thick(turn[ArmL+i]);
   joint(ForeL+i,ArmL+i,as(give(LowerL+i,about(about(upper,1,turn_),2,s.bend[i]))));drawn[ForeL+i]=thick(turn[ForeL+i]);
   const Axes h=about(plain(turn[ForeL+i]),1,o*s.palm[i]);joint(HandL+i,ForeL+i,as(about(h,0,o*s.wrist[i])));
+  if((q.planted&(1u<<i))&&loose<.001f){
+   // Solve the two real bone lengths, with the elbow outside the ribcage.
+   const V shoulder=at[ArmL+i],delta=q.wristGoal[i]-eye-shoulder;
+   const float a=k*len(R[ForeL+i]-R[ArmL+i]),b=k*len(R[HandL+i]-R[ForeL+i]);
+   const float d=clamp(len(delta),ab(a-b)+.002f,a+b-.001f),along=(a*a-b*b+d*d)/(2*d);
+   const V dir=norm(delta),pole=r*o-up*.32f+V{0,.15f,0};
+   const V elbow=shoulder+dir*along+norm(pole-dir*dot(pole,dir))*__builtin_sqrtf(mx(0,a*a-along*along));
+   const V wrist=shoulder+dir*d;
+   auto bone=[&](V down){
+    V y=-norm(down),x=norm(cross(y,r*-.28f+V{0,o,0}));
+    return as(Axes{x*k,y*k,cross(x,y)*k});
+   };
+   turn[ArmL+i]=bone(elbow-shoulder);drawn[ArmL+i]=thick(turn[ArmL+i]);
+   at[ForeL+i]=elbow;turn[ForeL+i]=bone(wrist-elbow);drawn[ForeL+i]=thick(turn[ForeL+i]);
+   if(parts_)for(int j=0;j<2;j++){Axes m=plain(turn[(j?ForeL:ArmL)+i]);parts_[(j?LowerL:UpperL)+i]=spinOf({m.x/k,m.y/k,m.z/k});}
+   const V forward=norm(V{up.x,0,up.z}),across=norm(cross(forward,V{0,1,0}));
+   at[HandL+i]=wrist;
+   turn[HandL+i]=drawn[HandL+i]=as(Axes{across*(-o*k),forward*(-k),V{0,o*k,0}});
+  }
   joint(FingersL+i,HandL+i,as(about(plain(turn[HandL+i]),0,o*s.curl[i])));
   joint(ThighL+i,Pelvis,give(LegL+i,about(about(about(root,2,s.thigh[i]),0,-o*s.splay[i]),1,-o*s.out[i])),wide);
   joint(ShinL+i,ThighL+i,give(CalfL+i,about(turn[ThighL+i],2,-s.knee[i])));joint(FootL+i,ShinL+i,about(turn[ShinL+i],2,s.foot[i]));joint(ToeL+i,FootL+i,about(turn[FootL+i],2,s.toe[i]));
@@ -135,7 +155,8 @@ static void solve(const Seen& q,Entry& e,V eye){
  const auto& l=q.look;
  U head=0;while(head<6&&!(l.kit&bit(Piece(HeadA+head))))++head;
  const bool human=head<6;
- memcpy(e.profile,portraits[human?head:0].shape,sizeof e.profile);
+ const auto& custom=faceBank.heads[human?head:0];
+ memcpy(e.profile,custom.mask?custom.shape:portraits[human?head:0].shape,sizeof e.profile);
  e.profile[0]=clamp(e.profile[0]+l.jaw,-1,1);
  e.profile[2]=clamp(e.profile[2]+.45f*l.nose,-.8f,.8f);
  if(l.head>1.1f)e.profile[7]=0;
@@ -143,7 +164,11 @@ static void solve(const Seen& q,Entry& e,V eye){
  e.expression[1]=s.twistFace;e.expression[2]=s.clench;e.expression[3]=human?1.f:0.f;
  e.face[0]=clamp(s.mouth,0,1);e.face[1]=clamp(s.smile+.32f*l.cheer*(1-mn(1,ab(s.smile)*1.3f+s.mouth)),-1,1);
  e.face[2]=s.brow;e.face[3]=s.slant;e.mood[0]=s.gaze;e.mood[1]=s.above;e.mood[2]=e.mood[3]=0;
- if(bloodless)memset(e.wound,0,sizeof e.wound);else memcpy(e.wound,q.look.wound,sizeof e.wound);
+ if(!Quality::picks.blood)memset(e.wound,0,sizeof e.wound);
+ else{
+  memcpy(e.wound,q.look.wound,sizeof e.wound);
+  if(Quality::picks.blood==1)for(auto& w:e.wound)w[3]=-mn(.038f,ab(w[3])*.65f);
+ }
 }
 // ---- Legs that reach the ground ------------------------------------------------
 constexpr float hipHigh=.915f,thighLong=.425f,shinLong=.410f,ankleHigh=.080f,stretch=.8335f;
@@ -185,8 +210,8 @@ static Step stepAt(float t,float pace){
 // How much further on in the step after going `move` metres.
 static float stride(float move,float pace,float tall=1){return move/tall*perMetre(pace/tall);}
 static Stance restingFace(U seed){
- const auto& p=portraits[actingStyle(seed)].poses[PoseNormal];
- Stance s;s.smile=p.smile;s.brow=p.brow;s.slant=p.slant;s.lids=p.lids;s.twistFace=p.twistFace;
+ const auto& p=performance(actingStyle(seed),PoseNormal);
+ Stance s;s.mouth=p.mouth;s.clench=p.clench;s.above=p.above;s.gaze=p.gaze;s.smile=p.smile;s.brow=p.brow;s.slant=p.slant;s.lids=p.lids;s.twistFace=p.twistFace;
  return s;
 }
 static Stance walk(float phase,float pace,float style,U seed=1,bool woman=false,float heavy=0){
@@ -214,13 +239,13 @@ static Stance stand(float t,U seed){
  s.shift=.026f*side;s.sway=-.032f*side;const float top=.9115f;
  for(int i=0;i<2;i++){const float o=i?1.f:-1.f,free=i?1-hip:hip;leg(s,i,(i?.015f:-.01f)+free*(.045f+.02f*(seed>>7&3)),ankleHigh,top-.006f*free,0);s.splay[i]=(base+.03f*free-.088f-o*s.shift)/.82f;s.out[i]=.14f+.16f*free;
   s.arm[i]=.02f+.012f*sinf(t*.9f+seed+i*2)+.03f*free;s.bend[i]=.20f+.05f*free;s.wide[i]=.092f+.02f*free;s.cross[i]=.18f;s.palm[i]=.35f;s.curl[i]=.32f;s.shrug[i]=.010f*b;}
- s.sink=hipHigh-top;s.lean=.006f*b+.01f;const float g=t*.23f+seed%31,glance=sinf(g)+.45f*sinf(g*2.7f+1);s.yaw=.42f*ramp(.25f,.95f,ab(glance))*(glance<0?-1:1);s.gaze=.9f*ramp(.10f,.60f,ab(glance))*(glance<0?-1:1);s.twist=s.yaw*.18f;s.nod=.05f+.05f*sinf(t*.37f+seed%7);s.cock=.03f*side;return s;
+ s.sink=hipHigh-top;s.lean=.006f*b+.01f;const float g=t*.23f+seed%31,glance=sinf(g)+.45f*sinf(g*2.7f+1);s.yaw=.42f*ramp(.25f,.95f,ab(glance))*(glance<0?-1:1);s.gaze=clamp(s.gaze+.9f*ramp(.10f,.60f,ab(glance))*(glance<0?-1:1),-1,1);s.twist=s.yaw*.18f;s.nod=.05f+.05f*sinf(t*.37f+seed%7);s.cock=.03f*side;return s;
 }
 static Stance sit(float t,U seed,float seat=.46f){
  Stance s=restingFace(seed);const float hip=seat+.100f,b=sinf(t*1.45f+seed%17);const U way=(seed>>3)%4;s.sink=hipHigh-hip;
  for(int i=0;i<2;i++){float x=.40f+.03f*((seed>>(5+i))&3);if(way==1)x+=i?.14f:.0f;if(way==2)x-=.06f;x=mn(x,__builtin_sqrtf(mx(.01f,stretch*stretch-(hip-ankleHigh)*(hip-ankleHigh))));leg(s,i,x,ankleHigh,hip,0);s.splay[i]=way==3?.02f:.05f+.05f*((seed>>(9+i))&1);s.out[i]=.10f;
   reach(s,i,{.235f+.05f*((seed>>(11+i))&1),1.055f,way==2&&i?.03f:.125f},.35f,1.25f,.35f);s.shrug[i]=.010f*b;}
- s.lean=(seed>>13&1?-.10f:.06f)+.006f*b;const float g=t*.21f+seed%29,glance=sinf(g)+.4f*sinf(g*2.3f+2);s.yaw=.5f*ramp(.3f,.95f,ab(glance))*(glance<0?-1:1);s.gaze=.9f*ramp(.12f,.60f,ab(glance))*(glance<0?-1:1);s.nod=.08f+.04f*sinf(t*.3f+seed%5);return s;
+ s.lean=(seed>>13&1?-.10f:.06f)+.006f*b;const float g=t*.21f+seed%29,glance=sinf(g)+.4f*sinf(g*2.3f+2);s.yaw=.5f*ramp(.3f,.95f,ab(glance))*(glance<0?-1:1);s.gaze=clamp(s.gaze+.9f*ramp(.12f,.60f,ab(glance))*(glance<0?-1:1),-1,1);s.nod=.08f+.04f*sinf(t*.3f+seed%5);return s;
 }
 // What anyone does with their hands while they wait.
 static void idle(Stance& s,U seed,float t,bool full){
@@ -366,7 +391,7 @@ void main(){
    if(on(256u)||(on(32768u)&&woman<.5)){float beard=smoothstep(1.625,1.590,q.y-max(0.,side-.050)*.9)*smoothstep(1.500,1.522,q.y)*smoothstep(-.02,.02,q.x);a=mix(a,mix(a*.62,hairs,.40),beard*(on(256u)?.42:.14));}
   }
  }else if(slot==1u||slot==13u){ // hair, in broad locks
-  float r=atan(q.z,q.x+.045),strand=n3(vec3(r*15.,q.y*9.,q.x*8.)+s0);a*=(.74+.34*strand)*(.80+.36*tone);if(slot==13u)a*=.80;rough=.46;shine=.45;
+  float r=atan(q.z,q.x+.045),strand=n3(vec3(r*15.,q.y*9.,q.x*8.)+s0);a*=(.74+.34*strand)*(.80+.36*tone);if(d<6.){float wisps=n3(vec3(69.*r+strand*4.,q.y*18.,q.x*31.)+s0);a*=1.+(wisps-.5)*.37*(1.-smoothstep(2.,6.,d));}if(slot==13u)a*=.80;rough=.46;shine=.45;
  }else if(slot==2u||slot==8u||slot==3u){
   bool body=sleeve<.5;float turned=atan(q.x,(side-.176)*.913+(q.y-1.42)*.408)*.05;
   if(slot==2u){
@@ -393,8 +418,23 @@ void main(){
    if(on(64u)&&!on(8192u)&&text!=3u&&abs(q.y-.30)<.024){a=vec3(.68,.70,.72);glow=.9;}
    if(q.y>1.008&&q.y<1.05&&!on(4u))a*=.50;
   }
+  if(d<10.&&slot!=8u){
+   float close=1.-smoothstep(3.,10.,d);
+   bool leg=slot==3u;
+   float height=leg?.49:body?1.058:.30;
+   float fold=(leg||body?q.y:along)-height;
+   float bias=leg?q.x:body?q.z:turned;
+   float field=fold+.041*sin(bias*18.+s0)+.012*sin(bias*47.+fold*29.);
+   a*=1.+close*exp(-abs(fold)*9.)*(.106*sin(field*137.)+.055*sin(field*224.));
+   float edge=abs(q.x+.012);
+   if(leg&&side>.13&&edge<.005)a*=1.-close*(edge<.002?.29:-.12*step(.48,fract(q.y*94.)));
+  }
   if(on(131072u)){rough=.24;shine=.80;sheen=0.;}else{bool slick=slot==2u&&on(16u),hide=slot==2u&&on(4096u);rough=slick?.46:hide?.34:.86;shine=slick?.16:hide?.35:0.;sheen=slick||hide?.03:.085;}
- }else if(slot==4u){rough=.40;shine=.30;if(q.y<.03)a*=.8;if(on(131072u)){rough=.06;shine=1.;}}
+ }else if(slot==4u){rough=.40;shine=.30;if(q.y<.03)a*=.8;
+  if(d<6.&&q.x>.024&&q.x<.122&&q.y>.067&&abs(side-.104)<.036&&n.y>.23&&!on(131072u)){
+   float lace=abs(fract((q.x+abs(side-.104)*.42)*43.)-.5);
+   a=mix(a,vec3(.48),.58*(1.-smoothstep(.055,.124,lace))*(1.-smoothstep(2.5,6.,d)));
+  }if(on(131072u)){rough=.06;shine=1.;}}
  else if(slot==10u){rough=.7;if(q.y<.012)a*=.6;}
  else if(slot==5u||slot==9u||slot==11u){bool wool=slot==11u&&on(65536u);rough=wool?.92:slot==11u?.42:.52;shine=wool?0.:.18;sheen=wool?.08:0.;if(slot==11u&&(text==1u)&&abs(q.y-1.7775)<.015){float k=step(.5,fract(atan(q.z,q.x)*8.+step(1.7775,q.y)*.5));a=mix(vec3(.02),vec3(.75),k);}}
  else if(slot==6u){rough=.5;shine=.1;if(on(64u)&&!on(8192u)&&text==0u)glow=.7;}
@@ -416,8 +456,33 @@ R"GLSL(
  // Where they are hurt: soaked cloth with a ragged edge that runs down, and the hole itself.
  if(slot!=7u&&slot!=12u)for(int i=0;i<4;i++){vec4 w=wound[i];if(w.w==0.)continue;vec3 o=q-w.xyz;float r=length(o),R=abs(w.w);if(r>R*2.6)continue;
   if(o.y<0.)o.y*=.55;float rag=(n3(q*34.+float(i)*7.+s0)-.5)*.75+(n3(q*95.+s0)-.5)*.30,e=length(o)/R+rag;float in_=w.w>0.?1.-smoothstep(.82,1.,e):(1.-smoothstep(.35,.95,e))*(.45+.55*step(.45,n3(vec3(q.xz*60.,q.y*260.))));if(slot==0u)in_*=.92;
-  vec3 red=mix(vec3(.30,.010,.012),vec3(.13,.005,.007),smoothstep(.9,.1,e));a=mix(a,slot==0u||w.w<0.?red:red*(.55+.9*dot(a,vec3(.33))),in_*.95);rough=mix(rough,.24,in_);shine=mix(shine,.35,in_);sheen*=1.-in_;through*=1.-in_;glow*=1.-in_;
-  if(w.w>0.){float hole=1.-smoothstep(.0055,.0085,r+rag*.004);a=mix(a,vec3(.012,.001,.002),hole);float rim=smoothstep(.0055,.0085,r)*(1.-smoothstep(.0095,.0135,r));a=mix(a,vec3(.35,.02,.02),rim*.6);}}
+  if(w.w>0.){
+   // Broken edges, satellite drops and narrow runs in the same rest space
+   // as the entry point, so bending a limb does not leave a floating decal.
+   vec3 cell=floor(q*185.);float seed=cell3(cell+s0+float(i));
+   float fleck=(1.-smoothstep(.08,.34,length(fract(q*185.)-.5)))*smoothstep(.73,.98,seed);
+   float run=length(o.xz+vec2(.002*rag,.004*sin(o.y*95.+s0)));
+   float drip=(1.-smoothstep(.001,.004,run))*smoothstep(.0,1.,-o.y/R)*(1.-smoothstep(.8,1.36,-o.y/R));
+   in_=max(in_,max(drip,fleck*(1.-smoothstep(.8,1.55,e))));
+  }
+  float skinHit=slot==0u?1.:0.;
+  vec3 red=mix(vec3(.10,.002,.004),vec3(.38,.012,.014),smoothstep(.08,.7,e));
+  vec3 soaked=mix(a*vec3(.46,.045,.035)+red*.23,red,.6*skinHit+.28);
+  a=mix(a,soaked,in_);rough=mix(rough,mix(.41,.23,skinHit),in_);
+  shine=mix(shine,.39,in_);sheen*=1.-in_;through*=1.-in_;glow*=1.-in_;
+  if(w.w>0.){
+   // Fray the fabric along its weave. Bare skin keeps the smaller rim.
+   float weave=sin(q.y*890.+s0)*cos(q.x*730.+q.z*530.);
+   float snag=(1.-skinHit)*smoothstep(.006,.011,r)*(1.-smoothstep(.012,.029,r));
+   a=mix(a,second*.76,snag*smoothstep(.12,.63,weave+rag)*.68);
+   float edge=r+rag*.006+snag*.003*weave;
+   float hole=1.-smoothstep(.005,.009,edge);
+   float rim=smoothstep(.004,.009,edge)*(1.-smoothstep(.010,.016,edge));
+   a=mix(a,vec3(.36,.012,.008),rim*.64);
+   a=mix(a,vec3(.009,.0007,.001),hole);
+   rough=mix(rough,.18,rim);shine+=.32*rim;ao*=1.-.7*hole;
+  }
+ }
  if(dot(n,v)<.04)n=normalize(n+v*(.05-dot(n,v)));
  float shut=ao*mix(.80,1.,smoothstep(0.,.5,q.y));
  vec3 l=sun,key=sunlight();float lit=dot(n,l),vis=lightAt(eye+pos,flat_,dot(flat_,l)),nl=max(0.,lit);
@@ -472,7 +537,7 @@ static V packedEye{1e9f,0,0};static int packedCount=-1,packedTotal=-1;
 static void pack(V eye){
  using namespace Render::GPU;
  static B lod[most];int fill=0;nb[0]=nb[1]=nb[2]=0;
- for(int i=0;i<count;i++){V d=seen[i].foot+V{0,1,0}-eye;const float l=len(d)/(seen[i].thing?mx(1,seen[i].look.tall):1);seen[i].sort=l;lod[i]=l<reaching[0]?0:l<reaching[1]?1:l<reaching[2]?2:3;}
+ for(int i=0;i<count;i++){applyFace(seen[i].look);V d=seen[i].foot+V{0,1,0}-eye;const float l=len(d)/(seen[i].thing?mx(1,seen[i].look.tall):1);seen[i].sort=l;lod[i]=l<reaching[0]?0:l<reaching[1]?1:l<reaching[2]?2:3;}
  parallel(count,16,[](int from,int to){for(int i=from;i<to;i++)solve(seen[i],sent[i],packedEye);});
  for(int pass=0;pass<3;pass++){ // what is solid, what shades, and what is seen through
   static int n[2*levels][pieces];memset(n,0,sizeof n);
@@ -490,7 +555,7 @@ static void flush(V eye,bool shadow,bool sheer=false){
  for(int i=0;i<nb[p];i++){auto& b=batches[p][i];Uniform1f(60,float(b.first));DrawElementsInstanced(TRIS,int(b.part.count),UINT32,(const void*)(size_t(b.part.first)*4),b.n);if(!shadow)triangles+=int(b.part.count)/3*b.n;}
  Enable(CULL);BindBufferBase(0x90d2,6,0);BindBufferBase(0x90d2,7,0);BindVertexArray(shadow?boxVao:0);
 }
-static void begin(){count=limpN=0;}
+static void begin(){count=limpN=0;refreshFaces();}
 // Whoever was added last hangs as loose as this.
 static void slack(const Limp& l){if(count&&limpN<most){limps[limpN]=l;seen[count-1].limp=limps+limpN++;}}
 }

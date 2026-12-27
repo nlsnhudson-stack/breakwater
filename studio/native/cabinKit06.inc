@@ -169,23 +169,42 @@ static bool mounted(const State& a,U id){
  for(int t=0;t<a.looseCount;t++)if(a.fittings[t].item==id)return false;
  return true;
 }
-static int seatHit(const State& a,V eye,V d,float& reach){
+static bool chairSurface(int model,U j,V eye,V d,float& reach){
+ const U n=chairs[model].indices;const auto* points=cover[model]+j*n;
+ const V h=extentOfSeat[model][j],origin=centreOfSeat[model][j]-h-eye,scale=h*(2.f/255.f);
+ auto unpack=[&](ChairPoint p){return origin+V{p.x*scale.x,p.y*scale.y,p.z*scale.z};};
+ bool found=false;
+ for(U k=0;k+2<n;k+=3){
+  const V a=unpack(points[k]),b=unpack(points[k+1])-a,c=unpack(points[k+2])-a;
+  const V p=cross(d,c);const float det=dot(b,p);if(ab(det)<1.e-8f)continue;
+  const float u=dot(-a,p)/det;if(u<0||u>1)continue;
+  const V q=cross(-a,b);const float v=dot(d,q)/det;if(v<0||u+v>1)continue;
+  const float t=dot(c,q)/det;if(t>.01f&&t<reach){reach=t;found=true;}
+ }
+ return found;
+}
+static int seatHit(const State& a,V eye,V d,float& reach,bool gun){
  int item=-1;
  for(U j=0;j<chairs[a.model].n;j++){
   V normal;float distance=reach;
   if(!rayBox(eye,d,centreOfSeat[a.model][j],extentOfSeat[a.model][j],distance,normal))continue;
-  if(!mounted(a,j)||cutOut(a,{eye+d*distance,0,0}))continue;
+  if(!mounted(a,j))continue;
+  if(gun&&cover[a.model]){
+   distance=reach;if(!chairSurface(a.model,j,eye,d,distance))continue;
+  }
+  if(cutOut(a,{eye+d*distance,0,0}))continue;
   item=int(j);reach=distance;
  }
  return item;
 }
 // Both the HUD projection and the fixed tick use this exact local ray.
 // No dependence on the last bound plane or the orbit camera's position.
-static bool target(const State& a,const Seat& s,Mark& m,int& seat,V& point){
- auto q=a.orient();V eye=s.local+stanceUp(a,&s==&a.walkers[1])*(cabin[a.model].eyes*stature(s)),d=q.inverse(-headOf(a,s,s.pitch).z);
+static bool target(const State& a,const Seat& s,Mark& m,int& seat,V& point,float* stop=nullptr){
+ auto q=a.orient();V eye=localEyes(s),d=q.inverse(-headOf(a,s,s.pitch).z);
  float reach;
  bool panel=aim(a,eye,d,m,reach);
- seat=m.kind==0||mapMode?seatHit(a,eye,d,reach):-1;{const int l=looseHit(a,eye,d,reach);if(l>=0)seat=1000+l;}
+ seat=m.kind==0||mapMode?seatHit(a,eye,d,reach,mapMode&&m.kind==15):-1;{const int l=looseHit(a,eye,d,reach);if(l>=0)seat=1000+l;}
+ if(stop)*stop=reach;
  if(!panel&&seat<0)return false;
  point=eye+d*reach;
  if(seat>=0||m.face<6)point=deformed(a,point);
@@ -380,7 +399,11 @@ static bool cutFromSeat(Seat& s){
  float size=pattern.size*(k==0||k==15?1.f:clamp(.78f+.055f*radius,.81f,1.54f))*gain;
  Mark centre={{},k,-1,size};
  int item;V point;
- bool hit=target(a,s,centre,item,point);
+ float stop;
+ bool hit=target(a,s,centre,item,point,&stop);
+ if(mapMode&&k==15&&Aboard::roundHit(a,localEyes(s),-head.z,stop,who)){
+  Arsenal::spent(who);return true;
+ }
  if(hit&&a.crashed&&(k==1||k==2)&&gain>0&&centre.face<6)
   centre.size=mx(centre.size,1.12f);
  if(k==1||k==2){
