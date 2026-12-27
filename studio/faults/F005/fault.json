@@ -1,0 +1,19 @@
+{
+ "id": "F005",
+ "number": 5,
+ "state": "solved",
+ "seen": "2026-12-27",
+ "words": [
+  "Planes look small beside a person and the buildings"
+ ],
+ "solved": [
+  {
+   "on": "2026-12-27",
+   "by": "Claude",
+   "cause": "They were made at their first size",
+   "fix": "All aircraft and their cabins are 1.2 times bigger (grown, in flight.inc and fleet05.inc); plane data made again",
+   "check": "--map-planes, --map-deck and pictures beside a person",
+   "commit": "a45c8d5"
+  }
+ ]
+}

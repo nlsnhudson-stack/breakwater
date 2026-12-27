@@ -1,0 +1,19 @@
+{
+ "id": "F010",
+ "number": 10,
+ "state": "solved",
+ "seen": "2026-12-27",
+ "words": [
+  "Rocket holes are too small to get through in the bigger planes"
+ ],
+ "solved": [
+  {
+   "on": "2026-12-27",
+   "by": "Claude",
+   "cause": "Hole size had not grown with the aircraft",
+   "fix": "fleet05.inc: blast holes are multiplied by grown when over a metre. cabin_upright.inc: reach to the wall grows too",
+   "check": "--map-holes and --map-tail",
+   "commit": "efa652c"
+  }
+ ]
+}

@@ -1,0 +1,19 @@
+{
+ "id": "F007",
+ "number": 7,
+ "state": "solved",
+ "seen": "2026-12-27",
+ "words": [
+  "Traffic drives through a crashed plane, or queues at it for ever"
+ ],
+ "solved": [
+  {
+   "on": "2026-12-27",
+   "by": "Claude",
+   "cause": "Distant cars checked for nothing solid",
+   "fix": "New roadblocks.inc: a wreck, fallen wall or tape is noted on the lanes it lies on. The first few cars queue, the rest turn round or go another way",
+   "check": "--map-traffic and --map-scene",
+   "commit": "a45c8d5"
+  }
+ ]
+}

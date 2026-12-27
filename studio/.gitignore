@@ -19,3 +19,9 @@
 /review/*
 *.partial
 /library/moves/history/
+/native/work/
+/faults/*/picture.png
+/faults/*/game.bin
+/faults/*/then.png
+/faults/*/after.png
+/faults/*/wide.png

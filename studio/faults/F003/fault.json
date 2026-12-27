@@ -1,0 +1,19 @@
+{
+ "id": "F003",
+ "number": 3,
+ "state": "solved",
+ "seen": "2026-12-27",
+ "words": [
+  "Cannot get back into a crashed plane even through a massive hole"
+ ],
+ "solved": [
+  {
+   "on": "2026-12-27",
+   "by": "Claude",
+   "cause": "Getting in needed the key at one exact place, and seats and frames blocked the way",
+   "fix": "wreck_ways.inc: walking at a hole or torn end with sound floor behind it goes straight in; seats in the way are pushed over. cabin.inc: the view follows smoothly",
+   "check": "--map-wreck and --map-frame (86 landings: 20 of 23 big holes walked into, 22 opened with the key)",
+   "commit": "bee504b"
+  }
+ ]
+}

@@ -140,6 +140,18 @@ Crash a big aircraft into a street and the town deals with it. Nothing has to be
 
 Checks: `--map-scene` (a whole crash, `--scene=0` to `4` for the place), `--map-rescue`, `--map-wounds`, `--map-news`. Each takes `--map` as well.
 
+## Reporting a fault
+
+Press **D-pad left**, or **F12**, when something looks wrong. The game says "Fault saved" and goes on. It has kept a picture, where everybody was, the last things done and a saved game of that moment, in `game/faults`.
+
+```powershell
+node tools/faults.mjs              # number the new ones and list what is open
+node tools/faults.mjs show F003    # everything known about one
+node tools/faults.mjs look F003    # play that moment again and take three pictures
+```
+
+`faults/FAULTS.md` lists them all. A solved one says what caused it, what fixed it and how that was checked, so nobody works on it twice. Pictures and saved games stay on this computer. In a menu or a lift D-pad left does its usual job, and slow motion is **Select + Left** or **B**.
+
 ## Moving on foot
 
 - Walking, sprinting and jumping are the same on streets, on ships and in aircraft: 5 m/s walking, 9.8 m/s sprinting, and a jump of 1.33 m.

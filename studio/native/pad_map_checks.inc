@@ -22,7 +22,7 @@ static void all(){
  press(0,R1);test(Toy::selected==Arsenal::Flak&&!Menu::page,"R1 takes the next weapon");
  press(0,L1);test(Menu::page==Menu::WHEEL,"L1 opens the weapon wheel");held[0].buttons=L1;frame();held[0].buttons=0;frame();test(!Menu::page,"and closes it");
  Arsenal::pick(0,Arsenal::Gun);held[0].lt=255;frame(30);test(aim06[0]>.95f&&Toy::selected==Arsenal::Gun&&getCamera().tanHalfY<.45f,"L2 aims");held[0].lt=0;frame(40);test(aim06[0]==0,"and lets go");
- press(0,Left);test(slow,"left on the d-pad slows time");press(0,Left);test(!slow,"and lets it run");
+ press(0,Left);test(!slow&&FaultKey::asked==1,"left on the d-pad asks for a fault");FaultKey::asked=0;held[0].buttons=Select;frame();press(0,Select|Left);test(slow&&!FaultKey::asked,"Select and left slows time");held[0].buttons=Select;frame();press(0,Select|Left);test(!slow,"and lets it run");
  press(0,Up);test(Menu::page==Menu::MAP,"up opens vehicles");Menu::open(Menu::NONE);press(0,Down);test(!Menu::page&&user.mode==1,"down does nothing alone");
  // Explosives: plant with R2, set off with L2.
  Arsenal::pick(0,Arsenal::Explosives);user.pitch=-.9f;frame(20);held[0].rt=255;frame(2);held[0].rt=0;frame(30);const int set=Arsenal::planted(0);held[0].lt=255;frame();held[0].lt=0;frame(3);test(set==1&&!Arsenal::planted(0),"L2 sets the explosives off");

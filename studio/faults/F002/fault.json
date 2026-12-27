@@ -1,0 +1,19 @@
+{
+ "id": "F002",
+ "number": 2,
+ "state": "solved",
+ "seen": "2026-12-27",
+ "words": [
+  "Stuck on the bare floor frame of a crashed plane; cannot walk or jump on it"
+ ],
+ "solved": [
+  {
+   "on": "2026-12-27",
+   "by": "Claude",
+   "cause": "The open frame gave no floor to stand on",
+   "fix": "wreck_ways.inc and flight.inc: the floor of a wreck is ground to stand, walk and jump on, with a safe place to stand found beside a hole",
+   "check": "--map-wreck and --map-deck",
+   "commit": "bee504b"
+  }
+ ]
+}

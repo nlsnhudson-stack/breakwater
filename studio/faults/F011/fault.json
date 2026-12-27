@@ -1,0 +1,19 @@
+{
+ "id": "F011",
+ "number": 11,
+ "state": "solved",
+ "seen": "2026-12-27",
+ "words": [
+  "The Blood setting lies over the bottom line of the Settings page"
+ ],
+ "solved": [
+  {
+   "on": "2026-12-27",
+   "by": "Claude",
+   "cause": "The page had no room for another row",
+   "fix": "menu.inc: taller panel, footer and Back button moved down",
+   "check": "--map-menu and a picture",
+   "commit": "efa652c"
+  }
+ ]
+}

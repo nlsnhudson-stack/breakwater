@@ -1,0 +1,27 @@
+// How fast a plane crash plays. Real time, at most two ticks a frame and a picture after
+// every step, as in play:  --map-speed [--street] [--long=30] [--lines=1440] [--level=3]
+namespace SpeedQA {
+using namespace Live;
+static void drive(const char* name,int seconds){
+ double last=now(),debt=0;
+ for(int s=0;s<seconds;s++){
+  double frames=0,sum=0,worst=0,pic=0,tk=0;int ticks=0;float slow=0;const double start=now();
+  while(now()-start<1){
+   pump();const double t=now(),d=t-last;last=t;frames++;sum+=d;if(d>worst)worst=d;accumulate06(debt,mn(float(d),.08f));
+   for(int i=0;i<catchUp06&&debt>=1./60;i++){const double a=now();tick();const float ms=float(1000*(now()-a));tk+=ms;if(ms>slow)slow=ms;ticks++;debt-=1./60;}
+   Phys::blend=clamp(float(debt*60),0,1);const double r=now();Camera cam=getCamera();render(cam,false,0,float(d));pic+=now()-r;SwapBuffers(dc);
+  }
+  logline("FPS %s %02d fps %.0f worst %.0f ms ticks %d each %.1f slowest %.0f picture %.1f people %d",name,s,frames/sum,1000*worst,ticks,tk/mx(1,ticks),slow,1000*pic/frames,Crowd::count);
+ }
+}
+static void fly(int model,V at,V to,float pace){using namespace Flight;launch06(0,model,false);auto& a=plane;V f=norm(to-at);a.p=at;a.yaw=atan2f(f.x,-f.z);a.pitch=atan2f(f.y,__builtin_sqrtf(f.x*f.x+f.z*f.z));a.bank=0;a.v=f*(speed(model)*pace);a.gear=a.gearDown=0;a.throttle=.8f;}
+static void run(){
+ using namespace Flight;BellQA::mapStart();auto& p=Quality::picks;Quality::choose(option("--level=",3));p.lines=option("--lines=",1440);p.sync=0;Quality::applySync();
+ const V o=streetOrigin,tower=o+V{263,92,60};user.mode=0;clearWorld();visitStreet();consume();
+ if(opt("--street")){ // into the shops, then watched from the pavement
+  fly(2,o+V{-232,120,560},o+V{-232,6,59},.8f);drive("crash",9);if(Flight::aboard(0))Flight::leave();user.mode=0;V eye=o+V{-250,1.7f,92};const float g=floorY(eye+V{0,30,0},60);if(g>-900)eye.y=g+1.7f;user.eye=eye;const V f=norm(o+V{-232,2,59}-eye);user.yaw=atan2f(-f.z,f.x);user.pitch=0;drive("street",option("--long=",70));logline("FPS DONE");return;}
+ fly(2,tower+V{0,60,900},tower+V{0,60,0},.6f);drive("before",4);
+ fly(2,tower+V{0,0,330},tower,1);drive("crash",option("--long=",30));
+ fly(2,o+V{-1800,340,-1500},o+V{-3000,340,-2400},.6f);drive("away",8);logline("FPS DONE");
+}
+}

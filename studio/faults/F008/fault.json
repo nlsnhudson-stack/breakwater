@@ -1,0 +1,19 @@
+{
+ "id": "F008",
+ "number": 8,
+ "state": "solved",
+ "seen": "2026-12-27",
+ "words": [
+  "Roads near a crash stay shut to traffic for good"
+ ],
+ "solved": [
+  {
+   "on": "2026-12-27",
+   "by": "Claude",
+   "cause": "All calls shared one mark for each shut lane, so a call that closed could not tell which marks were its own",
+   "fix": "tape.inc and emergency.inc: shutLane holds a bit for each call, and all of a call's bits are cleared when it closes",
+   "check": "--map-scene and --map-news",
+   "commit": "efa652c"
+  }
+ ]
+}

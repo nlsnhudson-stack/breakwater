@@ -1,5 +1,6 @@
 // Make the game: a folder that runs by itself. Run it again after changing the map, a vehicle or the engine.
 //   node tools/make-game.mjs ["Map name"]
+//   node tools/make-game.mjs --engine      only the engine and the people; the map and its saved games stay
 // Saved games stay in the folder. A save belongs to the exact map it was made
 // on, so a changed map starts afresh.
 import fs from 'node:fs'
@@ -17,12 +18,12 @@ import {bake} from '../people/bake.mjs'
 // A whole region needs more room than Node allows by default, so ask for it.
 if(v8.getHeapStatistics().heap_size_limit<9e9){const r=spawnSync(process.execPath,['--max-old-space-size=12000','--max-semi-space-size=128',fileURLToPath(import.meta.url),...process.argv.slice(2)],{stdio:'inherit'});process.exit(r.status??1)}
 process.chdir(path.join(path.dirname(fileURLToPath(import.meta.url)),'..'))
-const from='native/run',to='game',names=listMaps(),name=process.argv[2]??(names.includes('First crossroads')?'First crossroads':names[0])
+const from='native/run',to='game',names=listMaps(),name=process.argv.slice(2).find(a=>!a.startsWith('--'))??(names.includes('First crossroads')?'First crossroads':names[0])
 if(!names.includes(name))throw Error('No map called '+name+'. There is: '+names.join(', '))
 const engine=path.join(from,'StudioFleet06.exe')
 // Shapes of boats and of the street's vehicles, and what is on screens.
 const data=['boats.bin','coach.bin','screens.bin']
-const fonts=fs.readdirSync(path.join(from,'fonts')).map(f=>'fonts/'+f)
+const fonts=fs.readdirSync(path.join(from,'fonts')).map(f=>'fonts/'+f),only=process.argv.includes('--engine')
 for(const f of ['StudioFleet06.exe',...data])if(!fs.existsSync(path.join(from,f)))throw Error('Missing '+path.join(from,f)+'. Run native/build.ps1 first.')
 fs.mkdirSync(path.join(to,'fonts'),{recursive:true})
 // What earlier versions kept here and the game no longer opens.
@@ -34,9 +35,13 @@ const put=(source,target)=>{
  fs.copyFileSync(source,target+'.partial');fs.renameSync(target+'.partial',target)
 }
 put(engine,path.join(to,'Breakwater.exe'))
+// Which engine this is, for the reports of the fault key.
+{const git=(...a)=>spawnSync('git',a,{encoding:'utf8'}).stdout?.trim()??'',changed=git('status','--porcelain','--untracked-files=no','--','.').split('\n').filter(Boolean).length
+ fs.writeFileSync(path.join(to,'built.txt'),`commit ${git('rev-parse','--short','HEAD')||'unknown'}${changed?` and ${changed} changed files`:''}, engine made ${fs.statSync(engine).mtime.toISOString().slice(0,16).replace('T',' ')} UTC\n`)}
 await bake(path.join(from,'people.bin'),console.log) // only when the people have changed
 placeMoves(from)
 for(const f of [...data,'people.bin','moves.bin',...fonts])put(path.join(from,f),path.join(to,f))
+if(only){console.log('Engine, people and movements put in',path.resolve(to));process.exit(0)}
 const kept=partCache();fillShelves();const {data:world,report}=packMap(loadMap(name),{cache:kept});kept.close()
 fs.writeFileSync(path.join(to,'map.bwworld.partial'),world);fs.renameSync(path.join(to,'map.bwworld.partial'),path.join(to,'map.bwworld'));bytes+=world.length
 placeVehicles(to)

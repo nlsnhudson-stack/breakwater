@@ -334,19 +334,24 @@ static SlotNames mapSave(){
  const char* ends[]={"bin","bak","tmp"};for(int i=0;i<3;i++)sprintf(names[i],"Map-%08x.%s",h,ends[i]);
  return {names[0],names[1],names[2]};
 }
-static SlotNames saveNames(){if(mapMode&&!isTest)return mapSave();return studioSaves[isTest];}
-void save(){
- if(replay)return;
+static const SlotNames* otherSave; // a saved game kept with a fault
+static SlotNames saveNames(){if(otherSave)return *otherSave;if(mapMode&&!isTest)return mapSave();return studioSaves[isTest];}
+static bool saveTo(const SlotNames& files){
  // BWC8: BWC7 payload + fire section + CRC footer (Save06). Installed
  // atomically with the previous save kept as .bak for recovery.
  Record data={0x42574338,mapIdentity(),U(numEdits),U(simTick),mapMode?Lifts::waiting(0)?Lifts::outside(0):Arsenal::standing(0):user,stateHash(),mapMode?Lifts::waiting(1)?Lifts::outside(1):Arsenal::standing(1):guest,int(split),int(passengerCar)};
- auto files=saveNames();const char *tmp=files.tmp,*bin=files.bin,*bak=files.bak;
+ const char *tmp=files.tmp,*bin=files.bin,*bak=files.bak;
  H f=openf(tmp,true);
  bool ok=valid(f)&&put(f,&data,sizeof data)&&put(f,edits,numEdits*sizeof(Command))&&Flight::writeState(f)&&motorWrite(f)&&Holiday::write(f)&&Fire06::write(f)&&(!mapMode||WorldTraffic::write(f))&&Marine::write(f)&&FlushFileBuffers(f);
  closef(f);
  if(ok)ok=Save06::appendFooter(tmp);
  if(ok)ok=Save06::install(tmp,bin,bak);
  if(ok)logline("SAVE tag=BWC8 edits=%d tick=%d fire=%d crc=footer backup=kept",numEdits,simTick,Fire06::nCells);
+ return ok;
+}
+void save(){
+ if(replay)return;
+ const bool ok=saveTo(saveNames());
  notice(!ok?"Save unavailable":mapMode?"Game saved":"Saved Bell Street");
 }
 void replayStart(bool load,bool fast){
@@ -790,9 +795,16 @@ void inputGuest(float dt){
  pad=prior={};
 }
 void consume(){dragX=dragY=wheelTicks=0;hitClick=bigClick=false;memset(pressed,0,sizeof pressed);}
+namespace FaultKey {static void ask(int who);}
 void inputSample06(float dt){
  sampleDt06=dt;curve06(pad);curve06(prior);curve06(host06);curve06(hostPrior06);
  if(pressed[122])toggleFull();
+ // D-pad left keeps a fault, whatever else is going on; menus and lifts use it themselves.
+ if(pressed[123])FaultKey::ask(0);
+ if(mapMode&&!Menu::page&&!replay){
+  auto left=[](const Pad& p,const Pad& before){return (p.buttons&4)&&!(p.buttons&32)&&!(before.buttons&4);};
+  if(left(pad,prior))FaultKey::ask(split);else if(left(host06,hostPrior06))FaultKey::ask(0);
+ }
  if(!Menu::page&&!replay){
   auto chord=[](const Pad& p,const Pad& before,int key){return (p.buttons&32)&&(p.buttons&key)&&!(before.buttons&key);};
   bool start=chord(pad,prior,16)||chord(host06,hostPrior06,16)||joinBySpare06||pressed[113];

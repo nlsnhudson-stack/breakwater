@@ -74,7 +74,7 @@ bool control06(int who){
   else if(!a&&!who&&user.mode==2)carCab06=!carCab06;
  }
  if((pad.buttons&32)&&tap(4))slow=!slow;
- else if(tap(4)&&(mapMode||!walking))slow=!slow;
+ else if(tap(4)&&!mapMode&&!walking)slow=!slow; // on the map d-pad left keeps a fault
  if(a&&a->pilot==who+1&&tap(64)&&!a->cockpit)zoom06[who]=(zoom06[who]+1)%3;
  if(mapMode&&walking&&Arsenal::planted(who)&&Arsenal::held(who)==Arsenal::Explosives&&pad.lt>=128&&prior.lt<128){Arsenal::detonate(who);return true;}
  if(mapMode){if(walking&&!free&&tap(512)){pad.rt=0;Arsenal::pick(who,Arsenal::next(Arsenal::held(who),1));return false;}}

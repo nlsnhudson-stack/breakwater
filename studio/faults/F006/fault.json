@@ -1,0 +1,19 @@
+{
+ "id": "F006",
+ "number": 6,
+ "state": "solved",
+ "seen": "2026-12-27",
+ "words": [
+  "Emergency vehicles get stuck behind traffic"
+ ],
+ "solved": [
+  {
+   "on": "2026-12-27",
+   "by": "Claude",
+   "cause": "Drivers did not make way, and only looked a couple of metres ahead",
+   "fix": "world_traffic.inc and emergency_traffic.inc: drivers pull over for a siren",
+   "check": "--map-traffic and --map-scene",
+   "commit": "a45c8d5"
+  }
+ ]
+}

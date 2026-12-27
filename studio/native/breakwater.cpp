@@ -226,6 +226,7 @@ void render(Camera cam,bool showHud,float fps,float dt){
 #include "street_checks.inc"
 #include "check_tools.inc"
 #include "ship_tools.inc"
+#include "fault.inc"
 // Keep catch-up bounded even if a frame stalls. Do not skip physics ticks.
 static void accumulate06(double& debt,double delta){
  if(!pause){debt+=delta*(slow?.22:1.);if(debt>.05)debt=.05;}
@@ -258,7 +259,7 @@ void play(){
   pump();if(quitFlag)break;if(!W||!Ht){Sleep(50);last=now();continue;}
   double t=now(),delta=t-last;last=t;input(mn(float(delta),.08f));
   if(quitFlag)break;
-  if(Menu::page&&!Menu::localPanel()){debt=0;Menu::renderMenu();SwapBuffers(dc);Sleep(8);continue;}
+  if(Menu::page&&!Menu::localPanel()){debt=0;Menu::renderMenu();FaultKey::take(getCamera(),fps);SwapBuffers(dc);Sleep(8);continue;}
   accumulate06(debt,delta);
   if(replay&&score){
    double until=now()+.066;
@@ -274,7 +275,7 @@ void play(){
    for(int i=0;!pause&&i<catchUp06&&debt>=1./60;i++){tick();debt-=1./60;}
   }
   Phys::blend=clamp(float(debt*60),0,1);
-  Between::enter();Camera cam=getCamera();pointCamera(cam,false);render(cam,true,fps,float(delta));Between::leave();SwapBuffers(dc);
+  Between::enter();Camera cam=getCamera();pointCamera(cam,false);render(cam,true,fps,float(delta));FaultKey::take(cam,fps);Between::leave();SwapBuffers(dc);
   n++;sum+=delta;if(sum>.36){fps=n/float(sum);sum=0;n=0;}
  }
 }
@@ -307,6 +308,8 @@ void play(){
 #include "hull_checks.inc"
 #include "passenger_checks.inc"
 #include "news_checks.inc"
+#include "fault_checks.inc"
+#include "speed_checks.inc"
 extern "C" void mainCRTStartup(){
  initApp();double load=now();isTest=opt("--test")!=nullptr;
  StudioSurface::load();StudioShip::load();Jobs::init();screen();Quality::read();Quality::applySync();mapMode=ownGame();funCarMode=mapMode;loadCity();if(mapMode){Live::Marine::launch();Live::MapVehicles::open();Live::Arsenal::start();}Visibility06::prepare();Terrain::init();Phys::init();Actors::init();if(!Render::init())fail("renderer");Type::init();Coach::init();Coach::Street::init();Live::Road::streetSetup();if(!Flight::init())fail("Aircraft data");Audio::init();Flight::reset();Holiday::reset(false);
@@ -386,6 +389,9 @@ extern "C" void mainCRTStartup(){
  else if(opt("--map-dolls"))DollChecks::run();
  else if(opt("--map-wounds"))WoundChecks::run();
  else if(opt("--map-news"))BellQA::mapNews();
+ else if(opt("--map-faults"))BellQA::mapFaults();
+ else if(opt("--map-speed"))SpeedQA::run();
+ else if(opt("--map-fault="))BellQA::mapFault();
  else if(opt("--map-riders"))ArsenalQA::riders();
  else if(opt("--map-hull"))ArsenalQA::hulls();
  else if(opt("--map-traffic"))BellQA::trafficCheck();

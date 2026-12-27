@@ -187,15 +187,15 @@ static void helpMap(int x,int y,int w){
  static constexpr Key right[]={
   {"W / S","Throttle","R2 / L2"},{"Arrows","Climb / dive","Left stick"},{"A / D","Bank","Left stick"},{"Q / E","Steer","L1 / R1"},{"G","Wheels up or down","Square / X"},
   {"V","Leave the pilot's seat","Triangle / Y"},{"F","Jump out","Hold Circle"},
-  {"R","Reset  /  start again","Select"},{"Z / M","Sandbox / vehicles","D-pad Up"},{"B / P","Slow motion / pause","Left / Start"},{"F2","Split screen","Select + Start"},{"Y","P2 joins P1","D-pad Down"},{"F5 / F9","Save / load with Ctrl",""}};
+  {"R","Reset  /  start again","Select"},{"Z / M","Sandbox / vehicles","D-pad Up"},{"P","Pause","Start"},{"B","Slow motion","Select + Left"},{"F12","Save a fault for fixing","D-pad Left"},{"F2","Split screen","Select + Start"},{"Y","P2 joins P1","D-pad Down"},{"F5 / F9","Save / load with Ctrl",""}};
  auto column=[&](const Key* k,int n,int col){
   for(int i=0;i<n;i++){
-   int top=y+180+i*34+(col>x&&i>6?14:0);
+   int top=y+180+i*(col>x?29:34)+(col>x&&i>6?13:0);
    text(col,top,k[i].key,17,peach,MONO,0,124);text(col+132,top,k[i].what,20,paper,BODY,0,196);text(col+446,top,k[i].pad,17,pale,BODY,2,112);
   }
  };
  text(x,y+146,"ON FOOT AND ON THE ROAD",16,peach,MONO);text(x+484,y+146,"FLYING",16,peach,MONO);
- column(left,13,x);column(right,13,x+484);quad(x+484,y+404,446,1,0x314858);
+ column(left,13,x);column(right,15,x+484);quad(x+484,y+372,446,1,0x314858);
  quad(x,y+624,w,1,0x314858);
  text(x,y+692,"Boats: W / S throttle, A / D steer, C view, F or Triangle leaves the wheel and takes it.",20,paper,BODY,0,w-190);
  text(x,y+660,"Explosives: plant as many as you like, stand well back, then set them all off.",20,paper,BODY,0,w-190);

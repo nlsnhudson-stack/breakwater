@@ -1,0 +1,19 @@
+{
+ "id": "F001",
+ "number": 1,
+ "state": "solved",
+ "seen": "2026-12-27",
+ "words": [
+  "People thrown out of a crashed plane's nose hang in mid air beside it"
+ ],
+ "solved": [
+  {
+   "on": "2026-12-27",
+   "by": "Claude",
+   "cause": "The crew still sat where the nose had been before it folded, and a body already at rest was never woken when it left the plane",
+   "fix": "passengers.inc: whoever sat in the part that folded goes out through the front (pastNose, frontOf). dolls.inc: toWorld wakes a sleeping body so it falls",
+   "check": "--map-riders and --map-dolls",
+   "commit": "bee504b"
+  }
+ ]
+}

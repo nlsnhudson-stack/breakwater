@@ -1,0 +1,19 @@
+{
+ "id": "F004",
+ "number": 4,
+ "state": "solved",
+ "seen": "2026-12-27",
+ "words": [
+  "Fire crews and other people walk into buildings, or in circles, and get stuck"
+ ],
+ "solved": [
+  {
+   "on": "2026-12-27",
+   "by": "Claude",
+   "cause": "People only headed straight for where they were going and had no way round",
+   "fix": "New paths.inc: the ground is felt out in steps and gives corners to walk by, shared by everybody nearby; people give way to each other (crowd.inc)",
+   "check": "--map-people, --map-rescue and --map-scene",
+   "commit": "bee504b"
+  }
+ ]
+}

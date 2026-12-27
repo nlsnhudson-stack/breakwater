@@ -1,0 +1,19 @@
+{
+ "id": "F009",
+ "number": 9,
+ "state": "solved",
+ "seen": "2026-12-27",
+ "words": [
+  "The news helicopter flies into towers in the office district"
+ ],
+ "solved": [
+  {
+   "on": "2026-12-27",
+   "by": "Claude",
+   "cause": "It flew a fixed ring and did not look along its curved path",
+   "fix": "news.inc: picks the lowest way in, looks ahead along the curve, brakes and climbs before tall roofs, and hovers beside the scene where a ring would be too wide",
+   "check": "--map-news at all four places",
+   "commit": "efa652c"
+  }
+ ]
+}

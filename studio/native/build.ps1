@@ -1,9 +1,11 @@
 # Build the engine. Makes native/run ready for Breakwater Studio and for
 # tools/make-game.mjs:   ./build.ps1          about a minute
 #                        ./build.ps1 -Quick   sooner, for trying a change
+# -Source is a folder with another copy of the code (tools/engine.mjs).
 param(
  [string]$Name='StudioFleet06',
  [string]$ToolchainBin=$env:BREAKWATER_LLVM_BIN,
+ [string]$Source=$PSScriptRoot,
  [switch]$Quick
 )
 $ErrorActionPreference='Stop'
@@ -41,7 +43,9 @@ foreach($k in $libOrder){
  $libs+=$o
 }
 $level=if($Quick){'-O2'}else{'-O3'}
-& "$tc\clang++.exe" --target=x86_64-pc-windows-msvc -std=c++17 $level -ffreestanding -fno-builtin -ffp-contract=off -fno-stack-protector -fno-exceptions -fno-rtti -fno-math-errno -mno-stack-arg-probe "-msse4.1" -c breakwater.cpp -o "obj/$Name.obj"
+$object=Join-Path $PWD "obj/$Name.obj"
+Push-Location $Source
+try {& "$tc\clang++.exe" --target=x86_64-pc-windows-msvc -std=c++17 $level -ffreestanding -fno-builtin -ffp-contract=off -fno-stack-protector -fno-exceptions -fno-rtti -fno-math-errno -mno-stack-arg-probe "-msse4.1" -c breakwater.cpp -o $object} finally {Pop-Location}
 if($LASTEXITCODE){throw 'compile'}
 & "$tc\ld.lld.exe" -flavor link /entry:mainCRTStartup /subsystem:windows /machine:x64 /nodefaultlib /opt:ref /opt:icf /stack:16777216,16777216 /dynamicbase /nxcompat "/out:run/$Name.exe" "obj/$Name.obj" @libs
 if($LASTEXITCODE){throw 'link'}
