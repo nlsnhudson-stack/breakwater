@@ -90,10 +90,25 @@ static void gather(Camera cam,float dt){
   if(blocked){level*=.48f;if(level<=out.gain)return;}
   out={id?id:1u,level,clamp(dot(cam.right,delta)/d,-1,1),d,speed,blocked};
  };
+ // Track the strongest motor separately from its launch and detonation.
+ s.rocket={};
+ if(!still){
+  auto motor=[&](U id,V p,V dir,float speed,float thrust){
+   V path=p-e;float d=len(path);
+   if(d>195)return;
+   float radial=dot(dir*speed-moving,path)/mx(1,d);
+   float pitch=clamp((.78f+.31f*thrust)*343.f/(343.f+clamp(radial,-110,195)),.62f,1.48f);
+   locate(s.rocket,id,p,.23f+.48f*thrust,195,pitch);
+  };
+  for(auto& g:Arsenal::guides)if(g.on&&!g.over)
+   motor(1+U(&g-Arsenal::guides),g.p,g.dir,g.speed,g.boost?1.f:g.brake?.23f:.59f);
+  for(auto& r:Arsenal::rockets)if(r.live)
+   motor(3+U(&r-Arsenal::rockets),r.p,r.dir,r.speed,r.guided?.97f:.74f);
+ }
  if(!still)for(int j=0;j<Crowd::count;j++){
   auto& a=Crowd::souls[j];if(!a.unit||a.state==Crowd::Down)continue;
   V mouth=a.p+V{0,1.45f,0};
-  if(a.job==Figures::Police){
+  if(npcVoices&&a.job==Figures::Police){
    if(a.pose==Crowd::Point&&a.patient)locate(s.police,a.key,mouth,.98f,41);
    else if(a.pose==Crowd::Hold||a.pose==Crowd::Guard)locate(s.police,a.key,mouth,.68f,29);
   }else if(a.task==Emergency::Raise)locate(s.ladder,a.since,mouth,.79f,42);
@@ -173,10 +188,10 @@ static void gather(Camera cam,float dt){
   float level=cell.heat*clamp((55-d)*.08f,0,1)/(1+.13f*d);
   if(level>s.flame){s.flame=level;s.firePan=clamp(dot(path,cam.right)/d,-1,1);}
  }
- // Default crowd reactions are breath and foot movement. Speech is opt-in.
- const bool talk=opt("--voices");s.murmur=out?crowd*(1-.85f*fright):0;s.panic=out?fright*mn(1,.23f+crowd)*(talk?1.f:.32f):0;
+ // Keep panic effects on wildlife independent of vocal playback.
+ const bool talk=npcVoices&&opt("--voices");s.murmur=npcVoices&&out?crowd*(1-.85f*fright):0;s.panic=npcVoices&&out?fright*mn(1,.23f+crowd)*(talk?1.f:.32f):0;
  s.birds*=1-.97f*fright;s.gulls*=1-.86f*fright;
- if(talk||out)outcry(cam,still,roofed);else for(auto& c:s.calls)c.gain=0;
+ if(npcVoices&&(talk||out))outcry(cam,still,roofed);else for(auto& c:s.calls)c.gain=0;
  if(still){s.murmur=s.panic=s.birds=s.gulls=0;for(auto& a:s.cars)a.gain=0;for(auto& a:s.trains)a.gain=0;for(auto& a:s.jets)a.gain=0;}
  // Feet: the player's by distance walked, everybody else's by their stride.
  auto say=[&](int kind,V p,float gain,float tone){if(s.tapN>=12)return;const V to=p-e;const float d=mx(.4f,len(to));s.taps[s.tapN++]={kind,gain/(1+d*.22f+d*d*.004f),clamp(dot(to,cam.right)/d,-1,1)*clamp(d*.3f,0,1),tone};};

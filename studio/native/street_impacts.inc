@@ -106,9 +106,11 @@ static void contact(Signal s){
   if(mapMode&&!pane&&!yielding&&normal>5){
    float crush=clamp((normal-5)*.085f,0,1);
    Sound material=post||vehicle?CrushMetal:m==3?CrushBrick:CrushConcrete;
-   play(material,s.p,1.42f*strength*crush,0,.96f+.09f*(tune-1),true);
+   // Let the material lead at speed. Leave a separate chassis hit for the suspension.
+   float weight=material==CrushBrick?1.61f:material==CrushMetal?1.25f:1.18f;
+   play(material,s.p,weight*strength*crush,0,1.06f-.17f*crush+.09f*(tune-1),true);
    punch*=1-.61f*crush;
-   strength*=1-.46f*crush;
+   strength*=1-.61f*crush;
   }
   play(Fender,s.p,(.24f+1.13f*strength)*(1-.84f*strength)*(pane?.35f:1.f),0,tune,true);
   if(normal>2.24f)play(Chassis,s.p,(post||yielding?.91f:1.32f)*punch,.003f,tune,true);

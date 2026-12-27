@@ -57,7 +57,7 @@ struct Jet {
    float gedge=gOf(1240+air*2100+430*side),ggear=gOf(300+350*air),gfire=gOf(72+73*load);
    note+=(pitch-note)*.02f;float hz=note*t.shaft*(.22f+.78f*p),bpf=mn(hz*t.blades,9000);
    float gr=gOf(t.roarHz*(.55f+.6f*p)),gc=gOf(170+190*p),gl=gOf(700+1500*air),gv=gOf(2600),gb=gOf(bpf);
-   float open=1-in,gs=gOf(17000*open*open+1500),gf=gOf(38+11*in);
+   float open=1-in,gs=gOf(15700*open*open+2300),gf=gOf(38+11*in);
    float fan=t.fan*p*(.23f+.58f*open)*(1-.52f*aspect);
    float buzz=t.buzz*clamp((p-.48f)*2,0,1)*(1-.45f*in);
    float spread=type==5?0:clamp(.003f+.049f*beating,.0005f,.006f);
@@ -103,13 +103,13 @@ struct Jet {
     float L=mid+windL+roar*x1+buzz*(s1+.35f*s2)+fan*am*(f1+.3f*f2)+skin*layerL.lp;
     float R=mid+windR+roar*x2+buzz*(s2+.35f*s1)+fan*am*(f2+.3f*f1)+skin*layerR.lp;
     shellL.run(L,gs,1.3f);shellR.run(R,gs,1.3f);
-    float hL=shellL.lp+.22f*in*(L-shellL.lp),hR=shellR.lp+.22f*in*(R-shellR.lp);
+    float hL=shellL.lp+.29f*in*(L-shellL.lp),hR=shellR.lp+.29f*in*(R-shellR.lp);
     floorL.run(hL,gf,1.41f);floorR.run(hR,gf,1.41f);
     l[i]+=lvl*(floorL.hp+duct*(vent.bp+.5f*vent.hp));r[i]+=lvl*(floorR.hp+duct*(ventR.bp+.5f*ventR.hp)); // air from the vents comes from inside
    }}}
 };
 struct Blast {
- V origin;Svf airA;Turn sub;
+ V origin;Svf airA;Turn sub;float scatterL,scatterR;
  int t,wait,clip;float power,rate,left,right,loud;bool blocked;
  void start(V pos,float d,float strength,bool wall){
   *this={};origin=pos;blocked=wall;wait=int(SR*d/343);power=strength;
@@ -125,6 +125,13 @@ struct Blast {
   float gain=(blocked?.78f:1.46f)*power/(1+.006f*d);
   if(!t){left=a;right=b;loud=gain;}
   const float ga=gOf(blocked?970:mx(520,18500/(1+d/65)));
+  // As the wave travels, the high crack falls away faster than the low report.
+  // Read two late arrivals from the same bank, without allocating delay buffers.
+  float range=clamp(d/280,0,1);
+  float spread=(blocked?.048f:.105f)*(.6f+.4f*power);
+  float lagL=(.074f+.095f*range+.018f*pan)*SR;
+  float lagR=(.112f+.145f*range-.018f*pan)*SR;
+  float tone=blocked?.084f:.32f-.21f*range;
   // One pressure front with a short, size-dependent bass component.
   for(int i=wait;i<count;i++,t++){
    float u=t/SR;
@@ -132,11 +139,14 @@ struct Blast {
    float body=0;
    if(u<.68f){
     float tail=1-u/.68f;
-    body=.29f*mn(1,u*160)*tail*tail*tail*sine.at(sub.step(58-21*power+43*tail*tail*tail));
+    body=.22f*mn(1,u*160)*tail*tail*tail*sine.at(sub.step(58-21*power+43*tail*tail*tail));
    }
-   airA.run(BedAudio::read(clip,t*rate)+body*.64f,ga,1.41f);
+   float direct=BedAudio::read(clip,t*rate);
+   airA.run(direct+body*.64f,ga,1.41f);
+   scatterL+=tone*((t>lagL?BedAudio::read(clip,(t-lagL)*rate):0)-scatterL);
+   scatterR+=tone*((t>lagR?BedAudio::read(clip,(t-lagR)*rate):0)-scatterR);
    left+=(a-left)*.003f;right+=(b-right)*.003f;loud+=(gain-loud)*.002f;
-   l[i]+=loud*left*airA.lp;r[i]+=loud*right*airA.lp;
+   l[i]+=loud*left*(airA.lp+spread*scatterL);r[i]+=loud*right*(airA.lp+spread*scatterR);
   }
   wait=0;return true;}
 };

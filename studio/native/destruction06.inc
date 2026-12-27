@@ -385,7 +385,7 @@ struct Channel {
   float a=amp*__builtin_sqrtf(.5f-.424f*pan),b=amp*__builtin_sqrtf(.5f+.424f*pan);
   if(index==0){left=a;right=b;}
   float dl=(a-left)/(N-wait),dr=(b-right)/(N-wait);
-  float smooth=1.f/(1.19f+.029f*distance+1.22f*back+(blocked?6.f:0));
+  float smooth=.95f/(1.f+.011f*distance+.48f*back+(blocked?4.3f:0));
   float step=ratio*clamp(1-dot(motion,v)/(distance*343.f),.71f,1.29f);
   for(int j=wait;j<N;j++){
    int i=int(index);
@@ -555,9 +555,10 @@ static void accent(Kind kind,const Signal& s){
    }
    break;}
   case GunShot:starts+=play(Shot,s.p,1.05f*strength,0,.97f+.06f*roll(),true);break;
-  case RocketFire:starts+=play(Motor,s.p,1.5f*strength,0,.96f+.08f*roll(),true);starts+=play(Thump,s.p,.5f,.004f,1.2f,true);break;
+  case RocketFire:starts+=play(Motor,s.p,(mapMode?1.65f:1.5f)*strength,0,.96f+.08f*roll(),true);starts+=play(Thump,s.p,mapMode?.31f*strength:.5f,.004f,1.2f,true);break;
   case FlakShot:starts+=play(Shot,s.p,1.25f*strength,0,.58f+.04f*roll(),true);starts+=play(Thump,s.p,.62f*strength,.002f,1.5f,true);break;
-  case MissileRun:starts+=play(Motor,s.p,.42f*strength,0,.62f+.05f*roll(),true);break;
+  case MissileRun:if(mapMode)break; // Scene tracks continuous exhaust.
+   starts+=play(Motor,s.p,.42f*strength,0,.62f+.05f*roll(),true);break;
   case ChargeSet:starts+=play(Tone,s.p,.5f*strength,0,1);break;
   case TrainHorn:starts+=play(Horn,s.p,1.03f*strength,0,mapMode?.97f:2.02f,true);starts+=play(Horn,s.p,.94f*strength,.39f,mapMode?.81f:1.6f,true);break;
   case ShipAlarm:starts+=play(s.material?LongHorn:Horn,s.p,1.3f*strength,0,1,true);break;
@@ -573,7 +574,8 @@ static void accent(Kind kind,const Signal& s){
    emit(Thump,.53f,.007f,.86f,0,true);
    emit(Shards,.53f,.026f,1.22f,-1.53f);emit(Flurry,.55f,.068f,1.07f,2.4f);break;
   case CarCrash:
-   emit(Chassis,.91f,0,1.02f,0,true);emit(Pleat,.71f,.006f,1.14f);
+   if(mapMode)emit(CrushMetal,.96f,0,.94f,0,true);
+   emit(Chassis,mapMode?.52f:.91f,0,1.02f,0,true);emit(Pleat,.71f,.006f,1.14f);
    emit(Pane,.32f,.021f,1,-2);emit(Grind,.34f,.11f,.95f,2);break;
   case PlaneCrash:{
    // Ground contact stays at the impact. Panels and the grinding fuselage
@@ -582,8 +584,11 @@ static void accent(Kind kind,const Signal& s){
    V track=s.v;if(!air)track.y=0;
    V trail=track*mn(.29f,34.f/mx(1,len(track)));
    float severe=clamp((strength-.32f)*1.8f,0,1);
-   emit(Shock,.91f+.61f*severe,0,.87f,0,true);
-   emit(AirframeFold,1.19f,.009f,1.06f,1.2f,true,trail*.31f);
+   if(mapMode){
+    emit(CrushMetal,.87f+.32f*severe,.013f,.72f,1.4f,true,trail*.37f);
+    emit(Shock,.47f+.29f*severe,0,.91f,0,true);
+   }else emit(Shock,.91f+.61f*severe,0,.87f,0,true);
+   emit(AirframeFold,mapMode?.62f:1.19f,.009f,1.06f,1.2f,true,trail*.31f);
    if(!air)emit(soil?Earth:Slab,soil?.96f:.88f,.017f,soil?.73f:1.12f,-2);
    emit(Rip,.76f,.039f,1.17f,2.3f,false,trail);
    emit(Strain,.46f+.42f*severe,.098f,.94f,-3,false,trail*.51f);

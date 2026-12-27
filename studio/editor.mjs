@@ -382,6 +382,10 @@ let maker,mover
 click('maps',()=>{
  maker=mapMaker(modal('Map maker'),{api,status,first:maker?.map,openMaster:async name=>{$('modal').close();if(await mayLeave()){open(openMaster(name));mode=6;detail()}},openVehicle:async id=>{$('modal').close();if(await mayLeave())open(await api('load',{type:'fleet',id}))}})
 })
+click('sounds',async()=>{
+ const {soundPanel}=await import('./sound-panel.mjs')
+ soundPanel(modal('Sound review'),initial.smoke)
+})
 click('faces',async()=>{
  const root=modal('NPC faces')
  try{await facePanel(root,{api})}catch(e){root.textContent=e.message}
@@ -645,7 +649,12 @@ async function moveSmoke(){
  const s=$('mvSeconds');s.value=1.5;s.onchange();mover.at(.62);$('mvAdd').click();need(mover.move.keys.length===9,'a pose was not added');$('mvCopy').click();await mover.save();need(mover.list().some(m=>m.name==='Shove copy'&&m.keys.length===9),'the copy was not saved: '+$('status').textContent);$('mvDrop').click();await until(()=>!mover.list().some(m=>m.name==='Shove copy'),'the copy was not removed')
  $('mvPlay').click();await sleep(300);$('mvPlay').click();$('modal').close();await until(()=>!$('modal').classList.contains('moving'),'closing')
 }
-if(initial.smoke&&initial.facesOnly){
+if(initial.smoke&&initial.soundsOnly){
+ const {checkSounds}=await import('./tests/sound-panel.mjs')
+ await checkSounds({capture,sleep})
+ await api('complete',{sounds:true,results})
+}
+else if(initial.smoke&&initial.facesOnly){
  const {checkFacePanel}=await import('./tests/face-panel.mjs')
  await checkFacePanel({capture,sleep})
  await api('complete',{faces:true,results})

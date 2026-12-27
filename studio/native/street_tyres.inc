@@ -2,7 +2,7 @@
 // impact variation or the existing city engine and environmental mix.
 static int tyreBlocks;
 struct StreetDrive {
- BedAudio::Engine revs;BedAudio::Loop tyres,skid;
+ BedAudio::Engine revs;BedAudio::Loop tyres,skid,treadDetail;
  float rollingRate;
  struct Casing {
   float low,band;
@@ -111,9 +111,10 @@ struct StreetDrive {
    if(mapMode){
     int bank=state.diesel?BedAudio::TruckLow:state.sport||state.bike?BedAudio::Sport:BedAudio::Idle;
     float rev=clamp((hz-26)/(state.diesel?114.f:state.sport?217.f:state.bike?137.f:167.f),0,1);
-    float motor=revs.next(bank,rev,pedal)*(.155f+.16f*pedal+.066f*rev);
-    engine=(.18f*strokes(hz,mono,pedal,mx(0,coast-pedal),weight,state)+motor)*shift*live;
-    engine+=tyres.next(BedAudio::Tyres,approach(rollingRate,.57f+.73f*tyre,.00039f))*.145f*tyre;
+    float motor=revs.next(bank,rev,pedal)*(.18f+.18f*pedal+.078f*rev);
+    engine=(.12f*strokes(hz,mono,pedal,mx(0,coast-pedal),weight,state)+motor)*shift*live;
+    engine+=tyres.next(BedAudio::Tyres,approach(rollingRate,.57f+.73f*tyre,.00039f))*.115f*tyre;
+    engine+=treadDetail.next(BedAudio::TreadDetail,.69f+.56f*tyre)*.127f*tyre;
    }else{
    float order=fire.step(hz),pulse=crank.step(hz*.5f);
    float rasp=manifold.step(hz*2.f)+.47f*high.step(hz*3.f);
@@ -179,8 +180,8 @@ struct StreetDrive {
    // Body-conducted vibration remains in the cabin as the glass cuts hiss.
    float cabin=approach(inside,state.inside?1.f:0.f,.00043f);
    float floor=deck.ring((left+right)*.5f,.0118f,.63f);
-   l[i]+=master*(left+cabin*(.72f*approach(cabL,left,.1f)-.83f*left+.23f*floor));
-   r[i]+=master*(right+cabin*(.72f*approach(cabR,right,.1f)-.83f*right+.23f*floor));
+   l[i]+=master*(left+cabin*(.62f*approach(cabL,left,.22f)-.71f*left+.19f*floor));
+   r[i]+=master*(right+cabin*(.62f*approach(cabR,right,.22f)-.71f*right+.19f*floor));
   }
  }
 };

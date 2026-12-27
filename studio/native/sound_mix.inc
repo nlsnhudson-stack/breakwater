@@ -14,13 +14,27 @@ static void mix(int16_t* target){
  hall.add(l,r,l,r,clamp(scene.size,.12f,1),mx(.12f,scene.decay),.43f+.18f*scene.muffle,scene.wet,N);
  cabinWind.fill(l,r);
  // What goes on outside, behind whatever stands in between.
- for(int k=0;k<3;k++)callers[k].fill(scene.calls[k],x,y,m,q);echo.fill(x,y,scene.wet);
+ if(npcVoices){
+  for(int k=0;k<3;k++)callers[k].fill(scene.calls[k],x,y,m,q);
+  echo.fill(x,y,scene.wet);
+ }
  for(int k=0;k<8;k++)cars[k].fill(scene.cars[k],x,y);for(int k=0;k<2;k++)trains[k].fill(scene.trains[k],x,y);
  for(int k=1;k<4;k++)jets[k].fill(scene.jets[k],x,y);
  const float indoors=clamp(scene.muffle,0,1);
  for(int k=0;k<4;k++){const bool gull=scene.gulls>scene.birds?k<3:k==3&&scene.gulls>.1f;singers[k].fill(x,y,.006f*(gull?scene.gulls:scene.birds),gull,scene.night>.5f,(gull?scene.gulls:scene.birds)*(scene.night>.5f?.2f:1)*(1-scene.rain*.8f));}
  air.fill(x,y,scene);
- for(int at=0;at<N;at+=32){hush(muffle,indoors,.03f);const float g=gOf(17000*(1-muffle)*(1-muffle)+620),v=1-.55f*muffle;for(int i=at;i<at+32;i++){muffL.run(x[i],g,1.41f);muffR.run(y[i],g,1.41f);m[i]+=v*muffL.lp;q[i]+=v*muffR.lp;}}
+ // Blend towards the transmitted sound as the enclosure closes.
+ // Keep filter history warm so stepping into a car never clicks.
+ for(int at=0;at<N;at+=32){
+  hush(muffle,indoors,.03f);
+  float open=1-muffle,g=gOf(1300+15600*open*open);
+  float dry=open*open,through=1-.51f*muffle-dry;
+  for(int i=at;i<at+32;i++){
+   muffL.run(x[i],g,1.41f);muffR.run(y[i],g,1.41f);
+   m[i]+=dry*x[i]+through*muffL.lp;
+   q[i]+=dry*y[i]+through*muffR.lp;
+  }
+ }
  air.interior(m,q,scene);
  // What the player is in.
  jets[0].fill(scene.jets[0],m,q);
@@ -35,7 +49,7 @@ static void mix(int16_t* target){
   const float e=mx(ab(l[i]),ab(r[i]));// Keep the release smooth between individual fragments.
   duck+=(e-duck)*(e>duck?.013f:.000071f);
   const float k=1/(1+2.35f*clamp(duck-.062f,0,.78f));hush(level,scene.volume,.0006f);
-  l[i]=level*(l[i]+k*m[i]);r[i]=level*(r[i]+k*q[i]);
+  l[i]=level*eqL.process(l[i]+k*m[i]);r[i]=level*eqR.process(r[i]+k*q[i]);
  }
  for(int at=0;at<N;at+=16)limiter.chunk(l+at,r+at);
  for(int i=0;i<N;i++){target[2*i]=int16_t(32000*clamp(l[i],-1,1));target[2*i+1]=int16_t(32000*clamp(r[i],-1,1));}
