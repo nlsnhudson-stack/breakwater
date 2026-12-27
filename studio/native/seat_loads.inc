@@ -58,7 +58,7 @@ static void tumbleInside(State& a,int slot,V felt,float dt){
  auto& f=a.fittings[slot];auto& b=f.body;const auto& c=cabin[a.model];const V e=seatHalf(a,f);V pull=airPull(a,b.p)*.8f;b.v+=(pull-felt)*dt;if(len(pull)>3)b.quiet=0;
  if(b.quiet>50&&len(felt-b.cutPoint)<2.5f&&!(a.tears&&emptySkinOf(a,{b.p.x,c.floor,b.p.z}))){b.v=b.omega={};return;}
  b.v=b.v/(1+dt*.12f);b.omega=b.omega/(1+dt*.7f);tumble(b.yaw,b.pitch,b.bank,b.omega,dt);b.p+=b.v*dt;const auto q=b.orient();
- const bool jumbo=a.model==7;float from,end;reachOf(a,pieceNow,from,end);float low=c.floor,high=c.floor+c.ceiling;if(jumbo){if(b.p.y>.29f&&b.pivot.y>.3f){low=.4f;high=2.98f;}else high=.18f;}
+ const bool jumbo=a.model==7;float from,end;reachOf(a,pieceNow,from,end);float low=c.floor,high=c.floor+c.ceiling;if(jumbo){if(b.p.y>.29f*grown&&b.pivot.y>.3f){low=upDeck;high=topDeck;}else high=.18f*grown;}
  const float inertia=1/(.36f*(e.x*e.x+e.y*e.y+e.z*e.z));int touched=0;V fix={};
  auto meet=[&](V arm,V n,float deep){if(deep<=0)return;++touched;if(deep>dot(fix,n))fix+=n*mn(.05f,deep-dot(fix,n));const V u=b.v+cross(b.omega,arm);const float in=-dot(u,n);if(in<=0)return;const V r=cross(arm,n);const float j=in*(in>2?1.22f:1.f)/(1+dot(r,r)*inertia);b.v+=n*j;b.omega+=r*(j*inertia);
   V s=b.v+cross(b.omega,arm);s-=n*dot(s,n);const float l=len(s);if(l<1e-4f)return;const V t=s/l,w=cross(arm,t);const float g=mn(l/(1+dot(w,w)*inertia),.55f*j);b.v-=t*g;b.omega-=w*(g*inertia);if(in>3.5f)Audio::cue(Audio::Bend,a.p+a.orient().rotate(b.p),clamp(in*.03f,.08f,.4f));};

@@ -61,6 +61,9 @@ static void ballsOf(const F::Look& look,V hips,const Spin* q,V* c,float* r){
  prepare();const Build& b=build_[look.woman>.5f];const float k=look.tall,girth=mn(1.35f,look.girth);V at[limbs];at[0]=hips+turned(q[0],b.com[0])*k;for(auto& j:b.joint)at[j.b]=at[j.a]+(turned(q[j.a],j.pa)-turned(q[j.b],j.pb))*k;
  for(int i=0;i<ballN;i++){auto& a=b.ball[i];r[i]=a.r*k*(a.part<2?girth:1+(girth-1)*.5f);c[i]=at[a.part]+turned(q[a.part],{a.p.x*k,a.p.y*k,a.p.z*k*(a.part<2?girth:1.f)});}
 }
+static void ballsNow(const Doll& d,V* c,float* r){
+ const Build& b=build_[d.woman];const float k=d.tall;for(int i=0;i<ballN;i++){auto& a=b.ball[i];const float fat=a.part<2?d.girth:1+(d.girth-1)*.5f;r[i]=a.r*k*fat;c[i]=d.p[a.part]+turned(d.q[a.part],{a.p.x*k,a.p.y*k,a.p.z*k*(a.part<2?d.girth:1.f)});}
+}
 static bool alive(int i){return i>0&&i<=most&&doll[i-1].used;}
 static void drop(int i){if(alive(i))doll[i-1].used=false;}
 // A loose body in the pose it was last seen in. Zero if there is no room for one more.

@@ -102,7 +102,7 @@ static bool aim(const State& a,V eye,V d,Mark& out,float& best){
  // A hole in the divider reaches the neighbouring cabin first. Trace
  // the other deck as well before allowing a shot out into city.
  if(a.model==7&&!stair07(eye)){
-  auto other=cabin[7];if(c.floor<0)other.floor=.4f;
+  auto other=cabin[7];if(c.floor<0)other.floor=upDeck;
   shell({lo.x,other.floor,lo.z},{hi.x,other.floor+other.ceiling,hi.z});
  }
  // Through a breach or from the roof, aim at the actual surviving probes.
@@ -137,7 +137,7 @@ static Tear opening(const State& a,const Mark& m){
   }
  }else if(m.face<4){
   float edge=normal(m.face).y*r;
-  if(a.model==7&&m.p.y>-.04f&&m.p.y<.6f)edge=m.face==2?.12f:.4f;
+  if(a.model==7&&m.p.y>-.04f&&m.p.y<.6f*grown)edge=m.face==2?.12f*grown:upDeck;
   h.x=mn(size,c.half);h.y=.5f*ab(edge-p.y)+.28f;p.y=.5f*(p.y+edge);
  }else{
   if(m.p.z<cabin[a.model].z0-.2f)return {p,{mn(c.half,size),mn(size,.8f),mn(size,.7f)}}; // a panel or a bulkhead, not the whole nose

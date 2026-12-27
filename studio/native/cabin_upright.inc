@@ -15,7 +15,7 @@ struct Shell {
    a={-c.x/out,-c.y/out,0};V p={-a.x*reach,-a.y*reach,c.z};
    {auto& m=currentAir();auto& e=doorway[m.model];if(inDoorway(m,p,.12f)&&p.y>e.sill-.15f&&p.y<e.sill+e.height+.25f)return;}
    // The strip between the floor and a hole somebody fits through is stepped over.
-   if(currentAir().tears&&ab(p.x)>.4f*reach){const float deck=currentAir().model==7&&p.y>.2f?.4f:cabin[currentAir().model].floor,x=p.x<0?-reach:reach;if(p.y<deck+.6f){int open=0;for(int k=0;k<4;k++)open+=emptySkin({x,deck+.4f+.35f*k,p.z});if(open==4)return;}}
+   if(currentAir().tears&&ab(p.x)>.4f*reach){const float deck=currentAir().model==7&&p.y>.2f?upDeck:cabin[currentAir().model].floor,x=p.x<0?-reach:reach;if(p.y<deck+.6f){int open=0;for(int k=0;k<4;k++)open+=emptySkin({x,deck+.4f+.35f*k,p.z});if(open==4)return;}}
    if(!(currentAir().tears&&emptySkin(p)&&emptySkin(p+V{0,0,.14f})&&emptySkin(p-V{0,0,.14f})))f(a,d);
   }
  }
@@ -40,15 +40,15 @@ static void moveTilted(int who,V wish,float dt){
  auto& a=currentAir();auto& s=a.walkers[who];auto& c=cabin[a.model];auto q=a.orient();
  auto& front=fore[a.model];const bool ahead=inFore(a.model,s.local);
  static Shell w;float lo,hi;reachOf(a,pieceNow,lo,hi);w.n=0;w.z0=w.round=lo;w.end=hi;w.reach=c.half;
- bool jumbo=a.model==7;float h=c.half,top=jumbo?2.98f:c.floor+c.ceiling;
+ bool jumbo=a.model==7;float h=c.half,top=jumbo?topDeck:c.floor+c.ceiling;
  w.add({-h,c.floor-.4f,w.z0},{h,c.floor,w.end},1);w.add({-h,top,w.z0},{h,top+.4f,w.end},1);
  if(pieceNow){} // open where it tore
  else if(front.n)for(int i=0;i<front.n;i++){auto& b=front.box[i];if(b.lo.z<s.local.z+3.2f&&b.hi.z>s.local.z-3.2f&&b.lo.z<w.end)w.add(b.lo,b.hi,1);}
  else w.add({-h,-h,w.z0-.4f},{h,h,w.z0},1);
  if(!a.snapped||w.end<(!pieceNow?a.seam:pieceNow==aftBay?a.piece[aftBay].hi:1e9f))w.add({-h,-h,w.end},{h,h,w.end+.4f},1);
  if(jumbo){
-  w.add({-h,.18f,w.z0+(front.n&&!pieceNow?2.f:0.f)},{h,.4f,mn(10.f,w.end)},1);w.add({.67f,.18f,mx(10.f,w.z0)},{h,.4f,mn(15.f,w.end)},1);w.add({-h,.18f,mx(15.f,w.z0)},{h,.4f,w.end},1);
-  for(int i=0;i<14;i++)w.add({-h,-2.4f+.2f*i,mx(w.z0,10+.357f*i)},{.67f,-2.2f+.2f*i,mn(w.end,10.36f+.357f*i)});
+  const float under=.18f*grown;w.add({-h,under,w.z0+(front.n&&!pieceNow?2.f*grown:0.f)},{h,upDeck,mn(stairsFrom,w.end)},1);w.add({stairsSide,under,mx(stairsFrom,w.z0)},{h,upDeck,mn(stairsTo,w.end)},1);w.add({-h,under,mx(stairsTo,w.z0)},{h,upDeck,w.end},1);
+  for(int i=0;i<14;i++)w.add({-h,lowDeck+.2f*grown*i,mx(w.z0,stairsFrom+.357f*grown*i)},{stairsSide,lowDeck+.2f*grown*(i+1),mn(w.end,stairsFrom+(.36f+.357f*i)*grown)});
  }
  for(U j=0;j<chairs[a.model].n;j++){V p=centreOfSeat[a.model][j],e=extentOfSeat[a.model][j];if(ab(p.z-s.local.z)>e.z+2.6f||ab(p.y-s.local.y)>4.f||!CabinKit06::mounted(a,j))continue;
   // Seat bases are solid. Backs give way, or nobody could lean along a tilted aisle.

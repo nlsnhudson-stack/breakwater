@@ -7,7 +7,7 @@
 namespace Crowd {
 namespace F=Figures;
 enum Pose:B {Stand,Sit,Type,Serve,Wait,Browse,Lounge,Toil,Sweep,Chat,Fish,Drive,Train,Swing,Kneel,Look,Clip,Guard,Phone,Cook,Dance,Play,Film,Hold,Spray,Point,poses};
-enum State:B {Stroll,AtPost,Going,Startled,Flee,Cower,Gaze,Fall,Down,Rise,Surrender,Attend,Leave,Board,states};
+enum State:B {Stroll,AtPost,Going,Startled,Flee,Cower,Gaze,Fall,Down,Rise,Surrender,Attend,Leave,Board,Crawl,states};
 // look: which of the 2048 people in their line of work, plus one, if Studio chose them.
 struct Place {V p;U key;B dir,pose,wear,chance;bool room;unsigned short look;};
 struct Soul {
@@ -21,6 +21,11 @@ struct Soul {
  B dead;
  // The way round (paths.inc): the route they hold and the corner of it they make for, whether they have asked, and for what.
  short trail;B corner,ask,astray;U askedAt,barredFrom;V aim_;
+ // Turned back lately, and how often; and a step aside that is still being taken.
+ B flips;U flipAt;V slip;
+ // Hurt: which arms and legs are no use to them, how fast they bleed (4 is past stopping), how
+ // much they have lost, and how the arm that hangs is swinging (wounds.inc). Lame: not up to standing.
+ B armOff,legOff,bleed,lame;float lost,armA[2][2],armV[2][2],paceWas;
 };
 }
 namespace Emergency {static void work(Crowd::Soul& s);static bool inside(V p);static V middle(V p);static void step();static void spray();static void draw();static void reset();static void blast(V p,float r);static bool following(const Crowd::Soul& s);static bool holding(const Crowd::Soul& s);}
@@ -39,7 +44,7 @@ static V level(V a){a.y=0;return norm(a);}
 static float yawOf(V f){return atan2f(-f.z,f.x);}
 static V aim(float yaw){return {cosf(yaw),0,-sinf(yaw)};}
 static void clearPaths();
-static void clearAll(){count=0;Aboard::clear();Dolls::clearAll();goneN=0;memset(gone,0,sizeof gone);memset(incidents,0,sizeof incidents);fresh=simTick+40;Emergency::reset();Fares::reset();clearPaths();}
+static void clearAll(){count=0;Stain::clear();Aboard::clear();Dolls::clearAll();goneN=0;memset(gone,0,sizeof gone);memset(incidents,0,sizeof incidents);fresh=simTick+40;Emergency::reset();Fares::reset();clearPaths();}
 // ---- Where they belong --------------------------------------------------------
 static void survey(){
  if(places)return;int n=0;const U few=World::postCount;
@@ -65,6 +70,7 @@ template<class Fn> static void near(V p,float r,Fn&& fn){
  if(p.x+r<corner.x||p.z+r<corner.z)return;
  for(int z=z0;z<=z1;z++)for(U i=x0<=x1?cellAt[z*cellsX+x0]:0,e=x0<=x1?cellAt[z*cellsX+x1+1]:0;i<e;i++)fn(int(i));
 }
+static int struck;
 static bool body(V p){return !overlap(p+V{0,1.04f,0},{.2f,.66f,.2f});}
 static float under(V p,float drop=1.2f){float y=mx(groundY(p+V{0,.5f,0},.5f+drop),Flight::wreckFloor(p+V{0,.5f,0},.5f+drop,.196f)),t;if(Phys::Mound::count&&Phys::Mound::top(p.x,p.z,t)&&t>y&&t<=p.y+.5f)y=t;return y;}
 // Is there a way on from here? Kerbs, steps and thresholds are nothing.
@@ -154,26 +160,31 @@ void alarm(V p,float r,int kind){
 // How anybody is standing, sitting or running at this moment.
 static F::Seen posture(const Soul& s){F::Seen q{};q.foot=s.p;q.f=s.f;q.up={0,1,0};q.look=s.look;q.stance=ab(Actors::clockTime-s.drawn)<.5f?s.now:F::stand(0,s.seed);return q;}
 static bool limp(const Soul& s){return s.doll&&Dolls::alive(s.doll);}
+static void bruise(F::Look& l,U seed,int n);
 static void throwDown(Soul& s,V v,float force){
  if(s.state==Down&&limp(s)&&!s.carried){Dolls::hit(s.doll,Dolls::doll[s.doll-1].p[F::Trunk],v*.8f,.9f);s.hurt=B(s.hurt||force>7.5f);return;}
  if(s.state==Down&&s.hurt&&force<6)return;if(s.state==AtPost&&s.post>=0&&seatPose(s.pose))s.p.y=mx(s.p.y,s.floor);
- s.state=Down;s.since=simTick;s.v=v;s.hurt=B(s.hurt||force>7.5f);s.until=simTick+60*(3+U(4*rnd(s.seed+simTick)));s.tilt=0;s.doll=0;s.loose=0;if(away(s.p)<78){s.doll=Dolls::start(posture(s),v,s.seed+simTick);s.loose=1;}if(!s.doll&&flat2(v)>.05f)s.f=-level(v);s.post=-1;++fallen;
+ s.state=Down;s.since=simTick;s.v=v;s.hurt=B(s.hurt||force>7.5f);s.until=simTick+60*(3+U(4*rnd(s.seed+simTick)));s.tilt=0;s.doll=0;s.loose=0;if(away(s.p)<78){s.doll=Dolls::start(posture(s),v,s.seed+simTick);s.loose=1;}if(!s.doll&&flat2(v)>.05f)s.f=-level(v);s.post=-1;++fallen;if(force>7.5f){bruise(s.look,s.seed+simTick,2+int(force>11));}
  puff({s.p+V{0,1,0},.08f,s.look.colour[F::Top],PuffVisualOnly|3u,v*.2f});
 }
+static bool steer(Soul& s,V want,float speed,const V* to=nullptr);static void footing(Soul& s);
+#include "wounds.inc"
 void blast(V p,float r){
  if(!mapMode)return;Emergency::blast(p,r);for(int i=0;i<count;i++){Soul& s=souls[i];V d=s.p+V{0,.9f,0}-p;const float l=len(d);if(l>r*1.7f+.8f)continue;const float k=clamp(1.25f-l/(r*1.7f+.8f),.15f,1);V out=norm(V{d.x,0,d.z}+V{.01f,0,0});const bool had=s.state==Down&&limp(s);if(!had)throwDown(s,out*(3+8*k)+V{0,2+4.5f*k,0},14*k);if(limp(s)&&!s.carried){if(!had)for(auto& q:Dolls::doll[s.doll-1].v)q=s.f*s.pace;Dolls::burst(s.doll,p,(3.4f+7.6f*k)*mn(1.4f,.75f+r*.09f),r*1.7f+.8f);s.hurt=B(s.hurt||k>.5f);s.since=simTick;}}
  alarm(p,70+r*13,Blast);
 }
+// Whoever is first in the way of it, and the part of them it meets.
 void shot(V from,V to){
- if(!mapMode)return;V d=to-from;const float l=len(d);if(l<.01f)return;d=d/l;
- for(int i=0;i<count;i++){Soul& s=souls[i];if(s.state==Down){if(limp(s)){auto& q=Dolls::doll[s.doll-1];for(int k=0;k<3;k++){const V c=q.p[k]-from;const float t=dot(c,d);if(t>.4f&&t<l+.3f&&len(c-d*t)<.17f){Dolls::hit(s.doll,from+d*t,d*1.6f);break;}}}continue;}const float h=s.look.tall*(s.state==Cower?.55f:1);const V c=s.p+V{0,.9f*h,0}-from;const float t=dot(c,d);if(t<.4f||t>l+.3f)continue;V m=c-d*t;if(ab(m.y)<.92f*h&&flat2(m)<.27f*.27f){throwDown(s,limp(s)?V{}:V{d.x,0,d.z}*2.4f+V{0,.5f,0},9);if(limp(s)){for(auto& q:Dolls::doll[s.doll-1].v)q=s.f*s.pace;Dolls::hit(s.doll,from+d*t,d*3.4f+V{0,.3f,0},.5f);}}}
+ if(!mapMode)return;V d=to-from;const float l=len(d);if(l<.01f)return;d=d/l;int who=-1;Met hit={-1,l+.3f,{}};
+ for(int i=0;i<count;i++){Soul& s=souls[i];if(s.part==99||spared(s.look))continue;const V c=s.p+V{0,.9f,0}-from;const float t=dot(c,d);if(t<-1||t>l+1.5f||dot(c-d*t,c-d*t)>1.7f*1.7f)continue;const Met m=meets(s,from,d,hit.t);if(m.limb>=0){hit=m;who=i;}}
+ if(who>=0)wounded(souls[who],hit,d);
  alarm(from,85,Shot);if(l>25)alarm(to,30,Shot);
 }
 void swing(V eye,V dir){if(mapMode)for(int i=0;i<count;i++){Soul& s=souls[i];V d=s.p-eye;d.y=0;if(s.state!=Down&&flat2(d)<2.3f*2.3f&&dot(level(d),level(dir))>.72f&&ab(s.p.y+1.6f-eye.y)<1.4f){throwDown(s,level(dir)*4.4f+V{0,1.6f,0},6);alarm(s.p,22,Shot);}}}
 // ---- Getting about ------------------------------------------------------------
 // Turn towards `want`, round whatever is in the way.
 // `to` is where they are bound, if anywhere: when the straight way fails they ask for another.
-static bool steer(Soul& s,V want,float speed,const V* to=nullptr){
+static bool steer(Soul& s,V want,float speed,const V* to){
  // In a crowd that is running all at once each looks a little less often, and
  // nobody runs further than they have looked.
  const bool due=U(simTick)>=s.nextLook;if(due&&!sharing&&looks<=0&&U(simTick)>s.nextLook+9){s.pace=0;return !s.stuck;}
@@ -185,8 +196,16 @@ static bool steer(Soul& s,V want,float speed,const V* to=nullptr){
   if(s.stuck&&to)Paths::strayed(s,*to,4);
  }
  if(s.stuck){s.pace=0;if((simTick+s.seed)%50==0)s.left=!s.left;return false;}
- speed=s.pace+clamp(speed-s.pace,-.16f,.075f); // nobody is at full tilt at once
- V dir=level(s.f+(s.go-s.f)*(speed>2?.25f:.14f));if(flat2(dir)<.5f)dir=s.go;s.f=dir;s.p+=s.go*(speed/60);s.pace=speed;s.stride+=F::stride(speed/60,speed,s.look.tall);return true;
+ if(s.legOff&&s.state!=Crawl)speed=mn(speed,.95f);speed=s.pace+clamp(speed-s.pace,-.16f,.075f); // nobody is at full tilt at once
+ V dir=level(s.f+(s.go-s.f)*(speed>2?.25f:.14f));if(flat2(dir)<.5f)dir=s.go;s.f=dir;s.p+=s.go*(speed/60);s.pace=speed;if(s.state!=Crawl)s.stride+=s.legOff?speed/60/(.92f*s.look.tall)*6.2831853f:F::stride(speed/60,speed,s.look.tall);return true;
+}
+// Nowhere to go for now: they stand about for a while, and then try somewhere else.
+static void linger(Soul& s,V look){s.state=Gaze;s.pace=0;s.stuck=false;s.trail=0;s.flips=0;s.pose=rnd(s.seed+simTick)<.5f?Phone:Look;carry(s);s.threat=look;s.fear=0;s.post=-1;s.since=simTick;s.until=simTick+60*(9+U(22*rnd(s.seed+simTick+3)));}
+static bool turnedAgain(Soul& s){s.flips=simTick-s.flipAt<60*14?s.flips+1:1;s.flipAt=simTick;return s.flips>2;}
+// Up out of a chair: to the side of it, or whichever way there is room.
+static void upFrom(Soul& s){
+ if(s.post<0||!seatPose(s.pose))return;const V f=level(s.f),r={-f.z,0,f.x};static const float side[][2]={{0,.55f},{0,-.55f},{.55f,0},{.45f,.5f},{.45f,-.5f},{-.65f,0},{-.5f,.55f},{-.5f,-.55f},{0,.85f},{0,-.85f},{.85f,0}};
+ for(auto& a:side){V p=s.p+f*a[0]+r*a[1];const float y=under(p,.8f);if(y<-900)continue;p.y=y;if(!body(p))continue;s.slip+=s.p-p;s.p=p;s.was=p;s.floor=y;break;}s.post=-1;s.pose=Stand;carry(s);
 }
 static void footing(Soul& s){
  if(U(simTick)>=s.nextFoot&&(sharing||looks>-30)){s.nextFoot=U(simTick)+(s.far?14:5);if(!sharing)--looks;s.floor=under(s.p,1.4f);}
@@ -205,9 +224,16 @@ static bool onward(Soul& s){
  for(float t=.8f;t<l;t+=.8f){V q=s.p+d*(t/l);q.y=under(q,.6f);if(q.y<-900||!body(q))return false;}
  s.route=r;s.back=bestBack;s.goal=a;s.state=Going;s.since=simTick;s.post=-1;return true;
 }
+static void linger(Soul& s,V look);
+// Those who work upstairs go back to what they were at: their own place, or any free one on the same floor.
+static bool toPost(Soul& s){
+ float best=16*16;int k=-1;if(sharing)return false;near(s.p,16,[&](int i){const V d=places[i].p-s.p;const float l=flat2(d);if(l>=best||ab(d.y)>1.2f)return;for(int j=0;j<count;j++)if((souls[j].post==i||souls[j].key==places[i].key)&&souls+j!=&s)return;best=l;k=i;});
+ if(k<0)return false;s.pose=Stand;carry(s);s.post=k;s.key=places[k].key;s.goal=places[k].p;s.goal.y=s.p.y;s.state=Going;s.since=simTick;s.speed=1.2f;s.barredFrom=0;return true;
+}
 static void toStreet(Soul& s){
  // The nearest footway to go back to, if there is one.
  float best=60*60;int bk=-1,bj=0;bool be=false;for(int k=0;k<StreetLife::towns;k++)for(int j=0;j<StreetLife::town[k].n;j++){auto& r=StreetLife::town[k].r[j];for(int e=0;e<2;e++){V a=e?r.b:r.a;const float l=flat2(a-s.p),t=flat2(a-s.threat);if(l<best&&t>18*18){best=l;bk=k;bj=j;be=e;}}}
+ if(!s.open&&(bk<0||s.p.y-(be?StreetLife::town[bk].r[bj].b.y:StreetLife::town[bk].r[bj].a.y)>1.9f)){if(s.flips>1||!toPost(s))linger(s,s.p+s.f*4.f);return;}
  s.pose=Stand;carry(s);if(bk<0){s.state=Leave;s.since=simTick;return;}s.route=StreetLife::town[bk].r[bj];s.back=be;s.goal=be?s.route.b:s.route.a;s.state=Going;s.since=simTick;s.post=-1;s.until=simTick+60*30;
 }
 static void brave(Soul& s){
@@ -235,7 +261,7 @@ static void attend(Soul& s){
   if(s.helped>=count||(s.helped>=0&&(souls[s.helped].state!=Down||souls[s.helped].dead>1)))s.helped=-1;
   if(s.helped<0&&(simTick+s.seed)%24==0){float best=45*45;for(int i=0;i<count;i++){auto& o=souls[i];if(o.state!=Down||o.dead>1||simTick-o.since<90)continue;bool other=false;for(int j=0;j<count;j++)other|=souls+j!=&s&&souls[j].state==Attend&&souls[j].helped==i;const float d=flat2(o.p-s.p);if(!other&&ab(o.p.y-s.p.y)<2.5f&&d<best){best=d;s.helped=i;}}s.since=simTick;}
   if(s.helped>=0){auto& o=souls[s.helped];V d=o.p-s.p;if(flat2(d)>1.0f){if(steer(s,Paths::along(s,o.p),s.speed,&o.p)||flat2(d)<3){s.since=simTick;s.pose=Stand;}if(flat2(d)<2.2f)goto tend;footing(s);return;}
-   tend:s.pace=0;s.f=level(s.f+(level(d)-s.f)*.2f);s.pose=Kneel;if(simTick-s.since>60*9){if(o.dead)o.dead=2;else{o.state=Rise;o.hurt=0;o.since=simTick;++healed;}s.helped=-1;s.pose=Stand;}footing(s);return;}
+   tend:s.pace=0;s.f=level(s.f+(level(d)-s.f)*.2f);s.pose=Kneel;if(simTick-s.since>60*9){if(o.dead)o.dead=2;else{o.state=Rise;o.hurt=0;o.lame=0;bandaged(o);o.since=simTick;++healed;}s.helped=-1;s.pose=Stand;}footing(s);return;}
  }
  V d=s.goal-s.p;d.y=0;const bool there=flat2(d)<1.4f*1.4f||(s.barredFrom&&!s.trail&&!s.ask);
  if(!there&&simTick-s.since<60*40){if(!steer(s,Paths::along(s,s.goal),s.speed,&s.goal)&&(simTick-s.since)>900&&!s.ask)s.goal=s.p;footing(s);return;}
@@ -272,7 +298,7 @@ static void hazards(){
  for(int i=0;i<1+int(split);i++){auto& u=i?guest:user;if(u.mode==2){V h=motorHalf();traffic(u.eye-V{0,1.12f,0},forward(u.yaw),mx(h.x,h.z),mn(h.x,h.z),u.v,true);if(ab(u.v)>17&&simTick%12==0)around(u.eye,11,[&](Soul& s){if(s.state==Stroll||s.state==AtPost){s.threat=u.eye;s.fear=mx(s.fear,.3f);if(s.alert<=simTick)s.alert=simTick+3;}});}}
  for(int k=0;k<Phys::live06.n;k++){auto& b=Phys::bodies[Phys::live06[k]];if(b.asleep||b.mass<6)continue;const float v=len(b.v);if(v<2.4f)continue;const float r=mx(b.ext.x,b.ext.z)+.3f;
   around(b.p,r+.3f,[&](Soul& s){if(s.state==Down&&limp(s)){Dolls::wake(s.doll);if(v*b.mass>400)s.hurt=1;return;}if(s.state==Down&&simTick-s.since<20)return;V d=Phys::mag(s.p+V{0,.9f,0}-b.p);if(d.x>b.ext.x+.26f||d.z>b.ext.z+.26f||d.y>b.ext.y+.85f)return;throwDown(s,V{b.v.x*.5f,mx(0,b.v.y*.1f),b.v.z*.5f}+level(s.p-b.p)*1.4f,v*mn(1.6f,.5f+b.mass*.01f));});}
- for(int i=0;i<2;i++){auto& a=i?Flight::second:Flight::plane;if(!a.exists)continue;const float v=len(a.v);if(v<28)continue;const float high=a.p.y-user.eye.y;
+ for(int i=0;i<2;i++){auto& a=i?Flight::second:Flight::plane;if(!a.exists)continue;const float v=len(a.v);if(a.crashed&&a.crashAge==25&&Flight::length(a.model)>18)for(int k=0;k<2;k++)alarm(a.p,125,Collapse);if(v<28)continue;const float high=a.p.y-user.eye.y;
   if((simTick+i*5)%10==0&&high<70)for(int k=0;k<count;k++){Soul& s=souls[k];V d=a.p-s.p;if(flat2(d)<75*75&&d.y<48&&d.y>-3&&(s.state==Stroll||s.state==AtPost)&&s.alert<=simTick){s.threat=a.p;s.fear=d.y<22?.75f:.34f;s.alert=simTick+2+U(14*rnd(s.seed+simTick));}}
   if(v>12)around(a.p,9,[&](Soul& s){if(s.state!=Down&&ab(s.p.y+.9f-a.p.y)<2.6f&&flat2(s.p-a.p)<5*5)throwDown(s,V{a.v.x*.3f,4,a.v.z*.3f},12);});}
 }
@@ -283,8 +309,12 @@ static void live(Soul& s){
  if(s.unit){if(s.state==Gaze||s.state==Going||s.state==Stroll||s.state==Cower){s.state=Attend;s.near=false;s.pose=Stand;carry(s);}}
  else if(!sharing&&s.open&&(simTick+s.seed)%45==0&&(s.state==Stroll||s.state==Gaze||s.state==Going||s.state==AtPost)&&Emergency::inside(s.p)){s.threat=Emergency::middle(s.p);s.fear=.2f;s.post=-1;s.pose=Stand;carry(s);s.state=Flee;s.since=simTick;s.until=simTick+60*7;s.speed=1.9f+.5f*rnd(s.seed);}
 const bool calm=s.state==Stroll||s.state==AtPost||s.state==Going||s.state==Leave||s.state==Gaze||s.state==Board;
- if(s.alert==simTick&&(calm||s.state==Surrender)){s.state=Startled;s.since=simTick;s.until=simTick+14+U(32*rnd(s.seed+simTick));s.pace=0;}
+ if(flat2(s.slip)>.0001f||ab(s.slip.y)>.01f)s.slip=s.slip*.90f;else s.slip={};
+ if(s.alert==simTick&&(calm||s.state==Surrender)){upFrom(s);s.state=Startled;s.since=simTick;s.until=simTick+14+U(32*rnd(s.seed+simTick));s.pace=0;}
  if(s.state<Fall&&(simTick+s.seed)%(s.far?240:80)==0&&s.post<0)s.open=outdoors(s.p);
+ if(s.bleed){bleeding(s);
+  // Nobody goes shopping with a hole in them: down on the ground, holding it, until somebody comes.
+  if(!s.unit&&(s.state==Stroll||s.state==Going||s.state==Gaze||s.state==Leave)){s.state=Cower;s.since=simTick;s.until=simTick+60*40;s.pace=0;s.pose=Stand;carry(s);}}
  switch(s.state){
  case AtPost:{
   if((simTick+s.seed)%(s.far?40:16)==0&&s.post>=0){auto& a=places[s.post];const bool sits=seatPose(a.pose);const float y=sits?groundY(a.p+V{0,.12f,0},.8f):under(s.p,.9f);if(y<-900||(!sits&&y<s.p.y-.4f)){s.post=-1;s.threat=s.p-s.f;s.fear=1;s.state=Fall;s.v={};s.goal=s.p;s.since=simTick;return;}}
@@ -294,10 +324,12 @@ const bool calm=s.state==Stroll||s.state==AtPost||s.state==Going||s.state==Leave
  case Stroll:{
   const V f=s.back?-s.route.f:s.route.f,r={-f.z,0,f.x},end=s.back?s.route.a:s.route.b,from=s.back?s.route.b:s.route.a;const float left=dot(end-s.p,f);
   if(s.pose!=Stand){s.pace=0;if(simTick>s.until){s.pose=Stand;carry(s);s.until=simTick+60*(14+U(60*rnd(s.seed+simTick)));}else return;}
-  if(left<.25f){if(!onward(s)){s.back=!s.back;}return;}
+  if(left<.25f){if(!onward(s)){s.back=!s.back;if(turnedAgain(s))linger(s,s.p+f*6.f);}return;}
   if(simTick>s.until&&!s.kin&&s.job!=F::Jogger){s.pose=rnd(s.seed+simTick)<.6f?Phone:Look;carry(s);s.until=simTick+60*(4+U(9*rnd(s.seed+simTick+1)));return;}
   if((simTick+s.seed)%(s.far?26:12)==0){float y;s.stuck=!way(s.p,f,.6f,y)||(Emergency::inside(s.p+f*1.5f)&&!Emergency::inside(s.p));}
-  if(s.stuck){s.back=!s.back;s.stuck=false;return;}
+  if(s.stuck){s.stuck=false;if(turnedAgain(s)){linger(s,s.p+f*6.f);return;}
+   // Something lies across the pavement: round it, if that is not far.
+   if(s.flips==1&&!Emergency::inside(s.p+f*1.5f)&&left>2.5f){s.goal=s.p+f*mn(left,9.f)+r*(-.3f-dot(s.p-from,r));s.state=Going;s.since=simTick;s.post=-1;s.barredFrom=0;s.askedAt=0;Paths::want(s,s.goal);return;}s.back=!s.back;return;}
   for(int i=0;i<1+int(split);i++){V d=eyeOf(i)-s.p;d.y=0;if((i?guest:user).mode==1&&flat2(d)<1.0f&&dot(d,f)>0){s.pace=0;s.p-=level(d)*.012f;s.f=level(s.f+f*.1f);return;}}
   // Everybody keeps to their left, so two streams pass.
   const float across=dot(s.p-from,r);V go=level(f+r*clamp(((s.kin==1?.32f:-.30f)-across)*.5f,-.25f,.25f));
@@ -305,6 +337,8 @@ const bool calm=s.state==Stroll||s.state==AtPost||s.state==Going||s.state==Leave
  case Going:{
   V d=s.goal-s.p;d.y=0;if(flat2(d)<.6f*.6f){if(s.post>=0){settle(s,places[s.post],s.post);return;}s.state=Stroll;s.stuck=false;return;}
   if((simTick+s.seed)%15==0&&simTick-s.since<60*20){V next=s.p+level(d)*3.f;const float road=under(next,.5f);if(road<s.p.y-.09f&&carsNear(s.p,next)){s.until=simTick+15;s.pace=0;s.aimed=simTick+16;}}
+  if(s.barredFrom&&!s.trail&&!s.ask){s.barredFrom=0;const bool again=turnedAgain(s);if(s.flips<2)s.flips=2;(void)again;const B n=s.flips;linger(s,s.goal);s.flips=n;return;}
+  if(s.ask&&!s.trail){s.pace=mx(0,s.pace-.09f);s.f=level(s.f+(level(d)-s.f)*.04f);footing(s);return;}
   if(s.aimed>simTick){s.pace=0;s.f=level(s.f+(level(d)-s.f)*.1f);return;}
   if(!steer(s,Paths::along(s,s.goal),s.speed,&s.goal)&&simTick-s.since>60*20&&!s.ask){s.state=Leave;s.since=simTick;}if(simTick-s.since>60*45)s.state=Leave;footing(s);return;}
  case Startled:{V d=level(s.threat-s.p);s.f=level(s.f+(d-s.f)*.18f);s.pace=0;if(simTick>=s.until)brave(s);return;}
@@ -323,6 +357,7 @@ const bool calm=s.state==Stroll||s.state==AtPost||s.state==Going||s.state==Leave
    else{
     const V q=Dolls::hipsOf(d);s.p={q.x,q.y-.13f*s.look.tall,q.z};if(d.knock>7.5f)s.hurt=1;
     if(!d.asleep||(simTick+s.seed)%16==0){const float y=groundY(q+V{0,.12f,0},1.f);if(y>-900)s.p.y=s.floor=y;if(d.asleep&&(y<-900||ab(y-(q.y-.13f*s.look.tall))>.45f)&&!d.wet)Dolls::wake(s.doll);}
+    if(!s.hurt&&s.lame&&simTick>s.until&&(d.asleep||d.age>1.6f)&&!d.wet){const V up=F::turned(d.q[F::Trunk],{0,1,0});V to=s.p-s.threat;to.y=0;s.prone=true;s.f=s.go=level(V{up.x,0,up.z}+V{.001f,0,0});if(dot(s.f,level(to))<-.6f)s.go=level(to);s.state=Crawl;s.since=simTick;s.loose=1;s.stuck=false;s.nextLook=0;s.speed=.5f;for(U i=0;i<F::limbs;i++){d.was[i]=d.p[i];d.wasQ[i]=d.q[i];}return;}
     if(!s.hurt&&simTick>s.until&&(d.asleep||(d.age>2&&d.quiet>4))&&!d.wet){
      const V up=F::turned(d.q[F::Trunk],{0,1,0}),face=F::turned(d.q[F::Trunk],{1,0,0});s.prone=face.y<0;V lay=V{up.x,0,up.z};if(flat2(lay)<.02f)lay=V{face.x,0,face.z}*(s.prone?1.f:-1.f);lay=level(lay);s.f=s.prone?lay:-lay;s.state=Rise;s.since=simTick;s.loose=1;s.v={};
      for(U i=0;i<F::limbs;i++){d.was[i]=d.p[i];d.wasQ[i]=d.q[i];}}
@@ -334,6 +369,7 @@ const bool calm=s.state==Stroll||s.state==AtPost||s.state==Going||s.state==Leave
   s.v.y-=9.81f/60;V q=s.p+s.v*(1.f/60);if(overlap(q+V{0,.62f,0},{.18f,.3f,.18f})){s.v.x*=-.2f;s.v.z*=-.2f;q.x=s.p.x;q.z=s.p.z;}const float y=groundY({q.x,s.p.y+.4f,q.z},.45f+mx(.05f,-s.v.y/60*2));if(y>-900&&q.y<=y){q.y=y;s.v.y=0;s.v.x*=.90f;s.v.z*=.90f;}s.p=q;s.pace=0;s.floor=q.y;if(!s.hurt&&simTick>s.until&&ab(s.v.y)<.3f){s.state=Rise;s.since=simTick;}return;}
  case Rise:{if(limp(s)){Dolls::keep(s.doll);Dolls::doll[s.doll-1].asleep=true;s.loose-=1/30.f;if(s.loose<=0){Dolls::drop(s.doll);s.doll=0;}}else s.doll=0;if(s.loose<.7f||!s.doll)s.tilt=mx(0,s.tilt-1/118.f);s.pace=0;footing(s);if(s.tilt<=0&&s.state==Rise){s.speed=2.1f;if(len(s.threat-s.p)<40&&s.fear>.2f){s.state=Flee;s.since=simTick;s.until=simTick+60*9;}else toStreet(s);}return;}
  case Surrender:{V d=level(eyeOf(0)-s.p);s.f=level(s.f+(d-s.f)*.15f);s.pace=0;if(simTick>s.until){s.threat=eyeOf(0);s.fear=.7f;s.state=Flee;s.since=simTick;s.until=simTick+60*9;s.speed=4;}return;}
+ case Crawl:crawling(s);return;
  case Attend:attend(s);return;
  case Board:Fares::board(s);return;
  case Leave:{V d=s.p-s.threat;d.y=0;V out=level(d+s.go*.5f);Paths::escape(s,out);if(!steer(s,out,mx(1.2f,mn(s.speed,1.6f)),&s.threat)&&!s.ask&&simTick-s.since>400){s.state=Cower;s.until=simTick+60;s.since=simTick;}else footing(s);return;}
@@ -349,7 +385,9 @@ static void elbows(){
 }
 static double spent,share[4];static float worst;
 static void stepAll();
-void step(){if(!mapMode)return;const double t=now();Aboard::step();Dolls::step();stepAll();const float ms=float(1000*(now()-t));spent+=ms;worst=mx(worst,ms);}
+// Drops on their way down, and what they land on.
+static void stains(){F::bloodless=!Stain::much();Stain::step([](V p,float drop){return groundY(p,drop);},[](V p){return overlap(p,{.02f,.02f,.02f});});}
+void step(){if(!mapMode)return;const double t=now();Aboard::step();Dolls::step();stepAll();stains();const float ms=float(1000*(now()-t));spent+=ms;worst=mx(worst,ms);}
 static void stepAll(){
  hashed=false;Emergency::step();Fares::step();double t=now(),u;auto lap=[&](int k){u=now();share[k]+=1000*(u-t);t=u;};if(simTick%8==0||simTick+1<fresh)manage();lap(0);if(!count)return;respond();hazards();lap(1);
  // A gun in the face.
@@ -441,10 +479,11 @@ static void grip(F::Stance& k,const F::Look& l,float pace){
 static void draw(){
  if(!placeN&&!count&&simTick<2)manage();const float t=Actors::clockTime,mixing=clamp(Phys::blend,0,1);
  for(int i=0;i<count;i++){
-  Soul& s=souls[i];if(s.part==99)continue;V p=s.was+(s.p-s.was)*mixing,d=p+V{0,.9f,0}-camera.eye;const float dist=dot(d,d);if(dist>150*150||!inView(d,1.6f,dist)||dist<.30f*.30f)continue;
+  Soul& s=souls[i];if(s.part==99)continue;V p=s.was+(s.p-s.was)*mixing+s.slip,d=p+V{0,.9f,0}-camera.eye;const float dist=dot(d,d);if(dist>150*150||!inView(d,1.6f,dist)||dist<.30f*.30f)continue;
   if(user.mode!=2&&s.state!=Down&&flat2(p-camera.eye)<.40f*.40f&&ab(p.y+1.6f-camera.eye.y)<.6f)continue;
   F::Stance k;F::Kit held=0;V up={0,1,0},f=s.f;U now=1+s.state*64u+s.pose;const float since=(simTick-s.since)/60.f;
-  if(s.state==Rise){k=rising(s,1-s.tilt,t,p,f,up);now=2;}
+  if(s.state==Crawl){k=crawlPose(s,t,p,f,up);now=3;}
+  else if(s.state==Rise){k=rising(s,1-s.tilt,t,p,f,up);now=2;}
   else if(s.state==Down&&limp(s)&&!s.carried){
    // Whatever the fall made of them. Only the face is theirs.
    const auto& d=Dolls::doll[s.doll-1];for(int j=0;j<2;j++){k.foot[j]=-.5f;k.curl[j]=.45f+.25f*((s.seed>>j)&1);k.palm[j]=-.2f;}
@@ -466,6 +505,7 @@ static void draw(){
    if(s.state==Stroll){const float g=t*.21f+s.seed%31,glance=sinf(g)+.45f*sinf(g*2.7f+1);k.yaw+=.45f*F::ramp(.5f,1.1f,ab(glance))*(glance<0?-1:1);k.gaze=.9f*F::ramp(.3f,.8f,ab(glance))*(glance<0?-1:1);}}
   else if(s.state==AtPost&&s.pose==Play){const float pace=2.4f,a=t*pace/.95f+s.seed%7;p+=V{cosf(a),0,-sinf(a)}*.95f;f={-sinf(a),0,-cosf(a)};k=F::walk(t*pace/s.look.tall*F::perMetre(pace/s.look.tall)+s.seed%5,pace/s.look.tall,1.25f,s.seed);if(s.seed&1)for(int j=0;j<2;j++)F::reach(k,j,{.05f,1.50f+.10f*sinf(t*5+j*3),.42f},1.0f,1.2f,.05f);F::feel(k,F::Laughing,t,s.seed);k.lids=0;now=1;}
   else{k=act(s,t,held);if(s.state==Gaze)F::stare(k,t,s.seed,len(s.p-s.threat),s.pose==Stand);}
+  if(s.armOff|s.legOff|s.bleed){if(s.pace>.1f&&s.state!=Crawl&&s.state!=Rise&&s.state!=Down)lamely(s,k);if(s.state!=Down&&s.state!=Crawl)F::feel(k,F::Hurt,t,s.seed,.8f);k.lids=mn(k.lids,.3f);}
   // A stranger who comes close gets a look, and sometimes a smile.
   if(user.mode==1&&dist<6*6&&(s.state==Stroll||s.state==AtPost||s.state==Going)&&!s.unit){const V e=camera.eye-p-V{0,1.62f*s.look.tall-(seatPose(s.pose)&&s.state==AtPost?.42f:0),0};const float l=__builtin_sqrtf(flat2(e))+.01f,side=atan2f(e.z*s.f.x-e.x*s.f.z,e.x*s.f.x+e.z*s.f.z),u=F::ramp(4.6f,2.6f,l)*F::ramp(1.75f,1.25f,ab(side))*F::ramp(-.5f,.1f,sinf(t*.31f+s.seed%17));F::lookTo(k,side,atan2f(e.y,l),u);if(s.seed%3==0)F::feel(k,F::Happy,t,s.seed,u);}
   grip(k,s.look,s.pace);
@@ -476,8 +516,9 @@ static void draw(){
   const float dt=t-s.drawn;s.drawn=t;if(dt<0||dt>.25f){s.fade=1;s.doing=now;}
   if(s.doing!=now){s.from=s.now;s.fade=0;s.doing=now;}s.fade=mn(1,s.fade+clamp(dt,0,.25f)*(s.state==Startled||s.state==Down||s.state==Flee?6.f:3.2f));
   s.now=s.fade<1?F::mix(s.from,k,F::ramp(0,1,s.fade)):k;
+  if(s.armOff&&s.state!=Down)hang(s,s.now,dt);
   F::add(p,f,up,s.look,s.now,s.open);F::latest()->look.kit|=held;++Actors::people;
-  if((s.state==Down||s.state==Rise)&&limp(s)){const float w=clamp(s.loose,0,1);F::slack(Dolls::shown(s.doll,mixing,w*w*(3-2*w)));}
+  if((s.state==Down||s.state==Rise||s.state==Crawl)&&limp(s)){const float w=clamp(s.loose,0,1);F::slack(Dolls::shown(s.doll,mixing,w*w*(3-2*w)));}
   if(dist<90*90)Render::GPU::Settle::mover(i,p+up*.93f,{.55f,.92f,.55f},f);
  }
  Emergency::draw();Fares::draw();Aboard::draw();

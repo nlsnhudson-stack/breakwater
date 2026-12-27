@@ -9,6 +9,7 @@ struct Picks {
  int smoke=2;    // full, half, or only as much as is needed
  int lines=0;   // height of the picture; 0 is the same as the window
  int sound=9;    // of ten; 0 is silent
+ int blood=2;    // none, some, full
  bool sync=true; // wait for the screen, so frames never tear
 };
 static Picks picks;
@@ -46,7 +47,7 @@ static const char* file(bool temp=false){
 // then clouds, reflections, corner shade, glow and smoke.
 static bool write(){
  if(isTest&&!opt("--picture-settings"))return true;
- char s[48];const int n=sprintf(s,"picture=%d%d%d%d%d %04d %02d %d%d%d%d%d\r\n",picks.shadows,picks.distance,picks.plants,picks.light,int(picks.sync),picks.lines,picks.sound,int(picks.clouds),int(picks.mirrors),int(picks.crease),int(picks.glow),picks.smoke);
+ char s[48];const int n=sprintf(s,"picture=%d%d%d%d%d %04d %02d %d%d%d%d%d%d\r\n",picks.shadows,picks.distance,picks.plants,picks.light,int(picks.sync),picks.lines,picks.sound,int(picks.clouds),int(picks.mirrors),int(picks.crease),int(picks.glow),picks.smoke,picks.blood);
  H f=openf(file(true),true);if(!valid(f))return false;
  const bool ok=put(f,s,U(n))&&FlushFileBuffers(f);closef(f);
  return ok&&MoveFileExA(file(true),file(),1|8);
@@ -56,13 +57,13 @@ static void read(){
  picks.lines=option("--picture=",0);
  if(isTest&&!opt("--picture-settings"))return;
  H f=openf(file());if(!valid(f))return;
- char s[36]={};const U size=GetFileSize(f,nullptr);const bool whole=(size==20||size==23||size==29)&&get(f,s,int(size))&&!memcmp(s,"picture=",8);closef(f);
+ char s[36]={};const U size=GetFileSize(f,nullptr);const bool whole=(size==20||size==23||size==29||size==30)&&get(f,s,int(size))&&!memcmp(s,"picture=",8);closef(f);
  if(!whole)return;
  auto digit=[&](int i,int most){const int v=s[i]-'0';return v<0||v>most?-1:v;};
  Picks p;p.shadows=digit(8,4);p.distance=digit(9,3);p.plants=digit(10,4);p.light=digit(11,3);
  const int sync=digit(12,1);int high=0;for(int i=14;i<18;i++){const int d=digit(i,9);if(d<0)return;high=high*10+d;}
  if(p.shadows<0||p.distance<0||p.plants<0||p.light<0||sync<0||s[13]!=' ')return;
- extras(p,p.light);if(size==29){const int a=digit(22,1),b=digit(23,1),c=digit(24,1),d=digit(25,1),e=digit(26,2);if(a>=0&&b>=0&&c>=0&&d>=0&&e>=0){p.clouds=a;p.mirrors=b;p.crease=c;p.glow=d;p.smoke=e;}}
+ extras(p,p.light);if(size>=29){const int a=digit(22,1),b=digit(23,1),c=digit(24,1),d=digit(25,1),e=digit(26,2);if(a>=0&&b>=0&&c>=0&&d>=0&&e>=0){p.clouds=a;p.mirrors=b;p.crease=c;p.glow=d;p.smoke=e;}}if(size==30){const int a=digit(27,2);if(a>=0)p.blood=a;}else p.blood=picks.blood;
  if(size>=23){const int a=digit(19,9),b=digit(20,9);if(a>=0&&b>=0&&a*10+b<=10)p.sound=a*10+b;}
  p.sync=sync;p.lines=high<360||high>4320?0:high;picks=p;
 }

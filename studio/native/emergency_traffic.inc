@@ -4,7 +4,7 @@
 // stands across the road when it gets there. Afterwards it is traffic again.
 // What it is there for is in emergency.inc.
 enum Stage:B {OffDuty,Driving,Turning,Standing,Homeward};
-struct Unit {int flow,scene,side,lane;float stop,out,yaw,offset;B design,was,stage,big;U paint,since,still;V from,to,dirFrom,dirTo;int crew,aboard;bool loaded,back,narrow;};
+struct Unit {int flow,scene,side,lane;float stop,out,yaw,offset;B design,was,stage,big;U paint,since,still;V from,to,dirFrom,dirTo;int crew,aboard;bool loaded,back,narrow;float room;};
 static Unit units[12];
 struct Cordon {V p,f;float w;int scene;};static Cordon cordons[8];static int cordonN; // where the road is taped off
 constexpr int callsMost=2;
@@ -22,11 +22,12 @@ static void measure(float* left,int goal){
  while(many){const int i=line[head];head=(head+1)%n;--many;waiting[i]=0;const float d=left[i]+(i==goal?0:World::lanes[i].length)+(World::lanes[i].speed<5?500:0); // turning circles are for others
   for(int k=comesFrom[i];k>=0;k=nextFrom[k]){const int j=fromLane[k];if(j==goal||d>=left[j]-.01f)continue;left[j]=d;if(!waiting[j]){waiting[j]=1;line[(head+many++)%n]=j;}}}
 }
-static bool leadsIn(int lane,U pick){const int a=follow(lane,pick);if(a<0||!shutLane)return false;if(shutLane[a])return true;const int b=World::lanes[a].junction>=0?follow(a,0):-1;return b>=0&&shutLane[b];}
+static bool shutOff(int lane),anyShut();
+static bool leadsIn(int lane,U pick){const int a=follow(lane,pick);if(a<0)return false;if(shutOff(a))return true;const int b=World::lanes[a].junction>=0?follow(a,0):-1;return b>=0&&shutOff(b);}
 // Which way at the end of the lane somebody has just come to.
 static U turning(int f,int lane,U pick){
  if(auto* u=unitOf(f);called(u)&&roadLeft[u->scene][u->side]){
   const float* left=roadLeft[u->scene][u->side];int n=0;float best=1e9f;for(int v:World::lanes[lane].next)if(v>=0){const float d=v==u->lane?0:left[v]+World::lanes[v].length;if(d<best){best=d;pick=U(n);}++n;}return pick;}
- if(cordonN&&leadsIn(lane,pick))for(U k=1;k<3;k++)if(!leadsIn(lane,(pick+k)%3))return (pick+k)%3;
+ if((cordonN||anyShut())&&leadsIn(lane,pick))for(U k=1;k<3;k++)if(!leadsIn(lane,(pick+k)%3))return (pick+k)%3;
  return pick;
 }

@@ -32,7 +32,7 @@ export function airport(m){
  for(const x of at){thing('Air bridge',x-13,gate,2,{len:22});thing('Baggage train',x+14,stand+18,1,{seed:1+(x+200)%5});thing('Barrier cones',x+24,stand+24,0);thing('Taxiway sign',x+30,gate-3,0,{title:String(at.indexOf(x)+1)})}
  for(const x of [-108,0,108])thing('Air stairs',x,gate-6,1)
  // ---- Planes standing about, for anyone who wants one
- const stands=[[7,-412,146,2],[2,-478,146,2],[2,-522,146,2],[1,-560,148,2],[1,-586,148,2],[6,352,144,2],[7,430,146,2],[2,498,146,2],[5,326,199,2],[5,342,199,2],[5,358,199,2],[1,482,199,2]]
+ const stands=[[7,-347,148,2],[2,-448,146,2],[2,-497,146,2],[1,-537,148,2],[1,-566,148,2],[6,336,144,2],[7,514,146,2],[2,420,146,2],[5,326,199,2],[5,342,199,2],[5,358,199,2],[1,482,199,2]]
  m.air.stands=stands.map(([model,x,z,turn])=>({model,x:X+x,z:Z+z,turn}))
  // ---- Hangars east, cargo west, and the airport's own fire engines
  for(const [x,title,seed] of [[330,'Albion Air',3],[400,'British Airways',5],[470,'EasyJet',8]])house('Hangar',x,180,2,{title})

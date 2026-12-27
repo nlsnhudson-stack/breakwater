@@ -9,11 +9,11 @@ static bool wallBeyond(const State& a,const Seat& s,V& at){
  // On its side, the floor and the roof of the cabin are the walls they stand between.
  if(const V up=stanceUp(a,&s==&a.walkers[1]);ab(up.y)<.62f){
   V h=d-up*dot(d,up);if(len(h)<.2f)return false;h=norm(h);if(ab(h.y)<.55f)return false;const bool upper=a.model==7&&s.local.y>.2f;if(a.model==7&&(h.y>0)!=upper)return false;
-  const V o=s.local+up*1.f;for(float t=.1f;t<(a.model==7?5.6f:3.8f);t+=.08f){const V p=o+h*t;const float r=__builtin_sqrtf(p.x*p.x+p.y*p.y);if(r<wallAt(a,p)-.06f)continue;if(p.z<lo+.5f||p.z>end-.4f||ab(p.y)<ab(p.x)*.8f)return false;at=p;return true;}
+  const V o=s.local+up*1.f;for(float t=.1f;t<(a.model==7?6.6f:4.5f);t+=.08f){const V p=o+h*t;const float r=__builtin_sqrtf(p.x*p.x+p.y*p.y);if(r<wallAt(a,p)-.06f)continue;if(p.z<lo+.5f||p.z>end-.4f||ab(p.y)<ab(p.x)*.8f)return false;at=p;return true;}
   return false;}
- for(float t=.2f;t<(a.model==7?4.2f:2.3f);t+=.08f){const V p=eye+d*t;const float r=__builtin_sqrtf(p.x*p.x+p.y*p.y);if(r<wallAt(a,p)-.06f)continue;
+ for(float t=.2f;t<(a.model==7?5.f:2.7f);t+=.08f){const V p=eye+d*t;const float r=__builtin_sqrtf(p.x*p.x+p.y*p.y);if(r<wallAt(a,p)-.06f)continue;
   const float x=ab(p.x)/mx(.1f,r);if(x<.5f||p.z<lo+.5f||p.z>end-.4f)return false;
-  const bool upper=a.model==7&&s.local.y>.2f;const float fl_=upper?.4f:cabin[a.model].floor;at={(p.x<0?-1.f:1.f)*cabin[a.model].half,fl_+1.0f,p.z};return true;}
+  const bool upper=a.model==7&&s.local.y>.2f;const float fl_=upper?upDeck:cabin[a.model].floor;at={(p.x<0?-1.f:1.f)*cabin[a.model].half,fl_+1.0f,p.z};return true;}
  return false;
 }
 // And nothing built in between: no partition, no cupboard.
@@ -63,7 +63,7 @@ static WayIn wayIn(V eye){
  auto test=[&](const State& a,int kind,int index,int part=0){
   InPiece into(a,part);if(!settled(a)||(!a.crashed&&!a.tears)||single[a.model]||awayFrom(a,eye)>length(a.model))return;const auto q=a.orient();const V up=q.inverse({0,1,0}),p=q.inverse(eye-a.p)-up*.75f;const auto& c=cabin[a.model];float lo,end;reachOf(a,part,lo,end);if(part&&end-lo<1.5f)return;
   auto offer=[&](V at,V in){const float d=len(p-at);if(d>=best.d||in.z>end-.3f||in.z<lo+.3f)return;best={{kind,index},in,d,part};};
-  for(int deck_=0;deck_<(a.model==7?2:1);deck_++){const float y=(deck_?.4f:c.floor)+.9f;
+  for(int deck_=0;deck_<(a.model==7?2:1);deck_++){const float y=(deck_?upDeck:c.floor)+.9f;
    const float across=clamp(p.x,-c.half*.7f,c.half*.7f);
    if(part)offer({across,y,lo},{0,y,lo+.75f});
    if(part!=1&&a.snapped&&a.seam<cabinEnd[a.model]+.3f)offer({across,y,end},{0,y,end-.75f});
@@ -76,10 +76,10 @@ static WayIn wayIn(V eye){
 // What is under somebody's feet in there: sound floor, or the wall or roof they would
 // be standing on where it lies over. Nothing, where the hole took that as well.
 static bool footIn(const State& a,V from,V up,V& foot){
- const auto& c=cabin[a.model];const float top=a.model==7?2.98f:c.floor+c.ceiling;V was=from;
+ const auto& c=cabin[a.model];const float top=a.model==7?topDeck:c.floor+c.ceiling;V was=from;
  auto sound=[&](V p){int open=0;for(int k=-1;k<2;k++)for(int j=-1;j<2;j++)open+=a.tears&&emptySkinOf(a,{p.x+.16f*k,p.y,p.z+.16f*j});return open<4;};
  for(float t=.04f;t<2.6f;t+=.04f){const V p=from-up*t;
-  for(int d=0;d<(a.model==7?2:1);d++){const float y=d?.4f:c.floor;if(was.y>y&&p.y<=y&&sound({p.x,y,p.z})){foot={p.x,y,p.z};return true;}}
+  for(int d=0;d<(a.model==7?2:1);d++){const float y=d?upDeck:c.floor;if(was.y>y&&p.y<=y&&sound({p.x,y,p.z})){foot={p.x,y,p.z};return true;}}
   if(was.y<top&&p.y>=top&&sound({p.x,top,p.z})){foot={p.x,top,p.z};return true;}
   if(__builtin_sqrtf(p.x*p.x+p.y*p.y)>=mn(wallAt(a,p),c.half+.1f)-.04f){if(a.tears&&emptySkinOf(a,norm(V{p.x,p.y+.0001f,0})*wallAt(a,p)+V{0,0,p.z}))return false;foot=was;return true;}
   was=p;}
@@ -129,7 +129,7 @@ static bool goThrough(const User& u,const Through& got,int who){
 }
 // Whichever way they look, for the key: straight ahead first, then at the wreck.
 static Through nearHole(const User& u){
- Through got=through(u,forward(u.yaw),1.9f,1.75f);for(int k=1;k<5&&!got.plane.kind;k++)got=through(u,forward(u.yaw+(k&1?1.f:-1.f)*.55f*((k+1)/2)),1.7f,1.75f);return got;
+ Through got=through(u,forward(u.yaw),2.3f,1.9f);for(int k=1;k<5&&!got.plane.kind;k++)got=through(u,forward(u.yaw+(k&1?1.f:-1.f)*.55f*((k+1)/2)),2.1f,1.9f);return got;
 }
 static bool canClimbIn(const User& u){return mapMode&&!replay&&u.mode==1&&(wayIn(u.eye).plane.kind||nearHole(u).plane.kind);}
 static bool crawlIn(const User& u,int who){
@@ -144,5 +144,5 @@ static bool walkIn(const User& u,float ahead){
  if(u.mode!=1||ahead<=0||U(simTick)-insideLast<40u||Swim::current(0,u))return false;
  // Pushing against the edge of the floor and getting nowhere: a longer reach.
  static V last;static int held;held=len(V{u.eye.x-last.x,0,u.eye.z-last.z})<.012f?held+1:0;last=u.eye;
- const Through got=through(u,forward(u.yaw),held>6?1.7f:.9f,1.6f);if(!got.plane.kind||!goThrough(u,got,0))return false;insideLast=U(simTick);return true;
+ const Through got=through(u,forward(u.yaw),held>6?2.1f:1.1f,1.75f);if(!got.plane.kind||!goThrough(u,got,0))return false;insideLast=U(simTick);return true;
 }

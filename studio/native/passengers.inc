@@ -292,7 +292,7 @@ static void tend(Load& l,const A::State& a){
    if(d.owner){const auto& s=l.part[((const Owner*)d.owner)->part];Dolls::toWorld(d,s.o,cross(s.spin,d.p[0])+s.v,v);d.held=true;d.tone=mn(d.tone,.6f);r.hurt=1;++thrownOut;}
 d.heldAt=b->p+q.rotate(r.hold);d.heldTurn=spinOf_(q)*r.turn;d.swift=v;d.asleep=b->away==2&&d.age>9;if(d.jam>2)unstrap(l,i,q.rotate(r.f));continue;}
   if(i==l.n&&atControls(l,i)&&r.how==Belted&&!r.hurt&&!r.doll&&a.pilot){ // up, and out to the cabin
-   r.how=Standing;r.pace=0;r.at={0,A::cabin[a.model].floor,A::cabin[a.model].z0+.55f};if(a.model==7)r.at={0,.4f,A::cabin[7].z0+4.2f};r.to=r.at;r.f={0,0,1};}
+   r.how=Standing;r.pace=0;r.at={0,A::cabin[a.model].floor,A::cabin[a.model].z0+.55f};if(a.model==7)r.at={0,A::upDeck,A::cabin[7].z0+4.2f*A::grown};r.to=r.at;r.f={0,0,1};}
   if(noseGone(l,a,i))continue;const int part=partOf(a,r.at.z);const Part& s=l.part[part];if(!s.known)continue;follow(l,r,part);
   if(atControls(l,i)&&(r.how==Belted||r.how==Out)&&A::emptySkinOf(a,r.at+V{0,.55f,0})){eject(l,i,part,s.q.rotate(norm(V{r.at.x,.3f,-.3f}))*(3+4*rnd(r.who+simTick)));continue;}
   if(i<l.n&&(r.how==Belted||r.how==Out)&&(changed||(simTick+i)%8==0)&&!bolted(a,i)){
@@ -342,7 +342,10 @@ static void cries(){
  heardN=0;if(!load)return;const V e=eyeOf(0);
  for(int k=0;k<loads;k++){auto& l=load[k];if(!l.of||l.fear<.35f)continue;for(int n=0;n<l.n&&heardN<6;n++){const int i=int((U(n)*37u+simTick/40u*11u)%U(l.n));auto& r=l.r[i];if(r.how!=Belted||r.hurt||r.fear<.45f)continue;const Part& s=l.part[partOf(*l.of,r.at.z)];if(!s.known)continue;const V p=s.o+s.q.rotate(r.at);if(len(p-e)>14)continue;Soul& q=heard[heardN++];q.key=r.who|0x40000000u;q.seed=r.who;q.p=p;q.look=l.look[i];q.state=r.fear>.8f?Startled:Flee;q.since=l.hitAt;q.open=0;}}
 }
+// Whoever a crash has hurt shows it, and most of those it has not are grazed.
+static void marked(Load& l){for(int i=int(U(simTick)%16u);i<l.n+l.crew;i+=16){auto& r=l.r[i];if(r.how==Nobody||l.look[i].wound[0][3]!=0||spared(l.look[i])||(!r.hurt&&(!l.of->crashed||l.rest<=0||rnd(r.who+71)>.45f)))continue;bruise(l.look[i],r.who,r.hurt?3:1);}}
 static void step(){
+ if(mapMode&&load)for(int k=0;k<loads;k++)if(load[k].of&&(load[k].of->crashed||load[k].of->tears))marked(load[k]);
  if(!mapMode)return;const double t0=now();if(!load){load=(Load*)make<B>(sizeof(Load)*loads);memset((void*)load,0,sizeof(Load)*loads);still=(Still*)make<B>(sizeof(Still)*stills);memset((void*)still,0,sizeof(Still)*stills);for(int i=0;i<loads;i++){for(auto& r:load[i].r)r.still=-1;for(int k=0;k<3;k++)owners[i][k]={load+i,k};}}
  for(int i=0;i<loads;i++)if(load[i].of){auto& l=load[i];const auto& a=*l.of;if(!carries(a)||a.model!=l.model||a.age<l.age||a.age>l.age+4||mn(away(a.p),A::awayFrom(a,eyeOf(0)))>A::length(a.model)+160)empty(l);}
  // Those the players are aboard first; then whichever stand or fly nearest.

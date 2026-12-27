@@ -11,6 +11,7 @@ int weather;
 void (*coachHook)(bool)=nullptr;
 void (*aircraftHook)(bool)=nullptr;
 void (*crewHook)(Camera,int,bool)=nullptr;
+void (*stainHook)(V)=nullptr;
 void (*damageHook)(Camera,int,int,int)=nullptr;
 // Digest of the vehicles near a lamp, zero when there are none.
 U (*vehicleMotion)(V,float)=nullptr;
@@ -3525,6 +3526,7 @@ void frame(Camera cam,int width,int height,Draw*list,int count,Puff*events,int n
  Disable(CULL);
  DepthMask(0);DepthFunc(GEQUAL);
  UseProgram(skyProgram);DrawArrays(TRIS,0,3);
+ if(stainHook)stainHook(cam.eye);
  Passes::end(Passes::SKY);
  if(flooded||rooms||flowCount){
    UseProgram(waterProgram);DepthMask(1);DepthFunc(GREATER);

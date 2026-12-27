@@ -277,6 +277,11 @@ bool wreckOverlap(V p,V h){
  for(int i=0;i<totalPlanes();i++){auto& a=at(i);if(closeTo(a,p,len(h))&&bodyOverlap(a,p,h))return true;}
  return false;
 }
+// Where wrecks and what came off them have come to rest, for the roads.
+int wreckSpots(V* p,float* r,int most){
+ int n=0;for(int i=0;i<totalPlanes();i++){auto& a=at(i);if(!a.exists||!a.crashed||a.crashAge<90||len(a.v)>.8f)continue;if(n<most){p[n]=a.p;r[n++]=mx(length(a.model),span(a.model))*.55f;}
+  if(a.breaks)for(auto& d:a.piece)if(d.away&&len(d.v)<.8f&&len(d.p-a.p)>length(a.model)*.3f&&n<most){p[n]=d.p;r[n++]=length(a.model)*.4f;}}return n;
+}
 float wreckFloor(V p,float down,float sole){
  float top=-1000;
  for(int i=0;i<totalPlanes();i++){auto& a=at(i);if(!closeTo(a,p,down+sole))continue;Bind use(a);top=mx(top,bodyFloor(p,down,sole));}

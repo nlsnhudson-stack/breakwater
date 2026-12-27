@@ -31,11 +31,11 @@ static int opposite(V at,V f,int but,float reach,float& t_){
 static bool works(int slot){auto& d=Actors::dents[Actors::nRoad+slot];return !(d.disabled||d.missing||d.drop>0||d.fire>0);}
 static bool place(Call& c){
  // The road it happened on, or beside, and the lane coming the other way.
- float best=62*62;c.lane[0]=c.lane[1]=-1;V at={},f={};
+ float best=95*95;c.lane[0]=c.lane[1]=-1;V at={},f={};
  for(U i=0;i<World::head.lanes;i++){auto& l=World::lanes[i];if(l.junction>=0||l.length<26||l.speed<6.5f)continue;
   const V a=streetOrigin+World::points[l.first],b=streetOrigin+World::points[l.first+l.count-1];const float r=l.length*.5f+70;if(C::flat2((a+b)*.5f-c.p)>r*r)continue;
-  for(float t=2;t<l.length;t+=3){const V q=T::spotAt(int(i),t);const float d=C::flat2(q-c.p);if(d<best&&ab(q.y-c.p.y)<7){best=d;c.lane[0]=int(i);c.stop[0]=t;at=q;}}}
- if(c.lane[0]<0)return false;f=T::sample(c.lane[0],c.stop[0]).f;c.centre=at;c.lane[1]=opposite(at,f,c.lane[0],11,c.stop[1]);
+  for(float t=2;t<l.length;t+=3){const V q=T::spotAt(int(i),t);const float d=C::flat2(q-c.p);if(d<best&&q.y-c.p.y<7&&q.y-c.p.y>-90){best=d;c.lane[0]=int(i);c.stop[0]=t;at=q;}}}
+ if(c.lane[0]<0)return false;f=T::sample(c.lane[0],c.stop[0]).f;c.centre=at;if(c.p.y>at.y+4)c.p.y=at.y;c.lane[1]=opposite(at,f,c.lane[0],11,c.stop[1]);
  if(c.lane[1]>=0)c.centre=(at+T::spotAt(c.lane[1],c.stop[1]))*.5f;return true;
 }
 static float stopFor(const Call& c,const Sent& s){
@@ -192,7 +192,7 @@ static void drive(T::Unit& u,int id){
 static void begin(){
  for(int i=0;i<4;i++){auto& q=C::incidents[i];if(q.score<=0||C::away(q.p)>230||simTick-q.first<60)continue;bool known=false;for(auto& c:calls)known|=c.on&&(c.incident==i||C::flat2(c.p-q.p)<80*80);if(known){q.sent=100;continue;}if(q.sent>0)continue;
   int k=-1;for(int j=0;j<T::callsMost;j++){bool busy=calls[j].on;for(auto& u:T::units)busy|=u.stage&&u.stage!=T::Homeward&&u.scene==j;if(!busy)k=j;}if(k<0)return;
-  auto& c=calls[k];c={};c.p=q.p;if(!place(c)){q.sent=1;continue;}
+  auto& c=calls[k];c={};c.p=q.p;if(!place(c)){q.sent=1;logline("EMERGENCY no road near %.0f %.0f %.0f",q.p.x-streetOrigin.x,q.p.y,q.p.z-streetOrigin.z);continue;}
   if(!T::shutLane)T::shutLane=make<B>(World::head.lanes);for(int s=0;s<2;s++)if(c.lane[s]>=0){if(!T::roadLeft[k][s])T::roadLeft[k][s]=make<float>(World::head.lanes);T::measure(T::roadLeft[k][s],c.lane[s]);}
   c.on=true;c.incident=i;c.born=simTick;q.sent=100;logline("EMERGENCY call at %.0f %.0f lanes=%d/%d",q.p.x-streetOrigin.x,q.p.z-streetOrigin.z,c.lane[0],c.lane[1]);return;}
 }

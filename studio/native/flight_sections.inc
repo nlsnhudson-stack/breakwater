@@ -44,8 +44,8 @@ static bool panel(int owner,float station,float shock){
  float cut=clamp(station,l+inset,r-inset);
  // Preserve the two outer turbines on the Sovereign. They belong to
  // the wing mesh and cannot be clipped through the middle of a fan.
- if(a.model==7&&cut>23.45f&&cut<28.75f){
-  cut=cut<26.1f?23.45f:28.75f;
+ if(a.model==7&&cut>23.45f*grown&&cut<28.75f*grown){
+  cut=cut<26.1f*grown?23.45f*grown:28.75f*grown;
   if(cut<l+minPanel||cut>r-minPanel)return false;
  }
  Cloud inner={},outer={};

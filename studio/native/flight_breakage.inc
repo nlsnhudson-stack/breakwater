@@ -67,14 +67,14 @@ static void detach(int k){
  if(k==1&&a.crashed&&!a.snapped){
   // A failed tail mount during the initial pass takes the aft skin with it.
   a.snapped=1;
-  a.seam=ownSeam[a.model]>0?ownSeam[a.model]:(a.model==1||a.model==5)?m.joint[4].pivot.z+.76f:cabinEnd[a.model]+m.spec.radius*.14f;
+  a.seam=ownSeam[a.model]>0?ownSeam[a.model]:(a.model==1||a.model==5)?m.joint[4].pivot.z+.76f*grown:cabinEnd[a.model]+m.spec.radius*.14f;
  }
  if(wing(k)){
   s.area=s.moment=0;a.gearLost=1;a.gear=a.gearDown=0;
   if(pylons(a.model)&&!a.piece[k+2].away&&!a.spar[k+2].due)a.spar[k+2].due=a.age+2;
  }
  Sections::release(k);
- bool outboard=a.model==7&&((!a.piece[2].away&&a.spar[2].reach>23.9f)||(!a.piece[3].away&&a.spar[3].reach>23.9f));
+ bool outboard=a.model==7&&((!a.piece[2].away&&a.spar[2].reach>23.9f*grown)||(!a.piece[3].away&&a.spar[3].reach>23.9f*grown));
  if((!a.model&&k==4)||(a.piece[4].away&&a.piece[5].away&&!outboard)||(Systems::thrust(a)<=0))a.engine=0;
 }
 static void divideWing(int k){
@@ -196,7 +196,7 @@ static void strain(float dt){
  }
  if(!a.piece[1].away&&a.load>.61f&&a.crashAge*dt>.34f+.18f/a.load){
   a.snapped=1;
-  a.seam=ownSeam[a.model]>0?ownSeam[a.model]:(a.model==1||a.model==5)?m.joint[4].pivot.z+.76f:cabinEnd[a.model]+r*.14f;
+  a.seam=ownSeam[a.model]>0?ownSeam[a.model]:(a.model==1||a.model==5)?m.joint[4].pivot.z+.76f*grown:cabinEnd[a.model]+r*.14f;
   V pivot={0,r*.38f,(m.joint[1].pivot.z+a.seam)*.5f};
   freed(1,pivot,massFor(1));a.spar[1].due=0;
   auto& d=a.piece[1];float side=float(a.opened);

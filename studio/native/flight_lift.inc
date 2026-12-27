@@ -42,8 +42,8 @@ static void airborne(State& a,const Spec& s,float dt){
  // Outboard turbines stay with their wing panel. A shed outer panel
  // retains the inboard engine until its own pylon fails.
  if(a.model==7){
-  float leftPod=a.piece[2].away?0:clamp((lw.reach-23.9f)/4.4f,0,1);
-  float rightPod=a.piece[3].away?0:clamp((rw.reach-23.9f)/4.4f,0,1);
+  float leftPod=a.piece[2].away?0:clamp((lw.reach-23.9f*grown)/(4.4f*grown),0,1);
+  float rightPod=a.piece[3].away?0:clamp((rw.reach-23.9f*grown)/(4.4f*grown),0,1);
   // Systems::thrust already includes both outer engines, on the runway
   // as well as in flight. Longer lever arms increase the yaw moment.
   asym=.4f*asym+(a.engine?.6f*a.throttle*(rightPod-leftPod):0.f);

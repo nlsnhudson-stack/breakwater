@@ -11,6 +11,8 @@ const char* name(int i){return names[i];}
 float span(int i){return spans[i];}
 float length(int i){return lengths[i];}
 float speed(int i){return speeds[i];}
+// planes.mjs makes every aircraft this much larger than life.
+constexpr float grown=1.18f,lowDeck=-2.4f*grown,upDeck=.4f*grown,topDeck=2.98f*grown,stairsFrom=10*grown,stairsTo=15*grown,stairsSide=.67f*grown,laneFrom=8.4f*grown,laneTo=17.2f*grown;
 struct Joint {V pivot,axis;float pitch,bank,yaw,flap;int parent,role;};
 struct Probe {V p;float r;int part;};
 struct Spec {U vertices,indices,joints,samples;float radius,height,rate,track,axle,impact;V eye;U sections[4];};
@@ -741,7 +743,7 @@ static void queueBody(){
   // Evaluate each camera separately, including split screen and the
   // third-person aisle camera. Never apply this to detached sections.
   auto& c=cabin[a.model];V eye=a.orient().inverse(camera.eye-a.p);
-  if(ab(eye.x)<c.half&&eye.y>=c.floor&&eye.y<c.floor+c.ceiling+(a.model==7?2.8f:0.f)&&
+  if(ab(eye.x)<c.half&&eye.y>=c.floor&&eye.y<c.floor+c.ceiling+(a.model==7?2.8f*grown:0.f)&&
      eye.z>=c.z0-.1f&&eye.z<=cabinEnd[a.model]+.1f&&(!a.snapped||eye.z<a.seam))
    matrices[23].show=1;
   if(inDeck(a.model,eye))matrices[23].show=1;
@@ -956,7 +958,7 @@ Camera view(int who){
   V v=a.orient().inverse(d),p=localEyes(s);float last=0;
   if(stanceUp(a,who).y<.97f||inFore(a.model,s.local)){
    auto shell=cabin[a.model];float lo,hi;reachOf(a,pieceNow,lo,hi);
-   for(float t=.05f;t<2.35f;t+=.05f){V next=p+v*t;if(next.x*next.x+next.y*next.y>(shell.half-.14f)*(shell.half-.14f)||next.y<shell.floor+.14f||next.y>(a.model==7?2.98f:shell.floor+shell.ceiling)-.12f||next.z<(fore[a.model].n?deckFront(a.model)+.2f:shell.z0+.2f)||next.z>cabinEnd[a.model]-.12f||(pieceNow&&(next.z<lo+.1f||next.z>hi-.1f))||(a.model==7&&!inFore(7,next)&&ab(next.y-.29f)<.24f)||inWay(a.model,next,.13f))break;last=t;}
+   for(float t=.05f;t<2.35f;t+=.05f){V next=p+v*t;if(next.x*next.x+next.y*next.y>(shell.half-.14f)*(shell.half-.14f)||next.y<shell.floor+.14f||next.y>(a.model==7?topDeck:shell.floor+shell.ceiling)-.12f||next.z<(fore[a.model].n?deckFront(a.model)+.2f:shell.z0+.2f)||next.z>cabinEnd[a.model]-.12f||(pieceNow&&(next.z<lo+.1f||next.z>hi-.1f))||(a.model==7&&!inFore(7,next)&&ab(next.y-.29f*grown)<.26f)||inWay(a.model,next,.13f))break;last=t;}
    if(last>.6f)c.eye+=d*last;
    return c;
   }
@@ -966,9 +968,9 @@ Camera view(int who){
     // Keep the boom on its own side of the stair rail while traversing
     // the upper bypass, and out of the overhead liner at each landing.
     auto there=cabinAt07(a.model,{next.x,s.local.y,next.z});
-    if(next.z>10&&next.z<15&&((s.local.x>.67f)!=(next.x>.67f)))break;
-    bool lane=s.local.y>.12f&&next.z>=8.39f&&next.z<=17.21f;
-    if(next.x<-.62f||next.x>(lane?1.78f:there.aisle+.08f)||next.y<there.floor+.22f||next.y>there.floor+there.ceiling-.12f)break;
+    if(next.z>stairsFrom&&next.z<stairsTo&&((s.local.x>stairsSide)!=(next.x>stairsSide)))break;
+    bool lane=s.local.y>.12f&&next.z>=laneFrom-.01f&&next.z<=laneTo+.01f;
+    if(next.x<-.62f||next.x>(lane?1.78f*grown:there.aisle+.08f)||next.y<there.floor+.22f||next.y>there.floor+there.ceiling-.12f)break;
    }
    if((a.model!=7&&ab(next.x)>mx(ab(s.local.x),deck.aisle+.08f))||next.z<deck.z0+1.45f||next.z>cabinEnd[a.model]-.12f||
      next.y<deck.floor+.25f||next.y>deck.floor+deck.ceiling-.15f)break;

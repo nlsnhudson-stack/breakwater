@@ -5,7 +5,7 @@
 // few seconds and shared, so a crowd running down one alley costs little more than
 // one of them. Part of namespace Crowd (crowd.inc).
 namespace Paths {
-constexpr float step_=.36f;constexpr U cells=1u<<16;constexpr int nodes=9000,corners=22,routes=220,each=300;
+constexpr float step_=.45f;constexpr U cells=1u<<16;constexpr int nodes=18000,corners=22,routes=220,each=300;
 // ---- Vehicles that stand still: the town does not know of them ----------------
 struct Still {V p,f;float l,w,h;};static Still still[160];static int stillN;static U stillAt;
 static void vehicles(){
@@ -50,7 +50,7 @@ static void offer(int x,int z,float y,float g,int from){
 static void begin(const Soul& s){
  if(!node){node=make<Node>(nodes);heads=make<int>(8192);heap=make<int>(nodes);}
  for(int i=0;i<8192;i++)heads[i]=-1;heapN=nodeN=0;const bool flight=s.state==Flee||s.state==Leave;
- job={true,flight,s.unit!=0||s.state==Attend,s.key,s.p,flight?s.threat:s.aim_,flight?mx(len(V{s.p.x-s.threat.x,0,s.p.z-s.threat.z})+16,30.f+30*s.fear):0,1e9f,0,U(simTick)};
+ job={true,flight,s.unit!=0||s.state==Attend,s.key,s.p,flight?s.threat:s.aim_,flight?len(V{s.p.x-s.threat.x,0,s.p.z-s.threat.z})+15:0,1e9f,0,U(simTick)};
  // From the nearest squares that can be stood in.
  const int x=fl(s.p.x/step_+.5f),z=fl(s.p.z/step_+.5f);bool any=false;for(int r=0;r<4&&!any;r++)for(int i=-r;i<=r;i++)for(int k=-r;k<=r;k++)if(mx(i<0?-i:i,k<0?-k:k)==r){const float y=stand_(x+i,z+k,s.p.y);if(y>-900){offer(x+i,z+k,y,len(V{(x+i)*step_-s.p.x,0,(z+k)*step_-s.p.z}),-1);any=true;}}
  if(!any)job.on=false;
@@ -61,7 +61,7 @@ static void finish(int at,bool part){
  auto& r=route_[routeAt];const int slot=routeAt;routeAt=(routeAt+1)%routes;r={};r.key=s->key;r.when=simTick;r.to=job.flight?s->threat:job.to;r.part=part;r.flight=job.flight;
  // Only the corners: from each, as far along as can be seen.
  int i=0;while(i<n-1&&r.n<corners){int j=mn(n-1,i+60);while(j>i+1&&!clear(line[i],line[j]))j=j-i>12?i+(j-i)*2/3:j-1;r.p[r.n++]=line[j];i=j;}
- if(!r.n)r.p[r.n++]=line[n-1];if(i<n-1)r.part=true;s->trail=short(slot+1);s->corner=0;s->stuck=false;s->astray=0;s->ask=0;s->barredFrom=part&&!job.flight&&job.best>1.6f?U(simTick)|1u:0;++found;shortOf+=part;longest=mx(longest,int(simTick-job.since));
+ if(!r.n)r.p[r.n++]=line[n-1];if(i<n-1)r.part=true;s->trail=short(slot+1);s->corner=0;s->stuck=false;s->astray=0;s->ask=0;s->barredFrom=part&&!job.flight&&job.best>1.6f?U(simTick)|1u:0;++found;shortOf+=part&&!job.flight;longest=mx(longest,int(simTick-job.since));
 }
 static void search(int budget){
  felt=0;int turns=0;while(job.on&&felt<budget&&turns++<900){

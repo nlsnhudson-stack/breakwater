@@ -70,14 +70,14 @@ static Cabin cabin[]={
  {-2.40f,-29.77f,3.15f,.55f,1.62f,2.58f}
 };
 static_assert(sizeof cabin/sizeof *cabin==count);
-static bool stair07(V p){return p.z>=10&&p.z<=15&&p.x<.67f;}
+static bool stair07(V p){return p.z>=stairsFrom&&p.z<=stairsTo&&p.x<stairsSide;}
 static Cabin cabinAt07(int model,V p){
  Cabin c=cabin[model];
  if(model!=7)return c;
  if(stair07(p)){
-  c.floor+=2.8f*clamp((p.z-10)*.2f,0,1);
-  c.ceiling=2.98f-c.floor;
- }else if(p.y>.12f)c.floor=.4f;
+  c.floor+=2.8f*grown*clamp((p.z-stairsFrom)/(stairsTo-stairsFrom),0,1);
+  c.ceiling=topDeck-c.floor;
+ }else if(p.y>.12f)c.floor=upDeck;
  return c;
 }
 static bool emptySkinOf(const State& a,V p,V ext={}){

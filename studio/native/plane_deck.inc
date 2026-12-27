@@ -10,8 +10,8 @@ static bool readFore(H f,int id){
 static_assert(__builtin_offsetof(Fore,n)==56);
 // How far forward anybody can stand: up against the panel.
 // How far back the inside of the skin is drawn round somebody in the cockpit.
-static float frameEnd(int model){return single[model]?-2.2f:cabin[model].z0;}
-static float deckFront(int model){return fleet[model].spec.eye.z-.95f;}
+static float frameEnd(int model){return single[model]?-2.2f*grown:cabin[model].z0;}
+static float deckFront(int model){return fleet[model].spec.eye.z-.95f*grown;}
 static bool inFore(int model,V p){
  auto& f=fore[model];if(!f.n)return false;
  if(p.z<f.near&&p.y>f.above&&(p.z<cabin[model].z0||ab(p.x)<f.wide))return true;
@@ -19,6 +19,6 @@ static bool inFore(int model,V p){
 }
 // Inside the walls of the cockpit, for the eye of a camera.
 static bool inDeck(int model,V p){
- auto& f=fore[model];return f.n&&p.z<cabin[model].z0+.1f&&p.z>deckFront(model)&&p.y>f.floor-.1f&&p.y<fleet[model].spec.eye.y+1.3f&&ab(p.x)<cabin[model].half;
+ auto& f=fore[model];return f.n&&p.z<cabin[model].z0+.1f&&p.z>deckFront(model)&&p.y>f.floor-.1f&&p.y<fleet[model].spec.eye.y+1.3f*grown&&ab(p.x)<cabin[model].half;
 }
 static bool inWay(int model,V p,float pad){auto& f=fore[model];for(int i=0;i<f.n;i++){auto& b=f.box[i];if(p.x>b.lo.x-pad&&p.x<b.hi.x+pad&&p.y>b.lo.y-pad&&p.y<b.hi.y+pad&&p.z>b.lo.z-pad&&p.z<b.hi.z+pad)return true;}return false;}

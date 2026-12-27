@@ -176,7 +176,7 @@ static void movers(V eye,bool guest){
 }
 void scene(Camera cam){
  Render::vehicleMotion=vehiclesNear;
- Render::crewHook=Models06::draw;Render::damageHook=Flight::Feed06::renderFeed;
+ Render::crewHook=Models06::draw;Render::stainHook=Live::Stain::draw;Render::damageHook=Flight::Feed06::renderFeed;
  otherCull06=0;Flight::windCount06=0;
  StudioView::appendChanges();
  Render::viewLeft=0;
@@ -303,6 +303,7 @@ void play(){
 #include "span_checks.inc"
 #include "odds_checks.inc"
 #include "doll_checks.inc"
+#include "wound_checks.inc"
 #include "hull_checks.inc"
 #include "passenger_checks.inc"
 extern "C" void mainCRTStartup(){
@@ -382,6 +383,7 @@ extern "C" void mainCRTStartup(){
  else if(opt("--map-shimmer"))BellQA::mapShimmer();
  else if(opt("--map-dent"))BellQA::mapDent();
  else if(opt("--map-dolls"))DollChecks::run();
+ else if(opt("--map-wounds"))WoundChecks::run();
  else if(opt("--map-riders"))ArsenalQA::riders();
  else if(opt("--map-hull"))ArsenalQA::hulls();
  else if(opt("--map-traffic"))BellQA::trafficCheck();
@@ -395,7 +397,7 @@ extern "C" void mainCRTStartup(){
    else if(opt("--map-deck"))BellQA::mapDeck();
    else if(opt("--map-harm"))BellQA::mapHarm();
    else if(opt("--map-loose"))BellQA::mapLoose();
-   else if(opt("--map-wreck"))BellQA::mapWreck();else if(opt("--map-frame"))BellQA::mapFrame();else if(opt("--map-moves"))Moves::check();else if(opt("--map-tail"))BellQA::mapTail();else if(opt("--map-holes"))BellQA::mapHoles();else if(opt("--map-belts"))BellQA::mapBelts();else if(opt("--map-clip"))BellQA::mapClip();else if(opt("--map-things"))BellQA::mapThings();else if(opt("--map-wings"))BellQA::mapWings();
+   else if(opt("--map-wreck"))BellQA::mapWreck();else if(opt("--map-frame"))BellQA::mapFrame();else if(opt("--map-scene"))BellQA::mapScene();else if(opt("--map-moves"))Moves::check();else if(opt("--map-tail"))BellQA::mapTail();else if(opt("--map-holes"))BellQA::mapHoles();else if(opt("--map-belts"))BellQA::mapBelts();else if(opt("--map-clip"))BellQA::mapClip();else if(opt("--map-things"))BellQA::mapThings();else if(opt("--map-wings"))BellQA::mapWings();
    else if(opt("--map-rest"))BellQA::mapRest();
  else if(opt("--map-rail"))BellQA::mapRail();
  else if(opt("--map-fares"))BellQA::mapFares();

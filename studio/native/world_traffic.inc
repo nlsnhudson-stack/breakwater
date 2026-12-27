@@ -265,7 +265,7 @@ static void step(float dt){
  if(!busy)busy=(U(*)[32])alloc(size_t(junctions+1)*sizeof busy[0]);
  for(int i=0;i<holds;i++)memset(busy[held[i]],0,sizeof busy[0]);
  holds=0;
- if(vast()){flowing(dt);neighbours();}else{company();kerbside();}
+ if(vast()){flowing(dt);neighbours();survey();}else{company();kerbside();}
  int cars[merseySlots],n=0,still[merseySlots],stills=0;
  for(int s=0;s<merseySlots;s++){
   auto& a=states[nRoad+s];
@@ -345,12 +345,12 @@ static void step(float dt){
   if(blue){ // between two rows of parked cars nobody gets by: everyone drives on ahead instead
    const V along=sample(a.light,a.t).f,side={-along.z,0,along.x},line=a.p-side*a.panic;
    for(int j=0;j<stills;j++){auto& o=states[still[j]];const V rel=o.p-line;if(sq(rel)>40*40)continue;auto& t=Coach::Street::plan(seeds[still[j]].kind);const float f=dot(rel,along),s=dot(rel,side),same=ab(dot(o.dir,along)),wide=same*t.w+(1-same)*t.l,deep=same*t.l+(1-same)*t.w;if(s>1.2f&&f>-(car.l+deep+1)&&f<34)outMost=mn(outMost,s-wide-car.w-.2f);}
-   unit->narrow=outMost<1.45f;}
+   unit->narrow=outMost<1.45f;unit->room=mx(0,outMost);}
   for(int j=0;j<n;j++){
    if(j==c)continue;
    auto& o=states[nRoad+cars[j]];
    float to=o.light==a.light?o.t-a.t:int(o.light)==next?left+o.t:-1;
-   if(blue&&!unit->narrow&&!called(unitIn(cars[j]))&&(lane.junction>=0||o.panic<.6f)){if(to>-8&&to<46){past=outMost;if(to<18)target=mn(target,9+.3f*mx(0,to));}continue;}
+   if(blue&&(!unit->narrow||outMost-o.panic>car.w+Coach::Street::plan(seeds[nRoad+cars[j]].kind).w+.08f)&&!called(unitIn(cars[j]))&&(lane.junction>=0||o.panic<.6f)){if(to>-8&&to<46){past=outMost;if(to<18)target=mn(target,9+.3f*mx(0,to));}continue;}
    if(to>0||(to==0&&cars[j]>slot))limit(to-car.l-reach(cars[j])-(lane.speed<4||World::lanes[o.light].speed<4?.2f+.5f*mx(car.l,reach(cars[j])):0.f),2,cars[j]);
   }
   if(vast()&&role[slot]<=Moving&&!paused&&!blue){const float g=ahead(Moving-role[slot],next,left);if(g<1e8f)limit(g,2,-3);}
@@ -364,6 +364,10 @@ static void step(float dt){
    limit(ahead-car.l-parallel*l-cross*w,3,other);
   };
   if(!blue)for(int q=0;q<cordonN;q++)obstacle(cordons[q].p,cordons[q].f,.35f,cordons[q].w,-4);
+  // The road is known to be shut further on. Whoever is not among the first keeps
+  // back far enough to turn round.
+  if(blockN&&vast())for(int k=0;k<2;k++){const int on=k?next:int(a.light);const Block* b=barAhead(on,k?-1.f:a.t);if(!b)continue;if(b->kind==Tape&&unit)continue;limit(mx(.3f,b->t0-a.t+(k?lane.length:0)-car.l-1.2f),3,-5);break;}
+  if(placeIn[slot]>queueMost&&reason.cause==2&&!blue)limit(gap-(car.l>3.3f?0.f:4.5f),2,reason.other);
   // Pull out round anything standing at the kerb, if that leaves the other
   // side of the road free. Otherwise wait behind it.
   constexpr float reachOut=1.96f;
@@ -413,9 +417,15 @@ static void step(float dt){
    if(f>0&&f<45&&dot(o.dir,along)<-.7f&&s>0&&s<car.w+t.w+.15f)limit(mx(.3f,f-car.l-t.l-9),4,cars[j]);
   }
   // Somebody is coming through: over to the left and nearly stop.
-  if(!blue&&vast())for(auto& u:units)if(u.stage==Driving&&!u.narrow&&flow[u.flow].slot>=0){
-   auto& o=states[nRoad+flow[u.flow].slot];const V rel=o.p-a.p;const float f=dot(rel,along),s=ab(dot(rel,side));if(s>7||f>60||f<-52||ab(rel.y)>4)continue;
-   if(dot(o.dir,along)>.6f?f<6:f>-6&&dot(o.dir,along)<-.6f){target=mn(target,lane.junction>=0?6.f:f<-26||f>32?5.f:2.2f);if(pull<=0&&lane.junction<0)pull=-.62f;}
+  // Between rows of parked cars they go up on the kerb, where there is nothing on it.
+  bool aside=false;if(!blue&&vast())for(auto& u:units)if(u.stage==Driving&&flow[u.flow].slot>=0){
+   auto& o=states[nRoad+flow[u.flow].slot];const V rel=o.p-a.p;const float f=dot(rel,along),s=ab(dot(rel,side));if(s>7||f>90||f<-150||ab(rel.y)>4)continue;
+   if(dot(o.dir,along)>.6f?f<6:f>-6&&dot(o.dir,along)<-.6f){
+    const float tight=f<0&&u.narrow?mn(1.75f,car.w+Coach::Street::plan(merseyFirst+flow[u.flow].slot).w+.2f-u.room):0;float over=mx(.62f,tight);
+    if(over>.7f&&(barred(line-side*over+along*1.2f+V{0,1.15f,0},{car.w*.9f,.5f,car.w*.9f})||barred(line-side*over-along*1.2f+V{0,1.15f,0},{car.w*.9f,.5f,car.w*.9f})))over=.62f;
+    for(int j=0;j<stills&&over>.7f;j++){auto& q=states[still[j]];const V r=q.p-line;if(sq(r)<90&&dot(r,side)<0&&ab(dot(r,along))<car.l+Coach::Street::plan(seeds[still[j]].kind).l+1)over=.62f;}
+    // With nowhere to go to, they drive on until there is.
+    const bool stay=u.narrow&&f<0&&over<tight-.1f;target=mn(target,lane.junction>=0?6.f:f<-90?9.f:f<-26||f>32?5.f:stay?8.f:2.2f);if(pull<=0&&lane.junction<0){pull=-over;aside=f>-60;}}
   }
   if(user.mode==2){
    auto& driver=Coach::Street::plan(Road::spec(motorChoice).mesh);
@@ -426,6 +436,8 @@ static void step(float dt){
    float ahead=car.l+.22f+mn(2.1f,a.speed*.155f);
    const float over=unit?.42f:0; // they take what is strewn about in their stride
    if(ahead<left||next<0?blocked(int(a.light),a.t+ahead,car.roof,car.w*.82f,over):blocked(next,ahead-left,car.roof,car.w*.82f,over))a.hold=clockTime+.32f;
+   // And as far as it takes to stop, a little farther along each time.
+   if(vast()&&a.speed>3){const float stop=car.l+2+a.speed*a.speed*.115f,t=ahead+(stop-ahead)*(.34f+.33f*float((simTick+slot)/8%3));const int on=t<left||next<0?int(a.light):next;const float s=on==next&&t>=left?t-left:a.t+t;if(s<World::lanes[on].length&&!barAhead(on,s-3)&&blocked(on,s,car.roof,car.w*.70f,over))note(on,s+.6f,s+1.7f,Lying);}
   }
   if(a.hold>clockTime)target=0;
   reason.gap=gap;reason.pull=pull;
@@ -443,7 +455,7 @@ static void step(float dt){
   // Steer out and back over a car's length or two, never on the spot.
   idle[slot]=speed>.05f||reason.cause==1?0:idle[slot]+dt;
   // Someone who has stood behind a parked car for a while edges round it.
-  const float edge=idle[slot]>5&&reason.cause>=3?dt*.3f:0;
+  const float edge=idle[slot]>5&&reason.cause>=3?dt*.3f:aside&&speed<2?dt*.8f:0;
   float slide=clamp(pull-a.panic,-speed*dt*.19f-edge*.5f,speed*dt*steer+edge);a.panic+=slide;
   V across={-to.f.z,0,to.f.x};float lean=speed*dt>.0005f?slide/(speed*dt):0;
   // A long one keeps in towards the corner, clear of anyone waiting there.

@@ -41,7 +41,7 @@ struct Stance {
 };
 static Stance mix(const Stance& a,const Stance& b,float t){Stance r;const float *p=(const float*)&a,*q=(const float*)&b;float* o=(float*)&r;for(U i=0;i<sizeof(Stance)/4;i++)o[i]=p[i]+(q[i]-p[i])*t;return r;}
 using Kit=unsigned __int128;
-struct Look {U colour[room]={};U wear=0;float tall=1,girth=1,belly=0,woman=0,head=1,high=1,across=1,nose=0,jaw=0,cheer=.2f,heavy=.2f;U seed=0,text=0;Kit kit=0;};
+struct Look {U colour[room]={};U wear=0;float tall=1,girth=1,belly=0,woman=0,head=1,high=1,across=1,nose=0,jaw=0,cheer=.2f,heavy=.2f;U seed=0,text=0;Kit kit=0;float wound[4][4]={};}; // wound: a place on the body as it was made and how far round it the cloth is soaked; below nothing when there is no hole
 static Kit bit(Piece k){return Kit(1)<<int(k);}
 struct Axes {V x,y,z;V turn(V p)const{return x*p.x+y*p.y+z*p.z;}};
 static Axes about(const Axes& m,int axis,float a){
@@ -69,8 +69,8 @@ static Spin spinOf(const Axes& m){ // of a pure turn
 static Spin between(Spin a,Spin b,float t){if(a.x*b.x+a.y*b.y+a.z*b.z+a.w*b.w<0)b={-b.x,-b.y,-b.z,-b.w};return unit({a.x+(b.x-a.x)*t,a.y+(b.y-a.y)*t,a.z+(b.z-a.z)*t,a.w+(b.w-a.w)*t});}
 enum Limb:U {Hips,Trunk,Skull,UpperL,UpperR,LowerL,LowerR,LegL,LegR,CalfL,CalfR,limbs};
 struct Limp {V hips;Spin q[limbs];float w;};
-struct Entry {float joint[bones*12];U colour[room];float shape[4];U word[4];float face[4],mood[4];};
-static_assert(sizeof(Entry)==1152+64+64);
+struct Entry {float joint[bones*12];U colour[room];float shape[4];U word[4];float face[4],mood[4],wound[4][4];};
+static_assert(sizeof(Entry)==1152+64+64+64);static bool bloodless;
 struct Seen {V foot,f,up;Look look;Stance stance;float open,sort;const Limp* limp;V eyeAt;int thing;};
 static Limp limps[most];static int limpN;
 static Seen seen[most];static int count;
@@ -123,7 +123,7 @@ static void solve(const Seen& q,Entry& e,V eye){
  const auto& s=q.stance;const auto& R=rest[q.look.woman>.5f];V at[bones];Axes turn[bones],drawn[bones];place(q,eye,at,turn,drawn);
  for(U b=0;b<bones;b++){auto& m=drawn[b];V o=at[b]-m.turn(R[b]);float* p=e.joint+b*12;for(int i=0;i<3;i++){p[i*4]=(&m.x.x)[i];p[i*4+1]=(&m.y.x)[i];p[i*4+2]=(&m.z.x)[i];p[i*4+3]=(&o.x)[i];}}
  memcpy(e.colour,q.look.colour,sizeof e.colour);e.shape[0]=q.look.girth;e.shape[1]=q.look.belly;e.shape[2]=q.look.woman;e.shape[3]=q.open;e.word[0]=q.look.wear;e.word[1]=q.look.seed;e.word[2]=q.look.text;e.word[3]=0;
- e.face[0]=s.mouth;e.face[1]=clamp(s.smile+q.look.cheer*(1-mn(1,ab(s.smile)*1.3f+s.mouth)),-1,1);e.face[2]=s.brow;e.face[3]=s.slant;e.mood[0]=s.gaze;e.mood[1]=s.above;e.mood[2]=q.look.nose;e.mood[3]=q.look.jaw;
+ e.face[0]=s.mouth;e.face[1]=clamp(s.smile+q.look.cheer*(1-mn(1,ab(s.smile)*1.3f+s.mouth)),-1,1);e.face[2]=s.brow;e.face[3]=s.slant;e.mood[0]=s.gaze;e.mood[1]=s.above;e.mood[2]=q.look.nose;e.mood[3]=q.look.jaw;if(bloodless)memset(e.wound,0,sizeof e.wound);else memcpy(e.wound,q.look.wound,sizeof e.wound);
 }
 // ---- Legs that reach the ground ------------------------------------------------
 constexpr float hipHigh=.915f,thighLong=.425f,shinLong=.410f,ankleHigh=.080f,stretch=.8335f;
@@ -269,13 +269,13 @@ static Look dress(U seed,U job){
 }
 // ---- Drawing -----------------------------------------------------------------
 constexpr char figureVS[]=R"GLSL(
-struct Person {vec4 joint[72];uint colour[16];vec4 shape;uvec4 word;vec4 face,mood;};
+struct Person {vec4 joint[72];uint colour[16];vec4 shape;uvec4 word;vec4 face,mood;vec4 wound[4];};
 layout(std430,binding=6) readonly buffer Crowd {Person people[];};
 layout(std430,binding=7) readonly buffer Roll {uint roll[];};
 layout(location=0) in vec3 xyz;layout(location=1) in vec2 folded;layout(location=2) in uint code;layout(location=3) in vec4 extra;
 layout(location=60) uniform float start;
 #ifndef SUN_PASS
-out vec3 pos,nrm,q,rn,flow;flat out uint slot,wear,grain,text;flat out vec3 dye,second,hairs;flat out float open;flat out float woman;flat out vec4 face,mood;out vec3 vary;
+out vec3 pos,nrm,q,rn,flow;flat out uint slot,wear,grain,text;flat out vec3 dye,second,hairs;flat out float open;flat out float woman;flat out vec4 face,mood;flat out vec4 wound[4];out vec3 vary;
 #endif
 void main(){
  uint who=roll[uint(start)+uint(gl_InstanceID)];uvec3 b=uvec3(code&255u,(code>>8)&255u,(code>>16)&255u)*3u;uint s=code>>24;vec3 p=xyz/16000.;
@@ -297,7 +297,7 @@ void main(){
  gl_Position=casterSpace(at+eye);
 #else
  bvec3 onArm=bvec3(b.x>=15u&&b.x<33u,b.y>=15u&&b.y<33u,b.z>=15u&&b.z<33u);
- pos=at;q=at0;rn=n;nrm=vec4(n,0.)*m;vec3 t=vec3(0.,-1.,0.);t-=n*dot(t,n);flow=vec4(t,0.)*m;slot=s;wear=people[who].word.x;grain=people[who].word.y;text=people[who].word.z;open=people[who].shape.w;woman=people[who].shape.z;face=people[who].face;mood=people[who].mood;
+ pos=at;q=at0;rn=n;nrm=vec4(n,0.)*m;vec3 t=vec3(0.,-1.,0.);t-=n*dot(t,n);flow=vec4(t,0.)*m;slot=s;wear=people[who].word.x;grain=people[who].word.y;text=people[who].word.z;open=people[who].shape.w;woman=people[who].shape.z;face=people[who].face;mood=people[who].mood;for(int i=0;i<4;i++)wound[i]=people[who].wound[i];
  vary=vec3(extra.z,extra.w,(onArm.x?w0:0.)+(onArm.y?w.x:0.)+(onArm.z?w.y:0.));
  dye=linearPaint(rgb(people[who].colour[s]));second=linearPaint(rgb(people[who].colour[8]));hairs=linearPaint(rgb(people[who].colour[1]));
  gl_Position=camera(at+eye);
@@ -305,7 +305,7 @@ void main(){
 }
 )GLSL";
 constexpr char figureFS[]=R"GLSL(
-in vec3 pos,nrm,q,rn,flow;flat in uint slot,wear,grain,text;flat in vec3 dye,second,hairs;flat in float open;flat in float woman;flat in vec4 face,mood;in vec3 vary;
+in vec3 pos,nrm,q,rn,flow;flat in uint slot,wear,grain,text;flat in vec3 dye,second,hairs;flat in float open;flat in float woman;flat in vec4 face,mood;flat in vec4 wound[4];in vec3 vary;
 layout(location=0) out vec4 result;
 float cell3(vec3 p){p=fract(p*vec3(.1031,.11369,.13787));p+=dot(p,p.yzx+19.19);return fract((p.x+p.y)*p.z);}
 float n3(vec3 x){vec3 i=floor(x),f=fract(x);f=f*f*(3.-2.*f);
@@ -381,6 +381,11 @@ void main(){
   vec3 iris=dye*(.75+.9*smoothstep(.004,.013,r));iris*=1.-.65*smoothstep(big-.0030,big-.0008,r);a=mix(iris,vec3(.80,.79,.77),smoothstep(big-px,big+px,r));a=mix(vec3(.006),a,smoothstep(hole-px,hole+px,r));
   a=mix(a,vec3(1.5),smoothstep(.0036+px,.0036-px,length(e-vec2(.0050,.0062)))*min(1.,.004/px));rough=.10;shine=.9;wet=1.;ao=mix(ao,1.,.35);
  }else if(slot==12u){rough=.08;shine=.7;a*=.6;glow=2.4;}
+ // Where they are hurt: soaked cloth with a ragged edge that runs down, and the hole itself.
+ if(slot!=7u&&slot!=12u)for(int i=0;i<4;i++){vec4 w=wound[i];if(w.w==0.)continue;vec3 o=q-w.xyz;float r=length(o),R=abs(w.w);if(r>R*2.6)continue;
+  if(o.y<0.)o.y*=.55;float rag=(n3(q*34.+float(i)*7.+s0)-.5)*.75+(n3(q*95.+s0)-.5)*.30,e=length(o)/R+rag;float in_=w.w>0.?1.-smoothstep(.82,1.,e):(1.-smoothstep(.35,.95,e))*(.45+.55*step(.45,n3(vec3(q.xz*60.,q.y*260.))));if(slot==0u)in_*=.92;
+  vec3 red=mix(vec3(.30,.010,.012),vec3(.13,.005,.007),smoothstep(.9,.1,e));a=mix(a,slot==0u||w.w<0.?red:red*(.55+.9*dot(a,vec3(.33))),in_*.95);rough=mix(rough,.24,in_);shine=mix(shine,.35,in_);sheen*=1.-in_;through*=1.-in_;glow*=1.-in_;
+  if(w.w>0.){float hole=1.-smoothstep(.0055,.0085,r+rag*.004);a=mix(a,vec3(.012,.001,.002),hole);float rim=smoothstep(.0055,.0085,r)*(1.-smoothstep(.0095,.0135,r));a=mix(a,vec3(.35,.02,.02),rim*.6);}}
  if(dot(n,v)<.04)n=normalize(n+v*(.05-dot(n,v)));
  float shut=ao*mix(.80,1.,smoothstep(0.,.5,q.y));
  vec3 l=sun,key=sunlight();float lit=dot(n,l),vis=lightAt(eye+pos,flat_,dot(flat_,l)),nl=max(0.,lit);

@@ -8,8 +8,8 @@
 // The five aircraft of planes.mjs keep the numbers of the old fleet. A map that
 // still names one of the three that are gone gets the nearest of these instead.
 export const planes=[,'Private jet','Airbus A320',,,'F-35 Lightning','Concorde','Airbus A380']
-const instead=[1,1,2,7,2,5,6,7],sizes={1:[20.4,21.2],2:[35.8,37.6],5:[10.7,15.7],6:[25.6,61.7],7:[79.5,72.8]} // span, length
-export const planeSize=instead.map(i=>sizes[i]),inService=i=>instead[i]
+const instead=[1,1,2,7,2,5,6,7],sizes={1:[20.4,21.2],2:[35.8,37.6],5:[10.7,15.7],6:[25.6,61.7],7:[79.5,72.8]} // span, length, before planes.mjs makes them larger
+export const planeSize=instead.map(i=>sizes[i].map(x=>x*1.18)),inService=i=>instead[i]
 const hyp=Math.hypot,ground=275,line=24 // seconds: when a jet reaches the taxiway, and from the hold to the roll
 export const dayOf=air=>({hold:ground+(air.turnround??215),period:ground+(air.turnround??215)+line})
 // The way a jet goes on the ground, from leaving the runway to waiting for it
@@ -40,14 +40,22 @@ export function flightKeys(air,jet){
 }
 // Where a jet is at a moment of its day, near enough to check for trouble.
 export function whereIs(keys,t){let i=1;while(i<keys.length-1&&keys[i][0]<t)i++;const a=keys[i-1],b=keys[i],u=Math.min(1,Math.max(0,(t-a[0])/(b[0]-a[0]||1)));return [1,2,3].map(c=>a[c]+(b[c]-a[c])*u)}
+// How near a jet passes to a plane left standing: nose to tail and wing tip to wing tip of both.
+function clearOf(p,q,model,s){
+ const [w,l]=planeSize[model],h=hyp(q[0]-p[0],q[2]-p[2]);if(h<.01)return 99;const f=[(q[0]-p[0])/h,(q[2]-p[2])/h],[W,L]=planeSize[s.model],a=(s.turn??0)*Math.PI/2,g=[Math.sin(a),Math.cos(a)];let best=99
+ for(let i=-4;i<=4;i++)for(const [x,z] of [[p[0]+f[0]*l*i/8,p[2]+f[1]*l*i/8],[p[0]-f[1]*w*i/8,p[2]+f[0]*w*i/8]]){const u=x-s.x,v=z-s.z,along=Math.abs(u*g[0]+v*g[1]),across=Math.abs(u*g[1]-v*g[0])
+  best=Math.min(best,hyp(Math.max(0,along-L/2),across),hyp(along,Math.max(0,across-W/2)))}
+ return best-l*.06
+}
 // Jets that would touch each other, a standing plane or be on the runway together.
 export function airTrouble(air){
- const {period}=dayOf(air),jets=air.jets.map(j=>({j,k:flightKeys(air,j),r:Math.max(...planeSize[j.model])/2})),bad=[]
+ // A plane fills no circle: between its nose and its wing tips there is room.
+ const reach=m=>Math.max(...planeSize[m])*.425,{period}=dayOf(air),jets=air.jets.map(j=>({j,k:flightKeys(air,j),r:reach(j.model)})),bad=[]
  const at=(v,t)=>whereIs(v.k,((t+(v.j.start??0))%period+period)%period)
  for(let t=0;t<period;t+=.5){const p=jets.map(v=>at(v,t))
   for(let a=0;a<jets.length;a++){
    for(let b=a+1;b<jets.length;b++){const d=hyp(p[a][0]-p[b][0],(p[a][1]-p[b][1])*1.5,p[a][2]-p[b][2]),need=jets[a].r+jets[b].r;if(d<need+3)bad.push(['meet',a,b,t,+(d-need).toFixed(1)]);const on=q=>q[1]<60&&Math.abs(q[2]-air.z)<air.taxi*.6&&Math.abs(q[0]-air.x)<900;if(on(p[a])&&on(p[b]))bad.push(['runway',a,b,t])}
-   if(p[a][1]<5)(air.stands??[]).forEach((s,i)=>{const d=hyp(p[a][0]-s.x,p[a][2]-s.z)-jets[a].r-Math.max(...planeSize[s.model])/2;if(d<2)bad.push(['parked',a,i,t,+d.toFixed(1)])})}}
+   if(p[a][1]<5)(air.stands??[]).forEach((s,i)=>{if(hyp(p[a][0]-s.x,p[a][2]-s.z)>(reach(s.model)+jets[a].r)*1.2+4)return;const d=clearOf(p[a],at(jets[a],t+.5),jets[a].j.model,s);if(d<3)bad.push(['parked',a,i,t,+d.toFixed(1)])})}}
  return bad
 }
 export function checkAir(air){

@@ -374,7 +374,25 @@ function lightning(){
 // A guided missile lying along the plane, nose at p, with its own fins.
 function missile(P,p,l,r,span){P.turned(p,'z',[[0,.004,0x2b3035,F.glass],[l*.03,r*.6],[l*.07,r*.95],[l*.09,r,0xdfe3e2,F.paint],[l*.2,r],[l*.2,r*1.02,0xe0b13a,F.paint],[l*.225,r*1.02],[l*.225,r,0xdfe3e2,F.paint],[l*.97,r],[l*.97,r*.82,0x33383c,F.metal],[l,r*.7],[l*.96,r*.3]],0xdfe3e2,F.paint,16);for(const [z,w,d] of [[.36,.62,.17],[.86,1,.13]])for(let k=0;k<4;k++){const a=PI/4+k*PI/2,q=(u,v)=>add(p,[cos(a)*(r+u*span*w*.6),sin(a)*(r+u*span*w*.6),l*z+v]);for(const e of [-.006,.006])P.face([q(0,0),q(1,l*d*.55),q(1,l*d),q(0,l*d)].map(b=>add(b,[-sin(a)*e,cos(a)*e,0])),0xaab1b4,F.paint)}}
 
-export const makers=[privateJet,airbus,lightning,concorde,doubleDecker]
+// The aircraft are drawn to their real sizes, and then all of them made a little
+// larger: beside the people and buildings of the map the real sizes look small.
+// Seats keep nearly the size of those who sit in them, on a floor with more room.
+// flight.inc has the same number for what it knows of cabins by heart.
+export const grown=1.18
+export function grow(P,k=grown){
+ const t=P.t,m=q=>q.map(x=>x*k),seat=new Uint8Array(P.v.length/3),v0=P.v.slice()
+ for(let i=0;i<P.v.length;i++)P.v[i]*=k
+ for(const s of P.names)if(s.name==='Passenger seat'){const lo=[1e9,1e9,1e9],hi=[-1e9,-1e9,-1e9],n=s.verts;for(let i=s.v;i<s.v+n;i++)for(let e=0;e<3;e++){lo[e]=min(lo[e],v0[i*3+e]);hi[e]=max(hi[e],v0[i*3+e])}
+  const foot=[(lo[0]+hi[0])/2,lo[1],(lo[2]+hi[2])/2],by=[(k+1)/2,1.04,1.04];for(let i=s.v;i<s.v+n;i++)if(!seat[i]){seat[i]=1;for(let e=0;e<3;e++)P.v[i*3+e]=foot[e]*k+(v0[i*3+e]-foot[e])*by[e]}}
+ for(const b of P.bones)b.p=m(b.p)
+ for(const p of P.probes){p[0]=m(p[0]);p[1]*=k}
+ P.solids=P.solids.map(m);if(P.lockers)P.lockers=P.lockers.map(m)
+ for(const e of ['span','length','cabinEnd','entry','wingR','tyre','r','ground','gearX','gearZ','impact','deckFloor','stairs'])if(t[e])t[e]*=k
+ t.eye=m(t.eye);const eyes=t.cabin[4];t.cabin=m(t.cabin);t.cabin[4]=min(1.66,eyes*k)
+ if(t.door)t.door=t.door.map((x,i)=>i===5?x:x*k);if(t.forward)t.forward=t.forward.map(x=>abs(x)===9?x:x*k)
+ return P
+}
+export const makers=[privateJet,airbus,lightning,concorde,doubleDecker].map(f=>()=>grow(f()))
 export const planeNames={1:'Gulfstream',2:'Airbus A320',5:'F-35 Lightning',6:'Concorde',7:'Airbus A380'}
 // The parts of a plane as Studio lists them, in order and with nothing left out:
 // what was made between two named parts gets a name as well.

@@ -29,15 +29,15 @@ bool enter(int who,bool teleport){
  auto& a=currentAir();if(U(who)>1||!a.exists)return false;
  auto& c=cabin[a.model];auto& s=currentAir().walkers[who];
  if(s.inside&&!teleport)return true;berth[who]={};
- float near=a.model==7?7.15f:who?entryZ[a.model]:(c.z0+.88f);
+ float near=a.model==7?7.15f*grown:who?entryZ[a.model]:(c.z0+.88f);
  bool upper=a.model==7&&teleport&&a.walkers[1-who].inside&&!a.walkers[1-who].outside&&a.walkers[1-who].local.y>=.3f;
- float deckY=upper?.4f:c.floor;
+ float deckY=upper?upDeck:c.floor;
  auto& host=a.walkers[1-who];
  if(teleport&&host.inside&&!host.outside)near=clamp(host.local.z+1.25f,c.z0+.25f,cabinEnd[a.model]-.15f);
  float safe=near;bool found=false;
  for(int k=0;k<(teleport?180:80);k++){
   float z=near+(k&1?1.f:-1.f)*((k+1)/2)*.49f;
-  if(a.model==7&&z>9.6f&&(!upper||z<15.45f))continue;
+  if(a.model==7&&z>9.6f*grown&&(!upper||z<15.45f*grown))continue;
   if((a.snapped&&z+.19f>=a.seam)||z<c.z0+.18f||z>cabinEnd[a.model]-.1f||emptySkin({0,deckY,z}))continue;
   if(teleport&&(emptySkin({0,deckY,z},{.16f,.04f,.16f})||
      (host.inside&&!host.outside&&ab(z-host.local.z)<.75f)))continue;
@@ -180,17 +180,17 @@ static void moveSeat(int who,float dt){
  bool jumbo=a.model==7;
  if(jumbo&&!s.outside){
   // Keep upper-deck walkers at the rail above the lower stair landing.
-  if(oldY>.12f&&s.local.z<10&&p.z>=10&&p.x<.9f){p.z=9.999f;s.v.z=0;}
-  if(p.z>=10&&p.z<=15){
-   if(s.local.x>.67f&&oldY>.12f)p.x=mx(.97f,p.x);
-   else p.x=mn(.45f,p.x);
+  if(oldY>.12f&&s.local.z<stairsFrom&&p.z>=stairsFrom&&p.x<.9f*grown){p.z=stairsFrom-.001f;s.v.z=0;}
+  if(p.z>=stairsFrom&&p.z<=stairsTo){
+   if(s.local.x>stairsSide&&oldY>.12f)p.x=mx(stairsSide+.3f,p.x);
+   else p.x=mn(stairsSide-.22f,p.x);
   }
-  if(oldY>.12f&&s.local.x>.55f&&s.local.z>=8.39f&&s.local.z<=17.21f&&
-     (p.z<8.4f||p.z>17.2f)&&p.x>.55f&&p.x<=1.72f)
-   p.z=clamp(p.z,8.4f,17.2f);
+  if(oldY>.12f&&s.local.x>.55f*grown&&s.local.z>=laneFrom-.01f&&s.local.z<=laneTo+.01f&&
+     (p.z<laneFrom||p.z>laneTo)&&p.x>.55f*grown&&p.x<=1.72f*grown)
+   p.z=clamp(p.z,laneFrom,laneTo);
  }
  Cabin c=cabinAt07(a.model,p);
- if(jumbo&&oldY>=.28f&&!stair07(p)&&p.y>=.1f)c.floor=.4f;
+ if(jumbo&&oldY>=.28f&&!stair07(p)&&p.y>=.1f)c.floor=upDeck;
  float end=a.snapped?mn(a.seam,cabinEnd[a.model]):cabinEnd[a.model],radius=fleet[a.model].spec.radius,above=c.floor+c.ceiling;
  float width=clamp(.188f*c.eyes,.2f,.32f),height=mn(c.ceiling-.04f,c.eyes*1.12f);
  // Sample the same rounded holes as the visible shell. Several overlapping
@@ -261,13 +261,13 @@ static void moveSeat(int who,float dt){
    side=ab(p.x)>c.aisle&&passage(p);
   }
   float limitX=side?radius+.45f:rows?mx(c.aisle,ab(p.x)):c.aisle;
-  float right=jumbo&&c.floor>.3f&&p.z>=8.39f&&p.z<=17.21f&&!side?1.70f:limitX;
+  float right=jumbo&&c.floor>.3f&&p.z>=laneFrom-.01f&&p.z<=laneTo+.01f&&!side?1.70f*grown:limitX;
   // Off the seats and back into the aisle at a walk, not in one step.
   if(ab(p.x)>limitX&&p.x<0||p.x>right){float in=mx(0,ab(s.local.x)-(p.x<0?limitX:right)-3.4f*dt);p.x=clamp(p.x,-limitX-in,right+in);s.v.x=0;}
   if(p.z<c.z0+.1f&&!endDoor(c.z0)){p.z=c.z0+.1f;s.v.z=0;}
   if(p.z>end-.1f&&!endDoor(end)){p.z=end-.1f;s.v.z=0;}
-  bool through=jumbo&&above<.35f&&hatch(.4f);
-  if(through)above=2.98f;
+  bool through=jumbo&&above<.35f*grown&&hatch(upDeck);
+  if(through)above=topDeck;
   bool skylight=p.y+c.eyes>above-.05f&&roofPassage();
   if(!skylight&&p.y+c.eyes>above-.05f){p.y=above-.05f-c.eyes;s.v.y=mn(0,s.v.y);}
   unboarding=side&&ab(p.x)>c.half;
@@ -298,7 +298,7 @@ static void moveSeat(int who,float dt){
   V root={(p.x<0?-1.f:1.f)*(c.half+.35f),c.floor,p.z};const float wing=wingHere(root)?skin.sample(root,false):-1000.f;
   if(wing>c.floor-.9f&&wing<c.floor+1.3f)support=c.floor;
  }
- if(jumbo&&inDeck&&!s.outside&&support<-999&&oldY>=-2.52f&&!hatch(-2.4f))support=-2.4f;
+ if(jumbo&&inDeck&&!s.outside&&support<-999&&oldY>=lowDeck-.12f&&!hatch(lowDeck))support=lowDeck;
  // The top step, where the hull curves in below the floor.
  if(!s.outside&&support<-999&&stepsAt(a,p)>-999&&oldY>=stepsAt(a,p)-.45f)support=stepsAt(a,p);
  if(s.outside){

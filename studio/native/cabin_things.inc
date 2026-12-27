@@ -25,7 +25,7 @@ static void letFall(Load& l,int i){
 }
 static bool besideHole(const A::State& a,V p,float r){for(int i=0;i<a.tears;i++){const V o=Phys::mag(a.hole[i].p-p)-a.hole[i].h;if(mx(o.x,mx(o.y,o.z))<r)return true;}return false;}
 static void openLocker(Load& l,int k,V kick){
- auto& e=A::lockers[l.model][k];l.open[k]=1;const float side=e.p.x<0?-1.f:1.f;const U s=Phys::mix(U(k)*919u+U(l.model)*7u+U(l.of->livery)*131u);const float deck=l.model==7&&e.p.y>.6f?.4f:A::cabin[l.model].floor;const int n=rnd(s)<.25f?0:rnd(s)<.75f?1:2;
+ auto& e=A::lockers[l.model][k];l.open[k]=1;const float side=e.p.x<0?-1.f:1.f;const U s=Phys::mix(U(k)*919u+U(l.model)*7u+U(l.of->livery)*131u);const float deck=l.model==7&&e.p.y>.6f?A::upDeck:A::cabin[l.model].floor;const int n=rnd(s)<.25f?0:rnd(s)<.75f?1:2;
  for(int j=0;j<n;j++){const float pick=rnd(s+3+j*7);const int kind=pick<.2f?A::RedCase:pick<.42f?A::BlueCase:pick<.6f?A::GreyCase:pick<.74f?A::GreenPack:pick<.86f?A::YellowPack:A::HandBag;
   const A::Attitude on{{0,-1.f*side,0},{0,0,1},{-side,0,0}};(void)on;const A::Attitude lie=kind<A::GreenPack?A::Attitude{{0,0,1},{-side,0,0},{0,-side,0}}:plainly;const V out{-side,-.35f,0};
   if(Thing* t=loose(l,kind,e.p+V{-side*.16f,-.02f,(j-.5f*(n-1))*.52f},kick+out*(1.0f+1.2f*rnd(s+5+j)),{lie.x,lie.y,cross(lie.x,lie.y)},deck))t->w=t->w*.6f;}
@@ -114,7 +114,7 @@ static void stirAll(){
 }
 static void forget(Load& l){if(things)for(int i=0;i<thingsMost;i++)if(things[i].used&&!things[i].away&&things[i].load==&l-load)things[i].used=false;}
 // Where the line of a mask starts, over seat j.
-static V maskTop(int m,int j){const V c=A::centreOfSeat[m][j];const auto& k=A::cabin[m];return {c.x,(c.y>.4f&&m==7?.4f+2.44f:k.floor+k.ceiling)-.545f,c.z-.18f};}
+static V maskTop(int m,int j){const V c=A::centreOfSeat[m][j];const auto& k=A::cabin[m];return {c.x,(c.y>.4f&&m==7?A::upDeck+2.44f*A::grown:k.floor+k.ceiling)-.545f,c.z-.18f};}
 static bool masked(const Load& l,const Rider& r,int i){return l.masks&&i<l.n&&r.how==Belted&&!r.doll&&!r.hurt&&simTick-l.masks>70+U(rnd(r.who+77)*330)&&rnd(r.who+78)<.9f;}
 static void line_(V a,V b,float sag,V down){const V m=(a+b)*.5f+down*sag;A::CrashFX::strut(a,m,.0036f,0xe9ecec,0);A::CrashFX::strut(m,b,.0036f,0xe9ecec,0);}
 // Over the mouth of whoever has one on.

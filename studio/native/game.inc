@@ -37,7 +37,7 @@ Camera look(V from,V to){
  V f=norm(to-from),r=norm(cross(f,{0,1,0}));return {from,f,r,cross(r,f),.615f,(split?W/2:W)/float(Ht)};
 }
 namespace Tape {void reset();bool ready();void begin(bool load,bool fast);void before();void after(bool live);void flash(V,V,float,int);int limit(int target);void cue();}
-namespace Flight {struct State;static bool dentAt(V,V);void dropPieces();bool airportRay(V,V,float&,V&,const State* skip=nullptr);int airportHit(V,float);bool wreckOverlap(V,V);float wreckFloor(V,float,float sole=0);extern int startMode;bool active(); Camera view(); void reset();void step(float);void draw();void leave();void spawn(int);void controls(float);bool writeState(H);bool readState(H,bool);void remember();void restore();}
+namespace Flight {struct State;static bool dentAt(V,V);void dropPieces();bool airportRay(V,V,float&,V&,const State* skip=nullptr);int airportHit(V,float);bool wreckOverlap(V,V);int wreckSpots(V*,float*,int);float wreckFloor(V,float,float sole=0);extern int startMode;bool active(); Camera view(); void reset();void step(float);void draw();void leave();void spawn(int);void controls(float);bool writeState(H);bool readState(H,bool);void remember();void restore();}
 bool watching;
 namespace Rail {bool lost(int);Phys::Basis lying(int);bool struckBy(int,V,float);}
 namespace Sleigh {bool overlap(V,V);float floor(V,float);bool ray(V,V,float&,V&);int hit(V,V,float);Camera chase(bool);}
@@ -641,6 +641,7 @@ static bool inPlane06(int who){return Flight::aboard(who)!=nullptr;}
 #include "models06.inc"
 #include "street_life.inc"
 #include "dolls.inc"
+#include "stains.inc"
 #include "crowd.inc"
 #include "map_rail_people.inc"
 #include "passengers.inc"
