@@ -42,6 +42,18 @@ player reported) and `.claude/skills/release/SKILL.md` (check, push and update t
 
 Search for a name before reading a file: the engine is 64,000 lines, and `renderer.inc` alone is 3,600.
 
+## Make it in Studio, not in code
+
+Movements, people, vehicles, buildings, objects and maps are made in Studio and saved as files the
+game reads, so the player can open and change them. Do not write one straight into the engine.
+
+If Studio cannot do it yet, do not quietly work round it in code. Tell the player:
+1. what Studio is missing;
+2. what would have to change in Studio to do it: which page or tool, and what they could then do there;
+3. how big a job that is, next to doing it once in code, and which you would choose.
+
+Then let them pick. Rules and physics, such as how traffic queues or a wall breaks, belong in the engine.
+
 ## Building and checking
 
 Run in `studio`. Everything goes to `native/work`, so the player's game is not touched.
@@ -72,6 +84,14 @@ node tools/engine.mjs list                  every check there is
 - Buildings keep their full detail. Streets are laid out by hand: no filling districts automatically.
 - Not to be started unless asked: bounced light, fire-crew ladders, daily lives over the full map.
 
+## Keep usage down
+
+- Search first, then read only the part you need. Do not read again what these notes, the fault list
+  or this chat already say.
+- Run only the checks your change can affect, and look in logs with `engine.mjs log`.
+- No helper agents unless the player asks for them.
+- Put several small steps in one command. Keep answers and progress notes short.
+
 ## Code and git
 
 - The engine uses no standard library. No `static` local that starts from a run-time value, and no
@@ -82,3 +102,12 @@ node tools/engine.mjs list                  every check there is
 - The repository is **public**: no names, e-mail addresses, private paths, keys, or sounds and
   pictures without a free licence.
 - Finished, checked work is committed to `studio/new-map` and pushed.
+
+## Before you stop
+
+- Do not leave finished work uncommitted. Check it and commit it.
+- If something has to stay half done, say so in `studio/UNFINISHED.md`: who you are, the date, which
+  files, what works, what does not, and the next step. Remove your entry when it is done.
+- Read that file when you start. Changed files that nobody has explained there still belong to
+  somebody: ask the player before you touch them.
+- Tell the player what is finished, what is not, and whether it is in the game they run.
