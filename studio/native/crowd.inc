@@ -19,6 +19,8 @@ struct Soul {
  int doll;float loose;bool prone;
  // Past helping, and then once somebody has made sure of it.
  B dead;
+ // The way round (paths.inc): the route they hold and the corner of it they make for, whether they have asked, and for what.
+ short trail;B corner,ask,astray;U askedAt,barredFrom;V aim_;
 };
 }
 namespace Emergency {static void work(Crowd::Soul& s);static bool inside(V p);static V middle(V p);static void step();static void spray();static void draw();static void reset();static void blast(V p,float r);static bool following(const Crowd::Soul& s);static bool holding(const Crowd::Soul& s);}
@@ -36,7 +38,8 @@ static float flat2(V a){return a.x*a.x+a.z*a.z;}
 static V level(V a){a.y=0;return norm(a);}
 static float yawOf(V f){return atan2f(-f.z,f.x);}
 static V aim(float yaw){return {cosf(yaw),0,-sinf(yaw)};}
-static void clearAll(){count=0;Aboard::clear();Dolls::clearAll();goneN=0;memset(gone,0,sizeof gone);memset(incidents,0,sizeof incidents);fresh=simTick+40;Emergency::reset();Fares::reset();}
+static void clearPaths();
+static void clearAll(){count=0;Aboard::clear();Dolls::clearAll();goneN=0;memset(gone,0,sizeof gone);memset(incidents,0,sizeof incidents);fresh=simTick+40;Emergency::reset();Fares::reset();clearPaths();}
 // ---- Where they belong --------------------------------------------------------
 static void survey(){
  if(places)return;int n=0;const U few=World::postCount;
@@ -63,18 +66,19 @@ template<class Fn> static void near(V p,float r,Fn&& fn){
  for(int z=z0;z<=z1;z++)for(U i=x0<=x1?cellAt[z*cellsX+x0]:0,e=x0<=x1?cellAt[z*cellsX+x1+1]:0;i<e;i++)fn(int(i));
 }
 static bool body(V p){return !overlap(p+V{0,1.04f,0},{.2f,.66f,.2f});}
-static float under(V p,float drop=1.2f){float y=groundY(p+V{0,.5f,0},.5f+drop),t;if(Phys::Mound::count&&Phys::Mound::top(p.x,p.z,t)&&t>y&&t<=p.y+.5f)y=t;return y;}
+static float under(V p,float drop=1.2f){float y=mx(groundY(p+V{0,.5f,0},.5f+drop),Flight::wreckFloor(p+V{0,.5f,0},.5f+drop,.196f)),t;if(Phys::Mound::count&&Phys::Mound::top(p.x,p.z,t)&&t>y&&t<=p.y+.5f)y=t;return y;}
 // Is there a way on from here? Kerbs, steps and thresholds are nothing.
 static bool sharing; // many are being moved on at once, each by itself
+static V eyeOf(int i){return i?guest.eye:user.eye;}
+static float away(V p){float d=len(p-eyeOf(0));if(split)d=mn(d,len(p-eyeOf(1)));return d;}
+#include "paths.inc"
 static int looks; // how many more may feel their way in this tick; the rest keep to their course
 static bool way(V p,V dir,float reach,float& floor){
  if(!sharing)--looks;
- V q=p+dir*reach;const float y=under(q,.75f);if(y<-900||ab(y-p.y)>.56f)return false;q.y=y;if(!body(q))return false;floor=y;return true;
+ V q=p+dir*reach;const float y=under(q,.75f);if(y<-900||ab(y-p.y)>.56f)return false;q.y=y;if(!body(q))return false;if(const int c=Paths::vehicle(q);c>=0&&Paths::vehicle(p,-.05f)!=c)return false;floor=y;return true;
 }
 static bool outdoors(V p){return !overlap(p+V{0,9.f,0},{.05f,6.8f,.05f});}
 static bool taken(U key){for(U g:gone)if(g==key)return true;return false;}
-static V eyeOf(int i){return i?guest.eye:user.eye;}
-static float away(V p){float d=len(p-eyeOf(0));if(split)d=mn(d,len(p-eyeOf(1)));return d;}
 static bool seen(V p){V d=p+V{0,1,0}-camera.eye;return split||inView(d,1.6f,dot(d,d));}
 static Soul* born(V p,V f,U key,U job){
  if(count>=most)return nullptr;Soul& s=souls[count++];memset((void*)&s,0,sizeof s);s.p=s.was=p;s.f=f;s.go=f;s.key=key;s.seed=Phys::mix(key*7u+3u);s.job=B(job);s.look=F::dress(s.seed,job);s.floor=p.y;s.speed=1.12f+.42f*rnd(s.seed+5);s.post=-1;s.helped=s.incident=-1;s.open=1;s.since=simTick;s.look.wear|=0;s.now=F::stand(0,s.seed);return &s;
@@ -168,7 +172,8 @@ void shot(V from,V to){
 void swing(V eye,V dir){if(mapMode)for(int i=0;i<count;i++){Soul& s=souls[i];V d=s.p-eye;d.y=0;if(s.state!=Down&&flat2(d)<2.3f*2.3f&&dot(level(d),level(dir))>.72f&&ab(s.p.y+1.6f-eye.y)<1.4f){throwDown(s,level(dir)*4.4f+V{0,1.6f,0},6);alarm(s.p,22,Shot);}}}
 // ---- Getting about ------------------------------------------------------------
 // Turn towards `want`, round whatever is in the way.
-static bool steer(Soul& s,V want,float speed){
+// `to` is where they are bound, if anywhere: when the straight way fails they ask for another.
+static bool steer(Soul& s,V want,float speed,const V* to=nullptr){
  // In a crowd that is running all at once each looks a little less often, and
  // nobody runs further than they have looked.
  const bool due=U(simTick)>=s.nextLook;if(due&&!sharing&&looks<=0&&U(simTick)>s.nextLook+9){s.pace=0;return !s.stuck;}
@@ -176,7 +181,8 @@ static bool steer(Soul& s,V want,float speed){
   s.nextLook=U(simTick)+(s.far?14:s.stuck?7:speed<2?9:5);
   static const float turns[]={0,.5f,-.5f,1.0f,-1.0f,1.55f,-1.55f,2.2f,-2.2f};const float base=yawOf(want);const bool was=s.stuck;s.stuck=true;
   // Hemmed in, look a couple of ways at a time.
-  const U turn=(simTick+s.seed)/7u;const bool shut=was&&speed>2;for(int n=0;n<(shut?3:9);n++){const int k=shut&&n?int((turn*4u+n*5u)%9u):n;float y;const float a=turns[k]*(s.left?-1:1);V dir=aim(base+a);if(way(s.p,dir,.55f,y)&&(speed<2.4f||k>6||way({s.p.x+dir.x*.55f,y,s.p.z+dir.z*.55f},dir,.65f,y))){if(k>2)s.left=a<0;s.go=dir;s.stuck=false;break;}}
+  const U turn=(simTick+s.seed)/7u;const bool shut=was&&speed>2;for(int n=0;n<(shut?3:9);n++){const int k=shut&&n?int((turn*4u+n*5u)%9u):n;float y;const float a=turns[k]*(s.left?-1:1);V dir=aim(base+a);if(way(s.p,dir,.55f,y)&&(speed<2.4f||k>6||way({s.p.x+dir.x*.55f,y,s.p.z+dir.z*.55f},dir,.65f,y))){if(k>2)s.left=a<0;s.go=dir;s.stuck=false;if(to)Paths::strayed(s,*to,k?k>2?3:1:-1);break;}}
+  if(s.stuck&&to)Paths::strayed(s,*to,4);
  }
  if(s.stuck){s.pace=0;if((simTick+s.seed)%50==0)s.left=!s.left;return false;}
  speed=s.pace+clamp(speed-s.pace,-.16f,.075f); // nobody is at full tilt at once
@@ -228,11 +234,11 @@ static void attend(Soul& s){
  if(s.job==F::Medic){
   if(s.helped>=count||(s.helped>=0&&(souls[s.helped].state!=Down||souls[s.helped].dead>1)))s.helped=-1;
   if(s.helped<0&&(simTick+s.seed)%24==0){float best=45*45;for(int i=0;i<count;i++){auto& o=souls[i];if(o.state!=Down||o.dead>1||simTick-o.since<90)continue;bool other=false;for(int j=0;j<count;j++)other|=souls+j!=&s&&souls[j].state==Attend&&souls[j].helped==i;const float d=flat2(o.p-s.p);if(!other&&ab(o.p.y-s.p.y)<2.5f&&d<best){best=d;s.helped=i;}}s.since=simTick;}
-  if(s.helped>=0){auto& o=souls[s.helped];V d=o.p-s.p;if(flat2(d)>1.0f){if(steer(s,level(d),s.speed)||flat2(d)<3){s.since=simTick;s.pose=Stand;}if(flat2(d)<2.2f)goto tend;footing(s);return;}
+  if(s.helped>=0){auto& o=souls[s.helped];V d=o.p-s.p;if(flat2(d)>1.0f){if(steer(s,Paths::along(s,o.p),s.speed,&o.p)||flat2(d)<3){s.since=simTick;s.pose=Stand;}if(flat2(d)<2.2f)goto tend;footing(s);return;}
    tend:s.pace=0;s.f=level(s.f+(level(d)-s.f)*.2f);s.pose=Kneel;if(simTick-s.since>60*9){if(o.dead)o.dead=2;else{o.state=Rise;o.hurt=0;o.since=simTick;++healed;}s.helped=-1;s.pose=Stand;}footing(s);return;}
  }
- V d=s.goal-s.p;d.y=0;const bool there=flat2(d)<1.4f*1.4f||(s.stuck&&simTick-s.since>90);
- if(!there&&simTick-s.since<60*40){if(!steer(s,level(d),s.speed)&&(simTick-s.since)>240)s.goal=s.p;footing(s);return;}
+ V d=s.goal-s.p;d.y=0;const bool there=flat2(d)<1.4f*1.4f||(s.barredFrom&&!s.trail&&!s.ask);
+ if(!there&&simTick-s.since<60*40){if(!steer(s,Paths::along(s,s.goal),s.speed,&s.goal)&&(simTick-s.since)>900&&!s.ask)s.goal=s.p;footing(s);return;}
  s.pace=0;V at=s.incident>=0?incidents[s.incident].p:s.threat,look=level(at-s.p);if(s.job==F::Police)look=-look;s.f=level(s.f+(look-s.f)*.12f);
  s.pose=s.job==F::Police?Hold:s.job==F::Fire?Spray:Clip;carry(s);footing(s);
  if(s.job==F::Fire&&(simTick+s.seed)%7==0&&away(s.p)<90){V h=s.p+s.f*.75f+V{0,1.15f,0};puff({h,.16f,0xd9e6ee,PuffVisualOnly|257u,s.f*11.f+V{0,3.1f,0}});}
@@ -241,6 +247,7 @@ static void attend(Soul& s){
 // ---- What can hurt ------------------------------------------------------------
 static U* bucket;static short* chain;static bool hashed;
 static U cellOf(int x,int z){return (U(x)*73856093u^U(z)*19349663u)&1023u;}
+static void clearPaths(){Paths::clearAll();}
 static void hashSouls(){if(hashed)return;hashed=true;if(!bucket){bucket=make<U>(1024);chain=make<short>(most);}memset(bucket,0,4096);for(int i=0;i<count;i++){const U c=cellOf(fl(souls[i].p.x*.25f),fl(souls[i].p.z*.25f));chain[i]=short(bucket[c])-1;bucket[c]=U(i+1);}}
 template<class Fn> static void around(V p,float r,Fn&& fn){
  hashSouls();const int x0=fl((p.x-r)*.25f),x1=fl((p.x+r)*.25f),z0=fl((p.z-r)*.25f),z1=fl((p.z+r)*.25f);
@@ -299,11 +306,11 @@ const bool calm=s.state==Stroll||s.state==AtPost||s.state==Going||s.state==Leave
   V d=s.goal-s.p;d.y=0;if(flat2(d)<.6f*.6f){if(s.post>=0){settle(s,places[s.post],s.post);return;}s.state=Stroll;s.stuck=false;return;}
   if((simTick+s.seed)%15==0&&simTick-s.since<60*20){V next=s.p+level(d)*3.f;const float road=under(next,.5f);if(road<s.p.y-.09f&&carsNear(s.p,next)){s.until=simTick+15;s.pace=0;s.aimed=simTick+16;}}
   if(s.aimed>simTick){s.pace=0;s.f=level(s.f+(level(d)-s.f)*.1f);return;}
-  if(!steer(s,level(d),s.speed)&&simTick-s.since>60*6){s.state=Leave;s.since=simTick;}if(simTick-s.since>60*45)s.state=Leave;footing(s);return;}
+  if(!steer(s,Paths::along(s,s.goal),s.speed,&s.goal)&&simTick-s.since>60*20&&!s.ask){s.state=Leave;s.since=simTick;}if(simTick-s.since>60*45)s.state=Leave;footing(s);return;}
  case Startled:{V d=level(s.threat-s.p);s.f=level(s.f+(d-s.f)*.18f);s.pace=0;if(simTick>=s.until)brave(s);return;}
  case Flee:{
-  V d=s.p-s.threat;d.y=0;const float far=len(d);V want=level(level(d)+s.go*.55f+level(V{rnd(s.seed+simTick/50)-.5f,0,rnd(s.seed+simTick/50+9)-.5f})*.35f);
-  if(!steer(s,want,s.speed)&&simTick-s.since>70&&(simTick+s.seed)%30==0&&rnd(s.seed+simTick)<.5f){s.state=Cower;s.since=simTick;s.until=simTick+60*(8+U(10*rnd(s.seed+simTick)));return;}
+  V d=s.p-s.threat;d.y=0;const float far=len(d);V want=level(level(d)+s.go*.55f+level(V{rnd(s.seed+simTick/50)-.5f,0,rnd(s.seed+simTick/50+9)-.5f})*.35f);const bool knows=Paths::escape(s,want);
+  if(!steer(s,want,s.speed,&s.threat)&&!knows&&!s.ask&&simTick-s.since>170&&(simTick+s.seed)%30==0&&rnd(s.seed+simTick)<.5f){s.state=Cower;s.since=simTick;s.until=simTick+60*(8+U(10*rnd(s.seed+simTick)));return;}
   footing(s);if(s.state!=Flee)return;if(simTick>s.until||far>45+55*s.fear){const float r=rnd(s.seed+simTick);s.state=Gaze;s.pace=0;s.pose=r<.40f?Film:r<.55f?Point:r<.7f?Hold:Stand;if(s.pose==Hold)s.pose=Stand;carry(s);s.since=simTick;s.until=simTick+60*(7+U(16*r));}return;}
  case Cower:{footing(s);s.pace=0;if(s.state==Cower&&simTick>s.until){if(len(s.p-s.threat)<26){s.state=Flee;s.since=simTick;s.until=simTick+60*8;s.speed=3.4f;}else toStreet(s);}return;}
  case Gaze:{V d=level(s.threat-s.p);s.f=level(s.f+(d-s.f)*.09f);s.pace=0;footing(s);if(s.state==Gaze&&simTick>s.until){s.fear=0;s.speed=1.1f+.4f*rnd(s.seed+3);toStreet(s);}return;}
@@ -329,8 +336,16 @@ const bool calm=s.state==Stroll||s.state==AtPost||s.state==Going||s.state==Leave
  case Surrender:{V d=level(eyeOf(0)-s.p);s.f=level(s.f+(d-s.f)*.15f);s.pace=0;if(simTick>s.until){s.threat=eyeOf(0);s.fear=.7f;s.state=Flee;s.since=simTick;s.until=simTick+60*9;s.speed=4;}return;}
  case Attend:attend(s);return;
  case Board:Fares::board(s);return;
- case Leave:{V d=s.p-s.threat;d.y=0;if(!steer(s,level(d+s.go*.5f),mx(1.2f,mn(s.speed,1.6f)))&&simTick-s.since>400){s.state=Cower;s.until=simTick+60;s.since=simTick;}else footing(s);return;}
+ case Leave:{V d=s.p-s.threat;d.y=0;V out=level(d+s.go*.5f);Paths::escape(s,out);if(!steer(s,out,mx(1.2f,mn(s.speed,1.6f)),&s.threat)&&!s.ask&&simTick-s.since>400){s.state=Cower;s.until=simTick+60;s.since=simTick;}else footing(s);return;}
  default:return;}
+}
+// Nobody walks through anybody. Two who meet each give way to their left; whoever stands is walked round.
+static void elbows(){
+ hashed=false;for(int i=int(U(simTick)%2u);i<count;i+=2){
+  Soul& s=souls[i];if(s.far||s.state>=Fall||s.state==AtPost||s.pace<.1f||s.carried||Emergency::following(s)||Emergency::holding(s))continue;const V r={-s.f.z,0,s.f.x};V push={};
+  around(s.p,.9f,[&](Soul& o){if(&o==&s||ab(o.p.y-s.p.y)>1.2f||o.carried||(s.kin&&o.kin&&(s.key^o.key)==0x40000000u))return;V d=s.p-o.p;d.y=0;const float l=len(d),near_=o.state==Down?.62f:.52f;if(l>near_)return;const float side=dot(d,r);push+=(l>.02f?d/l:r)*((near_-l)*.5f)+r*((side<-.02f?-1.f:side>.02f?1.f:-1.f)*(near_-l)*.7f);});
+  if(flat2(push)<.0001f)continue;const float l=len(push);push=push*(mn(l,.030f)/l);float y;if(way(s.p,push/mn(l,.030f),.24f,y)){s.p+=push;}
+ }
 }
 static double spent,share[4];static float worst;
 static void stepAll();
@@ -339,7 +354,7 @@ static void stepAll(){
  hashed=false;Emergency::step();Fares::step();double t=now(),u;auto lap=[&](int k){u=now();share[k]+=1000*(u-t);t=u;};if(simTick%8==0||simTick+1<fresh)manage();lap(0);if(!count)return;respond();hazards();lap(1);
  // A gun in the face.
  if(user.mode==1&&simTick%6==0&&Arsenal::ready(0)&&Arsenal::index(Toy::selected)<4){V d=forward(user.yaw,user.pitch);around(user.eye,9,[&](Soul& s){V q=s.p+V{0,1.2f,0}-user.eye;const float l=len(q);if((s.state==Stroll||s.state==AtPost||s.state==Gaze)&&dot(q,d)>.985f*l&&!seatPose(s.pose)){if(s.aimed>1000000)s.aimed=0;if(++s.aimed>4){s.aimed=0;s.post=-1;s.state=Surrender;s.pose=Stand;carry(s);s.since=simTick;s.until=simTick+60*(2+U(3*rnd(s.seed)));}}});}
- looks=44;
+ looks=44;Paths::vehicles();
  // On the way somewhere, and not about to take the place.
  auto nearly=[](const Soul& s){V d=s.goal-s.p;d.y=0;return flat2(d)<1.2f;};
  // Those who run, walk home or crouch touch nobody but themselves, so every core takes a
@@ -347,7 +362,7 @@ static void stepAll(){
  static B apart[most];static int alone[most];static int aloneN;aloneN=0;Flight::placeWrecks();
  for(int i=0;i<count;i++){const auto& s=souls[i];apart[i]=(s.state==Flee||s.state==Cower||(s.state==Going&&s.alert!=simTick&&!s.unit&&(simTick+s.seed)%45!=0&&!nearly(s)))&&!Flight::planeBeside(s.p,(simTick+s.seed)%80?4:18);if(apart[i])alone[aloneN++]=i;}
  sharing=true;parallel(aloneN,4,[](int from,int to){for(int k=from;k<to;k++)live(souls[alone[k]]);});sharing=false;Flight::leaveWrecks();
- for(int i=0,at=int(U(simTick)*37u%U(count));i<count;i++){if(!apart[at])live(souls[at]);if(++at>=count)at=0;}Emergency::spray();lap(2);
+ for(int i=0,at=int(U(simTick)*37u%U(count));i<count;i++){if(!apart[at])live(souls[at]);if(++at>=count)at=0;}Emergency::spray();Paths::run();elbows();lap(2);
 }
 // ---- How it looks -------------------------------------------------------------
 // `held` is whatever turns up in the hand for a moment.

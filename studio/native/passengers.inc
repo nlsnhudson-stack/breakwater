@@ -53,6 +53,12 @@ static void board(Load& l,const A::State& a,int index){
 }
 // ---- What a loose body in the cabin runs into ----------------------------------
 static bool bolted(const A::State& a,int j){for(int t=0;t<a.looseCount;t++)if(a.fittings[t].item==U(j))return false;return !A::cutOut(a,{A::centreOfSeat[a.model][j],0,0});}
+// A nose that has been driven into something is shorter than it was. What stood in the
+// part that is gone is out in front of it now.
+static bool pastNose(const A::State& a,V p){
+ if(a.crush<.25f)return false;const float l=A::length(a.model);if(p.z>-.13f*l+a.crush)return false;float lo=-.6f*l,hi=p.z;for(int i=0;i<12;i++){const float z=(lo+hi)*.5f,t=clamp((-z-.13f*l)/(.37f*l),0,1);(z+a.crush*t*t>p.z?hi:lo)=z;}
+ return __builtin_sqrtf(p.x*p.x+p.y*p.y)>A::CabinRush::skin(a.model,lo,atan2f(p.y,p.x))-.12f;
+}
 // What a seat is made of, where it stands: the cushion, the back with its screen
 // and table, the head rest, the arm rests and what it stands on.
 struct SeatBox {V c,h;B what;};enum SeatPart:B {Cushion,Back,HeadRest,ArmRest,Stand_};
@@ -62,14 +68,16 @@ static int seatBoxes(int m,int j,SeatBox* out){
  put(0,.325f,.482f,-.27f,.20f,w*.49f,Cushion);put(0,.36f*h,1.06f*h,.150f,.334f,w*.485f,Back);put(0,1.04f*h,1.135f*h,.165f,.295f,w*.37f,HeadRest);
  for(int s=-1;s<2;s+=2)put(s*(w*.5f+.022f),.385f,.648f,-.17f,.23f,.0225f,ArmRest);put(0,0,.33f,-.12f,.16f,w*.34f,Stand_);return n;
 }
-static int pulledIn;
+static int pulledIn,killed,outFront;
+// How much of the front of the cabin has gone with it.
+static float frontOf(const A::State& a){if(a.crush<.25f)return 0;const float l=A::length(a.model),z=A::cabin[a.model].z0,t=clamp((-z-.13f*l)/(.37f*l),0,1);return a.crush*t*t;}
 static int fittings(const Dolls::Doll& d,V mid,V half,Dolls::Near* out,int most_){
  const Owner& w=*(const Owner*)d.owner;const Load& l=*w.l;const A::State& a=*l.of;const Part& s=l.part[w.part];const int m=l.model;const V c=s.q.inverse(mid);const float pad=len(half);int n=0;
  const Phys::Basis turn{s.q.x,s.q.y,s.q.z};
  auto put=[&](V p,V h,const Phys::Basis& b,float grip,bool gives=false){if(n>=most_)return;const V at=s.q.rotate(p),v=cross(s.spin,at);out[n++]={at-v*Dolls::dt,h,v,b,false,grip,gives};};
  // The floor under them, or none if that has gone.
  const float fl_=d.deck;
- const float R=A::cabin[m].half,z0=A::cabin[m].z0,z1=a.snapped&&!w.part?mn(a.seam,A::cabinEnd[m]):A::cabinEnd[m],top=fl_+A::cabinAt07(m,{c.x,fl_,c.z}).ceiling;
+ const float R=A::cabin[m].half,z0=A::cabin[m].z0+(w.part?0:frontOf(a)),z1=a.snapped&&!w.part?mn(a.seam,A::cabinEnd[m]):A::cabinEnd[m],top=fl_+A::cabinAt07(m,{c.x,fl_,c.z}).ceiling;
  // As wide as the hull is there: a deck that stops short of the wall lets people down between the two.
  const float wide=mx(R,mx(A::CabinRush::skin(m,c.z,0),A::CabinRush::skin(m,c.z,3.1416f)))+.2f;
  if(!A::emptySkinOf(a,{c.x,fl_,c.z}))put({0,fl_-.7f,c.z},{wide,.7f,pad+.6f},turn,.55f);
@@ -120,6 +128,15 @@ static void eject(Load& l,int i,int part,V push){
   if(r.doll){auto& d=Dolls::doll[r.doll-1];Dolls::toWorld(d,s.o,s.v+push,mx(0,pace-30));d.tone=.7f;n->doll=r.doll;r.doll=0;}}
  letGo(r);r.how=Nobody;
 }
+// Whoever sat in the nose when it folded goes out through the front of it. With a wall
+// in the way there, they are pushed back into what is left.
+static bool noseGone(Load& l,const A::State& a,int i){
+ auto& r=l.r[i];if(a.crush<.25f||r.how==Nobody||r.how==Flung||partOf(a,r.at.z)||r.how==Going_&&r.leg==4)return false;const Part& s=l.part[0];if(!s.known)return false;
+ const bool loose_=r.doll&&Dolls::alive(r.doll)&&!Dolls::doll[r.doll-1].held;const V p=loose_?s.q.inverse(Dolls::doll[r.doll-1].p[1]):r.still>=0?still[r.still].hips:r.at+V{0,.85f,0};if(!pastNose(a,p))return false;
+ if(!r.hurt){r.hurt=1;r.fear=1;++killed;}const V at=s.o+s.q.rotate(p),out=s.q.z*-1.f;
+ if(!overlap(at+out*.4f,{.24f,.24f,.24f})){++outFront;eject(l,i,0,out*(3+5*rnd(r.who+71))+V{0,1.2f*rnd(r.who+72),0});return true;}
+ const float by=.16f;r.at.z+=by;r.hold.z+=by;if(r.still>=0)still[r.still].hips.z+=by;if(loose_){auto& d=Dolls::doll[r.doll-1];const V m=s.q.z*by;d.base+=m;for(U b=0;b<limbs;b++){d.p[b]+=m;d.was[b]+=m;}}return false;
+}
 // The belt has given, out in the open: a body like any other from here on.
 static bool unstrap(Load& l,int i,V f){
  auto& r=l.r[i];if(!r.doll||count>=most-20)return false;auto& d=Dolls::doll[r.doll-1];const V at=Dolls::hipsOf(d);Soul* n=born(at-V{0,.9f,0},level(f+V{.001f,0,0}),Phys::mix(r.who+simTick)&0x3fffffffu|0x20000000u,F::Civilian);if(!n)return false;
@@ -135,7 +152,7 @@ static Load* of(const A::State& a){if(load)for(int i=0;i<loads;i++)if(load[i].of
 static void hit(const A::State& a,V p,float size){if(Load* l=mapMode?of(a):nullptr)struck(*l,p,size,size>.5f);}
 // A panel that was opened on purpose hurts nobody.
 static void noticed(const A::State& a){if(Load* l=mapMode?of(a):nullptr)l->tears=a.tears;}
-static int killed;static int unbelted;constexpr int freeMost=16;
+static int unbelted;constexpr int freeMost=16;
 // How much speed taken off them at once each of them lives through, in metres a second.
 static float limitOf(const Rider& r){return 9+15*rnd(r.who+61);}
 // ---- Feeling it --------------------------------------------------------------------
@@ -276,7 +293,7 @@ static void tend(Load& l,const A::State& a){
 d.heldAt=b->p+q.rotate(r.hold);d.heldTurn=spinOf_(q)*r.turn;d.swift=v;d.asleep=b->away==2&&d.age>9;if(d.jam>2)unstrap(l,i,q.rotate(r.f));continue;}
   if(i==l.n&&atControls(l,i)&&r.how==Belted&&!r.hurt&&!r.doll&&a.pilot){ // up, and out to the cabin
    r.how=Standing;r.pace=0;r.at={0,A::cabin[a.model].floor,A::cabin[a.model].z0+.55f};if(a.model==7)r.at={0,.4f,A::cabin[7].z0+4.2f};r.to=r.at;r.f={0,0,1};}
-  const int part=partOf(a,r.at.z);const Part& s=l.part[part];if(!s.known)continue;follow(l,r,part);
+  if(noseGone(l,a,i))continue;const int part=partOf(a,r.at.z);const Part& s=l.part[part];if(!s.known)continue;follow(l,r,part);
   if(atControls(l,i)&&(r.how==Belted||r.how==Out)&&A::emptySkinOf(a,r.at+V{0,.55f,0})){eject(l,i,part,s.q.rotate(norm(V{r.at.x,.3f,-.3f}))*(3+4*rnd(r.who+simTick)));continue;}
   if(i<l.n&&(r.how==Belted||r.how==Out)&&(changed||(simTick+i)%8==0)&&!bolted(a,i)){
    int k=-1;for(int j=0;j<a.looseCount;j++)if(a.fittings[j].item==U(i))k=j;

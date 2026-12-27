@@ -105,8 +105,10 @@ static void douse(V at){
 }
 // ---- What each of them does --------------------------------------------------
 static bool go(Soul& s,V to,float reach,float speed){
- V d=to-s.p;d.y=0;if(C::flat2(d)<reach*reach){s.pace=0;C::footing(s);return true;}
- if(!C::steer(s,C::level(d),speed)&&s.stuck&&++s.held>150){s.held=0;s.pace=0;C::footing(s);return true;}if(!s.stuck)s.held=0;C::footing(s);return false;
+ V d=to-s.p;d.y=0;if(C::flat2(d)<reach*reach&&ab(to.y-s.p.y)<2.2f){s.pace=0;s.trail=0;C::footing(s);return true;}
+ // As near as anybody can get to it is near enough, once they have been there.
+ if(s.barredFrom&&!s.trail&&!s.ask&&C::flat2(s.aim_-to)<4&&simTick-s.barredFrom<60*25){s.pace=0;C::footing(s);return true;}
+ if(!C::steer(s,C::Paths::along(s,to),speed,&to)&&s.stuck&&++s.held>600){s.held=0;s.pace=0;C::footing(s);return true;}if(!s.stuck)s.held=0;C::footing(s);return false;
 }
 static void stand(Soul& s,B pose,V towards){s.pace=0;const V d=C::level(towards-s.p);s.f=C::level(s.f+(d-s.f)*.12f);if(s.pose!=pose){s.pose=C::Pose(pose);C::carry(s);}C::footing(s);}
 static void work(Soul& s){
@@ -127,7 +129,7 @@ static void work(Soul& s){
   if(!(s.look.kit&F::bit(F::Hose))){s.pose=C::Spray;C::carry(s);}
   if(C::flat2(s.goal-spot)>9)s.goal=spot;if(!go(s,s.goal,1.f,2.5f)){s.water=0;return;}stand(s,C::Spray,at);
   // On until nothing burns, and a good while longer to damp it down.
-  if(burning||simTick-u.since<60*45){s.water=mn(1,s.water+.03f);s.jet=s.jet.x==0&&s.jet.z==0?at:s.jet+(at+V{sinf(simTick*.021f+s.turnNo*2)*1.1f,0,cosf(simTick*.017f+s.turnNo)*1.1f}-s.jet)*.04f;if(s.water>.8f)douse(at);}else s.water=mx(0,s.water-.03f);return;}
+  if(burning){s.water=mn(1,s.water+.03f);s.jet=s.jet.x==0&&s.jet.z==0?at:s.jet+(at+V{sinf(simTick*.021f+s.turnNo*2)*1.1f,0,cosf(simTick*.017f+s.turnNo)*1.1f}-s.jet)*.04f;if(s.water>.8f)douse(at);}else s.water=mx(0,s.water-.03f);return;}
  case Pump:{const V at=doorOf(*a,3)-a->dir*2.4f;if(go(s,at,.8f,1.8f))stand(s,C::Serve,a->p-a->dir*2.0f);return;}
  case Leader:{const V d=C::level(c.p-a->p);if(go(s,a->p+d*4.5f+rightOf(d)*4.6f,1.f,1.8f))stand(s,(simTick/300+s.seed)%2?C::Point:C::Look,c.p);return;}
  case Medic:{

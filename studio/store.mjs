@@ -3,6 +3,7 @@ import {renderCopy} from './surface-pack.mjs'
 import {excavate,tourData} from './ground.mjs'
 import {fillShelves,shipShelf,openShip,saveShip,resetShip,newShip,removeShip} from './shipshelf.mjs'
 import {openTrain,packFleet,placeVehicles,saveVehicle,resetVehicle,reshape,newVehicle,removeVehicle,madeList,openMade} from './fleet.mjs'
+import {checkMove,packMoves,limits as moveLimits,used as usedMoves} from './moves.mjs'
 export {fillShelves,shipShelf,openShip,saveShip,resetShip,newShip,removeShip,openTrain,saveVehicle,resetVehicle,reshape,newVehicle,removeVehicle,madeList,openMade}
 import fs from 'node:fs'
 import path from 'node:path'
@@ -203,10 +204,24 @@ export function saveMap(m){
 }
 // Drive a vehicle as it is on screen now, saved or not.
 export const driveVehicle=d=>{fillShelves();return playMap(testDrive(d.made!==undefined?d.name:d.slot-mapVehicle),d)}
+// ---- Movements ------------------------------------------------------------------
+const moveDir=process.env.STUDIO_MOVES??'library/moves',moveFile=n=>moveDir+'/'+slug(n)+'.json'
+export const loadMoves=()=>fs.existsSync(moveDir)?fs.readdirSync(moveDir).filter(f=>f.endsWith('.json')).sort().map(f=>checkMove(JSON.parse(fs.readFileSync(moveDir+'/'+f,'utf8')))):[]
+const keepMove=n=>{const f=moveFile(n);if(!fs.existsSync(f))return;fs.mkdirSync(moveDir+'/history',{recursive:true});fs.copyFileSync(f,moveDir+'/history/'+slug(n)+'-'+Date.now()+'.json')}
+export function saveMove(m,fresh){
+ m=checkMove(m);const f=moveFile(m.name);if(fresh&&fs.existsSync(f))throw Error('There is already a movement called '+m.name)
+ if(!fs.existsSync(f)&&loadMoves().length>=moveLimits.moves)throw Error('There is room for '+moveLimits.moves+' movements')
+ fs.mkdirSync(moveDir,{recursive:true});keepMove(m.name);fs.writeFileSync(f+'.tmp',JSON.stringify(m,null,1));fs.renameSync(f+'.tmp',f);return m
+}
+export function removeMove(n){if(usedMoves[n])throw Error('The game needs '+n+'. Change it instead');keepMove(n);fs.rmSync(moveFile(n));return loadMoves()}
+export function placeMoves(dir){const f=path.join(dir,'moves.bin'),b=packMoves(loadMoves());if(fs.existsSync(f)&&fs.readFileSync(f).equals(b))return;fs.writeFileSync(f+'.partial',b);fs.renameSync(f+'.partial',f)}
+export async function peopleFile(){
+ await promisify(execFile)(process.execPath,['people/bake.mjs','native/run/people.bin'],{env:{...process.env,ELECTRON_RUN_AS_NODE:'1'},maxBuffer:1e7,windowsHide:true});return fs.readFileSync('native/run/people.bin')
+}
 // Play a map. It loads alone, with no other town in memory.
 async function packed(m){
  // The people of the town are drawn from code too, and only again when that changes.
- await promisify(execFile)(process.execPath,['people/bake.mjs','native/run/people.bin'],{env:{...process.env,ELECTRON_RUN_AS_NODE:'1'},maxBuffer:1e7,windowsHide:true})
+ await peopleFile();placeMoves('native/run')
  const from='native/run/studio-map.json',to='native/run/map.bwworld';fs.writeFileSync(from,JSON.stringify(m))
  try{const {stdout}=await promisify(execFile)(process.execPath,['packjob.mjs',from,to],{env:{...process.env,ELECTRON_RUN_AS_NODE:'1'},maxBuffer:1e8,windowsHide:true});return JSON.parse(stdout.slice(stdout.lastIndexOf('REPORT ')+7))}
  catch(e){throw Error(/^\s*(?:Error: )(.+)$/m.exec(e.stderr??'')?.[1]??e.message)}finally{fs.rmSync(from,{force:true})}

@@ -5,6 +5,7 @@ import {builderPanel} from './builder-panel.mjs'
 import {learn,newMaster,openMaster,masterFrom,outdated} from './masters.mjs'
 import {floorPlan} from './plan.mjs'
 import {mapMaker} from './mapmaker.mjs'
+import {movePanel} from './move-panel.mjs'
 import {newMap,drawRoad,checkMap} from './maps.mjs'
 import {vehiclePanel} from './vehicle-panel.mjs'
 import {shipPanel} from './ship-panel.mjs'
@@ -376,10 +377,11 @@ async function native(mode){
  }catch(e){modal('Native test failed').append(el('pre',e.message));status('Test failed. See native/run/profile.log')}
  finally{busy=false;$('preview').disabled=false}
 }
-let maker
+let maker,mover
 click('maps',()=>{
  maker=mapMaker(modal('Map maker'),{api,status,first:maker?.map,openMaster:async name=>{$('modal').close();if(await mayLeave()){open(openMaster(name));mode=6;detail()}},openVehicle:async id=>{$('modal').close();if(await mayLeave())open(await api('load',{type:'fleet',id}))}})
 })
+click('moves',async()=>{const root=modal('Moves');status('Getting the people ready…');try{mover=await movePanel(root,{api,status,quiet:initial.smoke})}catch(e){root.textContent=e.message}})
 click('plan',()=>{
  const visibleBefore=new Set(hidden),selectionBefore=new Set(sel),oldView=$('view').value
  $('select').click()
@@ -629,11 +631,22 @@ async function shelfSmoke(){
  press('shipSave');await until(()=>$('status').textContent.startsWith('Saved'),'the ship did not save');press('shipRemove');await until(()=>doc.name==='Trawler','the ship was not removed')
  await sources(0)
 }
-if(initial.smoke&&initial.shelvesOnly){await shelfSmoke();await api('complete',{shelves:true,results})}
+// Movements: open the page, look all round, change a pose by hand, save it and take it away.
+async function moveSmoke(){
+ const need=(ok,what)=>{if(!ok)throw Error('Moves: '+what)},until=async(fn,what)=>{for(let i=0;i<400&&!fn();i++)await sleep(50);need(fn(),what+' ('+$('status').textContent+')')}
+ mover=undefined;$('moves').click();await until(()=>mover,'the page did not open: '+$('body').textContent.slice(0,200));const names=mover.list().map(m=>m.name);need(names.includes('Limp')&&names.includes('Use the saw'),'the movements are missing')
+ for(const [n,v,t] of [['Limp','Free',.25],['Climb a ladder','Side',.4],['Kneel and treat','Free',.55],['Use the saw','Free',.3],['Shove','Side',.42]]){mover.show(n);mover.view(v);mover.at(t);await sleep(150);need(!$('mvFaults').querySelector('button')||n==='',n+': '+$('mvFaults').textContent);await capture('Moves-'+n.replaceAll(' ','-'))}
+ mover.show('Shove');const was=mover.move.keys[0].pose.handRx;mover.grab('HandR',[.1,0,0]);need(mover.move.keys[0].pose.handRx>was+.03,'a hand does not follow the mouse');mover.undo();need(mover.move.keys[0].pose.handRx===was,'undo')
+ const s=$('mvSeconds');s.value=1.5;s.onchange();mover.at(.62);$('mvAdd').click();need(mover.move.keys.length===9,'a pose was not added');$('mvCopy').click();await mover.save();need(mover.list().some(m=>m.name==='Shove copy'&&m.keys.length===9),'the copy was not saved: '+$('status').textContent);$('mvDrop').click();await until(()=>!mover.list().some(m=>m.name==='Shove copy'),'the copy was not removed')
+ $('mvPlay').click();await sleep(300);$('mvPlay').click();$('modal').close();await until(()=>!$('modal').classList.contains('moving'),'closing')
+}
+if(initial.smoke&&initial.movesOnly){await moveSmoke();await api('complete',{moves:true,results})}
+else if(initial.smoke&&initial.shelvesOnly){await shelfSmoke();await api('complete',{shelves:true,results})}
 else if(initial.smoke&&initial.mapsOnly){await mapSmoke();await api('complete',{maps:true,results})}
 else if(initial.smoke){
  await mapSmoke()
  await shelfSmoke()
+ await moveSmoke()
  // Make tab: build, change, undo, swap a flat wall, furnish and measure.
  const press=id=>{const b=$(id);if(!b||b.disabled)throw Error('Make tab: '+id);b.click()},choose=(id,v)=>{const f=$(id);if(!f)throw Error('Make tab: '+id);f.value=v;f.onchange()}
  const showMake=()=>{sel.clear();mode=6;redraw();$('view').value='Orbit';vp.frame(doc.blocks,'Orbit')},kind=n=>{if($('makeAnother'))$('makeAnother').click();$('makeKind').children[n].click()}

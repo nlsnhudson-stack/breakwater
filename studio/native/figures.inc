@@ -3,21 +3,21 @@
 // four distances, into people.bin. A frame only sends the joints and a wardrobe
 // for each person in view. x points the way they face, y up, z to their right.
 namespace Figures {
-enum Slot:U {Skin,Hair,Top,Bottom,Shoe,Trim,White,Eye,Under,Prop,Sole,Hat,Screen,Brow,slots,room=16};
+enum Slot:U {Skin,Hair,Top,Bottom,Shoe,Trim,White,Eye,Under,Prop,Sole,Hat,Screen,Brow,Foil_,slots,room=16};
 enum Bone:U {Pelvis,Waist,Chest,Neck,Head,ArmL,ArmR,ForeL,ForeR,HandL,HandR,FingersL,FingersR,ThighL,ThighR,ShinL,ShinR,FootL,FootR,ToeL,ToeR,Lids,ClavicleL,ClavicleR,bones};
 // Weaves, markings and make-up, which the shader draws on.
 enum Wear:U {Stripes=1,Check=2,Denim=4,Knit=8,Nylon=16,Wool=32,Tape=64,Badge=128,Stubble=256,Makeup=512,FireTape=1024,Whites=2048,Leather=4096,Patches=8192,Cargo=16384,Grey=32768,SoftHat=65536};
 #define PEOPLE_PIECES(X) X(HeadA) X(HeadB) X(HeadC) X(HeadD) X(HeadE) X(HeadF) X(Eyes) X(Buzz) X(Crop) X(Side) X(Quiff) X(Receding) X(Curls) X(Long) X(Wavy) X(Bob) X(Bun) X(PonyTail) X(Afro) X(Mohawk) X(Beard) X(Moustache) X(Cap) X(Beanie) X(HardHat) X(Peaked) X(Helmet) X(FireHelmet) X(ChefHat) X(SunHat) X(HoodUp) \
- X(Tee) X(Jumper) X(Shirt) X(Hoodie) X(Blazer) X(Jacket) X(Puffer) X(Coat) X(Tunic) X(Dress) X(Bunker) X(HiVis) X(StabVest) X(Apron) X(LifeVest) X(Tie) X(Trousers) X(Jeans) X(Shorts) X(Skirt) X(BareLegs) X(BareArms) X(Hands) X(Trainers) X(Smart) X(Boots) X(Phone) X(Cup) X(Broom) X(Clip) X(Shopping) X(MedBag) X(Hose) X(Bag) X(Rucksack) X(Basket) X(Paper) X(Snack) X(Specs) \
- X(Cone) X(TapePost) X(Stretcher)
+ X(Tee) X(Jumper) X(Shirt) X(Hoodie) X(Blazer) X(Jacket) X(Puffer) X(Coat) X(Tunic) X(Dress) X(Bunker) X(HiVis) X(StabVest) X(Apron) X(LifeVest) X(Tie) X(Trousers) X(Jeans) X(Shorts) X(Skirt) X(BareLegs) X(BareArms) X(Hands) X(Trainers) X(Smart) X(Boots) X(Phone) X(Cup) X(Broom) X(Clip) X(Shopping) X(MedBag) X(Hose) X(Bag) X(Rucksack) X(Basket) X(Paper) X(Snack) X(Saw) X(Camera) X(Mic) X(Foil) X(Bandage) X(Specs) \
+ X(Cone) X(TapePost) X(Stretcher) X(Ladder) X(Sheet)
 #define X(n) n,
 enum Piece {PEOPLE_PIECES(X) pieces};
 #undef X
 #define X(n) #n,
 static const char* const pieceNames[]={PEOPLE_PIECES(X)};
 #undef X
-constexpr int worn=70; // what a person can have on; the rest are things in the street
-static_assert(pieces==worn+3);
+constexpr int worn=75; // what a person can have on; the rest are things in the street
+static_assert(pieces==worn+5);
 constexpr int levels=4,most=640;
 struct Vert {short p[4],n[2];B bone[3],slot,w[2],shade,tone;};static_assert(sizeof(Vert)==20);
 struct Range {U first,count;};

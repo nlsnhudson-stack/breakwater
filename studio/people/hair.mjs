@@ -3,7 +3,7 @@
 import {clamp,mix,ramp,bell,join,both,cut,ball,egg,rod,box,curve,section,noise,crease,spin} from './clay.mjs'
 import {head,faces,grown,grownBox} from './head.mjs'
 const {abs,max,min,sqrt,sin,cos,atan2,PI}=Math
-const skull=(x,y,z)=>join(egg(x,y,z,-.0150,1.6640,0,.0955,.0790,.0760),egg(x,y,z,-.004,1.6880,0,.0870,.0640,.0690),.030)
+export const skull=(x,y,z)=>join(egg(x,y,z,-.0150,1.6640,0,.0955,.0790,.0760),egg(x,y,z,-.004,1.6880,0,.0870,.0640,.0690),.030)
 // The side of the head and jaw, for hair that comes down past the ears.
 const sideOf=(x,y,z)=>y>1.62?skull(x,y,z):mix(skull(x,1.62,z),section(x+.010,z,.080,.082,.066),ramp(1.62,1.56,y))
 const around=(x,z)=>atan2(abs(z)/.077,(x+.0145)/.0965) // 0 straight ahead, pi behind

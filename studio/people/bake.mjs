@@ -15,7 +15,7 @@ import {kit} from './kit.mjs'
 import {street} from './street.mjs'
 const {abs,min,max,hypot}=Math
 export const bones=['pelvis','waist','chest','neck','head','armL','armR','foreL','foreR','handL','handR','fingersL','fingersR','thighL','thighR','shinL','shinR','footL','footR','toeL','toeR','lids','clavicleL','clavicleR']
-export const slots=['Skin','Hair','Top','Bottom','Shoe','Trim','White','Eye','Shirt','Prop','Sole','Hat','Screen','Brow']
+export const slots=['Skin','Hair','Top','Bottom','Shoe','Trim','White','Eye','Shirt','Prop','Sole','Hat','Screen','Brow','Foil']
 const B=Object.fromEntries(bones.map((n,i)=>[n,i])),levels=4,o=[0,0],near_=[0,0,0]
 // How each part of the body is shared between the joints beside it.
 const pairs={
@@ -33,6 +33,8 @@ const pairs={
  grip:(x,y,z)=>[[z>0?B.handR:B.handL,1]],
  bag:(x,y)=>{const c=ramp(1.10,1.24,y);return[[B.pelvis,1-c],[B.chest,c]]},
  chest:()=>[[B.chest,1]],
+ // Hangs from the shoulders; in somebody sitting the front lies along the thighs.
+ cape(x,y,z){const ch=ramp(1.06,1.24,y),wa=ramp(.98,1.08,y),low=(1-ch)*(1-wa),t=ramp(.97,.78,y)*ramp(-.10,.10,x)*.9,q=.5+.5*clamp(z/.10,-1,1);return[[B.chest,ch],[B.waist,(1-ch)*wa],[B.pelvis,low*(1-t)],[B.thighL,low*t*(1-q)],[B.thighR,low*t*q]]},
  still:()=>[[B.pelvis,1]],
 }
 // name -> parts, and how it hangs on the skeleton. Every one is made for a man and a woman unless the two are alike.
@@ -48,10 +50,10 @@ for(const n in layers)add(n,layers[n],n==='Apron'?'topSkirt':n==='StabVest'||n==
 for(const n in lower)add(n,lower[n],n==='Skirt'?'skirt':n==='BareLegs'?'bare':'lower')
 add('BareArms',bareArms,'top');add('Hands',hands,'hand')
 for(const n in shoes)add(n,shoes[n],'shoe')
-for(const n in kit)add(n,kit[n],n==='Bag'?'bag':n==='Rucksack'?'chest':n==='Specs'?'hat':'grip',n!=='Specs')
+for(const n in kit)add(n,kit[n],n==='Bag'?'bag':n==='Rucksack'||n==='Camera'?'chest':n==='Specs'||n==='Bandage'?'hat':n==='Foil'?'cape':'grip',!['Specs','Bandage','Camera'].includes(n))
 for(const n in street)add(n,street[n],'still',false)
 const weigh=(how,p,x,y,z,w)=>{let r=p.lid?[[B.lids,1]]:how==='topSkirt'?pairs.top(x,y,z,w,1):how==='skirt'?p.slot==='Skin'?pairs.bare(x,y,z,w):pairs.lower(x,y,z,w,1):how==='lower'&&p.slot==='Skin'?pairs.bare(x,y,z,w):pairs[how](x,y,z,w);r=r.filter(q=>q[1]>.004).sort((a,b)=>b[1]-a[1]).slice(0,3);const s=r.reduce((a,b)=>a+b[1],0);r=r.map(q=>[q[0],q[1]/s]);while(r.length<3)r.push([r[0][0],0]);return r}
-function make(i,w){
+export function make(i,w){
  const {name,make,how}=pieces[i],out=[];const parts=make(w).map(p=>({...p,full:mesh(p.f,...p.b,p.step)}))
  for(const p of parts)if(!p.full.t.length)throw Error('Nothing in '+name)
  for(let l=0;l<levels;l++){const V=[],I=[]

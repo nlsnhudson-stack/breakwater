@@ -832,25 +832,27 @@ static bool bodyOverlap(State& a,V p,V h){
  }
  return false;
 }
-static float bodyFloor(V p,float down){
- float top=-1000;
+// `sole`: how far a foot reaches to each side. Whatever would stop somebody standing
+// here has to be found as floor as well, or they sink in between two ribs and stay there.
+static float bodyFloor(V p,float down,float sole=0){
+ float top=-1000;auto off=[&](float d){d=mx(0,ab(d)-sole);return d*d;};
  if(!currentAir().exists)return top;
  for(int i=0;i<currentAir().looseCount;i++){
   if(currentAir().fittings[i].body.away==3)continue;
-  V d=currentAir().fittings[i].body.p-p;float q=.328f*.328f-d.x*d.x-d.z*d.z;
+  V d=currentAir().fittings[i].body.p-p;float q=.328f*.328f-off(d.x)-off(d.z);
   if(q<0)continue;
   float y=d.y+__builtin_sqrtf(q);if(y<=.0001f&&y>=-down)top=mx(top,p.y+y);
  }
  auto&m=fleet[currentAir().model];
  const Hulk* w=hulk();
  for(int k=0;k<m.n;k++){
-  if(w&&!(k&7)){const V& lo=w->lo[k>>3];const V& hi=w->hi[k>>3];if(lo.x>p.x||hi.x<p.x||lo.z>p.z||hi.z<p.z||lo.y>p.y||hi.y<p.y-down){k+=7;continue;}}
-  auto& v=m.samples[k];if(cutOut(currentAir(),v))continue;V d=(w?w->p[k]:probeWorld(v))-p;float r=wreckRadius(v),q=r*r-d.x*d.x-d.z*d.z;
+  if(w&&!(k&7)){const V& lo=w->lo[k>>3];const V& hi=w->hi[k>>3];if(lo.x>p.x+sole||hi.x<p.x-sole||lo.z>p.z+sole||hi.z<p.z-sole||lo.y>p.y||hi.y<p.y-down){k+=7;continue;}}
+  auto& v=m.samples[k];if(cutOut(currentAir(),v))continue;V d=(w?w->p[k]:probeWorld(v))-p;float r=wreckRadius(v),q=r*r-off(d.x)-off(d.z);
   if(q<0)continue;
   float y=d.y+__builtin_sqrtf(q);
   if(y<=.0001f&&y>=-down){
    auto& a=currentAir();
-   if(!v.part&&a.tears&&!a.piece[fragment(a,v)].away&&emptySkin(a.orient().inverse(p+V{0,y,0}-a.p)))continue;
+   if(!v.part&&a.tears&&!a.piece[fragment(a,v)].away&&emptySkin(a.orient().inverse(p+V{clamp(d.x,-sole,sole),y,clamp(d.z,-sole,sole)}-a.p)))continue;
    top=mx(top,p.y+y);
   }
  }

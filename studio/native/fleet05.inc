@@ -277,9 +277,9 @@ bool wreckOverlap(V p,V h){
  for(int i=0;i<totalPlanes();i++){auto& a=at(i);if(closeTo(a,p,len(h))&&bodyOverlap(a,p,h))return true;}
  return false;
 }
-float wreckFloor(V p,float down){
+float wreckFloor(V p,float down,float sole){
  float top=-1000;
- for(int i=0;i<totalPlanes();i++){auto& a=at(i);if(!closeTo(a,p,down))continue;Bind use(a);top=mx(top,bodyFloor(p,down));}
+ for(int i=0;i<totalPlanes();i++){auto& a=at(i);if(!closeTo(a,p,down+sole))continue;Bind use(a);top=mx(top,bodyFloor(p,down,sole));}
  return top;
 }
 static float skinRay(const State& a,V eye,V dir,float reach,V& normal){

@@ -18,3 +18,4 @@
 /projects/*.dat
 /review/*
 *.partial
+/library/moves/history/

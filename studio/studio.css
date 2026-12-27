@@ -83,3 +83,14 @@ canvas.holds{position:static;width:100%;margin-top:16px}
 .mapside .planread{padding-bottom:0}.mapfields{padding:0 16px;flex:1}.mapfields label{display:block;margin:10px 0 0}
 .mapfields :is(select,input){width:100%;margin-top:4px}.mapfields button{margin-top:10px}.mapfields h3{padding:0;margin:8px 0 0;min-height:26px}
 .mapviews{padding:16px}.mapviews button{margin-bottom:8px}#mapPicture{width:100%;border-radius:5px;margin-top:6px;display:block}#mapPicture[hidden]{display:none}
+.moving .draught{grid-template-columns:232px minmax(420px,1fr) 320px}
+.moving .planbar #mvName{width:210px}.mvViews button.on,.moving #mvList button.on{color:var(--green);background:#243c39}
+.moving #mvList{max-height:46vh;overflow:auto}.moving #mvList button{display:block;width:100%;text-align:left}
+.mvStage{display:flex;flex-direction:column;min-width:0;min-height:0}.mvStage #mvCanvas{position:static;flex:1;width:100%;min-height:0;height:0;touch-action:none}
+.mvTime{display:flex;gap:6px;align-items:center;padding:8px}.mvTime #mvLine{position:static;flex:1;height:46px;min-width:120px;border-radius:5px;touch-action:none}.mvTime span{font:12px Consolas;min-width:104px;text-align:right}.mvTime select{width:auto}
+.mvStage .hint{position:static;margin:0;padding:0 10px 9px;font-size:12px}
+.moving .mvRow{display:flex;flex-wrap:wrap;gap:5px}.moving .mvRow button{margin:0}
+.moving .mapfields{flex:none}.moving .mvSlide{display:grid!important;grid-template-columns:1fr auto;align-items:center;margin-top:7px!important}.moving .mvSlide input{grid-column:1/-1;margin:1px 0 0;padding:0}.moving .mvSlide output{font:12px Consolas;color:#9ae6ce}
+.moving .planrail label{display:block}.moving .planrail select{width:100%}
+.moving .mvTick{display:flex!important;gap:8px;align-items:center}.moving .mvTick input{width:16px;margin:0;flex:none}
+.moving details{border-top:1px solid var(--line);margin-top:9px;padding-top:7px}.moving summary{cursor:pointer;color:#d6dee8}

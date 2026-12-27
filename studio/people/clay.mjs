@@ -71,11 +71,11 @@ export function thin({v,t},want,care){
  const weigh=i=>{for(let c=0;c<3;c++)err[i*4+c]=edge(T[i*3+c],T[i*3+(c+1)%3]);err[i*4+3]=min(err[i*4],err[i*4+1],err[i*4+2])}
  for(let i=0;i<n;i++)weigh(i);let live=n,first,list;const gone=new Uint8Array(nv)
  const refs=()=>{first=new Uint32Array(nv+1);for(let i=0;i<n;i++)if(!dead[i])for(let c=0;c<3;c++)first[T[i*3+c]+1]++;for(let i=0;i<nv;i++)first[i+1]+=first[i];const at=first.slice();list=new Uint32Array(live*3);for(let i=0;i<n;i++)if(!dead[i])for(let c=0;c<3;c++)list[at[T[i*3+c]]++]=i}
- const o=[0,0,0]
- for(let pass=0;pass<260&&live>want;pass++){
+ const o=[0,0,0];let stuck=0
+ for(let pass=0;pass<260&&live>want;pass++){const had=live
   if(pass%3===0)refs();dirty.fill(0)
   // Only the cheapest few go in one round, so what is left stays even.
-  const some=[],every=max(1,live/4000|0);for(let i=0,c=0;i<n;i++)if(!dead[i]&&++c%every===0)some.push(err[i*4+3]);some.sort((a,b)=>a-b);const limit=some[min(some.length-1,(some.length*(live>want*1.6?.10:.05)|0)+(pass>120?pass:0))]
+  const some=[],every=max(1,live/4000|0);for(let i=0,c=0;i<n;i++)if(!dead[i]&&++c%every===0)some.push(err[i*4+3]);some.sort((a,b)=>a-b);const limit=some[min(some.length-1,(some.length*(min(.95,(live>want*1.6?.10:.05)+stuck*.05))|0)+(pass>120?pass:0))]
   const extra=new Map()
   for(let i=0;i<n&&live>want;i++){if(dead[i]||dirty[i]||err[i*4+3]>limit)continue
    for(let c=0;c<3;c++){if(err[i*4+c]>limit)continue;const a=T[i*3+c],b=T[i*3+(c+1)%3];edge(a,b);const px=best[0],py=best[1],pz=best[2];let bad=false
@@ -92,6 +92,8 @@ export function thin({v,t},want,care){
     for(const j of rb){const has=T[j*3]===a||T[j*3+1]===a||T[j*3+2]===a;if(has){dead[j]=1;live--;continue}for(let k=0;k<3;k++)if(T[j*3+k]===b)T[j*3+k]=a;let e=extra.get(a);if(!e)extra.set(a,e=[]);e.push(j)}
     for(const j of[...ra,...rb])if(!dead[j]){face(j,N,j*3);weigh(j);dirty[j]=1}
     break}}
+  // When the cheapest are all ones that would fold the surface, look further.
+  stuck=had-live<had*.004?stuck+1:max(0,stuck-1)
   // What was added while the list was old is folded in with the next one.
   if((pass+1)%3)refs()
  }

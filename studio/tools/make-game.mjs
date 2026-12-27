@@ -11,7 +11,7 @@ import {packMap} from '../mappack.mjs'
 import {partCache} from '../partcache.mjs'
 import {placeVehicles} from '../fleet.mjs'
 import {fillShelves} from '../shipshelf.mjs'
-import {listMaps,loadMap} from '../store.mjs'
+import {listMaps,loadMap,placeMoves} from '../store.mjs'
 import {bake} from '../people/bake.mjs'
 
 // A whole region needs more room than Node allows by default, so ask for it.
@@ -35,7 +35,8 @@ const put=(source,target)=>{
 }
 put(engine,path.join(to,'Breakwater.exe'))
 await bake(path.join(from,'people.bin'),console.log) // only when the people have changed
-for(const f of [...data,'people.bin',...fonts])put(path.join(from,f),path.join(to,f))
+placeMoves(from)
+for(const f of [...data,'people.bin','moves.bin',...fonts])put(path.join(from,f),path.join(to,f))
 const kept=partCache();fillShelves();const {data:world,report}=packMap(loadMap(name),{cache:kept});kept.close()
 fs.writeFileSync(path.join(to,'map.bwworld.partial'),world);fs.renameSync(path.join(to,'map.bwworld.partial'),path.join(to,'map.bwworld'));bytes+=world.length
 placeVehicles(to)

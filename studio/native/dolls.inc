@@ -212,7 +212,7 @@ static void pose(Doll& d,V hips,const Spin* q){
  for(U i=0;i<limbs;i++)d.was[i]=d.p[i]=d.base+d.at[i];for(int j=0;j<int(limbs)-1;j++)d.aim[j]=F::back(d.q[b.joint[j].a])*d.q[b.joint[j].b];
 }
 // Out of a frame of its own, which is at `o` and going at `v`, and into the world.
-static void toWorld(Doll& d,V o,V v,float swift){d.base+=o;d.owner=nullptr;d.about=nullptr;d.held=false;d.pull={0,-9.81f,0};d.swift=swift;for(U i=0;i<limbs;i++){d.p[i]+=o;d.was[i]+=o;d.v[i]+=v;}}
+static void toWorld(Doll& d,V o,V v,float swift){d.base+=o;d.owner=nullptr;d.about=nullptr;d.held=false;if(d.asleep){d.asleep=false;++awake;}d.quiet=0;d.pull={0,-9.81f,0};d.swift=swift;for(U i=0;i<limbs;i++){d.p[i]+=o;d.was[i]+=o;d.v[i]+=v;}}
 static void keep(int i){if(alive(i))doll[i-1].kept=simTick;}
 // Where the hips are, for whoever it belongs to.
 static V hipsOf(const Doll& d,float mixing=1){const Build& b=build_[d.woman];const V p=d.was[0]+(d.p[0]-d.was[0])*mixing;const Spin q=F::between(d.wasQ[0],d.q[0],mixing);return p-turned(q,b.com[0])*d.tall;}

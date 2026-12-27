@@ -73,9 +73,76 @@ static WayIn wayIn(V eye){
  auto all=[&](const State& a,int kind,int index){test(a,kind,index);if(a.exists&&a.snapped)for(int k=1;k<=aftBay;k+=aftBay-1)if(a.piece[k].away)test(a,kind,index,k);};
  for(int i=0;i<2;i++)all(i?second:plane,1,i);for(int i=0;i<book.count;i++)all(book.retired[i],2,i);return best;
 }
-static bool canClimbIn(const User& u){return mapMode&&!replay&&u.mode==1&&wayIn(u.eye).plane.kind!=0;}
+// What is under somebody's feet in there: sound floor, or the wall or roof they would
+// be standing on where it lies over. Nothing, where the hole took that as well.
+static bool footIn(const State& a,V from,V up,V& foot){
+ const auto& c=cabin[a.model];const float top=a.model==7?2.98f:c.floor+c.ceiling;V was=from;
+ auto sound=[&](V p){int open=0;for(int k=-1;k<2;k++)for(int j=-1;j<2;j++)open+=a.tears&&emptySkinOf(a,{p.x+.16f*k,p.y,p.z+.16f*j});return open<4;};
+ for(float t=.04f;t<2.6f;t+=.04f){const V p=from-up*t;
+  for(int d=0;d<(a.model==7?2:1);d++){const float y=d?.4f:c.floor;if(was.y>y&&p.y<=y&&sound({p.x,y,p.z})){foot={p.x,y,p.z};return true;}}
+  if(was.y<top&&p.y>=top&&sound({p.x,top,p.z})){foot={p.x,top,p.z};return true;}
+  if(__builtin_sqrtf(p.x*p.x+p.y*p.y)>=mn(wallAt(a,p),c.half+.1f)-.04f){if(a.tears&&emptySkinOf(a,norm(V{p.x,p.y+.0001f,0})*wallAt(a,p)+V{0,0,p.z}))return false;foot=was;return true;}
+  was=p;}
+ return false;
+}
+static bool roomFor(const State& a,V foot,V up){
+ const V m=foot+up*.62f;for(U j=0;j<chairs[a.model].n;j++){const V o=Phys::mag(centreOfSeat[a.model][j]-m)-extentOfSeat[a.model][j];if(o.x<.16f&&o.y<.40f&&o.z<.16f&&CabinKit06::mounted(a,int(j)))return false;}
+ const auto& front=fore[a.model];for(int i=0;i<front.n;i++){const auto& b=front.box[i];if(m.x>b.lo.x-.2f&&m.x<b.hi.x+.2f&&m.y>b.lo.y-.3f&&m.y<b.hi.y+.3f&&m.z>b.lo.z-.2f&&m.z<b.hi.z+.2f)return false;}return true;
+}
+// Somewhere to stand near a way in: the hole may well have taken the floor beside it.
+static bool standIn(const State& a,int part,V at,V up,V& foot){
+ float lo,end;reachOf(a,part,lo,end);static const float along[]={0,.4f,-.4f,.8f,-.8f,1.3f,-1.3f,1.9f,-1.9f},across[]={1,.5f,0,-.5f,-1,-1.6f};
+ for(int pass=0;pass<2;pass++)for(float z:along)for(float x:across){const V p={at.x*x,at.y,at.z+z};if(p.z<lo+.3f||p.z>end-.3f||__builtin_sqrtf(p.x*p.x+p.y*p.y)>cabin[a.model].half-.25f)continue;if(footIn(a,p,up,foot)&&(pass||roomFor(a,foot,up)))return true;}
+ return false;
+}
+static U insideLast;
+// A cupboard or a partition is not pushed over.
+static bool tightBox(const State& a,V foot,V up){const V m=foot+up*.62f;const auto& front=fore[a.model];for(int i=0;i<front.n;i++){const auto& b=front.box[i];if(m.x>b.lo.x-.2f&&m.x<b.hi.x+.2f&&m.y>b.lo.y-.3f&&m.y<b.hi.y+.3f&&m.z>b.lo.z-.2f&&m.z<b.hi.z+.2f)return true;}return false;}
+// A hole or a torn end straight ahead with sound floor beyond it and nothing but the
+// hole in between, at the knee and at the chest. A floor at waist height is climbed on to.
+struct Through {DoorFind plane;V foot;int part;float rise;bool tight;};static int whyNot[6];static bool tellWay;
+static Through through(const User& u,V way,float reach,float high){
+ Through got={};
+ auto test=[&](const State& a,int kind,int index,int part=0){
+  if(got.plane.kind)return;InPiece into(a,part);if(!settled(a)||(!a.crashed&&!a.tears)||single[a.model]||awayFrom(a,u.eye)>length(a.model))return;
+  const auto q=a.orient();const V up=q.inverse({0,1,0}),feet=q.inverse(u.eye-V{0,1.68f,0}-a.p),chest=feet+up*.95f,go=q.inverse(way);float lo,end;reachOf(a,part,lo,end);if(part&&end-lo<1.5f)return;const float half=cabin[a.model].half;
+  if(chest.z<lo-reach-.2f||chest.z>end+reach+.2f||__builtin_sqrtf(chest.x*chest.x+chest.y*chest.y)>half+reach+.9f)return;
+  if(chest.z<lo&&!part)return;if(chest.z>end&&!(a.snapped&&part!=aftBay))return; // that end is not torn open
+  const V along=norm(cross(up,go)+V{0,0,.0001f});static const float aside[]={0,.35f,-.35f,.7f,-.7f};
+  // Seats that stand in the way are pushed over, if there is nowhere else to put a foot.
+  for(int pass=0;pass<2;pass++)for(float w:aside)for(float d=.15f;d<reach;d+=.2f){const V c=chest+go*d+along*w;if(c.z<lo+.12f||c.z>end-.12f)continue;
+   for(float from=.5f;from<high+.1f;from+=.6f){const V s=c+up*from;if(__builtin_sqrtf(s.x*s.x+s.y*s.y)>half-.1f)continue;
+    V foot;if(!footIn(a,s,up,foot)||(up.y>.62f&&foot.y<cabin[a.model].floor-.1f)||__builtin_sqrtf(foot.x*foot.x+foot.y*foot.y)>mx(half,wallAt(a,foot))){whyNot[0]++;continue;}const bool roomy=roomFor(a,foot,up);if(!pass&&!roomy){whyNot[1]++;continue;}const float rise=dot(foot-feet,up);if(rise>high||rise<-1.3f){whyNot[2]++;continue;}
+    bool open=true;for(int k=0;k<2&&open;k++){const V a0=feet+up*(k?mx(.95f,rise+.95f):mx(.45f,rise+.35f)),b0=foot+up*(k?.95f:.35f);float last=__builtin_sqrtf(a0.x*a0.x+a0.y*a0.y)-wallAt(a,a0);for(int j=1;j<=8&&open;j++){const V p=a0+(b0-a0)*(j/8.f);const float r=__builtin_sqrtf(p.x*p.x+p.y*p.y)-wallAt(a,p);if((r<0)!=(last<0)&&p.z>lo&&p.z<end&&!(a.tears&&emptySkinOf(a,norm(V{p.x,p.y+.0001f,0})*wallAt(a,p)+V{0,0,p.z})))open=false;last=r;}}
+    if(!open){whyNot[3]++;continue;}if(tightBox(a,foot,up)){whyNot[4]++;continue;}got={{kind,index},foot,part,rise,!roomy};return;}}
+  };
+ auto all=[&](const State& a,int kind,int index){test(a,kind,index);if(a.exists&&a.snapped)for(int k=1;k<=aftBay;k+=aftBay-1)if(a.piece[k].away)test(a,kind,index,k);};
+ for(int i=0;i<2;i++)all(i?second:plane,1,i);for(int i=0;i<book.count;i++)all(book.retired[i],2,i);return got;
+}
+static bool goThrough(const User& u,const Through& got,int who){
+ const float yaw=u.yaw,pitch=u.pitch;const V eye=u.eye;const int livery=doorPlane(got.plane).livery;const bool old=got.plane.kind==2;if(!takePlane(got.plane,who))return false;
+ auto& a=*aboard(who);Bind use(a);if(old)a.livery=livery;auto& s=a.walkers[who];berth[who]={&a,got.part,!a.snapped?0:a.piece[aftBay].away?2:1,a.age};InPiece in(a,got.part);const V up=worldUp(a.orient());s.lastVelocity=carried(a);
+ s.local=got.foot+up*.01f;s.v={};s.outside=0;s.support=1;s.yaw=yaw-a.yaw;s.pitch=pitch;stance07[who]=up;auto& out=who?guest:user;standing07[who].ease=0;glide[who]={};out.eye=a.p+a.orient().rotate(localEyes(s));
+ if(got.tight){const V m=got.foot+up*.6f;clearWay(a,m,m+V{0,0,.05f});}
+ // The view climbs after the feet.
+ glide[who]={a.orient().inverse(eye-out.eye),U(simTick)};out.eye=a.p+a.orient().rotate(localEyes(s));return true;
+}
+// Whichever way they look, for the key: straight ahead first, then at the wreck.
+static Through nearHole(const User& u){
+ Through got=through(u,forward(u.yaw),1.9f,1.75f);for(int k=1;k<5&&!got.plane.kind;k++)got=through(u,forward(u.yaw+(k&1?1.f:-1.f)*.55f*((k+1)/2)),1.7f,1.75f);return got;
+}
+static bool canClimbIn(const User& u){return mapMode&&!replay&&u.mode==1&&(wayIn(u.eye).plane.kind||nearHole(u).plane.kind);}
 static bool crawlIn(const User& u,int who){
- if(!mapMode||replay||u.mode!=1||aboard(who))return false;auto w=wayIn(u.eye);if(!w.plane.kind)return false;const float yaw=u.yaw;const int livery=doorPlane(w.plane).livery;const bool old=w.plane.kind==2;if(!takePlane(w.plane,who))return false;
- auto& a=*aboard(who);Bind use(a);if(old)a.livery=livery;auto& s=a.walkers[who];berth[who]={&a,w.part,!a.snapped?0:a.piece[aftBay].away?2:1,a.age};InPiece in(a,w.part);const V up=worldUp(a.orient());s.lastVelocity=carried(a);s.local=w.at-up*.62f;s.v={};s.pitch=0;s.outside=0;s.support=0;s.yaw=yaw-a.yaw;stance07[who]=up;auto& out=who?guest:user;out.eye=a.p+a.orient().rotate(localEyes(s));
+ if(!mapMode||replay||u.mode!=1||aboard(who))return false;{const Through hole=nearHole(u);if(hole.plane.kind&&goThrough(u,hole,who)){insideLast=simTick;notice("Inside the wreck    /    E at a wall   Kick a panel out");return true;}}auto w=wayIn(u.eye);if(!w.plane.kind)return false;const float yaw=u.yaw;const int livery=doorPlane(w.plane).livery;const bool old=w.plane.kind==2;if(!takePlane(w.plane,who))return false;
+ auto& a=*aboard(who);Bind use(a);if(old)a.livery=livery;auto& s=a.walkers[who];berth[who]={&a,w.part,!a.snapped?0:a.piece[aftBay].away?2:1,a.age};InPiece in(a,w.part);const V up=worldUp(a.orient());s.lastVelocity=carried(a);s.local=w.at-up*.62f;s.v={};s.pitch=0;s.outside=0;s.support=0;s.yaw=yaw-a.yaw;stance07[who]=up;{V f;if(standIn(a,w.part,w.at,up,f)){s.local=f+up*.01f;s.support=1;}}auto& out=who?guest:user;out.eye=a.p+a.orient().rotate(localEyes(s));
  notice("Inside the wreck    /    E at a wall   Kick a panel out");return true;
+}
+// Straight in through a hole or a torn end, without stopping: whoever walks at it goes
+// on walking inside, on the same feet.
+static bool walkIn(const User& u,float ahead){
+ if(!mapMode||replay)return false;if(aboard(0)){insideLast=U(simTick);return false;}
+ if(u.mode!=1||ahead<=0||U(simTick)-insideLast<40u||Swim::current(0,u))return false;
+ // Pushing against the edge of the floor and getting nowhere: a longer reach.
+ static V last;static int held;held=len(V{u.eye.x-last.x,0,u.eye.z-last.z})<.012f?held+1:0;last=u.eye;
+ const Through got=through(u,forward(u.yaw),held>6?1.7f:.9f,1.6f);if(!got.plane.kind||!goThrough(u,got,0))return false;insideLast=U(simTick);return true;
 }

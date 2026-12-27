@@ -14,8 +14,10 @@ static float stature(const Seat& s){
  if(s.outside||chairs[a.model].n<20)return 1;
  const float under=clamp((ab(s.local.x)-cabin[a.model].half+1.f)*2.6f,0,1);return 1-.10f*under*under*(3-2*under);
 }
+// Climbing in from outside, the view comes after the feet instead of jumping there.
+static struct Glide {V from;U at;} glide[2];static V glided(int who){const float u=(U(simTick)-glide[who].at)/20.f;return u>=1||u<0?V{}:glide[who].from*((1-u)*(1-u)*(1+2*u));}
 static V localEyes(const Seat& s){
- auto& a=currentAir();return s.local+stanceUp(a,&s==&a.walkers[1])*(cabin[a.model].eyes*stature(s)*(standing07[&s==&a.walkers[1]].tall>0?1.f:1-.42f*Gait::body[&s==&a.walkers[1]].low)+standing07[&s==&a.walkers[1]].ease);
+ auto& a=currentAir();return s.local+glided(&s==&a.walkers[1])+stanceUp(a,&s==&a.walkers[1])*(cabin[a.model].eyes*stature(s)*(standing07[&s==&a.walkers[1]].tall>0?1.f:1-.42f*Gait::body[&s==&a.walkers[1]].low)+standing07[&s==&a.walkers[1]].ease);
 }
 static Camera cabinCamera(int who){
  auto& a=currentAir();auto& s=currentAir().walkers[who];InPiece in(a,pieceOf(a,who));

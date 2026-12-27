@@ -37,7 +37,7 @@ Camera look(V from,V to){
  V f=norm(to-from),r=norm(cross(f,{0,1,0}));return {from,f,r,cross(r,f),.615f,(split?W/2:W)/float(Ht)};
 }
 namespace Tape {void reset();bool ready();void begin(bool load,bool fast);void before();void after(bool live);void flash(V,V,float,int);int limit(int target);void cue();}
-namespace Flight {struct State;static bool dentAt(V,V);void dropPieces();bool airportRay(V,V,float&,V&,const State* skip=nullptr);int airportHit(V,float);bool wreckOverlap(V,V);float wreckFloor(V,float);extern int startMode;bool active(); Camera view(); void reset();void step(float);void draw();void leave();void spawn(int);void controls(float);bool writeState(H);bool readState(H,bool);void remember();void restore();}
+namespace Flight {struct State;static bool dentAt(V,V);void dropPieces();bool airportRay(V,V,float&,V&,const State* skip=nullptr);int airportHit(V,float);bool wreckOverlap(V,V);float wreckFloor(V,float,float sole=0);extern int startMode;bool active(); Camera view(); void reset();void step(float);void draw();void leave();void spawn(int);void controls(float);bool writeState(H);bool readState(H,bool);void remember();void restore();}
 bool watching;
 namespace Rail {bool lost(int);Phys::Basis lying(int);bool struckBy(int,V,float);}
 namespace Sleigh {bool overlap(V,V);float floor(V,float);bool ray(V,V,float&,V&);int hit(V,V,float);Camera chase(bool);}
@@ -87,11 +87,12 @@ static bool barred(V p,V h){
 // What a person on foot runs into: all that stands, and of loose rubble only what
 // is chest high. The rest is climbed.
 static bool caught; // in among loose pieces already: they give way
+static bool tangled; // in among the ribs of a wreck with no way up: they give way too
 bool blocked(V p,V h){
  if(!mapMode||!Phys::pieces)return overlap(p,h);
  bool found=false;
  query(p,h,[&](int i){if(Terrain::ignore(i))return;const auto& b=boxes[i];if(ab(b.p.y-p.y)+.001f<b.s.y*.5f+h.y&&ab(b.p.x-p.x)+.001f<b.s.x*.5f+h.x&&ab(b.p.z-p.z)+.001f<b.s.z*.5f+h.z)found=true;});
- if(found||Terrain::overlap(p,h)||Phys::overlap(p,h,Phys::Standing)||Flight::wreckOverlap(p,h)||Sleigh::overlap(p,h))return true;
+ if(found||Terrain::overlap(p,h)||Phys::overlap(p,h,Phys::Standing)||(!tangled&&Flight::wreckOverlap(p,h))||Sleigh::overlap(p,h))return true;
  if(caught)return false;
  const float low=mx(p.y-h.y,p.y+h.y-.74f),high=p.y+h.y;
  return Phys::overlap({p.x,.5f*(low+high),p.z},{h.x*.8f,.5f*(high-low),h.z*.8f},Phys::Loose);
@@ -106,7 +107,7 @@ float footing(V p,float down){
  // The toe reaches a kerb before the eye is above it. Use the same
  // footprint for climbing, landing and leaving the trailing edge.
  V center=p-V{0,down*.5f,0},half={soleWidth-.001f,down*.5f,soleWidth-.001f};
- float top=mx(Sleigh::floor(p,down),Flight::wreckFloor(p,down));
+ float top=mx(Sleigh::floor(p,down),Flight::wreckFloor(p,down,soleWidth-.004f));
  auto support=[&](int,const Box& b){
   float y=b.p.y+b.s.y*.5f;
   if(y<=p.y+.0001f&&y>top)top=y;
@@ -538,6 +539,11 @@ void travel(float dt,float fwd,float side,bool boost,bool jump,int who){
  V half=car?motorHalf():V{soleWidth,gait.down?.482f:.843f,soleWidth};
  if(!car&&mapMode){const float up=Phys::Mound::risen(user.eye-V{0,h,0});if(up>.02f)user.eye.y+=up<3?mn(up,.10f):up;}
  caught=false;if(!car&&mapMode&&Phys::pieces){V p=user.eye-V{0,h-half.y-.036f,0};caught=Phys::overlap({p.x,p.y+half.y-.37f,p.z},{half.x*.8f,.37f,half.z*.8f},Phys::Loose);}
+ // Down among the frames of a wreck: up on top of them, a hand's breadth at a time. Where
+ // there is no room above, nothing holds them until they are out.
+ tangled=false;
+ if(!car&&mapMode){const V p=user.eye-V{0,h-half.y-.036f,0};if(Flight::wreckOverlap(p,half)){tangled=true;float up=0;for(int k=1;k<20&&!up;k++){const V q=p+V{0,.08f*k,0};if(!blocked(q,half)&&!Flight::wreckOverlap(q,half))up=.08f*k;}
+  if(up>0){tangled=false;user.eye.y+=mn(up,mx(.05f,5*dt));if(up>.08f)tangled=true;user.vy=mx(0,user.vy);user.grounded=true;}}}
  for(int step=0;step<n;step++){
   // Cars sweep the actual displacement once. The padded pedestrian
   // probe would otherwise rebound before the oriented hull ever touches.
@@ -607,7 +613,7 @@ void travel(float dt,float fwd,float side,bool boost,bool jump,int who){
   if(ab(went.x)<ab(drift.x)*.35f)drift.x=went.x;if(ab(went.z)<ab(drift.z)*.35f)drift.z=went.z;
  }else drift=drift*mx(0,1-.25f*dt);
  {V went=user.eye-priorFoot;went.y=0;Gait::feel(who,dt,len(went)/dt,side,user.grounded);}
- float change=priorFoot.y-next;
+ tangled=false;float change=priorFoot.y-next;
  walkEase06[who]=follow&&user.grounded&&ab(change)<.56f?
     clamp((walkEase06[who]+change)*expf(-16*dt),mn(-.21f,walkEase06[who]),.21f):
     // Off the ground: let a view that was still catching up finish.
@@ -908,7 +914,7 @@ void inputSample06(float dt){
  if(user.mode==2)forwardInput+=(int(pad.rt)-int(pad.lt))/255.f;
  throttleInput=clamp(forwardInput,-1,1);steeringInput=clamp(keys['D']-keys['A']+axisPad(pad.lx),-1,1);
  boostInput=boost;brakeInput=keys[32]||(pad.buttons&4096);
- if(user.mode==1&&step>0)Flight::climbSteps(user,throttleInput);
+ if(user.mode==1&&step>0){Flight::climbSteps(user,throttleInput);Flight::walkIn(user,throttleInput);}
  if(Flight::aboard(0)){consume();return;}
  if(user.mode==1)walkMotion06(0,throttleInput,steeringInput,boost,step);
  if(user.mode!=2)travel(step,throttleInput,steeringInput,boost,pressed[32]||tap(4096));
