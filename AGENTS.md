@@ -74,6 +74,10 @@ node tools/engine.mjs list                  every check there is
 
 ## How the player wants it
 
+- **Play it as the player would**, on foot, driving and flying. A passing check is not enough.
+- **Nothing just appears, floats, slides or vanishes** while somebody is watching.
+- **Nobody gets stuck**: the player, people and traffic always have a way out.
+- **Speak up** if an idea would hurt the game or its speed, and offer something better.
 - Plain words, short answers. They follow from a phone, and use a controller.
 - The British map is the whole game. London and Skipton are on `old/london-and-skipton`; never
   bring them back, and never delete that branch.
