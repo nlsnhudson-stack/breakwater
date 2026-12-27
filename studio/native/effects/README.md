@@ -1,19 +1,26 @@
-# New Map effects
+# New Map Studio sound
 
-The three .pcm files are original AI-generated sound effects from Sound, trimmed, faded and converted to headerless mono signed 16-bit little-endian samples at 48 kHz. They contain no speech or music. Keep their names and format when replacing them. Run native/build.ps1 to relink the executable after any change.
+The standalone executable embeds effects/soundbank.ima. Build from native. No external player, plug-in or network connection is needed. The mixer expands the bank once before the device starts. It does no file I/O or decompression on the audio thread.
 
-- blast.pcm supplies the transient and outdoor tail. The live synth adds pressure, travel time, obstruction, listener-relative direction and size variation.
-- fall.pcm adds masonry texture to Slab and Afterfall. Contact energy and material select the landing. Structural release alone must never play a slab.
-- glass.pcm adds the brittle attack to Pane and Glazing. The bank retains procedural chip timing and pitch variation.
+## Sources
 
-Build from the native directory as build.ps1 does. hybrid.inc embeds the PCM bytes at assembly time. No extra files are needed beside the game executable.
+See [Credits.md](Credits.md) for the 78 Freesound sources, including their individual licenses. Include those credits with any distributed build. The packaging change falls outside the audio files. The recordings include field sound, performed foley, voices and some edited composites. The car bands use extracts of the petrol, Corvette, Rover and Mercedes recordings. The jet bands use different sections of fly-bys, with the pass envelope flattened. These are approximate power bands without calibrated RPM metadata.
 
-Run the hidden desktop --map --map-sound suite with a built map. Take 6 includes the distant blast. Take 14 separates a glass break, a release and an injected masonry landing. Review the exported WAVs too. The cost recorded after each take measures only the mixer at the end of that scene.
+Sound generated four additional sources for this pass. They supply accents for folded panels and rubble, the ladder mechanism and four officer commands. The slipstream, room hum, wail and air leak retain previous generated layers. The older loose blast, fall and glass PCM are unused by this mixer.
 
-## Studio sound bank
+## Bank layout
 
-soundbank.ima embeds 53 mono Sound effects, including 30 trimmed footfalls, three vehicle impacts and 20 continuous layers. Loop tails are crossfaded into the start offline. The mixer varies loop entry, pitch and stereo spread and adds procedural detail.
+Mono 32 kHz WAVE IMA ADPCM, little endian. Each entry begins on a new 1024-byte block. Each block holds 2041 samples, starting with a signed predictor and an index. Offsets are in bytes. Lengths count decoded samples without final padding. The mixer owns the interpolation guard sample. Keep all numbered families contiguous and preserve the low, mid and high order of engine bands. The generated index asserts the layout at compile time.
 
-To replace a clip, encode 32 kHz mono WAVE IMA ADPCM with 1024-byte blocks (2041 frames per block). Concatenate only the data chunks in SoundId order. Keep effects/soundbank.inc offsets in bytes and lengths in decoded frames excluding final padding. Keep the six steps in each family contiguous. Rebuild from native to relink. sound_bank.inc expands the bank once before playback.
+The bank has four variants per event family, six per walking surface and continuous crossfaded loops. Some variants combine different segments of the same recording. Event players share a last-choice table by family. Impacts combine recorded attacks, bodies, filtered weight and scatter, with live material layers, propagation and room returns. A structure releasing and a floor hitting the ground remain separate events.
 
-The map sound suite includes footsteps, sirens, vehicle impacts and flight. Listen to window for a leak moving between sides, shelter for the transition indoors during rain, and coast-fire for the position of the fire against the surf.
+## Listening checks
+
+Use the hidden desktop map sound suite in a private output directory with matching map, aircraft, moves and people assets. The sound check writes stereo 48 kHz WAV files there. Select a single take with --sound=INDEX, or use --sound-from=INDEX and --sound-to=INDEX inclusive.
+
+- Takes 0–14 cover aircraft, street, park, explosions, rain, traffic, calls, siren and materials.
+- Takes 15–22 isolate walking surfaces, vehicle crashes, flight wind, engine load, water and rail, coast and fire, cabin openings and shelter.
+- Takes 23–25 cover near and distant rifle shots, a release followed by landings, and explosions in three spaces.
+- Takes 26–27 inject responder and rotor signals into the same mixer. These test the sounds independently from dispatch and flight logic.
+
+Listen to the exports. The logged timing samples only the mixer at the end of each take.

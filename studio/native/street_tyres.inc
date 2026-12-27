@@ -2,7 +2,7 @@
 // impact variation or the existing city engine and environmental mix.
 static int tyreBlocks;
 struct StreetDrive {
- BedAudio::Loop idle,drive,tyres;
+ BedAudio::Engine revs;BedAudio::Loop tyres,skid;
  float rollingRate;
  struct Casing {
   float low,band;
@@ -109,12 +109,10 @@ struct StreetDrive {
    lift=lift>.00001f?lift*.99946f:0;
    float engine;
    if(mapMode){
-    float loadTone=clamp((hz-30)/65+.44f*pedal,0,1);
-    int voice=state.diesel?BedAudio::Diesel:state.sport||state.bike?BedAudio::Sport:BedAudio::Drive;
-    float idleSound=idle.next(BedAudio::Idle,.75f+.008f*mn(85,hz));
-    float powerSound=drive.next(voice,clamp(.38f+hz*(state.diesel?.0065f:state.sport?.0047f:.0059f),.5f,1.73f));
-    float motor=idleSound*(1-loadTone)*.17f+powerSound*loadTone*(.16f+.28f*pedal);
-    engine=(.39f*strokes(hz,mono,pedal,mx(0,coast-pedal),weight,state)+motor)*shift*live;
+    int bank=state.diesel?BedAudio::TruckLow:state.sport||state.bike?BedAudio::Sport:BedAudio::Idle;
+    float rev=clamp((hz-26)/(state.diesel?114.f:state.sport?217.f:state.bike?137.f:167.f),0,1);
+    float motor=revs.next(bank,rev,pedal)*(.155f+.16f*pedal+.066f*rev);
+    engine=(.18f*strokes(hz,mono,pedal,mx(0,coast-pedal),weight,state)+motor)*shift*live;
     engine+=tyres.next(BedAudio::Tyres,approach(rollingRate,.57f+.73f*tyre,.00039f))*.145f*tyre;
    }else{
    float order=fire.step(hz),pulse=crank.step(hz*.5f);
@@ -163,7 +161,8 @@ struct StreetDrive {
    float k=friction*TAU*SEC*(1+jitter);
    float a=treadL.ring(x,k,.052f),b=treadR.ring(y,1.044f*k,.059f);
    float s=steel.ring(mono,k*1.57f,.11f);
-   float scuff=.055f*wheel*(1+jitter*2.4f);
+   if(mapMode)engine+=.32f*wheel*skid.next(BedAudio::Skid,.85f+.23f*tyre);
+   float scuff=(mapMode?.018f:.055f)*wheel*(1+jitter*2.4f);
    float groan=lining.ring(y,k*.29f,.167f);
    engine+=suspensionNoise+groan*wheel*.038f;
    float hissL=approach(airL,x,.31f),hissR=approach(airR,y,.29f);

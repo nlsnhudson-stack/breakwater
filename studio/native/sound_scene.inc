@@ -28,7 +28,10 @@ template<int count> static void place(Audible (&held)[count],Camera cam,V moving
  auto put=[&](Audible& h,const Due& a){
   const V to=a.p-cam.eye;const float d=mx(.5f,len(to)),reach=-a.reach;const float closing=dot(moving-a.v,to)/d,edge=clamp((reach-d)/(reach*.2f),0,1);
   h.aspect=clamp(dot(a.v,to)/(d*mx(len(a.v),1)),-1,1);
-   h.id=a.id;h.type=a.type;h.p1=a.p1;h.p2=a.p2;h.inside=0;h.gain=a.loud*edge;h.pan=clamp(dot(to,cam.right)/d,-1,1)*clamp(d*.25f,0,1);h.dist=d;h.pitch=clamp(343/(343-clamp(closing,-250,250)),.55f,1.8f);
+   h.id=a.id;h.type=a.type;h.p1=a.p1;h.p2=a.p2;h.inside=0;h.gain=a.loud*edge;
+   h.dist=d;h.wall=d>3&&d<200&&obstructed(cam.eye,a.p);
+   if(h.wall)h.gain*=.49f;
+   h.pan=clamp(dot(to,cam.right)/d,-1,1)*clamp(d*.25f,0,1);h.pitch=clamp(343/(343-clamp(closing,-250,250)),.55f,1.8f);
  };
  for(int j=0;j<due;j++)if(list[j].reach<0)for(int q=first;q<count;q++)if(held[q].id==list[j].id&&!used[q]){used[q]=true;put(held[q],list[j]);list[j].id=0;break;}
  for(int j=0;j<due;j++)if(list[j].reach<0&&list[j].id)for(int q=first;q<count;q++)if(!used[q]){used[q]=true;put(held[q],list[j]);break;}
@@ -57,7 +60,7 @@ static void outcry(Camera cam,bool still,bool roofed){
  auto put=[&](Call& c,const Crowd::Soul& a){const V to=a.p+V{0,1.5f*a.look.tall,0}-e;const float d=mx(.5f,len(to));c.pan=.85f*clamp(dot(to,cam.right)/d,-1,1)*clamp(d*.3f,0,1);c.dist=d;return .42f/(1+d*.16f)*clamp((36-d)*.12f,0,1);};
  auto at=[](int i)->const Crowd::Soul&{return i<Crowd::count?Crowd::souls[i]:Aboard::heard[i-Crowd::count];};static float shade[3];int free=-1;
  for(int k=0;k<3;k++){auto& c=s.calls[k];if(!callers[k]){free=k;continue;}const Crowd::Soul* a=nullptr;for(int i=0;i<Crowd::count+Aboard::heardN;i++)if(at(i).key==callers[k]){a=&at(i);break;}
-  if(!a||still||a->state==Crowd::Down||now-calledAt[k]>75){c.gain=0;callers[k]=0;continue;}c.gain=shade[k]*put(c,*a);}
+  if(!a||still||a->state==Crowd::Down||now-calledAt[k]>115){c.gain=0;callers[k]=0;continue;}c.gain=shade[k]*put(c,*a);}
  if(still||free<0||now-lastCall<callGap)return;
  int best=-1;float top=0;for(int i=0;i<Crowd::count+Aboard::heardN;i++){auto& a=at(i);if(a.state!=Crowd::Startled&&a.state!=Crowd::Flee)continue;const V to=a.p-e;const float d=len(to);if(d>30||ab(to.y)>7)continue;
   bool quiet=false;for(auto& q:spoken)quiet|=q.key==a.key&&now-q.at<q.rest;if(quiet)continue;const float w=r(U(i)*7u+3)/(1+d*.05f)*(a.state==Crowd::Startled?1.6f:1.f);if(w>top){top=w;best=i;}}
@@ -68,7 +71,7 @@ static void outcry(Camera cam,bool still,bool roofed){
  const bool speech=opt("--voices"),word=speech&&!child&&d>5&&x<.42f;
  // Close people gasp. Further away a fleeing adult may give a short
  // involuntary voiced catch, with its pitch and position tied to that person.
- int phrase=(!child&&d>7&&age<48&&x>.68f)?2:int(x>.63f);
+ int phrase=(!child&&d>3&&age<230&&x>.33f)?2:int(x>.63f);
  if(word)phrase=3+int(r(6)*2.99f);
  else if(speech)phrase=a.state==Crowd::Startled?(x>.7f?2:0):age>150||x>.75f?1:x>.6f?0:2;
  c={++callId,Phys::mix(a.seed+callId*977u),phrase,0,0,d,(child?300.f:woman?232.f:148.f)*(.88f+.28f*own),child?1.28f:woman?1.10f+.09f*own:.96f+.09f*own,.55f+.35f*r(7),.90f+.25f*r(8),roofed&&!a.open&&ab(a.p.y+1.6f-e.y)<3};
@@ -77,6 +80,48 @@ static void outcry(Camera cam,bool still,bool roofed){
 }
 static void gather(Camera cam,float dt){
  auto& s=requestedScene;due=0;const V e=cam.eye;dt=clamp(dt,.001f,.1f);V moving=(e-before)/dt;if(len(moving)>700)moving={};before=e;const bool still=pause;
+ // Read existing responders without mutating their tasks or dispatch state.
+ s.saw=s.ladder=s.police=s.rotor=s.rotorHit={};s.rotorSpeed=0;
+ auto locate=[&](Location& out,U id,V p,float gain,float radius,float speed=1.f){
+  V delta=p-e;float d=mx(.5f,len(delta));if(d>=radius)return;
+  float level=gain*clamp((radius-d)/12.f,0,1)/(1+.074f*d);
+  if(level<=out.gain)return;
+  bool blocked=obstructed(e,p);
+  if(blocked){level*=.48f;if(level<=out.gain)return;}
+  out={id?id:1u,level,clamp(dot(cam.right,delta)/d,-1,1),d,speed,blocked};
+ };
+ if(!still)for(int j=0;j<Crowd::count;j++){
+  auto& a=Crowd::souls[j];if(!a.unit||a.state==Crowd::Down)continue;
+  V mouth=a.p+V{0,1.45f,0};
+  if(a.job==Figures::Police){
+   if(a.pose==Crowd::Point&&a.patient)locate(s.police,a.key,mouth,.98f,41);
+   else if(a.pose==Crowd::Hold||a.pose==Crowd::Guard)locate(s.police,a.key,mouth,.68f,29);
+  }else if(a.task==Emergency::Raise)locate(s.ladder,a.since,mouth,.79f,42);
+  else if(a.task==Emergency::Sawing&&simTick-a.since>50)locate(s.saw,a.since,mouth,.56f,85);
+ }
+
+ // Keep the strongest aircraft. Reports come from changes in the damage
+ // counters, never from a voice becoming audible when walking towards it.
+ struct Seen {U key,hit,tick;int damage;};
+ static Seen seen[3];
+ for(int i=0;i<3;i++){
+  const auto& craft=News::craft[i];auto& last=seen[i];
+  if(!craft.phase){last={};continue;}
+  int damage=craft.hitsTail+craft.hitsEngine+int(!craft.pilot)+int(!craft.rotor);
+  if(last.key!=craft.seed)last={craft.seed,0,0,damage};
+  if(damage>last.damage&&!still){
+   last.hit=(simTick<<3)+2*i+1;last.tick=simTick;
+  }
+  last.damage=damage;
+  if(still)continue;
+  if(last.hit&&simTick-last.tick<12)locate(s.rotorHit,last.hit,craft.p,1.7f,245);
+  if(!craft.rotor||craft.turned<=0)continue;
+  V path=craft.p-e;
+  float closing=dot(moving-craft.v,path)/mx(1,len(path));
+  float pitch=343/(343-clamp(closing,-72,72));
+  locate(s.rotor,2*i+1,craft.p,2.13f,495,pitch);
+  if(s.rotor.id==U(2*i+1))s.rotorSpeed=clamp(craft.turned/41.f,0,1.1f);
+ }
  // Aircraft. Whatever the player sits in has the first voice to itself.
  auto* own=Flight::aboard(0);if(!own)own=Flight::aboard(1);
  if(own){const V heard=Flight::sound();const bool in=ab(heard.z)<.78f;const int kind=own->model<1?1:own->model>7?7:own->model;s.jets[0]={1+int(own==&Flight::second),kind,own->rpm,len(own->v),in?1.f:0.f,still?0.f:(in?1.f:.72f)*(kind==5?.5f:kind==6?.85f:1.f),0,in?0.f:12.f,1};
@@ -103,7 +148,7 @@ static void gather(Camera cam,float dt){
  survey(cam);const bool cabin=own&&ab(Flight::sound().z)<.78f,car=user.mode==2&&requestedDrive.state.inside;const bool roofed=ceiling<15;
  indoor+=((roofed?1.f:0.f)-indoor)*mn(1,dt*5);float room=0,close=0;for(float w:walls){room+=mn(w,40)*.25f;close+=w<28;}
  if(cabin){s.size=.16f;s.decay=.16f;s.wet=.20f;s.muffle=.86f;}else if(car){s.size=.13f;s.decay=.12f;s.wet=.10f;s.muffle=.55f;}
- else if(roofed){s.size=clamp((room+ceiling)/26,.16f,1);s.decay=.25f+1.9f*s.size*s.size;s.wet=.34f;s.muffle=clamp(.80f-room*.011f,.25f,.8f);}else{s.size=1;s.decay=.7f+.1f*close;s.wet=.035f*close;s.muffle=0;}
+ else if(roofed){s.size=clamp((room+ceiling)/26,.16f,1);s.decay=.25f+1.9f*s.size*s.size;s.wet=.34f;s.muffle=clamp(.80f-room*.011f,.25f,.8f);}else{s.size=1;s.decay=.7f+.1f*close;s.wet=.014f+.078f*close;s.muffle=0;}
  // Two-way travel to the nearest facade on each side.
  s.wallL=s.wallR=60;
  for(int j=0;j<4;j++){
@@ -129,7 +174,7 @@ static void gather(Camera cam,float dt){
   if(level>s.flame){s.flame=level;s.firePan=clamp(dot(path,cam.right)/d,-1,1);}
  }
  // Default crowd reactions are breath and foot movement. Speech is opt-in.
- const bool talk=opt("--voices");s.murmur=talk&&out?crowd*(1-.85f*fright):0;s.panic=out?fright*mn(1,.23f+crowd)*(talk?1.f:.32f):0;
+ const bool talk=opt("--voices");s.murmur=out?crowd*(1-.85f*fright):0;s.panic=out?fright*mn(1,.23f+crowd)*(talk?1.f:.32f):0;
  s.birds*=1-.97f*fright;s.gulls*=1-.86f*fright;
  if(talk||out)outcry(cam,still,roofed);else for(auto& c:s.calls)c.gain=0;
  if(still){s.murmur=s.panic=s.birds=s.gulls=0;for(auto& a:s.cars)a.gain=0;for(auto& a:s.trains)a.gain=0;for(auto& a:s.jets)a.gain=0;}

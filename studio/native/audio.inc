@@ -120,7 +120,6 @@ static bool inAircraftCabin(V flight){return ab(flight.z)>.1f&&ab(flight.z)<.78f
 static Camera view;
 static float speed,activity,nearby,enclosure;static V airframe;
 static int vehicleAge;
-#include "hybrid.inc"
 #include "sound_bank.inc"
 #include "destruction06.inc"
 struct Candidate {Puff hit;float rank;};

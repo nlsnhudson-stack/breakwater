@@ -295,26 +295,53 @@ struct Build {
   }
  }
 };
+// Recorded families share decoded samples. No per-voice allocation.
+// Each contact still has its own spatial path, scatter and physical timing.
+static int recording(Sound type){
+ using namespace BedAudio;
+ switch(type){
+  case Stone:case Brick:case Mortar:case Kerb:return Masonry0;
+  case Flurry:case Earth:case Gravel:case Roll:case Shards:return Gravel0;
+  case Slab:case Afterfall:return Slab0;
+  case Metal:case Rail:case Plating:case Bonnet:case Pleat:return Plate0;
+  case Pane:case Glazing:return Pane0;
+  case Wood:case Joists:case Splinter:return Timber0;
+  case Shock:case Strain:case Keel:case AirframeFold:case Rip:return Fracture0;
+  case Grind:case Brush:return Rake0;
+  case Chassis:case Thump:case Fender:return Body0;
+  case Deluge:case BreakingSea:return Splash0;
+  case Whirl:case Pass:case AirRush:case WakeAir:return Air0;
+  case Tone:return Key0;
+  case Horn:return Steam0;
+  case LongHorn:return Ship0;
+  case Motor:return Launch0;
+  case Crackle:return Fire0;
+  case Boom:return Blast0;
+  case Shot:return Shot0;
+  case CrushBrick:return CrushBrick0;
+  case CrushMetal:return CrushMetal0;
+  case CrushConcrete:return CrushConcrete0;
+  default:return -1;
+ }
+}
 static void prepare(){
- if(bank[0][0].wave)return;
+ static bool initialized;
+ if(initialized)return;
+ initialized=true;
  state=0x16b86a79u;
  constexpr float lengths[Count]={.73f,.71f,.76f,.68f,.84f,.86f,1.63f,2.32f,1.55f,.94f,1.14f,1.26f,.46f,.75f,2.55f,1.9f,
   .68f,.97f,1.05f,.93f,.39f,.72f,.82f,1.28f,.97f,1.04f,.49f,.82f,
   1.34f,1.83f,2.42f,.54f,1.21f,2.23f,1.42f,3.27f,.42f,1.62f,.22f,.38f,2.9f,.95f,4.1f,.66f};
  for(int i=0;i<Count;i++)for(auto& sample:bank[i]){
-  if(i>=CrushBrick){
-   sample.clip=BedAudio::HitBrick+i-CrushBrick;
+  int family=recording(Sound(i));
+  if((mapMode&&family>=0)||i>=CrushBrick){
+   sample.clip=family+int(&sample-bank[i])%4;
    sample.frames=BedAudio::entries[sample.clip].frames;
    continue;
   }
   sample.frames=int(lengths[i]*RATE);sample.wave=make<float>(sample.frames+1);
   Build{sample.wave,sample.frames}.create(Sound(i));
-  if(mapMode){
-   int variant=int(&sample-bank[i]);
-   if(i==Pane||i==Glazing)Hybrid::blend(sample.wave,sample.frames,Hybrid::glass,variant,.42f,.91f);
-   if(i==Slab)Hybrid::blend(sample.wave,sample.frames,Hybrid::fall,variant,.52f,.83f);
-   if(i==Afterfall)Hybrid::blend(sample.wave,sample.frames,Hybrid::fall,variant,.38f,.38f);
-  }
+
  }
 }
 // Dedicated heavy slots mean a shower of small fragments can never hide
@@ -334,10 +361,15 @@ struct Channel {
  bool heavy,blocked;
  void start(Sound type,V at,float amplitude,float after,float pitch,float score,bool large,V velocity){
   if(sample){spliceL+=filter*left;spliceR+=filter*right;}
-  sample=&bank[type][int(roll()*versions)];pos=at;motion=velocity;
+  int first=recording(type);
+  static int last[Count];
+  int pick;
+  if(!bank[type][0].wave)pick=BedAudio::choose(first)-first;
+  else{pick=int(roll()*(versions-1));if(pick>=last[type])++pick;last[type]=pick;}
+  sample=&bank[type][pick];pos=at;motion=velocity;
   index=filter=left=right=0;
   wait=int((len(view.eye-at)/343.f+after)*RATE);
-  blocked=obstruct;gain=amplitude*(blocked?.54f:1.f);ratio=pitch*(.888f+.224f*roll())*(sample->wave?1.f:2.f/3);priority=score;heavy=large;
+  blocked=obstruct;gain=amplitude*(blocked?.48f:1.f)*(.94f+.12f*roll());ratio=pitch*(.946f+.108f*roll())*(sample->wave?1.f:2.f/3);priority=score;heavy=large;
  }
  void render(float* l,float* r){
   if(!sample)return;
@@ -353,7 +385,7 @@ struct Channel {
   float a=amp*__builtin_sqrtf(.5f-.424f*pan),b=amp*__builtin_sqrtf(.5f+.424f*pan);
   if(index==0){left=a;right=b;}
   float dl=(a-left)/(N-wait),dr=(b-right)/(N-wait);
-  float smooth=1.f/(1.06f+.024f*distance+1.22f*back+(blocked?6.f:0));
+  float smooth=1.f/(1.19f+.029f*distance+1.22f*back+(blocked?6.f:0));
   float step=ratio*clamp(1-dot(motion,v)/(distance*343.f),.71f,1.29f);
   for(int j=wait;j<N;j++){
    int i=int(index);
@@ -527,7 +559,7 @@ static void accent(Kind kind,const Signal& s){
   case FlakShot:starts+=play(Shot,s.p,1.25f*strength,0,.58f+.04f*roll(),true);starts+=play(Thump,s.p,.62f*strength,.002f,1.5f,true);break;
   case MissileRun:starts+=play(Motor,s.p,.42f*strength,0,.62f+.05f*roll(),true);break;
   case ChargeSet:starts+=play(Tone,s.p,.5f*strength,0,1);break;
-  case TrainHorn:starts+=play(Horn,s.p,1.2f*strength,0,2.02f,true);starts+=play(Horn,s.p,1.2f*strength,.33f,1.6f,true);break;
+  case TrainHorn:starts+=play(Horn,s.p,1.03f*strength,0,mapMode?.97f:2.02f,true);starts+=play(Horn,s.p,.94f*strength,.39f,mapMode?.81f:1.6f,true);break;
   case ShipAlarm:starts+=play(s.material?LongHorn:Horn,s.p,1.3f*strength,0,1,true);break;
   case HammerSwing:starts+=play(Whirl,s.p,.8f*strength,0,.92f+.16f*roll());break;
   case HammerHit:{
@@ -565,7 +597,9 @@ static void accent(Kind kind,const Signal& s){
   case Collapse:{
    if(mapMode){
     // A release is not a landing. The solver schedules the heavy impact.
-    emit(AirRush,.58f,0,.91f);
+    emit(AirRush,.43f,0,.84f);
+    emit(Strain,.53f,.007f,.72f,-1.7f);
+    emit(Joists,.42f,.117f,.87f,1.3f);
     emit(Mortar,.32f,.024f,1.07f,1.3f);
     break;
    }

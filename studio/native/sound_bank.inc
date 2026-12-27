@@ -4,6 +4,9 @@
 namespace BedAudio {
 struct Entry {int offset,frames;};
 #include "effects/soundbank.inc"
+static_assert(Drive==Idle+1&&Fast==Idle+2&&SportMid==Sport+1&&SportHigh==Sport+2);
+static_assert(Diesel==TruckLow+1&&TruckHigh==TruckLow+2);
+static_assert(JetMid==JetLow+1&&Turbine==JetLow+2&&FighterMid==FighterLow+1&&FighterHigh==FighterLow+2);
 extern "C" const B bw_bank[],bw_bank_end[];
 asm(".section .rdata,\"dr\"\n.balign 4\n.globl bw_bank\nbw_bank:\n"
     ".incbin \"effects/soundbank.ima\"\n.globl bw_bank_end\nbw_bank_end:\n.text\n");
@@ -44,6 +47,15 @@ static float read(int id,float position){
  int i=int(position);const int16_t* a=pcm[id]+i;
  return (a[0]+(a[1]-a[0])*(position-i))*(1.f/32768);
 }
+// Audio-only choices. The history belongs to a family, not to a voice
+// slot, so rapid events on different channels cannot repeat a take.
+static int previous[Total];
+static int choose(int first,int count=4){
+ int next=int(roll()*(count-1));
+ if(next>=previous[first])++next;
+ previous[first]=next;
+ return first+next;
+}
 struct Loop {
  float pos;
  float next(int id,float rate){
@@ -61,6 +73,19 @@ static float startFrame(int id){
  layerSeed=1664525u*layerSeed+1013904223u;
  return float(layerSeed>>16)*(1.f/65536)*entries[id].frames;
 }
+// Three overlapping recordings. Pitch correction is relative to the
+// centre of each band, so an upshift unloads the high band smoothly.
+struct Engine {
+ Loop low,mid,high;
+ float next(int first,float rev,float load){
+  float v=clamp(rev+.08f*load,0,1);
+  float a=low.next(first,.81f+.82f*rev);
+  float b=mid.next(first+1,.62f+.77f*rev);
+  float c=high.next(first+2,.51f+.66f*rev);
+  float x=mn(1,2*v),y=mx(0,2*v-1);
+  return a*__builtin_sqrtf(1-x)+b*__builtin_sqrtf(x-y)+c*__builtin_sqrtf(y);
+ }
+};
 struct Layer {
  Loop a,b;float left,right,speed;
  void fill(float* l,float* r,int id,float gain,float rate,float width=.38f,float pan=0){

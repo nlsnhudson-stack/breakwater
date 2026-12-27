@@ -9,17 +9,16 @@ static void mix(int16_t* target){
  Rubble::run(l,r);StreetImpact::friction.fill(l,r);
  for(int k=0;k<6;k++)if(blastOn[k])blastOn[k]=blasts[k].fill(l,r,N);
  for(auto& k:knocks)if(k.on)k.fill(l,r);
+ response.add(l,r);
  facades.add(l,r);
- hall.add(l,r,l,r,clamp(scene.size,.12f,1),mx(.12f,scene.decay),.55f,scene.wet,N);
+ hall.add(l,r,l,r,clamp(scene.size,.12f,1),mx(.12f,scene.decay),.43f+.18f*scene.muffle,scene.wet,N);
  cabinWind.fill(l,r);
  // What goes on outside, behind whatever stands in between.
  for(int k=0;k<3;k++)callers[k].fill(scene.calls[k],x,y,m,q);echo.fill(x,y,scene.wet);
  for(int k=0;k<8;k++)cars[k].fill(scene.cars[k],x,y);for(int k=0;k<2;k++)trains[k].fill(scene.trains[k],x,y);
  for(int k=1;k<4;k++)jets[k].fill(scene.jets[k],x,y);
  const float indoors=clamp(scene.muffle,0,1);
- for(int k=0;k<4;k++){const bool gull=scene.gulls>scene.birds?k<3:k==3&&scene.gulls>.1f;singers[k].fill(x,y,.029f*(gull?scene.gulls:scene.birds),gull,scene.night>.5f,(gull?scene.gulls:scene.birds)*(scene.night>.5f?.2f:1)*(1-scene.rain*.8f));}
- {static float hl[N],hr[N],within;memset(hl,0,sizeof hl);memset(hr,0,sizeof hr);for(int k=0;k<7;k++)talkers[k].fill(hl,hr,.055f*scene.murmur,.28f*scene.panic,U(k+3));
-  const float to=clamp((indoors-.3f)*8,0,1)*(1-clamp(scene.panic*3,0,1));for(int i=0;i<N;i++){hush(within,to,.0003f);x[i]+=(1-within)*hl[i];y[i]+=(1-within)*hr[i];m[i]+=within*hl[i];q[i]+=within*hr[i];}} // company indoors, or a crowd in the street
+ for(int k=0;k<4;k++){const bool gull=scene.gulls>scene.birds?k<3:k==3&&scene.gulls>.1f;singers[k].fill(x,y,.006f*(gull?scene.gulls:scene.birds),gull,scene.night>.5f,(gull?scene.gulls:scene.birds)*(scene.night>.5f?.2f:1)*(1-scene.rain*.8f));}
  air.fill(x,y,scene);
  for(int at=0;at<N;at+=32){hush(muffle,indoors,.03f);const float g=gOf(17000*(1-muffle)*(1-muffle)+620),v=1-.55f*muffle;for(int i=at;i<at+32;i++){muffL.run(x[i],g,1.41f);muffR.run(y[i],g,1.41f);m[i]+=v*muffL.lp;q[i]+=v*muffR.lp;}}
  air.interior(m,q,scene);
@@ -33,7 +32,9 @@ static void mix(int16_t* target){
  const float shake=activity*nearby;nearby=nearby>1.e-6f?nearby*.987f:0;if(!quake.s)quake.s=0x2545f491u;
  for(int i=0;i<N;i++){hush(rumbleGain,shake,shake>rumbleGain?.0004f:.00005f);if(rumbleGain>.0005f){rumble.run(quake.pink(),.0052f,.9f);const float s=rumbleGain*1.5f*rumble.bp;m[i]+=s;q[i]+=s;}}
  for(int i=0;i<N;i++){
-  const float e=mx(ab(l[i]),ab(r[i]));duck+=(e-duck)*(e>duck?.0042f:.00005f);const float k=1/(1+1.35f*mn(.85f,duck));hush(level,scene.volume,.0006f);
+  const float e=mx(ab(l[i]),ab(r[i]));// Keep the release smooth between individual fragments.
+  duck+=(e-duck)*(e>duck?.013f:.000071f);
+  const float k=1/(1+2.35f*clamp(duck-.062f,0,.78f));hush(level,scene.volume,.0006f);
   l[i]=level*(l[i]+k*m[i]);r[i]=level*(r[i]+k*q[i]);
  }
  for(int at=0;at<N;at+=16)limiter.chunk(l+at,r+at);

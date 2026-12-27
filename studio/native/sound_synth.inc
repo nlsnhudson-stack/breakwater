@@ -110,10 +110,12 @@ struct Jet {
 };
 struct Blast {
  V origin;Svf airA;Turn sub;
- int t,wait;float power,rate,left,right,loud;bool blocked;
+ int t,wait,clip;float power,rate,left,right,loud;bool blocked;
  void start(V pos,float d,float strength,bool wall){
   *this={};origin=pos;blocked=wall;wait=int(SR*d/343);power=strength;
-  rate=1.23f-.30f*power+.17f*(roll()-.5f);
+  clip=BedAudio::choose(BedAudio::Blast0);
+  rate=clamp(1.16f-.23f*power+.10f*(roll()-.5f),.67f,1.22f)*(2.f/3);
+  power*=.95f+.1f*roll();
  }
  bool fill(float* l,float* r,int count){
   if(wait>=count){wait-=count;return true;}
@@ -126,13 +128,13 @@ struct Blast {
   // One pressure front with a short, size-dependent bass component.
   for(int i=wait;i<count;i++,t++){
    float u=t/SR;
-   if(t*rate>=Hybrid::blast.size())return false;
+   if(t*rate>=BedAudio::entries[clip].frames)return false;
    float body=0;
    if(u<.68f){
     float tail=1-u/.68f;
     body=.29f*mn(1,u*160)*tail*tail*tail*sine.at(sub.step(58-21*power+43*tail*tail*tail));
    }
-   airA.run(Hybrid::blast.at(t*rate)+body,ga,1.41f);
+   airA.run(BedAudio::read(clip,t*rate)+body*.64f,ga,1.41f);
    left+=(a-left)*.003f;right+=(b-right)*.003f;loud+=(gain-loud)*.002f;
    l[i]+=loud*left*airA.lp;r[i]+=loud*right*airA.lp;
   }
