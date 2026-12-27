@@ -42,3 +42,10 @@ Each goal is finished, checked, committed and pushed before the next one starts.
    - *Out of a wreck.* Any wall that can be reached can be kicked out, the floor and the roof too when it lies on its side, and the strip under a hole is stepped over. `--map-wreck` flies 144 different crashes and gets out of every one.
    - *Who lives.* Everybody can stand so much speed being taken off them at once, some more than others, and those by a crushed nose or out of their belts less. The crash itself decides: put down on its belly nearly all of them get out, a hard landing kills some, and nobody aboard lives through being flown into the ground. The dead hang limp in their belts or lie where they fell, and medics no longer bring them round. Everyone aboard is accounted for afterwards.
    - *Never below the map.* Everybody who leaves, falls out of or is squeezed out of an aircraft ends up on top of the ground. Checked by thousands of tries.
+18. **Crash scenes** - done, 27 December 2026.
+   - Studio has a page for movements: key poses on a line of time, saved as files the game reads.
+   - Aircraft are a fifth bigger. A wreck can be walked on, and walked into through any hole that is big enough.
+   - People find their way round buildings, wreckage and each other instead of walking on the spot. Traffic queues at a wreck, turns round or goes another way, and makes room for sirens.
+   - Anybody can be shot, and what happens depends on where: a limb hangs or gives way, blood soaks the cloth and runs. Off, Some or Full in Settings.
+   - Police tape, watching crowds, ladders, saws, stretchers, sheets over the dead, foil blankets, a news van and a news helicopter that can be shot down. Checks: `--map-scene`, `--map-news`.
+   - All of it goes when the player does; the wreck stays.

@@ -391,9 +391,10 @@ static void mapRescue(){
   }
   if(opt("--rescue-save"))continue;
   const float took=(simTick-born)/60.f;run(600);int stuck=0,moving=0;for(int j=0;j<Actors::streetCars;j++){auto& a=Actors::states[Actors::nRoad+j];if(a.hidden||!a.committed)continue;moving+=a.speed>1;stuck+=a.speed<.1f;}
-  int shut=0;for(U k=0;k<World::head.lanes;k++)shut+=T::shutLane&&T::shutLane[k];
+  int shut=0;for(U k=0;k<World::head.lanes;k++){int on=0;for(int j=0;j<T::callsMost;j++)on|=(E::calls[j].on&&!E::calls[j].closing)<<j;shut+=T::shutLane&&(T::shutLane[k]&~on);} // a second call may still be going on
+  int atWork=0,tapes=0;for(auto& u:T::units)atWork+=u.stage&&E::calls[u.scene].on;for(int j=0;j<T::cordonN;j++)tapes+=!E::calls[T::cordons[j].scene].on;
   logline("RESCUE %s near=%d sent=%d arrived=%d first=%ds taped=%ds crew=%d water=%d healed=%d loaded=%d left=%d lost=%d took=%.0fs after: moving=%d still=%d shut=%d tapes=%d flows=%d/%d tick=%.2f/%.1fms",q.name,crowd,E::answered,E::arrived,first,taped,crew,waters,C::healed,E::loaded,E::left_,E::lost,took,moving,stuck,shut,T::cordonN,flows,T::flows,spent/(took*60),worst);
-  if(!shots){check(E::arrived>=3,"The emergency services arrive");check(crew>=6&&taped,"The crews get to work and close the road");check(E::left_>=E::arrived-1-E::lost,"They go home again");check(!shut&&!T::cordonN&&flows==T::flows,"The road opens again");}
+  if(!shots){check(E::arrived>=3,"The emergency services arrive");check(crew>=6&&taped,"The crews get to work and close the road");check(E::left_>=E::arrived-1-E::lost-atWork,"They go home again");check(!shut&&!tapes&&flows==T::flows,"The road opens again");}
  }
  logline("MAP RESCUE PASS");
 }

@@ -3,6 +3,15 @@ constexpr int AX=1184,OFF=592,AZ=3456,GRID=AX*AZ;
 inline int cell(float p){int v=fl(p*(1.f/12.f))+OFF;return v<0?0:v>=AX?AX-1:v;}
 inline int cellZ(float p){int v=fl(p*(1.f/12.f))+AZ/2;return v<0?0:v>=AZ?AZ-1:v;}
 int *gridStart,*gridRows;
+// Where a square of the grid holds a tower, its rows are also listed by height, one
+// storey at a time. Asking what stands near a desk on the tenth floor then looks at
+// the tenth floor, not at every desk from the cellar to the roof.
+namespace Storeys {
+constexpr float deep=3,slack=.46f;constexpr int busy=700,mostBands=160;
+struct Square {int g;float low;int bands,first,rows,total;};
+static Square* square;static int* of;static int *start,*rows;static int n;
+inline int band(const Square& q,float y){const int b=int((y-q.low)*(1.f/deep));return y<q.low||b<0?0:b>=q.bands?q.bands-1:b;}
+}
 struct Page{int start,n;V lo,hi;float radius;V center;};
 constexpr int RC=448,RZ=1296,RP=RC*RZ;
 Page *pages;U *renderRows;int renderCount;
@@ -18,10 +27,12 @@ static bool onLand(int r,V p,V h){const float e=World::topAt(r,p.x,p.z);return p
 template<class F> void query(V p,V h,F fn){
  int x0=cell(p.x-h.x),z0=cellZ(p.z-h.z),x1=cell(p.x+h.x),z1=cellZ(p.z+h.z);
  for(int z=z0;z<=z1;z++)for(int x=x0;x<=x1;x++){
-  int g=z*AX+x;
-  for(int i=gridStart[g],end=gridStart[g+1];i<end;i++){
-   int r=gridRows[i];if(removed[r])continue;
-   const Box& b=boxes[r];
+  int g=z*AX+x;const Storeys::Square* tall=Storeys::n&&Storeys::of[g]?Storeys::square+Storeys::of[g]-1:nullptr;
+  int band=0,last=0;if(tall){band=Storeys::band(*tall,p.y-h.y-.01f);last=Storeys::band(*tall,p.y+h.y+.01f);}
+  const int from=band;
+  for(;band<=last;band++)for(int i=tall?Storeys::start[tall->first+band]:gridStart[g],end=tall?Storeys::start[tall->first+band+1]:gridStart[g+1];i<end;i++){
+   int r=(tall?Storeys::rows:gridRows)[i];if(removed[r])continue;
+   const Box& b=boxes[r];if(band>from&&Storeys::band(*tall,b.p.y-.5f*b.s.y-Storeys::slack)<band)continue;
    const bool land=mapMode&&(b.flags&4096u);
    if(ab(b.p.y-p.y)>b.s.y*.5f+h.y+(land?.45f:0.f)||ab(b.p.x-p.x)>h.x+.5f*b.s.x||ab(b.p.z-p.z)>h.z+.5f*b.s.z)continue;
    if((x>x0&&cell(b.p.x-.5f*b.s.x)<x)||(z>z0&&cellZ(b.p.z-.5f*b.s.z)<z))continue;
@@ -90,6 +101,34 @@ void loadCity(){
  HighStreet::append(streetFirst,streetOrigin);
  if(StreetField::layout(boxes+streetFirst+rows)!=apron)fail("airfield row count");
  indexCity(t);
+}
+namespace Storeys {
+static void measure(int from,int end){
+ for(int k=from;k<end;k++){auto& q=square[k];float low=1e9f,high=-1e9f;const int a=gridStart[q.g],e=gridStart[q.g+1];
+  for(int i=a;i<e;i++){const Box b=boxes[gridRows[i]];low=mn(low,b.p.y-.5f*b.s.y-slack);high=mx(high,b.p.y+.5f*b.s.y+slack);}
+  q.low=low;q.bands=1;const int tall=int((high-low)/deep)+1;q.bands=tall>mostBands?mostBands:tall;q.total=0;
+  for(int i=a;i<e;i++){const Box b=boxes[gridRows[i]];q.total+=band(q,b.p.y+.5f*b.s.y+slack)-band(q,b.p.y-.5f*b.s.y-slack)+1;}
+ }
+}
+static void fill(int from,int end){
+ for(int k=from;k<end;k++){auto& q=square[k];int at[mostBands]={};const int a=gridStart[q.g],e=gridStart[q.g+1];
+  for(int turn=0;turn<2;turn++){
+   for(int i=a;i<e;i++){const int r=gridRows[i];const Box b=boxes[r];for(int j=band(q,b.p.y-.5f*b.s.y-slack),to=band(q,b.p.y+.5f*b.s.y+slack);j<=to;j++){if(turn)rows[at[j]]=r;++at[j];}}
+   if(!turn){int s=q.rows;for(int j=0;j<q.bands;j++){const int c=at[j];start[q.first+j]=at[j]=s;s+=c;}start[q.first+q.bands]=s;}
+  }
+ }
+}
+static void build(){
+ const double t=now();n=0;for(int g=0;g<GRID;g++)n+=gridStart[g+1]-gridStart[g]>busy;if(!n)return;
+ const int found=n;n=0;square=make<Square>(found);of=make<int>(GRID);for(int g=0;g<GRID;g++)if(gridStart[g+1]-gridStart[g]>busy)square[n++].g=g;
+ parallel(found,16,measure);
+ int bands=0,total=0;for(int k=0;k<found;k++){auto& q=square[k];of[q.g]=k+1;q.first=bands;bands+=q.bands+1;q.rows=total;total+=q.total;}
+ start=make<int>(bands+1);rows=make<int>(total);parallel(found,16,fill);
+ // The plain list of those squares is not needed any more.
+ int kept=0;for(int g=0;g<GRID;g++)if(!of[g])kept+=gridStart[g+1]-gridStart[g];
+ int* few=make<int>(kept+1);int at=0,from=gridStart[0];for(int g=0;g<GRID;g++){const int e=gridStart[g+1],c=of[g]?0:e-from;if(c)memcpy(few+at,gridRows+from,sizeof(int)*c);gridStart[g]=at;at+=c;from=e;}gridStart[GRID]=at;dealloc(gridRows);gridRows=few;
+ logline("MAP storeys: %d busy squares, %d bands, %d entries, %d left plain, %.0f ms",found,bands,total,kept,1000*(now()-t));
+}
 }
 static void indexCity(double t){
  removed=make<B>(nbox);
@@ -201,7 +240,7 @@ static void indexMap(double t){
  renderCount=at;renderRows=make<U>(renderCount);
  parallel(strips,1,fill);
  dealloc(first);dealloc(list);dealloc(filled);dealloc(near);dealloc(used);
- Doors::reset();
+ Storeys::build();Doors::reset();
  logline("MAP rows=%d owners=%d grouped=%d memberships=%d ms=%.2f hash=%08x physical=%d",nbox,ownerCount,owned,links,1000*(now()-t),worldHash,renderCount);
 }
 constexpr int MAX_DRAW=2200000;

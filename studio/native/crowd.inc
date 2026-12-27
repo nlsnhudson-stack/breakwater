@@ -6,7 +6,7 @@
 // saved game or a replay holds is the same with or without them.
 namespace Crowd {
 namespace F=Figures;
-enum Pose:B {Stand,Sit,Type,Serve,Wait,Browse,Lounge,Toil,Sweep,Chat,Fish,Drive,Train,Swing,Kneel,Look,Clip,Guard,Phone,Cook,Dance,Play,Film,Hold,Spray,Point,poses};
+enum Pose:B {Stand,Sit,Type,Serve,Wait,Browse,Lounge,Toil,Sweep,Chat,Fish,Drive,Train,Swing,Kneel,Look,Clip,Guard,Phone,Cook,Dance,Play,Film,Hold,Spray,Point,Report,Shoot,poses};
 enum State:B {Stroll,AtPost,Going,Startled,Flee,Cower,Gaze,Fall,Down,Rise,Surrender,Attend,Leave,Board,Crawl,states};
 // look: which of the 2048 people in their line of work, plus one, if Studio chose them.
 struct Place {V p;U key;B dir,pose,wear,chance;bool room;unsigned short look;};
@@ -31,12 +31,12 @@ struct Soul {
  B watch,saved,beat;bool pushy;short place_;U minded,shove,reel;
  // Being got out (rescue.inc): what they are doing about it, by which way and at which call, how far up the
  // ladder, whom they fetch or hand a blanket to; and whether they have one, or a sheet over them.
- B task,way,scene,foil,sheet;float high;U rider,held_,foilAt;
+ B task,way,scene,foil,sheet,balked;bool waits;V askedFrom;float high;U rider,held_,foilAt,beganAt;
  float lost,armA[2][2],armV[2][2],paceWas;
 };
 }
 namespace Emergency {static void work(Crowd::Soul& s);static bool inside(V p);static V middle(V p);static void step();static void spray();static void draw();static void reset();static void blast(V p,float r);static bool following(const Crowd::Soul& s);static bool holding(const Crowd::Soul& s);static void settleAt(Crowd::Soul& s);static bool watchOn(Crowd::Soul& s);
-static bool aloft(Crowd::Soul& s);static bool survivor(Crowd::Soul& s);static bool climbOut(Crowd::Soul& s,V sill);static bool ladderBusy(V sill);static bool holdOn(V sill,float drop);
+static bool aloft(Crowd::Soul& s);static bool survivor(Crowd::Soul& s);static bool climbOut(Crowd::Soul& s,V sill);static bool ladderBusy(V sill);static bool holdOn(const Flight::State& a,int part,V local,V out,V sill,float drop);
 static bool posed(const Crowd::Soul& s,float t,float mixing,Figures::Stance& k,V& p,V& f,V& up,Figures::Kit& held,U& now);}
 namespace Fares {static void step();static void draw();static void reset();static void board(Crowd::Soul& s);static void alarm(V p,float r);}
 namespace Aboard {static void step();static void draw();static void clear();}
@@ -99,7 +99,7 @@ static Soul* born(V p,V f,U key,U job){
  if(count>=most)return nullptr;Soul& s=souls[count++];memset((void*)&s,0,sizeof s);s.p=s.was=p;s.f=f;s.go=f;s.key=key;s.seed=Phys::mix(key*7u+3u);s.job=B(job);s.look=F::dress(s.seed,job);s.floor=p.y;s.speed=1.12f+.42f*rnd(s.seed+5);s.post=-1;s.helped=s.incident=-1;s.open=1;s.since=simTick;s.look.wear|=0;s.now=F::stand(0,s.seed);return &s;
 }
 static void carry(Soul& s){
- using namespace F;auto& k=s.look.kit;k&=~(bit(F::Phone)|bit(Cup)|bit(Broom)|bit(F::Clip)|bit(Hose)|bit(F::Basket)|bit(F::Paper)|bit(Snack));
+ using namespace F;auto& k=s.look.kit;k&=~(bit(F::Phone)|bit(Cup)|bit(Broom)|bit(F::Clip)|bit(Hose)|bit(F::Basket)|bit(F::Paper)|bit(Snack)|bit(F::Mic)|bit(F::Camera));if(s.pose==Report)k|=bit(F::Mic);if(s.pose==Shoot)k|=bit(F::Camera);
  const Pose q=Pose(s.pose);if(q==Phone||q==Film)k|=bit(F::Phone);if(q==Clip)k|=bit(F::Clip);if(q==Spray)k|=bit(Hose);if(q==Sweep)k|=bit(Broom);if((q==Chat||q==Wait)&&s.seed%5==0)k|=bit(Cup);
  if(q==Sit){const int pick=s.seed%6;if(pick==0||pick==3)k|=bit(Cup);if(pick==1&&s.seed%12==1)k|=bit(F::Paper);if(pick==2)k|=bit(Snack);if(pick==5)k|=bit(F::Phone);}
  if(q==Browse&&s.post>=0&&!s.open&&s.seed%4&&!(k&bit(F::Shopping)))k|=bit(F::Basket);
@@ -196,6 +196,8 @@ void swing(V eye,V dir){if(mapMode)for(int i=0;i<count;i++){Soul& s=souls[i];V d
 static bool steer(Soul& s,V want,float speed,const V* to){
  // In a crowd that is running all at once each looks a little less often, and
  // nobody runs further than they have looked.
+ // Shut in, and another way is being thought of: they stop and look about them until it is.
+ if(to&&s.waits){if(s.ask&&!s.trail&&U(simTick)-s.askedAt<60*6){s.pace=0;s.stuck=false;return true;}s.waits=false;}
  const bool due=U(simTick)>=s.nextLook;if(due&&!sharing&&looks<=0&&U(simTick)>s.nextLook+9){s.pace=0;return !s.stuck;}
  if(due&&(sharing||looks>0)){
   s.nextLook=U(simTick)+(s.far?14:s.stuck?7:speed<2?9:5);
@@ -397,7 +399,8 @@ static void elbows(){
 static double spent,share[4];static float worst;
 static void stepAll();
 // Drops on their way down, and what they land on.
-static void stains(){F::bloodless=!Stain::much();Stain::step([](V p,float drop){return groundY(p,drop);},[](V p){return overlap(p,{.02f,.02f,.02f});});}
+static void stains(){if(mapMode)for(int i=int(simTick%16u);i<Stain::used;i+=16)if(Stain::mark[i].used&&away(Stain::mark[i].p)>330)Stain::mark[i].used=false; // nobody comes back to old blood
+ F::bloodless=!Stain::much();Stain::step([](V p,float drop){return groundY(p,drop);},[](V p){return overlap(p,{.02f,.02f,.02f});});}
 void step(){if(!mapMode)return;const double t=now();Aboard::step();Dolls::step();stepAll();stains();const float ms=float(1000*(now()-t));spent+=ms;worst=mx(worst,ms);}
 static void stepAll(){
  hashed=false;Emergency::step();Fares::step();double t=now(),u;auto lap=[&](int k){u=now();share[k]+=1000*(u-t);t=u;};if(simTick%8==0||simTick+1<fresh)manage();lap(0);if(!count)return;respond();hazards();lap(1);
@@ -455,6 +458,8 @@ static F::Stance act(const Soul& s,float t,F::Kit& held){
  case Guard:for(int i=0;i<2;i++){reach(k,i,{-.130f,1.000f,.075f},.45f,-.6f,.6f);k.splay[i]=.06f;}k.yaw=.45f*sinf(a*.3f);k.gaze=k.yaw*1.5f;k.nod=0;k.lean=-.03f;feel(k,Cross,t,seed,.22f);k.mouth=0;break;
  case Sweep:{const float r=beat(a*.05f,.70f,.04f,.14f,.05f);k.lean=.18f*(1-r);k.twist=.32f*w*(1-r);k.nod=.22f*(1-r);k.shift+=.02f*w*(1-r);reach(k,1,{.24f+.07f*w*(1-r),1.02f+.10f*r,.06f},.5f,-.2f,1.1f);reach(k,0,{.20f+.07f*w*(1-r),1.27f+.05f*r,-.06f},.5f,-.2f,1.1f);feel(k,Talking,t,seed,.7f*r);break;}
  case Film:reach(k,1,{.36f,1.585f,.005f},.55f,-.1f,.8f);reach(k,0,{.355f,1.575f,.045f},.55f,-.1f,.7f);k.yaw=.10f*sinf(a*.7f);k.nod=-.02f;feel(k,Shocked,t,seed,.75f);if(seed&2)feel(k,Talking,t,seed,.8f);break;
+ case Report:{idle(k,seed,t,busy_);reach(k,1,{.185f,1.455f,.045f},.45f,.4f,1.f);const float say=ramp(-.3f,.3f,sinf(a*.9f));Stance g=k;reach(g,0,{.30f,1.16f+.07f*q,-.16f},.5f,-.4f+.3f*w,.2f);k=mix(k,g,say);k.nod=.02f*q;k.yaw*=.25f;feel(k,Talking,t,seed,.95f);break;}
+ case Shoot:reach(k,1,{.20f,1.545f,.170f},.75f,.4f,.9f);reach(k,0,{.300f,1.530f,.165f},.65f,-.3f,.9f);k.yaw=.05f*sinf(a*.4f);k.lean=.02f;k.nod=0;for(int i=0;i<2;i++)k.splay[i]=.08f;break;
  case Point:{const float jab=mx(0,sinf(a*6.f))*ramp(0,.5f,sinf(a*.9f));reach(k,1,{.42f+.05f*jab,1.50f+.02f*w,.17f},.3f,.5f,.1f);reach(k,0,seed&4?V{.165f,1.565f,.045f}:V{.10f,1.03f,.21f},.8f,.5f,.35f);k.yaw=.45f*mx(0,sinf(a*.8f))*(seed&8?1:-1);k.lean=.05f;feel(k,Shocked,t,seed);feel(k,Talking,t,seed,.7f*ramp(-.2f,.4f,sinf(a*.8f)));break;}
  case Hold:for(int i=0;i<2;i++){reach(k,i,{.30f+.09f*w*(i?1.f:-1.f),1.32f+.05f*q,.34f},.7f,1.0f,.05f);k.splay[i]=.07f;}k.yaw=.6f*sinf(a*.6f);k.gaze=k.yaw;feel(k,Cross,t,seed,.8f);break;
  case Spray:leg(k,0,.32f,ankleHigh,.80f,0);leg(k,1,-.26f,ankleHigh+.02f,.80f,-.20f,.20f);k.sink=hipHigh-.80f;k.lean=.16f+.010f*sinf(a*31);k.twist=.10f*sinf(a*.8f);reach(k,1,{.24f,1.04f+.006f*sinf(a*29),.10f},.5f,.1f,1.1f);reach(k,0,{.44f,1.13f+.008f*sinf(a*33),-.02f},.35f,.1f,1.1f);k.yaw=.08f*w;feel(k,Straining,t,seed,.8f);break;

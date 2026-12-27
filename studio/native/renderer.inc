@@ -12,6 +12,8 @@ void (*coachHook)(bool)=nullptr;
 void (*aircraftHook)(bool)=nullptr;
 void (*crewHook)(Camera,int,bool)=nullptr;
 void (*stainHook)(V)=nullptr;
+// Glass and turning blades, once everything solid is there.
+void (*sheerHook)(V)=nullptr;
 void (*damageHook)(Camera,int,int,int)=nullptr;
 // Digest of the vehicles near a lamp, zero when there are none.
 U (*vehicleMotion)(V,float)=nullptr;
@@ -3581,6 +3583,7 @@ void frame(Camera cam,int width,int height,Draw*list,int count,Puff*events,int n
   BufferData(ARRAY,sizeof(Burst),&warm,STREAM);
   DrawArraysInstanced(TRIS,0,300,1);Disable(BLEND);
  }
+ if(sheerHook){Enable(BLEND);BlendFunc(0x0302,0x0303);sheerHook(cam.eye);Disable(BLEND);Disable(CULL);}
  renderBeams();
  renderBursts(cam,simTime,width,height);
  if(damageHook&&Settle::on())damageHook(cam,viewLeft?1:0,width,height);

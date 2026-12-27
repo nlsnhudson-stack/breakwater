@@ -116,6 +116,30 @@ Bell Street keeps its own, heavier handling.
 
 `npm run smoke:shelves` opens, changes, saves and restores one of each in a hidden window.
 
+## Movements
+
+**Moves** is where movements of the game's people are made. Five are used in play: climbing a ladder, using the rescue saw, treating somebody on the ground, limping, and being held back at the tape.
+
+- The line at the bottom is time. Each diamond on it is a key pose. Drag a hand, a foot, the hips, the chest or the head to change the chosen pose; what lies between two poses is worked out the way the game does it.
+- Hands and feet can be fixed to something, such as a rung. They then stay on it whatever the body does.
+- **Check** says what looks wrong: an arm that has to stretch, a foot that slides, a movement that jumps where it starts again.
+- **Save** writes to `library/moves`. The game reads it the next time it starts. A movement can be used for the whole body or for the arms alone, over a walk.
+
+`npm run smoke:moves` opens, changes and saves one in a hidden window.
+
+## Crash scenes
+
+Crash a big aircraft into a street and the town deals with it. Nothing has to be set up on a map.
+
+- People nearby run, then drift back to watch and film. Police tape the wreck off from post to post or wall to wall, let the crews through and send everybody else back. They take no notice of the player.
+- Firefighters put ladders up to doors and holes, or cut a way in with a saw. Medics treat the hurt, carry them to the ambulance and lay sheets over the dead. Survivors get foil blankets.
+- After a minute or so a news van arrives, and then a helicopter. The helicopter can be shot down: by its tail, its engine, its pilot, or all at once.
+- Traffic moves over for sirens. A few cars queue at a wreck, and the rest turn round or go another way.
+- Go more than about 400 metres away and all of it is cleared, except the wreck. It stays solid and the road under it stays shut.
+- **Settings → Blood** is Off, Some or Full. Children cannot be hurt.
+
+Checks: `--map-scene` (a whole crash, `--scene=0` to `4` for the place), `--map-rescue`, `--map-wounds`, `--map-news`. Each takes `--map` as well.
+
 ## Moving on foot
 
 - Walking, sprinting and jumping are the same on streets, on ships and in aircraft: 5 m/s walking, 9.8 m/s sprinting, and a jump of 1.33 m.

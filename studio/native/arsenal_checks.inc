@@ -89,11 +89,12 @@ static void all(){
   int who=k&1,tool=order[k/2];if(split)toggleSplit();numEdits=0;replay=false;clearWorld();visitStreet();Menu::open(Menu::NONE);consume();memset(keys,0,sizeof keys);
   toggleSplit();Flight::startMode=0;Flight::launch06(1-who,2,false);auto& a=Flight::forSeat(1-who);
   {Flight::Bind bind(a);(who?user:guest).eye=a.p;if(!Flight::enter(who)){test(false,"walk about the cabin");continue;}}
-  auto& s=a.walkers[who];s.local.z=-5;s.yaw=1.57079633f;s.pitch=0;pick(who,tool);seats[who].picked=-1000;run(2);
+  auto& s=a.walkers[who];{float best=-1;for(int j=0;j<40;j++){const float z=-6.5f+j*.1f;float room=9;for(U i=0;i<Flight::chairs[2].n;i++)room=mn(room,ab(Flight::centreOfSeat[2][i].z-z)-Flight::extentOfSeat[2][i].z);if(room>best)best=room,s.local.z=z;}} // looking out between two rows
+  s.yaw=1.57079633f;s.pitch=0;pick(who,tool);seats[who].picked=-1000;run(2);
   auto pull=[&](){(who?pad:host06).rt=202;inputSample06(1.f/60);pad=prior=host06=hostPrior06={};};
   int before=seats[who].used;if(!who){char n[24];sprintf(n,"cabin%d",k/2);snap(n);}pull();run(3);if(k==4)snap("cabin-rocket");
   if(tool==Explosives){bool waits=!a.tears;run(60);waits&=!a.tears;(who?pad:host06).buttons=8;inputSample06(1.f/60);pad=prior=host06=hostPrior06={};run(30);test(waits&&a.tears>0,"explosives wait, then open the cabin wall");if(!who)snap("cabin-hole");}
-  else{run(45);char what[80];sprintf(what,"%s opens the cabin wall for player %d",titles[k/2],who+1);test(a.tears>0&&seats[who].used>before&&!numEdits,what);}
+  else{run(45);char what[80];const bool rocket=tool==Launcher||tool==Guided;sprintf(what,"%s %s the cabin wall for player %d",titles[k/2],rocket?"opens":"only dents",who+1);const bool ok=(a.tears>0)==rocket&&seats[who].used>before&&!numEdits;test(ok,what);if(!ok)logline("ARMS   holes %d, used %d of %d, edits %d, loose %d, at %.2f %.2f %.2f",a.tears,seats[who].used,before,numEdits,a.looseCount,s.local.x,s.local.y,s.local.z);}
   if(Flight::active())Flight::leave();
  }
  if(split)toggleSplit();

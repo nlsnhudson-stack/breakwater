@@ -6,10 +6,11 @@ namespace Figures {
 enum Slot:U {Skin,Hair,Top,Bottom,Shoe,Trim,White,Eye,Under,Prop,Sole,Hat,Screen,Brow,Foil_,slots,room=16};
 enum Bone:U {Pelvis,Waist,Chest,Neck,Head,ArmL,ArmR,ForeL,ForeR,HandL,HandR,FingersL,FingersR,ThighL,ThighR,ShinL,ShinR,FootL,FootR,ToeL,ToeR,Lids,ClavicleL,ClavicleR,bones};
 // Weaves, markings and make-up, which the shader draws on.
-enum Wear:U {Stripes=1,Check=2,Denim=4,Knit=8,Nylon=16,Wool=32,Tape=64,Badge=128,Stubble=256,Makeup=512,FireTape=1024,Whites=2048,Leather=4096,Patches=8192,Cargo=16384,Grey=32768,SoftHat=65536};
+enum Wear:U {Stripes=1,Check=2,Denim=4,Knit=8,Nylon=16,Wool=32,Tape=64,Badge=128,Stubble=256,Makeup=512,FireTape=1024,Whites=2048,Leather=4096,Patches=8192,Cargo=16384,Grey=32768,SoftHat=65536,Metal=131072,Blur=262144,Crushed=524288};
 #define PEOPLE_PIECES(X) X(HeadA) X(HeadB) X(HeadC) X(HeadD) X(HeadE) X(HeadF) X(Eyes) X(Buzz) X(Crop) X(Side) X(Quiff) X(Receding) X(Curls) X(Long) X(Wavy) X(Bob) X(Bun) X(PonyTail) X(Afro) X(Mohawk) X(Beard) X(Moustache) X(Cap) X(Beanie) X(HardHat) X(Peaked) X(Helmet) X(FireHelmet) X(ChefHat) X(SunHat) X(HoodUp) \
  X(Tee) X(Jumper) X(Shirt) X(Hoodie) X(Blazer) X(Jacket) X(Puffer) X(Coat) X(Tunic) X(Dress) X(Bunker) X(HiVis) X(StabVest) X(Apron) X(LifeVest) X(Tie) X(Trousers) X(Jeans) X(Shorts) X(Skirt) X(BareLegs) X(BareArms) X(Hands) X(Trainers) X(Smart) X(Boots) X(Phone) X(Cup) X(Broom) X(Clip) X(Shopping) X(MedBag) X(Hose) X(Bag) X(Rucksack) X(Basket) X(Paper) X(Snack) X(Saw) X(Camera) X(Mic) X(Foil) X(Bandage) X(Specs) \
- X(Cone) X(TapePost) X(Stretcher) X(Ladder) X(Sheet)
+ X(Cone) X(TapePost) X(Stretcher) X(Ladder) X(Sheet) \
+ X(HeliBody) X(HeliGlass) X(HeliBoom) X(NewsWord) X(HeliBlade) X(HeliFan) X(Mast)
 #define X(n) n,
 enum Piece {PEOPLE_PIECES(X) pieces};
 #undef X
@@ -17,7 +18,7 @@ enum Piece {PEOPLE_PIECES(X) pieces};
 static const char* const pieceNames[]={PEOPLE_PIECES(X)};
 #undef X
 constexpr int worn=75; // what a person can have on; the rest are things in the street
-static_assert(pieces==worn+5);
+static_assert(pieces==worn+12);
 constexpr int levels=4,most=640;
 struct Vert {short p[4],n[2];B bone[3],slot,w[2],shade,tone;};static_assert(sizeof(Vert)==20);
 struct Range {U first,count;};
@@ -288,6 +289,10 @@ void main(){
   if(s==13u)p.y+=f.z*.024-f.w*(side-.045)*.62;
   else{float low=smoothstep(1.594,1.556,p.y)*smoothstep(.030,.066,p.x)*smoothstep(1.492,1.510,p.y);p.y-=f.x*.036*low;p.x-=f.x*.007*low;
    float cheek=exp(-(pow((side-.070)/.030,2.)+pow((p.y-1.625)/.026,2.)))*smoothstep(.02,.07,p.x);p+=vec3(.007,.005,0.)*max(0.,f.y)*cheek;}}
+ // What has come down hard: the nose pushed in, the roof caved, dents all over and the skids flat under it.
+ if((people[who].word.x&524288u)!=0u){float e=float(people[who].word.y&63u);vec3 c=normalize(vec3(0.,p.y-.62,p.z)+1e-5);float dent=sin(p.x*21.+e)*sin(p.y*27.+e*1.7)+sin(p.z*24.+e*.6)*sin(p.x*33.-e);
+  p-=c*(.020*max(0.,dent+.35))*smoothstep(.0,.06,length(vec2(p.y-.62,p.z)));p.x-=.055*smoothstep(.34,.56,p.x)*(.7+.3*sin(p.z*37.+p.y*31.+e));p.y-=.038*smoothstep(.72,.90,p.y)*exp(-pow((p.x-.12)/.20,2.))*(.7+.3*sin(p.z*30.+e));
+  float low=smoothstep(.475,.405,p.y);p.y=mix(p.y,.452,low*.85);p.z*=1.+.16*low;}
  vec2 w=extra.xy;float w0=1.-w.x-w.y;
  mat3x4 m=mat3x4(people[who].joint[b.x],people[who].joint[b.x+1u],people[who].joint[b.x+2u])*w0;
  if(w.x>0.)m+=mat3x4(people[who].joint[b.y],people[who].joint[b.y+1u],people[who].joint[b.y+2u])*w.x;
@@ -319,7 +324,10 @@ const uint said[60]=uint[60](0u,0u,0u,0u,0u,0u,0u,0u,0u,0u, 12u,11u,8u,7u,3u,4u,
 const float long_[6]=float[6](1.,6.,4.,9.,8.,4.);
 float write(vec2 p){if(p.x<0.||p.x>=1.||p.y<0.||p.y>=1.)return 0.;float n=long_[min(text,5u)],x=p.x*n;uint c=said[text*10u+uint(x)];vec2 g=vec2(fract(x)*6.2-.6,p.y*5.);if(g.x<0.||g.x>=5.)return 0.;uint k=uint(g.y)*5u+(4u-uint(g.x));return float((letters[c]>>k)&1u);}
 void main(){
- vec3 n=normalize(nrm),v=normalize(-pos);float d=length(pos);if(!gl_FrontFacing&&dot(n,v)<0.)n=-n;vec3 flat_=n;
+ vec3 n=normalize(nrm),v=normalize(-pos);float d=length(pos);
+ // Blades too quick to follow, and glass, are seen through.
+ float clear_=on(262144u)?(slot==4u?.26+.62*fifth(1.-abs(dot(n,v))):.17):1.;
+ if(!gl_FrontFacing&&dot(n,v)<0.)n=-n;vec3 flat_=n;
  vec3 a=dye;float rough=.80,sheen=0.,shine=0.,glow=0.,through=0.,ao=vary.x,tone=vary.y,sleeve=vary.z,wet=0.;
  float side=abs(q.z),s0=float(grain%89u);bool front=q.x>.0;vec2 fz=vec2(side,q.y);float px=max(.0004,length(vec2(length(dFdx(q)),length(dFdy(q))))*.6);
  // How far down the sleeve, or up the body.
@@ -371,8 +379,8 @@ void main(){
    if(on(64u)&&!on(8192u)&&text!=3u&&abs(q.y-.30)<.024){a=vec3(.68,.70,.72);glow=.9;}
    if(q.y>1.008&&q.y<1.05&&!on(4u))a*=.50;
   }
-  bool slick=slot==2u&&on(16u),hide=slot==2u&&on(4096u);rough=slick?.46:hide?.34:.86;shine=slick?.16:hide?.35:0.;sheen=slick||hide?.03:.085;
- }else if(slot==4u){rough=.40;shine=.30;if(q.y<.03)a*=.8;}
+  if(on(131072u)){rough=.24;shine=.80;sheen=0.;}else{bool slick=slot==2u&&on(16u),hide=slot==2u&&on(4096u);rough=slick?.46:hide?.34:.86;shine=slick?.16:hide?.35:0.;sheen=slick||hide?.03:.085;}
+ }else if(slot==4u){rough=.40;shine=.30;if(q.y<.03)a*=.8;if(on(131072u)){rough=.06;shine=1.;}}
  else if(slot==10u){rough=.7;if(q.y<.012)a*=.6;}
  else if(slot==5u||slot==9u||slot==11u){bool wool=slot==11u&&on(65536u);rough=wool?.92:slot==11u?.42:.52;shine=wool?0.:.18;sheen=wool?.08:0.;if(slot==11u&&(text==1u)&&abs(q.y-1.7775)<.015){float k=step(.5,fract(atan(q.z,q.x)*8.+step(1.7775,q.y)*.5));a=mix(vec3(.02),vec3(.75),k);}}
  else if(slot==6u){rough=.5;shine=.1;if(on(64u)&&!on(8192u)&&text==0u)glow=.7;}
@@ -383,6 +391,8 @@ void main(){
  }else if(slot==12u){rough=.08;shine=.7;a*=.6;glow=2.4;}
  else if(slot==14u){ // foil: a sheet of small bright facets
   vec3 g=q*vec3(26.,17.,26.)+s0,h=q*vec3(70.,44.,70.);vec3 crease=vec3(n3(g),n3(g+17.3),n3(g+41.7))-.5+.55*(vec3(n3(h),n3(h+9.1),n3(h+23.9))-.5);n=normalize(n+crease*1.15);a=vec3(.70,.72,.75);rough=.16;shine=1.;ao=mix(ao,1.,.5);}
+ if(on(524288u)){float k=smoothstep(.36,.66,n3(q*15.+s0)*.55+n3(q*47.+s0)*.35+.32*smoothstep(.60,.86,q.y)*smoothstep(.35,-.1,q.x));a=mix(a,vec3(.013,.012,.011),k*.92);rough=mix(rough,.9,k);shine*=1.-k;n=normalize(n+(vec3(n3(q*38.),n3(q*38.+7.),n3(q*38.+13.))-.5)*.55);}
+ if(on(262144u)&&slot==4u&&!gl_FrontFacing)discard;
  // Where they are hurt: soaked cloth with a ragged edge that runs down, and the hole itself.
  if(slot!=7u&&slot!=12u)for(int i=0;i<4;i++){vec4 w=wound[i];if(w.w==0.)continue;vec3 o=q-w.xyz;float r=length(o),R=abs(w.w);if(r>R*2.6)continue;
   if(o.y<0.)o.y*=.55;float rag=(n3(q*34.+float(i)*7.+s0)-.5)*.75+(n3(q*95.+s0)-.5)*.30,e=length(o)/R+rag;float in_=w.w>0.?1.-smoothstep(.82,1.,e):(1.-smoothstep(.35,.95,e))*(.45+.55*step(.45,n3(vec3(q.xz*60.,q.y*260.))));if(slot==0u)in_*=.92;
@@ -410,7 +420,7 @@ void main(){
  for(int j=0;j<32;j+=2){vec4 lamp=lamps[j];if(lamp.w==0.)break;vec3 ray=lamp.xyz-eye-pos;float d2=dot(ray,ray),reach=lamps[j+1].w>1.5?168.:lamps[j+1].w>.5?70.:36.;if(d2>=reach)continue;
   ray*=inversesqrt(max(.0001,d2));float gain=lamp.w*(1.+skyState.w*2.2)*sq(1.-d2/reach)/(.8+.47*d2);c+=lamps[j+1].rgb*lamps[j+1].rgb*gain*a*(max(0.,dot(n,ray))*.9+.06+glow*1.6*max(0.,dot(v,ray)))*mix(1.,shut,.5);}
  for(int j=0;j<4;j++){vec3 ray=flashes[j].xyz-eye-pos;float d2=dot(ray,ray);ray*=inversesqrt(max(.0001,d2));c+=vec3(1.,.47,.16)*min(1.6,max(0.,flashes[j].w)/(1.4+d2))*a*(.12+.88*max(0.,dot(n,ray)));}
- result=vec4(haze(c,v,d),1.);
+ result=vec4(haze(c,v,d),clear_);
 }
 )GLSL";
 static U vao,vbo,ebo,people,roll,shader,shadowShader;static U* rolls;static float reaching[levels]={6.5f,19,52,1e9f};
@@ -427,28 +437,28 @@ static bool prepareGpu(){
  BindBuffer(ELEMENTS,ebo);BufferData(ELEMENTS,size_t(ni)*4,order,0x88e4);BindVertexArray(0);
  sent=make<Entry>(most);rolls=make<U>(most*40);return true;
 }
-struct Batch {Range part;int first,n;};static Batch batches[2][2*levels*pieces];static int nb[2];
+struct Batch {Range part;int first,n;};static Batch batches[3][2*levels*pieces];static int nb[3];
 static V packedEye{1e9f,0,0};static int packedCount=-1,packedTotal=-1;
 // One list for the picture and one, of those near enough to cast a shadow worth
 // having, for the sun. Everyone wearing the same thing is one draw.
 static void pack(V eye){
  using namespace Render::GPU;
- static B lod[most];int fill=0;nb[0]=nb[1]=0;
- for(int i=0;i<count;i++){V d=seen[i].foot+V{0,1,0}-eye;const float l=len(d);seen[i].sort=l;lod[i]=l<reaching[0]?0:l<reaching[1]?1:l<reaching[2]?2:3;}
+ static B lod[most];int fill=0;nb[0]=nb[1]=nb[2]=0;
+ for(int i=0;i<count;i++){V d=seen[i].foot+V{0,1,0}-eye;const float l=len(d)/(seen[i].thing?mx(1,seen[i].look.tall):1);seen[i].sort=l;lod[i]=l<reaching[0]?0:l<reaching[1]?1:l<reaching[2]?2:3;}
  parallel(count,16,[](int from,int to){for(int i=from;i<to;i++)solve(seen[i],sent[i],packedEye);});
- for(int pass=0;pass<2;pass++){
+ for(int pass=0;pass<3;pass++){ // what is solid, what shades, and what is seen through
   static int n[2*levels][pieces];memset(n,0,sizeof n);
   for(int turn=0;turn<2;turn++){
-   for(int i=0;i<count;i++){if(pass&&seen[i].sort>=70)continue;const int l=pass?mn(levels-1,lod[i]+1):lod[i],w=seen[i].look.woman>.5f,g=w*levels+l;const int thing=seen[i].thing;for(Kit k=thing?Kit(1):seen[i].look.kit;k;k&=k-1){const int p=thing?thing:uint64_t(k)?__builtin_ctzll(uint64_t(k)):64+__builtin_ctzll(uint64_t(k>>64));if(!parts[w][l][p].count)continue;if(!turn)++n[g][p];else if(n[g][p]>=0)rolls[n[g][p]++]=U(i);}}
+   for(int i=0;i<count;i++){if((pass==1&&seen[i].sort>=70)||((seen[i].look.wear&Blur)!=0)!=(pass==2))continue;const int l=pass==1?mn(levels-1,lod[i]+1):lod[i],w=seen[i].look.woman>.5f,g=w*levels+l;const int thing=seen[i].thing;for(Kit k=thing?Kit(1):seen[i].look.kit;k;k&=k-1){const int p=thing?thing:uint64_t(k)?__builtin_ctzll(uint64_t(k)):64+__builtin_ctzll(uint64_t(k>>64));if(!parts[w][l][p].count)continue;if(!turn)++n[g][p];else if(n[g][p]>=0)rolls[n[g][p]++]=U(i);}}
    if(!turn)for(int g=0;g<2*levels;g++)for(int p=0;p<pieces;p++){const int m=n[g][p];n[g][p]=fill;if(!m)continue;if(fill+m>most*40){n[g][p]=-1;continue;}batches[pass][nb[pass]++]={parts[g/levels][g%levels][p],fill,m};fill+=m;}}
  }
  BindBuffer(0x90d2,people);BufferData(0x90d2,size_t(count)*sizeof(Entry),sent,STREAM);BindBuffer(0x90d2,roll);BufferData(0x90d2,size_t(fill)*4,rolls,STREAM);
  packedCount=count;packedTotal=total;
 }
-static void flush(V eye,bool shadow){
+static void flush(V eye,bool shadow,bool sheer=false){
  if(!count||!prepareGpu())return;using namespace Render::GPU;
  if(packedCount!=count||packedTotal!=total||len(packedEye-eye)>1e-4f){packedEye=eye;pack(eye);}
- BindVertexArray(vao);BindBufferBase(0x90d2,6,people);BindBufferBase(0x90d2,7,roll);UseProgram(shadow?shadowShader:shader);Disable(CULL);const int p=shadow;if(!shadow){drawn=count;triangles=0;}
+ BindVertexArray(vao);BindBufferBase(0x90d2,6,people);BindBufferBase(0x90d2,7,roll);UseProgram(shadow?shadowShader:shader);Disable(CULL);const int p=sheer?2:shadow;if(sheer&&!nb[2]){Enable(CULL);BindVertexArray(boxVao);return;}if(!shadow&&!sheer){drawn=count;triangles=0;}
  for(int i=0;i<nb[p];i++){auto& b=batches[p][i];Uniform1f(60,float(b.first));DrawElementsInstanced(TRIS,int(b.part.count),UINT32,(const void*)(size_t(b.part.first)*4),b.n);if(!shadow)triangles+=int(b.part.count)/3*b.n;}
  Enable(CULL);BindBufferBase(0x90d2,6,0);BindBufferBase(0x90d2,7,0);BindVertexArray(shadow?boxVao:0);
 }

@@ -38,6 +38,7 @@ Camera look(V from,V to){
 }
 namespace Tape {void reset();bool ready();void begin(bool load,bool fast);void before();void after(bool live);void flash(V,V,float,int);int limit(int target);void cue();}
 namespace Flight {struct State;static bool dentAt(V,V);void dropPieces();bool airportRay(V,V,float&,V&,const State* skip=nullptr);int airportHit(V,float);bool wreckOverlap(V,V);int wreckSpots(V*,float*,int);float wreckFloor(V,float,float sole=0);extern int startMode;bool active(); Camera view(); void reset();void step(float);void draw();void leave();void spawn(int);void controls(float);bool writeState(H);bool readState(H,bool);void remember();void restore();}
+namespace News {static bool over(V p,V h);static bool ray(V,V,float&,V&);static float floor(V,float,float);static int spots(V*,float*,int);static bool shot(V,V);static int hit(V,float);static bool burning(V,float,V&);static void douse(V);static void step();static void look();static void draw();static void reset();}
 bool watching;
 namespace Rail {bool lost(int);Phys::Basis lying(int);bool struckBy(int,V,float);}
 namespace Sleigh {bool overlap(V,V);float floor(V,float);bool ray(V,V,float&,V&);int hit(V,V,float);Camera chase(bool);}
@@ -647,6 +648,7 @@ static bool inPlane06(int who){return Flight::aboard(who)!=nullptr;}
 #include "passengers.inc"
 #include "solid_ground.inc"
 #include "emergency.inc"
+#include "news.inc"
 void carDraw(){StreetLife::draw();
  if(Marine::enabled())Marine::draw();if(mapMode&&afloat())ShipPeople::draw();
  motorRoad();if(Flight::book.parked){

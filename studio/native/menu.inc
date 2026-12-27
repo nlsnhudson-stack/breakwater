@@ -269,7 +269,7 @@ void home(){
 void panel(){
  int w=page==HELP?1020:page==PAUSE||page==SETTINGS?972:page==KIT||page==MAP?828:568;
  bool pair=split&&!replay,pilots=pair&&(Flight::plane.exists||Flight::second.exists);
- int h=page==SETTINGS?812:page==PAUSE?(pilots?806:pair?746:676):760;
+ int h=page==SETTINGS?(mapMode?856:812):page==PAUSE?(pilots?806:pair?746:676):760;
  int x=int(widthUI-w)/2,y=int(heightUI-h)/2;
  quad(0,0,int(widthUI)+1,int(heightUI)+1,0x03101e,.61f);
  quad(x,y,w,h,0x0b1c29,.987f);quad(x,y,66,5,fire);x+=42;y+=34;w-=84;
@@ -428,8 +428,8 @@ void panel(){
                    Fire06::enabled,Cars06::enabled,Save06::enabled};
   for(int i=0;i<7;i++)row(ids[i],engine,y+244+i*53,labels[i],nullptr,on[i]);
   }
-  quad(x,y+686,w,1,0x314858);
-  text(x,y+733,"D-pad or stick    Move    /    Cross or A    Select",19,pale);
+  quad(x,y+(mapMode?730:686),w,1,0x314858);
+  text(x,y+(mapMode?777:733),"D-pad or stick    Move    /    Cross or A    Select",19,pale);
  }else if(page==HELP){
   const char* lines[]={
    "WASD    Move or drive      Shift    Faster","Right drag or arrows    Look around","F    Walk / fly      Q / E    Down / up      E    Doors","V    Enter or exit car      Space    Jump / brake","G    Bus, boat, train or lift      PgUp / Dn    Floor","Swim    L2 / LT / Q   Dive    Cross / A / E   Rise","F5 / F6   Wheels     Z    Sandbox     M    Map","Click or X    Use tool      Wheel    Size","T    Collapse building      B    Slow motion","Ctrl F5   Save     F9   Load     Ctrl F6   Replay","P / Esc    Pause      F11    Fullscreen",
@@ -445,7 +445,7 @@ void panel(){
   text(x,y+246,"Unsaved changes will be lost.",22,pale);
   button(BACK,x,y+325,w,65,"Cancel");button(ACCEPT,x,y+404,w,65,question==EXIT?"EXIT GAME":mapMode?"RESET TOWN":"RESET CITY",false,true,26);
  }
- if(page!=PAUSE&&page!=CONFIRM)button(BACK,x+w-169,y+(page==SETTINGS?702:643),169,48,"Circle / B   Back");
+ if(page!=PAUSE&&page!=CONFIRM)button(BACK,x+w-169,y+(page==SETTINGS?(mapMode?746:702):643),169,48,"Circle / B   Back");
 }
 void paint(){
  paintingMenu=true;project();count=0;

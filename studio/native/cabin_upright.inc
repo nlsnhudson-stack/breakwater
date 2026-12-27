@@ -28,7 +28,7 @@ static bool tellShell; // the checks ask what holds somebody
 struct Hands {float strain;int off;bool on;};static Hands hands[2];
 static bool handhold(const State& a,V chest){
  for(U j=0;j<chairs[a.model].n;j++){const V p=centreOfSeat[a.model][j],o=Phys::mag(chest-p)-extentOfSeat[a.model][j];if(o.z<.75f&&o.x<.75f&&o.y<1.3f&&CabinKit06::mounted(a,j))return true;}
- return __builtin_sqrtf(chest.x*chest.x+chest.y*chest.y)>wallAt(a,chest)-.95f&&!(a.tears&&emptySkin(norm(V{chest.x,chest.y,0})*wallAt(a,chest)+V{0,0,chest.z}));
+ return __builtin_sqrtf(chest.x*chest.x+chest.y*chest.y)>wallAt(a,chest)-.95f*grown-.12f&&!(a.tears&&emptySkin(norm(V{chest.x,chest.y,0})*wallAt(a,chest)+V{0,0,chest.z}));
 }
 static bool holdOn(const State& a,int who,V chest,V felt,bool jump,float dt){
  auto& h=hands[who];const bool was=h.on;h.on=false;if(!a.snapped||!a.crashed||(len(carried(a))<2.5f&&len(a.omega)<.5f)){h={};return false;}

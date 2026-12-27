@@ -176,7 +176,7 @@ static void movers(V eye,bool guest){
 }
 void scene(Camera cam){
  Render::vehicleMotion=vehiclesNear;
- Render::crewHook=Models06::draw;Render::stainHook=Live::Stain::draw;Render::damageHook=Flight::Feed06::renderFeed;
+ Render::crewHook=Models06::draw;Render::stainHook=Live::Stain::draw;Render::sheerHook=[](V eye){Figures::flush(eye,false,true);};Render::damageHook=Flight::Feed06::renderFeed;
  otherCull06=0;Flight::windCount06=0;
  StudioView::appendChanges();
  Render::viewLeft=0;
@@ -306,6 +306,7 @@ void play(){
 #include "wound_checks.inc"
 #include "hull_checks.inc"
 #include "passenger_checks.inc"
+#include "news_checks.inc"
 extern "C" void mainCRTStartup(){
  initApp();double load=now();isTest=opt("--test")!=nullptr;
  StudioSurface::load();StudioShip::load();Jobs::init();screen();Quality::read();Quality::applySync();mapMode=ownGame();funCarMode=mapMode;loadCity();if(mapMode){Live::Marine::launch();Live::MapVehicles::open();Live::Arsenal::start();}Visibility06::prepare();Terrain::init();Phys::init();Actors::init();if(!Render::init())fail("renderer");Type::init();Coach::init();Coach::Street::init();Live::Road::streetSetup();if(!Flight::init())fail("Aircraft data");Audio::init();Flight::reset();Holiday::reset(false);
@@ -384,6 +385,7 @@ extern "C" void mainCRTStartup(){
  else if(opt("--map-dent"))BellQA::mapDent();
  else if(opt("--map-dolls"))DollChecks::run();
  else if(opt("--map-wounds"))WoundChecks::run();
+ else if(opt("--map-news"))BellQA::mapNews();
  else if(opt("--map-riders"))ArsenalQA::riders();
  else if(opt("--map-hull"))ArsenalQA::hulls();
  else if(opt("--map-traffic"))BellQA::trafficCheck();

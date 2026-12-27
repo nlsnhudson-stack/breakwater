@@ -15,6 +15,13 @@ static void blue(V p,float height,float strength){
  if(beamN<mostBeams)beams[beamN++]={p,2,{1,0,0},height,{strength,height,0},0};
  if(strength>.7f&&daylight<.6f&&blueN<12)blues[blueN++]={p-V{.1f,.05f,.1f},p+V{.1f,.05f,.1f},0x3058ff,1};
 }
+// A small light of any colour.
+static void spark(V p,V tint,float strength){if(beamN<mostBeams)beams[beamN++]={p,4,tint,0,{strength,0,0},0};}
+// A strong white beam from the air, and the round pool it makes on the ground.
+static void searchlight(V from,V to){
+ if(beamN<mostBeams)beams[beamN++]={from,3,to,0,{1,0,0},0};
+ if(blueN<12){const V p=to+V{0,3.6f,0};blues[blueN++]={p-V{.5f,.05f,.5f},p+V{.5f,.05f,.5f},0xfff2dc,2};}
+}
 constexpr char beamVS[]=R"GLSL(
 layout(location=0) in vec4 body;
 layout(location=1) in vec4 way;
@@ -27,7 +34,13 @@ void main(){
  vec3 f=way.xyz,side=normalize(vec3(-f.z,0.,f.x)),up=normalize(cross(side,f));
  float dark=(1.-smoothstep(.30,.86,skyState.z*(.35+.65*skyState.y)))*(1.-.3*skyState.z);
  vec3 p;
- if(body.w>1.5){
+ if(body.w>3.5){p=body.xyz;tone=vec4(0.);if(card==0){vec3 v=eye-p;float d=length(v);p+=(v/d)*min(.3,d*.1)+(camX*uv.x+camY*uv.y)*(.22+d*.0045);tone=vec4(way.xyz*lamp.x*mix(.8,2.2,dark)*exp(-d/1900.),1.);}
+ }else if(body.w>2.5){
+  p=body.xyz;tone=vec4(0.);vec3 to=way.xyz,run=to-p;float far=length(run);
+  if(card==0){vec3 v=eye-p;float d=length(v);p+=(v/d)*min(.45,d*.1)+(camX*uv.x+camY*uv.y)*(.7+d*.010);tone=vec4(vec3(1.,.95,.85)*(1.1+2.4*smoothstep(.2,.95,dot(v/d,run/far)))*dark*exp(-d/2400.),1.);}
+  else if(card==1){vec3 axis=run/far,m=p+run*(uv.y*.5+.5),across=normalize(cross(axis,eye-m));p=m+across*uv.x*mix(.22,3.9,uv.y*.5+.5);tone=vec4(vec3(1.,.96,.88)*.085*dark,4.);}
+  else if(card==4){p=vec3(to.x+uv.x*6.4,to.y+.09+.0008*length(to-eye),to.z+uv.y*6.4);tone=vec4(vec3(1.,.95,.84)*.36*dark*(1.-smoothstep(500.,1100.,length(p-eye))),3.);}
+ }else if(body.w>1.5){
   p=body.xyz;tone=vec4(0.);float power=lamp.x;
   if(card==0){vec3 v=eye-p;float d=length(v);p+=(v/d)*min(.45,d*.1)+(camX*uv.x+camY*uv.y)*((.55+d*.0075)*(.6+.4*power));tone=vec4(vec3(.10,.27,1.)*mix(2.6,2.1,dark)*power*exp(-d/2200.),1.);}
   else if(card==4&&power>.7){p=vec3(body.x+uv.x*11.,body.y-lamp.y+.06+.0008*length(body.xyz-eye),body.z+uv.y*11.);tone=vec4(vec3(.05,.15,1.)*.12*dark*(1.-smoothstep(300.,700.,length(p-eye))),3.);}
@@ -55,7 +68,8 @@ flat in vec4 tone;
 out vec4 outColour;
 void main(){
  float a;
- if(tone.w>2.5){float r=dot(uv,uv);if(r>1.)discard;a=(1.-r)*(1.-r)/(.12+r*2.2);
+ if(tone.w>3.5){float x=1.-uv.x*uv.x,y=clamp(uv.y*.5+.5,0.,1.);a=x*x*mix(1.35,.38,y)*smoothstep(0.,.03,y);
+ }else if(tone.w>2.5){float r=dot(uv,uv);if(r>1.)discard;a=(1.-r)*(1.-r)/(.12+r*2.2);
  }else if(tone.w>1.5){
   float y=clamp(uv.y*.5+.5,0.,1.); // an edge sample can lie just outside the card
   a=smoothstep(0.,.10,y)*pow(1.-y,1.6)*(exp(-3.4*(uv.x-.42)*(uv.x-.42)/.2)+exp(-3.4*(uv.x+.42)*(uv.x+.42)/.2)+.5)*(1.-smoothstep(.55,1.,abs(uv.x)));

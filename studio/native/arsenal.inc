@@ -167,7 +167,7 @@ static void shoot(int who,const Camera& cam,const Flight::State* skip){
  U mat=stuff(m);
  // A round chips stone, bores timber and shatters a pane.
  // An aircraft it only dents.
- if(mapMode&&m.row==-4)Flight::dentAt(m.p,dir);else strike(m,mat==5?.34f:mat==6?.15f:mat==4?.09f:.17f,.24f,1,.085f);
+ if(mapMode&&m.row==-4){if(!News::shot(m.p,dir))Flight::dentAt(m.p,dir);}else strike(m,mat==5?.34f:mat==6?.15f:mat==4?.09f:.17f,.24f,1,.085f);
  bool metal=mat==4;
  if(m.row!=-13)puff({m.p+m.n*.03f,metal?.16f:.06f,metal?0xffc861u:paint(m),PuffVisualOnly|(metal?4u|PuffSpark:mat),m.n*(metal?5.f:3.4f)+dir*-1.2f});
 }

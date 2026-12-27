@@ -12,12 +12,15 @@ enum How:B {Nobody,Belted,Out,Standing,Loose,Flung,Going_}; // Out: slumped for 
 struct Rider {U who;B how,hurt,leg,fast,side,free;short still,doll;float fear,loose,wait,stride,pace,toss;U since;V at,f,hold,to,lay;Spin turn;int fitting;};
 struct Body {int doll,part;V p[3],v;Phys::Basis q[3];};
 struct Part {A::Attitude q;V o,v,acc,felt,spin,pull;bool known;float slam,worst;}; // the hull, the tail, and what lay between
-struct Load {const A::State* of;int model,age,n,tears,impacts,crew,forced;U last,jolted,hitAt;bool flown;float fear,bump,jolt,rest,odd;V where;A::Ride ride;Part part[3];Rider r[room];F::Look look[room];Body body[looseMost+walkersMost+24];int bodies;
+struct Load {const A::State* of;int model,age,n,tears,impacts,crew,forced;U last,jolted,hitAt,edge;bool flown;float fear,bump,jolt,rest,odd;V where;A::Ride ride;Part part[3];Rider r[room];F::Look look[room];Body body[looseMost+walkersMost+24];int bodies;
  B dropped[room],firm[chairsMost],open[240],trolley;float strain[240];U masks;struct Hang {V d,v;} mask[24];V cart;}; // what has come loose: cabin_things.inc
 struct Still {bool used;V hips;Spin q[limbs];};
 struct Owner {Load* l;int part;};
 static Load* load;static Still* still;static Owner owners[loads][3];static Soul heard[6];static Soul one;static int heardN,shown,thrownOut,gotOut,worn_;static double cost;
 static Spin spinOf_(const A::Attitude& q){return F::spinOf({q.x,q.y,q.z});}
+// Wrecks the player has gone away from: by the time they are back nobody is left inside.
+struct Left {const A::State* of;int age;};static Left behind[8];static int behindAt;
+static bool leftBehind(const A::State& a){for(auto& q:behind)if(q.of==&a){if(a.crashed&&a.age>=q.age)return true;q.of=nullptr;}return false;}
 static bool carries(const A::State& a){return a.exists&&!A::single[a.model]&&A::chairs[a.model].n>0;}
 static float floorOf(int m,int j){return A::centreOfSeat[m][j].y-A::extentOfSeat[m][j].y;}
 static bool atControls(const Load& l,int i){return i>=l.n&&i<l.n+flyers&&l.crew>=flyers;}
@@ -229,7 +232,7 @@ static bool wayClear(const Load& l,int self,V p,V dir){
   return false;}
  return true;}
 // Everybody waiting for everybody else: after a few seconds first one and then another squeezes past.
-static bool pushes(const Rider& r,int i){return r.loose>3.f&&(U(simTick)/50u+U(i))%4u==0;}
+static bool pushes(const Load& l,const Rider& r,int i){return r.loose>3.f&&(!l.edge||U(simTick)-l.edge>60)&&(U(simTick)/50u+U(i))%4u==0;}
 static void land(Load& l,int i,V p,V f,const A::State& a,bool calm){
  auto& r=l.r[i];Soul* n=count<most-20?born(p,level(f),Phys::mix(r.who+simTick)&0x3fffffffu|0x20000000u,F::Civilian):nullptr;++gotOut;
  if(n){n->seed=r.who;n->look=l.look[i];n->threat=a.p;n->stride=r.stride;if(calm){n->pace=1;n->threat=p+V{60,0,60};toStreet(*n);if(n->state==Leave){n->state=AtPost;n->pose=rnd(r.who)<.5f?Phone:Stand;carry(*n);n->until=simTick+60*60;}}
@@ -250,13 +253,14 @@ static void leave(Load& l,const A::State& a){
    if(j>40&&!up_)break;}
  }
  if(wreck&&opt("--map-scene")&&simTick%600==0)for(int i=0,n=0;i<l.n+l.crew&&n<4;i++){auto& r=l.r[i];if(r.how==Going_){++n;logline("LEAVE rider %d leg %d side %d at %.2f %.2f %.2f to %.2f %.2f wait %.2f loose %.1f pace %.2f of %d going",i,r.leg,r.side,r.at.x,r.at.y,r.at.z,r.to.x,r.to.z,r.wait,r.loose,r.pace,going);}}
+ if(wreck&&opt("--map-scene")&&simTick%900==0)for(int i=0;i<l.n+l.crew;i++){auto& r=l.r[i];if(r.leg==2&&(r.how==Standing||r.how==Going_)&&!r.doll){V foot;const Part& s=l.part[partOf(a,r.at.z)];const V w=s.o+s.q.rotate(r.at);logline("ABOARD %d how %d leg %d side %d at %.1f %.1f %.1f world %.1f %.1f %.1f up %.2f foot %d past %d crush %.2f snapped %d hurt %d",i,r.how,r.leg,r.side,r.at.x,r.at.y,r.at.z,w.x-streetOrigin.x,w.y,w.z-streetOrigin.z,s.q.y.y,A::footIn(a,r.at+V{0,1,0},{0,1,0},foot),pastNose(a,r.at+V{0,.1f,0}),a.crush,a.snapped,r.hurt);}}
  // No way out that anyone can walk to: somebody by the wing forces the emergency exit.
  if(wreck&&!going&&l.forced<3&&l.rest>3.4f&&simTick%80==0){const Part& s=l.part[0];Exit e;if(s.known&&s.q.y.y>.8f&&!exits(l,a,0,{0,A::cabin[l.model].floor,-1},1,e)){
   const float zs[]={1.2f,-6.5f,7.5f},half=A::cabin[l.model].half;for(int k=0;k<6;k++){const V p{(k+l.forced)&1?-half:half,A::cabin[l.model].floor+1,zs[k/2]};if(p.z>(a.snapped?a.seam:A::cabinEnd[l.model])-.8f||p.z<A::cabin[l.model].z0+.8f)continue;const V q=s.o+s.q.rotate(p*1.f+V{p.x*.75f,.3f,0});const float g=groundY(q,8);if(g<-900||!body({q.x,g,q.z}))continue;A::openPanel(const_cast<A::State&>(a),p);++l.forced;break;}}}
  for(int i=0;i<l.n+l.crew;i++){auto& r=l.r[i];if(r.how!=Going_)continue;const int part=partOf(a,r.at.z);const Part& s=l.part[part];if(r.leg<3&&((!wreck&&!parked)||(!r.fast&&!A::stepsDown(a)))){if(i<l.n&&r.leg==0){r.how=Belted;const V c=A::centreOfSeat[l.model][i];r.at={c.x,r.at.y,c.z+.035f*facing(l.model,i)};}r.pace=0;if(r.leg)continue;continue;}
   if(r.wait>0){ // up, and a step forward, to where there is room for their legs
    r.wait-=1/60.f;if(i<l.n&&ab(r.at.x)>.1f){r.side=1;const float to=legRoom(a,i);r.at.z+=clamp((to-r.at.z)*.11f,-.022f,.022f);if(r.wait<=0&&ab(to-r.at.z)>.03f)r.wait=.05f;}
-   if(r.wait<=0&&!wayClear(l,i,r.at,{r.at.x<0?1.f:-1.f,0,0})&&!pushes(r,i)){r.wait=.12f;r.loose=mn(4,r.loose+.12f);}continue;}
+   if(r.wait<=0&&!wayClear(l,i,r.at,{r.at.x<0?1.f:-1.f,0,0})&&!pushes(l,r,i)){r.wait=.12f;r.loose=mn(4,r.loose+.12f);}continue;}
   const V out=r.hold;const bool steps=r.to.y>.5f;
   if(r.leg==4){ // through the air, or down the steps or the slide
    if(steps){const auto& d=A::doorway[l.model];const float v=d.kind==2?3.2f:.95f;r.at.x-=v/60;const float y=A::stepsAt(a,{r.at.x,0,d.z});r.pace=d.kind==2?0:v;r.stride+=F::stride(v/60,v,1);if(y>-999)r.at.y=y;if((-r.at.x-d.edge)/d.run>.98f||y<-999){const V w=s.o+s.q.rotate(r.at+V{-.35f,0,0});const float g=groundY(w+V{0,.6f,0},2.5f);land(l,i,{w.x,g>-900?g:w.y,w.z},s.q.rotate({-1,0,0}),a,!r.fast);}continue;}
@@ -264,10 +268,10 @@ static void leave(Load& l,const A::State& a){
   const V goal=r.leg==0?V{0,r.at.y,r.at.z}:r.leg<=1?V{0,r.at.y,r.to.z}:V{out.x!=0?r.to.x+out.x*.15f:0,r.at.y,r.to.z+out.z*.15f};V d=goal-r.at;d.y=0;const float dist=len(d);
   if(dist<.05f){if(r.leg<2){++r.leg;continue;}
    // A ladder at the edge: down that. None yet, and too far to jump: they wait for one.
-   if(!steps){const V sill=s.o+s.q.rotate({r.to.x,r.at.y,r.to.z});if(Emergency::ladderBusy(sill)){r.pace=0;continue;}Soul* n=count<most-20?born(sill,level(s.q.rotate(out)),Phys::mix(r.who+simTick)&0x3fffffffu|0x20000000u,F::Civilian):nullptr;if(n){n->seed=r.who;n->look=l.look[i];n->threat=a.p;if(Emergency::climbOut(*n,sill)){++gotOut;letGo(r);r.how=Nobody;continue;}--count;}
-    const float below=groundY(sill+s.q.rotate(out)*1.1f+V{0,.8f,0},9);if(simTick%240==0&&opt("--map-scene"))logline("LEAVE waits at %.1f %.1f %.1f, sill %.1f over %.1f, rested %.0f",r.at.x,r.at.y,r.at.z,sill.y,below,l.rest);if(below>-900&&Emergency::holdOn(sill,sill.y-below)){r.pace=0;r.loose=0;continue;}}
+   if(!steps){const V sill=s.o+s.q.rotate({r.to.x,r.at.y,r.to.z});if(Emergency::ladderBusy(sill)){r.pace=0;l.edge=simTick;continue;}Soul* n=count<most-20?born(sill,level(s.q.rotate(out)),Phys::mix(r.who+simTick)&0x3fffffffu|0x20000000u,F::Civilian):nullptr;if(n){n->seed=r.who;n->look=l.look[i];n->threat=a.p;if(Emergency::climbOut(*n,sill)){++gotOut;letGo(r);r.how=Nobody;continue;}--count;}
+    const float below=groundY(sill+s.q.rotate(out)*1.1f+V{0,.8f,0},9);if(simTick%240==0&&opt("--map-scene"))logline("LEAVE waits at %.1f %.1f %.1f, sill %.1f over %.1f, rested %.0f",r.at.x,r.at.y,r.at.z,sill.y,below,l.rest);if(below>-900&&Emergency::holdOn(a,part,{r.to.x,r.at.y,r.to.z},out,sill,sill.y-below)){r.pace=0;r.loose=0;l.edge=simTick;continue;}}
    if(steps){r.leg=4;continue;}const V q=s.o+s.q.rotate(r.at+out*(.95f+.7f*rnd(r.who+3))+V{0,1.3f,0}+V{0,0,out.x!=0?.8f*(rnd(r.who+9)-.5f):0});const float g=groundY(q,9);if(g<-900){r.how=i<l.n?Belted:Standing;continue;}r.leg=4;r.loose=0;r.turn={q.x,g,q.z,1};continue;}
-  d=d/dist;if(atControls(l,i)&&l.model!=7){const float z0=A::cabin[l.model].z0;r.at.y+=clamp((r.at.z<z0+.05f?A::fore[l.model].floor:A::cabin[l.model].floor)-r.at.y,-.03f,.03f);}const float want=r.fast?(r.leg==0?.85f:1.9f+.6f*rnd(r.who)):r.leg==0?.6f:1.05f;const bool clear_=wayClear(l,i,r.at,d)||pushes(r,i);r.loose=clear_?mx(0,r.loose-1/120.f):mn(4,r.loose+1/60.f);r.pace+=clamp((clear_?want:0)-r.pace,-.12f,.05f);const float step_=mn(dist,r.pace/60);r.at+=d*step_;if(r.leg==0&&r.side){r.stride+=step_*11.f;continue;} // sideways, past the knees of the others
+  d=d/dist;if(atControls(l,i)&&l.model!=7){const float z0=A::cabin[l.model].z0;r.at.y+=clamp((r.at.z<z0+.05f?A::fore[l.model].floor:A::cabin[l.model].floor)-r.at.y,-.03f,.03f);}const float want=r.fast?(r.leg==0?.85f:1.9f+.6f*rnd(r.who)):r.leg==0?.6f:1.05f;const bool clear_=wayClear(l,i,r.at,d)||pushes(l,r,i);r.loose=clear_?mx(0,r.loose-1/120.f):mn(4,r.loose+1/60.f);r.pace+=clamp((clear_?want:0)-r.pace,-.12f,.05f);const float step_=mn(dist,r.pace/60);r.at+=d*step_;if(r.leg==0&&r.side){r.stride+=step_*11.f;continue;} // sideways, past the knees of the others
   r.stride+=F::stride(step_,mx(.3f,r.pace),1);V f=r.f+(d-r.f)*.16f;r.f=norm(f+V{.0001f,0,0});}
 }
 #include "cabin_things.inc"
@@ -333,6 +337,8 @@ d.heldAt=b->p+q.rotate(r.hold);d.heldTurn=spinOf_(q)*r.turn;d.swift=v;d.asleep=b
   if(r.how==Standing&&!a.crashed&&!a.grounded&&!part){const V blow=A::airPull(a,r.at+V{0,.9f,0});const float gale=len(blow),side=__builtin_sqrtf(s.felt.x*s.felt.x+s.felt.z*s.felt.z);const bool lost_=s.felt.y<3.f||side>.62f*mx(.1f,s.felt.y)+1.2f;
    if((gale>6||lost_)&&(gale>9||Dolls::awake<Dolls::busiest-3)&&loosen(l,i,part,1.0f,s.q.rotate(blow)*.02f)){r.how=Loose;r.wait=0;r.since=simTick;r.fear=1;continue;}
    if(gale>1.5f)r.fear=mx(r.fear,.8f);}
+  // The floor they stood on has gone: they do not stay up there without it.
+  if(a.crashed&&l.rest>.5f&&(simTick+i)%20==0&&(r.how==Standing||(r.how==Going_&&r.leg<3&&!r.side))&&!r.doll){V foot;if((!A::footIn(a,r.at+V{0,1,0},{0,1,0},foot)||pastNose(a,r.at+V{0,.1f,0}))){eject(l,i,part,{});continue;}}
   if(r.how==Standing){
    for(int j=0;j<l.n+l.crew;j++){const auto& o=l.r[j];if(j==i||o.doll||(o.how!=Standing&&!(o.how==Loose&&o.still>=0)&&!(o.how==Going_&&o.leg)))continue;const float z=r.at.z-o.at.z;if(ab(z)<.46f&&ab(o.at.y-r.at.y)<1&&ab(o.at.x-r.at.x)<.4f)r.at.z=clamp(r.at.z+(z<0||(z==0&&i<j)?-.012f:.012f),A::cabin[l.model].z0+.35f,A::cabinEnd[l.model]-.35f);}
    if(r.wait>0){r.wait-=1/118.f;if(r.loose>0&&(r.loose-=1/30.f)<=0&&r.still>=0){still[r.still].used=false;r.still=-1;}r.at.x*=.985f;continue;}
@@ -354,8 +360,9 @@ static void step(){
  if(mapMode&&load)for(int k=0;k<loads;k++)if(load[k].of&&(load[k].of->crashed||load[k].of->tears))marked(load[k]);
  if(!mapMode)return;const double t0=now();if(!load){load=(Load*)make<B>(sizeof(Load)*loads);memset((void*)load,0,sizeof(Load)*loads);still=(Still*)make<B>(sizeof(Still)*stills);memset((void*)still,0,sizeof(Still)*stills);for(int i=0;i<loads;i++){for(auto& r:load[i].r)r.still=-1;for(int k=0;k<3;k++)owners[i][k]={load+i,k};}}
  for(int i=0;i<loads;i++)if(load[i].of){auto& l=load[i];const auto& a=*l.of;if(!carries(a)||a.model!=l.model||a.age<l.age||a.age>l.age+4||mn(away(a.p),A::awayFrom(a,eyeOf(0)))>A::length(a.model)+160)empty(l);}
+ if(simTick%30==0)for(int i=0;i<A::totalPlanes();i++){const auto& a=A::at(i);if(carries(a)&&a.crashed&&a.crashAge>60*8&&away(a.p)>420&&!leftBehind(a)){behind[behindAt]={&a,a.age};behindAt=(behindAt+1)&7;}}
  // Those the players are aboard first; then whichever stand or fly nearest.
- for(int i=0;i<A::totalPlanes();i++){const auto& a=A::at(i);if(!carries(a))continue;const float d=away(a.p)-A::length(a.model)*.5f;if(d>70||of(a))continue;int k=-1;float far=d;for(int j=0;j<loads;j++){if(!load[j].of){k=j;break;}const float e=len(load[j].of->p-eyeOf(0))-A::length(load[j].model)*.5f;if(e>far+15&&!A::has(*load[j].of,0)&&!A::has(*load[j].of,1)){far=e;k=j;}}if(k<0)continue;if(load[k].of)empty(load[k]);board(load[k],a,i);}
+ for(int i=0;i<A::totalPlanes();i++){const auto& a=A::at(i);if(!carries(a))continue;const float d=away(a.p)-A::length(a.model)*.5f;if(d>70||of(a)||leftBehind(a))continue;int k=-1;float far=d;for(int j=0;j<loads;j++){if(!load[j].of){k=j;break;}const float e=len(load[j].of->p-eyeOf(0))-A::length(load[j].model)*.5f;if(e>far+15&&!A::has(*load[j].of,0)&&!A::has(*load[j].of,1)){far=e;k=j;}}if(k<0)continue;if(load[k].of)empty(load[k]);board(load[k],a,i);}
  for(int i=0;i<loads;i++)if(load[i].of)tend(load[i],*load[i].of);stirAll();cries();cost+=1000*(now()-t0);
 }
 // ---- What they look like doing it ---------------------------------------------------------

@@ -275,17 +275,17 @@ static void leaveWrecks(){placed06=false;}
 static bool planeBeside(V p,float r){for(int i=0;i<totalPlanes();i++)if(!known(at(i))&&closeTo(at(i),p,r))return true;return false;}
 bool wreckOverlap(V p,V h){
  for(int i=0;i<totalPlanes();i++){auto& a=at(i);if(closeTo(a,p,len(h))&&bodyOverlap(a,p,h))return true;}
- return false;
+ return News::over(p,h);
 }
 // Where wrecks and what came off them have come to rest, for the roads.
 int wreckSpots(V* p,float* r,int most){
  int n=0;for(int i=0;i<totalPlanes();i++){auto& a=at(i);if(!a.exists||!a.crashed||a.crashAge<90||len(a.v)>.8f)continue;if(n<most){p[n]=a.p;r[n++]=mx(length(a.model),span(a.model))*.55f;}
-  if(a.breaks)for(auto& d:a.piece)if(d.away&&len(d.v)<.8f&&len(d.p-a.p)>length(a.model)*.3f&&n<most){p[n]=d.p;r[n++]=length(a.model)*.4f;}}return n;
+  if(a.breaks)for(auto& d:a.piece)if(d.away&&len(d.v)<.8f&&len(d.p-a.p)>length(a.model)*.3f&&n<most){p[n]=d.p;r[n++]=length(a.model)*.4f;}}return n+News::spots(p+n,r+n,most-n);
 }
 float wreckFloor(V p,float down,float sole){
  float top=-1000;
  for(int i=0;i<totalPlanes();i++){auto& a=at(i);if(!closeTo(a,p,down+sole))continue;Bind use(a);top=mx(top,bodyFloor(p,down,sole));}
- return top;
+ return mx(top,News::floor(p,down,sole));
 }
 static float skinRay(const State& a,V eye,V dir,float reach,V& normal){
  const float R=fleet[a.model].spec.radius*1.45f,L=length(a.model)*.5f;
@@ -302,7 +302,7 @@ static float skinRay(const State& a,V eye,V dir,float reach,V& normal){
   if(end)return reach;was=now_;at=t;}
 }
 bool airportRay(V o,V d,float& reach,V& normal,const State* skip){
- bool seen=false;
+ bool seen=News::ray(o,d,reach,normal);
  for(int j=0;j<totalPlanes();j++){
   auto& a=at(j);if(&a==skip||!a.exists||(!a.breaks&&len(a.p-o-d*clamp(dot(d,a.p-o),0,reach))>length(a.model)))continue;
   if(len(o-a.p)<2*fleet[a.model].spec.radius&&a.pilot)continue;
@@ -345,7 +345,7 @@ static void streetAirHit(State& a,int part,V local,V point,float radius){
  }else if(part==0){
   // Limit penetration depth. A side hit may open the cabin without
   // also deleting the intact opposite wall, seats or neighbouring wing.
-  float r=m.spec.radius,size=clamp(.185f+.273f*radius,.2f,2.08f*r);
+  float r=m.spec.radius,size=clamp((.185f+.273f*radius)*(radius>1?grown:1.f),.2f,2.08f*r); // as big a share of the hull as it ever was
   // The middle of a hole is in the skin itself.
   if(mapMode){const float s=CabinRush::skin(a.model,local.z,atan2f(local.y,local.x)),l=__builtin_sqrtf(local.x*local.x+local.y*local.y);if(s>.3f&&l>.1f&&ab(l-s)<.8f){local.x*=s/l;local.y*=s/l;}}
   V ext={size,size*.89f,size*1.16f};
@@ -372,7 +372,7 @@ static void streetAirHit(State& a,int part,V local,V point,float radius){
 }
 int airportHit(V p,float r){
  if(mapMode?World::air.half>0&&ab(p.x-streetOrigin.x-World::air.x)<World::air.half&&ab(p.z-Apron::centreZ())<20+r&&ab(p.y)<r:ab(p.x)<550&&ab(p.z-4005)<8+r&&ab(p.y)<r)Apron::blocked=1;
- int n=0;
+ int n=News::hit(p,r);
  for(int i=0;i<totalPlanes();i++){
   auto& a=at(i);if(!a.exists||len(a.p-p)>length(a.model)+r)continue;
   Bind use(a);auto& m=fleet[a.model];float best=r;int id=-1;

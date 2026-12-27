@@ -37,15 +37,15 @@ static bool clear(V a,V b){
 struct Route_ {U key,when;V to,p[corners];B n;bool part,flight;};static Route_ route_[routes];static int routeAt;
 static int held(const Soul& s){return s.trail>0&&route_[s.trail-1].key==s.key?s.trail-1:-1;}
 // ---- One search at a time, a little of it each tick ------------------------------
-struct Node {int x,z,from,next;float y,g,f;bool done;};static Node* node;static int* heads;static int* heap;static int heapN,nodeN;
+struct Node {int x,z,from,next,slot;float y,g,f;bool done;};static Node* node;static int* heads;static int* heap;static int heapN,nodeN;
 static struct {bool on,flight,duty;U key;V at,to;float far,best;int bestN;U since;} job;
 static int found,shortOf,asked,longest; // for the checks
-static void up(int i){const int n=heap[i];while(i&&node[heap[(i-1)/2]].f>node[n].f){heap[i]=heap[(i-1)/2];i=(i-1)/2;}heap[i]=n;}
-static int pop(){const int out=heap[0],n=heap[--heapN];int i=0;for(;;){int c=2*i+1;if(c>=heapN)break;if(c+1<heapN&&node[heap[c+1]].f<node[heap[c]].f)++c;if(node[heap[c]].f>=node[n].f)break;heap[i]=heap[c];i=c;}if(heapN)heap[i]=n;return out;}
+static void up(int i){const int n=heap[i];while(i&&node[heap[(i-1)/2]].f>node[n].f){heap[i]=heap[(i-1)/2];node[heap[i]].slot=i;i=(i-1)/2;}heap[i]=n;node[n].slot=i;}
+static int pop(){const int out=heap[0],n=heap[--heapN];int i=0;for(;;){int c=2*i+1;if(c>=heapN)break;if(c+1<heapN&&node[heap[c+1]].f<node[heap[c]].f)++c;if(node[heap[c]].f>=node[n].f)break;heap[i]=heap[c];node[heap[i]].slot=i;i=c;}if(heapN){heap[i]=n;node[n].slot=i;}return out;}
 static float left(V p){V d=p-job.to;const float up_=ab(d.y);d.y=0;const float l=len(d);return job.flight?mx(0,job.far-l):l+up_*2;}
 static void offer(int x,int z,float y,float g,int from){
- const U h=U(hashOf(x,z,0))&8191u;for(int i=heads[h];i>=0;i=node[i].next)if(node[i].x==x&&node[i].z==z&&ab(node[i].y-y)<1.2f){auto& n=node[i];if(g<n.g-.001f&&!n.done){n.f+=g-n.g;n.g=g;n.y=y;n.from=from;for(int j=0;j<heapN;j++)if(heap[j]==i){up(j);break;}}return;}
- if(nodeN>=nodes)return;const float l=left({x*step_,y,z*step_});node[nodeN]={x,z,from,heads[h],y,g,g+l*1.18f,false};heads[h]=nodeN;heap[heapN++]=nodeN;up(heapN-1);if(l<job.best){job.best=l;job.bestN=nodeN;}++nodeN;
+ const U h=U(hashOf(x,z,0))&8191u;for(int i=heads[h];i>=0;i=node[i].next)if(node[i].x==x&&node[i].z==z&&ab(node[i].y-y)<1.2f){auto& n=node[i];if(g<n.g-.001f&&!n.done){n.f+=g-n.g;n.g=g;n.y=y;n.from=from;up(n.slot);}return;}
+ if(nodeN>=nodes)return;const float l=left({x*step_,y,z*step_});node[nodeN]={x,z,from,heads[h],heapN,y,g,g+l*1.18f,false};heads[h]=nodeN;heap[heapN++]=nodeN;up(heapN-1);if(l<job.best){job.best=l;job.bestN=nodeN;}++nodeN;
 }
 static void begin(const Soul& s){
  if(!node){node=make<Node>(nodes);heads=make<int>(8192);heap=make<int>(nodes);}
@@ -99,7 +99,9 @@ static bool escape(Soul& s,V& d){
 static void strayed(Soul& s,V to,int by){
  s.astray=B(by<0?(s.astray?s.astray-1:0):mn(200,s.astray+by));if(s.astray<5)return;
  if(s.trail){if(s.astray<14)return;if(!sharing)shut(s.p+s.go*.5f,s.p.y);s.trail=0;}
- s.askedAt=0;want(s,to);s.astray=0;
+ // Again and again from the same few steps of ground: there is no getting off it for now.
+ if(flat2(s.p-s.askedFrom)<1.6f*1.6f){if(++s.balked>=2){s.balked=0;s.astray=0;s.waits=false;s.ask=0;s.aim_=to;s.barredFrom=U(simTick)|1u;return;}}else{s.balked=0;s.askedFrom=s.p;}
+ s.askedAt=0;want(s,to);s.astray=0;s.waits=s.ask!=0;
 }
 static void clearAll(){memset((void*)route_,0,sizeof route_);job.on=false;stillAt=0;if(cell_)memset((void*)cell_,0,cells*sizeof(Cell));}
 }
