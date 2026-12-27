@@ -3364,31 +3364,36 @@ static bool gpuCullDraw(Camera cam,int count,U inputStream,U inputVao){
 #include "street_stream.inc"
 #include "sight_gpu.inc"
 #include "page_store.inc"
-// High views widen the static caster band to several kilometres. Omit
-// only pages wholly outside the actual orthographic shadow target. Task
-// offsets advance within each distance band. Bridge small gaps to keep
-// submissions bounded, without touching dynamic or vehicle instances.
-static void wideCasters(int keep){
- namespace C=Visibility06;
+// Project each static page once for both shadow maps. Rebuild the short
+// range lists from this frame's tasks so a damaged page never leaves a
+// stale shadow. Moving objects and roofs are drawn separately as before.
+struct CasterRuns {
  struct Run {int first,end;};
- Run bands[C::layers]={};int cuts=0;
- auto draw=[](Run& r){
-  if(r.end)GPU::DrawElementsInstancedBaseInstance(GPU::TRIS,18,0x1401,nullptr,r.end-r.first,U(r.first));
-  r={};
- };
- const auto& f=GPU::lighting;
- for(int i=0;i<C::taskN;i++){
-  auto& t=C::tasks[i];if(t.count<=0||t.start>=keep)continue;
-  auto& p=pages[t.key];const V middle=t.block?C::FarBlocks::all[t.block-1].center:p.center;
-  float edge=f.wideGrid.w+(t.block?C::FarBlocks::all[t.block-1].radius:p.radius)+1;
-  if(ab(dot(middle,f.sunX)-f.wideGrid.xyz.x)>edge||
-     ab(dot(middle,f.sunY)-f.wideGrid.xyz.y)>edge)continue;
+ Run bands[Visibility06::layers],closed[20];int cuts;
+ void add(const Visibility06::Task& t,int keep){
+  if(t.start>=keep)return;
   Run& r=bands[t.band];
-  if(r.end&&t.start-r.end>2048&&cuts<20){draw(r);++cuts;}
+  if(r.end&&t.start-r.end>2048&&cuts<20){closed[cuts++]=r;r={};}
   if(!r.end)r.first=t.start;
   r.end=t.start+t.count<keep?t.start+t.count:keep;
  }
- for(auto& r:bands)draw(r);
+ void draw()const{
+  auto issue=[](Run r){if(r.end)GPU::DrawElementsInstancedBaseInstance(GPU::TRIS,18,0x1401,nullptr,r.end-r.first,U(r.first));};
+  for(int i=0;i<cuts;i++)issue(closed[i]);
+  for(auto r:bands)issue(r);
+ }
+};
+static void casterRuns(CasterRuns& far,CasterRuns& near){
+ namespace C=Visibility06;
+ const auto& f=GPU::lighting;
+ for(int i=0;i<C::taskN;i++){
+  const auto& t=C::tasks[i];if(t.count<=0||t.start>=C::wideEnd)continue;
+  const auto& p=pages[t.key];const V mid=t.block?C::FarBlocks::all[t.block-1].center:p.center;
+  const float r=(t.block?C::FarBlocks::all[t.block-1].radius:p.radius)+1;
+  const float x=dot(mid,f.sunX),y=dot(mid,f.sunY);
+  if(ab(x-f.wideGrid.xyz.x)<=f.wideGrid.w+r&&ab(y-f.wideGrid.xyz.y)<=f.wideGrid.w+r)far.add(t,C::wideEnd);
+  if(ab(x-f.centreX)<=f.radius+r&&ab(y-f.centreY)<=f.radius+r)near.add(t,C::shadowEnd);
+ }
 }
 // How long the graphics card takes over each part of a frame. Only while a
 // speed test asks: waiting for every part makes the whole slower.
@@ -3433,6 +3438,9 @@ void frame(Camera cam,int width,int height,Draw*list,int count,Puff*events,int n
  LampShadow::choose();
  LampShadow::render(cam,list,count,list==::visible&&::staticCount<=count);
  upload(true);
+ CasterRuns distant={},local={};
+ const bool ranges=mapMode&&list==::visible&&::staticCount<=count&&Visibility06::wideEnd>8192&&Visibility06::taskN&&Quality::picks.shadows!=Quality::OFF;
+ if(ranges)casterRuns(distant,local);
  auto sunPass=[&](U target,int edge,bool wide){
   BindFramebuffer(FB,target);Viewport(0,0,edge,edge);Clear(0x0100);if(Quality::picks.shadows==Quality::OFF)return;
   UseProgram(depthProgram);BindVertexArray(activeVao);
@@ -3442,8 +3450,7 @@ void frame(Camera cam,int width,int height,Draw*list,int count,Puff*events,int n
   if(list==::visible&&::staticCount<=count){
    keep=wide?Visibility06::wideEnd:Visibility06::shadowEnd;staticRows=::staticCount;
   }
-  if(wide&&cam.eye.y>48&&list==::visible&&::staticCount<=count&&keep>8192&&Visibility06::taskN)
-   wideCasters(keep);
+  if(ranges)(wide?distant:local).draw();
   else if(keep>0)DrawElementsInstanced(TRIS,18,0x1401,nullptr,keep);
   if(count>staticRows)DrawElementsInstancedBaseInstance(TRIS,18,0x1401,nullptr,count-staticRows,U(staticRows));
   if(roofCount){
