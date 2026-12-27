@@ -1,0 +1,19 @@
+{
+ "id": "F014",
+ "number": 14,
+ "state": "solved",
+ "seen": "2026-12-27",
+ "words": [
+  "Panicking NPCs flail their arms while running"
+ ],
+ "solved": [
+  {
+   "on": "2026-12-27",
+   "by": "Codex",
+   "cause": "The running gesture moved both hands overhead using independent timers.",
+   "fix": "Created Panic run, Flinch, Take cover and Brace for fall in Studio. native/gestures.inc follows foot strike phase and native/crowd.inc chooses movements by danger and stance.",
+   "check": "Studio pose constraints, smoke preview, native panic captures, people and replay checks passed.",
+   "commit": "1b64c38"
+  }
+ ]
+}

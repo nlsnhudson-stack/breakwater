@@ -1,0 +1,19 @@
+{
+ "id": "F013",
+ "number": 13,
+ "state": "solved",
+ "seen": "2026-12-27",
+ "words": [
+  "NPC hands float above the ground while crawling"
+ ],
+ "solved": [
+  {
+   "on": "2026-12-27",
+   "by": "Codex",
+   "cause": "The prone pose reached for fixed chest-relative targets without sampling the ground.",
+   "fix": "native/crowd.inc samples the ground, native/figures.inc solves both arm segments to a wrist target, native/wounds.inc uses distance travelled for the stroke. The player chose to keep crawling in code.",
+   "check": "native/wound_checks.inc verifies planted wrist error and finger height, with side-view frames inspected. Wounds passed with gore off, some and full.",
+   "commit": "1b64c38"
+  }
+ ]
+}

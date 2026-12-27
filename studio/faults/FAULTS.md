@@ -4,13 +4,29 @@ Written by `node tools/faults.mjs`, run in `studio`. Do not edit it by hand.
 
 **Solved faults are finished.** Do not look into, rework or "improve" one unless the player reports it again. Read how a like one was solved before starting on a new one.
 
-## Open: 1
+## Open: 0
 
-- **F012** Checks dolls and riders fail with the unsaved gore and limb changes in the folder (wounds.inc, crowd.inc, figures.inc, gestures.inc, changed 27 December after 18:47). They pass without those files
-  - dolls: blast-far has a joint bent too far (0.20 over). riders: 'hole' and 'field' leave a leg bent 2.09 over and bodies up to 0.77 m deep in something. Either the joints of a hurt limb come apart, or the checks do not know about limbs that are gone. For whoever made those changes (Codex)
-  - First seen 27 December in the folder as it was at 21:45
+None.
 
-## Solved: 11
+## Solved: 14
+
+### F014 Panicking NPCs flail their arms while running
+- Cause: The running gesture moved both hands overhead using independent timers.
+- Fix: Created Panic run, Flinch, Take cover and Brace for fall in Studio. native/gestures.inc follows foot strike phase and native/crowd.inc chooses movements by danger and stance.
+- Checked with: Studio pose constraints, smoke preview, native panic captures, people and replay checks passed.
+- 2026-12-27, Codex, commit 1b64c38
+
+### F013 NPC hands float above the ground while crawling
+- Cause: The prone pose reached for fixed chest-relative targets without sampling the ground.
+- Fix: native/crowd.inc samples the ground, native/figures.inc solves both arm segments to a wrist target, native/wounds.inc uses distance travelled for the stroke. The player chose to keep crawling in code.
+- Checked with: native/wound_checks.inc verifies planted wrist error and finger height, with side-view frames inspected. Wounds passed with gore off, some and full.
+- 2026-12-27, Codex, commit 1b64c38
+
+### F012 Checks dolls and riders fail with the unsaved gore and limb changes in the folder (wounds.inc, crowd.inc, figures.inc, gestures.inc, changed 27 December after 18:47). They pass without those files
+- Cause: The wider height and girth distribution changed the collision geometry used for ragdolls and passengers.
+- Fix: Restored the previous body size ranges in native/figures.inc and people/looks.mjs. Kept hand detail and clothing shading independent of the ragdoll.
+- Checked with: Dolls blast-far and riders hole and field passed after restoring the ranges and on the staged build without changing the test limits.
+- 2026-12-27, Codex, commit 1b64c38
 
 ### F011 The Blood setting lies over the bottom line of the Settings page
 - Cause: The page had no room for another row
