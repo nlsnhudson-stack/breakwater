@@ -92,12 +92,12 @@ function writeList(list){
  for(const f of done){const s=f.solved.at(-1);out.push(`### ${f.id} ${title(f)}`,`- Cause: ${s.cause}`,`- Fix: ${s.fix}`,`- Checked with: ${s.check}`,`- ${s.on}, ${s.by}${s.commit?', commit '+s.commit:''}`,'')}
  const to=path.join(list,'FAULTS.md');fs.writeFileSync(to+'.partial',out.join('\n').trimEnd()+'\n');fs.renameSync(to+'.partial',to)
 }
+// In the folder engine.mjs checks in, with the engine it built last.
 function look(list,id){
- const f=get(list,id),dir=path.join(list,f.id),run=path.join(studio,'native/run');if(!f.saved||!fs.existsSync(path.join(dir,'game.bin')))throw Error(f.id+' has no saved game; use its report and picture')
- const map=path.join(studio,'game/map.bwworld'),mine=path.join(run,'map.bwworld');if(!fs.existsSync(mine)||fs.statSync(mine).size!==fs.statSync(map).size||fs.statSync(mine).mtimeMs<fs.statSync(map).mtimeMs)fs.copyFileSync(map,mine)
+ const f=get(list,id),dir=path.join(list,f.id),run=path.join(studio,'native/work/run');if(!f.saved||!fs.existsSync(path.join(dir,'game.bin')))throw Error(f.id+' has no saved game; use its report and picture')
+ if(!fs.existsSync(path.join(run,'Check.exe')))throw Error('Build first: node tools/engine.mjs build')
  fs.copyFileSync(path.join(dir,'game.bin'),path.join(run,'fault.bin'));fs.writeFileSync(path.join(run,'fault.view'),f.camera.join(' ')+' ')
- const r=spawnSync('powershell.exe',['-NoProfile','-ExecutionPolicy','Bypass','-File',path.join(studio,'native/Test-Native.ps1'),'-Label','fault','-Options','--map --map-fault=1','-Width','1280','-Height','720'],{encoding:'utf8',timeout:300000})
- const log=fs.readFileSync(path.join(run,'profile.log'),'utf8');console.log(log.split('\n').filter(l=>/^(ERROR|REPLAY|FAULT)/.test(l)).join('\n'));return {ok:/FAULTS PASS/.test(log)&&r.status===0,run,dir}
+ const r=spawnSync(process.execPath,[path.join(studio,'tools/engine.mjs'),'check','fault=1','--wide=1280','--high=720'],{encoding:'utf8'});console.log((r.stdout+r.stderr).trim());return {ok:r.status===0,run,dir}
 }
 
 if(process.argv[1]&&path.resolve(process.argv[1])===fileURLToPath(import.meta.url)){

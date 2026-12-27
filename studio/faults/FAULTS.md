@@ -8,6 +8,7 @@ Written by `node tools/faults.mjs`, run in `studio`. Do not edit it by hand.
 
 - **F012** Checks dolls and riders fail with the unsaved gore and limb changes in the folder (wounds.inc, crowd.inc, figures.inc, gestures.inc, changed 27 December after 18:47). They pass without those files
   - dolls: blast-far has a joint bent too far (0.20 over). riders: 'hole' and 'field' leave a leg bent 2.09 over and bodies up to 0.77 m deep in something. Either the joints of a hurt limb come apart, or the checks do not know about limbs that are gone. For whoever made those changes (Codex)
+  - First seen 27 December in the folder as it was at 21:45
 
 ## Solved: 11
 

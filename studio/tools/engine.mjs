@@ -62,7 +62,7 @@ process.on('exit',()=>{if(held)fs.rmSync(lock,{recursive:true,force:true})})
 function once(name,options,w,h){
  const log=path.join(run,'profile.log');fs.rmSync(log,{force:true,maxRetries:20,retryDelay:250});const t=Date.now()
  const r=sh('powershell.exe',['-NoProfile','-ExecutionPolicy','Bypass','-File',path.join(native,'Test-Native.ps1'),'-Name','Check','-Label','check','-Dir',run,'-Options',options,'-Width',String(w),'-Height',String(h)],{timeout:1000*(+flag.limit||300)})
- const text=fs.existsSync(log)?fs.readFileSync(log,'utf8'):'';fs.writeFileSync(path.join(logs,name+'.log'),text);const lines=text.split(/\r?\n/),bad=lines.filter(l=>/\bFAIL\b|^ERROR/.test(l))
+ const text=fs.existsSync(log)?fs.readFileSync(log,'utf8'):'';fs.writeFileSync(path.join(logs,name.replace(/\W.*/,'')+'.log'),text);const lines=text.split(/\r?\n/),bad=lines.filter(l=>/\bFAIL\b|^ERROR/.test(l))
  if(/\b126\b/.test(r.stdout+r.stderr))bad.push('Ended by the runner: under 2 GB of memory or disk was free, or it took seven minutes. Not a fault in the game: run it again with nothing else going on')
  return {ok:r.status===0&&/EXIT complete/.test(text)&&!bad.length,bad,lines,seconds:Math.round((Date.now()-t)/1000)}
 }
