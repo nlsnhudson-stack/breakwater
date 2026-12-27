@@ -381,6 +381,8 @@ void main(){
   vec3 iris=dye*(.75+.9*smoothstep(.004,.013,r));iris*=1.-.65*smoothstep(big-.0030,big-.0008,r);a=mix(iris,vec3(.80,.79,.77),smoothstep(big-px,big+px,r));a=mix(vec3(.006),a,smoothstep(hole-px,hole+px,r));
   a=mix(a,vec3(1.5),smoothstep(.0036+px,.0036-px,length(e-vec2(.0050,.0062)))*min(1.,.004/px));rough=.10;shine=.9;wet=1.;ao=mix(ao,1.,.35);
  }else if(slot==12u){rough=.08;shine=.7;a*=.6;glow=2.4;}
+ else if(slot==14u){ // foil: a sheet of small bright facets
+  vec3 g=q*vec3(26.,17.,26.)+s0,h=q*vec3(70.,44.,70.);vec3 crease=vec3(n3(g),n3(g+17.3),n3(g+41.7))-.5+.55*(vec3(n3(h),n3(h+9.1),n3(h+23.9))-.5);n=normalize(n+crease*1.15);a=vec3(.70,.72,.75);rough=.16;shine=1.;ao=mix(ao,1.,.5);}
  // Where they are hurt: soaked cloth with a ragged edge that runs down, and the hole itself.
  if(slot!=7u&&slot!=12u)for(int i=0;i<4;i++){vec4 w=wound[i];if(w.w==0.)continue;vec3 o=q-w.xyz;float r=length(o),R=abs(w.w);if(r>R*2.6)continue;
   if(o.y<0.)o.y*=.55;float rag=(n3(q*34.+float(i)*7.+s0)-.5)*.75+(n3(q*95.+s0)-.5)*.30,e=length(o)/R+rag;float in_=w.w>0.?1.-smoothstep(.82,1.,e):(1.-smoothstep(.35,.95,e))*(.45+.55*step(.45,n3(vec3(q.xz*60.,q.y*260.))));if(slot==0u)in_*=.92;
@@ -400,6 +402,7 @@ void main(){
   c+=key*vis*nl*pow(nh,mix(70.,7.,rough))*mix(.30,.012,rough)*(.35+shine)*shut;if(through>0.)c+=key*vis*nl*.045*pow(nh,34.)*shut;
   c+=air(reflect(-v,n))*(.02+.9*fifth(1.-nv)*(1.-rough))*open*(.2+shine)*shut;
  }
+ if(slot==14u){vec3 to_=reflect(-v,n);float sky_=smoothstep(-.15,.55,to_.y);c=c*.20+air(to_)*vec3(.95,.97,1.)*mix(.05,.80,sky_*sky_)*open*mix(.5,1.,shut)+key*vis*pow(max(0.,dot(to_,l)),22.)*1.5+a*(1.-open)*.25;}
  if(wet>0.){c+=key*vis*pow(nh,420.)*2.2;c+=skyLight()*open*.55*smoothstep(.955,.985,dot(reflect(-v,n),normalize(vec3(.35,.80,.25)+v*.9)));}
  c+=(sheen*(.35+a*1.6)+.05*through)*pow(1.-nv,2.5)*skyLight()*open*shut;c+=a*glow*.10*skyLight()*open;
  // Rooms are lit; nobody indoors is a silhouette.

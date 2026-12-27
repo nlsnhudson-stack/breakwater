@@ -4,7 +4,7 @@
 // stands across the road when it gets there. Afterwards it is traffic again.
 // What it is there for is in emergency.inc.
 enum Stage:B {OffDuty,Driving,Turning,Standing,Homeward};
-struct Unit {int flow,scene,side,lane;float stop,out,yaw,offset;B design,was,stage,big;U paint,since,still;V from,to,dirFrom,dirTo;int crew,aboard;bool loaded,back,narrow;float room;};
+struct Unit {int flow,scene,side,lane;float stop,out,yaw,offset;B design,was,stage,big;U paint,since,still;V from,to,dirFrom,dirTo;int crew,aboard;bool loaded,back,narrow;float room;B trips;};
 static Unit units[12];
 struct Cordon {V p,f;float w;int scene;};static Cordon cordons[8];static int cordonN; // where the road is taped off
 constexpr int callsMost=2;
