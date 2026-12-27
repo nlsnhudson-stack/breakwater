@@ -16,7 +16,8 @@ static void all(){
   {"shots",{0,2,0},{0,2,-8},0,false,0},{"collapse",{0,2,0},{0,2,-8},0,false,0},
   {"spaces",{0,2,0},{0,2,-8},0,false,0},
   {"rescue",{0,2,0},{0,2,-8},0,false,0},{"helicopter",{0,2,0},{0,2,-8},0,false,0},
-  {"rockets",{0,2,0},{0,2,-8},0,false,0},{"air-crash",{0,2,0},{0,2,-8},0,false,0}};
+  {"rockets",{0,2,0},{0,2,-8},0,false,0},{"air-crash",{0,2,0},{0,2,-8},0,false,0},
+  {"contact",{0,2,0},{0,2,-8},0,false,0}};
  for(int i=0;i<int(sizeof takes/sizeof *takes);i++){
   if((only>=0&&only!=i)||i<option("--sound-from=",0)||i>option("--sound-to=",99))continue;auto& t=takes[i];clearWorld();visitStreet();consume();Render::weather=t.light;const bool panic=t.model==-2;const int ticks=i==15?960:i>=15?720:panic?720:i==6?660:420;const V eye=streetOrigin+t.p,to=streetOrigin+t.to;
   if(t.model>0){Flight::launch06(0,t.model,false);auto& a=Flight::plane;a.p=eye;a.v=norm(to-eye)*130;a.throttle=.9f;a.rpm=.9f;a.cockpit=t.inside;}else{user.mode=0;V e=eye;const float g=floorY(e+V{0,6,0},14);if(g>-900)e.y=g+1.7f;user.eye=e;const V f=norm(to-eye);user.yaw=atan2f(-f.z,f.x);user.pitch=0;if(t.model==-1){check(WorldTraffic::bring(0),"Room for a car");StreetMotor::board(0);}}
@@ -52,6 +53,14 @@ static void all(){
      if(k>=300)s.police={9,.57f,-.36f,5,1};
      if(k>490&&k<610)s.murmur=.9f;
      if(k>490&&k<610)s.calls[0]={8,678,2,.28f,.61f,9,213,1,1,1,false};
+    }
+    if(i==30){
+     V p=at+V{0,0,-3};
+     if(k<240&&k%40==8)s.taps[s.tapN++]={k%80==8?TapLatch:TapHinge,.63f,-.24f,1};
+     if(k==248)Audio::cue(Audio::ChargeSet,p,1);
+     if(k==300||k==362)Audio::cue(Audio::HammerSwing,p,.68f);
+     if(k==315||k==377)Audio::cue(Audio::HammerHit,p,.75f);
+     if((k>=426&&k<514)||(k>=561&&k<682))Audio::streetCarImpact(p,0,12,k<514?4:3,1);
     }
     if(i==28){
      if(k==18||k==252||k==492)Audio::cue(Audio::RocketFire,at+V{.3f,0,-1},1);

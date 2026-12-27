@@ -1,6 +1,6 @@
 // Reference reels are native mixer output. Decode only the selected pair.
 const groups={
- 'Impacts':['crash-surfaces','collapse','market-blast','rockets','air-crash','materials','shots','spaces','window'],
+ 'Impacts':['crash-surfaces','collapse','market-blast','rockets','air-crash','contact','materials','shots','spaces','window'],
  'Street':['footsteps','motors','car','siren','rescue','helicopter','quay-rail'],
  'Flight':['a320-cabin','a380-cabin','f35-cockpit','concorde-outside','flight-wind','airport'],
  'Environment':['rain','shelter','park','high-street','coast-fire','panic','panic-quiet','panic-street']

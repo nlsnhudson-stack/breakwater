@@ -301,14 +301,18 @@ static int recording(Sound type){
  using namespace BedAudio;
  switch(type){
   case Stone:case Brick:case Mortar:case Kerb:return Masonry0;
-  case Flurry:case Earth:case Gravel:case Roll:case Shards:return Gravel0;
+  case Flurry:case Earth:case Gravel:case Roll:case Brush:return Gravel0;
+  case Shards:return GlassBits0;
   case Slab:case Afterfall:return Slab0;
   case Metal:case Rail:case Plating:case Bonnet:case Pleat:return Plate0;
   case Pane:case Glazing:return Pane0;
   case Wood:case Joists:case Splinter:return Timber0;
-  case Shock:case Strain:case Keel:case AirframeFold:case Rip:return Fracture0;
-  case Grind:case Brush:return Rake0;
-  case Chassis:case Thump:case Fender:return Body0;
+  case Shock:return Fracture0;
+  case Strain:case Keel:return Splitting0;
+  case AirframeFold:case Rip:return RipSteel0;
+  case Grind:return Rake0;
+  case Chassis:case Fender:return Body0;
+  case Thump:return SoftHit0;
   case Deluge:case BreakingSea:return Splash0;
   case Whirl:case Pass:case AirRush:case WakeAir:return Air0;
   case Tone:return Key0;
@@ -413,9 +417,9 @@ static bool layered=true;
 struct Layer {Sound sound;float gain,delay,pitch;};
 static Layer layerFor(Sound primary){
  switch(primary){
-  case Brick:return {Shards,.42f,.03f,1.15f};
+  case Brick:return {Gravel,.42f,.03f,1.15f};
   case Stone:return {Flurry,.36f,.045f,.9f};
-  case Wood:return {Shards,.5f,.018f,.72f};
+  case Wood:return {Splinter,.5f,.018f,.72f};
   case Pane:return {Shards,.55f,.025f,1.35f};
   case Metal:return {Grind,.34f,.05f,1.1f};
   case Earth:return {Stone,.3f,.04f,.62f};
@@ -468,7 +472,7 @@ struct Arrival {
    float gain=(.15f+.74f*size)*(.49f+.8f*roll());
    if(play(strike,p,gain*(kind==Pane?.54f:1.f),0,tune,true))++slams;
    if(loud.count>3){
-    Sound pieces=masonry?(roll()>.48f?Flurry:Shards):kind==Wood?Splinter:
+    Sound pieces=masonry?(roll()>.48f?Flurry:Gravel):kind==Wood?Splinter:
                   kind==Metal?Grind:kind==Pane?Shards:Gravel;
     play(pieces,p+view.right*((roll()-.5f)*16),(.18f+.39f*size)*(masonry?1.f:.58f),.023f+.071f*roll(),tune);
    }
@@ -555,7 +559,7 @@ static void accent(Kind kind,const Signal& s){
    }
    break;}
   case GunShot:starts+=play(Shot,s.p,1.05f*strength,0,.97f+.06f*roll(),true);break;
-  case RocketFire:starts+=play(Motor,s.p,(mapMode?1.65f:1.5f)*strength,0,.96f+.08f*roll(),true);starts+=play(Thump,s.p,mapMode?.31f*strength:.5f,.004f,1.2f,true);break;
+  case RocketFire:starts+=play(Motor,s.p,(mapMode?1.31f:1.5f)*strength,0,.96f+.08f*roll(),true);starts+=play(Thump,s.p,mapMode?.31f*strength:.5f,.004f,1.2f,true);break;
   case FlakShot:starts+=play(Shot,s.p,1.25f*strength,0,.58f+.04f*roll(),true);starts+=play(Thump,s.p,.62f*strength,.002f,1.5f,true);break;
   case MissileRun:if(mapMode)break; // Scene tracks continuous exhaust.
    starts+=play(Motor,s.p,.42f*strength,0,.62f+.05f*roll(),true);break;
@@ -585,10 +589,10 @@ static void accent(Kind kind,const Signal& s){
    V trail=track*mn(.29f,34.f/mx(1,len(track)));
    float severe=clamp((strength-.32f)*1.8f,0,1);
    if(mapMode){
-    emit(CrushMetal,.87f+.32f*severe,.013f,.72f,1.4f,true,trail*.37f);
+    emit(CrushMetal,.84f+.36f*severe,.013f,.68f,1.4f,true,trail*.37f);
     emit(Shock,.47f+.29f*severe,0,.91f,0,true);
    }else emit(Shock,.91f+.61f*severe,0,.87f,0,true);
-   emit(AirframeFold,mapMode?.62f:1.19f,.009f,1.06f,1.2f,true,trail*.31f);
+   emit(AirframeFold,mapMode?.46f:1.19f,.009f,1.06f,1.2f,true,trail*.31f);
    if(!air)emit(soil?Earth:Slab,soil?.96f:.88f,.017f,soil?.73f:1.12f,-2);
    emit(Rip,.76f,.039f,1.17f,2.3f,false,trail);
    emit(Strain,.46f+.42f*severe,.098f,.94f,-3,false,trail*.51f);

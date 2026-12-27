@@ -3,7 +3,7 @@ export async function checkSounds({capture,sleep}){
  find('#sounds').click()
  for(let i=0;i<100&&!find('#mixPlay');i++)await sleep(30)
  const menu=find('.audition select'),play=find('#mixPlay')
- if(menu.options.length!==30)throw Error('Scene list')
+ if(menu.options.length!==31)throw Error('Scene list')
  for(const option of menu.options){
   menu.value=option.value
   await menu.onchange()

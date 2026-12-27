@@ -1,7 +1,7 @@
 // The new map's whole mix, after every voice it uses has been declared.
 namespace World3 {
 static void mix(int16_t* target){
- if(!ready){ready=true;prepare();}++clockBlock;
+ ++clockBlock;
  static float l[N],r[N],x[N],y[N],m[N],q[N];float* clean[]={l,r,x,y,m,q};for(auto* b:clean)memset(b,0,sizeof l);
  for(int& c:cooldown)if(c>0)--c;
  StreetImpact::step();receive();
@@ -21,7 +21,6 @@ static void mix(int16_t* target){
  for(int k=0;k<8;k++)cars[k].fill(scene.cars[k],x,y);for(int k=0;k<2;k++)trains[k].fill(scene.trains[k],x,y);
  for(int k=1;k<4;k++)jets[k].fill(scene.jets[k],x,y);
  const float indoors=clamp(scene.muffle,0,1);
- for(int k=0;k<4;k++){const bool gull=scene.gulls>scene.birds?k<3:k==3&&scene.gulls>.1f;singers[k].fill(x,y,.006f*(gull?scene.gulls:scene.birds),gull,scene.night>.5f,(gull?scene.gulls:scene.birds)*(scene.night>.5f?.2f:1)*(1-scene.rain*.8f));}
  air.fill(x,y,scene);
  // Blend towards the transmitted sound as the enclosure closes.
  // Keep filter history warm so stepping into a car never clicks.

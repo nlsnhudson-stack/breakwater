@@ -34,6 +34,7 @@ const put=(source,target)=>{
  if(old&&old.size===a.size&&old.mtimeMs>=a.mtimeMs)return
  fs.copyFileSync(source,target+'.partial');fs.renameSync(target+'.partial',target)
 }
+put('native/effects/Credits.md',path.join(to,'Audio-Credits.md'))
 put(engine,path.join(to,'Breakwater.exe'))
 // Which engine this is, for the reports of the fault key.
 {const git=(...a)=>spawnSync('git',a,{encoding:'utf8'}).stdout?.trim()??'',changed=git('status','--porcelain','--untracked-files=no','--','.').split('\n').filter(Boolean).length

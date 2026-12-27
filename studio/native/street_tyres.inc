@@ -17,38 +17,7 @@ struct StreetDrive {
  float torqueCut,blipGain;
  Osc camshaft,mesh,gearOvertone;
  Osc crank,fire,manifold,high;
- // All engine components share one firing clock, including the load cut
- // during a shift. Pipes keep their own resonance as the revs change.
- Casing collector,caseRing,snorkel,bodyMount;
- float combustion,charge,cycleLevel,flowL,flowR,roadSpray,fireDrift,backPressure;
- int cylinder;
- float strokes(float hz,float noise,float pedal,float liftOff,float weight,CarState state){
-  int cylinders=state.bike?2:state.diesel?6:state.sport?8:4;
-  float rate=state.bike?1.18f:state.diesel?.72f:state.sport?1.68f:1;
-  float interval=state.bike?(cylinder?.76f:1.24f):1;
-  combustion+=hz*rate*SEC*(1+fireDrift)/interval;
-  if(combustion>=1){
-   combustion-=1;cylinder=(cylinder+1)%cylinders;
-   fireDrift=noise*(state.diesel?.042f:.019f);
-   cycleLevel=(1+.27f*noise)*(cylinder==0?1.17f:cylinder&1?.89f:1);
-  }
-  float u=combustion;
-  float valve=mx(0,1-u*(state.diesel?10.f:6.f));
-  float pulse=valve*valve*mn(1,u*70)*cycleLevel;
-  float flow=approach(charge,pulse,.16f);
-  float rasp=approach(backPressure,noise,.12f);
-  float fire=flow*(.72f+rasp*(1.8f+2.4f*pedal));
-  float induction=exhaust.ring(noise*(.37f+flow*2.3f),.013f+.000084f*hz,.58f);
-  float blockNoise=block.ring(noise,.012f+.017f*(1-weight),.69f);
-  float chest=collector.ring(fire,state.bike?.035f:state.diesel?.010f:state.sport?.020f:.016f,.46f);
-  float head=caseRing.ring(fire,state.diesel?.033f:.053f-.014f*weight,.38f);
-  float intake=snorkel.ring(flow*noise,.125f+.054f*pedal,.53f);
-  float seat=bodyMount.ring(fire,.0095f,.48f);
-  float air=state.sport?.72f:state.diesel?.29f:.45f;
-  return (.53f*chest+.36f*seat+air*.68f*head+intake*(.23f+.87f*pedal)
-          +induction*(.56f+.41f*pedal)+.54f*blockNoise+.073f*fire)
-          *(.19f+.36f*pedal+.16f*liftOff);
- }
+ float flowL,flowR,roadSpray;
  U seed;
  int gear;
  float power,load,roll,slip,flutter,note,lift,lowL,lowR,airL,airR;
@@ -112,7 +81,7 @@ struct StreetDrive {
     int bank=state.diesel?BedAudio::TruckLow:state.sport||state.bike?BedAudio::Sport:BedAudio::Idle;
     float rev=clamp((hz-26)/(state.diesel?114.f:state.sport?217.f:state.bike?137.f:167.f),0,1);
     float motor=revs.next(bank,rev,pedal)*(.18f+.18f*pedal+.078f*rev);
-    engine=(.12f*strokes(hz,mono,pedal,mx(0,coast-pedal),weight,state)+motor)*shift*live;
+    engine=motor*shift*live;
     engine+=tyres.next(BedAudio::Tyres,approach(rollingRate,.57f+.73f*tyre,.00039f))*.115f*tyre;
     engine+=treadDetail.next(BedAudio::TreadDetail,.69f+.56f*tyre)*.127f*tyre;
    }else{
@@ -155,15 +124,14 @@ struct StreetDrive {
    // Gear mesh rises with shaft speed even when coasting in reverse.
    float backing=approach(reverse,state.reverse?motion:0.f,.00053f);
    float teeth=63+mn(speed,13.f)*53;
-   float whirr=mesh.step(teeth*(1+jitter*.07f))+.37f*gearOvertone.step(teeth*2.01f);
+   float whirr=mapMode?0.f:mesh.step(teeth*(1+jitter*.07f))+.37f*gearOvertone.step(teeth*2.01f);
    engine+=backing*(.011f+.009f*pedal)*whirr;
-   // A pair of broad, moving tread modes. Tire noise, including the
-   // squeal at full lock, follows traction instead of a looping sample.
+   // Tyre slip controls the recorded squeal and residual tread noise.
    float k=friction*TAU*SEC*(1+jitter);
    float a=treadL.ring(x,k,.052f),b=treadR.ring(y,1.044f*k,.059f);
    float s=steel.ring(mono,k*1.57f,.11f);
-   if(mapMode)engine+=.32f*wheel*skid.next(BedAudio::Skid,.85f+.23f*tyre);
-   float scuff=(mapMode?.018f:.055f)*wheel*(1+jitter*2.4f);
+   if(mapMode)engine+=.26f*wheel*skid.next(BedAudio::Skid,.85f+.23f*tyre);
+   float scuff=(mapMode?.006f:.055f)*wheel*(1+jitter*2.4f);
    float groan=lining.ring(y,k*.29f,.167f);
    engine+=suspensionNoise+groan*wheel*.038f;
    float hissL=approach(airL,x,.31f),hissR=approach(airR,y,.29f);

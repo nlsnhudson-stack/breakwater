@@ -80,5 +80,14 @@ Freesound recordings via [FSD50K](https://zenodo.org/records/4060432) by Fonseca
 - [Bonfire CU with hiss.aif](https://freesound.org/people/surrey_film/sounds/86342/) by surrey_film — [CC0 1.0](http://creativecommons.org/publicdomain/zero/1.0/)
 - [Rifle-223 cal (take 1)](https://freesound.org/people/knufds/sounds/87562/) by knufds — [CC BY 3.0](http://creativecommons.org/licenses/by/3.0/)
 - [kst walla 90.wav](https://freesound.org/people/Tomlija/sounds/96938/) by Tomlija — [CC BY 3.0](http://creativecommons.org/licenses/by/3.0/)
+- [diesel truck pass.wav](https://freesound.org/people/THE_bizniss/sounds/37929/) by THE_bizniss — [CC BY 3.0](http://creativecommons.org/licenses/by/3.0/)
+- [creaking_cupboard.wav](https://freesound.org/people/laura222/sounds/260219/) by laura222 — [CC0](http://creativecommons.org/publicdomain/zero/1.0/)
+- [sea waves beach Poland Sopot](https://freesound.org/people/blukotek/sounds/276535/) by blukotek — [CC0](http://creativecommons.org/publicdomain/zero/1.0/)
+- [Metal Groan_Steam release.wav](https://freesound.org/people/Cell31_Sound_Productions/sounds/390188/) by Cell31_Sound_Productions — [CC BY 3.0](http://creativecommons.org/licenses/by/3.0/)
+- [050316 and on the leaves.mp3](https://freesound.org/people/pflanigan/sounds/390251/) by pflanigan — [CC0](http://creativecommons.org/publicdomain/zero/1.0/)
+- [Train passing on the bridge overhead.MP3](https://freesound.org/people/macdaddyno1/sounds/396983/) by macdaddyno1 — [CC0](http://creativecommons.org/publicdomain/zero/1.0/)
+- [breaking glass with feet.wav](https://freesound.org/people/squidge316/sounds/404923/) by squidge316 — [CC0](http://creativecommons.org/publicdomain/zero/1.0/)
+- [Footsteps On Wood](https://freesound.org/people/JordanWoodland/sounds/407450/) by JordanWoodland — [CC0](http://creativecommons.org/publicdomain/zero/1.0/)
+- [Car Starting and Accelerating](https://freesound.org/people/jacklmurr27/sounds/433584/) by jacklmurr27 — [CC0](http://creativecommons.org/publicdomain/zero/1.0/)
 
 Additional generated foley, material accents, air effects and officer voice created with OpenAI Sound. No music is included.

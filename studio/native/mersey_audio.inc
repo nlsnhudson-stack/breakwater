@@ -27,7 +27,7 @@ struct Harbour {
   }
  };
  struct Voice {
-  BedAudio::Engine diesel;BedAudio::Loop propLoop;
+  BedAudio::Engine diesel;BedAudio::Loop propLoop,wakeL,wakeR;
   BoatSound last;
   Water port,starboard;
   Mode exhaust,mount,screw,pipe,keel,plate,seam,reverse,shaftCase;
@@ -104,13 +104,19 @@ struct Harbour {
     motor+=.066f*backing*cav+churn*(.013f*gravel+.084f*shaftNoise);
     if(mapMode){
      float rev=clamp(.14f-.13f*size+.82f*pedal,0,1);
-     motor=.29f*motor+(.12f+.2f*pedal)*diesel.next(BedAudio::TruckLow,rev,pedal)
+     motor=.10f*motor+(.14f+.22f*pedal)*diesel.next(BedAudio::TruckLow,rev,pedal)
         +(.09f+.16f*pedal)*propLoop.next(BedAudio::Prop,.72f+.54f*rev);
     }
     motor*=1-clamp(sink*3.65f,0,1);
     float wash=speedWash*(1-.81f*sink);
     float a=port.lap(x,wash,size,.5f+.5f*z);
     float b=starboard.lap(y,wash,size,.5f-.5f*x);
+    if(mapMode){
+     float pitch=.79f+.36f*wash;
+     if(!wakeR.pos)wakeR.pos=BedAudio::entries[BedAudio::Wake].frames*.47f;
+     a=.32f*a+(.038f+.31f*wash)*wakeL.next(BedAudio::Wake,pitch);
+     b=.32f*b+(.038f+.31f*wash)*wakeR.next(BedAudio::Wake,pitch*1.013f);
+    }
     float damage=0;
     if(rush+sink>.0001f){
      // Water streaming through a small breach hisses. Larger openings

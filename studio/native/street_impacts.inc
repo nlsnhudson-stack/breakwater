@@ -19,6 +19,7 @@ struct Friction {
   }
  };
  Mode panel,edge,ring,wire;
+ BedAudio::Loop steelDrag,stoneDrag;
  V p;
  U seed;
  int hold,blocks;
@@ -41,6 +42,14 @@ struct Friction {
   if(hold)--hold;
   float a=amp*__builtin_sqrtf(.5f-.38f*pan),b=amp*__builtin_sqrtf(.5f+.38f*pan);
   for(int i=0;i<N;i++){
+   if(mapMode){
+    float grit=stoneDrag.next(BedAudio::StoneDrag,rate);
+    float steel=steelDrag.next(BedAudio::MetalDrag,rate);
+    float drag=1.52f*(grit+metal*(steel-grit));
+    l[i]+=drag*approach(left,a,a>left?.0013f:.00024f);
+    r[i]+=drag*approach(right,b,b>right?.0013f:.00024f);
+    continue;
+   }
    float x=random(),y=random();
    float flex=clamp(approach(vary,y,.00046f)*6,-.13f,.13f);
    float grit=clamp(approach(jitter,x,.0032f)*2.41f,-.19f,.19f);
@@ -107,7 +116,7 @@ static void contact(Signal s){
    float crush=clamp((normal-5)*.085f,0,1);
    Sound material=post||vehicle?CrushMetal:m==3?CrushBrick:CrushConcrete;
    // Let the material lead at speed. Leave a separate chassis hit for the suspension.
-   float weight=material==CrushBrick?1.61f:material==CrushMetal?1.25f:1.18f;
+   float weight=material==CrushBrick?1.37f:material==CrushMetal?1.17f:1.09f;
    play(material,s.p,weight*strength*crush,0,1.06f-.17f*crush+.09f*(tune-1),true);
    punch*=1-.61f*crush;
    strength*=1-.61f*crush;
