@@ -1,7 +1,7 @@
 {
  "id": "F031",
  "number": 31,
- "state": "open",
+ "state": "solved",
  "seen": "2026-12-28 13:48",
  "words": [
   "A380 engines appear to float outside their housings in rear view. Dark circular parts above the left wing and below the right wing with no damage recorded.",
@@ -27,6 +27,14 @@
  ],
  "saved": true,
  "maybe": [],
- "by": "Codex",
- "since": "2026-12-28"
+ "solved": [
+  {
+   "on": "2026-12-28",
+   "by": "Codex",
+   "cause": "The outer fans spun around their positions before the model was enlarged.",
+   "fix": "flight.inc reads the outer shaft from the packed mesh and passes it to the shader.",
+   "check": "Both rear views show seated fans. The measured hub was 30.7980 and -1.9470 metres. Wings passed.",
+   "commit": "63adf00"
+  }
+ ]
 }

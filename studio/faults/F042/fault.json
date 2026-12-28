@@ -4,7 +4,8 @@
  "state": "open",
  "seen": "2026-12-28 14:02",
  "words": [
-  "Large stone piles grow on the floor below the glass dome after two rocket hits. The player wants substantial rubble for real collapses. physics_contact.inc and sections.inc can feed glass into the ground pile, even mixed with other materials. heap.inc expands incoming volume by 55 percent and raises it over several ticks."
+  "Large stone piles grow on the floor below the glass dome after two rocket hits. The player wants substantial rubble for real collapses. physics_contact.inc and sections.inc can feed glass into the ground pile, even mixed with other materials. heap.inc expands incoming volume by 55 percent and raises it over several ticks.",
+  "For small blasts, keep the actual parts at rest and batch their rendering and collision by location. Reserve bulk piles for large collapses with material arriving at ground level. F042 to F045 are open for this separate change."
  ],
  "from": "2026-12-28_14-02-17",
  "map": "British map 2711f66b",

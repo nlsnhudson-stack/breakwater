@@ -1,7 +1,7 @@
 {
  "id": "F039",
  "number": 39,
- "state": "open",
+ "state": "solved",
  "seen": "2026-12-28 14:01",
  "words": [
   "H&M after crossing x=446. street_light.inc moves its lighting grid centre from 448 to 444. In renderer.inc the shade weight at x=430.2 can jump from zero to full. Use the actual uploaded grid centre for sampling and fade by continuous camera distance within safe bounds."
@@ -25,6 +25,14 @@
  ],
  "saved": true,
  "maybe": [],
- "by": "Codex",
- "since": "2026-12-28"
+ "solved": [
+  {
+   "on": "2026-12-28",
+   "by": "Codex",
+   "cause": "The shading fell off from the snapped grid centre and could jump when the grid moved.",
+   "fix": "renderer.inc uses the actual uploaded grid centre and fades shading with camera distance.",
+   "check": "Compared both pairs of shopping centre views across x=446 and checked the wall shading.",
+   "commit": "63adf00"
+  }
+ ]
 }

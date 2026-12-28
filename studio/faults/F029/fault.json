@@ -6,7 +6,8 @@
  "words": [
   "Firefighter holds the casualty by the legs with their head hanging below the arms.",
   "Check cradle and the arm targets in native/rescue.inc against the fallen pose in native/crowd.inc. The body and the hands are positioned separately.",
-  "rescue.inc positions the hands separately from the generic fallen pose in crowd.inc. Pair the carry and lowering poses in Studio and fit hands to the upper back and knees throughout pickup, walking and release."
+  "rescue.inc positions the hands separately from the generic fallen pose in crowd.inc. Pair the carry and lowering poses in Studio and fit hands to the upper back and knees throughout pickup, walking and release.",
+  "Build 63adf00 adds paired Studio movements and timed pickup. The scene test recorded two carries. The saved view had different people. Check the hand positions in play."
  ],
  "from": "2026-12-28_13-44-31",
  "map": "British map 2711f66b",

@@ -1,7 +1,7 @@
 {
  "id": "F038",
  "number": 38,
- "state": "open",
+ "state": "solved",
  "seen": "2026-12-28 14:01",
  "words": [
   "Shading pops in and out when walking a short distance through the intact shopping centre. First view towards H&M."
@@ -25,6 +25,14 @@
  ],
  "saved": true,
  "maybe": [],
- "by": "Codex",
- "since": "2026-12-28"
+ "solved": [
+  {
+   "on": "2026-12-28",
+   "by": "Codex",
+   "cause": "The shading fell off from the snapped grid centre and could jump when the grid moved.",
+   "fix": "renderer.inc uses the actual uploaded grid centre and fades shading with camera distance.",
+   "check": "Compared both pairs of shopping centre views across x=446 and checked the wall shading.",
+   "commit": "63adf00"
+  }
+ ]
 }

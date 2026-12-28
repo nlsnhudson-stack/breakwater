@@ -1,7 +1,7 @@
 {
  "id": "F027",
  "number": 27,
- "state": "open",
+ "state": "solved",
  "seen": "2026-12-28 13:39",
  "words": [
   "Shooting full-height shop glass leaves a smaller white house-style window inside the opening.",
@@ -27,6 +27,14 @@
  ],
  "saved": true,
  "maybe": [],
- "by": "Codex",
- "since": "2026-12-28"
+ "solved": [
+  {
+   "on": "2026-12-28",
+   "by": "Codex",
+   "cause": "Cut panes inherited frames based on the dimensions of their fragments.",
+   "fix": "renderer.inc draws cut glazing without new procedural trim.",
+   "check": "Replayed both shopfront hits and inspected the openings. Blast and arms passed.",
+   "commit": "63adf00"
+  }
+ ]
 }

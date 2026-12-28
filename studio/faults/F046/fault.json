@@ -1,0 +1,38 @@
+{
+ "id": "F046",
+ "number": 46,
+ "state": "solved",
+ "seen": "2026-12-28 14:14",
+ "words": [
+  "The blue and yellow roof stays in mid-air after the player knocks out the supports with a sledgehammer."
+ ],
+ "from": "2026-12-28_14-14-05",
+ "map": "British map 2711f66b",
+ "doing": "on foot",
+ "at": [
+  619.42,
+  2.1,
+  4244.07
+ ],
+ "camera": [
+  620.92,
+  1.8,
+  4252.5,
+  617.42,
+  2.51,
+  4232.82,
+  0.615
+ ],
+ "saved": true,
+ "maybe": [],
+ "solved": [
+  {
+   "on": "2026-12-28",
+   "by": "Codex",
+   "cause": "The roof was released but could settle upright on its thin centre post.",
+   "fix": "physics_contact.inc checks the footprint of tall detached fixtures and tips those balancing on a narrow base.",
+   "check": "The saved hammer sequence reproduced the floating roof. Replayed it after the fix and saw it tip onto the broken walls.",
+   "commit": "63adf00"
+  }
+ ]
+}

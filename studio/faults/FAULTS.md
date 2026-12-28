@@ -4,33 +4,25 @@ Written by `node tools/faults.mjs`, run in `studio`. Do not edit it by hand.
 
 **Solved faults are finished.** Do not look into, rework or "improve" one unless the player reports it again. Read how a like one was solved before starting on a new one.
 
-## Open: 19
+## Open: 11
 
-- **F027** Shooting full-height shop glass leaves a smaller white house-style window inside the opening. *(Codex is on it since 2026-12-28)*
-  - Compare with F028. The glass shader in native/renderer.inc chooses sash bars from the size of each drawn panel. Check how damaged glass retains the original pane edges.
-  - The glass shader sizes a new frame from each surviving rectangle (physics_contact.inc and renderer.inc). Keep attached fragments in the original pane coordinates, clip the old frame and draw loose glass without trim. Check both tall and low cuts.
-- **F028** Broken shop glazing turns into smaller black framed panes along the bottom of the opening. *(Codex is on it since 2026-12-28)*
-  - Same frontage as F027, second angle. Check the cut edges at the top and bottom for new borders on surviving fragments.
-  - Same frame generation as F027. Check that the original shop mullions survive without new borders on the lower shards.
 - **F029** Firefighter holds the casualty by the legs with their head hanging below the arms. *(Codex is on it since 2026-12-28)*
   - Check cradle and the arm targets in native/rescue.inc against the fallen pose in native/crowd.inc. The body and the hands are positioned separately.
   - rescue.inc positions the hands separately from the generic fallen pose in crowd.inc. Pair the carry and lowering poses in Studio and fit hands to the upper back and knees throughout pickup, walking and release.
+  - Build 63adf00 adds paired Studio movements and timed pickup. The scene test recorded two carries. The saved view had different people. Check the hand positions in play.
 - **F030** Firefighter walks away leaving a casualty suspended across the back of a bench by the double-decker. *(Codex is on it since 2026-12-28)*
   - In native/rescue.inc Bear can finish on a timeout. It releases at one point ahead of the firefighter without checking room for the entire casualty or a handover to medics.
   - rescue.inc checks one point and treats a 40 second timeout as arrival. The save does not say which branch fired. Reserve and recheck clear level ground for the whole body, replan on timeout, lower and hand over to a medic or safe waiting area.
-- **F031** A380 engines appear to float outside their housings in rear view. Dark circular parts above the left wing and below the right wing with no damage recorded. *(Codex is on it since 2026-12-28)*
-  - Player confirmed floating engines on the A380.
-  - The installed A380 outer hubs are at lateral +/-30.798 m, height -1.947 m after the 1.18 scale in planes.mjs. flight.inc still spins the fans about +/-26.1 and -1.65. Use the transformed hubs and check a full revolution on both wings.
-- **F032** A380 engines appear to float outside their housings in rear view. Dark circular parts above the left wing and below the right wing with no damage recorded. *(Codex is on it since 2026-12-28)*
-  - Player confirmed floating engines on the A380.
-  - See F031. The incorrect pivot can move the fan centre 9.41 m at half a turn. Keep fan speed, wing flex and damage.
+  - Build 63adf00 checks the full landing spot, retries after a timeout and offers the casualty to a free medic. Rescue passed in five locations. Check the actual handover in play.
 - **F033** A380 crash at 15 fps. A wall 3.7 m from the camera hides the aircraft. 10,800 moving pieces. *(Codex is on it since 2026-12-28)*
   - Player confirmed both the drop to 15 fps and the building blocking the aircraft from view.
   - flight.inc searches past walls for open air without verifying a view back to the aircraft. Test a shorter boom and a few higher and side views when blocked, then ease back once clear. In the last 60 ticks there were 114 impact and 34 hull clearance commands. See F037.
+  - Build 63adf00 shows the plane from above the street at the marked tick. The camera ray reached the aircraft at 96.2 m. The 3840 by 2054 fixed view measured 15.2 before and 15.9 fps after. Keep open for speed.
 - **F034** Ground debris appears to move back and forth and other objects shift and look hazy in a stationary view. Capture 1 of 3. *(Codex is on it since 2026-12-28)*
   - Junction beside the A380 wreck. Three marks from the same spot over three seconds show the black estate, blue minibus, police officer and motorbike.
   - Player confirmed visual instability in F034-F036. Same logged camera, 57-61 fps. Compare the stack, road markings, black car wheel and blue minibus. Test with and without --taa to separate rendering from actual movement.
   - F034 to F036 have identical saved eye and aim, eight moving bodies and no recent blasts. Test the fixed view with temporal smoothing on and off and isolate reflections. Check for camera shake and reject history on changing depth before altering still detail.
+  - Build 63adf00 gradually centres samples after a stationary view has accumulated 16 frames. Replayed F034 to F036. Check the motion in play.
 - **F035** Ground debris appears to move back and forth and other objects shift and look hazy in a stationary view. Capture 2 of 3. *(Codex is on it since 2026-12-28)*
   - Junction beside the A380 wreck. Three marks from the same spot over three seconds show the black estate, blue minibus, police officer and motorbike.
   - Player confirmed visual instability in F034-F036. Same logged camera, 57-61 fps. Compare the stack, road markings, black car wheel and blue minibus. Test with and without --taa to separate rendering from actual movement.
@@ -42,16 +34,68 @@ Written by `node tools/faults.mjs`, run in `studio`. Do not edit it by hand.
 - **F037** Low FPS after the A380 crashed through several ordinary tall buildings. Player confirmed these were not towers. Recorded 10 fps, 15,748 pieces moving. *(Codex is on it since 2026-12-28)*
   - The reported fault is performance after multiple building impacts. The save lists 353,110 loose pieces and five crashed aircraft.
   - Final 60 simulation ticks contain 196 impact and 99 hull clearance commands. physics.inc and solid_hull.inc can each trigger a full active list rebuild in sleep06.inc several times per tick. Profile with one game instance, then update changed pages and affected supports in hit order. Check identical damage, pile collision and replay before accepting.
-- **F038** Shading pops in and out when walking a short distance through the intact shopping centre. First view towards H&M. *(Codex is on it since 2026-12-28)*
-- **F039** H&M after crossing x=446. street_light.inc moves its lighting grid centre from 448 to 444. In renderer.inc the shade weight at x=430.2 can jump from zero to full. Use the actual uploaded grid centre for sampling and fade by continuous camera distance within safe bounds. *(Codex is on it since 2026-12-28)*
-- **F040** Same shading change as F038, looking along the escalators. Camera x=446.32 before the step. *(Codex is on it since 2026-12-28)*
-- **F041** Camera x=445.39 after the step. Same grid boundary as F038 and F039. The far aim point is outside both grids. Check the nearer surfaces separately and isolate lamp and sun shadows if the far wall changes. *(Codex is on it since 2026-12-28)*
+  - Build 63adf00 limits repeated bounds updates and skips distant groups in physics.inc, sleep06.inc and physics_contact.inc. The saved crash measured 17.0 before and 17.7 fps after. Movement still took 14 ms per tick. Keep open for further profiling.
 - **F042** Large stone piles grow on the floor below the glass dome after two rocket hits. The player wants substantial rubble for real collapses. physics_contact.inc and sections.inc can feed glass into the ground pile, even mixed with other materials. heap.inc expands incoming volume by 55 percent and raises it over several ticks. *(Codex is on it since 2026-12-28)*
+  - For small blasts, keep the actual parts at rest and batch their rendering and collision by location. Reserve bulk piles for large collapses with material arriving at ground level. F042 to F045 are open for this separate change.
 - **F043** Upward view of F042. Hits at heights 26 and 25 m. arcades.mjs uses deep blocks for the glass dome. Separate glass by original part before pooling debris. Use thin shards at the landing surface. Check the remaining roof strips for lost support. *(Codex is on it since 2026-12-28)*
 - **F044** Shopfront damage makes large rubble piles grow in the aisle too. Keep light fittings, glass and displays separate from structural mass, and deposit dense debris only where and when it actually lands. *(Codex is on it since 2026-12-28)*
 - **F045** Another shopfront view at the Disney shop after two more edits. Check small shop blasts against F042 and F044. Retain collision for actual structural debris and verify people and cars can still climb a large collapse. *(Codex is on it since 2026-12-28)*
 
-## Solved: 26
+## Solved: 35
+
+### F046 The blue and yellow roof stays in mid-air after the player knocks out the supports with a sledgehammer.
+- Cause: The roof was released but could settle upright on its thin centre post.
+- Fix: physics_contact.inc checks the footprint of tall detached fixtures and tips those balancing on a narrow base.
+- Checked with: The saved hammer sequence reproduced the floating roof. Replayed it after the fix and saw it tip onto the broken walls.
+- 2026-12-28, Codex, commit 63adf00
+
+### F041 Camera x=445.39 after the step. Same grid boundary as F038 and F039. The far aim point is outside both grids. Check the nearer surfaces separately and isolate lamp and sun shadows if the far wall changes.
+- Cause: The shading fell off from the snapped grid centre and could jump when the grid moved.
+- Fix: renderer.inc uses the actual uploaded grid centre and fades shading with camera distance.
+- Checked with: Compared both pairs of shopping centre views across x=446 and checked the wall shading.
+- 2026-12-28, Codex, commit 63adf00
+
+### F040 Same shading change as F038, looking along the escalators. Camera x=446.32 before the step.
+- Cause: The shading fell off from the snapped grid centre and could jump when the grid moved.
+- Fix: renderer.inc uses the actual uploaded grid centre and fades shading with camera distance.
+- Checked with: Compared both pairs of shopping centre views across x=446 and checked the wall shading.
+- 2026-12-28, Codex, commit 63adf00
+
+### F039 H&M after crossing x=446. street_light.inc moves its lighting grid centre from 448 to 444. In renderer.inc the shade weight at x=430.2 can jump from zero to full. Use the actual uploaded grid centre for sampling and fade by continuous camera distance within safe bounds.
+- Cause: The shading fell off from the snapped grid centre and could jump when the grid moved.
+- Fix: renderer.inc uses the actual uploaded grid centre and fades shading with camera distance.
+- Checked with: Compared both pairs of shopping centre views across x=446 and checked the wall shading.
+- 2026-12-28, Codex, commit 63adf00
+
+### F038 Shading pops in and out when walking a short distance through the intact shopping centre. First view towards H&M.
+- Cause: The shading fell off from the snapped grid centre and could jump when the grid moved.
+- Fix: renderer.inc uses the actual uploaded grid centre and fades shading with camera distance.
+- Checked with: Compared both pairs of shopping centre views across x=446 and checked the wall shading.
+- 2026-12-28, Codex, commit 63adf00
+
+### F032 A380 engines appear to float outside their housings in rear view. Dark circular parts above the left wing and below the right wing with no damage recorded.
+- Cause: The outer fans spun around their positions before the model was enlarged.
+- Fix: flight.inc reads the outer shaft from the packed mesh and passes it to the shader.
+- Checked with: Both rear views show seated fans. The measured hub was 30.7980 and -1.9470 metres. Wings passed.
+- 2026-12-28, Codex, commit 63adf00
+
+### F031 A380 engines appear to float outside their housings in rear view. Dark circular parts above the left wing and below the right wing with no damage recorded.
+- Cause: The outer fans spun around their positions before the model was enlarged.
+- Fix: flight.inc reads the outer shaft from the packed mesh and passes it to the shader.
+- Checked with: Both rear views show seated fans. The measured hub was 30.7980 and -1.9470 metres. Wings passed.
+- 2026-12-28, Codex, commit 63adf00
+
+### F028 Broken shop glazing turns into smaller black framed panes along the bottom of the opening.
+- Cause: Cut panes inherited frames based on the dimensions of their fragments.
+- Fix: renderer.inc draws cut glazing without new procedural trim.
+- Checked with: Replayed both shopfront hits and inspected the openings. Blast and arms passed.
+- 2026-12-28, Codex, commit 63adf00
+
+### F027 Shooting full-height shop glass leaves a smaller white house-style window inside the opening.
+- Cause: Cut panes inherited frames based on the dimensions of their fragments.
+- Fix: renderer.inc draws cut glazing without new procedural trim.
+- Checked with: Replayed both shopfront hits and inspected the openings. Blast and arms passed.
+- 2026-12-28, Codex, commit 63adf00
 
 ### F026 Player vehicles drive into the giant rubble pile instead of climbing it
 - Cause: The player van drove into the giant pile. Tyres tested individual fragments but missed the continuous mound that people walk on.
