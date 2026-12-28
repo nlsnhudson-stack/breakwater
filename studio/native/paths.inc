@@ -76,6 +76,10 @@ static void search(int budget){
 // Called once a tick, after everybody has moved.
 static void run(){
  if(!cell_){cell_=make<Cell>(cells);}if(!count)return;
+ // Every step felt out asks whether a wreck is in the way. One with somebody still at
+ // the controls has to be placed first, or all of it is worked out again for each step.
+ bool any=job.on;for(int i=0;i<count&&!any;i++)any=souls[i].ask==1;if(!any)return;
+ struct Placed {Placed(){Flight::placeWrecks();}~Placed(){Flight::leaveWrecks();}} placed;
  for(int k=0;k<3;k++){
   if(!job.on){Soul* s=nullptr;float best=1e9f;for(int i=0;i<count;i++){auto& o=souls[i];if(o.ask!=1)continue;const float d=away(o.p)*(o.unit?.3f:1.f)-float(simTick-o.askedAt)*.4f;if(d<best){best=d;s=&o;}}if(!s)return;s->ask=2;++asked;begin(*s);if(!job.on){s->ask=0;s->askedAt=simTick;s->barredFrom=U(simTick)|1u;continue;}}
   search(k?90:230);if(job.on)return;
