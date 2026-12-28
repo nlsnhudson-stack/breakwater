@@ -52,7 +52,7 @@ static void sum(Camera c,int width,int height,int channel){
  BindFramebuffer(FB,0);UseProgram(program06);ActiveTexture(T0+2);BindTexture(TEX,zTex);BindSampler(2,0);
  Uniform1ui(uAcross,U(w));Uniform1ui(uDown,U(h));Uniform1ui(uWide,U(width));Uniform1ui(uHigh,U(height));
  BindBufferBase(0x90d2,0,p.buffer);DispatchCompute(U(w+7)/8,U(h+7)/8,1);MemoryBarrier(0x200);BindBufferBase(0x90d2,0,0);
- p.fence=fenceSync(0x9117,0);p.view={nullptr,nullptr,w,h,c.eye,c.dir,c.right,c.up,c.tanHalfY*c.aspect,c.tanHalfY,false};p.channel=channel;p.made=made;++count;
+ p.fence=fenceSync(0x9117,0);p.view={nullptr,nullptr,w,h,c.eye,c.dir,c.right,c.up,c.tanHalfY*c.aspect,c.tanHalfY,false,worldEdits};p.channel=channel;p.made=made;++count;
  BindTexture(TEX,0);BindFramebuffer(FB,frameFbo);
 }
 }

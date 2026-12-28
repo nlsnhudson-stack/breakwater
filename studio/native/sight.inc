@@ -6,7 +6,7 @@
 namespace Sight {
 constexpr int square=16,most=512*300;
 constexpr float nearest=.095f; // the camera's near plane; depth is nearest/distance
-struct Grid {float* far;float* wide;int w,h;V eye,dir,right,up;float tx,ty;bool ready;};
+struct Grid {float* far;float* wide;int w,h;V eye,dir,right,up;float tx,ty;bool ready;U edits;};
 static Grid grids[2];
 constexpr int block=8; // squares to a side of a larger one, summed up the same way
 static void widen(Grid& g){

@@ -254,7 +254,21 @@ static bool hiddenByRoof(const Page& p){
 struct Candidate {int tile;float depth,closest;bool caster,veiled,casts,full;int block;};
 static Candidate* candidates;static int candidateN,candidateRoom;
 static void veil(int from,int end){
- for(int k=from;k<end;k++){auto& c=candidates[k];if(c.caster||c.closest<=34.f)continue;if(c.block){const auto& b=FarBlocks::all[c.block-1];c.veiled=Sight::hidden(b.lo,b.hi);continue;}const Page& p=pages[tiles[c.tile].key];c.veiled=Sight::hidden(p.lo,p.hi);}
+ for(int k=from;k<end;k++){
+  auto& c=candidates[k];if(c.caster)continue;
+  if(c.block){if(c.closest>34.f){const auto& b=FarBlocks::all[c.block-1];c.veiled=Sight::hidden(b.lo,b.hi);}continue;}
+  const Page& p=pages[tiles[c.tile].key];
+  if(c.closest<=34.f){
+   // A tall building's bounding sphere often reaches the pavement across
+   // the street. Keep the same safety distance to its actual box. Never
+   // extend occlusion with a depth picture taken before a wall changed.
+   if(!Sight::now06||Sight::now06->edits!=worldEdits)continue;
+   const V e=camera.eye;
+   const V d={e.x-clamp(e.x,p.lo.x,p.hi.x),e.y-clamp(e.y,p.lo.y,p.hi.y),e.z-clamp(e.z,p.lo.z,p.hi.z)};
+   if(dot(d,d)<=34.f*34.f)continue;
+  }
+  c.veiled=Sight::hidden(p.lo,p.hi);
+ }
 }
 // What else has to be known of each: does it throw a shadow into view, and is
 // all of it in view.
