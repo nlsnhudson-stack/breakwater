@@ -3,6 +3,11 @@
 struct Page06 { U awake,changed,paint,pins; };
 struct Support06 { int child,prev,next,on; };
 static Pool<Page06> pages;
+// Bound 32 consecutive pages together. A sweep can skip 1024 distant
+// bodies at once, retaining the original order for every overlap.
+static Pool<Span> regions06;
+static Pool<int> dirtyRegions06;
+static Pool<B> regionDirty06;
 static Pool<Support06> links06;
 static Pool<int> live06,paint06,changes06;
 static int* rowChild06;
@@ -39,19 +44,33 @@ static void dropSupport06(int anchor){
 static bool noPins06(int i){
  return i%32==0&&i+32<=links06.n&&!pages[i/32].pins&&!pages[i/32].changed;
 }
-static void updateCounts(){
- activeOwners=0;++stamp;pieces=parts.n;
+// Several aircraft contacts may cut the same street in one tick. Publish
+// bounds, support changes and the exact moving count after each contact.
+// Materialise the ordered iteration list only when a consumer needs it.
+static bool liveDirty06;
+static void syncLive06(){
+ if(!liveDirty06)return;
+ liveDirty06=false;live06.n=activeOwners=0;++stamp;
+ for(int p=0;p<pages.n;p++)for(U bits=pages[p].awake;bits;bits&=bits-1){
+  int i=p*32+__builtin_ctz(bits);live06.add(i);int id=bodies[i].owner;
+  if(id&&id<OWNER_MAX&&ownerStamp[id]!=stamp){ownerStamp[id]=stamp;++activeOwners;}
+ }
+}
+static void updateCounts(bool edit=false){
+ pieces=parts.n;
  if(!bodies.n){
   if(!rowChild06)rowChild06=(int*)alloc(nbox*sizeof(int));
   for(int i=0;i<links06.n;i++)if(links06[i].on<-1)child06(links06[i].on)=0;
   spans.n=pages.n=changes06.n=links06.n=live06.n=paint06.n=moving=sleeping=0;
-  resetGrid06();return;
+  regions06.n=dirtyRegions06.n=regionDirty06.n=0;
+  activeOwners=0;liveDirty06=false;resetGrid06();return;
  }
  while(pages.n*32<bodies.n){pages.add({});spans.add({});}
  links06.need(bodies.n);
  for(int i=links06.n;i<bodies.n;i++){links06.add({0,0,0,-1});changed06(i);}
  // Active bodies have no support links until their first resting tick.
- for(int j=0;j<live06.n;j++){
+ if(!edit)syncLive06();
+ if(!edit)for(int j=0;j<live06.n;j++){
   int i=live06[j];if(bodies[i].asleep||links06[i].child)changed06(i);
  }
  // A refit can release an entire stack. Follow the actual support links
@@ -71,25 +90,39 @@ static void updateCounts(){
    }
   }
   auto& pg=pages[i/32];U bit=1u<<(i%32);
+  moving+=int(!b.asleep)-int((pg.awake&bit)!=0);
   pg.awake=(pg.awake&~bit)|(b.asleep?0:bit);
   pg.pins=(pg.pins&~bit)|(b.pinned?bit:0);
   pg.paint|=bit;
   if(b.asleep){refreshGrid06(i);if(i<answers.n)answers[i]={};}
  }
- changes06.n=live06.n=0;
- for(int p=0;p<pages.n;p++){
-  auto& pg=pages[p];if(!pg.changed&&!pg.awake)continue;
-  if(pg.changed||pg.awake){
+ liveDirty06=true;
+ auto refit=[](int p){
+   auto& pg=pages[p];
+   const int region=p/32;
+   while(regions06.n<=region){regions06.add({});regionDirty06.add(0);}
+   if(!regionDirty06[region]){regionDirty06[region]=1;dirtyRegions06.add(region);}
    V lo{1.e9f,1.e9f,1.e9f},hi=-lo;
    for(int i=p*32;i<(p+1)*32&&i<bodies.n;i++){
     auto& b=bodies[i];lo=least(lo,b.p-b.ext);hi=most(hi,b.p+b.ext);
    }
    spans[p]={(lo+hi)*.5f,(hi-lo)*.5f+V{.002f,.002f,.002f}};pg.changed=0;
+ };
+ if(edit){
+  for(int j=0;j<changes06.n;j++){
+   int p=changes06[j]/32;if(pages[p].changed)refit(p);
   }
-  for(U bits=pg.awake;bits;bits&=bits-1){
-   int i=p*32+__builtin_ctz(bits);live06.add(i);int id=bodies[i].owner;
-   if(id&&id<OWNER_MAX&&ownerStamp[id]!=stamp){ownerStamp[id]=stamp;++activeOwners;}
-  }
+ }else{
+  for(int p=0;p<pages.n;p++)if(pages[p].changed||pages[p].awake)refit(p);
+  syncLive06();moving=live06.n;
  }
- moving=live06.n;sleeping=bodies.n-moving;
+ for(int j=0;j<dirtyRegions06.n;j++){
+  int region=dirtyRegions06[j];regionDirty06[region]=0;
+  V lo{1.e9f,1.e9f,1.e9f},hi=-lo;
+  for(int p=region*32;p<mn(pages.n,region*32+32);p++){
+   const auto& s=spans[p];lo=least(lo,s.p-s.h);hi=most(hi,s.p+s.h);
+  }
+  regions06[region]={(lo+hi)*.5f,(hi-lo)*.5f+V{.002f,.002f,.002f}};
+ }
+ dirtyRegions06.n=changes06.n=0;sleeping=bodies.n-moving;
 }

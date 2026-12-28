@@ -215,6 +215,10 @@ int impact(V point,float radius,V velocity,float energy,int mode){
  Patch::jobs.n=0;
  for(int i=0;i<previous;){
   if(!(i%spanSize)&&i/spanSize<spans.n&&spans.n*spanSize>=previous){
+   if(i%1024==0){
+    const auto& region=regions06[i/1024];
+    if(!together(region.p-point,region.h+reach)){i+=1024;continue;}
+   }
    auto& bound=spans[i/spanSize];
    if(!together(bound.p-point,bound.h+reach)){i+=spanSize;continue;}
   }
@@ -248,7 +252,7 @@ int impact(V point,float radius,V velocity,float energy,int mode){
   }
  }
  if(mapMode&&mode!=4&&!ram)Mound::crater(point,radius);
- if(changes){assess();updateCounts();}
+ if(changes){assess();updateCounts(true);}
  return changes;
 }
 int hit(V point,float radius,V direction){return impact(point,radius,direction,.5f,0);}

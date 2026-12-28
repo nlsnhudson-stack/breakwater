@@ -16,7 +16,7 @@ struct Soul {
  // On duty with a vehicle: which one, what part they play in it, and what they have in hand.
  B unit,part,turnNo,carried;bool near;int held;U patient;float water;V jet,lead;
  // Fallen: which loose body is theirs, how much of the pose is still its own, and which way up they landed.
- int doll;float loose;bool prone;
+ int doll;float loose,carriedPose;bool prone;
  // Past helping, and then once somebody has made sure of it.
  B dead;
  // The way round (paths.inc): the route they hold and the corner of it they make for, whether they have asked, and for what.
@@ -363,6 +363,7 @@ static void hazards(){
  if(simTick%30==0)for(int i=0;i<count;i++){Soul& s=souls[i];if(s.state==Flee&&s.pace>3.4f&&!s.far&&rnd(s.seed+simTick)<.0022f){const V go=s.f*s.pace;throwDown(s,go+V{0,.8f,0},0);if(limp(s)){auto& q=Dolls::doll[s.doll-1];q.v[F::CalfL]=q.v[F::CalfR]=go*.15f;q.tone=1.4f;s.until=simTick+50;}}}
  for(int j=0;j<Actors::streetCars;j++){const int i=Actors::nRoad+j;auto& a=Actors::states[i];if(!a.hidden&&!a.committed&&mapMode&&Rail::lost(i)&&away(a.p)<170){const V v=Road::parkedVelocity(a);if(len(v)>2)traffic(a.p,norm(V{v.x,0,v.z}),6.5f,3.f,len(v),true);continue;}if(a.hidden||!a.committed||a.speed<1||away(a.p)>170)continue;traffic(a.p,a.dir*float(a.sign),Actors::halfLength(Actors::seeds[i].kind),Actors::halfWidth(Actors::seeds[i].kind),a.speed,false);}
  for(int i=0;i<1+int(split);i++){auto& u=i?guest:user;if(u.mode==2){V h=motorHalf();traffic(u.eye-V{0,1.12f,0},forward(u.yaw),mx(h.x,h.z),mn(h.x,h.z),u.v,true);if(ab(u.v)>17&&simTick%12==0)around(u.eye,11,[&](Soul& s){if(s.state==Stroll||s.state==AtPost){s.threat=u.eye;s.fear=mx(s.fear,.3f);if(s.alert<=simTick)s.alert=simTick+3;}});}}
+ Phys::syncLive06();
  for(int k=0;k<Phys::live06.n;k++){auto& b=Phys::bodies[Phys::live06[k]];if(b.asleep||b.mass<6)continue;const float v=len(b.v);if(v<2.4f)continue;const float r=mx(b.ext.x,b.ext.z)+.3f;
   around(b.p,r+.3f,[&](Soul& s){if(s.state==Down&&limp(s)){Dolls::wake(s.doll);if(v*b.mass>400)s.hurt=1;return;}if(s.state==Down&&simTick-s.since<20)return;V d=Phys::mag(s.p+V{0,.9f,0}-b.p);if(d.x>b.ext.x+.26f||d.z>b.ext.z+.26f||d.y>b.ext.y+.85f)return;throwDown(s,V{b.v.x*.5f,mx(0,b.v.y*.1f),b.v.z*.5f}+level(s.p-b.p)*1.4f,v*mn(1.6f,.5f+b.mass*.01f));});}
  for(int i=0;i<2;i++){auto& a=i?Flight::second:Flight::plane;if(!a.exists)continue;const float v=len(a.v);if(a.crashed&&a.crashAge==25&&Flight::length(a.model)>18)for(int k=0;k<2;k++)alarm(a.p,125,Collapse);if(v<28)continue;const float high=a.p.y-user.eye.y;
@@ -627,6 +628,13 @@ static void draw(){
    // Whatever the fall made of them. Only the face is theirs.
    const auto& d=Dolls::doll[s.doll-1];for(int j=0;j<2;j++){k.foot[j]=-.5f;k.curl[j]=.45f+.25f*((s.seed>>j)&1);k.palm[j]=-.2f;}
    if(d.asleep||d.age>2.2f){F::feel(k,F::Hurt,t,s.seed);if(s.hurt){k.lids=1;k.mouth=.25f+.05f*sinf(t*2.2f);}else k.lids=.5f+.5f*sinf(t*3+s.seed);}else if(d.wet)F::feel(k,F::Scared,t,s.seed);else{F::feel(k,s.hurt&&d.age>.5f?F::Hurt:F::Scared,t,s.seed);if(d.age<.5f){k.mouth=1;k.brow=1;k.lids=-.35f;}}now=2;
+  }else if(s.state==Down&&s.carried==2){
+   // The saved point follows the rescuer's arms. Centre the hips between
+   // the two hands, with the back supported and the knees bent.
+   up=-s.f;f={0,1,0};
+   p+=s.f*(.55f+(.86f*s.look.tall-.55f)*s.carriedPose)+V{0,.115f,0};
+   k=F::stand(t,s.seed);Moves::play(k,Moves::supported.get(),s.carriedPose,s.look.woman>.5f);
+   now=35;
   }else if(s.state==Down){
    // Knees give, the arms go out, and they land on their back or side; up again
    // by way of sitting and a crouch.

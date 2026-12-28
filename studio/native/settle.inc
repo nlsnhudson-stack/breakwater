@@ -100,6 +100,8 @@ void main(){
  vec3 past=split(old(from));bool lost=any(greaterThan(abs(from-.5),vec2(.5)));
  // Ground uncovered by something that moved on has no past here.
  vec4 around=textureGather(kept,from,3);
+ // A newly uncovered stationary surface must not inherit a nearer edge.
+ if(!mover&&how.z>33.&&all(greaterThan(abs(abs(around)-z),vec4(.09+.025*z))))lost=true;
  for(int k=0;k<4;k++)if(!mover&&around[k]<0.&&z>-around[k]*1.02+.12)lost=true;
  if(!mover&&!lost&&z<how.y){
   // The cabin around the viewer, or the vehicle in front of the camera.
@@ -127,10 +129,14 @@ void main(){
 )GLSL";
 static float halton(U i,U base){float f=1,r=0;while(i){f/=base;r+=f*float(i%base);i/=base;}return r;}
 // Where this frame looks within its pixels.
-static V place(int w,int h,int eye){
+static V place(int w,int h,int eye,const Camera& cam){
  if(!on())return shake={};
  if(eye==0)++beat;const U i=beat%16+1;
- return shake={2*(halton(i,2)-.5f)/float(w),2*(halton(i,3)-.5f)/float(h),1};
+ // Let a still view finish one full sample cycle, then converge on
+ // pixel centres. Reflections and contact shadows use this same offset.
+ const auto& b=before[eye];V d=cam.eye-b.cam.eye,v=cam.dir-b.cam.dir;
+ const float amp=b.known&&dot(d,d)<1e-8f&&dot(v,v)<1e-10f&&cam.tanHalfY==b.cam.tanHalfY?clamp((32-quiet[eye])/16.f,0,1):1;
+ return shake={2*amp*(halton(i,2)-.5f)/float(w),2*amp*(halton(i,3)-.5f)/float(h),1};
 }
 static bool cut(const Camera& a,const Camera& b){const V d=a.eye-b.eye;return dot(d,d)>45*45||dot(a.dir,b.dir)<.6f||ab(a.tanHalfY/b.tanHalfY-1)>.35f;}
 static void resolve(Camera cam,int eye,int w,int h){

@@ -166,6 +166,7 @@ static void movers(V eye,bool guest){
  }
  if(user.mode==2)mover(4020,user.eye+V{0,-.2f,0},{3.4f,.92f,3.4f},{cosf(user.yaw),0,-sinf(user.yaw)});
  static float drawn[2];const float at=drawTime(),step=clamp(at-drawn[guest],0,.1f);drawn[guest]=at;
+ Phys::syncLive06();
  for(int q=0;q<Phys::live06.n&&step>0;q++){
   const auto& b=Phys::bodies[Phys::live06[q]];if(b.first<0||b.pinned||dot(b.v,b.v)<.5f)continue;const float r=mx(b.half.x,mx(b.half.y,b.half.z));if(r<.22f)continue;
   const V d=b.p-eye;const float far=dot(d,d);if(far>260*260||far>r*r*90000)continue;const float w=r+.1f;Render::GPU::Settle::moving(b.p,{w,w,w},b.v*step);

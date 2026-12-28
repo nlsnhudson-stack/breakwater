@@ -34,6 +34,27 @@ static void mapFault(){
  const V from={v[0],v[1],v[2]},to={v[3],v[4],v[5]};Phys::blend=1;
  auto shot=[&](V a,V b,float lens,const char* name){Camera c=look(a,b);c.tanHalfY=lens;for(int i=0;i<8;i++){render(c,false,0,0);SwapBuffers(dc);}frame(c,name);};
  shot(from,to,v[6],"fault-then");
+ if(opt("--pavilion")){
+  const int owner=337002;int walls=0,roof=0,pins=0;
+  for(int k=ownerStart[owner];k<ownerStart[owner+1];k++){
+   int row=ownerRows[k];if(removed[row])continue;
+   if(boxes[row].p.y>2.45f)++roof;else ++walls;
+  }
+  for(int i=0;i<Phys::bodies.n;i++){
+   auto& b=Phys::bodies[i];if(b.owner==owner&&b.pinned&&b.p.y>2.45f)++pins;
+   if(b.owner==owner&&b.p.y>1.65f){
+    logline("PAVILION body=%d y=%.3f bottom=%.3f asleep=%d support=%d touching=%d",i,b.p.y,b.p.y-b.ext.y,b.asleep,b.anchor,Phys::restingContact(b));
+    if(b.anchor>=0){auto& a=Phys::bodies[b.anchor];logline("PAVILION under owner=%d y=%.2f support=%d pin=%d",a.owner,a.p.y,a.anchor,a.pinned);}
+   }
+  }
+  logline("PAVILION walls=%d roof=%d pins=%d",walls,roof,pins);
+ }
+ if(opt("--crash-camera")){
+  Camera c=getCamera();float distance=100;V normal;
+  int hit=ray(c.eye,c.dir,distance,normal);
+  logline("FAULT CAMERA hit=%d distance=%.2f",hit,distance);
+  shot(c.eye,c.eye+c.dir*20,c.tanHalfY,"fault-camera");
+ }
  // Track a fitting while walking three metres forward, including any
  // change in its rank. F020: --bulb=745.674,5.768,5007.773
  if(const char* bulb=opt("--bulb=")){

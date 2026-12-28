@@ -17,7 +17,7 @@ struct Joint {V pivot,axis;float pitch,bank,yaw,flap;int parent,role;};
 struct Probe {V p;float r;int part;};
 struct Spec {U vertices,indices,joints,samples;float radius,height,rate,track,axle,impact;V eye;U sections[4];};
 struct Model {
- Spec spec;Joint joint[24];Probe probe[200];U vao,vertex,index;
+ Spec spec;Joint joint[24];Probe probe[200];U vao,vertex,index;V outerHub;
  Probe samples[768];int n;U trim[3],faces[3]; // hull and two wing index lists
 };
 static_assert(sizeof(Spec)==68&&sizeof(Joint)==48&&sizeof(Probe)==20);
@@ -159,7 +159,7 @@ void main(){
   // the local shaft before applying that wing's flex and cut interval.
   float a=pose[21][3].w;
   mat2 spin=mat2(cos(a),sin(a),-sin(a),cos(a));
-  vec2 shaft=vec2(sign(pos.x)*26.1,-1.65);
+  vec2 shaft=vec2(sign(pos.x)*pose[20][2].z,pose[20][3].z);
   raw.xy=shaft+spin*(pos.xy-shaft);
   localNormal.xy=spin*localNormal.xy;
  }else if(((paint.y>>8)&255u)==7u&&(paint.y&255u)>=4u){ // on the body it is the windscreen, and stays put
@@ -607,6 +607,16 @@ bool init(){
   if(!get(f,n,12)||n[2]>640||!get(f,list.first,n[2]*4)){dealloc(data);closef(f);return false;}
   list.groupSize=n[0];list.indices=n[1];list.n=n[2];
   if(!readFore(f,id)||!readLockers(f,id)){dealloc(data);closef(f);return false;}
+  // Find the axis in the packed mesh, after all Studio resizing. The fan
+  // disc is symmetric, while the triangle count varies across the blades.
+  V lo{1.e8f,1.e8f,1.e8f},hi=-lo;
+  for(U j=0;j<s.vertices;j++){
+   const B* v=data+32*j;if(v[29]!=5)continue;
+   V p;memcpy(&p,v,sizeof p);p.x=ab(p.x);
+   lo={mn(lo.x,p.x),mn(lo.y,p.y),0};hi={mx(hi.x,p.x),mx(hi.y,p.y),0};
+  }
+  m.outerHub=(lo+hi)*.5f;
+  if(isTest&&id==7)logline("A380 outer hub %.4f %.4f",m.outerHub.x,m.outerHub.y);
   AirFit::classify(m,data);
   Systems::measure(m,int(&m-fleet),data);
   GenVertexArrays(1,&m.vao);BindVertexArray(m.vao);
@@ -634,9 +644,9 @@ void schedule(const State& a){
  // Burn duration is already part of the engine state on the save tape.
  // Keep soot on a burnt-out engine after the active glow has subsided.
  matrices[20].y={clamp(a.spar[4].station*.27f,0,1),clamp(a.spar[5].station*.27f,0,1),float(a.model==0)};
- V pod=fleet[a.model].joint[5].pivot;matrices[20].z={pod.x,pod.y,0};
+ V pod=fleet[a.model].joint[5].pivot;matrices[20].z={pod.x,pod.y,fleet[a.model].outerHub.x};
  auto turn=[&](int k){return a.piece[k].away||a.spar[k].health<=0?0.f:a.phase;};
- matrices[20].p={turn(4),turn(5),0};
+ matrices[20].p={turn(4),turn(5),fleet[a.model].outerHub.y};
  // All maps use the same fuselage profile, including exterior crash views.
  for(int j=0;j<4;j++){
   auto* p=Systems::profile[a.model]+4*j;
@@ -941,10 +951,8 @@ static void manualLook06(State& a,float dx,float dy){
   a.viewPitch=clamp(clamp(base+a.viewPitch,-1.48f,1.36f)+dy,-1.48f,1.36f)-base;
  }
 }
-// After a crash the eye keeps the line it had, and stays on the side it came from:
-// outside the wall, looking in after the aircraft.
-// The recorded offsets already hold the angle while the wreck tumbles.
-struct Aftermath {float range;V entry;int tick;bool on;};
+// Remember the preferred clear view separately for each controller.
+struct Aftermath {float range;int tick,choice;bool on;};
 static Aftermath aftermath[2];
 Camera view(int who){
  Bind body(forSeat(who));
@@ -986,32 +994,59 @@ Camera view(int who){
   return {from,-q.rotate(head.z),q.rotate(head.x),q.rotate(head.y),.662f,(split?W/2:W)/float(Ht)};
  }
  auto& after=aftermath[who&1];const bool wrecked=mapMode&&a.crashed;
- if(!wrecked)after={0,a.p,simTick,false};
+ if(!wrecked)after={};
  V behind=-forward(a.yaw+a.viewYaw,clamp(a.pitch*.68f-.24f+a.viewPitch,-1.48f,1.36f));
  V centre=a.p+V{0,m.spec.radius*.3f+.04f*l,0};
  float range=mx(length(a.model)*.96f,span(a.model)*(split?1.59f:.99f))+4;
  V n;
+ V pos;
  if(wrecked){
-  // Closer than in flight: it glides in once the aircraft is down.
-  const float usual=range,close=range*.70f;float open=close;ray(centre,behind,open,n);float want=open;
-  // In among rooms: go back through wall after wall until there is open air.
-  float over=40;const bool roofed=ray(centre,{0,1,0},over,n)&&over<39;
-  if(roofed||len(a.p-after.entry)>1){
-   float last=0,at=0;for(int k=0;k<40&&at<130;k++){float far=15;if(!ray(centre+behind*at,behind,far,n)||far>=15)break;last=at+far;at=last+.45f;}
-   if(roofed&&last>0)want=mx(close,last+4.5f);
-   // Never further in than where it went in, seen along the way it came.
-   const float back=dot(after.entry-centre,behind);if(back>.6f*len(after.entry-centre))want=mx(want,back+.28f*l+mx(5.f,14-.28f*l));
+  // Stop on the aircraft side of the first obstruction. Looking for an
+  // empty point beyond it left the camera staring at the back of a wall.
+  const float close=range*.70f,clear=mx(2.f,m.spec.radius*1.8f);
+  if(!after.on){after.on=true;after.range=range;after.tick=simTick;}
+  int dt=simTick-after.tick;after.tick=simTick;
+  for(int i=0;i<dt&&i<30;i++)after.range+=(close-after.range)*.045f;
+  V focus=centre;float best=-1;int choice=-1;
+  auto tryView=[&](int id,V from,V direction){
+   float room=after.range+.55f;
+   ::Live::ray(from,direction,room,n,&a);
+   room-=.55f;
+   if(room<clear)return;
+   const float score=room*(id==0?1.f:.86f)+(after.choice==id?close*.10f:0);
+   if(score<=best)return;
+   V eye=from+direction*room;
+   if(::Live::overlap(eye,{.32f,.32f,.32f}))return;
+   best=score;choice=id;focus=from;pos=eye;
+  };
+  tryView(0,centre,behind);
+  if(best<after.range*.54f||after.choice>0){
+   const V right={-behind.z,0,behind.x};
+   tryView(1,centre,norm(behind+V{0,1.35f,0}));
+   for(int i=0;i<2&&best<close*.91f;i++){
+    const float side=i?1.f:-1.f;
+    tryView(2+i,centre,norm(behind+right*(side*1.6f)+V{0,.7f,0}));
+   }
+   // A wall can run through the centre of a long aircraft.
+   for(int i=0;i<2&&best<close*.45f;i++){
+    V end=centre+q.z*(l*(i?.27f:-.27f));
+    tryView(4+i,end,norm(behind+V{0,.85f,0}));
+   }
   }
-  if(!after.on){after.on=true;after.range=mx(usual,want);after.tick=simTick;}
-  for(int k=0;after.tick<simTick&&k<30;++after.tick,++k)after.range+=(want-after.range)*(want>after.range?.16f:.045f);
-  after.tick=simTick;range=after.range;
- }else ray(centre,behind,range,n);
- V pos=centre+behind*mx(m.spec.radius*1.7f,range-.13f);
- // Nor buried in what has come down since: further back along the same line.
- if(wrecked)for(int k=0;k<24&&::Live::overlap(pos,{1.2f,1.f,1.2f});k++)pos+=behind*3.5f;
+  if(choice<0){
+   // Fully enclosed. Show the point of entry from outside until a gap opens.
+   pos=centre+behind*after.range;
+   for(int k=0;k<12&&::Live::overlap(pos,{.32f,.32f,.32f});k++)pos+=V{0,3.5f,0};
+  }else after.range=mn(after.range,len(pos-focus));
+  after.choice=choice;
+  centre=focus;
+ }else{
+  ray(centre,behind,range,n);
+  pos=centre+behind*mx(m.spec.radius*1.7f,range-.13f);
+ }
  float floor=bed(pos+V{0,1,0},2);
  pos.y=mx(pos.y,floor+.32f);
- Camera result=look(pos,wrecked?pos-behind*20.f:centre);
+ Camera result=look(pos,centre);
  result.tanHalfY=.56f*(zoom06[who]==1?.65f:zoom06[who]==2?1.24f:1.f);return result;
 }
 Camera view(){return view(0);}

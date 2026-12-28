@@ -622,7 +622,7 @@ layout(binding=8) uniform sampler3D occupancy;
 // Walk each hemisphere ray from voxel boundary to voxel boundary. Stop at
 // its first opaque obstacle and attenuate partially covered thin features.
 const vec3 cells=vec3(160.,112.,160.);
-vec3 volumePos(vec3 p){return (p-floor(eye*.25+.5)*4.)*4.+cells*.5;}
+vec3 volumePos(vec3 p){return (p-fixtureGrid.xyz)*4.+cells*.5;}
 float gridRay(vec3 o,vec3 d){
  vec3 inv=1./max(abs(d),vec3(.00001));
  ivec3 cell=ivec3(floor(o)),stepCell=ivec3(sign(d));
@@ -645,8 +645,12 @@ float streetAO(vec3 p,vec3 n,vec3 t){
  vec3 o=volumePos(p)+n*1.04;
  // Even so a slope is a little uneven in cells, so look from just above it.
  o.y+=.7*smoothstep(.0004,.02,1.-n.y)*step(.6,n.y);
- vec3 edge=min(o,cells-o);
- float fade=smoothstep(10.,19.,min(edge.x,min(edge.y,edge.z)));
+ // The texture scrolls in four-metre steps. Keep its coordinates tied to
+ // its upload, but put the falloff in the overlapping, camera-relative area.
+ vec3 edge=cells*.5-abs((p-eye)*4.);
+ float fade=smoothstep(12.,23.,min(edge.x,min(edge.y,edge.z)));
+ vec3 guard=min(o,cells-o);
+ fade*=smoothstep(0.,3.,min(guard.x,min(guard.y,guard.z)));
  if(fade<=0.)return 1.;
  vec3 b=cross(n,t);
  float loss=gridRay(o,n);
@@ -897,7 +901,8 @@ void main(){
     alpha=mix(alpha,1.,.8*away*skyState.w);
    }
 #endif
-  }else if(halfFace.x>.32&&halfFace.y>.4&&sizing.z<.36&&sizing.w!=1.){
+  }else if((code&0x03000000u)==0u&&halfFace.x>.32&&halfFace.y>.4&&sizing.z<.36&&sizing.w!=1.){
+   // Only the original pane owns a procedural frame. A new cut edge is bare glass.
    float panes=max(1.,round(halfFace.x*.94));
    float width=2.*halfFace.x/panes;
    float bay=(uv.x+halfFace.x)/width;
@@ -3100,7 +3105,7 @@ static void constants(Camera c,int w,int h,float clock,const Draw*list,int count
  const auto& chosenPicks=Quality::picks;const float reach=Quality::reach[chosenPicks.distance];
  data.quality={{float(chosenPicks.light),1.f/SHADOW,1.f/WIDE_SHADOW},clamp((1.f/Quality::scale()-1.f)*.55f,0.f,.5f)};
  data.quality2={{float(chosenPicks.shadows),reach,mn(1.f,reach)},Quality::without()};
- data.shake={Settle::place(w,h,viewLeft?1:0),0};if(Settle::on())data.quality.w=mx(data.quality.w,.24f);
+ data.shake={Settle::place(w,h,viewLeft?1:0,c),0};if(Settle::on())data.quality.w=mx(data.quality.w,.24f);
  carLighting(data);
  collect(data,list,count);
  collectFire(data);
@@ -3449,6 +3454,7 @@ void frame(Camera cam,int width,int height,Draw*list,int count,Puff*events,int n
  double t0=now();
  U occ=occupancyTex;
  occ=StreetLight::update(cam,simTime);
+ occupancyOrigin=StreetLight::volumes[viewLeft!=0].centre;
  double t1=now();constants(cam,width,height,simTime,list,count);double t2=now();
  if(roofCount){
   BindBuffer(ARRAY,roofStream);

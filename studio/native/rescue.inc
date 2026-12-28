@@ -4,7 +4,7 @@
 // whole. They fetch the injured, the living before the dead; the paramedics take the
 // worst first, cover those past helping, and see the rest to a quiet corner and a
 // foil blanket. Part of namespace Emergency (emergency.inc).
-enum Task:B {Idle,Fetch,Raise,ToFoot,Up,Sawing,Within,Lifting,Without,DownLadder,Bear,Give,Reach,Beside};
+enum Task:B {Idle,Fetch,Raise,ToFoot,Up,Sawing,Within,Lifting,Without,DownLadder,Bear,Give,Reach,Beside,PickUp};
 struct Way {V sill,foot,out,dir,local;float high,tall,cut;int part;bool open,up,bad;U born,raised;};
 struct Rescue {const Flight::State* a;Aboard::Load* l;Way way[2];V bad[6],safe,asked;int ways,bads,brought,given,cuts,climbed;bool mild,placed,judged;U askedAt,noWhen[4];V noAt[4];int noNext;V askLocal,askOut;int askPart;};
 static Rescue rescue[callsMost];static void clearRescue(){memset((void*)rescue,0,sizeof rescue);memset((void*)ring,0,sizeof ring);}
@@ -69,10 +69,38 @@ static void findCorner(int k){
  if(r.placed)logline("RESCUE quiet corner %.0fm from the ambulance",len(r.safe-by));
 }
 static bool cornerSpot(int k,int n,V& p){auto& r=rescue[k];const V out=C::level(r.safe-ring[k].mid+V{.01f,0,0}),side=rightOf(out);p=r.safe+side*((n%5-2)*1.25f)-out*((n/5)*1.35f)+V{C::rnd(n+k)*.25f,0,C::rnd(n+9)*.25f};return freeAt(p,1.4f);}
-static bool layBy(int k,V& at){for(int n=0;n<14;n++){auto& r=rescue[k];const V out=C::level(r.safe-ring[k].mid+V{.01f,0,0}),side=rightOf(out);V p=r.safe+side*((n&1?1.f:-1.f)*(4.4f+1.15f*(n/2)))-out*.8f;if(!freeAt(p,1.4f))continue;bool used=false;for(int i=0;i<C::count&&!used;i++){auto& o=C::souls[i];used=(o.state==C::Down&&!o.carried&&C::flat2(o.p-p)<1.f)||(o.task==Bear&&C::flat2(o.goal-p)<.6f);}if(used)continue;at=p;return true;}return false;}
+// Check the shoulders, hips and feet, including the low obstacles that a
+// standing person's head clears. Repeat at handover in case a vehicle moved.
+static bool bedSpace(V p,V side,const Soul* self){
+ for(int i=-2;i<=2;i++){
+  const V q=p+side*(.43f*i);
+  if(ab(C::under(q,.45f)-p.y)>.10f||C::Paths::vehicle(q)>=0||
+     ::Live::overlap(q+V{0,.43f,0},{.29f,.31f,.29f}))return false;
+ }
+ for(int i=0;i<C::count;i++){
+  const auto& o=C::souls[i];if(&o==self)continue;
+  if(o.state==C::Down&&!o.carried&&C::flat2(o.p-p)<2.6f)return false;
+  if((o.task==Bear||o.task==Give)&&C::flat2(o.goal-p)<3.f)return false;
+ }
+ return true;
+}
+static bool layBy(int k,V& at,const Soul* self=nullptr){
+ auto& r=rescue[k];const V out=C::level(r.safe-ring[k].mid+V{.01f,0,0}),side=rightOf(out);
+ for(int n=0;n<14;n++){
+  V p=r.safe+side*((n&1?1.f:-1.f)*(4.4f+1.65f*(n/2)))-out*.8f;
+  if(self&&self->barredFrom&&C::flat2(self->goal-p)<2)continue;
+  if(!freeAt(p,1.4f)||ab(p.y-r.safe.y)>.42f||!bedSpace(p,side,self))continue;
+  at=p;return true;
+ }
+ return false;
+}
+static float liftPhase(const Soul& s,float mix){
+ const float t=clamp((simTick-s.since+mix)/78.f,0,1);
+ return s.task==Give?1-t:t;
+}
 // ---- On the ladder, and along the aisle -----------------------------------------
 static V onLadder(const Way& w,float h){const V n=norm(w.out*w.dir.y-V{0,1,0}*dot(w.dir,w.out));return w.foot+w.dir*h+n*.31f;}
-static void cradle(Soul& s){if(Soul* h=find(s.patient);h&&h->carried==2){const V r=rightOf(s.f);h->was=h->p;h->p=s.p+s.f*.34f+V{0,.86f,0};h->f=r;h->tilt=1;h->v={};h->since=simTick;h->slip={};}}
+static void cradle(Soul& s){if(Soul* h=find(s.patient);h&&h->carried==2){const V r=rightOf(s.f);h->was=h->p;h->carriedPose=1;h->p=s.p+(s.f*.34f+V{0,1.03f,0})*s.look.tall;h->f=r;h->tilt=1;h->v={};h->since=simTick;h->slip={};}}
 static bool toward(Soul& s,V& q,V to,float speed){V d=to-q;const float l=len(d);if(l<.03f){s.pace=0;return true;}const float step=mn(l,speed/60);q+=d*(step/l);s.pace=speed;s.stride+=F::stride(step,speed,1);return false;}
 // Everything that is done off the ground, by the crews and by those who climb out after
 // them. True while it lasts.
@@ -144,13 +172,50 @@ static bool firefighter(Soul& s,Call& c,int k,Actors::State* a){
  case Raise:{auto& w=r.way[s.way-1];stand(s,C::Stand,w.sill);if(simTick-s.since>100){w.up=true;s.task=Idle;s.way=0;}return true;}
  case ToFoot:{auto& w=r.way[s.way-1];if(w.bad||simTick-s.since>60*60){s.task=Idle;s.way=0;s.rider=0;return true;}if(go(s,w.foot+w.out*.5f,.7f,2.4f)){if(C::flat2(s.p-w.foot)>2.6f*2.6f||ab(s.p.y-w.foot.y)>1.3f){w.bad=true;if(r.bads<6)r.bad[r.bads++]=w.sill;s.task=Idle;return true;}if(onWay(k,s.way-1,Up,Up)||(w.open&&[&]{for(int i=0;i<C::count;i++)if(C::souls[i].task==DownLadder&&C::souls[i].scene==k&&C::souls[i].way==s.way)return true;return false;}())){const V side=w.foot+w.out*.9f-rightOf(w.out)*.95f;if(go(s,side,.4f,1.3f))stand(s,C::Look,w.sill);if(simTick-s.since>60*30)s.since=simTick-60*30;return true;}s.task=Up;s.high=0;s.since=simTick;}return true;}
  case Reach:{Soul* h=find(s.patient);if(!h||h->carried||(h->state!=C::Down&&h->saved!=2)||simTick-s.since>60*25){s.patient=0;s.task=Idle;return true;}
-  if(!go(s,h->p,h->state==C::Down?.9f:1.2f,2.7f))return true;
-  if(h->state!=C::Down){s.task=Beside;++walkedWith;}else{h->carried=2;h->scene=B(k);h->since=simTick;s.task=Bear;++helpedUp;}s.near=false;s.since=simTick;return true;}
+  if(!go(s,h->p,h->state==C::Down?.68f:1.2f,2.7f))return true;
+  if(len(s.p-h->p)>1.6f){s.patient=0;s.task=Idle;return true;}
+  if(h->state!=C::Down){s.task=Beside;++walkedWith;}else{h->carried=2;h->scene=B(k);h->since=simTick;s.task=PickUp;s.lead=h->p;s.pace=0;++helpedUp;}s.near=false;s.since=simTick;return true;}
  case Beside:{Soul* h=find(s.patient);if(!h||h->saved!=2||simTick-s.since>60*60){s.patient=0;s.task=Idle;return true;}
   const V side=rightOf(h->f)*.52f;if(go(s,h->p+side+h->f*.35f,.22f,1.9f)){s.pace=0;s.f=C::level(s.f+(h->f-s.f)*.1f);C::footing(s);}return true;}
- case Bear:{Soul* h=find(s.patient);if(!h||h->carried!=2){s.patient=0;s.task=Idle;return true;}
-  if(!s.near){s.near=true;V at;if(r.placed&&layBy(k,at))s.goal=at;else s.goal=s.p+C::level(s.p-c.p)*4.f;}
-  const bool there=go(s,s.goal,.7f,1.35f)||simTick-s.since>60*40;cradle(s);if(there){V p=s.p+s.f*.55f;const float y=C::under(p,1.2f);h->p=h->was={p.x,y>-900?y:s.p.y,p.z};h->carried=0;h->floor=h->p.y;h->since=simTick;s.patient=0;s.near=false;s.task=Idle;}return true;}
+ case PickUp:case Give:{
+  Soul* h=find(s.patient);if(!h||h->carried!=2){s.patient=0;s.task=Idle;return true;}
+  const bool down=s.task==Give;const float u=liftPhase(s,0);const float blend=u*u*(3-2*u);
+  const V side=rightOf(s.f),rest=down?s.goal+side*(.86f*h->look.tall-.55f):s.lead;
+  cradle(s);h->p=rest+(h->p-rest)*blend;h->carriedPose=blend;s.pace=0;
+  if(simTick-s.since<78)return true;
+  if(!down||!bedSpace(s.goal,side,&s)){
+   s.task=Bear;s.since=simTick;s.near=false;return true;
+  }
+  h->carried=0;h->floor=h->p.y;h->was=h->p;h->since=simTick;
+  // Hand off to an idle medic in this scene, preserving active treatment.
+  for(int i=0;i<C::count;i++){
+   auto& m=C::souls[i];if(!m.unit||m.part!=Medic||m.scene!=k||m.patient||m.state!=C::Attend)continue;
+   m.patient=h->key;m.goal=h->p;m.since=simTick;break;
+  }
+  s.patient=0;s.near=false;s.task=Idle;s.since=simTick;return true;
+ }
+ case Bear:{
+  Soul* h=find(s.patient);if(!h||h->carried!=2){s.patient=0;s.task=Idle;return true;}
+  if(!s.near){
+   V at;const bool planned=r.placed&&layBy(k,at,&s);
+   if(!planned){
+    V away=C::level(s.p-c.p+V{.01f,0,0});at=s.p+away*3;
+    for(int i=0;i<8;i++){
+     V d=C::aim(i*.7854f);V p=s.p+d*3;
+     if(dot(d,away)<-.1f||!freeAt(p,1.4f)||ab(p.y-s.p.y)>.4f||!bedSpace(p,rightOf(d),&s))continue;
+     at=p;break;
+    }
+   }
+   s.near=true;s.goal=at;s.trail=0;s.barredFrom=0;s.since=simTick;
+  }
+  const bool stop=go(s,s.goal,.62f,1.35f);cradle(s);
+  if(!stop&&simTick-s.since<60*40)return true;
+  V p=s.p+s.f*(.50f*s.look.tall);
+  if(stop&&C::flat2(s.p-s.goal)<.8f&&freeAt(p,.65f)&&ab(p.y-s.p.y)<.18f&&bedSpace(p,rightOf(s.f),&s)){
+   s.task=Give;s.goal=p;s.since=simTick;s.pace=0;
+  }else{s.near=false;s.barredFrom=simTick;}
+  return true;
+ }
  default:return false;}
 }
 // Nothing to fetch just now: one holds the ladder, the rest look on.
@@ -180,7 +245,11 @@ static V cutPoint(int m,const Way& w,float u){
 // How they look at it. True where it is something the crowd has no pose for.
 static bool posed(const Soul& s,float t,float mixing,F::Stance& k,V& p,V& f,V& up,F::Kit& held,U& now){
  const bool woman=s.look.woman>.5f;const auto& r=rescue[s.scene&1];const Way* w=s.way?&r.way[(s.way-1)&1]:nullptr;
- auto arms=[&]{for(int j=0;j<2;j++)F::reach(k,j,{.36f,1.10f,j?.16f:.20f},.35f,-1.2f,.5f);k.lean-=.12f;F::feel(k,F::Straining,t,s.seed,.8f);};
+ auto arms=[&]{F::Stance a;if(Moves::take(Moves::liftCasualty.get(),1,woman,a))Moves::over(k,a,Moves::Arms,1);F::feel(k,F::Straining,t,s.seed,.8f);};
+ if(s.task==PickUp||s.task==Give){
+  const float u=liftPhase(s,mixing);now=36;
+  k=F::stand(t,s.seed);Moves::play(k,Moves::liftCasualty.get(),u,woman);return true;
+ }
  if(s.task==Up||s.task==DownLadder){if(!w)return false;now=20;if(w->high<=.6f){k=F::stand(t,s.seed);if(s.patient)arms();return true;}
   const V n=norm(w->out*w->dir.y-V{0,1,0}*dot(w->dir,w->out));f=-n;up=w->dir;k=F::stand(t,s.seed);Moves::play(k,Moves::climb.get(),s.high/.56f,woman);if(s.patient){F::reach(k,1,{.34f,1.18f,.10f},.4f,-1.f,.5f);}return true;}
  if(s.task==Sawing&&w){now=21;held|=F::bit(F::Saw);k=F::stand(t,s.seed);if(w->high>.6f){const V n=norm(w->out*w->dir.y-V{0,1,0}*dot(w->dir,w->out));f=-n;up=norm(w->dir+V{0,.6f,0});F::Stance a=k;Moves::play(k,Moves::climb.get(),s.high/.56f,woman);Moves::play(a,Moves::saw.get(),t/1.5f,woman);Moves::over(k,a,Moves::Arms,1);}else Moves::play(k,Moves::saw.get(),t/1.5f,woman);return true;}

@@ -423,6 +423,29 @@ static bool rooted(Rigid& b,int index){
  });
  if(!anchored)b.anchor=saved;return anchored;
 }
+// A released canopy can land on a single thin post. Its bounding box
+// includes the roof, so measure the actual footprint at floor level.
+static bool tipFixture(Rigid& b,const Answer& a){
+ if(!StreetBreak::fixture(b.owner)||b.pinned||b.vehicle||b.ext.y<1.f||
+    b.first<0||parts[b.first].next<0||a.support>=-1||b.rest<10)return false;
+ const auto& ground=boxes[-2-a.support];
+ if(ground.group||b.p.y-ground.p.y<.5f)return false;
+ const float y=ground.p.y+.5f*ground.s.y;
+ V lo{1.e7f,1.e7f,1.e7f},hi=-lo;
+ for(int k=b.first;k>=0;k=parts[k].next){
+  const auto& part=parts[k];V p=world(b,part),h=b.r.extent(part.h);
+  if(p.y-h.y>y+.07f)continue;
+  lo=least(lo,p-h);hi=most(hi,p+h);
+ }
+ if(lo.x>hi.x||mx(hi.x-lo.x,hi.z-lo.z)>.55f)return false;
+ const V arm=b.p-(lo+hi)*.5f;
+ const V axis=cross(V{arm.x,0,arm.z},V{0,-1,0});
+ V torque=dot(axis,axis)>.0036f?norm(axis):rotation(b.yaw,0).z;
+ b.roll=dot(torque,rotation(b.yaw,0).z)*1.65f;
+ b.spinPitch=dot(torque,b.r.x)*1.65f;
+ b.rest=b.quiet=0;
+ return true;
+}
 // Wedged between others that lie still, with no one of them squarely beneath.
 static bool settled(Rigid& b,const Answer& a){
  if(a.wake>=0&&bodies[a.wake].asleep){b.anchor=a.wake;return true;}
@@ -492,7 +515,7 @@ void tick(float dt){
  lap(5);
  Terrain::reindex06();
  if(moving==0||dt<=0)return;
- delta=dt;int count=live06.n;
+ syncLive06();delta=dt;int count=live06.n;
  answers.need(bodies.n);answers.n=bodies.n;
  Broadphase::cached=moving>=1800&&parts.n<=524288;
  if(Broadphase::cached){Broadphase::transformed.need(parts.n);Broadphase::transformed.n=parts.n;}
@@ -581,7 +604,7 @@ void tick(float dt){
     b.v.x*=drag;b.v.z*=drag;b.spinPitch*=drag;b.roll*=drag;b.spin*=drag;
    }
    b.anchor=a.support;b.rest+=2;
-   bool tipping=local&&StreetBreak::tip(b,a);
+   bool tipping=local?StreetBreak::tip(b,a):tipFixture(b,a);
    if(!tipping&&((b.rest>=20&&dot(b.v,b.v)<.14f)||(b.rest>72&&dot(b.v,b.v)<1.f)||b.quiet>=25)&&(rooted(b,i)||(mapMode&&b.quiet>60&&settled(b,a)))&&!(mapMode&&StreetBreak::lodged(b))){
     b.asleep=true;b.v={};b.spinPitch=b.spin=b.roll=0;
     if(b.anchor>=0)b.restPoint=bodies[b.anchor].p;
@@ -794,6 +817,10 @@ bool ray(V o,V dir,float& distance,V& normal){
  bool found=Mound::ray(o,dir,distance,normal);
  for(int i=0;i<bodies.n;i++){
   V n;
+  if(i%1024==0&&i/1024<regions06.n){
+   const auto& region=regions06[i/1024];float end=distance;
+   if(!rayBox(o,dir,region.p,region.h,end,n)){i+=1023;continue;}
+  }
   if(i%spanSize==0){auto& s=spans[i/spanSize];float end=distance;if(!rayBox(o,dir,s.p,s.h,end,n)){i+=spanSize-1;continue;}}
   auto& b=bodies[i];float end=distance;
   if(!rayBox(o,dir,b.p,b.ext+V{.002f,.002f,.002f},end,n))continue;

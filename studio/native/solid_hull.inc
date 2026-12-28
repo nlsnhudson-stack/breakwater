@@ -60,7 +60,12 @@ static bool loosePiece(const Phys::Rigid& b){return b.first>=0&&(b.pinned||b.hal
 static int apply(const Command& c,bool remember){
  if(!(c.strength>.2f&&c.strength<6&&len(c.d)<8))return 0;const Length s=lengthOf(c);int n=0;const V h=Phys::mag(s.u)*s.half+V{s.r,s.r,s.r};
  static int near_[2048];int found=0;Phys::near06(s.c,h,[&](int i){if(found<2048&&loosePiece(Phys::bodies[i])&&Phys::together(Phys::bodies[i].p-s.c,Phys::bodies[i].ext+h))near_[found++]=i;return false;});
- for(int e=0;e<found;e++){const int i=near_[e];bool twice=false;for(int k=0;k<e&&!twice;k++)twice=near_[k]==i;if(twice)continue;
+ // Cell overlap may return the same piece repeatedly. Keep first-hit
+ // order and the original candidate cap without a quadratic scan.
+ int seen[4096]={};
+ for(int e=0;e<found;e++){const int i=near_[e];int slot=Phys::mix(U(i))&4095;
+  while(seen[slot]&&seen[slot]!=i+1)slot=(slot+1)&4095;
+  if(seen[slot])continue;seen[slot]=i+1;
   auto& b=Phys::bodies[i];V out;const float deep=reaches(s,b,out);if(deep<.06f*s.r)continue;++n;const float big=mx(b.half.x,mx(b.half.y,b.half.z));
   if((big<.17f&&deep>.22f*s.r)||(s.last&&deep>.16f*s.r)){Phys::Mound::bury(i);continue;}
   Phys::changed06(i);if(b.pinned){b.pinned=false;b.age=0;}b.asleep=false;b.anchor=-1;b.rest=b.quiet=b.friction=0;b.p+=out*mn(deep*.6f,.30f);const float going=dot(b.v,out),want=1.2f+2.2f*mn(1,deep);if(going<want)b.v+=out*(want-going);
@@ -70,7 +75,7 @@ static int apply(const Command& c,bool remember){
   Phys::Mound::Tile* t=nullptr;const int cx=Phys::Mound::at(x),cz=Phys::Mound::at(z);auto* q=Phys::Mound::spot(cx,cz,false,&t);if(!q||q->h<=.03f)continue;
   const V o{(cx+.5f)*Phys::Mound::cellSize-s.c.x,0,(cz+.5f)*Phys::Mound::cellSize-s.c.z};const float l=dot(o,s.u);const V across=o-s.u*l;const float w=__builtin_sqrtf(across.x*across.x+across.z*across.z);if(ab(l)>s.half+.4f||w>s.r*.98f)continue;
   const float bottom=s.c.y+s.u.y*l-__builtin_sqrtf(s.r*s.r-w*w);if(q->base+q->h<=bottom+.05f||q->base>s.c.y)continue;q->h=mx(0,bottom-q->base);q->due=0;if(q->h<.03f)q->h=0;t->stale=true;t->busy=mx(t->busy,2);++n;}
- if(n)Phys::updateCounts();
+ if(n)Phys::updateCounts(true);
  if(n&&remember&&numEdits<maxEdits())edits[numEdits++]=c;return n;
 }
 // ---- And whatever still stands ------------------------------------------------------
