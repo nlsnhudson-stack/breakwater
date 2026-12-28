@@ -1,0 +1,30 @@
+{
+ "id": "F045",
+ "number": 45,
+ "state": "open",
+ "seen": "2026-12-28 14:02",
+ "words": [
+  "Another shopfront view at the Disney shop after two more edits. Check small shop blasts against F042 and F044. Retain collision for actual structural debris and verify people and cars can still climb a large collapse."
+ ],
+ "from": "2026-12-28_14-02-51",
+ "map": "British map 2711f66b",
+ "doing": "on foot",
+ "at": [
+  588.76,
+  0.89,
+  4309.27
+ ],
+ "camera": [
+  586.91,
+  1.95,
+  4304.29,
+  593.75,
+  -1.94,
+  4322.68,
+  0.615
+ ],
+ "saved": true,
+ "maybe": [],
+ "by": "Codex",
+ "since": "2026-12-28"
+}

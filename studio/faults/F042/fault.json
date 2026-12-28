@@ -1,0 +1,30 @@
+{
+ "id": "F042",
+ "number": 42,
+ "state": "open",
+ "seen": "2026-12-28 14:02",
+ "words": [
+  "Large stone piles grow on the floor below the glass dome after two rocket hits. The player wants substantial rubble for real collapses. physics_contact.inc and sections.inc can feed glass into the ground pile, even mixed with other materials. heap.inc expands incoming volume by 55 percent and raises it over several ticks."
+ ],
+ "from": "2026-12-28_14-02-17",
+ "map": "British map 2711f66b",
+ "doing": "on foot",
+ "at": [
+  539.67,
+  0.84,
+  4302.97
+ ],
+ "camera": [
+  537.42,
+  1.88,
+  4309.1,
+  544.23,
+  -1.27,
+  4290.56,
+  0.615
+ ],
+ "saved": true,
+ "maybe": [],
+ "by": "Codex",
+ "since": "2026-12-28"
+}

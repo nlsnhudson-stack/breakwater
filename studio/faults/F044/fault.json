@@ -1,0 +1,30 @@
+{
+ "id": "F044",
+ "number": 44,
+ "state": "open",
+ "seen": "2026-12-28 14:02",
+ "words": [
+  "Shopfront damage makes large rubble piles grow in the aisle too. Keep light fittings, glass and displays separate from structural mass, and deposit dense debris only where and when it actually lands."
+ ],
+ "from": "2026-12-28_14-02-34",
+ "map": "British map 2711f66b",
+ "doing": "on foot",
+ "at": [
+  583.55,
+  0.74,
+  4296.45
+ ],
+ "camera": [
+  572.64,
+  1.9,
+  4303.93,
+  589.07,
+  0.15,
+  4292.67,
+  0.615
+ ],
+ "saved": true,
+ "maybe": [],
+ "by": "Codex",
+ "since": "2026-12-28"
+}

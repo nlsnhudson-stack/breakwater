@@ -6,7 +6,8 @@
  "words": [
   "Ground debris appears to move back and forth and other objects shift and look hazy in a stationary view. Capture 3 of 3.",
   "Junction beside the A380 wreck. Three marks from the same spot over three seconds show the black estate, blue minibus, police officer and motorbike.",
-  "Player confirmed visual instability in F034-F036. Same logged camera, 57-61 fps. Compare the stack, road markings, black car wheel and blue minibus. Test with and without --taa to separate rendering from actual movement."
+  "Player confirmed visual instability in F034-F036. Same logged camera, 57-61 fps. Compare the stack, road markings, black car wheel and blue minibus. Test with and without --taa to separate rendering from actual movement.",
+  "See F034. The captures alone cannot distinguish camera movement from changes in the rendered image."
  ],
  "from": "2026-12-28_13-51-18",
  "map": "British map 2711f66b",

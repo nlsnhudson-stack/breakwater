@@ -1,0 +1,30 @@
+{
+ "id": "F040",
+ "number": 40,
+ "state": "open",
+ "seen": "2026-12-28 14:01",
+ "words": [
+  "Same shading change as F038, looking along the escalators. Camera x=446.32 before the step."
+ ],
+ "from": "2026-12-28_14-01-26",
+ "map": "British map 2711f66b",
+ "doing": "on foot",
+ "at": [
+  421,
+  2.65,
+  4309.13
+ ],
+ "camera": [
+  446.32,
+  1.88,
+  4304.81,
+  426.62,
+  2.48,
+  4308.17,
+  0.615
+ ],
+ "saved": true,
+ "maybe": [],
+ "by": "Codex",
+ "since": "2026-12-28"
+}

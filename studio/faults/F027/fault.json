@@ -5,7 +5,8 @@
  "seen": "2026-12-28 13:39",
  "words": [
   "Shooting full-height shop glass leaves a smaller white house-style window inside the opening.",
-  "Compare with F028. The glass shader in native/renderer.inc chooses sash bars from the size of each drawn panel. Check how damaged glass retains the original pane edges."
+  "Compare with F028. The glass shader in native/renderer.inc chooses sash bars from the size of each drawn panel. Check how damaged glass retains the original pane edges.",
+  "The glass shader sizes a new frame from each surviving rectangle (physics_contact.inc and renderer.inc). Keep attached fragments in the original pane coordinates, clip the old frame and draw loose glass without trim. Check both tall and low cuts."
  ],
  "from": "2026-12-28_13-39-06",
  "map": "British map 2711f66b",

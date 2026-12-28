@@ -1,0 +1,30 @@
+{
+ "id": "F039",
+ "number": 39,
+ "state": "open",
+ "seen": "2026-12-28 14:01",
+ "words": [
+  "H&M after crossing x=446. street_light.inc moves its lighting grid centre from 448 to 444. In renderer.inc the shade weight at x=430.2 can jump from zero to full. Use the actual uploaded grid centre for sampling and fade by continuous camera distance within safe bounds."
+ ],
+ "from": "2026-12-28_14-01-20",
+ "map": "British map 2711f66b",
+ "doing": "on foot",
+ "at": [
+  430.53,
+  2.84,
+  4297
+ ],
+ "camera": [
+  445.47,
+  1.88,
+  4304.17,
+  427.47,
+  3.04,
+  4295.53,
+  0.615
+ ],
+ "saved": true,
+ "maybe": [],
+ "by": "Codex",
+ "since": "2026-12-28"
+}

@@ -5,7 +5,8 @@
  "seen": "2026-12-28 13:48",
  "words": [
   "A380 engines appear to float outside their housings in rear view. Dark circular parts above the left wing and below the right wing with no damage recorded.",
-  "Player confirmed floating engines on the A380."
+  "Player confirmed floating engines on the A380.",
+  "The installed A380 outer hubs are at lateral +/-30.798 m, height -1.947 m after the 1.18 scale in planes.mjs. flight.inc still spins the fans about +/-26.1 and -1.65. Use the transformed hubs and check a full revolution on both wings."
  ],
  "from": "2026-12-28_13-48-46",
  "map": "British map 2711f66b",

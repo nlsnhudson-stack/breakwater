@@ -1,0 +1,30 @@
+{
+ "id": "F041",
+ "number": 41,
+ "state": "open",
+ "seen": "2026-12-28 14:01",
+ "words": [
+  "Camera x=445.39 after the step. Same grid boundary as F038 and F039. The far aim point is outside both grids. Check the nearer surfaces separately and isolate lamp and sun shadows if the far wall changes."
+ ],
+ "from": "2026-12-28_14-01-27",
+ "map": "British map 2711f66b",
+ "doing": "on foot",
+ "at": [
+  421,
+  2.62,
+  4309.05
+ ],
+ "camera": [
+  445.39,
+  1.88,
+  4304.9,
+  425.68,
+  2.48,
+  4308.25,
+  0.615
+ ],
+ "saved": true,
+ "maybe": [],
+ "by": "Codex",
+ "since": "2026-12-28"
+}
