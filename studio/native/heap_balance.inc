@@ -57,6 +57,12 @@ static bool judge(int i){
 // Those already at rest are looked at again while anything is still moving.
 static void review(){
  if(!count)return;if(moving>40)stirred=frame;if(frame-stirred>560||frame<stirred)return;
- for(int p=frame&255;p<pages.n;p+=256)for(int i=p*32;i<(p+1)*32&&i<bodies.n;i++)if(bodies[i].asleep)judge(i);
+ // Review four neighbours at a time instead of all 32 from a dense
+ // page together. Every sleeper still gets a turn every 256 ticks.
+ const int group=(frame>>5)&7;
+ for(int p=frame&31;p<pages.n;p+=32){
+  const int first=p*32+4*((group+(p>>5))&7);
+  for(int i=first;i<first+4&&i<bodies.n;i++)if(bodies[i].asleep)judge(i);
+ }
 }
 }
