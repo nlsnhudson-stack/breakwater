@@ -1,0 +1,30 @@
+{
+ "id": "F032",
+ "number": 32,
+ "state": "open",
+ "seen": "2026-12-28 13:48",
+ "words": [
+  "A380 rear chase view. Dark circular parts visible above the left wing and below the right wing, with no damage recorded. Awaiting confirmation of what was marked."
+ ],
+ "from": "2026-12-28_13-48-48",
+ "map": "British map 2711f66b",
+ "doing": "flying the Airbus A380",
+ "at": [
+  -86.07,
+  357.06,
+  6364.49
+ ],
+ "camera": [
+  -86.06,
+  369.33,
+  6415.51,
+  -86.06,
+  364.65,
+  6396.07,
+  0.56
+ ],
+ "saved": true,
+ "maybe": [],
+ "by": "Codex",
+ "since": "2026-12-28"
+}
