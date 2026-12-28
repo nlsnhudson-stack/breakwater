@@ -24,8 +24,29 @@ Figures marked *measured* come from logs, code or the map file. The rest are est
 Worked out from public benchmark scores and saved PC speed tests. The PC's score was not confirmed
 for its exact card. Nothing has been run on a handheld.
 
-On the PC a physics step takes 1-2 ms in a street and about 9 ms in a tower crash (*measured*). A
-handheld may need 20-35 ms for the crash. It has to stay under 16 ms to run at full speed.
+## The processor
+
+The player's PC has a Ryzen 7 9700X. For one job at a time these chips are roughly half as fast; with all
+cores busy, roughly a third to a quarter, and less once warm.
+
+| Time on the PC (*measured*) | PC | Handheld, estimate |
+|---|---|---|
+| Physics and people, one step, quiet street | 1-2 ms | 3-6 ms |
+| The same, worst ten seconds of a tower crash | 11-14 ms | 25-45 ms |
+| Preparing and drawing a picture, lowest settings | about 5 ms | 10-18 ms of processor time, if most of it is that |
+
+- The game makes 60 steps a second, so at 30 fps **two steps and the drawing must share 33 ms**.
+  A street should just fit. A big crash is three to five times over.
+- On the lowest settings 1080p was no quicker to draw than the higher resolution (5.1 ms both), so what is left there is
+  not pixels but the number of pieces. Fewer pieces in view helps; a lower resolution does not.
+
+To make it fit, in this order:
+1. Fewer pieces in view (steps 1 and 2 under memory do this as well).
+2. 30 steps a second instead of 60 on the handheld. Halves the work, but cars, planes and falling
+   pieces must be checked again: fast things could go through walls.
+3. A limit on loose pieces that move at once; the rest settle sooner. A tower comes down in larger pieces.
+4. People and traffic far away thought about less often, and about half as many.
+5. Heavy work on the fast cores only, and spread over several frames.
 
 ## Where the memory goes now
 
