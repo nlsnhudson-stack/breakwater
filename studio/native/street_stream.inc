@@ -27,7 +27,8 @@ static void transfer(bool street,Draw* list,int count,U& vao,U& buffer){
  vao=c.vao;buffer=c.buffer;
  BindVertexArray(vao);BindBuffer(ARRAY,buffer);
  if(count>c.capacity){
-  c.capacity=(count+32767)&~32767;
+  int want=c.capacity+c.capacity/2;if(want<count)want=count;
+  c.capacity=(want+32767)&~32767;if(c.capacity>MAX_DRAW)c.capacity=MAX_DRAW;
   if(c.mirror)dealloc(c.mirror);
   c.mirror=make<Draw>(c.capacity);c.used=0;
   BufferData(ARRAY,c.capacity*stride,nullptr,0x88e8);
