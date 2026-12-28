@@ -19,10 +19,17 @@ Written by `node tools/faults.mjs`, run in `studio`. Do not edit it by hand.
 - **F032** A380 engines appear to float outside their housings in rear view. Dark circular parts above the left wing and below the right wing with no damage recorded. *(Codex is on it since 2026-12-28)*
   - Player confirmed floating engines on the A380.
 - **F033** A380 crash at 15 fps. A wall 3.7 m from the camera hides the aircraft. 10,800 moving pieces. *(Codex is on it since 2026-12-28)*
-- **F034** Junction beside the A380 wreck. Three marks from the same spot over three seconds show the black estate, blue minibus, police officer and motorbike. *(Codex is on it since 2026-12-28)*
-- **F035** Junction beside the A380 wreck. Three marks from the same spot over three seconds show the black estate, blue minibus, police officer and motorbike. *(Codex is on it since 2026-12-28)*
-- **F036** Junction beside the A380 wreck. Three marks from the same spot over three seconds show the black estate, blue minibus, police officer and motorbike. *(Codex is on it since 2026-12-28)*
-- **F037** A380 hits tower blocks at 10 fps, with 15,748 pieces moving and five crashed aircraft listed. *(Codex is on it since 2026-12-28)*
+- **F034** Ground debris appears to move back and forth and other objects shift and look hazy in a stationary view. Capture 1 of 3. *(Codex is on it since 2026-12-28)*
+  - Junction beside the A380 wreck. Three marks from the same spot over three seconds show the black estate, blue minibus, police officer and motorbike.
+  - Player confirmed visual instability in F034-F036. Same logged camera, 57-61 fps. Compare the stack, road markings, black car wheel and blue minibus. Test with and without --taa to separate rendering from actual movement.
+- **F035** Ground debris appears to move back and forth and other objects shift and look hazy in a stationary view. Capture 2 of 3. *(Codex is on it since 2026-12-28)*
+  - Junction beside the A380 wreck. Three marks from the same spot over three seconds show the black estate, blue minibus, police officer and motorbike.
+  - Player confirmed visual instability in F034-F036. Same logged camera, 57-61 fps. Compare the stack, road markings, black car wheel and blue minibus. Test with and without --taa to separate rendering from actual movement.
+- **F036** Ground debris appears to move back and forth and other objects shift and look hazy in a stationary view. Capture 3 of 3. *(Codex is on it since 2026-12-28)*
+  - Junction beside the A380 wreck. Three marks from the same spot over three seconds show the black estate, blue minibus, police officer and motorbike.
+  - Player confirmed visual instability in F034-F036. Same logged camera, 57-61 fps. Compare the stack, road markings, black car wheel and blue minibus. Test with and without --taa to separate rendering from actual movement.
+- **F037** Low FPS after the A380 crashed through several ordinary tall buildings. Player confirmed these were not towers. Recorded 10 fps, 15,748 pieces moving. *(Codex is on it since 2026-12-28)*
+  - The reported fault is performance after multiple building impacts. The save lists 353,110 loose pieces and five crashed aircraft.
 
 ## Solved: 26
 
