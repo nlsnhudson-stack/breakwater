@@ -433,6 +433,7 @@ float throttleInput,steeringInput;bool boostInput,brakeInput;
 // Milliseconds spent on movement, physics, traffic, fires and doors, then people.
 static double stepSpent[6];
 void tick(){
+ if(Patches::full){Jobs::settle();Patches::tidy();}
  double clock=now();auto lap=[&](int k){const double t=now();stepSpent[k]+=1000*(t-clock);clock=t;};
  bool live=!replay;replayCommands();if(!live&&!replay)return;
  if(live){

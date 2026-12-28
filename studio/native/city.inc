@@ -24,20 +24,67 @@ extern bool mapMode;
 inline bool afloat(){return mapMode&&World::wet;}
 // A sheet of land lies tilted on its hill. Its box is only roughly where it is.
 static bool onLand(int r,V p,V h){const float e=World::topAt(r,p.x,p.z);return p.y-h.y<=e+.0002f&&p.y+h.y>=e-mx(1.1f,boxes[r].s.y);}
+// Most questions are about one spot: is there a floor here, does somebody fit. A
+// square is twelve metres across and may list thousands of rows, so the first small
+// question sorts them into patches of a metre and a half. The rows, and the order
+// they come in, stay the same. What the lists hold never changes: what has been
+// broken is still told by `removed`.
+namespace Patches {
+constexpr int side=8,lists=side*side,least=64;constexpr float wide=12.f/side,reach=.5f;constexpr U room=8u<<20; // rows, all together
+struct Head {U id,words;U start[lists+1];};constexpr U head=sizeof(Head)/4;
+static U *plain,*tall,*pool,used;static bool full,off;enum:U {None,Busy,Few,First}; // otherwise where in the pool, plus First
+static void open(int bands){plain=(U*)VirtualAlloc(nullptr,sizeof(U)*size_t(GRID),0x3000,4);tall=(U*)VirtualAlloc(nullptr,sizeof(U)*size_t(bands+1),0x3000,4);pool=(U*)VirtualAlloc(nullptr,4*size_t(room),0x3000,4);used=0;full=false;if(!plain||!tall||!pool)off=true;}
+static U& stateOf(U id){return id>>31?tall[id&0x7fffffffu]:plain[id];}
+// Only between ticks, with nobody asking.
+static void tidy(){
+ if(!full)return;const U end=mn(used,room);
+ for(U i=0;i+head<=end;){auto& c=*(Head*)(pool+i);if(!c.words)break;stateOf(c.id)=None;const U n=c.words;memset(pool+i,0,4*size_t(n));i+=n;}
+ used=0;full=false;
+}
+static const Head* sort(U id,U* state,const int* row,int n,int g){
+ U none=None;if(!__atomic_compare_exchange_n(state,&none,U(Busy),false,__ATOMIC_ACQ_REL,__ATOMIC_ACQUIRE))return nullptr;
+ if(n<least){__atomic_store_n(state,U(Few),__ATOMIC_RELEASE);return nullptr;}
+ const float x0=(g%AX-OFF)*12.f,z0=(g/AX-AZ/2)*12.f,more=reach+.01f;
+ auto span=[&](const Box& b,int* q){
+  auto patch=[](float v){const int k=fl(v*(1/wide));return k<0?0:k>=side?side-1:k;};
+  q[0]=patch(b.p.x-.5f*b.s.x-more-x0);q[1]=patch(b.p.x+.5f*b.s.x+more-x0);q[2]=patch(b.p.z-.5f*b.s.z-more-z0);q[3]=patch(b.p.z+.5f*b.s.z+more-z0);
+ };
+ U count[lists]={},all=0;for(int i=0;i<n;i++){int q[4];span(boxes[row[i]],q);for(int z=q[2];z<=q[3];z++)for(int x=q[0];x<=q[1];x++){++count[z*side+x];++all;}}
+ const U words=head+all,from=__atomic_fetch_add(&used,words,__ATOMIC_ACQ_REL);
+ // No room left: ask the long way until the next tidy.
+ if(from>room||words>room-from){__atomic_store_n(&full,true,__ATOMIC_RELAXED);__atomic_store_n(state,U(None),__ATOMIC_RELEASE);return nullptr;}
+ auto& c=*(Head*)(pool+from);c.id=id;c.words=words;U to[lists];c.start[0]=0;for(int k=0;k<lists;k++){to[k]=c.start[k];c.start[k+1]=c.start[k]+count[k];}
+ U* out=(U*)(&c+1);for(int i=0;i<n;i++){int q[4];span(boxes[row[i]],q);for(int z=q[2];z<=q[3];z++)for(int x=q[0];x<=q[1];x++)out[to[z*side+x]++]=U(row[i]);}
+ __atomic_store_n(state,from+First,__ATOMIC_RELEASE);return &c;
+}
+// Cuts a list of rows down to those near this spot, if it can.
+static inline void narrow(U id,int g,V p,const int*& row,int& n){
+ U* state=&stateOf(id);const U s=__atomic_load_n(state,__ATOMIC_ACQUIRE);if(s==Few||s==Busy)return;
+ if(s==None&&__atomic_load_n(&full,__ATOMIC_RELAXED))return;
+ const Head* c=s==None?sort(id,state,row,n,g):(const Head*)(pool+(s-First));if(!c)return;
+ const int x=fl((p.x-(g%AX-OFF)*12.f)*(1/wide)),z=fl((p.z-(g/AX-AZ/2)*12.f)*(1/wide)),k=(z<0?0:z>=side?side-1:z)*side+(x<0?0:x>=side?side-1:x);
+ row=(const int*)(c+1)+c->start[k];n=int(c->start[k+1]-c->start[k]);
+}
+}
 template<class F> void query(V p,V h,F fn){
  int x0=cell(p.x-h.x),z0=cellZ(p.z-h.z),x1=cell(p.x+h.x),z1=cellZ(p.z+h.z);
+ const bool small=mapMode&&Patches::pool&&!Patches::off&&h.x<=Patches::reach&&h.z<=Patches::reach;
  for(int z=z0;z<=z1;z++)for(int x=x0;x<=x1;x++){
   int g=z*AX+x;const Storeys::Square* tall=Storeys::n&&Storeys::of[g]?Storeys::square+Storeys::of[g]-1:nullptr;
   int band=0,last=0;if(tall){band=Storeys::band(*tall,p.y-h.y-.01f);last=Storeys::band(*tall,p.y+h.y+.01f);}
   const int from=band;
-  for(;band<=last;band++)for(int i=tall?Storeys::start[tall->first+band]:gridStart[g],end=tall?Storeys::start[tall->first+band+1]:gridStart[g+1];i<end;i++){
-   int r=(tall?Storeys::rows:gridRows)[i];if(removed[r])continue;
+  for(;band<=last;band++){
+   const int at=tall?tall->first+band:g;const int* row=tall?Storeys::rows+Storeys::start[at]:gridRows+gridStart[g];int n=(tall?Storeys::start[at+1]:gridStart[g+1])-(tall?Storeys::start[at]:gridStart[g]);
+   if(small&&n>=Patches::least)Patches::narrow(tall?U(at)|0x80000000u:U(g),g,p,row,n);
+   for(int i=0;i<n;i++){
+   const int r=row[i];if(removed[r])continue;
    const Box& b=boxes[r];if(band>from&&Storeys::band(*tall,b.p.y-.5f*b.s.y-Storeys::slack)<band)continue;
    const bool land=mapMode&&(b.flags&4096u);
    if(ab(b.p.y-p.y)>b.s.y*.5f+h.y+(land?.45f:0.f)||ab(b.p.x-p.x)>h.x+.5f*b.s.x||ab(b.p.z-p.z)>h.z+.5f*b.s.z)continue;
    if((x>x0&&cell(b.p.x-.5f*b.s.x)<x)||(z>z0&&cellZ(b.p.z-.5f*b.s.z)<z))continue;
    if(land&&!onLand(r,p,h))continue;
    fn(r);
+   }
   }
  }
 }
@@ -240,7 +287,7 @@ static void indexMap(double t){
  renderCount=at;renderRows=make<U>(renderCount);
  parallel(strips,1,fill);
  dealloc(first);dealloc(list);dealloc(filled);dealloc(near);dealloc(used);
- Storeys::build();Doors::reset();
+ Storeys::build();{int bands=0;for(int k=0;k<Storeys::n;k++)bands=mx(bands,Storeys::square[k].first+Storeys::square[k].bands+1);Patches::open(bands);}Doors::reset();
  logline("MAP rows=%d owners=%d grouped=%d memberships=%d ms=%.2f hash=%08x physical=%d",nbox,ownerCount,owned,links,1000*(now()-t),worldHash,renderCount);
 }
 constexpr int MAX_DRAW=2200000;

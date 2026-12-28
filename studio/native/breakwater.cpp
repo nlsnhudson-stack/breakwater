@@ -317,6 +317,7 @@ void play(){
 #include "news_checks.inc"
 #include "fault_checks.inc"
 #include "speed_checks.inc"
+#include "patch_checks.inc"
 extern "C" void mainCRTStartup(){
  initApp();double load=now();isTest=opt("--test")!=nullptr;
  StudioSurface::load();StudioShip::load();Jobs::init();screen();Quality::read();Quality::applySync();mapMode=ownGame();funCarMode=mapMode;loadCity();if(mapMode){Live::Marine::launch();Live::MapVehicles::open();Live::Arsenal::start();}Visibility06::prepare();Terrain::init();Phys::init();Actors::init();if(!Render::init())fail("renderer");if(mapMode){
@@ -400,6 +401,7 @@ extern "C" void mainCRTStartup(){
  else if(opt("--map-news"))BellQA::mapNews();
  else if(opt("--map-faults"))BellQA::mapFaults();
  else if(opt("--map-speed"))SpeedQA::run();
+ else if(opt("--map-patches"))PatchQA::run();
  else if(opt("--map-fault="))BellQA::mapFault();
  else if(opt("--map-riders"))ArsenalQA::riders();
  else if(opt("--map-hull"))ArsenalQA::hulls();
