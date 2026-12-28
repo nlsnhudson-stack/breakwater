@@ -15,6 +15,7 @@ void (*stainHook)(V)=nullptr;
 // Glass and turning blades, once everything solid is there.
 void (*sheerHook)(V)=nullptr;
 void (*damageHook)(Camera,int,int,int)=nullptr;
+void (*firstHook)(Camera,int,int,bool)=nullptr; // everything once, while loading (first_draw.inc)
 // Digest of the vehicles near a lamp, zero when there are none.
 U (*vehicleMotion)(V,float)=nullptr;
 namespace GPU {
@@ -3166,6 +3167,14 @@ static int sparks,tongues;static Burst plumes[CAP];
 
 static U dustProgram,dustTex,dustFbo;static int dustW,dustH;
 static V dustAt[16],dustShape[16];static int dustN;
+static void dustPicture(int width,int height){
+ const int w=(width+1)/2,h=(height+1)/2;
+ if(w!=dustW||h!=dustH){
+  if(!dustTex){GenTextures(1,&dustTex);GenFramebuffers(1,&dustFbo);}
+  ActiveTexture(T0);texture(dustTex,0x881a,w,h,0x2600);BindFramebuffer(FB,dustFbo);FramebufferTexture2D(FB,COLOR,TEX,dustTex,0);DrawBuffer(COLOR);if(!complete("dust"))fail("dust target");dustW=w;dustH=h;
+ }
+ BindFramebuffer(FB,dustFbo);Viewport(0,0,w,h);glClearColor(0,0,0,0);Clear(0x4000);
+}
 // Coarse per-eye culling on the CPU. The view-independent event ring is
 // retained for the other camera. Expired chips cost only two dust quads.
 static void renderBursts(Camera cam,float t,int width,int height){
@@ -3225,14 +3234,7 @@ static void renderBursts(Camera cam,float t,int width,int height){
  Enable(BLEND);BlendFunc(0x0302,0x0303);BindVertexArray(effectVao);
  BindBuffer(ARRAY,effectStream);
  const bool half=mapMode&&dustProgram&&clouds+smoke+flung>0;
- if(half){
-  const int w=(width+1)/2,h=(height+1)/2;
-  if(w!=dustW||h!=dustH){
-   if(!dustTex){GenTextures(1,&dustTex);GenFramebuffers(1,&dustFbo);}
-   ActiveTexture(T0);texture(dustTex,0x881a,w,h,0x2600);BindFramebuffer(FB,dustFbo);FramebufferTexture2D(FB,COLOR,TEX,dustTex,0);DrawBuffer(COLOR);if(!complete("dust"))fail("dust target");dustW=w;dustH=h;
-  }
-  BindFramebuffer(FB,dustFbo);Viewport(0,0,w,h);glClearColor(0,0,0,0);Clear(0x4000);BlendFunc(1,0x0303);
- }
+ if(half){dustPicture(width,height);BlendFunc(1,0x0303);}
  UseProgram(effectProgram);Uniform1f(20,half?2.f:1.f);
  if(clouds){
   BufferData(ARRAY,sizeof(Burst)*size_t(clouds),great,STREAM);
@@ -3462,6 +3464,7 @@ void frame(Camera cam,int width,int height,Draw*list,int count,Puff*events,int n
   if(coachHook)coachHook(true);
   if(aircraftHook)aircraftHook(true);
   if(crewHook&&!wide)crewHook(cam,viewLeft?1:0,true);
+  if(firstHook&&!wide)firstHook(cam,width,height,true);
  };
  Passes::end(Passes::LAMP);
  sunPass(wideFbo,WIDE_SHADOW,true);
@@ -3590,6 +3593,7 @@ void frame(Camera cam,int width,int height,Draw*list,int count,Puff*events,int n
   BufferData(ARRAY,sizeof(Burst),&warm,STREAM);
   DrawArraysInstanced(TRIS,0,300,1);Disable(BLEND);
  }
+ if(firstHook)firstHook(cam,width,height,false);
  if(sheerHook){Enable(BLEND);BlendFunc(0x0302,0x0303);sheerHook(cam.eye);Disable(BLEND);Disable(CULL);}
  renderBeams();
  renderBursts(cam,simTime,width,height);

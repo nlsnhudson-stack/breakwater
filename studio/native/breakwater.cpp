@@ -174,9 +174,10 @@ static void movers(V eye,bool guest){
  for(U i=0;i<World::air.jets&&i<4;i++)plane(4000+int(i),Flight::Airline::live.jets[i]);
  for(int k=0;k<2;k++)if(Flight::aboard(guest)!=(k?&Flight::second:&Flight::plane)||third06[guest])plane(4010+k,k?Flight::second:Flight::plane);
 }
+#include "first_draw.inc"
 void scene(Camera cam){
  Render::vehicleMotion=vehiclesNear;
- Render::crewHook=Models06::draw;Render::stainHook=Live::Stain::draw;Render::sheerHook=[](V eye){Figures::flush(eye,false,true);};Render::damageHook=Flight::Feed06::renderFeed;
+ Render::crewHook=Models06::draw;Render::stainHook=Live::Stain::draw;Render::sheerHook=[](V eye){Figures::flush(eye,false,true);};Render::damageHook=Flight::Feed06::renderFeed;Render::firstHook=FirstDraw::all;
  otherCull06=0;Flight::windCount06=0;
  StudioView::appendChanges();
  Render::viewLeft=0;
@@ -223,6 +224,12 @@ void render(Camera cam,bool showHud,float fps,float dt){
  #endif
  eventCount=0;
 }
+// A picture nobody sees, so that the first ones they do see come smoothly.
+static void firstPicture(){
+ if(!mapMode||W<=0||Ht<=0)return;const double t=now();
+ const Camera cam=getCamera();collect(cam);Terrain::draw();Details::draw();Actors::draw();carDraw();scene(cam);glFinish();eventCount=0;
+ logline("FIRST PICTURE ms=%.0f",1000*(now()-t));
+}
 #include "street_checks.inc"
 #include "check_tools.inc"
 #include "ship_tools.inc"
@@ -254,7 +261,7 @@ static void studioPlay(){
  Menu::open(Menu::NONE);tick();logline("STUDIO PLAY street=%d mode=%d ship=%d car=%d plane=%d",int(true),user.mode,ship,car,air);
 }
 void play(){
- studioPlay();ShowWindow(win,5);double last=now(),debt=0,sum=0;float fps=0;int n=0;
+ studioPlay();firstPicture();ShowWindow(win,5);double last=now(),debt=0,sum=0;float fps=0;int n=0;
  while(!quitFlag){
   pump();if(quitFlag)break;if(!W||!Ht){Sleep(50);last=now();continue;}
   double t=now(),delta=t-last;last=t;input(mn(float(delta),.08f));
