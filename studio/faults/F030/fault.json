@@ -1,0 +1,31 @@
+{
+ "id": "F030",
+ "number": 30,
+ "state": "open",
+ "seen": "2026-12-28 13:45",
+ "words": [
+  "Firefighter walks away leaving a casualty suspended across the back of a bench by the double-decker.",
+  "In native/rescue.inc Bear can finish on a timeout. It releases at one point ahead of the firefighter without checking room for the entire casualty or a handover to medics."
+ ],
+ "from": "2026-12-28_13-45-08",
+ "map": "British map 2711f66b",
+ "doing": "on foot",
+ "at": [
+  -47.88,
+  0.14,
+  5309.21
+ ],
+ "camera": [
+  -52.69,
+  1.91,
+  5305.33,
+  -37.72,
+  -3.59,
+  5317.41,
+  0.615
+ ],
+ "saved": true,
+ "maybe": [],
+ "by": "Codex",
+ "since": "2026-12-28"
+}

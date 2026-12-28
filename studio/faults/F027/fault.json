@@ -1,0 +1,31 @@
+{
+ "id": "F027",
+ "number": 27,
+ "state": "open",
+ "seen": "2026-12-28 13:39",
+ "words": [
+  "Shooting full-height shop glass leaves a smaller white house-style window inside the opening.",
+  "Compare with F028. The glass shader in native/renderer.inc chooses sash bars from the size of each drawn panel. Check how damaged glass retains the original pane edges."
+ ],
+ "from": "2026-12-28_13-39-06",
+ "map": "British map 2711f66b",
+ "doing": "on foot",
+ "at": [
+  30.22,
+  1.26,
+  5236.13
+ ],
+ "camera": [
+  28.78,
+  1.8,
+  5238.81,
+  38.06,
+  -1.69,
+  5221.44,
+  0.615
+ ],
+ "saved": true,
+ "maybe": [],
+ "by": "Codex",
+ "since": "2026-12-28"
+}

@@ -1,0 +1,31 @@
+{
+ "id": "F029",
+ "number": 29,
+ "state": "open",
+ "seen": "2026-12-28 13:44",
+ "words": [
+  "Firefighter holds the casualty by the legs with their head hanging below the arms.",
+  "Check cradle and the arm targets in native/rescue.inc against the fallen pose in native/crowd.inc. The body and the hands are positioned separately."
+ ],
+ "from": "2026-12-28_13-44-31",
+ "map": "British map 2711f66b",
+ "doing": "on foot",
+ "at": [
+  3,
+  0.01,
+  5246.16
+ ],
+ "camera": [
+  4.47,
+  1.79,
+  5251.12,
+  -0.92,
+  -4.71,
+  5232.99,
+  0.615
+ ],
+ "saved": true,
+ "maybe": [],
+ "by": "Codex",
+ "since": "2026-12-28"
+}

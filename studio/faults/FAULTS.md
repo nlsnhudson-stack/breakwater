@@ -4,9 +4,16 @@ Written by `node tools/faults.mjs`, run in `studio`. Do not edit it by hand.
 
 **Solved faults are finished.** Do not look into, rework or "improve" one unless the player reports it again. Read how a like one was solved before starting on a new one.
 
-## Open: 0
+## Open: 4
 
-None.
+- **F027** Shooting full-height shop glass leaves a smaller white house-style window inside the opening. *(Codex is on it since 2026-12-28)*
+  - Compare with F028. The glass shader in native/renderer.inc chooses sash bars from the size of each drawn panel. Check how damaged glass retains the original pane edges.
+- **F028** Broken shop glazing turns into smaller black framed panes along the bottom of the opening. *(Codex is on it since 2026-12-28)*
+  - Same frontage as F027, second angle. Check the cut edges at the top and bottom for new borders on surviving fragments.
+- **F029** Firefighter holds the casualty by the legs with their head hanging below the arms. *(Codex is on it since 2026-12-28)*
+  - Check cradle and the arm targets in native/rescue.inc against the fallen pose in native/crowd.inc. The body and the hands are positioned separately.
+- **F030** Firefighter walks away leaving a casualty suspended across the back of a bench by the double-decker. *(Codex is on it since 2026-12-28)*
+  - In native/rescue.inc Bear can finish on a timeout. It releases at one point ahead of the firefighter without checking room for the entire casualty or a handover to medics.
 
 ## Solved: 26
 

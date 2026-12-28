@@ -1,0 +1,31 @@
+{
+ "id": "F028",
+ "number": 28,
+ "state": "open",
+ "seen": "2026-12-28 13:39",
+ "words": [
+  "Broken shop glazing turns into smaller black framed panes along the bottom of the opening.",
+  "Same frontage as F027, second angle. Check the cut edges at the top and bottom for new borders on surviving fragments."
+ ],
+ "from": "2026-12-28_13-39-35",
+ "map": "British map 2711f66b",
+ "doing": "on foot",
+ "at": [
+  35.72,
+  0.19,
+  5230.21
+ ],
+ "camera": [
+  22.09,
+  1.9,
+  5233.53,
+  41.38,
+  -0.52,
+  5228.84,
+  0.615
+ ],
+ "saved": true,
+ "maybe": [],
+ "by": "Codex",
+ "since": "2026-12-28"
+}
