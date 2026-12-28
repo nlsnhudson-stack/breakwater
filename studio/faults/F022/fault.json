@@ -1,0 +1,38 @@
+{
+ "id": "F022",
+ "number": 22,
+ "state": "solved",
+ "seen": "2026-12-28 10:00",
+ "words": [
+  "Tower before destruction, 58 fps"
+ ],
+ "from": "2026-12-28_10-00-55",
+ "map": "British map 9c0f9085",
+ "doing": "on foot",
+ "at": [
+  645.28,
+  20.22,
+  5088.08
+ ],
+ "camera": [
+  639.06,
+  1.69,
+  5078.24,
+  644.75,
+  18.63,
+  5087.23,
+  0.615
+ ],
+ "saved": true,
+ "maybe": [],
+ "solved": [
+  {
+   "on": "2026-12-28",
+   "by": "Codex",
+   "cause": "Separated aircraft parts left a large empty collision region over ships, triggering needless panel tests each tick. Buried rubble placeholders and hidden pile faces also cost drawing time.",
+   "fix": "native/flight_traffic_impacts.inc narrows bounds per sample. native/physics.inc, heap_pieces.inc, physics_contact.inc and batch06.inc skip buried drawing slots. native/renderer.inc includes dense heaps in the depth pass. Added replay timing in native/fault_checks.inc.",
+   "check": "F022 recorded the intact tower at 58 fps. Checked its view as the reference for the F023 and F024 collapse replays. Both matched the saved state and ran at 39.5 and 30.1 fps.",
+   "commit": "731eeed"
+  }
+ ]
+}

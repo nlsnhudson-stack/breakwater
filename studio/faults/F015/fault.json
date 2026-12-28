@@ -1,0 +1,38 @@
+{
+ "id": "F015",
+ "number": 15,
+ "state": "solved",
+ "seen": "2026-12-28 09:57",
+ "words": [
+  "Poster on the Metro entrance flickers"
+ ],
+ "from": "2026-12-28_09-57-30",
+ "map": "British map 9c0f9085",
+ "doing": "on foot",
+ "at": [
+  790.09,
+  0.72,
+  4966.45
+ ],
+ "camera": [
+  786.54,
+  1.8,
+  4962.88,
+  800.32,
+  -2.4,
+  4976.74,
+  0.615
+ ],
+ "saved": true,
+ "maybe": [],
+ "solved": [
+  {
+   "on": "2026-12-28",
+   "by": "Codex",
+   "cause": "The newsstand side posters faced into the kiosk. Their backing and the wall shared a face.",
+   "fix": "citythings.mjs turns both side boards outward so the poster and lettering stand clear of the steel. Added tests/newsstand.test.mjs.",
+   "check": "Replayed both Metro views and checked the regenerated stand from both saved cameras in a separate map preview. Both sides and 15 seeds passed the geometry test.",
+   "commit": "731eeed"
+  }
+ ]
+}

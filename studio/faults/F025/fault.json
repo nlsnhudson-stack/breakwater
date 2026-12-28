@@ -1,0 +1,38 @@
+{
+ "id": "F025",
+ "number": 25,
+ "state": "solved",
+ "seen": "2026-12-28 10:04",
+ "words": [
+  "19 fps driving by the rubble even after it settles"
+ ],
+ "from": "2026-12-28_10-04-15",
+ "map": "British map 9c0f9085",
+ "doing": "in a vehicle",
+ "at": [
+  636.09,
+  0.19,
+  5094.65
+ ],
+ "camera": [
+  657.54,
+  4.01,
+  5096.48,
+  637.92,
+  0.52,
+  5094.8,
+  0.57
+ ],
+ "saved": true,
+ "maybe": [],
+ "solved": [
+  {
+   "on": "2026-12-28",
+   "by": "Codex",
+   "cause": "Separated aircraft parts left a large empty collision region over ships, triggering needless panel tests each tick. Buried rubble placeholders and hidden pile faces also cost drawing time.",
+   "fix": "native/flight_traffic_impacts.inc narrows bounds per sample. native/physics.inc, heap_pieces.inc, physics_contact.inc and batch06.inc skip buried drawing slots. native/renderer.inc includes dense heaps in the depth pass. Added replay timing in native/fault_checks.inc.",
+   "check": "F025 and F026 matched their saves with 430660 pieces and 13 moving. Three-second 3840x2054 --pace runs reached 84.2 and 70.1 fps respectively, up from 23.7 in the old F026 replay.",
+   "commit": "731eeed"
+  }
+ ]
+}

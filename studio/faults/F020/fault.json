@@ -1,0 +1,38 @@
+{
+ "id": "F020",
+ "number": 20,
+ "state": "solved",
+ "seen": "2026-12-28 09:59",
+ "words": [
+  "Light under balconies flickers and switches on and off with distance"
+ ],
+ "from": "2026-12-28_09-59-00",
+ "map": "British map 9c0f9085",
+ "doing": "on foot",
+ "at": [
+  745.05,
+  1.84,
+  5007.97
+ ],
+ "camera": [
+  741.06,
+  1.85,
+  4990.33,
+  745.47,
+  1.84,
+  5009.84,
+  0.615
+ ],
+ "saved": true,
+ "maybe": [],
+ "solved": [
+  {
+   "on": "2026-12-28",
+   "by": "Codex",
+   "cause": "Nearby lights behind the player filled the lighting budget until a few steps forward abruptly displaced them.",
+   "fix": "native/renderer.inc ranks fittings by distance and view and eases out the last ones. native/lamp_shadow.inc also fades shadow handovers. Added --bulb in native/fault_checks.inc.",
+   "check": "Replayed the balcony views at 18.1 and 15.5 m. The row stays on. F020 --bulb=745.674,5.768,5007.773 stayed lit over 61 positions in 3 m, minimum 0.3423 and largest change 0.0011.",
+   "commit": "731eeed"
+  }
+ ]
+}

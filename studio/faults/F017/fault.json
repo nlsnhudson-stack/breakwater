@@ -1,0 +1,38 @@
+{
+ "id": "F017",
+ "number": 17,
+ "state": "solved",
+ "seen": "2026-12-28 09:57",
+ "words": [
+  "Objects flicker, including the underside of balconies"
+ ],
+ "from": "2026-12-28_09-57-43",
+ "map": "British map 9c0f9085",
+ "doing": "on foot",
+ "at": [
+  808.35,
+  8.79,
+  5002.01
+ ],
+ "camera": [
+  796.56,
+  1.69,
+  4983.99,
+  806.96,
+  7.95,
+  4999.88,
+  0.615
+ ],
+ "saved": true,
+ "maybe": [],
+ "solved": [
+  {
+   "on": "2026-12-28",
+   "by": "Codex",
+   "cause": "The projecting bay had two different finishes at the same depth underneath. The deck also met the floor at a shared underside.",
+   "fix": "facades.mjs drops the bay trim, cap and deck soffit 8 mm while retaining the top elevations. Added tests/facades.test.mjs.",
+   "check": "Checked the old bay blocks at 6.38 m and the regenerated bay from the F017 camera. All 23 Bell Street, facade and newsstand tests passed.",
+   "commit": "731eeed"
+  }
+ ]
+}

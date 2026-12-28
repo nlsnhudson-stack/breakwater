@@ -8,7 +8,79 @@ Written by `node tools/faults.mjs`, run in `studio`. Do not edit it by hand.
 
 None.
 
-## Solved: 14
+## Solved: 26
+
+### F026 Player vehicles drive into the giant rubble pile instead of climbing it
+- Cause: The player van drove into the giant pile. Tyres tested individual fragments but missed the continuous mound that people walk on.
+- Fix: native/street_suspension.inc samples deep rubble under the tyres. native/street_ride.inc follows its slopes and clears the crest. native/motoring.inc limits climb speed and keeps traction. Added --climb to native/fault_checks.inc. No NPC driving changes.
+- Checked with: F026 --climb from the saved post van, 300 ticks under throttle. Gained 16.08 m, largest step 0.12 m. Checked two side views and ran cars, handling and odds --quick.
+- 2026-12-28, Codex, commit 731eeed
+
+### F025 19 fps driving by the rubble even after it settles
+- Cause: Separated aircraft parts left a large empty collision region over ships, triggering needless panel tests each tick. Buried rubble placeholders and hidden pile faces also cost drawing time.
+- Fix: native/flight_traffic_impacts.inc narrows bounds per sample. native/physics.inc, heap_pieces.inc, physics_contact.inc and batch06.inc skip buried drawing slots. native/renderer.inc includes dense heaps in the depth pass. Added replay timing in native/fault_checks.inc.
+- Checked with: F025 and F026 matched their saves with 430660 pieces and 13 moving. Three-second 3840x2054 --pace runs reached 84.2 and 70.1 fps respectively, up from 23.7 in the old F026 replay.
+- 2026-12-28, Codex, commit 731eeed
+
+### F024 Tower collapse drops to 17-19 fps
+- Cause: Separated aircraft parts left a large empty collision region over ships, triggering needless panel tests each tick. Buried rubble placeholders and hidden pile faces also cost drawing time.
+- Fix: native/flight_traffic_impacts.inc narrows bounds per sample. native/physics.inc, heap_pieces.inc, physics_contact.inc and batch06.inc skip buried drawing slots. native/renderer.inc includes dense heaps in the depth pass. Added replay timing in native/fault_checks.inc.
+- Checked with: F024 at 3840x2054, 360390 pieces and 29615 moving. Matching replay, three seconds of --pace averaged 30.1 fps. Player recorded 17 fps. The active collapse is still costly.
+- 2026-12-28, Codex, commit 731eeed
+
+### F023 Tower collapse drops to 17-19 fps
+- Cause: Separated aircraft parts left a large empty collision region over ships, triggering needless panel tests each tick. Buried rubble placeholders and hidden pile faces also cost drawing time.
+- Fix: native/flight_traffic_impacts.inc narrows bounds per sample. native/physics.inc, heap_pieces.inc, physics_contact.inc and batch06.inc skip buried drawing slots. native/renderer.inc includes dense heaps in the depth pass. Added replay timing in native/fault_checks.inc.
+- Checked with: F023 at 3840x2054, 244043 pieces and 22067 moving. Matching replay, three seconds of --pace with simulation and rendering rose from 19.8 to 39.5 fps.
+- 2026-12-28, Codex, commit 731eeed
+
+### F022 Tower before destruction, 58 fps
+- Cause: Separated aircraft parts left a large empty collision region over ships, triggering needless panel tests each tick. Buried rubble placeholders and hidden pile faces also cost drawing time.
+- Fix: native/flight_traffic_impacts.inc narrows bounds per sample. native/physics.inc, heap_pieces.inc, physics_contact.inc and batch06.inc skip buried drawing slots. native/renderer.inc includes dense heaps in the depth pass. Added replay timing in native/fault_checks.inc.
+- Checked with: F022 recorded the intact tower at 58 fps. Checked its view as the reference for the F023 and F024 collapse replays. Both matched the saved state and ran at 39.5 and 30.1 fps.
+- 2026-12-28, Codex, commit 731eeed
+
+### F021 Light under balconies flickers and switches on and off with distance
+- Cause: Nearby lights behind the player filled the lighting budget until a few steps forward abruptly displaced them.
+- Fix: native/renderer.inc ranks fittings by distance and view and eases out the last ones. native/lamp_shadow.inc also fades shadow handovers. Added --bulb in native/fault_checks.inc.
+- Checked with: Replayed the balcony views at 18.1 and 15.5 m. The row stays on. F020 --bulb=745.674,5.768,5007.773 stayed lit over 61 positions in 3 m, minimum 0.3423 and largest change 0.0011.
+- 2026-12-28, Codex, commit 731eeed
+
+### F020 Light under balconies flickers and switches on and off with distance
+- Cause: Nearby lights behind the player filled the lighting budget until a few steps forward abruptly displaced them.
+- Fix: native/renderer.inc ranks fittings by distance and view and eases out the last ones. native/lamp_shadow.inc also fades shadow handovers. Added --bulb in native/fault_checks.inc.
+- Checked with: Replayed the balcony views at 18.1 and 15.5 m. The row stays on. F020 --bulb=745.674,5.768,5007.773 stayed lit over 61 positions in 3 m, minimum 0.3423 and largest change 0.0011.
+- 2026-12-28, Codex, commit 731eeed
+
+### F019 Objects flicker, including the underside of balconies
+- Cause: The exposed ceiling downlight lost its lighting slot to fittings away from the line of sight. It reached zero on both approaches.
+- Fix: native/renderer.inc smoothly prioritises the view direction and fades weaker lamps. native/lamp_shadow.inc eases shadow changes. native/fault_checks.inc tracks a fitting as the camera advances.
+- Checked with: Replayed the damaged rooms and checked the lit underside in both views. With --bulb=750.260,6.179,4975.601 over 61 positions each, minimum rose from zero to 0.0192 and 0.0128, largest step 0.0045.
+- 2026-12-28, Codex, commit 731eeed
+
+### F018 Objects flicker, including the underside of balconies
+- Cause: The exposed ceiling downlight lost its lighting slot to fittings away from the line of sight. It reached zero on both approaches.
+- Fix: native/renderer.inc smoothly prioritises the view direction and fades weaker lamps. native/lamp_shadow.inc eases shadow changes. native/fault_checks.inc tracks a fitting as the camera advances.
+- Checked with: Replayed the damaged rooms and checked the lit underside in both views. With --bulb=750.260,6.179,4975.601 over 61 positions each, minimum rose from zero to 0.0192 and 0.0128, largest step 0.0045.
+- 2026-12-28, Codex, commit 731eeed
+
+### F017 Objects flicker, including the underside of balconies
+- Cause: The projecting bay had two different finishes at the same depth underneath. The deck also met the floor at a shared underside.
+- Fix: facades.mjs drops the bay trim, cap and deck soffit 8 mm while retaining the top elevations. Added tests/facades.test.mjs.
+- Checked with: Checked the old bay blocks at 6.38 m and the regenerated bay from the F017 camera. All 23 Bell Street, facade and newsstand tests passed.
+- 2026-12-28, Codex, commit 731eeed
+
+### F016 Poster on the Metro entrance flickers
+- Cause: The newsstand side posters faced into the kiosk. Their backing and the wall shared a face.
+- Fix: citythings.mjs turns both side boards outward so the poster and lettering stand clear of the steel. Added tests/newsstand.test.mjs.
+- Checked with: Replayed both Metro views and checked the regenerated stand from both saved cameras in a separate map preview. Both sides and 15 seeds passed the geometry test.
+- 2026-12-28, Codex, commit 731eeed
+
+### F015 Poster on the Metro entrance flickers
+- Cause: The newsstand side posters faced into the kiosk. Their backing and the wall shared a face.
+- Fix: citythings.mjs turns both side boards outward so the poster and lettering stand clear of the steel. Added tests/newsstand.test.mjs.
+- Checked with: Replayed both Metro views and checked the regenerated stand from both saved cameras in a separate map preview. Both sides and 15 seeds passed the geometry test.
+- 2026-12-28, Codex, commit 731eeed
 
 ### F014 Panicking NPCs flail their arms while running
 - Cause: The running gesture moved both hands overhead using independent timers.

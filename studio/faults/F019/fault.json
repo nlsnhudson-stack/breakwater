@@ -1,0 +1,38 @@
+{
+ "id": "F019",
+ "number": 19,
+ "state": "solved",
+ "seen": "2026-12-28 09:58",
+ "words": [
+  "Objects flicker, including the underside of balconies"
+ ],
+ "from": "2026-12-28_09-58-51",
+ "map": "British map 9c0f9085",
+ "doing": "on foot",
+ "at": [
+  753.43,
+  6.19,
+  4976.93
+ ],
+ "camera": [
+  737.4,
+  1.86,
+  4983.1,
+  755.5,
+  6.74,
+  4976.13,
+  0.615
+ ],
+ "saved": true,
+ "maybe": [],
+ "solved": [
+  {
+   "on": "2026-12-28",
+   "by": "Codex",
+   "cause": "The exposed ceiling downlight lost its lighting slot to fittings away from the line of sight. It reached zero on both approaches.",
+   "fix": "native/renderer.inc smoothly prioritises the view direction and fades weaker lamps. native/lamp_shadow.inc eases shadow changes. native/fault_checks.inc tracks a fitting as the camera advances.",
+   "check": "Replayed the damaged rooms and checked the lit underside in both views. With --bulb=750.260,6.179,4975.601 over 61 positions each, minimum rose from zero to 0.0192 and 0.0128, largest step 0.0045.",
+   "commit": "731eeed"
+  }
+ ]
+}

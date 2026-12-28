@@ -1,0 +1,41 @@
+{
+ "id": "F026",
+ "number": 26,
+ "state": "solved",
+ "seen": "2026-12-28 10:04",
+ "words": [
+  "Player vehicles drive into the giant rubble pile instead of climbing it",
+  "19 fps driving by the rubble even after it settles",
+  "Cars drive into a giant rubble pile. This is the fault reported here.",
+  "Player vehicles should climb the rubble surface the way people can. NPC traffic is outside this report."
+ ],
+ "from": "2026-12-28_10-04-31",
+ "map": "British map 9c0f9085",
+ "doing": "in a vehicle",
+ "at": [
+  639.62,
+  2.28,
+  5082.29
+ ],
+ "camera": [
+  632.51,
+  3.88,
+  5082.01,
+  652.01,
+  -0.5,
+  5082.78,
+  0.57
+ ],
+ "saved": true,
+ "maybe": [],
+ "solved": [
+  {
+   "on": "2026-12-28",
+   "by": "Codex",
+   "cause": "The player van drove into the giant pile. Tyres tested individual fragments but missed the continuous mound that people walk on.",
+   "fix": "native/street_suspension.inc samples deep rubble under the tyres. native/street_ride.inc follows its slopes and clears the crest. native/motoring.inc limits climb speed and keeps traction. Added --climb to native/fault_checks.inc. No NPC driving changes.",
+   "check": "F026 --climb from the saved post van, 300 ticks under throttle. Gained 16.08 m, largest step 0.12 m. Checked two side views and ran cars, handling and odds --quick.",
+   "commit": "731eeed"
+  }
+ ]
+}

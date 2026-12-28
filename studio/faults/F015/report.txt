@@ -1,0 +1,154 @@
+time: 2026-12-28 09:57:30
+map: British map 9c0f9085
+asked by: player 1
+player 1: on foot at 786.54 1.80 4962.88, yaw 2.359 pitch -0.212, speed 0.0, tool 2, standing on something
+camera: 786.54 1.80 4962.88  800.32 -2.40 4976.74  0.615
+looking at: 790.09 0.72 4966.45, 5.2 m away, row 55826914, building 376771
+state: tick 2731, page 0, 61 fps, 3840x2054, 1472 edits, 80774 loose pieces, 2498 moving
+plane 0: Airbus A320 at 749.8 2.3 4965.4, 37 m away, crashed, going 0.0 m/s, 6 holes, turned 0.61 0.00 -0.25
+
+Last things done to the world (tick, kind, mode, place, strength):
+ 2317 kind 0 mode 0 at 642.5 120.3 5111.2 strength 2.24
+ 2317 kind -16 mode 16773183 at 642.0 120.3 5111.9 strength 2.11
+ 2357 kind 0 mode 0 at 642.5 120.3 5111.2 strength 2.24
+ 2357 kind -16 mode 16773183 at 642.0 120.3 5111.9 strength 2.11
+ 2517 kind 0 mode 0 at 642.5 120.3 5111.2 strength 2.24
+ 2636 kind -16 mode 16777215 at 639.6 120.6 5114.6 strength 1.63
+ 2637 kind 0 mode 0 at 642.5 120.3 5111.2 strength 2.24
+ 2637 kind 0 mode 0 at 641.5 120.2 5112.6 strength 2.24
+ 2696 kind -16 mode 16777215 at 639.6 120.6 5114.6 strength 1.63
+ 2697 kind 0 mode 0 at 642.5 120.3 5111.2 strength 2.24
+ 2697 kind 0 mode 0 at 641.5 120.2 5112.6 strength 2.24
+ 2697 kind -16 mode 16773183 at 642.0 120.3 5111.9 strength 2.11
+
+Build:
+commit cc7346d, engine made 2026-12-28 02:39 UTC
+
+End of the log:
+| AMD Radeon RX 9070 XT | 4.6.0 Compatibility Profile Context 26.11.1.261109 | 1920 x 1080 | test 0
+WORLD rooms ms=83.2
+WORLD backings=26886 ms=252.0
+WORLD name=British map rows=55837675 buildings=328023 different=108785 lanes=3841 file=925779620
+MAP storeys: 12900 busy squares, 111937 bands, 70191568 entries, 12853786 left plain, 143 ms
+MAP rows=55837739 owners=289411 grouped=53353164 memberships=62663045 ms=1469.15 hash=9c0f9085 physical=55370554
+SHIP DESIGN 0 Sandhaven Trader pieces=53133 rooms=93 doors=98 cabins=6 length=144
+SHIP DESIGN 1 Albion Star pieces=86933 rooms=196 doors=321 cabins=0 length=156
+SHIP DESIGN 2 Ocean Pride pieces=4990 rooms=4 doors=5 cabins=0 length=26
+SHIP DESIGN 3 Margaret Ann pieces=5032 rooms=4 doors=5 cabins=0 length=26
+SHIP DESIGN 4 Kittiwake pieces=878 rooms=2 doors=1 cabins=0 length=9
+SHIP DESIGN 5 Sea Holly pieces=842 rooms=2 doors=1 cabins=0 length=9
+SHIP DESIGN 6 River Swift pieces=3568 rooms=2 doors=5 cabins=2 length=30
+MAP CAR model=64 base=10 name=Train cab car mass=24.00 power=5.4 top=34 wheels=0.44/0.44 at 7.22/-7.22
+MAP CAR model=65 base=10 name=Train coach mass=24.00 power=5.4 top=34 wheels=0.44/0.44 at 7.22/-7.22
+MAP CAR model=66 base=10 name=Underground cab car mass=18.00 power=7.1 top=34 wheels=0.34/0.34 at 6.62/-6.62
+MAP CAR model=67 base=10 name=Underground car mass=18.00 power=7.1 top=34 wheels=0.34/0.34 at 6.62/-6.62
+MAP CAR model=68 base=10 name=Metro cab car mass=18.00 power=7.1 top=34 wheels=0.35/0.35 at 6.92/-6.92
+MAP CAR model=69 base=10 name=Metro car mass=18.00 power=7.1 top=34 wheels=0.35/0.35 at 6.92/-6.92
+WORLD places to park=12780
+VIS06 far blocks=5550 rows=5620165 ms=52
+VIS06 prepare regions=1406 pages=87024 rows=55370554 permanent=1239085 ms=145.04
+RIVER REFIT boats=66 panels=27118
+ACTORS vehicles=220
+ROOFS cell_cm=234 ms=369
+GL HDR / reverse Z / snapped cascades 4096 + 4096 / contact shading / reflected impact light
+FIGURES vertices=288918 triangles=665744
+MOVES 14 movements, 109 key poses
+TYPE atlas 2048x613
+COACH 8 reference models with instanced LODs
+STREET_COACH mesh=10 parts=f0ffff triangles=4176
+STREET_COACH mesh=12 parts=ffffff triangles=9028
+STREET_COACH mesh=17 parts=f0ffff triangles=5088
+STREET_COACH mesh=11 parts=f0ffff triangles=3156
+STREET_COACH mesh=9 parts=f0ffff triangles=3072
+STREET_COACH mesh=13 parts=f0cbff triangles=6456
+STREET_COACH mesh=14 parts=f0cfff triangles=3196
+STREET_COACH mesh=15 parts=f0cfff triangles=3620
+MAP VEHICLE design=0 parts=5270
+STREET_COACH mesh=18 parts=f0ffff triangles=36314
+MAP VEHICLE design=1 parts=5771
+STREET_COACH mesh=19 parts=f0ffff triangles=39236
+MAP VEHICLE design=2 parts=5964
+STREET_COACH mesh=20 parts=f0ffff triangles=40788
+MAP VEHICLE design=3 parts=6751
+STREET_COACH mesh=21 parts=f0ffff triangles=42728
+MAP VEHICLE design=4 parts=6984
+STREET_COACH mesh=22 parts=f0ffff triangles=44086
+MAP VEHICLE design=5 parts=4705
+STREET_COACH mesh=23 parts=f0cbff triangles=33466
+MAP VEHICLE design=6 parts=4583
+STREET_COACH mesh=24 parts=f0fbff triangles=33728
+MAP VEHICLE design=7 parts=6108
+STREET_COACH mesh=25 parts=f0ffff triangles=40130
+MAP VEHICLE design=8 parts=5126
+STREET_COACH mesh=26 parts=f3ffff triangles=34248
+MAP VEHICLE design=9 parts=4340
+STREET_COACH mesh=27 parts=f0ffff triangles=29390
+MAP VEHICLE design=10 parts=4704
+STREET_COACH mesh=28 parts=f0ffff triangles=32014
+MAP VEHICLE design=11 parts=6204
+STREET_COACH mesh=29 parts=f0ffff triangles=41498
+MAP VEHICLE design=12 parts=4857
+STREET_COACH mesh=30 parts=f0cbff triangles=35898
+MAP VEHICLE design=13 parts=4751
+STREET_COACH mesh=31 parts=f0cbff triangles=34098
+MAP VEHICLE design=14 parts=5889
+STREET_COACH mesh=32 parts=f0cfff triangles=36414
+MAP VEHICLE design=15 parts=6618
+STREET_COACH mesh=33 parts=f0cfff triangles=40708
+MAP VEHICLE design=16 parts=5313
+STREET_COACH mesh=34 parts=f0ffff triangles=34400
+MAP VEHICLE design=17 parts=4309
+STREET_COACH mesh=35 parts=f00bff triangles=28526
+MAP VEHICLE design=18 parts=5274
+STREET_COACH mesh=36 parts=f0ffff triangles=31766
+MAP VEHICLE design=19 parts=4803
+STREET_COACH mesh=37 parts=f0cbff triangles=35310
+MAP VEHICLE design=20 parts=1575
+STREET_COACH mesh=38 parts=f0cfff triangles=11682
+MAP VEHICLE design=21 parts=3871
+STREET_COACH mesh=39 parts=f0feff triangles=22250
+MAP VEHICLE design=22 parts=4748
+STREET_COACH mesh=40 parts=f0ffff triangles=34452
+MAP VEHICLE design=23 parts=4933
+STREET_COACH mesh=41 parts=f0dbff triangles=36638
+MAP VEHICLE design=24 parts=4744
+STREET_COACH mesh=42 parts=f0cbff triangles=34636
+MAP VEHICLE design=25 parts=329
+STREET_COACH mesh=43 parts=500bff triangles=3900
+MAP VEHICLE design=26 parts=284
+STREET_COACH mesh=44 parts=5003cb triangles=3388
+MAP VEHICLE design=27 parts=241
+STREET_COACH mesh=45 parts=5003ff triangles=2884
+MAP VEHICLE design=64 parts=2807
+STREET_COACH mesh=82 parts=f03fff triangles=31886
+MAP VEHICLE design=65 parts=2375
+STREET_COACH mesh=83 parts=f03dff triangles=27976
+MAP VEHICLE design=66 parts=3003
+STREET_COACH mesh=84 parts=f03fff triangles=34224
+MAP VEHICLE design=67 parts=2489
+STREET_COACH mesh=85 parts=f03dff triangles=29140
+MAP VEHICLE design=68 parts=2660
+STREET_COACH mesh=86 parts=f03fff triangles=30432
+MAP VEHICLE design=69 parts=2251
+STREET_COACH mesh=87 parts=f03dff triangles=26280
+DISTANT vehicles=34 triangles=721 and 132 each, 11 ms
+AIRFIT model=1 mesh=0 cabin=0 edge=0.75..2.77
+AIRFIT model=2 mesh=0 cabin=0 edge=-2.63..0.30
+AIRFIT model=5 mesh=0 cabin=0 edge=-0.43..3.16
+AIRFIT model=6 mesh=0 cabin=0 edge=2.17..14.57
+AIRFIT model=7 mesh=0 cabin=0 edge=-5.26..1.87
+FLEET models=8 triangles=891700
+AUDIO BANK clips=221 packed=6787072 decoded=26603588
+READY load_ms 3740.43
+FUN CARS on=1 as chosen
+CROWD places=140449 of 328427
+SIGHT mapped 6 of 6
+FIRST PICTURE ms=608
+Audio: WinMM stereo 48 kHz, 52 voices, 5 x 480 frames
+WEAPON MESH triangles=58131
+EMERGENCY no road near 629 125 -250
+EMERGENCY no road near 639 209 -266
+EMERGENCY call at 598 -395 lanes=867/866
+TAPE call 1: 23 round, 6 on posts, 14 tied to things, 27 lengths
+
+saved game: yes

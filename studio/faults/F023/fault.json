@@ -1,0 +1,38 @@
+{
+ "id": "F023",
+ "number": 23,
+ "state": "solved",
+ "seen": "2026-12-28 10:01",
+ "words": [
+  "Tower collapse drops to 17-19 fps"
+ ],
+ "from": "2026-12-28_10-01-15",
+ "map": "British map 9c0f9085",
+ "doing": "on foot",
+ "at": [
+  656.33,
+  99.6,
+  5095.17
+ ],
+ "camera": [
+  614.36,
+  2.14,
+  5072.83,
+  622.1,
+  20.12,
+  5076.95,
+  0.615
+ ],
+ "saved": true,
+ "maybe": [],
+ "solved": [
+  {
+   "on": "2026-12-28",
+   "by": "Codex",
+   "cause": "Separated aircraft parts left a large empty collision region over ships, triggering needless panel tests each tick. Buried rubble placeholders and hidden pile faces also cost drawing time.",
+   "fix": "native/flight_traffic_impacts.inc narrows bounds per sample. native/physics.inc, heap_pieces.inc, physics_contact.inc and batch06.inc skip buried drawing slots. native/renderer.inc includes dense heaps in the depth pass. Added replay timing in native/fault_checks.inc.",
+   "check": "F023 at 3840x2054, 244043 pieces and 22067 moving. Matching replay, three seconds of --pace with simulation and rendering rose from 19.8 to 39.5 fps.",
+   "commit": "731eeed"
+  }
+ ]
+}
