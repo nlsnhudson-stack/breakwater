@@ -1,18 +1,38 @@
 // Near-field decisions are staggered across the crowd. The route finder still
 // handles longer detours. Keep reservations by identity, never by array index.
-static bool unsafeAt(V p,float eta){
+// Shared by all route probes, including parallel walkers. Refresh on the
+// main thread before handing out work. Each walker keeps its own arrival time.
+namespace RouteRisks {
+struct Fire {V p,extent;};
+struct Car {V p,dir;float speed;bool burning,moving;};
+static Fire fires[Fire06::MAX_CELLS];static Car cars[Actors::nCars];static int flames,traffic;static bool shared;
+static void collect(){
+ flames=traffic=0;
  for(int i=0;i<Fire06::nCells;i++){
-  int row=Fire06::cells[i].row;if(row<0||row>=nbox)continue;
-  auto& b=boxes[row];V e=p-b.p;
-  if(ab(e.y)<3+b.s.y*.5f&&ab(e.x)<2+b.s.x*.5f&&ab(e.z)<2+b.s.z*.5f)return true;
+  const int row=Fire06::cells[i].row;if(row<0||row>=nbox)continue;
+  const auto& b=boxes[row];fires[flames++]={b.p,{2+b.s.x*.5f,3+b.s.y*.5f,2+b.s.z*.5f}};
+ }
+ for(int i=Actors::nRoad;i<Actors::endCars();i++){
+  const auto& a=Actors::states[i];if(a.hidden)continue;
+  const bool burning=Actors::dents[i].fire>0,moving=a.committed&&a.speed>=2;
+  if(burning||moving)cars[traffic++]={a.p,a.dir*float(a.sign),a.speed,burning,moving};
+ }
+}
+}
+static bool unsafeAt(V p,float eta){
+ namespace R=RouteRisks;
+ // Direct probes outside the crowd update must see the live world.
+ if(!R::shared)R::collect();
+ for(int i=0;i<R::flames;i++){
+  const auto& f=R::fires[i];const V e=p-f.p;
+  if(ab(e.y)<f.extent.y&&ab(e.x)<f.extent.x&&ab(e.z)<f.extent.z)return true;
  }
  V wreck;if(News::burning(p,4,wreck))return true;
- for(int j=0;j<Actors::streetCars;j++){
-  const int i=Actors::nRoad+j;const auto& a=Actors::states[i];
-  if(a.hidden||ab(a.p.y-p.y)>3)continue;
-  if(Actors::dents[i].fire>0&&flat2(p-a.p)<25)return true;
-  if(!a.committed||a.speed<2)continue;
-  V d=p-a.p,v=a.dir*float(a.sign);float x=dot(d,v);
+ for(int i=0;i<R::traffic;i++){
+  const auto& a=R::cars[i];if(ab(a.p.y-p.y)>3)continue;
+  const V d=p-a.p;if(a.burning&&flat2(d)<25)return true;
+  if(!a.moving)continue;
+  const float x=dot(d,a.dir);
   if(ab(x-a.speed*eta)<3+.3f*a.speed&&flat2(d)-x*x<2.4f*2.4f)return true;
  }
  return user.mode==2&&ab(user.v)>2&&flat2(user.eye-p)<7*7;
