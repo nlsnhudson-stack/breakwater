@@ -11,7 +11,7 @@ static void streetRide(float dt,V prior){
   V arm=f*(i<2?t.front:-t.rear)+r*(i&1?t.track:-t.track);
   a.foot[i]=p+arm;a.height[i]=-1000;h=Phys::most(h,Phys::mag(arm));
  }
- surface(a,t,p,f,r,h,row);
+ const bool heap=surface(a,t,p,f,r,h,row);
  int contacts=0;float sum=0,support[4],top=-1000;
  float travel=clamp(Coach::Street::plan(t.mesh).radius*.65f,.202f,.285f);
  for(int i=0;i<4;i++){
@@ -24,7 +24,19 @@ static void streetRide(float dt,V prior){
  }
  float change=sum*.25f,ground=p.y;
  const Ride::Feel feel=mapMode?Ride::feel(t):Ride::Feel{};
- if(mapMode)ground=Ride::step(dt,p.y,a.height,support,travel,contacts,a,state.pitch);
+ float grade=0,crossSlope=0;
+ if(heap&&user.grounded&&contacts){
+  // Fit the bank through both axles. Do not balance the whole car on
+  // its highest tyre. Let the belly bridge hollows and clear the crest.
+  float y[4];for(int i=0;i<4;i++)y[i]=mx(a.height[i],p.y-3.f);
+  grade=clamp(.5f*(y[0]+y[1]-y[2]-y[3])/(t.front+t.rear),-.52f,.52f);
+  crossSlope=clamp(.25f*(y[1]+y[3]-y[0]-y[2])/t.track,-.30f,.30f);
+  float floor=p.y-3.f,mid;
+  for(int i=0;i<4;i++)floor=mx(floor,y[i]-grade*(i<2?t.front:-t.rear)-crossSlope*(i&1?t.track:-t.track)-travel*.7f);
+  if(bankHeight(p,climbHeight(t),mid))floor=mx(floor,mid);
+  ground=p.y+clamp(floor-p.y,-dt*6.2f,dt*7.f);
+  Ride::impact=Ride::climb=user.vy=0;
+ }else if(mapMode)ground=Ride::step(dt,p.y,a.height,support,travel,contacts,a,state.pitch);
  else if(contacts>=2&&user.vy<=.1f){
   // A tyre supports the chassis at a corner even while the opposite wheel
   // is hanging free. Keep the underside clear on a cross-axle crest.
@@ -47,6 +59,7 @@ static void streetRide(float dt,V prior){
   spring=feel.spring;drag=feel.damp;most=mx(.22f,feel.leanCap+.03f);
   pitch=clamp(ramp,-.18f,.18f)+clamp(a.accel*t.height/base*feel.dive,-feel.diveCap,feel.diveCap);
   lean=clamp(bank,-.145f,.145f)+clamp(a.transfer*.163f*feel.lean,-feel.leanCap,feel.leanCap);
+  if(heap&&user.grounded){pitch=grade;lean=crossSlope;most=.30f;spring=18.f;drag=1.6f;}
   // Nose up on the way up and down on the way down.
   if(!user.grounded){pitch=clamp(user.vy*.016f,-.12f,.13f);lean=a.lean;}
  }
@@ -54,7 +67,8 @@ static void streetRide(float dt,V prior){
   velocity+=dt*((aim-x)*stiffness*stiffness-drag*stiffness*velocity);
   return x+velocity*dt;
  };
- state.pitch=clamp(damp(state.pitch,pitch,a.pitchRate,mapMode&&!user.grounded?4.f:spring,drag>0?drag:1.23f),-.22f,.22f);
+ const float pitchLimit=heap?.52f:.22f;
+ state.pitch=clamp(damp(state.pitch,pitch,a.pitchRate,mapMode&&!user.grounded?4.f:spring,drag>0?drag:1.23f),-pitchLimit,pitchLimit);
  a.lean=clamp(damp(a.lean,lean,a.leanRate,spring,drag>0?feel.roll:1.26f),-most,most);
  if(mapMode){
   // The body floats on the wheels, rests on its stops and drops them in the air.

@@ -705,7 +705,7 @@ static void transforms(int lo,int hi){
    if(!StreetBreak::rawRubble)StreetBreak::finish[k]={};
    if(previous!=k/256){previous=k/256;__atomic_store_n(&view06[previous].changed,1,__ATOMIC_RELAXED);}
    auto& a=parts[k];const auto& src=boxes[a.src];
-   if(b.lane<=-100&&b.vehicle){models[k]={};continue;}
+   if(b.buried||(b.lane<=-100&&b.vehicle)){models[k]={};continue;}
    U flags=a.paint?a.paint>>24:src.flags;
    U bare=src.rgb;if(!a.paint)RoomPower::debris(src,a.h,b.pinned,bare,flags);
    if(!a.paint&&(((b.pinned||whole)&&StreetBreak::building(b.owner))))flags|=HighStreet::taper(a.src);

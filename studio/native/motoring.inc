@@ -98,14 +98,14 @@ static void clear(){drivePower=rubbleWork=0;workTick=workDirection=0;hasWitness=
 #include "street_suspension.inc"
 // Resolve all four tyre supports in one static query, then include moving
 // pieces and the tops of deformed soil spans. A wheel in air has no grip.
-static void grip(Axles& a,const Type& t,V p,V f,V right){
+static bool grip(Axles& a,const Type& t,V p,V f,V right){
  V h{};int row[4];float highest=-1000;
  for(int i=0;i<4;i++){
   V off=f*(i<2?t.front:-t.rear)+right*((i&1)?t.track:-t.track);
   h=Phys::most(h,Phys::mag(off));a.foot[i]=p+off;
   a.height[i]=-1000;row[i]=-1;
  }
- surface(a,t,p,f,right,h,row);
+ const bool heap=surface(a,t,p,f,right,h,row);
  for(int i=0;i<4;i++)highest=mx(highest,a.height[i]);
  constexpr float wetness[]={0,.04f,.87f,.64f};
  float wet=wetness[U(Render::weather)<4?Render::weather:0];
@@ -115,7 +115,7 @@ static void grip(Axles& a,const Type& t,V p,V f,V right){
  for(int i=0;i<4;i++){
   float top=a.height[i];
   correction[i]=clamp(top-p.y,-.19f,.19f);
-  if(top<highest-.39f||top< -3||!user.grounded||top<p.y-.4f){a.grip[i]=0;continue;}
+  if((!heap&&top<highest-.39f)||top< -3||!user.grounded||top<p.y-.4f){a.grip[i]=0;continue;}
   float kerb=smooth(.04f,.18f,ab(top-highest));
   int j=row[i],mat=j<0?-1:int(boxes[j].flags&255);
   float surface=road;
@@ -131,6 +131,7 @@ static void grip(Axles& a,const Type& t,V p,V f,V right){
  }
  a.rise=clamp((correction[0]+correction[1]-correction[2]-correction[3])*.5f/base,-.19f,.19f);
  a.bank=(correction[1]+correction[3]-correction[0]-correction[2])*.25f/t.track;
+ return heap;
 }
 static void marks(Axles& a,bool bus){
  float strongest=0;V patch{};
@@ -327,7 +328,7 @@ V motorDrive(float dt,float throttle,float side,bool boost,bool parking){
    }else notice("Burned out   V to leave the wreck");
   }
  }
- grip(a,t,p,f,right);
+ const bool heap=grip(a,t,p,f,right);
  float u=user.v,v=a.lateral,speed=ab(u),motion=__builtin_sqrtf(u*u+v*v);
  const bool arcade=Cars06::enabled;
  const Ride::Feel feel=mapMode?Ride::feel(t):Ride::Feel{};
@@ -562,6 +563,11 @@ V motorDrive(float dt,float throttle,float side,bool boost,bool parking){
   // Grip is at its best near .15, so rubber only shows past that.
   a.skid[0]=mx(smooth(.17f,.40f,ab(front)),.8f*smooth(.8f,1.f,a.pedal)*smooth(9,16,motion))*smooth(3,8,motion);
   a.skid[1]=mx(mx(a.hand*smooth(2.7f,7,motion),smooth(.17f,.38f,ab(back))*smooth(3,8,motion)),spinning);
+ }
+ // Limit the climb to what the suspension can follow on a steep heap.
+ if(heap&&user.grounded){
+  float cap=7.f+10.f*(1-smooth(.05f,.16f,ab(a.rise)));
+  user.v=clamp(user.v,-cap,cap);
  }
  marks(a,bus);
  // streetRide resolves all four mounts at the final swept pose.

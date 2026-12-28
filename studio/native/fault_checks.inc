@@ -21,12 +21,67 @@ static void mapFaults(){
 static void mapFault(){
  mapStart();static constexpr SlotNames kept={"fault.bin","fault.bin","fault.tmp"};otherSave=&kept;
  replayStart(true,true);if(!replay)fail("That moment was kept on another map or by an older engine");
- int k=0;for(;k<400000&&replay;k++){tick();eventCount=0;}otherSave=nullptr;if(replay)fail("fault replay");
+ const bool pace=opt("--pace");
+ auto reset=[](){for(int i=0;i<6;i++)stepSpent[i]=Phys::spent[i]=0;};
+ auto report=[](int n){
+  auto a=stepSpent,b=Phys::spent;
+  logline("FAULT STEP tick=%d moving=%d bodies=%d buried=%d movement=%.2f physics=%.2f traffic=%.2f fire=%.2f people=%.2f break=%.2f advance=%.2f grid=%.2f contacts=%.2f settle=%.2f heap=%.2f",
+   simTick,Phys::moving,Phys::bodies.n,Phys::Mound::buried,a[0]/n,a[1]/n,a[2]/n,a[3]/n,a[5]/n,b[0]/n,b[1]/n,b[2]/n,b[3]/n,b[4]/n,b[5]/n);
+ };
+ int k=0;for(;k<400000&&replay;k++){tick();eventCount=0;if(pace&&k%600==599){report(600);reset();}}otherSave=nullptr;if(replay)fail("fault replay");
  float v[7]={};char s[200]={};H f=openf("fault.view");if(valid(f)){U n=mn(199u,U(GetFileSize(f,nullptr)));get(f,s,n);closef(f);}
  if(sscanf(s,"%f %f %f %f %f %f %f",v,v+1,v+2,v+3,v+4,v+5,v+6)!=7)fail("fault view");
  const V from={v[0],v[1],v[2]},to={v[3],v[4],v[5]};Phys::blend=1;
  auto shot=[&](V a,V b,float lens,const char* name){Camera c=look(a,b);c.tanHalfY=lens;for(int i=0;i<8;i++){render(c,false,0,0);SwapBuffers(dc);}frame(c,name);};
  shot(from,to,v[6],"fault-then");
+ // Track a fitting while walking three metres forward, including any
+ // change in its rank. F020: --bulb=745.674,5.768,5007.773
+ if(const char* bulb=opt("--bulb=")){
+  using namespace Render::GPU;
+  V p{};if(sscanf(bulb,"%f,%f,%f",&p.x,&p.y,&p.z)!=3)fail("bulb position");
+  float last=-1,least=1e6f,jump=0;
+  for(int k=0;k<=60;k++){
+   V step=norm(to-from)*(.05f*k);Camera c=look(from+step,to+step);c.tanHalfY=v[6];
+   render(c,false,0,0);SwapBuffers(dc);
+   float power=0;
+   for(int i=0;i<nearLamps;i++)if(len(lighting.lamps[2*i].xyz-p)<.1f)power=lighting.lamps[2*i].w;
+   if(k==0&&power<.01f)for(int i=0;i<nearLamps;i++){
+    const auto& l=lighting.lamps[2*i];logline("NEAR %d %.3f %.3f %.3f strength %.4f rank %.6f",i,l.xyz.x,l.xyz.y,l.xyz.z,l.w,lampRank[i]);
+   }
+   least=mn(least,power);if(last>=0)jump=mx(jump,ab(power-last));last=power;
+  }
+  logline("FAULT BULB least=%.4f jump=%.4f",least,jump);
+  check(least>.01f&&jump<.05f,"fitting stays lit on approach");
+ }
+ if(opt("--climb")){
+  check(user.mode==2,"The saved player must be driving");
+  const V start=user.eye;
+  float up=0,jump=0,inside=0;
+  for(int i=0;i<300;i++){
+   float was=user.eye.y;travel(1.f/60,1,0,false,false);tick();eventCount=0;
+   up=mx(up,user.eye.y-start.y);jump=mx(jump,user.eye.y-was);
+   // Allow the suspension to lift a car already buried in the save.
+   float y=-1000;if(Phys::Mound::top(user.eye.x,user.eye.z,y)&&i>40)inside=mx(inside,y-user.eye.y+1.132f);
+   if(i%30==29)logline("CLIMB %d x %.1f y %.2f z %.1f floor %.2f v %.1f",i,user.eye.x,user.eye.y,user.eye.z,y,user.v);
+   if(i==119||i==239)shot(user.eye-V{10,-3,-1},user.eye,.58f,i==119?"climb1":"climb2");
+  }
+  logline("CLIMB up=%.2f jump=%.2f inside=%.2f",up,jump,inside);
+  check(up>1&&inside<.55f&&jump<.25f,"drive up the heap without going under it");
+ }
+ if(pace){
+  Camera c=look(from,to);c.tanHalfY=v[6];Quality::picks.sync=0;Quality::applySync();
+  reset();const double start=now();double sim=0;int frames=0,ticks=0;
+  double debt=0,last=start;
+  while(now()-start<3){
+   const double t=now();accumulate06(debt,mn(float(t-last),.08f));last=t;
+   for(int i=0;i<catchUp06&&debt>=1./60;i++){tick();++ticks;debt-=1./60;}
+   sim+=now()-t;Phys::blend=clamp(float(debt*60),0,1);render(c,false,0,0);SwapBuffers(dc);++frames;
+  }
+  const double elapsed=now()-start;
+  logline("FAULT PACE fps=%.1f ticks=%d simulation=%.2f picture=%.2f lines=%d",frames/elapsed,ticks,1000*sim/frames,1000*(elapsed-sim)/frames,Quality::lines());
+  if(ticks)report(ticks);
+  if(opt("--passes")){Render::Passes::on=true;for(int i=0;i<8;i++){render(c,false,0,0);SwapBuffers(dc);}Render::Passes::on=false;Render::Passes::report("fault");}
+ }
  for(int i=0,most=60*option("--seconds=",4);i<most;i++){tick();eventCount=0;}Phys::blend=1;shot(from,to,v[6],"fault-after");
  const V back=norm(from-to);shot(from+back*22+V{0,14,0},from+norm(to-from)*6,v[6],"fault-wide");
  logline("FAULT LOOK ticks=%d edits=%d pieces=%d player %.1f %.1f %.1f",simTick,numEdits,Phys::pieces,user.eye.x,user.eye.y,user.eye.z);logline("FAULTS PASS");

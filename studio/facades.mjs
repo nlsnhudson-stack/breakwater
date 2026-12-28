@@ -233,7 +233,8 @@ export const bay=recipe('bay window',false,function(f,w,sill,h,wall,C,o,seed,roo
  F.b(0,0,d/2+.01,w,sill-.08,d+.02,o.panel==='Tiles'?tint(C.tile,8):tint(C.wall,-6),brick)
  if(o.panel==='Tiles')for(let i=0;i<5;i++)repeat(w,.19,(x,k,n)=>F.b(x+(i%2?.045:0)-.02,.09+i*(sill-.2)/5,-.02,w/n-.012,(sill-.2)/5-.012,.05,tint(C.tile,(k*5+i*3)%4*8),brick))
  else{
-  F.b(0,0,d/2-.02,w+.1,.18,d+.04,C.relief,brick)
+  // Keep the trim below the panel so the two undersides never share a face.
+  F.b(0,-.008,d/2-.02,w+.1,.188,d+.04,C.relief,brick)
   repeat(iw,1.1,(x,k,n)=>{const W=iw/n-.12;F.b(x,.28,-.012,W,sill-.46,.03,tint(C.stone,-4));F.b(x,.33,-.028,W-.1,sill-.56,.02,tint(C.stone,8))})
  }
  F.b(0,sill-.09,d/2-.045,w+.14,.09,d+.09,C.stone);F.b(0,sill-.12,-.03,w+.08,.03,.06,tint(C.stone,-14))
@@ -250,7 +251,7 @@ export const bay=recipe('bay window',false,function(f,w,sill,h,wall,C,o,seed,roo
   window(F.sub(x,sill,0),lw-.11,h,{...o,cols:1,sill:null,dress:false,reveal:.04,open:false},C,seed+i)
  }
  const y=sill+h
- F.b(0,y,d/2-.01,w+.03,.2,d+.05,C.stone);F.b(0,y+.2,d/2-.06,w+.15,.06,d+.13,tint(C.stone,8))
+ F.b(0,y-.008,d/2-.01,w+.03,.208,d+.05,C.stone);F.b(0,y+.2,d/2-.06,w+.15,.06,d+.13,tint(C.stone,8))
  repeat(w,.2,x=>F.b(x,y+.125,-.065,.09,.07,.06,tint(C.stone,5)))
  if(roof==='Hipped'){
   slope(F,0,y+.26,d/2-.02,w+.24,.42,d+.24,w-.7,.14,C.tile)
@@ -435,7 +436,7 @@ export const front=recipe('street front',false,function(f,{style,w,h,level,level
  if(S.decks&&level){
   // Deck access: a continuous walkway, brick parapet and painted rail.
   const d=1.3
-  f.b(0,-.18,-d/2+.01,w,.18,d,0xa7a298);f.b(0,-.2,-d-.02,w,.24,.06,0xb9b4a8)
+  f.b(0,-.188,-d/2+.01,w,.188,d,0xa7a298);f.b(0,-.2,-d-.02,w,.24,.06,0xb9b4a8)
   f.b(0,.04,-d+.06,w,.72,.11,tint(C.wall,-5),brick);f.b(0,.76,-d+.06,w,.06,.17,0xb3aea2)
   repeat(w,1.5,(x,i,n)=>f.b(x-w/n/2+.03,.82,-d+.06,.045,.28,.045,C.door,metal));f.b(0,1.08,-d+.06,w,.05,.06,C.door,metal)
   repeat(w,3.4,(x,i)=>{f.b(x,2.5,-.06,.55,.07,.14,0xdad6cb,metal);f.b(x,2.475,-.07,.48,.025,.1,ember,lamp)

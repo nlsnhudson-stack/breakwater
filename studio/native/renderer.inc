@@ -98,6 +98,13 @@ static U plantVao[6],plantStream[6],plantPrograms[4];
 struct Scaled {V xyz;float w;};
 constexpr int LAMPS=16,FLASH=4;
 static int nearPanes,nearLamps,roofCount;
+static float lampRank[LAMPS];
+// Ease a fitting out before the next one takes its place.
+static float lampShare(float rank,float edge){
+ if(!mapMode||edge<=0)return 1;
+ float t=clamp((rank-edge)/(.35f*edge),0.f,1.f);
+ return t*t*(3-2*t);
+}
 struct Frame {
  V eye;float clock;
  V forward;float near;
@@ -437,7 +444,7 @@ vec2 lampShadow(int j,vec3 p,vec3 plane){
   float ref=(abs(face)>.02?clamp(top/face,.72*w,1.38*w):w)-grain;
   seen+=texture(lampDepth,vec4(q*.5+.5,tile.x,toDepth*(ref-tile.y)/ref));
  }
- return vec2(seen/12.,cover);
+ return vec2(seen/12.,cover*tile.w);
 }
 // Blocker search in linear sun-space metres followed by a variable
 // penumbra. A raw depth sampler shares the cascade with comparison PCF.
@@ -2914,7 +2921,21 @@ static void collect(Frame&data,const Draw*list,int count){
   if(!powered&&!fixture)return;
   float strength=fixture?1.f:clamp((d.h.x+d.h.z)*1.9f,.25f,1.45f);
   if(streetLamp)strength*=4.6f*(1.f-daylight);
-  float merit=strength/(1.f+distance2);
+  // A street behind the player used to take all the slots from the one
+  // in front. Rank by distance to the view as well as to the eye. Keep
+  // nearby off-screen fittings that still throw light into the picture.
+  float cost=1.f+distance2;
+  if(mapMode){
+   const float z=dot(delta,data.forward),reach=streetLamp?12.f:fixture?8.f:5.f;
+   const float x=mx(0.f,ab(dot(delta,data.right))-mx(0.f,z)*data.tanX);
+   const float y=mx(0.f,ab(dot(delta,data.up))-mx(0.f,z)*data.tanY);
+   const float miss=mx(0.f,len(V{x,y,mn(0.f,z)})-.45f*reach);
+   // Favour light near the line of sight continuously, including while
+   // looking into a room through a hole in a wall.
+   cost+=5.f*mx(0.f,distance2-z*z)+24.f*miss*miss;
+  }
+  const float fade=1.f-distance2/900.f;
+  float merit=strength*(mapMode?fade:1.f)/cost;
   if(merit<=score[limit-1])return;
   // A cellar lamp should not displace a visible room light through
   // an intact concrete deck. Query live rows so cut openings admit light.
@@ -2947,7 +2968,6 @@ static void collect(Frame&data,const Draw*list,int count){
   score[j]=merit;
   V rgb={float((d.rgb>>16)&255),float((d.rgb>>8)&255),float(d.rgb&255)};
   data.lampShape[j]={d.h,clamp(len(d.h),.21f,1.55f)};
-  float fade=1.f-distance2/900.f;
   data.lamps[j*2]={d.p,strength*fade};
   data.lamps[j*2+1]={rgb/255.f,role};
   if(!replace&&nearLamps<limit)++nearLamps;
@@ -2981,6 +3001,12 @@ static void collect(Frame&data,const Draw*list,int count){
  }else for(int i=count-1;i>=0;--i)look(list[i]);
  for(int k=0;k<bankCount;k++)addLampBank(data,score,banks[k]);
  for(int k=0;k<blueN;k++)addLampBank(data,score,blues[k]);
+ for(int j=0;j<nearLamps;j++){
+  lampRank[j]=score[j];
+  // Zero terminates the shader loop. A tie at the boundary must not
+  // hide any following lights (in particular fire).
+  data.lamps[2*j].w*=mx(.00001f,lampShare(score[j],score[LAMPS-1]));
+ }
  reserve(panes,paneCapacity,nearPanes,0);
  int w=0;
  for(int j=2176;j>=0;--j)for(int i=bins[j];i;i=links[i-1].prior)
@@ -3495,6 +3521,10 @@ void frame(Camera cam,int width,int height,Draw*list,int count,Puff*events,int n
   if(near>0){
    DrawBuffer(0);Enable(OFFSET);PolygonOffset(0,-2);UseProgram(eyeProgram);BindVertexArray(activeVao);
    DrawElementsInstanced(TRIS,18,0x1401,nullptr,near);
+   // Dense heaps hide most of their own faces. Include the moving stream
+   // in the depth pass, even from street level.
+   if(near<=::staticCount&&count-::staticCount>32000)
+    DrawElementsInstancedBaseInstance(TRIS,18,0x1401,nullptr,count-::staticCount,U(::staticCount));
    Disable(OFFSET);DrawBuffer(COLOR);
   }
   Passes::end(Passes::FRONT);

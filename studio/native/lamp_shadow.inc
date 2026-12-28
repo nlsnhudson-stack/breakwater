@@ -72,7 +72,8 @@ static void choose(){
    s.below=clamp(lighting.lampShape[j].xyz.y+.05f,.07f,.42f);
    s.reach=role>1.5f?12.8f:role>.5f?9.4f:7.2f;
   }
-  lighting.lampTile[j]={{float(at),slots[at].below,1.f},0};++active;
+  const float share=n==EACH?lampShare(lampRank[j],lampRank[want[n-1]]):1.f;
+  lighting.lampTile[j]={{float(at),slots[at].below,1.f},share};++active;
  }
 }
 static void render(Camera cam,const Draw* list,int count,bool mobile){

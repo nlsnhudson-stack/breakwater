@@ -51,7 +51,7 @@ struct Rigid {
  float yaw,tilt,spin,roll,mass,age,freeAt,oldYaw,oldTilt;
  int first,base,owner,story,material,rest,anchor,group,quiet,friction;
  bool core,pinned,asleep,vehicle;
- int lane;float delay;bool chip;float pitch,oldPitch,spinPitch;
+ int lane;float delay;bool chip,buried;float pitch,oldPitch,spinPitch;
  int sweptAt,hoodUntil,falls;
 };
 // The last great fall and the last great landing, for the air they push ahead.

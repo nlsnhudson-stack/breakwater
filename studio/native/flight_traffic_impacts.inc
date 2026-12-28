@@ -25,7 +25,14 @@ struct Pass {
   }
   AP::Bounds box;box.begin();box.add(centre,half);
   closeN=0;tight.begin();for(int k=0;k<samples.n;k+=8)if(samples.bounds[k>>3].meets(box)&&closeN<256){
-   close[closeN++]=k;tight.lo=Phys::least(tight.lo,samples.bounds[k>>3].lo);tight.hi=Phys::most(tight.hi,samples.bounds[k>>3].hi);
+   // A detached wing and an intact one can share a group. Empty space
+   // between them must not send every ship panel through a contact test.
+   bool include=false;
+   for(int j=k;j<k+8&&j<samples.n;j++){
+    const auto& s=samples.samples[j].box;if(!s.meets(box))continue;
+    include=true;tight.lo=Phys::least(tight.lo,s.lo);tight.hi=Phys::most(tight.hi,s.hi);
+   }
+   if(include)close[closeN++]=k;
   }
   return closeN>0;
  }

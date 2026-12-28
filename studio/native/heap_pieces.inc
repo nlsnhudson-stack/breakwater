@@ -14,7 +14,7 @@ static void bury(int i){
  changed06(i);const Rigid was=bodies[i];auto& b=bodies[i];
  for(int k=was.first;k>=0;){const int next=parts[k].next;StreetBreak::discard(k);k=next;}
  const int k=StreetBreak::place();parts[k]={was.center,{.02f,.02f,.02f},was.base,-1};
- b.first=k;b.half=b.ext={.02f,.02f,.02f};b.mass=.035f;b.lane=0;b.chip=b.asleep=true;b.core=false;b.anchor=-1;b.v={};b.rest=b.quiet=0;b.spin=b.roll=b.spinPitch=0;++buried;
+ b.first=k;b.half=b.ext={.02f,.02f,.02f};b.mass=.035f;b.lane=0;b.buried=b.chip=b.asleep=true;b.core=false;b.anchor=-1;b.v={};b.rest=b.quiet=0;b.spin=b.roll=b.spinPitch=0;++buried;
  // What is left of it goes under the ground, or it would hang in the air as a
  // speck wherever the piece was when the mound took it.
  b.p.y=mn(b.p.y-6,(b.owner>0&&StreetBreak::building(b.owner)?StreetBreak::owners[b.owner-StreetBreak::firstOwner].foot:b.p.y)-4);b.prev=b.restPoint=b.p;
