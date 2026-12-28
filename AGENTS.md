@@ -86,7 +86,8 @@ node tools/engine.mjs list                  every check there is
   aboard dies, and medics do not bring back the dead.
 - Police ignore the player. Children cannot be hurt.
 - Buildings keep their full detail. Streets are laid out by hand: no filling districts automatically.
-- Not to be started unless asked: bounced light, fire-crew ladders, daily lives over the full map.
+- Not to be started unless asked: bounced light, fire-crew ladders, daily lives over the full map, the
+  Android port (`studio/ANDROID-PLAN.md`).
 
 ## Keep usage down
 
