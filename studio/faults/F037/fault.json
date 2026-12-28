@@ -1,0 +1,30 @@
+{
+ "id": "F037",
+ "number": 37,
+ "state": "open",
+ "seen": "2026-12-28 13:52",
+ "words": [
+  "A380 hits tower blocks at 10 fps, with 15,748 pieces moving and five crashed aircraft listed."
+ ],
+ "from": "2026-12-28_13-52-03",
+ "map": "British map 2711f66b",
+ "doing": "flying the Airbus A380, crashed",
+ "at": [
+  -264.78,
+  47.77,
+  5870.44
+ ],
+ "camera": [
+  -242.89,
+  87.92,
+  5823.26,
+  -249.56,
+  75.7,
+  5837.62,
+  0.56
+ ],
+ "saved": true,
+ "maybe": [],
+ "by": "Codex",
+ "since": "2026-12-28"
+}

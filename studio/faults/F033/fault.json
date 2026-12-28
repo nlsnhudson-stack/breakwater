@@ -1,0 +1,30 @@
+{
+ "id": "F033",
+ "number": 33,
+ "state": "open",
+ "seen": "2026-12-28 13:50",
+ "words": [
+  "A380 crash at 15 fps. A wall 3.7 m from the camera hides the aircraft. 10,800 moving pieces."
+ ],
+ "from": "2026-12-28_13-50-01",
+ "map": "British map 2711f66b",
+ "doing": "flying the Airbus A380, crashed",
+ "at": [
+  14.61,
+  19.93,
+  5579.11
+ ],
+ "camera": [
+  14.8,
+  19.75,
+  5575.38,
+  13.8,
+  20.72,
+  5595.33,
+  0.56
+ ],
+ "saved": true,
+ "maybe": [],
+ "by": "Codex",
+ "since": "2026-12-28"
+}

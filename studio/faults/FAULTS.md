@@ -4,7 +4,7 @@ Written by `node tools/faults.mjs`, run in `studio`. Do not edit it by hand.
 
 **Solved faults are finished.** Do not look into, rework or "improve" one unless the player reports it again. Read how a like one was solved before starting on a new one.
 
-## Open: 6
+## Open: 11
 
 - **F027** Shooting full-height shop glass leaves a smaller white house-style window inside the opening. *(Codex is on it since 2026-12-28)*
   - Compare with F028. The glass shader in native/renderer.inc chooses sash bars from the size of each drawn panel. Check how damaged glass retains the original pane edges.
@@ -14,8 +14,15 @@ Written by `node tools/faults.mjs`, run in `studio`. Do not edit it by hand.
   - Check cradle and the arm targets in native/rescue.inc against the fallen pose in native/crowd.inc. The body and the hands are positioned separately.
 - **F030** Firefighter walks away leaving a casualty suspended across the back of a bench by the double-decker. *(Codex is on it since 2026-12-28)*
   - In native/rescue.inc Bear can finish on a timeout. It releases at one point ahead of the firefighter without checking room for the entire casualty or a handover to medics.
-- **F031** A380 rear chase view. Dark circular parts visible above the left wing and below the right wing, with no damage recorded. Awaiting confirmation of what was marked. *(Codex is on it since 2026-12-28)*
-- **F032** A380 rear chase view. Dark circular parts visible above the left wing and below the right wing, with no damage recorded. Awaiting confirmation of what was marked. *(Codex is on it since 2026-12-28)*
+- **F031** A380 engines appear to float outside their housings in rear view. Dark circular parts above the left wing and below the right wing with no damage recorded. *(Codex is on it since 2026-12-28)*
+  - Player confirmed floating engines on the A380.
+- **F032** A380 engines appear to float outside their housings in rear view. Dark circular parts above the left wing and below the right wing with no damage recorded. *(Codex is on it since 2026-12-28)*
+  - Player confirmed floating engines on the A380.
+- **F033** A380 crash at 15 fps. A wall 3.7 m from the camera hides the aircraft. 10,800 moving pieces. *(Codex is on it since 2026-12-28)*
+- **F034** Junction beside the A380 wreck. Three marks from the same spot over three seconds show the black estate, blue minibus, police officer and motorbike. *(Codex is on it since 2026-12-28)*
+- **F035** Junction beside the A380 wreck. Three marks from the same spot over three seconds show the black estate, blue minibus, police officer and motorbike. *(Codex is on it since 2026-12-28)*
+- **F036** Junction beside the A380 wreck. Three marks from the same spot over three seconds show the black estate, blue minibus, police officer and motorbike. *(Codex is on it since 2026-12-28)*
+- **F037** A380 hits tower blocks at 10 fps, with 15,748 pieces moving and five crashed aircraft listed. *(Codex is on it since 2026-12-28)*
 
 ## Solved: 26
 

@@ -1,0 +1,30 @@
+{
+ "id": "F036",
+ "number": 36,
+ "state": "open",
+ "seen": "2026-12-28 13:51",
+ "words": [
+  "Junction beside the A380 wreck. Three marks from the same spot over three seconds show the black estate, blue minibus, police officer and motorbike."
+ ],
+ "from": "2026-12-28_13-51-18",
+ "map": "British map 2711f66b",
+ "doing": "on foot",
+ "at": [
+  2.02,
+  0,
+  5662.5
+ ],
+ "camera": [
+  -7.73,
+  1.83,
+  5667.29,
+  9.97,
+  -1.49,
+  5658.59,
+  0.615
+ ],
+ "saved": true,
+ "maybe": [],
+ "by": "Codex",
+ "since": "2026-12-28"
+}
