@@ -8,18 +8,29 @@ static Doubt doubts[24];static int doubtAt;
 namespace Bridges {static void clear();}
 static void clearTrack(){Bridges::clear();snaps.n=doubtAt=0;for(auto& d:doubts)d={};}
 // 1 a rail, 2 a sleeper.
-static int trackPart(int row){
- const Box& b=boxes[row];const U m=b.flags&255u;if(b.group||(b.flags&4096u)||removed[row]||b.s.y<.15f||b.s.y>.18f)return 0;
+static int trackKind(int row){ // broken or not
+ const Box& b=boxes[row];const U m=b.flags&255u;if(b.group||(b.flags&4096u)||b.s.y<.15f||b.s.y>.18f)return 0;
  if(m==4&&b.s.z<.09f)return World::pose(row)&World::Untouched?1:0;
  return m==6&&ab(b.s.x-.27f)<.02f&&ab(b.s.z-2.5f)<.05f&&(World::pose(row)&World::Untouched)?2:0;
 }
-template<class F> static void eachStrip(V p,float r,F fn){
+static int trackPart(int row){return removed[row]?0:trackKind(row);}
+// Every hit anywhere asks for the rails near it, a wreck in a tower several times a
+// tick. Which rows of a page are track never changes, so each page is gone through
+// once. In the order of the page, as before.
+static Phys::Pool<int> trackRows;static int *trackFrom,*trackCount; // from is one more than where, or 0
+static void pageTrack(int page,int& from,int& n){
+ if(!trackFrom){trackFrom=make<int>(RP);trackCount=make<int>(RP);}
+ if(!trackFrom[page]){const Page& g=pages[page];const int at=trackRows.n;for(int k=0;k<g.n;k++){const int row=int(renderRows[g.start+k]&0x7fffffffu);if(trackKind(row))trackRows.add(row);}trackFrom[page]=at+1;trackCount[page]=trackRows.n-at;}
+ from=trackFrom[page]-1;n=trackCount[page];
+}
+template<class F> static void eachStrip(V p,float r,F fn,bool track=false){
  int near[9],most=0;
  for(int j=-1;j<=1;j++)for(int i=-1;i<=1;i++){const int g=pageOf(p+V{i*24.f,0,j*24.f});bool seen=false;for(int q=0;q<most;q++)seen|=near[q]==g;if(!seen)near[most++]=g;}
  for(int q=0;q<most;q++){const Page& g=pages[near[q]];if(!g.n||p.x+r<g.lo.x||p.x-r>g.hi.x||p.z+r<g.lo.z||p.z-r>g.hi.z)continue;
-  for(int k=0;k<g.n;k++){const int row=int(renderRows[g.start+k]&0x7fffffffu);const Box& b=boxes[row];const float e=.5f*mx(b.s.x,b.s.z)+r+.2f;if(ab(b.p.x-p.x)>e||ab(b.p.z-p.z)>e||ab(b.p.y-p.y)>r+2)continue;fn(row);}}
+  int from=0,n=g.n;if(track)pageTrack(near[q],from,n);
+  for(int k=0;k<n;k++){const int row=track?trackRows[from+k]:int(renderRows[g.start+k]&0x7fffffffu);const Box& b=boxes[row];const float e=.5f*mx(b.s.x,b.s.z)+r+.2f;if(ab(b.p.x-p.x)>e||ab(b.p.z-p.z)>e||ab(b.p.y-p.y)>r+2)continue;fn(row);}}
 }
-template<class F> static void eachTrack(V p,float r,F fn){eachStrip(p,r,[&](int row){if(const int part=trackPart(row))fn(row,part);});}
+template<class F> static void eachTrack(V p,float r,F fn){eachStrip(p,r,[&](int row){if(const int part=trackPart(row))fn(row,part);},true);}
 static void piece(int row,V p,float half,V from,float force,float yaw){
  const Box& b=boxes[row];const int id=Phys::body(row,false);const bool rail=b.s.z<.09f;Phys::attach(id,p,{half,.5f*b.s.y,rail?.0375f:1.25f},row);Phys::seal(id);auto& q=Phys::bodies[id];q.r=Phys::rotation(yaw,0);q.chip=half<.35f;
  if(force>0)Phys::impulse(id,from,p-from+V{0,1.2f,0},force);
