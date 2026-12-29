@@ -4,7 +4,7 @@ Written by `node tools/faults.mjs`, run in `studio`. Do not edit it by hand.
 
 **Solved faults are finished.** Do not look into, rework or "improve" one unless the player reports it again. Read how a like one was solved before starting on a new one.
 
-## Open: 16
+## Open: 17
 
 - **F029** Firefighter holds the casualty by the legs with their head hanging below the arms. *(Codex is on it since 2026-12-28)*
   - Check cradle and the arm targets in native/rescue.inc against the fallen pose in native/crowd.inc. The body and the hands are positioned separately.
@@ -54,6 +54,7 @@ Written by `node tools/faults.mjs`, run in `studio`. Do not edit it by hand.
 - **F061** Residents stay seated in the living room when their wall is destroyed.
 - **F062** Scared people flail their arms and lack believable expressions and varied reactions.
 - **F063** Tower office floors look too empty during working hours.
+- **F064** People fly like rigid planks after explosions and vehicle strikes instead of tumbling naturally.
 
 ## Solved: 47
 

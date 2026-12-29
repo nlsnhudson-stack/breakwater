@@ -1,6 +1,6 @@
 # People who notice what happens
 
-Design proposal for F061–F063. No runtime changes. Start with one furnished house and one existing office tower. Judge them from the sofa, pavement, opposite windows and a passing aircraft.
+Design proposal for F061–F064. No runtime changes. Start with one furnished house and one existing office tower. Judge them from the sofa, pavement, opposite windows and a passing aircraft.
 
 ## Art direction and everyday life
 
@@ -31,6 +31,33 @@ Use Studio Movements (move-panel.mjs and moves.mjs). Existing keys control shoul
 Author a first set of seated and standing flinches, left and right rises, protective duck, low sprint, hesitant backstep, peer from cover, beckon and shaking recovery. Give each a trigger and an exit pose. Test a blink and shoulder recoil in the first 0.15 seconds, eyes finding the threat before the head, then weight shifting over a planted foot. Keep arms purposeful. Sustain tension with breath and short glances. Fade back to normal slowly. Vary timing and choices by person, danger and available space. Repeated impacts can redirect movement without restarting the same clip.
 
 For adult hits, use the existing posed hit location, direction and support state in native/wounds.inc. A near miss prompts a duck. A shoulder hit interrupts the arm swing and turns the torso. An injured supporting leg can buckle, while an airborne foot can land badly. Try a corrective step only with clear ground, brace only within reach of a real surface. Pass the current pose and velocity to native/dolls.inc when balance fails. Respect existing injury outcomes and child protection. Start with authored reactions and short physics corrections on at most four nearby adults. Test standing, running, stairs, chairs and repeated hits. Check continuity frame by frame.
+
+## 2a. Weight, impacts and blast injuries (F064)
+
+Use GTA IV as a visual benchmark for the transition from trying to stay upright to losing control. Keep Breakwater's cartoon proportions. Prioritise credible motion before extra injury effects. Review at gameplay speed and quarter speed from the pavement and driver's seat.
+
+### Find the rigid flight first
+
+In native/dolls.inc the existing solver has eleven weighted parts, joint limits and sleep. In native/crowd.inc throwDown only attempts a full ragdoll inside 78 m. Dolls::start declines new starts at 40 awake, with storage for 160. Blasts already push individual parts and car impacts already vary by height. Check which path the player actually saw before tuning. Log distance, allocation result, joint angles, spin, airborne tone, sleep reason and solver failures. Compare a lone adult with a crowd across both limits. Look at the simplified pose, the handover from running and the airborne joint targets separately. Do not loosen all joints or remove the caps.
+
+- Preserve each limb's motion from the last two poses. Clamp bad samples after a camera cut. Apply the impact where contact occurs. Let momentum and joint limits carry it through the body. Keep enough stiffness for a conscious brace, release it when control is lost. No repeating airborne kicks, forced flips or bracing after death.
+- Car test. A slow clip prompts a step or a stumble. A low bumper catches the legs first and the torso may fold onto the bonnet. A high front pushes the torso away. A corner strike turns the body sideways. Resolve subsequent bonnet, windscreen, kerb and road contacts against moving surfaces. Avoid repeated launches from the same overlap.
+- Blast test. Compare front, side, low and sheltered explosions. Use differences in exposure to drive rotation. Limbs lag the torso, then fold on landing. A centred push need not spin. Reject stiff straight flight, rubbery stretching, clipping, jitter and abrupt pose changes.
+- Prioritise nearby and clearly visible impacts. When full simulation is unavailable, use a cheaper rotating torso and articulated limbs with limited joint motion and ground contact. Preserve pose and velocity on swaps. Author protective gestures and recovery in Studio Movements. Resolve contacts in physics.
+
+### Optional stronger gore for adults
+
+Offer reduced and full effects. Use a game-only blast severity score from event strength, distance, cover and exposure of each body region. Sample shielding before the blast removes the wall. Do not treat radius alone as pressure. Minor events knock people off balance. Severe exposure can be fatal without separation. Only extreme local exposure can detach an exposed limb. Ordinary car impacts and tower collapses do not automatically detach limbs. Children remain unharmed.
+
+Prototype detachable clothing and matching stylised wound surfaces as editable parts in Studio People with a joint preview. Check which pieces can already be hidden independently. If missing, add joint groups and a detached preview there before authoring. This costs more than a single baked variant but supports different outfits. In native/dolls.inc release the matching constraint once, preserve the part's current velocity and stop driving it. Keep rendering, hit tests, stains, rescue and saved poses consistent. Cap active fragments and stain updates. Test cover, repeated blasts, save and reload and both effect settings. Changing visuals must not alter who survives.
+
+### Tower collapse cost
+
+A fatal crush ends decision making immediately. Use actual lost support and debris contact, so occupants in intact sections can still escape. Resolve hidden casualties in groups by affected floor, keeping identity and final location. Avoid creating a full physical body for every unseen occupant. Exposed people must fall with the structure, including when the camera is flying overhead.
+
+Only freeze a pose once the supporting rubble is stable. Cache the final joint transforms independently of the active pool. Wake locally if support shifts, a car hits or rescue moves the body. Never leave a body suspended, erase a visible casualty when a slot is reused or revive a confirmed fatality. Sleeping saves solver time. Drawing, shadows, contact checks and storage still cost something.
+
+Benchmark the same collapse with the current population, added workers, then full injury effects. Compare peak collapse and settled rubble separately. Count active, simplified and sleeping bodies, detached parts, missed allocations and frame spikes. Run the car and blast cases first, including 39, 40 and 41 active bodies and impacts either side of 78 m. Keep the overall frame budgets below shared across all stages.
 
 ## 3. Populate the tower (F063)
 
