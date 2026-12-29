@@ -1,11 +1,19 @@
 {
  "id": "F064",
  "number": 64,
- "state": "open",
+ "state": "solved",
  "seen": "2026-12-29",
  "words": [
   "People fly like rigid planks after explosions and vehicle strikes instead of tumbling naturally."
  ],
- "by": "Codex",
- "since": "2026-12-29"
+ "solved": [
+  {
+   "on": "2026-12-29",
+   "by": "Codex",
+   "cause": "Street falls held a rigid fallback pose at the full-body limit. Airborne targets cycled independently of impact, and the car test skipped later pedestrians.",
+   "fix": "native/dolls.inc releases the brace and applies off-centre blast rotation. native/crowd.inc accounts for vehicle height, limb impacts and lighter tumbling beyond the limit. native/doll_checks.inc exercises overflow and adult injury settings.",
+   "check": "Inspected car and blast frames. Dolls, cars, traffic, riders, wounds, arms, blast and fixed tower passed. Full ragdoll tower gap 0.008 m. Overflow checked numerically.",
+   "commit": "526dff7"
+  }
+ ]
 }

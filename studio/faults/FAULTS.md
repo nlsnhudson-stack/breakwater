@@ -4,7 +4,7 @@ Written by `node tools/faults.mjs`, run in `studio`. Do not edit it by hand.
 
 **Solved faults are finished.** Do not look into, rework or "improve" one unless the player reports it again. Read how a like one was solved before starting on a new one.
 
-## Open: 17
+## Open: 15
 
 - **F029** Firefighter holds the casualty by the legs with their head hanging below the arms. *(Codex is on it since 2026-12-28)*
   - Check cradle and the arm targets in native/rescue.inc against the fallen pose in native/crowd.inc. The body and the hands are positioned separately.
@@ -52,11 +52,21 @@ Written by `node tools/faults.mjs`, run in `studio`. Do not edit it by hand.
   - native/street_suspension.inc now samples low banks, street_ride.inc checks belly clearance, game.inc limits forward travel into a steep lip and coach.inc rotates the body without shearing it. Ride and cars passed. Fixed tower climbed 8.50 m, max step 0.12 m, worst centre depth 0.15 m down from 0.64. Saved pose still looks steep. Check tyre contact in a fresh drive.
   - Final run with original tower timing and the new car physics drove 38.09 m, climbed 7.44 m, maximum step 0.12 m and centre depth 0.00 m. Check wheel contact visually on the low edge.
 - **F061** Residents stay seated in the living room when their wall is destroyed.
-- **F062** Scared people flail their arms and lack believable expressions and varied reactions. *(Codex is on it since 2026-12-29)*
 - **F063** Tower office floors look too empty during working hours.
-- **F064** People fly like rigid planks after explosions and vehicle strikes instead of tumbling naturally. *(Codex is on it since 2026-12-29)*
 
-## Solved: 47
+## Solved: 49
+
+### F064 People fly like rigid planks after explosions and vehicle strikes instead of tumbling naturally.
+- Cause: Street falls held a rigid fallback pose at the full-body limit. Airborne targets cycled independently of impact, and the car test skipped later pedestrians.
+- Fix: native/dolls.inc releases the brace and applies off-centre blast rotation. native/crowd.inc accounts for vehicle height, limb impacts and lighter tumbling beyond the limit. native/doll_checks.inc exercises overflow and adult injury settings.
+- Checked with: Inspected car and blast frames. Dolls, cars, traffic, riders, wounds, arms, blast and fixed tower passed. Full ragdoll tower gap 0.008 m. Overflow checked numerically.
+- 2026-12-29, Codex, commit 526dff7
+
+### F062 Scared people flail their arms and lack believable expressions and varied reactions.
+- Cause: Blink blending clamped wide eyes shut to neutral. The flinch had only three keys and seated panic repeated raised-arm loops.
+- Fix: face-rig.mjs and native/face_rig.inc reshape six faces. native/crowd.inc and gestures.inc layer gaze, blink, breath and recoil. Studio Flinch, Duck and shield, Panic run and Brace for fall keys updated.
+- Checked with: Inspected in-game neutral, fear, hurt and happy portraits and impact frames. Studio faces and moves smoke, ten targeted tests, native people, moves, riders and walk passed.
+- 2026-12-29, Codex, commit 526dff7
 
 ### F060 Fullscreen seems to crash the game
 - Cause: Changing between popup and framed styles removed WS_VISIBLE, leaving a running window missing from the taskbar.

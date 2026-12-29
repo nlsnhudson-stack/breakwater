@@ -1,11 +1,19 @@
 {
  "id": "F062",
  "number": 62,
- "state": "open",
+ "state": "solved",
  "seen": "2026-12-29",
  "words": [
   "Scared people flail their arms and lack believable expressions and varied reactions."
  ],
- "by": "Codex",
- "since": "2026-12-29"
+ "solved": [
+  {
+   "on": "2026-12-29",
+   "by": "Codex",
+   "cause": "Blink blending clamped wide eyes shut to neutral. The flinch had only three keys and seated panic repeated raised-arm loops.",
+   "fix": "face-rig.mjs and native/face_rig.inc reshape six faces. native/crowd.inc and gestures.inc layer gaze, blink, breath and recoil. Studio Flinch, Duck and shield, Panic run and Brace for fall keys updated.",
+   "check": "Inspected in-game neutral, fear, hurt and happy portraits and impact frames. Studio faces and moves smoke, ten targeted tests, native people, moves, riders and walk passed.",
+   "commit": "526dff7"
+  }
+ ]
 }
