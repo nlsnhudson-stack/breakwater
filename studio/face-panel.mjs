@@ -58,7 +58,19 @@ export async function facePanel(root,{api}){
  function pose(i){
   const target=i?design.poses[mood]:expression(mood,true)
   const s=stance(),start=i?design.poses.Normal:expression('Normal',true)
-  for(const key of muscles)s[key]=start[key]+amount*(target[key]-start[key])
+  // Eyes locate danger before the jaw and the wider expression settle.
+  const alarm=mood==='Fear'||mood==='Shock'||mood==='Hurt'
+  for(const key of muscles){
+   const lead=key==='gaze'||key==='above'?3:key==='brow'||key==='slant'?1.7:1
+   const mix=alarm?Math.min(1,amount*lead):amount
+   s[key]=start[key]+mix*(target[key]-start[key])
+  }
+  if(alarm&&amount>0&&amount<1){
+   const blink=Math.min(1,amount/.038)*clamp((.18-amount)/.10,0,1)
+   s.lids+=(1-s.lids)*blink
+   s.nod=.09*Math.sin(Math.PI*amount)
+   s.mouth=clamp(s.mouth+.11*Math.sin(Math.PI*amount),0,1)
+  }
   return s
  }
  function react(){

@@ -11,7 +11,7 @@ struct Joint {B a,b;V pa,pb;bool hinge;float out,front,half,twist,tone;Spin rest
 struct Build {V com[limbs],soft[limbs];float light[limbs];Ball ball[ballN];Joint joint[limbs-1];V hipsAt;};
 struct Near {V c,half,v;Phys::Basis r;bool square;float grip;bool gives;};
 struct Doll {
- bool used,asleep,woman,held,wet;B quiet,sunk,strained;float tall,girth,tone,age,knock,air,swift;U seed,kept,born;V pull;
+ U detached;bool used,asleep,woman,held,wet;B quiet,sunk,strained;float tall,girth,tone,age,knock,air,swift;U seed,kept,born;V pull;
  V p[limbs],v[limbs],w[limbs],was[limbs],lay[limbs],heldAt;Spin q[limbs],wasQ[limbs],aim[limbs-1],heldTurn;
  // The sums are done from a point close by. Out in the map a place is only good to
  // half a millimetre, and that over a six-hundredth of a second is a third of a metre a second.
@@ -68,7 +68,7 @@ static bool alive(int i){return i>0&&i<=most&&doll[i-1].used;}
 static void drop(int i){if(alive(i))doll[i-1].used=false;}
 // A loose body in the pose it was last seen in. Zero if there is no room for one more.
 static int start(const F::Seen& from,V v,U seed,float tone=1){
- prepare();if(!ready||awake>=busiest)return 0;int k=-1;for(int i=0;i<most;i++)if(!doll[i].used){k=i;break;}if(k<0){U old=~0u;for(int i=0;i<most;i++)if(doll[i].asleep&&!doll[i].held&&doll[i].born<old){old=doll[i].born;k=i;}if(k<0)return 0;}
+ prepare();if(!ready||awake>=busiest)return 0;int k=-1;for(int i=0;i<most;i++)if(!doll[i].used){k=i;break;}if(k<0){U old=~0u;for(int i=0;i<most;i++)if(doll[i].asleep&&!doll[i].held&&U(simTick)-doll[i].kept>3&&doll[i].born<old){old=doll[i].born;k=i;}if(k<0)return 0;}
  Doll& d=doll[k];d={};d.used=true;d.kept=d.born=simTick;d.woman=from.look.woman>.5f;d.tall=from.look.tall;d.girth=mn(1.35f,from.look.girth);d.tone=tone;d.seed=seed;d.pull={0,-9.81f,0};V hips;posed(from,hips,d.q);
  const Build& b=build_[d.woman];d.base={float(fl(hips.x)),float(fl(hips.y)),float(fl(hips.z))};d.at[0]=hips-d.base+turned(d.q[0],b.com[0])*d.tall;
  for(auto& j:b.joint)d.at[j.b]=d.at[j.a]+(turned(d.q[j.a],j.pa)-turned(d.q[j.b],j.pb))*d.tall;
@@ -83,7 +83,8 @@ static void hit(int i,V at,V change,float reach=.35f){
  const V arm=at-d.p[best];d.w[best]+=ease(d,b,best,cross(arm,change))*(.4f/b.light[best]);
 }
 static void burst(int i,V from,float speed,float reach){
- if(!alive(i))return;Doll& d=doll[i-1];wake(i);for(U k=0;k<limbs;k++){const V o=d.p[k]-from;const float l=len(o),s=clamp(1.15f-l/reach,.12f,1)*(.75f+.5f*Phys::noise(d.seed+k*13u+U(simTick)));V n=norm(o+V{0,.45f*l+.25f,0});d.v[k]+=n*(speed*s);d.w[k]+=V{Phys::noise(d.seed+k*5u)-.5f,Phys::noise(d.seed+k*7u)-.5f,Phys::noise(d.seed+k*9u)-.5f}*(speed*.9f*s);}
+ if(!alive(i))return;Doll& d=doll[i-1];wake(i);for(U k=0;k<limbs;k++){const V o=d.p[k]-from;const float l=len(o),s=clamp(1.15f-l/reach,.12f,1)*(.84f+.32f*Phys::noise(d.seed+k*13u+U(simTick)));V n=norm(o+V{0,.45f*l+.25f,0});d.v[k]+=n*(speed*s);const V lever=d.p[k]-d.p[F::Trunk];
+  d.w[k]+=cross(lever,n)*(speed*s*.5f);}
  d.tone=mn(d.tone,.5f);
 }
 static bool plain(int r){const Box& b=boxes[r];const U m=b.flags&255u;return m!=8&&!Terrain::ignore(r)&&!(mapMode&&(b.flags&4096u))&&mx(b.s.x,mx(b.s.y,b.s.z))>.07f;}
@@ -125,13 +126,16 @@ static void run(Doll& d){
   float y=-1e6f,t;lie[i]={0,1,0};const V c_=c[i]+d.base;const float up=.30f+r[i],down=.25f+r[i]+slackness;for(int a=0;a<lands;a++){const int q=land[a];const Box& g=boxes[q];if(ab(c_.x-g.p.x)>g.s.x*.5f+.001f||ab(c_.z-g.p.z)>g.s.z*.5f+.001f)continue;const float e=World::topAt(q,c_.x,c_.z);if(e>y&&e<c_.y+up){y=e;const V s={(World::topAt(q,c_.x+.05f,c_.z)-World::topAt(q,c_.x-.05f,c_.z))*10,0,(World::topAt(q,c_.x,c_.z+.05f)-World::topAt(q,c_.x,c_.z-.05f))*10};lie[i]=norm(V{-s.x,1,-s.z});}}
   const float g=Terrain::floor(c_+V{0,up,0},up+down,-1000);if(g>y&&g<c_.y+up){y=g;lie[i]={0,1,0};}if(Phys::Mound::count&&Phys::Mound::top(c_.x,c_.z,t)&&t>y&&t<c_.y+up){y=t;lie[i]={0,1,0};}floor_[i]=y-d.base.y;if(y<-1e5f)floor_[i]=-1e6f;}
  const float deep=town&&World::wet?World::under(d.p[1]-V{0,.35f,0},.7f):0;d.wet=deep>.05f;
- // Nobody who is falling holds still: arms out, then nothing left in them.
- const bool aloft=d.air>.15f;const float tone=d.tone*(d.held?1.f:aloft?.55f:F::ramp(.95f,.10f,d.age));
+ // Cabin restraints are solved relative to moving seats. In the street the
+ // initial brace releases quickly, leaving the limbs free to follow momentum.
+ const bool cabin=d.owner||d.held||d.swift>0;
+ const bool aloft=cabin&&d.air>.15f;
+ const float tone=d.tone*(d.held?1.f:cabin?(aloft?.55f:F::ramp(.95f,.10f,d.age)):F::ramp(.82f,.07f,d.age)*(d.air>.12f?.38f:1.f));
  if(aloft&&d.tone>.3f&&!d.held){const float t=d.age*11;const F::Axes id={{1,0,0},{0,1,0},{0,0,1}};for(int i=0;i<2;i++){const float o=i?1.f:-1.f,u=t+i*2.4f+d.seed%7;d.aim[2+i]=F::spinOf(F::about(F::about(id,2,1.7f+.9f*sinf(u)),0,-o*(.7f+.5f*cosf(u))));d.aim[4+i]=F::spinOf(F::about(id,2,.5f+.4f*sinf(u*.8f)));d.aim[6+i]=F::spinOf(F::about(id,2,.5f+.6f*sinf(t*.8f+i*3.1f)));d.aim[8+i]=F::spinOf(F::about(id,2,-.7f-.5f*sinf(t*.8f+i*3.1f+1)));}}
  // Strapped in and out of their wits: the arms go where they can, the legs kick, and whatever pulls on them pulls.
  if(d.held&&d.flail>.05f){const float t=d.age*8.5f,g=d.flail;const F::Axes id={{1,0,0},{0,1,0},{0,0,1}};for(int i=0;i<2;i++){const float o=i?1.f:-1.f,u=t*(i?1.f:1.13f)+i*2.4f+d.seed%7;d.aim[2+i]=F::spinOf(F::about(F::about(id,2,g*(1.9f+.8f*sinf(u))),0,-o*g*(.45f+.45f*cosf(u*.7f))));d.aim[4+i]=F::spinOf(F::about(id,2,g*(.6f+.5f*sinf(u*1.3f+1))));}}
  V p0[limbs];Spin q0[limbs];float hard=0,gapWorst=0,bendWorst=0,deepWorst=0;bool landed=false;int bent=0;// What lies on the ground is soon still.
- const float idle=d.air>0||d.held?0:F::ramp(1.0f,4.5f,d.age)*F::ramp(3.5f,.8f,len(d.v[0])),slow=1-(.9f+11*idle)*h,drag=1-7*idle*h;
+ const float idle=d.air>(cabin?0.f:.065f)||d.held?0:(cabin?F::ramp(1.f,4.5f,d.age):F::ramp(.9f,3.4f,d.age))*F::ramp(3.5f,.8f,len(d.v[0])),slow=1-(.9f+11*idle)*h,drag=1-7*idle*h;
  auto turnBoth=[&](int a,int c_,V by,float compliance,float most_=1e9f){float g=len(by);if(g<1e-6f)return 0.f;const V n=by/g;const V ia=d.held&&a==0?V{}:ease(d,b,a,n),ib=ease(d,b,c_,n);const float w=dot(n,ia)+dot(n,ib);if(w<1e-9f)return g;const float l=mn(g,most_)/(w+compliance);twist(d,a,ia*-l);twist(d,c_,ib*l);
   // A limb put back within its limits stops there. It does not spring back.
   if(most_<1e8f){const float t=l*w,kept=l*mx(0,1-mx(0,-dot(d.w[c_]-d.w[a],n))*h/t);shiftSpin(q0[a],ia*-kept);shiftSpin(q0[c_],ib*kept);}
@@ -141,7 +145,7 @@ static void run(Doll& d){
   if(d.held){const float u=float(s+1)/steps;d.at[0]=from_[0]+(d.heldAt-d.base-from_[0])*u;d.q[0]=F::between(d.wasQ[0],d.heldTurn,u);}
   // ---- Joints: how far they bend, then that they hold ------------------------
   for(int j=0;j<int(limbs)-1;j++){
-   auto& a=b.joint[j];Spin &qa=d.q[a.a],&qb=d.q[a.b];
+   auto& a=b.joint[j];if(d.detached==a.b)continue;Spin &qa=d.q[a.a],&qb=d.q[a.b];
    if(tone>.01f){const Spin e=qa*d.aim[j]*F::back(qb);const float o=e.w<0?-2.f:2.f;turnBoth(a.a,a.b,V{e.x,e.y,e.z}*o,1/(a.tone*tone*k*h*h));}
    if(a.hinge){
     const float cap=(len(d.w[a.b]-d.w[a.a])+80)*h;const V za=turned(qa,{0,0,1}),zb=turned(qb,{0,0,1});turnBoth(a.a,a.b,cross(zb,za),0,cap);
@@ -153,8 +157,9 @@ static void run(Doll& d){
     Spin e=F::back(d.q[a.a]*a.rest)*d.q[a.b];if(e.w<0)e={-e.x,-e.y,-e.z,-e.w};const float u=2*atan2f(e.y,e.w),over=u<-a.twist?-a.twist-u:u>a.twist?a.twist-u:0;if(over!=0&&t<2.6f)turnBoth(a.a,a.b,turned(d.q[a.b],{0,1,0})*over,0,.12f);
    }
   }
-  for(int round=0;round<2;round++)for(int j=0;j<int(limbs)-1;j++){
-   auto& a=b.joint[j];const V ra=turned(d.q[a.a],a.pa*k),rb=turned(d.q[a.b],a.pb*k);const V g=d.at[a.b]+rb-d.at[a.a]-ra;const float l=len(g);if(round&&s==steps-1)gapWorst=mx(gapWorst,l);if(l<1e-6f)continue;const V n=g/l;
+  const int rounds=!cabin&&going>24.f?5:2;
+  for(int round=0;round<rounds;round++)for(int j=0;j<int(limbs)-1;j++){
+   auto& a=b.joint[j];if(d.detached==a.b)continue;const V ra=turned(d.q[a.a],a.pa*k),rb=turned(d.q[a.b],a.pb*k);const V g=d.at[a.b]+rb-d.at[a.a]-ra;const float l=len(g);if(round==rounds-1&&s==steps-1)gapWorst=mx(gapWorst,l);if(l<1e-6f)continue;const V n=g/l;
    const bool still=d.held&&a.a==0;const V ta=still?V{}:ease(d,b,a.a,cross(ra,n)),tb=ease(d,b,a.b,cross(rb,n));const float wa=still?0:b.light[a.a]+dot(cross(ra,n),ta),wb=b.light[a.b]+dot(cross(rb,n),tb),q=l/(wa+wb);
    if(!still){d.at[a.a]+=n*(q*b.light[a.a]);twist(d,a.a,ta*q);}d.at[a.b]-=n*(q*b.light[a.b]);twist(d,a.b,tb*-q);
   }
@@ -186,7 +191,7 @@ static void run(Doll& d){
    // turned over it would otherwise come out of it going harder than it went in.
    {const V& I=b.soft[i];const V was_=turned(F::back(q0[i]),d.w[i]),L={was_.x/I.x,was_.y/I.y,was_.z/I.z};const V l=turned(F::back(d.q[i]),turned(q0[i],L));V n={l.x*I.x,l.y*I.y,l.z*I.z};const float had=dot(was_,L),has=dot(n,l);if(has>had&&has>1e-9f)n=n*__builtin_sqrtf(had/has);d.w[i]=turned(d.q[i],n);}}
   // Stiff as people are, not as string is.
-  for(int j=0;j<int(limbs)-1;j++){auto& a=b.joint[j];const V g=d.w[a.b]-d.w[a.a];const float f=mn(.5f,(3.2f+6*tone)*h);const float ma=1/b.light[a.a],mb=1/b.light[a.b],t=mb/(ma+mb);if(!(d.held&&a.a==0))d.w[a.a]+=g*(f*t);d.w[a.b]-=g*(f*(1-t));}
+  for(int j=0;j<int(limbs)-1;j++){auto& a=b.joint[j];if(d.detached==a.b)continue;const V g=d.w[a.b]-d.w[a.a];const float f=mn(.5f,(3.2f+6*tone)*h);const float ma=1/b.light[a.a],mb=1/b.light[a.b],t=mb/(ma+mb);if(!(d.held&&a.a==0))d.w[a.a]+=g*(f*t);d.w[a.b]-=g*(f*(1-t));}
  }
  // ---- How it went -----------------------------------------------------------------
  float quick=0;bool sound=true;for(U i=0;i<limbs;i++){const float e=len(d.v[i])+.12f*len(d.w[i]);quick=mx(quick,e);sound=sound&&e<1e4f&&d.at[i].y+d.base.y>-300;}
@@ -199,7 +204,7 @@ static void run(Doll& d){
  if(d.owner&&bendWorst>.12f&&d.freeFor>0&&d.freeFor<8&&(d.slack_>>caught&1)){d.slack_|=1<<b.joint[bent].a;if(d.freeFor<6)d.freeFor=6;} // and what it hangs from, if that is what is caught
  if(d.owner&&(also||((bendWorst>.18f||gapWorst>.05f||deepWorst>.16f)&&d.freeFor<=0))){d.slack_=(also?d.slack_:0)|1<<caught;for(auto& k:b.joint)if(k.a==caught)d.slack_|=1<<k.b;if(bendWorst<.1f)d.slack_=0x7f8;d.freeFor=12;}
  d.jam=d.held&&(gapWorst>.05f||bendWorst>.2f||deepWorst>.12f)?d.jam+1:d.jam>0?d.jam-1:0;
- if(isTest){if(gapWorst>worstGap)worstGap=gapWorst;if(bendWorst>worstBend){worstBend=bendWorst;bentAt=bent;}if(deepWorst>worstDeep)worstDeep=deepWorst;
+ if(isTest){if(d.strained==5&&bendWorst>.3f)logline("DOLL strained joint %d angle %.2f age %.2f cabin %d held %d",bent,bendWorst,d.age,int(cabin),int(d.held));if(gapWorst>worstGap)worstGap=gapWorst;if(bendWorst>worstBend){worstBend=bendWorst;bentAt=bent;}if(deepWorst>worstDeep)worstDeep=deepWorst;
   // A knock may give for a few frames. What anyone would see is what stays.
   if(d.jammed>5)longGap=mx(longGap,gapWorst);
   d.sunk=deepWorst>.05f?B(mn(250,d.sunk+1)):B(0);d.strained=bendWorst>.15f?B(mn(250,d.strained+1)):B(0);if(d.sunk>5)longDeep=mx(longDeep,deepWorst);if(d.strained>5){longBend=mx(longBend,bendWorst);}}
@@ -219,6 +224,14 @@ static void toWorld(Doll& d,V o,V v,float swift){d.base+=o;d.owner=nullptr;d.abo
 static void keep(int i){if(alive(i))doll[i-1].kept=simTick;}
 // Where the hips are, for whoever it belongs to.
 static V hipsOf(const Doll& d,float mixing=1){const Build& b=build_[d.woman];const V p=d.was[0]+(d.p[0]-d.was[0])*mixing;const Spin q=F::between(d.wasQ[0],d.q[0],mixing);return p-turned(q,b.com[0])*d.tall;}
+static V separation(const Doll& d,float mix){
+ const auto& b=build_[d.woman];
+ for(auto& j:b.joint)if(j.b==d.detached){
+  auto end=[&](U i,V local){return d.was[i]+(d.p[i]-d.was[i])*mix+turned(F::between(d.wasQ[i],d.q[i],mix),local*d.tall);};
+  return end(j.b,j.pb)-end(j.a,j.pa);
+ }
+ return {};
+}
 static F::Limp shown(int i,float mixing,float w){F::Limp l;const Doll& d=doll[i-1];l.w=w;l.hips=hipsOf(d,mixing);for(U k=0;k<limbs;k++)l.q[k]=F::between(d.wasQ[k],d.q[k],mixing);return l;}
 static void clearAll(){for(auto& d:doll)d.used=false;awake=0;}
 }

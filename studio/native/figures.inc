@@ -70,7 +70,7 @@ static Spin spinOf(const Axes& m){ // of a pure turn
 }
 static Spin between(Spin a,Spin b,float t){if(a.x*b.x+a.y*b.y+a.z*b.z+a.w*b.w<0)b={-b.x,-b.y,-b.z,-b.w};return unit({a.x+(b.x-a.x)*t,a.y+(b.y-a.y)*t,a.z+(b.z-a.z)*t,a.w+(b.w-a.w)*t});}
 enum Limb:U {Hips,Trunk,Skull,UpperL,UpperR,LowerL,LowerR,LegL,LegR,CalfL,CalfR,limbs};
-struct Limp {V hips;Spin q[limbs];float w;};
+struct Limp {V hips;Spin q[limbs];float w;int cut=0;};
 #include "face_rig.inc"
 #include "face_overrides.inc"
 // Use the civilian head selection for a stable acting style even in uniform.
@@ -151,7 +151,7 @@ static void place(const Seen& q,V eye,V* at,Axes* turn,Axes* drawn,Spin* parts_=
 static void solve(const Seen& q,Entry& e,V eye){
  const auto& s=q.stance;const auto& R=rest[q.look.woman>.5f];V at[bones];Axes turn[bones],drawn[bones];place(q,eye,at,turn,drawn);
  for(U b=0;b<bones;b++){auto& m=drawn[b];V o=at[b]-m.turn(R[b]);float* p=e.joint+b*12;for(int i=0;i<3;i++){p[i*4]=(&m.x.x)[i];p[i*4+1]=(&m.y.x)[i];p[i*4+2]=(&m.z.x)[i];p[i*4+3]=(&o.x)[i];}}
- memcpy(e.colour,q.look.colour,sizeof e.colour);e.shape[0]=q.look.girth;e.shape[1]=q.look.belly;e.shape[2]=q.look.woman;e.shape[3]=q.open;e.word[0]=q.look.wear;e.word[1]=q.look.seed;e.word[2]=q.look.text;e.word[3]=0;
+ memcpy(e.colour,q.look.colour,sizeof e.colour);e.shape[0]=q.look.girth;e.shape[1]=q.look.belly;e.shape[2]=q.look.woman;e.shape[3]=q.open;e.word[0]=q.look.wear;e.word[1]=q.look.seed;e.word[2]=q.look.text;e.word[3]=q.limp?U(q.limp->cut+32):32u;
  const auto& l=q.look;
  U head=0;while(head<6&&!(l.kit&bit(Piece(HeadA+head))))++head;
  const bool human=head<6;
@@ -259,13 +259,13 @@ static void idle(Stance& s,U seed,float t,bool full){
 // ---- What people wear ---------------------------------------------------------
 enum Job:U {Civilian,Worker,Smartly,Police,Fire,Medic,Trader,Barista,Chef,Farmer,Docker,Postie,Shop,Nurse,Jogger,Child,Sailor,Steward,Officer,Engineer,Guest,Singer,Railway,Santa_,Lifeguard,Guard,jobs};
 enum Words:U {NoWords,PoliceWords,FireWords,MedicWords,SecurityWords,RailWords};
-static Look dress(U seed,U job){
+static Look dress(U seed,U job,bool cabin=false){
  static const U skins[]={0xf2bd97,0x8a5232,0xdfa076,0x5e3a28,0xc48a5a,0xe8b28c,0xf4c8a8,0xa86a3e,0xeaa880,0x70452c,0xf6cfb4},hairs[]={0x2c1e18,0x171416,0x4a2d1a,0x5e3a22,0xb8562a,0xd8ac58,0x7a4c2a,0x241c1a,0xe0c078,0x9a9690,0x100f12,0x8a3c1e};
  // Plain strong colours: half of them dark enough for a British winter.
- static const U tops[]={0x27375c,0xc4442f,0x23262d,0x2f7f56,0x8c4a28,0x7d848c,0x2c62a8,0x3a4148,0xdc9a2a,0x6b4696,0x2a8f96,0x9c2c3c,0xe2d2b0,0x30333a,0x5b9ccc,0xb23a5c,0x4f6430,0xd2693a,0x34508a,0xd6849c},knits[]={0x2a4878,0x9a948a,0xe0cfa8,0x9a2f3a,0x3a7a50,0xc88a34,0xb0552e,0x3a3f48,0x5a90b0,0xe6ded0},shirts[]={0xf0f2f2,0xbcd6ee,0xbcd8b4,0xf0dcb0,0x2f4468,0x7aaad8,0xeab4b0,0x20242c,0xe8e4da,0x4f86a0},
-  bottoms[]={0x262a34,0x36405a,0x5c5e62,0x8a7450,0x1e2128,0xb89c70,0x46525e,0x57483c},denims[]={0x34508a,0x4a6fa8,0x25304c,0x7c9cc8,0x2a2d36,0x3c5c94},accents[]={0x9a5a30,0xb03040,0x2a7a80,0xe0c890,0x3470b0,0x3a3c42,0x5c7a3a,0x7a4c9a,0x262a34,0xd8a030},shoes[]={0x1c1c20,0x5a3820,0xe6e6e2,0x23262e,0x7a4a26,0xc83c34},eyes[]={0x3a88c4,0x58a052,0x6e3e1c,0x8a5a24,0x5aa4c0,0x4a2a16};
+ static const U tops[]={0x27375c,0xc4442f,0x23262d,0x2f7f56,0x8c4a28,0x7d848c,0x2c62a8,0x3a4148,0xdc9a2a,0x6b4696,0x2a8f96,0x9c2c3c,0xe2d2b0,0x30333a,0x5888a0,0xb23a5c,0x4f6430,0xb96242,0x34508a,0xd6849c},knits[]={0x2a4878,0x9a948a,0xe0cfa8,0x883744,0x3a7a50,0xbe853d,0xb0552e,0x3a3f48,0x5a90b0,0xe6ded0},shirts[]={0xf0f2f2,0xbcd6ee,0xbcd8b4,0xf0dcb0,0x2f4468,0x7aaad8,0xeab4b0,0x20242c,0xe8e4da,0x4f86a0},
+  bottoms[]={0x262a34,0x36405a,0x5c5e62,0x8a7450,0x1e2128,0xb89c70,0x46525e,0x57483c},denims[]={0x34508a,0x506d89,0x25304c,0x7c9cc8,0x2a2d36,0x3c5c94},accents[]={0x9a5a30,0xb03040,0x2a7a80,0xe0c890,0x3470b0,0x3a3c42,0x5c7a3a,0x7a4c9a,0x262a34,0xd8a030},shoes[]={0x1c1c20,0x5a3820,0xe6e6e2,0x23262e,0x7a4a26,0xc83c34},eyes[]={0x407996,0x62845b,0x6e3e1c,0x8a5a24,0x648fa4,0x4a2a16};
  const U h=seed*2654435761u,q=h^(h>>13)*0x9e37u,z=Phys::mix(seed^0x51ed27u);auto of=[&](const U* a,int n,int k){return a[((q>>k)^(h>>(k/2+3)))%U(n)];};auto roll=[&](int k,U n){return (z>>k&255u)%n;};
- Look l;l.seed=seed;bool woman=(q>>4)&1;if(job==Fire||job==Docker||job==Worker)woman=roll(3,8)==0;l.woman=woman?1.f:0.f;l.tall=(woman?.905f:.980f)+.105f*(((q>>9)&255)/255.f-.5f);const float full=((q>>17)&255)/255.f;l.girth=.90f+.50f*powf(full,1.9f);l.belly=mx(0,l.girth-1.f)*(woman?.24f:.62f);
+ Look l;l.seed=seed;bool woman=(q>>4)&1;if(job==Fire||job==Docker||job==Worker)woman=roll(3,8)==0;l.woman=woman?1.f:0.f;l.tall=(woman?.905f:.980f)+.105f*(((q>>9)&255)/255.f-.5f);const float full=((q>>17)&255)/255.f;l.girth=cabin?.90f+.50f*powf(full,1.9f):.895f+.445f*powf(full,1.75f);l.belly=mx(0,l.girth-1.f)*(woman?.24f:.62f);
  const float own[]={roll(18,256)/255.f,roll(20,256)/255.f,roll(21,256)/255.f,roll(22,256)/255.f};l.high=.95f+.12f*own[0];l.across=.93f+.13f*own[1]+.10f*(l.girth-1);l.nose=woman?-.20f+.45f*own[2]:-.18f+.85f*own[2]*own[2];l.jaw=(woman?-.12f:-.08f)+.18f*own[3]+.35f*mx(0,l.girth-1);l.cheer=-.22f+.75f*roll(23,256)/255.f;l.heavy=.04f+.22f*own[0]*own[2]+(woman?0:.05f);
  auto& c=l.colour;c[Skin]=of(skins,11,5);const bool dark=c[Skin]==0x8a5232||c[Skin]==0x5e3a28||c[Skin]==0x70452c||c[Skin]==0xa86a3e;c[Hair]=dark?hairs[(const B[]){1,10,0}[(q>>7)%3]]:of(hairs,12,8);c[Top]=of(tops,20,11);c[Bottom]=of(bottoms,8,14);c[Shoe]=of(shoes,6,19);c[Trim]=of(accents,10,16);c[White]=0xe4e2dc;c[Eye]=dark?eyes[(q>>21)%3?5:2]:eyes[(q>>21)%6];c[Under]=of(shirts,10,13);c[Prop]=0x17191d;c[Sole]=c[Shoe]==0xd2d0ca||roll(5,3)==0?0xd6d4ce:0x1c1c1e;c[Hat]=of(accents,10,18);c[Screen]=0x86b4dc;c[Brow]=c[Hair];
  const int age=(q>>23)%9;if(age==0){c[Hair]=0xdedcd8;l.wear|=Grey;}else if(age==1){c[Hair]=0x8e8c8a;l.wear|=Grey;}
@@ -324,6 +324,7 @@ layout(std430,binding=6) readonly buffer Crowd {Person people[];};
 layout(std430,binding=7) readonly buffer Roll {uint roll[];};
 layout(location=0) in vec3 xyz;layout(location=1) in vec2 folded;layout(location=2) in uint code;layout(location=3) in vec4 extra;
 layout(location=60) uniform float start;
+out float seamWeight;
 #ifndef SUN_PASS
 out vec3 pos,nrm,q,rn,flow;flat out uint slot,wear,grain,text;flat out vec3 dye,second,hairs;flat out float open;flat out float woman;flat out vec4 face,mood,detail,emotion;flat out vec3 skin;flat out vec4 wound[4];out vec3 vary;
 #endif
@@ -347,6 +348,15 @@ R"GLSL(
  mat3x4 m=mat3x4(people[who].joint[b.x],people[who].joint[b.x+1u],people[who].joint[b.x+2u])*w0;
  if(w.x>0.)m+=mat3x4(people[who].joint[b.y],people[who].joint[b.y+1u],people[who].joint[b.y+2u])*w.x;
  if(w.y>0.)m+=mat3x4(people[who].joint[b.z],people[who].joint[b.z+1u],people[who].joint[b.z+2u])*w.y;
+ // Studio previews the same three weighted bones on either side of the seam.
+ int cut=int(people[who].word.w)-32;
+ seamWeight=1.;
+ if(cut!=0){
+  uint first=uint(abs(cut))*3u;
+  float part=0.;
+  for(int j=0;j<3;j++)if(b[j]==first||b[j]==first+6u||b[j]==first+12u)part+=j==0?w0:w[j-1];
+  seamWeight=cut>0?.5-part:part-.5;
+ }
  vec3 at=vec4(p,1.)*m;
 #ifdef SUN_PASS
  gl_Position=casterSpace(at+eye);
@@ -361,7 +371,7 @@ R"GLSL(
 }
 )GLSL";
 constexpr char figureFS[]=R"GLSL(
-in vec3 pos,nrm,q,rn,flow;flat in uint slot,wear,grain,text;flat in vec3 dye,second,hairs;flat in float open;flat in float woman;flat in vec4 face,mood,detail,emotion;flat in vec3 skin;flat in vec4 wound[4];in vec3 vary;
+in float seamWeight;in vec3 pos,nrm,q,rn,flow;flat in uint slot,wear,grain,text;flat in vec3 dye,second,hairs;flat in float open;flat in float woman;flat in vec4 face,mood,detail,emotion;flat in vec3 skin;flat in vec4 wound[4];in vec3 vary;
 layout(location=0) out vec4 result;
 float cell3(vec3 p){p=fract(p*vec3(.1031,.11369,.13787));p+=dot(p,p.yzx+19.19);return fract((p.x+p.y)*p.z);}
 float n3(vec3 x){vec3 i=floor(x),f=fract(x);f=f*f*(3.-2.*f);
@@ -375,6 +385,7 @@ const uint said[60]=uint[60](0u,0u,0u,0u,0u,0u,0u,0u,0u,0u, 12u,11u,8u,7u,3u,4u,
 const float long_[6]=float[6](1.,6.,4.,9.,8.,4.);
 float write(vec2 p){if(p.x<0.||p.x>=1.||p.y<0.||p.y>=1.)return 0.;float n=long_[min(text,5u)],x=p.x*n;uint c=said[text*10u+uint(x)];vec2 g=vec2(fract(x)*6.2-.6,p.y*5.);if(g.x<0.||g.x>=5.)return 0.;uint k=uint(g.y)*5u+(4u-uint(g.x));return float((letters[c]>>k)&1u);}
 void main(){
+ if(seamWeight<0.)discard;
  vec3 n=normalize(nrm),v=normalize(-pos);float d=length(pos);
  // Blades too quick to follow, and glass, are seen through.
  float clear_=on(262144u)?(slot==4u?.26+.62*fifth(1.-abs(dot(n,v))):.17):1.;
@@ -483,6 +494,10 @@ R"GLSL(
    rough=mix(rough,.18,rim);shine+=.32*rim;ao*=1.-.7*hole;
   }
  }
+ if(seamWeight<.44){
+  float edge=seamWeight+.08*(cell3(floor(q*165.))-.5);
+  a=mix(vec3(.085,.003,.004),a*vec3(.46,.08,.06),smoothstep(.02,.18,edge))*(1.-smoothstep(.18,.42,edge))+a*smoothstep(.18,.42,edge);
+ }
  if(dot(n,v)<.04)n=normalize(n+v*(.05-dot(n,v)));
  float shut=ao*mix(.80,1.,smoothstep(0.,.5,q.y));
  vec3 l=sun,key=sunlight();float lit=dot(n,l),vis=lightAt(eye+pos,flat_,dot(flat_,l)),nl=max(0.,lit);
@@ -494,7 +509,7 @@ R"GLSL(
  // daylight and occlusion so the face still goes dark at night.
  if(emotion.w>.5&&(slot==0u||slot==7u)){
   float bounce=1.-smoothstep(.025,.28,dot(skin,vec3(.30,.59,.11)));
-  c+=a*skyLight()*open*shut*(.045+.28*bounce)*(.5+.5*up)*through;
+  c+=a*skyLight()*open*shut*(.065+.56*bounce)*(.5+.5*up)*through;
  }
  vec3 h=normalize(l+v);float nh=max(0.,dot(n,h)),nv=clamp(dot(n,v),.04,1.);
  // A head-on dot product can round above 1. Keep the fractional rim
@@ -521,7 +536,7 @@ static int drawn,triangles;static bool missing;
 static bool prepareGpu(){
  using namespace Render::GPU;if(shader&&shadowShader)return true;if(missing)return false;
  if(!build()){missing=true;if(isTest)fail("people.bin is missing");return false;}
- shadowShader=program("People shadows",figureVS,sunFS,"#define SUN_PASS 1\n");shader=program("People",figureVS,figureFS,"","",shadowing);
+ shadowShader=program("People shadows",figureVS,"in float seamWeight;void main(){if(seamWeight<0.)discard;}","#define SUN_PASS 1\n");shader=program("People",figureVS,figureFS,"","",shadowing);
  if(!shader||!shadowShader){if(isTest)fail("people program");return false;}
  GenVertexArrays(1,&vao);GenBuffers(1,&vbo);GenBuffers(1,&ebo);GenBuffers(1,&people);GenBuffers(1,&roll);
  BindVertexArray(vao);BindBuffer(ARRAY,vbo);BufferData(ARRAY,size_t(nv)*sizeof(Vert),verts,0x88e4);

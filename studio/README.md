@@ -118,7 +118,11 @@ Bell Street keeps its own, heavier handling.
 
 ## Movements
 
-**Moves** is where movements of the game's people are made. Five are used in play: climbing a ladder, using the rescue saw, treating somebody on the ground, limping, and being held back at the tape.
+Use **Moves** to edit how people walk, work, react to danger and help casualties. Try **Flinch**, **Duck and shield**, **Panic run** and **Brace for fall**. In play, the last pose guides the arms briefly before the joints give way to the impact.
+
+Open **Reaction preview**, choose **Group of five** and compare outfits at different heights and builds. With **Gore** on **Full**, the injury list can show a separated forearm or shin on either side of an adult. Studio offsets the selected part for inspection. In the game, the impact and ground contacts determine where it lands. **Some** and **Off** keep the figure intact. The preview does not change the player's gore setting.
+
+In **NPC faces**, select a head and try Fear, Shock or Hurt. Play the change to check how the blink, gaze and mouth move in sequence. The comparison uses the original face on the left and your design on the right.
 
 - The line at the bottom is time. Each diamond on it is a key pose. Drag a hand, a foot, the hips, the chest or the head to change the chosen pose; what lies between two poses is worked out the way the game does it.
 - Hands and feet can be fixed to something, such as a rung. They then stay on it whatever the body does.

@@ -10,8 +10,8 @@ R"GLSL(
   }
   else if(s==13u){
    float u=clamp((d-.012)/.075,0.,1.);
-   p.y=1.737+(p.y-1.749)*(1.+.45*profileB.x)+.023*face.z-.007*pain
-       -.040*(u-.40)*face.w+.008*sin(3.14159*u);
+   p.y=1.737+(p.y-1.749)*(1.+.45*profileB.x)+.020*face.z-.005*pain+.004*(.5-u)
+       -.046*(u-.40)*face.w+.009*sin(3.14159*u)+.003*side*expressionA.y;
    p.z-=side*(.004*expressionA.z+.003*face.w);
    p.x+=.004+.0015*abs(face.w);
   }else if(s==0u||s==1u){
@@ -22,10 +22,13 @@ R"GLSL(
    p.z*=1.+profileA.x*.21*jaw+profileA.w*.105*cheek+profileA.z*.24*tip;
    p.x+=tip*profileA.z*.034+cheek*(.012*profileA.w+.008*max(0.,face.y))+chin*.016*profileA.y;
    // Taper the very end of long noses without flattening the bridge.
-   p.x-=.38*max(0.,p.x-.134)*(1.-smoothstep(.018,.046,d));
+   p.x-=.56*max(0.,p.x-.134)*(1.-smoothstep(.018,.046,d));
    p.y+=cheek*(max(0.,face.y)*.006+.005*expressionA.z)-chin*.019*profileA.y;
    float lower=front*(1.-smoothstep(1.547,1.595,at0.y))*smoothstep(1.49,1.51,at0.y);
-   p.y-=open*.028*lower;
+   p.y-=open*.026*lower;
+   float corner=front*exp(-dot(vec2((d-.036)/.021,(at0.y-1.587)/.023),vec2((d-.036)/.021,(at0.y-1.587)/.023)));
+   p.y+=corner*(.006*face.y+.004*pain);
+   p.x+=corner*(.004*expressionA.z-.003*open);
    p.x-=open*.012*lower;
    p.z+=expressionA.y*.007*lower;
   }
@@ -48,15 +51,19 @@ R"GLSL(
    vec2 e=vec2(q.z-g*.047-mood.x*.015,q.y-1.699-mood.y*.013);
    float radius=.015*(1.+profileB.y*.21),r=length(e)/radius;
    vec3 iris=dye*mix(.54,1.53,smoothstep(-.006,.012,-e.y));
+   iris*=.94+.12*dot(e,e)/max(.0001,radius*radius);
    iris*=1.-.62*smoothstep(.76,1.,r);
    iris=mix(vec3(.008,.006,.008),iris,smoothstep(.49,.55,r+face.z*.08));
    vec3 eyeWhite=vec3(.80,.77,.70)*(.65+.35*smoothstep(.0,.016,edge));
    vec3 ball=mix(iris,eyeWhite,smoothstep(.97,1.03,r));
+   ball*=1.-.25*exp(-max(0.,top-d.y)*190.);
    ball+=vec3(1.35)*(1.-smoothstep(.0021,.0034,length(e-vec2(.004,.006))));
    ball+=vec3(.4)*(1.-smoothstep(.0006,.0016,length(e+vec2(.004,.005))));
    float lash=1.-smoothstep(.0008,.0027,abs(d.y-top));
    a=mix(skin*vec3(.94,.79,.76),ball,smoothstep(-.0006,.0006,edge)*smoothstep(.0,.06,arch));
    a=mix(a,hairs*.23,.83*lash*arch);
+   float water=(1.-smoothstep(.0003,.0015,abs(d.y-bottom)))*arch;
+   a+=vec3(.13,.075,.058)*water*(1.-max(0.,lid));
    shine=.24*smoothstep(.0,.003,edge);
   }
   if(slot==0u&&q.y>1.5&&q.x>.025){
@@ -72,20 +79,22 @@ R"GLSL(
    float crease=abs(q.y-1.725-.009*side/.06);
    float worry=smoothstep(.28,.78,face.w);
    float bridge=(1.-smoothstep(.005,.018,abs(side-.011)));
+   float orbital=length(vec2((side-.047)/.041,(q.y-1.699)/.035));
+   a*=1.-.115*front*exp(-abs(orbital-1.)*4.)*(1.-smoothstep(1.71,1.73,q.y));
    a*=1.-.19*worry*bridge*exp(-crease*105.)*front;
    float fold=abs(q.y-1.626+1.35*(side-.031));
    a*=1.-.17*(tight+max(0.,face.y))*exp(-fold*310.)*smoothstep(.03,.058,side)*front;
    // A curved upper lip, lower lip, tongue and two separate rows of teeth.
-   float width=.037+.010*face.y+.009*tight-.004*open;
+   float width=.039+.007*face.y+.007*tight-.003*open;
    float u=q.z/width,k=max(0.,1.-u*u),arch=sqrt(k);
    float line=1.585+face.y*.014*(u*u-.38)+.011*shear*u;
    float hi=line+(.008*open+.002*tight)*k-.0014*exp(-u*u*26.);
    float lo=line-(.031-.005*max(0.,face.y))*open*arch;
-   float inner=min(hi-q.y,q.y-lo);
+   float inner=min(hi-q.y,q.y-lo)+.0012*k;
    float border=1.-smoothstep(1.,1.13,abs(u));
-   float lip=smoothstep(-.006*k-.002,-.001,inner)*border;
-   a=mix(a,a*vec3(.90,.40,.38),.69*lip);
-   float tooth=(.002+open*.006+tight*.002)*smoothstep(.02,.23,open);
+   float lip=smoothstep(-.008*k-.002,-.001,inner)*border;
+   a=mix(a,a*vec3(.86,.37,.35)+vec3(.024,.002,.003),.72*lip);a+=vec3(.062,.036,.03)*border*k*exp(-abs(q.y-lo+.002)*630.);
+   float tooth=(.001+open*.005+tight*.001)*smoothstep(.02,.23,open);
    vec3 cavity=mix(vec3(.039,.006,.009),vec3(.45,.066,.07),smoothstep(.72,1.,(hi-q.y)/max(.001,hi-lo))*k);
    float teeth=1.-smoothstep(tooth-.0007,tooth+.0007,hi-q.y);
    teeth=max(teeth,tight*(1.-smoothstep(.002,.004,q.y-lo)));
@@ -101,7 +110,7 @@ enum FacePose {PoseNormal,PoseFear,PoseHurt,PoseShock,PoseAnger,PoseGrief,PoseRe
 struct Performance {float mouth,smile,brow,slant,lids,gaze,above,twistFace,clench;};
 struct Portrait {U seed;float shape[8];Performance poses[8];};
 static constexpr Portrait portraits[]={
- {4069191487u,{0.51f,0.26f,-0.48f,0.22f,-0.49f,0.06f,0.46f,0.26f},{ // Rowan
+ {4069191487u,{0.38f,0.32f,-0.25f,0.37f,-0.22f,0.17f,0.46f,0.26f},{ // Rowan
   {0,0.08f,-0.15f,0.05f,0.08f,0,0,0.09f,0}, // Normal
   {0.67f,-0.64f,0.51f,0.87f,-0.47f,0.41f,0.25f,0.14f,0.04f}, // Fear
   {0.29f,-0.54f,-0.51f,0.67f,0.83f,-0.29f,-0.4f,0.78f,0.94f}, // Hurt
@@ -111,7 +120,7 @@ static constexpr Portrait portraits[]={
   {0.19f,0.84f,0.02f,0.34f,0.26f,-0.15f,0.18f,-0.24f,0.07f}, // Relief
   {0.7f,1,0.28f,0.13f,0.62f,0,0.08f,0.15f,0}, // Laugh
  }},
- {1974771233u,{-0.26f,0.14f,-0.68f,0.4f,0.04f,-0.04f,0.12f,0.62f},{ // Leon
+ {1974771233u,{-0.14f,0.21f,-0.33f,0.29f,0.19f,0.1f,0.12f,0.62f},{ // Leon
   {0,0.14f,-0.23f,-0.12f,0.08f,0,0,0.09f,0}, // Normal
   {0.54f,-0.26f,0.36f,0.65f,-0.22f,-0.54f,0.05f,0.43f,0.04f}, // Fear
   {0.18f,-0.64f,-0.48f,-0.58f,0.92f,-0.29f,-0.4f,0.53f,1}, // Hurt
@@ -121,7 +130,7 @@ static constexpr Portrait portraits[]={
   {0.19f,0.84f,0.02f,0.34f,0.26f,-0.15f,0.18f,-0.24f,0.07f}, // Relief
   {0.7f,1,0.28f,0.13f,0.62f,0,0.08f,0.15f,0}, // Laugh
  }},
- {1549756826u,{0.65f,0.1f,-0.63f,-0.17f,0.32f,-0.14f,0.31f,0.48f},{ // Ellis
+ {1549756826u,{0.57f,0.29f,-0.29f,-0.26f,0.43f,0.04f,0.31f,0.48f},{ // Ellis
   {0,-0.22f,-0.24f,-0.18f,0.29f,0,0,0.09f,0}, // Normal
   {0.25f,-0.81f,0.24f,0.89f,-0.17f,0.11f,-0.21f,0.14f,0.76f}, // Fear
   {0.08f,-0.92f,-0.64f,0.49f,0.97f,-0.29f,-0.4f,-0.44f,0.65f}, // Hurt
@@ -131,7 +140,7 @@ static constexpr Portrait portraits[]={
   {0.19f,0.84f,0.02f,0.34f,0.26f,-0.15f,0.18f,-0.24f,0.07f}, // Relief
   {0.7f,1,0.28f,0.13f,0.62f,0,0.08f,0.15f,0}, // Laugh
  }},
- {3118704956u,{-0.17f,-0.18f,0.22f,0.55f,0.51f,0.15f,0.17f,0},{ // Mira
+ {3118704956u,{-0.32f,-0.12f,0.14f,0.68f,0.32f,0.23f,0.17f,0},{ // Mira
   {0,0.31f,0.09f,0.05f,0.08f,-0.15f,0,0.09f,0}, // Normal
   {0.38f,-0.3f,0.72f,0.5f,-0.32f,-0.52f,0.44f,-0.37f,0.04f}, // Fear
   {0.6f,-0.51f,-0.37f,0.83f,1,-0.29f,-0.4f,-0.34f,0.29f}, // Hurt
@@ -141,7 +150,7 @@ static constexpr Portrait portraits[]={
   {0.19f,0.84f,0.02f,0.34f,0.26f,-0.15f,0.18f,-0.24f,0.07f}, // Relief
   {0.7f,1,0.28f,0.13f,0.62f,0,0.08f,0.15f,0}, // Laugh
  }},
- {2508945787u,{-0.63f,0.46f,-0.25f,0.13f,0.3f,0.1f,0.9f,0},{ // Nell
+ {2508945787u,{-0.47f,0.33f,-0.17f,0.32f,0.14f,0.2f,0.9f,0},{ // Nell
   {0,0.39f,0.06f,0.19f,0.08f,0.16f,0,0.09f,0}, // Normal
   {0.97f,-0.43f,0.76f,0.78f,-0.59f,0,0.39f,0.14f,0.04f}, // Fear
   {0.48f,-0.15f,-0.46f,-0.34f,0.71f,-0.29f,-0.4f,-0.79f,0.81f}, // Hurt
@@ -151,7 +160,7 @@ static constexpr Portrait portraits[]={
   {0.19f,0.84f,0.02f,0.34f,0.26f,-0.15f,0.18f,-0.24f,0.07f}, // Relief
   {0.7f,1,0.28f,0.13f,0.62f,0,0.08f,0.15f,0}, // Laugh
  }},
- {1408362973u,{0.55f,-0.55f,0.4f,0.56f,0.34f,0.1f,0.41f,0},{ // Iona
+ {1408362973u,{0.34f,-0.37f,0.31f,0.63f,0.23f,0.19f,0.41f,0},{ // Iona
   {0,0.16f,0.12f,0.08f,0.08f,0,0,0.09f,0}, // Normal
   {0.19f,-0.63f,0.36f,0.89f,-0.4f,0.17f,0.1f,-0.2f,0.04f}, // Fear
   {0.45f,-0.65f,-0.36f,0.68f,0.59f,-0.24f,-0.4f,-0.5f,0.15f}, // Hurt

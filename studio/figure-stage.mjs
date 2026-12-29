@@ -15,17 +15,23 @@ const VS=`#version 300 es
 layout(location=0) in vec3 xyz;layout(location=1) in vec2 folded;layout(location=2) in uvec4 code;layout(location=3) in vec4 extra;
 uniform vec4 joint[72];uniform mat4 view;uniform vec4 shape;uniform vec4 face;uniform bool shadow;
 ${uniforms}
-out vec3 pos,nrm,q;out float ao;flat out uint slot;
+uniform int cut;out float seamWeight;out vec3 pos,nrm,q;out float ao;flat out uint slot;
 void main(){vec3 p=xyz/16000.,n=vec3(folded.x,1.-abs(folded.x)-abs(folded.y),folded.y);if(n.y<0.)n.xz=(1.-abs(n.zx))*vec2(n.x<0.?-1.:1.,n.z<0.?-1.:1.);q=p;uint s=code.w;
  if(shape.y>0.)p.x+=shape.y*exp(-pow((p.y-1.06)/.13,2.))*smoothstep(-.02,.09,p.x)*.55*(1.-smoothstep(.17,.21,abs(p.z)));
  ${sculpt} if(p.y>1.49&&p.x>-.03&&(s<2u||s==13u)){float side=abs(p.z);if(s==13u)p.y+=face.z*.024-face.w*(side-.045)*.62;else{float low=smoothstep(1.594,1.556,p.y)*smoothstep(.030,.066,p.x)*smoothstep(1.492,1.510,p.y);p.y-=face.x*.036*low;}}
  mat3x4 m=mat3x4(0.);vec3 w=vec3(1.-extra.x-extra.y,extra.x,extra.y);for(int i=0;i<3;i++){int b=int(code[i])*3;m+=mat3x4(joint[b],joint[b+1],joint[b+2])*w[i];}
+ seamWeight=1.;
+ if(cut!=0){
+  uint first=uint(abs(cut));float part=0.;
+  for(int j=0;j<3;j++)if(code[j]==first||code[j]==first+2u||code[j]==first+4u)part+=w[j];
+  seamWeight=cut>0?.5-part:part-.5;
+ }
  pos=vec4(p,1.)*m;nrm=vec4(n,0.)*m;if(shadow){pos-=vec3(.55,1.,-.35)*pos.y;pos.y=.003;}ao=extra.z;slot=s;gl_Position=view*vec4(pos,1.);}`
 const FS=`#version 300 es
-precision highp float;in vec3 pos,nrm,q;in float ao;flat in uint slot;uniform vec3 colour[16];uniform vec4 face,mood;uniform vec3 eye;uniform uint wear;uniform bool shadow;uniform float ghost,woman;uniform vec4 injury;out vec4 o;
+precision highp float;in float seamWeight;in vec3 pos,nrm,q;in float ao;flat in uint slot;uniform vec3 colour[16];uniform vec4 face,mood;uniform vec3 eye;uniform uint wear;uniform bool shadow;uniform float ghost,woman;uniform vec4 injury;out vec4 o;
 ${uniforms}
 float h(vec3 p){p=fract(p*vec3(.1031,.11369,.13787));p+=dot(p,p.yzx+19.19);return fract((p.x+p.y)*p.z);}
-void main(){if(shadow){o=vec4(0.,0.,0.,.30);return;}vec3 n=normalize(nrm),v=normalize(eye-pos),a=colour[slot];if(!gl_FrontFacing)n=-n;float side=abs(q.z),shine=0.;
+void main(){if(seamWeight<0.)discard;if(shadow){o=vec4(0.,0.,0.,.30);return;}vec3 n=normalize(nrm),v=normalize(eye-pos),a=colour[slot];if(!gl_FrontFacing)n=-n;float side=abs(q.z),shine=0.;
  ${paint} {
  if(slot==0u&&q.y>1.50&&side<.18&&q.x>.045){a*=mix(vec3(1.),vec3(1.1,.7,.66),.35*exp(-pow((side-.072)/.026,2.)-pow((q.y-1.634)/.022,2.)));float w=.038+.010*max(0.,face.y),k=1.-pow(q.z/w,2.),y0=1.585+face.y*.0165*(1.-k-.42);
   if(k>0.){float up=y0+face.x*.0065*k,lo=y0-face.x*.04*sqrt(k);if(q.y<up&&q.y>lo&&face.x>.03)a=q.y>up-.0098&&face.x>.12?vec3(.8,.77,.7):vec3(.06,.01,.014);else if(abs(q.y-y0)<.0026&&face.x<.1)a*=vec3(.3,.16,.15);}}
@@ -40,6 +46,10 @@ void main(){if(shadow){o=vec4(0.,0.,0.,.30);return;}vec3 n=normalize(nrm),v=norm
   float radius=distance(q,injury.xyz)+h(floor(q*245.))*.006;
   a=mix(a,a*vec3(.43,.08,.045)+vec3(.095,.003,.003),1.-smoothstep(.48,1.,radius/abs(injury.w)));
   if(injury.w>0.)a=mix(a,vec3(.025,.001,.001),1.-smoothstep(.007,.017,radius));
+ }
+ if(seamWeight<.44){
+  float edge=seamWeight+.08*(h(floor(q*165.))-.5);
+  a=mix(mix(vec3(.085,.003,.004),a*vec3(.46,.08,.06),smoothstep(.02,.18,edge)),a,smoothstep(.18,.42,edge));
  }
  vec3 l=normalize(vec3(.55,1.,-.35));float d=dot(n,l),lit=slot==0u?max(0.,(d+.25)/1.25):max(0.,d);vec3 c=a*(lit*vec3(1.06,1.,.9)*1.05+mix(vec3(.24,.21,.20),vec3(.50,.58,.68),.5+.5*n.y)*mix(ao,1.,.25));
  c+=pow(max(0.,dot(n,normalize(l+v))),mix(18.,90.,shine))*(.04+shine*.6);c+=pow(1.-max(0.,dot(n,v)),3.)*.10*vec3(.7,.85,1.);o=vec4(pow(min(c,vec3(1.)),vec3(1./2.2)),ghost);}`
@@ -64,7 +74,7 @@ export function figureStage(canvas,buf){
   view=times(P,V);cam={e,f,r,u,W,H,per:s*2/H}
  }
  const project=p=>{const q=[0,1,2,3].map(i=>view[i]*p[0]+view[4+i]*p[1]+view[8+i]*p[2]+view[12+i]);return [(q[0]/q[3]*.5+.5)*cam.W,(.5-q[1]/q[3]*.5)*cam.H]}
- function figure({stance,job='civilian',seed=0,at=[0,0,0],yaw=0,extra=[],drop=[],ghost=1,lying,design,fit,injury}){
+ function figure({stance,job='civilian',seed=0,at=[0,0,0],yaw=0,extra=[],drop=[],ghost=1,lying,design,fit,injury,cut=0}){
   const base=look(job,seed)
   const ref=fit?{...base,tall:fit.tall||base.tall,girth:fit.girth||base.girth,belly:fit.girth?Math.max(0,fit.girth-1)*(base.woman?.24:.62):base.belly,colour:{...base.colour,...fit.colours}}:base
   const l=design?{...ref,across:1+.13*design.width,high:1+.09*design.height,colour:{...ref.colour,...design.colours}}:ref
@@ -87,7 +97,18 @@ export function figureStage(canvas,buf){
    if(design.hair)kit.add(design.hair)
    if(design.specs)kit.add('Specs');else kit.delete('Specs')
   }
-  draw([...kit],w,ghost);return {world,g,woman:w,tall:l.tall}
+  if(job==='child'||!injury||injury[3]<=0)cut=0
+  gl.uniform1i(people.at('cut'),cut)
+  draw([...kit],w,ghost)
+  if(cut){
+   const offset=spin([.08,-.08,cut%2?-.23:.23])
+   for(let b=0;b<24;b++)for(let i=0;i<3;i++)M[b*12+i*4+3]+=offset[i]
+   gl.uniform4fv(people.at('joint'),M)
+   gl.uniform1i(people.at('cut'),-cut)
+   draw([...kit],w,ghost)
+   gl.uniform1i(people.at('cut'),0)
+  }
+  return {world,g,woman:w,tall:l.tall}
  }
  const min1=x=>Math.min(1,x)
  function draw(list,w,ghost=1,shades=true){

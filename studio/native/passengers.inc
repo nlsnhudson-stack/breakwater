@@ -42,17 +42,17 @@ static void board(Load& l,const A::State& a,int index){
  const U salt=Phys::mix(U(index)*7919u+U(a.model)*31u+U(a.livery)*5u+11u);const float full=l.n<20?.6f:.84f;
  for(int j=0;j<l.n;j++){
   auto& r=l.r[j];r.still=-1;const U h=Phys::mix(salt+U(j)*613u);if(rnd(h)>full)continue;r.who=h|1u;r.how=Belted;r.free=rnd(h+29)<.24f;const V c=A::centreOfSeat[a.model][j];const float w=facing(a.model,j);r.f={0,0,w};r.at={c.x,floorOf(a.model,j),c.z+.035f*w};
-  const float k=rnd(h+17);l.look[j]=F::dress(r.who,k<.24f?F::Smartly:F::Civilian);l.look[j].kit&=~(bit(F::Shopping)|bit(F::MedBag));
+  const float k=rnd(h+17);l.look[j]=F::dress(r.who,k<.24f?F::Smartly:F::Civilian,true);l.look[j].kit&=~(bit(F::Shopping)|bit(F::MedBag));
  }
  for(int j=l.n;j<room;j++)l.r[j].still=-1;
  // Two of them at the controls. The one on the left gives up the seat to a player.
- l.crew=0;if(A::fore[a.model].n&&ab(A::fleet[a.model].spec.eye.x)>.2f){const V e=A::fleet[a.model].spec.eye;l.crew=flyers;for(int k=0;k<flyers;k++){auto& r=l.r[l.n+k];const U h=Phys::mix(salt+U(k)*1213u+9u);r.who=h|1u;r.how=k||(!A::has(a,0)&&!A::has(a,1))?Belted:Nobody;r.at={k?-e.x:e.x,e.y-1.195f,e.z+.09f};r.f={0,0,-1};r.to=r.at;l.look[l.n+k]=F::dress(r.who,F::Officer);l.look[l.n+k].wear&=~U(F::Wool);}}
+ l.crew=0;if(A::fore[a.model].n&&ab(A::fleet[a.model].spec.eye.x)>.2f){const V e=A::fleet[a.model].spec.eye;l.crew=flyers;for(int k=0;k<flyers;k++){auto& r=l.r[l.n+k];const U h=Phys::mix(salt+U(k)*1213u+9u);r.who=h|1u;r.how=k||(!A::has(a,0)&&!A::has(a,1))?Belted:Nobody;r.at={k?-e.x:e.x,e.y-1.195f,e.z+.09f};r.f={0,0,-1};r.to=r.at;l.look[l.n+k]=F::dress(r.who,F::Officer,true);l.look[l.n+k].wear&=~U(F::Wool);}}
  for(int j=0;j<l.n;j++)l.firm[j]=1;
  if(l.n<60)return;
  {const auto& c=A::cabin[a.model];const V h=A::thingHalf[A::Trolley];l.trolley=1;l.cart={0,c.floor+h.y,A::cabinEnd[a.model]-h.z-.12f};}
  float z0=1e9f,z1=-1e9f;int a0=0,a1=0;for(int j=0;j<l.n;j++){const V c=A::centreOfSeat[a.model][j];if(c.z<z0)z0=c.z,a0=j;if(c.z>z1)z1=c.z,a1=j;}
  const float spots[]={z0-.95f,z0+(z1-z0)*.38f,z0+(z1-z0)*.66f,z1+.85f};
- for(int k=0;k<crewMost-flyers;k++){auto& r=l.r[l.n+l.crew+k];const U h=Phys::mix(salt+U(k)*977u+5u);r.who=h|1u;r.how=Standing;const float z=clamp(spots[k],A::cabin[a.model].z0+.35f,A::cabinEnd[a.model]-1.35f);int by=0;float best=1e9f;for(int j=0;j<l.n;j++){const float d=ab(A::centreOfSeat[a.model][j].z-z)+(k&1?A::centreOfSeat[a.model][j].y:-A::centreOfSeat[a.model][j].y)*.01f;if(d<best)best=d,by=j;}r.at={0,floorOf(a.model,by),z};r.to=r.at;r.f={0,0,k&1?-1.f:1.f};l.look[l.n+l.crew+k]=F::dress(r.who,F::Steward);}
+ for(int k=0;k<crewMost-flyers;k++){auto& r=l.r[l.n+l.crew+k];const U h=Phys::mix(salt+U(k)*977u+5u);r.who=h|1u;r.how=Standing;const float z=clamp(spots[k],A::cabin[a.model].z0+.35f,A::cabinEnd[a.model]-1.35f);int by=0;float best=1e9f;for(int j=0;j<l.n;j++){const float d=ab(A::centreOfSeat[a.model][j].z-z)+(k&1?A::centreOfSeat[a.model][j].y:-A::centreOfSeat[a.model][j].y)*.01f;if(d<best)best=d,by=j;}r.at={0,floorOf(a.model,by),z};r.to=r.at;r.f={0,0,k&1?-1.f:1.f};l.look[l.n+l.crew+k]=F::dress(r.who,F::Steward,true);}
  (void)a0;(void)a1;l.crew+=crewMost-flyers;
 }
 // ---- What a loose body in the cabin runs into ----------------------------------

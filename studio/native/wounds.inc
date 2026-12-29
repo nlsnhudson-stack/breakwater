@@ -70,6 +70,9 @@ static void wounded(Soul& s,const Met& m,V d){
  dropAll(s);
  if(s.dead){if(limp(s))Dolls::hit(s.doll,m.at,push,.3f);return;}
  s.threat=m.at-d*8.f;s.fear=1;s.struckAt=simTick;s.buckleAt=0;
+ const V right={-s.f.z,0,s.f.x},lever=m.at-s.p;
+ s.recoilPitch=dot(d,s.f)*.31f;s.recoilRoll=dot(d,right)*.32f;
+ s.recoilTurn=clamp(dot(cross(lever,d),V{0,1,0})*1.8f,-.58f,.58f);
  auto fall=[&](float force){
   if(prone){
    if(!limp(s))s.doll=Dolls::start(q,{},s.seed+simTick);
@@ -82,7 +85,7 @@ static void wounded(Soul& s,const Met& m,V d){
  };
  if(critical(q,m,d)){
   s.dead=1;s.hurt=1;s.bleed=4;s.lame=0;fall(7);
-  if(limp(s))Dolls::doll[s.doll-1].tone=.05f;
+  if(limp(s))Dolls::doll[s.doll-1].tone=0;
   s.until=simTick+60*200;return;
  }
  // An arm drops immediately. Take a few unsteady steps before going down.

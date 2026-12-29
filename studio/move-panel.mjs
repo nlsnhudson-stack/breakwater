@@ -16,7 +16,7 @@ export async function movePanel(root,{api,status,quiet=false}){
  <div class="planrail"><h3>Movements</h3><div id="mvList" class="list"></div><h3>Shown on</h3><label>Who<select id="mvWho">${Object.entries(lines).map(([k,v])=>`<option value="${k}">${v}`).join('')}</select></label><button class="wide" id="mvOther">Somebody else</button>
  <details id="mvLab"><summary style="cursor:pointer;padding:10px 0">Reaction preview</summary>
  <label>People<select id="mvGroup"><option>Solo</option><option>Group of five</option></select></label>
- <label>Injury<select id="mvHit"><option value="auto">Follow move</option><option value="none">None</option><option value="arm">Left arm</option><option value="leg">Right leg</option></select></label>
+ <label>Injury<select id="mvHit"><option value="auto">Follow move</option><option value="none">None</option><option value="arm">Left arm</option><option value="leg">Right leg</option><option value="7">Detached left forearm</option><option value="8">Detached right forearm</option><option value="15">Detached left shin</option><option value="16">Detached right shin</option></select></label>
  <label>Gore<select id="mvGore"><option>Off</option><option>Some</option><option>Full</option></select></label>
  <label>Height<input type="range" id="mvTall" min="85" max="105" value="96"></label>
  <label>Build<input type="range" id="mvWidth" min="86" max="140" value="100"></label>
@@ -46,12 +46,13 @@ export async function movePanel(root,{api,status,quiet=false}){
   stage.begin({yaw,pitch,far:group?far*1.45:far,at:centre,flat:view!=='Free',slide})
   const hit=$('mvHit').value==='auto'?({'Guard arm':'arm',Limp:'leg',Hobble:'leg'}[move.name]??'none'):$('mvHit').value
   const size=[0,-.035,.048+.063*time][$('mvGore').selectedIndex]
-  const injury=hit==='none'?null:hit==='arm'?[.047,1.24,-.26,size]:[.062,.68,.10,size]
+  const cut=Number(hit)||0
+  const injury=cut?[0,cut<10?1.16:.48,(cut%2?-1:1)*(cut<10?.27:.1),size]:hit==='none'?null:hit==='arm'?[.047,1.24,-.26,size]:[.062,.68,.10,size]
   if(group)for(const i of [-2,-1,1,2]){
    const offset=(move.kind==='loop'||move.kind==='walk')?(time+.23*i+1)%1:K.clamp(time-.08*i,0,1)
-   stage.figure({stance:poses(offset),job:who,seed:(seed+2048+i)%2048,at:[-.26*Math.abs(i),0,i*.94],injury})
+   stage.figure({stance:poses(offset),job:who,seed:(seed+2048+i)%2048,at:[-.26*Math.abs(i),0,i*.94],injury,cut})
   }
-  const extra=tools[move.prop]??[],q=stage.figure({stance:s,job:who,seed,fit,injury,extra,drop:who==='medic'?[]:['MedBag']})
+  const extra=tools[move.prop]??[],q=stage.figure({stance:s,job:who,seed,fit,injury,cut,extra,drop:who==='medic'?[]:['MedBag']})
   cast=q.g.at;props(q,s)
   if(!playing){ // the poses before and after, and the way the hands and feet go
    const n=move.keys.length;if(n>1&&$('mvGhost')?.checked)for(const j of [at-1,at+1]){if(j<0||j>=n){if(move.kind!=='loop'&&move.kind!=='walk')continue}stage.figure({stance:poses(move.keys[(j+n)%n].t),job:who,seed,fit,ghost:.16})}

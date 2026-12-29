@@ -10,6 +10,28 @@ static void run(){
  user.eye=road+V{-6,3,5};for(int k=0;k<6;k++)tick();const float y=groundY(road+V{0,1,0},3);
  struct Case {const char* name;float v;int kind,ticks;};static const Case cases[]={{"shove",3,0,420},{"car-8",8,1,420},{"car-14",14,1,420},{"car-30",30,1,600},{"bus-13",13,2,420},{"blast-near",3,3,480},{"blast-far",3,4,420},{"roof",12,5,600},{"shot",3,6,420},{"trip",4,7,420},{"tower",60,5,720},{"heap",3,8,600}};
  int failed=0;
+ if(only<0){
+  C::clearAll();const int blood=Quality::picks.blood;
+  const V here={road.x,y+.02f,road.z};
+  for(int g=0;g<4;g++){
+   Quality::picks.blood=g%3;
+   auto& s=*C::born(here,{1,0,0},232u+g,g==3?F_::Child:F_::Civilian);
+   C::throwDown(s,{1,2,0},1);
+   C::blastInjury(s,here+V{.35f,1,0},1.4f);
+   bool good=C::limp(s)&&bool(s.dead)==(g!=3);
+   if(good){
+    auto& d=D::doll[s.doll-1];good=bool(d.detached)==(g==2);
+    if(d.detached){d.v[d.detached].z+=3;for(int j=0;j<9;j++)D::run(d);good=good&&len(D::separation(d,1))>.10f&&d.tone==0;}
+   }
+   failed+=!good;logline("DOLL blast injury %d %s",g,good?"PASS":"FAIL");
+  }
+  Quality::picks.blood=blood;
+  C::clearAll();
+  const int active=D::awake;D::awake=D::busiest;
+  auto& s=*C::born(here,{1,0,0},87u,F_::Civilian);C::throwDown(s,{3,5,0},3);
+  const bool cheap=!C::limp(s)&&ab(s.spin)>1;
+  failed+=!cheap;logline("DOLL overflow %s",cheap?"PASS":"FAIL");D::awake=active;
+ }
  for(int c=0;c<int(sizeof cases/sizeof *cases);c++){
   if(only>=0&&only!=c)continue;for(int j=0;j<Actors::nRoad+Actors::streetCars;j++)Actors::states[j].hidden=true;auto& q=cases[c];C::clearAll();D::worstGap=D::worstBend=D::worstDeep=D::longBend=D::longDeep=0;D::broke=0;D::spent=0;carOn=false;float far=0,quick=0,most=0;int rest=-1,up=-1;const int crowd=q.kind==8?36:q.kind==4?9:q.kind==3?5:3;V seenAt[40];
   for(int i=0;i<crowd;i++){V p=road+V{(i%6)*.75f-1.0f,0,(i/6)*.8f+(i%2)*.25f-(crowd>9?2.f:0)};if(q.kind==1||q.kind==2)p=road+V{float(i)*1.3f,0,(i-1)*.62f};p.y=y+(q.kind==5?(q.v>40?46.f:q.v)+i*.6f:0);auto* s=C::born(p,q.kind==6?V{-1,0,0}:C::aim(1.9f*i+.4f),Phys::mix(c*77u+i*5u+3u),i%7==6?F_::Child:F_::Civilian);s->state=C::Gaze;s->pose=C::Stand;s->until=simTick+9999;s->threat=road;s->since=simTick;s->drawn=-9;s->now=F_::stand(0,s->seed);seenAt[i]=p;}
@@ -18,7 +40,7 @@ static void run(){
   if(q.kind==1||q.kind==2){carOn=true;carF={1,0,0};carV={q.v,0,0};float best=1e9f;for(int j=0;j<Actors::nRoad+Actors::streetCars;j++){const U t=Actors::seeds[j].kind;const float w=ab(Actors::shellHeight(t)-(q.kind==2?4.3f:1.46f))+.2f*ab(Actors::halfLength(t)-(q.kind==2?5.2f:2.2f));if(!Cars06::ship(t)&&w<best){best=w;slot=j;}}const U t=Actors::seeds[slot].kind;carL=Actors::halfLength(t);carW=Actors::halfWidth(t);carH=Actors::shellHeight(t);carAt=road+V{-carL-1.2f,y-road.y,0};}
   for(int k=0;k<q.ticks;k++){
    if(k==1){if(q.kind==0)for(int i=0;i<crowd;i++)C::throwDown(C::souls[i],C::aim(2.f*i)*q.v,4);if(q.kind==3||q.kind==4)C::blast(road+V{.5f,.2f,-.9f},q.kind==3?3.2f:6.f);if(q.kind==5)for(int i=0;i<crowd;i++){auto& s=C::souls[i];s.state=C::Fall;s.goal=s.p+V{0,.5f,0};s.v={1.2f,0,0};s.since=simTick;}if(q.kind==6)for(int i=0;i<crowd;i++){V p=C::souls[i].p+V{0,.5f+.45f*i,0};C::shot(p-V{4,0,0},p+V{4,0,0});}if(q.kind==7)for(int i=0;i<crowd;i++){auto& s=C::souls[i];s.pace=q.v;C::throwDown(s,s.f*q.v+V{0,.8f,0},0);if(C::limp(s)){auto& d=D::doll[s.doll-1];d.v[F_::CalfL]=d.v[F_::CalfR]=s.f*.6f;}}if(q.kind==8)C::blast(road+V{.8f,.2f,0},5);}
-   ++simTick;Actors::clockTime+=1.f/60;if(carOn){carAt+=carV*D::dt;if(carAt.x>road.x+60)carOn=false;{auto& a=Actors::states[slot];a.p=carAt;a.dir=carF;a.speed=len(carV);a.sign=1;a.committed=true;a.parked=false;a.hidden=!carOn;a.stamp=float(simTick);}for(int i=0;i<crowd;i++){auto& s=C::souls[i];if(s.state==C::Gaze&&ab(s.p.z-carAt.z)<carW+.22f&&ab(s.p.x-carAt.x)<carL+.35f){C::hashed=false;C::traffic(carAt,carF,carL,carW,q.v,true);}}}
+   ++simTick;Actors::clockTime+=1.f/60;if(carOn){carAt+=carV*D::dt;if(carAt.x>road.x+60)carOn=false;{auto& a=Actors::states[slot];a.p=carAt;a.dir=carF;a.speed=len(carV);a.sign=1;a.committed=true;a.parked=false;a.hidden=!carOn;a.stamp=float(simTick);}C::hashed=false;C::traffic(carAt,carF,carL,carW,q.v,true,carH);}
    
    D::step();for(int i=0;i<C::count;i++)C::live(C::souls[i]);eventCount=0;
    int busy=0;for(auto& d:D::doll)if(d.used){busy+=!d.asleep;for(U b=0;b<F_::limbs;b++){quick=mx(quick,len(d.v[b]));most=mx(most,d.p[b].y-y);}}if(k>5&&!busy&&rest<0)rest=k;if(busy)rest=-1;
