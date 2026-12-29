@@ -4,7 +4,7 @@ Written by `node tools/faults.mjs`, run in `studio`. Do not edit it by hand.
 
 **Solved faults are finished.** Do not look into, rework or "improve" one unless the player reports it again. Read how a like one was solved before starting on a new one.
 
-## Open: 13
+## Open: 16
 
 - **F029** Firefighter holds the casualty by the legs with their head hanging below the arms. *(Codex is on it since 2026-12-28)*
   - Check cradle and the arm targets in native/rescue.inc against the fallen pose in native/crowd.inc. The body and the hands are positioned separately.
@@ -51,6 +51,9 @@ Written by `node tools/faults.mjs`, run in `studio`. Do not edit it by hand.
 - **F056** SOME CARS LOOK WONKEY BUT ITS ESPECIAL NOTISABLE WHEN CLIMBING PILES OF RUBLE ALSO SEEMS TO CLIP THE LOW PILES OF RUBLLE BUT CORECTLY CLIMES THE TALL PILES *(Codex is on it since 2026-12-29)*
   - native/street_suspension.inc now samples low banks, street_ride.inc checks belly clearance, game.inc limits forward travel into a steep lip and coach.inc rotates the body without shearing it. Ride and cars passed. Fixed tower climbed 8.50 m, max step 0.12 m, worst centre depth 0.15 m down from 0.64. Saved pose still looks steep. Check tyre contact in a fresh drive.
   - Final run with original tower timing and the new car physics drove 38.09 m, climbed 7.44 m, maximum step 0.12 m and centre depth 0.00 m. Check wheel contact visually on the low edge.
+- **F061** Residents stay seated in the living room when their wall is destroyed.
+- **F062** Scared people flail their arms and lack believable expressions and varied reactions.
+- **F063** Tower office floors look too empty during working hours.
 
 ## Solved: 47
 
