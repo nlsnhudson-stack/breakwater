@@ -8,7 +8,7 @@ static void mapFaults(){
  float best=385;V wall{},way{};for(int i=0;i<48;i++){const V d=forward(i*.1309f,.1f);float far=385;V n;const int r=ray(user.eye,d,far,n);if(r>=0&&far>6&&far<best){best=far;way=d;wall=user.eye+d*far;user.yaw=i*.1309f;}}
  user.pitch=.1f;execute({simTick,0,wall,way,3.f},true);for(int i=0;i<200;i++){tick();eventCount=0;}logline("FAULTS wall %.0f m away, %d edits, %d pieces, state %08x",best,numEdits,Phys::pieces,stateHash());test(numEdits>0&&Phys::pieces>0,"something is broken");
  Pad a{},b{};b.buttons=4;pad=b;prior=a;host06=hostPrior06={};inputSample06(1.f/60);test(FaultKey::asked==1&&!slow,"d-pad left asks for one");
- const V stood=user.eye;const int edited=numEdits;double t=now();Phys::blend=1;Camera c=getCamera();for(int i=0;i<4;i++){render(c,true,60,0);if(i<3)SwapBuffers(dc);}t=now();FaultKey::take(c,60);SwapBuffers(dc);logline("FAULTS took %.0f ms",1000*(now()-t));
+ const V stood=user.eye;const int edited=numEdits;double t=now();Phys::blend=1;Camera c=getCamera();for(int i=0;i<4;i++){render(c,true,60,0);if(i<3)SwapBuffers(dc);}t=now();FaultKey::present(c,60);logline("FAULTS took %.0f ms",1000*(now()-t));
  test(FaultKey::came==1&&!FaultKey::asked,"it was kept");
  // The newest folder is named in the message; the tool reads the rest.
  FaultKey::last=now();pad=b;prior=a;inputSample06(1.f/60);test(!FaultKey::asked,"a second press straight after is not another");

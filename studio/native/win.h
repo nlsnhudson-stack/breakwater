@@ -39,6 +39,11 @@ SYS H CreateEventA(H,int,int,const char*);
 SYS U WaitForSingleObject(H,U);
 SYS int SetEvent(H);
 SYS unsigned short RegisterClassA(WC*);
+SYS L DialogBoxIndirectParamW(H,const void*,H,WinFn,L),SendMessageW(H,U,Q,L);
+SYS H CreateWindowExW(U,const wchar_t*,const wchar_t*,U,int,int,int,int,H,H,H,H),SetFocus(H);
+SYS int EndDialog(H,L),GetWindowTextW(H,wchar_t*,int);
+SYS Q SetTimer(H,Q,U,H);
+SYS int WideCharToMultiByte(U,U,const wchar_t*,int,char*,int,const char*,int*);
 SYS H CreateWindowExA(U,const char*,const char*,U,int,int,int,int,H,H,H,H);
 SYS L DefWindowProcA(H,U,Q,L);
 SYS int ShowWindow(H,int),DestroyWindow(H),GetSystemMetrics(int);
@@ -178,4 +183,3 @@ void parallel(int count,int g,void(*fn)(int,int)){
  int spins=0;while(__atomic_load_n(&finished,__ATOMIC_ACQUIRE)!=chunks){__builtin_ia32_pause();if(++spins==4000){SwitchToThread();spins=0;}}
  joinWall+=now()-top;
 }
-

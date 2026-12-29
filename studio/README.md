@@ -142,7 +142,7 @@ Checks: `--map-scene` (a whole crash, `--scene=0` to `4` for the place), `--map-
 
 ## Reporting a fault
 
-Press **D-pad left**, or **F12**, when something looks wrong. The game says "Fault saved" and goes on. It has kept a picture, where everybody was, the last things done and a saved game of that moment, in `game/faults`.
+Press **D-pad left**, or **F12**, when something looks wrong. The game captures the scene and pauses. Type what's wrong and press Enter or controller A. Escape or controller B skips the note. The note becomes the description in the fault list. The picture, positions, recent actions and saved game go in `game/faults`.
 
 ```powershell
 node tools/faults.mjs              # number the new ones and list what is open

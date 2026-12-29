@@ -265,9 +265,10 @@ void play(){
  studioPlay();firstPicture();ShowWindow(win,5);double last=now(),debt=0,sum=0;float fps=0;int n=0;
  while(!quitFlag){
   pump();if(quitFlag)break;if(!W||!Ht){Sleep(50);last=now();continue;}
+  if(FaultKey::last>last)last=FaultKey::last;
   double t=now(),delta=t-last;last=t;input(mn(float(delta),.08f));
   if(quitFlag)break;
-  if(Menu::page&&!Menu::localPanel()){debt=0;Menu::renderMenu();FaultKey::take(getCamera(),fps);SwapBuffers(dc);Sleep(8);continue;}
+  if(Menu::page&&!Menu::localPanel()){debt=0;Menu::renderMenu();FaultKey::present(getCamera(),fps);Sleep(8);continue;}
   accumulate06(debt,delta);
   if(replay&&score){
    double until=now()+.066;
@@ -283,7 +284,7 @@ void play(){
    for(int i=0;!pause&&i<catchUp06&&debt>=1./60;i++){tick();debt-=1./60;}
   }
   Phys::blend=clamp(float(debt*60),0,1);
-  Between::enter();Camera cam=getCamera();pointCamera(cam,false);render(cam,true,fps,float(delta));FaultKey::take(cam,fps);Between::leave();SwapBuffers(dc);
+  Between::enter();Camera cam=getCamera();pointCamera(cam,false);render(cam,true,fps,float(delta));Between::leave();FaultKey::present(cam,fps);
   n++;sum+=delta;if(sum>.36){fps=n/float(sum);sum=0;n=0;}
  }
 }
@@ -517,4 +518,3 @@ extern "C" void mainCRTStartup(){
  else fail("There is no such check");
  closeScreen();Audio::shutdown();logline("EXIT complete");closef(logFile);ExitProcess(0);
 }
-

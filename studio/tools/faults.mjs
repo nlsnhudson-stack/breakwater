@@ -58,7 +58,10 @@ export async function takeIn({list,game}){
   const from=path.join(game,n),report=path.join(from,'report.txt');if(!fs.existsSync(report))continue
   const text=fs.readFileSync(report,'utf8').replace(/[A-Z]:[\\/]Users[\\/][^\\/\s]+/gi,'(home)')
   // One that was only half taken in last time already has its number.
-  let f=load(list).find(f=>f.from===n);if(!f)f=fresh(list,null,{from:n,...readReport(text)});const dir=path.join(list,f.id)
+  let f=load(list).find(f=>f.from===n);if(!f){
+   const note=/^Player note: (.*)\r?\n?$/.exec(text.slice(text.lastIndexOf('\nPlayer note: ')+1))?.[1]
+   f=fresh(list,note,{from:n,...readReport(text)})
+  };const dir=path.join(list,f.id)
   fs.writeFileSync(path.join(dir,'report.txt'),text)
   if(fs.existsSync(path.join(from,'picture.tga')))await picture(path.join(from,'picture.tga'),path.join(dir,'picture.png'))
   if(fs.existsSync(path.join(from,'game.bin')))fs.copyFileSync(path.join(from,'game.bin'),path.join(dir,'game.bin'))

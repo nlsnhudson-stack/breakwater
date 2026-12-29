@@ -99,7 +99,7 @@ void getInput(){
  static bool loaded;
  static PadRouter06 router;
  static double scan;
- if(isTest||!win||GetForegroundWindow()!=win){
+ if(isTest||!win||GetForegroundWindow()!=(faultDialog?faultDialog:win)){
   joinBySpare06=false;pad=prior=host06=hostPrior06={};
   memset(router.devices,0,sizeof router.devices);memset(router.history,0,sizeof router.history);
   router.present=0;scan=0;return;

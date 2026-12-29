@@ -29,6 +29,61 @@ static void report(H f,const Date& d,const Camera& c,float fps){
  say(f,"\nLast things done to the world (tick, kind, mode, place, strength):");
  for(int i=numEdits>12?numEdits-12:0;i<numEdits;i++){auto& e=edits[i];say(f," %d kind %d mode %d at %.1f %.1f %.1f strength %.2f",e.tick,e.id,e.mode,e.p.x,e.p.y,e.p.z,e.strength);}
 }
+// A modal Windows edit control handles typing, selection, paste and Unicode.
+static H edit;
+static wchar_t note[501];
+static L dialog(H box,U msg,Q key,L){
+ if(msg==272){
+  faultDialog=box;
+  Rect r;GetClientRect(box,&r);
+  int unit=r.h/10;
+  auto control=[&](const wchar_t* kind,const wchar_t* caption,U style,int x,int y,int w,int h,int id){
+   return CreateWindowExW(id==3?512:0,kind,caption,0x50000000|style,x,y,w,h,box,H(Q(id)),GetModuleHandleA(nullptr),nullptr);
+  };
+  control(L"STATIC",L"What's wrong in this picture?",0,unit,unit,r.w-2*unit,unit*2,0);
+  edit=control(L"EDIT",L"",0x10080,unit,3*unit,r.w-2*unit,2*unit,3);
+  control(L"BUTTON",L"Save note (A)",0x10001,r.w-19*unit,6*unit,8*unit,3*unit,1);
+  control(L"BUTTON",L"Skip (B)",0x10000,r.w-10*unit,6*unit,9*unit,3*unit,2);
+  if(!edit){EndDialog(box,0);return 1;}
+  SendMessageW(edit,197,500,0);
+  SetTimer(box,1,25,nullptr);
+  SetFocus(edit);return 0;
+ }
+ if(msg==275){
+  getInput();
+  U buttons=(pad.buttons&~prior.buttons)|(host06.buttons&~hostPrior06.buttons);
+  if(!(buttons&0x3000))return 1;
+  key=buttons&0x1000?1:2;
+ }else if(msg==16)key=2;
+ else if(msg!=273)return 0;
+ if((key&65535)==1)GetWindowTextW(edit,note,501);
+ else if((key&65535)!=2)return 0;
+ EndDialog(box,1);return 1;
+}
+static void describe(const char* partial){
+ note[0]=0;
+ if(!isTest){
+  // Empty DLGTEMPLATE with a caption, system close button and centred position.
+  struct Template {U style,extra;short count,x,y,w,h,menu,kind;wchar_t title[16];};
+  Template box={0x80c80801,0,0,0,0,300,88,0,0,L"Fault saved"};
+  if(captured06)ShowCursor(1);
+  DialogBoxIndirectParamW(GetModuleHandleA(nullptr),&box,win,dialog,0);
+  faultDialog=nullptr;
+  if(captured06)ShowCursor(0);
+  consume();
+ }
+ if(!note[0])return;
+ char text[2004];
+ int n=WideCharToMultiByte(65001,0,note,-1,text,sizeof text,nullptr,nullptr);
+ if(n<=1)return;
+ H f=CreateFileA(partial,4,1,nullptr,3,128,nullptr);
+ if(valid(f)){
+  put(f,"\nPlayer note: ",14);
+  put(f,text,n-1);
+  put(f,"\n",1);
+  closef(f);
+ }else notice("Fault saved without note");
+}
 // Called once the picture is drawn and before it is shown.
 static void take(const Camera& c,float fps){
  if(!asked)return;
@@ -42,8 +97,15 @@ static void take(const Camera& c,float fps){
  char names[3][120];const char* ends[]={"bin","bak","tmp"};for(int i=0;i<3;i++)sprintf(names[i],"%s/game.%s",dir,ends[i]);
  const bool kept=!replay&&saveTo({names[0],names[1],names[2]});say(f,"\nsaved game: %s",kept?"yes":"no");closef(f);
  // The name changes last, so half a fault is never picked up.
- sprintf(path,"%s/report.txt",dir);MoveFileExA(p,path,9);
- char s[80];sprintf(s,"Fault saved    /    %02d:%02d",d.h,d.m);notice(s);took[2]=now()-t;logline("FAULT %s saved game %d; report %.0f picture %.0f game %.0f ms",dir,int(kept),1000*took[0],1000*took[1],1000*took[2]);asked=0;came++;
+ SwapBuffers(dc);
+ describe(p);
+ sprintf(path,"%s/report.txt",dir);
+ if(!MoveFileExA(p,path,9)){asked=0;last=now();notice("Could not finish saving fault");return;}
+ char s[80];sprintf(s,"Fault saved    /    %02d:%02d",d.h,d.m);notice(s);took[2]=now()-t;logline("FAULT %s saved game %d; report %.0f picture %.0f game %.0f ms",dir,int(kept),1000*took[0],1000*took[1],1000*took[2]);asked=0;came++;last=now();
+}
+static void present(const Camera& c,float fps){
+ if(asked)take(c,fps);
+ else SwapBuffers(dc);
 }
 }
 }

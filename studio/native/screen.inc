@@ -1,4 +1,4 @@
-H win,dc,rcx,opengl;
+H win,dc,rcx,opengl,faultDialog;
 int W=1600,Ht=900;
 bool quitFlag,isTest,fullScreen;
 bool keys[256],pressed[256];

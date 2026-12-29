@@ -64,7 +64,7 @@ U sonyPads06(Pad* state,bool refresh){
  using namespace Sony06;
  static U(*caps)(Q,Caps*,U);static U(*poll)(U,Sample*);
  static bool tried;static Caps device[16];static U present,index;static double next;
- if(isTest||!win||GetForegroundWindow()!=win)return 0;
+ if(isTest||!win||GetForegroundWindow()!=(faultDialog?faultDialog:win))return 0;
  if(!tried){
   tried=true;
   H lib=LoadLibraryA("winmm.dll");

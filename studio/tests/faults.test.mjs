@@ -13,6 +13,17 @@ test('a press in the game becomes a numbered fault, once',async()=>{
  for(const n of ['report.txt','picture.png','game.bin'])assert.ok(fs.existsSync(path.join(p.list,'F001',n)),n);assert.ok(!fs.readFileSync(path.join(p.list,'F001/report.txt'),'utf8').includes('Someone'))
  assert.equal((await F.takeIn(p)).length,0);assert.equal(fs.readdirSync(p.game).length,0)
 })
+test('the screenshot description stays with the fault after a fix',async()=>{
+ const p=place(),note='The café sign floats above the roof'
+ press(p.game,'a',18)
+ fs.appendFileSync(path.join(p.game,'a/report.txt'),'\nPlayer note: '+note+'\n')
+ const [f]=await F.takeIn(p)
+ assert.deepEqual(f.words,[note])
+ assert.equal(f.saved,true)
+ F.solve(p.list,f.id,how)
+ assert.equal(F.find(p.list,'café')[0].state,'solved')
+ assert.ok(fs.readFileSync(path.join(p.list,'FAULTS.md'),'utf8').includes(note))
+})
 test('one the game is still writing is left alone',async()=>{const p=place(),d=path.join(p.game,'x');fs.mkdirSync(d,{recursive:true});fs.writeFileSync(path.join(d,'report.partial'),'time');assert.equal((await F.takeIn(p)).length,0);assert.ok(fs.existsSync(path.join(d,'report.partial')))})
 test('solving needs the cause, the fix and the check, and then it is closed to everybody',()=>{
  const {list}=place(),f=F.add(list,'Cars drive through the wreck');for(const k of Object.keys(how))assert.throws(()=>F.solve(list,f.id,{...how,[k]:undefined}),/needs/)
