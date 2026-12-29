@@ -44,6 +44,7 @@ static void drive(const char* name,int seconds){
  Pace pace={};pace.first=sequence;
  double last=now(),debt=0;
  for(int s=0;s<seconds;s++){
+  double movement=stepSpent[0],physics=stepSpent[1],people=stepSpent[5],dolls=Dolls::spent;
   double frames=0,sum=0,worst=0,pic=0,tk=0;int ticks=0;float slow=0;const double start=now();
   while(now()-start<1){
    const double begin=now();const int id=++sequence,slot=id&7;
@@ -58,6 +59,11 @@ static void drive(const char* name,int seconds){
    const double drawn=now();pic+=drawn-r;SwapBuffers(dc);const double done=now();
    // GPU work overlaps CPU work. A negative GPU time means unavailable.
    pace.record({id,1000*(done-begin),1000*(t-inputStart),1000*(r-t),1000*(drawn-r),1000*(done-drawn),-1});
+  }
+  if(ticks&&opt("--timings")){
+   logline("COST %s %d motion %.2f physics %.2f people %.2f dolls %.2f moving %d parts %d",name,s,
+    (stepSpent[0]-movement)/ticks,(stepSpent[1]-physics)/ticks,(stepSpent[5]-people)/ticks,
+    (Dolls::spent-dolls)/ticks,Phys::moving,Phys::pieces);
   }
   logline("FPS %s %02d fps %.0f worst %.0f ms ticks %d each %.1f slowest %.0f picture %.1f people %d",name,s,frames/sum,1000*worst,ticks,tk/mx(1,ticks),slow,1000*pic/frames,Crowd::count);
  }

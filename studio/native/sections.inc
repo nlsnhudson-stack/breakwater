@@ -129,7 +129,12 @@ static bool shatter(int i,const Answer& a,bool sure=false){
   if(stage==sectionLane?!a.count||(a.force<2.2f&&b.rest<6):!wedged(b)&&(a.force<7.5f||b.age<.12f))return stage==sectionLane;}
  if(brokenAt!=frame){brokenAt=frame;brokenN=0;brokenParts=0;}
  if(!sure&&brokenParts>(stage==sectionLane?1500.f:700.f)||(stage==lumpLane&&(moving>2600||brokenN>(wedged(bodies[i])?2:8))))return stage==sectionLane;
- const Rigid parent=bodies[i];const float aim=sure?.80f:stage==sectionLane?1.75f*mn(1.6f,grainOf(parent.owner)):.95f;
+ const Rigid parent=bodies[i];
+ const bool large=majorCollapse(parent);
+ // Keep adjacent pieces in the same falling section until they strike.
+ // Their individual faces remain available for later cuts and collisions.
+ if(large&&!sure&&!a.floor&&a.struck<0&&a.wake<0)return stage==sectionLane;
+ const float aim=sure?.80f:stage==sectionLane?(large?2.65f:1.75f)*mn(1.6f,grainOf(parent.owner)):.95f;
  int n[3];V size;for(int k=0;k<3;k++){n[k]=int(clamp(fl(2*axis(parent.half,k)/aim+.6f),1,4));setAxis(size,k,2*axis(parent.half,k)/n[k]);}
  if(n[0]*n[1]*n[2]<2)return false;
  ++brokenN;Lump lumps[64];for(auto& l:lumps)l={-1,0};
@@ -138,7 +143,6 @@ static bool shatter(int i,const Answer& a,bool sure=false){
  auto slot=[&](int k,float v){int j=int(clamp(fl((v-axis(low,k))/axis(size,k)),0,n[k]-1));if(j&&v<cut(k,j))--j;else if(j+1<n[k]&&v>=cut(k,j+1))++j;return j;};
  changed06(i);int next=parent.first;bool reused=false;int glass=0;
  // Keep the pieces in the falling section until they reach a real surface.
- const bool large=majorCollapse(parent);
  // A part that reaches across a break is cut there. The rest keep their place.
  struct Bit {V p,h;};Bit stack[48];
  while(next>=0){
@@ -159,6 +163,16 @@ static bool shatter(int i,const Answer& a,bool sure=false){
    if(halved)continue;
    const int which=slot(0,q.p.x)+4*slot(1,q.p.y)+16*slot(2,q.p.z);auto& l=lumps[which];
 
+   // Only the masonry at the actual contact can become the base of
+   // a major collapse. Leave the exposed fragments in their own bodies.
+   if(large&&a.floor&&masonry(whole.src)&&a.support<0&&
+      (a.support==-1||!boxes[-2-a.support].group)&&noise(seed+U(which)*41u)>.32f){
+    const V at=parent.p+parent.r.turn(q.p-parent.center);
+    const V extent=parent.r.extent(q.h);
+    const float foot=owners[parent.owner-firstOwner].foot;
+    V base=at-V{0,extent.y,0};
+    if(base.y>=foot-.4f&&Mound::pour(base,8*volume(q.h),boxes[whole.src].rgb,m,foot))continue;
+   }
    if(l.id<0){if(reused)l.id=body(whole.src,false);else{l.id=i;reused=true;const int row=whole.src;Rigid b{};b.first=-1;b.base=row;b.r=flat;b.anchor=-1;b.center={1e7f,1e7f,1e7f};b.half=-b.center;bodies[i]=b;}}
    ++l.n;auto& b=bodies[l.id];if(node<0)node=place();
    parts[node]={q.p,q.h,whole.src,b.first};b.first=node;node=-1;

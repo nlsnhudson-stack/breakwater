@@ -47,9 +47,19 @@ static int sectorOf(const Length& s,V o){return int((atan2f(dot(o,s.up),dot(o,s.
 static V sectorWay(const Length& s,int k){const float a=(k+.5f)*(6.2831853f/sectors)-3.14159265f;return s.right*cosf(a)+s.up*sinf(a);}
 // How far into it a piece reaches, and on which side it would leave.
 static float reaches(const Length& s,const Phys::Rigid& b,V& out){
- const V rel=b.p-s.c;const float along=dot(rel,s.u);if(ab(along)>s.half+len(b.half)||len(rel-s.u*along)>s.r+len(b.half))return 0;
+ const V rel=b.p-s.c;const float along=dot(rel,s.u);
+ const float bound=len(b.half);
+ if(ab(along)>s.half+bound||len(rel-s.u*along)>s.r+bound)return 0;
  float most=0;for(int k=b.first;k>=0;k=Phys::parts[k].next){const auto& a=Phys::parts[k];const V at=Phys::world(b,a)-s.c;
-  const V half=a.h;const int nx=half.x>.35f?2:1,ny=half.y>.35f?2:1,nz=half.z>.35f?2:1;
+  const V half=a.h;
+  // Reject a complete member before the expensive sample lattice. The
+  // bounding sphere covers every rotated corner, even of a long beam.
+  const float axial=dot(at,s.u),reach=len(half)+.002f;
+  if(ab(axial)>s.half+reach)continue;
+  const V lateral=at-s.u*axial;
+  const float radius=s.r+reach-most;
+  if(dot(lateral,lateral)>radius*radius)continue;
+  const int nx=half.x>.35f?2:1,ny=half.y>.35f?2:1,nz=half.z>.35f?2:1;
   for(int x=-nx;x<=nx;x++)for(int y=-ny;y<=ny;y++)for(int z=-nz;z<=nz;z++){const V p=at+b.r.turn({half.x*x/nx,half.y*y/ny,half.z*z/nz});const float l=dot(p,s.u);if(ab(l)>s.half)continue;const V o=p-s.u*l;const float in=s.r-len(o);if(in<=most)continue;if(!(s.mask>>sectorOf(s,o)&1))continue;most=in;}}
  if(most>0){V o=rel-s.u*along;if(len(o)<.12f*s.r)o=s.right*(dot(o,s.right)<0?-1.f:1.f);out=norm(o);if(out.y<-.45f){V side{out.x,0,out.z};side=side-s.u*dot(side,s.u);side.y=0;if(len(side)<.05f)side=V{s.right.x,0,s.right.z}*(dot(o,s.right)<0?-1.f:1.f);out=norm(norm(side)+V{0,.05f,0});}}
  return most;
