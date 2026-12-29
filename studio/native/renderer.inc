@@ -3407,11 +3407,11 @@ static bool gpuCullDraw(Camera cam,int count,U inputStream,U inputVao,U depth,in
 // stale shadow. Moving objects and roofs are drawn separately as before.
 struct CasterRuns {
  struct Run {int first,end;};
- Run bands[Visibility06::layers],closed[20];int cuts;
+ Run bands[Visibility06::layers],closed[256];int cuts;
  void add(const Visibility06::Task& t,int keep){
   if(t.start>=keep)return;
   Run& r=bands[t.band];
-  if(r.end&&t.start-r.end>2048&&cuts<20){closed[cuts++]=r;r={};}
+  if(r.end&&t.start-r.end>512&&cuts<256){closed[cuts++]=r;r={};}
   if(!r.end)r.first=t.start;
   r.end=t.start+t.count<keep?t.start+t.count:keep;
  }
@@ -3436,11 +3436,60 @@ static void casterRuns(CasterRuns& far,CasterRuns& near){
 // Preserve the static depth layer for an unchanged light projection.
 // Dynamic casters always render on a fresh copy, never on the last frame.
 struct SunCache {
- U texture,edits;
- int edge,rows,tasks;
+ U texture,edits,generation;
+ int edge,allocated;
  V sun,centre,eye,dir;
- float radius;
+ float radius,tx,ty;
  bool ready;
+ struct Caster {int key,block,count,band;bool cached;};
+ Phys::Pool<Caster> prior;
+ int x,y,endX,endY;
+ void include(V mid,float r){
+  const auto& f=GPU::lighting;
+  float u=dot(mid,f.sunX)-centre.x,v=dot(mid,f.sunY)-centre.y;
+  if(ab(u)>radius+r||ab(v)>radius+r)return;
+  const float scale=edge/(radius*2);
+  x=mn(x,mx(0,int((u+radius-r)*scale)-3));endX=mx(endX,mn(edge,int((u+radius+r)*scale)+4));
+  y=mn(y,mx(0,int((v+radius-r)*scale)-3));endY=mx(endY,mn(edge,int((v+radius+r)*scale)+4));
+ }
+ void mark(const Caster& t){
+  if(t.block){
+   const auto& b=Visibility06::FarBlocks::all[t.block-1];
+   include(b.center,b.radius+1);
+  }else include(pages[t.key].center,pages[t.key].radius+1);
+ }
+ // The block list can change while the camera stands still. Repair both
+ // the old and new bounds, including the footprint of a removed page.
+ void record(int rows){
+  x=y=edge;endX=endY=0;
+  if(ready&&edits!=worldEdits){
+   if(worldEdits-edits>16384)ready=false;
+   else for(U j=edits;j!=worldEdits;j++){
+    int row=editRows[j&16383];
+    if(row<0){ready=false;break;}
+    const auto& page=pages[pageOf(boxes[row].p)];
+    include(page.center,page.radius+1);
+   }
+  }
+  edits=worldEdits;
+  int n=0;
+  for(int j=0;j<Visibility06::taskN;j++){
+   const auto& t=Visibility06::tasks[j];if(!t.count||t.start>=rows)continue;
+   Caster next{t.key,t.block,int(mn(t.count,rows-t.start)),t.band,t.cached};
+   if(n>=prior.n){prior.add(next);if(ready)mark(next);}
+   else{
+    auto& old=prior[n];
+    if(ready&&(old.key!=next.key||old.block!=next.block||old.count!=next.count||old.cached!=next.cached||old.band!=next.band)){
+     mark(old);mark(next);
+    }
+    old=next;
+   }
+   ++n;
+  }
+  if(ready)for(int i=n;i<prior.n;i++)mark(prior[i]);
+  prior.n=n;
+  if((endX-x)>0&&(endX-x)*(endY-y)>edge*edge/2)ready=false;
+ }
 };
 static SunCache sunCache[2];
 static void (*copyShadow)(U,U,int,int,int,int,U,U,int,int,int,int,int,int,int);
@@ -3450,21 +3499,22 @@ static bool reusableShadow(SunCache& c,Camera cam,int edge,bool wide,int rows){
  const auto& f=GPU::lighting;
  const V centre=wide?f.wideGrid.xyz:V{f.centreX,f.centreY,f.centreZ};
  const float radius=wide?f.wideGrid.w:f.radius;
- const bool same=c.edge==edge&&c.rows==rows&&c.tasks==Visibility06::taskN&&
-  c.edits==worldEdits&&c.radius==radius&&!memcmp(&c.sun,&f.light,sizeof(V))&&
+ const bool same=c.edge==edge&&c.generation==Phys::worldGeneration&&c.tx==cam.aspect&&c.ty==cam.tanHalfY&&
+  c.radius==radius&&!memcmp(&c.sun,&f.light,sizeof(V))&&
   !memcmp(&c.centre,&centre,sizeof(V))&&!memcmp(&c.eye,&cam.eye,sizeof(V))&&
   !memcmp(&c.dir,&cam.dir,sizeof(V));
  if(!same){
-  c.ready=false;c.edits=worldEdits;c.rows=rows;c.tasks=Visibility06::taskN;
+  c.ready=false;c.edge=edge;c.generation=Phys::worldGeneration;c.tx=cam.aspect;c.ty=cam.tanHalfY;
   c.sun=f.light;c.centre=centre;c.eye=cam.eye;c.dir=cam.dir;c.radius=radius;
   return false;
  }
  if(!c.texture)GPU::GenTextures(1,&c.texture);
- if(c.edge!=edge){
+ if(c.allocated!=edge){
   GPU::ActiveTexture(GPU::T0);
   GPU::texture(c.texture,0x81a6,edge,edge,0x2600);
-  c.edge=edge;c.ready=false;
+  c.allocated=edge;c.ready=false;
  }
+ c.record(rows);
  return true;
 }
 // How long the graphics card takes over each part of a frame. Only while a
@@ -3529,6 +3579,13 @@ void frame(Camera cam,int width,int height,Draw*list,int count,Puff*events,int n
   const U dest=wide?wideShadowTex:shadowTex;
   if(reusable&&cache.ready){
    copyShadow(cache.texture,TEX,0,0,0,0,dest,TEX,0,0,0,0,edge,edge,1);
+   const int x=cache.x,y=cache.y,w=cache.endX-x,h=cache.endY-y;
+   if(w>0&&h>0){
+    Enable(0x0c11);glScissor(x,y,w,h);Clear(0x0100);
+    (wide?distant:local).draw();
+    Disable(0x0c11);
+    copyShadow(dest,TEX,0,x,y,0,cache.texture,TEX,0,x,y,0,w,h,1);
+   }
   }else{
    if(ranges)(wide?distant:local).draw();
    else if(keep>0)DrawElementsInstanced(TRIS,18,0x1401,nullptr,keep);
