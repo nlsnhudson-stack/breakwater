@@ -70,12 +70,113 @@ static void drive(const char* name,int seconds){
  pace.report(name);
 }
 static void fly(int model,V at,V to,float pace){using namespace Flight;launch06(0,model,false);auto& a=plane;V f=norm(to-at);a.p=at;a.yaw=atan2f(f.x,-f.z);a.pitch=atan2f(f.y,__builtin_sqrtf(f.x*f.x+f.z*f.z));a.bank=0;a.v=f*(speed(model)*pace);a.gear=a.gearDown=0;a.throttle=.8f;}
+// Test the bank left by this run rather than relying on an older save.
+// Start from a clear patch on the street and head towards the greatest
+// concentration of settled building material below the flight path.
+static void approachFall(V tower){
+ if(Flight::aboard(0))Flight::leave();
+ user.mode=0;
+ static float mass[64][64];memset(mass,0,sizeof mass);
+ V goal={};float best=0;
+ for(int i=0;i<Phys::bodies.n;i++){
+  const auto& b=Phys::bodies[i];
+  if(!b.asleep||b.pinned||b.buried||b.vehicle||b.p.y<0||b.p.y>20||!Phys::StreetBreak::building(b.owner))continue;
+  int x=32+fl((b.p.x-tower.x)/5),z=32+fl((b.p.z-tower.z)/5);
+  if(U(x)>=64||U(z)>=64)continue;
+  float& total=mass[x][z];total+=b.mass;
+  if(total>best){best=total;goal={b.p.x,0,b.p.z};}
+ }
+ V from={},dir={};float score=-1;
+ for(int i=0;i<32;i++){
+  V f{cosf(i*.19634954f),0,sinf(i*.19634954f)};
+  for(int d=18;d<=42;d+=4){
+   V p=goal-f*d;
+   float y=floorY(p+V{0,2,0},4);if(ab(y)>.8f)continue;
+   p.y=y;
+   if(blocked(p+V{0,1.5f,0},{2.6f,1.25f,2.6f}))continue;
+   float peak=0;bool clear=true;
+   for(int k=0;k<d;k++){
+    V q=p+f*k;
+    if(Phys::overlap(q+V{0,1,0},{1,.7f,1},Phys::Standing)){clear=false;break;}
+    float h=Phys::floor(q+V{0,6,0},7,false);
+    if(k<4&&h>p.y+.15f){clear=false;break;}
+    peak=mx(peak,h);
+   }
+   if(clear&&peak>score){score=peak;from=p;dir=f;}
+  }
+ }
+ logline("BANK mass=%.1f peak=%.1f at=%.1f %.1f from=%.1f %.1f",best,score,goal.x,goal.z,from.x,from.z);
+ if(best<=0||score<0)return;
+ for(int drive=0;drive<=1;drive++){
+  user.mode=0;user.eye=from+V{0,1.7f,0};user.yaw=atan2f(dir.x,-dir.z);user.pitch=0;user.v=0;
+  if(drive){
+   if(!WorldTraffic::bring(0)){logline("BANK No car space");return;}
+   StreetMotor::board(0);if(user.mode!=2){logline("BANK Cannot board");return;}
+   user.eye=from+V{0,1.132f,0};user.yaw=atan2f(dir.x,-dir.z);
+  }else user.mode=1;
+  const V start=user.eye;float up=0,jump=0,travelled=0;
+  for(int k=0;k<540;k++){
+   float last=user.eye.y;travel(1.f/60,1,0,false,false);tick();eventCount=0;
+   up=mx(up,user.eye.y-start.y);jump=mx(jump,ab(user.eye.y-last));
+   travelled=dot(user.eye-from,dir);if(travelled>len(goal-from)+8)break;
+  }
+  logline("BANK drive=%d distance=%.2f up=%.2f jump=%.2f",drive,travelled,up,jump);
+  BellQA::frame(look(user.eye+V{dir.z*8,5,-dir.x*8}-dir*6,user.eye),drive?"car-bank":"foot-bank");
+ }
+}
+// Compare the same fall at the same ticks. Keep the camera independent
+// of the wreck so the cost of a different view cannot mask a regression.
+static void fixedTower(V tower){
+ using namespace Flight;
+ for(int i=0;i<240;i++){tick();eventCount=0;}
+ fly(2,tower+V{0,0,330},tower,1);
+ Camera c=look(tower+V{66,-60,82},tower-V{0,53,0});
+ for(int s=1;s<=option("--long=",20);s++){
+  const double motion=stepSpent[0],physics=stepSpent[1],start=now();
+  int contacts=0,slept=0,woke=0,ejected=0;
+  for(int i=0;i<60;i++){
+   int before=Phys::sleeping;
+   tick();eventCount=0;
+   contacts+=Phys::contacts;
+   int change=Phys::sleeping-before;
+   if(change>0)slept+=change;else woke-=change;
+  }
+  const double ms=1000*(now()-start)/60;
+  int sections=0,lumps=0,chips=0,supported=0,slow=0;
+  Phys::syncLive06();
+  for(int k=0;k<Phys::live06.n;k++){
+   const auto& b=Phys::bodies[Phys::live06[k]];
+   sections+=b.lane==64;lumps+=b.lane==128;chips+=b.chip;
+   supported+=b.rest>0;slow+=dot(b.v,b.v)<1;
+   ejected+=b.p.z<tower.z-25&&b.v.z<-3&&b.p.y>tower.y-25;
+  }
+  logline("TOWER %d ms=%.2f motion=%.2f physics=%.2f moving=%d sections=%d lumps=%d chips=%d supported=%d slow=%d contacts=%d sleepGain=%d sleepLoss=%d exit=%d edits=%d hash=%08x heap=%.2f",
+   s,ms,(stepSpent[0]-motion)/60,(stepSpent[1]-physics)/60,Phys::moving,sections,lumps,chips,supported,slow,contacts,slept,woke,ejected,numEdits,stateHash(),Phys::Mound::heaped);
+  if(s==4||s==8||s==10||s==14||s==18){
+   Phys::blend=1;
+   for(int i=0;i<4;i++){render(c,false,0,0);SwapBuffers(dc);}
+   if(opt("--passes")){
+    Render::Passes::on=true;
+    for(int i=0;i<12;i++){render(c,false,0,0);SwapBuffers(dc);}
+    Render::Passes::on=false;Render::Passes::report("tower");
+   }
+   if(opt("--overhead")){
+    Camera top=look(tower+V{22,85,24},tower+V{0,-76,-38});
+    char name[32];sprintf(name,"fall-%d",s);BellQA::frame(top,name);
+   }
+   if(opt("--shots")){char name[32];sprintf(name,"tower-%d",s);BellQA::frame(c,name);}
+   logline("TOWER DRAW %d submitted=%d static=%d",s,submitted,staticCount);
+  }
+ }
+ if(opt("--drive-bank"))approachFall(tower);
+ logline("FPS DONE");
+}
 static void run(){
  using namespace Flight;BellQA::mapStart();auto& p=Quality::picks;Quality::choose(option("--level=",3));p.lines=option("--lines=",1440);p.sync=0;Quality::applySync();
  const V o=streetOrigin,tower=o+V{263,92,60};user.mode=0;clearWorld();visitStreet();consume();
  if(opt("--street")){ // into the shops, then watched from the pavement
   fly(2,o+V{-232,120,560},o+V{-232,6,59},.8f);drive("crash",9);if(Flight::aboard(0))Flight::leave();user.mode=0;V eye=o+V{-250,1.7f,92};const float g=floorY(eye+V{0,30,0},60);if(g>-900)eye.y=g+1.7f;user.eye=eye;const V f=norm(o+V{-232,2,59}-eye);user.yaw=atan2f(-f.z,f.x);user.pitch=0;drive("street",option("--long=",70));logline("FPS DONE");return;}
- fly(2,tower+V{0,60,900},tower+V{0,60,0},.6f);drive("before",4);
+ fly(2,tower+V{0,60,900},tower+V{0,60,0},.6f);if(opt("--fixed-tower")){fixedTower(tower);return;}drive("before",4);
  fly(2,tower+V{0,0,330},tower,1);drive("crash",option("--long=",30));
  fly(2,o+V{-1800,340,-1500},o+V{-3000,340,-2400},.6f);drive("away",8);logline("FPS DONE");
 }
