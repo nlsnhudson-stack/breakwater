@@ -106,6 +106,23 @@ static bool majorCollapse(const Rigid& b){
  return building(b.owner)&&b.owner>=70000&&!b.vehicle&&!b.pinned&&!b.core&&
         b.collapse>0&&b.collapse<=fronts.n&&fronts[b.collapse-1].masonry>=32.f;
 }
+
+static bool landed(const Rigid& b){
+ if(!majorCollapse(b)||b.first<0||b.buried)return false;
+ const float foot=owners[b.owner-firstOwner].foot;
+ float y=foot;
+ Mound::top(b.p.x,b.p.z,y);
+ if(b.p.y-b.ext.y>y+.22f||b.p.y-b.ext.y<foot-.45f)return false;
+ if(b.anchor<-1&&boxes[-2-b.anchor].group)return false;
+ if(b.anchor>=0&&bodies[b.anchor].pinned)return false;
+ for(int k=b.first;k>=0;k=parts[k].next)if(!masonry(parts[k].src))return false;
+ return true;
+}
+static float ground(const Rigid& b){
+ if(!landed(b))return 0;
+ const float small=longest(b.half)<.16f?.25f:0;
+ return b.anchor>=0?.90f:(b.lane>=sectionLane?.34f:.42f)+small;
+}
 // A crushing impact can grind the underside of a slab into the bed.
 // Retain the entire upper face. Spread the crushed layer under its own
 // footprint, leaving the slab intact if a corner bridges a gap.
@@ -184,11 +201,23 @@ static bool shatter(int i,const Answer& a,bool sure=false){
    }
    if(halved)continue;
    int which=slot(0,q.p.x)+4*slot(1,q.p.y)+16*slot(2,q.p.z);
-   if(large&&!sure){
+   if(exposedTrial&&large&&!sure){
     const V hit=parent.center+parent.r.back(a.impact-parent.p);
     const V gap=most({},mag(q.p-hit)-q.h);
     if(dot(gap,gap)>1.44f)which=64;
     bed(parent,q.p,q.h,whole.src,a);
+   }
+   if(!exposedTrial){
+    // Only the masonry at the actual contact can become the base of
+    // a major collapse. Leave the exposed fragments in their own bodies.
+    if(large&&a.floor&&masonry(whole.src)&&a.support<0&&
+       (a.support==-1||!boxes[-2-a.support].group)&&noise(seed+U(which)*41u)>.32f){
+     const V at=parent.p+parent.r.turn(q.p-parent.center);
+     const V extent=parent.r.extent(q.h);
+     const float foot=owners[parent.owner-firstOwner].foot;
+     V base=at-V{0,extent.y,0};
+     if(base.y>=foot-.4f&&Mound::pour(base,8*volume(q.h),boxes[whole.src].rgb,m,foot))continue;
+   }
    }
    auto& l=lumps[which];
    if(l.id<0){if(reused)l.id=body(whole.src,false);else{l.id=i;reused=true;const int row=whole.src;Rigid b{};b.first=-1;b.base=row;b.r=flat;b.anchor=-1;b.center={1e7f,1e7f,1e7f};b.half=-b.center;bodies[i]=b;}}

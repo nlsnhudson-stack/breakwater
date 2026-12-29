@@ -23,6 +23,16 @@ static float solid(const Rigid& b){float v=0;for(int k=b.first;k>=0;k=parts[k].n
 // Do not trade a visible face for a mound. Even a small rotated piece can
 // straddle a cell boundary. Check every column under every member.
 static bool swallow(int i){
+ if(!StreetBreak::exposedTrial){
+  const Rigid& b=bodies[i];
+  if(!StreetBreak::landed(b))return false;
+  const float foot=StreetBreak::owners[b.owner-StreetBreak::firstOwner].foot;
+  const int src=parts[b.first].src;
+  V p=b.p;p.y-=b.ext.y;
+  if(!pour(p,solid(b),boxes[src].rgb,materialOf(src),foot))return false;
+  bury(i);
+  return true;
+ }
  const Rigid& b=bodies[i];
  if(!count||b.buried||b.first<0||!StreetBreak::majorCollapse(b))return false;
  for(int k=b.first;k>=0;k=parts[k].next){
@@ -51,7 +61,12 @@ static void step(){
     auto& b=bodies[i];
     if(!b.asleep||b.buried||!StreetBreak::majorCollapse(b)||b.p.y+b.ext.y>s.base+s.h-.04f)return false;
     if(at(b.p.x)!=t.x*side+col||at(b.p.z)!=t.z*side+row)return false;
-    swallow(i);
+    if(StreetBreak::exposedTrial)swallow(i);
+    else{
+     if(b.ext.x>.375f||b.ext.z>.375f)return false;
+     for(int k=b.first;k>=0;k=parts[k].next)if(!StreetBreak::masonry(parts[k].src))return false;
+     if(b.p.y-b.ext.y>=s.base-.2f)bury(i);
+    }
     return false;
    });
   }

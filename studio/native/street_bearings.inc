@@ -2,6 +2,7 @@
 // load time. After a bearing is hit, inspect only its building. The sampling
 // grid measures support, it is never used as a mesh or a list of bodies.
 namespace StreetBreak {
+static bool exposedTrial;
 constexpr int firstOwner=63000, ownerCount=95000-firstOwner, side=32, area=side*side, levels=100;
 struct Damage {
  int due,first,checks,waves,releases,highest,standing,broken,seam,kept;
@@ -42,6 +43,7 @@ static void reset(){
  clearFinish();
  // Pair the same executable, map and input journal with and without
  // the two settling optimisations. Ignore the switch outside --test.
+ exposedTrial=isTest&&opt("--exposed-trial");
  rawRubble=isTest&&opt("--raw-rubble");
  plainTransition=isTest&&opt("--plain-transition");
  seamDust=seamSounds=0;
