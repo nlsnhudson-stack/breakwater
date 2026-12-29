@@ -1,0 +1,30 @@
+{
+ "id": "F047",
+ "number": 47,
+ "state": "open",
+ "seen": "2026-12-28 17:18",
+ "words": [
+  "Crashed A380 appears below the terrain with the ground overhead. The speed is zero and the camera is above ground according to the report. Check the wreck position and camera separately."
+ ],
+ "from": "2026-12-28_17-18-58",
+ "map": "British map 2711f66b",
+ "doing": "flying the Airbus A380, crashed",
+ "at": [
+  -8.89,
+  5.39,
+  2539.72
+ ],
+ "camera": [
+  -39.8,
+  4.3,
+  2595.41,
+  -30.1,
+  4.64,
+  2577.93,
+  0.56
+ ],
+ "saved": true,
+ "maybe": [],
+ "by": "Codex",
+ "since": "2026-12-29"
+}

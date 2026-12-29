@@ -7,7 +7,8 @@
   "Low FPS after the A380 crashed through several ordinary tall buildings. Player confirmed these were not towers. Recorded 10 fps, 15,748 pieces moving.",
   "The reported fault is performance after multiple building impacts. The save lists 353,110 loose pieces and five crashed aircraft.",
   "Final 60 simulation ticks contain 196 impact and 99 hull clearance commands. physics.inc and solid_hull.inc can each trigger a full active list rebuild in sleep06.inc several times per tick. Profile with one game instance, then update changed pages and affected supports in hit order. Check identical damage, pile collision and replay before accepting.",
-  "Build 63adf00 limits repeated bounds updates and skips distant groups in physics.inc, sleep06.inc and physics_contact.inc. The saved crash measured 17.0 before and 17.7 fps after. Movement still took 14 ms per tick. Keep open for further profiling."
+  "Build 63adf00 limits repeated bounds updates and skips distant groups in physics.inc, sleep06.inc and physics_contact.inc. The saved crash measured 17.0 before and 17.7 fps after. Movement still took 14 ms per tick. Keep open for further profiling.",
+  "Build a0ad261 measured 17.7 fps at 3840 by 2054. Heap work fell to 0.22 ms per tick. Movement still took 14.03 ms. The tower benchmark averaged 65 fps with a low second of 43. Keep open for speed."
  ],
  "from": "2026-12-28_13-52-03",
  "map": "British map 2711f66b",

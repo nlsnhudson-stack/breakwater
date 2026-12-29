@@ -1,0 +1,30 @@
+{
+ "id": "F048",
+ "number": 48,
+ "state": "open",
+ "seen": "2026-12-28 17:19",
+ "words": [
+  "View from inside the crashed A380 shows passengers bunched up by the side of the wreck against the wall. The open-door prompt is on screen. Confirm the symptom before changing cabin behaviour."
+ ],
+ "from": "2026-12-28_17-19-47",
+ "map": "British map 2711f66b",
+ "doing": "walking inside the Airbus A380, crashed",
+ "at": [
+  -400.36,
+  1.61,
+  5641.85
+ ],
+ "camera": [
+  -406.09,
+  3.47,
+  5641.39,
+  -387.12,
+  -2.69,
+  5642.9,
+  0.67
+ ],
+ "saved": true,
+ "maybe": [],
+ "by": "Codex",
+ "since": "2026-12-29"
+}

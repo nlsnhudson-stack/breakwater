@@ -1,7 +1,7 @@
 {
  "id": "F042",
  "number": 42,
- "state": "open",
+ "state": "solved",
  "seen": "2026-12-28 14:02",
  "words": [
   "Large stone piles grow on the floor below the glass dome after two rocket hits. The player wants substantial rubble for real collapses. physics_contact.inc and sections.inc can feed glass into the ground pile, even mixed with other materials. heap.inc expands incoming volume by 55 percent and raises it over several ticks.",
@@ -26,6 +26,14 @@
  ],
  "saved": true,
  "maybe": [],
- "by": "Codex",
- "since": "2026-12-28"
+ "solved": [
+  {
+   "on": "2026-12-29",
+   "by": "Codex",
+   "cause": "Small hits and glass could enter a growing masonry heap.",
+   "fix": "sections.inc and heap_pieces.inc keep small fragments physical. Only landed masonry from a major collapse can feed a heap.",
+   "check": "Replayed F042 to F045, inspected the roof and shop views and measured zero heap volume in all four final runs. Blast, arms, walk and cars passed.",
+   "commit": "a0ad261"
+  }
+ ]
 }

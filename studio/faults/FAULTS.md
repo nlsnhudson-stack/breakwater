@@ -4,7 +4,7 @@ Written by `node tools/faults.mjs`, run in `studio`. Do not edit it by hand.
 
 **Solved faults are finished.** Do not look into, rework or "improve" one unless the player reports it again. Read how a like one was solved before starting on a new one.
 
-## Open: 11
+## Open: 9
 
 - **F029** Firefighter holds the casualty by the legs with their head hanging below the arms. *(Codex is on it since 2026-12-28)*
   - Check cradle and the arm targets in native/rescue.inc against the fallen pose in native/crowd.inc. The body and the hands are positioned separately.
@@ -18,6 +18,7 @@ Written by `node tools/faults.mjs`, run in `studio`. Do not edit it by hand.
   - Player confirmed both the drop to 15 fps and the building blocking the aircraft from view.
   - flight.inc searches past walls for open air without verifying a view back to the aircraft. Test a shorter boom and a few higher and side views when blocked, then ease back once clear. In the last 60 ticks there were 114 impact and 34 hull clearance commands. See F037.
   - Build 63adf00 shows the plane from above the street at the marked tick. The camera ray reached the aircraft at 96.2 m. The 3840 by 2054 fixed view measured 15.2 before and 15.9 fps after. Keep open for speed.
+  - Build a0ad261 measured 15.5 fps at 3840 by 2054. The 30 fps crash target is still open. Aircraft work took 11.89 ms per tick and the rendering passes took 25.23 ms per frame.
 - **F034** Ground debris appears to move back and forth and other objects shift and look hazy in a stationary view. Capture 1 of 3. *(Codex is on it since 2026-12-28)*
   - Junction beside the A380 wreck. Three marks from the same spot over three seconds show the black estate, blue minibus, police officer and motorbike.
   - Player confirmed visual instability in F034-F036. Same logged camera, 57-61 fps. Compare the stack, road markings, black car wheel and blue minibus. Test with and without --taa to separate rendering from actual movement.
@@ -35,19 +36,41 @@ Written by `node tools/faults.mjs`, run in `studio`. Do not edit it by hand.
   - The reported fault is performance after multiple building impacts. The save lists 353,110 loose pieces and five crashed aircraft.
   - Final 60 simulation ticks contain 196 impact and 99 hull clearance commands. physics.inc and solid_hull.inc can each trigger a full active list rebuild in sleep06.inc several times per tick. Profile with one game instance, then update changed pages and affected supports in hit order. Check identical damage, pile collision and replay before accepting.
   - Build 63adf00 limits repeated bounds updates and skips distant groups in physics.inc, sleep06.inc and physics_contact.inc. The saved crash measured 17.0 before and 17.7 fps after. Movement still took 14 ms per tick. Keep open for further profiling.
-- **F042** Large stone piles grow on the floor below the glass dome after two rocket hits. The player wants substantial rubble for real collapses. physics_contact.inc and sections.inc can feed glass into the ground pile, even mixed with other materials. heap.inc expands incoming volume by 55 percent and raises it over several ticks. *(Codex is on it since 2026-12-28)*
-  - For small blasts, keep the actual parts at rest and batch their rendering and collision by location. Reserve bulk piles for large collapses with material arriving at ground level. F042 to F045 are open for this separate change.
-- **F043** Upward view of F042. Hits at heights 26 and 25 m. arcades.mjs uses deep blocks for the glass dome. Separate glass by original part before pooling debris. Use thin shards at the landing surface. Check the remaining roof strips for lost support. *(Codex is on it since 2026-12-28)*
-- **F044** Shopfront damage makes large rubble piles grow in the aisle too. Keep light fittings, glass and displays separate from structural mass, and deposit dense debris only where and when it actually lands. *(Codex is on it since 2026-12-28)*
-- **F045** Another shopfront view at the Disney shop after two more edits. Check small shop blasts against F042 and F044. Retain collision for actual structural debris and verify people and cars can still climb a large collapse. *(Codex is on it since 2026-12-28)*
+  - Build a0ad261 measured 17.7 fps at 3840 by 2054. Heap work fell to 0.22 ms per tick. Movement still took 14.03 ms. The tower benchmark averaged 65 fps with a low second of 43. Keep open for speed.
+- **F047** Crashed A380 appears below the terrain with the ground overhead. The speed is zero and the camera is above ground according to the report. Check the wreck position and camera separately. *(Codex is on it since 2026-12-29)*
+- **F048** View from inside the crashed A380 shows passengers bunched up by the side of the wreck against the wall. The open-door prompt is on screen. Confirm the symptom before changing cabin behaviour. *(Codex is on it since 2026-12-29)*
 
-## Solved: 35
+## Solved: 39
 
 ### F046 The blue and yellow roof stays in mid-air after the player knocks out the supports with a sledgehammer.
 - Cause: The roof was released but could settle upright on its thin centre post.
 - Fix: physics_contact.inc checks the footprint of tall detached fixtures and tips those balancing on a narrow base.
 - Checked with: The saved hammer sequence reproduced the floating roof. Replayed it after the fix and saw it tip onto the broken walls.
 - 2026-12-28, Codex, commit 63adf00
+
+### F045 Another shopfront view at the Disney shop after two more edits. Check small shop blasts against F042 and F044. Retain collision for actual structural debris and verify people and cars can still climb a large collapse.
+- Cause: Small hits and glass could enter a growing masonry heap.
+- Fix: sections.inc and heap_pieces.inc keep small fragments physical. Only landed masonry from a major collapse can feed a heap.
+- Checked with: Replayed F042 to F045, inspected the roof and shop views and measured zero heap volume in all four final runs. Blast, arms, walk and cars passed.
+- 2026-12-29, Codex, commit a0ad261
+
+### F044 Shopfront damage makes large rubble piles grow in the aisle too. Keep light fittings, glass and displays separate from structural mass, and deposit dense debris only where and when it actually lands.
+- Cause: Small hits and glass could enter a growing masonry heap.
+- Fix: sections.inc and heap_pieces.inc keep small fragments physical. Only landed masonry from a major collapse can feed a heap.
+- Checked with: Replayed F042 to F045, inspected the roof and shop views and measured zero heap volume in all four final runs. Blast, arms, walk and cars passed.
+- 2026-12-29, Codex, commit a0ad261
+
+### F043 Upward view of F042. Hits at heights 26 and 25 m. arcades.mjs uses deep blocks for the glass dome. Separate glass by original part before pooling debris. Use thin shards at the landing surface. Check the remaining roof strips for lost support.
+- Cause: Small hits and glass could enter a growing masonry heap.
+- Fix: sections.inc and heap_pieces.inc keep small fragments physical. Only landed masonry from a major collapse can feed a heap.
+- Checked with: Replayed F042 to F045, inspected the roof and shop views and measured zero heap volume in all four final runs. Blast, arms, walk and cars passed.
+- 2026-12-29, Codex, commit a0ad261
+
+### F042 Large stone piles grow on the floor below the glass dome after two rocket hits. The player wants substantial rubble for real collapses. physics_contact.inc and sections.inc can feed glass into the ground pile, even mixed with other materials. heap.inc expands incoming volume by 55 percent and raises it over several ticks.
+- Cause: Small hits and glass could enter a growing masonry heap.
+- Fix: sections.inc and heap_pieces.inc keep small fragments physical. Only landed masonry from a major collapse can feed a heap.
+- Checked with: Replayed F042 to F045, inspected the roof and shop views and measured zero heap volume in all four final runs. Blast, arms, walk and cars passed.
+- 2026-12-29, Codex, commit a0ad261
 
 ### F041 Camera x=445.39 after the step. Same grid boundary as F038 and F039. The far aim point is outside both grids. Check the nearer surfaces separately and isolate lamp and sun shadows if the far wall changes.
 - Cause: The shading fell off from the snapped grid centre and could jump when the grid moved.

@@ -1,7 +1,7 @@
 {
  "id": "F043",
  "number": 43,
- "state": "open",
+ "state": "solved",
  "seen": "2026-12-28 14:02",
  "words": [
   "Upward view of F042. Hits at heights 26 and 25 m. arcades.mjs uses deep blocks for the glass dome. Separate glass by original part before pooling debris. Use thin shards at the landing surface. Check the remaining roof strips for lost support."
@@ -25,6 +25,14 @@
  ],
  "saved": true,
  "maybe": [],
- "by": "Codex",
- "since": "2026-12-28"
+ "solved": [
+  {
+   "on": "2026-12-29",
+   "by": "Codex",
+   "cause": "Small hits and glass could enter a growing masonry heap.",
+   "fix": "sections.inc and heap_pieces.inc keep small fragments physical. Only landed masonry from a major collapse can feed a heap.",
+   "check": "Replayed F042 to F045, inspected the roof and shop views and measured zero heap volume in all four final runs. Blast, arms, walk and cars passed.",
+   "commit": "a0ad261"
+  }
+ ]
 }
