@@ -86,27 +86,44 @@ static void approachFall(V tower){
   float& total=mass[x][z];total+=b.mass;
   if(total>best){best=total;goal={b.p.x,0,b.p.z};}
  }
+ // A major collapse transfers most of its mass into the height field.
+ // Aim at its summit instead of the heaviest remaining loose object.
+ float summit=0;
+ for(int j=0;j<Phys::Mound::count;j++){
+  const auto& t=*Phys::Mound::all[j];
+  for(int k=0;k<1024;k++){
+   const auto& cell=t.spot[k];if(cell.h<=mx(summit,2.25f))continue;
+   summit=cell.h;
+   goal={(t.x*32+(k&31)+.5f)*Phys::Mound::cellSize,0,(t.z*32+(k>>5)+.5f)*Phys::Mound::cellSize};
+  }
+ }
  V from={},dir={};float score=-1;
- for(int i=0;i<32;i++){
-  V f{cosf(i*.19634954f),0,sinf(i*.19634954f)};
+ for(int i=0;i<128;i++){
+  V f{cosf(i*.049087385f),0,sinf(i*.049087385f)};
   for(int d=18;d<=42;d+=4){
    V p=goal-f*d;
    float y=floorY(p+V{0,2,0},4);if(ab(y)>.8f)continue;
    p.y=y;
    if(blocked(p+V{0,1.5f,0},{2.6f,1.25f,2.6f}))continue;
-   float peak=0;bool clear=true;
+   float peak=0,previous=y;
    for(int k=0;k<d;k++){
     V q=p+f*k;
-    if(Phys::overlap(q+V{0,1,0},{1,.7f,1},Phys::Standing)){clear=false;break;}
-    float h=Phys::floor(q+V{0,6,0},7,false);
-    if(k<4&&h>p.y+.15f){clear=false;break;}
+    float h=y;
+    if(summit>0)Phys::Mound::top(q.x,q.z,h);
+    else h=Phys::floor(q+V{0,6,0},7,false);
+    if(summit>0&&h>previous+1.1f)break;
+    previous=h;
+    V body={q.x,mx(h,y)+1,q.z};
+    bool wall=false;query(body,{1,.7f,1},[&](int row){if(!Terrain::ignore(row))wall=true;});
+    if(wall||Phys::overlap(body,{1,.7f,1},Phys::Standing))break;
+    if(k<4&&h>p.y+.15f)break;
     peak=mx(peak,h);
    }
-   if(clear&&peak>score){score=peak;from=p;dir=f;}
+   if(peak>score){score=peak;from=p;dir=f;}
   }
  }
  logline("BANK mass=%.1f peak=%.1f at=%.1f %.1f from=%.1f %.1f",best,score,goal.x,goal.z,from.x,from.z);
- if(best<=0||score<0)return;
+ if((best<=0&&summit<=0)||score<0)return;
  for(int drive=0;drive<=1;drive++){
   user.mode=0;user.eye=from+V{0,1.7f,0};user.yaw=atan2f(dir.x,-dir.z);user.pitch=0;user.v=0;
   if(drive){
@@ -114,13 +131,16 @@ static void approachFall(V tower){
    StreetMotor::board(0);if(user.mode!=2){logline("BANK Cannot board");return;}
    user.eye=from+V{0,1.132f,0};user.yaw=atan2f(dir.x,-dir.z);
   }else user.mode=1;
-  const V start=user.eye;float up=0,jump=0,travelled=0;
-  for(int k=0;k<540;k++){
+  const V start=user.eye;float up=0,jump=0,travelled=0,inside=0;
+  for(int k=0;k<900;k++){
    float last=user.eye.y;travel(1.f/60,1,0,false,false);tick();eventCount=0;
    up=mx(up,user.eye.y-start.y);jump=mx(jump,ab(user.eye.y-last));
+   float top;if(drive&&Phys::Mound::top(user.eye.x,user.eye.z,top))inside=mx(inside,top-user.eye.y+1.132f);
+   if(up>1&&user.eye.y-last>0&&user.eye.y-start.y>=up&&up-(user.eye.y-last)<=1)
+    BellQA::frame(look(user.eye+V{dir.z*8,5,-dir.x*8}-dir*6,user.eye),drive?"car-rise":"foot-rise");
    travelled=dot(user.eye-from,dir);if(travelled>len(goal-from)+8)break;
   }
-  logline("BANK drive=%d distance=%.2f up=%.2f jump=%.2f",drive,travelled,up,jump);
+  logline("BANK drive=%d distance=%.2f up=%.2f jump=%.2f inside=%.2f",drive,travelled,up,jump,inside);
   BellQA::frame(look(user.eye+V{dir.z*8,5,-dir.x*8}-dir*6,user.eye),drive?"car-bank":"foot-bank");
  }
 }
