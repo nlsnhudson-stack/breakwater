@@ -9,11 +9,13 @@ There is no game engine underneath. The engine is C++ and OpenGL and is in [`stu
 
 ## Play it
 
-It has to be built first. **[BUILD.md](BUILD.md)** has the steps, about ten minutes with the tools installed. The game ends up in `studio/game`, a folder that runs by itself: open `Breakwater.exe`.
+**[Download the game for Windows](https://github.com/nlsnhudson-stack/breakwater/releases/latest)** (about 215 MB). Get `Breakwater-British-Map-Windows-x64.zip`, unzip the whole folder and open `Breakwater.exe`.
 
 It needs 64-bit Windows, a graphics card with OpenGL 4.3 and about 8 GB of free memory. It has only been tried on one PC, with a Radeon RX 9070 XT. Pictures up to 4K, a controller, and two players on one screen all work.
 
-The older downloads under [Releases](https://github.com/nlsnhudson-stack/breakwater/releases) are the first game, set in London. They still run, but have none of this in them.
+To build it yourself, **[BUILD.md](BUILD.md)** has the steps, about ten minutes with the tools installed.
+
+The older download, Breakwater London Native 0.7 under [Releases](https://github.com/nlsnhudson-stack/breakwater/releases), is the first game, set in London. It still runs, but has none of this in it.
 
 ## What is where
 
