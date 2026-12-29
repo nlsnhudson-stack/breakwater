@@ -31,7 +31,7 @@ int applyChipKick(const Command& cmd,bool remember){
  r.v=cmd.d;
  V spin=limit(cross(cmd.p-r.p,cmd.d)*(1.5f/mx(.036f,dot(r.half,r.half))),6.f);
  r.spin=spin.y;r.roll=dot(spin,r.r.z);r.spinPitch=dot(spin,r.r.x);
- Phys::updateCounts();
+ {AirTimer kick(8);Phys::updateCounts(true);}
  return 1;
 }
 struct Pad {V arm;float radius;};
@@ -101,7 +101,58 @@ struct Foot {
  float r,depth;
  U material;int rigid;
 };
+// Large aircraft parts used to visit all 32 bodies on each intersecting
+// page, even when only two distant corners made that page span the wing.
+// Cache the ordered bit set for this patch. A moved or cut page gets a
+// fresh mask before use, even if a hit edited it earlier in this tick.
+struct Neighbours {
+ struct Mask {U revision,bits;};
+ Phys::Pool<Mask> masks;
+ V centre,half;U generation;
+ V mid,extent;
+ void select(int first,int last){
+  for(int j=first;j<last;j++){
+   const auto& region=Phys::regions06[j];
+   if(!Phys::together(region.p-mid,region.h+extent))continue;
+   for(int i=j*32;i<mn(Phys::spans.n,j*32+32);i++){
+    auto& m=masks[i];const auto& span=Phys::spans[i];
+    if(m.revision==Phys::pages[i].revision||!Phys::together(span.p-mid,span.h+extent))continue;
+    m.revision=Phys::pages[i].revision;m.bits=0;
+    for(int k=i*32;k<mn(Phys::bodies.n,i*32+32);k++){
+     const auto& b=Phys::bodies[k];
+     if(Phys::together(b.p-centre,b.ext+half))m.bits|=1u<<(k%32);
+    }
+   }
+  }
+ }
+ template<class F>void each(V p,V h,F fn){
+  if(generation!=Phys::worldGeneration||!masks.n||!Phys::together(p-centre,half-h)){
+   generation=Phys::worldGeneration;centre=p;half=h+V{.65f,.65f,.65f};
+   masks.n=0;
+  }
+  masks.need(Phys::pages.n);
+  while(masks.n<Phys::pages.n)masks.add({});
+  // Only fill disjoint masks in parallel. Resolve contacts in their
+  // original order so identical pressures select the same support.
+  mid=p;extent=h;
+  if(Phys::regions06.n>24){
+   static Neighbours* job;job=this;
+   parallel(Phys::regions06.n,2,[](int a,int b){job->select(a,b);});
+  }else select(0,Phys::regions06.n);
+  for(int j=0;j<Phys::regions06.n;j++){
+   const auto& region=Phys::regions06[j];
+   if(!Phys::together(region.p-p,region.h+h))continue;
+   for(int i=j*32;i<mn(Phys::spans.n,j*32+32);i++){
+    auto& m=masks[i];const auto& span=Phys::spans[i];
+    if(!Phys::together(span.p-p,span.h+h))continue;
+    for(U bits=m.bits;bits;bits&=bits-1)fn(i*32+__builtin_ctz(bits));
+   }
+  }
+ }
+};
+static Neighbours nearby[fragmentCount];
 struct Ground {
+ int slot;
  Foot pad[cap];
  int n,probes;bool cradle;
  V lo,hi;
@@ -144,6 +195,7 @@ struct Ground {
   }
  }
  void gather(const Shape& s,Attitude q,V p,int pierced,bool multi=false){
+  AirTimer gatherTime(6);
   lo={1e7f,1e7f,1e7f};hi=-lo;n=probes=s.n;cradle=multi;
   for(int i=0;i<probes;i++){
    auto& f=pad[i];f={};f.depth=-1e6f;
@@ -184,6 +236,13 @@ struct Ground {
    }
   };
   if(mapMode){
+   if(slot>0){
+    V loose{.4f,.4f,.4f};
+    auto a=Phys::cell(mid-h-loose),b=Phys::cell(mid+h+loose);
+    if((b.x-a.x+1)*(b.y-a.y+1)*(b.z-a.z+1)>96){
+     nearby[slot].each(mid,h,touch);return;
+    }
+   }
    // A body spanning four cells is still one obstacle. Avoid repeating
    // the same pad tests for each cell membership.
    static Phys::Pool<U> seen;
@@ -256,7 +315,7 @@ static bool stable(const Ground& ground,V p,int quiet){
 }
 // A part can tremble on two edges for ever without ever being quite still.
 // One that has gone nowhere in a second lies where it is.
-struct Track {V p,z;int tick;};static Track tracks[mostPlanes][fragmentCount+10];
+struct Track {V p,z;int tick;};static Track tracks[mostPlanes][fragmentCount+fittingRoom];
 constexpr int laid=200;
 static bool lies(V p,const Attitude& q,int slot){
  if(!mapMode||given||U(steppingPlane)>=U(mostPlanes))return false;
@@ -269,7 +328,36 @@ static bool held(const Ground& ground){
  for(int i=0;i<ground.n;i++)if(ground.pad[i].depth>-.05f&&ground.pad[i].n.y>.3f)return true;
  return false;
 }
-struct ContactMemory {U edits,tick;V p;};
+struct ContactMemory {
+ U edits,tick,generation;V p,reach;
+ struct Support {int id;U revision;};
+ Support under[cap];int count;
+ void remember(const Ground& g,V at){
+  edits=worldEdits;tick=simTick;generation=Phys::worldGeneration;p=at;
+  reach=Phys::most(at-g.lo,g.hi-at)+V{.1f,.1f,.1f};count=0;
+  for(int i=0;i<g.n;i++){
+   const Foot& f=g.pad[i];
+   if(f.depth<-.05f||f.rigid<0)continue;
+   if(f.rigid>=Phys::links06.n){generation=~generation;return;}
+   under[count++]={f.rigid,Phys::links06[f.rigid].revision};
+  }
+ }
+ bool disturbed(V at){
+  if(generation!=Phys::worldGeneration||tick>simTick||edits>worldEdits||worldEdits-edits>16384||
+     dot(at-p,at-p)>.0001f)return true;
+  for(int i=0;i<count;i++){
+   const auto& s=under[i];
+   if(s.id>=Phys::links06.n||!Phys::bodies[s.id].asleep||Phys::links06[s.id].revision!=s.revision)return true;
+  }
+  for(U j=edits;j<worldEdits;j++){
+   const int row=editRows[j&16383];if(row<0)return true;
+   const auto& src=boxes[row];
+   if(Phys::together(src.p-p,src.s*.5f+reach))return true;
+  }
+  edits=worldEdits;
+  return simTick-tick>=30;
+ }
+};
 static ContactMemory lastContact[mostPlanes][fragmentCount+fittingRoom];
 static void simulate(Debris& b,int body,int seat,float dt,int slot=0){
  auto& a=currentAir();const bool chair=!body,motor=body==4||body==5;
@@ -278,23 +366,16 @@ static void simulate(Debris& b,int body,int seat,float dt,int slot=0){
  const bool cached=U(steppingPlane)<U(mostPlanes)&&U(slot)<U(fragmentCount+fittingRoom);
  if(b.away==2&&cached){
   auto& last=lastContact[steppingPlane][slot];
-  const float r=chair?1.f:body==1||body==aftBay?length(a.model)*.5f:body<4?span(a.model)*.5f:5.f;
-  const V reach{r,r,r};
-  bool disturbed=last.tick>simTick||last.edits>worldEdits||worldEdits-last.edits>64||
-                 dot(b.p-last.p,b.p-last.p)>.0001f;
-  for(U j=last.edits;j<worldEdits&&!disturbed;j++){
-   int row=editRows[j&16383];if(row<0){disturbed=true;break;}
-   const auto& src=boxes[row];
-   disturbed=Phys::together(src.p-b.p,src.s*.5f+reach);
-  }
-  if(!disturbed&&simTick-last.tick<16){last.edits=worldEdits;return;}
-  last={worldEdits,U(simTick),b.p};
+  if(!last.disturbed(b.p))return;
  }else if(b.away==2&&(a.age+body+seat)%16)return;
  Shape shape;build(shape,b,body,seat);
- Ground manifold;
+ Ground manifold;manifold.slot=body;
  if(b.away==2){
   manifold.gather(shape,b.orient(),b.p,-1,motor);
-  if(b.quiet==laid?held(manifold):stable(manifold,b.p,b.quiet))return;
+  if(b.quiet==laid?held(manifold):stable(manifold,b.p,b.quiet)){
+   if(cached)lastContact[steppingPlane][slot].remember(manifold,b.p);
+   return;
+  }
   b.quiet=0;b.away=1;
  }
  Attitude old=b.orient();V before=b.p;
@@ -436,6 +517,7 @@ static void simulate(Debris& b,int body,int seat,float dt,int slot=0){
   }
  }else b.quiet=0;
  if(b.away==1&&support&&lies(b.p,q,slot)){b.v=b.omega={};b.away=2;b.quiet=laid;}
+ if(cached&&b.away==2)lastContact[steppingPlane][slot].remember(manifold,b.p);
  // Use the actual contact point and relative approach speed. A sliding
  // or resting panel cannot simply disintegrate from its forward speed.
  if(isTest&&body&&b.away==1&&((a.impactTick&&(a.age-a.impactTick==410||a.age-a.impactTick==580)&&opt("--dives"))||
@@ -473,6 +555,7 @@ static float insideBody(const State& a,V at,float r,V& out,V& speed,int own=0){
  return most;
 }
 static void offTheBody(int k,float dt){
+ AirTimer separate(7);
  auto& a=currentAir();auto& b=a.piece[k];if(b.away==2&&(a.age+k)%16)return;
  if(a.impactTick&&a.age-a.impactTick>1500)return; // whatever is still wedged by then stays
  LooseAir::Shape shape;LooseAir::build(shape,b,k,0);const Attitude q=b.orient();V shift={};bool met=false;

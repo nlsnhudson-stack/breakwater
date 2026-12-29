@@ -24,12 +24,13 @@ static void mapFault(){
  const bool pace=opt("--pace");
  auto reset=[](){
   for(int i=0;i<6;i++)stepSpent[i]=Phys::spent[i]=0;
-  for(int i=0;i<5;i++)Flight::airSpent[i]=0;
+  for(double& t:Flight::airSpent)t=0;
   Phys::hitSpent=0;
  };
  auto report=[](int n){
   auto a=stepSpent,b=Phys::spent;
   const auto* air=Flight::airSpent;
+  logline("FAULT PROBES attached=%.2f detached=%.2f ground=%.2f separate=%.2f kick=%.2f",air[4]/n,air[5]/n,air[6]/n,air[7]/n,air[8]/n);
   logline("FAULT AIR total=%.2f hull=%.2f sweep=%.2f detached=%.2f impacts=%.2f",air[0]/n,air[1]/n,air[2]/n,air[3]/n,Phys::hitSpent/n);
   logline("FAULT STEP tick=%d moving=%d bodies=%d buried=%d movement=%.2f physics=%.2f traffic=%.2f fire=%.2f people=%.2f break=%.2f advance=%.2f grid=%.2f contacts=%.2f settle=%.2f heap=%.2f",
    simTick,Phys::moving,Phys::bodies.n,Phys::Mound::buried,a[0]/n,a[1]/n,a[2]/n,a[3]/n,a[5]/n,b[0]/n,b[1]/n,b[2]/n,b[3]/n,b[4]/n,b[5]/n);

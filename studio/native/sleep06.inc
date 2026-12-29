@@ -1,7 +1,7 @@
 // Only changed bodies and their dependants cross the sleep boundary.
 // IDs are stable. A page also caches its world bounds and render dirtiness.
-struct Page06 { U awake,changed,paint,pins; };
-struct Support06 { int child,prev,next,on; };
+struct Page06 { U awake,changed,paint,pins,revision; };
+struct Support06 { int child,prev,next,on;U revision; };
 static Pool<Page06> pages;
 // Bound 32 consecutive pages together. A sweep can skip 1024 distant
 // bodies at once, retaining the original order for every overlap.
@@ -56,11 +56,12 @@ static void syncLive06(){
   if(id&&id<OWNER_MAX&&ownerStamp[id]!=stamp){ownerStamp[id]=stamp;++activeOwners;}
  }
 }
-static int boundsRevision;
+static U boundsRevision,worldGeneration;
 static void updateCounts(bool edit=false){
  ++boundsRevision;
  pieces=parts.n;
  if(!bodies.n){
+  ++worldGeneration;
   if(!rowChild06)rowChild06=(int*)alloc(nbox*sizeof(int));
   for(int i=0;i<links06.n;i++)if(links06[i].on<-1)child06(links06[i].on)=0;
   spans.n=pages.n=changes06.n=links06.n=live06.n=paint06.n=moving=sleeping=0;
@@ -78,7 +79,7 @@ static void updateCounts(bool edit=false){
  // A refit can release an entire stack. Follow the actual support links
  // iteratively, including bodies on earlier pages. No idle polling.
  for(int j=0;j<changes06.n;j++){
-  int i=changes06[j];unlink06(i);dropSupport06(i);
+  int i=changes06[j];links06[i].revision=boundsRevision;unlink06(i);dropSupport06(i);
  }
  for(int j=0;j<changes06.n;j++){
   int i=changes06[j];auto& b=bodies[i];
@@ -101,6 +102,7 @@ static void updateCounts(bool edit=false){
  liveDirty06=true;
  auto refit=[](int p){
    auto& pg=pages[p];
+   pg.revision=boundsRevision;
    const int region=p/32;
    while(regions06.n<=region){regions06.add({});regionDirty06.add(0);}
    if(!regionDirty06[region]){regionDirty06[region]=1;dirtyRegions06.add(region);}

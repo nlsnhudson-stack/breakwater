@@ -58,13 +58,12 @@ static bool firmer(const Contact& a,const Contact& best){
 // edit invalidates a static patch. Rigid pages are handled separately.
 struct AirPatch {
  V centre,half;
- int edits;
- U frame;
+ U edits,world;
  Phys::Pool<int> rows;
  bool valid(V p,V h)const{
-  if(frame!=simTick||edits>worldEdits||worldEdits-edits>16384)return false;
+  if(world!=Phys::worldGeneration||edits>worldEdits||worldEdits-edits>16384)return false;
   if(!Phys::together(centre-p,half-h))return false;
-  for(int j=edits;j<worldEdits;j++){
+  for(U j=edits;j<worldEdits;j++){
    int row=editRows[j&16383];if(row<0)return false;
    const auto& b=boxes[row];
    if(Phys::together(b.p-centre,b.s*.5f+half))return false;
@@ -72,20 +71,21 @@ struct AirPatch {
   return true;
  }
 };
-static AirPatch airPatches[8];
+static AirPatch airPatches[48];
 static U patchAt;
 template<class F>static void airQuery(V p,V h,F fn){
  if(!mapMode||steppingPlane<0){query(p,h,fn);return;}
  for(auto& patch:airPatches)if(patch.valid(p,h)){
+  patch.edits=worldEdits;
   for(int j=0;j<patch.rows.n;j++){
    int row=patch.rows[j];const auto& b=boxes[row];
    if(!removed[row]&&Phys::together(b.p-p,b.s*.5f+h))fn(row);
   }
   return;
  }
- auto& patch=airPatches[patchAt++&7];
- patch.frame=simTick;patch.edits=worldEdits;patch.centre=p;
- patch.half=h+V{.08f,.08f,.08f};patch.rows.n=0;
+ auto& patch=airPatches[patchAt++%48];
+ patch.world=Phys::worldGeneration;patch.edits=worldEdits;patch.centre=p;
+ patch.half=h+V{.42f,.42f,.42f};patch.rows.n=0;
  query(p,patch.half,[&](int row){
   const auto& b=boxes[row];if(Terrain::ignore(row))return;
   patch.rows.add(row);
@@ -97,7 +97,7 @@ template<class F>static void airQuery(V p,V h,F fn){
 // order for the narrow-phase tests and rebuild after a physical edit.
 struct AirPages {
  V centre,half;
- int revision,frame;
+ U revision,frame;
  Phys::Pool<int> pages;
  void prepare(V p,V h){
   if(frame==simTick&&revision==Phys::boundsRevision&&Phys::together(p-centre,half-h))return;
@@ -201,6 +201,7 @@ static void scanParts(Contact* hit,int count){
  for(int k=0;k<count*each;k++){Contact& best=hit[scans[k/each].part];if(firmer(scanBest[k],best))best=scanBest[k];}
 }
 static void survey(Contact* hit,int owner,V before,Attitude previous,V after,Attitude next,V pivot,int only=-1){
+ AirTimer probes(owner?5:4);
  auto& a=currentAir();auto& m=fleet[a.model];
  // Single owner thread. Scratch storage avoids large stack frames inside
  // the unconstrained 60 Hz gameplay loop.

@@ -1088,6 +1088,13 @@ void controls(float dt){
   a.assist=0;notice("Manual control");
  }
 }
+static double airSpent[9];
+struct AirTimer {
+ int index;
+ double start;
+ explicit AirTimer(int i):index(i),start(isTest?now():0){}
+ ~AirTimer(){if(isTest)airSpent[index]+=1000*(now()-start);}
+};
 #include "flight_contact.inc"
 #include "crash_fx05.inc"
 #include "cabin_rush.inc"
@@ -1171,16 +1178,16 @@ static void noteRest(const State& a,int i){
  if(same){if(n.ticks<1000)++n.ticks;}else n={a.p,a.yaw,a.pitch,a.bank,0,a.impacts,a.tears,a.breaks};
 }
 static bool lying(){return U(steppingPlane)<U(mostPlanes)&&naps[steppingPlane].ticks>=40&&!looks(steppingPlane);}
+static bool supportLost(const State& a,int i){
+ if(U(i)>=U(mostPlanes))return false;
+ auto* last=LooseAir::lastContact[i];
+ for(int j=1;j<fragmentCount;j++)if(a.piece[j].away==2&&last[j].disturbed(a.piece[j].p))return true;
+ for(int j=0;j<a.looseCount;j++)if(a.fittings[j].body.away==2&&last[fragmentCount+j].disturbed(a.fittings[j].body.p))return true;
+ return false;
+}
 // Nothing about it needs doing at all.
-static bool asleep(const State& a,int i){return naps[i].ticks>=40&&!a.pilot&&!a.walkers[0].inside&&!a.walkers[1].inside&&parts(a)&&stirless(a)&&!looks(i);}
+static bool asleep(const State& a,int i){return naps[i].ticks>=40&&!a.pilot&&!a.walkers[0].inside&&!a.walkers[1].inside&&parts(a)&&stirless(a)&&!looks(i)&&!supportLost(a,i);}
 namespace SolidHull {static void step(State&);}
-static double airSpent[5];
-struct AirTimer {
- int index;
- double start;
- explicit AirTimer(int i):index(i),start(isTest?now():0){}
- ~AirTimer(){if(isTest)airSpent[index]+=1000*(now()-start);}
-};
 static void bodyStep(float dt){
  AirTimer all(0);
  State& a=currentAir();if(!a.exists)return;
@@ -1191,7 +1198,7 @@ static void bodyStep(float dt){
  // A wreck that has come to rest is only felt for now and then, in case what
  // it lies on has gone. Whoever is inside can still walk about.
  if(lying()){
-  if(!parts(a)){loose(dt);tendSeats(a,dt);}
+  if(!parts(a)||supportLost(a,steppingPlane)){{AirTimer timer(3);loose(dt);}tendSeats(a,dt);}
   if(a.pilot){auto& who=a.pilot==2?guest:user;who.eye=a.p;who.yaw=a.yaw;who.pitch=a.pitch;who.grounded=a.grounded;}
   seatTick(dt);return;
  }
