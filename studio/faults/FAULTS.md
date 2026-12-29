@@ -4,7 +4,7 @@ Written by `node tools/faults.mjs`, run in `studio`. Do not edit it by hand.
 
 **Solved faults are finished.** Do not look into, rework or "improve" one unless the player reports it again. Read how a like one was solved before starting on a new one.
 
-## Open: 9
+## Open: 13
 
 - **F029** Firefighter holds the casualty by the legs with their head hanging below the arms. *(Codex is on it since 2026-12-28)*
   - Check cradle and the arm targets in native/rescue.inc against the fallen pose in native/crowd.inc. The body and the hands are positioned separately.
@@ -39,8 +39,66 @@ Written by `node tools/faults.mjs`, run in `studio`. Do not edit it by hand.
   - Build a0ad261 measured 17.7 fps at 3840 by 2054. Heap work fell to 0.22 ms per tick. Movement still took 14.03 ms. The tower benchmark averaged 65 fps with a low second of 43. Keep open for speed.
 - **F047** Crashed A380 appears below the terrain with the ground overhead. The speed is zero and the camera is above ground according to the report. Check the wreck position and camera separately. *(Codex is on it since 2026-12-29)*
 - **F048** View from inside the crashed A380 shows passengers bunched up by the side of the wreck against the wall. The open-door prompt is on screen. Confirm the symptom before changing cabin behaviour. *(Codex is on it since 2026-12-29)*
+- **F050** BODY CLIPPING OUTSIDE THE PLANE AND WIRED TEXTURES ON THE DANGLING WIRES JUST LLOK LIKE SQARE BLOCKS ROTATION *(Codex is on it since 2026-12-29)*
+  - native/passengers.inc brings loose hips back inside the actual shell before they pass through it. native/cabin_rush.inc keeps hanging strands narrow and limits sideways swing at rest. Clip hole check and replay passed. Wires look steady but the replay omits the original passenger. Check the arm and leg on a fresh nose impact.
+- **F054** COLAPSING TOWES OUTSDE WALS SEEM TO FALL A SECOND OR TWO BEOFRE THE FLOORS , IF FIX COSTS NOTISABLE FPS LEAVE IT  ONLY NOTISABLE FLYING ABOVE A FULL COLAPSABLE TOWERS AS SMOKE HODES EVERY OTHER ANGLE *(Codex is on it since 2026-12-29)*
+  - Tested synchronising each storey and reducing the last section delay to 55 ms in native/sections.inc. On the otherwise identical engine repeated 4K crashes averaged about 76 FPS versus 80 with original timing. The slowest 1 percent took 25 ms versus 23. Left timing unchanged as requested.
+- **F055** SEEMS TO BE A NOTISBLE LAG FROM BOTTOM STARTING TO COLAPSE AND THE COLAPSE REACHING THE TOP OF COLAPSING TOWERS AS WELL THIS SHOULD BE NEAR INSTANTANIUS AGAIN NOT AT THE COST OF NOTISBLE FPS *(Codex is on it since 2026-12-29)*
+  - Tested synchronising each storey and reducing the last section delay to 55 ms in native/sections.inc. On the otherwise identical engine repeated 4K crashes averaged about 76 FPS versus 80 with original timing. The slowest 1 percent took 25 ms versus 23. Left timing unchanged as requested.
+  - Same place as solved F027, F028: read that first
+- **F056** SOME CARS LOOK WONKEY BUT ITS ESPECIAL NOTISABLE WHEN CLIMBING PILES OF RUBLE ALSO SEEMS TO CLIP THE LOW PILES OF RUBLLE BUT CORECTLY CLIMES THE TALL PILES *(Codex is on it since 2026-12-29)*
+  - native/street_suspension.inc now samples low banks, street_ride.inc checks belly clearance, game.inc limits forward travel into a steep lip and coach.inc rotates the body without shearing it. Ride and cars passed. Fixed tower climbed 8.50 m, max step 0.12 m, worst centre depth 0.15 m down from 0.64. Saved pose still looks steep. Check tyre contact in a fresh drive.
+  - Final run with original tower timing and the new car physics drove 38.09 m, climbed 7.44 m, maximum step 0.12 m and centre depth 0.00 m. Check wheel contact visually on the low edge.
 
-## Solved: 39
+## Solved: 47
+
+### F060 Fullscreen seems to crash the game
+- Cause: Changing between popup and framed styles removed WS_VISIBLE, leaving a running window missing from the taskbar.
+- Fix: native/screen.inc restores the window first, keeps it visible in both styles, requests a visible frame change and refreshes client size.
+- Checked with: menu --test-display at 3840 by 2160 passed four switches on an isolated Windows desktop, including IsWindowVisible, frame presentation and GL error checks.
+- 2026-12-29, Codex, commit f695778
+
+### F059 GHOSING TEXTURES ON GUNS WHEN THE GUN IS MOVING
+- Cause: The temporal filter projected hand geometry as stationary scenery despite its special depth.
+- Fix: native/settle.inc rejects old colour on the held model and the background it uncovers. arsenal_mesh.inc projects relative to the eye and filters fine material detail.
+- Checked with: Ran arms --taa, inspected launcher pan and stop frames and all four sights. Saved street replays alone omit the held model.
+- 2026-12-29, Codex, commit f695778
+
+### F058 Player confirmed moving gun ghosting as in F059
+- Cause: The temporal filter projected hand geometry as stationary scenery despite its special depth.
+- Fix: native/settle.inc rejects old colour on the held model and the background it uncovers. arsenal_mesh.inc projects relative to the eye and filters fine material detail.
+- Checked with: Ran arms --taa, inspected launcher pan and stop frames and all four sights. Saved street replays alone omit the held model.
+- 2026-12-29, Codex, commit f695778
+
+### F057 Player confirmed moving gun ghosting as in F059
+- Cause: The temporal filter projected hand geometry as stationary scenery despite its special depth.
+- Fix: native/settle.inc rejects old colour on the held model and the background it uncovers. arsenal_mesh.inc projects relative to the eye and filters fine material detail.
+- Checked with: Ran arms --taa, inspected launcher pan and stop frames and all four sights. Saved street replays alone omit the held model.
+- 2026-12-29, Codex, commit f695778
+
+### F053 CLIPING TEXTURES ON OUTSIDE OF TOWERS
+- Cause: Storey bands overlapped by 20 cm and the slab edge shared the facade plane.
+- Fix: towers.mjs joins bands and posts at the floor seam and puts the cladding 2 cm beyond the slab.
+- Checked with: tests/tower-faces.test.mjs checked facade clearance and adjoining storeys for both reported tower designs.
+- 2026-12-29, Codex, commit f695778
+
+### F052 FLASHING TEXTURES ON THE STANDS YOU CAN SEE ON THE BACK LOOKS LIKE TEXTURE CLIPPING
+- Cause: The metal base extended 10 cm into the top cap with coincident end faces.
+- Fix: lobbies.mjs ends each gate base at the underside of its cap.
+- Checked with: tests/tower-faces.test.mjs checks all six gates on each of the two reported tower designs.
+- 2026-12-29, Codex, commit f695778
+
+### F051 RECTSNGLE SMUDGING AROUND CRALING NPC
+- Cause: A standing motion box around a prone person carried the road pixels with them.
+- Fix: native/crowd.inc skips that box for crawling, down and rising poses.
+- Checked with: Ran wounds --taa and inspected crawling frames. The original saved street replay did not restore the person.
+- 2026-12-29, Codex, commit f695778
+
+### F049 PLAYER REMANS SEATED OUTSIDE THE PLANE CABIN ON A CRASH
+- Cause: The pilot and the camera stayed at the original controls as the nose folded.
+- Fix: native/flight_shape.inc, flight.inc, fleet05.inc and models06.inc use one deformed eye position for both players, cockpit and outside views.
+- Checked with: Deck check tested a crushed cockpit on every offered aircraft. Inspected the Concorde replay.
+- 2026-12-29, Codex, commit f695778
 
 ### F046 The blue and yellow roof stays in mid-air after the player knocks out the supports with a sledgehammer.
 - Cause: The roof was released but could settle upright on its thin centre post.

@@ -1,0 +1,31 @@
+{
+ "id": "F050",
+ "number": 50,
+ "state": "open",
+ "seen": "2026-12-29 12:44",
+ "words": [
+  "BODY CLIPPING OUTSIDE THE PLANE AND WIRED TEXTURES ON THE DANGLING WIRES JUST LLOK LIKE SQARE BLOCKS ROTATION",
+  "native/passengers.inc brings loose hips back inside the actual shell before they pass through it. native/cabin_rush.inc keeps hanging strands narrow and limits sideways swing at rest. Clip hole check and replay passed. Wires look steady but the replay omits the original passenger. Check the arm and leg on a fresh nose impact."
+ ],
+ "from": "2026-12-29_12-44-54",
+ "map": "British map 2711f66b",
+ "doing": "on foot",
+ "at": [
+  449.56,
+  0.8,
+  4224.05
+ ],
+ "camera": [
+  448.16,
+  1.8,
+  4230.53,
+  452.33,
+  -1.18,
+  4211.2,
+  0.615
+ ],
+ "saved": true,
+ "maybe": [],
+ "by": "Codex",
+ "since": "2026-12-29"
+}

@@ -1,0 +1,38 @@
+{
+ "id": "F049",
+ "number": 49,
+ "state": "solved",
+ "seen": "2026-12-29 12:42",
+ "words": [
+  "PLAYER REMANS SEATED OUTSIDE THE PLANE CABIN ON A CRASH"
+ ],
+ "from": "2026-12-29_12-42-55",
+ "map": "British map 2711f66b",
+ "doing": "flying the Concorde, crashed",
+ "at": [
+  642.34,
+  3.22,
+  5033.26
+ ],
+ "camera": [
+  695.12,
+  22.69,
+  5021.94,
+  676.72,
+  15.9,
+  5025.88,
+  0.56
+ ],
+ "saved": true,
+ "maybe": [],
+ "solved": [
+  {
+   "on": "2026-12-29",
+   "by": "Codex",
+   "cause": "The pilot and the camera stayed at the original controls as the nose folded.",
+   "fix": "native/flight_shape.inc, flight.inc, fleet05.inc and models06.inc use one deformed eye position for both players, cockpit and outside views.",
+   "check": "Deck check tested a crushed cockpit on every offered aircraft. Inspected the Concorde replay.",
+   "commit": "f695778"
+  }
+ ]
+}

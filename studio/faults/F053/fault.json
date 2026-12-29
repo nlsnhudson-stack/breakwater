@@ -1,0 +1,38 @@
+{
+ "id": "F053",
+ "number": 53,
+ "state": "solved",
+ "seen": "2026-12-29 12:52",
+ "words": [
+  "CLIPING TEXTURES ON OUTSIDE OF TOWERS"
+ ],
+ "from": "2026-12-29_12-52-07",
+ "map": "British map 2711f66b",
+ "doing": "free camera",
+ "at": [
+  101.05,
+  106.66,
+  5203.65
+ ],
+ "camera": [
+  96.7,
+  109.46,
+  5195.19,
+  105.48,
+  103.82,
+  5212.25,
+  0.615
+ ],
+ "saved": true,
+ "maybe": [],
+ "solved": [
+  {
+   "on": "2026-12-29",
+   "by": "Codex",
+   "cause": "Storey bands overlapped by 20 cm and the slab edge shared the facade plane.",
+   "fix": "towers.mjs joins bands and posts at the floor seam and puts the cladding 2 cm beyond the slab.",
+   "check": "tests/tower-faces.test.mjs checked facade clearance and adjoining storeys for both reported tower designs.",
+   "commit": "f695778"
+  }
+ ]
+}

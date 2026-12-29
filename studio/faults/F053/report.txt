@@ -1,0 +1,166 @@
+time: 2026-12-29 12:52:07
+map: British map 2711f66b
+asked by: player 1
+player 1: free camera at 96.70 109.46 5195.19, yaw -28.750 pitch -0.286, speed 0.0, tool 7, in the air
+camera: 96.70 109.46 5195.19  105.48 103.82 5212.25  0.615
+looking at: 101.05 106.66 5203.65, 9.9 m away, row 7278942, building 71217
+state: tick 23867, page 0, 60 fps, 3840x2054, 3143 edits, 378907 loose pieces, 37 moving
+plane 0: Concorde at 463.7 1.7 4239.1, 1030 m away, crashed, going 0.0 m/s, 5 holes, turned -0.82 0.00 0.06
+plane 4: Airbus A320 at -986.1 321.3 5216.0, 1104 m away, flying, going 101.9 m/s, 0 holes, turned 1.57 0.13 -0.00
+plane 18: Concorde at 647.5 1.7 5032.1, 584 m away, crashed, going 0.0 m/s, 4 holes, turned 1.22 0.00 1.51
+
+Last things done to the world (tick, kind, mode, place, strength):
+ 21410 kind -16 mode 16776963 at 666.7 1.7 5025.1 strength 1.60
+ 21540 kind -16 mode 16777215 at 508.8 0.8 4280.8 strength 1.01
+ 22310 kind -16 mode 16776963 at 666.7 1.7 5025.1 strength 1.60
+ 22440 kind -16 mode 16777215 at 508.8 0.8 4280.8 strength 1.01
+ 23175 kind -3 mode 0 at 98.5 1.1 5203.9 strength 0.00
+ 23186 kind -3 mode 0 at 97.9 1.1 5203.9 strength 0.00
+ 23187 kind -3 mode 0 at 97.8 1.1 5203.9 strength 0.00
+ 23210 kind -16 mode 16776963 at 666.7 1.7 5025.1 strength 1.60
+ 23334 kind 0 mode 2 at 94.1 105.4 5232.0 strength 1.80
+ 23340 kind -16 mode 16777215 at 508.8 0.8 4280.8 strength 1.01
+ 23490 kind -16 mode 16777215 at 508.8 0.8 4280.8 strength 1.01
+ 23544 kind -16 mode 16776963 at 666.7 1.7 5025.1 strength 1.60
+
+Build:
+commit 5a0912f, engine made 2026-12-29 12:40 UTC
+
+End of the log:
+GL HDR / reverse Z / snapped cascades 4096 + 4096 / contact shading / reflected impact light
+FIGURES vertices=288918 triangles=665744
+MOVES 16 movements, 114 key poses
+TYPE atlas 2048x613
+COACH 8 reference models with instanced LODs
+STREET_COACH mesh=10 parts=f0ffff triangles=4176
+STREET_COACH mesh=12 parts=ffffff triangles=9028
+STREET_COACH mesh=17 parts=f0ffff triangles=5088
+STREET_COACH mesh=11 parts=f0ffff triangles=3156
+STREET_COACH mesh=9 parts=f0ffff triangles=3072
+STREET_COACH mesh=13 parts=f0cbff triangles=6456
+STREET_COACH mesh=14 parts=f0cfff triangles=3196
+STREET_COACH mesh=15 parts=f0cfff triangles=3620
+MAP VEHICLE design=0 parts=5270
+STREET_COACH mesh=18 parts=f0ffff triangles=36314
+MAP VEHICLE design=1 parts=5771
+STREET_COACH mesh=19 parts=f0ffff triangles=39236
+MAP VEHICLE design=2 parts=5964
+STREET_COACH mesh=20 parts=f0ffff triangles=40788
+MAP VEHICLE design=3 parts=6751
+STREET_COACH mesh=21 parts=f0ffff triangles=42728
+MAP VEHICLE design=4 parts=6984
+STREET_COACH mesh=22 parts=f0ffff triangles=44086
+MAP VEHICLE design=5 parts=4705
+STREET_COACH mesh=23 parts=f0cbff triangles=33466
+MAP VEHICLE design=6 parts=4583
+STREET_COACH mesh=24 parts=f0fbff triangles=33728
+MAP VEHICLE design=7 parts=6108
+STREET_COACH mesh=25 parts=f0ffff triangles=40130
+MAP VEHICLE design=8 parts=5126
+STREET_COACH mesh=26 parts=f3ffff triangles=34248
+MAP VEHICLE design=9 parts=4340
+STREET_COACH mesh=27 parts=f0ffff triangles=29390
+MAP VEHICLE design=10 parts=4704
+STREET_COACH mesh=28 parts=f0ffff triangles=32014
+MAP VEHICLE design=11 parts=6204
+STREET_COACH mesh=29 parts=f0ffff triangles=41498
+MAP VEHICLE design=12 parts=4857
+STREET_COACH mesh=30 parts=f0cbff triangles=35898
+MAP VEHICLE design=13 parts=4751
+STREET_COACH mesh=31 parts=f0cbff triangles=34098
+MAP VEHICLE design=14 parts=5889
+STREET_COACH mesh=32 parts=f0cfff triangles=36414
+MAP VEHICLE design=15 parts=6618
+STREET_COACH mesh=33 parts=f0cfff triangles=40708
+MAP VEHICLE design=16 parts=5313
+STREET_COACH mesh=34 parts=f0ffff triangles=34400
+MAP VEHICLE design=17 parts=4309
+STREET_COACH mesh=35 parts=f00bff triangles=28526
+MAP VEHICLE design=18 parts=5274
+STREET_COACH mesh=36 parts=f0ffff triangles=31766
+MAP VEHICLE design=19 parts=4803
+STREET_COACH mesh=37 parts=f0cbff triangles=35310
+MAP VEHICLE design=20 parts=1575
+STREET_COACH mesh=38 parts=f0cfff triangles=11682
+MAP VEHICLE design=21 parts=3871
+STREET_COACH mesh=39 parts=f0feff triangles=22250
+MAP VEHICLE design=22 parts=4748
+STREET_COACH mesh=40 parts=f0ffff triangles=34452
+MAP VEHICLE design=23 parts=4933
+STREET_COACH mesh=41 parts=f0dbff triangles=36638
+MAP VEHICLE design=24 parts=4744
+STREET_COACH mesh=42 parts=f0cbff triangles=34636
+MAP VEHICLE design=25 parts=329
+STREET_COACH mesh=43 parts=500bff triangles=3900
+MAP VEHICLE design=26 parts=284
+STREET_COACH mesh=44 parts=5003cb triangles=3388
+MAP VEHICLE design=27 parts=241
+STREET_COACH mesh=45 parts=5003ff triangles=2884
+MAP VEHICLE design=64 parts=2807
+STREET_COACH mesh=82 parts=f03fff triangles=31886
+MAP VEHICLE design=65 parts=2375
+STREET_COACH mesh=83 parts=f03dff triangles=27976
+MAP VEHICLE design=66 parts=3003
+STREET_COACH mesh=84 parts=f03fff triangles=34224
+MAP VEHICLE design=67 parts=2489
+STREET_COACH mesh=85 parts=f03dff triangles=29140
+MAP VEHICLE design=68 parts=2660
+STREET_COACH mesh=86 parts=f03fff triangles=30432
+MAP VEHICLE design=69 parts=2251
+STREET_COACH mesh=87 parts=f03dff triangles=26280
+DISTANT vehicles=34 triangles=721 and 132 each, 11 ms
+AIRFIT model=1 mesh=0 cabin=0 edge=0.75..2.77
+AIRFIT model=2 mesh=0 cabin=0 edge=-2.63..0.30
+AIRFIT model=5 mesh=0 cabin=0 edge=-0.43..3.16
+AIRFIT model=6 mesh=0 cabin=0 edge=2.17..14.57
+AIRFIT model=7 mesh=0 cabin=0 edge=-5.26..1.87
+FLEET models=8 triangles=891700
+AUDIO BANK clips=221 packed=6787072 decoded=26603588
+READY load_ms 3583.90
+FUN CARS on=1 as chosen
+CROWD places=140449 of 328427
+SIGHT mapped 6 of 6
+FIRST PICTURE ms=343
+Audio: WinMM stereo 48 kHz, 52 voices, 5 x 480 frames
+STREET_COACH mesh=46 parts=f00bff triangles=45996
+STREET_COACH mesh=170 parts=f0ffff triangles=74318
+EMERGENCY call at 546 -298 lanes=3190/3189
+STREET_COACH mesh=77 parts=f0ffff triangles=72392
+TAPE call 1: 23 round, 16 on posts, 7 tied to things, 28 lengths
+CAPTURE faults/2026-12-29_12-42-55/picture.tga range 0..255
+SAVE tag=BWC8 edits=1316 tick=1424 fire=0 crc=footer backup=kept
+FAULT faults/2026-12-29_12-42-55 saved game 1; report 1 picture 22 game 58917 ms
+EMERGENCY no road near 644 212 -274
+STREET_COACH mesh=171 parts=f0cbff triangles=57288
+EMERGENCY call at 577 -1042 lanes=261/262
+WEAPON MESH triangles=58131
+TAPE call 0: 23 round, 6 on posts, 5 tied to things, 14 lengths
+EMERGENCY no road near 488 -0 -1123
+RESCUE quiet corner 73m from the ambulance
+CAPTURE faults/2026-12-29_12-44-54/picture.tga range 0..255
+SAVE tag=BWC8 edits=2701 tick=4823 fire=0 crc=footer backup=kept
+FAULT faults/2026-12-29_12-44-54 saved game 1; report 1 picture 36 game 50368 ms
+EMERGENCY no road near 434 1 -1165
+CAPTURE faults/2026-12-29_12-46-28/picture.tga range 0..255
+SAVE tag=BWC8 edits=2723 tick=7395 fire=0 crc=footer backup=kept
+FAULT faults/2026-12-29_12-46-28 saved game 1; report 1 picture 30 game 22793 ms
+CAPTURE faults/2026-12-29_12-48-57/picture.tga range 0..255
+SAVE tag=BWC8 edits=3036 tick=14353 fire=0 crc=footer backup=kept
+FAULT faults/2026-12-29_12-48-57 saved game 1; report 1 picture 27 game 30513 ms
+EMERGENCY no road near 30 126 -140
+EMERGENCY call at 32 -145 lanes=471/472
+TAPE call 1: the street is closed 60m apart, 13 places, 11 lengths
+EMERGENCY call at -7 -262 lanes=469/466
+TAPE call 0: 23 round, 10 on posts, 5 tied to things, 22 lengths
+RESCUE quiet corner 23m from the ambulance
+RESCUE quiet corner 8m from the ambulance
+TAPE call 1 closed after 85s
+TAPE call 0 closed after 76s
+NEWS helicopter on its way: ring 46, 51 above the street
+NEWS helicopter: going home
+NEWS helicopter met something at 8.2 m/s, -7.0 down, upright 0.97, 5232.9m from where it meant to land
+NEWS helicopter: coming down
+
+saved game: yes
+
+Player note: CLIPING TEXTURES ON OUTSIDE OF TOWERS

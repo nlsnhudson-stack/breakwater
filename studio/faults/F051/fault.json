@@ -1,0 +1,38 @@
+{
+ "id": "F051",
+ "number": 51,
+ "state": "solved",
+ "seen": "2026-12-29 12:46",
+ "words": [
+  "RECTSNGLE SMUDGING AROUND CRALING NPC"
+ ],
+ "from": "2026-12-29_12-46-28",
+ "map": "British map 2711f66b",
+ "doing": "on foot",
+ "at": [
+  398.35,
+  0,
+  4813.13
+ ],
+ "camera": [
+  396.6,
+  1.69,
+  4812.58,
+  410.64,
+  -11.86,
+  4816.94,
+  0.615
+ ],
+ "saved": true,
+ "maybe": [],
+ "solved": [
+  {
+   "on": "2026-12-29",
+   "by": "Codex",
+   "cause": "A standing motion box around a prone person carried the road pixels with them.",
+   "fix": "native/crowd.inc skips that box for crawling, down and rising poses.",
+   "check": "Ran wounds --taa and inspected crawling frames. The original saved street replay did not restore the person.",
+   "commit": "f695778"
+  }
+ ]
+}

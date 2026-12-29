@@ -1,0 +1,34 @@
+{
+ "id": "F055",
+ "number": 55,
+ "state": "open",
+ "seen": "2026-12-29 12:54",
+ "words": [
+  "SEEMS TO BE A NOTISBLE LAG FROM BOTTOM STARTING TO COLAPSE AND THE COLAPSE REACHING THE TOP OF COLAPSING TOWERS AS WELL THIS SHOULD BE NEAR INSTANTANIUS AGAIN NOT AT THE COST OF NOTISBLE FPS",
+  "Tested synchronising each storey and reducing the last section delay to 55 ms in native/sections.inc. On the otherwise identical engine repeated 4K crashes averaged about 76 FPS versus 80 with original timing. The slowest 1 percent took 25 ms versus 23. Left timing unchanged as requested."
+ ],
+ "from": "2026-12-29_12-54-57",
+ "map": "British map 2711f66b",
+ "doing": "free camera",
+ "at": [
+  44.47,
+  23.7,
+  5233.75
+ ],
+ "camera": [
+  44.47,
+  23.7,
+  5233.75,
+  45.7,
+  39.25,
+  5221.23,
+  0.615
+ ],
+ "saved": true,
+ "maybe": [
+  "F027",
+  "F028"
+ ],
+ "by": "Codex",
+ "since": "2026-12-29"
+}

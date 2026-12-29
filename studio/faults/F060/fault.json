@@ -1,0 +1,20 @@
+{
+ "id": "F060",
+ "number": 60,
+ "state": "solved",
+ "seen": "2026-12-29",
+ "words": [
+  "Fullscreen seems to crash the game",
+  "Player sees frozen black screen and the game disappears from taskbar, possibly still running."
+ ],
+ "solved": [
+  {
+   "on": "2026-12-29",
+   "by": "Codex",
+   "cause": "Changing between popup and framed styles removed WS_VISIBLE, leaving a running window missing from the taskbar.",
+   "fix": "native/screen.inc restores the window first, keeps it visible in both styles, requests a visible frame change and refreshes client size.",
+   "check": "menu --test-display at 3840 by 2160 passed four switches on an isolated Windows desktop, including IsWindowVisible, frame presentation and GL error checks.",
+   "commit": "f695778"
+  }
+ ]
+}

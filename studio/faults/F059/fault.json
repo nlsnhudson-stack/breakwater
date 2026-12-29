@@ -1,0 +1,38 @@
+{
+ "id": "F059",
+ "number": 59,
+ "state": "solved",
+ "seen": "2026-12-29 12:59",
+ "words": [
+  "GHOSING TEXTURES ON GUNS WHEN THE GUN IS MOVING"
+ ],
+ "from": "2026-12-29_12-59-16",
+ "map": "British map 2711f66b",
+ "doing": "on foot",
+ "at": [
+  -94.54,
+  4,
+  5406.55
+ ],
+ "camera": [
+  -79.99,
+  1.8,
+  5422.6,
+  -93.35,
+  3.82,
+  5407.86,
+  0.615
+ ],
+ "saved": true,
+ "maybe": [],
+ "solved": [
+  {
+   "on": "2026-12-29",
+   "by": "Codex",
+   "cause": "The temporal filter projected hand geometry as stationary scenery despite its special depth.",
+   "fix": "native/settle.inc rejects old colour on the held model and the background it uncovers. arsenal_mesh.inc projects relative to the eye and filters fine material detail.",
+   "check": "Ran arms --taa, inspected launcher pan and stop frames and all four sights. Saved street replays alone omit the held model.",
+   "commit": "f695778"
+  }
+ ]
+}
