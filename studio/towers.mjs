@@ -13,9 +13,9 @@ export const glassTints=[0x6f9db4,0x5f8f8a,0x8a9aa6,0x4f7494,0x9a8a6c,0x7fa8a0]
 const plates=(F,x0,x1,z0,z1,y,h,c)=>{const nx=Math.max(1,Math.round((x1-x0)/11)),nz=Math.max(1,Math.round((z1-z0)/11));for(let i=0;i<nx;i++)for(let k=0;k<nz;k++)F.b(x0+(i+.5)*(x1-x0)/nx,y,z0+(k+.5)*(z1-z0)/nz,(x1-x0)/nx,h,(z1-z0)/nz,c)}
 // One storey of curtain wall, `len` long, its face at z 0.
 export const curtain=recipe('curtain wall',false,(f,len,H,{glass=0x6f9db4,frame=0x3b4449,band=.75,pitch=2.4,seed=1,fins=0,bandColor,blind=true}={})=>{
- const n=Math.max(1,Math.round(len/pitch)),W=len/n,bc=bandColor??tint(frame,16);f.b(0,-.18,.12,len,.18+band,.24,bc,metal);f.b(0,H-.2,.12,len,.22,.24,bc,metal)
+ const n=Math.max(1,Math.round(len/pitch)),W=len/n,bc=bandColor??tint(frame,16);f.b(0,-.18,.1,len,.18+band,.24,bc,metal);f.b(0,H-.2,.1,len,.02,.24,bc,metal)
  for(let i=0;i<n;i++){const on=evening(seed*7+i*3)||0;f.b((i+.5)*W-len/2,band,.12,W-.05,H-band-.2,.05,on?lightGlass(on):tint(glass,(roll(seed,i,5)-2)*3),pane);if(blind&&roll(seed,i+50,4)===0)f.b((i+.5)*W-len/2,H-.2-(H-band)*.4,.19,W-.12,(H-band)*.4-.02,.02,0xe6e0d2,wood)}
- for(let i=0;i<=n;i++)f.b(i*W-len/2+(i?i===n?-.05:0:.05),-.18,fins?-fins/2+.12:.1,.1,H+.2,fins?fins+.1:.26,frame,metal)
+ for(let i=0;i<=n;i++)f.b(i*W-len/2+(i?i===n?-.05:0:.05),-.18,fins?-fins/2+.12:.1,.1,H,fins?fins+.1:.26,frame,metal)
 })
 // A core: lift shafts and a stair behind solid walls that carry the tower. The
 // lifts and the way to the stairs face the street.

@@ -74,8 +74,8 @@ static void draw(Camera cam,int viewer,bool shadow){
     {const auto h=Flight::headOf(*a,s,0);up=h.y;f=-h.z;}foot=a->p+q.rotate(s.local);
     eye=a->p+q.rotate(Flight::localEyes(s));scale=Flight::cabin[a->model].eyes/1.68f;
    }else{
-    if(self&&len(cam.eye-a->p-q.rotate(Flight::fleet[a->model].spec.eye))<1.f)continue;
-    up=q.y;f=-q.z;eye=a->p+q.rotate(Flight::fleet[a->model].spec.eye);
+    if(self&&len(cam.eye-a->p-q.rotate(Flight::pilotEye(*a)))<1.f)continue;
+    up=q.y;f=-q.z;eye=a->p+q.rotate(Flight::pilotEye(*a));
     foot=eye-up*1.68f;seated=true;
    }
   }else if(i?ShipGuest::active():Marine::active()){

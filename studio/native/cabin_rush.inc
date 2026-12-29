@@ -120,9 +120,9 @@ static void draw(const State& a){
    const V out=norm(V{s.a.x,s.a.y,0});const int legs=s.kind==1?5:3;V p=s.a,was=at;
    for(int k=0;k<legs;k++){
     const float beat=sinf(clock*(s.kind==1?17.f:23.f)-k*1.3f+s.phase),slow=sinf(clock*5.3f-k*.7f+s.phase*2);
-    V d=down*(1-.86f*pace)+(V{0,0,.9f}+out*(.42f+.24f*slow))*pace+V{0,beat*.34f*pace,0}+V{.05f*slow,0,.05f*beat};
+    V d=down*(1-.86f*pace)+(V{0,0,.9f}+out*(.42f+.24f*slow))*pace+V{0,beat*.34f*pace,0}+V{.05f*slow,0,.05f*beat}*(.03f+.97f*pace)+out*.075f;
     p+=norm(d)*(s.w/legs);const V now=place(p);
-    if(s.kind==1)CrashFX::strut(was,now,.0034f,s.rgb,0);else slat(was,now,.012f,.085f-.018f*k,s.rgb);
+    if(s.kind==1)CrashFX::strut(was,now,.0034f,s.rgb,0);else CrashFX::strut(was,now,.013f-.002f*k,s.rgb,0);
     was=now;
    }
    if(s.kind==1&&since(a)<900&&Phys::noise(U(a.age/3)*131+U(i)*17)>.982f)CrashFX::strut(was,was+(q.rotate(out)+V{0,-.6f,0})*.12f,.012f,0xffe3a0,CrashFX::hot);

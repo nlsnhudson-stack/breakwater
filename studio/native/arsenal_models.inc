@@ -5,6 +5,7 @@ static Part gun,gunBolt,gunRound,gunLink,gunLid,gunFlash[3],
  charge,chargeLamp,remote,remoteKey,remoteLamp,
  sledge,handR,handL,cuff,arm,casing;
 
+static void finishWeapon(Part&,int);
 static void buildGun(){
  Pen p;Pen metal=p.with(Gunmetal,0x4a4f57),dark=p.with(Gunmetal,0x33373d),poly=p.with(Rubber,0x3a3d3c),tan=p.with(Paint,0x8a7a5a),steel=p.with(Steel,0x8a8a8a);
  gun=shape([&](){
@@ -83,6 +84,7 @@ static void buildGun(){
   p.with(Print,0xd8c86a).box({-8.2f,-8.6f,-4.98f},{6.4f,1.9f,.2f},.06f);
   metal.box({-3.3f,1.4f,-13.5f},{1.3f,4.6f,6},.2f);
  });
+ finishWeapon(gun,Arsenal::Gun);
  gunLid=shape([&](){tan.box({0,.45f,0},{10.7f,.9f,9},.35f);});
  gunBolt=shape([&](){
   steel.box({0,0,0},{1,1.2f,3.2f},.2f);steel.rod({.3f,0,0},{3.2f,0,0},.5f);
@@ -169,6 +171,7 @@ static void buildTube(){
    p.with(Cloth,0x4b4d3a).quad(at(a)-w,at(a)+w,at(b)+w,at(b)-w,n,n,n,n);
   }
  });
+ finishWeapon(tube,Arsenal::Launcher);
  tubeTrigger=shape([&](){V t[]={{0,0,0},{0,-1.5f,-.6f},{0,-3,-.1f}};steel.pipe(t,3,.38f,8);});
  ready=shape([&](){p.with(Shine,0xffffff).ball({0,0,0},{.42f,.42f,.42f},10);});
  // The rocket, nose at the origin, pointing down -Z.
@@ -287,6 +290,16 @@ static void buildHand(){
  });
 }
 static void buildFlak();static void buildGuide();
+static void finishWeapon(Part& base,int tool){
+ if(isTest&&opt("--export-weapons")){
+  char name[48];sprintf(name,"weapon-%d.dat",tool);H f=openf(name,true);
+  if(!::put(f,verts+base.first,base.count*sizeof(Vert)))fail("Weapon preview");closef(f);
+ }
+ const auto* d=WeaponSettings::find(tool);if(!d)return;
+ if(d->paint)for(int i=base.first;i<base.first+base.count;i++)if(verts[i].mat==Paint)verts[i].ink=d->paint;
+ for(U j=0;j<d->n;j++){const auto& a=d->detail[j];Pen{}.with(a.material,a.colour).box(a.p,a.size);}
+ base.count=total-base.first;
+}
 static void build(){
  if(total)return;
  verts=make<Vert>(room);

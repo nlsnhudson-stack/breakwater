@@ -9,6 +9,7 @@
 //   node tools/engine.mjs pictures out.png 3 name name ...   the pictures of the last check side by side
 //   node tools/engine.mjs speed               a plane into a tower, frames a second (--street for the shops)
 //   node tools/engine.mjs list                every check there is
+import {placeWeapons} from '../weapons.mjs'
 import fs from 'node:fs'
 import path from 'node:path'
 import {fileURLToPath} from 'node:url'
@@ -38,6 +39,7 @@ function build(){
 }
 // The map is nearly a gigabyte, so it is the same file under another name, not a copy.
 function data(){
+ placeWeapons(run)
  fs.mkdirSync(path.join(run,'fonts'),{recursive:true});fs.mkdirSync(logs,{recursive:true});const game=path.join(studio,'game'),from=path.join(native,'run')
  const same=(a,b)=>{const x=fs.statSync(a),y=fs.existsSync(b)?fs.statSync(b):null;return y&&x.size===y.size&&x.mtimeMs<=y.mtimeMs}
  const put=(a,b)=>{if(fs.existsSync(a)&&!same(a,b)){fs.rmSync(b,{force:true});fs.copyFileSync(a,b)}}

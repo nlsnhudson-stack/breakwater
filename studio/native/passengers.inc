@@ -323,8 +323,8 @@ d.heldAt=b->p+q.rotate(r.hold);d.heldTurn=spinOf_(q)*r.turn;d.swift=v;d.asleep=b
     if(r.hurt){r.how=Out;if((since>90&&d.quiet>20)||since>420)keepStill(l,i,part);}
     else if(since>50){r.loose-=1/55.f;if(r.loose<=0){Dolls::drop(r.doll);r.doll=0;}}}
    else{ // on their feet when it happened
-    const V p=s.q.inverse(d.p[0]);const float out=__builtin_sqrtf(p.x*p.x+p.y*p.y);r.at={p.x,r.at.y,p.z};const float wall_=A::wallAt(a,p);const bool open_=(a.tears&&out>wall_-.2f&&A::emptySkinOf(a,p*1.f+V{p.x,p.y,0}*(.35f/mx(.3f,out))))||(a.snapped&&(p.z>a.seam)!=(part>0));
-    if(!open_&&!d.held&&(out>wall_+.35f||p.y<r.at.y-.5f)&&!(a.tears&&A::emptySkinOf(a,{p.x,r.at.y,p.z}))){ // forced through where nothing is open: back inside
+    const V p=s.q.inverse(d.p[0]);const float out=__builtin_sqrtf(p.x*p.x+p.y*p.y);r.at={p.x,r.at.y,p.z};const float skin_=A::CabinRush::skin(a.model,p.z,atan2f(p.y,p.x));const float wall_=skin_>.4f?skin_:A::wallAt(a,p);const bool open_=(a.tears&&out>wall_-.2f&&A::emptySkinOf(a,p*1.f+V{p.x,p.y,0}*(.35f/mx(.3f,out))))||(a.snapped&&(p.z>a.seam)!=(part>0));
+    if(!open_&&!d.held&&(out>wall_-.10f||p.y<r.at.y-.5f)&&!(a.tears&&A::emptySkinOf(a,{p.x,r.at.y,p.z}))){ // forced through where nothing is open: back inside
      const float in=mn(1,(wall_-.35f)/mx(.3f,out));const V to{p.x*in,mx(p.y*in,r.at.y+.25f),p.z},by=s.q.rotate(to-p);d.base+=by;for(U b=0;b<limbs;b++){d.p[b]+=by;d.was[b]+=by;d.v[b]=d.v[b]*.2f;}++pulledIn;continue;}
     if(open_||p.y<r.at.y-1.2f){eject(l,i,part,{});continue;}
     if(d.jammed>4){r.hurt=1;for(auto& v:d.v)v=v*.2f;if(keepStill(l,i,part))continue;}

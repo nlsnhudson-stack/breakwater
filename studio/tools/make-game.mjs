@@ -3,6 +3,7 @@
 //   node tools/make-game.mjs --engine      only the engine and the people; the map and its saved games stay
 // Saved games stay in the folder. A save belongs to the exact map it was made
 // on, so a changed map starts afresh.
+import {placeWeapons} from '../weapons.mjs'
 import fs from 'node:fs'
 import path from 'node:path'
 import v8 from 'node:v8'
@@ -41,6 +42,7 @@ put(engine,path.join(to,'Breakwater.exe'))
  fs.writeFileSync(path.join(to,'built.txt'),`commit ${git('rev-parse','--short','HEAD')||'unknown'}${changed?` and ${changed} changed files`:''}, engine made ${fs.statSync(engine).mtime.toISOString().slice(0,16).replace('T',' ')} UTC\n`)}
 await bake(path.join(from,'people.bin'),console.log) // only when the people have changed
 placeMoves(from)
+placeWeapons(to)
 for(const f of [...data,'people.bin','moves.bin',...fonts])put(path.join(from,f),path.join(to,f))
 if(only){console.log('Engine, people and movements put in',path.resolve(to));process.exit(0)}
 const kept=partCache();fillShelves();const {data:world,report}=packMap(loadMap(name),{cache:kept});kept.close()

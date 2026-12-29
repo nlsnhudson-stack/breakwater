@@ -8,6 +8,7 @@ static V deformed(const State& a,V p){
  }
  return p;
 }
+static V pilotEye(const State& a){return deformed(a,fleet[a.model].spec.eye);}
 static bool wing(int part){return part==2||part==3;}
 static V flexOffset(V guide,V bend,V p){
  float x=ab(p.x),t=mn(1,x*guide.x);

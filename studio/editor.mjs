@@ -390,6 +390,7 @@ click('faces',async()=>{
  const root=modal('NPC faces')
  try{await facePanel(root,{api})}catch(e){root.textContent=e.message}
 })
+click('weapons',async()=>{const root=modal('Weapons');try{await (await import('./weapon-panel.mjs')).weaponPanel(root,api)}catch(e){root.textContent=e.message}})
 click('moves',async()=>{const root=modal('Moves');status('Getting the people ready…');try{mover=await movePanel(root,{api,status,quiet:initial.smoke})}catch(e){root.textContent=e.message}})
 click('plan',()=>{
  const visibleBefore=new Set(hidden),selectionBefore=new Set(sel),oldView=$('view').value
@@ -650,7 +651,22 @@ async function moveSmoke(){
  const s=$('mvSeconds');s.value=1.5;s.onchange();mover.at(.62);$('mvAdd').click();need(mover.move.keys.length===9,'a pose was not added');$('mvCopy').click();await mover.save();need(mover.list().some(m=>m.name==='Shove copy'&&m.keys.length===9),'the copy was not saved: '+$('status').textContent);$('mvDrop').click();await until(()=>!mover.list().some(m=>m.name==='Shove copy'),'the copy was not removed')
  $('mvPlay').click();await sleep(300);$('mvPlay').click();$('modal').close();await until(()=>!$('modal').classList.contains('moving'),'closing')
 }
-if(initial.smoke&&initial.soundsOnly){
+async function weaponSmoke(){
+ const root=modal('Weapons')
+ await (await import('./weapon-panel.mjs')).weaponPanel(root,api)
+ await sleep(180)
+ if(!root.querySelector('.preview canvas')?.width)throw Error('Weapon preview')
+ await capture('Weapons-Parts')
+ const pick=root.querySelector('select')
+ for(const i of [1,3,2]){pick.selectedIndex=i;pick.onchange()}
+ const zoom=root.querySelectorAll('input')[3]
+ zoom.value=3.5;zoom.oninput()
+ await root.querySelector('.accent').onclick()
+ if((await api('weapons'))[2].zoom!==3.5)throw Error('Sight magnification not saved')
+ $('modal').close();await sleep(100)
+}
+if(initial.smoke&&initial.weaponsOnly){await weaponSmoke();await api('complete',{weapons:true,results})}
+else if(initial.smoke&&initial.soundsOnly){
  const {checkSounds}=await import('./tests/sound-panel.mjs')
  await checkSounds({capture,sleep})
  await api('complete',{sounds:true,results})
@@ -664,6 +680,7 @@ else if(initial.smoke&&initial.movesOnly){await moveSmoke();await api('complete'
 else if(initial.smoke&&initial.shelvesOnly){await shelfSmoke();await api('complete',{shelves:true,results})}
 else if(initial.smoke&&initial.mapsOnly){await mapSmoke();await api('complete',{maps:true,results})}
 else if(initial.smoke){
+ await weaponSmoke()
  await mapSmoke()
  await shelfSmoke()
  await moveSmoke()

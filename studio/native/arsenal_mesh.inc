@@ -5,7 +5,7 @@
 namespace ArsenalArt {
 enum Material:U {Gunmetal,Paint,Steel,Wood,Rubber,Brass,Cloth,Glass,Glow,Leather,Putty,Hazard,Print,Shine};
 struct Vert {V p,n;float wear;U ink,mat;};
-constexpr int room=240000;
+constexpr int room=270000;
 static Vert* verts;static int total;
 struct Part {int first,count;};
 
@@ -188,10 +188,10 @@ layout(location=40) uniform vec3 place[4];
 layout(location=44) uniform vec3 mode;
 out vec3 pos,nrm,q;out float wear;flat out uint mat;flat out vec3 dye;
 void main(){
- vec3 at=place[0]+place[1]*xyz.x+place[2]*xyz.y+place[3]*xyz.z;
- pos=at-eye;q=xyz;wear=worn;mat=paint.y;dye=linearPaint(rgb(paint.x));
+ vec3 offset=place[1]*xyz.x+place[2]*xyz.y+place[3]*xyz.z;
+ pos=(place[0]-eye)+offset;q=xyz;wear=worn;mat=paint.y;dye=linearPaint(rgb(paint.x));
  nrm=place[1]*(normal.x/dot(place[1],place[1]))+place[2]*(normal.y/dot(place[2],place[2]))+place[3]*(normal.z/dot(place[3],place[3]));
- gl_Position=camera(at);
+ float depth=dot(pos,aim);gl_Position=vec4(dot(pos,camX)/tanX+shake.x*depth,dot(pos,camY)/tanY+shake.y*depth,nearZ,depth);
  if(mode.x>.5)gl_Position.z=.66*gl_Position.w+.004;
 }
 )GLSL";
@@ -228,6 +228,7 @@ float height(vec3 p){
  return 0.;
 }
 void main(){
+ if(mode.x>1.5&&length(vec2(dot(pos,camX),dot(pos,camY)))<.79*min(tanX,tanY)*dot(pos,aim))discard;
  vec3 n=normalize(nrm),v=normalize(-pos);
  float d=length(pos);
  if(dot(n,v)<0.)n=-n;
@@ -237,7 +238,7 @@ void main(){
   const float e=.05;float h=height(q);
   vec3 g=vec3(height(q+vec3(e,0,0))-h,height(q+vec3(0,e,0))-h,height(q+vec3(0,0,e))-h)/e;
   vec3 w=normalize(place[1])*g.x+normalize(place[2])*g.y+normalize(place[3])*g.z;
-  w-=n*dot(w,n);n=normalize(n-w*(1.-smoothstep(3.,5.,d)));
+  w-=n*dot(w,n);n=normalize(n-w*(1.-smoothstep(3.,5.,d))*(1.-smoothstep(.035,.20,length(fwidth(q)))));
   if(dot(n,v)<0.05)n=normalize(n+v*(.06-dot(n,v)));
  }
  float grime=fbm(q*.21+11.),patchy=fbm(q*1.3),chip=smoothstep(.60,.70,.75*patchy+.30*wear);
@@ -338,10 +339,11 @@ static bool prepareGpu(){
  uploaded=total;return true;
 }
 struct Item {Part part;Pose pose;float hand,glow;V tint;};
+static bool lookingThrough;
 static Item items[1400];static int queued;static float openSky=1;
 static V sleeveTint={-1,0,0};
 static void put(Part p,Pose at,float glow=1){
- if(queued<1400&&p.count)items[queued++]={p,at,inHand?1.f:0.f,glow,sleeveTint};
+ if(queued<1400&&p.count)items[queued++]={p,at,inHand?(lookingThrough?2.f:1.f):0.f,glow,sleeveTint};
 }
 static void burn(){
  using namespace Render::GPU;

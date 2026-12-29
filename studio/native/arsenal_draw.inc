@@ -117,7 +117,7 @@ static Carry& carry(int who,V eye,V right,V up,V fwd,float since){
  s.dir=fwd;s.eye=eye;s.at=t;return s;
 }
 static void held(int who,int tool,V eye,V right,V up,V fwd,float aspect,float tanHalfY,float stride,float move){
- build();inHand=true;
+ build();inHand=true;lookingThrough=WeaponSettings::scope(who,tool);
  Clock c=clockOf(who);
  float narrow=clamp(aspect/1.6f,.52f,1),lens=clamp(tanHalfY/.615f,.35f,1.2f);
  float t=(simTick+Phys::blend)/60.f,sway=move*sinf(stride),bob=move*sinf(stride*2);
@@ -127,27 +127,36 @@ static void held(int who,int tool,V eye,V right,V up,V fwd,float aspect,float ta
  auto at=[&](V p){return eye+(right*((p.x+lag.x)*narrow)+up*(p.y+lag.y))*lens+fwd*(p.z+lag.z);};
  V shoulder[2]={eye-right*.27f-up*.36f+fwd*.02f,eye+right*.27f-up*.36f+fwd*.02f};
  const float cm=.01f*(.55f+.45f*narrow);
+ auto sight=[&](Pose g){
+  const auto* d=WeaponSettings::find(tool);if(!d||aim06[who]<=0)return g;
+  const float a=ramp(aim06[who],0,.96f);
+  Pose target={eye,right*cm,up*cm,-fwd*cm};
+  if(tool==Arsenal::Gun)target=target.pitch(-.0137f);
+  target.o+=fwd*(tool==Arsenal::Gun?.095f:tool==Arsenal::Flak?.67f:.20f)-target.turn(d->sight);
+  target.o-=fwd*(.014f*(1-ramp(c.fire,0,6)));
+  return Pose{mixed(g.o,target.o,a),mixed(g.x,target.x,a),mixed(g.y,target.y,a),mixed(g.z,target.z,a)};
+ };
  if(tool==Arsenal::Gun){
   float k=c.fire<5?(1-c.fire/5)*(1-c.fire/5)*1.35f:0,wild=sinf(c.shots*2.4f);const float climb=Arsenal::seats[who].heat*mx(0,1-c.fire/14);
   V p=at({.150f+.0035f*wild*k,-.205f+.006f*k+.006f*climb,.40f-.040f*k-.012f*climb});
   V aim=eye+fwd*9-p;Pose g=standing(p,-aim,up,cm).pitch(.022f*k+.014f*climb-.35f*raise-.24f*run+w.y*1.6f).yaw(.009f*wild*k+.46f*run-w.x*1.9f).roll(-.05f+.02f*sway+.012f*wild*k+.16f*run-w.x*1.4f);
-  showGun(who,g,c,shoulder[0],shoulder[1]);
+  showGun(who,sight(g),c,shoulder[0],shoulder[1]);
  }else if(tool==Arsenal::Launcher){
   float kick=c.fire<20?(c.fire<2?c.fire/2:(1-(c.fire-2)/18)*(1-(c.fire-2)/18)):0,low=ramp(c.fire,14,30)*(1-ramp(c.fire,62,82));
   V p=at({.215f-.03f*low,-.285f+.030f*kick-.075f*low,.40f-.13f*kick});
   V aim=eye+fwd*9-p;Pose g=standing(p,-aim,up,cm).pitch(.17f*kick-.30f*low-.35f*raise-.12f*run+w.y*1.2f).yaw(.34f*low+.20f*run-w.x*1.5f).roll(.02f*sway-w.x*1.2f);
-  showTube(who,g,c,shoulder[0],shoulder[1]);
+  showTube(who,sight(g),c,shoulder[0],shoulder[1]);
  }else if(tool==Arsenal::Flak){
   // Both hands on the spade grips, the barrels level under the ring.
   const float k=c.fire<9?(c.fire<1.5f?c.fire/1.5f:(1-(c.fire-1.5f)/7.5f)*(1-(c.fire-1.5f)/7.5f)):0,s=c.shots&1?1.f:-1.f;const bool shot=c.shots>0;
   V p=at({0,-.262f+(shot?.006f*k:0)-.05f*run,.47f-(shot?.035f*k:0)});V aim=eye+fwd*14-p-up*.0f;
   Pose g=standing(p,-aim,up,cm).pitch((shot?.020f*k:0)-.35f*raise-.14f*run+w.y*1.3f).yaw((shot?.008f*s*k:0)-w.x*1.5f).roll((shot?-.012f*s*k:0)+.012f*sway-w.x*1.3f);
-  showFlak(who,g,c,shoulder[0],shoulder[1]);
+  showFlak(who,sight(g),c,shoulder[0],shoulder[1]);
  }else if(tool==Arsenal::Guided){
   const float low=ramp(c.fire,10,30)*(1-ramp(c.fire,70,92));
   V p=at({.225f-.03f*low,-.33f-.08f*low,.40f});V aim=eye+fwd*9-p;
   Pose g=standing(p,-aim,up,cm).pitch(-.26f*low-.35f*raise-.12f*run+w.y*1.2f).yaw(.22f*low+.18f*run-w.x*1.5f).roll(.02f*sway-w.x*1.2f);
-  showGuide(who,g,c,shoulder[0],shoulder[1]);
+  showGuide(who,sight(g),c,shoulder[0],shoulder[1]);
  }else if(tool==Arsenal::Explosives){
   Pose base={at({.185f,-.225f,.53f}),right*cm,up*cm,-fwd*cm},other={at({-.205f,-.235f,.47f}),right*cm,up*cm,-fwd*cm};
   showCharges(who,base.yaw(-.42f).pitch(-.30f-.3f*raise).roll(-.10f+.03f*sway),other.yaw(.38f).pitch(-.16f-.3f*raise).roll(.14f+.03f*sway),c,shoulder[0],shoulder[1]);
@@ -157,7 +166,7 @@ static void held(int who,int tool,V eye,V right,V up,V fwd,float aspect,float ta
   Pose g={b+y*(38*cm),x*cm,y*cm,-f*cm};
   showSledge(who,g.roll(.02f*sway),shoulder[0],shoulder[1]);
  }
- inHand=false;
+ inHand=false;lookingThrough=false;
 }
 // Seen from outside: held at the chest, joined to the figure's own wrists.
 static void other(int who,int tool,V feet,V right,V up,V forward){

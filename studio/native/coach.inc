@@ -173,7 +173,10 @@ void main(){
  // Two wheels in line tip over about the road instead of rising on one side.
  if(lean>4.){lean-=8.;mat2 tip=rotate2(lean);p.xy=tip*p.xy;n.xy=tip*n.xy;lean=0.;
   if(ride.x!=0.){mat2 rear=rotate2(atan(ride.x));p.yz=rear*p.yz;n.yz=rear*n.yz;}}else
- p.y+=p.x*lean-p.z*ride.x;
+ if(lean!=0.||ride.x!=0.){
+  mat2 slope=rotate2(atan(ride.x)),side=rotate2(atan(lean));
+  p.yz=slope*p.yz;n.yz=slope*n.yz;p.xy=side*p.xy;n.xy=side*n.xy;
+ }
  mat3 basis=mat3(-z,0.,x,0.,1.,0.,-x,0.,-z);
  vec3 loc=origin.xyz+basis*p;
  #ifdef SUN_PASS

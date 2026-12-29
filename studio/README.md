@@ -127,6 +127,14 @@ Bell Street keeps its own, heavier handling.
 
 `npm run smoke:moves` opens, changes and saves one in a hidden window.
 
+## Weapons
+
+On foot, hold L2, LT or the right mouse button to aim. The machine gun uses its rear aperture and the anti-aircraft gun uses its ring sight. The rocket launcher and guided missile use magnified optics. Release to lower the weapon.
+
+Open **Weapons** in Studio and choose one of the four weapons. Drag to orbit, scroll to zoom, or select a view. The preview shows the fixed body. Moving parts, hands and the optical overlay appear in play. The orange marker sets the point the camera lines up with when aiming. Sight coordinates and fitted part dimensions are in centimetres. Positive Z points back towards the player.
+
+Change the paint or fit up to twelve extra rectangular parts with independent sizes, positions, materials and colours. **Save weapons** writes all four designs to `library/weapons.json` and updates `weapons.bin` for the next game launch. Run `npm.cmd run smoke -- --weapons-only` to check editing and saving against a temporary copy.
+
 ## Crash scenes
 
 Crash a big aircraft into a street and the town deals with it. Nothing has to be set up on a map.

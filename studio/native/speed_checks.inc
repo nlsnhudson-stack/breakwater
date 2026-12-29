@@ -135,7 +135,11 @@ static void approachFall(V tower){
   for(int k=0;k<900;k++){
    float last=user.eye.y;travel(1.f/60,1,0,false,false);tick();eventCount=0;
    up=mx(up,user.eye.y-start.y);jump=mx(jump,ab(user.eye.y-last));
-   float top;if(drive&&Phys::Mound::top(user.eye.x,user.eye.z,top))inside=mx(inside,top-user.eye.y+1.132f);
+   float top;if(drive&&Phys::Mound::top(user.eye.x,user.eye.z,top)){
+    const float depth=top-user.eye.y+1.132f;
+    if(depth>inside+.05f)logline("BANK crest tick=%d depth=%.2f speed=%.2f grounded=%d",k,depth,user.v,user.grounded);
+    inside=mx(inside,depth);
+   }
    if(up>1&&user.eye.y-last>0&&user.eye.y-start.y>=up&&up-(user.eye.y-last)<=1)
     BellQA::frame(look(user.eye+V{dir.z*8,5,-dir.x*8}-dir*6,user.eye),drive?"car-rise":"foot-rise");
    travelled=dot(user.eye-from,dir);if(travelled>len(goal-from)+8)break;

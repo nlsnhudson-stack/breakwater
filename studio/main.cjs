@@ -2,6 +2,11 @@ const {app,BrowserWindow,ipcMain,dialog,shell}=require('electron'),fs=require('f
 process.chdir(__dirname)
 // Checks keep their vehicles away from the real shelf.
 if(process.argv.includes('--smoke')){const fs=require('node:fs'),d=process.env.STUDIO_MOVES=fs.mkdtempSync(require('node:path').join(require('node:os').tmpdir(),'bw-moves-'));fs.cpSync('library/moves',d,{recursive:true})}
+if(process.argv.includes('--smoke')){
+ const fs=require('node:fs')
+ fs.mkdirSync('cache/check',{recursive:true})
+ fs.copyFileSync('library/weapons.json','cache/check/weapons.json')
+}
 if(process.argv.includes('--smoke'))process.env.STUDIO_VEHICLES=require('node:fs').mkdtempSync(require('node:path').join(require('node:os').tmpdir(),'bw-shelf-'))
 const livecheck=process.argv.includes('--check-live')
 const hidden=livecheck||process.argv.includes('--review')||process.argv.includes('--smoke')
@@ -43,7 +48,7 @@ else app.whenReady().then(async()=>{
  case 'masters':return loadMasters()
  case 'save-master':return saveMaster(arg.master,arg.fresh)
  case 'used-by':return usedBy(arg)
- case 'init':return {made:madeList(),trains:changedTrains(),ships:shipShelf(),masters:loadMasters(),livecheck,plots,catalog,fleet,suites,hidden,smoke:process.argv.includes('--smoke'),mapsOnly:process.argv.includes('--maps-only'),shelvesOnly:process.argv.includes('--shelves-only'),movesOnly:process.argv.includes('--moves-only'),soundsOnly:process.argv.includes('--sounds-only'),facesOnly:process.argv.includes('--faces-only'),integration:process.argv.includes('--integration'),doc:docPath?openProject('projects/'+slug(docPath)+'.bwproject'):loadBell(livecheck?63001:63148)}
+ case 'init':return {made:madeList(),trains:changedTrains(),ships:shipShelf(),masters:loadMasters(),livecheck,plots,catalog,fleet,suites,hidden,smoke:process.argv.includes('--smoke'),mapsOnly:process.argv.includes('--maps-only'),shelvesOnly:process.argv.includes('--shelves-only'),weaponsOnly:process.argv.includes('--weapons-only'),movesOnly:process.argv.includes('--moves-only'),soundsOnly:process.argv.includes('--sounds-only'),facesOnly:process.argv.includes('--faces-only'),integration:process.argv.includes('--integration'),doc:docPath?openProject('projects/'+slug(docPath)+'.bwproject'):loadBell(livecheck?63001:63148)}
  case 'load':return arg.type==='bell'?loadBell(arg.id):arg.type==='train'?openTrain(arg.id):arg.type==='ship'?openShip(arg.id):arg.type==='fleet'?(typeof arg.id==='string'?openMade(arg.id):openFleet(arg.id)):openProject('projects/'+slug(arg.id)+'.bwproject')
  case 'build':return buildOn(arg.plot,arg.spec,undefined,arg.link)
  case 'list':return fs.readdirSync('projects').filter(f=>f.endsWith('.bwproject')).map(f=>f.slice(0,-10))
@@ -55,6 +60,9 @@ else app.whenReady().then(async()=>{
   if(hidden)fs.mkdirSync(dir,{recursive:true})
   return publishFace(dir,arg)
  }
+ case 'weapon-preview':return [15,3,2,4].map(id=>new Uint8Array(require('node:zlib').gunzipSync(require('node:fs').readFileSync('library/weapons/'+id+'.gz'))))
+ case 'weapons':return (await import('./weapons.mjs')).loadWeapons(hidden?'cache/check':null)
+ case 'save-weapons':return (await import('./weapons.mjs')).saveWeapons(arg,hidden?'cache/check':null)
  case 'moves':return loadMoves()
  case 'save-move':return saveMove(arg.move,arg.fresh)
  case 'remove-move':return removeMove(arg)
@@ -106,7 +114,7 @@ else app.whenReady().then(async()=>{
  return run(arg.doc,arg.mode,arg.cam,'editor',arg.width)}
  case 'capture':{
  const f='review/'+slug(arg)+'.png'
- if(hidden&&(/^(Map|Shelf|Moves|Faces|Sound)-/.test(arg)||!process.argv.includes('--smoke'))){
+ if(hidden&&(/^(Map|Shelf|Moves|Faces|Sound|Weapons)-/.test(arg)||!process.argv.includes('--smoke'))){
  // Wake the hidden compositor before reading the newly presented canvas.
  wc.invalidate()
  await wc.capturePage(undefined,{stayHidden:true,stayAwake:true})

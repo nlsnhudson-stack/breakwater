@@ -93,7 +93,9 @@ void main(){
  vec4 self=texelFetch(moves,nearest,0);bool mover=self.z>.5;
  if(mover)z=-z; // remembered with the picture
  shading=fall;
- if(how.x<1.5){result=vec4(join(now),z);return;}
+ // Held meshes use a reserved depth, unrelated to their world position.
+ // Neither the sight nor its newly uncovered background can reuse that projection.
+ if(how.x<1.5||front>.65){result=vec4(join(now),z);return;}
  mean/=9.;vec3 spread=sqrt(max(vec3(0.),square/9.-mean*mean));
  vec2 n=coord*2.-1.;vec3 ray=(aim+camX*(tanX*n.x)+camY*(tanY*n.y))*z;
  vec2 from=mover?coord+self.xy:earlier(ray*sign(z)+was[0]);float fast=length((from-coord)/pixel);
@@ -101,6 +103,7 @@ void main(){
  // Ground uncovered by something that moved on has no past here.
  vec4 around=textureGather(kept,from,3);
  // A newly uncovered stationary surface must not inherit a nearer edge.
+ if(!mover&&any(lessThan(abs(around),vec4(nearZ/.65))))lost=true;
  if(!mover&&how.z>33.&&all(greaterThan(abs(abs(around)-z),vec4(.09+.025*z))))lost=true;
  for(int k=0;k<4;k++)if(!mover&&around[k]<0.&&z>-around[k]*1.02+.12)lost=true;
  if(!mover&&!lost&&z<how.y){

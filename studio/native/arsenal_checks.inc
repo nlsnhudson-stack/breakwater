@@ -6,7 +6,7 @@ static void test(bool ok,const char* what){(ok?passed:failed)++;logline("ARMS %s
 static bool pictures;
 static void snap(const char* name,Camera c){
  if(!pictures){eventCount=0;return;}
- Phys::blend=1;render(c,false,0,0);char path[80];sprintf(path,"bell-arms-%s.tga",name);capture(path);
+ Phys::blend=1;render(c,aim06[0]>.8f,60,0);char path[80];sprintf(path,"bell-arms-%s.tga",name);capture(path);
  BellQA::check(!overflowCount&&!glGetError()&&SwapBuffers(dc),"weapon picture");
 }
 static void snap(const char* name){snap(name,getCamera());}
@@ -44,6 +44,20 @@ static int spareCar(V at,V dir){
 }
 static void all(){
  BellQA::mapStart();pictures=!opt("--quick");
+ for(int i=0;i<4;i++){
+  fresh(order[i],7);auto* d=WeaponSettings::find(order[i]);test(d!=nullptr,"Studio sight loaded");
+  float wide=getCamera().tanHalfY;aim06[0]=1;test(d&&ab(getCamera().tanHalfY*d->zoom-wide)<.001f,"Zoom matches sight");
+  char shot[24];sprintf(shot,"sight-%d",i);snap(shot);aim06[0]=0;
+ }
+ if(opt("--taa")&&pictures){
+  fresh(Launcher,16);float start=user.yaw;
+  for(int k=0;k<16;k++){
+   user.yaw=start+.022f*mn(k,12);run(1);
+   if(k==6||k==12||k==15){char shot[24];sprintf(shot,"pan-%d",k);snap(shot);}
+   else {render(getCamera(),false,0,0);SwapBuffers(dc);}
+  }
+  test(Render::GPU::Settle::on()&&!glGetError(),"Launcher pan and stop with temporal filtering");
+ }
  // The hand views.
  fresh(Gun,7);test(Toy::selected==Gun&&planted(0)==0,"starts with the machine gun");
  snap("gun");fire();snap("gun-fire");

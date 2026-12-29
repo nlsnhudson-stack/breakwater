@@ -11,7 +11,9 @@ static void streetRide(float dt,V prior){
   V arm=f*(i<2?t.front:-t.rear)+r*(i&1?t.track:-t.track);
   a.foot[i]=p+arm;a.height[i]=-1000;h=Phys::most(h,Phys::mag(arm));
  }
- const bool heap=surface(a,t,p,f,r,h,row);
+ float belly;
+ const bool centreSupported=mapMode&&Phys::Mound::count&&bankHeight(p,climbHeight(t),belly)&&belly>p.y-.12f;
+ const bool heap=surface(a,t,p,f,r,h,row)||centreSupported;
  int contacts=0;float sum=0,support[4],top=-1000;
  float travel=clamp(Coach::Street::plan(t.mesh).radius*.65f,.202f,.285f);
  for(int i=0;i<4;i++){
@@ -25,15 +27,18 @@ static void streetRide(float dt,V prior){
  float change=sum*.25f,ground=p.y;
  const Ride::Feel feel=mapMode?Ride::feel(t):Ride::Feel{};
  float grade=0,crossSlope=0;
- if(heap&&user.grounded&&contacts){
+ if(heap&&user.grounded&&(contacts||centreSupported)){
   // Fit the bank through both axles. Do not balance the whole car on
   // its highest tyre. Let the belly bridge hollows and clear the crest.
   float y[4];for(int i=0;i<4;i++)y[i]=mx(a.height[i],p.y-3.f);
   grade=clamp(.5f*(y[0]+y[1]-y[2]-y[3])/(t.front+t.rear),-.52f,.52f);
-  crossSlope=clamp(.25f*(y[1]+y[3]-y[0]-y[2])/t.track,-.30f,.30f);
+  crossSlope=clamp(.25f*(y[1]+y[3]-y[0]-y[2])/t.track,-.16f,.16f);
   float floor=p.y-3.f,mid;
   for(int i=0;i<4;i++)floor=mx(floor,y[i]-grade*(i<2?t.front:-t.rear)-crossSlope*(i&1?t.track:-t.track)-travel*.7f);
-  if(bankHeight(p,climbHeight(t),mid))floor=mx(floor,mid);
+  for(int j=-4;j<=4;j++){
+   const float along=j*.25f*(j<0?t.rear:t.front);
+   if(bankHeight(p+f*along,climbHeight(t),mid))floor=mx(floor,mid-grade*along);
+  }
   ground=p.y+clamp(floor-p.y,-dt*6.2f,dt*7.f);
   Ride::impact=Ride::climb=user.vy=0;
  }else if(mapMode)ground=Ride::step(dt,p.y,a.height,support,travel,contacts,a,state.pitch);

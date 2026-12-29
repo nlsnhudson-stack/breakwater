@@ -9,20 +9,6 @@ static bool bankHeight(V q,float reach,float& y){
  const auto* s=spot(at(q.x),at(q.z));
  return s&&s->base<=q.y+reach&&top(q.x,q.z,y);
 }
-// A shallow scatter is still driven through on its individual pieces.
-// Look beyond both axles so a deep bank starts supporting the car at
-// its foot, in either direction, before the bonnet can dig in.
-static bool deepBank(V p,V f,const Type& t){
- using namespace Phys::Mound;
- if(!mapMode||!count)return false;
- for(int k=-2;k<=2;k++){
-  const float end=k<0?t.rear:t.front;
-  const V q=p+f*(k*(end+3*cellSize)*.5f);
-  const auto* s=spot(at(q.x),at(q.z));
-  if(s&&s->h>3*cellSize&&s->base<=p.y+climbHeight(t))return true;
- }
- return false;
-}
 static bool surface(Axles& a,const Type& t,V p,V f,V right,V h,int* row){
  const float radius=Coach::Street::plan(t.mesh).radius;
  const float reach=climbHeight(t);
@@ -57,7 +43,7 @@ static bool surface(Axles& a,const Type& t,V p,V f,V right,V h,int* row){
  // Sample the tyre arcs even when a saved car is already sunk in the heap.
  // Ignore heaps on a different floor above us.
  bool heap=false;
- if(deepBank(p,f,t))for(int i=0;i<4;i++)for(int k=0;k<samples;k++){
+ if(mapMode&&Phys::Mound::count)for(int i=0;i<4;i++)for(int k=0;k<samples;k++){
   const V q=patches[i][k];float y;
   if(!bankHeight(q,reach,y)||y-drop[k]<=a.height[i])continue;
   a.height[i]=y-drop[k];row[i]=-2;heap=true;

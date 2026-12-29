@@ -694,7 +694,7 @@ static void draw(){
   if(s.armOff&&s.state!=Down&&s.state!=Crawl)hang(s,s.now,dt);
   F::add(p,f,up,s.look,s.now,s.open);F::latest()->look.kit|=held;if(s.state==Crawl)plantHands(s,*F::latest(),s.was+(s.p-s.was)*mixing+s.slip);++Actors::people;
   if((s.state==Down||s.state==Rise||s.state==Crawl)&&limp(s)){const float w=clamp(s.loose,0,1);F::slack(Dolls::shown(s.doll,mixing,w*w*(3-2*w)));}
-  if(dist<90*90)Render::GPU::Settle::mover(i,p+up*.93f,{.55f,.92f,.55f},f);
+  if(dist<90*90&&s.state!=Crawl&&s.state!=Down&&s.state!=Rise)Render::GPU::Settle::mover(i,p+up*.93f,{.55f,.92f,.55f},f);
  }
  Emergency::draw();Fares::draw();Aboard::draw();
 }

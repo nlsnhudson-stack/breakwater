@@ -26,7 +26,7 @@ static bool clean(){
 static void press(int key){consume();pressed[key]=true;Menu::handle();consume();}
 static void home(){if(split)toggleSplit();numEdits=0;replay=false;clearWorld();Menu::open(Menu::HOME);Menu::paint();}
 static void all(){
- BellQA::mapStart();pictures=!opt("--quick");
+ BellQA::mapStart();test((displayStyle(true)&displayStyle(false)&0x10000000u)!=0,"Both display modes keep the window visible");pictures=!opt("--quick");
  Menu::act(Menu::DAY);home();test(clean(),"start page");shot("home");
  int first=Menu::list[0].id;test(first==Menu::GO||first==Menu::LOAD,"the first row plays");
  press(40);test(Menu::focus==1,"arrows move down the list");shot("home-plane");
@@ -120,6 +120,14 @@ static void all(){
  // Saving puts Continue at the top.
  save();home();Menu::paint();test(Menu::list[0].id==Menu::LOAD,"Continue is offered after a save");shot("home-continue");
  press(13);for(int i=0;i<400&&replay;i++)tick();test(!Menu::page&&!Menu::titleMode,"Continue returns to play");
+ if(opt("--test-display")){
+  auto visible=(int(*)(H))GetProcAddress(GetModuleHandleA("user32.dll"),"IsWindowVisible");
+  home();
+  for(int i=0;i<4;i++){
+   Menu::act(Menu::FULL);pump();Menu::renderMenu();
+   test(visible&&visible(win)&&fullScreen==!(i&1)&&W>0&&Ht>0&&SwapBuffers(dc)&&!glGetError(),"Fullscreen round trip stays visible and draws");
+  }
+ }
  logline("MAPMENU %s passed=%d failed=%d",failed?"FAIL":"PASS",passed,failed);if(failed)fail("map menu checks");
 }
 // What each part of the picture costs in a busy street, from the ground.

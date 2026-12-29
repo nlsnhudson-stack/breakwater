@@ -235,7 +235,7 @@ void renderAircraft(bool shadow){
  if(!drawAll){if(pending>=0)renderSingle(shadow);return;}
  if(!shadow)drawAll=false;
  int focus=-1;
- for(int j=0;j<2;j++){auto& a=at(j);if(a.exists&&a.cockpit&&len(::camera.eye-a.p-a.orient().rotate(fleet[a.model].spec.eye))<.15f)focus=j;}
+ for(int j=0;j<2;j++){auto& a=at(j);if(a.exists&&a.cockpit&&len(::camera.eye-a.p-a.orient().rotate(pilotEye(a)))<.15f)focus=j;}
  for(int j=totalPlanes()-1;j>=-1;j--){
   if(j==focus||(j<0&&focus<0))continue;
   int i=j==-1?focus:j;auto& a=at(i);

@@ -490,8 +490,38 @@ static const char* hint(int kind){
  static constexpr const char* board[]={"","Q  Weapons    Click  Use    V  Pilot's seat","V  Cabin    C  View    G  Gear    F  Jump out","Click  Cannon    X  Missile    C  View    G  Gear    F  Jump out","W S  Throttle    A D  Steer    C  View    F  Walk about","F  Take the wheel    Q  Weapons    Space  Jump","C  Go to the wheel    V  Step ashore    Space  Jump"};
  return hasController07[0]?pads[kind]:board[kind];
 }
+static void optics(){
+ const int w=int(widthUI),h=int(heightUI);
+ auto draw=[&](int who){
+  const int left=who?w/2:0,right=split&&!who?w/2:w,x=(left+right)/2,y=h/2,tool=Arsenal::held(who);
+  if(mapMode&&!Flight::aboard(who)&&WeaponSettings::scope(who,tool)&&!Arsenal::guiding(who)){
+   const float radius=.385f*mn(h,right-left);
+   auto ring=[&](float inner,float outer,U shade,float alpha,bool cover=false){
+    color(shade,alpha);glBegin(5);
+    for(int k=0;k<=128;k++){
+     float angle=k*.049087385f,dx=cosf(angle),dy=sinf(angle);
+     float reach=cover?mn((right-left)*.5f/mx(.0001f,ab(dx)),h*.5f/mx(.0001f,ab(dy))):outer;
+     glVertex2f(x+dx*inner,y+dy*inner);glVertex2f(x+dx*reach,y+dy*reach);
+    }glEnd();
+   };
+   for(int i=-1;i<=1;i+=2)for(int j=-1;j<=1;j+=2)
+    quad(i<0?left:right-int(radius*.4f),j<0?0:h-int(radius*.4f),int(radius*.4f),int(radius*.4f),0x05080c);
+   ring(radius,0,0x05080c,1,true);ring(radius-3,radius,0x3a464c,1);
+   ring(radius-12,radius-3,0x122028,.25f);
+   const U mark=tool==Arsenal::Guided?0x72ffbd:0xff7840;
+   int r=int(radius*.73f);
+   for(int j=-1;j<=1;j+=2){
+    quad(x+(j<0?-r:12),y-1,r-12,2,ink,.94f);
+    quad(x-1,y+(j<0?-r:12),2,r-12,ink,.94f);
+    for(int k=1;k<6;k++){int d=j*r*k/6;quad(x+d,y-4,1,9,ink);quad(x-4,y+d,9,1,ink);}
+   }
+   ring(7,9,mark,.95f);quad(x-1,y-1,3,3,mark);return;
+  }
+ };
+ draw(0);if(split)draw(1);
+}
 void hudPaint(float fps){
- project();if(!hud){glDisable(0xbe2);return;}
+ project();if(!hud){optics();glDisable(0xbe2);return;}
  if(localPanel()){glEnable(0xc11);glScissor((1-owner)*(W/2),0,W/2,Ht);}
  int w=int(widthUI),h=int(heightUI);char line[200];
  quad(26,26,334,74,ink,.85f);quad(26,26,4,74,fire);
@@ -528,6 +558,8 @@ void hudPaint(float fps){
   }
   int left=who?w/2:0,right=split&&!who?w/2:w;
   if(x<left+12||x>right-12||y<12||y>h-12)return;
+  int tool=Arsenal::held(who);
+  if(mapMode&&aim06[who]>.83f&&WeaponSettings::find(tool)&&!Arsenal::guiding(who))return;
   for(int j=-1;j<=1;j+=2){
    quad(x+j*8-4,y-2,9,4,ink,.6f);quad(x-2,y+j*8-4,4,9,ink,.6f);
    quad(x+j*8-3,y-1,7,2,paper,.97f);quad(x-1,y+j*8-3,2,7,paper,.97f);
@@ -610,7 +642,7 @@ void hudPaint(float fps){
   text(x+23,y-7,line,15,paper,MONO,0,rw-26);
  }
  if(feedbackUntil>now()){quad(w/2-265,h-160,530,40,ink,.89f);text(w/2,h-134,message,19,peach,BODY,1,498);}
- glDisable(0xc11);glDisable(0xbe2);
+ optics();glDisable(0xc11);glDisable(0xbe2);
 }
 void renderMenu(){
  if(localPanel()){render(getCamera(),true,0,0);return;}

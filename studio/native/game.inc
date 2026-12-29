@@ -202,6 +202,7 @@ Camera walkView06(Camera eye,int who,float range=3.05f){
  return eye;
 }
 static float aim06[2]; // how far each player has the sights up
+#include "weapon_settings.inc"
 Camera getCamera(){
  if(Flight::active())return Flight::view();
  if(mapMode&&Arsenal::guiding(0))return Arsenal::guideView(0);
@@ -209,7 +210,7 @@ Camera getCamera(){
  if(Marine::active())return Marine::view();
  
  V aim=forward(user.yaw,user.pitch);
- if(user.mode!=2){Camera c=walkView06(look(user.eye,user.eye+aim),0);c.tanHalfY*=1-.42f*aim06[0];return c;}
+ if(user.mode!=2){Camera c=walkView06(look(user.eye,user.eye+aim),0);c.tanHalfY*=WeaponSettings::lens(0);return c;}
  float heading=user.yaw+driveLookYaw;
  if(carCab06)return streetCarCamera(heading);
  return streetChase(heading);
@@ -555,6 +556,14 @@ void travel(float dt,float fwd,float side,bool boost,bool jump,int who){
   // Cars sweep the actual displacement once. The padded pedestrian
   // probe would otherwise rebound before the oriented hull ever touches.
   if(car){
+   if(mapMode&&user.grounded&&Phys::Mound::count){
+    const V foot=user.eye-V{0,1.132f,0};
+    const float rise=Phys::Mound::risen(foot+motion);
+    if(rise>dt*7.f+.04f&&rise>Phys::Mound::risen(foot)){
+     // Climb the lip before advancing farther. Reversing off it stays free.
+     motion=motion*clamp(dt*7.f/rise,.025f,1.f);
+    }
+   }
    if(!(streetDriveStep(motion,dt/n)))break;
    continue;
   }
@@ -671,7 +680,7 @@ Camera guestView(){
   guest.eye=from;
   return look(from,from+forward(driver.yaw+guest.yaw,guest.pitch));
  }
- Camera c=walkView06(look(guest.eye,guest.eye+forward(guest.yaw,guest.pitch)),1);c.tanHalfY*=1-.42f*aim06[1];return c;
+ Camera c=walkView06(look(guest.eye,guest.eye+forward(guest.yaw,guest.pitch)),1);c.tanHalfY*=WeaponSettings::lens(1);return c;
 }
 #include "teleport06.inc"
 void visitStreet(int spotId=0){

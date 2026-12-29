@@ -142,3 +142,16 @@ dialog.portraits{width:min(1360px,96vw);max-width:96vw;height:min(860px,94vh);ma
 .audition .on{border-color:currentColor}
 #mixOld.on{color:#f4b677}
 .audition p{margin:4px 0 0;font-size:13px}
+dialog.workbench{width:min(1260px,96vw);max-width:96vw;height:90vh;max-height:94vh}
+.workbench #body{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:18px;height:calc(100% - 50px);padding:16px}
+.workbench section:first-child{min-height:0;display:grid;grid-template-rows:auto 1fr auto;gap:12px}
+.workbench .tools,.workbench .fields{display:flex;flex-wrap:wrap;gap:9px;align-items:center}
+.workbench .preview canvas{position:static}
+.workbench .preview{overflow:hidden;min-height:0;border-radius:8px}
+.workbench .settings{grid-template-rows:1fr auto auto;overflow:auto;padding:0 10px}
+.workbench .fields{align-content:start}
+.workbench .fields h3{width:100%;margin:14px 0 5px;color:#8ae6ce}
+.workbench .fields label{display:grid;gap:4px;flex:1;min-width:76px}
+.workbench .fields input{width:100%;min-width:0;height:32px}
+.workbench .fields select{width:46%}
+.workbench small,.workbench [role=status]{color:#9fb6be}

@@ -78,10 +78,14 @@ bool screen(){
  while(glGetError()){}
  return true;
 }
+static U displayStyle(bool full){return (full?0x80000000u:0xcf0000u)|0x10000000u;}
 void toggleFull(){
  fullScreen=!fullScreen;
- int sw=GetSystemMetrics(0),sh=GetSystemMetrics(1);U style=fullScreen?0x80000000u:0xcf0000u;
- SetWindowLongPtrA(win,-16,style);SetWindowPos(win,nullptr,fullScreen?0:sw/12,fullScreen?0:sh/12,fullScreen?sw:sw*5/6,fullScreen?sh:sh*5/6,0x24);
+ int sw=GetSystemMetrics(0),sh=GetSystemMetrics(1);U style=displayStyle(fullScreen);
+ const bool visible=!isTest||opt("--test-display");
+ if(visible)ShowWindow(win,9);else style&=~0x10000000u;
+ SetWindowLongPtrA(win,-16,style);SetWindowPos(win,nullptr,fullScreen?0:sw/12,fullScreen?0:sh/12,fullScreen?sw:sw*5/6,fullScreen?sh:sh*5/6,visible?0x64:0x24);
+ Rect client;if(GetClientRect(win,&client)&&client.w>0&&client.h>0){W=client.w;Ht=client.h;}
 }
 void pump(){
  Msg m;while(PeekMessageA(&m,nullptr,0,0,1)){if(m.msg==18){requestQuit();break;}TranslateMessage(&m);DispatchMessageA(&m);if(quitFlag)break;}

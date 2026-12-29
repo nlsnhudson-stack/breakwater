@@ -30,6 +30,7 @@ static void buildFlak(){
   for(int i=0;i<4;i++){const float a=i*1.5708f+.7854f;metal.rod({3.f*cosf(a),25.6f+3.f*sinf(a),-33},{6.3f*cosf(a),25.6f+6.3f*sinf(a),-33},.15f,.15f,8);}
   p.with(Shine,0xffb03a).ball({0,25.6f,-33},{.3f,.3f,.3f},10);
  });
+ finishWeapon(flakBody,Arsenal::Flak);
  flakBarrel=shape([&](){
   metal.lathe({0,0,0},{0,0,-1},(const float[][2]){{0,0},{0,2.7f},{10,2.7f},{10.6f,2.3f},{40,1.95f},{74,1.62f},{74.4f,2.1f},{76.4f,2.1f},{76.8f,1.6f}},9,24);
   // Return spring round the breech end and a slotted brake at the mouth.
@@ -65,6 +66,7 @@ static void buildGuide(){
   {const float s[][2]={{16,h-7.6f},{34,h-7.6f},{33,h-11},{28,h-12},{19,h-11.2f}};p.with(Rubber,0x26282a).slab(s,5,0,9,1.5f);}
   {V g[]={{3.4f,h+7.6f,-26},{3.4f,h+12,-24},{3.4f,h+12,-12},{3.4f,h+7.6f,-10}};metal.pipe(g,4,.55f,10);}
  });
+ finishWeapon(guide,Arsenal::Guided);
  guideScreen=shape([&](){p.with(Shine,0xffffff).box({-16.8f,13.2f,-3.42f},{9,7,.06f},.02f);});
  guideReady=shape([&](){
   p.with(Shine,0xffffff).ring({-16.8f,13.2f,-3.36f},{0,0,1},1.5f,1.72f,.03f,28);

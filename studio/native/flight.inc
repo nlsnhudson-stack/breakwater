@@ -745,9 +745,9 @@ static void queueBody(){
  if(!visible)return;
  schedule(a);
  auto& spec=fleet[a.model].spec;
- panelView=a.pilot&&a.cockpit&&len(camera.eye-a.p-a.orient().rotate(spec.eye))<.15f;
+ panelView=a.pilot&&a.cockpit&&len(camera.eye-a.p-a.orient().rotate(pilotEye(a)))<.15f;
  cabinView=(a.crashed||currentAir().walkers[0].inside||currentAir().walkers[1].inside||a.tears||a.swing>0)&&awayFrom(a,camera.eye)<length(a.model)+65.f;
- deckView=len(camera.eye-a.p-a.orient().rotate(spec.eye))<62;if(deckView)matrices[23].c=1;
+ deckView=len(camera.eye-a.p-a.orient().rotate(pilotEye(a)))<62;if(deckView)matrices[23].c=1;
  if(panelView){backView=dot(camera.dir,a.orient().z)>-.55f;cabinView=backView;}
  if(cabinView&&!panelView){
   // Evaluate each camera separately, including split screen and the
@@ -990,7 +990,7 @@ Camera view(int who){
  auto& a=currentAir();auto& m=fleet[a.model];auto q=a.orient();
  float l=length(a.model);
  if(a.cockpit){
-  V from=a.p+q.rotate(m.spec.eye);auto head=basis(a.viewYaw,a.viewPitch-.015f,0);
+  V from=a.p+q.rotate(pilotEye(a));auto head=basis(a.viewYaw,a.viewPitch-.015f,0);
   return {from,-q.rotate(head.z),q.rotate(head.x),q.rotate(head.y),.662f,(split?W/2:W)/float(Ht)};
  }
  auto& after=aftermath[who&1];const bool wrecked=mapMode&&a.crashed;
