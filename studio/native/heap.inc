@@ -42,17 +42,16 @@ static void wake(Tile* t,int x,int z){
 }
 static void stir(Spot& s,U rgb,float share){for(int k=0;k<3;k++)s.tone[k]=B(clamp(s.tone[k]+(float((rgb>>(16-8*k))&255)-s.tone[k])*share,0,255));}
 // Solid stuff comes down here. It lies a good deal looser than it was built.
-static bool pour(V p,float bulk,U rgb,int material,float ground){
- if(bulk<=0||(material!=0&&material!=3))return false;
- const int x=at(p.x),z=at(p.z);
- Tile* t;Spot* s=spot(x,z,true,&t);
- if(!s||!open(*s,x,z,ground))return false;
- if(p.y>s->base+s->h+.35f||p.y<s->base-.45f)return false;
- {
+static void pour(V p,float bulk,U rgb,int material,float ground){
+ if(bulk<=0)return;
+ const int cx=at(p.x),cz=at(p.z);
+ for(int ring=0;ring<=9;ring++)for(int k=0;k<(ring?8:1);k++){
+  const float a=k*.7853982f+ring*.4f;const int x=cx+int(sinf(a)*ring*1.4f),z=cz+int(cosf(a)*ring*1.4f);
+  Tile* t;Spot* s=spot(x,z,true,&t);if(!s)return;if(!open(*s,x,z,ground))continue;
   const float up=bulk*1.55f/(cellSize*cellSize);heaped+=bulk*1.55f;
   stir(*s,rgb,s->h+s->due<.01f?1.f:clamp(up/(s->h+s->due+up)*3,.05f,1));
   if(material==3||material==6||material==4)s->kind=B(material);else if(noise(U(x)*31u+U(z)*17u+U(frame))<.6f)s->kind=0;
-  s->h+=up;wake(t,x,z);return true;
+  s->due+=up;wake(t,x,z);return;
  }
 }
 static float surface(int x,int z,float otherwise){Spot* s=spot(x,z);return s&&s->state==Open?s->base+s->h:otherwise;}

@@ -2,7 +2,6 @@
 // load time. After a bearing is hit, inspect only its building. The sampling
 // grid measures support, it is never used as a mesh or a list of bodies.
 namespace StreetBreak {
-static bool exposedTrial;
 constexpr int firstOwner=63000, ownerCount=95000-firstOwner, side=32, area=side*side, levels=100;
 struct Damage {
  int due,first,checks,waves,releases,highest,standing,broken,seam,kept;
@@ -43,7 +42,6 @@ static void reset(){
  clearFinish();
  // Pair the same executable, map and input journal with and without
  // the two settling optimisations. Ignore the switch outside --test.
- exposedTrial=isTest&&opt("--exposed-trial");
  rawRubble=isTest&&opt("--raw-rubble");
  plainTransition=isTest&&opt("--plain-transition");
  seamDust=seamSounds=0;
@@ -483,6 +481,15 @@ static bool inspect(int owner,Damage& a){
  }
  heaped();Hanging::touch(owner);
  if(wave<0)return false;
+ // The initial strike frees chips just before the bearings give way.
+ // Give only fresh masonry from this building the same settling rules.
+ // Keep the flight and exit impulses. Later cuts stay independent.
+ if(owner>=70000&&fronts[wave].masonry>=32.f){
+  for(int page=0;page<pages.n;page++)for(U bits=pages[page].awake;bits;bits&=bits-1){
+   auto& b=bodies[page*32+__builtin_ctz(bits)];
+   if(b.owner==owner&&b.chip&&!b.collapse&&b.age<.5f&&masonry(b.base))b.collapse=wave+1;
+  }
+ }
  if(owner>=70000)openSeam(a);
  invalidate();return true;
 }

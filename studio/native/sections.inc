@@ -107,60 +107,16 @@ static bool majorCollapse(const Rigid& b){
         b.collapse>0&&b.collapse<=fronts.n&&fronts[b.collapse-1].masonry>=32.f;
 }
 
-static bool landed(const Rigid& b){
- if(!majorCollapse(b)||b.first<0||b.buried)return false;
- const float foot=owners[b.owner-firstOwner].foot;
- float y=foot;
- Mound::top(b.p.x,b.p.z,y);
- if(b.p.y-b.ext.y>y+.22f||b.p.y-b.ext.y<foot-.45f)return false;
- if(b.anchor<-1&&boxes[-2-b.anchor].group)return false;
- if(b.anchor>=0&&bodies[b.anchor].pinned)return false;
- for(int k=b.first;k>=0;k=parts[k].next)if(!masonry(parts[k].src))return false;
- return true;
-}
+// The more there is of a building, the fewer of its pieces stay pieces.
+static float kept(int owner){const int n=owners[owner-firstOwner].kept;return n<350?.46f:n<900?.24f:n<1700?.10f:.03f;}
+// How likely a piece that has come to rest is to be lost in the mound.
+// One that lies on others stays only now and then: a heap is not a house of cards.
 static float ground(const Rigid& b){
- if(!landed(b))return 0;
- const float small=longest(b.half)<.16f?.25f:0;
- return b.anchor>=0?.90f:(b.lane>=sectionLane?.34f:.42f)+small;
-}
-// A crushing impact can grind the underside of a slab into the bed.
-// Retain the entire upper face. Spread the crushed layer under its own
-// footprint, leaving the slab intact if a corner bridges a gap.
-static void bed(const Rigid& parent,V& p,V& h,int row,const Answer& a){
- if(!a.floor||a.force<3||a.normal.y<.7f||!masonry(row))return;
- const V up=parent.r.back({0,1,0});
- const int k=majorAxis(mag(up));
- const float rise=ab(axis(up,k)),thick=axis(h,k);
- if(rise<.985f||thick<.055f)return;
- const V at=parent.p+parent.r.turn(p-parent.center);
- const V ext=parent.r.extent(h);
- const float foot=owners[parent.owner-firstOwner].foot;
- const int x0=Mound::at(at.x-ext.x),x1=Mound::at(at.x+ext.x);
- const int z0=Mound::at(at.z-ext.z),z1=Mound::at(at.z+ext.z);
- if((x1-x0+1)*(z1-z0+1)>196)return;
- const float cell=Mound::cellSize;
- const float depth=mn(.14f,thick*.85f);
- int n=0;
- auto sites=[&](bool commit){
-  for(int z=z0;z<=z1;z++)for(int x=x0;x<=x1;x++){
-   V q{(x+.5f)*cell,at.y,(z+.5f)*cell};
-   V normal=parent.r.col(k)*(axis(up,k)>0?1.f:-1.f);
-   q.y-= (thick+dot(q-at,normal))/rise;
-   V d=mag(parent.r.back(q-at));
-   if(axis(d,(k+1)%3)>axis(h,(k+1)%3)||axis(d,(k+2)%3)>axis(h,(k+2)%3))continue;
-   if(!commit){
-    auto* s=Mound::spot(x,z,true);
-    if(!s||!Mound::open(*s,x,z,foot)||ab(q.y-s->base-s->h)>.14f)return false;
-    ++n;
-   }else Mound::pour(q,4*volume(h)*depth/(thick*n),boxes[row].rgb,materialOf(row),foot);
-  }
-  return true;
- };
- if(!sites(false)||!n||4*volume(h)/thick>1.25f*n*cell*cell)return;
- sites(true);
- setAxis(p,k,axis(p,k)+(axis(up,k)>0?1:-1)*depth*.5f);
- setAxis(h,k,thick-depth*.5f);
-}
+ if(!majorCollapse(b))return 0;
+ // Nor does one stay perched on a lamp post, a tree or a stump of wall.
+ float under;if(!Mound::top(b.p.x,b.p.z,under))under=owners[b.owner-firstOwner].foot;
+ if(b.p.y-b.ext.y>under+.45f+(b.lane<sectionLane?.5f:0.f))return .93f;
+ const float small=longest(b.half)<.16f?.25f:0;return b.anchor>=0&&!bodies[b.anchor].pinned?.90f:(b.lane>=sectionLane?.34f:.42f)+small;}
 static bool shatter(int i,const Answer& a,bool sure=false){
  const int stage=bodies[i].lane;if(!sure&&stage!=sectionLane&&stage!=lumpLane)return false;
  if(!sure){const Rigid& b=bodies[i];
@@ -170,18 +126,17 @@ static bool shatter(int i,const Answer& a,bool sure=false){
  if(!sure&&brokenParts>(stage==sectionLane?1500.f:700.f)||(stage==lumpLane&&(moving>2600||brokenN>(wedged(bodies[i])?2:8))))return stage==sectionLane;
  const Rigid parent=bodies[i];
  const bool large=majorCollapse(parent);
- // Keep adjacent pieces in the same falling section until they strike.
- // Their individual faces remain available for later cuts and collisions.
- if(large&&!sure&&!a.floor&&a.struck<0&&a.wake<0)return stage==sectionLane;
- const float aim=sure?.80f:stage==sectionLane?(large?2.65f:1.75f)*mn(1.6f,grainOf(parent.owner)):.95f;
+ const float aim=sure?.80f:stage==sectionLane?1.75f*mn(1.6f,grainOf(parent.owner)):.95f;
  int n[3];V size;for(int k=0;k<3;k++){n[k]=int(clamp(fl(2*axis(parent.half,k)/aim+.6f),1,4));setAxis(size,k,2*axis(parent.half,k)/n[k]);}
  if(n[0]*n[1]*n[2]<2)return false;
- ++brokenN;Lump lumps[65];for(auto& l:lumps)l={-1,0};
+ ++brokenN;Lump lumps[64];for(auto& l:lumps)l={-1,0};
  const V low=parent.center-parent.half;const U seed=mix(U(i)*193u+U(frame)*19u);
  auto cut=[&](int k,int j){return axis(low,k)+axis(size,k)*(j+(j?(noise(seed+U(k)*13u+U(j)*5u)-.5f)*.42f:0.f));};
  auto slot=[&](int k,float v){int j=int(clamp(fl((v-axis(low,k))/axis(size,k)),0,n[k]-1));if(j&&v<cut(k,j))--j;else if(j+1<n[k]&&v>=cut(k,j+1))++j;return j;};
  changed06(i);int next=parent.first;bool reused=false;int glass=0;
- // Keep the pieces in the falling section until they reach a real surface.
+ // Where it lands, most of it turns to rubble there and then.
+ float lies;const bool down=(a.struck==-2||(a.struck>=0&&!boxes[a.struck].group)||a.normal.y>.6f)&&parent.p.y-parent.ext.y<owners[parent.owner-firstOwner].foot+2.5f+(Mound::top(parent.p.x,parent.p.z,lies)?lies-owners[parent.owner-firstOwner].foot:0.f);
+ const float keep=sure?mn(.34f,1.4f*kept(parent.owner)):down?kept(parent.owner):mx(.16f,kept(parent.owner));float bulk[64];for(float& f:bulk)f=0;V heavy[64];U ink[64];int kind[64];
  // A part that reaches across a break is cut there. The rest keep their place.
  struct Bit {V p,h;};Bit stack[48];
  while(next>=0){
@@ -200,26 +155,9 @@ static bool shatter(int i,const Answer& a,bool sure=false){
     stack[top++]=v;stack[top++]=u;halved=true;
    }
    if(halved)continue;
-   int which=slot(0,q.p.x)+4*slot(1,q.p.y)+16*slot(2,q.p.z);
-   if(exposedTrial&&large&&!sure){
-    const V hit=parent.center+parent.r.back(a.impact-parent.p);
-    const V gap=most({},mag(q.p-hit)-q.h);
-    if(dot(gap,gap)>1.44f)which=64;
-    bed(parent,q.p,q.h,whole.src,a);
-   }
-   if(!exposedTrial){
-    // Only the masonry at the actual contact can become the base of
-    // a major collapse. Leave the exposed fragments in their own bodies.
-    if(large&&a.floor&&masonry(whole.src)&&a.support<0&&
-       (a.support==-1||!boxes[-2-a.support].group)&&noise(seed+U(which)*41u)>.32f){
-     const V at=parent.p+parent.r.turn(q.p-parent.center);
-     const V extent=parent.r.extent(q.h);
-     const float foot=owners[parent.owner-firstOwner].foot;
-     V base=at-V{0,extent.y,0};
-     if(base.y>=foot-.4f&&Mound::pour(base,8*volume(q.h),boxes[whole.src].rgb,m,foot))continue;
-   }
-   }
-   auto& l=lumps[which];
+   const int which=slot(0,q.p.x)+4*slot(1,q.p.y)+16*slot(2,q.p.z);auto& l=lumps[which];
+   if(large&&l.id==-1&&noise(seed+U(which)*41u)>keep){l.id=-2;ink[which]=boxes[whole.src].rgb;kind[which]=m;heavy[which]=q.p;}
+   if(l.id==-2){const float v=8*volume(q.h);if(v>bulk[which]*.5f&&m!=5){ink[which]=boxes[whole.src].rgb;kind[which]=m;heavy[which]=q.p;}bulk[which]+=v;continue;}
    if(l.id<0){if(reused)l.id=body(whole.src,false);else{l.id=i;reused=true;const int row=whole.src;Rigid b{};b.first=-1;b.base=row;b.r=flat;b.anchor=-1;b.center={1e7f,1e7f,1e7f};b.half=-b.center;bodies[i]=b;}}
    ++l.n;auto& b=bodies[l.id];if(node<0)node=place();
    parts[node]={q.p,q.h,whole.src,b.first};b.first=node;node=-1;
@@ -228,7 +166,11 @@ static bool shatter(int i,const Answer& a,bool sure=false){
   }
   if(node>=0)discard(node);
  }
- for(auto& l:lumps)owners[parent.owner-firstOwner].kept+=l.id>=0;
+ for(int k=0;k<64;k++)if(lumps[k].id==-2&&bulk[k]>0){
+  const U s=mix(seed+U(k)*53u);const float a=noise(s)*6.2832f,far=(.5f+3.2f*noise(s+1))*(.6f+longest(parent.half)*.4f);
+  Mound::pour(parent.p+parent.r.turn(heavy[k]-parent.center)+V{sinf(a)*far,0,cosf(a)*far},bulk[k],ink[k],kind[k],owners[parent.owner-firstOwner].foot);
+ }
+ if(large)for(auto& l:lumps)owners[parent.owner-firstOwner].kept+=l.id>=0;
  if(!reused){ // nothing worth keeping
   const int k=place();auto& b=bodies[i];parts[k]={parent.center,{.04f,.04f,.04f},parent.base,-1};b=parent;b.first=k;b.half=b.ext={.04f,.04f,.04f};b.mass=.035f;b.lane=scrapLane;b.chip=true;return true;
  }
