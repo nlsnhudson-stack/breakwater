@@ -72,6 +72,26 @@ static void collectReady(){
   head=(head+1)%6;--count;
  }
 }
+// The depth prepass can also feed same-frame GPU culling. Keep this
+// buffer separate from the asynchronous CPU readback ring.
+static U prepassBuffer;
+static bool prepass(int width,int height){
+ if(!mapMode||!prepare()||opt("--no-occlusion"))return false;
+ const int w=(width+15)/16,h=(height+15)/16;
+ if(w*h>most)return false;
+ if(!prepassBuffer){
+  GenBuffers(1,&prepassBuffer);BindBuffer(0x90d2,prepassBuffer);
+  BufferData(0x90d2,most*8,nullptr,0x88e8);
+ }
+ BindFramebuffer(FB,0);UseProgram(program06);
+ ActiveTexture(T0+2);BindTexture(TEX,zTex);BindSampler(2,0);
+ Uniform1ui(uAcross,U(w));Uniform1ui(uDown,U(h));Uniform1ui(uWide,U(width));Uniform1ui(uHigh,U(height));
+ BindBufferBase(0x90d2,0,prepassBuffer);
+ DispatchCompute(U(w+7)/8,U(h+7)/8,1);MemoryBarrier(0x2000);
+ BindBufferBase(0x90d2,0,0);BindTexture(TEX,0);ActiveTexture(T0);
+ BindFramebuffer(FB,frameFbo);
+ return true;
+}
 // Straight after everything solid has been drawn.
 static void sum(Camera c,int width,int height,int channel){
  if(!mapMode||!enabled||!prepare())return;

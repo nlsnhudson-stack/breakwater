@@ -92,7 +92,7 @@ static void hullWater(V centre,V along,V up,V across,float d2,float level,float 
  bilge[j]={{centre,along,up,across},d2,level,radius,shape};
 }
 static void hullOutlines();
-static int cullEye,cullDir,cullRight,cullUp,cullTx,cullTy,cullReach,cullTotal,cullStreet;
+static int cullEye,cullDir,cullRight,cullUp,cullTx,cullTy,cullReach,cullTotal,cullStreet,cullSize,cullOffset;
 static int currentW,currentH;
 static U plantVao[6],plantStream[6],plantPrograms[4];
 struct Scaled {V xyz;float w;};
@@ -3353,6 +3353,7 @@ bool init(){
    cullTx=GetUniformLocation(cullProgram,"tx");cullTy=GetUniformLocation(cullProgram,"ty");
    cullReach=GetUniformLocation(cullProgram,"reach");cullTotal=GetUniformLocation(cullProgram,"total");
    cullStreet=GetUniformLocation(cullProgram,"street");
+   cullSize=GetUniformLocation(cullProgram,"screenSize");cullOffset=GetUniformLocation(cullProgram,"offset");
    GpuCull06::ready=true;
   }
   DeleteShader(shader);
@@ -3366,7 +3367,7 @@ bool init(){
 // GPU frustum cull + indirect draw for the colour pass. Input is the
 // already-uploaded boxStream; output is per-eye (split-screen channel).
 // Returns false when disabled/unavailable so caller uses the CPU draw.
-static bool gpuCullDraw(Camera cam,int count,U inputStream,U inputVao){
+static bool gpuCullDraw(Camera cam,int count,U inputStream,U inputVao,U depth,int width,int height){
  using namespace GPU;
  if(!GpuCull06::enabled||!GpuCull06::ready||!cullProgram||count<=0)return false;
  int eye=viewLeft?1:0;
@@ -3378,6 +3379,9 @@ static bool gpuCullDraw(Camera cam,int count,U inputStream,U inputVao){
  Uniform3f(cullRight,cam.right.x,cam.right.y,cam.right.z);
  Uniform3f(cullUp,cam.up.x,cam.up.y,cam.up.z);
  Uniform1f(cullTx,cam.tanHalfY*cam.aspect);Uniform1f(cullTy,cam.tanHalfY);
+ Uniform3f(cullSize,depth?float(width):0.f,float(height),lighting.near);
+ Uniform3f(cullOffset,lighting.shake.xyz.x,lighting.shake.xyz.y,0);
+ BindBufferBase(SSBO,4,depth);
  Uniform1ui(cullStreet,1u);Uniform1f(cullReach,1.e7f);Uniform1ui(cullTotal,U(count));
  BindBufferBase(SSBO,0,inputStream);
  BindBufferBase(SSBO,1,GpuCull06::outBuffer[eye]);
@@ -3391,6 +3395,7 @@ static bool gpuCullDraw(Camera cam,int count,U inputStream,U inputVao){
  MultiDrawElementsIndirect(TRIS,0x1401,nullptr,groups,sizeof(GpuCull06::IndirectArgs));
  BindBuffer(INDIRECT,0);
  BindBufferBase(SSBO,0,0);BindBufferBase(SSBO,1,0);BindBufferBase(SSBO,2,0);
+ BindBufferBase(SSBO,4,0);
  BindVertexArray(inputVao);
  return true;
 }
@@ -3427,6 +3432,40 @@ static void casterRuns(CasterRuns& far,CasterRuns& near){
   if(ab(x-f.wideGrid.xyz.x)<=f.wideGrid.w+r&&ab(y-f.wideGrid.xyz.y)<=f.wideGrid.w+r)far.add(t,C::wideEnd);
   if(ab(x-f.centreX)<=f.radius+r&&ab(y-f.centreY)<=f.radius+r)near.add(t,C::shadowEnd);
  }
+}
+// Preserve the static depth layer for an unchanged light projection.
+// Dynamic casters always render on a fresh copy, never on the last frame.
+struct SunCache {
+ U texture,edits;
+ int edge,rows,tasks;
+ V sun,centre,eye,dir;
+ float radius;
+ bool ready;
+};
+static SunCache sunCache[2];
+static void (*copyShadow)(U,U,int,int,int,int,U,U,int,int,int,int,int,int,int);
+static bool reusableShadow(SunCache& c,Camera cam,int edge,bool wide,int rows){
+ if(!copyShadow)copyShadow=(decltype(copyShadow))glproc("glCopyImageSubData");
+ if(!copyShadow||opt("--no-shadow-cache"))return false;
+ const auto& f=GPU::lighting;
+ const V centre=wide?f.wideGrid.xyz:V{f.centreX,f.centreY,f.centreZ};
+ const float radius=wide?f.wideGrid.w:f.radius;
+ const bool same=c.edge==edge&&c.rows==rows&&c.tasks==Visibility06::taskN&&
+  c.edits==worldEdits&&c.radius==radius&&!memcmp(&c.sun,&f.light,sizeof(V))&&
+  !memcmp(&c.centre,&centre,sizeof(V))&&!memcmp(&c.eye,&cam.eye,sizeof(V))&&
+  !memcmp(&c.dir,&cam.dir,sizeof(V));
+ if(!same){
+  c.ready=false;c.edits=worldEdits;c.rows=rows;c.tasks=Visibility06::taskN;
+  c.sun=f.light;c.centre=centre;c.eye=cam.eye;c.dir=cam.dir;c.radius=radius;
+  return false;
+ }
+ if(!c.texture)GPU::GenTextures(1,&c.texture);
+ if(c.edge!=edge){
+  GPU::ActiveTexture(GPU::T0);
+  GPU::texture(c.texture,0x81a6,edge,edge,0x2600);
+  c.edge=edge;c.ready=false;
+ }
+ return true;
 }
 // How long the graphics card takes over each part of a frame. Only while a
 // speed test asks: waiting for every part makes the whole slower.
@@ -3484,9 +3523,36 @@ void frame(Camera cam,int width,int height,Draw*list,int count,Puff*events,int n
   if(list==::visible&&::staticCount<=count){
    keep=wide?Visibility06::wideEnd:Visibility06::shadowEnd;staticRows=::staticCount;
   }
-  if(ranges)(wide?distant:local).draw();
-  else if(keep>0)DrawElementsInstanced(TRIS,18,0x1401,nullptr,keep);
-  if(count>staticRows)DrawElementsInstancedBaseInstance(TRIS,18,0x1401,nullptr,count-staticRows,U(staticRows));
+  auto& cache=sunCache[wide?1:0];
+  const bool reusable=ranges&&!Live::split&&reusableShadow(cache,cam,edge,wide,keep);
+  if(!ranges||Live::split)cache.ready=false;
+  const U dest=wide?wideShadowTex:shadowTex;
+  if(reusable&&cache.ready){
+   copyShadow(cache.texture,TEX,0,0,0,0,dest,TEX,0,0,0,0,edge,edge,1);
+  }else{
+   if(ranges)(wide?distant:local).draw();
+   else if(keep>0)DrawElementsInstanced(TRIS,18,0x1401,nullptr,keep);
+   if(reusable){
+    copyShadow(dest,TEX,0,0,0,0,cache.texture,TEX,0,0,0,0,edge,edge,1);
+    cache.ready=true;
+   }
+  }
+  if(count>staticRows){
+   // Shadow visibility is independent of the camera's depth pass. Only
+   // skip complete debris batches outside the light's own projection.
+   const auto& f=lighting;
+   const float x=wide?f.wideGrid.xyz.x:f.centreX,y=wide?f.wideGrid.xyz.y:f.centreY;
+   const float radius=wide?f.wideGrid.w:f.radius;
+   int first=staticRows;
+   if(ranges)for(int j=0;j<Phys::view06.n;j++){
+    const auto& batch=Phys::view06[j];
+    if(!batch.n||batch.start<first||batch.start+batch.n>count)continue;
+    if(ab(dot(batch.p,f.sunX)-x)<=radius+batch.radius&&ab(dot(batch.p,f.sunY)-y)<=radius+batch.radius)continue;
+    if(batch.start>first)DrawElementsInstancedBaseInstance(TRIS,18,0x1401,nullptr,batch.start-first,U(first));
+    first=batch.start+batch.n;
+   }
+   if(count>first)DrawElementsInstancedBaseInstance(TRIS,18,0x1401,nullptr,count-first,U(first));
+  }
   if(roofCount){
    BindVertexArray(roofVao);
    DrawElementsInstanced(TRIS,12,0x1401,(const void*)18,roofCount);
@@ -3521,6 +3587,7 @@ void frame(Camera cam,int width,int height,Draw*list,int count,Puff*events,int n
  // rooms and back walls costs no more than the faces that are really seen.
  // Set back by a hair: of two faces in one place the first still shows.
  static int painted=-1;if(painted<0)painted=opt("--no-depth-first")!=nullptr;
+ U depthTiles=0;
  if(mapMode&&list==::visible&&!painted){
   // From the air whole districts stand behind one another, so all of it goes first.
   const int near=cam.eye.y>45||Visibility06::shadowEnd>count?count:Visibility06::shadowEnd;
@@ -3532,12 +3599,13 @@ void frame(Camera cam,int width,int height,Draw*list,int count,Puff*events,int n
    if(near<=::staticCount&&count-::staticCount>32000)
     DrawElementsInstancedBaseInstance(TRIS,18,0x1401,nullptr,count-::staticCount,U(::staticCount));
    Disable(OFFSET);DrawBuffer(COLOR);
+   if(count>100000&&GpuCull06::enabled&&GpuCull06::ready&&SightGpu::prepass(width,height))depthTiles=SightGpu::prepassBuffer;
   }
   Passes::end(Passes::FRONT);
  }
  UseProgram(solidProgram);Uniform1ui(29,compareOldEdges?1u:0u);
  BindVertexArray(activeVao);
- if(!gpuCullDraw(cam,count,activeStream,activeVao)&&count>0)DrawElementsInstanced(TRIS,18,0x1401,nullptr,count);
+ if(!gpuCullDraw(cam,count,activeStream,activeVao,depthTiles,width,height)&&count>0)DrawElementsInstanced(TRIS,18,0x1401,nullptr,count);
  if(roofCount){
   BindVertexArray(roofVao);
   DrawElementsInstanced(TRIS,12,0x1401,(const void*)18,roofCount);

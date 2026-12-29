@@ -79,7 +79,17 @@ static U update(Camera cam,float time){
  for(int i=0;i<StudioView::changed;i++){
   auto& d=StudioView::changes[i];add(d.p,d.h,d.mat);
  }
+ // The grid only needs settled geometry in this volume. Reuse the
+ // bounds maintained by physics, including during a partial door update.
  for(int i=0;i<Phys::bodies.n;i++){
+  if(i%1024==0&&i/1024<Phys::regions06.n){
+   const auto& region=Phys::regions06[i/1024];
+   if(!Phys::together(region.p-box,region.h+span)){i+=1023;continue;}
+  }
+  if(i%32==0&&i/32<Phys::spans.n){
+   const auto& page=Phys::spans[i/32];
+   if(!Phys::together(page.p-box,page.h+span)){i+=31;continue;}
+  }
   auto& b=Phys::bodies[i];if(!b.asleep&&!b.pinned)continue;
   if(!Phys::together(b.p-box,b.ext+span))continue;
   for(int k=b.first;k>=0;k=Phys::parts[k].next){
