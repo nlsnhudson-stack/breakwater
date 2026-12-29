@@ -609,7 +609,7 @@ void tick(float dt){
     b.asleep=true;b.v={};b.spinPitch=b.spin=b.roll=0;
     if(b.anchor>=0)b.restPoint=bodies[b.anchor].p;
     if(local){
-     if(mapMode&&noise(U(i)*977u+U(b.base))<StreetBreak::ground(b)&&Mound::swallow(i))continue;
+     if(mapMode&&Mound::swallow(i))continue;
      if(mapMode&&Mound::judge(i))continue;
      StreetBreak::signal(StreetBreak::Scattering,b.p,b.material,.19f+mn(.67f,b.mass*.89f));
      ++StreetBreak::settles;

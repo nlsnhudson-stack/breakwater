@@ -20,15 +20,20 @@ static void bury(int i){
  b.p.y=mn(b.p.y-6,(b.owner>0&&StreetBreak::building(b.owner)?StreetBreak::owners[b.owner-StreetBreak::firstOwner].foot:b.p.y)-4);b.prev=b.restPoint=b.p;
 }
 static float solid(const Rigid& b){float v=0;for(int k=b.first;k>=0;k=parts[k].next)v+=8*volume(parts[k].h);return v;}
+// Do not trade a visible face for a mound. Even a small rotated piece can
+// straddle a cell boundary. Check every column under every member.
 static bool swallow(int i){
  const Rigid& b=bodies[i];
- if(!StreetBreak::landed(b))return false;
- const float foot=StreetBreak::owners[b.owner-StreetBreak::firstOwner].foot;
- const int src=parts[b.first].src;
- V p=b.p;p.y-=b.ext.y;
- if(!pour(p,solid(b),boxes[src].rgb,materialOf(src),foot))return false;
- bury(i);
- return true;
+ if(!count||b.buried||b.first<0||!StreetBreak::majorCollapse(b))return false;
+ for(int k=b.first;k>=0;k=parts[k].next){
+  const Part& a=parts[k];if(!StreetBreak::masonry(a.src))return false;
+  const V p=world(b,a),h=b.r.extent(a.h);
+  for(int z=at(p.z-h.z);z<=at(p.z+h.z);z++)for(int x=at(p.x-h.x);x<=at(p.x+h.x);x++){
+   const Spot* s=spot(x,z);
+   if(!s||s->h<.1f||p.y+h.y>s->base+s->h-.18f||p.y-h.y<s->base-.2f)return false;
+  }
+ }
+ bury(i);return true;
 }
 // A sleeper keeps its exact pose until a support is disturbed. Only
 // inspect the cells a moving heap can actually cover.
@@ -46,9 +51,7 @@ static void step(){
     auto& b=bodies[i];
     if(!b.asleep||b.buried||!StreetBreak::majorCollapse(b)||b.p.y+b.ext.y>s.base+s.h-.04f)return false;
     if(at(b.p.x)!=t.x*side+col||at(b.p.z)!=t.z*side+row)return false;
-    if(b.ext.x>.375f||b.ext.z>.375f)return false;
-    for(int k=b.first;k>=0;k=parts[k].next)if(!StreetBreak::masonry(parts[k].src))return false;
-    if(b.p.y-b.ext.y>=s.base-.2f)bury(i);
+    swallow(i);
     return false;
    });
   }
