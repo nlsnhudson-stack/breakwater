@@ -21,7 +21,18 @@ struct Shape {V at,half;};
 static float brush(V p,V f,V r,V u,const Shape* shapes,int n,V v,float far,int most){
  if(replay||!mapMode)return 0;
  int rows[24],k=0;most=most>24?24:most;
- query(p,{far,far,far},[&](int row){
+ // Use the projected extents of the fuselage and wings. The old
+ // cube included entire streets far above and below a level aircraft.
+ V reach{};
+ const V along=Phys::mag(f),up=Phys::mag(u),side=Phys::mag(r);
+ for(int i=0;i<n;i++){
+  const auto& s=shapes[i];
+  const V offset=f*s.at.x+u*s.at.y+r*s.at.z;
+  const V extent=along*s.half.x+up*s.half.y+side*s.half.z;
+  reach=Phys::most(reach,Phys::mag(offset)+extent);
+ }
+ reach=Phys::least(reach+V{.02f,.02f,.02f},{far,far,far});
+ query(p,reach,[&](int row){
   if(k>=most||!leafy(row))return;
   const Box& b=boxes[row];const V d=b.p-p,h=b.s*.5f;const V q{dot(d,f),dot(d,u),dot(d,r)};
   const V e{ab(f.x)*h.x+ab(f.y)*h.y+ab(f.z)*h.z,ab(u.x)*h.x+ab(u.y)*h.y+ab(u.z)*h.z,ab(r.x)*h.x+ab(r.y)*h.y+ab(r.z)*h.z};

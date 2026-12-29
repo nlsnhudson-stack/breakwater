@@ -122,8 +122,11 @@ struct Ground {
   target->n=normal;target->depth=depth;target->velocity=motion;target->material=mat;target->rigid=rigid;
  }
  void test(V p,V half,const Phys::Basis& axes,V motion,U material,V spin={},V centre={},int rigid=-1){
+  const V extent=axes.extent(half);
   for(int i=0;i<probes;i++){
-   Foot& f=pad[i];V local=axes.back(f.centre-p);float limit=f.r+.014f;
+   Foot& f=pad[i];const V relative=f.centre-p;float limit=f.r+.014f;
+   if(!Phys::together(relative,extent+V{limit,limit,limit}))continue;
+   V local=axes.back(relative);
    if(!Phys::together(local,half+V{limit,limit,limit}))continue;
    V delta=local-Phys::least(half,Phys::most(-half,local));
    float d2=dot(delta,delta);if(d2>=limit*limit)continue;
@@ -155,7 +158,7 @@ struct Ground {
    }
   }
   V mid=(lo+hi)*.5f,h=(hi-lo)*.5f;
-  query(mid,h,[&](int row){
+  airQuery(mid,h,[&](int row){
    const auto& block=boxes[row];
    if(row==pierced||Terrain::ignore(row)||block.p.y+.5f*block.s.y<=.28f)return;
    test(block.p,block.s*.5f,Phys::flat,{},block.flags&255);
@@ -180,7 +183,19 @@ struct Ground {
     test(loc,member.h,slab.r,slab.asleep||slab.pinned?V{}:slab.v,boxes[member.src].flags&255,spin,slab.p,i);
    }
   };
-  if(mapMode){Phys::near06(mid,h,[&](int i){touch(i);return false;});return;}
+  if(mapMode){
+   // A body spanning four cells is still one obstacle. Avoid repeating
+   // the same pad tests for each cell membership.
+   static Phys::Pool<U> seen;
+   static U stamp;
+   while(seen.n<Phys::bodies.n)seen.add(0);
+   ++stamp;
+   Phys::near06(mid,h,[&](int i){
+    if(seen[i]!=stamp){seen[i]=stamp;touch(i);}
+    return false;
+   });
+   return;
+  }
   for(int i=0;i<Phys::bodies.n;i++){
    if(i%Phys::spanSize==0&&i/Phys::spanSize<Phys::spans.n){
     auto& span=Phys::spans[i/Phys::spanSize];
@@ -254,11 +269,27 @@ static bool held(const Ground& ground){
  for(int i=0;i<ground.n;i++)if(ground.pad[i].depth>-.05f&&ground.pad[i].n.y>.3f)return true;
  return false;
 }
+struct ContactMemory {U edits,tick;V p;};
+static ContactMemory lastContact[mostPlanes][fragmentCount+fittingRoom];
 static void simulate(Debris& b,int body,int seat,float dt,int slot=0){
  auto& a=currentAir();const bool chair=!body,motor=body==4||body==5;
  // Resting fragments retain their support and wake if it is cut, slides
  // away or the park / road under them is excavated by another vehicle.
- if(b.away==2&&(a.age+body+seat)%16)return;
+ const bool cached=U(steppingPlane)<U(mostPlanes)&&U(slot)<U(fragmentCount+fittingRoom);
+ if(b.away==2&&cached){
+  auto& last=lastContact[steppingPlane][slot];
+  const float r=chair?1.f:body==1||body==aftBay?length(a.model)*.5f:body<4?span(a.model)*.5f:5.f;
+  const V reach{r,r,r};
+  bool disturbed=last.tick>simTick||last.edits>worldEdits||worldEdits-last.edits>64||
+                 dot(b.p-last.p,b.p-last.p)>.0001f;
+  for(U j=last.edits;j<worldEdits&&!disturbed;j++){
+   int row=editRows[j&16383];if(row<0){disturbed=true;break;}
+   const auto& src=boxes[row];
+   disturbed=Phys::together(src.p-b.p,src.s*.5f+reach);
+  }
+  if(!disturbed&&simTick-last.tick<16){last.edits=worldEdits;return;}
+  last={worldEdits,U(simTick),b.p};
+ }else if(b.away==2&&(a.age+body+seat)%16)return;
  Shape shape;build(shape,b,body,seat);
  Ground manifold;
  if(b.away==2){

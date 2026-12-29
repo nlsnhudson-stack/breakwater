@@ -56,7 +56,9 @@ static void syncLive06(){
   if(id&&id<OWNER_MAX&&ownerStamp[id]!=stamp){ownerStamp[id]=stamp;++activeOwners;}
  }
 }
+static int boundsRevision;
 static void updateCounts(bool edit=false){
+ ++boundsRevision;
  pieces=parts.n;
  if(!bodies.n){
   if(!rowChild06)rowChild06=(int*)alloc(nbox*sizeof(int));
