@@ -27,6 +27,11 @@ static void beginWave(int row,V p,int m,U seed){
  wave=fronts.add({current->point,.073f/tall,.022f*(noise(seed)-.5f)/tall,norm(lean),true});
  signal(Shearing,p,m,.95f);
 }
+static float sectionDelay(float height,int floorsAbove,U key){
+ // A tower storey starts together, with the last storey moving within 55 ms.
+ if(height>36.f)return .055f*clamp(floorsAbove/10.f,0,1);
+ return mn(.32f,.05f*mx(0,floorsAbove))+.03f*noise(key);
+}
 static void section(int row,V p,V h,U seed,int depth=0){
  const int level=boxes[row].group%100;
  beginWave(row,p,materialOf(row),seed);
@@ -43,7 +48,7 @@ static void section(int row,V p,V h,U seed,int depth=0){
  if(b.key!=key||b.n>=300){
   b={key,body(row,false),0};bundled.add(b.id);
   // The lowest go first, and the rest come down on top of them together.
-  Structure::startMotion(b.id,wave,sectionLane,mn(.32f,.05f*mx(0,level-current->first))+.03f*noise(key));bodies[b.id].freeAt=14;
+  Structure::startMotion(b.id,wave,sectionLane,sectionDelay(hi.y-lo.y,level-current->first,key));bodies[b.id].freeAt=14;
   ++current->releases;
   if(level>current->highest)current->highest=level;
   if(noise(key*3u)<.3f&&Structure::jets06.n<240)Structure::jets06.add({frame+2+int(30*noise(key)),p,fronts[wave].lean*(3+6*noise(key+2)),.26f+.24f*noise(key+3)});

@@ -151,6 +151,12 @@ static void approachFall(V tower){
 // Compare the same fall at the same ticks. Keep the camera independent
 // of the wreck so the cost of a different view cannot mask a regression.
 static void fixedTower(V tower){
+ for(int floor=0;floor<100;floor++){
+  const float delay=Phys::StreetBreak::sectionDelay(120.f,floor,1);
+  if(delay!=Phys::StreetBreak::sectionDelay(120.f,floor,3456)||delay<0||delay>.055f||
+     (!floor&&delay!=0)||(floor>=10&&delay!=.055f))fail("Tower storey timing");
+ }
+ logline("TOWER timing PASS shared storey start, maximum 55 ms");
  using namespace Flight;
  for(int i=0;i<240;i++){tick();eventCount=0;}
  fly(2,tower+V{0,0,330},tower,1);

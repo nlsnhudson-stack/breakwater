@@ -13,3 +13,9 @@ Reproduce the tower with node tools/engine.mjs check "speed --fixed-tower --long
 F050. In native/passengers.inc loose riders are moved back inside the local shell sooner. The dangling strands in native/cabin_rush.inc are narrow and steady. The Concorde hole check passed, but the exact passenger is absent when the save is replayed. Check a fresh damaged cockpit with people on board. If the arm and leg still show, inspect the belt and frozen body positions against the folded nose.
 
 F056. native/coach.inc rotates the car without shearing its body. native/street_suspension.inc samples shallow banks, native/street_ride.inc checks between the axles and native/game.inc limits forward travel at steep lips. Ride, cars and the fixed tower route passed. With the original tower timing the car climbed 7.44 m in steps of at most 0.12 m. The worst centre depth was 0.00 m. The fixed route camera is obstructed and the replay retains a steep saved pose. Check a fresh climb from beside the wheels, including the low edge. native/speed_checks.inc logs the worst depths.
+
+## F054 and F055 partially fixed, Codex, 29 December 2026
+
+In native/sections.inc, sections released together on a storey of a building over 36 m tall share one start time. The timing reaches 55 ms at ten storeys above the first failure and stays there. Shorter buildings keep their previous timing. native/speed_checks.inc checks the delay and same-storey timing across 100 levels.
+
+The player accepted the earlier 4K result of about 76 FPS versus 80. The cause of the extra cost still needs profiling. Compare the wall and floor motion from overhead. Measure fracture and collision time separately, then try spreading preparation across frames and deferring expensive work until contact is imminent. Preserve the 55 ms limit and check for missed impacts, visible jumps and changes in debris. Repeat the fixed tower and real-time 4K speed runs before keeping an optimisation.
