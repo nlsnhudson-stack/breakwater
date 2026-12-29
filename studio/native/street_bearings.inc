@@ -203,6 +203,14 @@ static Pool<Span> strips;
 static int wave;
 static Damage* current;
 static float grain=1; // a big building breaks into bigger slabs
+static bool masonry(int row){
+ const auto& src=boxes[row];
+ const int m=materialOf(row);
+ return (m==0||m==3)&&!(src.flags&(512|1024|4096|16384));
+}
+static void releasedMaterial(int row,V h){
+ if(masonry(row))fronts[wave].masonry+=8*volume(h);
+}
 static void piece(int row,V p,V h,int& slot,U seed,int depth=0){
  int m=materialOf(row);
  V limit={1.38f,m==3?.90f:1.16f,1.38f};
@@ -231,7 +239,7 @@ static void piece(int row,V p,V h,int& slot,U seed,int depth=0){
  float delay=.094f*(level-current->first)+.046f*noise(seed+34);
  Structure::startMotion(id,wave,0,delay);
  auto& b=bodies[id];b.freeAt=delay+.19f+.26f*noise(seed+21);
- current->volume+=8*volume(h);current->releases++;
+ releasedMaterial(row,h);current->volume+=8*volume(h);current->releases++;
  if(level>current->highest)current->highest=level;
  current->largest=mx(current->largest,2*longest(h));
  if(volume(h)>.008f&&(!mapMode||(noise(seed+61)<.16f/(grain*grain)&&Structure::jets06.n<700))){
@@ -258,7 +266,7 @@ static void topple(int row,V p,V h,int slot,U seed){
   const float delay=.094f*mx(0,level-current->first)+.046f*noise(seed+34);Structure::startMotion(b.id,wave,0,delay);bodies[b.id].freeAt=delay+.19f+.26f*noise(seed+21);
   ++current->releases;
  }
- ++b.n;attach(b.id,p,h,row);current->volume+=8*volume(h);
+ ++b.n;attach(b.id,p,h,row);releasedMaterial(row,h);current->volume+=8*volume(h);
 }
 static float grainOf(int owner){return clamp(__builtin_sqrtf((ownerStart[owner+1]-ownerStart[owner])/9000.f),1,1.9f);}
 #include "sections.inc"

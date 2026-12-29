@@ -41,28 +41,17 @@ static void fall(int i,V way){
  const V turn=cross(V{0,1,0},way);const float gain=1.9f+.5f*b.falls;
  b.roll+=dot(turn,rotation(b.yaw,0).z)*gain;b.spinPitch+=dot(turn,b.r.x)*gain;b.v+=way*(.75f+.25f*b.falls)+V{0,.25f,0};
 }
-static int crumbledAt,crumbled,stirred;
+static int crumbledAt,crumbled;
 static bool loose(const Rigid& b){return b.first>=0&&!b.pinned&&!b.vehicle&&!b.core&&b.owner>=70000&&StreetBreak::building(b.owner)&&longest(b.half)>.27f;}
 // True where the piece is no longer to be left as it is.
 static bool judge(int i){
- if(!loose(bodies[i]))return false;V way;const int f=flaw(i,way);if(!f)return false;
+ if(!loose(bodies[i])||!StreetBreak::majorCollapse(bodies[i]))return false;V way;const int f=flaw(i,way);if(!f)return false;
  if((f==OnEdge||f==Tipping)&&bodies[i].falls<3){fall(i,way);return true;}
  if(crumbledAt!=frame){crumbledAt=frame;crumbled=0;}
  if(++crumbled>5){auto& b=bodies[i];if(b.asleep)return false;b.rest=b.quiet=0;return true;}
- const V p=bodies[i].p;const float size=longest(bodies[i].half);if(!mapMode||frame-stirred<90)puff({p,clamp(.25f+.3f*size,.3f,1.f),0x94897a,PuffVisualOnly|1048576u|3u,{0,.3f,0}});
+ const V p=bodies[i].p;const float size=longest(bodies[i].half);if(!mapMode||moving>40)puff({p,clamp(.25f+.3f*size,.3f,1.f),0x94897a,PuffVisualOnly|1048576u|3u,{0,.3f,0}});
  Answer a{};a.impact=p;a.normal={0,1,0};a.force=3;a.count=1;a.struck=-2;
- if(!StreetBreak::shatter(i,a,true))swallow(i,1);
+ if(!StreetBreak::shatter(i,a,true))return swallow(i);
  return true;
-}
-// Those already at rest are looked at again while anything is still moving.
-static void review(){
- if(!count)return;if(moving>40)stirred=frame;if(frame-stirred>560||frame<stirred)return;
- // Review four neighbours at a time instead of all 32 from a dense
- // page together. Every sleeper still gets a turn every 256 ticks.
- const int group=(frame>>5)&7;
- for(int p=frame&31;p<pages.n;p+=32){
-  const int first=p*32+4*((group+(p>>5))&7);
-  for(int i=first;i<first+4&&i<bodies.n;i++)if(bodies[i].asleep)judge(i);
- }
 }
 }

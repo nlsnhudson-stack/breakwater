@@ -511,7 +511,7 @@ void tick(float dt){
  Monitor06::frame.structure+=1000*(now()-structureStart);
  #endif
  lap(0);
- if(mapMode){Mound::step();Mound::review();}
+ if(mapMode)Mound::step();
  lap(5);
  Terrain::reindex06();
  if(moving==0||dt<=0)return;
@@ -609,7 +609,7 @@ void tick(float dt){
     b.asleep=true;b.v={};b.spinPitch=b.spin=b.roll=0;
     if(b.anchor>=0)b.restPoint=bodies[b.anchor].p;
     if(local){
-     if(mapMode&&!b.vehicle&&b.owner>=70000&&noise(U(i)*977u+U(b.base))<StreetBreak::ground(b)){Mound::swallow(i,1);continue;}
+     if(mapMode&&noise(U(i)*977u+U(b.base))<StreetBreak::ground(b)&&Mound::swallow(i))continue;
      if(mapMode&&Mound::judge(i))continue;
      StreetBreak::signal(StreetBreak::Scattering,b.p,b.material,.19f+mn(.67f,b.mass*.89f));
      ++StreetBreak::settles;
@@ -858,6 +858,10 @@ template<class F>static void near06(V p,V h,F fn){
   return;
  }
  for(int i=0;i<bodies.n;i++){
+  if(i%1024==0&&i/1024<regions06.n){
+   const auto& region=regions06[i/1024];
+   if(!together(region.p-p,region.h+h)){i+=1023;continue;}
+  }
   if(i%spanSize==0){auto& s=spans[i/spanSize];if(!together(s.p-p,s.h+h)){i+=spanSize-1;continue;}}
   if(fn(i))return;
  }

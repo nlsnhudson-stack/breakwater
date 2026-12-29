@@ -48,7 +48,7 @@ static void section(int row,V p,V h,U seed,int depth=0){
   if(level>current->highest)current->highest=level;
   if(noise(key*3u)<.3f&&Structure::jets06.n<240)Structure::jets06.add({frame+2+int(30*noise(key)),p,fronts[wave].lean*(3+6*noise(key+2)),.26f+.24f*noise(key+3)});
  }
- ++b.n;attach(b.id,p,h,row);current->volume+=8*volume(h);current->largest=mx(current->largest,2*longest(h));
+ ++b.n;attach(b.id,p,h,row);releasedMaterial(row,h);current->volume+=8*volume(h);current->largest=mx(current->largest,2*longest(h));
 }
 // Divide a section where it lies, in its own rest space. Its motion, turned
 // and moving as it is, passes to every lump.
@@ -101,15 +101,27 @@ static bool unhook(int i,const Answer& a){
  changed06(i);const Rigid was=b;for(int k=was.first;k>=0;){const int next=parts[k].next;discard(k);k=next;}
  const int k=place();parts[k]={was.center,{.05f,.05f,.05f},was.base,-1};b.first=k;b.half=b.ext={.05f,.05f,.05f};b.mass=.05f;b.lane=0;b.chip=true;b.rest=b.quiet=0;b.delay=0;return true;
 }
-// The more there is of a building, the fewer of its pieces stay pieces.
-static float kept(int owner){const int n=owners[owner-firstOwner].kept;return n<350?.46f:n<900?.24f:n<1700?.10f:.03f;}
-// How likely a piece that has come to rest is to be lost in the mound.
-// One that lies on others stays only now and then: a heap is not a house of cards.
+// Classify the actual collapse, not the accumulated damage to a building.
+static bool majorCollapse(const Rigid& b){
+ return building(b.owner)&&b.owner>=70000&&!b.vehicle&&!b.pinned&&!b.core&&
+        b.collapse>0&&b.collapse<=fronts.n&&fronts[b.collapse-1].masonry>=32.f;
+}
+static bool landed(const Rigid& b){
+ if(!majorCollapse(b)||b.first<0||b.buried)return false;
+ const float foot=owners[b.owner-firstOwner].foot;
+ float y=foot;
+ Mound::top(b.p.x,b.p.z,y);
+ if(b.p.y-b.ext.y>y+.22f||b.p.y-b.ext.y<foot-.45f)return false;
+ if(b.anchor<-1&&boxes[-2-b.anchor].group)return false;
+ if(b.anchor>=0&&bodies[b.anchor].pinned)return false;
+ for(int k=b.first;k>=0;k=parts[k].next)if(!masonry(parts[k].src))return false;
+ return true;
+}
 static float ground(const Rigid& b){
- // Nor does one stay perched on a lamp post, a tree or a stump of wall.
- float under;if(!Mound::top(b.p.x,b.p.z,under))under=owners[b.owner-firstOwner].foot;
- if(b.p.y-b.ext.y>under+.45f+(b.lane<sectionLane?.5f:0.f))return .93f;
- const float small=longest(b.half)<.16f?.25f:0;return b.anchor>=0&&!bodies[b.anchor].pinned?.90f:(b.lane>=sectionLane?.34f:.42f)+small;}
+ if(!landed(b))return 0;
+ const float small=longest(b.half)<.16f?.25f:0;
+ return b.anchor>=0?.90f:(b.lane>=sectionLane?.34f:.42f)+small;
+}
 static bool shatter(int i,const Answer& a,bool sure=false){
  const int stage=bodies[i].lane;if(!sure&&stage!=sectionLane&&stage!=lumpLane)return false;
  if(!sure){const Rigid& b=bodies[i];
@@ -125,9 +137,8 @@ static bool shatter(int i,const Answer& a,bool sure=false){
  auto cut=[&](int k,int j){return axis(low,k)+axis(size,k)*(j+(j?(noise(seed+U(k)*13u+U(j)*5u)-.5f)*.42f:0.f));};
  auto slot=[&](int k,float v){int j=int(clamp(fl((v-axis(low,k))/axis(size,k)),0,n[k]-1));if(j&&v<cut(k,j))--j;else if(j+1<n[k]&&v>=cut(k,j+1))++j;return j;};
  changed06(i);int next=parent.first;bool reused=false;int glass=0;
- // Where it lands, most of it turns to rubble there and then.
- float lies;const bool down=(a.struck==-2||(a.struck>=0&&!boxes[a.struck].group)||a.normal.y>.6f)&&parent.p.y-parent.ext.y<owners[parent.owner-firstOwner].foot+2.5f+(Mound::top(parent.p.x,parent.p.z,lies)?lies-owners[parent.owner-firstOwner].foot:0.f);
- const float keep=sure?mn(.34f,1.4f*kept(parent.owner)):down?kept(parent.owner):mx(.16f,kept(parent.owner));float bulk[64];for(float& f:bulk)f=0;V heavy[64];U ink[64];int kind[64];
+ // Keep the pieces in the falling section until they reach a real surface.
+ const bool large=majorCollapse(parent);
  // A part that reaches across a break is cut there. The rest keep their place.
  struct Bit {V p,h;};Bit stack[48];
  while(next>=0){
@@ -135,9 +146,9 @@ static bool shatter(int i,const Answer& a,bool sure=false){
   stack[top++]={whole.at,whole.h};
   while(top){
    Bit q=stack[--top];
-   if(m==5&&noise(seed+U(k0)*7u+U(top))<.72f){if(++glass<4)puff({parent.p+parent.r.turn(q.p-parent.center),.34f,boxes[whole.src].rgb,5u|PuffVisualOnly,parent.v*.3f});continue;}
+   if(large&&m==5&&noise(seed+U(k0)*7u+U(top))<.72f){if(++glass<4)puff({parent.p+parent.r.turn(q.p-parent.center),.34f,boxes[whole.src].rgb,5u|PuffVisualOnly,parent.v*.3f});continue;}
    // Crumbs go up in the dust, larger ones where there is a great deal falling.
-   if(longest(q.h)<(stage==sectionLane?moving>2600?.10f:.05f:.075f))continue;
+   if(large&&longest(q.h)<(stage==sectionLane?moving>2600?.10f:.05f:.075f))continue;
    bool halved=false;
    if(top<46)for(int k=0;k<3&&!halved;k++){
     const float from=axis(q.p,k)-axis(q.h,k),to=axis(q.p,k)+axis(q.h,k);const int j=slot(k,from+.01f);if(j+1>=n[k])continue;
@@ -147,8 +158,7 @@ static bool shatter(int i,const Answer& a,bool sure=false){
    }
    if(halved)continue;
    const int which=slot(0,q.p.x)+4*slot(1,q.p.y)+16*slot(2,q.p.z);auto& l=lumps[which];
-   if(l.id==-1&&noise(seed+U(which)*41u)>keep){l.id=-2;ink[which]=boxes[whole.src].rgb;kind[which]=m;heavy[which]=q.p;}
-   if(l.id==-2){const float v=8*volume(q.h);if(v>bulk[which]*.5f&&m!=5){ink[which]=boxes[whole.src].rgb;kind[which]=m;heavy[which]=q.p;}bulk[which]+=v;continue;}
+
    if(l.id<0){if(reused)l.id=body(whole.src,false);else{l.id=i;reused=true;const int row=whole.src;Rigid b{};b.first=-1;b.base=row;b.r=flat;b.anchor=-1;b.center={1e7f,1e7f,1e7f};b.half=-b.center;bodies[i]=b;}}
    ++l.n;auto& b=bodies[l.id];if(node<0)node=place();
    parts[node]={q.p,q.h,whole.src,b.first};b.first=node;node=-1;
@@ -156,10 +166,6 @@ static bool shatter(int i,const Answer& a,bool sure=false){
    const float mass=Patch::massOf(whole.src,q.h);if(mass>b.mass)b.material=m;b.mass+=mass;
   }
   if(node>=0)discard(node);
- }
- for(int k=0;k<64;k++)if(lumps[k].id==-2&&bulk[k]>0){
-  const U s=mix(seed+U(k)*53u);const float a=noise(s)*6.2832f,far=(.5f+3.2f*noise(s+1))*(.6f+longest(parent.half)*.4f);
-  Mound::pour(parent.p+parent.r.turn(heavy[k]-parent.center)+V{sinf(a)*far,0,cosf(a)*far},bulk[k],ink[k],kind[k],owners[parent.owner-firstOwner].foot);
  }
  for(auto& l:lumps)owners[parent.owner-firstOwner].kept+=l.id>=0;
  if(!reused){ // nothing worth keeping

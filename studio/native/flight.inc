@@ -1174,12 +1174,20 @@ static bool lying(){return U(steppingPlane)<U(mostPlanes)&&naps[steppingPlane].t
 // Nothing about it needs doing at all.
 static bool asleep(const State& a,int i){return naps[i].ticks>=40&&!a.pilot&&!a.walkers[0].inside&&!a.walkers[1].inside&&parts(a)&&stirless(a)&&!looks(i);}
 namespace SolidHull {static void step(State&);}
+static double airSpent[5];
+struct AirTimer {
+ int index;
+ double start;
+ explicit AirTimer(int i):index(i),start(isTest?now():0){}
+ ~AirTimer(){if(isTest)airSpent[index]+=1000*(now()-start);}
+};
 static void bodyStep(float dt){
+ AirTimer all(0);
  State& a=currentAir();if(!a.exists)return;
  auto& m=fleet[a.model];auto& s=m.spec;
  ++a.age;doorTick(a,dt);
  Systems::advance(a,dt);
- a.cutCount=0;SolidHull::step(a);
+ a.cutCount=0;
  // A wreck that has come to rest is only felt for now and then, in case what
  // it lies on has gone. Whoever is inside can still walk about.
  if(lying()){
@@ -1187,6 +1195,7 @@ static void bodyStep(float dt){
   if(a.pilot){auto& who=a.pilot==2?guest:user;who.eye=a.p;who.yaw=a.yaw;who.pitch=a.pitch;who.grounded=a.grounded;}
   seatTick(dt);return;
  }
+ {AirTimer timer(1);SolidHull::step(a);}
  strain(dt);crumple(a);suffer(a);
  V before=a.p;Attitude previous=a.orient();
  // Once a wreck tumbles, its orientation cannot steer the outside camera.
@@ -1205,11 +1214,11 @@ static void bodyStep(float dt){
  {float turn=a.yaw-nose;turn-=6.28318531f*fl(turn/6.28318531f+.5f);if(a.crashed||ab(turn)>.5f)for(auto& s:a.walkers)if(s.inside)s.yaw-=turn+(a.crashed?a.omega.y*dt:0.f);}
  V next=before+a.v*dt;
  const float rising=mx(0,a.v.y);
- if(a.crashed||len(a.v)>2.5f)sweep(before,previous,next,a.orient());
+ if(a.crashed||len(a.v)>2.5f){AirTimer timer(2);sweep(before,previous,next,a.orient());}
  // Walls, floors and rubble hold a wreck up. They never lift it, or it would
  // work its way up the building it is in.
  if(mapMode&&a.crashed){a.v.y=mn(a.v.y,rising);next.y=mn(next.y,before.y+rising*dt+.001f);}
- loose(dt);
+ {AirTimer timer(3);loose(dt);}
  tendSeats(a,dt);
  if(!groundStrike(a,before,next,dt)){
  float horizontal=__builtin_sqrtf(a.v.x*a.v.x+a.v.z*a.v.z);

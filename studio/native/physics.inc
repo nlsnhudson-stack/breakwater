@@ -52,11 +52,11 @@ struct Rigid {
  int first,base,owner,story,material,rest,anchor,group,quiet,friction;
  bool core,pinned,asleep,vehicle;
  int lane;float delay;bool chip,buried;float pitch,oldPitch,spinPitch;
- int sweptAt,hoodUntil,falls;
+ int sweptAt,hoodUntil,falls,collapse;
 };
 // The last great fall and the last great landing, for the air they push ahead.
 static float rushing,slammed;static V rushAt,slamAt;
-struct Release {V pivot;float pitch,yaw;V lean;bool eccentric;};
+struct Release {V pivot;float pitch,yaw;V lean;bool eccentric;float masonry;};
 struct Answer {
  V offset,velocity,normal,impact;
  float force;
@@ -203,7 +203,10 @@ static bool breakRow(int row,V point,V dir,float radius,int fixed=-1){
  return true;
 }
 #include "structure04.inc"
+static double hitSpent;
+struct HitTimer {double start=isTest?now():0;~HitTimer(){if(isTest)hitSpent+=1000*(now()-start);}};
 int impact(V point,float radius,V velocity,float energy,int mode){
+ HitTimer timer;
  lastDamage={};if(radius<=0)return 0;
  bool ram=mode==5;if(ram)mode=0;
  // A wing's edge. The sweep runs along the span, and the mode says which way it flies.

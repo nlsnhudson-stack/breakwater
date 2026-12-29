@@ -313,7 +313,7 @@ static void remap(int i,const Rigid& parent){
  b.oldPitch=b.pitch=parent.pitch;b.spinPitch=parent.spinPitch;
  V omega=rotation(parent.yaw,0).z*parent.roll+V{0,parent.spin,0}+parent.r.x*parent.spinPitch;
  b.v=parent.v+cross(omega,d);
- b.spin=parent.spin;b.roll=parent.roll;
+ b.spin=parent.spin;b.roll=parent.roll;b.collapse=parent.collapse;
 }
 static void refit(int i,const Rigid& parent){
  changed06(i);

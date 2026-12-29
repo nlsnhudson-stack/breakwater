@@ -6,7 +6,7 @@ namespace Mound {
 constexpr int side=32,most=768;constexpr float cellSize=.75f,sunk=.12f;
 enum : B {Unseen,Open,Shut};
 struct Spot {float base,h,due;B state,kind,tone[3];};
-struct Tile {int x,z,next,busy,built;bool stale;float low,high;Draw* skin;int room,n[3];Spot spot[side*side];};
+struct Tile {U active[side];int x,z,next,busy,built;bool stale;float low,high;Draw* skin;int room,n[3];Spot spot[side*side];};
 static Tile* all[most];static int count,made,lookup[1024];static double heaped;
 static U slotOf(int x,int z){return (U(x)*73856093u^U(z)*83492791u)>>4&1023u;}
 static Tile* find(int x,int z){for(int i=lookup[slotOf(x,z)];i;i=all[i-1]->next)if(all[i-1]->x==x&&all[i-1]->z==z)return all[i-1];return nullptr;}
@@ -36,19 +36,23 @@ static void survey(Spot& s,int x,int z,float near){
  s.state=wall||best<-900?Shut:Open;s.base=best;
 }
 static bool open(Spot& s,int x,int z,float near){if(s.state==Unseen)survey(s,x,z,near);return s.state==Open;}
-static void wake(Tile* t){t->busy=mx(t->busy,40);t->stale=true;}
+static void wake(Tile* t,int x,int z){
+ t->active[z&31]|=1u<<(x&31);
+ t->busy=1;t->stale=true;
+}
 static void stir(Spot& s,U rgb,float share){for(int k=0;k<3;k++)s.tone[k]=B(clamp(s.tone[k]+(float((rgb>>(16-8*k))&255)-s.tone[k])*share,0,255));}
 // Solid stuff comes down here. It lies a good deal looser than it was built.
-static void pour(V p,float bulk,U rgb,int material,float ground){
- if(bulk<=0)return;
- const int cx=at(p.x),cz=at(p.z);
- for(int ring=0;ring<=9;ring++)for(int k=0;k<(ring?8:1);k++){
-  const float a=k*.7853982f+ring*.4f;const int x=cx+int(sinf(a)*ring*1.4f),z=cz+int(cosf(a)*ring*1.4f);
-  Tile* t;Spot* s=spot(x,z,true,&t);if(!s)return;if(!open(*s,x,z,ground))continue;
+static bool pour(V p,float bulk,U rgb,int material,float ground){
+ if(bulk<=0||(material!=0&&material!=3))return false;
+ const int x=at(p.x),z=at(p.z);
+ Tile* t;Spot* s=spot(x,z,true,&t);
+ if(!s||!open(*s,x,z,ground))return false;
+ if(p.y>s->base+s->h+.35f||p.y<s->base-.45f)return false;
+ {
   const float up=bulk*1.55f/(cellSize*cellSize);heaped+=bulk*1.55f;
   stir(*s,rgb,s->h+s->due<.01f?1.f:clamp(up/(s->h+s->due+up)*3,.05f,1));
   if(material==3||material==6||material==4)s->kind=B(material);else if(noise(U(x)*31u+U(z)*17u+U(frame))<.6f)s->kind=0;
-  s->due+=up;wake(t);return;
+  s->h+=up;wake(t,x,z);return true;
  }
 }
 static float surface(int x,int z,float otherwise){Spot* s=spot(x,z);return s&&s->state==Open?s->base+s->h:otherwise;}
@@ -72,15 +76,20 @@ static bool ray(V o,V d,float& dist,V& n){
  for(float t=0;t<dist&&t<260;t+=.35f){V p=o+d*t;float y;V m;if(top(p.x,p.z,y,&m)&&p.y<y&&p.y>y-3.f){float a=last,b=t;for(int k=0;k<6;k++){const float c=.5f*(a+b);p=o+d*c;if(top(p.x,p.z,y)&&p.y<y)b=c;else a=c;}dist=b;n=m;return true;}last=t;}
  return false;
 }
-static V lowest(const Rigid& b,const Part& a);static bool carries(const Rigid& b);static void swallow(int i,float share);static void step();static bool judge(int i);static void review();
+static V lowest(const Rigid& b,const Part& a);static bool carries(const Rigid& b);static bool swallow(int i);static void step();static bool judge(int i);
 static void slump(){
  for(int i=0,n=count;i<n;i++){
-  Tile& t=*all[i];if(t.busy<=0)continue;--t.busy;float flow=0;bool moved=false;
-  for(int j=0;j<side*side;j++){
-   Spot& s=t.spot[j];if(s.due<=0)continue;const float rise=mn(s.due,.05f+s.due*.06f);s.h+=rise;s.due-=rise;moved=true;
-  }
-  for(int j=0;j<side*side;j++){
-   Spot& s=t.spot[j];if(s.h<=0)continue;const int x=t.x*side+(j&31),z=t.z*side+(j>>5);
+  Tile& t=*all[i];if(!t.busy)continue;t.busy=0;
+  U work[side];memcpy(work,t.active,sizeof work);memset(t.active,0,sizeof t.active);
+  for(int row=0;row<side;row++)for(U bits=work[row];bits;bits&=bits-1){
+   const int j=row*side+__builtin_ctz(bits);
+   const int x=t.x*side+(j&31),z=t.z*side+row;
+   Spot& s=t.spot[j];
+   if(s.due>0){
+    const float rise=mn(s.due,.05f+s.due*.06f);
+    s.h+=rise;s.due-=rise;wake(&t,x,z);
+   }
+   if(s.h<=0)continue;
    for(int k=0;k<4;k++){
     const int nx=x+(k==0)-(k==1),nz=z+(k==2)-(k==3);const bool inside=(nx>>5)==t.x&&(nz>>5)==t.z;Tile* o=&t;
     Spot* q=inside?&t.spot[(nz&31)*side+(nx&31)]:spot(nx,nz,true,&o);if(!q)continue;
@@ -88,11 +97,11 @@ static void slump(){
     if(steep<=limit||!open(*q,nx,nz,s.base))continue;
     const float gap=s.base+s.h-q->base-q->h-limit;if(gap<=.002f)continue;const float go=mn(s.h,gap*.24f);
     const U rgb=U(s.tone[0])<<16|U(s.tone[1])<<8|s.tone[2];stir(*q,rgb,q->h<.02f?1.f:clamp(go/(q->h+go)*1.6f,0,1));if(q->h<.05f||noise(U(frame)*3u+U(j))<.04f)q->kind=s.kind;
-    s.h-=go;q->h+=go;flow+=go;if(go>.004f){if(!inside&&o->busy<30&&go>.012f)wake(o);}
+    s.h-=go;q->h+=go;
+    wake(&t,x,z);wake(o,nx,nz);
    }
   }
-  // A trickle is left to die away, or a great heap would never lie still.
-  if(moved||flow>.12f)wake(&t);else if(flow>.01f)t.stale=true;
+
  }
 }
 // Its skin: a dark bed so nothing shows through, and lumps of every size on it.
@@ -126,7 +135,7 @@ static void dress(Tile& t){
 static void draw(){
  int redone=0;
  for(int i=0;i<count;i++){
-  Tile& t=*all[i];if(t.stale&&redone<(t.built?3:14)&&(!t.built||frame-t.built>5||t.busy<2)){dress(t);++redone;}
+  Tile& t=*all[i];if(t.stale&&redone<(t.built?3:14)&&(!t.built||frame-t.built>5||!t.busy)){dress(t);++redone;}
   if(!t.built||!t.n[0]&&!t.n[2])continue;
   const V mid{(t.x+.5f)*side*cellSize,.5f*(t.low+t.high),(t.z+.5f)*side*cellSize},d=mid-camera.eye;const float r=17.5f+.5f*(t.high-t.low),far=dot(d,d);
   if(!inView(d,r,far))continue;

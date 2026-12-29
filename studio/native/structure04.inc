@@ -445,7 +445,7 @@ struct Batch {U key;int wave,level,lane,id,n;};
 static Batch batches[32768];
 static void startMotion(int id,int wave,int lane,float delay){
  Rigid& b=bodies[id];
- changed06(id);b.pinned=b.asleep=false;b.core=true;b.group=wave;
+ changed06(id);b.pinned=b.asleep=false;b.core=true;b.group=wave;b.collapse=wave+1;
  b.rest=b.quiet=b.friction=0;b.age=0;b.anchor=-1;
  b.lane=lane;b.delay=delay;b.freeAt=delay+.42f+.32f*noise(433u*id+19);
 }

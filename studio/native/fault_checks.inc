@@ -22,9 +22,15 @@ static void mapFault(){
  mapStart();static constexpr SlotNames kept={"fault.bin","fault.bin","fault.tmp"};otherSave=&kept;
  replayStart(true,true);if(!replay)fail("That moment was kept on another map or by an older engine");
  const bool pace=opt("--pace");
- auto reset=[](){for(int i=0;i<6;i++)stepSpent[i]=Phys::spent[i]=0;};
+ auto reset=[](){
+  for(int i=0;i<6;i++)stepSpent[i]=Phys::spent[i]=0;
+  for(int i=0;i<5;i++)Flight::airSpent[i]=0;
+  Phys::hitSpent=0;
+ };
  auto report=[](int n){
   auto a=stepSpent,b=Phys::spent;
+  const auto* air=Flight::airSpent;
+  logline("FAULT AIR total=%.2f hull=%.2f sweep=%.2f detached=%.2f impacts=%.2f",air[0]/n,air[1]/n,air[2]/n,air[3]/n,Phys::hitSpent/n);
   logline("FAULT STEP tick=%d moving=%d bodies=%d buried=%d movement=%.2f physics=%.2f traffic=%.2f fire=%.2f people=%.2f break=%.2f advance=%.2f grid=%.2f contacts=%.2f settle=%.2f heap=%.2f",
    simTick,Phys::moving,Phys::bodies.n,Phys::Mound::buried,a[0]/n,a[1]/n,a[2]/n,a[3]/n,a[5]/n,b[0]/n,b[1]/n,b[2]/n,b[3]/n,b[4]/n,b[5]/n);
  };
@@ -33,7 +39,7 @@ static void mapFault(){
  if(sscanf(s,"%f %f %f %f %f %f %f",v,v+1,v+2,v+3,v+4,v+5,v+6)!=7)fail("fault view");
  const V from={v[0],v[1],v[2]},to={v[3],v[4],v[5]};Phys::blend=1;
  auto shot=[&](V a,V b,float lens,const char* name){Camera c=look(a,b);c.tanHalfY=lens;for(int i=0;i<8;i++){render(c,false,0,0);SwapBuffers(dc);}frame(c,name);};
- shot(from,to,v[6],"fault-then");
+ if(!opt("--fixed-ticks")||pace)shot(from,to,v[6],"fault-then");
  if(opt("--pavilion")){
   const int owner=337002;int walls=0,roof=0,pins=0;
   for(int k=ownerStart[owner];k<ownerStart[owner+1];k++){
@@ -88,6 +94,23 @@ static void mapFault(){
   }
   logline("CLIMB up=%.2f jump=%.2f inside=%.2f",up,jump,inside);
   check(up>1&&inside<.55f&&jump<.25f,"drive up the heap without going under it");
+ }
+ if(opt("--fixed-ticks")){
+  reset();
+  for(int i=0;i<60;i++){tick();eventCount=0;}
+  report(60);
+  logline("FAULT FIXED tick=%d edits=%d pieces=%d hash=%08x",simTick,numEdits,Phys::pieces,stateHash());
+  float local=0;
+  for(int j=0;j<Phys::Mound::count;j++){
+   const auto& t=*Phys::Mound::all[j];
+   for(int k=0;k<1024;k++){
+    const float x=(t.x*32+(k&31)+.5f)*Phys::Mound::cellSize;
+    const float z=(t.z*32+(k>>5)+.5f)*Phys::Mound::cellSize;
+    if(ab(x-from.x)<48&&ab(z-from.z)<48)local+=t.spot[k].h;
+   }
+  }
+  logline("FAULT HEAP volume=%.3f tiles=%d nearby=%.3f",Phys::Mound::heaped,Phys::Mound::count,local*Phys::Mound::cellSize*Phys::Mound::cellSize);
+  if(!pace){logline("FAULTS PASS");return;}
  }
  if(pace){
   Camera c=look(from,to);c.tanHalfY=v[6];Quality::picks.sync=0;Quality::applySync();

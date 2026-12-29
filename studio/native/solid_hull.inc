@@ -67,14 +67,14 @@ static int apply(const Command& c,bool remember){
   while(seen[slot]&&seen[slot]!=i+1)slot=(slot+1)&4095;
   if(seen[slot])continue;seen[slot]=i+1;
   auto& b=Phys::bodies[i];V out;const float deep=reaches(s,b,out);if(deep<.06f*s.r)continue;++n;const float big=mx(b.half.x,mx(b.half.y,b.half.z));
-  if((big<.17f&&deep>.22f*s.r)||(s.last&&deep>.16f*s.r)){Phys::Mound::bury(i);continue;}
+  if(Phys::StreetBreak::majorCollapse(b)&&((big<.17f&&deep>.22f*s.r)||(s.last&&deep>.16f*s.r))&&Phys::Mound::swallow(i))continue;
   Phys::changed06(i);if(b.pinned){b.pinned=false;b.age=0;}b.asleep=false;b.anchor=-1;b.rest=b.quiet=b.friction=0;b.p+=out*mn(deep*.6f,.30f);const float going=dot(b.v,out),want=1.2f+2.2f*mn(1,deep);if(going<want)b.v+=out*(want-going);
  }
  // The heap under it, and what of one has come up into it.
  for(float x=s.c.x-h.x;x<=s.c.x+h.x+.7f;x+=Phys::Mound::cellSize)for(float z=s.c.z-h.z;z<=s.c.z+h.z+.7f;z+=Phys::Mound::cellSize){
   Phys::Mound::Tile* t=nullptr;const int cx=Phys::Mound::at(x),cz=Phys::Mound::at(z);auto* q=Phys::Mound::spot(cx,cz,false,&t);if(!q||q->h<=.03f)continue;
   const V o{(cx+.5f)*Phys::Mound::cellSize-s.c.x,0,(cz+.5f)*Phys::Mound::cellSize-s.c.z};const float l=dot(o,s.u);const V across=o-s.u*l;const float w=__builtin_sqrtf(across.x*across.x+across.z*across.z);if(ab(l)>s.half+.4f||w>s.r*.98f)continue;
-  const float bottom=s.c.y+s.u.y*l-__builtin_sqrtf(s.r*s.r-w*w);if(q->base+q->h<=bottom+.05f||q->base>s.c.y)continue;q->h=mx(0,bottom-q->base);q->due=0;if(q->h<.03f)q->h=0;t->stale=true;t->busy=mx(t->busy,2);++n;}
+  const float bottom=s.c.y+s.u.y*l-__builtin_sqrtf(s.r*s.r-w*w);if(q->base+q->h<=bottom+.05f||q->base>s.c.y)continue;q->h=mx(0,bottom-q->base);q->due=0;if(q->h<.03f)q->h=0;Phys::Mound::wake(t,cx,cz);++n;}
  if(n)Phys::updateCounts(true);
  if(n&&remember&&numEdits<maxEdits())edits[numEdits++]=c;return n;
 }
