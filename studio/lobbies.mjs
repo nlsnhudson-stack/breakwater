@@ -73,7 +73,12 @@ const kinds=[
 export function tables(F,x0,x1,z,n,c){for(let i=0;i<n;i++)table(F,x0+(i+.5)*(x1-x0)/n,z+(i%2-.5)*.5,c)}
 export const lobbyKinds=kinds.length
 export const lobby=recipe('interior',false,(F,w,d,H,seed,title,C,report,kind=seed%kinds.length)=>{
- const Df=d/2-cd/2,zf=-(d/2+cd/2)/2,g={w,d,H,seed,title,C,Df,zf,zr:-zf};if(Df>7.4)gates(F,-cd/2-3.1)
+ const Df=d/2-cd/2,zf=-(d/2+cd/2)/2,g={w,d,H,seed,title,C,Df,zf,zr:-zf};if(Df>7.4){
+  const z=-cd/2-3.1
+  gates(F,z)
+  // Stand by the fixed side panels, facing the doors, outside the five lanes.
+  both(side=>F.who('guard',side*3.94,0,z-.84,2,{as:'guard'}))
+ }
  plate(F,'Lifts',1.55,2.62,-cd/2-.24,4,0x35495d,.34);plate(F,'Stairs',-2.65,2.3,-cd/2-.24,1.6);F.b(-2.65,.0,-cd/2-.8,1.6,.016,1,0x33383a,wood)
  // A pale ceiling, mats from the doors to the lifts, and planting beside the way in.
  for(const [x,z,W,D] of [[0,zf,w-1,Df-.7],[0,-zf,w-1,Df-.7],[-(w+cw)/4,0,(w-cw)/2-1,cd],[(w+cw)/4,0,(w-cw)/2-1,cd]]){const n=Math.max(1,Math.round(W/9));for(let i=0;i<n;i++)F.b(x+((i+.5)/n-.5)*W,H-.21,z,W/n-.02,.035,D,0xf0ede4)}

@@ -13,6 +13,7 @@ const round=(d,p=.4)=>f=>{f.who('browse',0,0,-d,0,{p});f.who('browse',.2,0,d,2,{
 export const posts={
  // Rooms
  seat:(f,c,back=true,h=.46)=>f.who('sit',0,h+.02,.02,0,{p:.42}),
+ 'office desk':f=>f.who('type',0,.5,-.75,0,{as:'smart',p:.75}),
  desk:f=>f.who('type',0,.48,-.65,0,{p:.75}),
  till:f=>{f.who('serve',0,0,.78,2,{as:'shop',p:.95});f.who('wait',.1,0,-.95,0,{p:.7});f.who('wait',.3,0,-1.8,0,{p:.3})},
  sofa:(f,n)=>{for(let i=0;i<n;i++)f.who('sit',(i-(n-1)/2)*.7,.45,.08,0,{p:.3})},

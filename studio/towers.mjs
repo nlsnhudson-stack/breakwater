@@ -33,10 +33,42 @@ const columns=(F,w,d,H,c=0xc9c5b8)=>{const nx=Math.max(1,Math.round(w/9)),nz=Mat
 // Desks, meeting tables and lights round the core.
 const openPlan=recipe('interior',false,(F,w,d,H,level,seed)=>{
  const zones=[[-w/2+1.4,-d/2+1.4,w/2-1.4,-cd/2-1],[-w/2+1.4,cd/2+2.2,w/2-1.4,d/2-1.4]];if(w>cw+8)zones.push([-w/2+1.4,-cd/2-.4,-cw/2-1.2,cd/2+1.6],[cw/2+1.2,-cd/2-.4,w/2-1.4,cd/2+1.6])
- zones.forEach(([x0,z0,x1,z1],q)=>{const W=x1-x0,D=z1-z0;if(W<2.2||D<1.6)return;const s=seed+level*7+q*3,c=[0x46525c,0x3d4f52,0x5a4a44,0x3f4a62][(seed+level)%4];F.b((x0+x1)/2,.003,(z0+z1)/2,W,.012,D,c);if(s%4===0&&W>4&&D>2.6){put(F,'meeting',(x0+x1)/2,(z0+z1)/2,W>D?0:1);put(F,'plant',x0+.4,z0+.4,0,{size:.5})}else{const nx=Math.max(1,Math.floor(W/3)),nz=Math.max(1,Math.floor(D/2.6));for(let i=0;i<nx;i++)for(let k=0;k<nz;k++)if(roll(s,i*5+k,5))desk(F.sub(x0+(i+.5)*W/nx,.013,z0+(k+.5)*D/nz,k&1?2:0),s+i)}
+ zones.forEach(([x0,z0,x1,z1],q)=>{const W=x1-x0,D=z1-z0;if(W<2.2||D<1.6)return;const s=seed+level*7+q*3,c=[0x46525c,0x3d4f52,0x5a4a44,0x3f4a62][(seed+level)%4];F.b((x0+x1)/2,.003,(z0+z1)/2,W,.012,D,c);if(s%4===0&&W>4&&D>2.6){
+   const x=(x0+x1)/2,z=(z0+z1)/2
+   put(F,'meeting',x,z,W>D?0:1)
+   put(F,'plant',x0+.4,z0+.4,0,{size:.5})
+   if(W>10&&D>3.6){
+    teaPoint(F.sub(x1-.5,.015,z,3),s)
+    if(W>15&&D>4){
+     lounge(F,x0+2.7,z,0,[0x946240,0x456865,0x7c4546][level%3])
+     both(side=>F.who('sit',x0+2.7,.44,z+side*1.03,side>0?2:0,{as:'smart',p:.38}))
+    }else put(F,'filing',x0+.45,z,1)
+   }
+  }else{const nx=Math.max(1,Math.floor(W/3)),nz=Math.max(1,Math.floor(D/2.6));for(let i=0;i<nx;i++)for(let k=0;k<nz;k++)if(roll(s,i*5+k,5))desk(F.sub(x0+(i+.5)*W/nx,.013,z0+(k+.5)*D/nz,k&1?2:0),s+i)}
   const n=Math.max(1,Math.round(W/6));for(let i=0;i<n;i++)strip(F,x0+(i+.5)*W/n,H-.18,(z0+z1)/2,2,.3)})
 })
-const desk=recipe('office desk',true,(f,s)=>{f.b(0,.7,0,1.6,.05,.8,0xc9b48f,wood);both(q=>f.b(q*.75,0,0,.05,.7,.7,steel,metal));f.b(0,.75,.18,.6,.4,.05,ink,metal);f.b(0,.8,.15,.54,.32,.01,[0x4f8fc0,0x6fae7a,0xdfe8ea][s%3],lit);f.b(0,.75,-.12,.44,.02,.15,ink,metal);f.b(0,.42,-.75,.5,.08,.5,[0x2f3a45,0x7b3a3a,0x2f5a6b][s%3],wood);f.b(0,0,-.75,.09,.42,.09,steel,metal);f.b(0,.5,-.98,.48,.55,.07,[0x2f3a45,0x7b3a3a,0x2f5a6b][s%3],wood)})
+// A coffee machine, cups, splashback and storage on the meeting floor.
+const teaPoint=recipe('tea point',true,(f,s)=>{
+ f.b(0,0,0,2.6,.87,.58,0x53706e,wood)
+ f.b(0,.87,0,2.68,.06,.65,chalk)
+ f.b(0,.93,.29,2.6,.85,.04,0xb6c7c8)
+ for(const x of [-.95,-.3,.3,.95])f.b(x,.74,-.31,.26,.04,.04,steel,metal)
+ f.b(-.68,.93,0,.56,.55,.42,ink,metal)
+ f.b(-.68,1.34,-.22,.34,.08,.03,0x7acbc1,lit)
+ f.b(-.68,.96,-.21,.41,.06,.14,steel,metal)
+ for(let i=0;i<4;i++)f.b(.24+i*.19,.93,-.12,.12,.14,.12,i===s%4?0xc17c53:chalk)
+ f.who('wait',-.68,0,-.86,0,{as:'smart',p:.32})
+})
+const desk=recipe('office desk',true,(f,s)=>{f.b(0,.7,0,1.6,.05,.8,0xc9b48f,wood);both(q=>f.b(q*.75,0,0,.05,.7,.7,steel,metal));f.b(0,.75,.18,.6,.4,.05,ink,metal);f.b(0,.8,.15,.54,.32,.01,[0x4f8fc0,0x6fae7a,0xdfe8ea][s%3],lit);f.b(0,.75,-.12,.44,.02,.15,ink,metal);f.b(0,.42,-.75,.5,.08,.5,[0x2f3a45,0x7b3a3a,0x2f5a6b][s%3],wood);f.b(0,0,-.75,.09,.42,.09,steel,metal);f.b(0,.5,-.98,.48,.55,.07,[0x2f3a45,0x7b3a3a,0x2f5a6b][s%3],wood)
+ // Personal items stay on the desktop, clear of the keyboard and chair.
+ f.b(.5,.75,-.15,.11,.13,.11,[chalk,0xb8513d,0x346273][s%3],wood)
+ f.b(-.54,.75,.05,.3,.045,.38,s%2?0x4f727e:0xa05838,wood)
+ f.b(-.54,.795,.05,.26,.016,.34,chalk,wood)
+ if(s%3===0){
+  f.b(.56,.75,.2,.27,.24,.05,0x553622,wood)
+  f.b(.56,.78,.17,.21,.18,.02,0x9bbabd,wood)
+ }
+})
 const plant=(R,w,d,seed)=>{for(let i=0;i<3;i++){const a=R.sub(i===2?w*.3:(i-1)*w*.24+w*.04,.2,(i%2?.5:-.5)*d*.52);a.b(0,0,0,Math.min(4,w*.18),1.7,Math.min(3,d*.18),0x9aa3a6,metal);a.b(0,1.7,0,1.4,.2,1.4,ink,metal)}}
 const crane=R=>{R.b(0,0,0,1.2,1.6,1.2,0x9aa3a6,metal);R.b(0,1.6,0,.3,1.2,.3,steel,metal);R.b(1.8,2.6,0,5,.24,.24,steel,metal)}
 const beacon=(R,h,s=.24)=>{for(let i=0;i<5;i++)R.b(0,i*h/5,0,s*(1.6-i*.26),h/5,s*(1.6-i*.26),0xc9ced0,metal);R.b(0,h,0,.4,.4,.4,0xff4a3a,lamp)}
