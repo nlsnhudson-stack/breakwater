@@ -56,7 +56,7 @@ static bool resumeTrip(Soul& s){
  int post=-1;V p=s.trip;
  if(s.tripKey){
   near(p,2,[&](int i){if(places[i].key==s.tripKey)post=i;});
-  if(post<0)return false;
+  if(post<0||!Routine::active(places[post],Routine::hour()))return false;
   for(int i=0;i<count;i++)if(&souls[i]!=&s&&souls[i].post==post)return false;
   p=places[post].p;
  }

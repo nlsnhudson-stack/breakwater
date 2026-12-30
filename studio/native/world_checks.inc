@@ -296,6 +296,136 @@ static void mapCrash(){
 // --people=N does one place, --people-shots takes pictures.
 static void mapPeople(){
  namespace C=Live::Crowd;namespace F_=Figures;mapStart();char name[60];
+ if(opt("--routines")){
+  namespace R=C::Routine;
+  clearWorld();visitStreet();consume();user.mode=0;C::survey();C::clearAll();
+  bool ok=R::size>0&&R::targets[0][1]>=0&&R::targets[0][0]>=0;
+  if(!ok){logline("MAP PEOPLE FAIL missing pilot roster");return;}
+  const int home=R::targets[0][0],office=R::targets[0][1];
+  auto& desk=C::places[office];auto& seat=C::places[home];
+  namespace Clock=Render::DayClock;
+  Clock::jump(0);
+  if(opt("--guards")){
+   int pairs=0,valid=0;
+   for(int i=0;i<C::placeN;i++){
+    auto& a=C::places[i];if(a.pose!=C::Guard||!a.address)continue;
+    for(int j=R::head[(a.address-1)>>16];j>=0;j=C::places[j].next){
+     auto& b=C::places[j];if(i>=j||b.pose!=C::Guard||ab(len(a.p-b.p)-7.88f)>.03f)continue;
+     ++pairs;V p,q;if(!C::fits(a,p)||!C::fits(b,q))continue;
+     if(++valid>1)continue;
+     if(opt("--people-shots")){
+      for(int k=R::head[(a.address-1)>>16];k>=0;k=C::places[k].next){
+       auto& work=C::places[k];if(!R::desk(work)||work.p.y-a.p.y>8||!R::active(work,10))continue;
+       const V dir=C::aim(work.dir*(6.2831853f/256)),side={dir.z,0,-dir.x};
+       user.eye=work.p-dir*1.75f+side*1.6f+V{0,1.15f,0};camera=look(user.eye,work.p+V{0,.55f,0});camera.tanHalfY=.57f;
+       for(int n=0;n<20;n++)tick();
+       BellQA::frame(camera,"shift-floor");C::clearAll();break;
+      }
+     }
+     auto mid=(p+q)*.5f;auto f=C::aim(a.dir*(6.2831853f/256));
+     user.eye=mid+f*3.2f+V{0,1.65f,0};camera=look(user.eye,mid+V{0,1,0});camera.tanHalfY=.85f;
+     for(int k=0;k<20;k++)tick();
+     int on=0;for(int k=0;k<C::count;k++)on+=C::souls[k].post==i||C::souls[k].post==j;
+     logline("SHIFT guards on duty %d",on);ok=ok&&on==2;
+     if(opt("--people-shots")){
+      BellQA::frame(camera,"gate-duty");
+      for(int preset=0;preset<3;preset++){
+       Clock::jump(preset);Camera sky=look(mid+V{0,75,-100},mid+V{0,35,0});
+       BellQA::frame(sky,preset==0?"shift-day":preset==1?"shift-dusk":"shift-night");
+      }
+      Clock::jump(0);
+     }
+    }
+   }
+   logline("SHIFT gates %d clear %d",pairs,valid);ok=ok&&pairs&&pairs==valid;C::clearAll();
+  }
+  for(int i=0;i<Clock::period;i++)Clock::step();
+  ok=ok&&Clock::hour()==10&&Render::daylight==1;
+  user.eye=desk.p+V{0,1.3f,-20};camera=look(user.eye,desk.p+V{0,15,0});
+  for(int i=0;i<18;i++)tick();
+  int workers=0,night=0,possible=0,live=0,dupes=0;float bottom=1e5f,top=-1e5f;
+  for(int i=R::head[(desk.address-1)>>16];i>=0;i=C::places[i].next){
+   auto& p=C::places[i];if(!R::desk(p))continue;
+   ++possible;workers+=R::active(p,10);night+=R::active(p,22);
+  }
+  for(int i=0;i<C::count;i++){
+   auto& s=C::souls[i];if(s.post<0||!R::desk(C::places[s.post]))continue;
+   for(int j=0;j<i;j++)dupes+=s.key==C::souls[j].key;
+   ++live;bottom=mn(bottom,s.p.y);top=mx(top,s.p.y);
+  }
+  logline("SHIFT desks %d day %d night %d live %d span %.1f duplicate %d",possible,workers,night,live,top-bottom,dupes);
+  ok=ok&&workers>night&&live>6&&top-bottom>9&&!dupes;
+  for(int j=0;j<R::size;j++){
+   const int pause=R::targets[j][2],work=R::targets[j][1];if(!R::shifts[j].where[2])continue;
+   if(pause<0||work<0){ok=false;continue;}
+   auto& start=C::places[work];
+   C::clearAll();user.eye=start.p+V{0,1,2};camera=look(user.eye,start.p);
+   auto& worker=*C::born(start.p,{1,0,0},start.key,start.wear);worker.resident=B(j+1);C::settle(worker,start,work);
+   for(int leg=0;leg<2;leg++){
+    Clock::set((R::shifts[j].lunch+leg)*Clock::perHour);R::daily();
+    int n=0;for(;n<1800&&worker.state==C::Going;n++){
+     ++simTick;C::looks=44;C::live(worker);C::Paths::run();
+    }
+    const int goal=leg?work:pause;
+    const bool reached=worker.state==C::AtPost&&worker.post==goal;
+    logline("SHIFT lunch %d leg %d reached %d state %d distance %.2f ticks %d",j,leg,int(reached),int(worker.state),len(worker.p-C::places[goal].p),n);
+    ok=ok&&reached;if(!reached)break;
+   }
+  }
+  if(opt("--commute")){
+   C::clearAll();Clock::jump(2);user.eye=desk.p+V{0,1,2};
+   auto& worker=*C::born(desk.p,{1,0,0},desk.key,desk.wear);
+   worker.resident=1;C::settle(worker,desk,office);
+   for(int n=0;n<18000;n++){
+    ++simTick;Live::Doors::step();user.eye=worker.p+V{0,1,2};C::looks=44;
+    if(n%24==0)R::daily();
+    C::live(worker);C::Paths::run();
+    if(worker.state==C::AtPost&&worker.post==home)break;
+    if(n%900==0){
+     if(worker.state==C::Gaze||worker.stuck){
+      V p=worker.p+V{0,1.04f,0};int rows=0;
+      query(p,{.6f,.66f,.6f},[&](int i){auto& b=boxes[i];V d=b.p-p,h=b.s*.5f;
+       if(rows>=5||ab(d.y)>h.y+.66f||ab(d.x)>h.x+.45f||ab(d.z)>h.z+.45f)return;
+       logline("SHIFT near %.2f %.2f %.2f half %.2f %.2f %.2f door %d",d.x,d.y,d.z,h.x,h.y,h.z,int(::Doors::owns(i)));++rows;
+      });
+     }
+     V corner=worker.goal;int held=C::Paths::held(worker);
+     if(held>=0&&worker.corner<C::Paths::route_[held].n)corner=C::Paths::route_[held].p[worker.corner];
+     logline("SHIFT commute %d state %d p %.2f %.2f %.2f left %.2f corner %.2f %.2f doors %d ask %d held %d stuck %d barred %d best %.1f nodes %d",n,int(worker.state),worker.p.x,worker.p.y,worker.p.z,len(worker.p-seat.p),corner.x,corner.z,Live::numEdits,int(worker.ask),held,int(worker.stuck),int(worker.barredFrom),C::Paths::job.best,C::Paths::nodeN);
+    }
+   }
+   ok=ok&&worker.state==C::AtPost&&worker.post==home;
+  }
+  C::clearAll();Clock::jump(2);user.eye=seat.p+V{0,1,2};camera=look(user.eye,seat.p);
+  C::manage();int who=-1;
+  for(int i=0;i<C::count;i++)if(C::souls[i].post==home)who=i;
+  if(who<0){logline("MAP PEOPLE FAIL empty pilot seat %.1f %.1f %.1f",seat.p.x,seat.p.y,seat.p.z);return;}
+  auto& s=C::souls[who];int wall=-1;float nearest=8.f;
+  query(seat.p,V{8,2,8},[&](int row){
+   const Box b=boxes[row];if(b.group/100!=70000+((seat.address-1)>>16)||removed[row]||::Doors::owns(row)||b.s.y<1.1f||mx(b.s.x,b.s.z)<.85f)return;
+   V hit=Phys::least(b.p+b.s*.5f,Phys::most(b.p-b.s*.5f,seat.p));float d=len(hit-seat.p);
+   if(d<nearest&&!C::obscured(seat.p+V{0,.72f,0},hit)){wall=row;nearest=d;}
+  });
+  if(wall<0){logline("MAP PEOPLE FAIL no living room wall");return;}
+  removed[wall]=1;edited(wall);R::changedRooms();const U first=s.alert;
+  for(int i=0;i<20;i++){++simTick;C::live(s);}
+  ok=ok&&seat.unsafe&&first&&s.state!=C::AtPost&&!R::active(seat,22)&&seat.key==desk.key;
+  logline("SHIFT wall %.2f unsafe %d alert %u state %d home %u work %u",nearest,int(seat.unsafe),first,int(s.state),seat.key,desk.key);
+  const V origin=s.p;
+  for(int i=0;i<360;i++){++simTick;C::looks=44;C::live(s);C::Paths::run();}
+  logline("SHIFT escape state %d moved %.2f post %d",int(s.state),len(origin-s.p),s.post);
+  ok=ok&&s.post!=home&&s.state!=C::AtPost;
+  namespace Transit=Live::Transit06;
+  Clock::set(Clock::period-1);R::missing[0]=true;Transit::remember();
+  H file=openf("shift-check.tmp",true);bool saved=valid(file)&&Transit::write(file);if(valid(file))closef(file);
+  Clock::step();ok=ok&&Clock::hour()==0&&Render::daylight==0;
+  seat.unsafe=false;R::missing[0]=false;memset(R::records,0,sizeof R::records);
+  file=openf("shift-check.tmp");saved=saved&&valid(file)&&Transit::read(file);if(valid(file))closef(file);
+  if(saved)Transit::restore();
+  logline("SHIFT save %d time %d injury %d displacement %d",int(saved),Clock::ticks,int(R::missing[0]),int(seat.unsafe));
+  ok=ok&&saved&&Clock::ticks==Clock::period-1&&R::missing[0]&&seat.unsafe;
+  removed[wall]=0;edited(wall);logline("MAP PEOPLE %s routines",ok?"PASS":"FAIL");return;
+ }
  struct Spot {const char* name;V p,to;bool bang;};
  static const Spot spots[]={
   {"harrowby",{-2244,1.7f,-2612},{-2270,1,-2640},true},{"station",{-957,1.7f,10},{-957,2,40},false},{"market",{2641,1.7f,-2580},{2650,1,-2612},true},

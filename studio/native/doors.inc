@@ -34,6 +34,7 @@ static int duration(const Door& d){return ab(d.swing)>1.5f?33:23;}
 inline bool veiled(int row){return nBusy&&row>=veilFirst&&row-veilFirst<veilN&&veil[row-veilFirst]&1;}
 // Close by, doors are drawn apart from the scenery, so moving one never
 // rebuilds the detail of a whole block of houses.
+inline bool closedLeaf(int row){return n&&row>=veilFirst&&row-veilFirst<veilN&&(veil[row-veilFirst]&4);}
 inline bool owns(int row){return n&&row>=veilFirst&&row-veilFirst<veilN&&veil[row-veilFirst]&2;}
 static int row(const Door& d,int k,bool shut){const Pair& p=pairs[d.first+k];return shut?p.shut:p.open;}
 static void adopt(int doors,int leaves,int first,int rows){
@@ -69,7 +70,7 @@ static void load(H f,int first,int rows){
 }
 static void reset(){
  if(!n)return;
- nBusy=0;moveN+=MOVES+1;for(int i=0;i<nPairs;i++)veil[pairs[i].shut-veilFirst]=veil[pairs[i].open-veilFirst]=2;
+ nBusy=0;moveN+=MOVES+1;for(int i=0;i<nPairs;i++){veil[pairs[i].shut-veilFirst]=6;veil[pairs[i].open-veilFirst]=2;}
  for(int i=0;i<n;i++){
   Door& d=all[i];d.now=d.shut;d.began=-10000;
   for(int k=0;k<d.count;k++)removed[row(d,k,!d.now)]=1;
@@ -86,7 +87,7 @@ static bool broken(const Door& d){
 }
 static void settle(int slot){
  const Door& d=all[busy[slot]];
- for(int k=0;k<d.count;k++)veil[row(d,k,d.now)-veilFirst]&=2;
+ for(int k=0;k<d.count;k++)veil[row(d,k,d.now)-veilFirst]&=6;
  busy[slot]=busy[--nBusy];
 }
 template<class F>static void draw(int tick,F detailed){

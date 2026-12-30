@@ -135,7 +135,7 @@ void act(int id){
  case SAVE:save();open(NONE);break;
  case LOAD:replayStart(true,true);open(NONE);break;
  case REPLAY:replayStart(false,false);open(NONE);break;
- case DAY:case SUNSET:case NIGHT:Render::daylight=id==DAY?1.f:id==SUNSET?.32f:0.f;break;
+ case DAY:case SUNSET:case NIGHT:if(mapMode)Render::DayClock::jump(id==DAY?0:id==SUNSET?1:2);else Render::daylight=id==DAY?1.f:id==SUNSET?.32f:0.f;break;
  case FULL:toggleFull();break;
  case WEATHER:Render::weather=(Render::weather+1)%4;break;
  case SENSE:sensitivity=sensitivity>=2?.5f:sensitivity+.25f;break;
@@ -383,7 +383,9 @@ void panel(){
   text(x+18,y+144,"Fun Car Mode",24,paper);
   text(x+18,y+171,"Your car crumples like any other but keeps going: drive it through walls.",19,pale,BODY,0,w-152);
   state(x+w-18,y+151,funCarMode);
-  text(x,y+228,"TIME & WEATHER",18,peach,MONO);
+  char heading[40]="TIME & WEATHER";
+  if(mapMode)sprintf(heading,"TIME & WEATHER   %02d:%02d",Render::DayClock::hour(),Render::DayClock::ticks/150%60);
+  text(x,y+228,heading,18,peach,MONO);
   int third=(column-16)/3;
   for(int i=0;i<3;i++)button(DAY+i,x+i*(third+8),y+244,third,46,times[i],timeId()==i,false,18);
   const char* sky[]={"Bright spells","Low cloud","River drizzle","After rain"};

@@ -6,6 +6,19 @@ namespace Live::Swim {static void waterUniforms(V);static float depthForView(int
 namespace Render {
 int viewLeft;
 float daylight=1.f;
+namespace DayClock {
+ constexpr int perHour=9000,period=24*perHour;
+ int ticks=10*perHour;
+ int hour(){return ticks/perHour;}
+ void set(int t){
+  ticks=t%period;
+  const float h=float(ticks)/perHour;
+  const float f=clamp(mn(h-5.f,20.f-h)/3.f,0.f,1.f);
+  daylight=f*f*(3.f-2.f*f);
+ }
+ void jump(int id){set(id==0?10*perHour:id==1?18*perHour+5400:22*perHour);}
+ void step(){set(ticks+1);}
+}
 float rain=0.f;
 int weather;
 void (*coachHook)(bool)=nullptr;

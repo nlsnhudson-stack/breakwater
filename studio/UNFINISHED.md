@@ -1,5 +1,11 @@
 # Work in progress
 
+## People pilot follow-up, Codex, 29 December 2026
+
+The clock, shifts, room response and staffed tower pilot are checked in source. See NPC-PLAN.md for the separate map pack and the commute check. In native/routines.inc, room_life.inc, paths.inc, crowd.inc and transit06.inc the four pilot residents have stable assignments, with injury and unsafe-place flags saved. The test follows one worker home in isolation and all four to lunch and back. It does not prove every combination of seats or a full commute in live traffic. Saved residents resume by schedule rather than from the exact point of an interrupted journey. The next route check is the morning trip with pedestrians and vehicles active. Check that traffic cannot block the pavement or an entrance before adding further households.
+
+Conversations use existing poses. The proposed two-person hand contacts in NPC-PLAN.md would need a choice about extending move-panel.mjs and moves.mjs. No paired editor is in this build. Tower staffing still uses the shared crowd limit. Test both split-screen views and a close fly-by before claiming every visible storey has seamless coverage.
+
 ## F033 and F037, Codex, 29 December 2026
 
 The standard tower now reaches a three-run median of 81.2 FPS with a 55 FPS low. The earlier release hold for the experimental rubble rules is superseded. The aircraft and shadow optimisations are retained. In native/sections.inc, heap.inc, heap_pieces.inc, street_bearings.inc and physics_contact.inc only major structural collapses use the older bulk pile rules. Small damage stays physical. F042 through F045 produced zero heap volume.

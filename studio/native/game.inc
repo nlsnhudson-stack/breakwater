@@ -74,11 +74,12 @@ void face(V from,V to,bool feet=false){
 bool groundUser(V,int);
 void chooseGround06(int);
 void visitStreet(int);
-bool overlap(V p,V h){
+static bool occupied(V p,V h,bool planThroughDoors){
  bool found=false;
- query(p,h,[&](int i){if(Terrain::ignore(i))return;const auto& b=boxes[i];if(ab(b.p.y-p.y)+.001f<b.s.y*.5f+h.y&&ab(b.p.x-p.x)+.001f<b.s.x*.5f+h.x&&ab(b.p.z-p.z)+.001f<b.s.z*.5f+h.z)found=true;});
+ query(p,h,[&](int i){if(Terrain::ignore(i)||(planThroughDoors&&::Doors::closedLeaf(i)))return;const auto& b=boxes[i];if(ab(b.p.y-p.y)+.001f<b.s.y*.5f+h.y&&ab(b.p.x-p.x)+.001f<b.s.x*.5f+h.x&&ab(b.p.z-p.z)+.001f<b.s.z*.5f+h.z)found=true;});
  return found||Terrain::overlap(p,h)||Phys::overlap(p,h)||Flight::wreckOverlap(p,h)||Sleigh::overlap(p,h);
 }
+bool overlap(V p,V h){return occupied(p,h,false);}
 // What stops a vehicle: everything but leaves, which it brushes aside.
 static bool barred(V p,V h){
  bool found=false;
@@ -460,7 +461,7 @@ void tick(){
  #ifdef TEST_NATIVE06
  Monitor06::frame.traffic+=1000*(now()-afterPhysics);
  #endif
- ++simTick;if(mapMode&&live){Rail::rideTick();ShipPeople::step();Lifts::step();}lap(4);if(mapMode)Crowd::step();lap(5);if(live){Safety::step();Between::after();}Tape::after(live);
+ ++simTick;if(mapMode)Render::DayClock::step();if(mapMode&&live){Rail::rideTick();ShipPeople::step();Lifts::step();}lap(4);if(mapMode)Crowd::step();lap(5);if(live){Safety::step();Between::after();}Tape::after(live);
 }
 struct Pad{U serial;unsigned short buttons;B lt,rt;short lx,ly,rx,ry;};
 #include "sony06.inc"

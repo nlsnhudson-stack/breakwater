@@ -1,6 +1,22 @@
 # People who notice what happens
 
-Design proposal for F061–F064. No runtime changes. Start with one furnished house and one existing office tower. Judge them from the sofa, pavement, opposite windows and a passing aircraft.
+Design goals for F061–F065. The sections below include work beyond the current pilot.
+
+### Testing the pilot
+
+One day takes an hour of unpaused play at normal speed. Daylight, sunset and night are shortcuts on the same clock. See Settings for the time. Two guards stand beside the fixed glass panels at each bank of tower gates. Smart desk occupancy varies by hour. Nearby people still share the existing crowd limits.
+
+In Studio open **Shifts**. Pick a resident, assign a home seat and an office desk, choose hours and optionally a lunch spot on the same floor. The preview counts assignments. Live numbers can be lower due to blocked chairs, danger, distance and crowd limits. Check the walking route separately. The four example residents use the City offices and three townhouses. Their shifts and the peak percentage live in library/routines.json. Rebuild the map and game together to apply edits. Verify assigned seats when changing the map.
+
+Build a separate pack and check the pilot from the studio folder.
+
+    node --max-old-space-size=8192 packjob.mjs "maps/British map.bwmap" native/work/shift.bwworld
+    node tools/engine.mjs build
+    node tools/engine.mjs check "people --routines --guards --people-shots --commute" --work-map
+    node tools/engine.mjs log people "SHIFT|FAIL"
+
+### Original brief
+ Start with one furnished house and one existing office tower. Judge them from the sofa, pavement, opposite windows and a passing aircraft.
 
 ## Art direction and everyday life
 
