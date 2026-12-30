@@ -111,8 +111,29 @@ static void lay(Craft& c){ // the last of it: onto its skids or its side, whiche
  const V tip=c.soft?V{}:V{.30f*(C::rnd(c.seed+21)-.5f),0,.30f*(C::rnd(c.seed+22)-.5f)};const V want=norm(V{tip.x,side?s:1.f,tip.z});const V axis=cross(up,want);rotate(c.b,axis*(side||c.b.y.y>0?4.5f:4.5f),1/60.f);
  const float stand=side?(c.soft?1.f:.86f):c.soft?1.31f:.94f;if(g>-900){const float y=g+stand;if(c.p.y>y+.02f){c.v.y-=11.f/60;c.p.y=mx(y,c.p.y+c.v.y/60);}else{c.v.y=0;c.p.y+=(y-c.p.y)*.18f;}}
  else{ // hung on the edge of something: over it goes
-  if(simTick-c.since>300&&simTick%60==0)c.since=simTick-200;c.v.y=mx(-14,c.v.y-9.81f/60);const V under=c.p+V{0,c.v.y/60,0};if(!overlap(under,{.7f,.5f,.7f}))c.p=under;else{c.v.y=0;if(c.hung++<240)c.v+=c.site*(9.f/60);}rotate(c.b,c.b.x*((c.seed&1)?.5f:-.5f),1/60.f);
-  const V to=c.p+V{c.v.x,0,c.v.z}/60;if(!overlap(to,{.6f,.4f,.6f}))c.p=to;else if(c.hung<240)c.site=norm(V{-c.site.z,0,c.site.x});if(c.hung<240)return;}
+  // A corner of the broad hull can catch a parapet while the centre
+  // hangs over open air. Roll off towards the nearest clear side.
+  if(c.hung>=60){
+   if(c.hung%20==0){
+    bool found=false;c.site={};
+    for(int j=1;j<=16&&!found;j++)for(int i=0;i<12;i++){
+     const V dir={cosf(i*.5235988f),0,sinf(i*.5235988f)};
+     V q=c.p+dir*(.25f*j);
+     if(overlap(q-V{0,.2f,0},{.7f,.55f,.7f}))continue;
+     c.site=dir;found=true;break;
+    }
+   }
+   const V q=c.p+c.site*(1.5f/60);
+   // An already embedded centre must be allowed to back out of contact.
+   if(overlap(c.p,{.18f,.18f,.18f})||!overlap(q,{.18f,.18f,.18f}))c.p=q;
+   if(c.hung%300==60)logline("NEWS edge %d at %.2f %.2f %.2f exit %.2f %.2f",c.hung,c.p.x,c.p.y,c.p.z,c.site.x,c.site.z);
+   c.v.x=c.v.z=0;c.v.y=mx(-14,c.v.y-9.81f/60);
+   const V below=c.p+V{0,c.v.y/60,0};
+   if(!overlap(below,{.18f,.18f,.18f}))c.p=below;else c.v.y=0;
+   ++c.hung;c.since=simTick;rotate(c.b,c.b.x*((c.seed&1)?.5f:-.5f),1/60.f);return;
+  }
+  if(simTick-c.since>300&&simTick%60==0)c.since=simTick-200;c.v.y=mx(-14,c.v.y-9.81f/60);const V under=c.p+V{0,c.v.y/60,0};if(!overlap(under,{.7f,.5f,.7f}))c.p=under;else{c.v.y=0;++c.hung;c.v+=c.site*(9.f/60);}rotate(c.b,c.b.x*((c.seed&1)?.5f:-.5f),1/60.f);
+  const V to=c.p+V{c.v.x,0,c.v.z}/60;if(!overlap(to,{.6f,.4f,.6f}))c.p=to;else c.site=norm(V{-c.site.z,0,c.site.x});return;}
  c.v.x*=.90f;c.v.z*=.90f;const V to=c.p+V{c.v.x,0,c.v.z}/60;if(!overlap(to+V{0,.4f,0},{1.f,.3f,1.f}))c.p=to;
  if(simTick-c.since>100&&len(axis)<.03f&&ab(c.v.y)<.05f||simTick-c.since>420){c.v=c.w={};change(c,Down);}
 }

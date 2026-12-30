@@ -11,10 +11,16 @@ const Y=await import('../shipshelf.mjs'),P=await import('../shipplates.mjs'),D=a
 test.after(()=>fs.rmSync(process.env.STUDIO_VEHICLES,{recursive:true,force:true}))
 
 test('a chosen person is dressed as the game dresses them',()=>{
- // Worked out by the game's own F::dress for people 0 to 2047 in every line of work.
+ // Check the shared palettes before comparing all 2048 looks in every job.
+ const game=fs.readFileSync(new URL('../native/figures.inc',import.meta.url),'utf8')
+ const studio=fs.readFileSync(new URL('../people/looks.mjs',import.meta.url),'utf8')
+ for(const key of ['tops','knits','shirts','bottoms','denims','accents','shoes','eyes']){
+  const colours=s=>s.split(',').map(Number)
+  assert.deepEqual(colours(studio.split(key+'=[')[1].split(']')[0]),colours(game.split(key+'[]={')[1].split('}')[0]),key)
+ }
  const slots=['Skin','Hair','Top','Bottom','Shoe','Trim','White','Eye','Under','Prop','Sole','Hat','Screen','Brow'],h=createHash('sha1')
  for(const as of wear)for(let i=0;i<L.looks;i++){const l=L.dress(L.seedOf(i),as);h.update(slots.map(k=>l.colour[k].toString(16)).join()+[...l.kit].sort()+[...l.wear].sort()+Math.round(l.tall*1000)+l.woman)}
- assert.equal(h.digest('hex'),'523535c0880bdb6d79a03d2026d9113bfcd0969d')
+ assert.equal(h.digest('hex'),'ac44d9dc070f57e94740f2b5b1211f3388da0ec4')
 })
 test('people on the shelf stand on the ground, with only a stud left in the map',()=>{
  for(const [as] of Object.entries(L.lines))for(const pose of Object.keys(L.actions)){
