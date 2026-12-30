@@ -155,3 +155,19 @@ dialog.workbench{width:min(1260px,96vw);max-width:96vw;height:90vh;max-height:94
 .workbench .fields input{width:100%;min-width:0;height:32px}
 .workbench .fields select{width:46%}
 .workbench small,.workbench [role=status]{color:#9fb6be}
+dialog.shifts{width:min(1100px,96vw);max-width:96vw}
+.schedule{display:grid;grid-template-rows:auto auto;grid-template-columns:180px minmax(280px,1.12fr) minmax(240px,1fr);gap:20px;padding:12px;color:#e6ebef}
+.schedule h3{font-size:15px;margin:0 0 16px}
+.schedule>div{min-width:0}
+.schedule label{display:block;color:#b7c3cb;margin:0 0 11px;font-size:12px}
+.schedule input,.schedule select{display:block;box-sizing:border-box;width:100%;min-width:0;margin-top:5px;padding:6px;accent-color:#82edd0}
+.schedule .hours{display:grid;grid-template-columns:repeat(3,1fr);gap:9px}
+.schedule .roster button{display:block;width:100%;margin-bottom:7px;text-align:left;padding:10px}
+.schedule .selected{background:#194c43;color:#b4f8e5;border-color:#62cdb1}
+.schedule .floors{background:#141a20;padding:16px;border-radius:10px}
+.schedule #levels,.schedule #residents{max-height:330px;overflow:auto}
+.schedule #levels div{display:grid;grid-template-columns:50px 1fr 62px;align-items:center;height:21px;font-size:12px;font-variant-numeric:tabular-nums}
+.schedule meter{width:95%}.schedule meter::-webkit-meter-optimum-value{background:#54c6ac}
+.schedule output{float:right;color:#8cead4}
+.schedule footer{grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;gap:14px}
+.schedule small,.schedule footer span{color:#b4c2cb}

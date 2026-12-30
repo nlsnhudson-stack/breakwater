@@ -9,6 +9,7 @@
 //   node tools/engine.mjs pictures out.png 3 name name ...   the pictures of the last check side by side
 //   node tools/engine.mjs speed               a plane into a tower, frames a second (--street for the shops)
 //   node tools/engine.mjs list                every check there is
+import {placeRoutines} from '../routines.mjs'
 import {placeWeapons} from '../weapons.mjs'
 import fs from 'node:fs'
 import path from 'node:path'
@@ -48,7 +49,9 @@ function data(){
  for(const f of fs.readdirSync(game))if(/^map-|^new-planes|^breakwater\.game$/.test(f))put(path.join(game,f),path.join(run,f))
  // Where the blast check looks from.
  fs.writeFileSync(path.join(run,'blast.views'),'bang -252 1.8 59 -225 4 61 .6 -232 .6 62 9')
- const map=path.join(game,'map.bwworld'),mine=path.join(run,'map.bwworld');if(!fs.existsSync(mine)||fs.statSync(mine).ino!==fs.statSync(map).ino){fs.rmSync(mine,{force:true});try{fs.linkSync(map,mine)}catch{fs.copyFileSync(map,mine)}}
+ const source=flag['work-map']?path.join(work,'shift.bwworld'):path.join(game,'map.bwworld')
+ placeRoutines(run,path.join(studio,"library/routines.json"),source)
+ const map=source,mine=path.join(run,'map.bwworld');if(!fs.existsSync(mine)||fs.statSync(mine).ino!==fs.statSync(map).ino){fs.rmSync(mine,{force:true});try{fs.linkSync(map,mine)}catch{fs.copyFileSync(map,mine)}}
 }
 const playing=()=>/Breakwater\.exe/i.test(sh('tasklist',['/fi','imagename eq Breakwater.exe']).stdout)
 // One run at a time, whoever asks: two at once would spoil each other's times and pictures.
@@ -65,7 +68,7 @@ function once(name,options,w,h){
  const log=path.join(run,'profile.log');fs.rmSync(log,{force:true,maxRetries:20,retryDelay:250});const t=Date.now()
  const r=sh('powershell.exe',['-NoProfile','-ExecutionPolicy','Bypass','-File',path.join(native,'Test-Native.ps1'),'-Name','Check','-Label','check','-Dir',run,'-Options',options,'-Width',String(w),'-Height',String(h)],{timeout:1000*(+flag.limit||300)})
  const text=fs.existsSync(log)?fs.readFileSync(log,'utf8'):'';fs.writeFileSync(path.join(logs,name.replace(/\W.*/,'')+'.log'),text);const lines=text.split(/\r?\n/),bad=lines.filter(l=>/\bFAIL\b|^ERROR/.test(l))
- if(/\b126\b/.test(r.stdout+r.stderr))bad.push('Ended by the runner: under 2 GB of memory or disk was free, or it took seven minutes. Not a fault in the game: run it again with nothing else going on')
+ if(/^Exit 126\s*$/im.test(r.stdout+r.stderr))bad.push('Ended by the runner: under 2 GB of memory or disk was free, or it took seven minutes. Not a fault in the game: run it again with nothing else going on')
  return {ok:r.status===0&&/EXIT complete/.test(text)&&!bad.length,bad,lines,seconds:Math.round((Date.now()-t)/1000)}
 }
 const option=n=>n.startsWith('--')?n:n==='controller'?'--controller-map':'--map-'+n

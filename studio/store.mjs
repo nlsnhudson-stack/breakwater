@@ -1,3 +1,4 @@
+import {placeRoutines} from './routines.mjs'
 import {shipPacket} from './ship.mjs'
 import {renderCopy} from './surface-pack.mjs'
 import {excavate,tourData} from './ground.mjs'
@@ -224,7 +225,7 @@ async function packed(m){
  // The people of the town are drawn from code too, and only again when that changes.
  await peopleFile();placeMoves('native/run');placeWeapons('native/run')
  const from='native/run/studio-map.json',to='native/run/map.bwworld';fs.writeFileSync(from,JSON.stringify(m))
- try{const {stdout}=await promisify(execFile)(process.execPath,['packjob.mjs',from,to],{env:{...process.env,ELECTRON_RUN_AS_NODE:'1'},maxBuffer:1e8,windowsHide:true});return JSON.parse(stdout.slice(stdout.lastIndexOf('REPORT ')+7))}
+ try{const {stdout}=await promisify(execFile)(process.execPath,['packjob.mjs',from,to],{env:{...process.env,ELECTRON_RUN_AS_NODE:'1'},maxBuffer:1e8,windowsHide:true});placeRoutines('native/run');return JSON.parse(stdout.slice(stdout.lastIndexOf('REPORT ')+7))}
  catch(e){throw Error(/^\s*(?:Error: )(.+)$/m.exec(e.stderr??'')?.[1]??e.message)}finally{fs.rmSync(from,{force:true})}
 }
 export async function playMap(m,vehicle){

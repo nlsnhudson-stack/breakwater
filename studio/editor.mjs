@@ -386,6 +386,10 @@ click('sounds',async()=>{
  const {soundPanel}=await import('./sound-panel.mjs')
  soundPanel(modal('Sound review'),initial.smoke)
 })
+click('routines',async()=>{
+ const root=modal('People · Homes and shifts')
+ try{await (await import('./routine-panel.mjs')).showRoutines(root,api)}catch(e){root.textContent=e.message}
+})
 click('faces',async()=>{
  const root=modal('NPC faces')
  try{await facePanel(root,{api})}catch(e){root.textContent=e.message}
@@ -675,6 +679,16 @@ else if(initial.smoke&&initial.soundsOnly){
  const {checkSounds}=await import('./tests/sound-panel.mjs')
  await checkSounds({capture,sleep})
  await api('complete',{sounds:true,results})
+}
+else if(initial.smoke&&initial.shiftsOnly){
+ await (await import('./routine-panel.mjs')).showRoutines(modal('People · Homes and shifts'),api)
+ if(!$('levels').children.length)throw Error('No office floors')
+ const before=$('summary').textContent;await sleep(400);await capture('Shifts-Day')
+ $('hour').value=22;$('hour').oninput()
+ if(before===$('summary').textContent)throw Error('Time did not change the roster')
+ $('addShift').click();$('removeShift').click();await $('saveShifts').onclick()
+ if(!$('shiftStatus').textContent.startsWith('Saved'))throw Error($('shiftStatus').textContent)
+ await api('complete',{shifts:true,results})
 }
 else if(initial.smoke&&initial.facesOnly){
  const {checkFacePanel}=await import('./tests/face-panel.mjs')

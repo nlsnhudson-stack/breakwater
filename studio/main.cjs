@@ -48,11 +48,35 @@ else app.whenReady().then(async()=>{
  case 'masters':return loadMasters()
  case 'save-master':return saveMaster(arg.master,arg.fresh)
  case 'used-by':return usedBy(arg)
- case 'init':return {made:madeList(),trains:changedTrains(),ships:shipShelf(),masters:loadMasters(),livecheck,plots,catalog,fleet,suites,hidden,smoke:process.argv.includes('--smoke'),mapsOnly:process.argv.includes('--maps-only'),shelvesOnly:process.argv.includes('--shelves-only'),weaponsOnly:process.argv.includes('--weapons-only'),movesOnly:process.argv.includes('--moves-only'),soundsOnly:process.argv.includes('--sounds-only'),facesOnly:process.argv.includes('--faces-only'),integration:process.argv.includes('--integration'),doc:docPath?openProject('projects/'+slug(docPath)+'.bwproject'):loadBell(livecheck?63001:63148)}
+ case 'init':return {made:madeList(),trains:changedTrains(),ships:shipShelf(),masters:loadMasters(),livecheck,plots,catalog,fleet,suites,hidden,smoke:process.argv.includes('--smoke'),mapsOnly:process.argv.includes('--maps-only'),shelvesOnly:process.argv.includes('--shelves-only'),weaponsOnly:process.argv.includes('--weapons-only'),movesOnly:process.argv.includes('--moves-only'),soundsOnly:process.argv.includes('--sounds-only'),shiftsOnly:process.argv.includes('--shifts-only'),facesOnly:process.argv.includes('--faces-only'),integration:process.argv.includes('--integration'),doc:docPath?openProject('projects/'+slug(docPath)+'.bwproject'):loadBell(livecheck?63001:63148)}
  case 'load':return arg.type==='bell'?loadBell(arg.id):arg.type==='train'?openTrain(arg.id):arg.type==='ship'?openShip(arg.id):arg.type==='fleet'?(typeof arg.id==='string'?openMade(arg.id):openFleet(arg.id)):openProject('projects/'+slug(arg.id)+'.bwproject')
  case 'build':return buildOn(arg.plot,arg.spec,undefined,arg.link)
  case 'list':return fs.readdirSync('projects').filter(f=>f.endsWith('.bwproject')).map(f=>f.slice(0,-10))
  case 'save':return save(arg)
+ case 'schedule-load':case 'schedule-save':{
+  const {roster,encode,anchors,matches}=await import('./routines.mjs')
+  const map=roster('game/map.bwworld'),source='library/routines.json'
+  if(method==='schedule-save'){
+   const plan={rows:map.rows,count:map.count,people:arg.people,peak:arg.peak}
+   const bytes=encode(plan,map)
+   plan.anchors=anchors(plan,map)
+   const file=hidden?'cache/check/routines.json':source
+   fs.writeFileSync(file+'.partial',JSON.stringify(plan,null,2)+'\n');fs.renameSync(file+'.partial',file)
+   if(hidden)fs.writeFileSync('cache/check/routines.bin',bytes)
+   return true
+  }
+  const plan=JSON.parse(fs.readFileSync(source))
+  const names=loadMap('British map').buildings
+  const list=[]
+  for(const b of map.buildings.values()){
+   const home=b.cooks&&!b.desks&&/house|terrace|home|flat|bungalow|cottage|semi|apartment/i.test(names[b.owner-70000]?.master)&&b.posts.some(p=>p.pose==='sit'||p.pose==='lounge')
+   if(!home&&!b.desks)continue
+   const {owner,x,z,doors,desks}=b
+   list.push({owner,x,z,doors,desks,name:names[owner-70000]?.master??'Building',posts:desks?b.posts:b.posts.filter(p=>p.pose==='sit'||p.pose==='lounge')})
+  }
+  if(!matches(plan,map))throw Error('A scheduled place changed. Check the packed British map before editing shifts.')
+  return {list,plan}
+ }
  case 'people-file':return peopleFile()
  case 'publish-face':{
   const {publishFace}=await import('./face-bank.mjs')
