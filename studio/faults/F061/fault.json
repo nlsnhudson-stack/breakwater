@@ -1,9 +1,18 @@
 {
  "id": "F061",
  "number": 61,
- "state": "open",
+ "state": "solved",
  "seen": "2026-12-29",
  "words": [
   "Residents stay seated in the living room when their wall is destroyed."
+ ],
+ "solved": [
+  {
+   "on": "2026-12-30",
+   "by": "Codex",
+   "cause": "Indoor posts could be reused after the surrounding wall was destroyed.",
+   "fix": "native/room_life.inc, crowd.inc and crowd_choices.inc check nearby lost structure, partitions and support, interrupt sitting and suppress unsafe posts. Door swings are excluded.",
+   "check": "Native people --routines removed a wall 2.31 m from the occupied pilot seat. The resident left it, moved about five metres and the seat stayed unsafe. Native walk and people passed."
+  }
  ]
 }

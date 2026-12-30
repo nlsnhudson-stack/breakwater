@@ -4,7 +4,7 @@ Written by `node tools/faults.mjs`, run in `studio`. Do not edit it by hand.
 
 **Solved faults are finished.** Do not look into, rework or "improve" one unless the player reports it again. Read how a like one was solved before starting on a new one.
 
-## Open: 15
+## Open: 13
 
 - **F029** Firefighter holds the casualty by the legs with their head hanging below the arms. *(Codex is on it since 2026-12-28)*
   - Check cradle and the arm targets in native/rescue.inc against the fallen pose in native/crowd.inc. The body and the hands are positioned separately.
@@ -51,10 +51,14 @@ Written by `node tools/faults.mjs`, run in `studio`. Do not edit it by hand.
 - **F056** SOME CARS LOOK WONKEY BUT ITS ESPECIAL NOTISABLE WHEN CLIMBING PILES OF RUBLE ALSO SEEMS TO CLIP THE LOW PILES OF RUBLLE BUT CORECTLY CLIMES THE TALL PILES *(Codex is on it since 2026-12-29)*
   - native/street_suspension.inc now samples low banks, street_ride.inc checks belly clearance, game.inc limits forward travel into a steep lip and coach.inc rotates the body without shearing it. Ride and cars passed. Fixed tower climbed 8.50 m, max step 0.12 m, worst centre depth 0.15 m down from 0.64. Saved pose still looks steep. Check tyre contact in a fresh drive.
   - Final run with original tower timing and the new car physics drove 38.09 m, climbed 7.44 m, maximum step 0.12 m and centre depth 0.00 m. Check wheel contact visually on the low edge.
-- **F061** Residents stay seated in the living room when their wall is destroyed.
-- **F063** Tower office floors look too empty during working hours.
 
-## Solved: 49
+## Solved: 52
+
+### F065 Tower interiors look bare compared with houses. Bring the office floors up to the same level of detail.
+- Cause: Large meeting zones were mostly vacant, workstations lacked personal items and security lanes were unstaffed.
+- Fix: towers.mjs adds coffee points, lounge and storage in larger meeting zones plus varied desktop items. lobbies.mjs places two uniformed guards outside each bank of gates.
+- Checked with: Studio tower climbs and gate geometry passed. Native guards test found both posts clear in all 19 lobbies. Viewed guards at gates and workers at desks on the repacked map.
+- 2026-12-30, Codex
 
 ### F064 People fly like rigid planks after explosions and vehicle strikes instead of tumbling naturally.
 - Cause: Street falls held a rigid fallback pose at the full-body limit. Airborne targets cycled independently of impact, and the car test skipped later pedestrians.
@@ -62,11 +66,23 @@ Written by `node tools/faults.mjs`, run in `studio`. Do not edit it by hand.
 - Checked with: Inspected car and blast frames. Dolls, cars, traffic, riders, wounds, arms, blast and fixed tower passed. Full ragdoll tower gap 0.008 m. Overflow checked numerically.
 - 2026-12-29, Codex, commit 526dff7
 
+### F063 Tower office floors look too empty during working hours.
+- Cause: Tower workstations lacked posts and indoor range filtered out other floors.
+- Fix: posts.mjs and native/crowd.inc expose smart desks over multiple floors within existing limits. routines.mjs and native/routines.inc set hourly occupancy with Studio shifts.
+- Checked with: Packed British map. Native pilot counted 346 of 519 desks at 10 and 17 at 22. Nearby live workers spanned 26 m without duplicate keys. Inspected occupied glass office and passed people and ride.
+- 2026-12-30, Codex
+
 ### F062 Scared people flail their arms and lack believable expressions and varied reactions.
 - Cause: Blink blending clamped wide eyes shut to neutral. The flinch had only three keys and seated panic repeated raised-arm loops.
 - Fix: face-rig.mjs and native/face_rig.inc reshape six faces. native/crowd.inc and gestures.inc layer gaze, blink, breath and recoil. Studio Flinch, Duck and shield, Panic run and Brace for fall keys updated.
 - Checked with: Inspected in-game neutral, fear, hurt and happy portraits and impact frames. Studio faces and moves smoke, ten targeted tests, native people, moves, riders and walk passed.
 - 2026-12-29, Codex, commit 526dff7
+
+### F061 Residents stay seated in the living room when their wall is destroyed.
+- Cause: Indoor posts could be reused after the surrounding wall was destroyed.
+- Fix: native/room_life.inc, crowd.inc and crowd_choices.inc check nearby lost structure, partitions and support, interrupt sitting and suppress unsafe posts. Door swings are excluded.
+- Checked with: Native people --routines removed a wall 2.31 m from the occupied pilot seat. The resident left it, moved about five metres and the seat stayed unsafe. Native walk and people passed.
+- 2026-12-30, Codex
 
 ### F060 Fullscreen seems to crash the game
 - Cause: Changing between popup and framed styles removed WS_VISIBLE, leaving a running window missing from the taskbar.

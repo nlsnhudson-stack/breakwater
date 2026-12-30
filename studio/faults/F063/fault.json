@@ -1,9 +1,18 @@
 {
  "id": "F063",
  "number": 63,
- "state": "open",
+ "state": "solved",
  "seen": "2026-12-29",
  "words": [
   "Tower office floors look too empty during working hours."
+ ],
+ "solved": [
+  {
+   "on": "2026-12-30",
+   "by": "Codex",
+   "cause": "Tower workstations lacked posts and indoor range filtered out other floors.",
+   "fix": "posts.mjs and native/crowd.inc expose smart desks over multiple floors within existing limits. routines.mjs and native/routines.inc set hourly occupancy with Studio shifts.",
+   "check": "Packed British map. Native pilot counted 346 of 519 desks at 10 and 17 at 22. Nearby live workers spanned 26 m without duplicate keys. Inspected occupied glass office and passed people and ride."
+  }
  ]
 }

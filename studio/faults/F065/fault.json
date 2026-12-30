@@ -1,0 +1,18 @@
+{
+ "id": "F065",
+ "number": 65,
+ "state": "solved",
+ "seen": "2026-12-29",
+ "words": [
+  "Tower interiors look bare compared with houses. Bring the office floors up to the same level of detail."
+ ],
+ "solved": [
+  {
+   "on": "2026-12-30",
+   "by": "Codex",
+   "cause": "Large meeting zones were mostly vacant, workstations lacked personal items and security lanes were unstaffed.",
+   "fix": "towers.mjs adds coffee points, lounge and storage in larger meeting zones plus varied desktop items. lobbies.mjs places two uniformed guards outside each bank of gates.",
+   "check": "Studio tower climbs and gate geometry passed. Native guards test found both posts clear in all 19 lobbies. Viewed guards at gates and workers at desks on the repacked map."
+  }
+ ]
+}
