@@ -1,6 +1,6 @@
 # Breakwater project directory
 
-Run from `studio`. Start with one topic, then open the indicated lines. All lookups are read-only.
+Run from `studio`. Begin with `node tools/project.mjs start aircraft --by Codex`, substituting the topic and agent. Claude uses `--by Claude`. Only start imports new reports and remembers a revision. Add `--preview` for a read-only view.
 
 - [Building collapse and rubble](docs/destruction.md) — `destruction`
 - [Cars, steering and road traffic](docs/vehicles.md) — `vehicles`
@@ -21,6 +21,12 @@ Run from `studio`. Start with one topic, then open the indicated lines. All look
 ## Shortcuts
 
 ```
+node tools/project.mjs pending aircraft
+node tools/faults.mjs show F047
+node tools/project.mjs function bodyStep
+node tools/project.mjs callers bodyStep
+node tools/project.mjs failures
+node tools/project.mjs failures people walk
 node tools/project.mjs destruction
 node tools/project.mjs find inputSample06
 node tools/project.mjs find step crowd
@@ -32,13 +38,15 @@ node tools/project.mjs resume
 node tools/project.mjs verify
 ```
 
-- Topic pages resolve the first matching definition per anchor, suggest related work by keyword and show test commands. Use the fault tool for ownership and status. Leave solved issues alone.
-- Find scans current Git-visible sources including untracked files on demand. It recognises common C++ and JavaScript definitions. Use `rg -n` for references, methods, macros, multiline declarations or ambiguous overloads.
-- Checks combines routes for staged, unstaged and new Studio files, or the supplied Studio-relative paths. Review the suggestions against the actual change. Shared files may need more checks. Run engine and Studio checks separately and play through affected behaviour. Release instructions still apply.
-- History shows four recent commits touching a topic's entry files. Resume shows a short branch, history, outstanding work and check summary. Read `studio/UNFINISHED.md` for the full handover. Use `node tools/faults.mjs find "words"` for past fixes.
+- Start shows Git status, likely open faults, handover excerpts, recent commits and a guide. Each agent and topic has its own local last-start revision in ignored `native/work/project-sessions`. Commit summaries cover the whole repository and are capped at three. Use Git for the full range. Pending expands matching handovers. Untagged work stays visible. Fault matching uses titles and handover IDs, so search the fault tool before claiming work.
+- Find searches live Git-visible files. Function shows one definition, capped at 5,000 characters unless you add `--full`. Callers lists possible direct calls by name. Both accept a file filter after the name. Check ambiguous overloads, macros, methods, indirect calls and unusual syntax with `rg -n`.
+- Checks suggests commands for Studio changes or supplied paths. Select only checks affected by the edit, including relevant extras. Run engine and Studio tests separately. Failures summarises saved engine logs by date. Missing markers alone cannot establish a pass.
+- History shows recent changes to a topic’s entry files. Resume is a read-only overview. The full release procedure remains in `.claude/skills/release/SKILL.md`.
 
 ## Keeping it useful
 
-Edit the relevant guide with the change. Keep only lasting decisions, failed approaches worth avoiding and reproducible checks. Keep active work in UNFINISHED.md with date, author, files, checks, gaps and next action. Record dated, comparable performance results in [performance](docs/performance.md). Git keeps earlier versions.
+Update the matching guide in the same commit as a lasting decision. For a rejected approach, record the attempt, observed failure, evidence and safer choice in a sentence. Keep performance comparisons in [performance](docs/performance.md). For active work put `<!-- topics: aircraft physics -->` directly above each relevant paragraph in studio/UNFINISHED.md, with a blank line before the comment. Use topic IDs from this directory. Keep the author, date, files, checks, outstanding gaps and next step together.
 
-Each guide has a short body and six one-line fields. Start lists Studio-relative files with optional function names after a colon. Match uses filename stems or Studio-relative globs containing a slash. Find supplies unique aliases. Related lists topic IDs. Engine uses engine.mjs check names. Tests uses stems from tests/*.test.mjs. Use a dash for an empty field. Link new guides above and run verify. No generated index or cache needs committing.
+Each guide has a short body and one-line fields. Start lists Studio-relative files with optional function names after a colon. Match uses filename stems or Studio-relative globs with a slash or extension. Find supplies aliases. Related lists topic IDs. Engine lists common checks and optional Also lists specialised checks. Tests lists stems from tests/*.test.mjs. Use a dash for an empty required field.
+
+Link new guides above. Verify checks directory links, aliases, related topics, handover tags, file patterns, entry points, tracked source coverage, engine check coverage and named Studio tests. Review written descriptions manually. No generated index needs committing.

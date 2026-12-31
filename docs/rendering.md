@@ -9,4 +9,5 @@ Check stationary edges, then turn and fly past a damaged building in both views.
 - Find: renderer graphics lighting shadows gpu shimmer
 - Related: maps performance
 - Engine: sight shimmer patches
+- Also: between
 - Tests: native-view

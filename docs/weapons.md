@@ -9,4 +9,5 @@ Exercise impacts against a wall and an aircraft. Keep aircraft gun damage to den
 - Find: guns gun shots arsenal
 - Related: aircraft people destruction
 - Engine: shots dent riders
+- Also: arms hull
 - Tests: weapons

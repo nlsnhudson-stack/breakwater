@@ -2,11 +2,12 @@
 
 Use the shared instructions in ../AGENTS.md. Fault records own fixes, Git owns completed changes, UNFINISHED.md owns open handovers.
 
-Run project.mjs verify after changing routes. Follow the release skill for an install. Keep the running game untouched.
+Use project.mjs failures for dated log summaries. Searching for “failed” alone flagged passing runs with failed=0. Compare counts and exit status before diagnosing. Follow the release skill for an install.
 
-- Start: tools/project.mjs tools/engine.mjs tools/faults.mjs tools/make-game.mjs native/breakwater.cpp
-- Match: fault* tools/check-windows.mjs package.json check_tools odds_checks tests/helpers.mjs native/common.h native/win.h native/build.ps1
+- Start: tools/project.mjs tools/project-code.mjs:lookup tools/project-session.mjs:start tools/engine.mjs tools/faults.mjs tools/make-game.mjs native/breakwater.cpp
+- Match: fault* tools/check-windows.mjs package.json check_tools tools/project-*.mjs tests/helpers.mjs native/common.h native/win.h native/build.ps1 UNFINISHED.md
 - Find: tools faults project handover release
 - Related: studio
 - Engine: -
+- Also: faults
 - Tests: project faults

@@ -1,8 +1,10 @@
-// Read-only project lookup. Resolve paths relative to Studio even from another cwd.
+// Project lookup. Only start imports reports and records the current revision. Resolve paths relative to Studio even from another cwd.
 import fs from 'node:fs'
 import path from 'node:path'
 import {fileURLToPath} from 'node:url'
 import {execFileSync} from 'node:child_process'
+import {lookup} from './project-code.mjs'
+import {start,pending,openFaults,reportLogs} from './project-session.mjs'
 import {load} from './faults.mjs'
 
 const here=fileURLToPath(import.meta.url), studio=path.resolve(path.dirname(here),'..')
@@ -24,7 +26,7 @@ export function guides(){
    return value==='-'?[]:value.split(/\s+/)
   }
   return {id,body:text.split('\n- Start:')[0].trim(),start:field('Start'),match:field('Match'),
-   aliases:field('Find'),related:field('Related'),engine:field('Engine'),tests:field('Tests')}
+   aliases:field('Find'),related:field('Related'),engine:field('Engine'),also:/^- Also:/m.test(text)?field('Also'):[],tests:field('Tests')}
  })
 }
 
@@ -61,11 +63,15 @@ function anchor(ref){
  return file+':'+def.line+' '+name
 }
 
+function matches(file,p){
+ const base=path.posix.basename(file).replace(/(?:\.test)?\.[^.]+$/,'')
+ return path.posix.matchesGlob(p.includes('/')||p.includes('.')?file:base,p)
+}
 export function routes(file,all){
  const base=path.posix.basename(file).replace(/(?:\.test)?\.[^.]+$/,'')
  return all.filter(g=>file==='../docs/'+g.id+'.md'||g.start.some(s=>s.split(':')[0]===file)||
   (file.startsWith('tests/')&&g.tests.includes(base))||
-  g.match.some(p=>path.posix.matchesGlob(p.includes('/')||p.includes('.')?file:base,p)))
+  g.match.some(p=>matches(file,p)))
 }
 export function commands(groups,extra=[]){
  const checks=unique(groups.flatMap(g=>g.engine)),tests=unique([...groups.flatMap(g=>g.tests),...extra])
@@ -86,13 +92,22 @@ function verify(all){
   }
   for(const ref of g.start)anchor(ref)
   for(const r of g.related)if(!all.some(x=>x.id===r))throw Error('Missing related guide '+r)
-  for(const c of g.engine)if(!checks.has(c))throw Error('Unknown check '+c)
+  for(const c of [...g.engine,...g.also])if(!checks.has(c))throw Error('Unknown check '+c)
   for(const t of g.tests)anchor('tests/'+t+'.test.mjs')
  }
+ const uncovered=[...checks].filter(c=>!all.some(g=>g.engine.includes(c)||g.also.includes(c)))
+ if(uncovered.length)throw Error('Unmapped engine checks: '+uncovered.join(' '))
+ for(const [,name] of index.matchAll(/\]\(docs\/([^)]+)\.md\)/g))
+  if(!all.some(g=>g.id===name))throw Error('Stale guide link '+name)
+ for(const [,tags] of read('UNFINISHED.md').matchAll(/^<!-- topics: (.+?) -->/gm))
+  for(const tag of tags.split(' '))if(!all.some(g=>g.id===tag))throw Error('Unknown handover topic '+tag)
+ const visible=files()
+ for(const g of all)for(const p of g.match)
+  if(!visible.some(f=>matches(f,p)))throw Error('Stale file pattern in '+g.id+': '+p)
  const sources=paths(git('ls-files','-z')).filter(sourceFile)
  const missing=sources.filter(f=>!routes(f,all).length)
  if(missing.length)throw Error('Add guide routes for '+missing.join(', '))
- console.log(all.length+' guides checked including entry points, links, test names and '+sources.length+' tracked source files.')
+ console.log(all.length+' guides checked including entry points, links, test names and '+sources.length+' tracked source files and '+checks.size+' engine checks.')
 }
 function engineCheckNames(){
  return new Set(['controller',...Array.from(read('native/breakwater.cpp').matchAll(/opt\("--map-([a-z-]+)"\)/g),m=>m[1])])
@@ -114,6 +129,8 @@ function suggest(all,input){
  if(input.some(f=>/^native\/(common\.h|win\.h|breakwater\.cpp|build\.ps1)$/.test(f)))
   console.log('Shared engine files changed. Review affected systems and select runtime checks with node tools/engine.mjs list.')
  for(const cmd of commands([...selected],tests))console.log(cmd)
+ const optional=unique([...selected].flatMap(g=>g.also))
+ if(optional.length)console.log('If relevant: '+optional.join(' '))
  if(unknown.length)console.log('Review manually ('+unknown.length+'): '+unknown.slice(0,10).join(' '))
 }
 function history(g){
@@ -123,23 +140,37 @@ function history(g){
 function show(g){
  console.log(g.body+'\n\n'+g.start.map(anchor).join(' | '))
  console.log('Related: '+g.related.join(', '))
- const terms=new Set([g.id,...g.aliases,...g.start.map(s=>path.parse(s.split(':')[0]).name.toLowerCase())])
- const relevant=s=>s.toLowerCase().split(/[^a-z0-9_-]+/).some(w=>terms.has(w))
- const faults=load(path.resolve(studio,'faults')).filter(f=>f.state!=='solved'&&relevant(f.words.join(' ')))
+ const blocks=pending(read('UNFINISHED.md'),g)
+ const faults=openFaults(load(path.resolve(studio,'faults')),g,blocks)
  if(faults.length)console.log('Possible open faults: '+faults.map(f=>f.id).join(' '))
- for(const part of read('UNFINISHED.md').split(/^## /m).slice(1)){
-  if(relevant(part))console.log('UNFINISHED.md → '+lines(part)[0])
- }
+ for(const title of unique(blocks.map(b=>b.title)))console.log('UNFINISHED.md → '+title)
+ if(g.also.length)console.log('If relevant: '+g.also.join(' '))
  console.log(commands([g]).join('\n'))
 }
-function main([cmd='list',...args]){
+async function main([cmd='list',...args]){
  const all=guides()
  const topic=q=>all.find(g=>g.id===q||g.aliases.includes(q))
  if(cmd==='list'){
-  console.log('node tools/project.mjs <topic> | find <name> [file] | checks [paths...] | history [topic] | resume | verify')
+  console.log('node tools/project.mjs start <topic> --by Codex|Claude | pending <topic> | <topic> | find/function/callers <name> [file] | failures [logs...] | checks [paths...] | history [topic] | resume | verify')
   for(const g of all)console.log(g.id+'  '+lines(g.body)[0].slice(2))
  }else if(cmd==='verify')verify(all)
- else if(cmd==='find'){
+ else if(cmd==='function'||cmd==='callers'){
+  const [name,filter]=args.filter(a=>a!=='--full')
+  console.log(lookup(files().filter(sourceFile),read,cmd,name,filter,args.includes('--full')))
+ }else if(cmd==='failures')reportLogs(path.join(studio,'native/work/logs'),args)
+ else if(cmd==='start'||cmd==='pending'){
+  const g=topic(args[0]?.toLowerCase())
+  if(!g)throw Error('Choose a topic with node tools/project.mjs list')
+  const blocks=pending(read('UNFINISHED.md'),g)
+  if(cmd==='pending')console.log(blocks.map(b=>b.title+'\n'+b.body).join('\n\n')||'No pending entries for '+g.id)
+  else{
+   const points=g.start.map(anchor)
+   await start({studio,git,g,blocks,args})
+   console.log(g.body+'\n'+points.join(' | ')+'\nRelated: '+g.related.join(' '))
+   console.log(commands([g]).join('\n'))
+   if(g.also.length)console.log('If relevant: '+g.also.join(' '))
+  }
+ }else if(cmd==='find'){
   const [q,filter='']=args.map(x=>x.toLowerCase())
   if(!q)throw Error('Supply a function name or filename')
   const found=[]
@@ -174,5 +205,5 @@ function main([cmd='list',...args]){
  }
 }
 if(process.argv[1]&&path.resolve(process.argv[1])===here){
- try{main(process.argv.slice(2))}catch(e){console.error(e.message);process.exitCode=1}
+ try{await main(process.argv.slice(2))}catch(e){console.error(e.message);process.exitCode=1}
 }
