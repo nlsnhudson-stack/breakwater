@@ -26,21 +26,18 @@ people, movements and maps.
 Two jobs have step by step notes, for any agent: `.claude/skills/fault/SKILL.md` (fix something the
 player reported) and `.claude/skills/release/SKILL.md` (check, push and update the game).
 
-## Where things are
+## Project directory for Codex and Claude
 
-| What | Where |
-|---|---|
-| Engine and game rules | `studio/native/*.inc`, all included from `breakwater.cpp` |
-| Sounds | `sound_*.inc`, `audio.inc`, `effects/` |
-| Crash scenes | `emergency.inc`, `rescue.inc`, `tape.inc`, `news.inc`, `roadblocks.inc`, `wounds.inc`, `stains.inc` |
-| People | `crowd.inc`, `figures.inc`, `dolls.inc`, `passengers.inc`, `paths.inc`; shapes in `studio/people` |
-| Aircraft | `flight*.inc`, `fleet05.inc`, `cabin*.inc`, `wreck_ways.inc` |
-| Buttons and menus | `game.inc` (`inputSample06`), `playPad06.inc`, `menu.inc`, `map_menu.inc` |
-| Studio | `studio/*.mjs`, its tests in `studio/tests` |
-| The game the player runs | `studio/game` (not in git; made by `tools/make-game.mjs`) |
-| How everything works | `studio/README.md`; what was planned and done, `studio/PLAN.md` |
-
-Search for a name before reading a file: the engine is 64,000 lines, and `renderer.inc` alone is 3,600.
+- From `studio`, run `node tools/project.mjs <topic>` before exploring code. Use `list`
+  for topics, `find <name>` for live line numbers and `history <topic>` for recent changes.
+  On handover use `resume` and read UNFINISHED.md. Open only relevant lines and guides.
+- Run `node tools/project.mjs checks` to select checks. Pass your own Studio-relative paths
+  in a shared tree. Review unmapped files and cross-system effects yourself.
+- Keep [PROJECT-INDEX.md](PROJECT-INDEX.md) and the affected `docs/` guides current in the
+  same commit when entry points, dependencies, checks or decisions change. Record measured
+  comparisons in `docs/performance.md`. Run `node tools/project.mjs verify` before committing.
+- Native code starts in `native/breakwater.cpp`. Studio usage is in README.md and plans in
+  PLAN.md. The installed `game/` is made by `tools/make-game.mjs` and stays outside Git.
 
 ## Make it in Studio, not in code
 
