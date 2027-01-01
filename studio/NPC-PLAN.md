@@ -4,6 +4,9 @@ Design goals for F061–F065. The sections below include work beyond the current
 
 ## Next build
 
+<!-- topics: people aircraft studio -->
+1 January 2027 pilot. Studio now edits aircraft grip points and timed hand contacts. The engine checks a route along the aisle, including the A380 aft stairs, and can crawl along supported surfaces in a rolled wreck. The four Cabin moves cover bracing, holding, guiding and crawling. Run riders --cabin-brain for isolated stairs, grip and roof cases. These checks do not yet follow one person through the entire sequence below.
+
 <!-- topics: people aircraft performance -->
 Start with passengers. One test should tell the whole story. Follow the same person from an aisle seat to the galley. A bank throws them sideways, they catch a seat, the cabin tears, and the seat comes loose. After a survivable landing they discover the nearest door is blocked, turn back and leave by a safe opening. They should be able to fail at each stage for a visible reason. Keep the same identity, position, momentum and injury state throughout, including when the camera turns away.
 

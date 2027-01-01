@@ -4,7 +4,73 @@
 namespace ArsenalQA {
 static void riders(){
  BellQA::mapStart();pictures=true;const bool shots=opt("--rider-shots");const int only=option("--rider=",-1);int failed=0;namespace F=Flight;namespace P=Aboard;namespace D=Dolls;
+ P::attempts=P::caught=P::released=0;
  static constexpr struct {const char* name;int model,kind,ticks;} cases[]={{"calm",2,0,240},{"turn",2,1,420},{"hole",2,2,420},{"crash",2,3,1500},{"jumbo",7,2,300},{"ditch",7,3,900},{"seat",2,4,300},{"arrive",2,5,1500},{"field",2,6,1800},{"belly",2,7,1800}};
+ if(opt("--cabin-brain")){
+  clean();F::HullSkin::clear();P::clear();F::startMode=1;F::launch06(0,7,false);F::startMode=2;
+  auto& a=F::forSeat(0);for(int i=0;i<40;i++){tick();eventCount=0;}
+  P::Load* l=P::of(a);if(!l||l->n<200){fail("CABIN no A380 population");return;}
+  int id=-1;
+  for(int i=0;i<l->n;i++)if(l->r[i].how==P::Belted&&l->r[i].at.y>.12f&&l->r[i].at.z<0&&ab(l->r[i].at.x)<1.3f)id=i;
+  if(id<0){fail("CABIN no upper passenger");return;}
+  auto& rider=l->r[id];const U who=rider.who;const V start=rider.at;
+  for(int i=0;i<l->n+l->crew;i++)if(i!=id){P::letGo(l->r[i]);l->r[i].how=P::Nobody;}
+  a.door=1;a.swing=1;l->flown=true;
+  P::Exit exit={};auto canLeave=[&]{return P::exits(*l,a,0,start,who,exit);};
+  const bool up=canLeave()&&exit.via==1;
+  const U on=P::aid[7].stairs;P::aid[7].stairs=0;const bool blocked=!canLeave();P::aid[7].stairs=on;
+  const int tears=a.tears;
+  a.hole[a.tears++]={{0,(F::lowDeck+F::upDeck)*.5f,(F::stairsFrom+F::stairsTo)*.5f},{1,1,1}};
+  const bool severed=!canLeave();a.tears=tears;
+  a.door=0;const bool shut=!canLeave();a.door=1;
+  bool waited=false;int stages=0;float longest=0;P::gotOut=0;
+  for(int k=0;k<7800&&rider.how!=P::Nobody;k++){
+   const V was=rider.at;
+   if(!waited&&rider.leg==4){
+    const int available=Crowd::count;Crowd::count=Crowd::most-20;
+    P::leave(*l,a);Crowd::count=available;
+    waited=rider.how==P::Going_&&len(rider.at-was)<.001f&&!P::gotOut;
+   }
+   P::leave(*l,a);++simTick;
+   if(rider.via)stages|=1<<rider.via;
+   if(rider.leg!=4&&rider.how!=P::Nobody)longest=mx(longest,len(was-rider.at));
+  }
+  bool identity=false;for(int k=0;k<Crowd::count;k++)identity|=Crowd::souls[k].seed==who;
+  const bool good=waited&&up&&blocked&&severed&&shut&&stages==126&&P::gotOut==1&&identity&&longest<.11f;
+  logline("CABIN stairs %s waited=%d upper=%d disabled=%d severed=%d shut=%d stages=%d out=%d identity=%d maxStep=%.3f leg=%d z=%.2f",good?"PASS":"FAIL",waited,up,blocked,severed,shut,stages,P::gotOut,identity,longest,rider.leg,rider.at.z);
+  // A short head-down pull, then recovery, loss of support and overload.
+  P::Rider probe={};probe.f={0,0,-1};probe.how=P::Standing;
+  bool gripped=false,released=false,overload=false;
+  for(int i=0;i<l->n&&!gripped;i++){
+   const V c=F::centreOfSeat[7][i];if(ab(c.x)>1.2f)continue;
+   probe.at={0,P::floorOf(7,i),c.z+.53f};probe.hands={};
+   P::seekGrip(*l,probe,{0,9,0});if(!probe.hands.mask&&!probe.hands.step)continue;
+   int before=P::caught;
+   for(int k=0;k<40;k++)P::steadyFeet(*l,probe,{0,9,0},true);
+   gripped=P::caught>before&&probe.hands.mask;
+   auto save=probe;
+   for(int k=0;k<120;k++)P::steadyFeet(*l,probe,{0,0,0},false);
+   released=!probe.hands.mask;
+   overload=!P::steadyFeet(*l,save,{0,66,0},true)&&!save.hands.mask;
+  }
+  // No invented grip in empty air.
+  P::Rider empty={};empty.f={0,0,1};empty.how=P::Standing;empty.at={0,80,0};
+  P::seekGrip(*l,empty,{0,9,0});gripped&=!empty.hands.mask;
+  logline("CABIN grip %s caught=%d recovery=%d overload=%d",gripped&&released&&overload?"PASS":"FAIL",gripped,released,overload);
+  // Gravity points towards the roof. A crawling survivor can progress
+  // along it, but cannot leave an intact, shut aircraft.
+  auto& piece=l->part[0];piece.q={{-1,0,0},{0,-1,0},{0,0,1}};
+  a.door=0;a.crashed=true;a.grounded=true;l->rest=4;
+  const V down={0,-1,0};V roof={0,F::topDeck,0};
+  const bool support=P::crawlFloor(a,0,down,{0,F::topDeck,0},roof);
+  rider={};rider.how=P::Crawling;rider.at=roof;rider.f={0,0,-1};rider.still=-1;
+  const bool sealed=!P::crawlExit(*l,a,0,rider,down);
+  rider.to=roof+V{0,0,-1};rider.review=U(simTick)+200;
+  for(int k=0;k<35;k++)P::crawlStep(*l,a,id,0);
+  const bool advanced=rider.at.z<-.2f&&ab(rider.at.y-F::topDeck)<.07f&&rider.how==P::Crawling;
+  logline("CABIN roof %s support=%d sealed=%d advanced=%d",support&&sealed&&advanced?"PASS":"FAIL",support,sealed,advanced);
+  return;
+ }
  for(int c=0;c<int(sizeof cases/sizeof *cases);c++){
   if(only>=0&&c!=only)continue;const auto& e=cases[c];clean();F::HullSkin::clear();P::clear();const bool ground=e.kind==5;
   const bool field=e.kind>5;F::startMode=ground||field?1:0;F::launch06(0,e.model,false);F::startMode=2;auto& a=F::forSeat(0);if(!a.exists){logline("RIDER no plane %d",e.model);++failed;continue;}
@@ -71,6 +137,7 @@ static void riders(){
   if(e.kind==3||e.kind==6)good=good&&hurt==left&&!P::gotOut&&!risen;if(e.kind==7)good=good&&hurt<left/5&&P::gotOut>5;if(e.kind==1){good=good&&!strapped;logline("RIDER turn: %d hurt, %d of them with a belt on",hurt,strapped);} // whoever has none on, or was on their feet, is thrown about and may be
   logline("RIDER %-7s %s aboard=%d left=%d fear %.2f to %.2f dolls=%d hurt=%d thrown=%d dead on the ground=%d risen=%d out=%d gap=%.3f stays=%.3f bend=%.2f stays=%.2f deep=%.3f stays=%.3f broke=%d seen=%d down at %d cost=%.3f ms worst step=%.1f ms",e.name,good?"PASS":"FAIL",start,left,first,scared,most,hurt,P::thrownOut,dead,risen,P::gotOut,D::worstGap,D::longGap,D::worstBend,D::longBend,D::worstDeep,D::longDeep,D::broke,P::worn_,down?since:-1,P::cost/e.ticks,slow);failed+=!good;
  }
+ logline("CABIN grips attempts=%d secured=%d released=%d",P::attempts,P::caught,P::released);
  logline("MAP RIDERS %s failed=%d",failed?"FAIL":"DONE",failed);
 }
 }

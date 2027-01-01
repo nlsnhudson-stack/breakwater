@@ -4,7 +4,8 @@
  "state": "open",
  "seen": "2026-12-28 17:19",
  "words": [
-  "View from inside the crashed A380 shows passengers bunched up by the side of the wreck against the wall. The open-door prompt is on screen. Confirm the symptom before changing cabin behaviour."
+  "View from inside the crashed A380 shows passengers bunched up by the side of the wreck against the wall. The open-door prompt is on screen. Confirm the symptom before changing cabin behaviour.",
+  "Confirmed the bunching in the original screenshot. Both replay attempts rejected the older map or engine. The A380 stair test now follows one rider past the rail to the slide and checks a closed door and severed stairs. Still need a fresh occupied wreck to check the reported queue."
  ],
  "from": "2026-12-28_17-19-47",
  "map": "British map 2711f66b",

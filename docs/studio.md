@@ -13,3 +13,9 @@ If a tool is missing, explain the editor change and cost and let the player choo
 
 <!-- topics: studio maps people -->
 For hotel suites in blocks.mjs keep the wardrobe at the opposite end of the entrance wall from the off-centre door. A character could stand at the sill but the wardrobe left just 23 cm beyond it. In industry.mjs stop decorative courses at the jambs of the warehouse door and loading bays. The continuous courses blocked the doorway at waist height. Keep the projecting brick piers out of openings too. The Rope Store sign needs a 13 cm backing on the 10 cm piers or the centre of the name is hidden. Check both recipes with tests/map-access.test.mjs and the packed door survey in docs/maps.md.
+
+<!-- topics: studio people aircraft -->
+Select an aircraft in Fleet and open Make for Passenger grips and exits. The deck drawing is a plan of the intact cabin. Adjust seat back grip height and inset, select a fixed galley, stair, rail or partition in Inspect, then add a grip and move it within that fitting. Up to eight extra points are stored relative to their nodes. The centre aisle hint only measures horizontal distance. Check the actual reach in flight. On the A380 the aft stair link can be disabled. Save for every map writes the aircraft profile.
+
+<!-- topics: studio people aircraft -->
+Moves contains Cabin hold, Cabin brace, Cabin guide and Cabin crawl. Open Cabin contacts on Cabin hold for independent catch and release times as fractions of the movement, grip strength and position across the back. Blue and amber bars show the active intervals. The preview uses a reference seat. The live solver checks the actual fitting. Two previously unused words per movement hold the contacts. Existing files with zero words have no contacts. placeMoves also writes cabin.bin from the saved aircraft, so include it with moves.bin. Run npm.cmd run smoke:moves for hidden previews.

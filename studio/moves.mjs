@@ -19,9 +19,22 @@ export const parts={all:'The whole body',arms:'Arms, back and head',legs:'Legs a
 // What can be in their hands or in front of them on the page.
 export const props={none:'Nothing',saw:'Rescue saw',ladder:'Ladder',patient:'Somebody hurt',stretcher:'Stretcher',tape:'Tape',camera:'News camera',blanket:'Foil blanket',someone:'Somebody in front'}
 // Movements the game asks for by name, and who uses them. They can be changed, not taken away.
-export const used={'Panic run':'Fleeing from danger','Take cover':'Sheltering behind cover',Flinch:'Startled by a sudden threat','Brace for fall':'Losing footing','Limp':'Anyone with a hurt leg','Shove':'Police at the tape','Climb a ladder':'Firefighters and those they bring down','Use the saw':'Firefighters at the hull','Lift casualty':'Firefighter lifting and lowering','In rescuers arms':'Person supported by firefighter','Kneel and treat':'Paramedics',Hobble:'Short steps after a leg injury','Guard arm':'Protect a hurt arm','Catch breath':'After a long sprint','Duck and shield':'Startled by danger','Signal help':'Bystander beside a casualty'}
+export const used={'Cabin hold':'Reaching for a seat while losing balance','Cabin brace':'Bracing in a passenger seat','Cabin guide':'Crew directing evacuees','Cabin crawl':'Crawling through a damaged cabin','Panic run':'Fleeing from danger','Take cover':'Sheltering behind cover',Flinch:'Startled by a sudden threat','Brace for fall':'Losing footing','Limp':'Anyone with a hurt leg','Shove':'Police at the tape','Climb a ladder':'Firefighters and those they bring down','Use the saw':'Firefighters at the hull','Lift casualty':'Firefighter lifting and lowering','In rescuers arms':'Person supported by firefighter','Kneel and treat':'Paramedics',Hobble:'Short steps after a leg injury','Guard arm':'Protect a hurt arm','Catch breath':'After a long sprint','Duck and shield':'Startled by danger','Signal help':'Bystander beside a casualty'}
 export const limits={moves:120,keys:32}
 const clean=(v,c)=>{v=Number(v);if(!Number.isFinite(v))throw Error('A key pose has a number missing: '+c[1]);return round(K.clamp(v,c[2],c[3])*1e4)/1e4}
+// One contact per hand, in normalised movement time. Zero means no contact
+// in the two spare words of the original movement record.
+export function contactWord(c){
+ if(!c)return 0
+ const {start,end,strength,edge}=c
+ if(![start,end,strength,edge].every(Number.isFinite)||start<0||end>1||end-start<.0099||strength<.1||strength>1||edge<0||edge>1)throw Error('Check the grip interval, strength and position')
+ return (round(start*255)|round(end*255)<<8|round(strength*255)<<16|round(edge*255)<<24)>>>0
+}
+export function gripPins(m,t){
+ const hand=[null,null]
+ m.contacts?.forEach((c,i)=>{if(c&&t>=c.start&&t<c.end)hand[i]=[.32,1.08,(i?1:-1)*(.32+.22*c.edge)]})
+ return {hand}
+}
 export function checkMove(m){
  if(!/^[A-Za-z][A-Za-z0-9 -]{0,22}$/.test(m?.name??''))throw Error('Use a name of up to 23 letters and numbers, starting with a letter')
  if(!kinds[m.kind]||!parts[m.part??'all']||!props[m.prop??'none'])throw Error('This movement was made by a newer Studio')
@@ -29,7 +42,12 @@ export function checkMove(m){
  if(!Array.isArray(m.keys)||!m.keys.length||m.keys.length>limits.keys)throw Error('A movement has 1 to '+limits.keys+' key poses')
  const keys=m.keys.map(k=>({t:round(K.clamp(+k.t,0,m.kind==='loop'||m.kind==='walk'?.9999:1)*1e4)/1e4,soft:round(K.clamp(+(k.soft??1),0,1)*100)/100,...(k.note?{note:String(k.note).slice(0,40)}:{}),pose:Object.fromEntries(channels.map(c=>[c[0],clean(k.pose[c[0]]??c[4],c)]))})).sort((a,b)=>a.t-b.t)
  for(let i=1;i<keys.length;i++)if(keys[i].t-keys[i-1].t<.004)throw Error('Two key poses are at the same moment')
- return {name:m.name,kind:m.kind,part:m.part??'all',prop:m.prop??'none',seconds:+m.seconds,...(m.kind==='walk'?{ground:K.clamp(+(m.ground??1),.1,6)}:{}),drag:K.clamp(+(m.drag??.35),0,1),pinned:[!!m.pinned?.[0],!!m.pinned?.[1]],keys}
+ const contacts=[0,1].map(i=>{
+  const c=m.contacts?.[i];if(!c)return null
+  contactWord(c)
+  return {start:c.start,end:c.end,strength:c.strength,edge:c.edge}
+ })
+ return {...(contacts.some(Boolean)?{contacts}:{}),name:m.name,kind:m.kind,part:m.part??'all',prop:m.prop??'none',seconds:+m.seconds,...(m.kind==='walk'?{ground:K.clamp(+(m.ground??1),.1,6)}:{}),drag:K.clamp(+(m.drag??.35),0,1),pinned:[!!m.pinned?.[0],!!m.pinned?.[1]],keys}
 }
 const goesRound=m=>m.kind==='loop'||m.kind==='walk'
 // One number at `t` (0 to 1): a curve through the keys that never overshoots where a key is firm.
@@ -67,9 +85,9 @@ export function mirrored(p){
 export function faults(m,R){
  const out=new Map(),say=(what,t,size)=>{const w=out.get(what);if(!w||size>w.size)out.set(what,{what,t,size})},steps=Math.max(24,round(m.seconds*60)),side=['Left','Right'];let last,before
  for(let j=0;j<=steps;j++){
-  const t=j/steps*(goesRound(m)?1:1),p=numbers(m,goesRound(m)?t%1:t),s=pose(p,R,m),g=K.place(R,s);
+  const t=j/steps*(goesRound(m)?1:1),p=numbers(m,goesRound(m)?t%1:t),pins=gripPins(m,t),s=pose(p,R,m,pins),g=K.place(R,s);
   ['L','R'].forEach((q,i)=>{
-   const ankle=g.at[K.bone.FootL+i],wrist=g.at[K.bone.HandL+i],want=m.pinned?.[i]?[p['hand'+q+'x'],p['hand'+q+'y'],(i?1:-1)*p['hand'+q+'z']]:K.toGround(R,s,i,[p['hand'+q+'x'],p['hand'+q+'y'],p['hand'+q+'z']]);if(m.part!=='legs'){const miss=K.len(K.sub(wrist,want));if(miss>.06)say(side[i]+' hand cannot reach that far',t,miss);if(wrist[1]<.02)say(side[i]+' hand goes into the ground',t,.02-wrist[1])}
+   const ankle=g.at[K.bone.FootL+i],wrist=g.at[K.bone.HandL+i],want=pins.hand[i]??(m.pinned?.[i]?[p['hand'+q+'x'],p['hand'+q+'y'],(i?1:-1)*p['hand'+q+'z']]:K.toGround(R,s,i,[p['hand'+q+'x'],p['hand'+q+'y'],p['hand'+q+'z']]));if(m.part!=='legs'){const miss=K.len(K.sub(wrist,want));if(miss>.06)say(side[i]+' hand cannot reach that far',t,miss);if(wrist[1]<.02)say(side[i]+' hand goes into the ground',t,.02-wrist[1])}
    if(m.part==='arms')return
    const foot=[p['foot'+q+'x'],p['foot'+q+'y']],miss=Math.hypot(ankle[0]-foot[0],ankle[1]-foot[1]);if(miss>.035)say(side[i]+' leg is too short to get there',t,miss)
    const toe=g.at[K.bone.ToeL+i];if(toe[1]<.004||ankle[1]<.045)say(side[i]+' foot goes into the ground',t,max(.004-toe[1],.045-ankle[1]))
@@ -86,7 +104,7 @@ const order={kind:Object.keys(kinds),part:Object.keys(parts)}
 export function packMoves(list){
  const rows=list.map(checkMove).sort((a,b)=>a.name<b.name?-1:1);if(rows.length>limits.moves)throw Error('There is room for '+limits.moves+' movements')
  const head=Buffer.alloc(16+rows.length*64),keys=[];head.write('MOVE',0,'latin1');[1,rows.length,width].forEach((v,i)=>head.writeUInt32LE(v,4+4*i));let first=0
- rows.forEach((m,i)=>{const o=16+i*64;head.write(m.name,o,24,'latin1');[order.kind.indexOf(m.kind),order.part.indexOf(m.part),first,m.keys.length,+m.pinned[0]|+m.pinned[1]<<1].forEach((v,j)=>head.writeUInt32LE(v,o+24+4*j));[m.seconds,m.ground??0,m.drag].forEach((v,j)=>head.writeFloatLE(v,o+44+4*j));first+=m.keys.length
+ rows.forEach((m,i)=>{const o=16+i*64;for(let j=0;j<2;j++)head.writeUInt32LE(contactWord(m.contacts?.[j]),o+56+j*4);head.write(m.name,o,24,'latin1');[order.kind.indexOf(m.kind),order.part.indexOf(m.part),first,m.keys.length,+m.pinned[0]|+m.pinned[1]<<1].forEach((v,j)=>head.writeUInt32LE(v,o+24+4*j));[m.seconds,m.ground??0,m.drag].forEach((v,j)=>head.writeFloatLE(v,o+44+4*j));first+=m.keys.length
   for(const k of m.keys){const b=Buffer.alloc(8+width*4);b.writeFloatLE(k.t,0);b.writeFloatLE(k.soft,4);channels.forEach((c,j)=>b.writeFloatLE(k.pose[c[0]],8+4*j));keys.push(b)}})
  return Buffer.concat([head,...keys])
 }

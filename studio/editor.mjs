@@ -1,3 +1,4 @@
+import {cabinPanel} from './cabin-tools.mjs'
 import {newShip,shipFields,validateShip} from './ship.mjs'
 import {componentBlocks,faces,patterns,closeups,variation,alignment} from './detail.mjs'
 import {workshopPanel} from './workshop-panel.mjs'
@@ -202,6 +203,17 @@ function detail(){
  tabs('modes',['Inspect','Make','Build','Shape','Finish','Test','Codex'],order.indexOf(mode),i=>{mode=order[i];detail();$('detail').scrollTop=0})
  let a=$('detail');a.replaceChildren()
  const chosen=picked(),b=chosen[0],set=sel.size?chosen:doc.blocks,box=bounds(set),where=q()
+ if(mode===6&&doc.slot>=12&&doc.slot<20){
+  title(doc.name)
+  cabinPanel(a,doc,picked,cabinAid=>{
+   undo.push(doc);if(undo.length>50)undo.shift();redo=[];doc={...doc,cabinAid};dirty();redraw()
+   const panel=[...a.querySelectorAll('details')].find(d=>d.querySelector('summary')?.textContent==='Passenger grips and exits')
+   if(panel)panel.open=true
+  })
+  btn('Save for every map',()=>save(),a,true).id='saveVehicle'
+  line('Use Moves to change the hand timing and strength. Select a cabin fitting in Inspect before adding a grip.')
+  return
+ }
  if(mode===6&&doc.sails){shipPanel(a,{doc,chosen,status,...shipYard});return}
  if(mode===6&&doc.slot>=20){vehiclePanel(a,{doc,chosen,made:madeVehicles(),status,apply:c=>{const keep=sel;apply(c);if(c.op!=='set'){sel=new Set([...keep].filter(id=>doc.blocks.some(b=>b.id===id)));redraw()}},carriage:carriage(),reset:()=>resetCarriage(),reshape:reshapeVehicle,create:createVehicle,remove:dropVehicle,drive:()=>native('play'),save:()=>save()});return}
  if(mode===6){
@@ -335,14 +347,15 @@ function tests(a){
  })
  selectionButton.id='selection-check'
  hr();title('Native engine')
- line((doc.slot>=12&&doc.slot<20)?'There is one '+doc.name+'. Every copy on every map is this one. Its contact points and moving joints stay where they were made.':doc.slot>=20?(carriage()?'Every '+doc.name.toLowerCase()+' on every map is this one.':doc.made!==undefined?doc.name+' is one of your own vehicles.':'There is one '+doc.name+'. Every copy on every map is this one.')+' Weight, power and wheels are in the Make tab.':doc.slot<8?'Test the selected vehicle in Bell Street.':(doc.slot>=8&&doc.slot<20)?'Inspect this vessel on its native water route.':'Compile a private Bell Street copy with this asset in place.')
+ line((doc.slot>=12&&doc.slot<20)?'There is one '+doc.name+'. Every copy on every map is this one. Edit passenger grips in Make. Flight joints remain fixed.':doc.slot>=20?(carriage()?'Every '+doc.name.toLowerCase()+' on every map is this one.':doc.made!==undefined?doc.name+' is one of your own vehicles.':'There is one '+doc.name+'. Every copy on every map is this one.')+' Weight, power and wheels are in the Make tab.':doc.slot<8?'Test the selected vehicle in Bell Street.':(doc.slot>=8&&doc.slot<20)?'Inspect this vessel on its native water route.':'Compile a private Bell Street copy with this asset in place.')
  if(carriage()){btn('Save for every map',()=>save(),a,true).id='saveVehicle';btn('Put the original back',resetCarriage);line('To see it run, open a map with a railway in the map maker and press Play.');return}
  if(doc.slot>=20){
  const go=btn('Drive it',()=>native('play'),a,true);go.id='driveVehicle';const keep=btn('Save for every map',()=>save());keep.id='saveVehicle'
  if(doc.made===undefined)btn('Put the original back',async()=>{if(await mayLeave()){open(await api('reset-vehicle',doc.slot));status('The original '+doc.name+' is back on every map')}})
  line('Drive it opens a short test street with this vehicle at the kerb, saved or not.');return
  }
- if(doc.slot>=12&&doc.slot<20){const keep=btn('Save for every map',()=>save());keep.id='saveVehicle';btn('Put the original back',async()=>{if(await mayLeave()){open(await api('reset-vehicle',doc.slot));status('The original '+doc.name+' is back on every map')}})}
+ if(doc.slot>=12&&doc.slot<20){
+  const keep=btn('Save for every map',()=>save());keep.id='saveVehicle';btn('Put the original back',async()=>{if(await mayLeave()){open(await api('reset-vehicle',doc.slot));status('The original '+doc.name+' is back on every map')}})}
  const select=el('select','');select.className='wide';select.innerHTML=[1280,1600,1920,3840].map(n=>'<option value="'+n+'">'+n+' × '+n*9/16+'</option>').join('');select.value=width;select.onchange=()=>width=+select.value;a.append(select)
  if(doc.slot==null){
  let r=row(),input=el('input','');input.type='checkbox';input.checked=camMode;input.onchange=()=>camMode=input.checked;input.style.flex='none';input.style.width='auto';r.append(input,el('label','Use viewport perspective'))
@@ -648,8 +661,13 @@ async function shelfSmoke(){
 // Movements: open the page, look all round, change a pose by hand, save it and take it away.
 async function moveSmoke(){
  const need=(ok,what)=>{if(!ok)throw Error('Moves: '+what)},until=async(fn,what)=>{for(let i=0;i<3000&&!fn();i++)await sleep(50);need(fn(),what+' ('+$('status').textContent+')')}
+ const original=doc,oldMode=mode
+ open(await api('load',{type:'fleet',id:19}));mode=6;detail()
+ need($('cabinMap')&&$('detail').textContent.includes('Passenger grips'),'Aircraft tools missing')
+ await capture('Moves-Cabin-setup')
+ open(original);mode=oldMode;detail()
  mover=undefined;$('moves').click();await until(()=>mover,'the page did not open: '+$('body').textContent.slice(0,200));const names=mover.list().map(m=>m.name);need(names.includes('Limp')&&names.includes('Use the saw'),'the movements are missing')
- for(const [n,v,t] of [['Limp','Free',.25],['Climb a ladder','Side',.4],['Kneel and treat','Free',.55],['Use the saw','Free',.3],['Shove','Side',.42],['Hobble','Free',.35],['Guard arm','Free',.29],['Signal help','Front',.42],['Duck and shield','Free',.26],['Catch breath','Side',.44],['Panic run','Free',.24],['Flinch','Free',.38],['Take cover','Side',.33],['Brace for fall','Free',.5]]){mover.show(n);mover.view(v);mover.at(t);await sleep(150);need(!$('mvFaults').querySelector('button')||n==='',n+': '+$('mvFaults').textContent);await capture('Moves-'+n.replaceAll(' ','-'))}
+ for(const [n,v,t] of [['Cabin hold','Free',.45],['Cabin brace','Side',.8],['Cabin crawl','Side',.5],['Cabin guide','Front',.4],['Limp','Free',.25],['Climb a ladder','Side',.4],['Kneel and treat','Free',.55],['Use the saw','Free',.3],['Shove','Side',.42],['Hobble','Free',.35],['Guard arm','Free',.29],['Signal help','Front',.42],['Duck and shield','Free',.26],['Catch breath','Side',.44],['Panic run','Free',.24],['Flinch','Free',.38],['Take cover','Side',.33],['Brace for fall','Free',.5]]){mover.show(n);mover.view(v);mover.at(t);await sleep(150);need(!$('mvFaults').querySelector('button')||n==='',n+': '+$('mvFaults').textContent);await capture('Moves-'+n.replaceAll(' ','-'))}
  mover.show('Hobble');$('mvWho').value='civilian';$('mvWho').onchange({target:$('mvWho')});mover.view('Front');$('mvLab').open=true;$('mvGroup').selectedIndex=1;$('mvGore').selectedIndex=2;$('mvWidth').value=119;$('mvWidth').oninput({target:$('mvWidth')});mover.at(.62);await sleep(160);await capture('Moves-Reaction')
  for(const joint of ['7','8','15','16']){
   $('mvHit').value=joint;need($('mvHit').value===joint,'missing limb preview')

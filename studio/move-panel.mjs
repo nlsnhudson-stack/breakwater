@@ -39,10 +39,10 @@ export async function movePanel(root,{api,status,quiet=false}){
  function show(m){move=copy(m);saved=JSON.stringify(move);at=0;time=0;undo=[];redo=[];playing=false;const p=M.used[m.name];if(m.prop==='saw')who='fire';else if(p?.startsWith('Police'))who='police';else if(p?.startsWith('Param'))who='medic';else if(p?.startsWith('Fire'))who='fire';else if(m.prop==='camera')who='smart';$('mvWho').value=who;all()}
  const leave=()=>quiet||!changed()||confirm('Leave '+move.name+' without saving it?')
  // ---- Drawing
- function poses(t){return M.poseAt(move,t,R())}
+ function poses(t){return M.poseAt(move,t,R(),M.gripPins(move,t))}
  let fit={},cast
  function draw(){
-  if(closed)return;const p=playing?M.numbers(move,time):M.numbers(move,time),s=M.pose(p,R(),move),slide=move.kind==='walk'?time*move.ground:0;const group=$('mvGroup').selectedIndex
+  if(closed)return;const p=playing?M.numbers(move,time):M.numbers(move,time),s=M.pose(p,R(),move,M.gripPins(move,time)),slide=move.kind==='walk'?time*move.ground:0;const group=$('mvGroup').selectedIndex
   stage.begin({yaw,pitch,far:group?far*1.45:far,at:centre,flat:view!=='Free',slide})
   const hit=$('mvHit').value==='auto'?({'Guard arm':'arm',Limp:'leg',Hobble:'leg'}[move.name]??'none'):$('mvHit').value
   const size=[0,-.035,.048+.063*time][$('mvGore').selectedIndex]
@@ -62,6 +62,18 @@ export async function movePanel(root,{api,status,quiet=false}){
   drawLine()
  }
  function props(q,s){
+  if(move.contacts){
+   const pins=M.gripPins(move,time)
+   for(let j=0;j<2;j++){
+    const g=move.contacts[j];if(!g)continue
+    const side=j?1:-1,z=side*(.32+.22*g.edge),ink=pins.hand[j]?[.35,1,.75,1]:[.58,.7,.8,.82]
+    const path=pts=>stage.path(pts.map(([x,y,d])=>q.world([x,y,side*d])),ink)
+    path([[.32,0,.32],[.32,1.08,.32],[.32,1.08,.86],[.32,0,.86]])
+    path([[.32,.46,.32],[.8,.46,.32],[.8,.46,.86],[.32,.46,.86]])
+    path([[.32,.64,.32],[.7,.64,.32],[.7,.46,.32]])
+    stage.path([[.32,1.08,z-.035],[.32,1.08,z+.035]].map(q.world),[1,.72,.18,1])
+   }
+  }
   const up=[[1,0,0],[0,1,0],[0,0,1]]
   if(move.prop==='ladder'){const a=.27,x=[Math.cos(a),-Math.sin(a),0],y=[Math.sin(a),Math.cos(a),0],rise=(move.climbs??.28*2)*time;for(let k=-1;k<3;k++)stage.thing('Ladder',K.add([.30,-(rise%.56),0],K.add(K.mul(y,1.96*k-.05),K.mul(x,.0))),[x,y,[0,0,1]],{Trim:0xc3cbd0,White:0xaab3b9})}
   if(move.prop==='stretcher')stage.thing('Stretcher',[-1.32,.80,0],up,{Trim:0xe0702c,Prop:0x4a5258,White:0x23282c})
@@ -73,6 +85,7 @@ export async function movePanel(root,{api,status,quiet=false}){
   const s=Math.min(2,devicePixelRatio||1),W=line.clientWidth,H=line.clientHeight;if(!W)return;line.width=W*s;line.height=H*s;const c=line.getContext('2d');c.scale(s,s);c.fillStyle='#1b232b';c.fillRect(0,0,W,H);const X=t=>14+t*(W-28);c.strokeStyle='#41505d';c.fillStyle='#8696a6';c.font='10px sans-serif';const step=move.seconds>4?1:move.seconds>1.5?.25:.1
   for(let t=0;t<=move.seconds+1e-6;t+=step){const x=X(t/move.seconds);c.beginPath();c.moveTo(x,H-12);c.lineTo(x,H-6);c.stroke();c.fillText(+t.toFixed(2)+'',x-6,10)}
   c.beginPath();c.moveTo(14,H/2+2);c.lineTo(W-14,H/2+2);c.stroke()
+  move.contacts?.forEach((g,i)=>{if(g){c.fillStyle=i?'#ffab58':'#6cbaff';c.fillRect(X(g.start),H-8+4*i,X(g.end)-X(g.start),3)}})
   move.keys.forEach((k,i)=>{c.save();c.translate(X(k.t),H/2+2);c.rotate(Math.PI/4);c.fillStyle=i===at&&!playing?'#83edd0':'#c9d3dc';c.fillRect(-6,-6,12,12);c.restore();if(k.note){c.fillStyle='#aebbc7';c.fillText(k.note,X(k.t)+9,H/2+14)}})
   c.strokeStyle='#ff9d5c';c.beginPath();c.moveTo(X(time),4);c.lineTo(X(time),H-2);c.stroke();$('mvClock').textContent=(time*move.seconds).toFixed(2)+' s of '+move.seconds+' s'
  }
@@ -88,6 +101,21 @@ export async function movePanel(root,{api,status,quiet=false}){
   if(move.kind==='walk'){const l=el('label','Ground covered / m'),g=el('input');g.type='number';g.min=.1;g.max=6;g.step=.01;g.value=move.ground;g.onchange=()=>change(()=>{move.ground=+g.value});l.append(g);A.append(l)}
   field(A,'drag',move.drag,[0,1],v=>{move.drag=v},'Hands and head follow late')
   for(const [i,t] of ['Left','Right'].entries()){const l=el('label',t+' hand stays put while the body moves','mvTick'),c=el('input');c.type='checkbox';c.checked=move.pinned[i];c.onchange=()=>pin(i,c.checked);l.prepend(c);A.append(l)}
+  const gripsBox=el('details');gripsBox.open=!!move.contacts
+  gripsBox.append(el('summary','Cabin contacts'))
+  A.append(gripsBox)
+  for(const [i,name] of ['Left','Right'].entries()){
+   const g=move.contacts?.[i]
+   pickOf(gripsBox,name+' hand',{off:'Free',on:'Seat back'},g?'on':'off',v=>change(()=>{
+    move.contacts??=[null,null]
+    move.contacts[i]=v==='on'?{start:.15,end:.95,strength:.8,edge:.25}:null
+   }))
+   if(!g)continue
+   for(const [key,label,min] of [['start','Catch',0],['end','Release',.01],['edge','Along seat back',0],['strength','Grip strength',.1]]){
+    field(gripsBox,name+key,g[key],[min,1],v=>{g[key]=key==='start'?Math.min(v,g.end-.01):key==='end'?Math.max(v,g.start+.01):v},label)
+   }
+  }
+  if(move.contacts)gripsBox.append(el('p','Gold marks the target. The seat turns green during contact. The two timeline bars show each hand.','hint'))
   const gl=el('label','Show the poses either side','mvTick'),gc=el('input');gc.type='checkbox';gc.id='mvGhost';gc.checked=side.ghost??true;gc.onchange=()=>{side.ghost=gc.checked;draw()};gl.prepend(gc);A.append(gl)
   Q.append(el('h3','Pose '+(at+1)+' of '+move.keys.length));const r=el('div',undefined,'mvRow');Q.append(r)
   const b=(t,fn,off)=>{const x=el('button',t);x.onclick=fn;x.disabled=!!off;r.append(x);return x}

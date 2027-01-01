@@ -1,5 +1,10 @@
 # Work in progress
 
+## Aircraft passenger pilot, Codex, 1 January 2027
+
+<!-- topics: aircraft people studio -->
+See NPC-PLAN.md. In native/passengers.inc, native/cabin_*.inc and native/passenger_checks.inc the first routes follow cabin aisles and stairs, with direct supported crawls after a roll. Studio uses cabin-tools.mjs, air.mjs, moves.mjs, move-panel.mjs, editor.mjs, store.mjs, library/moves/Cabin files and tools/engine.mjs and tools/make-game.mjs. Checked Studio smoke, tests/cabin.test.mjs and related suites, riders --cabin-brain, riders, belts, deck, exit, holes and moves. The original F048 moment is incompatible. Next capture a fresh occupied A380 and single-deck wreck and trace one person through a lost fitting, blocked door and breach with other passengers present. Test F050 separately. Remaining work includes routing around debris and fire, shared route reservations, sustained pull and hand alignment under load, calm aisle trips, crew checks, companion help and cost measurements. Keep density work separate.
+
 ## British map journey checks, Codex, 1 January 2027
 
 <!-- topics: maps people -->

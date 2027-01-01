@@ -44,7 +44,7 @@ put(engine,path.join(to,'Breakwater.exe'))
 await bake(path.join(from,'people.bin'),console.log) // only when the people have changed
 placeMoves(from)
 placeWeapons(to)
-for(const f of [...data,'people.bin','moves.bin',...fonts])put(path.join(from,f),path.join(to,f))
+for(const f of [...data,'people.bin','moves.bin','cabin.bin',...fonts])put(path.join(from,f),path.join(to,f))
 if(only){console.log('Engine, people and movements put in',path.resolve(to));process.exit(0)}
 const kept=partCache();fillShelves();const {data:world,report}=packMap(loadMap(name),{cache:kept});kept.close()
 fs.writeFileSync(path.join(to,'map.bwworld.partial'),world);fs.renameSync(path.join(to,'map.bwworld.partial'),path.join(to,'map.bwworld'));bytes+=world.length

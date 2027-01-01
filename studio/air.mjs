@@ -1,3 +1,4 @@
+import {cabinSetup} from './cabin-tools.mjs'
 import fs from 'node:fs'
 import {xyz,project,check} from './model.mjs'
 import {packPlanes,planeNames} from './planes.mjs'
@@ -32,7 +33,7 @@ export function openAir(id,original=true){
  if(!original&&aircraft[id]&&fs.existsSync(shelved(id))){const d=check(JSON.parse(fs.readFileSync(shelved(id),'utf8')));if(fits(id,d))return d}
  return structuredClone(pristine(id))
 }
-export function saveAir(d){const id=d.slot-12;packAir(d,'vertices');fs.mkdirSync(shelf(),{recursive:true});fs.writeFileSync(shelved(id),JSON.stringify(d));return d}
+export function saveAir(d){cabinSetup(d);const id=d.slot-12;packAir(d,'vertices');fs.mkdirSync(shelf(),{recursive:true});fs.writeFileSync(shelved(id),JSON.stringify(d));return d}
 export function resetAir(id){
  const f=shelved(id);if(fs.existsSync(f)){fs.mkdirSync(shelf()+'history',{recursive:true});fs.renameSync(f,shelf()+'history/'+aircraft[id]+'-'+Date.now()+'.json')}
  return openAir(id)
@@ -71,4 +72,19 @@ export function packAir(d,mesh=false){
  if(mesh==='vertices')return out
  if(mesh)return {pos,colors,part,ix:Uint32Array.from({length:a.ni},(_,j)=>buf.readUInt32LE(a.end+4*j))}
  return {out,filename:'studio-new-planes.bin',options:' --studio-air='+id}
+}
+
+export function packCabins(docs){
+ const b=Buffer.alloc(4+8*112);b.write('CAB1')
+ for(let i=0;i<8;i++){
+  const c=cabinSetup(docs[i]??{}),at=4+i*112
+  b.writeFloatLE(c.height,at);b.writeFloatLE(c.inset,at+4);b.writeUInt32LE(+c.stairs,at+8);b.writeUInt32LE(c.points.length,at+12)
+  c.points.flat().forEach((v,k)=>b.writeFloatLE(v,at+16+4*k))
+ }
+ return b
+}
+export function placeCabins(dir){
+ const file=dir+'/cabin.bin',data=packCabins(aircraft.map((name,i)=>name&&fs.existsSync(shelved(i))?openAir(i,false):null))
+ if(fs.existsSync(file)&&fs.readFileSync(file).equals(data))return
+ fs.writeFileSync(file+'.partial',data);fs.renameSync(file+'.partial',file)
 }

@@ -1,3 +1,4 @@
+import {placeCabins} from './air.mjs'
 import {placeRoutines} from './routines.mjs'
 import {shipPacket} from './ship.mjs'
 import {renderCopy} from './surface-pack.mjs'
@@ -216,7 +217,7 @@ export function saveMove(m,fresh){
  fs.mkdirSync(moveDir,{recursive:true});keepMove(m.name);fs.writeFileSync(f+'.tmp',JSON.stringify(m,null,1));fs.renameSync(f+'.tmp',f);return m
 }
 export function removeMove(n){if(usedMoves[n])throw Error('The game needs '+n+'. Change it instead');keepMove(n);fs.rmSync(moveFile(n));return loadMoves()}
-export function placeMoves(dir){const f=path.join(dir,'moves.bin'),b=packMoves(loadMoves());if(fs.existsSync(f)&&fs.readFileSync(f).equals(b))return;fs.writeFileSync(f+'.partial',b);fs.renameSync(f+'.partial',f)}
+export function placeMoves(dir){placeCabins(dir);const f=path.join(dir,'moves.bin'),b=packMoves(loadMoves());if(fs.existsSync(f)&&fs.readFileSync(f).equals(b))return;fs.writeFileSync(f+'.partial',b);fs.renameSync(f+'.partial',f)}
 export async function peopleFile(){
  await promisify(execFile)(process.execPath,['people/bake.mjs','native/run/people.bin'],{env:{...process.env,ELECTRON_RUN_AS_NODE:'1'},maxBuffer:1e7,windowsHide:true});return fs.readFileSync('native/run/people.bin')
 }

@@ -12,6 +12,7 @@
 import {placeRoutines} from '../routines.mjs'
 import {placeWeapons} from '../weapons.mjs'
 import fs from 'node:fs'
+import {placeMoves} from '../store.mjs'
 import path from 'node:path'
 import {fileURLToPath} from 'node:url'
 import {spawnSync} from 'node:child_process'
@@ -40,11 +41,11 @@ function build(){
 }
 // The map is nearly a gigabyte, so it is the same file under another name, not a copy.
 function data(){
- placeWeapons(run)
+ placeWeapons(run);placeMoves(run)
  fs.mkdirSync(path.join(run,'fonts'),{recursive:true});fs.mkdirSync(logs,{recursive:true});const game=path.join(studio,'game'),from=path.join(native,'run')
  const same=(a,b)=>{const x=fs.statSync(a),y=fs.existsSync(b)?fs.statSync(b):null;return y&&x.size===y.size&&x.mtimeMs<=y.mtimeMs}
  const put=(a,b)=>{if(fs.existsSync(a)&&!same(a,b)){fs.rmSync(b,{force:true});fs.copyFileSync(a,b)}}
- for(const f of ['boats.bin','coach.bin','screens.bin','people.bin','moves.bin',...fs.readdirSync(path.join(from,'fonts')).map(f=>'fonts/'+f)])put(path.join(from,f),path.join(run,f))
+ for(const f of ['boats.bin','coach.bin','screens.bin','people.bin',...fs.readdirSync(path.join(from,'fonts')).map(f=>'fonts/'+f)])put(path.join(from,f),path.join(run,f))
  if(!fs.existsSync(path.join(game,'map.bwworld')))stop('No map yet: node tools/make-game.mjs "British map"')
  for(const f of fs.readdirSync(game))if(/^map-|^new-planes|^breakwater\.game$/.test(f))put(path.join(game,f),path.join(run,f))
  // Where the blast check looks from.
