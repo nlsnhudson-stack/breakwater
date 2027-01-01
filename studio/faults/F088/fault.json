@@ -1,7 +1,7 @@
 {
  "id": "F088",
  "number": 88,
- "state": "open",
+ "state": "solved",
  "seen": "2027-01-01 22:48",
  "words": [
   "Player: lamps in those types of houses block the top of the stairs."
@@ -25,6 +25,13 @@
  ],
  "saved": true,
  "maybe": [],
- "by": "Claude",
- "since": "2027-01-01"
+ "solved": [
+  {
+   "on": "2027-01-01",
+   "by": "Claude",
+   "cause": "Rooms open straight onto the stair head but only 40 cm was kept clear, so corner lamps and plants stood on the landing",
+   "fix": "construct.mjs keeps 1.15 m clear at both ends of the stairs in every house with this layout",
+   "check": "tests/stairs.test.mjs: 88 items on landings in 156 houses before, none after; no room lost its bed, sofa or kitchen. The marked lamp moved"
+  }
+ ]
 }

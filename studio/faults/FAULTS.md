@@ -4,12 +4,11 @@ Written by `node tools/faults.mjs`, run in `studio`. Do not edit it by hand.
 
 **Solved faults are finished.** Do not look into, rework or "improve" one unless the player reports it again. Read how a like one was solved before starting on a new one.
 
-## Open: 3
+## Open: 2
 
 - **F085** NPC PLANES WHEN YOU TRY AND GO IN ARE SHELLS I UNDERSTAND THE SAVING LOGIC BUT IF I GET NEAR THEM THEY SHOULD BE MODELED INTERIORS, WE NEED MORE NPC PLANES FLYING AND  NONE NPC PLANES LIKE THE ONES I SPAWN IN IF I GET OUT THE PILOT SEAT THE PILOTS SHOULD TAKE OVER AND FLY  UNTILL I TAKE BACK CONTROL OR DONT SMAE APLIES TO PLAYER 2, IF THE PLANE GETS DAMAGED THEY WILL TRY THEIR BEST TO KEEP THE PLANE FLYING AND LAND AT THE AIRPORT OR EMERGENCY LAND IN FIELD THEY TRY  BUT STILL CAN SRASH *(Claude is on it since 2027-01-01)*
   - Picture shows passengers sitting with no seats visible in the parked A320, seen from the free camera.
 - **F087** ONE CRASH INTO A CAR AND ITS INTANTLY JUST GOES FUCKED *(Claude is on it since 2027-01-01)*
-- **F088** Player: lamps in those types of houses block the top of the stairs. *(Claude is on it since 2027-01-01)*
 
 ## Closed by request: 23
 
@@ -126,7 +125,13 @@ Written by `node tools/faults.mjs`, run in `studio`. Do not edit it by hand.
   - Build 63adf00 adds paired Studio movements and timed pickup. The scene test recorded two carries. The saved view had different people.
 
 
-## Solved: 62
+## Solved: 63
+
+### F088 Player: lamps in those types of houses block the top of the stairs.
+- Cause: Rooms open straight onto the stair head but only 40 cm was kept clear, so corner lamps and plants stood on the landing
+- Fix: construct.mjs keeps 1.15 m clear at both ends of the stairs in every house with this layout
+- Checked with: tests/stairs.test.mjs: 88 items on landings in 156 houses before, none after; no room lost its bed, sofa or kitchen. The marked lamp moved
+- 2027-01-01, Claude
 
 ### F086 ALWAYS SEEM TO BE ALOT OF TRAFIC AROUND ROUNDABOUTS NOT MOVING
 - Cause: Cars going round gave way to cars joining, the circle filled and no one could leave; main roads also brought about twice what one lane round can take

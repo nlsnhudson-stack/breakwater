@@ -116,6 +116,8 @@ const hallway=recipe('hallway',false,(f,x0,x1,runs,h,floor)=>{
 })
 const walls=recipe('partitions',false,(f,list)=>{for(const [x,z,turn,a,b,doors] of list)partition(f.sub(x,0,z,turn),a,b,doors,Math.round(z*100)+f.level*17)})
 
+// Where a flight begins and ends along the house, and how far into the room it is kept clear.
+export const stairEnds=[[1.55,2.59],[7.04,8.1]],stairClear=1.15
 function interiors(f,{style,r,level,levels,seed,shop,h},holes,report){
  // Rooms are planned around the stair hall that Bell Street's houses share.
  const L=-r+.309,R=r-1.73,W=R-L,kind=carcass[style],flat=kind==='Flat',zMax=depth-.333
@@ -130,7 +132,9 @@ function interiors(f,{style,r,level,levels,seed,shop,h},holes,report){
  const street=(x0,w)=>facing(holes.front,x0,w).map(v=>({...v,side:0})),yard=(x0,w)=>facing(holes.back,x0,w,true).map(v=>({...v,side:2}))
  const entry=(holes.front.holes??[]).filter(v=>v.door&&v.x>L+.3&&v.x<R-.3).map(v=>({side:0,at:v.x-L,width:1.24,open:true,deep:1.25}))
  // The stair hall is open to the room beside it, except along the flight.
- const above=level+1<levels,hall=(z0,d)=>(above?[[0,2.53-z0],[7.09-z0,d]]:[[0,d]]).map(([a,b])=>[Math.max(0,a),Math.min(d,b)]).filter(([a,b])=>b-a>.3).map(([a,b])=>({side:1,at:(a+b)/2,width:b-a,open:true}))
+ const above=level+1<levels,hall=(z0,d)=>(above?[[0,2.53-z0],[7.09-z0,d]]:[[0,d]]).map(([a,b])=>[Math.max(0,a),Math.min(d,b)]).filter(([a,b])=>b-a>.3).map(([a,b])=>({side:1,at:(a+b)/2,width:b-a,open:true})).concat(landings(z0,d))
+ // Nothing stands where people step on or off the stairs.
+ const landings=(z0,d)=>stairEnds.map(([a,b])=>[Math.max(0,a-z0),Math.min(d,b-z0)]).filter(([a,b])=>b-a>.3).map(([a,b])=>({side:1,at:(a+b)/2,width:b-a,open:true,deep:stairClear}))
  const cut=[2.59,7.04]
  hallway(f,R+.06,r-.31,[[.334,cut[0],true,true],[...cut,!level,!above],[cut[1],kind==='Office'||!level&&!flat?zMax:7.887,true,true]],h,flat||shop?0x8d8577:0x8f6844)
  if(shop&&!level){
