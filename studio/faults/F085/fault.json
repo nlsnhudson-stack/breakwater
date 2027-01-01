@@ -1,7 +1,7 @@
 {
  "id": "F085",
  "number": 85,
- "state": "open",
+ "state": "solved",
  "seen": "2027-01-01 16:49",
  "words": [
   "NPC PLANES WHEN YOU TRY AND GO IN ARE SHELLS I UNDERSTAND THE SAVING LOGIC BUT IF I GET NEAR THEM THEY SHOULD BE MODELED INTERIORS, WE NEED MORE NPC PLANES FLYING AND  NONE NPC PLANES LIKE THE ONES I SPAWN IN IF I GET OUT THE PILOT SEAT THE PILOTS SHOULD TAKE OVER AND FLY  UNTILL I TAKE BACK CONTROL OR DONT SMAE APLIES TO PLAYER 2, IF THE PLANE GETS DAMAGED THEY WILL TRY THEIR BEST TO KEEP THE PLANE FLYING AND LAND AT THE AIRPORT OR EMERGENCY LAND IN FIELD THEY TRY  BUT STILL CAN SRASH",
@@ -26,6 +26,13 @@
  ],
  "saved": true,
  "maybe": [],
- "by": "Claude",
- "since": "2027-01-01"
+ "solved": [
+  {
+   "on": "2027-01-01",
+   "by": "Claude",
+   "cause": "Seats and lining were only drawn in a plane that was damaged, open or held a player, while its passengers always showed. The airport had four jets and no others. A plane whose player left the seat had nobody flying it.",
+   "fix": "native/flight.inc draws the cabin of any plane within 60 m. airfield.mjs adds six flights that pass over and native/airline05.inc flies them. New native/air_crew.inc: a plane's own crew flies it whenever neither player does, holds a sound one over the map, and lands a damaged or empty one at the airport or in a field. It can still crash.",
+   "check": "New crew check: four planes, seven situations, both players, a passing airliner with an engine gone, interiors near and far. New passing test. deck exit harm air things riders planes clip wreck holes hull wings frame belts bump pass. Cabins cost no measurable frame time. Pictures inspected."
+  }
+ ]
 }

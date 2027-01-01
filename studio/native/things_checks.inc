@@ -2,6 +2,7 @@
 // put in level flight, falls to whatever is lowest, comes to rest there, and goes
 // out through a hole. --map --map-things [--things=N] [--things-only=K] [--things-shots]
 static void mapThings(){
+ Flight::Crew::off=true;
  using namespace Flight;namespace P=Aboard;namespace D=Dolls;mapStart();int bad=0;const bool shots=opt("--things-shots");const int only=option("--things=",-1),one_=option("--things-only=",-1);char name[60];
  static const char* kinds[]={"level","on its side","upside down","hole","dive","rough"};
  auto test=[&](bool ok,const char* what,int c){if(!ok){++bad;logline("FAIL %s: %s",Flight::name(c),what);}};auto go=[&](int n){while(n--){tick();eventCount=0;}Phys::blend=1;};

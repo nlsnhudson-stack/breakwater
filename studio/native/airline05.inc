@@ -4,13 +4,15 @@
 bool extraRunway();
 static void wingsOnRound(State& a,float dt,float down);
 namespace Airline {
-constexpr int n=4;
-constexpr int models[n]={2,3,1,4};
+// Four use the runway. The rest only pass over, see `passing` in airfield.mjs.
+constexpr int n=10;
+constexpr int models[n]={2,3,1,4,2,2,2,2,2,2};
 constexpr float initial[n]={361,119,217,21.7f};
 constexpr float turnoff=269.f;
 // A map's own airport has a longer day: its jets stop at the terminal.
 static float holdLine=377.f,period=401.f;
-static int modelOf(int i){return U(i)<World::air.jets?inService(int(World::jets[i].model)):models[i];}
+static int modelOf(int i){return U(i)<World::air.jets?inService(int(World::jets[i].model&255u)):models[i];}
+static bool passes(int i){return mapMode&&U(i)<World::air.jets&&(World::jets[i].model&256u);}
 static bool flies(int i){return mapMode&&U(i)<World::air.jets;}
 struct Plan {
  double phase,elapsed;
@@ -105,9 +107,10 @@ static void place(int i,float dt,bool initialPose){
  float pitch=atan2f(tangent.y,mx(groundSpeed,1));
  float right=dot(after+before-p*2,V{cosf(yaw),0,sinf(yaw)})/(sample*sample);
  float bank=clamp(atan2f(right*r.rate*r.rate,9.81f),-.48f,.48f)*ease(8,102,p.y);
- bool down=!r.duration&&(t<=19||t>=234);
+ const bool over=passes(i);
+ bool down=!over&&!r.duration&&(t<=19||t>=234);
  // Rotate on the main wheels before lift, then relax into a level roll.
- if(!r.duration){
+ if(!r.duration&&!over){
   float lift=ease(16.15f,19.72f,t)*(1-ease(19.72f,22.7f,t));
   float flare=ease(227,233,t)*(1-ease(233,236.8f,t));
   pitch=pitch*(1-flare)+flare*.064f+lift*.091f;
@@ -126,8 +129,8 @@ static void place(int i,float dt,bool initialPose){
  if(mapMode){const bool met=down&&!a.grounded&&!initialPose;a.grounded=down;wingsOnRound(a,mx(dt,1/240.f),met?1.6f:0.f);}
  a.grounded=down;
  a.gear=1-ease(21,89,p.y);a.gearDown=a.gear>.5f;
- a.braking=r.hold||(!r.duration&&t>=234&&t<255);
- a.throttle=r.duration?.96f:t<35?.98f:t<181?.73f:t<234?.36f:r.hold?.05f:.19f;
+ a.braking=!over&&(r.hold||(!r.duration&&t>=234&&t<255));
+ a.throttle=over?.73f:r.duration?.96f:t<35?.98f:t<181?.73f:t<234?.36f:r.hold?.05f:.19f;
  a.rpm=initialPose?a.throttle:a.rpm+clamp(a.throttle-a.rpm,-dt*.45f,dt*.65f);
  a.phase+=a.rpm*(a.model?8:47)*dt;if(a.phase>=6.28318531f)a.phase-=6.28318531f;
  a.bankStick=clamp(a.rollRate*1.32f,-1,1);
@@ -156,7 +159,7 @@ void reset(){
  live={};Apron::blocked=false;
  if(mapMode){holdLine=World::air.jets?World::air.hold:377.f;period=World::air.jets?World::air.period:401.f;}
  else{holdLine=377.f;period=401.f;}
- for(int i=0;i<n;i++){if(flies(i))seek(i,mapMode?World::jets[i].start:initial[i]);else{live.jets[i].model=models[i];live.route[i].released=1;live.route[i].rate=1;}}
+ for(int i=0;i<n;i++){if(flies(i))seek(i,mapMode?World::jets[i].start:initial[i]);else if(!mapMode&&i<4)seek(i,initial[i]);else{live.jets[i].model=models[i];live.route[i].released=1;live.route[i].rate=1;}}
 }
 
 
@@ -164,10 +167,10 @@ void reset(){
 // be, is put well out on its way round instead.
 static void makeWay(){
  for(int i=0;i<n;i++){
-  if(released(i)||live.route[i].duration)continue;const float t=float(live.route[i].phase);
+  if(released(i)||passes(i)||live.route[i].duration)continue;const float t=float(live.route[i].phase);
   if(!(t<40||t>=holdLine-2||(t>=185&&t<258)))continue;
   float best=60,most=-1;
-  for(float to=60;to<150;to+=10){float gap=period;for(int j=0;j<n;j++)if(j!=i&&!released(j)){const float d=Apron::wrap(float(live.route[j].phase)-to,period);gap=mn(gap,mn(d,period-d));}if(gap>most+.5f){most=gap;best=to;}}
+  for(float to=60;to<150;to+=10){float gap=period;for(int j=0;j<n;j++)if(j!=i&&!released(j)&&!passes(j)){const float d=Apron::wrap(float(live.route[j].phase)-to,period);gap=mn(gap,mn(d,period-d));}if(gap>most+.5f){most=gap;best=to;}}
   seek(i,best);
  }
 }
@@ -191,7 +194,7 @@ static bool crewOnStrip(const State& first,const State& second){
 }
 static bool traffic(int i){
  for(int j=0;j<n;j++)if(i!=j){
-  auto& r=live.route[j];
+  auto& r=live.route[j];if(passes(j)&&!released(j))continue;
   if(released(j)){
    if(incoming(live.jets[j]))return true;
   }else if(claimed(r))return true;
@@ -231,7 +234,7 @@ static float cruiseRate(int i){
  // the timetable speed of aircraft in a flare or on a go-around.
  auto& r=live.route[i];
  float nearest=period;
- for(int j=0;j<n;j++)if(i!=j&&!released(j)&&!live.route[j].duration){
+ for(int j=0;j<n;j++)if(i!=j&&!released(j)&&!passes(j)&&!live.route[j].duration){
   float gap=Apron::wrap(float(live.route[j].phase-r.phase),period);
   if(gap>0)nearest=mn(nearest,gap);
  }
@@ -245,7 +248,9 @@ static void relieve(int i){
  auto& a=live.jets[i];
  if(!(a.crashed||a.gearLost||a.grounded)||len(user.eye-a.p)<900||(split&&len(guest.eye-a.p)<900)){gone[i]=0;return;}
  if(++gone[i]<60*40)return;
- for(int j=0;j<n;j++)if(j!=i&&!released(j)&&!live.route[j].duration){float gap=Apron::wrap(float(live.route[j].phase)-119,period);if(gap<35||gap>period-35)return;}
+ // One that only passes over comes back on its own line, out of everybody's sight.
+ if(passes(i)){const V p=path(i,float(live.route[i].phase));if(len(p-user.eye)<2600||(split&&len(p-guest.eye)<2600)){live.route[i].phase=Apron::wrap(float(live.route[i].phase)+1/60.f,period);return;}gone[i]=0;seek(i,float(live.route[i].phase));return;}
+ for(int j=0;j<n;j++)if(j!=i&&!released(j)&&!passes(j)&&!live.route[j].duration){float gap=Apron::wrap(float(live.route[j].phase)-119,period);if(gap<35||gap>period-35)return;}
  gone[i]=0;seek(i,119);
 }
 void advance(float dt,const State& first,const State& second){
@@ -259,6 +264,7 @@ void advance(float dt,const State& first,const State& second){
   auto& r=live.route[i];auto& a=live.jets[i];
   if(a.crashed||a.breaks||a.gearLost){release(i);continue;}
   ++a.age;
+  if(passes(i)){r.phase+=dt;if(r.phase>=period){r.phase-=period;r.cycles++;}place(i,dt,false);continue;}
   bool busy=occupied||traffic(i);
   if(!r.duration&&r.phase>=(occupied?207:223)&&r.phase<233.85&&busy)waveOff(i);
   if(r.duration){

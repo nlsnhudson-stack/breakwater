@@ -89,10 +89,10 @@ static void open(){
  air={};
  if(head.version>3){
   air=*(const Air*)take(1,sizeof(Air));
-  if(air.jets>4||air.stands>12||air.keys>4000||(air.jets&&!(air.period>280&&air.period<1500&&air.hold>280&&air.hold<air.period&&air.half>200&&air.half<2500)))fail("Map airport");
+  if(air.jets>10||air.stands>12||air.keys>4000||(air.jets&&!(air.period>280&&air.period<1500&&air.hold>280&&air.hold<air.period&&air.half>200&&air.half<2500)))fail("Map airport");
   jets=(const Jet*)take(air.jets,sizeof(Jet));keys=(const Key*)take(air.keys,sizeof(Key));stands=(const Stand*)take(air.stands,sizeof(Stand));
   for(U i=0;i<air.jets;i++){
-   auto& j=jets[i];if(j.model>7||j.count<8||Q(j.first)+j.count>air.keys||!(j.start>=0&&j.start<air.period)||keys[j.first].t!=0||ab(keys[j.first+j.count-1].t-air.period)>.01f)fail("Map flight");
+   auto& j=jets[i];if((j.model&255u)>7||j.model>511||j.count<8||Q(j.first)+j.count>air.keys||!(j.start>=0&&j.start<air.period)||keys[j.first].t!=0||ab(keys[j.first+j.count-1].t-air.period)>.01f)fail("Map flight");
    for(U k=1;k<j.count;k++)if(!(keys[j.first+k].t>keys[j.first+k-1].t))fail("Map flight");
   }
   for(U i=0;i<air.stands;i++)if(stands[i].model>7)fail("Map aircraft stand");

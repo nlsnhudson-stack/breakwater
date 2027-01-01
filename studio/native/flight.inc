@@ -744,6 +744,7 @@ void preview(int choice,V centre,float yaw){
  double t=now();a.phase=float(t-int(t))*31.415927f;
  schedule(a);
 }
+static float cabinShows=60; // metres from the skin; the crew check turns it off to time it
 static void queueBody(){
  auto& a=currentAir();
  if(!a.exists)return;
@@ -762,6 +763,8 @@ static void queueBody(){
  auto& spec=fleet[a.model].spec;
  panelView=a.pilot&&a.cockpit&&len(camera.eye-a.p-a.orient().rotate(pilotEye(a)))<.15f;
  cabinView=(a.crashed||currentAir().walkers[0].inside||currentAir().walkers[1].inside||a.tears||a.swing>0)&&awayFrom(a,camera.eye)<length(a.model)+65.f;
+ // Whoever comes near a sound one sees its seats and lining too, behind the glass.
+ if(mapMode&&awayFrom(a,camera.eye)<cabinShows)cabinView=true;
  deckView=len(camera.eye-a.p-a.orient().rotate(pilotEye(a)))<62;if(deckView)matrices[23].c=1;
  if(panelView){backView=dot(camera.dir,a.orient().z)>-.55f;cabinView=backView;}
  if(cabinView&&!panelView){
@@ -1121,6 +1124,7 @@ static float approach(float current,float target,float gain){
 }
  static void suffer(State&);static void sufferLanding(State&,float);
  static void wingsLand(State&,float);
+#include "air_crew.inc"
  #include "flight_lift.inc"
 static void dynamics(State& a,const Spec& s,float dt){
  float cruise=speed(a.model);
@@ -1224,6 +1228,7 @@ static void bodyStep(float dt){
  // Once a wreck tumbles, its orientation cannot steer the outside camera.
  // Keep the orbit in the recorded offsets so both save and tape retain it.
  float heading=a.yaw+a.viewYaw,elevation=a.pitch*.68f-.24f+a.viewPitch,nose=a.yaw;
+ Crew::fly(a,dt);
  if(!a.crashed)dynamics(a,s,dt);
  else{
   a.v.y=mx(-85,a.v.y-9.81f*dt);

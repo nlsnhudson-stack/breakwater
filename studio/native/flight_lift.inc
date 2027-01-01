@@ -57,8 +57,9 @@ static void airborne(State& a,const Spec& s,float dt){
  auto q=a.orient();
  // A pilot inspecting the cabin leaves the current bank, climb and power set.
  // Damage, gravity, speed loss and asymmetric moments still act normally.
- bool inspecting=!a.pilot&&(a.walkers[0].inside||a.walkers[1].inside);
- float rollTrim=!inspecting&&ab(a.bankStick)<.05f&&q.y.y>-.6f?-1.92f*q.x.y:0;
+ const bool crewed=Crew::flying(a);
+ bool inspecting=!crewed&&!a.pilot&&(a.walkers[0].inside||a.walkers[1].inside);
+ float rollTrim=!crewed&&!inspecting&&ab(a.bankStick)<.05f&&q.y.y>-.6f?-1.92f*q.x.y:0;
  // An unoccupied launch is trimmed to its selected approach angle.
  float pitchTrim=ab(a.pitchStick)<.04f&&a.pilot?
    clamp(q.z.y*2.18f,-.76f,.76f)*q.y.y:0;

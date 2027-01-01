@@ -35,6 +35,7 @@ static void mapFrame(){
  logline("FRAME DONE %d landings, held %d, no jump %d, sunk %d; %d holes, %d walked into, %d by the key",drops,held,still,sunk,doors,ways,keys_);if((floors&&!drops)||(holes&&doors<8)||ways*10<doors*8||keys_*10<doors*8||held*25>drops||still*12>drops)fail("A wreck holds on to whoever stands on it");
 }
 static void mapWreck(){
+ Flight::Crew::off=true;
  using namespace Flight;mapStart();int bad=0,poked=0;const bool shots=opt("--wreck-shots");const int only=option("--wreck=",-1),from=option("--wreck-from=",0),many=option("--wreck-count=",16);char name[60];
  auto go=[&](int n){while(n--){if(user.mode==1&&!Flight::aboard(0))travel(1/60.f,0,0,false,false);tick();eventCount=0;}Phys::blend=1;};
  // The land itself over a place, whatever has been dug out of it; -1000 where there is none.

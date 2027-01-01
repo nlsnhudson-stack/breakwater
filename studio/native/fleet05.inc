@@ -28,7 +28,7 @@ void remember(){savedBook=book;snapshot=plane;savedSecond=second;Airline::saved=
 void restore(){book=savedBook;plane=snapshot;second=savedSecond;Airline::live=Airline::saved;contacts=savedContacts;Apron::blocked=contacts.blocked;}
 // Start of an aircraft payload was previously the finite float plane.p.x.
 // A quiet NaN tag cannot be the start of a valid old payload.
-static constexpr U aircraftPayload=0x7fc24114u,beforeHoles=0x7fc24113u,beforeSeats=0x7fc24112u,beforeDoors=0x7fc24111u;
+static constexpr U aircraftPayload=0x7fc24115u,fourJets=0x7fc24114u,beforeHoles=0x7fc24113u,beforeSeats=0x7fc24112u,beforeDoors=0x7fc24111u;
 bool writeState(H f){
  contacts.blocked=Apron::blocked;
  return put(f,&aircraftPayload,sizeof aircraftPayload)&&put(f,&plane,sizeof plane)&&put(f,&second,sizeof second)&&put(f,&Airline::live,sizeof Airline::live)&&put(f,&contacts,sizeof contacts)&&put(f,&book,sizeof book);
@@ -88,23 +88,29 @@ static bool legacyPlane07(H f,State& a,bool legacy,const U* first=nullptr){
  return get(f,(B*)&a+used,head-used)&&get(f,&a.spar,end-spar)&&get(f,&a.walkers,__builtin_offsetof(State,fittings)-tail)&&tenSeats(f,a,__builtin_offsetof(State,door))&&
         U(a.tears)<=U(legacy?10:32);
 }
+// Until the flights that only pass over there were four airliners, and the
+// tables of who touched whom were that much smaller. The others start afresh.
+constexpr int jetsThen=4,planesThen=jetsThen+2,roomThen=planesThen+retained;
+struct ContactsThen {int cooldown[planesThen][planesThen],pairs,incidents,blocked;};
+constexpr int afterRetired=__builtin_offsetof(FlightBook,count),holdThen=(roomThen*roomThen+3)/4*4;
+template<class One> static bool restThen(H f,One one){
+ static Airline::Fleet now_;now_=Airline::live;const bool shut=Apron::blocked;Airline::reset();Airline::saved=Airline::live;Airline::live=now_;Apron::blocked=shut;
+ for(int i=0;i<jetsThen;i++)if(!one(Airline::saved.jets[i]))return false;
+ ContactsThen old;if(!get(f,Airline::saved.route,jetsThen*sizeof(Airline::Plan))||!get(f,&Airline::saved.ticks,sizeof(int))||!get(f,&old,sizeof old)||!get(f,&savedBook,__builtin_offsetof(FlightBook,retired)))return false;
+ savedContacts={};savedContacts.pairs=old.pairs;savedContacts.incidents=old.incidents;savedContacts.blocked=old.blocked;for(int i=0;i<planesThen;i++)for(int j=0;j<planesThen;j++)savedContacts.cooldown[i][j]=old.cooldown[i][j];
+ for(auto& a:savedBook.retired)if(!one(a))return false;
+ static B hold[holdThen];if(!get(f,&savedBook.count,__builtin_offsetof(FlightBook,hold)-afterRetired)||!get(f,hold,holdThen))return false;
+ memset(savedBook.hold,0,sizeof savedBook.hold);auto place_=[](int i){return i<planesThen?i:i-planesThen+planes;};for(int i=0;i<roomThen;i++)for(int j=0;j<roomThen;j++)savedBook.hold[place_(i)][place_(j)]=hold[i*roomThen+j];
+ return true;
+}
 bool readState(H f,bool legacy){
  U first;if(!get(f,&first,sizeof first))return false;
- if(!legacy&&(first==beforeDoors||first==beforeSeats||first==beforeHoles)){
-  auto one=[&](State& a){return first==beforeHoles?fewHoles(f,a):first==beforeSeats?fewSeats(f,a):doorless(f,a);};
-  if(!one(snapshot)||!one(savedSecond))return false;
-  for(auto& a:Airline::saved.jets)if(!one(a))return false;
-  if(!get(f,&Airline::saved.route,sizeof(Airline::Fleet)-__builtin_offsetof(Airline::Fleet,route))||
-     !get(f,&savedContacts,sizeof savedContacts)||!get(f,&savedBook,__builtin_offsetof(FlightBook,retired)))return false;
-  for(auto& a:savedBook.retired)if(!one(a))return false;
-  if(!get(f,&savedBook.count,sizeof(FlightBook)-__builtin_offsetof(FlightBook,count)))return false;
+ if(!legacy&&(first==beforeDoors||first==beforeSeats||first==beforeHoles||first==fourJets)){
+  auto one=[&](State& a){return first==fourJets?get(f,&a,sizeof a):first==beforeHoles?fewHoles(f,a):first==beforeSeats?fewSeats(f,a):doorless(f,a);};
+  if(!one(snapshot)||!one(savedSecond)||!restThen(f,one))return false;
  }else if(legacy||first!=aircraftPayload){
-  if(!legacyPlane07(f,snapshot,legacy,&first)||!legacyPlane07(f,savedSecond,legacy))return false;
-  for(auto& a:Airline::saved.jets)if(!legacyPlane07(f,a,legacy))return false;
-  if(!get(f,&Airline::saved.route,sizeof(Airline::Fleet)-__builtin_offsetof(Airline::Fleet,route))||
-     !get(f,&savedContacts,sizeof savedContacts)||!get(f,&savedBook,__builtin_offsetof(FlightBook,retired)))return false;
-  for(auto& a:savedBook.retired)if(!legacyPlane07(f,a,legacy))return false;
-  if(!get(f,&savedBook.count,sizeof(FlightBook)-__builtin_offsetof(FlightBook,count)))return false;
+  auto one=[&](State& a){return legacyPlane07(f,a,legacy);};
+  if(!legacyPlane07(f,snapshot,legacy,&first)||!one(savedSecond)||!restThen(f,one))return false;
  }else if(!get(f,&snapshot,sizeof snapshot)||!get(f,&savedSecond,sizeof savedSecond)||!get(f,&Airline::saved,sizeof Airline::saved)||!get(f,&savedContacts,sizeof savedContacts)||!get(f,&savedBook,sizeof savedBook))return false;
  modernise(snapshot);modernise(savedSecond);for(auto& a:Airline::saved.jets)modernise(a);for(int i=0;i<mn(int(retained),savedBook.count);i++)modernise(savedBook.retired[i]);
  if(U(savedBook.count)>retained||U(savedBook.parked)>1)return false;
@@ -227,7 +233,7 @@ int findTraffic(){
 #include "solid_hull.inc"
 #include "flight_harm.inc"
 #include "wing_life.inc"
-constexpr U liveries[]={0xffac2e,0x08c9da,0xea2822,0x55b6bd,0x8c49c6,0x62ad52};
+constexpr U liveries[]={0xffac2e,0x08c9da,0xea2822,0x55b6bd,0x8c49c6,0x62ad52,0xffac2e,0xea2822,0x55b6bd,0x08c9da,0x8c49c6,0xffac2e};
 // Collect once per view. The mesh pass uploads a separate skin palette
 // for each visible body. The camera's own instruments are always last.
 void renderAircraft(bool shadow){

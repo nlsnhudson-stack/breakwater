@@ -84,7 +84,7 @@ static void riders(){
   return;
  }
  for(int c=0;c<int(sizeof cases/sizeof *cases);c++){
-  if(only>=0&&c!=only)continue;const auto& e=cases[c];clean();F::HullSkin::clear();P::clear();const bool ground=e.kind==5;
+  if(only>=0&&c!=only)continue;F::Crew::off=true;const auto& e=cases[c];clean();F::HullSkin::clear();P::clear();const bool ground=e.kind==5;
   const bool field=e.kind>5;F::startMode=ground||field?1:0;F::launch06(0,e.model,false);F::startMode=2;auto& a=F::forSeat(0);if(!a.exists){logline("RIDER no plane %d",e.model);++failed;continue;}
   if(field){a.p.y+=e.kind==6?110:16;a.grounded=0;a.gearDown=0;a.throttle=.6f;a.v=forward(a.yaw,0)*(e.kind==6?80.f:62.f);}else if(!ground)a.p.y=mx(a.p.y,e.kind==3?170:420);if(!F::enter(0)){logline("RIDER no way in");++failed;}
   D::worstGap=D::worstBend=D::worstDeep=D::longBend=D::longDeep=0;D::broke=0;D::longGap=0;P::cost=0;P::worn_=0;P::thrownOut=P::gotOut=0;const float zAt=-.10f*F::length(a.model);

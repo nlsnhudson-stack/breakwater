@@ -2,6 +2,7 @@
 // they go out of it. And once it has come down hard, whoever is dead lies still.
 // --map --map-belts [--belts=N] [--belts-shots]
 static void mapBelts(){
+ Flight::Crew::off=true;
  using namespace Flight;namespace P=Aboard;namespace D=Dolls;mapStart();int bad=0;const bool shots=opt("--belts-shots");const int only=option("--belts=",-1);char name[60];
  auto go=[&](int n){while(n--){tick();eventCount=0;}Phys::blend=1;};
  auto test=[&](bool ok,const char* what,int c){if(!ok){++bad;logline("FAIL %s: %s",Flight::name(c),what);}};

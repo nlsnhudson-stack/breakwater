@@ -4,11 +4,9 @@ Written by `node tools/faults.mjs`, run in `studio`. Do not edit it by hand.
 
 **Solved faults are finished.** Do not look into, rework or "improve" one unless the player reports it again. Read how a like one was solved before starting on a new one.
 
-## Open: 2
+## Open: 0
 
-- **F085** NPC PLANES WHEN YOU TRY AND GO IN ARE SHELLS I UNDERSTAND THE SAVING LOGIC BUT IF I GET NEAR THEM THEY SHOULD BE MODELED INTERIORS, WE NEED MORE NPC PLANES FLYING AND  NONE NPC PLANES LIKE THE ONES I SPAWN IN IF I GET OUT THE PILOT SEAT THE PILOTS SHOULD TAKE OVER AND FLY  UNTILL I TAKE BACK CONTROL OR DONT SMAE APLIES TO PLAYER 2, IF THE PLANE GETS DAMAGED THEY WILL TRY THEIR BEST TO KEEP THE PLANE FLYING AND LAND AT THE AIRPORT OR EMERGENCY LAND IN FIELD THEY TRY  BUT STILL CAN SRASH *(Claude is on it since 2027-01-01)*
-  - Picture shows passengers sitting with no seats visible in the parked A320, seen from the free camera.
-- **F087** ONE CRASH INTO A CAR AND ITS INTANTLY JUST GOES FUCKED *(Claude is on it since 2027-01-01)*
+None.
 
 ## Closed by request: 23
 
@@ -125,7 +123,7 @@ Written by `node tools/faults.mjs`, run in `studio`. Do not edit it by hand.
   - Build 63adf00 adds paired Studio movements and timed pickup. The scene test recorded two carries. The saved view had different people.
 
 
-## Solved: 63
+## Solved: 65
 
 ### F088 Player: lamps in those types of houses block the top of the stairs.
 - Cause: Rooms open straight onto the stair head but only 40 cm was kept clear, so corner lamps and plants stood on the landing
@@ -133,10 +131,22 @@ Written by `node tools/faults.mjs`, run in `studio`. Do not edit it by hand.
 - Checked with: tests/stairs.test.mjs: 88 items on landings in 156 houses before, none after; no room lost its bed, sofa or kitchen. The marked lamp moved
 - 2027-01-01, Claude
 
+### F087 ONE CRASH INTO A CAR AND ITS INTANTLY JUST GOES FUCKED
+- Cause: The contact code treated a car as solid steel: any nose contact above 29 m/s, or a light knock on the wheels while rolling, marked the whole plane crashed and tore the nose off. Loose car panels also counted as walls.
+- Fix: native/air_contact05.inc, flight_traffic_impacts.inc and flight_response.inc: anything under a third of the plane's weight now leaves a gash, the wheels stand it and loose panels are pushed aside. Heavy vehicles and massive crashes are unchanged.
+- Checked with: New bump check (native/bump_checks.inc): five planes into one car at six speeds, all pass. wreck, holes, hull, wings, harm, crash, cars and air pass. Pictures inspected.
+- 2027-01-01, Claude
+
 ### F086 ALWAYS SEEM TO BE ALOT OF TRAFIC AROUND ROUNDABOUTS NOT MOVING
 - Cause: Cars going round gave way to cars joining, the circle filled and no one could leave; main roads also brought about twice what one lane round can take
 - Fix: New native/roundabouts.inc with priority, gap, limit and another lap when the exit is full; used in traffic_flow.inc, world_traffic.inc and emergency_traffic.inc; feeder roads thinned in traffic_flow.inc populate
 - Checked with: New engine check rounds, four minutes over all 28: reported roundabout 0 to 40 a minute, standing cars there 51 to 3, all 618 to 126. traffic passed; picture inspected
+- 2027-01-01, Claude
+
+### F085 NPC PLANES WHEN YOU TRY AND GO IN ARE SHELLS I UNDERSTAND THE SAVING LOGIC BUT IF I GET NEAR THEM THEY SHOULD BE MODELED INTERIORS, WE NEED MORE NPC PLANES FLYING AND  NONE NPC PLANES LIKE THE ONES I SPAWN IN IF I GET OUT THE PILOT SEAT THE PILOTS SHOULD TAKE OVER AND FLY  UNTILL I TAKE BACK CONTROL OR DONT SMAE APLIES TO PLAYER 2, IF THE PLANE GETS DAMAGED THEY WILL TRY THEIR BEST TO KEEP THE PLANE FLYING AND LAND AT THE AIRPORT OR EMERGENCY LAND IN FIELD THEY TRY  BUT STILL CAN SRASH
+- Cause: Seats and lining were only drawn in a plane that was damaged, open or held a player, while its passengers always showed. The airport had four jets and no others. A plane whose player left the seat had nobody flying it.
+- Fix: native/flight.inc draws the cabin of any plane within 60 m. airfield.mjs adds six flights that pass over and native/airline05.inc flies them. New native/air_crew.inc: a plane's own crew flies it whenever neither player does, holds a sound one over the map, and lands a damaged or empty one at the airport or in a field. It can still crash.
+- Checked with: New crew check: four planes, seven situations, both players, a passing airliner with an engine gone, interiors near and far. New passing test. deck exit harm air things riders planes clip wreck holes hull wings frame belts bump pass. Cabins cost no measurable frame time. Pictures inspected.
 - 2027-01-01, Claude
 
 ### F084 same with if its pointed to far up it ejects me out

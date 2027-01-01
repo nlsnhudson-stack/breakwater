@@ -230,6 +230,7 @@ static void mapPlanes(){
 #include "deck_checks.inc"
 #include "harm_checks.inc"
 #include "bump_checks.inc"
+#include "crew_checks.inc"
 #include "loose_checks.inc"
 #include "wreck_checks.inc"
 #include "scene_checks.inc"
@@ -553,7 +554,7 @@ static void mapRescue(){
 // Two whole days at the airport: every jet lands, stops at its own gate, leaves
 // again and takes off, and every plane left standing can be got into.
 static void mapAir(){
- using namespace Flight;mapStart();const int n=int(World::air.jets);check(n>0,"The map has jets that fly");
+ using namespace Flight;mapStart();int n=0;while(n<int(World::air.jets)&&!Airline::passes(n))++n;check(n>0,"The map has jets that fly");
  user.mode=0;user.eye=streetOrigin+V{World::air.x,1.7f,World::air.z+260};
  static float gate[4],rest[4],spin[4],low[4];static int stays[4];for(int i=0;i<4;i++){gate[i]=low[i]=1e9f;rest[i]=spin[i]=0;stays[i]=0;}
  const int ticks=int(World::air.period*120);double time=now();

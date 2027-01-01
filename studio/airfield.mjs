@@ -1,6 +1,8 @@
 // An airport on a map: one runway lying west to east, the jets that use it and
 // the planes left standing for anyone to take.
 //   map.air = {x, z, half, taxi, jets:[{model, stand:{x,z}, side, wide, high, start}], stands:[{model,x,z,turn}]}
+// `passing` lists the flights that never land: {model, x, z, wide, deep, high, laps, start, back}, an oval
+// of that size round its middle, flown `laps` times a day. Without a list the usual six are flown.
 // `x`,`z` is the middle of the runway and `half` half its length. `taxi` is how
 // far south the taxiway lies. A jet lands, taxis to its own stand, waits there,
 // taxis back round and takes off again. `side` is the way it turns after
@@ -38,6 +40,14 @@ export function flightKeys(air,jet){
  put(hold+6,-535,0,47*f,0,0,-7);put(hold+9,-535,0,26*f,0,0,-7);put(hold+15,-509,0,0,1);put(hold+19,-506,0,0,.1);put(period,-501,0,0,3)
  return k
 }
+// Two low over the country east of the circuit, four high above everything.
+const usual=[{model:2,x:3600,z:300,wide:2300,deep:3100,high:330,laps:4,start:0},{model:1,x:3600,z:300,wide:1500,deep:2200,high:450,laps:5,start:90,back:1},{model:7,x:600,z:0,wide:4300,deep:3600,high:790,laps:3,start:40},
+ {model:2,x:0,z:600,wide:3600,deep:4300,high:870,laps:3,start:160,back:1},{model:6,x:300,z:0,wide:5000,deep:4200,high:960,laps:5,start:220},{model:1,x:-600,z:-300,wide:3000,deep:3300,high:1050,laps:3,start:300,back:1}]
+export const passingOf=air=>air.passing??(air.jets?.length?usual:[])
+export function passingKeys(air,p){
+ const {period}=dayOf(air),n=p.laps*16,w=(p.back?-1:1)*2*Math.PI*p.laps/period
+ return Array.from({length:n+1},(_,i)=>{const t=period*i/n,a=w*t;return [t,p.x+p.wide*Math.cos(a),p.high,p.z+p.deep*Math.sin(a),-p.wide*w*Math.sin(a),0,p.deep*w*Math.cos(a)]})
+}
 // Where a jet is at a moment of its day, near enough to check for trouble.
 export function whereIs(keys,t){let i=1;while(i<keys.length-1&&keys[i][0]<t)i++;const a=keys[i-1],b=keys[i],u=Math.min(1,Math.max(0,(t-a[0])/(b[0]-a[0]||1)));return [1,2,3].map(c=>a[c]+(b[c]-a[c])*u)}
 // How near a jet passes to a plane left standing: nose to tail and wing tip to wing tip of both.
@@ -61,7 +71,7 @@ export function airTrouble(air){
 export function checkAir(air){
  const bad=t=>{throw Error('The airport cannot be used: '+t)},num=v=>Number.isFinite(v)&&Math.abs(v)<5000
  if(!num(air.x)||!num(air.z)||!(air.half>=560&&air.half<2500)||!(air.taxi>=60&&air.taxi<200))bad('its runway is damaged')
- if((air.jets??[]).length>4)bad('it has more than four jets flying');if((air.stands??[]).length>12)bad('it has more than twelve planes standing')
+ if((air.jets??[]).length>4)bad('it has more than four jets flying');if(passingOf(air).length>6)bad('it has more than six flights passing over');for(const p of passingOf(air))if(!planes[inService(p.model)]||![p.x,p.z].every(num)||!(p.wide>=600&&p.wide<8000)||!(p.deep>=600&&p.deep<8000)||!(p.high>=200&&p.high<1200)||!(Number.isInteger(p.laps)&&p.laps>0&&p.laps<9))bad('a flight passing over has no line');if((air.stands??[]).length>12)bad('it has more than twelve planes standing')
  for(const j of air.jets??[])if(!planes[inService(j.model)]||!num(j.stand?.x)||!num(j.stand?.z)||Math.abs(j.stand.x-air.x)>380)bad('a jet has no stand it can reach')
  for(const s of air.stands??[])if(!planes[inService(s.model)]||!num(s.x)||!num(s.z)||![0,1,2,3].includes(s.turn??0))bad('a plane has no place')
  return air
@@ -69,10 +79,10 @@ export function checkAir(air){
 // The table the engine reads. `height` gives the ground under a plane.
 export function airTable(map,height=()=>0){
  const air=map.air;if(!air)return Buffer.alloc(0);checkAir(air)
- const jets=air.jets??[],stands=air.stands??[],lists=jets.map(j=>flightKeys(air,j)),{hold,period}=dayOf(air),n=lists.reduce((a,l)=>a+l.length,0),out=Buffer.alloc(32+jets.length*16+n*28+stands.length*20);let o=0,first=0
+ const own=air.jets??[],over=passingOf(air),jets=[...own,...over],stands=air.stands??[],lists=[...own.map(j=>flightKeys(air,j)),...over.map(p=>passingKeys(air,p))],{hold,period}=dayOf(air),n=lists.reduce((a,l)=>a+l.length,0),out=Buffer.alloc(32+jets.length*16+n*28+stands.length*20);let o=0,first=0
  const u=v=>{o=out.writeUInt32LE(v,o)},f=v=>{o=out.writeFloatLE(v,o)}
  u(n);u(jets.length);u(stands.length);f(period);f(hold);f(air.x);f(air.z);f(air.half)
- jets.forEach((j,i)=>{u(inService(j.model));u(first);u(lists[i].length);f(((j.start??0)%period+period)%period);first+=lists[i].length});for(const l of lists)for(const k of l)k.forEach(f)
+ jets.forEach((j,i)=>{u(inService(j.model)|(i>=own.length?256:0));u(first);u(lists[i].length);f(((j.start??0)%period+period)%period);first+=lists[i].length});for(const l of lists)for(const k of l)k.forEach(f)
  for(const s of stands){u(inService(s.model));f(s.x);f(height(s.x,s.z));f(s.z);f([Math.PI,Math.PI/2,0,-Math.PI/2][s.turn??0])}
  return out
 }

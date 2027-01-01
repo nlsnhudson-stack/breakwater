@@ -41,7 +41,7 @@ struct Frame {
  Flash flash[flashes];
 };
 constexpr int bytes=capacity*sizeof(Frame);
-static_assert(capacity>=2101&&bytes<64*1024*1024,"flight tape budget");
+static_assert(capacity>=2101&&bytes<144*1024*1024,"flight tape budget");
 #include "mersey_motor_tape.inc"
 static Marine::TapeTrack<capacity> water;
 static Frame* ring;
