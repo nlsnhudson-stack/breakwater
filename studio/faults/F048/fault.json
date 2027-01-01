@@ -1,7 +1,7 @@
 {
  "id": "F048",
  "number": 48,
- "state": "open",
+ "state": "closed",
  "seen": "2026-12-28 17:19",
  "words": [
   "View from inside the crashed A380 shows passengers bunched up by the side of the wreck against the wall. The open-door prompt is on screen. Confirm the symptom before changing cabin behaviour.",
@@ -26,6 +26,9 @@
  ],
  "saved": true,
  "maybe": [],
- "by": "Codex",
- "since": "2026-12-29"
+ "closed": {
+  "on": "2027-01-01",
+  "by": "Codex",
+  "why": "Closed at the player's request for the new build. Earlier findings remain in the report."
+ }
 }

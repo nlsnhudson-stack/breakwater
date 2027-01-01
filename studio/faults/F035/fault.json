@@ -1,7 +1,7 @@
 {
  "id": "F035",
  "number": 35,
- "state": "open",
+ "state": "closed",
  "seen": "2026-12-28 13:51",
  "words": [
   "Ground debris appears to move back and forth and other objects shift and look hazy in a stationary view. Capture 2 of 3.",
@@ -28,6 +28,9 @@
  ],
  "saved": true,
  "maybe": [],
- "by": "Codex",
- "since": "2026-12-28"
+ "closed": {
+  "on": "2027-01-01",
+  "by": "Codex",
+  "why": "Closed at the player's request for the new build. Earlier findings remain in the report."
+ }
 }

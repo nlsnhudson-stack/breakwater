@@ -92,7 +92,13 @@ static bool roomFor(const State& a,V foot,V up){
 // Somewhere to stand near a way in: the hole may well have taken the floor beside it.
 static bool standIn(const State& a,int part,V at,V up,V& foot){
  float lo,end;reachOf(a,part,lo,end);static const float along[]={0,.4f,-.4f,.8f,-.8f,1.3f,-1.3f,1.9f,-1.9f},across[]={1,.5f,0,-.5f,-1,-1.6f};
- for(int pass=0;pass<2;pass++)for(float z:along)for(float x:across){const V p={at.x*x,at.y,at.z+z};if(p.z<lo+.3f||p.z>end-.3f||__builtin_sqrtf(p.x*p.x+p.y*p.y)>cabin[a.model].half-.25f)continue;if(footIn(a,p,up,foot)&&(pass||roomFor(a,foot,up)))return true;}
+ for(int pass=0;pass<2;pass++)for(float z:along)for(float x:across){
+  const V p={at.x*x,at.y,at.z+z};
+  if(p.z<lo+.3f||p.z>end-.3f||__builtin_sqrtf(p.x*p.x+p.y*p.y)>cabin[a.model].half-.25f)continue;
+  if(!footIn(a,p,up,foot))continue;
+  if(up.y>.62f&&(foot.y<cabin[a.model].floor-.1f||emptySkinOf(a,foot)))continue;
+  if(pass||roomFor(a,foot,up))return true;
+ }
  return false;
 }
 static U insideLast;
@@ -112,7 +118,7 @@ static Through through(const User& u,V way,float reach,float high){
   // Seats that stand in the way are pushed over, if there is nowhere else to put a foot.
   for(int pass=0;pass<2;pass++)for(float w:aside)for(float d=.15f;d<reach;d+=.2f){const V c=chest+go*d+along*w;if(c.z<lo+.12f||c.z>end-.12f)continue;
    for(float from=.5f;from<high+.1f;from+=.6f){const V s=c+up*from;if(__builtin_sqrtf(s.x*s.x+s.y*s.y)>half-.1f)continue;
-    V foot;if(!footIn(a,s,up,foot)||(up.y>.62f&&foot.y<cabin[a.model].floor-.1f)||__builtin_sqrtf(foot.x*foot.x+foot.y*foot.y)>mx(half,wallAt(a,foot))){whyNot[0]++;continue;}const bool roomy=roomFor(a,foot,up);if(!pass&&!roomy){whyNot[1]++;continue;}const float rise=dot(foot-feet,up);if(rise>high||rise<-1.3f){whyNot[2]++;continue;}
+    V foot;if(!footIn(a,s,up,foot)||(up.y>.62f&&(foot.y<cabin[a.model].floor-.1f||emptySkinOf(a,foot)))||__builtin_sqrtf(foot.x*foot.x+foot.y*foot.y)>mx(half,wallAt(a,foot))){whyNot[0]++;continue;}const bool roomy=roomFor(a,foot,up);if(!pass&&!roomy){whyNot[1]++;continue;}const float rise=dot(foot-feet,up);if(rise>high||rise<-1.3f){whyNot[2]++;continue;}
     bool open=true;for(int k=0;k<2&&open;k++){const V a0=feet+up*(k?mx(.95f,rise+.95f):mx(.45f,rise+.35f)),b0=foot+up*(k?.95f:.35f);float last=__builtin_sqrtf(a0.x*a0.x+a0.y*a0.y)-wallAt(a,a0);for(int j=1;j<=8&&open;j++){const V p=a0+(b0-a0)*(j/8.f);const float r=__builtin_sqrtf(p.x*p.x+p.y*p.y)-wallAt(a,p);if((r<0)!=(last<0)&&p.z>lo&&p.z<end&&!(a.tears&&emptySkinOf(a,norm(V{p.x,p.y+.0001f,0})*wallAt(a,p)+V{0,0,p.z})))open=false;last=r;}}
     if(!open){whyNot[3]++;continue;}if(tightBox(a,foot,up)){whyNot[4]++;continue;}got={{kind,index},foot,part,rise,!roomy};return;}}
   };

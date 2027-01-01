@@ -1,5 +1,7 @@
 # Development tools and fault records
 
+Use `node tools/faults.mjs close F001 --by Codex --why "Closed at the player's request"` for an open report the player wants closed. The record keeps its history and can be reopened on recurrence. Use solve for a verified fix.
+
 Use the shared instructions in ../AGENTS.md. Fault records own fixes, Git owns completed changes, UNFINISHED.md owns open handovers.
 
 Use project.mjs failures for dated log summaries. Searching for “failed” alone flagged passing runs with failed=0. Compare counts and exit status before diagnosing. Follow the release skill for an install.

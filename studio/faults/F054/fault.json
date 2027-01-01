@@ -1,7 +1,7 @@
 {
  "id": "F054",
  "number": 54,
- "state": "open",
+ "state": "closed",
  "seen": "2026-12-29 12:52",
  "words": [
   "COLAPSING TOWES OUTSDE WALS SEEM TO FALL A SECOND OR TWO BEOFRE THE FLOORS , IF FIX COSTS NOTISABLE FPS LEAVE IT  ONLY NOTISABLE FLYING ABOVE A FULL COLAPSABLE TOWERS AS SMOKE HODES EVERY OTHER ANGLE",
@@ -27,6 +27,9 @@
  ],
  "saved": true,
  "maybe": [],
- "by": "Codex",
- "since": "2026-12-29"
+ "closed": {
+  "on": "2027-01-01",
+  "by": "Codex",
+  "why": "Closed at the player's request for the new build. Earlier findings remain in the report."
+ }
 }

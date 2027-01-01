@@ -1068,7 +1068,7 @@ Camera view(){return view(0);}
 void controls(float dt){
  Bind body(forSeat(0));
  auto& a=currentAir();
- if((exitPad06()||pressed['F'])&&a.pilot==1&&!a.grounded&&!a.crashed){enter(0);return;}
+ if((pressed['F']||(exitPad06()&&!(pad.buttons&8192)))&&a.pilot==1&&!a.grounded&&!a.crashed){enter(0);return;}
  if(exitPad06()||(a.crashed&&pressed['F'])){leave();return;}
  if(pressed['V']||tap(32768)){
   if(a.walkers[0].inside){if(tap(32768)&&a.pilot)notice("Pilot seat occupied");else takeControls(0);}

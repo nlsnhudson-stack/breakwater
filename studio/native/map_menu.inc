@@ -186,7 +186,7 @@ static void helpMap(int x,int y,int w){
   {"Left click","Use weapon","R2 / RT"},{"Right click","Aim","L2 / LT"},{"1 to 6","Next weapon","R1 / RB"},{"Q","Weapon wheel","L1 / LB"},{"G","Set off explosives","L2"}};
  static constexpr Key right[]={
   {"W / S","Throttle","R2 / L2"},{"Arrows","Climb / dive","Left stick"},{"A / D","Bank","Left stick"},{"Q / E","Steer","L1 / R1"},{"G","Wheels up or down","Square / X"},
-  {"V","Leave the pilot's seat","Triangle / Y"},{"F","Jump out","Hold Circle"},
+  {"V","Leave the pilot's seat","Triangle / Y"},{"F","Cabin in flight","Hold Circle to jump out"},
   {"R","Reset  /  start again","Select"},{"Z / M","Sandbox / vehicles","D-pad Up"},{"P","Pause","Start"},{"B","Slow motion","Select + Left"},{"F12","Save a fault for fixing","D-pad Left"},{"F2","Split screen","Select + Start"},{"Y","P2 joins P1","D-pad Down"},{"F5 / F9","Save / load with Ctrl",""}};
  auto column=[&](const Key* k,int n,int col){
   for(int i=0;i<n;i++){

@@ -1,7 +1,7 @@
 {
  "id": "F079",
  "number": 79,
- "state": "open",
+ "state": "closed",
  "seen": "2027-01-01 14:30",
  "words": [
   "same as the other one just stood there grabing onto nothing",
@@ -26,6 +26,9 @@
  ],
  "saved": true,
  "maybe": [],
- "by": "Codex",
- "since": "2027-01-01"
+ "closed": {
+  "on": "2027-01-01",
+  "by": "Codex",
+  "why": "Closed at the player's request for the new build. Earlier findings remain in the report."
+ }
 }

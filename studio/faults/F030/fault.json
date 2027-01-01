@@ -1,7 +1,7 @@
 {
  "id": "F030",
  "number": 30,
- "state": "open",
+ "state": "closed",
  "seen": "2026-12-28 13:45",
  "words": [
   "Firefighter walks away leaving a casualty suspended across the back of a bench by the double-decker.",
@@ -28,6 +28,9 @@
  ],
  "saved": true,
  "maybe": [],
- "by": "Codex",
- "since": "2026-12-28"
+ "closed": {
+  "on": "2027-01-01",
+  "by": "Codex",
+  "why": "Closed at the player's request for the new build. Earlier findings remain in the report."
+ }
 }

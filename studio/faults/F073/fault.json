@@ -1,7 +1,7 @@
 {
  "id": "F073",
  "number": 73,
- "state": "open",
+ "state": "closed",
  "seen": "2027-01-01 14:27",
  "words": [
   "abd when they jump out the door they just die by the looks of it",
@@ -26,6 +26,9 @@
  ],
  "saved": true,
  "maybe": [],
- "by": "Codex",
- "since": "2027-01-01"
+ "closed": {
+  "on": "2027-01-01",
+  "by": "Codex",
+  "why": "Closed at the player's request for the new build. Earlier findings remain in the report."
+ }
 }

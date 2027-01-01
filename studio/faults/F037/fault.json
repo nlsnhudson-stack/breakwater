@@ -1,7 +1,7 @@
 {
  "id": "F037",
  "number": 37,
- "state": "open",
+ "state": "closed",
  "seen": "2026-12-28 13:52",
  "words": [
   "Low FPS after the A380 crashed through several ordinary tall buildings. Player confirmed these were not towers. Recorded 10 fps, 15,748 pieces moving.",
@@ -29,6 +29,9 @@
  ],
  "saved": true,
  "maybe": [],
- "by": "Codex",
- "since": "2026-12-28"
+ "closed": {
+  "on": "2027-01-01",
+  "by": "Codex",
+  "why": "Closed at the player's request for the new build. Earlier findings remain in the report."
+ }
 }

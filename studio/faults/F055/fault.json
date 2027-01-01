@@ -1,7 +1,7 @@
 {
  "id": "F055",
  "number": 55,
- "state": "open",
+ "state": "closed",
  "seen": "2026-12-29 12:54",
  "words": [
   "SEEMS TO BE A NOTISBLE LAG FROM BOTTOM STARTING TO COLAPSE AND THE COLAPSE REACHING THE TOP OF COLAPSING TOWERS AS WELL THIS SHOULD BE NEAR INSTANTANIUS AGAIN NOT AT THE COST OF NOTISBLE FPS",
@@ -30,6 +30,9 @@
   "F027",
   "F028"
  ],
- "by": "Codex",
- "since": "2026-12-29"
+ "closed": {
+  "on": "2027-01-01",
+  "by": "Codex",
+  "why": "Closed at the player's request for the new build. Earlier findings remain in the report."
+ }
 }

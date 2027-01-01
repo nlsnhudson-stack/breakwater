@@ -1,7 +1,7 @@
 {
  "id": "F071",
  "number": 71,
- "state": "open",
+ "state": "closed",
  "seen": "2027-01-01 14:26",
  "words": [
   "there just runnings and slidding the wrong way not even touching the body of the plane corectly",
@@ -26,6 +26,9 @@
  ],
  "saved": true,
  "maybe": [],
- "by": "Codex",
- "since": "2027-01-01"
+ "closed": {
+  "on": "2027-01-01",
+  "by": "Codex",
+  "why": "Closed at the player's request for the new build. Earlier findings remain in the report."
+ }
 }

@@ -1,7 +1,7 @@
 {
  "id": "F082",
  "number": 82,
- "state": "open",
+ "state": "closed",
  "seen": "2027-01-01 14:35",
  "words": [
   "blown up with rocket launcher barly any gore and no ditached limbs ect",
@@ -30,6 +30,9 @@
   "F058",
   "F059"
  ],
- "by": "Codex",
- "since": "2027-01-01"
+ "closed": {
+  "on": "2027-01-01",
+  "by": "Codex",
+  "why": "Closed at the player's request for the new build. Earlier findings remain in the report."
+ }
 }

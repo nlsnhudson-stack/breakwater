@@ -19,7 +19,7 @@ export function pending(text,g){
 export function openFaults(all,g,blocks){
  const words=new Set([g.id,...g.aliases])
  const ids=new Set(blocks.flatMap(b=>b.body.match(/\bF\d+\b/g)||[]))
- return all.filter(f=>f.state!=='solved'&&(ids.has(f.id)||
+ return all.filter(f=>f.state!=='solved'&&f.state!=='closed'&&(ids.has(f.id)||
   (f.words[0]||f.doing||'').toLowerCase().split(/[^a-z0-9_-]+/).some(w=>words.has(w))))
 }
 
@@ -73,7 +73,7 @@ export async function start({studio,git,g,blocks,args}){
  const status=git('status','-sb').trim().split('\n')
  console.log(status.slice(0,8).join('\n'))
  if(status.length>8)console.log('More changes. Run git status before editing.')
- const open=load(where.list).filter(f=>f.state!=='solved')
+ const open=load(where.list).filter(f=>f.state==='open')
  const hits=openFaults(open,g,blocks)
  console.log(open.length+' open, '+hits.length+' possible matches'+(fresh.length?' | imported '+fresh.map(f=>f.id).join(' '):''))
  for(const f of hits.slice(0,6))console.log(f.id+' '+(f.by||'free')+' '+clip(f.words[0]||f.doing||'see report',76))

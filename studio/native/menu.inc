@@ -489,7 +489,7 @@ static bool vesselReadout(int j,int deck,int x,int y,char* title){
 // What the buttons do just now, for whichever of the two is in player 1's hands.
 static const char* hint(int kind){
  static constexpr const char* pads[]={"","L1  Weapons    R2  Use    Triangle  Pilot's seat","Triangle  Cabin    R3  View    Square  Gear    Hold Circle  Jump out","Cross  Cannon    Triangle  Missile    R3  View    Square  Gear","R2 / L2  Throttle    Stick  Steer    R3  View    Triangle  Walk about","Triangle  Take the wheel    L1  Weapons    Cross  Jump","Square  Go to the wheel    Triangle  Step ashore    Cross  Jump"};
- static constexpr const char* board[]={"","Q  Weapons    Click  Use    V  Pilot's seat","V  Cabin    C  View    G  Gear    F  Jump out","Click  Cannon    X  Missile    C  View    G  Gear    F  Jump out","W S  Throttle    A D  Steer    C  View    F  Walk about","F  Take the wheel    Q  Weapons    Space  Jump","C  Go to the wheel    V  Step ashore    Space  Jump"};
+ static constexpr const char* board[]={"","Q  Weapons    Click  Use    V  Pilot's seat","V / F  Cabin    C  View    G  Gear","Click  Cannon    X  Missile    C  View    G  Gear    F  Cabin","W S  Throttle    A D  Steer    C  View    F  Walk about","F  Take the wheel    Q  Weapons    Space  Jump","C  Go to the wheel    V  Step ashore    Space  Jump"};
  return hasController07[0]?pads[kind]:board[kind];
 }
 static void optics(){

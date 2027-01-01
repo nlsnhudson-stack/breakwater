@@ -75,23 +75,40 @@ export function add(list,words,extra={}){if(!clean(words??''))throw Error('Say w
 export function say(list,id,words){const f=get(list,id);f.words.push(clean(words));keep(list,f);return f}
 export function take(list,id,by){
  const f=get(list,id);if(!by)throw Error('Say who you are: --by Claude or --by Codex');if(f.state==='solved')throw Error(`${f.id} is solved: ${f.solved.at(-1).fix}\nLeave it alone unless it has been seen again; then: reopen ${f.id} --why "..."`)
+ if(f.state==="closed")throw Error(f.id+" is closed. Reopen it if seen again.")
  if(f.by&&f.by!==by)throw Error(`${f.by} has been working on ${f.id} since ${f.since}. Pick another, or ask the player.`)
  f.by=by;f.since=today();keep(list,f);return f
 }
 export function solve(list,id,{by,cause,fix,check,commit}={}){
  const f=get(list,id);if(f.state==='solved')throw Error(f.id+' is already solved')
+ if(f.state==="closed")throw Error(f.id+" is closed")
  for(const [k,v] of Object.entries({by,cause,fix,check}))if(!v||v===true||clean(v).length<(k==='by'?2:12))throw Error(`A solved fault needs --${k}: the next agent has only this to go on`)
  ;(f.solved??=[]).push({on:today(),by,cause:clean(cause),fix:clean(fix),check:clean(check),...(commit?{commit}:{})});f.state='solved';delete f.by;delete f.since;keep(list,f);return f
 }
-export function reopen(list,id,why){const f=get(list,id);if(f.state!=='solved')throw Error(f.id+' is open already');if(!why||why===true)throw Error('Say what was seen: --why "..."');f.state='open';f.words.push('Seen again '+today()+': '+clean(why));keep(list,f);return f}
+export function close(list,id,by,why){
+ const f=get(list,id)
+ if(f.state!=='open'||!by||!why||why===true||by===true)throw Error('Close an open report with --by and --why')
+ if(f.by&&f.by!==by)throw Error(f.id+' belongs to '+f.by)
+ f.state='closed'
+ f.closed={on:today(),by,why:clean(why)}
+ delete f.by;delete f.since
+ keep(list,f);return f
+}
+export function reopen(list,id,why){const f=get(list,id);if(f.state==='open')throw Error(f.id+' is open already');if(!why||why===true)throw Error('Say what was seen: --why "..."');f.state='open';f.words.push('Seen again '+today()+': '+clean(why));keep(list,f);return f}
 export const find=(list,words)=>{const w=String(words).toLowerCase().split(/\s+/).filter(Boolean);return load(list).filter(f=>{const t=JSON.stringify([f.words,f.solved,f.doing]).toLowerCase();return w.every(x=>t.includes(x))})}
 
 const title=f=>f.words[0]??`No words yet: ${f.doing??'seen in the game'}, looking at ${f.at?f.at.map(v=>Math.round(v)).join(' ')+' (east, up, south)':'the sky'}`
 function writeList(list){
- const all=load(list),open=all.filter(f=>f.state!=='solved'),done=all.filter(f=>f.state==='solved').reverse(),out=[]
+ const all=load(list),open=all.filter(f=>f.state==='open'),done=all.filter(f=>f.state==='solved').reverse(),out=[]
  out.push('# Faults','','Written by `node tools/faults.mjs`, run in `studio`. Do not edit it by hand.','','**Solved faults are finished.** Do not look into, rework or "improve" one unless the player reports it again. Read how a like one was solved before starting on a new one.','',`## Open: ${open.length}`,'')
  for(const f of open){out.push(`- **${f.id}** ${title(f)}${f.by?` *(${f.by} is on it since ${f.since})*`:''}`);for(const w of f.words.slice(1))out.push('  - '+w);if(f.solved)out.push('  - Fixed before, and it came back: '+f.solved.at(-1).fix);if(f.maybe?.length)out.push('  - Same place as solved '+f.maybe.join(', ')+': read that first')}
- if(!open.length)out.push('None.');out.push('',`## Solved: ${done.length}`,'')
+ if(!open.length)out.push('None.')
+ const closed=all.filter(f=>f.state==='closed').reverse()
+ if(closed.length){
+  out.push('',`## Closed by request: ${closed.length}`,'')
+  for(const f of closed)out.push(`### ${f.id} ${title(f)}`,`- ${f.closed.on}, ${f.closed.by}. ${f.closed.why}`,...f.words.slice(1).map(w=>'  - '+w),'')
+ }
+ out.push('',`## Solved: ${done.length}`,'')
  for(const f of done){const s=f.solved.at(-1);out.push(`### ${f.id} ${title(f)}`,`- Cause: ${s.cause}`,`- Fix: ${s.fix}`,`- Checked with: ${s.check}`,`- ${s.on}, ${s.by}${s.commit?', commit '+s.commit:''}`,'')}
  const to=path.join(list,'FAULTS.md');fs.writeFileSync(to+'.partial',out.join('\n').trimEnd()+'\n');fs.renameSync(to+'.partial',to)
 }
@@ -110,13 +127,14 @@ if(process.argv[1]&&path.resolve(process.argv[1])===fileURLToPath(import.meta.ur
  try{
   for(const f of await takeIn({list,game}))console.log('New:',f.id,title(f))
   const brief=f=>console.log(`${f.id} ${f.state}${f.by?' ('+f.by+')':''}  ${title(f)}`)
-  if(what==='list'){const all=load(list),open=all.filter(f=>f.state!=='solved');open.forEach(brief);console.log(`${open.length} open, ${all.length-open.length} solved. Solved ones are finished: faults/FAULTS.md says how.`)}
+  if(what==='list'){const all=load(list),open=all.filter(f=>f.state==='open');open.forEach(brief);console.log(`${open.length} open, ${all.filter(f=>f.state==="closed").length} closed, ${all.filter(f=>f.state==="solved").length} solved. Solved ones are finished: faults/FAULTS.md says how.`)}
   else if(what==='show'){const f=get(list,plain[0]),dir=path.join(list,f.id);brief(f);f.words.slice(1).forEach(w=>console.log('  '+w));f.solved?.forEach(s=>console.log(`Solved ${s.on} by ${s.by}\n  cause: ${s.cause}\n  fix: ${s.fix}\n  checked with: ${s.check}`));if(f.maybe?.length)console.log('Same place as solved',f.maybe.join(', '));const r=path.join(dir,'report.txt');if(fs.existsSync(r))console.log('\n'+fs.readFileSync(r,'utf8'));for(const n of ['picture.png','game.bin'])if(fs.existsSync(path.join(dir,n)))console.log(path.join(dir,n))}
   else if(what==='look'){const {ok,run,dir}=look(list,plain[0]);for(const n of ['then','after','wide']){const p=path.join(run,`bell-fault-${n}.tga`);if(fs.existsSync(p)){await picture(p,path.join(dir,n+'.png'));fs.rmSync(p);console.log(path.join(dir,n+'.png'))}}if(!ok)process.exitCode=1}
   else if(what==='add')brief(add(list,plain.join(' ')))
   else if(what==='say')brief(say(list,plain[0],plain.slice(1).join(' ')))
   else if(what==='take')brief(take(list,plain[0],flag.by))
   else if(what==='solve')brief(solve(list,plain[0],flag))
+  else if(what==="close")for(const id of plain)brief(close(list,id,flag.by,flag.why))
   else if(what==='reopen')brief(reopen(list,plain[0],flag.why))
   else if(what==='find'){const r=find(list,plain.join(' '));r.forEach(f=>{brief(f);if(f.solved)console.log('   fix: '+f.solved.at(-1).fix)});if(!r.length)console.log('Nothing like that')}
   else throw Error('No such command: '+what)

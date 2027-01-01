@@ -111,7 +111,7 @@ void guestControls(float dt){
  auto& a=currentAir();if(a.pilot!=2||replay||pause||help)return;
  if(tap(32768)&&single[a.model]&&!a.crashed&&!a.grounded&&!(pad.buttons&32)){weapons(a,1,false,true);return;}
  if(pressed['M']||tap(32768)){enter(1);return;}
- if((pressed['O']||exitPad06())&&!a.grounded&&!a.crashed){enter(1);return;}
+ if((pressed['O']||(exitPad06()&&!(pad.buttons&8192)))&&!a.grounded&&!a.crashed){enter(1);return;}
  if(pressed['O']||exitPad06()){
   a.pilot=0;a.pitchStick=a.bankStick=a.rudder=a.thrust=0;
   guest={a.p+a.orient().x*(fleet[a.model].spec.radius+1.3f),a.yaw,-.2f,0,a.v.y,1,false};
