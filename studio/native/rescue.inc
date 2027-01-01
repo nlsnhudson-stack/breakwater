@@ -180,12 +180,16 @@ static bool firefighter(Soul& s,Call& c,int k,Actors::State* a){
  case PickUp:case Give:{
   Soul* h=find(s.patient);if(!h||h->carried!=2){s.patient=0;s.task=Idle;return true;}
   const bool down=s.task==Give;const float u=liftPhase(s,0);const float blend=u*u*(3-2*u);
-  const V side=rightOf(s.f),rest=down?s.goal+side*(.86f*h->look.tall-.55f):s.lead;
+  // The ground pose adds .55 m along the casualty's facing direction.
+  // Place the body over the centre of the space checked by bedSpace.
+  const V side=rightOf(s.f),rest=down?s.goal-side*.55f:s.lead;
   cradle(s);h->p=rest+(h->p-rest)*blend;h->carriedPose=blend;s.pace=0;
   if(simTick-s.since<78)return true;
   if(!down||!bedSpace(s.goal,side,&s)){
    s.task=Bear;s.since=simTick;s.near=false;return true;
   }
+  if(h->doll){Dolls::drop(h->doll);h->doll=0;}
+  h->loose=h->tumble=h->airTime=0;
   h->carried=0;h->floor=h->p.y;h->was=h->p;h->since=simTick;
   // Hand off to an idle medic in this scene, preserving active treatment.
   for(int i=0;i<C::count;i++){

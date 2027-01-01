@@ -1,5 +1,13 @@
 # Work in progress
 
+## Fault follow-up, Codex, 1 January 2027
+
+<!-- topics: aircraft people emergency-services weapons -->
+F071 to F079 and F082. native/passengers.inc, passenger_checks.inc, crowd.inc, doll_checks.inc and dolls.inc passed riders, cabin brain, belts, dolls and wounds. Replays start with different people. Check a fresh occupied A320 breach, a safe jump, hand contact and visible crash injuries, then a close rocket impact with Full gore. F029 and F030. native/rescue.inc and crowd.inc passed the shops scene, rescue and dolls. Check the firefighter's hands and a complete set-down beside a bench. The older saves failed to load.
+
+<!-- topics: aircraft performance rendering destruction vehicles -->
+F033, F037 and F047. native/speed_checks.inc and docs/performance.md record the new A380 office run. Check the late obscured camera and repeat with multiple wrecks. F034 to F036 need a new fixed view with and without temporal smoothing. F054 to F056. The overhead tower, ride and cars checks passed. The new side camera shows the climb but the final view is obstructed. Check the low edge and measure tyre clearance on an open route. The tighter lip limit stopped the car early and was reverted.
+
 ## Aircraft passenger pilot, Codex, 1 January 2027
 
 <!-- topics: aircraft people studio -->

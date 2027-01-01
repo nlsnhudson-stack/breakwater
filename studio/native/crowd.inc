@@ -843,7 +843,7 @@ static void draw(){
   s.now=s.fade<1?F::mix(s.from,k,F::ramp(0,1,s.fade)):k;
   if(s.armOff&&s.state!=Down&&s.state!=Crawl)hang(s,s.now,dt);
   F::add(p,f,up,s.look,s.now,s.open);F::latest()->look.kit|=held;if(s.state==Crawl)plantHands(s,*F::latest(),s.was+(s.p-s.was)*mixing+s.slip);++Actors::people;
-  if((s.state==Down||s.state==Rise||s.state==Crawl)&&limp(s)){const float w=clamp(s.loose,0,1);
+  if(s.carried!=2&&(s.state==Down||s.state==Rise||s.state==Crawl)&&limp(s)){const float w=clamp(s.loose,0,1);
    auto body=Dolls::shown(s.doll,mixing,w*w*(3-2*w));
    auto& d=Dolls::doll[s.doll-1];
    if(d.detached&&Stain::much()==2&&F::count<F::most&&F::limpN+1<F::most){

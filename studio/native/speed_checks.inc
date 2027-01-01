@@ -45,6 +45,7 @@ static void drive(const char* name,int seconds){
  double last=now(),debt=0;
  for(int s=0;s<seconds;s++){
   double movement=stepSpent[0],physics=stepSpent[1],people=stepSpent[5],dolls=Dolls::spent;
+  const double sweep=Flight::airSpent[2],parts=Flight::airSpent[3],hull=Flight::airSpent[1];
   double frames=0,sum=0,worst=0,pic=0,tk=0;int ticks=0;float slow=0;const double start=now();
   while(now()-start<1){
    const double begin=now();const int id=++sequence,slot=id&7;
@@ -61,6 +62,8 @@ static void drive(const char* name,int seconds){
    pace.record({id,1000*(done-begin),1000*(t-inputStart),1000*(r-t),1000*(drawn-r),1000*(done-drawn),-1});
   }
   if(ticks&&opt("--timings")){
+   logline("AIR %s %d sweep %.2f parts %.2f hull %.2f",name,s,
+    (Flight::airSpent[2]-sweep)/ticks,(Flight::airSpent[3]-parts)/ticks,(Flight::airSpent[1]-hull)/ticks);
    logline("COST %s %d motion %.2f physics %.2f people %.2f dolls %.2f moving %d parts %d",name,s,
     (stepSpent[0]-movement)/ticks,(stepSpent[1]-physics)/ticks,(stepSpent[5]-people)/ticks,
     (Dolls::spent-dolls)/ticks,Phys::moving,Phys::pieces);
@@ -132,20 +135,35 @@ static void approachFall(V tower){
    user.eye=from+V{0,1.132f,0};user.yaw=atan2f(dir.x,-dir.z);
   }else user.mode=1;
   const V start=user.eye;float up=0,jump=0,travelled=0,inside=0;
+  auto sideView=[&](){
+   const V side={dir.z,0,-dir.x};
+   V best=user.eye+V{0,3,0};
+   float clearance=0;
+   for(int sign=-1;sign<=1;sign+=2){
+    const V ray=norm(side*float(sign)+V{0,.24f,0}-dir*.28f);
+    float distance=4.7f;
+    V normal;
+    ::Live::ray(user.eye,ray,distance,normal);
+    if(distance>clearance){clearance=distance;best=user.eye+ray*(distance-.16f);}
+   }
+   return look(best,user.eye-V{0,.42f,0});
+  };
   for(int k=0;k<900;k++){
    float last=user.eye.y;travel(1.f/60,1,0,false,false);tick();eventCount=0;
    up=mx(up,user.eye.y-start.y);jump=mx(jump,ab(user.eye.y-last));
    float top;if(drive&&Phys::Mound::top(user.eye.x,user.eye.z,top)){
     const float depth=top-user.eye.y+1.132f;
-    if(depth>inside+.05f)logline("BANK crest tick=%d depth=%.2f speed=%.2f grounded=%d",k,depth,user.v,user.grounded);
+    if(depth>inside+.05f){
+     logline("BANK crest tick=%d depth=%.2f speed=%.2f grounded=%d",k,depth,user.v,user.grounded);
+    }
     inside=mx(inside,depth);
    }
    if(up>1&&user.eye.y-last>0&&user.eye.y-start.y>=up&&up-(user.eye.y-last)<=1)
-    BellQA::frame(look(user.eye+V{dir.z*8,5,-dir.x*8}-dir*6,user.eye),drive?"car-rise":"foot-rise");
+    BellQA::frame(sideView(),drive?"car-rise":"foot-rise");
    travelled=dot(user.eye-from,dir);if(travelled>len(goal-from)+8)break;
   }
   logline("BANK drive=%d distance=%.2f up=%.2f jump=%.2f inside=%.2f",drive,travelled,up,jump,inside);
-  BellQA::frame(look(user.eye+V{dir.z*8,5,-dir.x*8}-dir*6,user.eye),drive?"car-bank":"foot-bank");
+  BellQA::frame(sideView(),drive?"car-bank":"foot-bank");
  }
 }
 // Compare the same fall at the same ticks. Keep the camera independent
@@ -204,6 +222,22 @@ static void fixedTower(V tower){
 static void run(){
  using namespace Flight;BellQA::mapStart();auto& p=Quality::picks;Quality::choose(option("--level=",3));p.lines=option("--lines=",1440);p.sync=0;Quality::applySync();
  const V o=streetOrigin,tower=o+V{263,92,60};user.mode=0;clearWorld();visitStreet();consume();
+ if(opt("--a380-offices")){
+  const V goal=o+V{457,18,-6};
+  fly(7,goal-V{speed(7)*3,0,0},goal,1);
+  drive("offices",option("--long=",20));
+  const auto& a=plane;
+  const Camera view=Flight::view(0);
+  auto surface=[](V p){
+   const float y=mx(p.y+5,5.f);
+   return runway({p.x,y,p.z},y+12);
+  };
+  const float ground=surface(a.p);
+  const float cameraGround=surface(view.eye);
+  logline("OFFICES crashed %d aircraft %.2f above %.2f camera %.2f above %.2f",a.crashed,a.p.y,ground,view.eye.y,cameraGround);
+  if(!a.crashed||ground<-900||cameraGround<-900||a.p.y<ground||view.eye.y<cameraGround)fail("A380 office crash or ground clearance");
+  logline("FPS DONE");return;
+ }
  if(opt("--street")){ // into the shops, then watched from the pavement
   fly(2,o+V{-232,120,560},o+V{-232,6,59},.8f);drive("crash",9);if(Flight::aboard(0))Flight::leave();user.mode=0;V eye=o+V{-250,1.7f,92};const float g=floorY(eye+V{0,30,0},60);if(g>-900)eye.y=g+1.7f;user.eye=eye;const V f=norm(o+V{-232,2,59}-eye);user.yaw=atan2f(-f.z,f.x);user.pitch=0;drive("street",option("--long=",70));logline("FPS DONE");return;}
  fly(2,tower+V{0,60,900},tower+V{0,60,0},.6f);if(opt("--fixed-tower")){fixedTower(tower);return;}drive("before",4);
