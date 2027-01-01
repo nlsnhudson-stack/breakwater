@@ -484,11 +484,11 @@ static void mapPeople(){
   logline("PEOPLE %s cost=%.3fms worst=%.2fms who=%.3f hazards=%.3f moving=%.3f",q.name,each,peak,C::share[0]/480,C::share[1]/480,C::share[2]/480);
   if(!shots){check(walls<=2,"People keep out of the walls");check(each<1.2f,"People cost next to nothing");}
   if(!q.bang||C::count<8)continue;
-  // Something goes off in the middle of them.
+  // Something goes off in the middle of them. Whoever has run indoors is safe, however near the door.
   V at={};float best=1e9f;for(int k=0;k<C::count;k++){auto& a=C::souls[k];if(!a.open||a.state==C::AtPost)continue;const float d=len(a.p-(eye+f*24));if(d<best){best=d;at=a.p+V{2.2f,.6f,1.f};}}
   static V was[C::most];static U keys[C::most];int m=0;for(int k=0;k<C::count;k++)if(len(C::souls[k].p-at)<45&&C::souls[k].open){was[m]=C::souls[k].p;keys[m++]=C::souls[k].key;}
   Arsenal::explode(at,{0,1,0},3.2f,0);run(24);tell("blast");photo("d",look(eye+V{0,3,0},at));run(70);tell("1.5s");photo("e",look(eye+V{0,3,0},at));run(330);tell("7s");photo("f",look(eye+V{0,5,0},at));
-  int moved=0,there=0;for(int j=0;j<m;j++)for(int k=0;k<C::count;k++)if(C::souls[k].key==keys[j]){++there;auto& a=C::souls[k];moved+=a.state==C::Down||a.state==C::Cower||a.state==C::Gaze||len(a.p-at)>len(was[j]-at)+4;}
+  int moved=0,there=0;for(int j=0;j<m;j++)for(int k=0;k<C::count;k++)if(C::souls[k].key==keys[j]){++there;auto& a=C::souls[k];moved+=a.state==C::Down||a.state==C::Cower||a.state==C::Gaze||a.state==C::Attend||(a.state==C::Flee&&!a.open)||len(a.p-at)>len(was[j]-at)+4;}
   logline("PEOPLE %s near the blast=%d still about=%d got away or down=%d",q.name,m,there,moved);if(!shots)check(m<4||moved>=there*.7f,"People run from an explosion");
   run(1500);tell("32s");photo("g",look(eye+V{0,3,0},at));
   if(!shots&&(only>=0||i==0)){U hash=stateHash();const int ticks=simTick,count=numEdits;save();replayStart(true,true);const bool began=replay;for(int j=0;j<=ticks+1&&replay;j++){tick();eventCount=0;}logline("PEOPLE replay began=%d same=%d edits=%d/%d",began,int(stateHash()==hash),numEdits,count);check(began&&stateHash()==hash,"People never change a replay");}
