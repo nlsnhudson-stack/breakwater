@@ -283,7 +283,11 @@ void blast(V p,float r){
    Dolls::burst(s.doll,p,(2.6f+6.4f*k)*mn(1.23f,.71f+r*.068f),r*1.7f+.8f);
    s.hurt=B(s.hurt||k>.5f);s.since=simTick;
   }
-  blastInjury(s,p,k*mn(1.5f,r*.15f));
+  // The standard rocket has a 3.5 m radius. Use the distance to the
+  // impact for its closest hits, retaining the falloff for wider blasts.
+  float strength=k*mn(1.5f,r*.15f);
+  if(r==3.5f)strength=mx(strength,1.4f-l*1.4f/r);
+  blastInjury(s,p,strength);
  }
  alarm(p,70+r*13,Blast);
 }

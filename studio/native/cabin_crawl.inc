@@ -2,7 +2,7 @@
 // Probe in the settled section's gravity frame, reusing the player's support.
 static bool crawlFloor(const A::State& a,int part,V up,V at,V& foot){
  if(partOf(a,at.z)!=part||!A::footIn(a,at+up*.58f,up,foot))return false;
- return ab(dot(foot-at,up))<.32f&&!pastNose(a,foot)&&A::roomFor(a,foot,up);
+ return ab(dot(foot-at,up))<.32f&&A::roomFor(a,foot,up);
 }
 static bool crawlExit(const Load& l,const A::State& a,int part,Rider& r,V up){
  const auto& s=l.part[part];float best=1e6f;

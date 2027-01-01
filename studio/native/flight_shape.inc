@@ -1,14 +1,6 @@
 // One set of samples drives continuous collisions, standing on wrecks, and
 // the clipped span rendered in both passes. Store stations in airframe space.
-static V deformed(const State& a,V p){
- if(a.crush>0){
-  float l=length(a.model),t=clamp((-p.z-.13f*l)/(.37f*l),0,1);
-  float fold=1+t*(.03f+.052f*sinf(t*21+p.x*.35f));
-  p.x*=fold;p.y*=fold;p.z+=a.crush*t*t;
- }
- return p;
-}
-static V pilotEye(const State& a){return deformed(a,fleet[a.model].spec.eye);}
+static V pilotEye(const State& a){return fleet[a.model].spec.eye;}
 static bool wing(int part){return part==2||part==3;}
 static V flexOffset(V guide,V bend,V p){
  float x=ab(p.x),t=mn(1,x*guide.x);
@@ -28,7 +20,7 @@ static V podOffset(const State& a,int part){
 static V wingBow(const State& a,int k);static float wingSpring(const State& a);static float wingDamping(const State& a);
 #include "flight_street.inc"
 static V probeLocal(const State& a,const Probe& p){
- if(!p.part)return deformed(a,p.p);
+ if(!p.part)return p.p;
  return wing(p.part)?bentWing(a,p.part,p.p):p.p+podOffset(a,p.part);
 }
 static int shellOwner(const State& a,float z){

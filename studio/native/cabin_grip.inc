@@ -19,7 +19,7 @@ static float gripPhase(const Rider& r){return mn(1,r.hands.age/Moves::seconds(st
 static bool touching(U word,float t){return word&&t*255>=float(word&255)&&t*255<float((word>>8)&255);}
 static bool anchored(const Load& l,const Rider& r,int j){
  const int k=r.hands.seat[j];const V p=r.hands.point[j];const auto& a=*l.of;
- return (k<0||bolted(a,k))&&partOf(a,p.z)==partOf(a,r.at.z)&&!A::emptySkinOf(a,p)&&!pastNose(a,p);
+ return (k<0||bolted(a,k))&&partOf(a,p.z)==partOf(a,r.at.z)&&!A::emptySkinOf(a,p);
 }
 static int attempts,caught,released;
 static void release(Rider& r){

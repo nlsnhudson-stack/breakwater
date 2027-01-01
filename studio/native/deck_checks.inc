@@ -12,7 +12,7 @@ static void mapDeck(){
   user.mode=0;clearWorld();visitStreet();consume();launch06(0,c,false);auto& a=plane;a.p=over;a.yaw=.6f;a.v=forward(.6f)*speed(c);a.gear=a.gearDown=0;a.throttle=.8f;fly(30);
   auto& f=fore[c];const V e=fleet[c].spec.eye;auto q=a.orient();
   {Camera v=look(a.p+q.rotate(V{-1.9f*cabin[c].half,e.y+.9f,e.z-(c==5?3.2f:5.f)}),a.p+q.rotate(V{0,e.y-.1f,e.z+.3f}));v.tanHalfY=.5f;shot("outside",c,v);v=look(a.p+q.rotate(V{.6f*cabin[c].half,e.y+1.6f,e.z-(c==5?4.f:7.f)}),a.p+q.rotate(V{0,e.y,e.z}));v.tanHalfY=.32f;shot("glass",c,v);}
-  a.cockpit=1;a.crush=length(c)*.18f;test(len(Flight::view(0).eye-a.p-q.rotate(deformed(a,e)))<.01f,"Pilot follows the folded nose",c);a.crush=0;a.viewYaw=2.75f;a.viewPitch=-.1f;fly(1);shot("back",c,Flight::view(0));a.viewYaw=0;a.viewPitch=0;fly(1);shot("fly",c,Flight::view(0));a.viewYaw=-1.f;a.viewPitch=-.35f;fly(1);shot("port",c,Flight::view(0));a.viewYaw=a.viewPitch=0;a.cockpit=0;
+  a.cockpit=1;a.crush=length(c)*.18f;test(len(Flight::view(0).eye-a.p-q.rotate(e))<.01f,"Cockpit stays aligned after a nose impact",c);a.crush=0;a.viewYaw=2.75f;a.viewPitch=-.1f;fly(1);shot("back",c,Flight::view(0));a.viewYaw=0;a.viewPitch=0;fly(1);shot("fly",c,Flight::view(0));a.viewYaw=-1.f;a.viewPitch=-.35f;fly(1);shot("port",c,Flight::view(0));a.viewYaw=a.viewPitch=0;a.cockpit=0;
   if(c==2){
    const State level=a;
    auto& rider=a.walkers[0];

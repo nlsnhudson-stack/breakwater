@@ -78,11 +78,10 @@ static void airFracture(State& a,V site,V incoming){
 static void crumple(State& a){
  if(!a.impactTick||a.age-a.impactTick>14||a.impactV.y>=-7)return;
  float axial=mx(0,dot(a.impactV,-a.orient().z));
- float lengthLoss=length(a.model)*.161f*clamp((axial-9)/60,0,1)*clamp(-a.impactV.y/30,0,1);
- // As the skin folds, the crushed end recedes along the aircraft's
- // axis. A nose cannot rebound as if the shortening shell were rigid.
+ float damage=length(a.model)*.161f*clamp((axial-9)/60,0,1)*clamp(-a.impactV.y/30,0,1);
+ // Keep the impact severity for the finish and injury rules.
  float t=clamp(float(a.age-a.impactTick)/14.f,0,1);
- a.crush=mx(a.crush,lengthLoss*t*(2-t));
+ a.crush=mx(a.crush,damage*t*(2-t));
 }
 struct GroundPoint{V at,arm;float d;int k;};
 // Convert normal impact and a small share of sliding work into the

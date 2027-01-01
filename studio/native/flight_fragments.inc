@@ -545,7 +545,7 @@ static float insideBody(const State& a,V at,float r,V& out,V& speed,int own=0){
  float most=0;const float l=length(a.model)*.5f;const bool ends=own==1||own==aftBay;
  for(int k=0;k<(a.snapped&&a.piece[1].away?2:1);k++){if(k&&own==1)continue;
   const Attitude q=k?a.piece[1].orient():a.orient();const V from=k?a.piece[1].p-q.rotate(a.piece[1].pivot):a.p;const V p=q.inverse(at-from);
-  if(k?p.z<tailFrom(a):p.z>(a.snapped?a.seam:l*.9f))continue;if(p.z<-l*.92f+a.crush||p.z>l*.9f)continue;
+  if(k?p.z<tailFrom(a):p.z>(a.snapped?a.seam:l*.9f))continue;if(p.z<-l*.92f||p.z>l*.9f)continue;
   const V s=CrashFX::section(fleet[a.model],p.z);V d{p.x-s.x,p.y-s.y,0};const float far=len(d);if(s.z<.3f||far>s.z+r)continue;
   // Under the floor there is some give: that is where the wings were fixed.
   const float hard=p.y<cabin[a.model].floor?s.z*.72f:s.z*.97f;float in=hard+r-far;if(in<=most)continue;out=q.rotate(far>.05f?d/far:V{at.x<a.p.x?-1.f:1.f,0,0});
@@ -566,7 +566,7 @@ static void offTheBody(int k,float dt){
   if((k==1||k==aftBay)&&a.impactTick){
    const auto fq=a.orient();const float z1=k==1?length(a.model)*.40f:b.hi,z0=k==1?tailFrom(a):a.seam;
    for(int i=0;i<11;i++)for(int j=0;j<12;j++){
-    const float z=a.seam-.1f-i*.9f;if(z<-length(a.model)*.45f+a.crush)break;const V m=CrashFX::section(fleet[a.model],z);const float an=j*.5235988f;const V p=a.p+fq.rotate({m.x+cosf(an)*m.z*.95f,m.y+sinf(an)*m.z*.95f,z});
+    const float z=a.seam-.1f-i*.9f;if(z<-length(a.model)*.45f)break;const V m=CrashFX::section(fleet[a.model],z);const float an=j*.5235988f;const V p=a.p+fq.rotate({m.x+cosf(an)*m.z*.95f,m.y+sinf(an)*m.z*.95f,z});
     const V l=q.inverse(p-b.p-shift)+b.pivot;if(l.z<z0||l.z>z1)continue;const V s=CrashFX::section(fleet[a.model],l.z);V d{l.x-s.x,l.y-s.y,0};const float far=len(d);float in=s.z*.97f-far;if(in<=most)continue;
     V o=q.rotate(far>.05f?d/far:V{0,1,0});if(l.z-z0<in){in=l.z-z0;if(in<=most)continue;o=q.z*-1.f;}
     most=in;n=o*-1.f;arm=p-b.p-shift;speed=a.v;}}

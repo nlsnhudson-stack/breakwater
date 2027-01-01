@@ -30,7 +30,7 @@ static Camera inspection(State& a,const DamageView06& hit,Rect b){
   V n=CabinKit06::normal(side);
   float sign=hit.p.x<0?-1.f:1.f;
   angle=n+(side<2?V{0,.31f,.34f}:side<4?V{.28f*sign,0,.34f}:V{.35f*sign,.24f,0});
-  target=deformed(a,target);
+
  }else if(side==11){
   angle={target.x>0?-.8f:.8f,.52f,.35f};range=1.12f;
  }else{

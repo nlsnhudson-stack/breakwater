@@ -25,6 +25,13 @@ static void run(){
    }
    failed+=!good;logline("DOLL blast injury %d %s",g,good?"PASS":"FAIL");
   }
+  C::clearAll();
+  Quality::picks.blood=2;
+  auto& near=*C::born(here,{1,0,0},321,F_::Civilian);
+  C::blast(here+V{.35f,.9f,0},3.5f);
+  if(!near.dead||!C::limp(near)||!D::doll[near.doll-1].detached){
+   logline("FAIL F082 close rocket impact");++failed;
+  }
   Quality::picks.blood=blood;
   C::clearAll();
   const int active=D::awake;D::awake=D::busiest;

@@ -5,7 +5,7 @@ static bool stairOpen(const A::State& a,int part){
  if(a.model!=7||!aid[7].stairs)return false;
  for(int i=0;i<=14;i++){
   V p={0,A::upDeck-(A::upDeck-A::lowDeck)*(i/14.f),A::stairsTo-(A::stairsTo-A::stairsFrom)*(i/14.f)};
-  if(partOf(a,p.z)!=part||A::emptySkinOf(a,p)||pastNose(a,p))return false;
+  if(partOf(a,p.z)!=part||A::emptySkinOf(a,p))return false;
  }
  return true;
 }
@@ -16,7 +16,7 @@ static bool aisleOpen(const A::State& a,int part,float floor,float from,float to
   const float z=from+(to-from)*(float(i)/n);
   const float x=a.model==7&&floor>.12f&&z>=A::stairsFrom&&z<=A::stairsTo?1.25f:0;
   const V p={x,floor,z};
-  if(partOf(a,z)!=part||pastNose(a,p))return false;
+  if(partOf(a,z)!=part)return false;
   if(A::emptySkinOf(a,p)&&A::emptySkinOf(a,p+V{.15f,0,0})&&A::emptySkinOf(a,p-V{.15f,0,0}))return false;
  }
  return true;

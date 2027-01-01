@@ -57,7 +57,7 @@ static bool attached(const State& a,const Mark& m){
 }
 static V site(const State& a,const Mark& m){
  int k=m.face-5;
- return a.p+a.orient().rotate(k<1?deformed(a,m.p):wing(k)?bentWing(a,k,m.p):m.p);
+ return a.p+a.orient().rotate(wing(k)?bentWing(a,k,m.p):m.p);
 }
 // A shot aimed through a small puncture can still hit the remaining
 // sill or jamb. A clear opening passes the shot on to the world.
@@ -207,7 +207,7 @@ static bool target(const State& a,const Seat& s,Mark& m,int& seat,V& point,float
  if(stop)*stop=reach;
  if(!panel&&seat<0)return false;
  point=eye+d*reach;
- if(seat>=0||m.face<6)point=deformed(a,point);
+
  return true;
 }
 static bool tapSeat(State& a,int item,V dir,float gain,V at={},int tool=0){

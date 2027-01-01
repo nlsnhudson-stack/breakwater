@@ -108,7 +108,7 @@ template<class Draw>static void rail(const State& a,V start,V end,Draw draw){
  if(start.z>end.z){V swap=start;start=end;end=swap;}
  auto span=[&](V stop){
   const CrashFX::Frame part(a,shellOwner(a,(start.z+stop.z)*.5f));
-  draw(part(deformed(a,start)),part(deformed(a,stop)));
+  draw(part(start),part(stop));
   start=stop;
  };
  if(a.snapped){
@@ -131,7 +131,7 @@ static void draw(const State& a){
   const Shred& s=w->bit[i];
   // A loose strip hangs from one piece, even if its tip swings past the cut.
   const CrashFX::Frame frame(a,shellOwner(a,s.a.z));
-  auto place=[&](V p){return frame(deformed(a,p));};
+  auto place=[&](V p){return frame(p);};
   const V at=place(s.a);const float away=len(at-eye);if(away>62)continue;
   if(s.kind==0){
    // Split long rails at each cut. Both ends of a span use its own frame.

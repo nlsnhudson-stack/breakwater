@@ -39,7 +39,7 @@ static void mapWreck(){
  auto go=[&](int n){while(n--){if(user.mode==1&&!Flight::aboard(0))travel(1/60.f,0,0,false,false);tick();eventCount=0;}Phys::blend=1;};
  // The land itself over a place, whatever has been dug out of it; -1000 where there is none.
  auto land=[&](V p){float top=-1000;query({p.x,p.y,p.z},{.05f,60,.05f},[&](int i){if(boxes[i].flags&4096u&&ab(boxes[i].p.x-p.x)<boxes[i].s.x*.5f&&ab(boxes[i].p.z-p.z)<boxes[i].s.z*.5f)top=mx(top,World::topAt(i,p.x,p.z));});return top;};
- static const int types[]={2,1,7,6,5};int floated=0;Aboard::outFront=0;int out=0,kicked=0,again=0,dead=0;for(auto& k:Safety::saves)k=0;
+ static const int types[]={2,1,7,6,5};int floated=0;int out=0,kicked=0,again=0,dead=0;for(auto& k:Safety::saves)k=0;
  for(int t=from;t<from+many;t++)if(only<0||t==only){
   auto r=[&](U k){return Crowd::rnd(Phys::mix(U(t)*977u+k*131u+7u));};const int c=types[t%5],role=single[c]?0:t%4;
   user.mode=0;clearWorld();Aboard::clear();HullSkin::clear();Dolls::clearAll();visitStreet();consume();Flight::reset();launch06(0,c,false);auto& a=plane;Bind use(a);
@@ -76,10 +76,10 @@ static void mapWreck(){
   if(under>11)query({where.x,where.y,where.z},{.05f,40,.05f},[&](int i){const auto& b=boxes[i];logline("WRECK    column: %.2f to %.2f flags %x ignored %d group %u",b.p.y-b.s.y*.5f,b.p.y+b.s.y*.5f,b.flags,Terrain::ignore(i),b.group);});
   const bool ok=left&&under<60;if(!ok)++bad;out+=left&&rides;kicked+=kicks>0;again+=in;dead+=!rides&&role;
   {const Aboard::Load* l_=Aboard::of(a);int n_=0,h_=0;if(l_)for(int i=0;i<l_->n+l_->crew;i++){n_+=l_->r[i].how!=Aboard::Nobody;h_+=l_->r[i].hurt;}logline("SLAM %d %s speed %.0f down %.0f nose, tail, aft %.1f %.1f %.1f aboard %d dead %d ran %d tears %d snapped %d breaks %d crush %.2f load %.2f",t,Flight::name(c),v0_,-vy_,l_?l_->part[0].worst:-1.f,l_?l_->part[1].worst:-1.f,l_?l_->part[2].worst:-1.f,n_,h_,Aboard::gotOut,a.tears,a.snapped,a.breaks,a.crush,a.load);}
-  // Nobody left hanging where the nose was, and whoever was thrown out lies on something.
-  {const Aboard::Load* l_=Aboard::of(a);int ahead=0,lying=0,hanging=0;float most_=0;if(l_)for(int i=0;i<l_->n+l_->crew;i++){auto& r_=l_->r[i];ahead+=r_.how!=Aboard::Nobody&&r_.how!=Aboard::Flung&&r_.how!=Aboard::Going_&&!r_.doll&&r_.at.z<a.seam&&Aboard::pastNose(a,r_.at+V{0,.85f,0});}
+  // Whoever was thrown out lies on something.
+  {int lying=0,hanging=0;float most_=0;
    for(int i=0;i<Crowd::count;i++){auto& s_=Crowd::souls[i];if(s_.state!=Crowd::Down||s_.carried||len(s_.p-a.p)>120)continue;V low=s_.p;bool still=!Crowd::limp(s_);if(!still){auto& d_=Dolls::doll[s_.doll-1];still=d_.asleep;low=d_.p[0];for(auto& p_:d_.p)if(p_.y<low.y)low=p_;}if(!still||ab(s_.v.y)>.5f)continue;++lying;const float g_=mx(groundY(low+V{0,.25f,0},40),wreckFloor(low+V{0,.25f,0},40));bool on=false;query(low,{.4f,.3f,.4f},[&](int){on=true;});Phys::near06(low,{.4f,.3f,.4f},[&](int j){on|=Phys::together(Phys::bodies[j].p-low,Phys::bodies[j].ext+V{.4f,.3f,.4f});return false;});if(low.y-g_>.35f&&!on){++hanging;most_=mx(most_,low.y-g_);}}
-   floated+=ahead+hanging;logline("THROWN %d crush %.2f: %d out through the nose so far, %d left in front of it, %d lying about, %d of them in mid air (%.2f)",t,a.crush,Aboard::outFront,ahead,lying,hanging,most_);}
+   floated+=hanging;logline("THROWN %d crush %.2f: %d lying about, %d of them in mid air (%.2f)",t,a.crush,lying,hanging,most_);}
   logline("WRECK %d %s %s role %d bank %.2f pitch %.2f down after %d, up %.2f, snapped %d, tears %d, in it %d, kicks %d, steps %d, out %d, on their feet %d (%.1f), back in %d, under %d worst %.1f %s at %.0f %.0f %.0f from %d",t,ok?"PASS":"FAIL",Flight::name(c),role,bank0,pitch0,k,up,snapped,a.tears,rides,kicks,steps,left,standing,stood.y-land(stood),in,under,worst,what,where.x,where.y,where.z,first);
  }
  logline("WRECK out %d, kicked %d, climbed back in %d, thrown out %d, put back on the ground: %d on foot, %d in cars, %d bodies, %d parts",out,kicked,again,dead,Safety::saves[0],Safety::saves[1],Safety::saves[2],Safety::saves[3]);if(only<0&&poked*8>many){logline("FAIL things stick through the sound skin of %d wrecks",poked);++bad;}if(floated)fail("Somebody hangs in mid air beside a wreck");if(bad)fail("Somebody is stuck in a wreck or under the map, or the town is inside of one");logline("MAP WRECK PASS");

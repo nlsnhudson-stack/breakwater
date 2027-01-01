@@ -1,5 +1,7 @@
 # Flight, cabins and wrecks
 
+The nose keeps its length in contact checks and in the rendered aircraft. The impact value in native/impact05.inc drives injury severity and the damaged finish in native/flight.inc. Folding the nose displaced the shell from cabin objects and left visible ripples. The deck check now compares the cockpit view with the original eye position after a hard nose strike.
+
 When the fuselage breaks, each cabin rail ends at the cut and loose strips follow their attachment. The tail check moves the A320 tail 100 metres away and checks that a two metre rail still measures two metres across its two pieces.
 
 Flight surveys contacts before resolving cuts that can move body arrays. Check detached pieces separately. Seats, loose passengers and escape paths depend on the damaged shell.

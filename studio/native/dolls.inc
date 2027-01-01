@@ -148,12 +148,12 @@ static void run(Doll& d){
    auto& a=b.joint[j];if(d.detached==a.b)continue;Spin &qa=d.q[a.a],&qb=d.q[a.b];
    if(tone>.01f){const Spin e=qa*d.aim[j]*F::back(qb);const float o=e.w<0?-2.f:2.f;turnBoth(a.a,a.b,V{e.x,e.y,e.z}*o,1/(a.tone*tone*k*h*h));}
    if(a.hinge){
-    const float cap=(len(d.w[a.b]-d.w[a.a])+80)*h;const V za=turned(qa,{0,0,1}),zb=turned(qb,{0,0,1});turnBoth(a.a,a.b,cross(zb,za),0,cap);
+    const float cap=(len(d.w[a.b]-d.w[a.a])+(cabin?160:80))*h;const V za=turned(qa,{0,0,1}),zb=turned(qb,{0,0,1});turnBoth(a.a,a.b,cross(zb,za),0,cap);
     const V xa=turned(qa,{1,0,0}),xb=turned(qb,{1,0,0}),z=turned(qa,{0,0,1});float t=atan2f(dot(cross(xa,xb),z),dot(xa,xb));
     // Bent the wrong way right round is a knee past straight, not one shut tight.
     if(a.half<0&&t>1.9f)t-=6.2831853f;if(a.half>0&&t<-1.9f)t+=6.2831853f;const float over=t<a.front?a.front-t:t>a.half?a.half-t:0;if(over!=0){turnBoth(a.a,a.b,z*over,0,cap);if(s==steps-1&&ab(over)>bendWorst){bendWorst=ab(over);bent=j;}}
    }else{
-    const float cap=(len(d.w[a.b]-d.w[a.a])+80)*h;const Spin mean=qa*a.rest;const V ya=turned(mean,{0,1,0}),yb=turned(qb,{0,1,0});const V x=cross(yb,ya);const float sn=len(x),t=atan2f(sn,dot(ya,yb));if(t>a.half&&sn>1e-4f){turnBoth(a.a,a.b,x*((t-a.half)/sn),0,cap);if(s==steps-1&&t-a.half>bendWorst){bendWorst=t-a.half;bent=j;}}
+    const float cap=(len(d.w[a.b]-d.w[a.a])+(cabin?160:80))*h;const Spin mean=qa*a.rest;const V ya=turned(mean,{0,1,0}),yb=turned(qb,{0,1,0});const V x=cross(yb,ya);const float sn=len(x),t=atan2f(sn,dot(ya,yb));if(t>a.half&&sn>1e-4f){turnBoth(a.a,a.b,x*((t-a.half)/sn),0,cap);if(s==steps-1&&t-a.half>bendWorst){bendWorst=t-a.half;bent=j;}}
     Spin e=F::back(d.q[a.a]*a.rest)*d.q[a.b];if(e.w<0)e={-e.x,-e.y,-e.z,-e.w};const float u=2*atan2f(e.y,e.w),over=u<-a.twist?-a.twist-u:u>a.twist?a.twist-u:0;if(over!=0&&t<2.6f)turnBoth(a.a,a.b,turned(d.q[a.b],{0,1,0})*over,0,.12f);
    }
   }
@@ -203,6 +203,7 @@ static void run(Doll& d){
  d.jammed=gapWorst>.05f?d.jammed+1:0;if(d.freeFor>0)--d.freeFor;const int caught=b.joint[bent].b;const bool also=bendWorst>.12f&&d.freeFor>0&&!(d.slack_>>caught&1); // one more has caught while the first slips past
  if(d.owner&&bendWorst>.12f&&d.freeFor>0&&d.freeFor<8&&(d.slack_>>caught&1)){d.slack_|=1<<b.joint[bent].a;if(d.freeFor<6)d.freeFor=6;} // and what it hangs from, if that is what is caught
  if(d.owner&&(also||((bendWorst>.18f||gapWorst>.05f||deepWorst>.16f)&&d.freeFor<=0))){d.slack_=(also?d.slack_:0)|1<<caught;for(auto& k:b.joint)if(k.a==caught)d.slack_|=1<<k.b;if(bendWorst<.1f)d.slack_=0x7f8;d.freeFor=12;}
+
  d.jam=d.held&&(gapWorst>.05f||bendWorst>.2f||deepWorst>.12f)?d.jam+1:d.jam>0?d.jam-1:0;
  if(isTest){if(d.strained==5&&bendWorst>.3f)logline("DOLL strained joint %d angle %.2f age %.2f cabin %d held %d",bent,bendWorst,d.age,int(cabin),int(d.held));if(gapWorst>worstGap)worstGap=gapWorst;if(bendWorst>worstBend){worstBend=bendWorst;bentAt=bent;}if(deepWorst>worstDeep)worstDeep=deepWorst;
   // A knock may give for a few frames. What anyone would see is what stays.

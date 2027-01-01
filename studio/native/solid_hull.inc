@@ -4,7 +4,7 @@
 namespace SolidHull {
 struct Body {Attitude q;V o;float z0,z1;int part;};
 static int bodies(const State& a,Body* out){
- const float l=length(a.model)*.5f;int n=0;out[n++]={a.orient(),a.p,-l*.92f+a.crush,a.snapped?a.seam:l*.82f,0};
+ const float l=length(a.model)*.5f;int n=0;out[n++]={a.orient(),a.p,-l*.92f,a.snapped?a.seam:l*.82f,0};
  if(a.snapped&&a.piece[1].away){const auto q=a.piece[1].orient();out[n++]={q,a.piece[1].p-q.rotate(a.piece[1].pivot),tailFrom(a),l*.82f,1};}return n;
 }
 // Whether the skin is whole on that side of the body, and a little way round.

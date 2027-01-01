@@ -181,12 +181,7 @@ void main(){
   twist=t*t*b.x;
   tilt=sign(pos.x)*(2.*g.x*t*offset-vec2(twist*g.z,0.));
  }
- if(m[2].w<0.&&pose[22][1].x>0.){
-  float zone=clamp((-pos.z-pose[22][1].y)*pose[22][1].z,0.,1.);
-  float buckle=sin(zone*21.+pos.x*.35)*.052;
-  raw.xy*=1.+zone*(buckle+.03);
-  raw.z+=pose[22][1].x*zone*zone;
- }
+
  vec3 p=mat3(m)*raw+m[3].xyz;
  original=pos;
  float lo=m[1].w,hi=m[2].w;
@@ -371,11 +366,30 @@ void main(){
    rough+=.35*scar;
    ao*=mix(.68,1.,smoothstep(.02,.18,abs(p.x)/max(1.,pose[21][3].y)));
   }else{
-   float nose=max(.0,-p.z-.13*pose[21][3].z);
-   float crush=clamp(pose[22][1].x*.39,0.,1.)*smoothstep(.1,.31,nose/max(1.,pose[21][3].z));
-   float buckle=.5+.5*sin(13.*p.z+4.*uv.y+3.*weather);
-   base*=1.-crush*(.38+.5*buckle);
-   rough+=.44*crush;
+   // Impact damage follows the skin in local coordinates. Paint chips
+   // expose metal along the edges of irregular dents and ground scrapes.
+   float nose=smoothstep(.14,.43,-p.z/max(1.,pose[21][3].z));
+   float damage=max(nose*clamp(pose[22][1].x*.39,0.,1.),scuff*.67);
+   if(damage>.01){
+    vec3 q=p*vec3(2.1,2.4,1.6);
+    float dent=noise(q.xy+q.z*vec2(.42,.81));
+    float gouge=noise(p.xy*9.+p.z*vec2(1.3,3.7));
+    float grit=noise(p.zy*31.+p.x*17.);
+    float wear=damage*smoothstep(.32,.78,dent+.31*gouge+.13*grit);
+    float exposed=smoothstep(.48,.84,wear+.19*grit);
+    base=mix(base,vec3(.16,.14,.12),wear*.68);
+    base=mix(base,vec3(.32,.35,.37)*(.6+.55*grit),exposed);
+    metal=mix(metal,.69,exposed);
+    rough+=wear*.39;
+    float depth=wear*(.05+.04*gouge);
+    vec3 dx=dFdx(at),dy=dFdy(at);
+    vec3 u=cross(dy,n),v1=cross(n,dx);
+    float area=dot(dx,u);
+    if(abs(area)>1e-9){
+     vec3 slope=(u*dFdx(depth)+v1*dFdy(depth))/area;
+     n=normalize(n-slope/max(1.,length(slope)*1.4));
+    }
+   }
   }
  }else if(surface==3u){
   // Dark laminated cabin and windscreen glass, with a warm passenger
@@ -655,7 +669,7 @@ void schedule(const State& a){
  }
  nFittings=a.looseCount;
  for(int i=0;i<nFittings;i++){onScreen[i]=a.fittings[i];onScreen[i].body=fittingBody(a,i);}
- matrices[22]={};matrices[22].y={a.crush,length(a.model)*.13f,1.f/(length(a.model)*.37f)};matrices[21]={a.wings[0].bend,float(a.tears),a.wings[1].bend,0,wingGuide(a.model),0,{},0};
+ matrices[22]={};matrices[22].y={a.crush,0,0};matrices[21]={a.wings[0].bend,float(a.tears),a.wings[1].bend,0,wingGuide(a.model),0,{},0};
  matrices[21].p={fleet[a.model].spec.radius,span(a.model),length(a.model)};
  matrices[21].b=-cabin[a.model].floor;matrices[21].show=a.phase;
  matrices[22].z=a.wings[0].scar;matrices[22].c=a.wings[0].depth;

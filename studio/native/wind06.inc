@@ -231,7 +231,7 @@ void wind06(const State& a,V eye){
    V p,radial;if(!edge(a,j,i,key,p,radial))continue;
    int tail=a.snapped&&p.z>=a.seam;
    CrashFX::Frame frame(a,tail);
-   V anchor=frame(deformed(a,p)),normal=frame.q.rotate(radial);
+   V anchor=frame(p),normal=frame.q.rotate(radial);
    V arm=anchor-(tail?a.piece[1].p:a.p);
    V v=tail?a.piece[1].v+cross(a.piece[1].omega,arm):a.v+cross(a.omega,arm);
    float pace=clamp((len(v)-8.f)/63.f,0,1);
