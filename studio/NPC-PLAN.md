@@ -2,6 +2,79 @@
 
 Design goals for F061–F065. The sections below include work beyond the current pilot.
 
+## Next build
+
+<!-- topics: people aircraft performance -->
+Start with passengers. One test should tell the whole story. Follow the same person from an aisle seat to the galley. A bank throws them sideways, they catch a seat, the cabin tears, and the seat comes loose. After a survivable landing they discover the nearest door is blocked, turn back and leave by a safe opening. They should be able to fail at each stage for a visible reason. Keep the same identity, position, momentum and injury state throughout, including when the camera turns away.
+
+### 1. Give passengers a route they can actually follow
+
+<!-- topics: aircraft people -->
+Begin with a repeatable occupied A380 and a single-deck aircraft. Reproduce the queue against the wall reported in F048 before assigning a cause. Check F050 in a freshly damaged cockpit as the replay can omit the affected rider. Log rider, deck, attached section, chosen goal, last progress, obstruction, reroute and point of exit. Record the current cost and the numbers escaping, trapped, incapacitated and waiting.
+
+<!-- topics: aircraft people -->
+In native/passengers.inc exits already considers an open doorway, the broken end and some tears. It largely ranks by distance along the cabin. The fallback can place an unseen survivor outside. Replace that shortcut with a continuous route through actual space. Reuse the opening checks in native/wreck_ways.inc where player and passenger clearance agree. Build one shared route graph per connected cabin section using seat rows, cross aisles, galleys, doors, deck links and surviving stairs. Verify which links really exist for each model. Never join overlapping decks by proximity. A detached tail keeps its own routes and moving frame.
+
+<!-- topics: aircraft people -->
+For each usable door, deployed steps, torn end or breach, test the approach, body clearance through the opening, support beyond it and a safe way down. Reject fire, crushing debris, excessive drops and missing floor. A large opening overhead is not an exit by itself. Once the wreck settles, use world gravity to find support on a side wall or ceiling. Allow a crouch, crawl or climb only where the corresponding motion fits. While airborne, stay restrained or seek support and move away from breaches. An airborne hole is a hazard.
+
+<!-- topics: aircraft people -->
+Share exit costs by mobility and deck. Give each passenger a short memory of the last obstruction, nearest known safe path and current queue. Let the aisle clear before window seats move. Reserve narrow passages briefly and release them on a fall, interruption or loss of progress. Reconsider when the route changes or the queue stops, with a small preference for continuing a viable route. If no route exists, wait in a supported spot, signal for help and retry when conditions change. Hand over to the street crowd only after crossing the opening and reaching safe ground. Keep this true off camera too.
+
+### 2. Make passengers react to the aircraft
+
+<!-- topics: aircraft people physics -->
+Start with the forces already felt by each passenger in native/passengers.inc, including local rotation, effective gravity and airPull. A smooth coordinated turn need not throw anybody. Someone belted stays in their seat, tenses, plants their feet, grips the arms or braces. An unrestrained passenger widens their stance, takes a recovery step and reaches toward an intact seat back, armrest, galley rail or fixed partition. Look toward the intended grip before extending the hand. If already inverted, use the actual supported surface. Never walk normally on an unsupported floor.
+
+<!-- topics: aircraft people physics -->
+Check hand reach, free space, shoulder limits and relative speed before contact. Keep the hand attached in the moving fitting's local coordinates. Let the other hand take weight if it can reach. Feet can slip and the torso can swing. Let sustained load, fatigue, injury, a second impact or a failed fitting break the hold. Preserve velocity when releasing to physics. Test a brief decompression pull, a sustained airflow case and recovery as the pull subsides. Use the existing airflow calculation once. Do not derive physical force from the visual streaks in native/cabin_rush.inc. If a seat tears away the passenger cannot stay anchored to the old cabin position.
+
+<!-- topics: people aircraft studio -->
+Prioritise short, connected movements. Start with unbuckling, getting up, shuffling past knees, stumbling left and right, a missed reach, one-hand catch, two-hand brace, slip, hang, release, landing on knees and getting back up. Follow with squeezing through a row, stepping over debris, crouching through a breach and lowering feet over a sill. Blend by load and vary reaction timing. Keep fingers, elbows, feet and heads clear of seats and walls. Show breathing and eye movement once safe. Test front, rear and profile close-ups in both views.
+
+<!-- topics: studio aircraft people -->
+Studio decision before contact authoring. Movements already edits timed hand, foot and body poses. Add contact start and end markers, left or right hand, release and a seat preview to Movements. Let the aircraft editor expose grip points and usable deck links on existing fittings, with a reach and clearance preview. Store authored data in Studio. The engine owns forces, reach tests, route choice and contact failure. This costs more initially than one fixed seat pose, but works across cabin layouts and lets the player correct grips without recompiling. A smaller first option uses existing movement keys and engine-derived points on seat backs only. It has less precise contacts and no custom rails. Choose the scope before implementing the tools.
+
+### 3. Make the rest of the cabin believable
+
+<!-- topics: aircraft people -->
+First add cabin crew pointing to a working exit, redirecting queues when it fails, and checking rows after landing. Give passengers reasons to be in an aisle during calm flight, such as returning from a toilet or putting a bag away. Add belt checks when the sign changes. On a rough landing show a pause to look around, then a deliberate release and movement. Later add a companion waiting for a slower traveller, helping somebody stand and moving away from the wreck after escape. Protect children, keep fatal impacts final and preserve the existing massive crash rule. Helping and paired hand contact need their own animation checks.
+
+<!-- topics: aircraft people performance -->
+Pass gates include a blocked near door, a newly opened exit, a hole too small, a clear hole with an unsafe drop, a severed stair, an isolated upper deck, two competing queues, a rolled wreck, a failed handhold and no available grip. Follow a passenger on screen and replay off screen with the same starting conditions. Reject wall crossings, duplicates, unsupported hands, invisible transfers and queues that never release despite a valid alternative. Run air, belts, deck, exit, holes, wreck and crash checks on the work build, then compare F033 and F037 separately. Keep contact solving local, reuse shared routes and wake expensive bodies only for real interactions. A full simulation budget must never make an injury or hazard disappear.
+
+### 4. Crowd density after the cabin pilot
+
+<!-- topics: people maps performance -->
+Measure current native/crowd.inc limits first. The shared pool holds 600, with targets of 320 walkers and 250 stationed people. Protect existing residents, emergency capacity and both cameras. Start within these limits. The following are experimental visible populations around a location, never simultaneous quotas. Count queue spaces and real walking room before adding anyone.
+
+| Area | Busy | Quiet |
+| --- | ---: | ---: |
+| Metrocentre | 350-600 | 15-40 |
+| City centre | 300-500 | 50-100 |
+| Main station | 180-350 | 15-40 |
+| Airport terminal | 250-450 | 40-100 |
+| High streets | 150-300 | 15-40 |
+| Offices | 200-400 | 10-30 |
+| Seafront and pier | 150-300 | 10-35 |
+| Hospital | 80-160 | 35-70 |
+| Supermarket | 70-150 | 5-15 |
+| Pubs | 60-150 | 5-15 |
+| Parks | 50-120 | 0-10 |
+| Industry | 40-90 | 5-15 |
+| Residential streets | 15-45 | 2-10 |
+| Villages | 15-40 | 2-8 |
+| Countryside | 0-8 | 0-2 |
+
+<!-- topics: people performance -->
+Trial full decisions at 30-60 Hz within 25 m, 10-15 Hz to 60 m, shared routes at 2-5 Hz to 150 m and simplified groups at 1 Hz to 350 m. Beyond that keep aggregate demand and existing named assignments. Interpolate visible motion every frame. Promote by danger, visibility and interaction ahead of distance. Preserve appearance and destinations during transitions. Reserve both views, anticipate fast vehicles and never remove someone in sight. Share poses with different phases, batch compatible figures and skip hidden room detail. Test 80-120 nearby full brains before attempting 1,000-2,000 visible figures. Distant figures beyond the current pool require a cheaper representation.
+
+<!-- topics: studio maps people -->
+Proposed Studio Population page for hand-drawn zones, building and floor capacities, hourly curves, group sizes, destinations, queue points, pedestrian flow and a live cost heatmap. This is more work than hardcoding a mall trial but supports reusable district tuning. Keep map placement manual. Start with queues, browsing, food court and both escalator directions at the Metrocentre. Then test station arrival waves, airport gates, offices at lunch, school and commuter peaks, seafront groups, evening pubs and quiet overnight streets. No full-map daily life simulation in this phase.
+
+<!-- topics: people performance -->
+Target ordinary views near 60 FPS. Test the proposed total crowd costs of 2.8 ms CPU and 2 ms GPU separately against the existing incremental gates below. CPU estimates are 0.6 ms decisions, 0.6 ms routes, 0.8 ms movement, 0.5 ms animation and 0.3 ms population management. Measure before raising the caps. Cut distant pose frequency and redundant route work first. Compare normal foot, driving, fly-by, split-screen and emergency runs, with heavy destruction reported separately.
+
 ### Testing the pilot
 
 One day takes an hour of unpaused play at normal speed. Daylight, sunset and night are shortcuts on the same clock. See Settings for the time. Two guards stand beside the fixed glass panels at each bank of tower gates. Smart desk occupancy varies by hour. Nearby people still share the existing crowd limits.
