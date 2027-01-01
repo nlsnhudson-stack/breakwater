@@ -1,5 +1,7 @@
 # Flight, cabins and wrecks
 
+When the fuselage breaks, each cabin rail ends at the cut and loose strips follow their attachment. The tail check moves the A320 tail 100 metres away and checks that a two metre rail still measures two metres across its two pieces.
+
 Flight surveys contacts before resolving cuts that can move body arrays. Check detached pieces separately. Seats, loose passengers and escape paths depend on the damaged shell.
 
 The pilot can leave the controls at any angle. In flight the exit button puts the pilot inside the cockpit. Return there and press V or Triangle to take control. The deck check uses both A320 attitudes from F083 and F084 to test walking on the ceiling and falling towards the rear of the cabin.

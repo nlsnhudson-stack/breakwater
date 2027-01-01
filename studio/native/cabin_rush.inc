@@ -104,6 +104,22 @@ static void slat(V first,V last,float thin,float wide,U rgb){
  const V d=last-first;const float l=len(d);if(l<.003f)return;
  ::emit({(first+last)*.5f,{l*.5f,thin,wide},rgb,0,atan2f(-d.z,d.x),atan2f(d.y,__builtin_sqrtf(d.x*d.x+d.z*d.z))});
 }
+template<class Draw>static void rail(const State& a,V start,V end,Draw draw){
+ if(start.z>end.z){V swap=start;start=end;end=swap;}
+ auto span=[&](V stop){
+  const CrashFX::Frame part(a,shellOwner(a,(start.z+stop.z)*.5f));
+  draw(part(deformed(a,start)),part(deformed(a,stop)));
+  start=stop;
+ };
+ if(a.snapped){
+  auto cut=[&](float z){
+   if(start.z<z&&z<end.z)span(start+(end-start)*((z-start.z)/(end.z-start.z)));
+  };
+  cut(a.seam);
+  if(a.piece[aftBay].away)cut(a.piece[aftBay].hi);
+ }
+ span(end);
+}
 static void draw(const State& a){
  const V eye=::camera.eye;
  if(!a.exists||!a.tears)return;
@@ -111,10 +127,18 @@ static void draw(const State& a){
  Torn* w=nullptr;for(auto& t:torn)if(t.of==&a&&t.model==a.model&&t.tears==a.tears&&near(t.first,a.hole[0].p)&&near(t.last,mouth(a)->p))w=&t;
  if(!w){w=&torn[turn++&3];study(a,*w);}
  const auto q=a.orient();const V down=q.inverse(V{0,-1,0});const float pace=a.grounded?0:clamp(len(a.v)/85.f,0,1),clock=(a.age%72000)/60.f;
- auto place=[&](V p){CrashFX::Frame f(a,shellOwner(a,p.z));return f(deformed(a,p));};
  for(int i=0;i<w->n;i++){
-  const Shred& s=w->bit[i];const V at=place(s.a);const float away=len(at-eye);if(away>62)continue;
-  if(s.kind==0)CrashFX::strut(at,place(s.b),s.w,s.rgb,4);
+  const Shred& s=w->bit[i];
+  // A loose strip hangs from one piece, even if its tip swings past the cut.
+  const CrashFX::Frame frame(a,shellOwner(a,s.a.z));
+  auto place=[&](V p){return frame(deformed(a,p));};
+  const V at=place(s.a);const float away=len(at-eye);if(away>62)continue;
+  if(s.kind==0){
+   // Split long rails at each cut. Both ends of a span use its own frame.
+   rail(a,s.a,s.b,[&](V first,V last){
+    if(len(first-eye)<=62)CrashFX::strut(first,last,s.w,s.rgb,4);
+   });
+  }
   else if(s.kind==3){V tip=s.b;tip+=norm(V{s.a.x,s.a.y,0})*(.035f*pace*sinf(clock*41+s.phase));slat(at,place(tip),.006f,s.w,s.rgb);}
   else if(away<34){
    const V out=norm(V{s.a.x,s.a.y,0});const int legs=s.kind==1?5:3;V p=s.a,was=at;

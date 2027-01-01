@@ -11,6 +11,15 @@ static void mapTail(){
   bool good=enter(0);if(!good)logline("TAIL %d nobody could go aboard",c);if(e.two)good&=enter(1);go(1);const auto& k=cabin[m];const float seam=mx(k.z0+(cabinEnd[m]-k.z0)*e.along,length(m)*.06f),room=cabinEnd[m]-seam;auto& s=a.walkers[0];
   a.bank=e.bank;const float z_=e.behind?seam+mn(room*.5f,5.f):seam-4;s.local={0,k.floor,z_};if(ab(e.bank)>1)s.local=V{0,k.floor+k.ceiling*.5f,z_}-stanceUp(a,0)*.85f;if(e.two)a.walkers[1].local={0,k.floor,seam-3};s.yaw=0;go(20);auto snap=[&](const char* n){if(!shots)return;sprintf(name,"tail%d-%s",c,n);Camera v=Flight::view(0);frame(v,name);};
   snap("before");HullSkin::sever(a,seam);
+  if(c==0){
+   State separated=a;
+   separated.piece[1].p+=V{0,0,100};
+   int spans=0;float total=0;
+   CabinRush::rail(separated,{0,k.floor,seam-1},{0,k.floor,seam+1},[&](V first,V last){
+    ++spans;total+=len(last-first);
+   });
+   if(spans!=2||ab(total-2)>.01f){logline("FAIL F069 split rail spans %d length %.2f",spans,total);good=false;}
+  }
   if(!s.inside){logline("TAIL %d was not aboard when it broke",c);good=false;}logline("TAIL %d broke at %.2f of %.2f to %.2f, standing at %.2f %.2f %.2f, snapped %d away %d",c,a.seam,k.z0,cabinEnd[m],s.local.x,s.local.y,s.local.z,a.snapped,a.piece[1].away);
   int with=0,air=0,hit=-1,held=0;V before=a.piece[1].v;int under=0,far_=0,jumps=0,ticks=0,exits=0;float worst=0,step=0;V last=user.eye;bool landed=false;
   for(int t=0;t<2600;t++){
