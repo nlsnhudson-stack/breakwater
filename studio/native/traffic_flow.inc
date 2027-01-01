@@ -31,11 +31,12 @@ static V spotAt(int lane,float t){
  auto& l=World::lanes[lane];const V* p=World::points+l.first;const float step=l.length/(l.count-1);t=clamp(t,0,l.length);
  const int i=int(mn(t/step,float(l.count-2)));return streetOrigin+p[i]+(p[i+1]-p[i])*(t/step-i);
 }
+#include "roundabouts.inc"
 #include "emergency_traffic.inc"
 static bool whole(int s);
 #include "roadblocks.inc"
 static bool anyShut(){return blockN>0;}
-static void populate(){clearBlocks();
+static void populate(){clearBlocks();findRings();
  memset((void*)units,0,sizeof units);cordonN=0;if(shutLane)memset(shutLane,0,World::head.lanes);
  const int lanes=int(World::head.lanes),junctions=int(World::head.junctions);
  if(!flow){
@@ -53,7 +54,9 @@ static void populate(){clearBlocks();
   auto& l=World::lanes[i];if(l.junction>=0||l.length<16)continue;
   // Main roads busiest, back lanes and closes quietest.
   const float apart=l.speed>18?36.f:l.speed>15?42.f:l.speed>13.2f?30.f:l.speed>12?40.f:l.speed>10?52.f:l.speed>9.2f?36.f:l.speed>8.7f?75.f:l.speed>7?100.f:200.f;
-  owed+=l.length/apart;const int n=int(mn(owed,l.length/15));owed-=n;
+  // One lane round takes far less than the roads that come to it could bring.
+  float thin=1;if(onRing(i))thin=1.6f;else for(int v:l.next)if(v>=0&&circle(v)>=0)thin=l.speed>13.2f?2.2f:1.6f;
+  owed+=l.length/(apart*thin);const int n=int(mn(owed,l.length/15));owed-=n;
   for(int k=n-1;k>=0&&flows<mostFlow;k--){
    const U h=HighStreet::hash(U(i)*7919u+U(k)*31u+5u);const int f=flows++;auto& a=flow[f];a={};a.slot=-1;
    a.t=l.length*(k+.25f+.5f*float(h&255)/255.f)/n;a.speed=l.speed*.8f;a.design=B(drives(h,l.speed));a.paint=paintOf(a.design,h>>17);a.stride=float(h>>20);a.way=(h>>3)%3;
@@ -198,8 +201,11 @@ static void flowing(float dt){
    if(blue)g.given=1;
    if(l.junction<0&&n.junction>=0&&n.junction<junctions&&!g.given&&left<3+g.speed*g.speed*.16f+length){
     bool clear=goes(n,left-length,g.speed);
-    if(clear&&g.wait<14&&((held[n.junction]|holding[n.junction])&n.conflicts))clear=false;
-    if(clear)g.given=1;else{gap=mn(gap,left-length-.4f);if(g.speed<.3f)g.wait+=halted(n)?0:dt;}
+    const bool round=onRing(g.lane),joins=!round&&circle(next)>=0;
+    if(round&&circle(next)<0&&!flowRoom(f,next)){g.way=roundAgain(g.lane,g.way);clear=false;} // exit full: once more round
+    if(clear&&joins&&(!circleOpen(next)||!flowRoom(f,next)||comingRound(n)))clear=false;
+    if(clear&&(g.wait<14||round||joins)&&((held[n.junction]|holding[n.junction])&n.conflicts))clear=false;
+    if(clear){g.given=1;if(joins)joined(next);}else{gap=mn(gap,left-length-.4f);if(g.speed<.3f)g.wait+=halted(n)?0:dt;}
    }
    if(g.given&&n.junction>=0&&n.junction<junctions)holding[n.junction]|=1u<<(n.index&31u);
   }

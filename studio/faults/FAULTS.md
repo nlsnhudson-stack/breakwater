@@ -6,10 +6,10 @@ Written by `node tools/faults.mjs`, run in `studio`. Do not edit it by hand.
 
 ## Open: 3
 
-- **F085** NPC PLANES WHEN YOU TRY AND GO IN ARE SHELLS I UNDERSTAND THE SAVING LOGIC BUT IF I GET NEAR THEM THEY SHOULD BE MODELED INTERIORS, WE NEED MORE NPC PLANES FLYING AND  NONE NPC PLANES LIKE THE ONES I SPAWN IN IF I GET OUT THE PILOT SEAT THE PILOTS SHOULD TAKE OVER AND FLY  UNTILL I TAKE BACK CONTROL OR DONT SMAE APLIES TO PLAYER 2, IF THE PLANE GETS DAMAGED THEY WILL TRY THEIR BEST TO KEEP THE PLANE FLYING AND LAND AT THE AIRPORT OR EMERGENCY LAND IN FIELD THEY TRY  BUT STILL CAN SRASH
+- **F085** NPC PLANES WHEN YOU TRY AND GO IN ARE SHELLS I UNDERSTAND THE SAVING LOGIC BUT IF I GET NEAR THEM THEY SHOULD BE MODELED INTERIORS, WE NEED MORE NPC PLANES FLYING AND  NONE NPC PLANES LIKE THE ONES I SPAWN IN IF I GET OUT THE PILOT SEAT THE PILOTS SHOULD TAKE OVER AND FLY  UNTILL I TAKE BACK CONTROL OR DONT SMAE APLIES TO PLAYER 2, IF THE PLANE GETS DAMAGED THEY WILL TRY THEIR BEST TO KEEP THE PLANE FLYING AND LAND AT THE AIRPORT OR EMERGENCY LAND IN FIELD THEY TRY  BUT STILL CAN SRASH *(Claude is on it since 2027-01-01)*
   - Picture shows passengers sitting with no seats visible in the parked A320, seen from the free camera.
-- **F086** ALWAYS SEEM TO BE ALOT OF TRAFIC AROUND ROUNDABOUTS NOT MOVING
-- **F087** ONE CRASH INTO A CAR AND ITS INTANTLY JUST GOES FUCKED
+- **F087** ONE CRASH INTO A CAR AND ITS INTANTLY JUST GOES FUCKED *(Claude is on it since 2027-01-01)*
+- **F088** Player: lamps in those types of houses block the top of the stairs. *(Claude is on it since 2027-01-01)*
 
 ## Closed by request: 23
 
@@ -126,7 +126,13 @@ Written by `node tools/faults.mjs`, run in `studio`. Do not edit it by hand.
   - Build 63adf00 adds paired Studio movements and timed pickup. The scene test recorded two carries. The saved view had different people.
 
 
-## Solved: 61
+## Solved: 62
+
+### F086 ALWAYS SEEM TO BE ALOT OF TRAFIC AROUND ROUNDABOUTS NOT MOVING
+- Cause: Cars going round gave way to cars joining, the circle filled and no one could leave; main roads also brought about twice what one lane round can take
+- Fix: New native/roundabouts.inc with priority, gap, limit and another lap when the exit is full; used in traffic_flow.inc, world_traffic.inc and emergency_traffic.inc; feeder roads thinned in traffic_flow.inc populate
+- Checked with: New engine check rounds, four minutes over all 28: reported roundabout 0 to 40 a minute, standing cars there 51 to 3, all 618 to 126. traffic passed; picture inspected
+- 2027-01-01, Claude
 
 ### F084 same with if its pointed to far up it ejects me out
 - Cause: Airborne exit placed the pilot outside and standing at an angle started the body through the cockpit floor

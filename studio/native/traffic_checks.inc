@@ -63,3 +63,49 @@ static void trafficCheck(){
  logline("TRAFFIC at speed: within 30 m seen=%d only drawn=%d tick=%.2f/%.1fms",look_,shapes,cost/mx(1,ticks),worst);check(shapes*100<=look_,"Whole vehicles when you arrive fast");
  logline("MAP TRAFFIC2 PASS");
 }
+// Do the roundabouts keep moving? Every one on the map for four minutes, first as
+// points on lanes and then with whole vehicles round the busiest.
+static void roundaboutCheck(){
+ using namespace WorldTraffic;namespace A=Actors;
+ clearWorld();visitStreet();consume();user.mode=0;check(vast()&&flows>1500,"Traffic for a big map");
+ static struct Ring {V p;int arms,lanes;} ring[128];int rings=0;const int lanes=int(World::head.lanes);
+ static int ringOf[65536],armOf[65536];check(lanes<65536,"Room for the lanes");
+ for(int i=0;i<lanes;i++)ringOf[i]=armOf[i]=-1;
+ for(int i=0;i<lanes;i++)if(onRing(i)&&ringOf[i]<0){
+  V c{};int n=0;for(int at=i;at>=0&&n<16&&ringOf[at]<0;++n){ringOf[at]=rings;c+=spotAt(at,World::lanes[at].length*.5f);int on=-1;for(int v:World::lanes[at].next)if(v>=0)for(int w:World::lanes[v].next)if(w>=0&&onRing(w))on=w;at=on;}
+  check(rings<128&&n>0,"Roundabouts fit");ring[rings++]={c*(1.f/n),0,n};
+ }
+ for(int i=0;i<lanes;i++)if(World::lanes[i].junction<0&&!onRing(i))for(int v:World::lanes[i].next)if(v>=0)for(int w:World::lanes[v].next)if(w>=0&&ringOf[w]>=0&&armOf[i]<0){armOf[i]=ringOf[w];++ring[ringOf[w]].arms;}
+ logline("ROUNDS %d on the map",rings);check(rings>0,"A roundabout on the map");
+ static int was[mostFlow],still_[mostFlow];int bad=0;
+ for(int pass=0;pass<2;pass++){
+  int busiest=0;float near=1e9f;const V marked{2500,0,2915}; // where the player saw one jammed
+  for(int r=0;r<rings;r++){const V d=ring[r].p-marked;const float q=d.x*d.x+d.z*d.z;if(q<near){near=q;busiest=r;}}
+  clearWorld();visitStreet();consume();user.mode=0;const V at=ring[busiest].p;
+  user.eye=pass?at+V{-26,24,26}:at+V{0,900,0};
+  for(int f=0;f<flows;f++){was[f]=flow[f].lane;still_[f]=0;}
+  static int through[128],waits[128],most[128];memset(through,0,sizeof through);memset(waits,0,sizeof waits);memset(most,0,sizeof most);
+  constexpr int ticks=60*240,settled=60*90;int longest=0,samples=0,jammed=0;
+  for(int t=0;t<ticks;t++){
+   tick();eventCount=0;
+   for(int f=0;f<flows;f++){auto& g=flow[f];if(g.lane<0){was[f]=-1;still_[f]=0;continue;}
+    if(g.lane!=was[f]){if(t>settled&&was[f]>=0&&ringOf[g.lane]>=0&&World::lanes[was[f]].junction>=0)++through[ringOf[g.lane]];was[f]=g.lane;}
+    still_[f]=g.speed<.3f?still_[f]+1:0;
+    if(armOf[g.lane]>=0||ringOf[g.lane]>=0){if(t>settled){longest=mx(longest,still_[f]);}}}
+   if(t>settled&&t%60==0){++samples;int q[128]={};for(int f=0;f<flows;f++)if(flow[f].lane>=0&&still_[f]>60&&armOf[flow[f].lane]>=0)++q[armOf[flow[f].lane]];for(int r=0;r<rings;r++){waits[r]+=q[r];most[r]=mx(most[r],q[r]);}}
+   if(t==ticks-1)for(int f=0;f<flows;f++)jammed+=flow[f].lane>=0&&(armOf[flow[f].lane]>=0||ringOf[flow[f].lane]>=0)&&still_[f]>60*45;
+   if(pass&&(t==settled||t==ticks-1)){char name[32];sprintf(name,"rounds-%d",t>settled);BellQA::frame(look(user.eye,at),name);}
+  }
+  int all=0,queue=0;for(int r=0;r<rings;r++){all+=through[r];queue+=waits[r];if(pass?r==busiest:true)logline("ROUNDS %s %d at %.0f %.0f arms=%d through=%d a minute standing=%.1f most=%d",pass?"whole":"points",r,ring[r].p.x,ring[r].p.z,ring[r].arms,through[r]*60/((ticks-settled)/60),float(waits[r])/mx(1,samples),most[r]);}
+  logline("ROUNDS %s all through=%d a minute standing=%.1f longest=%.0fs over 45 s=%d",pass?"whole":"points",all*60/((ticks-settled)/60),float(queue)/mx(1,samples),longest/60.f,jammed);
+  // Who stands in the way at one that has stopped.
+  for(int r=0,told=0;r<rings&&told<3;r++)if((through[r]*60/((ticks-settled)/60)<20&&waits[r]>5*samples)&&(!pass||r==busiest)){++told;
+   for(int i=0;i<lanes;i++){const auto& l=World::lanes[i];bool mine=ringOf[i]==r||armOf[i]==r;if(!mine&&l.junction>=0)for(int j=0;j<lanes&&!mine;j++)if((ringOf[j]==r||armOf[j]==r))for(int v:World::lanes[j].next)mine|=v==i;if(!mine)continue;
+    int n=0;for(int f=0;f<flows;f++)n+=flow[f].lane==i;int first=-1;for(int f=0;f<flows;f++)if(flow[f].lane==i&&(first<0||flow[f].t>flow[first].t))first=f;
+    if(first<0){logline("ROUND %d lane %d %s j=%d len=%.1f empty",r,i,ringOf[i]==r?"ring":armOf[i]==r?"arm":"way",l.junction,l.length);continue;}auto& g=flow[first];
+    const int s=g.slot;logline("ROUND %d lane %d %s j=%d idx=%d conf=%x len=%.1f cars=%d first t=%.1f v=%.1f slot=%d given=%d wait=%.0f next=%d why=%d/%d gap=%.1f load=%d/%.0f",r,i,ringOf[i]==r?"ring":armOf[i]==r?"arm":"way",l.junction,int(l.index),l.conflicts,l.length,n,g.t,g.speed,s,s>=0?Actors::states[Actors::nRoad+s].bay>>2:int(g.given),s>=0?Actors::states[Actors::nRoad+s].cruise:g.wait,follow(i,s>=0?Actors::states[Actors::nRoad+s].bay&3u:g.way),s>=0?why[s].cause:-1,s>=0?why[s].other:-1,s>=0?why[s].gap:0.f,circle(i)>=0?circles[circle(i)].load:-1,circle(i)>=0?circles[circle(i)].length:0.f);}
+  }
+  bad+=jammed>rings||(pass&&through[busiest]*60/((ticks-settled)/60)<20);
+ }
+ logline("ROUNDS %s",bad?"FAIL":"PASS");if(bad)fail("roundabouts jam");
+}

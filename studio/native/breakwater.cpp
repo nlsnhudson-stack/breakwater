@@ -408,6 +408,7 @@ extern "C" void mainCRTStartup(){
  else if(opt("--map-riders"))ArsenalQA::riders();
  else if(opt("--map-hull"))ArsenalQA::hulls();
  else if(opt("--map-traffic"))BellQA::trafficCheck();
+ else if(opt("--map-rounds"))BellQA::roundaboutCheck();
  else if(opt("--map-ride"))BellQA::mapRide();
  else if(opt("--map-sound"))SoundQA::all();
  else if(opt("--map-people"))BellQA::mapPeople();

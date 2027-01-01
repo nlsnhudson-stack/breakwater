@@ -28,6 +28,7 @@ static bool leadsIn(int lane,U pick){const int a=follow(lane,pick);if(a<0)return
 static U turning(int f,int lane,U pick){
  if(auto* u=unitOf(f);called(u)&&roadLeft[u->scene][u->side]){
   const float* left=roadLeft[u->scene][u->side];int n=0;float best=1e9f;for(int v:World::lanes[lane].next)if(v>=0){const float d=v==u->lane?0:left[v]+World::lanes[v].length;if(d<best){best=d;pick=U(n);}++n;}return pick;}
+ pick=quieter(lane,ringWay(lane,pick,HighStreet::hash(U(f)*31u+U(lane)*977u+U(simTick))));
  if((cordonN||anyShut())&&leadsIn(lane,pick))for(U k=1;k<3;k++)if(!leadsIn(lane,(pick+k)%3))return (pick+k)%3;
  return pick;
 }

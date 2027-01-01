@@ -1,0 +1,30 @@
+{
+ "id": "F088",
+ "number": 88,
+ "state": "open",
+ "seen": "2027-01-01 22:48",
+ "words": [
+  "Player: lamps in those types of houses block the top of the stairs."
+ ],
+ "from": "2027-01-01_22-48-39",
+ "map": "British map c0ecc359",
+ "doing": "on foot",
+ "at": [
+  3399.33,
+  3.31,
+  3235.73
+ ],
+ "camera": [
+  3395.17,
+  4.98,
+  3236,
+  3413.68,
+  -2.49,
+  3234.83,
+  0.615
+ ],
+ "saved": true,
+ "maybe": [],
+ "by": "Claude",
+ "since": "2027-01-01"
+}

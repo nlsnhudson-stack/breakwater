@@ -1,7 +1,7 @@
 {
  "id": "F086",
  "number": 86,
- "state": "open",
+ "state": "solved",
  "seen": "2027-01-01 16:56",
  "words": [
   "ALWAYS SEEM TO BE ALOT OF TRAFIC AROUND ROUNDABOUTS NOT MOVING"
@@ -24,5 +24,14 @@
   0.694
  ],
  "saved": true,
- "maybe": []
+ "maybe": [],
+ "solved": [
+  {
+   "on": "2027-01-01",
+   "by": "Claude",
+   "cause": "Cars going round gave way to cars joining, the circle filled and no one could leave; main roads also brought about twice what one lane round can take",
+   "fix": "New native/roundabouts.inc with priority, gap, limit and another lap when the exit is full; used in traffic_flow.inc, world_traffic.inc and emergency_traffic.inc; feeder roads thinned in traffic_flow.inc populate",
+   "check": "New engine check rounds, four minutes over all 28: reported roundabout 0 to 40 a minute, standing cars there 51 to 3, all 618 to 126. traffic passed; picture inspected"
+  }
+ ]
 }

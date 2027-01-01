@@ -252,6 +252,8 @@ static void lamps(){
   }
  }
 }
+// A link of a roundabout between two of its arms. Nothing else has its speed.
+static bool onRing(int lane){if(lane<0)return false;auto& l=World::lanes[lane];return l.junction<0&&l.speed>6.9f&&l.speed<7.1f&&l.next[0]>=0&&World::lanes[l.next[0]].junction>=0;}
 static float reach(int slot){return Coach::Street::plan(merseyFirst+slot).l;}
 }
 #include "traffic_flow.inc"
@@ -265,7 +267,7 @@ static void step(float dt){
  if(!busy)busy=(U(*)[32])alloc(size_t(junctions+1)*sizeof busy[0]);
  for(int i=0;i<holds;i++)memset(busy[held[i]],0,sizeof busy[0]);
  holds=0;
- if(vast()){flowing(dt);neighbours();survey();}else{company();kerbside();}
+ countRings();if(vast()){flowing(dt);neighbours();survey();}else{company();kerbside();}
  int cars[merseySlots],n=0,still[merseySlots],stills=0;
  for(int s=0;s<merseySlots;s++){
   auto& a=states[nRoad+s];
@@ -295,6 +297,9 @@ static void step(float dt){
   auto limit=[&](float g,int cause,int other){if(g<gap){gap=g;reason.cause=cause;reason.other=other;}};
   if(blue)target=mx(target,mn(24,lane.speed*(lane.junction<0?1.65f:1.25f)));
   int next=follow(a.light,a.bay&3);
+  const bool round=onRing(int(a.light));
+  // The exit is full: once more round.
+  if(round&&!blue&&!(a.bay&4)&&next>=0&&circle(next)<0&&left<12&&!room(slot,next)){a.bay=B((a.bay&~3)|roundAgain(int(a.light),a.bay&3u));next=follow(a.light,a.bay&3);}
   if(blue&&int(a.light)==unit->lane)gap=mx(.3f,unit->stop-a.t+1.2f);
   // Slow down in time for the bend ahead, or stop at the line for others.
   if(next<0)gap=mn(gap,left);
@@ -312,14 +317,16 @@ static void step(float dt){
     if(clear)for(int j=0;j<32;j++)if((ahead.conflicts>>j&1u)&&busy[ahead.junction][j]&&!(blue&&a.cruise>1.5f)){clear=false;break;}
     // A bus or lorry swings wide on a turn and needs the junction to itself.
     auto swings=[&](int s,const World::Lane& l){return l.speed<9&&reach(s)>4.4f;};
-    if(clear&&!blue){
+    if(clear&&!blue&&!round){
      const bool wide=swings(slot,ahead);
      for(int j=0;j<n&&clear;j++)if(j!=c){
       auto& o=states[nRoad+cars[j]];const int in=World::lanes[o.light].junction>=0?int(o.light):(o.bay&4)?follow(o.light,o.bay&3):-1;
-      if(in>=0&&World::lanes[in].junction==ahead.junction&&(wide||swings(cars[j],World::lanes[in])))clear=false;
+      if(in>=0&&World::lanes[in].junction==ahead.junction&&!(a.cruise>12&&o.speed<.2f)&&(wide||swings(cars[j],World::lanes[in])))clear=false;
      }
     }
-    clear=clear&&(blue||room(slot,next));
+    // Going round they close up; the circle is never let fill, so there is always a gap to move into.
+    // Whoever stands out in the road at the line is in the way of those leaving, and goes first.
+    clear=clear&&(blue||(round&&circle(next)>=0)||(room(slot,next)&&(circleOpen(next)||(a.cruise>6&&a.panic>.25f))));
     // Bit 5 of the index marks the road with the right of way: the main road,
     // or traffic already going round. Everyone else looks along it first.
     const bool major=ahead.index&32u;
@@ -330,12 +337,12 @@ static void step(float dt){
      if((ahead.conflicts>>(World::lanes[way].index&31u)&1u)&&World::lanes[o.light].length-o.t<5+o.speed*(1.1f+ahead.length/mx(4.f,ahead.speed)))clear=false;
     }
     // Whoever has waited much longer goes first, if there is room for them.
-    if(clear&&!blue)for(int j=0;j<n;j++){
+    if(clear&&!blue&&!round)for(int j=0;j<n;j++){
      auto& o=states[nRoad+cars[j]];if(j==c||o.cruise<a.cruise+(major?25:5)||(o.bay&4))continue;
      int way=follow(o.light,o.bay&3);if(way<0||World::lanes[way].junction!=ahead.junction||halted(World::lanes[way]))continue;
      if((ahead.conflicts>>(World::lanes[way].index&31u)&1u)&&room(cars[j],way)){clear=false;break;}
     }
-    if(clear){a.bay|=4;a.cruise=0;++busy[ahead.junction][ahead.index&31u];held[holds++]=ahead.junction;}
+    if(clear){a.bay|=4;a.cruise=0;if(!round)joined(next);++busy[ahead.junction][ahead.index&31u];held[holds++]=ahead.junction;}
     else{limit(left-car.l-.4f,1,ahead.junction);if(a.speed<.3f)a.cruise=mn(a.cruise+dt,190);}
    }
   }
