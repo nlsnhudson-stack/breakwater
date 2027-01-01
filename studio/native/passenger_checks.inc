@@ -57,6 +57,18 @@ static void riders(){
   P::Rider empty={};empty.f={0,0,1};empty.how=P::Standing;empty.at={0,80,0};
   P::seekGrip(*l,empty,{0,9,0});gripped&=!empty.hands.mask;
   logline("CABIN grip %s caught=%d recovery=%d overload=%d",gripped&&released&&overload?"PASS":"FAIL",gripped,released,overload);
+  // Fear alone must not pose both hands on an imaginary seat.
+  empty.how=P::Standing;empty.fear=1;empty.pace=0;
+  Figures::Stance pose;Figures::Kit held=0;
+  P::posture(*l,empty,id,0,pose,held);
+  if(ab(pose.arm[0])>.6f||ab(pose.arm[1])>.6f)fail("F075 reaching without a grip");
+  // A safe jump onto dry ground hands a live passenger to the street crowd.
+  rider={};rider.still=-1;rider.how=P::Going_;rider.leg=4;
+  while(P::rnd(rider.who+91)>=.22f)++rider.who;
+  const int before=Crowd::count;
+  P::land(*l,id,{0,1000,0},{1,0,0},a,false);
+  if(Crowd::count!=before+1||Crowd::souls[before].state!=Crowd::Flee||Crowd::souls[before].hurt)fail("F073 dry landing");
+  Crowd::count=before;
   // Gravity points towards the roof. A crawling survivor can progress
   // along it, but cannot leave an intact, shut aircraft.
   auto& piece=l->part[0];piece.q={{-1,0,0},{0,-1,0},{0,0,1}};
