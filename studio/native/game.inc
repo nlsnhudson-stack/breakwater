@@ -771,7 +771,7 @@ void inputGuest(float dt){
  Flight::Bind use(Flight::forSeat(1));
  if(Flight::currentAir().pilot==2){Flight::guestControls(dt);done();return;}
  if(Flight::currentAir().walkers[1].inside){
-  if(pressed['M']||tap(32768)){if(tap(32768)&&Flight::currentAir().pilot)notice("Pilot seat occupied");else Flight::pilot(1);}
+  if(pressed['M']||tap(32768)){if(tap(32768)&&Flight::currentAir().pilot)notice("Pilot seat occupied");else Flight::takeControls(1);}
   else if(pressed['O']||exitPad06())Flight::leaveSeat(1);
   else {if(split&&tap(16384)){if(Flight::nearDoor(Flight::currentAir(),Flight::currentAir().walkers[1])&&!Flight::currentAir().crashed)Flight::useDoor(1);else Flight::kickPanel(1);}
    Flight::walk(1,keys['I']-keys['K']+axisPad(pad.ly),keys['L']-keys['J']+axisPad(pad.lx),

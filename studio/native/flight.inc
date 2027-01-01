@@ -116,6 +116,7 @@ static void seatTick(float dt);
 static bool nearDoor(const State&,const Seat&);
 bool enter(int who,bool teleport=false);
 bool pilot(int who);
+bool takeControls(int who);
 V leaveSeat(int who);
 void walk(int who,float f,float side,float dx,float dy);
 int startMode;
@@ -1053,11 +1054,12 @@ Camera view(){return view(0);}
 void controls(float dt){
  Bind body(forSeat(0));
  auto& a=currentAir();
+ if((exitPad06()||pressed['F'])&&a.pilot==1&&!a.grounded&&!a.crashed){enter(0);return;}
  if(exitPad06()||(a.crashed&&pressed['F'])){leave();return;}
  if(pressed['V']||tap(32768)){
-  if(a.walkers[0].inside){if(tap(32768)&&a.pilot)notice("Pilot seat occupied");else pilot(0);}
+  if(a.walkers[0].inside){if(tap(32768)&&a.pilot)notice("Pilot seat occupied");else takeControls(0);}
   else if(single[a.model]&&!a.crashed&&!a.grounded&&!pressed['V']&&!(pad.buttons&32))weapons(a,0,false,true);
-  else if(!enter(0))notice("No intact cabin floor");
+  else enter(0);
   return;
  }
  float dx=dragX*.004f*sensitivity+dt*axisPad(pad.rx)*2.68f;

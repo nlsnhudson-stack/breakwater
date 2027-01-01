@@ -13,6 +13,23 @@ static void mapDeck(){
   auto& f=fore[c];const V e=fleet[c].spec.eye;auto q=a.orient();
   {Camera v=look(a.p+q.rotate(V{-1.9f*cabin[c].half,e.y+.9f,e.z-(c==5?3.2f:5.f)}),a.p+q.rotate(V{0,e.y-.1f,e.z+.3f}));v.tanHalfY=.5f;shot("outside",c,v);v=look(a.p+q.rotate(V{.6f*cabin[c].half,e.y+1.6f,e.z-(c==5?4.f:7.f)}),a.p+q.rotate(V{0,e.y,e.z}));v.tanHalfY=.32f;shot("glass",c,v);}
   a.cockpit=1;a.crush=length(c)*.18f;test(len(Flight::view(0).eye-a.p-q.rotate(deformed(a,e)))<.01f,"Pilot follows the folded nose",c);a.crush=0;a.viewYaw=2.75f;a.viewPitch=-.1f;fly(1);shot("back",c,Flight::view(0));a.viewYaw=0;a.viewPitch=0;fly(1);shot("fly",c,Flight::view(0));a.viewYaw=-1.f;a.viewPitch=-.35f;fly(1);shot("port",c,Flight::view(0));a.viewYaw=a.viewPitch=0;a.cockpit=0;
+  if(c==2){
+   const State level=a;
+   auto& rider=a.walkers[0];
+   for(int climb=0;climb<2;climb++){
+    a.bank=climb?.20f:-3.04f;a.pitch=climb?1.50f:.10f;
+    a.v=forward(a.yaw,a.pitch)*(climb?119.7f:74.5f);
+    pressed['F']=1;controls(1.f/60);pressed['F']=0;
+    test(rider.inside&&!a.pilot,"Release the controls at an angle",c);
+    for(int k=0;k<240&&rider.inside;k++){
+     if(!climb&&k==90)walk(0,-1,0,0,0);
+     seatTick(1.f/60);
+    }
+    test(rider.inside&&!rider.outside&&rider.support&&rider.local.z>cabin[c].z0+1,climb?"F084 falls back and stops inside":"F083 walks on the ceiling",c);
+    test(!takeControls(0)&&!a.pilot,"No remote control from the cabin",c);
+    a=level;
+   }
+  }
   if(!test(enter(0),"The pilot can get up",c))continue;auto& w=a.walkers[0];
   test(ab(w.local.z-f.stand)<.02f&&ab(w.local.y-f.floor)<.02f,"Up from the controls into the cockpit",c);
   third06[0]=false;fly(20);test(w.support&&w.inside&&!w.outside,"Feet on the cockpit floor",c);shot("stood",c,Flight::view(0));w.yaw=.55f;w.pitch=-.35f;fly(1);shot("stood2",c,Flight::view(0));
@@ -29,7 +46,7 @@ static void mapDeck(){
   }
   a.bank=0;fly(10);w.yaw=0;w.pitch=-.1f;fly(1);shot("behind",c,Flight::view(0));
   third06[0]=true;fly(1);shot("third",c,Flight::view(0));third06[0]=false;
-  test(pilot(0)&&a.pilot==1,"Back to the controls",c);
+  test(takeControls(0)&&a.pilot==1,"Back to the controls",c);
  }
  // A shot from the seat behind the controls: the wall, the side of the hull and the door.
  for(int c=0;c<count;c++)if(offered(c)&&!single[c]&&(only<0||only==c)){

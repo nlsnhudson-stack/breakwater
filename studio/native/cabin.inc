@@ -28,7 +28,8 @@ Camera camera(int who){return cabinCamera(who==1?1:0);}
 bool enter(int who,bool teleport){
  auto& a=currentAir();if(U(who)>1||!a.exists)return false;
  auto& c=cabin[a.model];auto& s=currentAir().walkers[who];
- if(s.inside&&!teleport)return true;berth[who]={};
+ if(s.inside&&!teleport)return true;
+ berth[who]={};
  float near=a.model==7?7.15f*grown:who?entryZ[a.model]:(c.z0+.88f);
  bool upper=a.model==7&&teleport&&a.walkers[1-who].inside&&!a.walkers[1-who].outside&&a.walkers[1-who].local.y>=.3f;
  float deckY=upper?upDeck:c.floor;
@@ -46,11 +47,20 @@ bool enter(int who,bool teleport){
  // Up from the controls: beside the seat, facing the way it was.
  const bool rose=!teleport&&a.pilot==who+1&&fore[a.model].n&&!emptySkin({0,fore[a.model].floor+.05f,fore[a.model].stand});
  if(rose){safe=fore[a.model].stand;deckY=fore[a.model].floor;}
- else if(!found)return false;
+ else if(!found){notice("No intact cabin floor");return false;}
  s={};sillAge07[who]=9;standing07[who]={};stance07[who]={};ride07[who].of=nullptr;weight07[who]=1;lastUp07[who]=worldUp(a.orient());s.inside=s.support=1;
  s.local={0,deckY,safe};s.yaw=teleport&&host.inside?(safe>host.local.z?0:3.14159265f):who?0:3.14159265f;
  if(a.model==7&&!upper)s.yaw=3.14159265f;
- if(rose)s.yaw=0;
+ if(rose){
+  s.yaw=0;
+  // Turn about the middle of the body, keeping it inside the cockpit.
+  V up=lastUp07[who];
+  if(up.y<.97f){
+   float half=fore[a.model].tall*.5f;
+   s.local+=(V{0,1,0}-up)*half;
+   s.support=0;
+  }
+ }
  s.lastVelocity=a.v;
  if(a.pilot==who+1){
   a.pilot=0;a.pitchStick=a.bankStick=a.rudder=a.thrust=0;a.braking=0;
@@ -59,7 +69,7 @@ bool enter(int who,bool teleport){
  auto& out=who?guest:user;
  out.eye=a.p+a.orient().rotate(localEyes(s));out.v=out.vy=0;
  if(!who){
-  notice(rose?"Cockpit    /    V or Triangle   Take the controls again":a.model==7?"Stairs ahead    /    Upper aisle beside the stair rail":"Cabin    /    R1 kit    R2 use    Triangle to pilot");
+  notice(rose?"Cockpit    /    V or Triangle   Take the controls again":a.model==7?"Stairs ahead    /    Upper aisle beside the stair rail":"Cabin    /    R1 kit    R2 use    Cockpit to pilot");
  }
  return true;
 }
@@ -89,10 +99,19 @@ bool pilot(int who){
  notice(who?"Player 2    /    Flight deck":"Player 1    /    Flight deck");
  return true;
 }
+bool takeControls(int who){
+ auto& a=currentAir();auto& s=a.walkers[who];auto& f=fore[a.model];
+ if(s.outside||(f.n&&(s.local.z>frameEnd(a.model)||!inFore(a.model,s.local)))){
+  notice("Return to the cockpit to take control");
+  return false;
+ }
+ return pilot(who);
+}
 void guestControls(float dt){
  auto& a=currentAir();if(a.pilot!=2||replay||pause||help)return;
  if(tap(32768)&&single[a.model]&&!a.crashed&&!a.grounded&&!(pad.buttons&32)){weapons(a,1,false,true);return;}
- if(pressed['M']||tap(32768)){if(!enter(1))notice("No intact cabin floor");return;}
+ if(pressed['M']||tap(32768)){enter(1);return;}
+ if((pressed['O']||exitPad06())&&!a.grounded&&!a.crashed){enter(1);return;}
  if(pressed['O']||exitPad06()){
   a.pilot=0;a.pitchStick=a.bankStick=a.rudder=a.thrust=0;
   guest={a.p+a.orient().x*(fleet[a.model].spec.radius+1.3f),a.yaw,-.2f,0,a.v.y,1,false};

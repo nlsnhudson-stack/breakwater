@@ -2,6 +2,8 @@
 
 Flight surveys contacts before resolving cuts that can move body arrays. Check detached pieces separately. Seats, loose passengers and escape paths depend on the damaged shell.
 
+The pilot can leave the controls at any angle. In flight the exit button puts the pilot inside the cockpit. Return there and press V or Triangle to take control. The deck check uses both A320 attitudes from F083 and F084 to test walking on the ceiling and falling towards the rear of the cabin.
+
 Replaying a save can omit the affected passenger. Inspect a freshly damaged occupied cockpit and try exiting. Guns dent planes. Massive crashes kill everyone aboard.
 
 - Start: native/flight.inc:bodyStep native/flight_contact.inc:survey native/flight_fragments.inc:loose native/passengers.inc:tuck native/cabin_rush.inc native/wreck_ways.inc planes.mjs cabins.mjs
