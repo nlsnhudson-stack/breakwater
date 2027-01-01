@@ -86,6 +86,8 @@ function verify(all){
  const aliases=new Set()
  for(const g of all){
   if(!index.includes('](docs/'+g.id+'.md)'))throw Error('Missing directory link for '+g.id)
+  const guideChars=read('../docs/'+g.id+'.md').length
+  if(guideChars>2500)throw Error('Guide too long: '+g.id+' is '+guideChars+' chars (cap 2500); move dated detail to docs/history/')
   for(const key of new Set([g.id,...g.aliases])){
    if(aliases.has(key))throw Error('Ambiguous topic '+key)
    aliases.add(key)

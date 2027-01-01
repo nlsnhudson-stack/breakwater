@@ -12,7 +12,7 @@ For the A380 office approach use `node tools/engine.mjs check "speed --a380-offi
 
 The fixed tower drive used a 3840 × 2054 viewport and 1440 render lines. One run covered 42.10 m and climbed 7.60 m with a maximum step of 0.12 m and a maximum centre depth of 0.17 m. Searching for the furthest reachable point at each rubble lip reduced depth to 0.12 m but stopped the car after 27.38 m. Reverted that trial and repeated the original result.
 
-- Start: native/speed_checks.inc:fixedTower native/speed_checks.inc:run tools/tower-compare.mjs FRAME-DROPS.md OPTIMISATION-IMPROVEMENTS-LATER.md
+- Start: native/speed_checks.inc:fixedTower native/speed_checks.inc:run tools/tower-compare.mjs OPTIMISATION-IMPROVEMENTS-LATER.md
 - Match: speed* monitor*
 - Find: fps speed lag optimisation optimization profiling
 - Related: destruction rendering aircraft

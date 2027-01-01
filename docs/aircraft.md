@@ -20,10 +20,5 @@ Replaying a save can omit the affected passenger. Inspect a freshly damaged occu
 - Also: riders planes deck exit harm frame tail holes things wings
 - Tests: editor native-view cabin
 
-<!-- topics: aircraft people -->
-Run `node tools/engine.mjs check "riders --cabin-brain"` for an isolated A380 aisle passenger, then riders, belts, deck, exit, holes, air, crash and wreck for occupied flights. The isolated test walks a named survivor past the stair rail, down the aft stair and to the slide. Check the matching street identity, maximum step, closed door and interrupted stair separately. Disabling stairs in Studio intentionally changes the stock A380 check. Test with the stock profile first.
 
-<!-- topics: aircraft people -->
-In native/passengers.inc a blocked passenger stops, turns towards the next leg and walks when the route clears. Fear alone no longer raises both hands towards a seat. A safe dry landing starts a survivor running away. The cabin brain check covers the empty grip and dry landing.
-
-native/cabin_routes.inc uses the surviving shell section, local deck, aisle, queue and outside clearance. The upper bypass follows the same aft stair dimensions as the player. A failed route waits and retries instead of placing the rider outside the hull. native/cabin_crawl.inc probes support along gravity after a roll. A surface check alone cannot establish a route through arbitrary debris. native/cabin_grip.inc keeps the hand target in the aircraft section, checks that its fitting remains bolted and releases under excessive load. Keep the passenger priority in feelIt. Reserving all physics slots for belted figures before considering unrestrained occupants failed both rough-air cases. A wide aisle can require a recovery step before contact.
+Cabin-brain check detail is in [history/aircraft-2027-01-01.md](history/aircraft-2027-01-01.md).

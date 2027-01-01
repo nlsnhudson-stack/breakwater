@@ -250,33 +250,7 @@ Run `node tests/greggs-live.mjs --reference` for the native RGB comparisons in `
 
 ## Codex and test workflow
 
-Run these in the Studio folder, one native job at a time.
-
-```powershell
-./native/build.ps1
-npm.cmd test
-node studio.mjs verify
-node tests/geometry-live.mjs
-node tests/fleet-live.mjs
-node tests/greggs-live.mjs --reference
-node studio.mjs test "The Fox 06" tour
-node studio.mjs test "Victorian terrace 06" tour
-node studio.mjs test "The Fox 06" hit tests/fox-hit.json
-node inspect.mjs "projects/Bell Street 06.bwproject" tests/street06-review.json
-npm.cmd run smoke
-```
-
-The two projects have saved tours. Use **Test → Walk & photograph property** to run one. Camera and foot coordinates in tour records use Bell Street coordinates, with the engine's 5376 m offset applied internally. An ordinary record captures a view. A walk value of true starts a new walking route. A value of "continue" starts from the previous player position. The engine checks real collision and grounded arrival within 22 cm. A failed walk or absent capture stops approval. Keep a single native session active.
-
-To regenerate the examples from original imports, run `node tests/fox06.mjs`, `node tests/terrace06.mjs`, then `node studio.mjs scene tests/street06.json`. These commands save the previous projects as revisions. Use the same modelling operations in the Codex tab or CLI.
-
-```json
-[
-  {"op":"architecture","kind":"Foundation","a":[-3,-2],"b":[3,2],"base":0},
-  {"op":"architecture","kind":"Room","a":[-3,-2],"b":[3,2],"height":2.8,"openings":[{"offset":-1.5,"width":1.2},{"offset":1,"width":1.65,"sill":0.85,"clear":1.4}]},
-  {"op":"architecture","kind":"Roof","a":[-3,-2],"b":[3,2],"base":2.8,"height":1.1,"floor":1}
-]
-```
+Moved to [docs/studio.md](../docs/studio.md#codex-and-test-workflow) so agents need not load this manual.
 
 ## Limits of this preview
 

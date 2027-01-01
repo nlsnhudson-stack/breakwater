@@ -26,8 +26,8 @@ About 8 by 7 km, and 52 million blocks.
 
 | | |
 |---|---|
-| Buildings | 6,621, from 77 kinds |
-| Objects, from bins to trees | 77,000, from 189 kinds |
+| Buildings | see [docs/maps.md](../docs/maps.md) for current counts |
+| Objects, from bins to trees | see [docs/maps.md](../docs/maps.md) for current counts |
 | Roads and railways | 233 |
 | Ships | 34 |
 | Game file | 825 MB |

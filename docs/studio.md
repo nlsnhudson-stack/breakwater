@@ -11,11 +11,27 @@ If a tool is missing, explain the editor change and cost and let the player choo
 - Engine: made
 - Tests: release05 bell shelves subway editor architecture masters native-view workshop
 
-<!-- topics: studio maps people -->
-For hotel suites in blocks.mjs keep the wardrobe at the opposite end of the entrance wall from the off-centre door. A character could stand at the sill but the wardrobe left just 23 cm beyond it. In industry.mjs stop decorative courses at the jambs of the warehouse door and loading bays. The continuous courses blocked the doorway at waist height. Keep the projecting brick piers out of openings too. The Rope Store sign needs a 13 cm backing on the 10 cm piers or the centre of the name is hidden. Check both recipes with tests/map-access.test.mjs and the packed door survey in docs/maps.md.
 
-<!-- topics: studio people aircraft -->
-Select an aircraft in Fleet and open Make for Passenger grips and exits. The deck drawing is a plan of the intact cabin. Adjust seat back grip height and inset, select a fixed galley, stair, rail or partition in Inspect, then add a grip and move it within that fitting. Up to eight extra points are stored relative to their nodes. The centre aisle hint only measures horizontal distance. Check the actual reach in flight. On the A380 the aft stair link can be disabled. Save for every map writes the aircraft profile.
+Studio detail notes are in [history/studio-2027-01-01.md](history/studio-2027-01-01.md).
 
-<!-- topics: studio people aircraft -->
-Moves contains Cabin hold, Cabin brace, Cabin guide and Cabin crawl. Open Cabin contacts on Cabin hold for independent catch and release times as fractions of the movement, grip strength and position across the back. Blue and amber bars show the active intervals. The preview uses a reference seat. The live solver checks the actual fitting. Two previously unused words per movement hold the contacts. Existing files with zero words have no contacts. placeMoves also writes cabin.bin from the saved aircraft, so include it with moves.bin. Run npm.cmd run smoke:moves for hidden previews.
+## Codex and test workflow
+
+Run these in the Studio folder, one native job at a time.
+
+```powershell
+./native/build.ps1
+npm.cmd test
+node studio.mjs verify
+node tests/geometry-live.mjs
+node tests/fleet-live.mjs
+node tests/greggs-live.mjs --reference
+node studio.mjs test "The Fox 06" tour
+node studio.mjs test "Victorian terrace 06" tour
+node studio.mjs test "The Fox 06" hit tests/fox-hit.json
+node inspect.mjs "projects/Bell Street 06.bwproject" tests/street06-review.json
+npm.cmd run smoke
+```
+
+The two projects have saved tours. Use **Test → Walk & photograph property** to run one. Camera and foot coordinates in tour records use Bell Street coordinates, with the engine's 5376 m offset applied internally. An ordinary record captures a view. A walk value of true starts a new walking route. A value of "continue" starts from the previous player position. The engine checks real collision and grounded arrival within 22 cm. A failed walk or absent capture stops approval. Keep a single native session active.
+
+Regenerating examples and the architecture operations example are in [history/studio-2027-01-01.md](history/studio-2027-01-01.md).
