@@ -1,0 +1,37 @@
+{
+ "id": "F083",
+ "number": 83,
+ "state": "solved",
+ "seen": "2027-01-01 14:37",
+ "words": [
+  "try and exit the pilot seat while the planes upside down ejects me from the plane"
+ ],
+ "from": "2027-01-01_14-37-41",
+ "map": "British map c0ecc359",
+ "doing": "on foot",
+ "at": [
+  488.45,
+  485.9,
+  6659.61
+ ],
+ "camera": [
+  488.45,
+  485.9,
+  6659.61,
+  508.39,
+  485.9,
+  6658.11,
+  0.615
+ ],
+ "saved": true,
+ "maybe": [],
+ "solved": [
+  {
+   "on": "2027-01-01",
+   "by": "Codex",
+   "cause": "Airborne exit placed the pilot outside and standing at an angle started the body through the cockpit floor",
+   "fix": "flight.inc and cabin.inc release into the cockpit around the body centre. game.inc and flight.inc require a return to the cockpit for control.",
+   "check": "deck_checks.inc tested both A320 attitudes, walking inverted, falling back to rest and returning to controls. Deck and exit passed. Saved views start after ejection."
+  }
+ ]
+}

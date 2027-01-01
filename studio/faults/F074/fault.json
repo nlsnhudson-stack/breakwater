@@ -1,0 +1,31 @@
+{
+ "id": "F074",
+ "number": 74,
+ "state": "open",
+ "seen": "2027-01-01 14:27",
+ "words": [
+  "abd when they jump out the door they just die by the looks of it",
+  "Build c6692f3 fixes blocked running, turning, unsupported reaching and random dry landing falls. Riders, cabin brain and belts passed. The save starts with an empty cabin. Check a fresh occupied A320 breach and a dry landing in play."
+ ],
+ "from": "2027-01-01_14-27-55",
+ "map": "British map c0ecc359",
+ "doing": "on foot",
+ "at": [
+  557.16,
+  0.11,
+  7449.78
+ ],
+ "camera": [
+  557.93,
+  1.1,
+  7452.95,
+  553.42,
+  -4.73,
+  7434.35,
+  0.615
+ ],
+ "saved": true,
+ "maybe": [],
+ "by": "Codex",
+ "since": "2027-01-01"
+}

@@ -4,7 +4,8 @@
  "state": "open",
  "seen": "2026-12-28 17:18",
  "words": [
-  "Crashed A380 appears below the terrain with the ground overhead. The speed is zero and the camera is above ground according to the report. Check the wreck position and camera separately."
+  "Crashed A380 appears below the terrain with the ground overhead. The speed is zero and the camera is above ground according to the report. Check the wreck position and camera separately.",
+  "Current build rejects this older saved moment. The original shows the aircraft below the terrain, with the camera looking up. Check a fresh A380 impact in the same area."
  ],
  "from": "2026-12-28_17-18-58",
  "map": "British map 2711f66b",

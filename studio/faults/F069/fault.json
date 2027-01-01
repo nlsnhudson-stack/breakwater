@@ -1,0 +1,37 @@
+{
+ "id": "F069",
+ "number": 69,
+ "state": "solved",
+ "seen": "2027-01-01 14:25",
+ "words": [
+  "plane stillattached to broken off part"
+ ],
+ "from": "2027-01-01_14-25-43",
+ "map": "British map c0ecc359",
+ "doing": "free camera",
+ "at": [
+  -586.09,
+  0.11,
+  4359.39
+ ],
+ "camera": [
+  -569.06,
+  35.82,
+  4296.79,
+  -573.66,
+  26.18,
+  4313.69,
+  0.615
+ ],
+ "saved": true,
+ "maybe": [],
+ "solved": [
+  {
+   "on": "2027-01-01",
+   "by": "Codex",
+   "cause": "Torn rails and loose strips took their endpoints from different fuselage sections",
+   "fix": "cabin_rush.inc splits rails at cuts and keeps loose strips in the frame of their attachment",
+   "check": "tail_checks.inc checks a two metre rail with the tail 100 m away. Tail and holes passed. Both saved views show the gap clear."
+  }
+ ]
+}

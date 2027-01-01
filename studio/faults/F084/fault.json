@@ -1,0 +1,37 @@
+{
+ "id": "F084",
+ "number": 84,
+ "state": "solved",
+ "seen": "2027-01-01 14:38",
+ "words": [
+  "same with if its pointed to far up it ejects me out"
+ ],
+ "from": "2027-01-01_14-38-11",
+ "map": "British map c0ecc359",
+ "doing": "on foot",
+ "at": [
+  -83.09,
+  584.49,
+  6646.27
+ ],
+ "camera": [
+  -83.09,
+  584.49,
+  6646.27,
+  -78.33,
+  565.29,
+  6643.34,
+  0.615
+ ],
+ "saved": true,
+ "maybe": [],
+ "solved": [
+  {
+   "on": "2027-01-01",
+   "by": "Codex",
+   "cause": "Airborne exit placed the pilot outside and standing at an angle started the body through the cockpit floor",
+   "fix": "flight.inc and cabin.inc release into the cockpit around the body centre. game.inc and flight.inc require a return to the cockpit for control.",
+   "check": "deck_checks.inc tested both A320 attitudes, walking inverted, falling back to rest and returning to controls. Deck and exit passed. Saved views start after ejection."
+  }
+ ]
+}

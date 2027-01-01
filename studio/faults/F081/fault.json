@@ -1,0 +1,37 @@
+{
+ "id": "F081",
+ "number": 81,
+ "state": "solved",
+ "seen": "2027-01-01 14:32",
+ "words": [
+  "plane themself from the outode apart from the holes dont look very damaged like the texures on them apart from low quality ripples on the crupled fromt"
+ ],
+ "from": "2027-01-01_14-32-28",
+ "map": "British map c0ecc359",
+ "doing": "on foot",
+ "at": [
+  -281.05,
+  1.38,
+  6294.53
+ ],
+ "camera": [
+  -269.4,
+  1.8,
+  6286.02,
+  -285.55,
+  1.22,
+  6297.81,
+  0.615
+ ],
+ "saved": true,
+ "maybe": [],
+ "solved": [
+  {
+   "on": "2027-01-01",
+   "by": "Codex",
+   "cause": "The nose used a repeating sine wave for buckling and the surrounding paint had little local damage",
+   "fix": "flight.inc uses irregular dents, scraped paint and exposed metal with a surface normal change instead of the repeated ripples",
+   "check": "Compared both A320 exterior replays with the original captures. Deck, crash and wreck passed."
+  }
+ ]
+}

@@ -1,0 +1,35 @@
+{
+ "id": "F082",
+ "number": 82,
+ "state": "open",
+ "seen": "2027-01-01 14:35",
+ "words": [
+  "blown up with rocket launcher barly any gore and no ditached limbs ect",
+  "Build be1ceb0 increases marks for hurt passengers on Full and fixes close standard rocket blast strength. Dolls, wounds, riders and belts passed. The replays replace the original people. Check a fresh impact on Full."
+ ],
+ "from": "2027-01-01_14-35-17",
+ "map": "British map c0ecc359",
+ "doing": "on foot",
+ "at": [
+  -90.22,
+  0.11,
+  5417.45
+ ],
+ "camera": [
+  -88.23,
+  1.8,
+  5421.77,
+  -96.12,
+  -4.9,
+  5404.66,
+  0.615
+ ],
+ "saved": true,
+ "maybe": [
+  "F057",
+  "F058",
+  "F059"
+ ],
+ "by": "Codex",
+ "since": "2027-01-01"
+}

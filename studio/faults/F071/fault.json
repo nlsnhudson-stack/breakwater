@@ -1,0 +1,31 @@
+{
+ "id": "F071",
+ "number": 71,
+ "state": "open",
+ "seen": "2027-01-01 14:26",
+ "words": [
+  "there just runnings and slidding the wrong way not even touching the body of the plane corectly",
+  "Build c6692f3 fixes blocked running, turning, unsupported reaching and random dry landing falls. Riders, cabin brain and belts passed. The save starts with an empty cabin. Check a fresh occupied A320 breach and a dry landing in play."
+ ],
+ "from": "2027-01-01_14-26-59",
+ "map": "British map c0ecc359",
+ "doing": "on foot",
+ "at": [
+  558.3,
+  2.67,
+  7440.17
+ ],
+ "camera": [
+  561.96,
+  4.43,
+  7440.18,
+  543.94,
+  -4.24,
+  7440.13,
+  0.615
+ ],
+ "saved": true,
+ "maybe": [],
+ "by": "Codex",
+ "since": "2027-01-01"
+}

@@ -4,7 +4,7 @@ Written by `node tools/faults.mjs`, run in `studio`. Do not edit it by hand.
 
 **Solved faults are finished.** Do not look into, rework or "improve" one unless the player reports it again. Read how a like one was solved before starting on a new one.
 
-## Open: 13
+## Open: 23
 
 - **F029** Firefighter holds the casualty by the legs with their head hanging below the arms. *(Codex is on it since 2026-12-28)*
   - Check cradle and the arm targets in native/rescue.inc against the fallen pose in native/crowd.inc. The body and the hands are positioned separately.
@@ -38,6 +38,7 @@ Written by `node tools/faults.mjs`, run in `studio`. Do not edit it by hand.
   - Build 63adf00 limits repeated bounds updates and skips distant groups in physics.inc, sleep06.inc and physics_contact.inc. The saved crash measured 17.0 before and 17.7 fps after. Movement still took 14 ms per tick. Keep open for further profiling.
   - Build a0ad261 measured 17.7 fps at 3840 by 2054. Heap work fell to 0.22 ms per tick. Movement still took 14.03 ms. The tower benchmark averaged 65 fps with a low second of 43. Keep open for speed.
 - **F047** Crashed A380 appears below the terrain with the ground overhead. The speed is zero and the camera is above ground according to the report. Check the wreck position and camera separately. *(Codex is on it since 2026-12-29)*
+  - Current build rejects this older saved moment. The original shows the aircraft below the terrain, with the camera looking up. Check a fresh A380 impact in the same area.
 - **F048** View from inside the crashed A380 shows passengers bunched up by the side of the wreck against the wall. The open-door prompt is on screen. Confirm the symptom before changing cabin behaviour. *(Codex is on it since 2026-12-29)*
   - Confirmed the bunching in the original screenshot. Both replay attempts rejected the older map or engine. The A380 stair test now follows one rider past the rail to the slide and checks a closed door and severed stairs. Still need a fresh occupied wreck to check the reported queue.
 - **F050** BODY CLIPPING OUTSIDE THE PLANE AND WIRED TEXTURES ON THE DANGLING WIRES JUST LLOK LIKE SQARE BLOCKS ROTATION *(Codex is on it since 2026-12-29)*
@@ -52,8 +53,65 @@ Written by `node tools/faults.mjs`, run in `studio`. Do not edit it by hand.
 - **F056** SOME CARS LOOK WONKEY BUT ITS ESPECIAL NOTISABLE WHEN CLIMBING PILES OF RUBLE ALSO SEEMS TO CLIP THE LOW PILES OF RUBLLE BUT CORECTLY CLIMES THE TALL PILES *(Codex is on it since 2026-12-29)*
   - native/street_suspension.inc now samples low banks, street_ride.inc checks belly clearance, game.inc limits forward travel into a steep lip and coach.inc rotates the body without shearing it. Ride and cars passed. Fixed tower climbed 8.50 m, max step 0.12 m, worst centre depth 0.15 m down from 0.64. Saved pose still looks steep. Check tyre contact in a fresh drive.
   - Final run with original tower timing and the new car physics drove 38.09 m, climbed 7.44 m, maximum step 0.12 m and centre depth 0.00 m. Check wheel contact visually on the low edge.
+- **F071** there just runnings and slidding the wrong way not even touching the body of the plane corectly *(Codex is on it since 2027-01-01)*
+  - Build c6692f3 fixes blocked running, turning, unsupported reaching and random dry landing falls. Riders, cabin brain and belts passed. The save starts with an empty cabin. Check a fresh occupied A320 breach and a dry landing in play.
+- **F072** there just runnings and slidding the wrong way not even touching the body of the plane corectly *(Codex is on it since 2027-01-01)*
+  - Build c6692f3 fixes blocked running, turning, unsupported reaching and random dry landing falls. Riders, cabin brain and belts passed. The save starts with an empty cabin. Check a fresh occupied A320 breach and a dry landing in play.
+- **F073** abd when they jump out the door they just die by the looks of it *(Codex is on it since 2027-01-01)*
+  - Build c6692f3 fixes blocked running, turning, unsupported reaching and random dry landing falls. Riders, cabin brain and belts passed. The save starts with an empty cabin. Check a fresh occupied A320 breach and a dry landing in play.
+- **F074** abd when they jump out the door they just die by the looks of it *(Codex is on it since 2027-01-01)*
+  - Build c6692f3 fixes blocked running, turning, unsupported reaching and random dry landing falls. Riders, cabin brain and belts passed. The save starts with an empty cabin. Check a fresh occupied A320 breach and a dry landing in play.
+- **F075** just standing there holding on to nothing its like they dont know what can be graped on to  and whats thin air *(Codex is on it since 2027-01-01)*
+  - Build c6692f3 fixes blocked running, turning, unsupported reaching and random dry landing falls. Riders, cabin brain and belts passed. The save starts with an empty cabin. Check a fresh occupied A320 breach and a dry landing in play.
+- **F076** just standing there holding on to nothing its like they dont know what can be graped on to  and whats thin air *(Codex is on it since 2027-01-01)*
+  - Build c6692f3 fixes blocked running, turning, unsupported reaching and random dry landing falls. Riders, cabin brain and belts passed. The save starts with an empty cabin. Check a fresh occupied A320 breach and a dry landing in play.
+- **F077** barly and blood or gore on the dead peaple they dont even look hurt] *(Codex is on it since 2027-01-01)*
+  - Build be1ceb0 increases marks for hurt passengers on Full and fixes close standard rocket blast strength. Dolls, wounds, riders and belts passed. The replays replace the original people. Check a fresh impact on Full.
+- **F078** barly and blood or gore on the dead peaple they dont even look hurt] *(Codex is on it since 2027-01-01)*
+  - Build be1ceb0 increases marks for hurt passengers on Full and fixes close standard rocket blast strength. Dolls, wounds, riders and belts passed. The replays replace the original people. Check a fresh impact on Full.
+- **F079** same as the other one just stood there grabing onto nothing *(Codex is on it since 2027-01-01)*
+  - Build c6692f3 fixes blocked running, turning, unsupported reaching and random dry landing falls. Riders, cabin brain and belts passed. The save starts with an empty cabin. Check a fresh occupied A320 breach and a dry landing in play.
+- **F082** blown up with rocket launcher barly any gore and no ditached limbs ect *(Codex is on it since 2027-01-01)*
+  - Build be1ceb0 increases marks for hurt passengers on Full and fixes close standard rocket blast strength. Dolls, wounds, riders and belts passed. The replays replace the original people. Check a fresh impact on Full.
+  - Same place as solved F057, F058, F059: read that first
 
-## Solved: 55
+## Solved: 61
+
+### F084 same with if its pointed to far up it ejects me out
+- Cause: Airborne exit placed the pilot outside and standing at an angle started the body through the cockpit floor
+- Fix: flight.inc and cabin.inc release into the cockpit around the body centre. game.inc and flight.inc require a return to the cockpit for control.
+- Checked with: deck_checks.inc tested both A320 attitudes, walking inverted, falling back to rest and returning to controls. Deck and exit passed. Saved views start after ejection.
+- 2027-01-01, Codex
+
+### F083 try and exit the pilot seat while the planes upside down ejects me from the plane
+- Cause: Airborne exit placed the pilot outside and standing at an angle started the body through the cockpit floor
+- Fix: flight.inc and cabin.inc release into the cockpit around the body centre. game.inc and flight.inc require a return to the cockpit for control.
+- Checked with: deck_checks.inc tested both A320 attitudes, walking inverted, falling back to rest and returning to controls. Deck and exit passed. Saved views start after ejection.
+- 2027-01-01, Codex
+
+### F081 plane themself from the outode apart from the holes dont look very damaged like the texures on them apart from low quality ripples on the crupled fromt
+- Cause: The nose used a repeating sine wave for buckling and the surrounding paint had little local damage
+- Fix: flight.inc uses irregular dents, scraped paint and exposed metal with a surface normal change instead of the repeated ripples
+- Checked with: Compared both A320 exterior replays with the original captures. Deck, crash and wreck passed.
+- 2027-01-01, Codex
+
+### F080 nose compacts and thing stay where not compacted, maybe do away with the nose copaction maybe it just has more realistic damage on it but stays the same size if its easier might look more cinimatic
+- Cause: The nose shortened while seats and other objects kept their original local positions
+- Fix: flight.inc, flight_shape.inc, impact05.inc, passengers.inc and hull contacts now preserve the airframe length and use impact severity for skin damage and injury
+- Checked with: Deck, crash, wreck, belts and riders passed. The saved A320 shows its full nose and aligned cockpit.
+- 2027-01-01, Codex
+
+### F070 plane stillattached to broken off part
+- Cause: Torn rails and loose strips took their endpoints from different fuselage sections
+- Fix: cabin_rush.inc splits rails at cuts and keeps loose strips in the frame of their attachment
+- Checked with: tail_checks.inc checks a two metre rail with the tail 100 m away. Tail and holes passed. Both saved views show the gap clear.
+- 2027-01-01, Codex
+
+### F069 plane stillattached to broken off part
+- Cause: Torn rails and loose strips took their endpoints from different fuselage sections
+- Fix: cabin_rush.inc splits rails at cuts and keeps loose strips in the frame of their attachment
+- Checked with: tail_checks.inc checks a two metre rail with the tail 100 m away. Tail and holes passed. Both saved views show the gap clear.
+- 2027-01-01, Codex
 
 ### F068 Stone bridge collapse leaves the player car balanced over water after the deck drops on the revised British map.
 - Cause: After the stone deck fell, two tyres on the rear axle held up the whole car over water.

@@ -1,0 +1,37 @@
+{
+ "id": "F080",
+ "number": 80,
+ "state": "solved",
+ "seen": "2027-01-01 14:31",
+ "words": [
+  "nose compacts and thing stay where not compacted, maybe do away with the nose copaction maybe it just has more realistic damage on it but stays the same size if its easier might look more cinimatic"
+ ],
+ "from": "2027-01-01_14-31-10",
+ "map": "British map c0ecc359",
+ "doing": "on foot",
+ "at": [
+  -284.66,
+  1.54,
+  6277.31
+ ],
+ "camera": [
+  -281.45,
+  1.8,
+  6275.4,
+  -298.59,
+  0.42,
+  6285.62,
+  0.615
+ ],
+ "saved": true,
+ "maybe": [],
+ "solved": [
+  {
+   "on": "2027-01-01",
+   "by": "Codex",
+   "cause": "The nose shortened while seats and other objects kept their original local positions",
+   "fix": "flight.inc, flight_shape.inc, impact05.inc, passengers.inc and hull contacts now preserve the airframe length and use impact severity for skin damage and injury",
+   "check": "Deck, crash, wreck, belts and riders passed. The saved A320 shows its full nose and aligned cockpit."
+  }
+ ]
+}

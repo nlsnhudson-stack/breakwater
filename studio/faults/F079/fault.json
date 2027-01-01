@@ -1,0 +1,31 @@
+{
+ "id": "F079",
+ "number": 79,
+ "state": "open",
+ "seen": "2027-01-01 14:30",
+ "words": [
+  "same as the other one just stood there grabing onto nothing",
+  "Build c6692f3 fixes blocked running, turning, unsupported reaching and random dry landing falls. Riders, cabin brain and belts passed. The save starts with an empty cabin. Check a fresh occupied A320 breach and a dry landing in play."
+ ],
+ "from": "2027-01-01_14-30-39",
+ "map": "British map c0ecc359",
+ "doing": "walking inside the Airbus A320, crashed",
+ "at": [
+  -280.29,
+  0.11,
+  6294.2
+ ],
+ "camera": [
+  -282.59,
+  3.02,
+  6286.69,
+  -277.11,
+  -3.93,
+  6304.62,
+  0.67
+ ],
+ "saved": true,
+ "maybe": [],
+ "by": "Codex",
+ "since": "2027-01-01"
+}
