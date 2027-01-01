@@ -9,7 +9,7 @@ Run in `studio`.
 
 1. `node tools/faults.mjs` takes in new ones and lists what is open. If the player describes something
    that is not there, `node tools/faults.mjs find "words"`, then `add "words"`.
-2. **If it is solved, stop.** Tell the player when and how it was fixed. Go on only if they have seen
+2. **If it is solved or closed, stop.** Tell the player when and how it was fixed or closed. Go on only if they have seen
    it again since: `reopen F003 --why "what they saw"`.
 3. `take F003 --by Claude`. If another agent has it, choose another.
 4. `show F003` gives the report. Look at its `picture.png`. If it has no words and the picture does not show

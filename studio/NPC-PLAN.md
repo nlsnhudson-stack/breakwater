@@ -4,7 +4,7 @@ Design goals for F061–F065. The sections below include work beyond the current
 
 ## Next build
 
-Current status, checks and next step live in [UNFINISHED.md](UNFINISHED.md); this file keeps the design and acceptance tests.
+The player cleared the remaining work here on 1 January 2027. Do not start or suggest it unless asked. This file keeps the design and acceptance tests.
 
 ### 1. Give passengers a route they can actually follow
 

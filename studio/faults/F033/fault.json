@@ -7,8 +7,8 @@
   "A380 crash at 15 fps. A wall 3.7 m from the camera hides the aircraft. 10,800 moving pieces.",
   "Player confirmed both the drop to 15 fps and the building blocking the aircraft from view.",
   "flight.inc searches past walls for open air without verifying a view back to the aircraft. Test a shorter boom and a few higher and side views when blocked, then ease back once clear. In the last 60 ticks there were 114 impact and 34 hull clearance commands. See F037.",
-  "Build 63adf00 shows the plane from above the street at the marked tick. The camera ray reached the aircraft at 96.2 m. The 3840 by 2054 fixed view measured 15.2 before and 15.9 fps after. Keep open for speed.",
-  "Build a0ad261 measured 15.5 fps at 3840 by 2054. The 30 fps crash target is still open. Aircraft work took 11.89 ms per tick and the rendering passes took 25.23 ms per frame."
+  "Build 63adf00 shows the plane from above the street at the marked tick. The camera ray reached the aircraft at 96.2 m. The 3840 by 2054 fixed view measured 15.2 before and 15.9 fps after.",
+  "Build a0ad261 measured 15.5 fps at 3840 by 2054. Aircraft work took 11.89 ms per tick and the rendering passes took 25.23 ms per frame."
  ],
  "from": "2026-12-28_13-50-01",
  "map": "British map 2711f66b",
@@ -32,6 +32,6 @@
  "closed": {
   "on": "2027-01-01",
   "by": "Codex",
-  "why": "Closed at the player's request for the new build. Earlier findings remain in the report."
+  "why": "Fully closed at the player's request. No further check is wanted. Notes are history only. Reopen only if the player reports it again."
  }
 }

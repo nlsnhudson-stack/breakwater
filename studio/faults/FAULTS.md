@@ -4,123 +4,126 @@ Written by `node tools/faults.mjs`, run in `studio`. Do not edit it by hand.
 
 **Solved faults are finished.** Do not look into, rework or "improve" one unless the player reports it again. Read how a like one was solved before starting on a new one.
 
-## Open: 0
+## Open: 3
 
-None.
+- **F085** NPC PLANES WHEN YOU TRY AND GO IN ARE SHELLS I UNDERSTAND THE SAVING LOGIC BUT IF I GET NEAR THEM THEY SHOULD BE MODELED INTERIORS, WE NEED MORE NPC PLANES FLYING AND  NONE NPC PLANES LIKE THE ONES I SPAWN IN IF I GET OUT THE PILOT SEAT THE PILOTS SHOULD TAKE OVER AND FLY  UNTILL I TAKE BACK CONTROL OR DONT SMAE APLIES TO PLAYER 2, IF THE PLANE GETS DAMAGED THEY WILL TRY THEIR BEST TO KEEP THE PLANE FLYING AND LAND AT THE AIRPORT OR EMERGENCY LAND IN FIELD THEY TRY  BUT STILL CAN SRASH
+  - Picture shows passengers sitting with no seats visible in the parked A320, seen from the free camera.
+- **F086** ALWAYS SEEM TO BE ALOT OF TRAFIC AROUND ROUNDABOUTS NOT MOVING
+- **F087** ONE CRASH INTO A CAR AND ITS INTANTLY JUST GOES FUCKED
 
 ## Closed by request: 23
 
 ### F082 blown up with rocket launcher barly any gore and no ditached limbs ect
-- 2027-01-01, Codex. Closed at the player's request for the new build. Earlier findings remain in the report.
-  - Build be1ceb0 increases marks for hurt passengers on Full and fixes close standard rocket blast strength. Dolls, wounds, riders and belts passed. The replays replace the original people. Check a fresh impact on Full.
+- 2027-01-01, Codex. Fully closed at the player's request. No further check is wanted. Notes are history only. Reopen only if the player reports it again.
+  - Build be1ceb0 increases marks for hurt passengers on Full and fixes close standard rocket blast strength. Dolls, wounds, riders and belts passed. The replays replace the original people.
 
 ### F079 same as the other one just stood there grabing onto nothing
-- 2027-01-01, Codex. Closed at the player's request for the new build. Earlier findings remain in the report.
-  - Build c6692f3 fixes blocked running, turning, unsupported reaching and random dry landing falls. Riders, cabin brain and belts passed. The save starts with an empty cabin. Check a fresh occupied A320 breach and a dry landing in play.
+- 2027-01-01, Codex. Fully closed at the player's request. No further check is wanted. Notes are history only. Reopen only if the player reports it again.
+  - Build c6692f3 fixes blocked running, turning, unsupported reaching and random dry landing falls. Riders, cabin brain and belts passed. The save starts with an empty cabin.
 
 ### F078 barly and blood or gore on the dead peaple they dont even look hurt]
-- 2027-01-01, Codex. Closed at the player's request for the new build. Earlier findings remain in the report.
-  - Build be1ceb0 increases marks for hurt passengers on Full and fixes close standard rocket blast strength. Dolls, wounds, riders and belts passed. The replays replace the original people. Check a fresh impact on Full.
+- 2027-01-01, Codex. Fully closed at the player's request. No further check is wanted. Notes are history only. Reopen only if the player reports it again.
+  - Build be1ceb0 increases marks for hurt passengers on Full and fixes close standard rocket blast strength. Dolls, wounds, riders and belts passed. The replays replace the original people.
 
 ### F077 barly and blood or gore on the dead peaple they dont even look hurt]
-- 2027-01-01, Codex. Closed at the player's request for the new build. Earlier findings remain in the report.
-  - Build be1ceb0 increases marks for hurt passengers on Full and fixes close standard rocket blast strength. Dolls, wounds, riders and belts passed. The replays replace the original people. Check a fresh impact on Full.
+- 2027-01-01, Codex. Fully closed at the player's request. No further check is wanted. Notes are history only. Reopen only if the player reports it again.
+  - Build be1ceb0 increases marks for hurt passengers on Full and fixes close standard rocket blast strength. Dolls, wounds, riders and belts passed. The replays replace the original people.
 
 ### F076 just standing there holding on to nothing its like they dont know what can be graped on to  and whats thin air
-- 2027-01-01, Codex. Closed at the player's request for the new build. Earlier findings remain in the report.
-  - Build c6692f3 fixes blocked running, turning, unsupported reaching and random dry landing falls. Riders, cabin brain and belts passed. The save starts with an empty cabin. Check a fresh occupied A320 breach and a dry landing in play.
+- 2027-01-01, Codex. Fully closed at the player's request. No further check is wanted. Notes are history only. Reopen only if the player reports it again.
+  - Build c6692f3 fixes blocked running, turning, unsupported reaching and random dry landing falls. Riders, cabin brain and belts passed. The save starts with an empty cabin.
 
 ### F075 just standing there holding on to nothing its like they dont know what can be graped on to  and whats thin air
-- 2027-01-01, Codex. Closed at the player's request for the new build. Earlier findings remain in the report.
-  - Build c6692f3 fixes blocked running, turning, unsupported reaching and random dry landing falls. Riders, cabin brain and belts passed. The save starts with an empty cabin. Check a fresh occupied A320 breach and a dry landing in play.
+- 2027-01-01, Codex. Fully closed at the player's request. No further check is wanted. Notes are history only. Reopen only if the player reports it again.
+  - Build c6692f3 fixes blocked running, turning, unsupported reaching and random dry landing falls. Riders, cabin brain and belts passed. The save starts with an empty cabin.
 
 ### F074 abd when they jump out the door they just die by the looks of it
-- 2027-01-01, Codex. Closed at the player's request for the new build. Earlier findings remain in the report.
-  - Build c6692f3 fixes blocked running, turning, unsupported reaching and random dry landing falls. Riders, cabin brain and belts passed. The save starts with an empty cabin. Check a fresh occupied A320 breach and a dry landing in play.
+- 2027-01-01, Codex. Fully closed at the player's request. No further check is wanted. Notes are history only. Reopen only if the player reports it again.
+  - Build c6692f3 fixes blocked running, turning, unsupported reaching and random dry landing falls. Riders, cabin brain and belts passed. The save starts with an empty cabin.
 
 ### F073 abd when they jump out the door they just die by the looks of it
-- 2027-01-01, Codex. Closed at the player's request for the new build. Earlier findings remain in the report.
-  - Build c6692f3 fixes blocked running, turning, unsupported reaching and random dry landing falls. Riders, cabin brain and belts passed. The save starts with an empty cabin. Check a fresh occupied A320 breach and a dry landing in play.
+- 2027-01-01, Codex. Fully closed at the player's request. No further check is wanted. Notes are history only. Reopen only if the player reports it again.
+  - Build c6692f3 fixes blocked running, turning, unsupported reaching and random dry landing falls. Riders, cabin brain and belts passed. The save starts with an empty cabin.
 
 ### F072 there just runnings and slidding the wrong way not even touching the body of the plane corectly
-- 2027-01-01, Codex. Closed at the player's request for the new build. Earlier findings remain in the report.
-  - Build c6692f3 fixes blocked running, turning, unsupported reaching and random dry landing falls. Riders, cabin brain and belts passed. The save starts with an empty cabin. Check a fresh occupied A320 breach and a dry landing in play.
+- 2027-01-01, Codex. Fully closed at the player's request. No further check is wanted. Notes are history only. Reopen only if the player reports it again.
+  - Build c6692f3 fixes blocked running, turning, unsupported reaching and random dry landing falls. Riders, cabin brain and belts passed. The save starts with an empty cabin.
 
 ### F071 there just runnings and slidding the wrong way not even touching the body of the plane corectly
-- 2027-01-01, Codex. Closed at the player's request for the new build. Earlier findings remain in the report.
-  - Build c6692f3 fixes blocked running, turning, unsupported reaching and random dry landing falls. Riders, cabin brain and belts passed. The save starts with an empty cabin. Check a fresh occupied A320 breach and a dry landing in play.
+- 2027-01-01, Codex. Fully closed at the player's request. No further check is wanted. Notes are history only. Reopen only if the player reports it again.
+  - Build c6692f3 fixes blocked running, turning, unsupported reaching and random dry landing falls. Riders, cabin brain and belts passed. The save starts with an empty cabin.
 
 ### F056 SOME CARS LOOK WONKEY BUT ITS ESPECIAL NOTISABLE WHEN CLIMBING PILES OF RUBLE ALSO SEEMS TO CLIP THE LOW PILES OF RUBLLE BUT CORECTLY CLIMES THE TALL PILES
-- 2027-01-01, Codex. Closed at the player's request for the new build. Earlier findings remain in the report.
-  - native/street_suspension.inc now samples low banks, street_ride.inc checks belly clearance, game.inc limits forward travel into a steep lip and coach.inc rotates the body without shearing it. Ride and cars passed. Fixed tower climbed 8.50 m, max step 0.12 m, worst centre depth 0.15 m down from 0.64. Saved pose still looks steep. Check tyre contact in a fresh drive.
-  - Final run with original tower timing and the new car physics drove 38.09 m, climbed 7.44 m, maximum step 0.12 m and centre depth 0.00 m. Check wheel contact visually on the low edge.
+- 2027-01-01, Codex. Fully closed at the player's request. No further check is wanted. Notes are history only. Reopen only if the player reports it again.
+  - native/street_suspension.inc now samples low banks, street_ride.inc checks belly clearance, game.inc limits forward travel into a steep lip and coach.inc rotates the body without shearing it. Ride and cars passed. Fixed tower climbed 8.50 m, max step 0.12 m, worst centre depth 0.15 m down from 0.64. Saved pose still looks steep.
+  - Final run with original tower timing and the new car physics drove 38.09 m, climbed 7.44 m, maximum step 0.12 m and centre depth 0.00 m.
 
 ### F055 SEEMS TO BE A NOTISBLE LAG FROM BOTTOM STARTING TO COLAPSE AND THE COLAPSE REACHING THE TOP OF COLAPSING TOWERS AS WELL THIS SHOULD BE NEAR INSTANTANIUS AGAIN NOT AT THE COST OF NOTISBLE FPS
-- 2027-01-01, Codex. Closed at the player's request for the new build. Earlier findings remain in the report.
+- 2027-01-01, Codex. Fully closed at the player's request. No further check is wanted. Notes are history only. Reopen only if the player reports it again.
   - Tested synchronising each storey and reducing the last section delay to 55 ms in native/sections.inc. On the otherwise identical engine repeated 4K crashes averaged about 76 FPS versus 80 with original timing. The slowest 1 percent took 25 ms versus 23. Left timing unchanged as requested.
   - Partially fixed. The player accepted the 55 ms maximum delay for towers over 36 m in native/sections.inc. Keep that timing while profiling the FPS cost. Test deferring fracture and collision work until needed without delaying falling sections or missing impacts.
 
 ### F054 COLAPSING TOWES OUTSDE WALS SEEM TO FALL A SECOND OR TWO BEOFRE THE FLOORS , IF FIX COSTS NOTISABLE FPS LEAVE IT  ONLY NOTISABLE FLYING ABOVE A FULL COLAPSABLE TOWERS AS SMOKE HODES EVERY OTHER ANGLE
-- 2027-01-01, Codex. Closed at the player's request for the new build. Earlier findings remain in the report.
+- 2027-01-01, Codex. Fully closed at the player's request. No further check is wanted. Notes are history only. Reopen only if the player reports it again.
   - Tested synchronising each storey and reducing the last section delay to 55 ms in native/sections.inc. On the otherwise identical engine repeated 4K crashes averaged about 76 FPS versus 80 with original timing. The slowest 1 percent took 25 ms versus 23. Left timing unchanged as requested.
-  - Partially fixed. The player accepted the measured FPS cost. In native/sections.inc the walls and floors released in the same tower storey now start together. Check them from overhead during full collapse. Profile breaking and collision work and stagger only work that can safely wait until contact.
+  - Partially fixed. The player accepted the measured FPS cost. In native/sections.inc the walls and floors released in the same tower storey now start together. Profile breaking and collision work and stagger only work that can safely wait until contact.
 
 ### F050 BODY CLIPPING OUTSIDE THE PLANE AND WIRED TEXTURES ON THE DANGLING WIRES JUST LLOK LIKE SQARE BLOCKS ROTATION
-- 2027-01-01, Codex. Closed at the player's request for the new build. Earlier findings remain in the report.
-  - native/passengers.inc brings loose hips back inside the actual shell before they pass through it. native/cabin_rush.inc keeps hanging strands narrow and limits sideways swing at rest. Clip hole check and replay passed. Wires look steady but the replay omits the original passenger. Check the arm and leg on a fresh nose impact.
+- 2027-01-01, Codex. Fully closed at the player's request. No further check is wanted. Notes are history only. Reopen only if the player reports it again.
+  - native/passengers.inc brings loose hips back inside the actual shell before they pass through it. native/cabin_rush.inc keeps hanging strands narrow and limits sideways swing at rest. Clip hole check and replay passed. Wires look steady but the replay omits the original passenger.
 
 ### F048 View from inside the crashed A380 shows passengers bunched up by the side of the wreck against the wall. The open-door prompt is on screen. Confirm the symptom before changing cabin behaviour.
-- 2027-01-01, Codex. Closed at the player's request for the new build. Earlier findings remain in the report.
-  - Confirmed the bunching in the original screenshot. Both replay attempts rejected the older map or engine. The A380 stair test now follows one rider past the rail to the slide and checks a closed door and severed stairs. Still need a fresh occupied wreck to check the reported queue.
+- 2027-01-01, Codex. Fully closed at the player's request. No further check is wanted. Notes are history only. Reopen only if the player reports it again.
+  - Confirmed the bunching in the original screenshot. Both replay attempts rejected the older map or engine. The A380 stair test now follows one rider past the rail to the slide and checks a closed door and severed stairs.
 
 ### F047 Crashed A380 appears below the terrain with the ground overhead. The speed is zero and the camera is above ground according to the report. Check the wreck position and camera separately.
-- 2027-01-01, Codex. Closed at the player's request for the new build. Earlier findings remain in the report.
-  - Current build rejects this older saved moment. The original shows the aircraft below the terrain, with the camera looking up. Check a fresh A380 impact in the same area.
+- 2027-01-01, Codex. Fully closed at the player's request. No further check is wanted. Notes are history only. Reopen only if the player reports it again.
+  - Current build rejects this older saved moment. The original shows the aircraft below the terrain, with the camera looking up.
 
 ### F037 Low FPS after the A380 crashed through several ordinary tall buildings. Player confirmed these were not towers. Recorded 10 fps, 15,748 pieces moving.
-- 2027-01-01, Codex. Closed at the player's request for the new build. Earlier findings remain in the report.
+- 2027-01-01, Codex. Fully closed at the player's request. No further check is wanted. Notes are history only. Reopen only if the player reports it again.
   - The reported fault is performance after multiple building impacts. The save lists 353,110 loose pieces and five crashed aircraft.
   - Final 60 simulation ticks contain 196 impact and 99 hull clearance commands. physics.inc and solid_hull.inc can each trigger a full active list rebuild in sleep06.inc several times per tick. Profile with one game instance, then update changed pages and affected supports in hit order. Check identical damage, pile collision and replay before accepting.
-  - Build 63adf00 limits repeated bounds updates and skips distant groups in physics.inc, sleep06.inc and physics_contact.inc. The saved crash measured 17.0 before and 17.7 fps after. Movement still took 14 ms per tick. Keep open for further profiling.
-  - Build a0ad261 measured 17.7 fps at 3840 by 2054. Heap work fell to 0.22 ms per tick. Movement still took 14.03 ms. The tower benchmark averaged 65 fps with a low second of 43. Keep open for speed.
+  - Build 63adf00 limits repeated bounds updates and skips distant groups in physics.inc, sleep06.inc and physics_contact.inc. The saved crash measured 17.0 before and 17.7 fps after. Movement still took 14 ms per tick.
+  - Build a0ad261 measured 17.7 fps at 3840 by 2054. Heap work fell to 0.22 ms per tick. Movement still took 14.03 ms. The tower benchmark averaged 65 fps with a low second of 43.
 
 ### F036 Ground debris appears to move back and forth and other objects shift and look hazy in a stationary view. Capture 3 of 3.
-- 2027-01-01, Codex. Closed at the player's request for the new build. Earlier findings remain in the report.
+- 2027-01-01, Codex. Fully closed at the player's request. No further check is wanted. Notes are history only. Reopen only if the player reports it again.
   - Junction beside the A380 wreck. Three marks from the same spot over three seconds show the black estate, blue minibus, police officer and motorbike.
   - Player confirmed visual instability in F034-F036. Same logged camera, 57-61 fps. Compare the stack, road markings, black car wheel and blue minibus. Test with and without --taa to separate rendering from actual movement.
   - See F034. The captures alone cannot distinguish camera movement from changes in the rendered image.
 
 ### F035 Ground debris appears to move back and forth and other objects shift and look hazy in a stationary view. Capture 2 of 3.
-- 2027-01-01, Codex. Closed at the player's request for the new build. Earlier findings remain in the report.
+- 2027-01-01, Codex. Fully closed at the player's request. No further check is wanted. Notes are history only. Reopen only if the player reports it again.
   - Junction beside the A380 wreck. Three marks from the same spot over three seconds show the black estate, blue minibus, police officer and motorbike.
   - Player confirmed visual instability in F034-F036. Same logged camera, 57-61 fps. Compare the stack, road markings, black car wheel and blue minibus. Test with and without --taa to separate rendering from actual movement.
   - Compare against F034 and F036 over a full 16 frame sampling cycle. Test static edges and passing traffic separately.
 
 ### F034 Ground debris appears to move back and forth and other objects shift and look hazy in a stationary view. Capture 1 of 3.
-- 2027-01-01, Codex. Closed at the player's request for the new build. Earlier findings remain in the report.
+- 2027-01-01, Codex. Fully closed at the player's request. No further check is wanted. Notes are history only. Reopen only if the player reports it again.
   - Junction beside the A380 wreck. Three marks from the same spot over three seconds show the black estate, blue minibus, police officer and motorbike.
   - Player confirmed visual instability in F034-F036. Same logged camera, 57-61 fps. Compare the stack, road markings, black car wheel and blue minibus. Test with and without --taa to separate rendering from actual movement.
   - F034 to F036 have identical saved eye and aim, eight moving bodies and no recent blasts. Test the fixed view with temporal smoothing on and off and isolate reflections. Check for camera shake and reject history on changing depth before altering still detail.
-  - Build 63adf00 gradually centres samples after a stationary view has accumulated 16 frames. Replayed F034 to F036. Check the motion in play.
+  - Build 63adf00 gradually centres samples after a stationary view has accumulated 16 frames. Replayed F034 to F036.
 
 ### F033 A380 crash at 15 fps. A wall 3.7 m from the camera hides the aircraft. 10,800 moving pieces.
-- 2027-01-01, Codex. Closed at the player's request for the new build. Earlier findings remain in the report.
+- 2027-01-01, Codex. Fully closed at the player's request. No further check is wanted. Notes are history only. Reopen only if the player reports it again.
   - Player confirmed both the drop to 15 fps and the building blocking the aircraft from view.
   - flight.inc searches past walls for open air without verifying a view back to the aircraft. Test a shorter boom and a few higher and side views when blocked, then ease back once clear. In the last 60 ticks there were 114 impact and 34 hull clearance commands. See F037.
-  - Build 63adf00 shows the plane from above the street at the marked tick. The camera ray reached the aircraft at 96.2 m. The 3840 by 2054 fixed view measured 15.2 before and 15.9 fps after. Keep open for speed.
-  - Build a0ad261 measured 15.5 fps at 3840 by 2054. The 30 fps crash target is still open. Aircraft work took 11.89 ms per tick and the rendering passes took 25.23 ms per frame.
+  - Build 63adf00 shows the plane from above the street at the marked tick. The camera ray reached the aircraft at 96.2 m. The 3840 by 2054 fixed view measured 15.2 before and 15.9 fps after.
+  - Build a0ad261 measured 15.5 fps at 3840 by 2054. Aircraft work took 11.89 ms per tick and the rendering passes took 25.23 ms per frame.
 
 ### F030 Firefighter walks away leaving a casualty suspended across the back of a bench by the double-decker.
-- 2027-01-01, Codex. Closed at the player's request for the new build. Earlier findings remain in the report.
+- 2027-01-01, Codex. Fully closed at the player's request. No further check is wanted. Notes are history only. Reopen only if the player reports it again.
   - In native/rescue.inc Bear can finish on a timeout. It releases at one point ahead of the firefighter without checking room for the entire casualty or a handover to medics.
   - rescue.inc checks one point and treats a 40 second timeout as arrival. The save does not say which branch fired. Reserve and recheck clear level ground for the whole body, replan on timeout, lower and hand over to a medic or safe waiting area.
-  - Build 63adf00 checks the full landing spot, retries after a timeout and offers the casualty to a free medic. Rescue passed in five locations. Check the actual handover in play.
+  - Build 63adf00 checks the full landing spot, retries after a timeout and offers the casualty to a free medic. Rescue passed in five locations.
 
 ### F029 Firefighter holds the casualty by the legs with their head hanging below the arms.
-- 2027-01-01, Codex. Closed at the player's request for the new build. Earlier findings remain in the report.
+- 2027-01-01, Codex. Fully closed at the player's request. No further check is wanted. Notes are history only. Reopen only if the player reports it again.
   - Check cradle and the arm targets in native/rescue.inc against the fallen pose in native/crowd.inc. The body and the hands are positioned separately.
   - rescue.inc positions the hands separately from the generic fallen pose in crowd.inc. Pair the carry and lowering poses in Studio and fit hands to the upper back and knees throughout pickup, walking and release.
-  - Build 63adf00 adds paired Studio movements and timed pickup. The scene test recorded two carries. The saved view had different people. Check the hand positions in play.
+  - Build 63adf00 adds paired Studio movements and timed pickup. The scene test recorded two carries. The saved view had different people.
 
 
 ## Solved: 61

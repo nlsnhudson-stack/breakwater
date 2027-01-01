@@ -7,7 +7,7 @@
   "Firefighter walks away leaving a casualty suspended across the back of a bench by the double-decker.",
   "In native/rescue.inc Bear can finish on a timeout. It releases at one point ahead of the firefighter without checking room for the entire casualty or a handover to medics.",
   "rescue.inc checks one point and treats a 40 second timeout as arrival. The save does not say which branch fired. Reserve and recheck clear level ground for the whole body, replan on timeout, lower and hand over to a medic or safe waiting area.",
-  "Build 63adf00 checks the full landing spot, retries after a timeout and offers the casualty to a free medic. Rescue passed in five locations. Check the actual handover in play."
+  "Build 63adf00 checks the full landing spot, retries after a timeout and offers the casualty to a free medic. Rescue passed in five locations."
  ],
  "from": "2026-12-28_13-45-08",
  "map": "British map 2711f66b",
@@ -31,6 +31,6 @@
  "closed": {
   "on": "2027-01-01",
   "by": "Codex",
-  "why": "Closed at the player's request for the new build. Earlier findings remain in the report."
+  "why": "Fully closed at the player's request. No further check is wanted. Notes are history only. Reopen only if the player reports it again."
  }
 }

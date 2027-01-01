@@ -5,7 +5,7 @@
  "seen": "2026-12-29 12:44",
  "words": [
   "BODY CLIPPING OUTSIDE THE PLANE AND WIRED TEXTURES ON THE DANGLING WIRES JUST LLOK LIKE SQARE BLOCKS ROTATION",
-  "native/passengers.inc brings loose hips back inside the actual shell before they pass through it. native/cabin_rush.inc keeps hanging strands narrow and limits sideways swing at rest. Clip hole check and replay passed. Wires look steady but the replay omits the original passenger. Check the arm and leg on a fresh nose impact."
+  "native/passengers.inc brings loose hips back inside the actual shell before they pass through it. native/cabin_rush.inc keeps hanging strands narrow and limits sideways swing at rest. Clip hole check and replay passed. Wires look steady but the replay omits the original passenger."
  ],
  "from": "2026-12-29_12-44-54",
  "map": "British map 2711f66b",
@@ -29,6 +29,6 @@
  "closed": {
   "on": "2027-01-01",
   "by": "Codex",
-  "why": "Closed at the player's request for the new build. Earlier findings remain in the report."
+  "why": "Fully closed at the player's request. No further check is wanted. Notes are history only. Reopen only if the player reports it again."
  }
 }

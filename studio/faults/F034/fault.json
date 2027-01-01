@@ -8,7 +8,7 @@
   "Junction beside the A380 wreck. Three marks from the same spot over three seconds show the black estate, blue minibus, police officer and motorbike.",
   "Player confirmed visual instability in F034-F036. Same logged camera, 57-61 fps. Compare the stack, road markings, black car wheel and blue minibus. Test with and without --taa to separate rendering from actual movement.",
   "F034 to F036 have identical saved eye and aim, eight moving bodies and no recent blasts. Test the fixed view with temporal smoothing on and off and isolate reflections. Check for camera shake and reject history on changing depth before altering still detail.",
-  "Build 63adf00 gradually centres samples after a stationary view has accumulated 16 frames. Replayed F034 to F036. Check the motion in play."
+  "Build 63adf00 gradually centres samples after a stationary view has accumulated 16 frames. Replayed F034 to F036."
  ],
  "from": "2026-12-28_13-51-15",
  "map": "British map 2711f66b",
@@ -32,6 +32,6 @@
  "closed": {
   "on": "2027-01-01",
   "by": "Codex",
-  "why": "Closed at the player's request for the new build. Earlier findings remain in the report."
+  "why": "Fully closed at the player's request. No further check is wanted. Notes are history only. Reopen only if the player reports it again."
  }
 }

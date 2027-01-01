@@ -1,0 +1,29 @@
+{
+ "id": "F085",
+ "number": 85,
+ "state": "open",
+ "seen": "2027-01-01 16:49",
+ "words": [
+  "NPC PLANES WHEN YOU TRY AND GO IN ARE SHELLS I UNDERSTAND THE SAVING LOGIC BUT IF I GET NEAR THEM THEY SHOULD BE MODELED INTERIORS, WE NEED MORE NPC PLANES FLYING AND  NONE NPC PLANES LIKE THE ONES I SPAWN IN IF I GET OUT THE PILOT SEAT THE PILOTS SHOULD TAKE OVER AND FLY  UNTILL I TAKE BACK CONTROL OR DONT SMAE APLIES TO PLAYER 2, IF THE PLANE GETS DAMAGED THEY WILL TRY THEIR BEST TO KEEP THE PLANE FLYING AND LAND AT THE AIRPORT OR EMERGENCY LAND IN FIELD THEY TRY  BUT STILL CAN SRASH",
+  "Picture shows passengers sitting with no seats visible in the parked A320, seen from the free camera."
+ ],
+ "from": "2027-01-01_16-49-47",
+ "map": "British map c0ecc359",
+ "doing": "free camera",
+ "at": [
+  -3334.13,
+  1.58,
+  5338.54
+ ],
+ "camera": [
+  -3344.57,
+  5.37,
+  5326.29,
+  -3331.94,
+  0.79,
+  5341.11,
+  0.615
+ ],
+ "saved": true,
+ "maybe": []
+}

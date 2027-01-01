@@ -6,7 +6,7 @@ One British map, C++ and OpenGL, no engine or libraries. Work only in Desktop/Pr
 
 - Run `node tools/project.mjs start <topic> --by Codex` (Claude uses Claude). Use `list` for topics. This imports reports, checks Git status and shows relevant faults, handovers and changes. Read matching work with `pending <topic>`. Check UNFINISHED.md for shared files. Never revert, tidy, stage or commit existing edits. Ask before touching unexplained changes.
 - Search first. Use `node tools/project.mjs find|function|callers <name>` (choose one), `history <topic>` and [PROJECT-INDEX.md](PROJECT-INDEX.md) as needed. Read only relevant lines, once. Batch small steps. No helper agents by default (see below).
-- Faults follow `.claude/skills/fault/SKILL.md` at repo root. Use `node tools/faults.mjs` with `find "words"`, `show F003`, `add "words"` for chat reports before fixing, then `take F003 --by Codex` (or Claude). Leave others’ claims and solved faults alone unless the player reports recurrence. Only after checking, `solve F003 --by Codex --cause "..." --fix "..." --check "..."` naming files and changes.
+- Faults follow `.claude/skills/fault/SKILL.md` at repo root. Use `node tools/faults.mjs` with `find "words"`, `show F003`, `add "words"` for chat reports before fixing, then `take F003 --by Codex` (or Claude). Leave others’ claims and solved or closed faults alone, and never suggest rechecking them, unless the player reports recurrence. Only after checking, `solve F003 --by Codex --cause "..." --fix "..." --check "..."` naming files and changes.
 
 ## Design rules
 

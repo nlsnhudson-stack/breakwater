@@ -1,0 +1,160 @@
+time: 2027-01-01 16:58:43
+map: British map c0ecc359
+asked by: player 1
+player 1: flying the Gulfstream, crashed at 2001.9 1.8 6887.2, going 0.0 m/s, yaw 3.07 pitch 0.12 bank 0.03
+camera: 2012.86 6.85 6902.99  2001.64 3.18 6886.85  0.694
+looking at: 2002.08 3.33 6887.49, 19.2 m away, row -4, building 0
+state: tick 32735, page 0, 60 fps, 3840x2054, 2810 edits, 9157 loose pieces, 3 moving
+plane 0: Gulfstream at 2001.9 1.8 6887.2, 20 m away, crashed, going 0.0 m/s, 5 holes, turned 3.07 0.12 0.03
+
+Last things done to the world (tick, kind, mode, place, strength):
+ 32264 kind -171 mode 7 at -0.2 1.5 -0.3 strength 1.68
+ 32264 kind -10 mode 134217728 at 2003.5 0.0 6890.0 strength 8011387.00
+ 32293 kind -16 mode 1048572 at -1893.8 4.8 5196.2 strength 4.73
+ 32361 kind -16 mode 16777215 at -3761.8 1.3 5399.8 strength 0.73
+ 32374 kind -16 mode 16777215 at -3761.7 1.2 5401.6 strength 0.90
+ 32391 kind -16 mode 16777215 at -3761.6 1.2 5403.4 strength 1.01
+ 32404 kind -16 mode 16777215 at -3761.5 1.1 5405.2 strength 1.05
+ 32405 kind -16 mode 16252991 at -3761.4 1.1 5407.0 strength 1.05
+ 32406 kind -16 mode 16646399 at -3761.3 1.1 5408.8 strength 0.99
+ 32407 kind -16 mode 15794175 at -3761.2 1.1 5410.6 strength 0.85
+ 32408 kind -16 mode 14680095 at -3761.1 1.0 5412.3 strength 0.67
+ 32409 kind -16 mode 14680071 at -3761.0 1.0 5414.1 strength 0.42
+
+Build:
+commit 77296ff, engine made 2027-01-01 15:37 UTC
+
+End of the log:
+s=0 length=9
+SHIP DESIGN 6 River Swift pieces=3568 rooms=2 doors=5 cabins=2 length=30
+MAP CAR model=64 base=10 name=Train cab car mass=24.00 power=5.4 top=34 wheels=0.44/0.44 at 7.22/-7.22
+MAP CAR model=65 base=10 name=Train coach mass=24.00 power=5.4 top=34 wheels=0.44/0.44 at 7.22/-7.22
+MAP CAR model=66 base=10 name=Underground cab car mass=18.00 power=7.1 top=34 wheels=0.34/0.34 at 6.62/-6.62
+MAP CAR model=67 base=10 name=Underground car mass=18.00 power=7.1 top=34 wheels=0.34/0.34 at 6.62/-6.62
+MAP CAR model=68 base=10 name=Metro cab car mass=18.00 power=7.1 top=34 wheels=0.35/0.35 at 6.92/-6.92
+MAP CAR model=69 base=10 name=Metro car mass=18.00 power=7.1 top=34 wheels=0.35/0.35 at 6.92/-6.92
+WORLD places to park=12780
+VIS06 far blocks=5550 rows=5618965 ms=48
+VIS06 prepare regions=1406 pages=87024 rows=55501146 permanent=1239069 ms=138.56
+RIVER REFIT boats=66 panels=27118
+ACTORS vehicles=220
+ROOFS cell_cm=234 ms=399
+GL HDR / reverse Z / snapped cascades 4096 + 4096 / contact shading / reflected impact light
+FIGURES vertices=288918 triangles=665744
+MOVES 20 movements, 132 key poses
+TYPE atlas 2048x613
+COACH 8 reference models with instanced LODs
+STREET_COACH mesh=10 parts=f0ffff triangles=4176
+STREET_COACH mesh=12 parts=ffffff triangles=9028
+STREET_COACH mesh=17 parts=f0ffff triangles=5088
+STREET_COACH mesh=11 parts=f0ffff triangles=3156
+STREET_COACH mesh=9 parts=f0ffff triangles=3072
+STREET_COACH mesh=13 parts=f0cbff triangles=6456
+STREET_COACH mesh=14 parts=f0cfff triangles=3196
+STREET_COACH mesh=15 parts=f0cfff triangles=3620
+MAP VEHICLE design=0 parts=5270
+STREET_COACH mesh=18 parts=f0ffff triangles=36314
+MAP VEHICLE design=1 parts=5771
+STREET_COACH mesh=19 parts=f0ffff triangles=39236
+MAP VEHICLE design=2 parts=5964
+STREET_COACH mesh=20 parts=f0ffff triangles=40788
+MAP VEHICLE design=3 parts=6751
+STREET_COACH mesh=21 parts=f0ffff triangles=42728
+MAP VEHICLE design=4 parts=6984
+STREET_COACH mesh=22 parts=f0ffff triangles=44086
+MAP VEHICLE design=5 parts=4705
+STREET_COACH mesh=23 parts=f0cbff triangles=33466
+MAP VEHICLE design=6 parts=4583
+STREET_COACH mesh=24 parts=f0fbff triangles=33728
+MAP VEHICLE design=7 parts=6108
+STREET_COACH mesh=25 parts=f0ffff triangles=40130
+MAP VEHICLE design=8 parts=5126
+STREET_COACH mesh=26 parts=f3ffff triangles=34248
+MAP VEHICLE design=9 parts=4340
+STREET_COACH mesh=27 parts=f0ffff triangles=29390
+MAP VEHICLE design=10 parts=4704
+STREET_COACH mesh=28 parts=f0ffff triangles=32014
+MAP VEHICLE design=11 parts=6204
+STREET_COACH mesh=29 parts=f0ffff triangles=41498
+MAP VEHICLE design=12 parts=4857
+STREET_COACH mesh=30 parts=f0cbff triangles=35898
+MAP VEHICLE design=13 parts=4751
+STREET_COACH mesh=31 parts=f0cbff triangles=34098
+MAP VEHICLE design=14 parts=5889
+STREET_COACH mesh=32 parts=f0cfff triangles=36414
+MAP VEHICLE design=15 parts=6618
+STREET_COACH mesh=33 parts=f0cfff triangles=40708
+MAP VEHICLE design=16 parts=5313
+STREET_COACH mesh=34 parts=f0ffff triangles=34400
+MAP VEHICLE design=17 parts=4309
+STREET_COACH mesh=35 parts=f00bff triangles=28526
+MAP VEHICLE design=18 parts=5274
+STREET_COACH mesh=36 parts=f0ffff triangles=31766
+MAP VEHICLE design=19 parts=4803
+STREET_COACH mesh=37 parts=f0cbff triangles=35310
+MAP VEHICLE design=20 parts=1575
+STREET_COACH mesh=38 parts=f0cfff triangles=11682
+MAP VEHICLE design=21 parts=3871
+STREET_COACH mesh=39 parts=f0feff triangles=22250
+MAP VEHICLE design=22 parts=4748
+STREET_COACH mesh=40 parts=f0ffff triangles=34452
+MAP VEHICLE design=23 parts=4933
+STREET_COACH mesh=41 parts=f0dbff triangles=36638
+MAP VEHICLE design=24 parts=4744
+STREET_COACH mesh=42 parts=f0cbff triangles=34636
+MAP VEHICLE design=25 parts=329
+STREET_COACH mesh=43 parts=500bff triangles=3900
+MAP VEHICLE design=26 parts=284
+STREET_COACH mesh=44 parts=5003cb triangles=3388
+MAP VEHICLE design=27 parts=241
+STREET_COACH mesh=45 parts=5003ff triangles=2884
+MAP VEHICLE design=64 parts=2807
+STREET_COACH mesh=82 parts=f03fff triangles=31886
+MAP VEHICLE design=65 parts=2375
+STREET_COACH mesh=83 parts=f03dff triangles=27976
+MAP VEHICLE design=66 parts=3003
+STREET_COACH mesh=84 parts=f03fff triangles=34224
+MAP VEHICLE design=67 parts=2489
+STREET_COACH mesh=85 parts=f03dff triangles=29140
+MAP VEHICLE design=68 parts=2660
+STREET_COACH mesh=86 parts=f03fff triangles=30432
+MAP VEHICLE design=69 parts=2251
+STREET_COACH mesh=87 parts=f03dff triangles=26280
+DISTANT vehicles=34 triangles=721 and 132 each, 12 ms
+AIRFIT model=1 mesh=0 cabin=0 edge=0.75..2.77
+AIRFIT model=2 mesh=0 cabin=0 edge=-2.63..0.30
+AIRFIT model=5 mesh=0 cabin=0 edge=-0.43..3.16
+AIRFIT model=6 mesh=0 cabin=0 edge=2.17..14.57
+AIRFIT model=7 mesh=0 cabin=0 edge=-5.26..1.87
+FLEET models=8 triangles=891700
+AUDIO BANK clips=221 packed=6787072 decoded=26603588
+READY load_ms 3691.66
+FUN CARS on=1 as chosen
+CROWD places=189786 of 362199
+SIGHT mapped 6 of 6
+FIRST PICTURE ms=171
+Audio: WinMM stereo 48 kHz, 52 voices, 5 x 480 frames
+WEAPON MESH triangles=58219
+EMERGENCY no road near -3771 1 2
+EMERGENCY call at -1963 -175 lanes=28/-1
+RESCUE call 1: 417 aboard, 296 down inside, nobody survived
+TAPE call 1: 44 round, 34 on posts, 10 tied to things, 51 lengths
+STREET_COACH mesh=58 parts=f00bff triangles=50772
+EMERGENCY call at -3224 66 lanes=235/234
+TAPE call 1: 23 round, 5 on posts, 2 tied to things, 8 lengths
+CAPTURE faults/2027-01-01_16-49-47/picture.tga range 0..255
+SAVE tag=BWC8 edits=2417 tick=18076 fire=0 crc=footer backup=kept
+FAULT faults/2027-01-01_16-49-47 saved game 1; report 1 picture 32 game 228591 ms
+RESCUE quiet corner 63m from the ambulance
+STREET_COACH mesh=153 parts=f0cbff triangles=57864
+CAPTURE faults/2027-01-01_16-56-53/picture.tga range 0..255
+SAVE tag=BWC8 edits=2582 tick=27348 fire=0 crc=footer backup=kept
+FAULT faults/2027-01-01_16-56-53 saved game 1; report 1 picture 27 game 20285 ms
+STREET_COACH mesh=61 parts=f0cbff triangles=57864
+STREET_COACH mesh=126 parts=f0cbff triangles=57864
+STREET_COACH mesh=89 parts=f0cbff triangles=57864
+STREET_COACH mesh=88 parts=f0ffff triangles=62044
+
+saved game: yes
+
+Player note: ONE CRASH INTO A CAR AND ITS INTANTLY JUST GOES FUCKED 

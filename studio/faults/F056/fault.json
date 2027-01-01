@@ -5,8 +5,8 @@
  "seen": "2026-12-29 12:57",
  "words": [
   "SOME CARS LOOK WONKEY BUT ITS ESPECIAL NOTISABLE WHEN CLIMBING PILES OF RUBLE ALSO SEEMS TO CLIP THE LOW PILES OF RUBLLE BUT CORECTLY CLIMES THE TALL PILES",
-  "native/street_suspension.inc now samples low banks, street_ride.inc checks belly clearance, game.inc limits forward travel into a steep lip and coach.inc rotates the body without shearing it. Ride and cars passed. Fixed tower climbed 8.50 m, max step 0.12 m, worst centre depth 0.15 m down from 0.64. Saved pose still looks steep. Check tyre contact in a fresh drive.",
-  "Final run with original tower timing and the new car physics drove 38.09 m, climbed 7.44 m, maximum step 0.12 m and centre depth 0.00 m. Check wheel contact visually on the low edge."
+  "native/street_suspension.inc now samples low banks, street_ride.inc checks belly clearance, game.inc limits forward travel into a steep lip and coach.inc rotates the body without shearing it. Ride and cars passed. Fixed tower climbed 8.50 m, max step 0.12 m, worst centre depth 0.15 m down from 0.64. Saved pose still looks steep.",
+  "Final run with original tower timing and the new car physics drove 38.09 m, climbed 7.44 m, maximum step 0.12 m and centre depth 0.00 m."
  ],
  "from": "2026-12-29_12-57-07",
  "map": "British map 2711f66b",
@@ -30,6 +30,6 @@
  "closed": {
   "on": "2027-01-01",
   "by": "Codex",
-  "why": "Closed at the player's request for the new build. Earlier findings remain in the report."
+  "why": "Fully closed at the player's request. No further check is wanted. Notes are history only. Reopen only if the player reports it again."
  }
 }

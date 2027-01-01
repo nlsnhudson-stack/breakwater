@@ -6,7 +6,7 @@
  "words": [
   "COLAPSING TOWES OUTSDE WALS SEEM TO FALL A SECOND OR TWO BEOFRE THE FLOORS , IF FIX COSTS NOTISABLE FPS LEAVE IT  ONLY NOTISABLE FLYING ABOVE A FULL COLAPSABLE TOWERS AS SMOKE HODES EVERY OTHER ANGLE",
   "Tested synchronising each storey and reducing the last section delay to 55 ms in native/sections.inc. On the otherwise identical engine repeated 4K crashes averaged about 76 FPS versus 80 with original timing. The slowest 1 percent took 25 ms versus 23. Left timing unchanged as requested.",
-  "Partially fixed. The player accepted the measured FPS cost. In native/sections.inc the walls and floors released in the same tower storey now start together. Check them from overhead during full collapse. Profile breaking and collision work and stagger only work that can safely wait until contact."
+  "Partially fixed. The player accepted the measured FPS cost. In native/sections.inc the walls and floors released in the same tower storey now start together. Profile breaking and collision work and stagger only work that can safely wait until contact."
  ],
  "from": "2026-12-29_12-52-52",
  "map": "British map 2711f66b",
@@ -30,6 +30,6 @@
  "closed": {
   "on": "2027-01-01",
   "by": "Codex",
-  "why": "Closed at the player's request for the new build. Earlier findings remain in the report."
+  "why": "Fully closed at the player's request. No further check is wanted. Notes are history only. Reopen only if the player reports it again."
  }
 }

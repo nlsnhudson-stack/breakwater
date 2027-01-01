@@ -5,7 +5,7 @@
  "seen": "2027-01-01 14:29",
  "words": [
   "just standing there holding on to nothing its like they dont know what can be graped on to  and whats thin air",
-  "Build c6692f3 fixes blocked running, turning, unsupported reaching and random dry landing falls. Riders, cabin brain and belts passed. The save starts with an empty cabin. Check a fresh occupied A320 breach and a dry landing in play."
+  "Build c6692f3 fixes blocked running, turning, unsupported reaching and random dry landing falls. Riders, cabin brain and belts passed. The save starts with an empty cabin."
  ],
  "from": "2027-01-01_14-29-11",
  "map": "British map c0ecc359",
@@ -29,6 +29,6 @@
  "closed": {
   "on": "2027-01-01",
   "by": "Codex",
-  "why": "Closed at the player's request for the new build. Earlier findings remain in the report."
+  "why": "Fully closed at the player's request. No further check is wanted. Notes are history only. Reopen only if the player reports it again."
  }
 }

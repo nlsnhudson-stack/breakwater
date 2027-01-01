@@ -1,0 +1,28 @@
+{
+ "id": "F086",
+ "number": 86,
+ "state": "open",
+ "seen": "2027-01-01 16:56",
+ "words": [
+  "ALWAYS SEEM TO BE ALOT OF TRAFIC AROUND ROUNDABOUTS NOT MOVING"
+ ],
+ "from": "2027-01-01_16-56-53",
+ "map": "British map c0ecc359",
+ "doing": "flying the Gulfstream",
+ "at": [
+  2527.99,
+  56.67,
+  2914.6
+ ],
+ "camera": [
+  2548.06,
+  75.18,
+  2909.18,
+  2533.64,
+  61.88,
+  2913.08,
+  0.694
+ ],
+ "saved": true,
+ "maybe": []
+}
