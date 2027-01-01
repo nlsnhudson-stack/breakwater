@@ -347,7 +347,10 @@ static bool onward(Soul& s){
  const V end=s.back?s.route.a:s.route.b;const V f=s.back?-s.route.f:s.route.f;int bestK=-1,bestJ=0;bool bestBack=false;float best=.18f;
  for(int k=0;k<StreetLife::towns;k++)for(int j=0;j<StreetLife::town[k].n;j++){auto& r=StreetLife::town[k].r[j];if(r.seed==s.route.seed)continue;for(int e=0;e<2;e++){V a=e?r.b:r.a,d=a-end;const float l=flat2(d);if(l>17*17||ab(d.y)>1.5f)continue;V g=e?-r.f:r.f;float w=(.35f+.65f*rnd(s.seed+r.seed+simTick))*(1.15f+dot(g,f))*(1-l/(20*20));if(s.kin)w=(1.15f+dot(g,f))*(1-l/(20*20));if(w>best){best=w;bestK=k;bestJ=j;bestBack=e;}}}
  if(bestK<0)return false;auto r=StreetLife::town[bestK].r[bestJ];const V a=bestBack?r.b:r.a;V d=a-s.p;const float l=len(d);
- for(float t=.8f;t<l;t+=.8f){V q=s.p+d*(t/l);q.y=under(q,.6f);if(q.y<-900||!body(q))return false;}
+ // A shelter can interrupt a pavement without cutting off the next stretch.
+ bool detour=false;
+ for(float t=.4f;t<l;t+=.4f){V q=s.p+d*(t/l);q.y=under(q,.6f);if(q.y<-900||!body(q)){detour=true;break;}}
+ if(detour){Paths::want(s,a);if(!s.ask)return false;}
  s.route=r;s.back=bestBack;s.goal=a;s.state=Going;s.since=simTick;s.post=-1;return true;
 }
 static void linger(Soul& s,V look);

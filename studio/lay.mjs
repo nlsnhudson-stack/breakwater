@@ -279,10 +279,36 @@ export function layLand(map,{soil=0x738755,edge,pads=[]}={}){
   solid(v.i*q,(v.i+w)*q,v.j*q,(v.j+d)*q,v.y,.4,v.mat)
  }
  // People keep to the pavements, along pieces long enough to walk.
- const walks=[];for(const g of segs)if(g.r.t.side==='pavement'&&g.r.t.lanes.length&&!g.r.w.closed){const o=1.5,a=[g.a.x+g.nx*o,g.a.z+g.nz*o,g.a.y],b=[g.b.x+g.nx*o,g.b.z+g.nz*o,g.b.y],l=walks.at(-1);const v=l&&[l[1][0]-l[0][0],l[1][1]-l[0][1]],w=[b[0]-a[0],b[1]-a[1]]
-  if(l&&hyp(l[1][0]-a[0],l[1][1]-a[1])<.6&&Math.abs(v[0]*w[1]-v[1]*w[0])<.12*hyp(...v)*hyp(...w))l[1]=b;else walks.push([a,b])}
- walks.push(...decksWalks)
- return {net,water,bridges,edge:B,furniture,things,lines,index,walks:walks.filter(([a,b])=>hyp(a[0]-b[0],a[1]-b[1])>6),chunks:[...chunks.values()],edges:segs,look,ground:G,open}
+ // Join neighbouring kerb samples, retaining the original bends and heights.
+ // Comparing only headings let long shallow curves cross private gardens.
+ const paths=[]
+ for(const g of segs)if(g.r.t.side==='pavement'&&g.r.t.lanes.length&&!g.r.w.closed){
+  const offset=Math.min(1.5,g.r.t.band*.55)
+  const at=p=>[p.x+g.nx*offset,p.z+g.nz*offset,p.y]
+  const a=at(g.a),b=at(g.b),line=paths.at(-1),last=line?.at(-1),prev=line?.at(-2)
+  if(last&&hyp(last[0]-a[0],last[1]-a[1])<.6&&
+   (last[0]-prev[0])*g.tx+(last[1]-prev[1])*g.tz>.98*hyp(last[0]-prev[0],last[1]-prev[1]))line.push(b)
+  else paths.push([a,b])
+ }
+ const profiled=[]
+ for(const points of paths){
+  function trace(i,j){
+   const a=points[i],b=points[j],dx=b[0]-a[0],dz=b[1]-a[1],length=hyp(dx,dz)
+   if(length<=6)return
+   let worst=1,split=0
+   for(let k=i+1;k<j;k++){
+    const x=points[k][0]-a[0],z=points[k][1]-a[1],t=(x*dx+z*dz)/(length*length)
+    if(hyp(x,z)<=6||hyp(dx-x,dz-z)<=6)continue
+    const error=Math.max(Math.abs(points[k][2]-a[2]-(b[2]-a[2])*t)/.065,Math.abs(x*dz-z*dx)/(length*.18))
+    if(error>worst){worst=error;split=k}
+   }
+   if(split){trace(i,split);trace(split,j)}
+   else profiled.push([a,b])
+  }
+  trace(0,points.length-1)
+ }
+ profiled.push(...decksWalks)
+ return {net,water,bridges,edge:B,furniture,things,lines,index,walks:profiled.filter(([a,b])=>hyp(a[0]-b[0],a[1]-b[1])>6),chunks:[...chunks.values()],edges:segs,look,ground:G,open}
 }
 export function extent(net,margin=60){
  let x0=1e9,x1=-1e9,z0=1e9,z1=-1e9;const add=(x,z,m)=>{x0=Math.min(x0,x-m);x1=Math.max(x1,x+m);z0=Math.min(z0,z-m);z1=Math.max(z1,z+m)}

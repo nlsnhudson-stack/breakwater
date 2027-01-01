@@ -3,6 +3,7 @@
 // Distances are metres from the middle of the city. x runs east and z south.
 import fs from 'node:fs'
 import '../store.mjs'
+import {access,corners,districts as reviewDistricts} from './map-review.mjs'
 import {newMap} from '../maps.mjs'
 import {link,interchange,addRoundabout,netOf} from '../wayedit.mjs'
 import {hash} from '../bell-frame.mjs'
@@ -89,6 +90,7 @@ export function region(){
  // A few designs of each house are enough beside their colours and coats; more
  // would only make the map file bigger. The numbers are those in facades.mjs.
  for(const b of m.buildings){const n=fashions[b.master]?.length??(/thatched|Barn|Cowshed/i.test(b.master)?2:0);if(n&&b.own?.seed!==undefined)b.own.seed=1+hash(b.own.seed*131+Math.round(b.x*1.7)+Math.round(b.z*2.3))%n}
+ access(m);reviewDistricts(m);corners(m)
  return m
 }
 if(process.argv[1]?.endsWith('british-map.mjs')){

@@ -47,6 +47,12 @@ static float slide(const Feel& f,float beta,float steering,float command,float s
 static float step(float dt,float y,const float* height,const float* support,float travel,int contacts,Axles& a,float pitch){
  float sum=0,top=-1000;int n=0;
  for(int i=0;i<4;i++)if(height[i]>y-1.4f){sum+=height[i];top=mx(top,height[i]);++n;}
+ // Two contacts on one axle cannot hold the car over a sheer drop.
+ // Keep support on a crest if the road is still under the chassis.
+ if(n==2&&((height[0]>y-1.4f)==(height[1]>y-1.4f))&&!road){
+  V centre={user.eye.x,y+.35f,user.eye.z};
+  if(level(centre,1.75f)<y-1.4f){contacts=0;n=0;top=-1000;}
+ }
  impact=0;
  if(!user.grounded){
   ++air;user.vy=mx(-42.f,user.vy-fall*dt);

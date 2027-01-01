@@ -25,7 +25,7 @@ function thatched(f,{w,seed,C,interior},report){
  for(const x of [-w*.22,w*.18]){const a=R.sub(x,.62,-d/2+.42);a.b(0,0,.7,1.5,1.15,1.6,C.wall);sash(a.sub(0,.1,-.1),1,.85,{kind:'Casement',cols:2,rows:2},C,seed+3);slope(a,0,1.1,.55,2.3,.75,2.3,1.2,1.4,0x978562,wood)}
  if(interior==='Empty')return
  recipe('interior',false,()=>{
-  const x0=-w/2+T+.02,x1=w/2-T-.02,a=st.x-.86,D=(at,side)=>({side,at,width:1}),m=4.1;stud(F,'z',a,-(d-T),-T,H,[-2.2,-5.6],seed);stud(F,'x',m,x0,a-.06,H,[],seed+1)
+  const x0=-w/2+T+.02,x1=w/2-T-.02,a=st.x-2.04,D=(at,side)=>({side,at,width:1}),m=4.1;stud(F,'z',a,-(d-T),-T,H,[-2.2,-5.6],seed);stud(F,'x',m,x0,a-.06,H,[],seed+1)
   room(F,G,report,'Living room',x0,T+.02,a-.07-x0,m-.08-T,[D(2.2-T,1)],[]);room(F,G,report,'Kitchen diner',x0,m+.07,a-.07-x0,d-T-.09-m,[D(5.6-m,1)],[]);flight(F,st.x,st.z,H+.18,true,false);for(let i=0;i<4;i++)F.b((x0+a)/2,H-.16,1+i*1.8,a-x0,.15,.16,dark,wood);strip(F,st.x,H,.9,.5)
   stud(U,'z',a,-(d-T),-T,2.3,[-2.6,-5.9],seed+3);stud(U,'x',m,x0,a-.06,2.3,[],seed+4);room(U,g1,report,'Bedroom',x0,T+.06,a-.07-x0,m-.12-T,[D(2.55-T,1)],[]);room(U,g1,report,"Child's bedroom",x0,m+.07,a-.07-x0,d-T-.12-m,[D(5.9-m,1)],[]);flight(U,st.x,st.z,H+.18,false,true)
  })()

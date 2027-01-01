@@ -1,0 +1,18 @@
+{
+ "id": "F068",
+ "number": 68,
+ "state": "solved",
+ "seen": "2027-01-01",
+ "words": [
+  "Stone bridge collapse leaves the player car balanced over water after the deck drops on the revised British map."
+ ],
+ "solved": [
+  {
+   "on": "2027-01-01",
+   "by": "Codex",
+   "cause": "After the stone deck fell, two tyres on the rear axle held up the whole car over water.",
+   "fix": "In native/map_ride.inc check beneath the chassis before accepting support on a single axle over a drop.",
+   "check": "Reproduced on the work map. The spans, ride, cars, handling and traffic checks then passed."
+  }
+ ]
+}

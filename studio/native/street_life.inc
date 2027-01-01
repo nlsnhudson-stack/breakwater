@@ -39,7 +39,7 @@ static void feel(int from,int end){
   const int k=m/(span+1),i=m%(span+1);const Stretch& s=fresh[k];const auto& w=World::walks[s.walk];const V d=w.b-w.a;const float l=len(d);const V f=d/l,out={-f.z*.36f,0,f.x*.36f};
   const float skip=s.side>0?14.f:0.f;const V start=streetOrigin+w.a+out*float(s.side)+f*skip;const int steps=int((l-skip)/.3f),a=s.part*span,b=mn(steps,a+span);
   if(a+i>b){firm[k][i]=0;continue;}
-  V q=start+f*(.3f*(a+i));q.y=floorY({q.x,.49f,q.z},.53f);felt[k][i]=q.y;firm[k][i]=a+i<b&&q.y>.07f&&q.y<.22f&&clear(q);
+  V q=start+f*(.3f*(a+i));const float expected=q.y;q.y=floorY({q.x,expected+.22f,q.z},.44f);felt[k][i]=q.y;firm[k][i]=a+i<b&&ab(q.y-expected)<.22f&&clear(q);
  }
 }
 static void survey(int from,int end){
@@ -50,7 +50,7 @@ static void survey(int from,int end){
   for(int j=a;j<=b;++j){
    V q=start+f*(.3f*j);q.y=felt[k][j-a];const bool ok=firm[k][j-a];
    if(begin>=0&&(!ok||ab(last-q.y)>.095f||j-begin>=101)){
-    if(j-begin>=19&&s.n<8){V u=start+f*(.3f*(begin+1)),v=start+f*(.3f*(j-2));u.y=v.y=last;s.r[s.n++]={u,v,f,0,Phys::mix(U(s.walk*7+202+(s.side>0?5003:0)+j))};}
+    if(j-begin>=19&&s.n<8){V u=start+f*(.3f*(begin+1)),v=start+f*(.3f*(j-2));u.y=felt[k][begin+1-a];v.y=felt[k][j-2-a];s.r[s.n++]={u,v,f,0,Phys::mix(U(s.walk*7+202+(s.side>0?5003:0)+j))};}
     begin=-1;
    }
    if(begin<0&&ok)begin=j;

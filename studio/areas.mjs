@@ -144,7 +144,7 @@ export function layAreas(map,{net,index,strip,G,top,thing,line,pads=[]}){
    const k=hash(seed+r*41+c*17),corner=[[0,0],[9,0],[9,7],[0,7]].map(([a,b])=>f.at(u+a,v+b));if(corner.some(p=>!inside(w.a.pts,p.x,p.z)||!free(p.x,p.z,1)||index.above(w,p.x,p.z)))continue
    lay(f,v+3.5,u-.2,u+9.2,7.6,.05,.004,0x73894f,1)
    for(let i=0;i<4;i++)lay(f,v+1+i*1.75,u+(i<2&&k%2?3:.2),u+8.8,1.15,.16,.09,tint(0x5e4530,i*4),1)
-   const s=f.at(u+1.2,v+1.6);if(k%2)thing('Garden shed',s.x,height(s.x,s.z),s.z,Math.abs(f.tx)>Math.abs(f.tz)?0:1)
+   const s=f.at(u+1.2,v+1.6);if(k%2&&!(w.a.clear??[]).some(p=>hyp(s.x-p.x,s.z-p.z)<p.r))thing('Garden shed',s.x,height(s.x,s.z),s.z,Math.abs(f.tx)>Math.abs(f.tz)?0:1)
    for(let i=0;i<4;i++)for(let j=(i<2&&k%2?3:0);j<8;j+=2){const p=f.at(u+1.2+j,v+1+i*1.75);thing('Vegetable row',p.x,height(p.x,p.z)+.09,p.z,Math.abs(f.tx)>Math.abs(f.tz)?0:1,{seed:1+(k>>>(i+3))%5})}
   }
  }

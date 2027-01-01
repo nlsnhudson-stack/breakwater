@@ -11,3 +11,6 @@ F056 exposed shallow banks and body shear. Keep bodies level, steering sharp and
 - Engine: cars ride handling traffic
 - Also: drive lanes
 - Tests: maps
+
+<!-- topics: vehicles maps -->
+In native/map_ride.inc, two tyres on the same axle can stay on a stone bridge pier with the other axle over water. Counting contacts alone held the car up after the deck collapsed. Check for support beneath the chassis in this case so a normal crest still carries the car. Run spans on the work map as well as ride, cars, handling and traffic. The collapse depended on the packed scene and did not reproduce on the older pack.

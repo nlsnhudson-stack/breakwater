@@ -146,7 +146,11 @@ export function network(map){
   for(let i=1;i<list.length;i++)for(let j=0;j<i;j++){const a=list[i],b=list[j];if(a.cap||b.cap||!joined(net,a.r,b.r))continue;const c=Math.min(a.r.t.corner,b.r.t.corner),A=c-a.d,B=c-b.d;if(A<=0||B<=0)continue
    const k=Math.max(0,(a.nx*b.nx+a.nz*b.nz)/Math.max(1e-6,a.dist*b.dist));if(k<.999&&A>B*k&&B>A*k)d=Math.min(d,c-Math.sqrt((A*A+B*B-2*A*B*k)/(1-k*k)))}
   for(const o of list)if(o===top||joined(net,o.r,top.r)&&Math.abs(o.y-top.y)<2.5){const w=1/Math.max(.05,o.dist-o.r.t.half*.5)**3;sum+=w;y+=w*o.y}
-  for(const e of net.endBins.get(key(Math.floor(x/48),Math.floor(z/48)))??[]){const v=hyp(x-e.x,z-e.z)-e.R;if(v<d){d=v;top={...e,dist:v+e.R,d:v};y=e.y;sum=1}}
+  for(const e of net.endBins.get(key(Math.floor(x/48),Math.floor(z/48)))??[]){const v=hyp(x-e.x,z-e.z)-e.R;if(v<d){
+   // Meet the sloping approach continuously at the edge of a turning head.
+   const t=top.r===e.r?Math.min(1,(d-v)/2.5):1
+   y+=(e.y*sum-y)*t;d=v;top={...e,dist:v+e.R,d:v}
+  }}
   return {d,top,y:y/sum,list}
  }
  // The ground: level with a road beside it, then easing back to the land.

@@ -83,10 +83,17 @@ function warehouse(f,{w,floors,seed,C,interior,title},report){
   const F=f.owner(0,level).sub(0,y,0),g={...G,level,h:H},n=Math.max(4,Math.round(w/3.6)),xs=spread(w,n,.5),mid=kind===1||kind===4?[n>>1]:kind===5&&n>6?[1,n>>1,n-2]:[n*.25|0,n-1-(n*.25|0)]
   slab(F,w,d,level?stairSpace(st.x,st.z):null,level?0x8a6844:0x8f8b80)
   const load=mid.map(i=>({x:xs[i],w:2,sill:0,h:2.5,open:true})),front=level?[...load,...wins(xs.filter((_,i)=>!mid.includes(i)),1.05,1,1.5)]:[{x:mid.length%2?xs[Math.max(0,mid[mid.length>>1]-1)]-.2:0,door:'Canopy'},...load.map(v=>({...v,w:2.6,h:2.8})),...wins(xs.filter((x,i)=>!mid.includes(i)&&Math.abs(x-(mid.length%2?xs[Math.max(0,mid[mid.length>>1]-1)]-.2:0))>1.5),1.05,1.1,1.5)]
-  box(F,w,d,H,g,{front,back:[...wins(xs,1.05,1,1.5)],left:wins(spread(d-2*T,4),1.05,1,1.5),right:wins(level?spread(d-2*T,4).filter((_,i)=>i>1):spread(d-2*T,4).slice(2),1.05,1,1.5),paint:0,dress:W=>{proud(W,0,H-.2,w,.2,.07,C.stone);if(kind===0||kind===3)both(s=>{for(let i=0;i<8;i++)proud(W,s*(w/2-.25+.06*(i%2)),i*.41,.5-.12*(i%2),.4,.05,kind?C.stone:tint(C.wall,-10),kind?0:brick)});else if(kind===2||kind===5)for(const x of spread(w,n+1,.12))proud(W,x,0,.42,H,.1,tint(C.wall,-6),brick);if(kind===3||kind===4)for(const y of [.35,.95])proud(W,0,y,w,.16,.03,C.relief,brick)}})
+  box(F,w,d,H,g,{front,back:[...wins(xs,1.05,1,1.5)],left:wins(spread(d-2*T,4),1.05,1,1.5),right:wins(level?spread(d-2*T,4).filter((_,i)=>i>1):spread(d-2*T,4).slice(2),1.05,1,1.5),paint:0,dress:W=>{proud(W,0,H-.2,w,.2,.07,C.stone);if(kind===0||kind===3)both(s=>{for(let i=0;i<8;i++)proud(W,s*(w/2-.25+.06*(i%2)),i*.41,.5-.12*(i%2),.4,.05,kind?C.stone:tint(C.wall,-10),kind?0:brick)});else if(kind===2||kind===5)for(const x of spread(w,n+1,.12))if(!front.some(v=>(v.open||v.door)&&Math.abs(v.x-x)<(v.door?1.03:v.w/2+.21)))proud(W,x,0,.42,H,.1,tint(C.wall,-6),brick);if(kind===3||kind===4){
+   // Stop the brick courses at the jambs of the door and loading bays.
+   const gaps=front.filter(v=>v.door||v.open).sort((a,b)=>a.x-b.x)
+   let edge=-w/2
+   const band=end=>{if(end>edge)for(const y of [.35,.95])proud(W,(edge+end)/2,y,end-edge,.16,.03,C.relief,brick)}
+   for(const v of gaps){const half=v.door?.82:v.w/2;band(v.x-half);edge=Math.max(edge,v.x+half)}
+   band(w/2)
+  }}})
   for(const v of load){const h=level?2.5:2.8,W=level?1:1.3;both(s=>{const a=F.sub(v.x+s*(W+.07),0,-.03);a.b(s*W*.5,.05,-.05,W-.02,h-.08,.07,tint(C.door,(level%2)*6),wood);for(const k of [.4,h-.5])a.b(s*W*.5,k,-.1,W-.1,.1,.04,iron,metal)});if(level){F.b(v.x,-.06,-.32,2.2,.1,.7,0x6b4a2c,wood);both(s=>F.b(v.x+s*1.02,.9,.1,.05,.08,.05,iron,metal));F.b(v.x,.95,.1,2,.05,.05,iron,metal)}}
   if(level===floors-1)for(const i of mid){const a=F.sub(xs[i],H-.28,0);a.b(0,0,-.9,.22,.28,2,iron,metal);a.b(0,-.24,-1.6,.34,.26,.34,iron,metal);a.b(0,-3.2,-1.6,.035,3,.035,iron,metal);a.b(0,-3.4,-1.6,.18,.24,.1,iron,metal)}
-  if(level===1||floors===1){const t=(title||'Albert Warehouse').toUpperCase();proud(F,0,H-.92,w*.42,.62,.03,0xe2dac5);sign(F,t,0,H-.82,.42,0x26333a,w*.4,-.045)}
+  if(level===1||floors===1){const t=(title||'Albert Warehouse').toUpperCase(),out=kind===2||kind===5?.13:.03;proud(F,0,H-.92,w*.42,.62,out,0xe2dac5);sign(F,t,0,H-.82,.42,0x26333a,w*.4,-out-.015)}
   if(interior!=='Empty')recipe('interior',false,()=>{
    for(const x of spread(w,Math.max(3,Math.round(w/5.5))))for(const z of [d*.33,d*.67]){if(Math.abs(x-st.x)<1.4&&z<10)continue;F.b(x,0,z,.24,H-.35,.24,0x35463f,metal|post);F.b(x,H-.38,z,.5,.2,.5,0x35463f,metal)}
    for(const z of [d*.33,d*.67])F.b(-.2,H-.2,z,w-2*T-.6,.2,.26,0x5b4128,wood)

@@ -52,7 +52,19 @@ Written by `node tools/faults.mjs`, run in `studio`. Do not edit it by hand.
   - native/street_suspension.inc now samples low banks, street_ride.inc checks belly clearance, game.inc limits forward travel into a steep lip and coach.inc rotates the body without shearing it. Ride and cars passed. Fixed tower climbed 8.50 m, max step 0.12 m, worst centre depth 0.15 m down from 0.64. Saved pose still looks steep. Check tyre contact in a fresh drive.
   - Final run with original tower timing and the new car physics drove 38.09 m, climbed 7.44 m, maximum step 0.12 m and centre depth 0.00 m. Check wheel contact visually on the low edge.
 
-## Solved: 53
+## Solved: 55
+
+### F068 Stone bridge collapse leaves the player car balanced over water after the deck drops on the revised British map.
+- Cause: After the stone deck fell, two tyres on the rear axle held up the whole car over water.
+- Fix: In native/map_ride.inc check beneath the chassis before accepting support on a single axle over a drop.
+- Checked with: Reproduced on the work map. The spans, ride, cars, handling and traffic checks then passed.
+- 2027-01-01, Codex
+
+### F067 British map audit: blocked NPC thresholds, furniture at doors, misplaced objects and gaps in pavement routes.
+- Cause: Misplaced furniture and facade trim obstructed doors. Pavement chords crossed gardens and missed hillside heights. Several parks shared space with private plots.
+- Fix: Corrected Studio building recipes, the British map and tools/map-review.mjs. Preserved bends and slopes in lay.mjs and ways.mjs. Updated street_life.inc, crowd.inc and city_checks.inc to follow the pavement and check detours.
+- Checked with: 154 tests passed. After two final garden moves the seven map-access tests passed again. On the final pack all 105332 eligible door leaves had local clearance, 1192 gap links routed and 18 escalators passed both ways. Walk and pilot commute passed.
+- 2027-01-01, Codex
 
 ### F066 Large shopping mall has escalators to nowhere and bare areas. Check NPC access.
 - Cause: Arcade runs missed the central bridge, furniture crossed their approaches and end decks stopped short.

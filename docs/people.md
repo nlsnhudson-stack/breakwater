@@ -10,3 +10,6 @@ The pilot resumes by schedule. Isolated checks do not establish a full rush-hour
 - Related: maps emergency-services aircraft
 - Engine: people walk dolls moves
 - Tests: people moves faces routines
+
+<!-- topics: people maps -->
+On the British map, lay.mjs preserves both bends and crests when joining pavement samples. Joining by heading alone put walkers across front gardens on Dovecote Road. In native/street_life.inc probe near the expected pavement height. The old fixed sea-level range missed hillside pavements. In native/crowd.inc a blocked link to the next stretch can ask the shared path planner for a detour. Run the pavement survey described in docs/maps.md. Use the actual stroll endpoints for path searches. Treating each 30 cm slot between shelter posts as a destination gave false failures. A local search does not exercise live traffic or guarantee a whole commute.

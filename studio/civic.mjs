@@ -255,13 +255,13 @@ function police(f,{w,floors,seed,C,interior,title},report){
     stud(F,'x',m,x0,x1,H,[c-.9],seed);stud(F,'z',c,-(st.z+4.5),-(st.z-.05),H,[],1);const mid=1.2
     stud(F,'z',mid,-m,-za,H,[-(m-1)],seed+3)
     floorTiles(F,x0,mid-.06,za,m-.06,0x5d6b70,0xc9cfcb,.8);put(F,'till',door-.3,m-1.9,0,{w:3.4,c:0x23426e});F.text('ENQUIRIES',door-.3,2.25,m-.1,.2,0x23426e,1,6);for(let i=0;i<3;i++)put(F,'bench',x0+.45,za+1.3+i*1.9,3);put(F,'plant',mid-.5,za+.4,0,{size:.5});put(F,'whiteboard',-3,m-.09,0);strip(F,-3,H,z+3);strip(F,door,H,z+5.4)
-    room(F,g,report,'Office',mid+.06,za,c-.12-mid,m-.06-za,[D(m-1-za,3)],[{side:0,at:1.6,width:1.75,sill:.85}])
+    room(F,g,report,'Office',mid+.06,za,c-.12-mid,m-.06-za,[D(m-1-za,3),D(c-.9-mid-.06,2)],[{side:0,at:1.6,width:1.75,sill:.85}])
     // Three cells along the back, with a corridor in front of them.
     floorTiles(F,x0,x1,m+.06,zb,0x8d918c,0xa3a7a1,1);const n=3,cw=(x1-x0)/n,cz=m+1.55;for(let i=0;i<n;i++){const K=F.sub(x0+(i+.5)*cw,0,cz);if(i)stud(F,'z',x0+i*cw,-zb,-cz,H,[],1);bars(K,cw-.1,H-.02,cw/2-.7);bunk(F.sub(x0+i*cw+.55,.013,zb-1.05));put(F,'toilet',x0+(i+1)*cw-.5,zb-.35,0);strip(F,x0+(i+.5)*cw,H,zb-1,.7)}
     flight(F,st.x,st.z,3.1,floors>1,false)
    }else{
     stud(F,'x',m,x0,x1,H,[c-.9,-3],seed+level);stud(F,'z',c,-m,-(z+T),H,[-(z+2)],2)
-    room(F,g,report,'Office',x0,za,c-.06-x0,m-.06-za,[D(z+2-za,1),D(-3-x0,2)],xs.slice(0,4).map(x=>({side:0,at:x-x0,width:1.75,sill:.85})).filter(v=>v.at<c-x0-1))
+    room(F,g,report,'Office',x0,za,c-.06-x0,m-.06-za,[D(z+2-za,1),D(-3-x0,2),D(c-.9-x0,2)],xs.slice(0,4).map(x=>({side:0,at:x-x0,width:1.75,sill:.85})).filter(v=>v.at<c-x0-1))
     room(F,g,report,'Kitchen diner',x0,m+.06,-.2-x0,zb-m-.06,[D(-3-x0,0)],[{side:2,at:2,width:1.5,sill:.95}]);stud(F,'z',-.14,-zb,-m,H,[],5);room(F,g,report,'Office',-.08,m+.06,x1+.08,zb-m-.06,[D(c-.9+.08,0)],[{side:2,at:2,width:1.5,sill:.95}])
     flight(F,st.x,st.z,3.1,level+1<floors,true)
    }
@@ -294,7 +294,7 @@ function fire(f,{w,seed,C,interior,title},report){
   floorTiles(F,p+.06,x1,za,zb,0x7d8180,0x888c8a,1.9);for(let i=0;i<=n;i++)F.b(B0+i*bw,.012,d/2,.12,.006,d-2.4,0xe3bd35)
   for(let i=0;i<n*2;i++)kit(F.sub(B0+.9+i*(w-ow-1.6)/(n*2),.013,zb-.1),i);for(let i=0;i<4;i++)hose(F.sub(x1-.14,.013,1.6+i*1.5,1));for(const b of bays)for(const z of [3,7,10.6])strip(F,b.x,H0,z,1.6,.4)
   F.b(B0+.7,0,5.2,.08,H0+2.4,.08,brass,metal);F.b(B0+.7,0,5.2,.9,.12,.9,0x2d4f7c,wood)
-  room(F,{...g,h:H0},report,'Office',x0,za,p-.06-x0,st.z-.5-za,[D(2.4-za,1),{side:0,at:-w/2+2.9-x0,width:1.24,open:true,deep:1.2}],[]);stud(F,'x',st.z-.44,x0,p-.06,H0,[p-1.1],seed);flight(F,st.x,st.z,H0+.18,true,false);strip(F,p-1.2,H0,8);put(F,'cooler',p-.4,9,1)
+  room(F,{...g,h:H0},report,'Office',x0,za,p-.06-x0,st.z-.5-za,[D(2.4-za,1),D(p-1.1-x0,2),{side:0,at:-w/2+2.9-x0,width:1.24,open:true,deep:1.2}],[]);stud(F,'x',st.z-.44,x0,p-.06,H0,[p-1.1],seed);flight(F,st.x,st.z,H0+.18,true,false);strip(F,p-1.2,H0,8);put(F,'cooler',p-.4,9,1)
   flight(K,st.x,st.z,3.1,false,true);const a=-w/2+T+1.6,m=6.5
   stud(K,'z',a+.06,-zb,-za,H1,[-(st.z-1.3)],seed);stud(K,'x',m,a+.12,x1,H1,[a+2,4],seed+1);stud(K,'z',1,-m,-za,H1,[-1.6],3);stud(K,'z',1.6,-zb,-m,H1,[-(m+1.4)],4)
   room(K,g1,report,'Kitchen diner',a+.12,za,.94-a-.12,m-.06-za,[D(st.z-1.3-za,3),D(1.6-za,1),D(2-.12,2)],[{side:0,at:2,width:1.8,sill:.8}])

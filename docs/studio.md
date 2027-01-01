@@ -10,3 +10,6 @@ If a tool is missing, explain the editor change and cost and let the player choo
 - Related: maps people vehicles
 - Engine: made
 - Tests: release05 bell shelves subway editor architecture masters native-view workshop
+
+<!-- topics: studio maps people -->
+For hotel suites in blocks.mjs keep the wardrobe at the opposite end of the entrance wall from the off-centre door. A character could stand at the sill but the wardrobe left just 23 cm beyond it. In industry.mjs stop decorative courses at the jambs of the warehouse door and loading bays. The continuous courses blocked the doorway at waist height. Keep the projecting brick piers out of openings too. The Rope Store sign needs a 13 cm backing on the 10 cm piers or the centre of the name is hidden. Check both recipes with tests/map-access.test.mjs and the packed door survey in docs/maps.md.
