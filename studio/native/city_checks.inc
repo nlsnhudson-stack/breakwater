@@ -38,6 +38,87 @@ static void run(){
  logline("CITY map=%s rows=%d reach=%.0f",worldName,nbox,World::reach);
  user.mode=0;clearWorld();visitStreet();consume();const int n=buildings(list,24);
  if(n<2){logline("CITY FAIL no buildings");return;}
+ if(opt("--pavement-survey")){
+  int tested=0,review=0,points=0,blocked=0;
+  for(U i=0;i<World::head.walks;i++){
+   const auto& w=World::walks[i];
+   V d=w.b-w.a;
+   float l=len(d);if(l<6)continue;
+   ++tested;
+   V f=d/l,out={-f.z*.36f,0,f.x*.36f};
+   int bad=0,longest=0,start=0;
+   for(int j=0;j<=int(l/.3f);j++){
+    ++points;bool open=false;
+    for(int k=-1;k<=1;k++){
+     V q=streetOrigin+w.a+f*(j*.3f)+out*float(k);
+     float y=Crowd::under(q,.65f);
+     if(ab(y-q.y)<=.36f&&!occupied({q.x,y+1.04f,q.z},{.21f,.66f,.21f},true)){open=true;break;}
+    }
+    if(open){bad=0;continue;}
+    ++blocked;if(++bad>longest){longest=bad;start=j-bad+1;}
+   }
+   if(longest){
+    ++review;V p=w.a+f*(start*.3f);
+    logline("WALK review %u x=%.2f z=%.2f samples=%d",i,p.x,p.z,longest);
+   }
+  }
+  logline("CITY pavements total=%u tested=%d review=%d points=%d blocked=%d",World::head.walks,tested,review,points,blocked);
+  if(!tested)logline("CITY FAIL no pavement candidates");
+  return;
+ }
+ if(opt("--door-survey")){
+  // Screen packed leaves on every floor. A straight approach can fail
+  // beside furniture even where a person could turn and still get in.
+  int tested=0,miss=0,threshold=0;
+  for(int i=0;i<::Doors::n;i++){
+   const auto& d=::Doors::all[i];
+   const float width=mx(d.half.x,d.half.z);
+   if(d.half.y<.85f||width<.22f)continue;
+   ++tested;
+   V across=d.half.x>d.half.z?V{1,0,0}:V{0,0,1},normal={across.z,0,across.x};
+   V foot=d.mid-V{0,d.half.y,0};
+   bool through=false,centre=false;
+   for(int side=0;side<3&&!through;side++){
+    V p=foot+across*((side==1?1.f:side==2?-1.f:0.f)*mn(.28f,width-.22f));
+    bool ok=true;
+    for(int j=0;j<=8;j++){
+     int k=(j&1)?(j+1)/2:-j/2;
+     V q=p+normal*(.2f*k);
+     float y=Crowd::under(q,.65f);
+     if(ab(y-q.y)>.36f||occupied({q.x,y+1.04f,q.z},{.21f,.66f,.21f},true)){ok=false;break;}
+     if(!j)centre=true;
+    }
+    through=ok;
+   }
+   if(!through){
+    ++miss;if(!centre)++threshold;
+    V p=foot-streetOrigin;
+    logline("DOOR review %d owner=%d x=%.2f y=%.2f z=%.2f centre=%d",i,d.owner,p.x,p.y,p.z,centre);
+   }
+  }
+  logline("CITY doors total=%d tested=%d straight=%d review=%d threshold=%d",::Doors::n,tested,tested-miss,miss,threshold);
+  if(!tested)logline("CITY FAIL no walkable door candidates");
+  return;
+ }
+ if(opt("--mall")){
+  namespace P=Crowd::Paths;
+  P::run();P::clearAll();P::doors=true;P::step_=.25f;
+  auto route=[](V a,V b){
+   user.eye=a+V{0,1.7f,0};warm(look(user.eye,b));
+   bool up=Crowd::Paths::clear(a,b),down=Crowd::Paths::clear(b,a);
+   logline("CITY mall %.1f %.1f up=%d down=%d %s",a.x-streetOrigin.x,a.z-streetOrigin.z,up,down,up&&down?"OK":"FAIL");
+  };
+  auto gallery=[&](float x,float z,int turn){
+   V p=streetOrigin+V{x,.18f,z};
+   for(int s=-1;s<=1;s+=2)for(int k=-1;k<=1;k+=2){
+    float r=-33+1.2f*k;
+    route(p+World::turned({14.f*s,0,r},turn),p+World::turned({1.6f*s,5.2f,r},turn));
+   }
+  };
+  gallery(448,-1040,0);gallery(612,-1040,0);gallery(563,-1155,1);gallery(-271,170.1f,0);
+  for(int s=-1;s<=1;s+=2)route(streetOrigin+V{530+s*8.5f,.18f,-1066},streetOrigin+V{530+s*8.5f,5.38f,-1054});
+  P::doors=false;P::step_=.45f;P::clearAll();return;
+ }
  if(opt("--passes-only")){
   const V m=streetOrigin+World::middle;V out,p=outside(list[n/2],&out);seenFrom=look(p,p+V{out.z,0,-out.x}*10.f);seenFrom.tanHalfY=.6f;passes("on foot");
   for(float high=60;high<1000;high*=3.9f){char name[32];sprintf(name,"flying at %.0f m",high);seenFrom=look(m+V{-10,high,20},m+V{0,high-2.6f-high*.003f,18});seenFrom.tanHalfY=.6f;passes(name);}

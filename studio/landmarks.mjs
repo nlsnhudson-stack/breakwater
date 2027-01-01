@@ -65,7 +65,7 @@ function clockTower(f,{w,seed,C}){
 const rackOf=recipe('clothes rail',true,(f,s)=>{both(q=>{f.b(q*.75,0,0,.05,1.45,.05,steel,metal);f.b(q*.75,0,0,.06,.05,.6,steel,metal)});f.b(0,1.42,0,1.55,.05,.05,steel,metal);for(let i=0;i<7;i++)f.b((i-3)*.2,.5,0,.15,.925,.42,accent(s*3+i),wood)})
 const mannequin=recipe('mannequin',true,(f,s)=>{f.b(0,0,0,.5,.05,.5,steel,metal);both(q=>f.b(q*.1,.05,0,.14,.85,.16,accent(s+2),wood));f.b(0,.9,0,.42,.6,.24,accent(s),wood);both(q=>f.b(q*.27,.9,0,.11,.56,.14,accent(s),wood));f.b(0,1.5,0,.1,.08,.1,0xe6d6c4);f.b(0,1.58,0,.2,.26,.22,0xe6d6c4)})
 const shelfUnit=recipe('display shelves',true,(f,s,w=2)=>{f.b(0,0,0,w,.1,.5,ink,wood);both(q=>f.b(q*(w/2-.03),.1,0,.06,1.7,.5,0xd9d2c2,wood));f.b(0,.1,.23,w,1.7,.04,0xe6e0d2,wood);for(let k=0;k<4;k++){f.b(0,.45+k*.42,0,w-.1,.04,.46,0xd9d2c2,wood);for(let i=0;i<Math.round(w/.4);i++)f.b((i+.5)*.4-w/2,.49+k*.42,-.02,.32,.18+.1*((i+k+s)%2),.34,accent(s+i*2+k),wood)}})
-const escalator=recipe('escalator',false,(f,rise,run,c=steel)=>{const n=Math.round(rise/.22);for(let i=0;i<n;i++){f.b(0,(i+1)*rise/n-.34,i*run/n,1.3,.34,run/n+.02,tint(0x5d666a,(i%2)*12),metal);both(s=>f.b(s*.75,(i+1)*rise/n-.3,i*run/n,.18,1.2,run/n+.01,i%3?0x9fc6cc:c,i%3?pane:metal))}})
+const escalator=recipe('escalator',false,(f,rise,run,c=steel)=>{const n=Math.round(rise/.22);for(let i=0;i<n;i++){f.b(0,(i+1)*rise/n-.34,(i+.5)*run/n,1.3,.34,run/n+.02,tint(0x5d666a,(i%2)*12),metal);both(s=>f.b(s*.75,(i+1)*rise/n-.3,(i+.5)*run/n,.18,1.2,run/n+.01,i%3?0x9fc6cc:c,i%3?pane:metal))}})
 const stores=[['Boots','Next','Argos','JD Sports','Clarks','Waterstones','Superdrug','Currys','HMV','Lego','River Island','Schuh','Greggs','Costa','EE','Hamleys','Lakeland','Timpson','Wagamama','Halifax'],['Primark','Zara','Lush','Claires','Game','Body Shop','Smiggle','Specsavers','Hotel Chocolat','H Samuel','Paperchase','Pandora','Subway','Dominos','Uniqlo','Foot Locker','Apple Store','Starbucks','Nandos','Holland & Barrett']]
 // One unit of the mall: `turn` faces the walkway.
 const unit=recipe('mall shop',false,(F,x,z,t,w,d,H,title,s,upper)=>{const K=F.sub(x,0,z,t),B=brandOf(title)??{band:0x35495d,ink:chalk,room:'Corner shop'};shopGlass(K,w-.3,3,{doors:true,c:0x3b4449},{});proud(K,0,3,w-.3,.95,.2,B.band,metal);sign(K,title,0,3.2,.5,B.ink,w-1.4,-.23);floorTiles(K,-w/2+.15,w/2-.15,.4,d-.1,0xcfc8b8,0xc2baa8,2.2);{
@@ -78,13 +78,39 @@ const unit=recipe('mall shop',false,(F,x,z,t,w,d,H,title,s,upper)=>{const K=F.su
 function mall(f,{w,seed,C,interior,title}){
  const look=arcades[C.look]??{},tile=look.tile??[0xd9d2c2,0xb3ab9a]
  const d=66,H=5.2,za=27,zb=39,F=f.owner(0,0),U=f.owner(0,1).sub(0,H,0),R=f.owner(0,2).sub(0,2*H,0),n=Math.floor((w-14)/20),uw=(w/2-7-.6)/n,name=look.names??stores[seed%2];
- plates(F,-w/2,w/2,0,d,-.18,.18,0xa9a498);plates(U,-w/2,w/2,0,za+2.6,-.18,.18,0xa9a498);plates(U,-w/2,w/2,zb-2.6,d,-.18,.18,0xa9a498);for(const x of [-w/2+5,0,w/2-5])plates(U,x-3,x+3,za+2.6,zb-2.6,-.18,.18,0xa9a498)
+ plates(F,-w/2,w/2,0,d,-.18,.18,0xa9a498);plates(U,-w/2,w/2,0,za+2.6,-.18,.18,0xa9a498);plates(U,-w/2,w/2,zb-2.6,d,-.18,.18,0xa9a498);for(const x of [-w/2+5,0,w/2-5])plates(U,x<0?-w/2:x-3,x>0?w/2:x+3,za+2.6,zb-2.6,-.18,.18,0xa9a498)
  for(const [K,l] of [[F,0],[U,1]]){shell(K,l,{w,d,H,C,seed})
   // Units along both sides of the walkway, with their party walls.
   for(const [z,t,D] of [[za,2,za-.4],[zb,0,d-zb-.4]])both(s=>{for(let i=0;i<=n;i++){const x=s*(7+i*uw);if(i<n||true)K.b(x,0,t===2?za/2:zb+D/2,.24,H-.18,D,0xe0dbcc,post)}});for(let i=0;i<Math.round(w/10)+1;i++){const x=-w/2+1+i*(w-2)/Math.round(w/10);for(const z of [za+.6,zb-.6])K.b(x,0,z,.55,H-(l?.0:.18),.55,look.column??0xe9e4d6,post)}}
  if(interior!=='Empty')recipe('interior',false,()=>{let k=seed;for(const [K,l] of [[F,0],[U,1]]){both(s=>{for(let i=0;i<n;i++){const x=s*(7+(i+.5)*uw);unit(K,x,za-.2,2,uw-.3,za-.8,H,name[k++%name.length],k*5+1);unit(K,x,zb+.2,0,uw-.3,d-zb-.9,H,name[k++%name.length],k*5+3);if(look.front){look.front(K.sub(x,0,za-.2,2),uw-.3,H-.18,k);look.front(K.sub(x,0,zb+.2),uw-.3,H-.18,k+3)}}});}
-  floorTiles(F,-w/2+.6,w/2-.6,za+.2,zb-.2,...tile,2.6);floorTiles(F,-6.6,6.6,.6,za,...tile,2.6);floorTiles(F,-6.6,6.6,zb,d-.6,...tile,2.6);both(s=>{escalator(F.sub(s*w*.2,0,za+4.2,1),H,9.5);escalator(F.sub(s*w*.2,0,za+6.6,1),H,9.5)});for(const z of [za+2.6,zb-2.6])for(let i=0;i<Math.round(w/8);i++){const x=(i+.5)*8-w/2;if(Math.abs(x)<3.4||Math.abs(x)>w/2-8.4)continue;U.b(x,0,z,8,1.05,.05,0x9fc6cc,pane);U.b(x,1.05,z,8,.07,.1,steel,metal)}
-  if(look.middle)look.middle(F);else for(let i=0;i<Math.round(w/12);i++){const x=(i+.5)*12-w/2,a=F.sub(x,.012,33);if(Math.abs(x)<4)continue;a.b(0,0,0,2.6,.5,1.4,0xe9e4d6);a.b(0,.5,0,2.2,.3,1,0x4f8a42,8);a.b(0,.6,0,.24,2,.24,0x6a4b32,wood);a.b(0,2.2,0,1.6,1.3,1.4,0x5f9a4a,8);both(q=>a.b(0,.36,q*1,2.6,.1,.5,oak,wood))}const c=F.sub(0,.012,33);if(!look.middle){c.b(0,0,0,5,.6,5,0xe9e4d6);c.b(0,.6,0,4.4,.06,4.4,0x4fa3c4,pane);c.b(0,.6,0,1,2.4,1,0xd9d2c2);c.b(0,3,0,2.4,.2,2.4,0xd9d2c2);c.b(0,3.2,0,.5,1.4,.5,0x9fd6e4,pane)}both(s=>{lift(F.sub(s*6.9,0,20,s>0?3:1));machine(F.sub(s*6.2,.012,8,s>0?3:1),seed+s);put(F,'bench',s*5.6,13,s>0?3:1);put(F,'plant',s*6,2,0,{size:.8})});for(let i=0;i<4;i++)strip(F,0,H-.18,4+i*6,3,.5)
+  floorTiles(F,-w/2+.6,w/2-.6,za+.2,zb-.2,...tile,2.6);floorTiles(F,-6.6,6.6,.6,za,...tile,2.6);floorTiles(F,-6.6,6.6,zb,d-.6,...tile,2.6);
+  // Both pairs finish flush against the six metre central bridge.
+  const rail=(K,x,z,w)=>{K.b(x,0,z,w,1.05,.05,0x9fc6cc,pane);K.b(x,1.05,z,w,.07,.1,steel,metal)}
+  both(s=>{
+   for(const z of [31.8,34.2])escalator(F.sub(s*12.5,0,z,s<0?1:3),H,9.5)
+   const end=w/2-8
+   for(const z of [29.6,36.4])rail(U,s*(3+end)/2,z,end-3)
+   rail(U.sub(s*end,0,33,1),0,0,6.8)
+   for(const z of [30.25,35.75])rail(U.sub(s*3,0,z,1),0,0,1.3)
+   rail(U.sub(s*3,0,33,1),0,0,.72)
+   floorTiles(U,-w/2+.6,w/2-.6,33+s*3.4-(s<0?2.4:0),33+s*3.4+(s>0?2.4:0),...tile,2.6)
+   const lobby=U.sub(0,0,s<0?0:66,s<0?0:2)
+   floorTiles(lobby,-6.6,6.6,.6,27,...tile,2.6)
+   both(q=>{put(lobby,'bench',q*4.9,15,q>0?3:1);for(const z of [12,18])put(lobby,'plant',q*5,z,0,{size:.8})})
+   both(q=>{
+    const wall=lobby.sub(q*6.83,0,13.5,q>0?1:3)
+    wall.b(0,0,0,26,.32,.09,C.relief,metal)
+    wall.b(0,3.7,0,26,.18,.12,C.stone)
+    for(let i=0;i<4;i++){
+     const x=(i-1.5)*6
+     painting(wall,x,1.45,-.09,0,seed+i+(q>0?4:0))
+     strip(wall,x,2.94,-.18,1.6,.24)
+    }
+   })
+   for(const z of [6,15,24])strip(lobby,0,H-.18,z,3,.5)
+  })
+  for(const x of [-w/2+5,0,w/2-5])floorTiles(U,x<0?-w/2+.6:x-3,x>0?w/2-.6:x+3,29.6,36.4,...tile,2.4)
+  if(look.middle)look.middle(F);else for(let i=0;i<Math.round(w/12);i++){const x=(i+.5)*12-w/2,a=F.sub(x,.012,33);if(Math.abs(x)<17)continue;a.b(0,0,0,2.6,.5,1.4,0xe9e4d6);a.b(0,.5,0,2.2,.3,1,0x4f8a42,8);a.b(0,.6,0,.24,2,.24,0x6a4b32,wood);a.b(0,2.2,0,1.6,1.3,1.4,0x5f9a4a,8);both(q=>a.b(0,.36,q*1,2.6,.1,.5,oak,wood))}const c=F.sub(0,.012,33);if(!look.middle){c.b(0,0,0,5,.6,5,0xe9e4d6);c.b(0,.6,0,4.4,.06,4.4,0x4fa3c4,pane);c.b(0,.6,0,1,2.4,1,0xd9d2c2);c.b(0,3,0,2.4,.2,2.4,0xd9d2c2);c.b(0,3.2,0,.5,1.4,.5,0x9fd6e4,pane)}both(s=>{lift(F.sub(s*6.9,0,20,s>0?3:1));machine(F.sub(s*6.2,.012,8,s>0?3:1),seed+s);put(F,'bench',s*5.6,13,s>0?3:1);put(F,'plant',s*6,2,0,{size:.8})});for(let i=0;i<4;i++)strip(F,0,H-.18,4+i*6,3,.5)
   for(let i=0;i<7;i++){const x=(i-3)*w*.13;R.b(x,-1.3,33,.05,1.8,.05,steel,metal);R.b(x,-1.9,33,1.2,.6,1.2,ember,lamp)}})()
  // Roof: flat over the shops, glass over the walkway, and glass entrances.
  plates(R,-w/2,w/2,0,za,-.18,.26,0x9c988d);plates(R,-w/2,w/2,zb,d,-.18,.26,0x9c988d);for(let i=0;i<6;i++)both(s=>repeat(w-1,8,(x,k,q)=>{const a=(6-i)/6,b=(5-i)/6;R.b(x,.05+Math.sqrt(1-a*a)*3.6,33+s*6*(a+b)/2,(w-1)/q-.06,Math.max(.12,(Math.sqrt(1-b*b)-Math.sqrt(1-a*a))*3.6+.1),1.04,(i+k)%4?0x9fc3c9:lightGlass(8),pane)}));repeat(w,8,x=>R.b(x+4>w/2?w/2-.2:x+4,.05,33,.2,.5,12,0xe9e4d6,metal));for(const [x,z,t,len] of [[0,0,0,w],[0,d,2,w],[w/2,d/2,3,d-.6],[-w/2,d/2,1,d-.6]])R.sub(x,0,z,t).b(0,.05,.2,len,.8,.4,C.stone);for(let i=0;i<6;i++){const a=R.sub((i-2.5)*w*.15,.08,i%2?10:54);a.b(0,0,0,5,1.8,3,0xa9b0ae,metal);both(s=>a.b(s*1.2,1.8,0,1.6,.2,1.6,ink,metal))}

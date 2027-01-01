@@ -52,7 +52,13 @@ Written by `node tools/faults.mjs`, run in `studio`. Do not edit it by hand.
   - native/street_suspension.inc now samples low banks, street_ride.inc checks belly clearance, game.inc limits forward travel into a steep lip and coach.inc rotates the body without shearing it. Ride and cars passed. Fixed tower climbed 8.50 m, max step 0.12 m, worst centre depth 0.15 m down from 0.64. Saved pose still looks steep. Check tyre contact in a fresh drive.
   - Final run with original tower timing and the new car physics drove 38.09 m, climbed 7.44 m, maximum step 0.12 m and centre depth 0.00 m. Check wheel contact visually on the low edge.
 
-## Solved: 52
+## Solved: 53
+
+### F066 Large shopping mall has escalators to nowhere and bare areas. Check NPC access.
+- Cause: Arcade runs missed the central bridge, furniture crossed their approaches and end decks stopped short.
+- Fix: landmarks.mjs and arcades.mjs align and guard the runs, clear approaches and finish upper halls. tools/shopping.mjs and the British map move the beer garden clear of the store.
+- Checked with: tests/mall.test.mjs passed. Inspected native views. city_checks.inc --mall passed 18 uphill and 18 downhill planner lines on the fresh pack. Wider access review remains in UNFINISHED.md.
+- 2027-01-01, Codex
 
 ### F065 Tower interiors look bare compared with houses. Bring the office floors up to the same level of detail.
 - Cause: Large meeting zones were mostly vacant, workstations lacked personal items and security lanes were unstaffed.

@@ -1,5 +1,10 @@
 # Work in progress
 
+## British map access, Codex, 1 January 2027
+
+<!-- topics: maps people -->
+See docs/maps.md for the regional inspection. tools/map-audit.mjs and native/city_checks.inc flagged 183 door thresholds, 307 pavement stretches, 33 object origins and 41 sparse areas. The escalator, walk, spans, city and pilot commute checks passed on the separate pack. Reproduce the thatched cottage upstairs failures and test the two bus shelter approaches with moving NPCs first. Check detours, shop destinations, staffed seats and exits in live traffic before extending routines. Inspect remaining visual candidates on foot. The pack is uninstalled and save compatibility is outstanding.
+
 ## People pilot follow-up, Codex, 29 December 2026
 
 <!-- topics: people maps vehicles -->

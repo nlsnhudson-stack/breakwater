@@ -1,0 +1,18 @@
+{
+ "id": "F066",
+ "number": 66,
+ "state": "solved",
+ "seen": "2027-01-01",
+ "words": [
+  "Large shopping mall has escalators to nowhere and bare areas. Check NPC access."
+ ],
+ "solved": [
+  {
+   "on": "2027-01-01",
+   "by": "Codex",
+   "cause": "Arcade runs missed the central bridge, furniture crossed their approaches and end decks stopped short.",
+   "fix": "landmarks.mjs and arcades.mjs align and guard the runs, clear approaches and finish upper halls. tools/shopping.mjs and the British map move the beer garden clear of the store.",
+   "check": "tests/mall.test.mjs passed. Inspected native views. city_checks.inc --mall passed 18 uphill and 18 downhill planner lines on the fresh pack. Wider access review remains in UNFINISHED.md."
+  }
+ ]
+}
