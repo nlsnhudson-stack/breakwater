@@ -1,7 +1,7 @@
 {
  "id": "F087",
  "number": 87,
- "state": "open",
+ "state": "solved",
  "seen": "2027-01-01 16:58",
  "words": [
   "ONE CRASH INTO A CAR AND ITS INTANTLY JUST GOES FUCKED"
@@ -25,6 +25,13 @@
  ],
  "saved": true,
  "maybe": [],
- "by": "Claude",
- "since": "2027-01-01"
+ "solved": [
+  {
+   "on": "2027-01-01",
+   "by": "Claude",
+   "cause": "The contact code treated a car as solid steel: any nose contact above 29 m/s, or a light knock on the wheels while rolling, marked the whole plane crashed and tore the nose off. Loose car panels also counted as walls.",
+   "fix": "native/air_contact05.inc, flight_traffic_impacts.inc and flight_response.inc: anything under a third of the plane's weight now leaves a gash, the wheels stand it and loose panels are pushed aside. Heavy vehicles and massive crashes are unchanged.",
+   "check": "New bump check (native/bump_checks.inc): five planes into one car at six speeds, all pass. wreck, holes, hull, wings, harm, crash, cars and air pass. Pictures inspected."
+  }
+ ]
 }

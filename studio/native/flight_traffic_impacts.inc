@@ -64,7 +64,7 @@ struct Pass {
   V impulse=h.normal*normal-norm(slide)*drag;
   float into=spentSpeed>=0?0.f:mn(9.f,h.incoming*(1-h.t)*AP::dt+mn(h.depth,.34f));
   V incoming=air.v;bool wreck=air.crashed;
-  AP::apply(air,s,body,impulse,h.normal,h.relative,h.incoming,into*mass/(mass+body.mass),h.resistance);
+  AP::apply(air,s,body,impulse,h.normal,h.relative,h.incoming,into*mass/(mass+body.mass),h.resistance,mass);
   if(!wreck&&air.crashed&&!s.part&&!s.body)airFracture(air,h.point,incoming);
   if(h.incoming>4){
    puff({h.point,clamp(.15f+h.incoming*.01f,.18f,1),0xc7b59a,4,limit(slide*.12f+h.normal*2,8)});

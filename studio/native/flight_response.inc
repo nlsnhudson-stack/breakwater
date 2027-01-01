@@ -78,7 +78,7 @@ static bool carry(Contact h,int k,V position,V& v,V& w){
 static bool displace(const Contact& h,float mass,V& velocity,V& next){
  if(!h.rigidId||h.rigidId>Phys::bodies.n)return false;
  auto& r=Phys::bodies[h.rigidId-1];
- if(r.core||r.pinned||r.vehicle||r.mass<=0)return false;
+ if(r.core||r.pinned||(r.vehicle&&r.mass>.6f)||r.mass<=0)return false; // a loose car panel is no wall
  float share=r.mass/(r.mass+mass);
  float closing=mx(0,-dot(velocity-r.v,h.normal));
  float kick=mn(8.f,closing*(1-share));

@@ -164,7 +164,7 @@ static float responseAlong(const ContactBody& body,V n){
  return (1+body.compliance)/body.mass+dot(torque,torque)/body.inertia;
 }
 static void apply(State& state,const Ball& s,const ContactBody& body,V impulse,V n,V relative,
-                  float closing,float correction,float resistance=Materials::get(Materials::Steel).resistance){
+                  float closing,float correction,float resistance=Materials::get(Materials::Steel).resistance,float striker=1e9f){
  V dw=cross(body.arm,impulse)/body.inertia;
  V dv=impulse/body.mass;
  if(s.body){
@@ -176,6 +176,10 @@ static void apply(State& state,const Ball& s,const ContactBody& body,V impulse,V
  }
  Bind scope(state);
  auto& a=currentAir();auto q=a.orient();
+ // A car gives way long before an aircraft does. It leaves a gash, it does not
+ // take the nose off, and the wheels knock it aside until the speed is high.
+ const bool light=mapMode&&!a.crashed&&striker<.3f*body.mass;
+ const float legs=light?clamp(78*__builtin_sqrtf(body.mass/9.6f),78,115):6.f;
  ++a.impacts;a.assist=0;a.p+=n*correction;
  V before=a.v;int k=s.part;
  U prior=0;
@@ -183,7 +187,7 @@ static void apply(State& state,const Ball& s,const ContactBody& body,V impulse,V
  float cruise=speed(a.model),kick=len(dv);
  V at=a.p+body.arm;
  if(k>=6){
-  if(closing>6||kick>1.2f){
+  if(closing>legs||(!light&&kick>1.2f)){
    a.gearLost=1;a.gearDown=0;a.gear=0;
    puff({at,.42f,0x8d8f97,4});
    Audio::cue(Audio::Tear,at,.46f);
@@ -193,7 +197,7 @@ static void apply(State& state,const Ball& s,const ContactBody& body,V impulse,V
  }else if(closing>3.5f||kick>2){
   // Use the measured normal and impact station on *this* aircraft.
   // A pilot can retain control after a tip graze or one lost engine.
-  bool hard=!k&&(kick>mx(6.f,cruise*.154f)||closing>29&&kick>5);
+  bool hard=!k&&(kick>mx(6.f,cruise*.154f)||(!light&&closing>29&&kick>5));
   if(hard&&!a.crashed){crash(at,false,false);a.carrying=0;}
   Contact hit={};hit.point=at;hit.sample=a.p+q.rotate(s.local);
   hit.normal=n;hit.local=s.local;hit.r=s.r;hit.relative=relative;
@@ -201,8 +205,15 @@ static void apply(State& state,const Ball& s,const ContactBody& body,V impulse,V
   // Limit the structural work a very light loose fitting can perform.
   float severity=mn(len(relative),mx(kick*7.5f,closing*mn(1.f,kick*.45f)));
   hit.incoming=mn(hit.incoming,severity);
-  if(severity>3.5f)tear(k,hit,norm(relative)*severity);
-  if(k&&a.spar[k].due&&closing>.62f*cruise){
+  if(light&&!k&&!hard){
+   if(severity>16&&a.age>=a.nextShear&&a.tears<3){const float r=fleet[a.model].spec.radius;wound(s.local,V{.5f,.42f,.8f}*(clamp(severity/60,.3f,.9f)*(.5f+.35f*r)));}
+  }else if(severity>3.5f){
+   auto& spar=a.spar[k];const int due=spar.due;
+   tear(k,hit,norm(relative)*(light?severity*.45f:severity));
+   // Several touches of one car never add up to a whole wing, only to its tip.
+   if(light&&wing(k)&&!due&&(!spar.due||ab(s.local.x)<.6f*spar.reach)){spar.due=0;spar.station=0;spar.strain=mn(spar.strain,.55f);}
+  }
+  if(k&&!light&&a.spar[k].due&&closing>.62f*cruise){
    if(wing(k)&&a.spar[k].station>0)divideWing(k);else detach(k);
   }
   if(hard&&kick>.62f*cruise){

@@ -417,7 +417,7 @@ extern "C" void mainCRTStartup(){
    else if(opt("--map-planes"))BellQA::mapPlanes();
    else if(opt("--map-exit"))BellQA::mapExit();
    else if(opt("--map-deck"))BellQA::mapDeck();
-   else if(opt("--map-harm"))BellQA::mapHarm();
+   else if(opt("--map-harm"))BellQA::mapHarm();else if(opt("--map-bump"))BellQA::mapBump();
    else if(opt("--map-loose"))BellQA::mapLoose();
    else if(opt("--map-wreck"))BellQA::mapWreck();else if(opt("--map-frame"))BellQA::mapFrame();else if(opt("--map-scene"))BellQA::mapScene();else if(opt("--map-moves"))Moves::check();else if(opt("--map-tail"))BellQA::mapTail();else if(opt("--map-holes"))BellQA::mapHoles();else if(opt("--map-belts"))BellQA::mapBelts();else if(opt("--map-clip"))BellQA::mapClip();else if(opt("--map-things"))BellQA::mapThings();else if(opt("--map-wings"))BellQA::mapWings();
    else if(opt("--map-rest"))BellQA::mapRest();
