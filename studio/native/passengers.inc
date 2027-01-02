@@ -258,7 +258,7 @@ static void land(Load& l,int i,V p,V f,const A::State& a,bool calm){
 }
 #include "cabin_crawl.inc"
 static void leave(Load& l,const A::State& a){
- const bool wreck=a.crashed&&l.rest>2.4f,parked=!a.crashed&&a.grounded&&l.flown&&len(a.v)<.6f&&A::stepsDown(a);int going=0;for(int i=0;i<l.n+l.crew;i++)going+=l.r[i].how==Going_;
+ const bool wreck=a.crashed&&l.rest>2.4f,parked=!a.crashed&&a.grounded&&l.flown&&len(a.v)<.6f&&A::stepsDown(a)&&!A::staired(a);int going=0;for(int i=0;i<l.n+l.crew;i++)going+=l.r[i].how==Going_;
  // Whoever was thrown into the aisle is in the way of all the others: they go first, however many are waiting.
  int up_=0;if(wreck)for(int i=0;i<l.n;i++)up_+=l.r[i].how==Standing&&!l.r[i].doll&&!l.r[i].hurt;
  if((wreck||parked)&&going<walkersMost+(up_?12:0)&&simTick%(wreck?11:26)==0){

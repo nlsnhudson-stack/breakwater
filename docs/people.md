@@ -9,11 +9,14 @@ The pilot resumes by schedule. Isolated checks do not establish a full rush-hour
 Doll::detached is a set of bits, one for each forearm or shin that is gone. Dolls::tearOff removes the nearest to a blast. Figures draw the body with Limp::cut as those bits and each loose piece once more with a negative cut. Blasts of 3 m or wider kill and dismember close by, and put shrapnel into those further out.
 
 - Start: native/crowd.inc:stepAll native/paths.inc:search native/routines.inc:restore native/room_life.inc native/dolls.inc native/figures.inc moves.mjs:pose routine-panel.mjs
-- Match: people/* library/moves/* library/routines.json face* move* doll* crowd* routine* gait gestures actors skeleton rig-space figure-stage transit06 studio_rigs tools/make-faces.mjs coats manner* fear* reflex* elf* elves sleigh* street_life posts
+- Match: people/* library/moves/* library/routines.json face* move* doll* crowd* routine* gait gestures actors skeleton rig-space figure-stage transit06 studio_rigs tools/make-faces.mjs coats manner* fear* reflex* elf* elves sleigh* street_life posts boarding events town_checks workplaces
 - Find: npc npcs crowd pedestrians movements faces residents
 - Related: maps emergency-services aircraft
-- Engine: people walk dolls moves manner
-- Tests: people moves faces routines
+- Engine: people walk dolls moves manner boarding events
+- Tests: people moves faces routines purpose
+
+<!-- topics: people aircraft maps -->
+native/boarding.inc: airport gate queues and boarding. native/events.inc: street events. Notes in [history/people-2027-01-02.md](history/people-2027-01-02.md).
 
 <!-- topics: people maps -->
 On the British map, lay.mjs preserves both bends and crests when joining pavement samples. Joining by heading alone put walkers across front gardens on Dovecote Road. In native/street_life.inc probe near the expected pavement height. The old fixed sea-level range missed hillside pavements. In native/crowd.inc a blocked link to the next stretch can ask the shared path planner for a detour. Run the pavement survey described in docs/maps.md. Use the actual stroll endpoints for path searches. Treating each 30 cm slot between shelter posts as a destination gave false failures. A local search does not exercise live traffic or guarantee a whole commute.

@@ -22,4 +22,9 @@ export const street={
   {f:(x,y,z)=>box(x,y,abs(z),0,.98,.215,.034,.98,.0135,.004),b,step:.0072,n:[500,180,60,24],slot:'Trim'},
   {f:(x,y,z)=>{const k=Math.round((y-.14)/.28);return rod(x,y,z,[0,.14+.28*max(0,min(6,k)),-.205],[0,.14+.28*max(0,min(6,k)),.205],.0165)},b,step:.0066,n:[560,210,70,28],slot:'White'}]},
  Sheet:()=>[{f:(x,y,z)=>{const s=abs(z),h=over.at(x,0),w=over.at(x,1),lie=.012+.010*noise(x*6,3,z*6),fold=.016*(crease(x*7+z*4,2,z*9)-.35)+.008*noise(x*17,1,z*17),top=lie+(h+fold)*ramp(w+.13,w*.55,s)*ramp(1.06,.99,abs(x-.01));return max((y-top)*.75,-y-.020,box(x,y,z,0,.2,0,1.06+.02*noise(z*5,1,4),.5,.43+.03*noise(x*4,1,2)))},b:[[-1.12,-.05,-.50],[1.12,.36,.50]],step:.0120,n:[3000,900,260,80],slot:'Trim'}],
+ // A case on two wheels, standing up, its handle drawn out; x is the way its owner goes.
+ Suitcase:()=>{const b=[[-.17,-.01,-.24],[.17,1.05,.24]],shell=(x,y,z)=>box(x,y,z,0,.335,0,.118,.285,.195,.045);return[
+  {f:(x,y,z)=>shell(x,y,z)+.0045*ramp(.35,.75,Math.cos(z*72))*ramp(.19,.15,abs(z))*ramp(.60,.56,y)*ramp(.07,.11,y),b,step:.0062,n:[1500,420,120,40],slot:'Prop'},
+  {f:(x,y,z)=>{const s=abs(z);return min(rod(x,y,s,[-.095,.56,.085],[-.095,1.0,.085],.0085),rod(x,y,z,[-.095,1.0,-.088],[-.095,1.0,.088],.0135),box(x,y,z,.02,.632,0,.045,.011,.062,.008))},b,step:.0052,n:[420,140,44,20],slot:'Trim'},
+  {f:(x,y,z)=>min(max(hypot(x+.085,y-.040)-.040,abs(abs(z)-.150)-.017),box(abs(x),y,abs(z),.085,.040,.150,.02,.03,.014,.006),max(abs(x)-.0045,-shell(x,y,z)-.01,shell(x,y,z)-.0035)),b,step:.0058,n:[700,200,60,20],slot:'Sole'}]},
 }

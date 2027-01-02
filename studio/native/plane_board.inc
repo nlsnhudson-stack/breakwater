@@ -36,7 +36,7 @@ static bool boardDoor(const User& u){
 static void climbSteps(const User& u,float ahead){
  if(!mapMode||replay||u.mode!=1||!u.grounded||ahead<=0||aboard(0))return;
  auto f=doorFrom(u.eye);if(!f.kind)return;
- const State& a=doorPlane(f);auto& d=doorway[a.model];if(d.kind!=1||!stepsDown(a))return;
+ const State& a=doorPlane(f);auto& d=doorway[a.model];if((d.kind!=1&&!staired(a))||!stepsDown(a))return;
  auto q=a.orient();V p=q.inverse(u.eye-V{0,1.68f,0}-a.p);
  float out=-p.x-d.edge;if(ab(p.z-d.z)>d.half-.06f||out>d.run+.02f||out<d.run-.5f||q.inverse(forward(u.yaw)).x<.25f)return;
  if(ab(p.y+fleet[a.model].spec.height)>.6f)return;

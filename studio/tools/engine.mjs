@@ -55,7 +55,7 @@ function data(){
  for(const f of fs.readdirSync(game))if(/^map-|^new-planes|^breakwater\.game$/.test(f))put(path.join(game,f),path.join(run,f))
  // Where the blast check looks from.
  fs.writeFileSync(path.join(run,'blast.views'),'bang -252 1.8 59 -225 4 61 .6 -232 .6 62 9')
- const source=flag['work-map']?path.join(work,'shift.bwworld'):path.join(game,'map.bwworld')
+ const source=flag['work-map']?path.join(work,flag['work-map']===true?'shift.bwworld':path.basename(flag['work-map'])):path.join(game,'map.bwworld')
  placeRoutines(run,path.join(studio,"library/routines.json"),source)
  const map=source,mine=path.join(run,'map.bwworld');if(!fs.existsSync(mine)||fs.statSync(mine).ino!==fs.statSync(map).ino){fs.rmSync(mine,{force:true});try{fs.linkSync(map,mine)}catch{fs.copyFileSync(map,mine)}}
 }

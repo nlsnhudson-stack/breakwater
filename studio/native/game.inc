@@ -671,9 +671,11 @@ static bool inPlane06(int who){return Flight::aboard(who)!=nullptr;}
 #include "stains.inc"
 #include "crowd.inc"
 #include "map_rail_people.inc"
+#include "boarding.inc"
 #include "passengers.inc"
 #include "solid_ground.inc"
 #include "emergency.inc"
+#include "events.inc"
 #include "news.inc"
 #include "car_people.inc"
 namespace SoundScene {static int footOn(V);void tap(int,V,float,float);}

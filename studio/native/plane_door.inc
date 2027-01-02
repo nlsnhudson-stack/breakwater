@@ -5,6 +5,10 @@ struct Doorway {float z,half,sill,height,run;int kind;float edge,deep;}; // kind
 static Doorway doorway[count];
 constexpr U doorBone=40,slideBone=41;
 static float doorDrop(int model){return doorway[model].sill+fleet[model].spec.height;}
+// A flight of steps brought up to the door (boarding.inc): then nobody needs the slide.
+struct Stairs {V top;bool set;};static Stairs stairAt[4];static bool stairBusy[10];
+static bool atStairs(const State& a,const Stairs& t){auto& d=doorway[a.model];return t.set&&d.kind==2&&len(a.p+a.orient().rotate({-d.edge,d.sill,d.z})-t.top)<.5f;}
+static bool staired(const State& a){for(auto& t:stairAt)if(atStairs(a,t))return true;return false;}
 static bool doorOpen(const State& a){return doorway[a.model].kind&&a.door&&a.swing>.8f;}
 // Steps and slide only while the aircraft stands, or rolls slowly, on the ground.
 static bool stepsDown(const State& a){return doorOpen(a)&&a.swing>.97f&&a.grounded&&!a.crashed&&len(a.v)<6&&!a.snapped;}
@@ -31,7 +35,7 @@ static bool nearDoor(const State& a,const Seat& s){
 static void moveDoor(State& a){
  a.door=!a.door;auto& d=doorway[a.model];V at=a.p+a.orient().rotate({-d.edge,d.sill+.9f,d.z});
  SoundScene::tap(a.door?6:5,at,.6f,d.kind==1?.7f:.85f);
- notice(!a.door?"Door closing":!a.grounded?"Door open    /    Mind the drop":d.kind==1?"Door open    /    Walk down the steps":"Door open    /    Walk out and down the slide");
+ notice(!a.door?"Door closing":!a.grounded?"Door open    /    Mind the drop":d.kind==1||staired(a)?"Door open    /    Walk down the steps":"Door open    /    Walk out and down the slide");
 }
 static void useDoor(int who){moveDoor(currentAir());currentAir().walkers[who].jump=0;}
 static void adoptDoor(int i,const Traits& t){auto d=t.door;doorway[i]={d[0],d[1],d[2],d[3],d[4],int(d[5]),d[6],d[7]};}

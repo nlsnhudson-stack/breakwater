@@ -324,11 +324,11 @@ function store(f,{w,seed,C,interior,title,scheme},d,H,small){
   const x0=-w/2+T+.03,x1=w/2-T-.03,za=z+T+.02,zb=d-T-.02;floorTiles(F,x0,x1,za,zb,0xc9ccc6,0xd6d8d1,1.2);F.b(0,H-.014,(za+zb)/2,x1-x0,.014,zb-za,0xefece2|plastered)
   if(small){
    put(F,'till',x1-1.5,za+2.2,1,{w:2.6,c:B.trim??B.band});put(F,'shelves',x1-.25,za+2.2,1,{wide:7,levels:4});fridges(F.sub(x0+2.2,.013,zb-.4),4,seed);fridges(F.sub(x0+6.4,.013,zb-.4),3,seed+4)
-   for(let i=0;i<2;i++){const x=x0+1.9+i*2.7;put(F,'shelves',x,za+2.6,1,{wide:7,levels:3});put(F,'shelves',x+.5,za+2.6,3,{wide:7,levels:3})}put(F,'cafe',x1-1.2,zb-1.2);for(const x of [-3,0,3])strip(F,x,H,(za+zb)/2)
+   for(let i=0;i<2;i++){const x=x0+1.9+i*2.7;put(F,'shelves',x,za+2.6,1,{wide:7,levels:3});put(F,'shelves',x+.5,za+2.6,3,{wide:7,levels:3});F.who('browse',x+1.25,0,za+2.3,3,{p:.45})}put(F,'cafe',x1-1.2,zb-1.2);for(const x of [-3,0,3])strip(F,x,H,(za+zb)/2)
    return
   }
   const aisles=Math.floor((w-6)/3.4),X=i=>-w/2+3.2+i*3.4,la=za+6,lb=zb-3.4,runs=Math.max(1,Math.floor((lb-la)/3.4))
-  for(let i=0;i<aisles;i++)for(let k=0;k<runs;k++){const zz=la+(k+.5)*(lb-la)/runs;if(i===aisles-1){both(s=>freezer(F.sub(X(i)+s*.0,.013,zz+s*.8,1),1.5,seed+i*5+k+s));continue}put(F,'shelves',X(i)-.25,zz,1,{wide:9,levels:4});put(F,'shelves',X(i)+.25,zz,3,{wide:9,levels:4})}
+  for(let i=0;i<aisles;i++)for(let k=0;k<runs;k++){const zz=la+(k+.5)*(lb-la)/runs;if(i===aisles-1){both(s=>freezer(F.sub(X(i)+s*.0,.013,zz+s*.8,1),1.5,seed+i*5+k+s));continue}put(F,'shelves',X(i)-.25,zz,1,{wide:9,levels:4});put(F,'shelves',X(i)+.25,zz,3,{wide:9,levels:4});both(s=>F.who('browse',X(i)+s*1.02,0,zz+((i+k)%2-.5)*1.1,s>0?3:1,{p:.34}));if((i*3+k)%5===0)F.who('cook',X(i)+1,0,zz-.9*((i+k)%2-.5),3,{as:'shop',p:.6})}
   for(let i=0;i<aisles;i++){const a=F.sub(X(i),0,la-.7);a.b(0,2.7,0,.03,H-2.7,.03,iron,metal);a.b(0,2.4,0,1.2,.36,.04,B.ink===0xf1f2f0?B.band:0x2f6f8c,metal);a.text(String(i+1),0,2.46,-.03,.24,chalk,1)}
   for(let i=0;i<4;i++)checkout(F.sub(x0+1.6+i*2.3,.013,za+2.7),B.trim??B.band)
   fridges(F.sub(-w*.2,.013,zb-.4),w*.5,seed);put(F,'till',w*.27,zb-1.6,0,{w:3.4,c:0xa8743c});F.text('BAKERY',w*.27,2.6,zb-.06,.34,0x8c5a24,1,6);put(F,'shelves',w*.27,zb-.3,0,{wide:9,levels:4})

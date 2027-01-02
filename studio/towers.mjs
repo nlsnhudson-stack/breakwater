@@ -6,6 +6,7 @@ import {lightGlass,evening,cornice,course} from './facades.mjs'
 import {parts} from './civic.mjs'
 import {both,repeat,roll,ring} from './stone.mjs'
 import {storeys,suites,counter,seats,lift,dogleg,stairLong,stairHouse} from './blocks.mjs'
+import {space,themeOf,bothOf} from './workplaces.mjs'
 import {doorset,lobby,lounge,trough,tables} from './lobbies.mjs'
 const {flight,stairSpace,strip,sign,put,proud,floorTiles,span,T}=parts
 const metal=4,pane=5,wood=6,lit=7,lamp=32775,post=256,steel=0x89969d,ink=0x18232a,ember=0xffdb99,chalk=0xefe9d8,plate=0xa9a498,screed=0x9c988d
@@ -30,44 +31,12 @@ function floorPlate(F,w,d,level){
  if(!level){plates(F,-w/2,w/2,-d/2,d/2,-.18,.18,plate);return}const o=hole();plates(F,-w/2,o.x0,-d/2,d/2,-.18,.18,plate);plates(F,o.x1,w/2,-d/2,d/2,-.18,.18,plate);F.b((o.x0+o.x1)/2,-.18,(-d/2+o.z0)/2,o.x1-o.x0,.18,o.z0+d/2,plate);F.b((o.x0+o.x1)/2,-.18,(d/2+o.z1)/2,o.x1-o.x0,.18,d/2-o.z1,plate)
 }
 const columns=(F,w,d,H,c=0xc9c5b8)=>{const nx=Math.max(1,Math.round(w/9)),nz=Math.max(1,Math.round(d/9));for(let i=0;i<=nx;i++)for(let k=0;k<=nz;k++)if(i%nx===0||k%nz===0)F.b((i/nx-.5)*(w-1.5),0,(k/nz-.5)*(d-1.5),.62,H-.18,.62,c,post)}
-// Desks, meeting tables and lights round the core.
+// One kind of work to a floor (workplaces.mjs), in front of the core and behind
+// it, with something that goes with it down the sides.
 const openPlan=recipe('interior',false,(F,w,d,H,level,seed)=>{
- const zones=[[-w/2+1.4,-d/2+1.4,w/2-1.4,-cd/2-1],[-w/2+1.4,cd/2+2.2,w/2-1.4,d/2-1.4]];if(w>cw+8)zones.push([-w/2+1.4,-cd/2-.4,-cw/2-1.2,cd/2+1.6],[cw/2+1.2,-cd/2-.4,w/2-1.4,cd/2+1.6])
- zones.forEach(([x0,z0,x1,z1],q)=>{const W=x1-x0,D=z1-z0;if(W<2.2||D<1.6)return;const s=seed+level*7+q*3,c=[0x46525c,0x3d4f52,0x5a4a44,0x3f4a62][(seed+level)%4];F.b((x0+x1)/2,.003,(z0+z1)/2,W,.012,D,c);if(s%4===0&&W>4&&D>2.6){
-   const x=(x0+x1)/2,z=(z0+z1)/2
-   put(F,'meeting',x,z,W>D?0:1)
-   put(F,'plant',x0+.4,z0+.4,0,{size:.5})
-   if(W>10&&D>3.6){
-    teaPoint(F.sub(x1-.5,.015,z,3),s)
-    if(W>15&&D>4){
-     lounge(F,x0+2.7,z,0,[0x946240,0x456865,0x7c4546][level%3])
-     both(side=>F.who('sit',x0+2.7,.44,z+side*1.03,side>0?2:0,{as:'smart',p:.38}))
-    }else put(F,'filing',x0+.45,z,1)
-   }
-  }else{const nx=Math.max(1,Math.floor(W/3)),nz=Math.max(1,Math.floor(D/2.6));for(let i=0;i<nx;i++)for(let k=0;k<nz;k++)if(roll(s,i*5+k,5))desk(F.sub(x0+(i+.5)*W/nx,.013,z0+(k+.5)*D/nz,k&1?2:0),s+i)}
-  const n=Math.max(1,Math.round(W/6));for(let i=0;i<n;i++)strip(F,x0+(i+.5)*W/n,H-.18,(z0+z1)/2,2,.3)})
-})
-// A coffee machine, cups, splashback and storage on the meeting floor.
-const teaPoint=recipe('tea point',true,(f,s)=>{
- f.b(0,0,0,2.6,.87,.58,0x53706e,wood)
- f.b(0,.87,0,2.68,.06,.65,chalk)
- f.b(0,.93,.29,2.6,.85,.04,0xb6c7c8)
- for(const x of [-.95,-.3,.3,.95])f.b(x,.74,-.31,.26,.04,.04,steel,metal)
- f.b(-.68,.93,0,.56,.55,.42,ink,metal)
- f.b(-.68,1.34,-.22,.34,.08,.03,0x7acbc1,lit)
- f.b(-.68,.96,-.21,.41,.06,.14,steel,metal)
- for(let i=0;i<4;i++)f.b(.24+i*.19,.93,-.12,.12,.14,.12,i===s%4?0xc17c53:chalk)
- f.who('wait',-.68,0,-.86,0,{as:'smart',p:.32})
-})
-const desk=recipe('office desk',true,(f,s)=>{f.b(0,.7,0,1.6,.05,.8,0xc9b48f,wood);both(q=>f.b(q*.75,0,0,.05,.7,.7,steel,metal));f.b(0,.75,.18,.6,.4,.05,ink,metal);f.b(0,.8,.15,.54,.32,.01,[0x4f8fc0,0x6fae7a,0xdfe8ea][s%3],lit);f.b(0,.75,-.12,.44,.02,.15,ink,metal);f.b(0,.42,-.75,.5,.08,.5,[0x2f3a45,0x7b3a3a,0x2f5a6b][s%3],wood);f.b(0,0,-.75,.09,.42,.09,steel,metal);f.b(0,.5,-.98,.48,.55,.07,[0x2f3a45,0x7b3a3a,0x2f5a6b][s%3],wood)
- // Personal items stay on the desktop, clear of the keyboard and chair.
- f.b(.5,.75,-.15,.11,.13,.11,[chalk,0xb8513d,0x346273][s%3],wood)
- f.b(-.54,.75,.05,.3,.045,.38,s%2?0x4f727e:0xa05838,wood)
- f.b(-.54,.795,.05,.26,.016,.34,chalk,wood)
- if(s%3===0){
-  f.b(.56,.75,.2,.27,.24,.05,0x553622,wood)
-  f.b(.56,.78,.17,.21,.18,.02,0x9bbabd,wood)
- }
+ const front=-cd/2-1.2,rear=cd/2+2.4,zones=[[0,-d/2+1.4,front,2],[0,rear,d/2-1.4,0]].map(([x,a,b,t])=>({x,z:(a+b)/2,w:w-2.8,d:b-a,t}));if(w>cw+8){const a=cw/2+1.3,b=w/2-1.4;for(const s of [-1,1])zones.push({x:s*(a+b)/2,z:(front+rear)/2,w:rear-front-.3,d:b-a,t:s>0?1:3})}
+ const main=themeOf(seed,level),[one,two]=bothOf(main)
+ zones.forEach((q,i)=>{if(q.w<2.2||q.d<2)return;space(F.sub(q.x,.003,q.z,q.t),q.d<3.4&&one!=='refit'?'desks':i<2?one:two,q.w,q.d,seed+level*7+i*3);const W=q.t%2?q.d:q.w,D=q.t%2?q.w:q.d,n=Math.max(1,Math.round(W/6)),m=D>7?2:1;for(let k=0;k<m;k++)for(let j=0;j<n;j++)strip(F,q.x+((j+.5)/n-.5)*W,H-.18,q.z+((k+.5)/m-.5)*D,2,.3)})
 })
 const plant=(R,w,d,seed)=>{for(let i=0;i<3;i++){const a=R.sub(i===2?w*.3:(i-1)*w*.24+w*.04,.2,(i%2?.5:-.5)*d*.52);a.b(0,0,0,Math.min(4,w*.18),1.7,Math.min(3,d*.18),0x9aa3a6,metal);a.b(0,1.7,0,1.4,.2,1.4,ink,metal)}}
 const crane=R=>{R.b(0,0,0,1.2,1.6,1.2,0x9aa3a6,metal);R.b(0,1.6,0,.3,1.2,.3,steel,metal);R.b(1.8,2.6,0,5,.24,.24,steel,metal)}
@@ -109,7 +78,7 @@ function apartments(f,o,report){
  if(o.title){R.b(0,.6,.5,Math.min(w-2,o.title.length*1.3)+1,1.6,.12,ink,metal);sign(R,o.title,0,.85,1.05,0xf6f1e2,w-4,.42)}
 }
 function offices(f,o,report){
- const {w,floors,seed,title}=o,d=14.5,k=seed%3,C=k?{...o.C,wall:renders[(w+floors)%6],relief:tint(renders[(w+floors)%6],-18)}:o.C;o={...o,C};const n=Math.max(2,Math.round(w/6.5));storeys(f,{...o,d,hatch:true,h:3.1,ground:4,mat:k===0?3:0,kind:{kind:'Metal strip'},win:l=>k===2?{w:4.6,sill:.8,h:1.8}:{w:l?1.7:2.4,sill:l?.75:.4,h:l?1.95:2.9},bays:k===2?Math.round(w/5.4):undefined,front:(l,row)=>l?row(0):[...row(0).filter(v=>Math.abs(v.x)>(k===2?4:3)),{x:0,w:3.2,sill:0,h:3,open:true}],plan:l=>l?{front:Array.from({length:n},(_,i)=>(i+l)%5===4?'meeting':'desks'),back:Array.from({length:n},(_,i)=>(i+l)%4===2?'Office':'desks')}:{draw:(F,{x0,x1,z0,z1,H})=>{floorTiles(F,x0,x1,z0,z1,0xcfc8b8,0xb3ab9a,1.4);counter(F.sub(0,.012,z1-3),4.4,0x35495d);F.b(0,2,z1-.1,6,1.3,.08,0x35495d,wood);sign(F,title||'Reception',0,2.4,.4,chalk,5.4,z1-.17);both(s=>{if(w>25){lounge(F,s*(w*.25+1.6),4.1,0,seed%2?0x4f6f7a:0x7a5a3a);trough(F,s*3.1,3.4,2.6,false,seed)}else seats(F.sub(s*5,.013,3.2,s>0?1:3),4,0x4a5560);put(F,'plant',s*(w/2-(s>0?3.6:1.2)),z0+.7,0,{size:.8});suites.meeting({...F,__proto__:Object.getPrototypeOf(F),H},s<0?x0:x1-6,8,5.6,z1-8.1,1,seed)});for(const x of [-w/4,0,w/4])for(const z of [3,9])strip(F,x,H,z,1.8,.4)}},
+ const {w,floors,seed,title}=o,d=14.5,k=seed%3,C=k?{...o.C,wall:renders[(w+floors)%6],relief:tint(renders[(w+floors)%6],-18)}:o.C;o={...o,C};const n=Math.max(2,Math.round(w/6.5));storeys(f,{...o,d,hatch:true,h:3.1,ground:4,mat:k===0?3:0,kind:{kind:'Metal strip'},win:l=>k===2?{w:4.6,sill:.8,h:1.8}:{w:l?1.7:2.4,sill:l?.75:.4,h:l?1.95:2.9},bays:k===2?Math.round(w/5.4):undefined,front:(l,row)=>l?row(0):[...row(0).filter(v=>Math.abs(v.x)>(k===2?4:3)),{x:0,w:3.2,sill:0,h:3,open:true}],plan:l=>l?{front:Array.from({length:n},(_,i)=>i%3===2?bothOf(themeOf(seed,l))[1]:themeOf(seed,l)),back:Array.from({length:n},(_,i)=>(i+l)%4===2?'Office':(i+l)%4===0?'desks':bothOf(themeOf(seed,l))[i%2])}:{draw:(F,{x0,x1,z0,z1,H})=>{floorTiles(F,x0,x1,z0,z1,0xcfc8b8,0xb3ab9a,1.4);counter(F.sub(0,.012,z1-3),4.4,0x35495d);F.b(0,2,z1-.1,6,1.3,.08,0x35495d,wood);sign(F,title||'Reception',0,2.4,.4,chalk,5.4,z1-.17);both(s=>{if(w>25){lounge(F,s*(w*.25+1.6),4.1,0,seed%2?0x4f6f7a:0x7a5a3a);trough(F,s*3.1,3.4,2.6,false,seed)}else seats(F.sub(s*5,.013,3.2,s>0?1:3),4,0x4a5560);put(F,'plant',s*(w/2-(s>0?3.6:1.2)),z0+.7,0,{size:.8});suites.meeting({...F,__proto__:Object.getPrototypeOf(F),H},s<0?x0:x1-6,8,5.6,z1-8.1,1,seed)});for(const x of [-w/4,0,w/4])for(const z of [3,9])strip(F,x,H,z,1.8,.4)}},
   skin:(W,l,H,holes)=>{if(!l)doorset(W,3.02,2.93,{c:0x2b3438});if(k===2){proud(W,0,H-.3,w,.5,.1,C.stone);if(l)proud(W,0,0,w,.4,.1,C.stone);else both(s=>proud(W,s*(w/4+.85),0,w/2-1.7,.4,.1,C.stone))}else{course(W.sub(0,H-.16,0),w-.01,C,seed);const e=[-w/2+.3,...holes.slice(1).map((v,i)=>(v.x+holes[i].x)/2),w/2-.3];if(k===1)for(const x of e)proud(W,x,0,.5,H,.18,tint(C.stone,4))}if(l===floors-1)cornice(W.sub(0,H-.3,0),w-.01,'Coping',C);if(!l&&title){proud(W,0,H-.85,Math.min(w-2,9),.7,.14,ink,metal);sign(W,title,0,H-.72,.42,0xf6f1e2,8,-.17)}}},report)
 }
 export const towers={

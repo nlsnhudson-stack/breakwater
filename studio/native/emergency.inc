@@ -7,8 +7,8 @@
 namespace SoundScene {static void offer(int id,int type,V p,V v,float p1,float p2,float loud,float reach);}
 namespace Emergency {
 namespace T=WorldTraffic;namespace C=Crowd;namespace F=Figures;using C::Soul;
-enum Part:B {Patrol,Layer,Nozzle,Pump,Leader,Medic,Bearer,Mate,Reporter,Filmer,Gone=99};
-struct Call {V post[2];bool on,taped[2],closing;int incident,lane[2],due,came;float stop[2];U born,quiet;V p,centre,stand,face;};static Call calls[T::callsMost];
+enum Part:B {Patrol,Layer,Nozzle,Pump,Leader,Medic,Bearer,Mate,Reporter,Filmer,Suspect,Gone=99};
+struct Call {V post[2];bool on,taped[2],closing;B kind; /* 1 only an ambulance, 2 a stolen car with the police behind it */ int incident,lane[2],due,came;float stop[2];U born,quiet;V p,centre,stand,face;};static Call calls[T::callsMost];
 struct Prop {V p,v;float yaw,tilt,spin;B kind,line,call;bool set,down;U since;};static Prop props[64];static int propN;
 static int answered,arrived,loaded,left_,lost,onAir; // for the checks
 static V rightOf(V f){return {-f.z,0,f.x};}
@@ -16,12 +16,13 @@ static void clearRescue();static void reset(){News::reset();memset((void*)calls,
 static Actors::State* carOf(const T::Unit& u){const int s=u.stage?T::flow[u.flow].slot:-1;return s>=0?Actors::states+Actors::nRoad+s:nullptr;}
 static bool following(const Soul& s){return (s.carried&&s.part!=Gone)||(s.task>=5&&s.task<=9)||(s.unit&&s.part==Mate&&s.near);}
 static bool holding(const Soul& s){return (s.part==Bearer||s.part==Mate)&&s.near&&s.pose==C::Stand;}
-static bool lights(const T::Unit& u){return u.design!=Cars06::Van&&(u.stage==T::Driving||u.stage==T::Turning||u.stage==T::Standing||(u.stage==T::Homeward&&(u.loaded||simTick-u.since<200)));}
+static bool lights(const T::Unit& u){return u.design!=Cars06::Van&&u.design!=Cars06::Sports&&(u.stage==T::Driving||u.stage==T::Turning||u.stage==T::Standing||(u.stage==T::Homeward&&(u.loaded||simTick-u.since<200)));}
 // ---- Who is sent -------------------------------------------------------------
 struct Sent {B design,side;float back;U after;bool big;};
 // The far side first, then in the order they have to pass each other.
 static constexpr Sent sent[]={{Cars06::Police,1,15,150,false},{Cars06::FireEngine,0,9,260,false},{Cars06::Ambulance,0,20,420,false},{Cars06::FireEngine,1,27,520,true},{Cars06::Police,0,32,900,false},{Cars06::Van,0,43,60*62,false}};
 constexpr int sentN=int(sizeof sent/sizeof *sent);
+static constexpr Sent stolen[]={{Cars06::Sports,0,0,0,false},{Cars06::Police,0,9,0,false},{Cars06::Police,1,10,600,false}};
 static int opposite(V at,V f,int but,float reach,float& t_){
  int lane=-1;float near=reach*reach;
  for(U i=0;i<World::head.lanes;i++){auto& l=World::lanes[i];if(l.junction>=0||l.length<14||int(i)==but)continue;const V a=streetOrigin+World::points[l.first];if(C::flat2(a-at)>(l.length+12)*(l.length+12))continue;
@@ -43,14 +44,16 @@ static float stopFor(const Call& c,const Sent& s){
  // On a short road they stand closer together.
  const float l=World::lanes[c.lane[s.side]].length,at=mn(c.stop[s.side],l-3),room=mx(6.f,at-7);const float most=s.side?15.f:32.f;return mx(5.f,at-s.back*mn(1,room/most));
 }
-static bool send(int k,int which){
- auto& c=calls[k];const auto& s=sent[which];if(c.lane[s.side]<0||!Cars06::known[s.design])return true;
+static bool send(int k,int which,const Sent* list=sent,int behind=-1){
+ auto& c=calls[k];const auto& s=list[which];if(c.lane[s.side]<0||!Cars06::known[s.design])return true;
  T::Unit* u=nullptr;for(auto& q:T::units)if(!q.stage){u=&q;break;}if(!u)return false;
  float*& left=T::roadLeft[k][s.side];const float stop=stopFor(c,s);
  int lane=-1;float at=0,best=1e9f;
  for(U i=0;i<World::head.lanes;i++){auto& l=World::lanes[i];if(l.junction>=0||l.length<30||l.speed<5||left[i]>640||T::shutLane[i])continue;
-  for(float t=9;t<l.length-9;t+=17){float d=left[i]+l.length-t+stop;if(int(i)==c.lane[s.side]){d=stop-t;if(d<0)continue;}if(d<150||d>640)continue;const V p=T::spotAt(int(i),t);const float eye=C::away(p);if(eye<115||(C::seen(p)&&eye<260))continue;
+  for(float t=list==stolen?38:9;t<l.length-9;t+=17){float d=left[i]+l.length-t+stop;if(int(i)==c.lane[s.side]){d=stop-t;if(d<0)continue;}if(d<150||d>640)continue;const V p=T::spotAt(int(i),t);const float eye=C::away(p);if(eye<115||(C::seen(p)&&eye<260))continue;
    const float w=ab(d-250)+70*C::rnd(i*31u+simTick);if(w>=best)continue;bool taken=false;for(int f=0;f<T::flows&&!taken;f++)taken=T::flow[f].lane>=0&&C::flat2(T::flow[f].p-p)<13*13;if(!taken){best=w;lane=int(i);at=t;}}}
+ // Close behind the one they are after.
+ if(behind>=0){auto& o=T::flow[behind];if(o.lane<0||o.slot>=0||o.t<30)return false;lane=o.lane;at=o.t-23;}
  if(lane<0)return false;
  // Whoever is farthest away lends their place in the traffic.
  int f=-1;float far=450*450;for(int i=0;i<T::flows;i++){auto& g=T::flow[i];if(g.slot>=0||g.lane<0||T::unitOf(i))continue;const float q=T::worth(g.p,false);if(q>far){far=q;f=i;}}
@@ -65,7 +68,7 @@ static Soul* find(U key){if(key)for(int i=0;i<C::count;i++)if(C::souls[i].key==k
 static V doorOf(const Actors::State& a,int n){auto& s=Coach::Street::plan(Cars06::merseyFirst+int(&a-Actors::states)-Actors::nRoad);const V f=a.dir,r=rightOf(f);return a.p+r*((n&1?1.f:-1.f)*(s.w+.55f))+f*(s.l*.35f-1.0f*(n/2));}
 static void crew(T::Unit& u,int id){
  auto* a=carOf(u);if(!a)return;auto& c=calls[u.scene];static constexpr B police[]={Patrol,Layer},fire[]={Nozzle,Nozzle,Pump,Leader},medic[]={Medic,Medic},press[]={Reporter,Filmer};const bool news=u.design==Cars06::Van;
- const bool cop=u.design==Cars06::Police,red=u.design==Cars06::FireEngine;const B* part=cop?police:red?fire:news?press:medic;const int n=red?4:2;const U crewJob=cop?F::Police:red?F::Fire:news?F::Civilian:F::Medic;
+ const bool cop=u.design==Cars06::Police,red=u.design==Cars06::FireEngine;const B* part=cop?police:red?fire:news?press:medic;static constexpr B driver[]={Suspect};const bool thief=u.design==Cars06::Sports;if(thief)part=driver;const int n=red?4:thief?1:2;const U crewJob=cop?F::Police:red?F::Fire:news||thief?F::Civilian:F::Medic;
  for(int k=0;k<n;k++)for(int j=0;j<4;j++){const U job=news&&!k?U(F::Smartly):crewJob;V p=doorOf(*a,(k+j)%4);p.y=C::under(p+V{0,.3f,0},1.2f);if(p.y<-900||!C::body(p))continue;
   Soul* s=C::born(p,a->dir,Phys::mix(U(id)*77u+U(k)*13u+u.since)|1u,job);if(!s)return;s->state=C::Attend;s->unit=B(id+1);s->part=part[k];s->turnNo=B(k);s->incident=c.incident;s->threat=c.p;s->goal=p;s->speed=(k?2.6f:3.3f)+.5f*C::rnd(s->seed);s->until=simTick+60*400;if(news){s->look.kit&=~(F::bit(F::Bag)|F::bit(F::Rucksack));C::carry(*s);}++u.crew;break;}
 }
@@ -123,6 +126,18 @@ static void report(Soul& s,Call& c,int k,const Actors::State& a){
  // Now and then the camera leaves the reporter for what goes on behind.
  const bool past=(simTick/60+s.unit*7)%34>25;stand(s,talks?(past?C::Look:C::Report):C::Shoot,talks?(past?c.p:c.stand+c.face*6.f):past?c.p+rightOf(c.face)*5.f:c.stand);if(talks)++onAir;
 }
+// The driver of a stolen car gives up; one officer covers them, the other walks them to the police car.
+static bool arrest(Soul& s,Call& c,T::Unit& u,const Actors::State& a){
+ const U age=simTick-s.since;if(s.part==Suspect){if(!s.beat){s.beat=1;s.since=simTick;}
+  if(s.beat==1){const V out=C::level(s.p-a.p);V to=a.p+out*3.1f;if(age<60*4&&C::flat2(to-s.p)>.5f)go(s,to,.5f,1.5f);else{s.pace=0;C::footing(s);}return true;}
+  if(s.beat==3&&go(s,s.goal,.9f,1.15f)){s.part=Gone;c.closing=true;}return true;}
+ if(s.part!=Patrol&&s.part!=Layer)return false;
+ Soul* who=nullptr;for(int i=0;i<C::count;i++)if(C::souls[i].unit&&C::souls[i].part==Suspect&&T::units[C::souls[i].unit-1].scene==u.scene)who=C::souls+i;
+ if(!who){if(simTick-c.born>60*25)stand(s,(simTick/420+s.seed)%3?C::Guard:C::Report==s.pose?C::Guard:C::Hold,c.p);else stand(s,C::Look,c.p);return true;}
+ const V away_=C::level(s.p-who->p),r=rightOf(away_);const bool lead=s.part==Patrol&&u.side==0;
+ if(who->beat<2){if(go(s,who->p+away_*(lead?1.15f:3.4f)+r*(s.turnNo?.9f:-.2f),.7f,s.speed)){stand(s,lead?C::Hold:C::Point,who->p);if(lead&&++s.held_>60*4){who->beat=3;who->goal=doorOf(a,2);who->trail=0;who->since=simTick;s.held_=0;}}return true;}
+ if(lead){const V at=who->p-who->f*.5f+rightOf(who->f)*.62f;if(go(s,at,.25f,1.9f))stand(s,C::Stand,who->p+who->f*3.f);}else if(go(s,who->p+away_*3.4f,.9f,1.4f))stand(s,C::Guard,who->p);return true;
+}
 static void work(Soul& s){
  auto& u=T::units[s.unit-1];auto& c=calls[u.scene];auto* a=carOf(u);
  // The vehicle has gone, or been taken: they walk off.
@@ -132,6 +147,7 @@ static void work(Soul& s){
   if(s.part==Layer)if(Prop* q=nullptr;propN)for(int i=0;i<propN;i++)if(props[i].call==u.scene&&props[i].line==u.side&&props[i].set&&(!q||C::flat2(props[i].p-s.p)<C::flat2(q->p-s.p)))q=props+i,s.goal=q->p;
   if(s.part==Layer)for(int i=0;i<propN;i++)if(props[i].call==u.scene&&props[i].line==u.side&&props[i].set){if(go(s,s.goal,.9f,2.4f)){for(int j=0;j<propN;j++)if(len(props[j].p-s.goal)<.05f){props[j]=props[--propN];break;}}return;}
   if(go(s,doorOf(*a,s.turnNo),.8f,s.part==Layer?2.4f:1.7f)||C::flat2(s.p-a->p)<1){++u.aboard;s.part=Gone;}return;}
+ if(c.kind==2&&arrest(s,c,u,*a))return;
  switch(s.part){
  case Patrol:case Layer:police(s,c,u.scene);return;
  case Reporter:case Filmer:report(s,c,u.scene,*a);return;
@@ -199,9 +215,10 @@ static void drive(T::Unit& u,int id){
    const float t=mn(1,age/4.2f),k=t*t*(3-2*t);const V f=C::level(u.dirFrom),r=rightOf(C::level(u.dirTo));const V was=a->p;a->p=u.from+(u.to-u.from)*k+f*(2.2f*sinf(3.1416f*t));const float turn=3.1416f*k;a->dir=norm(f*cosf(turn)-r*sinf(turn)+V{0,u.dirTo.y*k,0});a->stride+=len(a->p-was);a->check=.45f*sinf(3.1416f*t);a->speed=a->cruise=a->dwell=0;
    if(t>=1){a->check=0;a->panic=0;a->bay=T::choice(g.slot,u.lane,a->stride);a->light=U(u.lane);a->t=u.stop;a->hold=0;a->committed=a->moving=true;u.stage=T::Homeward;u.since=simTick;++left_;}return;}
  const float t=mn(1,age/1.5f),k=t*t*(3-2*t);const V was=a->p;a->p=u.from+(u.to-u.from)*k;a->dir=norm(u.dirFrom+(u.dirTo-u.dirFrom)*k);a->stride+=len(a->p-was);a->check=.5f*(1-t)*(u.yaw>0);a->speed=a->cruise=a->dwell=0;
-  if(t>=1){u.stage=T::Standing;u.since=simTick;a->check=0;if(C::away(a->p)<230)crew(u,id);if(u.design==Cars06::Police){layout(c,u.scene,u.side,u);T::shutLane[u.lane]|=B(1<<u.scene);for(int j=0;j<2;j++)if(c.lane[j]>=0)T::shutLane[c.lane[j]]|=B(1<<u.scene);}}return;}
+  if(t>=1){u.stage=T::Standing;u.since=simTick;a->check=0;if(C::away(a->p)<230)crew(u,id);if(u.design==Cars06::Police&&c.kind!=2){layout(c,u.scene,u.side,u);T::shutLane[u.lane]|=B(1<<u.scene);for(int j=0;j<2;j++)if(c.lane[j]>=0)T::shutLane[c.lane[j]]|=B(1<<u.scene);}}return;}
  case T::Standing:{if(!a||a->committed||!works(g.slot)||(user.mode==2&&motorChoice-Road::choices==g.slot)){u.stage=T::OffDuty;++lost;return;}
-  if(!c.closing)return;if(!u.still)u.still=simTick;if(u.aboard<u.crew&&simTick-u.still<60*30)return;
+  if(!c.closing)return;if(u.design==Cars06::Sports){u.stage=T::OffDuty;return;} // left where it stopped
+  if(!u.still)u.still=simTick;if(u.aboard<u.crew&&simTick-u.still<60*30)return;
   // The one in front goes first.
   for(auto& o:T::units)if(&o!=&u&&o.stage==T::Standing&&o.scene==u.scene&&o.lane==u.lane&&o.stop>u.stop)return;
   {const float h=Coach::Street::plan(Cars06::merseyFirst+g.slot).roof;bool shut=false;for(float s=u.stop+6;s<mn(u.stop+44,World::lanes[u.lane].length-1.2f)&&!shut;s+=1.6f)shut=T::blocked(u.lane,s,h,.9f,.42f);
@@ -226,13 +243,17 @@ static void begin(){
   int k=-1;for(int j=0;j<T::callsMost;j++){bool busy=calls[j].on;for(auto& u:T::units)busy|=u.stage&&u.stage!=T::Homeward&&u.scene==j;if(!busy)k=j;}if(k<0)return;
   auto& c=calls[k];c={};c.p=q.p;if(!place(c)&&!(wreckNear(c.p,70,true)&&place(c,650))){q.sent=1;logline("EMERGENCY no road near %.0f %.0f %.0f",q.p.x-streetOrigin.x,q.p.y,q.p.z-streetOrigin.z);continue;}
   if(!T::shutLane)T::shutLane=make<B>(World::head.lanes);for(int s=0;s<2;s++)if(c.lane[s]>=0){if(!T::roadLeft[k][s])T::roadLeft[k][s]=make<float>(World::head.lanes);T::measure(T::roadLeft[k][s],c.lane[s]);}
-  c.on=true;c.incident=i;c.born=simTick;q.sent=100;logline("EMERGENCY call at %.0f %.0f lanes=%d/%d",q.p.x-streetOrigin.x,q.p.z-streetOrigin.z,c.lane[0],c.lane[1]);return;}
+  c.on=true;c.kind=q.kind;c.incident=i;c.born=simTick;q.sent=100;logline("EMERGENCY call at %.0f %.0f lanes=%d/%d",q.p.x-streetOrigin.x,q.p.z-streetOrigin.z,c.lane[0],c.lane[1]);return;}
 }
 static void step(){
  if(!mapMode||!T::vast()||T::paused||!T::flow)return;if(simTick%15==0)begin();
  for(int k=0;k<T::callsMost;k++){auto& c=calls[k];if(!c.on)continue;auto& q=C::incidents[c.incident];const U age=simTick-c.born;
   // The next to be sent, once the ones before are out of its way.
-  if(!c.closing&&c.due<sentN&&age>sent[c.due].after&&simTick%10==0){const auto& s=sent[c.due];bool wait=false;if(s.design==Cars06::Police&&!s.side&&age<60*45)for(auto& u:T::units)wait|=u.stage==T::Driving&&u.scene==k&&!u.side;
+  // Only what the matter calls for. Should something worse happen there, the rest come after all.
+  if(c.kind&&!q.kind)c.kind=0;
+  if(c.kind==1){if(!c.closing&&!c.came&&age>60&&simTick%10==0)send(k,2);}
+  else if(c.kind==2){if(!c.closing&&age>20&&simTick%10==0){if(!c.came){if(send(k,0,stolen)){int f=-1;for(auto& u:T::units)if(u.stage&&u.scene==k&&u.design==Cars06::Sports)f=u.flow;if(!send(k,1,stolen,f))for(auto& u:T::units)if(u.stage&&u.scene==k)release(u),c.came=0;}}else if(c.came==2&&age>stolen[2].after)send(k,2,stolen);}if(age>60*170)c.closing=true;}
+  else if(!c.closing&&c.due<sentN&&age>sent[c.due].after&&simTick%10==0){const auto& s=sent[c.due];bool wait=false;if(s.design==Cars06::Police&&!s.side&&age<60*45)for(auto& u:T::units)wait|=u.stage==T::Driving&&u.scene==k&&!u.side;
    if((s.big&&q.score<4.5f)||(!wait&&(send(k,c.due)||age>sent[c.due].after+60*20)))++c.due;}
   int busy=0,there=0,waiting=0;for(auto& u:T::units)if(u.stage&&u.scene==k&&u.stage!=T::Homeward){++busy;there+=u.stage==T::Standing;}
   for(int i=0;i<C::count;i++){auto& o=C::souls[i];waiting+=o.part==Bearer||(o.scene==k&&o.task>=Fetch)||(o.state==C::Down&&o.hurt&&!o.dead&&!o.carried&&C::flat2(o.p-c.p)<40*40);}
@@ -272,7 +293,7 @@ static void draw(){
 }
 // Heard long before they are seen; quick at junctions and in traffic, slow on the open road.
 static void sirens(){
- for(int i=0;i<int(sizeof T::units/sizeof *T::units);i++){auto& u=T::units[i];if(u.design==Cars06::Van||!(u.stage==T::Driving||(u.stage==T::Homeward&&u.loaded&&simTick-u.since<60*45)))continue;auto& g=T::flow[u.flow];auto* a=carOf(u);const V p=a?a->p:g.p,v=a?a->dir*a->speed:V{};const float d=len(p-user.eye);if(d>620)continue;
+ for(int i=0;i<int(sizeof T::units/sizeof *T::units);i++){auto& u=T::units[i];if(u.design==Cars06::Van||u.design==Cars06::Sports||!(u.stage==T::Driving||(u.stage==T::Homeward&&u.loaded&&simTick-u.since<60*45)))continue;auto& g=T::flow[u.flow];auto* a=carOf(u);const V p=a?a->p:g.p,v=a?a->dir*a->speed:V{};const float d=len(p-user.eye);if(d>620)continue;
   const int lane=a?int(a->light):g.lane;const bool quick=lane>=0&&lane<int(World::head.lanes)&&(World::lanes[lane].junction>=0||(a&&a->speed<9));SoundScene::offer(3000+i,2,p,v,quick?1.f:0.f,u.design==Cars06::Police?1.f:u.design==Cars06::Ambulance?.93f:.84f,1.25f/(1+d*.022f),620);}
 }
 // Spray where the water lands. Called with the clock, not with the picture.

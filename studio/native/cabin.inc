@@ -327,7 +327,7 @@ static void moveSeat(int who,float dt){
   float step=stepY>oldY||(unboarding&&grounded)?.74f:.48f;
   if(wingHere(p)&&wing<=stepY+step)support=wing;
   if(roofHere({p.x,roof,p.z})&&roof<=oldY+.35f)support=mx(support,roof);
-  const float tread=stepsAt(a,p);if(tread>-999&&oldY<=tread+.5f&&oldY>=tread-.45f){support=tread;if(doorway[a.model].kind==2)s.v.x=mn(s.v.x,-3.4f);}
+  const float tread=stepsAt(a,p);if(tread>-999&&oldY<=tread+.5f&&oldY>=tread-.45f){support=tread;if(doorway[a.model].kind==2&&!staired(a))s.v.x=mn(s.v.x,-3.4f);}
  }
  s.support=0;
  const bool treads=stepsAt(a,p)>-999&&support==stepsAt(a,p);

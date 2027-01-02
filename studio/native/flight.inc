@@ -731,7 +731,7 @@ void schedule(const State& a){
    }
    bool gone=a.snapped&&d.z>a.seam;for(int i=0;i<a.tears;i++)gone|=roundedOpening({-d.edge,d.sill+d.height*.5f,d.z},a.hole[i]);
    matrices[40]={leaf.x,a.crashed?.42f:0.f,leaf.y,0,leaf.z,0,anchor,gone?0.f:1.f};
-   if(d.kind==2&&stepsDown(a)||(d.kind==2&&a.swing>.35f&&a.grounded&&!a.crashed&&len(a.v)<6)){
+   if(!staired(a)&&(d.kind==2&&stepsDown(a)||d.kind==2&&a.swing>.35f&&a.grounded&&!a.crashed&&len(a.v)<6)){
     const float k=clamp((a.swing-.35f)/.62f,.02f,1);V top{-d.edge,d.sill-.06f,d.z};
     anchor=a.p+q.rotate(top)-(q.x*(top.x*k)+q.y*(top.y*k)+q.z*(top.z));
     matrices[41]={q.x*k,0,q.y*k,0,q.z,0,anchor,1};

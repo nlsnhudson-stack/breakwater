@@ -422,6 +422,8 @@ extern "C" void mainCRTStartup(){
  else if(opt("--map-people"))BellQA::mapPeople();
  else if(opt("--map-manner"))MannerQA::run();
  else if(opt("--map-rescue"))BellQA::mapRescue();
+ else if(opt("--map-boarding"))BellQA::mapBoarding();
+ else if(opt("--map-events"))BellQA::mapEvents();
  else if(opt("--map-lanes"))BellQA::mapLanes();
    else if(opt("--map-planes"))BellQA::mapPlanes();
    else if(opt("--map-exit"))BellQA::mapExit();

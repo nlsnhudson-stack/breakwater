@@ -234,6 +234,7 @@ static void mapPlanes(){
 #include "loose_checks.inc"
 #include "wreck_checks.inc"
 #include "scene_checks.inc"
+#include "town_checks.inc"
 #include "tail_checks.inc"
 #include "plane_hole_checks.inc"
 #include "plane_people_checks.inc"

@@ -207,6 +207,7 @@ static float taxiRate(int i,const State& first,const State& second,bool occupied
  // Start braking before the hold line. The protected side cannot be
  // entered by integrating a fraction of a tick across the line.
  float target=1;
+ if(stairBusy[i]&&len(a.v)<.06f)return 0; // the steps are still at its door
  if(t<=holdLine&&occupied)target=clamp((holdLine-t)*.52f,0,1);
  if(t>holdLine&&t<period&&crewOnStrip(first,second))target=0;
  V along=-a.orient().z;

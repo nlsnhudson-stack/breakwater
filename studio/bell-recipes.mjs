@@ -844,7 +844,7 @@ const cinema=recipe('cinema',false,function(f,r,level){
  for(let j=0;j<5;j++)for(let i=-1;i<=1;i+=2){
   let row=f.sub(-0.725+i*2.626,0,2.16+j*1.247);
   for(let k=0;k<5;k++){
-   let a=row.sub((k-2)*0.716,0,0);
+   let a=row.sub((k-2)*0.716,0,0);a.who('sit',0,.55,.03,0,{p:.34});
    a.b(0,0,0,0.432,0.429,0.447,ink,metal);
    a.b(0,0.381,0,0.588,0.155,0.556,ox|woven,wood);
    a.b(0,0.43,-0.28,0.601,0.68,0.211,ox|woven,wood);

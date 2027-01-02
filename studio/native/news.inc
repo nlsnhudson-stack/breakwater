@@ -201,7 +201,7 @@ static void smoke(Craft& c){
  if(down)c.fire=mx(0,c.fire-1/(60.f*(c.soft?40:150)));
 }
 static void step(){
- for(int k=0;k<E::T::callsMost;k++){auto& q=E::calls[k];if(!q.on||q.closing||!q.came||sentFor[k&1]==q.born)continue;if(simTick-q.born<U(nearly?60*6:60*105)||(lostAt&&simTick-lostAt<60*420))continue; // nobody sends another straight after losing one
+ for(int k=0;k<E::T::callsMost;k++){auto& q=E::calls[k];if(!q.on||q.kind||q.closing||!q.came||sentFor[k&1]==q.born)continue;if(simTick-q.born<U(nearly?60*6:60*105)||(lostAt&&simTick-lostAt<60*420))continue; // nobody sends another straight after losing one
   bool up=false;for(auto& c:craft)up|=aloft(c);if(!up&&begin(k))sentFor[k&1]=q.born;}
  if(!any())return;own_=true;
  for(auto& c:craft)if(c.phase){

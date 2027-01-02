@@ -119,6 +119,10 @@ static void place(int slot,Actors::State& a){
 // What each driver is waiting for, for the checks: 1 the way through a
 // junction, 2 the vehicle in front, 3 something in the road, 4 oncoming.
 static struct {int cause,other;float gap,pull;} why[merseySlots];
+// A driver not watching the road, and the vehicle in front they have not seen. See events.inc.
+static int dozing=-1,unseen=-1;
+// People part of the way over a road, near the player. Drivers wait for them. Kept by crowd.inc.
+constexpr int walkersMost=32;static V walkers[walkersMost];static int walkersN,plainN; // crews and the police come after the others
 // In a big town the traffic keeps the player company. A vehicle left far behind
 // joins a road ahead, too far off or too well out of view to be noticed.
 constexpr float leftBehind=430,joinsFrom=240,joinsTo=390;
@@ -354,13 +358,13 @@ static void step(float dt){
    for(int j=0;j<stills;j++){auto& o=states[still[j]];const V rel=o.p-line;if(sq(rel)>40*40)continue;auto& t=Coach::Street::plan(seeds[still[j]].kind);const float f=dot(rel,along),s=dot(rel,side),same=ab(dot(o.dir,along)),wide=same*t.w+(1-same)*t.l,deep=same*t.l+(1-same)*t.w;if(s>1.2f&&f>-(car.l+deep+1)&&f<34)outMost=mn(outMost,s-wide-car.w-.2f);}
    unit->narrow=outMost<1.45f;unit->room=mx(0,outMost);}
   for(int j=0;j<n;j++){
-   if(j==c)continue;
+   if(j==c||(slot==dozing&&cars[j]==unseen))continue;
    auto& o=states[nRoad+cars[j]];
    float to=o.light==a.light?o.t-a.t:int(o.light)==next?left+o.t:-1;
    if(blue&&(!unit->narrow||outMost-o.panic>car.w+Coach::Street::plan(seeds[nRoad+cars[j]].kind).w+.08f)&&!called(unitIn(cars[j]))&&(lane.junction>=0||o.panic<.6f)){if(to>-8&&to<46){past=outMost;if(to<18)target=mn(target,9+.3f*mx(0,to));}continue;}
    if(to>0||(to==0&&cars[j]>slot))limit(to-car.l-reach(cars[j])-(lane.speed<4||World::lanes[o.light].speed<4?.2f+.5f*mx(car.l,reach(cars[j])):0.f),2,cars[j]);
   }
-  if(vast()&&role[slot]<=Moving&&!paused&&!blue){const float g=ahead(Moving-role[slot],next,left);if(g<1e8f)limit(g,2,-3);}
+  if(vast()&&role[slot]<=Moving&&!paused&&!blue&&slot!=dozing){const float g=ahead(Moving-role[slot],next,left);if(g<1e8f)limit(g,2,-3);}
   // Look along the lane, not along a body that is leaning to pull out.
   V along=sample(a.light,a.t).f,side={-along.z,0,along.x},line=a.p-side*a.panic;float pull=past;
   auto obstacle=[&](V q,V f,float l,float w,int other){
@@ -371,6 +375,7 @@ static void step(float dt){
    limit(ahead-car.l-parallel*l-cross*w,3,other);
   };
   if(!blue)for(int q=0;q<cordonN;q++)obstacle(cordons[q].p,cordons[q].f,.35f,cordons[q].w,-4);
+  if(slot!=dozing)for(int q=0;q<(blue?plainN:walkersN);q++)obstacle(walkers[q],along,.45f,1.0f,-7);
   for(int q=0;q<Live::Horse::about_;q++)obstacle(Live::Horse::aboutAt[q],Live::Horse::aboutWay[q],1.55f,.75f,-6); // nobody drives into a horse
   // The road is known to be shut further on. Whoever is not among the first keeps
   // back far enough to turn round.
@@ -447,6 +452,7 @@ static void step(float dt){
    // And as far as it takes to stop, a little farther along each time.
    if(vast()&&a.speed>3){const float stop=car.l+2+a.speed*a.speed*.115f,t=ahead+(stop-ahead)*(.34f+.33f*float((simTick+slot)/8%3));const int on=t<left||next<0?int(a.light):next;const float s=on==next&&t>=left?t-left:a.t+t;if(s<World::lanes[on].length&&!barAhead(on,s-3)&&blocked(on,s,car.roof,car.w*.70f,over))note(on,s+.6f,s+1.7f,Lying);}
   }
+  if(slot==dozing)target=mn(target,6.2f);
   if(a.hold>clockTime)target=0;
   reason.gap=gap;reason.pull=pull;
   if(gap<36)target=mn(target,__builtin_sqrtf(mx(0,9.1f*(gap-1.27f))));

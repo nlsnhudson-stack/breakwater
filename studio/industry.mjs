@@ -6,6 +6,7 @@ import {recipes as bell,tint,accent} from './bell-recipes.mjs'
 import {railing,lightGlass,downpipe,window as sash} from './facades.mjs'
 import {brandOf} from './brands.mjs'
 import {parts} from './civic.mjs'
+import {dining} from './workplaces.mjs'
 import {crate,barrel,pallet,forklift,box20} from './goods.mjs'
 const {slab,flight,stairSpace,wall,box,shopGlass,glassLeaves,flatRoof,pitched,stud,room,floorTiles,strip,sign,wins,spread,put,proud,span,T}=parts
 const brick=3,metal=4,pane=5,wood=6,lit=7,lamp=32775,post=256
@@ -57,9 +58,10 @@ function shed(f,{w,seed,C,interior,title},report,d,H,use){
  if(interior==='Empty')return
  recipe('interior',false,()=>{
   for(let i=0;i<Math.round(d/7);i++)for(const x of spread(w,Math.max(2,Math.round(w/8))))strip(F,x,H-.02,(i+.5)*d/Math.round(d/7),1.8,.45)
+  const eat=use==='Retail'&&brandOf(title)?.room;if(eat==='Diner'||eat==='Restaurant'||eat==='Takeaway'||eat==='Coffee house'){dining(F,{x0:-w/2+T+.03,x1:w/2-T-.03,z0:T+.03,z1:d-T-.03,H,seed,c:B.band,trim:B.ink,quick:eat!=='Restaurant'});return}
   if(use==='Retail'){
    floorTiles(F,-w/2+T,w/2-T,T,d-T,0xd9d6cc,0xcbc8be,1.8);put(F,'till',-w*.22,3.6,0,{w:3.6,c:B.band});put(F,'till',-w*.38,3.6,0,{w:3.6,c:B.band})
-   const n=Math.floor((w-5)/3.6);for(let i=0;i<n;i++)for(let k=0;k<Math.floor((d-10)/3.6);k++){const x=-w/2+3+i*3.6,z=7.6+k*3.6;put(F,'shelves',x-.25,z,1,{wide:9,levels:4});put(F,'shelves',x+.25,z,3,{wide:9,levels:4})}
+   const n=Math.floor((w-5)/3.6);for(let i=0;i<n;i++)for(let k=0;k<Math.floor((d-10)/3.6);k++){const x=-w/2+3+i*3.6,z=7.6+k*3.6;put(F,'shelves',x-.25,z,1,{wide:9,levels:4});put(F,'shelves',x+.25,z,3,{wide:9,levels:4});both(s=>F.who('browse',x+s*1.02,0,z+((i+k)%2-.5)*1.1,s>0?3:1,{p:.34}));if((i*3+k)%7===0)F.who('cook',x+1,0,z-.9*((i+k)%2-.5),3,{as:'shop',p:.6})}
    for(let i=0;i<Math.floor(w/3.2)-1;i++)put(F,'shelves',-w/2+2.4+i*3.2,d-T-.35,0,{wide:9,levels:5});return}
   // An office in the corner beside the door.
   const ox=-w/2+T,ow=4.4;room(F,{...G,h:2.9},report,'Office',ox+.03,3.4,ow,5,[{side:0,at:2.2,width:1},{side:1,at:2.6,width:1}],[]);stud(F,'z',ox+ow+.09,-8.46,-3.34,2.9,[-6],seed);stud(F,'x',3.34,ox,ox+ow+.15,2.9,[ox+2.2],seed+1);stud(F,'x',8.46,ox,ox+ow+.15,2.9,[],seed+2);F.b(ox+ow/2+.05,2.9,5.9,ow+.3,.12,5.3,0xb9b6ab,wood)
@@ -68,8 +70,8 @@ function shed(f,{w,seed,C,interior,title},report,d,H,use){
    const m=Math.floor((d-13)/4.6);for(let k=0;k<m;k++)rack(F.sub(w*.06,0,11.5+k*4.6),w*.72,Math.floor((H-1)/1.55),seed+k);for(let i=0;i<6;i++)pallet(F.sub(-w/2+2+i*1.5,0,d-1.4),seed+i);forklift(F.sub(w/2-3,0,8.6,1))
   }else{
    // Machines down the middle: presses, benches, a conveyor and an overhead crane.
-   const k=Math.max(2,Math.floor((d-12)/5));for(let i=0;i<k;i++){const z=11+i*(d-13)/k,g=[0x4d7a63,0x3f6b88,0x8a8f8c][i%3];const a=F.sub(-w*.22,0,z,i%2?1:3);recipe('press',true,()=>{a.b(0,0,0,2.4,.7,1.7,g,metal);both(s=>a.b(s*.95,.7,.1,.45,1.6,1.3,tint(g,6),metal));a.b(0,2.3,.1,2.4,.6,1.4,tint(g,-8),metal);a.b(0,1.5,.1,.9,.8,.9,steel,metal);a.b(0,.7,.1,1.2,.14,1.2,0x5b6365,metal);a.b(-1,1.4,-.59,.3,.4,.1,ink,metal);a.b(-1,1.6,-.65,.1,.08,.04,0xd8322c,lamp)})()}
-   const L=d-14,z0=10.5,x=w*.12;recipe('conveyor',false,()=>{for(let i=0;i<Math.round(L/2);i++)both(s=>F.b(x+s*.45,0,z0+(i+.5)*2,.08,.8,.08,0x5d6b70,metal|post));for(let i=0;i<Math.round(L/2);i++){F.b(x,.8,z0+(i+.5)*2,1.05,.1,2,ink,metal);both(s=>F.b(x+s*.54,.82,z0+(i+.5)*2,.06,.16,2,0x3f6b88,metal))}})();for(let i=0;i<Math.round(L/1.6);i++)crate(F.sub(x,.91,z0+.8+i*1.6),.55+.06*(i%3),.4+.08*(i%4),[0xb98d58,0xc9a874][i%2])
+   const k=Math.max(2,Math.floor((d-12)/5));for(let i=0;i<k;i++){const z=11+i*(d-13)/k,g=[0x4d7a63,0x3f6b88,0x8a8f8c][i%3];const a=F.sub(-w*.22,0,z,i%2?1:3);recipe('press',true,()=>{a.b(0,0,0,2.4,.7,1.7,g,metal);both(s=>a.b(s*.95,.7,.1,.45,1.6,1.3,tint(g,6),metal));a.b(0,2.3,.1,2.4,.6,1.4,tint(g,-8),metal);a.b(0,1.5,.1,.9,.8,.9,steel,metal);a.b(0,.7,.1,1.2,.14,1.2,0x5b6365,metal);a.b(-1,1.4,-.59,.3,.4,.1,ink,metal);a.b(-1,1.6,-.65,.1,.08,.04,0xd8322c,lamp)})(a)}
+   const L=d-14,z0=10.5,x=w*.12;recipe('conveyor',false,()=>{for(let i=0;i<Math.round(L/2);i++)both(s=>F.b(x+s*.45,0,z0+(i+.5)*2,.08,.8,.08,0x5d6b70,metal|post));for(let i=0;i<Math.round(L/2);i++){F.b(x,.8,z0+(i+.5)*2,1.05,.1,2,ink,metal);both(s=>F.b(x+s*.54,.82,z0+(i+.5)*2,.06,.16,2,0x3f6b88,metal))}})();for(let i=0;i<Math.round(L/1.6);i++)crate(F.sub(x,.91,z0+.8+i*1.6),.55+.06*(i%3),.4+.08*(i%4),[0xb98d58,0xc9a874][i%2]);for(let i=0;i<Math.round(L/3.2);i++)F.who('cook',x+(i%2?1:-1)*1.05,0,z0+1+i*3.2,i%2?3:1,{as:'worker',p:.7})
    for(let i=0;i<4;i++)pallet(F.sub(w/2-1.5,0,11+i*3),seed+i);forklift(F.sub(w*.32,0,8,1));const y=H-1.6;recipe('overhead crane',false,()=>{both(s=>F.b(s*(w/2-.72),y,d/2,.24,.35,d-1.4,0xe0a526,metal));F.b(0,y+.35,d*.62,w-1.2,.55,.5,0xe0a526,metal);F.b(w*.1,y-.1,d*.62,.9,.45,.8,0xb98516,metal);F.b(w*.1,y-1.6,d*.62,.05,1.5,.05,iron,metal);F.b(w*.1,y-1.9,d*.62,.3,.34,.2,0xb98516,metal)})()
   }
  })()
@@ -98,7 +100,7 @@ function warehouse(f,{w,floors,seed,C,interior,title},report){
    for(const x of spread(w,Math.max(3,Math.round(w/5.5))))for(const z of [d*.33,d*.67]){if(Math.abs(x-st.x)<1.4&&z<10)continue;F.b(x,0,z,.24,H-.35,.24,0x35463f,metal|post);F.b(x,H-.38,z,.5,.2,.5,0x35463f,metal)}
    for(const z of [d*.33,d*.67])F.b(-.2,H-.2,z,w-2*T-.6,.2,.26,0x5b4128,wood)
    for(let i=0;i<Math.round(w*1.3);i++){const r=roll(seed+level*13,i,1000),x=-w/2+1.2+(r%97)/97*(w-5),z=7+(r%31)/31*(d-8.6);if(i%3===0)barrel(F.sub(-w/2+1+i*.33,0,d-T-.5-(i%2)*.6));else if(i%3===1)crate(F.sub(-w/2+1.4+(i*1.45)%(w-6),0,10.6+(i%2)*1.6),1.05,.85+.1*(r%3),[0xa8743c,0x9c7440,0xb58d5c][r%3]);else if(z>12.6&&z<15.6)pallet(F.sub(-w/2+1.6+(i*1.9)%(w-5),0,14.1),r)}
-   flight(F,st.x,st.z,H+.18,level+1<floors,level>0);for(const x of spread(w-4,3))for(const z of [4.2,11.6])strip(F,x-1,H-.2,z,1.2,.2);if(!level)put(F,'desk',-w/2+1.5,2.6,3,{});for(let i=0;i<3;i++)crate(F.sub(-w*.12+i*1.3,0,4.6+(i%2)*1.2),1,.8+.15*i,0xa8743c)
+   flight(F,st.x,st.z,H+.18,level+1<floors,level>0);for(const x of spread(w-4,3))for(const z of [4.2,11.6])strip(F,x-1,H-.2,z,1.2,.2);if(!level)put(F,'desk',-w/2+1.5,2.6,3,{});for(let i=0;i<3;i++)crate(F.sub(-w*.12+i*1.3,0,4.6+(i%2)*1.2),1,.8+.15*i,0xa8743c);F.who('clip',-w*.3,0,8,0,{as:'docker',p:.8});F.who('toil',-w*.1,0,9.3,0,{as:'docker',p:.8});F.who(level%2?'chat':'sweep',w*.12,0,7.4,3,{as:'docker',p:.6});if(level%2)F.who('chat',w*.12-.85,0,7.4,1,{as:'docker',p:.6})
   })()
   y+=H+.18
  }

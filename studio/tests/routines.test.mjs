@@ -36,6 +36,8 @@ test('glass tower seats face desks and both guards stand outside the lanes',()=>
  assert.ok(guards.every(a=>Math.abs(a.x)>3.4&&a.dz>0))
  const desks=jobs.filter(a=>a.pose==='type'&&a.wear==='smart')
  assert.ok(new Set(desks.map(a=>a.y)).size>=6)
- for(const a of desks)assert.ok(rows.some(b=>Math.abs(b.p[0]-a.x-.75*a.dx)<.02&&Math.abs(b.p[2]-a.z-.75*a.dz)<.02&&Math.abs(b.p[1]-a.y-.225)<.02))
+ // Each kind of office has its own desk: its top is within reach in front, a little above the seat.
+ const top=(a,b)=>{const x=a.x+.6*a.dx-b.p[0],z=a.z+.6*a.dz-b.p[2],h=b.p[1]+b.s[1]/2-a.y;return Math.abs(x)<b.s[0]/2+.1&&Math.abs(z)<b.s[2]/2+.1&&b.s[1]<.12&&h>.12&&h<.62}
+ for(const a of desks)assert.ok(rows.some(b=>top(a,b)),`no desk in front of ${a.x.toFixed(2)} ${a.y.toFixed(2)} ${a.z.toFixed(2)}`)
  assert.ok(jobs.some(a=>a.pose==='wait'&&a.wear==='smart'&&a.y>3))
 })

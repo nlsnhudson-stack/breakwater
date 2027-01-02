@@ -43,8 +43,8 @@ function grand(f,{w,seed,C,interior,title}){
  recipe('interior',false,()=>{
   floorTiles(F,-w/2+.8,w/2-.8,.8,d-.8,0xd9d3c4,0x8f9a98,1.8)
   // Ticket office on one side, shops on the other, and a line of gates.
-  const L=F.sub(-w/2+5,.013,d/2);L.b(0,0,0,.5,1.1,16,0x8a5f3a,wood);L.b(0,1.1,0,.7,.06,16,0xe4dfd2,wood);L.b(0,3,0,.6,1.1,16.4,navy,metal);{const g=L.sub(.31,0,0,1);sign(g,'Tickets',0,3.25,.6,chalk,8,-.02)}for(let i=0;i<5;i++){L.b(0,1.16,(i-2)*3.2,.05,1.84,3,0x9fc6cc,pane);L.b(-.9,0,(i-2)*3.2,.5,.9,.5,ink,wood);L.b(-.2,1.16,(i-2)*3.2+.6,.35,.35,.5,ink,wood)}
-  ;['WHSmith','Pret','Costa','Upper Crust'].forEach((b,i)=>{const G=F.sub(w/2-5,.013,(i+.5)*6.6+2,3),c=brandOf(b)?.band??navy;G.b(0,0,-2.4,6.2,1.05,.6,tint(c,0),wood);G.b(0,1.05,-2.4,6.3,.05,.8,0xe4dfd2,wood);G.b(0,3,-2.5,6.4,.8,.2,c,metal);sign(G,b,0,3.18,.44,chalk,5.4,-2.62);both(s=>G.b(s*3.2,0,0,.12,3.8,5,0xd9d2c2,wood));G.b(0,0,2.4,6,2.4,.4,0x8a5f3a,wood);for(let k=0;k<9;k++)G.b((k-4)*.62,1.1+(k%3)*.42,2.16,.5,.32,.14,accent(seed+i*9+k),wood);G.b(0,1.1,-2.4,.9,.4,.4,0x9fc6cc,pane)})
+  const L=F.sub(-w/2+5,.013,d/2);L.b(0,0,0,.5,1.1,16,0x8a5f3a,wood);L.b(0,1.1,0,.7,.06,16,0xe4dfd2,wood);L.b(0,3,0,.6,1.1,16.4,navy,metal);{const g=L.sub(.31,0,0,1);sign(g,'Tickets',0,3.25,.6,chalk,8,-.02)}for(let i=0;i<5;i++){L.b(0,1.16,(i-2)*3.2,.05,1.84,3,0x9fc6cc,pane);L.b(-.9,0,(i-2)*3.2,.5,.9,.5,ink,wood);L.b(-.2,1.16,(i-2)*3.2+.6,.35,.35,.5,ink,wood);L.who('type',-.86,.94,(i-2)*3.2,1,{as:'railway',p:.9});for(let k=0;k<3;k++)L.who('wait',.95+k*.9,0,(i-2)*3.2+.08*k,3,{p:.65-.2*k})}
+  ;['WHSmith','Pret','Costa','Upper Crust'].forEach((b,i)=>{const G=F.sub(w/2-5,.013,(i+.5)*6.6+2,3),c=brandOf(b)?.band??navy;G.b(0,0,-2.4,6.2,1.05,.6,tint(c,0),wood);G.b(0,1.05,-2.4,6.3,.05,.8,0xe4dfd2,wood);G.b(0,3,-2.5,6.4,.8,.2,c,metal);sign(G,b,0,3.18,.44,chalk,5.4,-2.62);both(s=>G.b(s*3.2,0,0,.12,3.8,5,0xd9d2c2,wood));G.b(0,0,2.4,6,2.4,.4,0x8a5f3a,wood);for(let k=0;k<9;k++)G.b((k-4)*.62,1.1+(k%3)*.42,2.16,.5,.32,.14,accent(seed+i*9+k),wood);G.b(0,1.1,-2.4,.9,.4,.4,0x9fc6cc,pane);G.who('serve',.9,0,-1.5,2,{as:'barista',p:.95});for(let k=0;k<2;k++)G.who('wait',.9,0,-3.5-k*.9,0,{p:.7-.25*k})});for(const s of [-1,1])F.who('guard',s*7,0,d-6.6,2,{as:'railway',p:.9});for(let i=0;i<4;i++)F.who('look',(i-1.5)*1.6,0,d-10-.5*(i%2),0,{p:.45})
   for(let i=0;i<9;i++){const x=(i-4)*1.35;F.b(x,.013,d-6,.32,1.05,1.7,0x9aa3a8,metal);F.b(x+.45,.5,d-6,.5,.5,.05,[0xd0252b,0x9fc6cc][i%4?1:0],pane);F.b(x,1.06,d-6.5,.2,.05,.3,i%3?0x3fa05a:red,lit)}
   for(const [x,z] of [[-8,9],[8,9],[-8,16],[8,16]])for(const t of [0,2])seats(F.sub(x,.013,z+(t?.45:-.45),t),5,0x2f5a6b)
   board(F.sub(0,3.4,d-6),9);both(s=>F.b(s*4.2,0,d-6,.16,3.5,.16,C.frame,metal));for(let i=0;i<3;i++)machine(F.sub(-w/2+12+i*1.3,.013,1.6,2),seed+i)
@@ -71,7 +71,7 @@ function country(f,{w,seed,C,interior,title}){
  // The canopy, with its wooden fringe, on both sides.
  for(const z of [-1.7,d+1.7]){F.b(0,3.35,z,w-.6,.12,3.4,0x6f7a80,metal);const e=z<0?z-1.7:z+1.7;F.b(0,3.1,e,w-.6,.36,.08,C.frame,wood);repeat(w-.6,.3,x=>F.b(x,2.9,e,.16,.2,.05,chalk,wood));for(let i=0;i<=n;i+=2)F.b(Math.max(-w/2+.6,Math.min(w/2-.6,i*q-w/2)),0,e+(z<0?.25:-.25),.14,3.4,.14,C.frame,metal|post)}
  sign(F,name,0,3.55,.55,chalk,w-3,-.06);if(interior==='Empty')return
- recipe('interior',false,()=>{floorTiles(F,-w/2+.5,w/2-.5,.5,d-.5,0x8a5f3a,0x7d5433,1.1);both(s=>F.b(s*w*.18,.013,d/2,.16,3.6,d-.9,0xd9d2c2,wood));F.b(-w*.33,.013,d*.45,w*.22,1.1,.6,0x6b4a2c,wood);F.b(-w*.33,1.11,d*.45,w*.24,.06,.75,0xe4dfd2,wood);seats(F.sub(w*.33,.013,d-1.6,0),4,0x7a3a3a);seats(F.sub(w*.33,.013,1.6,2),4,0x7a3a3a);machine(F.sub(1.5,.013,d*.5,1),seed);for(const x of [-w*.33,0,w*.33])strip(F,x,H-.1,d/2,1.2,.3)})()
+ recipe('interior',false,()=>{floorTiles(F,-w/2+.5,w/2-.5,.5,d-.5,0x8a5f3a,0x7d5433,1.1);both(s=>F.b(s*w*.18,.013,d/2,.16,3.6,d-.9,0xd9d2c2,wood));F.b(-w*.33,.013,d*.45,w*.22,1.1,.6,0x6b4a2c,wood);F.b(-w*.33,1.11,d*.45,w*.24,.06,.75,0xe4dfd2,wood);F.who('serve',-w*.33,0,d*.45+.8,2,{as:'railway',p:.95});F.who('wait',-w*.33,0,d*.45-.85,0,{p:.6});seats(F.sub(w*.33,.013,d-1.6,0),4,0x7a3a3a);seats(F.sub(w*.33,.013,1.6,2),4,0x7a3a3a);machine(F.sub(1.5,.013,d*.5,1),seed);for(const x of [-w*.33,0,w*.33])strip(F,x,H-.1,d/2,1.2,.3)})()
 }
 // A bus station: one glazed hall. People walk in at the front and out to a
 // lettered door for each bay along the back, under a wide flat roof.
@@ -94,7 +94,7 @@ function buses(f,{w,seed,C,interior,title}){
  if(interior==='Empty')return
  recipe('interior',false,()=>{floorTiles(F,-w/2+.5,w/2-.5,.5,d-.5,0xd9d3c4,0x9aa6a8,1.4)
   for(let i=0;i<n;i++){const x=(i+.5)*q-w/2;if(i&&i<n-1)for(const t of [0,2])seats(F.sub(x+q/2-(i===n-2?2.2:0),.013,d/2+(t?.45:-.45),t),5,0x2b56c8);strip(F,x,H-.1,d/2,2.4,.3)}
-  const K=F.sub(-w/2+3,.013,d/2,1);K.b(0,0,0,6,1.05,.6,0x8a5f3a,wood);K.b(0,1.05,0,6.2,.05,.8,0xe4dfd2,wood);K.b(0,2.7,0,6.2,.7,.2,C.band,metal);both(s=>K.b(s*3,0,0,.12,3.4,.5,0xd9d2c2,wood));sign(K,'Tickets',0,2.84,.42,chalk,4,-.12)
+  const K=F.sub(-w/2+2.2,.013,d/2,3);both(s=>K.who('serve',s*1.5,0,.78,2,{as:'railway',p:.9}));for(let i=0;i<3;i++)K.who('wait',1.5+.1*i,0,-.9-.9*i,0,{p:.7-.2*i});K.who('wait',-1.5,0,-.9,0,{p:.5});K.b(0,0,0,6,1.05,.6,0x8a5f3a,wood);K.b(0,1.05,0,6.2,.05,.8,0xe4dfd2,wood);K.b(0,2.7,0,6.2,.7,.2,C.band,metal);both(s=>K.b(s*3,0,0,.12,3.4,.5,0xd9d2c2,wood));sign(K,'Tickets',0,2.84,.42,chalk,4,-.12)
   board(F.sub(0,2.7,d/2),7);both(s=>F.b(s*3.4,0,d/2,.14,2.8,.14,C.frame,metal));for(let i=0;i<3;i++)machine(F.sub(w/2-1,.013,d/2+(i-1)*1.3,1),seed+i);for(const s of [-1,1])put(F,'plant',s*(w/2-2),1.6,0,{size:1})})()
 }
 // The garage: brick, with tall doorways front and back so that nothing has to
@@ -114,7 +114,7 @@ function depot(f,{w,seed,C,interior,title}){
  R.b(0,1,-.12,name.length*1.05+2,1.9,.24,C.stone);sign(R,name,0,1.4,1.05,0x23364f,name.length*1.05+1,-.28)
  if(interior==='Empty')return
  recipe('interior',false,()=>{for(let i=0;i<n;i++)for(const z of [6,17,28]){const x=(i+.5)*q-w/2;strip(F,x,H-.5,z,2.2,.3)}for(let i=1;i<n;i++)for(let z=3;z<d-3;z+=3)F.b(i*q-w/2,.013,z,.14,.012,1.8,0xf0d36a,2)
-  both(s=>{for(let i=0;i<3;i++){F.b(s*(w/2-1.1),.013,8+i*8,.7,1,2.6,0x3b5a72,metal);F.b(s*(w/2-1.1),1.013,8+i*8,.8,.06,2.8,0x8a5f3a,wood);F.b(s*(w/2-1),1.073,7.4+i*8,.35,.3,.5,red,metal)}for(let i=0;i<3;i++)F.b(s*(w/2-1.2),.013,11.4+i*8,.62,.9,.62,[0x2b56c8,0xb58a2a,0x3b7a56][i],metal|post)})})()
+  both(s=>{for(let i=0;i<3;i++){F.b(s*(w/2-1.1),.013,8+i*8,.7,1,2.6,0x3b5a72,metal);F.b(s*(w/2-1.1),1.013,8+i*8,.8,.06,2.8,0x8a5f3a,wood);F.b(s*(w/2-1),1.073,7.4+i*8,.35,.3,.5,red,metal);F.who('cook',s*(w/2-1.95),0,8+i*8,s>0?1:3,{as:'worker',p:.55})}for(let i=0;i<3;i++)F.b(s*(w/2-1.2),.013,11.4+i*8,.62,.9,.62,[0x2b56c8,0xb58a2a,0x3b7a56][i],metal|post)})})()
 }
 export const railways={
  'Bus station':{width:[27,63],w:54,depth:11,floors:1,scheme:1,title:'Bus Station',note:'one glazed hall with a lettered door to each bay',draw:buses,C:{wall:0xb08a63,frame:0x2b343a,stone:0xe4dcc6,roof:0x7d888d,band:0x1b3f8f}},
