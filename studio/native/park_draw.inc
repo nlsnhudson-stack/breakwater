@@ -33,6 +33,7 @@ static void rider(const Ride& r,int k,int i,const Frame& f,float t){
 }
 static void draw(){
  shown=pieces_=0;if(!mapMode||!there)return;const float away_=len(V{camera.eye.x-parkMid.x,0,camera.eye.z-parkMid.z})-parkReach;if(away_>2600)return;const float t=replay?1:clamp(Phys::blend,0,1);tubes();
+ for(int i=0;i<gates;i++){auto& g=gate_[i];const V to=g.f.p+V{0,1.4f,0}-camera.eye;const float d=dot(to,to);if(g.gone||d>420*420||!inView(to,4,d))continue;for(int s=0;s<2;s++){ShapeRow q[12];int n;leafShapes(s,q,n);const Frame f=leafOf(g,s);const Pose a=posed(f.x,f.y,f.z);for(int k=0;k<n;k++)put(f.at(q[k].a),q[k].b,q[k].c,q[k].mat,a);}}
  for(int i=0;i<rides;i++){auto& r=ride[i];parts(r,t);if(!awake_&&on[0]<0&&on[1]<0)continue;
   for(int k=0;k<r.d->cars;k++){const auto& c=car[r.car0+k];if(c.age<0)continue;const Frame f=between(c.was,c.now,t);const V to=f.p-camera.eye;const float d=dot(to,to);if(d>170*170||!inView(to,r.d->type==Ship?10.f:3.f,d))continue;for(int j=0;j<r.d->seats;j++){const auto& s=seatOf(r,k,j);if(s.how==3){const int w=int(s.who)-1;if(len(f.at(place_(r,j).p)+f.y*.75f-camera.eye)<.6f)continue;(void)w;}rider(r,k,j,f,t);}}}
 }

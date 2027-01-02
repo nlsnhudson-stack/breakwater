@@ -36,6 +36,8 @@ static V standBy(const Ride& r,int k,int i){
   case Tower:{const bool x=ab(s.x)>ab(s.z);return x?V{s.x+(s.x>0?.75f:-.75f),0,s.z}:V{s.x,0,s.z+(s.z>0?.75f:-.75f)};}}
  const float l=mx(.1f,len(V{s.x,0,s.z}));return V{s.x,0,s.z}*((l+.62f)/l);
 }
+static int most_(const Ride& r){return int(mn(80.f,r.long_/r.d->pace*.72f));} // how many its lanes hold in comfort
+static float laneEnd(const Ride& r){return local(r,pointOf(r,r.d->queue-1)).z-3.5f;}
 static float soulSpeed(const C::Soul& s){return .95f+.35f*rnd(s.seed+4);}
 // A few steps towards a place, feet on whatever is there. True when they have come to it.
 static bool stepTo(C::Soul& s,V to,float speed,float near=.12f){
@@ -45,6 +47,8 @@ static bool stepTo(C::Soul& s,V to,float speed,float near=.12f){
 static bool deckTo(C::Soul& s,const Ride& r,V goal,float speed){
  if(ringed(r)){const V p=local(r,s.p);const float R=ringAt(r),l=len(V{p.x,0,p.z}),a=atan2f(p.x,p.z),b=atan2f(goal.x,goal.z);float d=b-a;d-=6.2831853f*fl((d+3.14159265f)/6.2831853f);
   if(ab(d)>.22f&&l<R+2.2f){const float c=a+(d>0?1:-1)*mn(ab(d),l<R-.35f?0.f:.34f);stepTo(s,r.base.at({sinf(c)*R,0,cosf(c)*R}),speed,.01f);return false;}}
+ // A wheel stands on legs with feet beside the platform: along the front, then in between them.
+ if(r.d->type==Wheel){const V p=local(r,s.p);const float front=r.d->zf-.5f;if(goal.z<front-.6f){if(ab(p.x)>1){stepTo(s,r.base.at({p.x>0?.8f:-.8f,0,front}),speed);return false;}}else if(ab(p.x)<1.4f&&p.z<front-.25f){stepTo(s,r.base.at({p.x,0,front}),speed);return false;}}
  return stepTo(s,r.base.at(goal),speed);
 }
 static bool gateNear(const Ride& r){const int t=r.d->type;return t==Wheel||t==Comet;}
@@ -89,9 +93,10 @@ static void letOn(Ride& r,C::Soul& s){
  const int id=freeSeat(r,s.seed+simTick);if(id<0)return;seat[id]={};seat[id].how=2;seat[id].who=s.seed;seat[id].since=simTick;s.patient=U(id);s.turnNo=Gate;s.state=C::Board;s.pose=C::Stand;C::carry(s);s.since=simTick;
 }
 static void getOff(Ride& r,int k,int i){auto& q=seatOf(r,k,i);if(q.how!=1)return;q.how=4;q.since=simTick;const V to=standBy(r,k,i);V p=r.base.at(to);p.y=C::under({p.x,r.base.p.y+r.d->high+.2f,p.z},1.2f);if(p.y<-900)p.y=r.base.p.y+r.d->high;q.from=p;V f=p-seatAt(r,k,i,car[r.car0+k].now);f.y=0;q.face=len(f)>.05f?norm(f):r.base.z;}
+static bool coming(U who){for(int i=0;i<C::count;i++){auto& s=C::souls[i];if(s.seed==who&&s.part==77&&(s.turnNo==Gate||s.turnNo==Aboard_))return s.state==C::Board;}return false;}
 static void seatsStep(Ride& r){
  for(int k=0;k<r.d->cars;k++){if(car[r.car0+k].off)continue;for(int i=0;i<r.d->seats;i++){auto& q=seatOf(r,k,i);
-  if(q.how==2&&simTick-q.since>60*22)q.how=0;if(q.how==1||q.how==3)q.blend=mn(1.f,q.blend+1/54.f);
+  if(q.how==2&&(simTick-q.since>60*22||(simTick-q.since>40&&(simTick+U(k*7+i))%40==0&&!coming(q.who))))q.how=0;if(q.how==1||q.how==3)q.blend=mn(1.f,q.blend+1/54.f);
   if(q.how==4){q.blend-=1/50.f;if(q.blend<=0){q.how=0;++alighted;auto* s=C::count<C::most-12?C::born(q.from,q.face,Phys::mix(q.who+simTick)&0x1fffffffu|0x20000000u,C::spared(q.look)?F::Child:F::Civilian):nullptr;if(s){s->seed=q.who;s->look=q.look;s->part=77;s->held=int(&r-ride);s->turnNo=Off;s->state=C::Board;s->since=simTick;s->pace=.2f;s->speed=soulSpeed(*s);}}}}}
 }
 // Loading and unloading, the same for every ride: who is at the platform gets out, one after
@@ -116,9 +121,9 @@ static void go(C::Soul& s,V to,int kind){s.goal=to;s.tripKey=U(kind);s.turnNo=Ro
  const int a=int(s.patient),b=s.place_;if(a!=b){const int n=hop[a][b];const V q=nodeAt(n)-nodeAt(a),d=s.p-nodeAt(a);if(dot(d,q)>0)s.patient=U(n);}}
 constexpr int roaming=130;static int afoot;
 static void choose(C::Soul& s){
- const U h=Phys::mix(s.seed*31u+simTick);s.speed=soulSpeed(s);if((s.tripSpeed>6&&rnd(h+9)<.35f)||(afoot>roaming+90&&s.tripSpeed>1&&rnd(h+9)<.4f)){const V gate=nodeAt(nearest(parkMid+V{(rnd(h+5)-.5f)*260,0,130}));go(s,gate,2);return;}s.tripSpeed+=1;
+ const U h=Phys::mix(s.seed*31u+simTick);s.speed=soulSpeed(s);if((s.tripSpeed>6&&rnd(h+9)<.35f)||(afoot>roaming+90&&s.tripSpeed>1&&rnd(h+9)<.4f)){const V gate=nodeAt(nearest(parkMid+V{(rnd(h+5)-.5f)*260,0,1500}));go(s,gate,2);return;}s.tripSpeed+=1;
  if(rnd(h)<(afoot>roaming?.84f:.66f)){ // a ride that is running, and not too long a wait
-  int k=-1;float best=-1;for(int i=0;i<rides;i++){auto& r=ride[i];if(r.closed||r.fallen)continue;const float room=20-lineOf[i];if(room<=0)continue;const float w=(.3f+rnd(h+U(i)*7u))*(.2f+room/14)*(r.d->type==Comet?1.3f:1)*(60/(60+len(r.base.p-s.p)));if(w>best){best=w;k=i;}}
+  int k=-1;float best=-1;for(int i=0;i<rides;i++){auto& r=ride[i];if(r.closed||r.fallen)continue;const float room=most_(ride[i])-lineOf[i];if(room<=0)continue;const float w=(.3f+rnd(h+U(i)*7u))*(.2f+mn(2.5f,room/14))*(r.d->type==Comet?1.3f:1)*(60/(60+len(r.base.p-s.p)));if(w>best){best=w;k=i;}}
   if(k>=0){s.held=k;const auto& d=*ride[k].d;go(s,pointOf(ride[k],d.queue-1)+V{(rnd(h+3)-.5f)*1.2f,0,.8f+1.2f*rnd(h+4)},1);return;}}
  for(int t=0;t<12;t++){const U j=Phys::mix(h+U(t)*17u)%some(sizes[10]);if(spotTaken[j]>U(simTick))continue;spotTaken[j]=simTick+60*70;const auto& q=spotRows[j];go(s,{q.x,streetOrigin.y,q.z},0);s.airTime=float(j);return;}
  go(s,nodeAt(int(h%some(sizes[8]))),3);
@@ -140,14 +145,14 @@ static void person(C::Soul& s){
   case Aboard_:{auto& r=ride[s.held];const int id=int(s.patient);auto& q=seat[id];int k,i;seated(r,id,k,i);if(q.how!=2||q.who!=s.seed||car[r.car0+k].off){if(q.how==2&&q.who==s.seed)q.how=0;s.turnNo=Off;return;}
    if(deckTo(s,r,standBy(r,k,i),1.35f)){q.how=1;q.blend=0;q.from=s.p;q.face=s.f;q.look=s.look;q.since=simTick;++boarded;s.part=99;s.state=C::Leave;}return;}
   case Off:{auto& r=ride[s.held];const V off=local(r,pointOf(r,r.d->queue+1));if(deckTo(s,r,off,1.3f)||simTick-s.since>60*25){s.turnNo=Out;s.since=simTick;}return;}
-  case Out:{auto& r=ride[s.held];const V p=local(r,s.p);V to=pointOf(r,r.d->queue+2);if(p.z<r.d->zf+5&&p.x<2.4f&&p.x>-7){ // still in the lanes: back out the way they came in
+  case Out:{auto& r=ride[s.held];const V p=local(r,s.p);V to=pointOf(r,r.d->queue+2);if(p.z<laneEnd(r)&&p.x<2.4f&&p.x>-7){ // still in the lanes: back out the way they came in
     V way;s.water=mn(r.long_,s.water+s.pace/60+.004f);to=along(r,s.water,way);if(s.water>=r.long_-.1f)to=pointOf(r,r.d->queue+2);}
-   if(stepTo(s,to,s.speed,.5f)&&(s.water>=r.long_-.2f||p.x>2.4f||p.z>r.d->zf+5))choose(s);else if(simTick-s.since>60*60)choose(s);return;}
+   if(stepTo(s,to,s.speed,.5f)&&(s.water>=r.long_-.2f||p.x>2.4f||p.z>laneEnd(r)))choose(s);else if(simTick-s.since>60*60)choose(s);return;}
   default:{
    if(s.state==C::AtPost){if(U(simTick)<s.tripUntil)return;choose(s);return;}
    const bool last=int(s.patient)==s.place_;V to=s.goal;if(!last){to=nodeAt(int(s.patient));to.x+=(rnd(s.seed+s.patient*3u)-.5f)*3.2f;to.z+=(rnd(s.seed+s.patient*5u)-.5f)*3.2f;}
    V d=to-s.p;d.y=0;const float l=len(d);if(!last&&l<1.6f){s.patient=hop[s.patient][s.place_];return;}
-   if(last&&l<(s.tripKey==1?1.5f:s.tripKey==2?2.5f:s.tripKey==3?1.3f:.55f)){if(s.tripKey==1){auto& r=ride[s.held];if(!r.closed&&lineOf[s.held]<24){s.turnNo=Queue_;s.place_=short(lineOf[s.held]++);s.water=r.long_+.3f;s.state=C::Board;++joined;return;}choose(s);return;}
+   if(last&&l<(s.tripKey==1?1.5f:s.tripKey==2?2.5f:s.tripKey==3?1.3f:.55f)){if(s.tripKey==1){auto& r=ride[s.held];if(!r.closed&&lineOf[s.held]<most_(r)+4){s.turnNo=Queue_;s.place_=short(lineOf[s.held]++);s.water=r.long_+.3f;s.state=C::Board;++joined;return;}choose(s);return;}
     if(s.tripKey==2){s.part=0;s.turnNo=0;s.held=0;s.patient=0;s.place_=0;s.tripKey=0;s.tripSpeed=0;s.threat=s.p-V{0,0,40};C::toStreet(s);return;} // home along Hudson Way
     if(s.tripKey==0){const auto& q=spotRows[U(s.airTime)%some(sizes[10])];s.airTime=0;static const B how[]={C::Look,C::Chat,C::Film,C::Wait};rest(s,how[q.k&3],simTick+60*(7+U(24*rnd(s.seed+simTick))));s.f=s.go=V{cosf(q.a),0,sinf(q.a)};if(q.k==3)s.look.kit|=F::bit(F::Snack);return;}choose(s);return;}
    if(l>60)s.patient=U(nearest(s.p));V way=d/mx(.01f,l);if(!s.far&&(simTick+s.seed)%5==0){V push{};C::around(s.p,.85f,[&](C::Soul& o){if(&o==&s||o.part==99||ab(o.p.y-s.p.y)>1)return;V q=s.p-o.p;q.y=0;const float m=len(q);if(m<.75f&&m>.02f)push+=(q/m+V{-way.z,0,way.x}*.5f)*((.75f-m)*.05f);});if(C::flat2(push)>0&&C::body(s.p+push+C::level(push)*.1f))s.p+=push;}
@@ -155,18 +160,18 @@ static void person(C::Soul& s){
 }
 static C::Soul* visitor(V p,U h){auto* s=C::born(p,C::level(V{rnd(h)-.5f,0,rnd(h+1)-.5f}),(h&0x1fffffffu)|0x20000000u,h%6==0?F::Child:F::Civilian);if(!s)return nullptr;s->part=77;s->held=0;s->speed=soulSpeed(*s);s->tripSpeed=float(h%5);return s;}
 static void visitors(){
- static int mine[C::most];int n=0;memset(lineOf,0,sizeof lineOf);static B held[mostRides][64];memset(held,0,sizeof held);
- for(int i=0;i<C::count;i++){auto& s=C::souls[i];if(s.part!=77)continue;if(n<C::most)mine[n++]=i;if(s.turnNo==Queue_&&(s.state==C::Board||s.state==C::AtPost)&&s.held<rides)held[s.held][s.place_&63]=1;}
- static B rank[mostRides][64];for(int r=0;r<rides;r++){int k=0;for(int j=0;j<64;j++){rank[r][j]=B(k);k+=held[r][j];}lineOf[r]=k;}
+ static int mine[C::most];int n=0;memset(lineOf,0,sizeof lineOf);static B held[mostRides][128];memset(held,0,sizeof held);
+ for(int i=0;i<C::count;i++){auto& s=C::souls[i];if(s.part!=77)continue;if(n<C::most)mine[n++]=i;if(s.turnNo==Queue_&&(s.state==C::Board||s.state==C::AtPost)&&s.held<rides)held[s.held][s.place_&127]=1;}
+ static B rank[mostRides][128];for(int r=0;r<rides;r++){int k=0;for(int j=0;j<128;j++){rank[r][j]=B(k);k+=held[r][j];}lineOf[r]=k;}
  C::looks=160;C::hashed=false;int walking=0;const U tick=U(simTick);
- for(int j=0;j<n;j++){auto& s=C::souls[mine[j]];walking+=s.turnNo!=Queue_;if(s.turnNo==Queue_&&(s.state==C::Board||s.state==C::AtPost))s.place_=short(rank[s.held][s.place_&63]);
+ for(int j=0;j<n;j++){auto& s=C::souls[mine[j]];walking+=s.turnNo!=Queue_;if(s.turnNo==Queue_&&(s.state==C::Board||s.state==C::AtPost))s.place_=short(rank[s.held][s.place_&127]);
   // Frightened ones come back to it once they have calmed down.
   if(s.state==C::Board||(s.state==C::AtPost&&s.post<0)){if(s.unit||s.alert)continue;person(s);}
   else if((s.state==C::Stroll||s.state==C::Gaze||s.state==C::Going||s.state==C::Leave)&&!s.hurt&&!s.bleed&&!s.watch&&!s.saved&&!s.unit&&(tick+s.seed)%90==0&&near_(s.p,10)&&!s.alert&&s.dread<.15f){s.post=-1;choose(s);}}
  afoot=walking;if(tick%8||!close_())return;
  // New ones: where nobody is looking, or all at once when the player has just come.
  const bool start=tick<C::fresh;int budget=start?400:3;auto far_=[&](V p){return start||C::away(p)>95||(!C::seen(p)&&C::away(p)>30);};
- for(int i=0;i<rides&&budget>0;i++){auto& r=ride[i];const int want=9+int(11*rnd(U(i)*77u+3));if(r.closed||C::away(r.base.p)>140)continue;
+ for(int i=0;i<rides&&budget>0;i++){auto& r=ride[i];const int want=int(most_(r)*(.5f+.4f*rnd(U(i)*77u+3)));if(r.closed||C::away(r.base.p)>140)continue;
   while(lineOf[i]<want&&budget>0&&C::count<C::most-60){const float d=lineOf[i]*r.d->pace;V way;V p=along(r,d,way);if(!far_(p))break;p.y=C::under(p+V{0,.3f,0},1.5f);if(p.y<-900)break;--budget;auto* s=visitor(p,Phys::mix(U(i)*131u+U(lineOf[i])*7u+tick));if(!s)return;s->held=i;s->turnNo=Queue_;s->place_=short(lineOf[i]++);s->water=d;s->f=way;rest(*s,(s->seed>>4)&1?C::Wait:C::Look,0);}}
  for(int t=0;t<budget*2&&walking<roaming&&C::count<C::most-60;t++){const U h=Phys::mix(tick*613u+U(t)*31u+U(walking));V p;const bool stand=start&&t%2;int j=-1;if(stand){j=int(h%some(sizes[10]));if(spotTaken[j]>tick)continue;p={spotRows[j].x,streetOrigin.y,spotRows[j].z};}else{const auto& l=linkRows[h%some(sizes[9])];p=nodeAt(l.a)+(nodeAt(l.b)-nodeAt(l.a))*rnd(h+1)+V{(rnd(h+2)-.5f)*3,0,(rnd(h+3)-.5f)*3};}
   if(C::away(p)>150||!far_(p))continue;p.y=C::under(p+V{0,.3f,0},1.5f);if(p.y<-900||!C::body(p))continue;auto* s=visitor(p,h);if(!s)return;++walking;if(stand){spotTaken[j]=tick+60*70;static const B how[]={C::Look,C::Chat,C::Film,C::Wait};rest(*s,how[spotRows[j].k&3],tick+60*(3+U(24*rnd(h))));s->turnNo=Roam;s->f=s->go=V{cosf(spotRows[j].a),0,sinf(spotRows[j].a)};}else choose(*s);}
@@ -190,7 +195,7 @@ static bool takeSeat(int who,int i){ // user is whoever it is for, or is not tou
  auto& q=seat[id];q={};q.how=3;q.who=U(who+1);q.since=simTick;q.from=u.eye;q.blend=0;q.look=CarPeople::playerLook(who);on[who]=i;seatOn[who]=id;wait_[who]=-1;lookYaw[who]=0;lookPitch[who]=.02f;++rode;const User keep=user;if(who)user=guest;lookAs(who);if(who)guest=user;if(who)user=keep;
  notice(r.d->type==Dodgems?"Stick  Drive     Triangle / V  Get off":"Hold tight     Triangle / V  Get off");return true;
 }
-static int atRide(const User& u,bool wide){int best=-1;float near=1e9f;const V foot=u.eye-V{0,1.68f,0};for(int i=0;i<rides;i++){auto& r=ride[i];if(r.fallen)continue;const V p=local(r,foot);const float w=(r.d->type==Comet?15.f:r.d->type==Dodgems?10.f:8.f)+(wide?6:0);if(ab(p.x)>w||p.z<-9||p.z>r.d->zf+(wide?11.f:5.6f)||ab(p.y)>2.6f)continue;const float d=ab(p.x)*.3f+ab(p.z-r.d->zf);if(d<near){near=d;best=i;}}return best;}
+static int atRide(const User& u,bool wide){int best=-1;float near=1e9f;const V foot=u.eye-V{0,1.68f,0};for(int i=0;i<rides;i++){auto& r=ride[i];if(r.fallen)continue;const V p=local(r,foot);const float w=(r.d->type==Comet?15.f:r.d->type==Dodgems?10.f:8.f)+(wide?6:0);if(ab(p.x)>w||p.z<-9||p.z>laneEnd(r)+(wide?6.f:.6f)||ab(p.y)>2.6f)continue;const float d=ab(p.x)*.3f+ab(p.z-r.d->zf);if(d<near){near=d;best=i;}}return best;}
 static void dismount(int who,bool jump){
  auto& r=ride[on[who]];int k,i;seated(r,seatOn[who],k,i);const auto& c=car[r.car0+k];const V v=c.v,eye=user.eye;V p=jump?c.now.p:r.base.at(standBy(r,k,i));const V at=seatAt(r,k,i,c.now);seat[seatOn[who]].how=0;on[who]=-1;user.mode=1;user.v=user.vy=0;walkEase06[who]=0;fallMotion06[who]={};
  if(!jump){static const float off[][2]={{0,0},{.5f,0},{-.5f,0},{0,.6f},{0,-.6f},{1,0},{-1,0},{0,1.2f}};for(auto& o:off){V q=p+V{o[0],0,o[1]};const float y=C::under({q.x,at.y,q.z},2.4f);if(y<-900||overlap({q.x,y+.91f,q.z},{.27f,.86f,.27f}))continue;user.eye={q.x,y+1.692f,q.z};user.grounded=true;lastFallEye06[who]=user.eye;return;}}

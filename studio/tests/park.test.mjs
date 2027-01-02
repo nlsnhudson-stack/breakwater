@@ -1,12 +1,13 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
-import {rideNames,rideOf,pieces,pieceOf,track,inside} from '../rides.mjs'
+import {rideNames,rideOf,pieces,pieceOf,pieceAt,track,inside} from '../rides.mjs'
 import {packPark} from '../parkpack.mjs'
 import {loadMap} from '../store.mjs'
-import {hudsonLand} from '../tools/hudson-land.mjs'
+import {hudsonLand,at,wide,deep,north,gateX} from '../tools/hudson-land.mjs'
+import {areaIndex,uses} from '../areas.mjs'
 
-const map=loadMap('British map'),mine=map.objects.filter(o=>o.by==='hudson')
+const map=loadMap('British map');if(process.env.TRIAL)hudsonLand(map);const mine=map.objects.filter(o=>o.by==='hudson')
 test('Hudson Land is on the British map with its rides, food and staffed stalls',()=>{
  for(const n of ['Coaster station','Ferris wheel','Swing ship','Gallopers','Chair swing','Drop tower','Dodgem hall','Longship','Waltzer','Junior wheel'])assert.equal(mine.filter(o=>o.master===n).length,1,n)
  assert.ok(mine.filter(o=>o.master==='Park kiosk').length>=6);assert.ok(mine.filter(o=>o.master==='Park game stall').length>=6)
@@ -30,4 +31,18 @@ test('the packed park names all ten rides, and a map without one packs to none',
 test('laying the park again changes nothing else',()=>{
  const again=structuredClone(map),others=m=>JSON.stringify(m.objects.filter(o=>o.by!=='hudson'));hudsonLand(again)
  assert.equal(others(again),others(map));assert.equal(again.objects.length,map.objects.length);assert.equal(again.areas.length,map.areas.length)
+})
+test('a tall fence goes all the way round, open only at the gate and the emergency gates',()=>{
+ const ix=areaIndex(map),w=ix.list.find(w=>w.a.by==='hudson'&&w.a.edge==='Park fence'),exits=mine.filter(o=>o.master==='Park exit');assert.ok(w);assert.equal(exits.length,6)
+ w.a.pts.forEach((p,i)=>{const q=w.a.pts[(i+1)%4],l=Math.hypot(q.x-p.x,q.z-p.z);for(let s=1;s<l-1;s+=.5){const x=p.x+(q.x-p.x)*s/l,z=p.z+(q.z-p.z)*s/l,gap=(w.a.gates??[]).some(g=>g.side===i&&Math.abs(g.at-s)<g.wide/2)||!!ix.above(w,x,z)
+  if(gap)assert.ok(exits.some(o=>Math.hypot(o.x-x,o.z-z)<4)||Math.abs(x-at[0]-gateX)<11.3&&Math.abs(z-at[1]-deep)<1,'A hole in the fence at '+[x-at[0],z-at[1]])}})
+})
+test('the walks are paved, and every ride can be reached from the gate',()=>{
+ const ix=areaIndex(map),{nodes,links}=map.park;for(const [a,b] of links)for(let t=.05;t<1;t+=.05){const x=nodes[a][0]+(nodes[b][0]-nodes[a][0])*t,z=nodes[a][1]+(nodes[b][1]-nodes[a][1])*t;assert.ok(uses[ix.at(x,z)?.a.use]?.paved,'Off the path at '+[x-at[0],z-at[1]])}
+ assert.ok(new Set(map.areas.filter(a=>a.by==='hudson'&&uses[a.use].paved).map(a=>a.use)).size>=7)
+})
+test('the coaster is big, goes over four times, and no leg stands where a train goes',()=>{
+ const {pts,length}=track();assert.ok(length>1000&&Math.max(...pts.map(p=>p.p[1]))>45);let over=0;pts.forEach((p,i)=>{if(p.up[1]<0&&pts.at(i-1).up[1]>=0)over++});assert.equal(over,4)
+ for(const p of pts)assert.ok(p.p[2]+at[1]-52+1180>north+4)
+ for(let i=0;i<pieces();i++){const O=pieceAt(i);for(const r of pieceOf({n:i}).rods)if(r.w>=.4&&!r.long){const a=r.a.map((v,k)=>v+O[k]),d=r.b.map((v,k)=>v-r.a[k]),l=d.reduce((s,v)=>s+v*v,0),top=a.map((v,k)=>v+d[k]);for(const q of pts){if(Math.hypot(...top.map((v,k)=>v-q.p[k]))<2.2)continue;const c=q.p.map((v,k)=>v+q.up[k]*.9),t=Math.max(0,Math.min(1,d.reduce((s,v,k)=>s+v*(c[k]-a[k]),0)/l));assert.ok(Math.hypot(...c.map((v,k)=>v-a[k]-d[k]*t))>1.5,'A leg of length '+i+' is in the way')}}}
 })

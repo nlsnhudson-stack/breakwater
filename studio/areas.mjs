@@ -17,6 +17,7 @@ export const uses={
  Allotments:{group:'Town',soil:0x74603f,edge:'Hedge',plan:'#7a6a48'},Gardens:{group:'Town',soil:0x6f8a4e,edge:'None',plan:'#71894f'},
  'Car park':{group:'Town',soil:0x5a5d61,edge:'None',plan:'#565a60',paved:[0x565a5f,2]},Square:{group:'Town',soil:0xb0a998,edge:'None',plan:'#a8a291',paved:[0xb3ac9c,0]},Path:{group:'Town',soil:0x9a958a,edge:'None',plan:'#b4aea0',paved:[0xaaa497,0]},Drive:{group:'Town',soil:0x74706a,edge:'None',plan:'#7d7973',paved:[0x7c7871,2],tones:[[0x7c7871,2],[0x9c6a55,3],[0xa9a395,0],[0x55585c,2]]},
  Gravel:{group:'Town',soil:0xb7a67e,edge:'None',plan:'#c4b48c',paved:[0xc3b189,1]},
+ Boards:{group:'Town',soil:0x8f6f4b,edge:'None',plan:'#94734e',paved:[0x9a7650,6]},'Red earth':{group:'Town',soil:0xa8714c,edge:'None',plan:'#ad754f',paved:[0xb07a52,1]},'Blue paving':{group:'Town',soil:0x66769a,edge:'None',plan:'#66769a',paved:[0x6a7ca6,3]},'Brick paving':{group:'Town',soil:0xa8655a,edge:'None',plan:'#ad6a5e',paved:[0xb36c5e,3]},
  Yard:{group:'Town',soil:0x8d8a82,edge:'None',plan:'#85827a',paved:[0x918e86,0]},
  Runway:{group:'Airport',soil:0x4d5054,edge:'None',plan:'#44474b',paved:[0x474a4e,2]},Taxiway:{group:'Airport',soil:0x5a5d61,edge:'None',plan:'#565a60',paved:[0x595c60,2]},Apron:{group:'Airport',soil:0x9b9a93,edge:'None',plan:'#96958e',paved:[0xa19f97,0]}
 }
@@ -69,6 +70,13 @@ export function layAreas(map,{net,index,strip,G,top,thing,line,pads=[]}){
   // A wide piece leans with the hill, and is halved where the hill is round.
   if(w>1){for(const t of [0,.5,1]){const u=a+(b-a)*t;if(Math.abs((G(u,v-w/2)+G(u,v+w/2))/2-G(u,v))>.009||Math.abs((G(u,v+w/2)-G(u,v-w/2))-(G(a,v+w/2)-G(a,v-w/2)))>.03&&b-a<1.5){lay(f,v-w/4,a,b,w/2+.004,thick,lift,color,mat,most);lay(f,v+w/4,a,b,w/2+.004,thick,lift+.0008,color,mat,most);return}}}
   let n=Math.max(1,Math.ceil((b-a)/most));const Y=u=>{const p=f.at(u,v);return height(p.x,p.z)};for(let k=0;k<4&&(b-a)/n>1.4;k++){let bad=false;for(let i=0;i<n&&!bad;i++){const p=a+(b-a)*i/n,q=a+(b-a)*(i+1)/n,s=Y(p),e=Y(q);for(const t of [.25,.5,.75])if(Math.abs(Y(p+(q-p)*t)-s-(e-s)*t)>.009)bad=true}if(!bad)break;n*=2}for(let i=0;i<n;i++){const p=f.at(a+(b-a)*i/n,v),q=f.at(a+(b-a)*(i+1)/n,v);const u=a+(b-a)*(i+.5)/n,s=w>.3?(G(u,v+w/2)-G(u,v-w/2))/w:0;strip(p.x,height(p.x,p.z)+lift,p.z,q.x,height(q.x,q.z)+lift,q.z,w,thick,color,mat,n>1?.012:0,true,Math.abs(s)>.0015?-Math.atan(s):0)}}
+ // Edging stones along a winding path, over the stepped ends of its paving. Left out where another path joins.
+ function edging(w,color){
+  const P=w.a.pts,n=P.length,joined=(x,z)=>index.list.some(o=>o!==w&&uses[o.a.use]?.paved&&!o.a.under&&x>=o.x0&&x<=o.x1&&z>=o.z0&&z<=o.z1&&inside(o.a.pts,x,z))
+  let area=0;P.forEach((p,i)=>{const q=P[(i+1)%n];area+=p.x*q.z-q.x*p.z});const s=area>0?1:-1
+  P.forEach((p,i)=>{const q=P[(i+1)%n],l=hyp(q.x-p.x,q.z-p.z);if(l<.05)return;const tx=(q.x-p.x)/l,tz=(q.z-p.z)/l,nx=tz*s*.12,nz=-tx*s*.12,f={at:(u,v)=>({x:p.x+nx+tx*u-tz*v,z:p.z+nz+tz*u+tx*v})}
+   const m=Math.max(1,Math.ceil(l/.5));let from=null;for(let k=0;k<=m;k++){const u=l*Math.min(k+.5,m)/m,c=f.at(u,0),ok=k<m&&!joined(c.x,c.z)&&clear(c.x,c.z,0);if(ok&&from===null)from=k;if(!ok&&from!==null){lay(f,0,from*l/m-.05,k*l/m+.05,.84,.13,.03+(i&1)*.0015,color,0);from=null}}})
+ }
  function pave(w,f,color,mat,lift,vary=0){
   const cuts=[...new Set([...f.pts,...(net.holes??[]).filter(h=>inside(w.a.pts,(h.x0+h.x1)/2,(h.z0+h.z1)/2)).flatMap(h=>[[h.x0,h.z0],[h.x1,h.z1],[h.x0,h.z1],[h.x1,h.z0]].map(([x,z])=>({v:-(x-w.a.pts[0].x)*f.tz+(z-w.a.pts[0].z)*f.tx})))].map(p=>+p.v.toFixed(3)))].sort((a,b)=>a-b)
   for(let c=0;c+1<cuts.length;c++){
@@ -88,6 +96,7 @@ export function layAreas(map,{net,index,strip,G,top,thing,line,pads=[]}){
   const a=w.a,u=uses[a.use];if(!u)continue
   const f=frame(a),seed=a.seed??hash(w.n*97+Math.round(a.pts[0].x*3+a.pts[0].z))%997
   if(u.paved)pave(w,f,...(u.tones?u.tones[seed%u.tones.length]:u.paved),.02,0)
+  if(a.trim)edging(w,a.trim)
   if(u.lines)lines(w,f,u.lines)
   if(a.use==='Orchard')orchard(w,f,seed)
   if(a.use==='Wood')grove(w,f,['Oak','Beech','Oak','Silver birch','Beech','Oak'],9.4,seed)

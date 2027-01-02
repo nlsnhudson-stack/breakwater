@@ -59,6 +59,12 @@ export const boundaries={
   for(let i=0;i<n;i++){const u=(i+.5)/n,x=a.x+(b.x-a.x)*u,z=a.z+(b.z-a.z)*u,y=a.y+(b.y-a.y)*u,[w,d]=along(ax,az,each,.26),[r,q]=along(ax,az,each,.035),m=Math.max(1,Math.round(each/.15));add([x,y+.09,z],[w,.26,d],0xb4ab98,stoneMat,true)
    add([x,y+.34,z],[r,.035,q],c,4);add([x,y+1.12,z],[r,.04,q],c,4);for(let k=0;k<m;k++){const o=(k+.5)*each/m-each/2;add([x+tx*o,y+.73,z+tz*o],[k?.02:.05,k?1.04:1.2,k?.02:.05],c,4)}}
  },
+ // Taller than anybody can climb: round a theme park.
+ 'Park fence'(add,a,b,seed){
+  const {n,tx,tz,each}=steps(a,b,1.4),ax=Math.abs(tx),az=Math.abs(tz),c=0x1f4a3d
+  for(let i=0;i<n;i++){const u=(i+.5)/n,x=a.x+(b.x-a.x)*u,z=a.z+(b.z-a.z)*u,y=a.y+(b.y-a.y)*u,[w,d]=along(ax,az,each,.24),[r,q]=along(ax,az,each,.06),m=Math.max(1,Math.round(each/.3)),e=-each/2+.06;add([x,y+.14,z],[w,.36,d],0xa9a293,stoneMat,true)
+   for(const h of [.5,2.45])add([x,y+h,z],[r,.07,q],c,4);add([x+tx*e,y+1.5,z+tz*e],[.13,2.7,.13],tint(c,-8),4);add([x+tx*e,y+2.9,z+tz*e],[.19,.14,.19],0xd9a93a,4);for(let k=1;k<m;k++){const o=k*each/m-each/2;add([x+tx*o,y+1.55,z+tz*o],[.035,2.42,.035],c,4)}}
+ },
  'Picket fence'(add,a,b,seed){
   const {n,tx,tz,each}=steps(a,b,1),ax=Math.abs(tx),az=Math.abs(tz),c=seed%3?0xe9e6da:0xb7c3b2
   for(let i=0;i<n;i++){const u=(i+.5)/n,x=a.x+(b.x-a.x)*u,z=a.z+(b.z-a.z)*u,y=a.y+(b.y-a.y)*u,[r,q]=along(ax,az,each,.04),m=Math.max(1,Math.round(each/.17));add([x-tx*(each/2-.05),y+.45,z-tz*(each/2-.05)],[.09,1.1,.09],tint(c,-8),wood,true)

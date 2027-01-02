@@ -1,4 +1,5 @@
-// Hudson Land, the theme park east of the Metrocentre. Lays it on the saved map, and
+// Hudson Land, the theme park east of the Metrocentre: five parts round a lake, each with
+// its own ground, trees and signs, inside a tall fence with one gate. Lays it on the saved map, and
 // lays it afresh when run again; nothing outside it is touched.
 //   node tools/hudson-land.mjs            say what it would do
 //   node tools/hudson-land.mjs --write    do it
@@ -6,59 +7,94 @@ import {fileURLToPath} from 'node:url'
 import path from 'node:path'
 import {layout} from './layout.mjs'
 import {loadMap,saveMap} from '../store.mjs'
-import {pieceAt,pieces,pieceName} from '../rides.mjs'
-export const at=[1050,-1180],wide=300,deep=190
+import {pieceAt,pieces,pieceName,rideOf,ways_,track} from '../rides.mjs'
+import {hash} from '../bell-frame.mjs'
+import {inside,edgeDistance} from '../areas.mjs'
+export const at=[1050,-1180],wide=300,deep=190,north=-128,gateX=140
 const mark='hudson' // everything laid here says so, which is how it is found again
 export function clear(m){for(const k of ['objects','buildings','areas','ways','spots','cars'])if(m[k])m[k]=m[k].filter(o=>o.by!==mark);delete m.park}
 export function hudsonLand(m){
- clear(m);const had=Object.fromEntries(['objects','buildings','areas','ways','spots','cars'].map(k=>[k,new Set(m[k])])),T=layout(m,at),{rect,poly,thing,road,line,bay,shops}=T
- // ---- The ground: lawn all round, paving where people walk
+ clear(m);const had=Object.fromEntries(['objects','buildings','areas','ways','spots','cars'].map(k=>[k,new Set(m[k])])),T=layout(m,at),{rect,poly,thing,road}=T
+ // ---- Outside: the road, the car parks and the forecourt
  road('Street','Hudson Way',[-128,220],[-40,220],[60,220],[150,220],[236,220])
- rect('Park',0,0,wide,deep,{pitch:400,edge:'Railings',name:'Hudson Land'})
- rect('Square',8,64,wide-8,182,{open:true,edge:'None',name:'Hudson Land'});rect('Square',122,180,158,212,{open:true,edge:'None',name:'Hudson Gate'})
- rect('Square',20,203,260,212,{open:true,edge:'None',name:'Hudson Way'})
  rect('Park',0,229,wide,284,{pitch:300,edge:'Hedge',name:'Hudson Car Park'});for(const [x,n] of [[30,'Comet'],[74,'Galleon'],[170,'Gallopers'],[214,'Wheel']]){rect('Car park',x,234,x+36,280,{name:n+' car park',edge:'None',full:86});thing('Notice board',x+18,232.6,2,{title:n.toUpperCase()});rect('Path',x+14,226,x+22,234,{open:true,edge:'None'})}
  rect('Path',134,226,146,240,{open:true,edge:'None'});T.cross('Hudson Way',140,220);T.cross('Hudson Way',48,220);T.cross('Hudson Way',232,220)
- // Lawns: each ride stands on one, with paving for the queue, and more between the walks and by the fence.
- const lawn=(x0,z0,x1,z1)=>rect('Park',x0,z0,x1,z1,{open:true,edge:'None',pitch:400,name:'Hudson Land'}),trees=(z,...xs)=>xs.forEach((x,i)=>thing(['Street tree','Cherry','Silver birch'][i%3],x,z,i&3,{seed:1+i%3}))
- for(const [x,z,w,front] of [[38,104,17,4.6],[84,104,13,4.8],[140,106,13,7],[194,101,13,9],[236,104,11,4.6],[38,148,17,5.6],[84,148,13,4.8],[192,148,14,7.4],[236,148,12,3.6]])lawn(x-w,z-10,x+w,z+front)
- for(const [x0,x1] of [[16,50],[74,108],[172,208],[220,250]])lawn(x0,168,x1,182);lawn(260,166.5,291,182);lawn(262,94,290,118);lawn(0,190,121,203);lawn(159,190,wide,203)
- trees(95.5,24,50,74,95,130,150,183,205,228,245);trees(139.5,23,52,74,95,181,203,227,246);trees(180,18,26,34,42,78,86,94,102,176,186,196,206,224,234,244);trees(196.5,8,22,36,50,64,78,92,106,172,186,200,214,228,242,256,270,284)
- for(const [x,z] of [[27,175],[40,172],[80,173],[97,175],[178,173],[190,176],[202,173],[226,175],[240,173],[28,108],[49,108],[74,108],[130,113],[150,113],[245,107],[74,151],[95,151],[247,150]])thing('Flower bed',x,z,0,{seed:1+(x+z)%5})
- // ---- The rides
- const C=[150,56];thing('Coaster station',...C);for(let i=0;i<pieces();i++){const [x,,z]=pieceAt(i);thing(pieceName,C[0]+x,C[1]+z,0,{n:i})}
- const rides=[['Ferris wheel',38,104,{r:16,n:16}],['Swing ship',84,104],['Gallopers',140,106],['Chair swing',194,101],['Drop tower',236,104],['Dodgem hall',38,148],['Longship',84,148],['Waltzer',192,148],['Junior wheel',236,148]]
- for(const [master,x,z,own] of rides)thing(master,x,z,0,own)
- thing('Helter skelter',272,106);thing('Ticket booth',266,113,0,{seed:2});thing('Trampoline',276,118);thing('Paddling pool',270,146)
- // ---- The street in from the gate, and the square at its head
- thing('Park gate',140,186);const eat=['BURGERS','CANDY FLOSS','HOT DOGS','ICE CREAM','DONUTS','PIZZA','FISH AND CHIPS','SLUSH']
- for(let i=0;i<3;i++){thing('Park kiosk',124.5,150+i*10,1,{seed:i+1,title:eat[i]});thing('Park game stall',155.5,150+i*10,3,{seed:i+1})}
- for(let i=0;i<4;i++)thing('Park flower island',140,136+i*12.5,0,{seed:i+1});thing('Fountain',113,128);thing('Big screen',166,130,0)
- for(const [x,z] of [[140,142],[140,155],[140,168]])for(const s of [-1,1])thing('Avenue lamp',x+s*6.5,z)
- // ---- The walk along the front of the coaster
- const top=77;for(const [x,i] of [[24,3],[66,4],[98,5]])thing('Park kiosk',x,top-5.5,0,{seed:i,title:eat[i]});for(const [x,i] of [[182,4],[196,5],[210,0],[224,2]])thing('Park game stall',x,top-6,0,{seed:i});thing('Park kiosk',240,top-5.5,0,{seed:6,title:eat[6]});thing('Park kiosk',258,top-5.5,0,{seed:1,title:eat[7]})
- for(let x=20;x<=280;x+=20)if(Math.abs(x-140)>24)thing('Park flower island',x,86.5,0,{seed:x%7+1,r:1.5})
- // ---- Somewhere to sit and eat
- for(let i=0;i<12;i++)thing('Park picnic table',263+(i%4)*7.5,168.6+Math.floor(i/4)*4.6,i%4===2?1:0,{seed:1+i%6});thing('Coffee cart',254,158,0,{seed:2});thing('Ice cream kiosk',286,158,2)
- for(let i=0;i<4;i++)thing('Park picnic table',20+i*8.6,169.6,i&1,{seed:1+i});for(let i=0;i<5;i++)thing('Park picnic table',i<2?118:162,i<2?142+i*7:142+(i-2)*9,1,{seed:2+i});thing('Bandstand',62,174);for(let i=0;i<4;i++)thing('Street bench',54+i*5.4,166.5,2)
- // ---- Lamps, bins, benches, bunting and signs
- for(const z of [90,131,166])for(let x=14;x<=286;x+=17)if(Math.abs(x-140)>12)thing((x-14)/17%3===1?'Litter bin':'Avenue lamp',x,z)
- for(const z of [92.5,133.5])for(const x of [60,62.2,108,110.2,168,214,216.2,252])thing('Street bench',x,z,z<100?0:2)
- for(const [a,b,z] of [[60,110,88],[170,250,88],[60,110,132],[170,250,132],[60,110,166],[170,250,166]])line('Bunting',a,z,b,z,20);thing('Town map',131,172,0);thing('Town map',60,128,0);thing('Town map',222,128,0);thing('Telephone box',161,178,0)
- thing('Signpost',-100,212,1,{title:'Hudson Land'});line('Street lantern',-90,212.6,250,212.6,34,0);thing('Bus shelter',92,213,0);thing('Bus shelter',190,213,0);for(let i=0;i<11;i++)if(Math.abs(i-5)>1)thing('Bollard',122+i*3.6,211)
- line('Street tree',6,8,6,180,13);line('Street tree',294,8,294,180,13);line('Street tree',14,6,286,6,15);for(let x=166;x<290;x+=13)thing('Street tree',x,186.5);for(let x=12;x<118;x+=13)thing('Street tree',x,186.5)
- for(const x of [112,168])thing('Floodlight',x,70,0,{h:16});for(let i=0;i<3;i++)thing('Hire bikes',104-i*7,206,0)
- // ---- Where visitors walk: crossings of the walks, and the ways between them
- const X=[15,61,112,140,168,214,256,284],Z=[82,127.5,164],nodes=[],links=[],id=(x,z)=>{let i=nodes.findIndex(n=>n[0]===x&&n[1]===z);if(i<0)i=nodes.push([x,z])-1;return i}
- const joined=(list)=>{for(let i=1;i<list.length;i++)links.push([id(...list[i-1]),id(...list[i])])}
- for(const z of Z)joined(X.filter(x=>!(x===140&&z!==127.5)).map(x=>[x,z]));for(const x of X)if(x!==140)joined([[x,82],[x,104],[x,127.5],[x,146],[x,164]]);joined([[132.5,127.5],[132.5,146],[132.5,164],[132.5,178],[135,194],[135,208]]);joined([[147.5,127.5],[147.5,146],[147.5,164],[147.5,178],[145,194],[145,208]]);joined([[112,164],[132.5,178]]);joined([[168,164],[147.5,178]]);joined([[112,127.5],[132.5,127.5],[140,127.5],[147.5,127.5],[168,127.5]])
- joined([[30,207.5],[92,207.5],[135,208],[145,208],[190,207.5],[250,207.5]])
- // Places worth stopping at, and what people look at from there: 0 watch, 1 chat, 2 photograph, 3 eat.
- const spots=[],spot=(x,z,tx,tz,k)=>spots.push([x,z,Math.atan2(tz-z,tx-x),k])
- for(const [,x,z] of rides)for(const [dx,k] of [[9.5,0],[10.8,2],[-10.5,0],[-11.8,1],[12,3]])spot(x+dx,z+15+Math.abs(dx)%2,x,z,k)
- for(let i=0;i<14;i++){const x=70+i*12;spot(x,80+i%3*1.3,x+14,40,i%4===0?2:i%3===0?3:0)}for(let i=0;i<6;i++){const a=i*1.047;spot(113+4.6*Math.cos(a),128+4.6*Math.sin(a),113,128,[1,3,2][i%3])}for(let i=0;i<5;i++)spot(160+i*2.6,136+i%2*1.6,166,130,i%2?3:0)
- for(const z of [146,158,170])for(const s of [-1,1])for(let k=0;k<2;k++)spot(140+s*(4.6+k*.9),z+k*1.1,140+s*12,z,k?3:1)
- m.park={nodes:nodes.map(([x,z])=>[x+at[0],z+at[1]]),links,spots:spots.map(([x,z,a,k])=>[x+at[0],z+at[1],a,k])}
+ // ---- Inside: grass to the fence, with one way in and six ways out in a hurry
+ const exits=[[wide,-32,1],[wide,86,1],[0,-32,3],[0,96,3],[52,deep,0],[236,deep,0]],side=([x,z])=>z===north?{side:0,at:x}:x===wide?{side:1,at:z-north}:z===deep?{side:2,at:wide-x}:{side:3,at:deep-z}
+ rect('Park',0,184,wide,203,{open:true,edge:'None',pitch:600,name:'Hudson Land'});rect('Park',0,north,wide,deep,{pitch:600,edge:'Park fence',name:'Hudson Land',gates:[{side:2,at:wide-gateX,wide:19.2},...exits.map(e=>({...side(e),wide:4.9}))]})
+ for(const [x,z,t] of exits)thing('Park exit',x,z,t)
+ // ---- Paths. Each is a line to walk along; the ground, lamps and visitors all follow it.
+ const paved=[],busy=[],nodes=[],links=[],spots=[]
+ const spline=(p,shut)=>{const out=[],n=p.length,g=i=>shut?p[(i+n)%n]:p[Math.max(0,Math.min(n-1,i))];for(let i=0;i<(shut?n:n-1);i++){const [a,b,c,d]=[g(i-1),g(i),g(i+1),g(i+2)],m=Math.max(2,Math.round(Math.hypot(c[0]-b[0],c[1]-b[1])/3.5));for(let q=0;q<m;q++){const t=q/m;out.push([0,1].map(v=>.5*(2*b[v]+(c[v]-a[v])*t+(2*a[v]-5*b[v]+4*c[v]-d[v])*t*t+(3*b[v]-a[v]-3*c[v]+d[v])*t*t*t)))}}out.push(shut?out[0]:p[n-1]);return out}
+ const zone=(x,z)=>Math.abs(x-gateX)<27&&z>96?0:x<126?(z>46?1:2):z<50?3:4,ground=['Square','Boards','Red earth','Blue paving','Brick paving'],edge=[0xb9b2a4,0x6e5236,0x8a8078,0xc9ced6,0xd8d0c0],rim=['Path','Gravel','Gravel','Yard','Path']
+ const normal=(L,i)=>{const a=L[Math.max(0,i-1)],b=L[Math.min(L.length-1,i+1)],l=Math.hypot(b[0]-a[0],b[1]-a[1])||1;return [(b[1]-a[1])/l,-(b[0]-a[0])/l]}
+ const later=[],ribbon=(L,w,use,first,last)=>{const a=[],b=[];for(let i=first;i<=last;i++){const [nx,nz]=normal(L,i);a.push([L[i][0]+nx*w/2,L[i][1]+nz*w/2]);b.unshift([L[i][0]-nx*w/2,L[i][1]-nz*w/2])}return [use,[...a,...b]]}
+ const node=(x,z,near=4)=>{let i=nodes.findIndex(n=>Math.hypot(n[0]-x,n[1]-z)<near);return i<0?nodes.push([x,z])-1:i},tie=(a,b)=>{if(a!==b&&!links.some(([p,q])=>p===a&&q===b||p===b&&q===a))links.push([a,b])}
+ const lines=[],path=(pts,w,{shut,own}={})=>{const L=spline(pts,shut),n=L.length-1;lines.push({L,w});let from=0;for(let i=1;i<=n;i++){const z=own??zone(...L[i]);if(i===n||z!==(own??zone(...L[i+1]))){later.push([...ribbon(L,w+.5,rim[z],from,i),0],[...ribbon(L,w,ground[z],from,i),1,'None',edge[z]]);from=i}}
+  for(let i=0;i<n;i++)paved.push(ribbon(L,w,'',i,i+1)[1]);const mine=nodes.length;let last=-1,gone=0;for(let i=0;i<=n;i++){if(i)gone+=Math.hypot(L[i][0]-L[i-1][0],L[i][1]-L[i-1][1]);if(!i||i===n||gone>(w<6?6.5:12)){const end=!i||i===n,by=nodes.slice(0,mine).map((p,j)=>[Math.hypot(p[0]-L[i][0],p[1]-L[i][1]),j]).filter(([d])=>d<13).sort((a,b)=>a[0]-b[0])[0],k=node(...L[i],end?5:4);if(end&&k>=mine&&by)tie(k,by[1]);if(last>=0)tie(last,k);last=k;gone=0}}}
+ const pad=(use,x0,z0,x1,z1,level=2)=>{later.push([use,[[x0,z0],[x1,z0],[x1,z1],[x0,z1]],level]);paved.push([[x0,z0],[x1,z0],[x1,z1],[x0,z1]])}
+ const disc=(use,x,z,r,level=2,trim)=>{const p=Array.from({length:22},(_,i)=>[x+r*Math.cos(i/22*2*Math.PI),z+r*Math.sin(i/22*2*Math.PI)]);later.push([use,p,level,'None',trim]);paved.push(p)}
+ const on=(x,z,m=0)=>paved.some(p=>inside(p.map(([x,z])=>({x,z})),x,z)||m&&edgeDistance(p.map(([x,z])=>({x,z})),x,z)<m),clear_=(x,z,r)=>!busy.some(b=>x>b[0]-r&&x<b[2]+r&&z>b[1]-r&&z<b[3]+r),keep=(x,z,a,b=a)=>busy.push([x-a,z-b,x+a,z+b])
+ const main=[[140,114],[112,120],[88,126],[62,131],[36,126],[19,105],[15,78],[19,48],[38,18],[63,1],[92,-10],[125,-17],[158,-13],[190,-4],[222,2],[254,10],[278,30],[286,62],[280,98],[262,121],[236,129],[208,127],[178,122]]
+ const ring=Array.from({length:14},(_,i)=>{const a=i/14*2*Math.PI;return [140+36*Math.sin(a),76+25*Math.cos(a)]})
+ path(main,8,{shut:true});path(ring,7,{shut:true});path([[140,101],[140,114]],12,{own:0})
+ path([[136,51],[128,30],[131,8],[125,-17]],6.5);path([[175,82],[200,76],[226,80],[254,74],[286,62]],6.5,{own:4});path([[107,66],[98,50],[104,24],[92,-10]],6)
+ path([[62,131],[65,146],[64,158],[40,162.5],[16,160]],5,{own:1});path([[236,129],[239,142],[237,158],[222,163],[208,160],[206,146],[208,127]],5.5,{own:4});path([[239,148],[252,148],[262,147],[264,134],[262,121]],5,{own:4})
+ disc('Path',140,114,15.9,1.5);disc('Square',140,114,15,2,edge[0]);disc('Yard',125,-20,13.9,1.5);disc('Square',125,-20,13,2,edge[0])
+ // ---- Main Street, in from the gate: shops down both sides
+ pad('Square',129,122,151,deep+.4);pad('Square',118,deep+.4,162,212);pad('Square',20,203,260,212)
+ T.shops(1,129,138,170,['Hudson Gifts','Sweet Factory','Toy Box','Photo Shop'],3,{floors:2,schemes:[21,8,26,4]});T.shops(3,151,138,170,['Ice Cream Parlour','Hudson Bakery','Magic Shop','Coffee House'],5,{floors:2,schemes:[4,16,25,8]})
+ busy.push([116,136,129,172],[151,136,164,172]);thing('Park gate',gateX,deep)
+ keep(gateX,deep,12,3)
+ const street=[[140,124],[140,138],[140,152],[140,166],[140,179],[140,197],[140,208]];for(const s of [-1,1]){const k=street.map(([x,z])=>nodes.push([x+s*5.5,z])-1);for(let i=1;i<k.length;i++)tie(k[i-1],k[i]);tie(k[0],node(140,114,8))}
+ const outside=[[30,207.5],[92,207.5],[134.5,208],[145.5,208],[190,207.5],[250,207.5]].map(([x,z])=>node(x,z,.5));for(let i=1;i<outside.length;i++)tie(outside[i-1],outside[i])
+ // ---- Water in the middle
+ thing('Park lake',140,76,0,{a:27,b:16});keep(140,76,28.5,17.5);for(let i=0;i<20;i++){const a=i/20*2*Math.PI;spots.push([140+33.6*Math.cos(a),76+22.6*Math.sin(a),a+Math.PI,i%3===0?2:i%3])}
+ for(let i=0;i<10;i++){const a=(i+.5)/10*2*Math.PI,x=140+30.4*Math.cos(a),z=76+19.4*Math.sin(a);thing('Street bench',x,z,Math.abs(Math.cos(a))>.75?(Math.cos(a)>0?1:3):Math.sin(a)>0?0:2)}
+ // ---- The rides: each fenced off on its own plot, with an apron to queue on and a way to the path
+ const C=[124,-52],rides=[['Coaster station',...C,0],['Ferris wheel',72,76,1,{r:16,n:16}],['Swing ship',86,153,2],['Longship',43,150,2],['Chair swing',78,29,2],['Dodgem hall',62,-24,0],['Drop tower',206,-25,0],['Waltzer',250,-15,0],['Gallopers',210,98,0],['Junior wheel',246,99,0]]
+ const half={'Coaster station':[18,5],'Ferris wheel':[18,5],'Swing ship':[9.5,5.5],Longship:[9.5,5.5],'Chair swing':[10.5,10.5],'Dodgem hall':[10.5,7.5],'Drop tower':[5.5,5.5],Waltzer:[9,9],Gallopers:[8.5,8.5],'Junior wheel':[8,4.5]},edges=['None','Fence','Fence','Railings','Picket fence']
+ const spin=([x,z],t)=>{for(let i=0;i<t;i++)[x,z]=[z,-x];return [x,z]},box=(x,z,t,a,b,c,d)=>{const [p,q]=[spin([a,b],t),spin([c,d],t)];return [x+Math.min(p[0],q[0]),z+Math.min(p[1],q[1]),x+Math.max(p[0],q[0]),z+Math.max(p[1],q[1])]}
+ for(let i=0;i<pieces();i++){const [x,,z]=pieceAt(i);thing(pieceName,C[0]+x,C[1]+z,0,{n:i})}
+ for(const [master,x,z,t,own] of rides){thing(master,x,z,t,own);const R=rideOf(master,own),W=ways_(R),[a,b]=half[master],end=W.queue.at(-1),g=zone(x,z),plot=box(x,z,t,-a-1,-b-1,a+1,R.zf+.2),apron=box(x,z,t,-8.6,R.zf-.1,8.6,end[1]-2.6)
+  if(master!=='Coaster station')later.push(['Park',[[plot[0],plot[1]],[plot[2],plot[1]],[plot[2],plot[3]],[plot[0],plot[3]]],-1,edges[g]]);busy.push(plot,apron);pad(ground[g],...apron,3)
+  const q=spin(end,t),o=spin(W.out,t),e=[x+q[0],z+q[1]],f=[x+o[0],z+o[1]],c=lines[0].L.concat(lines[1].L,lines[4].L),near=c.reduce((m,p)=>Math.hypot(p[0]-e[0],p[1]-e[1])<Math.hypot(m[0]-e[0],m[1]-e[1])?p:m)
+  const mid=spin([0,end[1]-3.2],t);path([[x+mid[0],z+mid[1]],near],13,{own:g});const n=nodes.push(e)-1,m=nodes.push(f)-1;tie(n,m);for(const k of [n,m]){const from=nodes[k],best=nodes.map((p,i)=>[Math.hypot(p[0]-near[0],p[1]-near[1]),i]).filter(([,i])=>i!==n&&i!==m&&i<nodes.length).sort((a,b)=>a[0]-b[0]);tie(k,best[0][1]);}
+  for(const [dx,k] of [[6.4,0],[7.6,2],[-7.4,0],[-8,1],[5,3]]){const p=spin([dx,end[1]-3.6+Math.abs(dx)%1.5],t);spots.push([x+p[0],z+p[1],Math.atan2(z-z-p[1],x-x-p[0]),k])}}
+ // ---- What gives each part its look
+ for(const [x,z,t,title,theme] of [[107,121.5,1,'PIRATE COVE',0],[17,62,0,'WILD WEST',1],[176,-9,1,'SPACE PORT',2],[283,82,0,'SPACE PORT',2],[177,121.8,3,'FUN FAIR',3],[106,-14.5,3,'WILD WEST',1]]){thing('Park arch',x,z,t,{title,theme,w:10});keep(x,z,t%2?1.5:6,t%2?6:1.5)}
+ thing('Park mountain',72,-114,0,{w:42,h:16,seed:3});keep(72,-114,22,8)
+ const set=(master,x,z,t=0,own,r=1.6)=>{thing(master,x,z,t,own);keep(x,z,r)}
+ // Pirates: boats drawn up, guns, pots and barrels under the palms.
+ for(const [x,z,t] of [[106,106,1],[30,112,0],[62,118,2],[24,140,1]])set('Cannon',x,z,t);for(const [x,z] of [[104,134],[22,120],[64,142]]){set('Rowing boat',x,z,1,{seed:x%3+1},2.2);set('Lobster pots',x+3.5,z+2,0,{seed:x%4+1})}for(const [x,z] of [[108,100],[46,136],[28,92]])set('Barrel tables',x,z,0,undefined,2)
+ // The West: straw, logs, a well, carts and tents.
+ for(const [x,z] of [[30,42],[46,30],[86,-22],[100,6]])set('Straw stack',x,z,z&1,undefined,3);for(const [x,z] of [[34,-4],[94,10]])set('Farm trailer',x,z,1,undefined,2.4);set('Village well',56,22,0);for(const [x,z] of [[26,8],[40,-8],[44,42]])set('Log store',x,z,0);for(const [x,z] of [[22,-22],[28,-27],[34,-21]])set('Tent',x,z,x&1,{seed:x%4+1},2.6)
+ // Space: dishes and steel, and a stage with a big screen over the food.
+ set('Radar',276,2,3,undefined,4.5);set('Radar',180,-26,0,undefined,4.5);for(const [x,z] of [[170,14],[200,18],[262,40]])set('Sculpture',x,z,0,{seed:x%5+1},2.4);pad('Blue paving',202,24,246,56);path([[224,24],[222,2]],8,{own:3});path([[224,56],[226,80]],6,{own:3});for(let i=0;i<12;i++)thing('Park picnic table',208+i%4*7.5,34+Math.floor(i/4)*6.5,i&1,{seed:1+i%6});set('Big screen',241.5,40,3,undefined,7);keep(224,40,23,17);{const k=[[224,22],[205,26],[205,54],[224,58]].map(([x,z])=>node(x,z,5));for(let i=1;i<4;i++)tie(k[i-1],k[i])}
+ // The fair: small rides, a maze, a slide and a pool for the children.
+ set('Helter skelter',273,140,3,undefined,5);set('Hedge maze',190,147,0,undefined,11.5);set('Paddling pool',222.5,147,0,undefined,9.5);for(const [m,x,z,r] of [['Trampoline',246,142,2.2],['Trampoline',252,142,2.2],['Roundabout',246,154,2.6],['Swings',254,154,3],['Climbing frame',263,155,2.8],['Carousel',270,98,6.5]])set(m,x,z,0,undefined,r);for(let i=0;i<5;i++)set('Crazy golf hole',202+i*5,172,0,{seed:i+1},2.6)
+ for(let i=0;i<8;i++)thing('Park picnic table',28+i%4*8,166+Math.floor(i/4)*6,i&1,{seed:1+i%6});keep(40,169,16,6);later.push(['Park',[[10,-123.5],[290,-123.5],[290,-44],[10,-44]],-1,'Fence'])
+ // ---- Food, games and toilets, beside the paths and facing them
+ const food=['BURGERS','CANDY FLOSS','HOT DOGS','ICE CREAM','DONUTS','PIZZA','FISH AND CHIPS','SLUSH'];let nth=0
+ const beside=(line,at,s,master,own,d=3.4,a=3)=>{const {L,w}=lines[line],i=Math.round(at*(L.length-1)),[nx,nz]=normal(L,i),x=L[i][0]+s*nx*(w/2+d),z=L[i][1]+s*nz*(w/2+d),dx=-s*nx,dz=-s*nz,t=Math.abs(dx)>Math.abs(dz)?(dx>0?1:3):dz>0?0:2;if(!clear_(x,z,a-.2)||on(x,z,1.9))return false;const g=zone(x,z),[p,q]=t%2?[a+1,a]:[a,a+1],m=spin([0,2.6],t);later.push([ground[g],[[x+m[0]-p,z+m[1]-q],[x+m[0]+p,z+m[1]-q],[x+m[0]+p,z+m[1]+q],[x+m[0]-p,z+m[1]+q]],0]);thing(master,x,z,t,own);keep(x,z,a);nth++;return true}
+ for(let i=0;i<46;i++){const k=i%4,own=k===1?{seed:i%6}:k===3?undefined:{seed:i%6,title:food[(i*3)%8]};beside(0,(i+.5)/46,i%2?1:-1,k===1?'Park game stall':k===3&&i%8===3?'Public toilet':k===3?'Coffee cart':'Park kiosk',k===3&&i%8!==3?{seed:i%3+1}:own)||beside(0,(i+.5)/46,i%2?-1:1,k===1?'Park game stall':'Park kiosk',k===1?{seed:i%6}:{seed:i%6,title:food[(i*3)%8]})}
+ // ---- Lamps, seats, bins and signs along every path
+ for(const [j,{L,w}] of lines.entries()){if(j>5&&![6,7,8].includes(j))continue;let gone=4,k=0;for(let i=1;i<L.length-1;i++){gone+=Math.hypot(L[i][0]-L[i-1][0],L[i][1]-L[i-1][1]);if(gone<8)continue;const [nx,nz]=normal(L,i),s=k%2?1:-1,x=L[i][0]+s*nx*(w/2+1.1),z=L[i][1]+s*nz*(w/2+1.1);if(on(x,z,.3)||!clear_(x,z,.8))continue;gone=0;const g=zone(x,z),t=Math.abs(nx)>Math.abs(nz)?(s*nx>0?3:1):s*nz>0?2:0;k++
+   if(k%5===0){thing('Litter bin',x,z);keep(x,z,.6)}else if(k%5===3){thing('Street bench',x,z,t);keep(x,z,1.2)}else if(k%15===4){thing('Town map',x,z,t);keep(x,z,1)}else{thing(g===0||g===4?'Avenue lamp':'Street lantern',x,z,t);keep(x,z,.7)}
+   if(k%3===0)spots.push([L[i][0]-s*nx*(w/2-1),L[i][1]-s*nz*(w/2-1),Math.atan2(-s*nz,-s*nx),k%4])}}
+ for(const [a,b,z] of [[190,250,133.4],[30,92,135.6]])T.line('Bunting',a,z,b,z,20);for(const z of [142,158,174])T.line('Bunting',130.5,z,149.5,z,19)
+ for(let i=0;i<3;i++)thing('Park flower island',140,130+i*17,0,{seed:i+1,r:1.7});for(const [x,z] of [[133,-26],[116,-26]])thing('Park flower island',x,z,0,{seed:x%7,r:1.6});for(let a=0;a<6;a++)thing('Park flower island',140+11.5*Math.cos(a*1.047+.52),114+11.5*Math.sin(a*1.047+.52),0,{seed:a+1,r:1.5})
+ // ---- Ground laid in order: plots, rims, paths, squares
+ later.forEach((a,i)=>a.i=i);later.sort((a,b)=>a[2]-b[2]||a.i-b.i).forEach(([use,pts,level,edge,trim])=>poly(use,pts,{open:true,edge:edge??'None',name:'Hudson Land',...(trim?{trim}:{}),...(level===0||level===1.5?{under:true}:{}),...(use==='Park'?{pitch:600}:{})}))
+ // ---- Trees: thick between one part and the next, so each comes as a surprise, and never under the coaster
+ const rail=track().pts.filter((_,i)=>i%4===0).map(q=>[C[0]+q.p[0],C[1]+q.p[2],q.p[1]]),woods=[['Cherry','Street tree'],['Palm tree','Palm tree','Bush'],['Scots pine','Fir','Scots pine','Bush'],['Silver birch','Lombardy poplar','Topiary'],['Cherry','Silver birch','Oak','Topiary']],beds=[]
+ for(let i=0;i<42;i++)for(let k=0;k<45;k++){const h=hash(i*733+k*9176+5),x=4+i*7.05+(h%100-50)*.045,z=north+5+k*6.95+((h>>>7)%100-50)*.045;if(z>deep-3.5||x>wide-4||on(x,z,2.3)||!clear_(x,z,2.6))continue;const d=Math.min(...rail.map(q=>Math.hypot(q[0]-x,q[1]-z)));if(exits.some(e=>Math.hypot(e[0]-x,e[1]-z)<7))continue;if(d<8){if(h%3===0&&d>2.6)thing('Bush',x,z,0,{seed:1+h%3});continue}
+  const g=z<-34?2:zone(x,z),edge=Math.min(x,wide-x,z-north,deep-z)<9;if(!edge&&h%10>6){if(!on(x,z,7))continue;if(h%10===7&&beds.push(1))thing('Flower bed',x,z,h&1,{seed:1+h%5});else if(h%10===8)thing('Rockery',x,z,h&1,{seed:1+h%6});continue}const list=woods[g];thing(list[(h>>>4)%list.length],x,z,h&3,{seed:1+(h>>>6)%3,...(list[0]==='Palm tree'&&list[(h>>>4)%list.length]==='Palm tree'?{h:5+h%4}:{})})}
+ // ---- At the gate and along the road
+ for(const [x,t] of [[121,0],[124.5,0],[155.5,0],[159,0]])thing('Ticket booth',x,194,t,{seed:x%3|0});for(const s of [-1,1])for(let i=0;i<4;i++)thing('Crowd barrier',gateX+s*(2.9+3*(i>>1)),194+i%2*2.6,1);for(const x of [126,154])thing('Town map',x,183,0);thing('Telephone box',161,206,0);for(const s of [-1,1])for(let i=0;i<3;i++)thing('Flagpole',gateX+s*(13+i*3),200)
+ thing('Signpost',-100,212,1,{title:'Hudson Land'});T.line('Street lantern',-90,212.6,250,212.6,34,0);thing('Bus shelter',92,213,0);thing('Bus shelter',190,213,0);for(let i=0;i<11;i++)if(Math.abs(i-5)>1)thing('Bollard',122+i*3.6,211)
+ for(let i=0;i<3;i++)thing('Hire bikes',104-i*7,206,0);for(const x of [8,22,36,68,82,96,110,168,182,196,212,252,268,284])thing(['Street tree','Cherry','Silver birch'][x%3],x,196.5,x&3,{seed:1+x%3})
+ m.park={nodes:nodes.map(([x,z])=>[x+at[0],z+at[1]]),links,spots:spots.slice(0,250).map(([x,z,a,k])=>[x+at[0],z+at[1],a,k])}
  const n={};for(const k in had){n[k]=0;for(const o of m[k]??[])if(!had[k].has(o)){o.by=mark;n[k]++}}return n
 }
 if(process.argv[1]&&path.resolve(process.argv[1])===fileURLToPath(import.meta.url)){

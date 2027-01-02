@@ -7,7 +7,7 @@ Keep the British map. Validate with a fresh pack in a work area and verify save 
 Rooms open onto the stair hall without a door. construct.mjs keeps both ends of each flight clear (stairEnds). A 40 cm strip let corner lamps stand on the landing (F088). Repack the map after changing it.
 
 - Start: tools/british-map.mjs mapmaker.mjs mappack.mjs:packMap native/worldmap.inc:expand native/terrain.inc native/street_stream.inc
-- Match: maps/* maptools maphistory map* city* highstreet* street_cells ground* bridges roads ways wayedit plots countryside tools/town-* tools/city* coast* waterways relief packjob areas estates landmarks lay outdoors plants seaside asphalt greenery paved paving06 span_checks world_checks odds_checks lift_checks lifts street_checks street_waves tools/rural.mjs tools/block.mjs tools/castle.mjs tools/layout.mjs tools/growth.mjs tools/middles.mjs tools/shopping.mjs arcades tools/map-audit.mjs tools/map-review.mjs city_checks
+- Match: maps/* maptools maphistory map* city* highstreet* street_cells ground* bridges roads ways wayedit plots countryside tools/town-* tools/city* coast* waterways relief packjob areas estates landmarks lay outdoors plants seaside asphalt greenery paved paving06 span_checks world_checks odds_checks lift_checks lifts street_checks street_waves tools/rural.mjs tools/block.mjs tools/castle.mjs tools/layout.mjs tools/growth.mjs tools/middles.mjs tools/shopping.mjs arcades tools/map-audit.mjs tools/building-audit.mjs tools/map-review.mjs city_checks
 - Find: map terrain roads british districts
 - Related: studio rendering vehicles
 - Engine: city spans walk

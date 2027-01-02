@@ -25,8 +25,8 @@ export function packPark(map){
   rides.push([R.type,turn,o.x,o.y??soilTop,o.z,R.r,R.hub,R.cars,first,groups.length-first,seat,R.moving.seats.length,p,W.queue.length,R.high,R.zf,cell,cells.length-cell,lane.pace]);names.push(R.name)}
  if(station)for(const q of track().pts){const t=station.turn??0,p=turned(q.p,t),u=turned(q.up,t);line.push([p[0]+station.x,p[1]+(station.y??0),p[2]+station.z,...u])}
  const P=map.park??{nodes:[],links:[],spots:[]}
- const list=[table('iifffffiiiiiiiffiif',rides),table('iiiiiiffffff',groups),table('ffffffffiii',shapes),table('fffii',seats),table('fff',points),table('ffffffffiiii',rods),table('ffff',cells),table('ffffff',line),table('ff',P.nodes),table('ii',P.links),table('fffi',P.spots)]
- const size=[19,12,11,5,3,12,4,6,2,2,4],head=Buffer.alloc(16+4*list.length);head.write('PARK',0,'latin1');head.writeUInt32LE(1,4);head.writeUInt32LE(list.length,8);head.writeFloatLE(station?track().step:0,12);list.forEach((b,i)=>head.writeUInt32LE(b.length/4/size[i],16+4*i))
+ const list=[table('iifffffiiiiiiiffiif',rides),table('iiiiiiffffff',groups),table('ffffffffiii',shapes),table('fffii',seats),table('fff',points),table('ffffffffiiii',rods),table('ffff',cells),table('ffffff',line),table('ff',P.nodes),table('ii',P.links),table('fffi',P.spots),table('fffi',map.objects.filter(o=>o.master==='Park exit').map(o=>[o.x,o.y??soilTop,o.z,o.turn??0]))]
+ const size=[19,12,11,5,3,12,4,6,2,2,4,4],head=Buffer.alloc(16+4*list.length);head.write('PARK',0,'latin1');head.writeUInt32LE(2,4);head.writeUInt32LE(list.length,8);head.writeFloatLE(station?track().step:0,12);list.forEach((b,i)=>head.writeUInt32LE(b.length/4/size[i],16+4*i))
  const words=Buffer.alloc(24*names.length);names.forEach((n,i)=>words.write(n.slice(0,23),24*i,'latin1'))
  return Buffer.concat([head,...list,words])
 }

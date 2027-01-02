@@ -10,16 +10,16 @@ The park stands east of the Metrocentre, behind Hudson Way. Track, legs, decks, 
 - Also: people
 - Tests: park masters maps
 
-Change the layout in tools/hudson-land.mjs, then run `node tools/hudson-land.mjs --write`. It removes only what it laid before, marked `by: hudson`, and lays it again, so hand changes to those pieces are lost. Everything else on the map is left alone. Masters come from rides.mjs through `node tools/outdoor-masters.mjs`.
+Change the layout in tools/hudson-land.mjs, then run `node tools/hudson-land.mjs --write`. It replaces only what it laid before, marked `by: hudson`, so hand changes to those pieces are lost. Each path is one line that the paving, edging, lamps and visitors all follow. Masters come from rides.mjs through `node tools/outdoor-masters.mjs`. make-game writes game/map-park.bin; a map without the park gets none.
 
-make-game writes the ride shapes, seats, track line and footpaths to game/map-park.bin. A map without the park gets no file and no rides.
+A fence runs all the way round with one main gate. Six emergency gates stay shut from outside and open for frightened people or a player pushing from inside.
 
-Every short length of track, every wheel rim and every arm is tied to the map blocks under it. When those go, a train that reaches the gap leaves the track there with the speed it has, and its riders are thrown with it. An aircraft tears through what it meets. A wheel, tower or swing with its legs gone comes down whole. Children are never hurt.
+The coaster is written once in rides.mjs:course, by the player's choice. The engine holds one coaster only.
 
-Visitors walk a graph of crossings to a ride, a stall or a bench. They choose a ride by how near it is and how much room its queue has. Without the distance, queues fell from 120 people to 33 in two and a half minutes because everybody was walking. Each visitor joins the line, goes through the gate, takes a seat, rides, steps off and leaves by the exit side.
+Every length of track, rim and arm is tied to the map blocks under it. When those go, a train leaves the track at the gap with the speed it has. A wheel, tower or swing with its legs gone comes down whole. Children are never hurt.
 
-Triangle or V joins the front of a queue and gets off again. Pressing twice while moving jumps. One front seat on each coaster train is left for the player. Dodgems are driven with the stick.
+Visitors walk between crossings to a ride, a stall or a bench, choosing by distance and room in the queue.
 
-Coaster trains must wait eight seconds after leaving the station before the brakes may catch them again. Without that the train that had just left was stopped at once.
+Triangle or V joins the front of a queue and gets off again; twice while moving jumps. Dodgems are driven with the stick.
 
-Check with `node tools/engine.mjs check "park --day" "park --rides" "park --track" "park --plane"`, then look at the pictures in order.
+Check with `node tools/engine.mjs check "park --fence" "park --day" "park --rides" "park --track" "park --plane"`, then look at the pictures. Faults already met: [history/park-2027-01-02.md](history/park-2027-01-02.md).

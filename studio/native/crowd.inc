@@ -257,11 +257,12 @@ static void brace(Soul& s){
   if(joint.b>=F::UpperL&&joint.b<=F::LowerR)d.aim[j]=F::back(target[joint.a])*target[joint.b];
  }
 }
+static bool spared(const F::Look&);
 static void throwDown(Soul& s,V v,float force){
- if(s.state==Down&&limp(s)&&!s.carried){Dolls::hit(s.doll,Dolls::doll[s.doll-1].p[F::Trunk],v*.8f,.9f);s.hurt=B(s.hurt||force>7.5f);return;}
+ if(s.state==Down&&limp(s)&&!s.carried){Dolls::hit(s.doll,Dolls::doll[s.doll-1].p[F::Trunk],v*.8f,.9f);s.hurt=B(s.hurt||(force>7.5f&&!spared(s.look)));return;}
  if(s.state==Down&&s.hurt&&force<6)return;if(s.state==AtPost&&s.post>=0&&seatPose(s.pose))s.p.y=mx(s.p.y,s.floor);
  s.tumble=s.airTime=0;s.spin=clamp(len(v)*.45f,.8f,6.f)*(s.seed&1?-1.f:1.f);
- s.state=Down;s.since=simTick;s.v=v;s.hurt=B(s.hurt||force>7.5f);s.until=simTick+60*(3+U(4*rnd(s.seed+simTick)));s.tilt=0;s.doll=0;s.loose=0;if(away(s.p)<78){s.doll=Dolls::start(posture(s),v,s.seed+simTick);s.loose=1;if(force>3)brace(s);}if(s.doll&&!s.dead&&!s.hurt&&force<9)Dolls::doll[s.doll-1].steady=clamp(1.25f-.06f*force-.07f*len(v),0,1);if(!s.doll&&flat2(v)>.05f)s.f=-level(v);s.post=-1;++fallen;if(force>7.5f){bruise(s.look,s.seed+simTick,2+int(force>11));}
+ s.state=Down;s.since=simTick;s.v=v;s.hurt=B(s.hurt||(force>7.5f&&!spared(s.look)));s.until=simTick+60*(3+U(4*rnd(s.seed+simTick)));s.tilt=0;s.doll=0;s.loose=0;if(away(s.p)<78){s.doll=Dolls::start(posture(s),v,s.seed+simTick);s.loose=1;if(force>3)brace(s);}if(s.doll&&!s.dead&&!s.hurt&&force<9)Dolls::doll[s.doll-1].steady=clamp(1.25f-.06f*force-.07f*len(v),0,1);if(!s.doll&&flat2(v)>.05f)s.f=-level(v);s.post=-1;++fallen;if(force>7.5f){bruise(s.look,s.seed+simTick,2+int(force>11));}
  puff({s.p+V{0,1,0},.08f,s.look.colour[F::Top],PuffVisualOnly|3u,v*.2f});
 }
 #include "manner.inc"
@@ -485,14 +486,14 @@ static void hazards(){
    const V d=Phys::mag(centre-b.p);
    if(d.x>b.ext.x+.26f||d.z>b.ext.z+.26f||d.y>b.ext.y+.85f)return;
    // A falling slab must actually reach the person. A building's bounds include empty rooms.
-   if(!s.dead&&b.v.y< -5.f&&b.mass>180){
+   if(!s.dead&&!spared(s.look)&&b.v.y< -5.f&&b.mass>180){
     for(int a=b.first,left=64;a>=0&&left-->0;a=Phys::parts[a].next){
      const auto& part=Phys::parts[a];const V gap=Phys::mag(b.r.back(centre-Phys::world(b,part)))-part.h;
      if(gap.x>.18f||gap.y>.26f||gap.z>.18f||Phys::volume(part.h)<.09f)continue;
      s.dead=s.hurt=1;s.lame=0;break;
     }
    }
-   if(s.state==Down&&limp(s)){Dolls::wake(s.doll);if(v*b.mass>400)s.hurt=1;return;}
+   if(s.state==Down&&limp(s)){Dolls::wake(s.doll);if(v*b.mass>400&&!spared(s.look))s.hurt=1;return;}
    if(s.state==Down&&simTick-s.since<20)return;
    throwDown(s,V{b.v.x*.5f,mx(0,b.v.y*.1f),b.v.z*.5f}+level(s.p-b.p)*1.4f,v*mn(1.6f,.5f+b.mass*.01f));
   });}
@@ -652,7 +653,7 @@ const bool calm=s.state==Stroll||s.state==AtPost||s.state==Going||s.state==Leave
     const V q=Dolls::hipsOf(d);s.p={q.x,q.y-.13f*s.look.tall,q.z};
     // Peak contact includes the fall itself. Blasts, vehicles and blood
     // loss still incapacitate survivors independently of that peak.
-    if(d.knock>7.5f&&!s.lame)s.hurt=1;
+    if(d.knock>7.5f&&!s.lame&&!spared(s.look))s.hurt=1;
     if(!d.asleep||(simTick+s.seed)%16==0){const float y=groundY(q+V{0,.12f,0},1.f);if(y>-900)s.p.y=s.floor=y;if(d.asleep&&(y<-900||ab(y-(q.y-.13f*s.look.tall))>.45f)&&!d.wet)Dolls::wake(s.doll);}
     if(!s.hurt&&s.lame&&simTick>s.until&&(d.asleep||d.age>1.6f)&&!d.wet){const V up=F::turned(d.q[F::Trunk],{0,1,0});V to=s.p-s.threat;to.y=0;s.prone=true;s.f=s.go=level(V{up.x,0,up.z}+V{.001f,0,0});s.go=level(to);if(dot(s.f,s.go)<-.6f)s.f=s.go;s.state=Crawl;s.since=simTick;s.loose=1;s.stuck=false;s.nextLook=0;s.speed=.5f;for(U i=0;i<F::limbs;i++){d.was[i]=d.p[i];d.wasQ[i]=d.q[i];}return;}
     if(!s.hurt&&!s.lame&&simTick>s.until&&(d.asleep||(d.age>2&&d.quiet>4))&&!d.wet){

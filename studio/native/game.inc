@@ -41,7 +41,7 @@ namespace Flight {struct State;static bool dentAt(V,V);void dropPieces();bool ai
 namespace News {static bool over(V p,V h);static bool ray(V,V,float&,V&);static float floor(V,float,float);static int spots(V*,float*,int);static bool shot(V,V);static int hit(V,float);static bool burning(V,float,V&);static void douse(V);static void step();static void look();static void draw();static void reset();}
 bool watching;
 namespace Rail {bool lost(int);Phys::Basis lying(int);bool struckBy(int,V,float);}
-namespace Park {static bool overlap(V,V);static bool inWay(V,V);static bool ray(V,V,float&,V&);static int hit(V,V,float);static void struck(V,float,V,int);static bool riding(int);static Camera view(int);static void ride_(float,float,float,int);static bool toggle(int);static const char* hint(int);static void reset();static void step();static void draw();}
+namespace Park {static bool overlap(V,V);static bool gateShut(V,V);static bool inWay(V,V);static bool ray(V,V,float&,V&);static int hit(V,V,float);static void struck(V,float,V,int);static bool riding(int);static Camera view(int);static void ride_(float,float,float,int);static bool toggle(int);static const char* hint(int);static void reset();static void step();static void draw();}
 namespace Sleigh {bool overlap(V,V);float floor(V,float);bool ray(V,V,float&,V&);int hit(V,V,float);Camera chase(bool);}
 namespace Holiday {void reset(bool);void step();void find();bool write(H);bool read(H);void remember();void restore();}
 namespace Menu {bool blocks(int);bool localPanel();void wheelFor06(int);bool hostInput06();bool handle();extern int page;}
@@ -79,7 +79,7 @@ void visitStreet(int);
 static bool occupied(V p,V h,bool planThroughDoors){
  bool found=false;
  query(p,h,[&](int i){if(Terrain::ignore(i)||(planThroughDoors&&::Doors::closedLeaf(i)))return;const auto& b=boxes[i];if(ab(b.p.y-p.y)+.001f<b.s.y*.5f+h.y&&ab(b.p.x-p.x)+.001f<b.s.x*.5f+h.x&&ab(b.p.z-p.z)+.001f<b.s.z*.5f+h.z)found=true;});
- return found||Terrain::overlap(p,h)||Phys::overlap(p,h)||Flight::wreckOverlap(p,h)||Sleigh::overlap(p,h);
+ return found||Terrain::overlap(p,h)||Phys::overlap(p,h)||Flight::wreckOverlap(p,h)||Sleigh::overlap(p,h)||(mapMode&&!planThroughDoors&&Park::gateShut(p,h));
 }
 bool overlap(V p,V h){return occupied(p,h,false);}
 // What stops a vehicle: everything but leaves, which it brushes aside.
@@ -93,7 +93,7 @@ static bool barred(V p,V h){
 static bool caught; // in among loose pieces already: they give way
 static bool tangled; // in among the ribs of a wreck with no way up: they give way too
 bool blocked(V p,V h){
- if(!mapMode||!Phys::pieces)return overlap(p,h);
+ if(!mapMode||!Phys::pieces)return overlap(p,h)||(mapMode&&Park::inWay(p,h)); // the park has no loose pieces until something breaks
  bool found=false;
  query(p,h,[&](int i){if(Terrain::ignore(i))return;const auto& b=boxes[i];if(ab(b.p.y-p.y)+.001f<b.s.y*.5f+h.y&&ab(b.p.x-p.x)+.001f<b.s.x*.5f+h.x&&ab(b.p.z-p.z)+.001f<b.s.z*.5f+h.z)found=true;});
  if(found||Terrain::overlap(p,h)||Phys::overlap(p,h,Phys::Standing)||(!tangled&&Flight::wreckOverlap(p,h))||Sleigh::overlap(p,h))return true;

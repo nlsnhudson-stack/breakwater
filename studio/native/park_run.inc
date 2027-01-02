@@ -17,7 +17,7 @@ static void comet(Ride& r){
    else{r.phase=Load;r.t=t.t;if(!r.closed){admit(r);float gap=1e9f,g;if(o.running&&o.phase>=0&&lapped(o.s,stopAt,liftEnd+25,g))gap=0;if(t.t>4&&loaded(r)&&gap>0&&!inBay(r,2)){t.running=true;t.phase=Run;t.t=0;if(!replay&&close_(r))Audio::cue(Audio::BearingCrack,lineAt(t.s).p,.25f);}}}
    t.v=0;
   }else{
-   float slope=0;for(int k=0;k<4;k++)slope+=lineDir(t.s-1.55f-k*2.78f).y*.25f;t.v+=(-9.8f*slope-.06f-.0009f*t.v*ab(t.v))/60;float gap;
+   float slope=0;for(int k=0;k<4;k++)slope+=lineDir(t.s-1.55f-k*2.78f).y*.25f;t.v+=(-9.8f*slope-.045f-.00042f*t.v*ab(t.v))/60;float gap;
    if(lapped(t.s,stopAt-.3f,leaveAt+6,gap))t.v=chase(t.v,3.2f,1.6f/60);
    if(lapped(t.s,leaveAt,liftEnd,gap)&&slope>.02f&&t.v<4.8f)t.v=chase(t.v,4.8f,2.5f/60)+mx(0,9.8f*slope/60);
    const bool held=!o.running&&o.phase>=0;if(t.t>8&&lapped(t.s,brakeAt,stopAt,gap)){float go=gap;if(held)lapped(t.s,brakeAt,holdAt,go);if(held&&go<-1)go=gap;
@@ -64,6 +64,6 @@ static void step(){
  if(!mapMode||replay)return;find();if(!there)return;paths();const float away_=C::away(parkMid)-parkReach;
  for(int w=0;w<2;w++)if(on[w]>=0||wait_[w]>=0){const auto& u=w?guest:user;if(u.mode!=1||(w&&!split)||Flight::aboard(w)){if(on[w]>=0)seat[seatOn[w]].how=0;on[w]=wait_[w]=-1;}else if(wait_[w]>=0&&on[w]<0){const int i=atRide(u,true);if(i!=wait_[w]||ride[wait_[w]].closed){if(ride[wait_[w]].closed)notice("This ride is closed");wait_[w]=-1;}}}
  if(away_>1500)return;if(close_()){if(!awake_)wake();}else if(awake_&&!near_(C::eyeOf(0),230)&&!(split&&near_(C::eyeOf(1),230)))sleep();
- hold();for(int i=0;i<rides;i++){auto& r=ride[i];if(!r.fallen)machine(r);settleCars(r);seatsStep(r);}loose();aircraft(0);aircraft(1);visitors();
+ hold();gatesStep();for(int i=0;i<rides;i++){auto& r=ride[i];if(!r.fallen)machine(r);settleCars(r);seatsStep(r);}loose();aircraft(0);aircraft(1);visitors();
 }
 }
