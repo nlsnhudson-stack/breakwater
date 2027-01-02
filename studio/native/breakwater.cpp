@@ -299,6 +299,7 @@ void play(){
 #include "water_checks.inc"
 #include "blast_checks.inc"
 #include "walk_checks.inc"
+#include "manner_checks.inc"
 #include "lift_checks.inc"
 #include "arsenal_checks.inc"
 #include "arsenal_heavy_checks.inc"
@@ -416,6 +417,7 @@ extern "C" void mainCRTStartup(){
  else if(opt("--map-ride"))BellQA::mapRide();
  else if(opt("--map-sound"))SoundQA::all();
  else if(opt("--map-people"))BellQA::mapPeople();
+ else if(opt("--map-manner"))MannerQA::run();
  else if(opt("--map-rescue"))BellQA::mapRescue();
  else if(opt("--map-lanes"))BellQA::mapLanes();
    else if(opt("--map-planes"))BellQA::mapPlanes();

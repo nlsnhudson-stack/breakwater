@@ -62,6 +62,7 @@ static void changedRooms(){
    a.unsafe=true;
   }
  }
+ for(int j=0;j<changes&&j<24;j++){const auto& e=damage[j];if(e.collapse||(e.high.x-e.low.x+e.high.z-e.low.z)*(e.high.y-e.low.y)>3.5f)shaken(e.low,e.high,e.collapse,int(e.owner));}
  for(int i=0;i<count;i++){
   Soul& s=souls[i];
   if((s.state!=AtPost&&s.state!=Going)||s.post<0||s.unit||s.carried)continue;

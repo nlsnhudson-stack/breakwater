@@ -9,6 +9,9 @@
 //   node tools/engine.mjs pictures out.png 3 name name ...   the pictures of the last check side by side
 //   node tools/engine.mjs speed               a plane into a tower, frames a second (--street for the shops)
 //   node tools/engine.mjs list                every check there is
+//   add --who=people to any of these          a build, pictures and logs of your own, when two agents share the folder
+//   add --from=<folder> to build              a copy of native/ kept elsewhere, to try an edit before it goes in
+// Builds and checks take turns whoever asks, so only one is ever running.
 import {placeRoutines} from '../routines.mjs'
 import {placeWeapons} from '../weapons.mjs'
 import {placeHorse} from '../horses.mjs'
@@ -18,8 +21,9 @@ import path from 'node:path'
 import {fileURLToPath} from 'node:url'
 import {spawnSync} from 'node:child_process'
 import {PNG} from 'pngjs'
-const studio=path.join(path.dirname(fileURLToPath(import.meta.url)),'..'),native=path.join(studio,'native'),work=path.join(native,'work'),run=path.join(work,'run'),src=path.join(work,'src'),logs=path.join(work,'logs')
+const studio=path.join(path.dirname(fileURLToPath(import.meta.url)),'..'),native=path.join(studio,'native'),work=path.join(native,'work')
 const [what,...rest]=process.argv.slice(2),flag=Object.fromEntries(rest.filter(a=>a.startsWith('--')).map(a=>{const [k,v]=a.slice(2).split('=');return [k,v??true]})),plain=rest.filter(a=>!a.startsWith('--'))
+const who=/^[a-z]+$/.test(flag.who??'')?'-'+flag.who:'',run=path.join(work,'run'+who),src=path.join(work,'src'+who),logs=path.join(work,'logs'+who),exe='Check'+who
 const sh=(file,args,more={})=>spawnSync(file,args,{encoding:'utf8',maxBuffer:1<<28,...more}),stop=why=>{console.error(why);process.exit(1)}
 const code=f=>/\.(inc|cpp|h)$/.test(f)
 function sources(){
@@ -28,7 +32,7 @@ function sources(){
   const top=sh('git',['rev-parse','--show-toplevel'],{cwd:studio}).stdout.trim(),r=sh('git',['ls-files','-z','--','studio/native/*.inc','studio/native/*.cpp','studio/native/*.h','studio/native/effects'],{cwd:top})
   const out=sh('git',['checkout-index','--prefix='+path.relative(top,path.join(work,'staged')).replaceAll('\\','/')+'/','-f','-z','--stdin'],{cwd:top,input:r.stdout});if(out.status)stop(out.stderr)
   fs.rmSync(src,{recursive:true,force:true});fs.renameSync(path.join(work,'staged/studio/native'),src);fs.rmSync(path.join(work,'staged'),{recursive:true,force:true})
- }else{for(const f of fs.readdirSync(native))if(code(f))fs.copyFileSync(path.join(native,f),path.join(src,f));fs.cpSync(path.join(native,'effects'),path.join(src,'effects'),{recursive:true})}
+ }else{const from=flag.from?path.resolve(flag.from):native;for(const f of fs.readdirSync(from))if(code(f))fs.copyFileSync(path.join(from,f),path.join(src,f));fs.cpSync(path.join(from,'effects'),path.join(src,'effects'),{recursive:true})}
 }
 function syntax(){
  const sdk=path.join(process.env.LOCALAPPDATA??'','Android/Sdk/ndk/27.1.12297006/toolchains/llvm/prebuilt/windows-x86_64/bin'),tc=[process.env.BREAKWATER_LLVM_BIN,sdk].find(d=>d&&fs.existsSync(path.join(d,'clang++.exe')));if(!tc)stop('No compiler: see BUILD.md')
@@ -36,9 +40,9 @@ function syntax(){
  const bad=(r.stderr??'').split('\n').filter(l=>/error/.test(l));console.log(bad.slice(0,40).map(l=>l.slice(0,220)).join('\n')||'No errors');return !r.status
 }
 function build(){
- const t=Date.now();sources();const r=sh('powershell.exe',['-NoProfile','-ExecutionPolicy','Bypass','-File',path.join(native,'build.ps1'),'-Name','Check','-Source',src,...(flag.full?[]:['-Quick'])])
+ const t=Date.now();sources();const r=sh('powershell.exe',['-NoProfile','-ExecutionPolicy','Bypass','-File',path.join(native,'build.ps1'),'-Name',exe,'-Source',src,...(flag.full?[]:['-Quick'])])
  if(r.status){console.log((r.stdout+r.stderr).split('\n').filter(l=>/error/i.test(l)).slice(0,30).join('\n'));stop('Not built')}
- fs.mkdirSync(run,{recursive:true});fs.renameSync(path.join(native,'run/Check.exe'),path.join(run,'Check.exe'));console.log(`Built ${flag.staged?'what is staged':'the folder as it is'} in ${Math.round((Date.now()-t)/1000)}s`)
+ fs.mkdirSync(run,{recursive:true});fs.renameSync(path.join(native,`run/${exe}.exe`),path.join(run,exe+'.exe'));console.log(`Built ${flag.staged?'what is staged':flag.from?'your copy':'the folder as it is'} in ${Math.round((Date.now()-t)/1000)}s`)
 }
 // The map is nearly a gigabyte, so it is the same file under another name, not a copy.
 function data(){
@@ -62,22 +66,22 @@ async function turn(){
  for(let i=0;i<600;i++){
   try{fs.mkdirSync(lock);held=true;fs.writeFileSync(path.join(lock,'pid'),String(process.pid));return}catch(e){if(e.code!=='EEXIST')throw e}
   let gone=false;try{process.kill(+fs.readFileSync(path.join(lock,'pid'),'utf8'),0)}catch(e){gone=e.code==='ESRCH'}
-  if(gone)fs.rmSync(lock,{recursive:true,force:true});else{if(!i)console.log('Another check is running; waiting');await new Promise(r=>setTimeout(r,1000))}
+  if(gone)fs.rmSync(lock,{recursive:true,force:true});else{if(!i)console.log('Another build or check is running; waiting');await new Promise(r=>setTimeout(r,1000))}
  }stop('Another check has been running for ten minutes')
 }
 process.on('exit',()=>{if(held)fs.rmSync(lock,{recursive:true,force:true})})
 function once(name,options,w,h){
  const log=path.join(run,'profile.log');fs.rmSync(log,{force:true,maxRetries:20,retryDelay:250});const t=Date.now()
- const r=sh('powershell.exe',['-NoProfile','-ExecutionPolicy','Bypass','-File',path.join(native,'Test-Native.ps1'),'-Name','Check','-Label','check','-Dir',run,'-Options',options,'-Width',String(w),'-Height',String(h)],{timeout:1000*(+flag.limit||300)})
+ const r=sh('powershell.exe',['-NoProfile','-ExecutionPolicy','Bypass','-File',path.join(native,'Test-Native.ps1'),'-Name',exe,'-Label','check','-Dir',run,'-Options',options,'-Width',String(w),'-Height',String(h)],{timeout:1000*(+flag.limit||300)})
  const text=fs.existsSync(log)?fs.readFileSync(log,'utf8'):'';fs.writeFileSync(path.join(logs,name.replace(/\W.*/,'')+'.log'),text);const lines=text.split(/\r?\n/),bad=lines.filter(l=>/\bFAIL\b|^ERROR/.test(l))
  if(/^Exit 126\s*$/im.test(r.stdout+r.stderr))bad.push('Ended by the runner: under 2 GB of memory or disk was free, or it took seven minutes. Not a fault in the game: run it again with nothing else going on')
  return {ok:r.status===0&&/EXIT complete/.test(text)&&!bad.length,bad,lines,seconds:Math.round((Date.now()-t)/1000)}
 }
 const option=n=>n.startsWith('--')?n:n==='controller'?'--controller-map':'--map-'+n
-async function ready(){if(!fs.existsSync(path.join(run,'Check.exe')))stop('Build first: node tools/engine.mjs build');if(playing())stop('The game is being played. Do not close it: run checks later.');await turn();data()}
+async function ready(){if(!fs.existsSync(path.join(run,exe+'.exe')))stop('Build first: node tools/engine.mjs build'+(who&&' --who='+flag.who));if(playing())stop('The game is being played. Do not close it: run checks later.');await turn();data()}
 
 if(what==='syntax')process.exitCode=syntax()?0:1
-else if(what==='build')build()
+else if(what==='build'){await turn();build()}
 else if(what==='list')console.log([...fs.readFileSync(path.join(native,'breakwater.cpp'),'utf8').matchAll(/opt\("--map-([a-z-]+)"\)/g)].map(m=>m[1]).filter((n,i,a)=>a.indexOf(n)===i).sort().join(' ')+' controller')
 else if(what==='check'){
  if(!plain.length)stop('Which? node tools/engine.mjs list');await ready();let failed=0

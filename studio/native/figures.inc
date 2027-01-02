@@ -81,7 +81,7 @@ static U actingStyle(U seed){
 }
 struct Entry {float joint[bones*12];U colour[room];float shape[4];U word[4];float face[4],mood[4],wound[4][4],profile[8],expression[4];};
 static_assert(sizeof(Entry)==1152+64+64+64+48);
-struct Seen {V foot,f,up;Look look;Stance stance;float open,sort;const Limp* limp;V eyeAt;int thing;V wristGoal[2];U planted;};
+struct Seen {V foot,f,up;Look look;Stance stance;float open,sort;const Limp* limp;V eyeAt;int thing;V wristGoal[2];U planted;V surface[2];float holding[2];}; // holding: how far the hand has got to it, where it is not the ground
 static Limp limps[most];static int limpN;
 static Seen seen[most];static int count;
 static Entry* sent;static int total;
@@ -124,7 +124,7 @@ static void place(const Seen& q,V eye,V* at,Axes* turn,Axes* drawn,Spin* parts_=
   const Axes h=about(plain(turn[ForeL+i]),1,o*s.palm[i]);joint(HandL+i,ForeL+i,as(about(h,0,o*s.wrist[i])));
   if((q.planted&(1u<<i))&&loose<.001f){
    // Solve the two real bone lengths, with the elbow outside the ribcage.
-   const V shoulder=at[ArmL+i],delta=q.wristGoal[i]-eye-shoulder;
+   const V shoulder=at[ArmL+i],free=at[HandL+i],delta=(q.holding[i]>0?free+(q.wristGoal[i]-eye-free)*q.holding[i]:q.wristGoal[i]-eye)-shoulder;const bool wall=q.holding[i]>0;const Axes loose_=turn[HandL+i];
    const float a=k*len(R[ForeL+i]-R[ArmL+i]),b=k*len(R[HandL+i]-R[ForeL+i]);
    const float d=clamp(len(delta),ab(a-b)+.002f,a+b-.001f),along=(a*a-b*b+d*d)/(2*d);
    const V dir=norm(delta),pole=r*o-up*.32f+V{0,.15f,0};
@@ -137,9 +137,10 @@ static void place(const Seen& q,V eye,V* at,Axes* turn,Axes* drawn,Spin* parts_=
    turn[ArmL+i]=bone(elbow-shoulder);drawn[ArmL+i]=thick(turn[ArmL+i]);
    at[ForeL+i]=elbow;turn[ForeL+i]=bone(wrist-elbow);drawn[ForeL+i]=thick(turn[ForeL+i]);
    if(parts_)for(int j=0;j<2;j++){Axes m=plain(turn[(j?ForeL:ArmL)+i]);parts_[(j?LowerL:UpperL)+i]=spinOf({m.x/k,m.y/k,m.z/k});}
-   const V forward=norm(V{up.x,0,up.z}),across=norm(cross(forward,V{0,1,0}));
+   const V face=wall?q.surface[i]:V{0,1,0},forward=wall?norm((ab(face.y)>.5f?f:up*.94f+f*.34f)-face*dot(ab(face.y)>.5f?f:up*.94f+f*.34f,face)):norm(V{up.x,0,up.z}),across=norm(cross(forward,face));
    at[HandL+i]=wrist;
-   turn[HandL+i]=drawn[HandL+i]=as(Axes{across*(-o*k),forward*(-k),V{0,o*k,0}});
+   turn[HandL+i]=drawn[HandL+i]=as(Axes{across*(-o*k),forward*(-k),face*(o*k)});
+   if(wall&&q.holding[i]<1){auto pure=[&](const Axes& m){return spinOf({m.x/k,m.y/k,m.z/k});};const Axes m=axesOf(between(pure(loose_),pure(turn[HandL+i]),q.holding[i]));turn[HandL+i]=drawn[HandL+i]={m.x*k,m.y*k,m.z*k};}
   }
   joint(FingersL+i,HandL+i,as(about(plain(turn[HandL+i]),0,o*s.curl[i])));
   joint(ThighL+i,Pelvis,give(LegL+i,about(about(about(root,2,s.thigh[i]),0,-o*s.splay[i]),1,-o*s.out[i])),wide);

@@ -119,3 +119,32 @@ Compare three matched runs per version with the same camera, seed, resolution an
 - [Ubisoft on Watch Dogs Legion](https://news.ubisoft.com/en-us/article/4po3S9Pwp1YcgBmGPmQxAh/watch-dogs-legion-the-tools-that-built-london) describes consistent schedules. Borrow continuity for people the player follows.
 - [IO Interactive on Hitman Absolution](https://media.gdcvault.com/gdceurope2012/Presentations/Programming/Kasper_Fauerby_Programming_CrowdsInHitman.pdf) describes ambient crowds and panic evacuation. Apply that distinction to office floors.
 - [Game Developer on GTA IV and Euphoria](https://www.gamedeveloper.com/game-platforms/product-i-grand-theft-auto-iv-i-using-naturalmotion-s-euphoria) documents procedural animation. The balance and reaction ideas above are a Breakwater design using its existing tools.
+
+## Street people overhaul (2 January 2027)
+
+<!-- topics: people -->
+The player asked for a massive overhaul of everyday behaviour and animation. What reads as crude is between the poses. People stop from full pace in one tick, rotate with their feet still, reverse in a snap, part only once they already overlap and stroll away from a disaster as if nothing happened.
+
+<!-- topics: people -->
+Priorities are fear, solid holds and falls. Escape routes stay as they are. Built and checked on a copy of the last commit.
+
+<!-- topics: people -->
+Fear, in native/fear.inc. Soul::dread runs from 0 to 1 and fades over about a minute. It rises when a wall or floor nearby goes, somebody is killed in view, or a plane passes close. It changes the pose, the walk, where they look and what they do next. Nobody takes out a phone in a wrecked room. Everybody on the floor hears a wall go, and so does next door. Anyone held up on the way out stays frightened. Before that they dropped back to an idle pose with folded arms.
+
+<!-- topics: people -->
+Holds, in the same file. A frightened person looks for a real wall or rail with rays, puts the hand on that surface and lets go when it is no longer there. With nothing in reach they hold themselves instead of thin air.
+
+<!-- topics: people -->
+Falls, in native/reflex.inc. Somebody shoved fights to stay up, then puts hands to the ground and protects the head, then curls up if hurt. The dead, anyone torn apart and everyone in a cabin skip it. Failed first: letting people balance as they step off a ledge held them upright all the way down, so they landed feet first at full speed and the hips folded the wrong way (1.37 radians past the limit). Stepping off now sets Doll::steady to zero. Across 96 varied falls none fails.
+
+<!-- topics: people -->
+Movement, in native/manner.inc. Brake over several steps and ease off again. Turn at a limited rate, slowing for a sharp turn, with small steps when turning on the spot. Blend walking into standing by pace. Lean into a start, back from a stop and with the slope. Head leads, shoulders follow, feet last.
+
+<!-- topics: people -->
+Behaviour, in the same file. Look about three seconds ahead and drift aside before a meeting, including for the player. Couples match pace and wait for one another. Move to the edge of the pavement before stopping with a phone. Glance at runners, somebody on the ground or whatever others are staring at. Join a rush when enough people run past. Stay wary for a minute after a scare, walking faster, looking back and not stopping for a phone. Somebody barged by the player staggers, then gives them a look.
+
+<!-- topics: people performance -->
+Result on the same street, before and after. Hard stops 55 to 29, snap turns 427 to 0, people too close 260 to 17, crowd step 0.11 to 0.14 ms. Repeat with `check manner`, and add `--manner-shots` for pictures. Keep walk, people, dolls and moves passing. Children stay safe and nobody loses an escape route.
+
+<!-- topics: people emergency-services aircraft -->
+Left to the fault session: limbs, gore and blast throws (F097), cabin bracing (F093), crews and rescue. Shared files crowd.inc, figures.inc and dolls.inc get small hooks only.

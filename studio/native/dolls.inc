@@ -11,7 +11,7 @@ struct Joint {B a,b;V pa,pb;bool hinge;float out,front,half,twist,tone;Spin rest
 struct Build {V com[limbs],soft[limbs];float light[limbs];Ball ball[ballN];Joint joint[limbs-1];V hipsAt;};
 struct Near {V c,half,v;Phys::Basis r;bool square;float grip;bool gives;};
 struct Doll {
- U detached;bool used,asleep,woman,held,wet;B quiet,sunk,strained;float tall,girth,tone,age,knock,air,swift;U seed,kept,born;V pull;
+ U detached;bool used,asleep,woman,held,wet;B quiet,sunk,strained;float tall,girth,tone,age,knock,air,swift,steady;U seed,kept,born;V pull;
  V p[limbs],v[limbs],w[limbs],was[limbs],lay[limbs],heldAt;Spin q[limbs],wasQ[limbs],aim[limbs-1],heldTurn;
  // The sums are done from a point close by. Out in the map a place is only good to
  // half a millimetre, and that over a six-hundredth of a second is a third of a metre a second.
@@ -105,6 +105,7 @@ static bool entry(V from,V to,V h,int& axis,float& side){
  float a=0,b=1;int by=-1;for(int i=0;i<3;i++){const float o=Phys::axis(from,i),v=Phys::axis(to,i)-o,e=Phys::axis(h,i)-.002f;if(ab(v)<1e-7f){if(ab(o)>=e)return false;continue;}const float k=1/v,x=(-e-o)*k,y=(e-o)*k,n=mn(x,y);if(n>a){a=n;by=i;}b=mn(b,mx(x,y));if(b<=a)return false;}
  if(by<0)return false;axis=by;side=Phys::axis(from,by)<0?-1.f:1.f;return true;
 }
+#include "reflex.inc"
 static void run(Doll& d){
  const Build& b=build_[d.woman];const float k=d.tall;
  // A tenth of a kilometre on, the point moves along with it.
@@ -132,10 +133,11 @@ static void run(Doll& d){
  // initial brace releases quickly, leaving the limbs free to follow momentum.
  const bool cabin=d.owner||d.held||d.swift>0;
  const bool aloft=cabin&&d.air>.15f;
- const float tone=d.tone*(d.held?1.f:cabin?(aloft?.55f:F::ramp(.95f,.10f,d.age)):F::ramp(.82f,.07f,d.age)*(d.air>.12f?.38f:1.f));
+ float tone=d.tone*(d.held?1.f:cabin?(aloft?.55f:F::ramp(.95f,.10f,d.age)):F::ramp(.82f,.07f,d.age)*(d.air>.12f?.38f:1.f));
  if(aloft&&d.tone>.3f&&!d.held){const float t=d.age*11;const F::Axes id={{1,0,0},{0,1,0},{0,0,1}};for(int i=0;i<2;i++){const float o=i?1.f:-1.f,u=t+i*2.4f+d.seed%7;d.aim[2+i]=F::spinOf(F::about(F::about(id,2,1.7f+.9f*sinf(u)),0,-o*(.7f+.5f*cosf(u))));d.aim[4+i]=F::spinOf(F::about(id,2,.5f+.4f*sinf(u*.8f)));d.aim[6+i]=F::spinOf(F::about(id,2,.5f+.6f*sinf(t*.8f+i*3.1f)));d.aim[8+i]=F::spinOf(F::about(id,2,-.7f-.5f*sinf(t*.8f+i*3.1f+1)));}}
  // Strapped in and out of their wits: the arms go where they can, the legs kick, and whatever pulls on them pulls.
  if(d.held&&d.flail>.05f){const float t=d.age*8.5f,g=d.flail;const F::Axes id={{1,0,0},{0,1,0},{0,0,1}};for(int i=0;i<2;i++){const float o=i?1.f:-1.f,u=t*(i?1.f:1.13f)+i*2.4f+d.seed%7;d.aim[2+i]=F::spinOf(F::about(F::about(id,2,g*(1.9f+.8f*sinf(u))),0,-o*g*(.45f+.45f*cosf(u*.7f))));d.aim[4+i]=F::spinOf(F::about(id,2,g*(.6f+.5f*sinf(u*1.3f+1))));}}
+ reflex(d,tone);
  V p0[limbs];Spin q0[limbs];float hard=0,gapWorst=0,bendWorst=0,deepWorst=0;bool landed=false;int bent=0;// What lies on the ground is soon still.
  const float idle=d.air>(cabin?0.f:.065f)||d.held?0:(cabin?F::ramp(1.f,4.5f,d.age):F::ramp(.9f,3.4f,d.age))*F::ramp(3.5f,.8f,len(d.v[0])),slow=1-(.9f+11*idle)*h,drag=1-7*idle*h;
  auto turnBoth=[&](int a,int c_,V by,float compliance,float most_=1e9f){float g=len(by);if(g<1e-6f)return 0.f;const V n=by/g;const V ia=d.held&&a==0?V{}:ease(d,b,a,n),ib=ease(d,b,c_,n);const float w=dot(n,ia)+dot(n,ib);if(w<1e-9f)return g;const float l=mn(g,most_)/(w+compliance);twist(d,a,ia*-l);twist(d,c_,ib*l);
