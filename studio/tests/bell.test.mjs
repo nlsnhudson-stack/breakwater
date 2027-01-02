@@ -7,6 +7,7 @@ import {lots,recipes,uses} from '../bell-recipes.mjs'
 import {loadBell,compile,buildOn,originalOf,plots,freshen} from '../store.mjs'
 import {project,transact,audit,bounds,skins} from '../model.mjs'
 import {scene} from '../scenes.mjs'
+import {rideThings} from '../rides.mjs'
 import {construct,defaults,limits,normal,fitWall,doorways,buildingStyles,originals,styles,rooms,objects,flats,looks} from '../construct.mjs'
 import {relief,grade,shimmer,standard,unrooted} from '../relief.mjs'
 const rowsOf=out=>{const n=out.readUInt32LE();return Array.from({length:n},(_,j)=>({flags:out.readUInt32LE(4+36*j+32),group:out.readUInt32LE(4+36*j+28),key:out.readInt32LE(4+36*n+4*(n+j))}))}
@@ -155,7 +156,7 @@ test('every room and object builds, and bad settings are refused',()=>{
  for(const r in rooms){const made=construct(defaults('Room',r));assert.deepEqual(made.rooms[0].lacks,[],r);assert.ok(made.rooms[0].reachable,r)}
  for(const o in objects)for(const end of [0,1]){const range=Object.fromEntries(Object.entries(objects[o].range??{}).map(([k,v])=>[k,v[end]])),b=bounds(construct({...defaults('Object',o),...range}).blocks);
   // Trees, posts and gates are rooted in the ground, and may be large.
-  const outside=o in outdoor||o in town||o in coast||o in farm||o in fair||o in city;assert.ok(b.lo[1]>(o in coast?-7:o in fair?-14:o in platformThings?-.8:o in park?-.85:outside?-.5:-.06)&&b.s.every(v=>v>.01&&v<(o==='pylon'?190:o in park?60:o in airside?37:o in shipThings?31:outside?31:8)),o)}
+  const outside=o in outdoor||o in town||o in coast||o in farm||o in fair||o in city||o in rideThings;assert.ok(b.lo[1]>(o in coast?-7:o in fair?-14:o in platformThings?-.8:o in park?-.85:outside?-.5:-.06)&&b.s.every(v=>v>.01&&v<(o==='pylon'?190:o in park?60:o in rideThings?35:o in airside?37:o in shipThings?31:outside?31:8)),o)}
  for(const bad of [{kind:'Building',style:'Castle'},{kind:'Building',style:'Cottage',width:90},{kind:'Room',room:'Bedroom',seed:1.5},{kind:'Object',object:'sofa',seats:40},{kind:'Facade',style:'Cottage',width:'8'}])assert.throws(()=>normal(bad),JSON.stringify(bad))
 })
 test('the Make tab only uses code that also runs in the editor window',()=>{

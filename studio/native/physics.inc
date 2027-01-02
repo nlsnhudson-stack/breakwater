@@ -206,6 +206,7 @@ static bool breakRow(int row,V point,V dir,float radius,int fixed=-1){
 static double hitSpent;
 struct HitTimer {double start=isTest?now():0;~HitTimer(){if(isTest)hitSpent+=1000*(now()-start);}};
 int impact(V point,float radius,V velocity,float energy,int mode){
+ if(mapMode)Live::Park::struck(point,radius,velocity,mode);
  HitTimer timer;
  lastDamage={};if(radius<=0)return 0;
  bool ram=mode==5;if(ram)mode=0;

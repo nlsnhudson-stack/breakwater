@@ -6,6 +6,7 @@
 import {placeRoutines} from '../routines.mjs'
 import {placeWeapons} from '../weapons.mjs'
 import {placeHorse,horseFile} from '../horses.mjs'
+import {placePark} from '../parkpack.mjs'
 import fs from 'node:fs'
 import path from 'node:path'
 import v8 from 'node:v8'
@@ -48,9 +49,10 @@ placeWeapons(to)
 horseFile(console.log);placeHorse(to)
 for(const f of [...data,'people.bin','horse.bin','moves.bin','cabin.bin',...fonts])put(path.join(from,f),path.join(to,f))
 if(only){console.log('Engine, people and movements put in',path.resolve(to));process.exit(0)}
-const kept=partCache();fillShelves();const {data:world,report}=packMap(loadMap(name),{cache:kept});kept.close()
+const kept=partCache();fillShelves();const laid=loadMap(name),{data:world,report}=packMap(laid,{cache:kept});kept.close()
 fs.writeFileSync(path.join(to,'map.bwworld.partial'),world);fs.renameSync(path.join(to,'map.bwworld.partial'),path.join(to,'map.bwworld'));bytes+=world.length
 placeRoutines(to)
+placePark(to,laid)
 placeVehicles(to)
 fs.writeFileSync(path.join(to,'breakwater.game'),name+'\n')
 console.log('Made',path.resolve(to),'from',JSON.stringify(name),'-',Math.round(bytes/1e6),'MB',report?JSON.stringify(report).slice(0,200):'')

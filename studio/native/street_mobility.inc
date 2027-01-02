@@ -103,7 +103,7 @@ void streetSelectCar(int choice){
  for(int j=0;j<8;j++)if(StreetMotor::slots[j].choice==choice){StreetMotor::board(j);return;}
 }
 void streetVehicleToggle(){
- using namespace Actors;if(Horse::toggle(0))return;
+ using namespace Actors;if(Horse::toggle(0)||Park::toggle(0))return;
  if(user.mode==2){
   streetParkCar();V f=forward(user.yaw),r={-f.z,0,f.x};
   float w=Road::spec(motorChoice).track+.83f;

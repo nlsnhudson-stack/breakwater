@@ -41,6 +41,7 @@ namespace Flight {struct State;static bool dentAt(V,V);void dropPieces();bool ai
 namespace News {static bool over(V p,V h);static bool ray(V,V,float&,V&);static float floor(V,float,float);static int spots(V*,float*,int);static bool shot(V,V);static int hit(V,float);static bool burning(V,float,V&);static void douse(V);static void step();static void look();static void draw();static void reset();}
 bool watching;
 namespace Rail {bool lost(int);Phys::Basis lying(int);bool struckBy(int,V,float);}
+namespace Park {static bool overlap(V,V);static bool inWay(V,V);static bool ray(V,V,float&,V&);static int hit(V,V,float);static void struck(V,float,V,int);static bool riding(int);static Camera view(int);static void ride_(float,float,float,int);static bool toggle(int);static const char* hint(int);static void reset();static void step();static void draw();}
 namespace Sleigh {bool overlap(V,V);float floor(V,float);bool ray(V,V,float&,V&);int hit(V,V,float);Camera chase(bool);}
 namespace Holiday {void reset(bool);void step();void find();bool write(H);bool read(H);void remember();void restore();}
 namespace Menu {bool blocks(int);bool localPanel();void wheelFor06(int);bool hostInput06();bool handle();extern int page;}
@@ -85,7 +86,7 @@ bool overlap(V p,V h){return occupied(p,h,false);}
 static bool barred(V p,V h){
  bool found=false;
  query(p,h,[&](int i){const auto& b=boxes[i];if((b.flags&255u)==8||Terrain::ignore(i))return;if(ab(b.p.y-p.y)+.001f<b.s.y*.5f+h.y&&ab(b.p.x-p.x)+.001f<b.s.x*.5f+h.x&&ab(b.p.z-p.z)+.001f<b.s.z*.5f+h.z)found=true;});
- return found||Terrain::overlap(p,h)||Phys::overlap(p,h)||Flight::wreckOverlap(p,h)||Sleigh::overlap(p,h);
+ return found||Terrain::overlap(p,h)||Phys::overlap(p,h)||Flight::wreckOverlap(p,h)||Sleigh::overlap(p,h)||Park::overlap(p,h);
 }
 // What a person on foot runs into: all that stands, and of loose rubble only what
 // is chest high. The rest is climbed.
@@ -96,6 +97,7 @@ bool blocked(V p,V h){
  bool found=false;
  query(p,h,[&](int i){if(Terrain::ignore(i))return;const auto& b=boxes[i];if(ab(b.p.y-p.y)+.001f<b.s.y*.5f+h.y&&ab(b.p.x-p.x)+.001f<b.s.x*.5f+h.x&&ab(b.p.z-p.z)+.001f<b.s.z*.5f+h.z)found=true;});
  if(found||Terrain::overlap(p,h)||Phys::overlap(p,h,Phys::Standing)||(!tangled&&Flight::wreckOverlap(p,h))||Sleigh::overlap(p,h))return true;
+ if(Park::inWay(p,h))return true;
  if(caught)return false;
  const float low=mx(p.y-h.y,p.y+h.y-.74f),high=p.y+h.y;
  return Phys::overlap({p.x,.5f*(low+high),p.z},{h.x*.8f,.5f*(high-low),h.z*.8f},Phys::Loose);
@@ -159,6 +161,7 @@ int ray(V o,V dir,float &dist,V &normal,const Flight::State* skip=nullptr){
  if(Terrain::ray(o,dir,dist,normal))row=-3;
  if(Flight::airportRay(o,dir,dist,normal,skip))row=-4;
  if(Sleigh::ray(o,dir,dist,normal))row=-6;
+ if(mapMode&&Park::ray(o,dir,dist,normal))row=-6;
  return row;
 }
 #include "save06.inc"
@@ -211,6 +214,7 @@ Camera getCamera(){
  if(mapMode&&Arsenal::guiding(0))return Arsenal::guideView(0);
  if(watching)return Sleigh::chase(true);
  if(Marine::active())return Marine::view();
+ if(Park::riding(0)&&user.mode==1)return Park::view(0);
  
  V aim=forward(user.yaw,user.pitch);
  if(user.mode!=2){Camera c=walkView06(look(user.eye,user.eye+aim),0);c.tanHalfY*=WeaponSettings::lens(0);return c;}
@@ -238,7 +242,7 @@ void clearWorld(bool restoring=false){
  Swim::reset();
  CarCuts::reset();
  if(!restoring)Tape::reset();
- fallMotion06[0]=fallMotion06[1]={};walkEase06[0]=walkEase06[1]=0;Gait::reset();Horse::reset();
+ fallMotion06[0]=fallMotion06[1]={};walkEase06[0]=walkEase06[1]=0;Gait::reset();Horse::reset();Park::reset();
  carCab06=false;for(int i=0;i<2;i++){third06[i]=false;zoom06[i]=0;kitTick06[i]=-100;pace06[i]=stride06[i]=0;}
  Holiday::reset(restoring);Audio::reset();Fire06::reset();
  Flight::reset();motorReset();Toy::clear();passengerCar=false;
@@ -285,7 +289,7 @@ int execute(Command cmd,bool remember){
  if(mapMode&&!cmd.id&&(cmd.mode==5?0:cmd.mode==4?cmd.strength:cmd.strength*(cmd.mode==2?2.f:1.f))>1.1f)uproar=1;
  if(mapMode&&!cmd.id&&cmd.strength>.25f)WorldTraffic::attend(cmd.p,mn(16,1.5f+2.6f*cmd.strength));
  if(cmd.id==-7)n=Flight::airportHit(cmd.p,cmd.strength);
- else if(cmd.id==-6)n=Sleigh::hit(cmd.p,cmd.d,cmd.strength);
+ else if(cmd.id==-6)n=Sleigh::hit(cmd.p,cmd.d,cmd.strength)+(mapMode?Park::hit(cmd.p,cmd.d,cmd.strength):0);
  else if(cmd.id<=-100)n=Actors::trafficHit(-100-cmd.id,cmd.p,cmd.strength,(cmd.mode==1||cmd.mode==2),cmd.mode==1);
  else if(cmd.id>0&&cmd.id<OWNER_MAX)n=Phys::ownerHit(cmd.id);
  else if(!cmd.id)n=Phys::impact(cmd.p,cmd.strength,cmd.d,cmd.energy,cmd.mode)+(cmd.energy<=0?Flight::airportHit(cmd.p,cmd.strength):0);
@@ -464,7 +468,7 @@ void tick(){
  #ifdef TEST_NATIVE06
  Monitor06::frame.traffic+=1000*(now()-afterPhysics);
  #endif
- ++simTick;if(mapMode)Render::DayClock::step();if(mapMode&&live){Rail::rideTick();ShipPeople::step();Lifts::step();}lap(4);if(mapMode){Crowd::step();CarPeople::step();Horse::step();}lap(5);if(live){Safety::step();Between::after();}Tape::after(live);
+ ++simTick;if(mapMode)Render::DayClock::step();if(mapMode&&live){Rail::rideTick();ShipPeople::step();Lifts::step();}lap(4);if(mapMode){Crowd::step();CarPeople::step();Horse::step();Park::step();}lap(5);if(live){Safety::step();Between::after();}Tape::after(live);
 }
 struct Pad{U serial;unsigned short buttons;B lt,rt;short lx,ly,rx,ry;};
 #include "sony06.inc"
@@ -496,6 +500,7 @@ static bool haul(int who,V toward){
 void travel(float dt,float fwd,float side,bool boost,bool jump,int who){
  if(dt<=0)return;
  if(user.mode==1&&Horse::riding(who)){Horse::ride(dt,fwd,side,boost,jump,who);return;}
+ if(user.mode==1&&Park::riding(who)){Park::ride_(dt,fwd,side,who);return;}
  auto& gait=Gait::body[who];if(user.mode!=1)gait.climb=gait.slide=0;
  float h=user.mode==1?1.68f:1.12f;
  V dir=forward(user.yaw),right={-dir.z,0,dir.x};
@@ -675,16 +680,21 @@ namespace SoundScene {static int footOn(V);void tap(int,V,float,float);}
 #include "horse_settings.inc"
 #include "horse_pose.inc"
 #include "horse.inc"
+#include "park.inc"
+#include "park_people.inc"
+#include "park_run.inc"
+#include "park_draw.inc"
 void carDraw(){StreetLife::draw();
  if(Marine::enabled())Marine::draw();if(mapMode&&afloat())ShipPeople::draw();
  motorRoad();if(Flight::book.parked){
   auto& p=Flight::book;motorBody(p.carState.choice,p.car.eye-V{0,1.12f,0},p.car.yaw,&p.carState);
- }if(user.mode==2)motorDraw(motorChoice);Flight::draw();Flight::details();Toy::draw();Sleigh::draw();Elves::draw();CarPeople::draw();Horse::draw();}
+ }if(user.mode==2)motorDraw(motorChoice);Flight::draw();Flight::details();Toy::draw();Sleigh::draw();Elves::draw();CarPeople::draw();Horse::draw();Park::draw();}
 
 Camera guestView(){
  if(Flight::aboard(1))return Flight::view(1);
  if(mapMode&&Arsenal::guiding(1))return Arsenal::guideView(1);
  if(ShipGuest::active())return ShipGuest::view();
+ if(Park::riding(1)&&guest.mode==1){const User keep=user;user=guest;const Camera c=Park::view(1);user=keep;return c;}
  if(passengerCar&&(user.mode==2||Flight::book.parked)){
   auto& driver=Flight::book.parked?Flight::book.car:user;
   V from=driver.eye+forward(driver.yaw+1.57079633f)*.38f+V{0,.17f,0};
@@ -789,7 +799,7 @@ void inputGuest(float dt){
   done();return;
  }
  if(mapMode&&Lifts::input(dt,1)){done();return;}
- if(tap(32768)&&!passengerCar){if(!Horse::toggle(1))joinVehicle(1);done();return;}
+ if(tap(32768)&&!passengerCar){if(!Horse::toggle(1)&&!Park::toggle(1))joinVehicle(1);done();return;}
  g.yaw+=steady06(1)*dt*(2.f*(keys[39]-keys[37])+2.68f*axisPad(pad.rx));
  g.pitch=clamp(g.pitch+steady06(1)*dt*(1.67f*(keys[38]-keys[40])+2.68f*axisPad(pad.ry)*(invertLook?-1.f:1.f)),-1.53f,1.53f);
  if(passengerCar){
@@ -951,7 +961,7 @@ void inputSample06(float dt){
  if(user.mode==2)forwardInput+=(int(pad.rt)-int(pad.lt))/255.f;
  throttleInput=clamp(forwardInput,-1,1);steeringInput=clamp(keys['D']-keys['A']+axisPad(pad.lx),-1,1);
  boostInput=boost;brakeInput=keys[32]||(pad.buttons&4096);
- if(user.mode==1&&step>0&&!Horse::riding(0)){Flight::climbSteps(user,throttleInput);Flight::walkIn(user,throttleInput);}
+ if(user.mode==1&&step>0&&!Horse::riding(0)&&!Park::riding(0)){Flight::climbSteps(user,throttleInput);Flight::walkIn(user,throttleInput);}
  if(Flight::aboard(0)){consume();return;}
  if(user.mode==1)walkMotion06(0,throttleInput,steeringInput,boost,step);
  if(user.mode!=2)travel(step,throttleInput,steeringInput,boost,pressed[32]||tap(4096));

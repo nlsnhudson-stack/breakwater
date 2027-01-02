@@ -195,7 +195,7 @@ static void gather(Camera cam,float dt){
  if(still){s.murmur=s.panic=s.birds=s.gulls=0;for(auto& a:s.cars)a.gain=0;for(auto& a:s.trains)a.gain=0;for(auto& a:s.jets)a.gain=0;}
  // Feet: the player's by distance walked, everybody else's by their stride.
  auto say=[&](int kind,V p,float gain,float tone){if(s.tapN>=12)return;const V to=p-e;const float d=mx(.4f,len(to));s.taps[s.tapN++]={kind,gain/(1+d*.22f+d*d*.004f),clamp(dot(to,cam.right)/d,-1,1)*clamp(d*.3f,0,1),tone};};
- const bool walking=!still&&!Horse::riding(0)&&user.mode==1&&user.grounded&&!own;
+ const bool walking=!still&&!Horse::riding(0)&&!Park::riding(0)&&user.mode==1&&user.grounded&&!own;
  if(walking&&onFoot){
   V delta=user.eye-footLast;delta.y=0;
   float dist=len(delta),pace=dist/dt;

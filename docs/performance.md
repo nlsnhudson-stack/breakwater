@@ -16,6 +16,8 @@ Frightened people in a wrecked tower each felt about for something to hold every
 
 The street people overhaul moved the crowd step from 0.11 to 0.13 ms a tick over four streets (2 January 2027). Repeat with `node tools/engine.mjs check manner`.
 
+Hudson Land, packed, holds about 295 frames a second at 1440 lines, even as the coaster falls (2 January 2027). Repeat with `check "park --frames"`.
+
 Earlier runs: [history/performance-2027-01-01.md](history/performance-2027-01-01.md).
 
 - Start: native/speed_checks.inc:fixedTower native/speed_checks.inc:run tools/tower-compare.mjs OPTIMISATION-IMPROVEMENTS-LATER.md

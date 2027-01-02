@@ -626,7 +626,7 @@ void hudPaint(float fps){
     t>=6?"RT / LT  Drive    Square / X  View    Y  Exit":"WASD  Drive    Space  Brake    C  View    V  Exit",16,pale,MONO,0,510);
  }else if(user.mode==2)sprintf(line,"%s   %d km/h    %d%% hull    %s    %s   Exit",mapMode&&motorChoice>=9?merseyCarName(motorChoice-9):motorChoice==3?"Pickup":motorChoice==5?"Hatchback":cars[motorChoice],int(len(V{user.v,wheelState.tyres.lateral,0})*3.6f),int(100.5f-100*wheelState.panel.wear),wheelState.panel.disabled?"ENGINE OUT":mapMode&&hasController07[0]?"L2   Brake / reverse    Cross   Handbrake":"S   Brake / reverse    Space   Handbrake",mapMode&&hasController07[0]?"Triangle":"V");
  else if(Swim::current(0,user))sprintf(line,mapMode?"%s    L2 / Ctrl   Dive    Cross / Space   Rise    R2   Use":"%s    LT / L2   Dive    Cross / A   Rise    RT   Use    RB   Wheel",Toy::names[Toy::selected]);
- else if(mapMode)sprintf(line,"%s",Horse::hint(0)?Horse::hint(0):armed(0));
+ else if(mapMode)sprintf(line,"%s",Horse::hint(0)?Horse::hint(0):Park::hint(0)?Park::hint(0):armed(0));
  else sprintf(line,"%s    %d%%    R2 / RT   Use    R1 / RB   Wheel    Triangle / Y   Enter",Toy::names[Toy::selected],Toy::power(0,Toy::selected));
  text(45,h-(vesselDetails?58:47),line,19,paper,BODY,0,511);
  for(int i=0;i<=int(split);i++)if(canKit06(i)&&(i||Flight::active())){

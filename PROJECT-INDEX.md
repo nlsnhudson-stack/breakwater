@@ -5,6 +5,7 @@ Run from `studio`. Begin with `node tools/project.mjs start aircraft --by Codex`
 - [Building collapse and rubble](docs/destruction.md) — `destruction`
 - [Cars, steering and road traffic](docs/vehicles.md) — `vehicles`
 - [Horses and riding](docs/horses.md) — `horses`
+- [Hudson Land theme park](docs/park.md) — `park`
 - [Flight, cabins and wrecks](docs/aircraft.md) — `aircraft`
 - [People, poses and routines](docs/people.md) — `people`
 - [Emergency response and casualties](docs/emergency-services.md) — `emergency-services`

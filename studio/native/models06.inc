@@ -63,7 +63,7 @@ static void draw(Camera cam,int viewer,bool shadow){
  if(Menu::blocks(viewer))return;
  bool kit=false;
  for(int i=0;i<1+int(split);i++){
-  bool self=i==viewer;if(Horse::riding(i))continue;
+  bool self=i==viewer;if(Horse::riding(i)||Park::riding(i))continue;
   const User& u=mapMode?Arsenal::standing(i):i?guest:user;
   auto* a=Flight::aboard(i);
   bool seated=false;
