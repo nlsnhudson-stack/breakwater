@@ -14,6 +14,7 @@ static constexpr Row front[]={
  {MENU_HANGAR,"Start in a plane","Pick an aircraft and begin in the air, heading for town",always},
  {MENU_AIRPORT,"Start at the airport","Pick an aircraft and take off from the runway yourself",anyAirport},
  {MENU_GARAGE,"Start in a vehicle","Pick a car, van, bus or bike and drive off",always},
+ {MENU_HORSE,"Start on a horse","Saddled and ready. It walks, gallops, jumps and headbutts",always},
  {MENU_HARBOUR,"Start on a boat","Take the wheel of a liner, a container ship, a trawler, a ferry or a launch",[]{return anyBoat();}},
  {TOGGLE,"Split screen","Two players. The second player uses a controller",always},
  {OPTIONS,"Settings","Weather, display, look speed and driving feel",always},
@@ -60,7 +61,7 @@ void homeMap(){
  quad(x,y+82,50,3,fire);text(x+64,y+89,worldName,17,peach,MONO,0,560);
  text(x-6,y+204,"BREAKWATER",139,paper,HEAD,0,665);
  const Row* at=nullptr;int rows=0;for(auto& r:front)rows+=r.shown();
- int pitch=rows>9?56:rows>8?62:66,top=y+262;
+ int pitch=rows>10?50:rows>9?56:rows>8?62:66,top=y+262;
  for(auto& r:front)if(r.shown()){
   const char* side=r.id==TOGGLE?(split?"On":"Off"):nullptr;
   if(line(r.id,x,top,470,pitch-6,r.title,side))at=&r;top+=pitch;
@@ -137,6 +138,7 @@ static bool mapAct(int id){
   if(id==MENU_HANGAR){choice=Flight::inService(choice);focus=0;for(int i=0;i<choice;i++)focus+=Flight::offered(i);}
   return true;
  }
+ if(id==MENU_HORSE){begin();if(!Horse::start(0))notice("No room for the horse here");Flight::storeGround(0);begun();return true;}
  if(id==MENU_HARBOUR){open(HARBOUR,true);return true;}
  if(id>=MENU_SAIL&&id<MENU_SAIL+Marine::Kit::Own::count){
   begin();if(!Marine::Boats::start(id-MENU_SAIL))notice("No room on the water for that ship");
@@ -197,8 +199,9 @@ static void helpMap(int x,int y,int w){
  text(x,y+146,"ON FOOT AND ON THE ROAD",16,peach,MONO);text(x+484,y+146,"FLYING",16,peach,MONO);
  column(left,13,x);column(right,15,x+484);quad(x+484,y+372,446,1,0x314858);
  quad(x,y+624,w,1,0x314858);
- text(x,y+692,"Boats: W / S throttle, A / D steer, C view, F or Triangle leaves the wheel and takes it.",20,paper,BODY,0,w-190);
- text(x,y+660,"Explosives: plant as many as you like, stand well back, then set them all off.",20,paper,BODY,0,w-190);
+ text(x,y+676,"Boats: W / S throttle, A / D steer, C view, F or Triangle leaves the wheel and takes it.",20,paper,BODY,0,w-190);
+ text(x,y+703,"Horses: V or Triangle gets on and off, L3 gallops, Cross jumps, R2 headbutts a hole to ride through.",20,paper,BODY,0,w-190);
+ text(x,y+649,"Explosives: plant as many as you like, stand well back, then set them all off.",20,paper,BODY,0,w-190);
 }
 // Weapon, and what it is doing right now.
 static const char* armed(int who){

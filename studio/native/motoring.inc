@@ -661,7 +661,7 @@ void motorBody(int choice,V ground,float yaw,DriveState* d){
   model.damage=&d->panel;model.pitch=d->pitch;model.steer=d->steer;
   model.r.y=a.lean;model.p.y+=a.heave;
   model.travel=a.travel;model.offset=a.offset;
-  if(Cars06::bike(t.mesh)&&!carCab06&&!d->panel.disabled)Actors::havenDriver(model,t.mesh,d->distance);
+  if(!mapMode&&Cars06::bike(t.mesh)&&!carCab06&&!d->panel.disabled)Actors::havenDriver(model,t.mesh,d->distance);
   state.t=d->distance;state.brake=a.pedal>.035f||a.hand>.13f;
  }
  Actors::coach(model,src,state,src.rgb,true,true);

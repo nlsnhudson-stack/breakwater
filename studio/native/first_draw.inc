@@ -30,6 +30,10 @@ static void people(bool shadow){
  DrawElementsInstanced(TRIS,3,UINT32,nullptr,1);if(!shadow){blend(true);DrawElementsInstanced(TRIS,3,UINT32,nullptr,1);blend(false);}
  BindBufferBase(0x90d2,6,0);BindBufferBase(0x90d2,7,0);
 }
+static void horses(bool shadow){
+ using namespace HorseModel;if(!prepareGpu())return;static const Entry none={};BindBuffer(0x90d2,store);BufferData(0x90d2,sizeof none,&none,STREAM);BindVertexArray(HorseModel::vao);BindBufferBase(0x90d2,6,store);
+ UseProgram(shadow?HorseModel::shadowShader:HorseModel::shader);Disable(CULL);Uniform1f(60,0);DrawElementsInstanced(TRIS,3,UINT32,nullptr,1);BindBufferBase(0x90d2,6,0);
+}
 static void hands(bool shadow){
  if(Models06::prepare()){
   using namespace Models06;static const Vertex none[3]={};BindVertexArray(meshVAO);BindBuffer(ARRAY,vbo);BufferData(ARRAY,sizeof none,none,STREAM);Disable(CULL);UseProgram(shadow?sunShader:shader);DrawArrays(TRIS,0,3);
@@ -65,7 +69,7 @@ static void haze(Camera cam,int width,int height){
 }
 static void all(Camera cam,int width,int height,bool shadow){
  if(done[shadow]||!mapMode)return;done[shadow]=true;
- aircraft(shadow);vehicles(shadow);people(shadow);hands(shadow);plants(shadow);
+ aircraft(shadow);vehicles(shadow);people(shadow);horses(shadow);hands(shadow);plants(shadow);
  if(!shadow)haze(cam,width,height);
  // As it was found.
  BindBuffer(ARRAY,0);if(shadow){Enable(CULL);BindVertexArray(boxVao);UseProgram(depthProgram);}else{Disable(CULL);Enable(DEPTH_TEST);DepthMask(0);DepthFunc(GEQUAL);BindVertexArray(emptyVao);}

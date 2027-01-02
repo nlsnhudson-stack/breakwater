@@ -320,6 +320,8 @@ void play(){
 #include "fault_checks.inc"
 #include "speed_checks.inc"
 #include "patch_checks.inc"
+#include "car_people_checks.inc"
+#include "horse_checks.inc"
 extern "C" void mainCRTStartup(){
  initApp();double load=now();isTest=opt("--test")!=nullptr;
  StudioSurface::load();StudioShip::load();Jobs::init();screen();Quality::read();Quality::applySync();mapMode=ownGame();funCarMode=mapMode;loadCity();if(mapMode){Live::Marine::launch();Live::MapVehicles::open();Live::Arsenal::start();}Visibility06::prepare();Terrain::init();Phys::init();Actors::init();if(!Render::init())fail("renderer");if(mapMode){
@@ -386,6 +388,8 @@ extern "C" void mainCRTStartup(){
  }
  else if(opt("--map-city"))CityQA::run();
  else if(opt("--map-spans"))SpanQA::run();
+ else if(opt("--map-seats"))CarPeopleQA::run();
+ else if(opt("--map-horse"))HorseQA::run();
  else if(opt("--map-odds"))OddsQA::all();
  else if(opt("--map-between"))BetweenQA::run();
  else if(opt("--map-sight"))SightQA::run();

@@ -61,6 +61,7 @@ static void streetRide(float dt,V prior);
 static bool streetDriveStep(V& dx,float dt);
 static void streetSlideCars(float dt);
 float motorPush(const Command& cmd,bool* pushed=nullptr);
+namespace Horse {static bool riding(int);static void ride(float,float,float,bool,bool,int);static bool toggle(int);static void butt(int);static bool start(int);static void step();static void draw();static void reset();static const char* hint(int);static int about_;static V aboutAt[4],aboutWay[4];}
 void cityParkCar();void cityClaimSandbox();void streetVehicleReset();void streetVehicleToggle();void streetParkCar();Camera streetCarCamera(float);Camera streetChase(float);
 
 V motorDrive(float,float,float,bool,bool);void motorRoad();V motorHalf();float motorNose();V motorWitness(V);bool motorFits(V,float);bool motorSideContact(V,float);void motorReset();void motorImpact(V,float);
@@ -193,6 +194,7 @@ Camera walkView06(Camera eye,int who,float range=3.05f){
  // Keep the crosshair on the actual eye ray. Narrow corridors shorten
  // the arm before a wall can appear between the eye and the walker.
  V d=-eye.dir+eye.right*.255f+eye.up*.093f,n;
+ if(Horse::riding(who)){d=-eye.dir+eye.right*.10f+eye.up*.06f;range=7.0f;}
  d=norm(d);
  ray(eye.eye,d,range,n);
  if(Swim::current(who,walker)){
@@ -236,7 +238,7 @@ void clearWorld(bool restoring=false){
  Swim::reset();
  CarCuts::reset();
  if(!restoring)Tape::reset();
- fallMotion06[0]=fallMotion06[1]={};walkEase06[0]=walkEase06[1]=0;Gait::reset();
+ fallMotion06[0]=fallMotion06[1]={};walkEase06[0]=walkEase06[1]=0;Gait::reset();Horse::reset();
  carCab06=false;for(int i=0;i<2;i++){third06[i]=false;zoom06[i]=0;kitTick06[i]=-100;pace06[i]=stride06[i]=0;}
  Holiday::reset(restoring);Audio::reset();Fire06::reset();
  Flight::reset();motorReset();Toy::clear();passengerCar=false;
@@ -431,6 +433,7 @@ namespace Lifts {static void step();static bool use(int);static User outside(int
 namespace Safety {static void step();}
 namespace Between {static void before();static void after();}
 void walkMotion06(int,float,float,bool,float);
+namespace CarPeople {static void step();static void turnedOut(int);}
 float throttleInput,steeringInput;bool boostInput,brakeInput;
 // Milliseconds spent on movement, physics, traffic, fires and doors, then people.
 static double stepSpent[6];
@@ -461,7 +464,7 @@ void tick(){
  #ifdef TEST_NATIVE06
  Monitor06::frame.traffic+=1000*(now()-afterPhysics);
  #endif
- ++simTick;if(mapMode)Render::DayClock::step();if(mapMode&&live){Rail::rideTick();ShipPeople::step();Lifts::step();}lap(4);if(mapMode)Crowd::step();lap(5);if(live){Safety::step();Between::after();}Tape::after(live);
+ ++simTick;if(mapMode)Render::DayClock::step();if(mapMode&&live){Rail::rideTick();ShipPeople::step();Lifts::step();}lap(4);if(mapMode){Crowd::step();CarPeople::step();Horse::step();}lap(5);if(live){Safety::step();Between::after();}Tape::after(live);
 }
 struct Pad{U serial;unsigned short buttons;B lt,rt;short lx,ly,rx,ry;};
 #include "sony06.inc"
@@ -492,6 +495,7 @@ static bool haul(int who,V toward){
 }
 void travel(float dt,float fwd,float side,bool boost,bool jump,int who){
  if(dt<=0)return;
+ if(user.mode==1&&Horse::riding(who)){Horse::ride(dt,fwd,side,boost,jump,who);return;}
  auto& gait=Gait::body[who];if(user.mode!=1)gait.climb=gait.slide=0;
  float h=user.mode==1?1.68f:1.12f;
  V dir=forward(user.yaw),right={-dir.z,0,dir.x};
@@ -655,6 +659,7 @@ static bool inPlane06(int who){return Flight::aboard(who)!=nullptr;}
 #include "arsenal_heavy.inc"
 #include "arsenal_draw.inc"
 #include "ship_people.inc"
+#include "horse_model.inc"
 #include "models06.inc"
 #include "street_life.inc"
 #include "dolls.inc"
@@ -665,11 +670,16 @@ static bool inPlane06(int who){return Flight::aboard(who)!=nullptr;}
 #include "solid_ground.inc"
 #include "emergency.inc"
 #include "news.inc"
+#include "car_people.inc"
+namespace SoundScene {static int footOn(V);void tap(int,V,float,float);}
+#include "horse_settings.inc"
+#include "horse_pose.inc"
+#include "horse.inc"
 void carDraw(){StreetLife::draw();
  if(Marine::enabled())Marine::draw();if(mapMode&&afloat())ShipPeople::draw();
  motorRoad();if(Flight::book.parked){
   auto& p=Flight::book;motorBody(p.carState.choice,p.car.eye-V{0,1.12f,0},p.car.yaw,&p.carState);
- }if(user.mode==2)motorDraw(motorChoice);Flight::draw();Flight::details();Toy::draw();Sleigh::draw();Elves::draw();}
+ }if(user.mode==2)motorDraw(motorChoice);Flight::draw();Flight::details();Toy::draw();Sleigh::draw();Elves::draw();CarPeople::draw();Horse::draw();}
 
 Camera guestView(){
  if(Flight::aboard(1))return Flight::view(1);
@@ -779,7 +789,7 @@ void inputGuest(float dt){
   done();return;
  }
  if(mapMode&&Lifts::input(dt,1)){done();return;}
- if(tap(32768)&&!passengerCar){joinVehicle(1);done();return;}
+ if(tap(32768)&&!passengerCar){if(!Horse::toggle(1))joinVehicle(1);done();return;}
  g.yaw+=steady06(1)*dt*(2.f*(keys[39]-keys[37])+2.68f*axisPad(pad.rx));
  g.pitch=clamp(g.pitch+steady06(1)*dt*(1.67f*(keys[38]-keys[40])+2.68f*axisPad(pad.ry)*(invertLook?-1.f:1.f)),-1.53f,1.53f);
  if(passengerCar){
@@ -796,7 +806,8 @@ void inputGuest(float dt){
  }
  Actors::guest=g.eye;
  if((pressed[186]||tap(16384))&&!pause&&!help&&!Lifts::use(1))Doors::use(g);
- if(!pause&&!help&&(pressed['N']||pressed['B']&&keys[17]||kitPress06(1))){
+ if(Horse::riding(1)){if(!pause&&!help&&(pressed['N']||kitPress06(1)))Horse::butt(1);}
+ else if(!pause&&!help&&(pressed['N']||pressed['B']&&keys[17]||kitPress06(1))){
   pointCamera(guestView(),false,true);
   if(keys[17])bringDown(focusOwner);else {
    int k=Toy::selected;Toy::selected=Toy::guestSelected;
@@ -940,11 +951,12 @@ void inputSample06(float dt){
  if(user.mode==2)forwardInput+=(int(pad.rt)-int(pad.lt))/255.f;
  throttleInput=clamp(forwardInput,-1,1);steeringInput=clamp(keys['D']-keys['A']+axisPad(pad.lx),-1,1);
  boostInput=boost;brakeInput=keys[32]||(pad.buttons&4096);
- if(user.mode==1&&step>0){Flight::climbSteps(user,throttleInput);Flight::walkIn(user,throttleInput);}
+ if(user.mode==1&&step>0&&!Horse::riding(0)){Flight::climbSteps(user,throttleInput);Flight::walkIn(user,throttleInput);}
  if(Flight::aboard(0)){consume();return;}
  if(user.mode==1)walkMotion06(0,throttleInput,steeringInput,boost,step);
  if(user.mode!=2)travel(step,throttleInput,steeringInput,boost,pressed[32]||tap(4096));
- if(!pause&&!help&&(!split||mouseX<W/2||(!hitClick&&!bigClick))&&(hitClick||bigClick||pressed['T']||pressed['X']||(kitPress06(0)&&user.mode!=2))){
+ if(Horse::riding(0)){if(!pause&&!help&&(hitClick||bigClick||pressed['X']||kitPress06(0)))Horse::butt(0);}
+ else if(!pause&&!help&&(!split||mouseX<W/2||(!hitClick&&!bigClick))&&(hitClick||bigClick||pressed['T']||pressed['X']||(kitPress06(0)&&user.mode!=2))){
   // Handheld toys follow the HUD reticle for both seats. Retain
   // free cursor targeting in the overhead driving view.
   pointCamera(getCamera(),user.mode==2&&(hitClick||bigClick),true);

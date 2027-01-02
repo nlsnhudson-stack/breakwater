@@ -1,10 +1,11 @@
 // Everything heard on the British map, mixed on the sound worker. The game
 // thread sends a short list of what is about; this turns it into sound.
 #include "sound_synth.inc"
+extern "C" float expf(float);
 struct Audible {int id,type;float p1,p2,inside,gain,pan,dist,pitch,gear,slip,aspect;bool wall;};
 struct Tap {int kind;float gain,pan,tone;};
 struct Call {U id,seed;int kind;float gain,pan,dist,hz,size,push,slow;bool within;}; // one short cry from one person
-enum TapKind {TapStone,TapSoft,TapWood,TapMetal,TapWater,TapLatch,TapHinge,TapTyre,TapBrick,TapGlass,TapAsphalt,tapKinds};
+enum TapKind {TapStone,TapSoft,TapWood,TapMetal,TapWater,TapLatch,TapHinge,TapTyre,TapBrick,TapGlass,TapAsphalt,TapHoof,TapHoofSoft,tapKinds};
 struct Location {U id;float gain,pan,dist,rate;bool wall;};
 struct Scene {
  Location saw,ladder,police,rotor,rotorHit,rocket;
@@ -115,9 +116,9 @@ struct Train {
 };
 // A shoe, a latch, a tyre: two quick knocks shaped by what was struck.
 struct Knock {
- int stepId,t;Tap tap;float p,q;bool on;
+ int stepId,t;Tap tap;float p,q,ring[3][2];bool on;
  void start(const Tap& v){*this={};tap=v;
-  int base=v.kind==TapSoft?BedAudio::Grass0:v.kind==TapWood?BedAudio::Deck0:
+  int base=v.kind==TapSoft||v.kind==TapHoofSoft?BedAudio::Grass0:v.kind==TapWood?BedAudio::Deck0:
    v.kind==TapMetal?BedAudio::Steel0:v.kind==TapWater?BedAudio::Wet0:
    v.kind==TapBrick?BedAudio::Tile0:v.kind==TapAsphalt?BedAudio::Road0:
    v.kind==TapGlass?BedAudio::Chip0:BedAudio::Pave0;
@@ -127,6 +128,10 @@ struct Knock {
   else stepId=BedAudio::choose(base,6);
   tap.gain*=.938f+.124f*roll();tap.tone*=.97f+.06f*roll();
   pans(v.pan,p,q);
+  // A hoof: the hollow clop of horn and iron on something hard, or a dull thud on turf,
+  // over the scuff of the ground itself played low. Three notes that die at once.
+  if(v.kind>=TapHoof){const bool soft=v.kind==TapHoofSoft;const float hz[2][3]={{590,1130,2350},{72,118,205}},loud[2][3]={{.30f,.17f,.05f},{.55f,.26f,.07f}};
+   for(int i=0;i<3;i++){ring[i][0]=6.2831853f*hz[soft][i]*tap.tone*(.97f+.06f*roll())/SR;ring[i][1]=loud[soft][i]*(.85f+.3f*roll());}tap.tone*=soft?.62f:.70f;}
   tap.gain*=(v.kind<=TapWater||v.kind>=TapBrick)?1.11f:.87f;
   on=true;
  }
@@ -137,6 +142,7 @@ struct Knock {
    float pos=t*step;
    if(pos>=BedAudio::entries[stepId].frames){on=false;break;}
    float y=1.41f*tap.gain*BedAudio::read(stepId,pos);
+   if(tap.kind>=TapHoof){const bool soft=tap.kind==TapHoofSoft;const float s=float(t)/SR;y*=soft?.8f:.55f;if(s<.16f){const float in=mn(1,s*(soft?420.f:2600.f));for(int k=0;k<3;k++)y+=.62f*tap.gain*in*ring[k][1]*sinf(ring[k][0]*t)*expf(-s*(soft?34.f+16*k:58.f+46*k));}}
    l[i]+=p*y;r[i]+=q*y;
   }
  }

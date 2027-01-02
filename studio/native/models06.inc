@@ -58,12 +58,12 @@ static bool prepare(){
  return true;
 }
 static void draw(Camera cam,int viewer,bool shadow){
- if(mapMode)Figures::flush(cam.eye,shadow);
+ if(mapMode){Figures::flush(cam.eye,shadow);HorseModel::flush(cam.eye,shadow);}
  count=heldCount=bodyCount[0]=bodyCount[1]=0;foreground=false;
  if(Menu::blocks(viewer))return;
  bool kit=false;
  for(int i=0;i<1+int(split);i++){
-  bool self=i==viewer;
+  bool self=i==viewer;if(Horse::riding(i))continue;
   const User& u=mapMode?Arsenal::standing(i):i?guest:user;
   auto* a=Flight::aboard(i);
   bool seated=false;

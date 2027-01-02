@@ -384,7 +384,7 @@ const uint letters[19]=uint[19](0u,15269425u,32045630u,16269839u,33061407u,33061
 const uint said[60]=uint[60](0u,0u,0u,0u,0u,0u,0u,0u,0u,0u, 12u,11u,8u,7u,3u,4u,0u,0u,0u,0u, 5u,7u,13u,4u,0u,0u,0u,0u,0u,0u, 1u,9u,2u,16u,8u,1u,10u,3u,4u,0u, 14u,4u,3u,16u,13u,7u,15u,17u,0u,0u, 13u,1u,7u,8u,0u,0u,0u,0u,0u,0u);
 const float long_[6]=float[6](1.,6.,4.,9.,8.,4.);
 float write(vec2 p){if(p.x<0.||p.x>=1.||p.y<0.||p.y>=1.)return 0.;float n=long_[min(text,5u)],x=p.x*n;uint c=said[text*10u+uint(x)];vec2 g=vec2(fract(x)*6.2-.6,p.y*5.);if(g.x<0.||g.x>=5.)return 0.;uint k=uint(g.y)*5u+(4u-uint(g.x));return float((letters[c]>>k)&1u);}
-void main(){
+void main(){if(dot(pos,pos)<.12)discard; /* whoever the eye is inside */
  if(seamWeight<0.)discard;
  vec3 n=normalize(nrm),v=normalize(-pos);float d=length(pos);
  // Blades too quick to follow, and glass, are seen through.

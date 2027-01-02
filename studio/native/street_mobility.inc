@@ -19,6 +19,7 @@ static void board(int slot){
  watching=passengerCar=carCab06=false;
  motorChoice=mapMode?Road::choices+slot:slots[slot].choice;motorReset();
  if(mapMode){
+  CarPeople::turnedOut(slot);
   state.committed=false;
   // A menu transfer can cover kilometres. Rebuild the local collision
   // candidates before the first steering input at the destination.
@@ -102,7 +103,7 @@ void streetSelectCar(int choice){
  for(int j=0;j<8;j++)if(StreetMotor::slots[j].choice==choice){StreetMotor::board(j);return;}
 }
 void streetVehicleToggle(){
- using namespace Actors;
+ using namespace Actors;if(Horse::toggle(0))return;
  if(user.mode==2){
   streetParkCar();V f=forward(user.yaw),r={-f.z,0,f.x};
   float w=Road::spec(motorChoice).track+.83f;

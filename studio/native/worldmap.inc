@@ -172,13 +172,22 @@ static V poseReach(const Box& b,U q){
 static int item(int row){const auto& c=Copies::of(row);if(!c.key)return 0;int k=c.key[row-c.first]&itemBits;return k>0?k-1+c.first:0;}
 // Out of sight from the street, unless through a window or a hole.
 static bool indoors(int row){const auto& c=Copies::of(row);return c.key&&(c.key[row-c.first]&indoorBit);}
+// The horses a map is drawn with stood still, made of blocks. They are found by
+// their barrel; horse.inc puts a live one in the same place, and the blocks are
+// put out of the way. Their number in the save is unchanged. One more than the coat.
+static U horsePart(U part){
+ const auto& t=parts[part];if(t.rows!=15)return 0;const Box& b=*(const Box*)(data+t.offset);
+ if(ab(b.s.x-.56f)>.004f||ab(b.s.y-.62f)>.004f||ab(b.s.z-1.5f)>.004f||(b.flags&255u)==2)return 0;const U r=b.rgb>>16&255,n=b.rgb>>8&255;
+ return r>180&&n>170?3:r>130?2:r<65?4:1;
+}
 static const Turned& turnPart(U part,U turn){
  Turned& v=turnedParts[4*part+turn];if(v.src)return v;
  auto& t=parts[part];auto* src=(const Box*)(data+t.offset);auto* roof=(const U*)(src+t.rows);auto* key=(const int*)(roof+t.rows);
- Box* out=make<Box>(t.rows);U* caps=nullptr;v.low=1.e9f;v.high=-1.e9f;
+ Box* out=make<Box>(t.rows);U* caps=nullptr;v.low=1.e9f;v.high=-1.e9f;const bool horse=horsePart(part)!=0;
  for(U k=0;k<t.rows;k++){
   Box& b=out[k];b=src[k];if(turn){b.p=turned(b.p,turn);if(turn&1){float w=b.s.x;b.s.x=b.s.z;b.s.z=w;}}
   if(!(b.s.x>0&&b.s.y>0&&b.s.z>0))fail("Map block");
+  if(horse){b.p.y=-1.4f;b.s={.01f,.01f,.01f};b.flags|=16384;}
   if((b.group>=100)!=(t.owners!=0)||(key[k]&itemBits)>int(t.rows))fail("Map block owner");
   if(U q=roof[k];q&&!t.owners&&q>>31){
    if(turn)fail("Map ground turned");

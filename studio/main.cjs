@@ -87,6 +87,9 @@ else app.whenReady().then(async()=>{
  case 'weapon-preview':return [15,3,2,4].map(id=>new Uint8Array(require('node:zlib').gunzipSync(require('node:fs').readFileSync('library/weapons/'+id+'.gz'))))
  case 'weapons':return (await import('./weapons.mjs')).loadWeapons(hidden?'cache/check':null)
  case 'save-weapons':return (await import('./weapons.mjs')).saveWeapons(arg,hidden?'cache/check':null)
+ case 'horse':{const m=await import('./horses.mjs');return {horse:m.loadHorse(hidden?'cache/check':null),coats:m.coats,limits:m.limits}}
+ case 'horse-preview':return new Uint8Array(require('node:fs').readFileSync((await import('./horses.mjs')).horseFile()))
+ case 'save-horse':return (await import('./horses.mjs')).saveHorse(arg,hidden?'cache/check':null)
  case 'moves':return loadMoves()
  case 'save-move':return saveMove(arg.move,arg.fresh)
  case 'remove-move':return removeMove(arg)

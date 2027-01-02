@@ -371,6 +371,7 @@ static void step(float dt){
    limit(ahead-car.l-parallel*l-cross*w,3,other);
   };
   if(!blue)for(int q=0;q<cordonN;q++)obstacle(cordons[q].p,cordons[q].f,.35f,cordons[q].w,-4);
+  for(int q=0;q<Live::Horse::about_;q++)obstacle(Live::Horse::aboutAt[q],Live::Horse::aboutWay[q],1.55f,.75f,-6); // nobody drives into a horse
   // The road is known to be shut further on. Whoever is not among the first keeps
   // back far enough to turn round.
   if(blockN&&vast())for(int k=0;k<2;k++){const int on=k?next:int(a.light);const Block* b=barAhead(on,k?-1.f:a.t);if(!b)continue;if(b->kind==Tape&&unit)continue;limit(mx(.3f,b->t0-a.t+(k?lane.length:0)-car.l-1.2f),3,-5);break;}

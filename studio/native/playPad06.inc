@@ -1,4 +1,5 @@
 bool canKit06(int who){
+ if(Horse::riding(who))return false;
  if(who&&ShipGuest::active())return !ShipGuest::driving(-1);
  if(!who&&Marine::active())return Marine::fleet.seat.walk.deck!=0;
  auto* a=Flight::aboard(who);
@@ -34,6 +35,7 @@ void Gait::ask(int who){
  if(!who&&pressed[17])b.fresh=true;
 }
 void walkMotion06(int who,float forward,float side,bool fast,float dt){
+ if(Horse::riding(who)){pace06[who]=0;return;}
  Gait::ask(who);if(Gait::body[who].down)fast=false;
  float speed=mn(1,__builtin_sqrtf(forward*forward+side*side));
  pace06[who]=speed;

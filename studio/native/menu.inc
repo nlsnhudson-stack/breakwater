@@ -1,7 +1,7 @@
 namespace Live::Menu {
 using namespace Type;
 enum Page {NONE,HOME,PAUSE,KIT,HELP,SETTINGS,MAP,CONFIRM,WHEEL,HANGAR,GARAGE,HARBOUR};
-enum Action {GO=1,PREV,NEXT,TOGGLE,OPTIONS,GUIDE,EXIT,BACK,RESUME,SANDBOX,ATLAS,SAVE,LOAD,REPLAY,RESET,TITLE,DAY,SUNSET,NIGHT,FULL,HUD,INVERT,SENSE,WEATHER,SLOW,ACCEPT,VISIT,UP,DOWN,DEMO,BOARD1,BOARD2,PILOT1,PILOT2,SANTA,FLYBY,PLAYER1,PLAYER2,TRAFFIC,FORMATION,ORIGIN1,NEAR1,AIR1,ORIGIN2,NEAR2,AIR2,MERGE_T,LAYERS_T,GPUCULL_T,STREAM_T,FIRE_T,CARS_T,SAVE_T,BELL,WINTERBOURNE,FIELD,FUN_CAR_T,START=60,WEAPON=70,CAR=90,FLY=100,MAP_CAR=1000400,MAP_MADE=1000500,MENU_HANGAR=1000600,MENU_GARAGE,MENU_HARBOUR,MENU_AIRPORT,MENU_ALOFT,MENU_FLY=1000610,MENU_SAIL=1000620,MENU_DRIVE=1000700,PICTURE=1000800,PICTURE_CLOUDS=1000830,PICTURE_MIRRORS,PICTURE_CREASE,PICTURE_GLOW,PICTURE_SMOKE,PICTURE_LINES=1000810,PICTURE_SHADOWS,PICTURE_DISTANCE,PICTURE_PLANTS,PICTURE_LIGHT,PICTURE_SYNC,SOUND_LEVEL,BLOOD,ENGINE_LIST};
+enum Action {GO=1,PREV,NEXT,TOGGLE,OPTIONS,GUIDE,EXIT,BACK,RESUME,SANDBOX,ATLAS,SAVE,LOAD,REPLAY,RESET,TITLE,DAY,SUNSET,NIGHT,FULL,HUD,INVERT,SENSE,WEATHER,SLOW,ACCEPT,VISIT,UP,DOWN,DEMO,BOARD1,BOARD2,PILOT1,PILOT2,SANTA,FLYBY,PLAYER1,PLAYER2,TRAFFIC,FORMATION,ORIGIN1,NEAR1,AIR1,ORIGIN2,NEAR2,AIR2,MERGE_T,LAYERS_T,GPUCULL_T,STREAM_T,FIRE_T,CARS_T,SAVE_T,BELL,WINTERBOURNE,FIELD,FUN_CAR_T,START=60,WEAPON=70,CAR=90,FLY=100,MAP_CAR=1000400,MAP_MADE=1000500,MENU_HANGAR=1000600,MENU_GARAGE,MENU_HARBOUR,MENU_AIRPORT,MENU_ALOFT,MENU_HORSE,MENU_FLY=1000610,MENU_SAIL=1000620,MENU_DRIVE=1000700,PICTURE=1000800,PICTURE_CLOUDS=1000830,PICTURE_MIRRORS,PICTURE_CREASE,PICTURE_GLOW,PICTURE_SMOKE,PICTURE_LINES=1000810,PICTURE_SHADOWS,PICTURE_DISTANCE,PICTURE_PLANTS,PICTURE_LIGHT,PICTURE_SYNC,SOUND_LEVEL,BLOOD,ENGINE_LIST};
 static int engineList;static const char* pictureNote="";
 static_assert(FUN_CAR_T<START);
 int page,stack[8],depth,choice=2,start=0,question,offset;
@@ -626,7 +626,7 @@ void hudPaint(float fps){
     t>=6?"RT / LT  Drive    Square / X  View    Y  Exit":"WASD  Drive    Space  Brake    C  View    V  Exit",16,pale,MONO,0,510);
  }else if(user.mode==2)sprintf(line,"%s   %d km/h    %d%% hull    %s    %s   Exit",mapMode&&motorChoice>=9?merseyCarName(motorChoice-9):motorChoice==3?"Pickup":motorChoice==5?"Hatchback":cars[motorChoice],int(len(V{user.v,wheelState.tyres.lateral,0})*3.6f),int(100.5f-100*wheelState.panel.wear),wheelState.panel.disabled?"ENGINE OUT":mapMode&&hasController07[0]?"L2   Brake / reverse    Cross   Handbrake":"S   Brake / reverse    Space   Handbrake",mapMode&&hasController07[0]?"Triangle":"V");
  else if(Swim::current(0,user))sprintf(line,mapMode?"%s    L2 / Ctrl   Dive    Cross / Space   Rise    R2   Use":"%s    LT / L2   Dive    Cross / A   Rise    RT   Use    RB   Wheel",Toy::names[Toy::selected]);
- else if(mapMode)sprintf(line,"%s",armed(0));
+ else if(mapMode)sprintf(line,"%s",Horse::hint(0)?Horse::hint(0):armed(0));
  else sprintf(line,"%s    %d%%    R2 / RT   Use    R1 / RB   Wheel    Triangle / Y   Enter",Toy::names[Toy::selected],Toy::power(0,Toy::selected));
  text(45,h-(vesselDetails?58:47),line,19,paper,BODY,0,511);
  for(int i=0;i<=int(split);i++)if(canKit06(i)&&(i||Flight::active())){

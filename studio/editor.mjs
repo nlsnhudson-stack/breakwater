@@ -407,6 +407,7 @@ click('faces',async()=>{
  const root=modal('NPC faces')
  try{await facePanel(root,{api})}catch(e){root.textContent=e.message}
 })
+click('horse',async()=>{const root=modal('Horse');try{await (await import('./horse-panel.mjs')).horsePanel(root,api)}catch(e){root.textContent=e.message}})
 click('weapons',async()=>{const root=modal('Weapons');try{await (await import('./weapon-panel.mjs')).weaponPanel(root,api)}catch(e){root.textContent=e.message}})
 click('moves',async()=>{const root=modal('Moves');status('Getting the people ready…');try{mover=await movePanel(root,{api,status,quiet:initial.smoke})}catch(e){root.textContent=e.message}})
 click('plan',()=>{
@@ -692,7 +693,14 @@ async function weaponSmoke(){
  if((await api('weapons'))[2].zoom!==3.5)throw Error('Sight magnification not saved')
  $('modal').close();await sleep(100)
 }
-if(initial.smoke&&initial.weaponsOnly){await weaponSmoke();await api('complete',{weapons:true,results})}
+async function horseSmoke(){
+ const root=modal('Horse');await (await import('./horse-panel.mjs')).horsePanel(root,api);await sleep(900)
+ if(!root.querySelector('.preview canvas')?.width)throw Error('Horse preview')
+ await capture('Horse-Panel')
+ const coat=root.querySelector('select'),pace=root.querySelectorAll('input[type=number]')[2];coat.selectedIndex=2;coat.onchange();pace.value=14;pace.oninput();await root.querySelector('.accent').onclick()
+ const saved=(await api('horse')).horse;if(saved.coat!==2||saved.gallop!==14)throw Error('The horse was not saved');$('modal').close();await sleep(100)
+}
+if(initial.smoke&&initial.weaponsOnly){await weaponSmoke();await horseSmoke();await api('complete',{weapons:true,results})}
 else if(initial.smoke&&initial.soundsOnly){
  const {checkSounds}=await import('./tests/sound-panel.mjs')
  await checkSounds({capture,sleep})

@@ -6,6 +6,7 @@ import {excavate,tourData} from './ground.mjs'
 import {fillShelves,shipShelf,openShip,saveShip,resetShip,newShip,removeShip} from './shipshelf.mjs'
 import {openTrain,packFleet,placeVehicles,saveVehicle,resetVehicle,reshape,newVehicle,removeVehicle,madeList,openMade} from './fleet.mjs'
 import {placeWeapons} from './weapons.mjs'
+import {placeHorse,horseFile} from './horses.mjs'
 import {checkMove,packMoves,limits as moveLimits,used as usedMoves} from './moves.mjs'
 export {fillShelves,shipShelf,openShip,saveShip,resetShip,newShip,removeShip,openTrain,saveVehicle,resetVehicle,reshape,newVehicle,removeVehicle,madeList,openMade}
 import fs from 'node:fs'
@@ -224,7 +225,7 @@ export async function peopleFile(){
 // Play a map. It loads alone, with no other town in memory.
 async function packed(m){
  // The people of the town are drawn from code too, and only again when that changes.
- await peopleFile();placeMoves('native/run');placeWeapons('native/run')
+ await peopleFile();placeMoves('native/run');placeWeapons('native/run');horseFile();placeHorse('native/run')
  const from='native/run/studio-map.json',to='native/run/map.bwworld';fs.writeFileSync(from,JSON.stringify(m))
  try{const {stdout}=await promisify(execFile)(process.execPath,['packjob.mjs',from,to],{env:{...process.env,ELECTRON_RUN_AS_NODE:'1'},maxBuffer:1e8,windowsHide:true});placeRoutines('native/run');return JSON.parse(stdout.slice(stdout.lastIndexOf('REPORT ')+7))}
  catch(e){throw Error(/^\s*(?:Error: )(.+)$/m.exec(e.stderr??'')?.[1]??e.message)}finally{fs.rmSync(from,{force:true})}

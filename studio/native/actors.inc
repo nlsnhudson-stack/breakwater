@@ -693,7 +693,7 @@ bool sculpture(Model m,const Seed& src,const State& a,U body){
  if(mapMode&&Live::Rail::lost(int(&a-states))){const float up=clamp(a.dir.y,-.9f,.9f);instance.bank=a.panic||up?8.f+a.panic:0.f;instance.tilt=up/__builtin_sqrtf(1-up*up);if(ab(a.panic)<.003f)instance.bank=8.0001f;const float n=1/__builtin_sqrtf(1-up*up);instance.fx*=n;instance.fz*=n;}
  if(Cars06::mersey(k)&&a.committed){
   instance.turn=a.check;instance.tilt+=m.f.y;
-  if(d<108*108)havenDriver(m,k,a.stride);
+  if(!mapMode&&d<108*108)havenDriver(m,k,a.stride);
  }
  if(mapMode&&d>Coach::Street::farFrom*Coach::Street::farFrom&&!instance.pad[0]&&instance.pad[2]>=0)Coach::Street::distant[d>Coach::Street::farther*Coach::Street::farther][Cars06::model(k)].batch.add(instance);
  else Coach::cars[Coach::Street::drawType(k)].batch[0].add(instance);
