@@ -14,7 +14,7 @@ The fixed tower drive used a 3840 × 2054 viewport and 1440 render lines. One ru
 
 Drawing the cabins of sound planes at the airport changed the frame from 1.10 to 1.01 ms, 1.86 to 1.80 ms and 1.20 to 1.24 ms at three places (480 × 270, 1 January 2027). Repeat with `node tools/engine.mjs check "crew --crew-cost"`.
 
-The speed crash does not land the same way each time: one build gave 75 or 99 frames a second by where the wreck stopped (2 January 2027). Compare only runs with the same "plane 0 down at" line in speed.log. Belly scrapes cost nothing measurable.
+One build gave 75 or 99 frames a second by where the wreck stopped (2 January 2027). Compare only runs with the same "plane 0 down at" line in speed.log.
 
 The street people overhaul moved the crowd step from 0.11 to 0.13 ms a tick over four streets (2 January 2027). Repeat with `node tools/engine.mjs check manner`.
 
