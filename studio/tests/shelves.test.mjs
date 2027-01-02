@@ -18,9 +18,10 @@ test('a chosen person is dressed as the game dresses them',()=>{
   const colours=s=>s.split(',').map(Number)
   assert.deepEqual(colours(studio.split(key+'=[')[1].split(']')[0]),colours(game.split(key+'[]={')[1].split('}')[0]),key)
  }
- const slots=['Skin','Hair','Top','Bottom','Shoe','Trim','White','Eye','Under','Prop','Sole','Hat','Screen','Brow'],h=createHash('sha1')
- for(const as of wear)for(let i=0;i<L.looks;i++){const l=L.dress(L.seedOf(i),as);h.update(slots.map(k=>l.colour[k].toString(16)).join()+[...l.kit].sort()+[...l.wear].sort()+Math.round(l.tall*1000)+l.woman)}
- assert.equal(h.digest('hex'),'ac44d9dc070f57e94740f2b5b1211f3388da0ec4')
+ const slots=['Skin','Hair','Top','Bottom','Shoe','Trim','White','Eye','Under','Prop','Sole','Hat','Screen','Brow'],digest=jobs=>{const h=createHash('sha1');for(const as of jobs)for(let i=0;i<L.looks;i++){const l=L.dress(L.seedOf(i),as);h.update(slots.map(k=>l.colour[k].toString(16)).join()+[...l.kit].sort()+[...l.wear].sort()+Math.round(l.tall*1000)+l.woman)}return h.digest('hex')}
+ // The park's entertainers came later, so they have their own answer and leave everyone else's alone.
+ const show=wear.indexOf('clown');assert.equal(digest(wear.slice(0,show)),'ac44d9dc070f57e94740f2b5b1211f3388da0ec4')
+ assert.deepEqual(wear.slice(show),['clown','mascot','pirate','cowboy','spaceman','bugler','drummer']);assert.equal(digest(wear.slice(show)),'5214dfe5a75ae240276fad529ea4d8cd6e6e29db')
 })
 test('people on the shelf stand on the ground, with only a stud left in the map',()=>{
  for(const [as] of Object.entries(L.lines))for(const pose of Object.keys(L.actions)){

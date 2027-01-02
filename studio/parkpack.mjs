@@ -13,8 +13,8 @@ export const nodesOf=map=>map.park?.nodes??[]
 export function packPark(map){
  const rides=[],groups=[],shapes=[],seats=[],points=[],rods=[],cells=[],line=[],names=[]
  const still=(S,o,at=[0,0,0])=>{const own=[],to=p=>{const q=turned(p,o.turn??0);return [q[0]+o.x+at[0],q[1]+(o.y??soilTop)+at[1],q[2]+o.z+at[2]]}
-  for(const r of S.rods){const a=to(r.a),b=to(r.b);if(r.drawn){rods.push([...a,...b,r.w,r.w,r.c,metal,own[r.with][0],1]);own.push(null);continue}
-   const n=r.long?1:Math.max(1,Math.round(len(a,b)/1.25)),mine=[];for(let i=0;i<n;i++){const p=mix(a,b,i/n),q=mix(a,b,(i+1)/n);mine.push(cells.length);cells.push([...mix(p,q,.5),r.s??-1]);rods.push([...p,...q,r.w,r.w,r.c,metal,cells.length-1,0])}own.push(mine)}}
+  for(const r of S.rods){const a=to(r.a),b=to(r.b);if(r.drawn){rods.push([...a,...b,r.w,r.w,r.c,r.mat??metal,own[r.with][0],1]);own.push(null);continue}
+   const n=r.long?1:Math.max(1,Math.round(len(a,b)/1.25)),mine=[];for(let i=0;i<n;i++){const p=mix(a,b,i/n),q=mix(a,b,(i+1)/n);mine.push(cells.length);cells.push([...mix(p,q,.5),r.s??-1]);rods.push([...p,...q,r.w,r.w,r.c,r.mat??metal,cells.length-1,0])}own.push(mine)}}
  const station=map.objects.find(o=>o.master==='Coaster station')
  if(station){for(const o of map.objects)if(o.master===pieceName)still(pieceOf(o.own),o)}
  for(const o of map.objects){if(!rideNames.includes(o.master))continue

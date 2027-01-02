@@ -21,6 +21,7 @@ static int find(const char* name){if(build())for(int i=0;i<count;i++)if(!strcmp(
 struct Named {const char* name;int at=-2;int get(){if(at==-2)at=find(name);return at;}};
 static Named escapeRun{"Panic run"},coverPose{"Take cover"},flinch{"Flinch"},fallBrace{"Brace for fall"};
 static Named guard{"Guard arm"},shield{"Duck and shield"},rest{"Catch breath"},signalHelp{"Signal help"},hobble{"Hobble"};
+static Named juggle{"Juggle"},mascotWave{"Mascot wave"},swordFight{"Sword fight"},lassoSpin{"Lasso"},robotDance{"Robot dance"},playHorn{"Play horn"},beatDrum{"Beat drum"};
 static Named liftCasualty{"Lift casualty"},supported{"In rescuers arms"};
 static Named limp{"Limp"},shove{"Shove"},climb{"Climb a ladder"},saw{"Use the saw"},treat{"Kneel and treat"};
 // One number at `t`: a curve through the keys that never swings past one.

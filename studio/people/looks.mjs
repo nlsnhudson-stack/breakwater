@@ -64,12 +64,18 @@ export function dress(seed,job){
   case 'officer':top='Blazer';c.Top=c.Bottom=0x141b2a;legs='Trousers';kit.add('Tie');add('Badge','Wool');hat='Peaked';c.Hat=0xe6e5e0;c.Trim=0x101318;c.Under=0xe8e8e4;feet='Smart';c.Shoe=0x121213;break
   case 'engineer':top='Jacket';c.Top=c.Bottom=0x2c4866;legs='Trousers';add('Cargo');hat='HardHat';c.Hat=0xe0ac24;feet='Boots';break
   case 'singer':c.Top=c.Bottom=q&1?0x8c2038:0x1f1f27;if(woman){top='Dress';sleeves=false}else{top='Blazer';legs='Trousers';kit.add('Tie')}feet='Smart';break
+  case 'clown':top='Jumper';add('Stripes','Check');c.Top=[0xd8322c,0x2a6fd0,0xf0b429,0x8a3fb0][(q>>>5)&3];c.Trim=0xe02a24;c.Bottom=[0xf0b429,0xd8322c,0x2f9a5a,0xd8327a][(q>>>5)&3];legs='Trousers';feet='Boots';c.Shoe=[0xd8322c,0x2a6fd0][(q>>>9)&1];girth=1.16;lose('Beard','Moustache','Specs');kit.add('ClownNose');c.Hair=c.Brow=[0xe0452a,0x2f9a5a,0x3a78d8,0xf08a24][(q>>>3)&3];locks='Afro';break
+  case 'mascot':top='Jumper';c.Top=c.Bottom=c.Hat=c.Skin=c.Shoe=[0x9a6234,0xd98aa8,0x5a8fc8,0xd8a24a][(q>>>5)&3];legs='Trousers';feet='Boots';c.Sole=0x2a2420;c.White=0xf3e6cc;girth=1.30;belly=.20;tall=.99;lose('Beard','Moustache','Specs');hat=(q>>>6)&1?'MascotRabbit':'MascotBear';locks=null;break
+  case 'pirate':if((q>>>5)&1){top='Coat';c.Top=0x8c1f26;c.Trim=0xd8a83a}else{top='Jumper';add('Stripes');c.Top=0xe6e0d0;c.Trim=0xa82228}c.Bottom=0x2a2430;legs='Trousers';feet='Boots';c.Shoe=0x1c1614;hat='Tricorn';c.Hat=0x1b1a1e;c.White=0xcfd6da;if(!woman)kit.add('Beard');break
+  case 'cowboy':top='Shirt';add('Check');c.Top=[0xa83228,0x2c5f9c,0x4f7a3a][Q(5,3)];c.Trim=0x3a2416;legs='Jeans';feet='Boots';c.Shoe=0x6b3f20;hat='Stetson';c.Hat=[0x8a5a30,0x2a2422,0xd2b88a][Q(7,3)];if(!woman)kit.add('Moustache');break
+  case 'spaceman':top='Bunker';c.Top=c.Bottom=0xe8ebee;legs='Trousers';feet='Boots';c.Shoe=0xd6dade;c.Sole=0x3a4048;c.Trim=0xd89a28;c.White=0xf0f2f4;c.Skin=0xe0702a;kit.add('Rucksack');hat='SpaceHelm';locks=null;lose('Beard','Moustache','Specs');break
+  case 'bugler':case 'drummer':top='Blazer';c.Top=0xb3202a;c.Bottom=0x1b2238;c.Under=0xf0efe8;c.Trim=0xe0ac34;legs='Trousers';kit.add('Tie');add('Wool');hat='Peaked';c.Hat=job==='drummer'?0x1f3f8c:0xf0efe8;feet='Smart';c.Shoe=0x141415;lose('Bag');break
  }
  if(legs==='Jeans'&&job!=='farmer'&&job!=='jogger'){c.Bottom=of(denims,6,14);add('Denim')}
  kit.add(top);kit.add(feet);kit.add(top==='Dress'?'BareLegs':legs);if(!sleeves)kit.add('BareArms')
  if(hat){kit.add(hat);if(['Beanie','Cap','SunHat','ChefHat'].includes(hat))add('SoftHat')
   if(['Curls','Quiff','Side','Afro','Mohawk'].includes(locks))locks=woman?'Bun':'Crop'
-  if(['HoodUp','FireHelmet','ChefHat','Helmet'].includes(hat))locks=woman&&hat!=='HoodUp'?'Bun':'Buzz';else if(hat==='Beanie'&&(locks==='Bun'||locks==='Bob'))locks='Long'}
+  if(['HoodUp','FireHelmet','ChefHat','Helmet','Tricorn','Stetson'].includes(hat))locks=woman&&hat!=='HoodUp'?'Bun':'Buzz';else if(hat==='Beanie'&&(locks==='Bun'||locks==='Bob'))locks='Long'}
  if(locks)kit.add(locks)
  return {seed,job,colour:c,kit,wear:has,woman,tall,girth,belly,head,top,legs,feet,hat,locks,sleeves}
 }
@@ -77,7 +83,7 @@ export function dress(seed,job){
 // ---- The figure shown in Studio ------------------------------------------------
 // A plain model with the right size, clothes and colours. The game puts its own
 // smooth person in this place, so none of these blocks go into a map.
-export const lines={civilian:'Passer-by',worker:'Builder',smart:'Office worker',police:'Police officer',fire:'Firefighter',medic:'Paramedic',trader:'Market trader',barista:'Barista',chef:'Chef',farmer:'Farmer',docker:'Docker',postie:'Postal worker',shop:'Shop assistant',nurse:'Nurse',jogger:'Jogger',child:'Child',sailor:'Sailor',steward:'Ship steward',officer:'Ship officer',engineer:'Ship engineer',guest:'Holidaymaker',singer:'Singer',railway:'Station staff',lifeguard:'Lifeguard',guard:'Security guard'}
+export const lines={civilian:'Passer-by',worker:'Builder',smart:'Office worker',police:'Police officer',fire:'Firefighter',medic:'Paramedic',trader:'Market trader',barista:'Barista',chef:'Chef',farmer:'Farmer',docker:'Docker',postie:'Postal worker',shop:'Shop assistant',nurse:'Nurse',jogger:'Jogger',child:'Child',sailor:'Sailor',steward:'Ship steward',officer:'Ship officer',engineer:'Ship engineer',guest:'Holidaymaker',singer:'Singer',railway:'Station staff',lifeguard:'Lifeguard',guard:'Security guard',clown:'Clown',mascot:'Mascot',pirate:'Pirate',cowboy:'Cowboy',spaceman:'Spaceman',bugler:'Bugler',drummer:'Drummer'}
 export const actions={stand:'Standing',chat:'Talking',phone:'On the phone',wait:'Waiting',look:'Looking around',browse:'Browsing',guard:'On guard',clip:'With a clipboard',serve:'Serving',cook:'Working at a bench',toil:'Hard work',sweep:'Sweeping',kneel:'Kneeling',dance:'Dancing',play:'Playing',fish:'Fishing',train:'Exercising',sit:'Sitting',type:'Sitting at a desk',lounge:'Lying back'}
 export const seated=['sit','type','lounge']
 if(Object.keys(lines).some(k=>!wear.includes(k)))throw Error('Clothes nobody has')

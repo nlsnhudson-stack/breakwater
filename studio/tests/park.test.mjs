@@ -6,6 +6,7 @@ import {packPark} from '../parkpack.mjs'
 import {loadMap} from '../store.mjs'
 import {hudsonLand,at,wide,deep,north,gateX} from '../tools/hudson-land.mjs'
 import {areaIndex,uses} from '../areas.mjs'
+import {construct,defaults} from '../construct.mjs'
 
 const map=loadMap('British map');if(process.env.TRIAL)hudsonLand(map);const mine=map.objects.filter(o=>o.by==='hudson')
 test('Hudson Land is on the British map with its rides, food and staffed stalls',()=>{
@@ -45,4 +46,10 @@ test('the coaster is big, goes over four times, and no leg stands where a train 
  const {pts,length}=track();assert.ok(length>1000&&Math.max(...pts.map(p=>p.p[1]))>45);let over=0;pts.forEach((p,i)=>{if(p.up[1]<0&&pts.at(i-1).up[1]>=0)over++});assert.equal(over,4)
  for(const p of pts)assert.ok(p.p[2]+at[1]-52+1180>north+4)
  for(let i=0;i<pieces();i++){const O=pieceAt(i);for(const r of pieceOf({n:i}).rods)if(r.w>=.4&&!r.long){const a=r.a.map((v,k)=>v+O[k]),d=r.b.map((v,k)=>v-r.a[k]),l=d.reduce((s,v)=>s+v*v,0),top=a.map((v,k)=>v+d[k]);for(const q of pts){if(Math.hypot(...top.map((v,k)=>v-q.p[k]))<2.2)continue;const c=q.p.map((v,k)=>v+q.up[k]*.9),t=Math.max(0,Math.min(1,d.reduce((s,v,k)=>s+v*(c[k]-a[k]),0)/l));assert.ok(Math.hypot(...c.map((v,k)=>v-a[k]-d[k]*t))>1.5,'A leg of length '+i+' is in the way')}}}
+})
+test('six kinds of act perform around the park, each with its full cast',()=>{
+ const acts=mine.filter(o=>o.master==='Park act');assert.ok(acts.length>=10);const kinds=new Set()
+ const troupe=[2,2,2,3,6,2]
+ for(const o of acts){const act=o.own?.act??0;kinds.add(act);const {blocks}=construct({...defaults('Object','parkAct'),act});const cast=blocks.flatMap(b=>b.who??[]);assert.equal(cast.length,troupe[act],'act '+act)}
+ assert.equal(kinds.size,6)
 })

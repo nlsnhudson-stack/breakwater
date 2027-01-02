@@ -9,7 +9,8 @@ enum Bone:U {Pelvis,Waist,Chest,Neck,Head,ArmL,ArmR,ForeL,ForeR,HandL,HandR,Fing
 enum Wear:U {Stripes=1,Check=2,Denim=4,Knit=8,Nylon=16,Wool=32,Tape=64,Badge=128,Stubble=256,Makeup=512,FireTape=1024,Whites=2048,Leather=4096,Patches=8192,Cargo=16384,Grey=32768,SoftHat=65536,Metal=131072,Blur=262144,Crushed=524288};
 #define PEOPLE_PIECES(X) X(HeadA) X(HeadB) X(HeadC) X(HeadD) X(HeadE) X(HeadF) X(Eyes) X(Buzz) X(Crop) X(Side) X(Quiff) X(Receding) X(Curls) X(Long) X(Wavy) X(Bob) X(Bun) X(PonyTail) X(Afro) X(Mohawk) X(Beard) X(Moustache) X(Cap) X(Beanie) X(HardHat) X(Peaked) X(Helmet) X(FireHelmet) X(ChefHat) X(SunHat) X(HoodUp) \
  X(Tee) X(Jumper) X(Shirt) X(Hoodie) X(Blazer) X(Jacket) X(Puffer) X(Coat) X(Tunic) X(Dress) X(Bunker) X(HiVis) X(StabVest) X(Apron) X(LifeVest) X(Tie) X(Trousers) X(Jeans) X(Shorts) X(Skirt) X(BareLegs) X(BareArms) X(Hands) X(Trainers) X(Smart) X(Boots) X(Phone) X(Cup) X(Broom) X(Clip) X(Shopping) X(MedBag) X(Hose) X(Bag) X(Rucksack) X(Basket) X(Paper) X(Snack) X(Saw) X(Camera) X(Mic) X(Foil) X(Bandage) X(Specs) \
- X(Cone) X(TapePost) X(Stretcher) X(Ladder) X(Sheet) X(Suitcase) \
+ X(MascotBear) X(MascotRabbit) X(Tricorn) X(Stetson) X(ClownNose) X(SpaceHelm) X(Cutlass) X(Trumpet) X(MarchDrum) X(Sticks) \
+ X(Cone) X(TapePost) X(Stretcher) X(Ladder) X(Sheet) X(Suitcase) X(JuggleBall) X(Lasso) \
  X(HeliBody) X(HeliGlass) X(HeliBoom) X(NewsWord) X(HeliBlade) X(HeliFan) X(Mast)
 #define X(n) n,
 enum Piece {PEOPLE_PIECES(X) pieces};
@@ -17,8 +18,8 @@ enum Piece {PEOPLE_PIECES(X) pieces};
 #define X(n) #n,
 static const char* const pieceNames[]={PEOPLE_PIECES(X)};
 #undef X
-constexpr int worn=75; // what a person can have on; the rest are things in the street
-static_assert(pieces==worn+13);
+constexpr int worn=85; // what a person can have on; the rest are things in the street
+static_assert(pieces==worn+15);
 constexpr int levels=4,most=640;
 struct Vert {short p[4],n[2];B bone[3],slot,w[2],shade,tone;};static_assert(sizeof(Vert)==20);
 struct Range {U first,count;};
@@ -258,7 +259,7 @@ static void idle(Stance& s,U seed,float t,bool full){
  else if(way==5)for(int i=0;i<2;i++){reach(s,i,{-.130f,1.000f+b,.075f},.45f,-.6f,.6f);} // behind the back
 }
 // ---- What people wear ---------------------------------------------------------
-enum Job:U {Civilian,Worker,Smartly,Police,Fire,Medic,Trader,Barista,Chef,Farmer,Docker,Postie,Shop,Nurse,Jogger,Child,Sailor,Steward,Officer,Engineer,Guest,Singer,Railway,Santa_,Lifeguard,Guard,jobs};
+enum Job:U {Civilian,Worker,Smartly,Police,Fire,Medic,Trader,Barista,Chef,Farmer,Docker,Postie,Shop,Nurse,Jogger,Child,Sailor,Steward,Officer,Engineer,Guest,Singer,Railway,Santa_,Lifeguard,Guard,Clown,Mascot,Pirate,Cowboy,Spaceman,Bugler,Drummer,jobs};
 enum Words:U {NoWords,PoliceWords,FireWords,MedicWords,SecurityWords,RailWords};
 static Look dress(U seed,U job,bool cabin=false){
  static const U skins[]={0xf2bd97,0x8a5232,0xdfa076,0x5e3a28,0xc48a5a,0xe8b28c,0xf4c8a8,0xa86a3e,0xeaa880,0x70452c,0xf6cfb4},hairs[]={0x2c1e18,0x171416,0x4a2d1a,0x5e3a22,0xb8562a,0xd8ac58,0x7a4c2a,0x241c1a,0xe0c078,0x9a9690,0x100f12,0x8a3c1e};
@@ -282,7 +283,7 @@ static Look dress(U seed,U job,bool cabin=false){
    case 10:top=Shirt;c[Top]=of(shirts,10,13);if(roll(10,3)==0){l.wear|=Check;}break;case 11:top=Tee;sleeves=false;c[Top]=roll(10,2)?of(shirts,10,13):c[Top];break;
    case 12:top=Blazer;l.wear|=Wool;feet=Smart;legs=roll(10,2)?Trousers:Jeans;break;case 13:top=Jacket;l.wear|=Leather;c[Top]=roll(10,2)?0x18181a:0x3a2719;break;case 14:top=Jacket;l.wear|=Wool;break;default:top=Hoodie;l.wear|=Nylon;c[White]=0xd8d6d0;break;}
  };
- switch(job){
+ U hair=0;switch(job){
   case Civilian:case Guest:case Jogger:case Child:{
    outfit();
    if(woman&&job!=Child&&roll(13,6)==0){if(roll(10,2)&&(top==Jumper||top==Shirt||top==Jacket)){legs=Skirt;}else if(top==Tee||top==Shirt||top==Jumper){top=Dress;sleeves=false;l.wear&=~(Knit|Stripes|Check);c[Top]=of(accents,10,11);}if(legs==Skirt||top==Dress)feet=roll(8,2)?Smart:Trainers;}
@@ -311,11 +312,18 @@ static Look dress(U seed,U job,bool cabin=false){
   case Officer:top=Blazer;c[Top]=0x141b2a;c[Bottom]=0x141b2a;legs=Trousers;kit|=bit(Tie);l.wear|=Badge|Wool;hat=Peaked;c[Hat]=0xe6e5e0;c[Trim]=0x101318;c[Under]=0xe8e8e4;feet=Smart;c[Shoe]=0x121213;break;
   case Engineer:top=Jacket;c[Top]=0x2c4866;c[Bottom]=0x2c4866;legs=Trousers;l.wear|=Cargo;hat=HardHat;c[Hat]=0xe0ac24;feet=Boots;break;
   case Singer:c[Top]=(q&1)?0x8c2038:0x1f1f27;c[Bottom]=c[Top];if(woman){top=Dress;sleeves=false;}else{top=Blazer;legs=Trousers;kit|=bit(Tie);}feet=Smart;break;
+  case Clown:top=Jumper;l.wear|=Stripes;c[Top]=(const U[]){0xd8322c,0x2a6fd0,0xf0b429,0x8a3fb0}[(q>>5)&3];c[Trim]=0xe02a24;c[Bottom]=(const U[]){0xf0b429,0xd8322c,0x2f9a5a,0xd8327a}[(q>>5)&3];legs=Trousers;l.wear|=Check;feet=Boots;c[Shoe]=(const U[]){0xd8322c,0x2a6fd0}[(q>>9)&1];l.girth=1.16f;l.cheer=.6f;kit&=~(bit(Beard)|bit(Moustache)|bit(Specs));kit|=bit(ClownNose);hair=(const U[]){0xe0452a,0x2f9a5a,0x3a78d8,0xf08a24}[(q>>3)&3];locks=Afro;break;
+  case Mascot:top=Jumper;c[Top]=c[Bottom]=c[Hat]=c[Skin]=(const U[]){0x9a6234,0xd98aa8,0x5a8fc8,0xd8a24a}[(q>>5)&3];legs=Trousers;feet=Boots;c[Shoe]=c[Top];c[Sole]=0x2a2420;c[White]=0xf3e6cc;l.girth=1.30f;l.belly=.20f;l.tall=.99f;kit&=~(bit(Beard)|bit(Moustache)|bit(Specs));hat=(q>>6)&1?MascotRabbit:MascotBear;locks=pieces;break;
+  case Pirate:if((q>>5)&1){top=Coat;c[Top]=0x8c1f26;c[Trim]=0xd8a83a;}else{top=Jumper;l.wear|=Stripes;c[Top]=0xe6e0d0;c[Trim]=0xa82228;}c[Bottom]=0x2a2430;legs=Trousers;feet=Boots;c[Shoe]=0x1c1614;hat=Tricorn;c[Hat]=0x1b1a1e;if(top==Jumper)c[Trim]=0xa82228;c[White]=0xcfd6da;if(!woman)kit|=bit(Beard);break;
+  case Cowboy:top=Shirt;l.wear|=Check;c[Top]=(const U[]){0xa83228,0x2c5f9c,0x4f7a3a}[(q>>5)%3];c[Trim]=0x3a2416;legs=Jeans;feet=Boots;c[Shoe]=0x6b3f20;hat=Stetson;c[Hat]=(const U[]){0x8a5a30,0x2a2422,0xd2b88a}[(q>>7)%3];if(!woman)kit|=bit(Moustache);break;
+  case Spaceman:top=Bunker;c[Top]=c[Bottom]=0xe8ebee;legs=Trousers;feet=Boots;c[Shoe]=0xd6dade;c[Sole]=0x3a4048;c[Trim]=0xd89a28;c[White]=0xf0f2f4;c[Skin]=0xe0702a;kit|=bit(Rucksack);hat=SpaceHelm;locks=pieces;kit&=~(bit(Beard)|bit(Moustache)|bit(Specs));break;
+  case Bugler:case Drummer:top=Blazer;c[Top]=0xb3202a;c[Bottom]=0x1b2238;c[Under]=0xf0efe8;c[Trim]=0xe0ac34;legs=Trousers;kit|=bit(Tie);l.wear|=Wool;hat=Peaked;c[Hat]=job==Drummer?0x1f3f8c:0xf0efe8;feet=Smart;c[Shoe]=0x141415;kit&=~bit(Bag);break;
  }
+ if(hair)c[Hair]=c[Brow]=hair;
  // Trousers go with denim or cloth; short sleeves need arms, and a dress needs legs.
  if(legs==Jeans&&job!=Farmer&&job!=Jogger){c[Bottom]=of(denims,6,14);l.wear|=Denim;}
  kit|=bit(top)|bit(feet);if(top==Dress)kit|=bit(BareLegs);else kit|=bit(legs);if(!sleeves)kit|=bit(BareArms);
- if(hat<pieces){kit|=bit(hat);if(hat==Beanie||hat==Cap||hat==SunHat||hat==ChefHat)l.wear|=SoftHat;if(locks==Curls||locks==Quiff||locks==Side||locks==Afro||locks==Mohawk)locks=woman?Bun:Crop;if(hat==HoodUp||hat==FireHelmet||hat==ChefHat||hat==Helmet)locks=woman&&hat!=HoodUp?Bun:Buzz;else if(hat==Beanie&&(locks==Bun||locks==Bob))locks=Long;}
+ if(hat<pieces){kit|=bit(hat);if(hat==Beanie||hat==Cap||hat==SunHat||hat==ChefHat)l.wear|=SoftHat;if(locks==Curls||locks==Quiff||locks==Side||locks==Afro||locks==Mohawk)locks=woman?Bun:Crop;if(hat==HoodUp||hat==FireHelmet||hat==ChefHat||hat==Helmet||hat==Tricorn||hat==Stetson)locks=woman&&hat!=HoodUp?Bun:Buzz;else if(hat==Beanie&&(locks==Bun||locks==Bob))locks=Long;}
  if(locks<pieces)kit|=bit(locks);l.kit=kit;return l;
 }
 // ---- Drawing -----------------------------------------------------------------

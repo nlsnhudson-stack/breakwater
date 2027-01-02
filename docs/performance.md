@@ -16,7 +16,7 @@ Frightened people in a wrecked tower each felt about for something to hold every
 
 The street people overhaul moved the crowd step from 0.11 to 0.13 ms a tick over four streets (2 January 2027). Repeat with `node tools/engine.mjs check manner`.
 
-Hudson Land after its rebuild, packed, runs at about 257 frames a second on Main Street, 278 from the air and 306 as the coaster falls, at 1440 lines (2 January 2027). The smaller park before it ran at about 295. Repeat with `check "park --frames"`.
+Hudson Land with entertainers, packed, runs at about 258 frames a second on Main Street, 277 from the air and 304 as the coaster falls, at 1440 lines (2 January 2027). The smaller park before it ran at about 295. Repeat with `check "park --frames"`.
 
 Earlier runs: [history/performance-2027-01-01.md](history/performance-2027-01-01.md).
 

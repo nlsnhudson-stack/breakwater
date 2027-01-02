@@ -6,7 +6,7 @@
 // saved game or a replay holds is the same with or without them.
 namespace Crowd {
 namespace F=Figures;
-enum Pose:B {Stand,Sit,Type,Serve,Wait,Browse,Lounge,Toil,Sweep,Chat,Fish,Drive,Train,Swing,Kneel,Look,Clip,Guard,Phone,Cook,Dance,Play,Film,Hold,Spray,Point,Report,Shoot,Queue,poses};
+enum Pose:B {Stand,Sit,Type,Serve,Wait,Browse,Lounge,Toil,Sweep,Chat,Fish,Drive,Train,Swing,Kneel,Look,Clip,Guard,Phone,Cook,Dance,Play,Film,Hold,Spray,Point,Report,Shoot,Queue,Act,poses};
 enum State:B {Stroll,AtPost,Going,Startled,Flee,Cower,Gaze,Fall,Down,Rise,Surrender,Attend,Leave,Board,Crawl,states};
 // look: which of the 2048 people in their line of work, plus one, if Studio chose them.
 struct Place {V p;U key;B dir,pose,wear,chance;bool room;unsigned short look;U address;int next;B person;bool unsafe,flying;};
@@ -539,6 +539,7 @@ static bool shopper(Soul& s){
 }
 #include "room_life.inc"
 #include "fear.inc"
+#include "acts.inc"
 static void live(Soul& s){
  if(!Emergency::following(s))s.was=s.p;if((simTick+s.seed)%32==0)s.far=away(s.p)>48;
  if(s.task&&s.state!=Down&&Emergency::aloft(s))return;
@@ -743,6 +744,7 @@ static F::Stance act(const Soul& s,float t,F::Kit& held){
   const float wipe=beat(a*.047f,.55f,.04f,.10f,.05f);if(wipe>0){Stance g=stand(t,seed);reach(g,1,{.125f,1.755f,.02f+.07f*sinf(a*5)},.8f,1.0f,.5f);reach(g,0,{.02f,1.045f,.21f},1.1f,1.2f,.6f);k=mix(k,g,wipe);feel(k,Sad,t,seed,wipe*.4f);k.mouth+=.3f*wipe;}else feel(k,Straining,t,seed,.4f+.6f*heave);return k;}
  case Train:{const float u=.5f-.5f*cosf(a*2.6f);const float hip=.893f-.42f*u;for(int i=0;i<2;i++){leg(k,i,-.02f+.05f*u,ankleHigh,hip,0);k.splay[i]=.06f+.10f*u;k.out[i]=.30f;reach(k,i,V{.03f,.98f,.23f}*(1-u)+V{.44f,1.36f,.12f}*u,.3f,1.2f,.2f);}k.sink=hipHigh-hip;k.lean=.42f*u;k.nod=-.15f*u;feel(k,Straining,t,seed,.4f+.6f*u);k.mouth=.35f*(1-u);return k;}
  case Dance:F::dance(k,t,seed);return k;
+ case Act:return perform(s,t,held);
  default:break;}
  k=stand(t,seed);const bool busy_=bool(s.look.kit&(bit(F::Shopping)|bit(MedBag)|bit(Hose)|bit(F::Cup)|bit(Broom)|bit(F::Basket)));
  switch(s.pose){
@@ -907,7 +909,7 @@ static void draw(){
   if(s.doing!=now){s.from=s.now;s.fade=0;s.doing=now;}s.fade=mn(1,s.fade+clamp(dt,0,.25f)*(s.state==Startled||s.state==Down||s.state==Flee?6.f:3.2f));
   s.now=s.fade<1?F::mix(s.from,k,F::ramp(0,1,s.fade)):k;
   if(s.armOff&&s.state!=Down&&s.state!=Crawl)hang(s,s.now,dt);
-  F::add(p,f,up,s.look,s.now,s.open);F::latest()->look.kit|=held;if(F::latest())showHold(s,*F::latest());if(s.state==Crawl)plantHands(s,*F::latest(),s.was+(s.p-s.was)*mixing+s.slip);++Actors::people;
+  F::add(p,f,up,s.look,s.now,s.open);F::latest()->look.kit|=held;if(F::latest())showHold(s,*F::latest());if(s.pose==Act&&s.state==AtPost&&dist<90*90)actProps(s,*F::latest(),t);if(s.state==Crawl)plantHands(s,*F::latest(),s.was+(s.p-s.was)*mixing+s.slip);++Actors::people;
   if(s.bag==1)Boarding::suitcase(s,p,f,s.state==AtPost&&seatPose(s.pose),s.pace);
   if(s.carried!=2&&(s.state==Down||s.state==Rise||s.state==Crawl)&&limp(s)){const float w=clamp(s.loose,0,1);
    auto body=Dolls::shown(s.doll,mixing,w*w*(3-2*w));

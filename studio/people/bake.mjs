@@ -12,6 +12,7 @@ import {head,faces,eye,eyeSize,headBounds,headCare,lids,brows} from './head.mjs'
 import {tops,layers,lower,shoes,hands,bareArms,joints,torso,arm,inArm} from './body.mjs'
 import {hair,hats} from './hair.mjs'
 import {kit} from './kit.mjs'
+import {show,thrown} from './show.mjs'
 import {street} from './street.mjs'
 import {newsroom} from './news.mjs'
 const {abs,min,max,hypot}=Math
@@ -52,7 +53,9 @@ for(const n in lower)add(n,lower[n],n==='Skirt'?'skirt':n==='BareLegs'?'bare':'l
 add('BareArms',bareArms,'top');add('Hands',hands,'hand')
 for(const n in shoes)add(n,shoes[n],'shoe')
 for(const n in kit)add(n,kit[n],n==='Bag'?'bag':n==='Rucksack'||n==='Camera'?'chest':n==='Specs'||n==='Bandage'?'hat':n==='Foil'?'cape':'grip',!['Specs','Bandage','Camera'].includes(n))
+for(const n in show)add(n,show[n],n==='Cutlass'||n==='Sticks'?'grip':n==='MarchDrum'?'chest':'hat',n==='Cutlass'||n==='Sticks')
 for(const n in street)add(n,street[n],'still',false)
+for(const n in thrown)add(n,thrown[n],'still',false)
 for(const n in newsroom)add(n,newsroom[n],'still',false)
 const weigh=(how,p,x,y,z,w)=>{let r=p.lid?[[B.lids,1]]:how==='topSkirt'?pairs.top(x,y,z,w,1):how==='skirt'?p.slot==='Skin'?pairs.bare(x,y,z,w):pairs.lower(x,y,z,w,1):how==='lower'&&p.slot==='Skin'?pairs.bare(x,y,z,w):pairs[how](x,y,z,w);r=r.filter(q=>q[1]>.004).sort((a,b)=>b[1]-a[1]).slice(0,3);const s=r.reduce((a,b)=>a+b[1],0);r=r.map(q=>[q[0],q[1]/s]);while(r.length<3)r.push([r[0][0],0]);return r}
 export function make(i,w){

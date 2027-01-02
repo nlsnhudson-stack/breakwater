@@ -6,8 +6,8 @@ import {skull} from './hair.mjs'
 const {abs,max,min,sqrt,hypot}=Math
 const o=[0,0]
 // f is given in the hand: along the fingers from the wrist, towards the thumb, and out of the back of the hand.
-const held=(side,f)=>w=>(x,y,z)=>{if(z*side<0)return .3;inArm(y,abs(z),w,o);const g=w?1.10:1.26;return f((o[0]-.540)*(w?.955:1)/g,x/g,o[1]/g)*g}
-const place=(w,side,q)=>{const r=q.map(v=>v*1.26);const h=joints[w].hand;return[[h[0]-r[0],h[1]-r[1],(side>0?h[2]:-h[2])-r[2]],[h[0]+r[0],h[1]+r[1]*.5,(side>0?h[2]:-h[2])+r[2]]]}
+export const held=(side,f)=>w=>(x,y,z)=>{if(z*side<0)return .3;inArm(y,abs(z),w,o);const g=w?1.10:1.26;return f((o[0]-.540)*(w?.955:1)/g,x/g,o[1]/g)*g}
+export const place=(w,side,q)=>{const r=q.map(v=>v*1.26);const h=joints[w].hand;return[[h[0]-r[0],h[1]-r[1],(side>0?h[2]:-h[2])-r[2]],[h[0]+r[0],h[1]+r[1]*.5,(side>0?h[2]:-h[2])+r[2]]]}
 export const kit={
  Phone:w=>[{f:held(1,(u,a,b)=>box(u,a,b,.088,.004,-.026,.076,.037,.0045,.004))(w),b:place(w,1,[.10,.20,.14]),step:.0024,n:[200,70,24,0],slot:'Prop'},{f:held(1,(u,a,b)=>box(u,a,b,.088,.004,-.0308,.071,.033,.0008))(w),b:place(w,1,[.10,.20,.14]),step:.0020,n:[60,30,12,0],slot:'Screen'}],
  Cup:w=>[{f:held(1,(u,a,b)=>{const r=hypot(u-.088,b+.046);return max(r-(.034+a*.09),abs(a-.012)-.052)-.001})(w),b:place(w,1,[.12,.20,.16]),step:.0026,n:[260,90,24,0],slot:'White'},{f:held(1,(u,a,b)=>{const r=hypot(u-.088,b+.046);return max(r-.0405,abs(a-.067)-.006)-.001})(w),b:place(w,1,[.12,.20,.16]),step:.0024,n:[160,60,0,0],slot:'Prop'}],

@@ -3,8 +3,10 @@
 // they wear. The recipes themselves need know nothing about it: when one has
 // been drawn its entry here is asked. Positions are in the recipe's own frame;
 // turn 0 looks along +z (into the building), 1 along +x, 2 along -z, 3 along -x.
-export const poses=['stand','sit','type','serve','wait','browse','lounge','toil','sweep','chat','fish','drive','train','swing','kneel','look','clip','guard','phone','cook','dance','play','film','hold','spray','point','report','shoot','queue']
-export const wear=['civilian','worker','smart','police','fire','medic','trader','barista','chef','farmer','docker','postie','shop','nurse','jogger','child','sailor','steward','officer','engineer','guest','singer','railway','santa','lifeguard','guard']
+// Act is what an entertainer does, and what that is goes by what they wear. There is
+// room for three more poses: a post keeps the pose in five bits.
+export const poses=['stand','sit','type','serve','wait','browse','lounge','toil','sweep','chat','fish','drive','train','swing','kneel','look','clip','guard','phone','cook','dance','play','film','hold','spray','point','report','shoot','queue','act']
+export const wear=['civilian','worker','smart','police','fire','medic','trader','barista','chef','farmer','docker','postie','shop','nurse','jogger','child','sailor','steward','officer','engineer','guest','singer','railway','santa','lifeguard','guard','clown','mascot','pirate','cowboy','spaceman','bugler','drummer']
 const both=fn=>{fn(-1);fn(1)},spread=(w,pitch,fn)=>{const n=Math.max(1,Math.round(w/pitch));for(let i=0;i<n;i++)fn((i+.5)*w/n-w/2,i)}
 // Behind a counter `d` deep, with customers in front of it. Faces -z like all shop fittings.
 const served=(as,w0,d=.78,z=0,p=.9)=>(f,{w=w0}={})=>{f.who('serve',w*.18,0,z+d/2+.36,2,{as,p});if(w>2.6)f.who('serve',-w*.25,0,z+d/2+.36,2,{as,p:.5});f.who('wait',w*.18,0,z-d/2-.5,0,{p:.75});f.who('wait',w*.18+.1,0,z-d/2-1.35,0,{p:.35});f.who('wait',-w*.22,0,z-d/2-.55,0,{p:.4})}
