@@ -3,7 +3,7 @@
 Follow the player's stick through the pace, the hoofs on the ground and then the body above them. Studio owns the coat, speeds, jump and headbutt; movements are worked out in code.
 
 - Start: native/horse.inc:ride native/horse.inc:strike_ native/horse_pose.inc:feet native/horse_pose.inc:solve native/horse_model.inc native/horse_settings.inc horse/shape.mjs:follow horses.mjs horse-panel.mjs
-- Match: horse* library/horse*
+- Match: horse* horse/* library/horse*
 - Find: horse gallop trot headbutt
 - Related: controls people maps sound
 - Engine: horse controller menu
