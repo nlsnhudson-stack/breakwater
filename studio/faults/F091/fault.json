@@ -1,0 +1,38 @@
+{
+ "id": "F091",
+ "number": 91,
+ "state": "solved",
+ "seen": "2027-01-02 00:10",
+ "words": [
+  "that oine did much better for landing but wheres the fire crews abulances ect"
+ ],
+ "from": "2027-01-02_00-10-26",
+ "map": "British map 44508446",
+ "doing": "free camera",
+ "at": [
+  -2054.87,
+  6.02,
+  6201.17
+ ],
+ "camera": [
+  -2044.15,
+  6.12,
+  6174.21,
+  -2051.54,
+  6.05,
+  6192.79,
+  0.615
+ ],
+ "saved": true,
+ "maybe": [],
+ "solved": [
+  {
+   "on": "2027-01-02",
+   "by": "Claude",
+   "cause": "Nobody was called to a landed plane, and no road within reach meant no help.",
+   "fix": "emergency.inc planesDown() calls from where the plane stops, retries, and uses a road up to 650 m away; tape.inc rings it.",
+   "check": "crew case 9 waits for help to be sent; rescue, scene and news pass.",
+   "commit": "97f50a5"
+  }
+ ]
+}

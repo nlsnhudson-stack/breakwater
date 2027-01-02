@@ -1,0 +1,42 @@
+{
+ "id": "F097",
+ "number": 97,
+ "state": "solved",
+ "seen": "2027-01-02 00:19",
+ "words": [
+  "rocket launched at peaple no severd limps notmuch gore , we need to overhoule the npc realism when it comes to damage and gore to make it more fun belivable"
+ ],
+ "from": "2027-01-02_00-19-35",
+ "map": "British map 44508446",
+ "doing": "on foot",
+ "at": [
+  -89.13,
+  0.11,
+  5415.6
+ ],
+ "camera": [
+  -89.04,
+  1.8,
+  5419.09,
+  -89.5,
+  -6.92,
+  5401.1,
+  0.615
+ ],
+ "saved": true,
+ "maybe": [
+  "F057",
+  "F058",
+  "F059"
+ ],
+ "solved": [
+  {
+   "on": "2027-01-02",
+   "by": "Claude",
+   "cause": "A blast could take one limb at most, left little blood, and did nothing like it aboard planes.",
+   "fix": "crowd.inc, dolls.inc, figures.inc, wounds.inc, stains.inc: up to four limbs, shrapnel, spray, trails and pools. passengers.inc: those nearest a hole go out, others are thrown back or hold on.",
+   "check": "dolls, wounds, blast, arms, belts and riders pass; pictures looked at.",
+   "commit": "97f50a5"
+  }
+ ]
+}

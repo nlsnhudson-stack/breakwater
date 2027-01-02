@@ -123,7 +123,61 @@ None.
   - Build 63adf00 adds paired Studio movements and timed pickup. The scene test recorded two carries. The saved view had different people.
 
 
-## Solved: 65
+## Solved: 74
+
+### F097 rocket launched at peaple no severd limps notmuch gore , we need to overhoule the npc realism when it comes to damage and gore to make it more fun belivable
+- Cause: A blast could take one limb at most, left little blood, and did nothing like it aboard planes.
+- Fix: crowd.inc, dolls.inc, figures.inc, wounds.inc, stains.inc: up to four limbs, shrapnel, spray, trails and pools. passengers.inc: those nearest a hole go out, others are thrown back or hold on.
+- Checked with: dolls, wounds, blast, arms, belts and riders pass; pictures looked at.
+- 2027-01-02, Claude, commit 97f50a5
+
+### F096 i thing the aircraft damage needs to be overhould more damagable areas so not evey thing looks lik egioant rocket holes, so its more belivabe
+- Cause: Every kind of damage opened the same burnt round hole.
+- Fix: flight_breakage.inc marks torn from blasted metal: only blasts burn, tears are narrow and ragged, rips follow the hull.
+- Checked with: wings, holes, hull, harm and wreck pass.
+- 2027-01-02, Claude, commit 97f50a5
+
+### F095 aircradt on crash landing damage makes no sense like whole being blown in intead of maybe the underside taking some damge but not ginat holes byabe scrape makrk holes not rocket launcher
+- Cause: Ground contact used the same round wound as a rocket.
+- Fix: plough.inc, impact05.inc and air_contact05.inc open narrow slits, and flight.inc grinds the underside dark by how far it slid. Old saves keep their old holes.
+- Checked with: hull, wreck and harm pass; underside of a belly landing looked at.
+- 2027-01-02, Claude, commit 97f50a5
+
+### F094 we cold do with the parts the railing i fell out of dispearing with a shot as well like the holse as its deceptive that you thing you can walk on them
+- Cause: Floor beams and seat rails were drawn whole across a hole.
+- Fix: cabin_rush.inc leaves only short broken stubs at the edge.
+- Checked with: holes, belts and frame pass; cabin pictures looked at.
+- 2027-01-02, Claude, commit 97f50a5
+
+### F093 planes damaged and going down but peaple just stood in the eyles not trying to hold or bace against something
+- Cause: People standing had no reaction to a plane going down.
+- Fix: passengers.inc and cabin_grip.inc: standing people take hold of a real seat or wall near them, or crouch.
+- Checked with: belts and riders pass; cabin pictures looked at.
+- 2027-01-02, Claude, commit 97f50a5
+
+### F092 verry good pilot tryied to keep the plane going but damage to much
+- Cause: Praise for a pilot fighting a badly damaged plane, not a fault.
+- Fix: Nothing to fix. The crew still tries when the damage is too much.
+- Checked with: crew case 8, the battered plane, on every model.
+- 2027-01-02, Claude, commit 97f50a5
+
+### F091 that oine did much better for landing but wheres the fire crews abulances ect
+- Cause: Nobody was called to a landed plane, and no road within reach meant no help.
+- Fix: emergency.inc planesDown() calls from where the plane stops, retries, and uses a road up to 650 m away; tape.inc rings it.
+- Checked with: crew case 9 waits for help to be sent; rescue, scene and news pass.
+- 2027-01-02, Claude, commit 97f50a5
+
+### F090 no attemt to actally slow the plane for landing or level off jsut full plet into the floor
+- Cause: A hurt plane sank faster than the approach allowed for, and nothing levelled it off.
+- Fix: air_crew.inc: hold() and follow() correct for sinking, dive for speed when slow and level off below 14 m.
+- Checked with: crew measures touchdown speed for every model; all pass.
+- 2027-01-02, Claude, commit 97f50a5
+
+### F089 got a hole in the side of it pilots keep flying like normal shouldn they depending on damge try and land back at the airport or make a landing atemnt in an openfield if plane is getting to uncontrolable
+- Cause: Crews only counted a plane as hurt after heavy damage, so one hole changed nothing.
+- Fix: air_crew.inc: one hole turns them back to the airport, and failing() sends them to a field when control is going.
+- Checked with: crew cases 7 to 9 on the A320, A380, Concorde and Gulfstream; landed planes looked at in pictures.
+- 2027-01-02, Claude, commit 97f50a5
 
 ### F088 Player: lamps in those types of houses block the top of the stairs.
 - Cause: Rooms open straight onto the stair head but only 40 cm was kept clear, so corner lamps and plants stood on the landing

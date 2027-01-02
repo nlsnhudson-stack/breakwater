@@ -1,0 +1,38 @@
+{
+ "id": "F096",
+ "number": 96,
+ "state": "solved",
+ "seen": "2027-01-02 00:17",
+ "words": [
+  "i thing the aircraft damage needs to be overhould more damagable areas so not evey thing looks lik egioant rocket holes, so its more belivabe"
+ ],
+ "from": "2027-01-02_00-17-02",
+ "map": "British map 44508446",
+ "doing": "flying the Airbus A320, crashed",
+ "at": [
+  -408.5,
+  0.26,
+  6764.85
+ ],
+ "camera": [
+  -679.33,
+  5.38,
+  6739.89,
+  -659.42,
+  5,
+  6741.72,
+  0.56
+ ],
+ "saved": true,
+ "maybe": [],
+ "solved": [
+  {
+   "on": "2027-01-02",
+   "by": "Claude",
+   "cause": "Every kind of damage opened the same burnt round hole.",
+   "fix": "flight_breakage.inc marks torn from blasted metal: only blasts burn, tears are narrow and ragged, rips follow the hull.",
+   "check": "wings, holes, hull, harm and wreck pass.",
+   "commit": "97f50a5"
+  }
+ ]
+}

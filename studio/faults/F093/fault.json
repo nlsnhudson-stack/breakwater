@@ -1,0 +1,38 @@
+{
+ "id": "F093",
+ "number": 93,
+ "state": "solved",
+ "seen": "2027-01-02 00:12",
+ "words": [
+  "planes damaged and going down but peaple just stood in the eyles not trying to hold or bace against something"
+ ],
+ "from": "2027-01-02_00-12-38",
+ "map": "British map 44508446",
+ "doing": "walking inside the Airbus A320",
+ "at": [
+  -539.11,
+  329.82,
+  5408.86
+ ],
+ "camera": [
+  -526.28,
+  332.31,
+  5407.63,
+  -545.83,
+  328.51,
+  5409.5,
+  0.67
+ ],
+ "saved": true,
+ "maybe": [],
+ "solved": [
+  {
+   "on": "2027-01-02",
+   "by": "Claude",
+   "cause": "People standing had no reaction to a plane going down.",
+   "fix": "passengers.inc and cabin_grip.inc: standing people take hold of a real seat or wall near them, or crouch.",
+   "check": "belts and riders pass; cabin pictures looked at.",
+   "commit": "97f50a5"
+  }
+ ]
+}

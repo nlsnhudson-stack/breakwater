@@ -1,0 +1,38 @@
+{
+ "id": "F095",
+ "number": 95,
+ "state": "solved",
+ "seen": "2027-01-02 00:15",
+ "words": [
+  "aircradt on crash landing damage makes no sense like whole being blown in intead of maybe the underside taking some damge but not ginat holes byabe scrape makrk holes not rocket launcher"
+ ],
+ "from": "2027-01-02_00-15-53",
+ "map": "British map 44508446",
+ "doing": "flying the Airbus A320, crashed",
+ "at": [
+  -408.5,
+  0.26,
+  6764.85
+ ],
+ "camera": [
+  -679.33,
+  5.38,
+  6739.89,
+  -659.42,
+  5,
+  6741.72,
+  0.56
+ ],
+ "saved": true,
+ "maybe": [],
+ "solved": [
+  {
+   "on": "2027-01-02",
+   "by": "Claude",
+   "cause": "Ground contact used the same round wound as a rocket.",
+   "fix": "plough.inc, impact05.inc and air_contact05.inc open narrow slits, and flight.inc grinds the underside dark by how far it slid. Old saves keep their old holes.",
+   "check": "hull, wreck and harm pass; underside of a belly landing looked at.",
+   "commit": "97f50a5"
+  }
+ ]
+}

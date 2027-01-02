@@ -1,0 +1,38 @@
+{
+ "id": "F094",
+ "number": 94,
+ "state": "solved",
+ "seen": "2027-01-02 00:14",
+ "words": [
+  "we cold do with the parts the railing i fell out of dispearing with a shot as well like the holse as its deceptive that you thing you can walk on them"
+ ],
+ "from": "2027-01-02_00-14-55",
+ "map": "British map 44508446",
+ "doing": "on foot",
+ "at": [
+  -423.88,
+  326.27,
+  5477.16
+ ],
+ "camera": [
+  -265.84,
+  201.05,
+  5517.74,
+  -281.2,
+  213.23,
+  5513.79,
+  0.615
+ ],
+ "saved": true,
+ "maybe": [],
+ "solved": [
+  {
+   "on": "2027-01-02",
+   "by": "Claude",
+   "cause": "Floor beams and seat rails were drawn whole across a hole.",
+   "fix": "cabin_rush.inc leaves only short broken stubs at the edge.",
+   "check": "holes, belts and frame pass; cabin pictures looked at.",
+   "commit": "97f50a5"
+  }
+ ]
+}

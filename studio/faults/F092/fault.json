@@ -1,0 +1,38 @@
+{
+ "id": "F092",
+ "number": 92,
+ "state": "solved",
+ "seen": "2027-01-02 00:11",
+ "words": [
+  "verry good pilot tryied to keep the plane going but damage to much"
+ ],
+ "from": "2027-01-02_00-11-23",
+ "map": "British map 44508446",
+ "doing": "free camera",
+ "at": [
+  218.04,
+  1.05,
+  6471.94
+ ],
+ "camera": [
+  226.4,
+  73.65,
+  6408.94,
+  224.67,
+  58.6,
+  6422,
+  0.615
+ ],
+ "saved": true,
+ "maybe": [],
+ "solved": [
+  {
+   "on": "2027-01-02",
+   "by": "Claude",
+   "cause": "Praise for a pilot fighting a badly damaged plane, not a fault.",
+   "fix": "Nothing to fix. The crew still tries when the damage is too much.",
+   "check": "crew case 8, the battered plane, on every model.",
+   "commit": "97f50a5"
+  }
+ ]
+}

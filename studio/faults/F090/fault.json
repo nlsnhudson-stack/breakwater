@@ -1,0 +1,38 @@
+{
+ "id": "F090",
+ "number": 90,
+ "state": "solved",
+ "seen": "2027-01-02 00:08",
+ "words": [
+  "no attemt to actally slow the plane for landing or level off jsut full plet into the floor"
+ ],
+ "from": "2027-01-02_00-08-51",
+ "map": "British map 44508446",
+ "doing": "free camera",
+ "at": [
+  -4410.54,
+  0.11,
+  6714.59
+ ],
+ "camera": [
+  -4465.31,
+  52.27,
+  6654.73,
+  -4453.95,
+  41.46,
+  6667.14,
+  0.615
+ ],
+ "saved": true,
+ "maybe": [],
+ "solved": [
+  {
+   "on": "2027-01-02",
+   "by": "Claude",
+   "cause": "A hurt plane sank faster than the approach allowed for, and nothing levelled it off.",
+   "fix": "air_crew.inc: hold() and follow() correct for sinking, dive for speed when slow and level off below 14 m.",
+   "check": "crew measures touchdown speed for every model; all pass.",
+   "commit": "97f50a5"
+  }
+ ]
+}

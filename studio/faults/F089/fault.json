@@ -1,0 +1,38 @@
+{
+ "id": "F089",
+ "number": 89,
+ "state": "solved",
+ "seen": "2027-01-02 00:07",
+ "words": [
+  "got a hole in the side of it pilots keep flying like normal shouldn they depending on damge try and land back at the airport or make a landing atemnt in an openfield if plane is getting to uncontrolable"
+ ],
+ "from": "2027-01-02_00-07-09",
+ "map": "British map 44508446",
+ "doing": "flying the Airbus A320",
+ "at": [
+  -4584.15,
+  388.35,
+  5731.53
+ ],
+ "camera": [
+  -4549.98,
+  401.14,
+  5702.5,
+  -4564.64,
+  395.65,
+  5714.96,
+  0.56
+ ],
+ "saved": true,
+ "maybe": [],
+ "solved": [
+  {
+   "on": "2027-01-02",
+   "by": "Claude",
+   "cause": "Crews only counted a plane as hurt after heavy damage, so one hole changed nothing.",
+   "fix": "air_crew.inc: one hole turns them back to the airport, and failing() sends them to a field when control is going.",
+   "check": "crew cases 7 to 9 on the A320, A380, Concorde and Gulfstream; landed planes looked at in pictures.",
+   "commit": "97f50a5"
+  }
+ ]
+}
