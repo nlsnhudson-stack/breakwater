@@ -40,7 +40,7 @@ struct Soul {
  // How they carry themselves, and how shaken they are (manner.inc, fear.inc): which way they faced and how
  // fast they went a tick ago; how far they give way to others; what has their eye; and what they hold on to.
  V faced;float paced,turnRate,swivel,surge,hill,dodge,giving,dread;V heed;int heedFrom,heedUntil,barged;U sawKey;bool above;
- V hold,holdN,brace;int holdRow,holdFrom,holdEnd;B holdArm;
+ V hold,holdN,brace;int holdRow,holdFrom,holdEnd,holdMiss;B holdArm;
 };
 }
 namespace Emergency {static void work(Crowd::Soul& s);static bool inside(V p);static V middle(V p);static void step();static void spray();static void draw();static void reset();static void blast(V p,float r);static bool following(const Crowd::Soul& s);static bool holding(const Crowd::Soul& s);static void settleAt(Crowd::Soul& s);static bool watchOn(Crowd::Soul& s);

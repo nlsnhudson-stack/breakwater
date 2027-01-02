@@ -32,10 +32,14 @@ static bool horrified(Soul& s){
 static bool holdable(int row){if(row<0||row>=nbox||removed[row]||::Doors::owns(row)||Terrain::ignore(row))return false;const Box& b=boxes[row];return (b.flags&255u)!=8&&b.s.y>.3f;}
 static bool armsReach(const Soul& s,V p,int arm){const V r={-s.f.z,0,s.f.x};const float k=s.look.tall;return len(p-(s.p+V{0,1.42f*k,0}+r*((arm?.172f:-.172f)*k)))<.53f*k;}
 static void letGo(Soul& s){if(s.holdRow){s.holdRow=0;s.holdEnd=simTick;}}
+// Feeling about for one costs a dozen rays, and a wrecked tower has hundreds of people in
+// it. So only a few do it in any one tick, and whoever found nothing waits before another go.
+static int holdLooks,braceLooks;
 static void findHold(Soul& s){
  const float k=s.look.tall;static const float ways[]={1.25f,-1.25f,.7f,-.7f,1.75f,-1.75f,.15f};
  if(s.holdRow){const int row=s.holdRow-1;if(holdable(row)&&armsReach(s,s.hold,s.holdArm)&&dot(level(s.hold-s.p),s.f)>-.55f)return;letGo(s);return;}
- if(simTick-s.holdEnd<20)return;
+ if(simTick-s.holdEnd<20||(s.holdMiss&&simTick-s.holdMiss<70+int(s.seed%40))||holdLooks<=0)return;
+ holdLooks--;s.holdMiss=0;
  for(float a:ways){const int arm=a>0;if(s.armOff>>arm&1)continue;const V dir=aim(yawOf(s.f)-a);V n;float l=.66f*k;
   const V from=s.p+V{0,1.24f*k,0};const int row=ray(from,dir,l,n);
   if(holdable(row)&&ab(n.y)<.3f&&dot(n,dir)<-.3f){const V p=from+dir*l+n*.03f;if(!armsReach(s,p,arm))continue;s.hold=p;s.holdN=n;s.holdArm=B(arm);s.holdRow=row+1;s.holdFrom=simTick;return;}
@@ -44,12 +48,13 @@ static void findHold(Soul& s){
   l=.60f*k;const V low=s.p+V{0,.80f*k,0};const int under_=ray(low,dir,l,n);if(!holdable(under_))continue;const Box& b=boxes[under_];const float top=b.p.y+b.s.y*.5f;if(top<s.p.y+.72f*k||top>s.p.y+1.16f*k)continue;
   V p=low+dir*(l+.03f);p.y=top+.03f;if(!armsReach(s,p,arm))continue;s.hold=p;s.holdN={0,1,0};s.holdArm=B(arm);s.holdRow=under_+1;s.holdFrom=simTick;return;
  }
+ s.holdMiss=simTick;
 }
 // A wall a step or two away is worth going to. Says whether they are on their way.
 static bool toHold(Soul& s){
  if(s.holdRow||s.dread<.45f||s.seed%5<2||simTick-s.since<24||simTick-s.since>240)return false;
- if((simTick+s.seed)%24==0){s.brace={};float best=2.3f;for(int i=0;i<8;i++){const V dir=aim(i*.7853982f);V n;float l=best;const int row=ray(s.p+V{0,1.24f*s.look.tall,0},dir,l,n);if(holdable(row)&&ab(n.y)<.3f&&l<best&&l>.5f&&dot(dir,level(s.threat-s.p))<.5f){best=l;s.brace=dir;}}}
- if(flat2(s.brace)<.5f)return false;V n;float l=.42f;if(ray(s.p+V{0,1.24f*s.look.tall,0},s.brace,l,n)!=-1){s.brace={};return false;}
+ if((simTick+s.seed)%24==0&&flat2(s.brace)<.5f&&braceLooks>0){braceLooks--;float best=2.3f;for(int i=0;i<8;i++){const V dir=aim(i*.7853982f);V n;float l=best;const int row=ray(s.p+V{0,1.24f*s.look.tall,0},dir,l,n);if(holdable(row)&&ab(n.y)<.3f&&l<best&&l>.5f&&dot(dir,level(s.threat-s.p))<.5f){best=l;s.brace=dir;}}}
+ if(flat2(s.brace)<.5f)return false;V n;float l=.42f;if((simTick+s.seed)%3==0&&ray(s.p+V{0,1.24f*s.look.tall,0},s.brace,l,n)!=-1){s.brace={};return false;}
  return steer(s,s.brace,.95f);
 }
 // ---- What they notice going about their day -------------------------------------
@@ -81,6 +86,7 @@ static float strolling(Soul& s,V f){
 }
 // Once a tick for everybody, after they have moved.
 static void feelings(){
+ holdLooks=Phys::pieces>20000?1:3;if(simTick%(Phys::pieces>20000?3u:1u)==0)braceLooks=1; // a ray costs more in a heap; a turn waits until somebody takes it
  for(int i=0;i<1+int(split);i++){const V e=eyeOf(i);V v=(e-playerWas[i])*60;v.y=0;if(flat2(v)>400)v={};playerV[i]=playerV[i]*.8f+v*.2f;playerWas[i]=e;
   // Barged by somebody at a run: they reel, and then they look to see who it was.
   if((i?guest:user).mode==1&&flat2(playerV[i])>3.2f*3.2f)around(V{e.x,e.y-1.6f,e.z},.8f,[&](Soul& s){if(!steady(s)||spared(s.look)||(s.state!=Stroll&&s.state!=Gaze&&s.state!=Going&&!(s.state==AtPost&&!seatPose(s.pose)))||simTick-s.reel<90||ab(s.p.y+1.6f-e.y)>.8f)return;
