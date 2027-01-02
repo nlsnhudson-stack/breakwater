@@ -20,6 +20,7 @@ static void mix(int16_t* target){
  }
  for(int k=0;k<8;k++)cars[k].fill(scene.cars[k],x,y);for(int k=0;k<2;k++)trains[k].fill(scene.trains[k],x,y);
  for(int k=1;k<4;k++)jets[k].fill(scene.jets[k],x,y);
+ fairFill(scene,x,y);
  const float indoors=clamp(scene.muffle,0,1);
  air.fill(x,y,scene);
  // Blend towards the transmitted sound as the enclosure closes.

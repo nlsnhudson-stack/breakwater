@@ -123,7 +123,25 @@ None.
   - Build 63adf00 adds paired Studio movements and timed pickup. The scene test recorded two carries. The saved view had different people.
 
 
-## Solved: 74
+## Solved: 77
+
+### F100 Theme park looks bare: one slab, no paths, no border fence so people walk in anywhere, no loops or corkscrews on the coaster, short queues, no scenery changes, entertainers, clutter or purpose, rides all look the same
+- Cause: The park was laid as one slab with plain rides and nothing between them.
+- Fix: rides.mjs, parksets.mjs, parkpack.mjs, tools/hudson-land.mjs, native/park*.inc, native/sound_fair.inc, native/acts.inc: fence, paths, five areas, looping coaster, entertainers, and now covered queues, a parade with two floats, four stage shows, a haunted house, lockers, first aid and other services, Space Port scenery, balloons and prize bears, ride tunes, motors and screams.
+- Checked with: park --acts --fence --day --rides --track --front --plane --bangs --move --march --sets and sound pass; speed within 3%.
+- 2027-01-02, Claude
+
+### F099 more gore like visable damage to the skin or facial feaures not just blood, it looks like theve just been shot buy a gun not exploded with a rocket
+- Cause: A blast drew the same round blood marks as a bullet.
+- Fix: native/figures.inc, native/wounds.inc, native/crowd.inc, native/passengers.inc: burnt torn cloth, raw skin, cuts, swollen eye, shifted nose and stumps with bone, by how close the blast was. Only with blood on full, never on children.
+- Checked with: wounds and wounds --gore pass and the pictures were looked at from 0.9 to 5.2 m; dolls, people, wreck pass.
+- 2027-01-02, Claude
+
+### F098 noe of the npc stied to grab on to th efuilage off the whole or if they got sucked out and hit the wings the wings, some if geting blow out and the opertinity is there should do tht for comidic effect before losing grip
+- Cause: Somebody pulled out of a plane went straight into a fall; hands only ever caught things inside the cabin.
+- Fix: native/cling.inc: they catch the rim of the hole or the wing on the way past, trail in the wind, lose one hand and then the other. native/passengers.inc, native/crowd.inc.
+- Checked with: cling, riders, exit, things and harm pass; A320 16 caught the edge and 17 the wing, longest 5.1 s, arms whole.
+- 2027-01-02, Claude
 
 ### F097 rocket launched at peaple no severd limps notmuch gore , we need to overhoule the npc realism when it comes to damage and gore to make it more fun belivable
 - Cause: A blast could take one limb at most, left little blood, and did nothing like it aboard planes.

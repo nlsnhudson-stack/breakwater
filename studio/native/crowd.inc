@@ -15,7 +15,7 @@ struct Soul {
  bool far;V p,was,f,go,threat,v,goal;U nextLook,nextFoot;float stride,pace,speed,fear,floor,seat,turn,tilt;State state;B pose,job,open,hurt,kin;bool stuck,left;U trod,seed,key,since,until,alert,aimed;int post,helped,incident;
  StreetLife::Route route;bool back;float side;F::Look look;F::Stance now,from;float drawn,fade;U doing;
  // On duty with a vehicle: which one, what part they play in it, and what they have in hand.
- B unit,part,turnNo,carried;bool near;int held;U patient;float water;V jet,lead;
+ B dropped,unit,part,turnNo,carried;bool near;int held;U patient;float water;V jet,lead;
  // Fallen: which loose body is theirs, how much of the pose is still its own, and which way up they landed.
  int doll;float loose,carriedPose;bool prone;
  // Past helping, and then once somebody has made sure of it.
@@ -288,6 +288,7 @@ static void blastInjury(Soul& s,V origin,float strength){
  auto& d=Dolls::doll[s.doll-1];d.tone=0;
  drench(s,d.p[F::Trunk],norm(d.p[F::Trunk]-origin),clamp(strength-.7f,.25f,1));
  for(int i=0;i<3;i++){const U h=Phys::mix(s.seed+simTick+U(i)*71u);const V dir=norm(d.p[F::Trunk+h%3]-origin);const Met m=meets(s,origin,dir,14);if(m.limb>=0){F::Limp l;const auto q=posed(s,l);impactMark(s.look,q,m,dir,h);}}
+ gash(s.look,s.seed+simTick,strength>1.13f?3:2,strength>1.13f?3:2);
  if(strength<1.13f||Stain::much()!=2)return;
  dismember(s,origin,1+(strength>1.25f)+(strength>1.36f)+(strength>1.46f),2.f+2.5f*(strength-1.13f));
 }
@@ -299,7 +300,7 @@ static void shrapnel(Soul& s,V origin,float k){
  for(int i=0;i<n;i++){
   const auto& d=Dolls::doll[s.doll-1];const U h=Phys::mix(s.seed+simTick+U(i)*97u);const V dir=norm(d.p[F::Trunk+h%(F::limbs-1)]-origin);
   const Met m=meets(s,origin,dir,14);if(m.limb<0)continue;
-  F::Limp l;const auto q=posed(s,l);impactMark(s.look,q,m,dir,h);Stain::spray(m.at,dir,2.4f,8,h);
+  F::Limp l;const auto q=posed(s,l);impactMark(s.look,q,m,dir,h);if(!s.look.torn)s.look.torn=1;Stain::spray(m.at,dir,2.4f,8,h);
   if(m.limb>=F::LegL){s.legOff|=B(1<<sideOf(m.limb));s.bleed=mx(s.bleed,2);}else if(m.limb>=F::UpperL){s.armOff|=B(1<<sideOf(m.limb));s.bleed=mx(s.bleed,1);}else{s.bleed=3;s.hurt=B(s.hurt||rnd(h+3)<.5f);}
  }
  if(s.bleed&&!s.hurt){s.lame=1;s.until=simTick+80+int(60*rnd(s.seed+simTick));}
@@ -654,7 +655,7 @@ const bool calm=s.state==Stroll||s.state==AtPost||s.state==Going||s.state==Leave
     const V q=Dolls::hipsOf(d);s.p={q.x,q.y-.13f*s.look.tall,q.z};
     // Peak contact includes the fall itself. Blasts, vehicles and blood
     // loss still incapacitate survivors independently of that peak.
-    if(d.knock>7.5f&&!s.lame&&!spared(s.look))s.hurt=1;
+    if(d.knock>20&&s.hurt&&!s.dead&&!spared(s.look))s.dead=1;if(d.knock>7.5f&&!s.lame&&!spared(s.look))s.hurt=1;
     if(!d.asleep||(simTick+s.seed)%16==0){const float y=groundY(q+V{0,.12f,0},1.f);if(y>-900)s.p.y=s.floor=y;if(d.asleep&&(y<-900||ab(y-(q.y-.13f*s.look.tall))>.45f)&&!d.wet)Dolls::wake(s.doll);}
     if(!s.hurt&&s.lame&&simTick>s.until&&(d.asleep||d.age>1.6f)&&!d.wet){const V up=F::turned(d.q[F::Trunk],{0,1,0});V to=s.p-s.threat;to.y=0;s.prone=true;s.f=s.go=level(V{up.x,0,up.z}+V{.001f,0,0});s.go=level(to);if(dot(s.f,s.go)<-.6f)s.f=s.go;s.state=Crawl;s.since=simTick;s.loose=1;s.stuck=false;s.nextLook=0;s.speed=.5f;for(U i=0;i<F::limbs;i++){d.was[i]=d.p[i];d.wasQ[i]=d.q[i];}return;}
     if(!s.hurt&&!s.lame&&simTick>s.until&&(d.asleep||(d.age>2&&d.quiet>4))&&!d.wet){
@@ -843,6 +844,7 @@ static void draw(){
   else if(s.state==Surrender){k=F::stand(t,s.seed);for(int j=0;j<2;j++)F::reach(k,j,{.10f+.008f*sinf(t*13+j),1.66f,.27f},1.2f,1.4f,.05f);k.yaw=0;k.shrug[0]=k.shrug[1]=.15f;for(int j=0;j<2;j++){k.knee[j]+=.03f*sinf(t*19+j);}F::feel(k,F::Scared,t,s.seed);}
   else if(s.pace>.1f){k=F::walk(s.stride,s.pace/s.look.tall,s.job==F::Child?1.35f:.95f+.4f*(s.seed%7)/7,s.seed,s.look.woman>.5f,s.look.belly);now=1;
    if(s.state==Flee){if(s.speed>2.4f)F::bolt(k,t,s.seed,s.stride,s.look.woman>.5f);else F::feel(k,F::Sad,t,s.seed,.6f);}else if(s.state==Attend)F::feel(k,F::Straining,t,s.seed,.6f);else if(s.job==F::Jogger){F::feel(k,F::Straining,t,s.seed,.3f);k.mouth=.30f+.15f*sinf(s.stride);}else if(s.kin)F::converse(k,t,s.seed,s.kin==2,false);
+   if(s.part==78)marchPose(s,k,t,held);
    if(s.look.kit&F::bit(F::Phone)){F::reach(k,1,{.265f,1.235f,.035f},.30f,-1.15f,.9f);k.nod=.34f;}else if(s.look.kit&F::bit(F::Hose)&&s.pace>.1f)F::reach(k,1,{.22f,1.08f,.10f},.5f,.1f,1.1f);
    if(!s.far&&!s.unit&&!s.bleed&&(s.state==Stroll||s.state==Going||s.state==Flee)){
     // Eyes lead a turn, followed by the shoulders. Bank into a fast corner.
@@ -878,7 +880,7 @@ static void draw(){
   if(s.bag==1&&s.pace>.1f&&(s.state<Flee||s.state==Leave||s.state==Board)){const float w=F::ramp(.1f,.5f,s.pace);F::Stance g=k;F::reach(g,1,{-.10f,.80f,.235f},.25f,.1f,1.1f);k=F::mix(k,g,w);k.curl[1]=1.2f;}
   if(s.state!=Crawl&&s.state!=Flee&&s.state!=Startled&&s.state!=Cower)grip(k,s.look,s.pace);
   if(s.unit&&Emergency::holding(s))for(int j=0;j<2;j++){k.arm[j]=s.part==5?.10f:-.10f;k.bend[j]=.06f;k.wide[j]=.13f;k.cross[j]=0;k.curl[j]=1.3f;}
-  Events::pose(s,k,t);
+  if(s.part==77)prizePose(s,k);Events::pose(s,k,t);
   Routine::interaction(s,k,t);
   if(s.state==AtPost&&s.breach&&s.alert){
    const float u=F::ramp(0,7,float(simTick+1-s.breach));
@@ -909,7 +911,7 @@ static void draw(){
   if(s.doing!=now){s.from=s.now;s.fade=0;s.doing=now;}s.fade=mn(1,s.fade+clamp(dt,0,.25f)*(s.state==Startled||s.state==Down||s.state==Flee?6.f:3.2f));
   s.now=s.fade<1?F::mix(s.from,k,F::ramp(0,1,s.fade)):k;
   if(s.armOff&&s.state!=Down&&s.state!=Crawl)hang(s,s.now,dt);
-  F::add(p,f,up,s.look,s.now,s.open);F::latest()->look.kit|=held;if(F::latest())showHold(s,*F::latest());if(s.pose==Act&&s.state==AtPost&&dist<90*90)actProps(s,*F::latest(),t);if(s.state==Crawl)plantHands(s,*F::latest(),s.was+(s.p-s.was)*mixing+s.slip);++Actors::people;
+  F::add(p,f,up,s.look,s.now,s.open);F::latest()->look.kit|=held;if(F::latest())showHold(s,*F::latest());if((s.pose==Act&&s.state==AtPost||s.part==78&&s.job==F::Cowboy)&&dist<90*90)actProps(s,*F::latest(),t);if(s.part==77&&dist<90*90)prizeDraw(s,F::Seen(*F::latest()),t);if(s.state==Crawl)plantHands(s,*F::latest(),s.was+(s.p-s.was)*mixing+s.slip);++Actors::people;
   if(s.bag==1)Boarding::suitcase(s,p,f,s.state==AtPost&&seatPose(s.pose),s.pace);
   if(s.carried!=2&&(s.state==Down||s.state==Rise||s.state==Crawl)&&limp(s)){const float w=clamp(s.loose,0,1);
    auto body=Dolls::shown(s.doll,mixing,w*w*(3-2*w));

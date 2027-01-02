@@ -1,0 +1,18 @@
+{
+ "id": "F100",
+ "number": 100,
+ "state": "solved",
+ "seen": "2027-01-02",
+ "words": [
+  "Theme park looks bare: one slab, no paths, no border fence so people walk in anywhere, no loops or corkscrews on the coaster, short queues, no scenery changes, entertainers, clutter or purpose, rides all look the same"
+ ],
+ "solved": [
+  {
+   "on": "2027-01-02",
+   "by": "Claude",
+   "cause": "The park was laid as one slab with plain rides and nothing between them.",
+   "fix": "rides.mjs, parksets.mjs, parkpack.mjs, tools/hudson-land.mjs, native/park*.inc, native/sound_fair.inc, native/acts.inc: fence, paths, five areas, looping coaster, entertainers, and now covered queues, a parade with two floats, four stage shows, a haunted house, lockers, first aid and other services, Space Port scenery, balloons and prize bears, ride tunes, motors and screams.",
+   "check": "park --acts --fence --day --rides --track --front --plane --bangs --move --march --sets and sound pass; speed within 3%."
+  }
+ ]
+}

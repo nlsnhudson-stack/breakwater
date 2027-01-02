@@ -6,6 +6,7 @@ namespace Park {
 enum Doing:B {Roam,Join,Queue_,Gate,Aboard_,Off,Out,Away};
 static V drive_[2];static int wait_[2]={-1,-1},seatOn[2];static float lookYaw[2],lookPitch[2],lastYaw[2],lastPitch[2];static U bail[2];
 static uint8_t (*hop)[mostNodes];static int boarded,alighted,joined,rode;
+namespace Parade {static V aside(V p);static bool near_by(V p,V& at);}
 static int lineOf[mostRides];static U spotTaken[512];
 static float rnd(U a){return Phys::noise(a);}
 static U some(U n){return n?n:1;}
@@ -153,8 +154,9 @@ static void person(C::Soul& s){
     V way;s.water=mn(r.long_,s.water+s.pace/60+.004f);to=along(r,s.water,way);if(s.water>=r.long_-.1f)to=pointOf(r,r.d->queue+2);}
    if(stepTo(s,to,s.speed,.5f)&&(s.water>=r.long_-.2f||p.x>2.4f||p.z>laneEnd(r)))choose(s);else if(simTick-s.since>60*60)choose(s);return;}
   default:{
-   if(s.state==C::AtPost){if(U(simTick)<s.tripUntil)return;choose(s);return;}
+   if(s.state==C::AtPost){if(U(simTick)<s.tripUntil){V q;if(s.tripKey!=4&&Parade::near_by(s.p,q))C::turnTo(s,C::level(q-s.p),.05f);return;}choose(s);return;}
    const bool last=int(s.patient)==s.place_;V to=s.goal;if(!last){to=nodeAt(int(s.patient));to.x+=(rnd(s.seed+s.patient*3u)-.5f)*3.2f;to.z+=(rnd(s.seed+s.patient*5u)-.5f)*3.2f;}
+   {const V by=Parade::aside(s.p);to+=by*3.1f;} // over to the side while the parade goes by
    V d=to-s.p;d.y=0;const float l=len(d);if(!last&&l<1.6f){s.patient=hop[s.patient][s.place_];return;}
    if(last&&l<(s.tripKey==1?1.5f:s.tripKey==2?2.5f:s.tripKey==3?1.3f:.55f)){if(s.tripKey==1){auto& r=ride[s.held];if(!r.closed&&lineOf[s.held]<most_(r)+4){s.turnNo=Queue_;s.place_=short(lineOf[s.held]++);s.water=r.long_+.3f;s.state=C::Board;++joined;return;}choose(s);return;}
     if(s.tripKey==2){s.part=0;s.turnNo=0;s.held=0;s.patient=0;s.place_=0;s.tripKey=0;s.tripSpeed=0;s.threat=s.p-V{0,0,40};C::toStreet(s);return;} // home along Hudson Way
@@ -165,7 +167,7 @@ static void person(C::Soul& s){
 static C::Soul* visitor(V p,U h){auto* s=C::born(p,C::level(V{rnd(h)-.5f,0,rnd(h+1)-.5f}),(h&0x1fffffffu)|0x20000000u,h%6==0?F::Child:F::Civilian);if(!s)return nullptr;s->part=77;s->held=0;s->speed=soulSpeed(*s);s->tripSpeed=float(h%5);return s;}
 static void visitors(){
  static int mine[C::most];int n=0;memset(lineOf,0,sizeof lineOf);static B held[mostRides][128];memset(held,0,sizeof held);
- for(int i=0;i<C::count;i++){auto& s=C::souls[i];if(s.part!=77)continue;if(n<C::most)mine[n++]=i;if(s.turnNo==Queue_&&(s.state==C::Board||s.state==C::AtPost)&&s.held<rides)held[s.held][s.place_&127]=1;}
+ for(int i=0;i<C::count;i++){auto& s=C::souls[i];if(s.part!=77)continue;C::prizeStep(s);if(n<C::most)mine[n++]=i;if(s.turnNo==Queue_&&(s.state==C::Board||s.state==C::AtPost)&&s.held<rides)held[s.held][s.place_&127]=1;}
  static B rank[mostRides][128];for(int r=0;r<rides;r++){int k=0;for(int j=0;j<128;j++){rank[r][j]=B(k);k+=held[r][j];}lineOf[r]=k;}
  C::looks=160;C::hashed=false;int walking=0;const U tick=U(simTick);
  for(int j=0;j<n;j++){auto& s=C::souls[mine[j]];walking+=s.turnNo!=Queue_;if(s.turnNo==Queue_&&(s.state==C::Board||s.state==C::AtPost))s.place_=short(rank[s.held][s.place_&127]);

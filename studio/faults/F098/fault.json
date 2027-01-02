@@ -1,0 +1,37 @@
+{
+ "id": "F098",
+ "number": 98,
+ "state": "solved",
+ "seen": "2027-01-02 08:26",
+ "words": [
+  "noe of the npc stied to grab on to th efuilage off the whole or if they got sucked out and hit the wings the wings, some if geting blow out and the opertinity is there should do tht for comidic effect before losing grip"
+ ],
+ "from": "2027-01-02_08-26-25",
+ "map": "British map 44508446",
+ "doing": "walking inside the Airbus A320",
+ "at": [
+  -1792.79,
+  176.55,
+  5697.18
+ ],
+ "camera": [
+  -1793.65,
+  179.4,
+  5695.44,
+  -1788.61,
+  162.87,
+  5705.51,
+  0.67
+ ],
+ "saved": true,
+ "maybe": [],
+ "solved": [
+  {
+   "on": "2027-01-02",
+   "by": "Claude",
+   "cause": "Somebody pulled out of a plane went straight into a fall; hands only ever caught things inside the cabin.",
+   "fix": "native/cling.inc: they catch the rim of the hole or the wing on the way past, trail in the wind, lose one hand and then the other. native/passengers.inc, native/crowd.inc.",
+   "check": "cling, riders, exit, things and harm pass; A320 16 caught the edge and 17 the wing, longest 5.1 s, arms whole."
+  }
+ ]
+}

@@ -10,7 +10,7 @@ enum Wear:U {Stripes=1,Check=2,Denim=4,Knit=8,Nylon=16,Wool=32,Tape=64,Badge=128
 #define PEOPLE_PIECES(X) X(HeadA) X(HeadB) X(HeadC) X(HeadD) X(HeadE) X(HeadF) X(Eyes) X(Buzz) X(Crop) X(Side) X(Quiff) X(Receding) X(Curls) X(Long) X(Wavy) X(Bob) X(Bun) X(PonyTail) X(Afro) X(Mohawk) X(Beard) X(Moustache) X(Cap) X(Beanie) X(HardHat) X(Peaked) X(Helmet) X(FireHelmet) X(ChefHat) X(SunHat) X(HoodUp) \
  X(Tee) X(Jumper) X(Shirt) X(Hoodie) X(Blazer) X(Jacket) X(Puffer) X(Coat) X(Tunic) X(Dress) X(Bunker) X(HiVis) X(StabVest) X(Apron) X(LifeVest) X(Tie) X(Trousers) X(Jeans) X(Shorts) X(Skirt) X(BareLegs) X(BareArms) X(Hands) X(Trainers) X(Smart) X(Boots) X(Phone) X(Cup) X(Broom) X(Clip) X(Shopping) X(MedBag) X(Hose) X(Bag) X(Rucksack) X(Basket) X(Paper) X(Snack) X(Saw) X(Camera) X(Mic) X(Foil) X(Bandage) X(Specs) \
  X(MascotBear) X(MascotRabbit) X(Tricorn) X(Stetson) X(ClownNose) X(SpaceHelm) X(Cutlass) X(Trumpet) X(MarchDrum) X(Sticks) \
- X(Cone) X(TapePost) X(Stretcher) X(Ladder) X(Sheet) X(Suitcase) X(JuggleBall) X(Lasso) \
+ X(Cone) X(TapePost) X(Stretcher) X(Ladder) X(Sheet) X(Suitcase) X(JuggleBall) X(Balloon) X(ToyBear) X(Lasso) \
  X(HeliBody) X(HeliGlass) X(HeliBoom) X(NewsWord) X(HeliBlade) X(HeliFan) X(Mast)
 #define X(n) n,
 enum Piece {PEOPLE_PIECES(X) pieces};
@@ -19,7 +19,7 @@ enum Piece {PEOPLE_PIECES(X) pieces};
 static const char* const pieceNames[]={PEOPLE_PIECES(X)};
 #undef X
 constexpr int worn=85; // what a person can have on; the rest are things in the street
-static_assert(pieces==worn+15);
+static_assert(pieces==worn+17);
 constexpr int levels=4,most=640;
 struct Vert {short p[4],n[2];B bone[3],slot,w[2],shade,tone;};static_assert(sizeof(Vert)==20);
 struct Range {U first,count;};
@@ -44,7 +44,7 @@ struct Stance {
 };
 static Stance mix(const Stance& a,const Stance& b,float t){Stance r;const float *p=(const float*)&a,*q=(const float*)&b;float* o=(float*)&r;for(U i=0;i<sizeof(Stance)/4;i++)o[i]=p[i]+(q[i]-p[i])*t;return r;}
 using Kit=unsigned __int128;
-struct Look {U colour[room]={};U wear=0;float tall=1,girth=1,belly=0,woman=0,head=1,high=1,across=1,nose=0,jaw=0,cheer=.2f,heavy=.2f;U seed=0,text=0;Kit kit=0;float wound[4][4]={};}; // wound: a place on the body as it was made and how far round it the cloth is soaked; below nothing when there is no hole
+struct Look {U colour[room]={};U wear=0;float tall=1,girth=1,belly=0,woman=0,head=1,high=1,across=1,nose=0,jaw=0,cheer=.2f,heavy=.2f;U seed=0,text=0;Kit kit=0;float wound[4][4]={};B torn=0;}; // wound: a place on the body as it was made and how far round it the cloth is soaked; below nothing when there is no hole
 static Kit bit(Piece k){return Kit(1)<<int(k);}
 struct Axes {V x,y,z;V turn(V p)const{return x*p.x+y*p.y+z*p.z;}};
 static Axes about(const Axes& m,int axis,float a){
@@ -153,7 +153,7 @@ static void place(const Seen& q,V eye,V* at,Axes* turn,Axes* drawn,Spin* parts_=
 static void solve(const Seen& q,Entry& e,V eye){
  const auto& s=q.stance;const auto& R=rest[q.look.woman>.5f];V at[bones];Axes turn[bones],drawn[bones];place(q,eye,at,turn,drawn);
  for(U b=0;b<bones;b++){auto& m=drawn[b];V o=at[b]-m.turn(R[b]);float* p=e.joint+b*12;for(int i=0;i<3;i++){p[i*4]=(&m.x.x)[i];p[i*4+1]=(&m.y.x)[i];p[i*4+2]=(&m.z.x)[i];p[i*4+3]=(&o.x)[i];}}
- memcpy(e.colour,q.look.colour,sizeof e.colour);e.shape[0]=q.look.girth;e.shape[1]=q.look.belly;e.shape[2]=q.look.woman;e.shape[3]=q.open;e.word[0]=q.look.wear;e.word[1]=q.look.seed;e.word[2]=q.look.text;e.word[3]=q.limp?U(q.limp->cut+32):32u;
+ memcpy(e.colour,q.look.colour,sizeof e.colour);e.shape[0]=q.look.girth;e.shape[1]=q.look.belly;e.shape[2]=q.look.woman;e.shape[3]=q.open;e.word[0]=q.look.wear;e.word[1]=q.look.seed;e.word[2]=q.look.text;e.word[3]=(q.limp?U(q.limp->cut+32):32u)|(Quality::picks.blood==2?U(q.look.torn)<<6:0u);
  const auto& l=q.look;
  U head=0;while(head<6&&!(l.kit&bit(Piece(HeadA+head))))++head;
  const bool human=head<6;
@@ -333,9 +333,10 @@ layout(std430,binding=6) readonly buffer Crowd {Person people[];};
 layout(std430,binding=7) readonly buffer Roll {uint roll[];};
 layout(location=0) in vec3 xyz;layout(location=1) in vec2 folded;layout(location=2) in uint code;layout(location=3) in vec4 extra;
 layout(location=60) uniform float start;
+layout(location=70) uniform vec3 knuckle[8]; // elbows and knees as they were made, a man's and then a woman's
 out float seamWeight;
 #ifndef SUN_PASS
-out vec3 pos,nrm,q,rn,flow;flat out uint slot,wear,grain,text;flat out vec3 dye,second,hairs;flat out float open;flat out float woman;flat out vec4 face,mood,detail,emotion;flat out vec3 skin;flat out vec4 wound[4];out vec3 vary;
+flat out int torn_;out vec3 pos,nrm,q,rn,flow;flat out uint slot,wear,grain,text;flat out vec3 dye,second,hairs;flat out float open;flat out float woman;flat out vec4 face,mood,detail,emotion;flat out vec3 skin;flat out vec4 wound[4];out vec3 vary;
 #endif
 void main(){
  uint who=roll[uint(start)+uint(gl_InstanceID)];uvec3 b=uvec3(code&255u,(code>>8)&255u,(code>>16)&255u)*3u;uint s=code>>24;vec3 p=xyz/16000.;
@@ -353,12 +354,19 @@ R"GLSL(
  if((people[who].word.x&524288u)!=0u){float e=float(people[who].word.y&63u);vec3 c=normalize(vec3(0.,p.y-.62,p.z)+1e-5);float dent=sin(p.x*21.+e)*sin(p.y*27.+e*1.7)+sin(p.z*24.+e*.6)*sin(p.x*33.-e);
   p-=c*(.020*max(0.,dent+.35))*smoothstep(.0,.06,length(vec2(p.y-.62,p.z)));p.x-=.055*smoothstep(.34,.56,p.x)*(.7+.3*sin(p.z*37.+p.y*31.+e));p.y-=.038*smoothstep(.72,.90,p.y)*exp(-pow((p.x-.12)/.20,2.))*(.7+.3*sin(p.z*30.+e));
   float low=smoothstep(.475,.405,p.y);p.y=mix(p.y,.452,low*.85);p.z*=1.+.16*low;}
+ int torn=int(people[who].word.w>>6u)&3;
+ // Blown open: the flesh is gone from the middle of it, and what is round it stands up.
+ if(torn>0&&s!=7u&&s!=12u)for(int i=0;i<4;i++){vec4 h=people[who].wound[i];if(h.w<=.030)continue;float e=length(at0-h.xyz)/h.w;if(e>1.7)continue;float deep=min(h.y>1.5?.013:.034,h.w*(torn>1?.42:.20)),rag=.72+.28*sin(at0.x*210.+at0.y*170.)*sin(at0.z*190.+at0.y*90.);
+  p-=n*deep*rag*exp(-e*e*2.4);p+=n*.22*deep*exp(-(e-1.05)*(e-1.05)*16.);}
+ // An eye that has swollen shut, and a nose that is not where it was.
+ if(torn>1&&(s==0u)&&p.y>1.55){float g=(people[who].word.y&4u)!=0u?1.:-1.;p+=n*.0085*exp(-dot((at0-vec3(.108,1.703,g*.048))/vec3(.04,.022,.026),(at0-vec3(.108,1.703,g*.048))/vec3(.04,.022,.026)));
+  p.z+=g*.0085*exp(-dot((at0-vec3(.137,1.650,0.))/vec3(.04,.020,.022),(at0-vec3(.137,1.650,0.))/vec3(.04,.020,.022)));}
  vec2 w=extra.xy;float w0=1.-w.x-w.y;
  mat3x4 m=mat3x4(people[who].joint[b.x],people[who].joint[b.x+1u],people[who].joint[b.x+2u])*w0;
  if(w.x>0.)m+=mat3x4(people[who].joint[b.y],people[who].joint[b.y+1u],people[who].joint[b.y+2u])*w.x;
  if(w.y>0.)m+=mat3x4(people[who].joint[b.z],people[who].joint[b.z+1u],people[who].joint[b.z+2u])*w.y;
  // Studio previews the same three weighted bones on either side of the seam.
- int cut=int(people[who].word.w)-32;
+ int cut=int(people[who].word.w&63u)-32,stump=-1;
  seamWeight=1.;
  if(cut!=0){
   for(int k=0;k<4;k++){
@@ -366,15 +374,18 @@ R"GLSL(
    uint first=uint(k<2?7+k:13+k)*3u;
    float part=0.;
    for(int j=0;j<3;j++)if(b[j]==first||b[j]==first+6u||b[j]==first+12u)part+=j==0?w0:w[j-1];
-   seamWeight=cut>0?min(seamWeight,.5-part):part-.5;
+   float mine=cut>0?.5-part:part-.5;if(cut<0||mine<seamWeight){seamWeight=mine;stump=k;}
   }
  }
  vec3 at=vec4(p,1.)*m;
+ // Everything past the tear is drawn in to the end of the bone, which closes what is left.
+ if(stump>=0&&seamWeight<0.){bool mine=cut>0;uint j=uint(mine?(stump<2?5+stump:11+stump):(stump<2?7+stump:13+stump))*3u;vec3 r=knuckle[uint(stump)+(people[who].shape.z>.5?4u:0u)];
+  vec3 far=r+vec3(0.,mine?-.050:.034,0.);at=vec4(far,1.)*mat3x4(people[who].joint[j],people[who].joint[j+1u],people[who].joint[j+2u]);}
 #ifdef SUN_PASS
  gl_Position=casterSpace(at+eye);
 #else
  bvec3 onArm=bvec3(b.x>=15u&&b.x<33u,b.y>=15u&&b.y<33u,b.z>=15u&&b.z<33u);
- pos=at;q=at0;rn=n;nrm=vec4(n,0.)*m;vec3 t=vec3(0.,-1.,0.);t-=n*dot(t,n);flow=vec4(t,0.)*m;slot=s;wear=people[who].word.x;grain=people[who].word.y;text=people[who].word.z;open=people[who].shape.w;woman=people[who].shape.z;face=people[who].face;mood=people[who].mood;for(int i=0;i<4;i++)wound[i]=people[who].wound[i];
+ torn_=torn;pos=at;q=at0;rn=n;nrm=vec4(n,0.)*m;vec3 t=vec3(0.,-1.,0.);t-=n*dot(t,n);flow=vec4(t,0.)*m;slot=s;wear=people[who].word.x;grain=people[who].word.y;text=people[who].word.z;open=people[who].shape.w;woman=people[who].shape.z;face=people[who].face;mood=people[who].mood;for(int i=0;i<4;i++)wound[i]=people[who].wound[i];
  vary=vec3(extra.z,extra.w,(onArm.x?w0:0.)+(onArm.y?w.x:0.)+(onArm.z?w.y:0.));
  detail=people[who].profileB;emotion=people[who].expressionA;skin=linearPaint(rgb(people[who].colour[0]));
  dye=linearPaint(rgb(people[who].colour[s]));second=linearPaint(rgb(people[who].colour[8]));hairs=linearPaint(rgb(people[who].colour[1]));
@@ -383,7 +394,7 @@ R"GLSL(
 }
 )GLSL";
 constexpr char figureFS[]=R"GLSL(
-in float seamWeight;in vec3 pos,nrm,q,rn,flow;flat in uint slot,wear,grain,text;flat in vec3 dye,second,hairs;flat in float open;flat in float woman;flat in vec4 face,mood,detail,emotion;flat in vec3 skin;flat in vec4 wound[4];in vec3 vary;
+in float seamWeight;flat in int torn_;in vec3 pos,nrm,q,rn,flow;flat in uint slot,wear,grain,text;flat in vec3 dye,second,hairs;flat in float open;flat in float woman;flat in vec4 face,mood,detail,emotion;flat in vec3 skin;flat in vec4 wound[4];in vec3 vary;
 layout(location=0) out vec4 result;
 float cell3(vec3 p){p=fract(p*vec3(.1031,.11369,.13787));p+=dot(p,p.yzx+19.19);return fract((p.x+p.y)*p.z);}
 float n3(vec3 x){vec3 i=floor(x),f=fract(x);f=f*f*(3.-2.*f);
@@ -396,8 +407,14 @@ const uint letters[19]=uint[19](0u,15269425u,32045630u,16269839u,33061407u,33061
 const uint said[60]=uint[60](0u,0u,0u,0u,0u,0u,0u,0u,0u,0u, 12u,11u,8u,7u,3u,4u,0u,0u,0u,0u, 5u,7u,13u,4u,0u,0u,0u,0u,0u,0u, 1u,9u,2u,16u,8u,1u,10u,3u,4u,0u, 14u,4u,3u,16u,13u,7u,15u,17u,0u,0u, 13u,1u,7u,8u,0u,0u,0u,0u,0u,0u);
 const float long_[6]=float[6](1.,6.,4.,9.,8.,4.);
 float write(vec2 p){if(p.x<0.||p.x>=1.||p.y<0.||p.y>=1.)return 0.;float n=long_[min(text,5u)],x=p.x*n;uint c=said[text*10u+uint(x)];vec2 g=vec2(fract(x)*6.2-.6,p.y*5.);if(g.x<0.||g.x>=5.)return 0.;uint k=uint(g.y)*5u+(4u-uint(g.x));return float((letters[c]>>k)&1u);}
+// Flesh that has been opened: fibres, a seam of fat under the skin, and bone at the bottom of it.
+vec3 flesh(vec3 p,float e,float bone,inout vec3 n,inout float rough,inout float shine){
+ float f=n3(p*vec3(260.,70.,260.)),g=n3(p*95.+3.7),k=n3(p*38.+9.);
+ vec3 c=mix(vec3(.085,.004,.006),vec3(.40,.030,.026),f*.55+g*.45);c=mix(c,vec3(.15,.006,.012),smoothstep(.52,.75,k)*.7);
+ c=mix(c,vec3(.50,.24,.10),smoothstep(.80,.90,e+(g-.5)*.22)*(1.-smoothstep(.94,1.02,e))*.55);
+ float hard=bone*(1.-smoothstep(.20,.34,e+(g-.5)*.20));c=mix(c,vec3(.74,.64,.49)*(.72+.4*f),hard);
+ n=normalize(n+(vec3(n3(p*120.),n3(p*120.+7.),n3(p*120.+13.))-.5)*(1.1-.6*hard));rough=mix(.24,.5,hard);shine=mix(.62,.2,hard);return c;}
 void main(){if(dot(pos,pos)<.12)discard; /* whoever the eye is inside */
- if(seamWeight<0.)discard;
  vec3 n=normalize(nrm),v=normalize(-pos);float d=length(pos);
  // Blades too quick to follow, and glass, are seen through.
  float clear_=on(262144u)?(slot==4u?.26+.62*fifth(1.-abs(dot(n,v))):.17):1.;
@@ -476,6 +493,29 @@ R"GLSL(
  }
  if(on(524288u)){float k=smoothstep(.36,.66,n3(q*15.+s0)*.55+n3(q*47.+s0)*.35+.32*smoothstep(.60,.86,q.y)*smoothstep(.35,-.1,q.x));a=mix(a,vec3(.013,.012,.011),k*.92);rough=mix(rough,.9,k);shine*=1.-k;n=normalize(n+(vec3(n3(q*38.),n3(q*38.+7.),n3(q*38.+13.))-.5)*.55);}
  if(on(262144u)&&slot==4u&&!gl_FrontFacing)discard;
+ if(torn_>0){
+  bool cloth=slot==2u||slot==3u||slot==8u,bare=slot==0u;
+  if(torn_>1){
+   float s1=n3(q*9.+s0)*.55+n3(q*29.+s0)*.45;
+   // Cloth burnt through in places, with black edges; raw skin under it and wherever it was bare.
+   float burn=n3(q*vec3(24.,17.,24.)+s0+40.)*.62+n3(q*71.+s0)*.38,bar=torn_>2?.565:.625;
+   if(cloth||bare){float open_=smoothstep(bar,bar+.018,burn);vec3 raw=mix(skin*vec3(.62,.24,.18),vec3(.44,.055,.040),smoothstep(.35,.7,n3(q*52.+s0)));
+    if(cloth)a=mix(a,vec3(.014,.011,.010),smoothstep(bar-.055,bar-.006,burn)*.92);a=mix(a,raw,bare?open_*.80*smoothstep(1.,.62,abs(s1-.5)*2.4):open_);rough=mix(rough,.36,open_);shine=mix(shine,.30,open_);sheen*=1.-open_;
+    if(open_>.2)n=normalize(n+(vec3(n3(q*88.),n3(q*88.+7.),n3(q*88.+13.))-.5)*.55*open_);}
+   float soot=smoothstep(torn_>2?.44:.52,.72,s1);a=mix(a,vec3(.021,.016,.013),soot*(bare?.58:.80));
+   if(slot==1u||slot==13u)a=mix(a,vec3(.020,.014,.011),.35+.5*soot);
+   float g=(grain&4u)!=0u?1.:-1.;
+   if(bare&&q.y>1.60){float eye_=exp(-dot(vec2(q.z-g*.048,q.y-1.702)/vec2(.030,.021),vec2(q.z-g*.048,q.y-1.702)/vec2(.030,.021)))*step(.03,q.x);a=mix(a,mix(vec3(.17,.030,.055),vec3(.34,.03,.03),n3(q*130.)),eye_*.88);}
+   if(slot==7u&&q.z*g>0.){float slit=exp(-sq((q.y-1.698)/.0022));a=mix(vec3(.20,.034,.050)*(.6+.8*n3(q*140.)),vec3(.10,.002,.003),slit);shine=.5;rough=.3;}
+   if(bare&&q.x>.085&&q.y<1.640&&q.y>1.535){float way=.55*n3(vec3(q.z*90.,q.y*22.,s0)),nose_=1.-smoothstep(.006,.015,abs(q.z-g*.007)+way*.010),chin=(1.-smoothstep(.010,.026,abs(q.z-g*.018)+way*.016))*step(q.y,1.592);a=mix(a,vec3(.25,.006,.008),max(nose_,chin)*.9);rough=mix(rough,.22,max(nose_,chin));}
+  }
+  // Cuts across the face and the hands, each with a lip to it and blood run down from it.
+  if(bare)for(int i=0;i<(torn_>1?4:2);i++){float h=cell3(vec3(float(i)*3.1,s0,7.)),h1=cell3(vec3(s0,float(i)*5.3,2.)),h2=cell3(vec3(float(i),9.,s0));
+   vec2 m=vec2((h-.5)*.13,1.585+.17*h1),t=vec2(cos(h2*3.14),sin(h2*3.14)),o=vec2(q.z,q.y)-m;if(q.x<.02)continue;float u=dot(o,t),w_=abs(dot(o,vec2(-t.y,t.x))+.0035*sin(u*160.+h*9.)),L=.016+.022*h;float ends=1.-smoothstep(L*.72,L,abs(u)),wide_=.0030*ends;
+   float core=(1.-smoothstep(wide_*.6,wide_+.0006,w_))*ends,lip=(1.-smoothstep(.0045,.0085,w_))*ends;
+   float fell=m.y-q.y,run_=step(abs(q.z-m.x),L*abs(t.x))*smoothstep(.56,.70,n3(vec3(q.z*230.,h*20.,s0)))*smoothstep(0.,.004,fell)*(1.-smoothstep(.02,.030+.05*h1,fell));
+   a=mix(a,a*vec3(.95,.34,.30),lip*.75);a=mix(a,vec3(.24,.006,.008),max(core,run_*.85));a=mix(a,vec3(.07,.002,.003),core*.6);rough=mix(rough,.22,max(core,run_));shine=mix(shine,.5,max(core,run_));}
+ }
  // Where they are hurt: soaked cloth with a ragged edge that runs down, and the hole itself.
  if(slot!=7u&&slot!=12u)for(int i=0;i<4;i++){vec4 w=wound[i];if(w.w==0.)continue;vec3 o=q-w.xyz;float r=length(o),R=abs(w.w);if(r>R*2.6)continue;
   if(o.y<0.)o.y*=.55;float rag=(n3(q*34.+float(i)*7.+s0)-.5)*.75+(n3(q*95.+s0)-.5)*.30,e=length(o)/R+rag;float in_=w.w>0.?1.-smoothstep(.82,1.,e):(1.-smoothstep(.35,.95,e))*(.45+.55*step(.45,n3(vec3(q.xz*60.,q.y*260.))));if(slot==0u)in_*=.92;
@@ -504,9 +544,14 @@ R"GLSL(
    a=mix(a,vec3(.36,.012,.008),rim*.64);
    a=mix(a,vec3(.009,.0007,.001),hole);
    rough=mix(rough,.18,rim);shine+=.32*rim;ao*=1.-.7*hole;
+   // Not a hole but a crater: cloth and skin are gone from it.
+   if(torn_>0&&R>.030){float wide_=R*(torn_>1?.74:.46),e1=r/wide_+rag*.42;if(e1<1.06){vec3 fn=n;float fr=rough,fs=shine;vec3 c_=flesh(q,e1,torn_>1&&R>.045?1.:0.,fn,fr,fs);float in1=1.-smoothstep(.96,1.05,e1);a=mix(a,c_,in1);n=normalize(mix(n,fn,in1));rough=mix(rough,fr,in1);shine=mix(shine,fs,in1);sheen*=1.-in1;ao*=mix(1.,.62+.38*e1,in1);}
+    else if(skinHit<.5)a*=mix(.35,1.,smoothstep(1.06,1.24,e1));}
   }
  }
- if(seamWeight<.44){
+ if(seamWeight<0.){ // the end of what is left
+  vec3 face_=normalize(cross(dFdx(pos),dFdy(pos)));n=dot(face_,v)<0.?-face_:face_;flat_=n;float e=1.+seamWeight*2.;sheen=0.;through=0.;glow=0.;ao=.85;a=flesh(pos+eye*0.+q*.3,clamp(e*1.02,0.,1.),1.,n,rough,shine);
+ }else if(seamWeight<.44){
   float edge=seamWeight+.08*(cell3(floor(q*165.))-.5);
   a=mix(vec3(.085,.003,.004),a*vec3(.46,.08,.06),smoothstep(.02,.18,edge))*(1.-smoothstep(.18,.42,edge))+a*smoothstep(.18,.42,edge);
  }
@@ -548,8 +593,9 @@ static int drawn,triangles;static bool missing;
 static bool prepareGpu(){
  using namespace Render::GPU;if(shader&&shadowShader)return true;if(missing)return false;
  if(!build()){missing=true;if(isTest)fail("people.bin is missing");return false;}
- shadowShader=program("People shadows",figureVS,"in float seamWeight;void main(){if(seamWeight<0.)discard;}","#define SUN_PASS 1\n");shader=program("People",figureVS,figureFS,"","",shadowing);
+ shadowShader=program("People shadows",figureVS,"void main(){}","#define SUN_PASS 1\n");shader=program("People",figureVS,figureFS,"","",shadowing);
  if(!shader||!shadowShader){if(isTest)fail("people program");return false;}
+ for(int s=0;s<2;s++){UseProgram(s?shadowShader:shader);for(int w=0;w<2;w++)for(int k=0;k<4;k++){const V r=rest[w][k<2?ForeL+k:ShinL+k-2];Uniform3f(70+w*4+k,r.x,r.y,r.z);}}UseProgram(0);
  GenVertexArrays(1,&vao);GenBuffers(1,&vbo);GenBuffers(1,&ebo);GenBuffers(1,&people);GenBuffers(1,&roll);
  BindVertexArray(vao);BindBuffer(ARRAY,vbo);BufferData(ARRAY,size_t(nv)*sizeof(Vert),verts,0x88e4);
  EnableVertexAttribArray(0);VertexAttribPointer(0,3,0x1402,0,sizeof(Vert),nullptr);EnableVertexAttribArray(1);VertexAttribPointer(1,2,0x1402,1,sizeof(Vert),(void*)8);

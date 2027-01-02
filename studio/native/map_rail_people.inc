@@ -53,7 +53,7 @@ static void arrive(int k){
 }
 // Walking up to a train that has come in: see arrive().
 static void board(Soul& s){
- if(s.part==77)return; // at Hudson Land: park_people.inc
+ if(s.part==77||s.part==78)return; // at Hudson Land: park_people.inc, park_parade.inc
  const int k=s.helped,c=int(s.patient>>16),slot=int(s.patient>>8&255);auto& f=fares[k][c][slot];
  if(!Rail::open(k)||f.how!=2||f.who!=s.seed){if(f.how==2&&f.who==s.seed)f.how=0;s.state=AtPost;s.pace=0;s.since=simTick;return;}
  V d=s.goal-s.p;d.y=0;if(U(simTick)<s.until&&flat2(d)<1.7f*1.7f){s.pace=0;s.f=level(s.f+(level(d)-s.f)*.1f);footing(s);return;} // let them off first

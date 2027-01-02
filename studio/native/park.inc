@@ -26,12 +26,12 @@ struct Seat {U who,since;B how;float blend;V from,face;F::Look look;}; // 0 empt
 struct Train {float s,v;bool running;int phase;float t;};
 struct Ride {const RideRow* d;Frame base,now,was;int car0,seat0,phase,stop,line,sent;float t,angle,rate,want,swing,pace_,high,vy,lift,lean,long_,hold;bool closed,fallen;V middle;float reach;U checked;};
 static RideRow* rows_;static GroupRow* groupRows;static ShapeRow* shapeRows;static SeatRow* seatRows;static V* pointRows;static RodRow* rodRows;static CellRow* cellRows;static LineRow* lineRows;static NodeRow* nodeRows;static LinkRow* linkRows;static SpotRow* spotRows;static GateRow* gateRows;static Way gate_[mostGates];static int gates,opened;static char (*titles)[24];
-static U sizes[12];static float lineStep;static bool found,there,awake_;
+static U sizes[16];static float lineStep;static bool found,there,awake_;
 static Ride ride[mostRides];static int rides;static Car car[mostCars];static int cars;static Seat seat[mostSeats];static int seats;static Group* group;static int* cellHome;static B* cellGone;static int* cellBody;static Pose* rodPose;static int* lineCell;
 static Train train[2];static float lapLong,stopAt,holdAt,liftEnd,brakeAt,leaveAt;
 static int on[2]={-1,-1};static V parkMid;static float parkReach;
 static int flown,thrown_,broke; // for the checks
-static V low_,high_;
+static V low_,high_;static int shown,pieces_; // drawn this frame
 static float soft(float a,float b,float x){x=clamp((x-a)/(b-a),0,1);return x*x*(3-2*x);}
 static float chase(float a,float b,float d){return a<b?mn(b,a+d):mx(b,a-d);}
 static Frame spunZ(const Frame& f,float a){const float c=cosf(a),s=sinf(a);return {f.p,f.x*c+f.y*s,f.y*c-f.x*s,f.z};}
@@ -43,13 +43,13 @@ static V faceOf(const Frame& f,int face){return face==0?f.x:face==1?-f.x:face==2
 // ---- Reading it in -----------------------------------------------------------------------
 static bool near_(V p,float r){return there&&p.x>low_.x-r&&p.x<high_.x+r&&p.z>low_.z-r&&p.z<high_.z+r&&p.y<high_.y+r;}
 template<class T> static bool table(H f,T*& to,U n){to=make<T>(n+1);return !n||get(f,to,n*U(sizeof(T)));}
-static void blank();
+static void blank();static bool paradeTables(H f);namespace Parade {static void blank();static void struck(V p,float reach,bool blast,V v);static bool overlap(V p,V half);static bool ray(V o,V d,float& dist,V& n);}
 static Pose posed(V x,V y,V z){auto a=Sleigh::Art::angles(x,y,z);return {a.yaw,a.tilt,a.pitch};}
 static Pose rodWay(V d){const V x=norm(d),z=norm(cross(x,ab(x.y)>.96f?V{0,0,1}:V{0,1,0}));return posed(x,cross(z,x),z);}
 static void find(){
  if(found)return;found=true;H f=openf("map-park.bin");if(!valid(f))return;
- U head[4];bool ok=get(f,head,16)&&head[0]==0x4b524150u&&head[1]==2&&head[2]==12&&get(f,sizes,48);memcpy(&lineStep,&head[3],4);
- ok=ok&&sizes[0]<=mostRides&&sizes[8]<=mostNodes&&table(f,rows_,sizes[0])&&table(f,groupRows,sizes[1])&&table(f,shapeRows,sizes[2])&&table(f,seatRows,sizes[3])&&table(f,pointRows,sizes[4])&&table(f,rodRows,sizes[5])&&table(f,cellRows,sizes[6])&&table(f,lineRows,sizes[7])&&table(f,nodeRows,sizes[8])&&table(f,linkRows,sizes[9])&&table(f,spotRows,sizes[10])&&sizes[11]<=mostGates&&table(f,gateRows,sizes[11]);
+ U head[4];bool ok=get(f,head,16)&&head[0]==0x4b524150u&&head[1]==3&&head[2]==16&&get(f,sizes,64);memcpy(&lineStep,&head[3],4);
+ ok=ok&&sizes[0]<=mostRides&&sizes[8]<=mostNodes&&table(f,rows_,sizes[0])&&table(f,groupRows,sizes[1])&&table(f,shapeRows,sizes[2])&&table(f,seatRows,sizes[3])&&table(f,pointRows,sizes[4])&&table(f,rodRows,sizes[5])&&table(f,cellRows,sizes[6])&&table(f,lineRows,sizes[7])&&table(f,nodeRows,sizes[8])&&table(f,linkRows,sizes[9])&&table(f,spotRows,sizes[10])&&sizes[11]<=mostGates&&table(f,gateRows,sizes[11])&&paradeTables(f);
  if(ok){titles=(char(*)[24])make<B>(24*(sizes[0]+1));ok=get(f,titles,24*sizes[0]);}closef(f);if(!ok||!sizes[0]){logline("PARK unreadable");return;}
  rides=int(sizes[0]);const V o=streetOrigin;for(U i=0;i<sizes[4];i++)pointRows[i]+=o;for(U i=0;i<sizes[5];i++){rodRows[i].a+=o;rodRows[i].b+=o;}for(U i=0;i<sizes[6];i++)cellRows[i].p+=o;for(U i=0;i<sizes[7];i++)lineRows[i].p+=o;for(U i=0;i<sizes[8];i++){nodeRows[i].x+=o.x;nodeRows[i].z+=o.z;}for(U i=0;i<sizes[10];i++){spotRows[i].x+=o.x;spotRows[i].z+=o.z;}
  group=make<Group>(sizes[1]+1);cellHome=make<int>(sizes[6]+1);cellGone=make<B>(sizes[6]+1);cellBody=make<int>(sizes[6]+1);rodPose=make<Pose>(sizes[5]+1);lineCell=make<int>(sizes[7]+1);
@@ -98,7 +98,7 @@ static void blank(){
  memset(group,0,sizeof(Group)*(sizes[1]+1));memset(cellGone,0,sizes[6]+1);for(U i=0;i<=sizes[6];i++)cellBody[i]=-1;memset(car,0,sizeof car);memset((void*)seat,0,sizeof seat);on[0]=on[1]=-1;awake_=false;flown=thrown_=broke=0;
  lapLong=sizes[7]*lineStep;auto at_=[&](float x){float best=1e9f;int k=0;const V o=ride[0].base.p;int c=-1;for(int i=0;i<rides;i++)if(ride[i].d->type==Comet)c=i;if(c<0)return 0.f;const auto& b=ride[c].base;(void)o;for(U i=0;i<sizes[7];i++){const V q=b.back(lineRows[i].p-b.p);if(ab(q.z)>1.6f||q.y>7)continue;const float l=ab(q.x-x);if(l<best){best=l;k=int(i);}}return k*lineStep;};
  stopAt=at_(8);leaveAt=at_(13);holdAt=at_(-6.5f);brakeAt=at_(-58);int top=0;for(U i=0;i<sizes[7];i++)if(lineRows[i].p.y>lineRows[top].p.y)top=int(i);liftEnd=top*lineStep+4;
- train[0]={stopAt,0,false,Load,6};train[1]={lapLong*.78f,19,true,Run,20};for(auto& g:gate_){g.open=g.hurt=0;g.until=0;g.gone=false;}opened=0;
+ train[0]={stopAt,0,false,Load,6};train[1]={lapLong*.78f,19,true,Run,20};for(auto& g:gate_){g.open=g.hurt=0;g.until=0;g.gone=false;}opened=0;Parade::blank();
  for(int i=0;i<rides;i++){auto& r=ride[i];const U h=Phys::mix(i*977u+71u);r.phase=i%3==0?Load:Run;r.t=r.phase==Run?8+20*Phys::noise(h):2;r.stop=0;r.line=0;r.angle=r.rate=r.want=r.swing=r.pace_=r.high=r.vy=r.lift=r.lean=r.hold=0;r.closed=r.fallen=false;r.sent=0;r.checked=0;
   if(r.d->type==Dodgems)for(int k=0;k<r.d->cars;k++){auto& c=car[r.car0+k];c.q={-7.4f+3.7f*(k%5),0,k<5?-3.2f:1.6f};c.a=Phys::noise(h+k)*6.28f;}settleCars(r,true);}
 }
@@ -164,7 +164,7 @@ static void gatesStep(){
 static bool gateShut(V p,V half){if(!near_(p,4))return false;for(int i=0;i<gates;i++){auto& g=gate_[i];if(g.gone||g.open>.3f)continue;const V q=g.f.back(p-g.f.p);const bool flat=ab(g.f.x.x)>.5f;const float hx=flat?half.x:half.z,hz=flat?half.z:half.x;if(ab(q.x)<2+hx&&ab(q.z)<.08f+hz&&q.y-half.y<leafHigh&&q.y+half.y>.1f)return true;}return false;}
 // Anything that cuts the town cuts the rides as well: see Phys::impact.
 static void struck(V p,float radius,V v,int mode){
- if(!near_(p,radius+8)||replay)return;const bool blast=mode==2||radius>1.8f;for(int i=0;i<gates;i++){auto& g=gate_[i];if(g.gone)continue;const V q=g.f.back(p-g.f.p);const float d=__builtin_sqrtf(Phys::dist2(q,{0,1.3f,0},{1.95f,1.3f,.1f}));if(d>(blast?radius*1.15f:radius+.12f))continue;g.hurt+=blast?3:radius;if(g.hurt>.9f)gateOff(g,norm(v+V{0,.01f,0})*mn(9.f,2+.35f*len(v)));}const float reach=blast?radius*1.15f:radius+.12f;
+ if(!near_(p,radius+8)||replay)return;const bool blast=mode==2||radius>1.8f;for(int i=0;i<gates;i++){auto& g=gate_[i];if(g.gone)continue;const V q=g.f.back(p-g.f.p);const float d=__builtin_sqrtf(Phys::dist2(q,{0,1.3f,0},{1.95f,1.3f,.1f}));if(d>(blast?radius*1.15f:radius+.12f))continue;g.hurt+=blast?3:radius;if(g.hurt>.9f)gateOff(g,norm(v+V{0,.01f,0})*mn(9.f,2+.35f*len(v)));}const float reach=blast?radius*1.15f:radius+.12f;Parade::struck(p,reach,blast,v);
  for(int i=0;i<rides;i++){auto& r=ride[i];if(r.fallen||len(p-r.middle)>r.reach+reach+4)continue;
   for(int j=0;j<r.d->groups;j++){auto& a=group[r.d->group+j];if(a.gone)continue;auto& g=groupRows[r.d->group+j];const float d=apart(r,g,p);if(d>reach)continue;
    const float k=clamp(1.15f-d/mx(.3f,reach),.2f,1);a.hurt+=(blast?2.4f:radius)*k;const float stand=g.car>=0?(r.d->type==Ship?2.2f:1.25f):.75f;if(a.hurt<stand)continue;
@@ -199,14 +199,14 @@ static void hold(){
 }
 // ---- In the way --------------------------------------------------------------------------------
 static bool overlap(V p,V half){
- if(!near_(p,4))return false;if(gateShut(p,half))return true;const V mine=half;for(int i=0;i<rides;i++){auto& r=ride[i];if(r.fallen)continue;if(r.d->type!=Comet&&len(V{p.x-r.middle.x,0,p.z-r.middle.z})>r.reach+3)continue;
+ if(!near_(p,4))return false;if(gateShut(p,half)||Parade::overlap(p,half))return true;const V mine=half;for(int i=0;i<rides;i++){auto& r=ride[i];if(r.fallen)continue;if(r.d->type!=Comet&&len(V{p.x-r.middle.x,0,p.z-r.middle.z})>r.reach+3)continue;
   for(int j=0;j<r.d->groups;j++){auto& g=groupRows[r.d->group+j];if(g.car<0||group[r.d->group+j].gone)continue;const Frame& f=car[r.car0+g.car].now;const V c=f.at(g.c)-p;const float l=g.h.x+g.h.y+g.h.z;if(ab(c.x)>l+mine.x||ab(c.y)>l+mine.y||ab(c.z)>l+mine.z)continue;V n;float d;if(Phys::intersect(c,Phys::Basis{f.x,f.y,f.z},g.h,Phys::flat,mine,n,d)&&d>.001f)return true;}}
  return false;
 }
 // On foot: a ride car stops you, but one that has moved onto you lets you out.
 static bool inWay(V p,V half){const V me=user.eye-V{0,.78f,0};if(gateShut(p,half)&&!gateShut(me,{.05f,.8f,.05f}))return true;return overlap(p,half)&&!overlap(user.eye-V{0,.78f,0},{.24f,.8f,.24f});}
 static bool ray(V o,V d,float& dist,V& n){
- if(!there||(!near_(o,2)&&!near_(o+d*mn(dist,80.f),80)))return false;bool hit=false;
+ if(!there||(!near_(o,2)&&!near_(o+d*mn(dist,80.f),80)))return false;bool hit=Parade::ray(o,d,dist,n);
  for(int i=0;i<rides;i++){auto& r=ride[i];if(r.fallen)continue;const V m=r.middle-o;const float t=clamp(dot(m,d),0,dist);if(len(m-d*t)>r.reach)continue;
   for(int j=0;j<r.d->groups;j++){auto& g=groupRows[r.d->group+j];if(group[r.d->group+j].gone)continue;const Frame f=frameOf(r,g,false);const V c=f.at(g.c)-o;const float u=clamp(dot(c,d),0,dist),l=len(g.h);const V e=c-d*u;if(dot(e,e)>l*l)continue;const V a=f.back(o-f.p),b=f.back(d);V q;
    if(g.car>=0){if(rayBox(a,b,g.c,g.h,dist,q)){n=f.turn(q);hit=true;}}

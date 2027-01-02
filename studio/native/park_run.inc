@@ -64,6 +64,6 @@ static void step(){
  if(!mapMode||replay)return;find();if(!there)return;paths();const float away_=C::away(parkMid)-parkReach;
  for(int w=0;w<2;w++)if(on[w]>=0||wait_[w]>=0){const auto& u=w?guest:user;if(u.mode!=1||(w&&!split)||Flight::aboard(w)){if(on[w]>=0)seat[seatOn[w]].how=0;on[w]=wait_[w]=-1;}else if(wait_[w]>=0&&on[w]<0){const int i=atRide(u,true);if(i!=wait_[w]||ride[wait_[w]].closed){if(ride[wait_[w]].closed)notice("This ride is closed");wait_[w]=-1;}}}
  if(away_>1500)return;if(close_()){if(!awake_)wake();}else if(awake_&&!near_(C::eyeOf(0),230)&&!(split&&near_(C::eyeOf(1),230)))sleep();
- hold();gatesStep();for(int i=0;i<rides;i++){auto& r=ride[i];if(!r.fallen)machine(r);settleCars(r);seatsStep(r);}loose();aircraft(0);aircraft(1);visitors();
+ hold();gatesStep();for(int i=0;i<rides;i++){auto& r=ride[i];if(!r.fallen)machine(r);settleCars(r);seatsStep(r);}loose();aircraft(0);aircraft(1);visitors();Parade::step();C::adriftStep();
 }
 }

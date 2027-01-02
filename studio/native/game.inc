@@ -684,6 +684,7 @@ namespace SoundScene {static int footOn(V);void tap(int,V,float,float);}
 #include "horse.inc"
 #include "park.inc"
 #include "park_people.inc"
+#include "park_parade.inc"
 #include "park_run.inc"
 #include "park_draw.inc"
 void carDraw(){StreetLife::draw();

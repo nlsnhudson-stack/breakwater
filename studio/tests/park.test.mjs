@@ -47,6 +47,14 @@ test('the coaster is big, goes over four times, and no leg stands where a train 
  for(const p of pts)assert.ok(p.p[2]+at[1]-52+1180>north+4)
  for(let i=0;i<pieces();i++){const O=pieceAt(i);for(const r of pieceOf({n:i}).rods)if(r.w>=.4&&!r.long){const a=r.a.map((v,k)=>v+O[k]),d=r.b.map((v,k)=>v-r.a[k]),l=d.reduce((s,v)=>s+v*v,0),top=a.map((v,k)=>v+d[k]);for(const q of pts){if(Math.hypot(...top.map((v,k)=>v-q.p[k]))<2.2)continue;const c=q.p.map((v,k)=>v+q.up[k]*.9),t=Math.max(0,Math.min(1,d.reduce((s,v,k)=>s+v*(c[k]-a[k]),0)/l));assert.ok(Math.hypot(...c.map((v,k)=>v-a[k]-d[k]*t))>1.5,'A leg of length '+i+' is in the way')}}}
 })
+test('the parade goes round on the paving, clear of everything that stands beside it',()=>{
+ const ix=areaIndex(map),line=map.park.parade;assert.ok(line.length>500);line.forEach((p,i)=>{const q=line[(i+1)%line.length];assert.ok(Math.hypot(p[0]-q[0],p[1]-q[1])<1.4);assert.ok(uses[ix.at(...p)?.a.use]?.paved,'Off the path at '+p)})
+ for(const [x,z] of map.park.spots)assert.ok(line.every(p=>Math.hypot(p[0]-x,p[1]-z)>1.85))
+ for(const o of mine.filter(o=>o.master==='Park flower island'))assert.ok(line.every(p=>Math.hypot(p[0]-o.x,p[1]-o.z)>3.6))
+})
+test('every part has its stage, and there is one of every service and every piece of Space Port',()=>{
+ const own=(n,k)=>new Set(mine.filter(o=>o.master===n).map(o=>o.own?.[k]??0)).size;assert.equal(own('Park stage','show'),4);assert.equal(own('Park service','use'),8);assert.equal(own('Park space set','set'),6);assert.equal(mine.filter(o=>o.master==='Park haunted house').length,1)
+})
 test('six kinds of act perform around the park, each with its full cast',()=>{
  const acts=mine.filter(o=>o.master==='Park act');assert.ok(acts.length>=10);const kinds=new Set()
  const troupe=[2,2,2,3,6,2]

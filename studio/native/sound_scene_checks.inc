@@ -17,7 +17,8 @@ static void all(){
   {"spaces",{0,2,0},{0,2,-8},0,false,0},
   {"rescue",{0,2,0},{0,2,-8},0,false,0},{"helicopter",{0,2,0},{0,2,-8},0,false,0},
   {"rockets",{0,2,0},{0,2,-8},0,false,0},{"air-crash",{0,2,0},{0,2,-8},0,false,0},
-  {"contact",{0,2,0},{0,2,-8},0,false,0}};
+  {"contact",{0,2,0},{0,2,-8},0,false,0},
+  {"park-gallopers",{1262,1.7f,-1068},{1260,2,-1082},0,false,0},{"park-pirates",{1136,1.7f,-1050},{1136,4,-1027},0,false,0},{"park-west",{1132,1.7f,-1172},{1128,2,-1151},0,false,0},{"park-space",{1290,1.7f,-1180},{1300,2,-1195},0,false,0},{"park-comet",{1160,1.7f,-1205},{1160,20,-1240},0,false,0},{"park-band",{1190,1.7f,-1060},{1190,1.5f,-1066},0,false,0}};
  for(int i=0;i<int(sizeof takes/sizeof *takes);i++){
   if((only>=0&&only!=i)||i<option("--sound-from=",0)||i>option("--sound-to=",99))continue;auto& t=takes[i];clearWorld();visitStreet();consume();Render::weather=t.light;const bool panic=t.model==-2;const int ticks=i==15?960:i>=15?720:panic?720:i==6?660:420;const V eye=streetOrigin+t.p,to=streetOrigin+t.to;
   if(t.model>0){Flight::launch06(0,t.model,false);auto& a=Flight::plane;a.p=eye;a.v=norm(to-eye)*130;a.throttle=.9f;a.rpm=.9f;a.cockpit=t.inside;}else{user.mode=0;V e=eye;const float g=floorY(e+V{0,6,0},14);if(g>-900)e.y=g+1.7f;user.eye=e;const V f=norm(to-eye);user.yaw=atan2f(-f.z,f.x);user.pitch=0;if(t.model==-1){check(WorldTraffic::bring(0),"Room for a car");StreetMotor::board(0);}}
@@ -34,7 +35,7 @@ static void all(){
     }
    }
    if(i==6&&k==120)Arsenal::explode(at+forward(user.yaw)*26.f+V{0,.5f,0},{0,1,0},3.2f,0);if(i==6&&k==280)Audio::cue(Audio::BigBlast,at+V{900,0,300},1);if(panic&&k==120)Arsenal::explode(at+forward(user.yaw)*26.f+V{0,.5f,0},{0,1,0},3.2f,0);tick();SoundScene::gather(getCamera(),1.f/60);if(i==12||option("--sound-quiet=",0))hushed();if(i==13){const float x=(k-240)*.27f,d=__builtin_sqrtf(x*x+36);Audio::Mixer::requestedScene.cars[0]={3000,2,k>280?1.f:0.f,1,0,1.25f/(1+d*.022f)*(k<390),clamp(x/d,-1,1),d,x<0?1.05f:.96f};}if(option("--sound-shut=",0))Audio::Mixer::requestedScene.muffle=.8f;if(panic)heard(k);
-   if(i>=15){
+   if(i>=15&&i<31){
     using namespace Audio::Mixer;
     auto& s=requestedScene;s={};s.volume=1;s.size=1;s.decay=.75f;s.wet=.07f;
     if(i==15&&(k%120<60?k%30==6:k%15==6)){
@@ -141,6 +142,7 @@ static void all(){
    Audio::Mixer::mixBlock(spare);
   }const float ms=float(10*(now()-t0));logline("SOUND %s cost=%.3f ms for each 10 ms",takes[i].name,ms);if(ms>1.5f)++bad;}
   auto& s=Audio::Mixer::requestedScene;logline("SOUND %s city=%.2f leaves=%.2f sea=%.2f wind=%.2f birds=%.2f gulls=%.2f people=%.2f size=%.2f wet=%.2f muffle=%.2f jet=%.2f/%d cars=%.2f %.2f %.2f train=%.2f",t.name,s.city,s.leaves,s.sea,s.wind,s.birds,s.gulls,s.murmur,s.size,s.wet,s.muffle,s.jets[0].gain,s.jets[1].id,s.cars[0].gain,s.cars[1].gain,s.cars[2].gain,s.trains[0].gain);
+  if(i>30)logline("SOUND %s tunes=%d %.2f, %d %.2f motor=%.2f",t.name,s.tunes[0].gain>0?s.tunes[0].song:-1,s.tunes[0].gain,s.tunes[1].gain>0?s.tunes[1].song:-1,s.tunes[1].gain,s.motor.gain);
   sprintf(name,"sound-%s.wav",t.name);if(!Audio::endReel(name))++bad;keys['W']=0;Render::weather=0;
  }
  logline(bad?"MAP SOUND FAIL bad=%d":"MAP SOUND PASS bad=%d",bad);if(bad)fail("map sound");

@@ -7,7 +7,9 @@ struct Tap {int kind;float gain,pan,tone;};
 struct Call {U id,seed;int kind;float gain,pan,dist,hz,size,push,slow;bool within;}; // one short cry from one person
 enum TapKind {TapStone,TapSoft,TapWood,TapMetal,TapWater,TapLatch,TapHinge,TapTyre,TapBrick,TapGlass,TapAsphalt,TapHoof,TapHoofSoft,tapKinds};
 struct Location {U id;float gain,pan,dist,rate;bool wall;};
+struct Tune {U id;int song;float gain,pan,dist,power;}; // a ride or a band playing, or a motor running
 struct Scene {
+ Tune tunes[2],motor;Call shriek[2];
  Location saw,ladder,police,rotor,rotorHit,rocket;
  float rotorSpeed;
  Audible jets[4],cars[8],trains[2];Tap taps[12];int tapN;Call calls[3];
@@ -248,7 +250,9 @@ static Clarity eqL,eqR;
 #include "sound_response.inc"
 static JetVoice jets[4];static Traffic cars[8];static Train trains[2];static Knock knocks[14];static Blast blasts[6];static bool blastOn[6];static Calling callers[3];static Echo echo;static Air air;static Hall hall;static Limiter limiter;static Svf muffL,muffR,floorL,floorR;
 static float duck,muffle,level=1,rumbleGain;static Svf rumble;static Noise quake;static int blastCount;static V lastBlast;static int lastBlastAt;static int clockBlock;
+#include "sound_fair.inc"
 static void silence(){
+ for(auto& x:fairTune)x={};fairMotor={};for(auto& x:shrieker)x={};
  response={};memset(BedAudio::previous,0,sizeof BedAudio::previous);
  BedAudio::layerSeed=0x94d1253u;
  for(auto& x:jets)x={};for(auto& x:cars)x={};for(auto& x:trains)x={};for(auto& x:knocks)x={};for(bool& x:blastOn)x=false;for(auto& x:callers)x={};memset((void*)&echo,0,sizeof echo);memset((void*)&hall,0,sizeof hall);scene={};duck=0;blastCount=0;memset(&facades,0,sizeof facades);air={};limiter={};eqL=eqR={};muffle=rumbleGain=0;

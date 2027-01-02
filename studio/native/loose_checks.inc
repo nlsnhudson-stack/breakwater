@@ -13,7 +13,7 @@ static void mapLoose(){
   for(int low=0;low<2;low++){
    auto& a=start(c,low?90.f:900.f);enter(0);auto& s=a.walkers[0];s.local={0,fl_,z+5};s.v={};go(30);P::Load* l=P::of(a);if(!l){test(false,"There is somebody aboard",c);break;}
    auto& near_=l->r[l->n+P::flyers];auto& far_=l->r[l->n+P::flyers+1];near_.at={0,fl_,z+2.2f};near_.to=near_.at;far_.at={0,fl_,z+(z>0?-20:20)};far_.to=far_.at;const float before=s.local.z;const int seats0=a.looseCount;a.bankStick=a.pitchStick=0;
-   blow(a,z,atan2f(fl_+1.f,fleet[c].spec.radius*.9f));float pull=0;int gone=-1;float at=0;for(int k=0;k<300;k++){go(1);pull=mx(pull,len(airPull(a,{0,fl_+.9f,z+2.2f})));if(gone<0&&near_.how==P::Nobody)gone=k;if(k==150)at=s.local.z;if(!low&&(k==6||k==24||k==70)){sprintf(what_,"hole%d",k);pic(a,{-.5f,fl_+1.5f,z+6.5f},{.6f,fl_+1.f,z-1},what_,c);}}
+   blow(a,z,atan2f(fl_+1.f,fleet[c].spec.radius*.9f));float pull=0;int gone=-1;float at=0;for(int k=0;k<300;k++){go(1);pull=mx(pull,len(airPull(a,{0,fl_+.9f,z+2.2f})));if(gone<0&&(near_.how==P::Nobody||near_.away))gone=k;if(k==150)at=s.local.z;if(!low&&(k==6||k==24||k==70)){sprintf(what_,"hole%d",k);pic(a,{-.5f,fl_+1.5f,z+6.5f},{.6f,fl_+1.f,z-1},what_,c);}}
    const auto* air=airOf(a);logline("LOOSE %s %s hole %.1f m2, pull %.0f, steward %d (left at %d), far one %d, player %.1f of 5 m, seats off %d, air left %.2f",Flight::name(c),low?"low ":"high",air?air->area:0,pull,int(near_.how),gone,int(far_.how),before-at,a.looseCount-seats0,air?air->left:0);
    if(!low){test(gone>=0,"Somebody standing by the hole goes out of it",c);test(far_.how!=P::Nobody,"Somebody far down the cabin does not",c);test(before-at>.02f||!s.inside,"A player down the aisle is drawn towards it",c);test(a.looseCount>seats0,"The blast takes seats off",c);}
   }

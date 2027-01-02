@@ -8,6 +8,7 @@ import {coast} from './coastthings.mjs'
 import {farm} from './farmthings.mjs'
 import {fair} from './fairthings.mjs'
 import {rideThings} from './rides.mjs'
+import {parkSets} from './parksets.mjs'
 import {city} from './citythings.mjs'
 import {grounds} from './cityworks.mjs'
 import {airside} from './airport.mjs'
@@ -218,7 +219,7 @@ export const objects={
  bins:O('Street','Wheelie bin',(f,o)=>bell.refuse(f,true,o.c??0x365444),{},'centre'),cycles:O('Street','Cycle stand',f=>bell.cycles(f),{},'centre'),
  shelter:O('Street','Bus shelter',f=>bell.shelter(f),{},'centre'),beacon:O('Street','Belisha beacon',beacon,{},'centre'),litter:O('Street','Litter bin',f=>bell.refuse(f,false,0),{},'centre'),tree:O('Street','Street tree',(f,o)=>bell.tree(f,o.seed??1,1),{},'centre')
 }
-Object.assign(objects,{person},railThings,outdoor,town,coast,farm,fair,city,grounds,airside,platformThings,clutter,park,shopping,frontage,shipThings,rideThings)
+Object.assign(objects,{person},railThings,outdoor,town,coast,farm,fair,city,grounds,airside,platformThings,clutter,park,shopping,frontage,shipThings,rideThings,parkSets)
 const sizes=new Map()
 export function extent(key,o={}){
  const def=objects[key];if(!def)throw Error('Unknown object '+key)

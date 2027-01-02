@@ -5,6 +5,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import {rideOf,rideNames,pieceName,pieceOf,track,ways_,lane} from './rides.mjs'
 import {soilTop} from './lay.mjs'
+import {floats} from './parksets.mjs'
 const metal=4,turned=([x,y,z],n)=>{for(let i=0;i<(n&3);i++)[x,z]=[z,-x];return [x,y,z]}
 const mix=(a,b,t)=>a.map((v,i)=>v+(b[i]-v)*t),len=(a,b)=>Math.hypot(...a.map((v,i)=>v-b[i]))
 // A list of records of four-byte fields: f for a number, i for a whole one.
@@ -25,8 +26,10 @@ export function packPark(map){
   rides.push([R.type,turn,o.x,o.y??soilTop,o.z,R.r,R.hub,R.cars,first,groups.length-first,seat,R.moving.seats.length,p,W.queue.length,R.high,R.zf,cell,cells.length-cell,lane.pace]);names.push(R.name)}
  if(station)for(const q of track().pts){const t=station.turn??0,p=turned(q.p,t),u=turned(q.up,t);line.push([p[0]+station.x,p[1]+(station.y??0),p[2]+station.z,...u])}
  const P=map.park??{nodes:[],links:[],spots:[]}
- const list=[table('iifffffiiiiiiiffiif',rides),table('iiiiiiffffff',groups),table('ffffffffiii',shapes),table('fffii',seats),table('fff',points),table('ffffffffiiii',rods),table('ffff',cells),table('ffffff',line),table('ff',P.nodes),table('ii',P.links),table('fffi',P.spots),table('fffi',map.objects.filter(o=>o.master==='Park exit').map(o=>[o.x,o.y??soilTop,o.z,o.turn??0]))]
- const size=[19,12,11,5,3,12,4,6,2,2,4,4],head=Buffer.alloc(16+4*list.length);head.write('PARK',0,'latin1');head.writeUInt32LE(2,4);head.writeUInt32LE(list.length,8);head.writeFloatLE(station?track().step:0,12);list.forEach((b,i)=>head.writeUInt32LE(b.length/4/size[i],16+4*i))
+ // The parade: the line it follows, and each float with its shapes and who rides on it.
+ const fl=[],fs_=[],fr=[];if(P.parade?.length)for(const {M,riders} of floats){const g=M.groups[0];fl.push([fs_.length,g.shapes.length,...g.hull[0],...g.hull[1],fr.length,riders.length]);for(const q of g.shapes)fs_.push([...q.a,...q.b,q.w,q.d,q.c,q.mat,q.kind]);fr.push(...riders)}
+ const list=[table('iifffffiiiiiiiffiif',rides),table('iiiiiiffffff',groups),table('ffffffffiii',shapes),table('fffii',seats),table('fff',points),table('ffffffffiiii',rods),table('ffff',cells),table('ffffff',line),table('ff',P.nodes),table('ii',P.links),table('fffi',P.spots),table('fffi',map.objects.filter(o=>o.master==='Park exit').map(o=>[o.x,o.y??soilTop,o.z,o.turn??0])),table('ff',P.parade??[]),table('iiffffffii',fl),table('ffffffffiii',fs_),table('fffii',fr)]
+ const size=[19,12,11,5,3,12,4,6,2,2,4,4,2,10,11,5],head=Buffer.alloc(16+4*list.length);head.write('PARK',0,'latin1');head.writeUInt32LE(3,4);head.writeUInt32LE(list.length,8);head.writeFloatLE(station?track().step:0,12);list.forEach((b,i)=>head.writeUInt32LE(b.length/4/size[i],16+4*i))
  const words=Buffer.alloc(24*names.length);names.forEach((n,i)=>words.write(n.slice(0,23),24*i,'latin1'))
  return Buffer.concat([head,...list,words])
 }

@@ -50,6 +50,13 @@ export const show={
 // In the air by themselves.
 export const thrown={
  JuggleBall:()=>[{f:(x,y,z)=>ball(x,y,z,0,0,0,.043),b:[[-.05,-.05,-.05],[.05,.05,.05]],step:.0050,n:[300,110,40,16],slot:'Trim'}],
+ // On a string from the hand, which is at the bottom of it.
+ Balloon:()=>[{f:(x,y,z)=>min(egg(x,y,z,.03,1.02,0,.145,.185,.145),egg(x,y,z,.03,.835,0,.022,.02,.022)),b:[[-.14,.80,-.17],[.20,1.23,.17]],step:.0100,n:[560,200,70,24],slot:'Trim'},{f:(x,y,z)=>rod(x,y,z,[0,0,0],[.03,.84,0],.0035),b:[[-.02,-.01,-.02],[.05,.85,.02]],step:.0050,n:[90,40,16,0],slot:'White'}],
+ // A prize bear, held by the middle.
+ ToyBear:()=>{const b=[[-.15,-.20,-.17],[.17,.28,.17]];return[
+  {f:(x,y,z)=>{const q=abs(z);return min(join(egg(x,y,z,0,-.03,0,.085,.115,.095),egg(x,y,z,.01,.145,0,.085,.082,.092),.02),egg(x,y,q,0,.222,.066,.022,.034,.034),rod(x,y,q,[.03,.03,.085],[.10,-.02,.115],.030),rod(x,y,q,[.03,-.11,.05],[.12,-.13,.075],.036))},b,step:.0070,n:[900,300,100,36],slot:'Hat'},
+  {f:(x,y,z)=>min(egg(x,y,z,.082,.125,0,.034,.028,.038),egg(x,y,z,.058,-.03,0,.040,.075,.062)),b,step:.0070,n:[260,90,30,12],slot:'White'},
+  {f:(x,y,z)=>min(ball(x,y,z,.118,.135,0,.011),ball(x,y,abs(z),.084,.172,.034,.010)),b:[[.05,.10,-.06],[.14,.20,.06]],step:.0040,n:[120,50,20,0],slot:'Prop'}]},
  // A noose lying flat, and the rope down from it to the hand.
  Lasso:()=>[{f:(x,y,z)=>min(hypot(hypot(x,z)-.56,y-.02*sin(atan2(z,x)*2))-.0125,rod(x,y,z,[.56,0,0],[0,-.34,0],.0120)),b:[[-.60,-.38,-.60],[.60,.06,.60]],step:.0100,n:[900,300,100,40],slot:'Trim'}]
 }

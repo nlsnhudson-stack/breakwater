@@ -78,6 +78,7 @@ static void outcry(Camera cam,bool still,bool roofed){
  V n;const V to=a.p+V{0,1.5f,0}-e;float reach=len(to)-.6f;shade[free]=(!c.within&&!a.open?.45f:1.f)*(reach>1&&ray(e,to/len(to),reach,n)!=-1?.4f:1.f);
  callers[free]=a.key;calledAt[free]=now;c.gain=shade[free]*put(c,a);
 }
+#include "park_sound.inc"
 static void gather(Camera cam,float dt){
  auto& s=requestedScene;due=0;const V e=cam.eye;dt=clamp(dt,.001f,.1f);V moving=(e-before)/dt;if(len(moving)>700)moving={};before=e;const bool still=pause;
  // Read existing responders without mutating their tasks or dispatch state.
@@ -158,7 +159,7 @@ static void gather(Camera cam,float dt){
  place(s.cars,cam,moving,0);due=0;
  for(int k=0;k<Rail::count;k++){float best=1e9f;V p={},v={};float speed=0;for(U i=0;i<World::trains[k].cars;i++){auto& a=Actors::states[Actors::nRoad+Rail::slots[k][i]];if(!a.committed)continue;const float d=len(a.p-e);if(d<best){best=d;p=a.p;v=a.dir;}}
   auto& lead=Actors::states[Actors::nRoad+Rail::slots[k][0]];speed=ab(lead.speed);if(best<260)offer(1000+k,0,p,v*speed,speed,0,1.15f/(1+best*.05f+best*best*.0003f)*(p.y<e.y-5||p.y>e.y+7?.25f:1.f),260);}
- place(s.trains,cam,moving,0);
+ parkTrains(e);place(s.trains,cam,moving,0);parkSound(cam,still);
  // The place.
  survey(cam);const bool cabin=own&&ab(Flight::sound().z)<.78f,car=user.mode==2&&requestedDrive.state.inside;const bool roofed=ceiling<15;
  indoor+=((roofed?1.f:0.f)-indoor)*mn(1,dt*5);float room=0,close=0;for(float w:walls){room+=mn(w,40)*.25f;close+=w<28;}

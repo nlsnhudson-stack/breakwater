@@ -12,7 +12,7 @@ const gay=[red,gold,blue,green,pink,teal]
 const both=fn=>{fn(-1);fn(1)},add=(a,b)=>a.map((v,i)=>v+b[i]),mul=(a,k)=>a.map(v=>v*k),sub=(a,b)=>a.map((v,i)=>v-b[i]),len=a=>Math.hypot(...a),norm=a=>mul(a,1/(len(a)||1)),cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]],mix=(a,b,t)=>a.map((v,i)=>v+(b[i]-v)*t)
 
 // ---- What stands still ---------------------------------------------------------
-class Still{
+export class Still{
  constructor(){this.boxes=[];this.rods=[];this.words=[];this.people=[]}
  b(x,y,z,w,h,d,c,mat=wood){this.boxes.push([x,y,z,w,h,d,c,mat])}
  // A tube from a to b. `tag` names the piece of track it holds up, if any.
@@ -26,7 +26,7 @@ export function inside({a,b,w}){
  for(let i=0;i<n;i++){const p=mix(a,b,(i+.5)/n),h=[s,s,s];h[k]=D/n+.024;out.push([p,h])}
  return out
 }
-const show=(f,S)=>{
+export const show=(f,S)=>{
  for(const [x,y,z,w,h,d,c,mat] of S.boxes)f.b(x,y,-z,w,h,d,c,mat)
  for(const r of S.rods)if(!r.drawn)for(const [p,s] of inside(r))f.b(p[0],p[1]-s[1]/2,-p[2],...s,r.c,r.mat??metal)
  for(const [t,x,y,z,h,c] of S.words)f.text(t,x,y,-z,h,c,1)
@@ -48,6 +48,18 @@ const cactus=(S,x,z,h)=>{const g=0x4d7a3c;S.b(x,-.1,z,.42,h+.1,.42,g,8);both(s=>
 const palm=(S,x,z,h)=>{for(let i=0;i<5;i++)S.b(x+i*i*.04,-.1+i*h/5,z,.34-i*.03,h/5+.12,.34-i*.03,tint(0x8a6a44,i%2*8),wood);const X=x+.64;S.b(X,h-.1,z,.5,.34,.5,0x6a4a2a);for(let k=0;k<7;k++){const a=k/7*Math.PI*2;S.rod([X,h+.1,z],[X+Math.cos(a)*1.1,h+.45,z+Math.sin(a)*1.1],.2,0x4f8a46,{mat:8});S.rod([X+Math.cos(a)*1.1,h+.45,z+Math.sin(a)*1.1],[X+Math.cos(a)*2.1,h-.35,z+Math.sin(a)*2.1],.16,0x5d9a4a,{mat:8})}}
 const flame=(S,x,y,z)=>{S.b(x,y,z,.34,.3,.34,ink,metal);S.b(x,y+.26,z,.24,.3,.24,0xff8a2a,lamp);S.b(x+.02,y+.5,z,.14,.24,.14,0xffd24a,lamp)}
 const skull=(S,x,y,z,k=1)=>{S.b(x,y+.16*k,z,.62*k,.46*k,.1,bone);S.b(x,y,z,.38*k,.2*k,.1,bone);both(s=>S.b(x+s*.14*k,y+.28*k,z+.03,.15*k,.15*k,.08,ink));S.b(x,y+.17*k,z+.03,.07*k,.09*k,.08,ink);both(s=>S.rod([x-s*.62*k,y-.12*k,z-.04],[x+s*.62*k,y+.62*k,z-.04],.1*k,bone))}
+// A roof over the lanes, made the way the rest of the ride is, with lights under it; and at
+// the back how long it will be, and how tall they have to be.
+function cover(S,z0,rows,c,look){
+ const a=lane.x0-1.1,b=lane.x1+1.1,X=(a+b)/2,w=b-a,d=rows*lane.gap-.1,z=i=>z0+.25+i,Z=z0+.25+d/2,L=looks[look],y=2.74,ends=fn=>{fn(a+.35);fn(b-.35)},n=Math.max(2,Math.round(d/2.4)+1)
+ for(let i=0;i<n;i++){const q=z(i*d/(n-1));ends(x=>S.b(x,0,q,.16,y,.16,L.post,L.mat));S.b(X,y-.1,q,w-.6,.12,.14,L.post,L.mat);S.b(X,y-.3,q,.2,.2,.2,look==='space'||look==='rocket'?cyan:bulb,lamp)}
+ const strips=Math.round(w/.8);if(look==='pirate')for(let i=0;i<strips;i++){if(i%5!==3)S.b(a+(i+.5)*w/strips,y+.03*(i%2),Z,w/strips-.05,.07,d+.3,tint(0x8a7350,(i*7)%4*6-8))}
+ else if(look==='viking'||look==='west'||look==='barn'){const m=Math.round(d/.75);for(let i=0;i<m;i++){const u=Math.abs((i+.5)/m*2-1);for(const s of [-1,1])S.b(X+s*w/4,y+.42*(1-u),z((i+.5)*d/m),w/2,.12,d/m+.08,tint(look==='viking'?0x6c7a45:look==='barn'?0x8f2f28:0x94653a,(i+(s>0?1:0))%2*9),look==='viking'?8:wood)}}
+ else if(look==='space'||look==='rocket'||look==='eye'){const m=Math.round(d/1.5);for(let i=0;i<m;i++)S.b(X,y,z((i+.5)*d/m),w-.2,.05,d/m-.08,0xa9d3e0,glass);for(const s of [-1,1]){S.b(X+s*(w/2-.05),y-.02,Z,.12,.14,d+.1,white,metal);S.b(X+s*(w/2+.03),y+.02,Z,.05,.06,d,look==='eye'?cyan:look==='space'?0xff3b9a:0xff8a2a,lamp)}}
+ else for(let i=0;i<strips;i++){const u=Math.abs((i+.5)/strips*2-1),h=.34*(1-u*u),q=i%2?white:c;S.b(a+(i+.5)*w/strips,y+h,Z,w/strips+.01,.07,d+.3,q);both(s=>S.b(a+(i+.5)*w/strips,y+h-.2-.07*(i%2),Z+s*(d/2+.15),w/strips,.27+.07*(i%2),.05,q))}
+ const B=z0+d+.62,min=[10,20,35,45][(rows*7+look.length)%4];S.b(-3.9,0,B,.1,1.5,.1,L.post,L.mat);S.b(-3.9,1.3,B,1.7,.62,.1,navy,metal);S.text('WAIT '+min+' MIN',-3.9,1.5,B+.06,.2,bulb)
+ S.b(-1.7,0,B,.5,1.75,.1,white);S.b(-1.7,1.2,B+.06,.5,.05,.05,red);S.b(-1.45,1.16,B+.1,.5,.06,.06,red);S.text('THIS TALL',-1.7,1.4,B+.06,.085,ink);for(let i=0;i<5;i++)S.b(-1.9,.2+i*.2,B+.06,i%2?.06:.12,.02,.02,ink)
+}
 function front(S,zf,name,c,rows=3,look='fair'){
  const {x0,x1,gap}=lane,z0=zf+.15,L=looks[look],m=L.mat,soft=m===wood,rail=(ax,az,bx,bz)=>{const l=Math.hypot(bx-ax,bz-az),n=Math.max(1,Math.round(l/2.2)),X=Math.abs(bx-ax)>.01,w=soft?.13:.09;for(let i=0;i<=n;i++){const x=ax+(bx-ax)*i/n,z=az+(bz-az)*i/n;S.b(x,0,z,w,1.02,w,L.post,m);if(look==='space'||look==='rocket')S.b(x,1.02,z,.11,.08,.11,cyan,lamp);else if(look==='garden')S.b(x,1.02,z,.18,.14,.18,gay[(i*2+Math.round(z))%6],8)}for(const y of [.5,.98])S.b((ax+bx)/2,y,(az+bz)/2,X?l:.06,.07,X?.06:l,c,m)}
  rail(x0+.75,z0,x1+.75,z0);for(let i=1;i<=rows;i++)i%2?rail(x0-.75,z0+i*gap,x1-.75,z0+i*gap):rail(x0+.75,z0+i*gap,x1+.75,z0+i*gap)
@@ -87,6 +99,7 @@ function front(S,zf,name,c,rows=3,look='fair'){
   ends((x,s)=>{S.b(x,0,Z,.24,3.6,.24,green,metal);both(k=>S.b(x+k*.34,1.2+k*.3,Z,.5,.2,.12,0x6fbf5a,8));for(let k=0;k<6;k++){const t=k/6*Math.PI*2;disc(S,x+Math.cos(t)*.5,4.1+Math.sin(t)*.5,Z,.3,.16,s>0?pink:gold)}disc(S,x,4.1,Z+.03,.34,.22,s>0?gold:red)});for(let i=0;i<11;i++){const u=(i+.5)/11,x=a+.5+u*(b-a-1);S.b(x,3.3+.75*Math.sin(u*Math.PI),Z,(b-a-1)/11+.01,.9,.18,tint(0x9fce7a,i%2*8),metal)}S.text(name,X,3.95,Z+.1,big(4.6,.5),0x1c5a2e)
   both(s=>{S.b(x1+s*.95,0,q,.14,2.4,.14,green,metal);disc(S,x1+s*.95,2.6,q,.26,.16,s>0?pink:gold)});back(1.7,.44,2.1,white,metal,0x1c5a2e,.14)
  }
+ cover(S,z0,rows,c,look)
  // The one who works the ride, and the one who counts people on.
  S.b(5.9,0,zf-.6,1.5,.12,1.4,deck);S.b(5.9,.12,zf-.02,1.5,.95,.12,c,m);both(s=>S.b(5.9+s*.72,.12,zf-.6,.1,2.2,1.3,L.hut,m));S.b(5.9,1.07,zf-.1,1.4,.06,.36,steel,metal);for(let i=0;i<4;i++)S.b(5.5+i*.26,1.13,zf-.1,.09,.06,.09,gay[i],lamp)
  const Y=2.32,H=zf-.6;if(look==='pirate'||look==='viking')for(let i=0;i<4;i++)S.b(5.9,Y+i*.2,H,1.95-i*.42,.22,1.95-i*.42,look==='pirate'?tint(0xc9a55c,i*-6):tint(0x5d7a3c,i*6),look==='pirate'?1:8);else if(look==='west'||look==='barn'){for(let i=0;i<4;i++)S.b(5.9,Y+i*.16,H,1.95,.17,1.9-i*.5,look==='barn'?0x5a6068:0x7a4c2a)}
@@ -99,7 +112,7 @@ const round=(S,r,h,c)=>{slabs(S,-r,r,-r*.42,r*.42,h,c);for(const s of [-1,1]){sl
 // ---- What moves --------------------------------------------------------------------
 // A group is a thing that comes off in one: its shapes, and which frame it rides in.
 // Frames: 0 the turning part, 1 the turning part and then `arg` further round, 2 car `arg`.
-class Moving{
+export class Moving{
  constructor(){this.groups=[];this.seats=[]}
  group(frame,arg,o,draw){const g={frame,arg,car:-1,needs:-1,...o,shapes:[]};const f={b:(x,y,z,w,h,d,c,mat=wood)=>g.shapes.push({kind:0,a:[x,y+h/2,z],b:[w/2,h/2,d/2],w:0,d:0,c,mat}),rod:(a,b,w,c,mat=metal,d=w)=>g.shapes.push({kind:1,a,b,w,d,c,mat})};draw(f);this.groups.push(g);return this.groups.length-1}
  seat(x,y,z,face=0,pose=0){this.seats.push([x,y,z,face,pose])} // the same in every car

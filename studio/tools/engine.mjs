@@ -53,6 +53,8 @@ function data(){
  for(const f of ['boats.bin','coach.bin','screens.bin','people.bin','horse.bin',...fs.readdirSync(path.join(from,'fonts')).map(f=>'fonts/'+f)])put(path.join(from,f),path.join(run,f))
  if(!fs.existsSync(path.join(game,'map.bwworld')))stop('No map yet: node tools/make-game.mjs "British map"')
  for(const f of fs.readdirSync(game))if(/^map-|^new-planes|^breakwater\.game$/.test(f))put(path.join(game,f),path.join(run,f))
+ // A map being tried brings its own park.
+ const trial=flag['work-map']&&path.join(work,String(flag['work-map']).replace(/\.bwworld$/,'.park'));if(trial&&fs.existsSync(trial))fs.copyFileSync(trial,path.join(run,'map-park.bin'))
  // Where the blast check looks from.
  fs.writeFileSync(path.join(run,'blast.views'),'bang -252 1.8 59 -225 4 61 .6 -232 .6 62 9')
  const source=flag['work-map']?path.join(work,flag['work-map']===true?'shift.bwworld':path.basename(flag['work-map'])):path.join(game,'map.bwworld')

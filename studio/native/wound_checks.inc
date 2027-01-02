@@ -7,6 +7,15 @@ static void run(){
  mapStart();visitStreet();consume();user.mode=0;const V road=streetOrigin+V{-232,.3f,59};const bool shots=opt("--wound-shots");const int only=option("--wound=",-1),secs=option("--wound-for=",14);char name[60];int failed=0;
  user.eye=road+V{-6,3,5};for(int k=0;k<6;k++)tick();const float y=groundY(road+V{0,1,0},3);const int blood=Quality::picks.blood;Quality::picks.blood=option("--blood=",2);
  struct Case {const char* name;int limb,twice;bool child;float pace;};static const Case cases[]={{"head",F_::Skull,0,false,0},{"chest",F_::Trunk,0,false,0},{"hip",F_::Hips,0,false,0},{"arm",F_::UpperR,0,false,0},{"forearm",F_::LowerL,0,false,1.4f},{"thigh",F_::LegL,0,false,0},{"shin",F_::CalfR,0,false,1.4f},{"legs",F_::CalfL,1,false,0},{"child",F_::Trunk,0,true,0},{"heart",F_::Trunk,0,false,0}};
+ // What a rocket leaves: people at six distances from it, and a child, looked at close to. --gore [--wound-shots]
+ if(opt("--gore")){
+  C::clearAll();for(int j=0;j<Actors::nRoad+Actors::streetCars;j++)Actors::states[j].hidden=true;V p=road;p.y=y;C::Soul* who[7];static const float off[]={.9f,1.5f,2.2f,3.0f,4.0f,5.2f,1.4f};
+  for(int i=0;i<7;i++){const float a=i*.9f;const V at=p+V{cosf(a)*off[i],0,sinf(a)*off[i]*.8f};auto* s=C::born(at,C::level(p-at),Phys::mix(i*91u+17u),i==6?F_::Child:F_::Civilian);s->state=C::Gaze;s->pose=C::Stand;s->until=simTick+9999;s->threat=p;s->since=simTick;s->drawn=-9;s->now=F_::stand(0,s->seed);who[i]=s;}
+  C::blast(p+V{0,.25f,0},3.5f);for(int k=0;k<330;k++){++simTick;Actors::clockTime+=1.f/60;D::step();C::looks=44;C::hashed=false;for(auto* s:who)C::live(*s);C::Paths::run();C::stains();eventCount=0;}
+  int torn=0,open_=0;for(int i=0;i<7;i++){auto& s=*who[i];int craters=0;for(auto& w:s.look.wound)craters+=w[3]>.03f;const U gone=C::limp(s)?D::cutOf(D::doll[s.doll-1].detached):0;logline("GORE %.1f m: torn %d craters %d limbs gone %x dead %d bleeds %d",off[i],int(s.look.torn),craters,gone,s.dead,s.bleed);torn+=i<6&&s.look.torn>1;open_+=craters>0;if(i==6)failed+=s.look.torn||craters||gone||s.bleed||s.dead;
+   if(shots){Phys::blend=1;const V chest=C::limp(s)?D::doll[s.doll-1].p[1]:s.p+V{0,1.1f,0},head=C::limp(s)?D::doll[s.doll-1].p[2]:s.p+V{0,1.6f,0};const V face=C::limp(s)?F_::turned(D::doll[s.doll-1].q[2],{1,0,0}):s.f;
+    for(int z=0;z<2;z++){Camera v=z?look(head+norm(face+V{0,.9f,0})*.85f,head):look(chest+V{-.5f,1.75f,.9f},chest);v.tanHalfY=z?.28f:.52f;for(int n=0;n<8;n++)render(v,false,0,0);sprintf(name,"gore-%d-%d",i,z);BellQA::frame(v,name);}}}
+  failed+=torn<2||open_<2;Quality::picks.blood=blood;C::clearAll();logline("MAP GORE %s failed=%d",failed?"FAIL":"PASS",failed);if(failed)fail("A blast does not look like one");return;}
  D::prepare();for(int c=0;c<int(sizeof cases/sizeof *cases);c++){
   if(only>=0&&only!=c)continue;auto& q=cases[c];C::clearAll();for(int j=0;j<Actors::nRoad+Actors::streetCars;j++)Actors::states[j].hidden=true;
   V p=road;p.y=y;auto* s=C::born(p,V{-.94f,0,.34f},Phys::mix(c*77u+31u),q.child?F_::Child:F_::Civilian);s->state=C::Gaze;s->pose=C::Stand;s->until=simTick+9999;s->threat=road;s->since=simTick;s->drawn=-9;s->now=F_::stand(0,s->seed);s->pace=q.pace;

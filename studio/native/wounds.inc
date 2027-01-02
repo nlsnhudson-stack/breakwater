@@ -12,6 +12,13 @@ static void addWound(F::Look& l,V at,float size,bool hole){
 static void bruise(F::Look& l,U seed,int n){
  if(spared(l)||!F::build())return;static constexpr U parts_[]={F::HeadA,F::HeadA,F::Trousers,F::Jumper,F::Jumper,F::BareLegs};
  for(int i=0;i<n;i++){const U h=Phys::mix(seed+U(i)*131u);const auto& a=F::parts[l.woman>.5f][0][parts_[h%6]];if(!a.count)continue;V p{};for(U k=0;k<12;k++){const auto& v=F::verts[F::order[a.first+Phys::mix(h+k*7u)%a.count]];p=V{v.p[0]/16000.f,v.p[1]/16000.f,v.p[2]/16000.f};if(p.x>-.02f&&p.y>.25f)break;}addWound(l,p,.030f+.035f*rnd(h+3),false);}
+ if(n>=3&&!l.torn)l.torn=1;
+}
+// Opened up by a blast: craters, where the one in the street would have a bullet hole. The face seldom gets away with it.
+static void gash(F::Look& l,U seed,int n,B torn){
+ if(spared(l)||!F::build())return;l.torn=l.torn>torn?l.torn:torn;static constexpr U parts_[]={F::Jumper,F::Jumper,F::Trousers,F::BareLegs};
+ for(int i=0;i<n;i++){const U h=Phys::mix(seed+U(i)*197u);if(!i&&rnd(h+5)<.7f){addWound(l,{.100f,1.600f+.05f*rnd(h+6),(h&1?.050f:-.050f)},.034f+.014f*rnd(h+7),true);continue;}
+  const auto& a=F::parts[l.woman>.5f][0][parts_[h%4]];if(!a.count)continue;V p{};for(U k=0;k<12;k++){const auto& v=F::verts[F::order[a.first+Phys::mix(h+k*7u)%a.count]];p=V{v.p[0]/16000.f,v.p[1]/16000.f,v.p[2]/16000.f};if(p.x>.01f&&p.y>.35f)break;}addWound(l,p,.050f+.045f*rnd(h+3),true);}
 }
 // From a place on the body as it stands now to the same place on the body as it was made.
 static V restOf(const F::Seen& q,int limb,V at,V* out=nullptr){

@@ -1,0 +1,42 @@
+{
+ "id": "F099",
+ "number": 99,
+ "state": "solved",
+ "seen": "2027-01-02 08:28",
+ "words": [
+  "more gore like visable damage to the skin or facial feaures not just blood, it looks like theve just been shot buy a gun not exploded with a rocket"
+ ],
+ "from": "2027-01-02_08-28-40",
+ "map": "British map 44508446",
+ "doing": "on foot",
+ "at": [
+  -89.54,
+  0.23,
+  5444
+ ],
+ "camera": [
+  -90.43,
+  1.83,
+  5444.08,
+  -80.75,
+  -15.65,
+  5443.18,
+  0.615
+ ],
+ "saved": true,
+ "maybe": [
+  "F057",
+  "F058",
+  "F059",
+  "F097"
+ ],
+ "solved": [
+  {
+   "on": "2027-01-02",
+   "by": "Claude",
+   "cause": "A blast drew the same round blood marks as a bullet.",
+   "fix": "native/figures.inc, native/wounds.inc, native/crowd.inc, native/passengers.inc: burnt torn cloth, raw skin, cuts, swollen eye, shifted nose and stumps with bone, by how close the blast was. Only with blood on full, never on children.",
+   "check": "wounds and wounds --gore pass and the pictures were looked at from 0.9 to 5.2 m; dolls, people, wreck pass."
+  }
+ ]
+}
