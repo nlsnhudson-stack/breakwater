@@ -8,13 +8,15 @@ Flight surveys contacts before resolving cuts that can move body arrays. Check d
 
 The pilot can leave the controls at any angle. In flight the exit button puts the pilot inside the cockpit. Return there and press V or Triangle to take control.
 
-native/air_crew.inc flies any airborne plane with a live crew and no player at the controls, through the ordinary stick, throttle and brakes. Sound planes hold height over the map. Damaged or empty ones land on the runway or a flat field. Wheels only work on ground below 0.28 m. Judge sinking by climb asked for and not given, never by descent alone.
+native/air_crew.inc flies any airborne plane with a live crew and no player at the controls, through the ordinary stick, throttle and brakes. Sound planes hold height over the map. Damaged or empty ones land on the runway or a flat field. Wheels only work on ground below 0.28 m. Judge sinking by climb asked for and not given.
+
+One hole turns the crew back. A failing one picks a field. Blast holes burn their edges, torn metal uses slit(). Hands take real points only. See [history/aircraft-2027-01-02.md](history/aircraft-2027-01-02.md).
 
 Sound planes draw their cabin within cabinShows metres. Flights that never land are `passing` in airfield.mjs and change the packed map.
 
 Replaying a save can omit the affected passenger. Inspect a freshly damaged occupied cockpit and try exiting. Guns dent planes. Massive crashes kill everyone aboard.
 
-A car is soft to an aircraft. AirPair::apply gives it a gash at most, and the bump check drives every plane into one car at six speeds. Loose car panels are pushed aside, never treated as walls.
+A car is soft to an aircraft. AirPair::apply gives it a gash at most, and the bump check drives every plane into one car at six speeds.
 
 - Start: native/flight.inc:bodyStep native/flight_contact.inc:survey native/flight_fragments.inc:loose native/passengers.inc:tuck native/cabin_rush.inc native/wreck_ways.inc planes.mjs cabins.mjs
 - Match: flight* air* plane* cabin* fleet* cockpit passenger* wing* wreck* tail* seat_loads hangar* jump_flight crash_fx05 chair_indices new_planes felt deck_checks exit_checks harm_checks things_checks bump_checks crew_checks plough street_airfield wind06 tools/make-planes.mjs
@@ -24,5 +26,4 @@ A car is soft to an aircraft. AirPair::apply gives it a gash at most, and the bu
 - Also: riders planes deck exit harm bump crew frame tail holes things wings
 - Tests: editor native-view cabin passing
 
-
-Cabin-brain check detail is in [history/aircraft-2027-01-01.md](history/aircraft-2027-01-01.md).
+Cabin-brain checks: [history/aircraft-2027-01-01.md](history/aircraft-2027-01-01.md).

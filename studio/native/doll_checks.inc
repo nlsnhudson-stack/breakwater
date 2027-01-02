@@ -21,7 +21,7 @@ static void run(){
    bool good=C::limp(s)&&bool(s.dead)==(g!=3);
    if(good){
     auto& d=D::doll[s.doll-1];good=bool(d.detached)==(g==2);
-    if(d.detached){d.v[d.detached].z+=3;for(int j=0;j<9;j++)D::run(d);good=good&&len(D::separation(d,1))>.10f&&d.tone==0;}
+    if(d.detached){for(U i:D::ends)if(d.detached>>i&1)d.v[i].z+=3;for(int j=0;j<9;j++)D::run(d);float most=0;for(U i:D::ends)if(d.detached>>i&1){const float e=len(D::separation(d,1,i));most=mx(most,e);good=good&&e>.02f;}logline("DOLL limbs gone %x, furthest %.2f",d.detached,most);good=good&&most>.10f&&d.tone==0;}
    }
    failed+=!good;logline("DOLL blast injury %d %s",g,good?"PASS":"FAIL");
   }
@@ -50,6 +50,7 @@ static void run(){
    ++simTick;Actors::clockTime+=1.f/60;if(carOn){carAt+=carV*D::dt;if(carAt.x>road.x+60)carOn=false;{auto& a=Actors::states[slot];a.p=carAt;a.dir=carF;a.speed=len(carV);a.sign=1;a.committed=true;a.parked=false;a.hidden=!carOn;a.stamp=float(simTick);}C::hashed=false;C::traffic(carAt,carF,carL,carW,q.v,true,carH);}
    
    D::step();for(int i=0;i<C::count;i++)C::live(C::souls[i]);eventCount=0;
+   Stain::step([](V p,float drop){return groundY(p,drop);},[](V p){return overlap(p,{.02f,.02f,.02f});});
    int busy=0;for(auto& d:D::doll)if(d.used){busy+=!d.asleep;for(U b=0;b<F_::limbs;b++){quick=mx(quick,len(d.v[b]));most=mx(most,d.p[b].y-y);}}if(k>5&&!busy&&rest<0)rest=k;if(busy)rest=-1;
    if(only>=0&&k%12==1&&C::limp(C::souls[0])){auto& d=D::doll[C::souls[0].doll-1];logline("  t%d hips %.2f %.2f %.2f v %.1f %.1f %.1f spin %.1f chest y %.2f foot y %.2f quiet=%d asleep=%d knock %.1f gap %.3f deep %.3f",k,d.p[0].x-road.x,d.p[0].y-y,d.p[0].z-road.z,d.v[0].x,d.v[0].y,d.v[0].z,len(d.w[0]),d.p[1].y-y,d.p[9].y-y,d.quiet,d.asleep,d.knock,D::worstGap,D::worstDeep);}
    int stood=0;for(int i=0;i<C::count;i++)stood+=C::souls[i].state!=C::Down&&C::souls[i].state!=C::Rise&&C::souls[i].state!=C::Fall;if(k>5&&stood&&up<0)up=k;if(k>5&&!busy)for(int i=0;i<C::count&&k<300;i++)if(C::souls[i].hurt==0)C::souls[i].until=mn(int(C::souls[i].until),simTick+20);

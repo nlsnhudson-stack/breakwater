@@ -82,7 +82,7 @@ struct State {
  int door;float swing; // the door is asked to be open; how far it has got
  Attitude orient()const{return basis(yaw,pitch,bank);}
 };
-static bool scheduled07(const State&);namespace PlaneDents {static void keep(const Model&,int,const B*);static U show(const State&);}static void dentInside(State&,V,V);static bool mergeHoles(State&);
+static bool scheduled07(const State&);namespace PlaneDents {static void keep(const Model&,int,const B*);static U show(const State&);}static void dentInside(State&,V,V);static bool mergeHoles(State&);static bool isTorn(const Tear&);
 State plane,snapshot;
 Seat (&rider)[2]=plane.walkers;
 // The stable airframe addresses own deformation, occupants and velocity.
@@ -127,7 +127,7 @@ constexpr int mostPlanes=64;
 #include "flight_deck.inc"
 float bed(V p,float depth);
 namespace HullSkin {static void keep(const Model&,int,const B*);static U hull(const State&);}
-namespace CabinRush {static void measure(const Model&,int,const B*);static void draw(const State&);static int since(const State&);}
+namespace CabinRush {static void measure(const Model&,int,const B*);static void draw(const State&);static int since(const State&);static float skin(int,float,float);}
 #include "flight_chairs.inc"
 #include "new_planes.inc"
 #include "plane_door.inc"
@@ -267,7 +267,7 @@ float tornSkin(){
     edge=min(edge,(d-wave)*scale*1.7);
    }
    // A blast leaves the paint round its hole burnt.
-   if(tornMode<3u&&halfCut.y>.62&&d<1.3)soot=max(soot,(1.-smoothstep(.05,1.25,d+.5*noise(q.zy*3.)-.25))*.82);
+   if(opening[2*i].w<.5&&tornMode<3u&&halfCut.y>.62&&d<1.3)soot=max(soot,(1.-smoothstep(.05,1.25,d+.5*noise(q.zy*3.)-.25))*.82);
  }
  if(edge<0.)discard;
  return smoothstep(0.,.38,edge);
@@ -283,6 +283,8 @@ layout(location=50) uniform uint panePass;
 // Bullet marks: round the fuselage and along it, on the skin and on what is inside.
 layout(binding=17) uniform sampler2D dentMap;
 layout(location=52) uniform uint dentMode;
+// Which way the skin faced when it slid along the ground, and how worn that left it.
+layout(location=53) uniform vec3 slid;
 float dentAt(vec2 at,bool inner,float r){vec4 t=textureLod(dentMap,at,0.);vec2 s=inner?t.zw:t.xy;return s.x*(1.-smoothstep(.09,.17,abs(s.y*5.-r)));}
 in vec3 at;
 in vec3 normal;
@@ -370,6 +372,17 @@ void main(){
    // expose metal along the edges of irregular dents and ground scrapes.
    float nose=smoothstep(.14,.43,-p.z/max(1.,pose[21][3].z));
    float damage=max(nose*clamp(pose[22][1].x*.39,0.,1.),scuff*.67);
+   if(slid.z>.01){
+    // Long scratches down to bare metal, running fore and aft, with the soil ground in.
+    float facing=smoothstep(.50,.93,dot(normalize(p.xy+vec2(1e-5)),normalize(slid.xy)));
+    float round_=atan(p.y,p.x)*scale;
+    float broad=noise(vec2(round_*9.,p.z*.31)),fine=noise(vec2(round_*47.,p.z*.83+7.));
+    float worn=slid.z*facing*smoothstep(.30,.72,.58*broad+.42*fine+.22*facing*slid.z);
+    base=mix(base,vec3(.085,.070,.052),worn*.62);
+    float bright=smoothstep(.42,.86,worn*(.62+.62*fine));
+    base=mix(base,vec3(.33,.35,.37)*(.55+.6*fine),bright);
+    metal=mix(metal,.72,bright);rough+=.34*worn;
+   }
    if(damage>.01){
     vec3 q=p*vec3(2.1,2.4,1.6);
     float dent=noise(q.xy+q.z*vec2(.42,.81));
@@ -515,7 +528,7 @@ void main(){
 struct Transform {V x;float damage;V y;float b;V z;float c;V p;float show;};
 static_assert(sizeof(Transform)==64);
 Transform matrices[43];
-static_assert(skinSlots07==96);static float openings[skinSlots07*8];static U openingsAt,dented;
+static_assert(skinSlots07==96);static float openings[skinSlots07*8];static U openingsAt,dented;static V slidNow;
 static U shade,depth,palette;
 #include "airframe06.inc"
 #include "thing_kit.inc"
@@ -532,7 +545,7 @@ static void renderSingle(bool shadow){
   BindBuffer(UBO,palette);BufferData(UBO,sizeof matrices,matrices,STREAM);BindBufferBase(UBO,2,palette);
   if(!openingsAt)GenBuffers(1,&openingsAt);BindBuffer(UBO,openingsAt);BufferData(UBO,sizeof openings,openings,STREAM);BindBufferBase(UBO,3,openingsAt);BindBuffer(UBO,palette);
  }
- UseProgram(shadow?depth:shade);BindVertexArray(m.vao);Disable(CULL);if(mapMode)Uniform1ui(51,tornHull);if(mapMode&&!shadow)Uniform1ui(52,dented);
+ UseProgram(shadow?depth:shade);BindVertexArray(m.vao);Disable(CULL);if(mapMode)Uniform1ui(51,tornHull);if(mapMode&&!shadow){Uniform1ui(52,dented);Uniform3f(53,slidNow.x,slidNow.y,slidNow.z);}
  if(nslices){Enable(0x3000);Enable(0x3001);} // GL_CLIP_DISTANCE0, 1
  auto* group=m.spec.sections;
  auto submit=[](U first,U n){if(n)DrawElementsInstanced(TRIS,n,UINT32,(const void*)(size_t(first)*4),1);};
@@ -594,6 +607,7 @@ static void renderSingle(bool shadow){
  }
  if(tornHull){UseProgram(shadow?depth:shade);Uniform1ui(51,0);tornHull=0;}
  if(dented&&!shadow){UseProgram(shade);Uniform1ui(52,0);dented=0;}
+ if(slidNow.z>0&&!shadow){UseProgram(shade);Uniform3f(53,0,0,0);slidNow={};}
  
  Enable(CULL);BindVertexArray(boxVao);
  if(!shadow){BindBufferBase(UBO,2,0);pending=-1;}
@@ -674,8 +688,9 @@ void schedule(const State& a){
  matrices[21].b=-cabin[a.model].floor;matrices[21].show=a.phase;
  matrices[22].z=a.wings[0].scar;matrices[22].c=a.wings[0].depth;
  matrices[22].p=a.wings[1].scar;matrices[22].show=a.wings[1].depth;
+ slidNow=a.crashed&&a.skidDistance>.5f?V{.5f*float(a.opened),-1,clamp(.35f+a.skidDistance/45,0,1)}:V{};
  for(int i=0;i<a.tears;i++){
-  const auto& h=a.hole[i];const float w[8]={h.p.x,h.p.y,h.p.z,0,h.h.x,h.h.y,h.h.z,0};memcpy(openings+8*i,w,sizeof w);
+  const auto& h=a.hole[i];const float w[8]={h.p.x,h.p.y,h.p.z,isTorn(h)?1.f:0.f,h.h.x,h.h.y,h.h.z,0};memcpy(openings+8*i,w,sizeof w);
  }
  auto& m=fleet[a.model];
  for(U k=0;k<m.spec.joints;k++){

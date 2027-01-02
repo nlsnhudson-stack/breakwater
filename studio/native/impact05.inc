@@ -28,11 +28,18 @@ static void impactStart(State& a,V point,float normalSpeed,int part,bool steep){
  a.opened=int(side);a.load=punch;
  if(punch>.09f){
   float z=clamp(local.z,-.39f*l,.37f*l);
+  if(mapMode){
+   // The belly splits along its length where it grinds, and the shell cracks round a frame.
+   slit({side*.34f*r,-r,z},{.13f*r,.16f*r,l*(.022f+.05f*punch)});
+   if(punch>.22f)slit({side*r,-.35f*r,z+.05f*l},{.55f*r,.80f*r,.10f+.08f*r*punch});
+   if(punch>.35f)slit({-side*.3f*r,-r,.13f*l},{.12f*r,.15f*r,.05f*l});
+   if(punch>.6f)slit({-side*r,-.1f*r,-.17f*l},{.5f*r,.85f*r,.12f+.10f*r*punch});
+  }else{
   wound({side*.89f*r,-.2f*r,z},{.73f*r,.94f*r,.081f*l});
   if(punch>.35f){
    wound({-side*r,.26f*r,-.21f*l},{.6f*r,1.03f*r,.085f*l});
    wound({.62f*r,-.5f*r,.08f*l},{.74f*r,.63f*r,.092f*l});
-  }
+  }}
   for(int i=0;i<1+int(4*punch);i++){
    V station={side*(i%2?-1.f:1.f)*r*.58f,0,(i-2)*l*.074f};
    V fling=q.rotate({(i%2?-1.f:1.f)*(5+i),1.6f*i,3.f});
@@ -59,8 +66,9 @@ static void airFracture(State& a,V site,V incoming){
  a.opened=int(side);a.load=mx(a.load,load);
  if(local.z<-.26f*l)a.crush=mx(a.crush,.117f*l*load);
  float z=clamp(local.z,-.36f*l,.34f*l);
- wound({side*r*.66f,0,z},{r*.79f,r*.98f,l*(.028f+.067f*load)});
- if(load>.45f)wound({-side*r*.71f,-.38f*r,z*.52f},{.63f*r,.73f*r,l*.07f});
+ if(mapMode){slit({side*r,0,z},{r*.5f,r*.75f,l*(.010f+.034f*load)});if(load>.45f)slit({-side*r,-.4f*r,z*.52f},{.3f*r,.55f*r,l*.02f});}
+ else{wound({side*r*.66f,0,z},{r*.79f,r*.98f,l*(.028f+.067f*load)});
+ if(load>.45f)wound({-side*r*.71f,-.38f*r,z*.52f},{.63f*r,.73f*r,l*.07f});}
  for(int i=0;i<1+int(load*4);++i){
   V seat={((i&1)?-1.f:1.f)*side*r*.51f,0,z*(.69f-.21f*i)};
   loosenSeat(seat,incoming+q.rotate({seat.x*6.f,4,0}));

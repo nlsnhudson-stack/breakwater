@@ -147,8 +147,12 @@ static void bleeding(Soul& s){
   s.lastPrint=s.p;
  }
  const bool down=s.state==Down&&(!limp(s)||Dolls::doll[s.doll-1].quiet>6||Dolls::doll[s.doll-1].asleep);
- if(down){if((simTick+s.seed)%20==0){auto* m=Stain::poolOf(s.key);const float want=Stain::much()>1?mn(.62f,.12f+.05f*(simTick-s.since)/60.f*(.4f+.3f*s.bleed)):mn(.24f,.10f+.02f*(simTick-s.since)/60.f);if(m&&flat2(m->p-s.p)<1.2f){m->want=mx(m->want,want);m->born=mx(m->born,float(simTick)/60-30);}
-   else{V p=s.p;if(limp(s)){const auto& d=Dolls::doll[s.doll-1];int limb=F::Trunk;if(s.legOff&&s.bleed<3)limb=s.legOff&1?F::LegL:F::LegR;else if(s.armOff&&s.bleed<3)limb=s.armOff&1?F::LowerL:F::LowerR;else if(s.dead&&s.bleed==4)limb=F::Skull;p=d.p[limb];}const float y=groundY(p+V{0,.12f,0},.9f);if(y>-900)Stain::put({p.x,y,p.z},{0,1,0},.03f,Stain::Pool,s.key,want);}}return;}
+ // Whoever lost a limb leaves a wet trail wherever they slide.
+ if(down&&limp(s)&&Stain::much()==2&&(simTick+s.seed)%5==0&&Dolls::doll[s.doll-1].detached){const auto& d=Dolls::doll[s.doll-1];const V p=d.p[F::Trunk];if(flat2(d.v[F::Trunk])>1){const float y=groundY(p+V{0,.1f,0},.5f);if(y>-900)Stain::put({p.x,y,p.z},{0,1,0},.16f+.22f*rnd(s.seed+simTick),Stain::Splat);}}
+ if(down&&limp(s)&&(simTick+s.seed)%20==10){const auto& d=Dolls::doll[s.doll-1];for(int k=0;k<4;k++)if(d.detached>>Dolls::ends[k]&1){
+  const U key=Phys::mix(s.key+U(k)*7919u)|1u;if(Stain::poolOf(key)||len(d.v[Dolls::ends[k]])>.6f)continue;const V p=d.p[Dolls::ends[k]];const float y=groundY(p+V{0,.12f,0},.9f);if(y>-900)Stain::put({p.x,y,p.z},{0,1,0},.03f,Stain::Pool,key,.16f+.12f*rnd(key));}}
+ if(down){if((simTick+s.seed)%20==0){auto* m=Stain::poolOf(s.key);const bool torn_=limp(s)&&Dolls::doll[s.doll-1].detached;const float want=Stain::much()>1?mn(torn_?1.05f:.72f,(torn_?.22f:0.f)+.12f+.05f*(simTick-s.since)/60.f*(.4f+.3f*s.bleed)):mn(.24f,.10f+.02f*(simTick-s.since)/60.f);if(m&&flat2(m->p-s.p)<1.2f){m->want=mx(m->want,want);m->born=mx(m->born,float(simTick)/60-30);}
+   else{V p=s.p;if(limp(s)){const auto& d=Dolls::doll[s.doll-1];int limb=F::Trunk;if(d.detached){for(int k=0;k<4;k++)if(d.detached>>Dolls::ends[k]&1)limb=k<2?F::UpperL+k:F::LegL+k-2;}else if(s.legOff&&s.bleed<3)limb=s.legOff&1?F::LegL:F::LegR;else if(s.armOff&&s.bleed<3)limb=s.armOff&1?F::LowerL:F::LowerR;else if(s.dead&&s.bleed==4)limb=F::Skull;p=d.p[limb];}const float y=groundY(p+V{0,.12f,0},.9f);if(y>-900)Stain::put({p.x,y,p.z},{0,1,0},.03f,Stain::Pool,s.key,want);}}return;}
  const U every=s.state==Crawl?22:s.bleed>1?16:34;if((simTick+s.seed)%every==0&&s.state!=Fall&&s.state!=Rise){const V r={-s.f.z,0,s.f.x};const float side=(s.armOff&1||s.legOff&1)?-.22f:.22f;V p=s.p+r*(side+.10f*(rnd(s.seed+simTick)-.5f));const float y=groundY(p+V{0,.3f,0},.7f);if(y>-900)Stain::put({p.x,y,p.z},{0,1,0},s.state==Crawl?.065f+.044f*rnd(simTick):.018f+.035f*rnd(simTick+s.seed),s.state==Crawl?Stain::Splat:Stain::Dot);}
 }
 // Somebody has seen to them.

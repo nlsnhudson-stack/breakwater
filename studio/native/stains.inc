@@ -81,7 +81,7 @@ static bool ready(){
   float old=clamp(what.z/70.,0.,1.),thick=what.x>1.5&&what.x<2.5?1.-smoothstep(.2,.8,r):.25;
   vec3 a=mix(vec3(.115,.0035,.004),vec3(.045,.008,.006),old)*(1.-.40*thick);vec3 n=normalize(normal),v=normalize(-pos),l=sun;
   if(pool){
-   a*=mix(vec3(.72,.68,.63),vec3(.28,.19,.17),thick)*(.78+.42*grain);
+   a*=mix(vec3(1.0,.50,.42),vec3(.72,.26,.24),thick)*(.82+.36*grain);
    n=normalize(n+vec3(noise(p*13.+s)-.5,0.,noise(p.yx*12.-s)-.5)*.055);
   }
   float nl=max(0.,dot(n,l));vec3 c=a*(sunlight()*nl*.42+skyLight()*.42+.02);vec3 h=normalize(l+v);float wet=what.x>2.5?0.:mix(1.,.25,old);

@@ -12,7 +12,7 @@ static V worldOf(const Aboard::Part& s,V p){return s.o+s.q.rotate(p);}
 static bool lies(const Aboard::Rider& r){return r.hurt&&(r.how==Aboard::Out||r.how==Aboard::Belted||r.how==Aboard::Loose||r.how==Aboard::Standing);}
 // Some of those who lie there still breathe, unless it was the kind of crash nobody walks away from.
 static bool breathes(const Rescue& r,U who){return r.mild&&C::rnd(who+17)<.6f;}
-static bool breathes(const Rescue& r,const Aboard::Rider& q){return q.shot?q.shot==1:breathes(r,q.who);}
+static bool breathes(const Rescue& r,const Aboard::Rider& q){return q.gone||q.tear?false:q.shot?q.shot==1:breathes(r,q.who);}
 static int bayOf(int part){return part==2?Flight::aftBay:part;}
 static int refused[10];
 static bool offer(const Rescue& r,int part,V local,V out,Way& w){

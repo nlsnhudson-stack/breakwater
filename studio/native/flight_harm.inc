@@ -32,6 +32,7 @@ static Harm& harmOf(const State& a){
  }
  return *h;
 }
+static float hullLeft(const State& a){return a.tears?harmOf(a).weak:1;}
 // Another strip of skin goes, from the edge of the hole that lies nearest to z.
 static bool rip(State& a,float z,float size){
  int best=-1;float d=1e9f;for(int i=0;i<a.tears;i++){const float e=ab(a.hole[i].p.z-z)-a.hole[i].h.z;if(e<d)d=e,best=i;}if(best<0)return false;
@@ -40,7 +41,7 @@ static bool rip(State& a,float z,float size){
   // Round the frame first, where the pull is; now and then back along the stringers.
   const float s=(k&1?-from:from)*(.12f+.11f*(k/2)),at=clamp(z+(Phys::noise(key+3)-.5f)*h.h.z*.8f,h.p.z-h.h.z,h.p.z+h.h.z)+(k%5==4?h.h.z*.9f:0);const float w=t+s*3.f,q=CabinRush::skin(a.model,at,w);if(q<.3f)continue;const V p{cosf(w)*q,sinf(w)*q,at};
   if(emptySkinOf(a,p))continue;if(ab(p.x)>.6f*q&&ab(at)<.10f*length(a.model)&&p.y<.2f*q)continue; // not through the wing root
-  wound(p,V{size*.62f,size*.62f,size*(.75f+.5f*Phys::noise(key+7))});const V at_=a.p+a.orient().rotate(p);Audio::cue(Audio::Tear,at_,.55f);Audio::cue(Audio::Bend,at_,.7f);return true;}
+  wound(p,V{size*.62f,size*.62f,size*(.75f+.5f*Phys::noise(key+7))},true);const V at_=a.p+a.orient().rotate(p);Audio::cue(Audio::Tear,at_,.55f);Audio::cue(Audio::Bend,at_,.7f);return true;}
  return false;
 }
 // Every tick in the air, and once at the moment the wheels meet the ground.

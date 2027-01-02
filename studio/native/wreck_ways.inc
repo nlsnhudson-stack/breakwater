@@ -31,11 +31,11 @@ static void openPanel(State& a,V at,const V* feet){
  Bind use(a);const float r=mx(.6f,CabinRush::skin(a.model,at.z,0));V lo,hi;if(sideways(a,at)){const float in=at.y<0?cabin[a.model].floor+.25f:at.y-.6f;lo={at.x-1.2f,mn(at.y,in)-.75f,0};hi={at.x+1.2f,mx(at.y,in)+.75f,0};}else{
   // Down to where the wall meets the floor, so there is no lip to be caught on.
   const float tall=a.model==7?1.6f:1.15f,low=at.y-tall,foot=mx(low,cabin[a.model].floor),turn=__builtin_sqrtf(mx(.1f,mn(r,cabin[a.model].half)*mn(r,cabin[a.model].half)-foot*foot)),deep=mx(mx(.5f,r-ab(at.x)+.35f),r-turn+.22f),x=at.x<0?-r:r;lo={x-deep,low,0};hi={x+deep,at.y+tall,0};}
- wound({(lo.x+hi.x)*.5f,(lo.y+hi.y)*.5f,at.z},{(hi.x-lo.x)*.5f,(hi.y-lo.y)*.5f,sideways(a,at)?.72f:a.model==7?.8f:.64f});
+ wound({(lo.x+hi.x)*.5f,(lo.y+hi.y)*.5f,at.z},{(hi.x-lo.x)*.5f,(hi.y-lo.y)*.5f,sideways(a,at)?.72f:a.model==7?.8f:.64f},true);
  // Lying over, the skin just ahead of their feet as well, or the way out would begin
  // a step above what they can climb.
  if(feet){const V f=*feet;const float flat=__builtin_sqrtf(f.x*f.x+f.y*f.y);V ahead={at.x-f.x,at.y-f.y,0};
-  if(flat>.3f&&len(ahead)>.3f){const V out=V{f.x,f.y,0}*(mx(flat+.1f,wallAt(a,{f.x,f.y,at.z})+.13f)/flat),m=(V{f.x,f.y,0}+out)*.5f+norm(ahead)*.55f;wound({m.x,m.y,at.z},{ab(out.x-f.x)*.5f+.8f,ab(out.y-f.y)*.5f+.8f,.74f});}}
+  if(flat>.3f&&len(ahead)>.3f){const V out=V{f.x,f.y,0}*(mx(flat+.1f,wallAt(a,{f.x,f.y,at.z})+.13f)/flat),m=(V{f.x,f.y,0}+out)*.5f+norm(ahead)*.55f;wound({m.x,m.y,at.z},{ab(out.x-f.x)*.5f+.8f,ab(out.y-f.y)*.5f+.8f,.74f},true);}}
  Aboard::noticed(a);
  const V p=a.p+a.orient().rotate(at);Audio::cue(Audio::Tear,p,.5f);Audio::cue(Audio::Bend,p,.8f);
  // The row that stands in the way goes over.
@@ -135,7 +135,7 @@ static bool goThrough(const User& u,const Through& got,int who){
 }
 // Whichever way they look, for the key: straight ahead first, then at the wreck.
 static Through nearHole(const User& u){
- Through got=through(u,forward(u.yaw),2.3f,1.9f);for(int k=1;k<5&&!got.plane.kind;k++)got=through(u,forward(u.yaw+(k&1?1.f:-1.f)*.55f*((k+1)/2)),2.1f,1.9f);return got;
+ Through got=through(u,forward(u.yaw),2.3f,2.3f);for(int k=1;k<5&&!got.plane.kind;k++)got=through(u,forward(u.yaw+(k&1?1.f:-1.f)*.55f*((k+1)/2)),2.1f,2.3f);return got;
 }
 static bool canClimbIn(const User& u){return mapMode&&!replay&&u.mode==1&&(wayIn(u.eye).plane.kind||nearHole(u).plane.kind);}
 static bool crawlIn(const User& u,int who){

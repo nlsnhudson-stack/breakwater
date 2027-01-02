@@ -70,7 +70,7 @@ static Spin spinOf(const Axes& m){ // of a pure turn
 }
 static Spin between(Spin a,Spin b,float t){if(a.x*b.x+a.y*b.y+a.z*b.z+a.w*b.w<0)b={-b.x,-b.y,-b.z,-b.w};return unit({a.x+(b.x-a.x)*t,a.y+(b.y-a.y)*t,a.z+(b.z-a.z)*t,a.w+(b.w-a.w)*t});}
 enum Limb:U {Hips,Trunk,Skull,UpperL,UpperR,LowerL,LowerR,LegL,LegR,CalfL,CalfR,limbs};
-struct Limp {V hips;Spin q[limbs];float w;int cut=0;};
+struct Limp {V hips;Spin q[limbs];float w;int cut=0;}; // cut: the forearms and shins that are gone, a bit each; or below nothing, the only one that is there
 #include "face_rig.inc"
 #include "face_overrides.inc"
 // Use the civilian head selection for a stable acting style even in uniform.
@@ -352,10 +352,13 @@ R"GLSL(
  int cut=int(people[who].word.w)-32;
  seamWeight=1.;
  if(cut!=0){
-  uint first=uint(abs(cut))*3u;
-  float part=0.;
-  for(int j=0;j<3;j++)if(b[j]==first||b[j]==first+6u||b[j]==first+12u)part+=j==0?w0:w[j-1];
-  seamWeight=cut>0?.5-part:part-.5;
+  for(int k=0;k<4;k++){
+   if(cut>0?(cut>>k&1)==0:k!=-cut-1)continue;
+   uint first=uint(k<2?7+k:13+k)*3u;
+   float part=0.;
+   for(int j=0;j<3;j++)if(b[j]==first||b[j]==first+6u||b[j]==first+12u)part+=j==0?w0:w[j-1];
+   seamWeight=cut>0?min(seamWeight,.5-part):part-.5;
+  }
  }
  vec3 at=vec4(p,1.)*m;
 #ifdef SUN_PASS

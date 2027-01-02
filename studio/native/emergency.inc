@@ -29,11 +29,12 @@ static int opposite(V at,V f,int but,float reach,float& t_){
  return lane;
 }
 static bool works(int slot){auto& d=Actors::dents[Actors::nRoad+slot];return !(d.disabled||d.missing||d.drop>0||d.fire>0);}
-static bool place(Call& c){
+static const Flight::State* wreckNear(V p,float reach,bool landed);
+static bool place(Call& c,float reach=95){
  // The road it happened on, or beside, and the lane coming the other way.
- float best=95*95;c.lane[0]=c.lane[1]=-1;V at={},f={};
+ float best=reach*reach;c.lane[0]=c.lane[1]=-1;V at={},f={};
  for(U i=0;i<World::head.lanes;i++){auto& l=World::lanes[i];if(l.junction>=0||l.length<26||l.speed<6.5f)continue;
-  const V a=streetOrigin+World::points[l.first],b=streetOrigin+World::points[l.first+l.count-1];const float r=l.length*.5f+70;if(C::flat2((a+b)*.5f-c.p)>r*r)continue;
+  const V a=streetOrigin+World::points[l.first],b=streetOrigin+World::points[l.first+l.count-1];const float r=l.length*.5f+mx(70.f,reach);if(C::flat2((a+b)*.5f-c.p)>r*r)continue;
   for(float t=2;t<l.length;t+=3){const V q=T::spotAt(int(i),t);const float d=C::flat2(q-c.p);if(d<best&&q.y-c.p.y<7&&q.y-c.p.y>-90){best=d;c.lane[0]=int(i);c.stop[0]=t;at=q;}}}
  if(c.lane[0]<0)return false;f=T::sample(c.lane[0],c.stop[0]).f;c.centre=at;if(c.p.y>at.y+4)c.p.y=at.y;c.lane[1]=opposite(at,f,c.lane[0],11,c.stop[1]);
  if(c.lane[1]>=0)c.centre=(at+T::spotAt(c.lane[1],c.stop[1]))*.5f;return true;
@@ -141,7 +142,7 @@ static void work(Soul& s){
  case Pump:case Leader:case Nozzle:{V at=c.p+V{0,.3f,0};const bool burning=target(c,s.p,at)&&s.part==Nozzle;
   // Water is for what burns. The rest of the time there are people to be got out.
   if(s.task||!burning){if(s.look.kit&F::bit(F::Hose)||(s.pose!=C::Stand&&s.task)){s.pose=C::Stand;C::carry(s);}s.water=0;if(!firefighter(s,c,u.scene,a))byTheWay(s,u.scene,c,a);return;}
-  const V d=C::level(at-a->p);const float l=len(V{at.x-a->p.x,0,at.z-a->p.z}),in=clamp(l-7.5f,1.5f,48);const V spot=a->p+d*mn(in,mx(2.f,l-4.5f))+rightOf(d)*(s.turnNo?2.4f:-2.4f);
+  const V d=C::level(at-a->p);const float l=len(V{at.x-a->p.x,0,at.z-a->p.z}),in=clamp(l-7.5f,1.5f,660);const V spot=a->p+d*mn(in,mx(2.f,l-4.5f))+rightOf(d)*(s.turnNo?2.4f:-2.4f);
   if(!(s.look.kit&F::bit(F::Hose))){s.pose=C::Spray;C::carry(s);}
   if(C::flat2(s.goal-spot)>9)s.goal=spot;if(!go(s,s.goal,1.f,2.5f)){s.water=0;return;}stand(s,C::Spray,at);
   // On until nothing burns, and a good while longer to damp it down.
@@ -209,10 +210,21 @@ static void drive(T::Unit& u,int id){
  case T::Homeward:if(!a||age>600){if(!a)release(u);else u.stage=T::OffDuty;}return;
  default:return;}
 }
+// A plane that is down, in pieces or only damaged, is called in once, from where it came
+// to rest: what it hit on the way was not where anybody is needed.
+static void planesDown(){
+ static B aloft[Flight::mostPlanes],called[Flight::mostPlanes];static int age[Flight::mostPlanes];
+ for(int i=0;i<Flight::totalPlanes()&&i<Flight::mostPlanes;i++){auto& a=Flight::at(i);if(!a.exists||a.age<age[i])aloft[i]=called[i]=0;age[i]=a.exists?a.age:0;if(!a.exists)continue;
+  if(!a.grounded&&!a.crashed){aloft[i]=Flight::Crew::hurt(a);called[i]=0;continue;}
+  if(a.crashed&&a.crashAge>=10&&a.crashAge<25&&Flight::length(a.model)>18)C::scare(a.p,125);
+  if(called[i]||!(a.crashed?a.crashAge>60&&a.crashAge<3600:aloft[i]!=0)||len(a.v)>1.5f)continue;
+  called[i]=1;const float size=Flight::length(a.model);C::reported(a.p,a.crashed&&size>18?5.f:size>18?4.6f:2.5f);for(auto& q:C::incidents)if(q.score>0&&q.sent==1&&C::flat2(q.p-a.p)<55*55){q.sent=0;q.p=a.p;}logline("EMERGENCY plane %d down at %.0f %.0f, crashed %d",i,a.p.x-streetOrigin.x,a.p.z-streetOrigin.z,int(a.crashed));}
+}
 static void begin(){
+ planesDown();
  for(int i=0;i<4;i++){auto& q=C::incidents[i];if(q.score<=0||C::away(q.p)>230||simTick-q.first<60)continue;bool known=false;for(auto& c:calls)known|=c.on&&(c.incident==i||C::flat2(c.p-q.p)<80*80);if(known){q.sent=100;continue;}if(q.sent>0)continue;
   int k=-1;for(int j=0;j<T::callsMost;j++){bool busy=calls[j].on;for(auto& u:T::units)busy|=u.stage&&u.stage!=T::Homeward&&u.scene==j;if(!busy)k=j;}if(k<0)return;
-  auto& c=calls[k];c={};c.p=q.p;if(!place(c)){q.sent=1;logline("EMERGENCY no road near %.0f %.0f %.0f",q.p.x-streetOrigin.x,q.p.y,q.p.z-streetOrigin.z);continue;}
+  auto& c=calls[k];c={};c.p=q.p;if(!place(c)&&!(wreckNear(c.p,70,true)&&place(c,650))){q.sent=1;logline("EMERGENCY no road near %.0f %.0f %.0f",q.p.x-streetOrigin.x,q.p.y,q.p.z-streetOrigin.z);continue;}
   if(!T::shutLane)T::shutLane=make<B>(World::head.lanes);for(int s=0;s<2;s++)if(c.lane[s]>=0){if(!T::roadLeft[k][s])T::roadLeft[k][s]=make<float>(World::head.lanes);T::measure(T::roadLeft[k][s],c.lane[s]);}
   c.on=true;c.incident=i;c.born=simTick;q.sent=100;logline("EMERGENCY call at %.0f %.0f lanes=%d/%d",q.p.x-streetOrigin.x,q.p.z-streetOrigin.z,c.lane[0],c.lane[1]);return;}
 }
@@ -225,7 +237,7 @@ static void step(){
   int busy=0,there=0,waiting=0;for(auto& u:T::units)if(u.stage&&u.scene==k&&u.stage!=T::Homeward){++busy;there+=u.stage==T::Standing;}
   for(int i=0;i<C::count;i++){auto& o=C::souls[i];waiting+=o.part==Bearer||(o.scene==k&&o.task>=Fetch)||(o.state==C::Down&&o.hurt&&!o.dead&&!o.carried&&C::flat2(o.p-c.p)<40*40);}
   V fire;const bool burning=target(c,c.p,fire);bool more=false;for(auto& o:C::incidents)more|=o.score>0&&simTick-o.last<60*20&&C::flat2(o.p-c.p)<80*80;if(burning||(waiting&&there)||more||!there||(there&&workLeft(k))||(ring[k].known&&!ring[k].laid&&age<60*150))c.quiet=simTick;
-  if(!c.closing&&((there&&simTick-c.quiet>60*38)||age>60*(rescue[k].a?430:240)||(!busy&&c.due>=sentN)||C::away(c.p)>420)){c.closing=true;for(int j=0;j<T::cordonN;)if(T::cordons[j].scene==k)T::cordons[j]=T::cordons[--T::cordonN];else ++j;if(T::shutLane)for(U i=0;i<World::head.lanes;i++)T::shutLane[i]&=B(~(1<<k));}
+  if(!c.closing&&((there&&simTick-c.quiet>60*38)||age>60*(rescue[k].a?430:240)+(C::flat2(c.centre-c.p)>80*80?60*330:0)||(!busy&&c.due>=sentN)||C::away(c.p)>420)){c.closing=true;for(int j=0;j<T::cordonN;)if(T::cordons[j].scene==k)T::cordons[j]=T::cordons[--T::cordonN];else ++j;if(T::shutLane)for(U i=0;i<World::head.lanes;i++)T::shutLane[i]&=B(~(1<<k));}
   if(c.closing&&!busy){c.on=false;if(c.came)for(auto& o:C::incidents)if(C::flat2(o.p-c.p)<80*80)o.score=0;if(!c.came)q.sent=1;}
  }
  for(int i=0;i<int(sizeof T::units/sizeof *T::units);i++)if(T::units[i].stage)drive(T::units[i],i);

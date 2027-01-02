@@ -206,7 +206,7 @@ static void apply(State& state,const Ball& s,const ContactBody& body,V impulse,V
   float severity=mn(len(relative),mx(kick*7.5f,closing*mn(1.f,kick*.45f)));
   hit.incoming=mn(hit.incoming,severity);
   if(light&&!k&&!hard){
-   if(severity>16&&a.age>=a.nextShear&&a.tears<3){const float r=fleet[a.model].spec.radius;wound(s.local,V{.5f,.42f,.8f}*(clamp(severity/60,.3f,.9f)*(.5f+.35f*r)));}
+   if(severity>16&&a.age>=a.nextShear&&a.tears<3){const float r=fleet[a.model].spec.radius;slit(s.local,V{.3f,.26f,.9f}*(clamp(severity/60,.3f,.9f)*(.5f+.35f*r)));}
   }else if(severity>3.5f){
    auto& spar=a.spar[k];const int due=spar.due;
    tear(k,hit,norm(relative)*(light?severity*.45f:severity));

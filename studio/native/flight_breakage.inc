@@ -110,19 +110,28 @@ static void divideWing(int k){
 }
 // There is room for so many holes. When it runs out, the two that lie closest
 // become one that covers both, and there is room for the next.
+// Torn metal and blasted metal look different: only a blast burns the paint. Which it
+// was is kept in the last bits of the size, a hair's breadth, so saves stay as they were.
+static void markTorn(Tear& t,bool torn){U x,y;memcpy(&x,&t.h.x,4);memcpy(&y,&t.h.y,4);x=(x&~15u)|(torn?10u:0u);y=(y&~15u)|(torn?5u:0u);memcpy(&t.h.x,&x,4);memcpy(&t.h.y,&y,4);}
+static bool isTorn(const Tear& t){U x,y;memcpy(&x,&t.h.x,4);memcpy(&y,&t.h.y,4);return (x&15u)==10u&&(y&15u)==5u;}
 static bool mergeHoles(State& a){
  int l=-1,r=-1;float least=1e9f;for(int i=0;i<a.tears;i++)for(int j=i+1;j<a.tears;j++){
   const auto& p=a.hole[i];const auto& q=a.hole[j];const V lo=Phys::least(p.p-p.h,q.p-q.h),hi=Phys::most(p.p+p.h,q.p+q.h),h=(hi-lo)*.5f;
   const float cost=h.y*h.z+h.x*h.z-(p.h.y*p.h.z+p.h.x*p.h.z+q.h.y*q.h.z+q.h.x*q.h.z)*.5f;if(cost<least)least=cost,l=i,r=j;}
  if(l<0)return false;auto& p=a.hole[l];const auto& q=a.hole[r];const V lo=Phys::least(p.p-p.h,q.p-q.h),hi=Phys::most(p.p+p.h,q.p+q.h);
- p={(lo+hi)*.5f,(hi-lo)*.56f};for(int k=r;k+1<a.tears;k++)a.hole[k]=a.hole[k+1];a.hole[--a.tears]={};return true;
+ const bool torn=isTorn(p)&&isTorn(q);p={(lo+hi)*.5f,(hi-lo)*.56f};markTorn(p,torn);for(int k=r;k+1<a.tears;k++)a.hole[k]=a.hole[k+1];a.hole[--a.tears]={};return true;
 }
-static void wound(V centre,V half){
+static void wound(V centre,V half,bool torn=false){
  auto& a=currentAir();
  // Nothing is left there to make a hole in.
  if(mapMode)for(int i=0;i<a.tears;i++){const auto& h=a.hole[i];const V o=Phys::mag(centre-h.p);const V u{(o.x+half.x)/mx(.001f,h.h.x),(o.y+half.y)/mx(.001f,h.h.y),(o.z+half.z)/mx(.001f,h.h.z)};if(dot(u,u)<1)return;}
 if(mapMode&&a.tears>=(scheduled07(a)?serviceSlots07:skinSlots07))mergeHoles(a);if(a.tears>=skinSlots07||(a.tears>=serviceSlots07&&scheduled07(a)))return;
- a.hole[a.tears++]={centre,half};a.nextShear=a.age+2;if(half.y>.3f)blastSeats(a,centre,half);
+ a.hole[a.tears]={centre,half};markTorn(a.hole[a.tears++],torn);a.nextShear=a.age+2;if(half.y>.3f&&(!torn||mn(half.x,half.z)>.3f))blastSeats(a,centre,half);
+}
+// Metal that has split, not been blown in: long and narrow, in the skin itself.
+static void slit(V centre,V half){
+ auto& a=currentAir();if(mapMode){const float s=CabinRush::skin(a.model,centre.z,atan2f(centre.y,centre.x)),l=__builtin_sqrtf(centre.x*centre.x+centre.y*centre.y);if(s>.3f&&l>.1f){centre.x*=s/l;centre.y*=s/l;}}
+ wound(centre,half,true);
 }
 static void tear(int k,const Contact& h,V incoming){
  auto& a=currentAir();auto& m=fleet[a.model];auto& s=a.spar[k];
@@ -145,11 +154,13 @@ static void tear(int k,const Contact& h,V incoming){
   s.health=mx(k>=4?mn(s.health,.045f):.045f,s.health-force*(k?.47f:.12f));
   if(!k&&a.age>=a.nextShear&&a.tears<4){
    float r=m.spec.radius;V q=a.orient().inverse(h.point-a.p);
+   if(mapMode)slit(q,{.07f+.10f*r,.07f+.10f*r,(.3f+.42f*r)*clamp(force,.5f,1.2f)});
+   else{
    V size=V{1.23f,1.29f,1.67f}*(.32f+r*.94f);
    if(!a.tears&&q.z<-.28f*length(a.model)){
     size.x*=1.6f;size.y*=1.4f;size.z*=1.44f;q.z+=r*.38f;
    }
-   wound(q,size*.5f);
+   wound(q,size*.5f);}
    if(a.tears>1)loosenSeat(q,incoming);
   }
   if(k&&!s.due&&(s.strain>(wing(k)?1.17f:k==1?1.43f:.83f)||s.health<.38f)){
@@ -189,7 +200,8 @@ static void strain(float dt){
  float r=m.spec.radius;
  if(!a.opened){
   a.opened=a.spar[2].strain+a.spar[4].strain>=a.spar[3].strain+a.spar[5].strain?-1:1;
-  wound({a.opened*r,r*.24f,entryZ[a.model]*.57f},V{.97f,1.35f,2.26f}*(r*.5f));
+  if(mapMode)slit({a.opened*r,r*.24f,entryZ[a.model]*.57f},{.5f*r,.72f*r,.10f+.07f*r});
+  else wound({a.opened*r,r*.24f,entryZ[a.model]*.57f},V{.97f,1.35f,2.26f}*(r*.5f));
   loosenSeat({a.opened*r,r*.24f,entryZ[a.model]*.57f},a.orient().rotate({7.8f*a.opened,0,2.3f}));
   int motor=a.opened<0?4:5;
   if(a.model&&!a.piece[motor].away&&a.spar[motor].strain>.26f)a.spar[motor].due=a.age+9;

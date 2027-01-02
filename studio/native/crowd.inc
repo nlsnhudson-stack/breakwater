@@ -183,12 +183,13 @@ static bool seeEvent(const Soul& s,V p){
  const V eyes=s.p+V{0,1.59f*s.look.tall,0},d=p-eyes;
  return dot(s.f,d)>-.12f*len(d)&&!obscured(eyes,p);
 }
-void alarm(V p,float r,int kind){
- if(!mapMode)return;Fares::alarm(p,r);if(!count)return;
- if((kind==Blast||kind==Collapse)&&r>38){
+// What the services hear about. Two within a street of each other are one.
+static void reported(V p,float score){
   int k=-1;for(int i=0;i<4;i++)if(incidents[i].score>0&&len(incidents[i].p-p)<55)k=i;if(k<0){k=0;for(int i=1;i<4;i++)if(incidents[i].last<incidents[k].last||incidents[i].score<=0)k=i;incidents[k]={p,0,U(simTick),U(simTick),0};}
-  auto& q=incidents[k];q.score+=r*.02f;q.last=simTick;
- }
+  auto& q=incidents[k];q.score+=score;q.last=simTick;
+}
+static void scare(V p,float r,int kind=Collapse){
+ Fares::alarm(p,r);
  for(int i=0;i<count;i++){
   Soul& s=souls[i];const float d=len(s.p-p);if(d>r||s.state==Down||s.state==Fall||s.state==Rise)continue;const float fear=clamp(1.25f-d/r,.15f,1)*(kind==Overhead?.5f:1);
   if(s.state==Attend){s.alert=simTick;continue;}
@@ -209,6 +210,9 @@ void alarm(V p,float r,int kind){
   const U when=simTick+2+U(d*.18f)+U(26*rnd(s.seed+simTick));
   if(!s.alert||s.alert<simTick||s.alert>when)s.alert=when;
  }
+}
+void alarm(V p,float r,int kind){
+ if(!mapMode)return;if(count&&(kind==Blast||kind==Collapse)&&r>38)reported(p,r*.02f);scare(p,r,kind);
 }
 // How anybody is standing, sitting or running at this moment.
 static F::Stance crawlPose(const Soul&,float,V&,V&,V&);
@@ -252,23 +256,41 @@ static void throwDown(Soul& s,V v,float force){
 }
 static bool steer(Soul& s,V want,float speed,const V* to=nullptr);static void footing(Soul& s);
 #include "wounds.inc"
+// Far more than there is in anybody: heavy drops, splashes on the ground all round and on
+// whatever stands behind them.
+static void drench(Soul& s,V p,V dir,float k){
+ if(Stain::much()!=2||away(p)>110)return;const U key=s.seed+simTick*3u;
+ for(int i=0;i<int(10+14*k);i++){const U h=Phys::mix(key+U(i)*61u);Stain::fling(p,dir*(1.5f+5.f*rnd(h)*k)+V{rnd(h+1)-.5f,.35f+.9f*rnd(h+2),rnd(h+3)-.5f}*(2.6f+1.6f*k),.016f+.034f*rnd(h+4)*rnd(h+5),h);}
+ const float y0=s.p.y;for(int i=0;i<int(3+4*k);i++){const U h=Phys::mix(key+U(i)*173u+9u);const float a=6.283f*rnd(h),r=.25f+2.1f*rnd(h+1);const V q=s.p+V{cosf(a)*r,0,sinf(a)*r}+V{dir.x,0,dir.z}*(1.1f*k);const float y=groundY({q.x,y0+.5f,q.z},1.1f);if(y>-900)Stain::put({q.x,y,q.z},{0,1,0},.13f+.30f*rnd(h+2)*k,Stain::Splat);}
+ for(float t=.4f;t<4.2f;t+=.08f){const V q=p+dir*t;if(!overlap(q,{.02f,.02f,.02f}))continue;if(ab(dir.y)>.75f)break;const V n=ab(dir.x)>ab(dir.z)?V{dir.x>0?-1.f:1.f,0,0}:V{0,0,dir.z>0?-1.f:1.f};Stain::put(q-dir*.06f,n,.30f+.35f*rnd(key+5),Stain::Splat);break;}
+}
+static void dismember(Soul& s,V origin,int n,float push){
+ if(!limp(s)||Stain::much()!=2||spared(s.look))return;auto& d=Dolls::doll[s.doll-1];const U had=d.detached;
+ if(!Dolls::tearOff(d,origin,n,push,obscured))return;
+ for(U i:Dolls::ends)if((d.detached&~had)>>i&1){const V dir=norm(d.p[i]-origin+V{0,.3f,0});Stain::spray(d.p[i],dir,3.6f,14,s.seed+simTick+i);Stain::spray(d.p[i],norm(V{dir.z,.9f,-dir.x}),2.2f,7,s.seed+simTick+i*31u);}
+}
 static void blastInjury(Soul& s,V origin,float strength){
  if(s.carried||spared(s.look)||strength<.96f||obscured(origin,s.p+V{0,.91f,0}))return;
  s.dead=1;s.hurt=1;s.bleed=4;s.lame=0;
  if(!limp(s))return;
  auto& d=Dolls::doll[s.doll-1];d.tone=0;
- if(d.detached||strength<1.13f||Stain::much()!=2)return;
- U best=0;float range=1e5f;
- for(U i=F::LowerL;i<=F::CalfR;i++){
-  if(i==F::LegL||i==F::LegR)continue;
-  const float l=len(d.p[i]-origin);
-  if(l<range&&!obscured(origin,d.p[i])){range=l;best=i;}
+ drench(s,d.p[F::Trunk],norm(d.p[F::Trunk]-origin),clamp(strength-.7f,.25f,1));
+ for(int i=0;i<3;i++){const U h=Phys::mix(s.seed+simTick+U(i)*71u);const V dir=norm(d.p[F::Trunk+h%3]-origin);const Met m=meets(s,origin,dir,14);if(m.limb>=0){F::Limp l;const auto q=posed(s,l);impactMark(s.look,q,m,dir,h);}}
+ if(strength<1.13f||Stain::much()!=2)return;
+ dismember(s,origin,1+(strength>1.25f)+(strength>1.36f)+(strength>1.46f),2.f+2.5f*(strength-1.13f));
+}
+// Bits of whatever was blown up, in those it did not kill: in an arm they hold it, in a leg
+// they crawl, and in the body they lie there until somebody comes.
+static void shrapnel(Soul& s,V origin,float k){
+ if(s.carried||s.dead||spared(s.look)||!limp(s)||obscured(origin,s.p+V{0,.91f,0}))return;
+ const int n=1+int(2.6f*k+rnd(s.seed+simTick+40));
+ for(int i=0;i<n;i++){
+  const auto& d=Dolls::doll[s.doll-1];const U h=Phys::mix(s.seed+simTick+U(i)*97u);const V dir=norm(d.p[F::Trunk+h%(F::limbs-1)]-origin);
+  const Met m=meets(s,origin,dir,14);if(m.limb<0)continue;
+  F::Limp l;const auto q=posed(s,l);impactMark(s.look,q,m,dir,h);Stain::spray(m.at,dir,2.4f,8,h);
+  if(m.limb>=F::LegL){s.legOff|=B(1<<sideOf(m.limb));s.bleed=mx(s.bleed,2);}else if(m.limb>=F::UpperL){s.armOff|=B(1<<sideOf(m.limb));s.bleed=mx(s.bleed,1);}else{s.bleed=3;s.hurt=B(s.hurt||rnd(h+3)<.5f);}
  }
- if(!best)return;
- d.detached=best;
- const V dir=norm(d.p[best]-origin+V{0,.02f,0});
- d.v[best]+=dir*2.f;
- Stain::spray(d.p[best],dir,3.f,12,s.seed+simTick);
+ if(s.bleed&&!s.hurt){s.lame=1;s.until=simTick+80+int(60*rnd(s.seed+simTick));}
 }
 void blast(V p,float r){
  if(!mapMode)return;Emergency::blast(p,r);
@@ -286,8 +308,8 @@ void blast(V p,float r){
   // The standard rocket has a 3.5 m radius. Use the distance to the
   // impact for its closest hits, retaining the falloff for wider blasts.
   float strength=k*mn(1.5f,r*.15f);
-  if(r==3.5f)strength=mx(strength,1.4f-l*1.4f/r);
-  blastInjury(s,p,strength);
+  if(r>=3)strength=mx(strength,1.55f-.7f*l/r);
+  blastInjury(s,p,strength);if(r>=3)shrapnel(s,p,k);
  }
  alarm(p,70+r*13,Blast);
 }
@@ -459,9 +481,9 @@ static void hazards(){
    if(s.state==Down&&simTick-s.since<20)return;
    throwDown(s,V{b.v.x*.5f,mx(0,b.v.y*.1f),b.v.z*.5f}+level(s.p-b.p)*1.4f,v*mn(1.6f,.5f+b.mass*.01f));
   });}
- for(int i=0;i<2;i++){auto& a=i?Flight::second:Flight::plane;if(!a.exists)continue;const float v=len(a.v);if(a.crashed&&a.crashAge==25&&Flight::length(a.model)>18)for(int k=0;k<2;k++)alarm(a.p,125,Collapse);if(v<28)continue;const float high=a.p.y-user.eye.y;
+ for(int i=0;i<2;i++){auto& a=i?Flight::second:Flight::plane;if(!a.exists)continue;const float v=len(a.v);if(v<28)continue;const float high=a.p.y-user.eye.y;
   if((simTick+i*5)%10==0&&high<70)for(int k=0;k<count;k++){Soul& s=souls[k];V d=a.p-s.p;if(flat2(d)<75*75&&d.y<48&&d.y>-3&&(s.state==Stroll||s.state==AtPost)&&s.alert<=simTick){s.threat=a.p;s.fear=d.y<22?.75f:.34f;s.alert=simTick+2+U(14*rnd(s.seed+simTick));}}
-  if(v>12)around(a.p,9,[&](Soul& s){if(s.state!=Down&&ab(s.p.y+.9f-a.p.y)<2.6f&&flat2(s.p-a.p)<5*5)throwDown(s,V{a.v.x*.3f,4,a.v.z*.3f},12);});}
+  if(v>12)around(a.p,9,[&](Soul& s){if(s.state!=Down&&ab(s.p.y+.9f-a.p.y)<2.6f&&flat2(s.p-a.p)<5*5){throwDown(s,V{a.v.x*.3f,4,a.v.z*.3f},12);if(v>26&&!spared(s.look)){s.dead=s.hurt=1;s.bleed=4;s.lame=0;if(limp(s))Dolls::doll[s.doll-1].tone=0;if(v>34)dismember(s,s.p+V{0,.8f,0}-level(a.v),1+int(2*rnd(s.seed+9)),3);}}});}
 }
 // ---- A tick in the life -------------------------------------------------------
 // One nearby witness can stop and signal. Leave treatment and physical handling to rescue.
@@ -846,14 +868,12 @@ static void draw(){
   if(s.carried!=2&&(s.state==Down||s.state==Rise||s.state==Crawl)&&limp(s)){const float w=clamp(s.loose,0,1);
    auto body=Dolls::shown(s.doll,mixing,w*w*(3-2*w));
    auto& d=Dolls::doll[s.doll-1];
-   if(d.detached&&Stain::much()==2&&F::count<F::most&&F::limpN+1<F::most){
-    body.cut=d.detached<=F::LowerR?F::ForeL+d.detached-F::LowerL:F::ShinL+d.detached-F::CalfL;
-    F::slack(body);
-    const V offset=Dolls::separation(d,mixing);
-    body.cut=-body.cut;body.hips+=offset;
-    F::add(p+offset,f,up,s.look,s.now,s.open);
-   }
-   F::slack(body);}
+   if(Stain::much()==2)body.cut=Dolls::cutOf(d.detached);
+   F::slack(body);
+   for(int k=0;k<4;k++)if(body.cut>0&&(d.detached>>Dolls::ends[k]&1)&&F::count<F::most&&F::limpN+1<F::most){
+    const V offset=Dolls::separation(d,mixing,Dolls::ends[k]);auto piece=body;piece.cut=-k-1;piece.hips+=offset;
+    F::add(p+offset,f,up,s.look,s.now,s.open);F::slack(piece);
+   }}
   if(dist<90*90&&s.state!=Crawl&&s.state!=Down&&s.state!=Rise)Render::GPU::Settle::mover(i,p+up*.93f,{.55f,.92f,.55f},f);
  }
  Emergency::draw();Fares::draw();Aboard::draw();

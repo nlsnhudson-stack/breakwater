@@ -2,10 +2,10 @@
 // several metres in one tick, so a world-space impact would miss on the next.
 static void cabinSpray(Load& l,int part,V p,V dir,float floor,U seed){
  if(Stain::much()<2)return;
- const int count=20;
+ const int count=26;
  for(int j=0;j<count;j++){
   const U h=Phys::mix(seed+U(j)*137u);
-  const float size=.005f+.012f*rnd(h);
+  const float size=.006f+.022f*rnd(h)*rnd(h+6);
   V v=dir*((j%3?1.f:-1.f)*(.45f+1.75f*rnd(h+1)))+V{rnd(h+2)-.5f,rnd(h+3)-.25f,rnd(h+4)-.5f}*1.65f;
   const float drop=mx(0,p.y-floor),stop=(v.y+__builtin_sqrtf(v.y*v.y+19.62f*drop))/9.81f;
   l.spray[l.nextDrop++%128]={p,v,floor,size,rnd(h+5),stop,U(simTick),part};

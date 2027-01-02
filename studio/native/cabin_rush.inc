@@ -82,19 +82,21 @@ static void study(const State& a,Torn& w){
     if(k%2==0){const float s=.10f+.20f*Phys::noise(key+4);add(w,n*(r-.004f)+V{0,0,z+e*.16f},n*(r+s*.75f)+V{0,0,z-e*s},.075f+.05f*q,a.model==7&&n.y*r<-.3f?0x1b2a48:0xd5dadc,3,q*6.28f);}
    }
   }
-  // Floor panels go first. The beams under them, and the seat rails, stay.
+  // The floor goes with its beams and seat rails. What is left are short ends at the
+  // edge: anything drawn across the gap would look like somewhere to stand.
+  auto stubs=[&](V from,V to,float in,float size,U rgb,U key){const V d=to-from;const float l=len(d);if(l<.1f)return;const V way=d/l;for(int e=0;e<2;e++){const float q=Phys::noise(key+e*7),out=mn(.28f*l,.08f+.20f*q);const V root=e?to+way*in:from-way*in,tip=(e?to-way*out:from+way*out)-V{0,.02f+.10f*q,0};add(w,root,tip,size,rgb,0,0);}};
   const float floors[2]={c.floor,.4f};
   for(int d=0;d<(a.model==7?2:1);d++){
    for(float z=gap*fl(lo/gap+1);z<hi;z+=gap){
     if(seen(z))continue;
     float from=99,to=-99;for(float x=-c.half;x<=c.half;x+=.06f)if(emptySkinOf(a,{x,floors[d],z})){from=mn(from,x);to=mx(to,x);}
     if(to<from+.1f)continue;
-    add(w,{from-.15f,floors[d]-.10f,z},{to+.12f,floors[d]-.10f,z},.042f,primer,0,0);
+    stubs({from,floors[d]-.10f,z},{to,floors[d]-.10f,z},.14f,.042f,primer,U(j*313+int(z*53)+d));
    }
    for(int k=-3;k<=3;k++)if(k){
     const float x=k*c.half*.27f;float from=99,to=-99;for(float z=lo;z<=hi;z+=.06f)if(emptySkinOf(a,{x,floors[d],z})){from=mn(from,z);to=mx(to,z);}
     if(to<from+.1f)continue;
-    add(w,{x,floors[d]-.045f,from-.1f},{x,floors[d]-.045f,to+.1f},.018f,bright,0,0);
+    stubs({x,floors[d]-.045f,from},{x,floors[d]-.045f,to},.10f,.018f,bright,U(j*419+k*17+d));
    }
   }
  }

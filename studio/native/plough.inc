@@ -105,7 +105,7 @@ static void scrape(State& a,const Contact& h){
  a.v=a.v*.996f;a.lastContact=mx(a.lastContact,a.age-2);
  if(a.age<a.nextShear||a.tears>=3)return;
  const float r=fleet[a.model].spec.radius;V at=a.orient().inverse(h.point-a.p);if(ab(at.x)<r*.45f)at.x=(at.x<0?-1.f:1.f)*r*.9f;
- wound(at,V{.5f,.62f,1.f}*(r*.8f));a.nextShear=a.age+9;loosenSeat(at,a.v);
+ slit(at,V{.17f,.20f,.95f}*r);a.nextShear=a.age+9;loosenSeat(at,a.v);
 }
 static bool step(V before,Attitude previous,V& next,Attitude after){
  auto& a=currentAir();if(!mapMode||!nose(a,before,next))return false;

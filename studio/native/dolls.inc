@@ -116,12 +116,14 @@ static void run(Doll& d){
  for(int i=0;i<ballN;i++){auto& a=b.ball[i];const float fat=a.part<2?d.girth:1+(d.girth-1)*.5f;r[i]=a.r*k*fat;c[i]=reached(d,a.part,{a.p.x*k,a.p.y*k,a.p.z*k*(a.part<2?d.girth:1.f)});lo=Phys::least(lo,c[i]-V{r[i],r[i],r[i]});hi=Phys::most(hi,c[i]+V{r[i],r[i],r[i]});}
  const float slackness=.03f+going*dt*1.1f;const V mid=(lo+hi)*.5f+d.base,half=(hi-lo)*.5f+V{1,1,1}*slackness;const int n=d.about?d.about(d,mid,half,box,160):gather(d,mid,half,box,160);int m=0;for(int j=0;j<n;j++)box[j].c-=d.base;
  V torso={};{float k_=0;for(int i=0;i<ballN;i++)if(b.ball[i].part<3){torso+=c[i];k_+=1;}torso=torso/k_;}
- for(int j=0;j<n;j++){auto& a=box[j];const float move=len(a.v)*dt;for(int i=0;i<ballN&&m<900;i++){V l=c[i]-a.c;if(!a.square)l=a.r.back(l);const V gap=Phys::mag(l)-a.half;const float reach=r[i]+slackness+move;if(gap.x>reach||gap.y>reach||gap.z>reach)continue;int ax=0;if(gap.y>gap.x)ax=1;if(gap.z>Phys::axis(gap,ax))ax=2;float side=Phys::axis(l,ax)<0?-1.f:1.f;const int u=order.up[i];if(u>=0){V o=c[u]-a.c;if(!a.square)o=a.r.back(o);entry(o,l,a.half,ax,side);}
+ for(int j=0;j<n;j++){auto& a=box[j];const float move=len(a.v)*dt;for(int i=0;i<ballN&&m<900;i++){V l=c[i]-a.c;if(!a.square)l=a.r.back(l);const V gap=Phys::mag(l)-a.half;const float reach=r[i]+slackness+move;if(gap.x>reach||gap.y>reach||gap.z>reach)continue;int ax=0;if(gap.y>gap.x)ax=1;if(gap.z>Phys::axis(gap,ax))ax=2;float side=Phys::axis(l,ax)<0?-1.f:1.f;int u=order.up[i];if(u>=0&&d.detached>>b.ball[i].part&1&&b.ball[u].part!=b.ball[i].part)u=-1; // it no longer follows the body it came from
+   if(u>=0){V o=c[u]-a.c;if(!a.square)o=a.r.back(o);entry(o,l,a.half,ax,side);}
   // Half of the back one side of something thin and half the other: all of it goes the way most of it is.
   if(d.owner&&b.ball[i].part<3&&gap.x<0&&gap.y<0&&gap.z<0){V o=torso-a.c;if(!a.square)o=a.r.back(o);const V e=Phys::mag(o)-a.half;ax=0;if(e.y>e.x)ax=1;if(e.z>Phys::axis(e,ax))ax=2;side=Phys::axis(o,ax)<0?-1.f:1.f;}
   touch[m++]={short(i),short(j),B(ax),side};}}
  // The ground itself, wherever it is not made of blocks: grass, slopes, dents.
- float floor_[ballN];V lie[ballN];const bool town=!d.owner;int land[24],lands=0;if(town&&mapMode)query(mid,half+V{0,.45f,0},[&](int q){if(boxes[q].flags&4096u&&lands<24&&!Terrain::ignore(q))land[lands++]=q;});
+ float floor_[ballN];V lie[ballN];const bool town=!d.owner;int land[128],lands=0;const int landMost=d.detached?128:24; // a limb that has flown off needs its own ground
+ if(town&&mapMode)query(mid,half+V{0,.45f,0},[&](int q){if(boxes[q].flags&4096u&&lands<landMost&&!Terrain::ignore(q))land[lands++]=q;});
  if(town)for(int i=0;i<ballN;i++){
   float y=-1e6f,t;lie[i]={0,1,0};const V c_=c[i]+d.base;const float up=.30f+r[i],down=.25f+r[i]+slackness;for(int a=0;a<lands;a++){const int q=land[a];const Box& g=boxes[q];if(ab(c_.x-g.p.x)>g.s.x*.5f+.001f||ab(c_.z-g.p.z)>g.s.z*.5f+.001f)continue;const float e=World::topAt(q,c_.x,c_.z);if(e>y&&e<c_.y+up){y=e;const V s={(World::topAt(q,c_.x+.05f,c_.z)-World::topAt(q,c_.x-.05f,c_.z))*10,0,(World::topAt(q,c_.x,c_.z+.05f)-World::topAt(q,c_.x,c_.z-.05f))*10};lie[i]=norm(V{-s.x,1,-s.z});}}
   const float g=Terrain::floor(c_+V{0,up,0},up+down,-1000);if(g>y&&g<c_.y+up){y=g;lie[i]={0,1,0};}if(Phys::Mound::count&&Phys::Mound::top(c_.x,c_.z,t)&&t>y&&t<c_.y+up){y=t;lie[i]={0,1,0};}floor_[i]=y-d.base.y;if(y<-1e5f)floor_[i]=-1e6f;}
@@ -145,7 +147,7 @@ static void run(Doll& d){
   if(d.held){const float u=float(s+1)/steps;d.at[0]=from_[0]+(d.heldAt-d.base-from_[0])*u;d.q[0]=F::between(d.wasQ[0],d.heldTurn,u);}
   // ---- Joints: how far they bend, then that they hold ------------------------
   for(int j=0;j<int(limbs)-1;j++){
-   auto& a=b.joint[j];if(d.detached==a.b)continue;Spin &qa=d.q[a.a],&qb=d.q[a.b];
+   auto& a=b.joint[j];if(d.detached>>a.b&1)continue;Spin &qa=d.q[a.a],&qb=d.q[a.b];
    if(tone>.01f){const Spin e=qa*d.aim[j]*F::back(qb);const float o=e.w<0?-2.f:2.f;turnBoth(a.a,a.b,V{e.x,e.y,e.z}*o,1/(a.tone*tone*k*h*h));}
    if(a.hinge){
     const float cap=(len(d.w[a.b]-d.w[a.a])+(cabin?160:80))*h;const V za=turned(qa,{0,0,1}),zb=turned(qb,{0,0,1});turnBoth(a.a,a.b,cross(zb,za),0,cap);
@@ -159,7 +161,7 @@ static void run(Doll& d){
   }
   const int rounds=!cabin&&going>24.f?5:2;
   for(int round=0;round<rounds;round++)for(int j=0;j<int(limbs)-1;j++){
-   auto& a=b.joint[j];if(d.detached==a.b)continue;const V ra=turned(d.q[a.a],a.pa*k),rb=turned(d.q[a.b],a.pb*k);const V g=d.at[a.b]+rb-d.at[a.a]-ra;const float l=len(g);if(round==rounds-1&&s==steps-1)gapWorst=mx(gapWorst,l);if(l<1e-6f)continue;const V n=g/l;
+   auto& a=b.joint[j];if(d.detached>>a.b&1)continue;const V ra=turned(d.q[a.a],a.pa*k),rb=turned(d.q[a.b],a.pb*k);const V g=d.at[a.b]+rb-d.at[a.a]-ra;const float l=len(g);if(round==rounds-1&&s==steps-1)gapWorst=mx(gapWorst,l);if(l<1e-6f)continue;const V n=g/l;
    const bool still=d.held&&a.a==0;const V ta=still?V{}:ease(d,b,a.a,cross(ra,n)),tb=ease(d,b,a.b,cross(rb,n));const float wa=still?0:b.light[a.a]+dot(cross(ra,n),ta),wb=b.light[a.b]+dot(cross(rb,n),tb),q=l/(wa+wb);
    if(!still){d.at[a.a]+=n*(q*b.light[a.a]);twist(d,a.a,ta*q);}d.at[a.b]-=n*(q*b.light[a.b]);twist(d,a.b,tb*-q);
   }
@@ -191,7 +193,7 @@ static void run(Doll& d){
    // turned over it would otherwise come out of it going harder than it went in.
    {const V& I=b.soft[i];const V was_=turned(F::back(q0[i]),d.w[i]),L={was_.x/I.x,was_.y/I.y,was_.z/I.z};const V l=turned(F::back(d.q[i]),turned(q0[i],L));V n={l.x*I.x,l.y*I.y,l.z*I.z};const float had=dot(was_,L),has=dot(n,l);if(has>had&&has>1e-9f)n=n*__builtin_sqrtf(had/has);d.w[i]=turned(d.q[i],n);}}
   // Stiff as people are, not as string is.
-  for(int j=0;j<int(limbs)-1;j++){auto& a=b.joint[j];if(d.detached==a.b)continue;const V g=d.w[a.b]-d.w[a.a];const float f=mn(.5f,(3.2f+6*tone)*h);const float ma=1/b.light[a.a],mb=1/b.light[a.b],t=mb/(ma+mb);if(!(d.held&&a.a==0))d.w[a.a]+=g*(f*t);d.w[a.b]-=g*(f*(1-t));}
+  for(int j=0;j<int(limbs)-1;j++){auto& a=b.joint[j];if(d.detached>>a.b&1)continue;const V g=d.w[a.b]-d.w[a.a];const float f=mn(.5f,(3.2f+6*tone)*h);const float ma=1/b.light[a.a],mb=1/b.light[a.b],t=mb/(ma+mb);if(!(d.held&&a.a==0))d.w[a.a]+=g*(f*t);d.w[a.b]-=g*(f*(1-t));}
  }
  // ---- How it went -----------------------------------------------------------------
  float quick=0;bool sound=true;for(U i=0;i<limbs;i++){const float e=len(d.v[i])+.12f*len(d.w[i]);quick=mx(quick,e);sound=sound&&e<1e4f&&d.at[i].y+d.base.y>-300;}
@@ -225,13 +227,25 @@ static void toWorld(Doll& d,V o,V v,float swift){d.base+=o;d.owner=nullptr;d.abo
 static void keep(int i){if(alive(i))doll[i-1].kept=simTick;}
 // Where the hips are, for whoever it belongs to.
 static V hipsOf(const Doll& d,float mixing=1){const Build& b=build_[d.woman];const V p=d.was[0]+(d.p[0]-d.was[0])*mixing;const Spin q=F::between(d.wasQ[0],d.q[0],mixing);return p-turned(q,b.com[0])*d.tall;}
-static V separation(const Doll& d,float mix){
+// How far a limb that has come off lies from where it belongs.
+static V separation(const Doll& d,float mix,U limb){
  const auto& b=build_[d.woman];
- for(auto& j:b.joint)if(j.b==d.detached){
+ for(auto& j:b.joint)if(j.b==limb){
   auto end=[&](U i,V local){return d.was[i]+(d.p[i]-d.was[i])*mix+turned(F::between(d.wasQ[i],d.q[i],mix),local*d.tall);};
   return end(j.b,j.pb)-end(j.a,j.pa);
  }
  return {};
+}
+// The limbs that can come off, in the order the figures count them: see Limp::cut.
+constexpr U ends[]={F::LowerL,F::LowerR,F::CalfL,F::CalfR};
+static int cutOf(U gone){int c=0;for(int k=0;k<4;k++)c|=int(gone>>ends[k]&1)<<k;return c;}
+// Those nearest to a blast go first. Every one is a bit in Doll::detached.
+static int tearOff(Doll& d,V from,int n,float push,bool (*hidden)(V,V)=nullptr){
+ int got=0;for(;n>0;n--){
+  U best=0;float range=1e5f;for(U i:ends){if(d.detached>>i&1)continue;const float l=len(d.p[i]-from);if(l<range&&!(hidden&&hidden(from,d.p[i]))){range=l;best=i;}}
+  if(!best)break;d.detached|=1u<<best;++got;const V dir=norm(d.p[best]-from+V{.003f,.12f,0});d.v[best]+=dir*push;d.w[best]+=V{dir.z,.4f,-dir.x}*(push*1.6f);
+ }
+ return got;
 }
 static F::Limp shown(int i,float mixing,float w){F::Limp l;const Doll& d=doll[i-1];l.w=w;l.hips=hipsOf(d,mixing);for(U k=0;k<limbs;k++)l.q[k]=F::between(d.wasQ[k],d.q[k],mixing);return l;}
 static void clearAll(){for(auto& d:doll)d.used=false;awake=0;}

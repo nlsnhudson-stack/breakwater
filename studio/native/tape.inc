@@ -12,8 +12,8 @@ static bool wallAt1(V p){return overlap(p,{.05f,.05f,.05f})||C::Paths::vehicle(p
 static float angleOf(int i,int n){return 6.2831853f*i/n;}
 // How far out it should be that way: well clear of the wreck, however that lies.
 static float wanted(const Ring& r,V d){const V s=rightOf(r.f);const float x=ab(dot(d,r.f)),z=ab(dot(d,s));const float t=mn(x>.01f?r.l/x:1e9f,z>.01f?r.w/z:1e9f);const float round=1/__builtin_sqrtf(x*x/(r.l*r.l)+z*z/(r.w*r.w));return mn(t,round*1.12f);}
-static const Flight::State* wreckNear(V p,float reach){
- const Flight::State* best=nullptr;float d=reach*reach;for(int i=0;i<Flight::totalPlanes();i++){const auto& a=Flight::at(i);if(!a.exists||!a.crashed||len(a.v)>2)continue;const float l=C::flat2(a.p-p);if(l<d){d=l;best=&a;}}return best;
+static const Flight::State* wreckNear(V p,float reach,bool landed=false){
+ const Flight::State* best=nullptr;float d=reach*reach;for(int i=0;i<Flight::totalPlanes();i++){const auto& a=Flight::at(i);if(!a.exists||!(a.crashed||(landed&&a.grounded&&Flight::Crew::hurt(a)))||len(a.v)>2)continue;const float l=C::flat2(a.p-p);if(l<d){d=l;best=&a;}}return best;
 }
 // Between buildings most of a ring would lie indoors. There the road is closed instead: wall
 // to wall across it, on either side of what happened.
@@ -32,8 +32,10 @@ static bool closeStreet(Ring& r,const Call& c){
 }
 static void measureRing(Call& c,int k){
  auto& r=ring[k];
- if(!r.n){r={};r.mid=c.p;r.f={1,0,0};r.l=r.w=17;if(const auto* a=wreckNear(c.p,70)){r.mid=a->p;const V z=a->orient().z;const V f=V{z.x,0,z.z};r.f=C::flat2(f)>.05f?C::level(f):V{1,0,0};const float up=mn(1,len(f));r.l=Flight::length(a->model)*.5f*mx(.35f,up)+10;r.w=mx(12.f,Flight::length(a->model)*.22f+9);}
-  r.mid.y=c.centre.y;const float round=3.1416f*(r.l+r.w);r.n=int(clamp(round/4.6f,12,float(ringMost)));}
+ if(!r.n){r={};r.mid=c.p;r.f={1,0,0};r.l=r.w=17;if(const auto* a=wreckNear(c.p,70,true)){r.mid=a->p;const V z=a->orient().z;const V f=V{z.x,0,z.z};r.f=C::flat2(f)>.05f?C::level(f):V{1,0,0};const float up=mn(1,len(f));r.l=Flight::length(a->model)*.5f*mx(.35f,up)+10;r.w=mx(12.f,Flight::length(a->model)*.22f+9);}
+  // Out in a field the ground is not level with the road they came by.
+  r.mid.y=c.centre.y;if(C::flat2(c.centre-r.mid)>60*60){const float y=C::under(r.mid+V{0,1,0},14);if(y>-900)r.mid.y=y;}
+  const float round=3.1416f*(r.l+r.w);r.n=int(clamp(round/4.6f,12,float(ringMost)));}
  // A few directions in a tick.
  for(int m=0;m<4&&r.felt<r.n;m++,r.felt++){auto& q=r.at[r.felt];const V d=C::aim(angleOf(r.felt,r.n));const float want=wanted(r,d);q={};q.r=want;q.p=r.mid+d*want;q.way=d;
   static const float more[]={0,.6f,-.6f,1.2f,-1.2f,1.9f,2.6f,-2.f,3.4f,4.4f,5.6f,-3.2f,7.f};for(float e:more){V p=r.mid+d*(want+e);float y=C::under(p,2.6f);if(y<-900)y=C::under(p+V{0,1.4f,0},1.4f);if(y<-900||ab(y-r.mid.y)>3.2f)continue;p.y=y;if(!C::body(p)||C::Paths::vehicle(p)>=0||!C::outdoors(p))continue;q.ok=true;q.p=p;q.r=want+e;break;}
